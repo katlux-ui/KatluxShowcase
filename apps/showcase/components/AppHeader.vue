@@ -15,6 +15,7 @@ header.app-header
 				NuxtLink.header-link(to="/blocks" :class="{ active: isCurrentSection('blocks') }") Blocks
 				NuxtLink.header-link(to="/presetting" :class="{ active: isCurrentSection('presetting') }") Presetting
 				NuxtLink.header-link(to="/providers" :class="{ active: isCurrentSection('providers') }") Providers
+				NuxtLink.header-link(to="/mcp" :class="{ active: isCurrentSection('mcp') }") MCP
 				NuxtLink.header-link(to="/community" :class="{ active: isCurrentSection('community') }") Community
 				NuxtLink.header-link(to="/developers" :class="{ active: isCurrentSection('developers') }") Developers
 		.header-right
@@ -32,6 +33,7 @@ header.app-header
 					NuxtLink.mobile-link(to="/blocks" :class="{ active: isCurrentSection('blocks') }" @click="isMobileOpen = false") Blocks
 					NuxtLink.mobile-link(to="/presetting" :class="{ active: isCurrentSection('presetting') }" @click="isMobileOpen = false") Presetting
 					NuxtLink.mobile-link(to="/providers" :class="{ active: isCurrentSection('providers') }" @click="isMobileOpen = false") Providers
+					NuxtLink.mobile-link(to="/mcp" :class="{ active: isCurrentSection('mcp') }" @click="isMobileOpen = false") MCP
 					NuxtLink.mobile-link(to="/community" :class="{ active: isCurrentSection('community') }" @click="isMobileOpen = false") Community
 					NuxtLink.mobile-link(to="/developers" :class="{ active: isCurrentSection('developers') }" @click="isMobileOpen = false") Developers
 </template>

@@ -1,3 +1,5 @@
+import { canonicalizeJson } from '../EncryptionProvider/cryptoUtils'
+
 /**
  * Normalization options for string comparisons, filtering, and cryptographic indexing.
  */
@@ -109,7 +111,28 @@ export function normalizeFilterValue(value: any, options?: INormalizeOptions): s
 		return ''
 	}
 
-	let str = String(value).normalize('NFKC').trim()
+	if (typeof value === 'function' || typeof value === 'symbol') {
+		throw new TypeError(`[normalizeFilterValue] Unsupported non-serializable filter value of type "${typeof value}".`)
+	}
+
+	let rawStr: string
+	if (typeof value === 'object') {
+		if (value instanceof Date) {
+			rawStr = isNaN(value.getTime()) ? '' : value.toISOString()
+		} else if (value instanceof RegExp) {
+			rawStr = value.toString()
+		} else if (value instanceof Set) {
+			rawStr = canonicalizeJson(Array.from(value))
+		} else if (value instanceof Map) {
+			rawStr = canonicalizeJson(Object.fromEntries(value))
+		} else {
+			rawStr = canonicalizeJson(value)
+		}
+	} else {
+		rawStr = String(value)
+	}
+
+	let str = rawStr.normalize('NFKC').trim()
 
 	if (options?.asciiFold) {
 		str = foldAscii(str)

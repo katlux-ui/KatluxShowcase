@@ -79,6 +79,7 @@ KTabs
 			template(#showcase)
 				p.api-description Demonstrates selecting sensitive records from a client data provider where fields like secret API keys and tokens are stored encrypted with AES-GCM in memory. The #[code KCombobox] remains completely encryption-agnostic, receiving decrypted options on the fly.
 				KGrid(direction="column" gap="16px")
+					DemoCryptoNotice
 					.encryption-status-card
 						.status-header
 							KIcon(iconname="lock" :width="18" :height="18")
@@ -120,7 +121,7 @@ KTabs
 						  idKey: 'id',
 						  encryption: {
 						    enabled: true,
-						    key: DEMO_CLIENT_PASSPHRASE, // Centralized demo key (or retrieve via useRuntimeConfig())
+						    key: () => useAuth().getSessionKey(), // Obtain dynamically per session (never store in runtimeConfig.public)
 						    fields: ['label', 'secretToken']
 						  }
 						})
@@ -308,7 +309,8 @@ KTabs
 <script lang="ts" setup>
 	import { ref, onMounted } from 'vue'
 	import { CFlatClientDataProvider } from '@katlux/providers'
-	import { DEMO_CLIENT_PASSPHRASE } from '~/config/demoCrypto'
+	import { useDemoCrypto } from '~/composables/useDemoCrypto'
+	const { getClientKey } = useDemoCrypto()
 	const items = [
 		{ label: 'Apple' },
 		{ label: 'Banana' },
@@ -361,7 +363,7 @@ KTabs
 		pageSize: 20,
 		encryption: {
 			enabled: true,
-			key: DEMO_CLIENT_PASSPHRASE,
+			key: () => getClientKey(),
 			fields: ['secretToken', 'label']
 		}
 	})

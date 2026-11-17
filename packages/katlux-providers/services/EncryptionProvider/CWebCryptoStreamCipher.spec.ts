@@ -419,7 +419,7 @@ describe('CWebCryptoStreamCipher (TASK-036)', () => {
 			expect(new TextDecoder().decode(decrypted)).toBe('Hello stream with alphanumeric passphrase')
 		})
 
-		it('imports raw AES-KW key when prefixed with "base64:"', async () => {
+		it('BUG-069: imports raw base64 256-bit key without "base64:" prefix and decrypts stream', async () => {
 			const rawKey = await CKeyManager.generateAESKey(256, 'AES-KW', true)
 			const exported = await CKeyManager.exportAESKey(rawKey)
 			const base64PrefixedKey = `base64:${exported}`
@@ -430,13 +430,39 @@ describe('CWebCryptoStreamCipher (TASK-036)', () => {
 
 			const decStream = createDecryptionStream({ key: base64PrefixedKey })
 			const decrypted = await runStream([encrypted], decStream)
-
 			expect(new TextDecoder().decode(decrypted)).toBe('Hello stream with raw base64 key')
 
-			// Decrypting raw base64 key stream with exported as an unprefixed string fails because
-			// exported without "base64:" prefix is now derived via PBKDF2!
+			// Safe migration / fallback: exported raw base64 key without "base64:" prefix decrypts successfully!
 			const decStreamUnprefixed = createDecryptionStream({ key: exported })
-			await expect(runStream([encrypted], decStreamUnprefixed)).rejects.toThrow('ERR_STREAM_AUTH_FAILED')
+			const decryptedUnprefixed = await runStream([encrypted], decStreamUnprefixed)
+			expect(new TextDecoder().decode(decryptedUnprefixed)).toBe('Hello stream with raw base64 key')
+
+			// Also encrypting directly with unprefixed raw base64 key succeeds
+			const encStreamUnprefixed = createEncryptionStream({ key: exported, chunkSize: 4096 })
+			const encryptedDirect = await runStream([input], encStreamUnprefixed)
+			const decDirect = await runStream([encryptedDirect], createDecryptionStream({ key: exported }))
+			expect(new TextDecoder().decode(decDirect)).toBe('Hello stream with raw base64 key')
+		})
+
+		it('BUG-069: generates unique cryptographic salts per stream for passphrases', async () => {
+			const passphrase = 'MySuperSecretPassphrase123!'
+			const input = new TextEncoder().encode('Payload with unique salt per stream')
+
+			const enc1 = await runStream([input], createEncryptionStream({ key: passphrase }))
+			const enc2 = await runStream([input], createEncryptionStream({ key: passphrase }))
+
+			// Extract salts (bytes 21..36)
+			const salt1 = enc1.slice(21, 37)
+			const salt2 = enc2.slice(21, 37)
+			expect(salt1.length).toBe(16)
+			expect(salt2.length).toBe(16)
+			expect(salt1).not.toEqual(salt2)
+
+			// Both can be decrypted with the same passphrase using their per-stream salts
+			const dec1 = await runStream([enc1], createDecryptionStream({ key: passphrase }))
+			const dec2 = await runStream([enc2], createDecryptionStream({ key: passphrase }))
+			expect(new TextDecoder().decode(dec1)).toBe('Payload with unique salt per stream')
+			expect(new TextDecoder().decode(dec2)).toBe('Payload with unique salt per stream')
 		})
 	})
 })

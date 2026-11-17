@@ -15,6 +15,12 @@
       "#providers/*": ["./packages/katlux-providers/*"],
       "@katlux/providers": ["./packages/katlux-providers/services/index.ts"],
       "@katlux/providers/*": ["./packages/katlux-providers/services/*"],
+      "@katlux/mcp-core": ["./packages/katlux-mcp-core/src/index.ts"],
+      "@katlux/mcp-core/*": ["./packages/katlux-mcp-core/src/*"],
+      "@katlux/mcp-helper": ["./packages/katlux-mcp-helper/src/index.ts"],
+      "@katlux/mcp-helper/*": ["./packages/katlux-mcp-helper/src/*"],
+      "@katlux/mcp-workflow": ["./packages/katlux-mcp-workflow/src/index.ts"],
+      "@katlux/mcp-workflow/*": ["./packages/katlux-mcp-workflow/src/*"],
       "#app": ["./tests/mocks/app.ts"]
     },
     "types": ["node", "vitest/globals"],

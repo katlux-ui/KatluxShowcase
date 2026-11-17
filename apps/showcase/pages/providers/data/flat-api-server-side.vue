@@ -6,15 +6,51 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer
 			template(#showcase)
-				KPanel
-					template(#header) Flat API ServerSide Details
-					p Designed to power Datatables and Lists by automatically pushing route queries to backend API structures.
-					p 
-						b Extends: 
-						NuxtLink(to="/providers/data/flat-server-side") Flat ServerSide DataProvider
-						br
-						b Uses: 
-						NuxtLink(to="/providers/request/request-provider") RequestProvider
+				KGrid(direction="column" gap="md")
+					KPanel
+						template(#header) Flat API ServerSide Details
+						p Designed to power Datatables and Lists by automatically pushing route queries to backend API structures.
+						p 
+							b Extends: 
+							NuxtLink(to="/providers/data/flat-server-side") Flat ServerSide DataProvider
+							br
+							b Uses: 
+							NuxtLink(to="/providers/request/request-provider") RequestProvider
+					KPanel.flat-server-demo-panel
+						template(#header) Interactive Server-Side Filter &amp; Sort Demo
+						p.api-description Filter records or click a column header to dispatch live server-side queries via #[code CAPIFlatServerDataProvider] to #[code /api/exampleDataList].
+						KGrid.demo-controls(gap="sm" align="center" wrap="wrap")
+							KTextbox(
+								v-model="filterText"
+								placeholder="Filter by name..."
+								showClear
+							)
+							KButton(type="light" size="small" :disabled="isLoading" @click="refreshDemo") Refresh
+							span.loading-indicator(role="status" aria-live="polite" :data-loading="String(isLoading)")
+								KLoader(v-if="isLoading" :loading="true" size="small")
+								span.loading-label {{ isLoading ? 'Loading...' : 'Idle' }}
+						.query-telemetry(aria-live="polite")
+							span.telemetry-label Last Request:
+							code.telemetry-url {{ lastRequestSummary }}
+						ClientOnly
+							KDatatable(
+								:dataProvider="demoProvider"
+								:visibleFields="['id', 'name', 'email']"
+								:columnHeaders="{ id: 'ID', name: 'Name', email: 'Email' }"
+								urlPageParam="flatServerDemoPage"
+							)
+								template(#header-id)
+									button.sort-header-btn(type="button" @click="toggleSort('id')")
+										span ID
+										span.sort-indicator {{ getSortIndicator('id') }}
+								template(#header-name)
+									button.sort-header-btn(type="button" @click="toggleSort('name')")
+										span Name
+										span.sort-indicator {{ getSortIndicator('name') }}
+								template(#header-email)
+									button.sort-header-btn(type="button" @click="toggleSort('email')")
+										span Email
+										span.sort-indicator {{ getSortIndicator('email') }}
 			template(#code)
 				CodeBlock
 					pre.
@@ -242,7 +278,151 @@ KTabs
 </template>
 
 <script lang="ts" setup>
-	definePageMeta({})
+import { ref, computed, watch, onMounted } from 'vue'
+import { CAPIFlatServerDataProvider, EDataFilterOperator } from '@katlux/providers'
+
+definePageMeta({})
+
+const filterText = ref('')
+const sortState = ref<{ field: string; direction: 'asc' | 'desc' }[]>([])
+const lastQueryParams = ref<Record<string, string | number>>({
+	pageNumber: 1,
+	pageSize: 10
+})
+
+const demoProvider = new CAPIFlatServerDataProvider({
+	pageSize: 10
+})
+
+const isLoading = ref(false)
+
+const lastRequestSummary = computed(() => {
+	const params = new URLSearchParams()
+	for (const [key, val] of Object.entries(lastQueryParams.value)) {
+		params.set(key, String(val))
+	}
+	return `/api/exampleDataList?${params.toString()}`
+})
+
+function updateTelemetry() {
+	isLoading.value = Boolean(demoProvider.loading)
+	const next: Record<string, string | number> = {
+		pageNumber: demoProvider.currentPage || 1,
+		pageSize: demoProvider.pageSize || 10
+	}
+	if (sortState.value.length > 0) {
+		next.sortList = JSON.stringify(sortState.value)
+	}
+	const activeFilter = demoProvider.filter
+	if (activeFilter && activeFilter.active) {
+		next.filter = JSON.stringify(activeFilter)
+	}
+	lastQueryParams.value = next
+}
+
+demoProvider.subscribe(() => {
+	updateTelemetry()
+})
+
+function toggleSort(field: string) {
+	const existing = sortState.value.find(s => s.field === field)
+	const nextDir: 'asc' | 'desc' = existing?.direction === 'desc' ? 'asc' : 'desc'
+	sortState.value = [{ field, direction: nextDir }]
+	demoProvider.setSortList(sortState.value, true)
+	updateTelemetry()
+}
+
+function getSortIndicator(field: string): string {
+	const found = sortState.value.find(s => s.field === field)
+	if (!found) return '↕'
+	return found.direction === 'asc' ? '↑' : '↓'
+}
+
+function refreshDemo() {
+	demoProvider.refresh(true)
+	updateTelemetry()
+}
+
+watch(filterText, (val) => {
+	const trimmed = val.trim()
+	if (trimmed) {
+		demoProvider.setFilter({
+			active: true,
+			field: {
+				name: {
+					operator: EDataFilterOperator.Contains,
+					value: trimmed
+				}
+			},
+			operator: EDataFilterOperator.And
+		}, true)
+	} else {
+		demoProvider.setFilter({
+			active: false,
+			field: {},
+			operator: EDataFilterOperator.And
+		}, true)
+	}
+	updateTelemetry()
+})
+
+onMounted(() => {
+	demoProvider.setAPIUrl('/api/exampleDataList')
+	updateTelemetry()
+})
 </script>
 
-<style lang="sass"></style>
+<style lang="scss" scoped>
+.demo-controls {
+	margin-bottom: var(--spacing-sm, 0.75rem);
+}
+
+.loading-indicator {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-xs, 0.375rem);
+	font-size: var(--font-size-sm, 0.875rem);
+	color: var(--font-color-secondary, #64748b);
+}
+
+.query-telemetry {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-xs, 0.5rem);
+	padding: var(--spacing-xs, 0.5rem) var(--spacing-sm, 0.75rem);
+	margin-bottom: var(--spacing-sm, 0.75rem);
+	background: var(--surface-ground, #f8fafc);
+	border: 1px solid var(--border-color-default, #e2e8f0);
+	border-radius: var(--border-radius-md, 6px);
+}
+
+.telemetry-label {
+	font-size: var(--font-size-xs, 0.75rem);
+	font-weight: 600;
+	color: var(--font-color-secondary, #64748b);
+}
+
+.telemetry-url {
+	font-size: var(--font-size-xs, 0.75rem);
+	word-break: break-all;
+}
+
+.sort-header-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-xs, 0.375rem);
+	background: transparent;
+	border: none;
+	padding: 0;
+	font: inherit;
+	font-weight: 600;
+	color: inherit;
+	cursor: pointer;
+}
+
+.sort-indicator {
+	font-size: var(--font-size-xs, 0.75rem);
+	opacity: 0.75;
+}
+</style>

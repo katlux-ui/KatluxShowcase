@@ -55,7 +55,7 @@ export class CKeyManager {
 	}
 
 	// ── Symmetric Key Management ─────────────────────────────────────────────
-	static async generateAESKey(length: 128 | 256 = 256, algorithm: 'AES-GCM' | 'AES-CBC' | 'AES-KW' = 'AES-GCM', extractable: boolean = true): Promise<CryptoKey> {
+	static async generateAESKey(length: 128 | 256 = 256, algorithm: 'AES-GCM' | 'AES-CBC' | 'AES-KW' = 'AES-GCM', extractable: boolean = false): Promise<CryptoKey> {
 		return km.generateAESKey(length, algorithm, extractable)
 	}
 
@@ -68,11 +68,11 @@ export class CKeyManager {
 	}
 
 	// ── Asymmetric Key Pair Management ───────────────────────────────────────
-	static async generateRSAKeyPair(bits: 2048 | 4096 = 4096, hash: 'SHA-256' | 'SHA-512' = 'SHA-256', extractable: boolean = true): Promise<IKeyPair> {
+	static async generateRSAKeyPair(bits: 2048 | 4096 = 4096, hash: 'SHA-256' | 'SHA-512' = 'SHA-256', extractable: boolean = false): Promise<IKeyPair> {
 		return km.generateRSAKeyPair(bits, hash, extractable)
 	}
 
-	static async generateECDHKeyPair(curve: 'P-256' | 'P-384' | 'P-521' = 'P-256', extractable: boolean = true): Promise<IKeyPair> {
+	static async generateECDHKeyPair(curve: 'P-256' | 'P-384' | 'P-521' = 'P-256', extractable: boolean = false): Promise<IKeyPair> {
 		return km.generateECDHKeyPair(curve, extractable)
 	}
 

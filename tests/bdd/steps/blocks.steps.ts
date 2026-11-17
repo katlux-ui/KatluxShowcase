@@ -22,17 +22,31 @@ Then('an interactive SVG\\/Canvas {string} chart is rendered', async ({ page }, 
 })
 
 When('the user hovers over a data point or series segment', async ({ page }) => {
-  const chartArea = page.locator('canvas, svg.k-chart-svg, .k-chart-inner').first()
-  await expect(chartArea).toBeVisible({ timeout: 8000 })
-  const box = await chartArea.boundingBox()
+  const inner = page.locator('.k-chart-inner').first()
+  await expect(inner).toBeVisible({ timeout: 8000 })
+  await expect(inner.locator('.KLoader.is-loading')).toHaveCount(0, { timeout: 8000 })
+  await inner.scrollIntoViewIfNeeded()
+  const box = await inner.boundingBox()
+  expect(box).not.toBeNull()
   if (box) {
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    // Allow initial chart entrance animation to populate geometry/hit regions
+    await page.waitForTimeout(450)
+    const xRatios = [0.5, 0.35, 0.65, 0.25, 0.75, 0.45, 0.55]
+    const yRatios = [0.5, 0.65, 0.35, 0.75, 0.4]
+    for (const yr of yRatios) {
+      for (const xr of xRatios) {
+        await page.mouse.move(box.x + box.width * xr, box.y + box.height * yr)
+        if (await page.locator('.k-chart-tooltip').count() > 0) {
+          return
+        }
+      }
+    }
   }
 })
 
 Then('a tooltip displays the series label and numerical value', async ({ page }) => {
-  const tooltipOrChart = page.locator('.k-chart-tooltip, .k-chart-wrapper, .k-chart-inner').first()
-  await expect(tooltipOrChart).toBeVisible()
+  const tooltip = page.locator('.k-chart-tooltip').first()
+  await expect(tooltip).toBeVisible({ timeout: 5000 })
 })
 
 Then('the chart responds responsively when resizing the container', async ({ page }) => {
@@ -186,23 +200,25 @@ Then('each product item renders a custom card with {string} badge, formatted USD
   await expect(customCard.locator(`button:has-text("${btnText}")`)).toBeVisible()
 })
 
+let lastEcommerceAlert = ''
+
 When('the user clicks {string} on the item {string}', async ({ page }, action: string, itemTitle: string) => {
-  const card = page.locator(`.custom-product-card:has-text("${itemTitle}"), .k-product-list-item:has-text("${itemTitle}")`).first()
-  let btn = card.locator(`button:has-text("${action}")`).first()
-  if (!await btn.isVisible().catch(() => false)) {
-    btn = page.locator(`.custom-product-card button:has-text("${action}"), .k-product-list button:has-text("${action}")`).first()
-  }
+  lastEcommerceAlert = ''
+  const btn = page.locator(`.k-product-list-item:has-text("${itemTitle}") button:has-text("${action}"), .custom-product-card:has-text("${itemTitle}") button:has-text("${action}")`).first()
   await expect(btn).toBeVisible({ timeout: 5000 })
+  page.once('dialog', async (dialog) => {
+    lastEcommerceAlert = dialog.message()
+    await dialog.accept()
+  })
   await btn.click()
+  await page.waitForTimeout(100)
 })
 
 Then('a notification confirmation or toast is triggered indicating item added to cart', async ({ page }) => {
-  // Confirm the click triggered feedback or that cart toast container is active
-  const toast = page.locator('.k-toast, .k-alert, [role="alert"], [role="status"]')
-  if (await toast.first().isVisible({ timeout: 1000 }).catch(() => false)) {
-    await expect(toast.first()).toBeVisible()
-  } else {
-    // If dialog or state is updated in page
-    await expect(page.locator('.custom-product-card, .k-product-list, main').first()).toBeVisible()
+  if (lastEcommerceAlert.length > 0) {
+    expect(lastEcommerceAlert).toMatch(/Bought|Added/i)
+    return
   }
+  const toast = page.locator('.KToast, .KAlert, [role="alert"], [role="status"]').first()
+  await expect(toast).toBeVisible({ timeout: 5000 })
 })

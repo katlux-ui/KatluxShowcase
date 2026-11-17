@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { CAPIFlatClientDataProvider } from './CAPIFlatClientDataProvider'
 import { EDataFilterOperator } from '../types'
 import type { IDataResult, IBatchLoadedEvent } from '../types'
@@ -19,6 +19,10 @@ describe('CAPIFlatClientDataProvider On-Demand Batch Loading Suite (TASK-055)', 
 
 	beforeEach(() => {
 		vi.restoreAllMocks()
+	})
+
+	afterEach(() => {
+		vi.unstubAllGlobals()
 	})
 
 	it('1. Configuration & Initial Fetch: only requests pageNumber: 1 initially when batchLoad is onDemand', async () => {
@@ -379,5 +383,274 @@ describe('CAPIFlatClientDataProvider On-Demand Batch Loading Suite (TASK-055)', 
 		expect(provider.loadedBatches.size).toBe(1)
 		expect(provider.loadedBatches.has(1)).toBe(true)
 		expect(provider.loadedBatches.has(2)).toBe(false)
+	})
+
+	describe('BUG-064: Concurrent On-Demand Batch Loading', () => {
+		const createDeferred = <T>() => {
+			let resolve!: (val: T) => void
+			let reject!: (err: unknown) => void
+			const promise = new Promise<T>((res, rej) => {
+				resolve = res
+				reject = rej
+			})
+			return { promise, resolve, reject }
+		}
+
+		it('10. Places concurrent Batch 2 and Batch 6 at exact offsets when resolving 2 then 6 via real RequestProvider', async () => {
+			const batchSize = 10
+			const totalRows = 80
+			const pending = new Map<number, ReturnType<typeof createDeferred<IDataResult>>>()
+
+			vi.stubGlobal('$fetch', vi.fn().mockImplementation((_url: string, opts: any) => {
+				const pageNumber = Number(opts?.query?.pageNumber) || 1
+				if (pageNumber === 1) {
+					return Promise.resolve({
+						rowCount: totalRows,
+						rows: generateRows(1, batchSize)
+					})
+				}
+				const d = createDeferred<IDataResult>()
+				pending.set(pageNumber, d)
+				return d.promise
+			}))
+
+			const provider = new CAPIFlatClientDataProvider<{ id: number; title: string }>({
+				apiUrl: API_URL,
+				batchSize,
+				pageSize: batchSize,
+				batchLoad: 'onDemand'
+			})
+
+			await provider.refreshData()
+			expect(provider.allData.slice(0, 10).map(r => r.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+
+			// Start Batch 2 and Batch 6 concurrently
+			const p2 = provider.loadBatch(2)
+			const p6 = provider.loadBatch(6)
+			await vi.waitFor(() => {
+				expect(pending.has(2)).toBe(true)
+				expect(pending.has(6)).toBe(true)
+			})
+			expect(provider.isBatchLoading).toBe(true)
+
+			// Resolve Batch 2 first while Batch 6 is still in flight
+			pending.get(2)!.resolve({ rowCount: totalRows, rows: generateRows(2, batchSize) })
+			await p2
+			expect(provider.isBatchLoading).toBe(true)
+
+			// Resolve Batch 6 second
+			pending.get(6)!.resolve({ rowCount: totalRows, rows: generateRows(6, batchSize) })
+			await p6
+			expect(provider.isBatchLoading).toBe(false)
+
+			// Batch 1, Batch 2, and Batch 6 are all at their exact virtual offsets
+			expect(provider.loadedBatches.has(1)).toBe(true)
+			expect(provider.loadedBatches.has(2)).toBe(true)
+			expect(provider.loadedBatches.has(6)).toBe(true)
+			expect(provider.allData.length).toBe(60)
+			expect(provider.allData.slice(0, 10).map(r => r.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+			expect(provider.allData.slice(10, 20).map(r => r.id)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
+			for (let hole = 20; hole < 50; hole++) {
+				expect(provider.allData[hole]).toBeUndefined()
+			}
+			expect(provider.allData.slice(50, 60).map(r => r.id)).toEqual([51, 52, 53, 54, 55, 56, 57, 58, 59, 60])
+		})
+
+		it('11. Places concurrent Batch 2 and Batch 6 at exact offsets when resolving out-of-order (6 then 2)', async () => {
+			const batchSize = 10
+			const totalRows = 80
+			const pending = new Map<number, ReturnType<typeof createDeferred<IDataResult>>>()
+
+			vi.stubGlobal('$fetch', vi.fn().mockImplementation((_url: string, opts: any) => {
+				const pageNumber = Number(opts?.query?.pageNumber) || 1
+				if (pageNumber === 1) {
+					return Promise.resolve({
+						rowCount: totalRows,
+						rows: generateRows(1, batchSize)
+					})
+				}
+				const d = createDeferred<IDataResult>()
+				pending.set(pageNumber, d)
+				return d.promise
+			}))
+
+			const provider = new CAPIFlatClientDataProvider<{ id: number; title: string }>({
+				apiUrl: API_URL,
+				batchSize,
+				pageSize: batchSize,
+				batchLoad: 'onDemand'
+			})
+
+			await provider.refreshData()
+
+			const p2 = provider.loadBatch(2)
+			const p6 = provider.loadBatch(6)
+			await vi.waitFor(() => {
+				expect(pending.has(2)).toBe(true)
+				expect(pending.has(6)).toBe(true)
+			})
+
+			// Resolve Batch 6 FIRST while Batch 2 is still in flight
+			pending.get(6)!.resolve({ rowCount: totalRows, rows: generateRows(6, batchSize) })
+			await p6
+			expect(provider.isBatchLoading).toBe(true)
+			expect(provider.allData.slice(50, 60).map(r => r.id)).toEqual([51, 52, 53, 54, 55, 56, 57, 58, 59, 60])
+			expect(provider.allData[10]).toBeUndefined()
+
+			// Resolve Batch 2 SECOND
+			pending.get(2)!.resolve({ rowCount: totalRows, rows: generateRows(2, batchSize) })
+			await p2
+			expect(provider.isBatchLoading).toBe(false)
+
+			// Verify Batch 1, Batch 2, and Batch 6 remain intact at exact offsets
+			expect(provider.allData.slice(0, 10).map(r => r.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+			expect(provider.allData.slice(10, 20).map(r => r.id)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
+			expect(provider.allData.slice(50, 60).map(r => r.id)).toEqual([51, 52, 53, 54, 55, 56, 57, 58, 59, 60])
+		})
+
+		it('12. Guard prevents onDataReceived from wiping allData even when mocked registerRequest triggers callback concurrently', async () => {
+			const batchSize = 10
+			const totalRows = 80
+			const pending = new Map<number, ReturnType<typeof createDeferred<IDataResult>>>()
+
+			const provider = new CAPIFlatClientDataProvider<{ id: number; title: string }>({
+				apiUrl: API_URL,
+				batchSize,
+				pageSize: batchSize,
+				batchLoad: 'onDemand'
+			})
+
+			vi.spyOn(provider.requestProvider, 'registerRequest').mockImplementation(async (_url, options) => {
+				const pageNumber = Number(options?.query?.pageNumber) || 1
+				if (pageNumber === 1) {
+					const res: IDataResult = { rowCount: totalRows, rows: generateRows(1, batchSize) }
+					;(provider.requestProvider as any).invokeDataReceivedCallback(res, options?._generation, _url)
+					return res
+				}
+				const d = createDeferred<IDataResult>()
+				pending.set(pageNumber, d)
+				const res = await d.promise
+				// Intentionally invoke callback unconditionally to verify _inFlightBatches guard
+				;(provider.requestProvider as any).invokeDataReceivedCallback(res, options?._generation, _url)
+				return res
+			})
+
+			await provider.refreshData()
+
+			const p2 = provider.loadBatch(2)
+			const p6 = provider.loadBatch(6)
+			await vi.waitFor(() => {
+				expect(pending.has(2)).toBe(true)
+				expect(pending.has(6)).toBe(true)
+			})
+
+			pending.get(2)!.resolve({ rowCount: totalRows, rows: generateRows(2, batchSize) })
+			await p2
+			pending.get(6)!.resolve({ rowCount: totalRows, rows: generateRows(6, batchSize) })
+			await p6
+
+			expect(provider.allData.slice(0, 10).map(r => r.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+			expect(provider.allData.slice(10, 20).map(r => r.id)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
+			expect(provider.allData.slice(50, 60).map(r => r.id)).toEqual([51, 52, 53, 54, 55, 56, 57, 58, 59, 60])
+		})
+
+		it('13. Preserves field encryption invariant and decrypted range resolution across concurrent batches', async () => {
+			const batchSize = 5
+			const totalRows = 35
+			const pending = new Map<number, ReturnType<typeof createDeferred<IDataResult>>>()
+
+			vi.stubGlobal('$fetch', vi.fn().mockImplementation((_url: string, opts: any) => {
+				const pageNumber = Number(opts?.query?.pageNumber) || 1
+				if (pageNumber === 1) {
+					return Promise.resolve({ rowCount: totalRows, rows: generateRows(1, batchSize) })
+				}
+				const d = createDeferred<IDataResult>()
+				pending.set(pageNumber, d)
+				return d.promise
+			}))
+
+			const provider = new CAPIFlatClientDataProvider<{ id: number; title: string }>({
+				apiUrl: API_URL,
+				batchSize,
+				pageSize: batchSize,
+				batchLoad: 'onDemand',
+				encryption: {
+					enabled: true,
+					key: 'bug064-concurrent-encryption-key!',
+					fields: ['title'],
+					decryptedCache: true
+				}
+			})
+
+			await provider.refreshData()
+
+			const p2 = provider.loadBatch(2)
+			const p6 = provider.loadBatch(6)
+			await vi.waitFor(() => {
+				expect(pending.has(2)).toBe(true)
+				expect(pending.has(6)).toBe(true)
+			})
+
+			// Resolve 6 then 2
+			pending.get(6)!.resolve({ rowCount: totalRows, rows: generateRows(6, batchSize) })
+			await p6
+			pending.get(2)!.resolve({ rowCount: totalRows, rows: generateRows(2, batchSize) })
+			await p2
+
+			// allData must hold ciphertext envelopes at exact offsets (5..9 and 25..29)
+			expect((provider.allData[0] as any).title.__encrypted).toBe(true)
+			expect((provider.allData[5] as any).title.__encrypted).toBe(true)
+			expect((provider.allData[25] as any).title.__encrypted).toBe(true)
+
+			const batch2Window = await provider.resolveRangeRows(5, 10)
+			expect(batch2Window.map(r => r.title)).toEqual(['Item 6', 'Item 7', 'Item 8', 'Item 9', 'Item 10'])
+			const batch6Window = await provider.resolveRangeRows(25, 30)
+			expect(batch6Window.map(r => r.title)).toEqual(['Item 26', 'Item 27', 'Item 28', 'Item 29', 'Item 30'])
+		})
+
+		it('14. Isolates batch failure while allowing concurrent sibling batch to finish cleanly', async () => {
+			const batchSize = 10
+			const totalRows = 80
+			const pending = new Map<number, ReturnType<typeof createDeferred<IDataResult>>>()
+
+			vi.stubGlobal('$fetch', vi.fn().mockImplementation((_url: string, opts: any) => {
+				const pageNumber = Number(opts?.query?.pageNumber) || 1
+				if (pageNumber === 1) {
+					return Promise.resolve({ rowCount: totalRows, rows: generateRows(1, batchSize) })
+				}
+				const d = createDeferred<IDataResult>()
+				pending.set(pageNumber, d)
+				return d.promise
+			}))
+
+			const provider = new CAPIFlatClientDataProvider<{ id: number; title: string }>({
+				apiUrl: API_URL,
+				batchSize,
+				pageSize: batchSize,
+				batchLoad: 'onDemand'
+			})
+
+			await provider.refreshData()
+
+			const p2 = provider.loadBatch(2).catch(err => err)
+			const p6 = provider.loadBatch(6)
+			await vi.waitFor(() => {
+				expect(pending.has(2)).toBe(true)
+				expect(pending.has(6)).toBe(true)
+			})
+
+			pending.get(2)!.reject(new Error('Network timeout on batch 2'))
+			const err2 = await p2
+			expect(err2).toBeInstanceOf(Error)
+			expect(provider.isBatchLoading).toBe(true)
+			expect(provider.loadedBatches.has(2)).toBe(false)
+
+			pending.get(6)!.resolve({ rowCount: totalRows, rows: generateRows(6, batchSize) })
+			await p6
+			expect(provider.isBatchLoading).toBe(false)
+			expect(provider.loadedBatches.has(6)).toBe(true)
+			expect(provider.allData.slice(0, 10).map(r => r.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+			expect(provider.allData.slice(50, 60).map(r => r.id)).toEqual([51, 52, 53, 54, 55, 56, 57, 58, 59, 60])
+		})
 	})
 })

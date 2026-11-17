@@ -23,7 +23,7 @@ KTabs
 						import { CWebCryptoAESCBCProvider } from '@katlux/providers'
 
 						// In production, retrieve credentials dynamically from environment variables or KMS:
-						const cipher = new CWebCryptoAESCBCProvider(DEMO_LEGACY_CBC_PASSPHRASE)
+						const cipher = new CWebCryptoAESCBCProvider(() => fetchLegacyPassphraseFromVault())
 
 						// Encrypt payload
 						const envelope = await cipher.encrypt({

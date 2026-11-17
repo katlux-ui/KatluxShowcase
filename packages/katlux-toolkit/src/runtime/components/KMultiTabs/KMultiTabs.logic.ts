@@ -6,6 +6,7 @@ export interface KMultiTabsTab {
   slotName?: string
   component?: any
   props?: Record<string, any>
+  content?: string
   isOpen?: boolean
 }
 

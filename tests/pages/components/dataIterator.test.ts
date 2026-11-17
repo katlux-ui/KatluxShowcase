@@ -32,6 +32,9 @@ describe('DataIterator Component Page (apps/showcase/pages/components/dataIterat
 
     // Verify basic data iterator props and exact action definitions
     expect(dataIterators[0].props('dataProvider')).toBeDefined()
+    expect(dataIterators[0].props('dataProvider').pageSize).toBe(12)
+    expect(dataIterators[0].props('columns')).toBe(3)
+    expect(dataIterators[0].props('showLayoutToggle')).toBe(true)
     const bulkActions = dataIterators[0].props('bulkActions')
     expect(bulkActions).toHaveLength(2)
     expect(bulkActions[0].label).toBe('Delete Selected')

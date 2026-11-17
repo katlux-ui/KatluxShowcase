@@ -1,50 +1,60 @@
 # @katlux/toolkit
 
-Core UI toolkit and components for the Katlux framework.
+[![npm version](https://img.shields.io/badge/version-0.1.1--alpha.146-orange.svg)](https://www.npmjs.com/package/@katlux/toolkit)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 
-## Setup
+Core UI toolkit, WAI-ARIA accessible components, preset system, and Nuxt 3 module for the Katlux framework.
 
-Katlux is built to be a zero-configuration UI toolkit for Nuxt 3. You only need to install a Katlux preset, and the core toolkit will be automatically installed and configured for you!
+## Installation
 
-### Option 1: Automatic Installation (Recommended)
-Use the Nuxt CLI to automatically install the preset and add it to your `nuxt.config.ts` in one atomic step:
+### Option 1: Nuxt CLI (Recommended)
+Use the Nuxt CLI to install `@katlux/toolkit` (or a preset such as `@katlux/preset-modern`) and register it in `nuxt.config.ts`:
 ```bash
-npx nuxi module add @katlux/preset-modern@alpha
+npx nuxi module add @katlux/toolkit@alpha
 ```
 
 ### Option 2: Manual Installation
-1. Install the preset package via your favorite package manager:
 ```bash
-npm install @katlux/preset-modern@alpha
+npm install @katlux/toolkit@alpha
 ```
-*(This automatically installs `@katlux/toolkit@alpha` and data providers under the hood)*
 
-2. Add the module to your `nuxt.config.ts`:
+Add the module to your `nuxt.config.ts`:
 ```ts
 export default defineNuxtConfig({
   modules: [
-    '@katlux/preset-modern'
+    '@katlux/toolkit'
   ]
 })
 ```
 
-That's it! Katlux will now automatically:
-- Globally register all component auto-imports (e.g. `<KButton>`)
-- Inject necessary SCSS variables
-- Configure TypeScript properly so your IDE understands the components
+Katlux automatically:
+- Globally auto-imports all `K*` UI components, `C*` data providers, and `E*` enums.
+- Installs `@nuxtjs/i18n` with default English fallbacks if you haven't already configured `@nuxtjs/i18n`.
+- Registers Nitro SSR session isolation middleware and CSS design token variables.
+- Keeps `katluxToolkit.autoAiReference` disabled (`false`) by default for zero unexpected file writes during `nuxt dev`.
 
-## Developer Guide
+## CLI Utilities
 
-For full documentation and repository access:
-- **Developer Guide & Repository**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase) *(We will open source it soon)*
+```bash
+# Install AI skill references (.agents/skills/) into your project
+npx @katlux/toolkit katlux-ai-init --all
+
+# Scaffold a custom visual preset
+npx @katlux/toolkit create-preset my-preset
+```
+
+## Documentation & Changelog
+
+- **Monorepo Repository**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase)
+- **Changelog & Migration Guide**: [CHANGELOG.md](https://github.com/katlux-ui/KatluxShowcase/blob/dev/CHANGELOG.md)
 
 ## Attributions
 
-This project includes SVG icons from [Lucide](https://lucide.dev/), which are licensed under the ISC License. See the `NOTICE` file for more details.
+This project includes SVG icons from [Lucide](https://lucide.dev/), licensed under the ISC License.
 
 ## License & Trademark Policy
 
-The code in this repository is completely free and open-source under the Apache 2.0 License. 
-However, **Katlux™** and the Katlux logo are unregistered trademarks of the Katlux project. 
+The code in this repository is completely free and open-source under the **Apache 2.0 License** (see [LICENSE](./LICENSE)).
+However, **Katlux™** and the Katlux logo are unregistered trademarks of the Katlux project.
 
 To protect our users from fraud, you may not use the "Katlux" name or logo to brand your own modified forks, derivative works, or malicious distributions without explicit permission. You are, however, completely free to state "Built with Katlux" in your projects!

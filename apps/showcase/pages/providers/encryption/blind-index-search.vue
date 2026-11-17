@@ -30,6 +30,7 @@ KTabs
 
 					KPanel
 						template(#header) Live Multi-KID Blind Index Search Sandbox
+						DemoCryptoNotice
 						KGrid(direction="column" gap="1rem")
 							KGrid(:columns="2" gap="1rem")
 								KTextbox(v-model="searchTerm" label="Search Encrypted Field (Email / User)" placeholder="e.g. alice@securesuite.io, bob@securesuite.io")
@@ -158,12 +159,12 @@ KTabs
 
 					.matrix-card
 						.strategy-header
-							strong Shadow Bucketing / Range Tokens (RFC-001 / TASK-031)
+							strong Deterministic Shadow-Bucket Range Index (RFC-001 / TASK-031 / DEBT-042)
 							span.entropy-badge Low to Medium Entropy
-						p.strategy-desc #[strong Suitable For:] Numeric ranges, dates, monetary amounts, age groups, salaries (#[code salary_bucket], #[code created_date_bucket], #[code credit_score_range]).
-						p.strategy-query #[strong Queries:] Range queries (#[code >], #[code <], #[code >=], #[code <=], #[code BETWEEN]) on discretized bucket values.
-						p.strategy-leakage #[strong Information Leakage:] Coarse range leakage. Reveals which discrete bucket a record falls into.
-						p.strategy-rec #[strong Recommendation:] #[strong Recommended when range search is strictly necessary]. Tune bucket granularity to balance query precision against distribution leakage.
+						p.strategy-desc #[strong Suitable For:] Coarse dates (#[code created_date_bucket] by year/quarter), non-PII metrics, or broad compliant financial bands.
+						p.strategy-query #[strong Queries:] Range queries (#[code >], #[code <], #[code >=], #[code <=], #[code BETWEEN]) on discretized bucket tokens (#[code ERR_BUCKET_STEP_TOO_NARROW] below width 100).
+						p.strategy-leakage #[strong Information Leakage:] Not zero-leakage. Reveals value frequency distributions, bucket ordering relations, and empirical distribution profiles.
+						p.strategy-rec #[strong Recommendation:] #[strong Do not use narrow buckets on high-sensitivity PII] (#[code salary], #[code age], #[code birthDate], #[code creditScore]). Prefer unindexed AES-256-GCM or broad $25,000+ tiers / year dates.
 
 			KPanel
 				template(#header) Threat Model: Low-Cardinality &amp; Frequency Analysis Attacks
@@ -200,8 +201,8 @@ KTabs
 						strong 2. trigrams (Substring &ge; 3 chars):
 						|  Enables #[code contains] and #[code like]. #[em Controlled Leak:] Exposes substring overlaps and approximate word lengths.
 					li
-						strong 3. rangeBuckets (Intervals &amp; Sorting):
-						|  Enables #[code &lt;], #[code &lt;=], #[code &gt;], #[code &gt;=], #[code between]. #[em Controlled Leak:] Discloses discrete range buckets (e.g. #[code [50k, 60k)]). Coarse buckets maximize $k$-anonymity.
+						strong 3. rangeBuckets (Deterministic Shadow-Bucket Range Index):
+						|  Enables #[code &lt;], #[code &lt;=], #[code &gt;], #[code &gt;=], #[code between]. #[em Controlled Leak:] Not zero-leakage — reveals value frequency distributions, bucket order relations, and distribution profiles. Micro-buckets (&lt; 100) throw #[code ERR_BUCKET_STEP_TOO_NARROW]; avoid fine buckets on sensitive PII (#[code salary], #[code age], #[code birthDate], #[code creditScore]).
 					li
 						strong 4. decryptedCache (Client Memory Cache):
 						|  Enables instant re-paging without re-running WebCrypto decryption. #[em Controlled Leak:] Decrypted rows remain in browser RAM until page unmount. Disabled by default.
@@ -227,6 +228,9 @@ KTabs
 
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue'
+import { useDemoCrypto } from '~/composables/useDemoCrypto'
+
+const { createEphemeralKey } = useDemoCrypto()
 
 const apiInterfaceCode = `interface IBlindIndexKeyring {
     activeKid: string
@@ -276,10 +280,8 @@ fieldOptionsProvider.setData([
 	{ label: 'Email (email_bidx)', value: 'email' }
 ])
 
-const hmacKeyring: Record<string, string> = {
-	k2025: 'legacy-hmac-salt-for-blind-indexing-2025',
-	k2026: 'modern-hmac-salt-for-blind-indexing-2026'
-}
+// Lazily populated strictly in browser memory on mount via useDemoCrypto()
+const hmacKeyring: Record<string, string> = {}
 
 const allEncryptedRecords = ref<IEncryptedRecord[]>([])
 const matchingRows = ref<IEncryptedRecord[]>([])
@@ -289,6 +291,9 @@ const rewrittenAst = ref<any>(null)
 const hmacCryptoKeys: Record<string, CryptoKey> = {}
 
 async function getOrCreateHmacKey(kid: string): Promise<CryptoKey> {
+	if (!hmacKeyring[kid]) {
+		hmacKeyring[kid] = createEphemeralKey()
+	}
 	if (!hmacCryptoKeys[kid]) {
 		const enc = new TextEncoder().encode(hmacKeyring[kid])
 		hmacCryptoKeys[kid] = await crypto.subtle.importKey(
@@ -309,6 +314,8 @@ async function computeHmacToken(val: string, kid: string): Promise<string> {
 }
 
 async function initDataset() {
+	if (!hmacKeyring.k2025) hmacKeyring.k2025 = createEphemeralKey()
+	if (!hmacKeyring.k2026) hmacKeyring.k2026 = createEphemeralKey()
 	const rawUsers = [
 		{ id: 1, name: 'Alice Smith', email: 'alice@securesuite.io', kid: 'k2025' },
 		{ id: 2, name: 'Bob Jones', email: 'bob@securesuite.io', kid: 'k2025' },

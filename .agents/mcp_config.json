@@ -3,7 +3,7 @@
     "katlux": {
       "command": "node",
       "args": [
-        "packages/katlux-mcp/bin/katlux-mcp.mjs"
+        "packages/katlux-mcp-core/bin/katlux-mcp-core.mjs"
       ]
     }
   }

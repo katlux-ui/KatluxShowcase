@@ -1,0 +1,248 @@
+import { Server } from '@modelcontextprotocol/sdk/server/index.js'
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
+import pkg from '../package.json' with { type: 'json' }
+
+import { getOrSyncWorkspaceIndex, clearWorkspaceIndexCache, schedulePrewarm } from './introspection/cache.js'
+import { buildInspectProjectInputSchema, handleInspectProject } from './tools/inspectProject.js'
+import { buildBatchInputSchema, handleBatch } from './tools/batch.js'
+import { discoverWorkspacePlugins, resolvePluginStates, type IResolvedPluginsState } from './plugin/loader.js'
+import type { IActivePluginInfo, IMcpHostContext, IMcpPlugin, IMcpPluginTool } from './plugin/types.js'
+import type { IInspectProjectArgs, IMcpBatchArgs, IMcpToolResult } from './types/tools.js'
+
+export interface ICreateServerOptions {
+	cwd?: string
+	plugins?: IMcpPlugin[]
+	disableAutoDiscovery?: boolean
+	instructions?: string
+}
+
+function buildServerInstructions(state?: IResolvedPluginsState): string {
+	const coreLine = 'Use katlux_inspect_project and katlux_batch before running grep/find or reading large files.'
+	if (!state) return coreLine
+	const pluginLines = state.pluginInfos
+		.filter(p => p.active)
+		.flatMap(p => p.guidance || [])
+	return [coreLine, ...pluginLines].join('\n')
+}
+
+function createHostContext(
+	rootCwd: string,
+	activeInfos: IActivePluginInfo[],
+	activeEnrichers: IResolvedPluginsState['activeEnrichers']
+): IMcpHostContext {
+	return {
+		cwd: rootCwd,
+		activePlugins: activeInfos,
+		getWorkspaceIndex: (targetRoot?: string) =>
+			getOrSyncWorkspaceIndex(targetRoot || rootCwd, {
+				enrichers: activeEnrichers,
+				activePlugins: activeInfos
+			}),
+		clearWorkspaceIndexCache
+	}
+}
+
+export function createServer(options: ICreateServerOptions = {}) {
+	const rootCwd = options.cwd || process.cwd()
+
+	const buildHostContext = (activeInfos: IActivePluginInfo[], activeEnrichers: IResolvedPluginsState['activeEnrichers']): IMcpHostContext =>
+		createHostContext(rootCwd, activeInfos, activeEnrichers)
+
+	let resolvedPromise: Promise<IResolvedPluginsState> | null = null
+
+	const ensurePluginsResolved = async (): Promise<IResolvedPluginsState> => {
+		if (options.plugins) {
+			return resolvePluginStates(options.plugins, rootCwd, infos => buildHostContext(infos, []))
+		}
+		if (options.disableAutoDiscovery) {
+			return resolvePluginStates([], rootCwd, infos => buildHostContext(infos, []))
+		}
+		if (!resolvedPromise) {
+			resolvedPromise = discoverWorkspacePlugins(rootCwd).then(discovered =>
+				resolvePluginStates(discovered, rootCwd, infos => buildHostContext(infos, []))
+			)
+		}
+		return resolvedPromise
+	}
+
+	const initialInstructions =
+		options.instructions ??
+		(options.plugins
+			? buildServerInstructions(resolvePluginStates(options.plugins, rootCwd, infos => buildHostContext(infos, [])))
+			: buildServerInstructions())
+
+	const server = new Server(
+		{
+			name: 'katlux-mcp-core',
+			version: pkg.version
+		},
+		{
+			capabilities: {
+				tools: {}
+			},
+			instructions: initialInstructions
+		}
+	)
+
+	const dispatchTool = async (
+		state: IResolvedPluginsState,
+		name: string,
+		args: Record<string, unknown>
+	): Promise<IMcpToolResult> => {
+		const hostCtx = buildHostContext(state.pluginInfos, state.activeEnrichers)
+
+		if (name === 'katlux_inspect_project') {
+			return await handleInspectProject(args as unknown as IInspectProjectArgs, {
+				enrichers: state.activeEnrichers,
+				activePlugins: state.pluginInfos
+			})
+		}
+
+		if (name === 'katlux_batch') {
+			return await handleBatch(args as unknown as IMcpBatchArgs, async (subTool, subArgs) => {
+				if (subTool === 'katlux_batch') {
+					return {
+						isError: true,
+						content: [{ type: 'text', text: 'Nested katlux_batch calls are not allowed.' }]
+					}
+				}
+				return await dispatchTool(state, subTool, subArgs)
+			})
+		}
+
+		for (const plugin of state.activePlugins) {
+			if (plugin.handleTool) {
+				const res = await plugin.handleTool(name, args, hostCtx)
+				if (res !== null) return res
+			}
+		}
+
+		throw new Error(`Unknown tool: ${name}`)
+	}
+
+	server.setRequestHandler(ListToolsRequestSchema, async () => {
+		const state = await ensurePluginsResolved()
+		const hostCtx = buildHostContext(state.pluginInfos, state.activeEnrichers)
+
+		const contributedScopes: string[] = []
+		const pluginTools: IMcpPluginTool[] = []
+
+		for (const plugin of state.activePlugins) {
+			if (plugin.enricher?.contributedScopes) {
+				contributedScopes.push(...plugin.enricher.contributedScopes)
+			}
+			if (plugin.getTools) {
+				pluginTools.push(...plugin.getTools(hostCtx))
+			}
+		}
+
+		const batchToolNames = [
+			'katlux_inspect_project',
+			...pluginTools.map(t => t.name)
+		]
+
+		const activePluginSummary = ['core', ...state.activePlugins.map(p => p.id)].join(', ')
+
+		return {
+			tools: [
+				...pluginTools,
+				{
+					name: 'katlux_batch',
+					description:
+						`Executes multiple MCP tool calls sequentially in a single round-trip across Core and active plugins (${activePluginSummary}).`,
+					inputSchema: buildBatchInputSchema(batchToolNames),
+					annotations: {
+						title: 'Batch MCP Tool Calls',
+						readOnlyHint: false,
+						destructiveHint: false,
+						idempotentHint: false,
+						openWorldHint: false
+					}
+				},
+				{
+					name: 'katlux_inspect_project',
+					description:
+						`Project introspection and cross-stack architectural inspection tool. Active plugins: [${activePluginSummary}]. Call before running grep or reading multiple files. Scopes: 'overview', 'stats', 'components', 'types', 'sql', 'slice', 'diff', 'tests'${contributedScopes.length > 0 ? ', ' + contributedScopes.map(s => `'${s}'`).join(', ') : ''}.`,
+					inputSchema: buildInspectProjectInputSchema(contributedScopes),
+					annotations: {
+						title: 'Inspect Project Architecture',
+						readOnlyHint: true,
+						destructiveHint: false,
+						idempotentHint: true,
+						openWorldHint: false
+					}
+				}
+			]
+		}
+	})
+
+	server.setRequestHandler(CallToolRequestSchema, async (request) => {
+		const state = await ensurePluginsResolved()
+		const { name, arguments: args = {} } = request.params
+		return await dispatchTool(state, name, args as Record<string, unknown>)
+	})
+
+	return server
+}
+
+export async function startServer(options: ICreateServerOptions = {}) {
+	const cwd = options.cwd || process.cwd()
+	const plugins = options.plugins ?? (options.disableAutoDiscovery ? [] : await discoverWorkspacePlugins(cwd))
+	const state = resolvePluginStates(plugins, cwd, activeInfos =>
+		createHostContext(cwd, activeInfos, [])
+	)
+
+	if (process.argv.includes('--stats')) {
+		const res = await handleInspectProject(
+			{ scope: 'stats', cwd },
+			{ enrichers: state.activeEnrichers, activePlugins: state.pluginInfos }
+		)
+		console.log(res.content?.[0]?.text || '')
+		process.exit(0)
+	}
+
+	const server = createServer({
+		...options,
+		cwd,
+		plugins,
+		instructions: options.instructions ?? buildServerInstructions(state)
+	})
+	const transport = new StdioServerTransport()
+	await server.connect(transport)
+	const pluginNames = ['core', ...state.activePlugins.map(p => p.id)].join(', ')
+	console.error(`[katlux-mcp-core] MCP Server running on stdio (active plugins: ${pluginNames})`)
+
+	schedulePrewarm(cwd, {
+		enrichers: state.activeEnrichers,
+		activePlugins: state.pluginInfos
+	})
+}
+
+export * from './types/index.js'
+export * from './introspection/index.js'
+export * from './plugin/loader.js'
+export {
+	assertSafeWorkspace,
+	assertInspectableRoot,
+	safeReadFile,
+	isDenylistedPath,
+	hasProjectSignals,
+	hasInspectableProjectSignals,
+	hasKatluxPackages,
+	isDescendantOf,
+	isKatluxWorkspace,
+	fsSecurityHooks,
+	SECRET_DENYLIST_PATTERNS
+} from './utils/pathConfinement.js'
+export { handleBatch, executeBatchCalls, batchSchema, buildBatchInputSchema } from './tools/batch.js'
+export {
+	handleInspectProject,
+	inspectProjectSchema,
+	buildInspectProjectInputSchema,
+	CORE_INSPECT_SCOPES,
+	truncateAtLineBoundary,
+	MAX_TEXT_CHARS,
+	runGit,
+	getGitHistory
+} from './tools/inspectProject.js'

@@ -8,9 +8,16 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer
 			template(#showcase)
-				KPanel
-					template(#header) CApplicationCache Example
-					p Application Cache is ideal for global server-side data (such as main page product lists or category trees) that should be shared across all visitors on the Node.js server. It persists until expiration or server restart, and is never hydrated to the client.
+				KGrid(direction="column" gap="md")
+					KPanel
+						template(#header) CApplicationCache Example
+						p Application Cache is ideal for global server-side data (such as main page product lists or category trees) that should be shared across all visitors on the Node.js server. It persists until expiration or server restart, and is never hydrated to the client.
+					CacheProviderDemo(
+						strategy="Application"
+						storageTarget="Server Application Map"
+						cacheKey="global_catalog_cache"
+						description="Caches shared application-wide payloads in Nitro server memory across concurrent requests."
+					)
 			template(#code)
 				CodeBlock
 					pre.

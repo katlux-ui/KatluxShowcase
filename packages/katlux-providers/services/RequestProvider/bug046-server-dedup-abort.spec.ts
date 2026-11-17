@@ -333,6 +333,13 @@ describe('BUG-046: Server Request Deduplication, Context Isolation, Abort Fan-Ou
 			expect(queuedBody.payload.ciphertext).toBeDefined()
 			expect(queuedBody.payload.ciphertext).not.toContain('classified-payload-content')
 
+			// BUG-063: Secret key material and plaintext encryption options must never be persisted in queue storage
+			const serializedQueue = JSON.stringify(queue)
+			expect(serializedQueue).not.toContain('01234567890123456789012345678901')
+			expect(serializedQueue).not.toContain('"encryption":')
+			expect(queuedBody.encryption).toBeUndefined()
+			expect((queue[0].options as any).encryption).toBeUndefined()
+
 			// Flush queue
 			await RequestQueue.flushAll()
 

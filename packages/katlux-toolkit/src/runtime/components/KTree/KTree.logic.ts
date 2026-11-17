@@ -104,7 +104,7 @@ export const KTreeDefaultProps = {
 }
 
 export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
-	const { pageData, setFilter, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(props.dataProvider)
+	const { pageData, setFilter, loading: dpLoading, initialLoad: dpInitialLoad } = useDataProvider(() => props.dataProvider)
 
 	const isLoading = computed(() => {
 		if (typeof props.loading === 'boolean') {

@@ -49,7 +49,7 @@ export interface IStreamWithBufferMetric<I, O> extends TransformStream<I, O> {
 
 /** Header magic identifier: ASCII 'KTLXSTRM' */
 const STREAM_MAGIC = 'KTLXSTRM'
-const STREAM_VERSION = 1
+const STREAM_VERSION = 2
 const STREAM_ALGORITHM = 1 // AES-256-GCM
 const DEFAULT_CHUNK_SIZE = 65536 // 64 KiB
 const MIN_CHUNK_SIZE = 4096 // 4 KiB
@@ -57,11 +57,27 @@ const MAX_CHUNK_SIZE = 4194304 // 4 MiB
 const TAG_LENGTH_BYTES = 16
 
 /**
+ * Checks whether a string is a valid base64-encoded 256-bit (32-byte) key.
+ */
+function isBase64Key256(str: string): boolean {
+	const trimmed = str.trim()
+	if (trimmed.length !== 43 && trimmed.length !== 44) return false
+	if (!/^[A-Za-z0-9+/_-]+=*$/.test(trimmed)) return false
+	try {
+		const bytes = CKeyManager.fromBase64(trimmed)
+		return bytes.length === 32
+	} catch {
+		return false
+	}
+}
+
+/**
  * Resolves a key or keyProvider into a CryptoKey for wrapping/unwrapping.
  */
 async function resolveWrappingKey(
 	keyProvider: CryptoKey | TKeyProvider,
-	name: string = 'key'
+	name: string = 'key',
+	salt?: Uint8Array
 ): Promise<CryptoKey> {
 	if (!keyProvider) {
 		throw new Error(`[CWebCryptoStreamCipher] ${name} is required.`)
@@ -75,14 +91,18 @@ async function resolveWrappingKey(
 		if (trimmed.startsWith('base64:')) {
 			return await CKeyManager.importAESKey(trimmed.slice(7), 'AES-KW', false)
 		}
-		// Treat unprefixed strings as human passphrases and derive 256-bit AES-KW key via PBKDF2
+		if (isBase64Key256(trimmed)) {
+			return await CKeyManager.importAESKey(trimmed, 'AES-KW', false)
+		}
+		// Treat unprefixed non-base64 strings as human passphrases and derive 256-bit AES-KW key via PBKDF2
 		const subtle = getSubtleCrypto()
 		const phraseBytes = textEncoder.encode(resolved)
 		const baseKey = await subtle.importKey('raw', phraseBytes, 'PBKDF2', false, ['deriveKey'])
+		const effectiveSalt = salt || getRandomValues(new Uint8Array(16))
 		return await subtle.deriveKey(
 			{
 				name: 'PBKDF2',
-				salt: textEncoder.encode('katlux:stream-cipher:kdf-salt'),
+				salt: effectiveSalt as BufferSource,
 				iterations: 310_000,
 				hash: 'SHA-256'
 			},
@@ -108,7 +128,8 @@ function serializeHeader(
 	chunkSize: number,
 	noncePrefix: Uint8Array,
 	kid: string | undefined,
-	wrappedDek: Uint8Array
+	wrappedDek: Uint8Array,
+	salt: Uint8Array
 ): Uint8Array {
 	const magicBytes = textEncoder.encode(STREAM_MAGIC)
 	const kidBytes = kid ? textEncoder.encode(kid) : new Uint8Array(0)
@@ -122,7 +143,7 @@ function serializeHeader(
 		throw new Error('[CWebCryptoStreamCipher] Wrapped DEK exceeds maximum length of 65535 bytes.')
 	}
 
-	const totalLength = 8 + 1 + 1 + 4 + 7 + 1 + kidLength + 2 + wrappedDekLength
+	const totalLength = 8 + 1 + 1 + 4 + 7 + 16 + 1 + kidLength + 2 + wrappedDekLength
 	const header = new Uint8Array(totalLength)
 	const view = new DataView(header.buffer, header.byteOffset, header.byteLength)
 
@@ -131,11 +152,12 @@ function serializeHeader(
 	view.setUint8(9, STREAM_ALGORITHM)
 	view.setUint32(10, chunkSize, false)
 	header.set(noncePrefix, 14)
-	view.setUint8(21, kidLength)
+	header.set(salt, 21)
+	view.setUint8(37, kidLength)
 	if (kidLength > 0) {
-		header.set(kidBytes, 22)
+		header.set(kidBytes, 38)
 	}
-	const offsetAfterKid = 22 + kidLength
+	const offsetAfterKid = 38 + kidLength
 	view.setUint16(offsetAfterKid, wrappedDekLength, false)
 	header.set(wrappedDek, offsetAfterKid + 2)
 
@@ -154,23 +176,18 @@ function parseHeader(buffer: Uint8Array): {
 	noncePrefix: Uint8Array
 	kid?: string
 	wrappedDek: Uint8Array
+	salt: Uint8Array
 } | null {
 	if (buffer.length < 22) return null
-	const kidLength = buffer[21]
-	if (buffer.length < 22 + kidLength + 2) return null
-
-	const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength)
-	const wrappedDekLength = view.getUint16(22 + kidLength, false)
-	const totalHeaderLength = 22 + kidLength + 2 + wrappedDekLength
-	if (buffer.length < totalHeaderLength) return null
 
 	// Validate magic
 	const magic = textDecoder.decode(buffer.slice(0, 8))
 	if (magic !== STREAM_MAGIC) {
 		throw new Error('ERR_STREAM_UNSUPPORTED')
 	}
+	const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength)
 	const version = view.getUint8(8)
-	if (version !== STREAM_VERSION) {
+	if (version !== 1 && version !== 2) {
 		throw new Error('ERR_STREAM_UNSUPPORTED')
 	}
 	const algorithm = view.getUint8(9)
@@ -182,6 +199,44 @@ function parseHeader(buffer: Uint8Array): {
 		throw new Error('ERR_STREAM_UNSUPPORTED')
 	}
 	const noncePrefix = buffer.slice(14, 21)
+
+	if (version === 2) {
+		if (buffer.length < 38) return null
+		const salt = buffer.slice(21, 37)
+		const kidLength = buffer[37]
+		if (buffer.length < 38 + kidLength + 2) return null
+		const wrappedDekLength = view.getUint16(38 + kidLength, false)
+		const totalHeaderLength = 38 + kidLength + 2 + wrappedDekLength
+		if (buffer.length < totalHeaderLength) return null
+
+		let kid: string | undefined
+		if (kidLength > 0) {
+			kid = textDecoder.decode(buffer.slice(38, 38 + kidLength))
+		}
+		const offsetAfterKid = 38 + kidLength
+		const wrappedDek = buffer.slice(offsetAfterKid + 2, offsetAfterKid + 2 + wrappedDekLength)
+		const headerBytes = buffer.slice(0, totalHeaderLength)
+
+		return {
+			headerBytes,
+			headerLength: totalHeaderLength,
+			version,
+			algorithm,
+			chunkSize,
+			noncePrefix,
+			kid,
+			wrappedDek,
+			salt
+		}
+	}
+
+	// Legacy v1 header layout (without salt field)
+	const kidLength = buffer[21]
+	if (buffer.length < 22 + kidLength + 2) return null
+	const wrappedDekLength = view.getUint16(22 + kidLength, false)
+	const totalHeaderLength = 22 + kidLength + 2 + wrappedDekLength
+	if (buffer.length < totalHeaderLength) return null
+
 	let kid: string | undefined
 	if (kidLength > 0) {
 		kid = textDecoder.decode(buffer.slice(22, 22 + kidLength))
@@ -189,6 +244,7 @@ function parseHeader(buffer: Uint8Array): {
 	const offsetAfterKid = 22 + kidLength
 	const wrappedDek = buffer.slice(offsetAfterKid + 2, offsetAfterKid + 2 + wrappedDekLength)
 	const headerBytes = buffer.slice(0, totalHeaderLength)
+	const salt = textEncoder.encode('katlux:stream-cipher:kdf-salt')
 
 	return {
 		headerBytes,
@@ -198,7 +254,8 @@ function parseHeader(buffer: Uint8Array): {
 		chunkSize,
 		noncePrefix,
 		kid,
-		wrappedDek
+		wrappedDek,
+		salt
 	}
 }
 
@@ -252,7 +309,8 @@ export function createEncryptionStream(
 	 */
 	const initialize = async () => {
 		if (headerBytes) return
-		const wrappingKey = await resolveWrappingKey(options.key, 'options.key')
+		const salt = getRandomValues(new Uint8Array(16))
+		const wrappingKey = await resolveWrappingKey(options.key, 'options.key', salt)
 
 		// 1. Generate fresh 256-bit DEK, extractable only for wrapping
 		dek = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt'])
@@ -265,7 +323,7 @@ export function createEncryptionStream(
 		noncePrefix = getRandomValues(new Uint8Array(7))
 
 		// 4. Serialize header
-		headerBytes = serializeHeader(chunkSize, noncePrefix, options.kid, wrappedDekBytes)
+		headerBytes = serializeHeader(chunkSize, noncePrefix, options.kid, wrappedDekBytes, salt)
 	}
 
 	/**
@@ -409,16 +467,16 @@ export function createDecryptionStream(
 		return res
 	}
 
-	const resolveUnwrappingKey = async (kid?: string): Promise<CryptoKey> => {
+	const resolveUnwrappingKey = async (kid?: string, salt?: Uint8Array): Promise<CryptoKey> => {
 		const keyring = options.keyring || options.keys
 		if (keyring && kid) {
 			const candidate = keyring[kid]
 			if (candidate) {
-				return await resolveWrappingKey(candidate as any, `keyring[${kid}]`)
+				return await resolveWrappingKey(candidate as any, `keyring[${kid}]`, salt)
 			}
 		}
 		if (options.key) {
-			return await resolveWrappingKey(options.key, 'options.key')
+			return await resolveWrappingKey(options.key, 'options.key', salt)
 		}
 		throw new Error('ERR_STREAM_UNSUPPORTED')
 	}
@@ -467,7 +525,7 @@ export function createDecryptionStream(
 				// Unwrap DEK
 				let unwrappingKey: CryptoKey
 				try {
-					unwrappingKey = await resolveUnwrappingKey(headerInfo.kid)
+					unwrappingKey = await resolveUnwrappingKey(headerInfo.kid, headerInfo.salt)
 				} catch (err: any) {
 					if (err?.message === 'ERR_STREAM_UNSUPPORTED') throw err
 					throw new Error('ERR_STREAM_UNSUPPORTED')

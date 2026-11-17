@@ -22,6 +22,7 @@
 | `cacheLifetime` | `number` | `undefined` | Cache expiration in milliseconds |
 | `filterDebounce` | `number` | `300` | Debounce time in ms for `setFilter` |
 | `sortDebounce` | `number` | `200` | Debounce time in ms for `setSortList` |
+| `locale` | `string` | `undefined` | BCP 47 locale tag for `Intl.Collator` string sorting (numeric collation enabled) |
 | `context` | `Record<string, unknown>` | `undefined` | Framework-agnostic SSR context (React SSR state, Next.js context, or Nuxt app instance) |
 | `nuxtApp` | `unknown` | `undefined` | *(Deprecated, use `context`)* Nuxt app instance for backward compatibility |
 | `refreshOnMutation` | `boolean` | `true` | Reload data after `create`/`update`/`delete` |

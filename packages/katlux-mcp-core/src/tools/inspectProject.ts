@@ -1,0 +1,233 @@
+/**
+ * Project introspection and architectural inspection tool (katlux_inspect_project).
+ * Katlux-agnostic core scopes ('overview', 'stats', 'components', 'types', 'sql', 'slice', 'diff', 'tests')
+ * plus plugin-contributed scopes (e.g. 'providers', 'presets' from `@katlux/mcp-helper`).
+ */
+
+import { z } from 'zod'
+import { assertInspectableRoot } from '../utils/pathConfinement.js'
+import { getOrSyncWorkspaceIndex } from '../introspection/cache.js'
+import { MAX_TEXT_CHARS, truncateAtLineBoundary } from './inspectProject/formatting.js'
+import { runGit, getGitHistory } from './inspectProject/git.js'
+import { handleOverview, handleStats } from './inspectProject/overviewAndStats.js'
+import { handleComponents } from './inspectProject/componentsProvidersPresets.js'
+import { handleTypes, handleDatabase } from './inspectProject/typesAndDatabase.js'
+import { handleSlice } from './inspectProject/sliceScope.js'
+import { handleDiff } from './inspectProject/diffScope.js'
+import { handleTests } from './inspectProject/testsScope.js'
+import type { IInspectProjectArgs, IMcpToolResult } from '../types/tools.js'
+import type { IActivePluginInfo, IWorkspaceEnricher } from '../plugin/types.js'
+
+export { MAX_TEXT_CHARS, truncateAtLineBoundary, runGit, getGitHistory }
+
+export const CORE_INSPECT_SCOPES = ['overview', 'stats', 'components', 'types', 'sql', 'slice', 'diff', 'tests'] as const
+
+export function buildInspectProjectInputSchema(extraScopes: string[] = []): Record<string, unknown> {
+	const allScopes = Array.from(new Set([...CORE_INSPECT_SCOPES, ...extraScopes]))
+	return {
+		type: 'object',
+		properties: {
+			scope: {
+				type: 'string',
+				enum: allScopes,
+				default: 'overview',
+				description: `Inspection scope: ${allScopes.map(s => `"${s}"`).join(', ')}. Default: "overview".`
+			},
+			target: {
+				type: 'string',
+				description:
+					'Target keyword, entity, page, component, CSS class/token, route, relative path, git ref/range ("staged", "HEAD~1", "main..HEAD", "log:5", or symbol/file filter) for "diff", or test filter ("bdd", "steps", "steps:<kw>", "unmatched-steps", "untested", "failing", or symbol/scenario) for "tests". Required for "slice".'
+			},
+			includeCode: {
+				type: 'boolean',
+				default: false,
+				description:
+					'If true (with target), includes exact source code snippet with line numbers (redacting sensitive keys). Default: false.'
+			},
+			includeGit: {
+				type: 'boolean',
+				default: false,
+				description:
+					'If true (with target), runs on-demand git log for matched files and lists linked issue keys or task annotations. Default: false.'
+			},
+			limit: {
+				type: 'number',
+				description: 'Max items before truncation (bounded by ~800 tokens cap)'
+			},
+			offset: {
+				type: 'number',
+				default: 0,
+				description: 'Pagination offset index for list scopes (default: 0)'
+			},
+			format: {
+				type: 'string',
+				enum: ['text', 'json'],
+				default: 'text',
+				description: 'Output format: "text" (default compact lossless text) or "json"'
+			},
+			cwd: {
+				type: 'string',
+				description: 'Project root directory (defaults to process.cwd())'
+			}
+		}
+	}
+}
+
+export const inspectProjectSchema = {
+	scope: z
+		.string()
+		.optional()
+		.default('overview')
+		.describe('Inspection scope ("overview", "stats", "components", "types", "sql", "slice", "diff", "tests", or plugin-contributed scopes)'),
+	target: z.string().optional(),
+	includeCode: z.boolean().optional().default(false),
+	includeGit: z.boolean().optional().default(false),
+	limit: z.number().optional(),
+	offset: z.number().optional().default(0),
+	format: z.enum(['text', 'json']).optional().default('text'),
+	cwd: z.string().optional()
+}
+
+export interface IInspectProjectContext {
+	enrichers?: IWorkspaceEnricher[]
+	activePlugins?: IActivePluginInfo[]
+}
+
+export async function handleInspectProject(
+	args: IInspectProjectArgs,
+	ctx?: IInspectProjectContext
+): Promise<IMcpToolResult> {
+	try {
+		const root = assertInspectableRoot(args.cwd || process.cwd())
+		const index = await getOrSyncWorkspaceIndex(root, {
+			enrichers: ctx?.enrichers,
+			activePlugins: ctx?.activePlugins
+		})
+
+		const scope = args.scope || 'overview'
+		const format = args.format || 'text'
+		const limit = args.limit ?? 30
+		const offset = args.offset ?? 0
+
+		let textOutput = ''
+
+		switch (scope) {
+			case 'overview':
+				textOutput = handleOverview(index, format)
+				break
+			case 'stats':
+				textOutput = handleStats(index, format)
+				break
+			case 'components':
+				textOutput = handleComponents(index, args.target, limit, offset, format)
+				break
+			case 'types':
+				textOutput = handleTypes(index, args.target, limit, offset, format)
+				break
+			case 'sql':
+				textOutput = handleDatabase(index, args.target, limit, offset, format)
+				break
+			case 'slice':
+				if (!args.target) {
+					return {
+						isError: true,
+						content: [
+							{
+								type: 'text' as const,
+								text: 'Error: scope="slice" requires a non-empty "target" argument.'
+							}
+						]
+					}
+				}
+				textOutput = handleSlice(
+					index,
+					args.target,
+					Boolean(args.includeCode),
+					Boolean(args.includeGit),
+					limit,
+					format
+				)
+				break
+			case 'diff': {
+				const diffRes = handleDiff(
+					index,
+					args.target,
+					Boolean(args.includeCode),
+					limit,
+					format
+				)
+				if (diffRes.isError) {
+					return {
+						isError: true,
+						content: [{ type: 'text' as const, text: diffRes.text }]
+					}
+				}
+				textOutput = diffRes.text
+				break
+			}
+			case 'tests':
+				textOutput = handleTests(
+					index,
+					args.target,
+					Boolean(args.includeCode),
+					limit,
+					offset,
+					format
+				)
+				break
+			default: {
+				let handledByPlugin: string | undefined
+				for (const enricher of index.enrichers || []) {
+					const res = enricher.inspectScope?.(scope, index, args)
+					if (res !== undefined) {
+						handledByPlugin = res
+						break
+					}
+				}
+				if (handledByPlugin === undefined) {
+					throw new Error(
+						`Unsupported inspection scope: "${scope}"${scope === 'providers' || scope === 'presets' ? ' (requires @katlux/mcp-helper plugin)' : ''}`
+					)
+				}
+				textOutput = handledByPlugin
+				break
+			}
+		}
+
+		const budget = args.includeCode ? 5000 : MAX_TEXT_CHARS
+		if (format === 'text' && textOutput.length > budget) {
+			const targetHint = args.target
+				? `a more specific target (current target="${args.target}") or limit`
+				: (args.offset !== undefined ? `pass offset=${offset + limit}` : 'a narrower target')
+			textOutput = truncateAtLineBoundary(textOutput, budget, `narrow with ${targetHint}`)
+		}
+
+		return {
+			content: [
+				{
+					type: 'text' as const,
+					text: textOutput,
+					annotations: {
+						audience: ['assistant']
+					},
+					_meta: {
+						untrustedWorkspaceContent: true,
+						contentOrigin: 'workspace',
+						includesSourceCode: Boolean(args.includeCode) && (scope === 'slice' || scope === 'diff')
+					}
+				}
+			]
+		}
+	} catch (err: unknown) {
+		return {
+			isError: true,
+			content: [
+				{
+					type: 'text' as const,
+					text: `Error during project inspection: ${err instanceof Error ? err.message : String(err)}`
+				}
+			]
+		}
+	}
+}
+

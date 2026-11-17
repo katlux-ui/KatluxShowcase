@@ -4,191 +4,61 @@ import {
 	computed,
 	unref,
 	isRef,
+	toValue,
 	watch,
 	onScopeDispose,
-	type Ref,
-	type ComputedRef,
-	type ShallowRef
+	type Ref
 } from 'vue'
-import { isEncrypted, type IDataFilter, type IDataSort, type TDataRow, type IDataProviderState } from '@katlux/providers'
+import type { IDataFilter } from '@katlux/providers'
 import { useVirtualScroll, type IUseVirtualScrollReturn } from './useVirtualScroll'
 import { useDataProvider, type IUseDataProviderReturn } from './useDataProvider'
+import type { IUseVirtualDatasetOptions, IUseVirtualDatasetReturn } from './virtualDataset/types'
+import {
+	buildSelectionIdSet,
+	computePageScopedSelectAllRows,
+	detectEncryptedCellValue,
+	extractVirtualRowId,
+	getTreeAncestorIds,
+	getTreeBranchRows
+} from './virtualDataset/treeSelectionHelpers'
+import {
+	classifyVirtualStateChange,
+	isUseDataProviderReturn,
+	resolveProviderAllDataRef,
+	resolveVirtualItemsArray,
+	resolveVirtualTotalCount,
+	type IVirtualProviderSnapshot
+} from './virtualDataset/cacheStateHelpers'
+import {
+	computeNextKeyboardFocusIndex,
+	resolveDomItemHeight,
+	resolveDomTheadOffset,
+	resolveDomViewportHeight
+} from './virtualDataset/keyboardNavHelpers'
 
-export interface IUseVirtualDatasetOptions<T = any> {
-	/**
-	 * Data provider instance, reactive ref to data provider, getter function,
-	 * or an already initialized useDataProvider return object.
-	 */
-	dataProvider?: any | Ref<any> | ComputedRef<any> | (() => any) | IUseDataProviderReturn<T>
-
-	/** Enable or disable virtualization. When false, acts as standard paginated dataset. */
-	virtualScroll?: boolean | Ref<boolean> | ComputedRef<boolean>
-
-	/** Height of each item in px (default: 40) or dynamic calculation callback */
-	itemHeight?: number | ((item: T, index: number) => number) | Ref<number | ((item: T, index: number) => number)> | ComputedRef<number | ((item: T, index: number) => number)>
-
-	/** Viewport height of the scroll container in px (default: 500) */
-	viewportHeight?: number | Ref<number> | ComputedRef<number> | (() => number)
-
-	/** Viewport height alias (same as viewportHeight) */
-	containerHeight?: number | Ref<number> | ComputedRef<number> | (() => number)
-
-	/** Number of buffer items above and below visible window (default: 5) */
-	buffer?: number | Ref<number> | ComputedRef<number>
-
-	/** Page size override (falls back to provider pageSize, then 10) */
-	pageSize?: number | Ref<number | undefined> | Ref<number> | ComputedRef<number | undefined>
-
-	/** Primary key field name (default: provider.idKey || 'id') */
-	idKey?: string | Ref<string> | ComputedRef<string>
-
-	/** Columns count for grid layouts (default: 1) */
-	columns?: number | Ref<number> | ComputedRef<number>
-
-	/** Distance from bottom in px to trigger infinite/streaming load (default: 100) */
-	scrollThreshold?: number
-
-	/** Callback fired when user scrolls near the bottom */
-	onThresholdReach?: () => void
-
-	/** Thead sticky offset in px for keyboard scroll calculation (default: 40) */
-	theadStickyOffset?: number
-
-	// --- Selection Bridge Options ---
-	/** Two-way bound or reactive array of selected rows */
-	selectedRows?: Ref<any[]>
-
-	/** Two-way bound or reactive flag for select-all state */
-	selectAll?: Ref<boolean>
-
-	/** Two-way bound or reactive array of unselected rows (exclusion list for dataset scope) */
-	unselectedRows?: Ref<any[]>
-
-	/** Selection scope ('page' or 'dataset'). Note: virtual mode automatically enforces 'dataset' */
-	selectAllScope?: 'page' | 'dataset' | Ref<'page' | 'dataset' | undefined> | Ref<'page' | 'dataset'> | ComputedRef<'page' | 'dataset' | undefined>
-}
-
-export interface IUseVirtualDatasetReturn<T = any> {
-	// Virtual Scroll & Projection
-	datasetItems: ComputedRef<T[]>
-	datatableItems: ComputedRef<T[]>
-	displayRows: ComputedRef<T[]>
-	visibleItems: ComputedRef<T[]>
-	startIndex: ComputedRef<number>
-	endIndex: ComputedRef<number>
-	topSpacerHeight: ComputedRef<number>
-	bottomSpacerHeight: ComputedRef<number>
-	totalHeight: ComputedRef<number>
-	scrollTop: Ref<number>
-	viewportHeight: Ref<number>
-	containerRef: Ref<HTMLElement | null>
-	onScroll: (e: Event | UIEvent) => void
-	scrollToIndex: (index: number, behavior?: ScrollBehavior, offset?: number) => void
-	containerCssVars: ComputedRef<Record<string, string>>
-
-	// Delivered Rows Cache & Decryption
-	deliveredRowsCache: ShallowRef<Map<any, T>>
-	invalidateCache: () => void
-	ensureVisiblePagesLoaded: () => void
-	isCellEncrypted: (val: any) => boolean
-
-	// Selection Bridge
-	rowIdKey: ComputedRef<string>
-	getRowKey: (row: any, index: number) => string | number
-	selectedRows: Ref<any[]>
-	selectAll: Ref<boolean>
-	unselectedRows: Ref<any[]>
-	effectiveSelectAllScope: ComputedRef<'page' | 'dataset'>
-	selectedRowIds: ComputedRef<Set<any>>
-	unselectedRowIds: ComputedRef<Set<any>>
-	isRowSelected: (row: any) => boolean
-	pageSelectedCount: ComputedRef<number>
-	isAllSelected: ComputedRef<boolean>
-	isIndeterminate: ComputedRef<boolean>
-	handleSelectAll: () => void
-	toggleRow: (row: any) => void
-
-	// Keyboard Navigation Bridge
-	focusedIndex: Ref<number>
-	handleKeyDown: (e: KeyboardEvent) => void
-	ensureVisible: (index: number) => void
-
-	// Provider State Bridge (from useDataProvider)
-	rawProvider: any
-	pageData: ShallowRef<T[]>
-	pageRows: ComputedRef<T[]>
-	rowCount: Ref<number>
-	dpRowCount: Ref<number>
-	filter: Ref<IDataFilter | null>
-	dpFilter: Ref<IDataFilter | null>
-	activeFilter: ComputedRef<IDataFilter | null>
-	sortList: Ref<IDataSort[]>
-	dpSortList: Ref<IDataSort[]>
-	loading: Ref<boolean>
-	dpLoading: Ref<boolean>
-	initialLoad: Ref<boolean>
-	dpInitialLoad: Ref<boolean>
-	isLoading: ComputedRef<boolean>
-	error: Ref<any>
-	dpError: Ref<any>
-	stateVersion: Ref<number>
-	dpStateVersion: Ref<number>
-	filterSortVersion: Ref<number>
-	dpFilterSortVersion: Ref<number>
-	currentPage: Ref<number>
-	dpCurrentPage: Ref<number>
-	pageSize: Ref<number>
-	dpPageSize: Ref<number>
-	effectivePageSize: ComputedRef<number>
-	dpFields: ComputedRef<string[]>
-	setCurrentPage: (page: number) => void
-	setPageSize: (size: number) => void
-	setFilter: (filter: IDataFilter | null, immediate?: boolean) => void | Promise<void>
-	setSortList: (sortList: IDataSort[], immediate?: boolean) => void | Promise<void>
-	refresh: () => Promise<void> | void
-	loadPageData: () => Promise<void> | void
-	getState: () => IDataProviderState<T>
-	setState: (partial: Partial<IDataProviderState<T>>) => void
-}
-
-function isUseDataProviderReturn<T>(val: any): val is IUseDataProviderReturn<T> {
-	return (
-		val !== null &&
-		typeof val === 'object' &&
-		'pageData' in val &&
-		isRef(val.pageData) &&
-		'stateVersion' in val &&
-		isRef(val.stateVersion)
-	)
-}
+export type { IUseVirtualDatasetOptions, IUseVirtualDatasetReturn } from './virtualDataset/types'
+export { getTreeBranchRows, getTreeAncestorIds } from './virtualDataset/treeSelectionHelpers'
 
 /**
- * useVirtualDataset
- *
- * Centralized composable bridge connecting Katlux DataProviders with
- * virtual scrolling, row delivery caching, decryption retention,
- * page slice queueing, keyboard navigation, and dataset selection.
+ * Centralized composable bridge connecting Katlux DataProviders with virtual scrolling,
+ * delivered-row caching, decryption retention, page queue scheduling, keyboard navigation,
+ * and flat/tree selection state.
  */
 export function useVirtualDataset<T = any>(
 	options: IUseVirtualDatasetOptions<T>
 ): IUseVirtualDatasetReturn<T> {
-	// 1. Resolve DataProvider bridge
 	const resolveRawProvider = (): any => {
 		if (isUseDataProviderReturn<T>(options.dataProvider)) {
 			return options.dataProvider.rawProvider
 		}
-		if (typeof options.dataProvider === 'function') {
-			return options.dataProvider()
-		}
-		return isRef(options.dataProvider) ? options.dataProvider.value : options.dataProvider
+		return toValue(options.dataProvider)
 	}
 
 	const rawProvider = resolveRawProvider()
-	const initialPageSize = unref(options.pageSize) ?? (rawProvider as any)?.pageSize ?? 10
-	const datasetPageSize = ref<number>(initialPageSize)
+	const datasetPageSize = ref<number>(toValue(options.pageSize) ?? (rawProvider as any)?.pageSize ?? 10)
 
-	if (options.pageSize !== undefined && isRef(options.pageSize)) {
-		watch(() => unref(options.pageSize), (newVal) => {
+	if (options.pageSize !== undefined && (isRef(options.pageSize) || typeof options.pageSize === 'function')) {
+		watch(() => toValue(options.pageSize), (newVal) => {
 			if (newVal !== undefined && newVal !== datasetPageSize.value) {
 				datasetPageSize.value = newVal
 			}
@@ -197,11 +67,9 @@ export function useVirtualDataset<T = any>(
 
 	const dpBridge: IUseDataProviderReturn<T> = isUseDataProviderReturn<T>(options.dataProvider)
 		? options.dataProvider
-		: useDataProvider<T>(() => resolveRawProvider(), {
-			pageSize: datasetPageSize
-		})
+		: useDataProvider<T>(() => resolveRawProvider(), { pageSize: datasetPageSize })
 
-	// 2. Extra event listener bridge for providers implementing EventEmitter pattern (e.g. dp.on('change', ...))
+	let customChangeCount = 0
 	let customUnsub: (() => void) | null = null
 	const attachCustomProviderListener = (dp: any) => {
 		if (customUnsub) {
@@ -211,6 +79,7 @@ export function useVirtualDataset<T = any>(
 		if (dp && typeof dp.on === 'function') {
 			try {
 				const off = dp.on('change', () => {
+					customChangeCount++
 					dpBridge.stateVersion.value++
 				})
 				customUnsub = () => {
@@ -222,7 +91,6 @@ export function useVirtualDataset<T = any>(
 	}
 
 	attachCustomProviderListener(resolveRawProvider())
-
 	try {
 		onScopeDispose(() => {
 			if (customUnsub) {
@@ -230,30 +98,19 @@ export function useVirtualDataset<T = any>(
 				customUnsub = null
 			}
 		})
-	} catch {
-		// Outside effect scope (e.g. testing)
-	}
+	} catch {}
 
 	if (isRef(options.dataProvider) || typeof options.dataProvider === 'function') {
-		watch(resolveRawProvider, (newDp) => {
-			attachCustomProviderListener(newDp)
-		})
+		watch(resolveRawProvider, (newDp) => attachCustomProviderListener(newDp))
 	}
 
-	// 3. Normalized reactive aliases
 	const pageRows = computed<T[]>(() => dpBridge.pageData.value || [])
-	const activeFilter = computed<IDataFilter | null>(() => {
-		return dpBridge.filter.value || (dpBridge.rawProvider as any)?.filter || null
-	})
-
+	const activeFilter = computed<IDataFilter | null>(() => dpBridge.filter.value || (dpBridge.rawProvider as any)?.filter || null)
 	const effectivePageSize = computed<number>(() => {
-		const ps = unref(options.pageSize) ?? dpBridge.pageSize.value ?? (dpBridge.rawProvider as any)?.pageSize
+		const ps = toValue(options.pageSize) ?? dpBridge.pageSize.value ?? (dpBridge.rawProvider as any)?.pageSize
 		return typeof ps === 'number' && ps > 0 ? ps : 10
 	})
-
-	const isLoading = computed<boolean>(() => {
-		return dpBridge.loading.value || dpBridge.initialLoad.value || false
-	})
+	const isLoading = computed<boolean>(() => dpBridge.loading.value || dpBridge.initialLoad.value || false)
 
 	const dpFields = computed<string[]>(() => {
 		const _ver = dpBridge.stateVersion.value
@@ -267,125 +124,147 @@ export function useVirtualDataset<T = any>(
 		return []
 	})
 
-	const rowIdKey = computed<string>(() => {
-		return unref(options.idKey) || (dpBridge.rawProvider as any)?.idKey || 'id'
-	})
+	const rowIdKey = computed<string>(() => toValue(options.idKey) || (dpBridge.rawProvider as any)?.idKey || 'id')
 
-	// 4. Data source for virtualization: full items array when virtualScroll is true
-	const datasetItems = computed<T[]>(() => {
-		// Reactive dependency on provider state updates
-		const _ver = dpBridge.stateVersion.value
-		const currentRows = pageRows.value
-		const dp = dpBridge.rawProvider
-		const isVirtual = unref(options.virtualScroll)
-
-		if (isVirtual && dp) {
-			if (Array.isArray(dp.rowMap)) return dp.rowMap
-			if (Array.isArray(dp.rowMap?.value)) return dp.rowMap.value
-			if (Array.isArray(dp.allVisibleRows)) return dp.allVisibleRows
-			if (Array.isArray(dp.allVisibleRows?.value)) return dp.allVisibleRows.value
-			if (Array.isArray(dp.allVisibleNodes)) return dp.allVisibleNodes
-			if (Array.isArray(dp.allVisibleNodes?.value)) return dp.allVisibleNodes.value
-			if (Array.isArray(dp.filteredData?.value)) return dp.filteredData.value
-			if (Array.isArray(dp.filteredData)) return dp.filteredData
-			if (Array.isArray(dp.allData?.value)) return dp.allData.value
-			if (Array.isArray(dp.allData)) return dp.allData
-			if (Array.isArray(dp.data)) return dp.data
+	// Avoid invoking dynamic height callbacks `(item, index) => number` as 0-arg Vue getters via toValue()
+	const resolveItemHeightOption = (): number | ((item: T, index: number) => number) | undefined => {
+		const raw = unref(options.itemHeight)
+		if (typeof raw === 'function' && raw.length === 0) {
+			return (raw as () => number | ((item: T, index: number) => number) | undefined)()
 		}
-		return currentRows
+		return raw as number | ((item: T, index: number) => number) | undefined
+	}
+
+	const datasetItems = computed<T[]>(() => {
+		const _ver = dpBridge.stateVersion.value
+		return resolveVirtualItemsArray(dpBridge.rawProvider, pageRows.value, Boolean(toValue(options.virtualScroll)))
 	})
 
-	// 5. Virtual scroll windowing
 	const virtualScrollReturn: IUseVirtualScrollReturn<T> = useVirtualScroll<T>({
 		totalCount: computed(() => {
 			const _ver = dpBridge.stateVersion.value
-			const isVirtual = unref(options.virtualScroll)
-			if (isVirtual) {
-				const rc = dpBridge.rowCount.value ?? (dpBridge.rawProvider as any)?.rowCount
-				const count = typeof rc === 'number' ? rc : unref(rc)
-				if (typeof count === 'number' && count >= 0) return count
-				if (Array.isArray((dpBridge.rawProvider as any)?.rowMap)) {
-					return (dpBridge.rawProvider as any).rowMap.length
-				}
-			}
-			return pageRows.value.length
+			return resolveVirtualTotalCount(
+				dpBridge.rawProvider,
+				dpBridge.rowCount.value,
+				datasetItems.value,
+				pageRows.value.length,
+				Boolean(toValue(options.virtualScroll))
+			)
 		}),
 		items: datasetItems,
-		itemHeight: options.itemHeight ?? 40,
-		containerHeight: options.viewportHeight ?? options.containerHeight ?? 500,
-		buffer: options.buffer ?? 5,
-		virtualScroll: computed(() => !!unref(options.virtualScroll)),
+		itemHeight: computed(() => resolveItemHeightOption() ?? 40),
+		containerHeight: computed(() => toValue(options.viewportHeight) ?? toValue(options.containerHeight) ?? 500),
+		buffer: computed(() => toValue(options.buffer) ?? 5),
+		virtualScroll: computed(() => !!toValue(options.virtualScroll)),
 		columns: options.columns,
 		scrollThreshold: options.scrollThreshold,
 		onThresholdReach: () => {
 			const dp = dpBridge.rawProvider as any
-			if (unref(options.virtualScroll)) {
-				if (typeof dp?.loadMore === 'function') {
-					dp.loadMore()
-				}
-			} else {
-				if (typeof dp?.loadMore === 'function') {
-					dp.loadMore()
-				} else if (typeof dp?.nextPage === 'function' && dp.hasMore) {
-					dp.nextPage()
-				}
+			if (toValue(options.virtualScroll)) {
+				const isServerRandomJump = Boolean(dp && typeof dp.pageDataHandler === 'function' && startIndex.value > datasetItems.value.length)
+				if (typeof dp?.loadMore === 'function' && !isServerRandomJump) dp.loadMore()
+			} else if (typeof dp?.loadMore === 'function') {
+				dp.loadMore()
+			} else if (typeof dp?.nextPage === 'function' && dp.hasMore) {
+				dp.nextPage()
 			}
 			options.onThresholdReach?.()
 		}
 	})
 
 	const {
-		visibleItems,
-		startIndex,
-		endIndex,
-		topSpacerHeight,
-		bottomSpacerHeight,
-		totalHeight,
-		scrollTop,
-		viewportHeight,
-		containerRef,
-		onScroll,
-		scrollToIndex,
-		containerCssVars
+		visibleItems, startIndex, endIndex, topSpacerHeight, bottomSpacerHeight,
+		totalHeight, scrollTop, viewportHeight, containerRef, onScroll, scrollToIndex, containerCssVars
 	} = virtualScrollReturn
 
-	// 6. Delivered rows caching and page queueing
 	const deliveredRowsCache = shallowRef<Map<any, T>>(new Map())
+	const deliveredIndexCache = shallowRef<Map<number, T>>(new Map())
+	const deliveredRowVersions = new Map<any, number>()
 	const requestedPages = new Set<number>()
 	let isFetchingPage = false
 	const pageQueue: number[] = []
 	let cacheGeneration = 0
+	let dataVersion = 0
 
-	// Track delivered page rows in persistent cache so previously loaded pages stay decrypted
-	watch(pageRows, (rows) => {
+	const buildSnapshot = (dp: any): IVirtualProviderSnapshot => ({
+		stateVersion: dpBridge.stateVersion.value,
+		pageRowsRef: pageRows.value,
+		allDataRef: resolveProviderAllDataRef(dp),
+		loading: Boolean(dpBridge.loading.value),
+		initialLoad: Boolean(dpBridge.initialLoad.value),
+		error: dpBridge.error.value,
+		rowCount: dpBridge.rowCount.value,
+		currentPage: dpBridge.currentPage.value,
+		batchGeneration: dp?._batchGeneration,
+		loadedBatchesSize: dp?.loadedBatches instanceof Set ? dp.loadedBatches.size : 0,
+		batchProgress: dp?.batchProgress,
+		isBatchLoading: Boolean(dp?.isBatchLoading),
+		customChangeCount
+	})
+
+	let snapshot = buildSnapshot(dpBridge.rawProvider)
+
+	const writeRowsToCache = (rows: T[], startIdx: number, reset: boolean) => {
+		if (reset) deliveredRowVersions.clear()
+		const nextCache = reset ? new Map<any, T>() : new Map(deliveredRowsCache.value)
+		const nextIndexCache = reset ? new Map<number, T>() : new Map(deliveredIndexCache.value)
 		if (Array.isArray(rows) && rows.length > 0) {
 			const idKey = rowIdKey.value
-			const nextCache = new Map(deliveredRowsCache.value)
-			for (const r of rows) {
-				const id = (r as any)?.[idKey] ?? (r as any)?.id ?? (r as any)?._id
+			for (let i = 0; i < rows.length; i++) {
+				const r = rows[i]
+				nextIndexCache.set(startIdx + i, r)
+				const id = extractVirtualRowId(r, idKey)
 				if (id !== undefined && id !== null) {
 					nextCache.set(id, r)
+					deliveredRowVersions.set(id, dataVersion)
 				}
 			}
-			deliveredRowsCache.value = nextCache
-			const curPage = dpBridge.currentPage.value || (dpBridge.rawProvider as any)?.currentPage || 1
-			requestedPages.add(curPage)
 		}
-	}, { immediate: true })
+		deliveredRowsCache.value = nextCache
+		deliveredIndexCache.value = nextIndexCache
+	}
+
+	const getStateClassification = (dp: any) => classifyVirtualStateChange({
+		dp,
+		dpBridgeStateVersion: dpBridge.stateVersion.value,
+		pageRowsRef: pageRows.value,
+		loading: Boolean(dpBridge.loading.value),
+		initialLoad: Boolean(dpBridge.initialLoad.value),
+		error: dpBridge.error.value,
+		currentPage: dpBridge.currentPage.value,
+		customChangeCount,
+		isFetchingPage,
+		snapshot
+	})
+
+	if (Array.isArray(pageRows.value) && pageRows.value.length > 0) {
+		const dp = dpBridge.rawProvider as any
+		const curPage = dpBridge.currentPage.value || dp?.currentPage || 1
+		const ps = effectivePageSize.value
+		writeRowsToCache(pageRows.value, curPage > 1 && ps > 0 ? (curPage - 1) * ps : 0, true)
+		requestedPages.add(curPage)
+	}
+	snapshot = buildSnapshot(dpBridge.rawProvider)
 
 	const processPageQueue = async () => {
 		if (isFetchingPage || pageQueue.length === 0) return
 		const nextPage = pageQueue.shift()!
 		const dp = dpBridge.rawProvider as any
-		if (!dp) return
+		if (!dp) {
+			requestedPages.delete(nextPage)
+			return
+		}
 
 		const currentGen = cacheGeneration
+		const versionBefore = dpBridge.stateVersion.value
+		const pageBefore = pageRows.value
+		const allBefore = resolveProviderAllDataRef(dp)
 		isFetchingPage = true
+		let resolved = false
 		try {
 			const ps = effectivePageSize.value
 			const pageStart = (nextPage - 1) * ps
 			const pageEnd = pageStart + ps
-
 			let resolvedRows: T[] | undefined
 			if (typeof dp.resolveRangeRows === 'function') {
 				resolvedRows = await dp.resolveRangeRows(pageStart, pageEnd)
@@ -393,33 +272,32 @@ export function useVirtualDataset<T = any>(
 				resolvedRows = await dp.getWindowRows(pageStart, pageEnd)
 			} else if (typeof dp.loadRange === 'function') {
 				await dp.loadRange(pageStart, pageEnd)
-				if (Array.isArray(dp.rowMap)) {
-					resolvedRows = dp.rowMap.slice(pageStart, pageEnd)
-				}
+				if (Array.isArray(dp.rowMap)) resolvedRows = dp.rowMap.slice(pageStart, pageEnd)
 			}
 
 			if (currentGen !== cacheGeneration) return
 
+			if (
+				dpBridge.stateVersion.value !== versionBefore &&
+				pageRows.value === pageBefore &&
+				resolveProviderAllDataRef(dp) === allBefore &&
+				dpBridge.currentPage.value === snapshot.currentPage
+			) {
+				// Providers like CTreeClientDataProvider decrypt nodes and call notify() inside resolveRangeRows without replacing pageData/allData
+				snapshot.stateVersion = dpBridge.stateVersion.value
+				snapshot.rowCount = dpBridge.rowCount.value
+			}
+
 			if (Array.isArray(resolvedRows) && resolvedRows.length > 0) {
-				const idKey = rowIdKey.value
-				const nextCache = new Map(deliveredRowsCache.value)
-				for (const r of resolvedRows) {
-					const id = (r as any)?.[idKey] ?? (r as any)?.id ?? (r as any)?._id
-					if (id !== undefined && id !== null) {
-						nextCache.set(id, r)
-					}
-				}
-				deliveredRowsCache.value = nextCache
-			} else {
-				requestedPages.delete(nextPage)
+				writeRowsToCache(resolvedRows, pageStart, false)
+				resolved = true
 			}
 		} catch (err) {
 			console.warn('[useVirtualDataset] processPageQueue error:', err)
 		} finally {
+			if (!resolved && currentGen === cacheGeneration) requestedPages.delete(nextPage)
 			isFetchingPage = false
-			if (pageQueue.length > 0) {
-				processPageQueue()
-			}
+			if (pageQueue.length > 0) processPageQueue()
 		}
 	}
 
@@ -432,21 +310,27 @@ export function useVirtualDataset<T = any>(
 	}
 
 	const ensureVisiblePagesLoaded = () => {
-		if (!unref(options.virtualScroll)) return
+		if (typeof window === 'undefined' || !toValue(options.virtualScroll)) return
 		const start = startIndex.value
 		const end = endIndex.value
-
 		const dp = dpBridge.rawProvider as any
-		if (dp && typeof dp.ensureRangeLoaded === 'function') {
-			dp.ensureRangeLoaded(start, end)
-		}
+		if (dp && typeof dp.ensureRangeLoaded === 'function') dp.ensureRangeLoaded(start, end)
 
-		// Progressive accumulation for paginated API and server data providers
+		const ps = effectivePageSize.value
+		if (!ps || ps <= 0) return
+
+		const startPage = Math.floor(start / ps) + 1
+		const endPage = Math.floor(Math.max(0, end - 1) / ps) + 1
+		const isServerRandomAccess = Boolean(dp && typeof dp.pageDataHandler === 'function')
+		const loadedCount = datasetItems.value.length
+		const nextSequentialPage = Math.floor(loadedCount / ps) + 1
+		const isAdjacentToLoaded = startPage <= nextSequentialPage && nextSequentialPage <= endPage
+
 		const vHeight = typeof viewportHeight.value === 'number' && viewportHeight.value > 0 ? viewportHeight.value : 500
-		const rawH = unref(options.itemHeight)
+		const rawH = resolveItemHeightOption()
 		const iHeight = typeof rawH === 'number' && rawH > 0 ? rawH : 40
 		const visibleEnd = Math.ceil((scrollTop.value + vHeight) / iHeight)
-		const needsMore = (scrollTop.value > 0 && end > datasetItems.value.length) || (visibleEnd > datasetItems.value.length)
+		const needsMore = (scrollTop.value > 0 && end > loadedCount) || (visibleEnd > loadedCount)
 
 		if (
 			dp &&
@@ -455,155 +339,134 @@ export function useVirtualDataset<T = any>(
 			dp.hasMore &&
 			!dp.loading &&
 			!dp._inFlightLoadMore &&
-			needsMore
+			needsMore &&
+			(!isServerRandomAccess || isAdjacentToLoaded)
 		) {
 			const res = dp.loadMore()
 			if (res instanceof Promise) {
-				res.catch((err: any) => {
-					console.warn('[useVirtualDataset] loadMore error:', err)
-				})
+				res.catch((err: any) => console.warn('[useVirtualDataset] loadMore error:', err))
 			}
 		}
 
-		const ps = effectivePageSize.value
-		if (!ps || ps <= 0) return
-
-		const startPage = Math.floor(start / ps) + 1
-		const endPage = Math.floor(Math.max(0, end - 1) / ps) + 1
-
-		for (let p = startPage; p <= endPage; p++) {
-			queuePage(p)
-		}
+		for (let p = startPage; p <= endPage; p++) queuePage(p)
 	}
 
-	watch([startIndex, endIndex, () => datasetItems.value.length, dpBridge.stateVersion, () => unref(options.virtualScroll)], () => {
-		ensureVisiblePagesLoaded()
+	watch([startIndex, endIndex, () => datasetItems.value.length, dpBridge.stateVersion, () => !!toValue(options.virtualScroll)], () => {
+		if (typeof window !== 'undefined') ensureVisiblePagesLoaded()
 	}, { immediate: true })
 
 	const invalidateCache = () => {
 		cacheGeneration++
-		deliveredRowsCache.value = new Map()
+		dataVersion++
 		requestedPages.clear()
 		pageQueue.length = 0
-		if (Array.isArray(pageRows.value) && pageRows.value.length > 0) {
-			const idKey = rowIdKey.value
-			const nextCache = new Map()
-			for (const r of pageRows.value) {
-				const id = (r as any)?.[idKey] ?? (r as any)?.id ?? (r as any)?._id
-				if (id !== undefined && id !== null) {
-					nextCache.set(id, r)
-				}
-			}
-			deliveredRowsCache.value = nextCache
-			const curPage = dpBridge.currentPage.value || (dpBridge.rawProvider as any)?.currentPage || 1
-			requestedPages.add(curPage)
-		}
-		if (unref(options.virtualScroll)) {
-			ensureVisiblePagesLoaded()
-		}
+		const dp = dpBridge.rawProvider as any
+		const curPage = dpBridge.currentPage.value || dp?.currentPage || 1
+		const ps = effectivePageSize.value
+		writeRowsToCache(pageRows.value, curPage > 1 && ps > 0 ? (curPage - 1) * ps : 0, true)
+		if (Array.isArray(pageRows.value) && pageRows.value.length > 0) requestedPages.add(curPage)
+		snapshot = buildSnapshot(dp)
+		if (typeof window !== 'undefined' && toValue(options.virtualScroll)) ensureVisiblePagesLoaded()
 	}
 
-	// Reset cache on filter, sort, or provider updates
-	watch([dpBridge.filter, dpBridge.sortList, dpBridge.filterSortVersion], () => {
-		invalidateCache()
+	watch([dpBridge.stateVersion, pageRows], () => {
+		const dp = dpBridge.rawProvider as any
+		const action = getStateClassification(dp)
+		if (action === 'invalidate') {
+			invalidateCache()
+			return
+		}
+		if (action === 'accumulate' || action === 'pageSwitch') {
+			if (action === 'pageSwitch') {
+				deliveredIndexCache.value = new Map()
+				requestedPages.clear()
+			}
+			if (Array.isArray(pageRows.value) && pageRows.value.length > 0) {
+				const curPage = dpBridge.currentPage.value || dp?.currentPage || 1
+				const ps = effectivePageSize.value
+				writeRowsToCache(pageRows.value, curPage > 1 && ps > 0 ? (curPage - 1) * ps : 0, false)
+				requestedPages.add(curPage)
+			}
+		}
+		snapshot = buildSnapshot(dp)
 	})
 
-	// Also reset if raw provider instance changes
-	watch(() => dpBridge.rawProvider, () => {
-		invalidateCache()
-	})
+	watch([dpBridge.filter, dpBridge.sortList, dpBridge.filterSortVersion], () => invalidateCache())
+	watch(() => dpBridge.rawProvider, () => invalidateCache())
 
-	// 7. Projected display rows combining visible window with delivered rows cache
 	const displayRows = computed<T[]>(() => {
-		if (unref(options.virtualScroll)) {
-			const items = visibleItems.value
-			const cache = deliveredRowsCache.value
-			const dp = dpBridge.rawProvider as any
-			const hasRefDecrypt = dp && typeof dp.getDecryptedRow === 'function'
+		if (!toValue(options.virtualScroll)) return pageRows.value
+		const _ver = dpBridge.stateVersion.value
+		const start = startIndex.value
+		const end = endIndex.value
+		const count = Math.max(0, end - start)
+		if (count === 0) return []
 
-			if (cache.size > 0 || hasRefDecrypt) {
-				const idKey = rowIdKey.value
-				return items.map((item) => {
-					const id = (item as any)?.[idKey] ?? (item as any)?.id ?? (item as any)?._id
-					if (id !== undefined && id !== null && cache.has(id)) {
-						return cache.get(id)!
+		const rawAll = datasetItems.value
+		const items = visibleItems.value
+		const dp = dpBridge.rawProvider as any
+		const staleState = getStateClassification(dp) === 'invalidate'
+		const cache = staleState ? null : deliveredRowsCache.value
+		const indexCache = staleState ? null : deliveredIndexCache.value
+		const hasRefDecrypt = dp && typeof dp.getDecryptedRow === 'function'
+		const idKey = rowIdKey.value
+
+		const result = new Array<T>(count)
+		for (let i = 0; i < count; i++) {
+			const absIdx = start + i
+			const item = absIdx < rawAll.length ? rawAll[absIdx] : (i < items.length ? items[i] : undefined)
+			if (item !== undefined && item !== null) {
+				const id = extractVirtualRowId(item, idKey)
+				if (cache !== null && id !== undefined && id !== null && cache.has(id) && deliveredRowVersions.get(id) === dataVersion) {
+					result[i] = cache.get(id)!
+					continue
+				}
+				if (hasRefDecrypt && typeof item === 'object') {
+					const decrypted = dp.getDecryptedRow(item)
+					if (decrypted) {
+						result[i] = decrypted
+						continue
 					}
-					if (hasRefDecrypt && typeof item === 'object' && item !== null) {
-						const decrypted = dp.getDecryptedRow(item)
-						if (decrypted) return decrypted
-					}
-					return item
-				})
+				}
+				result[i] = item
+				continue
 			}
-			return items
+			if (indexCache !== null && indexCache.has(absIdx)) {
+				result[i] = indexCache.get(absIdx)!
+				continue
+			}
+			result[i] = { __encrypted: true, __skeleton: true } as unknown as T
 		}
-		return pageRows.value
+		return result
 	})
 
-	// 8. Cell encryption detector
-	const isCellEncrypted = (val: any): boolean => {
-		if (!val || typeof val !== 'object') return false
-		if (val.__encrypted === true) return true
-		const cipher = (dpBridge.rawProvider as any)?.cipherProvider
-		if (cipher && typeof cipher.isEncrypted === 'function') {
-			return cipher.isEncrypted(val)
-		}
-		return typeof isEncrypted === 'function' ? isEncrypted(val) : false
-	}
+	const isCellEncrypted = (val: any): boolean => detectEncryptedCellValue(val, dpBridge.rawProvider)
 
-	// 9. Selection bridge
 	const selectedRows: Ref<any[]> = (options.selectedRows ?? ref<any[]>([])) as Ref<any[]>
 	const selectAll: Ref<boolean> = (options.selectAll ?? ref<boolean>(false)) as Ref<boolean>
 	const unselectedRows: Ref<any[]> = (options.unselectedRows ?? ref<any[]>([])) as Ref<any[]>
 	const selectAllFilter = ref<string | null>(null)
 
 	const effectiveSelectAllScope = computed<'page' | 'dataset'>(() => {
-		if (unref(options.virtualScroll)) {
-			if (unref(options.selectAllScope) === 'page') {
-				console.warn(
-					'[useVirtualDataset] virtualScroll is enabled with selectAllScope="page". Overriding selectAllScope to "dataset" because page-scoped selection is incompatible with virtual scrolling.'
-				)
+		if (toValue(options.virtualScroll)) {
+			if (toValue(options.selectAllScope) === 'page') {
+				console.warn('[useVirtualDataset] virtualScroll is enabled with selectAllScope="page". Overriding selectAllScope to "dataset" because page-scoped selection is incompatible with virtual scrolling.')
 			}
 			return 'dataset'
 		}
-		return unref(options.selectAllScope) || 'page'
+		return toValue(options.selectAllScope) || 'page'
 	})
 
 	const getRowKey = (row: any, index: number): string | number => {
 		const idKey = rowIdKey.value
-		if (row && row[idKey] !== undefined && row[idKey] !== null) {
-			return row[idKey]
-		}
-		if (row && row.id !== undefined && row.id !== null) {
-			return row.id
-		}
-		if (row && row._id !== undefined && row._id !== null) {
-			return row._id
-		}
-		return unref(options.virtualScroll) ? startIndex.value + index : index
+		if (row && row[idKey] !== undefined && row[idKey] !== null) return row[idKey]
+		if (row && row.id !== undefined && row.id !== null) return row.id
+		if (row && row._id !== undefined && row._id !== null) return row._id
+		return toValue(options.virtualScroll) ? startIndex.value + index : index
 	}
 
-	const selectedRowIds = computed<Set<any>>(() => {
-		const idKey = rowIdKey.value
-		const set = new Set<any>()
-		for (const r of selectedRows.value || []) {
-			const id = (r as any)?.[idKey] ?? (r as any)?.id ?? (r as any)?._id ?? r
-			set.add(id)
-			set.add(r)
-		}
-		return set
-	})
-
-	const unselectedRowIds = computed<Set<any>>(() => {
-		const idKey = rowIdKey.value
-		const set = new Set<any>()
-		for (const r of unselectedRows.value || []) {
-			const id = (r as any)?.[idKey] ?? (r as any)?.id ?? (r as any)?._id ?? r
-			set.add(id)
-			set.add(r)
-		}
-		return set
-	})
+	const selectedRowIds = computed<Set<any>>(() => buildSelectionIdSet(selectedRows.value, rowIdKey.value))
+	const unselectedRowIds = computed<Set<any>>(() => buildSelectionIdSet(unselectedRows.value, rowIdKey.value))
 
 	const isRowSelected = (row: any): boolean => {
 		const idKey = rowIdKey.value
@@ -633,306 +496,154 @@ export function useVirtualDataset<T = any>(
 	const isAllSelected = computed<boolean>(() => {
 		const total = datasetItems.value.length
 		if (total === 0) return false
-		if (effectiveSelectAllScope.value === 'dataset') {
-			if (selectAll.value === true) {
-				if (selectAllFilter.value !== null && selectAllFilter.value !== JSON.stringify(activeFilter.value)) {
-					return pageSelectedCount.value === total
-				}
-				return unselectedRows.value.length === 0
+		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value === true) {
+			if (selectAllFilter.value !== null && selectAllFilter.value !== JSON.stringify(activeFilter.value)) {
+				return pageSelectedCount.value === total
 			}
-			return pageSelectedCount.value === total
+			return unselectedRows.value.length === 0
 		}
 		return pageSelectedCount.value === total
 	})
 
 	const isIndeterminate = computed<boolean>(() => {
 		const total = datasetItems.value.length
-		if (total === 0) return false
-		if (isAllSelected.value) return false
-		if (effectiveSelectAllScope.value === 'dataset') {
-			if (selectAll.value === true) {
-				if (selectAllFilter.value !== null && selectAllFilter.value !== JSON.stringify(activeFilter.value)) {
-					return pageSelectedCount.value > 0
-				}
-				return unselectedRows.value.length > 0
+		if (total === 0 || isAllSelected.value) return false
+		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value === true) {
+			if (selectAllFilter.value !== null && selectAllFilter.value !== JSON.stringify(activeFilter.value)) {
+				return pageSelectedCount.value > 0
 			}
-			return pageSelectedCount.value > 0
+			return unselectedRows.value.length > 0
 		}
 		return pageSelectedCount.value > 0 && pageSelectedCount.value < total
 	})
 
 	const handleSelectAll = () => {
-		const total = datasetItems.value.length
-		if (total === 0) return
-
+		if (datasetItems.value.length === 0) return
 		if (effectiveSelectAllScope.value === 'dataset') {
-			if (isAllSelected.value) {
-				selectAll.value = false
-				selectAllFilter.value = null
-				unselectedRows.value = []
-				selectedRows.value = []
-			} else {
-				selectAll.value = true
-				selectAllFilter.value = JSON.stringify(activeFilter.value)
-				unselectedRows.value = []
-				selectedRows.value = []
-			}
+			const nextAll = !isAllSelected.value
+			selectAll.value = nextAll
+			selectAllFilter.value = nextAll ? JSON.stringify(activeFilter.value) : null
+			unselectedRows.value = []
+			selectedRows.value = []
 			return
 		}
-
-		// page scope: retain selections from other pages
-		const idKey = rowIdKey.value
-		if (isAllSelected.value) {
-			const pageIdSet = new Set(
-				datasetItems.value.map((r: any) => r?.[idKey] ?? r?.id ?? r?._id ?? r)
-			)
-			selectedRows.value = (selectedRows.value || []).filter((r: any) => {
-				const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
-				return !pageIdSet.has(id) && !pageIdSet.has(r)
-			})
-			unselectedRows.value = []
-			selectAll.value = false
-		} else {
-			const existingIds = selectedRowIds.value
-			const toAdd = datasetItems.value.filter((r: any) => {
-				const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
-				return !existingIds.has(id) && !existingIds.has(r)
-			})
-			selectedRows.value = [...(selectedRows.value || []), ...toAdd]
-			unselectedRows.value = []
-			selectAll.value = false
-		}
+		selectedRows.value = computePageScopedSelectAllRows(
+			datasetItems.value, selectedRows.value || [], selectedRowIds.value,
+			dpBridge.rawProvider, rowIdKey.value, isAllSelected.value
+		)
+		unselectedRows.value = []
+		selectAll.value = false
 	}
 
 	const toggleRow = (row: any) => {
 		const idKey = rowIdKey.value
 		const rowId = (row as any)?.[idKey] ?? (row as any)?.id ?? (row as any)?._id ?? row
+		const branchRows = getTreeBranchRows(row, dpBridge.rawProvider, datasetItems.value, idKey)
+		const branchIdSet = new Set<any>([row, rowId, ...branchRows.map((b: any) => b?.[idKey] ?? b?.id ?? b?._id ?? b)])
 
 		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
-			const isCurrentlyExcluded =
-				unselectedRowIds.value.has(rowId) || unselectedRowIds.value.has(row)
-			if (isCurrentlyExcluded) {
+			if (unselectedRowIds.value.has(rowId) || unselectedRowIds.value.has(row)) {
 				unselectedRows.value = (unselectedRows.value || []).filter((r: any) => {
 					const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
-					return rId !== rowId && r !== row
+					return !branchIdSet.has(rId) && !branchIdSet.has(r)
 				})
 			} else {
-				unselectedRows.value = [...(unselectedRows.value || []), row]
+				const existing = unselectedRowIds.value
+				const toAdd = branchRows.filter((b: any) => {
+					const bId = b?.[idKey] ?? b?.id ?? b?._id ?? b
+					return !existing.has(bId) && !existing.has(b)
+				})
+				unselectedRows.value = [...(unselectedRows.value || []), ...toAdd]
 			}
 			return
 		}
 
-		const isSelected = isRowSelected(row)
-		if (isSelected) {
-			const next = (selectedRows.value || []).filter((r: any) => {
+		if (isRowSelected(row)) {
+			for (const ancId of getTreeAncestorIds(row, dpBridge.rawProvider, datasetItems.value, idKey)) branchIdSet.add(ancId)
+			selectedRows.value = (selectedRows.value || []).filter((r: any) => {
 				const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
-				return rId !== rowId && r !== row
+				return !branchIdSet.has(rId) && !branchIdSet.has(r)
 			})
-			selectedRows.value = next
 		} else {
-			selectedRows.value = [...(selectedRows.value || []), row]
+			const existing = new Set(selectedRowIds.value)
+			const toAdd: any[] = []
+			for (const b of branchRows) {
+				const bId = b?.[idKey] ?? b?.id ?? b?._id ?? b
+				if (!existing.has(bId) && !existing.has(b)) {
+					existing.add(bId)
+					toAdd.push(b)
+				}
+			}
+			selectedRows.value = [...(selectedRows.value || []), ...toAdd]
 		}
 	}
 
-	// 10. Keyboard Navigation Bridge
 	const focusedIndex = ref<number>(-1)
 	const theadStickyOffset = options.theadStickyOffset ?? 40
-
-	const resolveTheadOffset = (): number => {
-		if (containerRef.value) {
-			const thead = containerRef.value.querySelector('thead') as HTMLElement | null
-			if (thead && thead.offsetHeight > 0) {
-				return thead.offsetHeight
-			}
-		}
-		return theadStickyOffset
-	}
-
-	const resolveItemH = (): number => {
-		if (containerRef.value) {
-			const rowEl = containerRef.value.querySelector('tbody tr, [role="row"]') as HTMLElement | null
-			if (rowEl && rowEl.offsetHeight > 0) {
-				return rowEl.offsetHeight
-			}
-		}
-		const raw = unref(options.itemHeight)
-		if (typeof raw === 'function') return 40
-		return typeof raw === 'number' && raw > 0 ? raw : 40
-	}
-
-	const resolveVpH = (): number => {
-		if (containerRef.value && containerRef.value.clientHeight > 0) {
-			return containerRef.value.clientHeight
-		}
-		if (viewportHeight.value > 0) {
-			return viewportHeight.value
-		}
-		const v = options.viewportHeight ?? options.containerHeight
-		if (typeof v === 'function') return v() || 500
-		const num = unref(v)
-		return typeof num === 'number' && num > 0 ? num : 500
-	}
 
 	const ensureVisible = (index: number) => {
 		const total = datasetItems.value.length
 		if (total === 0) return
-
-		const itemH = resolveItemH()
-		const vpH = resolveVpH()
-
+		const itemH = resolveDomItemHeight(containerRef.value, resolveItemHeightOption())
+		const vpH = resolveDomViewportHeight(containerRef.value, viewportHeight.value, toValue(options.viewportHeight) ?? toValue(options.containerHeight))
 		const rowTop = index * itemH
 		const rowBottom = rowTop + itemH
 
 		if (rowTop < scrollTop.value) {
-			const offset = resolveTheadOffset()
-			scrollToIndex(index, 'auto', index > 0 ? offset : 0)
+			scrollToIndex(index, 'auto', index > 0 ? resolveDomTheadOffset(containerRef.value, theadStickyOffset) : 0)
 		} else if (rowBottom > scrollTop.value + vpH) {
 			const targetScroll = Math.max(0, rowBottom - vpH)
 			scrollTop.value = targetScroll
-			if (containerRef.value) {
-				containerRef.value.scrollTop = targetScroll
-			}
+			if (containerRef.value) containerRef.value.scrollTop = targetScroll
 		}
 	}
 
 	const handleKeyDown = (e: KeyboardEvent) => {
-		if (!unref(options.virtualScroll)) return
+		if (!toValue(options.virtualScroll)) return
 		const total = datasetItems.value.length
 		if (total === 0) return
-
-		const itemH = resolveItemH()
-		const vpH = resolveVpH()
-
-		const firstInView = Math.floor(scrollTop.value / itemH)
-		const lastInView = Math.min(total - 1, Math.floor((scrollTop.value + vpH) / itemH) - 1)
-
-		if (e.key === 'ArrowDown') {
-			e.preventDefault()
-			if (focusedIndex.value < firstInView || focusedIndex.value > lastInView) {
-				focusedIndex.value = Math.min(total - 1, firstInView)
-			} else {
-				focusedIndex.value = Math.min(total - 1, focusedIndex.value + 1)
-			}
-			ensureVisible(focusedIndex.value)
-		} else if (e.key === 'ArrowUp') {
-			e.preventDefault()
-			if (focusedIndex.value < firstInView || focusedIndex.value > lastInView) {
-				focusedIndex.value = Math.max(0, lastInView)
-			} else {
-				focusedIndex.value = Math.max(0, focusedIndex.value - 1)
-			}
-			ensureVisible(focusedIndex.value)
-		} else if (e.key === 'PageDown') {
-			e.preventDefault()
-			const step = Math.max(1, Math.floor(vpH / itemH))
-			if (focusedIndex.value < firstInView || focusedIndex.value > lastInView) {
-				focusedIndex.value = Math.min(total - 1, firstInView + step)
-			} else {
-				focusedIndex.value = Math.min(total - 1, focusedIndex.value + step)
-			}
-			ensureVisible(focusedIndex.value)
-		} else if (e.key === 'PageUp') {
-			e.preventDefault()
-			const step = Math.max(1, Math.floor(vpH / itemH))
-			if (focusedIndex.value < firstInView || focusedIndex.value > lastInView) {
-				focusedIndex.value = Math.max(0, lastInView - step)
-			} else {
-				focusedIndex.value = Math.max(0, focusedIndex.value - step)
-			}
-			ensureVisible(focusedIndex.value)
-		} else if (e.key === 'Home') {
-			e.preventDefault()
-			focusedIndex.value = 0
-			scrollToIndex(0, 'auto', 0)
-		} else if (e.key === 'End') {
-			e.preventDefault()
-			focusedIndex.value = total - 1
-			scrollToIndex(total - 1, 'auto', theadStickyOffset)
-		}
+		const itemH = resolveDomItemHeight(containerRef.value, resolveItemHeightOption())
+		const vpH = resolveDomViewportHeight(containerRef.value, viewportHeight.value, toValue(options.viewportHeight) ?? toValue(options.containerHeight))
+		const next = computeNextKeyboardFocusIndex({
+			key: e.key,
+			currentFocus: focusedIndex.value,
+			total,
+			firstInView: Math.floor(scrollTop.value / itemH),
+			lastInView: Math.min(total - 1, Math.floor((scrollTop.value + vpH) / itemH) - 1),
+			pageStep: Math.max(1, Math.floor(vpH / itemH))
+		})
+		if (!next) return
+		e.preventDefault()
+		focusedIndex.value = next.nextIndex
+		if (next.scrollMode === 'home') scrollToIndex(0, 'auto', 0)
+		else if (next.scrollMode === 'end') scrollToIndex(total - 1, 'auto', theadStickyOffset)
+		else ensureVisible(next.nextIndex)
 	}
 
 	return {
-		// Virtual Scroll & Projection
-		datasetItems,
-		datatableItems: datasetItems,
-		displayRows,
-		visibleItems,
-		startIndex,
-		endIndex,
-		topSpacerHeight,
-		bottomSpacerHeight,
-		totalHeight,
-		scrollTop,
-		viewportHeight,
-		containerRef,
-		onScroll,
-		scrollToIndex,
-		containerCssVars,
-
-		// Delivered Rows Cache & Decryption
-		deliveredRowsCache,
-		invalidateCache,
-		ensureVisiblePagesLoaded,
-		isCellEncrypted,
-
-		// Selection Bridge
-		rowIdKey,
-		getRowKey,
-		selectedRows,
-		selectAll,
-		unselectedRows,
-		effectiveSelectAllScope,
-		selectedRowIds,
-		unselectedRowIds,
-		isRowSelected,
-		pageSelectedCount,
-		isAllSelected,
-		isIndeterminate,
-		handleSelectAll,
-		toggleRow,
-
-		// Keyboard Navigation Bridge
-		focusedIndex,
-		handleKeyDown,
-		ensureVisible,
-
-		// Provider State Bridge (from useDataProvider)
-		get rawProvider() {
-			return dpBridge.rawProvider
-		},
-		pageData: dpBridge.pageData,
-		pageRows,
-		rowCount: dpBridge.rowCount,
-		dpRowCount: dpBridge.rowCount,
-		filter: dpBridge.filter,
-		dpFilter: dpBridge.filter,
-		activeFilter,
-		sortList: dpBridge.sortList,
-		dpSortList: dpBridge.sortList,
-		loading: dpBridge.loading,
-		dpLoading: dpBridge.loading,
-		initialLoad: dpBridge.initialLoad,
-		dpInitialLoad: dpBridge.initialLoad,
-		isLoading,
-		error: dpBridge.error,
-		dpError: dpBridge.error,
-		stateVersion: dpBridge.stateVersion,
-		dpStateVersion: dpBridge.stateVersion,
-		filterSortVersion: dpBridge.filterSortVersion,
-		dpFilterSortVersion: dpBridge.filterSortVersion,
-		currentPage: dpBridge.currentPage,
-		dpCurrentPage: dpBridge.currentPage,
-		pageSize: dpBridge.pageSize,
-		dpPageSize: dpBridge.pageSize,
-		effectivePageSize,
-		dpFields,
-		setCurrentPage: dpBridge.setCurrentPage,
-		setPageSize: dpBridge.setPageSize,
-		setFilter: dpBridge.setFilter,
-		setSortList: dpBridge.setSortList,
-		refresh: dpBridge.refresh,
-		loadPageData: dpBridge.loadPageData,
-		getState: dpBridge.getState,
-		setState: dpBridge.setState
+		datasetItems, datatableItems: datasetItems, displayRows, visibleItems,
+		startIndex, endIndex, topSpacerHeight, bottomSpacerHeight, totalHeight,
+		scrollTop, viewportHeight, containerRef, onScroll, scrollToIndex, containerCssVars,
+		deliveredRowsCache, invalidateCache, ensureVisiblePagesLoaded, isCellEncrypted,
+		rowIdKey, getRowKey, selectedRows, selectAll, unselectedRows, effectiveSelectAllScope,
+		selectedRowIds, unselectedRowIds, isRowSelected, pageSelectedCount, isAllSelected,
+		isIndeterminate, handleSelectAll, toggleRow,
+		focusedIndex, handleKeyDown, ensureVisible,
+		get rawProvider() { return dpBridge.rawProvider },
+		pageData: dpBridge.pageData, pageRows, rowCount: dpBridge.rowCount, dpRowCount: dpBridge.rowCount,
+		filter: dpBridge.filter, dpFilter: dpBridge.filter, activeFilter,
+		sortList: dpBridge.sortList, dpSortList: dpBridge.sortList,
+		loading: dpBridge.loading, dpLoading: dpBridge.loading,
+		initialLoad: dpBridge.initialLoad, dpInitialLoad: dpBridge.initialLoad, isLoading,
+		error: dpBridge.error, dpError: dpBridge.error,
+		stateVersion: dpBridge.stateVersion, dpStateVersion: dpBridge.stateVersion,
+		filterSortVersion: dpBridge.filterSortVersion, dpFilterSortVersion: dpBridge.filterSortVersion,
+		currentPage: dpBridge.currentPage, dpCurrentPage: dpBridge.currentPage,
+		pageSize: dpBridge.pageSize, dpPageSize: dpBridge.pageSize,
+		effectivePageSize, dpFields,
+		setCurrentPage: dpBridge.setCurrentPage, setPageSize: dpBridge.setPageSize,
+		setFilter: dpBridge.setFilter, setSortList: dpBridge.setSortList,
+		refresh: dpBridge.refresh, loadPageData: dpBridge.loadPageData,
+		getState: dpBridge.getState, setState: dpBridge.setState
 	}
 }

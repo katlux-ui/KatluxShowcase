@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { reactive, ref, nextTick } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
-import { useKDataIteratorLogic } from './KDataIterator.logic'
+import { useKDataIteratorLogic, normalizeIteratorColumns } from './KDataIterator.logic'
 
 describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
 	it('syncs pageSize and currentPage props with dataProvider methods', async () => {
@@ -88,13 +88,68 @@ describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
 		setCurrentPage(2)
 		await new Promise(r => setTimeout(r, 10))
 		expect(emitFn).toHaveBeenCalledWith('update:currentPage', 2)
-		expect(emitFn).not.toHaveBeenCalledWith('update:page', 2)
-		expect(emitFn).not.toHaveBeenCalledWith('page-change', 2)
+		expect(emitFn).toHaveBeenCalledWith('update:page', 2)
+		expect(emitFn).toHaveBeenCalledWith('page-change', 2)
 
 		setPageSize(4)
 		await new Promise(r => setTimeout(r, 10))
 		expect(emitFn).toHaveBeenCalledWith('update:pageSize', 4)
-		expect(emitFn).not.toHaveBeenCalledWith('update:itemsPerPage', 4)
+		expect(emitFn).toHaveBeenCalledWith('update:itemsPerPage', 4)
+	})
+
+	it('normalizes positive and invalid/boundary column values', () => {
+		expect(normalizeIteratorColumns(3)).toBe(3)
+		expect(normalizeIteratorColumns('4')).toBe(4)
+		expect(normalizeIteratorColumns(2.9)).toBe(2)
+		// Boundary / negative / non-numeric inputs fall back to default (3)
+		expect(normalizeIteratorColumns(0)).toBe(3)
+		expect(normalizeIteratorColumns(-5)).toBe(3)
+		expect(normalizeIteratorColumns('invalid')).toBe(3)
+		expect(normalizeIteratorColumns(undefined, 2)).toBe(2)
+	})
+
+	it('manages layout and columns state with two-way emissions and prop syncing', async () => {
+		const provider = new CFlatClientDataProvider({ pageSize: 5 })
+		provider.setData([{ id: 1, name: 'Item 1' }])
+		const emitFn = vi.fn()
+
+		const props = reactive({
+			dataProvider: provider,
+			layout: 'list' as 'list' | 'grid',
+			columns: 3 as number | string
+		})
+
+		const { activeLayout, activeColumns, setLayout, setColumns } = useKDataIteratorLogic(props as any, emitFn as any)
+
+		expect(activeLayout.value).toBe('list')
+		expect(activeColumns.value).toBe(3)
+
+		setLayout('grid')
+		expect(activeLayout.value).toBe('grid')
+		expect(emitFn).toHaveBeenCalledWith('update:layout', 'grid')
+
+		setColumns('4')
+		expect(activeColumns.value).toBe(4)
+		expect(emitFn).toHaveBeenCalledWith('update:columns', 4)
+
+		// Boundary invalid column falls back to 3
+		setColumns(-1)
+		expect(activeColumns.value).toBe(3)
+		expect(emitFn).toHaveBeenCalledWith('update:columns', 3)
+
+		// External prop updates sync internal refs
+		props.layout = 'list'
+		props.columns = 2
+		await nextTick()
+		expect(activeColumns.value).toBe(2)
+
+		props.layout = 'grid'
+		await nextTick()
+		expect(activeLayout.value).toBe('grid')
+
+		props.layout = 'list'
+		await nextTick()
+		expect(activeLayout.value).toBe('list')
 	})
 })
 

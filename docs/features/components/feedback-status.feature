@@ -1,4 +1,4 @@
-@showcase @components @feedback
+ @showcase @components @feedback
 Feature: Feedback and Status Components (/components/alert, loader, toast, icon)
   As an application user
   I want clear notifications, loading progress indicators, banner alerts, and iconography
@@ -34,7 +34,7 @@ Feature: Feedback and Status Components (/components/alert, loader, toast, icon)
   # ---------------------------------------------------------
   Scenario: Triggering ephemeral toast notifications (/components/toast)
     Given the user navigates to "/components/toast"
-    When the user clicks "Show Success Toast"
+    When the user clicks "Success Toast"
     Then a toast message floats in the top-right corner saying "Changes saved successfully"
     And after 4000ms the toast automatically dismisses and slides out of view
 

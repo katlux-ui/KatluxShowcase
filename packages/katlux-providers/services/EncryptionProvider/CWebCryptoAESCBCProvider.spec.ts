@@ -610,6 +610,49 @@ describe('CWebCryptoAESCBCProvider', () => {
 				})
 			).rejects.toThrow(/Unauthorized key: missing kid in envelope while allowedKids is enforced under strict mode/)
 		})
+
+		it('BUG-069: Encrypt a record field with AES-CBC and contextual AAD; decrypt with different record AAD rejects with HMAC failure', async () => {
+			const provider = new CWebCryptoAESCBCProvider('secure-cbc-key-for-aad-test')
+			const record1 = { id: 101, iban: 'TR123456789012345678901234' }
+			const record2 = { id: 102, iban: 'TR987654321098765432109876' }
+
+			// Encrypt record 1 field 'iban' with contextual AAD bound to record 101
+			const encrypted1 = await provider.encrypt(record1, { fields: ['iban'], strict: true })
+			expect(encrypted1.iban.__encrypted).toBe(true)
+			expect(encrypted1.iban.aad).toBe(true)
+
+			// Decrypt record 1 with record 1 context succeeds
+			const decrypted1 = await provider.decrypt(encrypted1, { fields: ['iban'], strict: true })
+			expect(decrypted1.iban).toBe('TR123456789012345678901234')
+
+			// Transpose / swap record 1's encrypted iban ciphertext into record 2 (id: 102)
+			const swappedRecord = { id: 102, iban: encrypted1.iban }
+
+			// Attempting to decrypt swapped ciphertext in record 2 context MUST fail with HMAC authentication tag mismatch
+			await expect(
+				provider.decrypt(swappedRecord, { fields: ['iban'], strict: true })
+			).rejects.toThrow(/HMAC authentication tag mismatch/)
+		})
+
+		it('BUG-069: reject decryption in strict mode when AAD is mismatched or modified', async () => {
+			const provider = new CWebCryptoAESCBCProvider('secure-cbc-key-for-aad-test')
+			const enc = await provider.encryptValue('secret-payload', { aad: 'tenant-alpha', strict: true })
+			expect(enc.aad).toBe(true)
+
+			// Correct AAD succeeds
+			const dec = await provider.decryptValue(enc, { aad: 'tenant-alpha', strict: true })
+			expect(dec).toBe('secret-payload')
+
+			// Modified / different AAD fails HMAC verification
+			await expect(
+				provider.decryptValue(enc, { aad: 'tenant-beta', strict: true })
+			).rejects.toThrow(/HMAC authentication tag mismatch/)
+
+			// Missing AAD when envelope requires it fails closed
+			await expect(
+				provider.decryptValue(enc, { strict: true })
+			).rejects.toThrow(/Payload requires Authenticated Additional Data/)
+		})
 	})
 })
 

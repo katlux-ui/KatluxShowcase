@@ -36,6 +36,7 @@
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
 import type { IMarkedDay } from '#toolkit/components/KCalendar/types'
+import { parseDateValue } from '#toolkit/components/KDatePicker/KDatePicker.logic'
 
 const timeContainerRef = ref<HTMLElement | null>(null)
 
@@ -56,8 +57,7 @@ const props = defineProps<{
 const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 const baseDate = computed(() => {
-	if (!props.currentDate) return new Date()
-	return typeof props.currentDate === 'string' ? new Date(props.currentDate) : props.currentDate
+	return parseDateValue(props.currentDate) || new Date()
 })
 
 const weekDates = computed(() => {
@@ -91,7 +91,8 @@ function isToday(date: Date) {
 
 function isSelected(date: Date) {
 	if (!props.selectedDay) return false
-	const sel = typeof props.selectedDay === 'string' ? new Date(props.selectedDay) : props.selectedDay
+	const sel = parseDateValue(props.selectedDay)
+	if (!sel) return false
 	return (
 		date.getDate() === sel.getDate() &&
 		date.getMonth() === sel.getMonth() &&
@@ -115,9 +116,9 @@ function getEventsForSlot(date: Date, hour: number): IMarkedDay[] {
 		if (evt.date instanceof Date) {
 			evtDate = evt.date
 		} else if (typeof evt.date === 'string') {
-			evtDate = new Date(evt.date)
+			evtDate = parseDateValue(evt.date)
 		} else if ((evt.date as any).startDate) {
-			evtDate = new Date((evt.date as any).startDate)
+			evtDate = parseDateValue((evt.date as any).startDate)
 		} else if ((evt.date as any).recurringRules) {
 			// Recurring rule support: check if recurring rule lands on this date
 			const rules = (evt.date as any).recurringRules

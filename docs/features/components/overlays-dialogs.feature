@@ -9,7 +9,7 @@ Feature: Overlays and Dialog Components (/components/modal, dropdown, contextmen
   # ---------------------------------------------------------
   Scenario: Opening, backdrop click, and closing KModal (/components/modal)
     Given the user navigates to "/components/modal"
-    When the user clicks "Open Confirmation Modal"
+    When the user clicks "Open Modal"
     Then the modal dialog animates into view centered on screen
     And a semi-transparent dark backdrop covers the background
     And body scrolling is locked
@@ -34,7 +34,7 @@ Feature: Overlays and Dialog Components (/components/modal, dropdown, contextmen
     Given the user navigates to "/components/contextmenu"
     When the user right-clicks on the target area
     Then the custom context menu opens at the exact mouse cursor coordinates
-    When the user clicks "Copy Link" from the menu
+    When the user clicks "Edit" from the menu
     Then the action is executed and the menu immediately closes
 
   # ---------------------------------------------------------

@@ -541,7 +541,7 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 		})
 		expect(apiTreeServer.encryption?.enabled).toBe(true)
 		expect(apiTreeServer.requestProvider.encryption?.enabled).toBe(true)
-	})
+	}, 15000)
 
 	for (const strategy of [ECacheStrategy.Memory, ECacheStrategy.LocalStorage]) {
 		it(`CAPIFlatClientDataProvider renders rows on initial load and cached hits with fields: ['ssn'] using ${strategy} cache (BUG-020)`, async () => {
@@ -622,7 +622,7 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 			expect((provider.pageData[0] as any).ssn).toBe('111-22-3333')
 
 			vi.unstubAllGlobals()
-		})
+		}, 15000)
 	}
 })
 

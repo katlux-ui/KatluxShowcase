@@ -4,15 +4,13 @@ import { toBase64, fromBase64 } from './encodingUtils'
 /**
  * Generates a random AES CryptoKey suitable for AES-GCM or AES-CBC.
  *
- * E2EE Threat Model Note: Focuses on protecting GDPR/tenant data against database and
- * server-side leaks. Keys remain extractable by default to enable role-based key sharing,
- * wrapping, and transfer between authorized client sessions in multi-user SaaS apps.
- * Client-side malware/trojan protection is out of scope.
+ * Defaults to `extractable = false` so key material cannot be exported via
+ * `exportKey`/`wrapKey` unless the caller explicitly opts in with `extractable: true`.
  */
 export async function generateAESKey(
 	length: 128 | 256 = 256,
 	algorithm: 'AES-GCM' | 'AES-CBC' | 'AES-KW' = 'AES-GCM',
-	extractable: boolean = true
+	extractable: boolean = false
 ): Promise<CryptoKey> {
 	const subtle = getSubtleCrypto()
 	const usages: KeyUsage[] = algorithm === 'AES-KW' ? ['wrapKey', 'unwrapKey'] : ['encrypt', 'decrypt']

@@ -1,6 +1,7 @@
 import type { H3Event } from 'h3'
 import type { ECacheStrategy } from './cache'
 import type { IProviderEncryptionOptions } from '../EncryptionProvider/types'
+import type { RequestProvider } from '../RequestProvider/RequestProvider'
 
 /**
  * Server request event contract. Compatible with H3Event (Nuxt 3 / Nitro),
@@ -36,6 +37,8 @@ export interface IRequestOptions {
 	tags?: string[]
 	signal?: AbortSignal
 	_generation?: number
+	/** When true, marks a background/side-channel fetch: does not update lastUrl/lastOptions or fire onDataReceived. */
+	sideChannel?: boolean
 	encryption?: IProviderEncryptionOptions
 	/** If true, returns raw response without decrypting, useful for DataProvider lazy page-level decryption */
 	skipDecryption?: boolean
@@ -75,4 +78,27 @@ export interface IDeadLetterItem extends IQueuedOperation {
 /** Options for flush operations */
 export interface IFlushOptions {
 	tag?: string                   // Only flush items whose tags include this value
+}
+
+export interface IQueuedRequest {
+	url: string
+	options?: IRequestOptions
+	instance: RequestProvider
+	context?: any
+	resolve?: (value: unknown) => void
+	reject?: (error: Error) => void
+}
+
+export interface InFlightSubscriber {
+	id: number
+	signal?: AbortSignal
+	cleanup?: () => void
+	resolve: (val: any) => void
+	reject: (err: any) => void
+}
+
+export interface InFlightBridge {
+	controller: AbortController
+	subscribers: Map<number, InFlightSubscriber>
+	nextId: number
 }

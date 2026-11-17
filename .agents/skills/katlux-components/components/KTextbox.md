@@ -7,6 +7,7 @@
 | `type` | `string` | `'text'` | Input type (`text`, `password`, `email`, etc.) |
 | `placeholder` | `string` | `''` | Ghost text |
 | `showClear` | `boolean` | `false` | (**Textbox only**) Show clear icon |
+| `loading` | `boolean` | `false` | (**Textbox only**) Display inline loading spinner inside the input |
 | `disabled` | `boolean` | `false` | Disable interactions |
 | `readonly` | `boolean` | `false` | Make input read-only |
 | `maxlength` | `number` | `undefined` | Character count limit |

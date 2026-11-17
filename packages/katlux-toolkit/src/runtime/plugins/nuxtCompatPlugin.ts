@@ -1,6 +1,9 @@
 import { defineNuxtPlugin, useNuxtApp, useAsyncData, useNuxtData, clearNuxtData, useRoute, useRouter, onNuxtReady, useRequestEvent } from '#app'
+import * as nuxtAppModule from '#app'
 import { setHydrationAdapter, RequestProvider } from '@katlux/providers'
 import { NuxtHydrationAdapter } from '../hydration/NuxtHydrationAdapter'
+
+const _useRequestHeaders = (nuxtAppModule as Record<string, any>).useRequestHeaders
 
 /**
  * nuxtCompatPlugin
@@ -15,6 +18,8 @@ export default defineNuxtPlugin((nuxtApp) => {
 		try {
 			const evt = typeof useRequestEvent === 'function' ? useRequestEvent() : null
 			if (evt) return { event: evt }
+			const reqHeaders = typeof _useRequestHeaders === 'function' ? _useRequestHeaders(['cookie']) : null
+			if (reqHeaders?.cookie) return { headers: reqHeaders, isServer: true }
 		} catch {}
 		return null
 	})
@@ -28,4 +33,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 	_global.useRouter = useRouter
 	_global.onNuxtReady = onNuxtReady
 	_global.useRequestEvent = useRequestEvent
+	if (typeof _useRequestHeaders === 'function') {
+		_global.useRequestHeaders = _useRequestHeaders
+	}
 })

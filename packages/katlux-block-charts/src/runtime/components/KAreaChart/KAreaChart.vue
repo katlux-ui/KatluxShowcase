@@ -61,16 +61,23 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, watch, computed, onMounted, nextTick, useId, isRef } from 'vue'
+import { ref, watch, computed, onMounted, nextTick, useId } from 'vue'
 import { useChartCanvas } from '../../composables/useChartCanvas'
 import { useChartSvg } from '../../composables/useChartSvg'
 import { useChartData } from '../../composables/useChartData'
-import { useChartAxes, parseValue } from '../../composables/useChartAxes'
+import { useChartAxes } from '../../composables/useChartAxes'
 import { useChartViewport } from '../../composables/useChartViewport'
 import { useChartAnimation, easeOut } from '../../composables/useChartAnimation'
 import { useChartExport } from '../../composables/useChartExport'
 import { useChartHitTest } from '../../composables/useChartHitTest'
 import { cleanNumber, safeMax } from '../../composables/chartUtils'
+import {
+	isChartProviderLoading,
+	drawChartGrid,
+	drawChartLegend,
+	drawXYSeriesAxes
+} from '../../utils/canvasDrawHelpers'
+import { useXYSeriesData, drawAreaSeries } from '../../utils/xySeriesHelpers'
 
 const clipId = useId()
 
@@ -123,13 +130,7 @@ const { items, loading: dataLoading } = useChartData(dataRef)
 const { progress, animate } = useChartAnimation()
 const { exportPng, exportSvg: exportSvgFile } = useChartExport()
 
-const isLoading = computed(() => {
-	const dp = props.dataProvider as any
-	if (!dp) return dataLoading.value
-	const rawLoading = dp.loading !== undefined ? (isRef(dp.loading) ? dp.loading.value : (dp.loading?.value ?? dp.loading)) : false
-	const rawInitial = dp.initialLoad !== undefined ? (isRef(dp.initialLoad) ? dp.initialLoad.value : (dp.initialLoad?.value ?? dp.initialLoad)) : false
-	return Boolean(dataLoading.value || rawLoading || rawInitial)
-})
+const isLoading = computed(() => isChartProviderLoading(props.dataProvider, dataLoading))
 
 const tooltipStyle = computed(() => ({
 	left: `${tooltipState.value.x}px`,
@@ -159,90 +160,23 @@ const {
 
 const xFieldRef = computed(() => props.xField)
 const yFieldRef = computed(() => props.yField)
+const seriesFieldRef = computed(() => props.seriesField)
 
-const xAxisType = computed<'datetime' | 'category' | 'linear'>(() => {
-	if (!items.value.length) return 'linear'
-	const sample = items.value.find(r => r?.[props.xField] !== undefined && r?.[props.xField] !== null)?.[props.xField]
-	if (sample === undefined || sample === null) return 'linear'
-	if (typeof sample === 'number') return 'linear'
-	if (typeof sample === 'string') {
-		const cleaned = cleanNumber(sample, NaN)
-		if (Number.isFinite(cleaned)) return 'linear'
-		const parsed = Date.parse(sample)
-		if (!isNaN(parsed) && !/^\d+$/.test(sample.trim()) && /[-/T:]|[A-Za-z]/.test(sample)) return 'datetime'
-		return 'category'
-	}
-	return 'linear'
+const {
+	xAxisType,
+	isAllMidnight,
+	categoryList,
+	resolveX,
+	seriesMap,
+	sortedSeriesMap
+} = useXYSeriesData({
+	items,
+	xField: xFieldRef,
+	yField: yFieldRef,
+	seriesField: seriesFieldRef
 })
 
-const isAllMidnight = computed(() => {
-	if (xAxisType.value !== 'datetime' || !items.value.length) return false
-	const checkCount = Math.min(items.value.length, 100)
-	for (let i = 0; i < checkCount; i++) {
-		const ts = parseValue(items.value[i][props.xField])
-		const d = new Date(ts)
-		if (d.getHours() !== 0 || d.getMinutes() !== 0) return false
-	}
-	return true
-})
 
-const categoryList = computed(() => {
-	if (xAxisType.value !== 'category') return []
-	const seen = new Set<string>()
-	const list: string[] = []
-	for (const item of items.value) {
-		const val = String(item[props.xField] ?? '')
-		if (!seen.has(val)) {
-			seen.add(val)
-			list.push(val)
-		}
-	}
-	return list
-})
-
-const categoryIndexMap = computed(() => {
-	const map: Record<string, number> = {}
-	categoryList.value.forEach((cat, i) => { map[cat] = i })
-	return map
-})
-
-const resolveX = (item: any, index: number = 0): number => {
-	if (!item) return index
-	const raw = item[props.xField]
-	if (xAxisType.value === 'category') return categoryIndexMap.value[String(raw)] ?? index
-	return parseValue(raw, index)
-}
-
-// Group items by series
-const seriesMap = computed(() => {
-	const map = new Map<string, any[]>()
-	for (const item of items.value) {
-		const key = String(item[props.seriesField] ?? 'default')
-		if (!map.has(key)) map.set(key, [])
-		map.get(key)!.push(item)
-	}
-	return map
-})
-
-// Pre-sort series items
-const sortedSeriesMap = computed(() => {
-	const map = new Map<string, Array<{ item: any; index: number; xVal: number; yVal: number }>>()
-	const itemIndexMap = new Map<any, number>()
-	for (let i = 0; i < items.value.length; i++) {
-		itemIndexMap.set(items.value[i], i)
-	}
-
-	for (const [key, seriesItems] of seriesMap.value) {
-		const enriched = seriesItems.map((item, idx) => ({
-			item,
-			index: itemIndexMap.get(item) ?? idx,
-			xVal: resolveX(item, idx),
-			yVal: cleanNumber(item[props.yField])
-		})).sort((a, b) => a.xVal - b.xVal)
-		map.set(key, enriched)
-	}
-	return map
-})
 
 // Calculate stacked Y extents when stacked=true
 const stackedMaxY = computed(() => {
@@ -287,91 +221,18 @@ const draw = () => {
 	const c = ctx.value
 	const p = props.animated ? easeOut(progress.value) : 1
 
-	// Draw grid
-	c.save()
-	c.strokeStyle = 'rgba(100,100,120,0.1)'
-	c.lineWidth = 1
-	for (let i = 0; i <= 6; i++) {
-		const y = axes.plotTop + (axes.plotHeight.value / 6) * i
-		c.beginPath()
-		c.moveTo(axes.plotLeft, y)
-		c.lineTo(axes.plotLeft + axes.plotWidth.value, y)
-		c.stroke()
-	}
-	for (let i = 0; i <= 6; i++) {
-		const x = axes.plotLeft + (axes.plotWidth.value / 6) * i
-		c.beginPath()
-		c.moveTo(x, axes.plotTop)
-		c.lineTo(x, axes.plotTop + axes.plotHeight.value)
-		c.stroke()
-	}
-	c.restore()
-
-	// Axes labels & lines
-	c.save()
-	c.fillStyle = 'rgba(150,150,170,0.8)'
-	c.font = '11px system-ui, sans-serif'
-	c.textAlign = 'right'
-	for (let i = 0; i <= 5; i++) {
-		const val = axes.yMin.value + (effectiveYMax.value - axes.yMin.value) * (i / 5)
-		c.fillText(val.toFixed(1), axes.plotLeft - 8, toStackedY(val) + 4)
-	}
-	
-	c.textAlign = 'center'
-	if (xAxisType.value === 'category') {
-		const count = categoryList.value.length
-		if (count > 0) {
-			const xSteps = Math.min(10, count - 1)
-			const stepSize = xSteps > 0 ? (count - 1) / xSteps : 1
-			for (let i = 0; i <= xSteps; i++) {
-				const idx = Math.round(i * stepSize)
-				const x = axes.toX(idx)
-				const label = categoryList.value[idx] ?? ''
-				c.fillText(label, x, axes.plotTop + axes.plotHeight.value + 16)
-			}
-		}
-	} else {
-		for (let i = 0; i <= 5; i++) {
-			const val = axes.xMin.value + (axes.xMax.value - axes.xMin.value) * (i / 5)
-			const x = axes.toX(val)
-			let label: string
-			if (xAxisType.value === 'datetime') {
-				label = isAllMidnight.value
-					? new Date(val).toLocaleDateString([], { month: 'short', day: 'numeric' })
-					: new Date(val).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-			} else {
-				label = val.toFixed(1)
-			}
-			c.fillText(label, x, axes.plotTop + axes.plotHeight.value + 16)
-		}
-	}
-
-	c.strokeStyle = 'rgba(150,150,170,0.5)'
-	c.beginPath()
-	c.moveTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value)
-	c.lineTo(axes.plotLeft + axes.plotWidth.value, axes.plotTop + axes.plotHeight.value)
-	c.stroke()
-	c.beginPath()
-	c.moveTo(axes.plotLeft, axes.plotTop)
-	c.lineTo(axes.plotLeft, axes.plotTop + axes.plotHeight.value)
-	c.stroke()
-
-	if (props.xAxisTitle) {
-		c.fillStyle = 'rgba(120,120,140,0.8)'
-		c.textAlign = 'center'
-		c.fillText(props.xAxisTitle, axes.plotLeft + axes.plotWidth.value / 2, axes.plotTop + axes.plotHeight.value + 34)
-	}
-	if (props.yAxisTitle) {
-		c.save()
-		c.fillStyle = 'rgba(120,120,140,0.8)'
-		c.translate(axes.plotLeft - 40, axes.plotTop + axes.plotHeight.value / 2)
-		c.rotate(-Math.PI / 2)
-		c.textAlign = 'center'
-		c.fillText(props.yAxisTitle, 0, 0)
-		c.restore()
-	}
-
-	c.restore()
+	drawChartGrid(c, axes.plotLeft, axes.plotTop, axes.plotWidth.value, axes.plotHeight.value)
+	drawXYSeriesAxes(c, {
+		axes,
+		xAxisType: xAxisType.value,
+		isAllMidnight: isAllMidnight.value,
+		categoryList: categoryList.value,
+		yMin: axes.yMin.value,
+		yMax: effectiveYMax.value,
+		toY: toStackedY,
+		xAxisTitle: props.xAxisTitle,
+		yAxisTitle: props.yAxisTitle
+	})
 
 	// Clipping for plot area
 	c.save()
@@ -379,123 +240,25 @@ const draw = () => {
 	c.rect(axes.plotLeft, axes.plotTop, axes.plotWidth.value, axes.plotHeight.value)
 	c.clip()
 
-	// Track baseline for stacked mode
 	const currentBaseline = new Map<number, number>()
-
 	let seriesIdx = 0
 	for (const [, seriesItems] of sortedSeriesMap.value) {
 		const color = props.colors[seriesIdx % props.colors.length]
-		const drawCount = Math.max(1, Math.floor(seriesItems.length * p))
-		const pts = seriesItems.slice(0, drawCount)
-
-		c.save()
-		c.beginPath()
-
-		if (props.stacked) {
-			// STACKED AREA: Fill between top line and previous series baseline
-			const topPoints: Array<{ x: number; y: number }> = []
-			const bottomPoints: Array<{ x: number; y: number }> = []
-
-			for (const pt of pts) {
-				const x = axes.toX(pt.xVal)
-				const base = currentBaseline.get(pt.xVal) || 0
-				const safeVal = Math.max(0, pt.yVal)
-				const top = base + safeVal
-				const yTop = toStackedY(top)
-				const yBottom = toStackedY(base)
-
-				topPoints.push({ x, y: yTop })
-				bottomPoints.push({ x, y: yBottom })
-				currentBaseline.set(pt.xVal, top)
-			}
-
-			// Trace top points forward
-			topPoints.forEach((pt, i) => {
-				if (i === 0) c.moveTo(pt.x, pt.y)
-				else c.lineTo(pt.x, pt.y)
-			})
-			// Trace bottom points backward
-			for (let i = bottomPoints.length - 1; i >= 0; i--) {
-				c.lineTo(bottomPoints[i].x, bottomPoints[i].y)
-			}
-			c.closePath()
-			c.fillStyle = color + '44'
-			c.fill()
-
-			// Stroke top line
-			c.beginPath()
-			topPoints.forEach((pt, i) => {
-				if (i === 0) c.moveTo(pt.x, pt.y)
-				else c.lineTo(pt.x, pt.y)
-			})
-			c.strokeStyle = color
-			c.lineWidth = 2
-			c.stroke()
-		} else {
-			// SIMPLE UNSTACKED AREA: Fill to baseline 0
-			pts.forEach((pt, i) => {
-				const x = axes.toX(pt.xVal)
-				const y = toStackedY(pt.yVal)
-				if (i === 0) c.moveTo(x, y)
-				else c.lineTo(x, y)
-			})
-
-			if (pts.length > 0) {
-				const lastX = axes.toX(pts[pts.length - 1].xVal)
-				const firstX = axes.toX(pts[0].xVal)
-				const baselineY = axes.plotTop + axes.plotHeight.value
-				c.lineTo(lastX, baselineY)
-				c.lineTo(firstX, baselineY)
-				c.closePath()
-			}
-			c.fillStyle = color + '33'
-			c.fill()
-
-			// Line stroke
-			c.beginPath()
-			pts.forEach((pt, i) => {
-				const x = axes.toX(pt.xVal)
-				const y = toStackedY(pt.yVal)
-				if (i === 0) c.moveTo(x, y)
-				else c.lineTo(x, y)
-			})
-			c.strokeStyle = color
-			c.lineWidth = 2
-			c.lineJoin = 'round'
-			c.stroke()
-		}
-		c.restore()
-
+		drawAreaSeries(c, seriesItems, axes, toStackedY, color, p, props.stacked, currentBaseline)
 		seriesIdx++
 	}
 	c.restore()
 
 	if (props.showLegend) {
-		drawLegend(c)
+		drawChartLegend(
+			c,
+			Array.from(seriesMap.value.keys()),
+			props.colors,
+			axes.plotLeft,
+			axes.plotTop + axes.plotHeight.value + 28,
+			'rect'
+		)
 	}
-}
-
-const drawLegend = (c: CanvasRenderingContext2D) => {
-	c.save()
-	c.font = '11px system-ui, sans-serif'
-	c.textAlign = 'left'
-	c.textBaseline = 'middle'
-	
-	const keys = Array.from(seriesMap.value.keys())
-	let xOffset = axes.plotLeft
-	const yPos = axes.plotTop + axes.plotHeight.value + 28
-
-	keys.forEach((key, i) => {
-		const color = props.colors[i % props.colors.length]
-		c.fillStyle = color
-		c.fillRect(xOffset, yPos - 4, 10, 8)
-		
-		c.fillStyle = 'rgba(150,150,170,0.9)'
-		const label = key === 'default' ? 'Series' : key
-		c.fillText(label, xOffset + 15, yPos)
-		xOffset += c.measureText(label).width + 35
-	})
-	c.restore()
 }
 
 // React to animation ticks without deep traversal

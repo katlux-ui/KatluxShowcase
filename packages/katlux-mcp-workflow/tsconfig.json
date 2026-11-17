@@ -1,0 +1,27 @@
+{
+	"compilerOptions": {
+		"target": "ESNext",
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"strict": true,
+		"skipLibCheck": true,
+		"baseUrl": ".",
+		"paths": {
+			"@katlux/mcp-core": ["../katlux-mcp-core/src/index.ts"],
+			"@katlux/mcp-core/*": ["../katlux-mcp-core/src/*"],
+			"@katlux/mcp-workflow": ["./src/index.ts"],
+			"@katlux/mcp-workflow/*": ["./src/*"]
+		},
+		"types": ["node", "vitest/globals"]
+	},
+	"include": [
+		"src/**/*.ts",
+		"tests/**/*.ts"
+	],
+	"exclude": [
+		"tests/fixtures/**",
+		"dist/**",
+		"node_modules/**"
+	]
+}
+

@@ -1,0 +1,211 @@
+import { getSubtleCrypto } from '../cryptoUtils'
+import type { IReencryptBatchOptions, IReencryptBatchResult } from '../types'
+import {
+	createBatchKeyLookup,
+	extractDefaultRowId,
+	resolveKeyringKey
+} from './reencryptKeyring'
+import {
+	processRowFieldReencryption,
+	type IRowTargetKeyContext
+} from './reencryptField'
+
+function resolveRowVersion(r: any, versionField: string): any {
+	if (r && typeof r === 'object') {
+		if (r[versionField] !== undefined) return r[versionField]
+		if (r.version !== undefined) return r.version
+		if (r.updatedAt !== undefined) return r.updatedAt
+		if (r._version !== undefined) return r._version
+	}
+	return undefined
+}
+
+/**
+ * Re-encrypts an array of row objects in memory, selectively updating fields that
+ * do not match targetKid and updating HMAC blind index columns if configured.
+ *
+ * @param rows - Array of database records or document objects
+ * @param options - Re-encryption options including targetKid, keyring, and field configs
+ * @returns Batch processing result detailing modified rows, patches, and metrics
+ */
+export async function reencryptBatch<TRow = any>(
+	rows: TRow[],
+	options: IReencryptBatchOptions<TRow>
+): Promise<IReencryptBatchResult<TRow>> {
+	if (!rows || rows.length === 0) {
+		return {
+			rows: [],
+			scannedCount: 0,
+			migratedCount: 0,
+			skippedCount: 0,
+			failedRows: []
+		}
+	}
+
+	if (!options.targetKid) {
+		throw new Error('[reencryptBatch] Target key identifier (targetKid) is required.')
+	}
+	if (!options.keyring) {
+		throw new Error('[reencryptBatch] Keyring dictionary is required.')
+	}
+
+	const defaultKdf = options.kdf || 'pbkdf2'
+	const defaultIterations = options.kdfIterations || 310_000
+	const getKey = createBatchKeyLookup(options, defaultKdf, defaultIterations)
+
+	// Pre-resolve target key and KDF metadata (fail-fast if missing)
+	const targetKeyProv = options.keyring[options.targetKid]
+	if (!targetKeyProv) {
+		throw new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${options.targetKid}' was not found in keyring.`)
+	}
+
+	const targetResolved = await resolveKeyringKey(
+		options.targetKid,
+		targetKeyProv,
+		undefined,
+		defaultKdf,
+		defaultIterations,
+		options.kdfSalt,
+		{
+			maxAllowedIterations: options.maxAllowedIterations,
+			strict: options.strict,
+			allowInsecureKdf: options.allowInsecureKdf
+		}
+	)
+	const targetKey = targetResolved.key
+	const targetKdfMeta = targetResolved.kdfMeta
+
+	const subtle = getSubtleCrypto()
+	const getRowId: (r: TRow) => string | number = options.getRowId ?? extractDefaultRowId
+	const effectiveOnRowError: 'abort' | 'skip' | 'record' = options.abortOnError === true
+		? 'abort'
+		: (options.abortOnError === false ? (options.onRowError ?? 'record') : (options.onRowError ?? 'abort'))
+
+	const versionField = options.versionField ?? 'updatedAt'
+
+	const resultRows: IReencryptBatchResult<TRow>['rows'] = []
+	const failedRows: Array<{ id: any; field: string; error: Error | string }> = []
+	let migratedCount = 0
+	let skippedCount = 0
+	let aborted = false
+
+	for (const row of rows) {
+		if (options.signal?.aborted) {
+			aborted = true
+			break
+		}
+
+		const rowId = getRowId(row)
+		const expectedVersion = resolveRowVersion(row, versionField)
+		if (expectedVersion === undefined) {
+			if (options.strict) {
+				const versionErr = new Error(`[reencryptBatch] Record "${rowId}" lacks required concurrency version field "${versionField}" under strict mode.`)
+				if (options.abortOnError === true) {
+					throw versionErr
+				}
+				failedRows.push({ id: rowId, field: versionField, error: versionErr })
+				skippedCount++
+				resultRows.push({
+					row,
+					id: rowId,
+					needsUpdate: false,
+					patch: {},
+					expectedVersion,
+					updatedFields: [],
+					skippedFields: [...options.encryptedFields]
+				})
+				continue
+			}
+			console.warn(
+				`[reencryptBatch] WARNING: Record "${rowId}" has no concurrency version field ("${versionField}"). Optimistic concurrency (CAS) is skipped.`
+			)
+		}
+
+		const patch: Record<string, any> = {}
+		const updatedFields: string[] = []
+		const skippedFields: string[] = []
+
+		const handleFieldError = (err: Error, fieldName: string): boolean => {
+			if (effectiveOnRowError === 'skip' || effectiveOnRowError === 'record') {
+				console.warn(err.message || err)
+				failedRows.push({ id: rowId, field: fieldName, error: err })
+				skippedFields.push(fieldName)
+				return true
+			}
+			return false
+		}
+
+		let rowTargetKey = targetKey
+		let rowTargetKdfMeta = targetKdfMeta
+		let rowKeyResolved = false
+
+		const getRowTargetKey = async (): Promise<IRowTargetKeyContext> => {
+			if (!rowKeyResolved) {
+				if (options.perRowSalt && !options.kdfSalt && typeof targetKeyProv === 'string') {
+					const perRowResolved = await resolveKeyringKey(
+						options.targetKid,
+						targetKeyProv,
+						undefined,
+						defaultKdf,
+						defaultIterations,
+						undefined,
+						{
+							maxAllowedIterations: options.maxAllowedIterations,
+							strict: options.strict,
+							allowInsecureKdf: options.allowInsecureKdf
+						}
+					)
+					rowTargetKey = perRowResolved.key
+					rowTargetKdfMeta = perRowResolved.kdfMeta
+				}
+				rowKeyResolved = true
+			}
+			return { targetKey: rowTargetKey, targetKdfMeta: rowTargetKdfMeta }
+		}
+
+		for (const field of options.encryptedFields) {
+			await processRowFieldReencryption({
+				row,
+				rowId,
+				field,
+				options,
+				subtle,
+				targetKey,
+				getKey,
+				getRowId,
+				getRowTargetKey,
+				handleFieldError,
+				patch,
+				updatedFields,
+				skippedFields
+			})
+		}
+
+		const needsUpdate = updatedFields.length > 0
+		if (needsUpdate) {
+			migratedCount++
+		} else {
+			skippedCount++
+		}
+
+		resultRows.push({
+			row: needsUpdate ? { ...row, ...patch } : row,
+			id: rowId,
+			needsUpdate,
+			patch: patch as Partial<TRow>,
+			expectedVersion,
+			updatedFields,
+			skippedFields
+		})
+	}
+
+	return {
+		rows: resultRows,
+		scannedCount: rows.length,
+		migratedCount,
+		skippedCount,
+		failedRows,
+		aborted
+	}
+}
+

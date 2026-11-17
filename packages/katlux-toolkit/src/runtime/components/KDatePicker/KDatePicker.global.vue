@@ -3,6 +3,7 @@ import { useKDatePickerLogic, KDatePickerDefaultProps, type KDatePickerProps, ar
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, watch } from 'vue'
 import KDatePickerDefault from '../../presets/default/components/KDatePicker/KDatePicker.vue'
+import { createLegacyEventEmitter } from '../../utils/deprecation'
 
 const props = defineProps(KDatePickerDefaultProps)
 
@@ -12,8 +13,15 @@ const emit = defineEmits<{
 	(e: 'update:day', value: any): void
 	(e: 'update:modelValue', value: any): void
 	(e: 'update:isOpen', value: boolean): void
+	(e: 'change', value: any): void
 	(e: 'blur', event: FocusEvent): void
 }>()
+
+const emitWithLegacy = createLegacyEventEmitter('KDatePicker', emit)
+const emitDateValueUpdate = (val: any) => {
+	emit('update:day', val)
+	emitWithLegacy('update:modelValue', ['change'], val)
+}
 
 // Use the logic composable
 const {
@@ -59,10 +67,10 @@ const templateProps = computed(() => ({
 }))
 
 const handleClear = () => {
-	_date.value = props.range ? [] : ''
+	const clearedVal = props.range ? [] : ''
+	_date.value = clearedVal
 	maskedModel.value = ''
-	emit('update:day', props.range ? [] : '')
-	emit('update:modelValue', props.range ? [] : '')
+	emitDateValueUpdate(clearedVal)
 }
 
 const updateMaskedModel = (val: string) => { maskedModel.value = val }
@@ -73,29 +81,42 @@ const handleDateSelected = (date: Date) => {
 	dateSelected(date)
 }
 
-// Watch internal _date and emit updates
-watch(_date, (newDate) => {
-	if (Array.isArray(newDate)) {
-		if (newDate.length === 2 && newDate[0] && newDate[1]) {
-			const [s1, e1] = newDate
-			const t1 = s1 instanceof Date ? s1.getTime() : new Date(s1).getTime()
-			const t2 = e1 instanceof Date ? e1.getTime() : new Date(e1).getTime()
+const isEmptyDateValue = (val: any): boolean => {
+	if (val === null || val === undefined || val === '') return true
+	if (Array.isArray(val)) return val.length === 0 || val.every(item => !item)
+	return false
+}
 
-			let isDifferent = true
-			if (Array.isArray(props.modelValue) && props.modelValue.length === 2) {
-				const pt1 = props.modelValue[0] instanceof Date ? props.modelValue[0].getTime() : new Date(props.modelValue[0] || '').getTime()
-				const pt2 = props.modelValue[1] instanceof Date ? props.modelValue[1].getTime() : new Date(props.modelValue[1] || '').getTime()
-				if (t1 === pt1 && t2 === pt2) isDifferent = false
+// Watch internal _date and emit updates
+watch(_date, (newDate, oldDate) => {
+	if (Array.isArray(newDate)) {
+		if (isEmptyDateValue(newDate)) {
+			const hadPropValue = !isEmptyDateValue(props.modelValue) || !isEmptyDateValue(props.day)
+			const hadUncontrolledValue = props.modelValue === undefined && props.day === undefined && !isEmptyDateValue(oldDate)
+			if (hadPropValue || hadUncontrolledValue) {
+				emitDateValueUpdate([])
 			}
-			if (isDifferent) {
-				emit('update:day', newDate)
-				emit('update:modelValue', newDate)
+			return
+		}
+
+		if (newDate.length === 2 && newDate[0] && newDate[1]) {
+			if (!areDateValuesEqual(newDate, props.modelValue) && !areDateValuesEqual(newDate, props.day)) {
+				emitDateValueUpdate(newDate)
 			}
 		}
 	} else {
-		if (!areDateValuesEqual(newDate, props.modelValue) && !areDateValuesEqual(newDate, props.day)) {
-			emit('update:day', newDate)
-			emit('update:modelValue', newDate)
+		if (props.range && isEmptyDateValue(newDate)) {
+			const hadPropValue = !isEmptyDateValue(props.modelValue) || !isEmptyDateValue(props.day)
+			const hadUncontrolledValue = props.modelValue === undefined && props.day === undefined && !isEmptyDateValue(oldDate)
+			if (hadPropValue || hadUncontrolledValue) {
+				emitDateValueUpdate([])
+			}
+			return
+		}
+
+		const isUncontrolledClear = props.modelValue === undefined && props.day === undefined && !isEmptyDateValue(oldDate) && isEmptyDateValue(newDate)
+		if (isUncontrolledClear || (!areDateValuesEqual(newDate, props.modelValue) && !areDateValuesEqual(newDate, props.day))) {
+			emitDateValueUpdate(newDate)
 		}
 	}
 })

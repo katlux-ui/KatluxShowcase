@@ -6,9 +6,16 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer
 			template(#showcase)
-				KPanel
-					template(#header) CLocalStorageCache Example
-					p Data stored in LocalStorage persists across browser sessions. Be mindful of the 5MB domain limit.
+				KGrid(direction="column" gap="md")
+					KPanel
+						template(#header) CLocalStorageCache Example
+						p Data stored in LocalStorage persists across browser sessions. Be mindful of the 5MB domain limit.
+					CacheProviderDemo(
+						strategy="LocalStorage"
+						storageTarget="LocalStorage"
+						cacheKey="app_products_cache"
+						description="Persists JSON payloads in browser LocalStorage across reloads with automatic TTL eviction."
+					)
 			template(#code)
 				CodeBlock
 					pre.

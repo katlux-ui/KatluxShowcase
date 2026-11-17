@@ -27,7 +27,7 @@ const cipher = new CWebCryptoEncryptionProvider({
   // In production, supply credentials dynamically via environment variables, KMS, or runtime config:
   key: process.env.DATA_KEY, // or useRuntimeConfig().public.dataEncryptionKey, or dynamic callback
   kid: 'tenant-v1',
-  kdf: 'pbkdf2', // 'pbkdf2' for passwords, 'none' for 256-bit keys
+  kdf: 'pbkdf2', // 'pbkdf2' or 'hkdf' for derivation (raw 256-bit keys bypass KDF; 'none' is decryption-only with allowInsecureKdf: true)
   kdfIterations: 310000
 })
 

@@ -15,14 +15,107 @@ import { getPlatformApp } from '../hydration'
 // DataProvider abstract class
 export abstract class ADataProvider<TRow = TDataRow> {
 	idKey: string = 'id'
+	locale?: string
 	protected _pageData: TRow[] = []
 	get pageData(): TRow[] {
 		return this._pageData
 	}
 	set pageData(val: TRow[]) {
 		this._pageData = Array.isArray(val) ? val : []
+		if (!this._applyingAccumulation) {
+			// A regular (non-loadMore) page assignment ends any accumulation session and
+			// records which query (filter/sort/pageSize) the displayed rows belong to.
+			this._loadedThroughPage = null
+			this._loadedQuerySignature = this._querySignature()
+		}
 		this._pendingChangedKeys.add('pageData')
 		this.notify()
+	}
+
+	/**
+	 * Highest page appended through loadMore() during the current accumulation session.
+	 * null when not accumulating (the displayed rows correspond to `currentPage`).
+	 * loadMore() never mutates `currentPage`; it tracks progress here instead.
+	 */
+	protected _loadedThroughPage: number | null = null
+	/** Query signature (filter/sort/pageSize) that the currently displayed rows were loaded for. */
+	protected _loadedQuerySignature: string | null = null
+	/** True while loadMore() is assigning accumulated rows to pageData. */
+	protected _applyingAccumulation: boolean = false
+	/** Guards against concurrent loadMore() invocations. */
+	protected _loadMoreInFlight: boolean = false
+	/** Active non-accumulating page load promise, awaited before loadMore() appends rows. */
+	protected _activePageLoad: Promise<void> | null = null
+
+	/** Stable signature of the query parameters that determine page contents. */
+	protected _querySignature(): string {
+		try {
+			return JSON.stringify([this._filter ?? null, this._sortList ?? [], this._pageSize])
+		} catch {
+			return `${Date.now()}-${Math.random()}`
+		}
+	}
+
+	/** Builds a stable fallback identity for rows lacking an id (field-content composite key). */
+	protected _rowIdentity(row: unknown): unknown {
+		if (!row || typeof row !== 'object') return `__value:${String(row)}`
+		const record = row as Record<string, unknown>
+		const idKey = this.idKey || 'id'
+		const id = record[idKey] ?? record.id ?? record._id
+		if (id !== undefined && id !== null) return id
+		const node = record.__treeNode as Record<string, unknown> | undefined
+		if (node && node.id !== undefined && node.id !== null) return node.id
+		const content: Record<string, unknown> = {}
+		for (const key of Object.keys(record).sort()) {
+			if (key.startsWith('__')) continue
+			const value = record[key]
+			if (typeof value === 'function') continue
+			content[key] = value
+		}
+		try {
+			return `__content:${JSON.stringify(content)}`
+		} catch {
+			return row
+		}
+	}
+
+	/**
+	 * Appends incoming rows to existing rows, dropping duplicates. Rows without an explicit id are
+	 * de-duplicated with a composite key derived from their field content, so re-delivered
+	 * chunks never duplicate endlessly.
+	 */
+	protected mergeUniqueRows(existing: TRow[], incoming: TRow[]): TRow[] {
+		const seen = new Set<unknown>()
+		for (const row of existing) seen.add(this._rowIdentity(row))
+		const merged = existing.slice()
+		for (const row of incoming) {
+			const identity = this._rowIdentity(row)
+			if (seen.has(identity)) continue
+			seen.add(identity)
+			merged.push(row)
+		}
+		return merged
+	}
+
+	/** Assigns accumulated rows without ending the accumulation session. */
+	protected applyAccumulatedPageData(rows: TRow[], loadedThroughPage: number): void {
+		this._applyingAccumulation = true
+		try {
+			this.pageData = rows
+		} finally {
+			this._applyingAccumulation = false
+		}
+		this._loadedThroughPage = loadedThroughPage
+	}
+
+	/**
+	 * Side-channel fetch of a single page used by the default loadMore() implementation.
+	 * Must NOT mutate currentPage or pageData. Default: slice via resolveRangeRows().
+	 */
+	protected async fetchPageForLoadMore(page: number): Promise<TRow[]> {
+		const size = this._pageSize
+		if (size <= 0) return []
+		return this.resolveRangeRows((page - 1) * size, page * size)
 	}
 
 	protected _fields: string[] = []
@@ -127,18 +220,46 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	}
 
 	get hasMore(): boolean {
-		if (this._rowCount <= 0) return false
-		return (this._currentPage * this._pageSize) < this._rowCount
+		if (this._rowCount <= 0 || this._pageSize <= 0) return false
+		const lastLoadedPage = this._loadedThroughPage ?? this._currentPage
+		return (lastLoadedPage * this._pageSize) < this._rowCount
 	}
 
 	async nextPage(): Promise<void> {
-		if (this.hasMore && !this._loading) {
+		const hasNextPage = this._rowCount > 0 && this._pageSize > 0 && (this._currentPage * this._pageSize) < this._rowCount
+		if (hasNextPage && !this._loading) {
 			await this.setCurrentPage(this._currentPage + 1)
 		}
 	}
 
+	/**
+	 * Appends the next page to the displayed rows (infinite scroll / tree background expansion).
+	 * Never mutates `currentPage`; progress is tracked in `_loadedThroughPage`. Results are discarded
+	 * if the query (filter/sort/pageSize) changes while the request is in flight.
+	 */
 	async loadMore(): Promise<void> {
-		await this.nextPage()
+		if (this._loading && this._activePageLoad && !this._loadMoreInFlight) {
+			try {
+				await this._activePageLoad
+			} catch {
+				// Errors from the originating load are handled by the loader
+			}
+		}
+		if (!this.hasMore || this._loading || this._loadMoreInFlight) return
+		const signature = this._querySignature()
+		// A filter/sort change is pending (e.g. debounced) — the displayed rows belong to the old
+		// query, so appending a page offset of the new query would mix result sets.
+		if (this._loadedQuerySignature !== null && this._loadedQuerySignature !== signature) return
+		const nextPage = (this._loadedThroughPage ?? this._currentPage) + 1
+		this._loadMoreInFlight = true
+		try {
+			const rows = await this.fetchPageForLoadMore(nextPage)
+			if (signature !== this._querySignature()) return
+			if (!Array.isArray(rows) || rows.length === 0) return
+			this.applyAccumulatedPageData(this.mergeUniqueRows(this.pageData, rows), nextPage)
+		} finally {
+			this._loadMoreInFlight = false
+		}
 	}
 
 	async prevPage(): Promise<void> {
@@ -167,6 +288,9 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		Object.defineProperty(this, '__v_skip', { value: true, enumerable: false })
 		if (options?.idKey) {
 			this.idKey = options.idKey
+		}
+		if (options?.locale) {
+			this.locale = options.locale
 		}
 		if (options?.fields && Array.isArray(options.fields)) {
 			this._fields = [...options.fields]

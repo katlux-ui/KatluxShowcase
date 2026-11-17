@@ -1,0 +1,128 @@
+import type { IMcpPluginTool } from '@katlux/mcp-core'
+
+export const KATLUX_HELPER_TOOLS: IMcpPluginTool[] = [
+	{
+		name: 'katlux_query',
+		description:
+			"Polymorphic inspection tool for Katlux UI toolkit. Consolidates type, component, prop, provider, design token, SVG icon, and encryption lookups into a single high-efficiency query. Supports prefixes: 'type:<Name>', 'component:<Name>', 'prop:<Comp>.<Prop>', 'provider:<Name>', 'token:<Category>', 'icon:<Name>', 'crypto:<Topic>'. Plain queries without prefix are auto-resolved.",
+		inputSchema: {
+			type: 'object',
+			properties: {
+				query: {
+					type: 'string',
+					description:
+						"Domain-prefixed query string or keyword to inspect. Supported prefixes: 'type:<Name>', 'component:<Name>', 'prop:<Comp>.<Prop>', 'provider:<Name>', 'token:<Category>', 'icon:<Name>', 'crypto:<Topic>'."
+				},
+				filter: {
+					type: 'string',
+					description:
+						"Optional filter or sub-section to narrow down results: for components (filters props, slots, or events), for encryption ('reference', 'examples', 'instructions'), or for types (category filter)."
+				},
+				format: {
+					type: 'string',
+					enum: ['text', 'json'],
+					description: "Output format: 'text' (default compact lossless TypeScript-style) or 'json' (raw JSON payload)",
+					default: 'text'
+				}
+			},
+			required: ['query']
+		},
+		annotations: {
+			title: 'Query Katlux Knowledge Base',
+			readOnlyHint: true,
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: false
+		}
+	},
+	{
+		name: 'katlux_scaffold',
+		description:
+			"Unified scaffolding generator for Katlux UI toolkit. Scaffolds atomic components (Pug/HTML), data and cipher providers, architectural page layouts, full visual presets, or preset component overrides.",
+		inputSchema: {
+			type: 'object',
+			properties: {
+				kind: {
+					type: 'string',
+					enum: ['component', 'provider', 'page', 'preset', 'preset-component'],
+					description: "Scaffolding target: 'component', 'provider', 'page', 'preset', or 'preset-component'."
+				},
+				component: {
+					type: 'string',
+					description: "Component name for 'component' or 'preset-component' scaffolding (e.g. 'KDatatable', 'KButton')"
+				},
+				provider: {
+					type: 'string',
+					description: "Provider class name for 'provider' scaffolding (e.g. 'CAPIFlatServerDataProvider')"
+				},
+				template: {
+					type: 'string',
+					enum: [
+						'datatable-page',
+						'form-with-validation',
+						'tree-explorer',
+						'chart-dashboard',
+						'empty-page',
+						'datatable-with-filters',
+						'datatable-bulk-actions',
+						'modal-crud-form',
+						'tree-master-detail'
+					],
+					description: "Architectural pattern template to generate for 'page' scaffolding"
+				},
+				entityName: { type: 'string', description: "Singular entity name (e.g. 'Customer', 'Invoice')" },
+				variant: { type: 'string', description: "Optional pattern variant for component scaffolding" },
+				features: {
+					type: 'array',
+					items: {
+						type: 'string',
+						enum: ['caching', 'encryption', 'chunked', 'pagination', 'tag-invalidation', 'batch']
+					},
+					description: "Enabled feature presets for provider scaffolding"
+				},
+				name: { type: 'string', description: "Preset name in kebab-case for 'preset' scaffolding" },
+				base: { type: 'string', description: "Base preset to inherit from (e.g. 'modern', 'dark')" },
+				presetName: { type: 'string', description: "Target preset name for 'preset-component' scaffolding" },
+				useServerProvider: { type: 'boolean', default: true },
+				format: { type: 'string', enum: ['pug', 'html'], default: 'pug' },
+				density: { type: 'string', enum: ['minimal', 'full'], default: 'minimal' },
+				writeToDisk: { type: 'boolean', default: false },
+				withTest: { type: 'boolean', default: false },
+				targetDir: { type: 'string' },
+				targetPresetDir: { type: 'string' },
+				previewOnly: { type: 'boolean', default: false },
+				addScripts: { type: 'boolean', default: false },
+				cwd: { type: 'string' }
+			}
+		},
+		annotations: {
+			title: 'Scaffold Katlux Code & Presets',
+			readOnlyHint: false,
+			destructiveHint: false,
+			idempotentHint: false,
+			openWorldHint: false
+		}
+	},
+	{
+		name: 'katlux_validate_code',
+		description:
+			'Self-correction linter. Validates Pug/Vue snippets or workspace files against Katlux component APIs, checking for wrong props, missing data providers, hardcoded hex colors, inline styles, preset contracts, and deprecated symbols.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				code: { type: 'string', description: 'Pug template or Vue SFC code to validate (mutually exclusive with filePath)' },
+				filePath: { type: 'string', description: 'Relative workspace file path to validate (mutually exclusive with code)' },
+				cwd: { type: 'string', description: 'Workspace root directory (defaults to process.cwd())' },
+				format: { type: 'string', enum: ['compact', 'json'], description: 'Output format' }
+			}
+		},
+		annotations: {
+			title: 'Validate Katlux Code',
+			readOnlyHint: true,
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: false
+		}
+	}
+]
+

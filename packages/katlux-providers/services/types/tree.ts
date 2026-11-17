@@ -73,5 +73,5 @@ export type TTreePageDataHandler<TRow = TDataRow> = (
 		paginateBy: TreePaginationMode,
 		expandedByDefault: boolean
 	},
-	options?: { disableCache?: boolean; signal?: AbortSignal }
+	options?: { disableCache?: boolean; signal?: AbortSignal; sideChannel?: boolean }
 ) => IDataResult<TRow> | Promise<IDataResult<TRow>>

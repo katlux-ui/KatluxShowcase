@@ -640,5 +640,27 @@
 			"label": "Katlux i18n & Localization",
 			"path": "/developers/i18n"
 		}
+	],
+	"mcp": [
+		{
+			"label": "Overview",
+			"path": "/mcp"
+		},
+		{
+			"label": "@katlux/mcp-core",
+			"path": "/mcp/core"
+		},
+		{
+			"label": "@katlux/mcp-helper",
+			"path": "/mcp/helper"
+		},
+		{
+			"label": "@katlux/mcp-workflow",
+			"path": "/mcp/workflow"
+		},
+		{
+			"label": "IDE & CLI Setup",
+			"path": "/mcp/setup"
+		}
 	]
 }

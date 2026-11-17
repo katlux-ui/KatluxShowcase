@@ -76,6 +76,10 @@ function getMaskPatternDef(mask: string, position: number): MaskPatternDef | nul
 		return {
 			pattern: /[0-9]/,
 			length: 2,
+			validate: (val) => {
+				const d = Number(val)
+				return val.length === 1 ? d <= 3 : d >= 1 && d <= 31
+			}
 		}
 	}
 
@@ -83,6 +87,10 @@ function getMaskPatternDef(mask: string, position: number): MaskPatternDef | nul
 		return {
 			pattern: /[0-9]/,
 			length: 2,
+			validate: (val) => {
+				const m = Number(val)
+				return val.length === 1 ? m <= 1 : m >= 1 && m <= 12
+			}
 		}
 	}
 
@@ -90,6 +98,10 @@ function getMaskPatternDef(mask: string, position: number): MaskPatternDef | nul
 		return {
 			pattern: /[0-9]/,
 			length: 2,
+			validate: (val) => {
+				const h = Number(val)
+				return val.length === 1 ? h <= 2 : h >= 0 && h <= 23
+			}
 		}
 	}
 
@@ -99,6 +111,10 @@ function getMaskPatternDef(mask: string, position: number): MaskPatternDef | nul
 		return {
 			pattern: /[0-9]/,
 			length: 2,
+			validate: (val) => {
+				const s = Number(val)
+				return val.length === 1 ? s <= 5 : s >= 0 && s <= 59
+			}
 		}
 	}
 
@@ -107,6 +123,10 @@ function getMaskPatternDef(mask: string, position: number): MaskPatternDef | nul
 		return {
 			pattern: /[0-9]/,
 			length: 2,
+			validate: (val) => {
+				const s = Number(val)
+				return val.length === 1 ? s <= 5 : s >= 0 && s <= 59
+			}
 		}
 	}
 
@@ -184,8 +204,11 @@ export function applyMask(rawValue: string, mask: string): string {
 					if (patternDef.convert) {
 						charToAdd = patternDef.convert(inputChar)
 					}
-					patternValue += charToAdd
-					collected++
+					const candidate = patternValue + charToAdd
+					if (!patternDef.validate || patternDef.validate(candidate)) {
+						patternValue = candidate
+						collected++
+					}
 					valueIndex++
 				} else {
 					// Invalid character - skip it

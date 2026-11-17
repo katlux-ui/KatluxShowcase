@@ -1,12 +1,13 @@
 import { ref, watch, onMounted, onUnmounted, nextTick, type PropType, inject, computed, type Ref } from 'vue'
 import { KMODAL_PORTAL_ID_KEY } from '../KModal/KModal.logic'
+import { resolveElement, resolveModalTeleportTarget, type DomTargetLike } from '../../utils/dom'
 
 export interface KContextMenuProps {
 	isOpen: boolean
 	x?: number
 	y?: number
 	teleportTo?: string
-	target?: string | HTMLElement
+	target?: string | DomTargetLike
 }
 
 export interface KContextMenuEmits {
@@ -31,7 +32,7 @@ export const KContextMenuDefaultProps = {
 		default: undefined
 	},
 	target: {
-		type: [String, Object] as PropType<string | HTMLElement>,
+		type: [String, Object] as PropType<string | DomTargetLike>,
 		default: undefined
 	}
 }
@@ -39,22 +40,17 @@ export const KContextMenuDefaultProps = {
 export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMenuEmits) {
 	const modalPortalId = inject<Ref<string | null> | null>(KMODAL_PORTAL_ID_KEY, null)
 	const isInModal = computed(() => !!modalPortalId?.value)
+	const isMounted = ref(false)
+	const open = ref(false)
 	const teleportTarget = computed(() => {
-		if (props.teleportTo) return props.teleportTo
-		if (isInModal.value && modalPortalId?.value) {
-			const targetId = `#${modalPortalId.value}`
-			if (typeof document !== 'undefined' && !document.querySelector(targetId)) {
-				const activePortal = document.querySelector('.modal-portal')
-				if (activePortal && activePortal.id) return `#${activePortal.id}`
-			}
-			return targetId
-		}
-		return 'body'
+		// Track mount/open transitions so portal host lookup re-runs after parent modal DOM mounts
+		void isMounted.value
+		void open.value
+		return resolveModalTeleportTarget(props.teleportTo, modalPortalId)
 	})
 
-	const open = ref(false)
-	const sourceRef = ref<HTMLElement | null>(null)
-	const menuRef = ref<HTMLElement | null>(null)
+	const sourceRef = ref<DomTargetLike>(null)
+	const menuRef = ref<DomTargetLike>(null)
 	const localX = ref(0)
 	const localY = ref(0)
 
@@ -64,9 +60,23 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 		maxHeight: 500,
 	})
 
+	let openRequestId = 0
+	const focusRequestId = ref(0)
+
 	const clickoutside = () => {
+		openRequestId++
 		open.value = false
-		emit('update:isOpen', open.value)
+		emit('update:isOpen', false)
+	}
+
+	const closeMenu = () => {
+		const wasOpen = open.value
+		openRequestId++
+		open.value = false
+		emit('update:isOpen', false)
+		if (wasOpen) {
+			focusRequestId.value++
+		}
 	}
 
 	const updatePosition = () => {
@@ -78,8 +88,9 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 			let left = props.x !== undefined ? props.x : localX.value
 			let top = props.y !== undefined ? props.y : localY.value
 			
-			if (menuRef.value) {
-				const rect = menuRef.value.getBoundingClientRect()
+			const menuEl = resolveElement(menuRef.value)
+			if (menuEl && typeof menuEl.getBoundingClientRect === 'function') {
+				const rect = menuEl.getBoundingClientRect()
 				if (left + rect.width > viewportWidth) left = viewportWidth - rect.width - 8
 				if (top + rect.height > viewportHeight) top = viewportHeight - rect.height - 8
 				
@@ -107,6 +118,7 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 		event.preventDefault()
 		event.stopPropagation()
 
+		openRequestId++
 		localX.value = event.clientX
 		localY.value = event.clientY
 		open.value = true
@@ -134,22 +146,17 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 			if (typeof props.target === 'string') {
 				boundElement = document.querySelector(props.target)
 			} else {
-				boundElement = props.target
+				boundElement = resolveElement(props.target)
 			}
 		} else if (sourceRef.value) {
-			boundElement = sourceRef.value.parentElement
+			const rawSource = sourceRef.value as any
+			boundElement = rawSource.parentElement ?? resolveElement(rawSource)?.parentElement ?? null
 		}
 
-		if (boundElement) {
+		if (boundElement && typeof boundElement.addEventListener === 'function') {
 			boundElement.addEventListener('contextmenu', onContextMenu)
 		}
 	}
-
-	onMounted(() => {
-		nextTick(() => {
-			setupTriggerListener()
-		})
-	})
 
 	watch(() => [props.target, sourceRef.value, props.x, props.y], () => {
 		setupTriggerListener()
@@ -158,13 +165,18 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 	watch(
 		() => props.isOpen,
 		(newValue) => {
+			const requestId = ++openRequestId
 			if (newValue) {
 				updatePosition()
 				nextTick(() => {
-					open.value = true
-					nextTick(() => {
-						updatePosition()
-					})
+					if (requestId === openRequestId && props.isOpen) {
+						open.value = true
+						nextTick(() => {
+							if (requestId === openRequestId && open.value) {
+								updatePosition()
+							}
+						})
+					}
 				})
 			} else {
 				open.value = false
@@ -183,10 +195,13 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 	)
 
 	onMounted(() => {
+		isMounted.value = true
 		if (typeof window !== 'undefined') {
 			window.addEventListener('scroll', repositionOnScroll, true)
 		}
-		setupTriggerListener()
+		nextTick(() => {
+			setupTriggerListener()
+		})
 	})
 
 	onUnmounted(() => {
@@ -204,6 +219,9 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 		menuRef,
 		menuRect,
 		clickoutside,
+		closeMenu,
+		focusRequestId,
+		onContextMenu,
 		teleportTarget,
 		isInModal,
 		updatePosition

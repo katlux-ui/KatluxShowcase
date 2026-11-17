@@ -9,6 +9,7 @@
 
 <script lang="ts" setup>
 import { computed, ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
+import type { DomTargetLike } from '#toolkit/utils/dom'
 
 defineOptions({
 	inheritAttrs: false
@@ -17,7 +18,7 @@ defineOptions({
 const props = defineProps<{
 	open: boolean
 	fullWidth: boolean
-	anchorEl?: HTMLElement
+	anchorEl?: DomTargetLike
 	dropdownRect: {
 		top: number
 		left: number
@@ -38,8 +39,12 @@ const props = defineProps<{
 }>()
 
 const isMounted = ref(false)
-const dropdownEl = ref<HTMLElement | null>(null)
+const dropdownEl = ref<Element | null>(null)
 let resizeObserver: ResizeObserver | null = null
+
+defineExpose({
+	dropdownEl
+})
 
 onMounted(() => {
 	isMounted.value = true

@@ -72,11 +72,17 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 	}
 
 	constructor(
-		recipientPublicKeyOrPair?: CryptoKey | IKeyPair | { recipientPublicKey?: CryptoKey; publicKey?: CryptoKey; recipientPrivateKey?: CryptoKey; privateKey?: CryptoKey; curve?: TECDHCurve },
+		recipientPublicKeyOrPair?: CryptoKey | IKeyPair | { recipientPublicKey?: CryptoKey; publicKey?: CryptoKey; recipientPrivateKey?: CryptoKey; privateKey?: CryptoKey; curve?: TECDHCurve; allowedKids?: string[]; activeKid?: string; keys?: Record<string, any> },
 		recipientPrivateKey?: CryptoKey,
 		curve: TECDHCurve = 'P-256'
 	) {
-		super()
+		super(undefined, typeof recipientPublicKeyOrPair === 'object' && !('algorithm' in recipientPublicKeyOrPair) ? recipientPublicKeyOrPair as any : undefined)
+		this.defaultAllowedAlgorithms = [
+			'ECDH-P-256+AES-GCM-256',
+			'ECDH-P-384+AES-GCM-256',
+			'ECDH-P-521+AES-GCM-256',
+			'ECDH'
+		]
 		if (recipientPublicKeyOrPair && typeof recipientPublicKeyOrPair === 'object' && !('algorithm' in recipientPublicKeyOrPair)) {
 			const k = recipientPublicKeyOrPair as any
 			if (k.recipientPublicKey) this.setRecipientPublicKey(k.recipientPublicKey)
@@ -233,15 +239,29 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 		// 4. Encrypt payload with AES-GCM
 		const jsonString = JSON.stringify(data)
 		const iv = CKeyManager.randomBytes(12)
+		const encryptParams: AesGcmParams = {
+			name: 'AES-GCM',
+			iv: iv as BufferSource
+		}
+		const aad = this._resolveEffectiveAad(options)
+		let hasAad = false
+		if (aad) {
+			const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
+			if (aadBytes.byteLength > 0) {
+				encryptParams.additionalData = aadBytes as BufferSource
+				hasAad = true
+			}
+		}
+
 		const ciphertextBuffer = await subtle.encrypt(
-			{ name: 'AES-GCM', iv: iv as BufferSource },
+			encryptParams,
 			dataKey,
 			textEncoder.encode(jsonString)
 		)
 
 		// 5. Export ephemeral public key
 		const epkJwk = await subtle.exportKey('jwk', ephemeralPair.publicKey)
-		const kid = options?.kid || options?.keyId
+		const kid = options?.kid || options?.keyId || this.activeKid
 
 		return {
 			__encrypted: true,
@@ -250,7 +270,8 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 			epk: epkJwk,
 			salt: CKeyManager.toBase64(saltBytes),
 			alg: `ECDH-${curve}+AES-GCM-256`,
-			...(kid ? { kid } : {})
+			...(kid ? { kid } : {}),
+			...(hasAad ? { aad: true } : {})
 		}
 	}
 
@@ -328,13 +349,27 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 			const val = result[field]
 			const jsonString = JSON.stringify(val)
 			const iv = CKeyManager.randomBytes(12)
+			const fieldOptions = this._bindFieldAad(data, field, options)
+			const aad = this._resolveEffectiveAad(fieldOptions)
+			let hasAad = false
+			const encryptParams: AesGcmParams = {
+				name: 'AES-GCM',
+				iv: iv as BufferSource
+			}
+			if (aad) {
+				const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
+				if (aadBytes.byteLength > 0) {
+					encryptParams.additionalData = aadBytes as BufferSource
+					hasAad = true
+				}
+			}
 			const ciphertextBuffer = await subtle.encrypt(
-				{ name: 'AES-GCM', iv: iv as BufferSource },
+				encryptParams,
 				dataKey,
 				textEncoder.encode(jsonString)
 			)
 
-			const kid = options?.kid || options?.keyId
+			const kid = options?.kid || options?.keyId || this.activeKid
 			safeSetProperty(result, field, {
 				__encrypted: true,
 				ciphertext: CKeyManager.toBase64(ciphertextBuffer),
@@ -342,7 +377,8 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 				epk: epkJwk,
 				salt: saltBase64,
 				alg,
-				...(kid ? { kid } : {})
+				...(kid ? { kid } : {}),
+				...(hasAad ? { aad: true } : {})
 			})
 		}
 		return result
@@ -424,7 +460,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 	/**
 	 * Decrypts ciphertext buffer using a derived data key.
 	 */
-	private async decryptCiphertextWithKey(payload: IEncryptedPayload, dataKey: CryptoKey): Promise<any> {
+	private async decryptCiphertextWithKey(payload: IEncryptedPayload, dataKey: CryptoKey, options?: IEncryptionContext): Promise<any> {
 		const subtle = getSubtleCrypto()
 		try {
 			const iv = CKeyManager.fromBase64(payload.iv!)
@@ -436,11 +472,67 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 				combined.set(tagBytes, ciphertextBytes.length)
 				ciphertextBytes = combined
 			}
-			const decryptedBuffer = await subtle.decrypt(
-				{ name: 'AES-GCM', iv: iv as BufferSource },
-				dataKey,
-				ciphertextBytes as BufferSource
+
+			const decryptParams: AesGcmParams = {
+				name: 'AES-GCM',
+				iv: iv as BufferSource
+			}
+			const aad = this._resolveEffectiveAad(options, true)
+			let hasAad = false
+
+			const aadExpected = Boolean(
+				aad ||
+				options?.aad !== undefined ||
+				options?.baseAad !== undefined ||
+				options?.bindRequestContextAad === true ||
+				(options?.aadFields && options.aadFields.length > 0)
 			)
+
+			if (options?.strict && aadExpected) {
+				if (payload.aad === false) {
+					throw new Error('[CECDHEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Envelope explicitly specifies aad=false but AAD is required under strict mode.')
+				}
+				if (!aad) {
+					throw new Error('[CECDHEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Expected Authenticated Additional Data (AAD) is missing under strict mode.')
+				}
+			}
+
+			if (payload.aad === true && !aad) {
+				const prefix = options?.strict ? '[CECDHEncryptionProvider] ERR_STRICT_AAD_VIOLATION:' : '[CECDHEncryptionProvider]'
+				throw new Error(`${prefix} Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.`)
+			}
+
+			const shouldApplyAad = payload.aad === true || (payload.aad !== false && (options?.strict || options?.bindRequestContextAad === true || options?.aad !== undefined || Boolean(aad)))
+			if (shouldApplyAad && aad) {
+				const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
+				if (aadBytes.byteLength > 0) {
+					decryptParams.additionalData = aadBytes as BufferSource
+					hasAad = true
+				}
+			}
+
+			let decryptedBuffer: ArrayBuffer
+			try {
+				decryptedBuffer = await subtle.decrypt(
+					decryptParams,
+					dataKey,
+					ciphertextBytes as BufferSource
+				)
+			} catch (firstErr: any) {
+				if (!payload.aad && hasAad && !options?.strict) {
+					try {
+						decryptedBuffer = await subtle.decrypt(
+							{ name: 'AES-GCM', iv: iv as BufferSource },
+							dataKey,
+							ciphertextBytes as BufferSource
+						)
+					} catch {
+						throw firstErr
+					}
+				} else {
+					throw firstErr
+				}
+			}
 
 			try {
 				const jsonString = textDecoder.decode(decryptedBuffer)
@@ -459,8 +551,11 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 	 * Decrypts a single ECDH+HKDF+AES-GCM envelope back into its plaintext.
 	 */
 	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
+		const metaErr = this._validateEnvelopeMetadata(payload, options)
+		if (metaErr) throw metaErr
+
 		const dataKey = await this.deriveDecryptionKey(payload, options)
-		return await this.decryptCiphertextWithKey(payload, dataKey)
+		return await this.decryptCiphertextWithKey(payload, dataKey, options)
 	}
 
 	override async encrypt(data: any, options?: IEncryptionContext): Promise<any> {
@@ -519,20 +614,31 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 				? options.fields.filter(f => Object.prototype.hasOwnProperty.call(result, f))
 				: Object.keys(result)
 
+			const strictViolationKeys = this._resolveStrictViolationKeys(result, targetKeys, options)
+			for (const key of strictViolationKeys) {
+				const err = new Error(`[AEncryptionProvider] Strict decryption violation: field '${key}' contains unencrypted plaintext.`)
+				const fallbackVal = this._handleDecryptError(err, result, key, payload[key], undefined, options)
+				safeSetProperty(result, key, fallbackVal)
+			}
+
 			const keyCache: Map<string, CryptoKey> = (options as any)?._batchKeyCache || new Map<string, CryptoKey>()
 			let mutated = false
 
 			for (const key of targetKeys) {
 				if (this.isEncrypted(result[key])) {
 					const fieldPayload = result[key]
+					const fieldOptions = this._bindFieldAad(result, key, options)
+					const metaErr = this._validateEnvelopeMetadata(fieldPayload, fieldOptions)
+					if (metaErr) throw metaErr
+
 					const epk = fieldPayload.epk
 					const cacheKey = `${epk?.crv || ''}:${epk?.x || ''}:${epk?.y || ''}:${fieldPayload.salt || ''}`
 					let dataKey = keyCache.get(cacheKey)
 					if (!dataKey) {
-						dataKey = await this.deriveDecryptionKey(fieldPayload, options)
+						dataKey = await this.deriveDecryptionKey(fieldPayload, fieldOptions)
 						keyCache.set(cacheKey, dataKey)
 					}
-					safeSetProperty(result, key, await this.decryptCiphertextWithKey(fieldPayload, dataKey))
+					safeSetProperty(result, key, await this.decryptCiphertextWithKey(fieldPayload, dataKey, fieldOptions))
 					mutated = true
 				}
 			}

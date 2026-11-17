@@ -2,6 +2,7 @@ import { AEncryptedClientProvider } from './AEncryptedClientProvider'
 import type {
 	TDataRow,
 	IDataProviderOptions,
+	IProviderEncryptionOptions,
 	IDataFilter,
 	IDataSort,
 	IBatchProgress,
@@ -9,21 +10,37 @@ import type {
 	IDataProviderState,
 	IDataProviderSetStateOptions
 } from '../types'
-import { isDataEncrypted, type ISetDataChunkedOptions } from './encryptionHelpers'
-import { filterData, evaluateFilter, isEncryptedPayload } from '../utils/filterLogic'
+import type { ISetDataChunkedOptions } from './encryptionHelpers'
+import { filterData, evaluateFilter, extractFilterFieldNames } from '../utils/filterLogic'
 import type { INormalizeOptions } from '../utils/normalization'
 import { sortData } from '../utils/sortLogic'
+import {
+	prepareIncomingEncryptedRows,
+	resolveEncryptedSortValue,
+	verifyEncryptedFilterCandidates,
+	type IProviderEncryptionHost
+} from './dataProviderHelpers/encryptionBatchHelpers'
+import {
+	areAllBatchesLoaded,
+	computeBatchProgress,
+	computeMissingBatchNumbers,
+	emitBatchLoaded,
+	hasEncryptedRowFilterField,
+	hasUnindexedEncryptedFilter,
+	resolveNormalizeOptions,
+	slicePageRows
+} from './dataProviderHelpers/paginationBatchHelpers'
 
 export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientProvider<TRow> {
 	private _allData: TRow[] = []
 	filteredData: TRow[] = []
 
-	// Reference map array holding active sorted & filtered row references
 	protected _rowMap: TRow[] = []
 	protected _filterDirty: boolean = true
 	protected _sortDirty: boolean = true
 	protected _activeFilterEvaluator: ((row: any) => boolean) | null = null
 	protected _expectedRowCount?: number
+	protected _isSparse: boolean = false
 
 	batchSize: number | false = false
 	batchLoad: 'initially' | 'onDemand' = 'initially'
@@ -55,20 +72,22 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	}
 
 	protected _batchGeneration: number = 0
+	protected _inFlightLoad?: Promise<void>
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)
-		if (options?.batchSize !== undefined) {
-			this.batchSize = options.batchSize
-		}
-		if (options?.batchLoad) {
-			this.batchLoad = options.batchLoad
-		}
-		if (options?.onDemandFilterPolicy) {
-			this.onDemandFilterPolicy = options.onDemandFilterPolicy
-		}
-		if (options?.onBatchLoaded) {
-			this.onBatchLoaded = options.onBatchLoaded
+		if (options?.batchSize !== undefined) this.batchSize = options.batchSize
+		if (options?.batchLoad) this.batchLoad = options.batchLoad
+		if (options?.onDemandFilterPolicy) this.onDemandFilterPolicy = options.onDemandFilterPolicy
+		if (options?.onBatchLoaded) this.onBatchLoaded = options.onBatchLoaded
+	}
+
+	protected _assignAllData(data: TRow[], preserveDecryptedCache: boolean = false): void {
+		this._allData = Array.isArray(data) ? data : []
+		this._filterDirty = true
+		this._sortDirty = true
+		if (!preserveDecryptedCache) {
+			this.clearDecryptedCache()
 		}
 	}
 
@@ -77,9 +96,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	}
 
 	set allData(data: TRow[]) {
-		this._allData = Array.isArray(data) ? data : []
-		this._filterDirty = true
-		this._sortDirty = true
+		this._assignAllData(data, false)
 	}
 
 	get rowMap(): readonly TRow[] {
@@ -90,6 +107,13 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		if (typeof this.batchSize === 'number' && this.batchSize > 0 && Array.isArray(data) && data.length > this.batchSize) {
 			return this._setDataBatched(data)
 		}
+		this._batchGeneration++
+		this.isBatchLoading = false
+		this._expectedRowCount = undefined
+		this._rawSourceData = undefined
+		this.loadedBatches.clear()
+		this._isSparse = false
+		this.clearDecryptedCache()
 		if (!this.isEncryptionEnabled) {
 			this.allData = Array.isArray(data) ? data : []
 			this.loadPageData()
@@ -107,50 +131,21 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		this._rawSourceData = data
 		this.loadedBatches.clear()
 		this.loadedBatches.add(1)
+		this._isSparse = false
+		this.clearDecryptedCache()
 
-		// Batch 1: Immediate ingestion and render
 		const batch1 = data.slice(0, batchSize)
 		if (this.isEncryptionEnabled) {
-			const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, batch1)
-			if (isPreEnc) {
-				this.allData = batch1
-				if (this.searchIndex) {
-					await this.indexPreEncryptedRows(batch1)
-				}
-				if (this.encryption?.decryptedCache) {
-					await this.populateDecryptedCache(batch1)
-				}
-			} else {
-				const encBatch1 = await this.encryptRows(batch1)
-				if (this.encryption?.decryptedCache) {
-					for (let i = 0; i < encBatch1.length; i++) {
-						this.cacheDecryptedRow(encBatch1[i], batch1[i])
-					}
-				}
-				this.allData = encBatch1
-			}
+			const firstRes = await prepareIncomingEncryptedRows(this._getEncryptionHost(), batch1, { populateCache: true })
+			this._assignAllData(firstRes.rows, !firstRes.preEncrypted)
 		} else {
-			this.allData = batch1
+			this._assignAllData(batch1, false)
 		}
 		this.isBatchLoading = this.batchLoad !== 'onDemand' && total > batchSize
-		this.batchProgress = {
-			loaded: batch1.length,
-			total,
-			percent: Math.min(99, Math.round((batch1.length / total) * 100))
-		}
-		if (this.onBatchLoaded) {
-			try {
-				this.onBatchLoaded({
-					pageNumber: 1,
-					rows: batch1,
-					totalLoaded: batch1.length,
-					rowCount: total
-				})
-			} catch (e) {
-				console.error('[Katlux Providers] onBatchLoaded error:', e)
-			}
-		}
-		await this.loadPageData()
+		this.batchProgress = computeBatchProgress(batch1.length, total, true)
+		emitBatchLoaded(this.onBatchLoaded, { pageNumber: 1, rows: batch1, totalLoaded: batch1.length, rowCount: total })
+		const pageLoadRes = this.loadPageData()
+		if (pageLoadRes instanceof Promise) await pageLoadRes
 
 		if (this.batchLoad === 'onDemand' || this.allData.length >= total) {
 			this.isBatchLoading = false
@@ -159,13 +154,8 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			return
 		}
 
-		// Sequential background chunking with event loop yields
 		this.isBatchLoading = true
-		this.batchProgress = {
-			loaded: this.allData.length,
-			total,
-			percent: Math.min(99, Math.round((this.allData.length / total) * 100))
-		}
+		this.batchProgress = computeBatchProgress(this.allData.length, total, true)
 		this.notify()
 
 		let pageNum = 2
@@ -174,48 +164,17 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			if (batchGen !== this._batchGeneration) return
 
 			const nextChunk = data.slice(i, i + batchSize)
-			let processedChunk = nextChunk
-			if (this.isEncryptionEnabled) {
-				const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, nextChunk)
-				if (isPreEnc) {
-					if (this.searchIndex) {
-						await this.indexPreEncryptedRows(nextChunk)
-					}
-					if (this.encryption?.decryptedCache) {
-						await this.populateDecryptedCache(nextChunk)
-					}
-				} else {
-					processedChunk = await this.encryptRows(nextChunk)
-					if (this.encryption?.decryptedCache) {
-						for (let j = 0; j < processedChunk.length; j++) {
-							this.cacheDecryptedRow(processedChunk[j], nextChunk[j])
-						}
-					}
-				}
+			const processedRes = await prepareIncomingEncryptedRows(this._getEncryptionHost(), nextChunk, { populateCache: true })
+			for (let j = 0; j < processedRes.rows.length; j++) {
+				this.allData.push(processedRes.rows[j])
 			}
-
-			this.allData = [...this.allData, ...processedChunk]
+			this._filterDirty = true
+			this._sortDirty = true
 			await this.loadPageData()
 
-			if (this.onBatchLoaded) {
-				try {
-					this.onBatchLoaded({
-						pageNumber: pageNum,
-						rows: nextChunk,
-						totalLoaded: this.allData.length,
-						rowCount: total
-					})
-				} catch (e) {
-					console.error('[Katlux Providers] onBatchLoaded error:', e)
-				}
-			}
-
+			emitBatchLoaded(this.onBatchLoaded, { pageNumber: pageNum, rows: nextChunk, totalLoaded: this.allData.length, rowCount: total })
 			this.loadedBatches.add(pageNum)
-			this.batchProgress = {
-				loaded: this.allData.length,
-				total,
-				percent: Math.min(100, Math.round((this.allData.length / total) * 100))
-			}
+			this.batchProgress = computeBatchProgress(this.allData.length, total)
 			this.notify()
 			pageNum++
 		}
@@ -227,29 +186,33 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		}
 	}
 
+	/** Adapts protected encryption/cache hooks for stateless batch helpers without exposing protected methods publicly. */
+	protected _getEncryptionHost(): IProviderEncryptionHost<TRow> {
+		return {
+			isEncryptionEnabled: this.isEncryptionEnabled,
+			encryption: this.encryption,
+			searchIndex: this.searchIndex,
+			idKey: this.idKey,
+			encryptRows: (rows) => this.encryptRows(rows),
+			encryptRowsChunked: (rows, options) => this.encryptRowsChunked(rows, options),
+			indexPreEncryptedRows: (rows) => this.indexPreEncryptedRows(rows),
+			populateDecryptedCache: (rows) => this.populateDecryptedCache(rows),
+			cacheDecryptedRow: (enc, dec) => this.cacheDecryptedRow(enc, dec),
+			getDecryptedRow: (rowOrId) => this.getDecryptedRow(rowOrId),
+			decryptRows: (rows) => this.decryptRows(rows),
+			invalidateDecryptedRow: (rowOrId) => this.invalidateDecryptedRow(rowOrId)
+		}
+	}
+
 	protected async _setDataEncrypted(data: TRow[]): Promise<void> {
 		this.loading = true
+		this._expectedRowCount = undefined
+		this._isSparse = false
+		this.clearDecryptedCache()
 		try {
 			const rows = Array.isArray(data) ? data : []
-			const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, rows)
-			if (isPreEnc) {
-				this.allData = rows
-				if (this.searchIndex) {
-					await this.indexPreEncryptedRows(rows)
-				}
-				if (this.encryption?.decryptedCache) {
-					await this.populateDecryptedCache(rows)
-				}
-				await this.loadPageData()
-				return
-			}
-			const encryptedRows = await this.encryptRows(rows)
-			if (this.encryption?.decryptedCache) {
-				for (let i = 0; i < encryptedRows.length; i++) {
-					this.cacheDecryptedRow(encryptedRows[i], rows[i])
-				}
-			}
-			this.allData = encryptedRows
+			const res = await prepareIncomingEncryptedRows(this._getEncryptionHost(), rows, { populateCache: true })
+			this._assignAllData(res.rows, !res.preEncrypted && this.isEncryptionEnabled)
 			await this.loadPageData()
 		} catch (err) {
 			this.error = err
@@ -267,28 +230,20 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			return
 		}
 		this.loading = true
+		this._batchGeneration++
+		this.isBatchLoading = false
+		this._expectedRowCount = undefined
+		this._rawSourceData = undefined
+		this.loadedBatches.clear()
+		this._isSparse = false
+		this.clearDecryptedCache()
 		try {
 			const rows = Array.isArray(data) ? data : []
-			const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, rows)
-			if (isPreEnc) {
-				this.allData = rows
-				if (this.searchIndex) {
-					await this.indexPreEncryptedRows(rows)
-				}
-				if (this.encryption?.decryptedCache) {
-					await this.populateDecryptedCache(rows)
-				}
+			const res = await prepareIncomingEncryptedRows(this._getEncryptionHost(), rows, { populateCache: true, chunkedOptions: options })
+			this._assignAllData(res.rows, !res.preEncrypted && this.isEncryptionEnabled)
+			if (res.preEncrypted) {
 				options?.onProgress?.({ processed: rows.length, total: rows.length, percent: 100 })
-				await this.loadPageData()
-				return
 			}
-			const encryptedRows = await this.encryptRowsChunked(rows, options)
-			if (this.encryption?.decryptedCache) {
-				for (let i = 0; i < encryptedRows.length; i++) {
-					this.cacheDecryptedRow(encryptedRows[i], rows[i])
-				}
-			}
-			this.allData = encryptedRows
 			await this.loadPageData()
 		} catch (err) {
 			this.error = err
@@ -318,8 +273,16 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		return super.setSortList(sortList, immediate)
 	}
 
+	override setEncryption(encryption?: IProviderEncryptionOptions): void {
+		super.setEncryption(encryption)
+		this._activeFilterEvaluator = null
+		this._filterDirty = true
+		this._sortDirty = true
+	}
+
 	override clearEncryption(): void {
 		super.clearEncryption()
+		this._activeFilterEvaluator = null
 		this._filterDirty = true
 		this._sortDirty = true
 	}
@@ -334,6 +297,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	}
 
 	async refreshData(options?: { disableCache?: boolean }): Promise<void> {
+		this.clearDecryptedCache()
 		this._filterDirty = true
 		this._sortDirty = true
 		await this.loadPageData()
@@ -348,35 +312,95 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	}
 
 	protected _getNormalizeOptions(): INormalizeOptions | undefined {
-		if (this.searchIndex?.options) {
-			return this.searchIndex.options
+		return resolveNormalizeOptions(this.searchIndex, this.encryption, this.locale, this._options?.locale)
+	}
+
+	protected _countDefinedRows(): number {
+		if (!this._isSparse) return this.allData.length
+		let count = 0
+		for (let i = 0; i < this.allData.length; i++) {
+			if (this.allData[i] !== undefined) count++
 		}
-		if (this.encryption?.locale || this.encryption?.asciiFold || this.encryption?.normalizer) {
-			return {
-				locale: this.encryption.locale,
-				asciiFold: this.encryption.asciiFold,
-				normalizer: this.encryption.normalizer
+		return count
+	}
+
+	protected _resolveSortValue(row: any, field: string, rangeBuckets: any): any {
+		return resolveEncryptedSortValue(row, field, rangeBuckets, this.encryption, (r) => this.getDecryptedRow(r), this.searchIndex)
+	}
+
+	protected _buildSortedRowMap(): TRow[] {
+		if (this.sortList.length > 0) {
+			const encryption = this.encryption
+			const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
+			const locale = this.locale ?? this._options?.locale ?? encryption?.locale
+			return sortData(this.sortList, this.filteredData as unknown as TDataRow[], {
+				resolveValue: (row: any, field: string) => this._resolveSortValue(row, field, rangeBuckets),
+				rangeBuckets,
+				locale
+			}) as TRow[]
+		}
+		return this.isEncryptionEnabled ? [...this.filteredData] : this.filteredData
+	}
+
+	protected _hasEncryptedRowFilterField(row: any, filter: IDataFilter | null, filterFields?: string[]): boolean {
+		return hasEncryptedRowFilterField(row, filter, this.encryption, filterFields)
+	}
+
+	protected _hasUnindexedEncryptedFilter(filter: IDataFilter, sampleRows: TRow[]): boolean {
+		return hasUnindexedEncryptedFilter(
+			this.isEncryptionEnabled,
+			filter,
+			sampleRows,
+			(field, rows) => this.isFieldEncrypted(field, rows),
+			this.searchIndex,
+			this.encryption
+		)
+	}
+
+	/**
+	 * Builds a synchronous filter evaluator for decryptedCache mode that never falls back
+	 * to running evaluateFilter against encrypted ciphertext payloads.
+	 */
+	protected _createDecryptedCacheFilterEvaluator(
+		filter: IDataFilter,
+		normOpts?: INormalizeOptions
+	): (row: any) => boolean {
+		const filterFields = extractFilterFieldNames(filter)
+		let warnedUncached = false
+		return (row: any): boolean => {
+			if (row === undefined || row === null) return false
+			const dec = this.getDecryptedRow(row)
+			if (dec !== undefined) {
+				return evaluateFilter(filter, dec as TDataRow, normOpts)
 			}
+			if (this._hasEncryptedRowFilterField(row, filter, filterFields)) {
+				if (!warnedUncached) {
+					warnedUncached = true
+					console.warn(
+						'[Katlux Providers] Encrypted row skipped during filter evaluation because its decrypted cache entry is unavailable.'
+					)
+				}
+				return false
+			}
+			return evaluateFilter(filter, row, normOpts)
 		}
-		return undefined
 	}
 
 	private _computeFilteredAndSorted(): void {
-		// 1. Update filter if dirty
 		if (this._filterDirty) {
 			if (!this.filter || this.filter.active === false) {
 				this.filteredData = this.allData
-				if (this._expectedRowCount !== undefined && this._expectedRowCount > this.filteredData.length) {
-					this.rowCount = this._expectedRowCount
+				if (this._expectedRowCount !== undefined) {
+					this.rowCount = Math.max(this._expectedRowCount, this._countDefinedRows())
 				} else {
-					this.rowCount = this.filteredData.length
+					this.rowCount = this._isSparse ? this._countDefinedRows() : this.filteredData.length
 				}
 			} else {
 				const normOpts = this._getNormalizeOptions()
 				const filterOpts = this._activeFilterEvaluator
 					? { rowEvaluator: (row: any) => this._activeFilterEvaluator!(row), normalizeOptions: normOpts }
 					: (this.encryption?.decryptedCache
-						? { rowEvaluator: (row: any) => evaluateFilter(this.filter!, this.getDecryptedRow(row) || row, normOpts), normalizeOptions: normOpts }
+						? { rowEvaluator: this._createDecryptedCacheFilterEvaluator(this.filter, normOpts), normalizeOptions: normOpts }
 						: (normOpts ? { normalizeOptions: normOpts } : undefined))
 				const { results } = filterData(this.allData, this.filter, filterOpts)
 				this.filteredData = results as TRow[]
@@ -391,79 +415,38 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			}
 		}
 
-		// 2. Update sort & map array if dirty
 		if (this._sortDirty) {
-			if (this.sortList.length > 0) {
-				const encryption = this.encryption
-				const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
-				this._rowMap = sortData(this.sortList, this.filteredData as unknown as TDataRow[], {
-					resolveValue: (row: any, field: string) => {
-						if (this.encryption?.decryptedCache) {
-							const dec: any = this.getDecryptedRow(row)
-							if (dec && dec[field] !== undefined) {
-								return dec[field]
-							}
-						}
-						const val = row[field]
-						if (isEncryptedPayload(val) && rangeBuckets?.[field]) {
-							if (row[`${field}_bucket`] !== undefined) return row[`${field}_bucket`]
-							const entry = this.searchIndex?.getEntry(row, field)
-							if (entry?.bucket !== undefined) return entry.bucket
-						}
-						return val
-					}
-				}) as TRow[]
-			} else {
-				this._rowMap = this.isEncryptionEnabled ? [...this.filteredData] : this.filteredData
-			}
+			this._rowMap = this._buildSortedRowMap()
 			this._sortDirty = false
 		}
 
-		// 3. Serve a portion of the map array for the requested page
 		if (!this.isEncryptionEnabled) {
-			if (this.pageSize <= 0) {
-				this.pageData = this._rowMap
-			} else {
-				const startIndex = (this.currentPage - 1) * this.pageSize
-				const endIndex = startIndex + this.pageSize
-				this.pageData = this._rowMap.slice(startIndex, endIndex)
-			}
+			this.pageData = slicePageRows(this._rowMap, this.currentPage, this.pageSize, this._isSparse)
 		}
 	}
-
-	protected _inFlightLoad?: Promise<void>
 
 	override loadPageData(): void | Promise<void> {
 		if (!this.isEncryptionEnabled) {
 			this._executeLoadPageDataSync()
 			return
 		}
-
 		if (this._inFlightLoad) {
 			return this._inFlightLoad.then(() => {
-				if (!this._filterDirty && !this._sortDirty) {
-					return
-				}
+				if (!this._filterDirty && !this._sortDirty) return
 				return this.loadPageData()
 			})
 		}
-
 		const promise = this._executeLoadPageData()
 		this._inFlightLoad = promise
 		return promise.finally(() => {
-			if (this._inFlightLoad === promise) {
-				this._inFlightLoad = undefined
-			}
+			if (this._inFlightLoad === promise) this._inFlightLoad = undefined
 		})
 	}
 
 	protected _executeLoadPageDataSync(): void {
-		if (this._filterDirty) {
-			this._activeFilterEvaluator = null
-		} else if (!this.filter || this.filter.active === false) {
+		if (this._filterDirty || !this.filter || this.filter.active === false) {
 			this._activeFilterEvaluator = null
 		}
-
 		this.batchUpdates(() => {
 			this.loading = true
 			this.error = null
@@ -481,12 +464,17 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 
 	protected async _executeLoadPageData(): Promise<void> {
 		if (this._filterDirty) {
+			if (this.encryption?.decryptedCache && this.filter && this.filter.active !== false) {
+				if (this._hasUnindexedEncryptedFilter(this.filter, this.allData)) {
+					const uncached = this.allData.filter(r => r !== undefined && r !== null && !this.getDecryptedRow(r))
+					if (uncached.length > 0) await this.populateDecryptedCache(uncached)
+				}
+			}
 			this.warnIfEncryptedFilterWithoutSupport(this.filter, this.allData)
 			if (this.searchIndex && this.filter && this.filter.active !== false) {
 				this._activeFilterEvaluator = await this.searchIndex.createFilterEvaluator(this.filter)
 			} else if (this.encryption?.decryptedCache && this.filter && this.filter.active !== false) {
-				const normOpts = this._getNormalizeOptions()
-				this._activeFilterEvaluator = (row: any) => evaluateFilter(this.filter!, this.getDecryptedRow(row) || row, normOpts)
+				this._activeFilterEvaluator = this._createDecryptedCacheFilterEvaluator(this.filter, this._getNormalizeOptions())
 			} else {
 				this._activeFilterEvaluator = null
 			}
@@ -494,18 +482,14 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			this._activeFilterEvaluator = null
 		}
 
-		// Encrypted path: keep loading = true until decryption completes
 		await this.batchUpdates(async () => {
 			this.loading = true
 			this.error = null
 			try {
 				if (this.encryption?.decryptedCache && this.sortList.length > 0) {
-					const hasEncryptedSort = this.sortList.some(s => this.isFieldEncrypted(s.field, this.allData))
-					if (hasEncryptedSort) {
-						const uncached = this.allData.filter(r => !this.getDecryptedRow(r))
-						if (uncached.length > 0) {
-							await this.populateDecryptedCache(uncached)
-						}
+					if (this.sortList.some(s => this.isFieldEncrypted(s.field, this.allData))) {
+						const uncached = this.allData.filter(r => r !== undefined && r !== null && !this.getDecryptedRow(r))
+						if (uncached.length > 0) await this.populateDecryptedCache(uncached)
 					}
 				}
 
@@ -517,103 +501,36 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 				)
 
 				if (needsVerification) {
-					const wasFilterDirty = this._filterDirty
-					if (wasFilterDirty) {
+					if (this._filterDirty) {
 						this._computeFilteredAndSorted()
 						if (this.filteredData && this.filteredData.length > 0) {
-							const candidates = this.filteredData
-							let decryptedCandidates: TRow[] = []
-							if (this.encryption?.decryptedCache) {
-								const uncached = candidates.filter(r => !this.getDecryptedRow(r))
-								if (uncached.length > 0) {
-									const { rows: newlyDecrypted, decrypted } = await this.decryptRows(uncached)
-									if (decrypted) {
-										for (let i = 0; i < uncached.length; i++) {
-											this.cacheDecryptedRow(uncached[i], newlyDecrypted[i])
-										}
-									}
-								}
-								decryptedCandidates = candidates.map(r => this.getDecryptedRow(r) ?? r)
-							} else {
-								const { rows, decrypted } = await this.decryptRows(candidates)
-								decryptedCandidates = decrypted ? rows : candidates
-							}
-
-							const matchingCipherRows: TRow[] = []
-							for (let i = 0; i < candidates.length; i++) {
-								const dec = decryptedCandidates[i]
-								if (this.searchIndex!.verifyDecryptedRow(dec, this.filter)) {
-									matchingCipherRows.push(candidates[i])
-								}
-							}
+							const matchingCipherRows = await verifyEncryptedFilterCandidates(
+								this._getEncryptionHost(),
+								this.filteredData,
+								this.filter!,
+								extractFilterFieldNames(this.filter!),
+								(r, f, fields) => this._hasEncryptedRowFilterField(r, f, fields)
+							)
 							this.filteredData = matchingCipherRows
 							this.rowCount = matchingCipherRows.length
 						} else {
 							this.filteredData = []
 							this.rowCount = 0
 						}
-
-						if (this.sortList.length > 0) {
-							const encryption = this.encryption
-							const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
-							this._rowMap = sortData(this.sortList, this.filteredData as unknown as TDataRow[], {
-								resolveValue: (row: any, field: string) => {
-									if (this.encryption?.decryptedCache) {
-										const dec: any = this.getDecryptedRow(row)
-										if (dec && dec[field] !== undefined) {
-											return dec[field]
-										}
-									}
-									const val = row[field]
-									if (isEncryptedPayload(val) && rangeBuckets?.[field]) {
-										if (row[`${field}_bucket`] !== undefined) return row[`${field}_bucket`]
-										const entry = this.searchIndex?.getEntry(row, field)
-										if (entry?.bucket !== undefined) return entry.bucket
-									}
-									return val
-								}
-							}) as TRow[]
-						} else {
-							this._rowMap = [...this.filteredData]
-						}
+						this._rowMap = this._buildSortedRowMap()
 						this._sortDirty = false
 					} else if (this._sortDirty) {
-						if (this.sortList.length > 0) {
-							const encryption = this.encryption
-							const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
-							this._rowMap = sortData(this.sortList, this.filteredData as unknown as TDataRow[], {
-								resolveValue: (row: any, field: string) => {
-									if (this.encryption?.decryptedCache) {
-										const dec: any = this.getDecryptedRow(row)
-										if (dec && dec[field] !== undefined) {
-											return dec[field]
-										}
-									}
-									const val = row[field]
-									if (isEncryptedPayload(val) && rangeBuckets?.[field]) {
-										if (row[`${field}_bucket`] !== undefined) return row[`${field}_bucket`]
-										const entry = this.searchIndex?.getEntry(row, field)
-										if (entry?.bucket !== undefined) return entry.bucket
-									}
-									return val
-								}
-							}) as TRow[]
-						} else {
-							this._rowMap = [...this.filteredData]
-						}
+						this._rowMap = this._buildSortedRowMap()
 						this._sortDirty = false
 					}
 				} else {
 					this._computeFilteredAndSorted()
 				}
 
-				const targetSlice = this.pageSize <= 0
-					? this._rowMap
-					: this._rowMap.slice((this.currentPage - 1) * this.pageSize, (this.currentPage - 1) * this.pageSize + this.pageSize)
-
-				if (targetSlice && targetSlice.length > 0) {
+				const targetSlice = slicePageRows(this._rowMap, this.currentPage, this.pageSize, this._isSparse)
+				if (targetSlice.length > 0) {
 					if (this.encryption?.decryptedCache) {
-						const uncached = targetSlice.filter(r => !this.getDecryptedRow(r))
+						const uncached = targetSlice.filter(r => r !== undefined && r !== null && !this.getDecryptedRow(r))
 						if (uncached.length > 0) {
 							const { rows: newlyDecrypted, decrypted } = await this.decryptRows(uncached)
 							if (decrypted) {
@@ -623,16 +540,14 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 							}
 						}
 						const decryptedRows = targetSlice.map(r => this.getDecryptedRow(r) ?? r)
-						const verified = this.searchIndex && this.filter
+						this.pageData = this.searchIndex && this.filter
 							? this.searchIndex.verifyDecryptedRows(decryptedRows, this.filter)
 							: decryptedRows
-						this.pageData = verified
 					} else {
 						const { rows, decrypted } = await this.decryptRows(targetSlice)
-						const verified = decrypted && this.searchIndex && this.filter
+						this.pageData = decrypted && this.searchIndex && this.filter
 							? this.searchIndex.verifyDecryptedRows(rows, this.filter)
 							: (decrypted ? rows : targetSlice)
-						this.pageData = verified
 					}
 				} else {
 					this.pageData = []
@@ -662,8 +577,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 
 	async loadBatch(batchNumber: number): Promise<void> {
 		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return
-		if (this.loadedBatches.has(batchNumber)) return
-		if (!this._rawSourceData) return
+		if (this.loadedBatches.has(batchNumber) || !this._rawSourceData) return
 
 		const batchSize = this.batchSize
 		const start = (batchNumber - 1) * batchSize
@@ -671,74 +585,32 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		if (start >= this._rawSourceData.length) return
 
 		const chunk = this._rawSourceData.slice(start, end)
-		let processedChunk = chunk
-		if (this.isEncryptionEnabled) {
-			const isPreEnc = this.encryption?.preEncrypted ?? isDataEncrypted(undefined, chunk)
-			if (isPreEnc) {
-				if (this.searchIndex) {
-					await this.indexPreEncryptedRows(chunk)
-				}
-				if (this.encryption?.decryptedCache) {
-					await this.populateDecryptedCache(chunk)
-				}
-			} else {
-				processedChunk = await this.encryptRows(chunk)
-				if (this.encryption?.decryptedCache) {
-					for (let j = 0; j < processedChunk.length; j++) {
-						this.cacheDecryptedRow(processedChunk[j], chunk[j])
-					}
-				}
-			}
+		const processed = await prepareIncomingEncryptedRows(this._getEncryptionHost(), chunk, { populateCache: true })
+		const currentAllData = this.allData
+		if (start > currentAllData.length) this._isSparse = true
+		if (currentAllData.length < start + processed.rows.length) {
+			currentAllData.length = start + processed.rows.length
 		}
-
-		const currentAllData = [...this.allData]
-		if (currentAllData.length < start + processedChunk.length) {
-			currentAllData.length = start + processedChunk.length
+		for (let j = 0; j < processed.rows.length; j++) {
+			currentAllData[start + j] = processed.rows[j]
 		}
-		currentAllData.splice(start, processedChunk.length, ...processedChunk)
-		this.allData = currentAllData
 
 		this.loadedBatches.add(batchNumber)
 		this._filterDirty = true
 		this._sortDirty = true
 		await this.loadPageData()
 
-		if (this.onBatchLoaded) {
-			try {
-				this.onBatchLoaded({
-					pageNumber: batchNumber,
-					rows: chunk,
-					totalLoaded: this.allData.filter(r => r !== undefined).length,
-					rowCount: this.rowCount
-				})
-			} catch (e) {
-				console.error('[Katlux Providers] onBatchLoaded error:', e)
-			}
-		}
-
-		const loadedCount = this.allData.filter(r => r !== undefined).length
-		this.batchProgress = {
-			loaded: loadedCount,
-			total: this.rowCount,
-			percent: Math.min(100, Math.round((loadedCount / this.rowCount) * 100))
-		}
+		const loadedCount = this._countDefinedRows()
+		emitBatchLoaded(this.onBatchLoaded, { pageNumber: batchNumber, rows: chunk, totalLoaded: loadedCount, rowCount: this.rowCount })
+		this.batchProgress = computeBatchProgress(loadedCount, this.rowCount)
 		this.notify()
 	}
 
 	async ensureRangeLoaded(startIndex: number, endIndex: number): Promise<void> {
-		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return
-		if (this.batchLoad !== 'onDemand') return
-		if (endIndex <= startIndex) return
-
-		const batchSize = this.batchSize
-		const startBatch = Math.floor(startIndex / batchSize) + 1
-		const endBatch = Math.floor(Math.max(startIndex, endIndex - 1) / batchSize) + 1
-		const maxBatch = this.rowCount > 0 ? Math.ceil(this.rowCount / batchSize) : Infinity
-
-		for (let b = startBatch; b <= endBatch && b <= maxBatch; b++) {
-			if (!this.loadedBatches.has(b)) {
-				await this.loadBatch(b)
-			}
+		if (typeof this.batchSize !== 'number' || this.batchSize <= 0 || this.batchLoad !== 'onDemand') return
+		const missing = computeMissingBatchNumbers(startIndex, endIndex, this.batchSize, this.rowCount, this.loadedBatches)
+		for (const b of missing) {
+			await this.loadBatch(b)
 		}
 	}
 
@@ -748,27 +620,16 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 
 	override async resolveRangeRows(startIndex: number, endIndex: number): Promise<TRow[]> {
 		if (endIndex <= startIndex || startIndex < 0) return []
+		if (typeof this.ensureRangeLoaded === 'function') await this.ensureRangeLoaded(startIndex, endIndex)
+		if (this._filterDirty || this._sortDirty) await this.loadPageData()
 
-		if (typeof this.ensureRangeLoaded === 'function') {
-			await this.ensureRangeLoaded(startIndex, endIndex)
-		}
-
-		if (this._filterDirty || this._sortDirty) {
-			await this.loadPageData()
-		}
-
-		const slice = this._rowMap.slice(startIndex, endIndex)
+		const rawSlice = this._rowMap.slice(startIndex, endIndex)
+		const slice = this._isSparse ? rawSlice.filter(r => r !== undefined) : rawSlice
 		if (!slice || slice.length === 0) return []
+		if (!this.isEncryptionEnabled) return slice
 
-		if (!this.isEncryptionEnabled) {
-			return slice
-		}
-
-		if (this.encryption?.decryptedCache) {
-			const allCached = slice.every(r => this.getDecryptedRow(r) !== undefined)
-			if (allCached) {
-				return slice.map(r => this.getDecryptedRow(r)!)
-			}
+		if (this.encryption?.decryptedCache && slice.every(r => this.getDecryptedRow(r) !== undefined)) {
+			return slice.map(r => this.getDecryptedRow(r)!)
 		}
 
 		const { rows, decrypted } = await this.decryptRows(slice)
@@ -777,12 +638,9 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 				this.cacheDecryptedRow(slice[i], rows[i])
 			}
 		}
-
-		const verified = decrypted && this.searchIndex && this.filter
+		return decrypted && this.searchIndex && this.filter
 			? this.searchIndex.verifyDecryptedRows(rows, this.filter)
 			: (decrypted ? rows : slice)
-
-		return verified
 	}
 
 	override getWindowRows(startIndex: number, endIndex: number): Promise<TRow[]> {
@@ -790,12 +648,8 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	}
 
 	hasMissingBatches(): boolean {
-		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return false
 		if (this.batchLoad !== 'onDemand') return false
-		const total = this._expectedRowCount ?? this.rowCount
-		if (total <= 0) return false
-		const totalBatches = Math.ceil(total / this.batchSize)
-		return this.loadedBatches.size < totalBatches
+		return !areAllBatchesLoaded(this.batchSize, this._expectedRowCount ?? this.rowCount, this.loadedBatches.size)
 	}
 
 	isBatchLoaded(batchNumber: number): boolean {
@@ -803,11 +657,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	}
 
 	isFullyLoaded(): boolean {
-		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return true
-		const total = this._expectedRowCount ?? this.rowCount
-		if (total <= 0) return true
-		const totalBatches = Math.ceil(total / this.batchSize)
-		return this.loadedBatches.size >= totalBatches
+		return areAllBatchesLoaded(this.batchSize, this._expectedRowCount ?? this.rowCount, this.loadedBatches.size)
 	}
 
 	override getState(): IDataProviderState<TRow> {
@@ -829,11 +679,8 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 				this._batchProgress = partial.batchProgress
 				this._pendingChangedKeys.add('batchProgress')
 			}
-			if (partial.loadedBatches) {
-				this.loadedBatches = new Set(partial.loadedBatches)
-			}
+			if (partial.loadedBatches) this.loadedBatches = new Set(partial.loadedBatches)
 			super.setState(partial, options)
 		})
 	}
 }
-

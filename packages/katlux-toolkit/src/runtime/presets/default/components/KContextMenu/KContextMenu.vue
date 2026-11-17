@@ -10,10 +10,11 @@
 				aria-orientation="vertical"
 				tabindex="-1"
 				@keydown="handleKeydown"
+				@click.capture="handleMenuClick"
 				v-bind="$attrs"
 			)
 				KPanel.KContextMenu-container(:style="containerStyle")
-					slot(:close="clickoutside")
+					slot(:close="closeMenuHandler")
 </template>
 
 <script lang="ts" setup>
@@ -28,14 +29,45 @@ const props = defineProps<{
 	open: boolean
 	menuRect: { top: number, left: number, maxHeight: number }
 	clickoutside: () => void
+	closeMenu?: () => void
+	focusRequestId?: number
 	teleportTarget: string | null
 	isInModal: boolean
 }>()
 
 const emit = defineEmits(['update:isOpen', 'registerRef', 'registerSourceRef'])
 
-const internalMenuRef = ref<HTMLElement | null>(null)
-const sourceElementRef = ref<HTMLElement | null>(null)
+const closeMenuHandler = () => {
+	;(props.closeMenu ?? props.clickoutside)()
+}
+
+interface FocusableMenuNode extends Element {
+	focus?: () => void
+	click?: () => void
+	offsetParent?: Element | null
+	isConnected: boolean
+}
+
+const internalMenuRef = ref<FocusableMenuNode | null>(null)
+const sourceElementRef = ref<Element | null>(null)
+let previousActiveTarget: { focus?: () => void; isConnected?: boolean } | null = null
+
+const handleMenuClick = (e: MouseEvent) => {
+	const target = e.target as Element | null
+	if (!target || typeof target.closest !== 'function' || !internalMenuRef.value) return
+	const item = target.closest(
+		'a, button, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], .menu-link'
+	)
+	if (!item || !internalMenuRef.value.contains(item)) return
+	if (
+		item.hasAttribute('disabled') ||
+		item.getAttribute('aria-disabled') === 'true' ||
+		item.classList.contains('disabled')
+	) {
+		return
+	}
+	closeMenuHandler()
+}
 
 const menuStyle = computed(() => ({
 	top: `${props.menuRect.top}px`,
@@ -46,10 +78,10 @@ const containerStyle = computed(() => ({
 	maxHeight: `${props.menuRect.maxHeight}px`
 }))
 
-const getFocusableItems = (): HTMLElement[] => {
+const getFocusableItems = (): FocusableMenuNode[] => {
 	if (!internalMenuRef.value) return []
 	return Array.from(
-		internalMenuRef.value.querySelectorAll<HTMLElement>(
+		internalMenuRef.value.querySelectorAll<FocusableMenuNode>(
 			'a[href], button:not([disabled]), [role="menuitem"], [tabindex]:not([tabindex="-1"])'
 		)
 	).filter(el => el.offsetParent !== null)
@@ -61,20 +93,20 @@ const handleKeydown = (e: KeyboardEvent) => {
 	if (e.key === 'Escape') {
 		e.preventDefault()
 		e.stopPropagation()
-		props.clickoutside()
+		closeMenuHandler()
 		return
 	}
 
 	if (e.key === 'Tab') {
 		e.stopPropagation()
-		props.clickoutside()
+		closeMenuHandler()
 		return
 	}
 
 	const items = getFocusableItems()
 	if (items.length === 0) return
 
-	const activeEl = typeof document !== 'undefined' ? (document.activeElement as HTMLElement) : null
+	const activeEl = typeof document !== 'undefined' ? (document.activeElement as FocusableMenuNode | null) : null
 	const currentIndex = activeEl ? items.indexOf(activeEl) : -1
 
 	switch (e.key) {
@@ -82,33 +114,33 @@ const handleKeydown = (e: KeyboardEvent) => {
 			e.preventDefault()
 			e.stopPropagation()
 			const nextIndex = currentIndex < items.length - 1 ? currentIndex + 1 : 0
-			items[nextIndex]?.focus()
+			items[nextIndex]?.focus?.()
 			break
 		}
 		case 'ArrowUp': {
 			e.preventDefault()
 			e.stopPropagation()
 			const prevIndex = currentIndex > 0 ? currentIndex - 1 : items.length - 1
-			items[prevIndex]?.focus()
+			items[prevIndex]?.focus?.()
 			break
 		}
 		case 'Home': {
 			e.preventDefault()
 			e.stopPropagation()
-			items[0]?.focus()
+			items[0]?.focus?.()
 			break
 		}
 		case 'End': {
 			e.preventDefault()
 			e.stopPropagation()
-			items[items.length - 1]?.focus()
+			items[items.length - 1]?.focus?.()
 			break
 		}
 		case ' ': {
 			if (activeEl && activeEl.tagName === 'A') {
 				e.preventDefault()
 				e.stopPropagation()
-				activeEl.click()
+				activeEl.click?.()
 			}
 			break
 		}
@@ -118,20 +150,29 @@ const handleKeydown = (e: KeyboardEvent) => {
 const handleWindowKeydown = (e: KeyboardEvent) => {
 	if (e.key === 'Escape' && props.open) {
 		e.preventDefault()
-		props.clickoutside()
+		closeMenuHandler()
 	}
 }
+
+watch(() => props.focusRequestId, (reqId, prevReqId) => {
+	if (reqId && reqId !== prevReqId && previousActiveTarget && previousActiveTarget.isConnected !== false) {
+		previousActiveTarget.focus?.()
+		previousActiveTarget = null
+	}
+})
 
 watch(() => props.open, (isOpen) => {
 	if (typeof window !== 'undefined') {
 		if (isOpen) {
+			const currentActive = document.activeElement as { focus?: () => void; isConnected?: boolean } | null
+			previousActiveTarget = currentActive && typeof currentActive.focus === 'function' ? currentActive : null
 			window.addEventListener('keydown', handleWindowKeydown)
 			nextTick(() => {
 				const items = getFocusableItems()
 				if (items.length > 0) {
-					items[0].focus()
+					items[0].focus?.()
 				} else if (internalMenuRef.value) {
-					internalMenuRef.value.focus()
+					internalMenuRef.value.focus?.()
 				}
 			})
 		} else {

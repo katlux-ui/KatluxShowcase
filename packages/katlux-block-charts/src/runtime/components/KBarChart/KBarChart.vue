@@ -53,7 +53,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, watch, computed, onMounted, nextTick, useId, isRef } from 'vue'
+import { ref, watch, computed, onMounted, nextTick, useId } from 'vue'
 import { useChartCanvas } from '../../composables/useChartCanvas'
 import { useChartSvg } from '../../composables/useChartSvg'
 import { useChartData } from '../../composables/useChartData'
@@ -61,6 +61,8 @@ import { useChartViewport } from '../../composables/useChartViewport'
 import { useChartAnimation, easeOut } from '../../composables/useChartAnimation'
 import { useChartExport } from '../../composables/useChartExport'
 import { cleanNumber, safeMax, safeMin } from '../../composables/chartUtils'
+import { isChartProviderLoading } from '../../utils/canvasDrawHelpers'
+import { drawBarChartScene, type IBarRect } from '../../utils/barChartCanvas'
 
 const clipId = useId()
 
@@ -115,13 +117,7 @@ const { items, loading: dataLoading } = useChartData(dataRef)
 const { progress, animate } = useChartAnimation()
 const { exportPng, exportSvg: exportSvgFile } = useChartExport()
 
-const isLoading = computed(() => {
-	const dp = props.dataProvider as any
-	if (!dp) return dataLoading.value
-	const rawLoading = dp.loading !== undefined ? (isRef(dp.loading) ? dp.loading.value : (dp.loading?.value ?? dp.loading)) : false
-	const rawInitial = dp.initialLoad !== undefined ? (isRef(dp.initialLoad) ? dp.initialLoad.value : (dp.initialLoad?.value ?? dp.initialLoad)) : false
-	return Boolean(dataLoading.value || rawLoading || rawInitial)
-})
+const isLoading = computed(() => isChartProviderLoading(props.dataProvider, dataLoading))
 
 const tooltipStyle = computed(() => ({
 	left: `${tooltipState.value.x}px`,
@@ -214,7 +210,6 @@ const visibleCategories = computed(() =>
 	categories.value.slice(panCatOffset.value, panCatOffset.value + visibleCatCount.value)
 )
 
-interface IBarRect { x: number; y: number; w: number; h: number; item: any; label: string }
 const hitBars = ref<IBarRect[]>([])
 
 const hoveredBar = computed(() => {
@@ -225,310 +220,29 @@ const hoveredBar = computed(() => {
 const draw = () => {
 	if (!ctx.value) return
 	clear(props.backgroundColor)
-	const c = ctx.value
 	const p = props.animated ? easeOut(progress.value) : 1
-	const bars: IBarRect[] = []
-
-	const isHorizontal = props.orientation === 'horizontal'
-	const catCount = visibleCategories.value.length
-	const gCount = groups.value.length || 1
-
-	if (isHorizontal) {
-		// HORIZONTAL ORIENTATION
-		const catHeight = plotHeight.value / (catCount || 1)
-		let barHeight = catHeight * 0.7
-		if (props.mode === 'clustered' && gCount > 1) {
-			barHeight = (catHeight * 0.8) / gCount
-		}
-
-		// Grid & X labels (values on X axis)
-		const xZero = plotLeft + ((0 - minValue.value) / valueRange.value) * plotWidth.value
-
-		c.save()
-		c.strokeStyle = 'rgba(100,100,120,0.1)'
-		c.lineWidth = 1
-		c.fillStyle = 'rgba(150,150,170,0.8)'
-		c.font = '11px system-ui, sans-serif'
-		c.textAlign = 'center'
-		for (let i = 0; i <= 5; i++) {
-			const val = minValue.value + (valueRange.value / 5) * i
-			const x = plotLeft + ((val - minValue.value) / valueRange.value) * plotWidth.value
-			c.beginPath(); c.moveTo(x, plotTop); c.lineTo(x, plotTop + plotHeight.value); c.stroke()
-			c.fillText(val.toFixed(0), x, plotTop + plotHeight.value + 16)
-		}
-
-		if (minValue.value < 0) {
-			c.strokeStyle = 'rgba(150,150,170,0.4)'
-			c.beginPath(); c.moveTo(xZero, plotTop); c.lineTo(xZero, plotTop + plotHeight.value); c.stroke()
-		}
-
-		// Y axis category lines
-		c.strokeStyle = 'rgba(100,100,120,0.05)'
-		for (let i = 0; i <= catCount; i++) {
-			const y = plotTop + i * catHeight
-			c.beginPath(); c.moveTo(plotLeft, y); c.lineTo(plotLeft + plotWidth.value, y); c.stroke()
-		}
-
-		// Axis border lines
-		c.strokeStyle = 'rgba(150,150,170,0.5)'
-		c.beginPath(); c.moveTo(plotLeft, plotTop + plotHeight.value); c.lineTo(plotLeft + plotWidth.value, plotTop + plotHeight.value); c.stroke()
-		c.beginPath(); c.moveTo(plotLeft, plotTop); c.lineTo(plotLeft, plotTop + plotHeight.value); c.stroke()
-		c.restore()
-
-		// Clipping
-		c.save()
-		c.beginPath()
-		c.rect(plotLeft, plotTop, plotWidth.value, plotHeight.value)
-		c.clip()
-
-		visibleCategories.value.forEach((cat, catIdx) => {
-			const catItems = categoryMap.value.get(cat) || []
-			const catY = plotTop + catIdx * catHeight
-
-			if (props.mode === 'stacked') {
-				let xOffsetPos = 0
-				let xOffsetNeg = 0
-				groups.value.forEach((group, gIdx) => {
-					const item = catItems.find(r => String(r[props.groupField] ?? 'default') === group)
-					if (!item) return
-					const rawVal = cleanNumber(item[props.valueField])
-					const bw = (Math.abs(rawVal) * p / valueRange.value) * plotWidth.value
-					let bx = xZero
-					if (rawVal >= 0) {
-						bx = xZero + (xOffsetPos * p / valueRange.value) * plotWidth.value
-						xOffsetPos += rawVal
-					} else {
-						xOffsetNeg += Math.abs(rawVal)
-						bx = xZero - (xOffsetNeg * p / valueRange.value) * plotWidth.value
-					}
-					const by = catY + (catHeight - barHeight) / 2
-					const isHovered = hoveredIndex.value === bars.length
-					const color = props.colors[gIdx % props.colors.length]
-					c.fillStyle = isHovered ? color : color + 'dd'
-					c.fillRect(bx, by, bw, barHeight)
-					c.strokeStyle = 'rgba(255,255,255,0.3)'
-					c.lineWidth = 1
-					c.strokeRect(bx, by, bw, barHeight)
-					bars.push({ x: bx, y: by, w: bw, h: barHeight, item, label: `${cat} (${group}): ${item[props.valueField]}` })
-				})
-			} else if (props.mode === 'simple') {
-				const item = catItems[0]
-				if (item) {
-					const isHovered = hoveredIndex.value === bars.length
-					const rawVal = cleanNumber(item[props.valueField])
-					const bw = (Math.abs(rawVal) * p / valueRange.value) * plotWidth.value
-					const bx = rawVal >= 0 ? xZero : xZero - bw
-					const by = catY + (catHeight - barHeight) / 2
-					const color = props.colors[0] || '#6366f1'
-					c.fillStyle = isHovered ? color : color + 'dd'
-					c.fillRect(bx, by, bw, barHeight)
-					bars.push({ x: bx, y: by, w: bw, h: barHeight, item, label: `${cat}: ${item[props.valueField]}` })
-				}
-			} else {
-				// Clustered
-				groups.value.forEach((group, gIdx) => {
-					const item = catItems.find(r => String(r[props.groupField] ?? 'default') === group)
-					if (!item) return
-					const isHovered = hoveredIndex.value === bars.length
-					const rawVal = cleanNumber(item[props.valueField])
-					const bw = (Math.abs(rawVal) * p / valueRange.value) * plotWidth.value
-					const bx = rawVal >= 0 ? xZero : xZero - bw
-					const gCountTotal = groups.value.length
-					const totalBarsH = gCountTotal * barHeight + (gCountTotal - 1) * 2
-					const startY = catY + (catHeight - totalBarsH) / 2
-					const by = startY + gIdx * (barHeight + 2)
-					const color = props.colors[gIdx % props.colors.length]
-					c.fillStyle = isHovered ? color : color + 'dd'
-					c.fillRect(bx, by, bw, barHeight)
-					bars.push({ x: bx, y: by, w: bw, h: barHeight, item, label: `${cat} (${group}): ${item[props.valueField]}` })
-				})
-			}
-		})
-		c.restore()
-
-		// Y labels (categories on Y axis)
-		c.save()
-		c.fillStyle = 'rgba(150,150,170,0.9)'
-		c.font = '11px system-ui, sans-serif'
-		c.textAlign = 'right'
-		visibleCategories.value.forEach((cat, catIdx) => {
-			const catY = plotTop + catIdx * catHeight
-			const label = cat.length > 10 ? cat.slice(0, 10) + '…' : cat
-			c.fillText(label, plotLeft - 8, catY + catHeight / 2 + 4)
-		})
-		c.restore()
-	} else {
-		// VERTICAL ORIENTATION (default)
-		const catWidth = plotWidth.value / (catCount || 1)
-		let barWidth = catWidth * 0.7
-		if (props.mode === 'clustered' && gCount > 1) {
-			barWidth = (catWidth * 0.8) / gCount
-		}
-
-		// Grid & Y labels
-		const yZero = plotTop + plotHeight.value - ((0 - minValue.value) / valueRange.value) * plotHeight.value
-
-		c.save()
-		c.strokeStyle = 'rgba(100,100,120,0.1)'
-		c.lineWidth = 1
-		c.fillStyle = 'rgba(150,150,170,0.8)'
-		c.font = '11px system-ui, sans-serif'
-		c.textAlign = 'right'
-		for (let i = 0; i <= 5; i++) {
-			const val = minValue.value + (valueRange.value / 5) * i
-			const y = plotTop + plotHeight.value - ((val - minValue.value) / valueRange.value) * plotHeight.value
-			c.beginPath(); c.moveTo(plotLeft, y); c.lineTo(plotLeft + plotWidth.value, y); c.stroke()
-			c.fillText(val.toFixed(0), plotLeft - 8, y + 4)
-		}
-
-		if (minValue.value < 0) {
-			c.strokeStyle = 'rgba(150,150,170,0.4)'
-			c.beginPath(); c.moveTo(plotLeft, yZero); c.lineTo(plotLeft + plotWidth.value, yZero); c.stroke()
-		}
-		
-		// Vertical grid
-		c.strokeStyle = 'rgba(100,100,120,0.05)'
-		for (let i = 0; i <= catCount; i++) {
-			const x = plotLeft + i * catWidth
-			c.beginPath(); c.moveTo(x, plotTop); c.lineTo(x, plotTop + plotHeight.value); c.stroke()
-		}
-
-		// Lines
-		c.strokeStyle = 'rgba(150,150,170,0.5)'
-		c.beginPath(); c.moveTo(plotLeft, plotTop + plotHeight.value); c.lineTo(plotLeft + plotWidth.value, plotTop + plotHeight.value); c.stroke()
-		c.beginPath(); c.moveTo(plotLeft, plotTop); c.lineTo(plotLeft, plotTop + plotHeight.value); c.stroke()
-		c.restore()
-
-		// Clipping for plot area
-		c.save()
-		c.beginPath()
-		c.rect(plotLeft, plotTop, plotWidth.value, plotHeight.value)
-		c.clip()
-
-		// Draw bars per visible category
-		visibleCategories.value.forEach((cat, catIdx) => {
-			const catItems = categoryMap.value.get(cat) || []
-			const catX = plotLeft + catIdx * catWidth
-
-			if (props.mode === 'stacked') {
-				let yOffsetPos = 0
-				let yOffsetNeg = 0
-				groups.value.forEach((group, gIdx) => {
-					const item = catItems.find(r => String(r[props.groupField] ?? 'default') === group)
-					if (!item) return
-					const rawVal = cleanNumber(item[props.valueField])
-					const bh = (Math.abs(rawVal) * p / valueRange.value) * plotHeight.value
-					const bx = catX + (catWidth - barWidth) / 2
-					let by = yZero
-					if (rawVal >= 0) {
-						yOffsetPos += rawVal
-						by = yZero - (yOffsetPos * p / valueRange.value) * plotHeight.value
-					} else {
-						by = yZero + (yOffsetNeg * p / valueRange.value) * plotHeight.value
-						yOffsetNeg += Math.abs(rawVal)
-					}
-					const isHovered = hoveredIndex.value === bars.length
-					const color = props.colors[gIdx % props.colors.length]
-					c.fillStyle = isHovered ? color : color + 'dd'
-					c.fillRect(bx, by, barWidth, bh)
-					
-					c.strokeStyle = 'rgba(255,255,255,0.3)'
-					c.lineWidth = 1
-					c.strokeRect(bx, by, barWidth, bh)
-					
-					bars.push({ x: bx, y: by, w: barWidth, h: bh, item, label: `${cat} (${group}): ${item[props.valueField]}` })
-				})
-			} else if (props.mode === 'simple') {
-				const item = catItems[0]
-				if (item) {
-					const isHovered = hoveredIndex.value === bars.length
-					const rawVal = cleanNumber(item[props.valueField])
-					const bh = (Math.abs(rawVal) * p / valueRange.value) * plotHeight.value
-					const bx = catX + (catWidth - barWidth) / 2
-					const by = rawVal >= 0 ? yZero - bh : yZero
-					const color = props.colors[0] || '#6366f1'
-					c.fillStyle = isHovered ? color : color + 'dd'
-					c.fillRect(bx, by, barWidth, bh)
-					bars.push({ x: bx, y: by, w: barWidth, h: bh, item, label: `${cat}: ${item[props.valueField]}` })
-				}
-			} else {
-				// Clustered
-				groups.value.forEach((group, gIdx) => {
-					const item = catItems.find(r => String(r[props.groupField] ?? 'default') === group)
-					if (!item) return
-					const isHovered = hoveredIndex.value === bars.length
-					const rawVal = cleanNumber(item[props.valueField])
-					const bh = (Math.abs(rawVal) * p / valueRange.value) * plotHeight.value
-					
-					const gCountTotal = groups.value.length
-					const totalBarsW = gCountTotal * barWidth + (gCountTotal - 1) * 2
-					const startX = catX + (catWidth - totalBarsW) / 2
-					const bx = startX + gIdx * (barWidth + 2)
-					const by = rawVal >= 0 ? yZero - bh : yZero
-					
-					const color = props.colors[gIdx % props.colors.length]
-					c.fillStyle = isHovered ? color : color + 'dd'
-					c.fillRect(bx, by, barWidth, bh)
-					bars.push({ x: bx, y: by, w: barWidth, h: bh, item, label: `${cat} (${group}): ${item[props.valueField]}` })
-				})
-			}
-		})
-		c.restore()
-
-		// X labels
-		c.save()
-		c.fillStyle = 'rgba(150,150,170,0.9)'
-		c.font = '11px system-ui, sans-serif'
-		c.textAlign = 'center'
-		visibleCategories.value.forEach((cat, catIdx) => {
-			const catX = plotLeft + catIdx * catWidth
-			const label = cat.length > 10 ? cat.slice(0, 10) + '…' : cat
-			c.fillText(label, catX + catWidth / 2, plotTop + plotHeight.value + 18)
-		})
-		c.restore()
-	}
-
-	// Axis Titles
-	c.save()
-	c.fillStyle = 'rgba(120,120,140,0.8)'
-	if (props.xAxisTitle) {
-		c.textAlign = 'center'
-		c.fillText(props.xAxisTitle, plotLeft + plotWidth.value / 2, plotTop + plotHeight.value + 38)
-	}
-	if (props.yAxisTitle) {
-		c.translate(plotLeft - 40, plotTop + plotHeight.value / 2)
-		c.rotate(-Math.PI / 2)
-		c.textAlign = 'center'
-		c.fillText(props.yAxisTitle, 0, 0)
-	}
-	c.restore()
-
-	hitBars.value = bars
-	if (props.showLegend) {
-		drawLegend(c)
-	}
-}
-
-const drawLegend = (c: CanvasRenderingContext2D) => {
-	c.save()
-	c.font = '11px system-ui, sans-serif'
-	c.textAlign = 'left'
-	c.textBaseline = 'middle'
-	
-	let xOffset = plotLeft
-	const yPos = plotTop + plotHeight.value + 35
-
-	groups.value.forEach((group, i) => {
-		const color = props.colors[i % props.colors.length]
-		c.fillStyle = color
-		c.fillRect(xOffset, yPos - 4, 10, 8)
-		
-		c.fillStyle = 'rgba(150,150,170,0.9)'
-		const label = group === 'default' ? 'Series' : group
-		c.fillText(label, xOffset + 15, yPos)
-		xOffset += c.measureText(label).width + 35
+	hitBars.value = drawBarChartScene({
+		ctx: ctx.value,
+		plotLeft,
+		plotTop,
+		plotWidth: plotWidth.value,
+		plotHeight: plotHeight.value,
+		progress: p,
+		orientation: props.orientation,
+		mode: props.mode,
+		visibleCategories: visibleCategories.value,
+		groups: groups.value,
+		categoryMap: categoryMap.value,
+		groupField: props.groupField,
+		valueField: props.valueField,
+		minValue: minValue.value,
+		valueRange: valueRange.value,
+		colors: props.colors,
+		hoveredIndex: hoveredIndex.value,
+		showLegend: props.showLegend,
+		xAxisTitle: props.xAxisTitle,
+		yAxisTitle: props.yAxisTitle
 	})
-	c.restore()
 }
 
 // React to animation ticks without deep traversal

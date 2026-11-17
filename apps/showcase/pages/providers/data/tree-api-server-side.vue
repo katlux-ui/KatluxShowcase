@@ -6,15 +6,39 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer
 			template(#showcase)
-				KPanel
-					template(#header) Tree API ServerSide Details
-					p Designed to power TreeViews and hierarchical structures by automatically pushing route queries to backend API structures.
-					p 
-						b Extends: 
-						NuxtLink(to="/providers/data/tree-server-side") Tree ServerSide DataProvider
-						br
-						b Uses: 
-						NuxtLink(to="/providers/request/request-provider") RequestProvider
+				KGrid(direction="column" gap="md")
+					KPanel
+						template(#header) Tree API ServerSide Details
+						p Designed to power TreeViews and hierarchical structures by automatically pushing route queries to backend API structures.
+						p 
+							b Extends: 
+							NuxtLink(to="/providers/data/tree-server-side") Tree ServerSide DataProvider
+							br
+							b Uses: 
+							NuxtLink(to="/providers/request/request-provider") RequestProvider
+					KPanel.tree-server-demo-panel
+						template(#header) Interactive Server-Side Lazy-Loading Tree Demo
+						p.api-description Expand any folder node to dispatch a live server request with #[code expandedNodes] to #[code /api/treeDataList] and lazy-load its children.
+						KGrid.demo-controls(gap="sm" align="center" wrap="wrap")
+							KButton(type="light" size="small" :disabled="isLoading" @click="collapseAllNodes") Collapse All
+							KButton(type="light" size="small" :disabled="isLoading" @click="refreshTree") Refresh
+							span.loading-indicator(role="status" aria-live="polite" :data-loading="String(isLoading)")
+								KLoader(v-if="isLoading" :loading="true" size="small")
+								span.loading-label {{ isLoading ? 'Loading...' : 'Idle' }}
+						.query-telemetry(aria-live="polite")
+							span.telemetry-label Last Request:
+							code.telemetry-url {{ lastRequestSummary }}
+						ClientOnly
+							KTree(
+								:dataProvider="treeProvider"
+								labelField="name"
+							)
+								template(#item="{ node, data }")
+									.custom-node
+										KIcon(v-if="data.type === 'folder'" iconname="folder" width="16" height="16")
+										KIcon(v-else iconname="file" width="16" height="16")
+										span.node-text {{ data.name }}
+										small.node-id (ID: {{ node.id }})
 			template(#code)
 				CodeBlock
 					pre.
@@ -266,7 +290,106 @@ KTabs
 </template>
 
 <script lang="ts" setup>
-	definePageMeta({})
+import { ref, computed, onMounted } from 'vue'
+import { CAPITreeServerDataProvider } from '@katlux/providers'
+
+definePageMeta({})
+
+const treeProvider = new CAPITreeServerDataProvider({
+	idKey: 'id',
+	parentKey: 'parentId',
+	paginateBy: 'root',
+	pageSize: 10
+})
+
+const isLoading = ref(false)
+const expandedNodeIds = ref<(string | number)[]>([])
+const currentPage = ref(1)
+const pageSize = ref(10)
+
+function syncTreeTelemetry() {
+	isLoading.value = Boolean(treeProvider.loading)
+	const raw = treeProvider.expandedNodes
+	expandedNodeIds.value = Array.from(raw instanceof Set ? raw : raw || [])
+	currentPage.value = treeProvider.currentPage || 1
+	pageSize.value = treeProvider.pageSize || 10
+}
+
+treeProvider.subscribe(() => {
+	syncTreeTelemetry()
+})
+
+const lastRequestSummary = computed(() => {
+	const params = new URLSearchParams({
+		pageNumber: String(currentPage.value),
+		pageSize: String(pageSize.value),
+		expandedNodes: JSON.stringify(expandedNodeIds.value),
+		parentKey: 'parentId',
+		idKey: 'id',
+		paginateBy: 'root'
+	})
+	return `/api/treeDataList?${params.toString()}`
+})
+
+function collapseAllNodes() {
+	treeProvider.collapseAll()
+	syncTreeTelemetry()
+}
+
+function refreshTree() {
+	treeProvider.refresh(true)
+	syncTreeTelemetry()
+}
+
+onMounted(() => {
+	treeProvider.setAPIUrl('/api/treeDataList')
+	syncTreeTelemetry()
+})
 </script>
 
-<style lang="sass"></style>
+<style lang="scss" scoped>
+.demo-controls {
+	margin-bottom: var(--spacing-sm, 0.75rem);
+}
+
+.loading-indicator {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-xs, 0.375rem);
+	font-size: var(--font-size-sm, 0.875rem);
+	color: var(--font-color-secondary, #64748b);
+}
+
+.query-telemetry {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-xs, 0.5rem);
+	padding: var(--spacing-xs, 0.5rem) var(--spacing-sm, 0.75rem);
+	margin-bottom: var(--spacing-sm, 0.75rem);
+	background: var(--surface-ground, #f8fafc);
+	border: 1px solid var(--border-color-default, #e2e8f0);
+	border-radius: var(--border-radius-md, 6px);
+}
+
+.telemetry-label {
+	font-size: var(--font-size-xs, 0.75rem);
+	font-weight: 600;
+	color: var(--font-color-secondary, #64748b);
+}
+
+.telemetry-url {
+	font-size: var(--font-size-xs, 0.75rem);
+	word-break: break-all;
+}
+
+.custom-node {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing-xs, 0.375rem);
+}
+
+.node-id {
+	color: var(--font-color-secondary, #64748b);
+}
+</style>

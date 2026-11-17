@@ -6,9 +6,16 @@ KTabs
 	KTabItem(title="Examples" :isOpen="true")
 		ShowcaseViewer
 			template(#showcase)
-				KPanel
-					template(#header) CIndexedDBCache Example
-					p Ideal for large, robust, and permanent data storage on the client client-side without bogging down the main thread or hitting storage limits typical of LocalStorage.
+				KGrid(direction="column" gap="md")
+					KPanel
+						template(#header) CIndexedDBCache Example
+						p Ideal for large, robust, and permanent data storage on the client client-side without bogging down the main thread or hitting storage limits typical of LocalStorage.
+					CacheProviderDemo(
+						strategy="IndexedDB"
+						storageTarget="IndexedDB DB"
+						cacheKey="large_dataset_store"
+						description="Persists structured payloads asynchronously in browser IndexedDB for larger datasets."
+					)
 			template(#code)
 				CodeBlock
 					pre.
