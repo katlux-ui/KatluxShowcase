@@ -83,9 +83,54 @@ When cloning this repository fresh, initialize package stubs and Nuxt type defin
 ```bash
 npm install
 npm run dev:packages   # Prepares stubbed package builds and .nuxt types
-npm run ai:check       # Runs monorepo typechecks across all targets
-npm test               # Runs complete unit and page test suites
+npm run ai:check       # Runs fast monorepo typechecks & lint checks
+npm run ai:test        # Runs full unit/page suite (error-only output)
 ```
+
+### Scripts & Testing Reference
+
+#### AI-Compact & Token Scripts
+| Script | Description |
+| --- | --- |
+| `npm run ai:check` | Fast monorepo pre-flight check (typechecks/lint; not the full test suite) |
+| `npm run ai:test` | Full Vitest unit & page suite with verbose passing output suppressed (errors only) |
+| `npm run ai:test:changed` | Runs `ai:test` only for files changed in git |
+| `npm run ai:test:e2e` | Playwright E2E suite in AI-compact error-only mode |
+| `npm run ai:test:bdd` | Playwright BDD suite in AI-compact error-only mode |
+| `npm run ai:test:all` | Runs `ai:test`, `ai:test:e2e`, and `ai:test:bdd` sequentially |
+| `npm run ai:tokens` | Runs the Katlux design token CLI (`@katlux/toolkit`) |
+| `npm run ai:tokens:report` | Generates a full design token usage/coverage report |
+| `npm run ai:mcp:stats` | Prints `@katlux/mcp-core` workspace index memory & timing stats |
+
+#### Unit, Page, E2E & BDD Tests
+| Script | Description |
+| --- | --- |
+| `npm test` | Full Vitest suite (`vitest run --reporter=verbose`) |
+| `npm run test:unit` | Package unit tests only (`vitest run packages/ --reporter=verbose`) |
+| `npm run test:pages` | Showcase page tests only (`vitest run tests/pages --reporter=verbose`) |
+| `npm run test:changed` | Vitest for git-changed files |
+| `npm run test:related` | Vitest for files related to specified paths |
+| `npm run test:watch` | Interactive Vitest watch mode |
+| `npm run test:ui` | Vitest browser UI |
+| `npm run test:coverage` | Full Vitest suite with V8 code coverage |
+| `npm run audit:coverage` | Audits test coverage across packages and pages |
+| `npm run test:e2e` | Playwright end-to-end tests |
+| `npm run test:e2e:ui` | Playwright E2E interactive UI |
+| `npm run bdd:gen` | Generates Playwright BDD test files from `.feature` specs |
+| `npm run test:bdd` | Generates and runs Playwright BDD tests |
+
+#### Build, Lint, Typecheck & Verification
+| Script | Description |
+| --- | --- |
+| `npm run dev` | Builds package stubs and starts the Showcase Nuxt dev server |
+| `npm run dev:packages` | Runs `unbuild --stub` / `dev` across all workspace packages |
+| `npm run build` | Builds all workspace packages and the Showcase app |
+| `npm run build:packages` | Builds all workspace packages |
+| `npm run build:showcase` | Builds `@katlux/showcase` |
+| `npm run lint` | Prepares Nuxt types and runs ESLint (`--quiet`) |
+| `npm run typecheck:all` | Runs `vue-tsc` / `tsc` across root, providers, MCP packages, and showcase |
+| `npm run verify` | Builds packages & showcase, runs `typecheck:all`, and runs `ai:test` |
+| `npm run verify:full` | Full build, `typecheck:all`, `npm test`, `test:e2e`, and `test:bdd` |
 
 ## License & Trademark Policy
 
