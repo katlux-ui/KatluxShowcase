@@ -97,7 +97,9 @@ export async function buildEncryptedFilterRewriteOptions(
 	}
 
 	if (encryption.hmacKey && encryption.searchIndex !== false && Array.isArray(encryption.fields) && encryption.fields.length > 0) {
-		const hmacKey = await CKeyManager.deriveBlindIndexHmacKey(encryption.hmacKey)
+		const hmacKey = await CKeyManager.deriveBlindIndexHmacKey(encryption.hmacKey, {
+			kdfIterations: encryption.kdfIterations
+		})
 		const kid = encryption.activeKid || encryption.kid || DEFAULT_BLIND_INDEX_KID
 		const keyring = { activeKid: kid, keys: { [kid]: { key: hmacKey, status: 'active' as const } } }
 		const blindIndexFields: Record<string, IBlindIndexFieldConfig> = options.blindIndexFields

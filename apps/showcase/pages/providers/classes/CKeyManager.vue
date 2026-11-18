@@ -183,6 +183,15 @@ KTabs
 							td
 								code deriveAuthAndEncryptionKeys(password: string, salt?: Uint8Array | string, options?: IDerivationOptions): Promise&lt;IDomainDerivedKeys&gt;
 							td Two-stage domain-separated key derivation pipeline. PBKDF2 stretches password, then HKDF-Expand produces two mathematically isolated keys: #[code authKey] for authentication challenges and #[code encryptionKey] for AES-GCM data encryption.
+						tr
+							td deriveBlindIndexHmacKey
+							td
+								code deriveBlindIndexHmacKey(keyMaterial: TKeyProvider | CryptoKey, options?: { kdfIterations?: number }): Promise&lt;CryptoKey&gt;
+							td
+								| Derives a domain-separated HMAC-SHA256 key for #[code CSearchIndex] blind indexing via PBKDF2 (default #[code 310,000] iterations) + HKDF.
+								br
+								strong ⚠️ Edge / Serverless Warning: 
+								| Cloudflare Workers caps WebCrypto PBKDF2 at #[code 100,000] iterations — pass #[code { kdfIterations: 100_000 }] when deriving blind index keys on edge servers.
 
 			KPanel
 				template(#header) Digital Signatures &amp; Access Grants

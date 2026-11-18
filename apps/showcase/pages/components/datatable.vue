@@ -75,7 +75,7 @@ KTabs
 
 		ShowcaseViewer(title="Searchable API Server-Side Datatable with Encrypted Data (100 Rows)")
 			template(#showcase)
-				p.description Demonstrates a server-side datatable over a Cloudflare-compatible stateless Nitro API (#[code /api/encryptedDataList]). The server holds 100 enterprise records with sensitive fields (#[code name], #[code email], #[code salary]) encrypted at rest with AES-256-GCM. When filtering or searching, the stateless Cloudflare worker queries against HMAC-SHA256 blind indices and trigrams without decrypting records or persisting plaintext. The API returns encrypted page envelopes, which #[code CAPIFlatServerDataProvider] automatically decrypts on-the-fly for rendering in #[code KDatatable].
+				p.description Demonstrates a server-side datatable over a Cloudflare-compatible stateless Nitro API (#[code /api/encryptedDataList]). The server holds 100 enterprise records with sensitive fields (#[code name], #[code email], #[code salary]) encrypted at rest with AES-256-GCM (#[code kdf: 'hkdf']) and indexed with #[code CSearchIndex(..., { kdfIterations: 100_000 })] to respect Cloudflare Workers' 100,000 WebCrypto PBKDF2 iteration limit (default is #[code 310,000] for browser E2EE). When filtering or searching, the stateless Cloudflare worker queries against HMAC-SHA256 blind indices and trigrams without decrypting records or persisting plaintext. The API returns encrypted page envelopes, which #[code CAPIFlatServerDataProvider] automatically decrypts on-the-fly for rendering in #[code KDatatable].
 				KGrid(direction="column" gap="16px")
 					DemoCryptoNotice(mode="server")
 					.encryption-status-card
@@ -149,7 +149,9 @@ KTabs
 						    enabled: true,
 						    key: () => useAuth().getSessionKey(), // Obtain dynamically per session (never store in runtimeConfig.public)
 						    decryptOnSSR: false,
-						    fields: ['name', 'email', 'salary']
+						    fields: ['name', 'email', 'salary'],
+						    kdf: 'hkdf',
+						    kdfIterations: 100_000 // Edge/Cloudflare Workers cap PBKDF2 at 100,000 iterations
 						  }
 						})
 						provider.setAPIUrl('/api/encryptedDataList')
@@ -253,7 +255,9 @@ const serverSideEncryptedDataProvider = new CAPIFlatServerDataProvider({
 		enabled: true,
 		key: () => getServerDemoKey(),
 		decryptOnSSR: false,
-		fields: ['name', 'email', 'salary']
+		fields: ['name', 'email', 'salary'],
+		kdf: 'hkdf',
+		kdfIterations: 100_000
 	}
 })
 serverSideEncryptedDataProvider.setAPIUrl('/api/encryptedDataList')

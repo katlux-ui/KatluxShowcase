@@ -146,6 +146,11 @@ export interface IBlindIndexOptions extends INormalizeOptions {
 	version?: string | number
 	/** Optional version tag prefix for the generated token (e.g. 'v1' produces 'v1:<token>') */
 	versionTag?: string | boolean
+	/**
+	 * PBKDF2 iteration count for blind index HMAC key derivation from passphrase strings (default: 310,000).
+	 * Edge runtimes such as Cloudflare Workers cap PBKDF2 at 100,000 iterations.
+	 */
+	kdfIterations?: number
 }
 
 /**

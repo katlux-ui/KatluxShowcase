@@ -605,4 +605,24 @@ describe('CSearchIndex Unit Tests (Blind Index & Bloom Trigram Search)', () => {
 			})).toBe(false)
 		})
 	})
+
+	describe('TASK-082: Parametric PBKDF2 kdfIterations', () => {
+		it('forwards custom kdfIterations (e.g. 100_000 vs default 310_000) and computes distinct deterministic tokens', async () => {
+			const indexDefault = new CSearchIndex(hmacSecret, ['email'])
+			const index100k = new CSearchIndex(hmacSecret, ['email'], { kdfIterations: 100_000 })
+			const index100kPeer = new CSearchIndex(hmacSecret, ['email'], { kdfIterations: 100_000 })
+
+			const tokDefault = await indexDefault.computeToken('alice@example.com', 'email')
+			const tok100k = await index100k.computeToken('alice@example.com', 'email')
+			const tok100kPeer = await index100kPeer.computeToken('alice@example.com', 'email')
+
+			expect(tok100k).toBe(tok100kPeer)
+			expect(tok100k).not.toBe(tokDefault)
+
+			const row = { id: 1, email: 'alice@example.com' }
+			await index100k.indexRow(row)
+			expect(await index100k.evaluateField(EDataFilterOperator.Equal, row, 'email', 'alice@example.com')).toBe(true)
+			expect(await index100k.evaluateField(EDataFilterOperator.Equal, row, 'email', 'bob@example.com')).toBe(false)
+		})
+	})
 })
