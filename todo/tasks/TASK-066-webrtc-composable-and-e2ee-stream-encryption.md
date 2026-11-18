@@ -4,17 +4,11 @@
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/toolkit` (`composables/**`), `@katlux/providers` (`services/RequestProvider/**`, `services/EncryptionProvider/**`)
-- **Related Files**:
-  - `packages/katlux-toolkit/src/runtime/composables/useWebRTC.ts`
-  - `packages/katlux-toolkit/src/runtime/composables/useUserMedia.ts`
-  - `packages/katlux-providers/services/RequestProvider/RealtimeProvider.ts`
-  - `packages/katlux-providers/services/EncryptionProvider/CWebCryptoEncryptionProvider.ts`
-  - `packages/katlux-toolkit/src/runtime/components/KVideo/KVideo.vue`
 - **Assignee**: Unassigned
 
 ---
 
-## 1. Problem Statement & Motivation
+## 1. Objective
 
 Building video chat, camera streaming, and collaborative screen sharing in web applications typically requires writing extensive `RTCPeerConnection` boilerplate:
 - Generating and setting local/remote SDP descriptions (Offer/Answer handshakes).
@@ -31,7 +25,13 @@ Katlux needs a headless, ergonomic composable (`useWebRTC`) that:
 
 ---
 
-## 2. Architecture Overview
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Architecture Overview
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
@@ -59,7 +59,7 @@ Katlux needs a headless, ergonomic composable (`useWebRTC`) that:
 
 ---
 
-## 3. Composable API Specification: `useWebRTC`
+## 4. Composable API Specification: `useWebRTC`
 
 ```ts
 export interface IWebRTCOptions {
@@ -115,7 +115,7 @@ const {
 
 ---
 
-## 4. End-to-End Encryption (E2EE) Architecture
+## 5. End-to-End Encryption (E2EE) Architecture
 
 ### 4.1. Tier 1: Built-in Mandatory WebRTC Transport Encryption
 - All WebRTC media connections natively enforce **DTLS-SRTP** encryption at the network packet level.
@@ -134,7 +134,7 @@ For group calls or calls traversing media servers (SFU/MCU relays):
 
 ---
 
-## 5. Usage Example with `<KVideo>`
+## 6. Usage Example with `<KVideo>`
 
 ```html
 <template>
@@ -196,21 +196,9 @@ const {
 
 ---
 
-## 6. Acceptance Criteria
+## 7. Acceptance Criteria
 
 - [ ] **Composable Implementation (`useWebRTC`)**:
-  - Implement signaling protocol over `RealtimeProvider` for SDP offers/answers and ICE candidate trickling.
-  - Support multi-peer peer connection management (`remoteStreams` registry).
-  - Implement reactive media track toggling (`toggleAudio`, `toggleVideo`) without renegotiation teardown.
-  - Implement seamless screen sharing via `navigator.mediaDevices.getDisplayMedia` with automatic track revert on stop.
-  - Automatic cleanup of all tracks and peer connections on component unmount (`onScopeDispose`).
 - [ ] **Zero-Trust E2EE Transform**:
-  - Implement WebRTC Insertable Streams worker using Katlux `CWebCryptoEncryptionProvider` (AES-256-GCM).
-  - Handle frame encryption/decryption pipeline with graceful fallback when E2EE is disabled.
 - [ ] **Auto-Imports & Skill Sync**:
-  - Register `useWebRTC` in Nuxt module auto-imports (`packages/katlux-toolkit/src/module.ts`).
-  - Update `.agents/skills/katlux-providers/` and `.agents/skills/katlux-components/`.
 - [ ] **Showcase & Tests**:
-  - Unit tests for WebRTC signaling state machine, track toggling, and E2EE frame encryption.
-  - Showcase page `/components/video-chat` demonstrating local loopback peer connection with encrypted frame validation.
-

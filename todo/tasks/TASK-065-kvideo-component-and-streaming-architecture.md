@@ -4,16 +4,11 @@
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/toolkit` (`components/KVideo/**`, `composables/**`), `@katlux/providers` (`services/RequestProvider/**`)
-- **Related Files**:
-  - `packages/katlux-toolkit/src/runtime/components/KVideo/KVideo.vue`
-  - `packages/katlux-toolkit/src/runtime/components/KVideo/KVideo.logic.ts`
-  - `packages/katlux-toolkit/src/runtime/composables/useUserMedia.ts`
-  - `packages/katlux-providers/services/RequestProvider/RealtimeProvider.ts`
 - **Assignee**: Unassigned
 
 ---
 
-## 1. Problem Statement & Motivation
+## 1. Objective
 
 Katlux needs a modern, responsive, and accessible video player component (`<KVideo>`) to support:
 - Standard video playback (MP4, WebM, OGG).
@@ -23,7 +18,13 @@ Katlux needs a modern, responsive, and accessible video player component (`<KVid
 
 ---
 
-## 2. Architecture & Streaming Protocols
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Architecture & Streaming Protocols
 
 ### 2.1. How Are Videos & Live Streams Handled?
 
@@ -59,7 +60,7 @@ Raw video frames should **not** be transported over raw WebSockets because WebSo
 
 ---
 
-## 3. Webcam & Video Chat Strategy: Avoiding Overengineering
+## 4. Webcam & Video Chat Strategy: Avoiding Overengineering
 
 ### Recommendation on Scope:
 - **What belongs in Katlux (`@katlux/toolkit`)**:
@@ -72,7 +73,7 @@ Raw video frames should **not** be transported over raw WebSockets because WebSo
 
 ---
 
-## 4. Component Specification: `<KVideo>`
+## 5. Component Specification: `<KVideo>`
 
 ### Props
 | Prop | Type | Default | Description |
@@ -103,7 +104,7 @@ Raw video frames should **not** be transported over raw WebSockets because WebSo
 
 ---
 
-## 5. Composable Specification: `useUserMedia`
+## 6. Composable Specification: `useUserMedia`
 
 ```ts
 const {
@@ -128,22 +129,9 @@ const {
 
 ---
 
-## 6. Acceptance Criteria
+## 7. Acceptance Criteria
 
 - [ ] **`<KVideo>` Component (`packages/katlux-toolkit/src/runtime/components/KVideo/`)**:
-  - Implement `<KVideo>` supporting both `src` URLs and direct `stream` (`MediaStream`) input.
-  - Implement themed controls (play/pause, timeline scrubber, volume/mute slider, fullscreen, picture-in-picture, playback rate picker) using Katlux design tokens.
-  - Support `flipped` prop for mirrored webcam self-view.
-  - Support `isLive` mode displaying a live indicator badge and buffering behavior.
-  - Full keyboard accessibility (Space to play/pause, Left/Right arrows to seek, M to mute, F for fullscreen).
 - [ ] **`useUserMedia` Composable (`packages/katlux-toolkit/src/runtime/composables/useUserMedia.ts`)**:
-  - Implement camera/microphone enumeration and capture with reactive toggles for audio/video tracks.
-  - Handle browser permission denials and device disconnects gracefully.
-  - Automatic stream track cleanup on component unmount (`onScopeDispose`).
 - [ ] **Auto-Imports & Skill Sync**:
-  - Register `KVideo` and `useUserMedia` in Nuxt module auto-imports.
-  - Update `.agents/skills/katlux-components/` with `KVideo.md`.
 - [ ] **Showcase & Tests**:
-  - Unit tests for `<KVideo>` logic and `useUserMedia` lifecycle/track toggles.
-  - Showcase page `/components/video` demonstrating standard video, live HLS streaming, and interactive webcam capture with mirrored preview.
-

@@ -8,7 +8,8 @@
 
 ---
 
-## Description
+## 1. Objective
+
 Investigate and document the architectural requirements for enabling Katlux UI components to function in standalone Vue 3 applications (e.g. Vite SPA, CSR-only) without requiring Nuxt 3, `#app` aliases, `#imports`, or Nitro server dependencies.
 
 #### Key Architectural Requirements
@@ -25,15 +26,23 @@ Investigate and document the architectural requirements for enabling Katlux UI c
 
 ---
 
-## Acceptance Criteria
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Verification
+
+- Feasibility RFC document in `docs/rfcs/` and minimal Vite + Vue 3 test fixture.
+
+---
+
+## 4. Acceptance Criteria
+
 - [ ] Audit all Nuxt-specific dependencies in `@katlux/toolkit`: `#app` imports (`useNuxtApp`, `useAppConfig`, `useRuntimeConfig`), template/preset resolvers, and auto-imported composables.
 - [ ] Implement `useKatluxContext()` abstraction falling back to native Vue `provide()` / `inject()`.
 - [ ] Implement dynamic link component resolver (`resolveLinkComponent()`) supporting `NuxtLink`, `RouterLink`, and native `<a>`.
 - [ ] Prototype dual-entry packaging exporting both Nuxt module (`@katlux/toolkit/nuxt`) and pure Vue plugin (`@katlux/toolkit/vue` via `createKatlux()`).
 - [ ] Evaluate template compilation: investigate compatibility of Pug templates in standard Vite + `@vitejs/plugin-vue` pipelines.
 - [ ] Document technical strategy and necessary refactorings in a comprehensive RFC.
-
----
-
-## Verification
-- Feasibility RFC document in `docs/rfcs/` and minimal Vite + Vue 3 test fixture.

@@ -4,25 +4,26 @@
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit` (`components/KGantt/**`)
-- **Related Files**:
-  - `packages/katlux-toolkit/src/runtime/presets/default/components/KGantt/KGantt.vue`
-  - `packages/katlux-toolkit/src/runtime/presets/default/components/KGantt/KGanttTimeline.vue`
-  - `packages/katlux-toolkit/src/runtime/presets/default/components/KGantt/KGanttRuler.vue`
-  - `packages/katlux-toolkit/src/runtime/components/KGantt/KGantt.logic.ts`
-  - `apps/showcase/pages/components/gantt.vue`
-  - `tests/pages/components/gantt.test.ts`
 - **Assignee**: Unassigned
 
 ---
 
-## 1. Description
+## 1. Objective
+
 When interacting with charts (e.g. `KLineChart`, `KAreaChart`), users can click and drag with the mouse to pan across zoomed-in data. In `KGantt`, however, dragging the mouse across the timeline area currently either fails to trigger panning, conflicts with task item dragging, or is blocked by table cell layout / missing event delegation across the ruler and timeline cells.
 
 This task adds smooth, intuitive mouse-drag timeline panning to `KGantt` when zoomed in or when viewing a subset of the date/numeric range, matching the interactive panning behavior of charts.
 
 ---
 
-## 2. Root Cause & Current Limitations
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Root Cause & Current Limitations
+
 1. **Target Filtering in `onMouseDown`**:
    - In `KGantt.vue`, `onMouseDown` checks `target.closest('[data-field="ganttTimeline"]')`.
    - `KDatatable` cell rendering or wrapper DOM elements may not reliably match this selector (e.g. clicking on the timeline ruler header `th`, empty space between tasks in `gantt-cell`, or the background grid lines).
@@ -36,7 +37,7 @@ This task adds smooth, intuitive mouse-drag timeline panning to `KGantt` when zo
 
 ---
 
-## 3. Architecture & Implementation Plan
+## 4. Architecture & Implementation Plan
 
 ### 3.1. Unified Pan Handler in `KGantt.vue`
 - Update `onMouseDown`:
@@ -62,11 +63,11 @@ This task adds smooth, intuitive mouse-drag timeline panning to `KGantt` when zo
 
 ---
 
-## 4. Acceptance Criteria
+## 5. Acceptance Criteria
+
 - [ ] Clicking and dragging left/right on empty timeline space or the ruler moves the timeline smoothly.
 - [ ] Dragging on a task bar moves/resizes the task as usual (no panning conflict).
 - [ ] Tree/resource columns and row action buttons remain interactive and do not initiate panning.
 - [ ] Mouse cursor displays `grab` on empty timeline/ruler space and `grabbing` while dragging.
 - [ ] Panning works in both `date` mode and `numeric` mode.
 - [ ] All unit and page tests pass: `npm run ai:test`.
-

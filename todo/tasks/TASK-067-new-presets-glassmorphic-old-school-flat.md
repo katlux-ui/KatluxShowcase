@@ -4,18 +4,11 @@
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/presets` (`packages/katlux-preset-*`), `apps/showcase`
-- **Related Files**:
-  - `packages/katlux-preset-glassmorphic/`
-  - `packages/katlux-preset-old-school/`
-  - `packages/katlux-preset-flat/`
-  - `apps/showcase/app.config.ts`
-  - `apps/showcase/components/AppHeader.vue`
-  - `.agents/skills/katlux-presets/`
 - **Assignee**: Unassigned
 
 ---
 
-## 1. Problem Statement & Motivation
+## 1. Objective
 
 Currently, Katlux provides three presets:
 - `default` (built into `@katlux/toolkit`)
@@ -29,7 +22,13 @@ To demonstrate the full versatility of the Katlux zero-fork cascading preset sys
 
 ---
 
-## 2. Preset Design Specifications
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Preset Design Specifications
 
 ### 2.1. Flat Preset (`@katlux/preset-flat`)
 - **Aesthetic**: Minimalist, clean, high-contrast flat surfaces.
@@ -68,7 +67,7 @@ To demonstrate the full versatility of the Katlux zero-fork cascading preset sys
 
 ---
 
-## 3. Implementation Rules & Best Practices
+## 4. Implementation Rules & Best Practices
 
 1. **Zero Component Forking Where Possible (Token-First Architecture)**:
    - Maximize token override efficiency in `assets/css-variables.scss`.
@@ -82,18 +81,9 @@ To demonstrate the full versatility of the Katlux zero-fork cascading preset sys
 
 ---
 
-## 4. Acceptance Criteria
+## 5. Acceptance Criteria
 
 - [ ] **Package Scaffolding (`packages/`)**:
-  - Scaffold `packages/katlux-preset-flat` with comprehensive flat design tokens and build config.
-  - Scaffold `packages/katlux-preset-glassmorphic` with frosted glass tokens, backdrop filters, and glass component styles.
-  - Scaffold `packages/katlux-preset-old-school` with beveled 3D inset/outset borders, zero border-radii, and classic window styling.
 - [ ] **Showcase Integration**:
-  - Register `flat`, `glassmorphic`, and `old-school` in `apps/showcase/app.config.ts`.
-  - Add the new presets to the interactive preset switcher in `apps/showcase/components/AppHeader.vue`.
-  - Verify seamless runtime toggling across all component showcase pages without CSS leakage or style collisions.
 - [ ] **Documentation & Skill Sync**:
-  - Update `.agents/skills/katlux-presets/` and `.agents/skills/katlux-tokens/` with the new preset references and token catalogs.
 - [ ] **Visual Verification**:
-  - Verify that `<KButton>`, `<KPanel>`, `<KModal>`, `<KDatatable>`, `<KTabs>`, and form inputs render accurately and accessibly under each of the three new presets.
-
