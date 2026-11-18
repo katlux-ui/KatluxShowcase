@@ -33,7 +33,6 @@
 | `[TASK-079]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` | Comprehensive Encryption Architecture Audit: Bugs, Leaks, Architecture & Performance | [TASK-079](tasks/TASK-079-comprehensive-encryption-architecture-audit-bugs-leaks-architect.md) |
 | `[TASK-080]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` | Optimize DataProvider Filter Evaluation Performance for Large Datasets | [TASK-080](tasks/TASK-080-optimize-dataprovider-filter-evaluation-performance-for-large-da.md) |
 | `[TASK-081]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` (`packages/katlux-providers/**`), `@katlux/mcp-core` (`packages/katlux-mcp-core/**`), `.agents/skills/katlux-providers/**`, `apps/showcase/**` | Client-Side DataProvider Pre-Sorted Indexes, Web Worker Sorting, and Cache Synchronization | [TASK-081](tasks/TASK-081-client-side-dataprovider-pre-sorted-indexes-web-worker-sorting-a.md) |
-| `[TASK-082]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/providers` (`packages/katlux-providers/**`), `@katlux/mcp-helper` (`packages/katlux-mcp-helper/**`), `.agents/skills/katlux-providers/**`, `apps/showcase/**` | Parametric PBKDF2 kdfIterations (Default 310,000) and Cloud/Edge Runtime Warnings | [TASK-082](tasks/TASK-082-parametric-pbkdf2-kdfiterations-default-310-000-and-cloud-edge-r.md) |
 
 ---
 
