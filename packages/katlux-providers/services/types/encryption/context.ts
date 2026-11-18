@@ -219,7 +219,12 @@ export interface IProviderEncryptionOptions {
 	 * - 'none': Direct key import for raw high-entropy 256-bit symmetric keys or CryptoKeys.
 	 */
 	kdf?: TKdfStrategy
-	/** Number of PBKDF2 iterations (default: 310,000 per OWASP recommendation) */
+	/**
+	 * Number of PBKDF2 iterations for cipher key derivation and CSearchIndex blind-index HMAC derivation
+	 * (default: 310,000 per OWASP recommendation).
+	 * Edge/serverless runtimes such as Cloudflare Workers cap WebCrypto PBKDF2 at 100,000 iterations and will throw
+	 * NotSupportedError on the server unless lowered (e.g., `100_000`) or `kdf: 'hkdf'` is used for high-entropy secrets.
+	 */
 	kdfIterations?: number
 	/** Hash algorithm for PBKDF2 or HKDF ('SHA-256' | 'SHA-512', default: 'SHA-256') */
 	kdfHash?: TKdfHash

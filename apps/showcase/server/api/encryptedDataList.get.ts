@@ -81,8 +81,9 @@ const STATUSES = ['Active', 'Active', 'Active', 'Remote', 'Remote', 'On Leave']
  * and pre-computed HMAC-SHA256 blind indices and trigram search sets.
  */
 async function _generateEncryptedRecords(count: number = 100): Promise<{ rows: TDataRow[]; searchIndex: CSearchIndex; plainMap: Map<number, any> }> {
-	const cipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
-	const searchIndex = new CSearchIndex(DEMO_HMAC_KEY, ['name', 'email'])
+	// Cloudflare Workers (workerd) caps WebCrypto PBKDF2 at 100,000 iterations; use HKDF + kdfIterations: 100_000 on server routes
+	const cipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY, { kdf: 'hkdf', kdfIterations: 100_000 })
+	const searchIndex = new CSearchIndex(DEMO_HMAC_KEY, ['name', 'email'], { kdfIterations: 100_000 })
 
 	const plainRecords: Array<{
 		id: number

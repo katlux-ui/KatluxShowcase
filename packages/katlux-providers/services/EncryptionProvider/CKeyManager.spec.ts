@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { CKeyManager } from './CKeyManager'
 import { getSubtleCrypto, getRandomValues } from './cryptoUtils'
+import { clearBlindIndexKeyCache, _bidxHmacKeyCache } from './keyManager/keySignatures'
 
 describe('CKeyManager — Core Key Ops, Wrapping & KDF', () => {
 	it('generates random byte buffers with specified lengths', () => {
@@ -454,5 +455,41 @@ describe('CKeyManager — Core Key Ops, Wrapping & KDF', () => {
 		// Mutating original masterBuffer does not corrupt resolved salt
 		masterBuffer[4] = 255
 		expect(resolved[0]).toBe(1)
+	})
+
+	it('TASK-082: deriveBlindIndexHmacKey defaults to 310,000 PBKDF2 iterations, supports custom kdfIterations, and isolates cache by iteration count', async () => {
+		clearBlindIndexKeyCache()
+		const subtle = getSubtleCrypto()
+		const deriveBitsSpy = vi.spyOn(subtle, 'deriveBits')
+
+		try {
+			const passphrase = 'task-082-blind-index-passphrase'
+
+			// 1. Default kdfIterations -> 310,000
+			const keyDefault = await CKeyManager.deriveBlindIndexHmacKey(passphrase)
+			expect(deriveBitsSpy).toHaveBeenCalledTimes(1)
+			expect((deriveBitsSpy.mock.calls[0][0] as Pbkdf2Params).iterations).toBe(310_000)
+			expect(_bidxHmacKeyCache.has(`${passphrase}:310000`)).toBe(true)
+
+			// 2. Custom kdfIterations (e.g. 100,000 for Cloudflare Workers) -> cache miss, distinct CryptoKey
+			const key100k = await CKeyManager.deriveBlindIndexHmacKey(passphrase, { kdfIterations: 100_000 })
+			expect(deriveBitsSpy).toHaveBeenCalledTimes(2)
+			expect((deriveBitsSpy.mock.calls[1][0] as Pbkdf2Params).iterations).toBe(100_000)
+			expect(_bidxHmacKeyCache.has(`${passphrase}:100000`)).toBe(true)
+			expect(key100k).not.toBe(keyDefault)
+
+			// 3. Re-calling with 100,000 hits cache without re-deriving
+			const key100kCached = await CKeyManager.deriveBlindIndexHmacKey(passphrase, { kdfIterations: 100_000 })
+			expect(key100kCached).toBe(key100k)
+			expect(deriveBitsSpy).toHaveBeenCalledTimes(2)
+
+			// 4. Different iteration counts yield different blind index tokens
+			const tokDefault = await CKeyManager.computeBlindIndex('alice@example.com', keyDefault, { field: 'email' })
+			const tok100k = await CKeyManager.computeBlindIndex('alice@example.com', key100k, { field: 'email' })
+			expect(tokDefault).not.toBe(tok100k)
+		} finally {
+			deriveBitsSpy.mockRestore()
+			clearBlindIndexKeyCache()
+		}
 	})
 })

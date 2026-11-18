@@ -256,8 +256,28 @@
     "category": "encryption",
     "importStatement": "import type { IProviderEncryptionOptions } from '@katlux/providers'",
     "definition": "export interface IProviderEncryptionOptions {\n\tenabled?: boolean\n\tkey?: TKeyProvider | IKeyPair\n\tkeys?: Record<string, TKeyProvider | IKeyPair>\n\tactiveKid?: string\n\tkid?: string\n\taad?: string | Uint8Array | ArrayBuffer | ((record: any, field: string) => string | Uint8Array | ArrayBuffer)\n\taadFields?: string[]\n\tbaseAad?: string\n\tbindRequestContextAad?: boolean\n\tdecryptOnSSR?: boolean\n\tvalueEncryption?: boolean\n\tlazy?: boolean\n\tfields?: string[]\n\tstrict?: boolean\n\tallowedAlgorithms?: string[]\n\tallowedKids?: string[]\n\tonDecryptError?: ((info: IDecryptErrorInfo) => any) | boolean | string\n\tsearchIndex?: boolean\n\tpreEncrypted?: boolean\n\tdecryptedCache?: boolean\n\thmacKey?: TKeyProvider\n\talgorithm?: 'AES-GCM' | string\n\tkdf?: 'none' | 'pbkdf2' | 'hkdf'\n\tkdfIterations?: number\n\tkdfHash?: 'SHA-256' | 'SHA-512'\n}",
-    "description": "Options for enabling field-level encryption on DataProviders or RequestProvider",
-    "relatedTypes": ["IEncryptionContext", "IEncryptedPayload"]
+    "description": "Options for enabling field-level encryption on DataProviders or RequestProvider. kdfIterations defaults to 310,000 (forwarded to CSearchIndex); edge runtimes like Cloudflare Workers cap PBKDF2 at 100,000 and require kdfIterations: 100_000 or kdf: 'hkdf' on the server.",
+    "relatedTypes": ["IEncryptionContext", "IEncryptedPayload", "ISearchIndexOptions"]
+  },
+  "ISearchIndexOptions": {
+    "name": "ISearchIndexOptions",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "encryption",
+    "importStatement": "import type { ISearchIndexOptions } from '@katlux/providers'",
+    "definition": "export interface ISearchIndexOptions extends INormalizeOptions {\n\tminSearchLength?: number\n\trangeBuckets?: Record<string, TRangeBucketConfig>\n\tshadowBuckets?: Record<string, TRangeBucketConfig>\n\tidKey?: string\n\tallowLegacyUnscopedTokens?: boolean\n\tkdfIterations?: number\n}",
+    "description": "Constructor options for CSearchIndex blind indexing and trigram search. kdfIterations defaults to 310,000; set to 100_000 on Cloudflare Workers / edge runtimes capped at 100,000 PBKDF2 iterations.",
+    "relatedTypes": ["IBlindIndexOptions", "IProviderEncryptionOptions"]
+  },
+  "IBlindIndexOptions": {
+    "name": "IBlindIndexOptions",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "encryption",
+    "importStatement": "import type { IBlindIndexOptions } from '@katlux/providers'",
+    "definition": "export interface IBlindIndexOptions extends INormalizeOptions {\n\tfield?: string\n\ttype?: 'eq' | 'tri'\n\tkid?: string\n\tversion?: string | number\n\tversionTag?: string | boolean\n\tkdfIterations?: number\n}",
+    "description": "Options for blind index HMAC-SHA256 token derivation and computation. kdfIterations defaults to 310,000 (use 100_000 on Cloudflare Workers / edge runtimes).",
+    "relatedTypes": ["ISearchIndexOptions", "IBlindIndexKeyring"]
   },
   "IKeyPair": {
     "name": "IKeyPair",

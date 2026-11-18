@@ -102,7 +102,11 @@ KTabs
 							td
 								code ICWebCryptoOptions
 								span  (optional)
-							td Options for KDF and keyring: #[code kdf: 'none' | 'pbkdf2' | 'hkdf'], #[code keys] (keyring dictionary), #[code activeKid], #[code allowedKids], #[code allowedAlgorithms], #[code strict], #[code aadFields], #[code baseAad], and #[code onDecryptError].
+							td
+								| Options for KDF and keyring: #[code kdf: 'none' | 'pbkdf2' | 'hkdf'], #[code kdfIterations] (default #[code 310,000]), #[code keys] (keyring dictionary), #[code activeKid], #[code allowedKids], #[code allowedAlgorithms], #[code strict], #[code aadFields], #[code baseAad], and #[code onDecryptError].
+								br
+								strong ⚠️ Edge / Serverless Runtime Warning: 
+								| While #[code 310,000] is the default for browser E2EE, cloud/edge runtimes like #[strong Cloudflare Workers] cap WebCrypto PBKDF2 at #[code 100,000] iterations and fail with #[code NotSupportedError] unless #[code kdfIterations: 100_000] or #[code kdf: 'hkdf'] is set on server endpoints.
 
 			KPanel
 				template(#header) Instance Methods

@@ -204,6 +204,8 @@ const data = await request.get('/api/stats')`
 			{ name: 'kid', type: 'string', description: 'Key version identifier (e.g. tenant-key-2026)' },
 			{ name: 'fields', type: 'string[]', description: 'Field-level encryption target field list' },
 			{ name: 'searchIndex', type: 'boolean', description: 'Enables deterministic HMAC blind indexing and trigram search sets' },
+			{ name: 'kdf', type: "'pbkdf2' | 'hkdf' | 'none'", description: "KDF strategy (default: 'pbkdf2')" },
+			{ name: 'kdfIterations', type: 'number', description: 'PBKDF2 iterations (default: 310,000 for browser E2EE; set to 100_000 on Cloudflare Workers / edge runtimes capped at 100,000)' },
 			{ name: 'decryptedCache', type: 'boolean', description: 'Enables in-memory decrypted row cache for local filtering without blind index' }
 		],
 		methods: [
@@ -229,7 +231,8 @@ const envelope = await cipher.encrypt({ ssn: '000-11-2222' })`
 		constructorOptions: [
 			{ name: 'key', type: 'TKeyProvider', description: 'Key string, Buffer, or CryptoKey' },
 			{ name: 'kid', type: 'string', description: 'Key version identifier' },
-			{ name: 'kdf', type: "'pbkdf2' | 'hkdf' | 'none'", description: 'Key derivation mode' }
+			{ name: 'kdf', type: "'pbkdf2' | 'hkdf' | 'none'", description: 'Key derivation mode' },
+			{ name: 'kdfIterations', type: 'number', description: 'PBKDF2 iterations (default: 310,000 for browser E2EE; Cloudflare Workers caps WebCrypto PBKDF2 at 100,000, requiring kdfIterations: 100_000 or kdf: hkdf on the server)' }
 		],
 		methods: [
 			{ name: 'encrypt', signature: '(data: any) => Promise<IEncryptedPayload>', description: 'AES-GCM 256-bit encryption' },

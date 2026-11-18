@@ -41,6 +41,9 @@ const data = await cipher.decrypt(envelope)
 > [!IMPORTANT]
 > **Production Key Security**: Never hardcode secret passphrases or keys in frontend bundles or source code. Always source credentials dynamically from secure runtime environments (`process.env`), KMS key agreement, authenticated sessions, or interactive user prompts.
 
+> [!WARNING]
+> **Edge / Serverless Runtime PBKDF2 Limit (`kdfIterations`)**: `kdfIterations` defaults to `310,000` (OWASP recommendation for browser E2EE). Cloud/edge runtimes such as **Cloudflare Workers (`workerd`)** cap WebCrypto PBKDF2 at `100,000` iterations and fail with `NotSupportedError` on server-side derivation unless `kdfIterations: 100_000` is specified or `kdf: 'hkdf'` is used with high-entropy server secrets.
+
 ---
 
 ## 3. `CWebCryptoAESCBCProvider` (AES-CBC-256 + HMAC-SHA-256)
