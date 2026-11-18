@@ -195,11 +195,15 @@ export async function verify(
  * Security Guarantees:
  * 1. Dedicated Key Requirement: Throws ERR_BIDX_MISSING_HMAC_KEY if keyMaterial is missing/undefined.
  * 2. Domain Separation: If a string passphrase is provided, it is NEVER imported directly as raw HMAC key material.
- *    Instead, it is derived using HKDF with an independent salt ('katlux-blind-index-salt-v1') and explicit
+ *    Instead, it is stretched via PBKDF2 (default 310,000 iterations; lower to e.g. 100,000 on edge runtimes like
+ *    Cloudflare Workers) and expanded with HKDF using an independent salt ('katlux-blind-index-salt-v1') and explicit
  *    domain separation info ('katlux-blind-index'). This prevents GPU dictionary attacks against the AES data key.
  * 3. Type Enforcement: If a CryptoKey is passed, enforces algorithm.name === 'HMAC'.
  */
-export async function deriveBlindIndexHmacKey(keyMaterial: TKeyProvider | CryptoKey | undefined): Promise<CryptoKey> {
+export async function deriveBlindIndexHmacKey(
+	keyMaterial: TKeyProvider | CryptoKey | undefined,
+	options?: { kdfIterations?: number }
+): Promise<CryptoKey> {
 	if (!keyMaterial) {
 		throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind indexing requires a dedicated HMAC key.')
 	}
@@ -227,12 +231,14 @@ export async function deriveBlindIndexHmacKey(keyMaterial: TKeyProvider | Crypto
 			throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind index HMAC key passphrase cannot be empty.')
 		}
 
-		const cachedKey = _bidxHmacKeyCache.get(resolvedKey)
+		const targetIterations = options?.kdfIterations ?? 310_000
+		const cacheKey = `${resolvedKey}:${targetIterations}`
+		const cachedKey = _bidxHmacKeyCache.get(cacheKey)
 		if (cachedKey) {
 			return cachedKey
 		}
 
-		// Stage 1: PBKDF2 stretching (310,000 iterations per OWASP recommendation)
+		// Stage 1: PBKDF2 stretching (310,000 iterations per OWASP recommendation; capped at 100,000 on Cloudflare Workers)
 		const baseKey = await subtle.importKey(
 			'raw',
 			textEncoder.encode(resolvedKey) as BufferSource,
@@ -241,11 +247,12 @@ export async function deriveBlindIndexHmacKey(keyMaterial: TKeyProvider | Crypto
 			['deriveBits']
 		)
 
+		const pbkdf2Salt = textEncoder.encode('katlux-blind-index-salt-v1') as BufferSource
 		const masterBits = await subtle.deriveBits(
 			{
 				name: 'PBKDF2',
-				salt: textEncoder.encode('katlux-blind-index-salt-v1') as BufferSource,
-				iterations: 310_000,
+				salt: pbkdf2Salt,
+				iterations: targetIterations,
 				hash: 'SHA-256'
 			},
 			baseKey,
@@ -277,7 +284,7 @@ export async function deriveBlindIndexHmacKey(keyMaterial: TKeyProvider | Crypto
 		// Immediate zeroization of intermediate masterBits
 		new Uint8Array(masterBits).fill(0)
 
-		_bidxHmacKeyCache.set(resolvedKey, derivedHmacKey)
+		_bidxHmacKeyCache.set(cacheKey, derivedHmacKey)
 		return derivedHmacKey
 	}
 

@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CFlatClientDataProvider } from './CFlatClientDataProvider'
 import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CSearchIndex } from '../EncryptionProvider/CSearchIndex'
 import { getCipherProvider } from './encryptionHelpers'
+import { buildEncryptedFilterRewriteOptions } from './outboundFilter'
 import { EDataFilterOperator } from '../types'
 
 describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
@@ -630,5 +632,58 @@ describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
 
 			warnSpy.mockRestore()
 		})
+	})
+
+	it('TASK-082: forwards encryption.kdfIterations into AEncryptedClientProvider._initSearchIndex() and outboundFilter', async () => {
+		const hmacSecret = 'task-082-provider-hmac-secret-32b!'
+		const provider = new CFlatClientDataProvider({
+			idKey: 'id',
+			pageSize: 10,
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				hmacKey: hmacSecret,
+				fields: ['name'],
+				searchIndex: true,
+				kdfIterations: 100_000
+			}
+		})
+
+		expect(provider.searchIndex).toBeDefined()
+		expect(provider.searchIndex!.options.kdfIterations).toBe(100_000)
+
+		await provider.setData([
+			{ id: 1, name: 'Grace Hopper' },
+			{ id: 2, name: 'Ada Lovelace' }
+		])
+
+		// Provider searchIndex token must match standalone CSearchIndex configured with kdfIterations: 100_000
+		const matchingIndex = new CSearchIndex(hmacSecret, ['name'], { kdfIterations: 100_000 })
+		const defaultIndex = new CSearchIndex(hmacSecret, ['name'])
+
+		const providerToken = await provider.searchIndex!.computeToken('Ada Lovelace', 'name')
+		expect(providerToken).toBe(await matchingIndex.computeToken('Ada Lovelace', 'name'))
+		expect(providerToken).not.toBe(await defaultIndex.computeToken('Ada Lovelace', 'name'))
+
+		// Outbound filter rewrite helper also derives HMAC key with kdfIterations: 100_000
+		const rewriteOpts = await buildEncryptedFilterRewriteOptions({
+			enabled: true,
+			key: secretKey,
+			hmacKey: hmacSecret,
+			fields: ['name'],
+			searchIndex: true,
+			kdfIterations: 100_000
+		})
+		expect(rewriteOpts?.blindIndexFields?.name).toBeDefined()
+
+		// Filtering works cleanly end-to-end
+		provider.setFilter({
+			operator: EDataFilterOperator.Equal,
+			field: { name: 'Ada Lovelace' },
+			active: true
+		}, true)
+		await provider.loadPageData()
+		expect(provider.rowCount).toBe(1)
+		expect((provider.pageData[0] as any).name).toBe('Ada Lovelace')
 	})
 })

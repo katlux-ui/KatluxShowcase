@@ -76,7 +76,7 @@ export interface IProviderEncryptionOptions {
                               // - 'pbkdf2': Recommended for human passphrases/passwords (OWASP recommended rounds)
                               // - 'hkdf': For high-entropy IKM / subkey derivation (warns if used with string passwords)
                               // - 'none': When supplying pre-derived 256-bit raw keys, Buffers, or CryptoKeys
-  kdfIterations?: number      // PBKDF2 rounds (default: 310,000 per OWASP, clamped [1,000, 600,000])
+  kdfIterations?: number      // PBKDF2 rounds (default: 310,000 per OWASP, clamped [1,000, 600,000]; also forwarded to CSearchIndex)
   kdfHash?: 'SHA-256' | 'SHA-512' // KDF hash algorithm
   kdfSalt?: string | Uint8Array | ArrayBuffer // Optional static salt (random salt in envelope if omitted)
   publicKey?: CryptoKey       // Optional public key for asymmetric encryption
@@ -87,6 +87,9 @@ export interface IProviderEncryptionOptions {
   info?: string               // Optional context/info string for HKDF
 }
 ```
+
+> [!WARNING]
+> **Cloud & Edge Runtime PBKDF2 Limit (`kdfIterations`)**: While `310,000` is the default for browser E2EE, certain serverless/edge runtimes — notably **Cloudflare Workers (`workerd`)** — enforce a hard `100,000`-iteration ceiling on WebCrypto `crypto.subtle` PBKDF2 and throw `NotSupportedError` when deriving keys on the server with `310,000` iterations. When deriving cipher or `CSearchIndex` blind-index keys on edge runtimes, explicitly set `kdfIterations: 100_000` (or use `kdf: 'hkdf'` / pre-imported `CryptoKey` instances for high-entropy server secrets).
 
 ---
 

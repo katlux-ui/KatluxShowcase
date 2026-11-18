@@ -86,8 +86,11 @@ Enables fast exact match (`==`, `!=`) and substring search (`in`) over encrypted
 
 ### Ingestion Pipeline
 1. **Normalization**: Normalize plaintext (`NFKC` + lowercase).
-2. **Blind Index Token**: Generate exact blind index token via `CKeyManager.computeBlindIndex(plain, hmacKey)`.
+2. **Blind Index Token**: Generate exact blind index token via `CKeyManager.computeBlindIndex(plain, hmacKey)` (deriving string `hmacKey` material via `CKeyManager.deriveBlindIndexHmacKey(keyMaterial, { kdfIterations })`, defaulting to `310,000` PBKDF2 iterations).
 3. **Trigram Slices**: Extract 3-character slices via `extractTrigrams(plain)` and hash each trigram with `searchIndex.computeTrigramTokens(plain)`.
+
+> [!WARNING]
+> **Cloud / Edge Runtime PBKDF2 Cap (`kdfIterations: 100_000`)**: `CKeyManager.deriveBlindIndexHmacKey`, `CSearchIndex`, and `IProviderEncryptionOptions` default to `310,000` PBKDF2 iterations for browser E2EE. When deriving blind-index HMAC keys from string passphrases in serverless/edge environments (e.g., **Cloudflare Workers** `workerd`, which caps WebCrypto PBKDF2 at `100,000` iterations and throws `NotSupportedError` above that), explicitly configure `kdfIterations: 100_000` on `CSearchIndex`, `CKeyManager.deriveBlindIndexHmacKey`, or `IProviderEncryptionOptions` (or pass a pre-imported `CryptoKey` / `Uint8Array`). Ensure client and server share the same `kdfIterations` value if tokens are compared across boundaries.
 
 ### Client Filtering & Sorting on Encrypted Envelopes (`decryptedCache` & Sort Guards)
 In client-side data providers (`CFlatClientDataProvider` and `CTreeClientDataProvider`), data records in `allData` remain encrypted at rest as ciphertext envelopes (`{ __encrypted: true, ciphertext, iv }`).

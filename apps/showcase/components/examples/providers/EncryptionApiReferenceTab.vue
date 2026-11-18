@@ -53,6 +53,20 @@ KGrid(direction="column")
 					td false
 					td Enables HMAC-SHA256 blind indexing and trigram substring search over encrypted fields via #[code CSearchIndex], keeping dataset encrypted at rest.
 				tr
+					td kdf
+					td 'none' | 'pbkdf2' | 'hkdf'
+					td 'pbkdf2'
+					td Key derivation strategy. Use #[code pbkdf2] for human passphrases or #[code hkdf] for high-entropy server/machine keys.
+				tr
+					td kdfIterations
+					td number
+					td 310,000
+					td
+						| PBKDF2 iteration count for cipher and #[code CSearchIndex] blind-index key derivation (default #[code 310,000] for browser E2EE).
+						br
+						strong ⚠️ Cloud/Edge Limit: 
+						| Cloudflare Workers caps WebCrypto PBKDF2 at #[code 100,000] iterations; pass #[code kdfIterations: 100_000] (or #[code kdf: 'hkdf']) for server-side key derivation on edge runtimes.
+				tr
 					td algorithm
 					td 'AES-GCM' | string
 					td 'AES-GCM'
