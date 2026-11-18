@@ -3,6 +3,7 @@ import { EDataFilterOperator } from '../types'
 import type {
 	IBlindIndexFieldConfig,
 	IBlindIndexKeyring,
+	IBlindIndexVersionConfig,
 	ITrigramFieldConfig,
 	IRangeBucketFieldConfig,
 	TRangeBucketConfig,
@@ -10,9 +11,17 @@ import type {
 	IRewrittenEncryptedFilters
 } from './types'
 import { CKeyManager } from './CKeyManager'
+import { computeBlindIndexSchemeId } from './keyManager/keySignatures'
 import { extractTrigrams } from './CSearchIndex'
 import { resolveBucketsForRangeUnchecked, validateRangeBucketConfig } from './rangeBucketing'
 import type { INormalizeOptions } from '../utils/normalization'
+
+interface IResolvedQueryVersionSpec {
+	normalizeOpts: INormalizeOptions
+	version?: string | number
+	versionTag?: string | boolean
+	allowLegacyUnscoped: boolean
+}
 
 function isCompoundOperator(op: any): boolean {
 	return (
@@ -89,10 +98,90 @@ export async function rewriteEncryptedFilters(
 	}
 
 	const normalizeOpts: INormalizeOptions | undefined = options.normalizeOptions ?? (
-		options.locale || options.asciiFold || options.normalizer
-			? { locale: options.locale, asciiFold: options.asciiFold, normalizer: options.normalizer }
+		options.locale || options.asciiFold || options.normalizer || options.normalizerId
+			? {
+				locale: options.locale,
+				asciiFold: options.asciiFold,
+				normalizer: options.normalizer,
+				normalizerId: options.normalizerId
+			}
 			: undefined
 	)
+
+	const tokenSchemeId = computeBlindIndexSchemeId({
+		...normalizeOpts,
+		legacyUnscopedTokens: false
+	})
+
+	if (options.expectedTokenScheme && options.expectedTokenScheme !== tokenSchemeId) {
+		throw new Error(
+			`[rewriteEncryptedFilters] ERR_BIDX_SCHEME_MISMATCH: Configured blind-index scheme "${tokenSchemeId}" does not match expectedTokenScheme "${options.expectedTokenScheme}". Re-index persisted tokens with reencryptDataset before querying with updated normalization or scope options.`
+		)
+	}
+
+	function resolveFieldVersionSpecs(fieldConfig: any): IResolvedQueryVersionSpec[] {
+		const isFieldCfg = Boolean(fieldConfig && typeof fieldConfig === 'object' && 'keyring' in fieldConfig)
+		const baseNorm: INormalizeOptions = {
+			locale: (isFieldCfg ? fieldConfig.locale : undefined) ?? normalizeOpts?.locale,
+			asciiFold: (isFieldCfg ? fieldConfig.asciiFold : undefined) ?? normalizeOpts?.asciiFold,
+			normalizer: (isFieldCfg ? fieldConfig.normalizer : undefined) ?? normalizeOpts?.normalizer,
+			normalizerId: (isFieldCfg ? fieldConfig.normalizerId : undefined) ?? normalizeOpts?.normalizerId
+		}
+		const primaryVersion = isFieldCfg && fieldConfig.version !== undefined ? fieldConfig.version : options.version
+		const primaryVersionTag = isFieldCfg && fieldConfig.versionTag !== undefined ? fieldConfig.versionTag : options.versionTag
+		const primaryAllowLegacyUnscoped = Boolean(
+			(isFieldCfg ? fieldConfig.allowLegacyUnscopedTokens : undefined) ?? options.allowLegacyUnscopedTokens
+		)
+		const rawPrev: Array<string | number | IBlindIndexVersionConfig> = (
+			isFieldCfg && fieldConfig.previousVersions !== undefined
+				? fieldConfig.previousVersions
+				: options.previousVersions
+		) ?? []
+
+		const specs: IResolvedQueryVersionSpec[] = [
+			{
+				normalizeOpts: baseNorm,
+				version: primaryVersion,
+				versionTag: primaryVersionTag,
+				allowLegacyUnscoped: primaryAllowLegacyUnscoped
+			}
+		]
+
+		for (const prev of rawPrev) {
+			if (typeof prev === 'string' || typeof prev === 'number') {
+				if (prev === '' || prev === 'unversioned') {
+					specs.push({
+						normalizeOpts: baseNorm,
+						version: undefined,
+						versionTag: false,
+						allowLegacyUnscoped: false
+					})
+				} else {
+					specs.push({
+						normalizeOpts: baseNorm,
+						version: prev,
+						versionTag: primaryVersionTag ? true : undefined,
+						allowLegacyUnscoped: false
+					})
+				}
+			} else if (prev && typeof prev === 'object') {
+				specs.push({
+					normalizeOpts: {
+						locale: prev.locale ?? baseNorm.locale,
+						asciiFold: prev.asciiFold ?? baseNorm.asciiFold,
+						normalizer: prev.normalizer ?? baseNorm.normalizer,
+						normalizerId: prev.normalizerId ?? baseNorm.normalizerId
+					},
+					version: prev.version,
+					versionTag: prev.versionTag !== undefined ? prev.versionTag : (primaryVersionTag ? true : undefined),
+					allowLegacyUnscoped: Boolean(prev.allowLegacyUnscopedTokens ?? prev.legacyUnscopedTokens)
+				})
+			}
+		}
+
+		return specs
+	}
+
 	let totalCandidatesCount = 0
 
 	async function rewriteLeaf(
@@ -244,17 +333,18 @@ export async function rewriteEncryptedFilters(
 				)
 			}
 
-			const trigrams = extractTrigrams(queryStr, normalizeOpts)
-
 			CKeyManager.validateBlindIndexKeyring(keyring)
 
-			// Multi-key keyring: group candidate tokens by Key ID to avoid invalid multi-key array containment
+			const versionSpecs = resolveFieldVersionSpecs(triConfig)
+
+			// Multi-key / multi-version keyring: group candidate tokens by (kid, versionSpec) to avoid invalid array containment
 			const searchKids = [
 				keyring.activeKid,
 				...Object.keys(keyring.keys || {}).filter(k => k !== keyring.activeKid && keyring.keys[k]?.status === 'search-only')
 			]
 
-			const kidTokensMap = new Map<string, string[]>()
+			const branches: string[][] = []
+			const branchSignatures = new Set<string>()
 			let kidTokensTotal = 0
 
 			for (const kid of searchKids) {
@@ -264,30 +354,40 @@ export async function rewriteEncryptedFilters(
 						`[rewriteEncryptedFilters] ERR_BIDX_KEYRING_INVALID: Missing HMAC key for kid "${kid}" in trigram keyring on field "${fieldName}".`
 					)
 				}
-				const tokensForKid: string[] = []
-				const seen = new Set<string>()
 
-				for (const tri of trigrams) {
-					const tok = await CKeyManager.computeBlindIndex(tri, keyObj, {
-						...normalizeOpts,
-						field: fieldName,
-						type: 'tri',
-						kid
-					})
-					if (tok && !seen.has(tok)) {
-						seen.add(tok)
-						tokensForKid.push(tok)
+				for (const spec of versionSpecs) {
+					const trigrams = extractTrigrams(queryStr, spec.normalizeOpts)
+					const tokensForBranch: string[] = []
+					const seen = new Set<string>()
+
+					for (const tri of trigrams) {
+						// Intentionally omit `kid` from HMAC input: each kid in IBlindIndexKeyring already uses a distinct HMAC key.
+						const tok = await CKeyManager.computeBlindIndex(tri, keyObj, {
+							...spec.normalizeOpts,
+							field: fieldName,
+							type: 'tri',
+							...(spec.version !== undefined ? { version: spec.version } : {}),
+							...(spec.versionTag !== undefined ? { versionTag: spec.versionTag } : {})
+						})
+						if (tok && !seen.has(tok)) {
+							seen.add(tok)
+							tokensForBranch.push(tok)
+						}
+					}
+
+					if (tokensForBranch.length === 0) {
+						throw new Error(
+							`[rewriteEncryptedFilters] ERR_BIDX_KEYRING_INVALID: Failed to compute trigram tokens for kid "${kid}" on field "${fieldName}".`
+						)
+					}
+
+					const signature = tokensForBranch.join('|')
+					if (!branchSignatures.has(signature)) {
+						branchSignatures.add(signature)
+						branches.push(tokensForBranch)
+						kidTokensTotal += tokensForBranch.length
 					}
 				}
-
-				if (tokensForKid.length === 0) {
-					throw new Error(
-						`[rewriteEncryptedFilters] ERR_BIDX_KEYRING_INVALID: Failed to compute trigram tokens for kid "${kid}" on field "${fieldName}".`
-					)
-				}
-
-				kidTokensMap.set(kid, tokensForKid)
-				kidTokensTotal += tokensForKid.length
 			}
 
 			totalCandidatesCount += kidTokensTotal
@@ -299,8 +399,8 @@ export async function rewriteEncryptedFilters(
 
 			const outSubOp = op === EDataFilterOperator.NotIn ? EDataFilterOperator.NotIn : EDataFilterOperator.Contains
 
-			if (searchKids.length <= 1) {
-				const singleTokens = kidTokensMap.get(keyring.activeKid)
+			if (branches.length <= 1) {
+				const singleTokens = branches[0]
 				if (!singleTokens || singleTokens.length === 0) {
 					throw new Error(
 						`[rewriteEncryptedFilters] ERR_BIDX_KEYRING_INVALID: Missing trigram tokens for activeKid "${keyring.activeKid}" on field "${fieldName}".`
@@ -323,14 +423,8 @@ export async function rewriteEncryptedFilters(
 				}
 			}
 
-			// For multi-key keyrings, structure as OR across keys so @> applies per key
-			const orBranches = searchKids.map(kid => {
-				const tokens = kidTokensMap.get(kid)
-				if (!tokens || tokens.length === 0) {
-					throw new Error(
-						`[rewriteEncryptedFilters] ERR_BIDX_KEYRING_INVALID: Missing trigram tokens for kid "${kid}" on field "${fieldName}".`
-					)
-				}
+			// For multi-key or multi-version queries, structure as OR across branches so @> applies per key & version
+			const orBranches = branches.map(tokens => {
 				if (isDirectDescriptor) {
 					return {
 						field: targetColumn,
@@ -366,20 +460,38 @@ export async function rewriteEncryptedFilters(
 					? bidxConfig.column
 					: `${fieldName}_bidx`
 
+				const versionSpecs = resolveFieldVersionSpecs(bidxConfig)
 				const rawValues: any[] = Array.isArray(rawValue) ? rawValue : (rawValue instanceof Set ? Array.from(rawValue) : [rawValue])
 				const tokenCandidates: string[] = []
 				const seen = new Set<string>()
 
-				for (const val of rawValues) {
-					const tokens = await CKeyManager.computeMultiBlindIndex(val, keyring, {
-						...normalizeOpts,
-						field: fieldName,
-						type: 'eq'
-					})
+				const appendTokens = (tokens: string[]) => {
 					for (const t of tokens) {
 						if (!seen.has(t)) {
 							seen.add(t)
 							tokenCandidates.push(t)
+						}
+					}
+				}
+
+				for (const val of rawValues) {
+					for (const spec of versionSpecs) {
+						const tokens = await CKeyManager.computeMultiBlindIndex(val, keyring, {
+							...spec.normalizeOpts,
+							field: fieldName,
+							type: 'eq',
+							...(spec.version !== undefined ? { version: spec.version } : {}),
+							...(spec.versionTag !== undefined ? { versionTag: spec.versionTag } : {})
+						})
+						appendTokens(tokens)
+
+						if (spec.allowLegacyUnscoped) {
+							const legacyTokens = await CKeyManager.computeMultiBlindIndex(val, keyring, {
+								...spec.normalizeOpts,
+								...(spec.version !== undefined ? { version: spec.version } : {}),
+								...(spec.versionTag !== undefined ? { versionTag: spec.versionTag } : {})
+							})
+							appendTokens(legacyTokens)
 						}
 					}
 				}
@@ -767,6 +879,7 @@ export async function rewriteEncryptedFilters(
 
 	return {
 		filters: rewritten,
-		totalCandidateTokens: totalCandidatesCount
+		totalCandidateTokens: totalCandidatesCount,
+		tokenSchemeId
 	}
 }

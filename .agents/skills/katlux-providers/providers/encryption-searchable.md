@@ -152,6 +152,43 @@ const rewritten = await rewriteEncryptedFilters(filters, {
 // ]
 ```
 
+### Exact Write-Side Token Recipe (Write↔Query Parity)
+
+Every writer (`CKeyManager.computeWriteBlindIndex`, `CSearchIndex`, `reencryptBatch`/`reencryptDataset`) MUST pass the exact same domain separation, normalization, and version options as `rewriteEncryptedFilters`:
+
+```ts
+import { CKeyManager, extractTrigrams, computeBlindIndexSchemeId } from '@katlux/providers'
+
+const normalizeOpts = { locale: 'tr', asciiFold: false, normalizerId: 'default' } // must match rewriter!
+const versionOpts = { version: 'v2', versionTag: true } // optional: emits `v2:<hex>`
+
+// 1. Exact-match equality token (`_bidx`):
+const emailBidx = await CKeyManager.computeWriteBlindIndex(user.email, blindIndexKeyring, {
+  field: 'email',
+  type: 'eq',
+  ...normalizeOpts,
+  ...versionOpts
+})
+
+// 2. Substring trigram tokens (`_trigrams`):
+const nameTrigrams = await Promise.all(
+  extractTrigrams(user.name, normalizeOpts).map(tri =>
+    CKeyManager.computeWriteBlindIndex(tri, blindIndexKeyring, {
+      field: 'name',
+      type: 'tri',
+      ...normalizeOpts,
+      ...versionOpts
+    })
+  )
+)
+
+// 3. Persist scheme identifier to detect normalization/scope/framing drift:
+const emailScheme = computeBlindIndexSchemeId(normalizeOpts) // e.g. 'lp1|scope=field-type|locale=tr|asciiFold=0|norm=default'
+```
+
+- **`kid` Framing Convention (Unified Across Writers & Rewriter)**: Neither writers (`computeWriteBlindIndex`, `reencryptField`, `CSearchIndex`) nor `rewriteEncryptedFilters` include `kid` in the HMAC input by default, because each `kid` in `IBlindIndexKeyring` already maps to a separate cryptographic HMAC key. Pass `kid` explicitly to `computeBlindIndex` only if multiple logical key IDs intentionally share the same raw HMAC key.
+- **Versioned Tokens & Multi-Version Querying**: Pass `version` + `versionTag` (and `previousVersions: ['v1', 'unversioned']` during rolling migrations) to `rewriteEncryptedFilters` (or `IProviderEncryptionOptions`) so queries match both newly migrated `v2:<hex>` rows and older rows. Pass `expectedTokenScheme` to `rewriteEncryptedFilters` to fail fast with `ERR_BIDX_SCHEME_MISMATCH` if query normalization or scope diverges from persisted tokens.
+
 ### Open-Ended Range & Bucket Negation Behavior
 - **Sound-or-Throw Open-Ended Ranges (`ERR_BUCKET_RANGE_UNBOUNDED`)**:
   - `tier` configs have finite bucket universes and always resolve without `knownBuckets`.
@@ -175,10 +212,14 @@ const rewritten = await rewriteEncryptedFilters(filters, {
 ```sql
 CREATE TABLE users (
     id SERIAL PRIMARY KEY,
-    email_encrypted   JSONB NOT NULL,
-    email_bidx        CHAR(64) NOT NULL,
-    email_trigrams    TEXT[] NOT NULL,
-    status            VARCHAR(50) DEFAULT 'Active'
+    email_encrypted      JSONB NOT NULL,
+    email_bidx           VARCHAR(96) NOT NULL, -- CHAR(64) for unversioned, VARCHAR(96) for tagged e.g. 'v2:<64-hex>'
+    email_bidx_version   VARCHAR(32),          -- optional token version ('v2')
+    email_bidx_scheme    VARCHAR(128),         -- optional scheme id from computeBlindIndexSchemeId()
+    email_trigrams       TEXT[] NOT NULL,
+    email_trigrams_version VARCHAR(32),
+    email_trigrams_scheme  VARCHAR(128),
+    status               VARCHAR(50) DEFAULT 'Active'
 );
 
 -- Fast B-Tree index for exact lookups:
@@ -190,19 +231,57 @@ CREATE INDEX idx_users_email_trigrams ON users USING GIN (email_trigrams);
 
 Exact match query:
 ```sql
-SELECT id, email_encrypted FROM users WHERE email_bidx = ANY($1::char(64)[]);
+SELECT id, email_encrypted FROM users WHERE email_bidx = ANY($1::text[]);
 ```
 
 Substring query:
 ```sql
--- Single active key:
+-- Single active key & version:
 SELECT id, email_encrypted FROM users WHERE email_trigrams @> $1::text[];
 
--- Multi-era keyring (matches the rewritten OR AST across active + search-only kids):
+-- Multi-era keyring / multi-version (matches the rewritten OR AST across active + search-only kids & previousVersions):
 SELECT id, email_encrypted FROM users
 WHERE email_trigrams @> $1::text[]
    OR email_trigrams @> $2::text[];
 ```
+
+### 5.1 Migration Path: Unframed (Pre-DEBT-036), Unscoped & Unversioned Tokens (Lazy Re-Index)
+
+When upgrading existing datasets that contain **pre-DEBT-036 unframed tokens**, **legacy unscoped tokens**, or **unversioned tokens** (or after changing `locale`, `asciiFold`, or `normalizerId`):
+
+1. **Zero-Downtime Query Compatibility During Rollout**:
+   - **Unscoped tokens**: Set `allowLegacyUnscopedTokens: true` on `CSearchIndex` and/or `IEncryptedFilterRewriteOptions` during migration (keep `false` by default in steady state).
+   - **Unversioned / prior-version tokens**: Set `version: 'v2', versionTag: true, previousVersions: ['v1', 'unversioned']` on `rewriteEncryptedFilters` so queries match both migrated (`v2:<hex>`) and legacy (`v1:<hex>` / `<hex>`) rows.
+   - **Pre-DEBT-036 unframed tokens**: Unframed tokens are not query-compatible with length-prefixed (`lp1`) HMAC tokens; re-index them from the AES-GCM ciphertext via `reencryptDataset` (or lazily via `reencryptBatch` on read/login).
+2. **Background or Lazy Re-Index via `reencryptDataset` (No AES Churn Required)**:
+   `reencryptDataset` / `reencryptBatch` automatically detects stale `_version`, missing `versionTag:` prefixes, or drifted `_scheme` values even when `envelope.kid === targetKid` (recomputing only the blind-index columns without re-encrypting AES envelopes):
+
+```ts
+import { reencryptDataset } from '@katlux/providers'
+
+await reencryptDataset({
+  targetKid: 'aes-v2',
+  keyring: { 'aes-v1': aesKeyV1, 'aes-v2': aesKeyV2 },
+  encryptedFields: ['email', 'name'],
+  trigramFields: ['name'],
+  locale: 'tr',
+  // Select only rows with missing/old token versions (or omit to auto-detect any version/scheme drift):
+  staleTokenVersions: ['unversioned', 'v1'],
+  blindIndex: {
+    fields: ['email'],
+    keyring: blindIndexKeyring,
+    version: 'v2',
+    versionTag: true,
+    persistScheme: true // writes `${col}_scheme` using computeBlindIndexSchemeId()
+  },
+  // Opt out of field+type domain separation ONLY if targeting a legacy unscoped schema:
+  // legacyUnscopedTokens: true,
+  fetchBatch: (cursor, limit) => db.fetchStaleUsers(cursor, limit),
+  updateRow: (id, patch, expectedVersion) => db.updateUserCas(id, patch, expectedVersion)
+})
+```
+
+For **lazy on-read migration**, pass `[row]` to `reencryptBatch([row], { ...sameOptions })` when `isFieldBlindIndexStale(row, 'email', opts)` is true (or `row.email_bidx_version !== 'v2'`), persist `result.rows[0].patch`, and then remove `allowLegacyUnscopedTokens` / `previousVersions` once backfill completes.
 
 ---
 

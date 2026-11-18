@@ -286,7 +286,7 @@ export class CSearchIndex {
 				const trigramsSet = new Set<string>()
 				if (Array.isArray(precomputedTri)) {
 					for (const t of precomputedTri) {
-						if (typeof t === 'string' && /^[a-f0-9]{64}$/.test(t)) {
+						if (typeof t === 'string' && /^(?:[A-Za-z0-9._-]+:)?[a-f0-9]{64}$/.test(t)) {
 							trigramsSet.add(t)
 						}
 					}
@@ -294,7 +294,7 @@ export class CSearchIndex {
 
 				let validToken = ''
 				if (typeof precomputedToken === 'string' && precomputedToken) {
-					if (/^[a-f0-9]{64}$/.test(precomputedToken)) {
+					if (/^(?:[A-Za-z0-9._-]+:)?[a-f0-9]{64}$/.test(precomputedToken)) {
 						validToken = precomputedToken
 					} else {
 						console.warn(`[Katlux Providers] CSearchIndex: Ingested precomputed token for field "${field}" does not match valid 64-character lowercase hex format. Skipping.`)

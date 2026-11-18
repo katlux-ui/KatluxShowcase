@@ -21,6 +21,7 @@ import type {
 	TKeyProvider
 } from './types'
 import * as km from './keyManager'
+import type { IBlindIndexSchemeOptions } from './keyManager/keySignatures'
 
 /**
  * Static cryptographic key lifecycle management facade.
@@ -244,5 +245,9 @@ export class CKeyManager {
 
 	static async computeWriteBlindIndex(value: any, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions): Promise<string> {
 		return km.computeWriteBlindIndex(value, keyring, options)
+	}
+
+	static computeBlindIndexSchemeId(options?: IBlindIndexSchemeOptions): string {
+		return km.computeBlindIndexSchemeId(options)
 	}
 }

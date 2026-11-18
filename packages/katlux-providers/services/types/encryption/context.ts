@@ -186,6 +186,16 @@ export interface IProviderEncryptionOptions {
 	asciiFold?: boolean
 	/** Custom normalizer callback for domain- or script-specific character transforms */
 	normalizer?: (value: string) => string
+	/** Stable identifier for a custom normalizer callback (used in scheme versioning) */
+	normalizerId?: string
+	/** Optional schema or token version identifier for blind-index query rewriting */
+	tokenVersion?: string | number
+	/** Optional version tag prefix for blind-index query rewriting */
+	versionTag?: string | boolean
+	/** Historical token versions/configs to also emit when rewriting encrypted filters */
+	previousVersions?: Array<string | number | import('./search').IBlindIndexVersionConfig>
+	/** Expected persisted token scheme identifier; throws ERR_BIDX_SCHEME_MISMATCH on divergence */
+	expectedTokenScheme?: string
 	/**
 	 * Deterministic Shadow-Bucket Range Index configuration across encrypted numeric or date columns.
 	 * Security note: reveals bucket frequency distributions and order relations (not IND-CPA / not zero-leakage).

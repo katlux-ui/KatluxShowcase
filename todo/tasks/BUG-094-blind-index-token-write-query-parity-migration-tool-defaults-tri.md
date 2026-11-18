@@ -1,12 +1,13 @@
 # [BUG-094] Blind-Index Token Write↔Query Parity: Migration Tool Defaults, Trigram `kid` Framing, Versioned Tokens & Token Scheme Versioning
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/reencrypt/reencryptField.ts`, `rewriteEncryptedFilters.ts`, `keyManager/keySignatures.ts`, `CSearchIndex.ts`)
 - **Type**: `Bugfix`
 - **Related Tasks**: TASK-079
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-18
 
 ---
 
@@ -39,11 +40,22 @@ Re-evaluation 2026-11-18 (items 2 & 6 of the Turkish evaluation). Status: PARTIA
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Notes
 
-- [ ] A round-trip test suite proves that tokens written by every supported writer path (`reencryptBatch`/`reencryptDataset` incl. defaults, `CKeyManager.computeWriteBlindIndex` per the documented recipe, `CSearchIndex`) are found by `rewriteEncryptedFilters` for `==`, `in`, `contains`, across single- and multi-kid keyrings.
-- [ ] `reencryptBatch` eq tokens are field+type domain-separated by default (opt-out only via an explicit `legacyUnscopedTokens` flag) and match the rewriter output.
-- [ ] Trigram `kid` framing is identical in rewriter and all writers (either both include `kid` or neither does); decision documented.
-- [ ] Rewriter can query versioned tokens (`version`/`versionTag`) written by the migration tool; a persisted token scheme/version identifier covers normalization options (`locale`, `asciiFold`, normalizer id), scope and framing so a config change is detectable.
-- [ ] Documented migration path for tokens persisted before HMAC length-prefix framing, unscoped tokens and unversioned tokens (lazy re-index via `reencryptDataset`).
-- [ ] `encryption-searchable.md` documents the exact write-side recipe (`{ field, type, kid?, version? }` + normalization) next to the rewriter example.
+Implemented write<->query parity across reencryptBatch/reencryptDataset, CKeyManager.computeWriteBlindIndex, CSearchIndex, and rewriteEncryptedFilters:
+- Defaulted reencryptField eq tokens to `{ field, type: 'eq' }` with explicit `legacyUnscopedTokens` opt-out.
+- Unified trigram `kid` framing by omitting `kid` from HMAC input in `rewriteEncryptedFilters` (matching all writers since each `kid` has its own HMAC key).
+- Added `version`, `versionTag`, `previousVersions`, `allowLegacyUnscopedTokens`, `normalizerId`, `expectedTokenScheme`, and `computeBlindIndexSchemeId` across rewriter, `outboundFilter`, `reencryptField`, and `CSearchIndex`, plus stale-version/scheme re-indexing in `reencryptBatch`/`reencryptDataset` without churning AES envelopes.
+- Documented exact write-side recipe and migration path in `.agents/skills/katlux-providers/providers/encryption-searchable.md`.
+- Verified: `@katlux/providers` suite (107 files, 1185 tests) passed; `npm run typecheck:providers` & `npm run build -w @katlux/providers` succeeded; `npm run ai:check` reported only 2 pre-existing errors in `packages/katlux-toolkit`.
+
+---
+
+## 5. Acceptance Criteria
+
+- [x] A round-trip test suite proves that tokens written by every supported writer path (`reencryptBatch`/`reencryptDataset` incl. defaults, `CKeyManager.computeWriteBlindIndex` per the documented recipe, `CSearchIndex`) are found by `rewriteEncryptedFilters` for `==`, `in`, `contains`, across single- and multi-kid keyrings.
+- [x] `reencryptBatch` eq tokens are field+type domain-separated by default (opt-out only via an explicit `legacyUnscopedTokens` flag) and match the rewriter output.
+- [x] Trigram `kid` framing is identical in rewriter and all writers (either both include `kid` or neither does); decision documented.
+- [x] Rewriter can query versioned tokens (`version`/`versionTag`) written by the migration tool; a persisted token scheme/version identifier covers normalization options (`locale`, `asciiFold`, normalizer id), scope and framing so a config change is detectable.
+- [x] Documented migration path for tokens persisted before HMAC length-prefix framing, unscoped tokens and unversioned tokens (lazy re-index via `reencryptDataset`).
+- [x] `encryption-searchable.md` documents the exact write-side recipe (`{ field, type, kid?, version? }` + normalization) next to the rewriter example.

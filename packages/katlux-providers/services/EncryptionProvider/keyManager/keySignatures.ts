@@ -8,7 +8,41 @@ import type {
 } from '../types'
 import { getSubtleCrypto, textEncoder, canonicalizeJson } from '../cryptoUtils'
 import { fromBase64, toBase64 } from './encodingUtils'
-import { normalizeFilterValue } from '../../utils/normalization'
+import { normalizeFilterValue, type INormalizeOptions } from '../../utils/normalization'
+
+/** Current blind-index HMAC framing protocol identifier (length-prefixed framing). */
+export const BLIND_INDEX_FRAMING_VERSION = 'lp1'
+
+/**
+ * Parameters that determine blind-index token compatibility across writers and queries.
+ */
+export interface IBlindIndexSchemeOptions extends INormalizeOptions {
+	/** Whether tokens omit field+type domain separation (default: false -> 'field-type') */
+	legacyUnscopedTokens?: boolean
+	/** Framing protocol version (default: 'lp1') */
+	framing?: 'lp1' | 'legacy-unframed'
+	/** Whether `kid` is explicitly framed into HMAC input (default: false) */
+	includeKidInHmac?: boolean
+	/** Optional explicit `kid` if passed to `computeBlindIndex` */
+	kid?: string
+}
+
+/**
+ * Computes a canonical, deterministic scheme identifier covering HMAC framing, domain scope,
+ * and normalization configuration (`locale`, `asciiFold`, `normalizerId`).
+ * Persisting this identifier alongside blind-index columns makes normalization or scope drift detectable.
+ */
+export function computeBlindIndexSchemeId(options?: IBlindIndexSchemeOptions): string {
+	const framing = options?.framing ?? BLIND_INDEX_FRAMING_VERSION
+	const scope = options?.legacyUnscopedTokens ? 'unscoped' : 'field-type'
+	const kidScope = (options?.includeKidInHmac || (options?.kid !== undefined && options.kid !== '')) ? '+kid' : ''
+	const locale = options?.locale ? encodeURIComponent(options.locale) : 'default'
+	const asciiFold = options?.asciiFold ? '1' : '0'
+	const norm = options?.normalizerId
+		? encodeURIComponent(options.normalizerId)
+		: (typeof options?.normalizer === 'function' ? 'custom' : 'none')
+	return `${framing}|scope=${scope}${kidScope}|locale=${locale}|asciiFold=${asciiFold}|norm=${norm}`
+}
 
 export const _bidxHmacKeyCache = new Map<string, CryptoKey>()
 
@@ -312,10 +346,14 @@ export async function deriveBlindIndexHmacKey(
  * Enforces cryptographic domain separation and unambiguous length-prefixed framing:
  * `token = HMAC("${bytes(kid)}:${kid}|${bytes(field)}:${field}|${bytes(type)}:${type}|${bytes(val)}:${normalizedValue}", key)`
  *
+ * Convention on `kid`: `IBlindIndexKeyring` writers (`computeWriteBlindIndex`, `reencryptField`, `CSearchIndex`)
+ * and `rewriteEncryptedFilters` intentionally omit `kid` from HMAC input because each `kid` in a keyring already
+ * maps to a distinct HMAC key. Pass `options.kid` explicitly only if multiple logical key IDs share one raw HMAC key.
+ *
  * @param value - The input string, number, or object to compute the blind index for.
  * @param hmacKey - CryptoKey configured for HMAC signing.
- * @param options - Normalization options and optional domain separation context ({ field?: string; type?: 'eq' | 'tri'; kid?: string }).
- * @returns Lowercase hexadecimal HMAC-SHA256 blind index hash.
+ * @param options - Normalization options and optional domain separation context ({ field?: string; type?: 'eq' | 'tri'; kid?: string; version?: string | number; versionTag?: string | boolean }).
+ * @returns Lowercase hexadecimal HMAC-SHA256 blind index hash (or `${tag}:${hex}` when `versionTag` is enabled).
  */
 export async function computeBlindIndex(
 	value: any,
@@ -340,7 +378,9 @@ export async function computeBlindIndex(
 	const rawHex = Array.from(new Uint8Array(signature)).map(b => b.toString(16).padStart(2, '0')).join('')
 
 	if (options?.versionTag) {
-		const tag = typeof options.versionTag === 'string' ? options.versionTag : (options.version ? String(options.version) : 'v1')
+		const tag = typeof options.versionTag === 'string'
+			? options.versionTag
+			: (options.version !== undefined && options.version !== '' ? String(options.version) : 'v1')
 		return `${tag}:${rawHex}`
 	}
 

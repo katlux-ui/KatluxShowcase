@@ -67,8 +67,8 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 			}
 
 			const emailOldEnvelope = await encryptValue('alice@example.com', dataKeyV1, 'v1')
-			const oldToken = await CKeyManager.computeBlindIndex('alice@example.com', hmacV1)
-			const expectedNewToken = await CKeyManager.computeWriteBlindIndex('alice@example.com', blindKeyring)
+			const oldToken = await CKeyManager.computeBlindIndex('alice@example.com', hmacV1, { field: 'email', type: 'eq' })
+			const expectedNewToken = await CKeyManager.computeWriteBlindIndex('alice@example.com', blindKeyring, { field: 'email', type: 'eq' })
 
 			const row = {
 				id: 1,

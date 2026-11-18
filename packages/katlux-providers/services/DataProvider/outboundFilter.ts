@@ -74,6 +74,13 @@ export async function buildEncryptedFilterRewriteOptions(
 	if (enc.locale !== undefined) options.locale = enc.locale
 	if (enc.asciiFold !== undefined) options.asciiFold = enc.asciiFold
 	if (enc.normalizer !== undefined) options.normalizer = enc.normalizer
+	if (enc.normalizerId !== undefined) options.normalizerId = enc.normalizerId
+	if (enc.tokenVersion !== undefined) options.version = enc.tokenVersion
+	if (enc.version !== undefined) options.version = enc.version
+	if (enc.versionTag !== undefined) options.versionTag = enc.versionTag
+	if (enc.previousVersions !== undefined) options.previousVersions = enc.previousVersions
+	if (enc.allowLegacyUnscopedTokens !== undefined) options.allowLegacyUnscopedTokens = enc.allowLegacyUnscopedTokens
+	if (enc.expectedTokenScheme !== undefined) options.expectedTokenScheme = enc.expectedTokenScheme
 	if (enc.maxCandidateTokens !== undefined) options.maxCandidateTokens = enc.maxCandidateTokens
 	if (enc.knownBuckets) options.knownBuckets = enc.knownBuckets
 	if (enc.allowSensitiveBucket !== undefined) options.allowSensitiveBucket = enc.allowSensitiveBucket

@@ -99,27 +99,58 @@ export interface IBlindIndexKeyring {
 }
 
 import type { IDataFilter } from '../../types/filter'
+import type { INormalizeOptions } from '../../utils/normalization'
+
+/**
+ * Historical or alternate version configuration for multi-version blind-index query expansion.
+ */
+export interface IBlindIndexVersionConfig extends INormalizeOptions {
+	/** Schema or token version identifier */
+	version?: string | number
+	/** Optional version tag prefix (false = unprefixed hex, true = `${version}:`, string = `${versionTag}:`) */
+	versionTag?: string | boolean
+	/** Also emit legacy unscoped tokens for this version entry */
+	allowLegacyUnscopedTokens?: boolean
+	/** Alias for allowLegacyUnscopedTokens */
+	legacyUnscopedTokens?: boolean
+}
 
 /**
  * Blind-index field configuration options.
  */
-export interface IBlindIndexFieldConfig {
+export interface IBlindIndexFieldConfig extends INormalizeOptions {
 	/** Custom target persistence column name (defaults to `${fieldName}_bidx`) */
 	column?: string
 	/** Optional custom trigram column name (defaults to `${fieldName}_trigrams`) */
 	trigramColumn?: string
 	/** Blind index keyring */
 	keyring: IBlindIndexKeyring
+	/** Optional schema or token version identifier */
+	version?: string | number
+	/** Optional version tag prefix for matching versioned tokens */
+	versionTag?: string | boolean
+	/** Historical token versions/configs to query alongside the current version */
+	previousVersions?: Array<string | number | IBlindIndexVersionConfig>
+	/** Allow matching legacy unscoped tokens alongside domain-separated tokens during migration */
+	allowLegacyUnscopedTokens?: boolean
 }
 
 /**
  * Trigram substring search field configuration options.
  */
-export interface ITrigramFieldConfig {
+export interface ITrigramFieldConfig extends INormalizeOptions {
 	/** Custom target persistence column name (defaults to `${fieldName}_trigrams`) */
 	column?: string
 	/** Blind index keyring */
 	keyring: IBlindIndexKeyring
+	/** Optional schema or token version identifier */
+	version?: string | number
+	/** Optional version tag prefix for matching versioned tokens */
+	versionTag?: string | boolean
+	/** Historical token versions/configs to query alongside the current version */
+	previousVersions?: Array<string | number | IBlindIndexVersionConfig>
+	/** Allow matching legacy unscoped tokens alongside domain-separated tokens during migration */
+	allowLegacyUnscopedTokens?: boolean
 }
 
 /**
@@ -137,8 +168,6 @@ export interface IRangeBucketFieldConfig {
 	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
 	allowSensitiveBucket?: boolean
 }
-
-import type { INormalizeOptions } from '../../utils/normalization'
 
 /**
  * Options for computing blind index HMAC-SHA256 tokens, supporting normalization and domain separation.
@@ -183,6 +212,16 @@ export interface IEncryptedFilterRewriteOptions extends INormalizeOptions {
 	allowSensitiveBucket?: boolean
 	/** Generic fields map that may contain blindIndex, trigrams, and rangeBuckets */
 	fields?: Record<string, any>
+	/** Optional schema or token version identifier for generated query tokens */
+	version?: string | number
+	/** Optional version tag prefix for generated query tokens (e.g. true -> `${version}:`, or explicit 'v2') */
+	versionTag?: string | boolean
+	/** Historical token versions/configs to expand into query candidates during rolling re-indexing */
+	previousVersions?: Array<string | number | IBlindIndexVersionConfig>
+	/** When true, also emits legacy unscoped equality tokens alongside field+type scoped tokens (default: false) */
+	allowLegacyUnscopedTokens?: boolean
+	/** Expected persisted token scheme identifier (from computeBlindIndexSchemeId); throws ERR_BIDX_SCHEME_MISMATCH if options diverge */
+	expectedTokenScheme?: string
 }
 
 /**
@@ -193,6 +232,8 @@ export interface IRewrittenEncryptedFilters {
 	filters: IDataFilter | IDataFilter[]
 	/** Total candidate tokens generated across all filters */
 	totalCandidateTokens: number
+	/** Deterministic token scheme identifier covering normalization options, scope, and framing */
+	tokenSchemeId?: string
 }
 
 /**
@@ -222,14 +263,21 @@ export interface IReencryptBatchOptions<TRow = any> extends INormalizeOptions {
 		keyring: IBlindIndexKeyring
 		/** Optional mapping from field name to persistence column name (defaults to `${fieldName}_bidx`) */
 		columnMap?: Record<string, string>
-		/** Enable cryptographic domain separation for blind index tokens */
+		/**
+		 * @deprecated Field+type domain separation (`{ field, type: 'eq' }`) is now enabled by default.
+		 * Use `legacyUnscopedTokens: true` to explicitly opt out for legacy unscoped datasets.
+		 */
 		domainSeparation?: boolean
+		/** Opt out of field+type domain separation for legacy unscoped blind-index columns (default: false) */
+		legacyUnscopedTokens?: boolean
 		/** Optional normalization locale */
 		locale?: string
 		/** Optional normalization ASCII folding */
 		asciiFold?: boolean
 		/** Optional custom normalizer */
 		normalizer?: (value: string) => string
+		/** Optional stable identifier for custom normalizer */
+		normalizerId?: string
 		/** Optional schema or token version identifier */
 		version?: string | number
 		/** Optional version tag prefix for regenerated tokens */
@@ -238,13 +286,27 @@ export interface IReencryptBatchOptions<TRow = any> extends INormalizeOptions {
 		versionColumn?: string
 		/** Optional mapping from field name to version column name */
 		versionColumnMap?: Record<string, string>
+		/** Persist token scheme identifier (`computeBlindIndexSchemeId`) into `${col}_scheme` (or `schemeColumn`) */
+		persistScheme?: boolean
+		/** Optional column name for persisted token scheme identifier (defaults to `${bidxCol}_scheme`) */
+		schemeColumn?: string
+		/** Optional mapping from field name to scheme column name */
+		schemeColumnMap?: Record<string, string>
 	}
 	/** Optional normalization options override */
 	normalizeOptions?: INormalizeOptions
+	/** Opt out of field+type domain separation for legacy unscoped blind-index columns (default: false) */
+	legacyUnscopedTokens?: boolean
 	/** Optional schema or token version identifier for regenerated blind index tokens */
 	tokenVersion?: string | number
 	/** Optional version tag prefix for regenerated blind index tokens */
 	versionTag?: string | boolean
+	/** Persist token scheme identifier (`computeBlindIndexSchemeId`) alongside regenerated tokens */
+	persistTokenScheme?: boolean
+	/** Select/re-index rows whose persisted token version matches any value in this list (even if envelope kid === targetKid) */
+	staleTokenVersions?: Array<string | number | null | undefined>
+	/** Re-index stale/missing blind-index tokens even if envelope kid === targetKid (default: true when version/versionTag/persistScheme/staleTokenVersions is set) */
+	reindexStaleTokens?: boolean
 	/** Maximum PBKDF2 iterations allowed during key derivation (default: 1,000,000) */
 	maxAllowedIterations?: number
 	/** Whether to allow insecure KDF (kdf: 'none') under strict mode */
@@ -390,6 +452,10 @@ export interface ISearchIndexOptions extends INormalizeOptions {
 	 * Edge/serverless runtimes such as Cloudflare Workers cap WebCrypto PBKDF2 at 100,000 iterations and require lowering this (e.g., 100_000).
 	 */
 	kdfIterations?: number
+	/** Optional schema or token version identifier */
+	version?: string | number
+	/** Optional version tag prefix for generated blind-index tokens */
+	versionTag?: string | boolean
 }
 
 /**
