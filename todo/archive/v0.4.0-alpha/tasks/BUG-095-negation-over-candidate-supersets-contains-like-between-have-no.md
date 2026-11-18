@@ -1,6 +1,6 @@
 # [BUG-095] Negation Over Candidate Supersets: `contains`/`like`/`between` Have No Inverse (`nor`/`nand` Evaluated Un-negated) & Trigram `nin` Drops Candidates
 
-- **Status**: `[~] IN PROGRESS`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/searchIndex/searchIndexTypes.ts`, `searchIndexEvaluator.ts`, `CSearchIndex.ts`)
