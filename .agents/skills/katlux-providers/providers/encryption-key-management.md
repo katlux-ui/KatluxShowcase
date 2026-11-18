@@ -110,6 +110,9 @@ const authKey = derived.authKey
 const dataKey = derived.encryptionKey
 ```
 
+> [!WARNING]
+> **Edge / Serverless PBKDF2 Ceiling (`100,000` on Cloudflare Workers)**: Both `deriveAuthAndEncryptionKeys` and `deriveBlindIndexHmacKey` default to `310,000` PBKDF2 iterations for browser E2EE. On serverless/edge runtimes such as Cloudflare Workers (`workerd`), WebCrypto `crypto.subtle` caps PBKDF2 at `100,000` iterations and throws `NotSupportedError` above `100,000`. Pass `{ iterations: 100_000 }` / `{ kdfIterations: 100_000 }` when deriving keys on edge servers.
+
 ---
 
 ## 5. Master Passphrase Re-Keying & Keypair Lifecycle (`rekeyUserKeypair`)

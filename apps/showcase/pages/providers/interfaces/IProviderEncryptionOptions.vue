@@ -267,7 +267,11 @@ KTabs
 							td kdfIterations
 							td number
 							td 310,000
-							td Iteration count for PBKDF2 (OWASP recommended minimum).
+							td
+								| Iteration count for PBKDF2 cipher key derivation and #[code CSearchIndex] blind-index HMAC derivation (default: #[code 310,000] per OWASP for browser E2EE).
+								br
+								strong ⚠️ Edge / Serverless Runtime Limit: 
+								| Runtimes such as #[strong Cloudflare Workers] (#[code workerd]) hard-cap WebCrypto PBKDF2 at #[code 100,000] iterations and throw #[code NotSupportedError] on the server unless #[code kdfIterations: 100_000] (or #[code kdf: 'hkdf'] for high-entropy server keys) is set.
 						tr
 							td kdfHash
 							td 'SHA-256' | 'SHA-512'

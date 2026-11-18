@@ -14,6 +14,11 @@ export interface ISearchIndexOptions extends INormalizeOptions {
 	 * Defaults to false for security (prevents cross-field and equality-vs-trigram token collisions).
 	 */
 	allowLegacyUnscopedTokens?: boolean
+	/**
+	 * PBKDF2 iteration count for deriving the blind index HMAC key from string key material (default: 310,000 per OWASP).
+	 * Edge/serverless runtimes such as Cloudflare Workers cap WebCrypto PBKDF2 at 100,000 iterations and require lowering this (e.g., 100_000).
+	 */
+	kdfIterations?: number
 }
 
 export interface ISearchIndexRowEntry {

@@ -172,7 +172,9 @@ export class CSearchIndex {
 
 	private async _getHmacKey(): Promise<CryptoKey> {
 		if (this._hmacKey) return this._hmacKey
-		this._hmacKey = await CKeyManager.deriveBlindIndexHmacKey(this._rawKeyMaterial)
+		this._hmacKey = await CKeyManager.deriveBlindIndexHmacKey(this._rawKeyMaterial, {
+			kdfIterations: this.options?.kdfIterations
+		})
 		return this._hmacKey
 	}
 

@@ -78,7 +78,11 @@ KTabs
 							td
 								code number
 							td 310,000
-							td Number of hash rounds (PBKDF2 only). Aligns with OWASP guidelines.
+							td
+								| Number of hash rounds (PBKDF2 only). Defaults to #[code 310,000] per OWASP guidelines for browser E2EE.
+								br
+								strong ⚠️ Edge / Serverless Runtime Limit: 
+								| Cloudflare Workers (#[code workerd]) caps WebCrypto PBKDF2 at #[code 100,000] iterations and throws #[code NotSupportedError] unless #[code iterations: 100_000] (or #[code kdf: 'hkdf'] for high-entropy keys) is configured when deriving keys on the server.
 						tr
 							td hash
 							td

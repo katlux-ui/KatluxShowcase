@@ -504,6 +504,16 @@
         "description": "Enables deterministic HMAC blind indexing and trigram search sets"
       },
       {
+        "name": "kdf",
+        "type": "'pbkdf2' | 'hkdf' | 'none'",
+        "description": "KDF strategy (default: 'pbkdf2')"
+      },
+      {
+        "name": "kdfIterations",
+        "type": "number",
+        "description": "PBKDF2 iterations (default: 310,000 for browser E2EE; set to 100_000 on Cloudflare Workers / edge runtimes capped at 100,000)"
+      },
+      {
         "name": "decryptedCache",
         "type": "boolean",
         "description": "Enables in-memory decrypted row cache for local filtering without blind index"
@@ -549,6 +559,11 @@
         "name": "kdf",
         "type": "'pbkdf2' | 'hkdf' | 'none'",
         "description": "Key derivation mode"
+      },
+      {
+        "name": "kdfIterations",
+        "type": "number",
+        "description": "PBKDF2 iterations (default: 310,000 for browser E2EE; Cloudflare Workers caps WebCrypto PBKDF2 at 100,000, requiring kdfIterations: 100_000 or kdf: hkdf on the server)"
       }
     ],
     "methods": [
