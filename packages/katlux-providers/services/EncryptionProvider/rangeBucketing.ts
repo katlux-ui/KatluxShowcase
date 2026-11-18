@@ -748,7 +748,7 @@ function isNotEqualOrNotInOp(op: string): boolean {
 /**
  * Checks whether an interval [min, max] satisfies the given query comparison operator and target value.
  */
-function isIntervalMatchingOperator(
+export function isIntervalMatchingOperator(
 	interval: { min: number; max: number },
 	operator: string,
 	targetVal: any,

@@ -1,11 +1,112 @@
 import type { IDataFilter, ISearchIndexEvalContext } from '../../types'
 import { EDataFilterOperator } from '../../types'
-import { applyOperator, normalizeFilter, compareIn } from '../../utils/filterLogic'
+import { isEncryptedPayload, applyOperator, normalizeFilter, compareValues } from '../../utils/filterLogic'
 import {
+	getRangeBucketRange,
+	isIntervalMatchingOperator,
+	isIntervalFullyMatchingOperator,
+	parseDateValue,
+	parseNumericValue
+} from '../rangeBucketing'
+import {
+	SEARCH_FILTER_NOT_OPERATOR,
+	type TSearchFilterNode,
 	normalizeIndexTerm,
 	negateFilterNode,
 	trigramsMatchEntry
 } from './searchIndexTypes'
+
+/**
+ * Tri-state stage-1 evaluation result:
+ * - `true`: definitely matches plaintext predicate
+ * - `false`: definitely does not match plaintext predicate (safe to prune)
+ * - `'maybe'`: candidate superset match; must be kept for stage-2 verification
+ */
+export type TSearchTriState = boolean | 'maybe'
+
+function triNot(value: TSearchTriState): TSearchTriState {
+	if (value === 'maybe') return 'maybe'
+	return !value
+}
+
+function triAnd(evaluators: Array<(row: any) => TSearchTriState>, row: any): TSearchTriState {
+	let hasMaybe = false
+	for (const ev of evaluators) {
+		const res = ev(row)
+		if (res === false) return false
+		if (res === 'maybe') hasMaybe = true
+	}
+	return hasMaybe ? 'maybe' : true
+}
+
+function triOr(evaluators: Array<(row: any) => TSearchTriState>, row: any): TSearchTriState {
+	let hasMaybe = false
+	for (const ev of evaluators) {
+		const res = ev(row)
+		if (res === true) return true
+		if (res === 'maybe') hasMaybe = true
+	}
+	return hasMaybe ? 'maybe' : false
+}
+
+function normalizeOperator(operator: any): any {
+	if (typeof operator !== 'string') return operator
+	const op = operator.toLowerCase().trim()
+	switch (op) {
+		case '===':
+		case 'eq':
+		case EDataFilterOperator.Equal:
+			return EDataFilterOperator.Equal
+		case '!==':
+		case 'ne':
+		case EDataFilterOperator.NotEqual:
+			return EDataFilterOperator.NotEqual
+		case 'gt':
+		case EDataFilterOperator.GreaterThan:
+			return EDataFilterOperator.GreaterThan
+		case 'gte':
+		case EDataFilterOperator.GreaterThanOrEqual:
+			return EDataFilterOperator.GreaterThanOrEqual
+		case 'lt':
+		case EDataFilterOperator.LessThan:
+			return EDataFilterOperator.LessThan
+		case 'lte':
+		case EDataFilterOperator.LessThanOrEqual:
+			return EDataFilterOperator.LessThanOrEqual
+		case 'in':
+		case EDataFilterOperator.In:
+			return EDataFilterOperator.In
+		case 'nin':
+		case 'notin':
+		case EDataFilterOperator.NotIn:
+			return EDataFilterOperator.NotIn
+		case 'contains':
+		case EDataFilterOperator.Contains:
+			return EDataFilterOperator.Contains
+		case 'like':
+		case EDataFilterOperator.Like:
+			return EDataFilterOperator.Like
+		case 'between':
+		case EDataFilterOperator.Between:
+			return EDataFilterOperator.Between
+		case 'and':
+		case EDataFilterOperator.And:
+			return EDataFilterOperator.And
+		case 'or':
+		case EDataFilterOperator.Or:
+			return EDataFilterOperator.Or
+		case 'nand':
+		case EDataFilterOperator.Nand:
+			return EDataFilterOperator.Nand
+		case 'nor':
+		case EDataFilterOperator.Nor:
+			return EDataFilterOperator.Nor
+		case SEARCH_FILTER_NOT_OPERATOR:
+			return SEARCH_FILTER_NOT_OPERATOR
+		default:
+			return operator
+	}
+}
 
 function isRangeOperator(op: any): boolean {
 	return (
@@ -18,11 +119,11 @@ function isRangeOperator(op: any): boolean {
 }
 
 function isNotInOperator(op: any): boolean {
-	return op === EDataFilterOperator.NotIn || op === 'nin' || op === 'notin' || op === 'NotIn'
+	return op === EDataFilterOperator.NotIn
 }
 
 function isContainsLikeOperator(op: any): boolean {
-	return op === EDataFilterOperator.Contains || op === EDataFilterOperator.Like || op === 'contains' || op === 'like'
+	return op === EDataFilterOperator.Contains || op === EDataFilterOperator.Like
 }
 
 function isBlindIndexOperator(op: any): boolean {
@@ -36,6 +137,56 @@ function isBlindIndexOperator(op: any): boolean {
 	)
 }
 
+function isCanonicalNonInvertedBetween(filterValue: any, isDate: boolean, options?: any): boolean {
+	let minVal: any
+	let maxVal: any
+	if (Array.isArray(filterValue)) {
+		;[minVal, maxVal] = filterValue
+	} else if (filterValue && typeof filterValue === 'object') {
+		minVal = filterValue.min ?? filterValue.from ?? filterValue.start
+		maxVal = filterValue.max ?? filterValue.to ?? filterValue.end
+	} else {
+		return false
+	}
+	if (minVal === null || minVal === undefined || maxVal === null || maxVal === undefined) {
+		return false
+	}
+	if (isDate) {
+		const dMin = parseDateValue(minVal)?.getTime()
+		const dMax = parseDateValue(maxVal)?.getTime()
+		return dMin !== undefined && dMax !== undefined && dMin <= dMax
+	}
+	const nMin = parseNumericValue(minVal)
+	const nMax = parseNumericValue(maxVal)
+	if (nMin !== null && nMax !== null) {
+		return nMin <= nMax
+	}
+	return compareValues(minVal, maxVal, options) <= 0
+}
+
+function isNestedFilterWrapper(field: any): boolean {
+	return Boolean(
+		field &&
+		typeof field === 'object' &&
+		!Array.isArray(field) &&
+		(
+			'operator' in field ||
+			'and' in field ||
+			'or' in field ||
+			'nand' in field ||
+			'nor' in field ||
+			'not' in field
+		)
+	)
+}
+
+function extractActiveCompoundChildren(field: any): TSearchFilterNode[] {
+	const raw: any[] = Array.isArray(field)
+		? field
+		: (field && typeof field === 'object' ? Object.values(field) : [])
+	return raw.filter(sf => sf && typeof sf === 'object' && sf.active !== false) as TSearchFilterNode[]
+}
+
 /**
  * Evaluates a single field condition against an indexed row entry (stage-1 async check).
  */
@@ -46,26 +197,33 @@ export async function evaluateSearchField(
 	field: string,
 	filterValue: any
 ): Promise<boolean | null> {
+	const normOp = normalizeOperator(operator)
 	const entry = ctx.getEntry(row, field)
 	if (!entry) return null
 
+	const rawVal = ctx.getRowFieldValue(row, field)
+	const hasPlaintext = rawVal !== undefined && !isEncryptedPayload(rawVal)
+
 	const rangeBuckets = ctx.options.rangeBuckets || (ctx.options as any).shadowBuckets
 	const bucketConfig = rangeBuckets?.[field]
-	if (bucketConfig && isRangeOperator(operator)) {
-		const eligible = ctx.resolveBucketsForRange(operator, filterValue, bucketConfig, ctx.getBucketsForField(field), field)
+	if (bucketConfig && isRangeOperator(normOp)) {
+		if (hasPlaintext) {
+			return applyOperator(normOp, rawVal, filterValue, ctx.options)
+		}
+		const eligible = ctx.resolveBucketsForRange(normOp, filterValue, bucketConfig, ctx.getBucketsForField(field), field)
 		if (entry.bucket !== undefined) return eligible.has(entry.bucket)
 		const precomputed = row[`${field}_bucket`] ?? row[`${field}_bkt`]
 		if (precomputed !== undefined) return eligible.has(String(precomputed))
-		const rawVal = ctx.getRowFieldValue(row, field)
-		if (rawVal !== undefined && !(rawVal && typeof rawVal === 'object' && rawVal.__encrypted === true)) {
-			return applyOperator(operator, rawVal, filterValue, ctx.options)
-		}
 		return true
 	}
 
-	if (operator === EDataFilterOperator.Equal || operator === EDataFilterOperator.NotEqual) {
-		const expectEqual = operator === EDataFilterOperator.Equal
+	if (normOp === EDataFilterOperator.Equal || normOp === EDataFilterOperator.NotEqual) {
+		if (hasPlaintext) {
+			return applyOperator(normOp, rawVal, filterValue, ctx.options)
+		}
+		const expectEqual = normOp === EDataFilterOperator.Equal
 		const queryToken = await ctx.computeToken(filterValue, field)
+		if (!entry.token || !queryToken) return true
 		if (entry.token === queryToken) return expectEqual
 		if (ctx.options.allowLegacyUnscopedTokens) {
 			const legacyToken = await ctx.computeToken(filterValue)
@@ -74,90 +232,138 @@ export async function evaluateSearchField(
 		return !expectEqual
 	}
 
-	if (operator === EDataFilterOperator.In || isNotInOperator(operator)) {
-		const isIn = operator === EDataFilterOperator.In
+	if (normOp === EDataFilterOperator.In || isNotInOperator(normOp)) {
+		if (hasPlaintext) {
+			return applyOperator(normOp, rawVal, filterValue, ctx.options)
+		}
+		const isIn = normOp === EDataFilterOperator.In
 		if (Array.isArray(filterValue) || filterValue instanceof Set) {
+			if (!entry.token) return true
 			const values = Array.isArray(filterValue) ? filterValue : Array.from(filterValue)
 			for (const val of values) {
 				const queryToken = await ctx.computeToken(val, field)
-				if (entry.token === queryToken) return isIn
+				if (queryToken && entry.token === queryToken) return isIn
 				if (ctx.options.allowLegacyUnscopedTokens) {
 					const legacyToken = await ctx.computeToken(val)
-					if (entry.token === legacyToken) return isIn
+					if (legacyToken && entry.token === legacyToken) return isIn
 				}
 			}
-			const rawVal = ctx.getRowFieldValue(row, field)
-			if (rawVal !== undefined && !(rawVal && typeof rawVal === 'object' && rawVal.__encrypted === true)) {
-				const matched = compareIn(rawVal, filterValue, ctx.options)
-				return isIn ? matched : !matched
-			}
 			return !isIn
 		}
 
-		const normQuery = normalizeIndexTerm(filterValue, ctx.options)
-		if (!normQuery) return true
+		if (filterValue === null || filterValue === undefined) {
+			return !isIn
+		}
+		if (filterValue === '') {
+			return isIn
+		}
+		if (typeof filterValue !== 'string') {
+			return true
+		}
 
-		if (normQuery.length < ctx.minSearchLength) {
-			const rawVal = ctx.getRowFieldValue(row, field)
-			if (typeof rawVal === 'string') {
-				const matched = normalizeIndexTerm(rawVal, ctx.options).includes(normQuery)
-				return isIn ? matched : !matched
-			}
+		const normQuery = normalizeIndexTerm(filterValue, ctx.options)
+		if (!normQuery || normQuery.length < ctx.minSearchLength) {
 			return true
 		}
 
 		const queryTrigramTokens = await ctx.computeTrigramTokens(filterValue, field)
 		if (queryTrigramTokens.size === 0) return true
+		if (entry.trigrams.size === 0 && !entry.token && entry.bucket !== undefined) return true
 		const legacyTrigrams = ctx.options.allowLegacyUnscopedTokens
 			? await ctx.computeTrigramTokens(filterValue)
 			: undefined
 		if (!trigramsMatchEntry(entry.trigrams, queryTrigramTokens, legacyTrigrams)) {
 			return !isIn
 		}
-		const rawVal = ctx.getRowFieldValue(row, field)
-		if (typeof rawVal === 'string') {
-			const matched = normalizeIndexTerm(rawVal, ctx.options).includes(normQuery)
-			return isIn ? matched : !matched
-		}
-		return isIn
-	}
-
-	if (isContainsLikeOperator(operator)) {
-		const normQuery = normalizeIndexTerm(filterValue, ctx.options)
-		if (!normQuery) return true
-		if (normQuery.length < ctx.minSearchLength) {
-			const rawVal = ctx.getRowFieldValue(row, field)
-			if (typeof rawVal === 'string') {
-				return normalizeIndexTerm(rawVal, ctx.options).includes(normQuery)
-			}
-			return true
-		}
-
-		const queryTrigramTokens = await ctx.computeTrigramTokens(filterValue, field)
-		if (queryTrigramTokens.size === 0) return true
-		const legacyTrigrams = ctx.options.allowLegacyUnscopedTokens
-			? await ctx.computeTrigramTokens(filterValue)
-			: undefined
-		if (!trigramsMatchEntry(entry.trigrams, queryTrigramTokens, legacyTrigrams)) {
-			return false
-		}
-		const rawVal = ctx.getRowFieldValue(row, field)
-		if (typeof rawVal === 'string') {
-			return normalizeIndexTerm(rawVal, ctx.options).includes(normQuery)
-		}
+		// Trigrams are a candidate superset: undecrypted matches must stay candidates for both `in` and `nin`.
 		return true
 	}
 
+	if (isContainsLikeOperator(normOp)) {
+		if (hasPlaintext) {
+			return applyOperator(normOp, rawVal, filterValue, ctx.options)
+		}
+		if (filterValue === null || filterValue === undefined || filterValue === '') {
+			return true
+		}
+		const normQuery = normalizeIndexTerm(filterValue, ctx.options)
+		if (!normQuery || normQuery.length < ctx.minSearchLength) {
+			return true
+		}
+
+		const queryTrigramTokens = await ctx.computeTrigramTokens(filterValue, field)
+		if (queryTrigramTokens.size === 0) return true
+		if (entry.trigrams.size === 0 && !entry.token && entry.bucket !== undefined) return true
+		const legacyTrigrams = ctx.options.allowLegacyUnscopedTokens
+			? await ctx.computeTrigramTokens(filterValue)
+			: undefined
+		return trigramsMatchEntry(entry.trigrams, queryTrigramTokens, legacyTrigrams)
+	}
+
 	return null
+}
+
+function evaluatePlaintextOrMissing(
+	ctx: ISearchIndexEvalContext,
+	op: any,
+	row: any,
+	key: string,
+	filterValue: any
+): TSearchTriState | undefined {
+	const rawVal = ctx.getRowFieldValue(row, key)
+	if (rawVal !== undefined && !isEncryptedPayload(rawVal)) {
+		return applyOperator(op, rawVal, filterValue, ctx.options)
+	}
+	const entry = ctx.getEntry(row, key)
+	if (!entry && !isEncryptedPayload(rawVal)) {
+		return applyOperator(op, undefined, filterValue, ctx.options)
+	}
+	return undefined
+}
+
+async function buildSingleContainsCheck(
+	ctx: ISearchIndexEvalContext,
+	op: any,
+	key: string,
+	itemValue: any
+): Promise<(row: any) => TSearchTriState> {
+	if (itemValue === null || itemValue === undefined || itemValue === '') {
+		return () => true
+	}
+
+	const normQuery = normalizeIndexTerm(itemValue, ctx.options)
+	if (!normQuery || normQuery.length < ctx.minSearchLength) {
+		return (row: any) => {
+			const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, itemValue)
+			return resolved !== undefined ? resolved : 'maybe'
+		}
+	}
+
+	const queryTrigrams = await ctx.computeTrigramTokens(itemValue, key)
+	const legacyTrigrams = ctx.options.allowLegacyUnscopedTokens
+		? await ctx.computeTrigramTokens(itemValue)
+		: undefined
+
+	return (row: any) => {
+		const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, itemValue)
+		if (resolved !== undefined) return resolved
+
+		const entry = ctx.getEntry(row, key)
+		if (!entry || queryTrigrams.size === 0) return 'maybe'
+		if (entry.trigrams.size === 0 && !entry.token && entry.bucket !== undefined) return 'maybe'
+		if (!trigramsMatchEntry(entry.trigrams, queryTrigrams, legacyTrigrams)) {
+			return false
+		}
+		return 'maybe'
+	}
 }
 
 async function buildBlindIndexCheck(
 	ctx: ISearchIndexEvalContext,
 	op: any,
 	key: string,
-	filterValue: any,
-	fallbackWhenMissingEntry: boolean
-): Promise<(row: any) => boolean> {
+	filterValue: any
+): Promise<(row: any) => TSearchTriState> {
 	if (op === EDataFilterOperator.Equal || op === EDataFilterOperator.NotEqual) {
 		const expectEqual = op === EDataFilterOperator.Equal
 		const queryToken = await ctx.computeToken(filterValue, key)
@@ -166,11 +372,16 @@ async function buildBlindIndexCheck(
 			: undefined
 
 		return (row: any) => {
+			const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
+			if (resolved !== undefined) return resolved
+
 			const entry = ctx.getEntry(row, key)
-			if (!entry) {
-				if (fallbackWhenMissingEntry) {
-					return applyOperator(op, ctx.getRowFieldValue(row, key), filterValue, ctx.options)
-				}
+			if (!entry || !queryToken) {
+				return 'maybe'
+			}
+			if (!entry.token) {
+				// Bucket-only entries have no equality token; empty-string entries with no bucket cannot match a non-empty token.
+				if (entry.bucket !== undefined) return 'maybe'
 				return !expectEqual
 			}
 			const isMatch = entry.token === queryToken || (legacyToken !== undefined && entry.token === legacyToken)
@@ -186,48 +397,45 @@ async function buildBlindIndexCheck(
 			const legacyTokens = ctx.options.allowLegacyUnscopedTokens
 				? await Promise.all(values.map(v => ctx.computeToken(v)))
 				: []
+			const hasEmptyNormalizedTarget = values.some(
+				v => v !== null && v !== undefined && normalizeIndexTerm(v, ctx.options) === ''
+			)
 			const tokenSet = new Set([...tokens, ...legacyTokens].filter(Boolean))
 
 			return (row: any) => {
+				const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
+				if (resolved !== undefined) return resolved
+
 				const entry = ctx.getEntry(row, key)
-				if (entry) {
-					const has = tokenSet.has(entry.token)
-					if (has) return isIn
-					if (!fallbackWhenMissingEntry) {
-						const rawVal = ctx.getRowFieldValue(row, key)
-						if (rawVal !== undefined && !(rawVal && typeof rawVal === 'object' && rawVal.__encrypted === true)) {
-							const matched = compareIn(rawVal, filterValue, ctx.options)
-							return isIn ? matched : !matched
-						}
-					}
+				if (!entry) return 'maybe'
+				if (!entry.token) {
+					if (values.length === 0) return !isIn
+					if (entry.bucket !== undefined || hasEmptyNormalizedTarget) return 'maybe'
 					return !isIn
 				}
-				if (fallbackWhenMissingEntry) {
-					return applyOperator(op, ctx.getRowFieldValue(row, key), filterValue, ctx.options)
-				}
-				const rawVal = ctx.getRowFieldValue(row, key)
-				if (rawVal !== undefined && !(rawVal && typeof rawVal === 'object' && rawVal.__encrypted === true)) {
-					const matched = compareIn(rawVal, filterValue, ctx.options)
-					return isIn ? matched : !matched
-				}
-				return !isIn
+				const has = tokenSet.has(entry.token)
+				return isIn ? has : !has
+			}
+		}
+
+		if (filterValue === null || filterValue === undefined) {
+			return () => !isIn
+		}
+		if (filterValue === '') {
+			return () => isIn
+		}
+		if (typeof filterValue !== 'string') {
+			return (row: any) => {
+				const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
+				return resolved !== undefined ? resolved : 'maybe'
 			}
 		}
 
 		const normQuery = normalizeIndexTerm(filterValue, ctx.options)
-		if (!normQuery) return () => true
-
-		if (normQuery.length < ctx.minSearchLength) {
+		if (!normQuery || normQuery.length < ctx.minSearchLength) {
 			return (row: any) => {
-				if (fallbackWhenMissingEntry && !ctx.getEntry(row, key)) {
-					return applyOperator(op, ctx.getRowFieldValue(row, key), filterValue, ctx.options)
-				}
-				const rawVal = ctx.getRowFieldValue(row, key)
-				if (typeof rawVal === 'string') {
-					const matched = normalizeIndexTerm(rawVal, ctx.options).includes(normQuery)
-					return isIn ? matched : !matched
-				}
-				return true
+				const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
+				return resolved !== undefined ? resolved : 'maybe'
 			}
 		}
 
@@ -237,97 +445,129 @@ async function buildBlindIndexCheck(
 			: undefined
 
 		return (row: any) => {
-			if (!fallbackWhenMissingEntry) {
-				const rawVal = ctx.getRowFieldValue(row, key)
-				if (typeof rawVal === 'string') {
-					const matched = normalizeIndexTerm(rawVal, ctx.options).includes(normQuery)
-					return isIn ? matched : !matched
-				}
-			}
+			const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
+			if (resolved !== undefined) return resolved
+
 			const entry = ctx.getEntry(row, key)
-			if (!entry) {
-				if (fallbackWhenMissingEntry) {
-					return applyOperator(op, ctx.getRowFieldValue(row, key), filterValue, ctx.options)
-				}
-				return !isIn
-			}
+			if (!entry || queryTrigrams.size === 0) return 'maybe'
+			if (entry.trigrams.size === 0 && !entry.token && entry.bucket !== undefined) return 'maybe'
 			if (!trigramsMatchEntry(entry.trigrams, queryTrigrams, legacyTrigrams)) {
 				return !isIn
 			}
-			if (fallbackWhenMissingEntry) {
-				const rawVal = ctx.getRowFieldValue(row, key)
-				if (typeof rawVal === 'string') {
-					const matched = normalizeIndexTerm(rawVal, ctx.options).includes(normQuery)
-					return isIn ? matched : !matched
-				}
-			}
-			return isIn
+			// Trigram match on undecrypted row is a superset; preserve as candidate for both `in` and `nin`.
+			return 'maybe'
 		}
 	}
 
 	// EDataFilterOperator.Contains | EDataFilterOperator.Like
-	const normQuery = normalizeIndexTerm(filterValue, ctx.options)
-	if (!normQuery) return () => true
-
-	if (normQuery.length < ctx.minSearchLength) {
-		return (row: any) => {
-			const rawVal = ctx.getRowFieldValue(row, key)
-			if (typeof rawVal === 'string') {
-				return normalizeIndexTerm(rawVal, ctx.options).includes(normQuery)
-			}
-			return true
-		}
+	if (Array.isArray(filterValue)) {
+		if (filterValue.length === 0) return () => false
+		const itemChecks = await Promise.all(filterValue.map(item => buildSingleContainsCheck(ctx, op, key, item)))
+		return (row: any) => triOr(itemChecks, row)
 	}
 
-	const queryTrigrams = await ctx.computeTrigramTokens(filterValue, key)
-	const legacyTrigrams = ctx.options.allowLegacyUnscopedTokens
-		? await ctx.computeTrigramTokens(filterValue)
-		: undefined
+	return buildSingleContainsCheck(ctx, op, key, filterValue)
+}
+
+function buildRangeBucketCheck(
+	ctx: ISearchIndexEvalContext,
+	op: any,
+	key: string,
+	filterValue: any,
+	bucketConfig: any,
+	tokenFallbackCheck?: (row: any) => TSearchTriState
+): (row: any) => TSearchTriState {
+	const isDate = bucketConfig.type === 'date'
+	const isNegatedDiscrete = op === EDataFilterOperator.NotEqual || op === EDataFilterOperator.NotIn
+	const lookupOp = op === EDataFilterOperator.NotEqual
+		? EDataFilterOperator.Equal
+		: (op === EDataFilterOperator.NotIn ? EDataFilterOperator.In : op)
+	const eligibleBuckets = ctx.resolveBucketsForRange(
+		lookupOp,
+		filterValue,
+		bucketConfig,
+		ctx.getBucketsForField(key),
+		key
+	)
+	const canCertifyFullInterval =
+		!isNegatedDiscrete &&
+		(op !== EDataFilterOperator.Between || isCanonicalNonInvertedBetween(filterValue, isDate, ctx.options))
 
 	return (row: any) => {
-		if (!fallbackWhenMissingEntry) {
-			const rawVal = ctx.getRowFieldValue(row, key)
-			if (typeof rawVal === 'string') {
-				return normalizeIndexTerm(rawVal, ctx.options).includes(normQuery)
-			}
-			const entry = ctx.getEntry(row, key)
-			if (!entry) return false
-			return trigramsMatchEntry(entry.trigrams, queryTrigrams, legacyTrigrams)
+		const rawVal = ctx.getRowFieldValue(row, key)
+		if (rawVal !== undefined && !isEncryptedPayload(rawVal)) {
+			return applyOperator(op, rawVal, filterValue, ctx.options)
 		}
 
 		const entry = ctx.getEntry(row, key)
-		if (entry && !trigramsMatchEntry(entry.trigrams, queryTrigrams, legacyTrigrams)) {
-			return false
+		if (tokenFallbackCheck && entry?.token) {
+			return tokenFallbackCheck(row)
 		}
-		const rawVal = ctx.getRowFieldValue(row, key)
-		if (typeof rawVal === 'string') {
-			return normalizeIndexTerm(rawVal, ctx.options).includes(normQuery)
+
+		const bucketKey = entry?.bucket ?? row[`${key}_bucket`] ?? row[`${key}_bkt`]
+		if (bucketKey === undefined) {
+			if (!entry && !isEncryptedPayload(rawVal)) {
+				return applyOperator(op, undefined, filterValue, ctx.options)
+			}
+			return 'maybe'
 		}
-		return entry ? true : applyOperator(op, ctx.getRowFieldValue(row, key), filterValue, ctx.options)
+
+		const bKey = String(bucketKey)
+		const knownForField = ctx.getBucketsForField(key)
+		const interval = getRangeBucketRange(bKey, bucketConfig)
+		const inEligible =
+			eligibleBuckets.has(bKey) ||
+			(!knownForField.has(bKey) && (interval ? isIntervalMatchingOperator(interval, lookupOp, filterValue, isDate) : true))
+
+		if (isNegatedDiscrete) {
+			return inEligible ? 'maybe' : true
+		}
+		if (!inEligible) return false
+		if (canCertifyFullInterval && interval && isIntervalFullyMatchingOperator(interval, op, filterValue, isDate)) {
+			return true
+		}
+		return 'maybe'
 	}
 }
 
 /**
- * Compiles a pre-tokenized synchronous row evaluator for an active normalized filter AST.
+ * Compiles a pre-tokenized synchronous tri-state row evaluator (`true | false | 'maybe'`)
+ * for an active filter AST.
  */
-export async function compileSearchFilterEvaluator(
+export async function compileTriStateFilterEvaluator(
 	ctx: ISearchIndexEvalContext,
-	filter: IDataFilter
-): Promise<((row: any) => boolean) | null> {
+	filter: TSearchFilterNode
+): Promise<((row: any) => TSearchTriState) | null> {
 	if (!filter || filter.active === false) return null
 
-	const op = filter.operator
+	const op = normalizeOperator(filter.operator)
+
+	if (op === SEARCH_FILTER_NOT_OPERATOR) {
+		const rawInner = filter.field
+		const inner = isNestedFilterWrapper(rawInner)
+			? (normalizeFilter(rawInner) ?? rawInner)
+			: rawInner
+		if (!inner || typeof inner !== 'object') return null
+		const innerEval = await compileTriStateFilterEvaluator(ctx, inner as TSearchFilterNode)
+		if (!innerEval) return null
+		const notEval = (row: any) => triNot(innerEval(row))
+		;(notEval as any).isIndexed = (innerEval as any).isIndexed
+		return notEval
+	}
+
 	const isCompoundAnd = op === EDataFilterOperator.And
 	const isCompoundOr = op === EDataFilterOperator.Or
 	const isCompoundNand = op === EDataFilterOperator.Nand
 	const isCompoundNor = op === EDataFilterOperator.Nor
 
 	if (isCompoundNor || isCompoundNand) {
-		const subFilters: IDataFilter[] = Array.isArray(filter.field)
-			? (filter.field as IDataFilter[])
-			: (typeof filter.field === 'object' && filter.field !== null ? Object.values(filter.field as Record<string, any>) : [])
+		const subFilters = extractActiveCompoundChildren(filter.field)
+		if (subFilters.length === 0) {
+			// Empty And/Or both return true in filterLogic; their negations are false.
+			return () => false
+		}
 
-		return compileSearchFilterEvaluator(ctx, {
+		return compileTriStateFilterEvaluator(ctx, {
 			operator: isCompoundNor ? EDataFilterOperator.And : EDataFilterOperator.Or,
 			field: subFilters.map(sf => negateFilterNode(sf)),
 			active: true
@@ -335,63 +575,52 @@ export async function compileSearchFilterEvaluator(
 	}
 
 	if (isCompoundAnd || isCompoundOr) {
-		const subFilters: IDataFilter[] = Array.isArray(filter.field)
-			? (filter.field as IDataFilter[])
-			: (typeof filter.field === 'object' ? Object.values(filter.field as Record<string, any>) : [])
-
-		const evaluators = await Promise.all(subFilters.map(sf => compileSearchFilterEvaluator(ctx, sf)))
-		const orderedEvaluators = isCompoundAnd
-			? [...evaluators].sort((a, b) => (b && (b as any).isIndexed ? 1 : 0) - (a && (a as any).isIndexed ? 1 : 0))
-			: evaluators
-
-		const compoundEvaluator = (row: any) => {
-			if (isCompoundAnd) {
-				for (const ev of orderedEvaluators) {
-					if (!ev || !ev(row)) return false
-				}
-				return true
-			}
-			for (const ev of orderedEvaluators) {
-				if (ev && ev(row)) return true
-			}
-			return false
+		const subFilters = extractActiveCompoundChildren(filter.field)
+		if (subFilters.length === 0) {
+			return () => true
 		}
 
-		;(compoundEvaluator as any).isIndexed = evaluators.some(ev => ev && (ev as any).isIndexed)
+		const rawEvaluators = await Promise.all(subFilters.map(sf => compileTriStateFilterEvaluator(ctx, sf)))
+		const evaluators = rawEvaluators.map(ev => ev ?? (() => false as TSearchTriState))
+		const orderedEvaluators = isCompoundAnd
+			? [...evaluators].sort((a, b) => ((b as any).isIndexed ? 1 : 0) - ((a as any).isIndexed ? 1 : 0))
+			: evaluators
+
+		const compoundEvaluator = (row: any): TSearchTriState =>
+			isCompoundAnd ? triAnd(orderedEvaluators, row) : triOr(orderedEvaluators, row)
+
+		;(compoundEvaluator as any).isIndexed = evaluators.some(ev => (ev as any).isIndexed)
 		return compoundEvaluator
 	}
 
-	if (filter.field && typeof filter.field === 'object' && ('operator' in filter.field || 'and' in filter.field || 'or' in filter.field)) {
-		const nested = normalizeFilter(filter.field)
-		return nested ? compileSearchFilterEvaluator(ctx, nested) : null
+	if (isNestedFilterWrapper(filter.field)) {
+		const nested = normalizeFilter(filter.field) ?? filter.field
+		return nested ? compileTriStateFilterEvaluator(ctx, nested as TSearchFilterNode) : null
 	}
 
 	const fieldObj = filter.field as Record<string, any>
-	if (!fieldObj || typeof fieldObj !== 'object') return null
+	if (!fieldObj || typeof fieldObj !== 'object' || Array.isArray(fieldObj)) return null
 
-	const checks: Array<{ isIndexed: boolean; fn: (row: any) => boolean }> = []
+	const checks: Array<{ isIndexed: boolean; fn: (row: any) => TSearchTriState }> = []
 	const isWhitelistEmpty = ctx.indexedFields.size === 0
+	const rangeBuckets = ctx.options.rangeBuckets || (ctx.options as any).shadowBuckets
 
 	for (const key of Object.keys(fieldObj)) {
 		const filterValue = fieldObj[key]
-		const rangeBuckets = ctx.options.rangeBuckets || (ctx.options as any).shadowBuckets
 		const bucketConfig = rangeBuckets?.[key]
+		const isDiscreteBucketOp =
+			op === EDataFilterOperator.Equal ||
+			op === EDataFilterOperator.NotEqual ||
+			((op === EDataFilterOperator.In || op === EDataFilterOperator.NotIn) &&
+				(Array.isArray(filterValue) || filterValue instanceof Set))
 
-		if (bucketConfig && (isRangeOperator(op) || op === EDataFilterOperator.Equal || op === EDataFilterOperator.In)) {
-			const eligibleBuckets = ctx.resolveBucketsForRange(op, filterValue, bucketConfig, ctx.getBucketsForField(key))
+		if (bucketConfig && (isRangeOperator(op) || isDiscreteBucketOp)) {
+			const tokenFallback = isDiscreteBucketOp
+				? await buildBlindIndexCheck(ctx, op, key, filterValue)
+				: undefined
 			checks.push({
 				isIndexed: true,
-				fn: (row: any) => {
-					const rawVal = ctx.getRowFieldValue(row, key)
-					if (rawVal !== undefined && !(rawVal && typeof rawVal === 'object' && rawVal.__encrypted === true)) {
-						return applyOperator(op, rawVal, filterValue, ctx.options)
-					}
-					const entry = ctx.getEntry(row, key)
-					if (entry && entry.bucket !== undefined) return eligibleBuckets.has(entry.bucket)
-					const precomputed = row[`${key}_bucket`] ?? row[`${key}_bkt`]
-					if (precomputed !== undefined) return eligibleBuckets.has(String(precomputed))
-					return true
-				}
+				fn: buildRangeBucketCheck(ctx, op, key, filterValue, bucketConfig, tokenFallback)
 			})
 			continue
 		}
@@ -400,12 +629,15 @@ export async function compileSearchFilterEvaluator(
 		if ((isExplicitlyIndexed || isWhitelistEmpty) && isBlindIndexOperator(op)) {
 			checks.push({
 				isIndexed: true,
-				fn: await buildBlindIndexCheck(ctx, op, key, filterValue, isWhitelistEmpty)
+				fn: await buildBlindIndexCheck(ctx, op, key, filterValue)
 			})
 		} else {
 			checks.push({
 				isIndexed: false,
-				fn: (row: any) => applyOperator(op, ctx.getRowFieldValue(row, key), filterValue, ctx.options)
+				fn: (row: any) => {
+					const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
+					return resolved !== undefined ? resolved : 'maybe'
+				}
 			})
 		}
 	}
@@ -413,13 +645,24 @@ export async function compileSearchFilterEvaluator(
 	if (checks.length === 0) return null
 	checks.sort((a, b) => (b.isIndexed ? 1 : 0) - (a.isIndexed ? 1 : 0))
 
-	const leafEvaluator = (row: any) => {
-		for (const chk of checks) {
-			if (!chk.fn(row)) return false
-		}
-		return true
-	}
+	const checkFns = checks.map(c => c.fn)
+	const leafEvaluator = (row: any): TSearchTriState => triAnd(checkFns, row)
 	;(leafEvaluator as any).isIndexed = checks.some(c => c.isIndexed)
 	return leafEvaluator
 }
 
+/**
+ * Compiles a pre-tokenized synchronous row evaluator for an active normalized filter AST.
+ * Converts tri-state candidate evaluation (`true | false | 'maybe'`) to boolean (`!== false`)
+ * so stage-1 filtering never drops potential matches before stage-2 post-decryption verification.
+ */
+export async function compileSearchFilterEvaluator(
+	ctx: ISearchIndexEvalContext,
+	filter: TSearchFilterNode
+): Promise<((row: any) => boolean) | null> {
+	const triEvaluator = await compileTriStateFilterEvaluator(ctx, filter)
+	if (!triEvaluator) return null
+	const evaluator = (row: any) => triEvaluator(row) !== false
+	;(evaluator as any).isIndexed = (triEvaluator as any).isIndexed
+	return evaluator
+}

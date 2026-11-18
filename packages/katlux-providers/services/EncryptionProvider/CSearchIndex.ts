@@ -28,6 +28,12 @@ import {
 export {
 	normalizeIndexTerm,
 	extractTrigrams,
+	SEARCH_FILTER_NOT_OPERATOR,
+	invertFilterOperator,
+	negateFilterNode,
+	type ISearchFilterNotNode,
+	type ISearchFilterCompoundNode,
+	type TSearchFilterNode,
 	type ISearchIndexOptions,
 	type ISearchIndexRowEntry,
 	type ISearchIndexEvalContext

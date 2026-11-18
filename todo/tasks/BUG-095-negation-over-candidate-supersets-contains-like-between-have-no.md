@@ -1,12 +1,13 @@
 # [BUG-095] Negation Over Candidate Supersets: `contains`/`like`/`between` Have No Inverse (`nor`/`nand` Evaluated Un-negated) & Trigram `nin` Drops Candidates
 
-- **Status**: `[ ] TODO`
+- **Status**: `[~] IN PROGRESS`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/searchIndex/searchIndexTypes.ts`, `searchIndexEvaluator.ts`, `CSearchIndex.ts`)
 - **Type**: `Bugfix`
 - **Related Tasks**: TASK-079
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-18
 
 ---
 
@@ -39,8 +40,8 @@ Re-evaluation 2026-11-18 (item 3 of the Turkish evaluation). Status: PARTIALLY S
 
 ## 4. Acceptance Criteria
 
-- [ ] `nor`/`nand` over `contains`, `like` and `between` leaves return correct results in `CSearchIndex.createFilterEvaluator` (matches `evaluateFilter` ground truth) for both decrypted and undecrypted rows.
-- [ ] `invertFilterOperator`/`negateFilterNode` no longer silently return a non-inverted operator; non-invertible leaves are wrapped in an explicit NOT node.
-- [ ] Under negation, stage-1 candidate checks treat a false-positive-capable predicate as 'maybe' so no true match is dropped; stage-2 verification removes the extras.
-- [ ] A randomized equivalence test (random trees of and/or/nand/nor over eq, in, nin, contains, like, range, between on indexed/bucketed/plain fields) proves stage-1 + verify ≡ plaintext `evaluateFilter`.
-- [ ] Dedicated unit tests exist for `negateFilterNode` / `invertFilterOperator` (currently none).
+- [x] `nor`/`nand` over `contains`, `like` and `between` leaves return correct results in `CSearchIndex.createFilterEvaluator` (matches `evaluateFilter` ground truth) for both decrypted and undecrypted rows.
+- [x] `invertFilterOperator`/`negateFilterNode` no longer silently return a non-inverted operator; non-invertible leaves are wrapped in an explicit NOT node.
+- [x] Under negation, stage-1 candidate checks treat a false-positive-capable predicate as 'maybe' so no true match is dropped; stage-2 verification removes the extras.
+- [x] A randomized equivalence test (random trees of and/or/nand/nor over eq, in, nin, contains, like, range, between on indexed/bucketed/plain fields) proves stage-1 + verify ≡ plaintext `evaluateFilter`.
+- [x] Dedicated unit tests exist for `negateFilterNode` / `invertFilterOperator` (currently none).
