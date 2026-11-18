@@ -109,7 +109,7 @@ describe('Searchable Encryption Domain Separation, Ingest Validation, Sorting Gu
 					key: 'test-encryption-key-phrase',
 					fields: ['salary'],
 					rangeBuckets: {
-						salary: { type: 'stepped', step: 10000 }
+						salary: { type: 'stepped', step: 10000, allowSensitiveBucket: true }
 					}
 				} as any
 			})

@@ -58,12 +58,6 @@ export async function rewriteEncryptedFilters(
 		...(options.rangeBucketFields ?? {}),
 		...(options.rangeBuckets ?? {})
 	}
-	for (const [fieldName, rawEntry] of Object.entries(rangeBucketFields)) {
-		if (!rawEntry) continue
-		const cfg: TRangeBucketConfig =
-			'config' in rawEntry ? (rawEntry as IRangeBucketFieldConfig).config : (rawEntry as TRangeBucketConfig)
-		validateRangeBucketConfig(cfg, fieldName)
-	}
 
 	const rawFields = (options as any).fields
 	if (rawFields && typeof rawFields === 'object') {
@@ -79,6 +73,19 @@ export async function rewriteEncryptedFilters(
 				rangeBucketFields[key] = val.rangeBucket || val.rangeBuckets
 			}
 		}
+	}
+
+	for (const [fieldName, rawEntry] of Object.entries(rangeBucketFields)) {
+		if (!rawEntry) continue
+		const isFieldCfg = typeof rawEntry === 'object' && 'config' in rawEntry
+		const cfg: TRangeBucketConfig = isFieldCfg
+			? (rawEntry as IRangeBucketFieldConfig).config
+			: (rawEntry as TRangeBucketConfig)
+		const allowSensitiveBucket = Boolean(
+			options.allowSensitiveBucket ||
+			(isFieldCfg && (rawEntry as IRangeBucketFieldConfig).allowSensitiveBucket)
+		)
+		validateRangeBucketConfig(cfg, fieldName, { allowSensitiveBucket })
 	}
 
 	const normalizeOpts: INormalizeOptions | undefined = options.normalizeOptions ?? (
@@ -124,29 +131,44 @@ export async function rewriteEncryptedFilters(
 			}
 		}
 
+		const normOp = typeof op === 'string' ? op.toLowerCase().trim() : op
+		const isBucketOnly = hasRangeBucket && !hasBlindIndex && !hasTrigrams
+
 		const isRangeOp =
 			op === EDataFilterOperator.GreaterThan ||
 			op === EDataFilterOperator.GreaterThanOrEqual ||
 			op === EDataFilterOperator.LessThan ||
 			op === EDataFilterOperator.LessThanOrEqual ||
-			op === EDataFilterOperator.Between
+			op === EDataFilterOperator.Between ||
+			normOp === 'gt' ||
+			normOp === 'gte' ||
+			normOp === 'lt' ||
+			normOp === 'lte' ||
+			normOp === 'between'
 
 		const isScalarInOrNotIn =
-			(op === EDataFilterOperator.In || op === EDataFilterOperator.NotIn) &&
+			!isBucketOnly &&
+			(op === EDataFilterOperator.In || op === EDataFilterOperator.NotIn || normOp === 'in' || normOp === 'nin' || normOp === 'notin') &&
 			!(Array.isArray(rawValue) || rawValue instanceof Set)
 
 		const isSubstringOp =
 			op === EDataFilterOperator.Contains ||
 			op === EDataFilterOperator.Like ||
+			normOp === 'contains' ||
+			normOp === 'like' ||
 			isScalarInOrNotIn
 
 		const isEquality =
 			op === EDataFilterOperator.Equal ||
-			(op === EDataFilterOperator.In && !isScalarInOrNotIn)
+			normOp === 'eq' ||
+			normOp === '===' ||
+			((op === EDataFilterOperator.In || normOp === 'in') && !isScalarInOrNotIn)
 
 		const isNegation =
 			op === EDataFilterOperator.NotEqual ||
-			(op === EDataFilterOperator.NotIn && !isScalarInOrNotIn)
+			normOp === 'ne' ||
+			normOp === '!==' ||
+			((op === EDataFilterOperator.NotIn || normOp === 'nin' || normOp === 'notin') && !isScalarInOrNotIn)
 
 		// ── 1. Range Operators (<, <=, >, >=, between) ──────────────────────────
 		if (isRangeOp) {
@@ -224,6 +246,8 @@ export async function rewriteEncryptedFilters(
 
 			const trigrams = extractTrigrams(queryStr, normalizeOpts)
 
+			CKeyManager.validateBlindIndexKeyring(keyring)
+
 			// Multi-key keyring: group candidate tokens by Key ID to avoid invalid multi-key array containment
 			const searchKids = [
 				keyring.activeKid,
@@ -235,7 +259,11 @@ export async function rewriteEncryptedFilters(
 
 			for (const kid of searchKids) {
 				const keyObj = keyring.keys[kid]?.key
-				if (!keyObj) continue
+				if (!keyObj) {
+					throw new Error(
+						`[rewriteEncryptedFilters] ERR_BIDX_KEYRING_INVALID: Missing HMAC key for kid "${kid}" in trigram keyring on field "${fieldName}".`
+					)
+				}
 				const tokensForKid: string[] = []
 				const seen = new Set<string>()
 
@@ -252,6 +280,12 @@ export async function rewriteEncryptedFilters(
 					}
 				}
 
+				if (tokensForKid.length === 0) {
+					throw new Error(
+						`[rewriteEncryptedFilters] ERR_BIDX_KEYRING_INVALID: Failed to compute trigram tokens for kid "${kid}" on field "${fieldName}".`
+					)
+				}
+
 				kidTokensMap.set(kid, tokensForKid)
 				kidTokensTotal += tokensForKid.length
 			}
@@ -266,7 +300,12 @@ export async function rewriteEncryptedFilters(
 			const outSubOp = op === EDataFilterOperator.NotIn ? EDataFilterOperator.NotIn : EDataFilterOperator.Contains
 
 			if (searchKids.length <= 1) {
-				const singleTokens = kidTokensMap.get(keyring.activeKid) ?? []
+				const singleTokens = kidTokensMap.get(keyring.activeKid)
+				if (!singleTokens || singleTokens.length === 0) {
+					throw new Error(
+						`[rewriteEncryptedFilters] ERR_BIDX_KEYRING_INVALID: Missing trigram tokens for activeKid "${keyring.activeKid}" on field "${fieldName}".`
+					)
+				}
 				if (isDirectDescriptor) {
 					return {
 						field: targetColumn,
@@ -286,7 +325,12 @@ export async function rewriteEncryptedFilters(
 
 			// For multi-key keyrings, structure as OR across keys so @> applies per key
 			const orBranches = searchKids.map(kid => {
-				const tokens = kidTokensMap.get(kid) ?? []
+				const tokens = kidTokensMap.get(kid)
+				if (!tokens || tokens.length === 0) {
+					throw new Error(
+						`[rewriteEncryptedFilters] ERR_BIDX_KEYRING_INVALID: Missing trigram tokens for kid "${kid}" on field "${fieldName}".`
+					)
+				}
 				if (isDirectDescriptor) {
 					return {
 						field: targetColumn,
@@ -378,7 +422,24 @@ export async function rewriteEncryptedFilters(
 					: (bucketConfigEntry as TRangeBucketConfig)
 
 				const knownBuckets = options.knownBuckets?.[fieldName]
-				const candidateBuckets = Array.from(resolveBucketsForRangeUnchecked(op, rawValue, bucketConfig, knownBuckets))
+				let candidateBuckets: string[]
+				try {
+					candidateBuckets = Array.from(resolveBucketsForRangeUnchecked(op, rawValue, bucketConfig, knownBuckets))
+				} catch (err: any) {
+					if (
+						isNegation &&
+						typeof err?.message === 'string' &&
+						err.message.includes('ERR_BUCKET_RANGE_UNBOUNDED')
+					) {
+						// Coarse bucket negation on an unbounded domain without knownBuckets matches all rows as Stage-1 candidates
+						return {
+							operator: EDataFilterOperator.And,
+							field: [],
+							active: active !== false
+						}
+					}
+					throw err
+				}
 
 				totalCandidatesCount += candidateBuckets.length
 				if (totalCandidatesCount > maxCandidateTokens) {

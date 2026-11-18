@@ -235,7 +235,7 @@ describe('DEBT-036: Crypto & Search Hardening (PBKDF2, AAD, HMAC Framing, Normal
 		it('sorts pre-encrypted shadow-bucketed rows mathematically in sortData, CFlatClientDataProvider, and CTreeClientDataProvider', async () => {
 			const dataKey = CKeyManager.randomBytes(32)
 			const cipher = new CWebCryptoEncryptionProvider(dataKey)
-			const config = { type: 'stepped' as const, step: 25000 }
+			const config = { type: 'stepped' as const, step: 25000, allowSensitiveBucket: true }
 
 			// Plain sortData usage on bucket values
 			const bucketRows = [

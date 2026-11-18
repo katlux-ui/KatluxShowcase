@@ -513,7 +513,7 @@ describe('CSearchIndex Unit Tests (Blind Index & Bloom Trigram Search)', () => {
 		it('requiresPostVerification returns true for substring, short query, and range bucket queries', () => {
 			const index = new CSearchIndex(hmacSecret, ['name', 'salary'], {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, min: 0 }
+					salary: { type: 'stepped', step: 25000, min: 0, allowSensitiveBucket: true }
 				}
 			})
 

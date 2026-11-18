@@ -27,6 +27,8 @@ export interface IDateRangeBucketConfig {
 	maxDate?: Date | string | number
 	/** Explicitly suppress narrow-granularity warnings on sensitive date fields */
 	allowNarrowGranularity?: boolean
+	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
+	allowSensitiveBucket?: boolean
 }
 
 /**
@@ -54,6 +56,8 @@ export interface ISteppedRangeBucketConfig {
 	minBucketWidth?: number
 	/** Explicit opt-in to allow steps below `minStep` (emits a configuration warning; `step <= 0` still rejected) */
 	allowNarrowStep?: boolean
+	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
+	allowSensitiveBucket?: boolean
 }
 
 /**
@@ -74,6 +78,8 @@ export interface ITierRangeBucketConfig {
 	minBucketWidth?: number
 	/** Explicit opt-in to allow threshold gaps below `minStep` (emits a configuration warning) */
 	allowNarrowStep?: boolean
+	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
+	allowSensitiveBucket?: boolean
 }
 
 /**
@@ -128,6 +134,8 @@ export interface IRangeBucketFieldConfig {
 	column?: string
 	/** Range bucketing configuration ('date', 'stepped', or 'tier') */
 	config: TRangeBucketConfig
+	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
+	allowSensitiveBucket?: boolean
 }
 
 import type { INormalizeOptions } from '../../utils/normalization'
@@ -171,6 +179,8 @@ export interface IEncryptedFilterRewriteOptions extends INormalizeOptions {
 	maxCandidateTokens?: number
 	/** Optional normalization options override */
 	normalizeOptions?: INormalizeOptions
+	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
+	allowSensitiveBucket?: boolean
 	/** Generic fields map that may contain blindIndex, trigrams, and rangeBuckets */
 	fields?: Record<string, any>
 }
@@ -358,4 +368,56 @@ export interface IMigrationSummary {
 	failedRowIds?: any[]
 	/** Whether the migration was cancelled/aborted via AbortSignal */
 	aborted?: boolean
+}
+
+/**
+ * Configuration options for CSearchIndex.
+ */
+export interface ISearchIndexOptions extends INormalizeOptions {
+	minSearchLength?: number
+	rangeBuckets?: Record<string, TRangeBucketConfig>
+	shadowBuckets?: Record<string, TRangeBucketConfig>
+	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
+	allowSensitiveBucket?: boolean
+	idKey?: string
+	/**
+	 * Whether to allow matching against unscoped legacy blind index tokens (without field domain separation).
+	 * Defaults to false for security (prevents cross-field and equality-vs-trigram token collisions).
+	 */
+	allowLegacyUnscopedTokens?: boolean
+	/**
+	 * PBKDF2 iteration count for deriving the blind index HMAC key from string key material (default: 310,000 per OWASP).
+	 * Edge/serverless runtimes such as Cloudflare Workers cap WebCrypto PBKDF2 at 100,000 iterations and require lowering this (e.g., 100_000).
+	 */
+	kdfIterations?: number
+}
+
+/**
+ * Per-field search index entry stored for an indexed row.
+ */
+export interface ISearchIndexRowEntry {
+	token: string
+	trigrams: Set<string>
+	bucket?: string
+}
+
+/**
+ * Evaluation context passed by CSearchIndex to searchIndexEvaluator helpers.
+ */
+export interface ISearchIndexEvalContext {
+	options: ISearchIndexOptions
+	minSearchLength: number
+	indexedFields: Set<string>
+	getEntry: (row: any, field: string) => ISearchIndexRowEntry | undefined
+	getRowFieldValue: (row: any, key: string) => any
+	computeToken: (term: any, fieldOrOptions?: string | IBlindIndexOptions) => Promise<string>
+	computeTrigramTokens: (term: any, fieldOrOptions?: string | IBlindIndexOptions) => Promise<Set<string>>
+	resolveBucketsForRange: (
+		operator: string,
+		targetValue: any,
+		fieldOrConfig: string | TRangeBucketConfig,
+		knownBuckets?: Iterable<string>,
+		fieldName?: string
+	) => Set<string>
+	getBucketsForField: (field: string) => Set<string>
 }

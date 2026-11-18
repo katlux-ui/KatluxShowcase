@@ -1,4 +1,10 @@
-import type { IDataFilter, TKeyProvider } from '../types'
+import type {
+	IDataFilter,
+	TKeyProvider,
+	ISearchIndexOptions,
+	ISearchIndexRowEntry,
+	ISearchIndexEvalContext
+} from '../types'
 import type { IBlindIndexOptions, TRangeBucketConfig } from './types'
 import { CKeyManager } from './CKeyManager'
 import { normalizeFilter, evaluateFilter } from '../utils/filterLogic'
@@ -12,21 +18,19 @@ import {
 import {
 	normalizeIndexTerm,
 	extractTrigrams,
-	filterRequiresPostVerification,
-	type ISearchIndexOptions,
-	type ISearchIndexRowEntry
+	filterRequiresPostVerification
 } from './searchIndex/searchIndexTypes'
 import {
 	compileSearchFilterEvaluator,
-	evaluateSearchField,
-	type ISearchIndexEvalContext
+	evaluateSearchField
 } from './searchIndex/searchIndexEvaluator'
 
 export {
 	normalizeIndexTerm,
 	extractTrigrams,
 	type ISearchIndexOptions,
-	type ISearchIndexRowEntry
+	type ISearchIndexRowEntry,
+	type ISearchIndexEvalContext
 } from './searchIndex/searchIndexTypes'
 
 /**
@@ -58,7 +62,7 @@ export class CSearchIndex {
 			options?.rangeBuckets || options?.shadowBuckets
 		if (rangeBuckets) {
 			for (const [f, cfg] of Object.entries(rangeBuckets)) {
-				validateRangeBucketConfig(cfg, f)
+				validateRangeBucketConfig(cfg, f, { allowSensitiveBucket: options?.allowSensitiveBucket })
 				this._indexedFields.add(f)
 			}
 		}
@@ -108,27 +112,37 @@ export class CSearchIndex {
 		this.options.rangeBuckets = rangeBuckets
 		if (rangeBuckets) {
 			for (const [f, cfg] of Object.entries(rangeBuckets)) {
-				validateRangeBucketConfig(cfg, f)
+				validateRangeBucketConfig(cfg, f, { allowSensitiveBucket: this.options?.allowSensitiveBucket })
 				this._indexedFields.add(f)
 			}
 		}
 	}
 
-	computeRangeBucket(val: any, fieldOrConfig: string | TRangeBucketConfig): string | undefined {
+	computeRangeBucket(
+		val: any,
+		fieldOrConfig: string | TRangeBucketConfig,
+		fieldName?: string,
+		options?: { allowSensitiveBucket?: boolean }
+	): string | undefined {
 		if (typeof fieldOrConfig === 'string') {
 			const config = this.options.rangeBuckets?.[fieldOrConfig] || (this.options as any)?.shadowBuckets?.[fieldOrConfig]
 			if (!config) return undefined
 			return computeRangeBucketUnchecked(val, config)
 		}
 		if (!fieldOrConfig) return undefined
-		return computeRangeBucket(val, fieldOrConfig)
+		return computeRangeBucket(val, fieldOrConfig, fieldName, {
+			allowSensitiveBucket: this.options?.allowSensitiveBucket,
+			...options
+		})
 	}
 
 	resolveBucketsForRange(
 		operator: string,
 		targetValue: any,
 		fieldOrConfig: string | TRangeBucketConfig,
-		knownBuckets?: Iterable<string>
+		knownBuckets?: Iterable<string>,
+		fieldName?: string,
+		options?: { allowSensitiveBucket?: boolean }
 	): Set<string> {
 		if (typeof fieldOrConfig === 'string') {
 			const config = this.options.rangeBuckets?.[fieldOrConfig] || (this.options as any)?.shadowBuckets?.[fieldOrConfig]
@@ -137,7 +151,10 @@ export class CSearchIndex {
 			return resolveBucketsForRangeUnchecked(operator, targetValue, config, known)
 		}
 		if (!fieldOrConfig) return new Set()
-		return resolveBucketsForRange(operator, targetValue, fieldOrConfig, knownBuckets)
+		return resolveBucketsForRange(operator, targetValue, fieldOrConfig, knownBuckets, fieldName, {
+			allowSensitiveBucket: this.options?.allowSensitiveBucket,
+			...options
+		})
 	}
 
 	getCandidateRowsForBuckets(field: string, bucketKeys: Iterable<string>): Set<any> {
@@ -385,7 +402,7 @@ export class CSearchIndex {
 			getRowFieldValue: (row, key) => this._getRowFieldValue(row, key),
 			computeToken: (term, fieldOrOpts) => this.computeToken(term, fieldOrOpts),
 			computeTrigramTokens: (term, fieldOrOpts) => this.computeTrigramTokens(term, fieldOrOpts),
-			resolveBucketsForRange: (op, val, fieldOrCfg, known) => this.resolveBucketsForRange(op, val, fieldOrCfg, known),
+			resolveBucketsForRange: (op, val, fieldOrCfg, known, fieldName) => this.resolveBucketsForRange(op, val, fieldOrCfg, known, fieldName),
 			getBucketsForField: (field) => this.getBucketsForField(field)
 		}
 	}

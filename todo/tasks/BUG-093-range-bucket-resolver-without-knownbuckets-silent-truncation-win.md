@@ -1,6 +1,6 @@
 # [BUG-093] Range Bucket Resolver Soundness, Sensitive-Field Leakage Policy, Trigram Keyring Guard & Searchable Encryption Docs Sync
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/rangeBucketing.ts`, `rewriteEncryptedFilters.ts`, `packages/katlux-providers/services/types/encryption/search.ts`, `.agents/skills/katlux-providers/providers/encryption-searchable.md`, `encryption-threat-model.md`)
@@ -41,10 +41,16 @@ Re-evaluation 2026-11-18 (items 1 & 8 of the Turkish evaluation). Status: PARTIA
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Notes
 
-- [ ] Open-ended range queries on stepped/date buckets either return a complete candidate set or throw a typed, documented error; no hidden 50-step / 5-year / 60-bucket truncation remains.
-- [ ] `!=` and `nin` (scalar and array) on bucket-only stepped, tier and date fields resolve to all buckets (or no server predicate) with and without `knownBuckets`.
-- [ ] `rewriteEncryptedFilters` never produces `IN []` on a bucket column for satisfiable filters (invariant test).
-- [ ] Regression tests cover every case listed in the problem statement and pass in `npm run ai:test`.
-- [ ] `encryption-searchable.md` example output and requirements for open-ended ranges match actual behavior.
+Implemented sound-or-throw range bucket resolution (`ERR_BUCKET_RANGE_UNBOUNDED`), `!=`/`nin` bucket-only handling without `IN []`, `ERR_BIDX_KEYRING_INVALID` guard in `rewriteEncryptedFilters` trigrams, `RANGE_BUCKET_POLICY` (`ERR_RANGE_BUCKET_SENSITIVE_FIELD` + per-class floors across all entry points), and synced `encryption-searchable.md` / `encryption-threat-model.md`. Verified `packages/katlux-providers/` (106 files, 1179 tests passing). `npm run ai:check` passed on root, `@katlux/providers`, and `@katlux/mcp-*`, with 2 pre-existing unrelated errors in `@katlux/showcase` (`KGantt.logic.spec.ts`, `useKatluxForm.spec.ts`).
+
+---
+
+## 5. Acceptance Criteria
+
+- [x] Open-ended range queries on stepped/date buckets either return a complete candidate set or throw a typed, documented error; no hidden 50-step / 5-year / 60-bucket truncation remains.
+- [x] `!=` and `nin` (scalar and array) on bucket-only stepped, tier and date fields resolve to all buckets (or no server predicate) with and without `knownBuckets`.
+- [x] `rewriteEncryptedFilters` never produces `IN []` on a bucket column for satisfiable filters (invariant test).
+- [x] Regression tests cover every case listed in the problem statement and pass in `npm run ai:test`.
+- [x] `encryption-searchable.md` example output and requirements for open-ended ranges match actual behavior.

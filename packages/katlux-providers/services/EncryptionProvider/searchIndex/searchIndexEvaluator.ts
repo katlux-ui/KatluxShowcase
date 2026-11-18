@@ -1,31 +1,11 @@
-import type { IDataFilter } from '../../types'
-import type { IBlindIndexOptions, TRangeBucketConfig } from '../types'
+import type { IDataFilter, ISearchIndexEvalContext } from '../../types'
 import { EDataFilterOperator } from '../../types'
 import { applyOperator, normalizeFilter, compareIn } from '../../utils/filterLogic'
 import {
 	normalizeIndexTerm,
 	negateFilterNode,
-	trigramsMatchEntry,
-	type ISearchIndexOptions,
-	type ISearchIndexRowEntry
+	trigramsMatchEntry
 } from './searchIndexTypes'
-
-export interface ISearchIndexEvalContext {
-	options: ISearchIndexOptions
-	minSearchLength: number
-	indexedFields: Set<string>
-	getEntry: (row: any, field: string) => ISearchIndexRowEntry | undefined
-	getRowFieldValue: (row: any, key: string) => any
-	computeToken: (term: any, fieldOrOptions?: string | IBlindIndexOptions) => Promise<string>
-	computeTrigramTokens: (term: any, fieldOrOptions?: string | IBlindIndexOptions) => Promise<Set<string>>
-	resolveBucketsForRange: (
-		operator: string,
-		targetValue: any,
-		fieldOrConfig: string | TRangeBucketConfig,
-		knownBuckets?: Iterable<string>
-	) => Set<string>
-	getBucketsForField: (field: string) => Set<string>
-}
 
 function isRangeOperator(op: any): boolean {
 	return (
@@ -72,7 +52,7 @@ export async function evaluateSearchField(
 	const rangeBuckets = ctx.options.rangeBuckets || (ctx.options as any).shadowBuckets
 	const bucketConfig = rangeBuckets?.[field]
 	if (bucketConfig && isRangeOperator(operator)) {
-		const eligible = ctx.resolveBucketsForRange(operator, filterValue, bucketConfig)
+		const eligible = ctx.resolveBucketsForRange(operator, filterValue, bucketConfig, ctx.getBucketsForField(field), field)
 		if (entry.bucket !== undefined) return eligible.has(entry.bucket)
 		const precomputed = row[`${field}_bucket`] ?? row[`${field}_bkt`]
 		if (precomputed !== undefined) return eligible.has(String(precomputed))

@@ -194,6 +194,8 @@ export interface IProviderEncryptionOptions {
 	rangeBuckets?: Record<string, TRangeBucketConfig>
 	/** Alias for rangeBuckets */
 	shadowBuckets?: Record<string, TRangeBucketConfig>
+	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
+	allowSensitiveBucket?: boolean
 	/**
 	 * Set to true if API endpoints or data sources return pre-encrypted ciphertext envelopes.
 	 * When true, DataProviders decrypt search fields during ingest to populate CSearchIndex.

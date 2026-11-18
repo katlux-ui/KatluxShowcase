@@ -76,6 +76,7 @@ export async function buildEncryptedFilterRewriteOptions(
 	if (enc.normalizer !== undefined) options.normalizer = enc.normalizer
 	if (enc.maxCandidateTokens !== undefined) options.maxCandidateTokens = enc.maxCandidateTokens
 	if (enc.knownBuckets) options.knownBuckets = enc.knownBuckets
+	if (enc.allowSensitiveBucket !== undefined) options.allowSensitiveBucket = enc.allowSensitiveBucket
 
 	const rangeBuckets = enc.rangeBuckets || enc.shadowBuckets
 	if (rangeBuckets && typeof rangeBuckets === 'object') {

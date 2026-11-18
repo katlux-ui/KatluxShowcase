@@ -204,7 +204,8 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 						locale: this.encryption.locale,
 						asciiFold: this.encryption.asciiFold,
 						normalizer: this.encryption.normalizer,
-						kdfIterations: this.encryption.kdfIterations
+						kdfIterations: this.encryption.kdfIterations,
+						allowSensitiveBucket: this.encryption.allowSensitiveBucket
 					}
 				)
 				this._searchIndex.setDecryptedRowResolver((row) => this.getDecryptedRow(row))

@@ -1,31 +1,9 @@
-import type { IDataFilter } from '../../types'
-import type { TRangeBucketConfig } from '../types'
+import type { IDataFilter, ISearchIndexOptions, ISearchIndexRowEntry, ISearchIndexEvalContext } from '../../types'
 import { EDataFilterOperator } from '../../types'
 import { normalizeFilter } from '../../utils/filterLogic'
 import { normalizeFilterValue, type INormalizeOptions } from '../../utils/normalization'
 
-export interface ISearchIndexOptions extends INormalizeOptions {
-	minSearchLength?: number
-	rangeBuckets?: Record<string, TRangeBucketConfig>
-	shadowBuckets?: Record<string, TRangeBucketConfig>
-	idKey?: string
-	/**
-	 * Whether to allow matching against unscoped legacy blind index tokens (without field domain separation).
-	 * Defaults to false for security (prevents cross-field and equality-vs-trigram token collisions).
-	 */
-	allowLegacyUnscopedTokens?: boolean
-	/**
-	 * PBKDF2 iteration count for deriving the blind index HMAC key from string key material (default: 310,000 per OWASP).
-	 * Edge/serverless runtimes such as Cloudflare Workers cap WebCrypto PBKDF2 at 100,000 iterations and require lowering this (e.g., 100_000).
-	 */
-	kdfIterations?: number
-}
-
-export interface ISearchIndexRowEntry {
-	token: string
-	trigrams: Set<string>
-	bucket?: string
-}
+export type { ISearchIndexOptions, ISearchIndexRowEntry, ISearchIndexEvalContext }
 
 /**
  * Normalizes text for consistent deterministic blind indexing (lowercased, trimmed, NFKC normalized).

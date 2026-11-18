@@ -8,14 +8,21 @@ import type {
 } from '../types/encryption/search'
 
 /**
- * Default minimum numeric bucket width enforced to prevent micro-bucketing
- * (which approaches 1:1 deterministic equality leakage / exact value recovery).
+ * Default minimum numeric bucket width enforced for non-sensitive fields to prevent
+ * micro-bucketing (which approaches 1:1 deterministic equality leakage / exact value recovery).
  */
 export const DEFAULT_MIN_BUCKET_STEP = 100
 
 /**
+ * Safety upper bound on generated candidate buckets for unbounded/huge ranges so
+ * malformed extreme bounds fail loudly with `ERR_BUCKET_RANGE_UNBOUNDED` instead of OOMing.
+ */
+const MAX_GENERATED_BUCKETS = 100_000
+
+/**
  * High-sensitivity personal and demographic fields where deterministic shadow-bucket
- * range indexes carry elevated distribution-profiling and inference risk.
+ * range indexes are prohibited by default (`ERR_RANGE_BUCKET_SENSITIVE_FIELD`) unless
+ * `allowSensitiveBucket: true` is explicitly configured and per-class floors are respected.
  */
 export const SENSITIVE_RANGE_BUCKET_FIELDS: readonly string[] = [
 	'salary',
@@ -30,31 +37,121 @@ export const SENSITIVE_RANGE_BUCKET_FIELDS: readonly string[] = [
 	'dob'
 ]
 
-const SENSITIVE_FINANCIAL_FIELDS = new Set(['salary', 'income', 'compensation', 'networth'])
-const SENSITIVE_NUMERIC_FIELDS = new Set(['salary', 'income', 'compensation', 'networth', 'creditscore', 'ssn', 'age'])
-const SENSITIVE_DATE_FIELDS = new Set(['birthdate', 'dateofbirth', 'dob'])
+export interface ISensitiveFieldPolicyRule {
+	readonly classification: 'financial' | 'identifier' | 'creditScore' | 'age' | 'sensitiveDate'
+	readonly minStep?: number
+	readonly allowedGranularities?: readonly TDateBucketGranularity[]
+}
 
 /**
- * Options controlling bucket width validation and narrow-bucket opt-in behavior.
+ * Per-class range bucket security policy (`rangeBucketPolicy`).
+ *
+ * Sensitive fields throw `ERR_RANGE_BUCKET_SENSITIVE_FIELD` by default unless `allowSensitiveBucket: true`
+ * is explicitly set. Even with `allowSensitiveBucket: true`, each class enforces a minimum floor
+ * (cannot be weakened by `minStep`) unless `allowNarrowStep: true` / `allowNarrowGranularity: true` is passed.
+ */
+export const RANGE_BUCKET_POLICY = {
+	defaultMinStep: DEFAULT_MIN_BUCKET_STEP,
+	classes: {
+		financial: {
+			fields: new Set(['salary', 'income', 'compensation', 'networth']),
+			minStep: 10_000
+		},
+		identifier: {
+			fields: new Set(['ssn']),
+			minStep: 1_000_000
+		},
+		creditScore: {
+			fields: new Set(['creditscore']),
+			minStep: 100
+		},
+		age: {
+			fields: new Set(['age']),
+			minStep: 10
+		},
+		sensitiveDate: {
+			fields: new Set(['birthdate', 'dateofbirth', 'dob']),
+			allowedGranularities: ['year', 'quarter'] as readonly TDateBucketGranularity[]
+		}
+	}
+} as const
+
+/** Alias for `RANGE_BUCKET_POLICY`. */
+export const rangeBucketPolicy = RANGE_BUCKET_POLICY
+
+/**
+ * Options controlling bucket width validation, sensitive-field opt-in, and narrow-bucket opt-in behavior.
  */
 export interface IRangeBucketValidationOptions {
 	minStep?: number
 	minBucketWidth?: number
 	allowNarrowStep?: boolean
 	allowNarrowGranularity?: boolean
+	/** Explicit opt-in required to use range bucketing on fields in `SENSITIVE_RANGE_BUCKET_FIELDS`. */
+	allowSensitiveBucket?: boolean
 }
 
 function normalizeFieldSegment(fieldName?: string): string | undefined {
 	if (!fieldName || typeof fieldName !== 'string') return undefined
 	const leaf = fieldName.split('.').pop() ?? fieldName
-	return leaf.trim().toLowerCase()
+	return leaf.trim().toLowerCase().replace(/[_-]/g, '')
+}
+
+function getSensitiveFieldPolicy(normalizedField?: string): ISensitiveFieldPolicyRule | null {
+	if (!normalizedField) return null
+	const { classes } = RANGE_BUCKET_POLICY
+	if (classes.financial.fields.has(normalizedField)) {
+		return { classification: 'financial', minStep: classes.financial.minStep }
+	}
+	if (classes.identifier.fields.has(normalizedField)) {
+		return { classification: 'identifier', minStep: classes.identifier.minStep }
+	}
+	if (classes.creditScore.fields.has(normalizedField)) {
+		return { classification: 'creditScore', minStep: classes.creditScore.minStep }
+	}
+	if (classes.age.fields.has(normalizedField)) {
+		return { classification: 'age', minStep: classes.age.minStep }
+	}
+	if (classes.sensitiveDate.fields.has(normalizedField)) {
+		return { classification: 'sensitiveDate', allowedGranularities: classes.sensitiveDate.allowedGranularities }
+	}
+	return null
+}
+
+function resolveNumericValidationParams(
+	config: ISteppedRangeBucketConfig | ITierRangeBucketConfig,
+	policy: ISensitiveFieldPolicyRule | null,
+	options?: IRangeBucketValidationOptions
+): { allowNarrow: boolean; effectiveMinStep: number; classFloor?: number } {
+	const allowNarrow = Boolean(config.allowNarrowStep || options?.allowNarrowStep)
+	const configuredMin = config.minStep ?? config.minBucketWidth ?? options?.minStep ?? options?.minBucketWidth
+	const hasConfiguredMin = typeof configuredMin === 'number' && Number.isFinite(configuredMin) && configuredMin > 0
+
+	if (policy?.minStep !== undefined) {
+		const requestedMin = hasConfiguredMin ? configuredMin! : policy.minStep
+		return {
+			allowNarrow,
+			effectiveMinStep: Math.max(policy.minStep, requestedMin),
+			classFloor: policy.minStep
+		}
+	}
+
+	return {
+		allowNarrow,
+		effectiveMinStep: hasConfiguredMin ? configuredMin! : DEFAULT_MIN_BUCKET_STEP
+	}
 }
 
 /**
- * Validates a range bucket configuration against minimum width and sensitivity guards.
- * Throws `ERR_BUCKET_STEP_TOO_NARROW` when a numeric bucket width is invalid or narrower
- * than the configured minimum (`minStep` / `minBucketWidth`, defaulting to `DEFAULT_MIN_BUCKET_STEP` = 100)
- * unless `allowNarrowStep: true` is explicitly set (and `step > 0`).
+ * Validates a range bucket configuration against `rangeBucketPolicy` sensitivity and per-class floor rules.
+ *
+ * - Throws `ERR_RANGE_BUCKET_SENSITIVE_FIELD` for fields in `SENSITIVE_RANGE_BUCKET_FIELDS` unless
+ *   `allowSensitiveBucket: true` is set on `config` or `options`.
+ * - Throws `ERR_BUCKET_STEP_TOO_NARROW` when a numeric bucket width/gap is below the effective floor
+ *   (per-class floor for sensitive fields, or `minStep` / `DEFAULT_MIN_BUCKET_STEP` = 100 otherwise)
+ *   unless `allowNarrowStep: true` is explicitly set (and `step > 0`).
+ * - Throws `ERR_BUCKET_STEP_TOO_NARROW` when a sensitive date field uses fine granularity (`'month'`, `'week'`, `'day'`)
+ *   unless `allowNarrowGranularity: true` is explicitly set.
  */
 export function validateRangeBucketConfig(
 	config: TRangeBucketConfig,
@@ -65,6 +162,16 @@ export function validateRangeBucketConfig(
 
 	const fieldLabel = fieldName ? ` on field "${fieldName}"` : ''
 	const normalizedField = normalizeFieldSegment(fieldName)
+	const policy = getSensitiveFieldPolicy(normalizedField)
+
+	if (policy) {
+		const allowSensitive = Boolean((config as any).allowSensitiveBucket || options?.allowSensitiveBucket)
+		if (!allowSensitive) {
+			throw new Error(
+				`[EncryptionProvider] ERR_RANGE_BUCKET_SENSITIVE_FIELD: Range bucketing${fieldLabel} (${policy.classification}) is prohibited by default due to distribution-profiling and order-inference leakage. Keep "${fieldName}" unindexed (AES-256-GCM) or explicitly opt in with allowSensitiveBucket: true.`
+			)
+		}
+	}
 
 	if (config.type === 'stepped') {
 		const rawStep = config.step
@@ -74,12 +181,7 @@ export function validateRangeBucketConfig(
 			)
 		}
 
-		const allowNarrow = Boolean(config.allowNarrowStep || options?.allowNarrowStep)
-		const configuredMin = config.minStep ?? config.minBucketWidth ?? options?.minStep ?? options?.minBucketWidth
-		const effectiveMinStep =
-			typeof configuredMin === 'number' && Number.isFinite(configuredMin) && configuredMin > 0
-				? configuredMin
-				: DEFAULT_MIN_BUCKET_STEP
+		const { allowNarrow, effectiveMinStep, classFloor } = resolveNumericValidationParams(config, policy, options)
 
 		if (rawStep <= 1 && !allowNarrow) {
 			throw new Error(
@@ -89,40 +191,26 @@ export function validateRangeBucketConfig(
 
 		if (rawStep < effectiveMinStep) {
 			if (!allowNarrow) {
+				const floorMsg = classFloor !== undefined
+					? `per-class minimum floor ${effectiveMinStep} (${policy!.classification})`
+					: `minimum width ${effectiveMinStep}`
 				throw new Error(
-					`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Stepped bucket width ${rawStep}${fieldLabel} is below minimum width ${effectiveMinStep}. Micro-buckets reveal fine-grained value distributions (not zero-leakage). Increase step or pass allowNarrowStep: true / minStep.`
+					`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Stepped bucket width ${rawStep}${fieldLabel} is below ${floorMsg}. Micro-buckets reveal fine-grained value distributions (not zero-leakage). Increase step or pass allowNarrowStep: true.`
 				)
 			}
 			console.warn(
 				`[EncryptionProvider] Narrow shadow bucket width (${rawStep} < ${effectiveMinStep})${fieldLabel} enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
 			)
-		} else if (normalizedField && SENSITIVE_FINANCIAL_FIELDS.has(normalizedField) && rawStep < 10000) {
-			console.warn(
-				`[EncryptionProvider] Sensitive financial field "${fieldName}" configured with narrow stepped width (${rawStep}). Deterministic shadow buckets reveal salary/income distribution profiles; prefer broad tier bands ($25,000+) or unindexed AES-256-GCM.`
-			)
-		} else if (
-			normalizedField &&
-			SENSITIVE_NUMERIC_FIELDS.has(normalizedField) &&
-			!SENSITIVE_FINANCIAL_FIELDS.has(normalizedField) &&
-			rawStep < 10
-		) {
-			console.warn(
-				`[EncryptionProvider] Sensitive field "${fieldName}" configured with narrow stepped width (${rawStep}). Prefer coarser buckets or unindexed AES-256-GCM.`
-			)
 		}
 		return
 	}
 
-	if (config.type === 'tier' || config.type === 'threshold') {
-		const thresholds = Array.isArray(config.thresholds) ? [...config.thresholds].sort((a, b) => a - b) : []
+	if (config.type === 'tier' || (config as any).type === 'threshold') {
+		const tierConfig = config as ITierRangeBucketConfig
+		const thresholds = Array.isArray(tierConfig.thresholds) ? [...tierConfig.thresholds].sort((a, b) => a - b) : []
 		if (thresholds.length < 2) return
 
-		const allowNarrow = Boolean(config.allowNarrowStep || options?.allowNarrowStep)
-		const configuredMin = config.minStep ?? config.minBucketWidth ?? options?.minStep ?? options?.minBucketWidth
-		const effectiveMinStep =
-			typeof configuredMin === 'number' && Number.isFinite(configuredMin) && configuredMin > 0
-				? configuredMin
-				: DEFAULT_MIN_BUCKET_STEP
+		const { allowNarrow, effectiveMinStep, classFloor } = resolveNumericValidationParams(tierConfig, policy, options)
 
 		let minGap = Infinity
 		for (let i = 0; i < thresholds.length - 1; i++) {
@@ -134,32 +222,34 @@ export function validateRangeBucketConfig(
 
 		if (minGap !== Infinity && minGap < effectiveMinStep) {
 			if (!allowNarrow) {
+				const floorMsg = classFloor !== undefined
+					? `per-class minimum floor ${effectiveMinStep} (${policy!.classification})`
+					: `minimum width ${effectiveMinStep}`
 				throw new Error(
-					`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Tier threshold gap ${minGap}${fieldLabel} is below minimum width ${effectiveMinStep}. Micro-tiers reveal fine-grained value distributions. Widen thresholds or pass allowNarrowStep: true / minStep.`
+					`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Tier threshold gap ${minGap}${fieldLabel} is below ${floorMsg}. Micro-tiers reveal fine-grained value distributions. Widen thresholds or pass allowNarrowStep: true.`
 				)
 			}
 			console.warn(
 				`[EncryptionProvider] Narrow tier bucket gap (${minGap} < ${effectiveMinStep})${fieldLabel} enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
-			)
-		} else if (normalizedField && SENSITIVE_FINANCIAL_FIELDS.has(normalizedField) && minGap !== Infinity && minGap < 10000) {
-			console.warn(
-				`[EncryptionProvider] Sensitive financial field "${fieldName}" configured with narrow tier gap (${minGap}). Prefer broad bands ($25,000+) or unindexed AES-256-GCM.`
 			)
 		}
 		return
 	}
 
 	if (config.type === 'date') {
-		const granularity = config.granularity ?? 'year'
+		const granularity = config.granularity ?? 'month'
 		const allowNarrowGranularity = Boolean(config.allowNarrowGranularity || options?.allowNarrowGranularity)
 		if (
-			normalizedField &&
-			SENSITIVE_DATE_FIELDS.has(normalizedField) &&
-			(granularity === 'day' || granularity === 'week') &&
-			!allowNarrowGranularity
+			policy?.allowedGranularities &&
+			!policy.allowedGranularities.includes(granularity)
 		) {
+			if (!allowNarrowGranularity) {
+				throw new Error(
+					`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Sensitive date field "${fieldName}" cannot use '${granularity}' granularity (allowed: ${policy.allowedGranularities.join(', ')}). Use 'year' or 'quarter', or pass allowNarrowGranularity: true.`
+				)
+			}
 			console.warn(
-				`[EncryptionProvider] High-sensitivity date field "${fieldName}" uses fine '${granularity}' bucketing. Deterministic shadow buckets leak temporal profiles; prefer 'year' or 'quarter' granularity, or leave unindexed.`
+				`[EncryptionProvider] High-sensitivity date field "${fieldName}" uses fine '${granularity}' bucketing via allowNarrowGranularity. Deterministic shadow buckets leak temporal profiles; prefer 'year' or 'quarter' granularity, or leave unindexed.`
 			)
 		}
 	}
@@ -254,11 +344,42 @@ function getISOWeekBounds(date: Date): { year: number; week: number; minMs: numb
 	return { year: isoYear, week: weekNo, minMs, maxMs }
 }
 
+type TDirectBucketValidationArg = string | (IRangeBucketValidationOptions & { fieldName?: string })
+
+function resolveDirectBucketValidation(
+	optionsOrFieldName?: TDirectBucketValidationArg,
+	maybeOptions?: IRangeBucketValidationOptions
+): { fieldName?: string; options?: IRangeBucketValidationOptions } {
+	if (typeof optionsOrFieldName === 'string') {
+		return { fieldName: optionsOrFieldName, options: maybeOptions }
+	}
+	return { fieldName: optionsOrFieldName?.fieldName, options: optionsOrFieldName ?? maybeOptions }
+}
+
 /**
  * Computes a deterministic string shadow bucket key for a date or timestamp.
  * Supported granularities: 'year', 'quarter', 'month', 'week', 'day'.
+ * Validates sensitive-field and granularity rules when `fieldName` or `options` are provided.
  */
-export function computeDateBucket(val: any, granularity: TDateBucketGranularity = 'month'): string | undefined {
+export function computeDateBucket(
+	val: any,
+	granularity: TDateBucketGranularity = 'month',
+	optionsOrFieldName?: TDirectBucketValidationArg,
+	maybeOptions?: IRangeBucketValidationOptions
+): string | undefined {
+	if (optionsOrFieldName !== undefined || maybeOptions !== undefined) {
+		const { fieldName, options } = resolveDirectBucketValidation(optionsOrFieldName, maybeOptions)
+		validateRangeBucketConfig(
+			{
+				type: 'date',
+				granularity,
+				allowNarrowGranularity: options?.allowNarrowGranularity,
+				allowSensitiveBucket: options?.allowSensitiveBucket
+			},
+			fieldName,
+			options
+		)
+	}
 	const d = parseDateValue(val)
 	if (!d) return undefined
 
@@ -368,15 +489,17 @@ function _computeSteppedBucketCore(val: any, step: number, min: number = 0): str
 
 /**
  * Computes a stepped numeric shadow bucket key (e.g. 10000 step -> '0-9999', '10000-19999').
- * Enforces `DEFAULT_MIN_BUCKET_STEP` (100) unless overridden via `options.minStep` / `options.minBucketWidth`
- * or opted in with `options.allowNarrowStep: true`.
+ * Enforces `rangeBucketPolicy` sensitive-field checks and per-class minimum floors
+ * (`DEFAULT_MIN_BUCKET_STEP` = 100 for non-sensitive fields) unless overridden via options.
  */
 export function computeSteppedBucket(
 	val: any,
 	step: number,
 	min: number = 0,
-	options?: IRangeBucketValidationOptions & { fieldName?: string }
+	optionsOrFieldName?: TDirectBucketValidationArg,
+	maybeOptions?: IRangeBucketValidationOptions
 ): string | undefined {
+	const { fieldName, options } = resolveDirectBucketValidation(optionsOrFieldName, maybeOptions)
 	validateRangeBucketConfig(
 		{
 			type: 'stepped',
@@ -384,9 +507,10 @@ export function computeSteppedBucket(
 			min,
 			minStep: options?.minStep,
 			minBucketWidth: options?.minBucketWidth,
-			allowNarrowStep: options?.allowNarrowStep
+			allowNarrowStep: options?.allowNarrowStep,
+			allowSensitiveBucket: options?.allowSensitiveBucket
 		},
-		options?.fieldName,
+		fieldName,
 		options
 	)
 	return _computeSteppedBucketCore(val, step, min)
@@ -430,22 +554,26 @@ function _computeTierBucketCore(val: any, rawThresholds: number[]): string | und
 
 /**
  * Computes a threshold / tier shadow bucket key (e.g. [0, 25000, 50000] -> '<0', '0-24999', '25000-49999', '>=50000').
+ * Enforces `rangeBucketPolicy` sensitive-field checks and per-class minimum threshold gap floors.
  */
 export function computeTierBucket(
 	val: any,
 	rawThresholds: number[],
-	options?: IRangeBucketValidationOptions & { fieldName?: string }
+	optionsOrFieldName?: TDirectBucketValidationArg,
+	maybeOptions?: IRangeBucketValidationOptions
 ): string | undefined {
-	if (Array.isArray(rawThresholds) && rawThresholds.length > 0) {
+	const { fieldName, options } = resolveDirectBucketValidation(optionsOrFieldName, maybeOptions)
+	if ((Array.isArray(rawThresholds) && rawThresholds.length > 0) || fieldName) {
 		validateRangeBucketConfig(
 			{
 				type: 'tier',
-				thresholds: rawThresholds,
+				thresholds: Array.isArray(rawThresholds) ? rawThresholds : [],
 				minStep: options?.minStep,
 				minBucketWidth: options?.minBucketWidth,
-				allowNarrowStep: options?.allowNarrowStep
+				allowNarrowStep: options?.allowNarrowStep,
+				allowSensitiveBucket: options?.allowSensitiveBucket
 			},
-			options?.fieldName,
+			fieldName,
 			options
 		)
 	}
@@ -586,6 +714,37 @@ export function compareRangeBuckets(a: any, b: any, config?: TRangeBucketConfig)
 	return a < b ? -1 : a > b ? 1 : 0
 }
 
+function extractBetweenBounds(targetVal: any, isDate: boolean): { min: number | null; max: number | null } {
+	const parse = (v: any): number | null =>
+		isDate ? (parseDateValue(v)?.getTime() ?? null) : parseNumericValue(v)
+
+	if (Array.isArray(targetVal)) {
+		return { min: parse(targetVal[0]), max: parse(targetVal[1]) }
+	}
+	if (targetVal && typeof targetVal === 'object') {
+		const rawMin = targetVal.min ?? targetVal.gte ?? targetVal.gt ?? targetVal.from ?? targetVal.start
+		const rawMax = targetVal.max ?? targetVal.lte ?? targetVal.lt ?? targetVal.to ?? targetVal.end
+		if (rawMin !== undefined || rawMax !== undefined) {
+			return { min: parse(rawMin), max: parse(rawMax) }
+		}
+		const values = Object.values(targetVal)
+		if (values.length >= 2) {
+			return { min: parse(values[0]), max: parse(values[1]) }
+		}
+	}
+	return { min: null, max: null }
+}
+
+function isNotEqualOrNotInOp(op: string): boolean {
+	return (
+		op === EDataFilterOperator.NotEqual ||
+		op === '!==' ||
+		op === 'ne' ||
+		op === EDataFilterOperator.NotIn ||
+		op === 'notin'
+	)
+}
+
 /**
  * Checks whether an interval [min, max] satisfies the given query comparison operator and target value.
  */
@@ -597,32 +756,28 @@ function isIntervalMatchingOperator(
 ): boolean {
 	const op = String(operator).toLowerCase().trim()
 
-	if (op === EDataFilterOperator.Between) {
-		let v1: number | null = null
-		let v2: number | null = null
-
-		if (Array.isArray(targetVal)) {
-			v1 = isDate ? parseDateValue(targetVal[0])?.getTime() ?? null : parseNumericValue(targetVal[0])
-			v2 = isDate ? parseDateValue(targetVal[1])?.getTime() ?? null : parseNumericValue(targetVal[1])
-		} else if (targetVal && typeof targetVal === 'object') {
-			const keys = Object.keys(targetVal)
-			if (keys.length >= 2) {
-				v1 = isDate ? parseDateValue(targetVal[keys[0]])?.getTime() ?? null : parseNumericValue(targetVal[keys[0]])
-				v2 = isDate ? parseDateValue(targetVal[keys[1]])?.getTime() ?? null : parseNumericValue(targetVal[keys[1]])
-			}
-		}
-
-		if (v1 === null || v2 === null) return true // Unbounded or malformed: allow candidate
-		const minTarget = Math.min(v1, v2)
-		const maxTarget = Math.max(v1, v2)
-		return interval.max >= minTarget && interval.min <= maxTarget
+	// Coarse range buckets almost always contain values that are != / not in targetVal
+	if (isNotEqualOrNotInOp(op)) {
+		return true
 	}
 
-	if (op === EDataFilterOperator.In) {
+	if (op === EDataFilterOperator.Between || op === 'between') {
+		const { min: v1, max: v2 } = extractBetweenBounds(targetVal, isDate)
+		if (v1 !== null && v2 !== null) {
+			const minTarget = Math.min(v1, v2)
+			const maxTarget = Math.max(v1, v2)
+			return interval.max >= minTarget && interval.min <= maxTarget
+		}
+		if (v1 !== null) return interval.max >= v1
+		if (v2 !== null) return interval.min <= v2
+		return true
+	}
+
+	if (op === EDataFilterOperator.In || op === 'in') {
 		if (Array.isArray(targetVal) || targetVal instanceof Set) {
 			const items = Array.from(targetVal)
 			for (const item of items) {
-				const num = isDate ? parseDateValue(item)?.getTime() ?? null : parseNumericValue(item)
+				const num = isDate ? (parseDateValue(item)?.getTime() ?? null) : parseNumericValue(item)
 				if (num !== null && interval.min <= num && interval.max >= num) {
 					return true
 				}
@@ -631,7 +786,7 @@ function isIntervalMatchingOperator(
 		}
 	}
 
-	const num = isDate ? parseDateValue(targetVal)?.getTime() ?? null : parseNumericValue(targetVal)
+	const num = isDate ? (parseDateValue(targetVal)?.getTime() ?? null) : parseNumericValue(targetVal)
 	if (num === null) return true // Pass through if target cannot be parsed
 
 	switch (op) {
@@ -650,13 +805,9 @@ function isIntervalMatchingOperator(
 		case EDataFilterOperator.Equal:
 		case '===':
 		case 'eq':
+		case EDataFilterOperator.In:
+		case 'in':
 			return interval.min <= num && interval.max >= num
-		case EDataFilterOperator.NotEqual:
-		case '!==':
-		case 'ne':
-		case EDataFilterOperator.NotIn:
-			// Coarse range buckets almost always contain values that are != targetVal
-			return true
 		default:
 			return true
 	}
@@ -673,7 +824,15 @@ export function isIntervalFullyMatchingOperator(
 	isDate: boolean
 ): boolean {
 	const op = String(operator).toLowerCase().trim()
-	const num = isDate ? parseDateValue(targetVal)?.getTime() ?? null : parseNumericValue(targetVal)
+	if (op === EDataFilterOperator.Between || op === 'between') {
+		const { min: v1, max: v2 } = extractBetweenBounds(targetVal, isDate)
+		if (v1 === null || v2 === null) return false
+		const minTarget = Math.min(v1, v2)
+		const maxTarget = Math.max(v1, v2)
+		return interval.min >= minTarget && interval.max <= maxTarget
+	}
+
+	const num = isDate ? (parseDateValue(targetVal)?.getTime() ?? null) : parseNumericValue(targetVal)
 	if (num === null) return false
 
 	switch (op) {
@@ -693,77 +852,100 @@ export function isIntervalFullyMatchingOperator(
 		case '===':
 		case 'eq':
 			return interval.min === num && interval.max === num
-		case EDataFilterOperator.Between: {
-			let v1: number | null = null
-			let v2: number | null = null
-			if (Array.isArray(targetVal)) {
-				v1 = isDate ? parseDateValue(targetVal[0])?.getTime() ?? null : parseNumericValue(targetVal[0])
-				v2 = isDate ? parseDateValue(targetVal[1])?.getTime() ?? null : parseNumericValue(targetVal[1])
-			} else if (targetVal && typeof targetVal === 'object') {
-				v1 = isDate
-					? (parseDateValue(targetVal.min ?? targetVal.gte ?? targetVal.gt ?? targetVal.from)?.getTime() ?? null)
-					: parseNumericValue(targetVal.min ?? targetVal.gte ?? targetVal.gt ?? targetVal.from)
-				v2 = isDate
-					? (parseDateValue(targetVal.max ?? targetVal.lte ?? targetVal.lt ?? targetVal.to)?.getTime() ?? null)
-					: parseNumericValue(targetVal.max ?? targetVal.lte ?? targetVal.lt ?? targetVal.to)
-			}
-			if (v1 === null || v2 === null) return false
-			const minTarget = Math.min(v1, v2)
-			const maxTarget = Math.max(v1, v2)
-			return interval.min >= minTarget && interval.max <= maxTarget
-		}
 		default:
 			return false
 	}
 }
 
+function getBucketStartDate(date: Date, granularity: TDateBucketGranularity): Date {
+	switch (granularity) {
+		case 'year':
+			return new Date(Date.UTC(date.getUTCFullYear(), 0, 1))
+		case 'quarter':
+			return new Date(Date.UTC(date.getUTCFullYear(), Math.floor(date.getUTCMonth() / 3) * 3, 1))
+		case 'month':
+			return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1))
+		case 'week':
+			return new Date(getISOWeekBounds(date).minMs)
+		case 'day':
+			return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
+		default:
+			return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1))
+	}
+}
+
+function advanceBucketStartDate(cur: Date, granularity: TDateBucketGranularity): Date {
+	switch (granularity) {
+		case 'year':
+			return new Date(Date.UTC(cur.getUTCFullYear() + 1, 0, 1))
+		case 'quarter':
+			return new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + 3, 1))
+		case 'month':
+			return new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + 1, 1))
+		case 'week':
+			return new Date(cur.getTime() + 7 * 86400000)
+		case 'day':
+			return new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth(), cur.getUTCDate() + 1))
+		default:
+			return new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + 1, 1))
+	}
+}
+
 /**
- * Generates an ordered sequence of date bucket keys spanning from startDate to endDate.
+ * Generates an ordered, complete sequence of date bucket keys spanning from startDate to endDate.
+ * Never silently truncates; throws `ERR_BUCKET_RANGE_UNBOUNDED` if the span exceeds `MAX_GENERATED_BUCKETS`.
  */
 function generateDateBucketSequence(
 	startDate: Date,
 	endDate: Date,
-	granularity: TDateBucketGranularity = 'month',
-	maxBuckets = 50
+	granularity: TDateBucketGranularity = 'month'
 ): Set<string> {
 	const buckets = new Set<string>()
-	let cur = new Date(startDate.getTime())
 	const endMs = endDate.getTime()
+	if (startDate.getTime() > endMs) return buckets
+
+	let cur = getBucketStartDate(startDate, granularity)
 	let count = 0
 
-	while (cur.getTime() <= endMs && count < maxBuckets) {
+	while (cur.getTime() <= endMs) {
+		if (count >= MAX_GENERATED_BUCKETS) {
+			throw new Error(
+				`[EncryptionProvider] ERR_BUCKET_RANGE_UNBOUNDED: Date bucket span (${startDate.toISOString()}..${endDate.toISOString()}, granularity '${granularity}') exceeds maximum generated bucket safety limit (${MAX_GENERATED_BUCKETS}). Supply knownBuckets or use coarser granularity.`
+			)
+		}
 		const b = computeDateBucket(cur, granularity)
 		if (b) buckets.add(b)
 		count++
-
-		switch (granularity) {
-			case 'year':
-				cur = new Date(Date.UTC(cur.getUTCFullYear() + 1, 0, 1))
-				break
-			case 'quarter':
-				cur = new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + 3, 1))
-				break
-			case 'month':
-				cur = new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + 1, 1))
-				break
-			case 'week':
-				cur = new Date(cur.getTime() + 7 * 86400000)
-				break
-			case 'day':
-				cur = new Date(cur.getTime() + 86400000)
-				break
-			default:
-				cur = new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + 1, 1))
-				break
-		}
+		cur = advanceBucketStartDate(cur, granularity)
 	}
 	return buckets
 }
 
+function emitSteppedIndexRange(startIdx: number, endIdx: number, baseMin: number, step: number): Set<string> {
+	const matching = new Set<string>()
+	if (endIdx < startIdx) return matching
+	if (endIdx - startIdx + 1 > MAX_GENERATED_BUCKETS) {
+		throw new Error(
+			`[EncryptionProvider] ERR_BUCKET_RANGE_UNBOUNDED: Stepped bucket span (${endIdx - startIdx + 1} buckets) exceeds maximum generated bucket safety limit (${MAX_GENERATED_BUCKETS}). Supply knownBuckets or narrow domain bounds.`
+		)
+	}
+	for (let idx = startIdx; idx <= endIdx; idx++) {
+		const lower = baseMin + idx * step
+		matching.add(`${lower}-${lower + step - 1}`)
+	}
+	return matching
+}
+
 /**
- * Resolves the set of eligible shadow bucket keys that satisfy a given range comparison query.
+ * Resolves the complete set of eligible shadow bucket keys that satisfy a given range comparison query.
  *
- * @param operator - Range operator: '>', '>=', '<', '<=', 'between', '==', '!=', 'in'
+ * Sound-or-throw contract:
+ * - Never silently truncates open-ended stepped or date queries.
+ * - When `knownBuckets` is omitted for open-ended queries (`>`, `>=`, `<`, `<=`, `!=`, `nin`),
+ *   requires explicit domain bounds (`min`/`floor` and/or `max`/`ceiling` for stepped; `minDate`/`maxDate` for date)
+ *   and throws `ERR_BUCKET_RANGE_UNBOUNDED` if the required bound is absent.
+ *
+ * @param operator - Range operator: '>', '>=', '<', '<=', 'between', '==', '!=', 'in', 'nin'
  * @param targetValue - Plaintext target comparison value (number, date string, timestamp, or tuple for between)
  * @param config - Range bucketing configuration ('date', 'stepped', or 'tier')
  * @param knownBuckets - Optional iterable of all unique bucket keys present in the indexed dataset
@@ -792,10 +974,11 @@ export function resolveBucketsForRangeUnchecked(
 		return matching
 	}
 
-	// ── 1. Tier / Threshold bucketing without knownBuckets ──
+	// ── 1. Tier / Threshold bucketing without knownBuckets (always finite) ──
 	if (config.type === 'tier' || (config as any).type === 'threshold') {
 		const rawTier = config as ITierRangeBucketConfig
-		const thresholds = [...rawTier.thresholds].sort((a, b) => a - b)
+		const thresholds = Array.isArray(rawTier.thresholds) ? [...rawTier.thresholds].sort((a, b) => a - b) : []
+		if (thresholds.length === 0) return matching
 		const candidateKeys: string[] = [
 			`<${thresholds[0]}`,
 			...thresholds.slice(0, -1).map((t, i) => `${t}-${thresholds[i + 1] - 1}`),
@@ -817,141 +1000,158 @@ export function resolveBucketsForRangeUnchecked(
 		return matching
 	}
 
-	if (op === EDataFilterOperator.In && (Array.isArray(targetValue) || targetValue instanceof Set)) {
-		const items = Array.isArray(targetValue) ? targetValue : Array.from(targetValue)
-		for (const item of items) {
-			const b = computeRangeBucketUnchecked(item, config)
-			if (b) matching.add(b)
+	if (op === EDataFilterOperator.In || op === 'in') {
+		if (Array.isArray(targetValue) || targetValue instanceof Set) {
+			const items = Array.isArray(targetValue) ? targetValue : Array.from(targetValue)
+			for (const item of items) {
+				const b = computeRangeBucketUnchecked(item, config)
+				if (b) matching.add(b)
+			}
+			return matching
 		}
+		const singleBucket = computeRangeBucketUnchecked(targetValue, config)
+		if (singleBucket) matching.add(singleBucket)
 		return matching
 	}
+
+	const isGt = op === EDataFilterOperator.GreaterThan || op === 'gt'
+	const isGte = op === EDataFilterOperator.GreaterThanOrEqual || op === 'gte'
+	const isLt = op === EDataFilterOperator.LessThan || op === 'lt'
+	const isLte = op === EDataFilterOperator.LessThanOrEqual || op === 'lte'
+	const isBetween = op === EDataFilterOperator.Between || op === 'between'
+	const isNeq = isNotEqualOrNotInOp(op)
 
 	// ── 3. Stepped numeric bucketing without knownBuckets ──
 	if (config.type === 'stepped') {
 		const step = config.step
 		if (!step || step <= 0) return matching
 
-		const baseMin = config.min ?? (config as any).floor ?? 0
-		const DEFAULT_MAX_STEPS = 50
+		const rawLower = config.min ?? (config as any).floor
+		const rawUpper = config.max ?? (config as any).ceiling
+		const hasLower = typeof rawLower === 'number' && Number.isFinite(rawLower)
+		const hasUpper = typeof rawUpper === 'number' && Number.isFinite(rawUpper)
+		const baseMin = hasLower ? rawLower! : 0
 
-		const isGt = op === EDataFilterOperator.GreaterThan || op === 'gt'
-		const isGte = op === EDataFilterOperator.GreaterThanOrEqual || op === 'gte'
-		const isLt = op === EDataFilterOperator.LessThan || op === 'lt'
-		const isLte = op === EDataFilterOperator.LessThanOrEqual || op === 'lte'
-		const isBetween = op === EDataFilterOperator.Between || op === 'between'
-		const isNeq = op === EDataFilterOperator.NotEqual || op === '!==' || op === 'ne' || op === EDataFilterOperator.NotIn || op === 'nin'
+		const resolveSteppedGreater = (num: number): Set<string> => {
+			if (!hasUpper) {
+				throw new Error(
+					`[EncryptionProvider] ERR_BUCKET_RANGE_UNBOUNDED: Cannot resolve open-ended stepped range "${operator} ${num}" without knownBuckets or max/ceiling bound.`
+				)
+			}
+			const rawStart = Math.floor((num - baseMin) / step)
+			const startIdx = hasLower ? Math.max(Math.floor((rawLower! - baseMin) / step), rawStart) : rawStart
+			const maxIdx = Math.floor((rawUpper! - baseMin) / step)
+			return emitSteppedIndexRange(startIdx, maxIdx, baseMin, step)
+		}
+
+		const resolveSteppedLess = (num: number): Set<string> => {
+			if (!hasLower) {
+				throw new Error(
+					`[EncryptionProvider] ERR_BUCKET_RANGE_UNBOUNDED: Cannot resolve open-ended stepped range "${operator} ${num}" without knownBuckets or min/floor bound.`
+				)
+			}
+			const minIdx = Math.floor((rawLower! - baseMin) / step)
+			const rawEnd = Math.floor((num - baseMin) / step)
+			const endIdx = hasUpper ? Math.min(Math.floor((rawUpper! - baseMin) / step), rawEnd) : rawEnd
+			return emitSteppedIndexRange(minIdx, endIdx, baseMin, step)
+		}
 
 		if (isBetween) {
-			let v1: number | null = null
-			let v2: number | null = null
-			if (Array.isArray(targetValue)) {
-				v1 = parseNumericValue(targetValue[0])
-				v2 = parseNumericValue(targetValue[1])
-			} else if (targetValue && typeof targetValue === 'object') {
-				v1 = parseNumericValue(targetValue.min ?? targetValue.gte ?? targetValue.gt ?? targetValue.from ?? targetValue.start ?? Object.values(targetValue)[0])
-				v2 = parseNumericValue(targetValue.max ?? targetValue.lte ?? targetValue.lt ?? targetValue.to ?? targetValue.end ?? Object.values(targetValue)[1])
-			}
+			const { min: v1, max: v2 } = extractBetweenBounds(targetValue, false)
 			if (v1 !== null && v2 !== null) {
 				const min = Math.min(v1, v2)
 				const max = Math.max(v1, v2)
 				const startIdx = Math.floor((min - baseMin) / step)
 				const endIdx = Math.floor((max - baseMin) / step)
-				for (let idx = startIdx; idx <= endIdx; idx++) {
-					const lower = baseMin + idx * step
-					matching.add(`${lower}-${lower + step - 1}`)
-				}
+				return emitSteppedIndexRange(startIdx, endIdx, baseMin, step)
 			}
-			return matching
+			if (v1 !== null) return resolveSteppedGreater(v1)
+			if (v2 !== null) return resolveSteppedLess(v2)
+			throw new Error(
+				'[EncryptionProvider] ERR_BUCKET_RANGE_UNBOUNDED: Cannot resolve stepped "between" query without valid bounds or knownBuckets.'
+			)
+		}
+
+		if (isNeq) {
+			if (!hasLower || !hasUpper) {
+				throw new Error(
+					`[EncryptionProvider] ERR_BUCKET_RANGE_UNBOUNDED: Cannot enumerate all stepped buckets for "${operator}" without knownBuckets or both min/floor and max/ceiling bounds.`
+				)
+			}
+			const minIdx = Math.floor((rawLower! - baseMin) / step)
+			const maxIdx = Math.floor((rawUpper! - baseMin) / step)
+			return emitSteppedIndexRange(minIdx, maxIdx, baseMin, step)
 		}
 
 		const num = parseNumericValue(targetValue)
 		if (num !== null) {
-			const targetIdx = Math.floor((num - baseMin) / step)
-
-			if (isGt || isGte) {
-				const startIdx = targetIdx
-				const maxIdx = config.max !== undefined || (config as any).ceiling !== undefined
-					? Math.floor(((config.max ?? (config as any).ceiling!) - baseMin) / step)
-					: startIdx + DEFAULT_MAX_STEPS - 1
-				for (let idx = startIdx; idx <= maxIdx; idx++) {
-					const lower = baseMin + idx * step
-					matching.add(`${lower}-${lower + step - 1}`)
-				}
-				return matching
-			}
-
-			if (isLt || isLte) {
-				const endIdx = targetIdx
-				const minIdx = config.min !== undefined || (config as any).floor !== undefined
-					? Math.floor(((config.min ?? (config as any).floor!) - baseMin) / step)
-					: Math.max(0, targetIdx - DEFAULT_MAX_STEPS + 1)
-				for (let idx = minIdx; idx <= endIdx; idx++) {
-					const lower = baseMin + idx * step
-					matching.add(`${lower}-${lower + step - 1}`)
-				}
-				return matching
-			}
-
-			if (isNeq) {
-				// Coarse range buckets around target value
-				const startIdx = Math.max(0, targetIdx - Math.floor(DEFAULT_MAX_STEPS / 2))
-				const endIdx = startIdx + DEFAULT_MAX_STEPS - 1
-				for (let idx = startIdx; idx <= endIdx; idx++) {
-					const lower = baseMin + idx * step
-					matching.add(`${lower}-${lower + step - 1}`)
-				}
-				return matching
-			}
+			if (isGt || isGte) return resolveSteppedGreater(num)
+			if (isLt || isLte) return resolveSteppedLess(num)
 		}
 
-		return matching
+		throw new Error(
+			`[EncryptionProvider] ERR_BUCKET_RANGE_UNBOUNDED: Cannot resolve stepped bucket range for operator "${operator}" with invalid or unbounded target without knownBuckets.`
+		)
 	}
 
 	// ── 4. Date bucketing without knownBuckets ──
 	if (config.type === 'date') {
 		const granularity = config.granularity ?? 'month'
-		const isGt = op === EDataFilterOperator.GreaterThan || op === 'gt'
-		const isGte = op === EDataFilterOperator.GreaterThanOrEqual || op === 'gte'
-		const isLt = op === EDataFilterOperator.LessThan || op === 'lt'
-		const isLte = op === EDataFilterOperator.LessThanOrEqual || op === 'lte'
-		const isBetween = op === EDataFilterOperator.Between || op === 'between'
+		const minDate = config.minDate !== undefined ? parseDateValue(config.minDate) : null
+		const maxDate = config.maxDate !== undefined ? parseDateValue(config.maxDate) : null
+
+		const resolveDateGreater = (d: Date): Set<string> => {
+			if (!maxDate) {
+				throw new Error(
+					`[EncryptionProvider] ERR_BUCKET_RANGE_UNBOUNDED: Cannot resolve open-ended date range "${operator}" without knownBuckets or maxDate bound.`
+				)
+			}
+			const start = minDate && d.getTime() < minDate.getTime() ? minDate : d
+			return generateDateBucketSequence(start, maxDate, granularity)
+		}
+
+		const resolveDateLess = (d: Date): Set<string> => {
+			if (!minDate) {
+				throw new Error(
+					`[EncryptionProvider] ERR_BUCKET_RANGE_UNBOUNDED: Cannot resolve open-ended date range "${operator}" without knownBuckets or minDate bound.`
+				)
+			}
+			const end = maxDate && d.getTime() > maxDate.getTime() ? maxDate : d
+			return generateDateBucketSequence(minDate, end, granularity)
+		}
 
 		if (isBetween) {
-			let d1: Date | null = null
-			let d2: Date | null = null
-			if (Array.isArray(targetValue)) {
-				d1 = parseDateValue(targetValue[0])
-				d2 = parseDateValue(targetValue[1])
-			} else if (targetValue && typeof targetValue === 'object') {
-				d1 = parseDateValue(targetValue.min ?? targetValue.gte ?? targetValue.gt ?? targetValue.from ?? targetValue.start ?? Object.values(targetValue)[0])
-				d2 = parseDateValue(targetValue.max ?? targetValue.lte ?? targetValue.lt ?? targetValue.to ?? targetValue.end ?? Object.values(targetValue)[1])
+			const { min: t1, max: t2 } = extractBetweenBounds(targetValue, true)
+			if (t1 !== null && t2 !== null) {
+				const start = new Date(Math.min(t1, t2))
+				const end = new Date(Math.max(t1, t2))
+				return generateDateBucketSequence(start, end, granularity)
 			}
-			if (d1 && d2) {
-				const start = d1.getTime() <= d2.getTime() ? d1 : d2
-				const end = d1.getTime() <= d2.getTime() ? d2 : d1
-				return generateDateBucketSequence(start, end, granularity, 100)
+			if (t1 !== null) return resolveDateGreater(new Date(t1))
+			if (t2 !== null) return resolveDateLess(new Date(t2))
+			throw new Error(
+				'[EncryptionProvider] ERR_BUCKET_RANGE_UNBOUNDED: Cannot resolve date "between" query without valid date bounds or knownBuckets.'
+			)
+		}
+
+		if (isNeq) {
+			if (!minDate || !maxDate) {
+				throw new Error(
+					`[EncryptionProvider] ERR_BUCKET_RANGE_UNBOUNDED: Cannot enumerate all date buckets for "${operator}" without knownBuckets or both minDate and maxDate bounds.`
+				)
 			}
-			return matching
+			return generateDateBucketSequence(minDate, maxDate, granularity)
 		}
 
 		const d = parseDateValue(targetValue)
 		if (d) {
-			if (isGt || isGte) {
-				const endYears = 5
-				const maxDate = config.maxDate ? parseDateValue(config.maxDate) : null
-				const endDate = maxDate ?? new Date(Date.UTC(d.getUTCFullYear() + endYears, d.getUTCMonth(), d.getUTCDate()))
-				return generateDateBucketSequence(d, endDate, granularity, 60)
-			}
-
-			if (isLt || isLte) {
-				const startYears = 5
-				const minDate = config.minDate ? parseDateValue(config.minDate) : null
-				const startDate = minDate ?? new Date(Date.UTC(d.getUTCFullYear() - startYears, d.getUTCMonth(), d.getUTCDate()))
-				return generateDateBucketSequence(startDate, d, granularity, 60)
-			}
+			if (isGt || isGte) return resolveDateGreater(d)
+			if (isLt || isLte) return resolveDateLess(d)
 		}
 
-		return matching
+		throw new Error(
+			`[EncryptionProvider] ERR_BUCKET_RANGE_UNBOUNDED: Cannot resolve date bucket range for operator "${operator}" with invalid or unbounded target without knownBuckets.`
+		)
 	}
 
 	return matching
@@ -959,7 +1159,9 @@ export function resolveBucketsForRangeUnchecked(
 
 /**
  * Resolves all candidate shadow bucket keys for a filter operator and target value.
- * Validates the range bucket configuration via `validateRangeBucketConfig`.
+ * Validates the range bucket configuration via `validateRangeBucketConfig` (enforcing
+ * `ERR_RANGE_BUCKET_SENSITIVE_FIELD` and `ERR_BUCKET_STEP_TOO_NARROW`) and enforces the
+ * sound-or-throw range contract (`ERR_BUCKET_RANGE_UNBOUNDED`).
  */
 export function resolveBucketsForRange(
 	operator: string,
