@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { z } from 'zod'
@@ -60,7 +61,10 @@ const WorkflowTaskSchema = z.object({
 	status: z.string().optional(),
 	milestone: z.string().optional(),
 	component: z.string().optional(),
-	force: z.boolean().optional()
+	force: z.boolean().optional(),
+	runCheck: z.boolean().optional(),
+	runTest: z.boolean().optional(),
+	tokensSpent: z.number().min(0).optional()
 })
 
 function errorResult(message: string): IMcpToolResult {
@@ -89,6 +93,24 @@ function normalizeCriteriaList(items: Array<string | IWorkflowTaskCriterionInput
 
 function validateCanonicalStatusExact(raw?: string): raw is (typeof CANONICAL_TASK_STATUSES)[number] {
 	return typeof raw === 'string' && (CANONICAL_TASK_STATUSES as readonly string[]).includes(raw.trim())
+}
+
+function runCompletionGates(root: string, runCheck?: boolean, runTest?: boolean): string | null {
+	const gates: Array<{ enabled?: boolean; script: string }> = [
+		{ enabled: runCheck, script: 'ai:check' },
+		{ enabled: runTest, script: 'ai:test' }
+	]
+	for (const gate of gates) {
+		if (!gate.enabled) continue
+		try {
+			execSync(`npm run ${gate.script}`, { cwd: root, stdio: 'pipe', encoding: 'utf-8' })
+		} catch (error: unknown) {
+			const err = error as { stdout?: string; stderr?: string; message?: string }
+			const details = (err.stderr || err.stdout || err.message || 'Unknown error').trim()
+			return `Completion gate "npm run ${gate.script}" failed:\n${details}`
+		}
+	}
+	return null
 }
 
 function enforceCloseGate(task: IParsedTask, targetStatus: string): string | null {
@@ -214,6 +236,9 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			priority: formatCanonicalPriority(args.priority),
 			type: args.type?.trim(),
 			created: TODAY_ISO(),
+			createdAt: new Date().toISOString(),
+			closedAt: status === '[x] CLOSED' ? new Date().toISOString() : undefined,
+			tokensSpent: args.tokensSpent,
 			status,
 			statusIsCanonical: true,
 			dependencies: args.dependencies?.trim(),
@@ -321,6 +346,14 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			}
 			const closeError = enforceCloseGate(updated, candidateStatus)
 			if (closeError) return errorResult(closeError)
+			if (candidateStatus === '[x] CLOSED') {
+				const gateError = runCompletionGates(root, args.runCheck, args.runTest)
+				if (gateError) return errorResult(gateError)
+				updated.closedAt = new Date().toISOString()
+			}
+			if (args.tokensSpent !== undefined) {
+				updated.tokensSpent = args.tokensSpent
+			}
 			updated.status = candidateStatus
 			updated.statusIsCanonical = true
 		} else {
@@ -359,11 +392,18 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		const closeError = enforceCloseGate(existing, targetStatus)
 		if (closeError) return errorResult(closeError)
 
+		if (targetStatus === '[x] CLOSED') {
+			const gateError = runCompletionGates(root, args.runCheck, args.runTest)
+			if (gateError) return errorResult(gateError)
+		}
+
 		const updated: IParsedTask = {
 			...existing,
 			status: targetStatus,
 			statusIsCanonical: true,
-			updated: TODAY_ISO()
+			updated: TODAY_ISO(),
+			...(targetStatus === '[x] CLOSED' ? { closedAt: new Date().toISOString() } : {}),
+			...(args.tokensSpent !== undefined ? { tokensSpent: args.tokensSpent } : {})
 		}
 
 		writeFileSync(updated.filePath, serializeCanonicalTask(updated), 'utf-8')

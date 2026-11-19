@@ -1,10 +1,11 @@
 # [TASK-104] Add ai:check/ai:test completion gates, createdAt/closedAt timestamps, and tokensSpent to workflow MCP
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Component / Package**: `@katlux/mcp-workflow` (`packages/katlux-mcp-workflow/**`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -25,7 +26,7 @@
 
 ## 3. Acceptance Criteria
 
-- [ ] `katlux_workflow_task` accepts optional `runCheck` (`ai:check`) and `runTest` (`ai:test`) boolean parameters on completion (default `false`, documented as recommended for coding tasks)
-- [ ] Tasks automatically record `createdAt` on creation and `closedAt` when transitioned to `[x] CLOSED`
-- [ ] Task completion supports recording `tokensSpent` when token usage data is available or provided
-- [ ] Unit tests cover the new parameters, timestamp lifecycle, and token recording behavior
+- [x] `katlux_workflow_task` accepts optional `runCheck` (`ai:check`) and `runTest` (`ai:test`) boolean parameters on completion (default `false`, documented as recommended for coding tasks)
+- [x] Tasks automatically record `createdAt` on creation and `closedAt` when transitioned to `[x] CLOSED`
+- [x] Task completion supports recording `tokensSpent` when token usage data is available or provided
+- [x] Unit tests cover the new parameters, timestamp lifecycle, and token recording behavior

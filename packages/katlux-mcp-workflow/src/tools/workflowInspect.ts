@@ -22,6 +22,12 @@ const WorkflowInspectSchema = z.object({
 	milestone: z.string().optional(),
 	relatedTask: z.string().optional(),
 	component: z.string().optional(),
+	createdAfter: z.string().optional(),
+	createdBefore: z.string().optional(),
+	closedAfter: z.string().optional(),
+	closedBefore: z.string().optional(),
+	minTokens: z.number().min(0).optional(),
+	maxTokens: z.number().min(0).optional(),
 	sortBy: z.enum(['id', 'priority', 'status', 'milestone']).optional(),
 	limit: z.number().int().min(1).max(500).optional(),
 	repair: z.boolean().optional()
@@ -117,6 +123,50 @@ export async function handleWorkflowInspect(
 		if (args.type) {
 			const ty = args.type.trim().toLowerCase()
 			tasks = tasks.filter(t => (t.type || '').toLowerCase().includes(ty))
+		}
+		if (args.createdAfter) {
+			const afterMs = Date.parse(args.createdAfter)
+			if (!Number.isNaN(afterMs)) {
+				tasks = tasks.filter(t => {
+					const ts = Date.parse(t.createdAt || t.created)
+					return !Number.isNaN(ts) && ts >= afterMs
+				})
+			}
+		}
+		if (args.createdBefore) {
+			const beforeMs = Date.parse(args.createdBefore)
+			if (!Number.isNaN(beforeMs)) {
+				tasks = tasks.filter(t => {
+					const ts = Date.parse(t.createdAt || t.created)
+					return !Number.isNaN(ts) && ts <= beforeMs
+				})
+			}
+		}
+		if (args.closedAfter) {
+			const afterMs = Date.parse(args.closedAfter)
+			if (!Number.isNaN(afterMs)) {
+				tasks = tasks.filter(t => {
+					if (!t.closedAt) return false
+					const ts = Date.parse(t.closedAt)
+					return !Number.isNaN(ts) && ts >= afterMs
+				})
+			}
+		}
+		if (args.closedBefore) {
+			const beforeMs = Date.parse(args.closedBefore)
+			if (!Number.isNaN(beforeMs)) {
+				tasks = tasks.filter(t => {
+					if (!t.closedAt) return false
+					const ts = Date.parse(t.closedAt)
+					return !Number.isNaN(ts) && ts <= beforeMs
+				})
+			}
+		}
+		if (args.minTokens !== undefined) {
+			tasks = tasks.filter(t => t.tokensSpent !== undefined && t.tokensSpent >= args.minTokens!)
+		}
+		if (args.maxTokens !== undefined) {
+			tasks = tasks.filter(t => t.tokensSpent !== undefined && t.tokensSpent <= args.maxTokens!)
 		}
 
 		const sortBy = args.sortBy || 'id'

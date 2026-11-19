@@ -273,7 +273,11 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 	const priority = formatCanonicalPriority(extractMeta(['Priority']))
 	const type = extractMeta(['Type'])
 	const created = extractMeta(['Created', 'Date']) || TODAY_ISO()
+	const createdAt = extractMeta(['Created At', 'CreatedAt'])
 	const updated = extractMeta(['Updated'])
+	const closedAt = extractMeta(['Closed At', 'ClosedAt'])
+	const rawTokens = extractMeta(['Tokens Spent', 'TokensSpent'])
+	const tokensSpent = rawTokens !== undefined && rawTokens !== '' && !Number.isNaN(Number(rawTokens)) ? Number(rawTokens) : undefined
 	const dependencies = extractMeta(['Related Tasks', 'Dependencies', 'Depends On'])
 	const milestone = extractMeta(['Target Milestone', 'Milestone'])
 	const component = extractMeta(['Component / Package', 'Component', 'Package'], false)
@@ -388,7 +392,10 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 		priority,
 		type,
 		created,
+		createdAt,
 		updated,
+		closedAt,
+		tokensSpent,
 		status,
 		statusIsCanonical: statusIsCanonical && Boolean(normalizedStatus),
 		dependencies,
@@ -422,7 +429,10 @@ export function serializeCanonicalTask(task: IParsedTask): string {
 	if (task.type) metaLines.push(`- **Type**: \`${task.type}\``)
 	if (task.dependencies) metaLines.push(`- **Related Tasks**: ${task.dependencies}`)
 	metaLines.push(`- **Assignee**: ${task.assignee || 'Unassigned'}`)
+	if (task.createdAt) metaLines.push(`- **Created At**: ${task.createdAt}`)
 	if (task.updated) metaLines.push(`- **Updated**: ${task.updated}`)
+	if (task.closedAt) metaLines.push(`- **Closed At**: ${task.closedAt}`)
+	if (task.tokensSpent !== undefined) metaLines.push(`- **Tokens Spent**: ${task.tokensSpent}`)
 
 	const blocks: string[] = [
 		metaLines.join('\n'),

@@ -537,5 +537,112 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 		const parentAfterSecond = await handleWorkflowInspect({ cwd: root, action: 'get', id: 'TASK-001' })
 		expect(parentAfterSecond.content[0].text).toContain('[x] CLOSED')
 	})
+
+	it('records createdAt, closedAt, tokensSpent and filters by them in inspect', async () => {
+		handleWorkflowInit({ cwd: root })
+
+		const created = handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Timestamped Task',
+			problem: 'Track cycle time.',
+			scope: '`src/a.ts`',
+			acceptanceCriteria: [{ text: 'Done', checked: true }]
+		})
+		expect(created.isError).toBeFalsy()
+
+		const taskFile = join(root, 'todo/tasks/TASK-001-timestamped-task.md')
+		const rawCreated = readFileSync(taskFile, 'utf-8')
+		expect(rawCreated).toMatch(/- \*\*Created At\*\*: \d{4}-\d{2}-\d{2}T/)
+		expect(rawCreated).not.toContain('**Closed At**')
+
+		const closed = handleWorkflowTask({
+			cwd: root,
+			action: 'transition',
+			id: 'TASK-001',
+			status: '[x] CLOSED',
+			tokensSpent: 1500
+		})
+		expect(closed.isError).toBeFalsy()
+
+		const rawClosed = readFileSync(taskFile, 'utf-8')
+		expect(rawClosed).toMatch(/- \*\*Closed At\*\*: \d{4}-\d{2}-\d{2}T/)
+		expect(rawClosed).toContain('- **Tokens Spent**: 1500')
+
+		const filteredTokens = await handleWorkflowInspect({
+			cwd: root,
+			action: 'list',
+			minTokens: 1000,
+			maxTokens: 2000
+		})
+		expect(filteredTokens.content[0].text).toContain('TASK-001')
+
+		const filteredOutTokens = await handleWorkflowInspect({
+			cwd: root,
+			action: 'list',
+			minTokens: 2000
+		})
+		expect(filteredOutTokens.content[0].text).not.toContain('TASK-001')
+
+		const filteredDates = await handleWorkflowInspect({
+			cwd: root,
+			action: 'list',
+			createdAfter: '2020-01-01T00:00:00.000Z',
+			closedAfter: '2020-01-01T00:00:00.000Z'
+		})
+		expect(filteredDates.content[0].text).toContain('TASK-001')
+
+		const filteredFuture = await handleWorkflowInspect({
+			cwd: root,
+			action: 'list',
+			closedAfter: '2099-01-01T00:00:00.000Z'
+		})
+		expect(filteredFuture.content[0].text).not.toContain('TASK-001')
+	})
+
+	it('enforces runCheck (ai:check) and runTest (ai:test) completion gates', () => {
+		handleWorkflowInit({ cwd: root })
+		writeFileSync(
+			join(root, 'package.json'),
+			JSON.stringify({
+				name: 'tmp-test',
+				scripts: {
+					'ai:check': 'node -e "process.exit(0)"',
+					'ai:test': 'node -e "process.exit(1)"'
+				}
+			}),
+			'utf-8'
+		)
+
+		handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Gated Task',
+			problem: 'Verify gates.',
+			scope: '`src/a.ts`',
+			acceptanceCriteria: [{ text: 'Done', checked: true }]
+		})
+
+		const failedTestGate = handleWorkflowTask({
+			cwd: root,
+			action: 'transition',
+			id: 'TASK-001',
+			status: '[x] CLOSED',
+			runCheck: true,
+			runTest: true
+		})
+		expect(failedTestGate.isError).toBe(true)
+		expect(failedTestGate.content[0].text).toContain('Completion gate "npm run ai:test" failed')
+
+		const passedCheckOnly = handleWorkflowTask({
+			cwd: root,
+			action: 'transition',
+			id: 'TASK-001',
+			status: '[x] CLOSED',
+			runCheck: true,
+			runTest: false
+		})
+		expect(passedCheckOnly.isError).toBeFalsy()
+	})
 })
 
