@@ -1,11 +1,12 @@
 # [BUG-114] Release Pipeline Hardening: Fix @katlux/mcp-core Topological Order, Direct-Publish Prebuild Guard, Publish-Flow latest Protection & README MCP Sync
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `publish.mjs`, `scripts/publish/**`, `README.md`, `packages/katlux-mcp-workflow/README.md`
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -43,8 +44,8 @@ Re-evaluation of M2, M3, M4, m5, and m8 (`publish.mjs`, `scripts/publish/**`, `R
 
 ## 3. Acceptance Criteria
 
-- [ ] Fix topological sorting and dependency graph detection in `scripts/publish/versioningAndPlans.mjs` (`sortPackagesTopologically`, `isDependentOnPackage`, `findBlockedUpstream`) so `@katlux/mcp-core` (and its plugins) are sorted and published BEFORE `@katlux/toolkit` whenever `@katlux/toolkit` syncs `katlux.mcpVersion`, and dynamically inspect `dependencies`, `peerDependencies`, and `optionalDependencies` across all workspace packages rather than relying on hardcoded package lists.
-- [ ] In `scripts/publish/versioningAndPlans.mjs` (`applyReleasePlanToPackageJsons`) and `scripts/publish/releaseExecutor.mjs`, sync internal `@katlux/*` version ranges across both `dependencies` and `peerDependencies`, and ensure `executeReleasePlan` never runs `npm publish --ignore-scripts` after mutating `package.json` without executing `prebuildPackages` (so `dist/module.json` can never carry a stale version even when `alreadyPrepared` is false).
-- [ ] Enforce pre-release `latest` dist-tag protection (`isPrereleaseVersion`) inside `buildInteractiveReleasePlan` (`publish.mjs`) and `executeReleasePlan` (`scripts/publish/releaseExecutor.mjs`) — not only in `runSyncTags` — requiring `--force-latest` or explicit confirmation whenever `targetChannel === 'latest'` is paired with a pre-release version.
-- [ ] Ensure `runPreflight()` in `scripts/publish/versioningAndPlans.mjs` executes `npm run lint` alongside `npm run typecheck:all` and `npm run test`, and ensure `SIGINT`/`SIGTERM` or partial-publish aborts still synchronize `CHANGELOG.md`, `README.md`, and `.agents/skills/katlux-config/SKILL.md` for any packages that were already published to npm during that session.
-- [ ] Update root `README.md` (`Packages` table and `AI Skills & MCP Server` section) to replace the legacy `@katlux/mcp` row with `@katlux/mcp-core`, `@katlux/mcp-helper`, and `@katlux/mcp-workflow`, add the missing npm version badge to `packages/katlux-mcp-workflow/README.md`, and add unit tests in `tests/release/` covering `@katlux/mcp-core -> @katlux/toolkit` cascade abort, `alreadyPrepared: false` prebuild enforcement, and `latest` pre-release guard during `executeReleasePlan`.
+- [x] Fix topological sorting and dependency graph detection in `scripts/publish/versioningAndPlans.mjs` (`sortPackagesTopologically`, `isDependentOnPackage`, `findBlockedUpstream`) so `@katlux/mcp-core` (and its plugins) are sorted and published BEFORE `@katlux/toolkit` whenever `@katlux/toolkit` syncs `katlux.mcpVersion`, and dynamically inspect `dependencies`, `peerDependencies`, and `optionalDependencies` across all workspace packages rather than relying on hardcoded package lists.
+- [x] In `scripts/publish/versioningAndPlans.mjs` (`applyReleasePlanToPackageJsons`) and `scripts/publish/releaseExecutor.mjs`, sync internal `@katlux/*` version ranges across both `dependencies` and `peerDependencies`, and ensure `executeReleasePlan` never runs `npm publish --ignore-scripts` after mutating `package.json` without executing `prebuildPackages` (so `dist/module.json` can never carry a stale version even when `alreadyPrepared` is false).
+- [x] Enforce pre-release `latest` dist-tag protection (`isPrereleaseVersion`) inside `buildInteractiveReleasePlan` (`publish.mjs`) and `executeReleasePlan` (`scripts/publish/releaseExecutor.mjs`) — not only in `runSyncTags` — requiring `--force-latest` or explicit confirmation whenever `targetChannel === 'latest'` is paired with a pre-release version.
+- [x] Ensure `runPreflight()` in `scripts/publish/versioningAndPlans.mjs` executes `npm run lint` alongside `npm run typecheck:all` and `npm run test`, and ensure `SIGINT`/`SIGTERM` or partial-publish aborts still synchronize `CHANGELOG.md`, `README.md`, and `.agents/skills/katlux-config/SKILL.md` for any packages that were already published to npm during that session.
+- [x] Update root `README.md` (`Packages` table and `AI Skills & MCP Server` section) to replace the legacy `@katlux/mcp` row with `@katlux/mcp-core`, `@katlux/mcp-helper`, and `@katlux/mcp-workflow`, add the missing npm version badge to `packages/katlux-mcp-workflow/README.md`, and add unit tests in `tests/release/` covering `@katlux/mcp-core -> @katlux/toolkit` cascade abort, `alreadyPrepared: false` prebuild enforcement, and `latest` pre-release guard during `executeReleasePlan`.

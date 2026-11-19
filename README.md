@@ -19,7 +19,9 @@ Katlux is a modern, high-performance UI toolkit, data provider engine, and themi
 | `@katlux/preset-dark` | `0.1.1-alpha.51` | Dark mode preset & styling variables | `npm install @katlux/preset-dark@alpha` |
 | `@katlux/block-charts` | `0.1.1-alpha.120` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
 | `@katlux/block-ecommerce` | `0.1.1-alpha.120` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
-| `@katlux/mcp` | `0.1.0-alpha.25` | Model Context Protocol (MCP) server & workspace introspection | `npm install @katlux/mcp@alpha` |
+| `@katlux/mcp-core` | `0.1.0-alpha.25` | Model Context Protocol (MCP) core server & plugin host | `npm install @katlux/mcp-core@alpha` |
+| `@katlux/mcp-helper` | `0.1.0-alpha.0` | Katlux UI & DataProvider MCP tools plugin | `npm install @katlux/mcp-helper@alpha` |
+| `@katlux/mcp-workflow` | `0.1.0-alpha.0` | Schema-enforced AI task & workflow MCP plugin | `npm install @katlux/mcp-workflow@alpha` |
 
 ## Quick Start
 
@@ -55,7 +57,7 @@ Katlux is a modern, high-performance UI toolkit, data provider engine, and themi
 
 ## AI Skills & MCP Server
 
-Katlux ships modular AI skill files and an index (`KATLUX_INDEX.md`) that document every component API, data provider, design token, and preset configuration, alongside an MCP server (`@katlux/mcp`) for AI coding assistants.
+Katlux ships modular AI skill files and an index (`KATLUX_INDEX.md`) that document every component API, data provider, design token, and preset configuration, alongside modular MCP servers (`@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow`) for AI coding assistants.
 
 **Add the AI skills to your project with a single command:**
 

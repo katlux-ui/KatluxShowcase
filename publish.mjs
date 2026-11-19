@@ -168,6 +168,19 @@ async function buildInteractiveReleasePlan(selectedPkgs, prompt) {
 		} else {
 			targetVersion = (await prompt.ask(`   New version (default: ${c.green}${suggestedVersion}${c.reset}): `)) || suggestedVersion
 		}
+
+		if (targetChannel === 'latest' && isPrereleaseVersion(targetVersion) && !forceLatest) {
+			if (isYes) {
+				console.error(`${c.red}❌ Refusing to publish pre-release ${pkg.name}@${targetVersion} with 'latest' dist-tag without --force-latest.${c.reset}`)
+				process.exit(1)
+			}
+			const confirmLatest = (await prompt.ask(`   ${c.yellow}⚠️  Assign 'latest' dist-tag to pre-release ${targetVersion}? (y/N): ${c.reset}`)).trim().toLowerCase()
+			if (confirmLatest !== 'y' && confirmLatest !== 'yes') {
+				console.error(`${c.red}❌ Release cancelled: pre-release version cannot use 'latest' dist-tag without confirmation.${c.reset}`)
+				process.exit(1)
+			}
+		}
+
 		plan.push({ ...pkg, currentVersion: pkg.version, targetVersion, targetChannel })
 	}
 	return sortPackagesTopologically(plan)
@@ -238,6 +251,18 @@ export async function main() {
 		console.warn(`\n\n${c.yellow}⚠️ Received ${signal}. Restoring unpublished package.json files...${c.reset}`)
 		const restored = restoreUnpublishedPackages(releasePlan, publishedPackages, packageSnapshots)
 		if (restored.length > 0) console.log(`   ${c.yellow}Restored ${restored.length} package.json file(s): ${restored.join(', ')}${c.reset}`)
+		if (publishedPackages.size > 0 && !isDryRun) {
+			const publishedItems = releasePlan.filter(item => publishedPackages.has(item.name))
+			try {
+				if (updateChangelog && !skipChangelog) {
+					syncChangelog(changelogPath, publishedItems, { isDryRun: false })
+				}
+				syncSkillDocs(publishedItems, { isDryRun: false })
+				syncReadmeVersions(publishedItems, { isDryRun: false })
+			} catch (syncErr) {
+				console.warn(`   ${c.yellow}⚠️ Partial doc sync during ${signal} cleanup: ${syncErr.message}${c.reset}`)
+			}
+		}
 		for (const r of results) {
 			if (!publishedPackages.has(r.name) && r.status !== 'skipped' && r.status !== 'failed') {
 				r.status = 'reverted'
