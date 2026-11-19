@@ -18,19 +18,47 @@ export interface ISafeReadOptions {
  */
 export const SECRET_DENYLIST_PATTERNS = [
 	'.env*',
+	'*.env',
+	'.dev.vars',
 	'*.pem',
 	'*.key',
 	'*.p12',
 	'*.pfx',
 	'*.keystore',
 	'*.jks',
+	'*.crt',
+	'*.cer',
+	'*.der',
+	'*.csr',
+	'*.asc',
+	'*.gpg',
+	'*.pgp',
+	'*.age',
+	'*.kdbx',
+	'*.ovpn',
 	'id_rsa*',
 	'id_ed25519*',
+	'id_ed25519_sk*',
+	'id_ecdsa*',
+	'id_dsa*',
+	'.ssh/*',
 	'credentials*.json',
 	'service-account*.json',
 	'secrets.*',
+	'kubeconfig*',
+	'.kube/*',
 	'.npmrc',
 	'.netrc',
+	'.pypirc',
+	'.yarnrc*',
+	'.gemrc',
+	'.git-credentials',
+	'.pgpass',
+	'.my.cnf',
+	'.s3cfg',
+	'.aws/*',
+	'.gcloud/*',
+	'master.key',
 	'*.sqlite',
 	'*.sqlite3',
 	'*.db',
@@ -50,12 +78,21 @@ export function isDenylistedPath(filePath: string): boolean {
 	const segments = normalized.split('/').filter(Boolean)
 	for (const segment of segments) {
 		const segLower = segment.toLowerCase()
-		if (segLower === '.env' || segLower.startsWith('.env.') || segLower === 'secrets' || segLower.startsWith('secrets.')) {
+		if (
+			segLower.startsWith('.env') ||
+			segLower.endsWith('.env') ||
+			segLower === 'secrets' ||
+			segLower.startsWith('secrets.') ||
+			segLower === '.ssh' ||
+			segLower === '.kube' ||
+			segLower === '.aws' ||
+			segLower === '.gcloud'
+		) {
 			return true
 		}
 	}
 
-	if (base === '.env' || base.startsWith('.env.')) {
+	if (base.startsWith('.env') || base.endsWith('.env') || base === '.dev.vars') {
 		return true
 	}
 
@@ -66,8 +103,20 @@ export function isDenylistedPath(filePath: string): boolean {
 		base.endsWith('.pfx') ||
 		base.endsWith('.keystore') ||
 		base.endsWith('.jks') ||
+		base.endsWith('.crt') ||
+		base.endsWith('.cer') ||
+		base.endsWith('.der') ||
+		base.endsWith('.csr') ||
+		base.endsWith('.asc') ||
+		base.endsWith('.gpg') ||
+		base.endsWith('.pgp') ||
+		base.endsWith('.age') ||
+		base.endsWith('.kdbx') ||
+		base.endsWith('.ovpn') ||
 		base.startsWith('id_rsa') ||
-		base.startsWith('id_ed25519')
+		base.startsWith('id_ed25519') ||
+		base.startsWith('id_ecdsa') ||
+		base.startsWith('id_dsa')
 	) {
 		return true
 	}
@@ -77,8 +126,17 @@ export function isDenylistedPath(filePath: string): boolean {
 		(base.startsWith('service-account') && base.endsWith('.json')) ||
 		base.startsWith('secrets.') ||
 		base === 'secrets' ||
+		base.startsWith('kubeconfig') ||
 		base === '.npmrc' ||
-		base === '.netrc'
+		base === '.netrc' ||
+		base === '.pypirc' ||
+		base.startsWith('.yarnrc') ||
+		base === '.gemrc' ||
+		base === '.git-credentials' ||
+		base === '.pgpass' ||
+		base === '.my.cnf' ||
+		base === '.s3cfg' ||
+		base === 'master.key'
 	) {
 		return true
 	}
