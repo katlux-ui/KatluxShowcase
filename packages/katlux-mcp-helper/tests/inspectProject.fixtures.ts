@@ -1,13 +1,14 @@
 import { join } from 'node:path'
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { clearWorkspaceIndexCache } from '@katlux/mcp-core'
+import { clearWorkspaceIndexCache, setTestServerRoot } from '@katlux/mcp-core'
 
 /**
  * Local test fixture builder for Helper inspectProject specs.
  */
 export function createInspectOrdersFixture(): string {
 	const fixtureDir = mkdtempSync(join(tmpdir(), 'katlux-inspect-fixture-'))
+	setTestServerRoot(fixtureDir)
 
 	writeFileSync(
 		join(fixtureDir, 'package.json'),
@@ -132,6 +133,7 @@ Refactors pages/orders.vue and composables/useOrders.ts
 }
 
 export function cleanupInspectFixture(fixtureDir: string): void {
+	setTestServerRoot(process.cwd())
 	clearWorkspaceIndexCache()
 	if (existsSync(fixtureDir)) {
 		rmSync(fixtureDir, { recursive: true, force: true })

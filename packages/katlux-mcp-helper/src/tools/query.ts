@@ -276,7 +276,7 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 			subResult = handleGetProvider({ name: value })
 			break
 		case 'config':
-			return handleGetConfig(value, format)
+			return handleGetConfig(value, args.format)
 		case 'token':
 			subResult = handleGetTokens({ category: value === 'all' || !value ? (args.filter || undefined) : value })
 			break

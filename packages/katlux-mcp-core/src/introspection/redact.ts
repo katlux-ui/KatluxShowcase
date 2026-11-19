@@ -12,7 +12,8 @@ const NON_SECRET_KEYS = new Set([
 	'uniquekey',
 	'rowkey',
 	'cachekey',
-	'storagekey'
+	'storagekey',
+	'apiurl'
 ])
 
 const SENSITIVE_KEY_EXACT = new Set([

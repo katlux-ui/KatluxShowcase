@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
 	clearWorkspaceIndexCache,
-	handleInspectProject
+	handleInspectProject,
+	setTestServerRoot
 } from '../src/index.js'
 import {
 	analyzeTestFile,
@@ -27,11 +28,13 @@ describe('TASK-073: Test Suite & BDD .feature / Step-Definition Indexing, Graph 
 
 	function createTempWorkspace(prefix = 'katlux-task073-'): string {
 		const dir = mkdtempSync(join(tmpdir(), prefix))
+		setTestServerRoot(dir)
 		tempDirs.push(dir)
 		return dir
 	}
 
 	afterEach(() => {
+		setTestServerRoot(process.cwd())
 		clearWorkspaceIndexCache()
 		for (const dir of tempDirs) {
 			if (existsSync(dir)) {

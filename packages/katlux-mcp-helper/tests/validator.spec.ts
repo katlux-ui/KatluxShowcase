@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { setTestServerRoot } from '@katlux/mcp-core'
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -92,6 +93,7 @@ KPanel(title="Dashboard")
 
 		beforeAll(() => {
 			testWs = mkdtempSync(join(tmpdir(), 'katlux-validator-test-'))
+			setTestServerRoot(testWs)
 			// Create project manifest so assertInspectableRoot succeeds
 			writeFileSync(
 				join(testWs, 'package.json'),
@@ -109,6 +111,7 @@ KPanel(title="Dashboard")
 		})
 
 		afterAll(() => {
+			setTestServerRoot(process.cwd())
 			rmSync(testWs, { recursive: true, force: true })
 		})
 

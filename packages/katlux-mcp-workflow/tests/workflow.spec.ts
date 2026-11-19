@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createServer, clearWorkspaceIndexCache } from '@katlux/mcp-core'
+import { createServer, clearWorkspaceIndexCache, setTestServerRoot } from '@katlux/mcp-core'
 import {
 	createKatluxWorkflowPlugin,
 	handleWorkflowInit,
@@ -16,6 +16,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 	beforeEach(() => {
 		clearWorkspaceIndexCache()
 		root = mkdtempSync(join(tmpdir(), 'katlux-workflow-test-'))
+		setTestServerRoot(root)
 		writeFileSync(
 			join(root, 'package.json'),
 			JSON.stringify({ name: 'non-katlux-backend', dependencies: { hono: '^4.0.0' } })
@@ -23,6 +24,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 	})
 
 	afterEach(() => {
+		setTestServerRoot(process.cwd())
 		clearWorkspaceIndexCache()
 		if (existsSync(root)) rmSync(root, { recursive: true, force: true })
 	})

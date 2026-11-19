@@ -6,6 +6,7 @@ import {
 	handleBatch as handleCoreBatch,
 	clearWorkspaceIndexCache,
 	createServer as createCoreServer,
+	setTestServerRoot,
 	type IInspectProjectArgs
 } from '@katlux/mcp-core'
 import { createKatluxHelperPlugin, dispatchHelperTool, katluxEnricher } from '../src/index.js'
@@ -396,6 +397,10 @@ describe('katlux_inspect_project (TASK-057-3)', () => {
 	})
 
 	describe('Inspecting KatluxShowcase monorepo workspace itself', { timeout: 30000 }, () => {
+		beforeEach(() => {
+			setTestServerRoot(process.cwd())
+		})
+
 		it('successfully introspects KatluxShowcase root without errors', async () => {
 			const res = await handleInspectProject({
 				scope: 'overview',

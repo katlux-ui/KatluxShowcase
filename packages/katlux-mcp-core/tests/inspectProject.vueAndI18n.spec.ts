@@ -10,13 +10,15 @@ import {
 	analyzeVueComponent,
 	analyzeLocaleFile,
 	extractI18nCalls,
-	isInspectableSourceFile
+	isInspectableSourceFile,
+	setTestServerRoot
 } from '../src/index.js'
 
 const createdDirs: string[] = []
 
 function makeFixture(): string {
 	const dir = mkdtempSync(join(tmpdir(), 'katlux-task074-core-'))
+	setTestServerRoot(dir)
 	createdDirs.push(dir)
 	writeFileSync(
 		join(dir, 'package.json'),
@@ -26,6 +28,7 @@ function makeFixture(): string {
 }
 
 afterEach(() => {
+	setTestServerRoot(process.cwd())
 	clearWorkspaceIndexCache()
 	while (createdDirs.length > 0) {
 		const dir = createdDirs.pop()!

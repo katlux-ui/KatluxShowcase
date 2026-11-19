@@ -11,6 +11,7 @@ import {
 	gitExecHooks,
 	handleInspectProject as handleCoreInspectProject,
 	schedulePrewarm,
+	setTestServerRoot,
 	type IInspectProjectArgs
 } from '@katlux/mcp-core'
 import { katluxEnricher } from '../src/index.js'
@@ -101,10 +102,12 @@ describe('katlux_inspect_project scope="diff" (TASK-071)', () => {
 	beforeEach(() => {
 		clearWorkspaceIndexCache()
 		repoDir = mkdtempSync(join(tmpdir(), 'katlux-diff-fixture-'))
+		setTestServerRoot(repoDir)
 		setupGitOrdersApp(repoDir)
 	})
 
 	afterEach(() => {
+		setTestServerRoot(process.cwd())
 		vi.restoreAllMocks()
 		clearWorkspaceIndexCache()
 		if (existsSync(repoDir)) {

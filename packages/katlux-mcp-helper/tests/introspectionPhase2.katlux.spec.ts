@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import {
 	handleInspectProject as handleCoreInspectProject,
 	clearWorkspaceIndexCache,
+	setTestServerRoot,
 	type IInspectProjectArgs
 } from '@katlux/mcp-core'
 import { analyzeRouteDataFilters, katluxEnricher } from '../src/index.js'
@@ -18,6 +19,7 @@ describe('Katlux Helper Introspection Enrichment: Providers, DataFilters & End-t
 	beforeEach(() => {
 		clearWorkspaceIndexCache()
 		fixtureDir = mkdtempSync(join(tmpdir(), 'katlux-helper-phase2-'))
+		setTestServerRoot(fixtureDir)
 
 		writeFileSync(
 			join(fixtureDir, 'package.json'),

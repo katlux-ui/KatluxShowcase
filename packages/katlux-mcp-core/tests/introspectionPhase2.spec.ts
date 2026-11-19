@@ -6,7 +6,8 @@ import {
 	handleInspectProject,
 	clearWorkspaceIndexCache,
 	analyzeSqlFile,
-	analyzeEmbeddedQueries
+	analyzeEmbeddedQueries,
+	setTestServerRoot
 } from '../src/index.js'
 
 describe('Katlux Project Introspection Phase 2: SQL & Server Data Layer (TASK-057-5)', () => {
@@ -15,6 +16,7 @@ describe('Katlux Project Introspection Phase 2: SQL & Server Data Layer (TASK-05
 	beforeEach(() => {
 		clearWorkspaceIndexCache()
 		fixtureDir = mkdtempSync(join(tmpdir(), 'katlux-phase2-fixture-'))
+		setTestServerRoot(fixtureDir)
 
 		// 1. package.json & nuxt.config.ts
 		writeFileSync(
