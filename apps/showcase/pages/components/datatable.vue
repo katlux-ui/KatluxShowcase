@@ -184,7 +184,7 @@ import { generateEncryptedEmployeeRows } from '~/data/datatableExamples'
 import DatatableBasicAndBatchExamples from '~/components/examples/datatable/DatatableBasicAndBatchExamples.vue'
 import DatatableApiReferenceTab from '~/components/examples/datatable/DatatableApiReferenceTab.vue'
 
-const { getClientKey, getServerDemoKey } = useDemoCrypto()
+const { getClientKey } = useDemoCrypto()
 
 const encryptedRowsData = generateEncryptedEmployeeRows()
 

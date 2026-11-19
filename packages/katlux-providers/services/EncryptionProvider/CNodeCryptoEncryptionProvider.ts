@@ -74,7 +74,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		return crypto.randomBytes(length)
 	}
 
-	static createDecipheriv(algorithm: string, key: crypto.CipherKey, iv: crypto.BinaryLike | null, options?: crypto.CipherCCMOptions): crypto.DecipherGCM {
+	static createDecipheriv(algorithm: string, key: NodeCrypto.CipherKey, iv: NodeCrypto.BinaryLike | null, options?: NodeCrypto.CipherCCMOptions): NodeCrypto.DecipherGCM {
 		return (crypto.createDecipheriv as any)(algorithm, key, iv, options)
 	}
 

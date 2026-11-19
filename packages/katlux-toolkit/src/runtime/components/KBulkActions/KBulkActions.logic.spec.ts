@@ -235,7 +235,7 @@ describe('KBulkActions Logic', () => {
 		it('executes dataset-scoped selectAll with resolved in-memory rows and preserves unselectedRows/filter metadata without warning (BUG-110)', () => {
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 			const actionFn = vi.fn()
-			const filter: IDataFilter = { active: true, conditions: [] }
+			const filter: IDataFilter = { active: true, conditions: [] } as any
 			const resolvedRows = [{ id: 1, name: 'A' }, { id: 3, name: 'C' }]
 			const unselectedRows = [{ id: 2, name: 'B' }]
 
@@ -265,7 +265,7 @@ describe('KBulkActions Logic', () => {
 		it('executes server-backed dataset-scoped selectAll with empty selectedRows cleanly without console.warn (BUG-110)', () => {
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 			const actionFn = vi.fn()
-			const filter: IDataFilter = { active: true, conditions: [] }
+			const filter: IDataFilter = { active: true, conditions: [] } as any
 
 			const { doAction } = useKBulkActionsLogic({
 				bulkActions: [makeBulkAction('Delete All', actionFn)],

@@ -11,7 +11,7 @@ describe('BUG-101: CAPIFlatClientDataProvider & CAPITreeClientDataProvider decry
 	const key = 'bug101-test-secret-key-32-bytes!!'
 
 	beforeEach(async () => {
-		encProvider = new CWebCryptoEncryptionProvider({ key })
+		encProvider = new CWebCryptoEncryptionProvider(key)
 	})
 
 	afterEach(() => {
@@ -36,7 +36,7 @@ describe('BUG-101: CAPIFlatClientDataProvider & CAPITreeClientDataProvider decry
 			}
 		})
 
-		const encryptedRows = await provider.encryptRows(plainRows as any)
+		const encryptedRows = await (provider as any).encryptRows(plainRows as any)
 		await provider.setData(encryptedRows as any)
 		await provider.loadPageData()
 		// Page 1 only visits rows 1 and 2; rows 3 and 4 are unvisited
@@ -73,7 +73,7 @@ describe('BUG-101: CAPIFlatClientDataProvider & CAPITreeClientDataProvider decry
 			}
 		})
 
-		const encryptedNodes = await provider.encryptRows(plainNodes as any)
+		const encryptedNodes = await (provider as any).encryptRows(plainNodes as any)
 		await provider.setData(encryptedNodes as any)
 		await provider.loadPageData()
 
@@ -114,7 +114,7 @@ describe('BUG-101: CAPIFlatClientDataProvider & CAPITreeClientDataProvider decry
 				key,
 				fields: ['name'],
 				decryptedCache: false,
-				aad: false
+				aad: false as any
 			}
 		})
 

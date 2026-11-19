@@ -104,8 +104,41 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	 * null when not accumulating (the displayed rows correspond to `currentPage`).
 	 * loadMore() never mutates `currentPage`; it tracks progress here instead.
 	 */
+	protected _loadedThroughPage: number | null = null
+	/** Query signature of the currently loaded pageData. */
+	protected _loadedQuerySignature: string | null = null
 	/** Active non-accumulating page load promise. */
 	protected _activePageLoad: Promise<void> | null = null
+
+	/** Merges incoming rows onto existing rows, deduplicating by `idKey` when present. */
+	protected mergeUniqueRows(existing: TRow[], incoming: TRow[]): TRow[] {
+		const idKey = this.idKey
+		const seen = new Set<any>()
+		const result: TRow[] = []
+		for (const row of existing) {
+			const id = row != null && typeof row === 'object' ? (row as any)[idKey] : row
+			const key = id !== undefined && id !== null ? id : row
+			if (!seen.has(key)) {
+				seen.add(key)
+				result.push(row)
+			}
+		}
+		for (const row of incoming) {
+			const id = row != null && typeof row === 'object' ? (row as any)[idKey] : row
+			const key = id !== undefined && id !== null ? id : row
+			if (!seen.has(key)) {
+				seen.add(key)
+				result.push(row)
+			}
+		}
+		return result
+	}
+
+	/** Updates `pageData` and `_loadedThroughPage` during an accumulation session. */
+	protected applyAccumulatedPageData(merged: TRow[], targetPage: number): void {
+		this.pageData = merged
+		this._loadedThroughPage = targetPage
+	}
 
 	/** Stable signature of the query parameters that determine page contents. */
 	protected _querySignature(): string {

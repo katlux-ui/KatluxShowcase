@@ -120,7 +120,7 @@ describe('KGantt Logic & Math Unit Tests', () => {
 
 	describe('BUG-045: selectAllScope & unselectedRows in KGantt', () => {
 		it('overrides selectAllScope to "dataset" and warns when virtualScroll is true with selectAllScope="page"', () => {
-			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			const warnSpy = (vi.spyOn as any)(console, 'warn').mockImplementation(() => {})
 			const { selectAllScope } = useKGanttLogic({
 				dataProvider: {},
 				columns: [],

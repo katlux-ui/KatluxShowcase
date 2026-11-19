@@ -28,13 +28,13 @@ describe('TASK-099: Unified DataProvider Locale Resolution', () => {
 	})
 
 	it('returns undefined when instance, project, and platform/i18n locales are all unset', () => {
-		const dp = new CFlatClientDataProvider({ rows: [], initialLoad: false })
+		const dp = new CFlatClientDataProvider({ initialLoad: false })
 		expect(dp.locale).toBeUndefined()
 	})
 
 	it('falls back to platform/i18n locale (string or ref) when instance and project locales are unset', () => {
 		;(globalThis as any).useNuxtApp = () => ({ $i18n: { locale: 'de-DE' } })
-		const dp = new CFlatClientDataProvider({ rows: [], initialLoad: false })
+		const dp = new CFlatClientDataProvider({ initialLoad: false })
 		expect(dp.locale).toBe('de-DE')
 
 		;(globalThis as any).useNuxtApp = () => ({ $i18n: { locale: { value: 'fr-FR' } } })
@@ -45,7 +45,7 @@ describe('TASK-099: Unified DataProvider Locale Resolution', () => {
 		;(globalThis as any).useNuxtApp = () => ({ $i18n: { locale: 'en-US' } })
 		;(globalThis as any).useAppConfig = () => ({ katluxProviders: { locale: 'es-ES' } })
 
-		const dp = new CFlatClientDataProvider({ rows: [], initialLoad: false })
+		const dp = new CFlatClientDataProvider({ initialLoad: false })
 		expect(dp.locale).toBe('es-ES')
 
 		setGlobalDataProviderConfig({ locale: 'tr-TR' })
@@ -58,7 +58,7 @@ describe('TASK-099: Unified DataProvider Locale Resolution', () => {
 		setGlobalDataProviderConfig({ locale: 'de-DE' })
 
 		const options: IDataProviderOptions = { locale: 'tr-TR', initialLoad: false }
-		const dp = new CFlatClientDataProvider({ ...options, rows: [] })
+		const dp = new CFlatClientDataProvider(options)
 		expect(dp.locale).toBe('tr-TR')
 
 		dp.locale = 'ja-JP'

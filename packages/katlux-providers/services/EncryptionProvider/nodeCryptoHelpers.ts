@@ -151,7 +151,7 @@ export function unsealNodeAesGcmEnvelope(
 	key: Buffer,
 	aad: string | Uint8Array | ArrayBuffer | undefined,
 	options: IEncryptionContext | undefined,
-	createDecipheriv: (algorithm: string, key: crypto.CipherKey, iv: crypto.BinaryLike | null, opts?: crypto.CipherCCMOptions) => crypto.DecipherGCM,
+	createDecipheriv: (algorithm: string, key: NodeCrypto.CipherKey, iv: NodeCrypto.BinaryLike | null, opts?: NodeCrypto.CipherCCMOptions) => NodeCrypto.DecipherGCM,
 	providerAllowUnboundAadFallback?: boolean
 ): any {
 	const iv = Buffer.from(payload.iv!, 'base64')
