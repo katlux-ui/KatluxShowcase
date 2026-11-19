@@ -2,7 +2,8 @@ import { CKeyManager } from '../CKeyManager'
 import {
 	getSubtleCrypto,
 	textEncoder,
-	escapeAadComponent,
+	extractDefaultRowId,
+	buildCanonicalFieldAad,
 	getSafeKeyIdentifier,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
 	attachSaltDerivationBudget,
@@ -13,19 +14,7 @@ import type {
 	IReencryptBatchOptions
 } from '../types'
 
-/**
- * Extracts a record's primary key using standard Katlux primary key fallbacks
- * (`id`, `_id`, `uuid`, `key`).
- */
-export function extractDefaultRowId(row: any): any {
-	if (row && typeof row === 'object') {
-		if (row.id !== undefined && row.id !== null) return row.id
-		if (row._id !== undefined && row._id !== null) return row._id
-		if (row.uuid !== undefined && row.uuid !== null) return row.uuid
-		if (row.key !== undefined && row.key !== null) return row.key
-	}
-	return undefined
-}
+export { extractDefaultRowId }
 
 /**
  * Builds standard contextual AAD string matching Katlux AEAD convention.
@@ -39,34 +28,14 @@ export function buildAadString(
 	recordId?: string | number,
 	getRowId?: (row: any) => string | number | undefined
 ): string {
-	const base = baseAad || ''
-	let rawRecId: any
-	if (recordId !== undefined && recordId !== null && recordId !== '') {
-		rawRecId = recordId
-	} else if (getRowId) {
-		rawRecId = getRowId(row)
-	} else {
-		rawRecId = extractDefaultRowId(row)
-	}
-	const recId = rawRecId !== undefined && rawRecId !== null && rawRecId !== '' ? String(rawRecId) : ''
-	const recordPart = recId ? `|record:${escapeAadComponent(recId)}` : ''
-	let contextPart = ''
-	if (aadFields && aadFields.length > 0 && row && typeof row === 'object') {
-		const sortedFields = [...aadFields].sort()
-		const parts: string[] = []
-		for (const f of sortedFields) {
-			const v = row[f]
-			let serialized = ''
-			if (v === null) {
-				serialized = 'null'
-			} else if (v !== undefined) {
-				serialized = typeof v === 'object' ? JSON.stringify(v) : String(v)
-			}
-			parts.push(`${escapeAadComponent(f)}=${escapeAadComponent(serialized)}`)
-		}
-		contextPart = `|ctx:${parts.join(',')}`
-	}
-	return `aad:${base}${recordPart}${contextPart}|field:${escapeAadComponent(field)}`
+	return buildCanonicalFieldAad({
+		data: row,
+		field,
+		baseAad,
+		aadFields,
+		recordId,
+		getRowId
+	})
 }
 
 /**
@@ -80,20 +49,39 @@ export function resolveFieldAad<TRow>(
 	getRowId: (r: TRow) => string | number | undefined,
 	options: IReencryptBatchOptions<TRow>
 ): Uint8Array | undefined {
+	const allowUnboundFallback = !options.strict && Boolean(options.allowUnboundAadFallback)
 	if (options.buildAad) {
 		const customAad = options.buildAad(row, field)
 		if (customAad) {
+			if (envelope.aad === false && !allowUnboundFallback) {
+				const code = options.strict ? 'ERR_STRICT_AAD_VIOLATION' : 'ERR_AAD_VIOLATION'
+				throw new Error(
+					`[reencryptBatch] ${code}: Envelope for field '${field}' explicitly specifies aad=false while AAD is required.`
+				)
+			}
 			return typeof customAad === 'string'
 				? textEncoder.encode(customAad)
 				: (customAad instanceof Uint8Array ? customAad : new Uint8Array(customAad))
 		}
+		if (envelope.aad === true) {
+			const code = options.strict ? 'ERR_STRICT_AAD_VIOLATION' : 'ERR_AAD_VIOLATION'
+			throw new Error(
+				`[reencryptBatch] ${code}: Envelope for field '${field}' requires AAD (aad=true), but buildAad returned empty.`
+			)
+		}
 		return undefined
 	}
-	if (envelope.aad !== false) {
-		const aadStr = buildAadString(row, field, options.baseAad, options.aadFields, rowId, getRowId)
-		return textEncoder.encode(aadStr)
+	if (envelope.aad === false) {
+		if (!allowUnboundFallback) {
+			const code = options.strict ? 'ERR_STRICT_AAD_VIOLATION' : 'ERR_AAD_VIOLATION'
+			throw new Error(
+				`[reencryptBatch] ${code}: Envelope for field '${field}' explicitly specifies aad=false while AAD is enforced.`
+			)
+		}
+		return undefined
 	}
-	return undefined
+	const aadStr = buildAadString(row, field, options.baseAad, options.aadFields, rowId, getRowId)
+	return textEncoder.encode(aadStr)
 }
 
 /**

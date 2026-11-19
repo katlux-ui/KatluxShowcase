@@ -66,6 +66,8 @@ export interface IEncryptionContext {
 	maxAllowedIterations?: number
 	/** Maximum distinct uncached PBKDF2 salt derivations permitted per batch/call (default: 5 in strict mode; queued up to safety cap in non-strict mode). */
 	maxSaltDerivations?: number
+	/** Explicitly allows legacy fallback decryption without AAD when an envelope omits AAD or sets `aad: false` in non-strict mode. Defaults to false. */
+	allowUnboundAadFallback?: boolean
 }
 
 /**
@@ -258,4 +260,6 @@ export interface IProviderEncryptionOptions {
 	maxAllowedIterations?: number
 	/** Maximum distinct uncached PBKDF2 salt derivations permitted per batch/call (default: 5 in strict mode; queued up to safety cap in non-strict mode). */
 	maxSaltDerivations?: number
+	/** Explicitly allows legacy fallback decryption without AAD when an envelope omits AAD or sets `aad: false` in non-strict mode. Defaults to false. */
+	allowUnboundAadFallback?: boolean
 }

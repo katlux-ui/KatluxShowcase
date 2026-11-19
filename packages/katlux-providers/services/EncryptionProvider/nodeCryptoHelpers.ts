@@ -1,5 +1,6 @@
 import * as crypto from 'node:crypto'
 import type { IEncryptedPayload, IEncryptionContext } from './types'
+import { resolveDecryptionAadOrThrow } from './encryptionHelpers'
 
 export interface ICachedNodeKeyEntry {
 	key: Buffer
@@ -130,7 +131,8 @@ export function unsealNodeAesGcmEnvelope(
 	key: Buffer,
 	aad: string | Uint8Array | ArrayBuffer | undefined,
 	options: IEncryptionContext | undefined,
-	createDecipheriv: (algorithm: string, key: crypto.CipherKey, iv: crypto.BinaryLike | null, opts?: crypto.CipherCCMOptions) => crypto.DecipherGCM
+	createDecipheriv: (algorithm: string, key: crypto.CipherKey, iv: crypto.BinaryLike | null, opts?: crypto.CipherCCMOptions) => crypto.DecipherGCM,
+	providerAllowUnboundAadFallback?: boolean
 ): any {
 	const iv = Buffer.from(payload.iv!, 'base64')
 	const fullCiphertext = Buffer.from(payload.ciphertext, 'base64')
@@ -155,43 +157,22 @@ export function unsealNodeAesGcmEnvelope(
 	const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
 	decipher.setAuthTag(authTag)
 
-	let hasAad = false
-	const aadExpected = Boolean(
-		aad ||
-		options?.aad !== undefined ||
-		options?.baseAad !== undefined ||
-		options?.bindRequestContextAad === true ||
-		(options?.aadFields && options.aadFields.length > 0)
+	const { aadBytes, hasAad, canUseUnboundFallback } = resolveDecryptionAadOrThrow(
+		'CNodeCryptoEncryptionProvider',
+		payload,
+		aad,
+		options,
+		providerAllowUnboundAadFallback
 	)
-
-	if (options?.strict && aadExpected) {
-		if (payload.aad === false) {
-			throw new Error('[CNodeCryptoEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Envelope explicitly specifies aad=false but AAD is required under strict mode.')
-		}
-		if (!aad) {
-			throw new Error('[CNodeCryptoEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Expected Authenticated Additional Data (AAD) is missing under strict mode.')
-		}
-	}
-
-	if (payload.aad === true && !aad) {
-		const prefix = options?.strict ? '[CNodeCryptoEncryptionProvider] ERR_STRICT_AAD_VIOLATION:' : '[CNodeCryptoEncryptionProvider]'
-		throw new Error(`${prefix} Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.`)
-	}
-
-	const shouldApplyAad = payload.aad === true || (payload.aad !== false && (options?.strict || options?.bindRequestContextAad === true || options?.aad !== undefined || Boolean(aad)))
-	if (shouldApplyAad && aad) {
-		const aadBuffer = Buffer.isBuffer(aad) ? aad : Buffer.from(typeof aad === 'string' ? aad : new Uint8Array(aad))
-		if (aadBuffer.length > 0) {
-			decipher.setAAD(aadBuffer)
-			hasAad = true
-		}
+	if (aadBytes) {
+		decipher.setAAD(Buffer.from(aadBytes.buffer, aadBytes.byteOffset, aadBytes.byteLength))
 	}
 
 	let decrypted: Buffer
 	try {
 		decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()])
 	} catch (firstErr: any) {
-		if (!payload.aad && hasAad && !options?.strict) {
+		if (!payload.aad && hasAad && canUseUnboundFallback) {
 			try {
 				const fallbackDecipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
 				fallbackDecipher.setAuthTag(authTag)
@@ -207,6 +188,11 @@ export function unsealNodeAesGcmEnvelope(
 	try {
 		const jsonString = decrypted.toString('utf8')
 		return JSON.parse(jsonString)
+	} catch (err: any) {
+		if (err instanceof SyntaxError) {
+			throw new SyntaxError('[CNodeCryptoEncryptionProvider] Decryption failed: Malformed JSON payload.')
+		}
+		throw err
 	} finally {
 		decrypted.fill(0)
 	}

@@ -302,6 +302,75 @@ export function escapeAadComponent(value: string): string {
 }
 
 /**
+ * Extracts a record's primary key using standard Katlux primary key fallbacks
+ * (`id`, `_id`, `uuid`, `key`), ignoring `null` and `undefined`.
+ */
+export function extractDefaultRowId(row: any): any {
+	if (row && typeof row === 'object') {
+		if (row.id !== undefined && row.id !== null) return row.id
+		if (row._id !== undefined && row._id !== null) return row._id
+		if (row.uuid !== undefined && row.uuid !== null) return row.uuid
+		if (row.key !== undefined && row.key !== null) return row.key
+	}
+	return undefined
+}
+
+/**
+ * Type-tags and delimiter-escapes an `aadFields` value so distinct JS types
+ * (`null` vs `'null'`, `undefined` vs `''`, `7` vs `'7'`, objects) never collide.
+ */
+export function serializeAadFieldValue(val: any): string {
+	if (val === undefined) return 'u:'
+	if (val === null) return 'null:'
+	if (typeof val === 'string') return `s:${escapeAadComponent(val)}`
+	if (typeof val === 'number') return `n:${escapeAadComponent(Object.is(val, -0) ? '-0' : String(val))}`
+	if (typeof val === 'boolean') return `b:${val ? 'true' : 'false'}`
+	if (typeof val === 'bigint') return `bi:${escapeAadComponent(val.toString())}`
+	if (typeof val === 'object') return `o:${escapeAadComponent(canonicalizeJson(val))}`
+	return `x:${escapeAadComponent(String(val))}`
+}
+
+/**
+ * Builds the canonical framed AAD string shared by field encryption and batch re-encryption.
+ */
+export function buildCanonicalFieldAad(params: {
+	data: any
+	field: string
+	baseAad?: string
+	explicitAad?: string
+	aadFields?: string[]
+	recordId?: string | number
+	getRowId?: (row: any) => string | number | undefined
+	reqPart?: string
+}): string {
+	const escapedBase = params.baseAad ? escapeAadComponent(params.baseAad) : ''
+	const escapedOpt = params.explicitAad ? `|opt:${escapeAadComponent(params.explicitAad)}` : ''
+
+	let rawRecId: any
+	if (params.recordId !== undefined && params.recordId !== null && params.recordId !== '') {
+		rawRecId = params.recordId
+	} else if (params.getRowId) {
+		rawRecId = params.getRowId(params.data)
+	} else {
+		rawRecId = extractDefaultRowId(params.data)
+	}
+	const recId = rawRecId !== undefined && rawRecId !== null && rawRecId !== '' ? String(rawRecId) : ''
+	const recordPart = recId ? `|record:${escapeAadComponent(recId)}` : ''
+
+	let contextPart = ''
+	if (params.aadFields && params.aadFields.length > 0 && params.data && typeof params.data === 'object') {
+		const sortedFields = [...params.aadFields].sort()
+		const parts: string[] = []
+		for (const f of sortedFields) {
+			parts.push(`${escapeAadComponent(f)}=${serializeAadFieldValue(params.data[f])}`)
+		}
+		contextPart = `|ctx:${parts.join(',')}`
+	}
+
+	return `aad:${escapedBase}${escapedOpt}${recordPart}${contextPart}|field:${escapeAadComponent(params.field)}${params.reqPart || ''}`
+}
+
+/**
  * Attaches a request/batch-scoped PBKDF2 distinct salt derivation budget to options
  * without adding enumerable string keys. Preserved across object-spread copies.
  */

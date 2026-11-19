@@ -20,7 +20,7 @@ import {
 	acquireSaltDerivationSlot,
 	claimSaltDerivationSlotSync
 } from './cryptoUtils'
-import { clonePreservingProto } from './encryptionHelpers'
+import { buildLegacyRequestContextOptions, clonePreservingProto } from './encryptionHelpers'
 import {
 	assertNodeKdfAllowed,
 	insertWithSaltLruEviction,
@@ -45,6 +45,7 @@ export interface ICNodeCryptoOptions {
 	allowedAlgorithms?: TEncryptionAlgorithm[]
 	hmacKey?: TKeyProvider
 	allowInsecureKdf?: boolean
+	allowUnboundAadFallback?: boolean
 	maxAllowedIterations?: number
 	maxSaltDerivations?: number
 }
@@ -489,7 +490,14 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	}
 
 	private decryptCiphertextWithKey(payload: IEncryptedPayload, key: Buffer, options?: IEncryptionContext): any {
-		return unsealNodeAesGcmEnvelope(payload, key, this._resolveEffectiveAad(options, true), options, CNodeCryptoEncryptionProvider.createDecipheriv)
+		return unsealNodeAesGcmEnvelope(
+			payload,
+			key,
+			this._resolveEffectiveAad(options, true),
+			options,
+			CNodeCryptoEncryptionProvider.createDecipheriv,
+			this.allowUnboundAadFallback
+		)
 	}
 
 	private _decryptFieldPayloadWithKey(
@@ -501,19 +509,19 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		options?: IEncryptionContext
 	): any {
 		const hasBoundAad = boundOptions.aad !== options?.aad
+		const allowFallback = !options?.strict && Boolean(options?.allowUnboundAadFallback ?? this.allowUnboundAadFallback)
 		try {
 			return this.decryptCiphertextWithKey(fieldPayload, derivedKey, boundOptions)
 		} catch (err: any) {
-			if (!options?.strict && options?.bindRequestContextAad === true && (options?.url || options?.method) && isAuthOrDecryptionError(err)) {
-				const legacyReqPart = `|req:${(options.method || 'POST').toUpperCase()}:${options.url || ''}`
-				const legacyOptions = { ...boundOptions, aad: `${boundOptions.aad}`.replace(`|field:${fieldKey}`, `${legacyReqPart}|field:${fieldKey}`) }
+			if (allowFallback && options?.bindRequestContextAad === true && (options?.url || options?.method) && isAuthOrDecryptionError(err)) {
+				const legacyOptions = buildLegacyRequestContextOptions(boundOptions, fieldKey, options)
 				try {
 					return this.decryptCiphertextWithKey(fieldPayload, derivedKey, legacyOptions)
 				} catch {
 					// continue to base fallback
 				}
 			}
-			const canFallback = !options?.strict && hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
+			const canFallback = allowFallback && hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
 			if (canFallback && isAuthOrDecryptionError(err)) {
 				return this.decryptCiphertextWithKey(fieldPayload, derivedKey, { ...options, key: envelopeKey })
 			}

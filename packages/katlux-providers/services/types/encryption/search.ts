@@ -339,6 +339,8 @@ export interface IReencryptBatchOptions<TRow = any> extends INormalizeOptions {
 	signal?: AbortSignal
 	/** Strict mode: requires version field for CAS concurrency protection; fails if missing */
 	strict?: boolean
+	/** Explicitly allows legacy fallback decryption without AAD when an envelope omits AAD or sets `aad: false` in non-strict mode. Defaults to false. */
+	allowUnboundAadFallback?: boolean
 }
 
 /**

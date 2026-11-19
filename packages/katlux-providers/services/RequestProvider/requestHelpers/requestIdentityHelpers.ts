@@ -409,6 +409,7 @@ export function buildRequestEncryptionContext(
 		fields: encOptions.fields,
 		unencryptedFields: encOptions.unencryptedFields,
 		allowInsecureKdf: encOptions.allowInsecureKdf,
+		allowUnboundAadFallback: encOptions.allowUnboundAadFallback,
 		maxAllowedIterations: encOptions.maxAllowedIterations,
 		maxSaltDerivations: encOptions.maxSaltDerivations,
 		publicKey: encOptions.publicKey,

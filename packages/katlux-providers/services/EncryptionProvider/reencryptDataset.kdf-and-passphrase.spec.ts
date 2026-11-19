@@ -214,11 +214,21 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — KDF, Pa
 					updatedAt: 1
 				}
 
-				// Re-encrypt without passing custom AAD
+				// Re-encrypt without allowUnboundAadFallback rejects unbound legacy envelope
+				await expect(
+					reencryptBatch([row], {
+						targetKid: 'v2',
+						keyring: { v1: keyV1, v2: keyV2 },
+						encryptedFields: ['secret']
+					})
+				).rejects.toThrow(/ERR_REKEY_DECRYPT_FAILED/)
+
+				// Re-encrypt with explicit allowUnboundAadFallback: true migrates legacy unbound envelope
 				const result = await reencryptBatch([row], {
 					targetKid: 'v2',
 					keyring: { v1: keyV1, v2: keyV2 },
-					encryptedFields: ['secret']
+					encryptedFields: ['secret'],
+					allowUnboundAadFallback: true
 				})
 
 				expect(result.migratedCount).toBe(1)

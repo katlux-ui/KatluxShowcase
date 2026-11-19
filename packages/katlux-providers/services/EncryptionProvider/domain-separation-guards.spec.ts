@@ -191,6 +191,7 @@ describe('Searchable Encryption Domain Separation, Ingest Validation, Sorting Gu
 				keyring: { v1: dataKeyV1, v2: dataKeyV2 },
 				encryptedFields: ['bio'],
 				trigramFields: ['bio'],
+				allowUnboundAadFallback: true,
 				blindIndex: {
 					fields: ['bio'],
 					keyring: blindKeyring

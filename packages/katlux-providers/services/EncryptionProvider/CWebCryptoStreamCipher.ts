@@ -97,7 +97,12 @@ async function resolveWrappingKey(
 		// Treat unprefixed non-base64 strings as human passphrases and derive 256-bit AES-KW key via PBKDF2
 		const subtle = getSubtleCrypto()
 		const phraseBytes = textEncoder.encode(resolved)
-		const baseKey = await subtle.importKey('raw', phraseBytes, 'PBKDF2', false, ['deriveKey'])
+		let baseKey: CryptoKey
+		try {
+			baseKey = await subtle.importKey('raw', phraseBytes, 'PBKDF2', false, ['deriveKey'])
+		} finally {
+			phraseBytes.fill(0)
+		}
 		const effectiveSalt = salt || getRandomValues(new Uint8Array(16))
 		return await subtle.deriveKey(
 			{

@@ -105,8 +105,9 @@ describe('Security Fixes: BUG-001 & BUG-003', () => {
 				secretField: legacyEnvelope
 			}
 
-			// Should decrypt via fallback catch path without error
-			const decrypted = await provider.decrypt(legacyRecord, { fields: ['secretField'] })
+			// Default rejects unbound envelope when field AAD is expected; explicit allowUnboundAadFallback permits legacy fallback
+			await expect(provider.decrypt(legacyRecord, { fields: ['secretField'] })).rejects.toThrow()
+			const decrypted = await provider.decrypt(legacyRecord, { fields: ['secretField'], allowUnboundAadFallback: true })
 			expect(decrypted.secretField).toBe('Legacy Secret Value')
 		})
 
@@ -133,7 +134,7 @@ describe('Security Fixes: BUG-001 & BUG-003', () => {
 				return originalDecryptValue(payload, options)
 			}
 
-			const decrypted = await provider.decrypt(legacyRecord, { fields: ['secretField'] })
+			const decrypted = await provider.decrypt(legacyRecord, { fields: ['secretField'], allowUnboundAadFallback: true })
 			expect(decrypted.secretField).toBe('Legacy Safari Payload')
 			expect(callCount).toBe(2) // Initial attempt with bound AAD failed with OperationError, fallback succeeded
 		})
@@ -149,12 +150,16 @@ describe('Security Fixes: BUG-001 & BUG-003', () => {
 				secretField: legacyEnvelope
 			}
 
-			// Test sync decryptSync
-			const decryptedSync = nodeProvider.decryptSync(legacyRecord, { fields: ['secretField'] })
+			// Default rejects unbound envelope without allowUnboundAadFallback
+			expect(() => nodeProvider.decryptSync(legacyRecord, { fields: ['secretField'] })).toThrow()
+			await expect(nodeProvider.decrypt(legacyRecord, { fields: ['secretField'] })).rejects.toThrow()
+
+			// Test sync decryptSync with explicit allowUnboundAadFallback: true
+			const decryptedSync = nodeProvider.decryptSync(legacyRecord, { fields: ['secretField'], allowUnboundAadFallback: true })
 			expect(decryptedSync.secretField).toBe('Node Legacy Secret')
 
-			// Test async decrypt
-			const decryptedAsync = await nodeProvider.decrypt(legacyRecord, { fields: ['secretField'] })
+			// Test async decrypt with explicit allowUnboundAadFallback: true
+			const decryptedAsync = await nodeProvider.decrypt(legacyRecord, { fields: ['secretField'], allowUnboundAadFallback: true })
 			expect(decryptedAsync.secretField).toBe('Node Legacy Secret')
 		})
 	})

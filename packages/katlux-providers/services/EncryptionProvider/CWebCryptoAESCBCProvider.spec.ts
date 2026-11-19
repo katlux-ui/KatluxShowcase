@@ -261,7 +261,7 @@ describe('CWebCryptoAESCBCProvider', () => {
 			alg: 'AES-CBC-256+HMAC-SHA-256'
 		}
 
-		await expect(provider.decrypt(envelope)).rejects.toThrow(SyntaxError)
+		await expect(provider.decrypt(envelope, { allowInsecureKdf: true })).rejects.toThrow(SyntaxError)
 	})
 
 	it('Fix #A: inherits and executes resolveRawKey from AEncryptionProvider', async () => {
@@ -351,13 +351,35 @@ describe('CWebCryptoAESCBCProvider', () => {
 		expect(subsequentOutbound.salt).not.toBe(foreignEnvelope.salt)
 	})
 
-	it('Pass 6 #2: omits kdf property from envelope when kdf is none', async () => {
+	it('Pass 6 #2: rejects encryption with kdf: none and requires allowInsecureKdf: true to decrypt legacy envelopes lacking kdf', async () => {
 		const provider = new CWebCryptoAESCBCProvider(testSecret, { kdf: 'none' })
-		const envelope = await provider.encrypt({ test: 'none-kdf' })
+		await expect(provider.encrypt({ test: 'none-kdf' })).rejects.toThrow(/ERR_INSECURE_KDF/)
+
+		const subtle = (globalThis as any).crypto.subtle
+		const enc = new TextEncoder()
+		const raw512 = await subtle.digest('SHA-512', enc.encode(testSecret))
+		const bytes = new Uint8Array(raw512)
+		const encKey = await subtle.importKey('raw', bytes.slice(0, 32), { name: 'AES-CBC' }, false, ['encrypt'])
+		const macKey = await subtle.importKey('raw', bytes.slice(32, 64), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+		const iv = (globalThis as any).crypto.getRandomValues(new Uint8Array(16))
+		const ctBuf = await subtle.encrypt({ name: 'AES-CBC', iv }, encKey, enc.encode(JSON.stringify({ test: 'none-kdf' })))
+		const ctBytes = new Uint8Array(ctBuf)
+		const macPayload = new Uint8Array(iv.length + ctBytes.length)
+		macPayload.set(iv, 0)
+		macPayload.set(ctBytes, iv.length)
+		const tagBuf = await subtle.sign('HMAC', macKey, macPayload)
+		const envelope: IEncryptedPayload = {
+			__encrypted: true,
+			ciphertext: Buffer.from(ctBytes).toString('base64'),
+			iv: Buffer.from(iv).toString('base64'),
+			tag: Buffer.from(tagBuf).toString('base64'),
+			alg: 'AES-CBC-256+HMAC-SHA-256'
+		}
 		expect(envelope.kdf).toBeUndefined()
 		expect(envelope.salt).toBeUndefined()
 
-		const decrypted = await provider.decrypt(envelope)
+		await expect(provider.decrypt(envelope)).rejects.toThrow(/ERR_INSECURE_KDF/)
+		const decrypted = await provider.decrypt(envelope, { allowInsecureKdf: true })
 		expect(decrypted).toEqual({ test: 'none-kdf' })
 	})
 

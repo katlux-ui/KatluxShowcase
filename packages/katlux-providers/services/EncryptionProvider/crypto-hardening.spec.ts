@@ -358,6 +358,7 @@ describe('Cryptographic Primitives, Key Lifecycle & Storage Hardening', () => {
 				targetKid: 'v2',
 				keyring: { v1: 'v1-pass', v2: 'v2-pass' },
 				encryptedFields: ['secret'],
+				allowUnboundAadFallback: true,
 				fetchBatch: async () => {
 					if (!fetched) {
 						fetched = true

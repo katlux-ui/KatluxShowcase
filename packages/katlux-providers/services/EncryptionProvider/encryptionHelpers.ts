@@ -1,4 +1,5 @@
 import type {
+	IEncryptedPayload,
 	IEncryptionContext,
 	IFieldEncryptionContext,
 	IKeyPair,
@@ -6,8 +7,10 @@ import type {
 	TEncryptionAlgorithm
 } from './types'
 import {
+	textEncoder,
 	textDecoder,
 	escapeAadComponent,
+	buildCanonicalFieldAad,
 	DEFAULT_MAX_ALLOWED_ITERATIONS
 } from './cryptoUtils'
 
@@ -109,45 +112,37 @@ export function resolveEffectiveAad(options?: IEncryptionContext): string | Uint
 	return undefined
 }
 
-/** Deterministically binds record ID, contextual sibling fields, and field name into AAD. */
+/** Deterministically binds record ID, contextual sibling fields, request context, and field name into AAD. */
 export function bindFieldAad(data: any, field: string, options?: IEncryptionContext): IEncryptionContext {
-	let baseAad = options?.baseAad ? options.baseAad : ''
+	let explicitAad: string | undefined
 	if (options?.aad) {
 		const raw = typeof options.aad === 'function' ? options.aad(data, field) : options.aad
 		if (typeof raw === 'string') {
-			baseAad = baseAad ? `${baseAad}|${raw}` : raw
+			explicitAad = raw
 		} else if (raw instanceof Uint8Array || raw instanceof ArrayBuffer) {
-			const decoded = textDecoder.decode(raw)
-			baseAad = baseAad ? `${baseAad}|${decoded}` : decoded
+			explicitAad = textDecoder.decode(raw)
 		} else if (raw !== undefined && raw !== null) {
-			const str = String(raw)
-			baseAad = baseAad ? `${baseAad}|${str}` : str
+			explicitAad = String(raw)
 		}
 	}
 
-	const recordId = data && typeof data === 'object' && (data.id !== undefined || data._id !== undefined)
-		? String(data.id ?? data._id)
-		: ''
-	const recordPart = recordId ? `|record:${escapeAadComponent(recordId)}` : ''
-
-	let contextPart = ''
-	if (options?.aadFields && options.aadFields.length > 0 && data && typeof data === 'object') {
-		const sortedFields = [...options.aadFields].sort()
-		const parts: string[] = []
-		for (const f of sortedFields) {
-			const val = data[f]
-			let serializedVal = ''
-			if (val === null) serializedVal = 'null'
-			else if (val !== undefined) serializedVal = typeof val === 'object' ? JSON.stringify(val) : String(val)
-			parts.push(`${escapeAadComponent(f)}=${escapeAadComponent(serializedVal)}`)
-		}
-		contextPart = `|ctx:${parts.join(',')}`
+	let reqPart = ''
+	if (options?.bindRequestContextAad === true && (options?.url || options?.method)) {
+		const m = (options.method || 'POST').toUpperCase()
+		const u = normalizeUrl(options.url)
+		reqPart = `|req:${m}:${u}`
 	}
 
 	return {
 		...options,
-		bindRequestContextAad: false,
-		aad: `aad:${baseAad}${recordPart}${contextPart}|field:${escapeAadComponent(field)}`
+		aad: buildCanonicalFieldAad({
+			data,
+			field,
+			baseAad: options?.baseAad,
+			explicitAad,
+			aadFields: options?.aadFields,
+			reqPart
+		})
 	}
 }
 
@@ -233,10 +228,11 @@ export interface IEnvelopeValidationConfig {
 	allowedKids?: string[]
 	maxAllowedIterations?: number
 	allowInsecureKdf?: boolean
+	allowUnboundAadFallback?: boolean
 	activeDecryptionKey?: any
 }
 
-/** Validates envelope metadata against algorithm whitelists, kids, and strict KDF rules. */
+/** Validates envelope metadata against algorithm whitelists, kids, AAD requirements, and strict KDF rules. */
 export function validateEnvelopeMetadata(
 	payload: any,
 	options: IEncryptionContext | undefined,
@@ -244,16 +240,16 @@ export function validateEnvelopeMetadata(
 ): Error | undefined {
 	if (!payload || typeof payload !== 'object') return undefined
 
-	if (options?.strict) {
-		const expectedAad = Boolean(
-			options.aad !== undefined ||
-			options.baseAad !== undefined ||
-			options.bindRequestContextAad === true ||
-			(options.aadFields && options.aadFields.length > 0)
-		)
-		if (expectedAad && payload.aad === false) {
-			return new Error(`[AEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Envelope explicitly specifies aad=false but AAD is required under strict mode.`)
-		}
+	const expectedAad = Boolean(
+		options?.aad !== undefined ||
+		options?.baseAad !== undefined ||
+		options?.bindRequestContextAad === true ||
+		(options?.aadFields && options.aadFields.length > 0)
+	)
+	const allowUnboundFallback = !options?.strict && Boolean(options?.allowUnboundAadFallback ?? cfg.allowUnboundAadFallback)
+	if (expectedAad && payload.aad === false && !allowUnboundFallback) {
+		const code = options?.strict ? 'ERR_STRICT_AAD_VIOLATION' : 'ERR_AAD_VIOLATION'
+		return new Error(`[AEncryptionProvider] ${code}: Envelope explicitly specifies aad=false but AAD is required.`)
 	}
 
 	const allowedAlgorithms = options?.allowedAlgorithms ?? cfg.allowedAlgorithms ?? (options?.strict ? cfg.defaultAllowedAlgorithms : undefined)
@@ -344,6 +340,57 @@ export function clonePreservingProto<T extends Record<string, any>>(item: T): T 
 		: { ...item }
 }
 
+export interface IResolvedDecryptionAad {
+	aadBytes?: Uint8Array
+	hasAad: boolean
+	canUseUnboundFallback: boolean
+}
+
+/** Validates envelope AAD policy and resolves AAD bytes for decryption across all providers. */
+export function resolveDecryptionAadOrThrow(
+	providerLabel: string,
+	payload: IEncryptedPayload,
+	aad: string | Uint8Array | ArrayBuffer | undefined,
+	options?: IEncryptionContext,
+	providerAllowUnboundAadFallback?: boolean
+): IResolvedDecryptionAad {
+	const canUseUnboundFallback = !options?.strict && Boolean(options?.allowUnboundAadFallback ?? providerAllowUnboundAadFallback)
+	const aadExpected = Boolean(
+		aad ||
+		options?.aad !== undefined ||
+		options?.baseAad !== undefined ||
+		options?.bindRequestContextAad === true ||
+		(options?.aadFields && options.aadFields.length > 0)
+	)
+
+	if (aadExpected && !canUseUnboundFallback) {
+		const errPrefix = options?.strict ? `[${providerLabel}] ERR_STRICT_AAD_VIOLATION:` : `[${providerLabel}] ERR_AAD_VIOLATION:`
+		if (payload.aad === false) {
+			throw new Error(`${errPrefix} Envelope explicitly specifies aad=false but AAD is required.`)
+		}
+		if (!aad) {
+			throw new Error(`${errPrefix} Expected Authenticated Additional Data (AAD) is missing.`)
+		}
+	}
+
+	if (payload.aad === true && !aad) {
+		const errPrefix = options?.strict ? `[${providerLabel}] ERR_STRICT_AAD_VIOLATION:` : `[${providerLabel}]`
+		throw new Error(`${errPrefix} Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.`)
+	}
+
+	const shouldApplyAad = payload.aad === true || (payload.aad !== false && aadExpected)
+	if (shouldApplyAad && aad) {
+		const aadBytes = typeof aad === 'string'
+			? textEncoder.encode(aad)
+			: (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
+		if (aadBytes.byteLength > 0) {
+			return { aadBytes, hasAad: true, canUseUnboundFallback }
+		}
+	}
+
+	return { aadBytes: undefined, hasAad: false, canUseUnboundFallback }
+}
+
 /** Builds legacy request-context AAD string used prior to BUG-015 fix. */
 export function buildLegacyRequestContextOptions(
 	boundOptions: IEncryptionContext,
@@ -352,9 +399,11 @@ export function buildLegacyRequestContextOptions(
 ): IEncryptionContext {
 	const legacyReqPart = `|req:${(options.method || 'POST').toUpperCase()}:${options.url || ''}`
 	const escapedFieldKey = escapeAadComponent(fieldKey)
+	const baseStr = String(boundOptions.aad || '').replace(/\|req:[^|]*$/, '')
 	return {
 		...boundOptions,
-		aad: `${boundOptions.aad}`.replace(`|field:${escapedFieldKey}`, `${legacyReqPart}|field:${escapedFieldKey}`)
+		bindRequestContextAad: false,
+		aad: baseStr.replace(`|field:${escapedFieldKey}`, `${legacyReqPart}|field:${escapedFieldKey}`)
 	}
 }
 

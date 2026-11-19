@@ -140,7 +140,8 @@ describe('CRSAEncryptionProvider', () => {
 			}
 		}
 
-		const decrypted = await provider.decrypt(legacyRecord, { fields: ['ssn'] })
+		await expect(provider.decrypt(legacyRecord, { fields: ['ssn'] })).rejects.toThrow(/Decryption failed/)
+		const decrypted = await provider.decrypt(legacyRecord, { fields: ['ssn'], allowUnboundAadFallback: true })
 		expect(decrypted.id).toBe(7)
 		expect(decrypted.ssn).toBe('999-88-7777')
 		expect(decrypted.email).toBe('test@example.com')
@@ -162,7 +163,8 @@ describe('CRSAEncryptionProvider', () => {
 			}
 		}
 
-		const decrypted = await provider.decrypt(legacyRecord, { fields: ['secret'] })
+		await expect(provider.decrypt(legacyRecord, { fields: ['secret'] })).rejects.toThrow(/Decryption failed/)
+		const decrypted = await provider.decrypt(legacyRecord, { fields: ['secret'], allowUnboundAadFallback: true })
 		expect(decrypted).toEqual(plainUser)
 	})
 
@@ -433,9 +435,9 @@ describe('CRSAEncryptionProvider', () => {
 
 	it('multi-key record decryption: decrypts record containing fields encrypted under distinct wrapped keys', async () => {
 		// Field A encrypted individually (creates wrappedKey A)
-		const encFieldA = await provider.encryptValue('secret-A')
+		const encFieldA = await provider.encryptField('secret-A', { recordId: 77, fieldName: 'fieldA' })
 		// Field B encrypted individually (creates wrappedKey B)
-		const encFieldB = await provider.encryptValue('secret-B')
+		const encFieldB = await provider.encryptField('secret-B', { recordId: 77, fieldName: 'fieldB' })
 
 		expect(encFieldA.wrappedKey).toBeDefined()
 		expect(encFieldB.wrappedKey).toBeDefined()

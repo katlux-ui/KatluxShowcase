@@ -483,7 +483,7 @@ describe('C3: Cache × Field Encryption at Rest (TASK-025-3)', () => {
 			const cipher = new CWebCryptoEncryptionProvider(secretKey)
 
 			const innerEnvelope = await cipher.encrypt('confidential-diagnosis', {
-				aad: 'aad:|record:rec-123|field:notes'
+				aad: 'aad:|record:rec-123|field:notes|req:GET:/api/patients?filter=active'
 			})
 			const rawPayload = {
 				id: 'rec-123',

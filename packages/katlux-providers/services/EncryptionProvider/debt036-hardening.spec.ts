@@ -369,7 +369,7 @@ describe('DEBT-036: Crypto & Search Hardening (PBKDF2, AAD, HMAC Framing, Normal
 			const aadB = buildAadString(rowB, 'secret', undefined, ['tenant'])
 			expect(aadA).not.toBe(aadB)
 			expect(aadA).toContain('|record:user%7Cfield%3Assn')
-			expect(aadA).toContain('|ctx:tenant=org%3A1')
+			expect(aadA).toContain('|ctx:tenant=s:org%3A1')
 
 			// Positive case: row with delimiters in id & aadFields round-trips across WebCrypto & NodeCrypto
 			const encrypted = await webCipher.encrypt(rowA, { fields: ['secret'], aadFields: ['tenant'] })

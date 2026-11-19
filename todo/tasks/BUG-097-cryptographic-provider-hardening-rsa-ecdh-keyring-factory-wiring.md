@@ -1,12 +1,13 @@
 # [BUG-097] Cryptographic Provider Hardening: RSA/ECDH Keyring & Factory Wiring, CBC kdf:none Guard, Non-Strict AAD Enforcement & SyntaxError Plaintext Leak
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Critical)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
 - **Type**: `Bugfix / Security`
 - **Related Tasks**: TASK-079
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -50,10 +51,10 @@ Re-evaluation of cryptographic providers after BUG-069 uncovered multiple remain
 
 ## 3. Acceptance Criteria
 
-- [ ] Forward `allowedKids`, `activeKid`, `kid`, `keyId`, `keys`, and `allowedAlgorithms` to `CRSAEncryptionProvider` and `CECDHEncryptionProvider` in `createEncryptionProvider` (`encryptionFactory.ts:69-88`).
-- [ ] Resolve public and private keys from `options.keys` / `this.keys` by `payload.kid` and `activeKid` in `CRSAEncryptionProvider` and `CECDHEncryptionProvider`, and route metadata/field decryption errors in `decrypt()` through `this._handleDecryptError(...)` so `onDecryptError` and `__decryptErrors` work consistently.
-- [ ] Add `_assertKdfAllowed` enforcement to `CWebCryptoAESCBCProvider` so `kdf: 'none'` is rejected on encryption (`ERR_INSECURE_KDF`) and requires `allowInsecureKdf: true` on decryption.
-- [ ] Enforce AAD verification by default whenever AAD is configured (`aad`, `aadFields`, `baseAad`, `bindRequestContextAad: true`, or record/field AAD) across all 5 encryption providers and `reencryptBatch` (`reencryptKeyring.ts`, `reencryptField.ts`), rejecting envelopes with `payload.aad === false` or missing AAD unless legacy fallback is explicitly enabled via `allowUnboundAadFallback: true`.
-- [ ] Preserve request context AAD (`|req:${method}:${normalizeUrl(url)}`) in `bindFieldAad` (`encryptionHelpers.ts:147-151`) when `options.bindRequestContextAad === true` so field- and value-encrypted payloads bound to `/api/data?t=1` fail authentication when replayed for `/api/data?t=2`.
-- [ ] Escape/frame `baseAad` and `options.aad` in `bindFieldAad` and `buildAadString`, disambiguate `aadFields` value types (`null` vs `'null'`, `undefined` vs `''`, primitives) and `id: null`, and align `bindFieldAad` primary key extraction (`id`, `_id`, `uuid`, `key`) with `extractDefaultRowId`.
-- [ ] Sanitize `SyntaxError` on `JSON.parse` failure in `CNodeCryptoEncryptionProvider` (`decryptValueSync` and `decryptValue`), `CWebCryptoAESCBCProvider`, `CRSAEncryptionProvider`, and `CECDHEncryptionProvider` so decrypted plaintext prefixes are never leaked in error messages, and zero `phraseBytes` in `CWebCryptoStreamCipher.ts` (`resolveWrappingKey`).
+- [x] Forward `allowedKids`, `activeKid`, `kid`, `keyId`, `keys`, and `allowedAlgorithms` to `CRSAEncryptionProvider` and `CECDHEncryptionProvider` in `createEncryptionProvider` (`encryptionFactory.ts:69-88`).
+- [x] Resolve public and private keys from `options.keys` / `this.keys` by `payload.kid` and `activeKid` in `CRSAEncryptionProvider` and `CECDHEncryptionProvider`, and route metadata/field decryption errors in `decrypt()` through `this._handleDecryptError(...)` so `onDecryptError` and `__decryptErrors` work consistently.
+- [x] Add `_assertKdfAllowed` enforcement to `CWebCryptoAESCBCProvider` so `kdf: 'none'` is rejected on encryption (`ERR_INSECURE_KDF`) and requires `allowInsecureKdf: true` on decryption.
+- [x] Enforce AAD verification by default whenever AAD is configured (`aad`, `aadFields`, `baseAad`, `bindRequestContextAad: true`, or record/field AAD) across all 5 encryption providers and `reencryptBatch` (`reencryptKeyring.ts`, `reencryptField.ts`), rejecting envelopes with `payload.aad === false` or missing AAD unless legacy fallback is explicitly enabled via `allowUnboundAadFallback: true`.
+- [x] Preserve request context AAD (`|req:${method}:${normalizeUrl(url)}`) in `bindFieldAad` (`encryptionHelpers.ts:147-151`) when `options.bindRequestContextAad === true` so field- and value-encrypted payloads bound to `/api/data?t=1` fail authentication when replayed for `/api/data?t=2`.
+- [x] Escape/frame `baseAad` and `options.aad` in `bindFieldAad` and `buildAadString`, disambiguate `aadFields` value types (`null` vs `'null'`, `undefined` vs `''`, primitives) and `id: null`, and align `bindFieldAad` primary key extraction (`id`, `_id`, `uuid`, `key`) with `extractDefaultRowId`.
+- [x] Sanitize `SyntaxError` on `JSON.parse` failure in `CNodeCryptoEncryptionProvider` (`decryptValueSync` and `decryptValue`), `CWebCryptoAESCBCProvider`, `CRSAEncryptionProvider`, and `CECDHEncryptionProvider` so decrypted plaintext prefixes are never leaked in error messages, and zero `phraseBytes` in `CWebCryptoStreamCipher.ts` (`resolveWrappingKey`).

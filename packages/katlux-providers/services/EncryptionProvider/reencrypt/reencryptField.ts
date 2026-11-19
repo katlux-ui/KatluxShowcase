@@ -41,7 +41,8 @@ async function decryptWithOptionalAadFallback(
 	ivBytes: Uint8Array,
 	ciphertextBytes: Uint8Array,
 	aad: Uint8Array | undefined,
-	envelopeAadFlag: boolean | undefined
+	envelopeAadFlag: boolean | undefined,
+	allowUnboundAadFallback: boolean = false
 ): Promise<{ buffer: ArrayBuffer; usedAad: Uint8Array | undefined }> {
 	const decryptParams: AesGcmParams = {
 		name: 'AES-GCM',
@@ -55,7 +56,7 @@ async function decryptWithOptionalAadFallback(
 		const buffer = await subtle.decrypt(decryptParams, key, ciphertextBytes as BufferSource)
 		return { buffer, usedAad: aad }
 	} catch (primaryErr) {
-		if (envelopeAadFlag !== true && aad && aad.byteLength > 0) {
+		if (allowUnboundAadFallback && envelopeAadFlag !== true && aad && aad.byteLength > 0) {
 			const fallbackParams: AesGcmParams = {
 				name: 'AES-GCM',
 				iv: ivBytes as BufferSource
@@ -311,6 +312,7 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		return
 	}
 
+	const allowUnboundAadFallback = !options.strict && Boolean(options.allowUnboundAadFallback)
 	let decryptedBuffer: ArrayBuffer | undefined
 	let aad: Uint8Array | undefined
 	let ivBytes!: Uint8Array
@@ -354,7 +356,7 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		let primaryVerifyErr: any
 		try {
 			const res = await decryptWithOptionalAadFallback(
-				subtle, verifyKey, ivBytes, ciphertextBytes, aad, envelope.aad
+				subtle, verifyKey, ivBytes, ciphertextBytes, aad, envelope.aad, allowUnboundAadFallback
 			)
 			verifiedBuffer = res.buffer
 		} catch (err: any) {
@@ -401,7 +403,7 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 			try {
 				const otherKey = await getKey(otherKid, envelope)
 				const res = await decryptWithOptionalAadFallback(
-					subtle, otherKey, ivBytes, ciphertextBytes, aad, envelope.aad
+					subtle, otherKey, ivBytes, ciphertextBytes, aad, envelope.aad, allowUnboundAadFallback
 				)
 				recoveredBuffer = res.buffer
 				aad = res.usedAad
@@ -449,7 +451,7 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 
 		try {
 			const res = await decryptWithOptionalAadFallback(
-				subtle, sourceKey, ivBytes, ciphertextBytes, aad, envelope.aad
+				subtle, sourceKey, ivBytes, ciphertextBytes, aad, envelope.aad, allowUnboundAadFallback
 			)
 			decryptedBuffer = res.buffer
 			aad = res.usedAad

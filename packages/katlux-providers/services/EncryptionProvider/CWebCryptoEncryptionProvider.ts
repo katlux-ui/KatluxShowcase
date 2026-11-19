@@ -11,6 +11,7 @@ import type {
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
+import { resolveDecryptionAadOrThrow } from './encryptionHelpers'
 import {
 	getSubtleCrypto,
 	textEncoder,
@@ -43,6 +44,7 @@ export interface ICWebCryptoOptions {
 	allowedAlgorithms?: TEncryptionAlgorithm[]
 	hmacKey?: TKeyProvider
 	allowInsecureKdf?: boolean
+	allowUnboundAadFallback?: boolean
 	maxAllowedIterations?: number
 	maxSaltDerivations?: number
 }
@@ -553,37 +555,15 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				iv: iv as BufferSource
 			}
 			const aad = this._resolveEffectiveAad(options, true)
-			let hasAad = false
-
-			const aadExpected = Boolean(
-				aad ||
-				options?.aad !== undefined ||
-				options?.baseAad !== undefined ||
-				options?.bindRequestContextAad === true ||
-				(options?.aadFields && options.aadFields.length > 0)
+			const { aadBytes, hasAad, canUseUnboundFallback } = resolveDecryptionAadOrThrow(
+				'CWebCryptoEncryptionProvider',
+				payload,
+				aad,
+				options,
+				this.allowUnboundAadFallback
 			)
-
-			if (options?.strict && aadExpected) {
-				if (payload.aad === false) {
-					throw new Error('[CWebCryptoEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Envelope explicitly specifies aad=false but AAD is required under strict mode.')
-				}
-				if (!aad) {
-					throw new Error('[CWebCryptoEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Expected Authenticated Additional Data (AAD) is missing under strict mode.')
-				}
-			}
-
-			if (payload.aad === true && !aad) {
-				const prefix = options?.strict ? '[CWebCryptoEncryptionProvider] ERR_STRICT_AAD_VIOLATION:' : '[CWebCryptoEncryptionProvider]'
-				throw new Error(`${prefix} Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.`)
-			}
-
-			const shouldApplyAad = payload.aad === true || (payload.aad !== false && (options?.strict || options?.bindRequestContextAad === true || options?.aad !== undefined || Boolean(aad)))
-			if (shouldApplyAad && aad) {
-				const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
-				if (aadBytes.byteLength > 0) {
-					decryptParams.additionalData = aadBytes as BufferSource
-					hasAad = true
-				}
+			if (aadBytes) {
+				decryptParams.additionalData = aadBytes as BufferSource
 			}
 
 			let decryptedBuffer: ArrayBuffer
@@ -594,8 +574,8 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 					ciphertextBytes as BufferSource
 				)
 			} catch (firstErr: any) {
-				// Backwards-compatible fallback for legacy unbound envelopes lacking request context AAD
-				if (!payload.aad && hasAad && !options?.strict) {
+				// Backwards-compatible fallback for legacy unbound envelopes when explicitly opted in via allowUnboundAadFallback
+				if (!payload.aad && hasAad && canUseUnboundFallback) {
 					try {
 						const fallbackParams: AesGcmParams = {
 							name: 'AES-GCM',

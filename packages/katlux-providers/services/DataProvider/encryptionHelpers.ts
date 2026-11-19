@@ -24,7 +24,7 @@ export function clearCachedCipherProvider(encryption?: IProviderEncryptionOption
 	if (encryption && providerCache.has(encryption)) {
 		const provider = providerCache.get(encryption)
 		if (provider && typeof provider.dispose === 'function') {
-			try { provider.dispose() } catch {}
+			try { provider.dispose() } catch { }
 		}
 		providerCache.delete(encryption)
 	}
@@ -39,7 +39,7 @@ export function isDataEncrypted(provider?: IEncryptionProvider, data?: any): boo
 		return true
 	}
 	if (Array.isArray(data)) {
-		return data.some(item => item !== null && typeof item === 'object' && (item.__encrypted === true || (provider?.isEncrypted ? provider.isEncrypted(item) : CWebCryptoEncryptionProvider.isEncrypted(item))))
+		return data.some(item => item !== null && typeof item === 'object' && isDataEncrypted(provider, item))
 	}
 	if (data.data && typeof data.data === 'object' && isDataEncrypted(provider, data.data)) {
 		return true
@@ -79,6 +79,7 @@ export function buildEncryptionContext(encryption?: IProviderEncryptionOptions, 
 		fields: encryption?.fields,
 		unencryptedFields: encryption?.unencryptedFields,
 		allowInsecureKdf: encryption?.allowInsecureKdf,
+		allowUnboundAadFallback: encryption?.allowUnboundAadFallback,
 		maxAllowedIterations: encryption?.maxAllowedIterations,
 		maxSaltDerivations: encryption?.maxSaltDerivations,
 		publicKey: encryption?.publicKey,

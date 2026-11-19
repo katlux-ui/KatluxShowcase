@@ -42,6 +42,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	protected allowedAlgorithms?: TEncryptionAlgorithm[]
 	protected defaultAllowedAlgorithms: TEncryptionAlgorithm[] = ['AES-GCM']
 	protected allowInsecureKdf?: boolean
+	protected allowUnboundAadFallback?: boolean
 	protected maxAllowedIterations?: number
 	protected maxSaltDerivations?: number
 
@@ -54,6 +55,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			allowedAlgorithms?: TEncryptionAlgorithm[]
 			hmacKey?: TKeyProvider
 			allowInsecureKdf?: boolean
+			allowUnboundAadFallback?: boolean
 			maxAllowedIterations?: number
 			maxSaltDerivations?: number
 			[key: string]: any
@@ -84,6 +86,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			this._hmacKey = options.hmacKey
 		}
 		if (options?.allowInsecureKdf !== undefined) this.allowInsecureKdf = options.allowInsecureKdf
+		if (options?.allowUnboundAadFallback !== undefined) this.allowUnboundAadFallback = options.allowUnboundAadFallback
 		if (options?.maxAllowedIterations !== undefined) this.maxAllowedIterations = options.maxAllowedIterations
 		if (options?.maxSaltDerivations !== undefined) this.maxSaltDerivations = options.maxSaltDerivations
 	}
@@ -244,6 +247,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			allowedKids: this.allowedKids,
 			maxAllowedIterations: this.maxAllowedIterations,
 			allowInsecureKdf: this.allowInsecureKdf,
+			allowUnboundAadFallback: this.allowUnboundAadFallback,
 			activeDecryptionKey: activeKey
 		})
 	}
@@ -453,18 +457,19 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 					return
 				}
 
+				const allowFallback = !options?.strict && Boolean(options?.allowUnboundAadFallback ?? this.allowUnboundAadFallback)
 				const runFieldDecrypt = async () => {
 					try {
 						return await this.decryptValue(env, boundOptions)
 					} catch (err: any) {
-						if (!options?.strict && options?.bindRequestContextAad === true && (options?.url || options?.method) && isAuthOrDecryptionError(err)) {
+						if (allowFallback && options?.bindRequestContextAad === true && (options?.url || options?.method) && isAuthOrDecryptionError(err)) {
 							try {
 								return await this.decryptValue(env, buildLegacyRequestContextOptions(boundOptions, key, options))
 							} catch {
 								// continue to base fallback
 							}
 						}
-						const canFallback = !options?.strict && hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
+						const canFallback = allowFallback && hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
 						if (canFallback && isAuthOrDecryptionError(err)) {
 							return await this.decryptValue(env, baseOptions)
 						}

@@ -27,7 +27,8 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				targetKid: 'v2',
 				keyring: { v1: keyV1, v2: keyV2 },
 				encryptedFields: ['ssn', 'salary', 'name'],
-				versionField: 'updatedAt'
+				versionField: 'updatedAt',
+				allowUnboundAadFallback: true
 			})
 
 			expect(result.scannedCount).toBe(1)
@@ -81,6 +82,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				targetKid: 'v2',
 				keyring: { v1: dataKeyV1, v2: dataKeyV2 },
 				encryptedFields: ['email'],
+				allowUnboundAadFallback: true,
 				blindIndex: {
 					fields: ['email'],
 					keyring: blindKeyring
@@ -166,6 +168,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				keyring: { v1: keyV1, v2: keyV2 },
 				encryptedFields: ['notes'],
 				versionField: 'version',
+				allowUnboundAadFallback: true,
 				fetchBatch: async (cursor) => {
 					if (cursor === undefined) {
 						return { rows: [{ ...dbRow }], nextCursor: undefined, totalCount: 1 }
@@ -221,6 +224,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				keyring: { v1: keyV1, v2: keyV2 },
 				encryptedFields: ['secret'],
 				maxRetries: 2,
+				allowUnboundAadFallback: true,
 				fetchBatch: async (cursor) => {
 					if (cursor === undefined) return { rows: [row], nextCursor: undefined }
 					return { rows: [] }
@@ -251,6 +255,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				keyring: { v1: keyV1, v2: keyV2 },
 				encryptedFields: ['data'],
 				batchSize: BATCH_SIZE,
+				allowUnboundAadFallback: true,
 				fetchBatch: async (cursor, limit) => {
 					batchFetchCount++
 					const startIndex = cursor !== undefined ? Number(cursor) : 0
@@ -298,6 +303,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				encryptedFields: ['field'],
 				batchSize: BATCH_SIZE,
 				signal: abortController.signal,
+				allowUnboundAadFallback: true,
 				fetchBatch: async (cursor, limit) => {
 					iterations++
 					const start = cursor !== undefined ? Number(cursor) : 0
@@ -326,6 +332,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				encryptedFields: ['field'],
 				batchSize: BATCH_SIZE,
 				cursor: summary1.lastProcessedCursor,
+				allowUnboundAadFallback: true,
 				fetchBatch: async (cursor, limit) => {
 					const start = cursor !== undefined ? Number(cursor) : 0
 					if (start >= TOTAL) return { rows: [] }
@@ -363,6 +370,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				keyring: { v1: keyV1, v2: keyV2 },
 				encryptedFields: ['email'],
 				dryRun: true,
+				allowUnboundAadFallback: true,
 				fetchBatch: async (cursor) => {
 					if (cursor === undefined) return { rows, nextCursor: undefined, totalCount: 3 }
 					return { rows: [] }
@@ -430,7 +438,8 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 					v1: async () => keyV1, // Async factory!
 					v2: rawKeyV2 // Raw Uint8Array!
 				},
-				encryptedFields: ['field']
+				encryptedFields: ['field'],
+				allowUnboundAadFallback: true
 			})
 
 			expect(result.migratedCount).toBe(1)

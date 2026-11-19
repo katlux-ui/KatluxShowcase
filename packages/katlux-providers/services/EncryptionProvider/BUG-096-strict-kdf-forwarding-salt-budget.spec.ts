@@ -72,8 +72,28 @@ describe('BUG-096: Strict Mode KDF, Plaintext Detection, Option Forwarding & Sal
 
 		it('rejects CWebCryptoAESCBCProvider kdf: none / missing kdf passphrase envelopes under strict: true unless allowInsecureKdf: true', async () => {
 			const cbcPass = new CWebCryptoAESCBCProvider('cbc-passphrase-secret', { kdf: 'none' })
-			const legacyCbc = await cbcPass.encrypt({ secret: 'legacy' })
-			expect(legacyCbc.kdf).toBeUndefined()
+			await expect(cbcPass.encrypt({ secret: 'legacy' })).rejects.toThrow(/ERR_INSECURE_KDF/)
+
+			// Construct a legacy SHA-512 CBC envelope without KDF metadata
+			const subtle = getSubtleCrypto()
+			const raw512 = await subtle.digest('SHA-512', new TextEncoder().encode('cbc-passphrase-secret'))
+			const bytes = new Uint8Array(raw512)
+			const encKey = await subtle.importKey('raw', bytes.slice(0, 32), { name: 'AES-CBC' }, false, ['encrypt'])
+			const macKey = await subtle.importKey('raw', bytes.slice(32, 64), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+			const iv = new Uint8Array(16).fill(3)
+			const ctBuf = await subtle.encrypt({ name: 'AES-CBC', iv }, encKey, new TextEncoder().encode(JSON.stringify({ secret: 'legacy' })))
+			const ctBytes = new Uint8Array(ctBuf)
+			const macPayload = new Uint8Array(iv.length + ctBytes.length)
+			macPayload.set(iv, 0)
+			macPayload.set(ctBytes, iv.length)
+			const tagBuf = await subtle.sign('HMAC', macKey, macPayload)
+			const legacyCbc = {
+				__encrypted: true as const,
+				ciphertext: Buffer.from(ctBytes).toString('base64'),
+				iv: Buffer.from(iv).toString('base64'),
+				tag: Buffer.from(tagBuf).toString('base64'),
+				alg: 'AES-CBC-256+HMAC-SHA-256' as const
+			}
 
 			await expect(cbcPass.decrypt(legacyCbc, { strict: true })).rejects.toThrow(/ERR_INSECURE_KDF/)
 			expect(await cbcPass.decrypt(legacyCbc, { strict: true, allowInsecureKdf: true })).toEqual({ secret: 'legacy' })

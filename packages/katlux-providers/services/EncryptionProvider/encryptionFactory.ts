@@ -45,6 +45,7 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 			allowedKids: options.allowedKids,
 			allowedAlgorithms: options.allowedAlgorithms,
 			allowInsecureKdf: options.allowInsecureKdf,
+			allowUnboundAadFallback: options.allowUnboundAadFallback,
 			maxAllowedIterations: options.maxAllowedIterations,
 			maxSaltDerivations: options.maxSaltDerivations,
 			hmacKey: options.hmacKey
@@ -64,6 +65,7 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 			allowedKids: options.allowedKids,
 			allowedAlgorithms: options.allowedAlgorithms,
 			allowInsecureKdf: options.allowInsecureKdf,
+			allowUnboundAadFallback: options.allowUnboundAadFallback,
 			maxAllowedIterations: options.maxAllowedIterations,
 			maxSaltDerivations: options.maxSaltDerivations,
 			hmacKey: options.hmacKey
@@ -80,11 +82,13 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 		return new CRSAEncryptionProvider({
 			publicKey: pub,
 			privateKey: priv,
+			kid: options.kid || options.keyId,
 			keys: options.keys,
 			activeKid: options.activeKid,
 			allowedKids: options.allowedKids,
 			allowedAlgorithms: options.allowedAlgorithms,
 			allowInsecureKdf: options.allowInsecureKdf,
+			allowUnboundAadFallback: options.allowUnboundAadFallback,
 			maxAllowedIterations: options.maxAllowedIterations,
 			maxSaltDerivations: options.maxSaltDerivations,
 			hmacKey: options.hmacKey
@@ -103,11 +107,13 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 			recipientPublicKey: pub,
 			recipientPrivateKey: priv,
 			curve,
+			kid: options.kid || options.keyId,
 			keys: options.keys,
 			activeKid: options.activeKid,
 			allowedKids: options.allowedKids,
 			allowedAlgorithms: options.allowedAlgorithms,
 			allowInsecureKdf: options.allowInsecureKdf,
+			allowUnboundAadFallback: options.allowUnboundAadFallback,
 			maxAllowedIterations: options.maxAllowedIterations,
 			maxSaltDerivations: options.maxSaltDerivations,
 			hmacKey: options.hmacKey
@@ -127,6 +133,7 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 			allowedKids: options.allowedKids,
 			allowedAlgorithms: options.allowedAlgorithms,
 			allowInsecureKdf: options.allowInsecureKdf,
+			allowUnboundAadFallback: options.allowUnboundAadFallback,
 			maxAllowedIterations: options.maxAllowedIterations,
 			maxSaltDerivations: options.maxSaltDerivations,
 			hmacKey: options.hmacKey
