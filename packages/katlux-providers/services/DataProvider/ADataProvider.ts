@@ -12,12 +12,48 @@ import type {
 import { useDebounce } from '../utils/debounce'
 import { getPlatformApp } from '../hydration'
 
+export interface IDataProviderGlobalConfig {
+	locale?: string
+}
+
+let _globalDataProviderConfig: IDataProviderGlobalConfig = {}
+
+/**
+ * Configure project-level defaults for all ADataProvider instances.
+ */
+export function setGlobalDataProviderConfig(config: IDataProviderGlobalConfig): void {
+	_globalDataProviderConfig = { ..._globalDataProviderConfig, ...config }
+}
+
+/**
+ * Get the current project-level DataProvider configuration.
+ */
+export function getGlobalDataProviderConfig(): IDataProviderGlobalConfig {
+	return { ..._globalDataProviderConfig }
+}
+
 // DataProvider abstract class
 export abstract class ADataProvider<TRow = TDataRow> {
 	idKey: string = 'id'
 	protected _locale?: string
 	get locale(): string | undefined {
+		// 1. Instance option / runtime value
 		if (this._locale !== undefined) return this._locale
+		// 2. Project configuration (global provider config or Nuxt app.config.ts)
+		if (_globalDataProviderConfig.locale !== undefined) {
+			return _globalDataProviderConfig.locale
+		}
+		try {
+			const useAppConfigFn = (globalThis as any).useAppConfig
+			if (typeof useAppConfigFn === 'function') {
+				const appConfig = useAppConfigFn()
+				const configLocale = appConfig?.katluxProviders?.locale ?? appConfig?.katluxToolkit?.locale
+				if (typeof configLocale === 'string') return configLocale
+			}
+		} catch {
+			// Ignore appConfig lookup errors outside app context
+		}
+		// 3. Unset fallback (platform/i18n locale or undefined)
 		try {
 			const app = getPlatformApp()
 			const i18nLocale = app?.$i18n?.locale

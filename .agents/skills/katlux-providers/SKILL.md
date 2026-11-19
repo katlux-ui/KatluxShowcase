@@ -7,6 +7,17 @@ description: Complete reference and atomic index for Katlux data management arch
 
 > **Atomic Architecture**: Data providers and architectural subsystems are divided into atomic, focused specification files under [`providers/`](providers/). To minimize token consumption and avoid context bloat, read **only** the atomic provider file needed for your task.
 
+## Project-Level Configuration
+
+Provider defaults are registered in the global `app.config.ts` under `katluxProviders` (see [katlux-config](../katlux-config/SKILL.md#appconfigts)) or programmatically via `setGlobalDataProviderConfig({ locale })`:
+
+```typescript
+// app.config.ts
+katluxProviders: {
+	locale: 'en-US', // Tier 2 fallback: instance locale -> project config -> $i18n.locale -> undefined
+}
+```
+
 ---
 
 ## 1. Core Architecture & Base Engine

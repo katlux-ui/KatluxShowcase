@@ -1,11 +1,12 @@
 # [TASK-099] Unified DataProvider Locale Resolution: Instance Option, Project Configuration & Unset Fallback
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers (packages/katlux-providers/**), @katlux/toolkit
 - **Type**: `feature`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -26,6 +27,6 @@ Currently ADataProvider.locale supports runtime mutation and platform $i18n fall
 
 ## 3. Acceptance Criteria
 
-- [ ] IDataProviderOptions includes locale?: string and ADataProvider accepts and applies it as an instance option.
-- [ ] Project-level locale configuration (e.g. app.config.ts / global provider config) is supported and used when no instance locale is set.
-- [ ] When both instance and project locale are unset, ADataProvider.locale falls back to the active platform/i18n locale (and undefined when unavailable), with unit tests covering the full precedence chain.
+- [x] IDataProviderOptions includes locale?: string and ADataProvider accepts and applies it as an instance option.
+- [x] Project-level locale configuration (e.g. app.config.ts / global provider config) is supported and used when no instance locale is set.
+- [x] When both instance and project locale are unset, ADataProvider.locale falls back to the active platform/i18n locale (and undefined when unavailable), with unit tests covering the full precedence chain.

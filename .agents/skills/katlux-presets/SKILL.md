@@ -9,6 +9,18 @@ Katlux uses a unified **preset** system to allow full visual customization witho
 
 - [Step-by-step: Creating a Preset from Scratch](creating-a-preset.md)
 
+## Project-Level Configuration
+
+Preset selection and available presets are registered in the global `app.config.ts` under `katluxToolkit` (see [katlux-config](../katlux-config/SKILL.md#appconfigts)):
+
+```typescript
+// app.config.ts
+katluxToolkit: {
+	presetList: [{ name: 'Default', value: 'default' }],
+	activePreset: 'default', // Single preset string or priority array ['dark', 'modern']
+}
+```
+
 ## Unified Preset Architecture
 
 > [!IMPORTANT]

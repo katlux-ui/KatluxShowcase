@@ -69,6 +69,11 @@ export default defineAppConfig({
 		// Priority order: Dark overrides Modern, which overrides Default fallback
 		activePreset: ['dark', 'modern'],
 	},
+	katluxProviders: {
+		// Project-level default locale for all ADataProvider instances (Tier 2 in locale resolution)
+		// Precedence: instance option/runtime -> app.config.ts / global config -> $i18n.locale -> undefined
+		locale: 'en-US',
+	},
 })
 ```
 
