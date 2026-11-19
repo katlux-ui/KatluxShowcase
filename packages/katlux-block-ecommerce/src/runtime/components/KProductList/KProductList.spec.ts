@@ -178,7 +178,7 @@ describe('KProductList Pagination & Reactivity Unit Tests', () => {
 
 		expect(wrapper.emitted('update:currentPage')).toBeTruthy()
 		expect(wrapper.emitted('update:currentPage')?.[0]).toEqual([2])
-		expect(wrapper.emitted('page-change')).toBeUndefined()
+		expect(wrapper.emitted('page-change')?.[0]).toEqual([2])
 		expect(wrapper.emitted('update:page')).toBeUndefined()
 
 		// Setting prop currentPage updates provider
@@ -221,7 +221,7 @@ describe('KProductList Pagination & Reactivity Unit Tests', () => {
 
 		expect(canonicalSpy).toHaveBeenCalledWith(2)
 		expect(wrapper.emitted('update:currentPage')?.[0]).toEqual([2])
-		expect(wrapper.emitted('page-change')).toBeUndefined()
+		expect(wrapper.emitted('page-change')?.[0]).toEqual([2])
 		expect(wrapper.emitted('update:page')).toBeUndefined()
 	})
 

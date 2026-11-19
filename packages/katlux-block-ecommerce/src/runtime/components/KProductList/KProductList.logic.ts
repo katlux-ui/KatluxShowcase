@@ -22,6 +22,7 @@ export interface KProductListProps {
 export type KProductListEmits = {
 	(e: 'update:currentPage', page: number): void
 	(e: 'update:pageSize', size: number): void
+	(e: 'page-change', page: number): void
 }
 
 export const KProductListDefaultProps = {
@@ -140,6 +141,7 @@ export function useKProductListLogic(props: KProductListProps, emit?: KProductLi
 			if (lastEmittedPage === val) lastEmittedPage = undefined
 		})
 		emit?.('update:currentPage', val)
+		emit?.('page-change', val)
 	}
 
 	watch(dpCurrentPage, (val) => {
