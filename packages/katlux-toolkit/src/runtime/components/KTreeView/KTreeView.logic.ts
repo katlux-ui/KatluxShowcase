@@ -128,7 +128,7 @@ import { useDataProvider } from '../../composables/useDataProvider'
 import { getTreeBranchRows, getTreeAncestorIds } from '../../composables/useVirtualDataset'
 
 export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) {
-	const { pageData } = useDataProvider(props.dataProvider)
+	const { pageData } = useDataProvider(() => props.dataProvider)
 	const selectedRows = ref<any[]>(props.selectedRows || [])
 	const selectAll = ref(props.selectAll || false)
 	const unselectedRows = ref<any[]>(props.unselectedRows || [])
@@ -281,10 +281,11 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 		return props.bulkActions && props.bulkActions.length > 0
 	})
 
-	const rawExpanded = props.dataProvider?.expandedNodes
-	const expandedNodes = rawExpanded
-		? ('value' in (rawExpanded as any) ? (rawExpanded as any) : ref(rawExpanded))
-		: ref(new Set<string | number>())
+	const expandedNodes = computed<Set<string | number>>(() => {
+		const rawExpanded = props.dataProvider?.expandedNodes
+		if (!rawExpanded) return new Set<string | number>()
+		return 'value' in (rawExpanded as any) ? (rawExpanded as any).value : rawExpanded
+	})
 
 	return {
 		visibleRows,

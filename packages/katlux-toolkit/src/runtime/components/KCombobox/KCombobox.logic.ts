@@ -151,7 +151,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		pageSize: dpPageSize,
 		rowCount: dpRowCount,
 		setCurrentPage: dpSetCurrentPage
-	} = useDataProvider(props.dataProvider)
+	} = useDataProvider(() => props.dataProvider)
 
 	const selectedItems = ref<ComboboxItem[] | null>(null)
 	const isOptionsOpen = ref(false)
@@ -668,6 +668,17 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 			if (props.modelValue !== undefined && props.modelValue !== null && (!selectedItems.value || selectedItems.value.length === 0 || !selectedItems.value[0]?.[props.labelField] || selectedItems.value[0]?.[props.labelField]?.__encrypted)) {
 				resolveSelectedFromValue()
 			}
+		}
+	)
+
+	watch(
+		() => props.dataProvider,
+		() => {
+			loadedOptions.value = []
+			lastAppendedPage.value = 1
+			hasMorePages.value = true
+			syncLoadedOptions()
+			resolveSelectedFromValue()
 		}
 	)
 

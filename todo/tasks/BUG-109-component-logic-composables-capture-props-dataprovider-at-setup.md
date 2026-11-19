@@ -1,12 +1,13 @@
 # [BUG-109] Component Logic Composables Capture props.dataProvider at Setup Instead of Reacting to Provider Swaps
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/toolkit` (`packages/katlux-toolkit/src/runtime/components/{KDatatable,KCombobox,KPagination,KTreeView,KTree}/**`)
 - **Type**: `Bugfix`
 - **Related Tasks**: BUG-105
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -32,8 +33,8 @@ Multiple component logic composables capture `props.dataProvider` (and derived p
 
 ## 3. Acceptance Criteria
 
-- [ ] In KDatatable.logic.ts (L57, L84, L200) and KDataIterator.logic.ts (L86, L95), pass () => props.dataProvider to useDataProvider(...) and compute idKey dynamically from props.dataProvider so swapping the dataProvider prop updates rows, pagination, filters, and selection keys reactively.
-- [ ] In KCombobox.logic.ts (L154, L190, L630, L666), pass () => props.dataProvider to useDataProvider(...) and watch () => props.dataProvider to reset/resync loadedOptions, lastAppendedPage, and selectedItems when the provider instance changes.
-- [ ] In KPagination.logic.ts (L30-31 and watchers/pageClicked), replace the setup-captured const dp = props.dataProvider with reactive access to props.dataProvider and useDataProvider(() => props.dataProvider) so pagination state and page clicks always target the active provider after a prop swap.
-- [ ] In KTreeView.logic.ts (L131, L203, L284) and KTree.logic.ts (L159-170), pass () => props.dataProvider to useDataProvider(...) and watch () => props.dataProvider to re-sync expandedNodes and active search filter when the provider prop changes.
-- [ ] Add unit tests verifying reactive provider prop swapping across KDatatable, KDataIterator, KCombobox, KPagination, KTreeView, and KTree.
+- [x] In KDatatable.logic.ts (L57, L84, L200) and KDataIterator.logic.ts (L86, L95), pass () => props.dataProvider to useDataProvider(...) and compute idKey dynamically from props.dataProvider so swapping the dataProvider prop updates rows, pagination, filters, and selection keys reactively.
+- [x] In KCombobox.logic.ts (L154, L190, L630, L666), pass () => props.dataProvider to useDataProvider(...) and watch () => props.dataProvider to reset/resync loadedOptions, lastAppendedPage, and selectedItems when the provider instance changes.
+- [x] In KPagination.logic.ts (L30-31 and watchers/pageClicked), replace the setup-captured const dp = props.dataProvider with reactive access to props.dataProvider and useDataProvider(() => props.dataProvider) so pagination state and page clicks always target the active provider after a prop swap.
+- [x] In KTreeView.logic.ts (L131, L203, L284) and KTree.logic.ts (L159-170), pass () => props.dataProvider to useDataProvider(...) and watch () => props.dataProvider to re-sync expandedNodes and active search filter when the provider prop changes.
+- [x] Add unit tests verifying reactive provider prop swapping across KDatatable, KDataIterator, KCombobox, KPagination, KTreeView, and KTree.

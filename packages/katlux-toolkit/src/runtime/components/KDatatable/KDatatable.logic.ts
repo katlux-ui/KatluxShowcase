@@ -54,7 +54,7 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 		setPageSize,
 		setSortList,
 		setFilter
-	} = useDataProvider(props.dataProvider)
+	} = useDataProvider(() => props.dataProvider)
 
 	const selectedRows: Ref<any[]> = isRef(props.selectedRows)
 		? (props.selectedRows as Ref<any[]>)
@@ -81,16 +81,17 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 		? (props.unselectedRows as Ref<any[]>)
 		: ref(props.unselectedRows !== undefined ? props.unselectedRows : [])
 
-	const idKey = (props.dataProvider as any)?.idKey || 'id'
-	const getRowId = (row: any) => row?.[idKey] ?? row?.id ?? row
+	const idKey = computed(() => (props.dataProvider as any)?.idKey || 'id')
+	const getRowId = (row: any) => row?.[idKey.value] ?? row?.id ?? row
 
 	const pageRows = computed<any[]>((): any[] => {
 		return (pageData.value as any[]) || []
 	})
 
 	const getRowKey = (row: any, index: number): string | number => {
-		if (row && row[idKey] !== undefined && row[idKey] !== null) {
-			return row[idKey]
+		const key = idKey.value
+		if (row && row[key] !== undefined && row[key] !== null) {
+			return row[key]
 		}
 		if (row && row.id !== undefined && row.id !== null) {
 			return row.id

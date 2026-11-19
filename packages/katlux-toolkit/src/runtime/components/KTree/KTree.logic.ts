@@ -177,6 +177,29 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 		}
 	}, { deep: true })
 
+	watch(() => props.dataProvider, (newDp) => {
+		if (props.expandedNodes !== undefined) {
+			syncProviderExpanded(expandedNodes.value)
+		} else {
+			const nextRaw = newDp?.expandedNodes
+			expandedNodes.value = nextRaw
+				? ('value' in (nextRaw as any) ? (nextRaw as any).value : nextRaw)
+				: new Set<string | number>()
+		}
+		if (props.searchtext) {
+			const filterObj = {
+				operator: EDataFilterOperator.In,
+				field: { [props.labelField || 'name']: props.searchtext },
+				active: true
+			}
+			if (typeof (newDp as any)?.setFilter === 'function') {
+				(newDp as any).setFilter(filterObj, true)
+			} else {
+				setFilter(filterObj, true)
+			}
+		}
+	})
+
 	const toggleNode = (nodeId: string | number) => {
 		if (props.disabled) return
 
