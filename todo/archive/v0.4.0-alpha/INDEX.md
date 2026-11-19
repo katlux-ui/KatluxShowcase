@@ -118,6 +118,7 @@
 | [BUG-105](./tasks/BUG-105-hasmore-loadmore-replace-page-or-slice-wrong-rows-in-client-tree.md) | Turn loadMore() Into an Alias for nextPage() and Remove pageData Accumulation in DataProviders | P1 (High) | [x] CLOSED | 10/10 |
 | [BUG-107](./tasks/BUG-107-ssr-contextless-requests-drop-cookies-across-await-boundaries-id.md) | SSR Contextless Requests Drop Cookies Across Await Boundaries | P1 (High) | [x] CLOSED | 5/5 |
 | [BUG-108](./tasks/BUG-108-kdatepicker-kcalendar-range-mode-half-finished-range-leaves-dang.md) | KDatePicker & KCalendar Range Mode: Half-Finished Range Leaves Dangling Start & Emits Premature [Date, null] | P1 (High) | [x] CLOSED | 4/4 |
+| [BUG-111](./tasks/BUG-111-klayout-default-scrollmode-still-locked-to-container-residual-fu.md) | KLayout Default scrollMode Still Locked to Container, Residual Function itemHeight Gaps & Missing KCombobox change Alias | P2 (Medium) | [ ] TODO | 0/5 |
 | [BUG-116](./tasks/BUG-116-raise-default-pbkdf2-iterations-to-600k-and-enforce-kdf-ceiling.md) | Raise Default PBKDF2 Iterations to 600k and Enforce KDF Ceiling in CKeyManager | P1 (High) | [x] CLOSED | 4/4 |
 | [BUG-117](./tasks/BUG-117-verify-forged-targetkid-envelopes-by-default-in-reencryptdataset.md) | Verify Forged targetKid Envelopes by Default in reencryptDataset / reencryptBatch | P1 (High) | [x] CLOSED | 3/3 |
 | [BUG-118](./tasks/BUG-118-default-extractable-to-false-on-asymmetric-and-signing-key-gener.md) | Default extractable to false on Asymmetric and Signing Key Generation Helpers | P1 (High) | [x] CLOSED | 3/3 |
