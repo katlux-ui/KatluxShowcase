@@ -3,7 +3,7 @@
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
-- **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/DataProvider/CFlatClientDataProvider.ts`, `CAPIFlatClientDataProvider.ts`, `CTreeClientDataProvider.ts`, `CAPITreeClientDataProvider.ts`)
+- **Component / Package**: @katlux/providers (packages/katlux-providers/services/DataProvider/CAPIFlatClientDataProvider.ts, CAPITreeClientDataProvider.ts)
 - **Type**: `Bugfix`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
