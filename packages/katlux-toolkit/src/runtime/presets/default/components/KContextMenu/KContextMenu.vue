@@ -217,11 +217,9 @@ watch(sourceElementRef, (newVal) => {
 		max-width: 100vw;
 		box-shadow: var(--shadow-xl);
 		overflow: hidden;
-		:deep {
-			.KPanel--content {
-				padding: var(--component-gap);
-				overflow-y: auto;
-			}
+		:deep(.KPanel--content) {
+			padding: var(--component-gap);
+			overflow-y: auto;
 		}
 	}
 }

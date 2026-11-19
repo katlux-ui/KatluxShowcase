@@ -1,4 +1,4 @@
-import * as crypto from 'node:crypto'
+import type * as NodeCrypto from 'node:crypto'
 import type {
 	IEncryptedPayload,
 	IEncryptionContext,
@@ -27,6 +27,7 @@ import {
 import { buildLegacyRequestContextOptions, clonePreservingProto } from './encryptionHelpers'
 import {
 	assertNodeKdfAllowed,
+	getNodeCrypto,
 	insertWithSaltLruEviction,
 	resolveInfoBuffer,
 	sealNodeAesGcmEnvelope,
@@ -34,6 +35,10 @@ import {
 	validateAndNormalizeNodeRawKey,
 	type ICachedNodeKeyEntry
 } from './nodeCryptoHelpers'
+
+const crypto = new Proxy({} as typeof NodeCrypto, {
+	get: (_target, prop) => (getNodeCrypto() as any)[prop]
+})
 
 export interface ICNodeCryptoOptions {
 	kdf?: TKdfStrategy

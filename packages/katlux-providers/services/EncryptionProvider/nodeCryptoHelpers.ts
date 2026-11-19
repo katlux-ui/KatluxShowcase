@@ -1,6 +1,26 @@
-import * as crypto from 'node:crypto'
+import type * as NodeCrypto from 'node:crypto'
 import type { IEncryptedPayload, IEncryptionContext } from './types'
 import { resolveDecryptionAadOrThrow } from './encryptionHelpers'
+
+let cachedNodeCrypto: typeof NodeCrypto | undefined
+
+/** Lazily resolves Node's built-in `node:crypto` module without a static import that triggers Vite browser-externalization warnings. */
+export function getNodeCrypto(): typeof NodeCrypto {
+	if (cachedNodeCrypto) return cachedNodeCrypto
+	const proc = (globalThis as any).process
+	if (proc && typeof proc.getBuiltinModule === 'function') {
+		const mod = proc.getBuiltinModule('node:crypto')
+		if (mod) {
+			cachedNodeCrypto = mod
+			return mod
+		}
+	}
+	throw new Error('[CNodeCryptoEncryptionProvider] node:crypto is only available in Node.js environments.')
+}
+
+const crypto = new Proxy({} as typeof NodeCrypto, {
+	get: (_target, prop) => (getNodeCrypto() as any)[prop]
+})
 
 export interface ICachedNodeKeyEntry {
 	key: Buffer
