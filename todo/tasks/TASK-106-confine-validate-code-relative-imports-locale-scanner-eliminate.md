@@ -1,11 +1,12 @@
 # [TASK-106] Confine validate_code Relative Imports, Locale Scanner & Eliminate JSDoc ReDoS
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Critical)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/mcp-core, @katlux/mcp-helper
 - **Type**: `BUG`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -25,6 +26,6 @@ BUG-112 (Part 2/4): In validateCode.ts:680-693, relative imports are resolved wi
 
 ## 3. Acceptance Criteria
 
-- [ ] In packages/katlux-mcp-helper/src/tools/validateCode.ts (L680-L714), stop reading relative imports via raw existsSync / readFileSync(cand, 'utf-8'); instead, verify isDescendantOf(rootDir, cand) and read target files exclusively through safeReadFile(rootDir, relative(rootDir, cand)) so root confinement, symlink canonicalization, the secret denylist, and the 512 KB size limit are enforced on relative imports.
-- [ ] Eliminate quadratic JSDoc regex backtracking (((?:\/\*\*[\s\S]*?\*\/\s*)?)) in packages/katlux-mcp-helper/src/tools/validateCode.ts (L693-L696) and packages/katlux-mcp-core/src/introspection/scanner/externalTypes.ts (L85-L89, L106) by validating imported symbol names as identifiers (/^[A-Za-z_$][A-Za-z0-9_$]*$/), matching the declaration first without a leading [\s\S]*? JSDoc wildcard, and then inspecting only the immediately preceding /** ... */ block before match.index (and using \/\*\*(?:(?!\*\/)[\s\S])*\*\/ in memberRegex).
-- [ ] In packages/katlux-mcp-core/src/introspection/analyzers/i18nAnalyzer.ts (collectWorkspaceLocaleKeysSync, L470-L514) and packages/katlux-mcp-core/src/introspection/cache.ts (L95, L217), enforce maxFiles (DEFAULT_WALK_MAX_FILES) and timeoutMs (DEFAULT_WALK_TIMEOUT_MS) bounds during synchronous locale scanning, replace raw readFileSync with safeReadFile(root, relPath), and wrap safeReadFile in cache.ts in try/catch so a denylisted symlink does not crash workspace indexing.
+- [x] In packages/katlux-mcp-helper/src/tools/validateCode.ts (L680-L714), stop reading relative imports via raw existsSync / readFileSync(cand, 'utf-8'); instead, verify isDescendantOf(rootDir, cand) and read target files exclusively through safeReadFile(rootDir, relative(rootDir, cand)) so root confinement, symlink canonicalization, the secret denylist, and the 512 KB size limit are enforced on relative imports.
+- [x] Eliminate quadratic JSDoc regex backtracking (((?:\/\*\*[\s\S]*?\*\/\s*)?)) in packages/katlux-mcp-helper/src/tools/validateCode.ts (L693-L696) and packages/katlux-mcp-core/src/introspection/scanner/externalTypes.ts (L85-L89, L106) by validating imported symbol names as identifiers (/^[A-Za-z_$][A-Za-z0-9_$]*$/), matching the declaration first without a leading [\s\S]*? JSDoc wildcard, and then inspecting only the immediately preceding /** ... */ block before match.index (and using \/\*\*(?:(?!\*\/)[\s\S])*\*\/ in memberRegex).
+- [x] In packages/katlux-mcp-core/src/introspection/analyzers/i18nAnalyzer.ts (collectWorkspaceLocaleKeysSync, L470-L514) and packages/katlux-mcp-core/src/introspection/cache.ts (L95, L217), enforce maxFiles (DEFAULT_WALK_MAX_FILES) and timeoutMs (DEFAULT_WALK_TIMEOUT_MS) bounds during synchronous locale scanning, replace raw readFileSync with safeReadFile(root, relPath), and wrap safeReadFile in cache.ts in try/catch so a denylisted symlink does not crash workspace indexing.

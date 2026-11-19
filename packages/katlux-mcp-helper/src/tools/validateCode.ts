@@ -1,6 +1,5 @@
 import { z } from 'zod'
-import { resolve, extname, dirname, basename } from 'node:path'
-import { existsSync, readFileSync } from 'node:fs'
+import { resolve, relative, extname, dirname, basename } from 'node:path'
 import type {
 	IValidationIssue,
 	IValidationResult,
@@ -13,6 +12,7 @@ import presetContractsData from '../data/preset-contracts.manifest.json' with { 
 import tokensData from '../data/tokens.manifest.json' with { type: 'json' }
 import {
 	assertInspectableRoot,
+	isDescendantOf,
 	safeReadFile,
 	resolveExternalTypeDeclaration,
 	escapeRegExp,
@@ -676,6 +676,8 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 			}
 
 			for (const sym of symbols) {
+				if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(sym)) continue
+
 				// Local relative file import check
 				if (importSource.startsWith('.')) {
 					const fileDir = dirname(resolve(rootDir, args.filePath!))
@@ -687,15 +689,26 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 						resolve(fileDir, importSource + '/index.d.ts')
 					]
 					for (const cand of candidates) {
-						if (existsSync(cand)) {
-							try {
-								const targetContent = readFileSync(cand, 'utf-8')
-								const symRegex = new RegExp(
-									`((?:\\/\\*\\*[\\s\\S]*?\\*\\/\\s*)?)(?:export\\s+)?(?:interface|type|class|enum|const|function)\\s+${escapeRegExp(sym)}(?![a-zA-Z0-9_$])`
-								)
-								const sm = symRegex.exec(targetContent)
-								if (sm && sm[1]) {
-									const depMatch = sm[1].match(/@deprecated(?:\s+([^\r\n*]+))?/)
+						if (!isDescendantOf(rootDir, cand)) continue
+						let targetContent: string | null = null
+						try {
+							targetContent = safeReadFile(rootDir, relative(rootDir, cand))
+						} catch {
+							continue
+						}
+						if (targetContent === null) continue
+
+						const symRegex = new RegExp(
+							`(?:export\\s+)?(?:interface|type|class|enum|const|function)\\s+${escapeRegExp(sym)}(?![a-zA-Z0-9_$])`
+						)
+						const sm = symRegex.exec(targetContent)
+						if (sm) {
+							const before = targetContent.slice(0, sm.index).trimEnd()
+							if (before.endsWith('*/')) {
+								const jsdocStart = before.lastIndexOf('/**')
+								if (jsdocStart !== -1 && before.indexOf('*/', jsdocStart + 3) === before.length - 2) {
+									const jsdoc = before.slice(jsdocStart)
+									const depMatch = jsdoc.match(/@deprecated(?:\s+([^\r\n*]+))?/)
 									if (depMatch) {
 										const replacement = depMatch[1]?.trim() || ''
 										issues.push({
@@ -706,11 +719,9 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 										})
 									}
 								}
-							} catch {
-								// ignore read error
 							}
-							break
 						}
+						break
 					}
 				} else {
 					// External package declaration check
