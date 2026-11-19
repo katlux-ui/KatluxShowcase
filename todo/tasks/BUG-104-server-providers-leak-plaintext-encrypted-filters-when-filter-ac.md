@@ -1,4 +1,4 @@
-# [BUG-104] Server Providers Leak Plaintext Encrypted Filters When filter.active Is Omitted, in Default Non-Strict Mode, or With Combined RangeBuckets+HmacKey
+# [BUG-104] Server providers bypass prepareOutboundFilter or drop filters when filter.active is omitted
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P0 (Critical)`
@@ -7,6 +7,7 @@
 - **Type**: `Bugfix / Security`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -30,9 +31,7 @@ Although `prepareOutboundFilter` was added in `outboundFilter.ts` to call `rewri
 
 ## 2. Scope & Requirements
 
-- 1. Use `filter && filter.active !== false` in both `CAPIFlatServerDataProvider.ts:100` and `CAPITreeServerDataProvider.ts:102`.
-- 2. Make `prepareOutboundFilter` fail closed by default when a filter targets an encrypted field without searchable encryption configuration (unless `allowPlaintextServerFilter: true` is explicitly set).
-- 3. Populate `blindIndexFields` and `trigramFields` in `buildEncryptedFilterRewriteOptions` when `hmacKey` is present even if `options.rangeBuckets?.[field]` is also configured.
+- Use `filter && filter.active !== false` in both `CAPIFlatServerDataProvider.ts:100` and `CAPITreeServerDataProvider.ts:102`.
 
 ---
 
