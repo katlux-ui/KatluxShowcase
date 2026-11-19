@@ -314,8 +314,12 @@ function evaluatePlaintextOrMissing(
 	if (rawVal !== undefined && !isEncryptedPayload(rawVal)) {
 		return applyOperator(op, rawVal, filterValue, ctx.options)
 	}
+	const rawField = row?.[key] !== undefined ? row[key] : row?.data?.[key]
+	if (isEncryptedPayload(rawVal) || isEncryptedPayload(rawField)) {
+		return undefined
+	}
 	const entry = ctx.getEntry(row, key)
-	if (!entry && !isEncryptedPayload(rawVal)) {
+	if (!entry) {
 		return applyOperator(op, undefined, filterValue, ctx.options)
 	}
 	return undefined

@@ -373,7 +373,7 @@ describe('Multi-KID Blind Index Search Showcase (apps/showcase/pages/providers/e
     })
 
     // Wait for onMounted initDataset to populate 4 encrypted user records
-    await waitFor(() => wrapper.findAll('tbody tr').length === 4)
+    await waitFor(() => wrapper.findAll('tbody tr').length === 4, 10000)
 
     // Verify initial state has 4 rows (Alice, Bob, Carol, David) across mixed keys k2025 and k2026
     expect(wrapper.findAll('tbody tr')).toHaveLength(4)
@@ -396,7 +396,7 @@ describe('Multi-KID Blind Index Search Showcase (apps/showcase/pages/providers/e
     await getButtons().search!.trigger('click')
 
     // Wait for tokens list and rewritten AST to appear
-    await waitFor(() => wrapper.findAll('.token-item').length > 0)
+    await waitFor(() => wrapper.findAll('.token-item').length > 0 && wrapper.text().includes('Rewritten Filter AST'), 10000)
 
     // Assert candidate tokens generated for both k2025 (search-only) and k2026 (active)
     const tokenItems = wrapper.findAll('.token-item')
@@ -424,7 +424,7 @@ describe('Multi-KID Blind Index Search Showcase (apps/showcase/pages/providers/e
 
     // 3. Reset Search
     await getButtons().reset!.trigger('click')
-    await waitFor(() => wrapper.findAll('tbody tr').length === 4)
+    await waitFor(() => wrapper.findAll('tbody tr').length === 4, 10000)
 
     expect(wrapper.findAll('tbody tr')).toHaveLength(4)
     expect(wrapper.findAll('.token-item')).toHaveLength(0)

@@ -490,7 +490,9 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	 * page (always < rowCount), and after fetchAll() it holds the full dataset.
 	 */
 	override get hasMore(): boolean {
-		return super.hasMore
+		if (this._rowCount <= 0 || this._pageSize <= 0) return false
+		const effectivePage = this._loadedThroughPage ?? this._currentPage
+		return (effectivePage * this._pageSize) < this._rowCount
 	}
 
 	/**

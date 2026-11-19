@@ -115,17 +115,27 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		const idKey = this.idKey
 		const seen = new Set<any>()
 		const result: TRow[] = []
+		const getKey = (row: TRow): any => {
+			if (row != null && typeof row === 'object') {
+				const id = (row as any)[idKey]
+				if (id !== undefined && id !== null) return id
+				try {
+					return JSON.stringify(row)
+				} catch {
+					return row
+				}
+			}
+			return row
+		}
 		for (const row of existing) {
-			const id = row != null && typeof row === 'object' ? (row as any)[idKey] : row
-			const key = id !== undefined && id !== null ? id : row
+			const key = getKey(row)
 			if (!seen.has(key)) {
 				seen.add(key)
 				result.push(row)
 			}
 		}
 		for (const row of incoming) {
-			const id = row != null && typeof row === 'object' ? (row as any)[idKey] : row
-			const key = id !== undefined && id !== null ? id : row
+			const key = getKey(row)
 			if (!seen.has(key)) {
 				seen.add(key)
 				result.push(row)
@@ -256,7 +266,8 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	get hasMore(): boolean {
 		if (this._rowCount <= 0 || this._pageSize <= 0) return false
-		return (this._currentPage * this._pageSize) < this._rowCount
+		const effectivePage = this._loadedThroughPage ?? this._currentPage
+		return (effectivePage * this._pageSize) < this._rowCount
 	}
 
 	async nextPage(): Promise<void> {

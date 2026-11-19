@@ -178,8 +178,11 @@ export function hasUnindexedEncryptedFilter<TRow>(
 
 	const inspectNode = (node: IDataFilter | null | undefined): boolean => {
 		if (!node || node.active === false) return false
-		if (node.operator && COMPOUND_OPERATORS.has(node.operator) && Array.isArray(node.field)) {
-			return node.field.some((child) => inspectNode(child))
+		const compoundChildren = Array.isArray(node.field)
+			? node.field
+			: (Array.isArray((node as any).value) ? (node as any).value : null)
+		if (node.operator && COMPOUND_OPERATORS.has(node.operator) && compoundChildren) {
+			return compoundChildren.some((child: any) => inspectNode(child))
 		}
 		if (!node.field) return false
 		const checkField = (fieldName: string): boolean => {

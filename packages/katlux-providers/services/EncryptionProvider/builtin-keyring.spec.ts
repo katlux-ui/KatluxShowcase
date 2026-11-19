@@ -347,7 +347,8 @@ describe('Built-in Keyring & Multi-Key Rotation Manager (TASK-029-3)', () => {
 						'k2026': key2026
 					},
 					activeKid: 'k2026',
-					fields: ['taxId']
+					fields: ['taxId'],
+					allowUnboundAadFallback: true
 				}
 			})
 

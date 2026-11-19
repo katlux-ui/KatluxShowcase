@@ -42,6 +42,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 					// to prevent strict-mode decryption violations.
 					return
 				}
+				if (this._isAccumulating) return
 				let rows = data.rows || data
 				this.pageData = rows
 				if (data.rowCount !== undefined) {

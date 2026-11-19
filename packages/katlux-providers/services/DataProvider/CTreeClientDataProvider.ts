@@ -338,7 +338,8 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 
 		if (this.filter && this.filter.active !== false) {
 			if (!this._filteredNodesCache) {
-				const matchingNodes = this._staticNodes.filter(this._createTreeNodeFilterEvaluator())
+				const evalFn = this._activeFilterEvaluator || this._createTreeNodeFilterEvaluator()
+				const matchingNodes = this._staticNodes.filter(evalFn)
 				const matchingIds = new Set(matchingNodes.map(node => node.id))
 				this._filteredNodesCache = buildFilteredTreeHierarchy(matchingIds, this._nodeMap, this._sortedNodeIds, this.expandedNodes)
 			}
@@ -387,6 +388,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			this.warnIfEncryptedFilterWithoutSupport(this.filter, this.allData)
 			if (this.searchIndex && this.filter && this.filter.active !== false) {
 				this._activeFilterEvaluator = await this.searchIndex.createFilterEvaluator(this.filter)
+				this._filteredNodesCache = null
 			} else if (this.encryption?.decryptedCache && this.filter && this.filter.active !== false) {
 				this._activeFilterEvaluator = this._createTreeNodeFilterEvaluator()
 			} else {
@@ -430,7 +432,10 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 				}
 
 				const targetNodes = this.paginateNodes(this._filteredNodesCache ?? this.allVisibleNodes)
-				await this._decryptAndCacheTreeNodes(targetNodes.filter(n => !this._decryptedNodeMap.has(n.id) && !this.getDecryptedRow(n.data)))
+				const uncachedTarget = targetNodes.filter(n => !this._decryptedNodeMap.has(n.id) && !this.getDecryptedRow(n.data))
+				if (uncachedTarget.length > 0) {
+					await this._decryptAndCacheTreeNodes(uncachedTarget)
+				}
 
 				const fullyDecryptedNodes = hydrateTreeNodeRows(targetNodes, true, (r) => this.getDecryptedRow(r), this._decryptedNodeMap)
 				if (this.pageSize <= 0) {

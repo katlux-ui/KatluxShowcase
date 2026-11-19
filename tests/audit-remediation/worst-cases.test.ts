@@ -11,7 +11,8 @@ import {
 	EDataFilterOperator,
 	CFlatClientDataProvider,
 	CTreeClientDataProvider,
-	CAPIFlatClientDataProvider
+	CAPIFlatClientDataProvider,
+	CAPIFlatServerDataProvider
 } from '@katlux/providers'
 import KTree from '../../packages/katlux-toolkit/src/runtime/components/KTree/KTree.global.vue'
 import KTreePicker from '../../packages/katlux-toolkit/src/runtime/components/KTreePicker/KTreePicker.global.vue'
@@ -306,11 +307,12 @@ describe('Audit Remediation — Worst Case & Adversarial Scenarios', () => {
 
 	describe('Scenario 5 (Worst Case / Finding 6): API Infinite Pagination Boundary & Network Errors', () => {
 		it('guards against concurrent duplicate loadMore() calls while in flight', async () => {
-			const apiProvider = new CAPIFlatClientDataProvider({
+			const apiProvider = new CAPIFlatServerDataProvider({
 				idKey: 'id',
-				apiUrl: '/api/items',
-				pageSize: 10
+				pageSize: 10,
+				initialLoad: false
 			})
+			await apiProvider.setAPIUrl('/api/items')
 
 			let callCount = 0
 			let resolveRequest: any
@@ -322,7 +324,6 @@ describe('Audit Remediation — Worst Case & Adversarial Scenarios', () => {
 			})
 
 			// Set initial state
-			apiProvider.setData(Array.from({ length: 10 }, (_, i) => ({ id: i + 1 })))
 			apiProvider.rowCount = 100
 
 			// Trigger loadMore twice concurrently

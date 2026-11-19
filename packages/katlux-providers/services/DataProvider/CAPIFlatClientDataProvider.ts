@@ -659,8 +659,9 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 
 				const normBatch = normalizeDataResult<TRow>(batchRes)
 				if (normBatch?.rowCount !== undefined) {
-					this._expectedRowCount = normBatch.rowCount
-					this.rowCount = normBatch.rowCount
+					const effectiveTotal = Math.max(normBatch.rowCount, this.allData.length)
+					this._expectedRowCount = effectiveTotal
+					this.rowCount = effectiveTotal
 					this._optimisticRowCountDelta = 0
 				}
 				const incomingRows = normBatch ? normBatch.rows : ((batchRes?.rows || batchRes) as TRow[]) || []

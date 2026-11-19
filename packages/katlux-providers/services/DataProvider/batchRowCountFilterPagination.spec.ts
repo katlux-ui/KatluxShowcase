@@ -14,6 +14,10 @@ vi.mock('../hydration', async (importOriginal) => {
 	}
 })
 
+vi.resetModules()
+const { CAPITreeClientDataProvider: DynamicCAPITreeClientDataProvider } = await import('./CAPITreeClientDataProvider')
+const { getSSRData: dynamicGetSSRData } = await import('../hydration')
+
 describe('TASK-089: Active filter & root pagination batch rowCount', () => {
 	beforeEach(() => {
 		vi.restoreAllMocks()
@@ -117,7 +121,7 @@ describe('TASK-089: Active filter & root pagination batch rowCount', () => {
 
 	it('CAPITreeClientDataProvider: _tryHydrateTreeFromSsr sets _expectedRowCount and _fetchBatchedTree streams remaining batches', async () => {
 		vi.stubGlobal('window', {})
-		vi.mocked(getSSRData).mockReturnValue({
+		vi.mocked(dynamicGetSSRData).mockReturnValue({
 			rows: [
 				{ id: 1, parentId: null, name: 'root1' },
 				{ id: 2, parentId: 1, name: 'child1' }
@@ -125,24 +129,32 @@ describe('TASK-089: Active filter & root pagination batch rowCount', () => {
 			rowCount: 4
 		})
 
-		const registerRequest = vi.fn(async () => ({
-			rows: [
-				{ id: 3, parentId: null, name: 'root2' },
-				{ id: 4, parentId: 3, name: 'child2' }
-			],
-			rowCount: 4
-		}))
+		const registerRequest = vi.fn(async (_url: string, opts?: any) => {
+			const page = opts?.query?.pageNumber ?? 2
+			if (page === 2) {
+				return {
+					rows: [
+						{ id: 3, parentId: null, name: 'root2' },
+						{ id: 4, parentId: 3, name: 'child2' }
+					],
+					rowCount: 4
+				}
+			}
+			return { rows: [], rowCount: 4 }
+		})
 
-		const provider = new CAPITreeClientDataProvider({
+		const provider = new DynamicCAPITreeClientDataProvider({
 			apiUrl: '/api/tree',
 			contextKey: 'tree-ssr-key',
 			batchSize: 2,
 			batchLoad: 'initially',
-			paginateBy: 'root'
+			paginateBy: 'root',
+			initialLoad: false
 		})
 		provider.requestProvider.registerRequest = registerRequest as any
 
-		await (provider as any)._fetchBatchedTree(0, 0, false, true)
+		;(provider as any).initialLoad = true
+		await (provider as any)._fetchBatchedTree((provider as any)._requestGeneration, (provider as any)._batchGeneration, false, true)
 		await new Promise(r => setTimeout(r, 30))
 
 		expect(registerRequest).toHaveBeenCalled()

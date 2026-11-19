@@ -1,3 +1,4 @@
+import { getRequestHeader } from 'h3'
 import type { IRequestOptions } from '../../types'
 import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../../EncryptionProvider/types'
 import { getSafeKeyIdentifier, getLruCacheEntry, setLruCacheEntry } from '../../EncryptionProvider/cryptoUtils'
@@ -207,7 +208,6 @@ export function isServerContext(ctx: any): boolean {
 export async function resolveSsrCookieHeader(event: any, context: any): Promise<string | undefined> {
 	if (event) {
 		try {
-			const { getRequestHeader } = await import('h3')
 			const cookieHeader = getRequestHeader(event, 'cookie')
 			if (cookieHeader) return cookieHeader
 		} catch {
@@ -364,7 +364,20 @@ export function isPayloadEncrypted(provider: IEncryptionProvider, data: any): bo
 		return true
 	}
 	if (Array.isArray(data)) {
-		return data.some(item => item !== null && typeof item === 'object' && isPayloadEncrypted(provider, item))
+		const sampleLimit = Math.min(data.length, 64)
+		for (let i = 0; i < sampleLimit; i++) {
+			const item = data[i]
+			if (item !== null && typeof item === 'object' && isPayloadEncrypted(provider, item)) {
+				return true
+			}
+		}
+		if (data.length > sampleLimit) {
+			const last = data[data.length - 1]
+			if (last !== null && typeof last === 'object' && isPayloadEncrypted(provider, last)) {
+				return true
+			}
+		}
+		return false
 	}
 	if (data.data && typeof data.data === 'object' && isPayloadEncrypted(provider, data.data)) return true
 	if (data.items && typeof data.items === 'object' && isPayloadEncrypted(provider, data.items)) return true

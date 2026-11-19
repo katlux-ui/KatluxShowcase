@@ -84,7 +84,7 @@ describe('CNodeCryptoEncryptionProvider — Key Formats, Caching, Lifecycle & Se
 		const newEnc = standardProvider.encryptSync({ secret: 'new-node' })
 		expect(newEnc.kdf).toBe('PBKDF2')
 		expect(newEnc.salt).toBeDefined()
-		expect(newEnc.iter).toBe(310_000)
+		expect(newEnc.iter).toBe(600_000)
 		expect(standardProvider.decryptSync(newEnc)).toEqual({ secret: 'new-node' })
 	})
 

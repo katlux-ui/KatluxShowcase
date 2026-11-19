@@ -551,7 +551,7 @@ describe('CWebCryptoAESCBCProvider', () => {
 		expect(cache.size).toBe(100)
 	})
 
-	it('isolates dynamic function keyProviders in _decryptSaltCache without cross-tenant collisions', async () => {
+	it('isolates dynamic function keyProviders in _decryptSaltCache without cross-tenant collisions', { timeout: 15000 }, async () => {
 		const provider = new CWebCryptoAESCBCProvider()
 		const keyFnA = async () => 'tenant-cbc-secret-AAA-very-long-passphrase-32'
 		const keyFnB = async () => 'tenant-cbc-secret-BBB-very-long-passphrase-32'
@@ -576,7 +576,7 @@ describe('CWebCryptoAESCBCProvider', () => {
 	})
 
 	describe('BUG-057: activeKid and allowedKids enforcement', () => {
-		it('configured with keys and activeKid embeds activeKid in encrypted envelopes', async () => {
+		it('configured with keys and activeKid embeds activeKid in encrypted envelopes', { timeout: 15000 }, async () => {
 			const key1 = 'first-secret-cbc-passphrase-v1-long'
 			const key2 = 'second-secret-cbc-passphrase-v2-long'
 

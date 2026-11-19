@@ -234,7 +234,7 @@ describe('CWebCryptoEncryptionProvider — KDF Strategies, Caching & Envelope Fo
 		const newEnc = await standardProvider.encrypt({ secret: 'new-data' })
 		expect(newEnc.kdf).toBe('PBKDF2')
 		expect(newEnc.salt).toBeDefined()
-		expect(newEnc.iter).toBe(310_000)
+		expect(newEnc.iter).toBe(600_000)
 
 		const decryptedNew = await standardProvider.decrypt(newEnc)
 		expect(decryptedNew).toEqual({ secret: 'new-data' })

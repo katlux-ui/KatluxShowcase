@@ -25,7 +25,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — KDF, Pa
 
 			expect(encrypted.secret.kid).toBe('v1')
 			expect(encrypted.secret.kdf?.toLowerCase()).toBe('pbkdf2')
-			expect(encrypted.secret.iter).toBe(310_000)
+			expect(encrypted.secret.iter).toBe(600_000)
 			expect(encrypted.secret.salt).toBeDefined()
 
 			// Re-encrypt passing raw string passphrases in the keyring
@@ -44,7 +44,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — KDF, Pa
 			const reencryptedEnvelope = result.rows[0].patch.secret as IEncryptedPayload
 			expect(reencryptedEnvelope.kid).toBe('v2')
 			expect(reencryptedEnvelope.kdf).toBe('pbkdf2')
-			expect(reencryptedEnvelope.iter).toBe(310_000)
+			expect(reencryptedEnvelope.iter).toBe(600_000)
 			expect(reencryptedEnvelope.salt).toBeDefined()
 			expect(typeof reencryptedEnvelope.salt).toBe('string')
 
@@ -81,7 +81,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — KDF, Pa
 			const reencEnvelope = result.rows[0].patch.data as IEncryptedPayload
 			expect(reencEnvelope.kid).toBe('v2')
 			expect(reencEnvelope.kdf).toBe('pbkdf2')
-			expect(reencEnvelope.iter).toBe(310_000)
+			expect(reencEnvelope.iter).toBe(600_000)
 			expect(reencEnvelope.salt).toBeDefined()
 
 			const providerV2 = new CWebCryptoEncryptionProvider(targetPassphrase, { kid: 'v2' })
@@ -317,7 +317,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — KDF, Pa
 				const reencEnvelope = result.rows[0].patch.secret as IEncryptedPayload
 				expect(reencEnvelope.kid).toBe('v2')
 				expect(reencEnvelope.kdf).toBe('pbkdf2')
-				expect(reencEnvelope.iter).toBe(310_000)
+				expect(reencEnvelope.iter).toBe(600_000)
 				expect(reencEnvelope.salt).toBeDefined()
 				expect(typeof reencEnvelope.salt).toBe('string')
 

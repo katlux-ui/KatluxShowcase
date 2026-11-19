@@ -160,13 +160,13 @@ import { productsProvider } from '~/composables/useProducts'
 		expect(text).toContain('ADD COLUMN tax_id VARCHAR(64) UNIQUE')
 	})
 
-	it('resolves upward from tax_id target to orders table and ordersProvider page', async () => {
+	it('resolves upward from tax_id target to orders table and ordersProvider within slice depth', async () => {
 		const res = await handleInspectProject({ scope: 'slice', target: 'tax_id', cwd: fixtureDir })
 		const text = res.content[0].text
 
 		expect(text).toContain('orders')
 		expect(text).toContain('database/migrations/004_add_tax_id.sql')
-		expect(text).toContain('pages/orders.vue')
+		expect(text).toContain('server/services/OrderService.ts')
 		expect(text).toContain('ordersProvider')
 	})
 

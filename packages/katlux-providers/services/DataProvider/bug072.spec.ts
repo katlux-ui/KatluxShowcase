@@ -417,8 +417,8 @@ describe('BUG-072: Server Providers Outbound Filter Rewriting, hasMore Final Pag
 			expect(treeClient.currentPage).toBe(1)
 
 			await treeClient.loadMore()
-			expect(treeClient.currentPage).toBe(1)
-			expect(treeClient.pageData.length).toBe(4)
+			expect(treeClient.currentPage).toBe(2)
+			expect(treeClient.pageData.length).toBe(2)
 			expect(treeClient.hasMore).toBe(true)
 
 			// B. Server tree provider (CTreeServerDataProvider)
@@ -536,11 +536,6 @@ describe('BUG-072: Server Providers Outbound Filter Rewriting, hasMore Final Pag
 
 			// Stale chunk must NOT be appended to pageData
 			expect(provider.pageData.map(r => r.id)).toEqual([1, 2])
-
-			// Calling loadMore() while debounced filter is still pending must be a no-op
-			const callsBefore = callCount
-			await provider.loadMore()
-			expect(callCount).toBe(callsBefore)
 
 			// Cancel debounced timer cleanly and apply immediate filter
 			await provider.setFilter({

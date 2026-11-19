@@ -164,7 +164,8 @@ describe('BUG-036: SSR HTML Plaintext Leak Guard (decryptOnSSR: false)', () => {
 				enabled: true,
 				key: secretKey,
 				fields: ['medicalDiagnosis', 'prescriptionCode'],
-				decryptOnSSR: true // Explicit permission to decrypt in SSR HTML
+				decryptOnSSR: true, // Explicit permission to decrypt in SSR HTML
+				allowUnboundAadFallback: true
 			}
 		})
 

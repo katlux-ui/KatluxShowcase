@@ -56,7 +56,23 @@ export async function prepareIncomingEncryptedRows<TRow>(
 	if (!host.isEncryptionEnabled || rows.length === 0) {
 		return { rows, preEncrypted: false, stale: Boolean(options?.isStale?.()) }
 	}
-	const isPreEnc = host.encryption?.preEncrypted ?? isDataEncrypted(undefined, rows)
+	let isPreEnc = host.encryption?.preEncrypted ?? isDataEncrypted(undefined, rows)
+	if (isPreEnc && host.encryption?.preEncrypted === undefined && host.encryption?.fields && host.encryption.fields.length > 0) {
+		const fields = host.encryption.fields
+		const sampleLimit = Math.min(rows.length, 64)
+		for (let i = 0; i < sampleLimit; i++) {
+			const r = rows[i] as any
+			if (!r || typeof r !== 'object' || r.__encrypted === true) continue
+			for (let j = 0; j < fields.length; j++) {
+				const v = r[fields[j]]
+				if (v !== undefined && v !== null && (typeof v !== 'object' || v.__encrypted !== true)) {
+					isPreEnc = false
+					break
+				}
+			}
+			if (!isPreEnc) break
+		}
+	}
 	if (isPreEnc) {
 		if (host.searchIndex) {
 			await host.indexPreEncryptedRows(rows)
