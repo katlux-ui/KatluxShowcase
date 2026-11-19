@@ -1,11 +1,12 @@
 # [BUG-115] Eliminate Static Demo Passphrases from Client Bundles and Isolate Server Demo Keys to Nitro Server Utils
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `apps/showcase/config/demoCrypto.ts`, `apps/showcase/composables/useDemoCrypto.ts`, `apps/showcase/server/api/encryptedDataList.get.ts`, `apps/showcase/pages/components/datatable.vue`
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -34,7 +35,7 @@ Re-evaluation of M6 (`apps/showcase/nuxt.config.ts:125-138`, `apps/showcase/conf
 
 ## 3. Acceptance Criteria
 
-- [ ] Move server-only demo passphrases (`DEMO_SERVER_PASSPHRASE`, `DEMO_HMAC_KEY`) into a server-only Nitro utility (`apps/showcase/server/utils/demoCrypto.ts`) or server-only `runtimeConfig` (never `runtimeConfig.public`), and ensure no file under `apps/showcase/pages/**`, `apps/showcase/components/**`, or `apps/showcase/composables/**` imports server crypto constants.
-- [ ] Remove unused static passphrases (`DEMO_CLIENT_PASSPHRASE`, `DEMO_LEGACY_CBC_PASSPHRASE`, `DEMO_MACHINE_KEY`) and `getDemoCryptoConfig()` from client-imported `apps/showcase/config/demoCrypto.ts` and `apps/showcase/composables/useDemoCrypto.ts` so zero hardcoded symmetric passphrases are shipped in client JavaScript bundles.
-- [ ] Refactor the `/api/encryptedDataList` server-encrypted showcase demo (`apps/showcase/pages/components/datatable.vue` and `apps/showcase/server/api/encryptedDataList.get.ts`) so the client provider does not import a static hardcoded `DEMO_SERVER_PASSPHRASE` from `config/demoCrypto.ts` (e.g. derive or exchange an ephemeral session demo key per client session or perform server-side decryption before returning rows).
-- [ ] Audit all showcase pages (`apps/showcase/pages/**`) and example components (`apps/showcase/components/examples/**`) to ensure ephemeral keys are generated strictly on the client after mount (`onMounted`), never synchronously during `<script setup>` SSR execution, and add unit/SSR hydration tests verifying zero static passphrases exist in client bundles or SSR HTML payloads.
+- [x] Move server-only demo passphrases (`DEMO_SERVER_PASSPHRASE`, `DEMO_HMAC_KEY`) into a server-only Nitro utility (`apps/showcase/server/utils/demoCrypto.ts`) or server-only `runtimeConfig` (never `runtimeConfig.public`), and ensure no file under `apps/showcase/pages/**`, `apps/showcase/components/**`, or `apps/showcase/composables/**` imports server crypto constants.
+- [x] Remove unused static passphrases (`DEMO_CLIENT_PASSPHRASE`, `DEMO_LEGACY_CBC_PASSPHRASE`, `DEMO_MACHINE_KEY`) and `getDemoCryptoConfig()` from client-imported `apps/showcase/config/demoCrypto.ts` and `apps/showcase/composables/useDemoCrypto.ts` so zero hardcoded symmetric passphrases are shipped in client JavaScript bundles.
+- [x] Refactor the `/api/encryptedDataList` server-encrypted showcase demo (`apps/showcase/pages/components/datatable.vue` and `apps/showcase/server/api/encryptedDataList.get.ts`) so the client provider does not import a static hardcoded `DEMO_SERVER_PASSPHRASE` from `config/demoCrypto.ts` (e.g. derive or exchange an ephemeral session demo key per client session or perform server-side decryption before returning rows).
+- [x] Audit all showcase pages (`apps/showcase/pages/**`) and example components (`apps/showcase/components/examples/**`) to ensure ephemeral keys are generated strictly on the client after mount (`onMounted`), never synchronously during `<script setup>` SSR execution, and add unit/SSR hydration tests verifying zero static passphrases exist in client bundles or SSR HTML payloads.

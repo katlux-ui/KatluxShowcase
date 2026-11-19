@@ -1,8 +1,4 @@
-import {
-	generateEphemeralTenantKey,
-	getDemoCryptoConfig,
-	type IDemoCryptoConfig,
-} from '~/config/demoCrypto'
+import { generateEphemeralTenantKey } from '~/config/demoCrypto'
 
 /**
  * Module-scoped ephemeral key cached strictly in browser memory.
@@ -46,21 +42,6 @@ export function useDemoCrypto() {
 	}
 
 	/**
-	 * Returns the shared demo passphrase used exclusively by the `/api/encryptedDataList`
-	 * stateless server-side blind-indexing demo endpoint.
-	 */
-	const getServerDemoKey = (): string => {
-		return getDemoCryptoConfig().serverPassphrase
-	}
-
-	/**
-	 * Returns the centralized demo crypto configuration.
-	 */
-	const getDemoConfig = (): IDemoCryptoConfig => {
-		return getDemoCryptoConfig()
-	}
-
-	/**
 	 * Clears the cached in-memory client key (primarily for testing and key rotation demos).
 	 */
 	const resetClientKey = (): void => {
@@ -70,8 +51,6 @@ export function useDemoCrypto() {
 	return {
 		getClientKey,
 		createEphemeralKey,
-		getServerDemoKey,
-		getDemoConfig,
 		resetClientKey,
 	}
 }

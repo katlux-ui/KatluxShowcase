@@ -233,7 +233,17 @@ encryptedDataProvider.subscribe(() => {
 	syncEncryptionInspector()
 })
 
+const serverDemoKey = ref('')
+
 onMounted(async () => {
+	try {
+		const session = await $fetch<{ key: string }>('/api/demoCryptoSession')
+		if (session?.key) {
+			serverDemoKey.value = session.key
+		}
+	} catch {
+		// Ignore in environments without Nitro server
+	}
 	await encryptedDataProvider.setData(encryptedRowsData)
 	syncEncryptionInspector()
 })
@@ -253,7 +263,7 @@ const serverSideEncryptedDataProvider = new CAPIFlatServerDataProvider({
 	deduplicate: false,
 	encryption: {
 		enabled: true,
-		key: () => getServerDemoKey(),
+		key: () => serverDemoKey.value,
 		decryptOnSSR: false,
 		fields: ['name', 'email', 'salary'],
 		kdf: 'hkdf',

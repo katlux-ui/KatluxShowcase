@@ -14,7 +14,7 @@ import {
 import { defineEventHandler, getQuery, setResponseHeader } from 'h3'
 import { globalStorage } from '../utils/memoryStorage'
 import { generateETag } from '../utils/hash'
-import { DEMO_SERVER_PASSPHRASE, DEMO_HMAC_KEY as CENTRAL_DEMO_HMAC_KEY } from '../../config/demoCrypto'
+import { DEMO_SERVER_PASSPHRASE, DEMO_HMAC_KEY as CENTRAL_DEMO_HMAC_KEY } from '../utils/demoCrypto'
 
 const { filterData } = useFilterLogic()
 const { sortData } = useSortLogic()
