@@ -10,8 +10,9 @@ export interface IChartDataContext<T = any> {
 
 export interface IUseChartDataOptions {
 	/**
-	 * When true, automatically requests the full unpaginated dataset from server providers
-	 * that support unpaged fetching (e.g. by invoking `provider.fetchAll()`).
+	 * When true (default for server providers with `fetchAll()`), automatically requests
+	 * the full unpaginated dataset from server providers (e.g. by invoking `provider.fetchAll()`).
+	 * Set to `false` to opt out and use paginated data only.
 	 */
 	fetchAll?: boolean
 }
@@ -131,6 +132,27 @@ export function useChartData<T = any>(
 	}
 
 	let unsubscribe: (() => void) | null = null
+	let lastQuerySignature = ''
+
+	const getQuerySignature = (provider: any): string => {
+		const filter = isRef(provider?.filter) ? provider.filter.value : provider?.filter
+		const sortList = isRef(provider?.sortList) ? provider.sortList.value : provider?.sortList
+		try {
+			return JSON.stringify({ filter: filter ?? null, sortList: sortList ?? null })
+		} catch {
+			return ''
+		}
+	}
+
+	const shouldFetchAll = (provider: any): boolean => {
+		return options?.fetchAll !== false && Boolean(provider && typeof provider.fetchAll === 'function')
+	}
+
+	const triggerFetchAll = (provider: any) => {
+		if (shouldFetchAll(provider)) {
+			provider.fetchAll().then(() => updateItems()).catch(() => {})
+		}
+	}
 
 	const setupSubscription = () => {
 		if (unsubscribe) {
@@ -139,18 +161,22 @@ export function useChartData<T = any>(
 		}
 		const isServer = typeof window === 'undefined' || (typeof import.meta !== 'undefined' && Boolean((import.meta as any).server))
 		const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
+		lastQuerySignature = getQuerySignature(provider)
+
 		if (!isServer && provider?.subscribe) {
 			// subscribe() is called by provider.notify() on every state mutation
 			// (pageData, loading, rowCount, etc.) — no need to watch __v_skip properties.
 			// Skip on SSR to prevent leaking subscriptions across server requests.
-			unsubscribe = provider.subscribe(() => updateItems())
+			unsubscribe = provider.subscribe(() => {
+				const currentSignature = getQuerySignature(provider)
+				if (shouldFetchAll(provider) && currentSignature !== lastQuerySignature) {
+					lastQuerySignature = currentSignature
+					triggerFetchAll(provider)
+				}
+				updateItems()
+			})
 		}
-		if (options?.fetchAll) {
-			const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
-			if (provider && typeof (provider as any).fetchAll === 'function') {
-				;(provider as any).fetchAll().then(() => updateItems()).catch(() => {})
-			}
-		}
+		triggerFetchAll(provider)
 		updateItems()
 	}
 
@@ -187,7 +213,7 @@ export function useChartData<T = any>(
 		error.value = null
 
 		try {
-			if (options?.fetchAll && typeof (provider as any).fetchAll === 'function') {
+			if (shouldFetchAll(provider)) {
 				await (provider as any).fetchAll()
 			} else if (provider.refresh) {
 				await provider.refresh()
