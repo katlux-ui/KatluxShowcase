@@ -99,7 +99,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 					pageNumber: currentPage,
 					pageSize: pageSize,
 				}
-				if (filter && filter.active) {
+				if (filter && filter.active !== false) {
 					// Encrypted fields must never leave the client in plaintext: rewrite them into
 					// blind-index / trigram / range-bucket tokens (fails closed if not possible).
 					queryParams.filter = await prepareOutboundFilter(filter, this.encryption)

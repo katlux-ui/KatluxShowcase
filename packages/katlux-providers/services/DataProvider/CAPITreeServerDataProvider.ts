@@ -101,9 +101,9 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 			): Promise<IDataResult<TRow>> => {
 				const isSideChannel = Boolean(options?.sideChannel)
 				const generation = isSideChannel ? undefined : ++this._requestGeneration
-				const outboundFilter = filter && filter.active
+				const outboundFilter = filter && filter.active !== false
 					? await prepareOutboundFilter(filter, this.encryption)
-					: (filter && filter.active === false ? undefined : filter)
+					: undefined
 				// Send all parameters to server for server-side tree pagination
 				const queryParams: any = {
 					pageNumber: currentPage,

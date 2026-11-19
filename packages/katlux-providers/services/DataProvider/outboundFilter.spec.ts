@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { buildEncryptedFilterRewriteOptions, prepareOutboundFilter } from './outboundFilter'
+import { CAPIFlatServerDataProvider } from './CAPIFlatServerDataProvider'
+import { CAPITreeServerDataProvider } from './CAPITreeServerDataProvider'
 import { CKeyManager } from '../EncryptionProvider/CKeyManager'
 import { EDataFilterOperator, type IProviderEncryptionOptions } from '../types'
 
@@ -83,5 +85,120 @@ describe('outboundFilter (BUG-121)', () => {
 			expect.arrayContaining(['75000-99999', '100000-124999', '125000-149999', '150000-174999'])
 		)
 		expect(JSON.stringify(rangeFilter)).not.toContain('82000')
+	})
+})
+
+describe('ServerDataProvider outbound filter security (BUG-104)', () => {
+	const AES_KEY = 'bug104-aes-encryption-key-material-32'
+	const HMAC_KEY = 'bug104-hmac-blind-index-key-material!'
+
+	const createMockRequestProvider = () => ({
+		registerRequest: vi.fn(async () => ({ rows: [], rowCount: 0 }))
+	})
+
+	it('rewrites filters with omitted active (active: undefined) on CAPIFlatServerDataProvider and CAPITreeServerDataProvider', async () => {
+		const encryption: IProviderEncryptionOptions = {
+			enabled: true,
+			key: AES_KEY,
+			hmacKey: HMAC_KEY,
+			searchIndex: true,
+			fields: ['ssn']
+		}
+
+		const flatProvider = new CAPIFlatServerDataProvider({
+			apiUrl: '/api/users',
+			encryption
+		})
+		await flatProvider.setAPIUrl('/api/users')
+		const flatRegisterSpy = vi
+			.spyOn((flatProvider as any).requestProvider, 'registerRequest')
+			.mockResolvedValue({ rows: [], rowCount: 0 })
+
+		const treeProvider = new CAPITreeServerDataProvider({
+			apiUrl: '/api/users-tree',
+			encryption
+		})
+		await treeProvider.setAPIUrl('/api/users-tree')
+		const treeRegisterSpy = vi
+			.spyOn((treeProvider as any).requestProvider, 'registerRequest')
+			.mockResolvedValue({ rows: [], rowCount: 0 })
+
+		const filterWithOmittedActive = {
+			operator: EDataFilterOperator.Equal,
+			field: { ssn: '123-45-6789' }
+		}
+
+		await (flatProvider as any).pageDataHandler(1, 10, filterWithOmittedActive as any, [])
+		expect(flatRegisterSpy).toHaveBeenCalledTimes(1)
+		const flatQuery = (flatRegisterSpy.mock.calls[0] as any)[1].query
+		expect(flatQuery.filter).toBeDefined()
+		expect(flatQuery.filter.field).toHaveProperty('ssn_bidx')
+		expect(JSON.stringify(flatQuery.filter)).not.toContain('123-45-6789')
+
+		await (treeProvider as any).pageDataHandler(
+			1,
+			10,
+			filterWithOmittedActive as any,
+			[],
+			{
+				expandedNodes: [],
+				parentKey: 'parentId',
+				idKey: 'id',
+				paginateBy: 'flat' as any,
+				expandedByDefault: false
+			}
+		)
+		expect(treeRegisterSpy).toHaveBeenCalledTimes(1)
+		const treeQuery = (treeRegisterSpy.mock.calls[0] as any)[1].query
+		expect(treeQuery.filter).toBeDefined()
+		expect(treeQuery.filter.field).toHaveProperty('ssn_bidx')
+		expect(JSON.stringify(treeQuery.filter)).not.toContain('123-45-6789')
+	})
+
+	it('refuses to send plaintext filters on encrypted fields in non-strict mode when searchable encryption is not configured', async () => {
+		const flatRequestProvider = createMockRequestProvider()
+		const treeRequestProvider = createMockRequestProvider()
+
+		const nonStrictEncryption: IProviderEncryptionOptions = {
+			enabled: true,
+			key: AES_KEY,
+			fields: ['ssn']
+			// strict is omitted (non-strict), and no hmacKey / blindIndexFields / trigramFields / rangeBuckets
+		}
+
+		const flatProvider = new CAPIFlatServerDataProvider({
+			apiUrl: '/api/users',
+			requestProvider: flatRequestProvider as any,
+			encryption: nonStrictEncryption
+		})
+		await flatProvider.setAPIUrl('/api/users')
+
+		const treeProvider = new CAPITreeServerDataProvider({
+			apiUrl: '/api/users-tree',
+			requestProvider: treeRequestProvider as any,
+			encryption: nonStrictEncryption
+		})
+		await treeProvider.setAPIUrl('/api/users-tree')
+
+		const filter = {
+			operator: EDataFilterOperator.Equal,
+			field: { ssn: '123-45-6789' }
+		}
+
+		await expect((flatProvider as any).pageDataHandler(1, 10, filter as any, [])).rejects.toThrow(
+			/ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK/
+		)
+		expect(flatRequestProvider.registerRequest).not.toHaveBeenCalled()
+
+		await expect(
+			(treeProvider as any).pageDataHandler(1, 10, filter as any, [], {
+				expandedNodes: [],
+				parentKey: 'parentId',
+				idKey: 'id',
+				paginateBy: 'flat' as any,
+				expandedByDefault: false
+			})
+		).rejects.toThrow(/ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK/)
+		expect(treeRequestProvider.registerRequest).not.toHaveBeenCalled()
 	})
 })
