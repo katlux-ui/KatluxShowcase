@@ -1,11 +1,12 @@
 # [TASK-100] Restore IDataProviderState selection fields in ADataProvider
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers (`packages/katlux-providers/**`)
 - **Type**: `Task`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -23,6 +24,6 @@ Restore selection state fields on `IDataProviderState<TRow>` and wire them throu
 
 ## 3. Acceptance Criteria
 
-- [ ] Restore `selectedRows?: TRow[]`, `selectAll?: boolean`, `unselectedRows?: TRow[]`, and `selectAllScope?: 'page' | 'all'` on `IDataProviderState<TRow>` (`packages/katlux-providers/services/types/data.ts:75-90`).
-- [ ] Support reading and updating `selectedRows`, `selectAll`, `unselectedRows`, and `selectAllScope` in `ADataProvider.getState()`, `setState()`, `serializeState()`, and `deserializeState()`.
-- [ ] Add unit tests verifying `IDataProviderState` preserves `selectedRows` and `selectAll` through `getState`/`setState` and serialization.
+- [x] Restore `selectedRows?: TRow[]`, `selectAll?: boolean`, `unselectedRows?: TRow[]`, and `selectAllScope?: 'page' | 'all'` on `IDataProviderState<TRow>` (`packages/katlux-providers/services/types/data.ts:75-90`).
+- [x] Support reading and updating `selectedRows`, `selectAll`, `unselectedRows`, and `selectAllScope` in `ADataProvider.getState()`, `setState()`, `serializeState()`, and `deserializeState()`.
+- [x] Add unit tests verifying `IDataProviderState` preserves `selectedRows` and `selectAll` through `getState`/`setState` and serialization.
