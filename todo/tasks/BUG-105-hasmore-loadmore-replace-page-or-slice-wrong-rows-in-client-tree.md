@@ -1,36 +1,27 @@
-# [BUG-105] Turn loadMore() Into an Alias for nextPage(), Remove pageData Accumulation, and Fix Reactive Provider-Swap Invalidation in useVirtualDataset
+# [BUG-105] Turn loadMore() Into an Alias for nextPage() and Remove pageData Accumulation in DataProviders
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
-- **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/DataProvider/**`), `@katlux/toolkit` (`packages/katlux-toolkit/src/runtime/composables/useVirtualDataset.ts`, `useDataProvider.ts`, `virtualDataset/cacheStateHelpers.ts`), `@katlux/block-ecommerce` (`packages/katlux-block-ecommerce/src/runtime/components/KProductList/KProductList.vue`)
+- **Component / Package**: @katlux/providers (packages/katlux-providers/services/DataProvider/**)
 - **Type**: `Refactor / Bugfix`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
-- **Updated**: 2026-11-18
+- **Updated**: 2026-11-19
 
 ---
 
 ## 1. Objective
 
-1. **`loadMore()` `pageData` accumulation breaks single-page invariants and virtual scrolling**:
-   `loadMore()` currently attempts to mutate `pageData` into an ever-growing multi-page accumulated buffer while keeping `currentPage = 1`. This violates `ADataProvider`'s single-page `pageData` invariant and requires complex accumulation tracking (`_loadedThroughPage`, `_loadedQuerySignature`, `_applyingAccumulation`, `_loadMoreInFlight`, `_inFlightLoadMore`, `_isAccumulating`, `mergeUniqueRows`, `_rowIdentity`, `applyAccumulatedPageData`, `fetchPageForLoadMore`) across all 8 DataProvider classes and `useVirtualDataset` (`isProviderAccumulating` / `classifyVirtualStateChange`).
-   - Virtual scrolling (`useVirtualDataset`) already resolves visible windows via random-access `resolveRangeRows(startIndex, endIndex)` and `ensureRangeLoaded(startIndex, endIndex)`. Calling `dp.loadMore()` inside `useVirtualDataset` duplicates fetches and forces fragile cache-preservation heuristics in `cacheStateHelpers.ts`.
-   - `KCombobox` does not use `provider.loadMore()` at all — it manages its own `loadedOptions` and calls `setCurrentPage(nextPage)`.
-   - Turning `loadMore()` into a simple alias for `nextPage()` (and removing `pageData` accumulation) eliminates the entire class of `hasMore`/`loadMore` accumulation bugs across server, client, and tree providers.
-
-2. **Non-reactive `rawProvider` in `useDataProvider` / `useVirtualDataset` (consolidated from `BUG-092`)**:
-   - `useDataProvider.ts:385-387` exposes `get rawProvider() { return activeProvider }` where `activeProvider` is a non-reactive plain `let`, making `watch(() => dpBridge.rawProvider, () => invalidateCache())` in `useVirtualDataset.ts:395` dead code.
-   - Removing `isProviderAccumulating` and making provider identity reactive (plus checking provider identity in `classifyVirtualStateChange`) guarantees that swapping to a different provider with overlapping row IDs always purges `deliveredRowsCache` and `deliveredIndexCache`.
+`loadMore()` currently attempts to mutate `pageData` into an ever-growing multi-page accumulated buffer while keeping `currentPage = 1`. This violates `ADataProvider`'s single-page `pageData` invariant and requires complex accumulation tracking (`_loadedThroughPage`, `_loadedQuerySignature`, `_applyingAccumulation`, `_loadMoreInFlight`, `_inFlightLoadMore`, `_isAccumulating`, `mergeUniqueRows`, `_rowIdentity`, `applyAccumulatedPageData`, `fetchPageForLoadMore`) across all 8 DataProvider classes. Turning `loadMore()` into a simple alias for `nextPage()` (and removing `pageData` accumulation) eliminates the entire class of `hasMore`/`loadMore` accumulation bugs across server, client, and tree providers.
 
 ---
 
 ## 2. Scope & Requirements
 
-- 1. In `ADataProvider.ts`, make `loadMore()` an alias for `this.nextPage()`, simplify `hasMore` to `(this._currentPage * this._pageSize) < this._rowCount`, and remove `_loadedThroughPage`, `_loadedQuerySignature`, `_applyingAccumulation`, `_loadMoreInFlight`, `_rowIdentity`, `mergeUniqueRows`, `applyAccumulatedPageData`, and `fetchPageForLoadMore`.
-- 2. Remove custom `loadMore()` overrides and accumulation branches from `CFlatClientDataProvider`, `CAPIFlatClientDataProvider`, `CTreeClientDataProvider`, `CFlatServerDataProvider`, `CAPIFlatServerDataProvider`, and `CTreeServerDataProvider`.
-- 3. Remove `dp.loadMore()` calls from `useVirtualDataset.ts` and `KProductList.vue`, and remove `isProviderAccumulating` / `'accumulate'` classification from `packages/katlux-toolkit/src/runtime/composables/virtualDataset/cacheStateHelpers.ts`.
-- 4. Make `rawProvider` reactive in `useDataProvider.ts`, include provider instance identity in `IVirtualProviderSnapshot` / `classifyVirtualStateChange`, and add unit tests for overlapping-ID provider swaps and `loadMore() -> nextPage()` alias behavior.
+1. In `ADataProvider.ts`, make `loadMore()` an alias for `this.nextPage()`, simplify `hasMore` to `(this._currentPage * this._pageSize) < this._rowCount`, and remove `_loadedThroughPage`, `_loadedQuerySignature`, `_applyingAccumulation`, `_loadMoreInFlight`, `_rowIdentity`, `mergeUniqueRows`, `applyAccumulatedPageData`, and `fetchPageForLoadMore`.
+2. Remove custom `loadMore()` overrides and accumulation branches from `CFlatClientDataProvider`, `CAPIFlatClientDataProvider`, `CTreeClientDataProvider`, `CAPITreeClientDataProvider`, `CFlatServerDataProvider`, `CAPIFlatServerDataProvider`, and `CTreeServerDataProvider` (preserving `CTreeServerDataProvider`'s internal side-channel page fetch helper for `resolveRangeRows`).
+3. Add unit tests for `loadMore() -> nextPage()` alias behavior and `hasMore`.
 
 ---
 
