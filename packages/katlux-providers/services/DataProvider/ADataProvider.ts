@@ -11,6 +11,8 @@ import type {
 } from '../types'
 import { useDebounce } from '../utils/debounce'
 import { getPlatformApp } from '../hydration'
+import { resolveEffectiveContext } from '../RequestProvider/requestHelpers/requestIdentityHelpers'
+import { RequestProvider } from '../RequestProvider/RequestProvider'
 
 export interface IDataProviderGlobalConfig {
 	locale?: string
@@ -282,6 +284,11 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 		if (options?.context) {
 			this.context = options.context
+		} else {
+			const ambientContext = resolveEffectiveContext(options, RequestProvider.getContextResolver?.())
+			if (ambientContext) {
+				this.context = ambientContext
+			}
 		}
 
 		const filterDebounceTime = typeof options?.filterDebounce === 'number' ? options.filterDebounce : 300

@@ -1,6 +1,6 @@
 # [BUG-107] SSR Contextless Requests Drop Cookies Across Await Boundaries
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers (`packages/katlux-providers/**`), @katlux/toolkit (`packages/katlux-toolkit/**`)
@@ -29,8 +29,8 @@ Once execution crosses an `await` boundary (and without an `AsyncLocalStorage` f
 
 ## 3. Acceptance Criteria
 
-- [ ] Capture ambient SSR context (`resolveEffectiveContext` / `AsyncLocalStorage` in Nitro server middleware) synchronously during `ADataProvider` / `RequestProvider` instantiation and at the top of `RequestProvider.registerRequest()` (before queuing or awaiting async hooks like `prepareOutboundFilter`) so SSR requests created without an explicit `{ context }` option preserve the H3 `event` across `await` boundaries and forward `Cookie` headers on same-origin SSR calls.
-- [ ] Restore `selectedRows?: TRow[]`, `selectAll?: boolean`, `unselectedRows?: TRow[]`, and `selectAllScope?: 'page' | 'all'` on `IDataProviderState<TRow>` (`packages/katlux-providers/services/types/data.ts:75-90`) and support reading/updating them in `ADataProvider.getState()`, `setState()`, `serializeState()`, and `deserializeState()`.
-- [ ] Restore the `page-change` emit alongside `update:currentPage` in `KProductList.vue` (`packages/katlux-block-ecommerce/src/runtime/components/KProductList/KProductList.vue:81-84`) and `KProductList.logic.ts` (`KProductList.logic.ts:22-25, 114-121`).
-- [ ] Convert `ADataProvider.locale` (`packages/katlux-providers/services/DataProvider/ADataProvider.ts:18`) into a reactive getter/setter (plus `setLocale(locale?: string)`) that marks `_sortDirty = true`, `_filterDirty = true`, and invalidates `CTreeClientDataProvider._sortedNodeIdsCache` / `_filteredNodesCache` when changed at runtime, and falls back to the active platform/i18n locale when unset.
-- [ ] Add unit tests verifying: (a) contextless SSR DataProvider/RequestProvider requests after an `await` still forward incoming `Cookie` headers, (b) `IDataProviderState` preserves `selectedRows` and `selectAll` through `getState`/`setState`, (c) `KProductList` emits both `update:currentPage` and `page-change`, and (d) runtime `provider.locale` changes re-sort client/tree providers with the new locale.
+- [x] Capture ambient SSR context (`resolveEffectiveContext` / `AsyncLocalStorage` in Nitro server middleware) synchronously during `ADataProvider` / `RequestProvider` instantiation and at the top of `RequestProvider.registerRequest()` (before queuing or awaiting async hooks like `prepareOutboundFilter`) so SSR requests created without an explicit `{ context }` option preserve the H3 `event` across `await` boundaries and forward `Cookie` headers on same-origin SSR calls.
+- [x] Restore `selectedRows?: TRow[]`, `selectAll?: boolean`, `unselectedRows?: TRow[]`, and `selectAllScope?: 'page' | 'all'` on `IDataProviderState<TRow>` (`packages/katlux-providers/services/types/data.ts:75-90`) and support reading/updating them in `ADataProvider.getState()`, `setState()`, `serializeState()`, and `deserializeState()`.
+- [x] Restore the `page-change` emit alongside `update:currentPage` in `KProductList.vue` (`packages/katlux-block-ecommerce/src/runtime/components/KProductList/KProductList.vue:81-84`) and `KProductList.logic.ts` (`KProductList.logic.ts:22-25, 114-121`).
+- [x] Convert `ADataProvider.locale` (`packages/katlux-providers/services/DataProvider/ADataProvider.ts:18`) into a reactive getter/setter (plus `setLocale(locale?: string)`) that marks `_sortDirty = true`, `_filterDirty = true`, and invalidates `CTreeClientDataProvider._sortedNodeIdsCache` / `_filteredNodesCache` when changed at runtime, and falls back to the active platform/i18n locale when unset.
+- [x] Add unit tests verifying: (a) contextless SSR DataProvider/RequestProvider requests after an `await` still forward incoming `Cookie` headers, (b) `IDataProviderState` preserves `selectedRows` and `selectAll` through `getState`/`setState`, (c) `KProductList` emits both `update:currentPage` and `page-change`, and (d) runtime `provider.locale` changes re-sort client/tree providers with the new locale.
