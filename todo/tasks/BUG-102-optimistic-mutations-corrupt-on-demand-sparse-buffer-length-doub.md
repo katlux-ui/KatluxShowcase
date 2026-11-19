@@ -1,6 +1,6 @@
 # [BUG-102] Optimistic mutations corrupt on-demand sparse buffer length & double-count rowCount
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers (packages/katlux-providers/services/DataProvider/CAPIFlatClientDataProvider.ts, CAPITreeClientDataProvider.ts)
@@ -39,9 +39,9 @@ Several interrelated batch-streaming, sparse on-demand mutation, `_expectedRowCo
 
 ## 3. Acceptance Criteria
 
-- [ ] In `CAPIFlatClientDataProvider.ts` (`hasMore` L247, `loadMore` L267, `_fetchBatched` L465/566, `_streamRemainingBatches` L598), do not treat `this.allData.length >= expectedTotal` as "all batches loaded" when `this._isSparse` is true (or `this.hasMissingBatches()` is true / `this._loadedRowCount < expectedTotal`).
-- [ ] Fix `CAPIFlatClientDataProvider.create` (`CAPIFlatClientDataProvider.ts:854-885`) so that: (a) it accepts direct item responses (`{ id, ... }`) or falls back to `item` (matching `update` and `CAPITreeClientDataProvider.create`) instead of forcing `this.refresh(true)` when `'item' in result` is false, and (b) in `onDemand` mode, created items are tracked without colliding with or being overwritten by the final server batch slot `(batchNumber - 1) * batchSize + i` when that batch is later fetched.
-- [ ] Fix `_optimisticRowCountDelta` reconciliation in `CAPIFlatClientDataProvider` (`onDataReceived` L168-172 and `loadBatch` L689-693) so that when the server's returned `normBatch.rowCount` already reflects the persisted `POST`/`DELETE` mutation, `_optimisticRowCountDelta` is not double-added or double-subtracted.
-- [ ] In `CAPIFlatClientDataProvider.delete` (`CAPIFlatClientDataProvider.ts:911-965`), when deleting items in `onDemand` mode whose IDs belong to unloaded batches (not yet in `this.allData`), still decrement `_expectedRowCount` / `rowCount` and record the deleted IDs so that if that batch is later fetched (e.g. from cache), deleted rows are filtered out.
-- [ ] Bring `CAPITreeClientDataProvider.create` and `delete` (`CAPITreeClientDataProvider.ts:560-635`) to parity with `CAPIFlatClientDataProvider` so `this._expectedRowCount` and `this.rowCount` are properly updated in `onDemand` mode instead of setting `this.rowCount = this.allData.length`.
-- [ ] Add unit tests for optimistic `create` and `delete` on sparse `onDemand` buffers followed by `loadBatch()`, `hasMore`, and `ensureRangeLoaded` on both `CAPIFlatClientDataProvider` and `CAPITreeClientDataProvider`.
+- [x] In `CAPIFlatClientDataProvider.ts` (`hasMore` L247, `loadMore` L267, `_fetchBatched` L465/566, `_streamRemainingBatches` L598), do not treat `this.allData.length >= expectedTotal` as "all batches loaded" when `this._isSparse` is true (or `this.hasMissingBatches()` is true / `this._loadedRowCount < expectedTotal`).
+- [x] Fix `CAPIFlatClientDataProvider.create` (`CAPIFlatClientDataProvider.ts:854-885`) so that: (a) it accepts direct item responses (`{ id, ... }`) or falls back to `item` (matching `update` and `CAPITreeClientDataProvider.create`) instead of forcing `this.refresh(true)` when `'item' in result` is false, and (b) in `onDemand` mode, created items are tracked without colliding with or being overwritten by the final server batch slot `(batchNumber - 1) * batchSize + i` when that batch is later fetched.
+- [x] Fix `_optimisticRowCountDelta` reconciliation in `CAPIFlatClientDataProvider` (`onDataReceived` L168-172 and `loadBatch` L689-693) so that when the server's returned `normBatch.rowCount` already reflects the persisted `POST`/`DELETE` mutation, `_optimisticRowCountDelta` is not double-added or double-subtracted.
+- [x] In `CAPIFlatClientDataProvider.delete` (`CAPIFlatClientDataProvider.ts:911-965`), when deleting items in `onDemand` mode whose IDs belong to unloaded batches (not yet in `this.allData`), still decrement `_expectedRowCount` / `rowCount` and record the deleted IDs so that if that batch is later fetched (e.g. from cache), deleted rows are filtered out.
+- [x] Bring `CAPITreeClientDataProvider.create` and `delete` (`CAPITreeClientDataProvider.ts:560-635`) to parity with `CAPIFlatClientDataProvider` so `this._expectedRowCount` and `this.rowCount` are properly updated in `onDemand` mode instead of setting `this.rowCount = this.allData.length`.
+- [x] Add unit tests for optimistic `create` and `delete` on sparse `onDemand` buffers followed by `loadBatch()`, `hasMore`, and `ensureRangeLoaded` on both `CAPIFlatClientDataProvider` and `CAPITreeClientDataProvider`.

@@ -637,7 +637,12 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 
 		const newItem = await prepareCreatedMutationRow<TRow>(this._getEncryptionHost(), rawItem, this._decryptedNodeMap)
 		this.allData.push(newItem)
-		this.rowCount = this.allData.length
+		if (this._expectedRowCount !== undefined) {
+			this._expectedRowCount++
+			this.rowCount = Math.max(this._expectedRowCount, this.allData.length)
+		} else {
+			this.rowCount = this.allData.length
+		}
 		this.invalidateStaticCache()
 		await this.loadPageData()
 		await this._clearMutationCaches()
@@ -691,8 +696,10 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		}
 		for (const id of idsToDelete) this.invalidateDecryptedRow(id)
 		this._assignAllData(remaining, true)
-		if (deletedCount > 0 && this._expectedRowCount !== undefined) {
-			this._expectedRowCount = Math.max(0, this._expectedRowCount - deletedCount)
+		const effectiveDeletedCount = this.batchLoad === 'onDemand' ? idsToDelete.size : deletedCount
+		if (effectiveDeletedCount > 0 && this._expectedRowCount !== undefined) {
+			this._expectedRowCount = Math.max(0, this._expectedRowCount - effectiveDeletedCount)
+			this.rowCount = this._expectedRowCount
 		}
 		this.invalidateStaticCache()
 		this._filterDirty = true
