@@ -59,7 +59,7 @@ describe('CTreeServerDataProvider.fetchAll()', () => {
 		expect(first).toEqual(second)
 		expect(callCount).toBe(1)
 
-		provider.filter = { active: true, items: [{ field: 'name', operator: 'contains', value: 'Row' }] }
+		provider.filter = { active: true, field: { name: 'Row' }, operator: 'contains' as any }
 		const afterFilter = await provider.fetchAll()
 		expect(afterFilter).not.toEqual(first)
 		expect(callCount).toBe(2)

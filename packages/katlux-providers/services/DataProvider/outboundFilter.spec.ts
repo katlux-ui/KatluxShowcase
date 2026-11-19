@@ -170,14 +170,14 @@ describe('ServerDataProvider outbound filter security (BUG-104)', () => {
 			apiUrl: '/api/users',
 			requestProvider: flatRequestProvider as any,
 			encryption: nonStrictEncryption
-		})
+		} as any)
 		await flatProvider.setAPIUrl('/api/users')
 
 		const treeProvider = new CAPITreeServerDataProvider({
 			apiUrl: '/api/users-tree',
 			requestProvider: treeRequestProvider as any,
 			encryption: nonStrictEncryption
-		})
+		} as any)
 		await treeProvider.setAPIUrl('/api/users-tree')
 
 		const filter = {

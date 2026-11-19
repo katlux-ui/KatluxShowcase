@@ -13,11 +13,8 @@ function setSsrPayload(targetKey: string, payload: unknown): void {
 			return null
 		},
 		getSSRPayload: () => null,
-		clearSSRData: () => {},
-		getPlatformApp: () => null,
-		getAppRoute: () => null,
-		getAppRouter: () => null,
-		onPlatformReady: () => {}
+		clearSSRData: () => { },
+		fetchWithSSR: async () => null
 	})
 }
 
@@ -28,12 +25,12 @@ describe('CAPIFlatClientDataProvider & CAPITreeClientDataProvider SSR hydration 
 	beforeEach(() => {
 		originalAdapter = getHydrationAdapter()
 		originalWindow = globalThis.window
-		;(globalThis as any).window = {}
+			; (globalThis as any).window = {}
 	})
 
 	afterEach(() => {
 		setHydrationAdapter(originalAdapter)
-		;(globalThis as any).window = originalWindow
+			; (globalThis as any).window = originalWindow
 	})
 
 	it('CAPIFlatClientDataProvider preserves decrypted cache for all SSR-hydrated rows including off-page rows', async () => {

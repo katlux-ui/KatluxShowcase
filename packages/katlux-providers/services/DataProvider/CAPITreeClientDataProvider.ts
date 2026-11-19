@@ -174,10 +174,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		this.loading = true
 		this.error = null
 		try {
-			await this.requestProvider.refresh(options?.disableCache ?? false, {
-				generation: reqGen,
-				signal: this._abortController?.signal
-			})
+			await this.requestProvider.refresh(options?.disableCache ?? false)
 			if (reqGen !== this._requestGeneration) return
 			if (this._lastDataReceivedPromise) {
 				await this._lastDataReceivedPromise
@@ -242,7 +239,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				context: this.context,
 				disableCache,
 				skipDecryption: shouldSkipDecryption,
-				generation: reqGen,
+				_generation: reqGen,
 				signal: this._abortController?.signal
 			})
 		}
@@ -278,7 +275,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 					context: this.context,
 					disableCache,
 					skipDecryption: shouldSkipDecryption,
-					generation: reqGen,
+					_generation: reqGen,
 					signal: this._abortController?.signal
 				}))
 			if (reqGen !== this._requestGeneration) return
@@ -345,7 +342,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				context: this.context,
 				disableCache,
 				skipDecryption: shouldSkipDecryption,
-				generation: reqGen,
+				_generation: reqGen,
 				signal: this._abortController?.signal
 			})
 			if (reqGen !== this._requestGeneration || batchGen !== this._batchGeneration) return
@@ -418,7 +415,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 					context: this.context,
 					disableCache,
 					skipDecryption: shouldSkipDecryption,
-					generation: reqGen,
+					_generation: reqGen,
 					signal: this._abortController?.signal
 				})
 				if (reqGen !== this._requestGeneration || batchGen !== this._batchGeneration) return
@@ -481,7 +478,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 					context: this.context,
 					disableCache: false,
 					skipDecryption: this._shouldSkipDecryption(),
-					generation: reqGen,
+					_generation: reqGen,
 					signal: this._abortController?.signal,
 					sideChannel: true
 				})
