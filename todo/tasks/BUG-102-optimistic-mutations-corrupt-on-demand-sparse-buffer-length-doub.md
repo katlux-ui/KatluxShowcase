@@ -1,4 +1,4 @@
-# [BUG-102] Client & Tree Batch Streaming, Optimistic Sparse On-Demand Mutations, _expectedRowCount Parity & Stale Response Guards
+# [BUG-102] Optimistic mutations corrupt on-demand sparse buffer length & double-count rowCount
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
@@ -7,7 +7,7 @@
 - **Type**: `Bugfix`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
-- **Updated**: 2026-11-18
+- **Updated**: 2026-11-19
 
 ---
 
