@@ -27,7 +27,6 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 	refreshOnMutation: boolean | undefined = undefined
 	protected _isAccumulating: boolean = false
 	protected _isStreamingBatches: boolean = false
-	protected _inFlightLoadMore: boolean = false
 	protected _inFlightBatches: Map<number, Promise<void>> = new Map()
 	protected _requestGeneration: number = 0
 	protected _activeUrl: string = ''
@@ -267,55 +266,6 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		if (expectedTotal <= 0) return false
 		if (this._effectiveLoadedCount < expectedTotal) return true
 		return (this._currentPage * this._pageSize) < this._rowCount
-	}
-
-	override async loadMore(): Promise<void> {
-		if (!this.hasMore || this.loading || this._inFlightLoadMore) return
-		if (this.batchLoad === 'onDemand' && typeof this.batchSize === 'number' && this.batchSize > 0) {
-			const total = this._expectedRowCount ?? this.rowCount
-			const totalBatches = Math.ceil(total / this.batchSize)
-			for (let b = 1; b <= totalBatches; b++) {
-				if (!this.loadedBatches.has(b)) {
-					await this.loadBatch(b)
-					await this.nextPage()
-					return
-				}
-			}
-			await this.nextPage()
-			return
-		}
-		const expectedTotal = this._expectedRowCount ?? this.rowCount
-		if (this._effectiveLoadedCount >= expectedTotal) {
-			await this.nextPage()
-			return
-		}
-		this._inFlightLoadMore = true
-		this._isAccumulating = true
-		const reqGen = this._requestGeneration
-		try {
-			if (this.apiUrl) {
-				const nextPage = Math.floor(this.allData.length / this.pageSize) + 1
-				this._currentPage = nextPage
-				await this.requestProvider.registerRequest<any>(this.apiUrl, {
-					query: { pageNumber: nextPage, pageSize: this.pageSize },
-					deduplicate: this.deduplicate,
-					context: this.context,
-					skipDecryption: this._shouldSkipDecryption(),
-					_generation: reqGen,
-					signal: this._abortController?.signal
-				})
-				if (reqGen !== this._requestGeneration) return
-				if (this._lastDataReceivedPromise) {
-					await this._lastDataReceivedPromise
-					this._lastDataReceivedPromise = null
-				}
-			} else {
-				await this.setCurrentPage(this.currentPage + 1)
-			}
-		} finally {
-			this._isAccumulating = false
-			this._inFlightLoadMore = false
-		}
 	}
 
 	override setEncryption(encryption?: IProviderEncryptionOptions): void {

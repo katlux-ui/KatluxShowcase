@@ -1,11 +1,12 @@
 # [TASK-093] Remove dp.loadMore() and accumulation heuristics from useVirtualDataset, cacheStateHelpers, and KProductList
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/toolkit, @katlux/block-ecommerce
 - **Type**: `Refactor`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -23,6 +24,6 @@ Remove `dp.loadMore()` calls from `useVirtualDataset.ts` (`onThresholdReach` and
 
 ## 3. Acceptance Criteria
 
-- [ ] Remove dp.loadMore() calls from useVirtualDataset.ts (onThresholdReach and ensureVisiblePagesLoaded) and KProductList.vue.
-- [ ] Remove isProviderAccumulating and 'accumulate' classification from packages/katlux-toolkit/src/runtime/composables/virtualDataset/cacheStateHelpers.ts.
-- [ ] Verify server random-access virtual scrolling with unit tests.
+- [x] Remove dp.loadMore() calls from useVirtualDataset.ts (onThresholdReach and ensureVisiblePagesLoaded) and KProductList.vue.
+- [x] Remove isProviderAccumulating and 'accumulate' classification from packages/katlux-toolkit/src/runtime/composables/virtualDataset/cacheStateHelpers.ts.
+- [x] Verify server random-access virtual scrolling with unit tests.

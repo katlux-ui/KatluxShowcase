@@ -160,12 +160,7 @@ export function useVirtualDataset<T = any>(
 		scrollThreshold: options.scrollThreshold,
 		onThresholdReach: () => {
 			const dp = dpBridge.rawProvider as any
-			if (toValue(options.virtualScroll)) {
-				const isServerRandomJump = Boolean(dp && typeof dp.pageDataHandler === 'function' && startIndex.value > datasetItems.value.length)
-				if (typeof dp?.loadMore === 'function' && !isServerRandomJump) dp.loadMore()
-			} else if (typeof dp?.loadMore === 'function') {
-				dp.loadMore()
-			} else if (typeof dp?.nextPage === 'function' && dp.hasMore) {
+			if (!toValue(options.virtualScroll) && typeof dp?.nextPage === 'function' && dp.hasMore) {
 				dp.nextPage()
 			}
 			options.onThresholdReach?.()
@@ -187,6 +182,7 @@ export function useVirtualDataset<T = any>(
 	let dataVersion = 0
 
 	const buildSnapshot = (dp: any): IVirtualProviderSnapshot => ({
+		provider: dp,
 		stateVersion: dpBridge.stateVersion.value,
 		pageRowsRef: pageRows.value,
 		allDataRef: resolveProviderAllDataRef(dp),
@@ -321,32 +317,6 @@ export function useVirtualDataset<T = any>(
 
 		const startPage = Math.floor(start / ps) + 1
 		const endPage = Math.floor(Math.max(0, end - 1) / ps) + 1
-		const isServerRandomAccess = Boolean(dp && typeof dp.pageDataHandler === 'function')
-		const loadedCount = datasetItems.value.length
-		const nextSequentialPage = Math.floor(loadedCount / ps) + 1
-		const isAdjacentToLoaded = startPage <= nextSequentialPage && nextSequentialPage <= endPage
-
-		const vHeight = typeof viewportHeight.value === 'number' && viewportHeight.value > 0 ? viewportHeight.value : 500
-		const rawH = resolveItemHeightOption()
-		const iHeight = typeof rawH === 'number' && rawH > 0 ? rawH : 40
-		const visibleEnd = Math.ceil((scrollTop.value + vHeight) / iHeight)
-		const needsMore = (scrollTop.value > 0 && end > loadedCount) || (visibleEnd > loadedCount)
-
-		if (
-			dp &&
-			typeof dp.loadMore === 'function' &&
-			dp.batchLoad !== 'onDemand' &&
-			dp.hasMore &&
-			!dp.loading &&
-			!dp._inFlightLoadMore &&
-			needsMore &&
-			(!isServerRandomAccess || isAdjacentToLoaded)
-		) {
-			const res = dp.loadMore()
-			if (res instanceof Promise) {
-				res.catch((err: any) => console.warn('[useVirtualDataset] loadMore error:', err))
-			}
-		}
 
 		for (let p = startPage; p <= endPage; p++) queuePage(p)
 	}
@@ -376,11 +346,9 @@ export function useVirtualDataset<T = any>(
 			invalidateCache()
 			return
 		}
-		if (action === 'accumulate' || action === 'pageSwitch') {
-			if (action === 'pageSwitch') {
-				deliveredIndexCache.value = new Map()
-				requestedPages.clear()
-			}
+		if (action === 'pageSwitch') {
+			deliveredIndexCache.value = new Map()
+			requestedPages.clear()
 			if (Array.isArray(pageRows.value) && pageRows.value.length > 0) {
 				const curPage = dpBridge.currentPage.value || dp?.currentPage || 1
 				const ps = effectivePageSize.value

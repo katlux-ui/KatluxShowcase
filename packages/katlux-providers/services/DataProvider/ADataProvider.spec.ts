@@ -125,6 +125,29 @@ describe('ADataProvider State Management & Two-Way Sync (Tier 1)', () => {
 		expect(sortSpy).toHaveBeenCalledTimes(1) // No new calls after unsubscribe
 		expect(dp.stateVersion).toBeGreaterThan(v3)
 	})
+
+	it('BUG-105: loadMore() aliases nextPage() and hasMore reflects (currentPage * pageSize) < rowCount', async () => {
+		const dp = new CFlatClientDataProvider({ pageSize: 2, currentPage: 1 })
+		await dp.setData([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }])
+
+		expect(dp.currentPage).toBe(1)
+		expect(dp.hasMore).toBe(true)
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([1, 2])
+
+		await dp.loadMore()
+		expect(dp.currentPage).toBe(2)
+		expect(dp.hasMore).toBe(true)
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([3, 4])
+
+		await dp.loadMore()
+		expect(dp.currentPage).toBe(3)
+		expect(dp.hasMore).toBe(false)
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([5])
+
+		// Calling loadMore() when hasMore is false is a no-op
+		await dp.loadMore()
+		expect(dp.currentPage).toBe(3)
+	})
 })
 
 

@@ -562,19 +562,6 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		})
 	}
 
-	override async loadMore(): Promise<void> {
-		if (this.batchLoad === 'onDemand' && this.hasMissingBatches()) {
-			const total = this._expectedRowCount ?? this.rowCount
-			const totalBatches = Math.ceil(total / (this.batchSize as number))
-			for (let b = 1; b <= totalBatches; b++) {
-				if (!this.loadedBatches.has(b)) {
-					await this.loadBatch(b)
-					break
-				}
-			}
-		}
-	}
-
 	async loadBatch(batchNumber: number): Promise<void> {
 		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return
 		if (this.loadedBatches.has(batchNumber) || !this._rawSourceData) return

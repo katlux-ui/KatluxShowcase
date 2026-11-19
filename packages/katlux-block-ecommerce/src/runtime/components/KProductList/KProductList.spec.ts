@@ -224,5 +224,49 @@ describe('KProductList Pagination & Reactivity Unit Tests', () => {
 		expect(wrapper.emitted('page-change')).toBeUndefined()
 		expect(wrapper.emitted('update:page')).toBeUndefined()
 	})
+
+	it('renders virtual scroll window with grid columns via useVirtualDataset', async () => {
+		const provider = new CFlatClientDataProvider({ pageSize: 10, currentPage: 1 })
+		provider.setData(
+			Array.from({ length: 24 }, (_, i) => ({
+				id: i + 1,
+				title: `Product ${i + 1}`,
+				price: (i + 1) * 10
+			}))
+		)
+
+		const wrapper = mount(KProductList, {
+			props: {
+				dataProvider: provider,
+				virtualScroll: true,
+				layout: 'grid',
+				gridColumns: 3,
+				itemHeight: 200,
+				viewportHeight: 400,
+				buffer: 1
+			},
+			global: {
+				stubs: {
+					KPagination: { template: '<div class="k-pagination-stub" />' },
+					KProductListItem: {
+						props: ['item'],
+						template: '<div class="k-product-list-item-stub">{{ item.title }}</div>'
+					},
+				}
+			}
+		})
+
+		await nextTick()
+
+		const virtualContainer = wrapper.find('.k-product-virtual-container')
+		expect(virtualContainer.exists()).toBe(true)
+		expect(wrapper.find('.k-pagination-stub').exists()).toBe(false)
+
+		// viewportHeight=400 / itemHeight=200 = 2 rows + buffer=1*2 + 1 = 5 rows * 3 columns = 15 items
+		const rendered = wrapper.findAll('.k-product-list-item-stub')
+		expect(rendered.length).toBeGreaterThan(0)
+		expect(rendered.length).toBeLessThan(24)
+		expect(rendered[0].text()).toBe('Product 1')
+	})
 })
 

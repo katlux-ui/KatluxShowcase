@@ -588,12 +588,4 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		const node = this.getNode(nodeId)
 		return node && node.parentId != null ? this.getNode(node.parentId) : undefined
 	}
-
-	/**
-	 * Load the next page of visible tree rows without mutating `_currentPage`.
-	 */
-	override async loadMore(): Promise<void> {
-		if (this.batchLoad === 'onDemand' && this.hasMissingBatches()) return super.loadMore()
-		return ADataProvider.prototype.loadMore.call(this)
-	}
 }

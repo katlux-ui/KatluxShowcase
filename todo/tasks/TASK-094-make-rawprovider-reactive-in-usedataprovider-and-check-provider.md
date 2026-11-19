@@ -1,11 +1,12 @@
 # [TASK-094] Make rawProvider reactive in useDataProvider and check provider identity in useVirtualDataset
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/toolkit
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -23,6 +24,6 @@ Make `rawProvider` reactive in `useDataProvider.ts`, include provider instance i
 
 ## 3. Acceptance Criteria
 
-- [ ] Make rawProvider reactive in useDataProvider.ts so watch(() => dpBridge.rawProvider, ...) in useVirtualDataset.ts triggers on provider swaps.
-- [ ] Include provider instance identity in IVirtualProviderSnapshot and classifyVirtualStateChange in cacheStateHelpers.ts / useVirtualDataset.ts.
-- [ ] Add unit tests verifying that swapping to a different provider with overlapping row IDs purges deliveredRowsCache and deliveredIndexCache.
+- [x] Make rawProvider reactive in useDataProvider.ts so watch(() => dpBridge.rawProvider, ...) in useVirtualDataset.ts triggers on provider swaps.
+- [x] Include provider instance identity in IVirtualProviderSnapshot and classifyVirtualStateChange in cacheStateHelpers.ts / useVirtualDataset.ts.
+- [x] Add unit tests verifying that swapping to a different provider with overlapping row IDs purges deliveredRowsCache and deliveredIndexCache.
