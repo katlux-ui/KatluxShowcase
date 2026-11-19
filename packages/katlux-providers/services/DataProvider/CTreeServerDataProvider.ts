@@ -795,6 +795,53 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		return rows
 	}
 
+	protected _unpaginatedCache: { sig: string; rows: TRow[] } | null = null
+
+	override async fetchAll(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]> {
+		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) {
+			return []
+		}
+		const sig = this._querySignature()
+		if (!options?.disableCache && this._unpaginatedCache && this._unpaginatedCache.sig === sig) {
+			return this._unpaginatedCache.rows
+		}
+
+		const isServerNoDecrypt = typeof window === 'undefined' && this.encryption?.decryptOnSSR !== true
+		if (!isServerNoDecrypt && shouldPostVerifyServerFilter(this.filter, this.encryption)) {
+			const stream = await this._ensureVerifiedTreeCount(Number.POSITIVE_INFINITY, sig, { sideChannel: true })
+			if (this._querySignature() !== sig || this._verifiedTreeStream !== stream) {
+				return []
+			}
+			const rows = stream.visibleNodes.slice()
+			this._unpaginatedCache = { sig, rows }
+			return rows
+		}
+
+		const treeParams = this._createTreeParams()
+		const returnedData: any = await this.pageDataHandler(
+			1,
+			0,
+			this.filter,
+			this.sortList as IDataSort[],
+			treeParams,
+			{ sideChannel: true, disableCache: options?.disableCache, signal: options?.signal }
+		)
+		if (this._querySignature() !== sig) {
+			return []
+		}
+		if (!returnedData) return []
+		const normalized = normalizeDataResult<TRow>(returnedData)
+		let rows: TRow[] = normalized ? normalized.rows : (returnedData.rows || [])
+		if (this.encryption?.enabled && rows && rows.length > 0) {
+			const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
+			if (decrypted) rows = decRows
+		}
+		if (this._querySignature() === sig) {
+			this._unpaginatedCache = { sig, rows }
+		}
+		return rows
+	}
+
 	override cancelPending(): void {
 		super.cancelPending()
 		if (this.abortController) {

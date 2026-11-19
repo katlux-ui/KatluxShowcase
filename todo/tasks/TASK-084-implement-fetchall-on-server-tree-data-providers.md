@@ -1,6 +1,6 @@
 # [TASK-084] Implement fetchAll() on Server Tree Data Providers
 
-- **Status**: `[~] IN PROGRESS`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers
@@ -26,6 +26,6 @@
 
 ## 3. Acceptance Criteria
 
-- [ ] Implement `fetchAll()` on `CTreeServerDataProvider` (and `CAPITreeServerDataProvider`) using `{ sideChannel: true }` and `pageSize: 0` without mutating `pageData`, `currentPage`, or `_requestGeneration`.
-- [ ] Store unpaginated `fetchAll()` rows in a dedicated property not overwritten by `loadPageData()` or `onDataReceived`, and invalidate on `filter`, `sortList`, `refresh()`, or mutations.
-- [ ] Add unit tests verifying `CTreeServerDataProvider.fetchAll()` fetches unpaginated data without overwriting `pageData` or `_requestGeneration`.
+- [x] Implement `fetchAll()` on `CTreeServerDataProvider` (and `CAPITreeServerDataProvider`) using `{ sideChannel: true }` and `pageSize: 0` without mutating `pageData`, `currentPage`, or `_requestGeneration`.
+- [x] Store unpaginated `fetchAll()` rows in a dedicated property not overwritten by `loadPageData()` or `onDataReceived`, and invalidate on `filter`, `sortList`, `refresh()`, or mutations.
+- [x] Add unit tests verifying `CTreeServerDataProvider.fetchAll()` fetches unpaginated data without overwriting `pageData` or `_requestGeneration`.
