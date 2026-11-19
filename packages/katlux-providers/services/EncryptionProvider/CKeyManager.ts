@@ -184,7 +184,7 @@ export class CKeyManager {
 		return km.verify(data, signature, publicKey)
 	}
 
-	static async deriveBlindIndexHmacKey(keyMaterial: TKeyProvider | CryptoKey | undefined, options?: { kdfIterations?: number }): Promise<CryptoKey> {
+	static async deriveBlindIndexHmacKey(keyMaterial: TKeyProvider | CryptoKey | undefined, options?: { kdfIterations?: number; maxAllowedIterations?: number }): Promise<CryptoKey> {
 		return km.deriveBlindIndexHmacKey(keyMaterial, options)
 	}
 

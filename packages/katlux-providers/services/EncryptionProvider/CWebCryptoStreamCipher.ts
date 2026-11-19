@@ -4,7 +4,15 @@
  * and authenticated header binding). Zero new external dependencies.
  */
 
-import { getSubtleCrypto, getRandomValues, textEncoder, textDecoder } from './cryptoUtils'
+import {
+	getSubtleCrypto,
+	getRandomValues,
+	textEncoder,
+	textDecoder,
+	DEFAULT_PBKDF2_ITERATIONS,
+	DEFAULT_MAX_ALLOWED_ITERATIONS,
+	assertMaxAllowedIterations
+} from './cryptoUtils'
 import { CKeyManager } from './CKeyManager'
 import type { TKeyProvider, IKeyPair } from './types'
 
@@ -23,6 +31,14 @@ export interface IStreamEncryptionOptions {
 	 * Allowed range: 4096 (4 KiB) to 4194304 (4 MiB).
 	 */
 	chunkSize?: number
+	/**
+	 * PBKDF2 iteration count when `key` is a human passphrase. Default: DEFAULT_PBKDF2_ITERATIONS (600,000).
+	 */
+	kdfIterations?: number
+	/**
+	 * Maximum allowed PBKDF2 iteration count ceiling. Default: DEFAULT_MAX_ALLOWED_ITERATIONS (1,000,000).
+	 */
+	maxAllowedIterations?: number
 }
 
 export interface IStreamDecryptionOptions {
@@ -38,6 +54,14 @@ export interface IStreamDecryptionOptions {
 	 * Alias for keyring to maintain consistency with IProviderEncryptionOptions.
 	 */
 	keys?: Record<string, TKeyProvider | IKeyPair>
+	/**
+	 * PBKDF2 iteration count when `key` or keyring entry is a human passphrase. Default: DEFAULT_PBKDF2_ITERATIONS (600,000).
+	 */
+	kdfIterations?: number
+	/**
+	 * Maximum allowed PBKDF2 iteration count ceiling. Default: DEFAULT_MAX_ALLOWED_ITERATIONS (1,000,000).
+	 */
+	maxAllowedIterations?: number
 }
 
 export interface IStreamWithBufferMetric<I, O> extends TransformStream<I, O> {
@@ -77,7 +101,9 @@ function isBase64Key256(str: string): boolean {
 async function resolveWrappingKey(
 	keyProvider: CryptoKey | TKeyProvider,
 	name: string = 'key',
-	salt?: Uint8Array
+	salt?: Uint8Array,
+	kdfIterations?: number,
+	maxAllowedIterations?: number
 ): Promise<CryptoKey> {
 	if (!keyProvider) {
 		throw new Error(`[CWebCryptoStreamCipher] ${name} is required.`)
@@ -95,6 +121,10 @@ async function resolveWrappingKey(
 			return await CKeyManager.importAESKey(trimmed, 'AES-KW', false)
 		}
 		// Treat unprefixed non-base64 strings as human passphrases and derive 256-bit AES-KW key via PBKDF2
+		const iterations = kdfIterations || DEFAULT_PBKDF2_ITERATIONS
+		const maxAllowed = maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
+		assertMaxAllowedIterations(iterations, maxAllowed, '[CWebCryptoStreamCipher]')
+
 		const subtle = getSubtleCrypto()
 		const phraseBytes = textEncoder.encode(resolved)
 		let baseKey: CryptoKey
@@ -108,7 +138,7 @@ async function resolveWrappingKey(
 			{
 				name: 'PBKDF2',
 				salt: effectiveSalt as BufferSource,
-				iterations: 310_000,
+				iterations,
 				hash: 'SHA-256'
 			},
 			baseKey,
@@ -315,7 +345,13 @@ export function createEncryptionStream(
 	const initialize = async () => {
 		if (headerBytes) return
 		const salt = getRandomValues(new Uint8Array(16))
-		const wrappingKey = await resolveWrappingKey(options.key, 'options.key', salt)
+		const wrappingKey = await resolveWrappingKey(
+			options.key,
+			'options.key',
+			salt,
+			options.kdfIterations,
+			options.maxAllowedIterations
+		)
 
 		// 1. Generate fresh 256-bit DEK, extractable only for wrapping
 		dek = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt'])
@@ -477,11 +513,23 @@ export function createDecryptionStream(
 		if (keyring && kid) {
 			const candidate = keyring[kid]
 			if (candidate) {
-				return await resolveWrappingKey(candidate as any, `keyring[${kid}]`, salt)
+				return await resolveWrappingKey(
+					candidate as any,
+					`keyring[${kid}]`,
+					salt,
+					options.kdfIterations,
+					options.maxAllowedIterations
+				)
 			}
 		}
 		if (options.key) {
-			return await resolveWrappingKey(options.key, 'options.key', salt)
+			return await resolveWrappingKey(
+				options.key,
+				'options.key',
+				salt,
+				options.kdfIterations,
+				options.maxAllowedIterations
+			)
 		}
 		throw new Error('ERR_STREAM_UNSUPPORTED')
 	}
@@ -532,7 +580,9 @@ export function createDecryptionStream(
 				try {
 					unwrappingKey = await resolveUnwrappingKey(headerInfo.kid, headerInfo.salt)
 				} catch (err: any) {
-					if (err?.message === 'ERR_STREAM_UNSUPPORTED') throw err
+					if (err?.message === 'ERR_STREAM_UNSUPPORTED' || err?.code === 'ERR_EXCESSIVE_KDF_ITERATIONS') {
+						throw err
+					}
 					throw new Error('ERR_STREAM_UNSUPPORTED')
 				}
 

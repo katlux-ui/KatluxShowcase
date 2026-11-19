@@ -18,6 +18,7 @@ import {
 	setLruCacheEntry,
 	DEFAULT_KEY_CACHE_MAX_SIZE,
 	isAuthOrDecryptionError,
+	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
 	attachSaltDerivationBudget,
 	acquireSaltDerivationSlot,
@@ -306,7 +307,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		if (s) {
 			const saltBytes = CKeyManager.resolveSalt(s as any)
 			const saltKey = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength).toString('base64')
-			const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || 310_000
+			const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || DEFAULT_PBKDF2_ITERATIONS
 			const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
 			if (rawIter > maxAllowed) {
 				throw new Error(`[CNodeCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${rawIter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
@@ -361,7 +362,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		if (kdf === 'pbkdf2') {
 			const saltBytes = CKeyManager.resolveSalt((saltOverride || options?.kdfSalt || this._kdfOptions?.salt) as any)
 			const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
-			const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || 310_000
+			const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || DEFAULT_PBKDF2_ITERATIONS
 			const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
 			if (rawIter > maxAllowed) {
 				throw new Error(`[CNodeCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${rawIter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
@@ -423,7 +424,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			if (kdf === 'pbkdf2') {
 				const saltBytes = CKeyManager.resolveSalt((saltOverride || options?.kdfSalt || this._kdfOptions?.salt) as any)
 				const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
-				const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || 310_000
+				const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || DEFAULT_PBKDF2_ITERATIONS
 				const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
 				if (rawIter > maxAllowed) {
 					throw new Error(`[CNodeCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${rawIter}) exceed maximum allowed ceiling of ${maxAllowed}.`)

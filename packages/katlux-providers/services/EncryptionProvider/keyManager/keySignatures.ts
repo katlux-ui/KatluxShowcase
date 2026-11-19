@@ -6,7 +6,17 @@ import type {
 	IBlindIndexOptions,
 	TKeyProvider
 } from '../types'
-import { getSubtleCrypto, textEncoder, canonicalizeJson, getSafeKeyIdentifier, getLruCacheEntry, setLruCacheEntry } from '../cryptoUtils'
+import {
+	getSubtleCrypto,
+	textEncoder,
+	canonicalizeJson,
+	getSafeKeyIdentifier,
+	getLruCacheEntry,
+	setLruCacheEntry,
+	DEFAULT_PBKDF2_ITERATIONS,
+	DEFAULT_MAX_ALLOWED_ITERATIONS,
+	assertMaxAllowedIterations
+} from '../cryptoUtils'
 import { fromBase64, toBase64 } from './encodingUtils'
 import { normalizeFilterValue, type INormalizeOptions } from '../../utils/normalization'
 
@@ -229,14 +239,14 @@ export async function verify(
  * Security Guarantees:
  * 1. Dedicated Key Requirement: Throws ERR_BIDX_MISSING_HMAC_KEY if keyMaterial is missing/undefined.
  * 2. Domain Separation: If a string passphrase is provided, it is NEVER imported directly as raw HMAC key material.
- *    Instead, it is stretched via PBKDF2 (default 310,000 iterations; lower to e.g. 100,000 on edge runtimes like
+ *    Instead, it is stretched via PBKDF2 (default 600,000 iterations; lower to e.g. 100,000 on edge runtimes like
  *    Cloudflare Workers) and expanded with HKDF using an independent salt ('katlux-blind-index-salt-v1') and explicit
  *    domain separation info ('katlux-blind-index'). This prevents GPU dictionary attacks against the AES data key.
  * 3. Type Enforcement: If a CryptoKey is passed, enforces algorithm.name === 'HMAC'.
  */
 export async function deriveBlindIndexHmacKey(
 	keyMaterial: TKeyProvider | CryptoKey | undefined,
-	options?: { kdfIterations?: number }
+	options?: { kdfIterations?: number; maxAllowedIterations?: number }
 ): Promise<CryptoKey> {
 	if (!keyMaterial) {
 		throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind indexing requires a dedicated HMAC key.')
@@ -265,14 +275,16 @@ export async function deriveBlindIndexHmacKey(
 			throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind index HMAC key passphrase cannot be empty.')
 		}
 
-		const targetIterations = options?.kdfIterations ?? 310_000
+		const targetIterations = options?.kdfIterations || DEFAULT_PBKDF2_ITERATIONS
+		const maxAllowed = options?.maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
+		assertMaxAllowedIterations(targetIterations, maxAllowed, '[CKeyManager]')
 		const cacheKey = `${getSafeKeyIdentifier(resolvedKey)}:${targetIterations}`
 		const cachedKey = getLruCacheEntry(_bidxHmacKeyCache, cacheKey)
 		if (cachedKey) {
 			return cachedKey
 		}
 
-		// Stage 1: PBKDF2 stretching (310,000 iterations per OWASP recommendation; capped at 100,000 on Cloudflare Workers)
+		// Stage 1: PBKDF2 stretching (600,000 iterations per OWASP recommendation; configurable for edge runtimes)
 		const baseKey = await subtle.importKey(
 			'raw',
 			textEncoder.encode(resolvedKey) as BufferSource,

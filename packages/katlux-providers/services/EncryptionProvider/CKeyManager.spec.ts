@@ -457,7 +457,7 @@ describe('CKeyManager — Core Key Ops, Wrapping & KDF', () => {
 		expect(resolved[0]).toBe(1)
 	})
 
-	it('TASK-082: deriveBlindIndexHmacKey defaults to 310,000 PBKDF2 iterations, supports custom kdfIterations, and isolates cache by iteration count', async () => {
+	it('TASK-082: deriveBlindIndexHmacKey defaults to 600,000 PBKDF2 iterations, supports custom kdfIterations, and isolates cache by iteration count', async () => {
 		clearBlindIndexKeyCache()
 		const subtle = getSubtleCrypto()
 		const deriveBitsSpy = vi.spyOn(subtle, 'deriveBits')
@@ -465,12 +465,12 @@ describe('CKeyManager — Core Key Ops, Wrapping & KDF', () => {
 		try {
 			const passphrase = 'task-082-blind-index-passphrase'
 
-			// 1. Default kdfIterations -> 310,000
+			// 1. Default kdfIterations -> 600,000
 			const keyDefault = await CKeyManager.deriveBlindIndexHmacKey(passphrase)
 			expect(deriveBitsSpy).toHaveBeenCalledTimes(1)
-			expect((deriveBitsSpy.mock.calls[0][0] as Pbkdf2Params).iterations).toBe(310_000)
-			expect(_bidxHmacKeyCache.has(`${passphrase}:310000`)).toBe(false)
-			expect(_bidxHmacKeyCache.has(`${getSafeKeyIdentifier(passphrase)}:310000`)).toBe(true)
+			expect((deriveBitsSpy.mock.calls[0][0] as Pbkdf2Params).iterations).toBe(600_000)
+			expect(_bidxHmacKeyCache.has(`${passphrase}:600000`)).toBe(false)
+			expect(_bidxHmacKeyCache.has(`${getSafeKeyIdentifier(passphrase)}:600000`)).toBe(true)
 
 			// 2. Custom kdfIterations (e.g. 100,000 for Cloudflare Workers) -> cache miss, distinct CryptoKey
 			const key100k = await CKeyManager.deriveBlindIndexHmacKey(passphrase, { kdfIterations: 100_000 })
@@ -493,5 +493,32 @@ describe('CKeyManager — Core Key Ops, Wrapping & KDF', () => {
 			deriveBitsSpy.mockRestore()
 			clearBlindIndexKeyCache()
 		}
+	})
+
+	it('BUG-116: enforces maxAllowedIterations ceiling in deriveKey, deriveAuthAndEncryptionKeys, and deriveBlindIndexHmacKey', async () => {
+		clearBlindIndexKeyCache()
+		await expect(
+			CKeyManager.deriveKey('test-passphrase', { kdf: 'pbkdf2', iterations: 1_500_000 })
+		).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+
+		await expect(
+			CKeyManager.deriveKey('test-passphrase', { kdf: 'pbkdf2', iterations: 250_000, maxAllowedIterations: 200_000 })
+		).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+
+		await expect(
+			CKeyManager.deriveAuthAndEncryptionKeys('test-password', undefined, { iterations: 1_200_000 })
+		).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+
+		await expect(
+			CKeyManager.deriveAuthAndEncryptionKeys('test-password', undefined, { iterations: 250_000, maxAllowedIterations: 200_000 })
+		).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+
+		await expect(
+			CKeyManager.deriveBlindIndexHmacKey('test-bidx-pass', { kdfIterations: 1_100_000 })
+		).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+
+		await expect(
+			CKeyManager.deriveBlindIndexHmacKey('test-bidx-pass', { kdfIterations: 250_000, maxAllowedIterations: 200_000 })
+		).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
 	})
 })

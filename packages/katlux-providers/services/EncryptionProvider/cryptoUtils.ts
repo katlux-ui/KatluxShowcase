@@ -310,8 +310,27 @@ export function canonicalizeJson(value: any, seen: Set<any> = new Set()): string
 	return JSON.stringify(value)
 }
 
+export const DEFAULT_PBKDF2_ITERATIONS = 600_000
 export const DEFAULT_MAX_ALLOWED_ITERATIONS = 1_000_000
 export const DEFAULT_MAX_SALT_DERIVATIONS = 5
+
+/**
+ * Validates that a requested PBKDF2 iteration count does not exceed the configured ceiling.
+ * Throws an Error with `code = 'ERR_EXCESSIVE_KDF_ITERATIONS'` when `iterations > maxAllowed`.
+ */
+export function assertMaxAllowedIterations(
+	iterations: number,
+	maxAllowed: number = DEFAULT_MAX_ALLOWED_ITERATIONS,
+	context: string = '[CKeyManager]'
+): void {
+	if (iterations > maxAllowed) {
+		const err = new Error(
+			`${context} ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${iterations}) exceed maximum allowed ceiling of ${maxAllowed}.`
+		)
+		;(err as any).code = 'ERR_EXCESSIVE_KDF_ITERATIONS'
+		throw err
+	}
+}
 
 const SALT_BUDGET_SYM = Symbol('katluxSaltDerivationBudget')
 

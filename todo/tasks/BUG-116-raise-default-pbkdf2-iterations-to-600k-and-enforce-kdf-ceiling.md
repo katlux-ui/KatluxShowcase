@@ -1,12 +1,13 @@
 # [BUG-116] Raise Default PBKDF2 Iterations to 600k and Enforce KDF Ceiling in CKeyManager
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
 - **Type**: `Bugfix / Security`
 - **Related Tasks**: TASK-079, BUG-098
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -26,7 +27,7 @@ Split from BUG-098 (finding m4): While `DEFAULT_MAX_ALLOWED_ITERATIONS` was rais
 
 ## 3. Acceptance Criteria
 
-- [ ] Export a shared `DEFAULT_PBKDF2_ITERATIONS = 600_000` constant aligned with current OWASP PBKDF2-HMAC-SHA256 recommendations (while preserving configurable `kdfIterations` for 100k edge runtimes).
-- [ ] Update `CWebCryptoEncryptionProvider`, `CNodeCryptoEncryptionProvider`, `CWebCryptoAESCBCProvider`, `CKeyManager`, and `reencryptBatch` to use `DEFAULT_PBKDF2_ITERATIONS`.
-- [ ] Expose `kdfIterations` in `IStreamEncryptionOptions` / `IStreamDecryptionOptions` and `CWebCryptoStreamCipher` instead of hardcoding `310_000`.
-- [ ] Enforce `maxAllowedIterations` ceiling in `CKeyManager.deriveKey`, `deriveAuthAndEncryptionKeys`, and `deriveBlindIndexHmacKey`.
+- [x] Export a shared `DEFAULT_PBKDF2_ITERATIONS = 600_000` constant aligned with current OWASP PBKDF2-HMAC-SHA256 recommendations (while preserving configurable `kdfIterations` for 100k edge runtimes).
+- [x] Update `CWebCryptoEncryptionProvider`, `CNodeCryptoEncryptionProvider`, `CWebCryptoAESCBCProvider`, `CKeyManager`, and `reencryptBatch` to use `DEFAULT_PBKDF2_ITERATIONS`.
+- [x] Expose `kdfIterations` in `IStreamEncryptionOptions` / `IStreamDecryptionOptions` and `CWebCryptoStreamCipher` instead of hardcoding `310_000`.
+- [x] Enforce `maxAllowedIterations` ceiling in `CKeyManager.deriveKey`, `deriveAuthAndEncryptionKeys`, and `deriveBlindIndexHmacKey`.

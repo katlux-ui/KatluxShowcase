@@ -5,6 +5,7 @@ import {
 	extractDefaultRowId,
 	buildCanonicalFieldAad,
 	getSafeKeyIdentifier,
+	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
 	attachSaltDerivationBudget,
 	acquireSaltDerivationSlot
@@ -111,7 +112,7 @@ export interface IResolvedKeyringKey {
 
 /**
  * Resolves a key provider entry from the keyring into a valid Web Crypto CryptoKey.
- * For string passphrases, derives AES-GCM key using PBKDF2 (310,000 iterations) by default,
+ * For string passphrases, derives AES-GCM key using PBKDF2 (600,000 iterations) by default,
  * preserving salt and KDF metadata from the source envelope or generating a fresh salt.
  */
 export async function resolveKeyringKey(
@@ -123,7 +124,7 @@ export async function resolveKeyringKey(
 		iter?: number
 	},
 	defaultKdf: 'pbkdf2' | 'hkdf' | 'none' = 'pbkdf2',
-	defaultIterations: number = 310_000,
+	defaultIterations: number = DEFAULT_PBKDF2_ITERATIONS,
 	saltOverride?: string | Uint8Array,
 	options?: {
 		maxAllowedIterations?: number
@@ -177,7 +178,7 @@ export async function resolveKeyringKey(
 			throw err
 		}
 
-		const iterations = rawIter || defaultIterations || 310_000
+		const iterations = rawIter || defaultIterations || DEFAULT_PBKDF2_ITERATIONS
 		const salt = kdfContext?.salt || saltOverride
 
 		const deriveTask = () => CKeyManager.deriveKey(resolved, {

@@ -17,6 +17,7 @@ import {
 	textEncoder,
 	textDecoder,
 	getSafeKeyIdentifier,
+	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
 	attachSaltDerivationBudget,
 	acquireSaltDerivationSlot
@@ -401,7 +402,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 				const saltBytes = CKeyManager.resolveSalt(s as any)
 				saltStr = CKeyManager.toBase64(saltBytes)
 				kdfType = 'PBKDF2'
-				const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || 310_000
+				const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || DEFAULT_PBKDF2_ITERATIONS
 				const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
 				if (rawIter > maxAllowed) {
 					throw new Error(`[CWebCryptoAESCBCProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${rawIter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
