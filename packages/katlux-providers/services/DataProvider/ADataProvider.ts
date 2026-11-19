@@ -50,6 +50,10 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	}
 
 	protected _fields: string[] = []
+	protected _selectedRows: TRow[] = []
+	protected _selectAll: boolean = false
+	protected _unselectedRows: TRow[] = []
+	protected _selectAllScope: 'page' | 'all' = 'page'
 	get fields(): string[] {
 		if (this._fields && this._fields.length > 0) {
 			return this._fields
@@ -400,7 +404,11 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			filter: this._filter,
 			sortList: this._sortList,
 			fields: this.fields,
-			stateVersion: this._stateVersion
+			stateVersion: this._stateVersion,
+			selectedRows: this._selectedRows,
+			selectAll: this._selectAll,
+			unselectedRows: this._unselectedRows,
+			selectAllScope: this._selectAllScope
 		}
 	}
 
@@ -437,6 +445,22 @@ export abstract class ADataProvider<TRow = TDataRow> {
 				this._fields = [...partial.fields]
 				this._pendingChangedKeys.add('fields')
 			}
+			if (partial.selectedRows !== undefined && Array.isArray(partial.selectedRows)) {
+				this._selectedRows = [...partial.selectedRows]
+				this._pendingChangedKeys.add('selectedRows')
+			}
+			if (partial.selectAll !== undefined && partial.selectAll !== this._selectAll) {
+				this._selectAll = partial.selectAll
+				this._pendingChangedKeys.add('selectAll')
+			}
+			if (partial.unselectedRows !== undefined && Array.isArray(partial.unselectedRows)) {
+				this._unselectedRows = [...partial.unselectedRows]
+				this._pendingChangedKeys.add('unselectedRows')
+			}
+			if (partial.selectAllScope !== undefined && partial.selectAllScope !== this._selectAllScope) {
+				this._selectAllScope = partial.selectAllScope
+				this._pendingChangedKeys.add('selectAllScope')
+			}
 
 			if (needsLoad) {
 				if (options?.immediate) {
@@ -454,7 +478,11 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			currentPage: this._currentPage,
 			pageSize: this._pageSize,
 			filter: this._filter,
-			sortList: this._sortList
+			sortList: this._sortList,
+			selectedRows: this._selectedRows,
+			selectAll: this._selectAll,
+			unselectedRows: this._unselectedRows,
+			selectAllScope: this._selectAllScope
 		}
 		return JSON.stringify(state)
 	}
