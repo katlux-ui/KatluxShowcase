@@ -60,7 +60,7 @@
 | `[BUG-115]` | `[ ] TODO` | `v0.4.0-alpha` | `apps/showcase/config/demoCrypto.ts`, `apps/showcase/composables/useDemoCrypto.ts`, `apps/showcase/server/api/encryptedDataList.get.ts`, `apps/showcase/pages/components/datatable.vue` | Eliminate Static Demo Passphrases from Client Bundles and Isolate Server Demo Keys to Nitro Server Utils | [BUG-115](tasks/BUG-115-eliminate-static-demo-passphrases-from-client-bundles-and-isolat.md) |
 | `[BUG-116]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/providers` | Raise Default PBKDF2 Iterations to 600k and Enforce KDF Ceiling in CKeyManager | [BUG-116](tasks/BUG-116-raise-default-pbkdf2-iterations-to-600k-and-enforce-kdf-ceiling.md) |
 | `[BUG-117]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/providers` | Verify Forged targetKid Envelopes by Default in reencryptDataset / reencryptBatch | [BUG-117](tasks/BUG-117-verify-forged-targetkid-envelopes-by-default-in-reencryptdataset.md) |
-| `[BUG-118]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` | Default extractable to false on Asymmetric and Signing Key Generation Helpers | [BUG-118](tasks/BUG-118-default-extractable-to-false-on-asymmetric-and-signing-key-gener.md) |
+| `[BUG-118]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/providers` | Default extractable to false on Asymmetric and Signing Key Generation Helpers | [BUG-118](tasks/BUG-118-default-extractable-to-false-on-asymmetric-and-signing-key-gener.md) |
 | `[BUG-119]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` | Wire Key Pinning (TOFU) and Sender Signature Verification into Encryption and Provider Flows | [BUG-119](tasks/BUG-119-wire-key-pinning-tofu-and-sender-signature-verification-into-enc.md) |
 
 ---

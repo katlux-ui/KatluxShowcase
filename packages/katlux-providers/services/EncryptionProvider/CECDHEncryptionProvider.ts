@@ -135,8 +135,8 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 
 	// ── Static Key Pair Utilities ────────────────────────────────────────────
 
-	static async generateKeyPair(curve: TECDHCurve = 'P-256'): Promise<IKeyPair> {
-		return await CKeyManager.generateECDHKeyPair(curve, true)
+	static async generateKeyPair(curve: TECDHCurve = 'P-256', extractable: boolean = false): Promise<IKeyPair> {
+		return await CKeyManager.generateECDHKeyPair(curve, extractable)
 	}
 
 	static async exportPublicKey(key: CryptoKey): Promise<JsonWebKey> {

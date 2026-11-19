@@ -68,7 +68,7 @@ export function clearBlindIndexKeyCache(): void {
  */
 export async function generateSigningKeyPair(
 	curve: 'P-256' | 'P-384' | 'P-521' = 'P-256',
-	extractable: boolean = true
+	extractable: boolean = false
 ): Promise<IKeyPair> {
 	const subtle = getSubtleCrypto()
 	const pair = (await subtle.generateKey(
@@ -91,7 +91,7 @@ export async function generateSigningKeyPair(
  */
 export async function generateECDSAKeyPair(
 	curve: 'P-256' | 'P-384' | 'P-521' = 'P-256',
-	extractable: boolean = true
+	extractable: boolean = false
 ): Promise<IKeyPair> {
 	return generateSigningKeyPair(curve, extractable)
 }

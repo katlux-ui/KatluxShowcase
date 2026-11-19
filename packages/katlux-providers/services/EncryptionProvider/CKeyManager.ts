@@ -164,11 +164,11 @@ export class CKeyManager {
 	}
 
 	// ── Digital Signatures, Fingerprints & Access Grants ─────────────────────
-	static async generateSigningKeyPair(curve: 'P-256' | 'P-384' | 'P-521' = 'P-256', extractable: boolean = true): Promise<IKeyPair> {
+	static async generateSigningKeyPair(curve: 'P-256' | 'P-384' | 'P-521' = 'P-256', extractable: boolean = false): Promise<IKeyPair> {
 		return km.generateSigningKeyPair(curve, extractable)
 	}
 
-	static async generateECDSAKeyPair(curve: 'P-256' | 'P-384' | 'P-521' = 'P-256', extractable: boolean = true): Promise<IKeyPair> {
+	static async generateECDSAKeyPair(curve: 'P-256' | 'P-384' | 'P-521' = 'P-256', extractable: boolean = false): Promise<IKeyPair> {
 		return km.generateECDSAKeyPair(curve, extractable)
 	}
 

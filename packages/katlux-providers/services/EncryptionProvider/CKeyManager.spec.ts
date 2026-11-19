@@ -521,4 +521,24 @@ describe('CKeyManager — Core Key Ops, Wrapping & KDF', () => {
 			CKeyManager.deriveBlindIndexHmacKey('test-bidx-pass', { kdfIterations: 250_000, maxAllowedIterations: 200_000 })
 		).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
 	})
+
+	it('BUG-118: generateSigningKeyPair and generateECDSAKeyPair default extractable to false and support explicit opt-in', async () => {
+		const defaultSigning = await CKeyManager.generateSigningKeyPair()
+		expect(defaultSigning.privateKey.extractable).toBe(false)
+		await expect(CKeyManager.exportPrivateKey(defaultSigning.privateKey)).rejects.toThrow()
+
+		const defaultEcdsa = await CKeyManager.generateECDSAKeyPair()
+		expect(defaultEcdsa.privateKey.extractable).toBe(false)
+		await expect(CKeyManager.exportPrivateKey(defaultEcdsa.privateKey)).rejects.toThrow()
+
+		const optInSigning = await CKeyManager.generateSigningKeyPair('P-256', true)
+		expect(optInSigning.privateKey.extractable).toBe(true)
+		const signingJwk = await CKeyManager.exportPrivateKey(optInSigning.privateKey)
+		expect(signingJwk.kty).toBe('EC')
+
+		const optInEcdsa = await CKeyManager.generateECDSAKeyPair('P-256', true)
+		expect(optInEcdsa.privateKey.extractable).toBe(true)
+		const ecdsaJwk = await CKeyManager.exportPrivateKey(optInEcdsa.privateKey)
+		expect(ecdsaJwk.kty).toBe('EC')
+	})
 })

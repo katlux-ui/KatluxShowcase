@@ -117,8 +117,8 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 
 	// ── Static Key Pair Utilities ────────────────────────────────────────────
 
-	static async generateKeyPair(bits: 2048 | 4096 = 4096): Promise<IKeyPair> {
-		return await CKeyManager.generateRSAKeyPair(bits, 'SHA-256', true)
+	static async generateKeyPair(bits: 2048 | 4096 = 4096, extractable: boolean = false): Promise<IKeyPair> {
+		return await CKeyManager.generateRSAKeyPair(bits, 'SHA-256', extractable)
 	}
 
 	static async exportPublicKey(key: CryptoKey): Promise<JsonWebKey> {
