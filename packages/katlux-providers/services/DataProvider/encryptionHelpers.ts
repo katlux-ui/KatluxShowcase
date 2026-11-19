@@ -39,22 +39,20 @@ export function isDataEncrypted(provider?: IEncryptionProvider, data?: any): boo
 		return true
 	}
 	if (Array.isArray(data)) {
-		if (data.length === 0) return false
-		const first = data[0]
-		return first !== null && typeof first === 'object' && (first.__encrypted === true || (provider?.isEncrypted ? provider.isEncrypted(first) : CWebCryptoEncryptionProvider.isEncrypted(first)))
+		return data.some(item => item !== null && typeof item === 'object' && (item.__encrypted === true || (provider?.isEncrypted ? provider.isEncrypted(item) : CWebCryptoEncryptionProvider.isEncrypted(item))))
 	}
-	if (data.data && typeof data.data === 'object') {
-		return isDataEncrypted(provider, data.data)
+	if (data.data && typeof data.data === 'object' && isDataEncrypted(provider, data.data)) {
+		return true
 	}
-	if (data.items && typeof data.items === 'object') {
-		return isDataEncrypted(provider, data.items)
+	if (data.items && typeof data.items === 'object' && isDataEncrypted(provider, data.items)) {
+		return true
 	}
-	if (data.rows && typeof data.rows === 'object') {
-		return isDataEncrypted(provider, data.rows)
+	if (data.rows && typeof data.rows === 'object' && isDataEncrypted(provider, data.rows)) {
+		return true
 	}
 	for (const key of Object.keys(data)) {
 		const val = data[key]
-		if (val && typeof val === 'object' && val.__encrypted === true) {
+		if (val && typeof val === 'object' && (val.__encrypted === true || (provider?.isEncrypted ? provider.isEncrypted(val) : CWebCryptoEncryptionProvider.isEncrypted(val)))) {
 			return true
 		}
 	}
@@ -79,6 +77,10 @@ export function buildEncryptionContext(encryption?: IProviderEncryptionOptions, 
 		activeKid: encryption?.activeKid,
 		valueEncryption: encryption?.valueEncryption,
 		fields: encryption?.fields,
+		unencryptedFields: encryption?.unencryptedFields,
+		allowInsecureKdf: encryption?.allowInsecureKdf,
+		maxAllowedIterations: encryption?.maxAllowedIterations,
+		maxSaltDerivations: encryption?.maxSaltDerivations,
 		publicKey: encryption?.publicKey,
 		privateKey: encryption?.privateKey,
 		recipientPublicKey: encryption?.recipientPublicKey,

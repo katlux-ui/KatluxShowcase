@@ -43,8 +43,10 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 			keys: options.keys,
 			activeKid: options.activeKid,
 			allowedKids: options.allowedKids,
+			allowedAlgorithms: options.allowedAlgorithms,
 			allowInsecureKdf: options.allowInsecureKdf,
 			maxAllowedIterations: options.maxAllowedIterations,
+			maxSaltDerivations: options.maxSaltDerivations,
 			hmacKey: options.hmacKey
 		})
 	}
@@ -60,8 +62,10 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 			keys: options.keys,
 			activeKid: options.activeKid,
 			allowedKids: options.allowedKids,
+			allowedAlgorithms: options.allowedAlgorithms,
 			allowInsecureKdf: options.allowInsecureKdf,
 			maxAllowedIterations: options.maxAllowedIterations,
+			maxSaltDerivations: options.maxSaltDerivations,
 			hmacKey: options.hmacKey
 		})
 	}
@@ -73,7 +77,18 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 		const keyObj = (typeof options.key === 'object' && options.key !== null) ? (options.key as any) : undefined
 		const pub = options.publicKey || options.recipientPublicKey || keyObj?.publicKey || keyObj?.recipientPublicKey || (keyObj?.type === 'public' ? keyObj : undefined)
 		const priv = options.privateKey || options.recipientPrivateKey || keyObj?.privateKey || keyObj?.recipientPrivateKey || (keyObj?.type === 'private' ? keyObj : undefined)
-		return new CRSAEncryptionProvider(pub, priv)
+		return new CRSAEncryptionProvider({
+			publicKey: pub,
+			privateKey: priv,
+			keys: options.keys,
+			activeKid: options.activeKid,
+			allowedKids: options.allowedKids,
+			allowedAlgorithms: options.allowedAlgorithms,
+			allowInsecureKdf: options.allowInsecureKdf,
+			maxAllowedIterations: options.maxAllowedIterations,
+			maxSaltDerivations: options.maxSaltDerivations,
+			hmacKey: options.hmacKey
+		})
 	}
 
 	if (alg === 'ECDH' || alg.startsWith('ECDH')) {
@@ -84,7 +99,19 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 		const pub = options.recipientPublicKey || options.publicKey || keyObj?.recipientPublicKey || keyObj?.publicKey || (keyObj?.type === 'public' ? keyObj : undefined)
 		const priv = options.recipientPrivateKey || options.privateKey || keyObj?.recipientPrivateKey || keyObj?.privateKey || (keyObj?.type === 'private' ? keyObj : undefined)
 		const curve = options.curve || keyObj?.curve || (pub?.algorithm as any)?.namedCurve || (priv?.algorithm as any)?.namedCurve
-		return new CECDHEncryptionProvider(pub, priv, curve)
+		return new CECDHEncryptionProvider({
+			recipientPublicKey: pub,
+			recipientPrivateKey: priv,
+			curve,
+			keys: options.keys,
+			activeKid: options.activeKid,
+			allowedKids: options.allowedKids,
+			allowedAlgorithms: options.allowedAlgorithms,
+			allowInsecureKdf: options.allowInsecureKdf,
+			maxAllowedIterations: options.maxAllowedIterations,
+			maxSaltDerivations: options.maxSaltDerivations,
+			hmacKey: options.hmacKey
+		})
 	}
 
 	if (alg === 'AES-GCM') {
@@ -98,8 +125,10 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 			keys: options.keys,
 			activeKid: options.activeKid,
 			allowedKids: options.allowedKids,
+			allowedAlgorithms: options.allowedAlgorithms,
 			allowInsecureKdf: options.allowInsecureKdf,
 			maxAllowedIterations: options.maxAllowedIterations,
+			maxSaltDerivations: options.maxSaltDerivations,
 			hmacKey: options.hmacKey
 		})
 	}

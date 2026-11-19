@@ -15,9 +15,9 @@ import {
 	resolveInfoBytes,
 	textEncoder,
 	textDecoder,
-	getKeyIdentifier,
 	getSafeKeyIdentifier,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
+	attachSaltDerivationBudget,
 	acquireSaltDerivationSlot
 } from './cryptoUtils'
 
@@ -45,6 +45,7 @@ interface IDerivedCBCKeys {
 	salt?: string
 	kdf?: string
 	iter?: number
+	keyId?: string
 }
 
 /**
@@ -136,16 +137,30 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		this._decryptSaltCache.clear()
 	}
 
+	private _assertStrictKdfAllowed(rawKey: any, kdf: string, options?: IEncryptionContext): void {
+		if (
+			typeof rawKey === 'string' &&
+			kdf === 'none' &&
+			options?.strict &&
+			!options?.allowInsecureKdf &&
+			!this._allowInsecureKdf &&
+			!this.allowInsecureKdf
+		) {
+			throw new Error(
+				`[CWebCryptoAESCBCProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`
+			)
+		}
+	}
+
 	override async warmupKey(options?: IEncryptionContext): Promise<void> {
 		const res = await this.resolveCBCKeys(options?.key, undefined, undefined, options)
-		if (!options?.key) {
-			this._cachedEncKey = res.encKey
-			this._cachedMacKey = res.macKey
-			this._cachedSalt = res.salt
-			this._cachedKdf = res.kdf
-			this._cachedIter = res.iter
-			this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-512'
-		}
+		this._cachedEncKey = res.encKey
+		this._cachedMacKey = res.macKey
+		this._cachedSalt = res.salt
+		this._cachedKdf = res.kdf
+		this._cachedIter = res.iter
+		this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-512'
+		this._cachedKeyId = res.keyId ?? getSafeKeyIdentifier(await this.resolveRawKey(options?.key))
 	}
 
 	/**
@@ -187,6 +202,8 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 				}
 				this._decryptSaltCache.set(compoundKey, cached)
 			} else {
+				const effectiveKdf = (kdfOverride || options?.kdf || this._defaultKdf || 'none').toLowerCase()
+				this._assertStrictKdfAllowed(rawKey, effectiveKdf, options)
 				this._decryptSaltCache.delete(compoundKey)
 				this._decryptSaltCache.set(compoundKey, cached)
 			}
@@ -213,11 +230,12 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		const matchesIter = !targetIter || (this._cachedIter !== undefined && targetIter === this._cachedIter)
 		const matchesHash = this._cachedHash !== undefined && targetHash.toLowerCase() === this._cachedHash.toLowerCase()
 		const effectiveKdf = (kdfOverride || options?.kdf || this._defaultKdf || 'none').toLowerCase()
+		this._assertStrictKdfAllowed(rawKey, effectiveKdf, options)
 		const matchesKdf = this._cachedKdf === 'raw' || this._cachedKdf === 'hkdf-direct' || this._cachedKdf === 'direct-pair' || (this._cachedKdf !== undefined && effectiveKdf === this._cachedKdf.toLowerCase())
 
 		if (this._cachedEncKey && this._cachedMacKey && !saltOverride && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash) {
 			if (this._cachedKeyId === currentKeyId) {
-				return { encKey: this._cachedEncKey, macKey: this._cachedMacKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }
+				return { encKey: this._cachedEncKey, macKey: this._cachedMacKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter, keyId: this._cachedKeyId }
 			}
 		}
 
@@ -238,7 +256,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 				this._cachedKdf = 'direct-pair'
 				this._cachedKeyId = currentKeyId
 			}
-			return { encKey, macKey, kdf: 'direct-pair' }
+			return { encKey, macKey, kdf: 'direct-pair', keyId: currentKeyId }
 		}
 
 		// Direct CryptoKey handling: derive companion keys via HKDF with domain separation
@@ -276,7 +294,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 				this._cachedKdf = 'hkdf-direct'
 				this._cachedKeyId = currentKeyId
 			}
-			return { encKey, macKey, kdf: 'hkdf-direct' }
+			return { encKey, macKey, kdf: 'hkdf-direct', keyId: currentKeyId }
 		}
 
 		// Raw binary key handling (Uint8Array or ArrayBuffer)
@@ -313,7 +331,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 					this._cachedKdf = 'raw'
 					this._cachedKeyId = currentKeyId
 				}
-				return { encKey, macKey, kdf: 'raw' }
+				return { encKey, macKey, kdf: 'raw', keyId: currentKeyId }
 			}
 
 			if (rawBytes.length === 32) {
@@ -346,7 +364,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 					this._cachedKdf = 'raw'
 					this._cachedKeyId = currentKeyId
 				}
-				return { encKey, macKey, kdf: 'raw' }
+				return { encKey, macKey, kdf: 'raw', keyId: currentKeyId }
 			}
 
 			throw new Error(
@@ -477,7 +495,8 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 			macKey,
 			salt: saltStr,
 			kdf: kdfType,
-			iter: iterNum
+			iter: iterNum,
+			keyId: currentKeyId
 		}
 	}
 
@@ -566,6 +585,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	 * Decrypts a single AES-CBC-256+HMAC-SHA-256 envelope back into its plaintext.
 	 */
 	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
+		options = attachSaltDerivationBudget(options, this.maxSaltDerivations)
 		const metaErr = this._validateEnvelopeMetadata(payload, options)
 		if (metaErr) throw metaErr
 

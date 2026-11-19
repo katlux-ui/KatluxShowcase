@@ -365,20 +365,14 @@ export function isPayloadEncrypted(provider: IEncryptionProvider, data: any): bo
 		return true
 	}
 	if (Array.isArray(data)) {
-		if (data.length === 0) return false
-		const first = data[0]
-		return first !== null && typeof first === 'object' && (
-			first.__encrypted === true ||
-			(typeof provider.isEncrypted === 'function' && provider.isEncrypted(first)) ||
-			isPayloadEncrypted(provider, first)
-		)
+		return data.some(item => item !== null && typeof item === 'object' && isPayloadEncrypted(provider, item))
 	}
-	if (data.data && typeof data.data === 'object') return isPayloadEncrypted(provider, data.data)
-	if (data.items && typeof data.items === 'object') return isPayloadEncrypted(provider, data.items)
-	if (data.rows && typeof data.rows === 'object') return isPayloadEncrypted(provider, data.rows)
+	if (data.data && typeof data.data === 'object' && isPayloadEncrypted(provider, data.data)) return true
+	if (data.items && typeof data.items === 'object' && isPayloadEncrypted(provider, data.items)) return true
+	if (data.rows && typeof data.rows === 'object' && isPayloadEncrypted(provider, data.rows)) return true
 	for (const key of Object.keys(data)) {
 		const val = data[key]
-		if (val && typeof val === 'object' && val.__encrypted === true) {
+		if (val && typeof val === 'object' && (val.__encrypted === true || (typeof provider.isEncrypted === 'function' && provider.isEncrypted(val)))) {
 			return true
 		}
 	}
@@ -416,6 +410,7 @@ export function buildRequestEncryptionContext(
 		unencryptedFields: encOptions.unencryptedFields,
 		allowInsecureKdf: encOptions.allowInsecureKdf,
 		maxAllowedIterations: encOptions.maxAllowedIterations,
+		maxSaltDerivations: encOptions.maxSaltDerivations,
 		publicKey: encOptions.publicKey,
 		privateKey: encOptions.privateKey,
 		recipientPublicKey: encOptions.recipientPublicKey,

@@ -176,33 +176,59 @@ export function buildSingleFieldContextOptions(context?: IFieldEncryptionContext
 	return bindFieldAad(dummyData, field, boundOptions)
 }
 
-/** Detects whether a supplied key is a 32-byte raw symmetric key or WebCrypto CryptoKey. */
-export function isRawKeyOrCryptoKey(key: any): boolean {
+function isAsyncThenable(val: any): boolean {
+	return Boolean(val && (typeof val === 'object' || typeof val === 'function') && typeof val.then === 'function')
+}
+
+function isRawOrKeypairObject(key: any): boolean {
 	if (!key) return false
 	if (typeof CryptoKey !== 'undefined' && key instanceof CryptoKey) return true
+	if (key instanceof ArrayBuffer && (key.byteLength === 32 || key.byteLength === 64)) return true
+	if (ArrayBuffer.isView(key) && (key.byteLength === 32 || key.byteLength === 64)) return true
 	if (typeof key === 'object') {
 		if ('algorithm' in key || key.type === 'secret' || key.type === 'public' || key.type === 'private') return true
+		if ('encKey' in key || 'macKey' in key) {
+			const hasEnc = 'encKey' in key && key.encKey !== undefined
+			const hasMac = 'macKey' in key && key.macKey !== undefined
+			return Boolean(
+				(hasEnc || hasMac) &&
+				(!hasEnc || isRawKeyOrCryptoKey(key.encKey)) &&
+				(!hasMac || isRawKeyOrCryptoKey(key.macKey))
+			)
+		}
 		if ('privateKey' in key || 'publicKey' in key) {
 			return isRawKeyOrCryptoKey(key.privateKey || key.publicKey)
-		}
-	}
-	if (key instanceof ArrayBuffer && key.byteLength === 32) return true
-	if (ArrayBuffer.isView(key) && key.byteLength === 32) return true
-	if (typeof key === 'function') {
-		try {
-			const evaluated = key()
-			if (evaluated && typeof evaluated === 'object' && !('then' in evaluated)) {
-				return isRawKeyOrCryptoKey(evaluated)
-			}
-		} catch {
-			// ignore
 		}
 	}
 	return false
 }
 
+function classifyKeyEntropy(key: any): 'raw' | 'async' | 'other' {
+	if (!key) return 'other'
+	if (isRawOrKeypairObject(key)) return 'raw'
+	if (typeof key === 'function') {
+		try {
+			const evaluated = key()
+			if (isAsyncThenable(evaluated)) {
+				evaluated.catch?.(() => {})
+				return 'async'
+			}
+			return isRawKeyOrCryptoKey(evaluated) ? 'raw' : 'other'
+		} catch {
+			// ignore
+		}
+	}
+	return 'other'
+}
+
+/** Detects whether a supplied key is a 32/64-byte raw symmetric key, keypair container, or WebCrypto CryptoKey. */
+export function isRawKeyOrCryptoKey(key: any): boolean {
+	return classifyKeyEntropy(key) === 'raw'
+}
+
 export interface IEnvelopeValidationConfig {
 	defaultAllowedAlgorithms: TEncryptionAlgorithm[]
+	allowedAlgorithms?: TEncryptionAlgorithm[]
 	keys?: Record<string, TKeyProvider | IKeyPair>
 	allowedKids?: string[]
 	maxAllowedIterations?: number
@@ -230,7 +256,7 @@ export function validateEnvelopeMetadata(
 		}
 	}
 
-	const allowedAlgorithms = options?.allowedAlgorithms ?? (options?.strict ? cfg.defaultAllowedAlgorithms : undefined)
+	const allowedAlgorithms = options?.allowedAlgorithms ?? cfg.allowedAlgorithms ?? (options?.strict ? cfg.defaultAllowedAlgorithms : undefined)
 	if (allowedAlgorithms && allowedAlgorithms.length > 0) {
 		const alg = payload.alg
 		if (!alg || !allowedAlgorithms.includes(alg)) {
@@ -263,9 +289,15 @@ export function validateEnvelopeMetadata(
 		)
 		if (!isAsymmetric) {
 			const kdf = payload.kdf ? String(payload.kdf).toLowerCase() : undefined
-			const isHighEntropyKey = isRawKeyOrCryptoKey(cfg.activeDecryptionKey)
-			if (kdf === 'none' || (!kdf && !isHighEntropyKey)) {
-				return new Error(`[AEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" ${kdf === 'none' ? '' : '(or missing kdf) '}is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`.replace('  ', ' '))
+			if (kdf === 'none') {
+				return new Error(`[AEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
+			}
+			if (!kdf) {
+				const keyKind = classifyKeyEntropy(cfg.activeDecryptionKey)
+				// Async TKeyProvider functions cannot be inspected synchronously; KDF checks run after resolveRawKey.
+				if (keyKind === 'other') {
+					return new Error(`[AEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
+				}
 			}
 		}
 	}

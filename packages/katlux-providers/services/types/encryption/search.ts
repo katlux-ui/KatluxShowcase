@@ -309,6 +309,8 @@ export interface IReencryptBatchOptions<TRow = any> extends INormalizeOptions {
 	reindexStaleTokens?: boolean
 	/** Maximum PBKDF2 iterations allowed during key derivation (default: 1,000,000) */
 	maxAllowedIterations?: number
+	/** Maximum distinct uncached PBKDF2 salt derivations permitted per batch (default: 5 in strict mode; queued up to safety cap in non-strict mode) */
+	maxSaltDerivations?: number
 	/** Whether to allow insecure KDF (kdf: 'none') under strict mode */
 	allowInsecureKdf?: boolean
 	/** Concurrency version field name on row (default: 'updatedAt') */

@@ -72,7 +72,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 	}
 
 	constructor(
-		recipientPublicKeyOrPair?: CryptoKey | IKeyPair | { recipientPublicKey?: CryptoKey; publicKey?: CryptoKey; recipientPrivateKey?: CryptoKey; privateKey?: CryptoKey; curve?: TECDHCurve; allowedKids?: string[]; activeKid?: string; keys?: Record<string, any> },
+		recipientPublicKeyOrPair?: CryptoKey | IKeyPair | { recipientPublicKey?: CryptoKey; publicKey?: CryptoKey; recipientPrivateKey?: CryptoKey; privateKey?: CryptoKey; curve?: TECDHCurve; allowedKids?: string[]; allowedAlgorithms?: any[]; activeKid?: string; keys?: Record<string, any>; allowInsecureKdf?: boolean; maxAllowedIterations?: number; maxSaltDerivations?: number; hmacKey?: TKeyProvider },
 		recipientPrivateKey?: CryptoKey,
 		curve: TECDHCurve = 'P-256'
 	) {
@@ -609,6 +609,10 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 		}
 
 		if (typeof payload === 'object' && !(payload instanceof Uint8Array) && !(payload instanceof ArrayBuffer)) {
+			if (options?.strict && Object.keys(payload).length === 0) {
+				const err = new Error('[CECDHEncryptionProvider] Strict decryption violation: empty object payload is not encrypted under strict mode.')
+				return this._handleDecryptError(err, payload, '', payload, undefined, options)
+			}
 			const result: Record<string, any> = { ...payload }
 			const targetKeys = (options?.fields && options.fields.length > 0)
 				? options.fields.filter(f => Object.prototype.hasOwnProperty.call(result, f))
@@ -643,6 +647,11 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 				}
 			}
 			return mutated ? result : payload
+		}
+
+		if (options?.strict) {
+			const err = new Error('[CECDHEncryptionProvider] Strict decryption violation: unencrypted primitive or non-envelope payload cannot be accepted under strict mode.')
+			return this._handleDecryptError(err, payload, '', payload, undefined, options)
 		}
 
 		return payload

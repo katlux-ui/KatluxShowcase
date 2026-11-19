@@ -532,10 +532,12 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	}
 
 	decryptValueSync(payload: IEncryptedPayload, options?: IEncryptionContext): any {
+		options = attachSaltDerivationBudget(options, this.maxSaltDerivations)
 		this._validateDecryptPreconditions(payload, options)
 		const kdfFromEnvelope = payload.kdf ? (payload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
 		const saltBytes = payload.salt ? CKeyManager.fromBase64(payload.salt) : undefined
-		const { key } = this.deriveKeySync(options?.key, kdfFromEnvelope, saltBytes, options, payload.iter)
+		const envelopeKey = this._resolveDecryptionKeyForEnvelope(payload, options)
+		const { key } = this.deriveKeySync(envelopeKey !== undefined ? envelopeKey : options?.key, kdfFromEnvelope, saltBytes, options, payload.iter)
 		try {
 			return this.decryptCiphertextWithKey(payload, key, options)
 		} catch (err: any) {
@@ -593,6 +595,10 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 
 		if (typeof item === 'object' && !(item instanceof Uint8Array) && !(item instanceof ArrayBuffer) && !Buffer.isBuffer(item)) {
+			if (options?.strict && Object.keys(item).length === 0) {
+				const err = new Error('[CNodeCryptoEncryptionProvider] Strict decryption violation: empty object payload is not encrypted under strict mode.')
+				return this._handleDecryptError(err, item, '', item, rowIndex, options)
+			}
 			const result = clonePreservingProto(item)
 			const targetKeys = (options?.fields && options.fields.length > 0)
 				? options.fields.filter(f => Object.prototype.hasOwnProperty.call(result, f))
@@ -619,7 +625,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 						continue
 					}
 					try {
-						const memoKey = `${fieldPayload.salt || '__no_salt__'}:${fieldPayload.kid || ''}`
+						const memoKey = `${fieldPayload.salt || '__no_salt__'}:${fieldPayload.kid || ''}:${fieldPayload.kdf || ''}:${fieldPayload.iter || ''}`
 						let derivedKey = keyCache.get(memoKey)
 						if (!derivedKey) {
 							const kdfFromEnvelope = fieldPayload.kdf ? (fieldPayload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
@@ -638,6 +644,10 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				for (const k of keyCache.values()) if (!this.isKeyRetained(k)) k.fill(0)
 				keyCache.clear()
 			}
+		}
+		if (options?.strict) {
+			const err = new Error('[CNodeCryptoEncryptionProvider] Strict decryption violation: unencrypted primitive or non-envelope payload cannot be accepted under strict mode.')
+			return this._handleDecryptError(err, item, '', item, rowIndex, options)
 		}
 		return item
 	}
@@ -665,10 +675,12 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	}
 
 	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
+		options = attachSaltDerivationBudget(options, this.maxSaltDerivations)
 		this._validateDecryptPreconditions(payload, options)
 		const kdfFromEnvelope = payload.kdf ? (payload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
 		const saltBytes = payload.salt ? CKeyManager.fromBase64(payload.salt) : undefined
-		const { key } = await this.deriveKeyAsync(options?.key, kdfFromEnvelope, saltBytes, options, payload.iter)
+		const envelopeKey = this._resolveDecryptionKeyForEnvelope(payload, options)
+		const { key } = await this.deriveKeyAsync(envelopeKey !== undefined ? envelopeKey : options?.key, kdfFromEnvelope, saltBytes, options, payload.iter)
 		try {
 			return this.decryptCiphertextWithKey(payload, key, options)
 		} catch (err: any) {
@@ -694,6 +706,10 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 
 		if (typeof item === 'object' && !(item instanceof Uint8Array) && !(item instanceof ArrayBuffer) && !Buffer.isBuffer(item)) {
+			if (options?.strict && Object.keys(item).length === 0) {
+				const err = new Error('[CNodeCryptoEncryptionProvider] Strict decryption violation: empty object payload is not encrypted under strict mode.')
+				return this._handleDecryptError(err, item, '', item, rowIndex, options)
+			}
 			const result = clonePreservingProto(item)
 			const targetKeys = (options?.fields && options.fields.length > 0)
 				? options.fields.filter(f => Object.prototype.hasOwnProperty.call(result, f))
@@ -720,7 +736,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 						continue
 					}
 					try {
-						const memoKey = `${fieldPayload.salt || '__no_salt__'}:${fieldPayload.kid || ''}`
+						const memoKey = `${fieldPayload.salt || '__no_salt__'}:${fieldPayload.kid || ''}:${fieldPayload.kdf || ''}:${fieldPayload.iter || ''}`
 						let derivedKey = keyCache.get(memoKey)
 						if (!derivedKey) {
 							const kdfFromEnvelope = fieldPayload.kdf ? (fieldPayload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
@@ -739,6 +755,10 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				for (const k of keyCache.values()) if (!this.isKeyRetained(k)) k.fill(0)
 				keyCache.clear()
 			}
+		}
+		if (options?.strict) {
+			const err = new Error('[CNodeCryptoEncryptionProvider] Strict decryption violation: unencrypted primitive or non-envelope payload cannot be accepted under strict mode.')
+			return this._handleDecryptError(err, item, '', item, rowIndex, options)
 		}
 		return item
 	}

@@ -62,7 +62,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 	}
 
 	constructor(
-		publicKeyOrPair?: CryptoKey | IKeyPair | { publicKey?: CryptoKey; privateKey?: CryptoKey; recipientPublicKey?: CryptoKey; recipientPrivateKey?: CryptoKey; allowedKids?: string[]; activeKid?: string; keys?: Record<string, any> },
+		publicKeyOrPair?: CryptoKey | IKeyPair | { publicKey?: CryptoKey; privateKey?: CryptoKey; recipientPublicKey?: CryptoKey; recipientPrivateKey?: CryptoKey; allowedKids?: string[]; allowedAlgorithms?: any[]; activeKid?: string; keys?: Record<string, any>; allowInsecureKdf?: boolean; maxAllowedIterations?: number; maxSaltDerivations?: number; hmacKey?: TKeyProvider },
 		privateKey?: CryptoKey
 	) {
 		super(undefined, typeof publicKeyOrPair === 'object' && !('algorithm' in publicKeyOrPair) ? publicKeyOrPair as any : undefined)
@@ -461,6 +461,10 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		}
 
 		if (typeof payload === 'object' && !(payload instanceof Uint8Array) && !(payload instanceof ArrayBuffer)) {
+			if (options?.strict && Object.keys(payload).length === 0) {
+				const err = new Error('[CRSAEncryptionProvider] Strict decryption violation: empty object payload is not encrypted under strict mode.')
+				return this._handleDecryptError(err, payload, '', payload, undefined, options)
+			}
 			const privKey = (options?.privateKey as CryptoKey) || (options?.recipientPrivateKey as CryptoKey) || this.privateKey
 			if (!privKey) {
 				return super.decrypt(payload, options)

@@ -3,7 +3,10 @@ import {
 	getSubtleCrypto,
 	textEncoder,
 	escapeAadComponent,
-	DEFAULT_MAX_ALLOWED_ITERATIONS
+	getSafeKeyIdentifier,
+	DEFAULT_MAX_ALLOWED_ITERATIONS,
+	attachSaltDerivationBudget,
+	acquireSaltDerivationSlot
 } from '../cryptoUtils'
 import type {
 	IEncryptedPayload,
@@ -138,6 +141,7 @@ export async function resolveKeyringKey(
 		maxAllowedIterations?: number
 		strict?: boolean
 		allowInsecureKdf?: boolean
+		saltBudget?: Record<string, any>
 	}
 ): Promise<IResolvedKeyringKey> {
 	const resolved: any = typeof keyProv === 'function' ? await keyProv() : keyProv
@@ -188,12 +192,20 @@ export async function resolveKeyringKey(
 		const iterations = rawIter || defaultIterations || 310_000
 		const salt = kdfContext?.salt || saltOverride
 
-		const derived = await CKeyManager.deriveKey(resolved, {
+		const deriveTask = () => CKeyManager.deriveKey(resolved, {
 			kdf,
 			salt,
 			iterations,
 			hash: 'SHA-256'
 		})
+
+		const derived = (kdf === 'pbkdf2' && options?.saltBudget)
+			? await acquireSaltDerivationSlot(
+				options.saltBudget,
+				`${kid}:${getSafeKeyIdentifier(resolved)}:pbkdf2:${iterations}:${salt || ''}`,
+				deriveTask
+			)
+			: await deriveTask()
 
 		return {
 			key: derived.key,
@@ -215,6 +227,10 @@ export function createBatchKeyLookup<TRow>(
 	defaultIterations: number
 ): (kid: string, envelope?: IEncryptedPayload) => Promise<CryptoKey> {
 	const keyCache = new Map<string, CryptoKey>()
+	const saltBudget = attachSaltDerivationBudget(
+		{ strict: options.strict, maxSaltDerivations: options.maxSaltDerivations },
+		options.maxSaltDerivations
+	)
 	return async (kid: string, envelope?: IEncryptedPayload): Promise<CryptoKey> => {
 		const isLegacyUnsalted = Boolean(envelope && !envelope.kdf && !envelope.salt)
 		const saltKey = envelope?.salt || ''
@@ -250,7 +266,8 @@ export function createBatchKeyLookup<TRow>(
 			{
 				maxAllowedIterations: options.maxAllowedIterations,
 				strict: options.strict,
-				allowInsecureKdf: options.allowInsecureKdf
+				allowInsecureKdf: options.allowInsecureKdf,
+				saltBudget
 			}
 		)
 		keyCache.set(cacheKey, resolved.key)

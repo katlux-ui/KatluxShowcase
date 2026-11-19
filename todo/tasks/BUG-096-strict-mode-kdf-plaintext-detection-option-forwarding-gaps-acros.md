@@ -1,12 +1,13 @@
 # [BUG-096] Strict Mode KDF, Plaintext Detection & Option Forwarding Gaps Across Providers, Factory, RequestProvider & DataProvider
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Critical)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`, `packages/katlux-providers/services/RequestProvider/**`, `packages/katlux-providers/services/DataProvider/**`)
 - **Type**: `Bugfix / Security`
 - **Related Tasks**: TASK-079
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -46,10 +47,10 @@ Re-evaluation of the cryptographic core engine after BUG-068 revealed several re
 
 ## 3. Acceptance Criteria
 
-- [ ] Validate KDF requirements against the resolved key material after awaiting `resolveRawKey` so async `TKeyProvider` functions (`() => Promise<CryptoKey | Uint8Array>`), AES-CBC 64-byte raw keys (`Uint8Array(64)`), and `{ encKey, macKey }` keypair objects succeed under `strict: true` without throwing `ERR_INSECURE_KDF`.
-- [ ] Distinguish high-entropy raw/CryptoKey envelopes from legacy unsalted SHA-256 passphrase envelopes (`kdf: 'none'`) so `strict: true` never requires `allowInsecureKdf: true` for raw/CryptoKey encryption, and `strict: true` rejects unsalted `kdf: 'none'` passphrase envelopes unless explicitly permitted.
-- [ ] Forward `allowInsecureKdf`, `unencryptedFields`, `maxAllowedIterations`, `maxSaltDerivations`, and `allowedAlgorithms` across `createEncryptionProvider` (`encryptionFactory.ts`), `buildEncryptionContext` (`DataProvider/encryptionHelpers.ts`), and `buildRequestEncryptionContext` (`requestIdentityHelpers.ts`).
-- [ ] Remove dead `_warmedKey` from `IEncryptionContext`, fix `CWebCryptoEncryptionProvider.warmupKey` to store `getSafeKeyIdentifier(rawKey)` as `_cachedKeyId` (fixing function `TKeyProvider` cache misses), and set `this._cachedKeyId = currentKeyId` in `CWebCryptoAESCBCProvider.warmupKey`.
-- [ ] In `RequestProvider` (`decryptResponsePayloadIfNeeded` in `requestExecutionHelpers.ts`), invoke `cipherProvider.decrypt` (or reject unencrypted payloads) whenever `encOptions.strict === true` even outside `fields` mode so pure plaintext responses like `{ balance: 999999 }` or `[{ balance: 999999 }]` are rejected instead of accepted as authentic.
-- [ ] Update `isPayloadEncrypted` (`requestIdentityHelpers.ts`) and `isDataEncrypted` (`DataProvider/encryptionHelpers.ts`) to scan array elements beyond `data[0]`, and update `AEncryptionProvider.decrypt` and `CNodeCryptoEncryptionProvider.decrypt`/`decryptSync` to reject unencrypted primitives and empty objects `{}` under `strict: true`.
-- [ ] Enforce `attachSaltDerivationBudget` across `decryptValue`, `decryptValueSync`, `decryptField`, and `reencryptBatch` (`createBatchKeyLookup`) so per-call and per-batch distinct `(salt, iterations)` PBKDF2 derivations are bounded everywhere.
+- [x] Validate KDF requirements against the resolved key material after awaiting `resolveRawKey` so async `TKeyProvider` functions (`() => Promise<CryptoKey | Uint8Array>`), AES-CBC 64-byte raw keys (`Uint8Array(64)`), and `{ encKey, macKey }` keypair objects succeed under `strict: true` without throwing `ERR_INSECURE_KDF`.
+- [x] Distinguish high-entropy raw/CryptoKey envelopes from legacy unsalted SHA-256 passphrase envelopes (`kdf: 'none'`) so `strict: true` never requires `allowInsecureKdf: true` for raw/CryptoKey encryption, and `strict: true` rejects unsalted `kdf: 'none'` passphrase envelopes unless explicitly permitted.
+- [x] Forward `allowInsecureKdf`, `unencryptedFields`, `maxAllowedIterations`, `maxSaltDerivations`, and `allowedAlgorithms` across `createEncryptionProvider` (`encryptionFactory.ts`), `buildEncryptionContext` (`DataProvider/encryptionHelpers.ts`), and `buildRequestEncryptionContext` (`requestIdentityHelpers.ts`).
+- [x] Remove dead `_warmedKey` from `IEncryptionContext`, fix `CWebCryptoEncryptionProvider.warmupKey` to store `getSafeKeyIdentifier(rawKey)` as `_cachedKeyId` (fixing function `TKeyProvider` cache misses), and set `this._cachedKeyId = currentKeyId` in `CWebCryptoAESCBCProvider.warmupKey`.
+- [x] In `RequestProvider` (`decryptResponsePayloadIfNeeded` in `requestExecutionHelpers.ts`), invoke `cipherProvider.decrypt` (or reject unencrypted payloads) whenever `encOptions.strict === true` even outside `fields` mode so pure plaintext responses like `{ balance: 999999 }` or `[{ balance: 999999 }]` are rejected instead of accepted as authentic.
+- [x] Update `isPayloadEncrypted` (`requestIdentityHelpers.ts`) and `isDataEncrypted` (`DataProvider/encryptionHelpers.ts`) to scan array elements beyond `data[0]`, and update `AEncryptionProvider.decrypt` and `CNodeCryptoEncryptionProvider.decrypt`/`decryptSync` to reject unencrypted primitives and empty objects `{}` under `strict: true`.
+- [x] Enforce `attachSaltDerivationBudget` across `decryptValue`, `decryptValueSync`, `decryptField`, and `reencryptBatch` (`createBatchKeyLookup`) so per-call and per-batch distinct `(salt, iterations)` PBKDF2 derivations are bounded everywhere.

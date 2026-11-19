@@ -39,6 +39,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	protected keys?: Record<string, TKeyProvider | IKeyPair>
 	protected activeKid?: string
 	protected allowedKids?: string[]
+	protected allowedAlgorithms?: TEncryptionAlgorithm[]
 	protected defaultAllowedAlgorithms: TEncryptionAlgorithm[] = ['AES-GCM']
 	protected allowInsecureKdf?: boolean
 	protected maxAllowedIterations?: number
@@ -50,6 +51,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			keys?: Record<string, TKeyProvider | IKeyPair>
 			activeKid?: string
 			allowedKids?: string[]
+			allowedAlgorithms?: TEncryptionAlgorithm[]
 			hmacKey?: TKeyProvider
 			allowInsecureKdf?: boolean
 			maxAllowedIterations?: number
@@ -73,6 +75,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		if (options?.keys) this.keys = options.keys
 		if (options?.activeKid) this.activeKid = options.activeKid
 		if (options?.allowedKids) this.allowedKids = options.allowedKids
+		if (options?.allowedAlgorithms) this.allowedAlgorithms = options.allowedAlgorithms
 		if (options?.hmacKey) {
 			const activeDataKey = (this.keys && this.activeKid ? this.keys[this.activeKid] : undefined) || this.defaultKey
 			if (activeDataKey && areKeysIdentical(activeDataKey, options.hmacKey)) {
@@ -236,6 +239,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		const activeKey = this._resolveDecryptionKeyForEnvelope(payload, options) || (this as any)._cachedKey
 		return validateEnvelopeMetadata(payload, options, {
 			defaultAllowedAlgorithms: this.defaultAllowedAlgorithms,
+			allowedAlgorithms: this.allowedAlgorithms,
 			keys: this.keys,
 			allowedKids: this.allowedKids,
 			maxAllowedIterations: this.maxAllowedIterations,
@@ -337,7 +341,8 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 
 	async decryptField(envelope: IEncryptedPayload, context?: IFieldEncryptionContext): Promise<any> {
 		if (!this.isEncrypted(envelope)) return envelope
-		return this.decryptValue(envelope, buildSingleFieldContextOptions(context))
+		const boundOptions = attachSaltDerivationBudget(buildSingleFieldContextOptions(context), this.maxSaltDerivations)
+		return this.decryptValue(envelope, boundOptions)
 	}
 
 	async encrypt(data: any, options?: IEncryptionContext): Promise<any> {
@@ -414,6 +419,10 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		rowIndex: number | undefined,
 		localMemo?: Map<string, Promise<any>>
 	): Promise<any> {
+		if (options?.strict && Object.keys(item).length === 0) {
+			const err = new Error(`[${this.constructor.name}] Strict decryption violation: empty object payload is not encrypted under strict mode.`)
+			return this._handleDecryptError(err, item, '', item, rowIndex, options)
+		}
 		const targetKeys = (options?.fields && options.fields.length > 0)
 			? options.fields.filter(f => Object.prototype.hasOwnProperty.call(item, f))
 			: Object.keys(item)
@@ -505,7 +514,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			const localMemo = new Map<string, Promise<any>>()
 
 			const decryptRow = async (item: any, rowIndex?: number) => {
-				if (!item) return item
+				if (item === undefined || item === null) return item
 				if (this.isEncrypted(item)) {
 					const envelopeKey = this._resolveDecryptionKeyForEnvelope(item, options)
 					const envelopeOptions = envelopeKey !== options?.key ? { ...options, key: envelopeKey } : options
@@ -524,6 +533,10 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 				}
 				if (typeof item === 'object' && !ArrayBuffer.isView(item) && !(item instanceof ArrayBuffer)) {
 					return this._decryptRecordFields(item, options, rowIndex, localMemo)
+				}
+				if (options?.strict) {
+					const err = new Error(`[${this.constructor.name}] Strict decryption violation: unencrypted primitive or non-envelope payload cannot be accepted under strict mode.`)
+					return this._handleDecryptError(err, item, '', item, rowIndex, options)
 				}
 				return item
 			}
@@ -546,6 +559,11 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 
 		if (typeof payload === 'object' && !ArrayBuffer.isView(payload) && !(payload instanceof ArrayBuffer)) {
 			return this._decryptRecordFields(payload, options, undefined)
+		}
+
+		if (options?.strict) {
+			const err = new Error(`[${this.constructor.name}] Strict decryption violation: unencrypted primitive or non-envelope payload cannot be accepted under strict mode.`)
+			return this._handleDecryptError(err, payload, '', payload, undefined, options)
 		}
 
 		return payload

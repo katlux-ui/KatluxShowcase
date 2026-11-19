@@ -46,8 +46,6 @@ export interface IEncryptionContext {
 	aadFields?: string[]
 	/** Optional base AAD prefix when aadFields or dynamic aad is enabled */
 	baseAad?: string
-	/** Internal flag indicating that key derivation has already been warmed for this batch */
-	_warmedKey?: any
 	/** Whether to encrypt/decrypt individual values while preserving JSON keys (default: true) */
 	valueEncryption?: boolean
 	// Asymmetric provider overrides (passed through options):

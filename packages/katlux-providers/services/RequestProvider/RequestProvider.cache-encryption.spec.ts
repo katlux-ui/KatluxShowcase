@@ -403,12 +403,18 @@ describe('C3: Cache × Field Encryption at Rest (TASK-025-3)', () => {
 	describe('BUG-052: Request Context AAD Query Mismatch and Strict Decrypt Binding', () => {
 		it('succeeds on initial fetch and subsequent cache hits when bindRequestContextAad and strict are enabled with query parameters', async () => {
 			const cache = CMemoryCache.getInstance()
+			const cipher = new CWebCryptoEncryptionProvider(secretKey)
 			const rawUsers = [
 				{ id: 'u-1', name: 'Alice' },
 				{ id: 'u-2', name: 'Bob' }
 			]
+			const encryptedUsersEnvelope = await cipher.encrypt(rawUsers, {
+				bindRequestContextAad: true,
+				url: '/api/users?page=2&limit=10',
+				method: 'GET'
+			})
 
-			const mockFetch = vi.fn().mockResolvedValue(rawUsers)
+			const mockFetch = vi.fn().mockResolvedValue(encryptedUsersEnvelope)
 			;(globalThis as any).$fetch = mockFetch
 
 			const rp = new RequestProvider(cache, 60_000)
@@ -423,7 +429,7 @@ describe('C3: Cache × Field Encryption at Rest (TASK-025-3)', () => {
 				query: { page: 2, limit: 10 }
 			}
 
-			// 1. Initial fetch: server returns raw data, RequestProvider writes cache envelope using effectiveUrl
+			// 1. Initial fetch: server returns AAD-bound envelope, RequestProvider decrypts and caches it using effectiveUrl
 			const initialResult = await rp.request<any[]>('/api/users', requestOptions)
 			expect(mockFetch).toHaveBeenCalledTimes(1)
 			expect(initialResult).toEqual(rawUsers)
