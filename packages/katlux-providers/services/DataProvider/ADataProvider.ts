@@ -93,12 +93,6 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	}
 	set pageData(val: TRow[]) {
 		this._pageData = Array.isArray(val) ? val : []
-		if (!this._applyingAccumulation) {
-			// A regular (non-loadMore) page assignment ends any accumulation session and
-			// records which query (filter/sort/pageSize) the displayed rows belong to.
-			this._loadedThroughPage = null
-			this._loadedQuerySignature = this._querySignature()
-		}
 		this._pendingChangedKeys.add('pageData')
 		this.notify()
 	}

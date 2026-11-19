@@ -4,6 +4,7 @@ import { CAPIFlatClientDataProvider } from './CAPIFlatClientDataProvider'
 import { CTreeClientDataProvider } from './CTreeClientDataProvider'
 import { CAPITreeClientDataProvider } from './CAPITreeClientDataProvider'
 import { getSSRData } from '../hydration'
+import { EDataFilterOperator } from '../types'
 
 vi.mock('../hydration', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('../hydration')>()
@@ -78,7 +79,7 @@ describe('TASK-089: Active filter & root pagination batch rowCount', () => {
 		})
 		provider.requestProvider.registerRequest = registerRequest as any
 
-		await provider.setFilter({ field: 'active', operator: 'eq', value: true })
+		await provider.setFilter({ field: { active: true }, operator: EDataFilterOperator.Equal, active: true })
 		;(provider as any)._expectedRowCount = 4
 		provider.rowCount = 1
 		provider.loadedBatches.add(1)
@@ -99,12 +100,12 @@ describe('TASK-089: Active filter & root pagination batch rowCount', () => {
 
 		const provider = new CTreeClientDataProvider({
 			batchSize: 2,
-			batchLoad: 'background',
-			treePagination: 'root',
+			batchLoad: 'initially',
+			paginateBy: 'root',
 			onBatchLoaded
 		})
 
-		await provider.setFilter({ field: 'match', operator: 'eq', value: true })
+		await provider.setFilter({ field: { match: true }, operator: EDataFilterOperator.Equal, active: true })
 		await provider.setData(treeRows)
 
 		// Wait for background streaming microtasks
@@ -136,8 +137,8 @@ describe('TASK-089: Active filter & root pagination batch rowCount', () => {
 			apiUrl: '/api/tree',
 			contextKey: 'tree-ssr-key',
 			batchSize: 2,
-			batchLoad: 'background',
-			treePagination: 'root'
+			batchLoad: 'initially',
+			paginateBy: 'root'
 		})
 		provider.requestProvider.registerRequest = registerRequest as any
 

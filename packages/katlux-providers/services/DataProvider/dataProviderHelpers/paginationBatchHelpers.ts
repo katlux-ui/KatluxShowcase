@@ -1,5 +1,5 @@
 import { EDataFilterOperator, type IBatchLoadedEvent, type IBatchProgress, type IDataFilter, type IProviderEncryptionOptions } from '../../types'
-import { isEncryptedPayload } from '../../utils/filterLogic'
+import { extractFilterFieldNames, isEncryptedPayload } from '../../utils/filterLogic'
 import type { INormalizeOptions } from '../../utils/normalization'
 
 /**
@@ -147,11 +147,7 @@ const EXACT_OPERATORS = new Set<string>([
 
 const SUBSTRING_OPERATORS = new Set<string>([
 	EDataFilterOperator.Contains,
-	EDataFilterOperator.NotContains,
-	EDataFilterOperator.StartsWith,
-	EDataFilterOperator.EndsWith,
-	EDataFilterOperator.Like,
-	EDataFilterOperator.NotLike
+	EDataFilterOperator.Like
 ])
 
 /**
@@ -182,8 +178,8 @@ export function hasUnindexedEncryptedFilter<TRow>(
 
 	const inspectNode = (node: IDataFilter | null | undefined): boolean => {
 		if (!node || node.active === false) return false
-		if (node.operator && COMPOUND_OPERATORS.has(node.operator) && Array.isArray(node.value)) {
-			return node.value.some((child) => inspectNode(child))
+		if (node.operator && COMPOUND_OPERATORS.has(node.operator) && Array.isArray(node.field)) {
+			return node.field.some((child) => inspectNode(child))
 		}
 		if (!node.field) return false
 		const checkField = (fieldName: string): boolean => {
@@ -217,14 +213,6 @@ export function hasUnindexedEncryptedFilter<TRow>(
 			return checkField(node.field)
 		}
 		return false
-		if (EXACT_OPERATORS.has(op)) {
-			return false
-		}
-		if (SUBSTRING_OPERATORS.has(op)) {
-			const str = typeof node.value === 'string' ? node.value.trim() : ''
-			return str.length < minSearchLength
-		}
-		return true
 	}
 
 	return inspectNode(filter)
