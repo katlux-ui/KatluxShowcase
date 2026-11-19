@@ -6,6 +6,7 @@
 - **Component / Package**: @katlux/providers (`packages/katlux-providers/**`)
 - **Type**: `bug`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 

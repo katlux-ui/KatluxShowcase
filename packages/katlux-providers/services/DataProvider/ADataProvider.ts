@@ -15,7 +15,42 @@ import { getPlatformApp } from '../hydration'
 // DataProvider abstract class
 export abstract class ADataProvider<TRow = TDataRow> {
 	idKey: string = 'id'
-	locale?: string
+	protected _locale?: string
+	get locale(): string | undefined {
+		if (this._locale !== undefined) return this._locale
+		try {
+			const app = getPlatformApp()
+			const i18nLocale = app?.$i18n?.locale
+			if (typeof i18nLocale === 'string') return i18nLocale
+			if (i18nLocale && typeof i18nLocale === 'object' && typeof i18nLocale.value === 'string') {
+				return i18nLocale.value
+			}
+		} catch {
+			// Ignore platform lookup errors outside app context
+		}
+		return undefined
+	}
+	set locale(val: string | undefined) {
+		if (this._locale === val) return
+		this._locale = val
+		this.onFilterUpdated()
+		this.onSortUpdated()
+	}
+
+	setLocale(locale?: string): void | Promise<void> {
+		if (this._locale === locale) return
+		this.locale = locale
+		this._currentPage = 1
+		this._pendingChangedKeys.add('currentPage')
+		const res = this.loadPageData()
+		if (res instanceof Promise) {
+			return res.then(() => {
+				this.notify()
+			})
+		}
+		this.notify()
+		return res
+	}
 	protected _pageData: TRow[] = []
 	get pageData(): TRow[] {
 		return this._pageData
@@ -245,6 +280,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		// Auto-bind public methods so destructuring never loses 'this'
 		this.setFilter = this.setFilter.bind(this)
 		this.setSortList = this.setSortList.bind(this)
+		this.setLocale = this.setLocale.bind(this)
 		this.setCurrentPage = this.setCurrentPage.bind(this)
 		this.setPageSize = this.setPageSize.bind(this)
 		this.loadPageData = this.loadPageData.bind(this)
