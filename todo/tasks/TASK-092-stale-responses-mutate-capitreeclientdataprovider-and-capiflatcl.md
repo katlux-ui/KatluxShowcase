@@ -6,6 +6,7 @@
 - **Component / Package**: @katlux/providers (packages/katlux-providers/services/DataProvider/CAPIFlatClientDataProvider.ts, CAPITreeClientDataProvider.ts)
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
