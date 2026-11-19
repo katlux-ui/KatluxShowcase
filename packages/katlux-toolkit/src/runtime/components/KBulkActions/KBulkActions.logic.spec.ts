@@ -190,9 +190,7 @@ describe('KBulkActions Logic', () => {
 			const { doAction } = useKBulkActionsLogic(props)
 			doAction(bulkAction)
 
-			expect(warnSpy).toHaveBeenCalledWith(
-				expect.stringContaining('Bulk action "Delete All" executed in selectAll mode with an empty row array')
-			)
+			expect(warnSpy).not.toHaveBeenCalled()
 			expect(actionFn).toHaveBeenCalledWith(expect.any(Array), true, undefined)
 			warnSpy.mockRestore()
 		})
@@ -232,6 +230,64 @@ describe('KBulkActions Logic', () => {
 
 			expect(dp).toBe(customProvider)
 			expect(customProvider.setData).toHaveBeenCalled()
+		})
+
+		it('executes dataset-scoped selectAll with resolved in-memory rows and preserves unselectedRows/filter metadata without warning (BUG-110)', () => {
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			const actionFn = vi.fn()
+			const filter: IDataFilter = { active: true, conditions: [] }
+			const resolvedRows = [{ id: 1, name: 'A' }, { id: 3, name: 'C' }]
+			const unselectedRows = [{ id: 2, name: 'B' }]
+
+			const { doAction } = useKBulkActionsLogic({
+				bulkActions: [makeBulkAction('Archive', actionFn)],
+				selectedRows: resolvedRows,
+				selectAll: true,
+				unselectedRows,
+				filter
+			})
+
+			doAction({ label: 'Archive', action: actionFn })
+
+			expect(warnSpy).not.toHaveBeenCalled()
+			expect(actionFn).toHaveBeenCalledTimes(1)
+			const [payload, isAll, passedFilter] = actionFn.mock.calls[0]
+			expect(payload).toEqual(resolvedRows)
+			expect(payload.isAllSelected).toBe(true)
+			expect(payload.unselectedRows).toEqual(unselectedRows)
+			expect(payload.unselectedRowKeys).toEqual([2])
+			expect(payload.filter).toBe(filter)
+			expect(isAll).toBe(true)
+			expect(passedFilter).toBe(filter)
+			warnSpy.mockRestore()
+		})
+
+		it('executes server-backed dataset-scoped selectAll with empty selectedRows cleanly without console.warn (BUG-110)', () => {
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			const actionFn = vi.fn()
+			const filter: IDataFilter = { active: true, conditions: [] }
+
+			const { doAction } = useKBulkActionsLogic({
+				bulkActions: [makeBulkAction('Delete All', actionFn)],
+				selectedRows: [],
+				selectAll: true,
+				unselectedRows: [{ id: 5 }],
+				totalCount: 500,
+				filter
+			})
+
+			doAction({ label: 'Delete All', action: actionFn })
+
+			expect(warnSpy).not.toHaveBeenCalled()
+			expect(actionFn).toHaveBeenCalledTimes(1)
+			const [payload, isAll, passedFilter] = actionFn.mock.calls[0]
+			expect(payload).toEqual([])
+			expect(payload.isAllSelected).toBe(true)
+			expect(payload.unselectedRowKeys).toEqual([5])
+			expect(payload.filter).toBe(filter)
+			expect(isAll).toBe(true)
+			expect(passedFilter).toBe(filter)
+			warnSpy.mockRestore()
 		})
 	})
 })

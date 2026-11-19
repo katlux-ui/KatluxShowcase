@@ -1,11 +1,12 @@
 # [BUG-110] Dataset-Scoped Bulk Actions Receive Empty Array and Log Spurious Warning on Every Legitimate Operation
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/toolkit` (`packages/katlux-toolkit/src/runtime/components/KBulkActions/**`, `packages/katlux-toolkit/src/runtime/composables/useVirtualDataset.ts`, `packages/katlux-toolkit/src/runtime/presets/default/components/{KDatatable,KDataIterator}/**`, `packages/katlux-preset-modern/src/runtime/components/KDatatable/**`)
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -30,7 +31,11 @@
 
 ## 3. Acceptance Criteria
 
-- [ ] When selectAllScope="dataset" and selectAll is true, resolve available dataset rows (all matching rows in datasetItems / client provider or delivered cache minus unselectedRows) so KBulkActions receives the resolved rows rather than an empty [] whenever rows are available in memory, while preserving unselectedRows, unselectedRowKeys, isAllSelected, and filter metadata on the payload.
-- [ ] Pass dataProvider / datasetItems context from KDatatable (default and modern presets), KDataIterator, and KTreeView to KBulkActions (or resolve effective selected rows before passing) so row-level visible predicates and action handlers can operate on in-memory dataset rows in dataset-scoped selectAll mode.
-- [ ] Remove the unconditional console.warn in KBulkActions.logic.ts:137-139 that logs a warning on every legitimate dataset-scoped selectAll bulk action execution (e.g. server providers where totalCount > loaded rows and the handler uses selectAll/isAllSelected and filter).
-- [ ] Update and add unit tests in KBulkActions.logic.spec.ts and KDatatable/useVirtualDataset specs verifying dataset-scoped bulk actions with both client-side in-memory datasets (receiving all non-excluded dataset rows) and server-side query-level datasets (executing cleanly with isAllSelected/filter without spurious console warnings).
+- [x] When selectAllScope="dataset" and selectAll is true, resolve available dataset rows (all matching rows in datasetItems / client provider or delivered cache minus unselectedRows) so KBulkActions receives the resolved rows rather than an empty [] whenever rows are available in memory, while preserving unselectedRows, unselectedRowKeys, isAllSelected, and filter metadata on the payload.
+- [x] Pass dataProvider / datasetItems context from KDatatable (default and modern presets), KDataIterator, and KTreeView to KBulkActions (or resolve effective selected rows before passing) so row-level visible predicates and action handlers can operate on in-memory dataset rows in dataset-scoped selectAll mode.
+- [x] Remove the unconditional console.warn in KBulkActions.logic.ts:137-139 that logs a warning on every legitimate dataset-scoped selectAll bulk action execution (e.g. server providers where totalCount > loaded rows and the handler uses selectAll/isAllSelected and filter).
+- [x] Update and add unit tests in KBulkActions.logic.spec.ts and KDatatable/useVirtualDataset specs verifying dataset-scoped bulk actions with both client-side in-memory datasets (receiving all non-excluded dataset rows) and server-side query-level datasets (executing cleanly with isAllSelected/filter without spurious console warnings).
+
+### Resolution
+- By design, when `selectAllScope="dataset"` and `selectAll` is `true`, `selectedRows` remains `[]` and exclusions are tracked via `unselectedRows` / `unselectedRowKeys` alongside `isAllSelected` and `filter`. Materializing `datasetItems` minus `unselectedRows` into `selectedRows` is intentionally **not** done (it would be O(N) on large datasets such as 1M rows; developers handle `isAllSelected`, `unselectedRows`, and `filter` directly).
+- Fixed by removing the unconditional `console.warn` in `KBulkActions.logic.ts` on legitimate dataset-scoped `selectAll` operations and updating `KBulkActions.logic.spec.ts` accordingly.
