@@ -91,7 +91,13 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 			allowUnboundAadFallback: options.allowUnboundAadFallback,
 			maxAllowedIterations: options.maxAllowedIterations,
 			maxSaltDerivations: options.maxSaltDerivations,
-			hmacKey: options.hmacKey
+			hmacKey: options.hmacKey,
+			pinningStore: options.pinningStore,
+			pinEntityId: options.pinEntityId,
+			pinningOptions: options.pinningOptions,
+			senderSigningPrivateKey: options.senderSigningPrivateKey,
+			senderVerifyPublicKey: options.senderVerifyPublicKey,
+			requireSenderSignature: options.requireSenderSignature
 		})
 	}
 
@@ -116,7 +122,13 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 			allowUnboundAadFallback: options.allowUnboundAadFallback,
 			maxAllowedIterations: options.maxAllowedIterations,
 			maxSaltDerivations: options.maxSaltDerivations,
-			hmacKey: options.hmacKey
+			hmacKey: options.hmacKey,
+			pinningStore: options.pinningStore,
+			pinEntityId: options.pinEntityId,
+			pinningOptions: options.pinningOptions,
+			senderSigningPrivateKey: options.senderSigningPrivateKey,
+			senderVerifyPublicKey: options.senderVerifyPublicKey,
+			requireSenderSignature: options.requireSenderSignature
 		})
 	}
 

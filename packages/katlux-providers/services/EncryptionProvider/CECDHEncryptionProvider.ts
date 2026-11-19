@@ -7,7 +7,14 @@ import type {
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
 import { getSubtleCrypto, resolveInfoBytes, textEncoder, textDecoder, safeSetProperty } from './cryptoUtils'
-import { clonePreservingProto, resolveDecryptionAadOrThrow } from './encryptionHelpers'
+import {
+	clonePreservingProto,
+	resolveDecryptionAadOrThrow,
+	verifyPinnedRecipientKey,
+	signAsymmetricEnvelope,
+	verifyAsymmetricEnvelopeSignature,
+	type IAsymmetricSecurityDefaults
+} from './encryptionHelpers'
 
 export type TECDHCurve = 'P-256' | 'P-384' | 'P-521'
 
@@ -74,7 +81,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 	}
 
 	constructor(
-		recipientPublicKeyOrPair?: CryptoKey | IKeyPair | { recipientPublicKey?: CryptoKey; publicKey?: CryptoKey; recipientPrivateKey?: CryptoKey; privateKey?: CryptoKey; curve?: TECDHCurve; kid?: string; keyId?: string; allowedKids?: string[]; allowedAlgorithms?: any[]; activeKid?: string; keys?: Record<string, any>; allowInsecureKdf?: boolean; allowUnboundAadFallback?: boolean; maxAllowedIterations?: number; maxSaltDerivations?: number; hmacKey?: TKeyProvider },
+		recipientPublicKeyOrPair?: CryptoKey | IKeyPair | ({ recipientPublicKey?: CryptoKey; publicKey?: CryptoKey; recipientPrivateKey?: CryptoKey; privateKey?: CryptoKey; curve?: TECDHCurve; kid?: string; keyId?: string; allowedKids?: string[]; allowedAlgorithms?: any[]; activeKid?: string; keys?: Record<string, any>; allowInsecureKdf?: boolean; allowUnboundAadFallback?: boolean; maxAllowedIterations?: number; maxSaltDerivations?: number; hmacKey?: TKeyProvider } & IAsymmetricSecurityDefaults),
 		recipientPrivateKey?: CryptoKey,
 		curve: TECDHCurve = 'P-256'
 	) {
@@ -188,11 +195,12 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 		const explicitKid = options?.kid || options?.keyId || options?.activeKid
 		const targetKid = explicitKid || this.activeKid || this._configuredKid
 
-		const finalize = (pub: CryptoKey, kid?: string) => {
+		const finalize = async (pub: CryptoKey, kid?: string) => {
 			const curve = (options?.curve as TECDHCurve) || ((pub.algorithm as any)?.namedCurve as TECDHCurve) || this.curve
 			if (!CURVE_BIT_LENGTH[curve]) {
 				throw new Error(`[CECDHEncryptionProvider] Unsupported curve: '${curve}'. Supported curves are P-256, P-384, P-521.`)
 			}
+			await verifyPinnedRecipientKey(pub, kid, options, this._getAsymmetricSecurityDefaults())
 			return { publicKey: pub, kid, curve }
 		}
 
@@ -350,7 +358,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 		// 5. Export ephemeral public key
 		const epkJwk = await subtle.exportKey('jwk', ephemeralPair.publicKey)
 
-		return {
+		const envelope: IEncryptedPayload = {
 			__encrypted: true,
 			ciphertext: CKeyManager.toBase64(ciphertextBuffer),
 			iv: CKeyManager.toBase64(iv),
@@ -360,6 +368,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 			...(kid ? { kid } : {}),
 			...(hasAad ? { aad: true } : {})
 		}
+		return signAsymmetricEnvelope(envelope, options, this._getAsymmetricSecurityDefaults())
 	}
 
 	/**
@@ -448,7 +457,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 				textEncoder.encode(jsonString)
 			)
 
-			safeSetProperty(result, field, {
+			const fieldEnvelope: IEncryptedPayload = {
 				__encrypted: true,
 				ciphertext: CKeyManager.toBase64(ciphertextBuffer),
 				iv: CKeyManager.toBase64(iv),
@@ -457,7 +466,8 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 				alg,
 				...(kid ? { kid } : {}),
 				...(hasAad ? { aad: true } : {})
-			})
+			}
+			safeSetProperty(result, field, await signAsymmetricEnvelope(fieldEnvelope, options, this._getAsymmetricSecurityDefaults()))
 		}
 		return result
 	}
@@ -609,6 +619,8 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 		const metaErr = this._validateEnvelopeMetadata(payload, options)
 		if (metaErr) throw metaErr
 
+		await verifyAsymmetricEnvelopeSignature('CECDHEncryptionProvider', payload, options, this._getAsymmetricSecurityDefaults())
+
 		const dataKey = await this.deriveDecryptionKey(payload, options)
 		return await this.decryptCiphertextWithKey(payload, dataKey, options)
 	}
@@ -704,6 +716,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 					}
 
 					try {
+						await verifyAsymmetricEnvelopeSignature('CECDHEncryptionProvider', fieldPayload, fieldOptions, this._getAsymmetricSecurityDefaults())
 						const epk = fieldPayload.epk
 						const cacheKey = `${fieldPayload.kid || ''}:${epk?.crv || ''}:${epk?.x || ''}:${epk?.y || ''}:${fieldPayload.salt || ''}`
 						let dataKey = keyCache.get(cacheKey)

@@ -3,9 +3,12 @@ import type {
 	IEncryptionContext,
 	IFieldEncryptionContext,
 	IKeyPair,
+	IKeyPinningStore,
+	IVerifyAndPinOptions,
 	TKeyProvider,
 	TEncryptionAlgorithm
 } from './types'
+import { CKeyManager } from './CKeyManager'
 import {
 	textEncoder,
 	textDecoder,
@@ -404,6 +407,96 @@ export function buildLegacyRequestContextOptions(
 		...boundOptions,
 		bindRequestContextAad: false,
 		aad: baseStr.replace(`|field:${escapedFieldKey}`, `${legacyReqPart}|field:${escapedFieldKey}`)
+	}
+}
+
+export interface IAsymmetricSecurityDefaults {
+	pinningStore?: IKeyPinningStore
+	pinEntityId?: string
+	pinningOptions?: Partial<Omit<IVerifyAndPinOptions, 'store'>> & { store?: IKeyPinningStore }
+	senderSigningPrivateKey?: CryptoKey
+	senderVerifyPublicKey?: CryptoKey
+	requireSenderSignature?: boolean
+}
+
+function buildSignableEnvelope(payload: IEncryptedPayload): Record<string, any> {
+	const signable: Record<string, any> = {
+		__encrypted: payload.__encrypted,
+		ciphertext: payload.ciphertext,
+		alg: payload.alg
+	}
+	const optionalKeys: (keyof IEncryptedPayload)[] = [
+		'iv', 'salt', 'kdf', 'iter', 'tag', 'wrappedKey', 'sharedKey', 'epk', 'kid', 'aad'
+	]
+	for (const k of optionalKeys) {
+		if (payload[k] !== undefined) {
+			signable[k] = payload[k]
+		}
+	}
+	return signable
+}
+
+/** Executes TOFU key pinning verification via CKeyManager.verifyAndPinKey when a pinningStore is configured. */
+export async function verifyPinnedRecipientKey(
+	publicKey: CryptoKey,
+	kid: string | undefined,
+	options?: IEncryptionContext,
+	defaults?: IAsymmetricSecurityDefaults
+): Promise<void> {
+	const store = options?.pinningStore ?? options?.pinningOptions?.store ?? defaults?.pinningStore ?? defaults?.pinningOptions?.store
+	if (!store) return
+
+	const entityId = options?.pinEntityId || defaults?.pinEntityId || kid || 'default'
+	const mergedPinningOpts = {
+		...defaults?.pinningOptions,
+		...options?.pinningOptions
+	}
+	await CKeyManager.verifyAndPinKey(entityId, publicKey, {
+		...mergedPinningOpts,
+		store,
+		trustedAuthorities: mergedPinningOpts.trustedAuthorities ?? []
+	})
+}
+
+/** Signs an outbound RSA/ECDH envelope with ECDSA when senderSigningPrivateKey is configured. */
+export async function signAsymmetricEnvelope(
+	envelope: IEncryptedPayload,
+	options?: IEncryptionContext,
+	defaults?: IAsymmetricSecurityDefaults
+): Promise<IEncryptedPayload> {
+	const signingKey = options?.senderSigningPrivateKey ?? defaults?.senderSigningPrivateKey
+	if (!signingKey) return envelope
+
+	const signature = await CKeyManager.sign(buildSignableEnvelope(envelope), signingKey)
+	return { ...envelope, signature }
+}
+
+/** Verifies an inbound RSA/ECDH envelope's optional or required ECDSA sender signature. */
+export async function verifyAsymmetricEnvelopeSignature(
+	providerLabel: string,
+	payload: IEncryptedPayload,
+	options?: IEncryptionContext,
+	defaults?: IAsymmetricSecurityDefaults
+): Promise<void> {
+	const verifyKey = options?.senderVerifyPublicKey ?? defaults?.senderVerifyPublicKey
+	const requireSig = options?.requireSenderSignature ?? defaults?.requireSenderSignature ?? false
+
+	if (requireSig && !payload.signature) {
+		throw new Error(`[${providerLabel}] ERR_SENDER_SIGNATURE_MISSING: Envelope is missing required sender signature.`)
+	}
+
+	if (!payload.signature) return
+
+	if (!verifyKey) {
+		if (requireSig) {
+			throw new Error(`[${providerLabel}] ERR_SENDER_SIGNATURE_KEY_MISSING: senderVerifyPublicKey is required to verify envelope signature.`)
+		}
+		return
+	}
+
+	const valid = await CKeyManager.verify(buildSignableEnvelope(payload), payload.signature, verifyKey)
+	if (!valid) {
+		throw new Error(`[${providerLabel}] ERR_SENDER_SIGNATURE_INVALID: Envelope sender signature verification failed.`)
 	}
 }
 

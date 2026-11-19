@@ -415,7 +415,13 @@ export function buildRequestEncryptionContext(
 		kdfIterations: encOptions.kdfIterations,
 		kdfHash: encOptions.kdfHash,
 		kdfSalt: encOptions.kdfSalt,
-		info: encOptions.info
+		info: encOptions.info,
+		pinningStore: encOptions.pinningStore,
+		pinEntityId: encOptions.pinEntityId,
+		pinningOptions: encOptions.pinningOptions,
+		senderSigningPrivateKey: encOptions.senderSigningPrivateKey,
+		senderVerifyPublicKey: encOptions.senderVerifyPublicKey,
+		requireSenderSignature: encOptions.requireSenderSignature
 	}
 }
 

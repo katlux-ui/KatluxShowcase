@@ -1,5 +1,5 @@
 import type { IEncryptedPayload, TKeyProvider, IDecryptErrorInfo } from './envelope'
-import type { IKeyPair } from './keyring'
+import type { IKeyPair, IKeyPinningStore, IVerifyAndPinOptions } from './keyring'
 import type { TRangeBucketConfig } from './search'
 import type { TEncryptionAlgorithm, TKdfStrategy, TKdfHash } from './algorithms'
 
@@ -68,6 +68,18 @@ export interface IEncryptionContext {
 	maxSaltDerivations?: number
 	/** Explicitly allows legacy fallback decryption without AAD when an envelope omits AAD or sets `aad: false` in non-strict mode. Defaults to false. */
 	allowUnboundAadFallback?: boolean
+	/** Optional key-pinning store for Trust On First Use (TOFU) public key verification in asymmetric providers */
+	pinningStore?: IKeyPinningStore
+	/** Entity / peer identifier used when pinning or verifying recipient public keys (defaults to resolved kid/keyId if omitted) */
+	pinEntityId?: string
+	/** Additional options forwarded to CKeyManager.verifyAndPinKey (trustedAuthorities, fetchAttestation, onPinChange, clockSkewMs, etc.) */
+	pinningOptions?: Partial<Omit<IVerifyAndPinOptions, 'store'>> & { store?: IKeyPinningStore }
+	/** Optional ECDSA private key used to sign outbound RSA/ECDH envelopes */
+	senderSigningPrivateKey?: CryptoKey
+	/** Optional ECDSA public key used to verify inbound RSA/ECDH envelope signatures */
+	senderVerifyPublicKey?: CryptoKey
+	/** When true, RSA/ECDH decryption rejects envelopes without a valid sender signature */
+	requireSenderSignature?: boolean
 }
 
 /**
@@ -262,4 +274,16 @@ export interface IProviderEncryptionOptions {
 	maxSaltDerivations?: number
 	/** Explicitly allows legacy fallback decryption without AAD when an envelope omits AAD or sets `aad: false` in non-strict mode. Defaults to false. */
 	allowUnboundAadFallback?: boolean
+	/** Optional key-pinning store for Trust On First Use (TOFU) public key verification in asymmetric providers */
+	pinningStore?: IKeyPinningStore
+	/** Entity / peer identifier used when pinning or verifying recipient public keys (defaults to resolved kid/keyId if omitted) */
+	pinEntityId?: string
+	/** Additional options forwarded to CKeyManager.verifyAndPinKey (trustedAuthorities, fetchAttestation, onPinChange, clockSkewMs, etc.) */
+	pinningOptions?: Partial<Omit<IVerifyAndPinOptions, 'store'>> & { store?: IKeyPinningStore }
+	/** Optional ECDSA private key used to sign outbound RSA/ECDH envelopes */
+	senderSigningPrivateKey?: CryptoKey
+	/** Optional ECDSA public key used to verify inbound RSA/ECDH envelope signatures */
+	senderVerifyPublicKey?: CryptoKey
+	/** When true, RSA/ECDH decryption rejects envelopes without a valid sender signature */
+	requireSenderSignature?: boolean
 }

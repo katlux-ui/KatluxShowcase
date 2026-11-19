@@ -4,6 +4,8 @@ import type {
 	IEncryptionContext,
 	IFieldEncryptionContext,
 	IKeyPair,
+	IKeyPinningStore,
+	IVerifyAndPinOptions,
 	TKeyProvider,
 	TRawKey,
 	IBlindIndexOptions,
@@ -25,7 +27,8 @@ import {
 	isRawKeyOrCryptoKey,
 	normalizeUrl as normalizeAadUrl,
 	resolveEffectiveAad,
-	validateEnvelopeMetadata
+	validateEnvelopeMetadata,
+	type IAsymmetricSecurityDefaults
 } from './encryptionHelpers'
 
 /**
@@ -45,6 +48,12 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	protected allowUnboundAadFallback?: boolean
 	protected maxAllowedIterations?: number
 	protected maxSaltDerivations?: number
+	protected pinningStore?: IKeyPinningStore
+	protected pinEntityId?: string
+	protected pinningOptions?: Partial<Omit<IVerifyAndPinOptions, 'store'>> & { store?: IKeyPinningStore }
+	protected senderSigningPrivateKey?: CryptoKey
+	protected senderVerifyPublicKey?: CryptoKey
+	protected requireSenderSignature?: boolean
 
 	constructor(
 		key?: TKeyProvider | IKeyPair | any,
@@ -89,6 +98,23 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		if (options?.allowUnboundAadFallback !== undefined) this.allowUnboundAadFallback = options.allowUnboundAadFallback
 		if (options?.maxAllowedIterations !== undefined) this.maxAllowedIterations = options.maxAllowedIterations
 		if (options?.maxSaltDerivations !== undefined) this.maxSaltDerivations = options.maxSaltDerivations
+		if (options?.pinningStore !== undefined) this.pinningStore = options.pinningStore
+		if (options?.pinEntityId !== undefined) this.pinEntityId = options.pinEntityId
+		if (options?.pinningOptions !== undefined) this.pinningOptions = options.pinningOptions
+		if (options?.senderSigningPrivateKey !== undefined) this.senderSigningPrivateKey = options.senderSigningPrivateKey
+		if (options?.senderVerifyPublicKey !== undefined) this.senderVerifyPublicKey = options.senderVerifyPublicKey
+		if (options?.requireSenderSignature !== undefined) this.requireSenderSignature = options.requireSenderSignature
+	}
+
+	protected _getAsymmetricSecurityDefaults(): IAsymmetricSecurityDefaults {
+		return {
+			pinningStore: this.pinningStore,
+			pinEntityId: this.pinEntityId,
+			pinningOptions: this.pinningOptions,
+			senderSigningPrivateKey: this.senderSigningPrivateKey,
+			senderVerifyPublicKey: this.senderVerifyPublicKey,
+			requireSenderSignature: this.requireSenderSignature
+		}
 	}
 
 	setDefaultKey(key: TKeyProvider | IKeyPair): void {

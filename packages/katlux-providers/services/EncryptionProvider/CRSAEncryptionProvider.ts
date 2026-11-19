@@ -7,7 +7,14 @@ import type {
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
 import { getSubtleCrypto, textEncoder, textDecoder, safeSetProperty, getSafeKeyIdentifier } from './cryptoUtils'
-import { clonePreservingProto, resolveDecryptionAadOrThrow } from './encryptionHelpers'
+import {
+	clonePreservingProto,
+	resolveDecryptionAadOrThrow,
+	verifyPinnedRecipientKey,
+	signAsymmetricEnvelope,
+	verifyAsymmetricEnvelopeSignature,
+	type IAsymmetricSecurityDefaults
+} from './encryptionHelpers'
 
 /**
  * Asymmetric / Hybrid encryption provider combining RSA-OAEP (2048/4096-bit) with AES-GCM-256.
@@ -64,7 +71,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 	}
 
 	constructor(
-		publicKeyOrPair?: CryptoKey | IKeyPair | { publicKey?: CryptoKey; privateKey?: CryptoKey; recipientPublicKey?: CryptoKey; recipientPrivateKey?: CryptoKey; kid?: string; keyId?: string; allowedKids?: string[]; allowedAlgorithms?: any[]; activeKid?: string; keys?: Record<string, any>; allowInsecureKdf?: boolean; allowUnboundAadFallback?: boolean; maxAllowedIterations?: number; maxSaltDerivations?: number; hmacKey?: TKeyProvider },
+		publicKeyOrPair?: CryptoKey | IKeyPair | ({ publicKey?: CryptoKey; privateKey?: CryptoKey; recipientPublicKey?: CryptoKey; recipientPrivateKey?: CryptoKey; kid?: string; keyId?: string; allowedKids?: string[]; allowedAlgorithms?: any[]; activeKid?: string; keys?: Record<string, any>; allowInsecureKdf?: boolean; allowUnboundAadFallback?: boolean; maxAllowedIterations?: number; maxSaltDerivations?: number; hmacKey?: TKeyProvider } & IAsymmetricSecurityDefaults),
 		privateKey?: CryptoKey
 	) {
 		const isOptsObj = Boolean(publicKeyOrPair && typeof publicKeyOrPair === 'object' && !('algorithm' in publicKeyOrPair))
@@ -168,8 +175,13 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		const explicitKid = options?.kid || options?.keyId || options?.activeKid
 		const targetKid = explicitKid || this.activeKid || this._configuredKid
 
+		const finalize = async (publicKey: CryptoKey, kid?: string): Promise<{ publicKey: CryptoKey; kid?: string }> => {
+			await verifyPinnedRecipientKey(publicKey, kid, options, this._getAsymmetricSecurityDefaults())
+			return { publicKey, kid }
+		}
+
 		if (explicitPub) {
-			return { publicKey: explicitPub, kid: targetKid }
+			return finalize(explicitPub, targetKid)
 		}
 
 		let candidate: any = options?.key
@@ -199,12 +211,12 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 				if (pub.type !== 'public' || (pub.algorithm && pub.algorithm.name !== 'RSA-OAEP')) {
 					throw new Error(`[CRSAEncryptionProvider] Invalid public key: expected a 'public' RSA-OAEP CryptoKey.`)
 				}
-				return { publicKey: pub, kid: resolvedKid }
+				return finalize(pub, resolvedKid)
 			}
 		}
 
 		if (this.publicKey) {
-			return { publicKey: this.publicKey, kid: resolvedKid }
+			return finalize(this.publicKey, resolvedKid)
 		}
 
 		throw new Error('[CRSAEncryptionProvider] No RSA public key provided for encryption.')
@@ -367,7 +379,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		}
 
 		const modulusLength = (pubKey.algorithm as RsaHashedKeyAlgorithm)?.modulusLength || 4096
-		return {
+		const envelope: IEncryptedPayload = {
 			__encrypted: true,
 			ciphertext: CKeyManager.toBase64(ciphertextBuffer),
 			iv: CKeyManager.toBase64(iv),
@@ -376,6 +388,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 			...(kid ? { kid } : {}),
 			...(hasAad ? { aad: true } : {})
 		}
+		return signAsymmetricEnvelope(envelope, options, this._getAsymmetricSecurityDefaults())
 	}
 
 	/**
@@ -384,6 +397,8 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
 		const metaErr = this._validateEnvelopeMetadata(payload, options)
 		if (metaErr) throw metaErr
+
+		await verifyAsymmetricEnvelopeSignature('CRSAEncryptionProvider', payload, options, this._getAsymmetricSecurityDefaults())
 
 		const privKey = await this._resolvePrivateKeyForDecrypt(payload, options)
 
@@ -496,7 +511,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 					dataKey,
 					textEncoder.encode(jsonString)
 				)
-				const fieldPayload: Record<string, any> = {
+				const fieldPayload: IEncryptedPayload = {
 					__encrypted: true,
 					ciphertext: CKeyManager.toBase64(ciphertextBuffer),
 					iv: CKeyManager.toBase64(iv),
@@ -506,7 +521,8 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 					...(kid ? { kid } : {}),
 					...(hasAad ? { aad: true } : {})
 				}
-				safeSetProperty(result, field, fieldPayload)
+				const signedFieldPayload = await signAsymmetricEnvelope(fieldPayload, options, this._getAsymmetricSecurityDefaults())
+				safeSetProperty(result, field, signedFieldPayload)
 			}
 
 			return result
@@ -604,6 +620,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 					}
 
 					try {
+						await verifyAsymmetricEnvelopeSignature('CRSAEncryptionProvider', fieldPayload, fieldOptions, this._getAsymmetricSecurityDefaults())
 						if (fieldPayload.alg && !fieldPayload.alg.startsWith('RSA-OAEP')) {
 							throw new Error(`[CRSAEncryptionProvider] Unsupported or mismatched algorithm: expected 'RSA-OAEP', got '${fieldPayload.alg}'`)
 						}

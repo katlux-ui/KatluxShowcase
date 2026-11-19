@@ -16,6 +16,8 @@ export interface IEncryptedPayload {
 	kid?: string
 	/** True if AEAD additionalData was bound during encryption */
 	aad?: boolean
+	/** Optional Base64-encoded ECDSA sender signature over the canonical envelope */
+	signature?: string
 }
 
 export type TRawKey = string | CryptoKey | Uint8Array | ArrayBuffer

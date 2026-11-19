@@ -91,7 +91,13 @@ export function buildEncryptionContext(encryption?: IProviderEncryptionOptions, 
 		kdfIterations: encryption?.kdfIterations,
 		kdfHash: encryption?.kdfHash,
 		kdfSalt: encryption?.kdfSalt,
-		info: encryption?.info
+		info: encryption?.info,
+		pinningStore: encryption?.pinningStore,
+		pinEntityId: encryption?.pinEntityId,
+		pinningOptions: encryption?.pinningOptions,
+		senderSigningPrivateKey: encryption?.senderSigningPrivateKey,
+		senderVerifyPublicKey: encryption?.senderVerifyPublicKey,
+		requireSenderSignature: encryption?.requireSenderSignature
 	}
 }
 
