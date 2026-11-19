@@ -384,8 +384,8 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		}
 		this.loadedBatches.add(1)
 
-		emitBatchLoaded(this.onBatchLoaded, { pageNumber: 1, rows: batch1Rows, totalLoaded: this.allData.length, rowCount: this.rowCount })
 		const totalExpected = this._expectedRowCount ?? this.rowCount
+		emitBatchLoaded(this.onBatchLoaded, { pageNumber: 1, rows: batch1Rows, totalLoaded: this.allData.length, rowCount: totalExpected })
 		if (this.allData.length >= totalExpected || batch1Rows.length < batchSize || this.batchLoad === 'onDemand') {
 			this.isBatchLoading = false
 			this.batchProgress = computeBatchProgress(this.allData.length, totalExpected)

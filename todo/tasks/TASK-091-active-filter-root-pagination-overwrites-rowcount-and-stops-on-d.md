@@ -1,11 +1,12 @@
 # [TASK-091] Active filter / root pagination overwrites rowCount and stops on-demand/tree batch loading
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers (packages/katlux-providers/services/DataProvider/CFlatClientDataProvider.ts, CAPIFlatClientDataProvider.ts, CTreeClientDataProvider.ts, CAPITreeClientDataProvider.ts)
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -28,7 +29,7 @@ Active filter or root pagination overwrites `rowCount` and stops on-demand batch
 
 ## 3. Acceptance Criteria
 
-- [ ] Use `this._expectedRowCount ?? this.rowCount` in `CFlatClientDataProvider.loadBatch()` and `ensureRangeLoaded()` (`L604-605, 611`) instead of `this.rowCount`.
-- [ ] Emit `this._expectedRowCount ?? this.rowCount` in `CAPIFlatClientDataProvider.loadBatch()` (`L710`) `onBatchLoaded` event.
-- [ ] Assign `this._expectedRowCount` in `CTreeClientDataProvider._setDataBatchedTree` (`L191`) and `CAPITreeClientDataProvider._tryHydrateTreeFromSsr` (`L168-175`).
-- [ ] Check `this.allData.length < (this._expectedRowCount ?? this.rowCount)` in `CAPITreeClientDataProvider._fetchBatchedTree` (`L255`) so root-node or filtered `rowCount` does not stop background streaming.
+- [x] Use `this._expectedRowCount ?? this.rowCount` in `CFlatClientDataProvider.loadBatch()` and `ensureRangeLoaded()` (`L604-605, 611`) instead of `this.rowCount`.
+- [x] Emit `this._expectedRowCount ?? this.rowCount` in `CAPIFlatClientDataProvider.loadBatch()` (`L710`) `onBatchLoaded` event.
+- [x] Assign `this._expectedRowCount` in `CTreeClientDataProvider._setDataBatchedTree` (`L191`) and `CAPITreeClientDataProvider._tryHydrateTreeFromSsr` (`L168-175`).
+- [x] Check `this.allData.length < (this._expectedRowCount ?? this.rowCount)` in `CAPITreeClientDataProvider._fetchBatchedTree` (`L255`) so root-node or filtered `rowCount` does not stop background streaming.

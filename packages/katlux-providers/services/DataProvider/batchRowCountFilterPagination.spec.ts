@@ -70,13 +70,15 @@ describe('TASK-089: Active filter & root pagination batch rowCount', () => {
 			}
 		})
 
-		const provider = new CAPIFlatClientDataProvider('/api/items', {
+		const provider = new CAPIFlatClientDataProvider({
+			apiUrl: '/api/items',
 			batchSize: 2,
 			batchLoad: 'onDemand',
-			onBatchLoaded,
-			requestProvider: { registerRequest } as any
+			onBatchLoaded
 		})
+		provider.requestProvider.registerRequest = registerRequest as any
 
+		await provider.setFilter({ field: 'active', operator: 'eq', value: true })
 		;(provider as any)._expectedRowCount = 4
 		provider.rowCount = 1
 		provider.loadedBatches.add(1)
@@ -130,15 +132,16 @@ describe('TASK-089: Active filter & root pagination batch rowCount', () => {
 			rowCount: 4
 		}))
 
-		const provider = new CAPITreeClientDataProvider('/api/tree', {
+		const provider = new CAPITreeClientDataProvider({
+			apiUrl: '/api/tree',
 			contextKey: 'tree-ssr-key',
 			batchSize: 2,
 			batchLoad: 'background',
-			treePagination: 'root',
-			requestProvider: { registerRequest } as any
+			treePagination: 'root'
 		})
+		provider.requestProvider.registerRequest = registerRequest as any
 
-		await (provider as any)._fetchBatchedTree(1, false, true)
+		await (provider as any)._fetchBatchedTree(0, 0, false, true)
 		await new Promise(r => setTimeout(r, 30))
 
 		expect(registerRequest).toHaveBeenCalled()
