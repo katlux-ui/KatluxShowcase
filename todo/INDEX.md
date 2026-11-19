@@ -38,7 +38,7 @@
 | `[TASK-079]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` | Comprehensive Encryption Architecture Audit: Bugs, Leaks, Architecture & Performance | [TASK-079](tasks/TASK-079-comprehensive-encryption-architecture-audit-bugs-leaks-architect.md) |
 | `[TASK-080]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` | Optimize DataProvider Filter Evaluation, Batch Ingestion Complexity, Cache Eviction & Encrypted Sort Performance for Large Datasets | [TASK-080](tasks/TASK-080-optimize-dataprovider-filter-evaluation-performance-for-large-da.md) |
 | `[TASK-081]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` (`packages/katlux-providers/**`), `@katlux/mcp-core` (`packages/katlux-mcp-core/**`), `.agents/skills/katlux-providers/**`, `apps/showcase/**` | Client-Side DataProvider Pre-Sorted Indexes, Web Worker Sorting, and Cache Synchronization | [TASK-081](tasks/TASK-081-client-side-dataprovider-pre-sorted-indexes-web-worker-sorting-a.md) |
-| `[TASK-105]` | `[ ] TODO` | `v0.4.0-alpha` | @katlux/mcp-core, @katlux/mcp-helper | Pin Server Workspace Root & Harden Preset Target Dir Confinement | [TASK-105](tasks/TASK-105-pin-server-workspace-root-harden-preset-target-dir-confinement.md) |
+| `[TASK-105]` | `[x] CLOSED` | `v0.4.0-alpha` | @katlux/mcp-core, @katlux/mcp-helper | Pin Server Workspace Root & Harden Preset Target Dir Confinement | [TASK-105](tasks/TASK-105-pin-server-workspace-root-harden-preset-target-dir-confinement.md) |
 | `[BUG-122]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` (`packages/katlux-providers/**`), `apps/showcase/**` | Resolve 56 TypeScript errors in ai:check across datatable.vue and server data providers | [BUG-122](tasks/BUG-122-resolve-56-typescript-errors-in-ai-check-across-datatable-vue-an.md) |
 
 ---

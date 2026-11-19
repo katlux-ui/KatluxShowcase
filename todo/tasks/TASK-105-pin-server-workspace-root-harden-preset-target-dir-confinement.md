@@ -1,6 +1,6 @@
 # [TASK-105] Pin Server Workspace Root & Harden Preset Target Dir Confinement
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Critical)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/mcp-core, @katlux/mcp-helper
@@ -26,5 +26,5 @@ BUG-112 (Part 1/4): assertSafeWorkspace in packages/katlux-mcp-core/src/utils/pa
 
 ## 3. Acceptance Criteria
 
-- [ ] In packages/katlux-mcp-core/src/utils/pathConfinement.ts, remove the unconditional os.tmpdir() allowance (isDescendantOf(canonicalTmp, canonicalTarget)) from assertSafeWorkspace, add an explicit server-root pinning helper (pinServerRoot(cwd) / getPinnedServerRoot(), plus a test-only helper for temporary test workspaces), and wire createServer / startServer in packages/katlux-mcp-core/src/index.ts and dispatchHelperTool in packages/katlux-mcp-helper/src/index.ts to pin and forward the startup workspace root (hostCtx.cwd) so every cwd outside the pinned root is rejected.
-- [ ] In packages/katlux-mcp-helper/src/tools/createPreset.ts (createPresetEngine) and packages/katlux-mcp-helper/src/tools/scaffoldPresetComponent.ts, call assertNotUncPath on customTargetDir / targetPresetDir before resolve() and validate canonical realpathSync (toCanonical) of the deepest existing ancestor directory against toCanonical(resolvedCwd) so symlinks inside the workspace cannot redirect file writes outside the pinned workspace root.
+- [x] In packages/katlux-mcp-core/src/utils/pathConfinement.ts, remove the unconditional os.tmpdir() allowance (isDescendantOf(canonicalTmp, canonicalTarget)) from assertSafeWorkspace, add an explicit server-root pinning helper (pinServerRoot(cwd) / getPinnedServerRoot(), plus a test-only helper for temporary test workspaces), and wire createServer / startServer in packages/katlux-mcp-core/src/index.ts and dispatchHelperTool in packages/katlux-mcp-helper/src/index.ts to pin and forward the startup workspace root (hostCtx.cwd) so every cwd outside the pinned root is rejected.
+- [x] In packages/katlux-mcp-helper/src/tools/createPreset.ts (createPresetEngine) and packages/katlux-mcp-helper/src/tools/scaffoldPresetComponent.ts, call assertNotUncPath on customTargetDir / targetPresetDir before resolve() and validate canonical realpathSync (toCanonical) of the deepest existing ancestor directory against toCanonical(resolvedCwd) so symlinks inside the workspace cannot redirect file writes outside the pinned workspace root.
