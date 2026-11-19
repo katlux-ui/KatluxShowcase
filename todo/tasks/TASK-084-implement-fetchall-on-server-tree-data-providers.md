@@ -1,11 +1,12 @@
 # [TASK-084] Implement fetchAll() on Server Tree Data Providers
 
-- **Status**: `[ ] TODO`
+- **Status**: `[~] IN PROGRESS`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers
 - **Type**: `Feature`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 

@@ -116,11 +116,31 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		inFlight: Promise<void> | null
 	} | null = null
 	private _preserveVerifiedStreamOnNextLoad: boolean = false
+	private _unpaginatedData: TRow[] | null = null
+
+	get unpaginatedData(): TRow[] | null {
+		return this._unpaginatedData
+	}
+
+	protected _invalidateUnpaginatedData(): void {
+		this._unpaginatedData = null
+	}
+
+	protected override onFilterUpdated(): void {
+		super.onFilterUpdated()
+		this._invalidateUnpaginatedData()
+	}
+
+	protected override onSortUpdated(): void {
+		super.onSortUpdated()
+		this._invalidateUnpaginatedData()
+	}
 
 	protected _invalidateRangeCache(): void {
 		this._rangeCache.clear()
 		this._inFlightRangePages.clear()
 		this._rangeCacheSignature = null
+		this._invalidateUnpaginatedData()
 	}
 
 	protected _invalidateVerifiedStream(): void {
@@ -564,6 +584,43 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				this.notify()
 			}
 		}
+	}
+
+	override async fetchAll(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]> {
+		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) return []
+		const result = await this.pageDataHandler(
+			1,
+			0,
+			this.filter,
+			this._sortList,
+			this._createTreeParams(),
+			{ ...options, sideChannel: true }
+		)
+		if (result) {
+			const normalized = normalizeDataResult<TRow>(result)
+			let rows: TRow[] = normalized ? normalized.rows : ((result as any).rows || [])
+			if (this.encryption?.enabled && rows && rows.length > 0) {
+				const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
+				if (decrypted) rows = decRows
+			}
+			const isServerNoDecrypt = typeof window === 'undefined' && this.encryption?.decryptOnSSR !== true
+			if (!isServerNoDecrypt && shouldPostVerifyServerFilter(this.filter, this.encryption)) {
+				const { verifiedRows } = verifyServerCandidateRows(
+					rows,
+					this.filter,
+					this.encryption,
+					{
+						treeOptions: { idKey: this.idKey, parentKey: this.parentKey },
+						contextLabel: this.constructor.name
+					}
+				)
+				rows = verifiedRows
+			}
+			this._unpaginatedData = rows
+			this.notify()
+			return rows
+		}
+		return []
 	}
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {
