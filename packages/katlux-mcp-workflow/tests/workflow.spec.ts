@@ -435,5 +435,107 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 		expect(getText).toContain('Critical scope.')
 		expect(getText).toContain('Critical check')
 	})
+
+	it('enforces one-task-one-concern hard gate on create and update', () => {
+		handleWorkflowInit({ cwd: root })
+
+		const tooManyCriteria = handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Multi-concern feature',
+			problem: 'Too many concerns in one task.',
+			scope: 'Everything',
+			acceptanceCriteria: ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7']
+		})
+		expect(tooManyCriteria.isError).toBe(true)
+		expect(tooManyCriteria.content[0].text).toContain('One-task-one-concern gate blocked')
+
+		const tooManyFiles = handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Too many files',
+			problem: 'Touches too many files.',
+			scope: Array.from({ length: 9 }, (_, i) => `\`src/file${i + 1}.ts\``),
+			acceptanceCriteria: ['Single check']
+		})
+		expect(tooManyFiles.isError).toBe(true)
+		expect(tooManyFiles.content[0].text).toContain('One-task-one-concern gate blocked')
+
+		const valid = handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Focused task',
+			problem: 'Single concern.',
+			scope: '`src/a.ts`',
+			acceptanceCriteria: ['C1', 'C2', 'C3', 'C4']
+		})
+		expect(valid.isError).toBeFalsy()
+
+		const updateBlocked = handleWorkflowTask({
+			cwd: root,
+			action: 'update',
+			id: 'TASK-001',
+			addCriteria: ['C5', 'C6', 'C7']
+		})
+		expect(updateBlocked.isError).toBe(true)
+		expect(updateBlocked.content[0].text).toContain('One-task-one-concern gate blocked')
+	})
+
+	it('auto-completes parent PREFIX-XXX task when all PREFIX-XXX-YY subtasks are closed', async () => {
+		handleWorkflowInit({ cwd: root })
+
+		handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Parent Epic',
+			problem: 'Needs two subtasks.',
+			scope: 'Parent scope',
+			acceptanceCriteria: ['Subtasks complete']
+		})
+
+		handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			parentId: 'TASK-001',
+			title: 'Subtask 1',
+			problem: 'First part.',
+			scope: 'Part 1',
+			acceptanceCriteria: [{ text: 'Done 1', checked: true }]
+		})
+
+		handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			parentId: 'TASK-001',
+			title: 'Subtask 2',
+			problem: 'Second part.',
+			scope: 'Part 2',
+			acceptanceCriteria: [{ text: 'Done 2', checked: true }]
+		})
+
+		const closeFirst = handleWorkflowTask({
+			cwd: root,
+			action: 'transition',
+			id: 'TASK-001-01',
+			status: '[x] CLOSED'
+		})
+		expect(closeFirst.isError).toBeFalsy()
+		expect(closeFirst.content[0].text).not.toContain('Auto-completed parent task')
+
+		const parentAfterFirst = await handleWorkflowInspect({ cwd: root, action: 'get', id: 'TASK-001' })
+		expect(parentAfterFirst.content[0].text).toContain('[ ] TODO')
+
+		const closeSecond = handleWorkflowTask({
+			cwd: root,
+			action: 'update',
+			id: 'TASK-001-02',
+			status: '[x] CLOSED'
+		})
+		expect(closeSecond.isError).toBeFalsy()
+		expect(closeSecond.content[0].text).toContain('Auto-completed parent task **TASK-001**')
+
+		const parentAfterSecond = await handleWorkflowInspect({ cwd: root, action: 'get', id: 'TASK-001' })
+		expect(parentAfterSecond.content[0].text).toContain('[x] CLOSED')
+	})
 })
 

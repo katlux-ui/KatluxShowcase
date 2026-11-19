@@ -104,13 +104,13 @@ function enforceCloseGate(task: IParsedTask, targetStatus: string): string | nul
 	return null
 }
 
-const MAX_CRITERIA_WARNING = 6
-const MAX_SCOPE_FILES_WARNING = 8
+const MAX_CRITERIA_GATE = 6
+const MAX_SCOPE_FILES_GATE = 8
 
-function buildTaskSizeWarning(task: IParsedTask): string {
+function enforceOneTaskOneConcernGate(task: IParsedTask): string | null {
 	const reasons: string[] = []
-	if (task.acceptanceCriteria.length > MAX_CRITERIA_WARNING) {
-		reasons.push(`${task.acceptanceCriteria.length} acceptance criteria (threshold: ${MAX_CRITERIA_WARNING})`)
+	if (task.acceptanceCriteria.length > MAX_CRITERIA_GATE) {
+		reasons.push(`${task.acceptanceCriteria.length} acceptance criteria (max: ${MAX_CRITERIA_GATE})`)
 	}
 	const fileMatches = new Set<string>()
 	const fileRegex = /`([a-zA-Z0-9_@./-]+\.[a-z0-9]{1,6})`/g
@@ -120,11 +120,37 @@ function buildTaskSizeWarning(task: IParsedTask): string {
 			fileMatches.add(m[1])
 		}
 	}
-	if (fileMatches.size > MAX_SCOPE_FILES_WARNING) {
-		reasons.push(`${fileMatches.size} referenced files (threshold: ${MAX_SCOPE_FILES_WARNING})`)
+	if (fileMatches.size > MAX_SCOPE_FILES_GATE) {
+		reasons.push(`${fileMatches.size} referenced files (max: ${MAX_SCOPE_FILES_GATE})`)
 	}
-	if (reasons.length === 0) return ''
-	return `\n- ⚠️ **Size warning**: This task has ${reasons.join(' and ')}. Consider splitting into smaller \`PREFIX-XXX-YY\` subtasks (via \`parentId\`) to keep context and token usage bounded.`
+	if (reasons.length === 0) return null
+	return `One-task-one-concern gate blocked ${task.id}: This task has ${reasons.join(' and ')}. Explode it into separate main tasks or \`PREFIX-XXX-YY\` subtasks (via \`parentId\`).`
+}
+
+function maybeAutoCompleteParentTask(root: string, completedTask: IParsedTask): string {
+	if (completedTask.status !== '[x] CLOSED') return ''
+	const match = /^([A-Z]+-\d+)-\d+$/i.exec(completedTask.id)
+	if (!match) return ''
+
+	const parentId = match[1].toUpperCase()
+	const active = loadActiveTasks(root)
+	const parent = active.find(t => t.id.toUpperCase() === parentId)
+	if (!parent || normalizeTaskStatus(parent.status) === '[x] CLOSED') return ''
+
+	const subtaskRegex = new RegExp(`^${parentId}-\\d+$`, 'i')
+	const subtasks = active.filter(t => subtaskRegex.test(t.id))
+	if (subtasks.length === 0 || !subtasks.every(s => normalizeTaskStatus(s.status) === '[x] CLOSED')) {
+		return ''
+	}
+
+	const updatedParent: IParsedTask = {
+		...parent,
+		status: '[x] CLOSED',
+		statusIsCanonical: true,
+		updated: TODAY_ISO()
+	}
+	writeFileSync(updatedParent.filePath, serializeCanonicalTask(updatedParent), 'utf-8')
+	return `\n- Auto-completed parent task **${updatedParent.id}** (all ${subtasks.length} subtask(s) closed)`
 }
 
 function findActiveTaskById(root: string, idInput?: string): IParsedTask | null {
@@ -205,6 +231,9 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		const closeError = enforceCloseGate(task, status)
 		if (closeError) return errorResult(closeError)
 
+		const concernError = enforceOneTaskOneConcernGate(task)
+		if (concernError) return errorResult(concernError)
+
 		mkdirSync(tasksDir, { recursive: true })
 		writeFileSync(absFile, serializeCanonicalTask(task), 'utf-8')
 		syncTodoIndex(root)
@@ -213,7 +242,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			content: [
 				{
 					type: 'text',
-					text: `Created task **${task.id}**: ${task.title}\n- File: \`${task.relPath}\`\n- Status: \`${task.status}\`\n- Criteria: ${task.acceptanceCriteria.filter(c => c.checked).length}/${task.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\`${buildTaskSizeWarning(task)}`
+					text: `Created task **${task.id}**: ${task.title}\n- File: \`${task.relPath}\`\n- Status: \`${task.status}\`\n- Criteria: ${task.acceptanceCriteria.filter(c => c.checked).length}/${task.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\``
 				}
 			]
 		}
@@ -298,7 +327,13 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			updated.status = normalizeTaskStatus(updated.status) || updated.status
 		}
 
+		if (args.addCriteria?.length || args.scope !== undefined || args.problem !== undefined) {
+			const concernError = enforceOneTaskOneConcernGate(updated)
+			if (concernError) return errorResult(concernError)
+		}
+
 		writeFileSync(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
+		const autoCompletedNote = maybeAutoCompleteParentTask(root, updated)
 		syncTodoIndex(root)
 
 		const checkedCount = updated.acceptanceCriteria.filter(c => c.checked).length
@@ -306,7 +341,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			content: [
 				{
 					type: 'text',
-					text: `Updated task **${updated.id}**: ${updated.title}\n- File: \`${updated.relPath}\`\n- Status: \`${updated.status}\`\n- Criteria: ${checkedCount}/${updated.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\`${buildTaskSizeWarning(updated)}`
+					text: `Updated task **${updated.id}**: ${updated.title}\n- File: \`${updated.relPath}\`\n- Status: \`${updated.status}\`\n- Criteria: ${checkedCount}/${updated.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\`${autoCompletedNote}`
 				}
 			]
 		}
@@ -332,13 +367,14 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		}
 
 		writeFileSync(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
+		const autoCompletedNote = maybeAutoCompleteParentTask(root, updated)
 		syncTodoIndex(root)
 
 		return {
 			content: [
 				{
 					type: 'text',
-					text: `Transitioned **${updated.id}** to \`${updated.status}\`\n- File: \`${updated.relPath}\`\n- Updated \`todo/INDEX.md\``
+					text: `Transitioned **${updated.id}** to \`${updated.status}\`\n- File: \`${updated.relPath}\`\n- Updated \`todo/INDEX.md\`${autoCompletedNote}`
 				}
 			]
 		}
