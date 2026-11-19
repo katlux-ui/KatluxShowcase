@@ -1,11 +1,12 @@
 # [TASK-090] Stale responses mutate CAPITreeClientDataProvider and CAPIFlatClientDataProvider.setData()
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -26,6 +27,6 @@ Stale responses mutate `CAPITreeClientDataProvider` and `CAPIFlatClientDataProvi
 
 ## 3. Acceptance Criteria
 
-- [ ] CAPIFlatClientDataProvider.setData() calls _bumpRequestGeneration(), aborts _abortController, and stops _isStreamingBatches.
-- [ ] CAPITreeClientDataProvider implements _requestGeneration, _activeUrl, _abortController, and _bumpRequestGeneration() across its fetch/stream/setData paths.
-- [ ] Add unit tests verifying stale in-flight responses are discarded after setData() or URL/request changes in CAPIFlatClientDataProvider and CAPITreeClientDataProvider.
+- [x] CAPIFlatClientDataProvider.setData() calls _bumpRequestGeneration(), aborts _abortController, and stops _isStreamingBatches.
+- [x] CAPITreeClientDataProvider implements _requestGeneration, _activeUrl, _abortController, and _bumpRequestGeneration() across its fetch/stream/setData paths.
+- [x] Add unit tests verifying stale in-flight responses are discarded after setData() or URL/request changes in CAPIFlatClientDataProvider and CAPITreeClientDataProvider.

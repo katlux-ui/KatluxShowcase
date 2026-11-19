@@ -41,6 +41,8 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 	private _suppressOnDemandWarn: boolean = false
 
 	override setData(data: TRow[]): Promise<void> | void {
+		this._bumpRequestGeneration()
+		this._isStreamingBatches = false
 		this._optimisticRowCountDelta = 0
 		this._inFlightBatches.clear()
 		return super.setData(data)
