@@ -364,31 +364,35 @@ export class CSearchIndex {
 		return evaluateSearchField(this._createEvalContext(), operator, row, field, filterValue)
 	}
 
+	private _isEncryptedEnvelope(val: unknown): boolean {
+		return typeof val === 'object' && val !== null && (val as any).__encrypted === true
+	}
+
 	private _getRowFieldValue(row: any, key: string): any {
 		if (!row || typeof row !== 'object') return undefined
 		if (this._decryptedRowResolver) {
 			const dec = this._decryptedRowResolver(row)
-			if (dec && dec[key] !== undefined && !(typeof dec[key] === 'object' && dec[key] !== null && dec[key].__encrypted === true)) {
+			if (dec && dec[key] !== undefined && !this._isEncryptedEnvelope(dec[key])) {
 				return dec[key]
 			}
 		}
 		if (row[key] !== undefined) {
 			const val = row[key]
-			if (val && typeof val === 'object' && val.__encrypted === true && this._decryptedRowResolver) {
-				const dec = this._decryptedRowResolver(row)
-				if (dec && dec[key] !== undefined && !(typeof dec[key] === 'object' && dec[key] !== null && dec[key].__encrypted === true)) {
-					return dec[key]
-				}
+			if (this._isEncryptedEnvelope(val)) {
+				return undefined
 			}
 			return val
 		}
 		if (row.data && typeof row.data === 'object' && row.data[key] !== undefined) {
 			const val = row.data[key]
-			if (val && typeof val === 'object' && val.__encrypted === true && this._decryptedRowResolver) {
-				const dec = this._decryptedRowResolver(row.data)
-				if (dec && dec[key] !== undefined && !(typeof dec[key] === 'object' && dec[key] !== null && dec[key].__encrypted === true)) {
-					return dec[key]
+			if (this._isEncryptedEnvelope(val)) {
+				if (this._decryptedRowResolver) {
+					const dec = this._decryptedRowResolver(row.data)
+					if (dec && dec[key] !== undefined && !this._isEncryptedEnvelope(dec[key])) {
+						return dec[key]
+					}
 				}
+				return undefined
 			}
 			return val
 		}
