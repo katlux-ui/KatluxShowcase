@@ -377,8 +377,11 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		if (this._filterDirty) {
 			if (this.encryption?.decryptedCache && this.filter && this.filter.active !== false) {
 				if (this._hasUnindexedEncryptedFilter(this.filter, this.allData)) {
-					const uncached = this.allData.filter(r => r !== undefined && r !== null && !this.getDecryptedRow(r))
-					if (uncached.length > 0) await this.populateDecryptedCache(uncached)
+					const uncachedNodes = this._staticNodes.filter(n => !this.getDecryptedRow(n.data))
+					if (uncachedNodes.length > 0) {
+						await this._decryptAndCacheTreeNodes(uncachedNodes)
+						this._filteredNodesCache = null
+					}
 				}
 			}
 			this.warnIfEncryptedFilterWithoutSupport(this.filter, this.allData)
