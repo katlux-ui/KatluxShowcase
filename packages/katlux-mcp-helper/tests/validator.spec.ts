@@ -55,12 +55,36 @@ KPanel(title="Dashboard")
 			expect(result.issues.some((i: { message: string }) => i.message.includes('Deep relative import'))).toBe(true)
 		})
 
-		it('flags :loading prop on KButton and suggests :busy', () => {
-			const snippet = `KButton(:loading="isSaving") Save`
+		it('flags :busy prop on KButton and suggests :loading', () => {
+			const snippet = `KButton(:busy="isSaving") Save`
 			const res = handleValidateCode({ code: snippet })
 			const result = JSON.parse(res.content[0].text)
 			expect(result.valid).toBe(false)
-			expect(result.issues.some((i: { message: string }) => i.message.includes('":busy"'))).toBe(true)
+			expect(result.issues.some((i: { message: string }) => i.message.includes('":loading"'))).toBe(true)
+		})
+
+		it('accepts :loading prop on KButton as valid', () => {
+			const snippet = `KButton(:loading="isSaving") Save`
+			const res = handleValidateCode({ code: snippet })
+			const result = JSON.parse(res.content[0].text)
+			expect(result.valid).toBe(true)
+			expect(result.issueCount).toBe(0)
+		})
+
+		it('validates multi-line Pug component prop blocks with exact line numbers', () => {
+			const snippet = [
+				'<template lang="pug">',
+				'KModal(',
+				'  v-model="isOpen"',
+				'  :unknownProp="123"',
+				')',
+				'</template>'
+			].join('\n')
+			const res = handleValidateCode({ code: snippet })
+			const result = JSON.parse(res.content[0].text)
+			expect(result.issues.length).toBe(1)
+			expect(result.issues[0].line).toBe(4)
+			expect(result.issues[0].message).toContain('unknownProp')
 		})
 
 		it('flags KDatatable without :dataProvider', () => {
@@ -229,8 +253,8 @@ KDatatable(:dataProvider="provider" pagesize="25" legacySort="desc")
 			expect(text).toContain('L5 error   KDatatable unknown prop "pagesize" (did you mean "pageSize"?)')
 			// Line 6 has legacySort="desc"
 			expect(text).toContain('L6 warning [deprecated] prop "legacySort" is deprecated — use "sortBy" instead')
-			// Line 8 has :loading="isSaving"
-			expect(text).toContain('L8 error   KButton does not have a ":loading" prop. The prop name is ":busy".')
+			// Line 8 has :loading="isSaving" which is valid on KButton
+			expect(text).not.toContain('KButton does not have a ":loading" prop')
 		})
 
 		it('validates preset component override against preset-contracts.manifest.json', () => {

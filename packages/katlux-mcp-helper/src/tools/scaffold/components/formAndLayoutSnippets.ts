@@ -128,9 +128,9 @@ const comboboxProvider = new CFlatClientDataProvider<SelectOption>({
 	KModal: (_variant = 'default', density = 'minimal') => {
 		if (density === 'minimal') {
 			return {
-				templatePug: `KModal(modalId="item-modal" :opened="isModalOpen" :closeModal="closeModal")
+				templatePug: `KModal(v-model="isModalOpen")
   p Modal body content`,
-				templateHtml: `<KModal modalId="item-modal" :opened="isModalOpen" :closeModal="closeModal">
+				templateHtml: `<KModal v-model="isModalOpen">
   <p>Modal body content</p>
 </KModal>`,
 				script: `import { ref } from 'vue'
@@ -142,10 +142,8 @@ const closeModal = () => { isModalOpen.value = false }`
 
 		return {
 			templatePug: `KModal(
-  modalId="item-modal"
-  :opened="isModalOpen"
+  v-model="isModalOpen"
   :closeOnOutsideClick="true"
-  :closeModal="closeModal"
 )
   template(#header)
     h3.modal-title Item Details
@@ -156,10 +154,8 @@ const closeModal = () => { isModalOpen.value = false }`
       KButton(type="secondary" @click="closeModal") Cancel
       KButton(type="primary" @click="handleConfirm") Confirm`,
 			templateHtml: `<KModal
-  modalId="item-modal"
-  :opened="isModalOpen"
+  v-model="isModalOpen"
   :closeOnOutsideClick="true"
-  :closeModal="closeModal"
 >
   <template #header>
     <h3 class="modal-title">Item Details</h3>
@@ -335,13 +331,11 @@ const selectedDate = ref<string>('')`
 		return {
 			templatePug: `KButton(
   type="primary"
-  icon="check"
   :loading="isLoading"
   @click="handleClick"
 ) Save Changes`,
 			templateHtml: `<KButton
   type="primary"
-  icon="check"
   :loading="isLoading"
   @click="handleClick"
 >Save Changes</KButton>`,
@@ -375,13 +369,13 @@ function handleClick(): void {
   template(#header)
     KGrid(direction="row" justify="space-between" align="center")
       h3.panel-title Dashboard Insights
-      KButton(size="small" type="primary" icon="refresh") Refresh
+      KButton(size="small" type="primary") Refresh
   p Panel content and analytics metrics.`,
 			templateHtml: `<KPanel title="Card Header">
   <template #header>
     <KGrid direction="row" justify="space-between" align="center">
       <h3 class="panel-title">Dashboard Insights</h3>
-      <KButton size="small" type="primary" icon="refresh">Refresh</KButton>
+      <KButton size="small" type="primary">Refresh</KButton>
     </KGrid>
   </template>
   <p>Panel content and analytics metrics.</p>

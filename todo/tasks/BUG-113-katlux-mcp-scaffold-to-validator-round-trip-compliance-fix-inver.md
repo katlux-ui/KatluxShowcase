@@ -1,12 +1,13 @@
 # [BUG-113] Katlux MCP Scaffold-to-Validator Round-Trip Compliance: Fix Inverted KButton :loading Rule, Multi-Line Pug Prop Linting, Broken Scaffold Props/Inline Styles & Add Full Scaffold Validation Tests
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp-helper` (`packages/katlux-mcp-helper/src/tools/validateCode.ts`, `packages/katlux-mcp-helper/src/tools/scaffold/**`, `packages/katlux-mcp-helper/tests/**`)
 - **Type**: `Bugfix`
 - **Related Tasks**: BUG-112
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -47,10 +48,10 @@ The external evaluation noted that there is still no test passing `katlux_scaffo
 
 ## 3. Acceptance Criteria
 
-- [ ] In `packages/katlux-mcp-helper/src/tools/validateCode.ts` (`L308-L319`), fix the inverted `KButton` loading prop rule (`Rule D1`): `KButton`'s valid prop in `@katlux/toolkit` and `components.manifest.json` is `loading: boolean` (not `busy`), so `:loading` must be accepted as valid while `:busy` on `KButton` / `k-button` is flagged as an error suggesting `:loading`. Update `packages/katlux-mcp-helper/tests/validator.spec.ts` accordingly.
-- [ ] In `packages/katlux-mcp-helper/src/tools/validateCode.ts` (`Rule E1`, `L368-L437`), extend Pug component prop validation to support multi-line Pug component blocks (`KComponent(\n  :prop="val"\n)`) in addition to single-line Pug tags, reporting the exact attribute line number for unknown or deprecated props.
-- [ ] Fix `packages/katlux-mcp-helper/src/tools/scaffold/patterns/treeMasterDetail.ts` (`L12`, `L64`) to remove the prohibited inline `style="min-width: 320px;"` attribute on `<KPanel>` and move `.nav-panel { min-width: 320px; }` into the `<style lang="scss" scoped>` block.
-- [ ] Fix `packages/katlux-mcp-helper/src/tools/scaffold/patterns/emptyAndChart.ts` (`L162`, `L193`) to replace the invalid `color="var(--primary-500)"` prop on `<KLineChart>` with `:colors="['var(--primary-500)']"` matching `components.manifest.json`.
-- [ ] Fix `<KModal>` scaffolding in `packages/katlux-mcp-helper/src/tools/scaffold/components/formAndLayoutSnippets.ts` (`L131-L176`) and `packages/katlux-mcp-helper/src/tools/scaffold/patterns/modalCrudForm.ts` (`L18-L22`, `L130-L134`) to bind `v-model="isModalOpen"` (the public `KModal` prop contract) instead of internal preset templateProps (`modalId`, `:opened`, `:closeModal`).
-- [ ] Remove non-existent component props from scaffold templates (`icon="..."` on `<KButton>`, `prefixIcon="search"` and `required` on `<KTextbox>`) across `packages/katlux-mcp-helper/src/tools/scaffold/index.ts`, `datatableFilters.ts`, `emptyAndChart.ts`, `modalCrudForm.ts`, and `formAndLayoutSnippets.ts` so every scaffolded component matches `components.manifest.json`.
-- [ ] Add a comprehensive round-trip validation test suite in `packages/katlux-mcp-helper/tests/tools.scaffold.spec.ts` that passes the generated output of every `katlux_scaffold` kind (`page` across all 9 templates in `pug`/`html` and `minimal`/`full` densities, `component` across all snippet builders/variants/formats/densities, `preset-component` across all contract components in `pug`/`html` and `minimal`/`full`, and `preset` `css-variables.scss`) into `handleValidateCode` and asserts `valid: true` and `issueCount: 0`.
+- [x] In `packages/katlux-mcp-helper/src/tools/validateCode.ts` (`L308-L319`), fix the inverted `KButton` loading prop rule (`Rule D1`): `KButton`'s valid prop in `@katlux/toolkit` and `components.manifest.json` is `loading: boolean` (not `busy`), so `:loading` must be accepted as valid while `:busy` on `KButton` / `k-button` is flagged as an error suggesting `:loading`. Update `packages/katlux-mcp-helper/tests/validator.spec.ts` accordingly.
+- [x] In `packages/katlux-mcp-helper/src/tools/validateCode.ts` (`Rule E1`, `L368-L437`), extend Pug component prop validation to support multi-line Pug component blocks (`KComponent(\n  :prop="val"\n)`) in addition to single-line Pug tags, reporting the exact attribute line number for unknown or deprecated props.
+- [x] Fix `packages/katlux-mcp-helper/src/tools/scaffold/patterns/treeMasterDetail.ts` (`L12`, `L64`) to remove the prohibited inline `style="min-width: 320px;"` attribute on `<KPanel>` and move `.nav-panel { min-width: 320px; }` into the `<style lang="scss" scoped>` block.
+- [x] Fix `packages/katlux-mcp-helper/src/tools/scaffold/patterns/emptyAndChart.ts` (`L162`, `L193`) to replace the invalid `color="var(--primary-500)"` prop on `<KLineChart>` with `:colors="['var(--primary-500)']"` matching `components.manifest.json`.
+- [x] Fix `<KModal>` scaffolding in `packages/katlux-mcp-helper/src/tools/scaffold/components/formAndLayoutSnippets.ts` (`L131-L176`) and `packages/katlux-mcp-helper/src/tools/scaffold/patterns/modalCrudForm.ts` (`L18-L22`, `L130-L134`) to bind `v-model="isModalOpen"` (the public `KModal` prop contract) instead of internal preset templateProps (`modalId`, `:opened`, `:closeModal`).
+- [x] Remove non-existent component props from scaffold templates (`icon="..."` on `<KButton>`, `prefixIcon="search"` and `required` on `<KTextbox>`) across `packages/katlux-mcp-helper/src/tools/scaffold/index.ts`, `datatableFilters.ts`, `emptyAndChart.ts`, `modalCrudForm.ts`, and `formAndLayoutSnippets.ts` so every scaffolded component matches `components.manifest.json`.
+- [x] Add a comprehensive round-trip validation test suite in `packages/katlux-mcp-helper/tests/tools.scaffold.spec.ts` that passes the generated output of every `katlux_scaffold` kind (`page` across all 9 templates in `pug`/`html` and `minimal`/`full` densities, `component` across all snippet builders/variants/formats/densities, `preset-component` across all contract components in `pug`/`html` and `minimal`/`full`, and `preset` `css-variables.scss`) into `handleValidateCode` and asserts `valid: true` and `issueCount: 0`.

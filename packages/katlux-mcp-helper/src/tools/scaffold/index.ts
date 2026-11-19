@@ -332,7 +332,7 @@ const visibleFields: string[] = ['id', 'name', 'status']
     <template #header>
       <KGrid direction="row" justify="space-between" align="center">
         <h2 class="title">${entityPlural}</h2>
-        <KButton type="primary" icon="plus" @click="handleCreate">Add ${entity}</KButton>
+        <KButton type="primary" @click="handleCreate">Add ${entity}</KButton>
       </KGrid>
     </template>
 
@@ -397,7 +397,7 @@ KPanel(title="${entityPlural} Management")
   template(#header)
     KGrid(direction="row" justify="space-between" align="center")
       h2.title ${entityPlural}
-      KButton(type="primary" icon="plus" @click="handleCreate") Add ${entity}
+      KButton(type="primary" @click="handleCreate") Add ${entity}
 
   KDatatable(
     :dataProvider="dataProvider"
@@ -512,7 +512,7 @@ onMounted(async () => {
     <template #header>
       <KGrid direction="row" justify="space-between" align="center">
         <h2 class="title">${entityPlural}</h2>
-        <KButton type="primary" icon="plus" @click="handleCreate">Add ${entity}</KButton>
+        <KButton type="primary" @click="handleCreate">Add ${entity}</KButton>
       </KGrid>
     </template>
 
@@ -561,7 +561,7 @@ KPanel(title="${entityPlural} Overview")
   template(#header)
     KGrid(direction="row" justify="space-between" align="center")
       h2.title ${entityPlural}
-      KButton(type="primary" icon="plus" @click="handleCreate") Add ${entity}
+      KButton(type="primary" @click="handleCreate") Add ${entity}
 
   KDatatable(
     :dataProvider="dataProvider"

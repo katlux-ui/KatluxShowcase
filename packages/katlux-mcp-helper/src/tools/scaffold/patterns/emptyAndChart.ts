@@ -61,13 +61,13 @@ KPanel(title="${entityPlural}")
     <template #header>
       <KGrid direction="row" justify="space-between" align="center">
         <h2 class="title">${entityPlural}</h2>
-        <KButton type="primary" icon="plus" @click="handleCreate">Add ${entity}</KButton>
+        <KButton type="primary" @click="handleCreate">Add ${entity}</KButton>
       </KGrid>
     </template>
 
     <div class="empty-state-wrapper">
       <p class="empty-text">No ${entityPlural.toLowerCase()} recorded yet.</p>
-      <KButton type="primary" icon="plus" @click="handleCreate">Create your first ${entity}</KButton>
+      <KButton type="primary" @click="handleCreate">Create your first ${entity}</KButton>
     </div>
   </KPanel>
 </template>
@@ -107,11 +107,11 @@ KPanel(title="${entityPlural}")
   template(#header)
     KGrid(direction="row" justify="space-between" align="center")
       h2.title ${entityPlural}
-      KButton(type="primary" icon="plus" @click="handleCreate") Add ${entity}
+      KButton(type="primary" @click="handleCreate") Add ${entity}
 
   .empty-state-wrapper
     p.empty-text No ${entityPlural.toLowerCase()} recorded yet.
-    KButton(type="primary" icon="plus" @click="handleCreate") Create your first ${entity}
+    KButton(type="primary" @click="handleCreate") Create your first ${entity}
 </template>
 
 <script setup lang="ts">
@@ -159,15 +159,15 @@ export function renderChartDashboard(
           :dataProvider="chartProvider"
           xField="date"
           yField="value"
-          color="var(--primary-500)"
+          :colors="['var(--primary-500)']"
         />
       </KPanel>
 
       <KPanel title="Distribution by Segment">
         <KBarChart
           :dataProvider="chartProvider"
-          xField="segment"
-          yField="count"
+          categoryField="segment"
+          valueField="count"
         />
       </KPanel>
     </KGrid>
@@ -190,14 +190,14 @@ KPanel(title="${entity} Analytics")
         :dataProvider="chartProvider"
         xField="date"
         yField="value"
-        color="var(--primary-500)"
+        :colors="['var(--primary-500)']"
       )
 
     KPanel(title="Distribution by Segment")
       KBarChart(
         :dataProvider="chartProvider"
-        xField="segment"
-        yField="count"
+        categoryField="segment"
+        valueField="count"
       )
 </template>
 

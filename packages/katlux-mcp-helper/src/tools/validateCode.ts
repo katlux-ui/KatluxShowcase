@@ -266,6 +266,7 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 		normalizedFilePath.endsWith('css-variables.scss') || normalizedFilePath.endsWith('css-variables.css')
 
 	// 2. Line-by-line checks
+	let activePugComp: string | null = null
 	lines.forEach((line, index) => {
 		const lineNum = index + 1
 		const trimmed = line.trim()
@@ -305,16 +306,16 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 			})
 		}
 
-		// Rule D1: Check for common component prop hallucinations (:loading on KButton / k-button)
+		// Rule D1: Check for common component prop hallucinations (:busy on KButton / k-button)
 		if (
 			(trimmed.includes('KButton') || trimmed.includes('k-button')) &&
-			/:loading\b/.test(trimmed)
+			/:busy\b/.test(trimmed)
 		) {
 			issues.push({
 				severity: 'error',
 				line: lineNum,
-				message: 'KButton does not have a ":loading" prop. The prop name is ":busy".',
-				suggestion: 'Change ":loading=..." to ":busy=...".'
+				message: 'KButton does not have a ":busy" prop. The prop name is ":loading".',
+				suggestion: 'Change ":busy=..." to ":loading=...".'
 			})
 		}
 
@@ -331,7 +332,9 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 
 		// Rule D3: Check KDatatable missing :dataProvider
 		if (
-			(trimmed.includes('KDatatable') || trimmed.includes('k-datatable')) &&
+			(trimmed.includes('<KDatatable') ||
+				trimmed.includes('<k-datatable') ||
+				/^(?:[\w-]+\s*=\s*)?KDatatable(?:\(|$|\s)/.test(trimmed)) &&
 			!trimmed.includes(':dataProvider') &&
 			!line.includes('//')
 		) {
@@ -365,73 +368,98 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 			}
 		}
 
-		// Rule E1: Pug Component Tag & Prop validation
-		const pugTagMatch = trimmed.match(/^(?:[\w-]+\s*=\s*)?(K[A-Z][a-zA-Z0-9]+)\b(?:\(([^)]*)\))?/)
-		if (pugTagMatch) {
-			const compName = pugTagMatch[1]
-			const propsString = pugTagMatch[2]
-
-			// Check deprecated component
-			if (DEPRECATED_KATLUX_COMPONENTS[compName]) {
-				issues.push({
-					severity: 'warning',
-					line: lineNum,
-					message: `[deprecated] component <${compName}> is deprecated — ${DEPRECATED_KATLUX_COMPONENTS[compName]}`,
-					suggestion: DEPRECATED_KATLUX_COMPONENTS[compName]
-				})
-			}
-
+		// Rule E1: Pug Component Tag & Prop validation (single-line and multi-line)
+		const validatePugProps = (compName: string, propsString: string, propLineNum: number) => {
 			const compDef = components[compName]
-			if (compDef && propsString) {
-				const candidateNames = getCleanCandidateProps(compDef)
-				const knownProps = new Set([
-					...candidateNames,
-					...VUE_BUILTIN_PROPS
-				])
+			if (!compDef || !propsString) return
 
-				const propTokens = propsString.match(/(?:[:@v-]?[a-zA-Z0-9_-]+)(?=\s*=|[\s,)])/g) || []
-				for (const rawToken of propTokens) {
-					if (rawToken.startsWith('@')) continue
-					const cleanProp = rawToken.replace(/^[:]/, '').replace(/^v-bind:/, '')
-					if (cleanProp.startsWith('aria-') || cleanProp.startsWith('data-')) continue
+			const candidateNames = getCleanCandidateProps(compDef)
+			const knownProps = new Set([...candidateNames, ...VUE_BUILTIN_PROPS])
 
-					const camelProp = cleanProp.replace(/-([a-z])/g, (_, g) => g.toUpperCase())
+			const strippedProps = propsString.replace(/(["'])(?:\\.|(?!\1).)*\1/g, '""')
+			const propTokens = strippedProps.match(/(?:[:@v-]?[a-zA-Z0-9_-]+)(?=\s*=|[\s,)]|$)/g) || []
+			for (const rawToken of propTokens) {
+				if (rawToken.startsWith('@')) continue
+				const cleanProp = rawToken.replace(/^[:]/, '').replace(/^v-bind:/, '')
+				if (cleanProp.startsWith('aria-') || cleanProp.startsWith('data-')) continue
 
-					// Deprecated prop check
-					const depMsg =
-						DEPRECATED_KATLUX_PROPS[compName]?.[cleanProp] ||
-						DEPRECATED_KATLUX_PROPS[compName]?.[camelProp]
-					if (depMsg) {
+				const camelProp = cleanProp.replace(/-([a-z])/g, (_, g) => g.toUpperCase())
+
+				// Deprecated prop check
+				const depMsg =
+					DEPRECATED_KATLUX_PROPS[compName]?.[cleanProp] ||
+					DEPRECATED_KATLUX_PROPS[compName]?.[camelProp]
+				if (depMsg) {
+					issues.push({
+						severity: 'warning',
+						line: propLineNum,
+						message: `[deprecated] prop "${cleanProp}" is deprecated — ${depMsg}`,
+						suggestion: depMsg
+					})
+					continue
+				}
+
+				const isKnown = knownProps.has(cleanProp) || knownProps.has(camelProp)
+				if (!isKnown && candidateNames.length > 0) {
+					const closest =
+						findClosestCandidate(cleanProp, candidateNames, 2) ||
+						findClosestCandidate(camelProp, candidateNames, 2)
+					if (closest) {
+						issues.push({
+							severity: 'error',
+							line: propLineNum,
+							message: `${compName} unknown prop "${cleanProp}" (did you mean "${closest}"?)`,
+							suggestion: `Change "${cleanProp}" to "${closest}".`
+						})
+					} else {
 						issues.push({
 							severity: 'warning',
-							line: lineNum,
-							message: `[deprecated] prop "${cleanProp}" is deprecated — ${depMsg}`,
-							suggestion: depMsg
+							line: propLineNum,
+							message: `Unrecognized prop "${cleanProp}" on <${compName}>.`,
+							suggestion: `Known props: ${candidateNames.join(', ')}`
 						})
-						continue
 					}
+				}
+			}
+		}
 
-					const isKnown = knownProps.has(cleanProp) || knownProps.has(camelProp)
-					if (!isKnown && candidateNames.length > 0) {
-						const closest =
-							findClosestCandidate(cleanProp, candidateNames, 2) ||
-							findClosestCandidate(camelProp, candidateNames, 2)
-						if (closest) {
-							issues.push({
-								severity: 'error',
-								line: lineNum,
-								message: `${compName} unknown prop "${cleanProp}" (did you mean "${closest}"?)`,
-								suggestion: `Change "${cleanProp}" to "${closest}".`
-							})
-						} else {
-							issues.push({
-								severity: 'warning',
-								line: lineNum,
-								message: `Unrecognized prop "${cleanProp}" on <${compName}>.`,
-								suggestion: `Known props: ${candidateNames.join(', ')}`
-							})
-						}
+		if (activePugComp) {
+			const strippedLine = trimmed.replace(/(["'])(?:\\.|(?!\1).)*\1/g, '""')
+			const closeIdx = strippedLine.indexOf(')')
+			if (closeIdx !== -1) {
+				const beforeClose = trimmed.slice(0, trimmed.lastIndexOf(')')).trim()
+				if (beforeClose) {
+					validatePugProps(activePugComp, beforeClose, lineNum)
+				}
+				activePugComp = null
+			} else if (trimmed) {
+				validatePugProps(activePugComp, trimmed, lineNum)
+			}
+		} else {
+			const pugTagMatch = trimmed.match(/^(?:[\w-]+\s*=\s*)?(K[A-Z][a-zA-Z0-9]+)\b(?:\((.*)\))?/)
+			if (pugTagMatch) {
+				const compName = pugTagMatch[1]
+				const propsString = pugTagMatch[2]
+
+				// Check deprecated component
+				if (DEPRECATED_KATLUX_COMPONENTS[compName]) {
+					issues.push({
+						severity: 'warning',
+						line: lineNum,
+						message: `[deprecated] component <${compName}> is deprecated — ${DEPRECATED_KATLUX_COMPONENTS[compName]}`,
+						suggestion: DEPRECATED_KATLUX_COMPONENTS[compName]
+					})
+				}
+
+				if (propsString !== undefined) {
+					validatePugProps(compName, propsString, lineNum)
+				} else if (trimmed.includes(`${compName}(`)) {
+					const openIdx = trimmed.indexOf(`${compName}(`) + compName.length + 1
+					const rest = trimmed.slice(openIdx).trim()
+					if (rest) {
+						validatePugProps(compName, rest, lineNum)
 					}
+					activePugComp = compName
 				}
 			}
 		}
