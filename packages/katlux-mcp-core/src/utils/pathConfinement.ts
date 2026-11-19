@@ -329,10 +329,40 @@ export function hasInspectableProjectSignals(dir: string): boolean {
 	return false
 }
 
+let pinnedServerRoot = toCanonical(process.cwd())
+
 /**
- * Validates and confines a user-supplied cwd strictly to either:
- * 1. Inside the pinned initial server project workspace (INITIAL_SERVER_ROOT)
- * 2. Inside the OS temporary directory (os.tmpdir()) for isolated unit tests
+ * Pins the server's active workspace root to the given directory.
+ * All subsequent `assertSafeWorkspace` calls will reject paths outside this root.
+ */
+export function pinServerRoot(cwd: string): string {
+	assertNotUncPath(cwd)
+	const resolved = resolve(cwd)
+	assertNotUncPath(resolved)
+	const isFilesystemRoot = resolved === resolve('/') || /^[a-zA-Z]:\\?$/.test(resolved)
+	if (isFilesystemRoot) {
+		throw new Error(`Security Error: Root filesystem "${cwd}" is not an allowed workspace directory.`)
+	}
+	pinnedServerRoot = toCanonical(resolved)
+	return pinnedServerRoot
+}
+
+/**
+ * Returns the currently pinned server workspace root.
+ */
+export function getPinnedServerRoot(): string {
+	return pinnedServerRoot
+}
+
+/**
+ * Test-only helper to pin the server workspace root to a temporary test workspace.
+ */
+export function setTestServerRoot(cwd: string): string {
+	return pinServerRoot(cwd)
+}
+
+/**
+ * Validates and confines a user-supplied cwd strictly inside the pinned server project workspace.
  */
 export function assertSafeWorkspace(cwd: string = process.cwd()): string {
 	assertNotUncPath(cwd)
@@ -347,17 +377,12 @@ export function assertSafeWorkspace(cwd: string = process.cwd()): string {
 
 	const canonicalTarget = toCanonical(resolved)
 
-	if (isDescendantOf(INITIAL_SERVER_ROOT, canonicalTarget)) {
-		return resolved
-	}
-
-	const canonicalTmp = toCanonical(tmpdir())
-	if (isDescendantOf(canonicalTmp, canonicalTarget)) {
+	if (isDescendantOf(pinnedServerRoot, canonicalTarget)) {
 		return resolved
 	}
 
 	throw new Error(
-		`Security Error: Directory "${cwd}" is outside the allowed project workspace (${INITIAL_SERVER_ROOT}).`
+		`Security Error: Directory "${cwd}" is outside the allowed project workspace (${pinnedServerRoot}).`
 	)
 }
 

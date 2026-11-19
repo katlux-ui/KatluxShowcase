@@ -6,6 +6,7 @@
 - **Component / Package**: @katlux/mcp-core, @katlux/mcp-helper
 - **Type**: `BUG`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
