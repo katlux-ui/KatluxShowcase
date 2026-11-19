@@ -54,7 +54,7 @@
 | `[BUG-114]` | `[ ] TODO` | `v0.4.0-alpha` | `publish.mjs`, `scripts/publish/**`, `README.md`, `packages/katlux-mcp-workflow/README.md` | Release Pipeline Hardening: Fix @katlux/mcp-core Topological Order, Direct-Publish Prebuild Guard, Publish-Flow latest Protection & README MCP Sync | [BUG-114](tasks/BUG-114-release-pipeline-hardening-fix-katlux-mcp-core-topological-order.md) |
 | `[BUG-115]` | `[ ] TODO` | `v0.4.0-alpha` | `apps/showcase/config/demoCrypto.ts`, `apps/showcase/composables/useDemoCrypto.ts`, `apps/showcase/server/api/encryptedDataList.get.ts`, `apps/showcase/pages/components/datatable.vue` | Eliminate Static Demo Passphrases from Client Bundles and Isolate Server Demo Keys to Nitro Server Utils | [BUG-115](tasks/BUG-115-eliminate-static-demo-passphrases-from-client-bundles-and-isolat.md) |
 | `[BUG-120]` | `[x] CLOSED` | `v0.4.0-alpha` | @katlux/providers | prepareOutboundFilter leaks plaintext encrypted-field filters in default non-strict mode | [BUG-120](tasks/BUG-120-prepareoutboundfilter-leaks-plaintext-encrypted-field-filters-in.md) |
-| `[BUG-121]` | `[ ] TODO` | `v0.4.0-alpha` | @katlux/providers | buildEncryptedFilterRewriteOptions skips blindIndexFields and trigramFields when rangeBuckets is configured with hmacKey | [BUG-121](tasks/BUG-121-buildencryptedfilterrewriteoptions-skips-blindindexfields-and-tr.md) |
+| `[BUG-121]` | `[x] CLOSED` | `v0.4.0-alpha` | @katlux/providers | buildEncryptedFilterRewriteOptions skips blindIndexFields and trigramFields when rangeBuckets is configured with hmacKey | [BUG-121](tasks/BUG-121-buildencryptedfilterrewriteoptions-skips-blindindexfields-and-tr.md) |
 
 ---
 

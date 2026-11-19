@@ -117,7 +117,7 @@ export async function buildEncryptedFilterRewriteOptions(
 			? { ...(options.trigramFields as Record<string, ITrigramFieldConfig>) }
 			: {}
 		for (const field of encryption.fields) {
-			if (!blindIndexFields[field] && !trigramFields[field] && !options.rangeBuckets?.[field]) {
+			if (!blindIndexFields[field] && !trigramFields[field]) {
 				blindIndexFields[field] = {
 					keyring,
 					column: `${field}_bidx`

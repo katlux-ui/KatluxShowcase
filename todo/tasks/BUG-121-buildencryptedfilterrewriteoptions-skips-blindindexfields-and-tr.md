@@ -1,11 +1,12 @@
 # [BUG-121] buildEncryptedFilterRewriteOptions skips blindIndexFields and trigramFields when rangeBuckets is configured with hmacKey
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Critical)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers
 - **Type**: `Bugfix / Security`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -23,5 +24,5 @@ In `buildEncryptedFilterRewriteOptions` (`packages/katlux-providers/services/Dat
 
 ## 3. Acceptance Criteria
 
-- [ ] In `buildEncryptedFilterRewriteOptions` (`packages/katlux-providers/services/DataProvider/outboundFilter.ts:111-122`), remove `&& !options.rangeBuckets?.[field]` so that encrypted fields configured with both `hmacKey` and `rangeBuckets` receive default `blindIndexFields` (`${field}_bidx`) and `trigramFields` (`${field}_trigrams`) in addition to `rangeBuckets` (`${field}_bucket`), matching `CSearchIndex.indexRow`.
-- [ ] Add unit tests verifying that fields with both `hmacKey` and `rangeBuckets` rewrite equality, substring, and range filters appropriately.
+- [x] In `buildEncryptedFilterRewriteOptions` (`packages/katlux-providers/services/DataProvider/outboundFilter.ts:111-122`), remove `&& !options.rangeBuckets?.[field]` so that encrypted fields configured with both `hmacKey` and `rangeBuckets` receive default `blindIndexFields` (`${field}_bidx`) and `trigramFields` (`${field}_trigrams`) in addition to `rangeBuckets` (`${field}_bucket`), matching `CSearchIndex.indexRow`.
+- [x] Add unit tests verifying that fields with both `hmacKey` and `rangeBuckets` rewrite equality, substring, and range filters appropriately.
