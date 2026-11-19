@@ -1,5 +1,9 @@
 ### `KLayout`
 - **Purpose**: Unified, slot-driven top-level application layout container. Adapts automatically based on slot presence (`header`, `aside`, `main`, `footer`) and dynamically forwards all slots to preset implementations.
+- **Props**:
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `scrollMode` | `'window' \| 'container'` | `'window'` | Controls scrolling behavior. `'window'` uses normal document/window scrolling; `'container'` locks the layout to `100dvh` and scrolls `.KLayout__main` internally. |
 - **Slots**:
 | Slot | Scope | Description |
 | --- | --- | --- |

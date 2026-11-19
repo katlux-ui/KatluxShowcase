@@ -6,6 +6,7 @@
 - **Component / Package**: `@katlux/toolkit` (`packages/katlux-toolkit/src/runtime/presets/default/components/{KLayout,KTree,KDataIterator}/**`, `packages/katlux-toolkit/src/runtime/components/{KLayout,KCombobox}/**`, `packages/katlux-toolkit/src/runtime/composables/useVirtualDataset.ts`)
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 

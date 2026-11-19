@@ -7,6 +7,7 @@
 - **Type**: `Security / Bugfix`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 

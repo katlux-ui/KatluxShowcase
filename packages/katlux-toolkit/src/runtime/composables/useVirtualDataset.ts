@@ -152,6 +152,7 @@ export function useVirtualDataset<T = any>(
 			)
 		}),
 		items: datasetItems,
+		getItem: (index: number) => deliveredIndexCache.value.get(index) as T,
 		itemHeight: computed(() => resolveItemHeightOption() ?? 40),
 		containerHeight: computed(() => toValue(options.viewportHeight) ?? toValue(options.containerHeight) ?? 500),
 		buffer: computed(() => toValue(options.buffer) ?? 5),
@@ -549,13 +550,32 @@ export function useVirtualDataset<T = any>(
 	const focusedIndex = ref<number>(-1)
 	const theadStickyOffset = options.theadStickyOffset ?? 40
 
+	const getDynamicRowOffsetAndHeight = (index: number, fn: (row: T, index: number) => number) => {
+		let top = 0
+		for (let i = 0; i < index; i++) {
+			const item = (deliveredIndexCache.value.get(i) ?? datasetItems.value[i]) as T
+			top += fn(item, i)
+		}
+		const targetItem = (deliveredIndexCache.value.get(index) ?? datasetItems.value[index]) as T
+		return { top, height: fn(targetItem, index) }
+	}
+
 	const ensureVisible = (index: number) => {
 		const total = datasetItems.value.length
 		if (total === 0) return
-		const itemH = resolveDomItemHeight(containerRef.value, resolveItemHeightOption())
+		const itemHeightOpt = resolveItemHeightOption()
 		const vpH = resolveDomViewportHeight(containerRef.value, viewportHeight.value, toValue(options.viewportHeight) ?? toValue(options.containerHeight))
-		const rowTop = index * itemH
-		const rowBottom = rowTop + itemH
+		let rowTop: number
+		let rowBottom: number
+		if (typeof itemHeightOpt === 'function') {
+			const { top, height } = getDynamicRowOffsetAndHeight(index, itemHeightOpt)
+			rowTop = top
+			rowBottom = top + height
+		} else {
+			const itemH = resolveDomItemHeight(containerRef.value, itemHeightOpt)
+			rowTop = index * itemH
+			rowBottom = rowTop + itemH
+		}
 
 		if (rowTop < scrollTop.value) {
 			scrollToIndex(index, 'auto', index > 0 ? resolveDomTheadOffset(containerRef.value, theadStickyOffset) : 0)
@@ -570,15 +590,42 @@ export function useVirtualDataset<T = any>(
 		if (!toValue(options.virtualScroll)) return
 		const total = datasetItems.value.length
 		if (total === 0) return
-		const itemH = resolveDomItemHeight(containerRef.value, resolveItemHeightOption())
+		const itemHeightOpt = resolveItemHeightOption()
 		const vpH = resolveDomViewportHeight(containerRef.value, viewportHeight.value, toValue(options.viewportHeight) ?? toValue(options.containerHeight))
+		let firstInView = 0
+		let lastInView = total - 1
+		let pageStep = 1
+		if (typeof itemHeightOpt === 'function') {
+			let acc = 0
+			let foundFirst = false
+			for (let i = 0; i < total; i++) {
+				const item = (deliveredIndexCache.value.get(i) ?? datasetItems.value[i]) as T
+				const h = itemHeightOpt(item, i)
+				if (!foundFirst && acc + h > scrollTop.value) {
+					firstInView = i
+					foundFirst = true
+				}
+				if (acc + h <= scrollTop.value + vpH) {
+					lastInView = i
+				} else if (foundFirst) {
+					break
+				}
+				acc += h
+			}
+			pageStep = Math.max(1, lastInView - firstInView)
+		} else {
+			const itemH = resolveDomItemHeight(containerRef.value, itemHeightOpt)
+			firstInView = Math.floor(scrollTop.value / itemH)
+			lastInView = Math.min(total - 1, Math.floor((scrollTop.value + vpH) / itemH) - 1)
+			pageStep = Math.max(1, Math.floor(vpH / itemH))
+		}
 		const next = computeNextKeyboardFocusIndex({
 			key: e.key,
 			currentFocus: focusedIndex.value,
 			total,
-			firstInView: Math.floor(scrollTop.value / itemH),
-			lastInView: Math.min(total - 1, Math.floor((scrollTop.value + vpH) / itemH) - 1),
-			pageStep: Math.max(1, Math.floor(vpH / itemH))
+			firstInView,
+			lastInView,
+			pageStep
 		})
 		if (!next) return
 		e.preventDefault()
