@@ -36,6 +36,9 @@
   - **Archive Policy**: Do not read entire directories in `todo/archive/` in bulk. Use `katlux_workflow_inspect({ action: "archive", milestone })` or `action: "get", id: "<ID>"` when investigating historical tasks.
   - When completing a task, update its acceptance criteria and transition it to `[x] CLOSED` via `katlux_workflow_task` (or update `todo/tasks/` and `todo/INDEX.md` consistently when running outside MCP).
   - **Session Scoping (Zero History Compounding)**: Complete one task or bug per conversation session. When a task is verified and closed, create a git commit/checkpoint and start a fresh session for the next task rather than compounding conversation trajectory tokens across unrelated epics.
+  - **One Task = One Concern (Mandatory Task Splitting)**:
+    - Every task or bug ticket MUST represent **one single concern**. Never bundle multiple unrelated audit findings or subsystem refactors into a single ticket when creating tasks.
+    - Before starting implementation on an assigned task, if the ticket bundles multiple distinct concerns or will touch 15+ files across subsystems, **warn the user upfront** and propose splitting it into smaller single-concern tasks before mass-reading or editing files.
 - **🛑 Systemic Architecture & Anti-"Whack-a-Mole" Standards**:
   - **Strict Feature Freeze**: No new feature development is permitted until all active defects (`BUG-063` through `BUG-084`) and technical debt items are resolved and verified.
   - **Dual-Case Testing (Positive + Negative Pairs)**: Every bug fix must include tests for both:
@@ -64,9 +67,13 @@
     - `query: "type:IDataProviderOptions"`
     - `query: "token:color"`
   - **Usages, Line Boundaries & Cross-Stack Traversal**: Call `call_mcp_tool` with `ServerName: "katlux"`, `ToolName: "katlux_inspect_project"`, e.g.:
-    - `scope: "slice", target: "<symbol>"` — obtains all usage sites with exact `[Lstart-Lend]` line boundaries in ~150ms.
+    - `scope: "slice", target: "<symbol>", limit: 5, includeCode: true` — always pass a tight `limit` (e.g. `5–10`) to avoid barrel-import noise, and pass `includeCode: true` when inspecting a specific symbol so you get the code and `[Lstart-Lend]` in one call without a follow-up `read_file`.
     - `scope: "overview"` / `scope: "stats"` — project architectural summary.
-  - **Bounded `read_file` Calls (`StartLine` & `EndLine` Mandatory)**: NEVER call `read_file` without `StartLine` and `EndLine` on source or test files (>150 lines). Once `[Lstart-Lend]` is obtained from `katlux_inspect_project`, read the complete target function or block (`30–120 lines`) in **one single bounded `read_file` call**. NEVER make multiple consecutive 30-line micro-reads or unbounded 800-line full-file reads.
+  - **Bounded `read_file` Calls & Exact Cited Line Numbers (`StartLine` & `EndLine` Mandatory)**:
+    - **Exact Cited Lines First**: Whenever a task description, compiler error, or test stack trace already cites line numbers (e.g. `file.ts:358-429` or `spec.ts:207`), read **ONLY that exact range (`±20–25` lines)**. NEVER sweep entire 600+ line files in 120–200 line chunks when exact line numbers are provided.
+    - Otherwise, once `[Lstart-Lend]` is obtained from `katlux_inspect_project`, read the complete target function or block (`30–120 lines`) in **one single bounded `read_file` call**. NEVER call `read_file` without `StartLine` and `EndLine` on source or test files (>150 lines), and NEVER make multiple consecutive 30-line micro-reads or unbounded 800-line full-file reads.
+  - **Consolidated `edit_file` Calls (Max 1–2 per File)**:
+    - Plan all edits to a file upfront and combine adjacent hunks into **1–2 contiguous `edit_file` calls per file**. NEVER issue 5–10 separate single-hunk `edit_file` calls on the same file.
   - **Zero Post-Edit Re-Reads**: NEVER call `read_file` on a file you already read or just edited in the current session. Trust the `edit_file` response or check changes via `git diff <file>` (~50 tokens).
   - **Restricted `run_command` Scope**: `run_command` is reserved strictly for executing targeted tests (`npm run ai:test`), global checks (`npm run ai:check`), build scripts, and git operations.
 - **AI-Condensed Testing & Diagnostics**:
