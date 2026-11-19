@@ -1,5 +1,6 @@
 import type { IRequestOptions } from '../../types'
 import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../../EncryptionProvider/types'
+import { getSafeKeyIdentifier, getLruCacheEntry, setLruCacheEntry } from '../../EncryptionProvider/cryptoUtils'
 
 /**
  * Hashes auth identity to safely isolate cache keys across users on the server without
@@ -38,7 +39,7 @@ export function hashIdentity(str: string): string {
 	return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16)
 }
 
-const ephemeralKeyDiscriminators = new Map<string, string>()
+export const ephemeralKeyDiscriminators = new Map<string, string>()
 const ephemeralObjectDiscriminators = new WeakMap<object, string>()
 let warnedMissingKid = false
 
@@ -67,21 +68,14 @@ export function getEphemeralPassphraseDiscriminator(rawKey: any): string {
 		return id
 	}
 
-	let keyLookup = ''
-	if (typeof rawKey === 'string') {
-		keyLookup = rawKey
-	} else if (rawKey instanceof Uint8Array) {
-		keyLookup = Array.from(rawKey).join(',')
-	} else if (rawKey instanceof ArrayBuffer) {
-		keyLookup = Array.from(new Uint8Array(rawKey)).join(',')
-	} else {
-		keyLookup = String(rawKey ?? '')
-	}
+	const keyLookup = (typeof rawKey === 'string' || rawKey instanceof Uint8Array || rawKey instanceof ArrayBuffer)
+		? getSafeKeyIdentifier(rawKey)
+		: `p_${String(rawKey ?? '')}`
 
-	let id = ephemeralKeyDiscriminators.get(keyLookup)
+	let id = getLruCacheEntry(ephemeralKeyDiscriminators, keyLookup)
 	if (!id) {
 		id = randomEphemId()
-		ephemeralKeyDiscriminators.set(keyLookup, id)
+		setLruCacheEntry(ephemeralKeyDiscriminators, keyLookup, id)
 	}
 
 	if (!warnedMissingKid && typeof console !== 'undefined' && console.warn) {

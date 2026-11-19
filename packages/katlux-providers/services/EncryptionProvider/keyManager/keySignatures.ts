@@ -6,7 +6,7 @@ import type {
 	IBlindIndexOptions,
 	TKeyProvider
 } from '../types'
-import { getSubtleCrypto, textEncoder, canonicalizeJson } from '../cryptoUtils'
+import { getSubtleCrypto, textEncoder, canonicalizeJson, getSafeKeyIdentifier, getLruCacheEntry, setLruCacheEntry } from '../cryptoUtils'
 import { fromBase64, toBase64 } from './encodingUtils'
 import { normalizeFilterValue, type INormalizeOptions } from '../../utils/normalization'
 
@@ -266,8 +266,8 @@ export async function deriveBlindIndexHmacKey(
 		}
 
 		const targetIterations = options?.kdfIterations ?? 310_000
-		const cacheKey = `${resolvedKey}:${targetIterations}`
-		const cachedKey = _bidxHmacKeyCache.get(cacheKey)
+		const cacheKey = `${getSafeKeyIdentifier(resolvedKey)}:${targetIterations}`
+		const cachedKey = getLruCacheEntry(_bidxHmacKeyCache, cacheKey)
 		if (cachedKey) {
 			return cachedKey
 		}
@@ -318,7 +318,7 @@ export async function deriveBlindIndexHmacKey(
 		// Immediate zeroization of intermediate masterBits
 		new Uint8Array(masterBits).fill(0)
 
-		_bidxHmacKeyCache.set(cacheKey, derivedHmacKey)
+		setLruCacheEntry(_bidxHmacKeyCache, cacheKey, derivedHmacKey)
 		return derivedHmacKey
 	}
 

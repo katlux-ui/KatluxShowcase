@@ -17,6 +17,8 @@ import {
 	textEncoder,
 	textDecoder,
 	getSafeKeyIdentifier,
+	getLruCacheEntry,
+	setLruCacheEntry,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
 	attachSaltDerivationBudget,
 	acquireSaltDerivationSlot
@@ -210,7 +212,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		// Direct CryptoKey provided
 		if (typeof rawKey !== 'string' && (rawKey as CryptoKey).algorithm) {
 			const res: IResolvedWebCryptoKey = { cryptoKey: rawKey as CryptoKey, kdf: 'direct', keyId: currentKeyId }
-			this._keyringCache.set(currentKeyId, res)
+			setLruCacheEntry(this._keyringCache, currentKeyId, res)
 			if (!keyProvider || keyProvider === this.defaultKey) {
 				this._cachedKey = rawKey as CryptoKey
 				this._cachedKdf = 'direct'
@@ -220,7 +222,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 
 		if (rawKey instanceof Uint8Array || rawKey instanceof ArrayBuffer) {
-			const cached = this._keyringCache.get(currentKeyId)
+			const cached = getLruCacheEntry(this._keyringCache, currentKeyId)
 			if (cached) {
 				return cached
 			}
@@ -241,7 +243,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				['encrypt', 'decrypt']
 			)
 			const res: IResolvedWebCryptoKey = { cryptoKey, kdf: 'raw', keyId: currentKeyId }
-			this._keyringCache.set(currentKeyId, res)
+			setLruCacheEntry(this._keyringCache, currentKeyId, res)
 			if (!keyProvider || keyProvider === this.defaultKey) {
 				this._cachedKey = cryptoKey
 				this._cachedKdf = 'raw'
@@ -279,7 +281,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 
 		// Check multi-key keyring cache if no options.kdfSalt and saltOverride is absent or matches cached salt
 		if (!options?.kdfSalt) {
-			const cached = this._keyringCache.get(currentKeyId)
+			const cached = getLruCacheEntry(this._keyringCache, currentKeyId)
 			if (cached) {
 				const cMatchesKdf = !cached.kdf || cached.kdf.toLowerCase() === kdf
 				const cMatchesIter = !targetIter || cached.iter === targetIter
@@ -317,7 +319,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 				})
 				const res: IResolvedWebCryptoKey = { cryptoKey: derived.key, salt: derived.salt, kdf: 'PBKDF2', iter: iterations, keyId: currentKeyId }
 				if (canDedupeInflight) {
-					this._keyringCache.set(currentKeyId, res)
+					setLruCacheEntry(this._keyringCache, currentKeyId, res)
 					if (!keyProvider || keyProvider === this.defaultKey) {
 						this._cachedKey = derived.key
 						this._cachedSalt = derived.salt
@@ -359,7 +361,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			})
 			const res: IResolvedWebCryptoKey = { cryptoKey: derived.key, salt: derived.salt, kdf: 'HKDF', keyId: currentKeyId }
 			if (!saltOverride && !options?.kdfSalt) {
-				this._keyringCache.set(currentKeyId, res)
+				setLruCacheEntry(this._keyringCache, currentKeyId, res)
 				if (!keyProvider || keyProvider === this.defaultKey) {
 					this._cachedKey = derived.key
 					this._cachedSalt = derived.salt
@@ -398,7 +400,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 
 		const res: IResolvedWebCryptoKey = { cryptoKey, kdf: 'none', keyId: currentKeyId }
-		this._keyringCache.set(currentKeyId, res)
+		setLruCacheEntry(this._keyringCache, currentKeyId, res)
 		if (!keyProvider || keyProvider === this.defaultKey) {
 			this._cachedKey = cryptoKey
 			this._cachedKdf = 'none'
@@ -423,8 +425,8 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			const promises = Object.entries(effectiveKeys).map(async ([kid, keyProv]) => {
 				const res = await this.resolveCryptoKey(keyProv, undefined, undefined, { ...options, key: keyProv, kid })
 				const keyId = res.keyId ?? getSafeKeyIdentifier(await this.resolveRawKey(keyProv))
-				this._keyringCache.set(keyId, res)
-				this._keyringCache.set(`kid:${kid}`, res)
+				setLruCacheEntry(this._keyringCache, keyId, res)
+				setLruCacheEntry(this._keyringCache, `kid:${kid}`, res)
 				return { kid, res, keyId }
 			})
 			const results = await Promise.all(promises)

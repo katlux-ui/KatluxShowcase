@@ -1,6 +1,6 @@
 # [BUG-098] Hash Raw-Key Map Keys and Add Bounded LRU Eviction to Key Caches
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`, `packages/katlux-providers/services/RequestProvider/**`)
@@ -36,5 +36,5 @@ Split findings m4, m5, m7, and m8/m9 into BUG-116, BUG-117, BUG-118, and BUG-119
 
 ## 4. Acceptance Criteria
 
-- [ ] Replace raw key material in module-level Map keys in `_bidxHmacKeyCache` (`keySignatures.ts:13, 235`) and `ephemeralKeyDiscriminators` (`requestIdentityHelpers.ts:41, 70-85`) with hashed identifiers (`getSafeKeyIdentifier` / SHA-256 digest).
-- [ ] Enforce bounded LRU eviction (e.g. max 100 entries) on `_bidxHmacKeyCache`, `ephemeralKeyDiscriminators`, and provider `_keyringCache` maps.
+- [x] Replace raw key material in module-level Map keys in `_bidxHmacKeyCache` (`keySignatures.ts:13, 235`) and `ephemeralKeyDiscriminators` (`requestIdentityHelpers.ts:41, 70-85`) with hashed identifiers (`getSafeKeyIdentifier` / SHA-256 digest).
+- [x] Enforce bounded LRU eviction (e.g. max 100 entries) on `_bidxHmacKeyCache`, `ephemeralKeyDiscriminators`, and provider `_keyringCache` maps.

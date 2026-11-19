@@ -153,6 +153,46 @@ export function getKeyIdentifier(keyProvider?: any, defaultKey?: any): string {
 	return getSafeKeyIdentifier(target)
 }
 
+export const DEFAULT_KEY_CACHE_MAX_SIZE = 100
+
+/**
+ * Retrieves an entry from an LRU Map cache and refreshes its recency position.
+ */
+export function getLruCacheEntry<K, V>(cache: Map<K, V>, key: K): V | undefined {
+	const value = cache.get(key)
+	if (value !== undefined) {
+		cache.delete(key)
+		cache.set(key, value)
+	}
+	return value
+}
+
+/**
+ * Inserts or updates an entry in a bounded LRU Map cache, evicting the least-recently-used
+ * entry if the cache has reached `maxSize`.
+ */
+export function setLruCacheEntry<K, V>(
+	cache: Map<K, V>,
+	key: K,
+	value: V,
+	maxSize: number = DEFAULT_KEY_CACHE_MAX_SIZE,
+	onEvict?: (evictedKey: K, evictedValue: V) => void
+): void {
+	if (cache.has(key)) {
+		cache.delete(key)
+	} else if (cache.size >= maxSize) {
+		const oldestKey = cache.keys().next().value
+		if (oldestKey !== undefined) {
+			const oldestValue = cache.get(oldestKey)
+			cache.delete(oldestKey)
+			if (oldestValue !== undefined && onEvict) {
+				onEvict(oldestKey, oldestValue)
+			}
+		}
+	}
+	cache.set(key, value)
+}
+
 /**
  * Detects whether an error thrown during ciphertext decryption is an authentication failure
  * (e.g. tag mismatch, invalid AAD, corrupted ciphertext) across Web Crypto and Node.js runtimes.

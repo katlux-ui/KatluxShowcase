@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CKeyManager } from './CKeyManager'
-import { getSubtleCrypto, getRandomValues } from './cryptoUtils'
+import { getSubtleCrypto, getRandomValues, getSafeKeyIdentifier } from './cryptoUtils'
 import { clearBlindIndexKeyCache, _bidxHmacKeyCache } from './keyManager/keySignatures'
 
 describe('CKeyManager — Core Key Ops, Wrapping & KDF', () => {
@@ -469,13 +469,15 @@ describe('CKeyManager — Core Key Ops, Wrapping & KDF', () => {
 			const keyDefault = await CKeyManager.deriveBlindIndexHmacKey(passphrase)
 			expect(deriveBitsSpy).toHaveBeenCalledTimes(1)
 			expect((deriveBitsSpy.mock.calls[0][0] as Pbkdf2Params).iterations).toBe(310_000)
-			expect(_bidxHmacKeyCache.has(`${passphrase}:310000`)).toBe(true)
+			expect(_bidxHmacKeyCache.has(`${passphrase}:310000`)).toBe(false)
+			expect(_bidxHmacKeyCache.has(`${getSafeKeyIdentifier(passphrase)}:310000`)).toBe(true)
 
 			// 2. Custom kdfIterations (e.g. 100,000 for Cloudflare Workers) -> cache miss, distinct CryptoKey
 			const key100k = await CKeyManager.deriveBlindIndexHmacKey(passphrase, { kdfIterations: 100_000 })
 			expect(deriveBitsSpy).toHaveBeenCalledTimes(2)
 			expect((deriveBitsSpy.mock.calls[1][0] as Pbkdf2Params).iterations).toBe(100_000)
-			expect(_bidxHmacKeyCache.has(`${passphrase}:100000`)).toBe(true)
+			expect(_bidxHmacKeyCache.has(`${passphrase}:100000`)).toBe(false)
+			expect(_bidxHmacKeyCache.has(`${getSafeKeyIdentifier(passphrase)}:100000`)).toBe(true)
 			expect(key100k).not.toBe(keyDefault)
 
 			// 3. Re-calling with 100,000 hits cache without re-deriving

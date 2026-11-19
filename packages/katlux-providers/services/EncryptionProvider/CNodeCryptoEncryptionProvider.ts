@@ -14,6 +14,9 @@ import { CKeyManager } from './CKeyManager'
 import {
 	safeSetProperty,
 	getSafeKeyIdentifier,
+	getLruCacheEntry,
+	setLruCacheEntry,
+	DEFAULT_KEY_CACHE_MAX_SIZE,
 	isAuthOrDecryptionError,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
 	attachSaltDerivationBudget,
@@ -164,6 +167,14 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		this._cachedKeyId = keyId
 	}
 
+	private _setKeyringCached(key: string, entry: ICachedNodeKeyEntry): void {
+		setLruCacheEntry(this._keyringCache, key, entry, DEFAULT_KEY_CACHE_MAX_SIZE, (_evictedKey, evictedEntry) => {
+			if (!this.isKeyRetained(evictedEntry.key)) {
+				evictedEntry.key.fill(0)
+			}
+		})
+	}
+
 	override async warmupKey(options?: IEncryptionContext): Promise<void> {
 		const effectiveKeys = options?.keys || this.keys
 		if (effectiveKeys && Object.keys(effectiveKeys).length > 0) {
@@ -172,8 +183,8 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 					const res = await this.deriveKeyAsync(keyProv, undefined, undefined, { ...options, key: keyProv, kid })
 					const raw = await this.resolveRawKeyAsync(keyProv)
 					const keyId = getSafeKeyIdentifier(raw)
-					this._keyringCache.set(keyId, res)
-					this._keyringCache.set(`kid:${kid}`, res)
+					this._setKeyringCached(keyId, res)
+					this._setKeyringCached(`kid:${kid}`, res)
 					return { kid, res }
 				})
 			)
@@ -199,8 +210,8 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				const res = this.deriveKeySync(keyProv, undefined, undefined, { ...options, key: keyProv, kid })
 				const raw = this.resolveRawKeySync(keyProv)
 				const keyId = getSafeKeyIdentifier(raw)
-				this._keyringCache.set(keyId, res)
-				this._keyringCache.set(`kid:${kid}`, res)
+				this._setKeyringCached(keyId, res)
+				this._setKeyringCached(`kid:${kid}`, res)
 				results.push({ kid, res })
 			}
 			const effectiveActiveKid = options?.activeKid || this.activeKid
@@ -246,10 +257,10 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		const currentKeyId = getSafeKeyIdentifier(raw)
 		if (Buffer.isBuffer(raw)) {
 			if (raw.length === 32) {
-				const cached = this._keyringCache.get(currentKeyId)
+				const cached = getLruCacheEntry(this._keyringCache, currentKeyId)
 				if (cached) return { cached, currentKeyId, compoundKey: '' }
 				const res: ICachedNodeKeyEntry = { key: Buffer.from(raw), kdf: 'raw' }
-				this._keyringCache.set(currentKeyId, res)
+				this._setKeyringCached(currentKeyId, res)
 				if (!keyProvider || keyProvider === this.defaultKey) {
 					this._cachedKey = res.key
 					this._cachedKdf = 'raw'
@@ -283,7 +294,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 
 		if (!options?.kdfSalt) {
-			const cached = this._keyringCache.get(currentKeyId)
+			const cached = getLruCacheEntry(this._keyringCache, currentKeyId)
 			const cMatchesSalt = !normalizedSalt || (cached?.salt !== undefined && normalizedSalt === cached.salt)
 			if (cached && cMatchesSalt && (!cached.kdf || cached.kdf.toLowerCase() === kdf) && (!targetIter || cached.iter === targetIter)) {
 				return { cached, currentKeyId, compoundKey: '' }
@@ -323,7 +334,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		options?: IEncryptionContext
 	): ICachedNodeKeyEntry {
 		if (!saltOverride && !options?.kdfSalt) {
-			this._keyringCache.set(currentKeyId, res)
+			this._setKeyringCached(currentKeyId, res)
 			if (!keyProvider || keyProvider === this.defaultKey) {
 				this._setPrimaryCached(res, currentKeyId, options)
 			}
@@ -374,7 +385,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			}
 			const key = crypto.createHash('sha256').update(passphrase, 'utf8').digest()
 			res = { key, kdf: 'none' }
-			this._keyringCache.set(prep.currentKeyId, res)
+			this._setKeyringCached(prep.currentKeyId, res)
 			if (!keyProvider || keyProvider === this.defaultKey) {
 				this._cachedKey = key
 				this._cachedKdf = 'none'
@@ -442,7 +453,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			}
 			const key = crypto.createHash('sha256').update(passphrase, 'utf8').digest()
 			const res = { key, kdf: 'none' }
-			this._keyringCache.set(prep.currentKeyId, res)
+			this._setKeyringCached(prep.currentKeyId, res)
 			if (!keyProvider || keyProvider === this.defaultKey) {
 				this._cachedKey = key
 				this._cachedKdf = 'none'
