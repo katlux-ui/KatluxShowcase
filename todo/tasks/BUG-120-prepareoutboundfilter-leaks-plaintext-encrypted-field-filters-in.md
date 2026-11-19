@@ -1,11 +1,12 @@
 # [BUG-120] prepareOutboundFilter leaks plaintext encrypted-field filters in default non-strict mode
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Critical)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers
 - **Type**: `Bugfix / Security`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -23,5 +24,5 @@ When `encryption: { enabled: true, key: '...', fields: ['ssn'] }` is configured 
 
 ## 3. Acceptance Criteria
 
-- [ ] In `prepareOutboundFilter` (`packages/katlux-providers/services/DataProvider/outboundFilter.ts:151-162`), fail closed (throw `ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK`) by default whenever a filter references a configured encrypted field (`encryption.enabled === true`) and no searchable encryption rewrite configuration is available, unless an explicit opt-in flag (e.g. `allowPlaintextServerFilter: true`) is configured.
-- [ ] Add unit tests verifying non-strict encrypted server providers refuse to send plaintext filters on encrypted fields in query strings by default, while allowing them when `allowPlaintextServerFilter: true` is explicitly configured.
+- [x] In `prepareOutboundFilter` (`packages/katlux-providers/services/DataProvider/outboundFilter.ts:151-162`), fail closed (throw `ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK`) by default whenever a filter references a configured encrypted field (`encryption.enabled === true`) and no searchable encryption rewrite configuration is available, unless an explicit opt-in flag (e.g. `allowPlaintextServerFilter: true`) is configured.
+- [x] Add unit tests verifying non-strict encrypted server providers refuse to send plaintext filters on encrypted fields in query strings by default, while allowing them when `allowPlaintextServerFilter: true` is explicitly configured.

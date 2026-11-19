@@ -141,8 +141,8 @@ export async function buildEncryptedFilterRewriteOptions(
  *
  * When field-level encryption and searchable encryption are enabled, every criterion on an encrypted
  * field is rewritten into blind-index / trigram / range-bucket tokens via rewriteEncryptedFilters.
- * Fails closed whenever searchable encryption (or strict mode) is active and an encrypted field
- * would still be serialized in plaintext.
+ * Fails closed by default whenever an encrypted field would be serialized in plaintext, unless
+ * `allowPlaintextServerFilter: true` is explicitly configured in non-strict mode.
  */
 export async function prepareOutboundFilter(
 	filter: IDataFilter,
@@ -158,15 +158,15 @@ export async function prepareOutboundFilter(
 
 	const rewriteOptions = await buildEncryptedFilterRewriteOptions(encryption)
 	if (!rewriteOptions) {
-		if (encryption.strict) {
-			throw new Error(
-				'[Katlux Providers] ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK: Refusing to send a filter on encrypted field(s) to the server in plaintext under strict mode. Configure searchable encryption (searchIndex + hmacKey, blindIndexFields, trigramFields or rangeBuckets) for the filtered field(s).'
+		if (encryption.allowPlaintextServerFilter === true && !encryption.strict) {
+			console.warn(
+				'[Katlux Providers] Warning: Filter references encrypted field(s) without client-side searchable encryption (hmacKey / blindIndexFields / trigramFields / rangeBuckets). Filter is sent as-is because allowPlaintextServerFilter is enabled.'
 			)
+			return filter
 		}
-		console.warn(
-			'[Katlux Providers] Warning: Filter references encrypted field(s) without client-side searchable encryption (hmacKey / blindIndexFields / trigramFields / rangeBuckets). Filter is sent as-is for server-side indexing.'
+		throw new Error(
+			'[Katlux Providers] ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK: Refusing to send a filter on encrypted field(s) to the server in plaintext. Configure searchable encryption (searchIndex + hmacKey, blindIndexFields, trigramFields or rangeBuckets) for the filtered field(s), or explicitly opt in with allowPlaintextServerFilter: true.'
 		)
-		return filter
 	}
 
 	const rewritten = await rewriteEncryptedFilters(filter, rewriteOptions)

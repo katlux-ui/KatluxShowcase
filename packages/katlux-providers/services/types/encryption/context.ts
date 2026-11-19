@@ -183,6 +183,12 @@ export interface IProviderEncryptionOptions {
 	/** Enable HMAC-SHA256 blind indexing and trigram search index on encrypted fields for local DataProviders */
 	searchIndex?: boolean
 	/**
+	 * Explicitly permits sending plaintext filters for encrypted fields in outbound server queries
+	 * when no searchable encryption rewrite configuration is available (in non-strict mode).
+	 * Defaults to false (fail-closed: throws ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK).
+	 */
+	allowPlaintextServerFilter?: boolean
+	/**
 	 * Whether to allow matching against unscoped legacy blind index tokens (without field domain separation).
 	 * Defaults to false for security (prevents cross-field and equality-vs-trigram token collisions).
 	 */
