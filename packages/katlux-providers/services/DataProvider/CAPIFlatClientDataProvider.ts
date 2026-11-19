@@ -337,11 +337,12 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 
 		const res = await prepareIncomingEncryptedRows(this._getEncryptionHost(), normalized.rows, {
 			requireConfiguredFields: true,
+			populateCache: true,
 			isStale
 		})
 		if (res.stale) return { hydrated: true }
 
-		this.allData = res.rows
+		this._assignAllData(res.rows, Boolean(this.isEncryptionEnabled && this.encryption?.decryptedCache))
 		this.loadedBatches.add(1)
 		this._filterDirty = true
 		this._sortDirty = true

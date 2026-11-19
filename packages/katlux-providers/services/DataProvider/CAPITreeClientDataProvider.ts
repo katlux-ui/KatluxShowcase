@@ -165,8 +165,12 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		const normalized = normalizeDataResult<TRow>(result)
 		if (!normalized) return { hydrated: false }
 
-		const res = await prepareIncomingEncryptedRows(this._getEncryptionHost(), normalized.rows, { requireConfiguredFields: true })
-		this._applyTreeData(res.rows)
+		const res = await prepareIncomingEncryptedRows(this._getEncryptionHost(), normalized.rows, {
+			requireConfiguredFields: true,
+			populateCache: true,
+			decryptedNodeMap: this._decryptedNodeMap
+		})
+		this._applyTreeData(res.rows, Boolean(this.isEncryptionEnabled && this.encryption?.decryptedCache))
 		this.loadedBatches.add(1)
 		await this.loadPageData()
 		this.initialLoad = false
