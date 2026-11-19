@@ -39,7 +39,13 @@ export function isDataEncrypted(provider?: IEncryptionProvider, data?: any): boo
 		return true
 	}
 	if (Array.isArray(data)) {
-		return data.some(item => item !== null && typeof item === 'object' && isDataEncrypted(provider, item))
+		for (let i = 0; i < data.length; i++) {
+			const item = data[i]
+			if (item !== undefined && item !== null) {
+				return typeof item === 'object' && isDataEncrypted(provider, item)
+			}
+		}
+		return false
 	}
 	if (data.data && typeof data.data === 'object' && isDataEncrypted(provider, data.data)) {
 		return true

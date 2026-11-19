@@ -314,7 +314,6 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	private _createTreeNodeFilterEvaluator(): (node: any) => boolean {
 		let warnedUncached = false
 		return (node: any) => {
-			if (this._activeFilterEvaluator) return this._activeFilterEvaluator(node)
 			const rowData = node.data || node
 			if (this.encryption?.decryptedCache) {
 				const dec = this.getDecryptedRow(rowData) || this._decryptedNodeMap.get(node.id)

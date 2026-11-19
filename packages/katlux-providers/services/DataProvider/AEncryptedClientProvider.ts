@@ -48,24 +48,40 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		}
 	}
 
+	protected _containsEncryptedPayload(row: any): boolean {
+		if (!row || typeof row !== 'object') return false
+		if (row.__encrypted === true) return true
+		const fields = this.encryption?.fields
+		if (fields && fields.length > 0) {
+			return fields.some(f => {
+				const val = row[f]
+				return val !== null && typeof val === 'object' && val.__encrypted === true
+			})
+		}
+		return false
+	}
+
 	getDecryptedRow(rowOrId: any): TRow | undefined {
 		if (rowOrId === undefined || rowOrId === null) return undefined
 		if (typeof rowOrId === 'object') {
 			const ref = this._decryptedRefCache.get(rowOrId)
-			if (ref) return ref
+			if (ref && !this._containsEncryptedPayload(ref)) return ref
 			const id = (rowOrId as any)[this.idKey] ?? (rowOrId as any).id ?? (rowOrId as any)._id
 			if (id !== undefined && id !== null && this._decryptedCache.has(id)) {
-				return this._decryptedCache.get(id)
+				const cached = this._decryptedCache.get(id)
+				if (cached && !this._containsEncryptedPayload(cached)) return cached
 			}
 			return undefined
 		}
 		if (this._decryptedCache.has(rowOrId)) {
-			return this._decryptedCache.get(rowOrId)
+			const cached = this._decryptedCache.get(rowOrId)
+			if (cached && !this._containsEncryptedPayload(cached)) return cached
 		}
 		return undefined
 	}
 
 	cacheDecryptedRow(rowOrId: any, decryptedRow: TRow): void {
+		if (this._containsEncryptedPayload(decryptedRow)) return
 		if (rowOrId && typeof rowOrId === 'object') {
 			this._decryptedRefCache.set(rowOrId, decryptedRow)
 			const id = (rowOrId as any)[this.idKey] ?? (rowOrId as any).id ?? (rowOrId as any)._id

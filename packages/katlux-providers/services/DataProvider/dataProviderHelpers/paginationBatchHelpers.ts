@@ -186,19 +186,37 @@ export function hasUnindexedEncryptedFilter<TRow>(
 			return node.value.some((child) => inspectNode(child))
 		}
 		if (!node.field) return false
-		const fieldEncrypted = hasWholeRowEnvelope || isFieldEncrypted(node.field, sampleRows)
-		if (!fieldEncrypted) return false
+		const checkField = (fieldName: string): boolean => {
+			const fieldEncrypted = hasWholeRowEnvelope || isFieldEncrypted(fieldName, sampleRows)
+			if (!fieldEncrypted) return false
 
-		const hasSearchIndex = Boolean(searchIndex?.isFieldIndexed?.(node.field))
-		const hasRangeBucket = Boolean(rangeBuckets?.[node.field])
-		const op = node.operator ?? EDataFilterOperator.Equal
+			const hasSearchIndex = Boolean(searchIndex?.isFieldIndexed?.(fieldName))
+			const hasRangeBucket = Boolean(rangeBuckets?.[fieldName])
+			const op = node.operator ?? EDataFilterOperator.Equal
 
-		if (RANGE_OPERATORS.has(op)) {
-			return !hasRangeBucket
-		}
-		if (!hasSearchIndex) {
+			if (RANGE_OPERATORS.has(op)) {
+				return !hasRangeBucket
+			}
+			if (!hasSearchIndex) {
+				return true
+			}
+			if (EXACT_OPERATORS.has(op)) {
+				return false
+			}
+			if (SUBSTRING_OPERATORS.has(op)) {
+				const q = typeof (node as any).value === 'string' ? (node as any).value.trim() : ''
+				return q.length < minSearchLength
+			}
 			return true
 		}
+
+		if (typeof node.field === 'object' && !Array.isArray(node.field)) {
+			return Object.keys(node.field).some(checkField)
+		}
+		if (typeof node.field === 'string') {
+			return checkField(node.field)
+		}
+		return false
 		if (EXACT_OPERATORS.has(op)) {
 			return false
 		}

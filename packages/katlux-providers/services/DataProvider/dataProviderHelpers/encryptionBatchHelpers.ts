@@ -86,9 +86,21 @@ export async function prepareIncomingEncryptedRows<TRow>(
 	}
 
 	if (options?.populateCache && host.encryption?.decryptedCache) {
+		const fields = host.encryption?.fields
 		for (let i = 0; i < encryptedRows.length; i++) {
-			host.cacheDecryptedRow(encryptedRows[i], rows[i])
-			recordDecryptedNodeMap(options.decryptedNodeMap, host.idKey, rows[i], rows[i])
+			const plainCandidate = rows[i] as any
+			const hasEncryptedEnvelope =
+				plainCandidate &&
+				typeof plainCandidate === 'object' &&
+				(plainCandidate.__encrypted === true ||
+					(fields && fields.some(f => {
+						const v = plainCandidate[f]
+						return v !== null && typeof v === 'object' && v.__encrypted === true
+					})))
+			if (!hasEncryptedEnvelope) {
+				host.cacheDecryptedRow(encryptedRows[i], rows[i])
+				recordDecryptedNodeMap(options.decryptedNodeMap, host.idKey, rows[i], rows[i])
+			}
 		}
 	}
 	return { rows: encryptedRows, preEncrypted: false, stale: false }
