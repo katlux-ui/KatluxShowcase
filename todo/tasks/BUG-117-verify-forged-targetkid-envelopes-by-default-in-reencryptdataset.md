@@ -1,12 +1,13 @@
 # [BUG-117] Verify Forged targetKid Envelopes by Default in reencryptDataset / reencryptBatch
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
 - **Type**: `Bugfix / Security`
 - **Related Tasks**: TASK-079, BUG-098
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -25,6 +26,6 @@ Split from BUG-098 (finding m5): In `processRowFieldReencryption` (`reencryptFie
 
 ## 3. Acceptance Criteria
 
-- [ ] In `reencryptBatch` / `reencryptDataset` (`reencryptField.ts:192-259`), always verify envelopes where `envelope.kid === options.targetKid` against `targetKey` by default (even when `options.strict` is not set), unless explicitly disabled via `verifyTargetKid: false`.
-- [ ] Fail with `ERR_REKEY_INTEGRITY_FAILED` when `targetKey` authentication fails on a forged `kid === targetKid` envelope instead of silently skipping the row and returning `success: true`.
-- [ ] Do not silently re-encrypt forged `kid === targetKid` envelopes decrypted by an older keyring key unless `recoverForgedTargetKid: true` is explicitly set.
+- [x] In `reencryptBatch` / `reencryptDataset` (`reencryptField.ts:192-259`), always verify envelopes where `envelope.kid === options.targetKid` against `targetKey` by default (even when `options.strict` is not set), unless explicitly disabled via `verifyTargetKid: false`.
+- [x] Fail with `ERR_REKEY_INTEGRITY_FAILED` when `targetKey` authentication fails on a forged `kid === targetKid` envelope instead of silently skipping the row and returning `success: true`.
+- [x] Do not silently re-encrypt forged `kid === targetKid` envelopes decrypted by an older keyring key unless `recoverForgedTargetKid: true` is explicitly set.

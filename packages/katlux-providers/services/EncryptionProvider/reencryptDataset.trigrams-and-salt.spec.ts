@@ -294,13 +294,23 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Trigram
 					updatedAt: 1
 				}
 
-				// Under strict: true, the forged record must NOT be bypassed as skipped;
-				// it must be detected, decrypted with keyV1, and properly migrated to authentic keyV2!
+				// Under strict: true without recoverForgedTargetKid, forged targetKid must fail with ERR_REKEY_INTEGRITY_FAILED
+				await expect(
+					reencryptBatch([forgedRow], {
+						targetKid: 'v2',
+						keyring: { v1: keyV1, v2: keyV2 },
+						encryptedFields: ['secret'],
+						strict: true
+					})
+				).rejects.toThrow('ERR_REKEY_INTEGRITY_FAILED')
+
+				// When recoverForgedTargetKid: true is explicitly set, it recovers via keyV1 and migrates to authentic keyV2
 				const strictResult = await reencryptBatch([forgedRow], {
 					targetKid: 'v2',
 					keyring: { v1: keyV1, v2: keyV2 },
 					encryptedFields: ['secret'],
-					strict: true
+					strict: true,
+					recoverForgedTargetKid: true
 				})
 
 				expect(strictResult.scannedCount).toBe(1)

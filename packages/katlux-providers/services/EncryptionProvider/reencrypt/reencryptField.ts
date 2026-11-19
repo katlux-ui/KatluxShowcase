@@ -321,8 +321,9 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 	// Check if already on targetKid (idempotency & optional stale blind-index re-indexing)
 	if (envelope.kid === options.targetKid && !options.force) {
 		const reindexStale = isFieldBlindIndexStale(row, field, options)
+		const verifyTargetKid = options.verifyTargetKid !== false
 
-		if (!options.strict && !reindexStale) {
+		if (!verifyTargetKid && !options.strict && !reindexStale) {
 			skippedFields.push(field)
 			return
 		}
@@ -353,14 +354,12 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		}
 
 		let verifiedBuffer: ArrayBuffer | null = null
-		let primaryVerifyErr: any
 		try {
 			const res = await decryptWithOptionalAadFallback(
 				subtle, verifyKey, ivBytes, ciphertextBytes, aad, envelope.aad, allowUnboundAadFallback
 			)
 			verifiedBuffer = res.buffer
-		} catch (err: any) {
-			primaryVerifyErr = err
+		} catch {
 			verifiedBuffer = null
 		}
 
@@ -385,31 +384,22 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 			return
 		}
 
-		if (!options.strict) {
-			const decryptErr = new Error(
-				`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Decryption of field '${field}' on row '${rowId}' with key '${options.targetKid}' failed: ${primaryVerifyErr?.message || 'Authentication tag mismatch'}`
-			)
-			;(decryptErr as any).code = 'ERR_REKEY_DECRYPT_FAILED'
-			ivBytes.fill(0)
-			ciphertextBytes.fill(0)
-			if (handleFieldError(decryptErr, field)) return
-			throw decryptErr
-		}
-
-		// Target verification failed: check if another key in keyring can decrypt this record (forged targetKid)
+		// Target verification failed: only attempt keyring recovery when explicitly requested
 		let recoveredBuffer: ArrayBuffer | null = null
-		for (const otherKid of Object.keys(options.keyring)) {
-			if (otherKid === options.targetKid) continue
-			try {
-				const otherKey = await getKey(otherKid, envelope)
-				const res = await decryptWithOptionalAadFallback(
-					subtle, otherKey, ivBytes, ciphertextBytes, aad, envelope.aad, allowUnboundAadFallback
-				)
-				recoveredBuffer = res.buffer
-				aad = res.usedAad
-				break
-			} catch {
-				// continue trying remaining keyring entries
+		if (options.recoverForgedTargetKid === true) {
+			for (const otherKid of Object.keys(options.keyring)) {
+				if (otherKid === options.targetKid) continue
+				try {
+					const otherKey = await getKey(otherKid, envelope)
+					const res = await decryptWithOptionalAadFallback(
+						subtle, otherKey, ivBytes, ciphertextBytes, aad, envelope.aad, allowUnboundAadFallback
+					)
+					recoveredBuffer = res.buffer
+					aad = res.usedAad
+					break
+				} catch {
+					// continue trying remaining keyring entries
+				}
 			}
 		}
 
