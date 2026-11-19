@@ -106,7 +106,8 @@ export async function handleInspectProject(
 
 		const scope = args.scope || 'overview'
 		const format = args.format || 'text'
-		const limit = args.limit ?? 30
+		const defaultLimit = scope === 'slice' || scope === 'tests' ? 10 : 30
+		const limit = args.limit ?? defaultLimit
 		const offset = args.offset ?? 0
 
 		let textOutput = ''

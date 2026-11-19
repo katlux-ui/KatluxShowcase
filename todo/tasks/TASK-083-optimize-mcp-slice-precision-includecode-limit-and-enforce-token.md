@@ -1,6 +1,6 @@
 # [TASK-083] Optimize MCP Slice Precision (`includeCode` & `limit`) and Enforce Token-Efficient Agent Rules
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp-core`, `@katlux/mcp-helper`, `.agents/rules/rules.md`, `AGENTS.md`
@@ -36,7 +36,7 @@ Token telemetry from `npm run ai:tokens -- 1` on `BUG-097` (`302.0k` tokens acro
 
 ## 3. Acceptance Criteria
 
-- [ ] Audit why `katlux_inspect_project({ scope: "slice", target: "<symbol>" })` returns 70–90 loosely related files (such as `CacheProvider` and `DataProvider` barrel re-exports) and tighten default `slice` relevance ranking / filtering so only direct definitions and direct call sites are returned by default.
-- [ ] Add a compact default `limit` (e.g. `limit: 10`) on `scope: "slice"` and `scope: "tests"` queries and support `includeCode: true` with bounded line windows around matched symbols so agents can inspect target code in one MCP call without follow-up `read_file` sweeps.
-- [ ] Support `file:line` or `target: "path/to/file.ts:L100-L150"` in `katlux_inspect_project` (`scope: "slice"`) to return exact bounded snippets with zero unrelated file noise.
+- [x] Audit why `katlux_inspect_project({ scope: "slice", target: "<symbol>" })` returns 70–90 loosely related files (such as `CacheProvider` and `DataProvider` barrel re-exports) and tighten default `slice` relevance ranking / filtering so only direct definitions and direct call sites are returned by default.
+- [x] Add a compact default `limit` (e.g. `limit: 10`) on `scope: "slice"` and `scope: "tests"` queries and support `includeCode: true` with bounded line windows around matched symbols so agents can inspect target code in one MCP call without follow-up `read_file` sweeps.
+- [x] Support `file:line` or `target: "path/to/file.ts:L100-L150"` in `katlux_inspect_project` (`scope: "slice"`) to return exact bounded snippets with zero unrelated file noise.
 - [x] Update `.agents/rules/rules.md` and `AGENTS.md` to enforce: (a) narrow `target` + `limit` / `includeCode` usage, (b) reading only exact cited line ranges (`±25` lines) when task specs or stack traces provide line numbers, (c) consolidating `edit_file` calls into 1–2 contiguous edits per file, and (d) enforcing the Single-Concern Task Rule (splitting multi-concern tasks before implementation).

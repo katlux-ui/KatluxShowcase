@@ -353,7 +353,8 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		return pkgPrefix !== null && !allowedPkgPrefixes.has(pkgPrefix.toLowerCase())
 	}
 	const cappedHighFanoutCallers = new Map<string, string[]>()
-	const MAX_SLICE_DEPTH = directFileMatches.size === 1 && allowedPkgPrefixes.size > 0 ? 1 : 4
+	const MAX_SLICE_DEPTH = 2
+	const isBarrelFile = (filePath: string): boolean => /^index\.(ts|mts|cts|js|mjs|cjs|tsx|jsx)$/i.test(basename(filePath))
 
 	for (const [nodeId, node] of index.graph.nodes.entries()) {
 		if (node.kind === 'todo' || node.kind === 'test' || nodeId.startsWith('todo#')) continue
@@ -387,6 +388,8 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		if (depth >= MAX_SLICE_DEPTH) continue
 		const node = index.graph.getNode(currentId)
 		if (!node || node.kind === 'todo' || node.kind === 'test' || currentId.startsWith('todo#')) continue
+		const [currentFile] = currentId.split('#')
+		if (currentFile && isBarrelFile(currentFile) && !directFileMatches.has(currentFile)) continue
 
 		const allowDownward =
 			dir === 'seed' ||
