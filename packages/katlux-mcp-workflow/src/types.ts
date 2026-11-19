@@ -119,6 +119,7 @@ export interface IWorkflowTaskArgs {
 	cwd?: string
 	action: 'create' | 'update' | 'transition' | 'archive'
 	id?: string
+	parentId?: string
 	prefix?: TTaskPrefix
 	title?: string
 	priority?: TTaskPriority | string

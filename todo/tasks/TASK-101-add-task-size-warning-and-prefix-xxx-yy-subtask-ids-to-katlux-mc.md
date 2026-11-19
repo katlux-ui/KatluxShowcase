@@ -1,9 +1,10 @@
 # [TASK-101] Add task-size warning and PREFIX-XXX-YY subtask IDs to @katlux/mcp-workflow, and remove AGENTS.md gate
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Type**: `TASK`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -21,6 +22,6 @@ packages/katlux-mcp-workflow (non-blocking size warning + PREFIX-XXX-YY subtask 
 
 ## 3. Acceptance Criteria
 
-- [ ] katlux_workflow_task (create/update) emits a non-blocking warning when a task exceeds size thresholds (e.g., file count or acceptance criteria count), even if single-concern
-- [ ] @katlux/mcp-workflow supports PREFIX-XXX-YY subtask IDs (e.g., TASK-XXX-YY-abc) across create, inspect, transition, and archive
-- [ ] Remove the manual task-splitting gate (#7) from AGENTS.md since it is handled by MCP
+- [x] katlux_workflow_task (create/update) emits a non-blocking warning when a task exceeds size thresholds (e.g., file count or acceptance criteria count), even if single-concern
+- [x] @katlux/mcp-workflow supports PREFIX-XXX-YY subtask IDs (e.g., TASK-XXX-YY-abc) across create, inspect, transition, and archive
+- [x] Remove the manual task-splitting gate (#7) from AGENTS.md since it is handled by MCP

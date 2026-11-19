@@ -93,26 +93,41 @@ export function slugifyTitle(title: string): string {
 	)
 }
 
-export function extractIdParts(rawId: string, fallbackFile?: string): { id: string; prefix: string; numericId: number } {
-	const match = (rawId || '').match(/\b(TASK|DEBT|BUG|FEAT|RFC)-(\d+)\b/i)
+export function extractIdParts(
+	rawId: string,
+	fallbackFile?: string
+): { id: string; prefix: string; numericId: number; subNumericId?: number } {
+	const match = (rawId || '').match(/\b(TASK|DEBT|BUG|FEAT|RFC)-(\d+)(?:-(\d+))?\b/i)
 	if (match) {
 		const prefix = match[1].toUpperCase()
 		const num = parseInt(match[2], 10)
+		const subNum = match[3] !== undefined ? parseInt(match[3], 10) : undefined
+		const id =
+			subNum !== undefined
+				? `${prefix}-${String(num).padStart(3, '0')}-${String(subNum).padStart(2, '0')}`
+				: `${prefix}-${String(num).padStart(3, '0')}`
 		return {
-			id: `${prefix}-${String(num).padStart(3, '0')}`,
+			id,
 			prefix,
-			numericId: num
+			numericId: num,
+			...(subNum !== undefined ? { subNumericId: subNum } : {})
 		}
 	}
 	if (fallbackFile) {
-		const fileMatch = fallbackFile.match(/\b(TASK|DEBT|BUG|FEAT|RFC)-(\d+)\b/i)
+		const fileMatch = fallbackFile.match(/\b(TASK|DEBT|BUG|FEAT|RFC)-(\d+)(?:-(\d+))?\b/i)
 		if (fileMatch) {
 			const prefix = fileMatch[1].toUpperCase()
 			const num = parseInt(fileMatch[2], 10)
+			const subNum = fileMatch[3] !== undefined ? parseInt(fileMatch[3], 10) : undefined
+			const id =
+				subNum !== undefined
+					? `${prefix}-${String(num).padStart(3, '0')}-${String(subNum).padStart(2, '0')}`
+					: `${prefix}-${String(num).padStart(3, '0')}`
 			return {
-				id: `${prefix}-${String(num).padStart(3, '0')}`,
+				id,
 				prefix,
-				numericId: num
+				numericId: num,
+				...(subNum !== undefined ? { subNumericId: subNum } : {})
 			}
 		}
 	}

@@ -45,6 +45,7 @@ const WorkflowTaskSchema = z.object({
 	cwd: z.string().optional(),
 	action: z.enum(['create', 'update', 'transition', 'archive']),
 	id: z.string().optional(),
+	parentId: z.string().optional(),
 	prefix: z.enum(['TASK', 'BUG', 'DEBT', 'RFC']).optional(),
 	title: z.string().optional(),
 	priority: z.string().optional(),
@@ -103,6 +104,29 @@ function enforceCloseGate(task: IParsedTask, targetStatus: string): string | nul
 	return null
 }
 
+const MAX_CRITERIA_WARNING = 6
+const MAX_SCOPE_FILES_WARNING = 8
+
+function buildTaskSizeWarning(task: IParsedTask): string {
+	const reasons: string[] = []
+	if (task.acceptanceCriteria.length > MAX_CRITERIA_WARNING) {
+		reasons.push(`${task.acceptanceCriteria.length} acceptance criteria (threshold: ${MAX_CRITERIA_WARNING})`)
+	}
+	const fileMatches = new Set<string>()
+	const fileRegex = /`([a-zA-Z0-9_@./-]+\.[a-z0-9]{1,6})`/g
+	for (const source of [task.scope, task.problem]) {
+		let m: RegExpExecArray | null
+		while ((m = fileRegex.exec(source)) !== null) {
+			fileMatches.add(m[1])
+		}
+	}
+	if (fileMatches.size > MAX_SCOPE_FILES_WARNING) {
+		reasons.push(`${fileMatches.size} referenced files (threshold: ${MAX_SCOPE_FILES_WARNING})`)
+	}
+	if (reasons.length === 0) return ''
+	return `\n- ⚠️ **Size warning**: This task has ${reasons.join(' and ')}. Consider splitting into smaller \`PREFIX-XXX-YY\` subtasks (via \`parentId\`) to keep context and token usage bounded.`
+}
+
 function findActiveTaskById(root: string, idInput?: string): IParsedTask | null {
 	if (!idInput) return null
 	const target = extractIdParts(idInput).id.toUpperCase()
@@ -145,7 +169,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			return errorResult(`Invalid status "${status}". Allowed canonical statuses: ${CANONICAL_TASK_STATUSES.map(s => `"${s}"`).join(', ')}.`)
 		}
 
-		const id = allocateNextTaskId(root, args.prefix || 'TASK')
+		const id = allocateNextTaskId(root, args.prefix || 'TASK', args.parentId)
 		const criteria = normalizeCriteriaList(args.acceptanceCriteria as Array<string | IWorkflowTaskCriterionInput>)
 		const { prefix, numericId } = extractIdParts(id)
 		const fileName = `${id}-${slugifyTitle(args.title)}.md`
@@ -189,7 +213,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			content: [
 				{
 					type: 'text',
-					text: `Created task **${task.id}**: ${task.title}\n- File: \`${task.relPath}\`\n- Status: \`${task.status}\`\n- Criteria: ${task.acceptanceCriteria.filter(c => c.checked).length}/${task.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\``
+					text: `Created task **${task.id}**: ${task.title}\n- File: \`${task.relPath}\`\n- Status: \`${task.status}\`\n- Criteria: ${task.acceptanceCriteria.filter(c => c.checked).length}/${task.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\`${buildTaskSizeWarning(task)}`
 				}
 			]
 		}
@@ -282,7 +306,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			content: [
 				{
 					type: 'text',
-					text: `Updated task **${updated.id}**: ${updated.title}\n- File: \`${updated.relPath}\`\n- Status: \`${updated.status}\`\n- Criteria: ${checkedCount}/${updated.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\``
+					text: `Updated task **${updated.id}**: ${updated.title}\n- File: \`${updated.relPath}\`\n- Status: \`${updated.status}\`\n- Criteria: ${checkedCount}/${updated.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\`${buildTaskSizeWarning(updated)}`
 				}
 			]
 		}

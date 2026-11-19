@@ -78,9 +78,22 @@ export function loadArchiveEntries(root: string): Array<IArchiveEntry & { numeri
 /**
  * Computes the next unused numeric ID across both active `todo/tasks/` and `todo/archive/**`.
  */
-export function allocateNextTaskId(root: string, prefix: TTaskPrefix = 'TASK'): string {
+export function allocateNextTaskId(root: string, prefix: TTaskPrefix = 'TASK', parentId?: string): string {
 	const active = loadActiveTasks(root)
 	const archived = loadArchiveEntries(root)
+
+	if (parentId?.trim()) {
+		const parent = extractIdParts(parentId.trim())
+		let maxSubNum = 0
+		for (const item of [...active, ...archived]) {
+			const { prefix: itemPrefix, numericId, subNumericId } = extractIdParts(item.id, item.relPath)
+			if (itemPrefix === parent.prefix && numericId === parent.numericId && subNumericId !== undefined && subNumericId > maxSubNum) {
+				maxSubNum = subNumericId
+			}
+		}
+		return `${parent.prefix}-${String(parent.numericId).padStart(3, '0')}-${String(maxSubNum + 1).padStart(2, '0')}`
+	}
+
 	let maxNum = 0
 
 	for (const item of [...active, ...archived]) {

@@ -40,7 +40,8 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 					enum: ['create', 'update', 'transition', 'archive'],
 					description: 'Operation to perform on a task'
 				},
-				id: { type: 'string', description: 'Task ID (e.g. "TASK-072") for existing tasks. Forbidden on action="create" (auto-generated); required for update/transition/archive.' },
+				id: { type: 'string', description: 'Task ID (e.g. "TASK-072" or "TASK-072-01") for existing tasks. Forbidden on action="create" (auto-generated); required for update/transition/archive.' },
+				parentId: { type: 'string', description: 'Optional parent task ID (e.g. "TASK-072") on action="create" to allocate a subtask ID like "TASK-072-01".' },
 				prefix: { type: 'string', enum: ['TASK', 'BUG', 'DEBT', 'RFC'], description: 'ID prefix when auto-allocating on create (default: TASK)' },
 				title: { type: 'string', description: 'Task title (required on create)' },
 				priority: { type: 'string', enum: [...TASK_PRIORITIES], description: 'Priority level' },

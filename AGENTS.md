@@ -22,7 +22,4 @@ Before running any codebase inspection or exploration:
    - NEVER re-read a file after editing it to verify changes — use `edit_file` return output or `git diff <file>` if needed.
 6. **Consolidated `edit_file` Calls (Max 1–2 per File)**:
    - Plan all changes for a file before editing and combine adjacent hunks into **1–2 contiguous `edit_file` calls per file**. NEVER make 5–10 separate micro-edits on the same file.
-7. **One Task = One Concern (Pre-Implementation Task Splitting & Spec Alignment)**:
-   - Every task MUST have **one single concern**. When creating tasks, split distinct subsystems or audit findings into separate atomic tasks.
-   - If an assigned task bundles multiple concerns, contains architectural contradictions, or touches 15+ files across packages, **STOP and warn the user** to split the task or align on architecture before reading/editing files.
-8. **`run_command` is reserved strictly for**: `npm run ai:test`, `npm run ai:check`, build scripts, and git operations.
+7. **`run_command` is reserved strictly for**: `npm run ai:test`, `npm run ai:check`, build scripts, and git operations.
