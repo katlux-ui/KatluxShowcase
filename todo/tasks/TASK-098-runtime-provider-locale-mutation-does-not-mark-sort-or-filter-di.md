@@ -1,6 +1,6 @@
 # [TASK-098] Runtime provider.locale Mutation Does Not Mark Sort or Filter Dirty
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers (`packages/katlux-providers/**`)
@@ -24,5 +24,5 @@ While `sortLogic.ts` now uses `Intl.Collator(locale, { numeric: true })`, `AData
 
 ## 3. Acceptance Criteria
 
-- [ ] Convert `ADataProvider.locale` (`packages/katlux-providers/services/DataProvider/ADataProvider.ts:18`) into a reactive getter/setter (plus `setLocale(locale?: string)`) that marks `_sortDirty = true`, `_filterDirty = true`, and invalidates `CTreeClientDataProvider._sortedNodeIdsCache` / `_filteredNodesCache` when changed at runtime, and falls back to the active platform/i18n locale when unset.
-- [ ] Add unit tests verifying runtime `provider.locale` changes re-sort client/tree providers with the new locale.
+- [x] Convert `ADataProvider.locale` (`packages/katlux-providers/services/DataProvider/ADataProvider.ts:18`) into a reactive getter/setter (plus `setLocale(locale?: string)`) that marks `_sortDirty = true`, `_filterDirty = true`, and invalidates `CTreeClientDataProvider._sortedNodeIdsCache` / `_filteredNodesCache` when changed at runtime, and falls back to the active platform/i18n locale when unset.
+- [x] Add unit tests verifying runtime `provider.locale` changes re-sort client/tree providers with the new locale.
