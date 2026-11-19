@@ -3,10 +3,11 @@
 - **Status**: `[ ] TODO`
 - **Priority**: `P0 (Critical)`
 - **Target Milestone**: `v0.4.0-alpha`
-- **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/DataProvider/**`, `packages/katlux-providers/services/EncryptionProvider/CSearchIndex.ts`)
+- **Component / Package**: @katlux/providers (packages/katlux-providers/services/DataProvider/**)
 - **Type**: `Bugfix`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -20,18 +21,13 @@ In `CAPIFlatClientDataProvider` (and `CFlatClientDataProvider` / `CTreeClientDat
    Because `CAPIFlatClientDataProvider._shouldSkipDecryption()` is `true` when `encryption.fields` is non-empty (`CAPIFlatClientDataProvider.ts:120`), `RequestProvider` passes field-encrypted rows from the server to `_processIncomingRows` -> `prepareIncomingEncryptedRows`. When `encryption.preEncrypted` is not explicitly set, `isDataEncrypted(undefined, rows)` returns `false`, so `prepareIncomingEncryptedRows` mistakes the field-encrypted rows for **plaintext**, calls `host.encryptRows(rows)` (which skips already-encrypted fields), and at line 90 executes `host.cacheDecryptedRow(encryptedRows[i], rows[i])` — caching the **ciphertext row** into `_decryptedCache` as if it were decrypted!
 3. **Filter evaluates ciphertext & warning is suppressed (`CFlatClientDataProvider.ts:372-384, 469, 533`)**:
    Because `this.getDecryptedRow(row)` returns the poisoned ciphertext object (`dec !== undefined`), `_executeLoadPageData` (`L469`) sees `uncached.length === 0` and skips `populateDecryptedCache`; and `_createDecryptedCacheFilterEvaluator` (`L373-375`) takes `if (dec !== undefined) return evaluateFilter(filter, dec)` — evaluating `evaluateFilter` against the ciphertext envelope and bypassing the warning at L379! Only rows whose cache entry was later overwritten by page-level decryption match.
-4. **Additional gaps**:
-   - `_tryHydrateFromSsr` (`CAPIFlatClientDataProvider.ts:338`) and `_tryHydrateTreeFromSsr` (`CAPITreeClientDataProvider.ts:168`) omit `populateCache: true`.
-   - `CSearchIndex._getRowFieldValue` (`CSearchIndex.ts:352-370`) returns the raw `{ __encrypted: true }` envelope when `_decryptedRowResolver` returns `undefined`, and `hasUnindexedEncryptedFilter` (`paginationBatchHelpers.ts:152`) returns `false` even when the filter uses a `< minSearchLength` query or an operator not covered by `searchIndex` / `rangeBuckets`.
 
 ---
 
 ## 2. Scope & Requirements
 
-- 1. Fix `isDataEncrypted` in `encryptionHelpers.ts` to recursively inspect array elements (`isDataEncrypted(provider, first)`) across non-empty/sparse arrays.
-- 2. Harden `cacheDecryptedRow` / `getDecryptedRow` / `prepareIncomingEncryptedRows` so an object still containing encrypted field payloads for configured encrypted fields is never stored or returned as a valid decrypted cache entry.
-- 3. Pass `populateCache: true` in `_tryHydrateFromSsr` and `_tryHydrateTreeFromSsr`, and update `CTreeClientDataProvider._executeLoadPageData` to populate `_decryptedNodeMap` and clear `_filteredNodesCache`.
-- 4. Prevent `CSearchIndex._getRowFieldValue` from returning raw `__encrypted: true` envelopes and refine `hasUnindexedEncryptedFilter` to detect queries/operators that require plaintext evaluation.
+1. Fix `isDataEncrypted` in `encryptionHelpers.ts` to recursively inspect array elements (`isDataEncrypted(provider, first)`) across non-empty/sparse arrays.
+2. Harden `cacheDecryptedRow` / `getDecryptedRow` / `prepareIncomingEncryptedRows` so an object still containing encrypted field payloads for configured encrypted fields is never stored or returned as a valid decrypted cache entry.
 
 ---
 
