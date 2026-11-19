@@ -214,7 +214,7 @@ export async function handleInspectProject(
 					_meta: {
 						untrustedWorkspaceContent: true,
 						contentOrigin: 'workspace',
-						includesSourceCode: Boolean(args.includeCode) && (scope === 'slice' || scope === 'diff')
+						includesSourceCode: Boolean(args.includeCode) && (scope === 'slice' || scope === 'diff' || scope === 'tests')
 					}
 				}
 			]

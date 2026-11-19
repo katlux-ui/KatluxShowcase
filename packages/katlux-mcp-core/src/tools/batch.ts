@@ -59,6 +59,7 @@ export async function executeBatchCalls(
 	dispatcher?: TBatchToolDispatcher
 ): Promise<IMcpToolResult> {
 	const results: IBatchCallResult[] = []
+	let hasUntrustedWorkspaceContent = false
 
 	for (const call of calls) {
 		const tool = call.tool
@@ -73,6 +74,10 @@ export async function executeBatchCalls(
 				response = await handleInspectProject(toolArgs as unknown as IInspectProjectArgs)
 			} else {
 				throw new Error(`Unsupported tool in batch: "${tool}"`)
+			}
+
+			if (response.content?.some(c => c._meta?.untrustedWorkspaceContent === true)) {
+				hasUntrustedWorkspaceContent = true
 			}
 
 			const textPayload = response.content?.[0]?.text || ''
@@ -117,7 +122,13 @@ export async function executeBatchCalls(
 		content: [
 			{
 				type: 'text',
-				text: JSON.stringify(summary, null, 2)
+				text: JSON.stringify(summary, null, 2),
+				...(hasUntrustedWorkspaceContent
+					? {
+							annotations: { audience: ['assistant'] },
+							_meta: { untrustedWorkspaceContent: true, contentOrigin: 'workspace' }
+						}
+					: {})
 			}
 		]
 	}

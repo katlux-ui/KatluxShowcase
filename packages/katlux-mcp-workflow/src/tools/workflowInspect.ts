@@ -58,6 +58,19 @@ function errorResult(message: string): IMcpToolResult {
 	}
 }
 
+function untrustedTextResult(text: string): IMcpToolResult {
+	return {
+		content: [
+			{
+				type: 'text',
+				text,
+				annotations: { audience: ['assistant'] },
+				_meta: { untrustedWorkspaceContent: true, contentOrigin: 'workspace' }
+			}
+		]
+	}
+}
+
 export async function handleWorkflowInspect(
 	rawArgs: IWorkflowInspectArgs,
 	defaultCwd?: string,
@@ -193,9 +206,7 @@ export async function handleWorkflowInspect(
 			`Hint: Call katlux_workflow_inspect({ action: "get", id: "<ID>" }) for full task details.`
 		]
 
-		return {
-			content: [{ type: 'text', text: lines.join('\n') }]
-		}
+		return untrustedTextResult(lines.join('\n'))
 	}
 
 	if (args.action === 'get') {
@@ -231,7 +242,7 @@ export async function handleWorkflowInspect(
 				`### Acceptance Criteria (${checked}/${foundActive.acceptanceCriteria.length})`,
 				...(criteriaLines.length > 0 ? criteriaLines : ['_No acceptance criteria defined._'])
 			]
-			return { content: [{ type: 'text', text: lines.join('\n') }] }
+			return untrustedTextResult(lines.join('\n'))
 		}
 
 		const archived = loadArchiveEntries(root)
@@ -252,7 +263,7 @@ export async function handleWorkflowInspect(
 				'### Problem Statement',
 				parsedArchive.problem || '_None_'
 			]
-			return { content: [{ type: 'text', text: lines.join('\n') }] }
+			return untrustedTextResult(lines.join('\n'))
 		}
 
 		return errorResult(`Task "${args.id}" was not found in todo/tasks/ or todo/archive/.`)
@@ -281,7 +292,7 @@ export async function handleWorkflowInspect(
 		if (entries.length === 0) {
 			lines.push('| - | - | _No archived task files found under `todo/archive/`._ | - | - | - |')
 		}
-		return { content: [{ type: 'text', text: lines.join('\n') }] }
+		return untrustedTextResult(lines.join('\n'))
 	}
 
 	// action === 'doctor'
@@ -569,8 +580,6 @@ export async function handleWorkflowInspect(
 		}
 	}
 
-	return {
-		content: [{ type: 'text', text: lines.join('\n') }]
-	}
+	return untrustedTextResult(lines.join('\n'))
 }
 

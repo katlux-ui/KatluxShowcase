@@ -1,11 +1,12 @@
 # [TASK-108] Tag All Workspace-Derived Tool Outputs as Untrusted & Add Security Unit Tests
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Critical)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/mcp-core, @katlux/mcp-helper, @katlux/mcp-workflow
 - **Type**: `BUG`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -25,4 +26,4 @@ BUG-112 (Part 4/4): inspectProject.ts:216 omits scope === 'tests' from includesS
 
 ## 3. Acceptance Criteria
 
-- [ ] Consistently tag all workspace-derived tool outputs as untrusted: include scope === 'tests' in includesSourceCode in packages/katlux-mcp-core/src/tools/inspectProject.ts (L216), attach annotations: { audience: ['assistant'] } and _meta: { untrustedWorkspaceContent: true, contentOrigin: 'workspace' } to katlux_validate_code (when filePath / workspace files are read), katlux_workflow_inspect, and katlux_batch (whenever any batched sub-call carries untrustedWorkspaceContent: true), and add unit tests covering all confinement, redaction, ReDoS, and untrusted-tagging invariants.
+- [x] Consistently tag all workspace-derived tool outputs as untrusted: include scope === 'tests' in includesSourceCode in packages/katlux-mcp-core/src/tools/inspectProject.ts (L216), attach annotations: { audience: ['assistant'] } and _meta: { untrustedWorkspaceContent: true, contentOrigin: 'workspace' } to katlux_validate_code (when filePath / workspace files are read), katlux_workflow_inspect, and katlux_batch (whenever any batched sub-call carries untrustedWorkspaceContent: true), and add unit tests covering all confinement, redaction, ReDoS, and untrusted-tagging invariants.

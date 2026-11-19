@@ -809,12 +809,20 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 		issues: uniqueIssues
 	}
 
+	const untrustedTag = Boolean(args.filePath || rootDir || i18nRoot)
+		? {
+				annotations: { audience: ['assistant'] as Array<'user' | 'assistant'> },
+				_meta: { untrustedWorkspaceContent: true, contentOrigin: 'workspace' }
+			}
+		: {}
+
 	if (format === 'compact') {
 		return {
 			content: [
 				{
 					type: 'text' as const,
-					text: formatCompactDiagnostics(normalizedFilePath, uniqueIssues)
+					text: formatCompactDiagnostics(normalizedFilePath, uniqueIssues),
+					...untrustedTag
 				}
 			]
 		}
@@ -824,7 +832,8 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 		content: [
 			{
 				type: 'text' as const,
-				text: JSON.stringify(result, null, 2)
+				text: JSON.stringify(result, null, 2),
+				...untrustedTag
 			}
 		]
 	}
