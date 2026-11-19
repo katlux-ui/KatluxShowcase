@@ -1,6 +1,6 @@
 # [BUG-100] Flat Server Provider fetchAll() Overwritten by In-Flight/Subsequent Page Loads
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers
@@ -26,8 +26,8 @@ While `CFlatServerDataProvider.fetchAll()` now uses `{ sideChannel: true }` so i
 
 ## 3. Acceptance Criteria
 
-- [ ] Separate the unpaginated `fetchAll()` dataset storage (e.g. `_unpaginatedData` / `allData`) from single-page `_allData` / `pageData` in `CFlatServerDataProvider` and `CAPIFlatServerDataProvider` so that in-flight or subsequent `loadPageData()` calls and `onDataReceived` callbacks never overwrite the unpaginated dataset fetched by `fetchAll()`.
-- [ ] Invalidate (and when subscribed by charts, allow re-fetching) the cached unpaginated `fetchAll()` dataset on `CFlatServerDataProvider` whenever `filter`, `sortList`, `refresh()`, or mutations (`create`, `update`, `delete`) occur.
-- [ ] Implement `fetchAll()` on `CTreeServerDataProvider` (and `CAPITreeServerDataProvider`) using `{ sideChannel: true }` and `pageSize: 0` without mutating `pageData`, `currentPage`, or `_requestGeneration`.
-- [ ] In `useChartData.ts` (`packages/katlux-block-charts/src/runtime/composables/useChartData.ts`), default `fetchAll` to `true` for server providers (`CFlatServerDataProvider`, `CAPIFlatServerDataProvider`, `CTreeServerDataProvider`, `CAPITreeServerDataProvider`) unless explicitly opted out via `{ fetchAll: false }`, and automatically re-fetch via `fetchAll()` when the server provider's `filter` or `sortList` changes.
-- [ ] Add unit tests verifying: (a) concurrent `loadPageData()` + `fetchAll()` race where `loadPageData()` finishes after `fetchAll()`, (b) table page navigation (`setCurrentPage(2)`) on a server provider shared with a chart does not truncate the chart to 1 page, and (c) charts bound to a server provider automatically render all data points by default without requiring manual `{ fetchAll: true }`.
+- [x] Separate the unpaginated `fetchAll()` dataset storage (e.g. `_unpaginatedData` / `allData`) from single-page `_allData` / `pageData` in `CFlatServerDataProvider` and `CAPIFlatServerDataProvider` so that in-flight or subsequent `loadPageData()` calls and `onDataReceived` callbacks never overwrite the unpaginated dataset fetched by `fetchAll()`.
+- [x] Invalidate (and when subscribed by charts, allow re-fetching) the cached unpaginated `fetchAll()` dataset on `CFlatServerDataProvider` whenever `filter`, `sortList`, `refresh()`, or mutations (`create`, `update`, `delete`) occur.
+- [x] Implement `fetchAll()` on `CTreeServerDataProvider` (and `CAPITreeServerDataProvider`) using `{ sideChannel: true }` and `pageSize: 0` without mutating `pageData`, `currentPage`, or `_requestGeneration`.
+- [x] In `useChartData.ts` (`packages/katlux-block-charts/src/runtime/composables/useChartData.ts`), default `fetchAll` to `true` for server providers (`CFlatServerDataProvider`, `CAPIFlatServerDataProvider`, `CTreeServerDataProvider`, `CAPITreeServerDataProvider`) unless explicitly opted out via `{ fetchAll: false }`, and automatically re-fetch via `fetchAll()` when the server provider's `filter` or `sortList` changes.
+- [x] Add unit tests verifying: (a) concurrent `loadPageData()` + `fetchAll()` race where `loadPageData()` finishes after `fetchAll()`, (b) table page navigation (`setCurrentPage(2)`) on a server provider shared with a chart does not truncate the chart to 1 page, and (c) charts bound to a server provider automatically render all data points by default without requiring manual `{ fetchAll: true }`.

@@ -67,6 +67,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		}
 		this._invalidateRangeCache()
 		this._invalidateVerifiedStream()
+		this._invalidateUnpaginatedData()
 		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
 	}
 
@@ -75,6 +76,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 	}
 
 	async setAPIUrl(url: string) {
+		this._invalidateUnpaginatedData()
 		this.apiUrl = url
 		if (!this.contextKey) {
 			this.setContextKey(url)
@@ -167,6 +169,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 			body: item,
 			context: this.context
 		})
+		this._invalidateUnpaginatedData()
 		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
 				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
@@ -182,6 +185,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 			body: item,
 			context: this.context
 		})
+		this._invalidateUnpaginatedData()
 		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
 				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
