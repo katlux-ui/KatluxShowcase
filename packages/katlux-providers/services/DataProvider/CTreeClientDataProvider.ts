@@ -188,6 +188,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		const batchGen = ++this._batchGeneration
 		const batchSize = this.batchSize as number
 		const total = data.length
+		this._expectedRowCount = total
 		this.rowCount = total
 		this.loadedBatches.clear()
 		this.loadedBatches.add(1)

@@ -708,7 +708,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				}
 
 				const loadedCount = this._loadedRowCount
-				emitBatchLoaded(this.onBatchLoaded, { pageNumber: batchNumber, rows: rawRows, totalLoaded: loadedCount, rowCount: this.rowCount })
+				emitBatchLoaded(this.onBatchLoaded, { pageNumber: batchNumber, rows: rawRows, totalLoaded: loadedCount, rowCount: this._expectedRowCount ?? this.rowCount })
 				this.batchProgress = computeBatchProgress(loadedCount, this._expectedRowCount ?? this.rowCount)
 				this.notify()
 			} catch (err) {

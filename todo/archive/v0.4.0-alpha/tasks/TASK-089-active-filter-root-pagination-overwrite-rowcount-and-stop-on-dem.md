@@ -1,11 +1,12 @@
 # [TASK-089] Active filter & root pagination overwrite rowCount and stop on-demand/tree batch loading
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -26,8 +27,8 @@ Active filter or root pagination overwrites `rowCount` and stops on-demand batch
 
 ## 3. Acceptance Criteria
 
-- [ ] CFlatClientDataProvider.ensureRangeLoaded() and loadBatch() use this._expectedRowCount ?? this.rowCount instead of this.rowCount.
-- [ ] CAPIFlatClientDataProvider.loadBatch() emits this._expectedRowCount ?? this.rowCount in onBatchLoaded instead of filtered this.rowCount.
-- [ ] CTreeClientDataProvider._setDataBatchedTree() and CAPITreeClientDataProvider._tryHydrateTreeFromSsr() assign this._expectedRowCount.
-- [ ] CAPITreeClientDataProvider._fetchBatchedTree() checks against this._expectedRowCount ?? this.rowCount instead of this.rowCount.
-- [ ] Add unit tests covering active-filter and root-pagination batch streaming / on-demand loading for flat and tree client providers.
+- [x] CFlatClientDataProvider.ensureRangeLoaded() and loadBatch() use this._expectedRowCount ?? this.rowCount instead of this.rowCount.
+- [x] CAPIFlatClientDataProvider.loadBatch() emits this._expectedRowCount ?? this.rowCount in onBatchLoaded instead of filtered this.rowCount.
+- [x] CTreeClientDataProvider._setDataBatchedTree() and CAPITreeClientDataProvider._tryHydrateTreeFromSsr() assign this._expectedRowCount.
+- [x] CAPITreeClientDataProvider._fetchBatchedTree() checks against this._expectedRowCount ?? this.rowCount instead of this.rowCount.
+- [x] Add unit tests covering active-filter and root-pagination batch streaming / on-demand loading for flat and tree client providers.

@@ -170,6 +170,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			populateCache: true,
 			decryptedNodeMap: this._decryptedNodeMap
 		})
+		this._expectedRowCount = normalized.rowCount ?? res.rows.length
 		this._applyTreeData(res.rows, Boolean(this.isEncryptionEnabled && this.encryption?.decryptedCache))
 		this.loadedBatches.add(1)
 		await this.loadPageData()
@@ -256,7 +257,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		if (!disableCache) {
 			const ssrRes = await this._tryHydrateTreeFromSsr(shouldSkipDecryption)
 			if (ssrRes.hydrated) {
-				if (ssrRes.rowCountInBatch !== undefined && this.batchLoad !== 'onDemand' && this.allData.length < this.rowCount && ssrRes.rowCountInBatch >= batchSize) {
+				if (ssrRes.rowCountInBatch !== undefined && this.batchLoad !== 'onDemand' && this.allData.length < (this._expectedRowCount ?? this.rowCount) && ssrRes.rowCountInBatch >= batchSize) {
 					this._streamRemainingTreeBatches(batchGen, batchSize, disableCache, shouldSkipDecryption, 2)
 				}
 				return
