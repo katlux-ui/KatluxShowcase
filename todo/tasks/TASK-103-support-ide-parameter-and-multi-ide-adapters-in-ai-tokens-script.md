@@ -1,10 +1,11 @@
 # [TASK-103] Support --ide parameter and multi-IDE adapters in ai-tokens script
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Component / Package**: `@katlux/toolkit` (`packages/katlux-toolkit/bin/ai-tokens.mjs`, `packages/katlux-toolkit/bin/ai-tokens/**`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -25,7 +26,7 @@
 
 ## 3. Acceptance Criteria
 
-- [ ] `ai-tokens` CLI accepts an `--ide <name>` parameter (defaulting to `antigravity` for backward compatibility)
-- [ ] Parser/adapter interface normalizes IDE session/transcript data into the shared `analyzeSession` and `generateWeekReport` format
-- [ ] Support at least one additional AI IDE adapter (e.g., Cursor, Claude Code, or Codex) alongside Antigravity
-- [ ] Unit tests cover CLI `--ide` flag parsing and adapter normalization
+- [x] `ai-tokens` CLI accepts an `--ide <name>` parameter (defaulting to `antigravity` for backward compatibility)
+- [x] Parser/adapter interface normalizes IDE session/transcript data into the shared `analyzeSession` and `generateWeekReport` format
+- [x] Support at least one additional AI IDE adapter (e.g., Cursor, Claude Code, or Codex) alongside Antigravity
+- [x] Unit tests cover CLI `--ide` flag parsing and adapter normalization
