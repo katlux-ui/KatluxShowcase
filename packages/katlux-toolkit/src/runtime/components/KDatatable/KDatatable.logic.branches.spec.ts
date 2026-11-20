@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ref, nextTick } from 'vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
+import { ref, shallowRef, nextTick } from 'vue'
+import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
 import { useKDatatableLogic } from './KDatatable.logic'
 
 describe('useKDatatableLogic branch coverage', () => {
@@ -43,7 +43,7 @@ describe('useKDatatableLogic branch coverage', () => {
 	it('syncs external non-ref props and emits provider changes', async () => {
 		const dp = makeProvider()
 		const emit = vi.fn()
-		const reactiveProps = ref({
+		const reactiveProps = shallowRef({
 			dataProvider: dp,
 			currentPage: 1,
 			pageSize: 10,
@@ -72,10 +72,11 @@ describe('useKDatatableLogic branch coverage', () => {
 		expect(emit).toHaveBeenCalledWith('update:selectAll', true)
 
 		// Filter change resets selectAll
-		logic.setFilter({ field: 'name', operator: 'eq', value: 'A' })
+		const filterPayload = { field: { name: 'A' }, operator: EDataFilterOperator.Equal, active: true }
+		logic.setFilter(filterPayload)
 		await nextTick()
 		expect(logic.selectAll.value).toBe(false)
-		expect(emit).toHaveBeenCalledWith('update:filter', { field: 'name', operator: 'eq', value: 'A' })
+		expect(emit).toHaveBeenCalledWith('update:filter', filterPayload)
 
 		// Toggle selectAll off in page scope
 		logic.selectAll.value = true

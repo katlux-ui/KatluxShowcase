@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CTreeServerDataProvider } from './CTreeServerDataProvider'
+import { EDataFilterOperator } from '../types'
 
 describe('CTreeServerDataProvider branch coverage', () => {
 	it('handles constructor options, setEncryption, clearEncryption, and setContextKey', () => {
@@ -8,14 +9,14 @@ describe('CTreeServerDataProvider branch coverage', () => {
 			parentKey: 'pid',
 			idKey: 'uid',
 			expandedByDefault: true,
-			paginateBy: 'roots',
+			paginateBy: 'root',
 			encryption: enc,
 			pageSize: 5
 		})
 		expect(dp.parentKey).toBe('pid')
 		expect(dp.idKey).toBe('uid')
 		expect(dp.expandedByDefault).toBe(true)
-		expect(dp.paginateBy).toBe('roots')
+		expect(dp.paginateBy).toBe('root')
 
 		dp.setContextKey('tree-ctx')
 		expect(dp.contextKey).toBe('tree-ctx')
@@ -54,7 +55,7 @@ describe('CTreeServerDataProvider branch coverage', () => {
 		await dp.setCurrentPage(2)
 		expect(dp.currentPage).toBe(2)
 
-		await dp.setFilter({ field: 'name', operator: 'eq', value: 'Root' }, true)
+		await dp.setFilter({ field: { name: 'Root' }, operator: EDataFilterOperator.Equal, active: true }, true)
 		await dp.setSortList([{ field: 'name', direction: 'asc' }], true)
 		expect(dp.unpaginatedData).toBeNull()
 

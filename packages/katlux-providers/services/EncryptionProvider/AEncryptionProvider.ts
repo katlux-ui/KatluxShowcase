@@ -3,6 +3,7 @@ import type {
 	IEncryptedPayload,
 	IEncryptionContext,
 	IFieldEncryptionContext,
+	IBaseEncryptionProviderOptions,
 	IKeyPair,
 	IKeyPinningStore,
 	IVerifyAndPinOptions,
@@ -54,21 +55,11 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	protected senderSigningPrivateKey?: CryptoKey
 	protected senderVerifyPublicKey?: CryptoKey
 	protected requireSenderSignature?: boolean
+	protected _configuredKid?: string
 
 	constructor(
 		key?: TKeyProvider | IKeyPair | any,
-		options?: {
-			keys?: Record<string, TKeyProvider | IKeyPair>
-			activeKid?: string
-			allowedKids?: string[]
-			allowedAlgorithms?: TEncryptionAlgorithm[]
-			hmacKey?: TKeyProvider
-			allowInsecureKdf?: boolean
-			allowUnboundAadFallback?: boolean
-			maxAllowedIterations?: number
-			maxSaltDerivations?: number
-			[key: string]: any
-		}
+		options?: IBaseEncryptionProviderOptions
 	) {
 		if (
 			key &&
@@ -83,6 +74,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			key = undefined
 		}
 		if (key !== undefined) this.defaultKey = key
+		if (options?.kid || options?.keyId) this._configuredKid = options.kid || options.keyId
 		if (options?.keys) this.keys = options.keys
 		if (options?.activeKid) this.activeKid = options.activeKid
 		if (options?.allowedKids) this.allowedKids = options.allowedKids

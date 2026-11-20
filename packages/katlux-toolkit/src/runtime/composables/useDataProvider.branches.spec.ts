@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { ref, nextTick } from 'vue'
+import { EDataFilterOperator } from '@katlux/providers'
 import { useDataProvider } from './useDataProvider'
 
 describe('useDataProvider branch coverage', () => {
@@ -10,7 +11,7 @@ describe('useDataProvider branch coverage', () => {
 		expect(dp.rowCount.value).toBe(0)
 		dp.setCurrentPage(2)
 		dp.setPageSize(20)
-		dp.setFilter({ field: 'a', operator: 'eq', value: 1 })
+		dp.setFilter({ field: { a: 1 }, operator: EDataFilterOperator.Equal, active: true })
 		dp.setSortList([{ field: 'a', direction: 'asc' }])
 		await dp.refresh()
 		dp.loadPageData()
@@ -41,8 +42,9 @@ describe('useDataProvider branch coverage', () => {
 		dp.setPageSize(25)
 		expect(plainProvider.pageSize.value).toBe(25)
 
-		dp.setFilter({ field: 'name', operator: 'eq', value: 'A' })
-		expect(plainProvider.filter.value).toEqual({ field: 'name', operator: 'eq', value: 'A' })
+		const nameFilter = { field: { name: 'A' }, operator: EDataFilterOperator.Equal, active: true }
+		dp.setFilter(nameFilter)
+		expect(plainProvider.filter.value).toEqual(nameFilter)
 
 		dp.setSortList([{ field: 'name', direction: 'desc' }])
 		expect(plainProvider.sortList.value).toEqual([{ field: 'name', direction: 'desc' }])

@@ -15,7 +15,7 @@ describe('recurringUtils branch coverage', () => {
 		})
 
 		it('expands monthly rules with daysOfWeek, daysOfMonth, daysOfYear, reverse, and unitOccurrenceLimit', () => {
-			const day: IDefinedDay = {
+			const day: IMarkedDay = {
 				label: 'First & Last Mon',
 				date: {
 					recurringRules: [
@@ -35,13 +35,13 @@ describe('recurringUtils branch coverage', () => {
 
 		it('expands monthly rules with daysOfMonth and daysOfYear', () => {
 			const day: IMarkedDay = {
-				color: 'red',
+				type: 'error',
 				date: {
 					recurringRules: [
 						{
 							unit: 'month',
 							daysOfMonth: [1, 15],
-							daysOfYear: { month: 3, day: 15 }
+							daysOfYear: { month: 3, day: 15 } as any
 						},
 						{
 							unit: 'month',
@@ -55,7 +55,7 @@ describe('recurringUtils branch coverage', () => {
 		})
 
 		it('expands weekly rules for matching daysOfWeek', () => {
-			const day: IDefinedDay = {
+			const day: IMarkedDay = {
 				label: 'Fridays',
 				date: {
 					recurringRules: [
@@ -75,10 +75,10 @@ describe('recurringUtils branch coverage', () => {
 
 		it('expandAllDefinedDaysForMonth and expandAllMarkedDaysForMonth flatten results', () => {
 			const defined: IDefinedDay[] = [
-				{ label: 'A', date: { recurringRules: [{ unit: 'month', daysOfMonth: [1] }] } }
+				{ date: { recurringRules: [{ unit: 'month', daysOfMonth: [1] }] } }
 			]
 			const marked: IMarkedDay[] = [
-				{ color: 'blue', date: { recurringRules: [{ unit: 'month', daysOfMonth: [2] }] } }
+				{ type: 'primary', date: { recurringRules: [{ unit: 'month', daysOfMonth: [2] }] } }
 			]
 			expect(expandAllDefinedDaysForMonth(2026, 3, defined)).toHaveLength(1)
 			expect(expandAllMarkedDaysForMonth(2026, 3, marked)).toHaveLength(1)
@@ -89,9 +89,9 @@ describe('recurringUtils branch coverage', () => {
 		it('handles non-recurring single item and filters by range', () => {
 			const start = new Date(2026, 2, 1)
 			const end = new Date(2026, 2, 31)
-			const inRange: IDefinedDay = { label: 'In', date: new Date(2026, 2, 10) }
-			const outOfRange: IDefinedDay = { label: 'Out', date: new Date(2026, 3, 5) }
-			const invalid: IDefinedDay = { label: 'Bad', date: 'invalid-date' as any }
+			const inRange: IMarkedDay = { label: 'In', date: new Date(2026, 2, 10) }
+			const outOfRange: IMarkedDay = { label: 'Out', date: new Date(2026, 3, 5) }
+			const invalid: IMarkedDay = { label: 'Bad', date: 'invalid-date' as any }
 
 			expect(expandAllRecurringDaysForRange(start, end, inRange)).toHaveLength(1)
 			expect(expandAllRecurringDaysForRange(start, end, [outOfRange, invalid])).toEqual([])
@@ -100,8 +100,8 @@ describe('recurringUtils branch coverage', () => {
 		it('returns empty when recurringDate has no rules or clamped end < start', () => {
 			const start = new Date(2026, 2, 10)
 			const end = new Date(2026, 2, 20)
-			const noRules: IDefinedDay = { label: 'NoRules', date: { recurringRules: undefined as any } }
-			const clampedOut: IDefinedDay = {
+			const noRules: IMarkedDay = { label: 'NoRules', date: { recurringRules: undefined as any } }
+			const clampedOut: IMarkedDay = {
 				label: 'Clamped',
 				date: {
 					startDate: new Date(2026, 2, 25),
@@ -115,7 +115,7 @@ describe('recurringUtils branch coverage', () => {
 		it('expands week, month, and year rules with reverse, startIndex, limit, and occurrenceCountLimit', () => {
 			const start = new Date(2025, 11, 25)
 			const end = new Date(2026, 1, 15)
-			const day: IDefinedDay = {
+			const day: IMarkedDay = {
 				label: 'Multi',
 				date: {
 					startDate: new Date(2025, 11, 20),
@@ -136,7 +136,7 @@ describe('recurringUtils branch coverage', () => {
 						},
 						{
 							unit: 'year',
-							daysOfYear: { month: 1, day: 15 }
+							daysOfYear: { month: 1, day: 15 } as any
 						}
 					]
 				}
@@ -149,7 +149,7 @@ describe('recurringUtils branch coverage', () => {
 		it('handles occurrenceCountLimit across multiple rules', () => {
 			const start = new Date(2026, 0, 1)
 			const end = new Date(2026, 1, 5)
-			const day: IDefinedDay = {
+			const day: IMarkedDay = {
 				label: 'Limited',
 				date: {
 					occurrenceCountLimit: 1,

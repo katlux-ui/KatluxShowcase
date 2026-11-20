@@ -1,13 +1,11 @@
 import type {
+	IBaseEncryptionProviderOptions,
 	IEncryptedPayload,
 	IEncryptionContext,
 	TKeyProvider,
 	IKeyPair,
-	IProviderEncryptionOptions,
 	IKDFOptions,
-	TKdfStrategy,
-	TKdfHash,
-	TEncryptionAlgorithm
+	TKdfStrategy
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
@@ -33,24 +31,7 @@ interface IResolvedWebCryptoKey {
 	keyId?: string
 }
 
-export interface ICWebCryptoOptions {
-	kdf?: TKdfStrategy
-	kdfIterations?: number
-	kdfHash?: TKdfHash
-	kdfSalt?: string | Uint8Array | ArrayBuffer
-	info?: string | Uint8Array | ArrayBuffer
-	kid?: string
-	keyId?: string
-	keys?: Record<string, TKeyProvider | IKeyPair>
-	activeKid?: string
-	allowedKids?: string[]
-	allowedAlgorithms?: TEncryptionAlgorithm[]
-	hmacKey?: TKeyProvider
-	allowInsecureKdf?: boolean
-	allowUnboundAadFallback?: boolean
-	maxAllowedIterations?: number
-	maxSaltDerivations?: number
-}
+export interface ICWebCryptoOptions extends IBaseEncryptionProviderOptions {}
 
 /**
  * Zero-dependency AES-256-GCM cipher provider using native Web Crypto API (crypto.subtle).
@@ -74,7 +55,6 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	private _cachedIter?: number
 	private _cachedHash?: string
 	private _cachedKeyId?: string
-	private _configuredKid?: string
 	private _decryptSaltCache: Map<string, Promise<IResolvedWebCryptoKey>> = new Map()
 	private _keyringCache: Map<string, IResolvedWebCryptoKey> = new Map()
 	private _inflightKeyCache: Map<string, Promise<IResolvedWebCryptoKey>> = new Map()
@@ -108,9 +88,6 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	constructor(key?: TKeyProvider | IKeyPair, options?: ICWebCryptoOptions) {
 		super(key, options)
 		if (options) {
-			if (options.kid || (options as any).keyId) {
-				this._configuredKid = options.kid || (options as any).keyId
-			}
 			if (options.allowInsecureKdf !== undefined) {
 				this._allowInsecureKdf = options.allowInsecureKdf
 			}

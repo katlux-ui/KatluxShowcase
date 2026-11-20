@@ -1,13 +1,12 @@
 import type * as NodeCrypto from 'node:crypto'
 import type {
+	IBaseEncryptionProviderOptions,
 	IEncryptedPayload,
 	IEncryptionContext,
 	TKeyProvider,
 	IKeyPair,
 	IKDFOptions,
-	TKdfStrategy,
-	TKdfHash,
-	TEncryptionAlgorithm
+	TKdfStrategy
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
@@ -40,24 +39,7 @@ const crypto = new Proxy({} as typeof NodeCrypto, {
 	get: (_target, prop) => (getNodeCrypto() as any)[prop]
 })
 
-export interface ICNodeCryptoOptions {
-	kdf?: TKdfStrategy
-	kdfIterations?: number
-	kdfHash?: TKdfHash
-	kdfSalt?: string | Uint8Array | ArrayBuffer
-	info?: string | Uint8Array | ArrayBuffer
-	kid?: string
-	keyId?: string
-	keys?: Record<string, TKeyProvider | IKeyPair>
-	activeKid?: string
-	allowedKids?: string[]
-	allowedAlgorithms?: TEncryptionAlgorithm[]
-	hmacKey?: TKeyProvider
-	allowInsecureKdf?: boolean
-	allowUnboundAadFallback?: boolean
-	maxAllowedIterations?: number
-	maxSaltDerivations?: number
-}
+export interface ICNodeCryptoOptions extends IBaseEncryptionProviderOptions {}
 
 /**
  * Server-side synchronous AES-GCM-256 encryption provider using Node.js native `node:crypto`.
@@ -88,7 +70,6 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	private _cachedIter?: number
 	private _cachedHash?: string
 	private _cachedKeyId?: string
-	private _configuredKid?: string
 	private _keyringCache: Map<string, ICachedNodeKeyEntry> = new Map()
 	private _decryptSaltCache: Map<string, ICachedNodeKeyEntry> = new Map()
 	private _inFlightSaltDerivations: Map<string, Promise<ICachedNodeKeyEntry>> = new Map()
@@ -96,7 +77,6 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	constructor(key?: TKeyProvider | IKeyPair, options?: ICNodeCryptoOptions) {
 		super(key, options)
 		if (options) {
-			if (options.kid || (options as any).keyId) this._configuredKid = options.kid || (options as any).keyId
 			if (options.allowInsecureKdf !== undefined) this._allowInsecureKdf = options.allowInsecureKdf
 			if (options.maxAllowedIterations !== undefined) this._maxAllowedIterations = options.maxAllowedIterations
 			this._defaultKdf = options.kdf || 'pbkdf2'

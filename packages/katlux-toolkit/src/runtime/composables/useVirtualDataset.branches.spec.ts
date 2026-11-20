@@ -49,9 +49,9 @@ describe('useVirtualDataset branch coverage', () => {
 		expect(vd.isRowSelected(row1)).toBe(true)
 		expect(vd.isIndeterminate.value).toBe(true)
 
-		vd.handleSelectAll(true)
+		vd.handleSelectAll()
 		expect(vd.isAllSelected.value).toBe(true)
-		vd.handleSelectAll(false)
+		vd.handleSelectAll()
 		expect(vd.selectedRows.value).toEqual([])
 
 		vd.invalidateCache()

@@ -1,12 +1,11 @@
 import type {
+	IBaseEncryptionProviderOptions,
 	IEncryptedPayload,
 	IEncryptionContext,
 	TKeyProvider,
 	IKeyPair,
 	IKDFOptions,
-	TKdfStrategy,
-	TKdfHash,
-	TEncryptionAlgorithm
+	TKdfStrategy
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
@@ -23,24 +22,7 @@ import {
 	acquireSaltDerivationSlot
 } from './cryptoUtils'
 
-export interface ICWebCryptoAESCBCOptions {
-	kdf?: TKdfStrategy
-	kdfIterations?: number
-	kdfHash?: TKdfHash
-	kdfSalt?: string | Uint8Array | ArrayBuffer
-	info?: string | Uint8Array | ArrayBuffer
-	kid?: string
-	keyId?: string
-	keys?: Record<string, TKeyProvider | IKeyPair | any>
-	activeKid?: string
-	allowedKids?: string[]
-	allowedAlgorithms?: TEncryptionAlgorithm[]
-	allowInsecureKdf?: boolean
-	allowUnboundAadFallback?: boolean
-	maxAllowedIterations?: number
-	maxSaltDerivations?: number
-	hmacKey?: TKeyProvider
-}
+export interface ICWebCryptoAESCBCOptions extends IBaseEncryptionProviderOptions {}
 
 interface IDerivedCBCKeys {
 	encKey: CryptoKey
@@ -71,7 +53,6 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	private _cachedIter?: number
 	private _cachedHash?: string
 	private _cachedKeyId?: string
-	private _configuredKid?: string
 	private _kdfOptions?: IKDFOptions
 	private _decryptSaltCache: Map<string, Promise<IDerivedCBCKeys>> = new Map()
 
@@ -91,12 +72,6 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		super(key, options)
 		this.defaultAllowedAlgorithms = ['AES-CBC-256+HMAC-SHA-256', 'AES-CBC']
 		if (options) {
-			if (options.kid || (options as any).keyId) {
-				this._configuredKid = options.kid || (options as any).keyId
-			}
-			if (options.activeKid) {
-				this.activeKid = options.activeKid
-			}
 			if (options.allowInsecureKdf !== undefined) {
 				this._allowInsecureKdf = options.allowInsecureKdf
 			}

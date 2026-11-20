@@ -1,6 +1,7 @@
 import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../types'
 import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
 import { createEncryptionProvider } from '../EncryptionProvider/encryptionFactory'
+import { pickEncryptionContext } from '../EncryptionProvider/encryptionHelpers'
 
 export interface ISetDataChunkedOptions {
 	chunkSize?: number
@@ -73,45 +74,7 @@ export function isDataEncrypted(provider?: IEncryptionProvider, data?: any): boo
 }
 
 export function buildEncryptionContext(encryption?: IProviderEncryptionOptions, url?: string, _defaultIdKey?: string): IEncryptionContext {
-	return {
-		url,
-		aad: encryption?.aad,
-		aadFields: encryption?.aadFields,
-		baseAad: encryption?.baseAad,
-		bindRequestContextAad: encryption?.bindRequestContextAad,
-		strict: encryption?.strict,
-		allowedAlgorithms: encryption?.allowedAlgorithms,
-		allowedKids: encryption?.allowedKids,
-		onDecryptError: encryption?.onDecryptError,
-		key: encryption?.key,
-		kid: encryption?.kid,
-		keyId: encryption?.keyId,
-		keys: encryption?.keys,
-		activeKid: encryption?.activeKid,
-		valueEncryption: encryption?.valueEncryption,
-		fields: encryption?.fields,
-		unencryptedFields: encryption?.unencryptedFields,
-		allowInsecureKdf: encryption?.allowInsecureKdf,
-		allowUnboundAadFallback: encryption?.allowUnboundAadFallback,
-		maxAllowedIterations: encryption?.maxAllowedIterations,
-		maxSaltDerivations: encryption?.maxSaltDerivations,
-		publicKey: encryption?.publicKey,
-		privateKey: encryption?.privateKey,
-		recipientPublicKey: encryption?.recipientPublicKey,
-		recipientPrivateKey: encryption?.recipientPrivateKey,
-		curve: encryption?.curve,
-		kdf: encryption?.kdf,
-		kdfIterations: encryption?.kdfIterations,
-		kdfHash: encryption?.kdfHash,
-		kdfSalt: encryption?.kdfSalt,
-		info: encryption?.info,
-		pinningStore: encryption?.pinningStore,
-		pinEntityId: encryption?.pinEntityId,
-		pinningOptions: encryption?.pinningOptions,
-		senderSigningPrivateKey: encryption?.senderSigningPrivateKey,
-		senderVerifyPublicKey: encryption?.senderVerifyPublicKey,
-		requireSenderSignature: encryption?.requireSenderSignature
-	}
+	return pickEncryptionContext(encryption, { url })
 }
 
 export async function decryptPageRows<T = any>(

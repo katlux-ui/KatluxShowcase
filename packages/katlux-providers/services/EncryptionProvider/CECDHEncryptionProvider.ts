@@ -1,6 +1,8 @@
 import type {
+	IBaseEncryptionProviderOptions,
 	IEncryptedPayload,
 	IEncryptionContext,
+	IEncryptionOperationOptions,
 	IKeyPair,
 	TKeyProvider
 } from './types'
@@ -12,8 +14,7 @@ import {
 	resolveDecryptionAadOrThrow,
 	verifyPinnedRecipientKey,
 	signAsymmetricEnvelope,
-	verifyAsymmetricEnvelopeSignature,
-	type IAsymmetricSecurityDefaults
+	verifyAsymmetricEnvelopeSignature
 } from './encryptionHelpers'
 
 export type TECDHCurve = 'P-256' | 'P-384' | 'P-521'
@@ -46,7 +47,6 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 	private recipientPublicKey?: CryptoKey
 	private recipientPrivateKey?: CryptoKey
 	private curve: TECDHCurve
-	private _configuredKid?: string
 
 	override setDefaultKey(key: TKeyProvider | IKeyPair | Record<string, any>): void {
 		if (key === undefined || key === null) {
@@ -81,12 +81,12 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 	}
 
 	constructor(
-		recipientPublicKeyOrPair?: CryptoKey | IKeyPair | ({ recipientPublicKey?: CryptoKey; publicKey?: CryptoKey; recipientPrivateKey?: CryptoKey; privateKey?: CryptoKey; curve?: TECDHCurve; kid?: string; keyId?: string; allowedKids?: string[]; allowedAlgorithms?: any[]; activeKid?: string; keys?: Record<string, any>; allowInsecureKdf?: boolean; allowUnboundAadFallback?: boolean; maxAllowedIterations?: number; maxSaltDerivations?: number; hmacKey?: TKeyProvider } & IAsymmetricSecurityDefaults),
+		recipientPublicKeyOrPair?: CryptoKey | IKeyPair | (IBaseEncryptionProviderOptions & Pick<IEncryptionOperationOptions, 'publicKey' | 'privateKey' | 'recipientPublicKey' | 'recipientPrivateKey' | 'curve'>),
 		recipientPrivateKey?: CryptoKey,
 		curve: TECDHCurve = 'P-256'
 	) {
 		const isOptsObj = Boolean(recipientPublicKeyOrPair && typeof recipientPublicKeyOrPair === 'object' && !('algorithm' in recipientPublicKeyOrPair))
-		super(undefined, isOptsObj ? (recipientPublicKeyOrPair as any) : undefined)
+		super(undefined, isOptsObj ? (recipientPublicKeyOrPair as IBaseEncryptionProviderOptions) : undefined)
 		this.defaultAllowedAlgorithms = [
 			'ECDH-P-256+AES-GCM-256',
 			'ECDH-P-384+AES-GCM-256',
@@ -94,8 +94,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 			'ECDH'
 		]
 		if (isOptsObj) {
-			const k = recipientPublicKeyOrPair as any
-			if (k.kid || k.keyId) this._configuredKid = k.kid || k.keyId
+			const k = recipientPublicKeyOrPair as IBaseEncryptionProviderOptions & Pick<IEncryptionOperationOptions, 'publicKey' | 'privateKey' | 'recipientPublicKey' | 'recipientPrivateKey' | 'curve'>
 			if (k.recipientPublicKey) this.setRecipientPublicKey(k.recipientPublicKey)
 			if (k.publicKey) this.setRecipientPublicKey(k.publicKey)
 			if (k.recipientPrivateKey) this.setRecipientPrivateKey(k.recipientPrivateKey)

@@ -19,11 +19,11 @@ describe('rewriteEncryptedFilters branch coverage', () => {
 
 	it('throws when options is missing or expectedTokenScheme mismatches', async () => {
 		const keyring = await makeKeyring()
-		await expect(rewriteEncryptedFilters({ field: 'a', operator: EDataFilterOperator.Equal, value: 'x' }, null as any))
+		await expect(rewriteEncryptedFilters({ field: { a: 'x' }, operator: EDataFilterOperator.Equal, active: true }, null as any))
 			.rejects.toThrow(/options must be provided/)
 
 		await expect(rewriteEncryptedFilters(
-			{ field: 'email', operator: EDataFilterOperator.Equal, value: 'a@b.com' },
+			{ field: { email: 'a@b.com' }, operator: EDataFilterOperator.Equal, active: true },
 			{
 				blindIndexFields: { email: { keyring, column: 'email_bidx' } },
 				expectedTokenScheme: 'wrong-scheme-id'
@@ -48,7 +48,7 @@ describe('rewriteEncryptedFilters branch coverage', () => {
 						]
 					}
 				]
-			},
+			} as any,
 			{
 				fields: {
 					email: { blindIndex: { keyring, column: 'email_bidx' } },

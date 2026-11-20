@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ref, nextTick } from 'vue'
+import { shallowRef, nextTick } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
 import { useKComboboxLogic, KComboboxDefaultProps } from './KCombobox.logic'
 
@@ -42,7 +42,7 @@ describe('useKComboboxLogic branch coverage', () => {
 	it('syncs searchtext and isOptionsOpen props', async () => {
 		const dp = makeProvider(5)
 		const emit = vi.fn()
-		const props = ref({
+		const props = shallowRef({
 			dataProvider: dp,
 			labelField: 'label',
 			searchtext: 'init',

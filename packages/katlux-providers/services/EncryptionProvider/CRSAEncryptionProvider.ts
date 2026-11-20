@@ -1,6 +1,8 @@
 import type {
+	IBaseEncryptionProviderOptions,
 	IEncryptedPayload,
 	IEncryptionContext,
+	IEncryptionOperationOptions,
 	IKeyPair,
 	TKeyProvider
 } from './types'
@@ -12,8 +14,7 @@ import {
 	resolveDecryptionAadOrThrow,
 	verifyPinnedRecipientKey,
 	signAsymmetricEnvelope,
-	verifyAsymmetricEnvelopeSignature,
-	type IAsymmetricSecurityDefaults
+	verifyAsymmetricEnvelopeSignature
 } from './encryptionHelpers'
 
 /**
@@ -36,7 +37,6 @@ import {
 export class CRSAEncryptionProvider extends AEncryptionProvider {
 	private publicKey?: CryptoKey
 	private privateKey?: CryptoKey
-	private _configuredKid?: string
 
 	override setDefaultKey(key: TKeyProvider | IKeyPair | Record<string, any>): void {
 		if (key === undefined || key === null) {
@@ -71,19 +71,18 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 	}
 
 	constructor(
-		publicKeyOrPair?: CryptoKey | IKeyPair | ({ publicKey?: CryptoKey; privateKey?: CryptoKey; recipientPublicKey?: CryptoKey; recipientPrivateKey?: CryptoKey; kid?: string; keyId?: string; allowedKids?: string[]; allowedAlgorithms?: any[]; activeKid?: string; keys?: Record<string, any>; allowInsecureKdf?: boolean; allowUnboundAadFallback?: boolean; maxAllowedIterations?: number; maxSaltDerivations?: number; hmacKey?: TKeyProvider } & IAsymmetricSecurityDefaults),
+		publicKeyOrPair?: CryptoKey | IKeyPair | (IBaseEncryptionProviderOptions & Pick<IEncryptionOperationOptions, 'publicKey' | 'privateKey' | 'recipientPublicKey' | 'recipientPrivateKey'>),
 		privateKey?: CryptoKey
 	) {
 		const isOptsObj = Boolean(publicKeyOrPair && typeof publicKeyOrPair === 'object' && !('algorithm' in publicKeyOrPair))
-		super(undefined, isOptsObj ? (publicKeyOrPair as any) : undefined)
+		super(undefined, isOptsObj ? (publicKeyOrPair as IBaseEncryptionProviderOptions) : undefined)
 		this.defaultAllowedAlgorithms = [
 			'RSA-OAEP-4096+AES-GCM-256',
 			'RSA-OAEP-2048+AES-GCM-256',
 			'RSA-OAEP'
 		]
 		if (isOptsObj) {
-			const k = publicKeyOrPair as any
-			if (k.kid || k.keyId) this._configuredKid = k.kid || k.keyId
+			const k = publicKeyOrPair as IBaseEncryptionProviderOptions & Pick<IEncryptionOperationOptions, 'publicKey' | 'privateKey' | 'recipientPublicKey' | 'recipientPrivateKey'>
 			if (k.publicKey) this.setPublicKey(k.publicKey)
 			if (k.recipientPublicKey) this.setPublicKey(k.recipientPublicKey)
 			if (k.privateKey) this.setPrivateKey(k.privateKey)

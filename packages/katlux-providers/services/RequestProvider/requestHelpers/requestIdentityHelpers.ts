@@ -2,6 +2,7 @@ import { getRequestHeader } from 'h3'
 import type { IRequestOptions } from '../../types'
 import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../../EncryptionProvider/types'
 import { getSafeKeyIdentifier, getLruCacheEntry, setLruCacheEntry } from '../../EncryptionProvider/cryptoUtils'
+import { pickEncryptionContext } from '../../EncryptionProvider/encryptionHelpers'
 
 /**
  * Hashes auth identity to safely isolate cache keys across users on the server without
@@ -400,47 +401,7 @@ export function buildRequestEncryptionContext(
 	method: string,
 	isServer: boolean = false
 ): IEncryptionContext {
-	return {
-		url,
-		method,
-		isServer,
-		aad: encOptions.aad,
-		aadFields: encOptions.aadFields,
-		baseAad: encOptions.baseAad,
-		bindRequestContextAad: encOptions.bindRequestContextAad,
-		strict: encOptions.strict,
-		allowedAlgorithms: encOptions.allowedAlgorithms,
-		allowedKids: encOptions.allowedKids,
-		onDecryptError: encOptions.onDecryptError,
-		key: encOptions.key as any,
-		kid: encOptions.kid,
-		keyId: encOptions.keyId,
-		keys: encOptions.keys,
-		activeKid: encOptions.activeKid,
-		valueEncryption: encOptions.valueEncryption,
-		fields: encOptions.fields,
-		unencryptedFields: encOptions.unencryptedFields,
-		allowInsecureKdf: encOptions.allowInsecureKdf,
-		allowUnboundAadFallback: encOptions.allowUnboundAadFallback,
-		maxAllowedIterations: encOptions.maxAllowedIterations,
-		maxSaltDerivations: encOptions.maxSaltDerivations,
-		publicKey: encOptions.publicKey,
-		privateKey: encOptions.privateKey,
-		recipientPublicKey: encOptions.recipientPublicKey,
-		recipientPrivateKey: encOptions.recipientPrivateKey,
-		curve: encOptions.curve,
-		kdf: encOptions.kdf,
-		kdfIterations: encOptions.kdfIterations,
-		kdfHash: encOptions.kdfHash,
-		kdfSalt: encOptions.kdfSalt,
-		info: encOptions.info,
-		pinningStore: encOptions.pinningStore,
-		pinEntityId: encOptions.pinEntityId,
-		pinningOptions: encOptions.pinningOptions,
-		senderSigningPrivateKey: encOptions.senderSigningPrivateKey,
-		senderVerifyPublicKey: encOptions.senderVerifyPublicKey,
-		requireSenderSignature: encOptions.requireSenderSignature
-	}
+	return pickEncryptionContext(encOptions, { url, method, isServer })
 }
 
 /**

@@ -1,6 +1,6 @@
 # [TASK-118] EncryptionProvider Design Alignment & Unified Option Forwarding
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers
@@ -9,6 +9,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-20T21:44:16.243Z
 - **Updated**: 2026-11-20
+- **Closed At**: 2026-11-20T22:23:21.806Z
 
 ---
 
@@ -67,9 +68,9 @@ Rejected alternatives:
 ## 5. Acceptance Criteria
 
 - [x] **Design Gate Confirmed**: Align with the user on Option A (Template-Method Pipeline in `AEncryptionProvider` + Record/Batch Session Hooks) as the target architecture for `TASK-119` before writing implementation code.
-- [ ] **Type Hierarchy Unified**: Define `IBaseEncryptionProviderOptions` and `IEncryptionOperationOptions` in `packages/katlux-providers/services/types/encryption/context.ts` (re-exported via `EncryptionProvider/index.ts`); derive `IEncryptionContext`, `IProviderEncryptionOptions`, `ICWebCryptoOptions`, `ICWebCryptoAESCBCOptions`, `ICNodeCryptoOptions`, and `AEncryptionProvider`/`CRSAEncryptionProvider`/`CECDHEncryptionProvider` constructor options from them with zero duplicated option declarations.
-- [ ] **Centralized `_configuredKid`**: Type `AEncryptionProvider` constructor with `IBaseEncryptionProviderOptions` (removing `[key: string]: any`) and initialize `protected _configuredKid = options?.kid || options?.keyId` once in `AEncryptionProvider` instead of duplicating it across all 5 subclasses.
-- [ ] **Single Factory Option Picker**: Replace the 5 duplicated option-copying blocks in `encryptionFactory.ts` (`createEncryptionProvider`) with one shared `pickProviderOptions` helper backed by a typed key tuple (`PROVIDER_CONSTRUCTOR_OPTION_KEYS`), preserving `kid: options.kid || options.keyId` fallback and RSA/ECDH key/curve extraction.
-- [ ] **Single Context Forwarder**: Make `buildEncryptionContext` (`DataProvider/encryptionHelpers.ts`) and `buildRequestEncryptionContext` (`RequestProvider/requestHelpers/requestIdentityHelpers.ts`) delegate to one shared `pickEncryptionContext` helper backed by a typed key tuple (`ENCRYPTION_CONTEXT_KEYS`), preserving their existing public signatures and omitting `undefined` values so spreads never overwrite defaults.
-- [ ] **Drift Guard Tests**: Add compile-time key coverage checks and a unit test passing unique sentinel values for every forwarded key through `buildEncryptionContext`, `buildRequestEncryptionContext`, and all 5 `createEncryptionProvider` branches to prove no option can be silently dropped.
-- [ ] **Zero Regressions**: All `EncryptionProvider`, `DataProvider`, and `RequestProvider` tests (`npm run ai:test`) and `npm run ai:check` pass after the final edit.
+- [x] **Type Hierarchy Unified**: Define `IBaseEncryptionProviderOptions` and `IEncryptionOperationOptions` in `packages/katlux-providers/services/types/encryption/context.ts` (re-exported via `EncryptionProvider/index.ts`); derive `IEncryptionContext`, `IProviderEncryptionOptions`, `ICWebCryptoOptions`, `ICWebCryptoAESCBCOptions`, `ICNodeCryptoOptions`, and `AEncryptionProvider`/`CRSAEncryptionProvider`/`CECDHEncryptionProvider` constructor options from them with zero duplicated option declarations.
+- [x] **Centralized `_configuredKid`**: Type `AEncryptionProvider` constructor with `IBaseEncryptionProviderOptions` (removing `[key: string]: any`) and initialize `protected _configuredKid = options?.kid || options?.keyId` once in `AEncryptionProvider` instead of duplicating it across all 5 subclasses.
+- [x] **Single Factory Option Picker**: Replace the 5 duplicated option-copying blocks in `encryptionFactory.ts` (`createEncryptionProvider`) with one shared `pickProviderOptions` helper backed by a typed key tuple (`PROVIDER_CONSTRUCTOR_OPTION_KEYS`), preserving `kid: options.kid || options.keyId` fallback and RSA/ECDH key/curve extraction.
+- [x] **Single Context Forwarder**: Make `buildEncryptionContext` (`DataProvider/encryptionHelpers.ts`) and `buildRequestEncryptionContext` (`RequestProvider/requestHelpers/requestIdentityHelpers.ts`) delegate to one shared `pickEncryptionContext` helper backed by a typed key tuple (`ENCRYPTION_CONTEXT_KEYS`), preserving their existing public signatures and omitting `undefined` values so spreads never overwrite defaults.
+- [x] **Drift Guard Tests**: Add compile-time key coverage checks and a unit test passing unique sentinel values for every forwarded key through `buildEncryptionContext`, `buildRequestEncryptionContext`, and all 5 `createEncryptionProvider` branches to prove no option can be silently dropped.
+- [x] **Zero Regressions**: All `EncryptionProvider`, `DataProvider`, and `RequestProvider` tests (`npm run ai:test`) and `npm run ai:check` pass after the final edit.

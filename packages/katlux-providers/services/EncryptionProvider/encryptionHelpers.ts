@@ -1,10 +1,11 @@
 import type {
+	IBaseEncryptionProviderOptions,
 	IEncryptedPayload,
 	IEncryptionContext,
+	IEncryptionOperationOptions,
 	IFieldEncryptionContext,
 	IKeyPair,
-	IKeyPinningStore,
-	IVerifyAndPinOptions,
+	IProviderEncryptionOptions,
 	TKeyProvider,
 	TEncryptionAlgorithm
 } from './types'
@@ -410,13 +411,109 @@ export function buildLegacyRequestContextOptions(
 	}
 }
 
-export interface IAsymmetricSecurityDefaults {
-	pinningStore?: IKeyPinningStore
-	pinEntityId?: string
-	pinningOptions?: Partial<Omit<IVerifyAndPinOptions, 'store'>> & { store?: IKeyPinningStore }
-	senderSigningPrivateKey?: CryptoKey
-	senderVerifyPublicKey?: CryptoKey
-	requireSenderSignature?: boolean
+export type IAsymmetricSecurityDefaults = Pick<
+	IBaseEncryptionProviderOptions,
+	| 'pinningStore'
+	| 'pinEntityId'
+	| 'pinningOptions'
+	| 'senderSigningPrivateKey'
+	| 'senderVerifyPublicKey'
+	| 'requireSenderSignature'
+>
+
+function assertExhaustiveKeys<TExpected>() {
+	return <const TTuple extends readonly (keyof TExpected)[]>(
+		keys: Exclude<keyof TExpected, TTuple[number]> extends never ? TTuple : never
+	): TTuple => keys
+}
+
+function pickDefinedKeys<TSource extends object, TKey extends keyof TSource>(
+	source: TSource | undefined,
+	keys: readonly TKey[],
+	target: Partial<Pick<TSource, TKey>> = {}
+): Partial<Pick<TSource, TKey>> {
+	if (!source) return target
+	for (const key of keys) {
+		const value = source[key]
+		if (value !== undefined) {
+			target[key] = value
+		}
+	}
+	return target
+}
+
+/**
+ * Exhaustive tuple of constructor/keyring/KDF/policy/asymmetric-security keys
+ * forwarded from `IProviderEncryptionOptions` to provider constructors.
+ */
+export const PROVIDER_CONSTRUCTOR_OPTION_KEYS = assertExhaustiveKeys<IBaseEncryptionProviderOptions>()([
+	'keys',
+	'activeKid',
+	'kid',
+	'keyId',
+	'allowedKids',
+	'allowedAlgorithms',
+	'hmacKey',
+	'kdf',
+	'kdfIterations',
+	'kdfHash',
+	'kdfSalt',
+	'info',
+	'allowInsecureKdf',
+	'allowUnboundAadFallback',
+	'maxAllowedIterations',
+	'maxSaltDerivations',
+	'pinningStore',
+	'pinEntityId',
+	'pinningOptions',
+	'senderSigningPrivateKey',
+	'senderVerifyPublicKey',
+	'requireSenderSignature'
+])
+
+/**
+ * Exhaustive tuple of runtime operation keys forwarded from
+ * `IProviderEncryptionOptions` into `IEncryptionContext`.
+ */
+export const ENCRYPTION_CONTEXT_KEYS = assertExhaustiveKeys<IEncryptionOperationOptions>()([
+	...PROVIDER_CONSTRUCTOR_OPTION_KEYS,
+	'key',
+	'bindRequestContextAad',
+	'fields',
+	'unencryptedFields',
+	'strict',
+	'onDecryptError',
+	'aad',
+	'aadFields',
+	'baseAad',
+	'valueEncryption',
+	'publicKey',
+	'privateKey',
+	'recipientPublicKey',
+	'recipientPrivateKey',
+	'curve'
+])
+
+/** Extracts defined constructor options for `AEncryptionProvider` subclasses, preserving `kid || keyId` fallback. */
+export function pickProviderOptions(options?: IProviderEncryptionOptions): IBaseEncryptionProviderOptions {
+	const picked: IBaseEncryptionProviderOptions = pickDefinedKeys(options, PROVIDER_CONSTRUCTOR_OPTION_KEYS)
+	const effectiveKid = options?.kid || options?.keyId
+	if (effectiveKid) {
+		picked.kid = effectiveKid
+	}
+	return picked
+}
+
+/** Extracts defined `IEncryptionContext` fields from `IProviderEncryptionOptions` plus optional request/url metadata. */
+export function pickEncryptionContext(
+	options?: IProviderEncryptionOptions,
+	overrides?: Pick<IEncryptionContext, 'url' | 'method' | 'isServer'>
+): IEncryptionContext {
+	const ctx: IEncryptionContext = {}
+	if (overrides) {
+		pickDefinedKeys(overrides, ['url', 'method', 'isServer'] as const, ctx)
+	}
+	return pickDefinedKeys(options, ENCRYPTION_CONTEXT_KEYS, ctx)
 }
 
 function buildSignableEnvelope(payload: IEncryptedPayload): Record<string, any> {
