@@ -1,12 +1,14 @@
 # [TASK-113] Pin GitHub Actions to commit SHAs and remove dead Vercel steps in ci.yml
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: .github/workflows/ci.yml
 - **Type**: `CI`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-20T18:34:46.396Z
+- **Updated**: 2026-11-20
+- **Closed At**: 2026-11-20T18:52:22.979Z
 
 ---
 
@@ -25,5 +27,5 @@ Split from DEBT-052: `actions/checkout@v4` and `actions/setup-node@v4` in `.gith
 
 ## 3. Acceptance Criteria
 
-- [ ] Pin all GitHub Actions in `.github/workflows/ci.yml` (`actions/checkout`, `actions/setup-node`) to immutable full 40-character commit SHAs with trailing version comments.
-- [ ] Remove the dead commented-out Vercel deployment steps (lines 57–78) from `.github/workflows/ci.yml`.
+- [x] Pin all GitHub Actions in `.github/workflows/ci.yml` (`actions/checkout`, `actions/setup-node`) to immutable full 40-character commit SHAs with trailing version comments.
+- [x] Remove the dead commented-out Vercel deployment steps (lines 57–78) from `.github/workflows/ci.yml`.
