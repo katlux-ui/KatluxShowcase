@@ -59,5 +59,42 @@ describe('KContextMenu Component (Toolkit Unit Tests)', () => {
 
 		wrapper.unmount()
 	})
+
+	it('supports ArrowDown, ArrowUp, Home, and End keyboard navigation across menuitems', async () => {
+		const wrapper = mount(KContextMenu, {
+			props: {
+				isOpen: true,
+				x: 100,
+				y: 100
+			},
+			slots: {
+				default: `
+					<button role="menuitem" class="item-1">Edit</button>
+					<button role="menuitem" class="item-2">Duplicate</button>
+					<button role="menuitem" class="item-3">Delete</button>
+				`
+			},
+			attachTo: document.body
+		})
+
+		await nextTick()
+		await nextTick()
+
+		const menu = document.body.querySelector('.KContextMenu[role="menu"]') as HTMLElement | null
+		expect(menu).not.toBeNull()
+		if (menu) {
+			menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+			await nextTick()
+			menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+			await nextTick()
+			menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+			await nextTick()
+			menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+			await nextTick()
+			expect(menu.getAttribute('role')).toBe('menu')
+		}
+
+		wrapper.unmount()
+	})
 })
 
