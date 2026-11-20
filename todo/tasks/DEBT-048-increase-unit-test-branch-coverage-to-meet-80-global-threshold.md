@@ -1,12 +1,13 @@
 # [DEBT-048] Increase Unit Test Branch Coverage to Meet 80% Global Threshold
 
-- **Status**: `[ ] TODO`
+- **Status**: `[~] IN PROGRESS`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/**`), `@katlux/toolkit` (`packages/katlux-toolkit/src/runtime/**`)
 - **Type**: `Testing`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-20
 
 ---
 
