@@ -45,6 +45,7 @@
 | `[TASK-109]` | `[x] CLOSED` | `v0.4.0-alpha` | KDatatable | KDatatable: Name search filter leaves non-matching rows in tbody | [TASK-109](tasks/TASK-109-kdatatable-name-search-filter-leaves-non-matching-rows-in-tbody.md) |
 | `[TASK-110]` | `[x] CLOSED` | `v0.4.0-alpha` | tsconfig.json, package.json, scripts/ai-check.mjs | Add Strict Typecheck Coverage and nuxi prepare Guards in ai-check.mjs and typecheck:all | [TASK-110](tasks/TASK-110-add-strict-typecheck-coverage-and-nuxi-prepare-guards-in-ai-chec.md) |
 | `[TASK-111]` | `[x] CLOSED` | `v0.4.0-alpha` | scripts/ai-check.mjs, package.json | Integrate ESLint into ai:check, verify, and verify:full for CI Parity | [TASK-111](tasks/TASK-111-integrate-eslint-into-ai-check-verify-and-verify-full-for-ci-par.md) |
+| `[TASK-112]` | `[ ] TODO` | `v0.4.0-alpha` | tests/toolkit/**, presets/** | Create Preset Validation Tool for Built-in and 3rd-Party Custom Presets | [TASK-112](tasks/TASK-112-create-preset-validation-tool-for-built-in-and-3rd-party-custom.md) |
 | `[BUG-122]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/providers` (`packages/katlux-providers/**`), `apps/showcase/**` | Resolve 56 TypeScript errors in ai:check across datatable.vue and server data providers | [BUG-122](tasks/BUG-122-resolve-56-typescript-errors-in-ai-check-across-datatable-vue-an.md) |
 
 ---
