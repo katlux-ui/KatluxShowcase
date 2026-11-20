@@ -1,12 +1,14 @@
 # [DEBT-056] Gate audit-test-coverage.mjs on V8 Execution Coverage Metrics
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: scripts/audit-test-coverage.mjs
 - **Type**: `Testing`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-20T17:25:42.291Z
+- **Updated**: 2026-11-20
+- **Closed At**: 2026-11-20T18:18:28.941Z
 
 ---
 
@@ -24,6 +26,6 @@ Refactor scripts/audit-test-coverage.mjs so --fail-under and primary coverage me
 
 ## 3. Acceptance Criteria
 
-- [ ] Update scripts/audit-test-coverage.mjs so --fail-under and default coverage reporting evaluate real V8 execution coverage metrics (statements, branches, functions, lines from coverage/coverage-summary.json) rather than filename matching alone.
-- [ ] Retain component spec presence reporting alongside V8 execution coverage metrics.
-- [ ] Run node scripts/audit-test-coverage.mjs --v8 to verify V8 metrics and --fail-under gating work as expected.
+- [x] Update scripts/audit-test-coverage.mjs so --fail-under and default coverage reporting evaluate real V8 execution coverage metrics (statements, branches, functions, lines from coverage/coverage-summary.json) rather than filename matching alone.
+- [x] Retain component spec presence reporting alongside V8 execution coverage metrics.
+- [x] Run node scripts/audit-test-coverage.mjs --v8 to verify V8 metrics and --fail-under gating work as expected.

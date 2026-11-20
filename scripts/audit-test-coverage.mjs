@@ -120,17 +120,17 @@ for (const comp of componentDirs) {
 }
 
 const totalComponents = componentDirs.length
-const coveragePercent = totalComponents > 0 ? (testedCount / totalComponents) * 100 : 0
+const specPresencePercent = totalComponents > 0 ? (testedCount / totalComponents) * 100 : 0
 const untested = coverageReport.filter(c => !c.tested).map(c => c.component)
 const tested = coverageReport.filter(c => c.tested).map(c => c.component)
 
 if (isJson) {
 	console.log(JSON.stringify({
+		v8Coverage: v8Summary,
 		totalComponents,
 		testedCount,
 		untestedCount: untested.length,
-		coveragePercent: Math.round(coveragePercent * 10) / 10,
-		v8Coverage: v8Summary,
+		specPresencePercent: Math.round(specPresencePercent * 10) / 10,
 		tested,
 		untested,
 		details: coverageReport
@@ -139,20 +139,22 @@ if (isJson) {
 	console.log('\n============================================================')
 	console.log('       Katlux UI Toolkit — Component Test Coverage Audit')
 	console.log('============================================================\n')
-	console.log(`Total Components:             ${totalComponents}`)
-	console.log(`Components with Unit Tests:   ${testedCount}`)
-	console.log(`Components Missing Unit Test: ${untested.length}`)
-	console.log(`Unit Test Coverage Ratio:     ${coveragePercent.toFixed(1)}%`)
 
 	if (v8Summary) {
-		console.log('\n--- V8 Execution Coverage Summary (vitest --coverage) ---')
+		console.log('--- V8 Execution Coverage Summary (vitest --coverage) ---')
 		console.log(` Statements: ${v8Summary.statements}%`)
 		console.log(` Branches:   ${v8Summary.branches}%`)
 		console.log(` Functions:  ${v8Summary.functions}%`)
 		console.log(` Lines:      ${v8Summary.lines}%`)
 	} else {
-		console.log('\n(No coverage/coverage-summary.json found. Run `npm run test:coverage` or pass `--v8` for real V8 metrics.)')
+		console.log('(No coverage/coverage-summary.json found. Run `npm run test:coverage` or pass `--v8` for real V8 metrics.)')
 	}
+
+	console.log('\n--- Component Spec Presence ---')
+	console.log(`Total Components:             ${totalComponents}`)
+	console.log(`Components with Unit Tests:   ${testedCount}`)
+	console.log(`Components Missing Unit Test: ${untested.length}`)
+	console.log(`Component Spec Presence:      ${specPresencePercent.toFixed(1)}%`)
 	console.log('')
 
 	console.log('--- Component Unit Test Status ---')
@@ -176,7 +178,18 @@ if (isJson) {
 	console.log('============================================================\n')
 }
 
-if (minThreshold > 0 && coveragePercent < minThreshold) {
-	console.error(`✖ Test coverage (${coveragePercent.toFixed(1)}%) is below minimum threshold of ${minThreshold}%`)
-	process.exit(1)
+if (minThreshold > 0) {
+	if (!v8Summary) {
+		console.error(`✖ Cannot evaluate --fail-under=${minThreshold}%: coverage/coverage-summary.json not found. Run with --v8 or \`npm run test:coverage\` first.`)
+		process.exit(1)
+	}
+
+	const failingMetrics = Object.entries(v8Summary)
+		.filter(([, pct]) => pct === null || pct < minThreshold)
+		.map(([metric, pct]) => `${metric}: ${pct ?? 'N/A'}%`)
+
+	if (failingMetrics.length > 0) {
+		console.error(`✖ V8 execution coverage is below minimum threshold of ${minThreshold}% (${failingMetrics.join(', ')})`)
+		process.exit(1)
+	}
 }
