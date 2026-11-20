@@ -1,12 +1,14 @@
 # [DEBT-051] Fulfill DEBT-030 Unmet Component Unit Test Criteria: Enforce Zero Console Warnings, Expand Keyboard Navigation Specs & Gate audit-test-coverage.mjs on V8 Metrics
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `tests/toolkit/**`, `tests/setup.ts`, `scripts/audit-test-coverage.mjs`
 - **Type**: `Testing`
 - **Related Tasks**: DEBT-048
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-20
+- **Closed At**: 2026-11-20T18:30:54.609Z
 
 ---
 
@@ -33,7 +35,7 @@ Re-evaluation of M5 (`DEBT-030`, `scripts/audit-test-coverage.mjs:56-80`, `vites
 
 ## 3. Acceptance Criteria
 
-- [ ] Enforce zero unexpected console/Vue warnings (`console.warn`, `console.error`, and Vue `config.global.config.warnHandler`) across all component unit tests in `tests/toolkit/` (via a shared hook in `tests/setup.ts` or per-suite assertions), and remove any test-side warning suppression that hides real component warnings.
-- [ ] Add dedicated keyboard navigation unit tests (`Enter`, `Space`, `Escape`, `Tab`, `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight`, `Home`, `End`) and WAI-ARIA role/attribute assertions (`role`, `aria-expanded`, `aria-selected`, `aria-activedescendant`, `aria-modal`, `aria-invalid`, `aria-disabled`) across all interactive component unit specs in `tests/toolkit/` (expanding keyboard test coverage from 6 files to all interactive `K*` components).
-- [ ] Update `scripts/audit-test-coverage.mjs` so that `--fail-under` and default coverage reporting evaluate real V8 execution coverage metrics (`statements`, `branches`, `functions`, `lines` from `vitest --coverage` / `coverage/coverage-summary.json`), rather than computing `coveragePercent` solely from component filename matching (`testedCount / totalComponents`).
-- [ ] Run `npm run ai:test` and `node scripts/audit-test-coverage.mjs --v8` to verify all component unit tests pass with zero warnings and full keyboard navigation coverage.
+- [x] Enforce zero unexpected console/Vue warnings (`console.warn`, `console.error`, and Vue `config.global.config.warnHandler`) across all component unit tests in `tests/toolkit/` (via a shared hook in `tests/setup.ts` or per-suite assertions), and remove any test-side warning suppression that hides real component warnings.
+- [x] Add dedicated keyboard navigation unit tests (`Enter`, `Space`, `Escape`, `Tab`, `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight`, `Home`, `End`) and WAI-ARIA role/attribute assertions (`role`, `aria-expanded`, `aria-selected`, `aria-activedescendant`, `aria-modal`, `aria-invalid`, `aria-disabled`) across all interactive component unit specs in `tests/toolkit/` (expanding keyboard test coverage from 6 files to all interactive `K*` components).
+- [x] Update `scripts/audit-test-coverage.mjs` so that `--fail-under` and default coverage reporting evaluate real V8 execution coverage metrics (`statements`, `branches`, `functions`, `lines` from `vitest --coverage` / `coverage/coverage-summary.json`), rather than computing `coveragePercent` solely from component filename matching (`testedCount / totalComponents`).
+- [x] Run `npm run ai:test` and `node scripts/audit-test-coverage.mjs --v8` to verify all component unit tests pass with zero warnings and full keyboard navigation coverage.
