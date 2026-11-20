@@ -9,17 +9,15 @@ import type {
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
-import { resolveDecryptionAadOrThrow } from './encryptionHelpers'
+import { combineCiphertextAndTag } from './encryptionHelpers'
 import {
 	getSubtleCrypto,
 	textEncoder,
-	textDecoder,
 	getSafeKeyIdentifier,
 	getLruCacheEntry,
 	setLruCacheEntry,
 	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
-	attachSaltDerivationBudget,
 	acquireSaltDerivationSlot
 } from './cryptoUtils'
 
@@ -433,11 +431,14 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		this._cachedKeyId = res.keyId ?? getSafeKeyIdentifier(await this.resolveRawKey(options?.key))
 	}
 
-	/**
-	 * Encrypts a single value into an AES-GCM envelope.
-	 */
-	async encryptValue(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload> {
-		const { cryptoKey, salt, kdf, iter } = await this.resolveCryptoKey(
+	protected override _assertSupportedEnvelopeAlgorithm(alg?: string): void {
+		if (alg && alg !== 'AES-GCM') {
+			throw new Error(`[CWebCryptoEncryptionProvider] Unsupported or mismatched algorithm: expected 'AES-GCM', got '${alg}'`)
+		}
+	}
+
+	protected override async _resolveEncryptKeyMaterial(options?: IEncryptionContext): Promise<IResolvedWebCryptoKey> {
+		return this.resolveCryptoKey(
 			options?.key,
 			options?.kdf as any,
 			options?.kdfSalt,
@@ -445,28 +446,29 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			undefined,
 			true
 		)
+	}
+
+	protected override async _sealPayload(
+		plaintextBytes: Uint8Array,
+		keyMaterial: IResolvedWebCryptoKey,
+		aadBytes: Uint8Array | undefined,
+		options?: IEncryptionContext
+	): Promise<IEncryptedPayload> {
 		const subtle = getSubtleCrypto()
-		const jsonString = JSON.stringify(data)
 		const iv = CKeyManager.randomBytes(12)
 
 		const encryptParams: AesGcmParams = {
 			name: 'AES-GCM',
 			iv: iv as BufferSource
 		}
-		const aad = this._resolveEffectiveAad(options, false)
-		let hasAad = false
-		if (aad) {
-			const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
-			if (aadBytes.byteLength > 0) {
-				encryptParams.additionalData = aadBytes as BufferSource
-				hasAad = true
-			}
+		if (aadBytes) {
+			encryptParams.additionalData = aadBytes as BufferSource
 		}
 
 		const ciphertextBuffer = await subtle.encrypt(
 			encryptParams,
-			cryptoKey,
-			textEncoder.encode(jsonString)
+			keyMaterial.cryptoKey,
+			plaintextBytes as BufferSource
 		)
 
 		const kid = options?.kid || options?.keyId || this.activeKid || this._configuredKid
@@ -476,34 +478,20 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			ciphertext: CKeyManager.toBase64(ciphertextBuffer),
 			iv: CKeyManager.toBase64(iv),
 			alg: 'AES-GCM',
-			...(salt ? { salt } : {}),
-			...(kdf && kdf !== 'none' && kdf !== 'raw' && kdf !== 'direct' ? { kdf } : {}),
-			...(iter ? { iter } : {}),
+			...(keyMaterial.salt ? { salt: keyMaterial.salt } : {}),
+			...(keyMaterial.kdf && keyMaterial.kdf !== 'none' && keyMaterial.kdf !== 'raw' && keyMaterial.kdf !== 'direct' ? { kdf: keyMaterial.kdf } : {}),
+			...(keyMaterial.iter ? { iter: keyMaterial.iter } : {}),
 			...(kid ? { kid } : {}),
-			...(hasAad ? { aad: true } : {})
+			...(aadBytes ? { aad: true } : {})
 		}
 	}
 
-	/**
-	 * Decrypts a single AES-GCM envelope back into its plaintext.
-	 */
-	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
-		options = attachSaltDerivationBudget(options, this.maxSaltDerivations)
-		const metaErr = this._validateEnvelopeMetadata(payload, options)
-		if (metaErr) throw metaErr
-
-		if (payload.alg && payload.alg !== 'AES-GCM') {
-			throw new Error(`[CWebCryptoEncryptionProvider] Unsupported or mismatched algorithm: expected 'AES-GCM', got '${payload.alg}'`)
-		}
-
-		const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
-		if (typeof payload.iter === 'number' && payload.iter > maxAllowed) {
-			throw new Error(`[CWebCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${payload.iter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
-		}
-
+	protected override async _resolveDecryptKeyMaterial(
+		payload: IEncryptedPayload,
+		options?: IEncryptionContext
+	): Promise<CryptoKey> {
 		const kdfFromEnvelope = payload.kdf ? (payload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
 		const saltFromEnvelope = payload.salt ? CKeyManager.fromBase64(payload.salt) : undefined
-		const iterFromEnvelope = payload.iter
 		const envelopeKey = this._resolveDecryptionKeyForEnvelope(payload, options)
 
 		const { cryptoKey } = await this.resolveCryptoKey(
@@ -511,86 +499,33 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			kdfFromEnvelope,
 			saltFromEnvelope,
 			options,
-			iterFromEnvelope
+			payload.iter
 		)
+		return cryptoKey
+	}
 
+	protected override async _unsealPayload(
+		payload: IEncryptedPayload,
+		cryptoKey: CryptoKey,
+		aadBytes: Uint8Array | undefined
+	): Promise<ArrayBuffer> {
 		const subtle = getSubtleCrypto()
+		const iv = CKeyManager.fromBase64(payload.iv!)
+		const ciphertextBytes = combineCiphertextAndTag(payload.ciphertext, payload.tag, 16, 'CWebCryptoEncryptionProvider')
 
-		try {
-			const iv = CKeyManager.fromBase64(payload.iv!)
-			let ciphertextBytes = CKeyManager.fromBase64(payload.ciphertext)
-			if (payload.tag) {
-				const tagBytes = CKeyManager.fromBase64(payload.tag)
-				if (tagBytes.length !== 16) {
-					throw new Error('[CWebCryptoEncryptionProvider] Authentication tag must be exactly 16 bytes for AES-256-GCM')
-				}
-				const combined = new Uint8Array(ciphertextBytes.length + tagBytes.length)
-				combined.set(ciphertextBytes, 0)
-				combined.set(tagBytes, ciphertextBytes.length)
-				ciphertextBytes = combined
-			}
-
-			const decryptParams: AesGcmParams = {
-				name: 'AES-GCM',
-				iv: iv as BufferSource
-			}
-			const aad = this._resolveEffectiveAad(options, true)
-			const { aadBytes, hasAad, canUseUnboundFallback } = resolveDecryptionAadOrThrow(
-				'CWebCryptoEncryptionProvider',
-				payload,
-				aad,
-				options,
-				this.allowUnboundAadFallback
-			)
-			if (aadBytes) {
-				decryptParams.additionalData = aadBytes as BufferSource
-			}
-
-			let decryptedBuffer: ArrayBuffer
-			try {
-				decryptedBuffer = await subtle.decrypt(
-					decryptParams,
-					cryptoKey,
-					ciphertextBytes as BufferSource
-				)
-			} catch (firstErr: any) {
-				// Backwards-compatible fallback for legacy unbound envelopes when explicitly opted in via allowUnboundAadFallback
-				if (!payload.aad && hasAad && canUseUnboundFallback) {
-					try {
-						const fallbackParams: AesGcmParams = {
-							name: 'AES-GCM',
-							iv: iv as BufferSource
-						}
-						decryptedBuffer = await subtle.decrypt(
-							fallbackParams,
-							cryptoKey,
-							ciphertextBytes as BufferSource
-						)
-					} catch {
-						throw firstErr
-					}
-				} else {
-					throw firstErr
-				}
-			}
-
-			try {
-				const jsonString = textDecoder.decode(decryptedBuffer)
-				return JSON.parse(jsonString)
-			} finally {
-				new Uint8Array(decryptedBuffer).fill(0)
-			}
-		} catch (err: any) {
-			if (err instanceof SyntaxError) {
-				throw new SyntaxError('[CWebCryptoEncryptionProvider] Decryption failed: Malformed JSON payload.')
-			}
-			const decryptError = new Error(`[CWebCryptoEncryptionProvider] Decryption failed: ${err?.message || 'Authentication tag mismatch or corrupted ciphertext'}`)
-			if (err?.name) {
-				decryptError.name = err.name
-			}
-			; (decryptError as any).cause = err
-			throw decryptError
+		const decryptParams: AesGcmParams = {
+			name: 'AES-GCM',
+			iv: iv as BufferSource
 		}
+		if (aadBytes) {
+			decryptParams.additionalData = aadBytes as BufferSource
+		}
+
+		return await subtle.decrypt(
+			decryptParams,
+			cryptoKey,
+			ciphertextBytes as BufferSource
+		)
 	}
 
 }

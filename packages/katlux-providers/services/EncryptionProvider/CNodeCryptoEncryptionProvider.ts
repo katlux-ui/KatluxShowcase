@@ -8,7 +8,7 @@ import type {
 	IKDFOptions,
 	TKdfStrategy
 } from './types'
-import { AEncryptionProvider } from './AEncryptionProvider'
+import { AEncryptionProvider, type IDecryptBatchSession } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
 import {
 	safeSetProperty,
@@ -23,17 +23,33 @@ import {
 	acquireSaltDerivationSlot,
 	claimSaltDerivationSlotSync
 } from './cryptoUtils'
-import { buildLegacyRequestContextOptions, clonePreservingProto } from './encryptionHelpers'
+import {
+	aadToBytes,
+	buildFieldAadFallbackOptions,
+	clonePreservingProto,
+	hasArrayUnencryptedField,
+	normalizeDecryptError,
+	parseDecryptedJsonSafely,
+	prepareRecordForDecrypt,
+	resolveDecryptionAadOrThrow,
+	resolveRecordKeysToEncrypt,
+	serializePlaintextToBytes
+} from './encryptionHelpers'
 import {
 	assertNodeKdfAllowed,
 	getNodeCrypto,
 	insertWithSaltLruEviction,
 	resolveInfoBuffer,
 	sealNodeAesGcmEnvelope,
-	unsealNodeAesGcmEnvelope,
+	unsealNodeAesGcmRaw,
 	validateAndNormalizeNodeRawKey,
 	type ICachedNodeKeyEntry
 } from './nodeCryptoHelpers'
+
+interface INodeDecryptBatchSession extends IDecryptBatchSession {
+	keyCache: Map<string, Promise<Buffer>>
+	tempBuffers: Set<Buffer>
+}
 
 const crypto = new Proxy({} as typeof NodeCrypto, {
 	get: (_target, prop) => (getNodeCrypto() as any)[prop]
@@ -474,63 +490,97 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		return CNodeCryptoEncryptionProvider.isEncrypted(payload)
 	}
 
+	protected override _assertSupportedEnvelopeAlgorithm(alg?: string): void {
+		if (alg && alg !== 'AES-GCM') {
+			throw new Error(`[CNodeCryptoEncryptionProvider] Unsupported or mismatched algorithm: expected 'AES-GCM', got '${alg}'`)
+		}
+	}
+
 	private _validateDecryptPreconditions(payload: IEncryptedPayload, options?: IEncryptionContext): void {
 		const metaErr = this._validateEnvelopeMetadata(payload, options)
 		if (metaErr) throw metaErr
-		if (payload.alg && payload.alg !== 'AES-GCM') {
-			throw new Error(`[CNodeCryptoEncryptionProvider] Unsupported or mismatched algorithm: expected 'AES-GCM', got '${payload.alg}'`)
-		}
-		const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
-		if (typeof payload.iter === 'number' && payload.iter > maxAllowed) {
-			throw new Error(`[CNodeCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${payload.iter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
+		this._assertSupportedEnvelopeAlgorithm(payload.alg)
+		if (!payload.iv) {
+			throw new Error('[CNodeCryptoEncryptionProvider] Decryption rejected: missing IV in envelope')
 		}
 	}
 
-	private decryptCiphertextWithKey(payload: IEncryptedPayload, key: Buffer, options?: IEncryptionContext): any {
-		return unsealNodeAesGcmEnvelope(
+	private _decryptEnvelopeSyncWithAadFallback(
+		payload: IEncryptedPayload,
+		key: Buffer,
+		options?: IEncryptionContext
+	): any {
+		const aad = this._resolveEffectiveAad(options, true)
+		const { aadBytes, hasAad, canUseUnboundFallback } = resolveDecryptionAadOrThrow(
+			'CNodeCryptoEncryptionProvider',
 			payload,
-			key,
-			this._resolveEffectiveAad(options, true),
+			aad,
 			options,
-			CNodeCryptoEncryptionProvider.createDecipheriv,
 			this.allowUnboundAadFallback
 		)
+		let decrypted: Buffer
+		try {
+			decrypted = unsealNodeAesGcmRaw(payload, key, aadBytes, CNodeCryptoEncryptionProvider.createDecipheriv)
+		} catch (firstErr: any) {
+			if (!payload.aad && hasAad && canUseUnboundFallback) {
+				try {
+					decrypted = unsealNodeAesGcmRaw(payload, key, undefined, CNodeCryptoEncryptionProvider.createDecipheriv)
+				} catch {
+					throw firstErr
+				}
+			} else {
+				throw firstErr
+			}
+		}
+		return parseDecryptedJsonSafely(decrypted, 'CNodeCryptoEncryptionProvider')
 	}
 
-	private _decryptFieldPayloadWithKey(
+	private _decryptFieldPayloadSyncWithKey(
 		fieldPayload: IEncryptedPayload,
 		derivedKey: Buffer,
 		fieldKey: string,
 		boundOptions: IEncryptionContext,
-		envelopeKey: any,
+		baseOptions: IEncryptionContext | undefined,
 		options?: IEncryptionContext
 	): any {
-		const hasBoundAad = boundOptions.aad !== options?.aad
-		const allowFallback = !options?.strict && Boolean(options?.allowUnboundAadFallback ?? this.allowUnboundAadFallback)
 		try {
-			return this.decryptCiphertextWithKey(fieldPayload, derivedKey, boundOptions)
+			return this._decryptEnvelopeSyncWithAadFallback(fieldPayload, derivedKey, boundOptions)
 		} catch (err: any) {
-			if (allowFallback && options?.bindRequestContextAad === true && (options?.url || options?.method) && isAuthOrDecryptionError(err)) {
-				const legacyOptions = buildLegacyRequestContextOptions(boundOptions, fieldKey, options)
-				try {
-					return this.decryptCiphertextWithKey(fieldPayload, derivedKey, legacyOptions)
-				} catch {
-					// continue to base fallback
+			if (isAuthOrDecryptionError(err)) {
+				const fallbackOptsList = buildFieldAadFallbackOptions(
+					boundOptions,
+					baseOptions,
+					fieldKey,
+					options,
+					this.allowUnboundAadFallback
+				)
+				for (const fallbackOpts of fallbackOptsList) {
+					try {
+						return this._decryptEnvelopeSyncWithAadFallback(fieldPayload, derivedKey, fallbackOpts)
+					} catch {
+						// continue to next fallback
+					}
 				}
-			}
-			const canFallback = allowFallback && hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function'
-			if (canFallback && isAuthOrDecryptionError(err)) {
-				return this.decryptCiphertextWithKey(fieldPayload, derivedKey, { ...options, key: envelopeKey })
 			}
 			throw err
 		}
 	}
 
 	encryptValueSync(data: any, options?: IEncryptionContext): IEncryptedPayload {
-		const derived = this.deriveKeySync(options?.key, options?.kdf as any, options?.kdfSalt, options, undefined, true)
+		const resolvedOptions = this._resolveOutboundKeyringOptions(options)
+		const derived = this.deriveKeySync(
+			resolvedOptions?.key,
+			resolvedOptions?.kdf as any,
+			resolvedOptions?.kdfSalt,
+			resolvedOptions,
+			undefined,
+			true
+		)
 		try {
-			const kid = options?.kid || options?.keyId || this.activeKid || this._configuredKid
-			return sealNodeAesGcmEnvelope(data, derived, this._resolveEffectiveAad(options, false), kid, CNodeCryptoEncryptionProvider.randomBytes)
+			const kid = resolvedOptions?.kid || resolvedOptions?.keyId || this.activeKid || this._configuredKid
+			const plaintextBytes = serializePlaintextToBytes(data)
+			const aadBytes = aadToBytes(this._resolveEffectiveAad(resolvedOptions, false))
+			return sealNodeAesGcmEnvelope(plaintextBytes, derived, aadBytes, kid, CNodeCryptoEncryptionProvider.randomBytes)
 		} finally {
 			if (!this.isKeyRetained(derived.key)) derived.key.fill(0)
 		}
@@ -538,18 +588,25 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 
 	decryptValueSync(payload: IEncryptedPayload, options?: IEncryptionContext): any {
 		options = attachSaltDerivationBudget(options, this.maxSaltDerivations)
-		this._validateDecryptPreconditions(payload, options)
-		const kdfFromEnvelope = payload.kdf ? (payload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
-		const saltBytes = payload.salt ? CKeyManager.fromBase64(payload.salt) : undefined
-		const envelopeKey = this._resolveDecryptionKeyForEnvelope(payload, options)
-		const { key } = this.deriveKeySync(envelopeKey !== undefined ? envelopeKey : options?.key, kdfFromEnvelope, saltBytes, options, payload.iter)
 		try {
-			return this.decryptCiphertextWithKey(payload, key, options)
+			this._validateDecryptPreconditions(payload, options)
+			const kdfFromEnvelope = payload.kdf ? (payload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
+			const saltBytes = payload.salt ? CKeyManager.fromBase64(payload.salt) : undefined
+			const envelopeKey = this._resolveDecryptionKeyForEnvelope(payload, options)
+			const { key } = this.deriveKeySync(
+				envelopeKey !== undefined ? envelopeKey : options?.key,
+				kdfFromEnvelope,
+				saltBytes,
+				options,
+				payload.iter
+			)
+			try {
+				return this._decryptEnvelopeSyncWithAadFallback(payload, key, options)
+			} finally {
+				if (!this.isKeyRetained(key)) key.fill(0)
+			}
 		} catch (err: any) {
-			if (err instanceof SyntaxError) throw err
-			throw new Error(`[CNodeCryptoEncryptionProvider] Decryption failed: ${err?.message || 'Authentication tag mismatch or corrupted ciphertext'}`)
-		} finally {
-			if (!this.isKeyRetained(key)) key.fill(0)
+			throw normalizeDecryptError(err, 'CNodeCryptoEncryptionProvider')
 		}
 	}
 
@@ -559,39 +616,56 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 
 		options = this._resolveOutboundKeyringOptions(options)
 
+		if (options?.valueEncryption === false && (!options.fields || options.fields.length === 0)) {
+			return this.encryptValueSync(data, options)
+		}
+
 		if (Array.isArray(data)) {
-			if ((options?.fields && options.fields.length > 0) || options?.valueEncryption === true) {
-				return data.map(item => this.encryptSync(item, options))
+			if (data.length === 0) return data
+			if (options?.fields && options.fields.length > 0) {
+				if (!hasArrayUnencryptedField(data, options.fields, v => this.isEncrypted(v))) {
+					return data
+				}
+				this.warmupKeySync(options)
+				const itemOptions = { ...options, _warmed: true }
+				return data.map(item => this.encryptSync(item, itemOptions))
+			}
+			if (options?.valueEncryption === true) {
+				this.warmupKeySync(options)
+				const itemOptions = { ...options, _warmed: true }
+				return data.map(item => this.encryptSync(item, itemOptions))
 			}
 			return this.encryptValueSync(data, options)
 		}
 
-		if (typeof data === 'object' && !(data instanceof Uint8Array) && !(data instanceof ArrayBuffer) && !Buffer.isBuffer(data)) {
-			const keysToEncrypt = (options?.fields && options.fields.length > 0)
-				? options.fields.filter(field => Object.prototype.hasOwnProperty.call(data, field) && data[field] !== undefined && data[field] !== null && !this.isEncrypted(data[field]))
-				: (options?.valueEncryption === true
-					? Object.keys(data).filter(k => data[k] !== undefined && data[k] !== null && !this.isEncrypted(data[k]))
-					: null)
-
-			if (keysToEncrypt !== null) {
-				const result = { ...data }
-				for (const field of keysToEncrypt) {
-					safeSetProperty(result, field, this.encryptValueSync(result[field], this._bindFieldAad(data, field, options)))
-				}
-				return result
+		const keysToEncrypt = resolveRecordKeysToEncrypt(data, options, v => this.isEncrypted(v))
+		if (keysToEncrypt !== null) {
+			if (keysToEncrypt.length === 0) {
+				return options?.valueEncryption === true && (!options.fields || options.fields.length === 0)
+					? { ...data }
+					: data
 			}
+			if (!(options as any)?._warmed) this.warmupKeySync(options)
+			const result: Record<string, any> = { ...data }
+			for (const field of keysToEncrypt) {
+				safeSetProperty(result, field, this.encryptValueSync(result[field], this._bindFieldAad(data, field, options)))
+			}
+			return result
 		}
 
 		return this.encryptValueSync(data, options)
 	}
 
-	private _decryptRowSync(item: any, options?: IEncryptionContext, rowIndex?: number): any {
+	private _decryptRowSync(
+		item: any,
+		options: IEncryptionContext | undefined,
+		rowIndex: number | undefined,
+		keyCache: Map<string, Buffer>
+	): any {
 		if (item === undefined || item === null) return item
 		if (this.isEncrypted(item)) {
 			const envelopeKey = this._resolveDecryptionKeyForEnvelope(item, options)
 			const envelopeOptions = envelopeKey !== options?.key ? { ...options, key: envelopeKey } : options
-			const metaErr = this._validateEnvelopeMetadata(item, envelopeOptions)
-			if (metaErr) return this._handleDecryptError(metaErr, item, '', item, rowIndex, envelopeOptions)
 			try {
 				return this.decryptValueSync(item, envelopeOptions)
 			} catch (err: any) {
@@ -600,56 +674,54 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 
 		if (typeof item === 'object' && !(item instanceof Uint8Array) && !(item instanceof ArrayBuffer) && !Buffer.isBuffer(item)) {
-			if (options?.strict && Object.keys(item).length === 0) {
-				const err = new Error('[CNodeCryptoEncryptionProvider] Strict decryption violation: empty object payload is not encrypted under strict mode.')
-				return this._handleDecryptError(err, item, '', item, rowIndex, options)
+			const prepared = prepareRecordForDecrypt(item, options, v => this.isEncrypted(v), 'CNodeCryptoEncryptionProvider')
+			if (prepared.emptyStrictError) {
+				return this._handleDecryptError(prepared.emptyStrictError, item, '', item, rowIndex, options)
 			}
-			const result = clonePreservingProto(item)
-			const targetKeys = (options?.fields && options.fields.length > 0)
-				? options.fields.filter(f => Object.prototype.hasOwnProperty.call(result, f))
-				: Object.keys(result)
-			let mutated = false
 
-			for (const key of this._resolveStrictViolationKeys(result, targetKeys, options)) {
+			const { keysToDecrypt, strictViolationKeys } = prepared
+			if (keysToDecrypt.length === 0 && strictViolationKeys.length === 0) {
+				return item
+			}
+
+			const result = clonePreservingProto(item)
+			for (const key of strictViolationKeys) {
 				const err = new Error(`[CNodeCryptoEncryptionProvider] Strict decryption violation: field '${key}' contains unencrypted plaintext.`)
 				safeSetProperty(result, key, this._handleDecryptError(err, result, key, item[key], rowIndex, options))
-				mutated = true
 			}
 
-			const keyCache = new Map<string, Buffer>()
-			try {
-				for (const key of targetKeys) {
-					if (!this.isEncrypted(result[key])) continue
-					const fieldPayload = result[key]
-					const envelopeKey = this._resolveDecryptionKeyForEnvelope(fieldPayload, options)
-					const boundOptions = this._bindFieldAad(item, key, { ...options, key: envelopeKey })
-					const metaErr = this._validateEnvelopeMetadata(fieldPayload, boundOptions)
-					if (metaErr) {
-						safeSetProperty(result, key, this._handleDecryptError(metaErr, result, key, fieldPayload, rowIndex, boundOptions))
-						mutated = true
-						continue
+			for (const key of keysToDecrypt) {
+				const fieldPayload = result[key]
+				const envelopeKey = this._resolveDecryptionKeyForEnvelope(fieldPayload, options)
+				const baseOptions = envelopeKey !== options?.key ? { ...options, key: envelopeKey } : options
+				const boundOptions = this._bindFieldAad(item, key, baseOptions)
+
+				try {
+					this._validateDecryptPreconditions(fieldPayload, boundOptions)
+					const effectiveKey = envelopeKey !== undefined ? envelopeKey : options?.key
+					const keyId = getSafeKeyIdentifier(effectiveKey ?? this.defaultKey)
+					const memoKey = `${keyId}:${fieldPayload.salt || '__no_salt__'}:${fieldPayload.kid || ''}:${fieldPayload.kdf || ''}:${fieldPayload.iter || ''}`
+					let derivedKey = keyCache.get(memoKey)
+					if (!derivedKey) {
+						const kdfFromEnvelope = fieldPayload.kdf ? (fieldPayload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
+						derivedKey = this.deriveKeySync(
+							effectiveKey,
+							kdfFromEnvelope,
+							fieldPayload.salt ? CKeyManager.fromBase64(fieldPayload.salt) : undefined,
+							boundOptions,
+							fieldPayload.iter
+						).key
+						keyCache.set(memoKey, derivedKey)
 					}
-					try {
-						const memoKey = `${fieldPayload.salt || '__no_salt__'}:${fieldPayload.kid || ''}:${fieldPayload.kdf || ''}:${fieldPayload.iter || ''}`
-						let derivedKey = keyCache.get(memoKey)
-						if (!derivedKey) {
-							const kdfFromEnvelope = fieldPayload.kdf ? (fieldPayload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
-							derivedKey = this.deriveKeySync(envelopeKey, kdfFromEnvelope, fieldPayload.salt ? CKeyManager.fromBase64(fieldPayload.salt) : undefined, boundOptions, fieldPayload.iter).key
-							keyCache.set(memoKey, derivedKey)
-						}
-						safeSetProperty(result, key, this._decryptFieldPayloadWithKey(fieldPayload, derivedKey, key, boundOptions, envelopeKey, options))
-						mutated = true
-					} catch (err: any) {
-						safeSetProperty(result, key, this._handleDecryptError(err, result, key, fieldPayload, rowIndex, boundOptions))
-						mutated = true
-					}
+					const decryptedVal = this._decryptFieldPayloadSyncWithKey(fieldPayload, derivedKey, key, boundOptions, baseOptions, options)
+					safeSetProperty(result, key, decryptedVal)
+				} catch (err: any) {
+					safeSetProperty(result, key, this._handleDecryptError(normalizeDecryptError(err, 'CNodeCryptoEncryptionProvider'), result, key, fieldPayload, rowIndex, boundOptions))
 				}
-				return mutated ? result : item
-			} finally {
-				for (const k of keyCache.values()) if (!this.isKeyRetained(k)) k.fill(0)
-				keyCache.clear()
 			}
+			return result
 		}
+
 		if (options?.strict) {
 			const err = new Error('[CNodeCryptoEncryptionProvider] Strict decryption violation: unencrypted primitive or non-envelope payload cannot be accepted under strict mode.')
 			return this._handleDecryptError(err, item, '', item, rowIndex, options)
@@ -660,8 +732,18 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	decryptSync(payload: any, options?: IEncryptionContext): any {
 		if (payload === undefined || payload === null) return payload
 		options = attachSaltDerivationBudget(options, this.maxSaltDerivations)
-		if (Array.isArray(payload)) return payload.map((item, index) => this._decryptRowSync(item, options, index))
-		return this._decryptRowSync(payload, options, undefined)
+		const keyCache = new Map<string, Buffer>()
+		try {
+			if (Array.isArray(payload)) {
+				return payload.map((item, index) => this._decryptRowSync(item, options, index, keyCache))
+			}
+			return this._decryptRowSync(payload, options, undefined, keyCache)
+		} finally {
+			for (const k of keyCache.values()) {
+				if (!this.isKeyRetained(k)) k.fill(0)
+			}
+			keyCache.clear()
+		}
 	}
 
 	encryptFieldsSync(data: any, fields: string[]): any { return this.encryptSync(data, { fields }) }
@@ -669,120 +751,87 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	async encryptFields(data: any, fields: string[]): Promise<any> { return this.encrypt(data, { fields }) }
 	async decryptFields(data: any, fields: string[], options?: IEncryptionContext): Promise<any> { return this.decrypt(data, { ...options, fields }) }
 
-	async encryptValue(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload> {
-		const derived = await this.deriveKeyAsync(options?.key, options?.kdf as any, options?.kdfSalt, options, undefined, true)
-		try {
-			const kid = options?.kid || options?.keyId || this.activeKid || this._configuredKid
-			return sealNodeAesGcmEnvelope(data, derived, this._resolveEffectiveAad(options, false), kid, CNodeCryptoEncryptionProvider.randomBytes)
-		} finally {
-			if (!this.isKeyRetained(derived.key)) derived.key.fill(0)
-		}
+	protected override async _resolveEncryptKeyMaterial(options?: IEncryptionContext): Promise<ICachedNodeKeyEntry> {
+		return this.deriveKeyAsync(options?.key, options?.kdf as any, options?.kdfSalt, options, undefined, true)
 	}
 
-	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
-		options = attachSaltDerivationBudget(options, this.maxSaltDerivations)
-		this._validateDecryptPreconditions(payload, options)
-		const kdfFromEnvelope = payload.kdf ? (payload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
-		const saltBytes = payload.salt ? CKeyManager.fromBase64(payload.salt) : undefined
-		const envelopeKey = this._resolveDecryptionKeyForEnvelope(payload, options)
-		const { key } = await this.deriveKeyAsync(envelopeKey !== undefined ? envelopeKey : options?.key, kdfFromEnvelope, saltBytes, options, payload.iter)
-		try {
-			return this.decryptCiphertextWithKey(payload, key, options)
-		} catch (err: any) {
-			if (err instanceof SyntaxError) throw err
-			throw new Error(`[CNodeCryptoEncryptionProvider] Decryption failed: ${err?.message || 'Authentication tag mismatch or corrupted ciphertext'}`)
-		} finally {
-			if (!this.isKeyRetained(key)) key.fill(0)
-		}
+	protected override _releaseEncryptKeyMaterial(derived: ICachedNodeKeyEntry): void {
+		if (derived?.key && !this.isKeyRetained(derived.key)) derived.key.fill(0)
 	}
 
-	private async _decryptRowAsync(item: any, options?: IEncryptionContext, rowIndex?: number): Promise<any> {
-		if (item === undefined || item === null) return item
-		if (this.isEncrypted(item)) {
-			const envelopeKey = this._resolveDecryptionKeyForEnvelope(item, options)
-			const envelopeOptions = envelopeKey !== options?.key ? { ...options, key: envelopeKey } : options
-			const metaErr = this._validateEnvelopeMetadata(item, envelopeOptions)
-			if (metaErr) return this._handleDecryptError(metaErr, item, '', item, rowIndex, envelopeOptions)
-			try {
-				return await this.decryptValue(item, envelopeOptions)
-			} catch (err: any) {
-				return this._handleDecryptError(err, item, '', item, rowIndex, envelopeOptions)
-			}
-		}
+	protected override async _sealPayload(
+		plaintextBytes: Uint8Array,
+		derived: ICachedNodeKeyEntry,
+		aadBytes: Uint8Array | undefined,
+		options?: IEncryptionContext
+	): Promise<IEncryptedPayload> {
+		const kid = options?.kid || options?.keyId || this.activeKid || this._configuredKid
+		return sealNodeAesGcmEnvelope(plaintextBytes, derived, aadBytes, kid, CNodeCryptoEncryptionProvider.randomBytes)
+	}
 
-		if (typeof item === 'object' && !(item instanceof Uint8Array) && !(item instanceof ArrayBuffer) && !Buffer.isBuffer(item)) {
-			if (options?.strict && Object.keys(item).length === 0) {
-				const err = new Error('[CNodeCryptoEncryptionProvider] Strict decryption violation: empty object payload is not encrypted under strict mode.')
-				return this._handleDecryptError(err, item, '', item, rowIndex, options)
-			}
-			const result = clonePreservingProto(item)
-			const targetKeys = (options?.fields && options.fields.length > 0)
-				? options.fields.filter(f => Object.prototype.hasOwnProperty.call(result, f))
-				: Object.keys(result)
-			let mutated = false
-
-			for (const key of this._resolveStrictViolationKeys(result, targetKeys, options)) {
-				const err = new Error(`[CNodeCryptoEncryptionProvider] Strict decryption violation: field '${key}' contains unencrypted plaintext.`)
-				safeSetProperty(result, key, this._handleDecryptError(err, result, key, item[key], rowIndex, options))
-				mutated = true
-			}
-
-			const keyCache = new Map<string, Buffer>()
-			try {
-				for (const key of targetKeys) {
-					if (!this.isEncrypted(result[key])) continue
-					const fieldPayload = result[key]
-					const envelopeKey = this._resolveDecryptionKeyForEnvelope(fieldPayload, options)
-					const boundOptions = this._bindFieldAad(item, key, { ...options, key: envelopeKey })
-					const metaErr = this._validateEnvelopeMetadata(fieldPayload, boundOptions)
-					if (metaErr) {
-						safeSetProperty(result, key, this._handleDecryptError(metaErr, result, key, fieldPayload, rowIndex, boundOptions))
-						mutated = true
-						continue
-					}
-					try {
-						const memoKey = `${fieldPayload.salt || '__no_salt__'}:${fieldPayload.kid || ''}:${fieldPayload.kdf || ''}:${fieldPayload.iter || ''}`
-						let derivedKey = keyCache.get(memoKey)
-						if (!derivedKey) {
-							const kdfFromEnvelope = fieldPayload.kdf ? (fieldPayload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
-							derivedKey = (await this.deriveKeyAsync(envelopeKey, kdfFromEnvelope, fieldPayload.salt ? CKeyManager.fromBase64(fieldPayload.salt) : undefined, boundOptions, fieldPayload.iter)).key
-							keyCache.set(memoKey, derivedKey)
-						}
-						safeSetProperty(result, key, this._decryptFieldPayloadWithKey(fieldPayload, derivedKey, key, boundOptions, envelopeKey, options))
-						mutated = true
-					} catch (err: any) {
-						safeSetProperty(result, key, this._handleDecryptError(err, result, key, fieldPayload, rowIndex, boundOptions))
-						mutated = true
-					}
+	protected override _beginDecryptBatchSession(): INodeDecryptBatchSession {
+		const keyCache = new Map<string, Promise<Buffer>>()
+		const tempBuffers = new Set<Buffer>()
+		return {
+			keyCache,
+			tempBuffers,
+			dispose: () => {
+				for (const buf of tempBuffers) {
+					if (!this.isKeyRetained(buf)) buf.fill(0)
 				}
-				return mutated ? result : item
-			} finally {
-				for (const k of keyCache.values()) if (!this.isKeyRetained(k)) k.fill(0)
+				tempBuffers.clear()
 				keyCache.clear()
 			}
 		}
-		if (options?.strict) {
-			const err = new Error('[CNodeCryptoEncryptionProvider] Strict decryption violation: unencrypted primitive or non-envelope payload cannot be accepted under strict mode.')
-			return this._handleDecryptError(err, item, '', item, rowIndex, options)
-		}
-		return item
 	}
 
-	override async decrypt(payload: any, options?: IEncryptionContext): Promise<any> {
-		if (payload === undefined || payload === null) return payload
-		options = attachSaltDerivationBudget(options, this.maxSaltDerivations)
-		if (Array.isArray(payload)) {
-			if (payload.length <= 100) return Promise.all(payload.map((item, index) => this._decryptRowAsync(item, options, index)))
-			const batchSize = 1000
-			const results = new Array(payload.length)
-			for (let i = 0; i < payload.length; i += batchSize) {
-				const end = Math.min(i + batchSize, payload.length)
-				const chunkRes = await Promise.all(payload.slice(i, end).map((item, localIdx) => this._decryptRowAsync(item, options, i + localIdx)))
-				for (let j = 0; j < chunkRes.length; j++) results[i + j] = chunkRes[j]
-				if (end < payload.length && i > 0 && i % 5000 === 0) await new Promise(r => setTimeout(r, 0))
+	protected override async _resolveDecryptKeyMaterial(
+		payload: IEncryptedPayload,
+		options?: IEncryptionContext,
+		session?: IDecryptBatchSession
+	): Promise<Buffer> {
+		const kdfFromEnvelope = payload.kdf ? (payload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
+		const saltBytes = payload.salt ? CKeyManager.fromBase64(payload.salt) : undefined
+		const envelopeKey = this._resolveDecryptionKeyForEnvelope(payload, options)
+		const effectiveKey = envelopeKey !== undefined ? envelopeKey : options?.key
+		const nodeSession = session as INodeDecryptBatchSession | undefined
+
+		const derive = async (): Promise<Buffer> => {
+			const res = await this.deriveKeyAsync(effectiveKey, kdfFromEnvelope, saltBytes, options, payload.iter)
+			if (nodeSession?.tempBuffers && !this.isKeyRetained(res.key)) {
+				nodeSession.tempBuffers.add(res.key)
 			}
-			return results
+			return res.key
 		}
-		return this._decryptRowAsync(payload, options, undefined)
+
+		if (nodeSession?.keyCache) {
+			const keyId = getSafeKeyIdentifier(effectiveKey ?? this.defaultKey)
+			const memoKey = `${keyId}:${payload.salt || '__no_salt__'}:${payload.kid || ''}:${payload.kdf || ''}:${payload.iter || ''}:${options?.kdfHash || ''}`
+			let cached = nodeSession.keyCache.get(memoKey)
+			if (!cached) {
+				cached = derive().catch(err => {
+					nodeSession.keyCache.delete(memoKey)
+					throw err
+				})
+				nodeSession.keyCache.set(memoKey, cached)
+			}
+			return await cached
+		}
+
+		return await derive()
+	}
+
+	protected override _releaseDecryptKeyMaterial(key: Buffer, session?: IDecryptBatchSession): void {
+		if (!session && key && !this.isKeyRetained(key)) {
+			key.fill(0)
+		}
+	}
+
+	protected override async _unsealPayload(
+		payload: IEncryptedPayload,
+		key: Buffer,
+		aadBytes: Uint8Array | undefined
+	): Promise<Buffer> {
+		return unsealNodeAesGcmRaw(payload, key, aadBytes, CNodeCryptoEncryptionProvider.createDecipheriv)
 	}
 }

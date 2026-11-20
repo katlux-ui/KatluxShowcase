@@ -18,6 +18,205 @@ import {
 	DEFAULT_MAX_ALLOWED_ITERATIONS
 } from './cryptoUtils'
 
+/** Converts an optional AAD string or binary view into a non-empty `Uint8Array`. */
+export function aadToBytes(aad?: string | Uint8Array | ArrayBuffer): Uint8Array | undefined {
+	if (!aad) return undefined
+	const bytes = typeof aad === 'string'
+		? textEncoder.encode(aad)
+		: aad instanceof Uint8Array
+			? aad
+			: ArrayBuffer.isView(aad)
+				? new Uint8Array((aad as ArrayBufferView).buffer, (aad as ArrayBufferView).byteOffset, (aad as ArrayBufferView).byteLength)
+				: new Uint8Array(aad as ArrayBuffer)
+	return bytes.byteLength > 0 ? bytes : undefined
+}
+
+/** Decodes and concatenates Base64/binary ciphertext with an optional detached auth tag. */
+export function combineCiphertextAndTag(
+	ciphertext: Uint8Array | string,
+	tag?: Uint8Array | string,
+	expectedTagLength: number = 16,
+	providerLabel: string = 'AEncryptionProvider'
+): Uint8Array {
+	const ctBytes = typeof ciphertext === 'string' ? CKeyManager.fromBase64(ciphertext) : ciphertext
+	if (!tag) return ctBytes
+	const tagBytes = typeof tag === 'string' ? CKeyManager.fromBase64(tag) : tag
+	if (expectedTagLength > 0 && tagBytes.length !== expectedTagLength) {
+		throw new Error(`[${providerLabel}] Authentication tag must be exactly ${expectedTagLength} bytes for AES-256-GCM`)
+	}
+	const combined = new Uint8Array(ctBytes.length + tagBytes.length)
+	combined.set(ctBytes, 0)
+	combined.set(tagBytes, ctBytes.length)
+	return combined
+}
+
+/** Serializes a JSON-compatible value into UTF-8 plaintext bytes for sealing. */
+export function serializePlaintextToBytes(data: any): Uint8Array {
+	const jsonString = JSON.stringify(data)
+	return textEncoder.encode(jsonString)
+}
+
+/**
+ * Decodes decrypted plaintext bytes into UTF-8, zeroes the plaintext buffer in `finally`,
+ * and parses JSON while throwing a sanitized `SyntaxError` with zero plaintext leakage.
+ */
+export function parseDecryptedJsonSafely(
+	decryptedBytes: ArrayBuffer | Uint8Array,
+	providerLabel: string = 'AEncryptionProvider'
+): any {
+	const view = decryptedBytes instanceof Uint8Array ? decryptedBytes : new Uint8Array(decryptedBytes)
+	let jsonString: string
+	try {
+		jsonString = textDecoder.decode(view)
+	} finally {
+		view.fill(0)
+	}
+	try {
+		return JSON.parse(jsonString)
+	} catch (err: any) {
+		if (err instanceof SyntaxError) {
+			throw new SyntaxError(`[${providerLabel}] Decryption failed: Malformed JSON payload.`)
+		}
+		throw err
+	}
+}
+
+/** Normalizes low-level cipher/unwrap errors while preserving sanitized `SyntaxError` and tagged provider errors. */
+export function normalizeDecryptError(
+	err: any,
+	providerLabel: string,
+	fallbackMessage: string = 'Authentication tag mismatch or corrupted ciphertext'
+): Error {
+	if (err instanceof SyntaxError) {
+		const sanitizedMsg = `[${providerLabel}] Decryption failed: Malformed JSON payload.`
+		return err.message === sanitizedMsg ? err : new SyntaxError(sanitizedMsg)
+	}
+	if (
+		err instanceof Error &&
+		typeof err.message === 'string' &&
+		(err.message.startsWith(`[${providerLabel}]`) ||
+			err.message.startsWith('[AEncryptionProvider]') ||
+			err.message.startsWith('[CryptoUtils]'))
+	) {
+		return err
+	}
+	const normalized = new Error(`[${providerLabel}] Decryption failed: ${err?.message || fallbackMessage}`)
+	if (err?.name) normalized.name = err.name
+	if (err?.code) (normalized as any).code = err.code
+	;(normalized as any).cause = err
+	return normalized
+}
+
+/** Determines whether an array contains at least one unencrypted entry in the configured `fields`. */
+export function hasArrayUnencryptedField(
+	items: any[],
+	fields: string[],
+	isEncryptedFn: (value: any) => boolean
+): boolean {
+	for (let i = 0; i < items.length; i++) {
+		const item = items[i]
+		if (item && typeof item === 'object') {
+			for (let f = 0; f < fields.length; f++) {
+				const val = item[fields[f]]
+				if (val !== undefined && val !== null && !isEncryptedFn(val)) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+/**
+ * Resolves the property keys of a plain object to encrypt individually under `fields`
+ * or `valueEncryption: true`, or returns `null` when whole-value encryption applies.
+ */
+export function resolveRecordKeysToEncrypt(
+	data: any,
+	options: IEncryptionContext | undefined,
+	isEncryptedFn: (value: any) => boolean
+): string[] | null {
+	if (!data || typeof data !== 'object' || ArrayBuffer.isView(data) || data instanceof ArrayBuffer) {
+		return null
+	}
+	if (options?.fields && options.fields.length > 0) {
+		return options.fields.filter(
+			field =>
+				Object.prototype.hasOwnProperty.call(data, field) &&
+				data[field] !== undefined &&
+				data[field] !== null &&
+				!isEncryptedFn(data[field])
+		)
+	}
+	if (options?.valueEncryption === true) {
+		return Object.keys(data).filter(
+			key => data[key] !== undefined && data[key] !== null && !isEncryptedFn(data[key])
+		)
+	}
+	return null
+}
+
+/** Pure helper returning ordered field-level AAD fallback options when `allowUnboundAadFallback` is permitted. */
+export function buildFieldAadFallbackOptions(
+	boundOptions: IEncryptionContext,
+	baseOptions: IEncryptionContext | undefined,
+	fieldKey: string,
+	options: IEncryptionContext | undefined,
+	providerAllowUnboundAadFallback?: boolean
+): IEncryptionContext[] {
+	const allowFallback = !options?.strict && Boolean(options?.allowUnboundAadFallback ?? providerAllowUnboundAadFallback)
+	if (!allowFallback) return []
+	const fallbacks: IEncryptionContext[] = []
+	if (options?.bindRequestContextAad === true && (options?.url || options?.method)) {
+		fallbacks.push(buildLegacyRequestContextOptions(boundOptions, fieldKey, options))
+	}
+	const hasBoundAad = boundOptions.aad !== baseOptions?.aad
+	if (hasBoundAad && (!options?.aadFields || options.aadFields.length === 0) && typeof options?.aad !== 'function') {
+		fallbacks.push(baseOptions || {})
+	}
+	return fallbacks
+}
+
+export interface IPreparedRecordDecrypt {
+	emptyStrictError?: Error
+	targetKeys: string[]
+	keysToDecrypt: string[]
+	strictViolationKeys: string[]
+}
+
+/** Prepares field lists and strict-mode violation checks for record-level decryption. */
+export function prepareRecordForDecrypt(
+	item: Record<string, any>,
+	options: IEncryptionContext | undefined,
+	isEncryptedFn: (value: any) => boolean,
+	providerLabel: string
+): IPreparedRecordDecrypt {
+	if (options?.strict && Object.keys(item).length === 0) {
+		return {
+			emptyStrictError: new Error(`[${providerLabel}] Strict decryption violation: empty object payload is not encrypted under strict mode.`),
+			targetKeys: [],
+			keysToDecrypt: [],
+			strictViolationKeys: []
+		}
+	}
+	const targetKeys = (options?.fields && options.fields.length > 0)
+		? options.fields.filter(f => Object.prototype.hasOwnProperty.call(item, f))
+		: Object.keys(item)
+	const keysToDecrypt = targetKeys.filter(key => isEncryptedFn(item[key]))
+	const unencryptedWhitelist = options?.strict ? new Set(options.unencryptedFields || []) : undefined
+	const strictViolationKeys = unencryptedWhitelist
+		? targetKeys.filter(key =>
+			key !== '__decryptErrors' &&
+			key !== '__encrypted' &&
+			item[key] !== undefined &&
+			item[key] !== null &&
+			!isEncryptedFn(item[key]) &&
+			!unencryptedWhitelist.has(key)
+		)
+		: []
+	return { targetKeys, keysToDecrypt, strictViolationKeys }
+}
+
 const TRANSIENT_TRACKING_PARAMS = new Set([
 	'_t', '_', 'timestamp', 'cb', 'nocache', '_ts',
 	'gclid', 'gbraid', 'wbraid', '_ga', '_gl',
@@ -384,10 +583,8 @@ export function resolveDecryptionAadOrThrow(
 
 	const shouldApplyAad = payload.aad === true || (payload.aad !== false && aadExpected)
 	if (shouldApplyAad && aad) {
-		const aadBytes = typeof aad === 'string'
-			? textEncoder.encode(aad)
-			: (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
-		if (aadBytes.byteLength > 0) {
+		const aadBytes = aadToBytes(aad)
+		if (aadBytes) {
 			return { aadBytes, hasAad: true, canUseUnboundFallback }
 		}
 	}

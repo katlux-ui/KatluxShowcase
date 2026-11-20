@@ -16,6 +16,11 @@ export {
 	ENCRYPTION_CONTEXT_KEYS,
 	pickProviderOptions,
 	pickEncryptionContext,
+	aadToBytes,
+	combineCiphertextAndTag,
+	serializePlaintextToBytes,
+	parseDecryptedJsonSafely,
+	normalizeDecryptError,
 	type IAsymmetricSecurityDefaults
 } from './encryptionHelpers'
 export * from './cryptoUtils'

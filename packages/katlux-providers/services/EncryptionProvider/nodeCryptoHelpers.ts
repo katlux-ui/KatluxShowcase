@@ -1,6 +1,6 @@
 import type * as NodeCrypto from 'node:crypto'
 import type { IEncryptedPayload, IEncryptionContext } from './types'
-import { resolveDecryptionAadOrThrow } from './encryptionHelpers'
+import { combineCiphertextAndTag } from './encryptionHelpers'
 
 let cachedNodeCrypto: typeof NodeCrypto | undefined
 
@@ -104,29 +104,23 @@ export function insertWithSaltLruEviction(
 	cache.set(compoundKey, entry)
 }
 
-/** Encrypts JSON-serializable data with AES-256-GCM into an envelope. */
+/** Encrypts serialized plaintext bytes with AES-256-GCM into an envelope. */
 export function sealNodeAesGcmEnvelope(
-	data: any,
+	plaintextBytes: Uint8Array,
 	derived: ICachedNodeKeyEntry,
-	aad: string | Uint8Array | ArrayBuffer | undefined,
+	aadBytes: Uint8Array | undefined,
 	kid: string | undefined,
 	randomBytes: (len: number) => Buffer
 ): IEncryptedPayload {
-	const jsonString = JSON.stringify(data)
 	const iv = randomBytes(12)
 	const cipher = crypto.createCipheriv('aes-256-gcm', derived.key, iv)
 
-	let hasAad = false
-	if (aad) {
-		const aadBuffer = Buffer.isBuffer(aad) ? aad : Buffer.from(typeof aad === 'string' ? aad : new Uint8Array(aad))
-		if (aadBuffer.length > 0) {
-			cipher.setAAD(aadBuffer)
-			hasAad = true
-		}
+	if (aadBytes && aadBytes.byteLength > 0) {
+		cipher.setAAD(Buffer.from(aadBytes.buffer, aadBytes.byteOffset, aadBytes.byteLength))
 	}
 
 	const encryptedBuffer = Buffer.concat([
-		cipher.update(jsonString, 'utf8'),
+		cipher.update(plaintextBytes),
 		cipher.final()
 	])
 	const authTag = cipher.getAuthTag()
@@ -141,80 +135,32 @@ export function sealNodeAesGcmEnvelope(
 		...(derived.kdf && derived.kdf !== 'none' && derived.kdf !== 'raw' ? { kdf: derived.kdf } : {}),
 		...(derived.iter ? { iter: derived.iter } : {}),
 		...(kid ? { kid } : {}),
-		...(hasAad ? { aad: true } : {})
+		...(aadBytes && aadBytes.byteLength > 0 ? { aad: true } : {})
 	}
 }
 
-/** Decrypts an AES-256-GCM envelope using Node's native decipher factory. */
-export function unsealNodeAesGcmEnvelope(
+/** Decrypts an AES-256-GCM envelope into raw plaintext bytes using Node's native decipher factory. */
+export function unsealNodeAesGcmRaw(
 	payload: IEncryptedPayload,
 	key: Buffer,
-	aad: string | Uint8Array | ArrayBuffer | undefined,
-	options: IEncryptionContext | undefined,
-	createDecipheriv: (algorithm: string, key: NodeCrypto.CipherKey, iv: NodeCrypto.BinaryLike | null, opts?: NodeCrypto.CipherCCMOptions) => NodeCrypto.DecipherGCM,
-	providerAllowUnboundAadFallback?: boolean
-): any {
+	aadBytes: Uint8Array | undefined,
+	createDecipheriv: (algorithm: string, key: NodeCrypto.CipherKey, iv: NodeCrypto.BinaryLike | null, opts?: NodeCrypto.CipherCCMOptions) => NodeCrypto.DecipherGCM
+): Buffer {
 	const iv = Buffer.from(payload.iv!, 'base64')
-	const fullCiphertext = Buffer.from(payload.ciphertext, 'base64')
-
-	let ciphertext: Buffer
-	let authTag: Buffer
-
-	if (payload.tag) {
-		ciphertext = fullCiphertext
-		authTag = Buffer.from(payload.tag, 'base64')
-		if (authTag.length !== 16) {
-			throw new Error('[CNodeCryptoEncryptionProvider] Authentication tag must be exactly 16 bytes for AES-256-GCM')
-		}
-	} else {
-		if (fullCiphertext.length < 16) {
-			throw new Error('Ciphertext too short to contain authentication tag')
-		}
-		ciphertext = fullCiphertext.subarray(0, fullCiphertext.length - 16)
-		authTag = fullCiphertext.subarray(fullCiphertext.length - 16)
+	const combined = combineCiphertextAndTag(payload.ciphertext, payload.tag, 16, 'CNodeCryptoEncryptionProvider')
+	if (combined.length < 16) {
+		throw new Error('Ciphertext too short to contain authentication tag')
 	}
+
+	const ciphertext = Buffer.from(combined.buffer, combined.byteOffset, combined.byteLength - 16)
+	const authTag = Buffer.from(combined.buffer, combined.byteOffset + combined.byteLength - 16, 16)
 
 	const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
 	decipher.setAuthTag(authTag)
-
-	const { aadBytes, hasAad, canUseUnboundFallback } = resolveDecryptionAadOrThrow(
-		'CNodeCryptoEncryptionProvider',
-		payload,
-		aad,
-		options,
-		providerAllowUnboundAadFallback
-	)
-	if (aadBytes) {
+	if (aadBytes && aadBytes.byteLength > 0) {
 		decipher.setAAD(Buffer.from(aadBytes.buffer, aadBytes.byteOffset, aadBytes.byteLength))
 	}
 
-	let decrypted: Buffer
-	try {
-		decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()])
-	} catch (firstErr: any) {
-		if (!payload.aad && hasAad && canUseUnboundFallback) {
-			try {
-				const fallbackDecipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
-				fallbackDecipher.setAuthTag(authTag)
-				decrypted = Buffer.concat([fallbackDecipher.update(ciphertext), fallbackDecipher.final()])
-			} catch {
-				throw firstErr
-			}
-		} else {
-			throw firstErr
-		}
-	}
-
-	try {
-		const jsonString = decrypted.toString('utf8')
-		return JSON.parse(jsonString)
-	} catch (err: any) {
-		if (err instanceof SyntaxError) {
-			throw new SyntaxError('[CNodeCryptoEncryptionProvider] Decryption failed: Malformed JSON payload.')
-		}
-		throw err
-	} finally {
-		decrypted.fill(0)
-	}
+	return Buffer.concat([decipher.update(ciphertext), decipher.final()])
 }
 

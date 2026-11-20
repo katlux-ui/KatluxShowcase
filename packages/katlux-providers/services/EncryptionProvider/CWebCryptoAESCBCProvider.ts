@@ -9,18 +9,31 @@ import type {
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
-import { resolveDecryptionAadOrThrow } from './encryptionHelpers'
 import {
 	getSubtleCrypto,
 	resolveInfoBytes,
 	textEncoder,
-	textDecoder,
 	getSafeKeyIdentifier,
 	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
-	attachSaltDerivationBudget,
 	acquireSaltDerivationSlot
 } from './cryptoUtils'
+
+function buildCbcMacPayload(iv: Uint8Array, ciphertext: Uint8Array, aadBytes?: Uint8Array): Uint8Array {
+	if (aadBytes && aadBytes.byteLength > 0) {
+		const macPayload = new Uint8Array(iv.length + ciphertext.length + 4 + aadBytes.length)
+		macPayload.set(iv, 0)
+		macPayload.set(ciphertext, iv.length)
+		const view = new DataView(macPayload.buffer, macPayload.byteOffset, macPayload.byteLength)
+		view.setUint32(iv.length + ciphertext.length, aadBytes.length, false)
+		macPayload.set(aadBytes, iv.length + ciphertext.length + 4)
+		return macPayload
+	}
+	const macPayload = new Uint8Array(iv.length + ciphertext.length)
+	macPayload.set(iv, 0)
+	macPayload.set(ciphertext, iv.length)
+	return macPayload
+}
 
 export interface ICWebCryptoAESCBCOptions extends IBaseEncryptionProviderOptions {}
 
@@ -493,65 +506,42 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		return CWebCryptoAESCBCProvider.isEncrypted(payload)
 	}
 
-	/**
-	 * Encrypts a single value into an authenticated AES-CBC-256+HMAC-SHA-256 envelope.
-	 */
-	async encryptValue(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload> {
-		const outboundOptions = this._resolveOutboundKeyringOptions(options)
-		const { encKey, macKey, salt, kdf, iter } = await this.resolveCBCKeys(
-			outboundOptions?.key,
-			outboundOptions?.kdf as any,
-			outboundOptions?.kdfSalt,
-			outboundOptions,
+	protected override _assertSupportedEnvelopeAlgorithm(alg?: string): void {
+		if (alg && alg !== 'AES-CBC-256+HMAC-SHA-256' && alg !== 'AES-CBC') {
+			throw new Error(`[CWebCryptoAESCBCProvider] Wrong provider: expected AES-CBC, got '${alg}'. Use the correct provider to decrypt this payload.`)
+		}
+	}
+
+	protected override async _resolveEncryptKeyMaterial(options?: IEncryptionContext): Promise<IDerivedCBCKeys> {
+		return this.resolveCBCKeys(
+			options?.key,
+			options?.kdf as any,
+			options?.kdfSalt,
+			options,
 			undefined,
 			true
 		)
-		const subtle = getSubtleCrypto()
+	}
 
-		const jsonString = JSON.stringify(data)
+	protected override async _sealPayload(
+		plaintextBytes: Uint8Array,
+		keyMaterial: IDerivedCBCKeys,
+		aadBytes: Uint8Array | undefined,
+		options?: IEncryptionContext
+	): Promise<IEncryptedPayload> {
+		const subtle = getSubtleCrypto()
 		const iv = CKeyManager.randomBytes(16)
 
 		const ciphertextBuffer = await subtle.encrypt(
 			{ name: 'AES-CBC', iv: iv as BufferSource },
-			encKey,
-			textEncoder.encode(jsonString)
+			keyMaterial.encKey,
+			plaintextBytes as BufferSource
 		)
 
 		const ciphertextBytes = new Uint8Array(ciphertextBuffer)
-
-		const aad = this._resolveEffectiveAad(outboundOptions)
-		let hasAad = false
-		let aadBytes = new Uint8Array(0)
-		if (aad) {
-			if (typeof aad === 'string') {
-				aadBytes = textEncoder.encode(aad)
-			} else if (aad instanceof Uint8Array) {
-				aadBytes = new Uint8Array(aad)
-			} else {
-				aadBytes = new Uint8Array(aad as ArrayBuffer)
-			}
-			if (aadBytes.byteLength > 0) {
-				hasAad = true
-			}
-		}
-
-		// Encrypt-then-MAC: HMAC over (iv || ciphertext || [len(aad) || aad])
-		let macPayload: Uint8Array
-		if (hasAad) {
-			macPayload = new Uint8Array(iv.length + ciphertextBytes.length + 4 + aadBytes.length)
-			macPayload.set(iv, 0)
-			macPayload.set(ciphertextBytes, iv.length)
-			const view = new DataView(macPayload.buffer, macPayload.byteOffset, macPayload.byteLength)
-			view.setUint32(iv.length + ciphertextBytes.length, aadBytes.length, false)
-			macPayload.set(aadBytes, iv.length + ciphertextBytes.length + 4)
-		} else {
-			macPayload = new Uint8Array(iv.length + ciphertextBytes.length)
-			macPayload.set(iv, 0)
-			macPayload.set(ciphertextBytes, iv.length)
-		}
-
-		const tagBuffer = await subtle.sign('HMAC', macKey, macPayload as BufferSource)
-		const kid = outboundOptions?.kid || outboundOptions?.keyId || outboundOptions?.activeKid || this._configuredKid || this.activeKid
+		const macPayload = buildCbcMacPayload(iv, ciphertextBytes, aadBytes)
+		const tagBuffer = await subtle.sign('HMAC', keyMaterial.macKey, macPayload as BufferSource)
+		const kid = options?.kid || options?.keyId || options?.activeKid || this._configuredKid || this.activeKid
 
 		return {
 			__encrypted: true,
@@ -559,121 +549,57 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 			iv: CKeyManager.toBase64(iv),
 			tag: CKeyManager.toBase64(tagBuffer),
 			alg: 'AES-CBC-256+HMAC-SHA-256',
-			...(salt ? { salt } : {}),
-			...(kdf && kdf !== 'none' && kdf !== 'raw' && kdf !== 'hkdf-direct' && kdf !== 'direct-pair' ? { kdf } : {}),
-			...(iter ? { iter } : {}),
+			...(keyMaterial.salt ? { salt: keyMaterial.salt } : {}),
+			...(keyMaterial.kdf && keyMaterial.kdf !== 'none' && keyMaterial.kdf !== 'raw' && keyMaterial.kdf !== 'hkdf-direct' && keyMaterial.kdf !== 'direct-pair' ? { kdf: keyMaterial.kdf } : {}),
+			...(keyMaterial.iter ? { iter: keyMaterial.iter } : {}),
 			...(kid ? { kid } : {}),
-			...(hasAad ? { aad: true } : {})
+			...(aadBytes ? { aad: true } : {})
 		}
 	}
 
-	/**
-	 * Decrypts a single AES-CBC-256+HMAC-SHA-256 envelope back into its plaintext.
-	 */
-	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
-		options = attachSaltDerivationBudget(options, this.maxSaltDerivations)
-		const metaErr = this._validateEnvelopeMetadata(payload, options)
-		if (metaErr) throw metaErr
-
-		if (payload.alg && payload.alg !== 'AES-CBC-256+HMAC-SHA-256' && payload.alg !== 'AES-CBC') {
-			throw new Error(`[CWebCryptoAESCBCProvider] Wrong provider: expected AES-CBC, got '${payload.alg}'. Use the correct provider to decrypt this payload.`)
-		}
-
+	protected override async _resolveDecryptKeyMaterial(
+		payload: IEncryptedPayload,
+		options?: IEncryptionContext
+	): Promise<IDerivedCBCKeys> {
 		if (!payload.tag) {
 			throw new Error('[CWebCryptoAESCBCProvider] Decryption rejected: missing HMAC authentication tag')
 		}
-
-		const effectiveKeys = options?.keys || this.keys
-		const effectiveAllowedKids = options?.allowedKids || this.allowedKids
-		const allowedKids = effectiveAllowedKids ?? (effectiveKeys ? Object.keys(effectiveKeys) : undefined)
-		if (allowedKids && allowedKids.length > 0) {
-			if (payload.kid && !allowedKids.includes(payload.kid)) {
-				throw new Error(`[CWebCryptoAESCBCProvider] Unauthorized key: kid '${payload.kid}' is not in allowedKids.`)
-			}
-			if (options?.strict && !payload.kid) {
-				throw new Error(`[CWebCryptoAESCBCProvider] Unauthorized key: missing kid in envelope while allowedKids is enforced under strict mode.`)
-			}
-		}
-
-		const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
-		if (typeof payload.iter === 'number' && payload.iter > maxAllowed) {
-			throw new Error(`[CWebCryptoAESCBCProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${payload.iter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
-		}
-
 		const envelopeKey = this._resolveDecryptionKeyForEnvelope(payload, options)
 		const effectiveKey = envelopeKey !== undefined ? envelopeKey : options?.key
 		const kdfFromEnvelope = payload.kdf ? (payload.kdf.toLowerCase() as 'pbkdf2' | 'hkdf' | 'none') : 'none'
 		const saltBytes = payload.salt ? CKeyManager.fromBase64(payload.salt) : undefined
-		const { encKey, macKey } = await this.resolveCBCKeys(
+		return this.resolveCBCKeys(
 			effectiveKey,
 			kdfFromEnvelope,
 			saltBytes,
 			options,
 			payload.iter
 		)
+	}
 
+	protected override async _unsealPayload(
+		payload: IEncryptedPayload,
+		keyMaterial: IDerivedCBCKeys,
+		aadBytes: Uint8Array | undefined
+	): Promise<ArrayBuffer> {
 		const subtle = getSubtleCrypto()
+		const iv = CKeyManager.fromBase64(payload.iv!)
+		const ciphertext = CKeyManager.fromBase64(payload.ciphertext)
+		const tag = CKeyManager.fromBase64(payload.tag!)
 
-		const aad = this._resolveEffectiveAad(options, true)
-		const { aadBytes: resolvedAadBytes, hasAad, canUseUnboundFallback } = resolveDecryptionAadOrThrow(
-			'CWebCryptoAESCBCProvider',
-			payload,
-			aad,
-			options,
-			this.allowUnboundAadFallback
-		)
-		const aadBytes = resolvedAadBytes || new Uint8Array(0)
-
-		try {
-			const iv = CKeyManager.fromBase64(payload.iv!)
-			const ciphertext = CKeyManager.fromBase64(payload.ciphertext)
-			const tag = CKeyManager.fromBase64(payload.tag)
-
-			// 1. Authenticate before decrypting (Encrypt-then-MAC)
-			let macPayload: Uint8Array
-			if (hasAad) {
-				macPayload = new Uint8Array(iv.length + ciphertext.length + 4 + aadBytes.length)
-				macPayload.set(iv, 0)
-				macPayload.set(ciphertext, iv.length)
-				const view = new DataView(macPayload.buffer, macPayload.byteOffset, macPayload.byteLength)
-				view.setUint32(iv.length + ciphertext.length, aadBytes.length, false)
-				macPayload.set(aadBytes, iv.length + ciphertext.length + 4)
-			} else {
-				macPayload = new Uint8Array(iv.length + ciphertext.length)
-				macPayload.set(iv, 0)
-				macPayload.set(ciphertext, iv.length)
-			}
-
-			let isValid = await subtle.verify('HMAC', macKey, tag as BufferSource, macPayload as BufferSource)
-			if (!isValid && !payload.aad && hasAad && canUseUnboundFallback) {
-				const fallbackMacPayload = new Uint8Array(iv.length + ciphertext.length)
-				fallbackMacPayload.set(iv, 0)
-				fallbackMacPayload.set(ciphertext, iv.length)
-				isValid = await subtle.verify('HMAC', macKey, tag as BufferSource, fallbackMacPayload as BufferSource)
-			}
-			if (!isValid) {
-				throw new Error('HMAC authentication tag mismatch (tampered ciphertext or invalid key)')
-			}
-
-			// 2. Decrypt verified ciphertext
-			const decryptedBuffer = await subtle.decrypt(
-				{ name: 'AES-CBC', iv: iv as BufferSource },
-				encKey,
-				ciphertext as BufferSource
-			)
-
-			try {
-				const jsonString = textDecoder.decode(decryptedBuffer)
-				return JSON.parse(jsonString)
-			} finally {
-				new Uint8Array(decryptedBuffer).fill(0)
-			}
-		} catch (err: any) {
-			if (err instanceof SyntaxError) {
-				throw new SyntaxError('[CWebCryptoAESCBCProvider] Decryption failed: Malformed JSON payload.')
-			}
-			throw new Error(`[CWebCryptoAESCBCProvider] Decryption failed: ${err?.message || 'Invalid key or tampered ciphertext'}`)
+		// 1. Authenticate before decrypting (Encrypt-then-MAC)
+		const macPayload = buildCbcMacPayload(iv, ciphertext, aadBytes)
+		const isValid = await subtle.verify('HMAC', keyMaterial.macKey, tag as BufferSource, macPayload as BufferSource)
+		if (!isValid) {
+			throw new Error('HMAC authentication tag mismatch (tampered ciphertext or invalid key)')
 		}
+
+		// 2. Decrypt verified ciphertext
+		return await subtle.decrypt(
+			{ name: 'AES-CBC', iv: iv as BufferSource },
+			keyMaterial.encKey,
+			ciphertext as BufferSource
+		)
 	}
 }
 

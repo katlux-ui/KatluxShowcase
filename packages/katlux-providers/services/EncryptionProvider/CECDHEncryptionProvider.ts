@@ -6,16 +6,22 @@ import type {
 	IKeyPair,
 	TKeyProvider
 } from './types'
-import { AEncryptionProvider } from './AEncryptionProvider'
+import { AEncryptionProvider, type IDecryptBatchSession, type IEncryptRecordSession } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
-import { getSubtleCrypto, resolveInfoBytes, textEncoder, textDecoder, safeSetProperty } from './cryptoUtils'
-import {
-	clonePreservingProto,
-	resolveDecryptionAadOrThrow,
-	verifyPinnedRecipientKey,
-	signAsymmetricEnvelope,
-	verifyAsymmetricEnvelopeSignature
-} from './encryptionHelpers'
+import { getSubtleCrypto, resolveInfoBytes, getSafeKeyIdentifier } from './cryptoUtils'
+import { combineCiphertextAndTag, verifyPinnedRecipientKey } from './encryptionHelpers'
+
+interface IEcdhKeyMaterial extends IEncryptRecordSession {
+	dataKey: CryptoKey
+	epkJwk: JsonWebKey
+	saltBase64: string
+	alg: string
+	kid?: string
+}
+
+interface IEcdhDecryptBatchSession extends IDecryptBatchSession {
+	keyCache: Map<string, Promise<CryptoKey>>
+}
 
 export type TECDHCurve = 'P-256' | 'P-384' | 'P-521'
 
@@ -44,6 +50,7 @@ const CURVE_BIT_LENGTH: Record<TECDHCurve, number> = {
  * or use authenticated symmetric role keys (AES-GCM) managed via database role permissions.
  */
 export class CECDHEncryptionProvider extends AEncryptionProvider {
+	protected override _usesAsymmetricEnvelopeSignature = true
 	private recipientPublicKey?: CryptoKey
 	private recipientPrivateKey?: CryptoKey
 	private curve: TECDHCurve
@@ -281,12 +288,13 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 		throw new Error('[CECDHEncryptionProvider] No recipient ECDH private key provided for decryption.')
 	}
 
-	// ── Value-Level Cryptographic Methods ────────────────────────────────────
+	protected override _assertSupportedEnvelopeAlgorithm(alg?: string): void {
+		if (alg && !alg.startsWith('ECDH')) {
+			throw new Error(`[CECDHEncryptionProvider] Unsupported or mismatched algorithm: expected 'ECDH', got '${alg}'`)
+		}
+	}
 
-	/**
-	 * Encrypts a single value into an ECDH+HKDF+AES-GCM envelope.
-	 */
-	async encryptValue(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload> {
+	private async _createEphemeralEcdhKeyMaterial(options?: IEncryptionContext): Promise<IEcdhKeyMaterial> {
 		const { publicKey: targetPubKey, kid, curve } = await this._resolvePublicKeyAndKid(options)
 		const subtle = getSubtleCrypto()
 
@@ -331,71 +339,93 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 			['encrypt', 'decrypt']
 		)
 
-		// 4. Encrypt payload with AES-GCM
-		const jsonString = JSON.stringify(data)
+		const epkJwk = await subtle.exportKey('jwk', ephemeralPair.publicKey)
+		return {
+			dataKey,
+			epkJwk,
+			saltBase64: CKeyManager.toBase64(saltBytes),
+			alg: `ECDH-${curve}+AES-GCM-256`,
+			kid
+		}
+	}
+
+	protected override async _beginEncryptRecordSession(options?: IEncryptionContext): Promise<IEcdhKeyMaterial> {
+		return this._createEphemeralEcdhKeyMaterial(options)
+	}
+
+	protected override async _resolveEncryptKeyMaterial(
+		options?: IEncryptionContext,
+		session?: IEncryptRecordSession
+	): Promise<IEcdhKeyMaterial> {
+		if (session) return session as IEcdhKeyMaterial
+		return this._createEphemeralEcdhKeyMaterial(options)
+	}
+
+	protected override async _sealPayload(
+		plaintextBytes: Uint8Array,
+		keyMaterial: IEcdhKeyMaterial,
+		aadBytes: Uint8Array | undefined
+	): Promise<IEncryptedPayload> {
+		const subtle = getSubtleCrypto()
 		const iv = CKeyManager.randomBytes(12)
 		const encryptParams: AesGcmParams = {
 			name: 'AES-GCM',
 			iv: iv as BufferSource
 		}
-		const aad = this._resolveEffectiveAad(options)
-		let hasAad = false
-		if (aad) {
-			const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
-			if (aadBytes.byteLength > 0) {
-				encryptParams.additionalData = aadBytes as BufferSource
-				hasAad = true
-			}
+		if (aadBytes) {
+			encryptParams.additionalData = aadBytes as BufferSource
 		}
 
 		const ciphertextBuffer = await subtle.encrypt(
 			encryptParams,
-			dataKey,
-			textEncoder.encode(jsonString)
+			keyMaterial.dataKey,
+			plaintextBytes as BufferSource
 		)
 
-		// 5. Export ephemeral public key
-		const epkJwk = await subtle.exportKey('jwk', ephemeralPair.publicKey)
-
-		const envelope: IEncryptedPayload = {
+		return {
 			__encrypted: true,
 			ciphertext: CKeyManager.toBase64(ciphertextBuffer),
 			iv: CKeyManager.toBase64(iv),
-			epk: epkJwk,
-			salt: CKeyManager.toBase64(saltBytes),
-			alg: `ECDH-${curve}+AES-GCM-256`,
-			...(kid ? { kid } : {}),
-			...(hasAad ? { aad: true } : {})
+			epk: keyMaterial.epkJwk,
+			salt: keyMaterial.saltBase64,
+			alg: keyMaterial.alg,
+			...(keyMaterial.kid ? { kid: keyMaterial.kid } : {}),
+			...(aadBytes ? { aad: true } : {})
 		}
-		return signAsymmetricEnvelope(envelope, options, this._getAsymmetricSecurityDefaults())
 	}
 
-	/**
-	 * Encrypts multiple designated fields of a record using a single ephemeral ECDH keypair and shared DEK.
-	 */
-	private async encryptFieldsWithSharedDEK(
-		data: Record<string, any>,
-		fieldsToEncrypt: string[],
-		options?: IEncryptionContext
-	): Promise<Record<string, any>> {
-		if (fieldsToEncrypt.length === 0) {
-			return { ...data }
+	protected override _beginDecryptBatchSession(): IEcdhDecryptBatchSession {
+		const keyCache = new Map<string, Promise<CryptoKey>>()
+		return {
+			keyCache,
+			dispose: () => {
+				keyCache.clear()
+			}
 		}
+	}
 
-		const { publicKey: targetPubKey, kid, curve } = await this._resolvePublicKeyAndKid(options)
+	private async _deriveDecryptionKeyWithPrivKey(
+		payload: IEncryptedPayload,
+		targetPrivKey: CryptoKey,
+		options?: IEncryptionContext
+	): Promise<CryptoKey> {
 		const subtle = getSubtleCrypto()
-
-		// 1. Generate ephemeral ECDH keypair once for this record
-		const ephemeralPair = (await subtle.generateKey(
+		const epkJwk: JsonWebKey = payload.epk!
+		const curve = (epkJwk.crv as TECDHCurve) || this.curve
+		if (!CURVE_BIT_LENGTH[curve]) {
+			throw new Error(`[CECDHEncryptionProvider] Unsupported envelope curve: '${curve}'. Supported curves are P-256, P-384, P-521.`)
+		}
+		const ephemeralPublicKey = await subtle.importKey(
+			'jwk',
+			epkJwk,
 			{ name: 'ECDH', namedCurve: curve },
-			true,
-			['deriveKey', 'deriveBits']
-		)) as CryptoKeyPair
+			false,
+			[]
+		)
 
-		// 2. Perform ECDH key agreement to derive shared secret bits
 		const sharedSecretBits = await subtle.deriveBits(
-			{ name: 'ECDH', public: targetPubKey },
-			ephemeralPair.privateKey,
+			{ name: 'ECDH', public: ephemeralPublicKey },
+			targetPrivKey,
 			CURVE_BIT_LENGTH[curve]
 		)
 
@@ -412,8 +442,8 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 			new Uint8Array(sharedSecretBits).fill(0)
 		}
 
-		const saltBytes = CKeyManager.randomBytes(16)
-		const dataKey = await subtle.deriveKey(
+		const saltBytes = payload.salt ? CKeyManager.fromBase64(payload.salt) : new Uint8Array(16)
+		return await subtle.deriveKey(
 			{
 				name: 'HKDF',
 				salt: saltBytes as BufferSource,
@@ -423,326 +453,56 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 			hkdfBaseKey,
 			{ name: 'AES-GCM', length: 256 },
 			false,
-			['encrypt', 'decrypt']
+			['decrypt']
 		)
-
-		// 3. Export ephemeral public key once
-		const epkJwk = await subtle.exportKey('jwk', ephemeralPair.publicKey)
-		const saltBase64 = CKeyManager.toBase64(saltBytes)
-		const alg = `ECDH-${curve}+AES-GCM-256`
-
-		const result: Record<string, any> = { ...data }
-		for (const field of fieldsToEncrypt) {
-			const val = result[field]
-			const jsonString = JSON.stringify(val)
-			const iv = CKeyManager.randomBytes(12)
-			const fieldOptions = this._bindFieldAad(data, field, options)
-			const aad = this._resolveEffectiveAad(fieldOptions)
-			let hasAad = false
-			const encryptParams: AesGcmParams = {
-				name: 'AES-GCM',
-				iv: iv as BufferSource
-			}
-			if (aad) {
-				const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
-				if (aadBytes.byteLength > 0) {
-					encryptParams.additionalData = aadBytes as BufferSource
-					hasAad = true
-				}
-			}
-			const ciphertextBuffer = await subtle.encrypt(
-				encryptParams,
-				dataKey,
-				textEncoder.encode(jsonString)
-			)
-
-			const fieldEnvelope: IEncryptedPayload = {
-				__encrypted: true,
-				ciphertext: CKeyManager.toBase64(ciphertextBuffer),
-				iv: CKeyManager.toBase64(iv),
-				epk: epkJwk,
-				salt: saltBase64,
-				alg,
-				...(kid ? { kid } : {}),
-				...(hasAad ? { aad: true } : {})
-			}
-			safeSetProperty(result, field, await signAsymmetricEnvelope(fieldEnvelope, options, this._getAsymmetricSecurityDefaults()))
-		}
-		return result
 	}
 
-	/**
-	 * Derives the AES-GCM data key for a given ECDH envelope.
-	 */
-	private async deriveDecryptionKey(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<CryptoKey> {
-		const targetPrivKey = await this._resolvePrivateKeyForDecrypt(payload, options)
-
-		if (payload.alg && !payload.alg.startsWith('ECDH')) {
-			throw new Error(`[CECDHEncryptionProvider] Unsupported or mismatched algorithm: expected 'ECDH', got '${payload.alg}'`)
-		}
-
+	protected override async _resolveDecryptKeyMaterial(
+		payload: IEncryptedPayload,
+		options?: IEncryptionContext,
+		session?: IDecryptBatchSession
+	): Promise<CryptoKey> {
 		if (!payload.epk || typeof payload.epk !== 'object') {
 			throw new Error('[CECDHEncryptionProvider] Decryption rejected: missing or invalid epk in envelope')
 		}
-		if (!payload.iv) {
-			throw new Error('[CECDHEncryptionProvider] Decryption rejected: missing IV in envelope')
+		const targetPrivKey = await this._resolvePrivateKeyForDecrypt(payload, options)
+		const ecdhSession = session as IEcdhDecryptBatchSession | undefined
+		if (ecdhSession?.keyCache) {
+			const epk = payload.epk
+			const infoKey = typeof options?.info === 'string' ? options.info : (options?.info ? CKeyManager.toBase64(options.info as any) : '')
+			const cacheKey = `${payload.kid || ''}:${getSafeKeyIdentifier(targetPrivKey)}:${epk.crv || ''}:${epk.x || ''}:${epk.y || ''}:${payload.salt || ''}:${infoKey}`
+			let cached = ecdhSession.keyCache.get(cacheKey)
+			if (!cached) {
+				cached = this._deriveDecryptionKeyWithPrivKey(payload, targetPrivKey, options).catch(err => {
+					ecdhSession.keyCache.delete(cacheKey)
+					throw err
+				})
+				ecdhSession.keyCache.set(cacheKey, cached)
+			}
+			return await cached
 		}
+		return await this._deriveDecryptionKeyWithPrivKey(payload, targetPrivKey, options)
+	}
 
+	protected override async _unsealPayload(
+		payload: IEncryptedPayload,
+		dataKey: CryptoKey,
+		aadBytes: Uint8Array | undefined
+	): Promise<ArrayBuffer> {
 		const subtle = getSubtleCrypto()
-		try {
-			const epkJwk: JsonWebKey = payload.epk
-			const curve = (epkJwk.crv as TECDHCurve) || this.curve
-			if (!CURVE_BIT_LENGTH[curve]) {
-				throw new Error(`[CECDHEncryptionProvider] Unsupported envelope curve: '${curve}'. Supported curves are P-256, P-384, P-521.`)
-			}
-			const ephemeralPublicKey = await subtle.importKey(
-				'jwk',
-				epkJwk,
-				{ name: 'ECDH', namedCurve: curve },
-				false,
-				[]
-			)
-
-			const sharedSecretBits = await subtle.deriveBits(
-				{ name: 'ECDH', public: ephemeralPublicKey },
-				targetPrivKey,
-				CURVE_BIT_LENGTH[curve]
-			)
-
-			let hkdfBaseKey: CryptoKey
-			try {
-				hkdfBaseKey = await subtle.importKey(
-					'raw',
-					sharedSecretBits,
-					'HKDF',
-					false,
-					['deriveKey']
-				)
-			} finally {
-				new Uint8Array(sharedSecretBits).fill(0)
-			}
-
-			const saltBytes = payload.salt ? CKeyManager.fromBase64(payload.salt) : new Uint8Array(16)
-			return await subtle.deriveKey(
-				{
-					name: 'HKDF',
-					salt: saltBytes as BufferSource,
-					info: resolveInfoBytes(options?.info, 'katlux-ecdh-aes-gcm') as BufferSource,
-					hash: 'SHA-256'
-				},
-				hkdfBaseKey,
-				{ name: 'AES-GCM', length: 256 },
-				false,
-				['decrypt']
-			)
-		} catch (err: any) {
-			if (err.message && err.message.startsWith('[CECDHEncryptionProvider]')) throw err
-			throw new Error(`[CECDHEncryptionProvider] Decryption failed: ${err?.message || 'Invalid key agreement or tampered ciphertext'}`)
+		const iv = CKeyManager.fromBase64(payload.iv!)
+		const ciphertextBytes = combineCiphertextAndTag(payload.ciphertext, payload.tag, 16, 'CECDHEncryptionProvider')
+		const decryptParams: AesGcmParams = {
+			name: 'AES-GCM',
+			iv: iv as BufferSource
 		}
-	}
-
-	/**
-	 * Decrypts ciphertext buffer using a derived data key.
-	 */
-	private async decryptCiphertextWithKey(payload: IEncryptedPayload, dataKey: CryptoKey, options?: IEncryptionContext): Promise<any> {
-		const subtle = getSubtleCrypto()
-		try {
-			const iv = CKeyManager.fromBase64(payload.iv!)
-			let ciphertextBytes = CKeyManager.fromBase64(payload.ciphertext)
-			if (payload.tag) {
-				const tagBytes = CKeyManager.fromBase64(payload.tag)
-				const combined = new Uint8Array(ciphertextBytes.length + tagBytes.length)
-				combined.set(ciphertextBytes, 0)
-				combined.set(tagBytes, ciphertextBytes.length)
-				ciphertextBytes = combined
-			}
-
-			const decryptParams: AesGcmParams = {
-				name: 'AES-GCM',
-				iv: iv as BufferSource
-			}
-			const aad = this._resolveEffectiveAad(options, true)
-			const { aadBytes, hasAad, canUseUnboundFallback } = resolveDecryptionAadOrThrow(
-				'CECDHEncryptionProvider',
-				payload,
-				aad,
-				options,
-				this.allowUnboundAadFallback
-			)
-			if (aadBytes) {
-				decryptParams.additionalData = aadBytes as BufferSource
-			}
-
-			let decryptedBuffer: ArrayBuffer
-			try {
-				decryptedBuffer = await subtle.decrypt(
-					decryptParams,
-					dataKey,
-					ciphertextBytes as BufferSource
-				)
-			} catch (firstErr: any) {
-				if (!payload.aad && hasAad && canUseUnboundFallback) {
-					try {
-						decryptedBuffer = await subtle.decrypt(
-							{ name: 'AES-GCM', iv: iv as BufferSource },
-							dataKey,
-							ciphertextBytes as BufferSource
-						)
-					} catch {
-						throw firstErr
-					}
-				} else {
-					throw firstErr
-				}
-			}
-
-			try {
-				const jsonString = textDecoder.decode(decryptedBuffer)
-				return JSON.parse(jsonString)
-			} finally {
-				new Uint8Array(decryptedBuffer).fill(0)
-			}
-		} catch (err: any) {
-			if (err instanceof SyntaxError) {
-				throw new SyntaxError('[CECDHEncryptionProvider] Decryption failed: Malformed JSON payload.')
-			}
-			if (err.message && err.message.startsWith('[CECDHEncryptionProvider]')) throw err
-			throw new Error(`[CECDHEncryptionProvider] Decryption failed: ${err?.message || 'Invalid key agreement or tampered ciphertext'}`)
+		if (aadBytes) {
+			decryptParams.additionalData = aadBytes as BufferSource
 		}
-	}
-
-	/**
-	 * Decrypts a single ECDH+HKDF+AES-GCM envelope back into its plaintext.
-	 */
-	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
-		const metaErr = this._validateEnvelopeMetadata(payload, options)
-		if (metaErr) throw metaErr
-
-		await verifyAsymmetricEnvelopeSignature('CECDHEncryptionProvider', payload, options, this._getAsymmetricSecurityDefaults())
-
-		const dataKey = await this.deriveDecryptionKey(payload, options)
-		return await this.decryptCiphertextWithKey(payload, dataKey, options)
-	}
-
-	override async encrypt(data: any, options?: IEncryptionContext): Promise<any> {
-		if (data === undefined || data === null) return data
-		if (this.isEncrypted(data)) return data
-
-		// 1. Array of items
-		if (Array.isArray(data)) {
-			if ((options?.fields && options.fields.length > 0) || options?.valueEncryption === true) {
-				return Promise.all(data.map(item => this.encrypt(item, options)))
-			}
-			return this.encryptValue(data, options)
-		}
-
-		// 2. Object with fields or valueEncryption
-		if (typeof data === 'object' && !(data instanceof Uint8Array) && !(data instanceof ArrayBuffer)) {
-			if (options?.fields && options.fields.length > 0) {
-				const fieldsToEncrypt = options.fields.filter(
-					field => Object.prototype.hasOwnProperty.call(data, field) &&
-						data[field] !== undefined &&
-						data[field] !== null &&
-						!this.isEncrypted(data[field])
-				)
-				return this.encryptFieldsWithSharedDEK(data, fieldsToEncrypt, options)
-			}
-
-			if (options?.valueEncryption === true) {
-				const fieldsToEncrypt = Object.keys(data).filter(
-					field => Object.prototype.hasOwnProperty.call(data, field) &&
-						data[field] !== undefined &&
-						data[field] !== null &&
-						!this.isEncrypted(data[field])
-				)
-				return this.encryptFieldsWithSharedDEK(data, fieldsToEncrypt, options)
-			}
-		}
-
-		return this.encryptValue(data, options)
-	}
-
-	private async _decryptItem(payload: any, options?: IEncryptionContext, rowIndex?: number): Promise<any> {
-		if (payload === undefined || payload === null) return payload
-		if (this.isEncrypted(payload)) {
-			const metaErr = this._validateEnvelopeMetadata(payload, options)
-			if (metaErr) {
-				return this._handleDecryptError(metaErr, payload, '', payload, rowIndex, options)
-			}
-			try {
-				return await this.decryptValue(payload, options)
-			} catch (err: any) {
-				return this._handleDecryptError(err, payload, '', payload, rowIndex, options)
-			}
-		}
-
-		if (Array.isArray(payload)) {
-			const batchKeyCache = (options as any)?._batchKeyCache || new Map<string, CryptoKey>()
-			const childOptions = { ...options, _batchKeyCache: batchKeyCache }
-			return Promise.all(payload.map((item, idx) => this._decryptItem(item, childOptions, idx)))
-		}
-
-		if (typeof payload === 'object' && !(payload instanceof Uint8Array) && !(payload instanceof ArrayBuffer)) {
-			if (options?.strict && Object.keys(payload).length === 0) {
-				const err = new Error('[CECDHEncryptionProvider] Strict decryption violation: empty object payload is not encrypted under strict mode.')
-				return this._handleDecryptError(err, payload, '', payload, rowIndex, options)
-			}
-			const result = clonePreservingProto(payload)
-			const targetKeys = (options?.fields && options.fields.length > 0)
-				? options.fields.filter(f => Object.prototype.hasOwnProperty.call(result, f))
-				: Object.keys(result)
-
-			let mutated = false
-			const strictViolationKeys = this._resolveStrictViolationKeys(result, targetKeys, options)
-			for (const key of strictViolationKeys) {
-				const err = new Error(`[AEncryptionProvider] Strict decryption violation: field '${key}' contains unencrypted plaintext.`)
-				const fallbackVal = this._handleDecryptError(err, result, key, payload[key], rowIndex, options)
-				safeSetProperty(result, key, fallbackVal)
-				mutated = true
-			}
-
-			const keyCache: Map<string, CryptoKey> = (options as any)?._batchKeyCache || new Map<string, CryptoKey>()
-
-			for (const key of targetKeys) {
-				if (this.isEncrypted(result[key])) {
-					const fieldPayload = result[key]
-					const fieldOptions = this._bindFieldAad(payload, key, options)
-					const metaErr = this._validateEnvelopeMetadata(fieldPayload, fieldOptions)
-					if (metaErr) {
-						safeSetProperty(result, key, this._handleDecryptError(metaErr, result, key, fieldPayload, rowIndex, fieldOptions))
-						mutated = true
-						continue
-					}
-
-					try {
-						await verifyAsymmetricEnvelopeSignature('CECDHEncryptionProvider', fieldPayload, fieldOptions, this._getAsymmetricSecurityDefaults())
-						const epk = fieldPayload.epk
-						const cacheKey = `${fieldPayload.kid || ''}:${epk?.crv || ''}:${epk?.x || ''}:${epk?.y || ''}:${fieldPayload.salt || ''}`
-						let dataKey = keyCache.get(cacheKey)
-						if (!dataKey) {
-							dataKey = await this.deriveDecryptionKey(fieldPayload, fieldOptions)
-							keyCache.set(cacheKey, dataKey)
-						}
-						safeSetProperty(result, key, await this.decryptCiphertextWithKey(fieldPayload, dataKey, fieldOptions))
-						mutated = true
-					} catch (err: any) {
-						safeSetProperty(result, key, this._handleDecryptError(err, result, key, fieldPayload, rowIndex, fieldOptions))
-						mutated = true
-					}
-				}
-			}
-			return mutated ? result : payload
-		}
-
-		if (options?.strict) {
-			const err = new Error('[CECDHEncryptionProvider] Strict decryption violation: unencrypted primitive or non-envelope payload cannot be accepted under strict mode.')
-			return this._handleDecryptError(err, payload, '', payload, rowIndex, options)
-		}
-
-		return payload
-	}
-
-	override async decrypt(payload: any, options?: IEncryptionContext): Promise<any> {
-		return this._decryptItem(payload, options, undefined)
+		return await subtle.decrypt(
+			decryptParams,
+			dataKey,
+			ciphertextBytes as BufferSource
+		)
 	}
 }
