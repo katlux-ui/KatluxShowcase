@@ -1,11 +1,12 @@
-# [DEBT-050] Harden Agent Verification Gates, Strict Typecheck Coverage, and Lint/Test CI Parity in rules.md and ai-check.mjs
+# [DEBT-050] Harden Agent Verification Gates and Archive Cross-Audit Policy in rules.md
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
-- **Component / Package**: `.agents/rules/rules.md`, `scripts/ai-check.mjs`, `tsconfig.json`, `package.json`
+- **Component / Package**: .agents/rules/rules.md
 - **Type**: `Architecture / Tooling`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-20
 
 ---
 
