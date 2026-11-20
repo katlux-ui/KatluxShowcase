@@ -1,12 +1,13 @@
 # [DEBT-050] Harden Agent Verification Gates and Archive Cross-Audit Policy in rules.md
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: .agents/rules/rules.md
 - **Type**: `Architecture / Tooling`
 - **Assignee**: Unassigned
 - **Updated**: 2026-11-20
+- **Closed At**: 2026-11-20T16:39:37.524Z
 
 ---
 
@@ -35,7 +36,7 @@ Re-evaluation of M1 (`.agents/rules/rules.md:35-61`, `scripts/ai-check.mjs:22-57
 
 ## 3. Acceptance Criteria
 
-- [ ] Enable `"strict": true` in root `tsconfig.json` (or add a dedicated `@katlux/toolkit` strict typecheck step `vue-tsc --noEmit -p packages/katlux-toolkit/tsconfig.json` after `nuxi prepare`) and ensure `scripts/ai-check.mjs` and `npm run typecheck:all` automatically run `nuxi prepare` when `.nuxt/tsconfig.json` is missing in `packages/katlux-toolkit` or `apps/showcase`.
-- [ ] Integrate ESLint verification (`npm run lint`) into `scripts/ai-check.mjs` (or as a default phase in `npm run ai:check` and `npm run verify` / `npm run verify:full`) so `ai:check` matches CI's lint + typecheck gates and matches `README.md`'s documented behavior.
-- [ ] Update `.agents/rules/rules.md` ("True Verification Gates" and "AI-Condensed Testing & Diagnostics") so that closing any task requires running the full unit test suite (`npm run ai:test` without filters, not just a single targeted spec), running `npm run ai:check` (all strict typechecks + lint), and running affected Playwright E2E/BDD specs (`npm run ai:test:e2e`, `npm run ai:test:bdd`) whenever UI components, showcase pages, or user-visible flows are modified.
-- [ ] Update `.agents/rules/rules.md` archive policy to explicitly require cross-checking related archived tasks via `katlux_workflow_inspect({ action: "get" | "archive" })` when touching previously remediated areas so prior regressions and unmet closure criteria are audited rather than ignored.
+- [x] Enable `"strict": true` in root `tsconfig.json` (or add a dedicated `@katlux/toolkit` strict typecheck step `vue-tsc --noEmit -p packages/katlux-toolkit/tsconfig.json` after `nuxi prepare`) and ensure `scripts/ai-check.mjs` and `npm run typecheck:all` automatically run `nuxi prepare` when `.nuxt/tsconfig.json` is missing in `packages/katlux-toolkit` or `apps/showcase`.
+- [x] Integrate ESLint verification (`npm run lint`) into `scripts/ai-check.mjs` (or as a default phase in `npm run ai:check` and `npm run verify` / `npm run verify:full`) so `ai:check` matches CI's lint + typecheck gates and matches `README.md`'s documented behavior.
+- [x] Update `.agents/rules/rules.md` ("True Verification Gates" and "AI-Condensed Testing & Diagnostics") so that closing any task requires running the full unit test suite (`npm run ai:test` without filters, not just a single targeted spec), running `npm run ai:check` (all strict typechecks + lint), and running affected Playwright E2E/BDD specs (`npm run ai:test:e2e`, `npm run ai:test:bdd`) whenever UI components, showcase pages, or user-visible flows are modified.
+- [x] Update `.agents/rules/rules.md` archive policy to explicitly require cross-checking related archived tasks via `katlux_workflow_inspect({ action: "get" | "archive" })` when touching previously remediated areas so prior regressions and unmet closure criteria are audited rather than ignored.

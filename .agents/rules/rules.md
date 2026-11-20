@@ -33,7 +33,7 @@
   - **Task Tooling Mandate (`@katlux/mcp-workflow`)**: When the `@katlux/mcp-workflow` plugin is active in the MCP server, **NEVER** call `write_file` or `edit_file` directly on `todo/**` (`todo/INDEX.md` or `todo/tasks/*.md`). Always manage tasks through `katlux_workflow_init`, `katlux_workflow_task`, and `katlux_workflow_inspect`:
     - **Browse / Filter / Sort Tasks (Compact)**: Call `katlux_workflow_inspect` with `action: "list"` (supports `status`, `priority`, `milestone`, `relatedTask`, `component`, `type`, and `sortBy: "priority" | "id" | "status" | "milestone"`). It returns a token-efficient `ID: Title` list.
     - **Read Full Single-Task Spec**: Call `katlux_workflow_inspect` with `action: "get", id: "<ID>"` to load full task details, scope, and acceptance criteria for only the specific task being worked on.
-  - **Archive Policy**: Do not read entire directories in `todo/archive/` in bulk. Use `katlux_workflow_inspect({ action: "archive", milestone })` or `action: "get", id: "<ID>"` when investigating historical tasks.
+  - **Archive Policy**: Do not read entire directories in `todo/archive/` in bulk. Use `katlux_workflow_inspect({ action: "archive", milestone })` or `action: "get", id: "<ID>"` when investigating historical tasks. When touching previously remediated areas, explicitly cross-check related archived tasks via `katlux_workflow_inspect({ action: "get" | "archive" })` so prior regressions and unmet closure criteria are audited rather than ignored.
   - When completing a task, update its acceptance criteria and transition it to `[x] CLOSED` via `katlux_workflow_task` (or update `todo/tasks/` and `todo/INDEX.md` consistently when running outside MCP).
   - **Session Scoping (Zero History Compounding)**: Complete one task or bug per conversation session. When a task is verified and closed, create a git commit/checkpoint and start a fresh session for the next task rather than compounding conversation trajectory tokens across unrelated epics.
   - **One Task = One Concern (Mandatory Task Splitting)**:
@@ -48,9 +48,10 @@
   - **Zero Assertion Silencing**: NEVER use conditional guards such as `if (await locator.isVisible().catch(() => false))` or remove `expect` assertions to make a failing test pass. If a test assertion fails, the underlying component or provider is broken and MUST be fixed directly.
 - **True Verification Gates (Monorepo & CI Parity)**:
   - Before any task or bug can be marked `[x] CLOSED`:
-    1. **Monorepo Compilation Parity**: `npm run ai:check` must pass cleanly across all monorepo targets (root, `@katlux/providers`, `@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow`, `@katlux/showcase`).
-    2. **Package Subsystem Tests**: Run the package-level test suite for modified code (e.g. `npx vitest run packages/katlux-providers/` or `npm run ai:test -- <spec>`).
-    3. **True Error Counts**: Never rely on truncated diagnostics. Investigate the full error count reported by `npm run ai:check`.
+    1. **Monorepo Compilation & Lint Parity**: `npm run ai:check` must pass cleanly across all monorepo targets (strict typechecks across root, `@katlux/toolkit`, `@katlux/providers`, `@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow`, `@katlux/showcase`, plus ESLint).
+    2. **Full Unit Test Suite**: Run the full unit test suite (`npm run ai:test` without filters, not just a single targeted spec).
+    3. **Affected E2E / BDD Suites**: Run affected Playwright E2E/BDD specs (`npm run ai:test:e2e`, `npm run ai:test:bdd`) whenever UI components, showcase pages, or user-visible flows are modified.
+    4. **True Error Counts**: Never rely on truncated diagnostics. Investigate the full error count reported by `npm run ai:check`.
 - **Mandatory Tool Gatekeeper & MCP-First Discipline**:
   - **🛑 STRICT PROHIBITION**: NEVER execute shell commands containing `grep`, `egrep`, `rg`, `find`, or `git grep` via `run_command` for codebase search or symbol exploration. Emitting a raw grep or find command for codebase investigation is a strict rule violation.
   - **Pre-Tool Thinking Checkpoint**: In your reasoning before initiating any codebase lookup, you must explicitly verify:
@@ -77,9 +78,9 @@
   - **Zero Post-Edit Re-Reads**: NEVER call `read_file` on a file you already read or just edited in the current session. Trust the `edit_file` response or check changes via `git diff <file>` (~50 tokens).
   - **Restricted `run_command` Scope**: `run_command` is reserved strictly for executing targeted tests (`npm run ai:test`), global checks (`npm run ai:check`), build scripts, and git operations.
 - **AI-Condensed Testing & Diagnostics**:
-  - **Targeted Tests on Minor Edits**: Rather than running full workspace type checks on every minor edit, run unit tests strictly on the exact test file affected using `npm run ai:test -- <test-file>` (or `-t "test name"`). NEVER run verbose `npm test` or `npx vitest run` without filters.
-  - **Run `npm run ai:check` Only Once at the End**: Do not run full workspace type checks (`npm run ai:check`) repeatedly during incremental development. Run `npm run ai:check` once at the very end of the task after all edits and targeted tests pass to verify global compilation integrity before closing.
-  - NEVER execute full Playwright end-to-end suites (`npm run test:e2e`, `npm run test:bdd`) during pairing unless explicitly requested by the user.
+  - **Targeted Tests During Incremental Edits**: During incremental edit loops, run unit tests on the exact test file affected using `npm run ai:test -- <test-file>` (or `-t "test name"`). For task closure, always run the full unfiltered `npm run ai:test`.
+  - **Run `npm run ai:check` Only Once at the End**: Do not run full workspace type checks (`npm run ai:check`) repeatedly during incremental development. Run `npm run ai:check` once at the very end of the task after all edits pass to verify global compilation and lint integrity before closing.
+  - **E2E / BDD Gate**: Do not run full Playwright E2E/BDD suites (`npm run ai:test:e2e`, `npm run ai:test:bdd`) on every minor edit, but run affected E2E/BDD specs before closing any task that modifies UI components, showcase pages, or user-visible flows.
 
 Please refer to the Katlux skill files for specific APIs, styling guidelines, and best practices. **Load only the skill(s) relevant to your current task**:
 - [katlux-config](../skills/katlux-config/SKILL.md) — project setup, packages, dev standards
