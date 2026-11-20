@@ -7,6 +7,7 @@
 - **Type**: `Refactor / Architecture`
 - **Related Tasks**: BUG-097
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-20
 
 ---
 
@@ -41,9 +42,15 @@ During BUG-097 (which required 33 file changes and ~302k tokens), architectural 
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Notes
 
-- [ ] Discuss and align on the target `AEncryptionProvider` template-method / shared pipeline architecture with the user before writing implementation code.
+Approved Design Gate (2026-11-21): Option A (Template-Method Pipeline in AEncryptionProvider + Per-Record/Batch Session Hooks) confirmed by user. Exploded into TASK-118, TASK-119, TASK-120, and TASK-121.
+
+---
+
+## 5. Acceptance Criteria
+
+- [x] Discuss and align on the target `AEncryptionProvider` template-method / shared pipeline architecture with the user before writing implementation code.
 - [ ] Unify the envelope encryption/decryption lifecycle (metadata validation, AAD resolution & fallback policy, record/array field traversal, `onDecryptError` / `__decryptErrors` routing, and `JSON.parse` `SyntaxError` sanitization) inside `AEncryptionProvider` or shared pipeline helpers so the 5 providers only implement raw primitive key derivation and cipher seal/unseal hooks.
 - [ ] Eliminate the 8-file option-forwarding checklist (`IEncryptionContext`, `IProviderEncryptionOptions`, `ICWebCryptoOptions`, `ICWebCryptoAESCBCOptions`, `ICNodeCryptoOptions`, `encryptionFactory.ts`, `DataProvider/encryptionHelpers.ts`, `RequestProvider/requestIdentityHelpers.ts`) by unifying shared base options and extracting a single `pickEncryptionOptions` / context-forwarding helper.
 - [ ] Consolidate duplicated asymmetric keyring lookup (`_resolvePublicKeyAndKid`, `_resolvePrivateKeyForDecrypt`, keypair/function resolution) shared between `CRSAEncryptionProvider` and `CECDHEncryptionProvider`.
