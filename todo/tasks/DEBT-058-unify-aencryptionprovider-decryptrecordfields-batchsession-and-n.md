@@ -1,6 +1,6 @@
 # [DEBT-058] Unify AEncryptionProvider._decryptRecordFields batchSession and non-session retry paths
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
@@ -8,6 +8,8 @@
 - **Related Tasks**: DEBT-053
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-20T23:35:56.068Z
+- **Updated**: 2026-11-20
+- **Closed At**: 2026-11-20T23:53:21.196Z
 
 ---
 
@@ -32,6 +34,6 @@ Follow-up architectural polish identified during DEBT-053 review. Non-blocking m
 
 ## 4. Acceptance Criteria
 
-- [ ] Unify the !batchSession and batchSession decryption paths inside AEncryptionProvider._decryptRecordFields (or _decryptValueWithSession) into one shared code path that resolves keyMaterial once and reuses it across buildFieldAadFallbackOptions retries.
-- [ ] Ensure WebCrypto-GCM and WebCrypto-CBC do not re-run _resolveDecryptKeyMaterial when retrying field-level AAD fallbacks, while preserving RSA/ECDH/NodeCrypto batchSession and _releaseDecryptKeyMaterial semantics.
-- [ ] Verify all EncryptionProvider unit tests (including TASK-119-unified-envelope-record-pipeline.spec.ts), full npm run ai:test, and npm run ai:check pass cleanly.
+- [x] Unify the !batchSession and batchSession decryption paths inside AEncryptionProvider._decryptRecordFields (or _decryptValueWithSession) into one shared code path that resolves keyMaterial once and reuses it across buildFieldAadFallbackOptions retries.
+- [x] Ensure WebCrypto-GCM and WebCrypto-CBC do not re-run _resolveDecryptKeyMaterial when retrying field-level AAD fallbacks, while preserving RSA/ECDH/NodeCrypto batchSession and _releaseDecryptKeyMaterial semantics.
+- [x] Verify all EncryptionProvider unit tests (including TASK-119-unified-envelope-record-pipeline.spec.ts), full npm run ai:test, and npm run ai:check pass cleanly.

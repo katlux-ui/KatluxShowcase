@@ -206,6 +206,30 @@ describe('TASK-119: Unified EncryptionProvider Envelope & Record Pipeline', () =
 			} finally {
 				decryptSpy.mockRestore()
 			}
+
+			// DEBT-058: Verify WebCrypto-GCM and WebCrypto-CBC do not re-run _resolveDecryptKeyMaterial on field-level AAD fallback retries
+			for (const provider of [new CWebCryptoEncryptionProvider(raw32), new CWebCryptoAESCBCProvider(raw32)]) {
+				const legacyEnv = await provider.encryptValue('legacy-field-val', {
+					aad: 'aad:|record:7|req:GET:/api/items?_t=1|field:secret'
+				})
+				const resolveKeySpy = vi.spyOn(provider as any, '_resolveDecryptKeyMaterial')
+				try {
+					const dec = await provider.decrypt(
+						{ id: 7, secret: legacyEnv },
+						{
+							fields: ['secret'],
+							bindRequestContextAad: true,
+							url: '/api/items?_t=1',
+							method: 'GET',
+							allowUnboundAadFallback: true
+						}
+					)
+					expect(dec.secret).toBe('legacy-field-val')
+					expect(resolveKeySpy).toHaveBeenCalledTimes(1)
+				} finally {
+					resolveKeySpy.mockRestore()
+				}
+			}
 		})
 	})
 

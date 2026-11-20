@@ -120,10 +120,10 @@ describe('Security Fixes: BUG-001 & BUG-003', () => {
 				secretField: legacyEnvelope
 			}
 
-			// Mock subtle.decrypt once to simulate Safari DOMException with generic message
-			const originalDecryptValue = provider.decryptValue.bind(provider)
+			// Mock _unsealPayload once to simulate Safari DOMException with generic message
+			const originalUnsealPayload = (provider as any)._unsealPayload.bind(provider)
 			let callCount = 0
-			provider.decryptValue = async (payload: any, options?: any) => {
+			;(provider as any)._unsealPayload = async (payload: any, keyMaterial: any, aadBytes: any, options?: any) => {
 				callCount++
 				if (callCount === 1) {
 					// Simulate WebKit / Safari DOMException [OperationError]
@@ -131,7 +131,7 @@ describe('Security Fixes: BUG-001 & BUG-003', () => {
 					domErr.name = 'OperationError'
 					throw domErr
 				}
-				return originalDecryptValue(payload, options)
+				return originalUnsealPayload(payload, keyMaterial, aadBytes, options)
 			}
 
 			const decrypted = await provider.decrypt(legacyRecord, { fields: ['secretField'], allowUnboundAadFallback: true })

@@ -498,7 +498,8 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	private async _decryptValueWithSession(
 		payload: IEncryptedPayload,
 		options?: IEncryptionContext,
-		session?: IDecryptBatchSession
+		session?: IDecryptBatchSession,
+		getFallbackOptions?: () => IEncryptionContext[]
 	): Promise<any> {
 		options = attachSaltDerivationBudget(options, this.maxSaltDerivations)
 		try {
@@ -513,7 +514,20 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			}
 			const keyMaterial = await this._resolveDecryptKeyMaterial(payload, options, session)
 			try {
-				return await this._decryptEnvelopeWithAadFallback(payload, keyMaterial, options)
+				try {
+					return await this._decryptEnvelopeWithAadFallback(payload, keyMaterial, options)
+				} catch (err: any) {
+					if (getFallbackOptions && isAuthOrDecryptionError(err)) {
+						for (const fallbackOpts of getFallbackOptions()) {
+							try {
+								return await this._decryptEnvelopeWithAadFallback(payload, keyMaterial, fallbackOpts)
+							} catch {
+								// continue to next fallback
+							}
+						}
+					}
+					throw err
+				}
 			} finally {
 				this._releaseDecryptKeyMaterial(keyMaterial, session)
 			}
@@ -634,71 +648,16 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 				const baseOptions = envelopeKey !== fieldInputOptions?.key ? { ...fieldInputOptions, key: envelopeKey } : fieldInputOptions
 				const boundOptions = this._bindFieldAad(item, key, baseOptions)
 
-				const runFieldDecrypt = async () => {
-					if (!batchSession) {
-						try {
-							return await this.decryptValue(env, boundOptions)
-						} catch (err: any) {
-							if (isAuthOrDecryptionError(err)) {
-								const fallbackOptsList = buildFieldAadFallbackOptions(
-									boundOptions,
-									baseOptions,
-									key,
-									options,
-									this.allowUnboundAadFallback
-								)
-								for (const fallbackOpts of fallbackOptsList) {
-									try {
-										return await this.decryptValue(env, fallbackOpts)
-									} catch {
-										// continue to next fallback
-									}
-								}
-							}
-							throw err
-						}
-					}
-
-					try {
-						const metaErr = this._validateEnvelopeMetadata(env, boundOptions)
-						if (metaErr) throw metaErr
-						this._assertSupportedEnvelopeAlgorithm(env.alg)
-						if (!env.iv) {
-							throw new Error(`[${this.constructor.name}] Decryption rejected: missing IV in envelope`)
-						}
-						if (this._usesAsymmetricEnvelopeSignature) {
-							await verifyAsymmetricEnvelopeSignature(this.constructor.name, env, boundOptions, this._getAsymmetricSecurityDefaults())
-						}
-						const keyMaterial = await this._resolveDecryptKeyMaterial(env, boundOptions, batchSession)
-						try {
-							try {
-								return await this._decryptEnvelopeWithAadFallback(env, keyMaterial, boundOptions)
-							} catch (err: any) {
-								if (isAuthOrDecryptionError(err)) {
-									const fallbackOptsList = buildFieldAadFallbackOptions(
-										boundOptions,
-										baseOptions,
-										key,
-										options,
-										this.allowUnboundAadFallback
-									)
-									for (const fallbackOpts of fallbackOptsList) {
-										try {
-											return await this._decryptEnvelopeWithAadFallback(env, keyMaterial, fallbackOpts)
-										} catch {
-											// continue to next fallback
-										}
-									}
-								}
-								throw err
-							}
-						} finally {
-							this._releaseDecryptKeyMaterial(keyMaterial, batchSession)
-						}
-					} catch (err: any) {
-						throw normalizeDecryptError(err, this.constructor.name)
-					}
-				}
+				const runFieldDecrypt = () =>
+					this._decryptValueWithSession(env, boundOptions, batchSession, () =>
+						buildFieldAadFallbackOptions(
+							boundOptions,
+							baseOptions,
+							key,
+							options,
+							this.allowUnboundAadFallback
+						)
+					)
 
 				try {
 					let decryptedVal: any
