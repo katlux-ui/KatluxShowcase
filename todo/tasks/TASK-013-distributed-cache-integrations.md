@@ -139,7 +139,7 @@ Provide three ergonomic ways for applications to configure connections:
   - Register `ECacheStrategy.Redis` and `ECacheStrategy.Unstorage` lazy loaders in `CacheProviderFactory.ts`.
   - Update `RequestProvider.ts` shared-cache auth guard (`isSharedServerCache`) so `CRedisCache` and `CUnstorageCache` apply the same cookie/auth isolation protections as `CApplicationCache`.
 - [ ] **Documentation & Skill Sync**:
-  - Update `.agents/skills/katlux-providers/caching-tiers.md` and `packages/katlux-mcp` provider/type schemas with `ECacheStrategy.Redis`, `ECacheStrategy.Unstorage`, and configuration examples.
+  - Update `.agents/skills/katlux-providers/providers/caching.md` and `packages/katlux-mcp` provider/type schemas with `ECacheStrategy.Redis`, `ECacheStrategy.Unstorage`, and configuration examples.
 
 ---
 

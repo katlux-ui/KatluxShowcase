@@ -1,4 +1,4 @@
-# [TASK-010] KColorPicker Component (Native Browser Wrapper & Swatches)
+# [TASK-117] KColorPicker Component (Native Browser Wrapper & Swatches)
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`

@@ -12,8 +12,6 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `[TASK-006]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers`, `@katlux/toolkit` | WebSocket / SSE Real-time Reactive Provider & Tag Broadcast Architecture | [TASK-006](tasks/TASK-006-websocket-sse-reactive-provider.md) |
 | `[TASK-008]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/presets`, `@katlux/showcase` | Preset Visual Playground & Live Token Export | [TASK-008](tasks/TASK-008-preset-visual-playground.md) |
-| `[TASK-009]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KDrawer Sliding Overlay Panel Component | [TASK-009](tasks/TASK-009-kdrawer-sliding-overlay-panel.md) |
-| `[TASK-010]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KColorPicker Component (Native Browser Wrapper & Swatches) | [TASK-010](tasks/TASK-010-kcolorpicker-component.md) |
 | `[TASK-011]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/presets` | Investigation: Standalone Vue 3 Support Without Nuxt (CSR-Only, No SSR) | [TASK-011](tasks/TASK-011-standalone-vue3-support.md) |
 | `[TASK-013]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` | Server-Side Distributed Cache Integrations (Redis, Key-Value DB, Nitro Unstorage) | [TASK-013](tasks/TASK-013-distributed-cache-integrations.md) |
 | `[TASK-020]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | KDatatable Built-in Interactive Column Sorting UI (Single & Multi-Sort with Baseline State) | [TASK-020](tasks/TASK-020-datatable-column-sorting-ui.md) |
@@ -47,7 +45,9 @@
 | `[TASK-112]` | `[ ] TODO` | `v0.4.0-alpha` | tests/toolkit/**, presets/** | Create Preset Validation Tool for Built-in and 3rd-Party Custom Presets | [TASK-112](tasks/TASK-112-create-preset-validation-tool-for-built-in-and-3rd-party-custom.md) |
 | `[TASK-113]` | `[x] CLOSED` | `v0.4.0-alpha` | .github/workflows/ci.yml | Pin GitHub Actions to commit SHAs and remove dead Vercel steps in ci.yml | [TASK-113](tasks/TASK-113-pin-github-actions-to-commit-shas-and-remove-dead-vercel-steps-i.md) |
 | `[TASK-114]` | `[x] CLOSED` | `v0.4.0-alpha` | tests/e2e/** | Expand Playwright interactive E2E flows and axe-core A11y route coverage | [TASK-114](tasks/TASK-114-expand-playwright-interactive-e2e-flows-and-axe-core-a11y-route.md) |
-| `[TASK-115]` | `[ ] TODO` | `v0.4.0-alpha` | todo/tasks/**, tests/bdd/steps/** | Resolve workflow doctor task ID collisions, stale refs, and unmatched BDD steps | [TASK-115](tasks/TASK-115-resolve-workflow-doctor-task-id-collisions-stale-refs-and-unmatc.md) |
+| `[TASK-115]` | `[x] CLOSED` | `v0.4.0-alpha` | todo/tasks/**, tests/bdd/steps/** | Resolve workflow doctor task ID collisions, stale refs, and unmatched BDD steps | [TASK-115](tasks/TASK-115-resolve-workflow-doctor-task-id-collisions-stale-refs-and-unmatc.md) |
+| `[TASK-116]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KDrawer Sliding Overlay Panel Component | [TASK-116](tasks/TASK-116-kdrawer-sliding-overlay-panel.md) |
+| `[TASK-117]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KColorPicker Component (Native Browser Wrapper & Swatches) | [TASK-117](tasks/TASK-117-kcolorpicker-component.md) |
 | `[BUG-122]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/providers` (`packages/katlux-providers/**`), `apps/showcase/**` | Resolve 56 TypeScript errors in ai:check across datatable.vue and server data providers | [BUG-122](tasks/BUG-122-resolve-56-typescript-errors-in-ai-check-across-datatable-vue-an.md) |
 
 ---

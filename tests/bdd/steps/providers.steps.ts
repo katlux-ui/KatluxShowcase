@@ -47,7 +47,7 @@ Then('the data is retrieved directly from {string} without a network request', a
   await expect(container).toContainText(new RegExp(storage, 'i'))
 })
 
-Then('response time is near-instantaneous \\(< 5ms)', async ({ page }) => {
+Then('response time is near-instantaneous \\(< 5ms\\)', async ({ page }) => {
   const panel = page.locator('.cache-demo-panel').first()
   await expect(panel).toBeVisible({ timeout: 5000 })
   await expect(panel).toContainText(/\d+\.\d+\s*ms/i)
@@ -296,7 +296,7 @@ Then('only {int} requests are executed in parallel at any moment', async ({ page
   await expect(row).toBeVisible({ timeout: 5000 })
 })
 
-Then('high-priority tasks \\(priority {int}) jump ahead in the queue before lower-priority tasks', async ({ page }, highP: number) => {
+Then('high-priority tasks \\(priority {int}\\) jump ahead in the queue before lower-priority tasks', async ({ page }, highP: number) => {
   expect(highP).toBeLessThanOrEqual(submittedPriorityRange[1])
   expect(highP).toBeGreaterThanOrEqual(submittedPriorityRange[0])
   const row = page.locator('table.api-table tbody tr').first()

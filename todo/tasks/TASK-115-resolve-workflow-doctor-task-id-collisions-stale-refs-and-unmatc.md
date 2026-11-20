@@ -1,12 +1,14 @@
 # [TASK-115] Resolve workflow doctor task ID collisions, stale refs, and unmatched BDD steps
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: todo/tasks/**, tests/bdd/steps/**
 - **Type**: `Maintenance`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-20T18:34:48.854Z
+- **Updated**: 2026-11-20
+- **Closed At**: 2026-11-20T19:11:44.425Z
 
 ---
 
@@ -25,6 +27,6 @@ Split from DEBT-052: `katlux_workflow_inspect({ action: "doctor" })` surfaces ac
 
 ## 3. Acceptance Criteria
 
-- [ ] Re-key active `TASK-009` (`KDrawer`) and `TASK-010` (`KColorPicker`) so they do not collide with archived `v0.2.0-alpha` task IDs.
-- [ ] Fix the stale `.agents/skills/katlux-providers/caching-tiers.md` reference in `TASK-013` to `.agents/skills/katlux-providers/providers/caching-tiers.md`.
-- [ ] Implement or align the 4 unmatched BDD steps in `docs/features/blocks/charts.feature`, `docs/features/providers/cache-providers.feature`, and `docs/features/providers/request-providers.feature` in `tests/bdd/steps/`.
+- [x] Re-key active `TASK-009` (`KDrawer`) and `TASK-010` (`KColorPicker`) so they do not collide with archived `v0.2.0-alpha` task IDs.
+- [x] Fix the stale `.agents/skills/katlux-providers/caching-tiers.md` reference in `TASK-013` to `.agents/skills/katlux-providers/providers/caching-tiers.md`.
+- [x] Implement or align the 4 unmatched BDD steps in `docs/features/blocks/charts.feature`, `docs/features/providers/cache-providers.feature`, and `docs/features/providers/request-providers.feature` in `tests/bdd/steps/`.
