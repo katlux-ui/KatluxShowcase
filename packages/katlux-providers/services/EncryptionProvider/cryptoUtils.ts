@@ -522,3 +522,54 @@ export async function acquireSaltDerivationSlot<R>(
 	return next
 }
 
+/**
+ * Runs an async key derivation task inside `acquireSaltDerivationSlot` when `useSlotBudget` is true,
+ * or directly when no PBKDF2 salt-budget slot is needed.
+ */
+export function runWithSaltDerivationSlot<R>(
+	useSlotBudget: boolean,
+	options: Record<string, any> | undefined,
+	saltKey: string,
+	task: () => Promise<R>
+): Promise<R> {
+	return useSlotBudget
+		? acquireSaltDerivationSlot(options, saltKey, task)
+		: task()
+}
+
+/**
+ * Resolves a salt-scoped key derivation from an LRU Promise cache (bounded to `maxSize`, default 100),
+ * wrapping new PBKDF2 derivations in `acquireSaltDerivationSlot` and evicting failed promises.
+ */
+export async function resolveCachedSaltDerivation<T>(params: {
+	cache: Map<string, Promise<T>>
+	compoundKey: string
+	deriveTask: () => Promise<T>
+	useSlotBudget: boolean
+	options?: Record<string, any>
+	onCacheHit?: () => void
+	maxSize?: number
+}): Promise<T> {
+	const {
+		cache,
+		compoundKey,
+		deriveTask,
+		useSlotBudget,
+		options,
+		onCacheHit,
+		maxSize = DEFAULT_KEY_CACHE_MAX_SIZE
+	} = params
+	let cached = getLruCacheEntry(cache, compoundKey)
+	if (!cached) {
+		const derivedPromise = runWithSaltDerivationSlot(useSlotBudget, options, compoundKey, deriveTask)
+		cached = derivedPromise.catch(err => {
+			cache.delete(compoundKey)
+			throw err
+		})
+		setLruCacheEntry(cache, compoundKey, cached, maxSize)
+	} else {
+		onCacheHit?.()
+	}
+	return await cached
+}
+

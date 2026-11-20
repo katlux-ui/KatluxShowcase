@@ -18,7 +18,7 @@ import {
 	setLruCacheEntry,
 	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
-	acquireSaltDerivationSlot
+	resolveCachedSaltDerivation
 } from './cryptoUtils'
 
 interface IResolvedWebCryptoKey {
@@ -44,7 +44,6 @@ export interface ICWebCryptoOptions extends IBaseEncryptionProviderOptions {}
  */
 export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	private _defaultKdf: TKdfStrategy = 'pbkdf2'
-	private _allowInsecureKdf?: boolean
 	private _maxAllowedIterations?: number
 	private _cachedKey?: CryptoKey
 	private _kdfOptions?: IKDFOptions
@@ -86,9 +85,6 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	constructor(key?: TKeyProvider | IKeyPair, options?: ICWebCryptoOptions) {
 		super(key, options)
 		if (options) {
-			if (options.allowInsecureKdf !== undefined) {
-				this._allowInsecureKdf = options.allowInsecureKdf
-			}
 			if (options.maxAllowedIterations !== undefined) {
 				this._maxAllowedIterations = options.maxAllowedIterations
 			}
@@ -101,21 +97,6 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 					salt: options.kdfSalt,
 					info: options.info
 				}
-			}
-		}
-	}
-
-	private _assertKdfAllowed(kdf: string, isEncrypt: boolean, options?: IEncryptionContext): void {
-		if (kdf !== 'pbkdf2' && kdf !== 'hkdf' && kdf !== 'none') {
-			throw new Error(`[CWebCryptoEncryptionProvider] Unsupported KDF strategy: '${kdf}'. Expected 'pbkdf2', 'hkdf', or 'none'.`)
-		}
-		if (kdf === 'none') {
-			if (isEncrypt) {
-				throw new Error(`[CWebCryptoEncryptionProvider] ERR_INSECURE_KDF: Encryption with kdf: 'none' is disallowed.`)
-			}
-			const allowInsecure = Boolean(options?.allowInsecureKdf ?? this._allowInsecureKdf ?? this.allowInsecureKdf)
-			if (!allowInsecure) {
-				throw new Error(`[CWebCryptoEncryptionProvider] ERR_INSECURE_KDF: Decrypting legacy envelopes with kdf: 'none' (or missing kdf) requires allowInsecureKdf: true.`)
 			}
 		}
 	}
@@ -136,39 +117,26 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			const saltKey = typeof saltOverride === 'string' ? saltOverride : CKeyManager.toBase64(saltOverride)
 			const keyId = getSafeKeyIdentifier(rawKey)
 			const compoundKey = `${keyId}:${kdfOverride || ''}:${iterationsOverride || ''}:${options?.kdfHash || ''}:${saltKey}`
+			const effectiveKdf = (kdfOverride || options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase()
 
-			let cached = this._decryptSaltCache.get(compoundKey)
-			if (!cached) {
-				const effectiveKdf = (kdfOverride || options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase()
-				const deriveTask = () => this._resolveCryptoKeyInternal(rawKey, kdfOverride, saltOverride, options, iterationsOverride, isEncrypt)
-				const derivedPromise = (typeof rawKey === 'string' && effectiveKdf === 'pbkdf2')
-					? acquireSaltDerivationSlot(options, compoundKey, deriveTask)
-					: deriveTask()
-
-				cached = derivedPromise.catch(err => {
-					this._decryptSaltCache.delete(compoundKey)
-					throw err
-				})
-				if (this._decryptSaltCache.size >= 100) {
-					const oldest = this._decryptSaltCache.keys().next().value
-					if (oldest !== undefined) this._decryptSaltCache.delete(oldest)
-				}
-				this._decryptSaltCache.set(compoundKey, cached)
-			} else {
-				if (typeof rawKey === 'string') {
-					const kdf = (kdfOverride || options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase()
-					this._assertKdfAllowed(kdf, isEncrypt, options)
-					if (kdf === 'none') {
-						console.warn(
-							'[CWebCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF ' +
-							'(raw SHA-256 key derivation). This is cryptographically weak. Migrate to pbkdf2 or hkdf.'
-						)
+			return await resolveCachedSaltDerivation({
+				cache: this._decryptSaltCache,
+				compoundKey,
+				deriveTask: () => this._resolveCryptoKeyInternal(rawKey, kdfOverride, saltOverride, options, iterationsOverride, isEncrypt),
+				useSlotBudget: typeof rawKey === 'string' && effectiveKdf === 'pbkdf2',
+				options,
+				onCacheHit: () => {
+					if (typeof rawKey === 'string') {
+						this._assertKdfAllowed(effectiveKdf, isEncrypt, options)
+						if (effectiveKdf === 'none') {
+							console.warn(
+								'[CWebCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF ' +
+								'(raw SHA-256 key derivation). This is cryptographically weak. Migrate to pbkdf2 or hkdf.'
+							)
+						}
 					}
 				}
-				this._decryptSaltCache.delete(compoundKey)
-				this._decryptSaltCache.set(compoundKey, cached)
-			}
-			return await cached
+			})
 		}
 
 		return await this._resolveCryptoKeyInternal(keyProvider, kdfOverride, saltOverride, options, iterationsOverride, isEncrypt)

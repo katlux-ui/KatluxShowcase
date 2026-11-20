@@ -16,7 +16,7 @@ import {
 	getSafeKeyIdentifier,
 	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
-	acquireSaltDerivationSlot
+	resolveCachedSaltDerivation
 } from './cryptoUtils'
 
 function buildCbcMacPayload(iv: Uint8Array, ciphertext: Uint8Array, aadBytes?: Uint8Array): Uint8Array {
@@ -57,7 +57,6 @@ interface IDerivedCBCKeys {
  */
 export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	private _defaultKdf: TKdfStrategy = 'pbkdf2'
-	private _allowInsecureKdf?: boolean
 	private _maxAllowedIterations?: number
 	private _cachedEncKey?: CryptoKey
 	private _cachedMacKey?: CryptoKey
@@ -85,9 +84,6 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		super(key, options)
 		this.defaultAllowedAlgorithms = ['AES-CBC-256+HMAC-SHA-256', 'AES-CBC']
 		if (options) {
-			if (options.allowInsecureKdf !== undefined) {
-				this._allowInsecureKdf = options.allowInsecureKdf
-			}
 			if (options.maxAllowedIterations !== undefined) {
 				this._maxAllowedIterations = options.maxAllowedIterations
 			}
@@ -128,21 +124,6 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		this._decryptSaltCache.clear()
 	}
 
-	private _assertKdfAllowed(kdf: string, isEncrypt: boolean, options?: IEncryptionContext): void {
-		if (kdf !== 'pbkdf2' && kdf !== 'hkdf' && kdf !== 'none') {
-			throw new Error(`[CWebCryptoAESCBCProvider] Unsupported KDF strategy: '${kdf}'. Expected 'pbkdf2', 'hkdf', or 'none'.`)
-		}
-		if (kdf === 'none') {
-			if (isEncrypt) {
-				throw new Error(`[CWebCryptoAESCBCProvider] ERR_INSECURE_KDF: Encryption with kdf: 'none' is disallowed.`)
-			}
-			const allowInsecure = Boolean(options?.allowInsecureKdf ?? this._allowInsecureKdf ?? this.allowInsecureKdf)
-			if (!allowInsecure) {
-				throw new Error(`[CWebCryptoAESCBCProvider] ERR_INSECURE_KDF: Decrypting legacy envelopes with kdf: 'none' (or missing kdf) requires allowInsecureKdf: true.`)
-			}
-		}
-	}
-
 	override async warmupKey(options?: IEncryptionContext): Promise<void> {
 		const res = await this.resolveCBCKeys(options?.key, undefined, undefined, options)
 		this._cachedEncKey = res.encKey
@@ -173,35 +154,20 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 			const keyId = getSafeKeyIdentifier(rawKey)
 			const effectiveHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-512'
 			const compoundKey = `${keyId}:${kdfOverride || ''}:${iterationsOverride || ''}:${effectiveHash}:${saltKey}`
+			const effectiveKdf = (kdfOverride || options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase()
 
-			let cached = this._decryptSaltCache.get(compoundKey)
-			if (!cached) {
-				const effectiveKdf = (kdfOverride || options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase()
-				const deriveTask = () => this._deriveCBCKeysInternal(rawKey, kdfOverride, saltOverride, options, iterationsOverride, isEncrypt)
-				const derivedPromise = (typeof rawKey === 'string' && effectiveKdf === 'pbkdf2')
-					? acquireSaltDerivationSlot(options, compoundKey, deriveTask)
-					: deriveTask()
-
-				cached = derivedPromise.catch(err => {
-					this._decryptSaltCache.delete(compoundKey)
-					throw err
-				})
-				if (this._decryptSaltCache.size >= 100) {
-					const oldestKey = this._decryptSaltCache.keys().next().value
-					if (oldestKey !== undefined) {
-						this._decryptSaltCache.delete(oldestKey)
+			return await resolveCachedSaltDerivation({
+				cache: this._decryptSaltCache,
+				compoundKey,
+				deriveTask: () => this._deriveCBCKeysInternal(rawKey, kdfOverride, saltOverride, options, iterationsOverride, isEncrypt),
+				useSlotBudget: typeof rawKey === 'string' && effectiveKdf === 'pbkdf2',
+				options,
+				onCacheHit: () => {
+					if (typeof rawKey === 'string') {
+						this._assertKdfAllowed(effectiveKdf, isEncrypt, options)
 					}
 				}
-				this._decryptSaltCache.set(compoundKey, cached)
-			} else {
-				if (typeof rawKey === 'string') {
-					const effectiveKdf = (kdfOverride || options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase()
-					this._assertKdfAllowed(effectiveKdf, isEncrypt, options)
-				}
-				this._decryptSaltCache.delete(compoundKey)
-				this._decryptSaltCache.set(compoundKey, cached)
-			}
-			return await cached
+			})
 		}
 
 		return await this._deriveCBCKeysInternal(keyProvider, kdfOverride, saltOverride, options, iterationsOverride, isEncrypt)

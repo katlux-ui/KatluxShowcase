@@ -20,7 +20,7 @@ import {
 	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
 	attachSaltDerivationBudget,
-	acquireSaltDerivationSlot,
+	runWithSaltDerivationSlot,
 	claimSaltDerivationSlotSync
 } from './cryptoUtils'
 import {
@@ -36,9 +36,7 @@ import {
 	serializePlaintextToBytes
 } from './encryptionHelpers'
 import {
-	assertNodeKdfAllowed,
 	getNodeCrypto,
-	insertWithSaltLruEviction,
 	resolveInfoBuffer,
 	sealNodeAesGcmEnvelope,
 	unsealNodeAesGcmRaw,
@@ -77,7 +75,6 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	}
 
 	private _defaultKdf: TKdfStrategy = 'pbkdf2'
-	private _allowInsecureKdf?: boolean
 	private _maxAllowedIterations?: number
 	private _kdfOptions?: IKDFOptions
 	private _cachedKey?: Buffer
@@ -93,7 +90,6 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	constructor(key?: TKeyProvider | IKeyPair, options?: ICNodeCryptoOptions) {
 		super(key, options)
 		if (options) {
-			if (options.allowInsecureKdf !== undefined) this._allowInsecureKdf = options.allowInsecureKdf
 			if (options.maxAllowedIterations !== undefined) this._maxAllowedIterations = options.maxAllowedIterations
 			this._defaultKdf = options.kdf || 'pbkdf2'
 			if (options.kdf && options.kdf !== 'none') {
@@ -171,6 +167,14 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 
 	private _setKeyringCached(key: string, entry: ICachedNodeKeyEntry): void {
 		setLruCacheEntry(this._keyringCache, key, entry, DEFAULT_KEY_CACHE_MAX_SIZE, (_evictedKey, evictedEntry) => {
+			if (!this.isKeyRetained(evictedEntry.key)) {
+				evictedEntry.key.fill(0)
+			}
+		})
+	}
+
+	private _setDecryptSaltCached(key: string, entry: ICachedNodeKeyEntry): void {
+		setLruCacheEntry(this._decryptSaltCache, key, entry, DEFAULT_KEY_CACHE_MAX_SIZE, (_evictedKey, evictedEntry) => {
 			if (!this.isKeyRetained(evictedEntry.key)) {
 				evictedEntry.key.fill(0)
 			}
@@ -276,7 +280,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 
 		const kdf = (kdfOverride || options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase() as 'none' | 'pbkdf2' | 'hkdf'
-		assertNodeKdfAllowed(kdf, isEncrypt, options, this._allowInsecureKdf, this.allowInsecureKdf)
+		this._assertKdfAllowed(kdf, isEncrypt, options)
 		if (kdf === 'none') {
 			console.warn('[CNodeCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF (raw SHA-256 key derivation). This is cryptographically weak. Migrate to pbkdf2 or hkdf.')
 		}
@@ -317,10 +321,8 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			const hash = (options?.kdfHash || this._kdfOptions?.hash || 'SHA-256').toLowerCase().replace('-', '')
 			compoundKey = `${currentKeyId}:${kdf}:${iterations}:${hash}:${saltKey}`
 
-			const cached = this._decryptSaltCache.get(compoundKey)
+			const cached = getLruCacheEntry(this._decryptSaltCache, compoundKey)
 			if (cached) {
-				this._decryptSaltCache.delete(compoundKey)
-				this._decryptSaltCache.set(compoundKey, cached)
 				return { cached, currentKeyId, compoundKey }
 			}
 		}
@@ -396,7 +398,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 
 		if (prep.compoundKey) {
-			insertWithSaltLruEviction(this._decryptSaltCache, prep.compoundKey, res, k => this.isKeyRetained(k))
+			this._setDecryptSaltCached(prep.compoundKey, res)
 		}
 		return res
 	}
@@ -465,13 +467,11 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 
 		if (prep.compoundKey) {
-			const inFlightPromise = kdf === 'pbkdf2'
-				? acquireSaltDerivationSlot(options, prep.compoundKey, executeDerivation)
-				: executeDerivation()
+			const inFlightPromise = runWithSaltDerivationSlot(kdf === 'pbkdf2', options, prep.compoundKey, executeDerivation)
 			this._inFlightSaltDerivations.set(prep.compoundKey, inFlightPromise)
 			try {
 				const res = await inFlightPromise
-				insertWithSaltLruEviction(this._decryptSaltCache, prep.compoundKey, res, k => this.isKeyRetained(k))
+				this._setDecryptSaltCached(prep.compoundKey, res)
 				return res
 			} finally {
 				this._inFlightSaltDerivations.delete(prep.compoundKey)

@@ -61,49 +61,6 @@ export function validateAndNormalizeNodeRawKey(rawKey: any, syncOnlyLabel: strin
 	return rawKey
 }
 
-/** Enforces KDF strategy allow-list and strict-mode legacy safeguards. */
-export function assertNodeKdfAllowed(
-	kdf: string,
-	isEncrypt: boolean,
-	options?: IEncryptionContext,
-	providerAllowInsecure?: boolean,
-	baseAllowInsecure?: boolean
-): void {
-	if (kdf !== 'pbkdf2' && kdf !== 'hkdf' && kdf !== 'none') {
-		throw new Error(`[CNodeCryptoEncryptionProvider] Unsupported KDF strategy: '${kdf}'. Expected 'pbkdf2', 'hkdf', or 'none'.`)
-	}
-	if (kdf === 'none') {
-		if (isEncrypt) {
-			throw new Error(`[CNodeCryptoEncryptionProvider] ERR_INSECURE_KDF: Encryption with kdf: 'none' is disallowed.`)
-		}
-		const allowInsecure = Boolean(options?.allowInsecureKdf ?? providerAllowInsecure ?? baseAllowInsecure)
-		if (!allowInsecure) {
-			throw new Error(`[CNodeCryptoEncryptionProvider] ERR_INSECURE_KDF: Decrypting legacy envelopes with kdf: 'none' (or missing kdf) requires allowInsecureKdf: true.`)
-		}
-	}
-}
-
-/** Zeroes and evicts the oldest entry when the per-salt LRU cache exceeds capacity. */
-export function insertWithSaltLruEviction(
-	cache: Map<string, ICachedNodeKeyEntry>,
-	compoundKey: string,
-	entry: ICachedNodeKeyEntry,
-	isKeyRetained: (key: Buffer) => boolean,
-	maxSize = 100
-): void {
-	if (cache.size >= maxSize) {
-		const oldest = cache.keys().next().value
-		if (oldest !== undefined) {
-			const oldEntry = cache.get(oldest)
-			if (oldEntry && !isKeyRetained(oldEntry.key)) {
-				oldEntry.key.fill(0)
-			}
-			cache.delete(oldest)
-		}
-	}
-	cache.set(compoundKey, entry)
-}
-
 /** Encrypts serialized plaintext bytes with AES-256-GCM into an envelope. */
 export function sealNodeAesGcmEnvelope(
 	plaintextBytes: Uint8Array,

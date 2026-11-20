@@ -36,7 +36,7 @@
 | `[TASK-117]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KColorPicker Component (Native Browser Wrapper & Swatches) | [TASK-117](tasks/TASK-117-kcolorpicker-component.md) |
 | `[TASK-118]` | `[x] CLOSED` | `v0.4.0-alpha` | @katlux/providers | EncryptionProvider Design Alignment & Unified Option Forwarding | [TASK-118](tasks/TASK-118-encryptionprovider-design-alignment-unified-option-forwarding.md) |
 | `[TASK-119]` | `[x] CLOSED` | `v0.4.0-alpha` | @katlux/providers | Unify EncryptionProvider Envelope & Record Pipeline | [TASK-119](tasks/TASK-119-unify-encryptionprovider-envelope-record-pipeline.md) |
-| `[TASK-120]` | `[ ] TODO` | `v0.4.0-alpha` | @katlux/providers | Consolidate Symmetric EncryptionProvider KDF Guard & Salt Cache | [TASK-120](tasks/TASK-120-consolidate-symmetric-encryptionprovider-kdf-guard-salt-cache.md) |
+| `[TASK-120]` | `[x] CLOSED` | `v0.4.0-alpha` | @katlux/providers | Consolidate Symmetric EncryptionProvider KDF Guard & Salt Cache | [TASK-120](tasks/TASK-120-consolidate-symmetric-encryptionprovider-kdf-guard-salt-cache.md) |
 | `[TASK-121]` | `[ ] TODO` | `v0.4.0-alpha` | @katlux/providers | Consolidate Asymmetric EncryptionProvider Keyring Helpers (RSA & ECDH) | [TASK-121](tasks/TASK-121-consolidate-asymmetric-encryptionprovider-keyring-helpers-rsa-ec.md) |
 
 ---

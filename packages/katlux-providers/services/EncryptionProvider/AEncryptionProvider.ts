@@ -128,6 +128,25 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		}
 	}
 
+	/**
+	 * Enforces the symmetric KDF strategy allow-list (`pbkdf2`, `hkdf`, `none`)
+	 * and disallows `kdf: 'none'` for encryption or without `allowInsecureKdf: true` on decrypt.
+	 */
+	protected _assertKdfAllowed(kdf: string, isEncrypt: boolean, options?: IEncryptionContext): void {
+		if (kdf !== 'pbkdf2' && kdf !== 'hkdf' && kdf !== 'none') {
+			throw new Error(`[${this.constructor.name}] Unsupported KDF strategy: '${kdf}'. Expected 'pbkdf2', 'hkdf', or 'none'.`)
+		}
+		if (kdf === 'none') {
+			if (isEncrypt) {
+				throw new Error(`[${this.constructor.name}] ERR_INSECURE_KDF: Encryption with kdf: 'none' is disallowed.`)
+			}
+			const allowInsecure = Boolean(options?.allowInsecureKdf ?? this.allowInsecureKdf)
+			if (!allowInsecure) {
+				throw new Error(`[${this.constructor.name}] ERR_INSECURE_KDF: Decrypting legacy envelopes with kdf: 'none' (or missing kdf) requires allowInsecureKdf: true.`)
+			}
+		}
+	}
+
 	setDefaultKey(key: TKeyProvider | IKeyPair): void {
 		if (key && this._hmacKey && areKeysIdentical(key, this._hmacKey)) {
 			throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
