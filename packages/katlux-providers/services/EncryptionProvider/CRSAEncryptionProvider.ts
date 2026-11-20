@@ -9,7 +9,12 @@ import type {
 import { AEncryptionProvider, type IDecryptBatchSession, type IEncryptRecordSession } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
 import { getSubtleCrypto, getSafeKeyIdentifier } from './cryptoUtils'
-import { combineCiphertextAndTag, verifyPinnedRecipientKey } from './encryptionHelpers'
+import {
+	assertAsymmetricCryptoKey,
+	combineCiphertextAndTag,
+	resolveAsymmetricPrivateKeyForDecrypt,
+	resolveAsymmetricPublicKeyAndKid
+} from './encryptionHelpers'
 
 interface IRsaKeyMaterial extends IEncryptRecordSession {
 	dataKey: CryptoKey
@@ -101,9 +106,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 	}
 
 	setPublicKey(key: CryptoKey): void {
-		if (key && (key.type !== 'public' || (key.algorithm && key.algorithm.name !== 'RSA-OAEP'))) {
-			throw new Error(`[CRSAEncryptionProvider] Invalid public key: expected a 'public' RSA-OAEP CryptoKey, but received a '${key.type}' key with algorithm '${key.algorithm?.name}'.`)
-		}
+		assertAsymmetricCryptoKey(key, 'public', 'RSA-OAEP', 'CRSAEncryptionProvider', 'public key')
 		this.publicKey = key
 	}
 
@@ -112,9 +115,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 	}
 
 	setPrivateKey(key: CryptoKey): void {
-		if (key && (key.type !== 'private' || (key.algorithm && key.algorithm.name !== 'RSA-OAEP'))) {
-			throw new Error(`[CRSAEncryptionProvider] Invalid private key: expected a 'private' RSA-OAEP CryptoKey, but received a '${key.type}' key with algorithm '${key.algorithm?.name}'.`)
-		}
+		assertAsymmetricCryptoKey(key, 'private', 'RSA-OAEP', 'CRSAEncryptionProvider', 'private key')
 		this.privateKey = key
 	}
 
@@ -176,92 +177,37 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 	}
 
 	private async _resolvePublicKeyAndKid(options?: IEncryptionContext): Promise<{ publicKey: CryptoKey; kid?: string }> {
-		const effectiveKeys = options?.keys || this.keys
-		const explicitPub = (options?.publicKey as CryptoKey) || (options?.recipientPublicKey as CryptoKey)
-		const explicitKid = options?.kid || options?.keyId || options?.activeKid
-		const targetKid = explicitKid || this.activeKid || this._configuredKid
-
-		const finalize = async (publicKey: CryptoKey, kid?: string): Promise<{ publicKey: CryptoKey; kid?: string }> => {
-			await verifyPinnedRecipientKey(publicKey, kid, options, this._getAsymmetricSecurityDefaults())
-			return { publicKey, kid }
-		}
-
-		if (explicitPub) {
-			return finalize(explicitPub, targetKid)
-		}
-
-		let candidate: any = options?.key
-		let resolvedKid: string | undefined = targetKid
-
-		if (!candidate && effectiveKeys) {
-			if (targetKid) {
-				if (effectiveKeys[targetKid]) {
-					candidate = effectiveKeys[targetKid]
-					resolvedKid = targetKid
-				} else if (options?.activeKid || this.activeKid) {
-					throw new Error(`[CRSAEncryptionProvider] Active kid '${targetKid}' not found in keyring keys.`)
-				}
-			} else {
-				const kids = Object.keys(effectiveKeys)
-				if (kids.length > 0) {
-					resolvedKid = kids[0]
-					candidate = effectiveKeys[kids[0]]
-				}
-			}
-		}
-
-		if (candidate) {
-			const resolved = typeof candidate === 'function' ? await candidate() : candidate
-			const pub = resolved?.publicKey || resolved?.recipientPublicKey || (resolved?.type === 'public' ? resolved : undefined)
-			if (pub) {
-				if (pub.type !== 'public' || (pub.algorithm && pub.algorithm.name !== 'RSA-OAEP')) {
-					throw new Error(`[CRSAEncryptionProvider] Invalid public key: expected a 'public' RSA-OAEP CryptoKey.`)
-				}
-				return finalize(pub, resolvedKid)
-			}
-		}
-
-		if (this.publicKey) {
-			return finalize(this.publicKey, resolvedKid)
-		}
-
-		throw new Error('[CRSAEncryptionProvider] No RSA public key provided for encryption.')
+		return resolveAsymmetricPublicKeyAndKid(
+			{
+				providerLabel: 'CRSAEncryptionProvider',
+				algorithmName: 'RSA-OAEP',
+				keyRoleLabel: 'public key',
+				noKeyLabel: 'RSA public key',
+				instanceKeys: this.keys,
+				instanceActiveKid: this.activeKid,
+				instanceConfiguredKid: this._configuredKid,
+				instancePublicKey: this.publicKey,
+				securityDefaults: this._getAsymmetricSecurityDefaults()
+			},
+			options
+		)
 	}
 
 	private async _resolvePrivateKeyForDecrypt(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<CryptoKey> {
-		const effectiveKeys = options?.keys || this.keys
-		const effectiveActiveKid = options?.activeKid || this.activeKid || this._configuredKid
-
-		let candidate: any
-		if (payload?.kid && options?.keys?.[payload.kid]) {
-			candidate = options.keys[payload.kid]
-		} else if (options?.privateKey || options?.recipientPrivateKey) {
-			candidate = options.privateKey || options.recipientPrivateKey
-		} else if (payload?.kid && this.keys?.[payload.kid]) {
-			candidate = this.keys[payload.kid]
-		} else if (options?.key) {
-			candidate = options.key
-		} else if (effectiveKeys && effectiveActiveKid && effectiveKeys[effectiveActiveKid]) {
-			candidate = effectiveKeys[effectiveActiveKid]
-		} else if (this.privateKey) {
-			candidate = this.privateKey
-		} else if (effectiveKeys && !payload?.kid) {
-			const kids = Object.keys(effectiveKeys)
-			if (kids.length > 0) candidate = effectiveKeys[kids[0]]
-		}
-
-		if (candidate) {
-			const resolved = typeof candidate === 'function' ? await candidate() : candidate
-			const priv = resolved?.privateKey || resolved?.recipientPrivateKey || (resolved?.type === 'private' ? resolved : undefined)
-			if (priv) {
-				if (priv.type !== 'private' || (priv.algorithm && priv.algorithm.name !== 'RSA-OAEP')) {
-					throw new Error(`[CRSAEncryptionProvider] Invalid private key: expected a 'private' RSA-OAEP CryptoKey.`)
-				}
-				return priv
-			}
-		}
-
-		throw new Error('[CRSAEncryptionProvider] No RSA private key provided for decryption.')
+		return resolveAsymmetricPrivateKeyForDecrypt(
+			{
+				providerLabel: 'CRSAEncryptionProvider',
+				algorithmName: 'RSA-OAEP',
+				keyRoleLabel: 'private key',
+				noKeyLabel: 'RSA private key',
+				instanceKeys: this.keys,
+				instanceActiveKid: this.activeKid,
+				instanceConfiguredKid: this._configuredKid,
+				instancePrivateKey: this.privateKey
+			},
+			payload,
+			options
+		)
 	}
 
 	protected override _assertSupportedEnvelopeAlgorithm(alg?: string): void {

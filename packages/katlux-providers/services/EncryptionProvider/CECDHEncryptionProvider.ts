@@ -9,7 +9,12 @@ import type {
 import { AEncryptionProvider, type IDecryptBatchSession, type IEncryptRecordSession } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
 import { getSubtleCrypto, resolveInfoBytes, getSafeKeyIdentifier } from './cryptoUtils'
-import { combineCiphertextAndTag, verifyPinnedRecipientKey } from './encryptionHelpers'
+import {
+	assertAsymmetricCryptoKey,
+	combineCiphertextAndTag,
+	resolveAsymmetricPrivateKeyForDecrypt,
+	resolveAsymmetricPublicKeyAndKid
+} from './encryptionHelpers'
 
 interface IEcdhKeyMaterial extends IEncryptRecordSession {
 	dataKey: CryptoKey
@@ -115,9 +120,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 	}
 
 	setRecipientPublicKey(key: CryptoKey): void {
-		if (key && (key.type !== 'public' || (key.algorithm && key.algorithm.name !== 'ECDH'))) {
-			throw new Error(`[CECDHEncryptionProvider] Invalid recipient public key: expected a 'public' ECDH CryptoKey, but received a '${key.type}' key with algorithm '${key.algorithm?.name}'.`)
-		}
+		assertAsymmetricCryptoKey(key, 'public', 'ECDH', 'CECDHEncryptionProvider', 'recipient public key')
 		this.recipientPublicKey = key
 	}
 
@@ -126,9 +129,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 	}
 
 	setRecipientPrivateKey(key: CryptoKey): void {
-		if (key && (key.type !== 'private' || (key.algorithm && key.algorithm.name !== 'ECDH'))) {
-			throw new Error(`[CECDHEncryptionProvider] Invalid recipient private key: expected a 'private' ECDH CryptoKey, but received a '${key.type}' key with algorithm '${key.algorithm?.name}'.`)
-		}
+		assertAsymmetricCryptoKey(key, 'private', 'ECDH', 'CECDHEncryptionProvider', 'recipient private key')
 		this.recipientPrivateKey = key
 	}
 
@@ -196,96 +197,47 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 	}
 
 	private async _resolvePublicKeyAndKid(options?: IEncryptionContext): Promise<{ publicKey: CryptoKey; kid?: string; curve: TECDHCurve }> {
-		const effectiveKeys = options?.keys || this.keys
-		const explicitPub = (options?.publicKey as CryptoKey) || (options?.recipientPublicKey as CryptoKey)
-		const explicitKid = options?.kid || options?.keyId || options?.activeKid
-		const targetKid = explicitKid || this.activeKid || this._configuredKid
-
-		const finalize = async (pub: CryptoKey, kid?: string) => {
-			const curve = (options?.curve as TECDHCurve) || ((pub.algorithm as any)?.namedCurve as TECDHCurve) || this.curve
-			if (!CURVE_BIT_LENGTH[curve]) {
-				throw new Error(`[CECDHEncryptionProvider] Unsupported curve: '${curve}'. Supported curves are P-256, P-384, P-521.`)
-			}
-			await verifyPinnedRecipientKey(pub, kid, options, this._getAsymmetricSecurityDefaults())
-			return { publicKey: pub, kid, curve }
-		}
-
-		if (explicitPub) {
-			return finalize(explicitPub, targetKid)
-		}
-
-		let candidate: any = options?.key
-		let resolvedKid: string | undefined = targetKid
-
-		if (!candidate && effectiveKeys) {
-			if (targetKid) {
-				if (effectiveKeys[targetKid]) {
-					candidate = effectiveKeys[targetKid]
-					resolvedKid = targetKid
-				} else if (options?.activeKid || this.activeKid) {
-					throw new Error(`[CECDHEncryptionProvider] Active kid '${targetKid}' not found in keyring keys.`)
-				}
-			} else {
-				const kids = Object.keys(effectiveKeys)
-				if (kids.length > 0) {
-					resolvedKid = kids[0]
-					candidate = effectiveKeys[kids[0]]
+		let resolvedCurve: TECDHCurve = this.curve
+		const { publicKey, kid } = await resolveAsymmetricPublicKeyAndKid(
+			{
+				providerLabel: 'CECDHEncryptionProvider',
+				algorithmName: 'ECDH',
+				keyRoleLabel: 'recipient public key',
+				noKeyLabel: 'recipient ECDH public key',
+				preferRecipientField: true,
+				instanceKeys: this.keys,
+				instanceActiveKid: this.activeKid,
+				instanceConfiguredKid: this._configuredKid,
+				instancePublicKey: this.recipientPublicKey,
+				securityDefaults: this._getAsymmetricSecurityDefaults()
+			},
+			options,
+			(pub) => {
+				resolvedCurve = (options?.curve as TECDHCurve) || ((pub.algorithm as any)?.namedCurve as TECDHCurve) || this.curve
+				if (!CURVE_BIT_LENGTH[resolvedCurve]) {
+					throw new Error(`[CECDHEncryptionProvider] Unsupported curve: '${resolvedCurve}'. Supported curves are P-256, P-384, P-521.`)
 				}
 			}
-		}
-
-		if (candidate) {
-			const resolved = typeof candidate === 'function' ? await candidate() : candidate
-			const pub = resolved?.recipientPublicKey || resolved?.publicKey || (resolved?.type === 'public' ? resolved : undefined)
-			if (pub) {
-				if (pub.type !== 'public' || (pub.algorithm && pub.algorithm.name !== 'ECDH')) {
-					throw new Error(`[CECDHEncryptionProvider] Invalid recipient public key: expected a 'public' ECDH CryptoKey.`)
-				}
-				return finalize(pub, resolvedKid)
-			}
-		}
-
-		if (this.recipientPublicKey) {
-			return finalize(this.recipientPublicKey, resolvedKid)
-		}
-
-		throw new Error('[CECDHEncryptionProvider] No recipient ECDH public key provided for encryption.')
+		)
+		return { publicKey, kid, curve: resolvedCurve }
 	}
 
 	private async _resolvePrivateKeyForDecrypt(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<CryptoKey> {
-		const effectiveKeys = options?.keys || this.keys
-		const effectiveActiveKid = options?.activeKid || this.activeKid || this._configuredKid
-
-		let candidate: any
-		if (payload?.kid && options?.keys?.[payload.kid]) {
-			candidate = options.keys[payload.kid]
-		} else if (options?.privateKey || options?.recipientPrivateKey) {
-			candidate = options.privateKey || options.recipientPrivateKey
-		} else if (payload?.kid && this.keys?.[payload.kid]) {
-			candidate = this.keys[payload.kid]
-		} else if (options?.key) {
-			candidate = options.key
-		} else if (effectiveKeys && effectiveActiveKid && effectiveKeys[effectiveActiveKid]) {
-			candidate = effectiveKeys[effectiveActiveKid]
-		} else if (this.recipientPrivateKey) {
-			candidate = this.recipientPrivateKey
-		} else if (effectiveKeys && !payload?.kid) {
-			const kids = Object.keys(effectiveKeys)
-			if (kids.length > 0) candidate = effectiveKeys[kids[0]]
-		}
-
-		if (candidate) {
-			const resolved = typeof candidate === 'function' ? await candidate() : candidate
-			const priv = resolved?.recipientPrivateKey || resolved?.privateKey || (resolved?.type === 'private' ? resolved : undefined)
-			if (priv) {
-				if (priv.type !== 'private' || (priv.algorithm && priv.algorithm.name !== 'ECDH')) {
-					throw new Error(`[CECDHEncryptionProvider] Invalid recipient private key: expected a 'private' ECDH CryptoKey.`)
-				}
-				return priv
-			}
-		}
-
-		throw new Error('[CECDHEncryptionProvider] No recipient ECDH private key provided for decryption.')
+		return resolveAsymmetricPrivateKeyForDecrypt(
+			{
+				providerLabel: 'CECDHEncryptionProvider',
+				algorithmName: 'ECDH',
+				keyRoleLabel: 'recipient private key',
+				noKeyLabel: 'recipient ECDH private key',
+				preferRecipientField: true,
+				instanceKeys: this.keys,
+				instanceActiveKid: this.activeKid,
+				instanceConfiguredKid: this._configuredKid,
+				instancePrivateKey: this.recipientPrivateKey
+			},
+			payload,
+			options
+		)
 	}
 
 	protected override _assertSupportedEnvelopeAlgorithm(alg?: string): void {

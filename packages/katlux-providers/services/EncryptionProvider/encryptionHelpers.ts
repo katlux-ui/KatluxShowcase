@@ -794,3 +794,150 @@ export async function verifyAsymmetricEnvelopeSignature(
 	}
 }
 
+export interface IAsymmetricKeyringConfig {
+	providerLabel: string
+	algorithmName: 'RSA-OAEP' | 'ECDH'
+	keyRoleLabel: string
+	noKeyLabel: string
+	preferRecipientField?: boolean
+	instanceKeys?: Record<string, TKeyProvider | IKeyPair>
+	instanceActiveKid?: string
+	instanceConfiguredKid?: string
+	instancePublicKey?: CryptoKey
+	instancePrivateKey?: CryptoKey
+	securityDefaults?: IAsymmetricSecurityDefaults
+}
+
+/** Validates that a CryptoKey matches the expected asymmetric key type ('public' | 'private') and algorithm. */
+export function assertAsymmetricCryptoKey(
+	key: CryptoKey,
+	expectedType: 'public' | 'private',
+	algorithmName: 'RSA-OAEP' | 'ECDH',
+	providerLabel: string,
+	keyRoleLabel: string
+): void {
+	if (key && (key.type !== expectedType || (key.algorithm && key.algorithm.name !== algorithmName))) {
+		throw new Error(
+			`[${providerLabel}] Invalid ${keyRoleLabel}: expected a '${expectedType}' ${algorithmName} CryptoKey, ` +
+			`but received a '${key.type}' key with algorithm '${key.algorithm?.name}'.`
+		)
+	}
+}
+
+/** Resolves a keypair object, CryptoKey, or lazy provider function into a validated public or private CryptoKey. */
+export async function resolveAsymmetricKeyCandidate(
+	candidate: any,
+	expectedType: 'public' | 'private',
+	config: Pick<IAsymmetricKeyringConfig, 'providerLabel' | 'algorithmName' | 'keyRoleLabel' | 'preferRecipientField'>
+): Promise<CryptoKey | undefined> {
+	if (!candidate) return undefined
+	const resolved = typeof candidate === 'function' ? await candidate() : candidate
+	if (!resolved) return undefined
+
+	const extracted: CryptoKey | undefined = expectedType === 'public'
+		? (config.preferRecipientField
+			? (resolved?.recipientPublicKey || resolved?.publicKey)
+			: (resolved?.publicKey || resolved?.recipientPublicKey)) || (resolved?.type === 'public' ? resolved : undefined)
+		: (config.preferRecipientField
+			? (resolved?.recipientPrivateKey || resolved?.privateKey)
+			: (resolved?.privateKey || resolved?.recipientPrivateKey)) || (resolved?.type === 'private' ? resolved : undefined)
+
+	if (!extracted) return undefined
+	if (extracted.type !== expectedType || (extracted.algorithm && extracted.algorithm.name !== config.algorithmName)) {
+		throw new Error(`[${config.providerLabel}] Invalid ${config.keyRoleLabel}: expected a '${expectedType}' ${config.algorithmName} CryptoKey.`)
+	}
+	return extracted
+}
+
+/** Resolves the recipient public key and `kid` from explicit options, keyring, or provider defaults, and verifies key pinning. */
+export async function resolveAsymmetricPublicKeyAndKid(
+	config: IAsymmetricKeyringConfig,
+	options?: IEncryptionContext,
+	onBeforePin?: (publicKey: CryptoKey, kid?: string) => void | Promise<void>
+): Promise<{ publicKey: CryptoKey; kid?: string }> {
+	const effectiveKeys = options?.keys || config.instanceKeys
+	const explicitPub = (options?.publicKey as CryptoKey) || (options?.recipientPublicKey as CryptoKey)
+	const explicitKid = options?.kid || options?.keyId || options?.activeKid
+	const targetKid = explicitKid || config.instanceActiveKid || config.instanceConfiguredKid
+
+	const finalize = async (publicKey: CryptoKey, kid?: string): Promise<{ publicKey: CryptoKey; kid?: string }> => {
+		if (onBeforePin) await onBeforePin(publicKey, kid)
+		await verifyPinnedRecipientKey(publicKey, kid, options, config.securityDefaults)
+		return { publicKey, kid }
+	}
+
+	if (explicitPub) {
+		return finalize(explicitPub, targetKid)
+	}
+
+	let candidate: any = options?.key
+	let resolvedKid: string | undefined = targetKid
+
+	if (!candidate && effectiveKeys) {
+		if (targetKid) {
+			if (effectiveKeys[targetKid]) {
+				candidate = effectiveKeys[targetKid]
+				resolvedKid = targetKid
+			} else if (options?.activeKid || config.instanceActiveKid) {
+				throw new Error(`[${config.providerLabel}] Active kid '${targetKid}' not found in keyring keys.`)
+			}
+		} else {
+			const kids = Object.keys(effectiveKeys)
+			if (kids.length > 0) {
+				resolvedKid = kids[0]
+				candidate = effectiveKeys[kids[0]]
+			}
+		}
+	}
+
+	if (candidate) {
+		const pub = await resolveAsymmetricKeyCandidate(candidate, 'public', config)
+		if (pub) {
+			return finalize(pub, resolvedKid)
+		}
+	}
+
+	if (config.instancePublicKey) {
+		return finalize(config.instancePublicKey, resolvedKid)
+	}
+
+	throw new Error(`[${config.providerLabel}] No ${config.noKeyLabel} provided for encryption.`)
+}
+
+/** Resolves the recipient private key for decryption from envelope `kid`, explicit options, keyring, or provider defaults. */
+export async function resolveAsymmetricPrivateKeyForDecrypt(
+	config: IAsymmetricKeyringConfig,
+	payload: IEncryptedPayload,
+	options?: IEncryptionContext
+): Promise<CryptoKey> {
+	const effectiveKeys = options?.keys || config.instanceKeys
+	const effectiveActiveKid = options?.activeKid || config.instanceActiveKid || config.instanceConfiguredKid
+
+	let candidate: any
+	if (payload?.kid && options?.keys?.[payload.kid]) {
+		candidate = options.keys[payload.kid]
+	} else if (options?.privateKey || options?.recipientPrivateKey) {
+		candidate = options.privateKey || options.recipientPrivateKey
+	} else if (payload?.kid && config.instanceKeys?.[payload.kid]) {
+		candidate = config.instanceKeys[payload.kid]
+	} else if (options?.key) {
+		candidate = options.key
+	} else if (effectiveKeys && effectiveActiveKid && effectiveKeys[effectiveActiveKid]) {
+		candidate = effectiveKeys[effectiveActiveKid]
+	} else if (config.instancePrivateKey) {
+		candidate = config.instancePrivateKey
+	} else if (effectiveKeys && !payload?.kid) {
+		const kids = Object.keys(effectiveKeys)
+		if (kids.length > 0) candidate = effectiveKeys[kids[0]]
+	}
+
+	if (candidate) {
+		const priv = await resolveAsymmetricKeyCandidate(candidate, 'private', config)
+		if (priv) {
+			return priv
+		}
+	}
+
+	throw new Error(`[${config.providerLabel}] No ${config.noKeyLabel} provided for decryption.`)
+}
+
