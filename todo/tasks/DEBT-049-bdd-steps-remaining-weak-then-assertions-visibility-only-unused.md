@@ -1,12 +1,14 @@
 # [DEBT-049] BDD Steps: Remaining Weak Then-Assertions (Visibility-Only, Unused Parameters, toBeAttached) After DEBT-020/034 Restoration
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `tests/bdd` (`tests/bdd/steps/*.steps.ts`)
 - **Type**: `Refactor`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-20
+- **Closed At**: 2026-11-20T16:13:24.563Z
 
 ---
 
@@ -37,7 +39,7 @@ There is also no automated guard that prevents the original regression from recu
 
 ## 3. Acceptance Criteria
 
-- [ ] Every step listed in the problem statement asserts the behaviour it names and uses all its parameters.
-- [ ] Newly exposed component defects (if any) are logged as separate BUG tasks, not masked.
-- [ ] A BDD step audit runs in CI and fails on guard patterns, `body` fallbacks, comment-only bodies and unused parameters.
-- [ ] `npm run test:bdd` passes in CI with the strengthened steps.
+- [x] Every step listed in the problem statement asserts the behaviour it names and uses all its parameters.
+- [x] Newly exposed component defects (if any) are logged as separate BUG tasks, not masked.
+- [x] A BDD step audit runs in CI and fails on guard patterns, `body` fallbacks, comment-only bodies and unused parameters.
+- [x] `npm run test:bdd` passes in CI with the strengthened steps.

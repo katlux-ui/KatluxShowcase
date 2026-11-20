@@ -51,6 +51,9 @@ jobs:
       - name: Run E2E Tests
         run: npm run test:e2e
 
+      - name: Run BDD Step Audit
+        run: node scripts/audit-bdd-steps.mjs
+
       - name: Run Automated BDD Feature Tests
         run: npm run test:bdd
 

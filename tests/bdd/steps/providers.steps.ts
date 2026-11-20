@@ -251,6 +251,7 @@ Then('once resolved, the child nodes are injected into {string} without reloadin
 let activeRequestCount = 0
 
 When('{int} concurrent UI widgets request the same data resource {string} at the same instant', async ({ page }, count: number, resource: string) => {
+  expect(resource).toBeTruthy()
   activeRequestCount = count
   const fetchBtn = page.locator('button:has-text("Fetch Data")').first()
   await expect(fetchBtn).toBeVisible({ timeout: 5000 })
@@ -280,6 +281,7 @@ Given('maximum concurrent requests is configured to {int}', async ({ page }, max
 let submittedPriorityRange = [0, 0]
 
 When('{int} tasks are submitted with priorities ranging from {int} to {int}', async ({ page }, total: number, minP: number, maxP: number) => {
+  expect(total).toBeGreaterThan(0)
   submittedPriorityRange = [minP, maxP]
   const enqueueBtn = page.locator('button:has-text("Enqueue Mutation")').first()
   await expect(enqueueBtn).toBeVisible({ timeout: 5000 })
