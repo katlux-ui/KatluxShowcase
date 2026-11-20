@@ -59,6 +59,10 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	private _defaultKdf: TKdfStrategy = 'pbkdf2'
 	private _maxAllowedIterations?: number
 	private _cachedEncKey?: CryptoKey
+
+	protected override _getActiveDecryptionKey(): TKeyProvider | IKeyPair | undefined {
+		return this._cachedEncKey
+	}
 	private _cachedMacKey?: CryptoKey
 	private _cachedSalt?: string
 	private _cachedKdf?: string

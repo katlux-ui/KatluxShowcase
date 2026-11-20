@@ -58,6 +58,10 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 	protected override _usesAsymmetricEnvelopeSignature = true
 	private recipientPublicKey?: CryptoKey
 	private recipientPrivateKey?: CryptoKey
+
+	protected override _getDefaultFallbackKey(): TKeyProvider | IKeyPair | undefined {
+		return this.recipientPrivateKey
+	}
 	private curve: TECDHCurve
 
 	override setDefaultKey(key: TKeyProvider | IKeyPair | Record<string, any>): void {

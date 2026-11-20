@@ -78,6 +78,10 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	private _maxAllowedIterations?: number
 	private _kdfOptions?: IKDFOptions
 	private _cachedKey?: Buffer
+
+	protected override _getActiveDecryptionKey(): TKeyProvider | IKeyPair | undefined {
+		return this._cachedKey
+	}
 	private _cachedSalt?: string
 	private _cachedKdf?: string
 	private _cachedIter?: number

@@ -295,7 +295,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	}
 
 	protected _validateEnvelopeMetadata(payload: any, options?: IEncryptionContext): Error | undefined {
-		const activeKey = this._resolveDecryptionKeyForEnvelope(payload, options) || (this as any)._cachedKey
+		const activeKey = this._resolveDecryptionKeyForEnvelope(payload, options) || this._getActiveDecryptionKey()
 		return validateEnvelopeMetadata(payload, options, {
 			defaultAllowedAlgorithms: this.defaultAllowedAlgorithms,
 			allowedAlgorithms: this.allowedAlgorithms,
@@ -363,6 +363,14 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		return options || {}
 	}
 
+	protected _getActiveDecryptionKey(): TKeyProvider | IKeyPair | undefined {
+		return undefined
+	}
+
+	protected _getDefaultFallbackKey(): TKeyProvider | IKeyPair | undefined {
+		return undefined
+	}
+
 	protected _resolveDecryptionKeyForEnvelope(
 		payload: any,
 		options?: IEncryptionContext
@@ -376,7 +384,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		if (effectiveKeys && effectiveActiveKid && effectiveKeys[effectiveActiveKid]) {
 			return effectiveKeys[effectiveActiveKid]
 		}
-		return options?.key || (this as any).privateKey || (this as any).recipientPrivateKey || this.defaultKey
+		return options?.key || this._getDefaultFallbackKey() || this.defaultKey
 	}
 
 	protected _handleDecryptError(

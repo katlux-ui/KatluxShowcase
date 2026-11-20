@@ -46,6 +46,10 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	private _defaultKdf: TKdfStrategy = 'pbkdf2'
 	private _maxAllowedIterations?: number
 	private _cachedKey?: CryptoKey
+
+	protected override _getActiveDecryptionKey(): TKeyProvider | IKeyPair | undefined {
+		return this._cachedKey
+	}
 	private _kdfOptions?: IKDFOptions
 	private _cachedSalt?: string
 	private _cachedKdf?: string

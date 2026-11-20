@@ -50,6 +50,10 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 	private publicKey?: CryptoKey
 	private privateKey?: CryptoKey
 
+	protected override _getDefaultFallbackKey(): TKeyProvider | IKeyPair | undefined {
+		return this.privateKey
+	}
+
 	override setDefaultKey(key: TKeyProvider | IKeyPair | Record<string, any>): void {
 		if (key === undefined || key === null) {
 			this.clearKeys()
