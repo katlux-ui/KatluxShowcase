@@ -1,6 +1,6 @@
 # [DEBT-053] Eliminate EncryptionProvider Duplication & Overengineering (Unified Envelope Pipeline & Option Forwarding)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
@@ -8,6 +8,7 @@
 - **Related Tasks**: BUG-097
 - **Assignee**: Unassigned
 - **Updated**: 2026-11-20
+- **Closed At**: 2026-11-20T23:27:04.251Z
 
 ---
 
@@ -48,11 +49,17 @@ Approved Design Gate (2026-11-21): Option A (Template-Method Pipeline in AEncryp
 
 ---
 
-## 5. Acceptance Criteria
+## 5. Notes
+
+Completed via subtasks TASK-118, TASK-119, TASK-120, and TASK-121. Verified all acceptance criteria against the codebase and ran full verification gates: `npm run ai:test` (396 test files, 2894 tests passed) and `npm run ai:check` (passed across all 8 monorepo targets with 0 errors).
+
+---
+
+## 6. Acceptance Criteria
 
 - [x] Discuss and align on the target `AEncryptionProvider` template-method / shared pipeline architecture with the user before writing implementation code.
-- [ ] Unify the envelope encryption/decryption lifecycle (metadata validation, AAD resolution & fallback policy, record/array field traversal, `onDecryptError` / `__decryptErrors` routing, and `JSON.parse` `SyntaxError` sanitization) inside `AEncryptionProvider` or shared pipeline helpers so the 5 providers only implement raw primitive key derivation and cipher seal/unseal hooks.
-- [ ] Eliminate the 8-file option-forwarding checklist (`IEncryptionContext`, `IProviderEncryptionOptions`, `ICWebCryptoOptions`, `ICWebCryptoAESCBCOptions`, `ICNodeCryptoOptions`, `encryptionFactory.ts`, `DataProvider/encryptionHelpers.ts`, `RequestProvider/requestIdentityHelpers.ts`) by unifying shared base options and extracting a single `pickEncryptionOptions` / context-forwarding helper.
-- [ ] Consolidate duplicated asymmetric keyring lookup (`_resolvePublicKeyAndKid`, `_resolvePrivateKeyForDecrypt`, keypair/function resolution) shared between `CRSAEncryptionProvider` and `CECDHEncryptionProvider`.
-- [ ] Consolidate duplicated PBKDF2/HKDF/`none` KDF guard (`_assertKdfAllowed`), LRU `_decryptSaltCache` management, and salt derivation budget acquisition across `CWebCryptoEncryptionProvider`, `CWebCryptoAESCBCProvider`, and `CNodeCryptoEncryptionProvider`.
-- [ ] Verify zero regressions across all encryption, data, and request provider test suites and `npm run ai:check`.
+- [x] Unify the envelope encryption/decryption lifecycle (metadata validation, AAD resolution & fallback policy, record/array field traversal, `onDecryptError` / `__decryptErrors` routing, and `JSON.parse` `SyntaxError` sanitization) inside `AEncryptionProvider` or shared pipeline helpers so the 5 providers only implement raw primitive key derivation and cipher seal/unseal hooks.
+- [x] Eliminate the 8-file option-forwarding checklist (`IEncryptionContext`, `IProviderEncryptionOptions`, `ICWebCryptoOptions`, `ICWebCryptoAESCBCOptions`, `ICNodeCryptoOptions`, `encryptionFactory.ts`, `DataProvider/encryptionHelpers.ts`, `RequestProvider/requestIdentityHelpers.ts`) by unifying shared base options and extracting a single `pickEncryptionOptions` / context-forwarding helper.
+- [x] Consolidate duplicated asymmetric keyring lookup (`_resolvePublicKeyAndKid`, `_resolvePrivateKeyForDecrypt`, keypair/function resolution) shared between `CRSAEncryptionProvider` and `CECDHEncryptionProvider`.
+- [x] Consolidate duplicated PBKDF2/HKDF/`none` KDF guard (`_assertKdfAllowed`), LRU `_decryptSaltCache` management, and salt derivation budget acquisition across `CWebCryptoEncryptionProvider`, `CWebCryptoAESCBCProvider`, and `CNodeCryptoEncryptionProvider`.
+- [x] Verify zero regressions across all encryption, data, and request provider test suites and `npm run ai:check`.
