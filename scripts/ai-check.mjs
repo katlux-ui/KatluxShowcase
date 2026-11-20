@@ -13,12 +13,13 @@
  *  - @katlux/showcase (vue-tsc -p apps/showcase/tsconfig.json)
  *
  * Usage:
- *   node scripts/ai-check.mjs              # Run full monorepo typecheck
+ *   node scripts/ai-check.mjs              # Run full monorepo typecheck + eslint
  *   node scripts/ai-check.mjs --quick      # Run root only
  *   node scripts/ai-check.mjs --toolkit    # Run @katlux/toolkit only
  *   node scripts/ai-check.mjs --providers  # Run @katlux/providers only
  *   node scripts/ai-check.mjs --mcp        # Run @katlux/mcp only
  *   node scripts/ai-check.mjs --showcase   # Run @katlux/showcase only
+ *   node scripts/ai-check.mjs --lint       # Run eslint only
  */
 
 import { spawn, execSync } from 'node:child_process'
@@ -87,10 +88,14 @@ async function main() {
   const isProvidersOnly = rawArgs.includes('--providers')
   const isMcpOnly = rawArgs.includes('--mcp')
   const isShowcaseOnly = rawArgs.includes('--showcase')
+  const isLintOnly = rawArgs.includes('--lint')
 
   const tasks = []
 
-  if (isToolkitOnly) {
+  if (isLintOnly) {
+    ensureNuxtPrepared('apps/showcase')
+    tasks.push({ name: 'eslint', cmd: 'eslint', args: ['.', '--quiet'] })
+  } else if (isToolkitOnly) {
     ensureNuxtPrepared('packages/katlux-toolkit')
     tasks.push({ name: '@katlux/toolkit', cmd: 'vue-tsc', args: ['--noEmit', '-p', 'packages/katlux-toolkit/tsconfig.json', '--pretty', 'false'] })
   } else if (isProvidersOnly) {
@@ -117,7 +122,8 @@ async function main() {
       { name: '@katlux/mcp-core', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-core/tsconfig.json', '--noEmit', '--pretty', 'false'] },
       { name: '@katlux/mcp-helper', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-helper/tsconfig.json', '--noEmit', '--pretty', 'false'] },
       { name: '@katlux/mcp-workflow', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-workflow/tsconfig.json', '--noEmit', '--pretty', 'false'] },
-      { name: '@katlux/showcase', cmd: 'vue-tsc', args: ['--noEmit', '-p', 'apps/showcase/tsconfig.json', '--pretty', 'false'] }
+      { name: '@katlux/showcase', cmd: 'vue-tsc', args: ['--noEmit', '-p', 'apps/showcase/tsconfig.json', '--pretty', 'false'] },
+      { name: 'eslint', cmd: 'eslint', args: ['.', '--quiet'] }
     )
   }
 

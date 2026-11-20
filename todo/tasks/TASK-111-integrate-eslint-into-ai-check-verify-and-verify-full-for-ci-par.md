@@ -1,12 +1,14 @@
 # [TASK-111] Integrate ESLint into ai:check, verify, and verify:full for CI Parity
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: scripts/ai-check.mjs, package.json
 - **Type**: `DEBT`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-20T16:20:44.630Z
+- **Updated**: 2026-11-20
+- **Closed At**: 2026-11-20T16:31:17.133Z
 
 ---
 
@@ -24,4 +26,4 @@ Add ESLint execution to `scripts/ai-check.mjs` and `package.json` (`verify` / `v
 
 ## 3. Acceptance Criteria
 
-- [ ] Integrate ESLint verification (`npm run lint`) into `scripts/ai-check.mjs` (or as a default phase in `npm run ai:check`) and `package.json` (`verify` / `verify:full`) so `ai:check` matches CI's lint + typecheck gates and `README.md`'s documented behavior.
+- [x] Integrate ESLint verification (`npm run lint`) into `scripts/ai-check.mjs` (or as a default phase in `npm run ai:check`) and `package.json` (`verify` / `verify:full`) so `ai:check` matches CI's lint + typecheck gates and `README.md`'s documented behavior.
