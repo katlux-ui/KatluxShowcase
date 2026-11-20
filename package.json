@@ -39,6 +39,7 @@
 		"ai:test:e2e": "node scripts/ai-e2e.mjs",
 		"ai:test:bdd": "node scripts/ai-bdd.mjs",
 		"ai:test:all": "npm run ai:test && npm run ai:test:e2e && npm run ai:test:bdd",
+		"todo:archive": "node scripts/archive-closed-tasks.mjs",
 		"audit:coverage": "node scripts/audit-test-coverage.mjs",
 		"ai:mcp:stats": "node packages/katlux-mcp-core/bin/katlux-mcp-core.mjs --stats",
 		"ai:tokens": "node packages/katlux-toolkit/bin/ai-tokens.mjs",
