@@ -19,6 +19,7 @@ import {
 	isAuthOrDecryptionError,
 	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
+	resolveAndClampPbkdf2Iterations,
 	attachSaltDerivationBudget,
 	runWithSaltDerivationSlot,
 	claimSaltDerivationSlotSync
@@ -316,12 +317,14 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		if (s) {
 			const saltBytes = CKeyManager.resolveSalt(s as any)
 			const saltKey = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength).toString('base64')
-			const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || DEFAULT_PBKDF2_ITERATIONS
-			const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
-			if (rawIter > maxAllowed) {
-				throw new Error(`[CNodeCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${rawIter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
-			}
-			const iterations = Math.min(Math.max(rawIter, 1000), maxAllowed)
+			const iterations = resolveAndClampPbkdf2Iterations({
+				iterationsOverride,
+				optionsIterations: options?.kdfIterations,
+				defaultIterations: this._kdfOptions?.iterations,
+				optionsMaxAllowed: options?.maxAllowedIterations,
+				providerMaxAllowed: this._maxAllowedIterations,
+				context: '[CNodeCryptoEncryptionProvider]'
+			})
 			const hash = (options?.kdfHash || this._kdfOptions?.hash || 'SHA-256').toLowerCase().replace('-', '')
 			compoundKey = `${currentKeyId}:${kdf}:${iterations}:${hash}:${saltKey}`
 
@@ -369,12 +372,14 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		if (kdf === 'pbkdf2') {
 			const saltBytes = CKeyManager.resolveSalt((saltOverride || options?.kdfSalt || this._kdfOptions?.salt) as any)
 			const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
-			const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || DEFAULT_PBKDF2_ITERATIONS
-			const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
-			if (rawIter > maxAllowed) {
-				throw new Error(`[CNodeCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${rawIter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
-			}
-			const iterations = Math.min(Math.max(rawIter, 1000), maxAllowed)
+			const iterations = resolveAndClampPbkdf2Iterations({
+				iterationsOverride,
+				optionsIterations: options?.kdfIterations,
+				defaultIterations: this._kdfOptions?.iterations,
+				optionsMaxAllowed: options?.maxAllowedIterations,
+				providerMaxAllowed: this._maxAllowedIterations,
+				context: '[CNodeCryptoEncryptionProvider]'
+			})
 			if (prep.compoundKey) claimSaltDerivationSlotSync(options, prep.compoundKey)
 			const hash = (options?.kdfHash || this._kdfOptions?.hash || 'SHA-256').toLowerCase().replace('-', '')
 			const key = crypto.pbkdf2Sync(passphrase, saltBuf, iterations, 32, hash)
@@ -431,12 +436,14 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			if (kdf === 'pbkdf2') {
 				const saltBytes = CKeyManager.resolveSalt((saltOverride || options?.kdfSalt || this._kdfOptions?.salt) as any)
 				const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
-				const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || DEFAULT_PBKDF2_ITERATIONS
-				const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
-				if (rawIter > maxAllowed) {
-					throw new Error(`[CNodeCryptoEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${rawIter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
-				}
-				const iterations = Math.min(Math.max(rawIter, 1000), maxAllowed)
+				const iterations = resolveAndClampPbkdf2Iterations({
+					iterationsOverride,
+					optionsIterations: options?.kdfIterations,
+					defaultIterations: this._kdfOptions?.iterations,
+					optionsMaxAllowed: options?.maxAllowedIterations,
+					providerMaxAllowed: this._maxAllowedIterations,
+					context: '[CNodeCryptoEncryptionProvider]'
+				})
 				const hash = (options?.kdfHash || this._kdfOptions?.hash || 'SHA-256').toLowerCase().replace('-', '')
 				const key = await new Promise<Buffer>((resolve, reject) => {
 					crypto.pbkdf2(passphrase, saltBuf, iterations, 32, hash, (err, derived) => (err ? reject(err) : resolve(derived)))

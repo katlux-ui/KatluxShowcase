@@ -332,6 +332,32 @@ export function assertMaxAllowedIterations(
 	}
 }
 
+/**
+ * Resolves the effective PBKDF2 iteration count from override, per-call options,
+ * provider defaults, and `DEFAULT_PBKDF2_ITERATIONS`, validates it against the
+ * configured `maxAllowedIterations` ceiling, and clamps it to `[1000, maxAllowed]`.
+ */
+export function resolveAndClampPbkdf2Iterations(params: {
+	iterationsOverride?: number
+	optionsIterations?: number
+	defaultIterations?: number
+	optionsMaxAllowed?: number
+	providerMaxAllowed?: number
+	context?: string
+}): number {
+	const rawIterations =
+		params.iterationsOverride ||
+		params.optionsIterations ||
+		params.defaultIterations ||
+		DEFAULT_PBKDF2_ITERATIONS
+	const maxAllowed =
+		params.optionsMaxAllowed ??
+		params.providerMaxAllowed ??
+		DEFAULT_MAX_ALLOWED_ITERATIONS
+	assertMaxAllowedIterations(rawIterations, maxAllowed, params.context)
+	return Math.min(Math.max(rawIterations, 1000), maxAllowed)
+}
+
 const SALT_BUDGET_SYM = Symbol('katluxSaltDerivationBudget')
 
 export interface ISaltDerivationBudget {

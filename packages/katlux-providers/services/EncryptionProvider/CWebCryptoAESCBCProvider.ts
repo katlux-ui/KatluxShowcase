@@ -16,6 +16,7 @@ import {
 	getSafeKeyIdentifier,
 	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
+	resolveAndClampPbkdf2Iterations,
 	resolveCachedSaltDerivation
 } from './cryptoUtils'
 
@@ -360,12 +361,14 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 				const saltBytes = CKeyManager.resolveSalt(s as any)
 				saltStr = CKeyManager.toBase64(saltBytes)
 				kdfType = 'PBKDF2'
-				const rawIter = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || DEFAULT_PBKDF2_ITERATIONS
-				const maxAllowed = options?.maxAllowedIterations ?? this._maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
-				if (rawIter > maxAllowed) {
-					throw new Error(`[CWebCryptoAESCBCProvider] ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${rawIter}) exceed maximum allowed ceiling of ${maxAllowed}.`)
-				}
-				const iterations = Math.min(Math.max(rawIter, 1000), maxAllowed)
+				const iterations = resolveAndClampPbkdf2Iterations({
+					iterationsOverride,
+					optionsIterations: options?.kdfIterations,
+					defaultIterations: this._kdfOptions?.iterations,
+					optionsMaxAllowed: options?.maxAllowedIterations,
+					providerMaxAllowed: this._maxAllowedIterations,
+					context: '[CWebCryptoAESCBCProvider]'
+				})
 				iterNum = iterations
 
 				const baseKey = await subtle.importKey(
