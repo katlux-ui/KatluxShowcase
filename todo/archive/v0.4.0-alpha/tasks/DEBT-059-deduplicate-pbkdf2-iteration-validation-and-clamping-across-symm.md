@@ -1,6 +1,6 @@
 # [DEBT-059] Deduplicate PBKDF2 iteration validation and clamping across symmetric providers
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
@@ -8,7 +8,8 @@
 - **Related Tasks**: DEBT-053
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-20T23:36:04.004Z
-- **Updated**: 2026-11-20
+- **Updated**: 2026-11-21
+- **Closed At**: 2026-11-21T00:07:43.781Z
 
 ---
 
@@ -33,6 +34,6 @@ Follow-up architectural polish identified during DEBT-053 review. Non-blocking m
 
 ## 4. Acceptance Criteria
 
-- [ ] Add a shared helper in cryptoUtils.ts (building on assertMaxAllowedIterations) to resolve, validate against maxAllowedIterations (preserving ERR_EXCESSIVE_KDF_ITERATIONS), and clamp PBKDF2 iterations to [1000, maxAllowed].
-- [ ] Replace the repeated inline rawIterations > maxAllowed and Math.min(Math.max(rawIter, 1000), maxAllowed) blocks in CWebCryptoEncryptionProvider.ts, CWebCryptoAESCBCProvider.ts, and CNodeCryptoEncryptionProvider.ts with the shared helper.
-- [ ] Verify PBKDF2 iteration ceiling and clamping unit tests, full npm run ai:test, and npm run ai:check pass cleanly.
+- [x] Add a shared helper in cryptoUtils.ts (building on assertMaxAllowedIterations) to resolve, validate against maxAllowedIterations (preserving ERR_EXCESSIVE_KDF_ITERATIONS), and clamp PBKDF2 iterations to [1000, maxAllowed].
+- [x] Replace the repeated inline rawIterations > maxAllowed and Math.min(Math.max(rawIter, 1000), maxAllowed) blocks in CWebCryptoEncryptionProvider.ts, CWebCryptoAESCBCProvider.ts, and CNodeCryptoEncryptionProvider.ts with the shared helper.
+- [x] Verify PBKDF2 iteration ceiling and clamping unit tests, full npm run ai:test, and npm run ai:check pass cleanly.

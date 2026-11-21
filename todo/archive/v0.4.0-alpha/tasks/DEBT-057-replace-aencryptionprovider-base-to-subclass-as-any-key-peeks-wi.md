@@ -1,6 +1,6 @@
 # [DEBT-057] Replace AEncryptionProvider base-to-subclass `as any` key peeks with typed protected hooks
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
@@ -8,7 +8,8 @@
 - **Related Tasks**: DEBT-053
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-20T23:35:49.002Z
-- **Updated**: 2026-11-20
+- **Updated**: 2026-11-21
+- **Closed At**: 2026-11-21T00:07:45.425Z
 
 ---
 
@@ -33,7 +34,7 @@ Follow-up architectural polish identified during DEBT-053 review. Non-blocking m
 
 ## 4. Acceptance Criteria
 
-- [ ] Add protected hook(s) on AEncryptionProvider (e.g., _getActiveDecryptionKey and/or _getDefaultFallbackKey) so base class metadata validation and key resolution never read subclass private/cached properties via (this as any).
-- [ ] Override the hook(s) cleanly in CRSAEncryptionProvider, CECDHEncryptionProvider, CWebCryptoEncryptionProvider, CWebCryptoAESCBCProvider (exposing _cachedEncKey when applicable), and CNodeCryptoEncryptionProvider.
-- [ ] Verify zero (this as any)._cachedKey, (this as any).privateKey, or (this as any).recipientPrivateKey references remain in AEncryptionProvider.ts.
-- [ ] Verify npm run ai:test and npm run ai:check pass cleanly.
+- [x] Add protected hook(s) on AEncryptionProvider (e.g., _getActiveDecryptionKey and/or _getDefaultFallbackKey) so base class metadata validation and key resolution never read subclass private/cached properties via (this as any).
+- [x] Override the hook(s) cleanly in CRSAEncryptionProvider, CECDHEncryptionProvider, CWebCryptoEncryptionProvider, CWebCryptoAESCBCProvider (exposing _cachedEncKey when applicable), and CNodeCryptoEncryptionProvider.
+- [x] Verify zero (this as any)._cachedKey, (this as any).privateKey, or (this as any).recipientPrivateKey references remain in AEncryptionProvider.ts.
+- [x] Verify npm run ai:test and npm run ai:check pass cleanly.
