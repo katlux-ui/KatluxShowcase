@@ -1,14 +1,23 @@
+import {
+	setCookie,
+	deleteCookie,
+	getCookie,
+	parseCookies,
+	getRequestProtocol
+} from 'h3'
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry, ICookieCacheOptions } from '../types'
 
 export type { ICookieCacheOptions }
 
-let h3Module: any = null
 async function getH3() {
-	if (!h3Module) {
-		h3Module = await import('h3')
+	return {
+		setCookie,
+		deleteCookie,
+		getCookie,
+		parseCookies,
+		getRequestProtocol
 	}
-	return h3Module
 }
 
 export class CCookieCache extends ACacheProvider {

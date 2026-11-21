@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CKeyManager } from './CKeyManager'
-import { getSubtleCrypto, getRandomValues } from './cryptoUtils'
+import { getSubtleCrypto, getRandomValues, getSafeKeyIdentifier } from './cryptoUtils'
 import { clearBlindIndexKeyCache, _bidxHmacKeyCache } from './keyManager/keySignatures'
 
 describe('CKeyManager — Core Key Ops, Wrapping & KDF', () => {
@@ -457,7 +457,7 @@ describe('CKeyManager — Core Key Ops, Wrapping & KDF', () => {
 		expect(resolved[0]).toBe(1)
 	})
 
-	it('TASK-082: deriveBlindIndexHmacKey defaults to 310,000 PBKDF2 iterations, supports custom kdfIterations, and isolates cache by iteration count', async () => {
+	it('TASK-082: deriveBlindIndexHmacKey defaults to 600,000 PBKDF2 iterations, supports custom kdfIterations, and isolates cache by iteration count', async () => {
 		clearBlindIndexKeyCache()
 		const subtle = getSubtleCrypto()
 		const deriveBitsSpy = vi.spyOn(subtle, 'deriveBits')
@@ -465,17 +465,19 @@ describe('CKeyManager — Core Key Ops, Wrapping & KDF', () => {
 		try {
 			const passphrase = 'task-082-blind-index-passphrase'
 
-			// 1. Default kdfIterations -> 310,000
+			// 1. Default kdfIterations -> 600,000
 			const keyDefault = await CKeyManager.deriveBlindIndexHmacKey(passphrase)
 			expect(deriveBitsSpy).toHaveBeenCalledTimes(1)
-			expect((deriveBitsSpy.mock.calls[0][0] as Pbkdf2Params).iterations).toBe(310_000)
-			expect(_bidxHmacKeyCache.has(`${passphrase}:310000`)).toBe(true)
+			expect((deriveBitsSpy.mock.calls[0][0] as Pbkdf2Params).iterations).toBe(600_000)
+			expect(_bidxHmacKeyCache.has(`${passphrase}:600000`)).toBe(false)
+			expect(_bidxHmacKeyCache.has(`${getSafeKeyIdentifier(passphrase)}:600000`)).toBe(true)
 
 			// 2. Custom kdfIterations (e.g. 100,000 for Cloudflare Workers) -> cache miss, distinct CryptoKey
 			const key100k = await CKeyManager.deriveBlindIndexHmacKey(passphrase, { kdfIterations: 100_000 })
 			expect(deriveBitsSpy).toHaveBeenCalledTimes(2)
 			expect((deriveBitsSpy.mock.calls[1][0] as Pbkdf2Params).iterations).toBe(100_000)
-			expect(_bidxHmacKeyCache.has(`${passphrase}:100000`)).toBe(true)
+			expect(_bidxHmacKeyCache.has(`${passphrase}:100000`)).toBe(false)
+			expect(_bidxHmacKeyCache.has(`${getSafeKeyIdentifier(passphrase)}:100000`)).toBe(true)
 			expect(key100k).not.toBe(keyDefault)
 
 			// 3. Re-calling with 100,000 hits cache without re-deriving
@@ -491,5 +493,52 @@ describe('CKeyManager — Core Key Ops, Wrapping & KDF', () => {
 			deriveBitsSpy.mockRestore()
 			clearBlindIndexKeyCache()
 		}
+	})
+
+	it('BUG-116: enforces maxAllowedIterations ceiling in deriveKey, deriveAuthAndEncryptionKeys, and deriveBlindIndexHmacKey', async () => {
+		clearBlindIndexKeyCache()
+		await expect(
+			CKeyManager.deriveKey('test-passphrase', { kdf: 'pbkdf2', iterations: 1_500_000 })
+		).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+
+		await expect(
+			CKeyManager.deriveKey('test-passphrase', { kdf: 'pbkdf2', iterations: 250_000, maxAllowedIterations: 200_000 })
+		).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+
+		await expect(
+			CKeyManager.deriveAuthAndEncryptionKeys('test-password', undefined, { iterations: 1_200_000 })
+		).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+
+		await expect(
+			CKeyManager.deriveAuthAndEncryptionKeys('test-password', undefined, { iterations: 250_000, maxAllowedIterations: 200_000 })
+		).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+
+		await expect(
+			CKeyManager.deriveBlindIndexHmacKey('test-bidx-pass', { kdfIterations: 1_100_000 })
+		).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+
+		await expect(
+			CKeyManager.deriveBlindIndexHmacKey('test-bidx-pass', { kdfIterations: 250_000, maxAllowedIterations: 200_000 })
+		).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+	})
+
+	it('BUG-118: generateSigningKeyPair and generateECDSAKeyPair default extractable to false and support explicit opt-in', async () => {
+		const defaultSigning = await CKeyManager.generateSigningKeyPair()
+		expect(defaultSigning.privateKey.extractable).toBe(false)
+		await expect(CKeyManager.exportPrivateKey(defaultSigning.privateKey)).rejects.toThrow()
+
+		const defaultEcdsa = await CKeyManager.generateECDSAKeyPair()
+		expect(defaultEcdsa.privateKey.extractable).toBe(false)
+		await expect(CKeyManager.exportPrivateKey(defaultEcdsa.privateKey)).rejects.toThrow()
+
+		const optInSigning = await CKeyManager.generateSigningKeyPair('P-256', true)
+		expect(optInSigning.privateKey.extractable).toBe(true)
+		const signingJwk = await CKeyManager.exportPrivateKey(optInSigning.privateKey)
+		expect(signingJwk.kty).toBe('EC')
+
+		const optInEcdsa = await CKeyManager.generateECDSAKeyPair('P-256', true)
+		expect(optInEcdsa.privateKey.extractable).toBe(true)
+		const ecdsaJwk = await CKeyManager.exportPrivateKey(optInEcdsa.privateKey)
+		expect(ecdsaJwk.kty).toBe('EC')
 	})
 })

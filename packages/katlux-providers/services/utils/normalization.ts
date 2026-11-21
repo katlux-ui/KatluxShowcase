@@ -24,6 +24,12 @@ export interface INormalizeOptions {
 	 * (e.g. Arabic/Persian Alef/Yeh unification, Hebrew Niqqud stripping, CJK fullwidth folding).
 	 */
 	normalizer?: (value: string) => string
+
+	/**
+	 * Optional stable identifier for a custom `normalizer` callback (e.g. 'arabic-alef-v1').
+	 * Captured by `computeBlindIndexSchemeId` so changes to custom normalizers are detectable.
+	 */
+	normalizerId?: string
 }
 
 const EXTENDED_LATIN_FOLD_MAP: Record<string, string> = {

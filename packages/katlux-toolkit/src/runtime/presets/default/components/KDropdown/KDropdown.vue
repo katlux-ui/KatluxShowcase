@@ -153,16 +153,14 @@ const contentStyle = computed(() => ({
 		overflow: hidden;
 		background-color: var(--panel-bg-default);
 		color: var(--font-color-primary);
-		:deep {
-			.KPanel--content {
-				padding: var(--component-gap);
-				background-color: var(--panel-bg-default);
-				color: var(--font-color-primary);
-				display: flex;
-				flex-direction: column;
-				min-height: 0;
-				flex: 1;
-			}
+		:deep(.KPanel--content) {
+			padding: var(--component-gap);
+			background-color: var(--panel-bg-default);
+			color: var(--font-color-primary);
+			display: flex;
+			flex-direction: column;
+			min-height: 0;
+			flex: 1;
 		}
 	}
 }

@@ -40,6 +40,9 @@ export function validateBlindIndexKeyring(keyring: IBlindIndexKeyring): void {
 	}
 
 	for (const [kid, entry] of entries) {
+		if (!kid || typeof kid !== 'string' || !kid.trim()) {
+			throw new Error('[CKeyManager] ERR_BIDX_KEYRING_INVALID: Keyring key identifier must be a non-empty string.')
+		}
 		if (!entry || typeof entry !== 'object') {
 			throw new Error(`[CKeyManager] ERR_BIDX_KEYRING_INVALID: Key entry "${kid}" must be an object.`)
 		}

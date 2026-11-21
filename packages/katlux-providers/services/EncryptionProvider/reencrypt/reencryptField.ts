@@ -2,8 +2,9 @@ import { CKeyManager } from '../CKeyManager'
 import { isEncrypted } from '../index'
 import { extractTrigrams } from '../CSearchIndex'
 import { textDecoder } from '../cryptoUtils'
+import { computeBlindIndexSchemeId } from '../keyManager/keySignatures'
 import type { INormalizeOptions } from '../../utils/normalization'
-import type { IEncryptedPayload, IReencryptBatchOptions } from '../types'
+import type { IBlindIndexOptions, IEncryptedPayload, IReencryptBatchOptions } from '../types'
 import {
 	decodeEnvelopeBytes,
 	resolveFieldAad
@@ -40,7 +41,8 @@ async function decryptWithOptionalAadFallback(
 	ivBytes: Uint8Array,
 	ciphertextBytes: Uint8Array,
 	aad: Uint8Array | undefined,
-	envelopeAadFlag: boolean | undefined
+	envelopeAadFlag: boolean | undefined,
+	allowUnboundAadFallback: boolean = false
 ): Promise<{ buffer: ArrayBuffer; usedAad: Uint8Array | undefined }> {
 	const decryptParams: AesGcmParams = {
 		name: 'AES-GCM',
@@ -54,7 +56,7 @@ async function decryptWithOptionalAadFallback(
 		const buffer = await subtle.decrypt(decryptParams, key, ciphertextBytes as BufferSource)
 		return { buffer, usedAad: aad }
 	} catch (primaryErr) {
-		if (envelopeAadFlag !== true && aad && aad.byteLength > 0) {
+		if (allowUnboundAadFallback && envelopeAadFlag !== true && aad && aad.byteLength > 0) {
 			const fallbackParams: AesGcmParams = {
 				name: 'AES-GCM',
 				iv: ivBytes as BufferSource
@@ -66,6 +68,144 @@ async function decryptWithOptionalAadFallback(
 	}
 }
 
+function resolveFieldBlindIndexMeta<TRow>(
+	row: TRow,
+	field: string,
+	options: IReencryptBatchOptions<TRow>
+) {
+	const blindKeyring = options.blindIndex?.keyring ?? options.blindIndexKeyring
+	const isBidxField = Boolean(options.blindIndex?.fields?.includes(field))
+	const trigramFields = options.trigramFields || options.blindIndex?.trigramFields || []
+	const isTrigramField = trigramFields.includes(field)
+
+	const normalizeOpts: INormalizeOptions = {
+		locale: options.blindIndex?.locale ?? options.normalizeOptions?.locale ?? options.locale,
+		asciiFold: options.blindIndex?.asciiFold ?? options.normalizeOptions?.asciiFold ?? options.asciiFold,
+		normalizer: options.blindIndex?.normalizer ?? options.normalizeOptions?.normalizer ?? options.normalizer,
+		normalizerId: options.blindIndex?.normalizerId ?? options.normalizeOptions?.normalizerId ?? options.normalizerId
+	}
+
+	const tokenVersion = options.blindIndex?.version ?? options.tokenVersion
+	const versionTag = options.blindIndex?.versionTag ?? options.versionTag
+	const useLegacyUnscoped = Boolean(options.blindIndex?.legacyUnscopedTokens ?? options.legacyUnscopedTokens)
+	const persistScheme = Boolean(
+		options.blindIndex?.persistScheme ??
+		options.persistTokenScheme ??
+		options.blindIndex?.schemeColumn ??
+		options.blindIndex?.schemeColumnMap
+	)
+
+	const bidxCol = options.blindIndex?.columnMap?.[field] ?? `${field}_bidx`
+	const bidxVersionCol = options.blindIndex?.versionColumn
+		?? options.blindIndex?.versionColumnMap?.[field]
+		?? `${bidxCol}_version`
+	const bidxSchemeCol = options.blindIndex?.schemeColumn
+		?? options.blindIndex?.schemeColumnMap?.[field]
+		?? `${bidxCol}_scheme`
+
+	const triCol = options.blindIndex?.columnMap?.[`${field}_trigrams`]
+		?? options.blindIndex?.columnMap?.[`${field}_tri`]
+		?? (row && typeof row === 'object' && `${field}_tri` in (row as any) ? `${field}_tri` : `${field}_trigrams`)
+	const triVersionCol = options.blindIndex?.versionColumn
+		?? options.blindIndex?.versionColumnMap?.[`${field}_trigrams`]
+		?? `${triCol}_version`
+	const triSchemeCol = options.blindIndex?.schemeColumn
+		?? options.blindIndex?.schemeColumnMap?.[`${field}_trigrams`]
+		?? `${triCol}_scheme`
+
+	const expectedSchemeId = computeBlindIndexSchemeId({
+		...normalizeOpts,
+		legacyUnscopedTokens: useLegacyUnscoped
+	})
+	const expectedTriSchemeId = computeBlindIndexSchemeId({
+		...normalizeOpts,
+		legacyUnscopedTokens: false
+	})
+
+	const expectedTagPrefix = versionTag
+		? `${typeof versionTag === 'string' ? versionTag : (tokenVersion !== undefined && tokenVersion !== '' ? String(tokenVersion) : 'v1')}:`
+		: undefined
+
+	return {
+		blindKeyring,
+		isBidxField,
+		isTrigramField,
+		normalizeOpts,
+		tokenVersion,
+		versionTag,
+		useLegacyUnscoped,
+		persistScheme,
+		bidxCol,
+		bidxVersionCol,
+		bidxSchemeCol,
+		triCol,
+		triVersionCol,
+		triSchemeCol,
+		expectedSchemeId,
+		expectedTriSchemeId,
+		expectedTagPrefix
+	}
+}
+
+/**
+ * Determines whether a row's persisted blind-index or trigram tokens for `field` are stale
+ * relative to `tokenVersion`, `versionTag`, `schemeId`, or `staleTokenVersions`.
+ */
+export function isFieldBlindIndexStale<TRow>(
+	row: TRow,
+	field: string,
+	options: IReencryptBatchOptions<TRow>
+): boolean {
+	if (options.reindexStaleTokens === false) return false
+	const meta = resolveFieldBlindIndexMeta(row, field, options)
+	if (!meta.blindKeyring || (!meta.isBidxField && !meta.isTrigramField)) return false
+
+	const rowObj = (row && typeof row === 'object') ? (row as Record<string, any>) : undefined
+
+	if (Array.isArray(options.staleTokenVersions)) {
+		const matchesStaleVersion = (persistedVal: any): boolean => {
+			const normPersisted = persistedVal === null ? undefined : persistedVal
+			return options.staleTokenVersions!.some(target => {
+				const normTarget = target === null ? undefined : target
+				if (normTarget === 'unversioned' && normPersisted === undefined) return true
+				return normPersisted === normTarget
+			})
+		}
+		if (meta.isBidxField && matchesStaleVersion(rowObj?.[meta.bidxVersionCol])) return true
+		if (meta.isTrigramField && matchesStaleVersion(rowObj?.[meta.triVersionCol])) return true
+		return false
+	}
+
+	const hasAutomaticTracking = Boolean(
+		meta.tokenVersion !== undefined ||
+		meta.versionTag !== undefined ||
+		meta.persistScheme ||
+		options.reindexStaleTokens === true
+	)
+	if (!hasAutomaticTracking) return false
+
+	if (meta.isBidxField) {
+		if (meta.tokenVersion !== undefined && rowObj?.[meta.bidxVersionCol] !== meta.tokenVersion) return true
+		if (meta.expectedTagPrefix && (typeof rowObj?.[meta.bidxCol] !== 'string' || !rowObj[meta.bidxCol].startsWith(meta.expectedTagPrefix))) return true
+		if (meta.persistScheme && rowObj?.[meta.bidxSchemeCol] !== meta.expectedSchemeId) return true
+		if (options.reindexStaleTokens === true && (rowObj?.[meta.bidxCol] === undefined || rowObj?.[meta.bidxCol] === null || rowObj?.[meta.bidxCol] === '')) return true
+	}
+
+	if (meta.isTrigramField) {
+		if (meta.tokenVersion !== undefined && rowObj?.[meta.triVersionCol] !== meta.tokenVersion) return true
+		if (meta.expectedTagPrefix) {
+			const triVal = rowObj?.[meta.triCol]
+			if (!Array.isArray(triVal) || (triVal.length > 0 && (typeof triVal[0] !== 'string' || !triVal[0].startsWith(meta.expectedTagPrefix)))) {
+				return true
+			}
+		}
+		if (meta.persistScheme && rowObj?.[meta.triSchemeCol] !== meta.expectedTriSchemeId) return true
+		if (options.reindexStaleTokens === true && (!Array.isArray(rowObj?.[meta.triCol]) || rowObj[meta.triCol].length === 0)) return true
+	}
+
+	return false
+}
+
 async function updateFieldBlindIndexes<TRow>(
 	row: TRow,
 	field: string,
@@ -74,12 +214,8 @@ async function updateFieldBlindIndexes<TRow>(
 	patch: Record<string, any>,
 	updatedFields: string[]
 ): Promise<void> {
-	const blindKeyring = options.blindIndex?.keyring ?? options.blindIndexKeyring
-	const isBidxField = Boolean(options.blindIndex?.fields?.includes(field))
-	const trigramFields = options.trigramFields || options.blindIndex?.trigramFields || []
-	const isTrigramField = trigramFields.includes(field)
-
-	if (!blindKeyring || (!isBidxField && !isTrigramField)) return
+	const meta = resolveFieldBlindIndexMeta(row, field, options)
+	if (!meta.blindKeyring || (!meta.isBidxField && !meta.isTrigramField)) return
 
 	const jsonStr = textDecoder.decode(decryptedBuffer)
 	let plainVal: any
@@ -89,60 +225,53 @@ async function updateFieldBlindIndexes<TRow>(
 		plainVal = jsonStr
 	}
 
-	const normalizeOpts: INormalizeOptions = {
-		locale: options.blindIndex?.locale ?? options.normalizeOptions?.locale ?? options.locale,
-		asciiFold: options.blindIndex?.asciiFold ?? options.normalizeOptions?.asciiFold ?? options.asciiFold,
-		normalizer: options.blindIndex?.normalizer ?? options.normalizeOptions?.normalizer ?? options.normalizer
+	const pushUpdated = (col: string) => {
+		if (!updatedFields.includes(col)) updatedFields.push(col)
 	}
 
-	const tokenVersion = options.blindIndex?.version ?? options.tokenVersion
-	const versionTag = options.blindIndex?.versionTag ?? options.versionTag
-
-	if (isBidxField) {
-		const bidxOpts = {
-			...normalizeOpts,
-			...(options.blindIndex?.domainSeparation ? { field, type: 'eq' as const } : {}),
-			...(tokenVersion !== undefined ? { version: tokenVersion } : {}),
-			...(versionTag !== undefined ? { versionTag } : {})
+	if (meta.isBidxField) {
+		const bidxOpts: IBlindIndexOptions = {
+			...meta.normalizeOpts,
+			...(meta.useLegacyUnscoped ? {} : { field, type: 'eq' as const }),
+			...(meta.tokenVersion !== undefined ? { version: meta.tokenVersion } : {}),
+			...(meta.versionTag !== undefined ? { versionTag: meta.versionTag } : {})
 		}
-		const writeToken = await CKeyManager.computeWriteBlindIndex(plainVal, blindKeyring, bidxOpts)
-		const bidxCol = options.blindIndex?.columnMap?.[field] ?? `${field}_bidx`
-		patch[bidxCol] = writeToken
-		updatedFields.push(bidxCol)
+		const writeToken = await CKeyManager.computeWriteBlindIndex(plainVal, meta.blindKeyring, bidxOpts)
+		patch[meta.bidxCol] = writeToken
+		pushUpdated(meta.bidxCol)
 
-		if (tokenVersion !== undefined) {
-			const versionCol = options.blindIndex?.versionColumn
-				?? options.blindIndex?.versionColumnMap?.[field]
-				?? `${bidxCol}_version`
-			patch[versionCol] = tokenVersion
-			updatedFields.push(versionCol)
+		if (meta.tokenVersion !== undefined) {
+			patch[meta.bidxVersionCol] = meta.tokenVersion
+			pushUpdated(meta.bidxVersionCol)
+		}
+		if (meta.persistScheme) {
+			patch[meta.bidxSchemeCol] = meta.expectedSchemeId
+			pushUpdated(meta.bidxSchemeCol)
 		}
 	}
 
-	if (isTrigramField) {
-		const trigrams = extractTrigrams(plainVal, normalizeOpts)
-		const triOpts = {
-			...normalizeOpts,
+	if (meta.isTrigramField) {
+		const trigrams = extractTrigrams(plainVal, meta.normalizeOpts)
+		const triOpts: IBlindIndexOptions = {
+			...meta.normalizeOpts,
 			field,
 			type: 'tri' as const,
-			...(tokenVersion !== undefined ? { version: tokenVersion } : {}),
-			...(versionTag !== undefined ? { versionTag } : {})
+			...(meta.tokenVersion !== undefined ? { version: meta.tokenVersion } : {}),
+			...(meta.versionTag !== undefined ? { versionTag: meta.versionTag } : {})
 		}
 		const triTokens = await Promise.all(
-			trigrams.map(tri => CKeyManager.computeWriteBlindIndex(tri, blindKeyring, triOpts))
+			trigrams.map(tri => CKeyManager.computeWriteBlindIndex(tri, meta.blindKeyring!, triOpts))
 		)
-		const triCol = options.blindIndex?.columnMap?.[`${field}_trigrams`]
-			?? options.blindIndex?.columnMap?.[`${field}_tri`]
-			?? (row && typeof row === 'object' && `${field}_tri` in (row as any) ? `${field}_tri` : `${field}_trigrams`)
-		patch[triCol] = triTokens
-		updatedFields.push(triCol)
+		patch[meta.triCol] = triTokens
+		pushUpdated(meta.triCol)
 
-		if (tokenVersion !== undefined) {
-			const versionCol = options.blindIndex?.versionColumn
-				?? options.blindIndex?.versionColumnMap?.[`${field}_trigrams`]
-				?? `${triCol}_version`
-			patch[versionCol] = tokenVersion
-			updatedFields.push(versionCol)
+		if (meta.tokenVersion !== undefined) {
+			patch[meta.triVersionCol] = meta.tokenVersion
+			pushUpdated(meta.triVersionCol)
+		}
+		if (meta.persistScheme) {
+			patch[meta.triSchemeCol] = meta.expectedTriSchemeId
+			pushUpdated(meta.triSchemeCol)
 		}
 	}
 }
@@ -183,20 +312,23 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		return
 	}
 
+	const allowUnboundAadFallback = !options.strict && Boolean(options.allowUnboundAadFallback)
 	let decryptedBuffer: ArrayBuffer | undefined
 	let aad: Uint8Array | undefined
 	let ivBytes!: Uint8Array
 	let ciphertextBytes!: Uint8Array
 
-	// Check if already on targetKid (idempotency)
+	// Check if already on targetKid (idempotency & optional stale blind-index re-indexing)
 	if (envelope.kid === options.targetKid && !options.force) {
-		if (!options.strict) {
+		const reindexStale = isFieldBlindIndexStale(row, field, options)
+		const verifyTargetKid = options.verifyTargetKid !== false
+
+		if (!verifyTargetKid && !options.strict && !reindexStale) {
 			skippedFields.push(field)
 			return
 		}
 
-		// In strict mode, verify envelope integrity with targetKey
-		// to prevent forged or corrupted targetKid records from bypassing validation.
+		// Verify envelope integrity / decrypt for stale blind-index re-indexing
 		try {
 			;({ ivBytes, ciphertextBytes } = decodeEnvelopeBytes(envelope))
 			aad = resolveFieldAad(row, field, envelope, rowId, getRowId, options)
@@ -209,38 +341,65 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 			throw decodeErr
 		}
 
-		let verified = false
-		try {
-			const { buffer: verifiedBuffer } = await decryptWithOptionalAadFallback(
-				subtle, targetKey, ivBytes, ciphertextBytes, aad, envelope.aad
-			)
-			new Uint8Array(verifiedBuffer).fill(0)
-			verified = true
-		} catch {
-			verified = false
+		let verifyKey = targetKey
+		if (envelope.salt) {
+			try {
+				verifyKey = await getKey(options.targetKid, envelope)
+			} catch (err: any) {
+				ivBytes.fill(0)
+				ciphertextBytes.fill(0)
+				if (handleFieldError(err, field)) return
+				throw err
+			}
 		}
 
-		if (verified) {
-			ivBytes.fill(0)
-			ciphertextBytes.fill(0)
-			skippedFields.push(field)
+		let verifiedBuffer: ArrayBuffer | null = null
+		try {
+			const res = await decryptWithOptionalAadFallback(
+				subtle, verifyKey, ivBytes, ciphertextBytes, aad, envelope.aad, allowUnboundAadFallback
+			)
+			verifiedBuffer = res.buffer
+		} catch {
+			verifiedBuffer = null
+		}
+
+		if (verifiedBuffer) {
+			try {
+				if (reindexStale) {
+					await updateFieldBlindIndexes(row, field, verifiedBuffer, options, patch, updatedFields)
+					if (!updatedFields.includes(field)) {
+						skippedFields.push(field)
+					}
+				} else {
+					skippedFields.push(field)
+				}
+			} catch (err: any) {
+				if (handleFieldError(err, field)) return
+				throw err
+			} finally {
+				new Uint8Array(verifiedBuffer).fill(0)
+				ivBytes.fill(0)
+				ciphertextBytes.fill(0)
+			}
 			return
 		}
 
-		// Target verification failed: check if another key in keyring can decrypt this record (forged targetKid)
+		// Target verification failed: only attempt keyring recovery when explicitly requested
 		let recoveredBuffer: ArrayBuffer | null = null
-		for (const otherKid of Object.keys(options.keyring)) {
-			if (otherKid === options.targetKid) continue
-			try {
-				const otherKey = await getKey(otherKid, envelope)
-				const res = await decryptWithOptionalAadFallback(
-					subtle, otherKey, ivBytes, ciphertextBytes, aad, envelope.aad
-				)
-				recoveredBuffer = res.buffer
-				aad = res.usedAad
-				break
-			} catch {
-				// continue trying remaining keyring entries
+		if (options.recoverForgedTargetKid === true) {
+			for (const otherKid of Object.keys(options.keyring)) {
+				if (otherKid === options.targetKid) continue
+				try {
+					const otherKey = await getKey(otherKid, envelope)
+					const res = await decryptWithOptionalAadFallback(
+						subtle, otherKey, ivBytes, ciphertextBytes, aad, envelope.aad, allowUnboundAadFallback
+					)
+					recoveredBuffer = res.buffer
+					aad = res.usedAad
+					break
+				} catch {
+					// continue trying remaining keyring entries
+				}
 			}
 		}
 
@@ -282,7 +441,7 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 
 		try {
 			const res = await decryptWithOptionalAadFallback(
-				subtle, sourceKey, ivBytes, ciphertextBytes, aad, envelope.aad
+				subtle, sourceKey, ivBytes, ciphertextBytes, aad, envelope.aad, allowUnboundAadFallback
 			)
 			decryptedBuffer = res.buffer
 			aad = res.usedAad

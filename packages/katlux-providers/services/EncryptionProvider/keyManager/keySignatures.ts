@@ -6,9 +6,53 @@ import type {
 	IBlindIndexOptions,
 	TKeyProvider
 } from '../types'
-import { getSubtleCrypto, textEncoder, canonicalizeJson } from '../cryptoUtils'
+import {
+	getSubtleCrypto,
+	textEncoder,
+	canonicalizeJson,
+	getSafeKeyIdentifier,
+	getLruCacheEntry,
+	setLruCacheEntry,
+	DEFAULT_PBKDF2_ITERATIONS,
+	DEFAULT_MAX_ALLOWED_ITERATIONS,
+	assertMaxAllowedIterations
+} from '../cryptoUtils'
 import { fromBase64, toBase64 } from './encodingUtils'
-import { normalizeFilterValue } from '../../utils/normalization'
+import { normalizeFilterValue, type INormalizeOptions } from '../../utils/normalization'
+
+/** Current blind-index HMAC framing protocol identifier (length-prefixed framing). */
+export const BLIND_INDEX_FRAMING_VERSION = 'lp1'
+
+/**
+ * Parameters that determine blind-index token compatibility across writers and queries.
+ */
+export interface IBlindIndexSchemeOptions extends INormalizeOptions {
+	/** Whether tokens omit field+type domain separation (default: false -> 'field-type') */
+	legacyUnscopedTokens?: boolean
+	/** Framing protocol version (default: 'lp1') */
+	framing?: 'lp1' | 'legacy-unframed'
+	/** Whether `kid` is explicitly framed into HMAC input (default: false) */
+	includeKidInHmac?: boolean
+	/** Optional explicit `kid` if passed to `computeBlindIndex` */
+	kid?: string
+}
+
+/**
+ * Computes a canonical, deterministic scheme identifier covering HMAC framing, domain scope,
+ * and normalization configuration (`locale`, `asciiFold`, `normalizerId`).
+ * Persisting this identifier alongside blind-index columns makes normalization or scope drift detectable.
+ */
+export function computeBlindIndexSchemeId(options?: IBlindIndexSchemeOptions): string {
+	const framing = options?.framing ?? BLIND_INDEX_FRAMING_VERSION
+	const scope = options?.legacyUnscopedTokens ? 'unscoped' : 'field-type'
+	const kidScope = (options?.includeKidInHmac || (options?.kid !== undefined && options.kid !== '')) ? '+kid' : ''
+	const locale = options?.locale ? encodeURIComponent(options.locale) : 'default'
+	const asciiFold = options?.asciiFold ? '1' : '0'
+	const norm = options?.normalizerId
+		? encodeURIComponent(options.normalizerId)
+		: (typeof options?.normalizer === 'function' ? 'custom' : 'none')
+	return `${framing}|scope=${scope}${kidScope}|locale=${locale}|asciiFold=${asciiFold}|norm=${norm}`
+}
 
 export const _bidxHmacKeyCache = new Map<string, CryptoKey>()
 
@@ -24,7 +68,7 @@ export function clearBlindIndexKeyCache(): void {
  */
 export async function generateSigningKeyPair(
 	curve: 'P-256' | 'P-384' | 'P-521' = 'P-256',
-	extractable: boolean = true
+	extractable: boolean = false
 ): Promise<IKeyPair> {
 	const subtle = getSubtleCrypto()
 	const pair = (await subtle.generateKey(
@@ -47,7 +91,7 @@ export async function generateSigningKeyPair(
  */
 export async function generateECDSAKeyPair(
 	curve: 'P-256' | 'P-384' | 'P-521' = 'P-256',
-	extractable: boolean = true
+	extractable: boolean = false
 ): Promise<IKeyPair> {
 	return generateSigningKeyPair(curve, extractable)
 }
@@ -195,14 +239,14 @@ export async function verify(
  * Security Guarantees:
  * 1. Dedicated Key Requirement: Throws ERR_BIDX_MISSING_HMAC_KEY if keyMaterial is missing/undefined.
  * 2. Domain Separation: If a string passphrase is provided, it is NEVER imported directly as raw HMAC key material.
- *    Instead, it is stretched via PBKDF2 (default 310,000 iterations; lower to e.g. 100,000 on edge runtimes like
+ *    Instead, it is stretched via PBKDF2 (default 600,000 iterations; lower to e.g. 100,000 on edge runtimes like
  *    Cloudflare Workers) and expanded with HKDF using an independent salt ('katlux-blind-index-salt-v1') and explicit
  *    domain separation info ('katlux-blind-index'). This prevents GPU dictionary attacks against the AES data key.
  * 3. Type Enforcement: If a CryptoKey is passed, enforces algorithm.name === 'HMAC'.
  */
 export async function deriveBlindIndexHmacKey(
 	keyMaterial: TKeyProvider | CryptoKey | undefined,
-	options?: { kdfIterations?: number }
+	options?: { kdfIterations?: number; maxAllowedIterations?: number }
 ): Promise<CryptoKey> {
 	if (!keyMaterial) {
 		throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind indexing requires a dedicated HMAC key.')
@@ -231,14 +275,16 @@ export async function deriveBlindIndexHmacKey(
 			throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind index HMAC key passphrase cannot be empty.')
 		}
 
-		const targetIterations = options?.kdfIterations ?? 310_000
-		const cacheKey = `${resolvedKey}:${targetIterations}`
-		const cachedKey = _bidxHmacKeyCache.get(cacheKey)
+		const targetIterations = options?.kdfIterations || DEFAULT_PBKDF2_ITERATIONS
+		const maxAllowed = options?.maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
+		assertMaxAllowedIterations(targetIterations, maxAllowed, '[CKeyManager]')
+		const cacheKey = `${getSafeKeyIdentifier(resolvedKey)}:${targetIterations}`
+		const cachedKey = getLruCacheEntry(_bidxHmacKeyCache, cacheKey)
 		if (cachedKey) {
 			return cachedKey
 		}
 
-		// Stage 1: PBKDF2 stretching (310,000 iterations per OWASP recommendation; capped at 100,000 on Cloudflare Workers)
+		// Stage 1: PBKDF2 stretching (600,000 iterations per OWASP recommendation; configurable for edge runtimes)
 		const baseKey = await subtle.importKey(
 			'raw',
 			textEncoder.encode(resolvedKey) as BufferSource,
@@ -284,7 +330,7 @@ export async function deriveBlindIndexHmacKey(
 		// Immediate zeroization of intermediate masterBits
 		new Uint8Array(masterBits).fill(0)
 
-		_bidxHmacKeyCache.set(cacheKey, derivedHmacKey)
+		setLruCacheEntry(_bidxHmacKeyCache, cacheKey, derivedHmacKey)
 		return derivedHmacKey
 	}
 
@@ -312,10 +358,14 @@ export async function deriveBlindIndexHmacKey(
  * Enforces cryptographic domain separation and unambiguous length-prefixed framing:
  * `token = HMAC("${bytes(kid)}:${kid}|${bytes(field)}:${field}|${bytes(type)}:${type}|${bytes(val)}:${normalizedValue}", key)`
  *
+ * Convention on `kid`: `IBlindIndexKeyring` writers (`computeWriteBlindIndex`, `reencryptField`, `CSearchIndex`)
+ * and `rewriteEncryptedFilters` intentionally omit `kid` from HMAC input because each `kid` in a keyring already
+ * maps to a distinct HMAC key. Pass `options.kid` explicitly only if multiple logical key IDs share one raw HMAC key.
+ *
  * @param value - The input string, number, or object to compute the blind index for.
  * @param hmacKey - CryptoKey configured for HMAC signing.
- * @param options - Normalization options and optional domain separation context ({ field?: string; type?: 'eq' | 'tri'; kid?: string }).
- * @returns Lowercase hexadecimal HMAC-SHA256 blind index hash.
+ * @param options - Normalization options and optional domain separation context ({ field?: string; type?: 'eq' | 'tri'; kid?: string; version?: string | number; versionTag?: string | boolean }).
+ * @returns Lowercase hexadecimal HMAC-SHA256 blind index hash (or `${tag}:${hex}` when `versionTag` is enabled).
  */
 export async function computeBlindIndex(
 	value: any,
@@ -340,7 +390,9 @@ export async function computeBlindIndex(
 	const rawHex = Array.from(new Uint8Array(signature)).map(b => b.toString(16).padStart(2, '0')).join('')
 
 	if (options?.versionTag) {
-		const tag = typeof options.versionTag === 'string' ? options.versionTag : (options.version ? String(options.version) : 'v1')
+		const tag = typeof options.versionTag === 'string'
+			? options.versionTag
+			: (options.version !== undefined && options.version !== '' ? String(options.version) : 'v1')
 		return `${tag}:${rawHex}`
 	}
 

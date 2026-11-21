@@ -73,7 +73,7 @@ describe('BUG-030: Blind Index Dedicated HMAC Key & Domain Separation', () => {
 				{
 					name: 'PBKDF2',
 					salt: textEncoder.encode('katlux-blind-index-salt-v1'),
-					iterations: 310_000,
+					iterations: 600_000,
 					hash: 'SHA-256'
 				},
 				baseKey,

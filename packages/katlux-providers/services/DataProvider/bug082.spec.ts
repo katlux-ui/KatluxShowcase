@@ -38,8 +38,7 @@ async function computeTrigramSet(
 		const tok = await CKeyManager.computeBlindIndex(tri, hmacKey, {
 			...normOpts,
 			field,
-			type: 'tri',
-			kid: 'default'
+			type: 'tri'
 		})
 		if (tok) tokens.add(tok)
 	}

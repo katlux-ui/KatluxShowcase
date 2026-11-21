@@ -153,6 +153,46 @@ export function getKeyIdentifier(keyProvider?: any, defaultKey?: any): string {
 	return getSafeKeyIdentifier(target)
 }
 
+export const DEFAULT_KEY_CACHE_MAX_SIZE = 100
+
+/**
+ * Retrieves an entry from an LRU Map cache and refreshes its recency position.
+ */
+export function getLruCacheEntry<K, V>(cache: Map<K, V>, key: K): V | undefined {
+	const value = cache.get(key)
+	if (value !== undefined) {
+		cache.delete(key)
+		cache.set(key, value)
+	}
+	return value
+}
+
+/**
+ * Inserts or updates an entry in a bounded LRU Map cache, evicting the least-recently-used
+ * entry if the cache has reached `maxSize`.
+ */
+export function setLruCacheEntry<K, V>(
+	cache: Map<K, V>,
+	key: K,
+	value: V,
+	maxSize: number = DEFAULT_KEY_CACHE_MAX_SIZE,
+	onEvict?: (evictedKey: K, evictedValue: V) => void
+): void {
+	if (cache.has(key)) {
+		cache.delete(key)
+	} else if (cache.size >= maxSize) {
+		const oldestKey = cache.keys().next().value
+		if (oldestKey !== undefined) {
+			const oldestValue = cache.get(oldestKey)
+			cache.delete(oldestKey)
+			if (oldestValue !== undefined && onEvict) {
+				onEvict(oldestKey, oldestValue)
+			}
+		}
+	}
+	cache.set(key, value)
+}
+
 /**
  * Detects whether an error thrown during ciphertext decryption is an authentication failure
  * (e.g. tag mismatch, invalid AAD, corrupted ciphertext) across Web Crypto and Node.js runtimes.
@@ -270,8 +310,53 @@ export function canonicalizeJson(value: any, seen: Set<any> = new Set()): string
 	return JSON.stringify(value)
 }
 
+export const DEFAULT_PBKDF2_ITERATIONS = 600_000
 export const DEFAULT_MAX_ALLOWED_ITERATIONS = 1_000_000
 export const DEFAULT_MAX_SALT_DERIVATIONS = 5
+
+/**
+ * Validates that a requested PBKDF2 iteration count does not exceed the configured ceiling.
+ * Throws an Error with `code = 'ERR_EXCESSIVE_KDF_ITERATIONS'` when `iterations > maxAllowed`.
+ */
+export function assertMaxAllowedIterations(
+	iterations: number,
+	maxAllowed: number = DEFAULT_MAX_ALLOWED_ITERATIONS,
+	context: string = '[CKeyManager]'
+): void {
+	if (iterations > maxAllowed) {
+		const err = new Error(
+			`${context} ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${iterations}) exceed maximum allowed ceiling of ${maxAllowed}.`
+		)
+		;(err as any).code = 'ERR_EXCESSIVE_KDF_ITERATIONS'
+		throw err
+	}
+}
+
+/**
+ * Resolves the effective PBKDF2 iteration count from override, per-call options,
+ * provider defaults, and `DEFAULT_PBKDF2_ITERATIONS`, validates it against the
+ * configured `maxAllowedIterations` ceiling, and clamps it to `[1000, maxAllowed]`.
+ */
+export function resolveAndClampPbkdf2Iterations(params: {
+	iterationsOverride?: number
+	optionsIterations?: number
+	defaultIterations?: number
+	optionsMaxAllowed?: number
+	providerMaxAllowed?: number
+	context?: string
+}): number {
+	const rawIterations =
+		params.iterationsOverride ||
+		params.optionsIterations ||
+		params.defaultIterations ||
+		DEFAULT_PBKDF2_ITERATIONS
+	const maxAllowed =
+		params.optionsMaxAllowed ??
+		params.providerMaxAllowed ??
+		DEFAULT_MAX_ALLOWED_ITERATIONS
+	assertMaxAllowedIterations(rawIterations, maxAllowed, params.context)
+	return Math.min(Math.max(rawIterations, 1000), maxAllowed)
+}
 
 const SALT_BUDGET_SYM = Symbol('katluxSaltDerivationBudget')
 
@@ -299,6 +384,75 @@ export function escapeAadComponent(value: string): string {
 			default: return ch
 		}
 	})
+}
+
+/**
+ * Extracts a record's primary key using standard Katlux primary key fallbacks
+ * (`id`, `_id`, `uuid`, `key`), ignoring `null` and `undefined`.
+ */
+export function extractDefaultRowId(row: any): any {
+	if (row && typeof row === 'object') {
+		if (row.id !== undefined && row.id !== null) return row.id
+		if (row._id !== undefined && row._id !== null) return row._id
+		if (row.uuid !== undefined && row.uuid !== null) return row.uuid
+		if (row.key !== undefined && row.key !== null) return row.key
+	}
+	return undefined
+}
+
+/**
+ * Type-tags and delimiter-escapes an `aadFields` value so distinct JS types
+ * (`null` vs `'null'`, `undefined` vs `''`, `7` vs `'7'`, objects) never collide.
+ */
+export function serializeAadFieldValue(val: any): string {
+	if (val === undefined) return 'u:'
+	if (val === null) return 'null:'
+	if (typeof val === 'string') return `s:${escapeAadComponent(val)}`
+	if (typeof val === 'number') return `n:${escapeAadComponent(Object.is(val, -0) ? '-0' : String(val))}`
+	if (typeof val === 'boolean') return `b:${val ? 'true' : 'false'}`
+	if (typeof val === 'bigint') return `bi:${escapeAadComponent(val.toString())}`
+	if (typeof val === 'object') return `o:${escapeAadComponent(canonicalizeJson(val))}`
+	return `x:${escapeAadComponent(String(val))}`
+}
+
+/**
+ * Builds the canonical framed AAD string shared by field encryption and batch re-encryption.
+ */
+export function buildCanonicalFieldAad(params: {
+	data: any
+	field: string
+	baseAad?: string
+	explicitAad?: string
+	aadFields?: string[]
+	recordId?: string | number
+	getRowId?: (row: any) => string | number | undefined
+	reqPart?: string
+}): string {
+	const escapedBase = params.baseAad ? escapeAadComponent(params.baseAad) : ''
+	const escapedOpt = params.explicitAad ? `|opt:${escapeAadComponent(params.explicitAad)}` : ''
+
+	let rawRecId: any
+	if (params.recordId !== undefined && params.recordId !== null && params.recordId !== '') {
+		rawRecId = params.recordId
+	} else if (params.getRowId) {
+		rawRecId = params.getRowId(params.data)
+	} else {
+		rawRecId = extractDefaultRowId(params.data)
+	}
+	const recId = rawRecId !== undefined && rawRecId !== null && rawRecId !== '' ? String(rawRecId) : ''
+	const recordPart = recId ? `|record:${escapeAadComponent(recId)}` : ''
+
+	let contextPart = ''
+	if (params.aadFields && params.aadFields.length > 0 && params.data && typeof params.data === 'object') {
+		const sortedFields = [...params.aadFields].sort()
+		const parts: string[] = []
+		for (const f of sortedFields) {
+			parts.push(`${escapeAadComponent(f)}=${serializeAadFieldValue(params.data[f])}`)
+		}
+		contextPart = `|ctx:${parts.join(',')}`
+	}
+
+	return `aad:${escapedBase}${escapedOpt}${recordPart}${contextPart}|field:${escapeAadComponent(params.field)}${params.reqPart || ''}`
 }
 
 /**
@@ -392,5 +546,56 @@ export async function acquireSaltDerivationSlot<R>(
 	const next = prev.catch(() => undefined).then(run)
 	budget.queue = next.then(() => undefined, () => undefined)
 	return next
+}
+
+/**
+ * Runs an async key derivation task inside `acquireSaltDerivationSlot` when `useSlotBudget` is true,
+ * or directly when no PBKDF2 salt-budget slot is needed.
+ */
+export function runWithSaltDerivationSlot<R>(
+	useSlotBudget: boolean,
+	options: Record<string, any> | undefined,
+	saltKey: string,
+	task: () => Promise<R>
+): Promise<R> {
+	return useSlotBudget
+		? acquireSaltDerivationSlot(options, saltKey, task)
+		: task()
+}
+
+/**
+ * Resolves a salt-scoped key derivation from an LRU Promise cache (bounded to `maxSize`, default 100),
+ * wrapping new PBKDF2 derivations in `acquireSaltDerivationSlot` and evicting failed promises.
+ */
+export async function resolveCachedSaltDerivation<T>(params: {
+	cache: Map<string, Promise<T>>
+	compoundKey: string
+	deriveTask: () => Promise<T>
+	useSlotBudget: boolean
+	options?: Record<string, any>
+	onCacheHit?: () => void
+	maxSize?: number
+}): Promise<T> {
+	const {
+		cache,
+		compoundKey,
+		deriveTask,
+		useSlotBudget,
+		options,
+		onCacheHit,
+		maxSize = DEFAULT_KEY_CACHE_MAX_SIZE
+	} = params
+	let cached = getLruCacheEntry(cache, compoundKey)
+	if (!cached) {
+		const derivedPromise = runWithSaltDerivationSlot(useSlotBudget, options, compoundKey, deriveTask)
+		cached = derivedPromise.catch(err => {
+			cache.delete(compoundKey)
+			throw err
+		})
+		setLruCacheEntry(cache, compoundKey, cached, maxSize)
+	} else {
+		onCacheHit?.()
+	}
+	return await cached
 }
 

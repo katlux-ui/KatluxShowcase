@@ -47,7 +47,7 @@ Then('the data is retrieved directly from {string} without a network request', a
   await expect(container).toContainText(new RegExp(storage, 'i'))
 })
 
-Then('response time is near-instantaneous \\(< 5ms)', async ({ page }) => {
+Then('response time is near-instantaneous \\(< 5ms\\)', async ({ page }) => {
   const panel = page.locator('.cache-demo-panel').first()
   await expect(panel).toBeVisible({ timeout: 5000 })
   await expect(panel).toContainText(/\d+\.\d+\s*ms/i)
@@ -251,6 +251,7 @@ Then('once resolved, the child nodes are injected into {string} without reloadin
 let activeRequestCount = 0
 
 When('{int} concurrent UI widgets request the same data resource {string} at the same instant', async ({ page }, count: number, resource: string) => {
+  expect(resource).toBeTruthy()
   activeRequestCount = count
   const fetchBtn = page.locator('button:has-text("Fetch Data")').first()
   await expect(fetchBtn).toBeVisible({ timeout: 5000 })
@@ -280,6 +281,7 @@ Given('maximum concurrent requests is configured to {int}', async ({ page }, max
 let submittedPriorityRange = [0, 0]
 
 When('{int} tasks are submitted with priorities ranging from {int} to {int}', async ({ page }, total: number, minP: number, maxP: number) => {
+  expect(total).toBeGreaterThan(0)
   submittedPriorityRange = [minP, maxP]
   const enqueueBtn = page.locator('button:has-text("Enqueue Mutation")').first()
   await expect(enqueueBtn).toBeVisible({ timeout: 5000 })
@@ -294,7 +296,7 @@ Then('only {int} requests are executed in parallel at any moment', async ({ page
   await expect(row).toBeVisible({ timeout: 5000 })
 })
 
-Then('high-priority tasks \\(priority {int}) jump ahead in the queue before lower-priority tasks', async ({ page }, highP: number) => {
+Then('high-priority tasks \\(priority {int}\\) jump ahead in the queue before lower-priority tasks', async ({ page }, highP: number) => {
   expect(highP).toBeLessThanOrEqual(submittedPriorityRange[1])
   expect(highP).toBeGreaterThanOrEqual(submittedPriorityRange[0])
   const row = page.locator('table.api-table tbody tr').first()

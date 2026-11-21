@@ -1,30 +1,33 @@
-import type { IDataFilter } from '../../types'
-import type { TRangeBucketConfig } from '../types'
-import { EDataFilterOperator } from '../../types'
+import type {
+	IDataFilter,
+	ISearchIndexOptions,
+	ISearchIndexRowEntry,
+	ISearchIndexEvalContext,
+	ISearchFilterNotNode,
+	ISearchFilterCompoundNode,
+	TSearchFilterNode
+} from '../../types'
+import { EDataFilterOperator, SEARCH_FILTER_NOT_OPERATOR } from '../../types'
 import { normalizeFilter } from '../../utils/filterLogic'
 import { normalizeFilterValue, type INormalizeOptions } from '../../utils/normalization'
 
-export interface ISearchIndexOptions extends INormalizeOptions {
-	minSearchLength?: number
-	rangeBuckets?: Record<string, TRangeBucketConfig>
-	shadowBuckets?: Record<string, TRangeBucketConfig>
-	idKey?: string
-	/**
-	 * Whether to allow matching against unscoped legacy blind index tokens (without field domain separation).
-	 * Defaults to false for security (prevents cross-field and equality-vs-trigram token collisions).
-	 */
-	allowLegacyUnscopedTokens?: boolean
-	/**
-	 * PBKDF2 iteration count for deriving the blind index HMAC key from string key material (default: 310,000 per OWASP).
-	 * Edge/serverless runtimes such as Cloudflare Workers cap WebCrypto PBKDF2 at 100,000 iterations and require lowering this (e.g., 100_000).
-	 */
-	kdfIterations?: number
+export {
+	SEARCH_FILTER_NOT_OPERATOR,
+	type ISearchIndexOptions,
+	type ISearchIndexRowEntry,
+	type ISearchIndexEvalContext,
+	type ISearchFilterNotNode,
+	type ISearchFilterCompoundNode,
+	type TSearchFilterNode
 }
 
-export interface ISearchIndexRowEntry {
-	token: string
-	trigrams: Set<string>
-	bucket?: string
+function isNestedFilterObject(val: any): boolean {
+	return Boolean(
+		val &&
+		typeof val === 'object' &&
+		!Array.isArray(val) &&
+		('operator' in val || 'and' in val || 'or' in val || 'nand' in val || 'nor' in val || 'not' in val)
+	)
 }
 
 /**
@@ -51,7 +54,12 @@ export function extractTrigrams(value: any, options?: INormalizeOptions): string
 	return Array.from(trigrams)
 }
 
-export function invertFilterOperator(operator: any): any {
+/**
+ * Returns the exact logical complement of an operator if one exists in EDataFilterOperator,
+ * or null for operators without an exact inverse (e.g. contains, like, between, unknown).
+ */
+export function invertFilterOperator(operator: any): EDataFilterOperator | null {
+	if (operator === null || operator === undefined) return null
 	const op = String(operator).toLowerCase().trim()
 	switch (op) {
 		case EDataFilterOperator.Equal:
@@ -79,37 +87,105 @@ export function invertFilterOperator(operator: any): any {
 			return EDataFilterOperator.NotIn
 		case EDataFilterOperator.NotIn:
 		case 'nin':
-		case 'notIn':
+		case 'notin':
 			return EDataFilterOperator.In
+		case EDataFilterOperator.And:
+			return EDataFilterOperator.Nand
+		case EDataFilterOperator.Nand:
+			return EDataFilterOperator.And
+		case EDataFilterOperator.Or:
+			return EDataFilterOperator.Nor
+		case EDataFilterOperator.Nor:
+			return EDataFilterOperator.Or
 		default:
-			return operator
+			return null
 	}
 }
 
-export function negateFilterNode(filter: IDataFilter): IDataFilter {
+/**
+ * Negates a filter AST node using De Morgan's Laws for compound nodes,
+ * exact operator inversion when available, and explicit NOT wrapping otherwise.
+ */
+export function negateFilterNode(filter: TSearchFilterNode | any): TSearchFilterNode {
 	if (!filter || typeof filter !== 'object') return filter
-	const op = filter.operator
 
-	if (op === EDataFilterOperator.Nor) {
-		return { ...filter, operator: EDataFilterOperator.Or }
-	}
-	if (op === EDataFilterOperator.Nand) {
-		return { ...filter, operator: EDataFilterOperator.And }
-	}
-	if (op === EDataFilterOperator.And) {
-		const children = Array.isArray(filter.field)
-			? filter.field.map(sf => negateFilterNode(sf))
-			: filter.field
-		return { ...filter, operator: EDataFilterOperator.Or, field: children }
-	}
-	if (op === EDataFilterOperator.Or) {
-		const children = Array.isArray(filter.field)
-			? filter.field.map(sf => negateFilterNode(sf))
-			: filter.field
-		return { ...filter, operator: EDataFilterOperator.And, field: children }
+	const wasInactive = filter.active === false
+	let target: any = filter
+	if (!target.operator) {
+		const normalized = normalizeFilter({ ...target, active: true })
+		if (!normalized) {
+			return { operator: SEARCH_FILTER_NOT_OPERATOR, field: filter, active: !wasInactive }
+		}
+		target = wasInactive ? { ...normalized, active: false } : normalized
 	}
 
-	return { ...filter, operator: invertFilterOperator(op) }
+	const op = target.operator
+	const normOp = typeof op === 'string' ? op.toLowerCase().trim() : op
+
+	if (normOp === SEARCH_FILTER_NOT_OPERATOR) {
+		if (target.field && typeof target.field === 'object') {
+			const inner = target.field as TSearchFilterNode
+			return wasInactive ? { ...inner, active: false } : inner
+		}
+		return target
+	}
+
+	if (isNestedFilterObject(target.field)) {
+		return negateFilterNode(target.field)
+	}
+
+	if (op === EDataFilterOperator.Nor || normOp === 'nor') {
+		return { ...target, operator: EDataFilterOperator.Or }
+	}
+	if (op === EDataFilterOperator.Nand || normOp === 'nand') {
+		return { ...target, operator: EDataFilterOperator.And }
+	}
+	if (op === EDataFilterOperator.And || normOp === 'and' || op === EDataFilterOperator.Or || normOp === 'or') {
+		const isAnd = op === EDataFilterOperator.And || normOp === 'and'
+		const children: any[] = Array.isArray(target.field)
+			? target.field
+			: (target.field && typeof target.field === 'object' ? Object.values(target.field) : [])
+		if (children.length === 0) {
+			// Empty And/Or both evaluate to true in filterLogic; empty Or cannot represent false, so wrap in NOT.
+			return {
+				operator: SEARCH_FILTER_NOT_OPERATOR,
+				field: target,
+				active: target.active !== false
+			}
+		}
+		return {
+			...target,
+			operator: isAnd ? EDataFilterOperator.Or : EDataFilterOperator.And,
+			field: children.map(sf => negateFilterNode(sf))
+		}
+	}
+
+	const fieldObj = target.field
+	if (fieldObj && typeof fieldObj === 'object' && !Array.isArray(fieldObj)) {
+		const keys = Object.keys(fieldObj)
+		if (keys.length > 1) {
+			return {
+				operator: EDataFilterOperator.Or,
+				field: keys.map(k => negateFilterNode({
+					operator: op,
+					field: { [k]: fieldObj[k] },
+					active: true
+				})),
+				active: target.active !== false
+			}
+		}
+	}
+
+	const inverted = invertFilterOperator(op)
+	if (inverted !== null) {
+		return { ...target, operator: inverted }
+	}
+
+	return {
+		operator: SEARCH_FILTER_NOT_OPERATOR,
+		field: target,
+		active: target.active !== false
+	}
 }
 
 /** Check whether all required trigram tokens exist in the indexed entry (with optional legacy fallback). */
@@ -141,7 +217,7 @@ export function trigramsMatchEntry(
  * (e.g. substring/trigram queries, short queries, range buckets, or unindexed fields).
  */
 export function filterRequiresPostVerification(
-	filter: IDataFilter | any,
+	filter: TSearchFilterNode | any,
 	options: ISearchIndexOptions,
 	indexedFields: Set<string>,
 	minSearchLength: number
@@ -151,6 +227,12 @@ export function filterRequiresPostVerification(
 	if (!norm || norm.active === false) return false
 
 	const op = norm.operator
+	const normOp = typeof op === 'string' ? op.toLowerCase().trim() : op
+
+	if (normOp === SEARCH_FILTER_NOT_OPERATOR) {
+		return filterRequiresPostVerification(norm.field, options, indexedFields, minSearchLength)
+	}
+
 	const isCompound =
 		op === EDataFilterOperator.And ||
 		op === EDataFilterOperator.Or ||
@@ -158,8 +240,8 @@ export function filterRequiresPostVerification(
 		op === EDataFilterOperator.Nor
 
 	if (isCompound) {
-		const subFilters: IDataFilter[] = Array.isArray(norm.field)
-			? (norm.field as IDataFilter[])
+		const subFilters: TSearchFilterNode[] = Array.isArray(norm.field)
+			? (norm.field as TSearchFilterNode[])
 			: (typeof norm.field === 'object' && norm.field !== null ? Object.values(norm.field as Record<string, any>) : [])
 		return subFilters.some(sf => filterRequiresPostVerification(sf, options, indexedFields, minSearchLength))
 	}
@@ -177,25 +259,52 @@ export function filterRequiresPostVerification(
 			op === EDataFilterOperator.GreaterThanOrEqual ||
 			op === EDataFilterOperator.LessThan ||
 			op === EDataFilterOperator.LessThanOrEqual ||
-			op === EDataFilterOperator.Between
+			op === EDataFilterOperator.Between ||
+			normOp === 'gt' ||
+			normOp === 'gte' ||
+			normOp === 'lt' ||
+			normOp === 'lte' ||
+			normOp === 'between'
 
-		if (bucketConfig && (isRangeOp || op === EDataFilterOperator.Equal || op === EDataFilterOperator.In)) {
+		const isExactEq =
+			op === EDataFilterOperator.Equal ||
+			op === EDataFilterOperator.NotEqual ||
+			normOp === '===' ||
+			normOp === 'eq' ||
+			normOp === '!==' ||
+			normOp === 'ne'
+
+		const isInOp =
+			op === EDataFilterOperator.In ||
+			op === EDataFilterOperator.NotIn ||
+			normOp === 'in' ||
+			normOp === 'nin' ||
+			normOp === 'notin'
+
+		if (bucketConfig && (isRangeOp || isExactEq || isInOp)) {
 			return true
 		}
 
 		if (
 			op === EDataFilterOperator.Contains ||
 			op === EDataFilterOperator.Like ||
-			(op as any) === 'contains' ||
-			(op as any) === 'like'
+			normOp === 'contains' ||
+			normOp === 'like'
 		) {
 			return true
 		}
 
-		if (
-			(op === EDataFilterOperator.In || op === EDataFilterOperator.NotIn || (op as any) === 'in' || (op as any) === 'notIn') &&
-			!(Array.isArray(filterValue) || filterValue instanceof Set)
-		) {
+		if (isInOp) {
+			if (!(Array.isArray(filterValue) || filterValue instanceof Set)) {
+				return true
+			}
+			const items = Array.isArray(filterValue) ? filterValue : Array.from(filterValue)
+			if (items.some(v => v === null || v === undefined || normalizeIndexTerm(v, options) === '')) {
+				return true
+			}
+		}
+
+		if (filterValue === null || filterValue === undefined) {
 			return true
 		}
 
@@ -207,12 +316,7 @@ export function filterRequiresPostVerification(
 		const isExplicitlyIndexed = indexedFields.size > 0 && indexedFields.has(key)
 		if (!isExplicitlyIndexed && indexedFields.size > 0) return true
 
-		if (
-			op !== EDataFilterOperator.Equal &&
-			op !== EDataFilterOperator.NotEqual &&
-			op !== EDataFilterOperator.In &&
-			op !== EDataFilterOperator.NotIn
-		) {
+		if (!isExactEq && !isInOp) {
 			return true
 		}
 	}

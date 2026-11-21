@@ -40,6 +40,11 @@ export default defineNuxtConfig({
 	},
 	devtools: { enabled: true },
 	routeRules: {
+		'/': { swr: 3600 },
+		'/components/**': { swr: 3600 },
+		'/docs/**': { swr: 3600 },
+		'/api/charts/**': { cache: { maxAge: 3600, swr: true } },
+		'/ai-reference/**': { cache: { maxAge: 300, swr: true } },
 		...(process.env.NODE_ENV === 'production' ? {
 			'/api/debug/**': { redirect: { to: '/404', statusCode: 404 } }
 		} : {})
@@ -99,6 +104,22 @@ export default defineNuxtConfig({
 		compressPublicAssets: {
 			gzip: true,
 			brotli: true,
+		},
+		cloudflare: {
+			pages: {
+				routes: {
+					exclude: [
+						'/_nuxt/*',
+						'/favicon.ico',
+						'/favicon.svg',
+						'/favicon-*.png',
+						'/apple-touch-icon.png',
+						'/android-chrome-*.png',
+						'/site.webmanifest',
+						'/robots.txt',
+					],
+				},
+			},
 		},
 		// Bundle AI skill files into the server output so they are accessible
 		// in production deployments via useStorage('assets:ai-reference')

@@ -11,7 +11,8 @@ import {
 	formatSummaryTable,
 	runPreflight,
 	prebuildPackages,
-	runSyncTags
+	runSyncTags,
+	executeReleasePlan
 } from '../../publish.mjs'
 
 describe('Release Tooling (publish.mjs)', () => {
@@ -99,9 +100,8 @@ describe('Release Tooling (publish.mjs)', () => {
 			const names = sorted.map(p => p.name)
 
 			expect(names[0]).toBe('@katlux/providers')
-			expect(names[1]).toBe('@katlux/toolkit')
+			expect(names.indexOf('@katlux/mcp-core')).toBeLessThan(names.indexOf('@katlux/toolkit'))
 			expect(names.indexOf('@katlux/toolkit')).toBeLessThan(names.indexOf('@katlux/preset-modern'))
-			expect(names.indexOf('@katlux/preset-modern')).toBeLessThan(names.indexOf('@katlux/mcp-core'))
 			expect(names.indexOf('@katlux/mcp-core')).toBeLessThan(names.indexOf('@katlux/mcp-helper'))
 			expect(names.indexOf('@katlux/mcp-core')).toBeLessThan(names.indexOf('@katlux/mcp-workflow'))
 		})
@@ -236,13 +236,14 @@ describe('Release Tooling (publish.mjs)', () => {
 	})
 
 	describe('runPreflight', () => {
-		it('runs typecheck:all followed by npm run test', () => {
+		it('runs typecheck:all, lint, and npm run test', () => {
 			const execMock = vi.fn()
 			runPreflight({ execFn: execMock as any, skip: false })
 
-			expect(execMock).toHaveBeenCalledTimes(2)
+			expect(execMock).toHaveBeenCalledTimes(3)
 			expect(execMock).toHaveBeenNthCalledWith(1, 'npm run typecheck:all', { stdio: 'inherit' })
-			expect(execMock).toHaveBeenNthCalledWith(2, 'npm run test', { stdio: 'inherit' })
+			expect(execMock).toHaveBeenNthCalledWith(2, 'npm run lint', { stdio: 'inherit' })
+			expect(execMock).toHaveBeenNthCalledWith(3, 'npm run test', { stdio: 'inherit' })
 		})
 
 		it('aborts and does not run tests if typecheck:all fails', () => {
@@ -469,6 +470,97 @@ describe('Release Tooling (publish.mjs)', () => {
 
 			expect(results).toHaveLength(1)
 			expect(results[0].status).toBe('updated')
+		})
+	})
+
+	describe('BUG-114: Release Pipeline Hardening', () => {
+		it('cascade-aborts @katlux/toolkit when @katlux/mcp-core fails and is skipped', async () => {
+			const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'katlux-bug114-'))
+			try {
+				const mcpCoreDir = path.join(tmpDir, 'mcp-core')
+				const toolkitDir = path.join(tmpDir, 'toolkit')
+				fs.mkdirSync(mcpCoreDir, { recursive: true })
+				fs.mkdirSync(toolkitDir, { recursive: true })
+
+				const mcpCoreJson = path.join(mcpCoreDir, 'package.json')
+				const toolkitJson = path.join(toolkitDir, 'package.json')
+				fs.writeFileSync(mcpCoreJson, JSON.stringify({ name: '@katlux/mcp-core', version: '0.1.0-alpha.1' }, null, '\t'))
+				fs.writeFileSync(toolkitJson, JSON.stringify({ name: '@katlux/toolkit', version: '0.1.1-alpha.1', katlux: { mcpVersion: '0.1.0-alpha.1' } }, null, '\t'))
+
+				const plan = sortPackagesTopologically([
+					{ name: '@katlux/toolkit', dir: toolkitDir, jsonPath: toolkitJson, currentVersion: '0.1.1-alpha.1', targetVersion: '0.1.1-alpha.2', targetChannel: 'alpha' },
+					{ name: '@katlux/mcp-core', dir: mcpCoreDir, jsonPath: mcpCoreJson, currentVersion: '0.1.0-alpha.1', targetVersion: '0.1.0-alpha.2', targetChannel: 'alpha' }
+				])
+				expect(plan.map(p => p.name)).toEqual(['@katlux/mcp-core', '@katlux/toolkit'])
+
+				const snapshots = snapshotPackageJsons(plan)
+				const execMock = vi.fn((cmd: string) => {
+					if (cmd.startsWith('npm publish')) throw new Error('EOTP')
+				})
+				const askMock = vi.fn().mockResolvedValue('s')
+
+				const results = plan.map(item => ({
+					name: item.name, targetVersion: item.targetVersion, targetChannel: item.targetChannel,
+					currentVersion: item.currentVersion, status: 'pending', details: ''
+				}))
+				await executeReleasePlan(plan, snapshots, {
+					isDryRun: false,
+					alreadyPrepared: true,
+					results,
+					execFn: execMock as any,
+					askFn: askMock
+				})
+
+				expect(results[0].status).toBe('skipped')
+				expect(results[1].status).toBe('reverted')
+				expect(results[1].details).toContain('@katlux/mcp-core')
+			} finally {
+				fs.rmSync(tmpDir, { recursive: true, force: true })
+			}
+		})
+
+		it('runs prebuildPackages before npm publish when alreadyPrepared is false', async () => {
+			const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'katlux-bug114-prebuild-'))
+			try {
+				const pkgDir = path.join(tmpDir, 'pkg')
+				fs.mkdirSync(pkgDir, { recursive: true })
+				const pkgJsonPath = path.join(pkgDir, 'package.json')
+				fs.writeFileSync(pkgJsonPath, JSON.stringify({ name: '@katlux/mcp-core', version: '0.1.0-alpha.1' }, null, '\t'))
+
+				const plan = [
+					{ name: '@katlux/mcp-core', dir: pkgDir, jsonPath: pkgJsonPath, currentVersion: '0.1.0-alpha.1', targetVersion: '0.1.0-alpha.2', targetChannel: 'alpha' }
+				]
+				const snapshots = snapshotPackageJsons(plan)
+				const calls: string[] = []
+				const execMock = vi.fn((cmd: string) => {
+					calls.push(cmd)
+				})
+
+				await executeReleasePlan(plan, snapshots, {
+					isDryRun: false,
+					alreadyPrepared: false,
+					execFn: execMock as any
+				})
+
+				expect(calls[0]).toBe('npm run build')
+				expect(calls[1]).toContain('npm publish --tag alpha')
+			} finally {
+				fs.rmSync(tmpDir, { recursive: true, force: true })
+			}
+		})
+
+		it('blocks publishing a pre-release version with latest dist-tag in executeReleasePlan without forceLatest', async () => {
+			const plan = [
+				{ name: '@katlux/toolkit', dir: '/tmp', jsonPath: '/tmp/package.json', currentVersion: '0.1.1-alpha.1', targetVersion: '0.1.1-alpha.2', targetChannel: 'latest' }
+			]
+			await expect(
+				executeReleasePlan(plan, new Map(), {
+					isDryRun: false,
+					alreadyPrepared: true,
+					forceLatest: false,
+					execFn: vi.fn() as any
+				})
+			).rejects.toThrow(/Pre-release version\(s\) cannot be published with 'latest' dist-tag/)
 		})
 	})
 })

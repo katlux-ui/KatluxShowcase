@@ -35,6 +35,7 @@ const {
 	applyQuickPreset,
 	textboxClicked,
 	dateSelected,
+	reconcileIncompleteRange,
 } = useKDatePickerLogic(props as KDatePickerProps)
 
 // Dynamically load the preset component
@@ -75,6 +76,10 @@ const handleClear = () => {
 
 const updateMaskedModel = (val: string) => { maskedModel.value = val }
 const updateCalendarShow = (val: boolean) => { calendarShow.value = val }
+const handleBlur = (event: FocusEvent) => {
+	reconcileIncompleteRange()
+	emit('blur', event)
+}
 
 // Wrap dateSelected to ensure reactivity
 const handleDateSelected = (date: Date) => {
@@ -134,6 +139,6 @@ component(
 	v-bind="{ ...templateProps, ...$attrs }"
 	@update:maskedModel="updateMaskedModel" 
 	@update:calendarShow="updateCalendarShow"
-	@blur="emit('blur', $event)"
+	@blur="handleBlur"
 )
 </template>

@@ -2,23 +2,18 @@ import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
 	ANSI,
-	BRAIN_DIR,
 	formatTokens,
 	getWeekDateRange
 } from './formatAndDates.mjs'
-import {
-	analyzeSession,
-	getConversationPreviewFast,
-	getConversations,
-	parseTranscript
-} from './transcriptParser.mjs'
+import { getIdeAdapter } from './adapters/index.mjs'
 
 const { RESET, BOLD, DIM, CYAN, GREEN, YELLOW, RED } = ANSI
 
-/** Prints all detected Antigravity workspace projects with session counts and token totals. */
-export function listDetectedProjects(conversations) {
+/** Prints all detected workspace projects with session counts and token totals. */
+export function listDetectedProjects(conversations, adapter = getIdeAdapter('antigravity')) {
+	const headerTitle = `DETECTED ${adapter.displayName.toUpperCase()} PROJECTS`.padStart(48).padEnd(76)
 	console.log(`\n${BOLD}╭──────────────────────────────────────────────────────────────────────────────╮${RESET}`)
-	console.log(`${BOLD}│                      DETECTED ANTIGRAVITY PROJECTS                           │${RESET}`)
+	console.log(`${BOLD}│${headerTitle}│${RESET}`)
 	console.log(`${BOLD}╰──────────────────────────────────────────────────────────────────────────────╯${RESET}`)
 
 	const projectMap = new Map()
@@ -55,17 +50,17 @@ export function listDetectedProjects(conversations) {
 }
 
 /** Generates week-by-week Markdown and visual terminal reports across conversations. */
-export function generateWeekReport({ weekFilter = '', projectFilter = '', asMarkdown = false, saveFile = false }) {
-	const all = getConversations()
+export function generateWeekReport({ weekFilter = '', projectFilter = '', asMarkdown = false, saveFile = false, adapter = getIdeAdapter('antigravity') }) {
+	const all = adapter.getConversations()
 	if (all.length === 0) {
-		console.log(`${RED}No conversations found in ${BRAIN_DIR}${RESET}`)
+		console.log(`${RED}${adapter.emptyMessage}${RESET}`)
 		return
 	}
 
 	const mapped = all.map((c, i) => ({
 		...c,
 		originalIndex: i + 1,
-		preview: getConversationPreviewFast(c.path)
+		preview: adapter.getConversationPreviewFast(c.path)
 	}))
 
 	let filtered = mapped
@@ -94,8 +89,8 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 	for (const [wk, entry] of weeklyMap.entries()) {
 		if (weekFilter && !wk.toLowerCase().includes(weekFilter.toLowerCase())) continue
 		const analyzedSessions = entry.dirs.map(d => {
-			const steps = parseTranscript(d.path)
-			return steps ? analyzeSession(steps, d.id, d.mtime, d.preview.project) : null
+			const steps = adapter.parseTranscript(d.path)
+			return steps ? adapter.analyzeSession(steps, d.id, d.mtime, d.preview.project) : null
 		}).filter(Boolean)
 		if (analyzedSessions.length === 0) continue
 

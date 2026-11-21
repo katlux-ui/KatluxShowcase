@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { join } from 'node:path'
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { handleInspectProject } from '../src/index.js'
+import { handleInspectProject, setTestServerRoot } from '../src/index.js'
 import { analyzeTypesAndClasses } from '../src/introspection/analyzers/typeAnalyzer.js'
 
 describe('Function Line-Range Indexing ([Lstart-Lend]) & Surfacing (TASK-061)', () => {
@@ -163,6 +163,7 @@ describe('Function Line-Range Indexing ([Lstart-Lend]) & Surfacing (TASK-061)', 
 
 	it('surfaces function [Lstart-Lend] ranges and signatures in scope: "types"', async () => {
 		const customFixtureDir = mkdtempSync(join(tmpdir(), 'katlux-fn-test-'))
+		setTestServerRoot(customFixtureDir)
 		try {
 			writeFileSync(
 				join(customFixtureDir, 'package.json'),
@@ -193,12 +194,14 @@ describe('Function Line-Range Indexing ([Lstart-Lend]) & Surfacing (TASK-061)', 
 			expect(text).toContain('[L1-L6]')
 			expect(text).toContain('[deprecated: Use useGlobalTax instead]')
 		} finally {
+			setTestServerRoot(process.cwd())
 			rmSync(customFixtureDir, { recursive: true, force: true })
 		}
 	})
 
 	it('surfaces functions under "Types, Classes & Functions:" with [Lstart-Lend] in scope: "slice"', async () => {
 		const customFixtureDir = mkdtempSync(join(tmpdir(), 'katlux-fn-slice-'))
+		setTestServerRoot(customFixtureDir)
 		try {
 			writeFileSync(
 				join(customFixtureDir, 'package.json'),
@@ -225,6 +228,7 @@ describe('Function Line-Range Indexing ([Lstart-Lend]) & Surfacing (TASK-061)', 
 			expect(text).toContain('Types, Classes & Functions:')
 			expect(text).toContain('composables/useCheckout.ts -> fn executeCheckout(cartId: string): Promise<boolean> [L1-L3]')
 		} finally {
+			setTestServerRoot(process.cwd())
 			rmSync(customFixtureDir, { recursive: true, force: true })
 		}
 	})

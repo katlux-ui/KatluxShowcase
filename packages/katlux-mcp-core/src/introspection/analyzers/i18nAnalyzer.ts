@@ -3,9 +3,11 @@
  */
 
 import { basename, join } from 'node:path'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { extractSfcSections } from './sfcSections.js'
 import { EXCLUDED_DIRS, isLocaleFilePath } from '../scanner/fileClassifier.js'
+import { DEFAULT_WALK_MAX_FILES, DEFAULT_WALK_TIMEOUT_MS } from '../scanner.js'
+import { safeReadFile } from '../../utils/pathConfinement.js'
 import type {
 	IFileRecord,
 	II18nCallFact,
@@ -471,9 +473,12 @@ export function collectWorkspaceLocaleKeysSync(root: string): IWorkspaceI18nSumm
 	const localesSet = new Set<string>()
 	const keys = new Map<string, IWorkspaceI18nLocation[]>()
 	const localeFiles: string[] = []
+	const startTime = Date.now()
+	let fileCount = 0
 
 	const walkDir = (dir: string, relPrefix: string, depth: number) => {
 		if (depth > 8) return
+		if (fileCount >= DEFAULT_WALK_MAX_FILES || Date.now() - startTime >= DEFAULT_WALK_TIMEOUT_MS) return
 		let entries
 		try {
 			entries = readdirSync(dir, { withFileTypes: true })
@@ -481,11 +486,13 @@ export function collectWorkspaceLocaleKeysSync(root: string): IWorkspaceI18nSumm
 			return
 		}
 		for (const entry of entries) {
+			if (fileCount >= DEFAULT_WALK_MAX_FILES || Date.now() - startTime >= DEFAULT_WALK_TIMEOUT_MS) break
 			if (entry.isDirectory()) {
 				if (EXCLUDED_DIRS.has(entry.name) || entry.name.startsWith('.')) continue
 				if (entry.name === 'tests' || entry.name === '__tests__' || entry.name === 'e2e') continue
 				walkDir(join(dir, entry.name), relPrefix ? `${relPrefix}/${entry.name}` : entry.name, depth + 1)
 			} else if (entry.isFile()) {
+				fileCount++
 				const relPath = relPrefix ? `${relPrefix}/${entry.name}` : entry.name
 				if (isLocaleFilePath(relPath)) {
 					localeFiles.push(relPath)
@@ -499,7 +506,8 @@ export function collectWorkspaceLocaleKeysSync(root: string): IWorkspaceI18nSumm
 
 	for (const relPath of localeFiles) {
 		try {
-			const content = readFileSync(join(root, relPath), 'utf-8')
+			const content = safeReadFile(root, relPath)
+			if (content === null) continue
 			const { localeKeys } = analyzeLocaleFile(relPath, content)
 			appendLocaleKeys(localesSet, keys, relPath, localeKeys)
 		} catch {

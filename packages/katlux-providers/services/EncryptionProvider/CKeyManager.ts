@@ -21,6 +21,7 @@ import type {
 	TKeyProvider
 } from './types'
 import * as km from './keyManager'
+import type { IBlindIndexSchemeOptions } from './keyManager/keySignatures'
 
 /**
  * Static cryptographic key lifecycle management facade.
@@ -163,11 +164,11 @@ export class CKeyManager {
 	}
 
 	// ── Digital Signatures, Fingerprints & Access Grants ─────────────────────
-	static async generateSigningKeyPair(curve: 'P-256' | 'P-384' | 'P-521' = 'P-256', extractable: boolean = true): Promise<IKeyPair> {
+	static async generateSigningKeyPair(curve: 'P-256' | 'P-384' | 'P-521' = 'P-256', extractable: boolean = false): Promise<IKeyPair> {
 		return km.generateSigningKeyPair(curve, extractable)
 	}
 
-	static async generateECDSAKeyPair(curve: 'P-256' | 'P-384' | 'P-521' = 'P-256', extractable: boolean = true): Promise<IKeyPair> {
+	static async generateECDSAKeyPair(curve: 'P-256' | 'P-384' | 'P-521' = 'P-256', extractable: boolean = false): Promise<IKeyPair> {
 		return km.generateECDSAKeyPair(curve, extractable)
 	}
 
@@ -183,7 +184,7 @@ export class CKeyManager {
 		return km.verify(data, signature, publicKey)
 	}
 
-	static async deriveBlindIndexHmacKey(keyMaterial: TKeyProvider | CryptoKey | undefined, options?: { kdfIterations?: number }): Promise<CryptoKey> {
+	static async deriveBlindIndexHmacKey(keyMaterial: TKeyProvider | CryptoKey | undefined, options?: { kdfIterations?: number; maxAllowedIterations?: number }): Promise<CryptoKey> {
 		return km.deriveBlindIndexHmacKey(keyMaterial, options)
 	}
 
@@ -244,5 +245,9 @@ export class CKeyManager {
 
 	static async computeWriteBlindIndex(value: any, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions): Promise<string> {
 		return km.computeWriteBlindIndex(value, keyring, options)
+	}
+
+	static computeBlindIndexSchemeId(options?: IBlindIndexSchemeOptions): string {
+		return km.computeBlindIndexSchemeId(options)
 	}
 }

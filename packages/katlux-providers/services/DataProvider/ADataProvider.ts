@@ -11,23 +11,90 @@ import type {
 } from '../types'
 import { useDebounce } from '../utils/debounce'
 import { getPlatformApp } from '../hydration'
+import { resolveEffectiveContext } from '../RequestProvider/requestHelpers/requestIdentityHelpers'
+import { RequestProvider } from '../RequestProvider/RequestProvider'
+
+export interface IDataProviderGlobalConfig {
+	locale?: string
+}
+
+let _globalDataProviderConfig: IDataProviderGlobalConfig = {}
+
+/**
+ * Configure project-level defaults for all ADataProvider instances.
+ */
+export function setGlobalDataProviderConfig(config: IDataProviderGlobalConfig): void {
+	_globalDataProviderConfig = { ..._globalDataProviderConfig, ...config }
+}
+
+/**
+ * Get the current project-level DataProvider configuration.
+ */
+export function getGlobalDataProviderConfig(): IDataProviderGlobalConfig {
+	return { ..._globalDataProviderConfig }
+}
 
 // DataProvider abstract class
 export abstract class ADataProvider<TRow = TDataRow> {
 	idKey: string = 'id'
-	locale?: string
+	protected _locale?: string
+	get locale(): string | undefined {
+		// 1. Instance option / runtime value
+		if (this._locale !== undefined) return this._locale
+		// 2. Project configuration (global provider config or Nuxt app.config.ts)
+		if (_globalDataProviderConfig.locale !== undefined) {
+			return _globalDataProviderConfig.locale
+		}
+		try {
+			const useAppConfigFn = (globalThis as any).useAppConfig
+			if (typeof useAppConfigFn === 'function') {
+				const appConfig = useAppConfigFn()
+				const configLocale = appConfig?.katluxProviders?.locale ?? appConfig?.katluxToolkit?.locale
+				if (typeof configLocale === 'string') return configLocale
+			}
+		} catch {
+			// Ignore appConfig lookup errors outside app context
+		}
+		// 3. Unset fallback (platform/i18n locale or undefined)
+		try {
+			const app = getPlatformApp()
+			const i18nLocale = app?.$i18n?.locale
+			if (typeof i18nLocale === 'string') return i18nLocale
+			if (i18nLocale && typeof i18nLocale === 'object' && typeof i18nLocale.value === 'string') {
+				return i18nLocale.value
+			}
+		} catch {
+			// Ignore platform lookup errors outside app context
+		}
+		return undefined
+	}
+	set locale(val: string | undefined) {
+		if (this._locale === val) return
+		this._locale = val
+		this.onFilterUpdated()
+		this.onSortUpdated()
+	}
+
+	setLocale(locale?: string): void | Promise<void> {
+		if (this._locale === locale) return
+		this.locale = locale
+		this._currentPage = 1
+		this._pendingChangedKeys.add('currentPage')
+		const res = this.loadPageData()
+		if (res instanceof Promise) {
+			return res.then(() => {
+				this.notify()
+			})
+		}
+		this.notify()
+		return res
+	}
 	protected _pageData: TRow[] = []
 	get pageData(): TRow[] {
 		return this._pageData
 	}
 	set pageData(val: TRow[]) {
 		this._pageData = Array.isArray(val) ? val : []
-		if (!this._applyingAccumulation) {
-			// A regular (non-loadMore) page assignment ends any accumulation session and
-			// records which query (filter/sort/pageSize) the displayed rows belong to.
-			this._loadedThroughPage = null
-			this._loadedQuerySignature = this._querySignature()
-		}
 		this._pendingChangedKeys.add('pageData')
 		this.notify()
 	}
@@ -38,14 +105,50 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	 * loadMore() never mutates `currentPage`; it tracks progress here instead.
 	 */
 	protected _loadedThroughPage: number | null = null
-	/** Query signature (filter/sort/pageSize) that the currently displayed rows were loaded for. */
+	/** Query signature of the currently loaded pageData. */
 	protected _loadedQuerySignature: string | null = null
-	/** True while loadMore() is assigning accumulated rows to pageData. */
-	protected _applyingAccumulation: boolean = false
-	/** Guards against concurrent loadMore() invocations. */
-	protected _loadMoreInFlight: boolean = false
-	/** Active non-accumulating page load promise, awaited before loadMore() appends rows. */
+	/** Active non-accumulating page load promise. */
 	protected _activePageLoad: Promise<void> | null = null
+
+	/** Merges incoming rows onto existing rows, deduplicating by `idKey` when present. */
+	protected mergeUniqueRows(existing: TRow[], incoming: TRow[]): TRow[] {
+		const idKey = this.idKey
+		const seen = new Set<any>()
+		const result: TRow[] = []
+		const getKey = (row: TRow): any => {
+			if (row != null && typeof row === 'object') {
+				const id = (row as any)[idKey]
+				if (id !== undefined && id !== null) return id
+				try {
+					return JSON.stringify(row)
+				} catch {
+					return row
+				}
+			}
+			return row
+		}
+		for (const row of existing) {
+			const key = getKey(row)
+			if (!seen.has(key)) {
+				seen.add(key)
+				result.push(row)
+			}
+		}
+		for (const row of incoming) {
+			const key = getKey(row)
+			if (!seen.has(key)) {
+				seen.add(key)
+				result.push(row)
+			}
+		}
+		return result
+	}
+
+	/** Updates `pageData` and `_loadedThroughPage` during an accumulation session. */
+	protected applyAccumulatedPageData(merged: TRow[], targetPage: number): void {
+		this.pageData = merged
+		this._loadedThroughPage = targetPage
+	}
 
 	/** Stable signature of the query parameters that determine page contents. */
 	protected _querySignature(): string {
@@ -56,69 +159,11 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		}
 	}
 
-	/** Builds a stable fallback identity for rows lacking an id (field-content composite key). */
-	protected _rowIdentity(row: unknown): unknown {
-		if (!row || typeof row !== 'object') return `__value:${String(row)}`
-		const record = row as Record<string, unknown>
-		const idKey = this.idKey || 'id'
-		const id = record[idKey] ?? record.id ?? record._id
-		if (id !== undefined && id !== null) return id
-		const node = record.__treeNode as Record<string, unknown> | undefined
-		if (node && node.id !== undefined && node.id !== null) return node.id
-		const content: Record<string, unknown> = {}
-		for (const key of Object.keys(record).sort()) {
-			if (key.startsWith('__')) continue
-			const value = record[key]
-			if (typeof value === 'function') continue
-			content[key] = value
-		}
-		try {
-			return `__content:${JSON.stringify(content)}`
-		} catch {
-			return row
-		}
-	}
-
-	/**
-	 * Appends incoming rows to existing rows, dropping duplicates. Rows without an explicit id are
-	 * de-duplicated with a composite key derived from their field content, so re-delivered
-	 * chunks never duplicate endlessly.
-	 */
-	protected mergeUniqueRows(existing: TRow[], incoming: TRow[]): TRow[] {
-		const seen = new Set<unknown>()
-		for (const row of existing) seen.add(this._rowIdentity(row))
-		const merged = existing.slice()
-		for (const row of incoming) {
-			const identity = this._rowIdentity(row)
-			if (seen.has(identity)) continue
-			seen.add(identity)
-			merged.push(row)
-		}
-		return merged
-	}
-
-	/** Assigns accumulated rows without ending the accumulation session. */
-	protected applyAccumulatedPageData(rows: TRow[], loadedThroughPage: number): void {
-		this._applyingAccumulation = true
-		try {
-			this.pageData = rows
-		} finally {
-			this._applyingAccumulation = false
-		}
-		this._loadedThroughPage = loadedThroughPage
-	}
-
-	/**
-	 * Side-channel fetch of a single page used by the default loadMore() implementation.
-	 * Must NOT mutate currentPage or pageData. Default: slice via resolveRangeRows().
-	 */
-	protected async fetchPageForLoadMore(page: number): Promise<TRow[]> {
-		const size = this._pageSize
-		if (size <= 0) return []
-		return this.resolveRangeRows((page - 1) * size, page * size)
-	}
-
 	protected _fields: string[] = []
+	protected _selectedRows: TRow[] = []
+	protected _selectAll: boolean = false
+	protected _unselectedRows: TRow[] = []
+	protected _selectAllScope: 'page' | 'all' = 'page'
 	get fields(): string[] {
 		if (this._fields && this._fields.length > 0) {
 			return this._fields
@@ -221,8 +266,8 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	get hasMore(): boolean {
 		if (this._rowCount <= 0 || this._pageSize <= 0) return false
-		const lastLoadedPage = this._loadedThroughPage ?? this._currentPage
-		return (lastLoadedPage * this._pageSize) < this._rowCount
+		const effectivePage = this._loadedThroughPage ?? this._currentPage
+		return (effectivePage * this._pageSize) < this._rowCount
 	}
 
 	async nextPage(): Promise<void> {
@@ -233,33 +278,10 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	}
 
 	/**
-	 * Appends the next page to the displayed rows (infinite scroll / tree background expansion).
-	 * Never mutates `currentPage`; progress is tracked in `_loadedThroughPage`. Results are discarded
-	 * if the query (filter/sort/pageSize) changes while the request is in flight.
+	 * Alias for `nextPage()`.
 	 */
 	async loadMore(): Promise<void> {
-		if (this._loading && this._activePageLoad && !this._loadMoreInFlight) {
-			try {
-				await this._activePageLoad
-			} catch {
-				// Errors from the originating load are handled by the loader
-			}
-		}
-		if (!this.hasMore || this._loading || this._loadMoreInFlight) return
-		const signature = this._querySignature()
-		// A filter/sort change is pending (e.g. debounced) — the displayed rows belong to the old
-		// query, so appending a page offset of the new query would mix result sets.
-		if (this._loadedQuerySignature !== null && this._loadedQuerySignature !== signature) return
-		const nextPage = (this._loadedThroughPage ?? this._currentPage) + 1
-		this._loadMoreInFlight = true
-		try {
-			const rows = await this.fetchPageForLoadMore(nextPage)
-			if (signature !== this._querySignature()) return
-			if (!Array.isArray(rows) || rows.length === 0) return
-			this.applyAccumulatedPageData(this.mergeUniqueRows(this.pageData, rows), nextPage)
-		} finally {
-			this._loadMoreInFlight = false
-		}
+		return this.nextPage()
 	}
 
 	async prevPage(): Promise<void> {
@@ -306,6 +328,11 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 		if (options?.context) {
 			this.context = options.context
+		} else {
+			const ambientContext = resolveEffectiveContext(options, RequestProvider.getContextResolver?.())
+			if (ambientContext) {
+				this.context = ambientContext
+			}
 		}
 
 		const filterDebounceTime = typeof options?.filterDebounce === 'number' ? options.filterDebounce : 300
@@ -334,6 +361,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		// Auto-bind public methods so destructuring never loses 'this'
 		this.setFilter = this.setFilter.bind(this)
 		this.setSortList = this.setSortList.bind(this)
+		this.setLocale = this.setLocale.bind(this)
 		this.setCurrentPage = this.setCurrentPage.bind(this)
 		this.setPageSize = this.setPageSize.bind(this)
 		this.loadPageData = this.loadPageData.bind(this)
@@ -493,7 +521,11 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			filter: this._filter,
 			sortList: this._sortList,
 			fields: this.fields,
-			stateVersion: this._stateVersion
+			stateVersion: this._stateVersion,
+			selectedRows: this._selectedRows,
+			selectAll: this._selectAll,
+			unselectedRows: this._unselectedRows,
+			selectAllScope: this._selectAllScope
 		}
 	}
 
@@ -530,6 +562,22 @@ export abstract class ADataProvider<TRow = TDataRow> {
 				this._fields = [...partial.fields]
 				this._pendingChangedKeys.add('fields')
 			}
+			if (partial.selectedRows !== undefined && Array.isArray(partial.selectedRows)) {
+				this._selectedRows = [...partial.selectedRows]
+				this._pendingChangedKeys.add('selectedRows')
+			}
+			if (partial.selectAll !== undefined && partial.selectAll !== this._selectAll) {
+				this._selectAll = partial.selectAll
+				this._pendingChangedKeys.add('selectAll')
+			}
+			if (partial.unselectedRows !== undefined && Array.isArray(partial.unselectedRows)) {
+				this._unselectedRows = [...partial.unselectedRows]
+				this._pendingChangedKeys.add('unselectedRows')
+			}
+			if (partial.selectAllScope !== undefined && partial.selectAllScope !== this._selectAllScope) {
+				this._selectAllScope = partial.selectAllScope
+				this._pendingChangedKeys.add('selectAllScope')
+			}
 
 			if (needsLoad) {
 				if (options?.immediate) {
@@ -547,7 +595,11 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			currentPage: this._currentPage,
 			pageSize: this._pageSize,
 			filter: this._filter,
-			sortList: this._sortList
+			sortList: this._sortList,
+			selectedRows: this._selectedRows,
+			selectAll: this._selectAll,
+			unselectedRows: this._unselectedRows,
+			selectAllScope: this._selectAllScope
 		}
 		return JSON.stringify(state)
 	}

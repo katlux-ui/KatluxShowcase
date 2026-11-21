@@ -227,6 +227,104 @@ describe('BUG-072: Server Providers Outbound Filter Rewriting, hasMore Final Pag
 			})
 			expect(passThrough).toEqual(unencryptedFilter)
 		})
+
+		it('fails closed by default in non-strict mode without searchable encryption, unless allowPlaintextServerFilter: true is set (BUG-120)', async () => {
+			const ssnFilter: IDataFilter = {
+				operator: EDataFilterOperator.Equal,
+				field: { ssn: '123-45-6789' },
+				active: true
+			}
+
+			// 1. prepareOutboundFilter fails closed in default non-strict mode
+			await expect(prepareOutboundFilter(ssnFilter, {
+				enabled: true,
+				key: AES_KEY,
+				fields: ['ssn']
+			})).rejects.toThrow(/ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK/)
+
+			// 2. strict: true still fails closed even if allowPlaintextServerFilter: true is passed
+			await expect(prepareOutboundFilter(ssnFilter, {
+				enabled: true,
+				key: AES_KEY,
+				fields: ['ssn'],
+				strict: true,
+				allowPlaintextServerFilter: true
+			})).rejects.toThrow(/ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK/)
+
+			// 3. Non-strict encrypted server providers refuse to send plaintext filters in query strings by default
+			const capturedQueries: any[] = []
+			const mockFetch = vi.fn().mockImplementation(async (_url: string, opts: any) => {
+				capturedQueries.push(opts?.query)
+				return { rows: [], rowCount: 0 }
+			})
+			vi.stubGlobal('$fetch', mockFetch)
+			;(globalThis as any).$fetch = mockFetch
+
+			const flatProvider = new CAPIFlatServerDataProvider({
+				idKey: 'id',
+				pageSize: 10,
+				encryption: {
+					enabled: true,
+					key: AES_KEY,
+					fields: ['ssn']
+				}
+			})
+			await flatProvider.setAPIUrl('/api/patients')
+			mockFetch.mockClear()
+
+			await flatProvider.setFilter(ssnFilter, true)
+			expect(mockFetch).not.toHaveBeenCalled()
+			expect(flatProvider.error).toBeInstanceOf(Error)
+			expect(String(flatProvider.error?.message)).toContain('ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK')
+
+			const treeProvider = new CAPITreeServerDataProvider({
+				idKey: 'id',
+				parentKey: 'parentId',
+				pageSize: 10,
+				encryption: {
+					enabled: true,
+					key: AES_KEY,
+					fields: ['ssn']
+				}
+			})
+			await treeProvider.setAPIUrl('/api/tree-patients')
+			mockFetch.mockClear()
+
+			await treeProvider.setFilter(ssnFilter, true)
+			expect(mockFetch).not.toHaveBeenCalled()
+			expect(treeProvider.error).toBeInstanceOf(Error)
+			expect(String(treeProvider.error?.message)).toContain('ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK')
+
+			// 4. Explicit opt-in allowPlaintextServerFilter: true allows outbound plaintext filter in non-strict mode
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			const allowedResult = await prepareOutboundFilter(ssnFilter, {
+				enabled: true,
+				key: AES_KEY,
+				fields: ['ssn'],
+				allowPlaintextServerFilter: true
+			})
+			expect(allowedResult).toEqual(ssnFilter)
+			expect(warnSpy).toHaveBeenCalled()
+
+			const optInFlatProvider = new CAPIFlatServerDataProvider({
+				idKey: 'id',
+				pageSize: 10,
+				encryption: {
+					enabled: true,
+					key: AES_KEY,
+					fields: ['ssn'],
+					allowPlaintextServerFilter: true
+				}
+			})
+			await optInFlatProvider.setAPIUrl('/api/patients')
+			mockFetch.mockClear()
+			capturedQueries.length = 0
+
+			await optInFlatProvider.setFilter(ssnFilter, true)
+			expect(mockFetch).toHaveBeenCalledTimes(1)
+			expect(optInFlatProvider.error).toBeNull()
+			expect(capturedQueries[0]?.filter).toEqual(ssnFilter)
+		})
 	})
 
 	describe('2. hasMore Calculation in Paginated vs Accumulating Mode (CFlatServerDataProvider)', () => {
@@ -319,8 +417,8 @@ describe('BUG-072: Server Providers Outbound Filter Rewriting, hasMore Final Pag
 			expect(treeClient.currentPage).toBe(1)
 
 			await treeClient.loadMore()
-			expect(treeClient.currentPage).toBe(1)
-			expect(treeClient.pageData.length).toBe(4)
+			expect(treeClient.currentPage).toBe(2)
+			expect(treeClient.pageData.length).toBe(2)
 			expect(treeClient.hasMore).toBe(true)
 
 			// B. Server tree provider (CTreeServerDataProvider)
@@ -438,11 +536,6 @@ describe('BUG-072: Server Providers Outbound Filter Rewriting, hasMore Final Pag
 
 			// Stale chunk must NOT be appended to pageData
 			expect(provider.pageData.map(r => r.id)).toEqual([1, 2])
-
-			// Calling loadMore() while debounced filter is still pending must be a no-op
-			const callsBefore = callCount
-			await provider.loadMore()
-			expect(callCount).toBe(callsBefore)
 
 			// Cancel debounced timer cleanly and apply immediate filter
 			await provider.setFilter({

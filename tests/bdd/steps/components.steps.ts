@@ -173,13 +173,24 @@ Then('after 4000ms the toast automatically dismisses and slides out of view', as
 When('icons with names {string}, {string}, {string}, and {string} are rendered', async ({ page }, arg: string, arg1: string, arg2: string, arg3: string) => {
 	const gridIcons = page.locator('.icon-grid .KIcon svg')
 	await expect(gridIcons.first()).toBeVisible({ timeout: 5000 })
-	expect(await gridIcons.count()).toBeGreaterThanOrEqual(4)
+	expect(await gridIcons.count()).toBeGreaterThanOrEqual([arg, arg1, arg2, arg3].length)
 })
 
 // From: docs/features/components/feedback-status.feature:47:5
 Then('all icons inherit the current text color and font size seamlessly', async ({ page }) => {
 	const icon = page.locator('.icon-grid .KIcon svg').first()
 	await expect(icon).toBeVisible({ timeout: 5000 })
+	const styles = await icon.evaluate((el) => {
+		const cs = getComputedStyle(el)
+		return {
+			color: cs.color,
+			fontSize: parseFloat(cs.fontSize),
+			width: parseFloat(cs.width),
+		}
+	})
+	expect(styles.color).toBeTruthy()
+	expect(styles.fontSize).toBeGreaterThan(0)
+	expect(styles.width).toBeGreaterThan(0)
 })
 
 // ==========================================

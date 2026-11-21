@@ -235,7 +235,7 @@ describe('DEBT-036: Crypto & Search Hardening (PBKDF2, AAD, HMAC Framing, Normal
 		it('sorts pre-encrypted shadow-bucketed rows mathematically in sortData, CFlatClientDataProvider, and CTreeClientDataProvider', async () => {
 			const dataKey = CKeyManager.randomBytes(32)
 			const cipher = new CWebCryptoEncryptionProvider(dataKey)
-			const config = { type: 'stepped' as const, step: 25000 }
+			const config = { type: 'stepped' as const, step: 25000, allowSensitiveBucket: true }
 
 			// Plain sortData usage on bucket values
 			const bucketRows = [
@@ -369,7 +369,7 @@ describe('DEBT-036: Crypto & Search Hardening (PBKDF2, AAD, HMAC Framing, Normal
 			const aadB = buildAadString(rowB, 'secret', undefined, ['tenant'])
 			expect(aadA).not.toBe(aadB)
 			expect(aadA).toContain('|record:user%7Cfield%3Assn')
-			expect(aadA).toContain('|ctx:tenant=org%3A1')
+			expect(aadA).toContain('|ctx:tenant=s:org%3A1')
 
 			// Positive case: row with delimiters in id & aadFields round-trips across WebCrypto & NodeCrypto
 			const encrypted = await webCipher.encrypt(rowA, { fields: ['secret'], aadFields: ['tenant'] })

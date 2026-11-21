@@ -93,26 +93,41 @@ export function slugifyTitle(title: string): string {
 	)
 }
 
-export function extractIdParts(rawId: string, fallbackFile?: string): { id: string; prefix: string; numericId: number } {
-	const match = (rawId || '').match(/\b(TASK|DEBT|BUG|FEAT|RFC)-(\d+)\b/i)
+export function extractIdParts(
+	rawId: string,
+	fallbackFile?: string
+): { id: string; prefix: string; numericId: number; subNumericId?: number } {
+	const match = (rawId || '').match(/\b(TASK|DEBT|BUG|FEAT|RFC)-(\d+)(?:-(\d+))?\b/i)
 	if (match) {
 		const prefix = match[1].toUpperCase()
 		const num = parseInt(match[2], 10)
+		const subNum = match[3] !== undefined ? parseInt(match[3], 10) : undefined
+		const id =
+			subNum !== undefined
+				? `${prefix}-${String(num).padStart(3, '0')}-${String(subNum).padStart(2, '0')}`
+				: `${prefix}-${String(num).padStart(3, '0')}`
 		return {
-			id: `${prefix}-${String(num).padStart(3, '0')}`,
+			id,
 			prefix,
-			numericId: num
+			numericId: num,
+			...(subNum !== undefined ? { subNumericId: subNum } : {})
 		}
 	}
 	if (fallbackFile) {
-		const fileMatch = fallbackFile.match(/\b(TASK|DEBT|BUG|FEAT|RFC)-(\d+)\b/i)
+		const fileMatch = fallbackFile.match(/\b(TASK|DEBT|BUG|FEAT|RFC)-(\d+)(?:-(\d+))?\b/i)
 		if (fileMatch) {
 			const prefix = fileMatch[1].toUpperCase()
 			const num = parseInt(fileMatch[2], 10)
+			const subNum = fileMatch[3] !== undefined ? parseInt(fileMatch[3], 10) : undefined
+			const id =
+				subNum !== undefined
+					? `${prefix}-${String(num).padStart(3, '0')}-${String(subNum).padStart(2, '0')}`
+					: `${prefix}-${String(num).padStart(3, '0')}`
 			return {
-				id: `${prefix}-${String(num).padStart(3, '0')}`,
+				id,
 				prefix,
-				numericId: num
+				numericId: num,
+				...(subNum !== undefined ? { subNumericId: subNum } : {})
 			}
 		}
 	}
@@ -258,7 +273,11 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 	const priority = formatCanonicalPriority(extractMeta(['Priority']))
 	const type = extractMeta(['Type'])
 	const created = extractMeta(['Created', 'Date']) || TODAY_ISO()
+	const createdAt = extractMeta(['Created At', 'CreatedAt'])
 	const updated = extractMeta(['Updated'])
+	const closedAt = extractMeta(['Closed At', 'ClosedAt'])
+	const rawTokens = extractMeta(['Tokens Spent', 'TokensSpent'])
+	const tokensSpent = rawTokens !== undefined && rawTokens !== '' && !Number.isNaN(Number(rawTokens)) ? Number(rawTokens) : undefined
 	const dependencies = extractMeta(['Related Tasks', 'Dependencies', 'Depends On'])
 	const milestone = extractMeta(['Target Milestone', 'Milestone'])
 	const component = extractMeta(['Component / Package', 'Component', 'Package'], false)
@@ -373,7 +392,10 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 		priority,
 		type,
 		created,
+		createdAt,
 		updated,
+		closedAt,
+		tokensSpent,
 		status,
 		statusIsCanonical: statusIsCanonical && Boolean(normalizedStatus),
 		dependencies,
@@ -407,7 +429,10 @@ export function serializeCanonicalTask(task: IParsedTask): string {
 	if (task.type) metaLines.push(`- **Type**: \`${task.type}\``)
 	if (task.dependencies) metaLines.push(`- **Related Tasks**: ${task.dependencies}`)
 	metaLines.push(`- **Assignee**: ${task.assignee || 'Unassigned'}`)
+	if (task.createdAt) metaLines.push(`- **Created At**: ${task.createdAt}`)
 	if (task.updated) metaLines.push(`- **Updated**: ${task.updated}`)
+	if (task.closedAt) metaLines.push(`- **Closed At**: ${task.closedAt}`)
+	if (task.tokensSpent !== undefined) metaLines.push(`- **Tokens Spent**: ${task.tokensSpent}`)
 
 	const blocks: string[] = [
 		metaLines.join('\n'),

@@ -11,6 +11,18 @@ export * from './CRSAEncryptionProvider'
 export * from './CECDHEncryptionProvider'
 export * from './CNodeCryptoEncryptionProvider'
 export * from './encryptionFactory'
+export {
+	PROVIDER_CONSTRUCTOR_OPTION_KEYS,
+	ENCRYPTION_CONTEXT_KEYS,
+	pickProviderOptions,
+	pickEncryptionContext,
+	aadToBytes,
+	combineCiphertextAndTag,
+	serializePlaintextToBytes,
+	parseDecryptedJsonSafely,
+	normalizeDecryptError,
+	type IAsymmetricSecurityDefaults
+} from './encryptionHelpers'
 export * from './cryptoUtils'
 export * from './CSearchIndex'
 export * from './CWebCryptoStreamCipher'

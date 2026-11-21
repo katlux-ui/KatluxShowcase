@@ -4,14 +4,12 @@
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `apps/showcase` (`pages/components/**`)
-- **Related Files**:
-  - `apps/showcase/pages/components/*.vue`
-  - `apps/showcase/components/ShowcaseViewer.vue`
 - **Assignee**: Unassigned
 
 ---
 
-## 1. Description
+## 1. Objective
+
 Currently, across the component documentation pages (`apps/showcase/pages/components/*.vue`), the `ShowcaseViewer` code tabs provide only the template snippet (e.g. Pug/HTML template markup). 
 
 Users inspecting the code examples cannot readily copy-paste or implement the example because reactive state (`ref`, `reactive`), imported providers (e.g. `CFlatClientDataProvider`), options lists, method handlers (`openModal`, `cancel`, event listeners), and external type declarations are omitted from the code usage block.
@@ -20,7 +18,7 @@ To provide a complete developer experience, all showcase examples must include b
 
 ---
 
-## 2. Requirements & Scope
+## 2. Scope & Requirements
 
 1. **Include Associated `<script>` Code**:
    - For every example in `ShowcaseViewer` with a `#code` slot (or adding `#code` where missing):
@@ -60,3 +58,8 @@ To provide a complete developer experience, all showcase examples must include b
    - Verify that pages render properly without layout breakage in Nuxt.
    - Run `npm run ai:check` and ensure clean lint and build.
 
+---
+
+## 4. Acceptance Criteria
+
+- [ ] Define explicit verification criteria

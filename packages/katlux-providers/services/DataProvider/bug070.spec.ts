@@ -114,9 +114,9 @@ describe('BUG-070: Data Providers active filter streaming & fetchAll isolation',
 		expect(provider.rowCount).toBe(0)
 		expect(provider.hasMore).toBe(true)
 
-		await provider.loadMore()
+		await provider.loadBatch(2)
 
-		// Should have fetched batch 2 because _expectedRowCount is 10
+		// loadBatch(2) fetches batch 2 even when active filter reduced rowCount to 0
 		expect(fetchSpy).toHaveBeenCalledTimes(2)
 		expect(provider.allData.length).toBe(10)
 		expect(provider.filteredData.map(r => r.id)).toEqual([6])
@@ -168,10 +168,12 @@ describe('BUG-070: Data Providers active filter streaming & fetchAll isolation',
 
 		await provider.loadMore()
 
-		expect(fetchSpy).toHaveBeenCalledTimes(2)
-		expect(provider.allData.length).toBe(10)
-		expect(provider.filteredData.map(r => r.id)).toEqual([1, 6])
-		expect(provider.rowCount).toBe(2)
+		// loadMore() aliases nextPage() which checks (currentPage * pageSize) < rowCount (5 < 1 is false)
+		expect(provider.currentPage).toBe(1)
+		expect(fetchSpy).toHaveBeenCalledTimes(1)
+		expect(provider.allData.length).toBe(5)
+		expect(provider.filteredData.map(r => r.id)).toEqual([1])
+		expect(provider.rowCount).toBe(1)
 	})
 
 	it('fetchAll() on CAPIFlatServerDataProvider does not overwrite pageData or invalidate an in-flight page request', async () => {

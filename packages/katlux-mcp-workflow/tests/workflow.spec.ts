@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createServer, clearWorkspaceIndexCache } from '@katlux/mcp-core'
+import { createServer, clearWorkspaceIndexCache, setTestServerRoot } from '@katlux/mcp-core'
 import {
 	createKatluxWorkflowPlugin,
 	handleWorkflowInit,
@@ -16,6 +16,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 	beforeEach(() => {
 		clearWorkspaceIndexCache()
 		root = mkdtempSync(join(tmpdir(), 'katlux-workflow-test-'))
+		setTestServerRoot(root)
 		writeFileSync(
 			join(root, 'package.json'),
 			JSON.stringify({ name: 'non-katlux-backend', dependencies: { hono: '^4.0.0' } })
@@ -23,6 +24,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 	})
 
 	afterEach(() => {
+		setTestServerRoot(process.cwd())
 		clearWorkspaceIndexCache()
 		if (existsSync(root)) rmSync(root, { recursive: true, force: true })
 	})
@@ -434,6 +436,215 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 		expect(getText).toContain('Critical objective.')
 		expect(getText).toContain('Critical scope.')
 		expect(getText).toContain('Critical check')
+	})
+
+	it('enforces one-task-one-concern hard gate on create and update', () => {
+		handleWorkflowInit({ cwd: root })
+
+		const tooManyCriteria = handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Multi-concern feature',
+			problem: 'Too many concerns in one task.',
+			scope: 'Everything',
+			acceptanceCriteria: ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7']
+		})
+		expect(tooManyCriteria.isError).toBe(true)
+		expect(tooManyCriteria.content[0].text).toContain('One-task-one-concern gate blocked')
+
+		const tooManyFiles = handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Too many files',
+			problem: 'Touches too many files.',
+			scope: Array.from({ length: 9 }, (_, i) => `\`src/file${i + 1}.ts\``),
+			acceptanceCriteria: ['Single check']
+		})
+		expect(tooManyFiles.isError).toBe(true)
+		expect(tooManyFiles.content[0].text).toContain('One-task-one-concern gate blocked')
+
+		const valid = handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Focused task',
+			problem: 'Single concern.',
+			scope: '`src/a.ts`',
+			acceptanceCriteria: ['C1', 'C2', 'C3', 'C4']
+		})
+		expect(valid.isError).toBeFalsy()
+
+		const updateBlocked = handleWorkflowTask({
+			cwd: root,
+			action: 'update',
+			id: 'TASK-001',
+			addCriteria: ['C5', 'C6', 'C7']
+		})
+		expect(updateBlocked.isError).toBe(true)
+		expect(updateBlocked.content[0].text).toContain('One-task-one-concern gate blocked')
+	})
+
+	it('auto-completes parent PREFIX-XXX task when all PREFIX-XXX-YY subtasks are closed', async () => {
+		handleWorkflowInit({ cwd: root })
+
+		handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Parent Epic',
+			problem: 'Needs two subtasks.',
+			scope: 'Parent scope',
+			acceptanceCriteria: ['Subtasks complete']
+		})
+
+		handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			parentId: 'TASK-001',
+			title: 'Subtask 1',
+			problem: 'First part.',
+			scope: 'Part 1',
+			acceptanceCriteria: [{ text: 'Done 1', checked: true }]
+		})
+
+		handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			parentId: 'TASK-001',
+			title: 'Subtask 2',
+			problem: 'Second part.',
+			scope: 'Part 2',
+			acceptanceCriteria: [{ text: 'Done 2', checked: true }]
+		})
+
+		const closeFirst = handleWorkflowTask({
+			cwd: root,
+			action: 'transition',
+			id: 'TASK-001-01',
+			status: '[x] CLOSED'
+		})
+		expect(closeFirst.isError).toBeFalsy()
+		expect(closeFirst.content[0].text).not.toContain('Auto-completed parent task')
+
+		const parentAfterFirst = await handleWorkflowInspect({ cwd: root, action: 'get', id: 'TASK-001' })
+		expect(parentAfterFirst.content[0].text).toContain('[ ] TODO')
+
+		const closeSecond = handleWorkflowTask({
+			cwd: root,
+			action: 'update',
+			id: 'TASK-001-02',
+			status: '[x] CLOSED'
+		})
+		expect(closeSecond.isError).toBeFalsy()
+		expect(closeSecond.content[0].text).toContain('Auto-completed parent task **TASK-001**')
+
+		const parentAfterSecond = await handleWorkflowInspect({ cwd: root, action: 'get', id: 'TASK-001' })
+		expect(parentAfterSecond.content[0].text).toContain('[x] CLOSED')
+	})
+
+	it('records createdAt, closedAt, tokensSpent and filters by them in inspect', async () => {
+		handleWorkflowInit({ cwd: root })
+
+		const created = handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Timestamped Task',
+			problem: 'Track cycle time.',
+			scope: '`src/a.ts`',
+			acceptanceCriteria: [{ text: 'Done', checked: true }]
+		})
+		expect(created.isError).toBeFalsy()
+
+		const taskFile = join(root, 'todo/tasks/TASK-001-timestamped-task.md')
+		const rawCreated = readFileSync(taskFile, 'utf-8')
+		expect(rawCreated).toMatch(/- \*\*Created At\*\*: \d{4}-\d{2}-\d{2}T/)
+		expect(rawCreated).not.toContain('**Closed At**')
+
+		const closed = handleWorkflowTask({
+			cwd: root,
+			action: 'transition',
+			id: 'TASK-001',
+			status: '[x] CLOSED',
+			tokensSpent: 1500
+		})
+		expect(closed.isError).toBeFalsy()
+
+		const rawClosed = readFileSync(taskFile, 'utf-8')
+		expect(rawClosed).toMatch(/- \*\*Closed At\*\*: \d{4}-\d{2}-\d{2}T/)
+		expect(rawClosed).toContain('- **Tokens Spent**: 1500')
+
+		const filteredTokens = await handleWorkflowInspect({
+			cwd: root,
+			action: 'list',
+			minTokens: 1000,
+			maxTokens: 2000
+		})
+		expect(filteredTokens.content[0].text).toContain('TASK-001')
+
+		const filteredOutTokens = await handleWorkflowInspect({
+			cwd: root,
+			action: 'list',
+			minTokens: 2000
+		})
+		expect(filteredOutTokens.content[0].text).not.toContain('TASK-001')
+
+		const filteredDates = await handleWorkflowInspect({
+			cwd: root,
+			action: 'list',
+			createdAfter: '2020-01-01T00:00:00.000Z',
+			closedAfter: '2020-01-01T00:00:00.000Z'
+		})
+		expect(filteredDates.content[0].text).toContain('TASK-001')
+
+		const filteredFuture = await handleWorkflowInspect({
+			cwd: root,
+			action: 'list',
+			closedAfter: '2099-01-01T00:00:00.000Z'
+		})
+		expect(filteredFuture.content[0].text).not.toContain('TASK-001')
+	})
+
+	it('enforces runCheck (ai:check) and runTest (ai:test) completion gates', () => {
+		handleWorkflowInit({ cwd: root })
+		writeFileSync(
+			join(root, 'package.json'),
+			JSON.stringify({
+				name: 'tmp-test',
+				scripts: {
+					'ai:check': 'node -e "process.exit(0)"',
+					'ai:test': 'node -e "process.exit(1)"'
+				}
+			}),
+			'utf-8'
+		)
+
+		handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Gated Task',
+			problem: 'Verify gates.',
+			scope: '`src/a.ts`',
+			acceptanceCriteria: [{ text: 'Done', checked: true }]
+		})
+
+		const failedTestGate = handleWorkflowTask({
+			cwd: root,
+			action: 'transition',
+			id: 'TASK-001',
+			status: '[x] CLOSED',
+			runCheck: true,
+			runTest: true
+		})
+		expect(failedTestGate.isError).toBe(true)
+		expect(failedTestGate.content[0].text).toContain('Completion gate "npm run ai:test" failed')
+
+		const passedCheckOnly = handleWorkflowTask({
+			cwd: root,
+			action: 'transition',
+			id: 'TASK-001',
+			status: '[x] CLOSED',
+			runCheck: true,
+			runTest: false
+		})
+		expect(passedCheckOnly.isError).toBeFalsy()
 	})
 })
 

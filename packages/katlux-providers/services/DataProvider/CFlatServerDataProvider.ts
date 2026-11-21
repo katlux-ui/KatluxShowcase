@@ -24,14 +24,26 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	contextKey: string = ""
 	encryption?: IProviderEncryptionOptions
 	protected _allData: TRow[] = []
+	private _unpaginatedData: TRow[] | null = null
+	private _unpaginatedDataSignature: string | null = null
 	protected _isAccumulating: boolean = false
 	protected _inFlightLoadMore: boolean = false
 
 	get allData(): TRow[] {
+		if (this._unpaginatedData !== null && this._unpaginatedDataSignature === this._querySignature()) {
+			return this._unpaginatedData
+		}
 		return this._allData
 	}
 	set allData(val: TRow[]) {
+		this._unpaginatedData = null
+		this._unpaginatedDataSignature = null
 		this._allData = Array.isArray(val) ? val : []
+	}
+
+	protected _invalidateUnpaginatedData(): void {
+		this._unpaginatedData = null
+		this._unpaginatedDataSignature = null
 	}
 
 	private latestRequestId = 0
@@ -478,7 +490,9 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	 * page (always < rowCount), and after fetchAll() it holds the full dataset.
 	 */
 	override get hasMore(): boolean {
-		return super.hasMore
+		if (this._rowCount <= 0 || this._pageSize <= 0) return false
+		const effectivePage = this._loadedThroughPage ?? this._currentPage
+		return (effectivePage * this._pageSize) < this._rowCount
 	}
 
 	/**
@@ -538,7 +552,8 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				)
 				rows = verifiedRows
 			}
-			this._allData = rows
+			this._unpaginatedData = rows
+			this._unpaginatedDataSignature = this._querySignature()
 			this.notify()
 			return rows
 		}
@@ -550,6 +565,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this._currentPage = 1
 		this._invalidateRangeCache()
 		this._invalidateVerifiedStream()
+		this._invalidateUnpaginatedData()
 		await this.loadPageData(hardRefresh ? { disableCache: true, page: 1 } : { page: 1 })
 	}
 

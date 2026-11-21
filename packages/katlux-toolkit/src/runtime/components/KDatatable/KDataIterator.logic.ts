@@ -83,7 +83,7 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 		setCurrentPage,
 		setPageSize,
 		setFilter
-	} = useDataProvider(props.dataProvider)
+	} = useDataProvider(() => props.dataProvider)
 
 	const selectedRows: Ref<any[]> = props.selectedRows !== undefined
 		? ref(props.selectedRows)
@@ -92,8 +92,8 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 		? ref(props.selectAll)
 		: ref(false)
 
-	const idKey = (props.dataProvider as any)?.idKey || 'id'
-	const getRowId = (row: any) => row?.[idKey] ?? row?.id ?? row
+	const idKey = computed(() => (props.dataProvider as any)?.idKey || 'id')
+	const getRowId = (row: any) => row?.[idKey.value] ?? row?.id ?? row
 
 	const pageRows = computed<any[]>((): any[] => {
 		return (pageData.value as any[]) || []

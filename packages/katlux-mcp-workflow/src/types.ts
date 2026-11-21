@@ -34,7 +34,10 @@ export interface IParsedTask {
 	priority: string
 	type?: string
 	created: string
+	createdAt?: string
 	updated?: string
+	closedAt?: string
+	tokensSpent?: number
 	status: TCanonicalTaskStatus | string
 	statusIsCanonical: boolean
 	dependencies?: string
@@ -119,6 +122,7 @@ export interface IWorkflowTaskArgs {
 	cwd?: string
 	action: 'create' | 'update' | 'transition' | 'archive'
 	id?: string
+	parentId?: string
 	prefix?: TTaskPrefix
 	title?: string
 	priority?: TTaskPriority | string
@@ -134,6 +138,9 @@ export interface IWorkflowTaskArgs {
 	milestone?: string
 	component?: string
 	force?: boolean
+	runCheck?: boolean
+	runTest?: boolean
+	tokensSpent?: number
 }
 
 export interface IWorkflowInspectArgs {
@@ -146,6 +153,12 @@ export interface IWorkflowInspectArgs {
 	milestone?: string
 	relatedTask?: string
 	component?: string
+	createdAfter?: string
+	createdBefore?: string
+	closedAfter?: string
+	closedBefore?: string
+	minTokens?: number
+	maxTokens?: number
 	sortBy?: 'id' | 'priority' | 'status' | 'milestone'
 	limit?: number
 	repair?: boolean

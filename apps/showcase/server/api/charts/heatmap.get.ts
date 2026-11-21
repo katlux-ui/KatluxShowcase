@@ -59,7 +59,7 @@ export default defineEventHandler(async (event) => {
 
 	const etag = generateETag(resultData)
 	setResponseHeader(event, 'ETag', etag)
-	setResponseHeader(event, 'Cache-Control', 'no-cache')
+	setResponseHeader(event, 'Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400')
 	const ifNoneMatch = getRequestHeader(event, 'if-none-match')
 	if (ifNoneMatch === etag) { setResponseStatus(event, 304); return '' }
 

@@ -1,7 +1,7 @@
 <template lang="pug">
 .k-product-list(:class="{ 'is-grid': isGrid, 'is-list': !isGrid, 'is-virtual-scroll': props.virtualScroll }" :style="containerVars")
 	//- Loading state
-	.loading-container(v-if="loading")
+	.loading-container(v-if="loading && (!props.virtualScroll || displayProducts.length === 0)")
 		slot(name="loading" :loading="loading")
 			.list-container
 				.k-product-skeleton-card(v-for="i in skeletonCount" :key="i")
@@ -73,7 +73,6 @@ import { computed } from 'vue'
 import type { KProductItemData, KProductRowAction } from '../../types/product'
 import { ADataProvider } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
-import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
 import { useKProductListLogic } from './KProductList.logic'
 
 const { t } = useKatluxI18n()
@@ -81,6 +80,7 @@ const { t } = useKatluxI18n()
 const emit = defineEmits<{
 	(e: 'update:currentPage', page: number): void
 	(e: 'update:pageSize', size: number): void
+	(e: 'page-change', page: number): void
 }>()
 
 const props = withDefaults(defineProps<{
@@ -114,7 +114,19 @@ const props = withDefaults(defineProps<{
 	urlPageParam: undefined
 })
 
-const { isGrid, pageRows, loading, emitPageUpdate } = useKProductListLogic(props as any, emit)
+const {
+	isGrid,
+	pageRows,
+	displayRows: displayProducts,
+	datasetItems,
+	startIndex,
+	containerRef,
+	onScroll,
+	containerCssVars,
+	effectiveItemHeight,
+	loading,
+	emitPageUpdate
+} = useKProductListLogic(props as any, emit)
 
 const skeletonCount = computed(() => Number(props.gridColumns) || 4)
 
@@ -123,65 +135,9 @@ const containerVars = computed(() => ({
 	'--k-product-gap': props.gap
 }))
 
-// Virtual scroll data source
-const productItems = computed<KProductItemData[]>(() => {
-	const currentRows = pageRows.value
-	const dp = props.dataProvider as any
-	if (props.virtualScroll) {
-		if (Array.isArray(dp?.rowMap)) return dp.rowMap
-		if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
-		if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
-		if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
-		if (Array.isArray(dp?.allData?.value)) return dp.allData.value
-		if (Array.isArray(dp?.allData)) return dp.allData
-		if (Array.isArray(dp?.data)) return dp.data
-	}
-	return currentRows
-})
-
-const columnsCount = computed(() => (isGrid.value ? Number(props.gridColumns) || 4 : 1))
-const effectiveItemHeight = computed(() => {
-	if (typeof props.itemHeight === 'number' && props.itemHeight > 0) return props.itemHeight
-	return isGrid.value ? 350 : 140
-})
-
-const {
-	visibleItems,
-	startIndex,
-	endIndex,
-	topSpacerHeight,
-	bottomSpacerHeight,
-	containerRef,
-	onScroll,
-	scrollToIndex,
-	containerCssVars
-} = useVirtualScroll({
-	items: productItems,
-	itemHeight: effectiveItemHeight,
-	containerHeight: props.viewportHeight || 600,
-	columns: columnsCount,
-	buffer: props.buffer ?? 2,
-	virtualScroll: computed(() => !!props.virtualScroll),
-	onThresholdReach: () => {
-		const dp = props.dataProvider as any
-		if (typeof dp?.loadMore === 'function') {
-			dp.loadMore()
-		} else if (typeof dp?.nextPage === 'function' && dp.hasMore) {
-			dp.nextPage()
-		}
-	}
-})
-
-const displayProducts = computed(() => {
-	if (props.virtualScroll) {
-		return visibleItems.value
-	}
-	return pageRows.value
-})
-
 const isEmpty = computed(() => {
 	if (props.virtualScroll) {
-		return productItems.value.length === 0
+		return datasetItems.value.length === 0
 	}
 	return pageRows.value.length === 0
 })

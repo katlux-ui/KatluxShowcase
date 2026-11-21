@@ -218,7 +218,7 @@ describe('useKatluxForm Composable Unit Tests', () => {
 		it('supports simple callback validator', async () => {
 			const form = useKatluxForm({
 				initialValues: { age: 15 },
-				schema: (values) => {
+				schema: (values: any) => {
 					const errors: Record<string, string> = {}
 					if (values.age < 18) {
 						errors.age = 'Must be 18 or older'

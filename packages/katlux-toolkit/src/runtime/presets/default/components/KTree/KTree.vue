@@ -20,7 +20,7 @@
 				:ref="(el) => setVirtualNodeRef(getNodeKey(row, startIndex + idx), el)"
 				:data-node-id="getNodeKey(row, startIndex + idx)"
 				:class="{ 'has-children': (row.__treeNode?.hasChildren || row.hasChildren), 'is-selected': isSelected(row) }"
-				:style="{ '--tree-depth': (row.__treeNode?.depth ?? row.depth ?? 0) }"
+				:style="getRowStyle(row, startIndex + idx)"
 				role="treeitem"
 				:aria-expanded="(row.__treeNode?.hasChildren || row.hasChildren) ? (row.__treeNode?.isExpanded ?? row.isExpanded) : undefined"
 				:aria-level="((row.__treeNode?.depth ?? row.depth ?? 0) + 1)"
@@ -268,6 +268,16 @@ const focusedNodeId = ref<string | number | null>(null)
 
 const getNodeKey = (row: TTreeRow, idx?: number): string | number => {
 	return row[props.idKey] ?? row.id ?? row.__treeNode?.id ?? (idx !== undefined ? idx : 0)
+}
+
+const getRowStyle = (row: TTreeRow, index: number): Record<string, string | number> => {
+	const style: Record<string, string | number> = {
+		'--tree-depth': row.__treeNode?.depth ?? row.depth ?? 0
+	}
+	if (typeof props.itemHeight === 'function') {
+		style.height = `${props.itemHeight(row, index)}px`
+	}
+	return style
 }
 
 const effectiveFocusedNodeId = computed<string | number | null>(() => {

@@ -40,10 +40,10 @@ describe('Mutation Isolation & Create Fallback (Issues 7 & 8)', () => {
 		expect(receivedData.length).toBe(1)
 	})
 
-	it('CAPIFlatClientDataProvider.create executes fallback refresh when API does not return item property', async () => {
+	it('CAPIFlatClientDataProvider.create performs optimistic local insert when refreshOnMutation is false and API returns id without item', async () => {
 		const dataProvider = new CAPIFlatClientDataProvider()
 		dataProvider.setData([{ id: 1, name: 'Initial' }])
-		dataProvider.refreshOnMutation = false // Testing local create path
+		dataProvider.refreshOnMutation = false // Testing local optimistic create path
 
 		let refreshCalled = false
 		vi.spyOn(dataProvider, 'refresh').mockImplementation(async () => {
@@ -59,8 +59,10 @@ describe('Mutation Isolation & Create Fallback (Issues 7 & 8)', () => {
 		dataProvider.setAPIUrl('https://api.example.com/items')
 		await dataProvider.create({ name: 'New Record' })
 
-		// When API returns no .item, fallback refresh(true) MUST be triggered so new record appears
-		expect(refreshCalled).toBe(true)
+		// With refreshOnMutation: false, create() appends optimistically without full refresh(true)
+		expect(refreshCalled).toBe(false)
+		expect(dataProvider.allData.length).toBe(2)
+		expect(dataProvider.allData[1]).toMatchObject({ id: 2 })
 	})
 
 	it('CAPIFlatClientDataProvider does not overwrite allData with mutation response', async () => {

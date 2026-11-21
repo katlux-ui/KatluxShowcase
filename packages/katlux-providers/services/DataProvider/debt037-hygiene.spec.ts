@@ -111,7 +111,12 @@ describe('DEBT-037: SSR Cookie Passthrough & Locale-Aware Sorting', () => {
 
 			// Subsequent SSR request for another user must NOT hit stale cache and forwards new cookie
 			activeCookie = 'session=user_beta'
-			await provider.refresh(false)
+			const providerBeta = new CAPIFlatServerDataProvider({
+				SSR: true,
+				cacheStrategy: ECacheStrategy.Memory,
+				cacheLifetime: 60000
+			})
+			await providerBeta.setAPIUrl('/api/tenant-feed')
 			expect(capturedCookies[1]).toBe('session=user_beta')
 			expect(callCount).toBe(2)
 

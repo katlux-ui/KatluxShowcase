@@ -604,5 +604,65 @@ describe('useVirtualDataset Composable Unit Tests (DEBT-019)', () => {
 			expect(displayRows.value[0].title).toBe('Mutated 21')
 			expect(deliveredRowsCache.value.get(21)?.title).toBe('Mutated 21')
 		})
+
+		it('purges deliveredRowsCache and deliveredIndexCache when swapping to a different provider with overlapping IDs', async () => {
+			const dp1 = new CFlatClientDataProvider({ pageSize: 10 })
+			await dp1.setData(Array.from({ length: 20 }, (_, i) => ({ id: i + 1, name: `P1-${i + 1}` })))
+
+			const dp2 = new CFlatClientDataProvider({ pageSize: 10 })
+			await dp2.setData(Array.from({ length: 20 }, (_, i) => ({ id: i + 1, name: `P2-${i + 1}` })))
+
+			const activeDp = ref<any>(dp1)
+			const { displayRows, deliveredRowsCache } = useVirtualDataset({
+				dataProvider: activeDp,
+				virtualScroll: true,
+				itemHeight: 40,
+				viewportHeight: 400,
+				buffer: 0,
+				pageSize: 10
+			})
+
+			await nextTick()
+			expect(displayRows.value[0].name).toBe('P1-1')
+			expect(deliveredRowsCache.value.get(1)?.name).toBe('P1-1')
+
+			// Swap to a different provider instance with overlapping IDs (1..20)
+			activeDp.value = dp2
+			await nextTick()
+			await new Promise(resolve => setTimeout(resolve, 40))
+			await nextTick()
+
+			expect(displayRows.value[0].name).toBe('P2-1')
+			expect(deliveredRowsCache.value.get(1)?.name).toBe('P2-1')
+		})
+
+		it('passes deliveredIndexCache rows to function itemHeight for random-access indices', async () => {
+			const dp = new CFlatClientDataProvider({ pageSize: 5 })
+			await dp.setData(Array.from({ length: 15 }, (_, i) => ({ id: i + 1, tall: i >= 10 })))
+
+			const seenIndices = new Map<number, any>()
+			const { totalHeight, scrollTop, onScroll } = useVirtualDataset({
+				dataProvider: dp,
+				virtualScroll: true,
+				itemHeight: (row: any, index: number) => {
+					seenIndices.set(index, row)
+					return row?.tall ? 80 : 40
+				},
+				viewportHeight: 200,
+				buffer: 0,
+				pageSize: 5
+			})
+
+			await nextTick()
+			// Scroll to bottom to trigger page 3 (indices 10..14)
+			scrollTop.value = 400
+			onScroll({ target: { scrollTop: 400, clientHeight: 200 } } as any)
+			await nextTick()
+			await new Promise(resolve => setTimeout(resolve, 40))
+			await nextTick()
+
+			expect(seenIndices.get(10)?.id).toBe(11)
+			expect(totalHeight.value).toBeGreaterThanOrEqual(600)
+		})
 	})
 })

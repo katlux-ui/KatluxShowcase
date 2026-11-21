@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import {
 	clearWorkspaceIndexCache,
 	getOrSyncWorkspaceIndex,
-	handleInspectProject as handleCoreInspectProject
+	handleInspectProject as handleCoreInspectProject,
+	setTestServerRoot
 } from '@katlux/mcp-core'
 import { handleValidateCode } from '../src/tools/validateCode.js'
 import { katluxEnricher } from '../src/index.js'
@@ -14,6 +15,7 @@ const createdDirs: string[] = []
 
 function makeFixture(): string {
 	const dir = mkdtempSync(join(tmpdir(), 'katlux-task074-helper-'))
+	setTestServerRoot(dir)
 	createdDirs.push(dir)
 	writeFileSync(
 		join(dir, 'package.json'),
@@ -26,6 +28,7 @@ function makeFixture(): string {
 }
 
 afterEach(() => {
+	setTestServerRoot(process.cwd())
 	clearWorkspaceIndexCache()
 	while (createdDirs.length > 0) {
 		rmSync(createdDirs.pop()!, { recursive: true, force: true })

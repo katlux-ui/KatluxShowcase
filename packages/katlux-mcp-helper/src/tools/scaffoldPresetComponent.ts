@@ -1,8 +1,18 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { resolve, relative } from 'node:path'
+import { resolve, relative, dirname } from 'node:path'
 import { z } from 'zod'
 import type { IScaffoldPresetComponentOptions, IMcpToolResult } from '../types.js'
-import { assertSafeWorkspace, isDescendantOf } from '@katlux/mcp-core'
+import { assertNotUncPath, assertSafeWorkspace, isDescendantOf, toCanonical } from '@katlux/mcp-core'
+
+function resolveDeepestExistingCanonical(targetPath: string): string {
+	let current = resolve(targetPath)
+	while (!existsSync(current)) {
+		const parent = dirname(current)
+		if (parent === current) break
+		current = parent
+	}
+	return toCanonical(current)
+}
 import presetContractsData from '../data/preset-contracts.manifest.json' with { type: 'json' }
 
 export interface IContractProp {
@@ -352,6 +362,7 @@ export function scaffoldPresetComponent({
 	let targetPresetDir: string
 
 	if (customPresetDir && typeof customPresetDir === 'string') {
+		assertNotUncPath(customPresetDir)
 		targetPresetDir = resolve(resolvedCwd, customPresetDir)
 	} else {
 		// Discover in standard Nuxt locations or default based on app/ directory presence
@@ -368,7 +379,7 @@ export function scaffoldPresetComponent({
 		}
 	}
 
-	if (!isDescendantOf(resolvedCwd, targetPresetDir)) {
+	if (!isDescendantOf(resolvedCwd, targetPresetDir) || !isDescendantOf(toCanonical(resolvedCwd), resolveDeepestExistingCanonical(targetPresetDir))) {
 		throw new Error('Security Error: Target path escapes workspace root.')
 	}
 

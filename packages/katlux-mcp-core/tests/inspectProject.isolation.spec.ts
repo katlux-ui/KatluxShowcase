@@ -7,7 +7,8 @@ import {
 	handleInspectProject,
 	clearWorkspaceIndexCache,
 	runGit,
-	getGitHistory
+	getGitHistory,
+	setTestServerRoot
 } from '../src/index.js'
 import { getOrSyncWorkspaceIndex } from '../src/introspection/index.js'
 
@@ -16,11 +17,13 @@ describe('DEBT-044: Repo-agnostic decoupling, test isolation, git hardening & cu
 
 	function createTempProject(prefix = 'katlux-debt044-'): string {
 		const dir = mkdtempSync(join(tmpdir(), prefix))
+		setTestServerRoot(dir)
 		tempDirs.push(dir)
 		return dir
 	}
 
 	afterEach(() => {
+		setTestServerRoot(process.cwd())
 		clearWorkspaceIndexCache()
 		for (const dir of tempDirs) {
 			if (existsSync(dir)) {

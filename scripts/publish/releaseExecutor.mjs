@@ -17,6 +17,7 @@ import {
 	findBlockedUpstream,
 	formatSummaryTable,
 	isPrereleaseVersion,
+	prepareAndPrebuild,
 	restoreUnpublishedPackages
 } from './versioningAndPlans.mjs'
 
@@ -212,8 +213,21 @@ export async function executeReleasePlan(releasePlan, packageSnapshots, options 
 		if (packageSnapshots?.has(item.jsonPath)) fs.writeFileSync(item.jsonPath, packageSnapshots.get(item.jsonPath), 'utf-8')
 	}
 
+	const allowForceLatest = options.forceLatest !== undefined ? options.forceLatest : forceLatest
+	if (!dryRun && !allowForceLatest) {
+		const unsafeLatest = releasePlan.filter(
+			item => item.targetChannel === 'latest' && isPrereleaseVersion(item.targetVersion)
+		)
+		if (unsafeLatest.length > 0) {
+			const list = unsafeLatest.map(i => `${i.name}@${i.targetVersion}`).join(', ')
+			throw new Error(
+				`Pre-release version(s) cannot be published with 'latest' dist-tag without --force-latest: ${list}`
+			)
+		}
+	}
+
 	if (!dryRun && !options.alreadyPrepared) {
-		applyReleasePlanToPackageJsons(releasePlan, { isDryRun: false })
+		prepareAndPrebuild(releasePlan, packageSnapshots, { isDryRun: false, execFn })
 	}
 
 	for (let i = 0; i < releasePlan.length; i++) {

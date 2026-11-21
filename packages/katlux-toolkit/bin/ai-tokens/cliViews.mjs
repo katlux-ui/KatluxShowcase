@@ -1,18 +1,12 @@
 import { basename } from 'node:path'
 import {
 	ANSI,
-	BRAIN_DIR,
 	estimateTokens,
 	formatBytes,
 	formatDateTime,
 	formatTokens
 } from './formatAndDates.mjs'
-import {
-	analyzeSession,
-	getConversationPreviewFast,
-	getConversations,
-	parseTranscript
-} from './transcriptParser.mjs'
+import { getIdeAdapter, SUPPORTED_IDES } from './adapters/index.mjs'
 import { generateWeekReport, listDetectedProjects } from './reportGenerator.mjs'
 
 const { RESET, BOLD, DIM, CYAN, GREEN, YELLOW, RED, MAGENTA, BLUE } = ANSI
@@ -65,15 +59,15 @@ export function renderConversationListView({ filteredConversations, projectFilte
 }
 
 /** Renders the detailed token breakdown and optional chronology for a single session. */
-export function renderSingleConversationDetailView(selectedConv, allConversations, showDetail) {
-	const steps = parseTranscript(selectedConv.path)
+export function renderSingleConversationDetailView(selectedConv, allConversations, showDetail, adapter = getIdeAdapter('antigravity')) {
+	const steps = adapter.parseTranscript(selectedConv.path)
 	if (!steps) {
 		console.log(`${RED}No transcript found for conversation ${selectedConv.id}${RESET}`)
 		process.exit(1)
 	}
 
-	const previewMeta = getConversationPreviewFast(selectedConv.path)
-	const data = analyzeSession(steps, selectedConv.id, selectedConv.mtime, previewMeta.project)
+	const previewMeta = adapter.getConversationPreviewFast(selectedConv.path)
+	const data = adapter.analyzeSession(steps, selectedConv.id, selectedConv.mtime, previewMeta.project)
 	const convIndex = allConversations.findIndex(c => c.id === selectedConv.id) + 1
 
 	console.log(`\n${BOLD}╭──────────────────────────────────────────────────────────────────────────╮${RESET}`)
@@ -169,8 +163,46 @@ export function renderSingleConversationDetailView(selectedConv, allConversation
 	}
 }
 
+/** Parses `--ide <name>` or `--ide=<name>` from CLI args (defaults to `antigravity`). */
+export function parseIdeArg(args = []) {
+	for (let i = 0; i < args.length; i++) {
+		const arg = args[i]
+		if (arg.startsWith('--ide=')) {
+			return arg.slice('--ide='.length).trim() || 'antigravity'
+		}
+		if (arg === '--ide' && args[i + 1] && !args[i + 1].startsWith('-')) {
+			return args[i + 1].trim()
+		}
+	}
+	return 'antigravity'
+}
+
 /** CLI argument parser and dispatcher for `katlux-tokens`. */
 export function runAiTokensCli(args = process.argv.slice(2)) {
+	if (args.includes('-h') || args.includes('--help')) {
+		console.log(`Usage: ai-tokens [options] [index|id]`)
+		console.log(`  --ide <name>        IDE transcript adapter (${SUPPORTED_IDES.join(' | ')}, default: antigravity)`)
+		console.log(`  -P, --project <name> Filter by project name (or 'current' / '.')`)
+		console.log(`  --projects          List all detected projects`)
+		console.log(`  -r, --report        Generate weekly token report`)
+		console.log(`  -w, --week <YYYY-Www> Filter weekly report`)
+		console.log(`  --md, --save        Output Markdown / save report`)
+		console.log(`  -s, --search <q>    Search conversations`)
+		console.log(`  -p, --page <n>      Paginated list view`)
+		console.log(`  -l, --limit <n>     Items per page (default: 100)`)
+		console.log(`  -d, --detail        Show full step chronology`)
+		process.exit(0)
+	}
+
+	const ideName = parseIdeArg(args)
+	let adapter
+	try {
+		adapter = getIdeAdapter(ideName)
+	} catch (err) {
+		console.log(`${RED}${err.message}${RESET}`)
+		process.exit(1)
+	}
+
 	const showDetail = args.includes('-d') || args.includes('--detail')
 
 	let projectFilter = ''
@@ -181,8 +213,8 @@ export function runAiTokensCli(args = process.argv.slice(2)) {
 	}
 
 	if (args.includes('--projects') || (args.includes('-P') && !projectFilter)) {
-		const all = getConversations().map(c => ({ ...c, preview: getConversationPreviewFast(c.path) }))
-		listDetectedProjects(all)
+		const all = adapter.getConversations().map(c => ({ ...c, preview: adapter.getConversationPreviewFast(c.path) }))
+		listDetectedProjects(all, adapter)
 		process.exit(0)
 	}
 
@@ -195,7 +227,7 @@ export function runAiTokensCli(args = process.argv.slice(2)) {
 	if (weekArgIdx !== -1 && args[weekArgIdx + 1]) weekFilter = args[weekArgIdx + 1]
 
 	if (isReport || weekFilter) {
-		generateWeekReport({ weekFilter, projectFilter, asMarkdown, saveFile })
+		generateWeekReport({ weekFilter, projectFilter, asMarkdown, saveFile, adapter })
 		process.exit(0)
 	}
 
@@ -211,16 +243,16 @@ export function runAiTokensCli(args = process.argv.slice(2)) {
 	const limitArgIdx = args.findIndex(a => a === '-l' || a === '--limit')
 	if (limitArgIdx !== -1 && args[limitArgIdx + 1]) limit = Math.max(1, parseInt(args[limitArgIdx + 1], 10) || 100)
 
-	const allConversations = getConversations()
+	const allConversations = adapter.getConversations()
 	if (allConversations.length === 0) {
-		console.log(`${RED}No conversations found in ${BRAIN_DIR}${RESET}`)
+		console.log(`${RED}${adapter.emptyMessage}${RESET}`)
 		process.exit(1)
 	}
 
 	const mappedConversations = allConversations.map((c, i) => ({
 		...c,
 		originalIndex: i + 1,
-		preview: getConversationPreviewFast(c.path, searchQuery)
+		preview: adapter.getConversationPreviewFast(c.path, searchQuery)
 	}))
 
 	const projectFiltered = projectFilter
@@ -236,7 +268,7 @@ export function runAiTokensCli(args = process.argv.slice(2)) {
 		: projectFiltered
 
 	const positionalArgs = args.filter(a =>
-		!a.startsWith('-') && a !== String(page) && a !== String(limit) && a !== searchQuery && a !== weekFilter && a !== projectFilter
+		!a.startsWith('-') && a !== String(page) && a !== String(limit) && a !== searchQuery && a !== weekFilter && a !== projectFilter && a !== ideName
 	)
 	const targetArg = positionalArgs[0]
 	const targetIndex = targetArg && /^\d+$/.test(targetArg) ? parseInt(targetArg, 10) : null
@@ -264,6 +296,6 @@ export function runAiTokensCli(args = process.argv.slice(2)) {
 		selectedConv = found
 	}
 
-	renderSingleConversationDetailView(selectedConv, allConversations, showDetail)
+	renderSingleConversationDetailView(selectedConv, allConversations, showDetail, adapter)
 }
 

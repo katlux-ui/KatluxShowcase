@@ -7,6 +7,7 @@ import {
 	clearWorkspaceIndexCache,
 	analyzeOrmAndDatabase,
 	analyzeTypesAndClasses,
+	setTestServerRoot,
 	type IInspectProjectArgs
 } from '@katlux/mcp-core'
 import { checkPresetContractDrift, katluxEnricher } from '../src/index.js'
@@ -20,6 +21,7 @@ describe('Katlux Project Introspection Phase 3 (TASK-057-6)', () => {
 	beforeEach(() => {
 		clearWorkspaceIndexCache()
 		fixtureDir = mkdtempSync(join(tmpdir(), 'katlux-phase3-fixture-'))
+		setTestServerRoot(fixtureDir)
 
 		// 1. package.json & nuxt.config.ts
 		writeFileSync(

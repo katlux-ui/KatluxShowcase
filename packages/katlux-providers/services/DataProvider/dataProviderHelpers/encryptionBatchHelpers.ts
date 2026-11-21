@@ -56,7 +56,23 @@ export async function prepareIncomingEncryptedRows<TRow>(
 	if (!host.isEncryptionEnabled || rows.length === 0) {
 		return { rows, preEncrypted: false, stale: Boolean(options?.isStale?.()) }
 	}
-	const isPreEnc = host.encryption?.preEncrypted ?? isDataEncrypted(undefined, rows)
+	let isPreEnc = host.encryption?.preEncrypted ?? isDataEncrypted(undefined, rows)
+	if (isPreEnc && host.encryption?.preEncrypted === undefined && host.encryption?.fields && host.encryption.fields.length > 0) {
+		const fields = host.encryption.fields
+		const sampleLimit = Math.min(rows.length, 64)
+		for (let i = 0; i < sampleLimit; i++) {
+			const r = rows[i] as any
+			if (!r || typeof r !== 'object' || r.__encrypted === true) continue
+			for (let j = 0; j < fields.length; j++) {
+				const v = r[fields[j]]
+				if (v !== undefined && v !== null && (typeof v !== 'object' || v.__encrypted !== true)) {
+					isPreEnc = false
+					break
+				}
+			}
+			if (!isPreEnc) break
+		}
+	}
 	if (isPreEnc) {
 		if (host.searchIndex) {
 			await host.indexPreEncryptedRows(rows)
@@ -86,9 +102,21 @@ export async function prepareIncomingEncryptedRows<TRow>(
 	}
 
 	if (options?.populateCache && host.encryption?.decryptedCache) {
+		const fields = host.encryption?.fields
 		for (let i = 0; i < encryptedRows.length; i++) {
-			host.cacheDecryptedRow(encryptedRows[i], rows[i])
-			recordDecryptedNodeMap(options.decryptedNodeMap, host.idKey, rows[i], rows[i])
+			const plainCandidate = rows[i] as any
+			const hasEncryptedEnvelope =
+				plainCandidate &&
+				typeof plainCandidate === 'object' &&
+				(plainCandidate.__encrypted === true ||
+					(fields && fields.some(f => {
+						const v = plainCandidate[f]
+						return v !== null && typeof v === 'object' && v.__encrypted === true
+					})))
+			if (!hasEncryptedEnvelope) {
+				host.cacheDecryptedRow(encryptedRows[i], rows[i])
+				recordDecryptedNodeMap(options.decryptedNodeMap, host.idKey, rows[i], rows[i])
+			}
 		}
 	}
 	return { rows: encryptedRows, preEncrypted: false, stale: false }

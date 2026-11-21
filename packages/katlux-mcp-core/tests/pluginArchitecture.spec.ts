@@ -8,7 +8,8 @@ import {
 	discoverWorkspacePlugins,
 	hasKatluxPackages,
 	clearWorkspaceIndexCache,
-	handleInspectProject
+	handleInspectProject,
+	setTestServerRoot
 } from '../src/index.js'
 import { createKatluxHelperPlugin } from '../../katlux-mcp-helper/src/index.js'
 import { createKatluxWorkflowPlugin } from '../../katlux-mcp-workflow/src/index.js'
@@ -22,11 +23,13 @@ describe('3-Package Single-Process MCP Plugin Architecture & Isolation', () => {
 
 	function createTempWorkspace(prefix: string): string {
 		const dir = mkdtempSync(join(tmpdir(), prefix))
+		setTestServerRoot(dir)
 		tempDirs.push(dir)
 		return dir
 	}
 
 	afterEach(() => {
+		setTestServerRoot(process.cwd())
 		clearWorkspaceIndexCache()
 		for (const dir of tempDirs) {
 			if (existsSync(dir)) rmSync(dir, { recursive: true, force: true })

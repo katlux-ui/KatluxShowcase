@@ -1803,7 +1803,7 @@
       }
     ],
     "defaults": {
-      "scrollMode": "'container'"
+      "scrollMode": "'window'"
     },
     "emits": [],
     "slots": [

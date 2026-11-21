@@ -4,14 +4,13 @@
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/presets` & `@katlux/showcase`
-- **Depends On**:
-  - `[TASK-009] KDrawer Sliding Overlay Panel Component` ([TASK-009-kdrawer-sliding-overlay-panel.md](TASK-009-kdrawer-sliding-overlay-panel.md))
-  - `[TASK-010] KColorPicker Component` ([TASK-010-kcolorpicker-component.md](TASK-010-kcolorpicker-component.md))
+- **Related Tasks**: - `[TASK-009] KDrawer Sliding Overlay Panel Component` ([TASK-009-kdrawer-sliding-overlay-panel.md](TASK-009-kdrawer-sliding-overlay-panel.md))
 - **Assignee**: Unassigned
 
 ---
 
-## 1. Description
+## 1. Objective
+
 Add an interactive, token-only preset visual designer to the showcase. The tool opens via a trigger button that slides out a dedicated drawer panel from the right edge of the screen, covered by a full-page overlay backdrop (using the `KDrawer` component from [TASK-009](TASK-009-kdrawer-sliding-overlay-panel.md)).
 
 Inside this drawer, users can customize all Katlux design tokens in real time, see live components react immediately, and export or copy-paste the resulting SCSS/CSS variable definitions and TypeScript config to use directly as a custom preset in their projects.
@@ -23,7 +22,13 @@ Inside this drawer, users can customize all Katlux design tokens in real time, s
 
 ---
 
-## 2. Token Input Controls & Value Modes
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Token Input Controls & Value Modes
 
 Tokens can be assigned either **primitive values** (raw hex colors, pixels, rem, numbers) or **referenced to other tokens** (token aliasing via `var(--...)`).
 
@@ -37,7 +42,7 @@ Tokens can be assigned either **primitive values** (raw hex colors, pixels, rem,
 
 ---
 
-## 3. Live Reactivity & Export / Import Workflow
+## 4. Live Reactivity & Export / Import Workflow
 
 ### 3.1. Live Preview Reaction
 - Changing any parameter in the drawer immediately updates the CSS custom properties on a reactive preview canvas (or scoped root container).
@@ -72,7 +77,15 @@ Tokens can be assigned either **primitive values** (raw hex colors, pixels, rem,
 
 ---
 
-## 4. Acceptance Criteria
+## 5. Verification
+
+- Showcase page: `http://localhost:3000/presetting/styling/tokens`
+- Visual inspection of right-sliding drawer, overlay, quick-pick swatches, color picker, live component updates, and code export output.
+
+---
+
+## 6. Acceptance Criteria
+
 - [ ] Depends on and integrates `KDrawer` ([TASK-009](TASK-009-kdrawer-sliding-overlay-panel.md)) and `KColorPicker` ([TASK-010](TASK-010-kcolorpicker-component.md)).
 - [ ] Trigger button ("Customize Preset" / "Open Preset Playground") in showcase header/toolbar and `/presetting/styling/tokens` page.
 - [ ] Curated quick-pick palette swatches bar for instant brand theme switching.
@@ -84,9 +97,3 @@ Tokens can be assigned either **primitive values** (raw hex colors, pixels, rem,
 - [ ] One-click export and copy-paste for SCSS (`css-variables.scss`), TypeScript (`app.config.ts`), and JSON.
 - [ ] Import/paste capability to resume editing from existing token code.
 - [ ] Reset button to revert changes to default preset values.
-
----
-
-## 5. Verification
-- Showcase page: `http://localhost:3000/presetting/styling/tokens`
-- Visual inspection of right-sliding drawer, overlay, quick-pick swatches, color picker, live component updates, and code export output.

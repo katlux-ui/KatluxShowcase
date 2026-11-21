@@ -40,7 +40,8 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 					enum: ['create', 'update', 'transition', 'archive'],
 					description: 'Operation to perform on a task'
 				},
-				id: { type: 'string', description: 'Task ID (e.g. "TASK-072") for existing tasks. Forbidden on action="create" (auto-generated); required for update/transition/archive.' },
+				id: { type: 'string', description: 'Task ID (e.g. "TASK-072" or "TASK-072-01") for existing tasks. Forbidden on action="create" (auto-generated); required for update/transition/archive.' },
+				parentId: { type: 'string', description: 'Optional parent task ID (e.g. "TASK-072") on action="create" to allocate a subtask ID like "TASK-072-01".' },
 				prefix: { type: 'string', enum: ['TASK', 'BUG', 'DEBT', 'RFC'], description: 'ID prefix when auto-allocating on create (default: TASK)' },
 				title: { type: 'string', description: 'Task title (required on create)' },
 				priority: { type: 'string', enum: [...TASK_PRIORITIES], description: 'Priority level' },
@@ -109,6 +110,18 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 				force: {
 					type: 'boolean',
 					description: 'Allow archiving even if status is not [x] CLOSED'
+				},
+				runCheck: {
+					type: 'boolean',
+					description: 'Run `npm run ai:check` before closing a task (default: false; recommended for coding tasks)'
+				},
+				runTest: {
+					type: 'boolean',
+					description: 'Run `npm run ai:test` before closing a task (default: false; recommended for coding tasks)'
+				},
+				tokensSpent: {
+					type: 'number',
+					description: 'Optional token count spent on the task, recorded on completion'
 				}
 			},
 			required: ['action']
@@ -155,6 +168,30 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 				component: {
 					type: 'string',
 					description: 'Filter active tasks by component or package name (e.g. "@katlux/toolkit", "KDatatable")'
+				},
+				createdAfter: {
+					type: 'string',
+					description: 'Filter active tasks created at or after this ISO-8601 date/timestamp'
+				},
+				createdBefore: {
+					type: 'string',
+					description: 'Filter active tasks created at or before this ISO-8601 date/timestamp'
+				},
+				closedAfter: {
+					type: 'string',
+					description: 'Filter active tasks closed at or after this ISO-8601 date/timestamp'
+				},
+				closedBefore: {
+					type: 'string',
+					description: 'Filter active tasks closed at or before this ISO-8601 date/timestamp'
+				},
+				minTokens: {
+					type: 'number',
+					description: 'Filter active tasks with tokensSpent >= minTokens'
+				},
+				maxTokens: {
+					type: 'number',
+					description: 'Filter active tasks with tokensSpent <= maxTokens'
 				},
 				sortBy: {
 					type: 'string',

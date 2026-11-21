@@ -74,6 +74,11 @@ export class RequestProvider {
 		RequestProvider.contextResolver = resolver
 	}
 
+	public static getContextResolver(): ((options?: IRequestOptions) => any) | undefined {
+		return RequestProvider.contextResolver
+	}
+
+	private _ambientContext?: any
 	private lastUrl?: string
 	private lastOptions?: IRequestOptions
 	private dataReceivedCallback?: (data: any, generation?: number, url?: string) => void
@@ -84,6 +89,7 @@ export class RequestProvider {
 	private _scopedCipherProviders = new WeakMap<IProviderEncryptionOptions, IEncryptionProvider>()
 
 	constructor(provider?: ACacheProvider | ECacheStrategy, lifetime?: number, deduplicate?: boolean) {
+		this._ambientContext = resolveEffectiveContext(undefined, RequestProvider.contextResolver) || undefined
 		if (provider) this.setCacheProvider(provider)
 		if (lifetime) this.setCacheLifetime(lifetime)
 		if (deduplicate !== undefined) this.setDeduplicate(deduplicate)
@@ -269,6 +275,10 @@ export class RequestProvider {
 
 	registerRequest<T>(url: string, options?: IRequestOptions): Promise<T> {
 		const effectiveOptions: IRequestOptions = { ...options }
+		const resolvedCtx = resolveEffectiveContext(effectiveOptions, RequestProvider.contextResolver) || this._ambientContext
+		if (resolvedCtx && !effectiveOptions.context) {
+			effectiveOptions.context = resolvedCtx
+		}
 		if (!effectiveOptions.encryption && this.encryption) {
 			effectiveOptions.encryption = this.encryption
 		}
@@ -300,9 +310,9 @@ export class RequestProvider {
 			})() as unknown as Promise<T>
 		}
 
-		const inFlightMap = this.getInFlightContainer(options, '__katluxRequestsInFlight', RequestProvider.requestsInFlight)
-		const bridgeMap = this.getInFlightContainer(options, '__katluxInFlightBridges', RequestProvider.inFlightBridges)
-		const uniqueKey = this.getUniqueKey(url, options)
+		const inFlightMap = this.getInFlightContainer(effectiveOptions, '__katluxRequestsInFlight', RequestProvider.requestsInFlight)
+		const bridgeMap = this.getInFlightContainer(effectiveOptions, '__katluxInFlightBridges', RequestProvider.inFlightBridges)
+		const uniqueKey = this.getUniqueKey(url, effectiveOptions)
 		const shouldDeduplicate = (options?.deduplicate ?? this.deduplicate) && method === 'GET'
 
 		if (shouldDeduplicate && inFlightMap.has(uniqueKey)) {
@@ -362,7 +372,7 @@ export class RequestProvider {
 
 				RequestProvider.requestQueue.push({
 					url,
-					options: { ...options, signal: controller.signal },
+					options: { ...effectiveOptions, signal: controller.signal },
 					instance: this,
 					resolve: (val: any) => {
 						const subs = Array.from(bridge.subscribers.values())
@@ -390,7 +400,7 @@ export class RequestProvider {
 		return new Promise<T>((resolve, reject) => {
 			RequestProvider.requestQueue.push({
 				url,
-				options,
+				options: effectiveOptions,
 				instance: this,
 				resolve: resolve as (value: unknown) => void,
 				reject: reject as (error: Error) => void
