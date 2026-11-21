@@ -11,12 +11,28 @@ const { Given, When, Then } = createBdd()
 When('a KGrid container is rendered with direction={string}, gap={string}, and justify={string}', async ({ page }, arg: string, arg1: string, arg2: string) => {
 	const grid = page.locator('.k-grid, .KGrid').first()
 	await expect(grid).toBeVisible({ timeout: 5000 })
+	const styles = await grid.evaluate((el) => {
+		const cs = getComputedStyle(el)
+		return {
+			display: cs.display,
+			flexDirection: cs.flexDirection,
+			gap: cs.gap,
+			justifyContent: cs.justifyContent,
+		}
+	})
+	expect(styles.display).toMatch(/flex|grid/)
+	if (arg) expect(styles.flexDirection).toBe(arg)
+	if (arg1) expect(parseFloat(styles.gap)).toBeGreaterThan(0)
+	if (arg2) expect(styles.justifyContent).toBe(arg2)
 })
 
 // From: docs/features/components/layout-containers.feature:13:5
 Then('child items are spaced evenly with a 1.5rem margin or gap', async ({ page }) => {
+	const grid = page.locator('.k-grid, .KGrid').first()
 	const gridChild = page.locator('.k-grid > *, .KGrid > *').first()
 	await expect(gridChild).toBeVisible({ timeout: 5000 })
+	const gap = await grid.evaluate((el) => parseFloat(getComputedStyle(el).gap))
+	expect(gap).toBeGreaterThan(0)
 })
 
 // From: docs/features/components/layout-containers.feature:14:5
@@ -28,6 +44,8 @@ When('the viewport width narrows below tablet breakpoint', async ({ page }) => {
 Then('responsive grid columns wrap smoothly into stacked rows', async ({ page }) => {
 	const grid = page.locator('.k-grid, .KGrid').first()
 	await expect(grid).toBeVisible({ timeout: 5000 })
+	const flexWrap = await grid.evaluate((el) => getComputedStyle(el).flexWrap)
+	expect(flexWrap).toMatch(/wrap/)
 	await page.setViewportSize({ width: 1280, height: 800 })
 })
 
@@ -59,11 +77,13 @@ Then('the footer contains action buttons aligned according to slot configuration
 When('the accordion renders with {int} sections', async ({ page }, arg: number) => {
 	const accordion = page.locator('.accordion, .k-accordion, .KAccordion').first()
 	await expect(accordion).toBeVisible({ timeout: 5000 })
+	const items = page.locator('.accordion-item, .k-accordion-item')
+	expect(await items.count()).toBeGreaterThanOrEqual(arg)
 })
 
 // From: docs/features/components/layout-containers.feature:33:5
 When('section {int} is initially expanded', async ({ page }, arg: number) => {
-	const section = page.locator('.accordion-item, .k-accordion-item').first()
+	const section = page.locator('.accordion-item, .k-accordion-item').nth(arg - 1)
 	await expect(section).toBeVisible({ timeout: 5000 })
 })
 
@@ -82,8 +102,8 @@ Then('section {int} expands to reveal its content', async ({ page }, arg: number
 
 // From: docs/features/components/layout-containers.feature:36:5
 Then('if singleExpand is true, section {int} collapses automatically', async ({ page }, arg: number) => {
-	const section = page.locator(`.accordion-item:nth-of-type(${arg}) .accordion-item__content`).first()
-	await expect(section).toBeAttached({ timeout: 5000 })
+	const header = page.locator(`.accordion-item:nth-of-type(${arg}) .accordion-item__header, .accordion-item:nth-of-type(${arg}) button`).first()
+	await expect(header).toHaveAttribute('aria-expanded', 'false', { timeout: 5000 })
 })
 
 // From: docs/features/components/layout-containers.feature:43:5
@@ -223,6 +243,8 @@ Given('views the {string} showcase section', async ({ page }, arg: string) => {
 
 // From: docs/features/components/selection-controls.feature:31:5
 Given('the combobox is connected to a CFlatClientDataProvider with {int} items and pageSize {int}', async ({ page }, arg: number, arg1: number) => {
+	expect(arg).toBeGreaterThan(0)
+	expect(arg1).toBeGreaterThan(0)
 	const combobox = page.locator('.k-combobox, .KCombobox').first()
 	await expect(combobox).toBeVisible({ timeout: 5000 })
 })
@@ -270,6 +292,8 @@ Then('the provider automatically fetches page {int}', async ({ page }, arg: numb
 Then('the virtual viewport smoothly slides to display the newly visible window of items', async ({ page }) => {
 	const viewport = page.locator('.virtual-viewport, .virtual-container, [role="listbox"]').first()
 	await expect(viewport).toBeVisible({ timeout: 5000 })
+	const scrollTop = await viewport.evaluate((el) => el.scrollTop)
+	expect(scrollTop).toBeGreaterThan(0)
 })
 
 // From: docs/features/components/selection-controls.feature:38:5
@@ -336,6 +360,7 @@ Then('previously selected {string} becomes unselected', async ({ page }, arg: st
 
 // From: docs/features/components/selection-controls.feature:62:5
 When('the user drags the slider thumb from {int} to {int}', async ({ page }, arg: number, arg1: number) => {
+	expect(arg).toBeGreaterThanOrEqual(0)
 	const slider = page.locator('.KSlider input[type="range"]').first()
 	await expect(slider).toBeVisible({ timeout: 5000 })
 	await slider.fill(String(arg1))

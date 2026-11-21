@@ -16,6 +16,7 @@ import type {
 
 export { buildAadString } from './reencrypt/reencryptKeyring'
 export { reencryptBatch } from './reencrypt/reencryptBatch'
+export { isFieldBlindIndexStale } from './reencrypt/reencryptField'
 
 /**
  * Universal storage-agnostic orchestrator for executing memory-bounded batch

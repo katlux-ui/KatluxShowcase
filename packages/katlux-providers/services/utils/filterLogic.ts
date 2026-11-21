@@ -22,10 +22,11 @@ export const extractFilterFieldNames = (filter: any): string[] => {
 		if (Array.isArray(f.or)) f.or.forEach(walk)
 		if (Array.isArray(f.nand)) f.nand.forEach(walk)
 		if (Array.isArray(f.nor)) f.nor.forEach(walk)
+		if (f.not && typeof f.not === 'object') walk(f.not)
 		if (Array.isArray(f.field)) {
 			f.field.forEach(walk)
 		} else if (f.field && typeof f.field === 'object') {
-			if ('operator' in f.field || 'and' in f.field || 'or' in f.field) {
+			if ('operator' in f.field || 'and' in f.field || 'or' in f.field || 'nand' in f.field || 'nor' in f.field || 'not' in f.field) {
 				walk(f.field)
 			} else {
 				Object.keys(f.field).forEach(k => fields.add(k))
@@ -332,10 +333,28 @@ export const normalizeFilter = (filter: any): IDataFilter | null => {
 			active: filter.active !== false
 		}
 	}
+	if (filter.not && typeof filter.not === 'object') {
+		const normChild = normalizeFilter(filter.not)
+		if (!normChild) return null
+		return {
+			operator: 'not' as any,
+			field: normChild,
+			active: filter.active !== false
+		}
+	}
 
 	// Filter with operator
 	if (filter.operator) {
 		const op = filter.operator
+		if (typeof op === 'string' && op.toLowerCase().trim() === 'not') {
+			const normChild = normalizeFilter(filter.field)
+			if (!normChild) return null
+			return {
+				operator: 'not' as any,
+				field: normChild,
+				active: filter.active !== false
+			}
+		}
 		if (
 			op === EDataFilterOperator.And ||
 			op === EDataFilterOperator.Or ||
@@ -360,7 +379,8 @@ export const normalizeFilter = (filter: any): IDataFilter | null => {
 				EDataFilterOperator.And in filter.field ||
 				EDataFilterOperator.Or in filter.field ||
 				EDataFilterOperator.Nand in filter.field ||
-				EDataFilterOperator.Nor in filter.field
+				EDataFilterOperator.Nor in filter.field ||
+				'not' in filter.field
 			)
 		) {
 			return normalizeFilter(filter.field)
@@ -417,6 +437,9 @@ export const evaluateFilter = (
 	if (!norm || norm.active === false) return true
 
 	const op = norm.operator
+	if ((op as any) === 'not') {
+		return !evaluateFilter(norm.field, row, options)
+	}
 	if (
 		op === EDataFilterOperator.And ||
 		op === EDataFilterOperator.Or ||

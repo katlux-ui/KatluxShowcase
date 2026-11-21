@@ -1,8 +1,18 @@
 import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { resolve, dirname } from 'node:path'
 import { z } from 'zod'
 import type { ICreatePresetOptions, IMcpToolResult } from '../types.js'
-import { assertSafeWorkspace, isDescendantOf } from '@katlux/mcp-core'
+import { assertNotUncPath, assertSafeWorkspace, isDescendantOf, toCanonical } from '@katlux/mcp-core'
+
+function resolveDeepestExistingCanonical(targetPath: string): string {
+	let current = resolve(targetPath)
+	while (!existsSync(current)) {
+		const parent = dirname(current)
+		if (parent === current) break
+		current = parent
+	}
+	return toCanonical(current)
+}
 
 export const createPresetSchema = {
 	name: z
@@ -99,6 +109,7 @@ export function createPresetEngine({
 	let targetDir: string
 
 	if (customTargetDir && typeof customTargetDir === 'string') {
+		assertNotUncPath(customTargetDir)
 		targetDir = resolve(resolvedCwd, customTargetDir)
 	} else {
 		// Follow standard Nuxt conventions
@@ -107,7 +118,7 @@ export function createPresetEngine({
 		targetDir = resolve(baseDir, trimmedName)
 	}
 
-	if (!isDescendantOf(resolvedCwd, targetDir)) {
+	if (!isDescendantOf(resolvedCwd, targetDir) || !isDescendantOf(toCanonical(resolvedCwd), resolveDeepestExistingCanonical(targetDir))) {
 		throw new Error('Security Error: Target path escapes workspace root.')
 	}
 

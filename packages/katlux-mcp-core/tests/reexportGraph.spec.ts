@@ -6,7 +6,8 @@ import {
 	extractBasicFileFacts,
 	buildProjectGraph,
 	handleInspectProject,
-	clearWorkspaceIndexCache
+	clearWorkspaceIndexCache,
+	setTestServerRoot
 } from '../src/index.js'
 
 describe('scanner re-export graph tracking (DEBT-045 Phase 0)', () => {
@@ -14,9 +15,11 @@ describe('scanner re-export graph tracking (DEBT-045 Phase 0)', () => {
 
 	beforeEach(() => {
 		fixtureDir = mkdtempSync(join(tmpdir(), 'katlux-reexport-graph-'))
+		setTestServerRoot(fixtureDir)
 	})
 
 	afterEach(() => {
+		setTestServerRoot(process.cwd())
 		clearWorkspaceIndexCache()
 		rmSync(fixtureDir, { recursive: true, force: true })
 	})

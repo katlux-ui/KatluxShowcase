@@ -1,7 +1,7 @@
 import * as Vue from 'vue'
 import { ref } from 'vue'
 import { config } from '@vue/test-utils'
-import { vi } from 'vitest'
+import { vi, beforeEach, afterEach, expect } from 'vitest'
 import * as Providers from '@katlux/providers'
 
 // Make Vue reactivity primitives and Katlux Providers available globally for Nuxt auto-imports
@@ -51,6 +51,16 @@ import KCalendarMonth from '#toolkit/components/KCalendar/KCalendarMonth.global.
 import KCalendarWeek from '#toolkit/components/KCalendar/KCalendarWeek.global.vue'
 import KHourSelect from '#toolkit/components/KHourSelect/KHourSelect.global.vue'
 import KMaskTextbox from '#toolkit/components/KMaskTextbox/KMaskTextbox.global.vue'
+import KBulkActions from '#toolkit/components/KBulkActions/KBulkActions.global.vue'
+import KCombobox from '#toolkit/components/KCombobox/KCombobox.global.vue'
+import KCheckbox from '#toolkit/components/KCheckbox/KCheckbox.global.vue'
+import KTooltip from '#toolkit/components/KTooltip/KTooltip.global.vue'
+import KCalendar from '#toolkit/components/KCalendar/KCalendar.global.vue'
+import KTabs from '#toolkit/components/KTabs/KTabs.global.vue'
+import KTextarea from '#toolkit/components/KTextarea/KTextarea.global.vue'
+import KDatePicker from '#toolkit/components/KDatePicker/KDatePicker.global.vue'
+import KDateTimePicker from '#toolkit/components/KDateTimePicker/KDateTimePicker.global.vue'
+import KHourPicker from '#toolkit/components/KHourPicker/KHourPicker.global.vue'
 
 // Shim HTMLDialogElement if needed
 if (typeof HTMLDialogElement !== 'undefined') {
@@ -87,7 +97,17 @@ config.global.components = {
   KCalendarMonth,
   KCalendarWeek,
   KHourSelect,
-  KMaskTextbox
+  KMaskTextbox,
+  KBulkActions,
+  KCombobox,
+  KCheckbox,
+  KTooltip,
+  KCalendar,
+  KTabs,
+  KTextarea,
+  KDatePicker,
+  KDateTimePicker,
+  KHourPicker
 }
 
 ;(globalThis as any).definePageMeta = (_meta: any) => {
@@ -159,4 +179,78 @@ config.global.directives = {
 }
 ;(globalThis as any).getQuery = (event: any) => event?.query || {}
 ;(globalThis as any).readBody = async (event: any) => event?.body || {}
+
+// Enforce zero unexpected console.warn, console.error, and Vue warnHandler warnings
+let unexpectedWarnings: string[] = []
+let isWarningAllowed = false
+let warnSpy: ReturnType<typeof vi.spyOn> | null = null
+let errorSpy: ReturnType<typeof vi.spyOn> | null = null
+
+export function allowExpectedWarnings(fn?: () => void | Promise<void>) {
+  if (!fn) {
+    isWarningAllowed = true
+    return
+  }
+  isWarningAllowed = true
+  try {
+    const res = fn()
+    if (res && typeof (res as Promise<void>).finally === 'function') {
+      return (res as Promise<void>).finally(() => {
+        isWarningAllowed = false
+      })
+    }
+    isWarningAllowed = false
+    return res
+  } catch (err) {
+    isWarningAllowed = false
+    throw err
+  }
+}
+
+function isToolkitUnitTest(): boolean {
+  const testPath = expect.getState().testPath || ''
+  return testPath.includes('/tests/toolkit/') && testPath.endsWith('.unit.test.ts')
+}
+
+beforeEach(() => {
+  unexpectedWarnings = []
+  isWarningAllowed = false
+
+  if (!isToolkitUnitTest()) return
+
+  warnSpy = vi.spyOn(console, 'warn').mockImplementation((...args: any[]) => {
+    if (!isWarningAllowed) {
+      unexpectedWarnings.push(`[console.warn] ${args.map(String).join(' ')}`)
+    }
+  })
+
+  errorSpy = vi.spyOn(console, 'error').mockImplementation((...args: any[]) => {
+    if (!isWarningAllowed) {
+      unexpectedWarnings.push(`[console.error] ${args.map(String).join(' ')}`)
+    }
+  })
+
+  config.global.config.warnHandler = (msg: string, _instance: any, trace: string) => {
+    if (!isWarningAllowed) {
+      unexpectedWarnings.push(`[Vue warn] ${msg}${trace ? `\n${trace}` : ''}`)
+    }
+  }
+})
+
+afterEach(() => {
+  if (!isToolkitUnitTest()) return
+
+  warnSpy?.mockRestore()
+  errorSpy?.mockRestore()
+  warnSpy = null
+  errorSpy = null
+  delete config.global.config.warnHandler
+
+  if (unexpectedWarnings.length > 0) {
+    const messages = unexpectedWarnings.join('\n')
+    unexpectedWarnings = []
+    throw new Error(`Unexpected console/Vue warnings detected:\n${messages}`)
+  }
+})
+
 

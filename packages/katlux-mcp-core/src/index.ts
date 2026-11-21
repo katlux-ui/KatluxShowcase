@@ -7,6 +7,7 @@ import { getOrSyncWorkspaceIndex, clearWorkspaceIndexCache, schedulePrewarm } fr
 import { buildInspectProjectInputSchema, handleInspectProject } from './tools/inspectProject.js'
 import { buildBatchInputSchema, handleBatch } from './tools/batch.js'
 import { discoverWorkspacePlugins, resolvePluginStates, type IResolvedPluginsState } from './plugin/loader.js'
+import { pinServerRoot } from './utils/pathConfinement.js'
 import type { IActivePluginInfo, IMcpHostContext, IMcpPlugin, IMcpPluginTool } from './plugin/types.js'
 import type { IInspectProjectArgs, IMcpBatchArgs, IMcpToolResult } from './types/tools.js'
 
@@ -45,6 +46,7 @@ function createHostContext(
 
 export function createServer(options: ICreateServerOptions = {}) {
 	const rootCwd = options.cwd || process.cwd()
+	pinServerRoot(rootCwd)
 
 	const buildHostContext = (activeInfos: IActivePluginInfo[], activeEnrichers: IResolvedPluginsState['activeEnrichers']): IMcpHostContext =>
 		createHostContext(rootCwd, activeInfos, activeEnrichers)
@@ -93,7 +95,11 @@ export function createServer(options: ICreateServerOptions = {}) {
 		const hostCtx = buildHostContext(state.pluginInfos, state.activeEnrichers)
 
 		if (name === 'katlux_inspect_project') {
-			return await handleInspectProject(args as unknown as IInspectProjectArgs, {
+			const inspectArgs = { ...(args as unknown as IInspectProjectArgs) }
+			if (!inspectArgs.cwd) {
+				inspectArgs.cwd = hostCtx.cwd
+			}
+			return await handleInspectProject(inspectArgs, {
 				enrichers: state.activeEnrichers,
 				activePlugins: state.pluginInfos
 			})
@@ -188,6 +194,7 @@ export function createServer(options: ICreateServerOptions = {}) {
 
 export async function startServer(options: ICreateServerOptions = {}) {
 	const cwd = options.cwd || process.cwd()
+	pinServerRoot(cwd)
 	const plugins = options.plugins ?? (options.disableAutoDiscovery ? [] : await discoverWorkspacePlugins(cwd))
 	const state = resolvePluginStates(plugins, cwd, activeInfos =>
 		createHostContext(cwd, activeInfos, [])
@@ -225,6 +232,11 @@ export * from './plugin/loader.js'
 export {
 	assertSafeWorkspace,
 	assertInspectableRoot,
+	assertNotUncPath,
+	toCanonical,
+	pinServerRoot,
+	getPinnedServerRoot,
+	setTestServerRoot,
 	safeReadFile,
 	isDenylistedPath,
 	hasProjectSignals,

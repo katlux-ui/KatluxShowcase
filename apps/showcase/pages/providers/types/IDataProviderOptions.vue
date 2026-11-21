@@ -36,6 +36,11 @@ KTabs
 							th Description
 					tbody
 						tr
+							td locale
+							td string
+							td undefined
+							td Instance locale (e.g. 'en-US', 'tr-TR'). Precedence: instance locale -> project config (app.config.ts katluxProviders.locale / setGlobalDataProviderConfig) -> $i18n.locale -> undefined.
+						tr
 							td filter
 							td
 								NuxtLink(to="/providers/interfaces/IDataFilter") IDataFilter
@@ -86,6 +91,11 @@ KTabs
 							td boolean
 							td true
 							td Automatically re-fetches after a #[code delete] call.
+						tr
+							td locale
+							td string
+							td undefined
+							td Instance locale (e.g. 'en-US', 'tr-TR'). Precedence: instance locale -> project config (app.config.ts katluxProviders.locale / setGlobalDataProviderConfig) -> $i18n.locale -> undefined.
 						tr
 							td filterDebounce
 							td number

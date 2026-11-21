@@ -87,6 +87,10 @@ export interface IDataProviderState<TRow = TDataRow> {
 	batchProgress?: IBatchProgress
 	loadedBatches?: number[]
 	stateVersion?: number
+	selectedRows?: TRow[]
+	selectAll?: boolean
+	unselectedRows?: TRow[]
+	selectAllScope?: 'page' | 'all'
 }
 
 export interface IDataProviderSetStateOptions {

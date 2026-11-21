@@ -19,12 +19,12 @@ const slots = useSlots()
 const props = withDefaults(defineProps<{
 	scrollMode?: 'window' | 'container'
 }>(), {
-	scrollMode: 'container'
+	scrollMode: 'window'
 })
 
 const layoutClasses = computed(() => [
 	{ 'has-aside': Boolean(slots.aside) },
-	`is-scroll-${props.scrollMode || 'container'}`
+	`is-scroll-${props.scrollMode || 'window'}`
 ])
 </script>
 

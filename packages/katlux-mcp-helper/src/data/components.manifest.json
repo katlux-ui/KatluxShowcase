@@ -1905,7 +1905,14 @@
     "name": "KLayout",
     "description": "Unified, slot-driven top-level application layout container. Adapts automatically based on slot presence (`header`, `aside`, `main`, `footer`) and dynamically forwards all slots to preset implementations.",
     "category": "layout",
-    "props": [],
+    "props": [
+      {
+        "name": "scrollMode",
+        "type": "'window' | 'container'",
+        "default": "'window'",
+        "description": "Controls scrolling behavior. 'window' uses normal document/window scrolling; 'container' locks the layout to 100dvh and scrolls .KLayout__main internally."
+      }
+    ],
     "slots": [
       {
         "name": "header",

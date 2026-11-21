@@ -12,6 +12,7 @@ describe('CRSAEncryptionProvider', () => {
 		expect(keyPair.publicKey).toBeDefined()
 		expect(keyPair.privateKey).toBeDefined()
 		expect(keyPair.publicKey.algorithm.name).toBe('RSA-OAEP')
+		expect(keyPair.privateKey.extractable).toBe(false)
 
 		provider = new CRSAEncryptionProvider(keyPair.publicKey, keyPair.privateKey)
 	})
@@ -59,8 +60,11 @@ describe('CRSAEncryptionProvider', () => {
 	})
 
 	it('exports and imports RSA keys via JWK', async () => {
-		const pubJwk = await CRSAEncryptionProvider.exportPublicKey(keyPair.publicKey)
-		const privJwk = await CRSAEncryptionProvider.exportPrivateKey(keyPair.privateKey)
+		const exportablePair = await CRSAEncryptionProvider.generateKeyPair(2048, true)
+		expect(exportablePair.privateKey.extractable).toBe(true)
+
+		const pubJwk = await CRSAEncryptionProvider.exportPublicKey(exportablePair.publicKey)
+		const privJwk = await CRSAEncryptionProvider.exportPrivateKey(exportablePair.privateKey)
 
 		expect(pubJwk.kty).toBe('RSA')
 		expect(privJwk.kty).toBe('RSA')
@@ -140,7 +144,8 @@ describe('CRSAEncryptionProvider', () => {
 			}
 		}
 
-		const decrypted = await provider.decrypt(legacyRecord, { fields: ['ssn'] })
+		await expect(provider.decrypt(legacyRecord, { fields: ['ssn'] })).rejects.toThrow(/Decryption failed/)
+		const decrypted = await provider.decrypt(legacyRecord, { fields: ['ssn'], allowUnboundAadFallback: true })
 		expect(decrypted.id).toBe(7)
 		expect(decrypted.ssn).toBe('999-88-7777')
 		expect(decrypted.email).toBe('test@example.com')
@@ -162,7 +167,8 @@ describe('CRSAEncryptionProvider', () => {
 			}
 		}
 
-		const decrypted = await provider.decrypt(legacyRecord, { fields: ['secret'] })
+		await expect(provider.decrypt(legacyRecord, { fields: ['secret'] })).rejects.toThrow(/Decryption failed/)
+		const decrypted = await provider.decrypt(legacyRecord, { fields: ['secret'], allowUnboundAadFallback: true })
 		expect(decrypted).toEqual(plainUser)
 	})
 
@@ -259,8 +265,9 @@ describe('CRSAEncryptionProvider', () => {
 	})
 
 	it('Pass 4 #8: supports PEM import and export convenience methods', async () => {
-		const pubPem = await CRSAEncryptionProvider.exportPublicKeyToPEM(keyPair.publicKey)
-		const privPem = await CRSAEncryptionProvider.exportPrivateKeyToPEM(keyPair.privateKey)
+		const exportablePair = await CRSAEncryptionProvider.generateKeyPair(2048, true)
+		const pubPem = await CRSAEncryptionProvider.exportPublicKeyToPEM(exportablePair.publicKey)
+		const privPem = await CRSAEncryptionProvider.exportPrivateKeyToPEM(exportablePair.privateKey)
 
 		expect(pubPem).toContain('-----BEGIN PUBLIC KEY-----')
 		expect(privPem).toContain('-----BEGIN PRIVATE KEY-----')
@@ -433,9 +440,9 @@ describe('CRSAEncryptionProvider', () => {
 
 	it('multi-key record decryption: decrypts record containing fields encrypted under distinct wrapped keys', async () => {
 		// Field A encrypted individually (creates wrappedKey A)
-		const encFieldA = await provider.encryptValue('secret-A')
+		const encFieldA = await provider.encryptField('secret-A', { recordId: 77, fieldName: 'fieldA' })
 		// Field B encrypted individually (creates wrappedKey B)
-		const encFieldB = await provider.encryptValue('secret-B')
+		const encFieldB = await provider.encryptField('secret-B', { recordId: 77, fieldName: 'fieldB' })
 
 		expect(encFieldA.wrappedKey).toBeDefined()
 		expect(encFieldB.wrappedKey).toBeDefined()

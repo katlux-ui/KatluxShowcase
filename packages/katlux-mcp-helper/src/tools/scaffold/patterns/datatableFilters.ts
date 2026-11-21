@@ -22,7 +22,6 @@ export function renderDatatableWithFilters(
           <KTextbox
             v-model="searchQuery"
             placeholder="Search by name..."
-            prefixIcon="search"
             @input="applyFilters"
           />
           <KCombobox
@@ -121,7 +120,6 @@ KPanel(title="${entityPlural} Management")
         KTextbox(
           v-model="searchQuery"
           placeholder="Search by name..."
-          prefixIcon="search"
           @input="applyFilters"
         )
         KCombobox(
@@ -212,7 +210,7 @@ function resetFilters(): void {
       <KGrid direction="column" gap="1rem">
         <KGrid direction="row" justify="space-between" align="center">
           <h2 class="title">${entityPlural}</h2>
-          <KButton type="primary" icon="plus" @click="handleCreate">New ${entity}</KButton>
+          <KButton type="primary" @click="handleCreate">New ${entity}</KButton>
         </KGrid>
 
         <!-- Top Filter Toolbar -->
@@ -220,7 +218,6 @@ function resetFilters(): void {
           <KTextbox
             v-model="searchQuery"
             placeholder="Search by name..."
-            prefixIcon="search"
             @input="applyFilters"
           />
           <KCombobox
@@ -330,14 +327,13 @@ KPanel(title="${entityPlural} Management")
     KGrid(direction="column" gap="1rem")
       KGrid(direction="row" justify="space-between" align="center")
         h2.title ${entityPlural}
-        KButton(type="primary" icon="plus" @click="handleCreate") New ${entity}
+        KButton(type="primary" @click="handleCreate") New ${entity}
 
       //- Top Filter Toolbar
       KGrid(direction="row" gap="1rem" align="center" wrap="wrap")
         KTextbox(
           v-model="searchQuery"
           placeholder="Search by name..."
-          prefixIcon="search"
           @input="applyFilters"
         )
         KCombobox(

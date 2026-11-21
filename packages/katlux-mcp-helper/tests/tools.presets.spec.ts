@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { setTestServerRoot } from '@katlux/mcp-core'
 import { handleCreatePreset } from '../src/tools/createPreset.js'
 import { handleScaffoldPresetComponent } from '../src/tools/scaffoldPresetComponent.js'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
@@ -9,6 +10,8 @@ describe('Katlux MCP Tools — Presets', () => {
 	describe('katlux_create_preset', () => {
 		it('scaffolds a preset with base preset cascade snippet via MCP tool', () => {
 			const testDir = mkdtempSync(join(tmpdir(), 'katlux-mcp-preset-'))
+			setTestServerRoot(testDir)
+			setTestServerRoot(testDir)
 			try {
 				const res = handleCreatePreset({
 					name: 'test-cyber',
@@ -21,6 +24,7 @@ describe('Katlux MCP Tools — Presets', () => {
 				expect(payload.basePreset).toBe('modern')
 				expect(payload.configSnippet).toContain("activePreset: ['test-cyber', 'modern']")
 			} finally {
+				setTestServerRoot(process.cwd())
 				rmSync(testDir, { recursive: true, force: true })
 			}
 		})
@@ -56,6 +60,7 @@ describe('Katlux MCP Tools — Presets', () => {
 
 		it('supports explicit targetDir override for custom architectures', () => {
 			const testDir = mkdtempSync(join(tmpdir(), 'katlux-custom-preset-'))
+			setTestServerRoot(testDir)
 			try {
 				const res = handleCreatePreset({
 					name: 'layer-theme',
@@ -67,12 +72,14 @@ describe('Katlux MCP Tools — Presets', () => {
 				expect(payload.status).toBe('created')
 				expect(payload.targetDir).toBe(join(testDir, 'layers/theme/presets/layer-theme'))
 			} finally {
+				setTestServerRoot(process.cwd())
 				rmSync(testDir, { recursive: true, force: true })
 			}
 		})
 
 		it('does not modify package.json by default when addScripts is omitted (DEBT-038)', () => {
 			const testDir = mkdtempSync(join(tmpdir(), 'katlux-no-pkg-touch-'))
+			setTestServerRoot(testDir)
 			try {
 				const pkgPath = join(testDir, 'package.json')
 				const originalPkg = '{\n    "name": "consumer-app",\n    "scripts": {\n        "dev": "nuxt dev"\n    }\n}\n'
@@ -88,12 +95,14 @@ describe('Katlux MCP Tools — Presets', () => {
 				expect(payload.packageJsonUpdated).toBe(false)
 				expect(readFileSync(pkgPath, 'utf-8')).toBe(originalPkg)
 			} finally {
+				setTestServerRoot(process.cwd())
 				rmSync(testDir, { recursive: true, force: true })
 			}
 		})
 
 		it('injects cross-platform script and preserves indentation/EOL when addScripts is true (DEBT-038)', () => {
 			const testDir = mkdtempSync(join(tmpdir(), 'katlux-pkg-indent-'))
+			setTestServerRoot(testDir)
 			try {
 				const pkgPath = join(testDir, 'package.json')
 				const originalPkg = '{\r\n\t"name": "tab-crlf-app",\r\n\t"scripts": {\r\n\t\t"dev": "nuxt dev"\r\n\t}\r\n}\r\n'
@@ -116,6 +125,7 @@ describe('Katlux MCP Tools — Presets', () => {
 				expect(updated).not.toContain('grep')
 				expect(updated).not.toContain('head -n')
 			} finally {
+				setTestServerRoot(process.cwd())
 				rmSync(testDir, { recursive: true, force: true })
 			}
 		})
@@ -134,6 +144,7 @@ describe('Katlux MCP Tools — Presets', () => {
 
 		it('scaffolds component into explicit targetPresetDir when specified', () => {
 			const testDir = mkdtempSync(join(tmpdir(), 'katlux-comp-preset-'))
+			setTestServerRoot(testDir)
 			try {
 				const presetRes = handleCreatePreset({
 					name: 'custom-preset',
@@ -154,6 +165,7 @@ describe('Katlux MCP Tools — Presets', () => {
 				expect(payload.status).toBe('created')
 				expect(payload.content).toContain('NuxtLink.KButton')
 			} finally {
+				setTestServerRoot(process.cwd())
 				rmSync(testDir, { recursive: true, force: true })
 			}
 		})

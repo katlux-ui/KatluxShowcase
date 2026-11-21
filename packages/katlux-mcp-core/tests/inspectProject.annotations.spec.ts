@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { join } from 'node:path'
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { handleInspectProject, clearWorkspaceIndexCache } from '../src/index.js'
+import { handleInspectProject, clearWorkspaceIndexCache, setTestServerRoot } from '../src/index.js'
 import {
 	evaluatePackageGate,
 	compareSemver,
@@ -245,6 +245,7 @@ describe('TASK-060: Inline @workaround / TODO indexing & package version trigger
 				})
 			)
 			writeFileSync(join(e2eDir, 'nuxt.config.ts'), 'export default {}')
+			setTestServerRoot(e2eDir)
 
 			mkdirSync(join(e2eDir, 'node_modules/pinia'), { recursive: true })
 			writeFileSync(
@@ -274,6 +275,7 @@ const orders = ref([])
 		})
 
 		afterEach(() => {
+			setTestServerRoot(process.cwd())
 			clearWorkspaceIndexCache()
 			if (existsSync(e2eDir)) {
 				rmSync(e2eDir, { recursive: true, force: true })

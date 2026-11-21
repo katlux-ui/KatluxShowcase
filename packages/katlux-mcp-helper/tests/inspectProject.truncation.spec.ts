@@ -4,6 +4,7 @@ import {
 	handleInspectProject as handleCoreInspectProject,
 	truncateAtLineBoundary,
 	MAX_TEXT_CHARS,
+	setTestServerRoot,
 	type IInspectProjectArgs
 } from '@katlux/mcp-core'
 import { katluxEnricher } from '../src/index.js'
@@ -117,6 +118,10 @@ describe('TASK-059: Smart Section-Balanced Truncation, Line-Safety & Pagination 
 	})
 
 	describe('section-balanced slice truncation (all architectural layers preserved)', () => {
+		beforeEach(() => {
+			setTestServerRoot(process.cwd())
+		})
+
 		it('preserves all matched architectural layer headers in cross-stack slice', async () => {
 			const consumerAppDir = join(__dirname, '../../katlux-mcp-core/tests/fixtures/consumer-nuxt-app')
 			const res = await handleInspectProject({

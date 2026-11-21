@@ -42,6 +42,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 					// to prevent strict-mode decryption violations.
 					return
 				}
+				if (this._isAccumulating) return
 				let rows = data.rows || data
 				this.pageData = rows
 				if (data.rowCount !== undefined) {
@@ -67,6 +68,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		}
 		this._invalidateRangeCache()
 		this._invalidateVerifiedStream()
+		this._invalidateUnpaginatedData()
 		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
 	}
 
@@ -75,6 +77,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 	}
 
 	async setAPIUrl(url: string) {
+		this._invalidateUnpaginatedData()
 		this.apiUrl = url
 		if (!this.contextKey) {
 			this.setContextKey(url)
@@ -99,9 +102,9 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 			): Promise<IDataResult<TRow>> => {
 				const isSideChannel = Boolean(options?.sideChannel)
 				const generation = isSideChannel ? undefined : ++this._requestGeneration
-				const outboundFilter = filter && filter.active
+				const outboundFilter = filter && filter.active !== false
 					? await prepareOutboundFilter(filter, this.encryption)
-					: (filter && filter.active === false ? undefined : filter)
+					: undefined
 				// Send all parameters to server for server-side tree pagination
 				const queryParams: any = {
 					pageNumber: currentPage,
@@ -167,6 +170,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 			body: item,
 			context: this.context
 		})
+		this._invalidateUnpaginatedData()
 		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
 				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
@@ -182,6 +186,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 			body: item,
 			context: this.context
 		})
+		this._invalidateUnpaginatedData()
 		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
 				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)

@@ -12,6 +12,7 @@ describe('CECDHEncryptionProvider', () => {
 		expect(recipientPair.publicKey).toBeDefined()
 		expect(recipientPair.privateKey).toBeDefined()
 		expect(recipientPair.publicKey.algorithm.name).toBe('ECDH')
+		expect(recipientPair.privateKey.extractable).toBe(false)
 
 		provider = new CECDHEncryptionProvider(recipientPair.publicKey, recipientPair.privateKey, 'P-256')
 	})
@@ -84,8 +85,11 @@ describe('CECDHEncryptionProvider', () => {
 	})
 
 	it('exports and imports ECDH keys via JWK', async () => {
-		const pubJwk = await CECDHEncryptionProvider.exportPublicKey(recipientPair.publicKey)
-		const privJwk = await CECDHEncryptionProvider.exportPrivateKey(recipientPair.privateKey)
+		const exportablePair = await CECDHEncryptionProvider.generateKeyPair('P-256', true)
+		expect(exportablePair.privateKey.extractable).toBe(true)
+
+		const pubJwk = await CECDHEncryptionProvider.exportPublicKey(exportablePair.publicKey)
+		const privJwk = await CECDHEncryptionProvider.exportPrivateKey(exportablePair.privateKey)
 
 		const importedPub = await CECDHEncryptionProvider.importPublicKey(pubJwk)
 		const importedPriv = await CECDHEncryptionProvider.importPrivateKey(privJwk)
@@ -206,8 +210,9 @@ describe('CECDHEncryptionProvider', () => {
 	})
 
 	it('Pass 4 #8: supports PEM import and export convenience methods', async () => {
-		const pubPem = await CECDHEncryptionProvider.exportPublicKeyToPEM(recipientPair.publicKey)
-		const privPem = await CECDHEncryptionProvider.exportPrivateKeyToPEM(recipientPair.privateKey)
+		const exportablePair = await CECDHEncryptionProvider.generateKeyPair('P-256', true)
+		const pubPem = await CECDHEncryptionProvider.exportPublicKeyToPEM(exportablePair.publicKey)
+		const privPem = await CECDHEncryptionProvider.exportPrivateKeyToPEM(exportablePair.privateKey)
 
 		expect(pubPem).toContain('-----BEGIN PUBLIC KEY-----')
 		expect(privPem).toContain('-----BEGIN PRIVATE KEY-----')

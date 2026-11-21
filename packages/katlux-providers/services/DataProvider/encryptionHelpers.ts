@@ -1,6 +1,7 @@
 import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../types'
 import { CWebCryptoEncryptionProvider } from '../EncryptionProvider/CWebCryptoEncryptionProvider'
 import { createEncryptionProvider } from '../EncryptionProvider/encryptionFactory'
+import { pickEncryptionContext } from '../EncryptionProvider/encryptionHelpers'
 
 export interface ISetDataChunkedOptions {
 	chunkSize?: number
@@ -24,7 +25,7 @@ export function clearCachedCipherProvider(encryption?: IProviderEncryptionOption
 	if (encryption && providerCache.has(encryption)) {
 		const provider = providerCache.get(encryption)
 		if (provider && typeof provider.dispose === 'function') {
-			try { provider.dispose() } catch {}
+			try { provider.dispose() } catch { }
 		}
 		providerCache.delete(encryption)
 	}
@@ -39,22 +40,33 @@ export function isDataEncrypted(provider?: IEncryptionProvider, data?: any): boo
 		return true
 	}
 	if (Array.isArray(data)) {
-		if (data.length === 0) return false
-		const first = data[0]
-		return first !== null && typeof first === 'object' && (first.__encrypted === true || (provider?.isEncrypted ? provider.isEncrypted(first) : CWebCryptoEncryptionProvider.isEncrypted(first)))
+		const sampleLimit = Math.min(data.length, 64)
+		for (let i = 0; i < sampleLimit; i++) {
+			const item = data[i]
+			if (item !== undefined && item !== null && typeof item === 'object' && isDataEncrypted(provider, item)) {
+				return true
+			}
+		}
+		if (data.length > sampleLimit) {
+			const last = data[data.length - 1]
+			if (last !== undefined && last !== null && typeof last === 'object' && isDataEncrypted(provider, last)) {
+				return true
+			}
+		}
+		return false
 	}
-	if (data.data && typeof data.data === 'object') {
-		return isDataEncrypted(provider, data.data)
+	if (data.data && typeof data.data === 'object' && isDataEncrypted(provider, data.data)) {
+		return true
 	}
-	if (data.items && typeof data.items === 'object') {
-		return isDataEncrypted(provider, data.items)
+	if (data.items && typeof data.items === 'object' && isDataEncrypted(provider, data.items)) {
+		return true
 	}
-	if (data.rows && typeof data.rows === 'object') {
-		return isDataEncrypted(provider, data.rows)
+	if (data.rows && typeof data.rows === 'object' && isDataEncrypted(provider, data.rows)) {
+		return true
 	}
 	for (const key of Object.keys(data)) {
 		const val = data[key]
-		if (val && typeof val === 'object' && val.__encrypted === true) {
+		if (val && typeof val === 'object' && (val.__encrypted === true || (provider?.isEncrypted ? provider.isEncrypted(val) : CWebCryptoEncryptionProvider.isEncrypted(val)))) {
 			return true
 		}
 	}
@@ -62,34 +74,7 @@ export function isDataEncrypted(provider?: IEncryptionProvider, data?: any): boo
 }
 
 export function buildEncryptionContext(encryption?: IProviderEncryptionOptions, url?: string, _defaultIdKey?: string): IEncryptionContext {
-	return {
-		url,
-		aad: encryption?.aad,
-		aadFields: encryption?.aadFields,
-		baseAad: encryption?.baseAad,
-		bindRequestContextAad: encryption?.bindRequestContextAad,
-		strict: encryption?.strict,
-		allowedAlgorithms: encryption?.allowedAlgorithms,
-		allowedKids: encryption?.allowedKids,
-		onDecryptError: encryption?.onDecryptError,
-		key: encryption?.key,
-		kid: encryption?.kid,
-		keyId: encryption?.keyId,
-		keys: encryption?.keys,
-		activeKid: encryption?.activeKid,
-		valueEncryption: encryption?.valueEncryption,
-		fields: encryption?.fields,
-		publicKey: encryption?.publicKey,
-		privateKey: encryption?.privateKey,
-		recipientPublicKey: encryption?.recipientPublicKey,
-		recipientPrivateKey: encryption?.recipientPrivateKey,
-		curve: encryption?.curve,
-		kdf: encryption?.kdf,
-		kdfIterations: encryption?.kdfIterations,
-		kdfHash: encryption?.kdfHash,
-		kdfSalt: encryption?.kdfSalt,
-		info: encryption?.info
-	}
+	return pickEncryptionContext(encryption, { url })
 }
 
 export async function decryptPageRows<T = any>(

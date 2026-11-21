@@ -436,6 +436,140 @@
     "encryptionSupported": true,
     "recipe": "const provider = new CAPITreeClientDataProvider({\n  idKey: 'id',\n  parentIdKey: 'parentId',\n  batchSize: 50\n})\nprovider.setAPIUrl('/api/tree-nodes')"
   },
+  "CTreeServerDataProvider": {
+    "name": "CTreeServerDataProvider",
+    "description": "Tree-based server-side data provider delegating hierarchical data retrieval to a custom async handler function and syncing expandedNodes.",
+    "type": "server",
+    "constructorOptions": [
+      {
+        "name": "idKey",
+        "type": "string",
+        "description": "Key identifying node ID (default: id)"
+      },
+      {
+        "name": "parentIdKey",
+        "type": "string",
+        "description": "Key identifying parent node (default: parentId)"
+      },
+      {
+        "name": "pageSize",
+        "type": "number",
+        "description": "Page size requested from server (default: 10). Set <= 0 for unpaged mode."
+      },
+      {
+        "name": "cacheStrategy",
+        "type": "ECacheStrategy",
+        "description": "Cache strategy (ServerSession, BrowserSession, Memory)"
+      },
+      {
+        "name": "cacheLifetime",
+        "type": "number",
+        "description": "Cache TTL in ms"
+      }
+    ],
+    "methods": [
+      {
+        "name": "setPageDataHandler",
+        "signature": "(handler: TTreePageDataHandler<TRow>) => void",
+        "description": "Registers custom async handler for hierarchical page data"
+      },
+      {
+        "name": "setContextKey",
+        "signature": "(key: string) => void",
+        "description": "Sets SSR context key for hydration"
+      },
+      {
+        "name": "setCurrentPage",
+        "signature": "(currentPage: number) => void | Promise<void>",
+        "description": "Changes current page and reloads tree data"
+      },
+      {
+        "name": "setEncryption",
+        "signature": "(encryption?: IProviderEncryptionOptions) => void",
+        "description": "Configures payload/field encryption"
+      },
+      {
+        "name": "clearEncryption",
+        "signature": "() => void",
+        "description": "Clears encryption configuration"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "const provider = new CTreeServerDataProvider({\n  idKey: 'id',\n  parentIdKey: 'parentId',\n  pageSize: 15\n})\nprovider.setPageDataHandler(async (page, size, filter, sort, treeParams) => {\n  return await fetchTreeNodes({ page, size, filter, sort, treeParams })\n})"
+  },
+  "CAPITreeServerDataProvider": {
+    "name": "CAPITreeServerDataProvider",
+    "description": "API-based server-side tree data provider extending CTreeServerDataProvider with RequestProvider, caching, deduplication, and automatic expandedNodes query serialization.",
+    "type": "server",
+    "constructorOptions": [
+      {
+        "name": "idKey",
+        "type": "string",
+        "description": "Key identifying node ID (default: id)"
+      },
+      {
+        "name": "parentIdKey",
+        "type": "string",
+        "description": "Key identifying parent node (default: parentId)"
+      },
+      {
+        "name": "pageSize",
+        "type": "number",
+        "description": "Page size requested from server (default: 10). Set <= 0 for unpaged mode."
+      },
+      {
+        "name": "cacheStrategy",
+        "type": "ECacheStrategy",
+        "description": "Cache strategy (ServerSession, BrowserSession, Memory)"
+      },
+      {
+        "name": "cacheLifetime",
+        "type": "number",
+        "description": "Cache TTL in ms"
+      },
+      {
+        "name": "refreshOnMutation",
+        "type": "boolean",
+        "description": "Reload data after mutations (default: true)"
+      },
+      {
+        "name": "encryption",
+        "type": "IProviderEncryptionOptions",
+        "description": "Optional payload/field encryption configuration"
+      }
+    ],
+    "methods": [
+      {
+        "name": "setAPIUrl",
+        "signature": "(url: string) => void",
+        "description": "Sets API endpoint URL and triggers initial tree load"
+      },
+      {
+        "name": "refresh",
+        "signature": "(hardRefresh?: boolean) => Promise<void>",
+        "description": "Refreshes tree data from the server"
+      },
+      {
+        "name": "refreshData",
+        "signature": "(options?: { disableCache?: boolean }) => Promise<void>",
+        "description": "Refreshes tree data with optional cache bypass"
+      },
+      {
+        "name": "setEncryption",
+        "signature": "(encryption?: IProviderEncryptionOptions) => void",
+        "description": "Configures payload/field encryption on provider and RequestProvider"
+      },
+      {
+        "name": "clearEncryption",
+        "signature": "() => void",
+        "description": "Clears encryption configuration"
+      }
+    ],
+    "cachingSupported": true,
+    "encryptionSupported": true,
+    "recipe": "const provider = new CAPITreeServerDataProvider({\n  cacheStrategy: ECacheStrategy.Memory,\n  cacheLifetime: 30000\n})\nprovider.setAPIUrl('/api/v1/taxonomy')"
+  },
   "RequestProvider": {
     "name": "RequestProvider",
     "description": "Composable HTTP client with in-flight request deduplication, multi-tier caching, SSR hydration bridging, and offline mutation queue.",

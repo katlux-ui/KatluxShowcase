@@ -1,4 +1,4 @@
-import type { IBatchLoadedEvent, IBatchProgress, IDataFilter, IProviderEncryptionOptions } from '../../types'
+import { EDataFilterOperator, type IBatchLoadedEvent, type IBatchProgress, type IDataFilter, type IProviderEncryptionOptions } from '../../types'
 import { extractFilterFieldNames, isEncryptedPayload } from '../../utils/filterLogic'
 import type { INormalizeOptions } from '../../utils/normalization'
 
@@ -123,20 +123,47 @@ export function hasEncryptedRowFilterField(
 	return fields.some(f => Boolean(encryption?.fields?.includes(f)) || isEncryptedPayload(row[f]))
 }
 
+const COMPOUND_OPERATORS = new Set<string>([
+	EDataFilterOperator.And,
+	EDataFilterOperator.Or,
+	EDataFilterOperator.Nand,
+	EDataFilterOperator.Nor
+])
+
+const RANGE_OPERATORS = new Set<string>([
+	EDataFilterOperator.GreaterThan,
+	EDataFilterOperator.GreaterThanOrEqual,
+	EDataFilterOperator.LessThan,
+	EDataFilterOperator.LessThanOrEqual,
+	EDataFilterOperator.Between
+])
+
+const EXACT_OPERATORS = new Set<string>([
+	EDataFilterOperator.Equal,
+	EDataFilterOperator.NotEqual,
+	EDataFilterOperator.In,
+	EDataFilterOperator.NotIn
+])
+
+const SUBSTRING_OPERATORS = new Set<string>([
+	EDataFilterOperator.Contains,
+	EDataFilterOperator.Like
+])
+
 /**
- * Returns true if the active filter targets any encrypted field lacking blind/range index support.
+ * Returns true if the active filter targets any encrypted field lacking blind/range index support,
+ * or uses an operator/query (e.g., short substring, regex, non-range on range-only field)
+ * that cannot be satisfied purely by the index without plaintext inspection.
  */
 export function hasUnindexedEncryptedFilter<TRow>(
 	isEncryptionEnabled: boolean,
 	filter: IDataFilter | null | undefined,
 	sampleRows: TRow[],
 	isFieldEncrypted: (field: string, rows: TRow[]) => boolean,
-	searchIndex?: { isFieldIndexed?: (field: string) => boolean },
+	searchIndex?: { isFieldIndexed?: (field: string) => boolean; minSearchLength?: number },
 	encryption?: IProviderEncryptionOptions
 ): boolean {
 	if (!isEncryptionEnabled || !filter || filter.active === false) return false
-	const filterFields = extractFilterFieldNames(filter)
-	if (filterFields.length === 0) return false
 	const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
 	let hasWholeRowEnvelope = false
 	for (let i = 0; i < sampleRows.length; i++) {
@@ -146,15 +173,52 @@ export function hasUnindexedEncryptedFilter<TRow>(
 			break
 		}
 	}
-	for (const field of filterFields) {
-		const fieldEncrypted = hasWholeRowEnvelope || isFieldEncrypted(field, sampleRows)
-		if (!fieldEncrypted) continue
-		const indexed = Boolean(searchIndex?.isFieldIndexed?.(field) || rangeBuckets?.[field])
-		if (!indexed) {
+
+	const minSearchLength = searchIndex?.minSearchLength ?? 3
+
+	const inspectNode = (node: IDataFilter | null | undefined): boolean => {
+		if (!node || node.active === false) return false
+		const compoundChildren = Array.isArray(node.field)
+			? node.field
+			: (Array.isArray((node as any).value) ? (node as any).value : null)
+		if (node.operator && COMPOUND_OPERATORS.has(node.operator) && compoundChildren) {
+			return compoundChildren.some((child: any) => inspectNode(child))
+		}
+		if (!node.field) return false
+		const checkField = (fieldName: string): boolean => {
+			const fieldEncrypted = hasWholeRowEnvelope || isFieldEncrypted(fieldName, sampleRows)
+			if (!fieldEncrypted) return false
+
+			const hasSearchIndex = Boolean(searchIndex?.isFieldIndexed?.(fieldName))
+			const hasRangeBucket = Boolean(rangeBuckets?.[fieldName])
+			const op = node.operator ?? EDataFilterOperator.Equal
+
+			if (RANGE_OPERATORS.has(op)) {
+				return !hasRangeBucket
+			}
+			if (!hasSearchIndex) {
+				return true
+			}
+			if (EXACT_OPERATORS.has(op)) {
+				return false
+			}
+			if (SUBSTRING_OPERATORS.has(op)) {
+				const q = typeof (node as any).value === 'string' ? (node as any).value.trim() : ''
+				return q.length < minSearchLength
+			}
 			return true
 		}
+
+		if (typeof node.field === 'object' && !Array.isArray(node.field)) {
+			return Object.keys(node.field).some(checkField)
+		}
+		if (typeof node.field === 'string') {
+			return checkField(node.field)
+		}
+		return false
 	}
-	return false
+
+	return inspectNode(filter)
 }
 
 /**

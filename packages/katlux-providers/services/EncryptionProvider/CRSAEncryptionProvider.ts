@@ -1,12 +1,32 @@
 import type {
+	IBaseEncryptionProviderOptions,
 	IEncryptedPayload,
 	IEncryptionContext,
+	IEncryptionOperationOptions,
 	IKeyPair,
 	TKeyProvider
 } from './types'
-import { AEncryptionProvider } from './AEncryptionProvider'
+import { AEncryptionProvider, type IDecryptBatchSession, type IEncryptRecordSession } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
-import { getSubtleCrypto, textEncoder, textDecoder, safeSetProperty } from './cryptoUtils'
+import { getSubtleCrypto, getSafeKeyIdentifier } from './cryptoUtils'
+import {
+	assertAsymmetricCryptoKey,
+	combineCiphertextAndTag,
+	resolveAsymmetricPrivateKeyForDecrypt,
+	resolveAsymmetricPublicKeyAndKid
+} from './encryptionHelpers'
+
+interface IRsaKeyMaterial extends IEncryptRecordSession {
+	dataKey: CryptoKey
+	wrappedKeyBase64: string
+	alg: string
+	kid?: string
+	sharedKey: boolean
+}
+
+interface IRsaDecryptBatchSession extends IDecryptBatchSession {
+	keyCache: Map<string, Promise<CryptoKey>>
+}
 
 /**
  * Asymmetric / Hybrid encryption provider combining RSA-OAEP (2048/4096-bit) with AES-GCM-256.
@@ -26,8 +46,13 @@ import { getSubtleCrypto, textEncoder, textDecoder, safeSetProperty } from './cr
  * authenticated symmetric role keys (AES-GCM) governed by database role permissions.
  */
 export class CRSAEncryptionProvider extends AEncryptionProvider {
+	protected override _usesAsymmetricEnvelopeSignature = true
 	private publicKey?: CryptoKey
 	private privateKey?: CryptoKey
+
+	protected override _getDefaultFallbackKey(): TKeyProvider | IKeyPair | undefined {
+		return this.privateKey
+	}
 
 	override setDefaultKey(key: TKeyProvider | IKeyPair | Record<string, any>): void {
 		if (key === undefined || key === null) {
@@ -62,17 +87,18 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 	}
 
 	constructor(
-		publicKeyOrPair?: CryptoKey | IKeyPair | { publicKey?: CryptoKey; privateKey?: CryptoKey; recipientPublicKey?: CryptoKey; recipientPrivateKey?: CryptoKey; allowedKids?: string[]; activeKid?: string; keys?: Record<string, any> },
+		publicKeyOrPair?: CryptoKey | IKeyPair | (IBaseEncryptionProviderOptions & Pick<IEncryptionOperationOptions, 'publicKey' | 'privateKey' | 'recipientPublicKey' | 'recipientPrivateKey'>),
 		privateKey?: CryptoKey
 	) {
-		super(undefined, typeof publicKeyOrPair === 'object' && !('algorithm' in publicKeyOrPair) ? publicKeyOrPair as any : undefined)
+		const isOptsObj = Boolean(publicKeyOrPair && typeof publicKeyOrPair === 'object' && !('algorithm' in publicKeyOrPair))
+		super(undefined, isOptsObj ? (publicKeyOrPair as IBaseEncryptionProviderOptions) : undefined)
 		this.defaultAllowedAlgorithms = [
 			'RSA-OAEP-4096+AES-GCM-256',
 			'RSA-OAEP-2048+AES-GCM-256',
 			'RSA-OAEP'
 		]
-		if (publicKeyOrPair && typeof publicKeyOrPair === 'object' && !('algorithm' in publicKeyOrPair)) {
-			const k = publicKeyOrPair as any
+		if (isOptsObj) {
+			const k = publicKeyOrPair as IBaseEncryptionProviderOptions & Pick<IEncryptionOperationOptions, 'publicKey' | 'privateKey' | 'recipientPublicKey' | 'recipientPrivateKey'>
 			if (k.publicKey) this.setPublicKey(k.publicKey)
 			if (k.recipientPublicKey) this.setPublicKey(k.recipientPublicKey)
 			if (k.privateKey) this.setPrivateKey(k.privateKey)
@@ -84,9 +110,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 	}
 
 	setPublicKey(key: CryptoKey): void {
-		if (key && (key.type !== 'public' || (key.algorithm && key.algorithm.name !== 'RSA-OAEP'))) {
-			throw new Error(`[CRSAEncryptionProvider] Invalid public key: expected a 'public' RSA-OAEP CryptoKey, but received a '${key.type}' key with algorithm '${key.algorithm?.name}'.`)
-		}
+		assertAsymmetricCryptoKey(key, 'public', 'RSA-OAEP', 'CRSAEncryptionProvider', 'public key')
 		this.publicKey = key
 	}
 
@@ -95,9 +119,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 	}
 
 	setPrivateKey(key: CryptoKey): void {
-		if (key && (key.type !== 'private' || (key.algorithm && key.algorithm.name !== 'RSA-OAEP'))) {
-			throw new Error(`[CRSAEncryptionProvider] Invalid private key: expected a 'private' RSA-OAEP CryptoKey, but received a '${key.type}' key with algorithm '${key.algorithm?.name}'.`)
-		}
+		assertAsymmetricCryptoKey(key, 'private', 'RSA-OAEP', 'CRSAEncryptionProvider', 'private key')
 		this.privateKey = key
 	}
 
@@ -113,8 +135,8 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 
 	// ── Static Key Pair Utilities ────────────────────────────────────────────
 
-	static async generateKeyPair(bits: 2048 | 4096 = 4096): Promise<IKeyPair> {
-		return await CKeyManager.generateRSAKeyPair(bits, 'SHA-256', true)
+	static async generateKeyPair(bits: 2048 | 4096 = 4096, extractable: boolean = false): Promise<IKeyPair> {
+		return await CKeyManager.generateRSAKeyPair(bits, 'SHA-256', extractable)
 	}
 
 	static async exportPublicKey(key: CryptoKey): Promise<JsonWebKey> {
@@ -158,50 +180,57 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		return CRSAEncryptionProvider.isEncrypted(payload)
 	}
 
-	// ── Value-Level Cryptographic Methods ────────────────────────────────────
+	private async _resolvePublicKeyAndKid(options?: IEncryptionContext): Promise<{ publicKey: CryptoKey; kid?: string }> {
+		return resolveAsymmetricPublicKeyAndKid(
+			{
+				providerLabel: 'CRSAEncryptionProvider',
+				algorithmName: 'RSA-OAEP',
+				keyRoleLabel: 'public key',
+				noKeyLabel: 'RSA public key',
+				instanceKeys: this.keys,
+				instanceActiveKid: this.activeKid,
+				instanceConfiguredKid: this._configuredKid,
+				instancePublicKey: this.publicKey,
+				securityDefaults: this._getAsymmetricSecurityDefaults()
+			},
+			options
+		)
+	}
 
-	/**
-	 * Encrypts a single value into a hybrid RSA-OAEP + AES-GCM envelope.
-	 */
-	async encryptValue(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload> {
-		const pubKey = (options?.publicKey as CryptoKey) || (options?.recipientPublicKey as CryptoKey) || this.publicKey
-		if (!pubKey) {
-			throw new Error('[CRSAEncryptionProvider] No RSA public key provided for encryption.')
+	private async _resolvePrivateKeyForDecrypt(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<CryptoKey> {
+		return resolveAsymmetricPrivateKeyForDecrypt(
+			{
+				providerLabel: 'CRSAEncryptionProvider',
+				algorithmName: 'RSA-OAEP',
+				keyRoleLabel: 'private key',
+				noKeyLabel: 'RSA private key',
+				instanceKeys: this.keys,
+				instanceActiveKid: this.activeKid,
+				instanceConfiguredKid: this._configuredKid,
+				instancePrivateKey: this.privateKey
+			},
+			payload,
+			options
+		)
+	}
+
+	protected override _assertSupportedEnvelopeAlgorithm(alg?: string): void {
+		if (alg && !alg.startsWith('RSA-OAEP')) {
+			throw new Error(`[CRSAEncryptionProvider] Unsupported or mismatched algorithm: expected 'RSA-OAEP', got '${alg}'`)
 		}
+	}
 
+	private async _createEphemeralRsaKeyMaterial(
+		options: IEncryptionContext | undefined,
+		sharedKey: boolean
+	): Promise<IRsaKeyMaterial> {
+		const { publicKey: pubKey, kid } = await this._resolvePublicKeyAndKid(options)
 		const subtle = getSubtleCrypto()
-
-		// 1. Generate ephemeral 256-bit AES-GCM data key
 		const dataKey = await subtle.generateKey(
 			{ name: 'AES-GCM', length: 256 },
 			true,
 			['encrypt', 'decrypt']
 		)
-
-		// 2. Encrypt plaintext payload with AES-GCM
-		const jsonString = JSON.stringify(data)
-		const iv = CKeyManager.randomBytes(12)
-		const encryptParams: AesGcmParams = {
-			name: 'AES-GCM',
-			iv: iv as BufferSource
-		}
-		const aad = this._resolveEffectiveAad(options)
-		let hasAad = false
-		if (aad) {
-			const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
-			if (aadBytes.byteLength > 0) {
-				encryptParams.additionalData = aadBytes as BufferSource
-				hasAad = true
-			}
-		}
-
-		const ciphertextBuffer = await subtle.encrypt(
-			encryptParams,
-			dataKey,
-			textEncoder.encode(jsonString)
-		)
-
-		// 3. Wrap AES-GCM data key with recipient's RSA-OAEP public key
 		const rawKeyBuffer = await subtle.exportKey('raw', dataKey)
 		let wrappedKeyBuffer: ArrayBuffer
 		try {
@@ -215,409 +244,160 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		}
 
 		const modulusLength = (pubKey.algorithm as RsaHashedKeyAlgorithm)?.modulusLength || 4096
-		const kid = options?.kid || options?.keyId || this.activeKid
+		return {
+			dataKey,
+			wrappedKeyBase64: CKeyManager.toBase64(wrappedKeyBuffer),
+			alg: `RSA-OAEP-${modulusLength}+AES-GCM-256`,
+			kid,
+			sharedKey
+		}
+	}
+
+	protected override async _beginEncryptRecordSession(options?: IEncryptionContext): Promise<IRsaKeyMaterial> {
+		return this._createEphemeralRsaKeyMaterial(options, true)
+	}
+
+	protected override async _resolveEncryptKeyMaterial(
+		options?: IEncryptionContext,
+		session?: IEncryptRecordSession
+	): Promise<IRsaKeyMaterial> {
+		if (session) return session as IRsaKeyMaterial
+		return this._createEphemeralRsaKeyMaterial(options, false)
+	}
+
+	protected override async _sealPayload(
+		plaintextBytes: Uint8Array,
+		keyMaterial: IRsaKeyMaterial,
+		aadBytes: Uint8Array | undefined
+	): Promise<IEncryptedPayload> {
+		const subtle = getSubtleCrypto()
+		const iv = CKeyManager.randomBytes(12)
+		const encryptParams: AesGcmParams = {
+			name: 'AES-GCM',
+			iv: iv as BufferSource
+		}
+		if (aadBytes) {
+			encryptParams.additionalData = aadBytes as BufferSource
+		}
+
+		const ciphertextBuffer = await subtle.encrypt(
+			encryptParams,
+			keyMaterial.dataKey,
+			plaintextBytes as BufferSource
+		)
+
 		return {
 			__encrypted: true,
 			ciphertext: CKeyManager.toBase64(ciphertextBuffer),
 			iv: CKeyManager.toBase64(iv),
-			wrappedKey: CKeyManager.toBase64(wrappedKeyBuffer),
-			alg: `RSA-OAEP-${modulusLength}+AES-GCM-256`,
-			...(kid ? { kid } : {}),
-			...(hasAad ? { aad: true } : {})
+			wrappedKey: keyMaterial.wrappedKeyBase64,
+			...(keyMaterial.sharedKey ? { sharedKey: true } : {}),
+			alg: keyMaterial.alg,
+			...(keyMaterial.kid ? { kid: keyMaterial.kid } : {}),
+			...(aadBytes ? { aad: true } : {})
 		}
 	}
 
-	/**
-	 * Decrypts a single hybrid RSA-OAEP + AES-GCM envelope back into its plaintext.
-	 */
-	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
-		const metaErr = this._validateEnvelopeMetadata(payload, options)
-		if (metaErr) throw metaErr
-
-		const privKey = (options?.privateKey as CryptoKey) || (options?.recipientPrivateKey as CryptoKey) || this.privateKey
-		if (!privKey) {
-			throw new Error('[CRSAEncryptionProvider] No RSA private key provided for decryption.')
+	protected override _beginDecryptBatchSession(): IRsaDecryptBatchSession {
+		const keyCache = new Map<string, Promise<CryptoKey>>()
+		return {
+			keyCache,
+			dispose: () => {
+				keyCache.clear()
+			}
 		}
+	}
 
-		if (payload.alg && !payload.alg.startsWith('RSA-OAEP')) {
-			throw new Error(`[CRSAEncryptionProvider] Unsupported or mismatched algorithm: expected 'RSA-OAEP', got '${payload.alg}'`)
+	protected override _prepareFieldDecryptContext(
+		item: Record<string, any>,
+		_field: string,
+		payload: IEncryptedPayload,
+		options?: IEncryptionContext
+	): { payload: IEncryptedPayload; options?: IEncryptionContext } {
+		if (!payload.wrappedKey && item.wrappedKey) {
+			return { payload: { ...payload, wrappedKey: item.wrappedKey }, options }
 		}
+		return { payload, options }
+	}
 
+	protected override _finalizeDecryptedRecord(
+		item: Record<string, any>,
+		result: Record<string, any>
+	): void {
+		const firstSharedField = Object.values(item).find(
+			f => f && typeof f === 'object' && (f as any).sharedKey === true && (f as any).wrappedKey
+		) as any
+		if (item.wrappedKey && !firstSharedField?.preserveDomainWrappedKey && firstSharedField?.wrappedKey === item.wrappedKey) {
+			delete result.wrappedKey
+		}
+	}
+
+	protected override async _resolveDecryptKeyMaterial(
+		payload: IEncryptedPayload,
+		options?: IEncryptionContext,
+		session?: IDecryptBatchSession
+	): Promise<CryptoKey> {
 		if (!payload.wrappedKey) {
 			throw new Error('[CRSAEncryptionProvider] Decryption rejected: missing wrappedKey in envelope')
 		}
-		if (!payload.iv) {
-			throw new Error('[CRSAEncryptionProvider] Decryption rejected: missing IV in envelope')
-		}
-
-		const subtle = getSubtleCrypto()
-
-		try {
-			// 1. Unwrap AES-GCM data key using RSA-OAEP private key
-			const wrappedKeyBytes = CKeyManager.fromBase64(payload.wrappedKey)
+		const privKey = await this._resolvePrivateKeyForDecrypt(payload, options)
+		const unwrap = async (): Promise<CryptoKey> => {
+			const subtle = getSubtleCrypto()
+			const wrappedKeyBytes = CKeyManager.fromBase64(payload.wrappedKey!)
 			const unwrappedRawKey = await subtle.decrypt(
 				{ name: 'RSA-OAEP' },
 				privKey,
 				wrappedKeyBytes as BufferSource
 			)
-
-			let jsonString: string
 			try {
-				const dataKey = await subtle.importKey(
+				return await subtle.importKey(
 					'raw',
 					unwrappedRawKey,
 					{ name: 'AES-GCM' },
 					false,
 					['decrypt']
 				)
-
-				// 2. Decrypt ciphertext using unwrapped AES-GCM key
-				const iv = CKeyManager.fromBase64(payload.iv!)
-				let ciphertextBytes = CKeyManager.fromBase64(payload.ciphertext)
-				if (payload.tag) {
-					const tagBytes = CKeyManager.fromBase64(payload.tag)
-					const combined = new Uint8Array(ciphertextBytes.length + tagBytes.length)
-					combined.set(ciphertextBytes, 0)
-					combined.set(tagBytes, ciphertextBytes.length)
-					ciphertextBytes = combined
-				}
-
-				const decryptParams: AesGcmParams = {
-					name: 'AES-GCM',
-					iv: iv as BufferSource
-				}
-				const aad = this._resolveEffectiveAad(options, true)
-				let hasAad = false
-
-				const aadExpected = Boolean(
-					aad ||
-					options?.aad !== undefined ||
-					options?.baseAad !== undefined ||
-					options?.bindRequestContextAad === true ||
-					(options?.aadFields && options.aadFields.length > 0)
-				)
-
-				if (options?.strict && aadExpected) {
-					if (payload.aad === false) {
-						throw new Error('[CRSAEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Envelope explicitly specifies aad=false but AAD is required under strict mode.')
-					}
-					if (!aad) {
-						throw new Error('[CRSAEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Expected Authenticated Additional Data (AAD) is missing under strict mode.')
-					}
-				}
-
-				if (payload.aad === true && !aad) {
-					const prefix = options?.strict ? '[CRSAEncryptionProvider] ERR_STRICT_AAD_VIOLATION:' : '[CRSAEncryptionProvider]'
-					throw new Error(`${prefix} Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.`)
-				}
-
-				const shouldApplyAad = payload.aad === true || (payload.aad !== false && (options?.strict || options?.bindRequestContextAad === true || options?.aad !== undefined || Boolean(aad)))
-				if (shouldApplyAad && aad) {
-					const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
-					if (aadBytes.byteLength > 0) {
-						decryptParams.additionalData = aadBytes as BufferSource
-						hasAad = true
-					}
-				}
-
-				let decryptedBuffer: ArrayBuffer
-				try {
-					decryptedBuffer = await subtle.decrypt(
-						decryptParams,
-						dataKey,
-						ciphertextBytes as BufferSource
-					)
-				} catch (firstErr: any) {
-					if (!payload.aad && hasAad && !options?.strict) {
-						try {
-							decryptedBuffer = await subtle.decrypt(
-								{ name: 'AES-GCM', iv: iv as BufferSource },
-								dataKey,
-								ciphertextBytes as BufferSource
-							)
-						} catch {
-							throw firstErr
-						}
-					} else {
-						throw firstErr
-					}
-				}
-
-				try {
-					jsonString = textDecoder.decode(decryptedBuffer)
-				} finally {
-					new Uint8Array(decryptedBuffer).fill(0)
-				}
 			} finally {
 				new Uint8Array(unwrappedRawKey).fill(0)
 			}
-			return JSON.parse(jsonString)
-		} catch (err: any) {
-			if (err instanceof SyntaxError) throw err
-			if (err.message && err.message.startsWith('[CRSAEncryptionProvider]')) throw err
-			throw new Error(`[CRSAEncryptionProvider] Decryption failed: ${err?.message || 'Invalid private key or corrupted ciphertext'}`)
 		}
+
+		const rsaSession = session as IRsaDecryptBatchSession | undefined
+		if (rsaSession?.keyCache) {
+			const cacheKey = `${payload.kid || ''}:${getSafeKeyIdentifier(privKey)}:${payload.wrappedKey}`
+			let cached = rsaSession.keyCache.get(cacheKey)
+			if (!cached) {
+				cached = unwrap().catch(err => {
+					rsaSession.keyCache.delete(cacheKey)
+					throw err
+				})
+				rsaSession.keyCache.set(cacheKey, cached)
+			}
+			return await cached
+		}
+
+		return await unwrap()
 	}
 
-	override async encrypt(data: any, options?: IEncryptionContext): Promise<any> {
-		if (data === undefined || data === null) return data
-		if (this.isEncrypted(data)) return data
-
-		if (options?.fields && options.fields.length > 0 && typeof data === 'object' && !Array.isArray(data)) {
-			const pubKey = (options?.publicKey as CryptoKey) || (options?.recipientPublicKey as CryptoKey) || this.publicKey
-			if (!pubKey) {
-				throw new Error('[CRSAEncryptionProvider] No RSA public key provided for encryption.')
-			}
-
-			const fieldsToEncrypt = options.fields.filter(
-				field => Object.prototype.hasOwnProperty.call(data, field) &&
-					data[field] !== undefined &&
-					data[field] !== null &&
-					!this.isEncrypted(data[field])
-			)
-
-			if (fieldsToEncrypt.length === 0) {
-				return { ...data }
-			}
-
-			const subtle = getSubtleCrypto()
-			// 1. Generate one ephemeral AES-GCM data key and wrap it once
-			const dataKey = await subtle.generateKey(
-				{ name: 'AES-GCM', length: 256 },
-				true,
-				['encrypt', 'decrypt']
-			)
-			const rawKeyBuffer = await subtle.exportKey('raw', dataKey)
-			let wrappedKeyBuffer: ArrayBuffer
-			try {
-				wrappedKeyBuffer = await subtle.encrypt(
-					{ name: 'RSA-OAEP' },
-					pubKey,
-					rawKeyBuffer
-				)
-			} finally {
-				new Uint8Array(rawKeyBuffer).fill(0)
-			}
-
-			const wrappedKeyBase64 = CKeyManager.toBase64(wrappedKeyBuffer)
-			const modulusLength = (pubKey.algorithm as RsaHashedKeyAlgorithm)?.modulusLength || 4096
-			const alg = `RSA-OAEP-${modulusLength}+AES-GCM-256`
-
-			const result: Record<string, any> = { ...data }
-
-			for (const field of fieldsToEncrypt) {
-				const val = result[field]
-				const jsonString = JSON.stringify(val)
-				const iv = CKeyManager.randomBytes(12)
-				const fieldOptions = this._bindFieldAad(data, field, options)
-				const aad = this._resolveEffectiveAad(fieldOptions)
-				let hasAad = false
-				const encryptParams: AesGcmParams = {
-					name: 'AES-GCM',
-					iv: iv as BufferSource
-				}
-				if (aad) {
-					const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
-					if (aadBytes.byteLength > 0) {
-						encryptParams.additionalData = aadBytes as BufferSource
-						hasAad = true
-					}
-				}
-				const ciphertextBuffer = await subtle.encrypt(
-					encryptParams,
-					dataKey,
-					textEncoder.encode(jsonString)
-				)
-				const kid = options?.kid || options?.keyId || this.activeKid
-				const fieldPayload: Record<string, any> = {
-					__encrypted: true,
-					ciphertext: CKeyManager.toBase64(ciphertextBuffer),
-					iv: CKeyManager.toBase64(iv),
-					wrappedKey: wrappedKeyBase64,
-					sharedKey: true,
-					alg,
-					...(kid ? { kid } : {}),
-					...(hasAad ? { aad: true } : {})
-				}
-				safeSetProperty(result, field, fieldPayload)
-			}
-
-			return result
+	protected override async _unsealPayload(
+		payload: IEncryptedPayload,
+		dataKey: CryptoKey,
+		aadBytes: Uint8Array | undefined
+	): Promise<ArrayBuffer> {
+		const subtle = getSubtleCrypto()
+		const iv = CKeyManager.fromBase64(payload.iv!)
+		const ciphertextBytes = combineCiphertextAndTag(payload.ciphertext, payload.tag, 16, 'CRSAEncryptionProvider')
+		const decryptParams: AesGcmParams = {
+			name: 'AES-GCM',
+			iv: iv as BufferSource
 		}
-
-		return super.encrypt(data, options)
-	}
-
-	override async decrypt(payload: any, options?: IEncryptionContext): Promise<any> {
-		if (payload === undefined || payload === null) return payload
-		if (this.isEncrypted(payload)) {
-			return this.decryptValue(payload, options)
+		if (aadBytes) {
+			decryptParams.additionalData = aadBytes as BufferSource
 		}
-
-		if (Array.isArray(payload)) {
-			const batchKeyCache = (options as any)?._batchKeyCache || new Map<string, CryptoKey>()
-			const childOptions = { ...options, _batchKeyCache: batchKeyCache }
-			return Promise.all(payload.map(item => this.decrypt(item, childOptions)))
-		}
-
-		if (typeof payload === 'object' && !(payload instanceof Uint8Array) && !(payload instanceof ArrayBuffer)) {
-			const privKey = (options?.privateKey as CryptoKey) || (options?.recipientPrivateKey as CryptoKey) || this.privateKey
-			if (!privKey) {
-				return super.decrypt(payload, options)
-			}
-
-			const result: Record<string, any> = { ...payload }
-			const targetKeys = (options?.fields && options.fields.length > 0)
-				? options.fields.filter(f => Object.prototype.hasOwnProperty.call(result, f))
-				: Object.keys(result)
-
-			const strictViolationKeys = this._resolveStrictViolationKeys(result, targetKeys, options)
-			for (const key of strictViolationKeys) {
-				const err = new Error(`[AEncryptionProvider] Strict decryption violation: field '${key}' contains unencrypted plaintext.`)
-				const fallbackVal = this._handleDecryptError(err, result, key, payload[key], undefined, options)
-				safeSetProperty(result, key, fallbackVal)
-			}
-
-			const subtle = getSubtleCrypto()
-			const unwrappedKeyCache: Map<string, CryptoKey> = (options as any)?._batchKeyCache || new Map<string, CryptoKey>()
-
-			const getOrUnwrapKey = async (wrappedKeyB64: string): Promise<CryptoKey> => {
-				let cached = unwrappedKeyCache.get(wrappedKeyB64)
-				if (!cached) {
-					const wrappedKeyBytes = CKeyManager.fromBase64(wrappedKeyB64)
-					let unwrappedRawKey: ArrayBuffer
-					try {
-						unwrappedRawKey = await subtle.decrypt(
-							{ name: 'RSA-OAEP' },
-							privKey,
-							wrappedKeyBytes as BufferSource
-						)
-					} catch (err: any) {
-						throw new Error(`[CRSAEncryptionProvider] Decryption failed: ${err?.message || 'Invalid private key or corrupted ciphertext'}`)
-					}
-					try {
-						cached = await subtle.importKey(
-							'raw',
-							unwrappedRawKey,
-							{ name: 'AES-GCM' },
-							false,
-							['decrypt']
-						)
-						unwrappedKeyCache.set(wrappedKeyB64, cached)
-					} finally {
-						new Uint8Array(unwrappedRawKey).fill(0)
-					}
-				}
-				return cached
-			}
-
-			let mutated = false
-			const activeTopWrappedKey = payload.wrappedKey
-
-			for (const key of targetKeys) {
-				if (this.isEncrypted(result[key])) {
-					const fieldPayload = result[key]
-					const fieldOptions = this._bindFieldAad(result, key, options)
-					const metaErr = this._validateEnvelopeMetadata(fieldPayload, fieldOptions)
-					if (metaErr) throw metaErr
-
-					const wrappedKeyToUse = fieldPayload.wrappedKey || activeTopWrappedKey
-					if (!wrappedKeyToUse) {
-						throw new Error(`[CRSAEncryptionProvider] No wrappedKey found for encrypted field '${key}'.`)
-					}
-					const dataKey = await getOrUnwrapKey(wrappedKeyToUse)
-					const iv = CKeyManager.fromBase64(fieldPayload.iv!)
-					let ciphertextBytes = CKeyManager.fromBase64(fieldPayload.ciphertext)
-					if (fieldPayload.tag) {
-						const tagBytes = CKeyManager.fromBase64(fieldPayload.tag)
-						const combined = new Uint8Array(ciphertextBytes.length + tagBytes.length)
-						combined.set(ciphertextBytes, 0)
-						combined.set(tagBytes, ciphertextBytes.length)
-						ciphertextBytes = combined
-					}
-
-					const decryptParams: AesGcmParams = {
-						name: 'AES-GCM',
-						iv: iv as BufferSource
-					}
-					const aad = this._resolveEffectiveAad(fieldOptions, true)
-					let hasAad = false
-
-					const aadExpected = Boolean(
-						aad ||
-						fieldOptions?.aad !== undefined ||
-						fieldOptions?.baseAad !== undefined ||
-						fieldOptions?.bindRequestContextAad === true ||
-						(fieldOptions?.aadFields && fieldOptions.aadFields.length > 0)
-					)
-
-					if (fieldOptions?.strict && aadExpected) {
-						if (fieldPayload.aad === false) {
-							throw new Error('[CRSAEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Envelope explicitly specifies aad=false but AAD is required under strict mode.')
-						}
-						if (!aad) {
-							throw new Error('[CRSAEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Expected Authenticated Additional Data (AAD) is missing under strict mode.')
-						}
-					}
-
-					if (fieldPayload.aad === true && !aad) {
-						const prefix = fieldOptions?.strict ? '[CRSAEncryptionProvider] ERR_STRICT_AAD_VIOLATION:' : '[CRSAEncryptionProvider]'
-						throw new Error(`${prefix} Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.`)
-					}
-
-					const shouldApplyAad = fieldPayload.aad === true || (fieldPayload.aad !== false && (fieldOptions?.strict || fieldOptions?.bindRequestContextAad === true || fieldOptions?.aad !== undefined || Boolean(aad)))
-					if (shouldApplyAad && aad) {
-						const aadBytes = typeof aad === 'string' ? textEncoder.encode(aad) : (aad instanceof Uint8Array ? aad : new Uint8Array(aad))
-						if (aadBytes.byteLength > 0) {
-							decryptParams.additionalData = aadBytes as BufferSource
-							hasAad = true
-						}
-					}
-
-					let decryptedBuffer: ArrayBuffer
-					try {
-						decryptedBuffer = await subtle.decrypt(
-							decryptParams,
-							dataKey,
-							ciphertextBytes as BufferSource
-						)
-					} catch (firstErr: any) {
-						if (!fieldPayload.aad && hasAad && !fieldOptions?.strict) {
-							try {
-								decryptedBuffer = await subtle.decrypt(
-									{ name: 'AES-GCM', iv: iv as BufferSource },
-									dataKey,
-									ciphertextBytes as BufferSource
-								)
-							} catch {
-								throw firstErr
-							}
-						} else {
-							throw firstErr
-						}
-					}
-
-					let jsonString: string
-					try {
-						jsonString = textDecoder.decode(decryptedBuffer)
-					} finally {
-						new Uint8Array(decryptedBuffer).fill(0)
-					}
-					safeSetProperty(result, key, JSON.parse(jsonString))
-					mutated = true
-				}
-			}
-
-			const firstSharedField = Object.values(payload).find(
-				f => f && typeof f === 'object' && (f as any).sharedKey === true && (f as any).wrappedKey
-			) as any
-			if (payload.wrappedKey && !firstSharedField?.preserveDomainWrappedKey && firstSharedField?.wrappedKey === payload.wrappedKey) {
-				delete result.wrappedKey
-			}
-
-			return mutated ? result : payload
-		}
-
-		return super.decrypt(payload, options)
+		return await subtle.decrypt(
+			decryptParams,
+			dataKey,
+			ciphertextBytes as BufferSource
+		)
 	}
 }

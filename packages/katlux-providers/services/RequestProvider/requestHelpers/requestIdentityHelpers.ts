@@ -1,5 +1,8 @@
+import { getRequestHeader } from 'h3'
 import type { IRequestOptions } from '../../types'
 import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../../EncryptionProvider/types'
+import { getSafeKeyIdentifier, getLruCacheEntry, setLruCacheEntry } from '../../EncryptionProvider/cryptoUtils'
+import { pickEncryptionContext } from '../../EncryptionProvider/encryptionHelpers'
 
 /**
  * Hashes auth identity to safely isolate cache keys across users on the server without
@@ -38,7 +41,7 @@ export function hashIdentity(str: string): string {
 	return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16)
 }
 
-const ephemeralKeyDiscriminators = new Map<string, string>()
+export const ephemeralKeyDiscriminators = new Map<string, string>()
 const ephemeralObjectDiscriminators = new WeakMap<object, string>()
 let warnedMissingKid = false
 
@@ -67,21 +70,14 @@ export function getEphemeralPassphraseDiscriminator(rawKey: any): string {
 		return id
 	}
 
-	let keyLookup = ''
-	if (typeof rawKey === 'string') {
-		keyLookup = rawKey
-	} else if (rawKey instanceof Uint8Array) {
-		keyLookup = Array.from(rawKey).join(',')
-	} else if (rawKey instanceof ArrayBuffer) {
-		keyLookup = Array.from(new Uint8Array(rawKey)).join(',')
-	} else {
-		keyLookup = String(rawKey ?? '')
-	}
+	const keyLookup = (typeof rawKey === 'string' || rawKey instanceof Uint8Array || rawKey instanceof ArrayBuffer)
+		? getSafeKeyIdentifier(rawKey)
+		: `p_${String(rawKey ?? '')}`
 
-	let id = ephemeralKeyDiscriminators.get(keyLookup)
+	let id = getLruCacheEntry(ephemeralKeyDiscriminators, keyLookup)
 	if (!id) {
 		id = randomEphemId()
-		ephemeralKeyDiscriminators.set(keyLookup, id)
+		setLruCacheEntry(ephemeralKeyDiscriminators, keyLookup, id)
 	}
 
 	if (!warnedMissingKid && typeof console !== 'undefined' && console.warn) {
@@ -165,6 +161,11 @@ export function resolveAmbientContext(
 		if (nitroEvent) {
 			return { event: nitroEvent }
 		}
+		const getAlsEvent = (globalThis as any).__katlux_get_event
+		if (typeof getAlsEvent === 'function') {
+			const alsEvent = getAlsEvent()
+			if (alsEvent) return { event: alsEvent }
+		}
 		const reqHeaders = resolveSsrRequestHeaders(['cookie'])
 		if (reqHeaders?.cookie || (reqHeaders as any)?.Cookie) {
 			return { headers: reqHeaders, isServer: true }
@@ -208,7 +209,6 @@ export function isServerContext(ctx: any): boolean {
 export async function resolveSsrCookieHeader(event: any, context: any): Promise<string | undefined> {
 	if (event) {
 		try {
-			const { getRequestHeader } = await import('h3')
 			const cookieHeader = getRequestHeader(event, 'cookie')
 			if (cookieHeader) return cookieHeader
 		} catch {
@@ -365,20 +365,27 @@ export function isPayloadEncrypted(provider: IEncryptionProvider, data: any): bo
 		return true
 	}
 	if (Array.isArray(data)) {
-		if (data.length === 0) return false
-		const first = data[0]
-		return first !== null && typeof first === 'object' && (
-			first.__encrypted === true ||
-			(typeof provider.isEncrypted === 'function' && provider.isEncrypted(first)) ||
-			isPayloadEncrypted(provider, first)
-		)
+		const sampleLimit = Math.min(data.length, 64)
+		for (let i = 0; i < sampleLimit; i++) {
+			const item = data[i]
+			if (item !== null && typeof item === 'object' && isPayloadEncrypted(provider, item)) {
+				return true
+			}
+		}
+		if (data.length > sampleLimit) {
+			const last = data[data.length - 1]
+			if (last !== null && typeof last === 'object' && isPayloadEncrypted(provider, last)) {
+				return true
+			}
+		}
+		return false
 	}
-	if (data.data && typeof data.data === 'object') return isPayloadEncrypted(provider, data.data)
-	if (data.items && typeof data.items === 'object') return isPayloadEncrypted(provider, data.items)
-	if (data.rows && typeof data.rows === 'object') return isPayloadEncrypted(provider, data.rows)
+	if (data.data && typeof data.data === 'object' && isPayloadEncrypted(provider, data.data)) return true
+	if (data.items && typeof data.items === 'object' && isPayloadEncrypted(provider, data.items)) return true
+	if (data.rows && typeof data.rows === 'object' && isPayloadEncrypted(provider, data.rows)) return true
 	for (const key of Object.keys(data)) {
 		const val = data[key]
-		if (val && typeof val === 'object' && val.__encrypted === true) {
+		if (val && typeof val === 'object' && (val.__encrypted === true || (typeof provider.isEncrypted === 'function' && provider.isEncrypted(val)))) {
 			return true
 		}
 	}
@@ -394,39 +401,7 @@ export function buildRequestEncryptionContext(
 	method: string,
 	isServer: boolean = false
 ): IEncryptionContext {
-	return {
-		url,
-		method,
-		isServer,
-		aad: encOptions.aad,
-		aadFields: encOptions.aadFields,
-		baseAad: encOptions.baseAad,
-		bindRequestContextAad: encOptions.bindRequestContextAad,
-		strict: encOptions.strict,
-		allowedAlgorithms: encOptions.allowedAlgorithms,
-		allowedKids: encOptions.allowedKids,
-		onDecryptError: encOptions.onDecryptError,
-		key: encOptions.key as any,
-		kid: encOptions.kid,
-		keyId: encOptions.keyId,
-		keys: encOptions.keys,
-		activeKid: encOptions.activeKid,
-		valueEncryption: encOptions.valueEncryption,
-		fields: encOptions.fields,
-		unencryptedFields: encOptions.unencryptedFields,
-		allowInsecureKdf: encOptions.allowInsecureKdf,
-		maxAllowedIterations: encOptions.maxAllowedIterations,
-		publicKey: encOptions.publicKey,
-		privateKey: encOptions.privateKey,
-		recipientPublicKey: encOptions.recipientPublicKey,
-		recipientPrivateKey: encOptions.recipientPrivateKey,
-		curve: encOptions.curve,
-		kdf: encOptions.kdf,
-		kdfIterations: encOptions.kdfIterations,
-		kdfHash: encOptions.kdfHash,
-		kdfSalt: encOptions.kdfSalt,
-		info: encOptions.info
-	}
+	return pickEncryptionContext(encOptions, { url, method, isServer })
 }
 
 /**

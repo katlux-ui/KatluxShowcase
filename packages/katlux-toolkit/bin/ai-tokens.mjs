@@ -27,6 +27,15 @@ export {
 	listDetectedProjects,
 	generateWeekReport
 } from './ai-tokens/reportGenerator.mjs'
+export {
+	getIdeAdapter,
+	SUPPORTED_IDES,
+	antigravityAdapter,
+	claudeCodeAdapter,
+	cursorAdapter,
+	codexAdapter
+} from './ai-tokens/adapters/index.mjs'
+export { parseIdeArg } from './ai-tokens/cliViews.mjs'
 
 const isDirectExecution = () => {
 	if (!process.argv[1]) return false

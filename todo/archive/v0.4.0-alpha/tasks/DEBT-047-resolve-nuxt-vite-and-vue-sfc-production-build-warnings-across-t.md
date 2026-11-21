@@ -1,12 +1,13 @@
 # [DEBT-047] Resolve Nuxt, Vite, and Vue SFC Production Build Warnings Across Toolkit, Providers, and Showcase
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/toolkit` (`packages/katlux-toolkit/**`), `@katlux/providers` (`packages/katlux-providers/**`), `@katlux/preset-modern` (`packages/katlux-preset-modern/**`), `@katlux/block-ecommerce` (`packages/katlux-block-ecommerce/**`), `apps/showcase/**`
 - **Type**: `Refactor`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-19
 
 ---
 
@@ -48,8 +49,8 @@ Reported during `npm run build:showcase` (Nuxt v4 / Vite 7.2.2 / Nitro node-serv
 
 ## 4. Acceptance Criteria
 
-- [ ] Replace all deprecated `:deep <inner-selector>` combinators with `:deep(<inner-selector>)` across SFCs so `@vue/compiler-sfc` emits zero `:deep` deprecation warnings during Nuxt build.
-- [ ] Eliminate the `Overriding MultiTabs component` warning in `packages/katlux-toolkit/src/module.ts` (either remove the redundant `addComponent({ name: 'MultiTabs', ... })` call or pass an explicit `priority` option).
-- [ ] Eliminate `[plugin vite:resolve] Module "node:crypto" has been externalized for browser compatibility` and all `__vite-browser-external` missing-export warnings (`createCipheriv`, `randomBytes`, `createDecipheriv`, `pbkdf2Sync`, `hkdfSync`, `createHash`, `pbkdf2`, `hkdf`) when building client bundles that import `@katlux/providers` (while preserving Node/SSR compatibility and existing `CNodeCryptoEncryptionProvider` API/tests).
-- [ ] Resolve `[plugin vite:reporter]` mixed dynamic/static import chunking warnings for `h3` in `@katlux/providers` and `KIcon` / `KToast` / `KToastContainer` in `@katlux/toolkit` and `apps/showcase`.
-- [ ] Run `npm run build` (`build:packages` + `build:showcase`), `npm run ai:test`, and `npm run ai:check` and confirm zero Vite/Rollup/Vue/Nuxt warnings across the build output (excluding external dependency notices like `baseline-browser-mapping` / `caniuse-lite`).
+- [x] Replace all deprecated `:deep <inner-selector>` combinators with `:deep(<inner-selector>)` across SFCs so `@vue/compiler-sfc` emits zero `:deep` deprecation warnings during Nuxt build.
+- [x] Eliminate the `Overriding MultiTabs component` warning in `packages/katlux-toolkit/src/module.ts` (either remove the redundant `addComponent({ name: 'MultiTabs', ... })` call or pass an explicit `priority` option).
+- [x] Eliminate `[plugin vite:resolve] Module "node:crypto" has been externalized for browser compatibility` and all `__vite-browser-external` missing-export warnings (`createCipheriv`, `randomBytes`, `createDecipheriv`, `pbkdf2Sync`, `hkdfSync`, `createHash`, `pbkdf2`, `hkdf`) when building client bundles that import `@katlux/providers` (while preserving Node/SSR compatibility and existing `CNodeCryptoEncryptionProvider` API/tests).
+- [x] Resolve `[plugin vite:reporter]` mixed dynamic/static import chunking warnings for `h3` in `@katlux/providers` and `KIcon` / `KToast` / `KToastContainer` in `@katlux/toolkit` and `apps/showcase`.
+- [x] Run `npm run build` (`build:packages` + `build:showcase`), `npm run ai:test`, and `npm run ai:check` and confirm zero Vite/Rollup/Vue/Nuxt warnings across the build output (excluding external dependency notices like `baseline-browser-mapping` / `caniuse-lite`).

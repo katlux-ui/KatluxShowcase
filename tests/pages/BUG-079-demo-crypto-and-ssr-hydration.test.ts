@@ -6,7 +6,6 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { CFlatClientDataProvider } from '@katlux/providers'
 import { useDemoCrypto } from '~/composables/useDemoCrypto'
-import { DEMO_SERVER_PASSPHRASE, getDemoCryptoConfig } from '~/config/demoCrypto'
 import DemoCryptoNotice from '~/components/DemoCryptoNotice.vue'
 import RequestEncryptionPage from '~/pages/providers/request/encryption.vue'
 
@@ -32,17 +31,28 @@ describe('BUG-079: Showcase Demo Secrets, Public RuntimeConfig Isolation & SSR H
 			expect(nuxtConfigSrc).not.toContain('katlux-demo-hmac-blind-index-key-32ch')
 		})
 
-		it('does not read runtimeConfig.public.demoCrypto in getDemoCryptoConfig()', () => {
-			vi.stubGlobal('useRuntimeConfig', () => ({
-				public: {
-					demoCrypto: {
-						clientPassphrase: 'should-never-be-read-from-public-runtime-config'
-					}
-				}
-			}))
-			const cfg = getDemoCryptoConfig()
-			expect(cfg.clientPassphrase).not.toBe('should-never-be-read-from-public-runtime-config')
-			expect(cfg.serverPassphrase).toBe(DEMO_SERVER_PASSPHRASE)
+		it('BUG-115: eliminates all static passphrases from client-imported config/demoCrypto.ts and useDemoCrypto.ts', () => {
+			const configSrc = readFileSync(resolve(SHOWCASE_ROOT, 'config/demoCrypto.ts'), 'utf8')
+			const composableSrc = readFileSync(resolve(SHOWCASE_ROOT, 'composables/useDemoCrypto.ts'), 'utf8')
+			const serverUtilsSrc = readFileSync(resolve(SHOWCASE_ROOT, 'server/utils/demoCrypto.ts'), 'utf8')
+
+			const forbiddenLiterals = [
+				'katlux-client-secret-passphrase-32ch',
+				'katlux-demo-aes-256-secret-passphrase',
+				'katlux-demo-hmac-blind-index-key-32ch',
+				'legacy-db-passphrase-32chars!',
+				'machine-generated-secret-key',
+				'getDemoCryptoConfig',
+				'getServerDemoKey',
+			]
+
+			for (const literal of forbiddenLiterals) {
+				expect(configSrc).not.toContain(literal)
+				expect(composableSrc).not.toContain(literal)
+			}
+
+			expect(serverUtilsSrc).toContain('DEMO_SERVER_PASSPHRASE')
+			expect(serverUtilsSrc).toContain('DEMO_HMAC_KEY')
 		})
 	})
 
@@ -60,7 +70,7 @@ describe('BUG-079: Showcase Demo Secrets, Public RuntimeConfig Isolation & SSR H
 		})
 
 		it('lazily generates and caches a 32-char hex ephemeral client key in browser memory (positive case)', () => {
-			const { getClientKey, createEphemeralKey, resetClientKey, getServerDemoKey } = useDemoCrypto()
+			const { getClientKey, createEphemeralKey, resetClientKey } = useDemoCrypto()
 			const key1 = getClientKey()
 			const key2 = getClientKey()
 			expect(key1).toMatch(/^[0-9a-f]{32}$/)
@@ -74,8 +84,6 @@ describe('BUG-079: Showcase Demo Secrets, Public RuntimeConfig Isolation & SSR H
 			const keyAfterReset = getClientKey()
 			expect(keyAfterReset).toMatch(/^[0-9a-f]{32}$/)
 			expect(keyAfterReset).not.toBe(key1)
-
-			expect(getServerDemoKey()).toBe(DEMO_SERVER_PASSPHRASE)
 		})
 
 		it('works with CFlatClientDataProvider to encrypt at rest in allData and decrypt pageData', async () => {

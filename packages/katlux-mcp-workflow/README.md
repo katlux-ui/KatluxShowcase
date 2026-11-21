@@ -1,5 +1,7 @@
 # @katlux/mcp-workflow
 
+![npm version](https://img.shields.io/badge/npm-0.1.0--alpha.0-blue)
+
 Katlux-agnostic, schema-enforced AI task & workflow plugin for [`@katlux/mcp-core`](../katlux-mcp-core/README.md).
 
 ## Overview

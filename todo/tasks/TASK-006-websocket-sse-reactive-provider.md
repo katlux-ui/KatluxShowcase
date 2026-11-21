@@ -4,18 +4,11 @@
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`services/RequestProvider/**`, `services/DataProvider/**`), `@katlux/toolkit` (`composables/**`)
-- **Related Files**:
-  - `packages/katlux-providers/services/RequestProvider/RealtimeProvider.ts`
-  - `packages/katlux-providers/services/RequestProvider/RealtimeHub.ts`
-  - `packages/katlux-providers/services/RequestProvider/RequestProviderRegistry.ts`
-  - `packages/katlux-providers/services/RequestProvider/RequestProvider.ts`
-  - `packages/katlux-providers/services/DataProvider/ADataProvider.ts`
-  - `packages/katlux-providers/services/DataProvider/CRealtimeDataProvider.ts`
 - **Assignee**: Unassigned
 
 ---
 
-## 1. Problem Statement & Motivation
+## 1. Objective
 
 Currently, Katlux data synchronization is request/response driven via `RequestProvider`:
 - `RequestProviderRegistry` and `useRequestProvider(provider, tags)` allow tagging providers (e.g. `['invoices', 'orders']`), but `RequestProviderRegistry.notifyMutation(tags)` only notifies providers within the **same browser tab** where the mutation originated.
@@ -24,7 +17,13 @@ Currently, Katlux data synchronization is request/response driven via `RequestPr
 
 ---
 
-## 2. Architecture Overview
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Architecture Overview
 
 ### 2.1. Transport Layer (`services/RequestProvider/`) — Placed Beside `RequestProvider`
 
@@ -78,7 +77,7 @@ Because stateless edge workers do not share in-process memory across isolates an
 
 ---
 
-## 3. Zero Third-Party Dependency Policy
+## 4. Zero Third-Party Dependency Policy
 
 - **No 3rd-party packages required**:
   - **Client**: Uses standard browser-native `WebSocket`, `EventSource` (SSE), and `fetch` APIs.
@@ -87,27 +86,16 @@ Because stateless edge workers do not share in-process memory across isolates an
 
 ---
 
-## 4. Acceptance Criteria
+## 5. Verification
 
-- [ ] **Transport & Hub (`services/RequestProvider/`)**:
-  - Implement `RealtimeProvider` supporting `'sse'`, `'websocket'`, and `'poll'` transports, auto-reconnection with exponential backoff, `Last-Event-ID` / `since` cursor catch-up, and micro-batch frame coalescing (`batchIntervalMs`).
-  - Implement `RealtimeHub` and `IRealtimePubSubAdapter` (`CMemoryPubSubAdapter` default) for server-side tag broadcasting and delta replay.
-  - Bridge `RealtimeProvider` with `RequestProviderRegistry` so tagged `RequestProvider` and `ADataProvider` instances receive live tag events (`insert`, `update`, `upsert`, `delete`, `batch`, `snapshot`, `invalidate`).
-- [ ] **DataProvider Integration (`services/DataProvider/`)**:
-  - Add `connectRealtime()` / `disconnectRealtime()` and `applyRealtimeEvent()` support on `ADataProvider` across Flat Client, Tree Client, Flat Server, and Tree Server providers.
-  - Implement `CRealtimeDataProvider` extending `CAPIFlatClientDataProvider` (`ADataProvider`).
-  - Support batch-by-batch socket ingestion (`type: 'batch'`) updating `isBatchLoading`, `batchProgress`, and `onBatchLoaded`.
-  - Reactively modify in-memory (`allData` / `CMemoryCache`) and persistent (`CIndexedDBCache`) caches on incoming deltas.
-- [ ] **Vue Composables & Auto-Imports (`@katlux/toolkit`)**:
-  - Create `useRealtimeProvider()` composable with automatic `onScopeDispose` / `onUnmounted` cleanup.
-  - Register `RealtimeProvider`, `RealtimeHub`, `CRealtimeDataProvider`, and `useRealtimeProvider` in `packages/katlux-toolkit/src/module.ts` and `global.d.ts`.
-- [ ] **Connected UI Reactivity & Verification**:
-  - Connected `KDatatable`, tree views, charts, and standalone non-DataProvider views update live without full page refresh.
-  - Unit tests covering WebSocket, SSE, stateless cursor catch-up, batch-by-batch socket streaming, tag broadcasting via `RequestProviderRegistry`, and `Memory` / `IndexedDB` cache patching.
-  - Showcase page under `/providers/data` (and `/providers/request`) demonstrating live tag-based multi-component sync (a mutation upserting data and live-updating a `KDatatable` + standalone KPI state simultaneously).
+- Targeted unit tests: `npm run ai:test -- packages/katlux-providers/services/RequestProvider/RealtimeProvider.spec.ts` & `CRealtimeDataProvider.spec.ts`
+- Showcase page: `/providers/data`
 
 ---
 
-## 5. Verification
-- Targeted unit tests: `npm run ai:test -- packages/katlux-providers/services/RequestProvider/RealtimeProvider.spec.ts` & `CRealtimeDataProvider.spec.ts`
-- Showcase page: `/providers/data`
+## 6. Acceptance Criteria
+
+- [ ] **Transport & Hub (`services/RequestProvider/`)**:
+- [ ] **DataProvider Integration (`services/DataProvider/`)**:
+- [ ] **Vue Composables & Auto-Imports (`@katlux/toolkit`)**:
+- [ ] **Connected UI Reactivity & Verification**:

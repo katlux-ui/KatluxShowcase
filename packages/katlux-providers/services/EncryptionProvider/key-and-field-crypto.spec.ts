@@ -53,7 +53,7 @@ describe('Cryptographic Key Management & Field Ciphers', () => {
 
 	describe('Feature 2: ECDSA Key Import from PEM', () => {
 		it('imports ECDSA public and private keys from PEM format for signing and verification', async () => {
-			const originalPair = await CKeyManager.generateECDSAKeyPair('P-256')
+			const originalPair = await CKeyManager.generateECDSAKeyPair('P-256', true)
 			const pubPem = await CKeyManager.exportPublicKeyToPEM(originalPair.publicKey)
 			const privPem = await CKeyManager.exportPrivateKeyToPEM(originalPair.privateKey)
 
@@ -78,7 +78,7 @@ describe('Cryptographic Key Management & Field Ciphers', () => {
 		})
 
 		it('supports algorithm = "ECDSA" in general importPublicKeyFromPEM and importPrivateKeyFromPEM', async () => {
-			const originalPair = await CKeyManager.generateECDSAKeyPair('P-256')
+			const originalPair = await CKeyManager.generateECDSAKeyPair('P-256', true)
 			const pubPem = await CKeyManager.exportPublicKeyToPEM(originalPair.publicKey)
 			const privPem = await CKeyManager.exportPrivateKeyToPEM(originalPair.privateKey)
 

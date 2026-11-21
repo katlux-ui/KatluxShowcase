@@ -4,7 +4,14 @@ import type {
 	IDomainDerivedKeys,
 	IDeriveAuthAndEncryptionOptions
 } from '../types'
-import { getSubtleCrypto, resolveInfoBytes, textEncoder } from '../cryptoUtils'
+import {
+	getSubtleCrypto,
+	resolveInfoBytes,
+	textEncoder,
+	DEFAULT_PBKDF2_ITERATIONS,
+	DEFAULT_MAX_ALLOWED_ITERATIONS,
+	assertMaxAllowedIterations
+} from '../cryptoUtils'
 import { resolveSalt, toBase64, randomBytes } from './encodingUtils'
 
 /**
@@ -38,6 +45,10 @@ export async function deriveKey(
 
 	try {
 		if (options.kdf === 'pbkdf2') {
+			const iterations = options.iterations || DEFAULT_PBKDF2_ITERATIONS
+			const maxAllowed = options.maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
+			assertMaxAllowedIterations(iterations, maxAllowed, '[CKeyManager]')
+
 			const baseKey = await subtle.importKey(
 				'raw',
 				rawKeyBytes as BufferSource,
@@ -50,7 +61,7 @@ export async function deriveKey(
 				{
 					name: 'PBKDF2',
 					salt: saltBytes as BufferSource,
-					iterations: options.iterations || 310_000,
+					iterations,
 					hash
 				},
 				baseKey,
@@ -176,7 +187,9 @@ export async function deriveAuthAndEncryptionKeys(
 	}
 	const saltBase64 = toBase64(saltBytes)
 
-	const iterations = options.iterations || 310_000
+	const iterations = options.iterations || DEFAULT_PBKDF2_ITERATIONS
+	const maxAllowed = options.maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
+	assertMaxAllowedIterations(iterations, maxAllowed, '[CKeyManager]')
 	const hash = options.hash || 'SHA-256'
 	const authKeyLength = options.authKeyLength || 256
 	const encryptionKeyLength = options.encryptionKeyLength || 256

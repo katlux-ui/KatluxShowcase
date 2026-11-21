@@ -1,4 +1,10 @@
-import type { IDataFilter, TKeyProvider } from '../types'
+import type {
+	IDataFilter,
+	TKeyProvider,
+	ISearchIndexOptions,
+	ISearchIndexRowEntry,
+	ISearchIndexEvalContext
+} from '../types'
 import type { IBlindIndexOptions, TRangeBucketConfig } from './types'
 import { CKeyManager } from './CKeyManager'
 import { normalizeFilter, evaluateFilter } from '../utils/filterLogic'
@@ -12,21 +18,25 @@ import {
 import {
 	normalizeIndexTerm,
 	extractTrigrams,
-	filterRequiresPostVerification,
-	type ISearchIndexOptions,
-	type ISearchIndexRowEntry
+	filterRequiresPostVerification
 } from './searchIndex/searchIndexTypes'
 import {
 	compileSearchFilterEvaluator,
-	evaluateSearchField,
-	type ISearchIndexEvalContext
+	evaluateSearchField
 } from './searchIndex/searchIndexEvaluator'
 
 export {
 	normalizeIndexTerm,
 	extractTrigrams,
+	SEARCH_FILTER_NOT_OPERATOR,
+	invertFilterOperator,
+	negateFilterNode,
+	type ISearchFilterNotNode,
+	type ISearchFilterCompoundNode,
+	type TSearchFilterNode,
 	type ISearchIndexOptions,
-	type ISearchIndexRowEntry
+	type ISearchIndexRowEntry,
+	type ISearchIndexEvalContext
 } from './searchIndex/searchIndexTypes'
 
 /**
@@ -58,7 +68,7 @@ export class CSearchIndex {
 			options?.rangeBuckets || options?.shadowBuckets
 		if (rangeBuckets) {
 			for (const [f, cfg] of Object.entries(rangeBuckets)) {
-				validateRangeBucketConfig(cfg, f)
+				validateRangeBucketConfig(cfg, f, { allowSensitiveBucket: options?.allowSensitiveBucket })
 				this._indexedFields.add(f)
 			}
 		}
@@ -108,27 +118,37 @@ export class CSearchIndex {
 		this.options.rangeBuckets = rangeBuckets
 		if (rangeBuckets) {
 			for (const [f, cfg] of Object.entries(rangeBuckets)) {
-				validateRangeBucketConfig(cfg, f)
+				validateRangeBucketConfig(cfg, f, { allowSensitiveBucket: this.options?.allowSensitiveBucket })
 				this._indexedFields.add(f)
 			}
 		}
 	}
 
-	computeRangeBucket(val: any, fieldOrConfig: string | TRangeBucketConfig): string | undefined {
+	computeRangeBucket(
+		val: any,
+		fieldOrConfig: string | TRangeBucketConfig,
+		fieldName?: string,
+		options?: { allowSensitiveBucket?: boolean }
+	): string | undefined {
 		if (typeof fieldOrConfig === 'string') {
 			const config = this.options.rangeBuckets?.[fieldOrConfig] || (this.options as any)?.shadowBuckets?.[fieldOrConfig]
 			if (!config) return undefined
 			return computeRangeBucketUnchecked(val, config)
 		}
 		if (!fieldOrConfig) return undefined
-		return computeRangeBucket(val, fieldOrConfig)
+		return computeRangeBucket(val, fieldOrConfig, fieldName, {
+			allowSensitiveBucket: this.options?.allowSensitiveBucket,
+			...options
+		})
 	}
 
 	resolveBucketsForRange(
 		operator: string,
 		targetValue: any,
 		fieldOrConfig: string | TRangeBucketConfig,
-		knownBuckets?: Iterable<string>
+		knownBuckets?: Iterable<string>,
+		fieldName?: string,
+		options?: { allowSensitiveBucket?: boolean }
 	): Set<string> {
 		if (typeof fieldOrConfig === 'string') {
 			const config = this.options.rangeBuckets?.[fieldOrConfig] || (this.options as any)?.shadowBuckets?.[fieldOrConfig]
@@ -137,7 +157,10 @@ export class CSearchIndex {
 			return resolveBucketsForRangeUnchecked(operator, targetValue, config, known)
 		}
 		if (!fieldOrConfig) return new Set()
-		return resolveBucketsForRange(operator, targetValue, fieldOrConfig, knownBuckets)
+		return resolveBucketsForRange(operator, targetValue, fieldOrConfig, knownBuckets, fieldName, {
+			allowSensitiveBucket: this.options?.allowSensitiveBucket,
+			...options
+		})
 	}
 
 	getCandidateRowsForBuckets(field: string, bucketKeys: Iterable<string>): Set<any> {
@@ -269,7 +292,7 @@ export class CSearchIndex {
 				const trigramsSet = new Set<string>()
 				if (Array.isArray(precomputedTri)) {
 					for (const t of precomputedTri) {
-						if (typeof t === 'string' && /^[a-f0-9]{64}$/.test(t)) {
+						if (typeof t === 'string' && /^(?:[A-Za-z0-9._-]+:)?[a-f0-9]{64}$/.test(t)) {
 							trigramsSet.add(t)
 						}
 					}
@@ -277,7 +300,7 @@ export class CSearchIndex {
 
 				let validToken = ''
 				if (typeof precomputedToken === 'string' && precomputedToken) {
-					if (/^[a-f0-9]{64}$/.test(precomputedToken)) {
+					if (/^(?:[A-Za-z0-9._-]+:)?[a-f0-9]{64}$/.test(precomputedToken)) {
 						validToken = precomputedToken
 					} else {
 						console.warn(`[Katlux Providers] CSearchIndex: Ingested precomputed token for field "${field}" does not match valid 64-character lowercase hex format. Skipping.`)
@@ -341,31 +364,35 @@ export class CSearchIndex {
 		return evaluateSearchField(this._createEvalContext(), operator, row, field, filterValue)
 	}
 
+	private _isEncryptedEnvelope(val: unknown): boolean {
+		return typeof val === 'object' && val !== null && (val as any).__encrypted === true
+	}
+
 	private _getRowFieldValue(row: any, key: string): any {
 		if (!row || typeof row !== 'object') return undefined
 		if (this._decryptedRowResolver) {
 			const dec = this._decryptedRowResolver(row)
-			if (dec && dec[key] !== undefined && !(typeof dec[key] === 'object' && dec[key] !== null && dec[key].__encrypted === true)) {
+			if (dec && dec[key] !== undefined && !this._isEncryptedEnvelope(dec[key])) {
 				return dec[key]
 			}
 		}
 		if (row[key] !== undefined) {
 			const val = row[key]
-			if (val && typeof val === 'object' && val.__encrypted === true && this._decryptedRowResolver) {
-				const dec = this._decryptedRowResolver(row)
-				if (dec && dec[key] !== undefined && !(typeof dec[key] === 'object' && dec[key] !== null && dec[key].__encrypted === true)) {
-					return dec[key]
-				}
+			if (this._isEncryptedEnvelope(val)) {
+				return undefined
 			}
 			return val
 		}
 		if (row.data && typeof row.data === 'object' && row.data[key] !== undefined) {
 			const val = row.data[key]
-			if (val && typeof val === 'object' && val.__encrypted === true && this._decryptedRowResolver) {
-				const dec = this._decryptedRowResolver(row.data)
-				if (dec && dec[key] !== undefined && !(typeof dec[key] === 'object' && dec[key] !== null && dec[key].__encrypted === true)) {
-					return dec[key]
+			if (this._isEncryptedEnvelope(val)) {
+				if (this._decryptedRowResolver) {
+					const dec = this._decryptedRowResolver(row.data)
+					if (dec && dec[key] !== undefined && !this._isEncryptedEnvelope(dec[key])) {
+						return dec[key]
+					}
 				}
+				return undefined
 			}
 			return val
 		}
@@ -385,7 +412,7 @@ export class CSearchIndex {
 			getRowFieldValue: (row, key) => this._getRowFieldValue(row, key),
 			computeToken: (term, fieldOrOpts) => this.computeToken(term, fieldOrOpts),
 			computeTrigramTokens: (term, fieldOrOpts) => this.computeTrigramTokens(term, fieldOrOpts),
-			resolveBucketsForRange: (op, val, fieldOrCfg, known) => this.resolveBucketsForRange(op, val, fieldOrCfg, known),
+			resolveBucketsForRange: (op, val, fieldOrCfg, known, fieldName) => this.resolveBucketsForRange(op, val, fieldOrCfg, known, fieldName),
 			getBucketsForField: (field) => this.getBucketsForField(field)
 		}
 	}

@@ -362,6 +362,33 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 		calendarShow.value = !!newVal
 	})
 
+	const reconcileIncompleteRange = () => {
+		if (!props.range) return
+		const isIncompleteDate =
+			Array.isArray(_date.value) &&
+			_date.value.length === 2 &&
+			(!_date.value[0] || !_date.value[1])
+
+		let expectedMasked = ''
+		if (Array.isArray(_date.value) && _date.value.length === 2 && _date.value[0] && _date.value[1]) {
+			const d1 = parseDateValue(_date.value[0])
+			const d2 = parseDateValue(_date.value[1])
+			if (d1 && d2) {
+				expectedMasked = `${formatDate(d1)} - ${formatDate(d2)}`
+			}
+		}
+
+		if (isIncompleteDate || maskedModel.value !== expectedMasked) {
+			syncValue(props.modelValue !== undefined ? props.modelValue : props.day)
+		}
+	}
+
+	watch(calendarShow, (newVal, oldVal) => {
+		if (oldVal === true && newVal === false) {
+			reconcileIncompleteRange()
+		}
+	})
+
 	// Watch for format changes
 	watch(() => props.format, () => {
 		if (props.range) {
@@ -406,6 +433,7 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 		applyQuickPreset,
 		textboxClicked,
 		dateSelected,
+		reconcileIncompleteRange,
 		formatDate
 	}
 }

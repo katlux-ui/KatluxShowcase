@@ -27,13 +27,13 @@ export const KPaginationDefaultProps = {
 }
 
 export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationEmits) {
-	const dp = props.dataProvider
-	const dpBridge = dp ? useDataProvider(dp) : null
+	const dpBridge = useDataProvider(() => props.dataProvider)
 
 	const localCurrentPage = ref(props.modelValue ?? props.currentPage ?? 1)
 	const localPageSize = ref(props.pageSize ?? 10)
 
 	watch(() => props.modelValue, (val) => {
+		const dp = props.dataProvider
 		const currentDpPage = (dp as any)?.currentPage?.value ?? dp?.currentPage
 		if (val !== undefined && val !== localCurrentPage.value && val !== currentDpPage) {
 			localCurrentPage.value = val
@@ -44,6 +44,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 	})
 
 	watch(() => props.currentPage, (val) => {
+		const dp = props.dataProvider
 		const currentDpPage = (dp as any)?.currentPage?.value ?? dp?.currentPage
 		if (val !== undefined && val !== localCurrentPage.value && val !== currentDpPage) {
 			localCurrentPage.value = val
@@ -54,6 +55,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 	})
 
 	watch(() => props.pageSize, (val) => {
+		const dp = props.dataProvider
 		const currentDpSize = (dp as any)?.pageSize?.value ?? dp?.pageSize
 		if (val !== undefined && val !== localPageSize.value && val !== currentDpSize) {
 			localPageSize.value = val
@@ -65,20 +67,20 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 
 	const rowCount = computed(() => {
 		if (props.totalItems !== undefined) return props.totalItems
-		if (dpBridge) return dpBridge.rowCount.value
-		return (dp as any)?.rowCount?.value ?? dp?.rowCount ?? 0
+		if (props.dataProvider) return dpBridge.rowCount.value
+		return 0
 	})
 
 	const pageSize = computed(() => {
 		if (props.pageSize !== undefined) return props.pageSize
-		if (dpBridge) return dpBridge.pageSize.value
-		return (dp as any)?.pageSize?.value ?? dp?.pageSize ?? localPageSize.value
+		if (props.dataProvider) return dpBridge.pageSize.value
+		return localPageSize.value
 	})
 
 	const currentPage = computed(() => {
 		if (props.modelValue !== undefined) return props.modelValue
 		if (props.currentPage !== undefined) return props.currentPage
-		if (dpBridge) return dpBridge.currentPage.value
+		if (props.dataProvider) return dpBridge.currentPage.value
 		return localCurrentPage.value
 	})
 
@@ -98,6 +100,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 		const parsed = parseInt(String(route.query[urlParamKey.value]), 10)
 		if (!isNaN(parsed) && parsed > 0 && parsed !== currentPage.value) {
 			localCurrentPage.value = parsed
+			const dp = props.dataProvider
 			if (dp && typeof (dp as any).setCurrentPage === 'function') {
 				dp.setCurrentPage(parsed)
 			}
@@ -131,12 +134,14 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 			const target = !isNaN(parsed) && parsed > 0 ? parsed : 1
 			if (target !== currentPage.value) {
 				localCurrentPage.value = target
+				const dp = props.dataProvider
 				if (dp && typeof (dp as any).setCurrentPage === 'function') {
 					dp.setCurrentPage(target)
 				}
 			}
 		} else if (currentPage.value !== 1) {
 			localCurrentPage.value = 1
+			const dp = props.dataProvider
 			if (dp && typeof (dp as any).setCurrentPage === 'function') {
 				dp.setCurrentPage(1)
 			}
@@ -202,6 +207,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 			return
 		}
 		localCurrentPage.value = item
+		const dp = props.dataProvider
 		if (typeof dp?.setCurrentPage === 'function') {
 			dp.setCurrentPage(item)
 		} else if (dp) {
@@ -211,7 +217,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 				dp.currentPage = item
 			}
 		}
-		if (dpBridge) {
+		if (dp) {
 			dpBridge.currentPage.value = item
 		}
 		emit?.('update:modelValue', item)
@@ -241,7 +247,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 	}
 
 	return {
-		dp,
+		get dp() { return props.dataProvider },
 		totalPages,
 		currentPage,
 		getPageHref,

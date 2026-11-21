@@ -26,28 +26,47 @@ When('the user types {string} into the name search filter', async ({ page }, arg
 
 // From: docs/features/components/data-display.feature:14:5
 Then('the datatable updates to show only rows matching {string}', async ({ page }, arg: string) => {
-	const rows = page.locator('.k-datatable tbody tr, table tbody tr')
-	await expect(rows.first()).toBeVisible({ timeout: 5000 })
-	await expect(rows.first()).toContainText(arg)
+	const viewer = page.locator('.showcase-viewer:has-text("Datatable with client side data provider")').first()
+	const rows = viewer.locator('.k-datatable tbody tr, table tbody tr')
+	await expect(rows.first()).toContainText(arg, { timeout: 5000 })
+	const count = await rows.count()
+	expect(count).toBeGreaterThan(0)
+	for (let i = 0; i < count; i++) {
+		await expect(rows.nth(i)).toContainText(arg)
+	}
 })
 
 // From: docs/features/components/data-display.feature:15:5
 Then('the filtered count badge updates accordingly', async ({ page }) => {
 	const badge = page.locator(':text("Filtered:"), .count-badge, .total-count, span:has-text("Filtered")').first()
 	await expect(badge).toBeVisible({ timeout: 5000 })
+	await expect(badge).toHaveText(/\d+/)
 })
 
 // From: docs/features/components/data-display.feature:16:5
 When('the user clicks the {string} column header to sort ascending', async ({ page }, arg: string) => {
-	const header = page.locator(`th:has-text("${arg}"), .k-datatable-header:has-text("${arg}"), [role="columnheader"]:has-text("${arg}")`).first()
+	const viewer = page.locator('.showcase-viewer:has-text("Datatable with client side data provider")').first()
+	const header = viewer.locator(`th:has-text("${arg}"), .k-datatable-header:has-text("${arg}"), [role="columnheader"]:has-text("${arg}")`).first()
 	await expect(header).toBeVisible({ timeout: 5000 })
 	await header.click()
 })
 
 // From: docs/features/components/data-display.feature:17:5
 Then('the rows are sorted alphabetically by name', async ({ page }) => {
-	const cell = page.locator('.k-datatable tbody tr td, table tbody tr td').first()
-	await expect(cell).toBeVisible({ timeout: 5000 })
+	const viewer = page.locator('.showcase-viewer:has-text("Datatable with client side data provider")').first()
+	const headers = await viewer.locator('thead th').allInnerTexts()
+	const nameIdx = headers.findIndex((h) => /name/i.test(h))
+	const colIndex = nameIdx >= 0 ? nameIdx + 1 : 2
+	const nameCells = viewer.locator(`.k-datatable tbody tr td:nth-child(${colIndex}), table tbody tr td:nth-child(${colIndex})`)
+	await expect(nameCells.first()).toBeVisible({ timeout: 5000 })
+	const count = await nameCells.count()
+	expect(count).toBeGreaterThan(1)
+	const names: string[] = []
+	for (let i = 0; i < Math.min(count, 10); i++) {
+		names.push((await nameCells.nth(i).innerText()).trim())
+	}
+	const sorted = [...names].sort((a, b) => a.localeCompare(b))
+	expect(names).toEqual(sorted)
 })
 
 // From: docs/features/components/data-display.feature:18:5
@@ -69,6 +88,7 @@ Then('the datatable transitions to page {int}', async ({ page }, arg: number) =>
 
 // From: docs/features/components/data-display.feature:22:5
 Given('the datatable has row actions [{string}, {string}] and bulk actions [{string}, {string}]', async ({ page }, arg: string, arg1: string, arg2: string, arg3: string) => {
+	expect([arg, arg1, arg2, arg3].every(Boolean)).toBe(true)
 	if (!page.url().includes('/components/datatable')) {
 		await page.goto('/components/datatable')
 	}
@@ -78,7 +98,8 @@ Given('the datatable has row actions [{string}, {string}] and bulk actions [{str
 
 // From: docs/features/components/data-display.feature:23:5
 When('the user selects rows {int} and {int} using row checkboxes', async ({ page }, arg: number, arg1: number) => {
-	const checkBoxes = page.locator('.k-datatable tbody tr td.check-cell .KCheckbox, .k-datatable tbody tr td.check')
+	const viewer = page.locator('.showcase-viewer:has-text("Datatable with client side data provider")').first()
+	const checkBoxes = viewer.locator('.k-datatable tbody tr td.check-cell .KCheckbox, .k-datatable tbody tr td.check')
 	await expect(checkBoxes.first()).toBeVisible({ timeout: 10000 })
 	await checkBoxes.nth(arg - 1).click({ force: true })
 	await checkBoxes.nth(arg1 - 1).click({ force: true })
@@ -86,7 +107,8 @@ When('the user selects rows {int} and {int} using row checkboxes', async ({ page
 
 // From: docs/features/components/data-display.feature:24:5
 Then('the bulk action toolbar becomes enabled', async ({ page }) => {
-	const bulkToolbar = page.locator('.k-datatable .bulk-actions, .k-bulk-actions, .bulk-actions').first()
+	const viewer = page.locator('.showcase-viewer:has-text("Datatable with client side data provider")').first()
+	const bulkToolbar = viewer.locator('.k-datatable .bulk-actions, .k-bulk-actions, .bulk-actions').first()
 	await expect(bulkToolbar).toBeVisible({ timeout: 5000 })
 	const bulkBtn = bulkToolbar.locator('button:not([disabled])').first()
 	await expect(bulkBtn).toBeEnabled({ timeout: 5000 })
@@ -99,7 +121,7 @@ When('the user clicks the {string} row action on row {int}', async ({ page }, ar
 	lastRowActionLog = ''
 	const onConsole = async (msg: any) => {
 		const text = msg.text()
-		if (/edit|delete/i.test(text)) {
+		if (new RegExp(arg, 'i').test(text) || /edit|delete/i.test(text)) {
 			const args = await Promise.all(msg.args().map((a: any) => a.jsonValue().catch(() => a.toString())))
 			lastRowActionLog = JSON.stringify(args)
 		}
@@ -123,6 +145,7 @@ Then('a confirmation trigger or handler event is fired with row {int}\'s entity'
 
 // From: docs/features/components/data-display.feature:33:5
 Given('a KDataIterator is bound to a provider with {int} items', async ({ page }, arg: number) => {
+	expect(arg).toBeGreaterThan(0)
 	const iterator = page.locator('.k-data-iterator, .KDataIterator').first()
 	await expect(iterator).toBeVisible({ timeout: 5000 })
 })
@@ -161,8 +184,12 @@ When('the Gantt chart renders with tasks and dependencies', async ({ page }) => 
 
 // From: docs/features/components/data-display.feature:44:5
 Then('tasks are rendered as horizontal bars along the timeline axis', async ({ page }) => {
-	const bars = page.locator('.KGantt .gantt-bar, .KGantt .k-gantt-task, .KGantt [class*="task-bar"]').first()
-	await expect(bars).toBeVisible({ timeout: 5000 })
+	const bars = page.locator('.KGantt .gantt-bar, .KGantt .k-gantt-task, .KGantt [class*="task-bar"]')
+	await expect(bars.first()).toBeVisible({ timeout: 5000 })
+	expect(await bars.count()).toBeGreaterThan(0)
+	const box = await bars.first().boundingBox()
+	expect(box).not.toBeNull()
+	expect(box!.width).toBeGreaterThan(box!.height)
 })
 
 // From: docs/features/components/data-display.feature:45:5
@@ -173,6 +200,7 @@ Then('dependency connector lines link parent tasks to dependent child tasks', as
 
 // From: docs/features/components/data-display.feature:46:5
 When('the user switches timeline zoom from {string} to {string}', async ({ page }, arg: string, arg1: string) => {
+	expect(arg).not.toBe(arg1)
 	const zoomBtn = page.locator('button:has-text("Zoom Out")').first()
 	await expect(zoomBtn).toBeVisible({ timeout: 5000 })
 	await zoomBtn.click()
@@ -182,6 +210,7 @@ When('the user switches timeline zoom from {string} to {string}', async ({ page 
 Then('the time header scale adjusts to weekly intervals', async ({ page }) => {
 	const scaleHeader = page.locator('.KGantt .gantt-ruler').first()
 	await expect(scaleHeader).toBeVisible({ timeout: 5000 })
+	await expect(scaleHeader).toHaveText(/\S+/)
 })
 
 // ==========================================

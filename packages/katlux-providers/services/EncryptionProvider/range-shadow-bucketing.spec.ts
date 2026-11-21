@@ -170,8 +170,8 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 		it('indexes rows into shadow buckets and intersects candidate record IDs', async () => {
 			const index = new CSearchIndex('test-hmac-key', ['salary', 'birthDate'], {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000 },
-					birthDate: { type: 'date', granularity: 'year' }
+					salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true },
+					birthDate: { type: 'date', granularity: 'year', allowSensitiveBucket: true }
 				}
 			})
 
@@ -213,7 +213,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 		it('supports pre-computed bucket columns on encrypted envelope rows', async () => {
 			const index = new CSearchIndex('test-hmac-key', ['salary'], {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000 }
+					salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true }
 				}
 			})
 
@@ -257,7 +257,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 					hmacKey,
 					fields: ['name', 'salary'],
 					rangeBuckets: {
-						salary: { type: 'stepped', step: 25000 }
+						salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true }
 					}
 				}
 			})
@@ -310,7 +310,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 					hmacKey,
 					fields: ['salary'],
 					rangeBuckets: {
-						salary: { type: 'stepped', step: 25000 }
+						salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true }
 					}
 				}
 			})
@@ -343,7 +343,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 					key: passphrase,
 					fields: ['salary'],
 					rangeBuckets: {
-						salary: { type: 'stepped', step: 25000 }
+						salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true }
 					}
 				}
 			})
@@ -404,6 +404,15 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 							salary: { type: 'stepped', step: 1 }
 						}
 					})
+			).toThrow(/ERR_RANGE_BUCKET_SENSITIVE_FIELD/)
+
+			expect(
+				() =>
+					new CSearchIndex('debt042-hmac-key', ['salary'], {
+						rangeBuckets: {
+							salary: { type: 'stepped', step: 1, allowSensitiveBucket: true }
+						}
+					})
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 
 			const idx = new CSearchIndex('debt042-hmac-key', [])
@@ -415,10 +424,10 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 
 			await expect(
 				rewriteEncryptedFilters(
-					{ field: { salary: 50000 }, operator: EDataFilterOperator.GreaterThan, active: true },
+					{ field: { amount: 50000 }, operator: EDataFilterOperator.GreaterThan, active: true },
 					{
 						rangeBuckets: {
-							salary: { type: 'stepped', step: 10 }
+							amount: { type: 'stepped', step: 10 }
 						}
 					}
 				)
@@ -432,49 +441,60 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 							enabled: true,
 							key: 'debt042-test-key-32bytes-padding!',
 							hmacKey: 'debt042-hmac-key',
-							fields: ['salary'],
+							fields: ['amount'],
 							rangeBuckets: {
-								salary: { type: 'stepped', step: 1 }
+								amount: { type: 'stepped', step: 1 }
 							}
 						}
 					})
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 		})
 
-		it('allows valid widths >= DEFAULT_MIN_BUCKET_STEP and custom minStep cleanly without warning', () => {
+		it('allows valid widths >= DEFAULT_MIN_BUCKET_STEP and sensitive opt-in within policy floors cleanly without warning', () => {
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
 			expect(computeSteppedBucket(250, 100)).toBe('200-299')
-			expect(computeRangeBucket(27, { type: 'stepped', step: 10, minStep: 10 }, 'age')).toBe('20-29')
+			expect(computeRangeBucket(27, { type: 'stepped', step: 10, minStep: 10, allowSensitiveBucket: true }, 'age')).toBe('20-29')
 			expect(
-				computeRangeBucket(75000, { type: 'tier', thresholds: [0, 25000, 50000, 100000] }, 'salary')
+				computeRangeBucket(75000, { type: 'tier', thresholds: [0, 25000, 50000, 100000], allowSensitiveBucket: true }, 'salary')
 			).toBe('50000-99999')
-			expect(computeRangeBucket('1990-05-12', { type: 'date', granularity: 'year' }, 'birthDate')).toBe('1990')
+			expect(
+				computeRangeBucket('1990-05-12', { type: 'date', granularity: 'year', allowSensitiveBucket: true }, 'birthDate')
+			).toBe('1990')
 
 			expect(warnSpy).not.toHaveBeenCalled()
 			warnSpy.mockRestore()
 		})
 
-		it('allows explicit allowNarrowStep opt-in and emits configuration warnings for micro-buckets and sensitive fields', () => {
+		it('enforces per-class floors and allows explicit allowNarrowStep/allowNarrowGranularity opt-in with warnings', () => {
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
+			// Narrow financial bucket (500 < 10000 class floor) throws without allowNarrowStep
+			expect(() =>
+				computeRangeBucket(50500, { type: 'stepped', step: 500, allowSensitiveBucket: true }, 'salary')
+			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+
+			// Narrow date granularity ('month' / 'day') on sensitive date throws without allowNarrowGranularity
+			expect(() =>
+				computeRangeBucket('1990-05-12', { type: 'date', granularity: 'month', allowSensitiveBucket: true }, 'dob')
+			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+
+			// Explicit opt-in with allowNarrowStep warns and computes
 			expect(
-				computeRangeBucket(50500, { type: 'stepped', step: 10, allowNarrowStep: true }, 'salary')
+				computeRangeBucket(50500, { type: 'stepped', step: 10, allowNarrowStep: true, allowSensitiveBucket: true }, 'salary')
 			).toBe('50500-50509')
 			expect(warnSpy).toHaveBeenCalledTimes(1)
 			expect(warnSpy.mock.calls[0][0]).toMatch(/Narrow shadow bucket width/)
 
 			warnSpy.mockClear()
-			// Narrow financial bucket (500 >= 100, < 10000) warns on sensitive financial field
-			expect(computeRangeBucket(50500, { type: 'stepped', step: 500 }, 'salary')).toBe('50500-50999')
-			expect(warnSpy).toHaveBeenCalledTimes(1)
-			expect(warnSpy.mock.calls[0][0]).toMatch(/Sensitive financial field "salary"/)
-
-			warnSpy.mockClear()
-			// High-sensitivity birthDate with day granularity warns
-			expect(computeRangeBucket('1990-05-12', { type: 'date', granularity: 'day' }, 'birthDate')).toBe(
-				'1990-05-12'
-			)
+			// Explicit opt-in with allowNarrowGranularity warns and computes
+			expect(
+				computeRangeBucket(
+					'1990-05-12',
+					{ type: 'date', granularity: 'day', allowNarrowGranularity: true, allowSensitiveBucket: true },
+					'birthDate'
+				)
+			).toBe('1990-05-12')
 			expect(warnSpy).toHaveBeenCalledTimes(1)
 			expect(warnSpy.mock.calls[0][0]).toMatch(/High-sensitivity date field "birthDate"/)
 

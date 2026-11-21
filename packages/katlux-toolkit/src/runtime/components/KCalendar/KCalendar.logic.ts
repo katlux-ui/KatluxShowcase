@@ -121,6 +121,9 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 	watch(
 		() => monthSelectedDay.value,
 		(newValue) => {
+			if (props.range && Array.isArray(newValue) && newValue.length === 2 && (!newValue[0] || !newValue[1])) {
+				return
+			}
 			if (newValue !== props.selectedDay)
 				emit('update:selectedDay', newValue as any)
 			if (newValue !== props.modelValue)

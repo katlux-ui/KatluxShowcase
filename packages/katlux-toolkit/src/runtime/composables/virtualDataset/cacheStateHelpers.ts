@@ -2,6 +2,7 @@ import { isRef, unref } from 'vue'
 import type { IUseDataProviderReturn } from '../useDataProvider'
 
 export interface IVirtualProviderSnapshot {
+	provider: any
 	stateVersion: number
 	pageRowsRef: any[]
 	allDataRef: any
@@ -90,22 +91,8 @@ export function resolveVirtualTotalCount<T>(
 }
 
 /**
- * Checks whether a DataProvider is currently performing incremental pagination accumulation.
- */
-export function isProviderAccumulating(dp: any): boolean {
-	return Boolean(
-		dp &&
-		(dp._applyingAccumulation ||
-			dp._loadMoreInFlight ||
-			dp._inFlightLoadMore ||
-			dp._isAccumulating ||
-			(dp._loadedThroughPage !== null && dp._loadedThroughPage !== undefined))
-	)
-}
-
-/**
  * Classifies a provider state change so `useVirtualDataset` can distinguish cache-preserving
- * accumulations or page switches from full dataset invalidations.
+ * page switches from full dataset invalidations.
  */
 export function classifyVirtualStateChange(params: {
 	dp: any
@@ -118,8 +105,11 @@ export function classifyVirtualStateChange(params: {
 	customChangeCount: number
 	isFetchingPage: boolean
 	snapshot: IVirtualProviderSnapshot
-}): 'none' | 'accumulate' | 'pageSwitch' | 'skip' | 'invalidate' {
+}): 'none' | 'pageSwitch' | 'skip' | 'invalidate' {
 	const { dp, snapshot } = params
+	if (dp !== snapshot.provider) {
+		return 'invalidate'
+	}
 	const stateChanged = params.dpBridgeStateVersion !== snapshot.stateVersion
 	const pageChanged = params.pageRowsRef !== snapshot.pageRowsRef
 	const allDataChanged = resolveProviderAllDataRef(dp) !== snapshot.allDataRef
@@ -127,9 +117,6 @@ export function classifyVirtualStateChange(params: {
 
 	if (!stateChanged && !pageChanged && !allDataChanged && !customChanged) {
 		return 'none'
-	}
-	if (isProviderAccumulating(dp)) {
-		return 'accumulate'
 	}
 
 	const batchGenNow = dp?._batchGeneration

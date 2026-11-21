@@ -133,11 +133,6 @@ export function useKBulkActionsLogic(props: KBulkActionsProps) {
 
 			const applicableRows = getApplicableRows(act, props.selectedRows, props.selectAll)
 
-			// Informative warning when selectAll is active with empty selectedRows
-			if (props.selectAll && (!props.selectedRows || props.selectedRows.length === 0)) {
-				console.warn(`[KBulkActions] Bulk action "${act.label}" executed in selectAll mode with an empty row array. Handlers must inspect the "isAllSelected" flag and "filter" parameter to perform dataset/query-level operations.`)
-			}
-
 			// Attach context properties directly to applicableRows array for destructuring
 			const payload = [...applicableRows]
 			Object.defineProperties(payload, {

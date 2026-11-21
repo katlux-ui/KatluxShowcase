@@ -76,8 +76,8 @@ describe('Built-in Keyring & Multi-Key Rotation Manager (TASK-029-3)', () => {
 			})
 
 			// Simulate record with one older encrypted field and one newly encrypted field
-			const legacyTaxId = await provider2025.encrypt('TAX-2025-XX', { kid: 'k2025' })
-			const newSalary = await provider2026.encrypt(185000, { kid: 'k2026' })
+			const legacyTaxId = await provider2025.encryptField('TAX-2025-XX', { recordId: 'emp-001', fieldName: 'taxId', kid: 'k2025' })
+			const newSalary = await provider2026.encryptField(185000, { recordId: 'emp-001', fieldName: 'salary', kid: 'k2026' })
 
 			const recordWithMixedKids = {
 				id: 'emp-001',
@@ -347,7 +347,8 @@ describe('Built-in Keyring & Multi-Key Rotation Manager (TASK-029-3)', () => {
 						'k2026': key2026
 					},
 					activeKid: 'k2026',
-					fields: ['taxId']
+					fields: ['taxId'],
+					allowUnboundAadFallback: true
 				}
 			})
 

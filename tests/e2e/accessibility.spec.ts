@@ -10,6 +10,13 @@ test.describe('Katlux Accessibility (WAI-ARIA & WCAG 2.1 AA) Audits', () => {
     { path: '/components/modal', name: 'Modal Component' },
     { path: '/components/contextmenu', name: 'Context Menu Component' },
     { path: '/components/layout', name: 'Layout Container' },
+    { path: '/components/datatable', name: 'DataTable Component' },
+    { path: '/components/tree', name: 'Tree Component' },
+    { path: '/components/gantt', name: 'Gantt Component' },
+    { path: '/components/datepicker', name: 'DatePicker Component' },
+    { path: '/providers/request/encryption', name: 'Encryption Provider' },
+    { path: '/blocks/charts', name: 'Charts Block' },
+    { path: '/blocks/ecommerce', name: 'Ecommerce Block' },
   ]
 
   for (const pageInfo of corePages) {

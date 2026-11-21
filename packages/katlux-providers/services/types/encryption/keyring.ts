@@ -24,6 +24,7 @@ export interface IKDFOptions {
 	kdf: 'pbkdf2' | 'hkdf'
 	salt?: Uint8Array | ArrayBuffer | string
 	iterations?: number
+	maxAllowedIterations?: number
 	hash?: TKdfHash
 	info?: string | Uint8Array | ArrayBuffer
 	keyLength?: 128 | 256
@@ -87,6 +88,7 @@ export interface IDomainDerivedKeys {
  */
 export interface IDeriveAuthAndEncryptionOptions {
 	iterations?: number
+	maxAllowedIterations?: number
 	hash?: TKdfHash
 	authKeyLength?: 128 | 256
 	encryptionKeyLength?: 128 | 256

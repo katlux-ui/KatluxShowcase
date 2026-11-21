@@ -9,7 +9,7 @@ export function renderTreeMasterDetail(
   <KPanel title="${entity} Hierarchy">
     <KGrid direction="row" gap="1.5rem">
       <!-- Master Tree Navigation -->
-      <KPanel title="Navigation" style="min-width: 320px;">
+      <KPanel title="Navigation" class="nav-panel">
         <KTree
           :dataProvider="treeProvider"
           :selectable="true"
@@ -51,6 +51,10 @@ function handleSelect(node: ITreeNode): void {
 </script>
 
 <style lang="scss" scoped>
+.nav-panel {
+  min-width: 320px;
+}
+
 .empty-hint {
   color: var(--primary-600);
 }
@@ -61,7 +65,7 @@ function handleSelect(node: ITreeNode): void {
 KPanel(title="${entity} Hierarchy")
   KGrid(direction="row" gap="1.5rem")
     //- Master Tree Navigation
-    KPanel(title="Navigation" style="min-width: 320px;")
+    KPanel(title="Navigation" class="nav-panel")
       KTree(
         :dataProvider="treeProvider"
         :selectable="true"
@@ -98,6 +102,10 @@ function handleSelect(node: ITreeNode): void {
 </script>
 
 <style lang="scss" scoped>
+.nav-panel {
+  min-width: 320px;
+}
+
 .empty-hint {
   color: var(--primary-600);
 }

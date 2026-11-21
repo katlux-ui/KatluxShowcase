@@ -51,7 +51,7 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 	})
 
 	describe('Decoupling HTTP Method from Persistent Field Envelopes (WebCrypto)', () => {
-		it('allows decrypting field-level ciphertexts over GET that were written over POST', async () => {
+		it('allows decrypting persistent field-level ciphertexts over GET that were written over POST (default bindRequestContextAad: false)', async () => {
 			const cipher = new CWebCryptoEncryptionProvider(secretKey)
 
 			const record = {
@@ -61,11 +61,11 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 				salary: 95000
 			}
 
-			// Written via POST /api/users with bindRequestContextAad: true
+			// Written via POST /api/users with persistent field AAD (bindRequestContextAad: false)
 			const encryptedPostRecord = await cipher.encrypt(record, {
 				url: '/api/users',
 				method: 'POST',
-				bindRequestContextAad: true,
+				bindRequestContextAad: false,
 				fields: ['ssn', 'salary']
 			})
 
@@ -75,19 +75,34 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 			expect(encryptedPostRecord.ssn.__encrypted).toBe(true)
 			expect(encryptedPostRecord.salary.__encrypted).toBe(true)
 
-			// Field-level AAD must NOT bind transient HTTP method ('POST') or transient URL.
-			// Decrypting the same record via GET /api/users/usr_101 must succeed!
+			// Decrypting the persistent record via GET /api/users/usr_101 succeeds
 			const decryptedGetRecord = await cipher.decrypt(encryptedPostRecord, {
 				url: '/api/users/usr_101',
 				method: 'GET',
-				bindRequestContextAad: true,
+				bindRequestContextAad: false,
 				fields: ['ssn', 'salary']
 			})
 
 			expect(decryptedGetRecord).toEqual(record)
+
+			// When bindRequestContextAad: true IS enabled, request context IS enforced on field envelopes (BUG-097)
+			const reqBoundRecord = await cipher.encrypt(record, {
+				url: '/api/users?t=1',
+				method: 'GET',
+				bindRequestContextAad: true,
+				fields: ['ssn', 'salary']
+			})
+			await expect(
+				cipher.decrypt(reqBoundRecord, {
+					url: '/api/users?t=2',
+					method: 'GET',
+					bindRequestContextAad: true,
+					fields: ['ssn', 'salary']
+				})
+			).rejects.toThrow()
 		})
 
-		it('supports valueEncryption: true across POST vs GET requests', async () => {
+		it('supports valueEncryption: true across POST vs GET when bindRequestContextAad: false and enforces request AAD when true', async () => {
 			const cipher = new CWebCryptoEncryptionProvider(secretKey)
 
 			const record = {
@@ -98,7 +113,7 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 			const postEncrypted = await cipher.encrypt(record, {
 				url: '/api/records?_t=987654321',
 				method: 'POST',
-				bindRequestContextAad: true,
+				bindRequestContextAad: false,
 				valueEncryption: true
 			})
 
@@ -109,11 +124,33 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 			const getDecrypted = await cipher.decrypt(postEncrypted, {
 				url: '/api/records/usr_202?fields=all',
 				method: 'GET',
-				bindRequestContextAad: true,
+				bindRequestContextAad: false,
 				valueEncryption: true
 			})
 
 			expect(getDecrypted).toEqual(record)
+
+			// When bindRequestContextAad: true, valueEncryption: true enforces request URL + query
+			const reqBound = await cipher.encrypt(record, {
+				url: '/api/records?t=1',
+				method: 'GET',
+				bindRequestContextAad: true,
+				valueEncryption: true
+			})
+			expect(await cipher.decrypt(reqBound, {
+				url: '/api/records?t=1',
+				method: 'GET',
+				bindRequestContextAad: true,
+				valueEncryption: true
+			})).toEqual(record)
+			await expect(
+				cipher.decrypt(reqBound, {
+					url: '/api/records?t=2',
+					method: 'GET',
+					bindRequestContextAad: true,
+					valueEncryption: true
+				})
+			).rejects.toThrow()
 		})
 
 		it('preserves persistent entity identity (prevents record and column transposition attacks)', async () => {
@@ -141,7 +178,7 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 	})
 
 	describe('Decoupling HTTP Method from Persistent Field Envelopes (NodeCrypto)', () => {
-		it('allows decrypting field ciphertexts over GET that were written over POST in NodeCrypto', async () => {
+		it('allows decrypting persistent field ciphertexts over GET that were written over POST in NodeCrypto', async () => {
 			const nodeCipher = new CNodeCryptoEncryptionProvider(secretKey)
 
 			const record = {
@@ -150,11 +187,11 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 				apiKey: 'sk_live_secret_token_123'
 			}
 
-			// POST encryption
+			// POST encryption with persistent field AAD (bindRequestContextAad: false)
 			const postEncrypted = await nodeCipher.encrypt(record, {
 				url: '/api/credentials',
 				method: 'POST',
-				bindRequestContextAad: true,
+				bindRequestContextAad: false,
 				fields: ['apiKey']
 			})
 
@@ -164,7 +201,7 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 			const getDecrypted = await nodeCipher.decrypt(postEncrypted, {
 				url: '/api/credentials/node_505',
 				method: 'GET',
-				bindRequestContextAad: true,
+				bindRequestContextAad: false,
 				fields: ['apiKey']
 			})
 
@@ -182,14 +219,14 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 			const postEncrypted = nodeCipher.encryptSync(record, {
 				url: '/api/tokens',
 				method: 'POST',
-				bindRequestContextAad: true,
+				bindRequestContextAad: false,
 				fields: ['token']
 			})
 
 			const getDecrypted = nodeCipher.decryptSync(postEncrypted, {
 				url: '/api/tokens/sync_999',
 				method: 'GET',
-				bindRequestContextAad: true,
+				bindRequestContextAad: false,
 				fields: ['token']
 			})
 
@@ -279,7 +316,7 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 			rp.setEncryption({
 				enabled: true,
 				key: secretKey,
-				bindRequestContextAad: true,
+				bindRequestContextAad: false,
 				fields: ['taxNumber']
 			})
 

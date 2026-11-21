@@ -1,5 +1,26 @@
-import * as crypto from 'node:crypto'
+import type * as NodeCrypto from 'node:crypto'
 import type { IEncryptedPayload, IEncryptionContext } from './types'
+import { combineCiphertextAndTag } from './encryptionHelpers'
+
+let cachedNodeCrypto: typeof NodeCrypto | undefined
+
+/** Lazily resolves Node's built-in `node:crypto` module without a static import that triggers Vite browser-externalization warnings. */
+export function getNodeCrypto(): typeof NodeCrypto {
+	if (cachedNodeCrypto) return cachedNodeCrypto
+	const proc = (globalThis as any).process
+	if (proc && typeof proc.getBuiltinModule === 'function') {
+		const mod = proc.getBuiltinModule('node:crypto')
+		if (mod) {
+			cachedNodeCrypto = mod
+			return mod
+		}
+	}
+	throw new Error('[CNodeCryptoEncryptionProvider] node:crypto is only available in Node.js environments.')
+}
+
+const crypto = new Proxy({} as typeof NodeCrypto, {
+	get: (_target, prop) => (getNodeCrypto() as any)[prop]
+})
 
 export interface ICachedNodeKeyEntry {
 	key: Buffer
@@ -40,72 +61,23 @@ export function validateAndNormalizeNodeRawKey(rawKey: any, syncOnlyLabel: strin
 	return rawKey
 }
 
-/** Enforces KDF strategy allow-list and strict-mode legacy safeguards. */
-export function assertNodeKdfAllowed(
-	kdf: string,
-	isEncrypt: boolean,
-	options?: IEncryptionContext,
-	providerAllowInsecure?: boolean,
-	baseAllowInsecure?: boolean
-): void {
-	if (kdf !== 'pbkdf2' && kdf !== 'hkdf' && kdf !== 'none') {
-		throw new Error(`[CNodeCryptoEncryptionProvider] Unsupported KDF strategy: '${kdf}'. Expected 'pbkdf2', 'hkdf', or 'none'.`)
-	}
-	if (kdf === 'none') {
-		if (isEncrypt) {
-			throw new Error(`[CNodeCryptoEncryptionProvider] ERR_INSECURE_KDF: Encryption with kdf: 'none' is disallowed.`)
-		}
-		const allowInsecure = Boolean(options?.allowInsecureKdf ?? providerAllowInsecure ?? baseAllowInsecure)
-		if (!allowInsecure) {
-			throw new Error(`[CNodeCryptoEncryptionProvider] ERR_INSECURE_KDF: Decrypting legacy envelopes with kdf: 'none' (or missing kdf) requires allowInsecureKdf: true.`)
-		}
-	}
-}
-
-/** Zeroes and evicts the oldest entry when the per-salt LRU cache exceeds capacity. */
-export function insertWithSaltLruEviction(
-	cache: Map<string, ICachedNodeKeyEntry>,
-	compoundKey: string,
-	entry: ICachedNodeKeyEntry,
-	isKeyRetained: (key: Buffer) => boolean,
-	maxSize = 100
-): void {
-	if (cache.size >= maxSize) {
-		const oldest = cache.keys().next().value
-		if (oldest !== undefined) {
-			const oldEntry = cache.get(oldest)
-			if (oldEntry && !isKeyRetained(oldEntry.key)) {
-				oldEntry.key.fill(0)
-			}
-			cache.delete(oldest)
-		}
-	}
-	cache.set(compoundKey, entry)
-}
-
-/** Encrypts JSON-serializable data with AES-256-GCM into an envelope. */
+/** Encrypts serialized plaintext bytes with AES-256-GCM into an envelope. */
 export function sealNodeAesGcmEnvelope(
-	data: any,
+	plaintextBytes: Uint8Array,
 	derived: ICachedNodeKeyEntry,
-	aad: string | Uint8Array | ArrayBuffer | undefined,
+	aadBytes: Uint8Array | undefined,
 	kid: string | undefined,
 	randomBytes: (len: number) => Buffer
 ): IEncryptedPayload {
-	const jsonString = JSON.stringify(data)
 	const iv = randomBytes(12)
 	const cipher = crypto.createCipheriv('aes-256-gcm', derived.key, iv)
 
-	let hasAad = false
-	if (aad) {
-		const aadBuffer = Buffer.isBuffer(aad) ? aad : Buffer.from(typeof aad === 'string' ? aad : new Uint8Array(aad))
-		if (aadBuffer.length > 0) {
-			cipher.setAAD(aadBuffer)
-			hasAad = true
-		}
+	if (aadBytes && aadBytes.byteLength > 0) {
+		cipher.setAAD(Buffer.from(aadBytes.buffer, aadBytes.byteOffset, aadBytes.byteLength))
 	}
 
 	const encryptedBuffer = Buffer.concat([
-		cipher.update(jsonString, 'utf8'),
+		cipher.update(plaintextBytes),
 		cipher.final()
 	])
 	const authTag = cipher.getAuthTag()
@@ -120,95 +92,32 @@ export function sealNodeAesGcmEnvelope(
 		...(derived.kdf && derived.kdf !== 'none' && derived.kdf !== 'raw' ? { kdf: derived.kdf } : {}),
 		...(derived.iter ? { iter: derived.iter } : {}),
 		...(kid ? { kid } : {}),
-		...(hasAad ? { aad: true } : {})
+		...(aadBytes && aadBytes.byteLength > 0 ? { aad: true } : {})
 	}
 }
 
-/** Decrypts an AES-256-GCM envelope using Node's native decipher factory. */
-export function unsealNodeAesGcmEnvelope(
+/** Decrypts an AES-256-GCM envelope into raw plaintext bytes using Node's native decipher factory. */
+export function unsealNodeAesGcmRaw(
 	payload: IEncryptedPayload,
 	key: Buffer,
-	aad: string | Uint8Array | ArrayBuffer | undefined,
-	options: IEncryptionContext | undefined,
-	createDecipheriv: (algorithm: string, key: crypto.CipherKey, iv: crypto.BinaryLike | null, opts?: crypto.CipherCCMOptions) => crypto.DecipherGCM
-): any {
+	aadBytes: Uint8Array | undefined,
+	createDecipheriv: (algorithm: string, key: NodeCrypto.CipherKey, iv: NodeCrypto.BinaryLike | null, opts?: NodeCrypto.CipherCCMOptions) => NodeCrypto.DecipherGCM
+): Buffer {
 	const iv = Buffer.from(payload.iv!, 'base64')
-	const fullCiphertext = Buffer.from(payload.ciphertext, 'base64')
-
-	let ciphertext: Buffer
-	let authTag: Buffer
-
-	if (payload.tag) {
-		ciphertext = fullCiphertext
-		authTag = Buffer.from(payload.tag, 'base64')
-		if (authTag.length !== 16) {
-			throw new Error('[CNodeCryptoEncryptionProvider] Authentication tag must be exactly 16 bytes for AES-256-GCM')
-		}
-	} else {
-		if (fullCiphertext.length < 16) {
-			throw new Error('Ciphertext too short to contain authentication tag')
-		}
-		ciphertext = fullCiphertext.subarray(0, fullCiphertext.length - 16)
-		authTag = fullCiphertext.subarray(fullCiphertext.length - 16)
+	const combined = combineCiphertextAndTag(payload.ciphertext, payload.tag, 16, 'CNodeCryptoEncryptionProvider')
+	if (combined.length < 16) {
+		throw new Error('Ciphertext too short to contain authentication tag')
 	}
+
+	const ciphertext = Buffer.from(combined.buffer, combined.byteOffset, combined.byteLength - 16)
+	const authTag = Buffer.from(combined.buffer, combined.byteOffset + combined.byteLength - 16, 16)
 
 	const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
 	decipher.setAuthTag(authTag)
-
-	let hasAad = false
-	const aadExpected = Boolean(
-		aad ||
-		options?.aad !== undefined ||
-		options?.baseAad !== undefined ||
-		options?.bindRequestContextAad === true ||
-		(options?.aadFields && options.aadFields.length > 0)
-	)
-
-	if (options?.strict && aadExpected) {
-		if (payload.aad === false) {
-			throw new Error('[CNodeCryptoEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Envelope explicitly specifies aad=false but AAD is required under strict mode.')
-		}
-		if (!aad) {
-			throw new Error('[CNodeCryptoEncryptionProvider] ERR_STRICT_AAD_VIOLATION: Expected Authenticated Additional Data (AAD) is missing under strict mode.')
-		}
+	if (aadBytes && aadBytes.byteLength > 0) {
+		decipher.setAAD(Buffer.from(aadBytes.buffer, aadBytes.byteOffset, aadBytes.byteLength))
 	}
 
-	if (payload.aad === true && !aad) {
-		const prefix = options?.strict ? '[CNodeCryptoEncryptionProvider] ERR_STRICT_AAD_VIOLATION:' : '[CNodeCryptoEncryptionProvider]'
-		throw new Error(`${prefix} Payload requires Authenticated Additional Data (AAD) for decryption, but none was provided.`)
-	}
-
-	const shouldApplyAad = payload.aad === true || (payload.aad !== false && (options?.strict || options?.bindRequestContextAad === true || options?.aad !== undefined || Boolean(aad)))
-	if (shouldApplyAad && aad) {
-		const aadBuffer = Buffer.isBuffer(aad) ? aad : Buffer.from(typeof aad === 'string' ? aad : new Uint8Array(aad))
-		if (aadBuffer.length > 0) {
-			decipher.setAAD(aadBuffer)
-			hasAad = true
-		}
-	}
-
-	let decrypted: Buffer
-	try {
-		decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()])
-	} catch (firstErr: any) {
-		if (!payload.aad && hasAad && !options?.strict) {
-			try {
-				const fallbackDecipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 })
-				fallbackDecipher.setAuthTag(authTag)
-				decrypted = Buffer.concat([fallbackDecipher.update(ciphertext), fallbackDecipher.final()])
-			} catch {
-				throw firstErr
-			}
-		} else {
-			throw firstErr
-		}
-	}
-
-	try {
-		const jsonString = decrypted.toString('utf8')
-		return JSON.parse(jsonString)
-	} finally {
-		decrypted.fill(0)
-	}
+	return Buffer.concat([decipher.update(ciphertext), decipher.final()])
 }
 
