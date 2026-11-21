@@ -33,7 +33,7 @@
 | `[TASK-112]` | `[ ] TODO` | `v0.4.0-alpha` | tests/toolkit/**, presets/** | Create Preset Validation Tool for Built-in and 3rd-Party Custom Presets | [TASK-112](tasks/TASK-112-create-preset-validation-tool-for-built-in-and-3rd-party-custom.md) |
 | `[TASK-116]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KDrawer Sliding Overlay Panel Component | [TASK-116](tasks/TASK-116-kdrawer-sliding-overlay-panel.md) |
 | `[TASK-117]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KColorPicker Component (Native Browser Wrapper & Swatches) | [TASK-117](tasks/TASK-117-kcolorpicker-component.md) |
-| `[TASK-122]` | `[ ] TODO` | `TBD` | — | Reduce Cloudflare Workers / Pages Functions daily request volume | [TASK-122](tasks/TASK-122-reduce-cloudflare-workers-pages-functions-daily-request-volume.md) |
+| `[TASK-122]` | `[x] CLOSED` | `TBD` | — | Reduce Cloudflare Workers / Pages Functions daily request volume | [TASK-122](tasks/TASK-122-reduce-cloudflare-workers-pages-functions-daily-request-volume.md) |
 
 ---
 
