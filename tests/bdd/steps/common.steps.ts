@@ -4,16 +4,24 @@ import { expect } from '@playwright/test'
 const { Given, When, Then } = createBdd()
 
 // Universal navigation
+async function gotoAndHydrate(page: any, url: string) {
+  await page.goto(url, { waitUntil: 'networkidle' })
+  await page.waitForFunction(
+    () => Boolean((document.querySelector('#__nuxt') as any)?.__vue_app__),
+    { timeout: 10000 }
+  ).catch(() => {})
+}
+
 Given('the user navigates to {string}', async ({ page }, url: string) => {
-  await page.goto(url)
+  await gotoAndHydrate(page, url)
 })
 
 Given('the user navigates to the showcase root {string}', async ({ page }, url: string) => {
-  await page.goto(url)
+  await gotoAndHydrate(page, url)
 })
 
 When('the user navigates to the chart page {string}', async ({ page }, url: string) => {
-  await page.goto(url)
+  await gotoAndHydrate(page, url)
 })
 
 // Headings and Titles

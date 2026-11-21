@@ -97,4 +97,28 @@ describe('KAccordion Component (Toolkit Unit Tests)', () => {
 		await header.trigger('keydown.enter')
 		expect(wrapper.emitted('update:modelValue')).toBeDefined()
 	})
+
+	it('toggles section on keyboard Space key and updates aria-expanded', async () => {
+		const wrapper = mount(KAccordion, {
+			props: {
+				modelValue: ''
+			},
+			slots: {
+				default: `
+					<KAccordionItem title="Section 1">
+						<p>Content 1</p>
+					</KAccordionItem>
+				`
+			},
+			global: {
+				components: { KAccordionItem }
+			}
+		})
+
+		const header = wrapper.find('.accordion-item__header')
+		expect(header.attributes('aria-expanded')).toBe('false')
+		await header.trigger('keydown.space')
+		expect(wrapper.emitted('update:modelValue')).toBeDefined()
+		expect(wrapper.emitted('update:modelValue')![0]).toEqual(['Section 1'])
+	})
 })

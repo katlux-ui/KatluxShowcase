@@ -37,6 +37,7 @@ describe('useKComboboxLogic Unit & Accessibility Tests', () => {
 
 		expect(isSelected(item)).toBe(true)
 		expect(emit).toHaveBeenCalledWith('update:modelValue', 101)
+		expect(emit).toHaveBeenCalledWith('change', 101)
 	})
 
 	it('handles multiselect selection and deselection', () => {

@@ -99,7 +99,8 @@ export function renderSliceOutput(
 	collected: ISliceCollection,
 	includeCode: boolean,
 	includeGit: boolean,
-	format: 'text' | 'json'
+	format: 'text' | 'json',
+	limit: number = 10
 ): string {
 	const {
 		target,
@@ -321,8 +322,11 @@ export function renderSliceOutput(
 	}
 
 	const typeItems: ISliceItem[] = []
+	const typeFooters: string[] = []
 	if (finalTypes.length > 0) {
-		for (const { file, type: t } of finalTypes) {
+		const effectiveLimit = Math.max(1, limit)
+		const limitedTypes = finalTypes.slice(0, effectiveLimit)
+		for (const { file, type: t } of limitedTypes) {
 			const dep = t.deprecated ? ` [deprecated: ${t.deprecated}]` : ''
 			let leadLine: string
 			if (t.kind === 'function') {
@@ -346,8 +350,9 @@ export function renderSliceOutput(
 			}
 			let codeSnippet: string | undefined
 			if (includeCode && t.lineStart && t.lineEnd) {
-				const code = extractSourceSnippet(index.root, file, t.lineStart, t.lineEnd)
-				if (code) codeSnippet = formatUntrustedSourceSnippet(file, t.lineStart, t.lineEnd, 'ts', code)
+				const boundedEnd = Math.min(t.lineEnd, t.lineStart + 59)
+				const code = extractSourceSnippet(index.root, file, t.lineStart, boundedEnd)
+				if (code) codeSnippet = formatUntrustedSourceSnippet(file, t.lineStart, boundedEnd, 'ts', code)
 			}
 			typeItems.push({
 				leadLines,

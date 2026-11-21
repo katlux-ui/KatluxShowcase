@@ -22,6 +22,12 @@ const WorkflowInspectSchema = z.object({
 	milestone: z.string().optional(),
 	relatedTask: z.string().optional(),
 	component: z.string().optional(),
+	createdAfter: z.string().optional(),
+	createdBefore: z.string().optional(),
+	closedAfter: z.string().optional(),
+	closedBefore: z.string().optional(),
+	minTokens: z.number().min(0).optional(),
+	maxTokens: z.number().min(0).optional(),
 	sortBy: z.enum(['id', 'priority', 'status', 'milestone']).optional(),
 	limit: z.number().int().min(1).max(500).optional(),
 	repair: z.boolean().optional()
@@ -49,6 +55,19 @@ function errorResult(message: string): IMcpToolResult {
 	return {
 		isError: true,
 		content: [{ type: 'text', text: message }]
+	}
+}
+
+function untrustedTextResult(text: string): IMcpToolResult {
+	return {
+		content: [
+			{
+				type: 'text',
+				text,
+				annotations: { audience: ['assistant'] },
+				_meta: { untrustedWorkspaceContent: true, contentOrigin: 'workspace' }
+			}
+		]
 	}
 }
 
@@ -118,6 +137,50 @@ export async function handleWorkflowInspect(
 			const ty = args.type.trim().toLowerCase()
 			tasks = tasks.filter(t => (t.type || '').toLowerCase().includes(ty))
 		}
+		if (args.createdAfter) {
+			const afterMs = Date.parse(args.createdAfter)
+			if (!Number.isNaN(afterMs)) {
+				tasks = tasks.filter(t => {
+					const ts = Date.parse(t.createdAt || t.created)
+					return !Number.isNaN(ts) && ts >= afterMs
+				})
+			}
+		}
+		if (args.createdBefore) {
+			const beforeMs = Date.parse(args.createdBefore)
+			if (!Number.isNaN(beforeMs)) {
+				tasks = tasks.filter(t => {
+					const ts = Date.parse(t.createdAt || t.created)
+					return !Number.isNaN(ts) && ts <= beforeMs
+				})
+			}
+		}
+		if (args.closedAfter) {
+			const afterMs = Date.parse(args.closedAfter)
+			if (!Number.isNaN(afterMs)) {
+				tasks = tasks.filter(t => {
+					if (!t.closedAt) return false
+					const ts = Date.parse(t.closedAt)
+					return !Number.isNaN(ts) && ts >= afterMs
+				})
+			}
+		}
+		if (args.closedBefore) {
+			const beforeMs = Date.parse(args.closedBefore)
+			if (!Number.isNaN(beforeMs)) {
+				tasks = tasks.filter(t => {
+					if (!t.closedAt) return false
+					const ts = Date.parse(t.closedAt)
+					return !Number.isNaN(ts) && ts <= beforeMs
+				})
+			}
+		}
+		if (args.minTokens !== undefined) {
+			tasks = tasks.filter(t => t.tokensSpent !== undefined && t.tokensSpent >= args.minTokens!)
+		}
+		if (args.maxTokens !== undefined) {
+			tasks = tasks.filter(t => t.tokensSpent !== undefined && t.tokensSpent <= args.maxTokens!)
+		}
 
 		const sortBy = args.sortBy || 'id'
 		tasks.sort((a, b) => {
@@ -143,9 +206,7 @@ export async function handleWorkflowInspect(
 			`Hint: Call katlux_workflow_inspect({ action: "get", id: "<ID>" }) for full task details.`
 		]
 
-		return {
-			content: [{ type: 'text', text: lines.join('\n') }]
-		}
+		return untrustedTextResult(lines.join('\n'))
 	}
 
 	if (args.action === 'get') {
@@ -181,7 +242,7 @@ export async function handleWorkflowInspect(
 				`### Acceptance Criteria (${checked}/${foundActive.acceptanceCriteria.length})`,
 				...(criteriaLines.length > 0 ? criteriaLines : ['_No acceptance criteria defined._'])
 			]
-			return { content: [{ type: 'text', text: lines.join('\n') }] }
+			return untrustedTextResult(lines.join('\n'))
 		}
 
 		const archived = loadArchiveEntries(root)
@@ -202,7 +263,7 @@ export async function handleWorkflowInspect(
 				'### Problem Statement',
 				parsedArchive.problem || '_None_'
 			]
-			return { content: [{ type: 'text', text: lines.join('\n') }] }
+			return untrustedTextResult(lines.join('\n'))
 		}
 
 		return errorResult(`Task "${args.id}" was not found in todo/tasks/ or todo/archive/.`)
@@ -231,7 +292,7 @@ export async function handleWorkflowInspect(
 		if (entries.length === 0) {
 			lines.push('| - | - | _No archived task files found under `todo/archive/`._ | - | - | - |')
 		}
-		return { content: [{ type: 'text', text: lines.join('\n') }] }
+		return untrustedTextResult(lines.join('\n'))
 	}
 
 	// action === 'doctor'
@@ -519,8 +580,6 @@ export async function handleWorkflowInspect(
 		}
 	}
 
-	return {
-		content: [{ type: 'text', text: lines.join('\n') }]
-	}
+	return untrustedTextResult(lines.join('\n'))
 }
 

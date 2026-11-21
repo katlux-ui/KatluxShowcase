@@ -1,9 +1,14 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { allowExpectedWarnings } from '../setup'
 import KTabs from '#toolkit/components/KTabs/KTabs.global.vue'
 import KTabItem from '#toolkit/components/KTabs/KTabItem.global.vue'
 
 describe('KTabs Component (Toolkit Unit Tests)', () => {
+	// KTabs.global.vue inspects slots.default() outside render to build tab headers
+	beforeEach(() => {
+		allowExpectedWarnings()
+	})
 	it('mounts with role="tablist", role="tab", aria-selected, and renders tab items', () => {
 		const wrapper = mount(KTabs, {
 			slots: {

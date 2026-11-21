@@ -27,7 +27,8 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				targetKid: 'v2',
 				keyring: { v1: keyV1, v2: keyV2 },
 				encryptedFields: ['ssn', 'salary', 'name'],
-				versionField: 'updatedAt'
+				versionField: 'updatedAt',
+				allowUnboundAadFallback: true
 			})
 
 			expect(result.scannedCount).toBe(1)
@@ -67,8 +68,8 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 			}
 
 			const emailOldEnvelope = await encryptValue('alice@example.com', dataKeyV1, 'v1')
-			const oldToken = await CKeyManager.computeBlindIndex('alice@example.com', hmacV1)
-			const expectedNewToken = await CKeyManager.computeWriteBlindIndex('alice@example.com', blindKeyring)
+			const oldToken = await CKeyManager.computeBlindIndex('alice@example.com', hmacV1, { field: 'email', type: 'eq' })
+			const expectedNewToken = await CKeyManager.computeWriteBlindIndex('alice@example.com', blindKeyring, { field: 'email', type: 'eq' })
 
 			const row = {
 				id: 1,
@@ -81,6 +82,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				targetKid: 'v2',
 				keyring: { v1: dataKeyV1, v2: dataKeyV2 },
 				encryptedFields: ['email'],
+				allowUnboundAadFallback: true,
 				blindIndex: {
 					fields: ['email'],
 					keyring: blindKeyring
@@ -130,6 +132,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				targetKid: 'v2',
 				keyring: { v2: keyV2 },
 				encryptedFields: ['email'],
+				allowUnboundAadFallback: true,
 				fetchBatch: async (cursor, limit) => {
 					if (cursor === undefined) {
 						return { rows, nextCursor: undefined, totalCount: 3 }
@@ -166,6 +169,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				keyring: { v1: keyV1, v2: keyV2 },
 				encryptedFields: ['notes'],
 				versionField: 'version',
+				allowUnboundAadFallback: true,
 				fetchBatch: async (cursor) => {
 					if (cursor === undefined) {
 						return { rows: [{ ...dbRow }], nextCursor: undefined, totalCount: 1 }
@@ -221,6 +225,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				keyring: { v1: keyV1, v2: keyV2 },
 				encryptedFields: ['secret'],
 				maxRetries: 2,
+				allowUnboundAadFallback: true,
 				fetchBatch: async (cursor) => {
 					if (cursor === undefined) return { rows: [row], nextCursor: undefined }
 					return { rows: [] }
@@ -251,6 +256,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				keyring: { v1: keyV1, v2: keyV2 },
 				encryptedFields: ['data'],
 				batchSize: BATCH_SIZE,
+				allowUnboundAadFallback: true,
 				fetchBatch: async (cursor, limit) => {
 					batchFetchCount++
 					const startIndex = cursor !== undefined ? Number(cursor) : 0
@@ -298,6 +304,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				encryptedFields: ['field'],
 				batchSize: BATCH_SIZE,
 				signal: abortController.signal,
+				allowUnboundAadFallback: true,
 				fetchBatch: async (cursor, limit) => {
 					iterations++
 					const start = cursor !== undefined ? Number(cursor) : 0
@@ -326,6 +333,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				encryptedFields: ['field'],
 				batchSize: BATCH_SIZE,
 				cursor: summary1.lastProcessedCursor,
+				allowUnboundAadFallback: true,
 				fetchBatch: async (cursor, limit) => {
 					const start = cursor !== undefined ? Number(cursor) : 0
 					if (start >= TOTAL) return { rows: [] }
@@ -363,6 +371,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				keyring: { v1: keyV1, v2: keyV2 },
 				encryptedFields: ['email'],
 				dryRun: true,
+				allowUnboundAadFallback: true,
 				fetchBatch: async (cursor) => {
 					if (cursor === undefined) return { rows, nextCursor: undefined, totalCount: 3 }
 					return { rows: [] }
@@ -430,7 +439,8 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 					v1: async () => keyV1, // Async factory!
 					v2: rawKeyV2 // Raw Uint8Array!
 				},
-				encryptedFields: ['field']
+				encryptedFields: ['field'],
+				allowUnboundAadFallback: true
 			})
 
 			expect(result.migratedCount).toBe(1)
@@ -442,6 +452,121 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 			const cipher = new CWebCryptoEncryptionProvider(importedKeyV2, { kid: 'v2', kdf: 'none' })
 			const plain = await cipher.decrypt(migratedEnvelope)
 			expect(plain).toBe('flexible-keys-payload')
+		})
+	})
+
+	describe('7. Forged targetKid Verification (BUG-117)', () => {
+		it('verifies targetKid envelopes by default and fails with ERR_REKEY_INTEGRITY_FAILED on forged targetKid in reencryptDataset', async () => {
+			const keyV1 = await createAesKey()
+			const keyV2 = await createAesKey()
+
+			const providerV1 = new CWebCryptoEncryptionProvider(keyV1, { kid: 'v1', kdf: 'none' })
+			const genuine = await providerV1.encrypt({ id: 'ROW-FORGED', secret: 'forged-secret', updatedAt: 1 }, { fields: ['secret'] })
+			const forgedRow = {
+				id: 'ROW-FORGED',
+				secret: {
+					...(genuine.secret as IEncryptedPayload),
+					kid: 'v2' // forged targetKid, actually encrypted with keyV1
+				},
+				updatedAt: 1
+			}
+
+			const updateRowSpy = vi.fn().mockResolvedValue(true)
+
+			const summary = await reencryptDataset({
+				targetKid: 'v2',
+				keyring: { v1: keyV1, v2: keyV2 },
+				encryptedFields: ['secret'],
+				fetchBatch: async (cursor) => cursor === undefined ? { rows: [forgedRow], nextCursor: undefined } : { rows: [], nextCursor: undefined },
+				updateRow: updateRowSpy
+			})
+
+			expect(summary.success).toBe(false)
+			expect(summary.failedRows).toHaveLength(1)
+			expect((summary.failedRows![0].error as any).code).toBe('ERR_REKEY_INTEGRITY_FAILED')
+			expect(summary.migratedRows).toBe(0)
+			expect(updateRowSpy).not.toHaveBeenCalled()
+		})
+
+		it('throws ERR_REKEY_INTEGRITY_FAILED by default in reencryptBatch for forged targetKid even when older key is in keyring', async () => {
+			const keyV1 = await createAesKey()
+			const keyV2 = await createAesKey()
+
+			const providerV1 = new CWebCryptoEncryptionProvider(keyV1, { kid: 'v1', kdf: 'none' })
+			const genuine = await providerV1.encrypt({ id: 'ROW-FORGED-2', secret: 'forged-secret', updatedAt: 1 }, { fields: ['secret'] })
+			const forgedRow = {
+				id: 'ROW-FORGED-2',
+				secret: {
+					...(genuine.secret as IEncryptedPayload),
+					kid: 'v2'
+				},
+				updatedAt: 1
+			}
+
+			await expect(
+				reencryptBatch([forgedRow], {
+					targetKid: 'v2',
+					keyring: { v1: keyV1, v2: keyV2 },
+					encryptedFields: ['secret']
+				})
+			).rejects.toThrow('ERR_REKEY_INTEGRITY_FAILED')
+		})
+
+		it('allows opting out of targetKid verification when verifyTargetKid: false is explicitly set in non-strict mode', async () => {
+			const keyV1 = await createAesKey()
+			const keyV2 = await createAesKey()
+
+			const providerV1 = new CWebCryptoEncryptionProvider(keyV1, { kid: 'v1', kdf: 'none' })
+			const genuine = await providerV1.encrypt({ id: 'ROW-SKIP', secret: 'forged-secret', updatedAt: 1 }, { fields: ['secret'] })
+			const forgedRow = {
+				id: 'ROW-SKIP',
+				secret: {
+					...(genuine.secret as IEncryptedPayload),
+					kid: 'v2'
+				},
+				updatedAt: 1
+			}
+
+			const result = await reencryptBatch([forgedRow], {
+				targetKid: 'v2',
+				keyring: { v1: keyV1, v2: keyV2 },
+				encryptedFields: ['secret'],
+				verifyTargetKid: false
+			})
+
+			expect(result.scannedCount).toBe(1)
+			expect(result.migratedCount).toBe(0)
+			expect(result.skippedCount).toBe(1)
+			expect(result.failedRows).toHaveLength(0)
+		})
+
+		it('recovers and re-encrypts forged targetKid envelope when recoverForgedTargetKid: true is explicitly set', async () => {
+			const keyV1 = await createAesKey()
+			const keyV2 = await createAesKey()
+
+			const providerV1 = new CWebCryptoEncryptionProvider(keyV1, { kid: 'v1', kdf: 'none' })
+			const genuine = await providerV1.encrypt({ id: 'ROW-RECOVER', secret: 'recovered-secret', updatedAt: 1 }, { fields: ['secret'] })
+			const forgedRow = {
+				id: 'ROW-RECOVER',
+				secret: {
+					...(genuine.secret as IEncryptedPayload),
+					kid: 'v2'
+				},
+				updatedAt: 1
+			}
+
+			const result = await reencryptBatch([forgedRow], {
+				targetKid: 'v2',
+				keyring: { v1: keyV1, v2: keyV2 },
+				encryptedFields: ['secret'],
+				recoverForgedTargetKid: true
+			})
+
+			expect(result.migratedCount).toBe(1)
+			expect(result.failedRows).toHaveLength(0)
+			const providerV2 = new CWebCryptoEncryptionProvider(keyV2, { kid: 'v2', kdf: 'none' })
+			const decrypted = await providerV2.decrypt({ id: 'ROW-RECOVER', ...result.rows[0].patch }, { fields: ['secret'] })
+			expect(decrypted.secret).toBe('recovered-secret')
 		})
 	})
 })

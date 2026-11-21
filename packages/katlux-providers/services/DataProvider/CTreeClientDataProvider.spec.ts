@@ -257,3 +257,48 @@ describe('CTreeClientDataProvider - BUG-042 Tree Filtering & Sorting on Encrypte
 		})
 	})
 })
+
+describe('CTreeClientDataProvider - TASK-087 _executeLoadPageData _decryptedNodeMap & _filteredNodesCache', () => {
+	const secretKey = 'tree-client-provider-secret-key32!'
+
+	it('populates _decryptedNodeMap and invalidates _filteredNodesCache when filtering unindexed encrypted fields with decryptedCache: true', async () => {
+		const treeItems = [
+			{ id: 1, parentId: null, name: 'Root', secretTag: 'alpha' },
+			{ id: 2, parentId: 1, name: 'Child A', secretTag: 'beta' },
+			{ id: 3, parentId: 1, name: 'Child B', secretTag: 'gamma' }
+		]
+
+		const provider = new CTreeClientDataProvider({
+			idKey: 'id',
+			parentKey: 'parentId',
+			pageSize: 10,
+			expandedByDefault: true,
+			encryption: {
+				enabled: true,
+				key: secretKey,
+				fields: ['secretTag'],
+				decryptedCache: true
+			}
+		})
+
+		await provider.setData(treeItems)
+
+		// Simulate uncached state (e.g. after cache clear) while _filteredNodesCache is populated
+		provider.clearDecryptedCache()
+		;(provider as any)._decryptedNodeMap.clear()
+		;(provider as any)._filteredNodesCache = [{ id: 999 }]
+
+		const decryptSpy = vi.spyOn(provider as any, '_decryptAndCacheTreeNodes')
+
+		await provider.setFilter({
+			operator: EDataFilterOperator.Contains,
+			field: { secretTag: 'beta' },
+			active: true
+		}, true)
+
+		expect(decryptSpy).toHaveBeenCalledTimes(1)
+		expect((provider as any)._decryptedNodeMap.size).toBe(3)
+		expect((provider as any)._decryptedNodeMap.get(2)?.secretTag).toBe('beta')
+		expect((provider as any)._filteredNodesCache).not.toEqual([{ id: 999 }])
+	})
+})

@@ -4,6 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync, symlinkSync, realpathSync } from 'n
 import { tmpdir, homedir } from 'node:os'
 import {
 	INITIAL_SERVER_ROOT,
+	getPinnedServerRoot,
+	setTestServerRoot,
 	assertSafeWorkspace,
 	assertInspectableRoot,
 	toCanonical,
@@ -105,12 +107,16 @@ describe('pathConfinement utility', () => {
 			expect(res).toBe(subDir)
 		})
 
-		it('accepts ephemeral scratchpads inside os.tmpdir()', () => {
+		it('rejects ephemeral scratchpads inside os.tmpdir() unless pinned as test server root', () => {
 			const testDir = mkdtempSync(join(tmpdir(), 'katlux-safe-test-'))
+			const prevRoot = getPinnedServerRoot()
 			try {
+				expect(() => assertSafeWorkspace(testDir)).toThrowError(/Security Error: Directory .* is outside the allowed project workspace/)
+				setTestServerRoot(testDir)
 				const res = assertSafeWorkspace(testDir)
 				expect(res).toBe(resolve(testDir))
 			} finally {
+				setTestServerRoot(prevRoot)
 				rmSync(testDir, { recursive: true, force: true })
 			}
 		})
@@ -265,11 +271,15 @@ describe('pathConfinement utility', () => {
 		it('accepts non-Vue Node/TS repo in assertInspectableRoot while rejecting empty directory', () => {
 			const nodeDir = mkdtempSync(join(tmpdir(), 'katlux-plain-node-'))
 			const emptyDir = mkdtempSync(join(tmpdir(), 'katlux-empty-non-project-'))
+			const prevRoot = getPinnedServerRoot()
 			try {
+				setTestServerRoot(nodeDir)
 				writeFileSync(join(nodeDir, 'package.json'), JSON.stringify({ name: 'plain-node', dependencies: { express: '4' } }))
 				expect(assertInspectableRoot(nodeDir)).toBe(resolve(nodeDir))
+				setTestServerRoot(emptyDir)
 				expect(() => assertInspectableRoot(emptyDir)).toThrowError(/Security Error: Directory .* is not a recognized software project/)
 			} finally {
+				setTestServerRoot(prevRoot)
 				rmSync(nodeDir, { recursive: true, force: true })
 				rmSync(emptyDir, { recursive: true, force: true })
 			}
@@ -277,11 +287,14 @@ describe('pathConfinement utility', () => {
 
 		it('accepts temp project with nuxt.config.ts', () => {
 			const testDir = mkdtempSync(join(tmpdir(), 'katlux-vue-app-'))
+			const prevRoot = getPinnedServerRoot()
 			try {
+				setTestServerRoot(testDir)
 				writeFileSync(join(testDir, 'nuxt.config.ts'), 'export default {}')
 				const res = assertInspectableRoot(testDir)
 				expect(res).toBe(resolve(testDir))
 			} finally {
+				setTestServerRoot(prevRoot)
 				rmSync(testDir, { recursive: true, force: true })
 			}
 		})

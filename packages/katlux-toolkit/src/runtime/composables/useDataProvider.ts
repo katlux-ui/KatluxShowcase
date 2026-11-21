@@ -56,6 +56,7 @@ export function useDataProvider<T = TDataRow>(
 	}
 
 	let activeProvider = resolveProvider()
+	const activeProviderRef = shallowRef<any>(activeProvider)
 
 	// Helper to extract initial value whether it's a Ref or raw primitive/array
 	const extractVal = (prop: any, fallback: any) => {
@@ -200,6 +201,7 @@ export function useDataProvider<T = TDataRow>(
 			resolveProvider,
 			(newProvider) => {
 				activeProvider = newProvider
+				activeProviderRef.value = newProvider
 				attachListener()
 				syncFromProvider()
 			}
@@ -383,7 +385,7 @@ export function useDataProvider<T = TDataRow>(
 
 	return {
 		get rawProvider() {
-			return activeProvider
+			return activeProviderRef.value
 		},
 		pageData,
 		rowCount,

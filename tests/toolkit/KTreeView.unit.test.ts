@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { effectScope } from 'vue'
 import { CTreeClientDataProvider } from '../../packages/katlux-providers/services'
 import { useKTreeViewLogic } from '../../packages/katlux-toolkit/src/runtime/components/KTreeView/KTreeView.logic'
 
@@ -21,17 +22,19 @@ describe('KTreeView Component & Provider Integration Tests (DEBT-005)', () => {
 		})
 		dp.setData(createSampleTreeData())
 
-		const { visibleRows } = useKTreeViewLogic({
+		const scope = effectScope()
+		const { visibleRows } = scope.run(() => useKTreeViewLogic({
 			dataProvider: dp,
 			columns: [{ field: 'name', header: 'Name' }],
 			treeColumnIndex: 0,
 			parentKey: 'parentId',
 			idKey: 'id'
-		})
+		}))!
 
 		// Only Documents (1) and Pictures (6) are visible
 		expect(visibleRows.value.length).toBe(2)
 		expect(visibleRows.value.map((r: any) => r.id)).toEqual([1, 6])
+		scope.stop()
 	})
 
 	it('expands child nodes when parent node is toggled', () => {
@@ -42,13 +45,14 @@ describe('KTreeView Component & Provider Integration Tests (DEBT-005)', () => {
 		})
 		dp.setData(createSampleTreeData())
 
-		const { visibleRows, toggleNode } = useKTreeViewLogic({
+		const scope = effectScope()
+		const { visibleRows, toggleNode } = scope.run(() => useKTreeViewLogic({
 			dataProvider: dp,
 			columns: [{ field: 'name', header: 'Name' }],
 			treeColumnIndex: 0,
 			parentKey: 'parentId',
 			idKey: 'id'
-		})
+		}))!
 
 		// Toggle Documents (1)
 		toggleNode(1)
@@ -71,13 +75,14 @@ describe('KTreeView Component & Provider Integration Tests (DEBT-005)', () => {
 		})
 		dp.setData(createSampleTreeData())
 
-		const { visibleRows, toggleNode } = useKTreeViewLogic({
+		const scope = effectScope()
+		const { visibleRows, toggleNode } = scope.run(() => useKTreeViewLogic({
 			dataProvider: dp,
 			columns: [{ field: 'name', header: 'Name' }],
 			treeColumnIndex: 0,
 			parentKey: 'parentId',
 			idKey: 'id'
-		})
+		}))!
 
 		// All 7 nodes initially visible
 		expect(visibleRows.value.length).toBe(7)
@@ -98,14 +103,15 @@ describe('KTreeView Component & Provider Integration Tests (DEBT-005)', () => {
 		})
 		dp.setData(createSampleTreeData())
 
-		const { selectedRows, toggleRowSelection, isRowSelected, toggleSelectAll, selectAll, visibleRows } = useKTreeViewLogic({
+		const scope = effectScope()
+		const { selectedRows, toggleRowSelection, isRowSelected, toggleSelectAll, selectAll, visibleRows } = scope.run(() => useKTreeViewLogic({
 			dataProvider: dp,
 			columns: [{ field: 'name', header: 'Name' }],
 			treeColumnIndex: 0,
 			parentKey: 'parentId',
 			idKey: 'id',
 			bulkActions: [{ action: () => {}, label: 'Delete' }]
-		})
+		}))!
 
 		const rootItem = visibleRows.value[0]
 		toggleRowSelection(rootItem)

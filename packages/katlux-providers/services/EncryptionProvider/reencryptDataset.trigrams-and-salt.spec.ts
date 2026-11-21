@@ -201,8 +201,12 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Trigram
 					}
 				}
 
-				// Baseline write-token computed with Turkish locale normalization before migration
-				const expectedToken = await CKeyManager.computeWriteBlindIndex('IŞIK', blindKeyring, { locale: 'tr' })
+				// Baseline write-token computed with field+type domain separation and Turkish locale normalization before migration
+				const expectedToken = await CKeyManager.computeWriteBlindIndex('IŞIK', blindKeyring, {
+					field: 'city',
+					type: 'eq',
+					locale: 'tr'
+				})
 
 				const providerV1 = new CWebCryptoEncryptionProvider(dataKeyV1, { kid: 'v1' })
 				const row = await providerV1.encrypt({ id: 'TR-1', city: 'IŞIK', updatedAt: 1 }, { fields: ['city'] })
@@ -221,6 +225,21 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Trigram
 				expect(batchResult.migratedCount).toBe(1)
 				const patch = batchResult.rows[0].patch
 				expect(patch.city_bidx).toBe(expectedToken)
+
+				// Explicit legacyUnscopedTokens opt-out preserves unscoped tokens when migrating legacy schemas
+				const legacyExpectedToken = await CKeyManager.computeWriteBlindIndex('IŞIK', blindKeyring, { locale: 'tr' })
+				const legacyResult = await reencryptBatch([row], {
+					targetKid: 'v2',
+					keyring: { v1: dataKeyV1, v2: dataKeyV2 },
+					encryptedFields: ['city'],
+					locale: 'tr',
+					blindIndex: {
+						fields: ['city'],
+						keyring: blindKeyring,
+						legacyUnscopedTokens: true
+					}
+				})
+				expect(legacyResult.rows[0].patch.city_bidx).toBe(legacyExpectedToken)
 			})
 
 			it('adds schema/version metadata and version tags to regenerated blind index tokens', async () => {
@@ -275,13 +294,23 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Trigram
 					updatedAt: 1
 				}
 
-				// Under strict: true, the forged record must NOT be bypassed as skipped;
-				// it must be detected, decrypted with keyV1, and properly migrated to authentic keyV2!
+				// Under strict: true without recoverForgedTargetKid, forged targetKid must fail with ERR_REKEY_INTEGRITY_FAILED
+				await expect(
+					reencryptBatch([forgedRow], {
+						targetKid: 'v2',
+						keyring: { v1: keyV1, v2: keyV2 },
+						encryptedFields: ['secret'],
+						strict: true
+					})
+				).rejects.toThrow('ERR_REKEY_INTEGRITY_FAILED')
+
+				// When recoverForgedTargetKid: true is explicitly set, it recovers via keyV1 and migrates to authentic keyV2
 				const strictResult = await reencryptBatch([forgedRow], {
 					targetKid: 'v2',
 					keyring: { v1: keyV1, v2: keyV2 },
 					encryptedFields: ['secret'],
-					strict: true
+					strict: true,
+					recoverForgedTargetKid: true
 				})
 
 				expect(strictResult.scannedCount).toBe(1)

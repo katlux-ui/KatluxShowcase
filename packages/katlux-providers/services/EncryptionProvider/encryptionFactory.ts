@@ -4,6 +4,7 @@ import { CWebCryptoAESCBCProvider } from './CWebCryptoAESCBCProvider'
 import { CRSAEncryptionProvider } from './CRSAEncryptionProvider'
 import { CECDHEncryptionProvider } from './CECDHEncryptionProvider'
 import { CNodeCryptoEncryptionProvider } from './CNodeCryptoEncryptionProvider'
+import { pickProviderOptions } from './encryptionHelpers'
 
 /**
  * Universal factory function that creates and returns the appropriate IEncryptionProvider
@@ -29,41 +30,17 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 		alg = 'AES-CBC'
 	}
 
+	const constructorOptions = pickProviderOptions(options)
+
 	if (options.sync || alg === 'NODE-CRYPTO' || alg === 'NODE') {
 		if (options.sync && alg !== 'AES-GCM' && alg !== 'NODE-CRYPTO' && alg !== 'NODE') {
 			throw new Error(`[createEncryptionProvider] 'sync: true' is only supported with AES-GCM / NODE-CRYPTO. Algorithm '${options.algorithm}' does not support synchronous operation.`)
 		}
-		return new CNodeCryptoEncryptionProvider(options.key as TKeyProvider | undefined, {
-			kdf: options.kdf,
-			kdfIterations: options.kdfIterations,
-			kdfHash: options.kdfHash,
-			kdfSalt: options.kdfSalt,
-			info: options.info,
-			kid: options.kid || options.keyId,
-			keys: options.keys,
-			activeKid: options.activeKid,
-			allowedKids: options.allowedKids,
-			allowInsecureKdf: options.allowInsecureKdf,
-			maxAllowedIterations: options.maxAllowedIterations,
-			hmacKey: options.hmacKey
-		})
+		return new CNodeCryptoEncryptionProvider(options.key as TKeyProvider | undefined, constructorOptions)
 	}
 
 	if (alg === 'AES-CBC') {
-		return new CWebCryptoAESCBCProvider(options.key as TKeyProvider | undefined, {
-			kdf: options.kdf,
-			kdfIterations: options.kdfIterations,
-			kdfHash: options.kdfHash,
-			kdfSalt: options.kdfSalt,
-			info: options.info,
-			kid: options.kid || options.keyId,
-			keys: options.keys,
-			activeKid: options.activeKid,
-			allowedKids: options.allowedKids,
-			allowInsecureKdf: options.allowInsecureKdf,
-			maxAllowedIterations: options.maxAllowedIterations,
-			hmacKey: options.hmacKey
-		})
+		return new CWebCryptoAESCBCProvider(options.key as TKeyProvider | undefined, constructorOptions)
 	}
 
 	if (alg === 'RSA-OAEP' || alg.startsWith('RSA')) {
@@ -73,7 +50,11 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 		const keyObj = (typeof options.key === 'object' && options.key !== null) ? (options.key as any) : undefined
 		const pub = options.publicKey || options.recipientPublicKey || keyObj?.publicKey || keyObj?.recipientPublicKey || (keyObj?.type === 'public' ? keyObj : undefined)
 		const priv = options.privateKey || options.recipientPrivateKey || keyObj?.privateKey || keyObj?.recipientPrivateKey || (keyObj?.type === 'private' ? keyObj : undefined)
-		return new CRSAEncryptionProvider(pub, priv)
+		return new CRSAEncryptionProvider({
+			...constructorOptions,
+			...(pub !== undefined ? { publicKey: pub } : {}),
+			...(priv !== undefined ? { privateKey: priv } : {})
+		})
 	}
 
 	if (alg === 'ECDH' || alg.startsWith('ECDH')) {
@@ -84,24 +65,16 @@ export function createEncryptionProvider(options: IProviderEncryptionOptions = {
 		const pub = options.recipientPublicKey || options.publicKey || keyObj?.recipientPublicKey || keyObj?.publicKey || (keyObj?.type === 'public' ? keyObj : undefined)
 		const priv = options.recipientPrivateKey || options.privateKey || keyObj?.recipientPrivateKey || keyObj?.privateKey || (keyObj?.type === 'private' ? keyObj : undefined)
 		const curve = options.curve || keyObj?.curve || (pub?.algorithm as any)?.namedCurve || (priv?.algorithm as any)?.namedCurve
-		return new CECDHEncryptionProvider(pub, priv, curve)
+		return new CECDHEncryptionProvider({
+			...constructorOptions,
+			...(pub !== undefined ? { recipientPublicKey: pub } : {}),
+			...(priv !== undefined ? { recipientPrivateKey: priv } : {}),
+			...(curve !== undefined ? { curve } : {})
+		})
 	}
 
 	if (alg === 'AES-GCM') {
-		return new CWebCryptoEncryptionProvider(options.key as TKeyProvider | undefined, {
-			kdf: options.kdf,
-			kdfIterations: options.kdfIterations,
-			kdfHash: options.kdfHash,
-			kdfSalt: options.kdfSalt,
-			info: options.info,
-			kid: options.kid || options.keyId,
-			keys: options.keys,
-			activeKid: options.activeKid,
-			allowedKids: options.allowedKids,
-			allowInsecureKdf: options.allowInsecureKdf,
-			maxAllowedIterations: options.maxAllowedIterations,
-			hmacKey: options.hmacKey
-		})
+		return new CWebCryptoEncryptionProvider(options.key as TKeyProvider | undefined, constructorOptions)
 	}
 
 	throw new Error(

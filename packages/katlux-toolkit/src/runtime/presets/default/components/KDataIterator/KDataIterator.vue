@@ -44,6 +44,7 @@
 					v-for="(row, index) in displayRows" 
 					:key="getRowKey(row, startIndex + index)"
 					:data-index="startIndex + index"
+					:style="getRowStyle(row, startIndex + index)"
 				)
 					slot(name="row" :row="row" :index="startIndex + index" :rowActions="props.rowActions")
 						slot(:row="row" :index="startIndex + index" :rowActions="props.rowActions")
@@ -236,6 +237,11 @@ const onKeyDownUp = () => {
 const isLoading = computed(() => props.loading || dpLoading.value || dpInitialLoad.value || false)
 const hasData = computed(() => (props.virtualScroll ? iteratorItems.value.length > 0 : pageRows.value.length > 0))
 const showNoRecord = computed(() => !isLoading.value && !hasData.value)
+
+const getRowStyle = (row: any, index: number): Record<string, string> | undefined => {
+	if (typeof props.itemHeight !== 'function') return undefined
+	return { height: `${props.itemHeight(row, index)}px` }
+}
 
 
 </script>

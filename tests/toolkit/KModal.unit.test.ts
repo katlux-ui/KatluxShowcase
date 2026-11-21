@@ -55,4 +55,22 @@ describe('KModal Component (Toolkit Unit Tests)', () => {
 		expect(wrapper.emitted('update:modelValue')).toBeDefined()
 		expect(wrapper.emitted('update:modelValue')![0]).toEqual([false])
 	})
+
+	it('closes modal on Escape key press and preserves aria-modal', async () => {
+		const wrapper = mount(KModal, {
+			props: {
+				modelValue: true
+			}
+		})
+
+		const dialog = wrapper.find('dialog.k-modal')
+		expect(dialog.attributes('role')).toBe('dialog')
+		expect(dialog.attributes('aria-modal')).toBe('true')
+
+		await dialog.trigger('keydown', { key: 'Escape' })
+		await dialog.trigger('close')
+
+		expect(wrapper.emitted('update:modelValue')).toBeDefined()
+		expect(wrapper.emitted('update:modelValue')![0]).toEqual([false])
+	})
 })

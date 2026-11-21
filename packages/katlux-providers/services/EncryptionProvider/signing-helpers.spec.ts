@@ -238,7 +238,7 @@ describe('Signing Helpers, Canonical JSON (JCS) & Access Grants (TASK-029-5)', (
 				permissions: ['read', 'write']
 			}
 
-			const signedGrant: ISignedGrant = await CKeyManager.signGrant(grant, granterPair.privateKey)
+			const signedGrant: ISignedGrant = await CKeyManager.signGrant(grant, granterPair.privateKey, granterPair.publicKey)
 
 			expect(signedGrant.grant).toEqual(grant)
 			expect(signedGrant.signature).toBeDefined()
@@ -265,7 +265,7 @@ describe('Signing Helpers, Canonical JSON (JCS) & Access Grants (TASK-029-5)', (
 				permissions: ['read']
 			}
 
-			const signedGrant = await CKeyManager.signGrant(grant, granterPair.privateKey)
+			const signedGrant = await CKeyManager.signGrant(grant, granterPair.privateKey, granterPair.publicKey)
 
 			// 1. Rogue admin attempts to tamper granteeUserId (assigning key to attacker)
 			const tamperedGrantee = {
@@ -309,7 +309,7 @@ describe('Signing Helpers, Canonical JSON (JCS) & Access Grants (TASK-029-5)', (
 			}
 
 			// Signed by legitimate admin
-			const signedGrant = await CKeyManager.signGrant(grant, legitimateAdmin.privateKey)
+			const signedGrant = await CKeyManager.signGrant(grant, legitimateAdmin.privateKey, legitimateAdmin.publicKey)
 
 			// Database or server provides rogueAdmin.publicKey claiming it was signed by rogueAdmin
 			const substitutedKeyResult = await CKeyManager.verifyGrant(signedGrant, rogueAdmin.publicKey)
@@ -330,7 +330,7 @@ describe('Signing Helpers, Canonical JSON (JCS) & Access Grants (TASK-029-5)', (
 				expiresAt: now - 1000 // 1 second in the past
 			}
 
-			const signed = await CKeyManager.signGrant(expiredGrant, admin.privateKey)
+			const signed = await CKeyManager.signGrant(expiredGrant, admin.privateKey, admin.publicKey)
 
 			// Default cryptographic verification succeeds (signature and integrity valid)
 			expect(await CKeyManager.verifyGrant(signed, admin.publicKey)).toBe(true)
@@ -343,7 +343,7 @@ describe('Signing Helpers, Canonical JSON (JCS) & Access Grants (TASK-029-5)', (
 				...expiredGrant,
 				expiresAt: now + 50000
 			}
-			const signedActive = await CKeyManager.signGrant(activeGrant, admin.privateKey)
+			const signedActive = await CKeyManager.signGrant(activeGrant, admin.privateKey, admin.publicKey)
 			expect(await CKeyManager.verifyGrant(signedActive, admin.publicKey, { checkExpiry: true, now })).toBe(true)
 		})
 	})

@@ -1,21 +1,15 @@
-# [TASK-010] KColorPicker Component (Native Browser Wrapper & Swatches)
+# [TASK-117] KColorPicker Component (Native Browser Wrapper & Swatches)
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit` (`components/KColorPicker/**`)
-- **Related Files**:
-  - `packages/katlux-toolkit/components/KColorPicker/KColorPicker.global.vue`
-  - `packages/katlux-toolkit/components/KColorPicker/KColorPicker.default.vue`
-  - `packages/katlux-toolkit/components/KColorPicker/KColorPicker.types.ts`
-  - `apps/showcase/pages/components/colorpicker.vue`
-  - `.agents/skills/katlux-components/components/KColorPicker.md`
-- **Blocks**: `[TASK-008] Preset Visual Playground & Live Token Export`
 - **Assignee**: Unassigned
 
 ---
 
-## 1. Description
+## 1. Objective
+
 Build a lightweight, accessible `KColorPicker` component in the Katlux Toolkit. Instead of designing a heavy, custom canvas spectrum wheel from scratch, `KColorPicker` wraps the browser's native `<input type="color">` engine and combines it with a styled color swatch trigger, direct HEX text editing (`KMaskTextbox`), and quick-pick curated palette swatches.
 
 > [!IMPORTANT]
@@ -24,7 +18,13 @@ Build a lightweight, accessible `KColorPicker` component in the Katlux Toolkit. 
 
 ---
 
-## 2. Architecture & Design
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Architecture & Design
 
 ### 2.1. Native Browser Engine Integration
 - Employs an invisible `<input type="color">` positioned within or programmatically triggered by the swatch button.
@@ -53,7 +53,15 @@ Build a lightweight, accessible `KColorPicker` component in the Katlux Toolkit. 
 
 ---
 
-## 3. Acceptance Criteria
+## 4. Verification
+
+- Showcase page: `http://localhost:3000/components/colorpicker`
+- Unit tests: `packages/katlux-toolkit/tests/components/KColorPicker/`
+
+---
+
+## 5. Acceptance Criteria
+
 - [ ] `KColorPicker` global wrapper (`.global.vue`) and `default` preset implementation (`.default.vue`).
 - [ ] Two-way `v-model` binding for 7-character hex colors (`#rrggbb`).
 - [ ] Swatch click opens the browser native color picker dialog.
@@ -62,10 +70,3 @@ Build a lightweight, accessible `KColorPicker` component in the Katlux Toolkit. 
 - [ ] Disabled and readonly prop states properly handled.
 - [ ] Showcase documentation page at `/components/colorpicker`.
 - [ ] Unit tests for value emission, swatch clicks, and input sync.
-
----
-
-## 4. Verification
-- Showcase page: `http://localhost:3000/components/colorpicker`
-- Unit tests: `packages/katlux-toolkit/tests/components/KColorPicker/`
-

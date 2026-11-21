@@ -15,6 +15,7 @@ import { handleGetProvider } from './getProvider.js'
 import { handleGetTokens } from './getTokens.js'
 import { handleListIcons } from './listIcons.js'
 import { handleGetEncryption } from './getEncryption.js'
+import { handleGetConfig } from './getConfig.js'
 import { formatCompactQuery } from './formatters/compactQueryFormatter.js'
 
 export const querySchema = {
@@ -39,7 +40,7 @@ export const querySchema = {
 		)
 }
 
-const PREFIX_MAP: Record<string, 'type' | 'component' | 'prop' | 'provider' | 'token' | 'icon' | 'crypto'> = {
+const PREFIX_MAP: Record<string, 'type' | 'component' | 'prop' | 'provider' | 'token' | 'icon' | 'crypto' | 'config'> = {
 	type: 'type',
 	types: 'type',
 	component: 'component',
@@ -56,13 +57,14 @@ const PREFIX_MAP: Record<string, 'type' | 'component' | 'prop' | 'provider' | 't
 	icon: 'icon',
 	icons: 'icon',
 	crypto: 'crypto',
-	encryption: 'crypto'
+	encryption: 'crypto',
+	config: 'config'
 }
 
 const COMPONENT_CATEGORIES = new Set(['form', 'data', 'layout', 'navigation', 'feedback', 'charts', 'ecommerce'])
 
 interface DomainResolution {
-	domain: 'type' | 'component' | 'prop' | 'provider' | 'token' | 'icon' | 'crypto'
+	domain: 'type' | 'component' | 'prop' | 'provider' | 'token' | 'icon' | 'crypto' | 'config'
 	value: string
 }
 
@@ -273,6 +275,8 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 		case 'provider':
 			subResult = handleGetProvider({ name: value })
 			break
+		case 'config':
+			return handleGetConfig(value, args.format)
 		case 'token':
 			subResult = handleGetTokens({ category: value === 'all' || !value ? (args.filter || undefined) : value })
 			break

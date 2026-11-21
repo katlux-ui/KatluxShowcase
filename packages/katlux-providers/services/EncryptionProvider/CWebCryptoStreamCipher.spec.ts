@@ -464,5 +464,28 @@ describe('CWebCryptoStreamCipher (TASK-036)', () => {
 			expect(new TextDecoder().decode(dec1)).toBe('Payload with unique salt per stream')
 			expect(new TextDecoder().decode(dec2)).toBe('Payload with unique salt per stream')
 		})
+
+		it('BUG-116: supports configurable kdfIterations and enforces maxAllowedIterations on stream cipher passphrases', async () => {
+			const passphrase = 'StreamKdfPassphrase123!'
+			const input = new TextEncoder().encode('Stream payload with custom PBKDF2 iterations')
+
+			const encrypted = await runStream([input], createEncryptionStream({ key: passphrase, kdfIterations: 100_000 }))
+			const decrypted = await runStream([encrypted], createDecryptionStream({ key: passphrase, kdfIterations: 100_000 }))
+			expect(new TextDecoder().decode(decrypted)).toBe('Stream payload with custom PBKDF2 iterations')
+
+			// Mismatched iteration count fails to unwrap DEK
+			await expect(
+				runStream([encrypted], createDecryptionStream({ key: passphrase, kdfIterations: 150_000 }))
+			).rejects.toThrow()
+
+			// Exceeding maxAllowedIterations throws ERR_EXCESSIVE_KDF_ITERATIONS
+			await expect(
+				runStream([input], createEncryptionStream({ key: passphrase, kdfIterations: 1_500_000 }))
+			).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+
+			await expect(
+				runStream([encrypted], createDecryptionStream({ key: passphrase, kdfIterations: 250_000, maxAllowedIterations: 200_000 }))
+			).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+		})
 	})
 })

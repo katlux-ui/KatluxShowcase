@@ -39,6 +39,7 @@ export interface KComboboxProps {
 
 export interface KComboboxEmits {
 	(e: 'update:modelValue', value: any): void
+	(e: 'change', value: any): void
 	(e: 'update:isOptionsOpen', value: boolean): void
 	(e: 'update:searchtext', value: string): void
 	(e: 'update:scrollState', state: { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }): void
@@ -151,7 +152,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		pageSize: dpPageSize,
 		rowCount: dpRowCount,
 		setCurrentPage: dpSetCurrentPage
-	} = useDataProvider(props.dataProvider)
+	} = useDataProvider(() => props.dataProvider)
 
 	const selectedItems = ref<ComboboxItem[] | null>(null)
 	const isOptionsOpen = ref(false)
@@ -268,12 +269,12 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 			const value = props.valueField
 				? selectedItems.value?.map(item => item[props.valueField!])
 				: selectedItems.value
-			emit('update:modelValue', value)
+			emitWithLegacy('update:modelValue', ['change'], value)
 		} else {
 			const value = props.valueField
 				? selectedItems.value?.[0]?.[props.valueField]
 				: selectedItems.value?.[0]
-			emit('update:modelValue', value !== undefined ? value : null)
+			emitWithLegacy('update:modelValue', ['change'], value !== undefined ? value : null)
 		}
 	}
 
@@ -668,6 +669,17 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 			if (props.modelValue !== undefined && props.modelValue !== null && (!selectedItems.value || selectedItems.value.length === 0 || !selectedItems.value[0]?.[props.labelField] || selectedItems.value[0]?.[props.labelField]?.__encrypted)) {
 				resolveSelectedFromValue()
 			}
+		}
+	)
+
+	watch(
+		() => props.dataProvider,
+		() => {
+			loadedOptions.value = []
+			lastAppendedPage.value = 1
+			hasMorePages.value = true
+			syncLoadedOptions()
+			resolveSelectedFromValue()
 		}
 	)
 

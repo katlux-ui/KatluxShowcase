@@ -513,7 +513,7 @@ describe('CSearchIndex Unit Tests (Blind Index & Bloom Trigram Search)', () => {
 		it('requiresPostVerification returns true for substring, short query, and range bucket queries', () => {
 			const index = new CSearchIndex(hmacSecret, ['name', 'salary'], {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, min: 0 }
+					salary: { type: 'stepped', step: 25000, min: 0, allowSensitiveBucket: true }
 				}
 			})
 
@@ -623,6 +623,31 @@ describe('CSearchIndex Unit Tests (Blind Index & Bloom Trigram Search)', () => {
 			await index100k.indexRow(row)
 			expect(await index100k.evaluateField(EDataFilterOperator.Equal, row, 'email', 'alice@example.com')).toBe(true)
 			expect(await index100k.evaluateField(EDataFilterOperator.Equal, row, 'email', 'bob@example.com')).toBe(false)
+		})
+	})
+
+	describe('TASK-088: _getRowFieldValue never returns raw encrypted envelopes', () => {
+		it('returns undefined instead of raw __encrypted envelope when _decryptedRowResolver returns undefined or no resolver is set', () => {
+			const index = new CSearchIndex(hmacSecret, ['secret'])
+			const envelope = { __encrypted: true, iv: 'abc', data: 'xyz' }
+			const row = { id: 1, secret: envelope, plain: 'hello' }
+			const nestedRow = { id: 2, data: { secret: envelope, plain: 'world' } }
+
+			// Without resolver
+			expect((index as any)._getRowFieldValue(row, 'secret')).toBeUndefined()
+			expect((index as any)._getRowFieldValue(row, 'plain')).toBe('hello')
+			expect((index as any)._getRowFieldValue(nestedRow, 'secret')).toBeUndefined()
+			expect((index as any)._getRowFieldValue(nestedRow, 'plain')).toBe('world')
+
+			// With resolver returning undefined
+			index.setDecryptedRowResolver(() => undefined)
+			expect((index as any)._getRowFieldValue(row, 'secret')).toBeUndefined()
+			expect((index as any)._getRowFieldValue(nestedRow, 'secret')).toBeUndefined()
+
+			// With resolver returning decrypted value
+			index.setDecryptedRowResolver((r: any) => (r === row || r === nestedRow.data ? { secret: 'decrypted-val' } : undefined))
+			expect((index as any)._getRowFieldValue(row, 'secret')).toBe('decrypted-val')
+			expect((index as any)._getRowFieldValue(nestedRow, 'secret')).toBe('decrypted-val')
 		})
 	})
 })

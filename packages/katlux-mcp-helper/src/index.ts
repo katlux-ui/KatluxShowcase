@@ -1,4 +1,4 @@
-import { hasKatluxPackages, type IMcpPlugin, type IMcpToolResult } from '@katlux/mcp-core'
+import { hasKatluxPackages, type IMcpHostContext, type IMcpPlugin, type IMcpToolResult } from '@katlux/mcp-core'
 import pkg from '../package.json' with { type: 'json' }
 
 import { handleScaffold } from './tools/scaffold.js'
@@ -12,14 +12,19 @@ import type {
 	IKatluxQueryArgs
 } from './types.js'
 
-export function dispatchHelperTool(name: string, args: Record<string, unknown>): IMcpToolResult | null {
+export function dispatchHelperTool(
+	name: string,
+	args: Record<string, unknown>,
+	hostCtx?: IMcpHostContext
+): IMcpToolResult | null {
+	const effectiveArgs = hostCtx?.cwd && !args.cwd ? { ...args, cwd: hostCtx.cwd } : args
 	switch (name) {
 		case 'katlux_query':
-			return handleQuery(args as unknown as IKatluxQueryArgs)
+			return handleQuery(effectiveArgs as unknown as IKatluxQueryArgs)
 		case 'katlux_scaffold':
-			return handleScaffold(args as unknown as IUnifiedScaffoldOptions)
+			return handleScaffold(effectiveArgs as unknown as IUnifiedScaffoldOptions)
 		case 'katlux_validate_code':
-			return handleValidateCode(args as unknown as IValidateCodeArgs)
+			return handleValidateCode(effectiveArgs as unknown as IValidateCodeArgs)
 		default:
 			return null
 	}
@@ -33,7 +38,7 @@ export function createKatluxHelperPlugin(): IMcpPlugin {
 		description: 'Katlux UI Toolkit & Data Providers MCP Plugin',
 		isActiveForWorkspace: (root: string) => hasKatluxPackages(root),
 		getTools: () => KATLUX_HELPER_TOOLS,
-		handleTool: (name, args) => dispatchHelperTool(name, args),
+		handleTool: (name, args, hostCtx) => dispatchHelperTool(name, args, hostCtx),
 		enricher: {
 			...katluxEnricher,
 			isActiveForWorkspace: (root: string) => hasKatluxPackages(root)

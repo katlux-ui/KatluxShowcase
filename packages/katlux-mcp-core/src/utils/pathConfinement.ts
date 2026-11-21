@@ -18,19 +18,47 @@ export interface ISafeReadOptions {
  */
 export const SECRET_DENYLIST_PATTERNS = [
 	'.env*',
+	'*.env',
+	'.dev.vars',
 	'*.pem',
 	'*.key',
 	'*.p12',
 	'*.pfx',
 	'*.keystore',
 	'*.jks',
+	'*.crt',
+	'*.cer',
+	'*.der',
+	'*.csr',
+	'*.asc',
+	'*.gpg',
+	'*.pgp',
+	'*.age',
+	'*.kdbx',
+	'*.ovpn',
 	'id_rsa*',
 	'id_ed25519*',
+	'id_ed25519_sk*',
+	'id_ecdsa*',
+	'id_dsa*',
+	'.ssh/*',
 	'credentials*.json',
 	'service-account*.json',
 	'secrets.*',
+	'kubeconfig*',
+	'.kube/*',
 	'.npmrc',
 	'.netrc',
+	'.pypirc',
+	'.yarnrc*',
+	'.gemrc',
+	'.git-credentials',
+	'.pgpass',
+	'.my.cnf',
+	'.s3cfg',
+	'.aws/*',
+	'.gcloud/*',
+	'master.key',
 	'*.sqlite',
 	'*.sqlite3',
 	'*.db',
@@ -50,12 +78,21 @@ export function isDenylistedPath(filePath: string): boolean {
 	const segments = normalized.split('/').filter(Boolean)
 	for (const segment of segments) {
 		const segLower = segment.toLowerCase()
-		if (segLower === '.env' || segLower.startsWith('.env.') || segLower === 'secrets' || segLower.startsWith('secrets.')) {
+		if (
+			segLower.startsWith('.env') ||
+			segLower.endsWith('.env') ||
+			segLower === 'secrets' ||
+			segLower.startsWith('secrets.') ||
+			segLower === '.ssh' ||
+			segLower === '.kube' ||
+			segLower === '.aws' ||
+			segLower === '.gcloud'
+		) {
 			return true
 		}
 	}
 
-	if (base === '.env' || base.startsWith('.env.')) {
+	if (base.startsWith('.env') || base.endsWith('.env') || base === '.dev.vars') {
 		return true
 	}
 
@@ -66,8 +103,20 @@ export function isDenylistedPath(filePath: string): boolean {
 		base.endsWith('.pfx') ||
 		base.endsWith('.keystore') ||
 		base.endsWith('.jks') ||
+		base.endsWith('.crt') ||
+		base.endsWith('.cer') ||
+		base.endsWith('.der') ||
+		base.endsWith('.csr') ||
+		base.endsWith('.asc') ||
+		base.endsWith('.gpg') ||
+		base.endsWith('.pgp') ||
+		base.endsWith('.age') ||
+		base.endsWith('.kdbx') ||
+		base.endsWith('.ovpn') ||
 		base.startsWith('id_rsa') ||
-		base.startsWith('id_ed25519')
+		base.startsWith('id_ed25519') ||
+		base.startsWith('id_ecdsa') ||
+		base.startsWith('id_dsa')
 	) {
 		return true
 	}
@@ -77,8 +126,17 @@ export function isDenylistedPath(filePath: string): boolean {
 		(base.startsWith('service-account') && base.endsWith('.json')) ||
 		base.startsWith('secrets.') ||
 		base === 'secrets' ||
+		base.startsWith('kubeconfig') ||
 		base === '.npmrc' ||
-		base === '.netrc'
+		base === '.netrc' ||
+		base === '.pypirc' ||
+		base.startsWith('.yarnrc') ||
+		base === '.gemrc' ||
+		base === '.git-credentials' ||
+		base === '.pgpass' ||
+		base === '.my.cnf' ||
+		base === '.s3cfg' ||
+		base === 'master.key'
 	) {
 		return true
 	}
@@ -329,10 +387,40 @@ export function hasInspectableProjectSignals(dir: string): boolean {
 	return false
 }
 
+let pinnedServerRoot = toCanonical(process.cwd())
+
 /**
- * Validates and confines a user-supplied cwd strictly to either:
- * 1. Inside the pinned initial server project workspace (INITIAL_SERVER_ROOT)
- * 2. Inside the OS temporary directory (os.tmpdir()) for isolated unit tests
+ * Pins the server's active workspace root to the given directory.
+ * All subsequent `assertSafeWorkspace` calls will reject paths outside this root.
+ */
+export function pinServerRoot(cwd: string): string {
+	assertNotUncPath(cwd)
+	const resolved = resolve(cwd)
+	assertNotUncPath(resolved)
+	const isFilesystemRoot = resolved === resolve('/') || /^[a-zA-Z]:\\?$/.test(resolved)
+	if (isFilesystemRoot) {
+		throw new Error(`Security Error: Root filesystem "${cwd}" is not an allowed workspace directory.`)
+	}
+	pinnedServerRoot = toCanonical(resolved)
+	return pinnedServerRoot
+}
+
+/**
+ * Returns the currently pinned server workspace root.
+ */
+export function getPinnedServerRoot(): string {
+	return pinnedServerRoot
+}
+
+/**
+ * Test-only helper to pin the server workspace root to a temporary test workspace.
+ */
+export function setTestServerRoot(cwd: string): string {
+	return pinServerRoot(cwd)
+}
+
+/**
+ * Validates and confines a user-supplied cwd strictly inside the pinned server project workspace.
  */
 export function assertSafeWorkspace(cwd: string = process.cwd()): string {
 	assertNotUncPath(cwd)
@@ -347,17 +435,12 @@ export function assertSafeWorkspace(cwd: string = process.cwd()): string {
 
 	const canonicalTarget = toCanonical(resolved)
 
-	if (isDescendantOf(INITIAL_SERVER_ROOT, canonicalTarget)) {
-		return resolved
-	}
-
-	const canonicalTmp = toCanonical(tmpdir())
-	if (isDescendantOf(canonicalTmp, canonicalTarget)) {
+	if (isDescendantOf(pinnedServerRoot, canonicalTarget)) {
 		return resolved
 	}
 
 	throw new Error(
-		`Security Error: Directory "${cwd}" is outside the allowed project workspace (${INITIAL_SERVER_ROOT}).`
+		`Security Error: Directory "${cwd}" is outside the allowed project workspace (${pinnedServerRoot}).`
 	)
 }
 

@@ -22,14 +22,14 @@ describe('Encryption Minors (m1–m8) Comprehensive Verification', () => {
 			const cbc = new CWebCryptoAESCBCProvider()
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-			// Encrypt with default iterations (310,000)
+			// Encrypt with default iterations (600,000)
 			const envelope = await cbc.encrypt('secret message', {
 				key: 'passphrase-test-key-cbc',
 				kdf: 'pbkdf2'
 			})
 
 			expect(envelope.__encrypted).toBe(true)
-			expect(envelope.iter).toBe(310000)
+			expect(envelope.iter).toBe(600000)
 			// Ensure no false legacy warning was logged during encrypt
 			expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining('Legacy payload with iter < 100k'))
 

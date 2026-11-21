@@ -1,6 +1,13 @@
 import { defineEventHandler, getCookie, setCookie } from 'h3'
+import { AsyncLocalStorage } from 'node:async_hooks'
+
+const ssrEventStorage = new AsyncLocalStorage<any>()
+if (typeof globalThis !== 'undefined' && !(globalThis as any).__katlux_get_event) {
+	;(globalThis as any).__katlux_get_event = () => ssrEventStorage.getStore()
+}
 
 export default defineEventHandler((event) => {
+	ssrEventStorage.enterWith(event)
 	const path = event.path || event.node?.req?.url || ''
 	if (path.startsWith('/_nuxt') || path.startsWith('/__') || /\.(js|css|png|jpg|jpeg|svg|ico|woff2?|map)$/i.test(path)) {
 		return

@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { z } from 'zod'
@@ -45,6 +46,7 @@ const WorkflowTaskSchema = z.object({
 	cwd: z.string().optional(),
 	action: z.enum(['create', 'update', 'transition', 'archive']),
 	id: z.string().optional(),
+	parentId: z.string().optional(),
 	prefix: z.enum(['TASK', 'BUG', 'DEBT', 'RFC']).optional(),
 	title: z.string().optional(),
 	priority: z.string().optional(),
@@ -59,7 +61,10 @@ const WorkflowTaskSchema = z.object({
 	status: z.string().optional(),
 	milestone: z.string().optional(),
 	component: z.string().optional(),
-	force: z.boolean().optional()
+	force: z.boolean().optional(),
+	runCheck: z.boolean().optional(),
+	runTest: z.boolean().optional(),
+	tokensSpent: z.number().min(0).optional()
 })
 
 function errorResult(message: string): IMcpToolResult {
@@ -90,6 +95,24 @@ function validateCanonicalStatusExact(raw?: string): raw is (typeof CANONICAL_TA
 	return typeof raw === 'string' && (CANONICAL_TASK_STATUSES as readonly string[]).includes(raw.trim())
 }
 
+function runCompletionGates(root: string, runCheck?: boolean, runTest?: boolean): string | null {
+	const gates: Array<{ enabled?: boolean; script: string }> = [
+		{ enabled: runCheck, script: 'ai:check' },
+		{ enabled: runTest, script: 'ai:test' }
+	]
+	for (const gate of gates) {
+		if (!gate.enabled) continue
+		try {
+			execSync(`npm run ${gate.script}`, { cwd: root, stdio: 'pipe', encoding: 'utf-8' })
+		} catch (error: unknown) {
+			const err = error as { stdout?: string; stderr?: string; message?: string }
+			const details = (err.stderr || err.stdout || err.message || 'Unknown error').trim()
+			return `Completion gate "npm run ${gate.script}" failed:\n${details}`
+		}
+	}
+	return null
+}
+
 function enforceCloseGate(task: IParsedTask, targetStatus: string): string | null {
 	if (targetStatus !== '[x] CLOSED') return null
 	if (task.acceptanceCriteria.length === 0) {
@@ -101,6 +124,55 @@ function enforceCloseGate(task: IParsedTask, targetStatus: string): string | nul
 		return `Close gate blocked ${task.id}: Cannot transition to "[x] CLOSED" while ${unchecked.length} acceptance criterion(s) remain unchecked:\n${list}`
 	}
 	return null
+}
+
+const MAX_CRITERIA_GATE = 6
+const MAX_SCOPE_FILES_GATE = 8
+
+function enforceOneTaskOneConcernGate(task: IParsedTask): string | null {
+	const reasons: string[] = []
+	if (task.acceptanceCriteria.length > MAX_CRITERIA_GATE) {
+		reasons.push(`${task.acceptanceCriteria.length} acceptance criteria (max: ${MAX_CRITERIA_GATE})`)
+	}
+	const fileMatches = new Set<string>()
+	const fileRegex = /`([a-zA-Z0-9_@./-]+\.[a-z0-9]{1,6})`/g
+	for (const source of [task.scope, task.problem]) {
+		let m: RegExpExecArray | null
+		while ((m = fileRegex.exec(source)) !== null) {
+			fileMatches.add(m[1])
+		}
+	}
+	if (fileMatches.size > MAX_SCOPE_FILES_GATE) {
+		reasons.push(`${fileMatches.size} referenced files (max: ${MAX_SCOPE_FILES_GATE})`)
+	}
+	if (reasons.length === 0) return null
+	return `One-task-one-concern gate blocked ${task.id}: This task has ${reasons.join(' and ')}. Explode it into separate main tasks or \`PREFIX-XXX-YY\` subtasks (via \`parentId\`).`
+}
+
+function maybeAutoCompleteParentTask(root: string, completedTask: IParsedTask): string {
+	if (completedTask.status !== '[x] CLOSED') return ''
+	const match = /^([A-Z]+-\d+)-\d+$/i.exec(completedTask.id)
+	if (!match) return ''
+
+	const parentId = match[1].toUpperCase()
+	const active = loadActiveTasks(root)
+	const parent = active.find(t => t.id.toUpperCase() === parentId)
+	if (!parent || normalizeTaskStatus(parent.status) === '[x] CLOSED') return ''
+
+	const subtaskRegex = new RegExp(`^${parentId}-\\d+$`, 'i')
+	const subtasks = active.filter(t => subtaskRegex.test(t.id))
+	if (subtasks.length === 0 || !subtasks.every(s => normalizeTaskStatus(s.status) === '[x] CLOSED')) {
+		return ''
+	}
+
+	const updatedParent: IParsedTask = {
+		...parent,
+		status: '[x] CLOSED',
+		statusIsCanonical: true,
+		updated: TODAY_ISO()
+	}
+	writeFileSync(updatedParent.filePath, serializeCanonicalTask(updatedParent), 'utf-8')
+	return `\n- Auto-completed parent task **${updatedParent.id}** (all ${subtasks.length} subtask(s) closed)`
 }
 
 function findActiveTaskById(root: string, idInput?: string): IParsedTask | null {
@@ -145,7 +217,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			return errorResult(`Invalid status "${status}". Allowed canonical statuses: ${CANONICAL_TASK_STATUSES.map(s => `"${s}"`).join(', ')}.`)
 		}
 
-		const id = allocateNextTaskId(root, args.prefix || 'TASK')
+		const id = allocateNextTaskId(root, args.prefix || 'TASK', args.parentId)
 		const criteria = normalizeCriteriaList(args.acceptanceCriteria as Array<string | IWorkflowTaskCriterionInput>)
 		const { prefix, numericId } = extractIdParts(id)
 		const fileName = `${id}-${slugifyTitle(args.title)}.md`
@@ -164,6 +236,9 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			priority: formatCanonicalPriority(args.priority),
 			type: args.type?.trim(),
 			created: TODAY_ISO(),
+			createdAt: new Date().toISOString(),
+			closedAt: status === '[x] CLOSED' ? new Date().toISOString() : undefined,
+			tokensSpent: args.tokensSpent,
 			status,
 			statusIsCanonical: true,
 			dependencies: args.dependencies?.trim(),
@@ -180,6 +255,9 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 
 		const closeError = enforceCloseGate(task, status)
 		if (closeError) return errorResult(closeError)
+
+		const concernError = enforceOneTaskOneConcernGate(task)
+		if (concernError) return errorResult(concernError)
 
 		mkdirSync(tasksDir, { recursive: true })
 		writeFileSync(absFile, serializeCanonicalTask(task), 'utf-8')
@@ -268,13 +346,27 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			}
 			const closeError = enforceCloseGate(updated, candidateStatus)
 			if (closeError) return errorResult(closeError)
+			if (candidateStatus === '[x] CLOSED') {
+				const gateError = runCompletionGates(root, args.runCheck, args.runTest)
+				if (gateError) return errorResult(gateError)
+				updated.closedAt = new Date().toISOString()
+			}
+			if (args.tokensSpent !== undefined) {
+				updated.tokensSpent = args.tokensSpent
+			}
 			updated.status = candidateStatus
 			updated.statusIsCanonical = true
 		} else {
 			updated.status = normalizeTaskStatus(updated.status) || updated.status
 		}
 
+		if (args.addCriteria?.length || args.scope !== undefined || args.problem !== undefined) {
+			const concernError = enforceOneTaskOneConcernGate(updated)
+			if (concernError) return errorResult(concernError)
+		}
+
 		writeFileSync(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
+		const autoCompletedNote = maybeAutoCompleteParentTask(root, updated)
 		syncTodoIndex(root)
 
 		const checkedCount = updated.acceptanceCriteria.filter(c => c.checked).length
@@ -282,7 +374,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			content: [
 				{
 					type: 'text',
-					text: `Updated task **${updated.id}**: ${updated.title}\n- File: \`${updated.relPath}\`\n- Status: \`${updated.status}\`\n- Criteria: ${checkedCount}/${updated.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\``
+					text: `Updated task **${updated.id}**: ${updated.title}\n- File: \`${updated.relPath}\`\n- Status: \`${updated.status}\`\n- Criteria: ${checkedCount}/${updated.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\`${autoCompletedNote}`
 				}
 			]
 		}
@@ -300,21 +392,29 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		const closeError = enforceCloseGate(existing, targetStatus)
 		if (closeError) return errorResult(closeError)
 
+		if (targetStatus === '[x] CLOSED') {
+			const gateError = runCompletionGates(root, args.runCheck, args.runTest)
+			if (gateError) return errorResult(gateError)
+		}
+
 		const updated: IParsedTask = {
 			...existing,
 			status: targetStatus,
 			statusIsCanonical: true,
-			updated: TODAY_ISO()
+			updated: TODAY_ISO(),
+			...(targetStatus === '[x] CLOSED' ? { closedAt: new Date().toISOString() } : {}),
+			...(args.tokensSpent !== undefined ? { tokensSpent: args.tokensSpent } : {})
 		}
 
 		writeFileSync(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
+		const autoCompletedNote = maybeAutoCompleteParentTask(root, updated)
 		syncTodoIndex(root)
 
 		return {
 			content: [
 				{
 					type: 'text',
-					text: `Transitioned **${updated.id}** to \`${updated.status}\`\n- File: \`${updated.relPath}\`\n- Updated \`todo/INDEX.md\``
+					text: `Transitioned **${updated.id}** to \`${updated.status}\`\n- File: \`${updated.relPath}\`\n- Updated \`todo/INDEX.md\`${autoCompletedNote}`
 				}
 			]
 		}

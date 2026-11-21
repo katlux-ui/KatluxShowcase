@@ -53,10 +53,11 @@ Katlux solves privacy-preserving queries through a decoupled, multi-tiered searc
 3. **`rangeBuckets` (`_bucket`) [Toggle 3 - Opt-In Deterministic Shadow-Bucket Range Index]**:
    - **Enables**: Range operators (`<`, `<=`, `>`, `>=`, `between`) and coarse bucket sorting.
    - **Controlled Leak**: **Not IND-CPA / Not Zero-Leakage.** Deterministic bucket tokens reveal record value frequency distributions, bucket ordering relations, and distribution profiles (coarse Order-Preserving Encryption equivalence) in companion persistence columns.
-   - **Minimum Width Guard (`ERR_BUCKET_STEP_TOO_NARROW`)**: Stepped widths and tier gaps below `DEFAULT_MIN_BUCKET_STEP` (`100`) are rejected unless `minStep` / `minBucketWidth` or `allowNarrowStep: true` is explicitly configured.
+   - **Sensitive-Field Block & Per-Class Policy (`ERR_RANGE_BUCKET_SENSITIVE_FIELD`, `ERR_BUCKET_STEP_TOO_NARROW`)**: Fields in `SENSITIVE_RANGE_BUCKET_FIELDS` (`salary`, `income`, `compensation`, `netWorth`, `creditScore`, `ssn`, `age`, `birthDate`, `dateOfBirth`, `dob`) throw `ERR_RANGE_BUCKET_SENSITIVE_FIELD` by default unless `allowSensitiveBucket: true` is explicitly configured. Even with `allowSensitiveBucket: true`, `RANGE_BUCKET_POLICY` (`rangeBucketPolicy`) enforces per-class minimum floors (`10,000` for financial, `1,000,000` for `ssn`, `100` for `creditScore`, `10` for `age`, `'year'`/`'quarter'` for sensitive dates; `DEFAULT_MIN_BUCKET_STEP = 100` for general numeric fields) unless `allowNarrowStep: true` / `allowNarrowGranularity: true` is passed.
+   - **Sound-or-Throw Open-Ended Range Contract (`ERR_BUCKET_RANGE_UNBOUNDED`)**: Open-ended range queries (`>`, `>=`, `<`, `<=`) and bucket-universe negations (`!=`, `nin`) on `stepped` or `date` buckets require either `knownBuckets` or explicit domain bounds (`min`/`floor`, `max`/`ceiling`, `minDate`, `maxDate`), throwing `ERR_BUCKET_RANGE_UNBOUNDED` otherwise (no silent truncation).
    - **Security Warning ("Do Not Use" Sensitive Field Guidance)**:
      > [!CAUTION]
-     > **DO NOT USE fine-grained deterministic range buckets on high-sensitivity personal data** (`salary`, `age`, `birthDate`, `creditScore`, `income`, `ssn`) — distribution profiling and order inference attacks apply. Either leave these columns as unindexed **AES-256-GCM** envelope ciphertext (filtered client-side after decryption), or use broad tier bands only where compliance permits (e.g., `$25,000+` salary bands or `'year'`/`'quarter'` date granularity).
+     > **DO NOT USE deterministic range buckets on high-sensitivity personal data** (`salary`, `age`, `birthDate`, `dob`, `creditScore`, `income`, `ssn`) unless explicitly authorized by compliance (`allowSensitiveBucket: true`) — distribution profiling and order inference attacks apply. Prefer keeping these columns as unindexed **AES-256-GCM** envelope ciphertext (filtered client-side after decryption), or restrict opt-in usage to broad tier bands (`$25,000+` salary bands) and `'year'`/`'quarter'` date granularity.
 4. **`decryptedCache` [Toggle 4 - Opt-In Client Memory]**:
    - **Enables**: Re-rendering and navigating back and forth across previously loaded pages without re-running CPU-intensive WebCrypto AES decryption.
    - **Controlled Leak**: Decrypted rows are retained in client JavaScript memory (`WeakMap`/RAM) until page unmount.
@@ -96,7 +97,7 @@ Selecting an appropriate cryptographic representation for application fields req
 | **Standard AES-256-GCM Envelope Encryption** | Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, rich text payloads (e.g. `medical_notes`, `api_secret`, `cvv`) | High or Low | None (direct ciphertext storage only; decrypted in client memory or authorized application layer) | Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis. | **Gold standard for confidential data**. Use whenever fields do not require server-side filtering, searching, or indexing. |
 | **Blind Index Equality Token (HMAC-SHA256)** | High-entropy unique / semi-unique identifiers: `email`, `ssn`, `tax_id`, `phone_number`, `national_id`, `uuid` | **High Entropy Only** | Exact match (`==`, `!=`, `IN`, `NOT IN`) via B-Tree index on `*_bidx` column | Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable. | **Use strictly for exact lookups of high-entropy identifiers**. Always use a dedicated HMAC key separated from the DEK. Never apply to low-cardinality fields. |
 | **Trigram Substring Search** | Long, high-entropy textual strings requiring substring/contains queries: `full_name`, `address_line`, `company_name` | **High to Medium Entropy** | Substring / Contains search via GIN inverted index (`@>` array containment) on `*_trigrams` | Leaks approximate string length and character co-occurrence frequencies. | **Use with caution on high-entropy text**. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets. |
-| **Deterministic Shadow-Bucket Range Index (`RFC-001` / `TASK-031` / `DEBT-042`)** | Coarse dates (`created_at` by year/quarter), non-PII counters, or compliant broad financial bands | Low to Medium | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket keys | **Not zero-leakage.** Reveals bucket membership frequency, bucket order relations, and value distribution profiles (coarse OPE-equivalent leakage). | **DO NOT USE narrow buckets on high-sensitivity PII** (`salary`, `age`, `birthDate`, `creditScore`). Leave sensitive attributes unindexed (`AES-256-GCM`) or restrict strictly to broad tiers (e.g., `$25,000+` salary bands, `'year'` dates); enforce minimum step widths (`DEFAULT_MIN_BUCKET_STEP = 100`). |
+| **Deterministic Shadow-Bucket Range Index (`RFC-001` / `TASK-031` / `DEBT-042` / `BUG-093`)** | Coarse dates (`created_at` by year/quarter), non-PII amounts/counters, or compliance-approved broad bands | Low to Medium | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket keys | **Not zero-leakage.** Reveals bucket membership frequency, bucket order relations, and value distribution profiles (coarse OPE-equivalent leakage). | **Prohibited by default on high-sensitivity PII** (`ERR_RANGE_BUCKET_SENSITIVE_FIELD` on `salary`, `age`, `birthDate`, `dob`, `creditScore`, `ssn`). Leave sensitive attributes unindexed (`AES-256-GCM`) or require explicit `allowSensitiveBucket: true` + per-class floors; supply `knownBuckets` or domain bounds (`min`/`max`, `minDate`/`maxDate`) for open-ended queries (`ERR_BUCKET_RANGE_UNBOUNDED`). |
 
 ---
 
@@ -119,7 +120,7 @@ const blindIndexKeyring = {
 const filters: IDataFilter[] = [
   { operator: EDataFilterOperator.Equal, field: { email: 'alice@securesuite.io' }, active: true },
   { operator: 'contains' as any, field: { name: 'Elena' }, active: true },
-  { operator: EDataFilterOperator.GreaterThanOrEqual, field: { salary: 82000 }, active: true }
+  { operator: EDataFilterOperator.GreaterThanOrEqual, field: { orderTotal: 82000 }, active: true }
 ]
 
 // Pure AST transformation (no SQL / no ORM coupling):
@@ -131,20 +132,75 @@ const rewritten = await rewriteEncryptedFilters(filters, {
     name: { column: 'name_trigrams', keyring: blindIndexKeyring }
   },
   rangeBuckets: {
-    salary: { type: 'stepped', step: 25000 }
+    // Open-ended >= without knownBuckets requires explicit max/ceiling (or tier config)
+    orderTotal: { type: 'stepped', step: 25000, min: 0, max: 150000 }
   }
 })
 
 // Output AST:
 // [
 //   { operator: EDataFilterOperator.In, field: { email_bidx: ['token_k2026...', 'token_k2025...'] }, active: true },
-//   { operator: 'contains', field: { name_trigrams: ['tri1_k2026...', 'tri1_k2025...'] }, active: true },
-//   { operator: EDataFilterOperator.In, field: { salary_bucket: ['75000-99999', '100000-124999'] }, active: true }
+//   {
+//     operator: EDataFilterOperator.Or,
+//     field: [
+//       { operator: 'contains', field: { name_trigrams: ['ele_k2026...', 'len_k2026...', 'ena_k2026...'] }, active: true },
+//       { operator: 'contains', field: { name_trigrams: ['ele_k2025...', 'len_k2025...', 'ena_k2025...'] }, active: true }
+//     ],
+//     active: true
+//   },
+//   { operator: EDataFilterOperator.In, field: { orderTotal_bucket: ['75000-99999', '100000-124999', '125000-149999', '150000-174999'] }, active: true }
 // ]
 ```
 
+### Exact Write-Side Token Recipe (Write↔Query Parity)
+
+Every writer (`CKeyManager.computeWriteBlindIndex`, `CSearchIndex`, `reencryptBatch`/`reencryptDataset`) MUST pass the exact same domain separation, normalization, and version options as `rewriteEncryptedFilters`:
+
+```ts
+import { CKeyManager, extractTrigrams, computeBlindIndexSchemeId } from '@katlux/providers'
+
+const normalizeOpts = { locale: 'tr', asciiFold: false, normalizerId: 'default' } // must match rewriter!
+const versionOpts = { version: 'v2', versionTag: true } // optional: emits `v2:<hex>`
+
+// 1. Exact-match equality token (`_bidx`):
+const emailBidx = await CKeyManager.computeWriteBlindIndex(user.email, blindIndexKeyring, {
+  field: 'email',
+  type: 'eq',
+  ...normalizeOpts,
+  ...versionOpts
+})
+
+// 2. Substring trigram tokens (`_trigrams`):
+const nameTrigrams = await Promise.all(
+  extractTrigrams(user.name, normalizeOpts).map(tri =>
+    CKeyManager.computeWriteBlindIndex(tri, blindIndexKeyring, {
+      field: 'name',
+      type: 'tri',
+      ...normalizeOpts,
+      ...versionOpts
+    })
+  )
+)
+
+// 3. Persist scheme identifier to detect normalization/scope/framing drift:
+const emailScheme = computeBlindIndexSchemeId(normalizeOpts) // e.g. 'lp1|scope=field-type|locale=tr|asciiFold=0|norm=default'
+```
+
+- **`kid` Framing Convention (Unified Across Writers & Rewriter)**: Neither writers (`computeWriteBlindIndex`, `reencryptField`, `CSearchIndex`) nor `rewriteEncryptedFilters` include `kid` in the HMAC input by default, because each `kid` in `IBlindIndexKeyring` already maps to a separate cryptographic HMAC key. Pass `kid` explicitly to `computeBlindIndex` only if multiple logical key IDs intentionally share the same raw HMAC key.
+- **Versioned Tokens & Multi-Version Querying**: Pass `version` + `versionTag` (and `previousVersions: ['v1', 'unversioned']` during rolling migrations) to `rewriteEncryptedFilters` (or `IProviderEncryptionOptions`) so queries match both newly migrated `v2:<hex>` rows and older rows. Pass `expectedTokenScheme` to `rewriteEncryptedFilters` to fail fast with `ERR_BIDX_SCHEME_MISMATCH` if query normalization or scope diverges from persisted tokens.
+
+### Open-Ended Range & Bucket Negation Behavior
+- **Sound-or-Throw Open-Ended Ranges (`ERR_BUCKET_RANGE_UNBOUNDED`)**:
+  - `tier` configs have finite bucket universes and always resolve without `knownBuckets`.
+  - `stepped` and `date` configs resolve open-ended queries (`>`, `>=`, `<`, `<=`) against `knownBuckets` when provided, or require explicit domain bounds (`max`/`ceiling` for `>`/`>=`, `min`/`floor` for `<`/`<=` on `stepped`; `maxDate`/`minDate` on `date`). Unbounded open-ended queries throw `ERR_BUCKET_RANGE_UNBOUNDED` instead of silently truncating.
+- **Bucket-Only `!=` and `nin` (Scalar & Array)**:
+  - Because coarse buckets contain multiple plaintext values, `!=` and `nin` cannot exclude buckets safely. When `knownBuckets`, `tier`, or fully bounded (`min`+`max` / `minDate`+`maxDate`) config is present, `rewriteEncryptedFilters` emits `IN <all buckets>`; when unbounded without `knownBuckets`, it emits a no-op tautology (`{ operator: 'and', field: [], active: true }`) so it never produces `IN []`.
+
 ### Safety Guards
+- **Keyring Integrity Guard (`ERR_BIDX_KEYRING_INVALID`)**: Validates `blindIndexFields` and `trigramFields` keyrings (`activeKid` presence, single `'active'` key, and valid HMAC `CryptoKey` objects on every `'active'` and `'search-only'` entry) — missing keys never degrade into empty `contains []` queries.
 - **Unsupported Operators Guard (`ERR_BIDX_UNSUPPORTED_OPERATOR`)**: Attempting range operations on a blind index column without shadow bucketing throws `ERR_BIDX_UNSUPPORTED_OPERATOR` to prevent unencrypted plaintext leakage.
+- **Unbounded Range Guard (`ERR_BUCKET_RANGE_UNBOUNDED`)**: Open-ended range queries on `stepped` or `date` buckets without `knownBuckets` and without required domain bounds throw `ERR_BUCKET_RANGE_UNBOUNDED`.
+- **Sensitive-Field & Per-Class Width Guards (`ERR_RANGE_BUCKET_SENSITIVE_FIELD`, `ERR_BUCKET_STEP_TOO_NARROW`)**: Sensitive fields (`salary`, `age`, `birthDate`, `dob`, `ssn`, `creditScore`, etc.) are rejected by default unless `allowSensitiveBucket: true` is passed, and per-class minimum floors (`RANGE_BUCKET_POLICY`) are enforced.
 - **Short Query Guard (`ERR_TRIGRAM_QUERY_TOO_SHORT`)**: Substring queries with fewer than 3 characters throw `ERR_TRIGRAM_QUERY_TOO_SHORT` to enforce vocabulary integrity.
 - **Candidate Token Cap (`maxCandidateTokens`)**: Protects against query explosion by limiting generated tokens (default: 500).
 - **Edge / Serverless `kdfIterations` Limit**: `CKeyManager.deriveBlindIndexHmacKey` and `CSearchIndex` default to `310,000` PBKDF2 iterations for browser E2EE. Edge runtimes such as **Cloudflare Workers** cap WebCrypto PBKDF2 at `100,000` iterations (`NotSupportedError`); pass `{ kdfIterations: 100_000 }` (matching between client and server if deriving from the same passphrase) or supply a pre-imported HMAC `CryptoKey`.
@@ -156,10 +212,14 @@ const rewritten = await rewriteEncryptedFilters(filters, {
 ```sql
 CREATE TABLE users (
     id SERIAL PRIMARY KEY,
-    email_encrypted   JSONB NOT NULL,
-    email_bidx        CHAR(64) NOT NULL,
-    email_trigrams    TEXT[] NOT NULL,
-    status            VARCHAR(50) DEFAULT 'Active'
+    email_encrypted      JSONB NOT NULL,
+    email_bidx           VARCHAR(96) NOT NULL, -- CHAR(64) for unversioned, VARCHAR(96) for tagged e.g. 'v2:<64-hex>'
+    email_bidx_version   VARCHAR(32),          -- optional token version ('v2')
+    email_bidx_scheme    VARCHAR(128),         -- optional scheme id from computeBlindIndexSchemeId()
+    email_trigrams       TEXT[] NOT NULL,
+    email_trigrams_version VARCHAR(32),
+    email_trigrams_scheme  VARCHAR(128),
+    status               VARCHAR(50) DEFAULT 'Active'
 );
 
 -- Fast B-Tree index for exact lookups:
@@ -171,25 +231,69 @@ CREATE INDEX idx_users_email_trigrams ON users USING GIN (email_trigrams);
 
 Exact match query:
 ```sql
-SELECT id, email_encrypted FROM users WHERE email_bidx = ANY($1::char(64)[]);
+SELECT id, email_encrypted FROM users WHERE email_bidx = ANY($1::text[]);
 ```
 
 Substring query:
 ```sql
+-- Single active key & version:
 SELECT id, email_encrypted FROM users WHERE email_trigrams @> $1::text[];
+
+-- Multi-era keyring / multi-version (matches the rewritten OR AST across active + search-only kids & previousVersions):
+SELECT id, email_encrypted FROM users
+WHERE email_trigrams @> $1::text[]
+   OR email_trigrams @> $2::text[];
 ```
+
+### 5.1 Migration Path: Unframed (Pre-DEBT-036), Unscoped & Unversioned Tokens (Lazy Re-Index)
+
+When upgrading existing datasets that contain **pre-DEBT-036 unframed tokens**, **legacy unscoped tokens**, or **unversioned tokens** (or after changing `locale`, `asciiFold`, or `normalizerId`):
+
+1. **Zero-Downtime Query Compatibility During Rollout**:
+   - **Unscoped tokens**: Set `allowLegacyUnscopedTokens: true` on `CSearchIndex` and/or `IEncryptedFilterRewriteOptions` during migration (keep `false` by default in steady state).
+   - **Unversioned / prior-version tokens**: Set `version: 'v2', versionTag: true, previousVersions: ['v1', 'unversioned']` on `rewriteEncryptedFilters` so queries match both migrated (`v2:<hex>`) and legacy (`v1:<hex>` / `<hex>`) rows.
+   - **Pre-DEBT-036 unframed tokens**: Unframed tokens are not query-compatible with length-prefixed (`lp1`) HMAC tokens; re-index them from the AES-GCM ciphertext via `reencryptDataset` (or lazily via `reencryptBatch` on read/login).
+2. **Background or Lazy Re-Index via `reencryptDataset` (No AES Churn Required)**:
+   `reencryptDataset` / `reencryptBatch` automatically detects stale `_version`, missing `versionTag:` prefixes, or drifted `_scheme` values even when `envelope.kid === targetKid` (recomputing only the blind-index columns without re-encrypting AES envelopes):
+
+```ts
+import { reencryptDataset } from '@katlux/providers'
+
+await reencryptDataset({
+  targetKid: 'aes-v2',
+  keyring: { 'aes-v1': aesKeyV1, 'aes-v2': aesKeyV2 },
+  encryptedFields: ['email', 'name'],
+  trigramFields: ['name'],
+  locale: 'tr',
+  // Select only rows with missing/old token versions (or omit to auto-detect any version/scheme drift):
+  staleTokenVersions: ['unversioned', 'v1'],
+  blindIndex: {
+    fields: ['email'],
+    keyring: blindIndexKeyring,
+    version: 'v2',
+    versionTag: true,
+    persistScheme: true // writes `${col}_scheme` using computeBlindIndexSchemeId()
+  },
+  // Opt out of field+type domain separation ONLY if targeting a legacy unscoped schema:
+  // legacyUnscopedTokens: true,
+  fetchBatch: (cursor, limit) => db.fetchStaleUsers(cursor, limit),
+  updateRow: (id, patch, expectedVersion) => db.updateUserCas(id, patch, expectedVersion)
+})
+```
+
+For **lazy on-read migration**, pass `[row]` to `reencryptBatch([row], { ...sameOptions })` when `isFieldBlindIndexStale(row, 'email', opts)` is true (or `row.email_bidx_version !== 'v2'`), persist `result.rows[0].patch`, and then remove `allowLegacyUnscopedTokens` / `previousVersions` once backfill completes.
 
 ---
 
-## 6. Deterministic Shadow-Bucket Range Index Recipes & Security Disclaimer (`TASK-031` / `DEBT-042`)
+## 6. Deterministic Shadow-Bucket Range Index Recipes & Security Disclaimer (`TASK-031` / `DEBT-042` / `BUG-093`)
 
 > [!CAUTION]
-> **Security Disclaimer & Sensitive Field ("Do Not Use") Guidance**:
+> **Security Disclaimer & Sensitive Field Policy (`ERR_RANGE_BUCKET_SENSITIVE_FIELD`)**:
 > `rangeBuckets` implements a **Deterministic Shadow-Bucket Range Index**, NOT a zero-leakage or IND-CPA scheme. Observers with access to persistence columns or queries can infer **value frequency distributions**, **bucket ordering relations**, and **empirical distribution profiles** across records.
-> - **Minimum Bucket Width Guard**: `rangeBucketing.ts` enforces `DEFAULT_MIN_BUCKET_STEP = 100` (throwing `ERR_BUCKET_STEP_TOO_NARROW` on micro-buckets such as `step: 1` or `step: 10` unless overridden via `minStep` / `minBucketWidth` or explicit `allowNarrowStep: true`).
-> - **DO NOT USE** narrow steps or fine date granularities (`'week'`, `'day'`) on high-sensitivity personal attributes (`salary`, `age`, `birthDate`, `creditScore`). For sensitive PII, keep fields unindexed with `AES-256-GCM` or use broad tiers (e.g., `$25,000+` salary bands or `'year'` birth-date granularity) where compliance permits.
+> - **Default Sensitive-Field Prohibition**: Fields in `SENSITIVE_RANGE_BUCKET_FIELDS` (`salary`, `income`, `compensation`, `netWorth`, `creditScore`, `ssn`, `age`, `birthDate`, `dateOfBirth`, `dob`) throw `ERR_RANGE_BUCKET_SENSITIVE_FIELD` by default unless `allowSensitiveBucket: true` is explicitly configured.
+> - **Per-Class Minimum Width Floors (`RANGE_BUCKET_POLICY` / `ERR_BUCKET_STEP_TOO_NARROW`)**: Even with `allowSensitiveBucket: true`, per-class floors are enforced (`10,000` for financial, `1,000,000` for `ssn`, `100` for `creditScore`, `10` for `age`, `'year'`/`'quarter'` for sensitive dates; `DEFAULT_MIN_BUCKET_STEP = 100` for non-sensitive fields) unless `allowNarrowStep: true` / `allowNarrowGranularity: true` is also opted into.
 
-To support coarse range filtering (`<`, `<=`, `>`, `>=`, `between`) on encrypted numeric or date columns under these constraints, configure `rangeBuckets` with broad bands:
+To support coarse range filtering (`<`, `<=`, `>`, `>=`, `between`) on encrypted numeric or date columns under these constraints, configure `rangeBuckets` on non-sensitive fields with explicit bounds (or `knownBuckets`):
 
 ```ts
 import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
@@ -200,28 +304,38 @@ const provider = new CFlatClientDataProvider({
   encryption: {
     enabled: true,
     key: 'master-encryption-secret',
-    fields: ['salary', 'birthDate'],
+    fields: ['orderTotal', 'createdAt'],
     rangeBuckets: {
-      // Broad $25k+ tier bands for sensitive compensation data
-      salary: { type: 'tier', thresholds: [0, 25000, 50000, 75000, 100000, 250000] },
-      birthDate: { type: 'date', granularity: 'year' }
+      // Broad tier bands for commercial order amounts
+      orderTotal: { type: 'tier', thresholds: [0, 25000, 50000, 75000, 100000, 250000] },
+      createdAt: { type: 'date', granularity: 'quarter', minDate: '2024-01-01', maxDate: '2027-12-31' }
     }
   }
 })
 
-// Query: salary >= 82000
+// Query: orderTotal >= 82000
 // Stage 1 (Coarse Matching): CSearchIndex resolves eligible tier keys ('75000-99999', '100000-249999', '>=250000')
 // Stage 2 (Fine-Grained Verification): Provider lazily decrypts the current page slice and eliminates false positives (e.g. 76k)
 provider.setFilter({
   operator: EDataFilterOperator.GreaterThanOrEqual,
-  field: { salary: 82000 },
+  field: { orderTotal: 82000 },
   active: true
 })
 ```
 
-### Supported Bucketing Strategies
-- **Date Granularities**: `'year'` (`2026`), `'quarter'` (`2026-Q1`), `'month'` (`2026-03`), `'week'` (`2026-W08`), `'day'` (`2026-03-15`). Avoid `'week'`/`'day'` on `birthDate` / `dob` (emits a configuration warning unless `allowNarrowGranularity: true`).
-- **Stepped Numeric**: `{ type: 'stepped', step: 25000, min?: 0, minStep?: number, allowNarrowStep?: boolean }` -> `'0-24999'`, `'25000-49999'`, `'75000-99999'`. Rejects widths below `DEFAULT_MIN_BUCKET_STEP` (`100`) with `ERR_BUCKET_STEP_TOO_NARROW`.
-- **Threshold / Tier Numeric (Recommended for sensitive fields)**: `{ type: 'tier', thresholds: [0, 25000, 50000, 100000, 250000] }` -> `'<0'`, `'0-24999'`, `'25000-49999'`, `'50000-99999'`, `'>=250000'`. Enforces minimum threshold gaps unless overridden.
+If compliance explicitly permits coarse bucketing on a sensitive field (e.g. broad `$25,000+` compensation tiers or `'year'` birth dates), opt in with `allowSensitiveBucket: true`:
+
+```ts
+rangeBuckets: {
+  salary: { type: 'tier', thresholds: [0, 25000, 50000, 100000, 250000], allowSensitiveBucket: true },
+  birthDate: { type: 'date', granularity: 'year', allowSensitiveBucket: true, minDate: '1920-01-01', maxDate: '2026-12-31' }
+}
+```
+
+### Supported Bucketing Strategies & Date Parsing Rules
+- **Date Granularities**: `'year'` (`2026`), `'quarter'` (`2026-Q1`), `'month'` (`2026-03`), `'week'` (`2026-W08`), `'day'` (`2026-03-15`). Sensitive date fields (`birthDate`, `dateOfBirth`, `dob`) require `allowSensitiveBucket: true` and reject `'month'`, `'week'`, and `'day'` with `ERR_BUCKET_STEP_TOO_NARROW` unless `allowNarrowGranularity: true` is also set. Open-ended `>`/`>=` requires `maxDate` (or `knownBuckets`) and `<`/`<=` requires `minDate` (or `knownBuckets`), throwing `ERR_BUCKET_RANGE_UNBOUNDED` otherwise.
+- **`parseDateValue` Timestamp Heuristic & UTC Anchoring**: Numeric timestamps with `|v| < 1e10` are treated as **Unix seconds** (covering ~1653..2286 in seconds, including negative pre-1970 seconds) and multiplied by `1000`; values with `|v| >= 1e10` are treated as **Unix milliseconds** (including negative pre-1973 ms timestamps such as `1960-01-01`: `-315619200000`). Timezone-naive ISO/SQL strings (`'2023-05-15'`, `'2023-05-15 00:30:00'`) are parsed deterministically as **UTC** so bucket keys do not shift across host timezones.
+- **Stepped Numeric**: `{ type: 'stepped', step: 25000, min?: 0, max?: 250000, minStep?: number, allowNarrowStep?: boolean, allowSensitiveBucket?: boolean }` -> `'0-24999'`, `'25000-49999'`, `'75000-99999'`. Rejects widths below `DEFAULT_MIN_BUCKET_STEP` (`100`) or per-class floor with `ERR_BUCKET_STEP_TOO_NARROW`. Open-ended `>`/`>=` requires `max`/`ceiling` (or `knownBuckets`) and `<`/`<=` requires `min`/`floor` (or `knownBuckets`), throwing `ERR_BUCKET_RANGE_UNBOUNDED` otherwise.
+- **Threshold / Tier Numeric (Recommended when coarse bands suffice)**: `{ type: 'tier', thresholds: [0, 25000, 50000, 100000, 250000] }` -> `'<0'`, `'0-24999'`, `'25000-49999'`, `'50000-99999'`, `'>=250000'`. Enforces minimum threshold gaps unless overridden and resolves open-ended ranges natively without `knownBuckets`.
 
 

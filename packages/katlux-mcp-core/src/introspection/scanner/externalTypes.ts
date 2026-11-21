@@ -81,17 +81,25 @@ export function parseTypeDeclarationFromDts(
 	filePath: string,
 	dtsContent: string
 ): IExternalTypeDeclaration | null {
+	if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(symbolName)) return null
 	const escapedSymbol = escapeRegExp(symbolName)
 	const symbolPattern = new RegExp(
-		`((?:\\/\\*\\*[\\s\\S]*?\\*\\/\\s*)?)(?:export\\s+)?(interface|type|class|enum)\\s+${escapedSymbol}(?![a-zA-Z0-9_$])([^{;]*)(?:\\{([\\s\\S]*?)\\})?`,
+		`(?:export\\s+)?(interface|type|class|enum)\\s+${escapedSymbol}(?![a-zA-Z0-9_$])([^{;]*)(?:\\{([\\s\\S]*?)\\})?`,
 		'm'
 	)
 	const match = symbolPattern.exec(dtsContent)
 	if (!match) return null
 
-	const jsdoc = match[1] || ''
-	const kind = match[2] as 'interface' | 'type' | 'class' | 'enum'
-	const body = match[4] || ''
+	let jsdoc = ''
+	const before = dtsContent.slice(0, match.index).trimEnd()
+	if (before.endsWith('*/')) {
+		const jsdocStart = before.lastIndexOf('/**')
+		if (jsdocStart !== -1 && before.indexOf('*/', jsdocStart + 3) === before.length - 2) {
+			jsdoc = before.slice(jsdocStart)
+		}
+	}
+	const kind = match[1] as 'interface' | 'type' | 'class' | 'enum'
+	const body = match[3] || ''
 
 	let symbolDeprecated: string | boolean | undefined
 	const deprecationMatch = jsdoc.match(/@deprecated(?:\s+([^\r\n*]+))?/)
@@ -103,7 +111,7 @@ export function parseTypeDeclarationFromDts(
 	const methods: IExternalMethod[] = []
 
 	if (body) {
-		const memberRegex = /(?:(\/\*\*[\s\S]*?\*\/)\s*)?([a-zA-Z0-9_$]+)(\??)\s*(?::\s*([^;,\n]+)|\(([^)]*)\)\s*:\s*([^;,\n]+))/g
+		const memberRegex = /(?:(\/\*\*(?:(?!\*\/)[\s\S])*\*\/)\s*)?([a-zA-Z0-9_$]+)(\??)\s*(?::\s*([^;,\n]+)|\(([^)]*)\)\s*:\s*([^;,\n]+))/g
 		let m: RegExpExecArray | null
 		while ((m = memberRegex.exec(body)) !== null) {
 			const memberJsDoc = m[1] || ''

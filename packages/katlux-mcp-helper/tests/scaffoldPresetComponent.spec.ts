@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, readFileSync
 import { join } from 'path'
 import { tmpdir } from 'os'
 import { parse as parseSfc, compileScript, compileTemplate } from '@vue/compiler-sfc'
-import { handleBatch as handleCoreBatch } from '@katlux/mcp-core'
+import { handleBatch as handleCoreBatch, setTestServerRoot } from '@katlux/mcp-core'
 import { handleScaffoldPresetComponent } from '../src/tools/scaffoldPresetComponent.js'
 import { dispatchHelperTool } from '../src/index.js'
 
@@ -18,9 +18,11 @@ describe('katlux_scaffold_preset_component Tool & CLI Engine', () => {
 
 	beforeEach(() => {
 		tempDir = mkdtempSync(join(tmpdir(), 'katlux-preset-test-'))
+		setTestServerRoot(tempDir)
 	})
 
 	afterEach(() => {
+		setTestServerRoot(process.cwd())
 		if (existsSync(tempDir)) {
 			rmSync(tempDir, { recursive: true, force: true })
 		}

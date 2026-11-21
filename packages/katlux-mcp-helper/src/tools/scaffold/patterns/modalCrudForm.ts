@@ -13,12 +13,10 @@ export function renderModalCrudForm(
 	if (format === 'html') {
 		return `<template>
   <div>
-    <KButton type="primary" icon="plus" @click="openModal">Create ${entity}</KButton>
+    <KButton type="primary" @click="openModal">Create ${entity}</KButton>
 
     <KModal
-      modalId="create-${entity.toLowerCase()}-modal"
-      :opened="isModalOpen"${closeProp}
-      :closeModal="closeModal"
+      v-model="isModalOpen"${closeProp}
     >
       <template #header>
         <h3 class="modal-title">New ${entity}</h3>
@@ -33,7 +31,6 @@ export function renderModalCrudForm(
               placeholder="Enter name"
               :validation="errors.name ? 'error' : null"
               :validationText="errors.name"
-              required
             />
             <KCombobox
               v-model="form.category"
@@ -125,12 +122,10 @@ async function submitForm(): Promise<void> {
 
 	return `<template lang="pug">
 div
-  KButton(type="primary" icon="plus" @click="openModal") Create ${entity}
+  KButton(type="primary" @click="openModal") Create ${entity}
 
   KModal(
-    modalId="create-${entity.toLowerCase()}-modal"
-    :opened="isModalOpen"${closePropPug}
-    :closeModal="closeModal"
+    v-model="isModalOpen"${closePropPug}
   )
     template(#header)
       h3.modal-title New ${entity}
@@ -144,7 +139,6 @@ div
             placeholder="Enter name"
             :validation="errors.name ? 'error' : null"
             :validationText="errors.name"
-            required
           )
           KCombobox(
             v-model="form.category"

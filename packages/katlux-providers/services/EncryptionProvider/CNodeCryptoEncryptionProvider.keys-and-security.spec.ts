@@ -84,7 +84,7 @@ describe('CNodeCryptoEncryptionProvider — Key Formats, Caching, Lifecycle & Se
 		const newEnc = standardProvider.encryptSync({ secret: 'new-node' })
 		expect(newEnc.kdf).toBe('PBKDF2')
 		expect(newEnc.salt).toBeDefined()
-		expect(newEnc.iter).toBe(310_000)
+		expect(newEnc.iter).toBe(600_000)
 		expect(standardProvider.decryptSync(newEnc)).toEqual({ secret: 'new-node' })
 	})
 
@@ -194,6 +194,7 @@ describe('CNodeCryptoEncryptionProvider — Key Formats, Caching, Lifecycle & Se
 		// Create a validly encrypted envelope whose decrypted plaintext is not valid JSON
 		const iv = Buffer.alloc(12, 0)
 		const cipher = (await import('node:crypto')).createCipheriv('aes-256-gcm', key, iv)
+		cipher.setAAD(Buffer.from('aad:|field:field'))
 		const encrypted = Buffer.concat([cipher.update('not-valid-json{', 'utf8'), cipher.final()])
 		const authTag = cipher.getAuthTag()
 		const badEnvelope = {

@@ -64,6 +64,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		this._currentPage = 1
 		this._invalidateRangeCache()
 		this._invalidateVerifiedStream()
+		this._invalidateUnpaginatedData()
 		await this.loadPageData(hardRefresh ? { disableCache: true, page: 1 } : { page: 1 })
 	}
 
@@ -72,6 +73,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 	}
 
 	async setAPIUrl(url: string) {
+		this._invalidateUnpaginatedData()
 		this.apiUrl = url
 		if (!this.contextKey) {
 			this.setContextKey(url)
@@ -97,7 +99,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 					pageNumber: currentPage,
 					pageSize: pageSize,
 				}
-				if (filter && filter.active) {
+				if (filter && filter.active !== false) {
 					// Encrypted fields must never leave the client in plaintext: rewrite them into
 					// blind-index / trigram / range-bucket tokens (fails closed if not possible).
 					queryParams.filter = await prepareOutboundFilter(filter, this.encryption)
@@ -136,6 +138,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 			body: { id: ids },
 			context: this.context
 		})
+		this._invalidateUnpaginatedData()
 
 		// Refresh data (refetch from server)
 		if (this.refreshOnMutation !== false) {
@@ -155,6 +158,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 			body: item,
 			context: this.context
 		})
+		this._invalidateUnpaginatedData()
 		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
 				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
@@ -170,6 +174,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 			body: item,
 			context: this.context
 		})
+		this._invalidateUnpaginatedData()
 		if (this.refreshOnMutation !== false) {
 			if (this.requestProvider.cacheProvider) {
 				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)

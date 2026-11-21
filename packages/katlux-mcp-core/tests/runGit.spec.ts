@@ -12,7 +12,8 @@ import {
 	validateGitRef,
 	validateGitRefOrRange,
 	classifyGitReturnedPath,
-	getGitRepoMetadata
+	getGitRepoMetadata,
+	setTestServerRoot
 } from '../src/index.js'
 
 function initGitRepo(dir: string): void {
@@ -47,9 +48,11 @@ describe('Phase 0 — Hardened Git Runner (runGit)', () => {
 	beforeEach(() => {
 		clearWorkspaceIndexCache()
 		repoDir = mkdtempSync(join(tmpdir(), 'katlux-rungit-'))
+		setTestServerRoot(repoDir)
 	})
 
 	afterEach(() => {
+		setTestServerRoot(process.cwd())
 		vi.restoreAllMocks()
 		clearWorkspaceIndexCache()
 		if (existsSync(repoDir)) {
@@ -290,6 +293,7 @@ describe('Phase 0 — Hardened Git Runner (runGit)', () => {
 			rmSync(wtDir, { recursive: true, force: true })
 			execFileSync('git', ['worktree', 'add', wtDir, '-b', 'wt-branch'], { cwd: repoDir, stdio: 'ignore' })
 			try {
+				setTestServerRoot(wtDir)
 				const wtSubApp = join(wtDir, 'apps/web')
 				const wtMeta = getGitRepoMetadata(wtSubApp)
 				expect(wtMeta.isRepo).toBe(true)

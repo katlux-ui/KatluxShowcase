@@ -242,3 +242,31 @@ describe('BUG-073: Timezone-Safe Date Parsing in KCalendar & KCalendarMonth', ()
 		}
 	})
 })
+
+describe('BUG-108: KCalendar Range Mode Premature Emit Guard', () => {
+	it('does not emit update:modelValue or update:selectedDay with [date, null] on first click, and emits [start, end] on second click', () => {
+		const emit = vi.fn()
+		const cal = useKCalendarLogic(
+			{
+				range: true,
+				view: 'month',
+				viewCount: 1,
+			} as any,
+			emit as any
+		)
+
+		const d1 = new Date(2026, 2, 10)
+		const d2 = new Date(2026, 2, 15)
+
+		cal.dayClicked(d1)
+		expect(cal.monthSelectedDay.value).toEqual([d1, null])
+		expect(emit).not.toHaveBeenCalledWith('update:modelValue', expect.anything())
+		expect(emit).not.toHaveBeenCalledWith('update:selectedDay', expect.anything())
+		expect(emit).toHaveBeenCalledWith('dayClicked', d1, expect.anything())
+
+		cal.dayClicked(d2)
+		expect(cal.monthSelectedDay.value).toEqual([d1, d2])
+		expect(emit).toHaveBeenCalledWith('update:modelValue', [d1, d2])
+		expect(emit).toHaveBeenCalledWith('update:selectedDay', [d1, d2])
+	})
+})

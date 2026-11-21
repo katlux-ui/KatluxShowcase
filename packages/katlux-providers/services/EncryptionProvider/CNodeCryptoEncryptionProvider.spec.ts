@@ -172,7 +172,7 @@ describe('CNodeCryptoEncryptionProvider — Core & Interoperability', () => {
 			}
 		}
 
-		const decrypted = provider.decryptSync(record, { fields: ['secretField'], allowInsecureKdf: true })
+		const decrypted = provider.decryptSync(record, { fields: ['secretField'], allowInsecureKdf: true, allowUnboundAadFallback: true })
 		expect(decrypted.id).toBe(42)
 		expect(decrypted.secretField).toBe('secret-field-value')
 	})

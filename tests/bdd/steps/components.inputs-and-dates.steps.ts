@@ -210,7 +210,8 @@ Then('the clear icon disappears', async ({ page }) => {
 When('the user enters {int} lines of description into KTextarea', async ({ page }, arg: number) => {
 	const textarea = page.locator('textarea.KTextarea:visible').first()
 	await expect(textarea).toBeVisible({ timeout: 5000 })
-	await textarea.fill('Line 1\nLine 2\nLine 3\nLine 4')
+	const lines = Array.from({ length: arg }, (_, i) => `Line ${i + 1}`).join('\n')
+	await textarea.fill(lines)
 })
 
 // From: docs/features/components/form-inputs.feature:25:5

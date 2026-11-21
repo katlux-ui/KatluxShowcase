@@ -12,7 +12,8 @@ const NON_SECRET_KEYS = new Set([
 	'uniquekey',
 	'rowkey',
 	'cachekey',
-	'storagekey'
+	'storagekey',
+	'apiurl'
 ])
 
 const SENSITIVE_KEY_EXACT = new Set([
@@ -111,7 +112,10 @@ export function identifiersOnly(sql: string): string {
 }
 
 const DB_URI_CREDENTIAL_REGEX =
-	/((?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|cockroachdb|mssql|sqlserver):\/\/[^:@\s'"`/?#]*:)([^@\s'"`/?#]+)(@[^\s'"`]+)/gi
+	/([a-z][a-z0-9+.-]*:\/\/[^:@\s'"`/?#]*:)([^@\s'"`/?#]+)(@[^\s'"`]+)/gi
+
+const URI_SECRET_QUERY_PARAM_REGEX =
+	/([?&](?:password|passwd|secret|token|auth_?token|access_?token|api_?key|client_?secret|key)=)([^&\s'"`#]+)/gi
 
 const BEARER_TOKEN_REGEX = /\b(Bearer)\s+[A-Za-z0-9\-._~+/]+=*/gi
 
@@ -166,7 +170,18 @@ export function redactCommentMessage(message: string): string {
 		return _match
 	})
 
-	cleaned = cleaned.replace(DB_URI_CREDENTIAL_REGEX, '$1<redacted>$3')
+	cleaned = cleaned.replace(DB_URI_CREDENTIAL_REGEX, (fullMatch, prefix: string, pass: string, suffix: string) => {
+		if (/^\$\{[^}]+\}$/.test(pass)) {
+			return fullMatch
+		}
+		return `${prefix}<redacted>${suffix}`
+	})
+	cleaned = cleaned.replace(URI_SECRET_QUERY_PARAM_REGEX, (fullMatch, prefix: string, val: string) => {
+		if (/^\$\{[^}]+\}$/.test(val) || val.includes('<redacted>')) {
+			return fullMatch
+		}
+		return `${prefix}<redacted>`
+	})
 	cleaned = cleaned.replace(BEARER_TOKEN_REGEX, '$1 <redacted>')
 	cleaned = cleaned.replace(KNOWN_SECRET_TOKEN_REGEX, '<redacted>')
 
@@ -198,16 +213,23 @@ export function redactSourceSecrets(source: string): string {
 		return `${prefix}<redacted>${suffix}`
 	})
 
+	safe = safe.replace(URI_SECRET_QUERY_PARAM_REGEX, (fullMatch, prefix: string, val: string) => {
+		if (/^\$\{[^}]+\}$/.test(val) || val.includes('<redacted>')) {
+			return fullMatch
+		}
+		return `${prefix}<redacted>`
+	})
+
 	safe = safe.replace(BEARER_TOKEN_REGEX, '$1 <redacted>')
 	safe = safe.replace(KNOWN_SECRET_TOKEN_REGEX, '<redacted>')
 
 	safe = safe.replace(
-		/(^|[^:@\w])(['"`]?)([a-zA-Z0-9_-]*(?:key|secret|password|passwd|passphrase|token|credential|authorization|auth_?header|dsn|connection_?string))\2(\s*[:=]\s*)(['"`])([^'"`]+)\5/gi,
+		/(^|[^:@\w])(['"`]?)([a-zA-Z0-9_-]*(?:key|secret|password|passwd|passphrase|token|credential|authorization|auth_?header|dsn|connection_?string|directurl|shadowdatabaseurl|url)|[a-zA-Z0-9_-]+_(?:url|uri))\2(\s*[:=]\s*)(['"`])([^'"`]+)\5/gi,
 		(fullMatch, lead: string, keyQuote: string, rawKey: string, sep: string, valQuote: string, value: string) => {
 			if (NON_SECRET_KEYS.has(rawKey.toLowerCase())) {
 				return fullMatch
 			}
-			if (value.includes('<redacted>') || /^\$\{[^}]+\}$/.test(value)) {
+			if (value.includes('<redacted>') || /^\$\{[^}]+\}$/.test(value) || /^env\s*\(/i.test(value)) {
 				return fullMatch
 			}
 			return `${lead}${keyQuote}${rawKey}${keyQuote}${sep}${valQuote}<redacted>${valQuote}`

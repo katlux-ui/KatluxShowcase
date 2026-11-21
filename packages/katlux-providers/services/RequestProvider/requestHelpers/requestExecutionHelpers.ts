@@ -135,9 +135,9 @@ export async function decryptResponsePayloadIfNeeded(
 	}
 
 	if (
-		result &&
-		typeof result === 'object' &&
-		(isPayloadEncrypted(cipherProvider, result) || (encOptions.fields && encOptions.fields.length > 0))
+		isPayloadEncrypted(cipherProvider, result) ||
+		(encOptions.fields && encOptions.fields.length > 0 && result && typeof result === 'object') ||
+		(encOptions.strict === true && !isEnvelope)
 	) {
 		result = await cipherProvider.decrypt(
 			result,

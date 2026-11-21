@@ -6,6 +6,7 @@ describe('KTextarea Component (Toolkit Unit Tests)', () => {
 	it('mounts with default props and renders textarea element', () => {
 		const wrapper = mount(KTextarea, {
 			props: {
+				modelValue: '',
 				label: 'Description',
 				placeholder: 'Enter details...',
 				rows: 6
@@ -37,6 +38,7 @@ describe('KTextarea Component (Toolkit Unit Tests)', () => {
 	it('forwards disabled and readonly attributes to textarea', () => {
 		const wrapper = mount(KTextarea, {
 			props: {
+				modelValue: '',
 				disabled: true,
 				readonly: true
 			}
@@ -50,6 +52,7 @@ describe('KTextarea Component (Toolkit Unit Tests)', () => {
 	it('renders validation state and text', () => {
 		const wrapper = mount(KTextarea, {
 			props: {
+				modelValue: '',
 				validation: 'warning',
 				validationText: 'Approaching character limit'
 			}

@@ -12,12 +12,14 @@ import {
 	clearWorkspaceIndexCache,
 	schedulePrewarm
 } from '../src/introspection/index.js'
+import { setTestServerRoot } from '../src/index.js'
 
 describe('Introspection Scanner & RAM Cache (TASK-057-1)', () => {
 	let tempProject: string
 
 	beforeEach(() => {
 		tempProject = mkdtempSync(join(tmpdir(), 'katlux-introspect-'))
+		setTestServerRoot(tempProject)
 		// Setup minimal inspectable Nuxt / Vue project structure
 		writeFileSync(join(tempProject, 'nuxt.config.ts'), 'export default {}')
 		writeFileSync(

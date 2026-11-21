@@ -53,13 +53,6 @@ export default defineNuxtModule<ModuleOptions>({
 			global: true
 		})
 
-		// Backward-compatible component aliases
-		addComponent({
-			name: 'MultiTabs',
-			filePath: resolve('./runtime/components/KMultiTabs/MultiTabs.global.vue'),
-			global: true
-		})
-
 		// 2. Auto-import composables
 		addImportsDir(resolve('./runtime/composables'))
 

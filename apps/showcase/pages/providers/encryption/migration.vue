@@ -173,7 +173,7 @@ async function initMockDataset() {
 
 	const rows: IMockRow[] = []
 	for (const item of initialData) {
-		const encrypted = await legacyProvider.encrypt(item.rawSalary, { kid: 'k2025' })
+		const encrypted = await legacyProvider.encrypt(item.rawSalary, { kid: 'k2025', aad: `salary:${item.id}` })
 		const envelopeStr = typeof encrypted === 'string' ? encrypted : JSON.stringify(encrypted)
 		rows.push({
 			id: item.id,
@@ -213,6 +213,7 @@ async function handleRunMigration() {
 			keyring,
 			targetKid: targetKid.value,
 			encryptedFields: ['salaryEnvelope'],
+			buildAad: (row) => `salary:${row.id}`,
 			batchSize: Number(batchSize.value) || 2,
 			fetchBatch: async (cursor: any, limit: number) => {
 				const startIdx = Number(cursor) || 0
@@ -229,7 +230,7 @@ async function handleRunMigration() {
 					found.currentKid = targetKid.value
 					try {
 						const parsed = typeof found.salaryEnvelope === 'string' ? JSON.parse(found.salaryEnvelope) : found.salaryEnvelope
-						found.decryptedSalary = String(await targetProvider.decrypt(parsed))
+						found.decryptedSalary = String(await targetProvider.decrypt(parsed, { aad: `salary:${found.id}` }))
 					} catch {}
 					return true
 				}

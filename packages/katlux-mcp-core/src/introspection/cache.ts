@@ -92,7 +92,12 @@ export async function getOrSyncWorkspaceIndex(
 				const check = isInspectableSourceFile(relPath)
 				if (!check.inspectable) return
 
-				const content = safeReadFile(canonicalRoot, relPath)
+				let content: string | null = null
+				try {
+					content = safeReadFile(canonicalRoot, relPath)
+				} catch {
+					return
+				}
 				if (content === null) return
 
 				const extracted = extractBasicFileFacts(
@@ -214,7 +219,12 @@ export async function getOrSyncWorkspaceIndex(
 			const check = isInspectableSourceFile(relPath)
 			if (!check.inspectable) return
 
-			const content = safeReadFile(canonicalRoot, relPath)
+			let content: string | null = null
+			try {
+				content = safeReadFile(canonicalRoot, relPath)
+			} catch {
+				return
+			}
 			if (content === null) return
 
 			const extracted = extractBasicFileFacts(

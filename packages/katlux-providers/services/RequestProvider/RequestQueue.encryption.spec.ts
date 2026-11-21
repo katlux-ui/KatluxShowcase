@@ -228,11 +228,21 @@ describe('C1: Request Queue × Encryption Integration Tests (TASK-025)', () => {
 		)
 		expect(legacyPayload.aad).toBeUndefined()
 
-		// Receiver decrypts passing request context: fallback allows successful decryption
+		// Receiver decrypts passing request context: rejects by default without allowUnboundAadFallback
+		await expect(
+			rawCipher.decrypt(legacyPayload, {
+				url: '/api/legacy-endpoint',
+				method: 'POST',
+				bindRequestContextAad: true
+			})
+		).rejects.toThrow()
+
+		// Explicit allowUnboundAadFallback: true permits legacy unbound envelopes in non-strict mode
 		const decrypted = await rawCipher.decrypt(legacyPayload, {
 			url: '/api/legacy-endpoint',
 			method: 'POST',
-			bindRequestContextAad: true
+			bindRequestContextAad: true,
+			allowUnboundAadFallback: true
 		})
 		expect(decrypted).toEqual({ legacyData: 'legacy-123' })
 	})
@@ -273,10 +283,19 @@ describe('C1: Request Queue × Encryption Integration Tests (TASK-025)', () => {
 		)
 		expect(unboundPayload.aad).toBeUndefined()
 
+		await expect(
+			nodeCipher.decrypt(unboundPayload, {
+				url: '/api/node-audit',
+				method: 'POST',
+				bindRequestContextAad: true
+			})
+		).rejects.toThrow()
+
 		const legacyDecrypted = await nodeCipher.decrypt(unboundPayload, {
 			url: '/api/node-audit',
 			method: 'POST',
-			bindRequestContextAad: true
+			bindRequestContextAad: true,
+			allowUnboundAadFallback: true
 		})
 		expect(legacyDecrypted).toEqual({ action: 'legacy-audit' })
 	})

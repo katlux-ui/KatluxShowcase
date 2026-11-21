@@ -6,5 +6,8 @@ declare module '@nuxt/schema' {
 			activePreset?: string | string[]
 			presetList?: Array<{ name: string; value: string | string[] }>
 		}
+		katluxProviders?: {
+			locale?: string
+		}
 	}
 }

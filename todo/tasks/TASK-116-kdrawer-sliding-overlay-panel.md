@@ -1,21 +1,15 @@
-# [TASK-009] KDrawer Sliding Overlay Panel Component
+# [TASK-116] KDrawer Sliding Overlay Panel Component
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/toolkit` (`components/KDrawer/**`)
-- **Related Files**:
-  - `packages/katlux-toolkit/components/KDrawer/KDrawer.global.vue`
-  - `packages/katlux-toolkit/components/KDrawer/KDrawer.default.vue`
-  - `packages/katlux-toolkit/components/KDrawer/KDrawer.types.ts`
-  - `apps/showcase/pages/components/drawer.vue`
-  - `.agents/skills/katlux-components/components/KDrawer.md`
-- **Blocks**: `[TASK-008] Preset Visual Playground & Live Token Export`
 - **Assignee**: Unassigned
 
 ---
 
-## 1. Description
+## 1. Objective
+
 Design and build a versatile slide-out drawer (off-canvas) component (`KDrawer`) that slides smoothly onto the screen from any edge (defaulting to the right). When open, a darkened backdrop overlay covers the viewport to focus user attention on the drawer panel.
 
 This component is a fundamental UI overlay primitive required for high-density tools, inspector panels, filters, side navigation, and the visual preset customizer ([TASK-008](TASK-008-preset-visual-playground.md)).
@@ -26,7 +20,13 @@ This component is a fundamental UI overlay primitive required for high-density t
 
 ---
 
-## 2. Architecture & Requirements
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Architecture & Requirements
 
 ### 2.1. Placements & Dimensions
 - **Placement**: Supports `'right'` (default), `'left'`, `'top'`, and `'bottom'`.
@@ -60,7 +60,15 @@ This component is a fundamental UI overlay primitive required for high-density t
 
 ---
 
-## 3. Acceptance Criteria
+## 4. Verification
+
+- Showcase page: `http://localhost:3000/components/drawer`
+- Unit tests: `packages/katlux-toolkit/tests/components/KDrawer/`
+
+---
+
+## 5. Acceptance Criteria
+
 - [ ] `KDrawer` component implemented with global wrapper (`.global.vue`) and `default` preset delegate (`.default.vue`).
 - [ ] Two-way `v-model` (boolean) visibility control.
 - [ ] Smooth slide-in and slide-out transitions matching placement (`right`, `left`, `top`, `bottom`).
@@ -70,9 +78,3 @@ This component is a fundamental UI overlay primitive required for high-density t
 - [ ] Design token variables defined and registered across presets.
 - [ ] Showcase documentation and interactive demo page at `/components/drawer`.
 - [ ] Unit tests covering mount, visibility toggle, placement classes, event emissions (`update:modelValue`, `open`, `close`), and backdrop clicks.
-
----
-
-## 4. Verification
-- Showcase page: `http://localhost:3000/components/drawer`
-- Unit tests: `packages/katlux-toolkit/tests/components/KDrawer/`

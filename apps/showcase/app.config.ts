@@ -8,4 +8,7 @@ export default defineAppConfig({
 		],
 		activePreset: 'default',
 	},
+	katluxProviders: {
+		locale: 'en-US',
+	},
 })

@@ -1,7 +1,7 @@
 import type { ADataProvider } from '@katlux/providers'
 import type { KProductItemData, KProductRowAction } from '../../types/product'
 import { computed, watch, type PropType } from 'vue'
-import { useDataProvider } from '#toolkit/composables/useDataProvider'
+import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 
 export interface KProductListProps {
 	dataProvider: ADataProvider
@@ -22,6 +22,7 @@ export interface KProductListProps {
 export type KProductListEmits = {
 	(e: 'update:currentPage', page: number): void
 	(e: 'update:pageSize', size: number): void
+	(e: 'page-change', page: number): void
 }
 
 export const KProductListDefaultProps = {
@@ -81,8 +82,22 @@ export const KProductListDefaultProps = {
 
 export function useKProductListLogic(props: KProductListProps, emit?: KProductListEmits) {
 	const isGrid = computed(() => props.layout !== 'list')
+	const columnsCount = computed(() => (isGrid.value ? Number(props.gridColumns) || 4 : 1))
+	const effectiveItemHeight = computed(() => {
+		if (typeof props.itemHeight === 'number' && props.itemHeight > 0) return props.itemHeight
+		return isGrid.value ? 350 : 140
+	})
+
 	const {
-		pageData,
+		pageRows,
+		displayRows,
+		datasetItems,
+		startIndex,
+		endIndex,
+		containerRef,
+		onScroll,
+		scrollToIndex,
+		containerCssVars,
 		loading,
 		initialLoad,
 		rowCount,
@@ -90,7 +105,15 @@ export function useKProductListLogic(props: KProductListProps, emit?: KProductLi
 		pageSize: dpPageSize,
 		setCurrentPage,
 		setPageSize
-	} = useDataProvider(() => props.dataProvider)
+	} = useVirtualDataset<KProductItemData>({
+		dataProvider: () => props.dataProvider,
+		virtualScroll: () => !!props.virtualScroll,
+		itemHeight: effectiveItemHeight,
+		viewportHeight: () => props.viewportHeight || 600,
+		columns: columnsCount,
+		buffer: () => props.buffer ?? 2,
+		pageSize: () => props.pageSize
+	})
 
 	// Watch external props and sync to provider
 	watch([() => props.currentPage, () => props.pageSize], ([page, size]) => {
@@ -118,6 +141,7 @@ export function useKProductListLogic(props: KProductListProps, emit?: KProductLi
 			if (lastEmittedPage === val) lastEmittedPage = undefined
 		})
 		emit?.('update:currentPage', val)
+		emit?.('page-change', val)
 	}
 
 	watch(dpCurrentPage, (val) => {
@@ -128,11 +152,19 @@ export function useKProductListLogic(props: KProductListProps, emit?: KProductLi
 		emit?.('update:pageSize', val)
 	})
 
-	const pageRows = computed<KProductItemData[]>(() => (pageData.value as KProductItemData[]) || [])
-
 	return {
 		isGrid,
+		columnsCount,
+		effectiveItemHeight,
 		pageRows,
+		displayRows,
+		datasetItems,
+		startIndex,
+		endIndex,
+		containerRef,
+		onScroll,
+		scrollToIndex,
+		containerCssVars,
 		loading,
 		initialLoad,
 		rowCount,

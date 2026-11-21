@@ -44,17 +44,67 @@ export function suggestNextVersion(currentVersion, targetChannel) {
 export function sortPackagesTopologically(plan) {
 	const priority = {
 		'@katlux/providers': 1,
-		'@katlux/toolkit': 2,
-		'@katlux/preset-modern': 10,
-		'@katlux/preset-dark': 11,
-		'@katlux/block-ecommerce': 20,
-		'@katlux/block-charts': 21,
-		'@katlux/mcp-core': 30,
-		'@katlux/mcp': 30,
-		'@katlux/mcp-helper': 31,
-		'@katlux/mcp-workflow': 32
+		'@katlux/mcp-core': 2,
+		'@katlux/mcp': 2,
+		'@katlux/mcp-helper': 3,
+		'@katlux/mcp-workflow': 4,
+		'@katlux/toolkit': 10,
+		'@katlux/preset-modern': 20,
+		'@katlux/preset-dark': 21,
+		'@katlux/block-ecommerce': 30,
+		'@katlux/block-charts': 31
 	}
-	return [...plan].sort((a, b) => (priority[a.name] || 99) - (priority[b.name] || 99))
+
+	const byName = new Map(plan.map(item => [item.name, item]))
+	const inDegree = new Map(plan.map(item => [item.name, 0]))
+	const dependents = new Map(plan.map(item => [item.name, new Set()]))
+
+	for (const item of plan) {
+		let pkgJson = item.pkgJson || null
+		if (!pkgJson && item.jsonPath && fs.existsSync(item.jsonPath)) {
+			try {
+				pkgJson = JSON.parse(fs.readFileSync(item.jsonPath, 'utf-8'))
+			} catch {
+				pkgJson = null
+			}
+		}
+		for (const upstream of plan) {
+			if (upstream.name !== item.name && isDependentOnPackage(item, upstream.name, pkgJson)) {
+				if (!dependents.get(upstream.name).has(item.name)) {
+					dependents.get(upstream.name).add(item.name)
+					inDegree.set(item.name, inDegree.get(item.name) + 1)
+				}
+			}
+		}
+	}
+
+	const ready = plan
+		.filter(item => inDegree.get(item.name) === 0)
+		.sort((a, b) => (priority[a.name] || 99) - (priority[b.name] || 99))
+	const sorted = []
+
+	while (ready.length > 0) {
+		const current = ready.shift()
+		sorted.push(current)
+		for (const depName of dependents.get(current.name)) {
+			const nextDegree = inDegree.get(depName) - 1
+			inDegree.set(depName, nextDegree)
+			if (nextDegree === 0) {
+				ready.push(byName.get(depName))
+				ready.sort((a, b) => (priority[a.name] || 99) - (priority[b.name] || 99))
+			}
+		}
+	}
+
+	if (sorted.length < plan.length) {
+		const seen = new Set(sorted.map(i => i.name))
+		const remaining = plan
+			.filter(i => !seen.has(i.name))
+			.sort((a, b) => (priority[a.name] || 99) - (priority[b.name] || 99))
+		sorted.push(...remaining)
+	}
+
+	return sorted
 }
 
 /** Takes an in-memory snapshot of each package's `package.json` content prior to mutation. */
@@ -136,15 +186,22 @@ export function formatSummaryTable(results, { title = 'Release Execution Summary
 /** Checks whether a package depends on a given upstream package name. */
 export function isDependentOnPackage(pkg, upstreamName, pkgJson = null) {
 	if (pkg.name === upstreamName) return false
-	if (pkgJson && (pkgJson.dependencies?.[upstreamName] || pkgJson.peerDependencies?.[upstreamName])) return true
+	if (
+		pkgJson &&
+		(pkgJson.dependencies?.[upstreamName] ||
+			pkgJson.peerDependencies?.[upstreamName] ||
+			pkgJson.optionalDependencies?.[upstreamName])
+	) {
+		return true
+	}
 	if (upstreamName === '@katlux/providers') {
 		return pkg.name === '@katlux/toolkit' || pkg.name.startsWith('@katlux/preset-') || pkg.name.startsWith('@katlux/block-')
 	}
 	if (upstreamName === '@katlux/toolkit') {
 		return pkg.name.startsWith('@katlux/preset-') || pkg.name.startsWith('@katlux/block-')
 	}
-	if (upstreamName === '@katlux/mcp-core') {
-		return pkg.name === '@katlux/mcp-helper' || pkg.name === '@katlux/mcp-workflow'
+	if (upstreamName === '@katlux/mcp-core' || upstreamName === '@katlux/mcp') {
+		return pkg.name === '@katlux/toolkit' || pkg.name === '@katlux/mcp-helper' || pkg.name === '@katlux/mcp-workflow'
 	}
 	return false
 }
@@ -168,9 +225,8 @@ export function findBlockedUpstream(pkg, unavailablePackages) {
 
 /** Applies planned versions and synced internal workspace dependency ranges to `package.json` files. */
 export function applyReleasePlanToPackageJsons(releasePlan, { isDryRun = false } = {}) {
-	const toolkitItem = releasePlan.find(p => p.name === '@katlux/toolkit')
-	const providersItem = releasePlan.find(p => p.name === '@katlux/providers')
-	const mcpCoreItem = releasePlan.find(p => p.name === '@katlux/mcp-core') || releasePlan.find(p => p.name === '@katlux/mcp')
+	const planByName = new Map(releasePlan.map(p => [p.name, p]))
+	const mcpCoreItem = planByName.get('@katlux/mcp-core') || planByName.get('@katlux/mcp')
 
 	for (const item of releasePlan) {
 		if (isDryRun) {
@@ -179,19 +235,14 @@ export function applyReleasePlanToPackageJsons(releasePlan, { isDryRun = false }
 		}
 		const pkgJson = JSON.parse(fs.readFileSync(item.jsonPath, 'utf-8'))
 		pkgJson.version = item.targetVersion
-		if (toolkitItem && item.name !== '@katlux/toolkit' && pkgJson.dependencies?.['@katlux/toolkit']) {
-			if (pkgJson.dependencies['@katlux/toolkit'] === '*' || pkgJson.dependencies['@katlux/toolkit'].startsWith('^')) {
-				pkgJson.dependencies['@katlux/toolkit'] = `^${toolkitItem.targetVersion}`
-			}
-		}
-		if (providersItem && item.name !== '@katlux/providers' && pkgJson.dependencies?.['@katlux/providers']) {
-			if (pkgJson.dependencies['@katlux/providers'] === '*' || pkgJson.dependencies['@katlux/providers'].startsWith('^')) {
-				pkgJson.dependencies['@katlux/providers'] = `^${providersItem.targetVersion}`
-			}
-		}
-		if (mcpCoreItem && item.name !== '@katlux/mcp-core' && pkgJson.dependencies?.['@katlux/mcp-core']) {
-			if (pkgJson.dependencies['@katlux/mcp-core'] === '*' || pkgJson.dependencies['@katlux/mcp-core'].startsWith('^')) {
-				pkgJson.dependencies['@katlux/mcp-core'] = `^${mcpCoreItem.targetVersion}`
+		for (const depField of ['dependencies', 'peerDependencies']) {
+			const deps = pkgJson[depField]
+			if (!deps || typeof deps !== 'object') continue
+			for (const [depName, range] of Object.entries(deps)) {
+				const upstreamItem = planByName.get(depName)
+				if (upstreamItem && depName !== item.name && typeof range === 'string' && (range === '*' || range.startsWith('^'))) {
+					deps[depName] = `^${upstreamItem.targetVersion}`
+				}
 			}
 		}
 		if (mcpCoreItem && item.name === '@katlux/toolkit') {
@@ -247,10 +298,12 @@ export function runPreflight({ execFn = execSync, skip = skipPreflight } = {}) {
 		console.log(`${c.yellow}⚠️ Skipping pre-flight checks (--skip-preflight).${c.reset}\n`)
 		return
 	}
-	console.log(`${c.bold}🔍 Running pre-flight checks (typecheck & test suite)...${c.reset}`)
+	console.log(`${c.bold}🔍 Running pre-flight checks (typecheck, lint & test suite)...${c.reset}`)
 	try {
 		console.log(`   Running monorepo typechecks (npm run typecheck:all)...`)
 		execFn('npm run typecheck:all', { stdio: 'inherit' })
+		console.log(`   Running monorepo lint (npm run lint)...`)
+		execFn('npm run lint', { stdio: 'inherit' })
 		console.log(`   Running vitest test suite (npm run test)...`)
 		execFn('npm run test', { stdio: 'inherit' })
 		console.log(`${c.green}✅ Pre-flight checks passed successfully!${c.reset}\n`)

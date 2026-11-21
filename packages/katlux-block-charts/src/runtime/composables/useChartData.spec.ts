@@ -137,5 +137,91 @@ describe('useChartData', () => {
 			await reload()
 			expect(mockServerProvider.fetchAll).toHaveBeenCalledTimes(2)
 		})
+
+		it('defaults fetchAll to true for server providers without requiring { fetchAll: true }', async () => {
+			const allDataset = [
+				{ id: 1, metric: 10 },
+				{ id: 2, metric: 20 },
+				{ id: 3, metric: 30 }
+			]
+			let listener: (() => void) | null = null
+
+			const mockServerProvider: any = {
+				pageData: [{ id: 1, metric: 10 }],
+				_allData: [],
+				pageSize: 1,
+				subscribe: (cb: () => void) => {
+					listener = cb
+					return () => { listener = null }
+				},
+				fetchAll: vi.fn().mockImplementation(async () => {
+					mockServerProvider._allData = allDataset
+					listener?.()
+					return allDataset
+				})
+			}
+
+			const { items } = useChartData(mockServerProvider)
+			expect(mockServerProvider.fetchAll).toHaveBeenCalledTimes(1)
+
+			await Promise.resolve()
+			expect(items.value).toEqual(allDataset)
+		})
+
+		it('does not call fetchAll() when explicitly opted out via { fetchAll: false }', async () => {
+			const pageDataset = [{ id: 1, metric: 10 }]
+			const mockServerProvider: any = {
+				pageData: pageDataset,
+				_allData: [],
+				pageSize: 1,
+				fetchAll: vi.fn().mockResolvedValue([]),
+				refresh: vi.fn().mockResolvedValue(undefined)
+			}
+
+			const { items, reload } = useChartData(mockServerProvider, { fetchAll: false })
+			expect(mockServerProvider.fetchAll).not.toHaveBeenCalled()
+			expect(items.value).toEqual(pageDataset)
+
+			await reload()
+			expect(mockServerProvider.fetchAll).not.toHaveBeenCalled()
+			expect(mockServerProvider.refresh).toHaveBeenCalledTimes(1)
+		})
+
+		it('automatically re-fetches via fetchAll() when filter or sortList changes without infinite loops', async () => {
+			let listener: (() => void) | null = null
+			const mockServerProvider: any = {
+				pageData: [{ id: 1, metric: 10 }],
+				_allData: [{ id: 1, metric: 10 }, { id: 2, metric: 20 }],
+				filter: {},
+				sortList: [],
+				subscribe: (cb: () => void) => {
+					listener = cb
+					return () => { listener = null }
+				},
+				fetchAll: vi.fn().mockImplementation(async () => {
+					listener?.()
+					return mockServerProvider._allData
+				})
+			}
+
+			useChartData(mockServerProvider)
+			expect(mockServerProvider.fetchAll).toHaveBeenCalledTimes(1)
+			await Promise.resolve()
+
+			// Unrelated notify() should not re-trigger fetchAll()
+			listener?.()
+			expect(mockServerProvider.fetchAll).toHaveBeenCalledTimes(1)
+
+			// Changing filter should trigger fetchAll()
+			mockServerProvider.filter = { status: 'active' }
+			listener?.()
+			expect(mockServerProvider.fetchAll).toHaveBeenCalledTimes(2)
+			await Promise.resolve()
+
+			// Changing sortList should trigger fetchAll()
+			mockServerProvider.sortList = [{ field: 'metric', direction: 'desc' }]
+			listener?.()
+			expect(mockServerProvider.fetchAll).toHaveBeenCalledTimes(3)
+		})
 	})
 })
