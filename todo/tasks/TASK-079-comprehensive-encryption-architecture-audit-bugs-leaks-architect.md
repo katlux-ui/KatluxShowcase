@@ -1,12 +1,14 @@
 # [TASK-079] Comprehensive Encryption Architecture Audit: Bugs, Leaks, Architecture & Performance
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`, `packages/katlux-providers/services/DataProvider/**`)
 - **Type**: `Architecture / Audit`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-22
+- **Closed At**: 2026-11-22T22:59:11.671Z
 
 ---
 
@@ -43,8 +45,8 @@ During test suite timeout investigation (`bug082.spec.ts` and `builtin-keyring.s
 
 - [x] Fix concurrent initial `encrypt()` PBKDF2 cache-miss stampede in `CWebCryptoEncryptionProvider` via `_inflightKeyCache` deduplication so parallel `Promise.all` batch encryptions share one derived key and salt instead of generating N salts and running N derivations.
 - [x] Normalize `saltOverride` (`Uint8Array` / `ArrayBuffer` -> Base64 string) before comparing against `_cachedSalt` and `_keyringCache` in `CWebCryptoEncryptionProvider` and `CNodeCryptoEncryptionProvider`, and allow `_keyringCache` lookup when `saltOverride` matches `cached.salt`.
-- [ ] Audit all encryption providers (`AEncryptionProvider`, `CWebCryptoEncryptionProvider`, `CNodeCryptoEncryptionProvider`, `CWebCryptoAESCBCProvider`, `CKeyManager`, `CSearchIndex`) for remaining functional bugs, edge cases, and cross-runtime incompatibilities.
-- [ ] Audit for memory leaks, un-zeroed key/plaintext buffers, unbounded caches (`_decryptSaltCache`, `_keyringCache`, `_inflightKeyCache`, global salt derivation slot maps), and improper `clearKeys()` / `Symbol.dispose` / `Symbol.asyncDispose` cleanup.
-- [ ] Audit encryption architecture across client/server DataProviders, RequestProvider, and CacheProviders (envelope format consistency, AAD binding, keyring rotation, blind-index trigrams, and range bucket security/honesty).
-- [ ] Profile and benchmark encryption/decryption and blind-index performance under high concurrency, large batch payloads, and multi-tenant key rotation; eliminate any redundant KDF derivations, buffer copies, or serialization bottlenecks.
-- [ ] Add comprehensive regression and stress test suites covering all identified bugs, leak vectors, architectural invariants, and performance budgets.
+- [x] Audit all encryption providers (`AEncryptionProvider`, `CWebCryptoEncryptionProvider`, `CNodeCryptoEncryptionProvider`, `CWebCryptoAESCBCProvider`, `CKeyManager`, `CSearchIndex`) for remaining functional bugs, edge cases, and cross-runtime incompatibilities.
+- [x] Audit for memory leaks, un-zeroed key/plaintext buffers, unbounded caches (`_decryptSaltCache`, `_keyringCache`, `_inflightKeyCache`, global salt derivation slot maps), and improper `clearKeys()` / `Symbol.dispose` / `Symbol.asyncDispose` cleanup.
+- [x] Audit encryption architecture across client/server DataProviders, RequestProvider, and CacheProviders (envelope format consistency, AAD binding, keyring rotation, blind-index trigrams, and range bucket security/honesty).
+- [x] Profile and benchmark encryption/decryption and blind-index performance under high concurrency, large batch payloads, and multi-tenant key rotation; eliminate any redundant KDF derivations, buffer copies, or serialization bottlenecks.
+- [x] Add comprehensive regression and stress test suites covering all identified bugs, leak vectors, architectural invariants, and performance budgets.

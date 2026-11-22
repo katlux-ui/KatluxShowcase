@@ -72,6 +72,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	private _cachedKeyId?: string
 	private _kdfOptions?: IKDFOptions
 	private _decryptSaltCache: Map<string, Promise<IDerivedCBCKeys>> = new Map()
+	private _inflightKeyCache: Map<string, Promise<IDerivedCBCKeys>> = new Map()
 
 	constructor(key?: TKeyProvider | IKeyPair | any, options?: ICWebCryptoAESCBCOptions) {
 		if (
@@ -115,6 +116,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		this._cachedHash = undefined
 		this._cachedKeyId = undefined
 		this._decryptSaltCache.clear()
+		this._inflightKeyCache.clear()
 	}
 
 	override clearKeys(): void {
@@ -127,6 +129,20 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		this._cachedHash = undefined
 		this._cachedKeyId = undefined
 		this._decryptSaltCache.clear()
+		this._inflightKeyCache.clear()
+	}
+
+	override setKeyring(keys: Record<string, TKeyProvider | IKeyPair>, activeKid?: string): void {
+		super.setKeyring(keys, activeKid)
+		this._cachedEncKey = undefined
+		this._cachedMacKey = undefined
+		this._cachedSalt = undefined
+		this._cachedKdf = undefined
+		this._cachedIter = undefined
+		this._cachedHash = undefined
+		this._cachedKeyId = undefined
+		this._decryptSaltCache.clear()
+		this._inflightKeyCache.clear()
 	}
 
 	override async warmupKey(options?: IEncryptionContext): Promise<void> {
@@ -340,8 +356,20 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 			)
 		}
 
-		const passphraseBytes: BufferSource = textEncoder.encode(rawKey as string)
 		const kdf = (kdfOverride || options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase() as 'none' | 'pbkdf2' | 'hkdf'
+		const canDedupeInflight = !saltOverride && !options?.kdfSalt && kdf === 'pbkdf2'
+		const targetIterForKey = iterationsOverride || options?.kdfIterations || this._kdfOptions?.iterations || ''
+		const targetHashForKey = options?.kdfHash || this._kdfOptions?.hash || 'SHA-512'
+		const inflightKey = canDedupeInflight ? `${currentKeyId}:pbkdf2:${targetIterForKey}:${targetHashForKey}` : ''
+		if (canDedupeInflight) {
+			const existingInflight = this._inflightKeyCache.get(inflightKey)
+			if (existingInflight) {
+				return await existingInflight
+			}
+		}
+
+		const derivePromise = (async (): Promise<IDerivedCBCKeys> => {
+		const passphraseBytes: BufferSource = textEncoder.encode(rawKey as string)
 
 		if (kdf === 'hkdf' && typeof rawKey === 'string') {
 			console.warn(
@@ -468,6 +496,17 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 			iter: iterNum,
 			keyId: currentKeyId
 		}
+		})()
+
+		if (canDedupeInflight) {
+			this._inflightKeyCache.set(inflightKey, derivePromise)
+			try {
+				return await derivePromise
+			} finally {
+				this._inflightKeyCache.delete(inflightKey)
+			}
+		}
+		return await derivePromise
 	}
 
 	static override isEncrypted(payload: any): boolean {
