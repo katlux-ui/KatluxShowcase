@@ -170,7 +170,9 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			}
 			this._filterDirty = true
 			this._sortDirty = true
-			await this.loadPageData()
+			if (!(this.pageSize > 0 && this.data.length >= this.pageSize)) {
+				await this.loadPageData()
+			}
 
 			emitBatchLoaded(this.onBatchLoaded, { pageNumber: pageNum, rows: nextChunk, totalLoaded: this.allData.length, rowCount: total })
 			this.loadedBatches.add(pageNum)
@@ -180,6 +182,10 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		}
 
 		if (batchGen === this._batchGeneration) {
+			if (this._filterDirty || this._sortDirty) {
+				await this.loadPageData()
+				if (batchGen !== this._batchGeneration) return
+			}
 			this.isBatchLoading = false
 			this.batchProgress = { loaded: this.allData.length, total, percent: 100 }
 			this.notify()

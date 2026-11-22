@@ -38,6 +38,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	private _filteredNodesCache: ITreeNode<TRow>[] | null = null
 	private _allVisibleRowsCache: (TRow & ITreeNode<TRow> & { __treeNode: ITreeNode<TRow> })[] | null = null
 	protected _decryptedNodeMap: Map<string | number, TRow> = new Map()
+	protected _knownIds: Set<string | number> = new Set()
 
 	override clearDecryptedCache(): void {
 		super.clearDecryptedCache()
@@ -64,7 +65,36 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	protected override _assignAllData(data: TRow[], preserveDecryptedCache: boolean = false): void {
 		super._assignAllData(data, preserveDecryptedCache)
 		if (!preserveDecryptedCache) this._decryptedNodeMap.clear()
+		this._knownIds.clear()
+		const idKey = this.idKey || 'id'
+		for (let i = 0; i < this.allData.length; i++) {
+			const id = (this.allData[i] as any)?.[idKey]
+			if (id !== undefined && id !== null) this._knownIds.add(id)
+		}
 		this.invalidateStaticCache()
+	}
+
+	/** Appends unique rows in-place using _knownIds without cloning allData. */
+	protected _appendUniqueTreeRows(rows: TRow[]): boolean {
+		if (!Array.isArray(rows) || rows.length === 0) return false
+		const idKey = this.idKey || 'id'
+		let appended = false
+		for (let i = 0; i < rows.length; i++) {
+			const row = rows[i]
+			const id = (row as any)?.[idKey]
+			if (id === undefined || id === null || !this._knownIds.has(id)) {
+				if (id !== undefined && id !== null) this._knownIds.add(id)
+				this.allData.push(row)
+				appended = true
+			}
+		}
+		if (appended) {
+			this.invalidateStaticCache()
+			this._filterDirty = true
+			this._sortDirty = true
+			this.expandedNodes = computeRetainedExpandedNodes(this._staticNodes, this.expandedNodes, this.expandedByDefault)
+		}
+		return appended
 	}
 
 	override get allData(): TRow[] {
@@ -230,11 +260,13 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			if (batchGen !== this._batchGeneration) return
 			const nextChunk = data.slice(i, i + batchSize)
 			const processedRes = await prepareIncomingEncryptedRows(this._getEncryptionHost(), nextChunk, { populateCache: true })
-			this._applyTreeData([...this.allData, ...processedRes.rows], true)
+			this._appendUniqueTreeRows(processedRes.rows)
 			if (this.isEncryptionEnabled && this.encryption?.decryptedCache) {
 				for (const [id, dec] of this._decryptedCache.entries()) this._decryptedNodeMap.set(id, dec)
 			}
-			await this.loadPageData()
+			if (!(this.pageSize > 0 && this.data.length >= this.pageSize)) {
+				await this.loadPageData()
+			}
 			emitBatchLoaded(this.onBatchLoaded, { pageNumber: pageNum, rows: nextChunk, totalLoaded: this.allData.length, rowCount: total })
 			this.loadedBatches.add(pageNum)
 			this.batchProgress = computeBatchProgress(this.allData.length, total)
@@ -243,6 +275,10 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		}
 
 		if (batchGen === this._batchGeneration) {
+			if (this._filterDirty || this._sortDirty) {
+				await this.loadPageData()
+				if (batchGen !== this._batchGeneration) return
+			}
 			this.isBatchLoading = false
 			this.batchProgress = { loaded: this.allData.length, total, percent: 100 }
 			this.notify()

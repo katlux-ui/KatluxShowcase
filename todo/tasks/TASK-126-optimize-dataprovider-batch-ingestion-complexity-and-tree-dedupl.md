@@ -1,12 +1,14 @@
 # [TASK-126] Optimize DataProvider Batch Ingestion Complexity and Tree Deduplication
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers
 - **Type**: `Performance / Bugfix`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-22T23:01:14.514Z
+- **Updated**: 2026-11-22
+- **Closed At**: 2026-11-22T23:12:01.854Z
 
 ---
 
@@ -27,7 +29,7 @@ Consolidated from TASK-080 / BUG-106:
 
 ## 3. Acceptance Criteria
 
-- [ ] Avoid redundant per-batch loadPageData() / full filter+sort passes during _setDataBatched and _setDataBatchedTree when the active page is already filled.
-- [ ] Update CAPITreeClientDataProvider.ingestAllBatches() to pass { skipPageLoad: true } to loadBatch(b) and only refresh the page when needed.
-- [ ] Maintain an incremental _knownIds set in tree client providers instead of rebuilding new Set(...) and cloning allData in mergeUniqueTreeRows on every batch.
-- [ ] Verify all existing DataProvider batching and tree tests pass with identical semantics.
+- [x] Avoid redundant per-batch loadPageData() / full filter+sort passes during _setDataBatched and _setDataBatchedTree when the active page is already filled.
+- [x] Update CAPITreeClientDataProvider.ingestAllBatches() to pass { skipPageLoad: true } to loadBatch(b) and only refresh the page when needed.
+- [x] Maintain an incremental _knownIds set in tree client providers instead of rebuilding new Set(...) and cloning allData in mergeUniqueTreeRows on every batch.
+- [x] Verify all existing DataProvider batching and tree tests pass with identical semantics.

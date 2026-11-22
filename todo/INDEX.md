@@ -36,7 +36,7 @@
 | `[TASK-123]` | `[ ] TODO` | `v0.4.0-alpha` | `apps/showcase` | Prerender Showcase Pages and Expand Nitro routeRules Coverage Without Breaking Encryption & Provider Demos | [TASK-123](tasks/TASK-123-prerender-showcase-pages-and-expand-nitro-routerules-coverage-wi.md) |
 | `[TASK-124]` | `[ ] TODO` | `v0.4.0-alpha` | `apps/showcase` | Eliminate Cloudflare Worker 10ms CPU Limit Errors in Encrypted Datatable Showcase Endpoint | [TASK-124](tasks/TASK-124-eliminate-cloudflare-worker-10ms-cpu-limit-errors-in-encrypted-d.md) |
 | `[TASK-125]` | `[ ] TODO` | `v0.4.0-alpha` | `apps/showcase` | Add Edge Cache routeRules for Read-Only Showcase DataProvider API Endpoints | [TASK-125](tasks/TASK-125-add-edge-cache-routerules-for-read-only-showcase-dataprovider-ap.md) |
-| `[TASK-126]` | `[ ] TODO` | `v0.4.0-alpha` | @katlux/providers | Optimize DataProvider Batch Ingestion Complexity and Tree Deduplication | [TASK-126](tasks/TASK-126-optimize-dataprovider-batch-ingestion-complexity-and-tree-dedupl.md) |
+| `[TASK-126]` | `[x] CLOSED` | `v0.4.0-alpha` | @katlux/providers | Optimize DataProvider Batch Ingestion Complexity and Tree Deduplication | [TASK-126](tasks/TASK-126-optimize-dataprovider-batch-ingestion-complexity-and-tree-dedupl.md) |
 | `[TASK-127]` | `[ ] TODO` | `v0.4.0-alpha` | @katlux/providers | Add Bounded LRU Cache/Batch Eviction and Non-Blocking onDemandFilterPolicy | [TASK-127](tasks/TASK-127-add-bounded-lru-cache-batch-eviction-and-non-blocking-ondemandfi.md) |
 | `[TASK-128]` | `[ ] TODO` | `v0.4.0-alpha` | @katlux/providers | Optimize Encrypted Sort and Pre-Encrypted Ingestion Decryption | [TASK-128](tasks/TASK-128-optimize-encrypted-sort-and-pre-encrypted-ingestion-decryption.md) |
 
