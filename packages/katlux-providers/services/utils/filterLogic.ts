@@ -426,6 +426,176 @@ export const normalizeFilter = (filter: any): IDataFilter | null => {
 	return null
 }
 
+export const compileFilter = (
+	filter: IDataFilter | any,
+	options?: INormalizeOptions
+): ((row: TDataRow) => boolean) => {
+	if (!filter || filter.active === false) return () => true
+
+	const norm = normalizeFilter(filter)
+	if (!norm || norm.active === false) return () => true
+
+	const compileNode = (node: IDataFilter): ((row: TDataRow) => boolean) => {
+		if (!node || node.active === false) return () => true
+
+		const op = node.operator
+		if ((op as any) === 'not') {
+			const childFn = compileNode(node.field as IDataFilter)
+			return (row: TDataRow) => !childFn(row)
+		}
+
+		if (
+			op === EDataFilterOperator.And ||
+			op === EDataFilterOperator.Or ||
+			op === EDataFilterOperator.Nand ||
+			op === EDataFilterOperator.Nor
+		) {
+			const subFilters = Array.isArray(node.field) ? node.field : []
+			const compiled = subFilters.map(compileNode)
+			const count = compiled.length
+
+			if (op === EDataFilterOperator.And) {
+				if (count === 0) return () => true
+				if (count === 1) return compiled[0]
+				if (count === 2) {
+					const f0 = compiled[0]
+					const f1 = compiled[1]
+					return (row: TDataRow) => f0(row) && f1(row)
+				}
+				return (row: TDataRow) => {
+					for (let i = 0; i < count; i++) {
+						if (!compiled[i](row)) return false
+					}
+					return true
+				}
+			}
+
+			if (op === EDataFilterOperator.Or) {
+				if (count === 0) return () => false
+				if (count === 1) return compiled[0]
+				if (count === 2) {
+					const f0 = compiled[0]
+					const f1 = compiled[1]
+					return (row: TDataRow) => f0(row) || f1(row)
+				}
+				return (row: TDataRow) => {
+					for (let i = 0; i < count; i++) {
+						if (compiled[i](row)) return true
+					}
+					return false
+				}
+			}
+
+			if (op === EDataFilterOperator.Nand) {
+				if (count === 0) return () => false
+				return (row: TDataRow) => {
+					for (let i = 0; i < count; i++) {
+						if (!compiled[i](row)) return true
+					}
+					return false
+				}
+			}
+
+			// Nor
+			if (count === 0) return () => true
+			return (row: TDataRow) => {
+				for (let i = 0; i < count; i++) {
+					if (compiled[i](row)) return false
+				}
+				return true
+			}
+		}
+
+		const field = node.field as Record<string, any>
+		if (!field || typeof field !== 'object') return () => true
+
+		const entries = Object.entries(field)
+		if (entries.length === 0) return () => true
+
+		const predicates: Array<(row: TDataRow) => boolean> = entries.map(([key, filterValue]) => {
+			if (op === EDataFilterOperator.Equal || op === EDataFilterOperator.NotEqual) {
+				const negate = op === EDataFilterOperator.NotEqual
+				if (typeof filterValue === 'string') {
+					const normFilter = normalizeFilterValue(filterValue, options)
+					return (row: TDataRow) => {
+						const rv = row
+							? (row[key] !== undefined ? row[key] : (row.data && typeof row.data === 'object' ? row.data[key] : undefined))
+							: undefined
+						const match = typeof rv === 'string'
+							? normalizeFilterValue(rv, options) === normFilter
+							: compareEqual(rv, filterValue, options)
+						return negate ? !match : match
+					}
+				}
+			} else if (op === EDataFilterOperator.Contains || op === EDataFilterOperator.NotContains) {
+				const negate = op === EDataFilterOperator.NotContains
+				if (filterValue === null || filterValue === undefined || filterValue === '') {
+					return () => !negate
+				}
+				if (typeof filterValue === 'string') {
+					const normFilter = normalizeFilterValue(filterValue, options)
+					return (row: TDataRow) => {
+						const rv = row
+							? (row[key] !== undefined ? row[key] : (row.data && typeof row.data === 'object' ? row.data[key] : undefined))
+							: undefined
+						if (rv === null || rv === undefined) return negate
+						if (typeof rv === 'string') {
+							const match = normalizeFilterValue(rv, options).includes(normFilter)
+							return negate ? !match : match
+						}
+						const match = compareContains(rv, filterValue, options)
+						return negate ? !match : match
+					}
+				}
+			} else if (op === EDataFilterOperator.In || op === EDataFilterOperator.NotIn) {
+				const negate = op === EDataFilterOperator.NotIn
+				if (Array.isArray(filterValue) || filterValue instanceof Set) {
+					const normStrings = new Set<string>()
+					const rawValues = new Set<any>()
+					for (const item of filterValue) {
+						if (typeof item === 'string') {
+							normStrings.add(normalizeFilterValue(item, options))
+						} else {
+							rawValues.add(item)
+						}
+					}
+					return (row: TDataRow) => {
+						const rv = row
+							? (row[key] !== undefined ? row[key] : (row.data && typeof row.data === 'object' ? row.data[key] : undefined))
+							: undefined
+						if (typeof rv === 'string') {
+							const match = normStrings.has(normalizeFilterValue(rv, options)) || (rawValues.size > 0 && compareIn(rv, filterValue, options))
+							return negate ? !match : match
+						}
+						if (rv !== null && typeof rv !== 'object' && rawValues.has(rv)) {
+							return !negate
+						}
+						const match = compareIn(rv, filterValue, options)
+						return negate ? !match : match
+					}
+				}
+			}
+
+			return (row: TDataRow) => {
+				const rv = row
+					? (row[key] !== undefined ? row[key] : (row.data && typeof row.data === 'object' ? row.data[key] : undefined))
+					: undefined
+				return applyOperator(op, rv, filterValue, options)
+			}
+		})
+
+		if (predicates.length === 1) return predicates[0]
+		return (row: TDataRow) => {
+			for (let i = 0; i < predicates.length; i++) {
+				if (!predicates[i](row)) return false
+			}
+			return true
+		}
+	}
+
+	return compileNode(norm)
+}
+
 export const evaluateFilter = (
 	filter: IDataFilter | any,
 	row: TDataRow,
@@ -496,9 +666,10 @@ export const filterTreeData = (
 	const expandedNodes = new Set<string | number>()
 	const visibleNodeIds = new Set<string | number>()
 
+	const evaluator = compileFilter(filter, normalizeOptions)
 	nodes.forEach(node => {
 		const evalRow = node.data ? { ...node.data, ...node } : node
-		if (evaluateFilter(filter, evalRow, normalizeOptions)) {
+		if (evaluator(evalRow)) {
 			matchingNodeIds.add(node[idKey])
 		}
 	})
@@ -585,7 +756,7 @@ export const filterData = (
 
 	const evaluator = options?.rowEvaluator
 		? options.rowEvaluator
-		: (item: any) => evaluateFilter(filter, item, options?.normalizeOptions)
+		: compileFilter(filter, options?.normalizeOptions)
 
 	for (let i = 0; i < len; i++) {
 		const item = data[i]

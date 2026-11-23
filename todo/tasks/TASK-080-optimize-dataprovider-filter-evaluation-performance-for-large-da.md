@@ -1,13 +1,14 @@
 # [TASK-080] Optimize DataProvider Filter Evaluation Performance for Large Datasets
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers (`packages/katlux-providers/services/utils/filterLogic.ts`)
 - **Type**: `Performance / Bugfix`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
-- **Updated**: 2026-11-22
+- **Updated**: 2026-11-23
+- **Closed At**: 2026-11-23T10:05:27.892Z
 
 ---
 
@@ -43,8 +44,8 @@
 
 ## 4. Acceptance Criteria
 
-- [ ] Pre-normalize constant `filterValue`s once per filter evaluation pass (instead of per row in `compareContains` / `compareEqual` / `compareIn`).
-- [ ] Compile `IDataFilter` trees into a specialized predicate function once before iterating over dataset rows (eliminating per-row `Object.keys` / `Object.values` / operator dispatch overhead).
-- [ ] Optimize `normalizeFilterValue` fast-path for ASCII strings when no locale/custom normalization is required.
-- [ ] Benchmark `large-dataset-perf.spec.ts` (1,000,000 records compound `OR` + `IN` filter) and verify significant speedup from the ~4,400ms baseline without timeout under parallel `npm run ai:test` load.
-- [ ] Ensure all existing `DataProvider` and `filterLogic` tests pass with identical semantics.
+- [x] Pre-normalize constant `filterValue`s once per filter evaluation pass (instead of per row in `compareContains` / `compareEqual` / `compareIn`).
+- [x] Compile `IDataFilter` trees into a specialized predicate function once before iterating over dataset rows (eliminating per-row `Object.keys` / `Object.values` / operator dispatch overhead).
+- [x] Optimize `normalizeFilterValue` fast-path for ASCII strings when no locale/custom normalization is required.
+- [x] Benchmark `large-dataset-perf.spec.ts` (1,000,000 records compound `OR` + `IN` filter) and verify significant speedup from the ~4,400ms baseline without timeout under parallel `npm run ai:test` load.
+- [x] Ensure all existing `DataProvider` and `filterLogic` tests pass with identical semantics.
