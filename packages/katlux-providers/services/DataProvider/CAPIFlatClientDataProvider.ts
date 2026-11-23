@@ -41,6 +41,10 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 	private _lastBatch1CallbackGen: number = -1
 	private _suppressOnDemandWarn: boolean = false
 
+	protected override _getApiUrl(): string | undefined {
+		return this.apiUrl || undefined
+	}
+
 	override setData(data: TRow[]): Promise<void> | void {
 		this._bumpRequestGeneration()
 		this._isStreamingBatches = false

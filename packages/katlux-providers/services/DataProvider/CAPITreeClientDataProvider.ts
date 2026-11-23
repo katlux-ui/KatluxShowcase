@@ -34,6 +34,10 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	private _lastDataReceivedPromise: Promise<void> | null = null
 	private _lastBatch1CallbackGen: number = -1
 
+	protected override _getApiUrl(): string | undefined {
+		return this.apiUrl || undefined
+	}
+
 	override setData(data: TRow[]): Promise<void> | void {
 		this._bumpRequestGeneration()
 		this._isAccumulating = false

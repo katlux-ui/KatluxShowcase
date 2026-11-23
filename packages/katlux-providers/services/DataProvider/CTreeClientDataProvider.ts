@@ -445,10 +445,13 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			this.loading = true
 			this.error = null
 			try {
-				if (this.encryption?.decryptedCache && this.sortList.length > 0 && this.sortList.some(s => this.isFieldEncrypted(s.field, this.allData))) {
-					const uncached = this._staticNodes.filter(n => !this._decryptedNodeMap.has(n.id) && !this.getDecryptedRow(n.data))
-					if (await this._decryptAndCacheTreeNodes(uncached)) {
-						this._sortedNodeIdsCache = null
+				if (this.encryption?.decryptedCache && this.sortList.length > 0) {
+					const rangeBuckets = (this.encryption as any)?.rangeBuckets || (this.encryption as any)?.shadowBuckets
+					if (this.sortList.some(s => this.isFieldEncrypted(s.field, this.allData) && !rangeBuckets?.[s.field])) {
+						const uncached = this._staticNodes.filter(n => !this._decryptedNodeMap.has(n.id) && !this.getDecryptedRow(n.data))
+						if (await this._decryptAndCacheTreeNodes(uncached)) {
+							this._sortedNodeIdsCache = null
+						}
 					}
 				}
 

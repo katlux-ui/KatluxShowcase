@@ -5,10 +5,12 @@
  */
 export class CLruMap<K, V> extends Map<K, V> {
 	readonly maxSize: number
+	private readonly _onEvict?: (key: K, value: V) => void
 
-	constructor(maxSize: number = 5000) {
+	constructor(maxSize: number = 5000, onEvict?: (key: K, value: V) => void) {
 		super()
 		this.maxSize = Math.max(1, Math.floor(maxSize))
+		this._onEvict = onEvict
 	}
 
 	override get(key: K): V | undefined {
@@ -25,9 +27,11 @@ export class CLruMap<K, V> extends Map<K, V> {
 		}
 		super.set(key, value)
 		while (super.size > this.maxSize) {
-			const oldestKey = super.keys().next().value
-			if (oldestKey === undefined) break
+			const first = super.entries().next().value as [K, V] | undefined
+			if (!first) break
+			const [oldestKey, oldestValue] = first
 			super.delete(oldestKey)
+			this._onEvict?.(oldestKey, oldestValue)
 		}
 		return this
 	}

@@ -12,8 +12,8 @@ export interface IProviderEncryptionHost<TRow> {
 	idKey: string
 	encryptRows(rows: TRow[]): Promise<TRow[]>
 	encryptRowsChunked(rows: TRow[], options?: ISetDataChunkedOptions): Promise<TRow[]>
-	indexPreEncryptedRows(rows: TRow[]): Promise<void>
-	populateDecryptedCache(rows: TRow[]): Promise<void>
+	indexPreEncryptedRows(rows: TRow[], options?: { chunkSize?: number; isStale?: () => boolean }): Promise<void>
+	populateDecryptedCache(rows: TRow[], options?: { chunkSize?: number; isStale?: () => boolean }): Promise<void>
 	cacheDecryptedRow(encryptedRow: any, decryptedRow: TRow): void
 	getDecryptedRow(rowOrId: any): TRow | undefined
 	decryptRows(rows: TRow[]): Promise<{ rows: TRow[]; decrypted: boolean }>
@@ -75,16 +75,8 @@ export async function prepareIncomingEncryptedRows<TRow>(
 	}
 	if (isPreEnc) {
 		if (host.searchIndex) {
-			await host.indexPreEncryptedRows(rows)
+			await host.indexPreEncryptedRows(rows, { isStale: options?.isStale })
 			if (options?.isStale?.()) return { rows, preEncrypted: true, stale: true }
-		}
-		if (options?.populateCache && host.encryption?.decryptedCache) {
-			await host.populateDecryptedCache(rows)
-			if (options?.decryptedNodeMap) {
-				for (const r of rows) {
-					recordDecryptedNodeMap(options.decryptedNodeMap, host.idKey, r, host.getDecryptedRow(r))
-				}
-			}
 		}
 		return { rows, preEncrypted: true, stale: Boolean(options?.isStale?.()) }
 	}

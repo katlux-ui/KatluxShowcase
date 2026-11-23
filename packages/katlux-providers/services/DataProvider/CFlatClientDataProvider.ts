@@ -521,7 +521,8 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			this.error = null
 			try {
 				if (this.encryption?.decryptedCache && this.sortList.length > 0) {
-					if (this.sortList.some(s => this.isFieldEncrypted(s.field, this.allData))) {
+					const rangeBuckets = (this.encryption as any)?.rangeBuckets || (this.encryption as any)?.shadowBuckets
+					if (this.sortList.some(s => this.isFieldEncrypted(s.field, this.allData) && !rangeBuckets?.[s.field])) {
 						const uncached = this.allData.filter(r => r !== undefined && r !== null && !this.getDecryptedRow(r))
 						if (uncached.length > 0) await this.populateDecryptedCache(uncached)
 					}
