@@ -15,6 +15,7 @@ import type {
 import type { ISetDataChunkedOptions } from './encryptionHelpers'
 import { prepareIncomingEncryptedRows, resolveEncryptedSortValue } from './dataProviderHelpers/encryptionBatchHelpers'
 import { computeBatchProgress, emitBatchLoaded } from './dataProviderHelpers/paginationBatchHelpers'
+import { CLruMap } from './dataProviderHelpers/CLruMap'
 import {
 	buildFilteredTreeHierarchy,
 	buildStaticTreeNodes,
@@ -37,7 +38,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	private _sortedNodeIdsCache: (string | number)[] | null = null
 	private _filteredNodesCache: ITreeNode<TRow>[] | null = null
 	private _allVisibleRowsCache: (TRow & ITreeNode<TRow> & { __treeNode: ITreeNode<TRow> })[] | null = null
-	protected _decryptedNodeMap: Map<string | number, TRow> = new Map()
+	protected _decryptedNodeMap: Map<string | number, TRow> = new CLruMap(5000)
 	protected _knownIds: Set<string | number> = new Set()
 
 	override clearDecryptedCache(): void {
@@ -264,7 +265,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			if (this.isEncryptionEnabled && this.encryption?.decryptedCache) {
 				for (const [id, dec] of this._decryptedCache.entries()) this._decryptedNodeMap.set(id, dec)
 			}
-			if (!(this.pageSize > 0 && this.data.length >= this.pageSize)) {
+			if (!(this.pageSize > 0 && (this.data?.length ?? 0) >= this.pageSize)) {
 				await this.loadPageData()
 			}
 			emitBatchLoaded(this.onBatchLoaded, { pageNumber: pageNum, rows: nextChunk, totalLoaded: this.allData.length, rowCount: total })

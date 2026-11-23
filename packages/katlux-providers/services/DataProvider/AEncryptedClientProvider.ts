@@ -12,11 +12,12 @@ import {
 import { CSearchIndex } from '../EncryptionProvider/CSearchIndex'
 import { areKeysIdentical } from '../EncryptionProvider/cryptoUtils'
 import { isEncryptedPayload, extractFilterFieldNames } from '../utils/filterLogic'
+import { CLruMap } from './dataProviderHelpers/CLruMap'
 
 export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataProvider<TRow> {
 	encryption?: IProviderEncryptionOptions
 	protected _searchIndex?: CSearchIndex
-	protected _decryptedCache: Map<string | number, TRow> = new Map()
+	protected _decryptedCache: Map<string | number, TRow> = new CLruMap(5000)
 	protected _decryptedRefCache: WeakMap<object, TRow> = new WeakMap()
 
 	constructor(options?: IDataProviderOptions) {

@@ -45,6 +45,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	batchSize: number | false = false
 	batchLoad: 'initially' | 'onDemand' = 'initially'
 	onDemandFilterPolicy: 'ingestAll' | 'warnOnly' = 'ingestAll'
+	maxCachedBatches?: number
 	onBatchLoaded?: (batch: IBatchLoadedEvent<TRow>) => void
 	loadedBatches: Set<number> = new Set<number>()
 	protected _rawSourceData?: TRow[]
@@ -79,7 +80,34 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		if (options?.batchSize !== undefined) this.batchSize = options.batchSize
 		if (options?.batchLoad) this.batchLoad = options.batchLoad
 		if (options?.onDemandFilterPolicy) this.onDemandFilterPolicy = options.onDemandFilterPolicy
+		if ((options as any)?.maxCachedBatches !== undefined) this.maxCachedBatches = (options as any).maxCachedBatches
 		if (options?.onBatchLoaded) this.onBatchLoaded = options.onBatchLoaded
+	}
+
+	/**
+	 * Evicts oldest loaded batches when maxCachedBatches is configured and exceeded,
+	 * clearing their slots in _allData so they can be re-fetched on demand.
+	 */
+	protected _evictOldestBatchesIfNeeded(activeBatch?: number): void {
+		if (this.maxCachedBatches === undefined || this.maxCachedBatches <= 0) return
+		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return
+		while (this.loadedBatches.size > this.maxCachedBatches) {
+			let evicted: number | undefined
+			for (const b of this.loadedBatches) {
+				if (b !== activeBatch) {
+					evicted = b
+					break
+				}
+			}
+			if (evicted === undefined) break
+			this.loadedBatches.delete(evicted)
+			const start = (evicted - 1) * this.batchSize
+			const end = Math.min(evicted * this.batchSize, this._allData.length)
+			for (let i = start; i < end; i++) {
+				this._allData[i] = undefined as any
+			}
+			this._isSparse = true
+		}
 	}
 
 	protected _assignAllData(data: TRow[], preserveDecryptedCache: boolean = false): void {
@@ -170,7 +198,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			}
 			this._filterDirty = true
 			this._sortDirty = true
-			if (!(this.pageSize > 0 && this.data.length >= this.pageSize)) {
+			if (!(this.pageSize > 0 && (this.data?.length ?? 0) >= this.pageSize)) {
 				await this.loadPageData()
 			}
 

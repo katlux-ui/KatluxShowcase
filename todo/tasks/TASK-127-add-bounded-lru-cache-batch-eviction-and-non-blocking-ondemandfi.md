@@ -1,12 +1,14 @@
 # [TASK-127] Add Bounded LRU Cache/Batch Eviction and Non-Blocking onDemandFilterPolicy
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: @katlux/providers
 - **Type**: `Performance / Bugfix`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-22T23:01:16.258Z
+- **Updated**: 2026-11-23
+- **Closed At**: 2026-11-23T09:24:49.817Z
 
 ---
 
@@ -27,7 +29,7 @@ Consolidated from TASK-080 / BUG-106:
 
 ## 3. Acceptance Criteria
 
-- [ ] Add bounded LRU eviction for _decryptedCache (AEncryptedClientProvider.ts) and _decryptedNodeMap (CTreeClientDataProvider.ts).
-- [ ] Add optional on-demand batch window eviction (maxCachedBatches) for loadedBatches / allData.
-- [ ] Update onDemandFilterPolicy: 'ingestAll' (paginationBatchHelpers.ts) to apply to loaded rows immediately while streaming remaining batches asynchronously in the background.
-- [ ] Verify all existing DataProvider caching, pagination, and on-demand filter/sort tests pass.
+- [x] Add bounded LRU eviction for _decryptedCache (AEncryptedClientProvider.ts) and _decryptedNodeMap (CTreeClientDataProvider.ts).
+- [x] Add optional on-demand batch window eviction (maxCachedBatches) for loadedBatches / allData.
+- [x] Update onDemandFilterPolicy: 'ingestAll' (paginationBatchHelpers.ts) to apply to loaded rows immediately while streaming remaining batches asynchronously in the background.
+- [x] Verify all existing DataProvider caching, pagination, and on-demand filter/sort tests pass.

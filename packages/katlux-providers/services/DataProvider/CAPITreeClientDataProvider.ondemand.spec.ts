@@ -190,6 +190,8 @@ describe('CAPITreeClientDataProvider On-Demand Batch Loading Suite (TASK-055)', 
 			operator: EDataFilterOperator.Equal
 		}, true)
 
+		await vi.waitFor(() => expect(provider.isFullyLoaded()).toBe(true))
+
 		// All remaining batches (2, 3, 4) should have been loaded
 		expect(requestedPages).toEqual([1, 2, 3, 4])
 		expect(provider.isFullyLoaded()).toBe(true)
