@@ -28,7 +28,6 @@
 | `[TASK-076]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `apps/showcase` | Add Interactive Playground Examples to `/home/getting-started` | [TASK-076](tasks/TASK-076-getting-started-interactive-playground-examples.md) |
 | `[TASK-078]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/mcp-core` | Static Pinia Store Analyzer & Reactive Variable-to-Component Flow Indexing in `@katlux/mcp-core` | [TASK-078](tasks/TASK-078-static-pinia-store-analyzer-reactive-variable-to-component-flow-.md) |
 | `[TASK-079]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/providers` | Comprehensive Encryption Architecture Audit: Bugs, Leaks, Architecture & Performance | [TASK-079](tasks/TASK-079-comprehensive-encryption-architecture-audit-bugs-leaks-architect.md) |
-| `[TASK-080]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/providers` | Optimize DataProvider Filter Evaluation Performance for Large Datasets | [TASK-080](tasks/TASK-080-optimize-dataprovider-filter-evaluation-performance-for-large-da.md) |
 | `[TASK-081]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` (`packages/katlux-providers/**`), `@katlux/mcp-core` (`packages/katlux-mcp-core/**`), `.agents/skills/katlux-providers/**`, `apps/showcase/**` | Client-Side DataProvider Pre-Sorted Indexes, Web Worker Sorting, and Cache Synchronization | [TASK-081](tasks/TASK-081-client-side-dataprovider-pre-sorted-indexes-web-worker-sorting-a.md) |
 | `[TASK-112]` | `[ ] TODO` | `v0.4.0-alpha` | tests/toolkit/**, presets/** | Create Preset Validation Tool for Built-in and 3rd-Party Custom Presets | [TASK-112](tasks/TASK-112-create-preset-validation-tool-for-built-in-and-3rd-party-custom.md) |
 | `[TASK-116]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KDrawer Sliding Overlay Panel Component | [TASK-116](tasks/TASK-116-kdrawer-sliding-overlay-panel.md) |
@@ -36,9 +35,6 @@
 | `[TASK-123]` | `[ ] TODO` | `v0.4.0-alpha` | `apps/showcase` | Prerender Showcase Pages and Expand Nitro routeRules Coverage Without Breaking Encryption & Provider Demos | [TASK-123](tasks/TASK-123-prerender-showcase-pages-and-expand-nitro-routerules-coverage-wi.md) |
 | `[TASK-124]` | `[ ] TODO` | `v0.4.0-alpha` | `apps/showcase` | Eliminate Cloudflare Worker 10ms CPU Limit Errors in Encrypted Datatable Showcase Endpoint | [TASK-124](tasks/TASK-124-eliminate-cloudflare-worker-10ms-cpu-limit-errors-in-encrypted-d.md) |
 | `[TASK-125]` | `[ ] TODO` | `v0.4.0-alpha` | `apps/showcase` | Add Edge Cache routeRules for Read-Only Showcase DataProvider API Endpoints | [TASK-125](tasks/TASK-125-add-edge-cache-routerules-for-read-only-showcase-dataprovider-ap.md) |
-| `[TASK-126]` | `[x] CLOSED` | `v0.4.0-alpha` | @katlux/providers | Optimize DataProvider Batch Ingestion Complexity and Tree Deduplication | [TASK-126](tasks/TASK-126-optimize-dataprovider-batch-ingestion-complexity-and-tree-dedupl.md) |
-| `[TASK-127]` | `[x] CLOSED` | `v0.4.0-alpha` | @katlux/providers | Add Bounded LRU Cache/Batch Eviction and Non-Blocking onDemandFilterPolicy | [TASK-127](tasks/TASK-127-add-bounded-lru-cache-batch-eviction-and-non-blocking-ondemandfi.md) |
-| `[TASK-128]` | `[x] CLOSED` | `v0.4.0-alpha` | @katlux/providers | Optimize Encrypted Sort and Pre-Encrypted Ingestion Decryption | [TASK-128](tasks/TASK-128-optimize-encrypted-sort-and-pre-encrypted-ingestion-decryption.md) |
 
 ---
 
