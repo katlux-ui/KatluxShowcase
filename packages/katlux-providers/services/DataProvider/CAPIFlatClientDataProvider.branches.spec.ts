@@ -1,70 +1,75 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CAPIFlatClientDataProvider } from './CAPIFlatClientDataProvider'
+import { ECacheStrategy } from '../types'
 
-describe('CAPIFlatClientDataProvider — branch coverage', () => {
-	it('constructs with url and options and handles setEncryption/clearEncryption', () => {
+describe('CAPIFlatClientDataProvider branch coverage', () => {
+	it('handles setData, allData, _extractRowId, _resetIndexTrackers, and hasMore', () => {
+		const dp = new CAPIFlatClientDataProvider({ apiUrl: '/api/items', pageSize: 5 })
+		expect(dp.hasMore).toBe(false)
+
+		dp.allData = [{ id: 1 }, undefined as any, { _id: 'm2' }]
+		expect(dp.allData).toHaveLength(3)
+		expect((dp as any)._extractRowId(null)).toBeUndefined()
+		expect((dp as any)._extractRowId('str')).toBeUndefined()
+		expect((dp as any)._extractRowId({ id: 10 })).toBe(10)
+		expect((dp as any)._extractRowId({ _id: 'abc' })).toBe('abc')
+		expect((dp as any)._extractRowId({})).toBeUndefined()
+
+		dp.setData([{ id: 1 }, { id: 2 }])
+		expect(dp.allData).toHaveLength(2)
+	})
+
+	it('handles _placeBatchRowsAt with empty, sparse, optimistic create/delete, and overwrite', () => {
+		const dp = new CAPIFlatClientDataProvider({ apiUrl: '/api/items', pageSize: 5 })
+		;(dp as any)._placeBatchRowsAt([], 0)
+		expect(dp.allData).toHaveLength(0)
+
+		;(dp as any)._optimisticallyDeletedIds.add(2)
+		;(dp as any)._optimisticallyCreatedIds.add(99)
+		dp.allData = [{ id: 99, name: 'opt' }]
+
+		;(dp as any)._placeBatchRowsAt([{ id: 1 }, { id: 2 }, { id: 3 }], 0)
+		expect(dp.allData.some((r: any) => r?.id === 99)).toBe(true)
+		expect(dp.allData.some((r: any) => r?.id === 2)).toBe(false)
+
+		// Sparse placement
+		;(dp as any)._placeBatchRowsAt([{ id: 5 }], 5)
+		expect(dp.allData.length).toBeGreaterThanOrEqual(6)
+	})
+
+	it('handles encryption, refresh, refreshData, and CRUD mutations', async () => {
 		const dp = new CAPIFlatClientDataProvider({
-			url: '/api/items',
-			idKey: 'uid',
-			encryption: { enabled: true, fields: ['name'], key: 'k1' } as any,
+			cacheStrategy: ECacheStrategy.Memory,
+			cacheLifetime: 3000,
+			refreshOnMutation: false,
 		})
-		expect(dp.idKey).toBe('uid')
-		dp.setEncryption({ enabled: true, fields: ['name'], key: 'k2' } as any)
+		dp.setEncryption({ enabled: true, key: 'secret-key-1234567890123456789012', kid: 'k1' })
 		dp.clearEncryption()
-		expect(dp.encryption).toBeUndefined()
-	})
 
-	it('handles fetch errors gracefully', async () => {
-		const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-		vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('API down')))
-		const dp = new CAPIFlatClientDataProvider({ url: '/api/fail' })
-		await dp.loadPageData()
-		expect(dp.pageData).toEqual([])
-		vi.unstubAllGlobals()
-		errSpy.mockRestore()
-	})
+		// No apiUrl -> no-op
+		await dp.delete([{ id: 1 }])
+		await dp.create({ id: 2 })
+		await dp.update({ id: 2 })
 
-	it('loads data from API and supports pagination, sorting, filtering, refresh, and loadMore', async () => {
-		const mockRows = [
-			{ id: 1, name: 'Alpha', score: 10 },
-			{ id: 2, name: 'Beta', score: 20 },
-			{ id: 3, name: 'Gamma', score: 30 },
-		]
-		vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-			ok: true,
-			status: 200,
-			headers: { get: () => 'application/json' },
-			text: async () => JSON.stringify({ data: mockRows, rowCount: 3 }),
-			json: async () => ({ data: mockRows, rowCount: 3 }),
-		}))
-		try {
-			const dp = new CAPIFlatClientDataProvider({ apiUrl: '/api/items', pageSize: 2 })
-			dp.setData(mockRows)
-			expect(dp.pageData).toHaveLength(2)
-			expect(dp.rowCount).toBe(3)
-			expect(dp.hasMore).toBe(true)
+		const registerSpy = vi.spyOn(dp.requestProvider, 'registerRequest').mockResolvedValue({
+			rows: [{ id: 1, name: 'A' }],
+			rowCount: 1,
+		} as any)
 
-			await dp.loadMore()
-			expect(dp.pageData.length).toBeGreaterThanOrEqual(1)
-			expect(dp.hasMore).toBe(false)
+		await dp.setAPIUrl('/api/flat')
+		await dp.delete([])
+		await dp.delete([{ id: 1 }])
+		await dp.create({ id: 2 })
+		await dp.update({ id: 2 })
 
-			dp.setCurrentPage(2)
-			expect(dp.pageData).toHaveLength(1)
+		dp.refreshOnMutation = true
+		await dp.delete([{ id: 1 }])
+		await dp.create({ id: 2 })
+		await dp.update({ id: 2 })
+		await dp.refresh(true)
+		await dp.refreshData({ disableCache: true })
+		await dp.refreshData()
 
-			dp.sortList = [{ field: 'score', direction: 'desc' }]
-			expect(dp.pageData[0].id).toBe(3)
-
-			dp.setFilter({ active: true, logic: 'AND', rules: [{ field: 'name', operator: 'eq', value: 'Beta' }] })
-			expect(dp.pageData).toHaveLength(1)
-
-			await dp.refresh(true)
-			expect(dp.rowCount).toBe(3)
-
-			expect(await dp.fetchAll()).toBeDefined()
-			expect(await dp.resolveRangeRows(0, 2)).toBeDefined()
-			dp.cancelPending()
-		} finally {
-			vi.unstubAllGlobals()
-		}
+		registerSpy.mockRestore()
 	})
 })

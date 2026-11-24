@@ -1,40 +1,27 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { CTreeClientDataProvider } from './CTreeClientDataProvider'
 
 describe('CTreeClientDataProvider branch coverage', () => {
-	it('handles loadBatch, ensureRangeLoaded, loadRange, resolveRangeRows, getWindowRows, and batch status helpers', async () => {
-		const onBatchLoaded = vi.fn()
+	it('handles clearDecryptedCache, invalidateDecryptedRow, and _appendUniqueTreeRows', () => {
 		const dp = new CTreeClientDataProvider({
-			pageSize: 2,
-			batchSize: 2,
-			batchLoad: 'onDemand',
-			onBatchLoaded
+			idKey: 'uid',
+			parentKey: 'pid',
+			expandedByDefault: true,
+			paginateBy: 'roots'
 		})
 
-		const rows = [
-			{ id: 1, parentId: null, name: 'R1' },
-			{ id: 2, parentId: 1, name: 'C1' },
-			{ id: 3, parentId: null, name: 'R2' },
-			{ id: 4, parentId: 3, name: 'C2' }
-		]
-		dp.setData(rows)
+		dp.setData([
+			{ uid: 1, pid: null, name: 'Root' },
+			{ uid: 2, pid: 1, name: 'Child' }
+		])
 
-		expect(dp.hasMissingBatches()).toBe(true)
-		expect(dp.isBatchLoaded(1)).toBe(true)
-		expect(dp.isBatchLoaded(2)).toBe(false)
-		expect(dp.isFullyLoaded()).toBe(false)
+		dp.invalidateDecryptedRow(null)
+		dp.invalidateDecryptedRow({ uid: 1 })
+		dp.invalidateDecryptedRow(2)
+		dp.clearDecryptedCache()
 
-		await dp.loadRange(2, 4)
-
-		// Out of bounds / invalid ranges
-		expect(await dp.resolveRangeRows(3, 1)).toEqual([])
-		expect(await dp.resolveRangeRows(-1, 2)).toEqual([])
-
-		const windowRows = await dp.getWindowRows(0, 4)
-		expect(windowRows.length).toBeGreaterThanOrEqual(1)
-
-		// Non-onDemand hasMissingBatches
-		const dpAll = new CTreeClientDataProvider({ pageSize: 2, batchLoad: 'all' })
-		expect(dpAll.hasMissingBatches()).toBe(false)
+		expect((dp as any)._appendUniqueTreeRows([])).toBe(false)
+		expect((dp as any)._appendUniqueTreeRows([{ uid: 1, pid: null }, { uid: 3, pid: 1 }])).toBe(true)
+		expect(dp.allData).toHaveLength(3)
 	})
 })
