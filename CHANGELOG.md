@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Release Readiness & Changelog Automation (`publish.mjs`)**: Added `validateChangelog()`, Conventional Commits parser (`parseConventionalCommit()`), and automated changelog section generation (`generateChangelogSection()` / `syncChangelog()`) with snapshot rollback safety prior to npm publication.
-- **Package Documentation & Licensing**: Standardized `README.md` (with version and license badges) and `LICENSE` (`Apache-2.0`) across all seven publishable monorepo packages, including `@katlux/preset-dark`, `@katlux/block-charts`, `@katlux/block-ecommerce`, and `@katlux/mcp`.
+- **Package Documentation & Licensing**: Standardized `README.md` (with version and license badges) and `LICENSE` (`Apache-2.0`) across all nine publishable monorepo packages, including `@katlux/preset-dark`, `@katlux/block-charts`, `@katlux/block-ecommerce`, `@katlux/mcp-core`, `@katlux/mcp-helper`, and `@katlux/mcp-workflow`.
 - **Single-Warn Deprecation Helper (`MultiTabs`)**: Consolidated `<MultiTabs>` component alias warnings onto `warnDeprecatedOnce()` so dev-mode deprecation notices log once per session.
 
 ---

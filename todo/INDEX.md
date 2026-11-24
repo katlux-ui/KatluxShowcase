@@ -4,9 +4,7 @@
 
 ---
 
-## 1. Feature Backlog (🛑 FROZEN — Stabilization & Defect Burn-Down Period)
-
-> **STRICT FEATURE FREEZE IN EFFECT**: All new feature development is paused. No new components, presets, or architecture expansions will be merged until all active bugs (`BUG-063` through `BUG-084`) and technical debts (`DEBT-020`, `DEBT-034`, `DEBT-036`–`DEBT-043`) are resolved, verified, and hardened.
+## 1. Feature Backlog
 
 | ID | Status | Target Milestone | Component / Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -20,7 +18,7 @@
 | `[DEBT-048]` | `[~] IN PROGRESS` | `v0.4.0-alpha` | `@katlux/providers` (`packages/katlux-providers/services/**`), `@katlux/toolkit` | Increase Unit Test Branch Coverage to Meet 80% Global Threshold | [DEBT-048](tasks/DEBT-048-increase-unit-test-branch-coverage-to-meet-80-global-threshold.md) |
 | `[DEBT-060]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/toolkit` | Fix buildManifests preset contract cross-check warnings | [DEBT-060](tasks/DEBT-060-fix-buildmanifests-preset-contract-cross-check-warnings.md) |
 | `[DEBT-061]` | `[x] CLOSED` | `v0.4.0-alpha` | Monorepo Packages | Add repository, homepage, bugs, and keywords metadata to all publishable package.json files | [DEBT-061](tasks/DEBT-061-add-repository-homepage-bugs-and-keywords-metadata-to-all-publis.md) |
-| `[DEBT-062]` | `[ ] TODO` | `v0.4.0-alpha` | Docs | Clean up stale package and status references in CONTRIBUTING.md, CHANGELOG.md, and todo/INDEX.md | [DEBT-062](tasks/DEBT-062-clean-up-stale-package-and-status-references-in-contributing-md.md) |
+| `[DEBT-062]` | `[x] CLOSED` | `v0.4.0-alpha` | Docs | Clean up stale package and status references in CONTRIBUTING.md, CHANGELOG.md, and todo/INDEX.md | [DEBT-062](tasks/DEBT-062-clean-up-stale-package-and-status-references-in-contributing-md.md) |
 | `[TASK-064]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/toolkit`, `@katlux/providers` | Service-Agnostic Map Component (`<KMap>`) & Provider Architecture (`AMapProvider`) | [TASK-064](tasks/TASK-064-agnostic-map-component-and-provider-architecture.md) |
 | `[TASK-065]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/toolkit` | Universal Video Player Component (`<KVideo>`) & Streaming Architecture | [TASK-065](tasks/TASK-065-kvideo-component-and-streaming-architecture.md) |
 | `[TASK-066]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/toolkit`, `@katlux/providers` | WebRTC Real-Time Media Composable (`useWebRTC`) & Zero-Trust E2EE Stream Encryption | [TASK-066](tasks/TASK-066-webrtc-composable-and-e2ee-stream-encryption.md) |
