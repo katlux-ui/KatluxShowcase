@@ -1,6 +1,6 @@
 # [TASK-130-02] Migrate and standardize @katlux/providers unit tests into packages/katlux-providers/tests/
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/**`)
@@ -9,6 +9,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-24T14:52:37.771Z
 - **Updated**: 2026-11-24
+- **Closed At**: 2026-11-24T18:24:08.370Z
 
 ---
 
@@ -27,6 +28,6 @@
 
 ## 3. Acceptance Criteria
 
-- [ ] All `*.spec.ts` files under `packages/katlux-providers/services/**` are moved to 1:1 mirrored paths under `packages/katlux-providers/tests/**` with zero `.spec.ts` files remaining in `services/`.
-- [ ] Fragmented `*.branches.spec.ts`, `*.deep.branches.spec.ts`, and `TASK-*` spec filenames are consolidated into `<SourceName>.spec.ts` or renamed to `<SourceName>.<aspect>.spec.ts`, with outer `describe('<SymbolName>')` matching the target unit.
-- [ ] `unbuild` output (`packages/katlux-providers/dist/`), `npm run typecheck:providers`, and `npm run ai:test` pass cleanly.
+- [x] All `*.spec.ts` files under `packages/katlux-providers/services/**` are moved to 1:1 mirrored paths under `packages/katlux-providers/tests/**` with zero `.spec.ts` files remaining in `services/`.
+- [x] Fragmented `*.branches.spec.ts`, `*.deep.branches.spec.ts`, and `TASK-*` spec filenames are consolidated into `<SourceName>.spec.ts` or renamed to `<SourceName>.<aspect>.spec.ts`, with outer `describe('<SymbolName>')` matching the target unit.
+- [x] `unbuild` output (`packages/katlux-providers/dist/`), `npm run typecheck:providers`, and `npm run ai:test` pass cleanly.
