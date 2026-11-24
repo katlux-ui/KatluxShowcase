@@ -1,0 +1,32 @@
+# [TASK-130-03] Migrate @katlux/toolkit tests into packages/katlux-toolkit/tests/ and remove build cleanup hack
+
+- **Status**: `[ ] TODO`
+- **Priority**: `P2 (Medium)`
+- **Component / Package**: `@katlux/toolkit` (`packages/katlux-toolkit/**`)
+- **Type**: `Refactor`
+- **Related Tasks**: TASK-130-01
+- **Assignee**: Unassigned
+- **Created At**: 2026-11-24T14:52:37.868Z
+
+---
+
+## 1. Objective
+
+`@katlux/toolkit` stores `.spec.ts` files inside `src/runtime/**`, causing `nuxt-module-build` to compile test files into `dist/` and requiring a post-build `fs.unlinkSync` cleanup workaround in `package.json`.
+
+---
+
+## 2. Scope & Requirements
+
+- Move all `packages/katlux-toolkit/src/**/*.spec.ts` files into 1:1 mirrored paths under `packages/katlux-toolkit/tests/**` (stripping `src/runtime/` or `src/`), placing multi-component specs in `tests/integration/`.
+- Consolidate `*.branches.spec.ts` / `*.extra.branches.spec.ts` files into `<SourceName>.spec.ts` or `<SourceName>.<aspect>.spec.ts` and update imports to `#toolkit/*` / `@katlux/toolkit/*` aliases.
+- Remove the `.spec.` cleanup script from `packages/katlux-toolkit/package.json` and verify `nuxt-module-build` outputs zero test files.
+
+---
+
+## 3. Acceptance Criteria
+
+- [ ] All `*.spec.ts` files under `packages/katlux-toolkit/src/**` are moved to 1:1 mirrored paths under `packages/katlux-toolkit/tests/**` (and multi-module specs such as `ToolkitVirtualAndCombobox` into `tests/integration/`).
+- [ ] Fragmented `*.branches.spec.ts` and `*.extra.branches.spec.ts` files are consolidated into `<SourceName>.spec.ts` or `<SourceName>.<aspect>.spec.ts` using `#toolkit/*` / `@katlux/toolkit/*` aliases and outer `describe('<SymbolName>')` blocks.
+- [ ] The post-build `.spec.` file deletion hack is removed from `packages/katlux-toolkit/package.json`, and `npm run build` produces a clean `dist/` with zero `.spec.*` artifacts.
+- [ ] `npm run typecheck:toolkit` and `npm run ai:test` pass cleanly.

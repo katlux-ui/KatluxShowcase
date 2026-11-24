@@ -32,6 +32,11 @@
 | `[TASK-116]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KDrawer Sliding Overlay Panel Component | [TASK-116](tasks/TASK-116-kdrawer-sliding-overlay-panel.md) |
 | `[TASK-117]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KColorPicker Component (Native Browser Wrapper & Swatches) | [TASK-117](tasks/TASK-117-kcolorpicker-component.md) |
 | `[TASK-129]` | `[ ] TODO` | `TBD` | katlux-toolkit | Fix buildManifests preset contract cross-check warnings | [TASK-129](tasks/TASK-129-fix-buildmanifests-preset-contract-cross-check-warnings.md) |
+| `[TASK-130]` | `[ ] TODO` | `TBD` | Monorepo | Migrate package unit tests into per-package tests/ folders with standardized naming and build exclusion | [TASK-130](tasks/TASK-130-migrate-package-unit-tests-into-per-package-tests-folders-with-s.md) |
+| `[TASK-130-01]` | `[ ] TODO` | `TBD` | Monorepo Config | Configure Vitest, tsconfig test isolation, and test naming rules in rules.md | [TASK-130-01](tasks/TASK-130-01-configure-vitest-tsconfig-test-isolation-and-test-naming-rules-i.md) |
+| `[TASK-130-02]` | `[ ] TODO` | `TBD` | `@katlux/providers` | Migrate and standardize @katlux/providers unit tests into packages/katlux-providers/tests/ | [TASK-130-02](tasks/TASK-130-02-migrate-and-standardize-katlux-providers-unit-tests-into-package.md) |
+| `[TASK-130-03]` | `[ ] TODO` | `TBD` | `@katlux/toolkit` | Migrate @katlux/toolkit tests into packages/katlux-toolkit/tests/ and remove build cleanup hack | [TASK-130-03](tasks/TASK-130-03-migrate-katlux-toolkit-tests-into-packages-katlux-toolkit-tests.md) |
+| `[TASK-130-04]` | `[ ] TODO` | `TBD` | `@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow` | Migrate @katlux/mcp-* unit tests into per-package tests/ folders and verify monorepo gates | [TASK-130-04](tasks/TASK-130-04-migrate-katlux-mcp-unit-tests-into-per-package-tests-folders-and.md) |
 
 ---
 
