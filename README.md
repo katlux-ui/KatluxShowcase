@@ -13,15 +13,15 @@ Katlux is a modern, high-performance UI toolkit, data provider engine, and themi
 
 | Package | Version | Description | Install Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.1-alpha.147` | Core UI toolkit, components, presets, and Nuxt module | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.1-alpha.134` | Data providers, client/server caching, AEAD & searchable encryption | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.1-alpha.121` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.1-alpha.52` | Dark mode preset & styling variables | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.1-alpha.121` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.1-alpha.121` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
-| `@katlux/mcp-core` | `0.1.0-alpha.26` | Model Context Protocol (MCP) core server & plugin host | `npm install @katlux/mcp-core@alpha` |
-| `@katlux/mcp-helper` | `0.1.0-alpha.26` | Katlux UI & DataProvider MCP tools plugin | `npm install @katlux/mcp-helper@alpha` |
-| `@katlux/mcp-workflow` | `0.1.0-alpha.26` | Schema-enforced AI task & workflow MCP plugin | `npm install @katlux/mcp-workflow@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.148` | Core UI toolkit, components, presets, and Nuxt module | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.135` | Data providers, client/server caching, AEAD & searchable encryption | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.122` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.53` | Dark mode preset & styling variables | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.122` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.122` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/mcp-core` | `0.1.0-alpha.27` | Model Context Protocol (MCP) core server & plugin host | `npm install @katlux/mcp-core@alpha` |
+| `@katlux/mcp-helper` | `0.1.0-alpha.27` | Katlux UI & DataProvider MCP tools plugin | `npm install @katlux/mcp-helper@alpha` |
+| `@katlux/mcp-workflow` | `0.1.0-alpha.27` | Schema-enforced AI task & workflow MCP plugin | `npm install @katlux/mcp-workflow@alpha` |
 
 ## Quick Start
 

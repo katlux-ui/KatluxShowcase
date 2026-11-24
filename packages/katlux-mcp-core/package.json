@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/mcp-core",
-	"version": "0.1.0-alpha.26",
+	"version": "0.1.0-alpha.27",
 	"description": "Katlux-agnostic Model Context Protocol (MCP) server host, plugin loader, and dynamic workspace introspection engine",
 	"author": "Katlux",
 	"license": "Apache-2.0",
