@@ -1,12 +1,14 @@
 # [TASK-123] Prerender Showcase Pages and Expand Nitro routeRules Coverage Without Breaking Encryption & Provider Demos
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `apps/showcase` (`apps/showcase/nuxt.config.ts`, `apps/showcase/pages/**`)
 - **Type**: `Optimization`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-22T21:53:24.160Z
+- **Updated**: 2026-11-24
+- **Closed At**: 2026-11-24T12:06:56.756Z
 
 ---
 
@@ -27,8 +29,8 @@ In `apps/showcase/nuxt.config.ts`, `routeRules` currently only defines `swr: 360
 
 ## 3. Acceptance Criteria
 
-- [ ] Audit all showcase page routes across `/`, `/home/**`, `/components/**`, `/directives/**`, `/blocks/**`, `/providers/**`, `/presetting/**`, `/developers/**`, and `/mcp/**` and remove obsolete `/docs/**` rule in `apps/showcase/nuxt.config.ts`
-- [ ] Configure `prerender: true` (and Nitro prerender link crawling / static asset exclusions) for static documentation and client-interactive showcase pages so they are served from Cloudflare Pages CDN with zero Worker invocations
-- [ ] Verify that client-side encryption demos (`/providers/request/encryption`, `/providers/encryption/**`, encrypted `KDatatable` / `KTree` / `KTreeView` / `KGantt` / `KDataIterator` / `KPagination` tabs) hydrate deterministically without SSR/prerender hydration mismatches or broken WebCrypto flows
-- [ ] Verify that server-backed provider demos (`/providers/cache/server-side/**`, `/providers/data/flat-api-server-side`, `/providers/data/tree-api-server-side`, `/providers/request/**`) continue to execute live `/api/cache-demo`, `/api/exampleDataList`, and `/api/treeDataList` requests without breaking interactive cache hit/miss/bust or pagination behavior
-- [ ] Inspect generated `.output/public/_routes.json` after `npm run build:showcase` to confirm prerendered HTML/payload routes and static assets bypass Cloudflare Pages Functions
+- [x] Audit all showcase page routes across `/`, `/home/**`, `/components/**`, `/directives/**`, `/blocks/**`, `/providers/**`, `/presetting/**`, `/developers/**`, and `/mcp/**` and remove obsolete `/docs/**` rule in `apps/showcase/nuxt.config.ts`
+- [x] Configure `prerender: true` (and Nitro prerender link crawling / static asset exclusions) for static documentation and client-interactive showcase pages so they are served from Cloudflare Pages CDN with zero Worker invocations
+- [x] Verify that client-side encryption demos (`/providers/request/encryption`, `/providers/encryption/**`, encrypted `KDatatable` / `KTree` / `KTreeView` / `KGantt` / `KDataIterator` / `KPagination` tabs) hydrate deterministically without SSR/prerender hydration mismatches or broken WebCrypto flows
+- [x] Verify that server-backed provider demos (`/providers/cache/server-side/**`, `/providers/data/flat-api-server-side`, `/providers/data/tree-api-server-side`, `/providers/request/**`) continue to execute live `/api/cache-demo`, `/api/exampleDataList`, and `/api/treeDataList` requests without breaking interactive cache hit/miss/bust or pagination behavior
+- [x] Inspect generated `.output/public/_routes.json` after `npm run build:showcase` to confirm prerendered HTML/payload routes and static assets bypass Cloudflare Pages Functions
