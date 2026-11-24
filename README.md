@@ -3,11 +3,42 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![Release Channel](https://img.shields.io/badge/channel-alpha-orange.svg)](./CHANGELOG.md)
 
-Katlux is a modern, high-performance UI toolkit, data provider engine, and theming framework for Nuxt 3 / Vue 3 applications.
+**Katlux** is a modern, high-performance UI toolkit, reactive data provider engine, and stacked theming framework for **Nuxt 3 / Vue 3** applications.
 
-🌐 **Website**: [katlux.dev](https://katlux.dev) &nbsp;|&nbsp; 💬 **Community**: [GitHub Discussions](https://github.com/katlux-ui/KatluxShowcase/discussions) &nbsp;|&nbsp; 📋 **Changelog**: [CHANGELOG.md](./CHANGELOG.md)
+🚀 **[Live Demo (katlux.dev)](https://katlux.dev)** &nbsp;|&nbsp; 💬 **[GitHub Discussions](https://github.com/katlux-ui/KatluxShowcase/discussions)** &nbsp;|&nbsp; 📋 **[Changelog](./CHANGELOG.md)**
 
-> ⚠️ **Katlux is currently in alpha.** APIs and features may evolve between releases. Review [CHANGELOG.md](./CHANGELOG.md) for breaking changes and migration guides, and check [CONTRIBUTING.md](./CONTRIBUTING.md) to get involved!
+> [!NOTE]
+> **Katlux is currently in public alpha.** APIs and features may evolve between releases. Review [CHANGELOG.md](./CHANGELOG.md) for breaking changes and migration guides, and check [CONTRIBUTING.md](./CONTRIBUTING.md) to get involved.
+
+## Why Katlux?
+
+- **Stacked Presets & Theming**: Compose and override design presets at runtime (e.g. `['dark', 'modern']` over `default`) with zero-runtime CSS custom properties.
+- **Headless Reactive DataProviders**: Built-in pagination, sorting, filtering, batch ingestion, and client/server caching via `@katlux/providers`.
+- **Optional Searchable Encryption**: Client-side AEAD (`AES-GCM`) and searchable encryption for sensitive tabular datasets out of the box.
+- **AI & MCP-Native Tooling**: Ships modular AI skills (`npx @katlux/toolkit katlux-ai-init --all`) and MCP servers (`@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow`) for coding assistants.
+
+## Usage Example
+
+```vue
+<script setup lang="ts">
+import { CFlatClientDataProvider } from '@katlux/providers'
+
+const provider = new CFlatClientDataProvider({ pageSize: 5 })
+
+await provider.setData([
+  { id: 1, name: 'Ada Lovelace', role: 'Architect', status: 'Active' },
+  { id: 2, name: 'Alan Turing', role: 'Researcher', status: 'Active' },
+  { id: 3, name: 'Grace Hopper', role: 'Compiler Lead', status: 'Active' },
+])
+</script>
+
+<template>
+  <KDatatable
+    :data-provider="provider"
+    :column-headers="{ id: 'ID', name: 'Name', role: 'Role', status: 'Status' }"
+  />
+</template>
+```
 
 ## Packages
 
