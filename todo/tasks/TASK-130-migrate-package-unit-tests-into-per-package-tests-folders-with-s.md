@@ -1,6 +1,6 @@
 # [TASK-130] Migrate package unit tests into per-package tests/ folders with standardized naming and build exclusion
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: Monorepo (`packages/*`, `vitest.config.ts`, `.agents/rules/rules.md`)
