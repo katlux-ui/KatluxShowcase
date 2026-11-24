@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import type { IEncryptedPayload } from '../../services/EncryptionProvider/types'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import type { IEncryptedPayload } from '#providers/EncryptionProvider/types'
 
 describe('CWebCryptoEncryptionProvider — KDF Strategies, Caching & Envelope Formats', () => {
 	const testSecret = 'super-secret-master-key-32-chars!'

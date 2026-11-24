@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { CacheProviderFactory } from '../../services/CacheProvider/CacheProviderFactory'
-import { ECacheStrategy } from '../../services/types'
-import { ACacheProvider } from '../../services/CacheProvider/ACacheProvider'
+import { CacheProviderFactory } from '#providers/CacheProvider/CacheProviderFactory'
+import { ECacheStrategy } from '#providers/types'
+import { ACacheProvider } from '#providers/CacheProvider/ACacheProvider'
 
 class DummyCache extends ACacheProvider {
 	private static instance: DummyCache
@@ -42,13 +42,13 @@ describe('CacheProviderFactory', () => {
 	})
 
 	it('ECacheStrategy.ServerSession resolves to CServerSessionCache', async () => {
-		const { CServerSessionCache } = await import('../../services/CacheProvider/CServerSessionCache')
+		const { CServerSessionCache } = await import('#providers/CacheProvider/CServerSessionCache')
 		const provider = await CacheProviderFactory.getProvider(ECacheStrategy.ServerSession)
 		expect(provider).toBeInstanceOf(CServerSessionCache)
 	})
 
 	it('ECacheStrategy.BrowserSession resolves to CBrowserSessionCache', async () => {
-		const { CBrowserSessionCache } = await import('../../services/CacheProvider/CBrowserSessionCache')
+		const { CBrowserSessionCache } = await import('#providers/CacheProvider/CBrowserSessionCache')
 		const provider = await CacheProviderFactory.getProvider(ECacheStrategy.BrowserSession)
 		expect(provider).toBeInstanceOf(CBrowserSessionCache)
 	})

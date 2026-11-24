@@ -2,13 +2,13 @@ import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
-import KPagination from './KPagination/KPagination.vue'
-import KMaskTextbox from './KMaskTextbox/KMaskTextbox.vue'
-import KTextarea from './KTextarea/KTextarea.vue'
-import KCheckbox from './KCheckbox/KCheckbox.vue'
-import KRadiobox from './KRadiobox/KRadiobox.vue'
-import KTextbox from './KTextbox/KTextbox.vue'
-import KBulkActions from './KBulkActions/KBulkActions.vue'
+import KPagination from '#preset-modern/components/KPagination/KPagination.vue'
+import KMaskTextbox from '#preset-modern/components/KMaskTextbox/KMaskTextbox.vue'
+import KTextarea from '#preset-modern/components/KTextarea/KTextarea.vue'
+import KCheckbox from '#preset-modern/components/KCheckbox/KCheckbox.vue'
+import KRadiobox from '#preset-modern/components/KRadiobox/KRadiobox.vue'
+import KTextbox from '#preset-modern/components/KTextbox/KTextbox.vue'
+import KBulkActions from '#preset-modern/components/KBulkActions/KBulkActions.vue'
 
 describe('Modern Preset Components Suite (packages/katlux-preset-modern)', () => {
 	describe('KPagination', () => {
@@ -272,7 +272,7 @@ describe('Modern Preset Components Suite (packages/katlux-preset-modern)', () =>
 		})
 
 		it('renders exact showcase bulk actions in modern preset with real components', async () => {
-			const KBulkActionsModern = (await import('./KBulkActions/KBulkActions.vue')).default
+			const KBulkActionsModern = (await import('#preset-modern/components/KBulkActions/KBulkActions.vue')).default
 			const KButtonGlobal = (await import('#toolkit/components/KButton/KButton.global.vue')).default
 			const KIconGlobal = (await import('#toolkit/components/KIcon/KIcon.global.vue')).default
 			const { CFlatClientDataProvider } = await import('@katlux/providers')

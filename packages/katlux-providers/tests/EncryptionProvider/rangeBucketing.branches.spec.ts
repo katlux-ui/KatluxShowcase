@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { validateRangeBucketConfig } from '../../services/EncryptionProvider/rangeBucketing'
+import { validateRangeBucketConfig } from '#providers/EncryptionProvider/rangeBucketing'
 
 describe('rangeBucketing branch coverage', () => {
 	it('ignores null/non-object config', () => {

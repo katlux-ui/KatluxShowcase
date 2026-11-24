@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
-import { CTreeClientDataProvider } from '../../services/DataProvider/CTreeClientDataProvider'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
 
 describe('TASK-098: Runtime provider.locale mutation marks sort/filter dirty and re-sorts', () => {
 	const originalUseNuxtApp = (globalThis as any).useNuxtApp

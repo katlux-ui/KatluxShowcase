@@ -5,7 +5,7 @@ import {
 	CFlatServerDataProvider,
 	ADataProvider,
 	type TDataRow
-} from '../../packages/katlux-providers/services'
+} from '@katlux/providers'
 
 interface IUser {
 	id: number

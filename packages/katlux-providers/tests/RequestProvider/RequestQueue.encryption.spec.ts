@@ -1,15 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { RequestQueue } from '../../services/RequestProvider/RequestQueue'
-import { RequestProvider } from '../../services/RequestProvider/RequestProvider'
-import { EQueueStorage } from '../../services/types'
-import { QueueStorageFactory } from '../../services/RequestProvider/QueueStorageFactory'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CNodeCryptoEncryptionProvider } from '../../services/EncryptionProvider/CNodeCryptoEncryptionProvider'
+import { RequestQueue } from '#providers/RequestProvider/RequestQueue'
+import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
+import { EQueueStorage } from '#providers/types'
+import { QueueStorageFactory } from '#providers/RequestProvider/QueueStorageFactory'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
 import {
 	type MockIDBDatabase,
 	setupRequestQueueEncryptionEnv,
 	teardownRequestQueueEncryptionEnv
-} from '../../services/RequestProvider/RequestQueue.encryption.fixtures'
+} from '#providers/RequestProvider/RequestQueue.encryption.fixtures'
 
 describe('C1: Request Queue × Encryption Integration Tests (TASK-025)', () => {
 	const secretKey = 'super-secret-key-32-chars-long!!'

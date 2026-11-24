@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import type { ICacheEntry } from '../../services/types'
-import { CBrowserSessionCache } from '../../services/CacheProvider/CBrowserSessionCache'
-import { CacheProviderFactory } from '../../services/CacheProvider/CacheProviderFactory'
-import { ECacheStrategy } from '../../services/types'
+import type { ICacheEntry } from '#providers/types'
+import { CBrowserSessionCache } from '#providers/CacheProvider/CBrowserSessionCache'
+import { CacheProviderFactory } from '#providers/CacheProvider/CacheProviderFactory'
+import { ECacheStrategy } from '#providers/types'
 
 const PREFIX = 'bscache:'
 
@@ -160,7 +160,7 @@ describe('CBrowserSessionCache', () => {
 			const prefixedKey = PREFIX + 'hydrated-key'
 
 			// Mock getSSRPayload to return our entry
-			const hydrationMod = await import('../../services/hydration')
+			const hydrationMod = await import('#providers/hydration')
 			vi.spyOn(hydrationMod, 'getSSRPayload').mockReturnValue({ [prefixedKey]: entry })
 
 			const result = await cache.get<{ user: string }>('hydrated-key')
@@ -177,7 +177,7 @@ describe('CBrowserSessionCache', () => {
 			const expiredEntry = makeEntry({ user: 'stale' }, 1, 500) // expired 500ms ago
 			const prefixedKey = PREFIX + 'expired-hydrate'
 
-			const hydrationMod = await import('../../services/hydration')
+			const hydrationMod = await import('#providers/hydration')
 			vi.spyOn(hydrationMod, 'getSSRPayload').mockReturnValue({ [prefixedKey]: expiredEntry })
 
 			const result = await cache.get('expired-hydrate')

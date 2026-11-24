@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import DefaultLayout from '../../apps/showcase/layouts/default.vue'
-import KLayout from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KLayout/KLayout.vue'
+import DefaultLayout from '~/layouts/default.vue'
+import KLayout from '#toolkit/presets/default/components/KLayout/KLayout.vue'
 
 describe('Showcase Default Layout - Mobile Section Menu', () => {
 	beforeEach(() => {

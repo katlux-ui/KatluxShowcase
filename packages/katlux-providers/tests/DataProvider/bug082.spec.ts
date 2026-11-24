@@ -1,16 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { CAPIFlatServerDataProvider } from '../../services/DataProvider/CAPIFlatServerDataProvider'
-import { CFlatServerDataProvider } from '../../services/DataProvider/CFlatServerDataProvider'
-import { CAPITreeServerDataProvider } from '../../services/DataProvider/CAPITreeServerDataProvider'
-import { CTreeServerDataProvider } from '../../services/DataProvider/CTreeServerDataProvider'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { extractTrigrams } from '../../services/EncryptionProvider/CSearchIndex'
+import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
+import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
+import { CAPITreeServerDataProvider } from '#providers/DataProvider/CAPITreeServerDataProvider'
+import { CTreeServerDataProvider } from '#providers/DataProvider/CTreeServerDataProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { extractTrigrams } from '#providers/EncryptionProvider/CSearchIndex'
 import {
 	shouldPostVerifyServerFilter,
 	verifyServerCandidateRows
-} from '../../services/DataProvider/candidateVerification'
-import { EDataFilterOperator, type IDataFilter } from '../../services/types'
+} from '#providers/DataProvider/candidateVerification'
+import { EDataFilterOperator, type IDataFilter } from '#providers/types'
 
 async function encryptRow(
 	cipher: CWebCryptoEncryptionProvider,

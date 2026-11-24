@@ -6,8 +6,8 @@ import {
 	CKeyManager,
 	CWebCryptoEncryptionProvider,
 	type IEncryptedPayload
-} from '../../services/EncryptionProvider/index'
-import { createAesKey } from '../../services/EncryptionProvider/reencryptDataset.fixtures'
+} from '#providers/EncryptionProvider/index'
+import { createAesKey } from '#providers/EncryptionProvider/reencryptDataset.fixtures'
 
 describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Primary Key & Abort Options', () => {
 	describe('11. BUG-080: buildAadString Primary Key Resolution & Default Resilient Error Handling', () => {

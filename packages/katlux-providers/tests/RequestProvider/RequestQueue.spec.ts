@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { RequestQueue } from '../../services/RequestProvider/RequestQueue'
-import { EQueueStorage, type IDeadLetterItem, type IQueuedOperation } from '../../services/types'
-import { QueueStorageFactory } from '../../services/RequestProvider/QueueStorageFactory'
+import { RequestQueue } from '#providers/RequestProvider/RequestQueue'
+import { EQueueStorage, type IDeadLetterItem, type IQueuedOperation } from '#providers/types'
+import { QueueStorageFactory } from '#providers/RequestProvider/QueueStorageFactory'
 
 describe('RequestQueue', () => {
 	beforeEach(() => {

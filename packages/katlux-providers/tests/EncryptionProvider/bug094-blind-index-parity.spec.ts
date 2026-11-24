@@ -8,10 +8,10 @@ import {
 	reencryptDataset,
 	rewriteEncryptedFilters,
 	type IBlindIndexKeyring
-} from '../../services/EncryptionProvider/index'
-import { buildEncryptedFilterRewriteOptions } from '../../services/DataProvider/outboundFilter'
-import { EDataFilterOperator } from '../../services/types'
-import { createAesKey, createHmacKey } from '../../services/EncryptionProvider/reencryptDataset.fixtures'
+} from '#providers/EncryptionProvider/index'
+import { buildEncryptedFilterRewriteOptions } from '#providers/DataProvider/outboundFilter'
+import { EDataFilterOperator } from '#providers/types'
+import { createAesKey, createHmacKey } from '#providers/EncryptionProvider/reencryptDataset.fixtures'
 
 /** Minimal in-memory evaluator for rewritten persistence filters (`In`, `Contains`, `Or`, `And`). */
 function evaluatePersistenceFilter(node: any, row: Record<string, any>): boolean {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { extractEncryptionNormalizeOptions, normalizeServerFilter, shouldPostVerifyServerFilter } from '../../services/DataProvider/candidateVerification'
-import { EDataFilterOperator } from '../../services/types'
+import { extractEncryptionNormalizeOptions, normalizeServerFilter, shouldPostVerifyServerFilter } from '#providers/DataProvider/candidateVerification'
+import { EDataFilterOperator } from '#providers/types'
 
 describe('candidateVerification branch coverage', () => {
 	it('extractEncryptionNormalizeOptions handles missing and configured options', () => {

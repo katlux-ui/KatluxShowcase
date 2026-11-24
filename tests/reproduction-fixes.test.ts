@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { ref } from 'vue'
-import { CFlatClientDataProvider } from '../packages/katlux-providers/services/DataProvider/CFlatClientDataProvider'
-import { CTreeClientDataProvider } from '../packages/katlux-providers/services/DataProvider/CTreeClientDataProvider'
-import { useKComboboxLogic } from '../packages/katlux-toolkit/src/runtime/components/KCombobox/KCombobox.logic'
-import { useKCompositeInputLogic } from '../packages/katlux-toolkit/src/runtime/components/KCompositeInput/KCompositeInput.logic'
-import { useKTreeLogic } from '../packages/katlux-toolkit/src/runtime/components/KTree/KTree.logic'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
+import { useKComboboxLogic } from '#toolkit/components/KCombobox/KCombobox.logic'
+import { useKCompositeInputLogic } from '#toolkit/components/KCompositeInput/KCompositeInput.logic'
+import { useKTreeLogic } from '#toolkit/components/KTree/KTree.logic'
 
 describe('User Reported Bug Fixes Verification', () => {
 	it('Issue 1: Combobox selected item is decrypted and selecting item preserves plaintext label', async () => {
@@ -287,7 +287,7 @@ describe('User Reported Bug Fixes Verification', () => {
 		}))
 
 		const key = 'katlux-client-secret-passphrase-32ch'
-		const { encryptRows } = await import('../packages/katlux-providers/services/DataProvider/encryptionHelpers')
+		const { encryptRows } = await import('#providers/DataProvider/encryptionHelpers')
 		const encryptedItems = await encryptRows(items, { enabled: true, key, fields: ['name', 'secretData'] })
 
 		const mockFetch = vi.fn().mockResolvedValue(encryptedItems)
@@ -350,7 +350,7 @@ describe('User Reported Bug Fixes Verification', () => {
 		}))
 
 		const key = 'katlux-client-secret-passphrase-32ch'
-		const { encryptRows } = await import('../packages/katlux-providers/services/DataProvider/encryptionHelpers')
+		const { encryptRows } = await import('#providers/DataProvider/encryptionHelpers')
 		const encryptedItems = await encryptRows(treeItems, { enabled: true, key, fields: ['name', 'secretData'] })
 
 		const mockFetch = vi.fn().mockResolvedValue(encryptedItems)

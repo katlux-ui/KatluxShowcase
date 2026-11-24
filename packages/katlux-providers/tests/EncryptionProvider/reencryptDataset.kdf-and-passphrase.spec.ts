@@ -5,9 +5,9 @@ import {
 	CKeyManager,
 	CWebCryptoEncryptionProvider,
 	type IEncryptedPayload
-} from '../../services/EncryptionProvider/index'
-import { getSubtleCrypto, textDecoder, textEncoder } from '../../services/EncryptionProvider/cryptoUtils'
-import { createAesKey, encryptValue } from '../../services/EncryptionProvider/reencryptDataset.fixtures'
+} from '#providers/EncryptionProvider/index'
+import { getSubtleCrypto, textDecoder, textEncoder } from '#providers/EncryptionProvider/cryptoUtils'
+import { createAesKey, encryptValue } from '#providers/EncryptionProvider/reencryptDataset.fixtures'
 
 describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — KDF, Passphrase & Fallback AAD', () => {
 	describe('9. String Passphrase Key Derivation & KDF Metadata Consistency (BUG-027)', () => {

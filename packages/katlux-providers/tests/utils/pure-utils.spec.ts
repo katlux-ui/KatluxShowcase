@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
-import { sortData } from '../../services/utils/sortLogic'
-import { debounce, useDebounce } from '../../services/utils/debounce'
-import { filterData, evaluateFilter } from '../../services/utils/filterLogic'
-import { EDataFilterOperator } from '../../services/types'
+import { sortData } from '#providers/utils/sortLogic'
+import { debounce, useDebounce } from '#providers/utils/debounce'
+import { filterData, evaluateFilter } from '#providers/utils/filterLogic'
+import { EDataFilterOperator } from '#providers/types'
 
 describe('Pure Utilities in @katlux/providers (Issue 11 & 12)', () => {
 	describe('sortData (sortLogic.ts)', () => {

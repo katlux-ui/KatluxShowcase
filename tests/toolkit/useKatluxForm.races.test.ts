@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick } from 'vue'
-import { useKatluxForm, type StandardSchemaV1 } from '../../packages/katlux-toolkit/src/runtime/composables/useKatluxForm'
-import { clearPresetComponentCache } from '../../packages/katlux-toolkit/src/runtime/composables/usePresetComponent'
+import { useKatluxForm, type StandardSchemaV1 } from '#toolkit/composables/useKatluxForm'
+import { clearPresetComponentCache } from '#toolkit/composables/usePresetComponent'
 
 // Real KButton component to test DOM-level double submit prevention
-import KButton from '../../packages/katlux-toolkit/src/runtime/components/KButton/KButton.global.vue'
+import KButton from '#toolkit/components/KButton/KButton.global.vue'
 
 describe('TASK-026-4: useKatluxForm Concurrency & Race Condition Tests', () => {
 	let consoleWarnSpy: ReturnType<typeof vi.spyOn>

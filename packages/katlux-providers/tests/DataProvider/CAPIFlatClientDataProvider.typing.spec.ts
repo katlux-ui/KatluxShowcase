@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CAPIFlatClientDataProvider } from '../../services/DataProvider/CAPIFlatClientDataProvider'
+import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
 
 interface IUserRow {
 	id: number
@@ -105,7 +105,7 @@ describe('CAPIFlatClientDataProvider Generic Typing Tests', () => {
 		expect(provider.hasMore).toBe(true)
 
 		// 3. Client-side filtering updates rowCount to filtered count
-		const { EDataFilterOperator } = await import('../../services/types')
+		const { EDataFilterOperator } = await import('#providers/types')
 		provider.setFilter({
 			operator: EDataFilterOperator.Equal,
 			field: { username: 'user_11' },
@@ -119,7 +119,7 @@ describe('CAPIFlatClientDataProvider Generic Typing Tests', () => {
 	})
 
 	it('server provider accumulates rows on loadMore without shifting or vanishing rows (BUG-021)', async () => {
-		const { CFlatServerDataProvider } = await import('../../services/DataProvider/CFlatServerDataProvider')
+		const { CFlatServerDataProvider } = await import('#providers/DataProvider/CFlatServerDataProvider')
 		const provider = new CFlatServerDataProvider<IUserRow>({
 			idKey: 'id',
 			pageSize: 10

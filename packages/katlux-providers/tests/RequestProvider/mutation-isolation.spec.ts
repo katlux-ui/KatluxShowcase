@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { RequestProvider } from '../../services/RequestProvider/RequestProvider'
-import { CAPIFlatClientDataProvider } from '../../services/DataProvider/CAPIFlatClientDataProvider'
+import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
+import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
 
 describe('Mutation Isolation & Create Fallback (Issues 7 & 8)', () => {
 	beforeEach(() => {

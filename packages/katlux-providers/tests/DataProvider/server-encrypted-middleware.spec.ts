@@ -3,9 +3,9 @@ import {
 	rewriteEncryptedFilters,
 	CWebCryptoEncryptionProvider,
 	type IBlindIndexKeyring
-} from '../../services/EncryptionProvider'
-import { EDataFilterOperator, type IDataFilter } from '../../services/types'
-import { CAPIFlatServerDataProvider } from '../../services/DataProvider/CAPIFlatServerDataProvider'
+} from '#providers/EncryptionProvider'
+import { EDataFilterOperator, type IDataFilter } from '#providers/types'
+import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
 
 async function createHmacKey(secret = 'test-secret-key-material'): Promise<CryptoKey> {
 	const enc = new TextEncoder()

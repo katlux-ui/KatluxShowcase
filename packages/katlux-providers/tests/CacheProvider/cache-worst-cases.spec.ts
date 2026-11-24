@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { CLocalStorageCache } from '../../services/CacheProvider/CLocalStorageCache'
-import { CMemoryCache } from '../../services/CacheProvider/CMemoryCache'
+import { CLocalStorageCache } from '#providers/CacheProvider/CLocalStorageCache'
+import { CMemoryCache } from '#providers/CacheProvider/CMemoryCache'
 
 describe('Cache Providers — Worst Cases & Resilient Recovery (TASK-010)', () => {
 	beforeEach(() => {

@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import * as crypto from 'node:crypto'
-import { CNodeCryptoEncryptionProvider } from '../../services/EncryptionProvider/CNodeCryptoEncryptionProvider'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { isAuthOrDecryptionError } from '../../services/EncryptionProvider/cryptoUtils'
-import type { IEncryptedPayload } from '../../services/EncryptionProvider/types'
+import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { isAuthOrDecryptionError } from '#providers/EncryptionProvider/cryptoUtils'
+import type { IEncryptedPayload } from '#providers/EncryptionProvider/types'
 
 describe('C2: Node GCM Authentication Tag Truncation Security (TASK-025-2)', { timeout: 20000 }, () => {
 	const secretKey = 'gcm-tag-truncation-test-secret-key-32b!'

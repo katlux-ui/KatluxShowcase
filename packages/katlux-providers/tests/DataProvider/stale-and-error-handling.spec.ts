@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CFlatServerDataProvider } from '../../services/DataProvider/CFlatServerDataProvider'
-import { CTreeServerDataProvider } from '../../services/DataProvider/CTreeServerDataProvider'
-import type { IDataResult } from '../../services/types'
+import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
+import { CTreeServerDataProvider } from '#providers/DataProvider/CTreeServerDataProvider'
+import type { IDataResult } from '#providers/types'
 
 describe('Server Data Providers — Stale Response & Error Handling (Issues 1 & 2)', () => {
 	describe('CFlatServerDataProvider', () => {
@@ -166,7 +166,7 @@ describe('Server Data Providers — Stale Response & Error Handling (Issues 1 & 
 
 	describe('CAPIFlatServerDataProvider & CAPITreeServerDataProvider', () => {
 		it('CAPIFlatServerDataProvider discards stale responses via _requestGeneration', async () => {
-			const { CAPIFlatServerDataProvider } = await import('../../services/DataProvider/CAPIFlatServerDataProvider')
+			const { CAPIFlatServerDataProvider } = await import('#providers/DataProvider/CAPIFlatServerDataProvider')
 			const provider = new CAPIFlatServerDataProvider()
 			// Initialize setAPIUrl first with empty response
 			vi.spyOn(provider.requestProvider, 'registerRequest').mockResolvedValueOnce({ rows: [], rowCount: 0 })
@@ -205,7 +205,7 @@ describe('Server Data Providers — Stale Response & Error Handling (Issues 1 & 
 		})
 
 		it('CAPITreeServerDataProvider discards stale responses via _requestGeneration', async () => {
-			const { CAPITreeServerDataProvider } = await import('../../services/DataProvider/CAPITreeServerDataProvider')
+			const { CAPITreeServerDataProvider } = await import('#providers/DataProvider/CAPITreeServerDataProvider')
 			const provider = new CAPITreeServerDataProvider()
 			// Initialize setAPIUrl first with empty response
 			vi.spyOn(provider.requestProvider, 'registerRequest').mockResolvedValueOnce({ rows: [], rowCount: 0 })
@@ -244,7 +244,7 @@ describe('Server Data Providers — Stale Response & Error Handling (Issues 1 & 
 		})
 
 		it('handles valid empty result [] and { rows: [], rowCount: 0 } without getting stuck in loading', async () => {
-			const { normalizeDataResult } = await import('../../services/utils/dataHelper')
+			const { normalizeDataResult } = await import('#providers/utils/dataHelper')
 			
 			// Plain array normalization
 			const normArray = normalizeDataResult([{ id: 1 }, { id: 2 }])

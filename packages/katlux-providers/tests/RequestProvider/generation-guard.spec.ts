@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { RequestProvider } from '../../services/RequestProvider/RequestProvider'
-import { CAPIFlatServerDataProvider } from '../../services/DataProvider/CAPIFlatServerDataProvider'
-import { ACacheProvider } from '../../services/CacheProvider/ACacheProvider'
-import { EDataFilterOperator } from '../../services/types'
+import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
+import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
+import { ACacheProvider } from '#providers/CacheProvider/ACacheProvider'
+import { EDataFilterOperator } from '#providers/types'
 
 class StubCache extends ACacheProvider {
 	private store = new Map<string, { data: any; timestamp: number; lifetime: number }>()

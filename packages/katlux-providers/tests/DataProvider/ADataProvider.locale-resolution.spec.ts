@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
-import { setGlobalDataProviderConfig } from '../../services/DataProvider/ADataProvider'
-import type { IDataProviderOptions } from '../../services/types'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { setGlobalDataProviderConfig } from '#providers/DataProvider/ADataProvider'
+import type { IDataProviderOptions } from '#providers/types'
 
 describe('TASK-099: Unified DataProvider Locale Resolution', () => {
 	const originalUseNuxtApp = (globalThis as any).useNuxtApp

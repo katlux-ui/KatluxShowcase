@@ -1,14 +1,14 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, ref, nextTick } from 'vue'
-import KDatatableDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue'
-import KDatatableModern from '../../packages/katlux-preset-modern/src/runtime/components/KDatatable/KDatatable.vue'
-import KCheckboxDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KCheckbox/KCheckbox.vue'
-import KBulkActionsGlobal from '../../packages/katlux-toolkit/src/runtime/components/KBulkActions/KBulkActions.global.vue'
-import KTree from '../../packages/katlux-toolkit/src/runtime/components/KTree/KTree.global.vue'
-import { CFlatClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CFlatClientDataProvider'
-import { CTreeClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CTreeClientDataProvider'
-import type { IKDatatableAction } from '../../packages/katlux-providers/services/types'
+import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
+import KCheckboxDefault from '#toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
+import KBulkActionsGlobal from '#toolkit/components/KBulkActions/KBulkActions.global.vue'
+import KTree from '#toolkit/components/KTree/KTree.global.vue'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
+import type { IKDatatableAction } from '#providers/types'
 
 describe('BUG-060: Toolkit Selection Scope, Reactive Fields & KTree Virtual Decryption', () => {
 	const defaultStubs = {

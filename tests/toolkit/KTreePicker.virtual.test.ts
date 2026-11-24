@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
-import KTreePicker from '../../packages/katlux-toolkit/src/runtime/components/KTreePicker/KTreePicker.global.vue'
-import KTree from '../../packages/katlux-toolkit/src/runtime/components/KTree/KTree.global.vue'
-import { CTreeClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CTreeClientDataProvider'
+import KTreePicker from '#toolkit/components/KTreePicker/KTreePicker.global.vue'
+import KTree from '#toolkit/components/KTree/KTree.global.vue'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
 
 describe('KTreePicker Virtualization Unit Tests', () => {
 	const defaultGlobal = {

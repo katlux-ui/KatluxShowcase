@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { CAPIFlatClientDataProvider } from '../../services/DataProvider/CAPIFlatClientDataProvider'
-import { CAPITreeClientDataProvider } from '../../services/DataProvider/CAPITreeClientDataProvider'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { EDataFilterOperator } from '../../services/types'
+import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
+import { CAPITreeClientDataProvider } from '#providers/DataProvider/CAPITreeClientDataProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { EDataFilterOperator } from '#providers/types'
 
 describe('BUG-037: Optimistic Mutations Encrypted Cache Invariants & Blind Index Search', () => {
 	const secretKey = '01234567890123456789012345678901' // 32 bytes

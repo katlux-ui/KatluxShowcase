@@ -18,9 +18,9 @@ import {
 	type ICWebCryptoOptions,
 	type ICWebCryptoAESCBCOptions,
 	type ICNodeCryptoOptions
-} from '../../services/EncryptionProvider/index'
-import { buildEncryptionContext } from '../../services/DataProvider/encryptionHelpers'
-import { buildRequestEncryptionContext } from '../../services/RequestProvider/requestHelpers/requestIdentityHelpers'
+} from '#providers/EncryptionProvider/index'
+import { buildEncryptionContext } from '#providers/DataProvider/encryptionHelpers'
+import { buildRequestEncryptionContext } from '#providers/RequestProvider/requestHelpers/requestIdentityHelpers'
 
 describe('TASK-118: EncryptionProvider Type Alignment & Option-Forwarding Drift Guards', () => {
 	it('maintains compile-time exhaustive key coverage across option interfaces and key tuples', () => {

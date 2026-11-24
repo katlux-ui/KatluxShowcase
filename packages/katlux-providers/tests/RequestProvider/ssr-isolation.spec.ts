@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { RequestProvider } from '../../services/RequestProvider/RequestProvider'
-import { ECacheStrategy } from '../../services/types'
-import { CApplicationCache } from '../../services/CacheProvider/CApplicationCache'
-import { CServerSessionCache } from '../../services/CacheProvider/CServerSessionCache'
-import { CMemoryCache } from '../../services/CacheProvider/CMemoryCache'
-import { CacheProviderFactory } from '../../services/CacheProvider/CacheProviderFactory'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
+import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
+import { ECacheStrategy } from '#providers/types'
+import { CApplicationCache } from '#providers/CacheProvider/CApplicationCache'
+import { CServerSessionCache } from '#providers/CacheProvider/CServerSessionCache'
+import { CMemoryCache } from '#providers/CacheProvider/CMemoryCache'
+import { CacheProviderFactory } from '#providers/CacheProvider/CacheProviderFactory'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 
 describe('SSR Data & Session Isolation Suite (Security Hardening)', () => {
 	beforeEach(() => {

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { getSubtleCrypto, getRandomValues, getSafeKeyIdentifier } from '../../services/EncryptionProvider/cryptoUtils'
-import { clearBlindIndexKeyCache, _bidxHmacKeyCache } from '../../services/EncryptionProvider/keyManager/keySignatures'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { getSubtleCrypto, getRandomValues, getSafeKeyIdentifier } from '#providers/EncryptionProvider/cryptoUtils'
+import { clearBlindIndexKeyCache, _bidxHmacKeyCache } from '#providers/EncryptionProvider/keyManager/keySignatures'
 
 describe('CKeyManager — Core Key Ops, Wrapping & KDF', () => {
 	it('generates random byte buffers with specified lengths', () => {

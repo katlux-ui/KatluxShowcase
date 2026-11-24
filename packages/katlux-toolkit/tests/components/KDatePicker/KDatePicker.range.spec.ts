@@ -1,125 +1,72 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect } from 'vitest'
 import { nextTick } from 'vue'
-import KDatePicker from '../../../src/runtime/components/KDatePicker/KDatePicker.global.vue'
-import KCalendar from '../../../src/runtime/components/KCalendar/KCalendar.global.vue'
-import KCalendarMonth from '../../../src/runtime/components/KCalendar/KCalendarMonth.global.vue'
-import KMaskTextbox from '../../../src/runtime/components/KMaskTextbox/KMaskTextbox.global.vue'
-import KDropdown from '../../../src/runtime/components/KDropdown/KDropdown.global.vue'
-import KIcon from '../../../src/runtime/components/KIcon/KIcon.global.vue'
-import { clearPresetComponentCache } from '../../../src/runtime/composables/usePresetComponent'
+import { useKDatePickerLogic } from '#toolkit/components/KDatePicker/KDatePicker.logic'
 
-describe('KDatePicker Range Mode Component Tests', () => {
-	beforeEach(() => {
-		clearPresetComponentCache()
-		document.body.innerHTML = ''
-	})
+describe('BUG-108: KDatePicker Range Mode Half-Finished Range Reconciliation', () => {
+	it('completes a 2-click range and reconciles an abandoned 1-click range on dropdown close', async () => {
+		const start = new Date(2026, 2, 10)
+		const end = new Date(2026, 2, 15)
 
-	afterEach(() => {
-		clearPresetComponentCache()
-		document.body.innerHTML = ''
-	})
+		// 1. Completing a 2-click range
+		const completed = useKDatePickerLogic({
+			range: true,
+			format: 'DD.MM.YYYY',
+		} as any)
 
-	const globalComponents = {
-		KCalendar,
-		KCalendarMonth,
-		KMaskTextbox,
-		KDropdown,
-		KIcon,
-	}
+		completed.textboxClicked()
+		expect(completed.calendarShow.value).toBe(true)
+		completed.dateSelected(start)
+		expect(completed._date.value).toEqual([start, null])
+		expect(completed.maskedModel.value).toBe('10.03.2026 - ')
+		expect(completed.calendarShow.value).toBe(true)
 
-	it('renders with range mode enabled and accepts range prop', async () => {
-		const wrapper = mount(KDatePicker, {
-			attachTo: document.body,
-			props: {
-				range: true,
-				format: 'YYYY-MM-DD',
-				isOpen: true,
-			},
-			global: {
-				components: globalComponents,
-			},
-		})
+		completed.dateSelected(end)
+		expect(completed._date.value).toEqual([start, end])
+		expect(completed.maskedModel.value).toBe('10.03.2026 - 15.03.2026')
+		expect(completed.calendarShow.value).toBe(false)
 
+		// 2. Clicking only 1 date and closing the dropdown reconciles back to empty (no dangling start)
+		const abandoned = useKDatePickerLogic({
+			range: true,
+			format: 'DD.MM.YYYY',
+		} as any)
+
+		abandoned.textboxClicked()
+		abandoned.dateSelected(start)
 		await nextTick()
-		await new Promise((r) => setTimeout(r, 20))
+		expect(abandoned._date.value).toEqual([start, null])
 
-		const presetButtons = document.body.querySelectorAll<HTMLElement>('.k-datepicker-preset-btn')
-		expect(presetButtons.length).toBe(5)
-
-		const labels = Array.from(presetButtons).map((btn) => btn.textContent?.trim())
-		expect(labels).toContain('Today')
-		expect(labels).toContain('Yesterday')
-		expect(labels).toContain('Last 7 Days')
-		expect(labels).toContain('Last 30 Days')
-		expect(labels).toContain('This Month')
-
-		wrapper.unmount()
-	})
-
-	it('emits update:modelValue with [startDate, endDate] array when quick-select preset clicked', async () => {
-		const wrapper = mount(KDatePicker, {
-			attachTo: document.body,
-			props: {
-				range: true,
-				format: 'YYYY-MM-DD',
-				isOpen: true,
-			},
-			global: {
-				components: globalComponents,
-			},
-		})
-
-		await nextTick()
-		await new Promise((r) => setTimeout(r, 20))
-
-		const todayBtn = document.body.querySelector<HTMLElement>('.k-datepicker-preset-btn')
-		expect(todayBtn).not.toBeNull()
-
-		todayBtn!.click()
+		abandoned.calendarShow.value = false
 		await nextTick()
 
-		const emitted = wrapper.emitted('update:modelValue')
-		expect(emitted).toBeTruthy()
-		const payload = emitted![0][0] as [Date, Date]
-		expect(Array.isArray(payload)).toBe(true)
-		expect(payload.length).toBe(2)
-		expect(payload[0]).toBeInstanceOf(Date)
-		expect(payload[1]).toBeInstanceOf(Date)
+		expect(abandoned._date.value).toEqual([])
+		expect(abandoned.maskedModel.value).toBe('')
 
-		wrapper.unmount()
+		// Subsequent open & click starts a fresh range rather than pairing with the abandoned start
+		abandoned.textboxClicked()
+		abandoned.dateSelected(end)
+		expect(abandoned._date.value).toEqual([end, null])
+		expect(abandoned.maskedModel.value).toBe('15.03.2026 - ')
 	})
 
-	it('highlights range track and emits range upon selecting two dates in calendar', async () => {
-		const startDate = new Date(2026, 5, 5)
-		const endDate = new Date(2026, 5, 12)
+	it('reconciles partial text input back to committed modelValue on blur / close', async () => {
+		const committedStart = new Date(2026, 2, 1)
+		const committedEnd = new Date(2026, 2, 5)
 
-		const wrapper = mount(KDatePicker, {
-			attachTo: document.body,
-			props: {
-				range: true,
-				format: 'YYYY-MM-DD',
-				modelValue: [startDate, endDate],
-				isOpen: true,
-			},
-			global: {
-				components: globalComponents,
-			},
-		})
+		const logic = useKDatePickerLogic({
+			range: true,
+			format: 'DD.MM.YYYY',
+			modelValue: [committedStart, committedEnd],
+		} as any)
 
+		expect(logic.maskedModel.value).toBe('01.03.2026 - 05.03.2026')
+
+		// User edits text into an incomplete range string
+		logic.maskedModel.value = '10.03.2026 - '
 		await nextTick()
-		await new Promise((r) => setTimeout(r, 20))
 
-		// Days within the range should have .in-range class
-		const inRangeDays = document.body.querySelectorAll('.day.in-range')
-		expect(inRangeDays.length).toBeGreaterThan(0)
-
-		const rangeStart = document.body.querySelector('.day.range-start')
-		expect(rangeStart).not.toBeNull()
-
-		const rangeEnd = document.body.querySelector('.day.range-end')
-		expect(rangeEnd).not.toBeNull()
-
-		wrapper.unmount()
+		logic.reconcileIncompleteRange()
+		expect(logic._date.value).toEqual([committedStart, committedEnd])
+		expect(logic.maskedModel.value).toBe('01.03.2026 - 05.03.2026')
 	})
 })

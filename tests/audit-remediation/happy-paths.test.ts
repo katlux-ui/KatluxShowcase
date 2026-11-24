@@ -13,9 +13,9 @@ import {
 	CTreeClientDataProvider,
 	CAPIFlatClientDataProvider
 } from '@katlux/providers'
-import KTree from '../../packages/katlux-toolkit/src/runtime/components/KTree/KTree.global.vue'
-import KTreePicker from '../../packages/katlux-toolkit/src/runtime/components/KTreePicker/KTreePicker.global.vue'
-import KDatatableGlobal from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDatatable.global.vue'
+import KTree from '#toolkit/components/KTree/KTree.global.vue'
+import KTreePicker from '#toolkit/components/KTreePicker/KTreePicker.global.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 
 const defaultGlobal = {
 	components: {

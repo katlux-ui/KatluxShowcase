@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { CApplicationCache } from '../../services/CacheProvider/CApplicationCache'
+import { CApplicationCache } from '#providers/CacheProvider/CApplicationCache'
 
 describe('CApplicationCache Unit & Watermark Tests', () => {
 	const cache = CApplicationCache.getInstance()

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { RequestProvider } from '../../services/RequestProvider/RequestProvider'
-import { resolveAmbientContext } from '../../services/RequestProvider/requestHelpers/requestIdentityHelpers'
-import { CAPIFlatServerDataProvider } from '../../services/DataProvider/CAPIFlatServerDataProvider'
+import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
+import { resolveAmbientContext } from '#providers/RequestProvider/requestHelpers/requestIdentityHelpers'
+import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
 
 describe('SSR contextless requests across await boundaries (BUG-107)', () => {
 	const origUseRequestEvent = (globalThis as any).useRequestEvent

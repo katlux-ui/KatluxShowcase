@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { RequestProvider } from '../../services/RequestProvider/RequestProvider'
-import { getPlatformApp } from '../../services/hydration/index'
+import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
+import { getPlatformApp } from '#providers/hydration/index'
 
 describe('SSR Context & Isolation Specification (Bug 2 - SSR Isolation)', () => {
 	const originalWindow = globalThis.window

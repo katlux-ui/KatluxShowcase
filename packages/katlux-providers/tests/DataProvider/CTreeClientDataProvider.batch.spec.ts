@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CTreeClientDataProvider } from '../../services/DataProvider/CTreeClientDataProvider'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
 
 describe('CTreeClientDataProvider In-Memory Batch Chunking Suite (TASK-054)', () => {
 	it('ingests entire tree dataset immediately when batchSize is false or undefined (default)', () => {

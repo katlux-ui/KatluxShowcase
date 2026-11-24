@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
-import { EDataFilterOperator } from '../../services/types'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { EDataFilterOperator } from '#providers/types'
 
 describe('ADataProvider State Management & Two-Way Sync (Tier 1)', () => {
 	it('should return snapshot via getState()', () => {

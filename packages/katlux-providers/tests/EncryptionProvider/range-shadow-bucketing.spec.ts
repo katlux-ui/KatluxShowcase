@@ -11,12 +11,12 @@ import {
 	getTierBucketRange,
 	computeRangeBucket,
 	resolveBucketsForRange
-} from '../../services/EncryptionProvider/rangeBucketing'
-import { CSearchIndex } from '../../services/EncryptionProvider/CSearchIndex'
-import { rewriteEncryptedFilters } from '../../services/EncryptionProvider/rewriteEncryptedFilters'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { EDataFilterOperator } from '../../services/types'
+} from '#providers/EncryptionProvider/rangeBucketing'
+import { CSearchIndex } from '#providers/EncryptionProvider/CSearchIndex'
+import { rewriteEncryptedFilters } from '#providers/EncryptionProvider/rewriteEncryptedFilters'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { EDataFilterOperator } from '#providers/types'
 
 describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', () => {
 	describe('1. Date / Timestamp Bucketing', () => {

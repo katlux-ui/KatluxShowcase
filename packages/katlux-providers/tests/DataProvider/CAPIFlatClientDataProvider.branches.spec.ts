@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CAPIFlatClientDataProvider } from '../../services/DataProvider/CAPIFlatClientDataProvider'
-import { ECacheStrategy } from '../../services/types'
+import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
+import { ECacheStrategy } from '#providers/types'
 
 describe('CAPIFlatClientDataProvider branch coverage', () => {
 	it('handles setData, allData, _extractRowId, _resetIndexTrackers, and hasMore', () => {

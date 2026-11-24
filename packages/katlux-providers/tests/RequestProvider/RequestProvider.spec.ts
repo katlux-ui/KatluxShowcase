@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { RequestProvider } from '../../services/RequestProvider/RequestProvider'
-import { ACacheProvider } from '../../services/CacheProvider/ACacheProvider'
+import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
+import { ACacheProvider } from '#providers/CacheProvider/ACacheProvider'
 
 // ─── Minimal in-memory cache stub ───────────────────────────────────────────
 // ACacheProvider calls cleanupExpired() in its constructor, before subclass field

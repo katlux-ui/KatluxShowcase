@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ADataProvider, setGlobalDataProviderConfig, getGlobalDataProviderConfig } from '../../services/DataProvider/ADataProvider'
+import { ADataProvider, setGlobalDataProviderConfig, getGlobalDataProviderConfig } from '#providers/DataProvider/ADataProvider'
 
 class TestDataProvider extends ADataProvider<any> {
 	async loadPageData() {}

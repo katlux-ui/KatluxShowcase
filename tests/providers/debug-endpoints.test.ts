@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import cachesHandler from '../../apps/showcase/server/api/debug/caches.get'
-import removeCacheHandler from '../../apps/showcase/server/api/debug/removeCache.delete'
+import cachesHandler from '~/server/api/debug/caches.get'
+import removeCacheHandler from '~/server/api/debug/removeCache.delete'
 
 describe('Debug Endpoints Security & Cookie Guard', () => {
 	const originalEnv = process.env.NODE_ENV

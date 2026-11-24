@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { CIndexedDBCache } from '../../services/CacheProvider/CIndexedDBCache'
-import { CMemoryCache } from '../../services/CacheProvider/CMemoryCache'
+import { CIndexedDBCache } from '#providers/CacheProvider/CIndexedDBCache'
+import { CMemoryCache } from '#providers/CacheProvider/CMemoryCache'
 
 describe('CIndexedDBCache Quota Guard & LRU Eviction (TASK-007)', () => {
 	let cache: CIndexedDBCache

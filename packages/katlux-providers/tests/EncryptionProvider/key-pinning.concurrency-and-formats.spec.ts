@@ -4,9 +4,9 @@ import {
 	CKeyManager,
 	CMemoryKeyPinningStore,
 	CIndexedDBKeyPinningStore
-} from '../../services/EncryptionProvider/index'
-import { KatluxIndexedDB } from '../../services/CacheProvider/KatluxIndexedDB'
-import type { IKeyPin, IKeyPinChangeEvent } from '../../services/EncryptionProvider/types'
+} from '#providers/EncryptionProvider/index'
+import { KatluxIndexedDB } from '#providers/CacheProvider/KatluxIndexedDB'
+import type { IKeyPin, IKeyPinChangeEvent } from '#providers/EncryptionProvider/types'
 
 describe('Cryptographic Key Pinning Store — Concurrency, Rekeying & Authority Formats', () => {
 	beforeEach(() => {

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
 	normalizeFilterValue,
 	foldAscii
-} from '../../services/utils/normalization'
+} from '#providers/utils/normalization'
 import {
 	compareEqual,
 	compareIn,
@@ -11,13 +11,13 @@ import {
 	evaluateFilter,
 	filterData,
 	useFilterLogic
-} from '../../services/utils/filterLogic'
-import { CSearchIndex, normalizeIndexTerm } from '../../services/EncryptionProvider/CSearchIndex'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { rewriteEncryptedFilters } from '../../services/EncryptionProvider/rewriteEncryptedFilters'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
-import { CTreeClientDataProvider } from '../../services/DataProvider/CTreeClientDataProvider'
-import { EDataFilterOperator } from '../../services/types'
+} from '#providers/utils/filterLogic'
+import { CSearchIndex, normalizeIndexTerm } from '#providers/EncryptionProvider/CSearchIndex'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { rewriteEncryptedFilters } from '#providers/EncryptionProvider/rewriteEncryptedFilters'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
+import { EDataFilterOperator } from '#providers/types'
 
 describe('BUG-033: Turkish Locale and Unicode Normalization Parity', () => {
 	const hmacSecret = 'test-hmac-secret-32-chars-long-123456'

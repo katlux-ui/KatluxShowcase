@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import { RequestQueue } from '../../services/RequestProvider/RequestQueue'
-import { EQueueStorage } from '../../services/types'
-import { QueueStorageFactory } from '../../services/RequestProvider/QueueStorageFactory'
+import { RequestQueue } from '#providers/RequestProvider/RequestQueue'
+import { EQueueStorage } from '#providers/types'
+import { QueueStorageFactory } from '#providers/RequestProvider/QueueStorageFactory'
 
 describe('RequestQueue Binary & Multipart Serialization (BUG-014 Resolution)', () => {
 	beforeEach(() => {

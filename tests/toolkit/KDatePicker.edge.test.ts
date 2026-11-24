@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { useKDatePickerLogic } from '../../packages/katlux-toolkit/src/runtime/components/KDatePicker/KDatePicker.logic'
+import { useKDatePickerLogic } from '#toolkit/components/KDatePicker/KDatePicker.logic'
 
 describe('KDatePicker Edge Case & Boundary Tests (DEBT-005)', () => {
 	it('handles leap year dates (Feb 29) correctly in leap years', async () => {

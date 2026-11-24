@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { RequestProvider } from '../../services/RequestProvider/RequestProvider'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CRSAEncryptionProvider } from '../../services/EncryptionProvider/CRSAEncryptionProvider'
-import { CECDHEncryptionProvider } from '../../services/EncryptionProvider/CECDHEncryptionProvider'
-import { CWebCryptoAESCBCProvider } from '../../services/EncryptionProvider/CWebCryptoAESCBCProvider'
-import { ACacheProvider } from '../../services/CacheProvider/ACacheProvider'
+import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CRSAEncryptionProvider } from '#providers/EncryptionProvider/CRSAEncryptionProvider'
+import { CECDHEncryptionProvider } from '#providers/EncryptionProvider/CECDHEncryptionProvider'
+import { CWebCryptoAESCBCProvider } from '#providers/EncryptionProvider/CWebCryptoAESCBCProvider'
+import { ACacheProvider } from '#providers/CacheProvider/ACacheProvider'
 
 class StubCache extends ACacheProvider {
 	private store = new Map<string, { data: any; timestamp: number; lifetime: number }>()

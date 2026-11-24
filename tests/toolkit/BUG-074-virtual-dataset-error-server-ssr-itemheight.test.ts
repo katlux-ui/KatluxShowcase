@@ -10,9 +10,9 @@ import {
 	CTreeServerDataProvider,
 	EDataFilterOperator
 } from '@katlux/providers'
-import { useVirtualDataset } from '../../packages/katlux-toolkit/src/runtime/composables/useVirtualDataset'
-import KDatatableDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue'
-import KDatatableModern from '../../packages/katlux-preset-modern/src/runtime/components/KDatatable/KDatatable.vue'
+import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
+import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
 
 describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Guard & Dynamic itemHeight CSS', () => {
 	const originalFetch = (globalThis as any).$fetch

@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
-import { CAPIFlatClientDataProvider } from '../../services/DataProvider/CAPIFlatClientDataProvider'
-import { CTreeClientDataProvider } from '../../services/DataProvider/CTreeClientDataProvider'
-import { CAPITreeClientDataProvider } from '../../services/DataProvider/CAPITreeClientDataProvider'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { EDataFilterOperator, type IDataResult } from '../../services/types'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
+import { CAPITreeClientDataProvider } from '#providers/DataProvider/CAPITreeClientDataProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { EDataFilterOperator, type IDataResult } from '#providers/types'
 
 describe('BUG-065: Decrypted Row Cache Invalidation on Mutation, Refresh, Key Rotation & allData Replacement', () => {
 	const KEY_A = 'bug065-primary-secret-key-32byte!'

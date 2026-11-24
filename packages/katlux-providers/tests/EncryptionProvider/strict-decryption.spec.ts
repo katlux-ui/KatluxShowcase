@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CNodeCryptoEncryptionProvider } from '../../services/EncryptionProvider/CNodeCryptoEncryptionProvider'
-import { DECRYPT_ERROR_SENTINEL } from '../../services/EncryptionProvider/types'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
+import { DECRYPT_ERROR_SENTINEL } from '#providers/EncryptionProvider/types'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 
 describe('Strict Decryption Mode, Algorithm Whitelisting & Per-Field Error Reporting (TASK-029-2)', () => {
 	const secretPass = 'Tenant-Master-Key-Super-Secret-2026!'

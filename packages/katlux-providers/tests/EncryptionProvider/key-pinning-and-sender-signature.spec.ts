@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CRSAEncryptionProvider } from '../../services/EncryptionProvider/CRSAEncryptionProvider'
-import { CECDHEncryptionProvider } from '../../services/EncryptionProvider/CECDHEncryptionProvider'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { CMemoryKeyPinningStore } from '../../services/EncryptionProvider/CKeyPinningStore'
-import { createEncryptionProvider } from '../../services/EncryptionProvider/encryptionFactory'
-import { buildEncryptionContext } from '../../services/DataProvider/encryptionHelpers'
-import { buildRequestEncryptionContext } from '../../services/RequestProvider/requestHelpers/requestIdentityHelpers'
+import { CRSAEncryptionProvider } from '#providers/EncryptionProvider/CRSAEncryptionProvider'
+import { CECDHEncryptionProvider } from '#providers/EncryptionProvider/CECDHEncryptionProvider'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { CMemoryKeyPinningStore } from '#providers/EncryptionProvider/CKeyPinningStore'
+import { createEncryptionProvider } from '#providers/EncryptionProvider/encryptionFactory'
+import { buildEncryptionContext } from '#providers/DataProvider/encryptionHelpers'
+import { buildRequestEncryptionContext } from '#providers/RequestProvider/requestHelpers/requestIdentityHelpers'
 
 describe('BUG-119: Key Pinning (TOFU) & Sender Signature Verification', () => {
 	describe('CRSAEncryptionProvider TOFU Key Pinning', () => {

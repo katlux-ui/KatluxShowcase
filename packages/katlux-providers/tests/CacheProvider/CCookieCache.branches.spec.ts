@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { CCookieCache } from '../../services/CacheProvider/CCookieCache'
+import { CCookieCache } from '#providers/CacheProvider/CCookieCache'
 
 function makeEvent(cookieHeader = '', proto = 'http') {
 	const headers: Record<string, string> = {}

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { CIndexedDBCache } from '../../services/CacheProvider/CIndexedDBCache'
-import { KatluxIndexedDB } from '../../services/CacheProvider/KatluxIndexedDB'
+import { CIndexedDBCache } from '#providers/CacheProvider/CIndexedDBCache'
+import { KatluxIndexedDB } from '#providers/CacheProvider/KatluxIndexedDB'
 
 describe('CIndexedDBCache — branch coverage', () => {
 	let cache: CIndexedDBCache

@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { RequestProvider } from '../../services/RequestProvider/RequestProvider'
-import { RequestQueue } from '../../services/RequestProvider/RequestQueue'
-import { EQueueStorage, EDataFilterOperator } from '../../services/types'
-import { CFlatServerDataProvider } from '../../services/DataProvider/CFlatServerDataProvider'
-import { CAPIFlatServerDataProvider } from '../../services/DataProvider/CAPIFlatServerDataProvider'
+import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
+import { RequestQueue } from '#providers/RequestProvider/RequestQueue'
+import { EQueueStorage, EDataFilterOperator } from '#providers/types'
+import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
+import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
 
 describe('BUG-046: Server Request Deduplication, Context Isolation, Abort Fan-Out & Async Pagination', () => {
 	beforeEach(() => {

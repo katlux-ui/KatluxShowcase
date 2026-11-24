@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { CLocalStorageCache } from '../../services/CacheProvider/CLocalStorageCache'
-import { CMemoryCache } from '../../services/CacheProvider/CMemoryCache'
+import { CLocalStorageCache } from '#providers/CacheProvider/CLocalStorageCache'
+import { CMemoryCache } from '#providers/CacheProvider/CMemoryCache'
 
 describe('CLocalStorageCache — branch coverage', () => {
 	let cache: CLocalStorageCache

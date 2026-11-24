@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { RequestProvider } from '../../services/RequestProvider/RequestProvider'
-import { CAPIFlatServerDataProvider } from '../../services/DataProvider/CAPIFlatServerDataProvider'
-import { CAPITreeServerDataProvider } from '../../services/DataProvider/CAPITreeServerDataProvider'
+import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
+import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
+import { CAPITreeServerDataProvider } from '#providers/DataProvider/CAPITreeServerDataProvider'
 
 describe('Signal Forwarding, Abort Handling & Worst-Case Scenarios', () => {
 	beforeEach(() => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { encryptPayload } from '../../../services/EncryptionProvider/keyManager/keyRekeying'
+import { encryptPayload } from '#providers/EncryptionProvider/keyManager/keyRekeying'
 
 describe('keyRekeying branch coverage', () => {
 	it('encryptPayload validates inputs and handles AAD/kid options', async () => {
@@ -22,7 +22,7 @@ describe('keyRekeying branch coverage', () => {
 	})
 
 	it('encryptPayload validates inputs and supports string/Uint8Array/ArrayBuffer AAD and kid', async () => {
-		const { encryptPayload } = await import('../../../services/EncryptionProvider/keyManager/keyRekeying')
+		const { encryptPayload } = await import('#providers/EncryptionProvider/keyManager/keyRekeying')
 		const aesKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt'])
 		const hmacKey = await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, true, ['sign'])
 

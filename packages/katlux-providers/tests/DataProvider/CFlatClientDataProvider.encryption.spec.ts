@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CSearchIndex } from '../../services/EncryptionProvider/CSearchIndex'
-import { getCipherProvider } from '../../services/DataProvider/encryptionHelpers'
-import { buildEncryptedFilterRewriteOptions } from '../../services/DataProvider/outboundFilter'
-import { EDataFilterOperator } from '../../services/types'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CSearchIndex } from '#providers/EncryptionProvider/CSearchIndex'
+import { getCipherProvider } from '#providers/DataProvider/encryptionHelpers'
+import { buildEncryptedFilterRewriteOptions } from '#providers/DataProvider/outboundFilter'
+import { EDataFilterOperator } from '#providers/types'
 
 describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
 	const secretKey = 'flat-client-provider-secret-key32!'

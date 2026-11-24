@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { h, defineComponent } from 'vue'
-import KLayoutDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KLayout/KLayout.vue'
-import KLayoutGlobal from '../../packages/katlux-toolkit/src/runtime/components/KLayout/KLayout.global.vue'
+import KLayoutDefault from '#toolkit/presets/default/components/KLayout/KLayout.vue'
+import KLayoutGlobal from '#toolkit/components/KLayout/KLayout.global.vue'
 
 describe('KLayout Component (Toolkit Unit Tests)', () => {
 	it('renders full layout when all standard slots are provided', () => {

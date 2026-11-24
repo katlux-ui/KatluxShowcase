@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ADataProvider } from '../../services/DataProvider/ADataProvider'
+import { ADataProvider } from '#providers/DataProvider/ADataProvider'
 
 class TestDataProvider extends ADataProvider {
 	loadPageData(): void {}
@@ -154,8 +154,8 @@ describe('ADataProvider batchUpdates', () => {
 	})
 
 	it('CFlatServerDataProvider and CTreeServerDataProvider cancelPending aborts in-flight request', async () => {
-		const { CFlatServerDataProvider } = await import('../../services/DataProvider/CFlatServerDataProvider')
-		const { CTreeServerDataProvider } = await import('../../services/DataProvider/CTreeServerDataProvider')
+		const { CFlatServerDataProvider } = await import('#providers/DataProvider/CFlatServerDataProvider')
+		const { CTreeServerDataProvider } = await import('#providers/DataProvider/CTreeServerDataProvider')
 
 		let abortReceived = false
 		const flatServer = new CFlatServerDataProvider()
@@ -183,7 +183,7 @@ describe('ADataProvider batchUpdates', () => {
 	})
 
 	it('CTreeClientDataProvider setData preserves existing expanded nodes', async () => {
-		const { CTreeClientDataProvider } = await import('../../services/DataProvider/CTreeClientDataProvider')
+		const { CTreeClientDataProvider } = await import('#providers/DataProvider/CTreeClientDataProvider')
 		const tree = new CTreeClientDataProvider({ idKey: 'id', parentKey: 'parentId' })
 		tree.setData([
 			{ id: 1, parentId: null, name: 'Root' },

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CRSAEncryptionProvider } from '../../services/EncryptionProvider/CRSAEncryptionProvider'
+import { CRSAEncryptionProvider } from '#providers/EncryptionProvider/CRSAEncryptionProvider'
 
 describe('CRSAEncryptionProvider branch coverage', () => {
 	it('handles constructor variants, setDefaultKey, and key validation errors', async () => {

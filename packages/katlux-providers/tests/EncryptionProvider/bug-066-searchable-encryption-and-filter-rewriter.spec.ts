@@ -4,14 +4,14 @@ import {
 	computeDateBucket,
 	computeSteppedBucket,
 	computeTierBucket
-} from '../../services/EncryptionProvider/rangeBucketing'
+} from '#providers/EncryptionProvider/rangeBucketing'
 import {
 	rewriteEncryptedFilters,
 	CKeyManager,
 	CSearchIndex,
 	type IBlindIndexKeyring
-} from '../../services/EncryptionProvider'
-import { EDataFilterOperator, type IDataFilter } from '../../services/types'
+} from '#providers/EncryptionProvider'
+import { EDataFilterOperator, type IDataFilter } from '#providers/types'
 
 async function createHmacKey(secret = 'test-secret-key-material'): Promise<CryptoKey> {
 	const enc = new TextEncoder()

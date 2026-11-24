@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { EDataFilterOperator } from '../../../services/types'
-import { hasUnindexedEncryptedFilter } from '../../../services/DataProvider/dataProviderHelpers/paginationBatchHelpers'
+import { EDataFilterOperator } from '#providers/types'
+import { hasUnindexedEncryptedFilter } from '#providers/DataProvider/dataProviderHelpers/paginationBatchHelpers'
 
 describe('hasUnindexedEncryptedFilter (TASK-088)', () => {
 	const sampleRows = [{ id: 1, name: { __encrypted: true }, age: { __encrypted: true }, role: 'admin' }]

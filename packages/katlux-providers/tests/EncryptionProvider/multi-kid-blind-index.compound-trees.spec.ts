@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { rewriteEncryptedFilters } from '../../services/EncryptionProvider/index'
-import type { IBlindIndexKeyring, IDataFilter } from '../../services/types'
-import { EDataFilterOperator } from '../../services/types'
-import { createHmacKey, createRotatedKeyring } from '../../services/EncryptionProvider/multi-kid-blind-index.fixtures'
+import { rewriteEncryptedFilters } from '#providers/EncryptionProvider/index'
+import type { IBlindIndexKeyring, IDataFilter } from '#providers/types'
+import { EDataFilterOperator } from '#providers/types'
+import { createHmacKey, createRotatedKeyring } from '#providers/EncryptionProvider/multi-kid-blind-index.fixtures'
 
 describe('Multi-KID Blind Index Search — Compound Trees & Shorthand Filters', () => {
 	let keyring: IBlindIndexKeyring

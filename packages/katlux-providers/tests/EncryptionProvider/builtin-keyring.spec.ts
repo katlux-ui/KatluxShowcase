@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CNodeCryptoEncryptionProvider } from '../../services/EncryptionProvider/CNodeCryptoEncryptionProvider'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 
 describe('Built-in Keyring & Multi-Key Rotation Manager (TASK-029-3)', () => {
 	const key2025 = 'tenant-secret-passphrase-2025-legacy-key!'

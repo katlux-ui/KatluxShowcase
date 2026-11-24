@@ -4,8 +4,8 @@ import {
 	createDecryptionStream,
 	encryptBlob,
 	decryptBlob
-} from '../../services/EncryptionProvider/CWebCryptoStreamCipher'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
+} from '#providers/EncryptionProvider/CWebCryptoStreamCipher'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
 
 describe('CWebCryptoStreamCipher (TASK-036)', () => {
 	// Helper to pipe a stream or feed chunks into a TransformStream

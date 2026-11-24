@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { CAPIFlatClientDataProvider } from '../../services/DataProvider/CAPIFlatClientDataProvider'
-import { CAPITreeClientDataProvider } from '../../services/DataProvider/CAPITreeClientDataProvider'
+import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
+import { CAPITreeClientDataProvider } from '#providers/DataProvider/CAPITreeClientDataProvider'
 
 describe('BUG-102: Optimistic mutations on sparse onDemand buffers', () => {
 	beforeEach(() => {

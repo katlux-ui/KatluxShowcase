@@ -1,24 +1,24 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CWebCryptoAESCBCProvider } from '../../services/EncryptionProvider/CWebCryptoAESCBCProvider'
-import { CNodeCryptoEncryptionProvider } from '../../services/EncryptionProvider/CNodeCryptoEncryptionProvider'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { normalizeUrl } from '../../services/EncryptionProvider/AEncryptionProvider'
-import { buildAadString } from '../../services/EncryptionProvider/reencryptDataset'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CWebCryptoAESCBCProvider } from '#providers/EncryptionProvider/CWebCryptoAESCBCProvider'
+import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { normalizeUrl } from '#providers/EncryptionProvider/AEncryptionProvider'
+import { buildAadString } from '#providers/EncryptionProvider/reencryptDataset'
 import {
 	parseDateValue,
 	computeDateBucket,
 	computeSteppedBucket,
 	compareSteppedBuckets,
 	compareRangeBuckets
-} from '../../services/EncryptionProvider/rangeBucketing'
-import { normalizeFilterValue } from '../../services/utils/normalization'
-import { compareEqual, evaluateFilter } from '../../services/utils/filterLogic'
-import { sortData } from '../../services/utils/sortLogic'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
-import { CTreeClientDataProvider } from '../../services/DataProvider/CTreeClientDataProvider'
-import { EDataFilterOperator } from '../../services/types'
-import type { IEncryptedPayload } from '../../services/EncryptionProvider/types'
+} from '#providers/EncryptionProvider/rangeBucketing'
+import { normalizeFilterValue } from '#providers/utils/normalization'
+import { compareEqual, evaluateFilter } from '#providers/utils/filterLogic'
+import { sortData } from '#providers/utils/sortLogic'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
+import { EDataFilterOperator } from '#providers/types'
+import type { IEncryptedPayload } from '#providers/EncryptionProvider/types'
 
 describe('DEBT-036: Crypto & Search Hardening (PBKDF2, AAD, HMAC Framing, Normalization & Date/Bucket Precision)', () => {
 	const passphrase = 'debt-036-test-passphrase-!@#'

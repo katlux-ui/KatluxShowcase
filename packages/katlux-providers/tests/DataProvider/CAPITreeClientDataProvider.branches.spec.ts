@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CAPITreeClientDataProvider } from '../../services/DataProvider/CAPITreeClientDataProvider'
+import { CAPITreeClientDataProvider } from '#providers/DataProvider/CAPITreeClientDataProvider'
 
 describe('CAPITreeClientDataProvider — branch coverage', () => {
 	it('constructs with options and supports setEncryption/clearEncryption', () => {

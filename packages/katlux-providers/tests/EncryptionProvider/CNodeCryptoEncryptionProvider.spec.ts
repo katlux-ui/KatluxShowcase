@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import * as crypto from 'node:crypto'
-import { CNodeCryptoEncryptionProvider } from '../../services/EncryptionProvider/CNodeCryptoEncryptionProvider'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import type { IEncryptedPayload } from '../../services/EncryptionProvider/types'
+import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import type { IEncryptedPayload } from '#providers/EncryptionProvider/types'
 
 describe('CNodeCryptoEncryptionProvider — Core & Interoperability', () => {
 	const testSecret = 'node-crypto-server-secret-key-123'

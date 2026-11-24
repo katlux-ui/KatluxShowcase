@@ -5,7 +5,7 @@ import {
 	resolveEncryptedSortValue,
 	verifyEncryptedFilterCandidates,
 	type IProviderEncryptionHost
-} from '../../../services/DataProvider/dataProviderHelpers/encryptionBatchHelpers'
+} from '#providers/DataProvider/dataProviderHelpers/encryptionBatchHelpers'
 
 function createMockHost(overrides: Partial<IProviderEncryptionHost<any>> = {}): IProviderEncryptionHost<any> {
 	const cache = new Map<any, any>()

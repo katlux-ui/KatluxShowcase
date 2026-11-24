@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { EDataFilterOperator } from '../../services/types'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { EDataFilterOperator } from '#providers/types'
 
 describe('CFlatClientDataProvider - BUG-042 Client Filtering & Sorting on Encrypted Envelopes', () => {
 	const secretKey = 'flat-client-provider-secret-key32!'

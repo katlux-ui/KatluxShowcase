@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { CCookieCache } from '../../services/CacheProvider/CCookieCache'
+import { CCookieCache } from '#providers/CacheProvider/CCookieCache'
 
 describe('CCookieCache (Issue 3 & 11)', () => {
 	let cache: CCookieCache

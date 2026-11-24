@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { CServerSessionCache } from '../../services/CacheProvider/CServerSessionCache'
+import { CServerSessionCache } from '#providers/CacheProvider/CServerSessionCache'
 
 describe('CServerSessionCache branch coverage', () => {
 	let cache: CServerSessionCache

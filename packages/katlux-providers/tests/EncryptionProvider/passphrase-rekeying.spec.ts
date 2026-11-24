@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { getSubtleCrypto } from '../../services/EncryptionProvider/cryptoUtils'
-import type { IEncryptedPayload, IRekeyKeypairParams } from '../../services/EncryptionProvider/types'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { getSubtleCrypto } from '#providers/EncryptionProvider/cryptoUtils'
+import type { IEncryptedPayload, IRekeyKeypairParams } from '#providers/EncryptionProvider/types'
 
 describe('CKeyManager: Passphrase Re-Keying & Asymmetric Keypair Lifecycle', () => {
 	const currentPass = 'correct-horse-battery-staple-1'

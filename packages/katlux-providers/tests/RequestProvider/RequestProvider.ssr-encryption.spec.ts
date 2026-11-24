@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { RequestProvider } from '../../services/RequestProvider/RequestProvider'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CApplicationCache } from '../../services/CacheProvider/CApplicationCache'
-import { CMemoryCache } from '../../services/CacheProvider/CMemoryCache'
-import { ECacheStrategy } from '../../services/types'
-import { fetchWithSSR } from '../../services/hydration/index'
+import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CApplicationCache } from '#providers/CacheProvider/CApplicationCache'
+import { CMemoryCache } from '#providers/CacheProvider/CMemoryCache'
+import { ECacheStrategy } from '#providers/types'
+import { fetchWithSSR } from '#providers/hydration/index'
 
 describe('C6: SSR × Payload Encryption & Multi-Tenant Isolation (TASK-025-6)', () => {
 	const secretKeyA = 'secret-key-user-a-32-bytes-katlux!'

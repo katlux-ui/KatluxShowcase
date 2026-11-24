@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { CApplicationCache } from '../../services/CacheProvider/CApplicationCache'
+import { CApplicationCache } from '#providers/CacheProvider/CApplicationCache'
 
 describe('CApplicationCache branch coverage', () => {
 	let cache: CApplicationCache

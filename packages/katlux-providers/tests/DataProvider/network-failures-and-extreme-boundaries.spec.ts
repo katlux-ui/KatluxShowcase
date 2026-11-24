@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CAPIFlatClientDataProvider } from '../../services/DataProvider/CAPIFlatClientDataProvider'
-import { CAPIFlatServerDataProvider } from '../../services/DataProvider/CAPIFlatServerDataProvider'
+import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
+import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
 
 describe('Data Providers — Network Failures & Extreme Boundaries (TASK-010)', () => {
 	describe('Network Disconnects & HTTP Errors', () => {

@@ -5,7 +5,7 @@ import {
 	ERR_AUTH_UNAUTHORIZED,
 	ERR_CRYPTO_TAG_MISMATCH,
 	ERR_CRYPTO_AUTH_FAILED
-} from '../../services/EncryptionProvider/cryptoUtils'
+} from '#providers/EncryptionProvider/cryptoUtils'
 
 describe('isAuthOrDecryptionError Error Discrimination (DEBT-024)', () => {
 	it('identifies W3C WebCrypto OperationError', () => {

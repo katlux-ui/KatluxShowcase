@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CNodeCryptoEncryptionProvider } from '../../services/EncryptionProvider/CNodeCryptoEncryptionProvider'
-import { CSearchIndex } from '../../services/EncryptionProvider/CSearchIndex'
-import { getSubtleCrypto } from '../../services/EncryptionProvider/cryptoUtils'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
+import { CSearchIndex } from '#providers/EncryptionProvider/CSearchIndex'
+import { getSubtleCrypto } from '#providers/EncryptionProvider/cryptoUtils'
 
 describe('Cryptographic Key Management & Field Ciphers', () => {
 	describe('Feature 1: wrapHMACKeyForUser & unwrapHMACKeyForUser', () => {

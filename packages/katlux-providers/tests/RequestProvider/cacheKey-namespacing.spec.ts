@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { RequestProvider } from '../../services/RequestProvider/RequestProvider'
+import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
 
 const getKey = (provider: RequestProvider, url: string, options?: any): string => {
 	return (provider as any).getUniqueKey(url, options)
@@ -54,7 +54,7 @@ describe('RequestProvider cacheKey Namespacing', () => {
 
 	describe('Encrypted cache key security (BUG-028 - Option A)', () => {
 		it('does not contain fastKeyHash output or passphrase when using raw string passphrase', async () => {
-			const { fastKeyHash } = await import('../../services/EncryptionProvider/cryptoUtils')
+			const { fastKeyHash } = await import('#providers/EncryptionProvider/cryptoUtils')
 			const passphrase = 'super-secret-user-passphrase-2026!'
 			const fastHash = fastKeyHash(passphrase)
 

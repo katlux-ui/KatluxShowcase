@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { CFlatServerDataProvider } from '../../services/DataProvider/CFlatServerDataProvider'
-import { CTreeServerDataProvider } from '../../services/DataProvider/CTreeServerDataProvider'
-import * as hydration from '../../services/hydration'
+import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
+import { CTreeServerDataProvider } from '#providers/DataProvider/CTreeServerDataProvider'
+import * as hydration from '#providers/hydration'
 
-vi.mock('../../services/hydration', () => ({
+vi.mock('#providers/hydration', () => ({
 	getSSRData: vi.fn(() => null),
 	fetchWithSSR: vi.fn(async (_key: string, fetcher: () => Promise<any>) => await fetcher())
 }))

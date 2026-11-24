@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CTreeServerDataProvider } from '../../services/DataProvider/CTreeServerDataProvider'
-import { CAPITreeServerDataProvider } from '../../services/DataProvider/CAPITreeServerDataProvider'
+import { CTreeServerDataProvider } from '#providers/DataProvider/CTreeServerDataProvider'
+import { CAPITreeServerDataProvider } from '#providers/DataProvider/CAPITreeServerDataProvider'
 
 describe('CTreeServerDataProvider.fetchAll()', () => {
 	it('fetches unpaginated rows with pageSize 0 and sideChannel: true without mutating pageData or currentPage', async () => {

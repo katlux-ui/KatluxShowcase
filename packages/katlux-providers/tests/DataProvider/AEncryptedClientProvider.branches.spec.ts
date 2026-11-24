@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 
 describe('AEncryptedClientProvider — branch coverage', () => {
 	it('getDecryptedRow, cacheDecryptedRow, invalidateDecryptedRow, and clearDecryptedCache cover object/id/null branches', () => {

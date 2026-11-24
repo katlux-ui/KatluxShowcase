@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
-import { CAPIFlatClientDataProvider } from '../../services/DataProvider/CAPIFlatClientDataProvider'
-import { CTreeClientDataProvider } from '../../services/DataProvider/CTreeClientDataProvider'
-import { CAPITreeClientDataProvider } from '../../services/DataProvider/CAPITreeClientDataProvider'
-import { getSSRData } from '../../services/hydration'
-import { EDataFilterOperator } from '../../services/types'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
+import { CAPITreeClientDataProvider } from '#providers/DataProvider/CAPITreeClientDataProvider'
+import { getSSRData } from '#providers/hydration'
+import { EDataFilterOperator } from '#providers/types'
 
-vi.mock('../../services/hydration', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('../../services/hydration')>()
+vi.mock('#providers/hydration', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('#providers/hydration')>()
 	return {
 		...actual,
 		getSSRData: vi.fn()
@@ -15,8 +15,8 @@ vi.mock('../../services/hydration', async (importOriginal) => {
 })
 
 vi.resetModules()
-const { CAPITreeClientDataProvider: DynamicCAPITreeClientDataProvider } = await import('../../services/DataProvider/CAPITreeClientDataProvider')
-const { getSSRData: dynamicGetSSRData } = await import('../../services/hydration')
+const { CAPITreeClientDataProvider: DynamicCAPITreeClientDataProvider } = await import('#providers/DataProvider/CAPITreeClientDataProvider')
+const { getSSRData: dynamicGetSSRData } = await import('#providers/hydration')
 
 describe('TASK-089: Active filter & root pagination batch rowCount', () => {
 	beforeEach(() => {

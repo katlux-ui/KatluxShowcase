@@ -6,7 +6,7 @@ import {
 	reconstituteQueueBody,
 	normalizeHeadersRecord,
 	sanitizeQueuedOptions
-} from '../../../services/RequestProvider/requestHelpers/queueSerializationHelpers'
+} from '#providers/RequestProvider/requestHelpers/queueSerializationHelpers'
 
 describe('queueSerializationHelpers branch coverage', () => {
 	afterEach(() => {

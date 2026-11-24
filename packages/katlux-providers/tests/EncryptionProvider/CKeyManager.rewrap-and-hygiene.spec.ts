@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { getSubtleCrypto } from '../../services/EncryptionProvider/cryptoUtils'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { getSubtleCrypto } from '#providers/EncryptionProvider/cryptoUtils'
 
 describe('CKeyManager — Rewrapping, Dual Key Derivation & Extractability Hygiene', () => {
 	describe('rewrapAccountKeyForUser (TASK-029-4)', () => {

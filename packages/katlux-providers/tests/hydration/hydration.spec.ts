@@ -7,9 +7,9 @@ import {
 	fetchWithSSR,
 	clearSSRData,
 	getSSRPayload
-} from '../../services/hydration/index'
-import { CFlatServerDataProvider } from '../../services/DataProvider/CFlatServerDataProvider'
-import { CMemoryCache } from '../../services/CacheProvider/CMemoryCache'
+} from '#providers/hydration/index'
+import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
+import { CMemoryCache } from '#providers/CacheProvider/CMemoryCache'
 
 describe('Framework-Agnostic Hydration Bridge', () => {
 	beforeEach(() => {

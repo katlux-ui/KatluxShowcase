@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
-import { buildEncryptedFilterRewriteOptions, prepareOutboundFilter } from '../../services/DataProvider/outboundFilter'
-import { CAPIFlatServerDataProvider } from '../../services/DataProvider/CAPIFlatServerDataProvider'
-import { CAPITreeServerDataProvider } from '../../services/DataProvider/CAPITreeServerDataProvider'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { EDataFilterOperator, type IProviderEncryptionOptions } from '../../services/types'
+import { buildEncryptedFilterRewriteOptions, prepareOutboundFilter } from '#providers/DataProvider/outboundFilter'
+import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
+import { CAPITreeServerDataProvider } from '#providers/DataProvider/CAPITreeServerDataProvider'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { EDataFilterOperator, type IProviderEncryptionOptions } from '#providers/types'
 
 describe('outboundFilter (BUG-121)', () => {
 	const AES_KEY = 'bug121-aes-encryption-key-material-32'

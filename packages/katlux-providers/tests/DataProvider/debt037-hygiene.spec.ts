@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
-import { CTreeClientDataProvider } from '../../services/DataProvider/CTreeClientDataProvider'
-import { CAPIFlatServerDataProvider } from '../../services/DataProvider/CAPIFlatServerDataProvider'
-import { RequestProvider } from '../../services/RequestProvider/RequestProvider'
-import { CacheProviderFactory } from '../../services/CacheProvider/CacheProviderFactory'
-import { ECacheStrategy } from '../../services/types'
-import { sortData } from '../../services/utils/sortLogic'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
+import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
+import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
+import { CacheProviderFactory } from '#providers/CacheProvider/CacheProviderFactory'
+import { ECacheStrategy } from '#providers/types'
+import { sortData } from '#providers/utils/sortLogic'
 
 describe('DEBT-037: SSR Cookie Passthrough & Locale-Aware Sorting', () => {
 	beforeEach(() => {

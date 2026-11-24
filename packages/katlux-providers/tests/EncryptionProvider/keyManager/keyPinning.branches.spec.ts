@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { resolveAuthorityCryptoKey } from '../../../services/EncryptionProvider/keyManager/keyPinning'
+import { resolveAuthorityCryptoKey } from '#providers/EncryptionProvider/keyManager/keyPinning'
 
 describe('keyPinning branch coverage', () => {
 	it('resolveAuthorityCryptoKey handles null, Map, Array, and Record inputs', async () => {

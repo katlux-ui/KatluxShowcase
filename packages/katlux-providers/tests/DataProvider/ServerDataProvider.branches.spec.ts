@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CFlatServerDataProvider } from '../../services/DataProvider/CFlatServerDataProvider'
-import { CTreeServerDataProvider } from '../../services/DataProvider/CTreeServerDataProvider'
+import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
+import { CTreeServerDataProvider } from '#providers/DataProvider/CTreeServerDataProvider'
 
 describe('CFlatServerDataProvider & CTreeServerDataProvider branch coverage', () => {
 	it('CFlatServerDataProvider handles allData, setEncryption, clearEncryption, setContextKey, and default pageDataHandler', async () => {

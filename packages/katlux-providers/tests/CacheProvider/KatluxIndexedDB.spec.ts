@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { KatluxIndexedDB } from '../../services/CacheProvider/KatluxIndexedDB'
+import { KatluxIndexedDB } from '#providers/CacheProvider/KatluxIndexedDB'
 
 // Lightweight mock IDB for unit testing KatluxIndexedDB logic
 class MockIDBObjectStore {

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CTreeServerDataProvider } from '../../services/DataProvider/CTreeServerDataProvider'
+import { CTreeServerDataProvider } from '#providers/DataProvider/CTreeServerDataProvider'
 
 describe('CTreeServerDataProvider — branch coverage', () => {
 	it('constructs with options and supports setEncryption/clearEncryption/setContextKey', () => {

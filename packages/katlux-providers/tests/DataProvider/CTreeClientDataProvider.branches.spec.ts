@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CTreeClientDataProvider } from '../../services/DataProvider/CTreeClientDataProvider'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
 
 describe('CTreeClientDataProvider branch coverage', () => {
 	it('handles clearDecryptedCache, invalidateDecryptedRow, and _appendUniqueTreeRows', () => {

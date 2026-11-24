@@ -7,7 +7,7 @@ import {
 	clonePreservingProto,
 	hasArrayUnencryptedField,
 	normalizeDecryptError,
-} from '../../services/EncryptionProvider/encryptionHelpers'
+} from '#providers/EncryptionProvider/encryptionHelpers'
 
 describe('encryptionHelpers — branch coverage', () => {
 	it('aadToBytes handles undefined, string, Uint8Array, ArrayBufferView, ArrayBuffer, and empty', () => {

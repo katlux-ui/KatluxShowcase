@@ -10,8 +10,8 @@ import {
 	compareOr,
 	applyOperator,
 	evaluateFilter
-} from '../../services/utils/filterLogic'
-import { EDataFilterOperator } from '../../services/types'
+} from '#providers/utils/filterLogic'
+import { EDataFilterOperator } from '#providers/types'
 
 describe('filterLogic branch coverage', () => {
 	it('isEncryptedPayload handles primitives, objects, and __encrypted flag', () => {

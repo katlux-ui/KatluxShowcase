@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { evaluateSearchField } from '../../../services/EncryptionProvider/searchIndex/searchIndexEvaluator'
-import { EDataFilterOperator } from '../../../services/types'
+import { evaluateSearchField } from '#providers/EncryptionProvider/searchIndex/searchIndexEvaluator'
+import { EDataFilterOperator } from '#providers/types'
 
 describe('searchIndexEvaluator branch coverage', () => {
 	const makeCtx = (overrides: any = {}) => ({

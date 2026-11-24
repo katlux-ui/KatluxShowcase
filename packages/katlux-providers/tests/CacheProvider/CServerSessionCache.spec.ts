@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import type { ICacheEntry } from '../../services/types'
+import type { ICacheEntry } from '#providers/types'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -114,7 +114,7 @@ describe('CServerSessionCache', () => {
 
 	describe('get() via CServerSessionCache (server path)', () => {
 		it('returns data for a live entry and evicts expired entry', async () => {
-			const { CServerSessionCache } = await import('../../services/CacheProvider/CServerSessionCache')
+			const { CServerSessionCache } = await import('#providers/CacheProvider/CServerSessionCache')
 			const cache = new CServerSessionCache()
 			const ctx = { event: { context: { sessionId: 'lazy-evict-sess' } } }
 
@@ -139,7 +139,7 @@ describe('CServerSessionCache', () => {
 
 	describe('__no_session__ guard (no H3 event context)', () => {
 		it('set() with no event context is a no-op (no memory leak)', async () => {
-			const { CServerSessionCache } = await import('../../services/CacheProvider/CServerSessionCache')
+			const { CServerSessionCache } = await import('#providers/CacheProvider/CServerSessionCache')
 			const cache = new CServerSessionCache()
 			// No context at all
 			await cache.set('ghost-key', { data: true }, 60_000, undefined)
@@ -152,7 +152,7 @@ describe('CServerSessionCache', () => {
 
 	describe('removeByPrefix scoped invalidation (DEBT-024)', () => {
 		it('scopes prefix invalidation strictly to caller session context', async () => {
-			const { CServerSessionCache } = await import('../../services/CacheProvider/CServerSessionCache')
+			const { CServerSessionCache } = await import('#providers/CacheProvider/CServerSessionCache')
 			const cache = new CServerSessionCache()
 
 			const ctxA = { event: { context: { sessionId: 'session-alpha' } } }
@@ -174,7 +174,7 @@ describe('CServerSessionCache', () => {
 		})
 
 		it('does NOT purge sessions when called without session context', async () => {
-			const { CServerSessionCache } = await import('../../services/CacheProvider/CServerSessionCache')
+			const { CServerSessionCache } = await import('#providers/CacheProvider/CServerSessionCache')
 			const cache = new CServerSessionCache()
 
 			const ctxA = { event: { context: { sessionId: 'session-alpha' } } }
@@ -192,7 +192,7 @@ describe('CServerSessionCache', () => {
 		})
 
 		it('allows explicit global invalidation across all sessions via allSessions: true', async () => {
-			const { CServerSessionCache } = await import('../../services/CacheProvider/CServerSessionCache')
+			const { CServerSessionCache } = await import('#providers/CacheProvider/CServerSessionCache')
 			const cache = new CServerSessionCache()
 
 			const ctxA = { event: { context: { sessionId: 'session-alpha' } } }

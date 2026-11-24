@@ -4,7 +4,7 @@ import {
 	canonicalizeJson,
 	type IAccessGrant,
 	type ISignedGrant
-} from '../../services/EncryptionProvider/index'
+} from '#providers/EncryptionProvider/index'
 
 describe('Signing Helpers, Canonical JSON (JCS) & Access Grants (TASK-029-5)', () => {
 	// ── 1. RFC 8785 Canonical JSON Serialization (canonicalizeJson) ───────────

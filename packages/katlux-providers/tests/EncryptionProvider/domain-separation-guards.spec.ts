@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { CSearchIndex } from '../../services/EncryptionProvider/CSearchIndex'
-import { reencryptBatch } from '../../services/EncryptionProvider/reencryptDataset'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
-import { EDataFilterOperator } from '../../services/types'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import type { IBlindIndexKeyring } from '../../services/EncryptionProvider/types'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { CSearchIndex } from '#providers/EncryptionProvider/CSearchIndex'
+import { reencryptBatch } from '#providers/EncryptionProvider/reencryptDataset'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { EDataFilterOperator } from '#providers/types'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import type { IBlindIndexKeyring } from '#providers/EncryptionProvider/types'
 
 describe('Searchable Encryption Domain Separation, Ingest Validation, Sorting Guards & Migration', () => {
 	let hmacKey: CryptoKey

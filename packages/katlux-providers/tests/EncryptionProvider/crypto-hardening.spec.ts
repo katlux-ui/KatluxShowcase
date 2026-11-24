@@ -10,11 +10,11 @@ import {
 	reencryptDataset,
 	CLocalStorageKeyPinningStore,
 	CMemoryKeyPinningStore
-} from '../../services/EncryptionProvider/index'
+} from '#providers/EncryptionProvider/index'
 import type {
 	IEncryptedPayload,
 	ISignedKeyResetAttestation
-} from '../../services/EncryptionProvider/types'
+} from '#providers/EncryptionProvider/types'
 
 describe('Cryptographic Primitives, Key Lifecycle & Storage Hardening', () => {
 	const passphrase = 'test-master-passphrase-2026!'

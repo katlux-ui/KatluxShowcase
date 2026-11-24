@@ -2,13 +2,13 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import {
 	CKeyManager,
 	rewriteEncryptedFilters
-} from '../../services/EncryptionProvider/index'
+} from '#providers/EncryptionProvider/index'
 import type {
 	IBlindIndexKeyring,
 	IDataFilter
-} from '../../services/types'
-import { EDataFilterOperator } from '../../services/types'
-import { createHmacKey, createRotatedKeyring } from '../../services/EncryptionProvider/multi-kid-blind-index.fixtures'
+} from '#providers/types'
+import { EDataFilterOperator } from '#providers/types'
+import { createHmacKey, createRotatedKeyring } from '#providers/EncryptionProvider/multi-kid-blind-index.fixtures'
 
 describe('Multi-KID Blind Index Search & Query Resolution (TASK-039)', () => {
 	let keyV1: CryptoKey

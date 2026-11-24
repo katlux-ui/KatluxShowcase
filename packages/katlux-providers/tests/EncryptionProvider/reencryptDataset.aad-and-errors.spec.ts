@@ -6,8 +6,8 @@ import {
 	CWebCryptoEncryptionProvider,
 	CNodeCryptoEncryptionProvider,
 	type IEncryptedPayload
-} from '../../services/EncryptionProvider/index'
-import { createAesKey } from '../../services/EncryptionProvider/reencryptDataset.fixtures'
+} from '#providers/EncryptionProvider/index'
+import { createAesKey } from '#providers/EncryptionProvider/reencryptDataset.fixtures'
 
 describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Provider AAD & Error Handling', () => {
 	describe('8. Provider AAD Alignment & Resilient Error Handling (BUG-026)', () => {

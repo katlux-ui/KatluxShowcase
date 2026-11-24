@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CNodeCryptoEncryptionProvider } from '../../services/EncryptionProvider/CNodeCryptoEncryptionProvider'
-import { createEncryptionProvider } from '../../services/EncryptionProvider/encryptionFactory'
-import { RequestProvider } from '../../services/RequestProvider/RequestProvider'
-import { getSubtleCrypto } from '../../services/EncryptionProvider/cryptoUtils'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
+import { createEncryptionProvider } from '#providers/EncryptionProvider/encryptionFactory'
+import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
+import { getSubtleCrypto } from '#providers/EncryptionProvider/cryptoUtils'
 import * as crypto from 'node:crypto'
 
 describe('BUG-068: Cryptographic Core Engine - Strict Mode Raw/CryptoKey, _warmedKey, Plaintext Detection', () => {

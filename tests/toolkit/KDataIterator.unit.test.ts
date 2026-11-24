@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick, h } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
-import KDataIterator from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDataIterator.global.vue'
-import KDataIteratorDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KDataIterator/KDataIterator.vue'
+import KDataIterator from '#toolkit/components/KDatatable/KDataIterator.global.vue'
+import KDataIteratorDefault from '#toolkit/presets/default/components/KDataIterator/KDataIterator.vue'
 
 describe('KDataIterator Layout & Grid Column Toggle (BUG-086)', () => {
 	const defaultStubs = {

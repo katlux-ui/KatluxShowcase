@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { AEncryptionProvider, normalizeUrl } from '../../services/EncryptionProvider/AEncryptionProvider'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CNodeCryptoEncryptionProvider } from '../../services/EncryptionProvider/CNodeCryptoEncryptionProvider'
-import { RequestProvider } from '../../services/RequestProvider/RequestProvider'
+import { AEncryptionProvider, normalizeUrl } from '#providers/EncryptionProvider/AEncryptionProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
+import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
 
 describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', () => {
 	const secretKey = 'test-secret-key-32-chars-length!'

@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, nextTick } from 'vue'
 import { z } from 'zod'
-import { useKatluxForm } from '../../packages/katlux-toolkit/src/runtime/composables/useKatluxForm'
-import { CFlatClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CFlatClientDataProvider'
+import { useKatluxForm } from '#toolkit/composables/useKatluxForm'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 import {
 	integrationGlobalComponents,
 	setupFormIntegrationEnv,

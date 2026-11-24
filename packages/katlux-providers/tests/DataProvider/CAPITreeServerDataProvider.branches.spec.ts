@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CAPITreeServerDataProvider } from '../../services/DataProvider/CAPITreeServerDataProvider'
-import { ECacheStrategy, EDataFilterOperator } from '../../services/types'
+import { CAPITreeServerDataProvider } from '#providers/DataProvider/CAPITreeServerDataProvider'
+import { ECacheStrategy, EDataFilterOperator } from '#providers/types'
 
 describe('CAPITreeServerDataProvider branch coverage', () => {
 	it('handles constructor options, encryption, refresh, refreshData, and mutations', async () => {

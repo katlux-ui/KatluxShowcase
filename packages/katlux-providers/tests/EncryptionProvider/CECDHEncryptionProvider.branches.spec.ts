@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CECDHEncryptionProvider } from '../../services/EncryptionProvider/CECDHEncryptionProvider'
+import { CECDHEncryptionProvider } from '#providers/EncryptionProvider/CECDHEncryptionProvider'
 
 describe('CECDHEncryptionProvider branch coverage', () => {
 	it('handles constructor variants, setDefaultKey, and key validation errors', async () => {

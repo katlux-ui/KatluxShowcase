@@ -1,15 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import * as crypto from 'node:crypto'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { DEFAULT_KEY_CACHE_MAX_SIZE, getSafeKeyIdentifier } from '../../services/EncryptionProvider/cryptoUtils'
-import { _bidxHmacKeyCache, clearBlindIndexKeyCache } from '../../services/EncryptionProvider/keyManager/keySignatures'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CNodeCryptoEncryptionProvider } from '../../services/EncryptionProvider/CNodeCryptoEncryptionProvider'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { DEFAULT_KEY_CACHE_MAX_SIZE, getSafeKeyIdentifier } from '#providers/EncryptionProvider/cryptoUtils'
+import { _bidxHmacKeyCache, clearBlindIndexKeyCache } from '#providers/EncryptionProvider/keyManager/keySignatures'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
 import {
 	ephemeralKeyDiscriminators,
 	getEphemeralPassphraseDiscriminator,
 	resetEphemeralDiscriminators
-} from '../../services/RequestProvider/requestHelpers/requestIdentityHelpers'
+} from '#providers/RequestProvider/requestHelpers/requestIdentityHelpers'
 
 function makeRawKey32(index: number): Uint8Array {
 	const buf = new Uint8Array(32)

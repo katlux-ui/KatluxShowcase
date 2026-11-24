@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { isEncrypted } from '../../services/EncryptionProvider/index'
-import { isDataEncrypted } from '../../services/DataProvider/AAPIDataProvider'
-import type { IEncryptedPayload, TKdfStrategy, TKdfHash, TEncryptionAlgorithm } from '../../services/EncryptionProvider/types'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { isEncrypted } from '#providers/EncryptionProvider/index'
+import { isDataEncrypted } from '#providers/DataProvider/AAPIDataProvider'
+import type { IEncryptedPayload, TKdfStrategy, TKdfHash, TEncryptionAlgorithm } from '#providers/EncryptionProvider/types'
 
 describe('CWebCryptoEncryptionProvider — Lifecycle, Isolation & Hardening', () => {
 	const testSecret = 'super-secret-master-key-32-chars!'

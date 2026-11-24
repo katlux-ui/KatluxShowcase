@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
-import { useKTextboxLogic } from '../../packages/katlux-toolkit/src/runtime/components/KTextbox/KTextbox.logic'
-import { useKDatePickerLogic } from '../../packages/katlux-toolkit/src/runtime/components/KDatePicker/KDatePicker.logic'
-import { useKTreeLogic } from '../../packages/katlux-toolkit/src/runtime/components/KTree/KTree.logic'
-import { CTreeClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CTreeClientDataProvider'
+import { useKTextboxLogic } from '#toolkit/components/KTextbox/KTextbox.logic'
+import { useKDatePickerLogic } from '#toolkit/components/KDatePicker/KDatePicker.logic'
+import { useKTreeLogic } from '#toolkit/components/KTree/KTree.logic'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
 
 describe('UI Toolkit Components — Worst Cases & Extreme Inputs (TASK-010)', () => {
 	describe('KTextbox Extreme Inputs: XSS, Surrogates, 100k Characters', () => {

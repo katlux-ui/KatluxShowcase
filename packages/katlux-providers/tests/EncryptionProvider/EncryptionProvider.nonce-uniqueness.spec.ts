@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CNodeCryptoEncryptionProvider } from '../../services/EncryptionProvider/CNodeCryptoEncryptionProvider'
-import { CWebCryptoAESCBCProvider } from '../../services/EncryptionProvider/CWebCryptoAESCBCProvider'
-import { CSearchIndex } from '../../services/EncryptionProvider/CSearchIndex'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
+import { CWebCryptoAESCBCProvider } from '#providers/EncryptionProvider/CWebCryptoAESCBCProvider'
+import { CSearchIndex } from '#providers/EncryptionProvider/CSearchIndex'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
 
 describe('C5: IV & Nonce Uniqueness Security Integration Tests (TASK-025-5)', () => {
 	const secretKey = '32-bytes-super-secret-key-katlux!'

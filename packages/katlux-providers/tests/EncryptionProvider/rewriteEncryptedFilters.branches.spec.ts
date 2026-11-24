@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { rewriteEncryptedFilters } from '../../services/EncryptionProvider/rewriteEncryptedFilters'
-import { EDataFilterOperator } from '../../services/types'
+import { rewriteEncryptedFilters } from '#providers/EncryptionProvider/rewriteEncryptedFilters'
+import { EDataFilterOperator } from '#providers/types'
 
 describe('rewriteEncryptedFilters branch coverage', () => {
 	it('throws when options is missing or not an object', async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 
 interface ITestRow {
 	id: number

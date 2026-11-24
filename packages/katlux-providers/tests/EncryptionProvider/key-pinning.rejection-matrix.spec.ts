@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { CKeyManager, CMemoryKeyPinningStore } from '../../services/EncryptionProvider/index'
+import { CKeyManager, CMemoryKeyPinningStore } from '#providers/EncryptionProvider/index'
 
 describe('Cryptographic Key Pinning Store — Attestation Rejection Matrix (TASK-038)', () => {
 	// ── 4. Comprehensive Rejection Matrix (One Test Each) ────────────────────

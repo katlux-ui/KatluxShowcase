@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { effectScope } from 'vue'
-import { CTreeClientDataProvider } from '../../packages/katlux-providers/services'
-import { useKTreeViewLogic } from '../../packages/katlux-toolkit/src/runtime/components/KTreeView/KTreeView.logic'
+import { CTreeClientDataProvider } from '@katlux/providers'
+import { useKTreeViewLogic } from '#toolkit/components/KTreeView/KTreeView.logic'
 
 describe('KTreeView Component & Provider Integration Tests (DEBT-005)', () => {
 	const createSampleTreeData = () => [

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 
 describe('Large Dataset Performance & Call Stack Protection (1,000,000 Records)', () => {
 	it('CFlatClientDataProvider ingests 1,000,000 records without call stack errors and paginates in O(1)', () => {

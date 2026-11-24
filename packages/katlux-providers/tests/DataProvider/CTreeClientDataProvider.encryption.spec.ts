@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { CTreeClientDataProvider } from '../../services/DataProvider/CTreeClientDataProvider'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { EDataFilterOperator } from '../../services/types'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { EDataFilterOperator } from '#providers/types'
 
 describe('CTreeClientDataProvider Encryption Suite (DEBT-005)', () => {
 	const secretKey = 'tree-client-provider-secret-key32!'

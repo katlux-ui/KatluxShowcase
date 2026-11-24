@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import { CServerSessionCache } from '../../services/CacheProvider/CServerSessionCache'
+import { CServerSessionCache } from '#providers/CacheProvider/CServerSessionCache'
 
 describe('CServerSessionCache Server Cleanup', () => {
 	beforeEach(() => {

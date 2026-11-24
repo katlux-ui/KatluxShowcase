@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { createEncryptionProvider } from '../../services/EncryptionProvider/encryptionFactory'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CWebCryptoAESCBCProvider } from '../../services/EncryptionProvider/CWebCryptoAESCBCProvider'
-import { CRSAEncryptionProvider } from '../../services/EncryptionProvider/CRSAEncryptionProvider'
-import { CECDHEncryptionProvider } from '../../services/EncryptionProvider/CECDHEncryptionProvider'
-import { CNodeCryptoEncryptionProvider } from '../../services/EncryptionProvider/CNodeCryptoEncryptionProvider'
+import { createEncryptionProvider } from '#providers/EncryptionProvider/encryptionFactory'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CWebCryptoAESCBCProvider } from '#providers/EncryptionProvider/CWebCryptoAESCBCProvider'
+import { CRSAEncryptionProvider } from '#providers/EncryptionProvider/CRSAEncryptionProvider'
+import { CECDHEncryptionProvider } from '#providers/EncryptionProvider/CECDHEncryptionProvider'
+import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
 
 describe('createEncryptionProvider (encryptionFactory)', () => {
 	const secret = 'factory-test-secret-key-123456!'

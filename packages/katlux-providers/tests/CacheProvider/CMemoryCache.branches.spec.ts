@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { CMemoryCache } from '../../services/CacheProvider/CMemoryCache'
-import * as hydration from '../../services/hydration'
+import { CMemoryCache } from '#providers/CacheProvider/CMemoryCache'
+import * as hydration from '#providers/hydration'
 
 describe('CMemoryCache branch coverage', () => {
 	let cache: CMemoryCache

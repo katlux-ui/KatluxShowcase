@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { reactive } from 'vue'
-import KPaginationGlobal from '../../packages/katlux-toolkit/src/runtime/components/KPagination/KPagination.global.vue'
-import KDatatableGlobal from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDatatable.global.vue'
-import { CFlatClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CFlatClientDataProvider'
+import KPaginationGlobal from '#toolkit/components/KPagination/KPagination.global.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 
 // Mock vue-router
 const mockQuery = reactive<Record<string, any>>({})

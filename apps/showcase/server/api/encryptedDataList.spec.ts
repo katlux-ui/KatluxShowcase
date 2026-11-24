@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import handler from './encryptedDataList.get'
-import { DEMO_SERVER_PASSPHRASE as DEMO_ENCRYPTION_KEY } from '../utils/demoCrypto'
+import handler from '~/server/api/encryptedDataList.get'
+import { DEMO_SERVER_PASSPHRASE as DEMO_ENCRYPTION_KEY } from '~/server/utils/demoCrypto'
 import { CWebCryptoEncryptionProvider, decryptPageRows, type IDataResult } from '@katlux/providers'
 
 interface IMockH3Event {

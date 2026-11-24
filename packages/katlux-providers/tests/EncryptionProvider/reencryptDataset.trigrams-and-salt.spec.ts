@@ -6,8 +6,8 @@ import {
 	CWebCryptoEncryptionProvider,
 	type IBlindIndexKeyring,
 	type IEncryptedPayload
-} from '../../services/EncryptionProvider/index'
-import { createAesKey, createHmacKey } from '../../services/EncryptionProvider/reencryptDataset.fixtures'
+} from '#providers/EncryptionProvider/index'
+import { createAesKey, createHmacKey } from '#providers/EncryptionProvider/reencryptDataset.fixtures'
 
 describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Trigrams, Salt & Hardened Re-Indexing', () => {
 	describe('10. BUG-053 / BUG-067: Trigram Re-indexing, Per-Row Salt & Strict Integrity', () => {

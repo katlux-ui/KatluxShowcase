@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { RequestQueue } from '../../services/RequestProvider/RequestQueue'
+import { RequestQueue } from '#providers/RequestProvider/RequestQueue'
 
 describe('RequestQueue — branch coverage', () => {
 	beforeEach(() => {

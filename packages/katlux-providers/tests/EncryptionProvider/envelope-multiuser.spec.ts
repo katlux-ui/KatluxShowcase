@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { CRSAEncryptionProvider } from '../../services/EncryptionProvider/CRSAEncryptionProvider'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { getSubtleCrypto } from '../../services/EncryptionProvider/cryptoUtils'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { CRSAEncryptionProvider } from '#providers/EncryptionProvider/CRSAEncryptionProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { getSubtleCrypto } from '#providers/EncryptionProvider/cryptoUtils'
 
 describe('Multi-User Multi-Tenant Envelope Encryption', () => {
 	it('allows User A to insert and User B to view under the same Account using Envelope Encryption', async () => {

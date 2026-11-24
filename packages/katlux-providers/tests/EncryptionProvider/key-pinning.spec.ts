@@ -5,13 +5,13 @@ import {
 	CMemoryKeyPinningStore,
 	CLocalStorageKeyPinningStore,
 	CIndexedDBKeyPinningStore
-} from '../../services/EncryptionProvider/index'
-import { KatluxIndexedDB } from '../../services/CacheProvider/KatluxIndexedDB'
+} from '#providers/EncryptionProvider/index'
+import { KatluxIndexedDB } from '#providers/CacheProvider/KatluxIndexedDB'
 import type {
 	IKeyPin,
 	IKeyPinningStore,
 	IKeyPinChangeEvent
-} from '../../services/EncryptionProvider/types'
+} from '#providers/EncryptionProvider/types'
 
 describe('Cryptographic Key Pinning Store (TOFU) & Reset Attestation Protocol (TASK-038)', () => {
 	beforeEach(() => {

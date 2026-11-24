@@ -6,8 +6,8 @@ import {
 	CWebCryptoEncryptionProvider,
 	type IBlindIndexKeyring,
 	type IEncryptedPayload
-} from '../../services/EncryptionProvider/index'
-import { createAesKey, createHmacKey, encryptValue } from '../../services/EncryptionProvider/reencryptDataset.fixtures'
+} from '#providers/EncryptionProvider/index'
+import { createAesKey, createHmacKey, encryptValue } from '#providers/EncryptionProvider/reencryptDataset.fixtures'
 
 describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) — Core & Flow', () => {
 	describe('1. Selective Field Processing & reencryptBatch', () => {

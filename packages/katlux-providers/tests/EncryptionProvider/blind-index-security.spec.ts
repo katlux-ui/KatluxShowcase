@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CNodeCryptoEncryptionProvider } from '../../services/EncryptionProvider/CNodeCryptoEncryptionProvider'
-import { CSearchIndex } from '../../services/EncryptionProvider/CSearchIndex'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
-import { getSubtleCrypto, textEncoder } from '../../services/EncryptionProvider/cryptoUtils'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
+import { CSearchIndex } from '#providers/EncryptionProvider/CSearchIndex'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { getSubtleCrypto, textEncoder } from '#providers/EncryptionProvider/cryptoUtils'
 
 describe('BUG-030: Blind Index Dedicated HMAC Key & Domain Separation', () => {
 	const dataKey = 'data-aes-gcm-master-passphrase-32b!'

@@ -5,8 +5,8 @@ import {
 	evaluateFilter,
 	filterData,
 	useFilterLogic
-} from '../../services/utils/filterLogic'
-import { EDataFilterOperator } from '../../services/types'
+} from '#providers/utils/filterLogic'
+import { EDataFilterOperator } from '#providers/types'
 
 describe('BUG-067: Filter Logic Enhancements (Between Operator & Numeric Coercion)', () => {
 	describe('1. compareValues Numeric and Date Coercion', () => {

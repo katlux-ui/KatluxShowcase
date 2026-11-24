@@ -10,12 +10,12 @@ import {
 	computeRangeBucket,
 	resolveBucketsForRange,
 	resolveBucketsForRangeUnchecked
-} from '../../services/EncryptionProvider/rangeBucketing'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { CSearchIndex } from '../../services/EncryptionProvider/CSearchIndex'
-import { rewriteEncryptedFilters } from '../../services/EncryptionProvider/rewriteEncryptedFilters'
-import { evaluateFilter } from '../../services/utils/filterLogic'
-import { EDataFilterOperator, type IBlindIndexKeyring, type IDataFilter } from '../../services/types'
+} from '#providers/EncryptionProvider/rangeBucketing'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { CSearchIndex } from '#providers/EncryptionProvider/CSearchIndex'
+import { rewriteEncryptedFilters } from '#providers/EncryptionProvider/rewriteEncryptedFilters'
+import { evaluateFilter } from '#providers/utils/filterLogic'
+import { EDataFilterOperator, type IBlindIndexKeyring, type IDataFilter } from '#providers/types'
 
 async function createHmacKey(secret = 'bug093-hmac-secret'): Promise<CryptoKey> {
 	return crypto.subtle.importKey(

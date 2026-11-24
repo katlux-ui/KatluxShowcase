@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { CECDHEncryptionProvider } from '../../services/EncryptionProvider/CECDHEncryptionProvider'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import type { IKeyPair } from '../../services/EncryptionProvider/types'
+import { CECDHEncryptionProvider } from '#providers/EncryptionProvider/CECDHEncryptionProvider'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import type { IKeyPair } from '#providers/EncryptionProvider/types'
 
 describe('CECDHEncryptionProvider', () => {
 	let recipientPair: IKeyPair

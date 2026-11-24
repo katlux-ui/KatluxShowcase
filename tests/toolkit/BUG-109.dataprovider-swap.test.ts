@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
 import { reactive, ref, nextTick } from 'vue'
-import { useKDatatableLogic } from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDatatable.logic'
-import { useKDataIteratorLogic } from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDataIterator.logic'
-import { useKPaginationLogic } from '../../packages/katlux-toolkit/src/runtime/components/KPagination/KPagination.logic'
-import { useKComboboxLogic } from '../../packages/katlux-toolkit/src/runtime/components/KCombobox/KCombobox.logic'
-import { useKTreeViewLogic } from '../../packages/katlux-toolkit/src/runtime/components/KTreeView/KTreeView.logic'
-import { useKTreeLogic } from '../../packages/katlux-toolkit/src/runtime/components/KTree/KTree.logic'
+import { useKDatatableLogic } from '#toolkit/components/KDatatable/KDatatable.logic'
+import { useKDataIteratorLogic } from '#toolkit/components/KDatatable/KDataIterator.logic'
+import { useKPaginationLogic } from '#toolkit/components/KPagination/KPagination.logic'
+import { useKComboboxLogic } from '#toolkit/components/KCombobox/KCombobox.logic'
+import { useKTreeViewLogic } from '#toolkit/components/KTreeView/KTreeView.logic'
+import { useKTreeLogic } from '#toolkit/components/KTree/KTree.logic'
 
 function createMockProvider(opts: {
 	idKey?: string

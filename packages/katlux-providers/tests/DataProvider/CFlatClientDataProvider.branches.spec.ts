@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 
 describe('CFlatClientDataProvider branch coverage', () => {
 	it('handles constructor options, isBatchLoading, and batchProgress setters', () => {

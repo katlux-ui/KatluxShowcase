@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { CAPIFlatClientDataProvider } from '../../services/DataProvider/CAPIFlatClientDataProvider'
-import { CAPITreeClientDataProvider } from '../../services/DataProvider/CAPITreeClientDataProvider'
-import { getHydrationAdapter, setHydrationAdapter } from '../../services/hydration'
-import { encryptRows } from '../../services/DataProvider/encryptionHelpers'
+import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
+import { CAPITreeClientDataProvider } from '#providers/DataProvider/CAPITreeClientDataProvider'
+import { getHydrationAdapter, setHydrationAdapter } from '#providers/hydration'
+import { encryptRows } from '#providers/DataProvider/encryptionHelpers'
 
 function setSsrPayload(targetKey: string, payload: unknown): void {
 	setHydrationAdapter({

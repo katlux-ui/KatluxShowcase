@@ -10,7 +10,7 @@ const h3 = vi.hoisted(() => ({
 vi.mock('h3', () => h3)
 
 vi.resetModules()
-const { CCookieCache } = await import('../../services/CacheProvider/CCookieCache')
+const { CCookieCache } = await import('#providers/CacheProvider/CCookieCache')
 
 describe('CCookieCache security options (sameSite / secure / httpOnly / path)', () => {
 	let writes: string[]

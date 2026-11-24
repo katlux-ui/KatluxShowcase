@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildStaticTreeNodes, computeSortedTreeIds, paginateTreeNodes, buildFilteredTreeHierarchy } from '../../../services/DataProvider/dataProviderHelpers/treeStructureHelpers'
+import { buildStaticTreeNodes, computeSortedTreeIds, paginateTreeNodes, buildFilteredTreeHierarchy } from '#providers/DataProvider/dataProviderHelpers/treeStructureHelpers'
 
 describe('treeStructureHelpers — branch coverage', () => {
 	it('buildStaticTreeNodes handles normal hierarchy, orphan roots, and cycles', () => {

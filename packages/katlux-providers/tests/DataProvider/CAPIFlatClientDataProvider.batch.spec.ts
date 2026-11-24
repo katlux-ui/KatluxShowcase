@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { CAPIFlatClientDataProvider } from '../../services/DataProvider/CAPIFlatClientDataProvider'
-import type { IDataResult } from '../../services/types'
+import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
+import type { IDataResult } from '#providers/types'
 
 describe('CAPIFlatClientDataProvider Batch Ingestion Suite (TASK-054)', () => {
 	const API_URL = '/api/transactions'

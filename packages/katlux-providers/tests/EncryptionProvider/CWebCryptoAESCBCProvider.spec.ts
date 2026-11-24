@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CWebCryptoAESCBCProvider } from '../../services/EncryptionProvider/CWebCryptoAESCBCProvider'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import type { IEncryptedPayload } from '../../services/EncryptionProvider/types'
+import { CWebCryptoAESCBCProvider } from '#providers/EncryptionProvider/CWebCryptoAESCBCProvider'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import type { IEncryptedPayload } from '#providers/EncryptionProvider/types'
 
 describe('CWebCryptoAESCBCProvider', () => {
 	const testSecret = 'cbc-secure-passphrase-testing-123!'

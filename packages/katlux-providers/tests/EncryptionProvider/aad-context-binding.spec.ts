@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CNodeCryptoEncryptionProvider } from '../../services/EncryptionProvider/CNodeCryptoEncryptionProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
 
 describe('Context-Bound AEAD & Dynamic AAD Extensions (TASK-029-1)', () => {
 	const passphrase = 'test-context-bound-aad-secret-2026'
@@ -392,7 +392,7 @@ describe('Context-Bound AEAD & Dynamic AAD Extensions (TASK-029-1)', () => {
 
 	describe('CFlatClientDataProvider Integration', () => {
 		it('preserves and enforces aadFields during provider setData() and pagination', async () => {
-			const { CFlatClientDataProvider } = await import('../../services/DataProvider/CFlatClientDataProvider')
+			const { CFlatClientDataProvider } = await import('#providers/DataProvider/CFlatClientDataProvider')
 			const rawEmployees = [
 				{ id: 1, org_id: 'org-1', department: 'sales', bonus: '$5,000' },
 				{ id: 2, org_id: 'org-1', department: 'eng', bonus: '$12,000' }

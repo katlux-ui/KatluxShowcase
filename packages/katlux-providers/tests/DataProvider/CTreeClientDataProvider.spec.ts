@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CTreeClientDataProvider } from '../../services/DataProvider/CTreeClientDataProvider'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { EDataFilterOperator } from '../../services/types'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { EDataFilterOperator } from '#providers/types'
 
 describe('CTreeClientDataProvider - BUG-042 Tree Filtering & Sorting on Encrypted Envelopes', () => {
 	const secretKey = 'tree-client-provider-secret-key32!'

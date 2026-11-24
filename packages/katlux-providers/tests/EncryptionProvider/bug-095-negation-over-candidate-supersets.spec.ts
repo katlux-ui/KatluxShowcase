@@ -4,11 +4,11 @@ import {
 	SEARCH_FILTER_NOT_OPERATOR,
 	invertFilterOperator,
 	negateFilterNode
-} from '../../services/EncryptionProvider/CSearchIndex'
-import { compileTriStateFilterEvaluator } from '../../services/EncryptionProvider/searchIndex/searchIndexEvaluator'
-import { EDataFilterOperator, type IDataFilter } from '../../services/types'
-import { evaluateFilter } from '../../services/utils/filterLogic'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
+} from '#providers/EncryptionProvider/CSearchIndex'
+import { compileTriStateFilterEvaluator } from '#providers/EncryptionProvider/searchIndex/searchIndexEvaluator'
+import { EDataFilterOperator, type IDataFilter } from '#providers/types'
+import { evaluateFilter } from '#providers/utils/filterLogic'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 
 function createSeededRng(seed: number): () => number {
 	let state = seed >>> 0

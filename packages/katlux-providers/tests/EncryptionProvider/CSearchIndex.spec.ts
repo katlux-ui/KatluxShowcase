@@ -3,11 +3,11 @@ import {
 	CSearchIndex,
 	normalizeIndexTerm,
 	extractTrigrams
-} from '../../services/EncryptionProvider/CSearchIndex'
-import { EDataFilterOperator } from '../../services/types'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
-import { CWebCryptoEncryptionProvider } from '../../services/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
+} from '#providers/EncryptionProvider/CSearchIndex'
+import { EDataFilterOperator } from '#providers/types'
+import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 
 describe('CSearchIndex Unit Tests (Blind Index & Bloom Trigram Search)', () => {
 	const hmacSecret = 'blind-index-hmac-secret-key-32b!'

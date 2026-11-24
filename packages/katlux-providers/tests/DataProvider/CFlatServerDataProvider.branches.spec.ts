@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CFlatServerDataProvider } from '../../services/DataProvider/CFlatServerDataProvider'
+import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
 
 describe('CFlatServerDataProvider — branch coverage', () => {
 	it('constructs with options and supports setEncryption/clearEncryption/setContextKey', () => {

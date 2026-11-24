@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { CAPIFlatClientDataProvider } from '../../services/DataProvider/CAPIFlatClientDataProvider'
-import { EDataFilterOperator } from '../../services/types'
-import type { IDataResult, IBatchLoadedEvent } from '../../services/types'
+import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
+import { EDataFilterOperator } from '#providers/types'
+import type { IDataResult, IBatchLoadedEvent } from '#providers/types'
 
 describe('CAPIFlatClientDataProvider On-Demand Batch Loading Suite (TASK-055)', () => {
 	const API_URL = '/api/records'

@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import KDatatableDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue'
-import { CAPIFlatClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CAPIFlatClientDataProvider'
-import { CFlatServerDataProvider } from '../../packages/katlux-providers/services/DataProvider/CFlatServerDataProvider'
-import { CAPIFlatServerDataProvider } from '../../packages/katlux-providers/services/DataProvider/CAPIFlatServerDataProvider'
+import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
+import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
+import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
 import { VIRTUAL_MINIMAL_STUBS } from './KDatatable.virtual.fixtures'
 
 describe('KDatatable Virtual Scrolling API & Server Pagination (TASK-002 / BUG-021 / BUG-050)', () => {

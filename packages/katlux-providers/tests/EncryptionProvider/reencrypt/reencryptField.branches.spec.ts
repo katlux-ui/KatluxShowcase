@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isFieldBlindIndexStale } from '../../../services/EncryptionProvider/reencrypt/reencryptField'
+import { isFieldBlindIndexStale } from '#providers/EncryptionProvider/reencrypt/reencryptField'
 
 describe('reencryptField branch coverage', () => {
 	const makeKeyring = () => ({ activeKid: 'k1', keys: { k1: { key: {} as any, status: 'active' as const } } })
