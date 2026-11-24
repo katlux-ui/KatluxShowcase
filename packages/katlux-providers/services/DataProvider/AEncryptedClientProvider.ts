@@ -12,12 +12,20 @@ import {
 import { CSearchIndex } from '../EncryptionProvider/CSearchIndex'
 import { areKeysIdentical } from '../EncryptionProvider/cryptoUtils'
 import { isEncryptedPayload, extractFilterFieldNames } from '../utils/filterLogic'
+import { CLruMap } from './dataProviderHelpers/CLruMap'
 
 export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataProvider<TRow> {
 	encryption?: IProviderEncryptionOptions
 	protected _searchIndex?: CSearchIndex
-	protected _decryptedCache: Map<string | number, TRow> = new Map()
 	protected _decryptedRefCache: WeakMap<object, TRow> = new WeakMap()
+	protected _idToEncryptedRef: Map<string | number, object> = new Map()
+	protected _decryptedCache: Map<string | number, TRow> = new CLruMap(5000, (evictedId) => {
+		const ref = this._idToEncryptedRef.get(evictedId)
+		if (ref) {
+			this._decryptedRefCache.delete(ref)
+			this._idToEncryptedRef.delete(evictedId)
+		}
+	})
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)
@@ -86,6 +94,7 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 			this._decryptedRefCache.set(rowOrId, decryptedRow)
 			const id = (rowOrId as any)[this.idKey] ?? (rowOrId as any).id ?? (rowOrId as any)._id
 			if (id !== undefined && id !== null) {
+				this._idToEncryptedRef.set(id, rowOrId)
 				this._decryptedCache.set(id, decryptedRow)
 			}
 		} else if (rowOrId !== undefined && rowOrId !== null) {
@@ -95,6 +104,7 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 
 	clearDecryptedCache(): void {
 		this._decryptedCache.clear()
+		this._idToEncryptedRef.clear()
 		this._decryptedRefCache = new WeakMap()
 	}
 
@@ -110,7 +120,15 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 			const idKey = this.idKey || 'id'
 			const rowId = rowOrId[idKey] ?? rowOrId.id ?? rowOrId._id
 			this._deleteCacheIdVariants(this._decryptedCache, rowId)
+			if (rowId !== undefined && rowId !== null) {
+				this._idToEncryptedRef.delete(rowId)
+			}
 			return
+		}
+		const ref = this._idToEncryptedRef.get(rowOrId)
+		if (ref) {
+			this._decryptedRefCache.delete(ref)
+			this._idToEncryptedRef.delete(rowOrId)
 		}
 		this._deleteCacheIdVariants(this._decryptedCache, rowOrId)
 	}
@@ -122,15 +140,35 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		this.invalidateDecryptedRow(rowOrId)
 	}
 
-	async populateDecryptedCache(rows: TRow[]): Promise<void> {
+	private async _forEachChunk<T>(
+		items: T[],
+		options: { chunkSize?: number; isStale?: () => boolean } | undefined,
+		fn: (chunk: T[]) => Promise<void>
+	): Promise<void> {
+		const chunkSize = options?.chunkSize ?? 100
+		for (let offset = 0; offset < items.length; offset += chunkSize) {
+			if (options?.isStale?.()) return
+			const chunk = items.slice(offset, offset + chunkSize)
+			await fn(chunk)
+			if (options?.isStale?.()) return
+			if (offset + chunkSize < items.length) {
+				await new Promise<void>(resolve => setTimeout(resolve, 0))
+			}
+		}
+	}
+
+	async populateDecryptedCache(rows: TRow[], options?: { chunkSize?: number; isStale?: () => boolean }): Promise<void> {
 		if (!this.isEncryptionEnabled || !rows || rows.length === 0) return
 		try {
-			const { rows: decrypted, decrypted: success } = await this.decryptRows(rows)
-			if (success && decrypted) {
-				for (let i = 0; i < rows.length; i++) {
-					this.cacheDecryptedRow(rows[i], decrypted[i])
+			await this._forEachChunk(rows, options, async (chunk) => {
+				const { rows: decrypted, decrypted: success } = await this.decryptRows(chunk)
+				if (options?.isStale?.()) return
+				if (success && decrypted) {
+					for (let i = 0; i < chunk.length; i++) {
+						this.cacheDecryptedRow(chunk[i], decrypted[i])
+					}
 				}
-			}
+			})
 		} catch (err) {
 			console.warn('[Katlux Providers] Failed to populate decrypted cache:', err)
 		}
@@ -250,29 +288,41 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		this.clearDecryptedCache()
 	}
 
+	protected _getApiUrl(): string | undefined {
+		return undefined
+	}
+
+	private _extractPlainFields(row: any, fields?: string[]): Record<string, any> {
+		const plainFields: Record<string, any> = {}
+		if (!row || typeof row !== 'object') return plainFields
+		const targetFields = fields && fields.length > 0 ? fields : Object.keys(row)
+		for (const f of targetFields) {
+			if (row[f] !== undefined) {
+				plainFields[f] = row[f]
+			}
+		}
+		return plainFields
+	}
+
+	private async _indexEncryptedRows(encryptedRows: TRow[], plainRows: any[]): Promise<void> {
+		if (!this._searchIndex) return
+		await Promise.all(encryptedRows.map((encRow, idx) => {
+			const plainFields = this._extractPlainFields(plainRows[idx], this.encryption?.fields)
+			return this._searchIndex!.indexRow(encRow, plainFields)
+		}))
+	}
+
 	protected async encryptRows(rows: TRow[]): Promise<TRow[]> {
 		if (!this.isEncryptionEnabled || !rows || rows.length === 0) {
 			return rows
 		}
-		const plainMap = new Map<any, Record<string, any>>()
-		if (this._searchIndex) {
-			for (const r of rows) {
-				const plainFields: Record<string, any> = {}
-				const allKeys = new Set([...Object.keys(r as any || {}), ...(this.encryption?.fields || [])])
-				for (const f of allKeys) {
-					plainFields[f] = (r as any)[f]
-				}
-				plainMap.set(r, plainFields)
-			}
-		}
-		const url = (this as any).apiUrl || undefined
-		const encryptedRows = await encryptRows(rows, this.encryption, url, this.idKey)
+		const plainRows = this._searchIndex
+			? rows.map(r => this._extractPlainFields(r, this.encryption?.fields))
+			: []
+		const encryptedRows = await encryptRows(rows, this.encryption, this._getApiUrl(), this.idKey)
 		// encryptRows preserves 1-to-1 input array ordering; index i in encryptedRows corresponds to rows[i]
 		if (this._searchIndex) {
-			await Promise.all(encryptedRows.map((encRow, i) => {
-				const plain = plainMap.get(rows[i])
-				return this._searchIndex!.indexRow(encRow, plain)
-			}))
+			await this._indexEncryptedRows(encryptedRows, plainRows)
 		}
 		return encryptedRows
 	}
@@ -285,63 +335,42 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 
 		const indexChunk = this._searchIndex
 			? async (chunkPlain: TRow[], chunkEncrypted: TRow[]) => {
-				const plainMap = new Map<any, Record<string, any>>()
-				for (const r of chunkPlain) {
-					const plainFields: Record<string, any> = {}
-					for (const f of this.encryption?.fields || Object.keys(r as any)) {
-						plainFields[f] = (r as any)[f]
-					}
-					plainMap.set(r, plainFields)
-				}
-				await Promise.all(chunkEncrypted.map((encRow, idx) => {
-					const plain = plainMap.get(chunkPlain[idx])
-					return this._searchIndex!.indexRow(encRow, plain)
-				}))
+				await this._indexEncryptedRows(chunkEncrypted, chunkPlain)
 			}
 			: undefined
 
-		return await encryptRowsChunked(rows, this.encryption!, options, undefined, this.idKey, indexChunk)
+		return await encryptRowsChunked(rows, this.encryption!, options, this._getApiUrl(), this.idKey, indexChunk)
 	}
 
 	/**
 	 * Indexes pre-encrypted rows by performing a transient in-memory decryption pass
 	 * on search fields to populate CSearchIndex without mutating underlying encrypted records in allData.
 	 */
-	async indexPreEncryptedRows(rows: TRow[]): Promise<void> {
+	async indexPreEncryptedRows(rows: TRow[], options?: { chunkSize?: number; isStale?: () => boolean }): Promise<void> {
 		if (!this.isEncryptionEnabled || !this._searchIndex || !rows || rows.length === 0) {
 			return
 		}
 		const cipher = getCipherProvider(this.encryption)
 		if (!cipher) return
 
-		const ctx = buildEncryptionContext(this.encryption, (this as any).apiUrl, this.idKey)
-		let decryptedRows: any[] = []
+		const ctx = buildEncryptionContext(this.encryption, this._getApiUrl(), this.idKey)
 		try {
-			const decResult = await cipher.decrypt(rows, ctx)
-			decryptedRows = Array.isArray(decResult) ? decResult : [decResult]
+			await this._forEachChunk(rows, options, async (chunk) => {
+				const decResult = await cipher.decrypt(chunk, ctx)
+				if (options?.isStale?.()) return
+				const decryptedRows = Array.isArray(decResult) ? decResult : [decResult]
+				await this._indexEncryptedRows(chunk, decryptedRows)
+			})
 		} catch (err) {
 			console.warn('[Katlux Providers] indexPreEncryptedRows: Decryption failed during search index build', err)
-			return
 		}
-
-		await Promise.all(rows.map((row, idx) => {
-			const decRow = decryptedRows[idx]
-			const plainFields: Record<string, any> = {}
-			for (const f of this.encryption?.fields || Object.keys(decRow || {})) {
-				if (decRow && decRow[f] !== undefined) {
-					plainFields[f] = decRow[f]
-				}
-			}
-			return this._searchIndex!.indexRow(row, plainFields)
-		}))
 	}
 
 	async decryptRows(rows: TRow[]): Promise<{ rows: TRow[]; decrypted: boolean }> {
 		if (!this.isEncryptionEnabled || !rows || rows.length === 0) {
 			return { rows, decrypted: false }
 		}
-		const url = (this as any).apiUrl || undefined
-		return await decryptPageRows(rows, this.encryption, url, this.idKey)
+		return await decryptPageRows(rows, this.encryption, this._getApiUrl(), this.idKey)
 	}
 
 	abstract setData(data: TRow[]): Promise<void> | void

@@ -1,40 +1,72 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CAPITreeClientDataProvider } from './CAPITreeClientDataProvider'
 
-describe('CAPITreeClientDataProvider branch coverage', () => {
-	it('handles constructor options (apiUrl, url, cacheStrategy, cacheLifetime, contextKey, encryption) and setData', () => {
+describe('CAPITreeClientDataProvider — branch coverage', () => {
+	it('constructs with options and supports setEncryption/clearEncryption', () => {
 		const dp = new CAPITreeClientDataProvider({
-			url: '/api/tree',
-			cacheStrategy: 'Memory' as any,
-			cacheLifetime: 5000,
-			refreshOnMutation: true,
-			contextKey: 'tree-ctx',
-			onDemandFilterPolicy: 'warn' as any,
-			pageSize: 10
-		} as any)
+			apiUrl: '/api/tree',
+			parentKey: 'pid',
+			idKey: 'uid',
+			expandedByDefault: true,
+			encryption: { enabled: true, fields: ['name'], key: 'k1' } as any,
+		})
+		expect(dp.parentKey).toBe('pid')
+		expect(dp.idKey).toBe('uid')
+		expect(dp.expandedByDefault).toBe(true)
 
-		expect(dp.apiUrl).toBe('/api/tree')
-		expect(dp.cacheLifetime).toBe(5000)
-		expect(dp.refreshOnMutation).toBe(true)
-		expect(dp.contextKey).toBe('tree-ctx')
-
-		dp.setData([{ id: 1, parentId: null, name: 'Root' }])
-		expect(dp.allData).toHaveLength(1)
+		dp.setEncryption({ enabled: true, fields: ['name'], key: 'k2' } as any)
+		dp.clearEncryption()
+		expect(dp.encryption).toBeUndefined()
 	})
 
-	it('handles loadPageData with mocked requestProvider', async () => {
-		const dp = new CAPITreeClientDataProvider({ apiUrl: '/api/tree', pageSize: 5 })
-		dp.requestProvider = {
-			get: vi.fn().mockResolvedValue({ rows: [{ id: 1, parentId: null }], rowCount: 1 }),
-			request: vi.fn().mockResolvedValue({ rows: [{ id: 1, parentId: null }], rowCount: 1 }),
-			onDataReceived: vi.fn(),
-			setCacheProvider: vi.fn(),
-			setCacheLifetime: vi.fn(),
-			setEncryption: vi.fn()
-		} as any
-
+	it('handles fetch errors gracefully', async () => {
+		const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+		vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Tree API down')))
+		const dp = new CAPITreeClientDataProvider({ apiUrl: '/api/tree-fail' })
 		await dp.loadPageData()
-		expect(dp.allData).toBeDefined()
+		expect(dp.pageData).toEqual([])
+		vi.unstubAllGlobals()
+		errSpy.mockRestore()
+	})
+
+	it('loads tree data from API and supports expand/collapse, filtering, sorting, and refresh', async () => {
+		const mockRows = [
+			{ id: 1, parentId: null, name: 'Root' },
+			{ id: 2, parentId: 1, name: 'Child' },
+			{ id: 3, parentId: null, name: 'Other' },
+		]
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+			ok: true,
+			status: 200,
+			headers: { get: () => 'application/json' },
+			text: async () => JSON.stringify({ data: mockRows, rowCount: 3 }),
+			json: async () => ({ data: mockRows, rowCount: 3 }),
+		}))
+		try {
+			const dp = new CAPITreeClientDataProvider({ apiUrl: '/api/tree', pageSize: 2 })
+			dp.setData(mockRows)
+			expect(dp.pageData).toHaveLength(2)
+
+			dp.expand(1)
+			expect(dp.expandedNodes.has(1)).toBe(true)
+			dp.collapse(1)
+			expect(dp.expandedNodes.has(1)).toBe(false)
+			dp.toggleNode(1)
+			expect(dp.expandedNodes.has(1)).toBe(true)
+			dp.collapseAll()
+			expect(dp.expandedNodes.has(1)).toBe(false)
+
+			dp.setFilter({ active: true, operator: 'eq' as any, field: { name: 'Child' } })
+			expect(dp.pageData.length).toBeGreaterThanOrEqual(1)
+
+			await dp.refresh(true)
+			expect(dp.pageData.length).toBeGreaterThanOrEqual(1)
+
+			expect(await dp.fetchAll()).toBeDefined()
+			expect(await dp.resolveRangeRows(0, 2)).toBeDefined()
+			dp.cancelPending()
+		} finally {
+			vi.unstubAllGlobals()
+		}
 	})
 })
-

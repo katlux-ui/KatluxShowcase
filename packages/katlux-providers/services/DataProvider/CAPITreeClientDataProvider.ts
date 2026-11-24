@@ -34,6 +34,10 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	private _lastDataReceivedPromise: Promise<void> | null = null
 	private _lastBatch1CallbackGen: number = -1
 
+	protected override _getApiUrl(): string | undefined {
+		return this.apiUrl || undefined
+	}
+
 	override setData(data: TRow[]): Promise<void> | void {
 		this._bumpRequestGeneration()
 		this._isAccumulating = false
@@ -138,8 +142,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 
 	/** Deduplicates incoming tree rows by idKey and appends them to the existing tree buffer. */
 	protected _mergeTreeRows(rows: TRow[]): void {
-		const merged = mergeUniqueTreeRows(this.allData, rows, this.idKey || 'id')
-		if (merged) this._applyTreeData(merged, true)
+		this._appendUniqueTreeRows(rows)
 	}
 
 	override setEncryption(encryption?: IProviderEncryptionOptions): void {
@@ -451,7 +454,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		}
 	}
 
-	override async loadBatch(batchNumber: number): Promise<void> {
+	override async loadBatch(batchNumber: number, options?: { skipPageLoad?: boolean }): Promise<void> {
 		if (typeof this.batchSize !== 'number' || this.batchSize <= 0 || this.loadedBatches.has(batchNumber)) return
 		if (this._inFlightBatches.has(batchNumber)) return this._inFlightBatches.get(batchNumber)
 
@@ -497,8 +500,10 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				this.loadedBatches.add(batchNumber)
 				this._filterDirty = true
 				this._sortDirty = true
-				await super.loadPageData()
-				if (isStale()) return
+				if (!options?.skipPageLoad) {
+					await super.loadPageData()
+					if (isStale()) return
+				}
 
 				const totalExpected = this._expectedRowCount ?? this.rowCount
 				emitBatchLoaded(this.onBatchLoaded, { pageNumber: batchNumber, rows: rawRows, totalLoaded: this.allData.length, rowCount: totalExpected })
@@ -551,8 +556,15 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		const total = this._expectedRowCount ?? this.rowCount
 		if (total <= 0) return
 		const totalBatches = Math.ceil(total / this.batchSize)
+		let loadedAny = false
 		for (let b = 1; b <= totalBatches; b++) {
-			if (!this.loadedBatches.has(b)) await this.loadBatch(b)
+			if (!this.loadedBatches.has(b)) {
+				await this.loadBatch(b, { skipPageLoad: true })
+				loadedAny = true
+			}
+		}
+		if (loadedAny && (this._filterDirty || this._sortDirty)) {
+			await super.loadPageData()
 		}
 	}
 

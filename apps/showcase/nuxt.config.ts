@@ -40,10 +40,18 @@ export default defineNuxtConfig({
 	},
 	devtools: { enabled: true },
 	routeRules: {
-		'/': { swr: 3600 },
-		'/components/**': { swr: 3600 },
-		'/docs/**': { swr: 3600 },
+		'/': { prerender: true },
+		'/home/**': { prerender: true },
+		'/components/**': { prerender: true },
+		'/directives/**': { prerender: true },
+		'/blocks/**': { prerender: true },
+		'/providers/**': { prerender: true },
+		'/presetting/**': { prerender: true },
+		'/developers/**': { prerender: true },
+		'/mcp/**': { prerender: true },
 		'/api/charts/**': { cache: { maxAge: 3600, swr: true } },
+		'/api/exampleDataList': { cache: { maxAge: 3600, swr: true } },
+		'/api/treeDataList': { cache: { maxAge: 3600, swr: true } },
 		'/ai-reference/**': { cache: { maxAge: 300, swr: true } },
 		...(process.env.NODE_ENV === 'production' ? {
 			'/api/debug/**': { redirect: { to: '/404', statusCode: 404 } }
@@ -101,23 +109,24 @@ export default defineNuxtConfig({
 		'@katlux/toolkit/utils': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/utils', import.meta.url)),
 	},
 	nitro: {
+		prerender: {
+			crawlLinks: true,
+			failOnError: false,
+		},
 		compressPublicAssets: {
 			gzip: true,
 			brotli: true,
 		},
 		cloudflare: {
 			pages: {
+				defaultRoutes: false,
 				routes: {
-					exclude: [
-						'/_nuxt/*',
-						'/favicon.ico',
-						'/favicon.svg',
-						'/favicon-*.png',
-						'/apple-touch-icon.png',
-						'/android-chrome-*.png',
-						'/site.webmanifest',
-						'/robots.txt',
+					include: [
+						'/api/*',
+						'/ai-reference/*',
+						'/ai-reference.md',
 					],
+					exclude: [],
 				},
 			},
 		},

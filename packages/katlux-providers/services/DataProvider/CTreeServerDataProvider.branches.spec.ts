@@ -1,81 +1,148 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CTreeServerDataProvider } from './CTreeServerDataProvider'
-import { EDataFilterOperator } from '../types'
 
-describe('CTreeServerDataProvider branch coverage', () => {
-	it('handles constructor options, setEncryption, clearEncryption, and setContextKey', () => {
-		const enc: any = { provider: { encrypt: vi.fn(), decrypt: vi.fn() }, fields: ['secret'] }
+describe('CTreeServerDataProvider — branch coverage', () => {
+	it('constructs with options and supports setEncryption/clearEncryption/setContextKey', () => {
 		const dp = new CTreeServerDataProvider({
 			parentKey: 'pid',
 			idKey: 'uid',
 			expandedByDefault: true,
-			paginateBy: 'root',
-			encryption: enc,
-			pageSize: 5
+			paginateBy: 'root' as any,
+			encryption: { enabled: true, fields: ['name'], key: 'k1' } as any,
 		})
 		expect(dp.parentKey).toBe('pid')
 		expect(dp.idKey).toBe('uid')
 		expect(dp.expandedByDefault).toBe(true)
 		expect(dp.paginateBy).toBe('root')
 
-		dp.setContextKey('tree-ctx')
-		expect(dp.contextKey).toBe('tree-ctx')
+		dp.setContextKey('ctx-1')
+		expect(dp.contextKey).toBe('ctx-1')
 
-		dp.setEncryption({ ...enc })
+		dp.setEncryption({ enabled: true, fields: ['name'], key: 'k2' } as any)
 		dp.clearEncryption()
 		expect(dp.encryption).toBeUndefined()
 	})
 
-	it('handles setPageDataHandler, loadPageData, null response, and errors', async () => {
-		const dp = new CTreeServerDataProvider({ pageSize: 2 })
+	it('setPageDataHandler loads data and setCurrentPage preserves verified stream', async () => {
+		const dp = new CTreeServerDataProvider()
 		const handler = vi.fn().mockResolvedValue({
-			rows: [{ id: 1, parentId: null, name: 'Root' }],
-			rowCount: 1
+			data: [{ id: 1, parentId: null, name: 'Root' }],
+			totalCount: 1,
 		})
 		await dp.setPageDataHandler(handler)
-		expect(dp.pageData).toHaveLength(1)
-		expect(dp.rowCount).toBe(1)
-
-		dp.pageDataHandler = vi.fn().mockResolvedValue(null)
-		await dp.loadPageData()
+		expect(handler).toHaveBeenCalled()
 		expect(dp.pageData).toHaveLength(1)
 
-		dp.pageDataHandler = vi.fn().mockRejectedValue(new Error('tree error'))
-		await dp.loadPageData()
-		expect(dp.error).toBeInstanceOf(Error)
+		await dp.setCurrentPage(1)
+		expect(dp.currentPage).toBe(1)
 	})
 
-	it('handles setCurrentPage, filter/sort updates, and cancelPending', async () => {
-		const dp = new CTreeServerDataProvider({ pageSize: 2 })
-		dp.pageDataHandler = vi.fn().mockResolvedValue({
-			rows: [{ id: 1 }, { id: 2 }],
-			rowCount: 6
-		})
-		await dp.loadPageData()
-		await dp.setCurrentPage(2)
-		expect(dp.currentPage).toBe(2)
+	it('handles pageDataHandler errors gracefully', async () => {
+		const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+		const dp = new CTreeServerDataProvider()
+		await dp.setPageDataHandler(vi.fn().mockRejectedValue(new Error('network fail')))
+		expect(dp.pageData).toEqual([])
+		errSpy.mockRestore()
+	})
 
-		await dp.setFilter({ field: { name: 'Root' }, operator: EDataFilterOperator.Equal, active: true }, true)
-		await dp.setSortList([{ field: 'name', direction: 'asc' }], true)
-		expect(dp.unpaginatedData).toBeNull()
+	it('hasMore, loadMore, fetchAll, resolveRangeRows, and cancelPending cover pagination and caching', async () => {
+		const dp = new CTreeServerDataProvider({ pageSize: 2 })
+		expect(dp.hasMore).toBe(false)
+		expect(await dp.fetchAll()).toEqual([])
+		expect(await dp.resolveRangeRows(2, 1)).toEqual([])
+		expect(await dp.resolveRangeRows(-1, 2)).toEqual([])
+
+		const handler = vi.fn().mockImplementation(async (page: number, pageSize: number) => {
+			if (pageSize === 0) {
+				return {
+					data: [
+						{ id: 1, parentId: null, name: 'R1' },
+						{ id: 2, parentId: null, name: 'R2' },
+						{ id: 3, parentId: null, name: 'R3' },
+					],
+					rowCount: 3,
+				}
+			}
+			if (page === 1) {
+				return {
+					data: [
+						{ id: 1, parentId: null, name: 'R1' },
+						{ id: 2, parentId: null, name: 'R2' },
+					],
+					rowCount: 3,
+				}
+			}
+			return {
+				data: [{ id: 3, parentId: null, name: 'R3' }],
+				rowCount: 3,
+			}
+		})
+
+		await dp.setPageDataHandler(handler)
+		expect(dp.hasMore).toBe(true)
+
+		await dp.loadMore()
+		expect(dp.pageData).toHaveLength(3)
+		expect(dp.hasMore).toBe(false)
+
+		const all1 = await dp.fetchAll()
+		expect(all1).toHaveLength(3)
+		const callsAfterFetchAll = handler.mock.calls.length
+		const all2 = await dp.fetchAll()
+		expect(all2).toHaveLength(3)
+		expect(handler.mock.calls.length).toBe(callsAfterFetchAll)
+		await dp.fetchAll({ disableCache: true })
+		expect(handler.mock.calls.length).toBeGreaterThan(callsAfterFetchAll)
+
+		const range = await dp.resolveRangeRows(0, 3)
+		expect(range.map((r: any) => r.id)).toEqual([1, 2, 3])
+		expect(await dp.resolveRangeRows(5, 6)).toEqual([])
 
 		dp.cancelPending()
 	})
 
-	it('handles paginateBy="root", pageSize=0, toggleNode/expandNode/collapseNode, and loadMore', async () => {
-		const dp = new CTreeServerDataProvider({
-			pageSize: 0,
-			paginateBy: 'root',
-			expandedByDefault: false
+	it('toggleNode, expand, collapse, collapseAll, and isExpanded work before and after load', async () => {
+		const dp = new CTreeServerDataProvider({ expandedByDefault: false })
+		expect(dp.isExpanded(1)).toBe(false)
+		dp.toggleNode(1)
+		expect(dp.isExpanded(1)).toBe(true)
+		dp.toggleNode(1)
+		expect(dp.isExpanded(1)).toBe(false)
+		dp.expand(2)
+		expect(dp.isExpanded(2)).toBe(true)
+		dp.collapse(2)
+		expect(dp.isExpanded(2)).toBe(false)
+		dp.expand(3)
+		dp.collapseAll()
+		expect(dp.isExpanded(3)).toBe(false)
+
+		const dpDefaultExpanded = new CTreeServerDataProvider({ expandedByDefault: true })
+		expect(dpDefaultExpanded.isExpanded(1)).toBe(true)
+		dpDefaultExpanded.toggleNode(1)
+		expect(dpDefaultExpanded.isExpanded(1)).toBe(false)
+
+		const handler = vi.fn().mockResolvedValue({ data: [{ id: 1, parentId: null }], rowCount: 1 })
+		await dp.setPageDataHandler(handler)
+		const callsBefore = handler.mock.calls.length
+		dp.toggleNode(1)
+		dp.expand(2)
+		dp.collapse(2)
+		dp.collapseAll()
+		expect(handler.mock.calls.length).toBeGreaterThan(callsBefore)
+	})
+
+	it('covers setFilter, sortList, pageSize, refresh(true/false), and paginateBy=root', async () => {
+		const dp = new CTreeServerDataProvider({ pageSize: 2, paginateBy: 'root' as any })
+		const handler = vi.fn().mockResolvedValue({
+			data: [{ id: 1, parentId: null, name: 'R1' }, { id: 2, parentId: 1, name: 'C1' }],
+			rowCount: 2,
 		})
-		dp.pageDataHandler = vi.fn().mockResolvedValue({
-			rows: [
-				{ id: 1, parentId: null, name: 'R1' },
-				{ id: 2, parentId: 1, name: 'C1' }
-			],
-			rowCount: 2
-		})
-		await dp.loadPageData()
+		await dp.setPageDataHandler(handler)
+		dp.setFilter({ active: true, operator: 'eq' as any, field: { name: 'R1' } })
+		dp.sortList = [{ field: 'name', direction: 'asc' }]
+		dp.pageSize = 10
+		await dp.refresh(true)
+		await dp.refresh(false)
 		expect(dp.pageData).toHaveLength(2)
 	})
 })
