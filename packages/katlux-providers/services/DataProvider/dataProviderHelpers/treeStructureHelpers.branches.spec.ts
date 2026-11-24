@@ -64,9 +64,9 @@ describe('treeStructureHelpers — branch coverage', () => {
 		const nodeMap = new Map(nodes.map(n => [n.id, n]))
 		const visible = nodes.map(n => ({ ...n, isExpanded: true }))
 
-		expect(paginateTreeNodes(visible, 0, 1, 'flat', nodeMap).rows).toHaveLength(3)
+		expect(paginateTreeNodes(visible, 0, 1, 'flat' as any, nodeMap).rows).toHaveLength(3)
 		expect(paginateTreeNodes(visible, 1, 1, 'root', nodeMap)).toEqual({ rows: [visible[0], visible[1]], rowCount: 2 })
-		expect(paginateTreeNodes(visible, 2, 1, 'flat', nodeMap)).toEqual({ rows: [visible[0], visible[1]], rowCount: 3 })
+		expect(paginateTreeNodes(visible, 2, 1, 'flat' as any, nodeMap)).toEqual({ rows: [visible[0], visible[1]], rowCount: 3 })
 
 		const filtered = buildFilteredTreeHierarchy(new Set([2]), nodeMap, [1, 2, 3], new Set())
 		expect(filtered.map(n => n.id)).toEqual([1, 2])

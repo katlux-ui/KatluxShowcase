@@ -32,7 +32,7 @@ describe('candidateVerification branch coverage', () => {
 	it('covers shouldPostVerifyServerFilter', () => {
 		const enc: any = { enabled: true, fields: ['name'] }
 		expect(shouldPostVerifyServerFilter(null, enc)).toBe(false)
-		expect(shouldPostVerifyServerFilter({ field: 'name', operator: EDataFilterOperator.Contains, value: 'a' }, enc)).toBe(true)
+		expect(shouldPostVerifyServerFilter({ field: { name: 'a' }, operator: EDataFilterOperator.Contains, active: true }, enc)).toBe(true)
 	})
 })
 

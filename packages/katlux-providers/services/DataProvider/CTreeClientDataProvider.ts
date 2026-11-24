@@ -265,7 +265,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			if (this.isEncryptionEnabled && this.encryption?.decryptedCache) {
 				for (const [id, dec] of this._decryptedCache.entries()) this._decryptedNodeMap.set(id, dec)
 			}
-			if (!(this.pageSize > 0 && (this.data?.length ?? 0) >= this.pageSize)) {
+			if (!(this.pageSize > 0 && (this.pageData?.length ?? 0) >= this.pageSize)) {
 				await this.loadPageData()
 			}
 			emitBatchLoaded(this.onBatchLoaded, { pageNumber: pageNum, rows: nextChunk, totalLoaded: this.allData.length, rowCount: total })

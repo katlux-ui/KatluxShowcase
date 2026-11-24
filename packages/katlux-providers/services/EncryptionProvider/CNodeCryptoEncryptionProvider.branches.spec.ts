@@ -15,11 +15,11 @@ describe('CNodeCryptoEncryptionProvider — branch coverage', () => {
 		expect(await provider.decrypt(enc, { aad: 'ctx-1' })).toBe('hello world')
 
 		const rec = { id: 1, secret: 'top', plain: 'ok' }
-		const encRec = await provider.encrypt(rec, { fields: ['secret'], recordId: 1 })
+		const encRec = await provider.encrypt(rec as any, { fields: ['secret'], recordId: 1 } as any)
 		expect((encRec.secret as any).__encrypted).toBe(true)
 		expect(encRec.plain).toBe('ok')
 
-		const decRec = await provider.decrypt(encRec, { fields: ['secret'], recordId: 1 })
+		const decRec = await provider.decrypt(encRec as any, { fields: ['secret'], recordId: 1 } as any)
 		expect(decRec.secret).toBe('top')
 	})
 

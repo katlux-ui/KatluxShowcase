@@ -198,7 +198,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			}
 			this._filterDirty = true
 			this._sortDirty = true
-			if (!(this.pageSize > 0 && (this.data?.length ?? 0) >= this.pageSize)) {
+			if (!(this.pageSize > 0 && (this.pageData?.length ?? 0) >= this.pageSize)) {
 				await this.loadPageData()
 			}
 

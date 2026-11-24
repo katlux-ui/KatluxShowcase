@@ -12,16 +12,15 @@ describe('KGantt.vue — branch coverage', () => {
 	}
 
 	it('renders in date and number modes with virtualScroll', async () => {
-		const dp = new CTreeClientDataProvider({
-			data: [
-				{
-					id: 1,
-					parentId: null,
-					name: 'Team A',
-					tasks: [{ id: 't1', title: 'T1', startDate: '2026-01-01', endDate: '2026-01-05' }],
-				},
-			],
-		})
+		const dp = new CTreeClientDataProvider()
+		await dp.setData([
+			{
+				id: 1,
+				parentId: null,
+				name: 'Team A',
+				tasks: [{ id: 't1', title: 'T1', startDate: '2026-01-01', endDate: '2026-01-05' }],
+			},
+		])
 		await dp.loadPageData()
 
 		const w = mount(KGantt, {

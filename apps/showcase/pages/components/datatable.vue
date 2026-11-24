@@ -238,7 +238,7 @@ let serverDemoKeyPromise: Promise<string> | null = null
 
 const ensureServerDemoKey = async (): Promise<string> => {
 	if (serverDemoKey.value) return serverDemoKey.value
-	if (typeof window === 'undefined') return ''
+	if (typeof window === 'undefined' || typeof $fetch !== 'function') return ''
 	if (!serverDemoKeyPromise) {
 		serverDemoKeyPromise = $fetch<{ key: string }>('/api/demoCryptoSession')
 			.then((session) => {

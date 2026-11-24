@@ -105,7 +105,7 @@ describe('CFlatServerDataProvider — branch coverage', () => {
 			rowCount: 2,
 		})
 		await dp.setPageDataHandler(handler)
-		dp.setFilter({ active: true, logic: 'AND', rules: [{ field: 'name', operator: 'eq', value: 'A' }] })
+		dp.setFilter({ active: true, operator: 'eq' as any, field: { name: 'A' } })
 		dp.sortList = [{ field: 'name', direction: 'desc' }]
 		dp.pageSize = 5
 		await dp.setCurrentPage(1)

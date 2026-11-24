@@ -4,7 +4,7 @@ import { CAPITreeClientDataProvider } from './CAPITreeClientDataProvider'
 describe('CAPITreeClientDataProvider — branch coverage', () => {
 	it('constructs with options and supports setEncryption/clearEncryption', () => {
 		const dp = new CAPITreeClientDataProvider({
-			url: '/api/tree',
+			apiUrl: '/api/tree',
 			parentKey: 'pid',
 			idKey: 'uid',
 			expandedByDefault: true,
@@ -22,7 +22,7 @@ describe('CAPITreeClientDataProvider — branch coverage', () => {
 	it('handles fetch errors gracefully', async () => {
 		const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 		vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Tree API down')))
-		const dp = new CAPITreeClientDataProvider({ url: '/api/tree-fail' })
+		const dp = new CAPITreeClientDataProvider({ apiUrl: '/api/tree-fail' })
 		await dp.loadPageData()
 		expect(dp.pageData).toEqual([])
 		vi.unstubAllGlobals()
@@ -56,7 +56,7 @@ describe('CAPITreeClientDataProvider — branch coverage', () => {
 			dp.collapseAll()
 			expect(dp.expandedNodes.has(1)).toBe(false)
 
-			dp.setFilter({ active: true, logic: 'AND', rules: [{ field: 'name', operator: 'eq', value: 'Child' }] })
+			dp.setFilter({ active: true, operator: 'eq' as any, field: { name: 'Child' } })
 			expect(dp.pageData.length).toBeGreaterThanOrEqual(1)
 
 			await dp.refresh(true)

@@ -4,12 +4,11 @@ import { useKGanttLogic } from './KGantt.logic'
 
 describe('KGantt.logic — branch coverage', () => {
 	it('initializes with tasks and date range options', () => {
-		const dp = new CFlatClientDataProvider({
-			data: [
-				{ id: 1, title: 'Task 1', start: '2026-01-01', end: '2026-01-05', progress: 50 },
-				{ id: 2, title: 'Task 2', start: '2026-01-03', end: '2026-01-10', progress: 100 },
-			],
-		})
+		const dp = new CFlatClientDataProvider()
+		dp.setData([
+			{ id: 1, title: 'Task 1', start: '2026-01-01', end: '2026-01-05', progress: 50 },
+			{ id: 2, title: 'Task 2', start: '2026-01-03', end: '2026-01-10', progress: 100 },
+		])
 		const logic = useKGanttLogic({
 			dataProvider: dp,
 			mode: 'date',

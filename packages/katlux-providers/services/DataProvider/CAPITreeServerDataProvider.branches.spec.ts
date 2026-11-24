@@ -56,7 +56,7 @@ describe('CAPITreeServerDataProvider branch coverage', () => {
 
 		// Filter active vs inactive
 		await provider.setFilter({ operator: EDataFilterOperator.In, field: { name: 'Node' }, active: true })
-		await provider.loadPageData({ sideChannel: true })
+		await provider.loadPageData({ sideChannel: true } as any)
 
 		registerSpy.mockRestore()
 	})

@@ -6,12 +6,12 @@ import { useKComboboxLogic } from './KCombobox.logic'
 describe('KCombobox.logic branch coverage', () => {
 	it('handles single-select, multi-select, disabled, and closeOnSelect', async () => {
 		const dp = new CFlatClientDataProvider({
-			data: [
-				{ id: 1, name: 'One' },
-				{ id: 2, name: 'Two' }
-			],
 			pageSize: 10
 		})
+		await dp.setData([
+			{ id: 1, name: 'One' },
+			{ id: 2, name: 'Two' }
+		])
 		const emit = vi.fn()
 		const props = reactive({
 			dataProvider: dp,
@@ -23,7 +23,7 @@ describe('KCombobox.logic branch coverage', () => {
 			disabled: false,
 			isOptionsOpen: false
 		})
-		const logic = useKComboboxLogic(props, emit as any)
+		const logic = useKComboboxLogic(props as any, emit as any)
 		expect(logic).toBeDefined()
 
 		props.multiSelect = true

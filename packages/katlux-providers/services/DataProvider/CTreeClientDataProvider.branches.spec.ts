@@ -7,7 +7,7 @@ describe('CTreeClientDataProvider branch coverage', () => {
 			idKey: 'uid',
 			parentKey: 'pid',
 			expandedByDefault: true,
-			paginateBy: 'roots'
+			paginateBy: 'root'
 		})
 
 		dp.setData([

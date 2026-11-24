@@ -45,13 +45,13 @@ describe('CFlatServerDataProvider & CTreeServerDataProvider branch coverage', ()
 			parentKey: 'pid',
 			idKey: 'uid',
 			expandedByDefault: true,
-			paginateBy: 'roots',
+			paginateBy: 'root',
 			encryption: { enabled: true, key: 'k1', fields: ['name'] }
 		})
 		expect(dp.parentKey).toBe('pid')
 		expect(dp.idKey).toBe('uid')
 		expect(dp.expandedByDefault).toBe(true)
-		expect(dp.paginateBy).toBe('roots')
+		expect(dp.paginateBy).toBe('root')
 
 		dp.setContextKey('tree-ctx')
 		expect(dp.contextKey).toBe('tree-ctx')

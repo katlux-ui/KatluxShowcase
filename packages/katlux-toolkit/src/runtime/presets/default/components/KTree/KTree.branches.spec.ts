@@ -13,12 +13,11 @@ describe('KTree.vue — branch coverage', () => {
 	}
 
 	it('renders virtualScroll=true and virtualScroll=false modes', async () => {
-		const dp = new CTreeClientDataProvider({
-			data: [
-				{ id: 1, parentId: null, name: 'Root' },
-				{ id: 2, parentId: 1, name: 'Child' },
-			],
-		})
+		const dp = new CTreeClientDataProvider()
+		await dp.setData([
+			{ id: 1, parentId: null, name: 'Root' },
+			{ id: 2, parentId: 1, name: 'Child' },
+		])
 		await dp.loadPageData()
 
 		const wVirtual = mount(KTree, {

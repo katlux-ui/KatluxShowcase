@@ -527,8 +527,15 @@ export const compileFilter = (
 						return negate ? !match : match
 					}
 				}
-			} else if (op === EDataFilterOperator.Contains || op === EDataFilterOperator.NotContains) {
-				const negate = op === EDataFilterOperator.NotContains
+				return (row: TDataRow) => {
+					const rv = row
+						? (row[key] !== undefined ? row[key] : (row.data && typeof row.data === 'object' ? row.data[key] : undefined))
+						: undefined
+					const match = compareEqual(rv, filterValue, options)
+					return negate ? !match : match
+				}
+			} else if (op === EDataFilterOperator.Contains) {
+				const negate = false
 				if (filterValue === null || filterValue === undefined || filterValue === '') {
 					return () => !negate
 				}
@@ -546,6 +553,14 @@ export const compileFilter = (
 						const match = compareContains(rv, filterValue, options)
 						return negate ? !match : match
 					}
+				}
+				return (row: TDataRow) => {
+					const rv = row
+						? (row[key] !== undefined ? row[key] : (row.data && typeof row.data === 'object' ? row.data[key] : undefined))
+						: undefined
+					if (rv === null || rv === undefined) return negate
+					const match = compareContains(rv, filterValue, options)
+					return negate ? !match : match
 				}
 			} else if (op === EDataFilterOperator.In || op === EDataFilterOperator.NotIn) {
 				const negate = op === EDataFilterOperator.NotIn

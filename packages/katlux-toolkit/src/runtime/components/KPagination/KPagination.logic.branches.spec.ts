@@ -12,7 +12,7 @@ describe('useKPaginationLogic branch coverage', () => {
 			totalItems: 25,
 			maxVisiblePages: 3
 		})
-		const logic = useKPaginationLogic(props, emit)
+		const logic = useKPaginationLogic(props as any, emit)
 		expect(logic.totalPages.value).toBe(5)
 		expect(logic.currentPage.value).toBe(2)
 
@@ -45,7 +45,7 @@ describe('useKPaginationLogic branch coverage', () => {
 			currentPage: 1,
 			pageSize: 5
 		})
-		const logic = useKPaginationLogic(props, emit)
+		const logic = useKPaginationLogic(props as any, emit)
 		expect(logic.totalPages.value).toBe(4)
 
 		logic.pageClicked(2)

@@ -5,7 +5,7 @@ import { useKDatatableLogic } from './KDatatable.logic'
 
 describe('KDatatable.logic branch coverage', () => {
 	it('getRowKey resolves custom idKey, id, _id, and index fallback', () => {
-		const dp = new CFlatClientDataProvider({ idKey: 'uid', data: [] })
+		const dp = new CFlatClientDataProvider({ idKey: 'uid' })
 		const { getRowKey } = useKDatatableLogic({ dataProvider: dp })
 		expect(getRowKey({ uid: 'u1' }, 0)).toBe('u1')
 		expect(getRowKey({ id: 2 }, 1)).toBe(2)
@@ -16,13 +16,14 @@ describe('KDatatable.logic branch coverage', () => {
 
 	it('overrides selectAllScope="page" to "dataset" when virtualScroll is true', async () => {
 		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-		const dp = new CFlatClientDataProvider({ data: [{ id: 1 }, { id: 2 }] })
+		const dp = new CFlatClientDataProvider()
+		await dp.setData([{ id: 1 }, { id: 2 }])
 		const props = reactive({
 			dataProvider: dp,
 			virtualScroll: true,
 			selectAllScope: 'page' as 'page' | 'dataset'
 		})
-		const { selectAllScope } = useKDatatableLogic(props)
+		const { selectAllScope } = useKDatatableLogic(props as any)
 		expect(selectAllScope.value).toBe('dataset')
 		expect(warnSpy).toHaveBeenCalled()
 
@@ -36,10 +37,6 @@ describe('KDatatable.logic branch coverage', () => {
 
 	it('handles page-scoped selectAll toggle and dataset-scoped selectAll toggle', async () => {
 		const dp = new CFlatClientDataProvider({
-			data: [
-				{ id: 1, name: 'A' },
-				{ id: 2, name: 'B' }
-			],
 			pageSize: 10
 		})
 		const emit = vi.fn()
@@ -71,12 +68,12 @@ describe('KDatatable.logic branch coverage', () => {
 
 	it('syncs external props to provider and resets selectAll on filter change', async () => {
 		const dp = new CFlatClientDataProvider({
-			data: [
-				{ id: 1, name: 'Alice' },
-				{ id: 2, name: 'Bob' }
-			],
 			pageSize: 1
 		})
+		await dp.setData([
+			{ id: 1, name: 'Alice' },
+			{ id: 2, name: 'Bob' }
+		])
 		await dp.refreshData()
 		await dp.loadPageData()
 		const emit = vi.fn()
@@ -87,7 +84,7 @@ describe('KDatatable.logic branch coverage', () => {
 			sortList: [] as any[],
 			filter: null as any
 		})
-		const { selectAll, setFilter } = useKDatatableLogic(props, emit as any)
+		const { selectAll, setFilter } = useKDatatableLogic(props as any, emit as any)
 
 		props.currentPage = 2
 		props.pageSize = 2
@@ -97,7 +94,7 @@ describe('KDatatable.logic branch coverage', () => {
 		selectAll.value = true
 		await nextTick()
 
-		await setFilter({ operator: EDataFilterOperator.Equal, field: { name: 'Alice' } })
+		await setFilter({ operator: EDataFilterOperator.Equal, field: { name: 'Alice' }, active: true })
 		await nextTick()
 		expect(selectAll.value).toBe(false)
 		expect(emit).toHaveBeenCalledWith('update:selectAll', false)

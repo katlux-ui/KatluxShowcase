@@ -18,15 +18,15 @@ function createMockHost(overrides: Partial<IProviderEncryptionHost<any>> = {}): 
 			getEntry: vi.fn(() => ({ bucket: 42 })),
 			verifyDecryptedRow: vi.fn(() => true)
 		},
-		encryptRows: vi.fn(async rows => rows.map(r => ({ ...r, __encrypted: true }))),
-		encryptRowsChunked: vi.fn(async rows => rows.map(r => ({ ...r, __encrypted: true }))),
+		encryptRows: vi.fn(async (rows: any[]) => rows.map((r: any) => ({ ...r, __encrypted: true }))),
+		encryptRowsChunked: vi.fn(async (rows: any[]) => rows.map((r: any) => ({ ...r, __encrypted: true }))),
 		indexPreEncryptedRows: vi.fn(async () => { }),
 		populateDecryptedCache: vi.fn(async rows => {
 			for (const r of rows) cache.set(r, { ...r, name: 'dec' })
 		}),
 		cacheDecryptedRow: vi.fn((enc, dec) => cache.set(enc, dec)),
 		getDecryptedRow: vi.fn(r => cache.get(r)),
-		decryptRows: vi.fn(async rows => ({ rows: rows.map(r => ({ ...r, name: 'dec' })), decrypted: true })),
+		decryptRows: vi.fn(async (rows: any[]) => ({ rows: rows.map((r: any) => ({ ...r, name: 'dec' })), decrypted: true })),
 		invalidateDecryptedRow: vi.fn(r => cache.delete(r)),
 		...overrides
 	}

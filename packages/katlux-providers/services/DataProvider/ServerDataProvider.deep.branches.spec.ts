@@ -137,7 +137,7 @@ describe('CFlatServerDataProvider deep branch coverage', () => {
 			callCount++
 			if (callCount === 1) return firstPromise
 			return { rows: [{ id: 2 }], rowCount: 1 }
-		})
+		}) as any
 
 		const p1 = provider.loadPageData()
 		const p2 = provider.loadPageData()
@@ -170,7 +170,7 @@ describe('CFlatServerDataProvider deep branch coverage', () => {
 		// loadMore waits for _activePageLoad even if it rejects
 		const provider2 = new CFlatServerDataProvider<{ id: number }>({ pageSize: 2 })
 		let rejectActive!: (e: any) => void
-		provider2.pageDataHandler = vi.fn(() => new Promise((_, rej) => { rejectActive = rej }))
+		provider2.pageDataHandler = vi.fn(() => new Promise((_, rej) => { rejectActive = rej })) as any
 		const active = provider2.loadPageData()
 		const morePromise = provider2.loadMore()
 		rejectActive(new Error('fail'))
@@ -234,7 +234,7 @@ describe('CFlatServerDataProvider deep branch coverage', () => {
 
 	it('handles cancelPending', () => {
 		const provider = new CFlatServerDataProvider({ pageSize: 2 })
-		provider.pageDataHandler = vi.fn(() => new Promise(() => {}))
+		provider.pageDataHandler = vi.fn(() => new Promise(() => {})) as any
 		provider.loadPageData()
 		expect(() => provider.cancelPending()).not.toThrow()
 		// Second call when abortController is null
@@ -275,7 +275,7 @@ describe('CTreeServerDataProvider deep branch coverage', () => {
 		expect(provider.contextKey).toBe('tree-ctx')
 
 		provider.sortList = [{ field: 'name', direction: 'asc' }]
-		provider.filter = { field: 'name', operator: 'eq', value: 'a' }
+		provider.filter = { field: { name: 'a' }, operator: 'eq' as any, active: true }
 		expect(provider.unpaginatedData).toBeNull()
 	})
 
@@ -413,7 +413,7 @@ describe('CTreeServerDataProvider deep branch coverage', () => {
 
 	it('handles cancelPending', () => {
 		const provider = new CTreeServerDataProvider({ pageSize: 2 })
-		provider.pageDataHandler = vi.fn(() => new Promise(() => {}))
+		provider.pageDataHandler = vi.fn(() => new Promise(() => {})) as any
 		provider.loadPageData()
 		expect(() => provider.cancelPending()).not.toThrow()
 		expect(() => provider.cancelPending()).not.toThrow()

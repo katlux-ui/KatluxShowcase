@@ -7,9 +7,9 @@ import { useVirtualDataset } from './useVirtualDataset'
 describe('useVirtualDataset branch coverage', () => {
 	it('accepts useDataProvider return, reactive pageSize ref, and 0-arg itemHeight getter', async () => {
 		const dp = new CFlatClientDataProvider({
-			data: [{ id: 1, name: 'A', __internal: true }],
 			pageSize: 5
 		})
+		await dp.setData([{ id: 1, name: 'A', __internal: true }])
 		const bridge = useDataProvider(() => dp)
 		const pageSizeRef = ref(5)
 		const ds = useVirtualDataset({

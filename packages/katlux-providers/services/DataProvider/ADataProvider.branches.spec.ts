@@ -27,7 +27,7 @@ describe('ADataProvider branch coverage', () => {
 		dp.setCurrentPage(3)
 		expect(dp.currentPage).toBe(3)
 
-		dp.setFilter({ field: 'name', operator: 'equals', value: 'Alice' })
+		dp.setFilter({ field: { name: 'Alice' }, operator: 'eq' as any, active: true })
 		expect(dp.filter).toBeTruthy()
 		dp.setFilter(null)
 		expect(dp.filter).toBeNull()

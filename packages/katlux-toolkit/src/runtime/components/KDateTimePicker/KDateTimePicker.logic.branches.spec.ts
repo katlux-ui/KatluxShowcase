@@ -11,7 +11,7 @@ describe('KDateTimePicker.logic — branch coverage', () => {
 			timeFormat: 'HH:mm',
 			isOpen: false,
 		})
-		const logic = useKDateTimePickerLogic(props, emit)
+		const logic = useKDateTimePickerLogic(props)
 		expect(logic.maskedModel.value).toBeTruthy()
 
 		logic.textboxClicked()

@@ -17,8 +17,8 @@ describe('RequestQueue — branch coverage', () => {
 		await RequestQueue.enqueue({
 			url: '/api/items',
 			method: 'POST',
-			body: { name: 'Item 1' },
-		})
+			body: JSON.stringify({ name: 'Item 1' }),
+		} as any)
 		expect(RequestQueue.queue.length).toBeGreaterThanOrEqual(1)
 	})
 })

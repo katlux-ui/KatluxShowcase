@@ -193,7 +193,7 @@ describe('useVirtualDataset & KCombobox.logic branch coverage', () => {
 				// Compound array filter
 				provider.filter.value = {
 					operator: EDataFilterOperator.And,
-					field: [{ operator: EDataFilterOperator.Equals, field: { status: 'active' }, active: true }],
+					field: [{ operator: EDataFilterOperator.Equal, field: { status: 'active' }, active: true }],
 					active: true,
 				}
 				logic.searchtext.value = 'bet'

@@ -138,7 +138,7 @@ describe('CTreeServerDataProvider — branch coverage', () => {
 			rowCount: 2,
 		})
 		await dp.setPageDataHandler(handler)
-		dp.setFilter({ active: true, logic: 'AND', rules: [{ field: 'name', operator: 'eq', value: 'R1' }] })
+		dp.setFilter({ active: true, operator: 'eq' as any, field: { name: 'R1' } })
 		dp.sortList = [{ field: 'name', direction: 'asc' }]
 		dp.pageSize = 10
 		await dp.refresh(true)

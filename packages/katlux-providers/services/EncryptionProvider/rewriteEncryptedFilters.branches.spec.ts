@@ -17,6 +17,7 @@ describe('rewriteEncryptedFilters branch coverage', () => {
 		)
 		const res = await rewriteEncryptedFilters(
 			{
+				active: true,
 				operator: EDataFilterOperator.Equal,
 				field: { email: 'a@b.com' }
 			},

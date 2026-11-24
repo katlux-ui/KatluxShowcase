@@ -29,7 +29,7 @@ describe('TASK-079: Encryption Architecture Audit Regressions', () => {
 			activeKid: 'k1',
 			kdf: 'pbkdf2',
 			kdfIterations: 10_000
-		})
+		} as any)
 		const envOld = await provider.encrypt('hello-old')
 		expect(await provider.decrypt(envOld)).toBe('hello-old')
 
@@ -45,7 +45,7 @@ describe('TASK-079: Encryption Architecture Audit Regressions', () => {
 			activeKid: 'k1',
 			kdf: 'pbkdf2',
 			kdfIterations: 10_000
-		})
+		} as any)
 		await provider.warmupKey()
 		const oldEntry = (provider as any)._keyringCache.get('kid:k1')
 		expect(oldEntry?.key).toBeInstanceOf(Buffer)

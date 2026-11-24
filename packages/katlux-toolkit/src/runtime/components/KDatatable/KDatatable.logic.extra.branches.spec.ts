@@ -6,7 +6,8 @@ import { CFlatClientDataProvider } from '@katlux/providers'
 describe('KDatatable.logic — extra branch coverage', () => {
 	it('overrides selectAllScope="page" to "dataset" when virtualScroll is true', async () => {
 		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-		const dp = new CFlatClientDataProvider({ data: [{ id: 1 }, { id: 2 }] })
+		const dp = new CFlatClientDataProvider()
+		await dp.setData([{ id: 1 }, { id: 2 }])
 		const props: any = {
 			dataProvider: dp,
 			virtualScroll: true,
@@ -20,7 +21,7 @@ describe('KDatatable.logic — extra branch coverage', () => {
 	})
 
 	it('getRowKey resolves idKey, id, _id, and falls back to index', () => {
-		const dp = new CFlatClientDataProvider({ data: [] })
+		const dp = new CFlatClientDataProvider()
 		const logic = useKDatatableLogic({ dataProvider: dp })
 		expect(logic.getRowKey({ id: 10 }, 0)).toBe(10)
 		expect(logic.getRowKey({ _id: 'abc' }, 1)).toBe('abc')
@@ -28,7 +29,8 @@ describe('KDatatable.logic — extra branch coverage', () => {
 	})
 
 	it('handles page-scoped selectAll toggle true and false', async () => {
-		const dp = new CFlatClientDataProvider({ data: [{ id: 1 }, { id: 2 }] })
+		const dp = new CFlatClientDataProvider()
+		await dp.setData([{ id: 1 }, { id: 2 }])
 		await dp.loadPageData()
 		const emit = vi.fn()
 		const logic = useKDatatableLogic({ dataProvider: dp, selectAllScope: 'page' }, emit)
@@ -43,7 +45,8 @@ describe('KDatatable.logic — extra branch coverage', () => {
 	})
 
 	it('handles dataset-scoped selectAll toggle and resets on filter change', async () => {
-		const dp = new CFlatClientDataProvider({ data: [{ id: 1 }, { id: 2 }] })
+		const dp = new CFlatClientDataProvider()
+		await dp.setData([{ id: 1 }, { id: 2 }])
 		await dp.loadPageData()
 		const emit = vi.fn()
 		const logic = useKDatatableLogic({ dataProvider: dp, selectAllScope: 'dataset' }, emit)
@@ -53,13 +56,14 @@ describe('KDatatable.logic — extra branch coverage', () => {
 		expect(logic.selectedRows.value).toEqual([])
 		expect(logic.unselectedRows.value).toEqual([])
 
-		await logic.setFilter({ field: 'id', operator: 'eq' as any, value: 1 })
+		await logic.setFilter({ field: { id: 1 }, operator: 'eq' as any, active: true })
 		await nextTick()
 		expect(logic.selectAll.value).toBe(false)
 	})
 
 	it('supports ref props for selectedRows, selectAll, selectAllScope, unselectedRows', async () => {
-		const dp = new CFlatClientDataProvider({ data: [{ id: 1 }] })
+		const dp = new CFlatClientDataProvider()
+		await dp.setData([{ id: 1 }])
 		const selectedRows = ref([{ id: 1 }])
 		const selectAll = ref(true)
 		const selectAllScope = ref<'page' | 'dataset'>('page')
