@@ -5,14 +5,25 @@
 		"moduleResolution": "Bundler",
 		"strict": true,
 		"skipLibCheck": true,
+		"noEmit": true,
 		"baseUrl": ".",
 		"paths": {
-			"@katlux/mcp-core": ["../katlux-mcp-core/src/index.ts"],
-			"@katlux/mcp-core/*": ["../katlux-mcp-core/src/*"],
-			"@katlux/mcp-workflow": ["./src/index.ts"],
-			"@katlux/mcp-workflow/*": ["./src/*"]
+			"@katlux/mcp-core": [
+				"../katlux-mcp-core/src/index.ts"
+			],
+			"@katlux/mcp-core/*": [
+				"../katlux-mcp-core/src/*"
+			],
+			"@katlux/mcp-workflow": [
+				"./src/index.ts"
+			],
+			"@katlux/mcp-workflow/*": [
+				"./src/*"
+			]
 		},
-		"types": ["node"]
+		"types": [
+			"node"
+		]
 	},
 	"include": [
 		"src/**/*.ts"
@@ -23,4 +34,3 @@
 		"node_modules/**"
 	]
 }
-
