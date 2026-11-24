@@ -4,6 +4,21 @@
 	"description": "Core data calculation and caching providers for the Katlux ecosystem",
 	"author": "Katlux",
 	"license": "Apache-2.0",
+	"homepage": "https://katlux.dev",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/katlux-ui/KatluxShowcase.git",
+		"directory": "packages/katlux-providers"
+	},
+	"keywords": [
+		"katlux",
+		"data-provider",
+		"caching",
+		"indexeddb",
+		"nuxt",
+		"vue",
+		"typescript"
+	],
 	"publishConfig": {
 		"access": "public"
 	},

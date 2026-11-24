@@ -165,6 +165,11 @@
         "name": "loading",
         "type": "boolean",
         "required": false
+      },
+      {
+        "name": "iconOnly",
+        "type": "boolean",
+        "required": false
       }
     ],
     "defaults": {},
@@ -383,6 +388,11 @@
         "name": "labelField",
         "type": "string",
         "required": true
+      },
+      {
+        "name": "valueField",
+        "type": "string",
+        "required": false
       },
       {
         "name": "placeholder",
@@ -659,6 +669,10 @@
     "defaults": {},
     "emits": [
       {
+        "name": "update:modelValue",
+        "signature": "(e: 'update:modelValue', value: any[]): void"
+      },
+      {
         "name": "update:selectionValue",
         "signature": "(e: 'update:selectionValue', value: any): void"
       },
@@ -712,10 +726,28 @@
         "name": "isInModal",
         "type": "boolean",
         "required": true
+      },
+      {
+        "name": "onContextMenu",
+        "type": "(e: MouseEvent) => void",
+        "required": false
       }
     ],
     "defaults": {},
-    "emits": [],
+    "emits": [
+      {
+        "name": "update:isOpen",
+        "signature": "(e: 'update:isOpen', value: boolean): void"
+      },
+      {
+        "name": "registerRef",
+        "signature": "(e: 'registerRef', el: any): void"
+      },
+      {
+        "name": "registerSourceRef",
+        "signature": "(e: 'registerSourceRef', el: any): void"
+      }
+    ],
     "slots": [
       "default"
     ],
@@ -1389,7 +1421,12 @@
       }
     ],
     "defaults": {},
-    "emits": [],
+    "emits": [
+      {
+        "name": "update:isOpen",
+        "signature": "(e: 'update:isOpen', value: boolean): void"
+      }
+    ],
     "slots": [
       "default"
     ],
@@ -1505,6 +1542,11 @@
       {
         "name": "headerSlots",
         "type": "any",
+        "required": false
+      },
+      {
+        "name": "startingPoint",
+        "type": "Date | string | number",
         "required": false
       },
       {
@@ -2310,6 +2352,11 @@
     "rootClass": "KTextarea-wrapper",
     "props": [
       {
+        "name": "text",
+        "type": "string",
+        "required": false
+      },
+      {
         "name": "label",
         "type": "string",
         "required": false
@@ -2336,7 +2383,12 @@
       }
     ],
     "defaults": {},
-    "emits": [],
+    "emits": [
+      {
+        "name": "update:text",
+        "signature": "(e: 'update:text', value: string): void"
+      }
+    ],
     "slots": [],
     "typeImports": []
   },
@@ -2445,7 +2497,24 @@
       }
     ],
     "defaults": {},
-    "emits": [],
+    "emits": [
+      {
+        "name": "update:modelValue",
+        "signature": "(e: 'update:modelValue', value: boolean): void"
+      },
+      {
+        "name": "close",
+        "signature": "(e: 'close'): void"
+      },
+      {
+        "name": "mouseenter",
+        "signature": "(e: 'mouseenter', event: MouseEvent): void"
+      },
+      {
+        "name": "mouseleave",
+        "signature": "(e: 'mouseleave', event: MouseEvent): void"
+      }
+    ],
     "slots": [
       "default"
     ],
@@ -2700,6 +2769,11 @@
         "required": false
       },
       {
+        "name": "modelValue",
+        "type": "any",
+        "required": false
+      },
+      {
         "name": "disabled",
         "type": "boolean",
         "required": true
@@ -2713,6 +2787,11 @@
         "name": "labelField",
         "type": "string",
         "required": true
+      },
+      {
+        "name": "valueField",
+        "type": "string",
+        "required": false
       },
       {
         "name": "placeholder",
@@ -2817,6 +2896,10 @@
     ],
     "defaults": {},
     "emits": [
+      {
+        "name": "update:modelValue",
+        "signature": "(e: 'update:modelValue', value: any): void"
+      },
       {
         "name": "update:searchtext",
         "signature": "(e: 'update:searchtext', value: string): void"

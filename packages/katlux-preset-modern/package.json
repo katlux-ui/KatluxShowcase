@@ -4,6 +4,21 @@
 	"description": "Modern default design preset and styling variables for Katlux components",
 	"author": "Katlux",
 	"license": "Apache-2.0",
+	"homepage": "https://katlux.dev",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/katlux-ui/KatluxShowcase.git",
+		"directory": "packages/katlux-preset-modern"
+	},
+	"keywords": [
+		"katlux",
+		"preset",
+		"theme",
+		"design-tokens",
+		"nuxt",
+		"vue",
+		"ui"
+	],
 	"publishConfig": {
 		"access": "public"
 	},

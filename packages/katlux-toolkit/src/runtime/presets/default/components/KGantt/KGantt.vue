@@ -102,6 +102,7 @@ const props = defineProps<{
 	cellSlots?: any
 	headerSlots?: any
 
+	startingPoint?: Date | string | number
 	endingPoint?: Date | string | number
 	mode?: 'date' | 'numeric'
 	inclusiveEndDate?: boolean

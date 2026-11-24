@@ -64,9 +64,11 @@ const props = defineProps<{
 	iconField?: string
 	
 	// Combobox Logic Props
+	modelValue?: any
 	disabled: boolean
 	isOptionsOpen: boolean
 	labelField: string
+	valueField?: string
 	placeholder: string
 	searchbox: boolean
 	searchPlaceholder: string
@@ -90,6 +92,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+	(e: 'update:modelValue', value: any): void
 	(e: 'update:searchtext', value: string): void
 	(e: 'update:isOptionsOpen', value: boolean): void
 	(e: 'node-toggle', nodeId: string | number): void

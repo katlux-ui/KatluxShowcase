@@ -4,6 +4,20 @@
 	"description": "Katlux-agnostic schema-enforced AI task & workflow plugin for @katlux/mcp-core (todo/ tasks, acceptance gates, archives, and index doctor)",
 	"author": "Katlux",
 	"license": "Apache-2.0",
+	"homepage": "https://katlux.dev",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/katlux-ui/KatluxShowcase.git",
+		"directory": "packages/katlux-mcp-workflow"
+	},
+	"keywords": [
+		"katlux",
+		"mcp",
+		"model-context-protocol",
+		"workflow",
+		"tasks",
+		"ai"
+	],
 	"publishConfig": {
 		"access": "public"
 	},

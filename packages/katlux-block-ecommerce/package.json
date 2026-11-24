@@ -4,6 +4,21 @@
 	"description": "Pre-built eCommerce block components for Katlux toolkit",
 	"author": "Katlux",
 	"license": "Apache-2.0",
+	"homepage": "https://katlux.dev",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/katlux-ui/KatluxShowcase.git",
+		"directory": "packages/katlux-block-ecommerce"
+	},
+	"keywords": [
+		"katlux",
+		"ecommerce",
+		"blocks",
+		"nuxt",
+		"vue",
+		"ui",
+		"components"
+	],
 	"publishConfig": {
 		"access": "public"
 	},

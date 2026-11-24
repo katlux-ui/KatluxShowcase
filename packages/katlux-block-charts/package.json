@@ -4,6 +4,21 @@
 	"description": "Pre-built charting block components for Katlux toolkit",
 	"author": "Katlux",
 	"license": "Apache-2.0",
+	"homepage": "https://katlux.dev",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/katlux-ui/KatluxShowcase.git",
+		"directory": "packages/katlux-block-charts"
+	},
+	"keywords": [
+		"katlux",
+		"charts",
+		"data-visualization",
+		"blocks",
+		"nuxt",
+		"vue",
+		"ui"
+	],
 	"publishConfig": {
 		"access": "public"
 	},

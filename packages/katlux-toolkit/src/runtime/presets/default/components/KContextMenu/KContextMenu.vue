@@ -33,9 +33,14 @@ const props = defineProps<{
 	focusRequestId?: number
 	teleportTarget: string | null
 	isInModal: boolean
+	onContextMenu?: (e: MouseEvent) => void
 }>()
 
-const emit = defineEmits(['update:isOpen', 'registerRef', 'registerSourceRef'])
+const emit = defineEmits<{
+	(e: 'update:isOpen', value: boolean): void
+	(e: 'registerRef', el: any): void
+	(e: 'registerSourceRef', el: any): void
+}>()
 
 const closeMenuHandler = () => {
 	;(props.closeMenu ?? props.clickoutside)()

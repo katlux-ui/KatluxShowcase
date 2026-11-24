@@ -70,6 +70,7 @@ const props = withDefaults(defineProps<{
 	isOptionsOpen: boolean
 	focusRequestId?: number
 	labelField: string
+	valueField?: string
 	placeholder: string
 	searchbox: boolean
 	searchPlaceholder: string

@@ -1,6 +1,6 @@
 # [DEBT-060] Fix buildManifests preset contract cross-check warnings
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/toolkit` (`packages/katlux-toolkit/**`)
@@ -8,6 +8,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-24T15:04:34.925Z
 - **Updated**: 2026-11-24
+- **Closed At**: 2026-11-24T15:55:10.806Z
 
 ---
 
@@ -34,5 +35,5 @@ Update preset contracts and/or *.global.vue wrappers for KButton, KCombobox, KCo
 
 ## 3. Acceptance Criteria
 
-- [ ] All 13 [cross-check] warnings in buildManifests are resolved so preset contracts declare the props and emits passed/listened to by *.global.vue components.
-- [ ] Running buildManifests produces 0 [cross-check] warnings.
+- [x] All 13 [cross-check] warnings in buildManifests are resolved so preset contracts declare the props and emits passed/listened to by *.global.vue components.
+- [x] Running buildManifests produces 0 [cross-check] warnings.

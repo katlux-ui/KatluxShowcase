@@ -22,6 +22,7 @@ defineProps<{
 	onClick: (e?: MouseEvent) => void
 	href?: string
 	loading?: boolean
+	iconOnly?: boolean
 }>()
 </script>
 

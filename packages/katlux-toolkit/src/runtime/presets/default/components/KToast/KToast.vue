@@ -30,7 +30,12 @@ defineProps<{
 	pauseOnHover?: boolean
 }>()
 
-defineEmits(['update:modelValue', 'close', 'mouseenter', 'mouseleave'])
+defineEmits<{
+	(e: 'update:modelValue', value: boolean): void
+	(e: 'close'): void
+	(e: 'mouseenter', event: MouseEvent): void
+	(e: 'mouseleave', event: MouseEvent): void
+}>()
 </script>
 
 <style lang="scss" scoped>
