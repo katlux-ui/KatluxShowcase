@@ -260,6 +260,12 @@ describe('CAPIFlatClientDataProvider On-Demand Batch Loading Suite (TASK-055)', 
 			operator: EDataFilterOperator.Equal
 		}, true)
 
+		await vi.waitFor(async () => {
+			expect(provider.isFullyLoaded()).toBe(true)
+			await provider.loadPageData()
+			expect(provider.filteredData.length).toBe(1)
+		})
+
 		// All remaining batches (2, 3, 4) should have been ingested
 		expect(requestedPages).toEqual([1, 2, 3, 4])
 		expect(provider.isFullyLoaded()).toBe(true)
@@ -297,6 +303,12 @@ describe('CAPIFlatClientDataProvider On-Demand Batch Loading Suite (TASK-055)', 
 
 		// Apply sort by id descending
 		await provider.setSortList([{ field: 'id', direction: 'desc' }], true)
+
+		await vi.waitFor(async () => {
+			expect(provider.isFullyLoaded()).toBe(true)
+			await provider.loadPageData()
+			expect((provider.pageData[0] as any)?.id).toBe(200)
+		})
 
 		expect(requestedPages).toEqual([1, 2, 3, 4])
 		expect(provider.isFullyLoaded()).toBe(true)

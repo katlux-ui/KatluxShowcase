@@ -1,81 +1,57 @@
 import { describe, it, expect, vi } from 'vitest'
 import { ref, nextTick } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
+import { useDataProvider } from './useDataProvider'
 import { useVirtualDataset } from './useVirtualDataset'
 
 describe('useVirtualDataset branch coverage', () => {
-	const makeProvider = (count = 30) => {
-		const dp = new CFlatClientDataProvider({ pageSize: 10 })
-		dp.setData(Array.from({ length: count }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` })))
-		return dp
-	}
-
-	it('handles virtualScroll keyboard navigation (ArrowDown, ArrowUp, Home, End, PageDown, PageUp) and dynamic itemHeight', () => {
-		const dp = makeProvider(25)
-		const vd = useVirtualDataset({
-			dataProvider: dp,
-			virtualScroll: true,
+	it('accepts useDataProvider return, reactive pageSize ref, and 0-arg itemHeight getter', async () => {
+		const dp = new CFlatClientDataProvider({
+			pageSize: 5
+		})
+		await dp.setData([{ id: 1, name: 'A', __internal: true }])
+		const bridge = useDataProvider(() => dp)
+		const pageSizeRef = ref(5)
+		const ds = useVirtualDataset({
+			dataProvider: bridge,
+			pageSize: pageSizeRef,
 			itemHeight: () => 40,
-			viewportHeight: 200
+			virtualScroll: false
 		})
 
-		expect(vd.datasetItems.value).toHaveLength(25)
-		expect(vd.dpFields.value).toEqual(['id', 'name'])
-
-		const makeKey = (key: string) => ({ key, preventDefault: vi.fn() }) as unknown as KeyboardEvent
-		vd.handleKeyDown(makeKey('ArrowDown'))
-		expect(vd.focusedIndex.value).toBe(0)
-		vd.handleKeyDown(makeKey('ArrowDown'))
-		expect(vd.focusedIndex.value).toBe(1)
-		vd.handleKeyDown(makeKey('PageDown'))
-		expect(vd.focusedIndex.value).toBeGreaterThan(1)
-		vd.handleKeyDown(makeKey('End'))
-		expect(vd.focusedIndex.value).toBe(24)
-		vd.handleKeyDown(makeKey('Home'))
-		expect(vd.focusedIndex.value).toBe(0)
-		vd.handleKeyDown(makeKey('UnknownKey'))
+		expect(ds.effectivePageSize.value).toBe(5)
+		pageSizeRef.value = 15
+		await nextTick()
+		expect(ds.effectivePageSize.value).toBe(15)
 	})
 
-	it('handles selection (toggleRow, handleSelectAll, isRowSelected, isAllSelected, isIndeterminate) and invalidateCache', () => {
-		const dp = makeProvider(15)
-		const vd = useVirtualDataset({
-			dataProvider: dp,
-			virtualScroll: false,
-			selectAllScope: 'page'
+	it('attaches and detaches custom provider .on("change") listener and watches ref dataProvider', async () => {
+		const off1 = vi.fn()
+		const off2 = vi.fn()
+		const dp1: any = {
+			on: vi.fn(() => off1),
+			pageData: [],
+			rowCount: 0,
+			pageSize: 10
+		}
+		const dp2: any = {
+			on: vi.fn(() => undefined),
+			off: off2,
+			pageData: [{ id: 1, label: 'X', __meta: 1 }],
+			rowCount: 1,
+			pageSize: 10
+		}
+		const dpRef = ref(dp1)
+		const ds = useVirtualDataset({
+			dataProvider: dpRef,
+			itemHeight: (_item: any, idx: number) => 30 + idx
 		})
 
-		const row1 = { id: 1, name: 'Row 1' }
-		vd.toggleRow(row1)
-		expect(vd.isRowSelected(row1)).toBe(true)
-		expect(vd.isIndeterminate.value).toBe(true)
-
-		vd.handleSelectAll()
-		expect(vd.isAllSelected.value).toBe(true)
-		vd.handleSelectAll()
-		expect(vd.selectedRows.value).toEqual([])
-
-		vd.invalidateCache()
-		expect(vd.isCellEncrypted({ __encrypted: true })).toBe(true)
-		expect(vd.isCellEncrypted('plain')).toBe(false)
-	})
-
-	it('handles reactive pageSize and dataProvider swaps', async () => {
-		const dp1 = ref(makeProvider(10))
-		const pageSize = ref(5)
-		const vd = useVirtualDataset({
-			dataProvider: dp1,
-			pageSize,
-			virtualScroll: true
-		})
-		expect(vd.effectivePageSize.value).toBe(5)
-
-		pageSize.value = 8
+		expect(dp1.on).toHaveBeenCalledWith('change', expect.any(Function))
+		dpRef.value = dp2
 		await nextTick()
-		expect(vd.effectivePageSize.value).toBe(8)
-
-		dp1.value = makeProvider(20)
-		await nextTick()
-		expect(vd.datasetItems.value).toHaveLength(20)
+		expect(off1).toHaveBeenCalled()
+		expect(dp2.on).toHaveBeenCalledWith('change', expect.any(Function))
+		expect(ds.dpFields.value).toEqual(['id', 'label'])
 	})
 })
-

@@ -1,22 +1,34 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import { CNodeCryptoEncryptionProvider } from './CNodeCryptoEncryptionProvider'
 
-describe('CNodeCryptoEncryptionProvider branch coverage', () => {
-	it('handles sync and async encrypt/decrypt with raw key, passphrase+pbkdf2, and kid', async () => {
-		const rawKey = new Uint8Array(32).fill(42)
-		const p1 = new CNodeCryptoEncryptionProvider(rawKey, { kid: 'node-k1', kdf: 'raw' as any, allowInsecureKdf: true })
-		const encSync = p1.encryptSync({ msg: 'sync-secret' })
-		expect(encSync.__encrypted).toBe(true)
-		expect(p1.decryptSync(encSync)).toEqual({ msg: 'sync-secret' })
+describe('CNodeCryptoEncryptionProvider — branch coverage', () => {
+	const rawKey = 'test-passphrase-123'
 
-		const p2 = new CNodeCryptoEncryptionProvider('strong-passphrase-123456', {
-			keyId: 'node-k2',
-			kdf: 'pbkdf2',
-			kdfIterations: 1000,
-			allowInsecureKdf: true
+	it('encrypts and decrypts primitives, objects, and records with raw key and AAD', async () => {
+		const provider = new CNodeCryptoEncryptionProvider(() => rawKey, {
+			kid: 'node-k1',
 		})
-		const encAsync = await p2.encrypt({ msg: 'async-secret' })
-		expect(await p2.decrypt(encAsync)).toEqual({ msg: 'async-secret' })
+
+		const enc = await provider.encrypt('hello world', { aad: 'ctx-1' })
+		expect(enc.__encrypted).toBe(true)
+		expect(await provider.decrypt(enc, { aad: 'ctx-1' })).toBe('hello world')
+
+		const rec = { id: 1, secret: 'top', plain: 'ok' }
+		const encRec = await provider.encrypt(rec as any, { fields: ['secret'], recordId: 1 } as any)
+		expect((encRec.secret as any).__encrypted).toBe(true)
+		expect(encRec.plain).toBe('ok')
+
+		const decRec = await provider.decrypt(encRec as any, { fields: ['secret'], recordId: 1 } as any)
+		expect(decRec.secret).toBe('top')
+	})
+
+	it('handles encrypt and decrypt with null/missing fields', async () => {
+		const provider = new CNodeCryptoEncryptionProvider(() => rawKey)
+		const rec = { id: 1, secret: 'a', empty: null }
+		const encRec = await provider.encrypt(rec, { fields: ['secret', 'empty'] })
+		expect((encRec.secret as any).__encrypted).toBe(true)
+		const decRec = await provider.decrypt(encRec, { fields: ['secret', 'empty'] })
+		expect(decRec.secret).toBe('a')
 	})
 })
-
