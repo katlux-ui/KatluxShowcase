@@ -2,6 +2,9 @@
 
 | ID | Title | Priority | Status | Criteria |
 | :--- | :--- | :--- | :--- | :--- |
+| [DEBT-060](./tasks/DEBT-060-fix-buildmanifests-preset-contract-cross-check-warnings.md) | Fix buildManifests preset contract cross-check warnings | P2 (Medium) | [x] CLOSED | 2/2 |
+| [DEBT-061](./tasks/DEBT-061-add-repository-homepage-bugs-and-keywords-metadata-to-all-publis.md) | Add repository, homepage, bugs, and keywords metadata to all publishable package.json files | P1 (High) | [x] CLOSED | 3/3 |
+| [DEBT-062](./tasks/DEBT-062-clean-up-stale-package-and-status-references-in-contributing-md.md) | Clean up stale package and status references in CONTRIBUTING.md, CHANGELOG.md, and todo/INDEX.md | P2 (Medium) | [x] CLOSED | 3/3 |
 | [TASK-101](./tasks/TASK-101-add-task-size-warning-and-prefix-xxx-yy-subtask-ids-to-katlux-mc.md) | Add task-size warning and PREFIX-XXX-YY subtask IDs to @katlux/mcp-workflow, and remove AGENTS.md gate | P2 (Medium) | [x] CLOSED | 3/3 |
 | [TASK-102](./tasks/TASK-102-add-one-task-one-concern-mcp-gate-and-auto-complete-parent-task.md) | Add one-task-one-concern MCP gate and auto-complete parent task on subtask completion | P2 (Medium) | [x] CLOSED | 2/2 |
 | [TASK-103](./tasks/TASK-103-support-ide-parameter-and-multi-ide-adapters-in-ai-tokens-script.md) | Support --ide parameter and multi-IDE adapters in ai-tokens script | P2 (Medium) | [x] CLOSED | 4/4 |
@@ -15,3 +18,11 @@
 | [BUG-113](./tasks/BUG-113-katlux-mcp-scaffold-to-validator-round-trip-compliance-fix-inver.md) | Katlux MCP Scaffold-to-Validator Round-Trip Compliance: Fix Inverted KButton :loading Rule, Multi-Line Pug Prop Linting, Broken Scaffold Props/Inline Styles & Add Full Scaffold Validation Tests | P1 (High) | [x] CLOSED | 7/7 |
 | [BUG-114](./tasks/BUG-114-release-pipeline-hardening-fix-katlux-mcp-core-topological-order.md) | Release Pipeline Hardening: Fix @katlux/mcp-core Topological Order, Direct-Publish Prebuild Guard, Publish-Flow latest Protection & README MCP Sync | P1 (High) | [x] CLOSED | 5/5 |
 | [BUG-115](./tasks/BUG-115-eliminate-static-demo-passphrases-from-client-bundles-and-isolat.md) | Eliminate Static Demo Passphrases from Client Bundles and Isolate Server Demo Keys to Nitro Server Utils | P1 (High) | [x] CLOSED | 4/4 |
+| [TASK-130-01](./tasks/TASK-130-01-configure-vitest-tsconfig-test-isolation-and-test-naming-rules-i.md) | Configure Vitest, tsconfig test isolation, and test naming rules in rules.md | P2 (Medium) | [x] CLOSED | 3/3 |
+| [TASK-130-02](./tasks/TASK-130-02-migrate-and-standardize-katlux-providers-unit-tests-into-package.md) | Migrate and standardize @katlux/providers unit tests into packages/katlux-providers/tests/ | P2 (Medium) | [x] CLOSED | 3/3 |
+| [TASK-130-03](./tasks/TASK-130-03-migrate-katlux-toolkit-tests-into-packages-katlux-toolkit-tests.md) | Migrate @katlux/toolkit tests into packages/katlux-toolkit/tests/ and remove build cleanup hack | P2 (Medium) | [x] CLOSED | 4/4 |
+| [TASK-130-04](./tasks/TASK-130-04-migrate-katlux-mcp-unit-tests-into-per-package-tests-folders-and.md) | Migrate @katlux/mcp-* unit tests into per-package tests/ folders and verify monorepo gates | P2 (Medium) | [x] CLOSED | 2/2 |
+| [TASK-130](./tasks/TASK-130-migrate-package-unit-tests-into-per-package-tests-folders-with-s.md) | Migrate package unit tests into per-package tests/ folders with standardized naming and build exclusion | P2 (Medium) | [x] CLOSED | 0/5 |
+| [TASK-131](./tasks/TASK-131-add-security-md-with-vulnerability-disclosure-policy-and-cryptog.md) | Add SECURITY.md with vulnerability disclosure policy and cryptographic audit disclaimer | P1 (High) | [x] CLOSED | 3/3 |
+| [TASK-132](./tasks/TASK-132-polish-readme-md-for-public-alpha-launch-with-hero-visuals-value.md) | Polish README.md for public alpha launch with hero visuals, value prop, and usage example | P1 (High) | [x] CLOSED | 3/3 |
+| [TASK-133](./tasks/TASK-133-enforce-step-by-step-acceptance-criteria-verification-before-clo.md) | Enforce step-by-step acceptance criteria verification before closing tasks | P1 (High) | [x] CLOSED | 3/3 |

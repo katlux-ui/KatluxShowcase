@@ -16,9 +16,6 @@
 | `[TASK-021]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | KDatatable Mobile Responsive Card / Stacked Layout Mode | [TASK-021](tasks/TASK-021-datatable-mobile-card-layout.md) |
 | `[TASK-022]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | KDatatable Mobile Master-Detail & Expandable Row Details Mode | [TASK-022](tasks/TASK-022-datatable-expandable-row-details.md) |
 | `[DEBT-048]` | `[~] IN PROGRESS` | `v0.4.0-alpha` | `@katlux/providers` (`packages/katlux-providers/services/**`), `@katlux/toolkit` | Increase Unit Test Branch Coverage to Meet 80% Global Threshold | [DEBT-048](tasks/DEBT-048-increase-unit-test-branch-coverage-to-meet-80-global-threshold.md) |
-| `[DEBT-060]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/toolkit` | Fix buildManifests preset contract cross-check warnings | [DEBT-060](tasks/DEBT-060-fix-buildmanifests-preset-contract-cross-check-warnings.md) |
-| `[DEBT-061]` | `[x] CLOSED` | `v0.4.0-alpha` | Monorepo Packages | Add repository, homepage, bugs, and keywords metadata to all publishable package.json files | [DEBT-061](tasks/DEBT-061-add-repository-homepage-bugs-and-keywords-metadata-to-all-publis.md) |
-| `[DEBT-062]` | `[x] CLOSED` | `v0.4.0-alpha` | Docs | Clean up stale package and status references in CONTRIBUTING.md, CHANGELOG.md, and todo/INDEX.md | [DEBT-062](tasks/DEBT-062-clean-up-stale-package-and-status-references-in-contributing-md.md) |
 | `[TASK-064]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/toolkit`, `@katlux/providers` | Service-Agnostic Map Component (`<KMap>`) & Provider Architecture (`AMapProvider`) | [TASK-064](tasks/TASK-064-agnostic-map-component-and-provider-architecture.md) |
 | `[TASK-065]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/toolkit` | Universal Video Player Component (`<KVideo>`) & Streaming Architecture | [TASK-065](tasks/TASK-065-kvideo-component-and-streaming-architecture.md) |
 | `[TASK-066]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/toolkit`, `@katlux/providers` | WebRTC Real-Time Media Composable (`useWebRTC`) & Zero-Trust E2EE Stream Encryption | [TASK-066](tasks/TASK-066-webrtc-composable-and-e2ee-stream-encryption.md) |
@@ -32,14 +29,6 @@
 | `[TASK-112]` | `[ ] TODO` | `v0.4.0-alpha` | tests/toolkit/**, presets/** | Create Preset Validation Tool for Built-in and 3rd-Party Custom Presets | [TASK-112](tasks/TASK-112-create-preset-validation-tool-for-built-in-and-3rd-party-custom.md) |
 | `[TASK-116]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KDrawer Sliding Overlay Panel Component | [TASK-116](tasks/TASK-116-kdrawer-sliding-overlay-panel.md) |
 | `[TASK-117]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KColorPicker Component (Native Browser Wrapper & Swatches) | [TASK-117](tasks/TASK-117-kcolorpicker-component.md) |
-| `[TASK-130]` | `[x] CLOSED` | `v0.4.0-alpha` | Monorepo | Migrate package unit tests into per-package tests/ folders with standardized naming and build exclusion | [TASK-130](tasks/TASK-130-migrate-package-unit-tests-into-per-package-tests-folders-with-s.md) |
-| `[TASK-130-01]` | `[x] CLOSED` | `v0.4.0-alpha` | Monorepo Config | Configure Vitest, tsconfig test isolation, and test naming rules in rules.md | [TASK-130-01](tasks/TASK-130-01-configure-vitest-tsconfig-test-isolation-and-test-naming-rules-i.md) |
-| `[TASK-130-02]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/providers` | Migrate and standardize @katlux/providers unit tests into packages/katlux-providers/tests/ | [TASK-130-02](tasks/TASK-130-02-migrate-and-standardize-katlux-providers-unit-tests-into-package.md) |
-| `[TASK-130-03]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/toolkit` | Migrate @katlux/toolkit tests into packages/katlux-toolkit/tests/ and remove build cleanup hack | [TASK-130-03](tasks/TASK-130-03-migrate-katlux-toolkit-tests-into-packages-katlux-toolkit-tests.md) |
-| `[TASK-130-04]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow` | Migrate @katlux/mcp-* unit tests into per-package tests/ folders and verify monorepo gates | [TASK-130-04](tasks/TASK-130-04-migrate-katlux-mcp-unit-tests-into-per-package-tests-folders-and.md) |
-| `[TASK-131]` | `[x] CLOSED` | `v0.4.0-alpha` | Repository Root | Add SECURITY.md with vulnerability disclosure policy and cryptographic audit disclaimer | [TASK-131](tasks/TASK-131-add-security-md-with-vulnerability-disclosure-policy-and-cryptog.md) |
-| `[TASK-132]` | `[x] CLOSED` | `v0.4.0-alpha` | Repository Root | Polish README.md for public alpha launch with hero visuals, value prop, and usage example | [TASK-132](tasks/TASK-132-polish-readme-md-for-public-alpha-launch-with-hero-visuals-value.md) |
-| `[TASK-133]` | `[x] CLOSED` | `TBD` | `.agents/rules/**`, `@katlux/mcp-core` | Enforce step-by-step acceptance criteria verification before closing tasks | [TASK-133](tasks/TASK-133-enforce-step-by-step-acceptance-criteria-verification-before-clo.md) |
 
 ---
 
