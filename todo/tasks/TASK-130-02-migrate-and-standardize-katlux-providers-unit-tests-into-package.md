@@ -2,11 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/**`)
 - **Type**: `Refactor`
 - **Related Tasks**: TASK-130-01
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-24T14:52:37.771Z
+- **Updated**: 2026-11-24
 
 ---
 

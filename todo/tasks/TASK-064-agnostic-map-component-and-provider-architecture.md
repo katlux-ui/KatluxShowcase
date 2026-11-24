@@ -2,21 +2,14 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.4.0-alpha`
+- **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/toolkit` (`components/KMap/**`), `@katlux/providers` (`services/MapProvider/**`, `services/types/map.ts`)
-- **Related Files**:
-  - `packages/katlux-toolkit/src/runtime/components/KMap/KMap.vue`
-  - `packages/katlux-toolkit/src/runtime/components/KMap/KMap.logic.ts`
-  - `packages/katlux-providers/services/MapProvider/AMapProvider.ts`
-  - `packages/katlux-providers/services/MapProvider/CSVGMapProvider.ts`
-  - `packages/katlux-providers/services/MapProvider/COSMMapProvider.ts`
-  - `packages/katlux-providers/services/MapProvider/CGoogleMapProvider.ts`
-  - `packages/katlux-providers/services/DataProvider/ADataProvider.ts`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-24
 
 ---
 
-## 1. Problem Statement & Motivation
+## 1. Objective
 
 Katlux currently lacks a dedicated Map component. Developers frequently need to display maps across diverse use cases:
 - Interactive geographic maps with markers and routes (Google Maps, OpenStreetMap / MapLibre).
@@ -37,7 +30,7 @@ Katlux currently lacks a dedicated Map component. Developers frequently need to 
 
 ---
 
-## 2. Proposed Architecture
+## 2. Scope & Requirements
 
 ```
                   ┌──────────────────────────────────────────────┐
@@ -179,16 +172,5 @@ export abstract class AMapProvider {
 ## 6. Acceptance Criteria
 
 - [ ] **Provider Abstraction (`@katlux/providers`)**:
-  - Define `AMapProvider`, `TMapCapability`, `IMapCoord`, and provider event contracts in `services/types/map.ts`.
-  - Implement `CSVGMapProvider` supporting SVG paths, regions, custom floorplans, and lat/lng projection via `geoBounds`.
-  - Implement `COSMMapProvider` supporting OpenStreetMap/raster/vector tiles with optional `ECacheStrategy` tile caching.
-  - Implement `CGoogleMapProvider` supporting Google Maps API integration with dynamic script loading and capability detection.
 - [ ] **Component Implementation (`@katlux/toolkit`)**:
-  - Implement `<KMap>` component with responsive container, zoom/pan controls, and fullscreen toggle.
-  - Implement projected overlay layer for custom Vue `#marker` and `#tooltip` slots.
-  - Support `ADataProvider` binding with reactive marker filtering and bounds sync.
-  - Implement graceful degradation for unsupported provider capabilities.
 - [ ] **Showcase & Tests**:
-  - Unit tests for `AMapProvider`, coordinate projection (`coordToPixel`/`pixelToCoord`), capability discovery, and SVG projection.
-  - Showcase page (`apps/showcase/pages/components/map.vue`) demonstrating seamless switching between SVG, OpenStreetMap, and Google Maps with the same `<KMap>` template.
-

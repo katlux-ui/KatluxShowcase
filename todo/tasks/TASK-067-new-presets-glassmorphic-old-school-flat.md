@@ -2,9 +2,10 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.4.0-alpha`
+- **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/presets` (`packages/katlux-preset-*`), `apps/showcase`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-24
 
 ---
 

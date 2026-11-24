@@ -2,11 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow` (`packages/katlux-mcp-*/**`)
 - **Type**: `Refactor`
 - **Related Tasks**: TASK-130-01
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-24T14:52:37.963Z
+- **Updated**: 2026-11-24
 
 ---
 

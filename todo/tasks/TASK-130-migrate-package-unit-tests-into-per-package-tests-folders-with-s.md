@@ -2,10 +2,12 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: Monorepo (`packages/*`, `vitest.config.ts`, `.agents/rules/rules.md`)
 - **Type**: `Architecture`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-24T14:51:10.965Z
+- **Updated**: 2026-11-24
 
 ---
 

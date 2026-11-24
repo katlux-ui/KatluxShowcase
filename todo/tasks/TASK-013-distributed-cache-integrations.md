@@ -2,14 +2,14 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.4.0-alpha`
+- **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/providers` (`services/CacheProvider/**`, `services/types/cache.ts`)
-- **Related Files**: `packages/katlux-providers/services/CacheProvider/ACacheProvider.ts`, `packages/katlux-providers/services/CacheProvider/CacheProviderFactory.ts`, `packages/katlux-providers/services/types/cache.ts`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-24
 
 ---
 
-## 1. Problem Statement & Motivation
+## 1. Objective
 
 Currently, Katlux provides 7 cache strategies in `CacheProviderFactory`:
 - **Client-Side (Browser)**: `Memory`, `BrowserSession`, `LocalStorage`, `IndexedDB`, `Cookie` (isolated per user's browser).
@@ -23,7 +23,7 @@ Because `ACacheProvider` already defines 100% asynchronous (`Promise`-based) met
 
 ---
 
-## 2. Proposed Architecture & Providers
+## 2. Scope & Requirements
 
 ### 2.1. `CRedisCache` (`ECacheStrategy.Redis`)
 Direct distributed cache adapter targeting Redis, Dragonfly, Valkey, or compatible clients (`ioredis` / `node-redis` / custom RESP or HTTP client):
@@ -122,28 +122,7 @@ Provide three ergonomic ways for applications to configure connections:
 
 ---
 
-## 4. Acceptance Criteria
-
-- [ ] **Types & Enum Extension (`services/types/cache.ts`)**:
-  - Add `Redis = 'Redis'` and `Unstorage = 'Unstorage'` to `ECacheStrategy`.
-  - Define `IRedisCacheOptions`, `IRedisClientAdapter`, and `IUnstorageCacheOptions` interfaces and export them from `@katlux/providers`.
-- [ ] **`CRedisCache` Implementation (`services/CacheProvider/CRedisCache.ts`)**:
-  - Implement `ACacheProvider` contract (`get`, `set`, `remove`, `removeByPrefix`, `getRemainingTime`, `getKeyList`, `cleanupExpired`).
-  - Support `CRedisCache.configure(options)` with URL/credentials, `keyPrefix`, custom client injection, and automatic `process.env.REDIS_URL` detection.
-  - Use non-blocking `SCAN` iteration for `removeByPrefix` and `getKeyList`.
-  - Implement circuit-breaker fallback to `CApplicationCache` when Redis connection fails or is unconfigured in local dev.
-- [ ] **`CUnstorageCache` Implementation (`services/CacheProvider/CUnstorageCache.ts`)**:
-  - Implement `ACacheProvider` contract bridging to Nitro's `useStorage(mountpoint)` (or injected `Storage` instance).
-  - Enforce accurate millisecond TTL via `ICacheEntry<T>` metadata + native driver TTL option.
-- [ ] **Factory & Guard Updates**:
-  - Register `ECacheStrategy.Redis` and `ECacheStrategy.Unstorage` lazy loaders in `CacheProviderFactory.ts`.
-  - Update `RequestProvider.ts` shared-cache auth guard (`isSharedServerCache`) so `CRedisCache` and `CUnstorageCache` apply the same cookie/auth isolation protections as `CApplicationCache`.
-- [ ] **Documentation & Skill Sync**:
-  - Update `.agents/skills/katlux-providers/providers/caching.md` and `packages/katlux-mcp` provider/type schemas with `ECacheStrategy.Redis`, `ECacheStrategy.Unstorage`, and configuration examples.
-
----
-
-## 5. Verification Plan
+## 4. Verification Plan
 
 - **Multi-Node Coherence Unit Tests**:
   - Simulate two independent server processes (Instance A & Instance B with separate local memory maps) sharing a single backing Redis/Unstorage store.
@@ -153,3 +132,13 @@ Provide three ergonomic ways for applications to configure connections:
   - Verify that when Redis throws `ECONNREFUSED` or times out mid-request, `CRedisCache` seamlessly falls back to `CApplicationCache` without throwing unhandled rejections.
 - **Security & Encryption-at-Rest Tests**:
   - Verify that with `encryption: { enabled: true }`, raw values stored inside Redis / Unstorage are encrypted envelopes (`__encrypted: true`), never plaintext.
+
+---
+
+## 5. Acceptance Criteria
+
+- [ ] **Types & Enum Extension (`services/types/cache.ts`)**:
+- [ ] **`CRedisCache` Implementation (`services/CacheProvider/CRedisCache.ts`)**:
+- [ ] **`CUnstorageCache` Implementation (`services/CacheProvider/CUnstorageCache.ts`)**:
+- [ ] **Factory & Guard Updates**:
+- [ ] **Documentation & Skill Sync**:

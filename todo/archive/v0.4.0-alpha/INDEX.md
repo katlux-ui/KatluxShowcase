@@ -158,3 +158,4 @@
 | [TASK-126](./tasks/TASK-126-optimize-dataprovider-batch-ingestion-complexity-and-tree-dedupl.md) | Optimize DataProvider Batch Ingestion Complexity and Tree Deduplication | P1 (High) | [x] CLOSED | 4/4 |
 | [TASK-127](./tasks/TASK-127-add-bounded-lru-cache-batch-eviction-and-non-blocking-ondemandfi.md) | Add Bounded LRU Cache/Batch Eviction and Non-Blocking onDemandFilterPolicy | P1 (High) | [x] CLOSED | 4/4 |
 | [TASK-128](./tasks/TASK-128-optimize-encrypted-sort-and-pre-encrypted-ingestion-decryption.md) | Optimize Encrypted Sort and Pre-Encrypted Ingestion Decryption | P1 (High) | [x] CLOSED | 4/4 |
+| [TASK-129](./tasks/TASK-129-fix-buildmanifests-preset-contract-cross-check-warnings.md) | Fix buildManifests preset contract cross-check warnings | P2 (Medium) | [ ] TODO | 0/2 |

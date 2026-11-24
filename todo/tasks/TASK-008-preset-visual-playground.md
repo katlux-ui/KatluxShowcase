@@ -2,10 +2,11 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.3.0-alpha`
+- **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/presets` & `@katlux/showcase`
 - **Related Tasks**: - `[TASK-009] KDrawer Sliding Overlay Panel Component` ([TASK-009-kdrawer-sliding-overlay-panel.md](TASK-009-kdrawer-sliding-overlay-panel.md))
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-24
 
 ---
 

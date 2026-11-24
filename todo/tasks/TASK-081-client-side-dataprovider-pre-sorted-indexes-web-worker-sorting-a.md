@@ -2,12 +2,12 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P3 (Low)`
-- **Target Milestone**: `v0.4.0-alpha`
+- **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/**`), `@katlux/mcp-core` (`packages/katlux-mcp-core/**`), `.agents/skills/katlux-providers/**`, `apps/showcase/**`
 - **Type**: `Feature`
 - **Related Tasks**: TASK-080
 - **Assignee**: Unassigned
-- **Updated**: 2026-11-18
+- **Updated**: 2026-11-24
 
 ---
 
