@@ -34,7 +34,7 @@
 | `[TASK-117]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KColorPicker Component (Native Browser Wrapper & Swatches) | [TASK-117](tasks/TASK-117-kcolorpicker-component.md) |
 | `[TASK-123]` | `[x] CLOSED` | `v0.4.0-alpha` | `apps/showcase` | Prerender Showcase Pages and Expand Nitro routeRules Coverage Without Breaking Encryption & Provider Demos | [TASK-123](tasks/TASK-123-prerender-showcase-pages-and-expand-nitro-routerules-coverage-wi.md) |
 | `[TASK-124]` | `[x] CLOSED` | `v0.4.0-alpha` | `apps/showcase` | Eliminate Cloudflare Worker 10ms CPU Limit Errors in Encrypted Datatable Showcase Endpoint | [TASK-124](tasks/TASK-124-eliminate-cloudflare-worker-10ms-cpu-limit-errors-in-encrypted-d.md) |
-| `[TASK-125]` | `[ ] TODO` | `v0.4.0-alpha` | `apps/showcase` | Add Edge Cache routeRules for Read-Only Showcase DataProvider API Endpoints | [TASK-125](tasks/TASK-125-add-edge-cache-routerules-for-read-only-showcase-dataprovider-ap.md) |
+| `[TASK-125]` | `[x] CLOSED` | `v0.4.0-alpha` | `apps/showcase` | Add Edge Cache routeRules for Read-Only Showcase DataProvider API Endpoints | [TASK-125](tasks/TASK-125-add-edge-cache-routerules-for-read-only-showcase-dataprovider-ap.md) |
 
 ---
 

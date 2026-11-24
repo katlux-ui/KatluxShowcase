@@ -345,7 +345,11 @@ export default defineEventHandler(async (event) => {
 	const etag = generateETag(resultData)
 
 	setResponseHeader(event, 'ETag', etag)
-	setResponseHeader(event, 'Cache-Control', 'no-cache')
+	setResponseHeader(
+		event,
+		'Cache-Control',
+		query.bust ? 'no-store' : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
+	)
 
 	const ifNoneMatch = getRequestHeader(event, 'if-none-match')
 	if (ifNoneMatch === etag) {

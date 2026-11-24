@@ -1,6 +1,6 @@
 # [TASK-125] Add Edge Cache routeRules for Read-Only Showcase DataProvider API Endpoints
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `apps/showcase` (`apps/showcase/nuxt.config.ts`, `apps/showcase/server/api/exampleDataList.get.ts`, `apps/showcase/server/api/treeDataList.get.ts`)
@@ -8,6 +8,8 @@
 - **Related Tasks**: TASK-123
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-22T21:53:52.053Z
+- **Updated**: 2026-11-24
+- **Closed At**: 2026-11-24T12:45:11.758Z
 
 ---
 
@@ -27,6 +29,6 @@ Read-only showcase DataProvider endpoints (`apps/showcase/server/api/exampleData
 
 ## 3. Acceptance Criteria
 
-- [ ] Configure `routeRules` and `Cache-Control` / ETag behavior for read-only demo API endpoints (`apps/showcase/server/api/exampleDataList.get.ts` and `apps/showcase/server/api/treeDataList.get.ts`) in `apps/showcase/nuxt.config.ts` so identical pagination/sort/filter queries can be served from edge cache without repeated Worker CPU execution
-- [ ] Ensure stateful interactive demo endpoints (`apps/showcase/server/api/cache-demo.get.ts` and `apps/showcase/server/api/demoCryptoSession.get.ts`) remain excluded from edge response caching so cache hit/miss/bust and key handshake demos work accurately
-- [ ] Audit `SSR: true` on `CAPIFlatClientDataProvider` and `CAPIFlatServerDataProvider` instances in `apps/showcase/components/examples/datatable/DatatableBasicAndBatchExamples.vue` so prerendered page loads and client hydration do not trigger duplicate API requests
+- [x] Configure `routeRules` and `Cache-Control` / ETag behavior for read-only demo API endpoints (`apps/showcase/server/api/exampleDataList.get.ts` and `apps/showcase/server/api/treeDataList.get.ts`) in `apps/showcase/nuxt.config.ts` so identical pagination/sort/filter queries can be served from edge cache without repeated Worker CPU execution
+- [x] Ensure stateful interactive demo endpoints (`apps/showcase/server/api/cache-demo.get.ts` and `apps/showcase/server/api/demoCryptoSession.get.ts`) remain excluded from edge response caching so cache hit/miss/bust and key handshake demos work accurately
+- [x] Audit `SSR: true` on `CAPIFlatClientDataProvider` and `CAPIFlatServerDataProvider` instances in `apps/showcase/components/examples/datatable/DatatableBasicAndBatchExamples.vue` so prerendered page loads and client hydration do not trigger duplicate API requests
