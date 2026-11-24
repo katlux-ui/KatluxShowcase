@@ -59,7 +59,63 @@ describe('rewriteEncryptedFilters branch coverage', () => {
 				asciiFold: true
 			} as any
 		)
+		expect(res).toBeTruthy()
+	})
 
-		expect(res).toBeDefined()
+	it('rewrites NotEqual, NotIn, GreaterThanOrEqual, LessThan, LessThanOrEqual, and inactive filters', async () => {
+		const keyring = await makeKeyring()
+		const opts: any = {
+			fields: {
+				email: { blindIndex: { keyring, column: 'email_bidx' } },
+				score: { rangeBucket: { strategy: 'stepped', step: 100, column: 'score_bucket' } }
+			}
+		}
+
+		expect(await rewriteEncryptedFilters({ active: false } as any, opts)).toBeDefined()
+
+		const res = await rewriteEncryptedFilters({
+			and: [
+				{ field: 'email', operator: EDataFilterOperator.NotEqual, value: 'a@b.com' },
+				{ field: 'email', operator: EDataFilterOperator.NotIn, value: ['x@y.com'] },
+				{ field: 'score', operator: EDataFilterOperator.GreaterThanOrEqual, value: 100 },
+				{ field: 'score', operator: EDataFilterOperator.LessThan, value: 300 },
+				{ field: 'score', operator: EDataFilterOperator.LessThanOrEqual, value: 250 }
+			]
+		} as any, opts)
+		expect(res).toBeTruthy()
+	})
+
+	it('rewrites or, not, nand, nor, and unindexed encrypted fields', async () => {
+		const keyring = await makeKeyring()
+		const opts: any = {
+			fields: {
+				email: { blindIndex: { keyring, column: 'email_bidx' } },
+				secret: { encrypted: true }
+			}
+		}
+		const res = await rewriteEncryptedFilters({
+			or: [
+				{ not: { field: 'email', operator: EDataFilterOperator.Equal, value: 'a@b.com' } },
+				{ nand: [{ field: 'secret', operator: EDataFilterOperator.Contains, value: 'x' }] },
+				{ nor: [{ field: 'plain', operator: EDataFilterOperator.Equal, value: 'y' }] }
+			]
+		} as any, opts)
+		expect(res).toBeTruthy()
+	})
+
+	it('rewrites standard Katlux dictionary filters (single-key, multi-key, unmanaged) and array filters', async () => {
+		const keyring = await makeKeyring()
+		const opts: any = {
+			fields: {
+				email: { blindIndex: { keyring, column: 'email_bidx' } },
+			}
+		}
+		const res = await rewriteEncryptedFilters([
+			{ operator: EDataFilterOperator.Equal, field: { email: 'a@b.com' } },
+			{ operator: EDataFilterOperator.Equal, field: { plain: 'ok' } },
+			{ operator: EDataFilterOperator.Equal, field: { email: 'x@y.com', plain: 'ok' } },
+			{ operator: EDataFilterOperator.Equal, field: { plain1: 'a', plain2: 'b' } },
+		] as any, opts)
+		expect(Array.isArray(res.filters)).toBe(true)
 	})
 })

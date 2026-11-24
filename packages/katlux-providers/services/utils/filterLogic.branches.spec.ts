@@ -63,4 +63,36 @@ describe('filterLogic branch coverage', () => {
 		expect(compareEqual(42, '42')).toBe(true)
 		expect(compareEqual({}, {})).toBe(false)
 	})
+
+	it('filterData and useFilterLogic cover inactive, treeOptions, rowEvaluator, encrypted warning, and helpers', async () => {
+		const { filterData, useFilterLogic } = await import('./filterLogic')
+		const data = [{ id: 1, name: 'Alice' }, null, { id: 2, name: 'Bob' }]
+		expect(filterData(data, { active: false, rules: [] }).results).toHaveLength(3)
+		expect(filterData(data, { active: true, rules: [] }, { rowEvaluator: (r: any) => r.id === 2 }).results).toEqual([{ id: 2, name: 'Bob' }])
+
+		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+		filterData([{ id: 1, name: { __katluxEncrypted: true, v: 1, alg: 'AES-CBC', iv: 'a', ct: 'b' } }], {
+			active: true,
+			logic: 'AND',
+			rules: [{ field: 'name', operator: 'eq', value: 'Alice' }],
+		})
+		warnSpy.mockRestore()
+
+		const treeRes = filterData(
+			[{ id: 1, parentId: null, name: 'Root' }, { id: 2, parentId: 1, name: 'Child' }],
+			{ active: true, logic: 'AND', rules: [{ field: 'name', operator: 'eq', value: 'Child' }] },
+			{ treeOptions: { idKey: 'id', parentKey: 'parentId' } }
+		)
+		expect(treeRes.results).toBeDefined()
+
+		const api = useFilterLogic({ caseSensitive: false })
+		expect(api.compareEqual('A', 'a')).toBe(true)
+		expect(api.compareIn('a', ['a', 'b'])).toBe(true)
+		expect(api.compareContains('hello', 'ell')).toBe(true)
+		expect(api.compareValues(5, 3)).toBeGreaterThan(0)
+		expect(api.applyOperator('eq', 'A', 'a')).toBe(true)
+		expect(api.evaluateFilter({ operator: '==', field: { name: 'alice' } }, { name: 'Alice' })).toBe(true)
+		expect(api.filterTreeData([{ id: 1, parentId: null, name: 'R' }], { operator: '==', field: { name: 'R' } } as any, { idKey: 'id', parentKey: 'parentId' }).visibleNodes).toHaveLength(1)
+		expect(api.filterData([{ name: 'Alice' }], { operator: '==', field: { name: 'Alice' } } as any).results).toHaveLength(1)
+	})
 })
