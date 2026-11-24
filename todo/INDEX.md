@@ -39,6 +39,7 @@
 | `[TASK-130-04]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow` | Migrate @katlux/mcp-* unit tests into per-package tests/ folders and verify monorepo gates | [TASK-130-04](tasks/TASK-130-04-migrate-katlux-mcp-unit-tests-into-per-package-tests-folders-and.md) |
 | `[TASK-131]` | `[ ] TODO` | `v0.4.0-alpha` | Repository Root | Add SECURITY.md with vulnerability disclosure policy and cryptographic audit disclaimer | [TASK-131](tasks/TASK-131-add-security-md-with-vulnerability-disclosure-policy-and-cryptog.md) |
 | `[TASK-132]` | `[ ] TODO` | `v0.4.0-alpha` | Repository Root | Polish README.md for public alpha launch with hero visuals, value prop, and usage example | [TASK-132](tasks/TASK-132-polish-readme-md-for-public-alpha-launch-with-hero-visuals-value.md) |
+| `[TASK-133]` | `[ ] TODO` | `TBD` | `.agents/rules/**`, `@katlux/mcp-core` | Enforce step-by-step acceptance criteria verification before closing tasks | [TASK-133](tasks/TASK-133-enforce-step-by-step-acceptance-criteria-verification-before-clo.md) |
 
 ---
 
