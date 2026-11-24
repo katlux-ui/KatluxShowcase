@@ -71,13 +71,18 @@ export async function applyOnDemandPolicy(
 	policy: 'ingestAll' | 'warnOnly',
 	contextLabel: string,
 	ingestAllFn: () => Promise<void>,
-	batchNoun: string = 'batches'
+	batchNoun: string = 'batches',
+	onComplete?: () => Promise<void> | void
 ): Promise<void> {
 	if (policy === 'ingestAll') {
 		console.warn(
 			`[Katlux Providers] ${contextLabel} applied with partial on-demand ${batchNoun}. Ingesting all remaining batches in background to ensure accurate results.`
 		)
-		await ingestAllFn()
+		void Promise.resolve(ingestAllFn())
+			.then(() => onComplete?.())
+			.catch(err => {
+				console.error(`[Katlux Providers] Background ${batchNoun} ingestion failed during ${contextLabel}:`, err)
+			})
 	} else {
 		console.warn(
 			`[Katlux Providers] ${contextLabel} applied while on-demand ${batchNoun} are partially loaded. Some matching records may not be in memory.`

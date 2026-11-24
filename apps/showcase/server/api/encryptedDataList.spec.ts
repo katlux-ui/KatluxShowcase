@@ -143,4 +143,42 @@ describe('encryptedDataList.get API endpoint', () => {
 		expect(typeof decResult.rows[0].salary).toBe('string')
 		expect(apiResponse.rowCount).toBe(100)
 	})
+
+	it('TASK-124: serves paginated and searched rows from precomputed static fixture without request-time encryption or leaking blind-index tokens', async () => {
+		const start = performance.now()
+		const pageEvent: IMockH3Event = {
+			node: {
+				req: { url: '/api/encryptedDataList?pageNumber=2&pageSize=10' },
+				res: { setHeader: () => {} }
+			}
+		}
+
+		const pageResult = (await handler(pageEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
+		const elapsedMs = performance.now() - start
+
+		expect(pageResult.rowCount).toBe(100)
+		expect(pageResult.rows).toHaveLength(10)
+		expect(pageResult.rows[0].id).toBe(11)
+		// Paginated lookup requires zero WebCrypto calls and executes well under the 10ms Worker CPU budget
+		expect(elapsedMs).toBeLessThan(10)
+
+		// Boundary/Negative check: precomputed *_bidx and *_trigrams metadata must never leak over the wire
+		for (const row of pageResult.rows) {
+			expect(row.name_bidx).toBeUndefined()
+			expect(row.name_trigrams).toBeUndefined()
+			expect(row.email_bidx).toBeUndefined()
+			expect(row.email_trigrams).toBeUndefined()
+		}
+
+		// Negative search check: non-existent query returns 0 rows cleanly
+		const emptySearchEvent: IMockH3Event = {
+			node: {
+				req: { url: '/api/encryptedDataList?search=zzzz_nonexistent_token_999' },
+				res: { setHeader: () => {} }
+			}
+		}
+		const emptyResult = (await handler(emptySearchEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
+		expect(emptyResult.rowCount).toBe(0)
+		expect(emptyResult.rows).toHaveLength(0)
+	})
 })

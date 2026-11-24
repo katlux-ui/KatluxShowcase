@@ -1,38 +1,75 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CAPIFlatClientDataProvider } from './CAPIFlatClientDataProvider'
+import { ECacheStrategy } from '../types'
 
 describe('CAPIFlatClientDataProvider branch coverage', () => {
-	it('handles setData, allData, sparse rows, and _extractRowId', () => {
-		const dp = new CAPIFlatClientDataProvider({ pageSize: 5 })
-		dp.apiUrl = '/api/items'
+	it('handles setData, allData, _extractRowId, _resetIndexTrackers, and hasMore', () => {
+		const dp = new CAPIFlatClientDataProvider({ apiUrl: '/api/items', pageSize: 5 })
+		expect(dp.hasMore).toBe(false)
 
-		const sparse: any[] = []
-		sparse[0] = undefined
-		sparse[1] = { _id: 'u1', name: 'A' }
-		sparse[2] = { id: 'i2', name: 'B' }
-		dp.allData = sparse
+		dp.allData = [{ id: 1 }, undefined as any, { _id: 'm2' }]
 		expect(dp.allData).toHaveLength(3)
+		expect((dp as any)._extractRowId(null)).toBeUndefined()
+		expect((dp as any)._extractRowId('str')).toBeUndefined()
+		expect((dp as any)._extractRowId({ id: 10 })).toBe(10)
+		expect((dp as any)._extractRowId({ _id: 'abc' })).toBe('abc')
+		expect((dp as any)._extractRowId({})).toBeUndefined()
 
-		dp.setData([{ id: 10, name: 'X' }])
-		expect(dp.allData).toEqual([{ id: 10, name: 'X' }])
+		dp.setData([{ id: 1 }, { id: 2 }])
+		expect(dp.allData).toHaveLength(2)
 	})
 
-	it('handles loadPageData with mocked requestProvider', async () => {
-		const dp = new CAPIFlatClientDataProvider({ pageSize: 2 })
-		dp.apiUrl = '/api/items'
-		dp.requestProvider = {
-			get: vi.fn().mockResolvedValue({ rows: [{ id: 1 }, { id: 2 }], rowCount: 2 }),
-			request: vi.fn().mockResolvedValue({ rows: [{ id: 1 }, { id: 2 }], rowCount: 2 })
-		} as any
+	it('handles _placeBatchRowsAt with empty, sparse, optimistic create/delete, and overwrite', () => {
+		const dp = new CAPIFlatClientDataProvider({ apiUrl: '/api/items', pageSize: 5 })
+		;(dp as any)._placeBatchRowsAt([], 0)
+		expect(dp.allData).toHaveLength(0)
 
-		await dp.loadPageData()
-		expect(dp.allData).toBeDefined()
+		;(dp as any)._optimisticallyDeletedIds.add(2)
+		;(dp as any)._optimisticallyCreatedIds.add(99)
+		dp.allData = [{ id: 99, name: 'opt' }]
 
-		dp.requestProvider = {
-			get: vi.fn().mockRejectedValue(new Error('api error')),
-			request: vi.fn().mockRejectedValue(new Error('api error'))
-		} as any
-		await dp.loadPageData()
-		expect(dp.allData).toBeDefined()
+		;(dp as any)._placeBatchRowsAt([{ id: 1 }, { id: 2 }, { id: 3 }], 0)
+		expect(dp.allData.some((r: any) => r?.id === 99)).toBe(true)
+		expect(dp.allData.some((r: any) => r?.id === 2)).toBe(false)
+
+		// Sparse placement
+		;(dp as any)._placeBatchRowsAt([{ id: 5 }], 5)
+		expect(dp.allData.length).toBeGreaterThanOrEqual(6)
+	})
+
+	it('handles encryption, refresh, refreshData, and CRUD mutations', async () => {
+		const dp = new CAPIFlatClientDataProvider({
+			cacheStrategy: ECacheStrategy.Memory,
+			cacheLifetime: 3000,
+			refreshOnMutation: false,
+		})
+		dp.setEncryption({ enabled: true, key: 'secret-key-1234567890123456789012', kid: 'k1' })
+		dp.clearEncryption()
+
+		// No apiUrl -> no-op
+		await dp.delete([{ id: 1 }])
+		await dp.create({ id: 2 })
+		await dp.update({ id: 2 })
+
+		const registerSpy = vi.spyOn(dp.requestProvider, 'registerRequest').mockResolvedValue({
+			rows: [{ id: 1, name: 'A' }],
+			rowCount: 1,
+		} as any)
+
+		await dp.setAPIUrl('/api/flat')
+		await dp.delete([])
+		await dp.delete([{ id: 1 }])
+		await dp.create({ id: 2 })
+		await dp.update({ id: 2 })
+
+		dp.refreshOnMutation = true
+		await dp.delete([{ id: 1 }])
+		await dp.create({ id: 2 })
+		await dp.update({ id: 2 })
+		await dp.refresh(true)
+		await dp.refreshData({ disableCache: true })
+		await dp.refreshData()
+
+		registerSpy.mockRestore()
 	})
 })

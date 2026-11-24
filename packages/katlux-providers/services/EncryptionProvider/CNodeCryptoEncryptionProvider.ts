@@ -153,12 +153,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 
 	override setKeyring(keys: Record<string, TKeyProvider | IKeyPair>, activeKid?: string): void {
 		super.setKeyring(keys, activeKid)
-		for (const entry of this._decryptSaltCache.values()) {
-			if (entry.key !== this._cachedKey) entry.key.fill(0)
-		}
-		this._decryptSaltCache.clear()
-		this._inFlightSaltDerivations.clear()
-		this._keyringCache.clear()
+		this._wipeCachedBuffers()
 	}
 
 	private _setPrimaryCached(res: ICachedNodeKeyEntry, keyId: string, options?: IEncryptionContext): void {

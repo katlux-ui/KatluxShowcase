@@ -87,6 +87,13 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		this._inflightKeyCache.clear()
 	}
 
+	override setKeyring(keys: Record<string, TKeyProvider | IKeyPair>, activeKid?: string): void {
+		super.setKeyring(keys, activeKid)
+		this._decryptSaltCache.clear()
+		this._keyringCache.clear()
+		this._inflightKeyCache.clear()
+	}
+
 	constructor(key?: TKeyProvider | IKeyPair, options?: ICWebCryptoOptions) {
 		super(key, options)
 		if (options) {

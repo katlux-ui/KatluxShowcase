@@ -112,6 +112,13 @@ export function foldAscii(value: string): string {
  *   ensuring cross-locale equivalence (e.g. 'Çelik' == 'Celik', 'Łódź' == 'lodz', 'Straße' == 'strasse').
  * - `normalizer`: Optional custom transformer invoked after baseline normalization.
  */
+function isAsciiString(str: string): boolean {
+	for (let i = 0; i < str.length; i++) {
+		if (str.charCodeAt(i) > 127) return false
+	}
+	return true
+}
+
 export function normalizeFilterValue(value: any, options?: INormalizeOptions): string {
 	if (value === null || value === undefined) {
 		return ''
@@ -119,6 +126,11 @@ export function normalizeFilterValue(value: any, options?: INormalizeOptions): s
 
 	if (typeof value === 'function' || typeof value === 'symbol') {
 		throw new TypeError(`[normalizeFilterValue] Unsupported non-serializable filter value of type "${typeof value}".`)
+	}
+
+	// Fast-path for ASCII strings when no locale or custom normalizer is specified
+	if (typeof value === 'string' && !options?.locale && !options?.normalizer && isAsciiString(value)) {
+		return value.trim().toLowerCase()
 	}
 
 	let rawStr: string

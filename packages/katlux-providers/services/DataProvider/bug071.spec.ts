@@ -655,6 +655,7 @@ describe('BUG-071: Client Providers Sparse Buffer, decryptedCache Guard, Request
 			await vi.advanceTimersByTimeAsync(400)
 
 			expect(requestedPages).toEqual([1, 2, 3, 4])
+			await provider.loadPageData()
 			expect(provider.filteredData.length).toBe(1)
 			expect(provider.filteredData[0].id).toBe(35)
 		})

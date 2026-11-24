@@ -45,6 +45,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	batchSize: number | false = false
 	batchLoad: 'initially' | 'onDemand' = 'initially'
 	onDemandFilterPolicy: 'ingestAll' | 'warnOnly' = 'ingestAll'
+	maxCachedBatches?: number
 	onBatchLoaded?: (batch: IBatchLoadedEvent<TRow>) => void
 	loadedBatches: Set<number> = new Set<number>()
 	protected _rawSourceData?: TRow[]
@@ -79,7 +80,34 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		if (options?.batchSize !== undefined) this.batchSize = options.batchSize
 		if (options?.batchLoad) this.batchLoad = options.batchLoad
 		if (options?.onDemandFilterPolicy) this.onDemandFilterPolicy = options.onDemandFilterPolicy
+		if ((options as any)?.maxCachedBatches !== undefined) this.maxCachedBatches = (options as any).maxCachedBatches
 		if (options?.onBatchLoaded) this.onBatchLoaded = options.onBatchLoaded
+	}
+
+	/**
+	 * Evicts oldest loaded batches when maxCachedBatches is configured and exceeded,
+	 * clearing their slots in _allData so they can be re-fetched on demand.
+	 */
+	protected _evictOldestBatchesIfNeeded(activeBatch?: number): void {
+		if (this.maxCachedBatches === undefined || this.maxCachedBatches <= 0) return
+		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return
+		while (this.loadedBatches.size > this.maxCachedBatches) {
+			let evicted: number | undefined
+			for (const b of this.loadedBatches) {
+				if (b !== activeBatch) {
+					evicted = b
+					break
+				}
+			}
+			if (evicted === undefined) break
+			this.loadedBatches.delete(evicted)
+			const start = (evicted - 1) * this.batchSize
+			const end = Math.min(evicted * this.batchSize, this._allData.length)
+			for (let i = start; i < end; i++) {
+				this._allData[i] = undefined as any
+			}
+			this._isSparse = true
+		}
 	}
 
 	protected _assignAllData(data: TRow[], preserveDecryptedCache: boolean = false): void {
@@ -170,7 +198,9 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			}
 			this._filterDirty = true
 			this._sortDirty = true
-			await this.loadPageData()
+			if (!(this.pageSize > 0 && (this.pageData?.length ?? 0) >= this.pageSize)) {
+				await this.loadPageData()
+			}
 
 			emitBatchLoaded(this.onBatchLoaded, { pageNumber: pageNum, rows: nextChunk, totalLoaded: this.allData.length, rowCount: total })
 			this.loadedBatches.add(pageNum)
@@ -180,6 +210,10 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		}
 
 		if (batchGen === this._batchGeneration) {
+			if (this._filterDirty || this._sortDirty) {
+				await this.loadPageData()
+				if (batchGen !== this._batchGeneration) return
+			}
 			this.isBatchLoading = false
 			this.batchProgress = { loaded: this.allData.length, total, percent: 100 }
 			this.notify()
@@ -487,7 +521,8 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			this.error = null
 			try {
 				if (this.encryption?.decryptedCache && this.sortList.length > 0) {
-					if (this.sortList.some(s => this.isFieldEncrypted(s.field, this.allData))) {
+					const rangeBuckets = (this.encryption as any)?.rangeBuckets || (this.encryption as any)?.shadowBuckets
+					if (this.sortList.some(s => this.isFieldEncrypted(s.field, this.allData) && !rangeBuckets?.[s.field])) {
 						const uncached = this.allData.filter(r => r !== undefined && r !== null && !this.getDecryptedRow(r))
 						if (uncached.length > 0) await this.populateDecryptedCache(uncached)
 					}
