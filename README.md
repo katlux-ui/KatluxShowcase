@@ -77,6 +77,7 @@ Re-run the command at any time to pull the latest version of the skills.
 
 - **GitHub Repository**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase)
 - **Contributing Guide**: [CONTRIBUTING.md](./CONTRIBUTING.md)
+- **Security Policy**: [SECURITY.md](./SECURITY.md)
 - **Changelog & Migration Guide**: [CHANGELOG.md](./CHANGELOG.md)
 - **Interactive Showcase**: Run `npm run dev` in this monorepo to view component documentation and live examples.
 
