@@ -13,9 +13,15 @@
 			"#providers/*": ["./services/*"],
 			"#app": ["../../tests/mocks/app.ts"]
 		},
-		"types": ["node", "vitest/globals"]
+		"types": ["node"]
 	},
 	"include": [
 		"services/**/*.ts"
+	],
+	"exclude": [
+		"services/**/*.spec.ts",
+		"tests/**",
+		"dist/**",
+		"node_modules/**"
 	]
 }

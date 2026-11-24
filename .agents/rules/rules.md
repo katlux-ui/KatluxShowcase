@@ -7,6 +7,12 @@
 **Component Development Standards (Toolkit, Presets, Blocks)**:
 1. **Unit & Edge-Case Testing**:
    - Whenever a component is added, refactored, or modified (in `@katlux/toolkit`, presets, or blocks), create or update corresponding unit/edge-case tests to maintain high test coverage and prevent regressions.
+   - **Per-Package `tests/` Layout & 1:1 Path Mirroring**: Place all package unit tests under `packages/<pkg>/tests/` (never inside `src/` or `services/`), mirroring the source directory structure 1:1 (e.g., `packages/katlux-toolkit/src/runtime/components/KModal.vue` -> `packages/katlux-toolkit/tests/runtime/components/KModal.spec.ts`; `packages/katlux-providers/services/client/CFlatClientDataProvider.ts` -> `packages/katlux-providers/tests/client/CFlatClientDataProvider.spec.ts`).
+   - **Test File & Suite Naming**:
+     - Primary unit/edge-case spec: `<SourceName>.spec.ts`.
+     - Focused aspect spec (when splitting large suites): `<SourceName>.<aspect>.spec.ts` (e.g., `KDatatable.sorting.spec.ts`).
+     - Cross-module / multi-unit integration specs: `packages/<pkg>/tests/integration/<Feature>.spec.ts`.
+     - Outer suite block: always use `describe('<SymbolName>', () => { ... })` matching the exported component, class, or composable name.
 2. **Accessibility (A11y) & WAI-ARIA**:
    - Components adhere to WAI-ARIA guidelines: correct ARIA roles (`role="dialog"`, `role="tablist"`, `role="grid"`, etc.), focus traps, keyboard navigation (`Enter`, `Space`, `Escape`), and accessible input clip states (never `display: none` for interactive form elements).
 3. **Translation-First Labels & Clean Props Interface**:

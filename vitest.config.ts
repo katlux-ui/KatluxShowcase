@@ -16,7 +16,7 @@ export default defineConfig({
     environment: 'happy-dom',
     globals: true,
     setupFiles: ['./tests/setup.ts'],
-    include: ['tests/**/*.test.ts', 'packages/**/*.spec.ts', 'apps/**/*.spec.ts'],
+    include: ['tests/**/*.test.ts', 'packages/*/tests/**/*.spec.ts', 'apps/**/*.spec.ts'],
     exclude: ['**/dist/**', '**/node_modules/**', '**/fixtures/**'],
     coverage: {
       provider: 'v8',
@@ -28,6 +28,7 @@ export default defineConfig({
       exclude: [
         '**/*.spec.ts',
         '**/*.test.ts',
+        '**/tests/**',
         '**/dist/**',
         '**/types/**'
       ],

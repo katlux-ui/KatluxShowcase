@@ -1,6 +1,6 @@
 # [TASK-130-01] Configure Vitest, tsconfig test isolation, and test naming rules in rules.md
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: Monorepo Config (`vitest.config.ts`, `package.json`, `packages/*/tsconfig*.json`, `.agents/rules/rules.md`)
@@ -8,6 +8,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-24T14:52:37.682Z
 - **Updated**: 2026-11-24
+- **Closed At**: 2026-11-24T16:49:15.175Z
 
 ---
 
@@ -27,6 +28,6 @@ Before moving package `.spec.ts` files out of `src/` and `services/`, Vitest dis
 
 ## 3. Acceptance Criteria
 
-- [ ] `vitest.config.ts` discovers `packages/*/tests/**/*.spec.ts` alongside root `tests/**/*.test.ts` and preserves 80%+ coverage thresholds on runtime/service sources.
-- [ ] Per-package `tsconfig.json` excludes `tests/**` (and removes `vitest/globals` from production scope), while dedicated `tsconfig.test.json` configs are wired into `typecheck:*` / `npm run ai:check`.
-- [ ] `.agents/rules/rules.md` documents the per-package `tests/` layout, 1:1 path mirroring, `<SourceName>.spec.ts` / `<SourceName>.<aspect>.spec.ts` / `tests/integration/` naming rules, and outer `describe('<SymbolName>')` standard.
+- [x] `vitest.config.ts` discovers `packages/*/tests/**/*.spec.ts` alongside root `tests/**/*.test.ts` and preserves 80%+ coverage thresholds on runtime/service sources.
+- [x] Per-package `tsconfig.json` excludes `tests/**` (and removes `vitest/globals` from production scope), while dedicated `tsconfig.test.json` configs are wired into `typecheck:*` / `npm run ai:check`.
+- [x] `.agents/rules/rules.md` documents the per-package `tests/` layout, 1:1 path mirroring, `<SourceName>.spec.ts` / `<SourceName>.<aspect>.spec.ts` / `tests/integration/` naming rules, and outer `describe('<SymbolName>')` standard.

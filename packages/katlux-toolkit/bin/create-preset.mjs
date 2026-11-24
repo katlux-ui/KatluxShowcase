@@ -34,6 +34,7 @@ function toTitleCase(str) {
 
 /**
  * Core preset scaffolding logic
+ * @param {{ name: string, base?: string | null, cwd?: string }} options
  */
 export function createPreset({ name, base = null, cwd = process.cwd() }) {
 	if (!name || typeof name !== 'string') {
