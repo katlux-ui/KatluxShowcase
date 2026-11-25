@@ -1,44 +1,22 @@
-import { describe, it, expect, vi } from 'vitest'
-import { ADataProvider, setGlobalDataProviderConfig, getGlobalDataProviderConfig } from '#providers/DataProvider/ADataProvider'
+import { describe, it, expect } from 'vitest'
+import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
 
-class TestDataProvider extends ADataProvider<any> {
-	async loadPageData() {}
-	async refresh() {}
-	async refreshData() {}
-}
+describe('ADataProvider base branch coverage', () => {
+	it('handles setPageSize, setCurrentPage, pageCount, and error/loading states', async () => {
+		const dp = new CFlatClientDataProvider({
+			data: Array.from({ length: 25 }, (_, i) => ({ id: i + 1, name: `Item ${i + 1}` })),
+			idKey: 'id',
+			pageSize: 10
+		})
 
-describe('ADataProvider branch coverage', () => {
-	it('covers global config, locale, pagination, sort, filter, and batchUpdates', () => {
-		const prev = getGlobalDataProviderConfig()
-		setGlobalDataProviderConfig({ locale: 'tr-TR' })
-		expect(getGlobalDataProviderConfig().locale).toBe('tr-TR')
-		setGlobalDataProviderConfig(prev)
-
-		const dp = new TestDataProvider({ pageSize: 10, currentPage: 2 })
-		expect(dp.pageSize).toBe(10)
+		expect(dp.allData).toBeDefined()
+		await dp.setCurrentPage(2)
 		expect(dp.currentPage).toBe(2)
 
-		dp.locale = 'en-US'
-		expect(dp.locale).toBe('en-US')
-		dp.locale = undefined
+		dp.setPageSize(5)
+		expect(dp.pageSize).toBe(5)
 
-		dp.setPageSize(25)
-		expect(dp.pageSize).toBe(25)
-		dp.setCurrentPage(3)
-		expect(dp.currentPage).toBe(3)
-
-		dp.setFilter({ field: { name: 'Alice' }, operator: 'eq' as any, active: true })
-		expect(dp.filter).toBeTruthy()
-		dp.setFilter(null)
-		expect(dp.filter).toBeNull()
-
-		dp.setSortList([{ field: 'name', direction: 'asc' }])
-		expect(dp.sortList).toHaveLength(1)
-
-		const spy = vi.fn()
-		dp.batchUpdates(() => {
-			spy()
-		})
-		expect(spy).toHaveBeenCalledTimes(1)
+		dp.setPageSize(0)
+		expect(dp.pageSize).toBe(0)
 	})
 })

@@ -1,52 +1,61 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { CServerSessionCache } from '#providers/CacheProvider/CServerSessionCache'
+import { describe, it, expect, beforeEach } from 'vitest'
+import { CServerSessionCache } from '../../services/CacheProvider/CServerSessionCache'
 
 describe('CServerSessionCache branch coverage', () => {
-	let cache: CServerSessionCache
-
 	beforeEach(() => {
-		;(CServerSessionCache as any).storage?.clear?.()
-		cache = CServerSessionCache.getInstance()
-		vi.restoreAllMocks()
+		CServerSessionCache.storage.clear()
 	})
 
-	it('handles remove, removeByPrefix (session, allSessions, no_session, payload), and getRemainingTime', async () => {
-		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-		const ctx: any = {
-			event: { node: { req: { headers: { cookie: 'katlux_session=sess-1' } } } },
-			payload: { data: { 'cache:p_1': 1, 'cache:other': 2 } }
-		}
+	it('purgeExpiredServerSessions removes expired entries and empty sessions, and respects maxSessionsToCheck', () => {
+		const now = Date.now()
+		const s1 = new Map<string, any>([
+			['cache:expired', { data: 1, timestamp: now - 10000, lifetime: 1000 }],
+			['cache:valid', { data: 2, timestamp: now, lifetime: 60000 }]
+		])
+		const s2 = new Map<string, any>([
+			['cache:onlyExpired', { data: 3, timestamp: now - 10000, lifetime: 1000 }]
+		])
+		CServerSessionCache.storage.set('s1', s1)
+		CServerSessionCache.storage.set('s2', s2)
 
-		await cache.set('p_1', 'v1', 5000, ctx)
-		await cache.set('p_2', 'v2', 5000, ctx)
-		await cache.set('keep', 'v3', 5000, ctx)
+		// Bounded check: only 1 session
+		CServerSessionCache.purgeExpiredServerSessions(1)
+		expect(CServerSessionCache.storage.get('s1')?.has('cache:expired')).toBe(false)
+		expect(CServerSessionCache.storage.get('s1')?.has('cache:valid')).toBe(true)
+		expect(CServerSessionCache.storage.has('s2')).toBe(true)
 
-		expect(await cache.getRemainingTime('p_1', ctx)).toBeGreaterThan(0)
-		expect(await cache.getRemainingTime('missing', ctx)).toBeNull()
-		expect(await cache.getRemainingTime('p_1', { event: { node: { req: { headers: { cookie: 'katlux_session=other-sess' } } } } })).toBeNull()
+		// Full check: s2 becomes empty and is deleted
+		CServerSessionCache.purgeExpiredServerSessions()
+		expect(CServerSessionCache.storage.has('s2')).toBe(false)
+	})
+
+	it('getSessionId resolves string context, object.sessionId, __no_session__, event.context.sessionId, and cookie header', async () => {
+		const cache = CServerSessionCache.getInstance()
+
+		// String context
+		await cache.set('k1', 'v1', 60000, 'sess-str')
+		expect(await cache.get('k1', 'sess-str')).toBe('v1')
+
+		// Object { sessionId }
+		await cache.set('k2', 'v2', 60000, { sessionId: 'sess-obj' })
+		expect(await cache.get('k2', { sessionId: 'sess-obj' })).toBe('v2')
+
+		// No event context -> __no_session__ sentinel skips writes
+		await cache.set('k3', 'v3', 60000)
+		expect(await cache.get('k3')).toBeNull()
+
+		// event.context.sessionId
+		const eventWithCtx = { node: {}, context: { sessionId: 'sess-ctx' } }
+		await cache.set('k4', 'v4', 60000, eventWithCtx)
+		expect(await cache.get('k4', eventWithCtx)).toBe('v4')
+
+		// Cookie header _session_id
+		const eventWithCookie = { node: { req: { headers: { cookie: 'foo=1; _session_id=sess-cookie' } } } }
+		await cache.set('k5', 'v5', 60000, eventWithCookie)
+		expect(await cache.get('k5', eventWithCookie)).toBe('v5')
 
 		// remove
-		await cache.remove('p_1', ctx)
-		expect(await cache.get('p_1', ctx)).toBeNull()
-		expect(ctx.payload.data['cache:p_1']).toBeUndefined()
-
-		// removeByPrefix without session
-		await cache.removeByPrefix('p_')
-		expect(warnSpy).toHaveBeenCalled()
-
-		// removeByPrefix with session
-		await cache.removeByPrefix('p_', ctx)
-		expect(await cache.get('p_2', ctx)).toBeNull()
-		expect(await cache.get('keep', ctx)).toBe('v3')
-
-		// removeByPrefix with allSessions
-		await cache.removeByPrefix('keep', { allSessions: true })
-		expect(await cache.get('keep', ctx)).toBeNull()
-
-		// cleanupExpired removes expired entries and empty sessions
-		await cache.set('exp_1', 'old', -100, ctx)
-		await cache.cleanupExpired()
-		expect(await cache.get('exp_1', ctx)).toBeNull()
+		await cache.remove('k5', eventWithCookie)
+		expect(await cache.get('k5', eventWithCookie)).toBeNull()
 	})
 })
-

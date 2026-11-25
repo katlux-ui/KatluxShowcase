@@ -9,116 +9,140 @@ import {
 	compareAnd,
 	compareOr,
 	applyOperator,
-	evaluateFilter
-} from '#providers/utils/filterLogic'
-import { EDataFilterOperator } from '#providers/types'
+	normalizeFilter,
+	compileFilter
+} from '../../services/utils/filterLogic'
+import { EDataFilterOperator } from '../../services/types'
 
 describe('filterLogic branch coverage', () => {
-	it('isEncryptedPayload handles primitives, objects, and __encrypted flag', () => {
+	it('isEncryptedPayload handles primitives, null, and __encrypted flag', () => {
 		expect(isEncryptedPayload(null)).toBe(false)
 		expect(isEncryptedPayload('str')).toBe(false)
 		expect(isEncryptedPayload({ __encrypted: false })).toBe(false)
 		expect(isEncryptedPayload({ __encrypted: true })).toBe(true)
 	})
 
-	it('extractFilterFieldNames handles all filter shapes', () => {
+	it('extractFilterFieldNames extracts from all filter shapes', () => {
 		expect(extractFilterFieldNames(null)).toEqual([])
-		expect(extractFilterFieldNames('bad')).toEqual([])
-		expect(
-			extractFilterFieldNames({
-				and: [{ field: 'a' }],
-				or: [{ field: { b: 1 } }],
-				nand: [{ field: [{ field: 'c' }] }],
-				nor: [{ not: { field: { operator: EDataFilterOperator.Equal, field: { d: 1 } } } }],
-				e: 5,
-				operator: EDataFilterOperator.And,
-				active: true
-			})
-		).toEqual(expect.arrayContaining(['a', 'b', 'c', 'd', 'e']))
+		expect(extractFilterFieldNames({
+			and: [{ or: [{ nand: [{ nor: [{ not: { field: 'a', value: 1 } }] }] }] }],
+			field: [{ b: 1 }],
+		})).toEqual(expect.arrayContaining(['a', 'b']))
+		expect(extractFilterFieldNames({ field: { operator: '==', field: { c: 1 } } })).toEqual(['c'])
+		expect(extractFilterFieldNames({ field: { d: 1, e: 2 } })).toEqual(['d', 'e'])
+		expect(extractFilterFieldNames({ operator: '==', active: true, f: 1 })).toEqual(['f'])
 	})
 
-	it('compareContains covers empty, null, encrypted, array, and string branches', () => {
+	it('compareContains handles arrays, nulls, and encrypted payloads', () => {
 		expect(compareContains('abc', '')).toBe(true)
 		expect(compareContains('abc', null)).toBe(true)
 		expect(compareContains(null, 'a')).toBe(false)
 		expect(compareContains({ __encrypted: true }, 'a')).toBe(false)
-		expect(compareContains('abc', { __encrypted: true })).toBe(false)
+		expect(compareContains('a', { __encrypted: true })).toBe(false)
 		expect(compareContains(['foo', 'bar'], 'ba')).toBe(true)
-		expect(compareContains('hello', ['zzz', 'ell'])).toBe(true)
+		expect(compareContains('hello', ['xyz', 'ell'])).toBe(true)
 	})
 
-	it('compareIn covers null, encrypted, array, Set, string, and scalar branches', () => {
+	it('compareIn handles arrays, Sets, strings, and encrypted payloads', () => {
 		expect(compareIn('a', null)).toBe(false)
 		expect(compareIn({ __encrypted: true }, ['a'])).toBe(false)
 		expect(compareIn(['a', 'b'], ['b', 'c'])).toBe(true)
-		expect(compareIn('b', ['a', 'b'])).toBe(true)
-		expect(compareIn(['x', 'y'], new Set(['y']))).toBe(true)
-		expect(compareIn('y', new Set(['y']))).toBe(true)
-		expect(compareIn('Y', new Set(['y']))).toBe(true)
-		expect(compareIn('z', new Set(['y']))).toBe(false)
+		expect(compareIn(['a', 'b'], new Set(['b']))).toBe(true)
+		expect(compareIn('B', new Set(['b']))).toBe(true)
+		expect(compareIn('z', new Set(['b']))).toBe(false)
 		expect(compareIn('hello', 'ell')).toBe(true)
-		expect(compareIn(['a', 'b'], 'b')).toBe(true)
-		expect(compareIn('a', 'a')).toBe(true)
+		expect(compareIn([1, 2], 2)).toBe(true)
+		expect(compareIn(2, 2)).toBe(true)
 	})
 
-	it('compareEqual covers encrypted, null, string, number, boolean, mixed, and object', () => {
+	it('compareEqual handles all type combinations', () => {
 		expect(compareEqual({ __encrypted: true }, 'a')).toBe(false)
-		expect(compareEqual('a', { __encrypted: true })).toBe(false)
 		expect(compareEqual(null, undefined)).toBe(false)
-		expect(compareEqual(null, null)).toBe(true)
-		expect(compareEqual('ABC', 'abc')).toBe(true)
-		expect(compareEqual(10, 10)).toBe(true)
+		expect(compareEqual(1, 1)).toBe(true)
 		expect(compareEqual(true, false)).toBe(false)
-		expect(compareEqual('10', 10)).toBe(true)
-		expect(compareEqual({}, {})).toBe(false)
+		expect(compareEqual('123', 123)).toBe(true)
+		expect(compareEqual({ a: 1 }, { a: 1 })).toBe(false)
 	})
 
-	it('compareValues covers encrypted, null, numbers, Dates, ISO strings, and localeCompare', () => {
+	it('compareValues handles Dates, ISO strings, numbers, nulls, and encrypted payloads', () => {
 		expect(compareValues({ __encrypted: true }, 1)).toBe(0)
-		expect(compareValues(5, 5)).toBe(0)
-		expect(compareValues(null, 5)).toBe(-1)
-		expect(compareValues(5, null)).toBe(1)
-		expect(compareValues(1, 2)).toBe(-1)
-		expect(compareValues(2, 1)).toBe(1)
+		expect(compareValues(null, 1)).toBe(-1)
+		expect(compareValues(1, null)).toBe(1)
 		expect(compareValues(new Date('2026-01-01'), new Date('2026-01-02'))).toBe(-1)
-		expect(compareValues(new Date('invalid'), '2026-01-01')).toBeGreaterThanOrEqual(-1)
-		expect(compareValues('2026-11-11', '2026-11-11T00:00:00Z')).toBe(0)
-		expect(compareValues('   ', 'abc')).toBeLessThan(0)
-		expect(compareValues('alpha', 'beta')).toBeLessThan(0)
-		expect(compareValues(true, 'false')).toBeGreaterThan(0)
+		expect(compareValues(new Date('invalid'), new Date('2026-01-02'))).toBe(1)
+		expect(compareValues('2026-01-01', '2026-01-02')).toBe(-1)
+		expect(compareValues('2026-01-01 10:00:00', '2026-01-01T10:00:00Z')).toBe(0)
+		expect(compareValues('100', '20')).toBe(1)
+		expect(compareValues('apple', 'banana')).toBe(-1)
+		expect(compareValues(true, false)).toBeGreaterThan(0)
 	})
 
-	it('compareAnd and compareOr handle null, object-valued nested, and inactive filters', () => {
-		const row = { id: 1, name: 'Alice' }
-		expect(compareAnd(row, null)).toBe(true)
-		expect(compareOr(row, null)).toBe(true)
-		expect(
-			compareAnd(row, {
-				f1: { active: false, operator: EDataFilterOperator.Equal, field: { name: 'Bob' } },
-				f2: { operator: EDataFilterOperator.Equal, field: { name: 'Alice' } }
-			})
-		).toBe(true)
-		expect(
-			compareOr(row, {
-				f1: { active: false, operator: EDataFilterOperator.Equal, field: { name: 'Bob' } }
-			})
-		).toBe(true)
-		expect(
-			compareOr(row, [
-				{ active: true, operator: EDataFilterOperator.Equal, field: { name: 'Bob' } }
-			])
-		).toBe(false)
+	it('applyOperator handles Between (array & object) and all operators', () => {
+		expect(applyOperator(EDataFilterOperator.Between, null, [1, 5])).toBe(false)
+		expect(applyOperator(EDataFilterOperator.Between, 3, [1, 5])).toBe(true)
+		expect(applyOperator(EDataFilterOperator.Between, 3, [1, null])).toBe(true)
+		expect(applyOperator(EDataFilterOperator.Between, 3, [null, 5])).toBe(true)
+		expect(applyOperator(EDataFilterOperator.Between, 3, [null, null])).toBe(true)
+		expect(applyOperator(EDataFilterOperator.Between, 3, { min: 1, max: 5 })).toBe(true)
+		expect(applyOperator(EDataFilterOperator.Between, 3, { from: 1 })).toBe(true)
+		expect(applyOperator(EDataFilterOperator.Between, 3, { end: 5 })).toBe(true)
+		expect(applyOperator(EDataFilterOperator.Between, 3, 'invalid')).toBe(false)
+		expect(applyOperator(EDataFilterOperator.Nand, { a: 1 }, [{ a: 2 }])).toBe(true)
+		expect(applyOperator(EDataFilterOperator.Nor, { a: 1 }, [{ a: 2 }])).toBe(true)
+		expect(applyOperator(EDataFilterOperator.NotIn, 'a', ['b'])).toBe(true)
+		expect(applyOperator(EDataFilterOperator.Like, 'hello', 'ell')).toBe(true)
+		expect(applyOperator('unknown', 1, 1)).toBe(true)
 	})
 
-	it('applyOperator handles logical and comparison operators', () => {
-		const row = { id: 1, name: 'Alice' }
-		expect(applyOperator(EDataFilterOperator.And, row, [])).toBe(true)
-		expect(applyOperator(EDataFilterOperator.Or, row, [])).toBe(true)
-		expect(applyOperator(EDataFilterOperator.Nand, row, [])).toBe(false)
-		expect(applyOperator(EDataFilterOperator.Nor, row, [])).toBe(false)
-		expect(applyOperator(EDataFilterOperator.Equal, 'a', 'a')).toBe(true)
-		expect(applyOperator(EDataFilterOperator.Contains, 'hello', 'ell')).toBe(true)
-		expect(applyOperator(EDataFilterOperator.In, 'a', ['a', 'b'])).toBe(true)
-		expect(evaluateFilter({ operator: EDataFilterOperator.Equal, field: { name: 'Alice' } }, row)).toBe(true)
+	it('compareAnd and compareOr handle null, object, and inactive subfilters', () => {
+		expect(compareAnd({ a: 1 }, null)).toBe(true)
+		expect(compareAnd({ a: 1 }, { f1: { a: 1, active: true }, f2: { a: 2, active: false } })).toBe(true)
+		expect(compareOr({ a: 1 }, null)).toBe(true)
+		expect(compareOr({ a: 1 }, { f1: { a: 2, active: false } })).toBe(true)
+		expect(compareOr({ a: 1 }, [{ a: 2 }, { a: 1 }])).toBe(true)
+	})
+
+	it('normalizeFilter and compileFilter handle all compound and leaf branches', () => {
+		expect(normalizeFilter(null)).toBeNull()
+		expect(normalizeFilter({ active: false, a: 1 })).toBeNull()
+		expect(normalizeFilter({ nand: [{ a: 1 }] })?.operator).toBe(EDataFilterOperator.Nand)
+		expect(normalizeFilter({ nor: [{ a: 1 }] })?.operator).toBe(EDataFilterOperator.Nor)
+		expect(normalizeFilter({ not: { active: false } })).toBeNull()
+		expect(normalizeFilter({ operator: 'not', field: { a: 1 } })?.operator).toBe('not')
+		expect(normalizeFilter({ operator: 'not', field: null })).toBeNull()
+		expect(normalizeFilter({ operator: EDataFilterOperator.And, field: { f1: { a: 1 } } })?.operator).toBe(EDataFilterOperator.And)
+		expect(normalizeFilter({ operator: EDataFilterOperator.Equal, field: { or: [{ a: 1 }] } })?.operator).toBe(EDataFilterOperator.Or)
+		expect(normalizeFilter({ field: 'email', value: 'x@y.com' })?.operator).toBe(EDataFilterOperator.Equal)
+		expect(normalizeFilter({ a: 1, b: 2 })?.operator).toBe(EDataFilterOperator.And)
+		expect(normalizeFilter({})).toBeNull()
+
+		// compileFilter branches for 0, 1, 2, 3+ subfilters
+		expect(compileFilter({ and: [] })({ a: 1 })).toBe(true)
+		expect(compileFilter({ and: [{ a: 1 }] })({ a: 1 })).toBe(true)
+		expect(compileFilter({ and: [{ a: 1 }, { b: 2 }] })({ a: 1, b: 2 })).toBe(true)
+		expect(compileFilter({ and: [{ a: 1 }, { b: 2 }, { c: 3 }] })({ a: 1, b: 2, c: 4 })).toBe(false)
+
+		expect(compileFilter({ or: [] })({ a: 1 })).toBe(false)
+		expect(compileFilter({ or: [{ a: 1 }] })({ a: 1 })).toBe(true)
+		expect(compileFilter({ or: [{ a: 1 }, { b: 2 }] })({ a: 2, b: 2 })).toBe(true)
+		expect(compileFilter({ or: [{ a: 1 }, { b: 2 }, { c: 3 }] })({ a: 0, b: 0, c: 0 })).toBe(false)
+
+		expect(compileFilter({ nand: [] })({ a: 1 })).toBe(false)
+		expect(compileFilter({ nand: [{ a: 1 }, { b: 2 }] })({ a: 1, b: 3 })).toBe(true)
+		expect(compileFilter({ nand: [{ a: 1 }, { b: 2 }] })({ a: 1, b: 2 })).toBe(false)
+
+		expect(compileFilter({ nor: [] })({ a: 1 })).toBe(true)
+		expect(compileFilter({ nor: [{ a: 1 }, { b: 2 }] })({ a: 0, b: 0 })).toBe(true)
+		expect(compileFilter({ nor: [{ a: 1 }, { b: 2 }] })({ a: 1, b: 0 })).toBe(false)
+
+		expect(compileFilter({ not: { a: 1 } })({ a: 2 })).toBe(true)
+
+		// Equal / NotEqual / Contains / In / NotIn with row.data fallback
+		expect(compileFilter({ operator: EDataFilterOperator.NotEqual, field: { name: 'bob' } })({ data: { name: 'alice' } })).toBe(true)
+		expect(compileFilter({ operator: EDataFilterOperator.Contains, field: { name: '' } })({ name: 'alice' })).toBe(true)
+		expect(compileFilter({ operator: EDataFilterOperator.Contains, field: { name: 'lic' } })({ data: { name: 'alice' } })).toBe(true)
+		expect(compileFilter({ operator: EDataFilterOperator.Contains, field: { tags: 42 } })({ tags: [42] })).toBe(true)
+		expect(compileFilter({ operator: EDataFilterOperator.NotIn, field: { role: new Set(['admin', 1]) } })({ role: 'user' })).toBe(true)
+		expect(compileFilter({ operator: EDataFilterOperator.In, field: { code: [1, 2] } })({ code: 2 })).toBe(true)
 	})
 })

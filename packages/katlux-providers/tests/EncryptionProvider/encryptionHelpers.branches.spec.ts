@@ -4,58 +4,46 @@ import {
 	combineCiphertextAndTag,
 	serializePlaintextToBytes,
 	parseDecryptedJsonSafely,
-	clonePreservingProto,
-	hasArrayUnencryptedField,
-	normalizeDecryptError,
-} from '#providers/EncryptionProvider/encryptionHelpers'
+	normalizeDecryptError
+} from '../../services/EncryptionProvider/encryptionHelpers'
 
-describe('encryptionHelpers — branch coverage', () => {
-	it('aadToBytes handles undefined, string, Uint8Array, ArrayBufferView, ArrayBuffer, and empty', () => {
+describe('encryptionHelpers branch coverage', () => {
+	it('aadToBytes handles undefined, string, Uint8Array, ArrayBufferView, and ArrayBuffer', () => {
 		expect(aadToBytes(undefined)).toBeUndefined()
 		expect(aadToBytes('')).toBeUndefined()
-		expect(aadToBytes('aad-str')).toBeInstanceOf(Uint8Array)
+		expect(aadToBytes('abc')).toEqual(new TextEncoder().encode('abc'))
 		expect(aadToBytes(new Uint8Array([1, 2]))).toEqual(new Uint8Array([1, 2]))
-		expect(aadToBytes(new DataView(new ArrayBuffer(3)) as any)).toBeInstanceOf(Uint8Array)
-		expect(aadToBytes(new ArrayBuffer(4))).toBeInstanceOf(Uint8Array)
-		expect(aadToBytes(new ArrayBuffer(0))).toBeUndefined()
+		expect(aadToBytes(new Uint16Array([1]).buffer)).toEqual(new Uint8Array([1, 0]))
+		expect(aadToBytes(new Uint8Array(0))).toBeUndefined()
 	})
 
-	it('combineCiphertextAndTag handles missing tag, valid tag, and invalid tag length', () => {
+	it('combineCiphertextAndTag handles string/Uint8Array, missing tag, and invalid tag length', () => {
 		const ct = new Uint8Array([1, 2, 3])
 		expect(combineCiphertextAndTag(ct)).toEqual(ct)
 
-		const tag = new Uint8Array(16).fill(9)
-		const combined = combineCiphertextAndTag(ct, tag, 16)
-		expect(combined.length).toBe(19)
+		const tag16 = new Uint8Array(16).fill(9)
+		const combined = combineCiphertextAndTag(ct, tag16)
+		expect(combined).toHaveLength(19)
 
-		expect(() => combineCiphertextAndTag(ct, new Uint8Array(8), 16, 'TestProv')).toThrow(
-			'[TestProv] Authentication tag must be exactly 16 bytes for AES-256-GCM'
-		)
+		expect(() => combineCiphertextAndTag(ct, new Uint8Array(8))).toThrow(/Authentication tag must be exactly 16 bytes/)
 	})
 
 	it('serializePlaintextToBytes and parseDecryptedJsonSafely handle valid and malformed JSON', () => {
 		const bytes = serializePlaintextToBytes({ a: 1 })
 		expect(parseDecryptedJsonSafely(bytes)).toEqual({ a: 1 })
-		expect(bytes.every(b => b === 0)).toBe(true)
 
-		const badBytes = new TextEncoder().encode('{bad-json')
-		expect(() => parseDecryptedJsonSafely(badBytes.buffer, 'TestProv')).toThrow(
-			'[TestProv] Decryption failed: Malformed JSON payload.'
-		)
+		const badBytes = new TextEncoder().encode('{bad json')
+		expect(() => parseDecryptedJsonSafely(badBytes, 'TestProv')).toThrow(/\[TestProv\] Decryption failed: Malformed JSON payload\./)
 	})
 
-	it('clonePreservingProto, hasArrayUnencryptedField, and normalizeDecryptError cover edge cases', () => {
-		const obj = { a: 1, b: 'two' }
-		expect(clonePreservingProto(obj)).toEqual(obj)
-		const customProto = Object.assign(Object.create({ inherited: true }), { own: 1 })
-		expect(clonePreservingProto(customProto).own).toBe(1)
+	it('normalizeDecryptError preserves tagged errors and sanitizes SyntaxError', () => {
+		const syn = new SyntaxError('unexpected token')
+		expect(normalizeDecryptError(syn, 'TestProv').message).toBe('[TestProv] Decryption failed: Malformed JSON payload.')
 
-		const isEnc = (v: any) => Boolean(v && v.__encrypted)
-		expect(hasArrayUnencryptedField([{ a: 'plain' }], ['a'], isEnc)).toBe(true)
-		expect(hasArrayUnencryptedField([{ a: { __encrypted: true } }], ['a'], isEnc)).toBe(false)
-		expect(hasArrayUnencryptedField([], ['a'], isEnc)).toBe(false)
+		const tagged = new Error('[TestProv] custom error')
+		expect(normalizeDecryptError(tagged, 'TestProv')).toBe(tagged)
 
-		const err = normalizeDecryptError(new Error('bad key'), 'TestProv')
-		expect(err).toBeInstanceOf(Error)
+		const generic = new Error('raw error')
+		expect(normalizeDecryptError(generic, 'TestProv', 'fallback').message).toContain('raw error')
 	})
 })

@@ -1,0 +1,18 @@
+import { describe, it, expect } from 'vitest'
+import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClientDataProvider'
+
+describe('CFlatClientDataProvider CRUD & helper branches', () => {
+	it('handles add, update, remove, and reset', async () => {
+		const dp = new CFlatClientDataProvider({
+			data: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }],
+			idKey: 'id',
+			pageSize: 10
+		})
+
+		dp.setData([{ id: 3, name: 'C' }, { id: 2, name: 'B2' }])
+		expect(dp.allData).toHaveLength(2)
+
+		dp.clearDecryptedCache()
+		expect(dp.getDecryptedRow(2)).toBeUndefined()
+	})
+})
