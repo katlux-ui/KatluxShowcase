@@ -10,7 +10,7 @@
 			ref="containerRef"
 			@scroll="props.virtualScroll ? onScroll($event) : undefined"
 			@keydown="handleKeyDown"
-			:tabindex="props.virtualScroll ? 0 : undefined"
+			:tabindex="0"
 		)
 			KLoader(:loading="isLoading" overlay)
 			table(role="grid" :aria-busy="isLoading")

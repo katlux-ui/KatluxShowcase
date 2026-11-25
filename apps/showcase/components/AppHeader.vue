@@ -19,7 +19,7 @@ header.app-header
 				NuxtLink.header-link(to="/community" :class="{ active: isCurrentSection('community') }") Community
 				NuxtLink.header-link(to="/developers" :class="{ active: isCurrentSection('developers') }") Developers
 		.header-right
-			KCombobox.preset-combobox(v-model="activePreset" :dataProvider="presetDP" labelField="name" closeOnSelect)
+			KCombobox.preset-combobox(v-model="activePreset" :dataProvider="presetDP" labelField="name" closeOnSelect :aria-label="t('Select theme preset')")
 
 	Teleport(to="body")
 		Transition(name="fade")
@@ -238,7 +238,7 @@ function isCurrentSection(section: string) {
 				}
 
 				&.active {
-					color: var(--primary-500);
+					color: var(--link-color, #1565c0);
 					font-weight: 600;
 				}
 			}

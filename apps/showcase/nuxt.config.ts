@@ -7,6 +7,9 @@ export default defineNuxtConfig({
 	compatibilityDate: '2025-05-15',
 	app: {
 		head: {
+			htmlAttrs: {
+				lang: 'en',
+			},
 			title: 'Katlux UI Showcase',
 			meta: [
 				{ name: 'description', content: 'Enterprise UI toolkit for Nuxt 3 tailored for AI-assisted engineering.' },

@@ -11,7 +11,7 @@ describe('CTreeClientDataProvider CRUD & tree branches', () => {
 			idKey: 'id',
 			parentKey: 'parentId',
 			pageSize: 10
-		})
+		} as any)
 
 		dp.setData([{ id: 1, parentId: null, name: 'Root' }, { id: 2, parentId: 1, name: 'Child Updated' }])
 		expect(dp.allData).toHaveLength(2)

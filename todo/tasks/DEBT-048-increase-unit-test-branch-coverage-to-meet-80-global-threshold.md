@@ -1,13 +1,14 @@
 # [DEBT-048] Increase Unit Test Branch Coverage to Meet 80% Global Threshold
 
-- **Status**: `[~] IN PROGRESS`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/**`), `@katlux/toolkit` (`packages/katlux-toolkit/src/runtime/**`)
 - **Type**: `Testing`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
-- **Updated**: 2026-11-24
+- **Updated**: 2026-11-25
+- **Closed At**: 2026-11-25T14:23:02.961Z
 
 ---
 
@@ -34,7 +35,7 @@ Observed on PR #213 (merge commit 2a7ea07d994beb8749670e631445e277a43cf2df): bra
 
 ## 4. Acceptance Criteria
 
-- [ ] Run `npm run test:coverage` and identify the lowest-coverage files/modules in `packages/katlux-providers/services/**` and `packages/katlux-toolkit/src/runtime/**`.
-- [ ] Add targeted unit tests covering uncovered conditional branches, error paths, and edge cases in `@katlux/providers` (`packages/katlux-providers/services/**`).
-- [ ] Add targeted unit tests covering uncovered conditional branches, props/events, and composable edge cases in `@katlux/toolkit` (`packages/katlux-toolkit/src/runtime/**`).
-- [ ] Run `npm run test:coverage` and confirm global branch coverage reaches >= 80% (alongside statements, functions, and lines >= 80%) with exit code 0.
+- [x] Run `npm run test:coverage` and identify the lowest-coverage files/modules in `packages/katlux-providers/services/**` and `packages/katlux-toolkit/src/runtime/**`.
+- [x] Add targeted unit tests covering uncovered conditional branches, error paths, and edge cases in `@katlux/providers` (`packages/katlux-providers/services/**`).
+- [x] Add targeted unit tests covering uncovered conditional branches, props/events, and composable edge cases in `@katlux/toolkit` (`packages/katlux-toolkit/src/runtime/**`).
+- [x] Run `npm run test:coverage` and confirm global branch coverage reaches >= 80% (alongside statements, functions, and lines >= 80%) with exit code 0.

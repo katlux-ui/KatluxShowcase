@@ -438,19 +438,19 @@ KTabs
 		font-size: 12px;
 		font-weight: 600;
 		&.badge-encrypted {
-			background: rgba(239, 68, 68, 0.12);
-			color: #dc2626;
-			border: 1px solid rgba(239, 68, 68, 0.25);
+			background: var(--error-color-light);
+			color: var(--red-900);
+			border: 1px solid var(--red-300);
 		}
 		&.badge-decrypted {
-			background: rgba(16, 185, 129, 0.12);
-			color: #059669;
-			border: 1px solid rgba(16, 185, 129, 0.25);
+			background: var(--success-color-light);
+			color: var(--green-900);
+			border: 1px solid var(--green-300);
 		}
 		&.badge-info {
-			background: rgba(59, 130, 246, 0.12);
-			color: #2563eb;
-			border: 1px solid rgba(59, 130, 246, 0.25);
+			background: var(--info-color-light);
+			color: var(--blue-900);
+			border: 1px solid var(--blue-300);
 		}
 	}
 	.inspector-grid {

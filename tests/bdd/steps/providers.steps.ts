@@ -238,7 +238,7 @@ Then('the tree data provider sends a child request with expandedNodes containing
 
 Then('once resolved, the child nodes are injected into {string} without reloading the rest of the tree', async ({ page }, targetLabel: string) => {
   const demoPanel = page.locator('.tree-server-demo-panel').first()
-  const tree = demoPanel.locator('.KTree[role="tree"]').first()
+  const tree = demoPanel.locator('.KTree [role="tree"]').first()
   await expect(tree).toBeVisible({ timeout: 5000 })
   await expect(tree.locator(`.tree-node:has-text("${targetLabel}")`).first()).toHaveAttribute('aria-expanded', 'true', { timeout: 5000 })
   await expect(tree.locator('.tree-node:has-text("Resume.pdf")').first()).toBeVisible({ timeout: 5000 })

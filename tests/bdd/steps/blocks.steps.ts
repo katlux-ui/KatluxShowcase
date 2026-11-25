@@ -14,7 +14,7 @@ const { Given, When, Then } = createBdd()
 // Chart Blocks (/blocks/charts)
 // ==========================================
 
-Then('an interactive SVG/Canvas {string} chart is rendered', async ({ page }, chartType: string) => {
+Then('an interactive SVG\\/Canvas {string} chart is rendered', async ({ page }, chartType: string) => {
   const chartWrapper = page.locator('.k-chart-wrapper, canvas, svg.k-chart-svg, .k-line-chart').first()
   await expect(chartWrapper).toBeVisible({ timeout: 10000 })
   const pattern = chartType.toLowerCase() === 'heatmap' ? /heat\s*map/i : new RegExp(chartType, 'i')

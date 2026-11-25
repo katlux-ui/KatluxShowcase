@@ -41,7 +41,7 @@
 	margin: 0 auto;
 
 	h1 { margin-bottom: 0.5rem; }
-	p { color: var(--text-color-secondary, #6c757d); margin-bottom: 1.5rem; }
+	p { color: var(--font-color-secondary); margin-bottom: 1.5rem; }
 
 	.provider-notice {
 		background: var(--bg-color-elevated, #f8f9fa);

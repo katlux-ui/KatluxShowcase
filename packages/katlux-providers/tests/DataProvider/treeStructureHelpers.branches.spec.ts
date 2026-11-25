@@ -123,7 +123,7 @@ describe('treeStructureHelpers branch coverage', () => {
 		const visible: ITreeNode<any>[] = staticNodes.map(n => ({ ...n, isExpanded: true }))
 
 		it('returns all when pageSize <= 0', () => {
-			expect(paginateTreeNodes(visible, 0, 1, 'flat', nodeMap)).toEqual({ rows: visible, rowCount: 3 })
+			expect(paginateTreeNodes(visible, 0, 1, 'flat' as any, nodeMap)).toEqual({ rows: visible, rowCount: 3 })
 		})
 
 		it('paginates by root', () => {
@@ -133,7 +133,7 @@ describe('treeStructureHelpers branch coverage', () => {
 		})
 
 		it('paginates flat', () => {
-			const res = paginateTreeNodes(visible, 2, 2, 'flat', nodeMap)
+			const res = paginateTreeNodes(visible, 2, 2, 'flat' as any, nodeMap)
 			expect(res.rowCount).toBe(3)
 			expect(res.rows.map(r => r.id)).toEqual([3])
 		})
@@ -159,8 +159,8 @@ describe('treeStructureHelpers branch coverage', () => {
 	describe('hydrateTreeNodeRows', () => {
 		it('overlays decrypted data when encryption is enabled', () => {
 			const nodes: ITreeNode<any>[] = [
-				{ id: 1, parentId: null, depth: 0, hasChildren: false, childIds: [], isExpanded: false, data: { id: 1, name: 'enc' } },
-				{ id: 2, parentId: null, depth: 0, hasChildren: false, childIds: [], isExpanded: false, data: { id: 2, name: 'enc2' } }
+				{ id: 1, parentId: null, depth: 0, hasChildren: false, childIds: [], isExpanded: false, data: { id: 1, name: 'enc' } } as any,
+				{ id: 2, parentId: null, depth: 0, hasChildren: false, childIds: [], isExpanded: false, data: { id: 2, name: 'enc2' } } as any
 			]
 			const decryptedMap = new Map([[2, { id: 2, name: 'dec2' }]])
 			const res = hydrateTreeNodeRows(nodes, true, (d) => (d.id === 1 ? { name: 'dec1' } : undefined), decryptedMap)

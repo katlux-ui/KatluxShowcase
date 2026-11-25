@@ -4,7 +4,6 @@ import { CNodeCryptoEncryptionProvider } from '../../services/EncryptionProvider
 describe('CNodeCryptoEncryptionProvider & AEncryptionProvider branch coverage', () => {
 	it('encrypts/decrypts values, rows, and batches with field selection and aad', async () => {
 		const provider = new CNodeCryptoEncryptionProvider('test-passphrase-32-chars-long-!!', {
-			fields: ['secret'],
 			kid: 'k1'
 		})
 

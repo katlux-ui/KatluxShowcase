@@ -17,27 +17,33 @@ describe('CTreeServerDataProvider extra branch coverage', () => {
 			pageSize: 10,
 			idKey: 'id',
 			parentKey: 'parentId'
-		})
+		} as any)
 
 		await dp.setCurrentPage(2)
 		expect(dp.pageData).toBeDefined()
 
 		await dp.loadMore()
 		expect(dp.pageData).toBeDefined()
+
+		await dp.setFilter({ name: 'Root 1' } as any)
+		await dp.setSortList([{ field: 'name', direction: 'desc' }])
+		dp.setPageSize(5)
+		await dp.refresh()
+		expect(dp.pageSize).toBe(5)
 	})
 
 	it('handles pageDataHandler returning null or throwing', async () => {
 		const dpNull = new CTreeServerDataProvider({
 			pageDataHandler: async () => null as any,
 			pageSize: 5
-		})
+		} as any)
 		await dpNull.setCurrentPage(2)
 		expect(dpNull.pageData).toEqual([])
 
 		const dpErr = new CTreeServerDataProvider({
 			pageDataHandler: async () => { throw new Error('server fail') },
 			pageSize: 5
-		})
+		} as any)
 		await expect(dpErr.setCurrentPage(2)).resolves.not.toThrow()
 		expect(dpErr.error).toBeDefined()
 	})
@@ -57,7 +63,7 @@ describe('CTreeServerDataProvider extra branch coverage', () => {
 			rows: [{ id: page, parentId: null, name: `R${page}` }],
 			rowCount: 4,
 		}))
-		const dp = new CTreeServerDataProvider({ pageDataHandler: handler, pageSize: 1 })
+		const dp = new CTreeServerDataProvider({ pageDataHandler: handler, pageSize: 1 } as any)
 		await dp.loadPageData()
 
 		expect(await dp.resolveRangeRows(2, 1)).toEqual([])
@@ -71,7 +77,7 @@ describe('CTreeServerDataProvider extra branch coverage', () => {
 		expect(all1).toEqual(all2)
 		await dp.fetchAll({ disableCache: true })
 
-		const dpNullAll = new CTreeServerDataProvider({ pageDataHandler: async () => null as any, pageSize: 1 })
+		const dpNullAll = new CTreeServerDataProvider({ pageDataHandler: async () => null as any, pageSize: 1 } as any)
 		expect(await dpNullAll.fetchAll()).toEqual([])
 
 		dp.setEncryption({ enabled: false, key: 'k1' } as any)

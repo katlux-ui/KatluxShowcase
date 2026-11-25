@@ -13,13 +13,13 @@ describe('CFlatClientDataProvider & CTreeClientDataProvider branch coverage', ()
 			],
 			idKey: 'id',
 			pageSize: 2
-		})
+		} as any)
 
 		dp.sortList = [{ field: 'name', direction: 'asc' }]
 		await dp.loadPageData()
 		expect(dp.pageData).toBeDefined()
 
-		dp.filter = { operator: EDataFilterOperator.GreaterThan, field: { age: 26 } }
+		dp.filter = { operator: EDataFilterOperator.GreaterThan, field: { age: 26 }, active: true }
 		await dp.loadPageData()
 		expect(dp.pageData).toBeDefined()
 
@@ -42,10 +42,10 @@ describe('CFlatClientDataProvider & CTreeClientDataProvider branch coverage', ()
 			idKey: 'id',
 			parentKey: 'parentId',
 			pageSize: 2
-		})
+		} as any)
 
 		dp.sortList = [{ field: 'name', direction: 'desc' }]
-		dp.filter = { operator: EDataFilterOperator.Contains, field: { name: 'Child' } }
+		dp.filter = { operator: EDataFilterOperator.Contains, field: { name: 'Child' }, active: true }
 		await dp.loadPageData()
 		expect(dp.pageData).toBeDefined()
 

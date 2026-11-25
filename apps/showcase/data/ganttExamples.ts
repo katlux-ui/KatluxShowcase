@@ -7,7 +7,7 @@ export const generateDateData = () => {
 			parentId: 1,
 			type: 'project',
 			tasks: [
-				{ id: 'p1', title: 'Phase 1: Research', startDate: '2026-03-01', endDate: '2026-03-03', color: '#64748b', type: 'project', appearance: 'filled' },
+				{ id: 'p1', title: 'Phase 1: Research', startDate: '2026-03-01', endDate: '2026-03-03', color: '#475569', type: 'project', appearance: 'filled' },
 				{ id: 'p2', title: 'Phase 2: Planning', startDate: '2026-03-04', endDate: '2026-03-06', color: '#94a3b8', type: 'project', appearance: 'bordered' },
 				{ id: 'p3', title: 'Phase 3: Execution', startDate: '2026-03-07', endDate: '2026-03-10', color: '#cbd5e1', type: 'project', appearance: 'dashed' }
 			]
@@ -18,9 +18,9 @@ export const generateDateData = () => {
 			parentId: 100,
 			type: 'frontend',
 			tasks: [
-				{ id: 't3', title: 'Initial Design', startDate: '2026-02-20', endDate: '2026-02-28', color: '#3b82f6', appearance: 'shaded' },
-				{ id: 't3-2', title: 'Implementation', startDate: '2026-03-01', endDate: '2026-03-10', color: '#60a5fa', appearance: 'filled' },
-				{ id: 't3-3', title: 'Production Fixes', startDate: '2026-03-12', endDate: '2026-03-20', color: '#10b981', appearance: 'bordered' }
+				{ id: 't3', title: 'Initial Design', startDate: '2026-02-20', endDate: '2026-02-28', color: '#1d4ed8', appearance: 'shaded' },
+				{ id: 't3-2', title: 'Implementation', startDate: '2026-03-01', endDate: '2026-03-10', color: '#1d4ed8', appearance: 'filled' },
+				{ id: 't3-3', title: 'Production Fixes', startDate: '2026-03-12', endDate: '2026-03-20', color: '#047857', appearance: 'bordered' }
 			]
 		},
 		{
@@ -29,11 +29,11 @@ export const generateDateData = () => {
 			parentId: 100,
 			type: 'backend',
 			tasks: [
-				{ id: 't-pre', title: 'Pre-Planning', startDate: '2026-02-15', endDate: '2026-02-28', color: '#64748b', appearance: 'dashed' },
-				{ id: 't4', title: 'API Design', startDate: '2026-03-01', endDate: '2026-03-04', color: '#10b981', type: 'backend' },
-				{ id: 't4-2', title: 'DB Prototyping', startDate: '2026-03-05', endDate: '2026-03-10', color: '#34d399', type: 'backend' },
+				{ id: 't-pre', title: 'Pre-Planning', startDate: '2026-02-15', endDate: '2026-02-28', color: '#475569', appearance: 'dashed' },
+				{ id: 't4', title: 'API Design', startDate: '2026-03-01', endDate: '2026-03-04', color: '#047857', type: 'backend' },
+				{ id: 't4-2', title: 'DB Prototyping', startDate: '2026-03-05', endDate: '2026-03-10', color: '#065f46', type: 'backend' },
 				{ id: 't4-v2', title: 'v2 Architecture', startDate: '2026-06-01', endDate: '2026-06-15', color: '#059669', appearance: 'bordered' },
-				{ id: 't-post', title: 'Post-Release Fixes', startDate: '2026-03-12', endDate: '2026-03-20', color: '#ef4444', appearance: 'shaded' }
+				{ id: 't-post', title: 'Post-Release Fixes', startDate: '2026-03-12', endDate: '2026-03-20', color: '#b91c1c', appearance: 'shaded' }
 			]
 		},
 		{
@@ -41,7 +41,7 @@ export const generateDateData = () => {
 			resource: 'Quality Assurance',
 			parentId: 100,
 			tasks: [
-				{ id: 'qa-1', title: 'Unit Tests', startDate: '2026-03-15', endDate: '2026-03-25', color: '#8b5cf6', appearance: 'dashed' },
+				{ id: 'qa-1', title: 'Unit Tests', startDate: '2026-03-15', endDate: '2026-03-25', color: '#6d28d9', appearance: 'dashed' },
 				{ id: 'qa-far', title: 'Annual Audit', startDate: '2026-05-10', endDate: '2026-05-20', color: '#6d28d9', appearance: 'filled' }
 			]
 		},
@@ -60,8 +60,8 @@ export const generateDateData = () => {
 			parentId: 100,
 			type: 'devops',
 			tasks: [
-				{ id: 't13-1', title: 'CI/CD Pipeline', startDate: '2026-03-02', endDate: '2026-03-05', color: '#f59e0b', type: 'devops' },
-				{ id: 't13-2', title: 'Cloud Setup', startDate: '2026-03-06', endDate: '2026-03-09', color: '#fbbf24', type: 'devops' }
+				{ id: 't13-1', title: 'CI/CD Pipeline', startDate: '2026-03-02', endDate: '2026-03-05', color: '#b45309', type: 'devops' },
+				{ id: 't13-2', title: 'Cloud Setup', startDate: '2026-03-06', endDate: '2026-03-09', color: '#92400e', type: 'devops' }
 			]
 		},
 		{ id: 2, resource: 'Design Department', parentId: null, tasks: [] },
@@ -71,8 +71,8 @@ export const generateDateData = () => {
 			parentId: 2,
 			type: 'ux',
 			tasks: [
-				{ id: 't5', title: 'User Research', startDate: '2026-03-01', endDate: '2026-03-04', color: '#ec4899', type: 'ux' },
-				{ id: 't5-2', title: 'Wireframes', startDate: '2026-03-05', endDate: '2026-03-10', color: '#f472b6', type: 'ux' }
+				{ id: 't5', title: 'User Research', startDate: '2026-03-01', endDate: '2026-03-04', color: '#be185d', type: 'ux' },
+				{ id: 't5-2', title: 'Wireframes', startDate: '2026-03-05', endDate: '2026-03-10', color: '#9d174d', type: 'ux' }
 			]
 		},
 		{
@@ -81,8 +81,8 @@ export const generateDateData = () => {
 			parentId: 2,
 			type: 'ui',
 			tasks: [
-				{ id: 't6', title: 'Style Guide', startDate: '2026-03-01', endDate: '2026-03-06', color: '#8b5cf6', type: 'ui' },
-				{ id: 't6-2', title: 'Mockups', startDate: '2026-03-07', endDate: '2026-03-10', color: '#a78bfa', type: 'ui' }
+				{ id: 't6', title: 'Style Guide', startDate: '2026-03-01', endDate: '2026-03-06', color: '#6d28d9', type: 'ui' },
+				{ id: 't6-2', title: 'Mockups', startDate: '2026-03-07', endDate: '2026-03-10', color: '#5b21b6', type: 'ui' }
 			]
 		},
 		{ id: 3, resource: 'Marketing Department', parentId: null, tasks: [] },
@@ -91,8 +91,8 @@ export const generateDateData = () => {
 			resource: 'Frank (Content)',
 			parentId: 3,
 			tasks: [
-				{ id: 't31-1', title: 'Copywriting', startDate: '2026-03-02', endDate: '2026-03-05', color: '#ef4444', appearance: 'dashed' },
-				{ id: 't31-2', title: 'SEO Review', startDate: '2026-03-06', endDate: '2026-03-08', color: '#f87171', appearance: 'shaded' }
+				{ id: 't31-1', title: 'Copywriting', startDate: '2026-03-02', endDate: '2026-03-05', color: '#b91c1c', appearance: 'dashed' },
+				{ id: 't31-2', title: 'SEO Review', startDate: '2026-03-06', endDate: '2026-03-08', color: '#991b1b', appearance: 'shaded' }
 			]
 		},
 		{
@@ -280,7 +280,7 @@ export const generateNumericData = () => {
 export const generateVirtualGanttData = () => {
 	const data: any[] = []
 	const departments = ['Engineering', 'Product', 'Operations', 'Quality Assurance', 'Infrastructure', 'Security', 'Design', 'Data Science', 'DevOps', 'Mobile']
-	const colors = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#64748b']
+	const colors = ['#1d4ed8', '#047857', '#b45309', '#6d28d9', '#be185d', '#0e7490', '#475569']
 	const appearances: Array<'filled' | 'bordered' | 'dashed' | 'shaded'> = ['filled', 'bordered', 'dashed', 'shaded']
 
 	let idCounter = 1
@@ -341,7 +341,7 @@ export const ENCRYPTED_GANTT_RESOURCES = [
 		budget: '$15,000,000',
 		type: 'project',
 		tasks: [
-			{ id: 'task-e-1', title: 'Phase 1: Architecture Review', startDate: '2026-03-01', endDate: '2026-03-05', color: '#6366f1', appearance: 'solid' }
+			{ id: 'task-e-1', title: 'Phase 1: Architecture Review', startDate: '2026-03-01', endDate: '2026-03-05', color: '#4338ca', appearance: 'solid' }
 		]
 	},
 	{
@@ -352,7 +352,7 @@ export const ENCRYPTED_GANTT_RESOURCES = [
 		budget: '$4,500,000',
 		type: 'resource',
 		tasks: [
-			{ id: 'task-e-2', title: 'AES-GCM Zero-Trust Migration', startDate: '2026-03-04', endDate: '2026-03-10', color: '#10b981', appearance: 'solid' }
+			{ id: 'task-e-2', title: 'AES-GCM Zero-Trust Migration', startDate: '2026-03-04', endDate: '2026-03-10', color: '#047857', appearance: 'solid' }
 		]
 	},
 	{
@@ -363,7 +363,7 @@ export const ENCRYPTED_GANTT_RESOURCES = [
 		budget: '$2,800,000',
 		type: 'resource',
 		tasks: [
-			{ id: 'task-e-3', title: 'Fuzzing & Formal Verification', startDate: '2026-03-08', endDate: '2026-03-14', color: '#f59e0b', appearance: 'striped' }
+			{ id: 'task-e-3', title: 'Fuzzing & Formal Verification', startDate: '2026-03-08', endDate: '2026-03-14', color: '#b45309', appearance: 'striped' }
 		]
 	},
 	{
@@ -374,7 +374,7 @@ export const ENCRYPTED_GANTT_RESOURCES = [
 		budget: '$22,000,000',
 		type: 'project',
 		tasks: [
-			{ id: 'task-e-4', title: 'Satellite Comms Handshake', startDate: '2026-03-02', endDate: '2026-03-12', color: '#ec4899', appearance: 'solid' }
+			{ id: 'task-e-4', title: 'Satellite Comms Handshake', startDate: '2026-03-02', endDate: '2026-03-12', color: '#be185d', appearance: 'solid' }
 		]
 	}
 ]

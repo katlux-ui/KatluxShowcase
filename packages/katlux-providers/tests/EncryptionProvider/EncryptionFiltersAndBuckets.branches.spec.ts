@@ -361,8 +361,8 @@ describe('rewriteEncryptedFilters — branch coverage', () => {
 			} as any,
 			opts
 		)
-		expect(res1.filters.operator).toBe(EDataFilterOperator.And)
-		expect(res1.filters.field).toHaveLength(4)
+		expect((res1.filters as any).operator).toBe(EDataFilterOperator.And)
+		expect((res1.filters as any).field).toHaveLength(4)
 
 		// Standard compound operators
 		const res2 = await rewriteEncryptedFilters(
@@ -397,18 +397,18 @@ describe('rewriteEncryptedFilters — branch coverage', () => {
 
 		// Blind index: ==, !=, in, nin
 		const eqRes = await rewriteEncryptedFilters({ operator: '==', field: { email: 'a@b.com' } } as any, opts)
-		expect(eqRes.filters.operator).toBe(EDataFilterOperator.In)
-		expect(eqRes.filters.field.email_bidx.length).toBeGreaterThan(0)
+		expect((eqRes.filters as any).operator).toBe(EDataFilterOperator.In)
+		expect((eqRes.filters as any).field.email_bidx.length).toBeGreaterThan(0)
 
 		const ninRes = await rewriteEncryptedFilters({ field: 'email', operator: 'nin', value: new Set(['a@b.com', 'b@c.com']) } as any, opts)
-		expect(ninRes.filters.operator).toBe(EDataFilterOperator.NotIn)
+		expect((ninRes.filters as any).operator).toBe(EDataFilterOperator.NotIn)
 
 		// Trigram: contains, like, scalar in -> multi-kid OR branches
 		const triRes = await rewriteEncryptedFilters({ operator: EDataFilterOperator.Like, field: { bio: 'developer' } } as any, opts)
-		expect(triRes.filters.operator).toBe(EDataFilterOperator.Or)
+		expect((triRes.filters as any).operator).toBe(EDataFilterOperator.Or)
 
 		const scalarInRes = await rewriteEncryptedFilters({ field: 'bio', operator: 'in', value: 'dev' } as any, opts)
-		expect(scalarInRes.filters.operator).toBe(EDataFilterOperator.Or)
+		expect((scalarInRes.filters as any).operator).toBe(EDataFilterOperator.Or)
 
 		// Short trigram query throws
 		await expect(
@@ -417,8 +417,8 @@ describe('rewriteEncryptedFilters — branch coverage', () => {
 
 		// Range bucket: between & unbounded != fallback
 		const betweenRes = await rewriteEncryptedFilters({ field: 'score', operator: 'between', value: [100, 250] } as any, opts)
-		expect(betweenRes.filters.operator).toBe(EDataFilterOperator.In)
-		expect(betweenRes.filters.field).toBe('score_bucket')
+		expect((betweenRes.filters as any).operator).toBe(EDataFilterOperator.In)
+		expect((betweenRes.filters as any).field).toBe('score_bucket')
 
 		const unboundedNeq = await rewriteEncryptedFilters({ operator: '!=', field: { score: 150 } } as any, opts)
 		expect(unboundedNeq.filters).toEqual({ operator: EDataFilterOperator.And, field: [], active: true })

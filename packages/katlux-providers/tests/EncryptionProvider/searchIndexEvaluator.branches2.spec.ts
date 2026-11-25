@@ -27,20 +27,20 @@ describe('searchIndexEvaluator branch coverage', () => {
 				{ operator: 'like', field: { name: 'ali' } },
 				{ operator: 'between', field: { age: [100, 500] } }
 			]
-		})
+		} as any)
 		expect(typeof evalAnd).toBe('function')
 		expect(evalAnd!({ name: 'alice', age: 250 })).toBeDefined()
 
 		const evalNand = await compileTriStateFilterEvaluator(ctx, {
 			operator: 'nand',
 			field: []
-		})
+		} as any)
 		expect(evalNand!({})).toBe(false)
 
 		const evalNor = await compileTriStateFilterEvaluator(ctx, {
 			operator: 'nor',
 			field: [{ operator: 'eq', field: { name: 'bob' } }]
-		})
+		} as any)
 		expect(evalNor!({ name: 'alice' })).toBeDefined()
 	})
 })

@@ -30,12 +30,12 @@ describe('candidateVerification branch coverage', () => {
 
 	it('shouldPostVerifyServerFilter and verifyServerCandidateRows handle encrypted fields and range/contains', () => {
 		const enc = { enabled: true, fields: ['name', 'age'] } as any
-		expect(shouldPostVerifyServerFilter({ operator: EDataFilterOperator.Contains, field: { name: 'ab' } }, enc)).toBe(true)
-		expect(shouldPostVerifyServerFilter({ operator: EDataFilterOperator.GreaterThan, field: { age: 10 } }, enc)).toBe(true)
+		expect(shouldPostVerifyServerFilter({ operator: EDataFilterOperator.Contains, field: { name: 'ab' }, active: true }, enc)).toBe(true)
+		expect(shouldPostVerifyServerFilter({ operator: EDataFilterOperator.GreaterThan, field: { age: 10 }, active: true }, enc)).toBe(true)
 		expect(shouldPostVerifyServerFilter(null, enc)).toBe(false)
 
 		const rows = [{ id: 1, name: 'Alice' }, { id: 2, name: 'Bob' }]
-		const verified = verifyServerCandidateRows(rows, { operator: EDataFilterOperator.Equal, field: { name: 'Alice' } }, enc)
+		const verified = verifyServerCandidateRows(rows, { operator: EDataFilterOperator.Equal, field: { name: 'Alice' }, active: true }, enc)
 		expect(verified).toBeDefined()
 	})
 })

@@ -7,7 +7,7 @@ function createDp(rows: any[] = [{ id: 1, name: 'Alpha' }, { id: 2, name: 'Beta'
 		data: rows,
 		idKey: 'id',
 		pageSize: 10
-	})
+	} as any)
 }
 
 describe('KCombobox.logic branch coverage', () => {
@@ -38,7 +38,7 @@ describe('KCombobox.logic branch coverage', () => {
 
 	it('handles single select, toggleDropdown, closeDropdown, and keyboard navigation', async () => {
 		const dp = createDp()
-		await dp.init?.()
+		await (dp as any).init?.()
 		const emit = vi.fn()
 		const logic = useKComboboxLogic({
 			dataProvider: dp,
@@ -87,5 +87,36 @@ describe('KCombobox.logic branch coverage', () => {
 		expect(logic.isOptionsOpen.value).toBe(false)
 		logic.onKeyDown({ key: 'ArrowDown', preventDefault: vi.fn() } as unknown as KeyboardEvent)
 		expect(logic.isOptionsOpen.value).toBe(false)
+	})
+
+	it('resolves modelValue with valueField, object fallback, and empty getSelectedContent', async () => {
+		const dp = createDp()
+		await dp.setData([{ id: 1, name: 'Alpha' }, { id: 2, name: 'Beta' }, { id: 3, name: 'Gamma' }])
+		const emit = vi.fn()
+		const logic = useKComboboxLogic({
+			dataProvider: dp,
+			labelField: 'name',
+			valueField: 'id',
+			modelValue: 2
+		}, emit as any)
+		expect(logic.selectedItems.value?.[0]?.name).toBe('Beta')
+		expect(logic.getSelectedContent()).toHaveLength(1)
+
+		// Non-matching object fallback
+		const logicFallback = useKComboboxLogic({
+			dataProvider: dp,
+			labelField: 'name',
+			valueField: 'id',
+			modelValue: { id: 99, name: 'Custom' }
+		}, emit as any)
+		expect(logicFallback.selectedItems.value?.[0]?.name).toBe('Custom')
+
+		// Empty selection
+		const logicEmpty = useKComboboxLogic({
+			dataProvider: dp,
+			labelField: 'name'
+		}, emit as any)
+		expect(logicEmpty.getSelectedContent()).toEqual([])
+		expect(logicEmpty.isSelected({ id: 1, name: 'Alpha' })).toBeFalsy()
 	})
 })

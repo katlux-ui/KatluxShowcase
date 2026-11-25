@@ -42,7 +42,7 @@ describe('useVirtualDataset — branch coverage', () => {
 				itemHeight: (_item: any, index: number) => (index % 2 === 0 ? 40 : 60),
 				viewportHeight,
 				overscan: 2,
-			})
+			} as any)
 
 			expect(vd.totalHeight.value).toBeGreaterThan(0)
 			expect(vd.visibleItems.value.length).toBeGreaterThan(0)

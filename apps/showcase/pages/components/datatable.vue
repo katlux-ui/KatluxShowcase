@@ -363,24 +363,24 @@ watch(encryptedServerSearch, (query) => {
 	font-size: 12px;
 	font-weight: 600;
 	&.badge-encrypted {
-		background: rgba(239, 68, 68, 0.12);
-		color: var(--error-color, #dc2626);
-		border: 1px solid rgba(239, 68, 68, 0.25);
+		background: var(--error-color-light);
+		color: var(--red-900);
+		border: 1px solid var(--red-300);
 	}
 	&.badge-decrypted {
-		background: rgba(16, 185, 129, 0.12);
-		color: var(--success-color, #059669);
-		border: 1px solid rgba(16, 185, 129, 0.25);
+		background: var(--success-color-light);
+		color: var(--green-900);
+		border: 1px solid var(--green-300);
 	}
 	&.badge-info {
-		background: rgba(59, 130, 246, 0.12);
-		color: var(--info-color, #2563eb);
-		border: 1px solid rgba(59, 130, 246, 0.25);
+		background: var(--info-color-light);
+		color: var(--blue-900);
+		border: 1px solid var(--blue-300);
 	}
 	&.badge-cloudflare {
-		background: rgba(249, 115, 22, 0.12);
-		color: #ea580c;
-		border: 1px solid rgba(249, 115, 22, 0.25);
+		background: var(--warning-color-light);
+		color: var(--yellow-900);
+		border: 1px solid var(--yellow-300);
 	}
 }
 .inspector-grid {
@@ -491,7 +491,7 @@ watch(encryptedServerSearch, (query) => {
 		align-items: center;
 		gap: 8px;
 		font-weight: 600;
-		color: var(--info-color, #3b82f6);
+		color: var(--cyan-700);
 		margin-bottom: 8px;
 	}
 

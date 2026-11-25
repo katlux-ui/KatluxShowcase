@@ -72,4 +72,21 @@ describe('CAPIFlatClientDataProvider branch coverage', () => {
 
 		registerSpy.mockRestore()
 	})
+
+	it('handles delete in onDemand mode with optimistic deletion', async () => {
+		const dp = new CAPIFlatClientDataProvider({
+			apiUrl: '/api/flat',
+			batchSize: 5,
+			batchLoad: 'onDemand',
+			refreshOnMutation: false,
+		})
+		vi.spyOn(dp.requestProvider, 'registerRequest').mockResolvedValue({
+			rows: [{ id: 1, name: 'A' }],
+			rowCount: 2,
+		} as any)
+		dp.allData = [{ id: 1, name: 'A' }, undefined as any]
+		;(dp as any)._expectedRowCount = 2
+		await dp.delete([{ id: 1 }, { id: 99 }])
+		expect(dp.rowCount).toBe(0)
+	})
 })

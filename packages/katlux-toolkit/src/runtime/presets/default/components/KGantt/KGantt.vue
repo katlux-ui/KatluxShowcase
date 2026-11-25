@@ -2,6 +2,7 @@
 .KGantt(:class="{ 'is-virtual-scroll': virtualScroll }")
 	.KGantt__scroll-container(
 		ref="scrollContainer"
+		tabindex="0"
 		@wheel="onWheel"
 	)
 		.KGantt__inner

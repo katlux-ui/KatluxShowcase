@@ -13,7 +13,7 @@ describe('useDataProvider branch coverage', () => {
 			data: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }],
 			idKey: 'id',
 			pageSize: 1
-		})
+		} as any)
 		await new Promise(r => setTimeout(r, 0))
 		await bridge.setCurrentPage(2)
 		expect(bridge.currentPage.value).toBe(2)

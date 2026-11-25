@@ -27,7 +27,7 @@
 	margin: 0 auto;
 
 	h1 { margin-bottom: 0.5rem; }
-	p { color: var(--text-color-secondary, #6c757d); margin-bottom: 2rem; }
+	p { color: var(--font-color-secondary); margin-bottom: 2rem; }
 
 	.ecommerce-grid {
 		display: grid;
@@ -60,7 +60,7 @@
 		}
 
 		&.is-placeholder {
-			opacity: 0.6;
+			background: var(--neutral-100);
 			border-style: dashed;
 			cursor: default;
 		}
@@ -72,7 +72,7 @@
 		}
 
 		h3 { margin: 0; font-size: 1.1rem; font-weight: 600; }
-		p { font-size: 0.9rem; margin: 0; line-height: 1.4; color: var(--text-color-secondary, #6c757d); }
+		p { font-size: 0.9rem; margin: 0; line-height: 1.4; color: var(--font-color-secondary); }
 	}
 }
 </style>

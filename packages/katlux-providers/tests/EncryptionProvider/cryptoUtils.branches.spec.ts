@@ -38,7 +38,7 @@ describe('cryptoUtils branch coverage', () => {
 		expect(() => assertMaxAllowedIterations(1000)).not.toThrow()
 		expect(() => assertMaxAllowedIterations(100_000_000)).toThrow()
 		expect(escapeAadComponent('a|b:c')).toBeTruthy()
-		expect(buildCanonicalFieldAad({ rowId: 1, field: 'email', kid: 'k1' })).toContain('email')
+		expect(buildCanonicalFieldAad({ rowId: 1, field: 'email', kid: 'k1' } as any)).toContain('email')
 	})
 })
 

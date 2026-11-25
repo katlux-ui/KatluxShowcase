@@ -9,6 +9,7 @@
 			@keydown="onKeyDown"
 			@blur="emit('blur', $event)"
 			role="combobox"
+			:aria-label="$attrs['aria-label'] || label || placeholder || t('Select option')"
 			:aria-expanded="isOptionsOpen"
 			aria-haspopup="listbox"
 			:aria-controls="listboxId"
@@ -54,8 +55,10 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, useSlots, watch, useId } from 'vue'
+import { computed, ref, useSlots, watch, useId, getCurrentInstance } from 'vue'
 import { focusTarget, type DomTargetLike } from '#toolkit/utils/dom'
+const instance = getCurrentInstance()
+const t = (key: string) => (instance?.appContext.config.globalProperties as any)?.$t ? (instance!.appContext.config.globalProperties as any).$t(key) : key
 const activatorRef = ref<DomTargetLike>(null)
 const triggerRef = ref<{ focus?: () => void } | null>(null)
 const slots = useSlots()
@@ -205,7 +208,6 @@ defineExpose({
 	}
 	&__selected-content-placeholder {
 		color: var(--font-color-secondary);
-		opacity: 0.8;
 	}
 }
 </style>

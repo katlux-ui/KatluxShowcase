@@ -13,7 +13,7 @@ describe('CFlatServerDataProvider extra branch coverage', () => {
 			pageDataHandler: handler,
 			pageSize: 5,
 			idKey: 'id'
-		})
+		} as any)
 
 		dp.allData = 'not-an-array' as any
 		expect(dp.allData).toEqual([])
@@ -24,20 +24,27 @@ describe('CFlatServerDataProvider extra branch coverage', () => {
 		// loadMore appends next page
 		await dp.loadMore()
 		expect(dp.pageData).toBeDefined()
+
+		// setFilter, setSortList, setPageSize, refresh
+		await dp.setFilter({ name: 'Row 1' } as any)
+		await dp.setSortList([{ field: 'name', direction: 'desc' }])
+		dp.setPageSize(10)
+		await dp.refresh()
+		expect(dp.pageSize).toBe(10)
 	})
 
 	it('handles pageDataHandler returning null or throwing error', async () => {
 		const dpNull = new CFlatServerDataProvider({
 			pageDataHandler: async () => null as any,
 			pageSize: 5
-		})
+		} as any)
 		await dpNull.setCurrentPage(1)
 		expect(dpNull.pageData).toEqual([])
 
 		const dpErr = new CFlatServerDataProvider({
 			pageDataHandler: async () => { throw new Error('network fail') },
 			pageSize: 5
-		})
+		} as any)
 		await expect(dpErr.setCurrentPage(1)).resolves.not.toThrow()
 		expect(dpErr.error).toBeDefined()
 	})

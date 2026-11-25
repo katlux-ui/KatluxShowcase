@@ -244,12 +244,12 @@ watch(() => route.path, () => {
 			transition: color 0.15s ease, background-color 0.15s ease;
 
 			&:hover {
-				color: var(--primary-500);
+				color: var(--link-color, #1565c0);
 				background-color: var(--border-color-light);
 			}
 
 			&.active {
-				color: var(--primary-500);
+				color: var(--link-color, #1565c0);
 				font-weight: 600;
 				background-color: var(--neutral-200);
 			}

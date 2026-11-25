@@ -7,7 +7,7 @@ describe('CFlatClientDataProvider CRUD & helper branches', () => {
 			data: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }],
 			idKey: 'id',
 			pageSize: 10
-		})
+		} as any)
 
 		dp.setData([{ id: 3, name: 'C' }, { id: 2, name: 'B2' }])
 		expect(dp.allData).toHaveLength(2)

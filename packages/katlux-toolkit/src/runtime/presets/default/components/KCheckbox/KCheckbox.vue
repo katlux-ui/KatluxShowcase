@@ -2,13 +2,14 @@
 .KCheckbox-wrapper
 	label.KCheckbox(
 		role="checkbox"
+		:aria-label="$attrs['aria-label'] || label || t('Toggle selection')"
 		:aria-checked="props.indeterminate ? 'mixed' : isChecked"
 		:aria-disabled="isDisabled"
 		tabindex="0"
 		@keydown.space.prevent="handleSpaceKey"
 		@blur="emit('blur', $event)"
 	)
-		input(ref="inputRef" type="checkbox" :checked="isChecked" :indeterminate.prop="props.indeterminate" :disabled="isDisabled" tabindex="-1" @change="toggleCheckbox")
+		input(ref="inputRef" type="checkbox" :checked="isChecked" :indeterminate.prop="props.indeterminate" :disabled="isDisabled" tabindex="-1" aria-hidden="true" @change="toggleCheckbox")
 		.icon-container(:class="[validation ? `is-${validation}` : '', { 'is-indeterminate': props.indeterminate }]")
 			KIcon.icon(:iconname="props.indeterminate ? 'minus' : 'check'")
 		span
@@ -19,7 +20,9 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, getCurrentInstance } from 'vue'
+const instance = getCurrentInstance()
+const t = (key: string) => (instance?.appContext.config.globalProperties as any)?.$t ? (instance!.appContext.config.globalProperties as any).$t(key) : key
 
 // Default template for KCheckbox
 const props = defineProps<{
@@ -126,13 +129,7 @@ function handleSpaceKey() {
 	cursor: pointer;
 	
 	input {
-		position: absolute;
-		opacity: 0;
-		width: 1px;
-		height: 1px;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
+		display: none;
 	}
 	
 	.icon-container {

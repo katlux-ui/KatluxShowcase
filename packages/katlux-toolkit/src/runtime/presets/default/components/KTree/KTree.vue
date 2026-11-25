@@ -1,10 +1,8 @@
 <template lang="pug">
 .KTree(
-	role="tree" 
-	:aria-label="t('Hierarchical Tree')"
 	:class="{ 'is-virtual-scroll': props.virtualScroll }"
 )
-	KLoader(:loading="isLoading" overlay)
+	KLoader(v-if="isLoading" :loading="isLoading" overlay)
 	//- Virtual scrolling mode: flat list with aria-level, aria-setsize, aria-posinset (no double tab stop)
 	.k-tree-virtual-container(
 		v-if="props.virtualScroll"
@@ -13,7 +11,7 @@
 		@scroll.passive="onScroll"
 	)
 		.k-virtual-spacer.is-top(aria-hidden="true")
-		.tree-list
+		.tree-list(role="tree" :aria-label="t('Hierarchical Tree')")
 			.tree-node(
 				v-for="(row, idx) in displayRows"
 				:key="getNodeKey(row, startIndex + idx)"
@@ -63,7 +61,7 @@
 		.k-virtual-spacer.is-bottom(aria-hidden="true")
 
 	//- Traditional standard tree list: hierarchical with role="group" wrapping child nodes
-	.tree-list(v-else)
+	.tree-list(v-else role="tree" :aria-label="t('Hierarchical Tree')")
 		KTreeNodeItem(
 			v-for="rootNode in visibleTree"
 			:key="rootNode.key"
