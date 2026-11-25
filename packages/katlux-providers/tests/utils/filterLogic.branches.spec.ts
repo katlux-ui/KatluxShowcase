@@ -10,7 +10,8 @@ import {
 	compareOr,
 	applyOperator,
 	normalizeFilter,
-	compileFilter
+	compileFilter,
+	useFilterLogic
 } from '../../services/utils/filterLogic'
 import { EDataFilterOperator } from '../../services/types'
 
@@ -144,5 +145,25 @@ describe('filterLogic branch coverage', () => {
 		expect(compileFilter({ operator: EDataFilterOperator.Contains, field: { tags: 42 } })({ tags: [42] })).toBe(true)
 		expect(compileFilter({ operator: EDataFilterOperator.NotIn, field: { role: new Set(['admin', 1]) } })({ role: 'user' })).toBe(true)
 		expect(compileFilter({ operator: EDataFilterOperator.In, field: { code: [1, 2] } })({ code: 2 })).toBe(true)
+	})
+
+	it('useFilterLogic delegates all helpers with defaultOptions and explicit options', () => {
+		const fl = useFilterLogic({ trim: true })
+		expect(fl.compareEqual('A', 'a')).toBe(true)
+		expect(fl.compareEqual('A', 'a', { trim: false })).toBe(true)
+		expect(fl.compareIn('A', ['a'])).toBe(true)
+		expect(fl.compareIn('A', ['a'], { trim: false })).toBe(true)
+		expect(fl.compareContains('Abc', 'a')).toBe(true)
+		expect(fl.compareContains('Abc', 'a', { trim: false })).toBe(true)
+		expect(fl.compareValues(5, 3)).toBe(1)
+		expect(fl.compareValues(5, 3, { trim: false })).toBe(1)
+		expect(fl.applyOperator('==', 'A', 'a')).toBe(true)
+		expect(fl.applyOperator('==', 'A', 'a', { trim: false })).toBe(true)
+		expect(fl.evaluateFilter({ name: 'alice' }, { name: 'ALICE' })).toBe(true)
+		expect(fl.evaluateFilter({ name: 'alice' }, { name: 'ALICE' }, { trim: false })).toBe(true)
+		expect(fl.filterTreeData([{ id: 1, parentId: null, name: 'ALICE' }], { name: 'alice' }, { idKey: 'id', parentKey: 'parentId' })).toBeDefined()
+		expect(fl.filterTreeData([{ id: 1, parentId: null, name: 'ALICE' }], { name: 'alice' }, { idKey: 'id', parentKey: 'parentId', normalizeOptions: { trim: false } })).toBeDefined()
+		expect(fl.filterData([{ name: 'ALICE' }], { name: 'alice' }).results).toHaveLength(1)
+		expect(fl.filterData([{ name: 'ALICE' }], { name: 'alice' }, { normalizeOptions: { trim: false } }).results).toHaveLength(1)
 	})
 })

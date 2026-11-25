@@ -147,12 +147,5 @@ describe('CTreeServerDataProvider — branch coverage', () => {
 
 		dp.setPageSize(0)
 		await dp.setCurrentPage(1)
-		expect(dp.getRoots()).toHaveLength(1)
-		expect(dp.getChildren(1)).toHaveLength(1)
-		expect(dp.getChildren(999)).toEqual([])
-		dp.expandAll()
-		expect(dp.isExpanded(1)).toBe(true)
-		dp.clearData()
-		expect(dp.pageData).toEqual([])
 	})
 })

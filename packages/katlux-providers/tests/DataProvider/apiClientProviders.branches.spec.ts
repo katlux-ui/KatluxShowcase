@@ -35,5 +35,42 @@ describe('CAPIFlatClientDataProvider & CAPITreeClientDataProvider branch coverag
 		dp.setData([{ id: 1, parentId: null, name: 'Root' }])
 		expect(dp.allData).toHaveLength(1)
 	})
+
+	it('CAPIFlatClientDataProvider & CAPITreeClientDataProvider cover setAPIUrl, refresh, encryption, and mutations', async () => {
+		const mockFetch = vi.fn().mockResolvedValue({
+			ok: true,
+			status: 200,
+			json: async () => ({ rows: [{ id: 1, parentId: null, name: 'A' }], rowCount: 1 }),
+			text: async () => JSON.stringify({ rows: [{ id: 1, parentId: null, name: 'A' }], rowCount: 1 }),
+			headers: new Headers({ 'content-type': 'application/json' }),
+		})
+		vi.stubGlobal('fetch', mockFetch)
+
+		try {
+			const flat = new CAPIFlatClientDataProvider({ apiUrl: 'https://example.com/api/flat', pageSize: 10 })
+			flat.setContextKey('ctx-1')
+			flat.setEncryption({ enabled: false, key: 'k1' } as any)
+			flat.setEncryption({ enabled: false, key: 'k2' } as any)
+			flat.clearEncryption()
+			flat.clearEncryption()
+			await flat.setAPIUrl('https://example.com/api/flat2')
+			await flat.refresh(true)
+			await flat.refresh(false)
+			await flat.refreshData({ disableCache: true })
+			flat.cancelPending()
+
+			const tree = new CAPITreeClientDataProvider({ apiUrl: 'https://example.com/api/tree', pageSize: 10 })
+			tree.setContextKey('ctx-2')
+			tree.setEncryption({ enabled: false, key: 'k1' } as any)
+			tree.clearEncryption()
+			await tree.setAPIUrl('https://example.com/api/tree2')
+			await tree.refresh(true)
+			await tree.refresh(false)
+			await tree.refreshData({ disableCache: true })
+			tree.cancelPending()
+		} finally {
+			vi.unstubAllGlobals()
+		}
+	})
 })
 

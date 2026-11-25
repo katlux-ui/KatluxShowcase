@@ -56,6 +56,43 @@ describe('useVirtualDataset — branch coverage', () => {
 
 			virtualScroll.value = false
 			expect(vd.visibleItems.value.length).toBe(20)
+
+			// Keyboard navigation & ensureVisible with dynamic itemHeight
+			virtualScroll.value = true
+			expect(vd.rawProvider).toBe(dp)
+			const mkKey = (key: string) => ({ key, preventDefault: () => {} } as unknown as KeyboardEvent)
+			vd.handleKeyDown(mkKey('ArrowDown'))
+			vd.handleKeyDown(mkKey('PageDown'))
+			vd.handleKeyDown(mkKey('End'))
+			vd.handleKeyDown(mkKey('Home'))
+			vd.handleKeyDown(mkKey('ArrowUp'))
+			vd.handleKeyDown(mkKey('UnknownKey'))
+			vd.ensureVisible(40)
+			vd.ensureVisible(0)
+		})
+		scope.stop()
+	})
+
+	it('handles handleKeyDown and ensureVisible with fixed itemHeight', async () => {
+		const dp = new CFlatClientDataProvider({ idKey: 'id', pageSize: 20 })
+		await dp.setData(Array.from({ length: 30 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` })))
+
+		const scope = effectScope()
+		await scope.run(async () => {
+			const vd = useVirtualDataset({
+				dataProvider: dp,
+				virtualScroll: true,
+				itemHeight: 40,
+				viewportHeight: 160,
+			})
+			const mkKey = (key: string) => ({ key, preventDefault: () => {} } as unknown as KeyboardEvent)
+			vd.handleKeyDown(mkKey('ArrowDown'))
+			vd.handleKeyDown(mkKey('PageDown'))
+			vd.handleKeyDown(mkKey('PageUp'))
+			vd.handleKeyDown(mkKey('End'))
+			vd.handleKeyDown(mkKey('Home'))
+			vd.ensureVisible(25)
+			vd.ensureVisible(0)
 		})
 		scope.stop()
 	})

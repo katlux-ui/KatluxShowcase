@@ -41,4 +41,44 @@ describe('CTreeServerDataProvider extra branch coverage', () => {
 		await expect(dpErr.setCurrentPage(2)).resolves.not.toThrow()
 		expect(dpErr.error).toBeDefined()
 	})
+
+	it('covers resolveRangeRows edge cases, fetchAll caching, and expand/collapse without handler', async () => {
+		const dpNoHandler = new CTreeServerDataProvider({ pageSize: 2, expandedByDefault: true })
+		expect(await dpNoHandler.resolveRangeRows(0, 2)).toEqual([])
+		expect(await dpNoHandler.fetchAll()).toEqual([])
+		expect(dpNoHandler.isExpanded(1)).toBe(true)
+		dpNoHandler.toggleNode(1)
+		expect(dpNoHandler.isExpanded(1)).toBe(false)
+		dpNoHandler.expand(2)
+		dpNoHandler.collapse(2)
+		dpNoHandler.collapseAll()
+
+		const handler = vi.fn(async (page: number) => ({
+			rows: [{ id: page, parentId: null, name: `R${page}` }],
+			rowCount: 4,
+		}))
+		const dp = new CTreeServerDataProvider({ pageDataHandler: handler, pageSize: 1 })
+		await dp.loadPageData()
+
+		expect(await dp.resolveRangeRows(2, 1)).toEqual([])
+		expect(await dp.resolveRangeRows(-1, 2)).toEqual([])
+		expect(await dp.resolveRangeRows(10, 12)).toEqual([])
+		const range = await dp.resolveRangeRows(0, 2)
+		expect(Array.isArray(range)).toBe(true)
+
+		const all1 = await dp.fetchAll()
+		const all2 = await dp.fetchAll()
+		expect(all1).toEqual(all2)
+		await dp.fetchAll({ disableCache: true })
+
+		const dpNullAll = new CTreeServerDataProvider({ pageDataHandler: async () => null as any, pageSize: 1 })
+		expect(await dpNullAll.fetchAll()).toEqual([])
+
+		dp.setEncryption({ enabled: false, key: 'k1' } as any)
+		dp.setEncryption({ enabled: false, key: 'k2' } as any)
+		dp.clearEncryption()
+		dp.clearEncryption()
+		await dp.refresh(true)
+		await dp.refresh(false)
+	})
 })

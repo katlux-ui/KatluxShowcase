@@ -17,5 +17,14 @@ describe('ADataProvider base branch coverage', () => {
 
 		dp.setPageSize(0)
 		expect(dp.pageSize).toBe(0)
+
+		dp.setPageSize(5)
+		expect(dp.pageSize).toBe(5)
+		const unsub = dp.subscribe(() => {})
+		dp.setFilter({ name: 'Item 1' })
+		dp.setSort([{ field: 'name', direction: 'desc' }])
+		dp.setFilter(null)
+		dp.setSort([])
+		unsub()
 	})
 })
