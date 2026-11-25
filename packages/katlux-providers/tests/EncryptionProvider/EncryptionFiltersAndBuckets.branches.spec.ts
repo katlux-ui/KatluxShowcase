@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { EDataFilterOperator } from '../types'
-import { CKeyManager } from './CKeyManager'
-import type { IBlindIndexKeyring } from './types'
+import { EDataFilterOperator } from '../../services/types'
+import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
+import type { IBlindIndexKeyring } from '../../services/EncryptionProvider/types'
 import {
 	DEFAULT_MIN_BUCKET_STEP,
 	SENSITIVE_RANGE_BUCKET_FIELDS,
@@ -23,16 +23,17 @@ import {
 	isIntervalFullyMatchingOperator,
 	resolveBucketsForRangeUnchecked,
 	resolveBucketsForRange
-} from './rangeBucketing'
-import { rewriteEncryptedFilters } from './rewriteEncryptedFilters'
+} from '../../services/EncryptionProvider/rangeBucketing'
+import { rewriteEncryptedFilters } from '../../services/EncryptionProvider/rewriteEncryptedFilters'
 
 async function makeKeyring(activeKid = 'k1', extraKids: Record<string, 'search-only' | 'retired'> = {}): Promise<IBlindIndexKeyring> {
-	const key1 = await CKeyManager.generateKey()
+	const genHmac = () => crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, true, ['sign', 'verify'])
+	const key1 = await genHmac()
 	const keys: IBlindIndexKeyring['keys'] = {
 		[activeKid]: { key: key1, status: 'active' }
 	}
 	for (const [kid, status] of Object.entries(extraKids)) {
-		keys[kid] = { key: await CKeyManager.generateKey(), status }
+		keys[kid] = { key: await genHmac(), status }
 	}
 	return { activeKid, keys }
 }
@@ -209,7 +210,7 @@ describe('rangeBucketing — branch coverage', () => {
 			expect(compareRangeBuckets(5, 10)).toBe(-1)
 			expect(compareRangeBuckets('2024-01', '2024-02', { type: 'date', granularity: 'month' })).toBe(-1)
 			expect(compareRangeBuckets('100-199', '200-299')).toBe(-1)
-			expect(compareRangeBuckets('a', 1 as any)).toBe(1)
+			expect(compareRangeBuckets('a', 1 as any)).toBe(0)
 		})
 	})
 

@@ -1,60 +1,62 @@
-import { describe, it, expect, vi } from 'vitest'
-import { ref } from 'vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
+import { describe, it, expect } from 'vitest'
+import { ref, effectScope } from 'vue'
 import { useVirtualDataset } from '../../src/runtime/composables/useVirtualDataset'
+import { CFlatClientDataProvider } from '@katlux/providers'
 
-describe('useVirtualDataset branch coverage', () => {
-	it('handles reactive pageSize, reactive dataProvider, and virtualScroll=true', async () => {
-		const pageSize = ref(5)
-		const dp = ref(new CFlatClientDataProvider({
-			data: [
-				{ id: 1, name: 'A' },
-				{ id: 2, name: 'B' },
-				{ id: 3, name: 'C' }
-			],
-			idKey: 'id',
-			pageSize: 5
-		}))
+describe('useVirtualDataset — branch coverage', () => {
+	it('handles null/undefined dataProvider and virtualScroll=false', async () => {
+		const scope = effectScope()
+		await scope.run(async () => {
+			const dpRef = ref<any>(null)
+			const vd = useVirtualDataset({
+				dataProvider: dpRef,
+				virtualScroll: false,
+				itemHeight: 40,
+				viewportHeight: 200,
+			})
 
-		const vd = useVirtualDataset({
-			dataProvider: dp,
-			pageSize,
-			virtualScroll: true,
-			itemHeight: () => 40
+			expect(vd.visibleItems.value).toEqual([])
+			expect(vd.totalHeight.value).toBe(0)
+			vd.onScroll({ target: { scrollTop: 100 } } as any)
+			await vd.scrollToIndex(0)
 		})
-
-		expect(vd.effectivePageSize.value).toBe(5)
-		pageSize.value = 10
-		await new Promise(r => setTimeout(r, 0))
-		expect(vd.effectivePageSize.value).toBe(10)
-
-		// Switch dataProvider
-		dp.value = new CFlatClientDataProvider({
-			data: [{ id: 10, name: 'X' }],
-			idKey: 'id',
-			pageSize: 10
-		})
-		await new Promise(r => setTimeout(r, 0))
-		expect(vd.dpFields.value).toBeDefined()
+		scope.stop()
 	})
 
-	it('handles custom provider on/off events and selection', () => {
-		const offFn = vi.fn()
-		const customDp = {
-			pageData: ref([{ id: 1, name: 'One' }, { id: 2, name: 'Two' }]),
-			pageSize: 10,
-			idKey: 'id',
-			on: vi.fn(() => offFn),
-			off: vi.fn()
-		}
+	it('handles virtualScroll=true with dynamic itemHeight function and scrolling', async () => {
+		const dp = new CFlatClientDataProvider({ idKey: 'id', pageSize: 20 })
+		await dp.setData(
+			Array.from({ length: 50 }, (_, i) => ({
+				id: i + 1,
+				name: `Row ${i + 1}`,
+			}))
+		)
 
-		const vd = useVirtualDataset({
-			dataProvider: customDp as any,
-			virtualScroll: false,
-			itemHeight: (_item: any, idx: number) => 30 + idx
+		const scope = effectScope()
+		await scope.run(async () => {
+			const virtualScroll = ref(true)
+			const viewportHeight = ref(200)
+			const vd = useVirtualDataset({
+				dataProvider: dp,
+				virtualScroll,
+				itemHeight: (_item: any, index: number) => (index % 2 === 0 ? 40 : 60),
+				viewportHeight,
+				overscan: 2,
+			})
+
+			expect(vd.totalHeight.value).toBeGreaterThan(0)
+			expect(vd.visibleItems.value.length).toBeGreaterThan(0)
+
+			vd.onScroll({ target: { scrollTop: 300 } } as any)
+			expect(vd.scrollTop.value).toBe(300)
+
+			await vd.scrollToIndex(15)
+			await vd.scrollToIndex(-1)
+			await vd.scrollToIndex(999)
+
+			virtualScroll.value = false
+			expect(vd.visibleItems.value.length).toBe(20)
 		})
-
-		expect(vd.dpFields.value).toEqual(['id', 'name'])
-		expect(vd.datasetItems.value).toHaveLength(2)
+		scope.stop()
 	})
 })
