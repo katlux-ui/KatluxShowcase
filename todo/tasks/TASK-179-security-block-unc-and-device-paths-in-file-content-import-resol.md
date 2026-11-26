@@ -5,6 +5,7 @@
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `@katlux/mcp-core` (`packages/katlux-mcp-core/src/scanner/externalTypes.ts`)
 - **Type**: `Security`
+- **Related Tasks**: TASK-180
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:56:02.385Z
 - **Updated**: 2026-11-26
@@ -27,7 +28,13 @@ Reference: `scanner/externalTypes.ts:33-64`
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Wave 2 (MCP `WorkspaceFS` Confinement) — Route import specifier existence/resolution checks through the centralized `WorkspaceFS` gateway (`TASK-180`) rather than raw `fs.existsSync`.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Import specifiers containing UNC paths (`//...`, `\\\\...`) or device paths are rejected before any filesystem call (`existsSync`, etc.).
 - [ ] All resolved paths in `externalTypes.ts` are validated against workspace confinement.

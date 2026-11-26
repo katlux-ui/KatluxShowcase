@@ -2,11 +2,12 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `post-opensource`
+- **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `@katlux/providers`
 - **Type**: `Refactor`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:13:35.315Z
+- **Updated**: 2026-11-26
 
 ---
 
@@ -28,7 +29,13 @@ Reframed replacement for draft TASK-150. Exact totals across all pages are mathe
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Notes
+
+Elevated from `post-opensource` to `v0.5.0-opensource` (Wave 4 — SSE Query Capability Matrix; required by `TASK-217` Phase 2).
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] Cap sequential candidate-verification refill requests per page fetch in CFlatServerDataProvider to a bounded maximum
 - [ ] Expose or clearly document approximate/upper-bound total semantics when server-side encrypted candidate verification is active

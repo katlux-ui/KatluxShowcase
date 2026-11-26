@@ -7,6 +7,7 @@
 - **Type**: `Security`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:13:35.219Z
+- **Updated**: 2026-11-26
 
 ---
 
@@ -28,8 +29,15 @@ Split from draft TASK-155 item 5 (Security #1 + Performance win).
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Notes
+
+Wave 4 (SSE Query Capability Matrix) — Searchable tokens (`_bidx`, `_trigrams`, `_bucket`) must be strictly opt-in per field.
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] Only generate blind-index or trigram tokens for fields explicitly opted into indexing rather than every encrypted field when hmacKey is configured
 - [ ] Unindexed encrypted fields remain pure randomized AEAD ciphertext with zero companion search tokens
 - [ ] Add unit tests verifying selective field indexing when hmacKey is present
+- [ ] Remove the automatic loop over encryption.fields in outboundFilter.ts:119-130 when hmacKey is provided so both Priority-1 metadata leakage and Priority-4 redundant HMAC/trigram CPU and memory overhead are eliminated.

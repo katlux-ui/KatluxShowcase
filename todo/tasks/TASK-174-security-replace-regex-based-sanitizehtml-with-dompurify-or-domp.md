@@ -1,4 +1,4 @@
-# [TASK-174] SECURITY: Replace regex-based sanitizeHtml with DOMPurify or DOMParser allowlist to prevent XSS
+# [TASK-174] SECURITY: Replace regex-based sanitizeHtml with SSR-safe strict SVG/HTML allowlist
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P0 (Critical)`
@@ -29,7 +29,15 @@ Affected files: `packages/katlux-toolkit/src/runtime/utils/sanitize.ts`, `preset
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Wave 3 (Toolkit XSS Hardening) — Architectural constraint (Priorities 1, 2 & 4): Do NOT use browser-only `DOMParser` (absent in Node/Cloudflare Workers SSR) or `jsdom`/`isomorphic-dompurify` (bloats server bundle and breaks Edge CPU/memory limits). Reconstruct sanitized output strictly from an allowlist of safe SVG/HTML tags and presentation/geometry attributes.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Replace the regex-based sanitizeHtml implementation with DOMPurify or a DOMParser-based strict allowlist.
 - [ ] Add unit tests covering attribute-without-space (onload=...), nested tag reconstruction (<scr<script>...), and other common XSS payloads.
+- [ ] Implement an SSR-safe, zero-DOM strict allowlist SVG/HTML tokenizer/reconstructor that runs identically in Browser, Node SSR, and Cloudflare Workers without browser-only DOMParser or heavy jsdom server dependencies.
+- [ ] Verify dangerous SVG/HTML vectors (<svg viewBox="0 0 1 1"onload=...>, <scr<script>ipt>, <foreignObject>, external/javascript: <use href>, and entity-encoded attributes) are neutralized during both SSR rendering and client hydration.

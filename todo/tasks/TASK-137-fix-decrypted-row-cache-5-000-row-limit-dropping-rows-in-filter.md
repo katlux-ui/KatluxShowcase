@@ -40,8 +40,15 @@ Security Priority #1 constraint: Fix by decrypting cache-miss rows on the fly du
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Notes
+
+Wave 4 (Encrypted Client Providers) — Bounded LRU memory optimization (`CLruMap(5000)`) must never act as a lossy synchronous filter truth source. Uncached rows must be decrypted asynchronously in chunks (or require explicit indexed mode) with zero silent row drops.
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] Decrypt rows on the fly when not present in the cache, or make the cache limit configurable when decryptedCache is enabled.
 - [ ] Ensure filtering and sorting over >5,000 rows in flat and tree encrypted client providers return accurate, complete results.
 - [ ] Add unit tests with >5,000 rows verifying filter accuracy, sort order, and page navigation stability.
+- [ ] Architectural invariant (Priority 1 & 2 over Priority 4): Making maxDecryptedCacheSize configurable is NOT an acceptable standalone fix—bounded caches must never silently drop rows or corrupt sort order when dataset size exceeds cache capacity.

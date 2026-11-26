@@ -37,9 +37,17 @@ Affected Files:
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Wave 1 (Unified Crypto Core) — Priority 1 (Security), Priority 2 (Good Architecture), and Priority 3 (Lower AI tokens via uniform factory API & strict TypeScript signatures).
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Whitelist accepted key types (string, Uint8Array/bytes, CryptoKey, function) and throw an explicit error for unsupported types (plain objects, JWK objects, Date, numbers, etc.).
 - [ ] Update encryption-symmetric.md and mcp-helper/src/data/providers.manifest.json to use the correct constructor signature.
 - [ ] Handle hybrid algorithm names (e.g., RSA-OAEP+AES-GCM, ECDH+AES-GCM) before the "GCM" substring match in encryptionFactory.ts.
 - [ ] Add unit tests verifying invalid key types throw and hybrid algorithms route correctly.
+- [ ] Remove "| any" from AEncryptionProvider and subclass key constructor parameter types so invalid key objects fail at compile time, and centralize runtime key-material validation in one shared helper.
+- [ ] Standardize docs and MCP recipes on createEncryptionProvider(options) as the canonical uniform entry point (reducing downstream AI prompt tokens) and throw an actionable error when an options object is passed as the key parameter.

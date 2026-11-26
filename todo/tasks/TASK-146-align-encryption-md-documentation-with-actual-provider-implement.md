@@ -1,7 +1,7 @@
 # [TASK-146] Align encryption-*.md documentation with actual provider implementation
 
 - **Status**: `[ ] TODO`
-- **Priority**: `P2 (Medium)`
+- **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: docs
 - **Assignee**: Unassigned
@@ -34,7 +34,13 @@ Includes TASK-155 item 7 doc security warning fix.
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Notes
+
+Wave 4 (Priority 3 — Downstream AI Token Reduction & Docs Sync): Alongside aligning iteration counts (600,000 / 1,000,000 ceiling), constructor examples, v2 stream framing, and removing unsafe SSN/phone blind-index claims, deprecate/consolidate duplicate option aliases (`kid`/`keyId`, `version`/`tokenVersion`, `rangeBuckets`/`shadowBuckets`, `keys`/`keyring`, `publicKey`/`recipientPublicKey`) and promote `createEncryptionProvider(options)` so downstream AI agents see one canonical API surface.
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] Update default iterations (600,000) and cap (1,000,000, error above) across all encryption-*.md files.
 - [ ] Fix constructor option examples (baseAad, aadFields, recordId).

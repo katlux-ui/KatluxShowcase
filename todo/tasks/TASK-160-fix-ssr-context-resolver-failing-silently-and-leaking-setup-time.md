@@ -3,6 +3,7 @@
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
+- **Related Tasks**: TASK-159
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:50:50.288Z
 - **Updated**: 2026-11-26
@@ -24,7 +25,13 @@
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Wave 3 (SSR & Request Isolation) — Ensure module-level or setup-captured SSR contexts/cookies never persist across requests and isolate each resolver fallback step in its own `try/catch`.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Wrap each context resolver step in its own try/catch block so a Nuxt composable error does not skip AsyncLocalStorage resolution.
 - [ ] Stop reusing the setup-time captured request across subsequent requests.

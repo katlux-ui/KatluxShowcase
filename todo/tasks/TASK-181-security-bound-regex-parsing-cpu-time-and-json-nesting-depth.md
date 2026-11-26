@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `post-opensource`
+- **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `@katlux/mcp-core` (`gitignore.ts`, `testAnalyzer.ts`, `redact.ts`, `cache.ts`)
 - **Type**: `Security`
 - **Assignee**: Unassigned
@@ -31,7 +31,13 @@ Reference: `gitignore.ts:44-52`, `testAnalyzer.ts:587-624`, `redact.ts:114, 227`
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Elevated from `post-opensource` to `v0.5.0-opensource` (Wave 2 — MCP Hardening) because MCP startup indexing on untrusted repositories exposes developers directly to `.gitignore`/`redact.ts` ReDoS lockups and deeply nested JSON stack overflows.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] `.gitignore` pattern matching, `testAnalyzer` step-definition regexes, and `redact.ts` filters are safe from catastrophic backtracking / ReDoS on hostile or 230 KB single-line inputs.
 - [ ] CPU/time limits are enforced within file processing (not only between files).

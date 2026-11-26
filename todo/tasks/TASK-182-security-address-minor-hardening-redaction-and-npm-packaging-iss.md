@@ -1,10 +1,11 @@
 # [TASK-182] Security: Address minor hardening, redaction, and npm packaging issues
 
 - **Status**: `[ ] TODO`
-- **Priority**: `P2 (Medium)`
-- **Target Milestone**: `post-opensource`
+- **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `@katlux/mcp-core` & `@katlux/mcp-*`
 - **Type**: `Security`
+- **Related Tasks**: TASK-182-01, TASK-182-02
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:56:05.531Z
 - **Updated**: 2026-11-26
@@ -33,7 +34,13 @@ Several minor security, redaction, and packaging issues were identified in the e
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Split into single-concern `v0.5.0-opensource` subtasks per `rules.md`:\n- `TASK-182-01`: Block Windows NTFS ADS (`::$DATA`) and `$HOME` roots in `WorkspaceFS`, emit inline `<untrusted-workspace-content>` tags, and expand `redact.ts`\n- `TASK-182-02`: Deprecate legacy `@katlux/mcp` on npm and align `katlux-ai-init` version pinning across packages
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Windows NTFS Alternate Data Streams (`::$DATA`, e.g. `.npmrc::$DATA`) are blocked by the path blacklist.
 - [ ] Untrusted content markers are included inline in the text rather than only in an out-of-band field.

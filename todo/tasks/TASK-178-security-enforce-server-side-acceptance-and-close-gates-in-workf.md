@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `post-opensource`
+- **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `@katlux/mcp-workflow` (`packages/katlux-mcp-workflow/src/tools/workflowTask.ts`)
 - **Type**: `Security`
 - **Assignee**: Unassigned
@@ -32,7 +32,13 @@ Merged TASK-185 (parent task auto-close & archive script close gates) into this 
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Notes
+
+Elevated from `post-opensource` to `v0.5.0-opensource` (Wave 2 — MCP Workflow Integrity) so server-side close and acceptance criteria gates are enforced by default before public release.
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] `create` cannot produce a task with status `[x] CLOSED` or pre-checked acceptance criteria bypassing verification.
 - [ ] Close gates are enforced server-side by default rather than being self-declared or opt-in.

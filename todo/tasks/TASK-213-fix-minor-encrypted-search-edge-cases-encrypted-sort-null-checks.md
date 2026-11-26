@@ -1,12 +1,13 @@
 # [TASK-213] Fix minor encrypted search edge cases (encrypted sort, null checks, post-normalization length)
 
 - **Status**: `[ ] TODO`
-- **Priority**: `P3 (Low)`
-- **Target Milestone**: `post-opensource`
+- **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `@katlux/providers`
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:13:35.410Z
+- **Updated**: 2026-11-26
 
 ---
 
@@ -28,7 +29,13 @@ Trimmed replacement for draft TASK-155 items 2, 3, and 6. Mandatory GET->POST sw
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Notes
+
+Elevated from `post-opensource` to `v0.5.0-opensource` (Wave 4 — SSE Query Capability Matrix; required by `TASK-217` Phase 2) to enforce explicit server sort rejection on unindexed encrypted fields, deterministic null semantics, and post-normalization trigram length checks.
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] Reject or safely handle server-side sorting on unindexed encrypted fields instead of forwarding raw ciphertext sorts to the server
 - [ ] Fix == null and != null filter evaluation on encrypted fields

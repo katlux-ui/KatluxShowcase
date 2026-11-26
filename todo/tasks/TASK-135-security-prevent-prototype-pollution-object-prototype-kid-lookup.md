@@ -35,8 +35,16 @@ Affected Files:
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Wave 1 (Unified Crypto Core) — Audit also uncovered `RequestProvider.ts:37` (`enc.keys && enc.keys[kid]`). All keyring lookups must route through one canonical helper rather than per-file plain-object indexing.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Use Object.hasOwn or a Map for keyring kid lookups in CWebCryptoStreamCipher.ts, reencryptKeyring.ts, and AEncryptionProvider.ts.
 - [ ] Reject any envelope whose kid is not an own property of the keyring (e.g., kid: "toString").
 - [ ] Add unit tests covering prototype property kid injection across stream cipher, reencryptKeyring, and AES providers.
+- [ ] Fix the additional prototype-lookup site in RequestProvider.ts:37 (enc.keys && enc.keys[kid]) alongside AEncryptionProvider, CWebCryptoStreamCipher, reencryptKeyring, and asymmetric keyring helpers.
+- [ ] Centralize keyring kid lookup into one shared lookupKeyringEntry(keyring, kid) / Map-backed helper enforcing Object.hasOwn and rejecting prototype keys (__proto__, constructor, prototype, toString).

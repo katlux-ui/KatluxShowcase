@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `post-opensource`
+- **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/**`)
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
@@ -27,7 +27,13 @@ Range bucketing and candidate verification parse numeric values differently:
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Elevated from `post-opensource` to `v0.5.0-opensource` (Wave 4 — SSE Query Capability Matrix) to prevent silent row drops on formatted numeric strings across range bucketing and candidate verification.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] `rangeBucketing.ts` and `utils/filterLogic.ts` use a unified/consistent numeric parsing strategy.
 - [ ] Formatted numbers such as `'$100,000'`, `'1.234,56'`, and `'1e5'` are parsed identically during bucketing and candidate verification so matching rows are never dropped.

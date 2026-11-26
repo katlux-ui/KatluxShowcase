@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P3 (Low)`
-- **Target Milestone**: `post-opensource`
+- **Target Milestone**: `v0.5.0-opensource`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:50:57.449Z
 - **Updated**: 2026-11-26
@@ -30,7 +30,13 @@ Collection of minor issues identified in the evaluation:
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Aligned milestone to `v0.5.0-opensource` (matching `TASK-217` Phase 2). Note: Item 7 (`decryptOnSSR` guard when indexing pre-encrypted rows on the server) is a Priority-1 SSR confidentiality requirement and must be verified with dual-case SSR tests.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Fix range resolution page-1 shortcut returning rows 21-30 on page 3, and bound _rangeCache so it does not grow indefinitely.
 - [ ] Handle sparse buffer gaps safely so charts do not throw errors.

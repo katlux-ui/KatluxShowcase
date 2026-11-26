@@ -26,8 +26,15 @@ Sender signature verification is advisory-only by default, and key pinning ident
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Wave 1 (Unified Crypto Core) — Enforces safe-by-default verification and explicit pinEntityId identity binding.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Treat sender signature as mandatory whenever a verification key is configured (do not allow unsigned/stripped envelopes by default).
 - [ ] Include AAD, recipient, and freshness in the signed payload.
 - [ ] Require pinEntityId for key pinning rather than defaulting to kid || 'default', and avoid silently disabling pinning when a store is expected.
+- [ ] Fail closed by default: configuring senderVerifyPublicKey automatically enforces signature verification without requiring requireSenderSignature: true, and supplying key-pinning options without a backing store throws an explicit configuration error.

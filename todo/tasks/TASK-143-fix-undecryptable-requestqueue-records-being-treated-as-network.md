@@ -2,8 +2,10 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `post-opensource`
+- **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: providers
+- **Type**: `Security`
+- **Related Tasks**: TASK-142
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:45:37.916Z
 - **Updated**: 2026-11-26
@@ -24,7 +26,13 @@ After a page reload—if the encryption provider is not yet registered, if `base
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Elevated from `post-opensource` to `v0.5.0-opensource` (Wave 3) — Legacy queue records containing plaintext keys must be purged on startup before open-source release, and undecryptable entries must dead-letter deterministically instead of bricking RequestQueue.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Distinguish decryption/serialization failures from transient network errors so undecryptable records do not block the queue indefinitely (e.g., move to dead-letter or handle deterministically).
 - [ ] Clean up legacy-format records containing keys on startup.

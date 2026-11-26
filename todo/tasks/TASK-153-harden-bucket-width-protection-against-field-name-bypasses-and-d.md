@@ -27,9 +27,16 @@ Bucket width protection in `rangeBucketing.ts:27-38, 94-98, 121-143, 239-255` ca
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Wave 4 (SSE Query Capability Matrix) — Security invariants must be schema/configuration-driven and language-independent, never dependent on English column-name keywords.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Minimum bucket width enforcement no longer relies solely on English field-name keyword heuristics (which allowed `base_salary`, `maas`, `tckn`, etc. to bypass protection).
 - [ ] Day-precision date bucketing (e.g., `birthday`) is not allowed to act as an exact-value bucket or bypass minimum width/k-anonymity protections.
 - [ ] Unit tests verify that sensitive numeric/identifier/date fields cannot bypass bucket width protections regardless of field naming or locale.
 - [ ] `npm run ai:check` and `npm run ai:test` pass.
+- [ ] Enforce universal safe default minimum bucket widths and coarse date granularities across ALL range-bucketed fields (rejecting day-precision exact buckets unless explicitly opted in on that field) rather than relying on English field-name lists.

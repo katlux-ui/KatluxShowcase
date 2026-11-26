@@ -1,12 +1,13 @@
 # [TASK-216] Fix ai-test --changed 0-test pass, archive DEBT-048, and scan dist/ for hardcoded passwords
 
 - **Status**: `[ ] TODO`
-- **Priority**: `P3 (Low)`
-- **Target Milestone**: `post-opensource`
+- **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `scripts/`, `todo/`
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:13:35.756Z
+- **Updated**: 2026-11-26
 
 ---
 
@@ -30,7 +31,13 @@ Trimmed replacement for draft TASK-192. Rejected loosening .agents/rules/rules.m
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Notes
+
+Elevated from `post-opensource` to `v0.5.0-opensource` because scanning built `dist/` artifacts for hardcoded secrets and preventing `ai-test --changed` 0-test false positives are essential pre-release gates.
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] scripts/ai-test.mjs --changed warns clearly or exits non-zero instead of silently succeeding when 0 tests ran
 - [ ] Archive closed DEBT-048 and ensure todo/INDEX.md active debt reporting stays accurate

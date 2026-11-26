@@ -4,6 +4,7 @@
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: providers
+- **Related Tasks**: TASK-210
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:45:36.529Z
 - **Updated**: 2026-11-26
@@ -29,9 +30,16 @@ When decrypting a saltless envelope containing `{ kdf: 'PBKDF2', iter: 1 }`:
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Wave 1 (Unified Crypto Core) — Coordinate directly with TASK-210 so KDF validation and write-vs-read key cache isolation are implemented once in a shared module.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Reject saltless PBKDF2/HKDF envelopes.
 - [ ] Never populate the encryption key cache from the decryption path.
 - [ ] Enforce the minimum iteration count when reading/decrypting envelopes.
 - [ ] Ensure salt budget cannot be bypassed via saltless envelopes.
+- [ ] Isolate outbound encryption key caches strictly from inbound decryption salt/key caches and share one unified KDF floor/ceiling/salt validator with TASK-210 across all providers, stream cipher, and reencryptKeyring.

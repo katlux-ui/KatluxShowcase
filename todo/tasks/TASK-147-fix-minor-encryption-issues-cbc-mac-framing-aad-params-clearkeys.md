@@ -1,9 +1,11 @@
 # [TASK-147] Fix minor encryption issues (CBC MAC framing, AAD params, clearKeys, strict lookup, stream key heuristic, etc.)
 
 - **Status**: `[ ] TODO`
-- **Priority**: `P3 (Low)`
-- **Target Milestone**: `post-opensource`
+- **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: providers
+- **Type**: `Security`
+- **Related Tasks**: TASK-147-01, TASK-147-02, TASK-147-03
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:45:40.850Z
 - **Updated**: 2026-11-26
@@ -30,6 +32,12 @@ Encryption providers, stream cipher, AAD helpers, key manager, and `localStorage
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Split into single-concern `v0.5.0-opensource` subtasks per `rules.md` and Priority-1 Security triage:\n- `TASK-147-01`: AES-CBC HMAC framing ambiguity & stream cipher 43-44 char raw-key heuristic\n- `TASK-147-02`: `clearKeys()`/`dispose()` index & signing key zeroization, cache decrypt error eviction, and single `strict` key lookup\n- `TASK-147-03`: Separate outer transport `bindRequestContextAad` from persisted field envelopes (`POST`->`GET` bug), preserve AAD query params, and harden `CLocalStorageKeyPinningStore`
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Fix all 8 minor issues listed in the problem description with appropriate unit tests for each.

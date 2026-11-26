@@ -3,6 +3,7 @@
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
+- **Related Tasks**: TASK-160
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:50:49.606Z
 - **Updated**: 2026-11-26
@@ -22,7 +23,13 @@ In SSR, every encrypted API provider remains in memory along with its key settin
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Wave 3 (SSR & Request Isolation) — Eliminate process-static cross-user encryptor fallback in `RequestProvider._activeProvidersWithEncryption`; coordinate with `TASK-160` for strict zero-singleton SSR request isolation.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Remove or replace strong static references in RequestProvider._activeProvidersWithEncryption (e.g., WeakRef / FinalizationRegistry, explicit dispose()/destroy(), or request-scoped registry).
 - [ ] Eliminate the fallback to "any user's newest provider" when no encryptor is found.

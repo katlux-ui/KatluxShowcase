@@ -5,8 +5,10 @@
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `@katlux/providers`
 - **Type**: `Security`
+- **Related Tasks**: TASK-141
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:13:35.121Z
+- **Updated**: 2026-11-26
 
 ---
 
@@ -30,8 +32,15 @@ Replaces draft TASK-145. Dropped pre-opensource 310k->600k legacy fallback (Secu
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Notes
+
+Wave 1 (Unified Crypto Core) — Coordinate with `TASK-141` to unify KDF iteration validation and Edge runtime (`workerd` 100k PBKDF2 ceiling) compatibility.
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] Respect constructor kdfIterations in WebCrypto GCM and Node encryption providers even when kdf is omitted
 - [ ] Reject below-minimum kdfIterations (e.g. kdfIterations: 1) on write across encryption providers and CWebCryptoStreamCipher instead of silently clamping
 - [ ] Add dual-case unit tests covering explicit valid kdfIterations (e.g. 100_000) and rejected low values
+- [ ] Share the unified KDF floor/ceiling validator with TASK-141 (fixing CWebCryptoEncryptionProvider.ts:104 where omitted options.kdf skipped _kdfOptions) so Edge/Workers kdfIterations (e.g. 100_000) work reliably without clamping weak values.
