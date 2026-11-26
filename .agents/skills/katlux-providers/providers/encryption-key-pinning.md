@@ -90,11 +90,14 @@ const signedAttestation = await CKeyManager.signKeyResetAttestation(
 
 ### Standalone Attestation Verification: `CKeyManager.verifyAttestation`
 ```ts
-const { authorityKey, attestation } = await CKeyManager.verifyAttestation(signedAttestation, {
-  trustedAuthorities: [authorityPublicKey],
-  clockSkewMs: 60000,
-  maxExpirationWindowMs: 7 * 86400000
-})
+const attestation = await CKeyManager.verifyAttestation(
+  signedAttestation,
+  [authorityPublicKey],
+  {
+    clockSkewMs: 60000,
+    maxExpirationWindowMs: 7 * 86400000
+  }
+)
 ```
 
 ---

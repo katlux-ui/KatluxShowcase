@@ -62,9 +62,9 @@ export interface IProviderEncryptionOptions {
   keys?: Record<string, TKeyProvider | IKeyPair> // Built-in Keyring dictionary mapping kid to keys
   activeKid?: string          // Active key identifier from keys to use for outbound encryption
   kid?: string                // Key identifier / version (e.g. 'v1', 'tenant-a-key-2026')
-  aad?: string | Uint8Array | ArrayBuffer | ((record: Record<string, unknown>, field: string) => string | Uint8Array | ArrayBuffer) // AEAD Additional Data or dynamic callback
-  aadFields?: string[]        // Sibling record fields to deterministically bind into AAD (e.g. ['contact_id', 'version'])
-  baseAad?: string            // Optional base prefix for AAD context binding
+  aad?: string | Uint8Array | ArrayBuffer | ((record: Record<string, unknown>, field: string) => string | Uint8Array | ArrayBuffer) // Per-operation AEAD Additional Data or dynamic callback (not a cipher constructor option)
+  aadFields?: string[]        // Per-operation sibling record fields to deterministically bind into AAD (e.g. ['contact_id', 'version']; not a cipher constructor option)
+  baseAad?: string            // Per-operation optional base prefix for AAD context binding (not a cipher constructor option)
   bindRequestContextAad?: boolean // default: false. Opt-in request context binding (req:${method}:${normalizedUrl}) into outer transport AEAD AAD
   decryptOnSSR?: boolean      // default: false. Prevents SSR decryption unless explicitly enabled with server secrets
   fields?: string[]           // Field-level encryption: only encrypt listed fields
@@ -75,7 +75,7 @@ export interface IProviderEncryptionOptions {
   searchIndex?: boolean       // Enables HMAC-SHA256 blind index and trigram search index on encrypted fields
   decryptedCache?: boolean    // default: false. Enables in-memory decrypted row cache for local filtering without blind index
   preEncrypted?: boolean      // Set to true if API endpoints return pre-encrypted ciphertext envelopes; enables in-memory index decryption
-  hmacKey?: TKeyProvider      // Optional dedicated HMAC key for search indexing (defaults to encryption key)
+  hmacKey?: TKeyProvider      // Dedicated HMAC key required when searchIndex is enabled (ERR_BIDX_MISSING_HMAC_KEY if omitted; ERR_BIDX_KEY_REUSE_FORBIDDEN if identical to encryption key)
   rangeBuckets?: Record<string, TRangeBucketConfig> // Deterministic shadow-bucket range index config
   allowSensitiveBucket?: boolean // Explicit opt-in required for rangeBuckets on high-sensitivity PII fields
   algorithm?: TProviderEncryptionAlgorithm // strict type-safe algorithm (EEncryptionAlgorithm enum or canonical string literal; default: EEncryptionAlgorithm.AES_GCM)
@@ -107,6 +107,9 @@ export interface IProviderEncryptionOptions {
   signatureNow?: number       // Optional reference epoch timestamp (ms) for signature freshness checks
 }
 ```
+
+> [!NOTE]
+> **Cipher Constructors vs. `DataProvider` / Per-Call Options**: `IProviderEncryptionOptions` is used by `DataProvider` and `RequestProvider`, which forward operation options (`baseAad`, `aadFields`, `aad`, `fields`, `strict`, `bindRequestContextAad`, `onDecryptError`) per call via `IEncryptionContext`. Cipher constructors (`new CWebCryptoEncryptionProvider()`, `new CNodeCryptoEncryptionProvider()`, etc.) and `EncryptionProviderFactory.create()` only consume `IBaseEncryptionProviderOptions` (`key`/`keys`, `kid`, `activeKid`, `hmacKey`, `kdf`, `kdfIterations`, `maxAllowedIterations`, etc.) — pass `baseAad`, `aadFields`, and `aad` per call to `encrypt()` / `decrypt()`, or `recordId` / `fieldName` / `baseAad` / `aadFields` to `encryptField()` / `decryptField()`.
 
 > [!WARNING]
 > **Cloud & Edge Runtime PBKDF2 Limit (`kdfIterations`)**: While `600,000` is the default for browser E2EE, some cloud/edge runtimes enforce a hard `100,000`-iteration ceiling on WebCrypto `crypto.subtle` PBKDF2 and throw `NotSupportedError` when deriving keys on the server with `600,000` iterations. When deriving cipher or `CSearchIndex` blind-index keys on such cloud/edge runtimes, explicitly set `kdfIterations: 100_000` (respected even when `kdf` is omitted) or use `kdf: 'hkdf'` / pre-imported `CryptoKey` instances for high-entropy server secrets.
@@ -180,8 +183,8 @@ In enterprise cryptography, Searchable Symmetric Encryption (SSE) always introdu
   - **Sensitive-Field Block & Per-Class Floors**: Fields in `SENSITIVE_RANGE_BUCKET_FIELDS` (`salary`, `age`, `birthDate`, `dob`, `creditScore`, `income`, `ssn`, etc.) throw `ERR_RANGE_BUCKET_SENSITIVE_FIELD` by default unless `allowSensitiveBucket: true` is passed. `RANGE_BUCKET_POLICY` enforces per-class minimum floors (`10,000` for financial fields, `1,000,000` for `ssn`, `100` for `creditScore`, `10` for `age`, `'year'`/`'quarter'` for sensitive dates, and `DEFAULT_MIN_BUCKET_STEP = 100` otherwise), throwing `ERR_BUCKET_STEP_TOO_NARROW` when violated.
   - **Sound-or-Throw Open-Ended Ranges**: Open-ended stepped/date queries without `knownBuckets` require explicit domain bounds (`min`/`max`, `minDate`/`maxDate`) or throw `ERR_BUCKET_RANGE_UNBOUNDED` instead of silently truncating.
 - **Entropy Separation & Scope Recommendations**:
-  - **Safe & Recommended**: High-entropy, unique or semi-unique identifiers with dedicated, domain-isolated HMAC keys (`email`, `ssn`, `tax_id`, `phone_number`, `uuid`, `account_number`).
-  - **Actively Discouraged / Unsafe**: Low-entropy enum fields, statuses, boolean flags, small categorical datasets, or common dictionary words.
+  - **Safe & Recommended**: High-entropy, unguessable or high-cardinality unique identifiers with dedicated, domain-isolated HMAC keys (`email`, random `uuid`, cryptographic API/account tokens).
+  - **Actively Discouraged / Unsafe**: Low-entropy enum fields, statuses, boolean flags, small categorical datasets, common dictionary words, and **structured/bounded identifiers** such as **national ID numbers (including SSNs) and phone numbers**, whose predictable formatting (area codes, birth-date/region/checksum digits) makes deterministic blind-index tokens vulnerable to offline enumeration/dictionary attacks if an index key or oracle is exposed.
 
 ---
 
@@ -190,8 +193,8 @@ In enterprise cryptography, Searchable Symmetric Encryption (SSE) always introdu
 | Storage / Query Strategy | Suitable Fields / Data Types | Required Entropy | Supported Query Capabilities | Information Leakage & Cryptographic Tradeoffs | Recommended Best Practice |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Plaintext / Unencrypted** | Public IDs, system timestamps, foreign keys, non-sensitive categories (e.g. `id`, `created_at`, `status`, `role`) | Public / Any | Full SQL & AST query expressions (`=`, `!=`, `<`, `>`, `LIKE`, `IN`, Sorting, Grouping) | Zero confidentiality. Visible to storage admins, database dumps, and query logs. | **Use for operational metadata & relations**. Do not encrypt fields required for high-throughput relational joins or non-sensitive filters. |
-| **Standard AES-256-GCM Envelope Encryption** | Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, rich text payloads (e.g. `medical_notes`, `api_secret`, `cvv`) | High or Low | None (direct ciphertext storage only; decrypted in client memory or authorized application layer) | Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis. | **Gold standard for confidential data**. Use whenever fields do not require server-side filtering, searching, or indexing. |
-| **Blind Index Equality Token (HMAC-SHA256)** | High-entropy unique / semi-unique identifiers: `email`, `ssn`, `tax_id`, `phone_number`, `national_id`, `uuid` | **High Entropy Only** | Exact match (`==`, `!=`, `IN`, `NOT IN`) via B-Tree index on `*_bidx` column | Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable. | **Use strictly for exact lookups of high-entropy identifiers**. Always use a dedicated HMAC key separated from the DEK. Never apply to low-cardinality fields. |
+| **Standard AES-256-GCM Envelope Encryption** | Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, national IDs / SSNs, phone numbers, rich text payloads | High or Low | None (direct ciphertext storage only; decrypted in client memory or authorized application layer) | Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis and enumeration. | **Gold standard for confidential data**. Use whenever fields do not require server-side filtering, searching, or indexing. |
+| **Blind Index Equality Token (HMAC-SHA256)** | High-entropy, unguessable identifiers: `email`, random `uuid`, `external_token_id` | **High Entropy Only** | Exact match (`==`, `!=`, `IN`, `NOT IN`) via B-Tree index on `*_bidx` column | Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable. | **Use strictly for exact lookups of high-entropy identifiers**. Always use a dedicated HMAC key separated from the DEK. Never apply to low-cardinality fields or structured/bounded IDs (national IDs, phone numbers). |
 | **Trigram Substring Search** | Long, high-entropy textual strings requiring substring/contains queries: `full_name`, `address_line`, `company_name` | **High to Medium Entropy** | Substring / Contains search via GIN inverted index (`@>` array containment) on `*_trigrams` | Leaks approximate string length and character co-occurrence frequencies. | **Use with caution on high-entropy text**. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets. |
 | **Deterministic Shadow-Bucket Range Index (`RFC-001` / `TASK-031` / `DEBT-042` / `BUG-093`)** | Coarse dates (`created_at` by year/quarter), non-PII quantities, or compliance-approved broad bands | Low to Medium | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket tokens | **Not zero-leakage.** Reveals value frequency distributions, bucket order relations, and distribution profiles across buckets. | **Prohibited by default on high-sensitivity PII** (`ERR_RANGE_BUCKET_SENSITIVE_FIELD` on `salary`, `age`, `birthDate`, `dob`, `creditScore`, `ssn`). Leave sensitive PII unindexed (`AES-256-GCM`) or require `allowSensitiveBucket: true` + per-class floors; supply `knownBuckets` or domain bounds (`ERR_BUCKET_RANGE_UNBOUNDED`). |
 

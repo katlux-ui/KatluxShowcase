@@ -33,13 +33,14 @@ To prevent database-wide key exposure in multi-user SaaS architectures:
 ```ts
 import { CKeyManager } from '@katlux/providers'
 
-// 1. Admin generates tenant account key (extractable: false for security):
-const adek = await CKeyManager.generateAccountDataKey({ extractable: false })
+// 1. Admin generates tenant account key (extractable: true when wrapping for users via wrapAccountKeyForUser;
+//    use CKeyManager.generateAccountDataKey(256, false) for local non-extractable keys):
+const adek = await CKeyManager.generateAccountDataKey(256, true)
 
 // 2. Admin wraps ADEK for employee using employee's RSA public key:
 const wrappedForAlice = await CKeyManager.wrapAccountKeyForUser(adek, alicePublicKey)
 
-// 3. Alice unwraps ADEK in her session:
+// 3. Alice unwraps ADEK in her session (non-extractable CryptoKey by default):
 const aliceAdek = await CKeyManager.unwrapAccountKeyForUser(wrappedForAlice, alicePrivateKey)
 ```
 
@@ -72,11 +73,12 @@ const canonical = canonicalizeJson({ b: 2, a: 1 })
 Protects against key-substitution attacks by embedding the granter's key fingerprint:
 ```ts
 const grant = {
-  version: 1,
-  tenantId: 'tenant-42',
-  granteeId: 'user-bob',
-  scope: 'read:records',
-  issuedAt: Date.now(),
+  grantId: 'grant-001',
+  accountId: 'tenant-42',
+  granteeUserId: 'user-bob',
+  granterUserId: 'user-admin',
+  wrappedKey: wrappedForBob,
+  permissions: ['read:records'],
   expiresAt: Date.now() + 3600000
 }
 
@@ -111,7 +113,7 @@ const dataKey = derived.encryptionKey
 ```
 
 > [!WARNING]
-> **Cloud / Edge PBKDF2 Ceiling (`100,000` on some cloud systems)**: `deriveKey` and `deriveAuthAndEncryptionKeys` default to `600,000` PBKDF2 iterations (and enforce `[1,000, maxAllowedIterations (1,000,000)]` without silent clamping, throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` / `ERR_EXCESSIVE_KDF_ITERATIONS`); `deriveBlindIndexHmacKey` defaults to `310,000`. On some cloud/serverless runtimes, WebCrypto `crypto.subtle` caps PBKDF2 at `100,000` iterations and throws `NotSupportedError` above `100,000`. Pass `{ iterations: 100_000 }` / `{ kdfIterations: 100_000 }` when deriving keys on those server environments.
+> **Cloud / Edge PBKDF2 Ceiling (`100,000` on some cloud systems)**: `deriveKey`, `deriveAuthAndEncryptionKeys`, and `deriveBlindIndexHmacKey` all default to `600,000` PBKDF2 iterations and enforce `[1,000, maxAllowedIterations (1,000,000)]` without silent clamping (throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` below `1,000` or `ERR_EXCESSIVE_KDF_ITERATIONS` above `maxAllowedIterations`). On some cloud/serverless runtimes, WebCrypto `crypto.subtle` caps PBKDF2 at `100,000` iterations and throws `NotSupportedError` above `100,000`. Pass `{ iterations: 100_000 }` / `{ kdfIterations: 100_000 }` when deriving keys on those server environments.
 
 ---
 
@@ -211,7 +213,7 @@ const summary = await reencryptDataset({
 - **Resilient Error Strategies (`onRowError` / `abortOnError`)**: `reencryptDataset` defaults `onRowError` to `'record'` so corrupted rows are logged and collected into `failedRows` / `failedRowIds` without halting batch processing (pass `abortOnError: true` or `onRowError: 'abort'` for fail-fast semantics; `reencryptBatch` defaults to `'abort'` unless `onRowError` or `abortOnError: false` is set).
 - **Native Provider AAD Protocol Alignment**: Automatically reconstructs Katlux provider field envelopes (`aad:<base>|record:<id>|ctx:<fields>|field:<name>`) using `getRowId` or standard primary key fallbacks (`id`, `_id`, `uuid`, `key`) with lexicographically sorted `aadFields`, allowing migration without manual `buildAad` callback glue. Automatically retries with `aad: undefined` for legacy unbound envelopes.
 - **Blind Index & Trigram Synchronization**: Simultaneously generates fresh blind index tokens (`computeWriteBlindIndex`) and trigram substring search token arrays (`trigramFields?: string[]`, `<field>_trigrams`) from the active HMAC key in `blindIndexKeyring`.
-- **Standard PBKDF2 / HKDF Derivation for Passphrases**: When string passphrases are provided in the keyring, keys are derived using PBKDF2 (310,000 iterations with cryptographic salt) matching provider standards, and newly re-encrypted envelopes retain valid KDF metadata (`kdf: 'pbkdf2'`, `iter: 310000`, `salt`). Legacy unsalted envelopes (`kdf: 'none'`) are smoothly decrypted and upgraded.
-- **KDF DoS & Iteration Guards**: Enforces `maxAllowedIterations` (default 350,000 ceiling) to prevent iteration amplification attacks from modified envelopes.
+- **Standard PBKDF2 / HKDF Derivation for Passphrases**: When string passphrases are provided in the keyring, keys are derived using PBKDF2 (`600,000` iterations by default with cryptographic salt) matching provider standards, and newly re-encrypted envelopes retain valid KDF metadata (`kdf: 'pbkdf2'`, `iter: 600000`, `salt`). Legacy unsalted envelopes (`kdf: 'none'`) are smoothly decrypted (in non-strict mode or with `allowInsecureKdf: true`) and upgraded.
+- **KDF DoS & Iteration Guards**: Enforces `maxAllowedIterations` (default `1,000,000` ceiling, throwing `ERR_EXCESSIVE_KDF_ITERATIONS` above it) and `MIN_PBKDF2_ITERATIONS` (`1,000` floor, throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` below it) to prevent iteration amplification and downgrade attacks from modified envelopes.
 - **Flexible Salt Strategies**: Automatically shares salt across batches for high-throughput caching efficiency, or generates unique cryptographic salts per record when `perRowSalt: true` is configured.
 

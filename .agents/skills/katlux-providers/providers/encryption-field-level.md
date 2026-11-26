@@ -13,7 +13,7 @@ Katlux supports selective **field-level encryption** across data rows, allowing 
 
 ## 2. Scalar Field Encryption (`encryptField` / `decryptField`)
 
-Encrypt single fields with contextual AAD binding without allocating dummy wrapper objects:
+Encrypt single fields with contextual AAD binding without allocating dummy wrapper objects (`recordId`, `fieldName`, `baseAad`, and `aadFields` are per-call `IFieldEncryptionContext` options, not cipher constructor options):
 
 ```ts
 import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
@@ -54,6 +54,7 @@ const customerProvider = new CFlatClientDataProvider({
     enabled: true,
     // In production, retrieve credentials dynamically from environment variables, KMS, or runtime config:
     key: () => useRuntimeConfig().public.dataEncryptionKey, // or process.env.DATA_KEY
+    hmacKey: () => useRuntimeConfig().public.blindIndexHmacKey, // required for searchIndex; must differ from key
     kid: 'tenant-key-v1',
     fields: ['ssn', 'salary', 'creditCard'],
     searchIndex: true // Enables search/filter on encrypted fields via CSearchIndex
@@ -88,11 +89,11 @@ Enables fast exact match (`==`, `!=`) and substring search (`in`) over encrypted
 
 ### Ingestion Pipeline
 1. **Normalization**: Normalize plaintext (`NFKC` + lowercase).
-2. **Blind Index Token**: Generate exact blind index token via `CKeyManager.computeBlindIndex(plain, hmacKey)` (deriving string `hmacKey` material via `CKeyManager.deriveBlindIndexHmacKey(keyMaterial, { kdfIterations })`, defaulting to `310,000` PBKDF2 iterations).
+2. **Blind Index Token**: Generate exact blind index token via `CKeyManager.computeBlindIndex(plain, hmacKey)` (deriving string `hmacKey` material via `CKeyManager.deriveBlindIndexHmacKey(keyMaterial, { kdfIterations })`, defaulting to `600,000` PBKDF2 iterations and capped at `maxAllowedIterations = 1,000,000`, throwing `ERR_EXCESSIVE_KDF_ITERATIONS` above it).
 3. **Trigram Slices**: Extract 3-character slices via `extractTrigrams(plain)` and hash each trigram with `searchIndex.computeTrigramTokens(plain)`.
 
 > [!WARNING]
-> **Cloud / Edge Runtime PBKDF2 Cap (`kdfIterations: 100_000`)**: `CKeyManager.deriveBlindIndexHmacKey`, `CSearchIndex`, and `IProviderEncryptionOptions` default to `310,000` PBKDF2 iterations for browser E2EE. When deriving blind-index HMAC keys from string passphrases in serverless/edge environments (e.g., **Cloudflare Workers** `workerd`, which caps WebCrypto PBKDF2 at `100,000` iterations and throws `NotSupportedError` above that), explicitly configure `kdfIterations: 100_000` on `CSearchIndex`, `CKeyManager.deriveBlindIndexHmacKey`, or `IProviderEncryptionOptions` (or pass a pre-imported `CryptoKey` / `Uint8Array`). Ensure client and server share the same `kdfIterations` value if tokens are compared across boundaries.
+> **Cloud / Edge Runtime PBKDF2 Cap (`kdfIterations: 100_000`)**: `CKeyManager.deriveBlindIndexHmacKey`, `CSearchIndex`, and `IProviderEncryptionOptions` default to `600,000` PBKDF2 iterations for browser E2EE (enforcing `[1,000, maxAllowedIterations (1,000,000)]` and throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` / `ERR_EXCESSIVE_KDF_ITERATIONS` outside that range). When deriving blind-index HMAC keys from string passphrases in serverless/edge environments (e.g., **Cloudflare Workers** `workerd`, which caps WebCrypto PBKDF2 at `100,000` iterations and throws `NotSupportedError` above that), explicitly configure `kdfIterations: 100_000` on `CSearchIndex`, `CKeyManager.deriveBlindIndexHmacKey`, or `IProviderEncryptionOptions` (or pass a pre-imported `CryptoKey` / `Uint8Array`). Ensure client and server share the same `kdfIterations` value if tokens are compared across boundaries.
 
 ### Client Filtering & Sorting on Encrypted Envelopes (`decryptedCache` & Sort Guards)
 In client-side data providers (`CFlatClientDataProvider` and `CTreeClientDataProvider`), data records in `allData` remain encrypted at rest as ciphertext envelopes (`{ __encrypted: true, ciphertext, iv }`).
@@ -164,7 +165,7 @@ CREATE INDEX idx_contacts_email_trigrams ON contacts USING GIN (email_trigrams);
 - **Leakage Disclosures**:
   - *Deterministic Equality Tokens (`==`, `in`)*: Deterministic HMAC tokens expose dataset frequency distributions. Highly susceptible to dictionary matching and frequency analysis on low-entropy fields. Never blind-index low-cardinality fields (gender, boolean flags, status, city).
   - *Trigram Tokens (Substring Search)*: Expose approximate string length and character combinations.
-  - *Safe Fields*: Restrict blind indexing strictly to high-entropy identifiers with dedicated index keys (email addresses, SSNs, tax IDs, account numbers, UUIDs).
+  - *Safe Fields*: Restrict blind indexing strictly to genuinely high-entropy, unguessable identifiers with dedicated index keys (e.g. email addresses, random UUIDs, cryptographic external tokens). **Do not** treat structured or bounded identifiers such as **national ID numbers (including SSNs) or phone numbers** as high-entropy/safe — their predictable formatting makes deterministic blind-index tokens vulnerable to offline enumeration attacks.
 - **Short Queries (< 3 chars)**: Substring search requires at least 3 characters to form a valid trigram. Enforce a 3-character minimum in client UI.
 - **Client Decryption Pipeline**: API responses return encrypted envelopes (`__encrypted: true`). Frontend `CAPIFlatServerDataProvider` decrypts only the received page slice via `decryptPageRows()` on arrival.
 
@@ -294,8 +295,8 @@ Selecting an appropriate cryptographic representation for data fields requires b
 | Storage / Query Strategy | Suitable Fields / Data Types | Required Entropy | Supported Query Capabilities | Information Leakage & Cryptographic Tradeoffs | Recommended Best Practice |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Plaintext / Unencrypted** | Public IDs, system timestamps, foreign keys, non-sensitive categories (e.g. `id`, `created_at`, `status`, `role`) | Public / Any | Full SQL & AST query expressions (`=`, `!=`, `<`, `>`, `LIKE`, `IN`, Sorting, Grouping) | Zero confidentiality. Visible to storage admins, database dumps, and query logs. | **Use for operational metadata & relations**. Do not encrypt fields required for high-throughput relational joins or non-sensitive filters. |
-| **Standard AES-256-GCM Envelope Encryption** | Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, rich text payloads (e.g. `medical_notes`, `api_secret`, `cvv`) | High or Low | None (direct ciphertext storage only; decrypted in client memory or authorized application layer) | Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis. | **Gold standard for confidential data**. Use whenever fields do not require server-side filtering, searching, or indexing. |
-| **Blind Index Equality Token (HMAC-SHA256)** | High-entropy unique / semi-unique identifiers: `email`, `ssn`, `tax_id`, `phone_number`, `national_id`, `uuid` | **High Entropy Only** | Exact match (`==`, `!=`, `IN`, `NOT IN`) via B-Tree index on `*_bidx` column | Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable. | **Use strictly for exact lookups of high-entropy identifiers**. Always use a dedicated HMAC key separated from the DEK. Never apply to low-cardinality fields. |
+| **Standard AES-256-GCM Envelope Encryption** | Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, national IDs / SSNs, phone numbers, rich text payloads | High or Low | None (direct ciphertext storage only; decrypted in client memory or authorized application layer) | Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis and enumeration. | **Gold standard for confidential data**. Use whenever fields do not require server-side filtering, searching, or indexing. |
+| **Blind Index Equality Token (HMAC-SHA256)** | High-entropy, unguessable identifiers: `email`, random `uuid`, `external_token_id` | **High Entropy Only** | Exact match (`==`, `!=`, `IN`, `NOT IN`) via B-Tree index on `*_bidx` column | Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable. | **Use strictly for exact lookups of high-entropy identifiers**. Always use a dedicated HMAC key separated from the DEK. Never apply to low-cardinality fields or structured/bounded IDs (national IDs, phone numbers). |
 | **Trigram Substring Search** | Long, high-entropy textual strings requiring substring/contains queries: `full_name`, `address_line`, `company_name` | **High to Medium Entropy** | Substring / Contains search via GIN inverted index (`@>` array containment) on `*_trigrams` | Leaks approximate string length and character co-occurrence frequencies. | **Use with caution on high-entropy text**. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets. |
 | **Deterministic Shadow-Bucket Range Index (`RFC-001` / `TASK-031` / `DEBT-042`)** | Coarse dates (`created_at` by year/quarter), non-PII metrics, or broad compliant financial bands | Low to Medium | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket tokens | **Not zero-leakage.** Reveals value frequency distributions, bucket order relations, and empirical distribution profiles. | **DO NOT USE narrow buckets on high-sensitivity PII** (`salary`, `age`, `birthDate`, `creditScore`). Leave sensitive attributes unindexed (`AES-256-GCM`) or restrict strictly to broad tiers (`$25,000+` salary bands, `'year'` dates); enforce minimum width (`ERR_BUCKET_STEP_TOO_NARROW`). |
 

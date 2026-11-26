@@ -10,19 +10,20 @@
 Streaming AEAD cipher for large files, document payloads, media, and archives using native Web Streams (`TransformStream`). Built on the **STREAM** construction (Hoang, Reyhanitabar, Rogaway, Vizár — 2015) using AES-256-GCM, per-stream wrapped DEKs, deterministic 96-bit nonces, and authenticated header binding.
 
 > [!NOTE]
-> The wire format is Katlux-specific (`KTLXSTRM\x01`) and is **not** interoperable with Tink, `age`, or libsodium.
+> The wire format is Katlux-specific (`KTLXSTRM\x02`) and is **not** interoperable with Tink, `age`, or libsodium.
 
 ---
 
-## 2. Wire Format (Version 1)
+## 2. Wire Format (Version 2)
 
 | Field | Size | Description |
 | :--- | :--- | :--- |
 | **Magic** | 8 bytes | ASCII `KTLXSTRM` (`0x4B 0x54 0x4C 0x58 0x53 0x54 0x52 0x4D`) |
-| **Version** | 1 byte | `0x01` |
+| **Version** | 1 byte | `0x02` (outbound streams always write v2; legacy v1 `0x01` saltless streams remain readable on decryption) |
 | **Algorithm** | 1 byte | `0x01` (AES-256-GCM) |
 | **Chunk Size** | 4 bytes | Plaintext bytes per block (uint32 BE, default `65536`, range `4096..4194304`) |
 | **Nonce Prefix** | 7 bytes | Cryptographically random bytes generated per stream |
+| **KDF Salt** | 16 bytes | Cryptographically random per-stream salt (used for PBKDF2 wrapping-key derivation) |
 | **KID Length + KID** | 1 + $n$ bytes | UTF-8 key identifier string ($n \le 255$, `0` if absent) |
 | **Wrapped DEK Length + DEK** | 2 + $m$ bytes | uint16 BE length + binary wrapped 256-bit AES-GCM data encryption key |
 

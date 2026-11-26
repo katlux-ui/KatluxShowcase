@@ -100,8 +100,8 @@ const nodeCipher = EncryptionProviderFactory.create({
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
-  // Zero microtask delay:
-  const encrypted = nodeCipher.encryptSync(body, { recordId: 'REC-123', field: 'taxId' })
+  // Zero microtask delay (pass per-call IEncryptionContext options such as fields / baseAad / aad):
+  const encrypted = nodeCipher.encryptSync(body, { fields: ['taxId'], baseAad: 'tenant:corp' })
   return encrypted
 })
 ```
@@ -157,6 +157,9 @@ When `strict: true` is enabled:
 
 ## 7. Dynamic Authenticated Additional Data (AAD)
 
+> [!NOTE]
+> `baseAad`, `aadFields`, and `aad` are **per-call** `IEncryptionContext` options (and `recordId` / `fieldName` are **per-call** `IFieldEncryptionContext` options for `encryptField()` / `decryptField()`), **not** cipher constructor options. On `encrypt(record, options)`, `aadFields` is applied during field-level encryption (`fields` or `valueEncryption: true`).
+
 ```ts
 import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
@@ -165,8 +168,10 @@ const cipher = EncryptionProviderFactory.create({
   key: myKey
 })
 
-// Automatically binds: aad:tenant:corp|record:REC-42|field:salary|org_id:101|department_id:finance
+// Given record = { id: 'REC-42', salary: 150000, org_id: 101, department_id: 'finance' }
+// Automatically binds: aad:tenant%3Acorp|record:REC-42|ctx:department_id=s%3Afinance,org_id=n%3A101|field:salary
 const envelope = await cipher.encrypt(record, {
+  fields: ['salary'],
   baseAad: 'tenant:corp',
   aadFields: ['org_id', 'department_id'] // Binds sibling record fields into AAD
 })

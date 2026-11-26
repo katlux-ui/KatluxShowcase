@@ -1,6 +1,6 @@
 # [TASK-146] Align encryption-*.md documentation with actual provider implementation
 
-- **Status**: `[ ] TODO`
+- **Status**: `[~] IN PROGRESS`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: docs
@@ -40,11 +40,17 @@ Wave 4 (Priority 3 — Downstream AI Token Reduction & Docs Sync): Alongside ali
 
 ---
 
-## 5. Acceptance Criteria
+## 5. Notes
 
-- [ ] Update default iterations (600,000) and cap (1,000,000, error above) across all encryption-*.md files.
-- [ ] Fix constructor option examples (baseAad, aadFields, recordId).
-- [ ] Fix key management and pinning example signatures.
-- [ ] Update stream documentation to reflect v2 format.
-- [ ] Update threat model regarding index key vs. data key.
-- [ ] Remove claims in searchable encryption documentation that national ID numbers and phone numbers are "high-entropy, safe" for blind indexing (from TASK-155 item 7).
+All 6 documentation alignment criteria completed and verified against implementation. `npm run ai:check` passed (0 errors across all 13 monorepo targets) and `npm run ai:test -- packages/katlux-providers` passed (188 files, 1588 tests). Left `[~] IN PROGRESS` because unfiltered `npm run ai:test` / `npx vitest run` has unrelated pre-existing failures in `tests/pages/BUG-079-demo-crypto-and-ssr-hydration.test.ts` and `packages/katlux-mcp-core/tests/inspectProject.vueAndI18n.spec.ts` (plus a 5s timeout in `builtin-keyring.spec.ts` under full parallel load that passes in `packages/katlux-providers`).
+
+---
+
+## 6. Acceptance Criteria
+
+- [x] Update default iterations (600,000) and cap (1,000,000, error above) across all encryption-*.md files.
+- [x] Fix constructor option examples (baseAad, aadFields, recordId).
+- [x] Fix key management and pinning example signatures.
+- [x] Update stream documentation to reflect v2 format.
+- [x] Update threat model regarding index key vs. data key.
+- [x] Remove claims in searchable encryption documentation that national ID numbers and phone numbers are "high-entropy, safe" for blind indexing (from TASK-155 item 7).
