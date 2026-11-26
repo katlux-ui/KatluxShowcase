@@ -419,29 +419,32 @@ describe('CWebCryptoStreamCipher (TASK-036)', () => {
 			expect(new TextDecoder().decode(decrypted)).toBe('Hello stream with alphanumeric passphrase')
 		})
 
-		it('BUG-069: imports raw base64 256-bit key without "base64:" prefix and decrypts stream', async () => {
+		it('TASK-147-01: requires explicit binary/CryptoKey types for raw keys and derives 43-44 char base64-looking strings via PBKDF2', async () => {
 			const rawKey = await CKeyManager.generateAESKey(256, 'AES-KW', true)
 			const exported = await CKeyManager.exportAESKey(rawKey)
-			const base64PrefixedKey = `base64:${exported}`
+			const rawBytes = CKeyManager.fromBase64(exported)
 
-			const input = new TextEncoder().encode('Hello stream with raw base64 key')
-			const encStream = createEncryptionStream({ key: base64PrefixedKey, chunkSize: 4096 })
+			const input = new TextEncoder().encode('Hello stream with explicit raw key')
+			const encStream = createEncryptionStream({ key: rawBytes, chunkSize: 4096 })
 			const encrypted = await runStream([input], encStream)
 
-			const decStream = createDecryptionStream({ key: base64PrefixedKey })
-			const decrypted = await runStream([encrypted], decStream)
-			expect(new TextDecoder().decode(decrypted)).toBe('Hello stream with raw base64 key')
+			// Explicit CryptoKey and Uint8Array raw keys interoperate directly
+			const decryptedWithCryptoKey = await runStream([encrypted], createDecryptionStream({ key: rawKey }))
+			expect(new TextDecoder().decode(decryptedWithCryptoKey)).toBe('Hello stream with explicit raw key')
 
-			// Safe migration / fallback: exported raw base64 key without "base64:" prefix decrypts successfully!
-			const decStreamUnprefixed = createDecryptionStream({ key: exported })
-			const decryptedUnprefixed = await runStream([encrypted], decStreamUnprefixed)
-			expect(new TextDecoder().decode(decryptedUnprefixed)).toBe('Hello stream with raw base64 key')
+			const decryptedWithBytes = await runStream([encrypted], createDecryptionStream({ key: rawBytes }))
+			expect(new TextDecoder().decode(decryptedWithBytes)).toBe('Hello stream with explicit raw key')
 
-			// Also encrypting directly with unprefixed raw base64 key succeeds
-			const encStreamUnprefixed = createEncryptionStream({ key: exported, chunkSize: 4096 })
-			const encryptedDirect = await runStream([input], encStreamUnprefixed)
-			const decDirect = await runStream([encryptedDirect], createDecryptionStream({ key: exported }))
-			expect(new TextDecoder().decode(decDirect)).toBe('Hello stream with raw base64 key')
+			// Passing the exported 44-char base64 string derives via PBKDF2 instead of raw-key guessing,
+			// so it MUST NOT unwrap a stream encrypted with the raw AES key bytes
+			await expect(
+				runStream([encrypted], createDecryptionStream({ key: exported, kdfIterations: 1_000 }))
+			).rejects.toThrow('ERR_STREAM_AUTH_FAILED')
+
+			// Encrypting and decrypting with the 44-char string as a passphrase round-trips cleanly via PBKDF2
+			const encStr = await runStream([input], createEncryptionStream({ key: exported, chunkSize: 4096, kdfIterations: 1_000 }))
+			const decStr = await runStream([encStr], createDecryptionStream({ key: exported, kdfIterations: 1_000 }))
+			expect(new TextDecoder().decode(decStr)).toBe('Hello stream with explicit raw key')
 		})
 
 		it('BUG-069: generates unique cryptographic salts per stream for passphrases', async () => {

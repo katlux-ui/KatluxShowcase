@@ -1,5 +1,6 @@
 import type {
-	IBaseEncryptionProviderOptions,
+	ICWebCryptoAESCBCOptions,
+	IDerivedCBCKeys,
 	TCbcKeyProvider,
 	IEncryptedPayload,
 	IEncryptionContext,
@@ -26,43 +27,83 @@ import {
 	toKeyUint8Array
 } from './cryptoUtils'
 
-function buildCbcMacPayload(iv: Uint8Array, ciphertext: Uint8Array, aadBytes?: Uint8Array): Uint8Array {
-	if (aadBytes && aadBytes.byteLength > 0) {
-		const macPayload = new Uint8Array(iv.length + ciphertext.length + 4 + aadBytes.length)
-		macPayload.set(iv, 0)
-		macPayload.set(ciphertext, iv.length)
-		const view = new DataView(macPayload.buffer, macPayload.byteOffset, macPayload.byteLength)
-		view.setUint32(iv.length + ciphertext.length, aadBytes.length, false)
-		macPayload.set(aadBytes, iv.length + ciphertext.length + 4)
-		return macPayload
-	}
-	const macPayload = new Uint8Array(iv.length + ciphertext.length)
-	macPayload.set(iv, 0)
-	macPayload.set(ciphertext, iv.length)
-	return macPayload
-}
-
-export interface ICWebCryptoAESCBCOptions extends IBaseEncryptionProviderOptions {}
-
-interface IDerivedCBCKeys {
-	encKey: CryptoKey
-	macKey: CryptoKey
-	salt?: string
-	kdf?: string
-	iter?: number
-	keyId?: string
-}
-
 /**
  * Authenticated AES-CBC-256 provider with Encrypt-then-MAC (HMAC-SHA-256).
  *
  * AES-CBC provides confidentiality but no integrity protection by itself.
  * This provider implements Encrypt-then-MAC: an HMAC-SHA-256 tag is computed
- * over the (IV || ciphertext) and stored in the envelope's `tag` field.
+ * over canonically length-framed (domain/version, algorithm, IV, ciphertext,
+ * AAD presence + bytes) and stored in the envelope's `tag` field.
  * Upon decryption, the HMAC is strictly verified before CBC decryption to mitigate
- * padding oracle and bit-flipping attacks.
+ * padding oracle, AAD framing ambiguity, and bit-flipping attacks.
  */
 export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
+	private static readonly _MAC_DOMAIN = textEncoder.encode('katlux:cbc-hmac:v1')
+	private static readonly _DEFAULT_MAC_ALG = 'AES-CBC-256+HMAC-SHA-256'
+
+	/**
+	 * Builds a canonically length-framed HMAC input over:
+	 *   uint32be(domain.length)     || domain     ||
+	 *   uint32be(alg.length)        || alg        ||
+	 *   uint32be(iv.length)         || iv         ||
+	 *   uint32be(ciphertext.length) || ciphertext ||
+	 *   uint8(hasAad ? 1 : 0)       || uint32be(aadLen) || aadBytes
+	 *
+	 * Every variable-length component is strictly length-prefixed and AAD presence is
+	 * explicitly tagged (0x00 vs 0x01), eliminating framing ambiguity between
+	 * (iv, ciphertext, aad) and (iv, ciphertext || suffix, undefined).
+	 */
+	static buildMacPayload(
+		iv: Uint8Array,
+		ciphertext: Uint8Array,
+		aadBytes?: Uint8Array,
+		alg: string = CWebCryptoAESCBCProvider._DEFAULT_MAC_ALG
+	): Uint8Array<ArrayBuffer> {
+		const domain = CWebCryptoAESCBCProvider._MAC_DOMAIN
+		const algBytes = textEncoder.encode(alg)
+		const hasAad = aadBytes !== undefined
+		const aadLength = hasAad ? aadBytes.byteLength : 0
+		const totalLength =
+			4 + domain.byteLength +
+			4 + algBytes.byteLength +
+			4 + iv.byteLength +
+			4 + ciphertext.byteLength +
+			1 + 4 + aadLength
+
+		const macPayload = new Uint8Array(totalLength)
+		const view = new DataView(macPayload.buffer, macPayload.byteOffset, macPayload.byteLength)
+
+		let offset = 0
+		view.setUint32(offset, domain.byteLength, false)
+		offset += 4
+		macPayload.set(domain, offset)
+		offset += domain.byteLength
+
+		view.setUint32(offset, algBytes.byteLength, false)
+		offset += 4
+		macPayload.set(algBytes, offset)
+		offset += algBytes.byteLength
+
+		view.setUint32(offset, iv.byteLength, false)
+		offset += 4
+		macPayload.set(iv, offset)
+		offset += iv.byteLength
+
+		view.setUint32(offset, ciphertext.byteLength, false)
+		offset += 4
+		macPayload.set(ciphertext, offset)
+		offset += ciphertext.byteLength
+
+		macPayload[offset] = hasAad ? 1 : 0
+		offset += 1
+		view.setUint32(offset, aadLength, false)
+		offset += 4
+		if (hasAad && aadLength > 0) {
+			macPayload.set(aadBytes, offset)
+		}
+
+		return macPayload
+	}
 	private _defaultKdf: TKdfStrategy = 'pbkdf2'
 	private _maxAllowedIterations?: number
 	private _cachedEncKey?: CryptoKey
@@ -661,7 +702,8 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		)
 
 		const ciphertextBytes = new Uint8Array(ciphertextBuffer)
-		const macPayload = buildCbcMacPayload(iv, ciphertextBytes, aadBytes)
+		const alg = CWebCryptoAESCBCProvider._DEFAULT_MAC_ALG
+		const macPayload = CWebCryptoAESCBCProvider.buildMacPayload(iv, ciphertextBytes, aadBytes, alg)
 		const tagBuffer = await subtle.sign('HMAC', keyMaterial.macKey, macPayload as BufferSource)
 		const kid = options?.kid || options?.keyId || options?.activeKid || this._configuredKid || this.activeKid
 
@@ -670,7 +712,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 			ciphertext: CKeyManager.toBase64(ciphertextBuffer),
 			iv: CKeyManager.toBase64(iv),
 			tag: CKeyManager.toBase64(tagBuffer),
-			alg: 'AES-CBC-256+HMAC-SHA-256',
+			alg,
 			...(keyMaterial.salt ? { salt: keyMaterial.salt } : {}),
 			...(keyMaterial.kdf && keyMaterial.kdf !== 'none' && keyMaterial.kdf !== 'raw' && keyMaterial.kdf !== 'hkdf-direct' && keyMaterial.kdf !== 'direct-pair' ? { kdf: keyMaterial.kdf } : {}),
 			...(keyMaterial.iter ? { iter: keyMaterial.iter } : {}),
@@ -710,7 +752,12 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		const tag = CKeyManager.fromBase64(payload.tag!)
 
 		// 1. Authenticate before decrypting (Encrypt-then-MAC)
-		const macPayload = buildCbcMacPayload(iv, ciphertext, aadBytes)
+		const macPayload = CWebCryptoAESCBCProvider.buildMacPayload(
+			iv,
+			ciphertext,
+			aadBytes,
+			payload.alg || CWebCryptoAESCBCProvider._DEFAULT_MAC_ALG
+		)
 		const isValid = await subtle.verify('HMAC', keyMaterial.macKey, tag as BufferSource, macPayload as BufferSource)
 		if (!isValid) {
 			throw new Error('HMAC authentication tag mismatch (tampered ciphertext or invalid key)')

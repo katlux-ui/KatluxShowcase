@@ -282,9 +282,7 @@ describe('TASK-119: Unified EncryptionProvider Envelope & Record Pipeline', () =
 			const cbcMacKey = await subtle.importKey('raw', raw64.slice(32, 64) as BufferSource, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
 			const iv16 = CKeyManager.randomBytes(16)
 			const ctCbc = new Uint8Array(await subtle.encrypt({ name: 'AES-CBC', iv: iv16 as BufferSource }, cbcEncKey, new TextEncoder().encode(leakMarker)))
-			const macIn = new Uint8Array(iv16.length + ctCbc.length)
-			macIn.set(iv16, 0)
-			macIn.set(ctCbc, iv16.length)
+			const macIn = CWebCryptoAESCBCProvider.buildMacPayload(iv16, ctCbc)
 			const tagCbc = await subtle.sign('HMAC', cbcMacKey, macIn)
 			const badCbcEnv: IEncryptedPayload = {
 				__encrypted: true,

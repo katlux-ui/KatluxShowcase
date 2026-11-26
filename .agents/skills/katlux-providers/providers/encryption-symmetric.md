@@ -57,7 +57,7 @@ const data = await cipher.decrypt(envelope)
 
 ## 3. `CWebCryptoAESCBCProvider` (AES-CBC-256 + HMAC-SHA-256)
 
-Combines AES-CBC-256 with HMAC-SHA-256 in a secure **Encrypt-then-MAC** construction for legacy environments.
+Combines AES-CBC-256 with HMAC-SHA-256 in a secure **Encrypt-then-MAC** construction for legacy environments. The HMAC tag authenticates canonically length-framed inputs (`domain/version`, `alg`, `iv`, `ciphertext`, explicit `aadPresent` flag, and `aadBytes`) before CBC decryption so AAD stripping, addition, or boundary-shifting attacks always fail MAC verification prior to decryption.
 
 ```ts
 import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'

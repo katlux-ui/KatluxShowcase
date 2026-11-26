@@ -78,6 +78,17 @@ export interface IBaseEncryptionProviderOptions {
 	signatureNow?: number
 }
 
+export interface ICWebCryptoAESCBCOptions extends IBaseEncryptionProviderOptions {}
+
+export interface IDerivedCBCKeys {
+	encKey: CryptoKey
+	macKey: CryptoKey
+	salt?: string
+	kdf?: string
+	iter?: number
+	keyId?: string
+}
+
 /**
  * Shared runtime envelope, AAD, strict-validation, and error-handling options
  * common to both per-call `IEncryptionContext` and provider-level `IProviderEncryptionOptions`.

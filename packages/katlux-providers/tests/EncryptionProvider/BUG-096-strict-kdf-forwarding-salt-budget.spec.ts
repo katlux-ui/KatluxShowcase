@@ -83,9 +83,7 @@ describe('BUG-096: Strict Mode KDF, Plaintext Detection, Option Forwarding & Sal
 			const iv = new Uint8Array(16).fill(3)
 			const ctBuf = await subtle.encrypt({ name: 'AES-CBC', iv }, encKey, new TextEncoder().encode(JSON.stringify({ secret: 'legacy' })))
 			const ctBytes = new Uint8Array(ctBuf)
-			const macPayload = new Uint8Array(iv.length + ctBytes.length)
-			macPayload.set(iv, 0)
-			macPayload.set(ctBytes, iv.length)
+			const macPayload = CWebCryptoAESCBCProvider.buildMacPayload(iv, ctBytes)
 			const tagBuf = await subtle.sign('HMAC', macKey, macPayload)
 			const legacyCbc = {
 				__encrypted: true as const,

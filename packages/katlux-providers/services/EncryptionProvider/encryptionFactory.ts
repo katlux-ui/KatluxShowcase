@@ -1,5 +1,6 @@
 import type {
 	IBaseEncryptionProviderOptions,
+	ICWebCryptoAESCBCOptions,
 	IEncryptionOperationOptions,
 	IEncryptionProvider,
 	IKeyPair,
@@ -13,7 +14,7 @@ import type {
 	TRSAAlgorithm
 } from './types'
 import { CWebCryptoEncryptionProvider, type ICWebCryptoOptions } from './CWebCryptoEncryptionProvider'
-import { CWebCryptoAESCBCProvider, type ICWebCryptoAESCBCOptions } from './CWebCryptoAESCBCProvider'
+import { CWebCryptoAESCBCProvider } from './CWebCryptoAESCBCProvider'
 import { CRSAEncryptionProvider } from './CRSAEncryptionProvider'
 import { CECDHEncryptionProvider, type TECDHCurve } from './CECDHEncryptionProvider'
 import { CNodeCryptoEncryptionProvider, type ICNodeCryptoOptions } from './CNodeCryptoEncryptionProvider'

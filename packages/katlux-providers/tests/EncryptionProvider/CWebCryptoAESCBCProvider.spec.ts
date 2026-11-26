@@ -248,9 +248,7 @@ describe('CWebCryptoAESCBCProvider', () => {
 		const ciphertextBuf = await subtle.encrypt({ name: 'AES-CBC', iv }, encKey, enc.encode('{ invalid json: '))
 		const ciphertextBytes = new Uint8Array(ciphertextBuf)
 
-		const macPayload = new Uint8Array(iv.length + ciphertextBytes.length)
-		macPayload.set(iv, 0)
-		macPayload.set(ciphertextBytes, iv.length)
+		const macPayload = CWebCryptoAESCBCProvider.buildMacPayload(iv, ciphertextBytes)
 		const tagBuf = await subtle.sign('HMAC', macKey, macPayload)
 
 		const envelope: IEncryptedPayload = {
@@ -364,9 +362,7 @@ describe('CWebCryptoAESCBCProvider', () => {
 		const iv = (globalThis as any).crypto.getRandomValues(new Uint8Array(16))
 		const ctBuf = await subtle.encrypt({ name: 'AES-CBC', iv }, encKey, enc.encode(JSON.stringify({ test: 'none-kdf' })))
 		const ctBytes = new Uint8Array(ctBuf)
-		const macPayload = new Uint8Array(iv.length + ctBytes.length)
-		macPayload.set(iv, 0)
-		macPayload.set(ctBytes, iv.length)
+		const macPayload = CWebCryptoAESCBCProvider.buildMacPayload(iv, ctBytes)
 		const tagBuf = await subtle.sign('HMAC', macKey, macPayload)
 		const envelope: IEncryptedPayload = {
 			__encrypted: true,

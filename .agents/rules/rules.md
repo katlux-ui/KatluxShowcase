@@ -31,6 +31,10 @@
 7. **Zero-Import Standard**:
    - All `K*` components (`KDatatable`, `KModal`, etc.), `C*` provider classes (`CAPIFlatServerDataProvider`, `CFlatClientDataProvider`, etc.), and `E*` enums (`ECacheStrategy`, `EDataFilterOperator`) are globally auto-imported by the Nuxt module.
    - **DO NOT generate top-level import statements for Katlux components, providers, or enums in Vue SFC files.**
+8. **Symbol Naming & File-Structure Hygiene**:
+   - `C*` (PascalCase filename & export): **Concrete `class` only** (including static facade classes such as `CKeyManager` or `CWebCryptoStreamCipher`) — never use a `C*` name for a plain object or bag of functions.
+   - `A*`: Abstract `class`; `I*`: `interface`; `T*`: `type` alias; `E*`: `enum`.
+   - **Keep Class Files Focused**: Place exported `I*` interfaces and `T*` types in dedicated `types/` modules rather than inside `C*.ts` class files. Helpers used only by a single class belong inside that class (`private` / `static` methods); helpers shared across multiple files belong in dedicated `camelCase` helper modules with named function exports (no `C*` prefix, no plain-object wrapper).
 
 **Documentation & Synchronization Rules**:
 - **Continuous Reference Sync**: Whenever the project is updated, a component/preset/block is added, core logic is refactored, or NPM packages are published/bumped, update the relevant split skill file(s) to keep all package versions, component APIs, design tokens, and instructions accurate and up-to-date.

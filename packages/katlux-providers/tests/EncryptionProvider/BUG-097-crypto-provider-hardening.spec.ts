@@ -226,9 +226,7 @@ describe('BUG-097: Cryptographic Provider Hardening', () => {
 			const iv = new Uint8Array(16).fill(9)
 			const ctBuf = await subtle.encrypt({ name: 'AES-CBC', iv }, encKey, new TextEncoder().encode(JSON.stringify({ ok: true })))
 			const ctBytes = new Uint8Array(ctBuf)
-			const macPayload = new Uint8Array(iv.length + ctBytes.length)
-			macPayload.set(iv, 0)
-			macPayload.set(ctBytes, iv.length)
+			const macPayload = CWebCryptoAESCBCProvider.buildMacPayload(iv, ctBytes)
 			const tagBuf = await subtle.sign('HMAC', macKey, macPayload)
 			const legacyEnv: IEncryptedPayload = {
 				__encrypted: true,
@@ -525,10 +523,8 @@ describe('BUG-097: Cryptographic Provider Hardening', () => {
 			const macKey = await subtle.importKey('raw', raw64.slice(32, 64) as BufferSource, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
 			const ivCbc = CKeyManager.randomBytes(16)
 			const ctCbc = new Uint8Array(await subtle.encrypt({ name: 'AES-CBC', iv: ivCbc as BufferSource }, encKey, new TextEncoder().encode(sensitivePlaintext)))
-			const macIn = new Uint8Array(ivCbc.length + ctCbc.length)
-			macIn.set(ivCbc, 0)
-			macIn.set(ctCbc, ivCbc.length)
-			const tagCbc = await subtle.sign('HMAC', macKey, macIn)
+			const macIn = CWebCryptoAESCBCProvider.buildMacPayload(ivCbc, ctCbc)
+			const tagCbc = await subtle.sign('HMAC', macKey, macIn as BufferSource)
 			const badCbcEnv: IEncryptedPayload = {
 				__encrypted: true,
 				ciphertext: CKeyManager.toBase64(ctCbc),
