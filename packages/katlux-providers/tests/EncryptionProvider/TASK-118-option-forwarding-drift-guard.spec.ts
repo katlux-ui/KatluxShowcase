@@ -90,6 +90,7 @@ describe('TASK-118: EncryptionProvider Type Alignment & Option-Forwarding Drift 
 		const sentinelUnencryptedFields = ['id', '_sentinelMeta']
 		const sentinelOnDecryptError = () => 'sentinel-decrypt-fallback'
 		const sentinelAadFields = ['tenantId', 'version']
+		const sentinelAadStripQueryParams = ['_t', 'utm_*']
 		const sentinelKdfSalt = new Uint8Array([11, 22, 33, 44])
 		const sentinelInfo = new Uint8Array([55, 66, 77, 88])
 		const sentinelPinningStore = new CMemoryKeyPinningStore()
@@ -133,6 +134,7 @@ describe('TASK-118: EncryptionProvider Type Alignment & Option-Forwarding Drift 
 			signatureNow: 1_700_000_000_000,
 			key: 'sentinel-primary-key',
 			bindRequestContextAad: true,
+			aadStripQueryParams: sentinelAadStripQueryParams,
 			fields: sentinelFields,
 			unencryptedFields: sentinelUnencryptedFields,
 			strict: true,

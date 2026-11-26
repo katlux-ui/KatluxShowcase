@@ -342,80 +342,64 @@ describe('BUG-097: Cryptographic Provider Hardening', () => {
 		})
 	})
 
-	describe('4. Request Context AAD in bindFieldAad & Query Replay Protection (AC 4)', () => {
-		it('preserves |req:method:url in bindFieldAad and rejects ?t=1 -> ?t=2 replay in fields, valueEncryption, and RequestProvider', async () => {
+	describe('4. Request Context AAD Separation (Field Persistence vs Outer Transport Replay Protection)', () => {
+		it('decouples request-context AAD from bindFieldAad for POST-to-GET field decryption while enforcing ?t=1 -> ?t=2 replay rejection on outer transport envelopes', async () => {
 			const raw32 = CKeyManager.randomBytes(32)
 			const cipher = new CWebCryptoEncryptionProvider(raw32)
 
 			const bound = bindFieldAad({ id: 'row-1' }, 'secret', {
 				bindRequestContextAad: true,
 				url: '/api/data?t=1&_t=999',
-				method: 'GET'
+				method: 'POST'
 			})
-			expect(bound.aad).toBe('aad:|record:row-1|field:secret|req:GET:/api/data?t=1')
+			expect(bound.aad).toBe('aad:|record:row-1|field:secret')
+			expect(bound.bindRequestContextAad).toBe(false)
 
-			// 1. fields mode
+			// 1. fields mode: record written via POST decrypts cleanly via GET even with bindRequestContextAad: true
 			const encField = await cipher.encrypt({ id: 'row-1', secret: 's1' }, {
 				fields: ['secret'],
 				bindRequestContextAad: true,
 				url: '/api/data?t=1',
-				method: 'GET',
+				method: 'POST',
 				strict: true
 			})
 			expect((await cipher.decrypt(encField, {
 				fields: ['secret'],
 				bindRequestContextAad: true,
-				url: '/api/data?t=1&_t=12345',
+				url: '/api/data/row-1?t=2',
 				method: 'GET',
 				strict: true
 			})).secret).toBe('s1')
 
-			await expect(cipher.decrypt(encField, {
-				fields: ['secret'],
-				bindRequestContextAad: true,
-				url: '/api/data?t=2',
-				method: 'GET',
-				strict: true
-			})).rejects.toThrow()
-
-			// 2. valueEncryption: true mode
+			// 2. valueEncryption: true mode: persisted fields decrypt cleanly across POST -> GET
 			const encVal = await cipher.encrypt({ token: 'tok-1' }, {
 				valueEncryption: true,
 				bindRequestContextAad: true,
 				url: '/api/data?t=1',
-				method: 'GET',
+				method: 'POST',
 				strict: true
 			})
 			expect(await cipher.decrypt(encVal, {
 				valueEncryption: true,
 				bindRequestContextAad: true,
-				url: '/api/data?t=1',
+				url: '/api/data/row-2?t=2',
 				method: 'GET',
 				strict: true
 			})).toEqual({ token: 'tok-1' })
 
-			await expect(cipher.decrypt(encVal, {
-				valueEncryption: true,
-				bindRequestContextAad: true,
-				url: '/api/data?t=2',
-				method: 'GET',
-				strict: true
-			})).rejects.toThrow()
-
-			// 3. RequestProvider end-to-end replay rejection across ?t=1 and ?t=2
-			const capturedForT1 = await cipher.encrypt({ id: 'r1', secret: 'tenant-secret' }, {
-				fields: ['secret'],
+			// 3. Outer transport envelope enforces request context AAD and rejects ?t=1 -> ?t=2 replay in RequestProvider
+			const capturedTransportForT1 = await cipher.encrypt({ id: 'r1', secret: 'tenant-secret' }, {
+				valueEncryption: false,
 				bindRequestContextAad: true,
 				url: '/api/data?t=1',
 				method: 'GET'
 			})
-			;(globalThis as any).$fetch = vi.fn().mockResolvedValue(capturedForT1)
+			;(globalThis as any).$fetch = vi.fn().mockResolvedValue(capturedTransportForT1)
 
 			const rp = new RequestProvider()
 			rp.setEncryption({
 				enabled: true,
 				key: raw32,
-				fields: ['secret'],
 				bindRequestContextAad: true,
 				strict: true
 			})

@@ -386,7 +386,7 @@ describe('DEBT-036: Crypto & Search Hardening (PBKDF2, AAD, HMAC Framing, Normal
 			).rejects.toThrow()
 		})
 
-		it('preserves short business query param ?t= while still stripping transient ?_t= cache-busters', async () => {
+		it('preserves query parameters including ?t=, ?_t=, ?cb=, ?timestamp=, and ?_= by default unless explicitly configured to strip', async () => {
 			// ?t=1 and ?t=2 MUST normalize to distinct AAD URLs
 			const urlT1 = normalizeUrl('/api/items?t=1')
 			const urlT2 = normalizeUrl('/api/items?t=2')
@@ -394,25 +394,37 @@ describe('DEBT-036: Crypto & Search Hardening (PBKDF2, AAD, HMAC Framing, Normal
 			expect(urlT2).toBe('/api/items?t=2')
 			expect(urlT1).not.toBe(urlT2)
 
-			// Cache-busting ?_t=... remains transient
-			expect(normalizeUrl('/api/items?_t=111&page=1')).toBe('/api/items?page=1')
-			expect(normalizeUrl('/api/items?_t=111&page=1')).toBe(normalizeUrl('/api/items?_t=222&page=1'))
+			// Cache-busting / timestamp params are preserved by default (no unconditional stripping)
+			expect(normalizeUrl('/api/items?_t=111&page=1')).toBe('/api/items?_t=111&page=1')
+			expect(normalizeUrl('/api/items?_t=111&page=1')).not.toBe(normalizeUrl('/api/items?_t=222&page=1'))
+			expect(normalizeUrl('/api/items?cb=1&timestamp=2&_=3&_t=4')).toBe('/api/items?_=3&_t=4&cb=1&timestamp=2')
 
-			// Request AAD binding rejects cross-parameter ?t= replay
+			// Explicit stripQueryParams opts into stripping specific parameters
+			expect(normalizeUrl('/api/items?_t=111&page=1', { stripQueryParams: ['_t'] })).toBe('/api/items?page=1')
+			expect(normalizeUrl('/api/items?_t=111&page=1', { stripQueryParams: ['_t'] })).toBe(
+				normalizeUrl('/api/items?_t=222&page=1', { stripQueryParams: ['_t'] })
+			)
+
+			// Request AAD binding rejects cross-parameter ?t= and ?_t= replay by default
 			const rawKey = CKeyManager.randomBytes(32)
 			const cipher = new CWebCryptoEncryptionProvider(rawKey)
 			const payloadEnv = await cipher.encryptValue({ token: 'abc' }, {
-				url: '/api/items?t=1',
+				url: '/api/items?t=1&_t=111',
 				method: 'GET',
 				bindRequestContextAad: true
 			})
 			expect(await cipher.decryptValue(payloadEnv, {
-				url: '/api/items?t=1',
+				url: '/api/items?t=1&_t=111',
 				method: 'GET',
 				bindRequestContextAad: true
 			})).toEqual({ token: 'abc' })
 			await expect(cipher.decryptValue(payloadEnv, {
-				url: '/api/items?t=2',
+				url: '/api/items?t=2&_t=111',
+				method: 'GET',
+				bindRequestContextAad: true
+			})).rejects.toThrow()
+			await expect(cipher.decryptValue(payloadEnv, {
+				url: '/api/items?t=1&_t=222',
 				method: 'GET',
 				bindRequestContextAad: true
 			})).rejects.toThrow()

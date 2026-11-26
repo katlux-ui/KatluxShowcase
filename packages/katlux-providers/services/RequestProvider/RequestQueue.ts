@@ -476,7 +476,8 @@ export class RequestQueue {
 					method: item.method,
 					kid,
 					...(effectiveAad !== undefined ? { aad: effectiveAad } : {}),
-					bindRequestContextAad: rawBody.bindRequestContextAad ?? (rawBody.payload?.aad === true && !effectiveAad)
+					bindRequestContextAad: rawBody.bindRequestContextAad ?? (rawBody.payload?.aad === true && !effectiveAad),
+					...(Array.isArray(rawBody.aadStripQueryParams) ? { aadStripQueryParams: rawBody.aadStripQueryParams } : {})
 				}
 				rawBody = await cipher.decrypt(rawBody.payload, decryptContext)
 			}

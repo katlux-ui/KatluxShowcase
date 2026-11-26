@@ -11,6 +11,7 @@ import type {
 	TKeyProvider,
 	TRawKey,
 	IBlindIndexOptions,
+	INormalizeUrlOptions,
 	TEncryptionAlgorithm
 } from './types'
 import {
@@ -322,12 +323,12 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		this.dispose()
 	}
 
-	static normalizeUrl(rawUrl?: string): string {
-		return normalizeAadUrl(rawUrl)
+	static normalizeUrl(rawUrl?: string, options?: INormalizeUrlOptions): string {
+		return normalizeAadUrl(rawUrl, options)
 	}
 
-	protected _normalizeUrl(rawUrl?: string): string {
-		return normalizeAadUrl(rawUrl)
+	protected _normalizeUrl(rawUrl?: string, options?: INormalizeUrlOptions): string {
+		return normalizeAadUrl(rawUrl, options)
 	}
 
 	protected _resolveEffectiveAad(options?: IEncryptionContext, _isDecrypt = false): string | Uint8Array | ArrayBuffer | undefined {
@@ -865,6 +866,6 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	}
 }
 
-export function normalizeUrl(rawUrl?: string): string {
-	return AEncryptionProvider.normalizeUrl(rawUrl)
+export function normalizeUrl(rawUrl?: string, options?: INormalizeUrlOptions): string {
+	return AEncryptionProvider.normalizeUrl(rawUrl, options)
 }

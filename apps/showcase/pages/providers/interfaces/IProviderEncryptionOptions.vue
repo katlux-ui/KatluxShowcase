@@ -210,6 +210,22 @@ KTabs
 							td undefined
 							td Base domain prefix prepended to Authenticated Additional Data context strings.
 						tr
+							td bindRequestContextAad
+							td boolean
+							td false
+							td
+								| When #[code true], binds HTTP method and canonical normalized URL (#[code req:&lt;METHOD&gt;:&lt;normalizedUrl&gt;]) into AEAD AAD on outer transport envelopes to prevent cross-endpoint replay.
+								br
+								| Decoupled from persisted field-level envelopes so records written via #[code POST]/#[code PUT] decrypt cleanly on #[code GET].
+						tr
+							td aadStripQueryParams
+							td string[]
+							td undefined
+							td
+								| Optional case-insensitive list of query parameter names (supports trailing #[code *] prefixes such as #[code 'utm_*']) to strip during request-context AAD URL normalization.
+								br
+								| By default, all query parameters (including #[code cb], #[code timestamp], #[code _], and #[code _t]) are preserved.
+						tr
 							td onDecryptError
 							td ((info: IDecryptErrorInfo) =&gt; unknown) | boolean | string
 							td undefined

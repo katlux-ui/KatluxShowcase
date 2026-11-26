@@ -1,6 +1,6 @@
 # [TASK-147] Fix minor encryption issues (CBC MAC framing, AAD params, clearKeys, strict lookup, stream key heuristic, etc.)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: providers

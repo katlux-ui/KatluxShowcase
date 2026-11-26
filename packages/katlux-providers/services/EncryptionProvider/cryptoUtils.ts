@@ -843,6 +843,7 @@ const ENCRYPTION_OPTION_KEYS = new Set([
 	'baseAad',
 	'aadFields',
 	'bindRequestContextAad',
+	'aadStripQueryParams',
 	'fields',
 	'sync'
 ])

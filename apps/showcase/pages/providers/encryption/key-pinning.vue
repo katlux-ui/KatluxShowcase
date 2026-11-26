@@ -24,7 +24,7 @@ KTabs
 							| The #[strong @katlux/providers] toolkit ships with three specialized storage adapters:
 						ul.architecture-list
 							li #[strong CMemoryKeyPinningStore]: Fast, ephemeral storage ideal for server runtimes, worker pools, and automated unit testing.
-							li #[strong CLocalStorageKeyPinningStore]: Browser storage namespaced under #[code katlux:pin:&lt;namespace&gt;:&lt;entityId&gt;].
+							li #[strong CLocalStorageKeyPinningStore]: Browser storage namespaced under #[code katlux:pin:&lt;namespace&gt;:&lt;entityId&gt;], hardened with per-key CAS mutex serialization (and #[code navigator.locks] when available), fail-closed corruption guards, and strict read-after-write verification.
 							li #[strong CIndexedDBKeyPinningStore]: High-capacity, transactionally safe browser storage backed by #[code KatluxIndexedDB].
 
 					KPanel
@@ -58,7 +58,7 @@ KTabs
 									.pin-row
 										span.pin-label Pinned Date:
 										span.pin-value {{ new Date(currentPin.pinnedAt).toLocaleString() }}
-									.pin-row
+									.pin-row(v-if="currentPin.publicKeyPem")
 										span.pin-label Public Key (SPKI Preview):
 										pre.pin-pre {{ currentPin.publicKeyPem.slice(0, 120) }}...
 
@@ -92,8 +92,8 @@ KTabs
 						const initialPin = {
 						    entityId,
 						    fingerprint,
-						    publicKeyPem: spkiPem,
-						    pinnedAt: Date.now()
+						    pinnedAt: Date.now(),
+						    attestationSequence: 0
 						}
 						const success = await pinStore.compareAndSet(entityId, null, initialPin)
 
@@ -118,9 +118,8 @@ import { ref, onMounted, watch } from 'vue'
 const apiInterfaceCode = `interface IKeyPin {
     entityId: string
     fingerprint: string
-    publicKeyPem: string
     pinnedAt: number
-    metadata?: Record<string, any>
+    attestationSequence: number
 }
 
 interface IKeyPinningStore {
@@ -137,8 +136,9 @@ interface IKeyPinningStore {
 interface IKeyPinRecord {
 	entityId: string
 	fingerprint: string
-	publicKeyPem: string
+	publicKeyPem?: string
 	pinnedAt: number
+	attestationSequence: number
 	metadata?: Record<string, any>
 }
 
@@ -219,7 +219,8 @@ async function handlePinKey() {
 			entityId: entityId.value,
 			fingerprint,
 			publicKeyPem: pem,
-			pinnedAt: Date.now()
+			pinnedAt: Date.now(),
+			attestationSequence: 0
 		}
 
 		const success = await activeStore.compareAndSet(entityId.value, null, newPin)
@@ -286,7 +287,8 @@ async function handleSimulateMitm() {
 			entityId: entityId.value,
 			fingerprint: rogueFingerprint,
 			publicKeyPem: roguePem,
-			pinnedAt: Date.now()
+			pinnedAt: Date.now(),
+			attestationSequence: 1
 		}
 
 		// Attacker tries blind CAS with null or bad fingerprint

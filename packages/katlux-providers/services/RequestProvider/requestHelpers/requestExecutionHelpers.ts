@@ -116,6 +116,7 @@ export async function prepareEncryptedQueuedBody(
 			payload: encryptedPayload,
 			...(kid ? { kid } : {}),
 			...(encOptions.bindRequestContextAad !== undefined ? { bindRequestContextAad: encOptions.bindRequestContextAad } : {}),
+			...(encOptions.aadStripQueryParams ? { aadStripQueryParams: encOptions.aadStripQueryParams } : {}),
 			...(resolvedAad ? { aad: resolvedAad } : {}),
 			...(encOptions.algorithm ? { algorithm: encOptions.algorithm } : {})
 		}

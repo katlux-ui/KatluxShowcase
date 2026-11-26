@@ -253,7 +253,9 @@
         { "name": "decrypt", "signature": "<T = unknown>(payload: IEncryptedPayload | Record<string, unknown>, options?: IEncryptionContext) => Promise<T>", "description": "Abstract decrypt method." },
         { "name": "setKeyring", "signature": "(keys: Record<string, TKeyProvider>, activeKid?: string) => void", "description": "Registers keyring for zero-downtime rotation." },
         { "name": "setActiveKid", "signature": "(kid: string) => void", "description": "Sets active outbound key identifier." },
-        { "name": "isEncrypted", "signature": "(payload: unknown) => boolean", "description": "Envelope discriminator check." }
+        { "name": "isEncrypted", "signature": "(payload: unknown) => boolean", "description": "Envelope discriminator check." },
+        { "name": "clearKeys", "signature": "() => void", "description": "Clears default keys, HMAC blind-index keys, keyrings, and signature keys from memory." },
+        { "name": "normalizeUrl", "signature": "(rawUrl?: string, options?: INormalizeUrlOptions) => string", "description": "Static deterministic URL normalizer for outer transport AAD binding. Preserves all query parameters by default unless options.stripQueryParams is specified." }
       ],
       "recipe": "// Extend AEncryptionProvider to implement custom HSM or KMS cipher adapters:\nimport { AEncryptionProvider, type IEncryptedPayload } from '@katlux/providers'\n\nclass CustomKmsProvider extends AEncryptionProvider {\n  async encrypt<T = unknown>(data: T) { /* custom KMS logic */ }\n  async decrypt(payload: IEncryptedPayload) { /* custom KMS logic */ }\n}"
     }
@@ -294,6 +296,7 @@
       "title": "Authenticated Additional Data (AAD) & Tamper Resistance",
       "points": [
         "Transposition Tamper Resistance: Automatically binds aad:${baseAad}|record:${recordId}|field:${fieldName} and configured aadFields into the AES-GCM tag. Moving child rows across parents or modifying plaintext metadata triggers authentication failure.",
+        "Transport vs Field AAD Separation: bindRequestContextAad applies exclusively to outer transport envelopes (req:<METHOD>:<normalizedUrl>) and is never bound into persisted field-level envelopes, so records encrypted via POST/PUT decrypt cleanly on GET. AAD URL normalization preserves all query parameters (including cb, timestamp, _, and _t) by default unless aadStripQueryParams / stripQueryParams is explicitly configured.",
         "Strict Decryption Mode: With strict: true, plain values in encrypted columns trigger an injection violation rather than passing through unauthenticated. Algorithmic whitelisting rejects downgrade attacks.",
         "Atomic Key Re-wrapping: CKeyManager.rewrapAccountKeyForUser safely transfers ADEKs without leaving extractable keys in caller application memory.",
         "Deterministic JSON Signing: RFC 8785 canonical JSON serialization ensures tamper-proof digital signature verification across diverse JS runtimes.",

@@ -90,6 +90,18 @@ export interface IDerivedCBCKeys {
 }
 
 /**
+ * Options controlling deterministic AAD URL normalization.
+ */
+export interface INormalizeUrlOptions {
+	/**
+	 * Explicit list of query parameter names (case-insensitive) to strip during AAD URL normalization.
+	 * Supports trailing `*` prefix wildcards (e.g. `'utm_*'`).
+	 * By default, all query parameters (including `cb`, `timestamp`, `_`, and `_t`) are preserved.
+	 */
+	stripQueryParams?: readonly string[] | ReadonlySet<string>
+}
+
+/**
  * Shared runtime envelope, AAD, strict-validation, and error-handling options
  * common to both per-call `IEncryptionContext` and provider-level `IProviderEncryptionOptions`.
  */
@@ -102,6 +114,12 @@ export interface IEncryptionOperationOptions extends IBaseEncryptionProviderOpti
 	 * Decoupled from persistent record/field envelopes to ensure safe GET vs POST/PUT interoperability.
 	 */
 	bindRequestContextAad?: boolean
+	/**
+	 * Explicit list of query parameter names (case-insensitive, supports trailing `*` prefixes such as `'utm_*'`)
+	 * to strip during request-context AAD URL normalization.
+	 * Defaults to undefined (all query parameters including `cb`, `timestamp`, `_`, and `_t` are preserved).
+	 */
+	aadStripQueryParams?: string[]
 	/** Whitelist of specific field names to encrypt/decrypt (e.g. ['name', 'surname']). Any unlisted field remains plaintext. */
 	fields?: string[]
 	/** Whitelist of field names permitted to remain unencrypted in strict mode without triggering security violations (e.g. ['id', '_id']). */

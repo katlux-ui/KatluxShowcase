@@ -482,8 +482,10 @@ describe('C3: Cache × Field Encryption at Rest (TASK-025-3)', () => {
 			const cache = CMemoryCache.getInstance()
 			const cipher = new CWebCryptoEncryptionProvider(secretKey)
 
+			// Persisted field envelopes use record/field AAD decoupled from request method/URL,
+			// while the outer cache-at-rest envelope binds req:GET:/api/patients?filter=active.
 			const innerEnvelope = await cipher.encrypt('confidential-diagnosis', {
-				aad: 'aad:|record:rec-123|field:notes|req:GET:/api/patients?filter=active'
+				aad: 'aad:|record:rec-123|field:notes'
 			})
 			const rawPayload = {
 				id: 'rec-123',
@@ -508,6 +510,20 @@ describe('C3: Cache × Field Encryption at Rest (TASK-025-3)', () => {
 
 			const initial = await rp.request<any>('/api/patients', requestOptions)
 			expect(initial.notes).toBe('confidential-diagnosis')
+
+			// Verify outer cached envelope still enforces request-context AAD binding
+			const uniqueKey = rp.getUniqueKey('/api/patients', requestOptions)
+			const cachedOuter = await cache.get<any>(uniqueKey)
+			expect(cachedOuter.__encrypted).toBe(true)
+			expect(cachedOuter.aad).toBe(true)
+			await expect(
+				cipher.decryptValue(cachedOuter, {
+					url: '/api/patients?filter=archived',
+					method: 'GET',
+					bindRequestContextAad: true,
+					strict: true
+				})
+			).rejects.toThrow()
 
 			mockFetch.mockRejectedValue(new Error('Offline'))
 			const cached = await rp.request<any>('/api/patients', requestOptions)

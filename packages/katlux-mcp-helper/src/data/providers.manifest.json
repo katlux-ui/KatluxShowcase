@@ -905,7 +905,7 @@
   },
   "CLocalStorageKeyPinningStore": {
     "name": "CLocalStorageKeyPinningStore",
-    "description": "Browser LocalStorage key pinning storage adapter implementing IKeyPinningStore. Namespaces keys under katlux:pin:<namespace>:<entityId>.",
+    "description": "Browser LocalStorage key pinning storage adapter implementing IKeyPinningStore. Namespaces keys under katlux:pin:<namespace>:<entityId>, with per-key CAS mutex serialization (and navigator.locks when available), fail-closed corruption guards, and strict read-after-write verification.",
     "type": "client",
     "constructorOptions": [
       {
@@ -918,17 +918,17 @@
       {
         "name": "get",
         "signature": "(entityId: string) => Promise<IKeyPin | null>",
-        "description": "Retrieves pinned public key and fingerprint"
+        "description": "Retrieves and validates pinned public key record (returns null on missing or corrupted entries)"
       },
       {
         "name": "compareAndSet",
         "signature": "(entityId: string, expectedFingerprint: string | null, next: IKeyPin) => Promise<boolean>",
-        "description": "Atomic compare-and-set key pinning"
+        "description": "Serialized compare-and-set key pinning with pre-write snapshot guard, fail-closed corruption check, and read-after-write verification"
       },
       {
         "name": "delete",
         "signature": "(entityId: string) => Promise<void>",
-        "description": "Deletes key pin for entity"
+        "description": "Deletes key pin for entity under per-key serialization lock"
       },
       {
         "name": "clear",
@@ -938,7 +938,7 @@
     ],
     "cachingSupported": false,
     "encryptionSupported": true,
-    "recipe": "const store = new CLocalStorageKeyPinningStore('auth-service')\nawait store.compareAndSet('tenant-01', null, keyPinRecord)"
+    "recipe": "const store = new CLocalStorageKeyPinningStore('auth-service')\nawait store.compareAndSet('tenant-01', null, { entityId: 'tenant-01', fingerprint, pinnedAt: Date.now(), attestationSequence: 0 })"
   },
   "CIndexedDBKeyPinningStore": {
     "name": "CIndexedDBKeyPinningStore",

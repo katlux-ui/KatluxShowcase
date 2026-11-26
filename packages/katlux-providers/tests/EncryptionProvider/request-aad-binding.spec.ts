@@ -39,19 +39,28 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 			expect(normalizeUrl('/api/users?tag=vue&tag=javascript')).toBe('/api/users?tag=javascript&tag=vue')
 		})
 
-		it('filters out transient tracking and cache-busting query parameters', () => {
-			const dirtyUrl = '/api/users?utm_source=twitter&b=2&_t=123456789&a=1&fbclid=XYZ&gclid=123&utm_medium=cpc'
-			expect(normalizeUrl(dirtyUrl)).toBe('/api/users?a=1&b=2')
+		it('preserves cb, timestamp, _, _t, and all other query parameters by default', () => {
+			const urlWithParams = '/api/users?timestamp=1700000000&b=2&_t=123456789&cb=abc&_=99&a=1'
+			expect(normalizeUrl(urlWithParams)).toBe('/api/users?_=99&_t=123456789&a=1&b=2&cb=abc&timestamp=1700000000')
 		})
 
-		it('removes query delimiter when only transient tracking params were present', () => {
-			const allTransient = '/api/users?_t=99999&utm_campaign=winter_promo&fbclid=abc'
-			expect(normalizeUrl(allTransient)).toBe('/api/users')
+		it('strips query parameters only when explicitly configured via stripQueryParams', () => {
+			const dirtyUrl = '/api/users?utm_source=twitter&b=2&_t=123456789&cb=v1&timestamp=55&_=1&a=1&fbclid=XYZ&utm_medium=cpc'
+			expect(
+				normalizeUrl(dirtyUrl, { stripQueryParams: ['_t', 'cb', 'timestamp', '_', 'fbclid', 'utm_*'] })
+			).toBe('/api/users?a=1&b=2')
+		})
+
+		it('removes query delimiter when all query parameters were explicitly stripped', () => {
+			const allConfigured = '/api/users?_t=99999&utm_campaign=winter_promo&fbclid=abc'
+			expect(
+				normalizeUrl(allConfigured, { stripQueryParams: ['_t', 'utm_*', 'fbclid'] })
+			).toBe('/api/users')
 		})
 	})
 
 	describe('Decoupling HTTP Method from Persistent Field Envelopes (WebCrypto)', () => {
-		it('allows decrypting persistent field-level ciphertexts over GET that were written over POST (default bindRequestContextAad: false)', async () => {
+		it('allows decrypting persistent field-level ciphertexts over GET that were written over POST/PUT even with bindRequestContextAad: true', async () => {
 			const cipher = new CWebCryptoEncryptionProvider(secretKey)
 
 			const record = {
@@ -61,11 +70,12 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 				salary: 95000
 			}
 
-			// Written via POST /api/users with persistent field AAD (bindRequestContextAad: false)
+			// Written via POST /api/users with bindRequestContextAad: true enabled
 			const encryptedPostRecord = await cipher.encrypt(record, {
 				url: '/api/users',
 				method: 'POST',
-				bindRequestContextAad: false,
+				bindRequestContextAad: true,
+				strict: true,
 				fields: ['ssn', 'salary']
 			})
 
@@ -75,34 +85,52 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 			expect(encryptedPostRecord.ssn.__encrypted).toBe(true)
 			expect(encryptedPostRecord.salary.__encrypted).toBe(true)
 
-			// Decrypting the persistent record via GET /api/users/usr_101 succeeds
+			// Decrypting the persistent record via GET /api/users/usr_101 succeeds cleanly
 			const decryptedGetRecord = await cipher.decrypt(encryptedPostRecord, {
-				url: '/api/users/usr_101',
-				method: 'GET',
-				bindRequestContextAad: false,
-				fields: ['ssn', 'salary']
-			})
-
-			expect(decryptedGetRecord).toEqual(record)
-
-			// When bindRequestContextAad: true IS enabled, request context IS enforced on field envelopes (BUG-097)
-			const reqBoundRecord = await cipher.encrypt(record, {
-				url: '/api/users?t=1',
+				url: '/api/users/usr_101?include=details',
 				method: 'GET',
 				bindRequestContextAad: true,
+				strict: true,
 				fields: ['ssn', 'salary']
 			})
-			await expect(
-				cipher.decrypt(reqBoundRecord, {
-					url: '/api/users?t=2',
-					method: 'GET',
-					bindRequestContextAad: true,
-					fields: ['ssn', 'salary']
-				})
-			).rejects.toThrow()
+			expect(decryptedGetRecord).toEqual(record)
+
+			// Written via PUT /api/users/usr_101 also decrypts cleanly over GET /api/users?page=1
+			const encryptedPutRecord = await cipher.encrypt(record, {
+				url: '/api/users/usr_101',
+				method: 'PUT',
+				bindRequestContextAad: true,
+				strict: true,
+				fields: ['ssn', 'salary']
+			})
+			const decryptedFromPut = await cipher.decrypt(encryptedPutRecord, {
+				url: '/api/users?page=1',
+				method: 'GET',
+				bindRequestContextAad: true,
+				strict: true,
+				fields: ['ssn', 'salary']
+			})
+			expect(decryptedFromPut).toEqual(record)
+
+			// Single-field encryptField/decryptField also decouples HTTP method/URL
+			const fieldEnv = await cipher.encryptField('123-45-6789', {
+				recordId: 'usr_101',
+				fieldName: 'ssn',
+				url: '/api/users',
+				method: 'POST',
+				bindRequestContextAad: true
+			})
+			expect(await cipher.decryptField(fieldEnv, {
+				recordId: 'usr_101',
+				fieldName: 'ssn',
+				url: '/api/users/usr_101',
+				method: 'GET',
+				bindRequestContextAad: true,
+				strict: true
+			})).toBe('123-45-6789')
 		})
 
-		it('supports valueEncryption: true across POST vs GET when bindRequestContextAad: false and enforces request AAD when true', async () => {
+		it('supports valueEncryption: true across POST/PUT vs GET even when bindRequestContextAad: true', async () => {
 			const cipher = new CWebCryptoEncryptionProvider(secretKey)
 
 			const record = {
@@ -113,44 +141,23 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 			const postEncrypted = await cipher.encrypt(record, {
 				url: '/api/records?_t=987654321',
 				method: 'POST',
-				bindRequestContextAad: false,
+				bindRequestContextAad: true,
 				valueEncryption: true
 			})
 
 			expect(postEncrypted.email.__encrypted).toBe(true)
 			expect(postEncrypted.secretNote.__encrypted).toBe(true)
 
-			// Decrypt over GET with different URL and query
+			// Decrypt over GET with different URL and query succeeds
 			const getDecrypted = await cipher.decrypt(postEncrypted, {
-				url: '/api/records/usr_202?fields=all',
+				url: '/api/records/rec_202?fields=all',
 				method: 'GET',
-				bindRequestContextAad: false,
+				bindRequestContextAad: true,
+				strict: true,
 				valueEncryption: true
 			})
 
 			expect(getDecrypted).toEqual(record)
-
-			// When bindRequestContextAad: true, valueEncryption: true enforces request URL + query
-			const reqBound = await cipher.encrypt(record, {
-				url: '/api/records?t=1',
-				method: 'GET',
-				bindRequestContextAad: true,
-				valueEncryption: true
-			})
-			expect(await cipher.decrypt(reqBound, {
-				url: '/api/records?t=1',
-				method: 'GET',
-				bindRequestContextAad: true,
-				valueEncryption: true
-			})).toEqual(record)
-			await expect(
-				cipher.decrypt(reqBound, {
-					url: '/api/records?t=2',
-					method: 'GET',
-					bindRequestContextAad: true,
-					valueEncryption: true
-				})
-			).rejects.toThrow()
 		})
 
 		it('preserves persistent entity identity (prevents record and column transposition attacks)', async () => {
@@ -178,7 +185,7 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 	})
 
 	describe('Decoupling HTTP Method from Persistent Field Envelopes (NodeCrypto)', () => {
-		it('allows decrypting persistent field ciphertexts over GET that were written over POST in NodeCrypto', async () => {
+		it('allows decrypting persistent field ciphertexts over GET that were written over POST/PUT with bindRequestContextAad: true in NodeCrypto', async () => {
 			const nodeCipher = new CNodeCryptoEncryptionProvider(secretKey)
 
 			const record = {
@@ -187,28 +194,30 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 				apiKey: 'sk_live_secret_token_123'
 			}
 
-			// POST encryption with persistent field AAD (bindRequestContextAad: false)
+			// POST encryption with bindRequestContextAad: true enabled
 			const postEncrypted = await nodeCipher.encrypt(record, {
 				url: '/api/credentials',
 				method: 'POST',
-				bindRequestContextAad: false,
+				bindRequestContextAad: true,
+				strict: true,
 				fields: ['apiKey']
 			})
 
 			expect(postEncrypted.apiKey.__encrypted).toBe(true)
 
-			// GET decryption succeeds
+			// GET decryption succeeds with different method and URL
 			const getDecrypted = await nodeCipher.decrypt(postEncrypted, {
 				url: '/api/credentials/node_505',
 				method: 'GET',
-				bindRequestContextAad: false,
+				bindRequestContextAad: true,
+				strict: true,
 				fields: ['apiKey']
 			})
 
 			expect(getDecrypted).toEqual(record)
 		})
 
-		it('supports synchronous NodeCrypto field decryption across POST and GET context', () => {
+		it('supports synchronous NodeCrypto field decryption across POST/PUT and GET context with bindRequestContextAad: true', () => {
 			const nodeCipher = new CNodeCryptoEncryptionProvider(secretKey)
 
 			const record = {
@@ -216,17 +225,19 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 				token: 'bearer_sync_token_456'
 			}
 
-			const postEncrypted = nodeCipher.encryptSync(record, {
-				url: '/api/tokens',
-				method: 'POST',
-				bindRequestContextAad: false,
+			const putEncrypted = nodeCipher.encryptSync(record, {
+				url: '/api/tokens/sync_999',
+				method: 'PUT',
+				bindRequestContextAad: true,
+				strict: true,
 				fields: ['token']
 			})
 
-			const getDecrypted = nodeCipher.decryptSync(postEncrypted, {
-				url: '/api/tokens/sync_999',
+			const getDecrypted = nodeCipher.decryptSync(putEncrypted, {
+				url: '/api/tokens?active=1',
 				method: 'GET',
-				bindRequestContextAad: false,
+				bindRequestContextAad: true,
+				strict: true,
 				fields: ['token']
 			})
 
@@ -235,7 +246,7 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 	})
 
 	describe('Outer Transport Payload Replay Protection with Deterministic URL Normalization', () => {
-		it('successfully decrypts transport envelopes when query parameters are reordered or contain transient tracking params', async () => {
+		it('successfully decrypts transport envelopes when query parameters are reordered and rejects cb, timestamp, _, and _t tampering by default', async () => {
 			const cipher = new CWebCryptoEncryptionProvider(secretKey)
 
 			const transportPayload = {
@@ -243,24 +254,53 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 				amount: 500
 			}
 
-			// Encrypted for POST with query parameters and tracking flags
+			// Encrypted for POST with query parameters including cb, timestamp, _, _t
 			const encrypted = await cipher.encrypt(transportPayload, {
-				url: '/api/transfers?b=2&utm_source=email&a=1&_t=123456789',
+				url: '/api/transfers?b=2&cb=v1&timestamp=1700000000&_=1&a=1&_t=123456789',
 				method: 'POST',
 				bindRequestContextAad: true
 			})
 
-			// Decrypting with normalized equivalent URL (reordered query, different transient tracking flag)
+			// Positive: reordered equivalent URL decrypts cleanly
 			const decrypted = await cipher.decrypt(encrypted, {
-				url: '/api/transfers?a=1&fbclid=abc_xyz&b=2',
+				url: '/api/transfers?a=1&_t=123456789&_=1&timestamp=1700000000&cb=v1&b=2',
 				method: 'POST',
 				bindRequestContextAad: true
 			})
-
 			expect(decrypted).toEqual(transportPayload)
+
+			// Negative: mutating any of cb, timestamp, _, or _t rejects by default
+			for (const tamperedUrl of [
+				'/api/transfers?b=2&cb=v2&timestamp=1700000000&_=1&a=1&_t=123456789',
+				'/api/transfers?b=2&cb=v1&timestamp=1700000001&_=1&a=1&_t=123456789',
+				'/api/transfers?b=2&cb=v1&timestamp=1700000000&_=2&a=1&_t=123456789',
+				'/api/transfers?b=2&cb=v1&timestamp=1700000000&_=1&a=1&_t=999999999'
+			]) {
+				await expect(
+					cipher.decrypt(encrypted, {
+						url: tamperedUrl,
+						method: 'POST',
+						bindRequestContextAad: true
+					})
+				).rejects.toThrow()
+			}
+
+			// Explicit opt-in: aadStripQueryParams strips only configured parameters
+			const strippedEncrypted = await cipher.encrypt(transportPayload, {
+				url: '/api/transfers?b=2&_t=111&cb=old&a=1',
+				method: 'POST',
+				bindRequestContextAad: true,
+				aadStripQueryParams: ['_t', 'cb']
+			})
+			expect(await cipher.decrypt(strippedEncrypted, {
+				url: '/api/transfers?a=1&_t=999&cb=new&b=2',
+				method: 'POST',
+				bindRequestContextAad: true,
+				aadStripQueryParams: ['_t', 'cb']
+			})).toEqual(transportPayload)
 		})
 
-		it('rejects transport envelopes when HTTP method or non-transient query params mismatch', async () => {
+		it('rejects transport envelopes when HTTP method or non-stripped query params mismatch', async () => {
 			const cipher = new CWebCryptoEncryptionProvider(secretKey)
 
 			const transportPayload = { sensitiveAction: 'delete-all' }
@@ -290,18 +330,18 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 		})
 	})
 
-	describe('RequestProvider End-to-End POST Mutation and GET Fetch', () => {
+	describe('RequestProvider End-to-End POST/PUT Mutation and GET Fetch', () => {
 		beforeEach(() => {
 			vi.restoreAllMocks()
 		})
 
-		it('supports field-level encryption across request() mutations and fetches', async () => {
+		it('supports field-level encryption across POST/PUT mutations and GET fetches even with bindRequestContextAad: true and strict: true', async () => {
 			const mockDb: Record<string, any> = {}
 
 			// Mock $fetch to simulate server storing encrypted field payload and returning it on GET
-			const mockFetch = vi.fn().mockImplementation((requestUrl: string, opts: any) => {
+			const mockFetch = vi.fn().mockImplementation((_requestUrl: string, opts: any) => {
 				const method = opts?.method || 'GET'
-				if (method === 'POST') {
+				if (method === 'POST' || method === 'PUT') {
 					mockDb['rec_42'] = opts.body
 					return Promise.resolve({ ok: true, id: 'rec_42' })
 				}
@@ -316,7 +356,8 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 			rp.setEncryption({
 				enabled: true,
 				key: secretKey,
-				bindRequestContextAad: false,
+				bindRequestContextAad: true,
+				strict: true,
 				fields: ['taxNumber']
 			})
 
@@ -330,15 +371,29 @@ describe('BUG-024: Request AAD Context Binding & POST vs GET Field Decryption', 
 			expect(mockDb['rec_42'].taxNumber.__encrypted).toBe(true)
 			expect(mockDb['rec_42'].name).toBe('Acme Corp')
 
-			// 2. GET fetch reading record with different method and URL path
-			const fetched = await rp.request<any>('/api/companies/rec_42', {
-				method: 'GET'
+			// 2. GET fetch reading record with different method and URL path succeeds cleanly
+			const fetchedAfterPost = await rp.request<any>('/api/companies/rec_42', {
+				method: 'GET',
+				query: { view: 'full' }
 			})
-
-			expect(fetched).toEqual({
+			expect(fetchedAfterPost).toEqual({
 				id: 'rec_42',
 				name: 'Acme Corp',
 				taxNumber: 'TAX-999-XYZ'
+			})
+
+			// 3. PUT mutation updating record also decrypts cleanly on subsequent GET
+			await rp.request('/api/companies/rec_42', {
+				method: 'PUT',
+				body: { id: 'rec_42', name: 'Acme Corp', taxNumber: 'TAX-NEW-777' }
+			})
+			const fetchedAfterPut = await rp.request<any>('/api/companies', {
+				method: 'GET'
+			})
+			expect(fetchedAfterPut).toEqual({
+				id: 'rec_42',
+				name: 'Acme Corp',
+				taxNumber: 'TAX-NEW-777'
 			})
 		})
 	})

@@ -175,6 +175,16 @@ KTabs
 							td
 								code clearKeyring(): void
 							td Wipes the multi-key dictionary, allowed kids list, and active kid from memory.
+						tr
+							td clearKeys / dispose
+							td
+								code clearKeys(): void / dispose(): void
+							td Clears default keys, HMAC blind-index keys, keyrings, and signature keys from memory (recommended on logout).
+						tr
+							td normalizeUrl (static)
+							td
+								code static normalizeUrl(rawUrl?: string, options?: INormalizeUrlOptions): string
+							td Deterministically normalizes a request URL for transport AAD context binding. Preserves all query parameters (including #[code cb], #[code timestamp], #[code _], and #[code _t]) by default unless #[code options.stripQueryParams] is configured.
 
 			KPanel
 				template(#header) Related Classes &amp; Interfaces

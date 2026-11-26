@@ -6,6 +6,7 @@ import type {
 	IFieldEncryptionContext,
 	IKeyPair,
 	IKeyPinningStore,
+	INormalizeUrlOptions,
 	IProviderEncryptionOptions,
 	TKeyProvider,
 	TEncryptionAlgorithm
@@ -175,6 +176,10 @@ export function buildFieldAadFallbackOptions(
 	if (!allowFallback) return []
 	const fallbacks: IEncryptionContext[] = []
 	if (options?.bindRequestContextAad === true && (options?.url || options?.method)) {
+		fallbacks.push({
+			...boundOptions,
+			bindRequestContextAad: true
+		})
 		fallbacks.push(buildLegacyRequestContextOptions(boundOptions, fieldKey, options))
 	}
 	const hasBoundAad = boundOptions.aad !== baseOptions?.aad
@@ -224,15 +229,12 @@ export function prepareRecordForDecrypt(
 	return { targetKeys, keysToDecrypt, strictViolationKeys }
 }
 
-const TRANSIENT_TRACKING_PARAMS = new Set([
-	'_t', '_', 'timestamp', 'cb', 'nocache', '_ts',
-	'gclid', 'gbraid', 'wbraid', '_ga', '_gl',
-	'fbclid', 'msclkid', 'twclid', 'yclid',
-	'mc_cid', 'mc_eid', 'igshid', 'srsltid'
-])
-
-/** Deterministically normalizes a request URL for AAD context binding. */
-export function normalizeUrl(rawUrl?: string): string {
+/**
+ * Deterministically normalizes a request URL for AAD context binding.
+ * Preserves all query parameters by default (including `cb`, `timestamp`, `_`, and `_t`)
+ * unless explicitly listed in `options.stripQueryParams`.
+ */
+export function normalizeUrl(rawUrl?: string, options?: INormalizeUrlOptions): string {
 	if (!rawUrl || typeof rawUrl !== 'string') return ''
 	const trimmed = rawUrl.trim()
 	if (!trimmed) return ''
@@ -265,11 +267,32 @@ export function normalizeUrl(rawUrl?: string): string {
 
 	let normalizedQuery = ''
 	if (queryString) {
+		let exactStrip: Set<string> | undefined
+		let prefixStrip: string[] | undefined
+		if (options?.stripQueryParams) {
+			exactStrip = new Set<string>()
+			prefixStrip = []
+			for (const param of options.stripQueryParams) {
+				if (typeof param !== 'string') continue
+				const normalizedParam = param.trim().toLowerCase()
+				if (!normalizedParam) continue
+				if (normalizedParam.endsWith('*') && normalizedParam.length > 1) {
+					prefixStrip.push(normalizedParam.slice(0, -1))
+				} else {
+					exactStrip.add(normalizedParam)
+				}
+			}
+		}
+
 		const searchParams = new URLSearchParams(queryString)
 		const entries: [string, string][] = []
 		for (const [key, value] of searchParams.entries()) {
-			const lowerKey = key.toLowerCase()
-			if (TRANSIENT_TRACKING_PARAMS.has(lowerKey) || lowerKey.startsWith('utm_')) continue
+			if (exactStrip || prefixStrip) {
+				const lowerKey = key.toLowerCase()
+				if (exactStrip?.has(lowerKey) || prefixStrip?.some(prefix => lowerKey.startsWith(prefix))) {
+					continue
+				}
+			}
 			entries.push([key, value])
 		}
 		entries.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]))
@@ -283,7 +306,7 @@ export function normalizeUrl(rawUrl?: string): string {
 	return `${origin}${pathname}${normalizedQuery}`
 }
 
-/** Resolves effective AAD string/bytes with optional request-context binding. */
+/** Resolves effective AAD string/bytes with optional outer transport request-context binding. */
 export function resolveEffectiveAad(options?: IEncryptionContext): string | Uint8Array | ArrayBuffer | undefined {
 	if (!options) return undefined
 
@@ -298,10 +321,11 @@ export function resolveEffectiveAad(options?: IEncryptionContext): string | Uint
 	if (options.bindRequestContextAad === false) return rawAad
 
 	const hasReqContext = Boolean(options.url || options.method)
+	const normalizeOptions = options.aadStripQueryParams ? { stripQueryParams: options.aadStripQueryParams } : undefined
 	if (rawAad) {
 		if (options.bindRequestContextAad === true && hasReqContext) {
 			const m = (options.method || 'POST').toUpperCase()
-			const u = normalizeUrl(options.url)
+			const u = normalizeUrl(options.url, normalizeOptions)
 			const baseAad = typeof rawAad === 'string'
 				? rawAad
 				: (rawAad instanceof Uint8Array || rawAad instanceof ArrayBuffer)
@@ -315,14 +339,18 @@ export function resolveEffectiveAad(options?: IEncryptionContext): string | Uint
 
 	if (options.bindRequestContextAad === true && hasReqContext) {
 		const m = (options.method || 'POST').toUpperCase()
-		const u = normalizeUrl(options.url)
+		const u = normalizeUrl(options.url, normalizeOptions)
 		return `req:${m}:${u}`
 	}
 
 	return undefined
 }
 
-/** Deterministically binds record ID, contextual sibling fields, request context, and field name into AAD. */
+/**
+ * Deterministically binds record ID, contextual sibling fields, and field name into persistent field AAD.
+ * Intentionally decouples HTTP request context (`bindRequestContextAad: false`) so persisted field-level
+ * ciphertexts encrypted over POST/PUT decrypt cleanly when subsequently fetched over GET.
+ */
 export function bindFieldAad(data: any, field: string, options?: IEncryptionContext): IEncryptionContext {
 	let explicitAad: string | undefined
 	if (options?.aad) {
@@ -336,22 +364,15 @@ export function bindFieldAad(data: any, field: string, options?: IEncryptionCont
 		}
 	}
 
-	let reqPart = ''
-	if (options?.bindRequestContextAad === true && (options?.url || options?.method)) {
-		const m = (options.method || 'POST').toUpperCase()
-		const u = normalizeUrl(options.url)
-		reqPart = `|req:${m}:${u}`
-	}
-
 	return {
 		...options,
+		bindRequestContextAad: false,
 		aad: buildCanonicalFieldAad({
 			data,
 			field,
 			baseAad: options?.baseAad,
 			explicitAad,
-			aadFields: options?.aadFields,
-			reqPart
+			aadFields: options?.aadFields
 		})
 	}
 }
@@ -722,6 +743,7 @@ export const ENCRYPTION_CONTEXT_KEYS = assertExhaustiveKeys<IEncryptionOperation
 	...PROVIDER_CONSTRUCTOR_OPTION_KEYS,
 	'key',
 	'bindRequestContextAad',
+	'aadStripQueryParams',
 	'fields',
 	'unencryptedFields',
 	'strict',

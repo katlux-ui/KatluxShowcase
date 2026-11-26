@@ -181,7 +181,7 @@ Transposition (moving the ciphertext to a different record or column) causes GCM
 
 ## 8. Request Context AAD Binding (`bindRequestContextAad`)
 
-Outer transport envelopes can optionally bind the HTTP request method and canonical normalized URL into AEAD AAD (`req:${method}:${normalizedUrl}`) to prevent replay attacks and cross-endpoint payload redirection:
+Outer transport envelopes can optionally bind the HTTP request method and canonical normalized URL into AEAD AAD (`req:${method}:${normalizedUrl}`) to prevent replay attacks and cross-endpoint payload redirection. Request-context AAD applies **exclusively** to outer transport envelopes and is never bound into persisted field-level envelopes (`fields`, `valueEncryption: true`, `encryptField`/`decryptField`), ensuring records written over `POST`/`PUT` decrypt cleanly when fetched over `GET`:
 
 ```ts
 import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
@@ -191,13 +191,25 @@ const cipher = EncryptionProviderFactory.create({
   key: myKey
 })
 
-// Outbound request bodies bind canonical URL and method:
+// Outbound request bodies bind canonical URL and method (all query params preserved by default):
 const payload = await cipher.encrypt(data, {
   bindRequestContextAad: true, // default: false (opt-in)
   method: 'POST',
   url: '/api/transfers?b=2&a=1&_t=1730000000'
 })
-// Bound AAD: req:POST:/api/transfers?a=1&b=2 (_t stripped, query keys sorted)
+// Bound AAD: req:POST:/api/transfers?_t=1730000000&a=1&b=2 (query keys sorted; cb, timestamp, _, _t preserved)
+
+// Opt in to stripping specific query parameters during AAD URL normalization:
+const strippedPayload = await cipher.encrypt(data, {
+  bindRequestContextAad: true,
+  aadStripQueryParams: ['_t', 'utm_*'],
+  method: 'POST',
+  url: '/api/transfers?b=2&a=1&_t=1730000000&utm_source=email'
+})
+// Bound AAD: req:POST:/api/transfers?a=1&b=2
+
+// Standalone URL normalization helper (AEncryptionProvider.normalizeUrl / normalizeUrl):
+// normalizeUrl(url, { stripQueryParams: ['_t', 'utm_*'] }) // INormalizeUrlOptions
 ```
 
 > **Decoupling Rule**: Persistent entity and field-level ciphertext envelopes (`fields` / `valueEncryption`) bind entity identity (`record:<id>|field:<name>`), NOT transient transport methods or URLs. This ensures resources encrypted during `POST` remain seamlessly readable when fetched via `GET`.

@@ -1,12 +1,14 @@
 # [TASK-147-03] Fix request-context AAD field binding on POST-to-GET and harden AAD URL & pinning store
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: @katlux/providers
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T13:59:12.617Z
+- **Updated**: 2026-11-26
+- **Closed At**: 2026-11-26T22:02:44.477Z
 
 ---
 
@@ -25,7 +27,7 @@ Context-binding and local pinning consistency issues from TASK-147:\n1. **Broken
 
 ## 3. Acceptance Criteria
 
-- [ ] Apply bindRequestContextAad (HTTP method + normalized URL) exclusively to outer transport envelopes, never to persisted field-level envelopes.
-- [ ] Verify records encrypted via POST/PUT with field-level encryption and bindRequestContextAad enabled decrypt cleanly when fetched via GET.
-- [ ] Stop stripping cb, timestamp, _, and _t query parameters during AAD URL normalization unless explicitly configured.
-- [ ] Harden CLocalStorageKeyPinningStore compare-and-set validation against concurrent mutation/serialization races and add unit tests.
+- [x] Apply bindRequestContextAad (HTTP method + normalized URL) exclusively to outer transport envelopes, never to persisted field-level envelopes.
+- [x] Verify records encrypted via POST/PUT with field-level encryption and bindRequestContextAad enabled decrypt cleanly when fetched via GET.
+- [x] Stop stripping cb, timestamp, _, and _t query parameters during AAD URL normalization unless explicitly configured.
+- [x] Harden CLocalStorageKeyPinningStore compare-and-set validation against concurrent mutation/serialization races and add unit tests.
