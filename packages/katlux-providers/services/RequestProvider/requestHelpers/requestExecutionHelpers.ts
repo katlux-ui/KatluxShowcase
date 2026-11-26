@@ -39,6 +39,26 @@ export function attachInFlightAbortListener<T>(
 }
 
 /**
+ * Verifies that a payload is genuinely a top-level encrypted envelope (not plaintext or
+ * a partially field-encrypted record) before wrapping/queuing or replaying binary data.
+ */
+export function isEncryptedBinaryEnvelope(provider: IEncryptionProvider, payload: any): boolean {
+	if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+		return false
+	}
+	if (payload.__encrypted !== true || typeof payload.ciphertext !== 'string' || payload.ciphertext.length === 0) {
+		return false
+	}
+	if (payload.iv !== undefined && (typeof payload.iv !== 'string' || payload.iv.length === 0)) {
+		return false
+	}
+	if (typeof provider.isEncrypted === 'function') {
+		return provider.isEncrypted(payload)
+	}
+	return true
+}
+
+/**
  * Encrypts an offline-queued mutation body (including optional binary/FormData serialization).
  */
 export async function prepareEncryptedQueuedBody(
@@ -61,10 +81,21 @@ export async function prepareEncryptedQueuedBody(
 			return rawBody
 		}
 		const serialized = await serializeQueueBody(rawBody)
+		const binaryContext: IEncryptionContext = buildRequestEncryptionContext(encOptions, effectiveUrl, method, isServer)
+		delete binaryContext.fields
+		delete binaryContext.unencryptedFields
+		delete binaryContext.aadFields
+		binaryContext.valueEncryption = false
 		const encryptedPayload = await cipherProvider.encrypt(
 			serialized,
-			buildRequestEncryptionContext(encOptions, effectiveUrl, method, isServer)
+			binaryContext
 		)
+		if (!isEncryptedBinaryEnvelope(cipherProvider, encryptedPayload)) {
+			throw new Error(
+				'[RequestProvider] ERR_BINARY_ENCRYPTION_FAILED: encryptBinary requires a valid encrypted envelope ' +
+				'before queuing binary payloads, but the cipher provider returned an unencrypted or invalid payload.'
+			)
+		}
 		const kid = encOptions.kid || encOptions.keyId || encOptions.activeKid
 		let resolvedAad: string | undefined
 		if (typeof encOptions.aad === 'string') {
@@ -76,6 +107,9 @@ export async function prepareEncryptedQueuedBody(
 				const res = (encOptions.aad as any)(undefined, '')
 				if (typeof res === 'string') resolvedAad = res
 			} catch {}
+		}
+		if (resolvedAad === undefined && encOptions.baseAad) {
+			resolvedAad = encOptions.baseAad
 		}
 		return {
 			__katlux_encrypted_binary_payload: true,

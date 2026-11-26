@@ -1,12 +1,13 @@
 # [TASK-142] SECURITY: Fix encryptBinary writing plaintext to queue when field-level encryption is configured
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: providers
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:45:37.255Z
 - **Updated**: 2026-11-26
+- **Closed At**: 2026-11-26T18:50:09.327Z
 
 ---
 
@@ -26,5 +27,5 @@ Specifically, `FormData` / binary file bodies are passed through field-level enc
 
 ## 3. Acceptance Criteria
 
-- [ ] Ignore the field-level encryption field list when encrypting queued binary bodies.
-- [ ] Verify that the encryptBinary output is genuinely an encrypted envelope before wrapping/queuing, failing closed if not.
+- [x] Ignore the field-level encryption field list when encrypting queued binary bodies.
+- [x] Verify that the encryptBinary output is genuinely an encrypted envelope before wrapping/queuing, failing closed if not.

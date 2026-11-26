@@ -415,5 +415,223 @@ describe('C1: Request Queue × Encryption — FormData & Binary Payloads', () =>
 			expect(text).toBe('blob-secret-payload')
 		})
 	})
+
+	// ── TASK-142: encryptBinary with Field-Level Encryption & Fail-Closed Envelope Verification ──
+	describe('TASK-142: encryptBinary ignores field-level filter and fails closed on non-envelope output', () => {
+		it.each([
+			EQueueStorage.Memory,
+			EQueueStorage.LocalStorage,
+			EQueueStorage.IndexedDB
+		])('encrypts queued FormData (including File bytes and fields) when field-level encryption is configured (%s)', async (backend) => {
+			RequestQueue.setStorageBackend(backend)
+
+			let flushedOptions: any = null
+			const mockFetch = vi.fn().mockImplementation((_url, opts) => {
+				flushedOptions = opts
+				return Promise.resolve({ ok: true })
+			})
+			;(globalThis as any).$fetch = mockFetch
+
+			const rp = new RequestProvider()
+			rp.setQueue(true)
+			rp.setEncryption({
+				enabled: true,
+				encryptBinary: true,
+				key: secretKey,
+				fields: ['ssn', 'email']
+			})
+
+			const fileText = 'classified-medical-attachment-body-987654'
+			const fileBase64 = Buffer.from(fileText, 'utf8').toString('base64')
+			const file = new File([fileText], 'report.txt', { type: 'text/plain' })
+			const fd = new FormData()
+			fd.append('attachment', file)
+			fd.append('note', 'confidential-form-note-value')
+
+			await rp.registerRequest('/api/upload-field-enc', {
+				method: 'POST',
+				body: fd,
+				queue: true
+			})
+
+			const queue = RequestQueue.getQueue()
+			expect(queue).toHaveLength(1)
+			const queuedBody = queue[0].options.body
+			expect(queuedBody.__katlux_encrypted_binary_payload).toBe(true)
+			expect(queuedBody.payload.__encrypted).toBe(true)
+			expect(typeof queuedBody.payload.ciphertext).toBe('string')
+			expect(queuedBody.payload.ciphertext.length).toBeGreaterThan(0)
+			expect(typeof queuedBody.payload.iv).toBe('string')
+			expect(queuedBody.payload.__katlux_type).toBeUndefined()
+
+			const assertNoPlaintextLeak = (serialized: string) => {
+				expect(serialized).not.toContain(fileText)
+				expect(serialized).not.toContain(fileBase64)
+				expect(serialized).not.toContain('confidential-form-note-value')
+				expect(serialized).not.toContain('report.txt')
+				expect(serialized).not.toContain('"__katlux_type"')
+			}
+
+			assertNoPlaintextLeak(JSON.stringify(queue))
+
+			if (backend === EQueueStorage.Memory) {
+				const adapter = QueueStorageFactory.getAdapter(EQueueStorage.Memory)
+				assertNoPlaintextLeak(JSON.stringify(await adapter.loadQueue()))
+			} else if (backend === EQueueStorage.LocalStorage) {
+				const rawLs = localStorage.getItem('katlux:queue')
+				expect(rawLs).not.toBeNull()
+				assertNoPlaintextLeak(rawLs!)
+			} else if (backend === EQueueStorage.IndexedDB) {
+				const store = mockDb?.stores.get('queue')
+				assertNoPlaintextLeak(JSON.stringify(store?.data.get('katlux_queue') || []))
+			}
+
+			// Replay must decrypt and reconstitute the original FormData & File
+			await RequestQueue.flushAll()
+			expect(mockFetch).toHaveBeenCalledTimes(1)
+			expect(flushedOptions.body).toBeInstanceOf(FormData)
+			expect(flushedOptions.body.get('note')).toBe('confidential-form-note-value')
+			const flushedFile = flushedOptions.body.get('attachment')
+			expect(flushedFile).toBeInstanceOf(File)
+			expect((flushedFile as File).name).toBe('report.txt')
+			expect(await (flushedFile as File).text()).toBe(fileText)
+		})
+
+		it('encrypts binary payload as a single envelope even when fields overlap internal keys (data/name), valueEncryption is true, and baseAad/aadFields are configured', async () => {
+			let flushedOptions: any = null
+			const mockFetch = vi.fn().mockImplementation((_url, opts) => {
+				flushedOptions = opts
+				return Promise.resolve({ ok: true })
+			})
+			;(globalThis as any).$fetch = mockFetch
+
+			const rp = new RequestProvider()
+			rp.setQueue(true)
+			rp.setEncryption({
+				enabled: true,
+				encryptBinary: true,
+				key: secretKey,
+				fields: ['data', 'name'],
+				valueEncryption: true,
+				baseAad: 'tenant:42:uploads',
+				aadFields: ['tenantId']
+			})
+
+			const blobSecret = 'overlapping-field-secret-payload'
+			const blobBase64 = Buffer.from(blobSecret, 'utf8').toString('base64')
+			const file = new File([blobSecret], 'secret.bin', { type: 'application/octet-stream' })
+
+			await rp.registerRequest('/api/upload-overlap', {
+				method: 'POST',
+				body: file,
+				queue: true
+			})
+
+			const queue = RequestQueue.getQueue()
+			expect(queue).toHaveLength(1)
+			const queuedBody = queue[0].options.body
+			expect(queuedBody.__katlux_encrypted_binary_payload).toBe(true)
+			expect(queuedBody.payload.__encrypted).toBe(true)
+			expect(queuedBody.payload.__katlux_type).toBeUndefined()
+			expect(queuedBody.aad).toBe('tenant:42:uploads')
+
+			const serialized = JSON.stringify(queue)
+			expect(serialized).not.toContain(blobSecret)
+			expect(serialized).not.toContain(blobBase64)
+			expect(serialized).not.toContain('secret.bin')
+
+			await RequestQueue.flushAll()
+			expect(mockFetch).toHaveBeenCalledTimes(1)
+			expect(flushedOptions.body).toBeInstanceOf(File)
+			expect((flushedOptions.body as File).name).toBe('secret.bin')
+			expect(await (flushedOptions.body as File).text()).toBe(blobSecret)
+		})
+
+		it('preserves field-level encryption for non-binary JSON bodies when encryptBinary and fields are both configured', async () => {
+			const rp = new RequestProvider()
+			rp.setQueue(true)
+			rp.setEncryption({
+				enabled: true,
+				encryptBinary: true,
+				key: secretKey,
+				fields: ['ssn']
+			})
+
+			await rp.registerRequest('/api/users', {
+				method: 'POST',
+				body: { id: 'user-7', ssn: '123-45-6789' },
+				queue: true
+			})
+
+			const queue = RequestQueue.getQueue()
+			expect(queue).toHaveLength(1)
+			const queuedBody = queue[0].options.body
+			expect(queuedBody.__katlux_encrypted_binary_payload).toBeUndefined()
+			expect(queuedBody.id).toBe('user-7')
+			expect(queuedBody.ssn.__encrypted).toBe(true)
+			expect(typeof queuedBody.ssn.ciphertext).toBe('string')
+			expect(JSON.stringify(queue)).not.toContain('123-45-6789')
+		})
+
+		it.each([
+			['plaintext passthrough', (data: any) => data],
+			['partial field-encrypted object', () => ({ __katlux_type: 'FormData', entries: { __encrypted: true, ciphertext: 'abc', iv: 'def', alg: 'AES-GCM' } })],
+			['empty ciphertext envelope', () => ({ __encrypted: true, ciphertext: '', iv: 'def', alg: 'AES-GCM' })],
+			['empty iv envelope', () => ({ __encrypted: true, ciphertext: 'abc', iv: '', alg: 'AES-GCM' })],
+			['primitive string output', () => 'not-an-envelope'],
+			['null output', () => null]
+		])('fails closed without queuing when cipher provider returns %s for encryptBinary', async (_label, fakeEncrypt) => {
+			const rp = new RequestProvider()
+			rp.setQueue(true)
+			rp.setEncryption({
+				enabled: true,
+				encryptBinary: true,
+				customProvider: {
+					encrypt: vi.fn().mockImplementation(async (data: any) => fakeEncrypt(data)),
+					decrypt: vi.fn().mockImplementation(async (data: any) => data)
+				}
+			})
+
+			const fd = new FormData()
+			fd.append('secret', 'must-never-be-queued-in-plaintext')
+
+			await expect(
+				rp.registerRequest('/api/upload-fail-closed', {
+					method: 'POST',
+					body: fd,
+					queue: true
+				})
+			).rejects.toThrow('ERR_BINARY_ENCRYPTION_FAILED')
+
+			expect(RequestQueue.getQueue()).toHaveLength(0)
+			expect(localStorage.getItem('katlux:queue')).toBeNull()
+		})
+
+		it('refuses to flush a tampered __katlux_encrypted_binary_payload wrapper whose inner payload is not an encrypted envelope', async () => {
+			const mockFetch = vi.fn().mockResolvedValue({ ok: true })
+			;(globalThis as any).$fetch = mockFetch
+
+			const cipher = new CWebCryptoEncryptionProvider(secretKey)
+			RequestQueue.setCipherProvider(cipher)
+
+			await RequestQueue.enqueue({
+				url: '/api/tampered-upload',
+				method: 'POST',
+				options: {
+					body: {
+						__katlux_encrypted_binary_payload: true,
+						payload: {
+							__katlux_type: 'FormData',
+							entries: [['secret', 'injected-plaintext']]
+						}
+					}
+				},
+				tags: []
+			})
+
+			await RequestQueue.flushAll()
+			expect(mockFetch).not.toHaveBeenCalled()
+		})
+	})
 })
 

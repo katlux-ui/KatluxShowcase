@@ -13,6 +13,7 @@ import {
 	sanitizeQueuedOptions,
 	serializeQueueBody
 } from './requestHelpers/queueSerializationHelpers'
+import { isEncryptedBinaryEnvelope } from './requestHelpers/requestExecutionHelpers'
 
 export { SENSITIVE_HEADER_KEYS }
 
@@ -408,6 +409,11 @@ export class RequestQueue {
 				throw new Error(
 					`[RequestQueue] Cannot flush encrypted binary payload: no cipher provider registered for kid '${kid || 'default'}'. ` +
 					`Register a cipher resolver via RequestQueue.setCipherResolver() or RequestQueue.setCipherProvider().`
+				)
+			}
+			if (!isEncryptedBinaryEnvelope(cipher, rawBody.payload)) {
+				throw new Error(
+					'[RequestQueue] ERR_BINARY_ENCRYPTION_FAILED: Refusing to flush queued binary wrapper containing an unencrypted or invalid payload.'
 				)
 			}
 			const effectiveUrl = this.resolveFullRequestUrl(url, options.query)
