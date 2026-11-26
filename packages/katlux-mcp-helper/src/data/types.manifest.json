@@ -1,4 +1,34 @@
 {
+  "EEncryptionAlgorithm": {
+    "name": "EEncryptionAlgorithm",
+    "kind": "enum",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import { EEncryptionAlgorithm } from '@katlux/providers'",
+    "definition": "export enum EEncryptionAlgorithm {\n\tAES_GCM = 'AES-GCM',\n\tAES_CBC = 'AES-CBC',\n\tRSA_OAEP_4096_AES_GCM_256 = 'RSA-OAEP-4096+AES-GCM-256',\n\tECDH_P256_AES_GCM_256 = 'ECDH-P-256+AES-GCM-256',\n\tNODE_CRYPTO = 'NODE-CRYPTO'\n}",
+    "description": "Strict runtime enum of built-in cryptographic algorithms accepted by EncryptionProviderFactory",
+    "relatedTypes": ["TProviderEncryptionAlgorithm", "IProviderEncryptionOptions"]
+  },
+  "TProviderEncryptionAlgorithm": {
+    "name": "TProviderEncryptionAlgorithm",
+    "kind": "type",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { TProviderEncryptionAlgorithm } from '@katlux/providers'",
+    "definition": "export type TProviderEncryptionAlgorithm = TSymmetricAlgorithm | TRSAAlgorithm | TECDHAlgorithm | TNodeCryptoAlgorithm",
+    "description": "Strict closed union of supported encryption algorithms for EncryptionProviderFactory and IProviderEncryptionOptions",
+    "relatedTypes": ["EEncryptionAlgorithm", "IProviderEncryptionOptions"]
+  },
+  "ICbcKeyPair": {
+    "name": "ICbcKeyPair",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { ICbcKeyPair } from '@katlux/providers'",
+    "definition": "export interface ICbcKeyPair {\n\tencKey: CryptoKey\n\tmacKey: CryptoKey\n}",
+    "description": "Pre-derived symmetric key pair container for CWebCryptoAESCBCProvider",
+    "relatedTypes": ["TCbcKeyProvider"]
+  },
   "IDataFilter": {
     "name": "IDataFilter",
     "kind": "interface",

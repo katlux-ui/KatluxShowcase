@@ -1,7 +1,7 @@
 import type { IEncryptedPayload, TKeyProvider, IDecryptErrorInfo } from './envelope'
-import type { IKeyPair, IKeyPinningStore, IVerifyAndPinOptions } from './keyring'
+import type { IKeyPair, TCbcKeyProvider, IKeyPinningStore, IVerifyAndPinOptions } from './keyring'
 import type { TRangeBucketConfig } from './search'
-import type { TEncryptionAlgorithm, TKdfStrategy, TKdfHash } from './algorithms'
+import type { TEncryptionAlgorithm, TProviderEncryptionAlgorithm, TKdfStrategy, TKdfHash } from './algorithms'
 
 /**
  * Shared constructor, keyring, KDF, policy, and asymmetric-security options
@@ -72,7 +72,7 @@ export interface IBaseEncryptionProviderOptions {
  */
 export interface IEncryptionOperationOptions extends IBaseEncryptionProviderOptions {
 	/** Secret key, passphrase, CryptoKey, key pair, or async key provider function */
-	key?: TKeyProvider | IKeyPair
+	key?: TCbcKeyProvider | IKeyPair
 	/**
 	 * Whether to bind the request context (HTTP method and canonical normalized URL as `req:${method}:${normalizedUrl}`) into AEAD Authenticated Additional Data (AAD) on outer transport payloads.
 	 * Defaults to false (opt-in). When enabled (true), mitigates replay and cross-endpoint confusion attacks on outer transport envelopes.
@@ -227,8 +227,8 @@ export interface IProviderEncryptionOptions extends IEncryptionOperationOptions 
 	preEncrypted?: boolean
 	/** Minimum query length for trigram substring searches (default: 3). Queries shorter than this use fallback verification. */
 	minSearchLength?: number
-	/** Cryptographic algorithm identifier (defaults to 'AES-GCM') */
-	algorithm?: TEncryptionAlgorithm
+	/** Strict cryptographic algorithm identifier (defaults to `EEncryptionAlgorithm.AES_GCM` / `'AES-GCM'`) */
+	algorithm?: TProviderEncryptionAlgorithm
 	/** Custom cipher adapter implementing IEncryptionProvider (e.g. CRSAEncryptionProvider, CECDHEncryptionProvider, CWebCryptoAESCBCProvider) */
 	customProvider?: IEncryptionProvider
 	/** Whether to use synchronous Node.js crypto provider (CNodeCryptoEncryptionProvider) */

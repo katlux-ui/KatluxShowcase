@@ -1,4 +1,4 @@
-import type { IEncryptedPayload } from './envelope'
+import type { IEncryptedPayload, TRawKey, TKeyProvider } from './envelope'
 import type { TEncryptionAlgorithm, TKdfHash } from './algorithms'
 
 /**
@@ -8,6 +8,22 @@ export interface IKeyPair {
 	publicKey: CryptoKey
 	privateKey: CryptoKey
 }
+
+/**
+ * Pre-derived symmetric key pair container for authenticated AES-CBC + HMAC-SHA-256 providers.
+ */
+export interface ICbcKeyPair {
+	encKey: CryptoKey
+	macKey: CryptoKey
+}
+
+/**
+ * Accepted key provider union for authenticated AES-CBC + HMAC-SHA-256 providers.
+ */
+export type TCbcKeyProvider =
+	| TKeyProvider
+	| ICbcKeyPair
+	| (() => TRawKey | ICbcKeyPair | Promise<TRawKey | ICbcKeyPair>)
 
 /**
  * Represents a key wrapped by a key-encrypting key (KEK) using AES-KW or asymmetric wrapping.

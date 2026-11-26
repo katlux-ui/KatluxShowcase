@@ -4,6 +4,7 @@ import type {
 	IEncryptionContext,
 	IFieldEncryptionContext,
 	IBaseEncryptionProviderOptions,
+	TCbcKeyProvider,
 	IKeyPair,
 	IKeyPinningStore,
 	IVerifyAndPinOptions,
@@ -16,7 +17,8 @@ import {
 	safeSetProperty,
 	isAuthOrDecryptionError,
 	areKeysIdentical,
-	attachSaltDerivationBudget
+	attachSaltDerivationBudget,
+	assertValidKeyMaterial
 } from './cryptoUtils'
 import { CKeyManager } from './CKeyManager'
 import {
@@ -56,7 +58,7 @@ export interface IDecryptBatchSession {
  * and enforces the isomorphic IEncryptionProvider contract.
  */
 export abstract class AEncryptionProvider implements IEncryptionProvider {
-	protected defaultKey?: TKeyProvider | IKeyPair
+	protected defaultKey?: TCbcKeyProvider | IKeyPair
 	protected _hmacKey?: TKeyProvider
 	protected keys?: Record<string, TKeyProvider | IKeyPair>
 	protected activeKid?: string
@@ -76,23 +78,24 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	protected _configuredKid?: string
 	protected _usesAsymmetricEnvelopeSignature = false
 
+	protected _allowsCbcKeyPair(): boolean {
+		return false
+	}
+
 	constructor(
-		key?: TKeyProvider | IKeyPair | any,
+		key?: TCbcKeyProvider | IKeyPair,
 		options?: IBaseEncryptionProviderOptions
 	) {
-		if (
-			key &&
-			typeof key === 'object' &&
-			!('algorithm' in key) &&
-			!('publicKey' in key) &&
-			!ArrayBuffer.isView(key) &&
-			!(key instanceof ArrayBuffer) &&
-			(key.keys || key.activeKid || key.allowedKids)
-		) {
-			options = key
-			key = undefined
+		if (key !== undefined) {
+			assertValidKeyMaterial(key, {
+				context: this.constructor.name,
+				allowFunction: true,
+				allowCryptoKey: true,
+				allowCbcKeyPair: this._allowsCbcKeyPair(),
+				allowEmpty: true
+			})
+			this.defaultKey = key
 		}
-		if (key !== undefined) this.defaultKey = key
 		if (options?.kid || options?.keyId) this._configuredKid = options.kid || options.keyId
 		if (options?.keys) this.keys = options.keys
 		if (options?.activeKid) this.activeKid = options.activeKid
@@ -147,14 +150,23 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		}
 	}
 
-	setDefaultKey(key: TKeyProvider | IKeyPair): void {
+	setDefaultKey(key: TCbcKeyProvider | IKeyPair): void {
+		if (key !== undefined && key !== null) {
+			assertValidKeyMaterial(key, {
+				context: this.constructor.name,
+				allowFunction: true,
+				allowCryptoKey: true,
+				allowCbcKeyPair: this._allowsCbcKeyPair(),
+				allowEmpty: true
+			})
+		}
 		if (key && this._hmacKey && areKeysIdentical(key, this._hmacKey)) {
 			throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
 		}
 		this.defaultKey = key || undefined
 	}
 
-	getDefaultKey(): TKeyProvider | IKeyPair | undefined {
+	getDefaultKey(): TCbcKeyProvider | IKeyPair | undefined {
 		return this.defaultKey
 	}
 
@@ -229,7 +241,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		// Default: no-op. Override in providers that maintain a key cache.
 	}
 
-	protected async resolveRawKey(keyProvider?: TKeyProvider | IKeyPair | any): Promise<TRawKey> {
+	protected async resolveRawKey(keyProvider?: TCbcKeyProvider | IKeyPair): Promise<TRawKey> {
 		const target = keyProvider || (this.keys && this.activeKid ? this.keys[this.activeKid] : undefined) || this.defaultKey
 		if (!target) {
 			throw new Error(
@@ -237,17 +249,22 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 				`A valid key must be supplied from your authentication or secret management system.`
 			)
 		}
+		assertValidKeyMaterial(target, {
+			context: this.constructor.name,
+			allowFunction: true,
+			allowCryptoKey: true,
+			allowCbcKeyPair: this._allowsCbcKeyPair(),
+			allowEmpty: true
+		})
 		const rawKey = typeof target === 'function' ? await target() : target
-		if (
-			!rawKey ||
-			(typeof rawKey === 'string' && rawKey.trim().length === 0) ||
-			(typeof rawKey === 'object' && 'byteLength' in rawKey && (rawKey as any).byteLength === 0)
-		) {
-			throw new Error(
-				`[${this.constructor.name}] No encryption key or keyProvider was supplied. Key provider resolved to empty or undefined key.`
-			)
-		}
-		return rawKey
+		assertValidKeyMaterial(rawKey, {
+			context: this.constructor.name,
+			allowFunction: false,
+			allowCryptoKey: true,
+			allowCbcKeyPair: this._allowsCbcKeyPair(),
+			emptyMessage: `[${this.constructor.name}] No encryption key or keyProvider was supplied. Key provider resolved to empty or undefined key.`
+		})
+		return rawKey as TRawKey
 	}
 
 	static isEncrypted(payload: any): boolean {
@@ -374,7 +391,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	protected _resolveDecryptionKeyForEnvelope(
 		payload: any,
 		options?: IEncryptionContext
-	): TKeyProvider | IKeyPair | undefined {
+	): TCbcKeyProvider | IKeyPair | undefined {
 		const effectiveKeys = options?.keys || this.keys
 		const effectiveActiveKid = options?.activeKid || this.activeKid
 

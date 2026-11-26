@@ -30,19 +30,24 @@ Combines RSA-OAEP key wrapping with AES-256-GCM payload encryption.
 
 ### Basic Usage
 ```ts
-import { CRSAEncryptionProvider, CKeyManager } from '@katlux/providers'
+import { EncryptionProviderFactory, EEncryptionAlgorithm, CKeyManager } from '@katlux/providers'
 
 // 1. Generate or import recipient keypair:
 const keypair = await CKeyManager.generateRSAKeyPair(4096, 'SHA-256', true)
 
-// 2. Sender configures provider with recipient public key:
-const senderCipher = new CRSAEncryptionProvider({
+// 2. Sender configures provider with recipient public key (type-safe algorithm enum -> returns CRSAEncryptionProvider):
+const senderCipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.RSA_OAEP_4096_AES_GCM_256,
   recipientPublicKey: keypair.publicKey
 })
+// Shorthand static factory / static constructor equivalents:
+// const senderCipher = EncryptionProviderFactory.rsa({ recipientPublicKey: keypair.publicKey })
+// const senderCipher = CRSAEncryptionProvider.create({ recipientPublicKey: keypair.publicKey })
 const envelope = await senderCipher.encrypt({ secretDocument: 'Confidential content' })
 
 // 3. Recipient configures provider with private key:
-const recipientCipher = new CRSAEncryptionProvider({
+const recipientCipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.RSA_OAEP_4096_AES_GCM_256,
   recipientPrivateKey: keypair.privateKey
 })
 const data = await recipientCipher.decrypt(envelope)
@@ -56,22 +61,27 @@ Uses Elliptic Curve Diffie-Hellman (P-256 by default) with an ephemeral keypair 
 
 ### Basic Usage
 ```ts
-import { CECDHEncryptionProvider, CKeyManager } from '@katlux/providers'
+import { EncryptionProviderFactory, EEncryptionAlgorithm, CKeyManager } from '@katlux/providers'
 
 // 1. Recipient generates ECDH keypair:
 const keypair = await CKeyManager.generateECDHKeyPair('P-256')
 
-// 2. Sender encrypts using recipient's public key (generates fresh ephemeral key):
-const senderCipher = new CECDHEncryptionProvider({
+// 2. Sender encrypts using recipient's public key (type-safe algorithm enum -> returns CECDHEncryptionProvider):
+const senderCipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.ECDH_P256_AES_GCM_256,
   recipientPublicKey: keypair.publicKey,
   curve: 'P-256',
   info: 'tenant-sharing-v1'
 })
+// Shorthand static factory / static constructor equivalents:
+// const senderCipher = EncryptionProviderFactory.ecdh({ recipientPublicKey: keypair.publicKey, curve: 'P-256', info: 'tenant-sharing-v1' })
+// const senderCipher = CECDHEncryptionProvider.create({ recipientPublicKey: keypair.publicKey, curve: 'P-256', info: 'tenant-sharing-v1' })
 const envelope = await senderCipher.encrypt({ tenantKey: 'wrapped-bytes' })
 // Envelope contains `epk` (ephemeral public key in JWK format)
 
 // 3. Recipient derives matching shared secret and decrypts:
-const recipientCipher = new CECDHEncryptionProvider({
+const recipientCipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.ECDH_P256_AES_GCM_256,
   recipientPrivateKey: keypair.privateKey,
   curve: 'P-256',
   info: 'tenant-sharing-v1'

@@ -19,17 +19,26 @@
 
 Standard native Web Crypto implementation using AES-GCM with a 128-bit authentication tag and a 96-bit random IV.
 
+> [!TIP]
+> **Canonical Factory Pattern (`EncryptionProviderFactory`)**: Prefer `EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.*, ... })` (or named factories `.aesGcm()`, `.aesCbc()`, `.node()`, or class static constructors like `CWebCryptoEncryptionProvider.create(options)`). `algorithm` is strictly typed (`EEncryptionAlgorithm` / `TProviderEncryptionAlgorithm`) and infers the concrete provider class return type. If using `new CWebCryptoEncryptionProvider(key, options)`, always pass `key` as the **first argument**; passing an options object as `key` throws `ERR_INVALID_KEY_TYPE`.
+
 ### Basic Usage
 ```ts
-import { CWebCryptoEncryptionProvider } from '@katlux/providers'
+import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-const cipher = new CWebCryptoEncryptionProvider({
+const cipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_GCM,
   // In production, supply credentials dynamically via environment variables, KMS, or runtime config:
   key: process.env.DATA_KEY, // or useRuntimeConfig().public.dataEncryptionKey, or dynamic callback
   kid: 'tenant-v1',
   kdf: 'pbkdf2', // 'pbkdf2' or 'hkdf' for derivation (raw 256-bit keys bypass KDF; 'none' is decryption-only with allowInsecureKdf: true)
   kdfIterations: 310000
 })
+
+// Shorthand static factory / static constructor / 2-arg constructor equivalents:
+// const cipher = EncryptionProviderFactory.aesGcm({ key: process.env.DATA_KEY, kid: 'tenant-v1', kdf: 'pbkdf2', kdfIterations: 310000 })
+// const cipher = CWebCryptoEncryptionProvider.create({ key: process.env.DATA_KEY, kid: 'tenant-v1', kdf: 'pbkdf2', kdfIterations: 310000 })
+// const cipher = new CWebCryptoEncryptionProvider(process.env.DATA_KEY, { kid: 'tenant-v1', kdf: 'pbkdf2', kdfIterations: 310000 })
 
 // Encrypt arbitrary object, array, or string:
 const envelope = await cipher.encrypt({ ssn: '123-45-6789', salary: 150000 })
@@ -51,13 +60,18 @@ const data = await cipher.decrypt(envelope)
 Combines AES-CBC-256 with HMAC-SHA-256 in a secure **Encrypt-then-MAC** construction for legacy environments.
 
 ```ts
-import { CWebCryptoAESCBCProvider } from '@katlux/providers'
+import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-const cbcCipher = new CWebCryptoAESCBCProvider({
+const cbcCipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_CBC,
   key: process.env.LEGACY_CIPHER_KEY,
   kid: 'legacy-v1',
   kdf: 'pbkdf2'
 })
+
+// Shorthand / static constructor equivalents:
+// const cbcCipher = EncryptionProviderFactory.aesCbc({ key: process.env.LEGACY_CIPHER_KEY, kid: 'legacy-v1', kdf: 'pbkdf2' })
+// const cbcCipher = CWebCryptoAESCBCProvider.create({ key: process.env.LEGACY_CIPHER_KEY, kid: 'legacy-v1', kdf: 'pbkdf2' })
 
 const envelope = await cbcCipher.encrypt('sensitive-data')
 const decrypted = await cbcCipher.decrypt(envelope)
@@ -71,13 +85,18 @@ Synchronous, zero-microtask AES-GCM encryption using native `node:crypto`. 100% 
 
 ### Synchronous Server Route Example
 ```ts
-import { CNodeCryptoEncryptionProvider } from '@katlux/providers'
+import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-const nodeCipher = new CNodeCryptoEncryptionProvider({
+// Return type is inferred directly as CNodeCryptoEncryptionProvider (no cast required):
+const nodeCipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.NODE_CRYPTO,
   key: process.env.SERVER_ENCRYPTION_KEY,
-  kid: 'server-v1',
-  strict: true
+  kid: 'server-v1'
 })
+
+// Shorthand / static constructor equivalents:
+// const nodeCipher = EncryptionProviderFactory.node({ key: process.env.SERVER_ENCRYPTION_KEY, kid: 'server-v1' })
+// const nodeCipher = CNodeCryptoEncryptionProvider.create({ key: process.env.SERVER_ENCRYPTION_KEY, kid: 'server-v1' })
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
@@ -96,13 +115,19 @@ export default defineEventHandler(async (event) => {
 Katlux cipher providers natively support multi-key keyrings for zero-downtime rotation.
 
 ```ts
-const cipher = new CWebCryptoEncryptionProvider({
+import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
+
+const cipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_GCM,
   keys: {
     'k2025': oldKey,
     'k2026': newKey
   },
   activeKid: 'k2026' // All outbound encryption uses k2026
 })
+
+// Static constructor equivalent:
+// const cipher = CWebCryptoEncryptionProvider.create({ keys: { k2025: oldKey, k2026: newKey }, activeKid: 'k2026' })
 
 // Outbound encryption automatically tags kid: 'k2026':
 const newEnvelope = await cipher.encrypt(data)
@@ -133,14 +158,18 @@ When `strict: true` is enabled:
 ## 7. Dynamic Authenticated Additional Data (AAD)
 
 ```ts
-const cipher = new CWebCryptoEncryptionProvider({
-  key: myKey,
-  baseAad: 'tenant:corp',
-  aadFields: ['org_id', 'department_id'] // Binds sibling record fields into AAD
+import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
+
+const cipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_GCM,
+  key: myKey
 })
 
 // Automatically binds: aad:tenant:corp|record:REC-42|field:salary|org_id:101|department_id:finance
-const envelope = await cipher.encrypt(record, { recordId: 'REC-42' })
+const envelope = await cipher.encrypt(record, {
+  baseAad: 'tenant:corp',
+  aadFields: ['org_id', 'department_id'] // Binds sibling record fields into AAD
+})
 ```
 
 Transposition (moving the ciphertext to a different record or column) causes GCM tag verification to fail immediately.
@@ -150,13 +179,16 @@ Transposition (moving the ciphertext to a different record or column) causes GCM
 Outer transport envelopes can optionally bind the HTTP request method and canonical normalized URL into AEAD AAD (`req:${method}:${normalizedUrl}`) to prevent replay attacks and cross-endpoint payload redirection:
 
 ```ts
-const cipher = new CWebCryptoEncryptionProvider({
-  key: myKey,
-  bindRequestContextAad: true // default: false (opt-in)
+import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
+
+const cipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_GCM,
+  key: myKey
 })
 
 // Outbound request bodies bind canonical URL and method:
 const payload = await cipher.encrypt(data, {
+  bindRequestContextAad: true, // default: false (opt-in)
   method: 'POST',
   url: '/api/transfers?b=2&a=1&_t=1730000000'
 })

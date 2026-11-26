@@ -251,13 +251,36 @@ provider.setAPIUrl('/api/v1/taxonomy')`
 })
 const data = await request.get('/api/stats')`
 	},
+	EncryptionProviderFactory: {
+		name: 'EncryptionProviderFactory',
+		description: 'Canonical static factory for creating Katlux encryption providers with strict compile-time EEncryptionAlgorithm type safety and concrete provider return-type inference.',
+		type: 'hybrid',
+		constructorOptions: [],
+		methods: [
+			{ name: 'create', signature: '(options?: IProviderEncryptionOptions) => CWebCryptoEncryptionProvider | CWebCryptoAESCBCProvider | CNodeCryptoEncryptionProvider | CRSAEncryptionProvider | CECDHEncryptionProvider', description: 'Creates and infers the concrete encryption provider for the given EEncryptionAlgorithm' },
+			{ name: 'aesGcm', signature: '(options?: IAesGcmProviderCreateOptions) => CWebCryptoEncryptionProvider', description: 'Creates a CWebCryptoEncryptionProvider' },
+			{ name: 'aesCbc', signature: '(options?: IAesCbcProviderCreateOptions) => CWebCryptoAESCBCProvider', description: 'Creates a CWebCryptoAESCBCProvider' },
+			{ name: 'node', signature: '(options?: INodeCryptoProviderCreateOptions) => CNodeCryptoEncryptionProvider', description: 'Creates a CNodeCryptoEncryptionProvider' },
+			{ name: 'rsa', signature: '(options?: IRSAProviderCreateOptions) => CRSAEncryptionProvider', description: 'Creates a CRSAEncryptionProvider' },
+			{ name: 'ecdh', signature: '(options?: IECDHProviderCreateOptions) => CECDHEncryptionProvider', description: 'Creates a CECDHEncryptionProvider' }
+		],
+		cachingSupported: true,
+		encryptionSupported: true,
+		recipe: `import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
+
+const cipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_GCM,
+  key: process.env.DATA_KEY!,
+  kid: 'v1'
+})`
+	},
 	EncryptionProvider: {
 		name: 'EncryptionProvider',
-		description: 'Zero-dependency native cryptographic provider suite. Factory and unified entry for AES-GCM, RSA-OAEP, ECDH, and Node sync ciphers.',
+		description: 'Zero-dependency native cryptographic provider suite. Canonical static factory EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.* }) for AES-GCM, AES-CBC, RSA-OAEP+AES-GCM, ECDH+AES-GCM, and Node sync ciphers.',
 		type: 'client',
 		constructorOptions: [
-			{ name: 'algorithm', type: "'AES-GCM' | 'AES-CBC' | 'RSA-OAEP' | 'ECDH'", description: 'Cryptographic algorithm suite (default: AES-GCM)' },
-			{ name: 'key', type: 'TKeyProvider', description: 'Passphrase, raw key buffer, or CryptoKey' },
+			{ name: 'algorithm', type: 'TProviderEncryptionAlgorithm (EEncryptionAlgorithm)', description: 'Strict type-safe algorithm enum/literal (default: EEncryptionAlgorithm.AES_GCM)' },
+			{ name: 'key', type: 'TKeyProvider', description: 'Passphrase string, Uint8Array/ArrayBuffer, CryptoKey, or key callback function' },
 			{ name: 'kid', type: 'string', description: 'Key version identifier (e.g. tenant-key-2026)' },
 			{ name: 'fields', type: 'string[]', description: 'Field-level encryption target field list' },
 			{ name: 'searchIndex', type: 'boolean', description: 'Enables deterministic HMAC blind indexing and trigram search sets' },
@@ -272,24 +295,24 @@ const data = await request.get('/api/stats')`
 		],
 		cachingSupported: true,
 		encryptionSupported: true,
-		recipe: `import { createEncryptionProvider } from '@katlux/providers'
+		recipe: `import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-const cipher = createEncryptionProvider({
-  algorithm: 'AES-GCM',
-  key: 'my-32-byte-secret-key-string!!',
+const cipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_GCM,
+  key: process.env.DATA_KEY!,
   kid: 'v1'
 })
 const envelope = await cipher.encrypt({ ssn: '000-11-2222' })`
 	},
 	CWebCryptoEncryptionProvider: {
 		name: 'CWebCryptoEncryptionProvider',
-		description: 'Native Web Crypto API AES-GCM-256 authenticated encryption engine. Built-in PBKDF2/HKDF key derivation, AAD field/record binding, and DEK caching.',
+		description: 'Native Web Crypto API AES-GCM-256 authenticated encryption engine. Prefer EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.AES_GCM, ... }) or CWebCryptoEncryptionProvider.create(options), or call new CWebCryptoEncryptionProvider(key, options).',
 		type: 'client',
 		constructorOptions: [
-			{ name: 'key', type: 'TKeyProvider', description: 'Key string, Buffer, or CryptoKey' },
-			{ name: 'kid', type: 'string', description: 'Key version identifier' },
-			{ name: 'kdf', type: "'pbkdf2' | 'hkdf' | 'none'", description: 'Key derivation mode' },
-			{ name: 'kdfIterations', type: 'number', description: 'PBKDF2 iterations (default: 310,000 for browser E2EE; Cloudflare Workers caps WebCrypto PBKDF2 at 100,000, requiring kdfIterations: 100_000 or kdf: hkdf on the server)' }
+			{ name: 'key (arg 1)', type: 'TKeyProvider', description: 'Positional 1st argument: string passphrase, Uint8Array/ArrayBuffer, CryptoKey, or callback (never an options object)' },
+			{ name: 'options.kid (arg 2)', type: 'string', description: 'Key version identifier (inside 2nd argument options object)' },
+			{ name: 'options.kdf (arg 2)', type: "'pbkdf2' | 'hkdf' | 'none'", description: 'Key derivation mode (inside 2nd argument options object)' },
+			{ name: 'options.kdfIterations (arg 2)', type: 'number', description: 'PBKDF2 iterations (default: 310,000 for browser E2EE; Cloudflare Workers caps WebCrypto PBKDF2 at 100,000, requiring kdfIterations: 100_000 or kdf: hkdf on the server)' }
 		],
 		methods: [
 			{ name: 'encrypt', signature: '(data: any) => Promise<IEncryptedPayload>', description: 'AES-GCM 256-bit encryption' },
@@ -298,7 +321,10 @@ const envelope = await cipher.encrypt({ ssn: '000-11-2222' })`
 		],
 		cachingSupported: true,
 		encryptionSupported: true,
-		recipe: `const cipher = new CWebCryptoEncryptionProvider({ key: 'secret', kid: 'v1' })
+		recipe: `import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
+
+const cipher = EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.AES_GCM, key: process.env.DATA_KEY!, kid: 'v1' })
+// Static constructor equivalent: CWebCryptoEncryptionProvider.create({ key: process.env.DATA_KEY!, kid: 'v1' })
 const envelope = await cipher.encrypt({ sensitive: 'data' })`
 	},
 	CECDHEncryptionProvider: {
@@ -316,16 +342,19 @@ const envelope = await cipher.encrypt({ sensitive: 'data' })`
 		],
 		cachingSupported: true,
 		encryptionSupported: true,
-		recipe: `const cipher = new CECDHEncryptionProvider({ recipientPublicKey })
+		recipe: `import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
+
+const cipher = EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.ECDH_P256_AES_GCM_256, recipientPublicKey })
+// Shorthand: EncryptionProviderFactory.ecdh({ recipientPublicKey })
 const envelope = await cipher.encrypt({ sharedTenantKey })`
 	},
 	CNodeCryptoEncryptionProvider: {
 		name: 'CNodeCryptoEncryptionProvider',
-		description: 'Server-side synchronous AES-GCM via node:crypto (encryptSync/decryptSync). Strict 16-byte tag enforcement.',
+		description: 'Server-side synchronous AES-GCM via node:crypto (encryptSync/decryptSync). Prefer EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.NODE_CRYPTO, key, kid }) or CNodeCryptoEncryptionProvider.create(options).',
 		type: 'server',
 		constructorOptions: [
-			{ name: 'key', type: 'string | Buffer', description: '32-byte key or passphrase' },
-			{ name: 'kid', type: 'string', description: 'Key version identifier' }
+			{ name: 'key (arg 1)', type: 'TKeyProvider', description: 'Positional 1st argument: string passphrase, 32-byte Buffer/Uint8Array, or sync callback (never an options object)' },
+			{ name: 'options.kid (arg 2)', type: 'string', description: 'Key version identifier (inside 2nd argument options object)' }
 		],
 		methods: [
 			{ name: 'encryptSync', signature: '(data: any) => IEncryptedPayload', description: 'Synchronous AES-GCM encryption' },
@@ -333,7 +362,10 @@ const envelope = await cipher.encrypt({ sharedTenantKey })`
 		],
 		cachingSupported: true,
 		encryptionSupported: true,
-		recipe: `const nodeCipher = new CNodeCryptoEncryptionProvider({ key: process.env.KEY })
+		recipe: `import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
+
+const nodeCipher = EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.NODE_CRYPTO, key: process.env.KEY! })
+// Static constructor equivalent: CNodeCryptoEncryptionProvider.create({ key: process.env.KEY!, kid: 'v1' })
 const envelope = nodeCipher.encryptSync(payload)`
 	},
 	CKeyManager: {

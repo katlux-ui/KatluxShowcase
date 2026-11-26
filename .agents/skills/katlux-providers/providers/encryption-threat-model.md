@@ -72,7 +72,7 @@ export interface IProviderEncryptionOptions {
   hmacKey?: TKeyProvider      // Optional dedicated HMAC key for search indexing (defaults to encryption key)
   rangeBuckets?: Record<string, TRangeBucketConfig> // Deterministic shadow-bucket range index config
   allowSensitiveBucket?: boolean // Explicit opt-in required for rangeBuckets on high-sensitivity PII fields
-  algorithm?: 'AES-GCM' | string  // default: 'AES-GCM'
+  algorithm?: TProviderEncryptionAlgorithm // strict type-safe algorithm (EEncryptionAlgorithm enum or canonical string literal; default: EEncryptionAlgorithm.AES_GCM)
   customProvider?: IEncryptionProvider  // Custom cipher adapter (e.g. CRSA, CECDH, AES-CBC)
   kdf?: 'none' | 'pbkdf2' | 'hkdf'  // Key derivation strategy:
                               // - 'pbkdf2': Recommended for human passphrases/passwords (OWASP recommended rounds)
@@ -98,11 +98,11 @@ export interface IProviderEncryptionOptions {
 ## 4. Factory & Base Provider Creation
 
 ```ts
-import { createEncryptionProvider } from '@katlux/providers'
+import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-// Automatically selects and configures the appropriate cipher engine:
-const cipher = createEncryptionProvider({
-  algorithm: 'AES-GCM',
+// Type-safe factory automatically selects the cipher engine and infers the concrete provider class:
+const cipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_GCM,
   key: process.env.DATA_KEY,
   kid: 'v1'
 })

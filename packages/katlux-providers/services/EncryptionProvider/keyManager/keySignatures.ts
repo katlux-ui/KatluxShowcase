@@ -15,7 +15,10 @@ import {
 	setLruCacheEntry,
 	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
-	assertMaxAllowedIterations
+	assertMaxAllowedIterations,
+	assertValidKeyMaterial,
+	isCryptoKeyLike,
+	toKeyUint8Array
 } from '../cryptoUtils'
 import { fromBase64, toBase64 } from './encodingUtils'
 import { normalizeFilterValue, type INormalizeOptions } from '../../utils/normalization'
@@ -252,16 +255,19 @@ export async function deriveBlindIndexHmacKey(
 		throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind indexing requires a dedicated HMAC key.')
 	}
 
-	let resolvedKey: any = typeof keyMaterial === 'function'
+	const resolvedKey: unknown = typeof keyMaterial === 'function'
 		? await (keyMaterial as Function)()
 		: keyMaterial
 
-	if (!resolvedKey) {
-		throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind indexing requires a dedicated HMAC key.')
-	}
+	assertValidKeyMaterial(resolvedKey, {
+		context: 'CKeyManager',
+		allowFunction: false,
+		allowCryptoKey: true,
+		emptyMessage: '[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind indexing requires a dedicated HMAC key.'
+	})
 
-	if (typeof resolvedKey !== 'string' && (resolvedKey as CryptoKey).algorithm) {
-		const cryptoKey = resolvedKey as CryptoKey
+	if (isCryptoKeyLike(resolvedKey)) {
+		const cryptoKey = resolvedKey
 		if (cryptoKey.algorithm && cryptoKey.algorithm.name === 'HMAC') {
 			return cryptoKey
 		}
@@ -334,9 +340,7 @@ export async function deriveBlindIndexHmacKey(
 		return derivedHmacKey
 	}
 
-	const rawBytes = resolvedKey instanceof Uint8Array
-		? resolvedKey
-		: new Uint8Array(resolvedKey as any)
+	const rawBytes = toKeyUint8Array(resolvedKey as Uint8Array | ArrayBuffer | ArrayBufferView)
 
 	if (rawBytes.byteLength === 0) {
 		throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind index HMAC key material cannot be empty.')

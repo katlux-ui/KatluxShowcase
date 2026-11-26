@@ -4,6 +4,7 @@ import type {
 	IEncryptedPayload,
 	IEncryptionContext,
 	TKeyProvider,
+	TCbcKeyProvider,
 	IKeyPair,
 	IKDFOptions,
 	TKdfStrategy
@@ -92,7 +93,13 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	private _decryptSaltCache: Map<string, ICachedNodeKeyEntry> = new Map()
 	private _inFlightSaltDerivations: Map<string, Promise<ICachedNodeKeyEntry>> = new Map()
 
-	constructor(key?: TKeyProvider | IKeyPair, options?: ICNodeCryptoOptions) {
+	/** Static options-object constructor for `CNodeCryptoEncryptionProvider`. */
+	static create(options: ICNodeCryptoOptions & { key?: TKeyProvider } = {}): CNodeCryptoEncryptionProvider {
+		const { key, ...rest } = options
+		return new CNodeCryptoEncryptionProvider(key, rest)
+	}
+
+	constructor(key?: TKeyProvider, options?: ICNodeCryptoOptions) {
 		super(key, options)
 		if (options) {
 			if (options.maxAllowedIterations !== undefined) this._maxAllowedIterations = options.maxAllowedIterations
@@ -234,17 +241,17 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 	}
 
-	private resolveRawKeySync(keyProvider?: TKeyProvider | IKeyPair | any): string | Buffer {
+	private resolveRawKeySync(keyProvider?: TCbcKeyProvider | IKeyPair): string | Buffer {
 		const target = keyProvider || (this.activeKid && this.keys ? this.keys[this.activeKid] : undefined) || this.defaultKey
 		if (!target) throw new Error('[CNodeCryptoEncryptionProvider] No encryption key or keyProvider was supplied.')
-		const rawKey = typeof target === 'function' ? (target as any)() : target
+		const rawKey = typeof target === 'function' ? target() : target
 		if (rawKey instanceof Promise) {
 			throw new Error('[CNodeCryptoEncryptionProvider] Async keyProvider functions cannot be used with synchronous methods. Use a string, Buffer, or pre-resolved key.')
 		}
 		return validateAndNormalizeNodeRawKey(rawKey, 'synchronous Node.js ')
 	}
 
-	private async resolveRawKeyAsync(keyProvider?: TKeyProvider | IKeyPair | any): Promise<string | Buffer> {
+	private async resolveRawKeyAsync(keyProvider?: TCbcKeyProvider | IKeyPair): Promise<string | Buffer> {
 		const target = keyProvider || (this.activeKid && this.keys ? this.keys[this.activeKid] : undefined) || this.defaultKey
 		if (!target) throw new Error('[CNodeCryptoEncryptionProvider] No encryption key or keyProvider was supplied.')
 		const rawKey = typeof target === 'function' ? await target() : target

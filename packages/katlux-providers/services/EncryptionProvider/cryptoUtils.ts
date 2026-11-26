@@ -599,3 +599,236 @@ export async function resolveCachedSaltDerivation<T>(params: {
 	return await cached
 }
 
+const ENCRYPTION_OPTION_KEYS = new Set([
+	'key',
+	'keys',
+	'kid',
+	'keyId',
+	'activeKid',
+	'allowedKids',
+	'allowedAlgorithms',
+	'algorithm',
+	'hmacKey',
+	'kdf',
+	'kdfIterations',
+	'kdfHash',
+	'kdfSalt',
+	'info',
+	'allowInsecureKdf',
+	'allowUnboundAadFallback',
+	'maxAllowedIterations',
+	'maxSaltDerivations',
+	'pinningStore',
+	'pinEntityId',
+	'pinningOptions',
+	'senderSigningPrivateKey',
+	'senderVerifyPublicKey',
+	'requireSenderSignature',
+	'strict',
+	'baseAad',
+	'aadFields',
+	'bindRequestContextAad',
+	'fields',
+	'sync'
+])
+
+/**
+ * Checks whether a value is a native or structurally valid WebCrypto `CryptoKey`.
+ * Rejects plain options objects (e.g. `{ algorithm: 'AES-GCM', key: '...' }`) and JWK objects (`{ kty: 'oct', ... }`).
+ */
+export function isCryptoKeyLike(value: unknown): value is CryptoKey {
+	if (!value || typeof value !== 'object') return false
+	if (typeof CryptoKey !== 'undefined' && value instanceof CryptoKey) return true
+	const candidate = value as Record<string, unknown>
+	const validType = candidate.type === 'secret' || candidate.type === 'public' || candidate.type === 'private'
+	const alg = candidate.algorithm
+	return (
+		validType &&
+		typeof alg === 'object' &&
+		alg !== null &&
+		typeof (alg as Record<string, unknown>).name === 'string' &&
+		(candidate.usages === undefined || Array.isArray(candidate.usages))
+	)
+}
+
+/**
+ * Checks whether a value is a pre-derived CBC symmetric key pair `{ encKey: CryptoKey, macKey: CryptoKey }`.
+ */
+export function isCbcCryptoKeyPair(value: unknown): value is { encKey: CryptoKey; macKey: CryptoKey } {
+	if (!value || typeof value !== 'object') return false
+	const candidate = value as Record<string, unknown>
+	return isCryptoKeyLike(candidate.encKey) && isCryptoKeyLike(candidate.macKey)
+}
+
+/**
+ * Checks whether a value is an `ArrayBuffer` or `ArrayBufferView` (`Uint8Array`, Node `Buffer`, etc.).
+ */
+export function isBinaryKeyMaterial(value: unknown): value is Uint8Array | ArrayBuffer | ArrayBufferView {
+	return value instanceof Uint8Array || value instanceof ArrayBuffer || ArrayBuffer.isView(value)
+}
+
+/**
+ * Normalizes a validated `ArrayBuffer` or `ArrayBufferView` into a `Uint8Array` view.
+ */
+export function toKeyUint8Array(value: Uint8Array | ArrayBuffer | ArrayBufferView): Uint8Array {
+	if (value instanceof Uint8Array) return value
+	if (ArrayBuffer.isView(value)) {
+		return new Uint8Array(value.buffer, value.byteOffset, value.byteLength)
+	}
+	return new Uint8Array(value)
+}
+
+/**
+ * Detects whether a plain object looks like an encryption options bag (e.g. `{ key, kid, kdf }` or `{ keys, activeKid }`)
+ * mistakenly passed as the `key` parameter.
+ */
+export function isEncryptionOptionsObject(value: unknown): boolean {
+	if (
+		!value ||
+		typeof value !== 'object' ||
+		Array.isArray(value) ||
+		value instanceof Date ||
+		value instanceof RegExp ||
+		isBinaryKeyMaterial(value) ||
+		isCryptoKeyLike(value)
+	) {
+		return false
+	}
+	const proto = Object.getPrototypeOf(value)
+	if (proto !== null && proto !== Object.prototype) return false
+	return Object.keys(value as Record<string, unknown>).some((k) => ENCRYPTION_OPTION_KEYS.has(k))
+}
+
+export interface IValidateKeyMaterialOptions {
+	/** Provider or module label for error prefixes, e.g. 'CWebCryptoEncryptionProvider' */
+	context: string
+	/** Allow a key-provider function (`() => TRawKey | Promise<TRawKey>`). Default: false */
+	allowFunction?: boolean
+	/** Allow a WebCrypto `CryptoKey`. Default: true */
+	allowCryptoKey?: boolean
+	/** Allow a pre-derived `{ encKey, macKey }` CryptoKey pair (for AES-CBC). Default: false */
+	allowCbcKeyPair?: boolean
+	/** Allow empty string or zero-byte buffer (e.g. when only validating type at construction). Default: false */
+	allowEmpty?: boolean
+	/** Custom error message for missing/empty key material */
+	emptyMessage?: string
+	/** Custom label for the parameter in error messages (default: 'key') */
+	paramName?: string
+}
+
+function describeRuntimeType(value: unknown): string {
+	if (value === null) return 'null'
+	if (value === undefined) return 'undefined'
+	if (Array.isArray(value)) return 'Array'
+	if (typeof value === 'object') {
+		const candidate = value as Record<string, unknown>
+		if (typeof candidate.kty === 'string') return 'JWK object'
+		if (value instanceof Date) return 'Date'
+		if (value instanceof RegExp) return 'RegExp'
+		const ctorName = value.constructor?.name
+		if (ctorName && ctorName !== 'Object') return ctorName
+		return 'plain object'
+	}
+	return typeof value
+}
+
+/**
+ * Centralized runtime whitelist validator for cryptographic key material.
+ *
+ * Accepted types (strict whitelist):
+ * - non-empty `string`
+ * - non-empty `Uint8Array` / `ArrayBuffer` / `ArrayBufferView` (including Node `Buffer`)
+ * - `CryptoKey` (when `allowCryptoKey !== false`)
+ * - `{ encKey: CryptoKey, macKey: CryptoKey }` (when `allowCbcKeyPair === true`)
+ * - `Function` (when `allowFunction === true`)
+ *
+ * Rejects plain objects, options bags, JWK objects, `Date`, numbers, booleans, arrays, etc.
+ * with an explicit `ERR_INVALID_KEY_TYPE` error (and actionable guidance when an options object is passed).
+ */
+export function assertValidKeyMaterial(
+	value: unknown,
+	options: IValidateKeyMaterialOptions
+): void {
+	const {
+		context,
+		allowFunction = false,
+		allowCryptoKey = true,
+		allowCbcKeyPair = false,
+		allowEmpty = false,
+		emptyMessage,
+		paramName = 'key'
+	} = options
+
+	if (value === undefined || value === null) {
+		if (!allowEmpty) {
+			throw new Error(
+				emptyMessage ||
+				`[${context}] No encryption ${paramName} or keyProvider was supplied. Key cannot be empty or undefined.`
+			)
+		}
+		return
+	}
+
+	if (typeof value === 'string') {
+		if (!allowEmpty && value.trim().length === 0) {
+			throw new Error(
+				emptyMessage ||
+				`[${context}] No encryption ${paramName} or keyProvider was supplied. Key cannot be empty or undefined.`
+			)
+		}
+		return
+	}
+
+	if (isBinaryKeyMaterial(value)) {
+		if (!allowEmpty && value.byteLength === 0) {
+			throw new Error(
+				emptyMessage ||
+				`[${context}] No encryption ${paramName} or keyProvider was supplied. Key buffer cannot be empty.`
+			)
+		}
+		return
+	}
+
+	if (allowFunction && typeof value === 'function') {
+		return
+	}
+
+	if (allowCryptoKey && isCryptoKeyLike(value)) {
+		return
+	}
+
+	if (allowCbcKeyPair && isCbcCryptoKeyPair(value)) {
+		return
+	}
+
+	if (isEncryptionOptionsObject(value)) {
+		throw new Error(
+			`[${context}] ERR_INVALID_KEY_TYPE: Received an options object as the ${paramName} parameter. ` +
+			`Use EncryptionProviderFactory.create(options) (or ${context}.create(options) / createEncryptionProvider(options)) for options-object configuration, ` +
+			`or pass the key as the first argument and options as the second argument (new ${context}(key, options)).`
+		)
+	}
+
+	const receivedType = describeRuntimeType(value)
+	const acceptedList = [
+		'string',
+		'Uint8Array/ArrayBuffer',
+		...(allowCryptoKey ? ['CryptoKey'] : []),
+		...(allowCbcKeyPair ? ['{ encKey, macKey }'] : []),
+		...(allowFunction ? ['function'] : [])
+	].join(', ')
+
+	if (receivedType === 'JWK object') {
+		throw new Error(
+			`[${context}] ERR_INVALID_KEY_TYPE: Unsupported ${paramName} type (JWK object). ` +
+			`Import the JWK into a CryptoKey first (e.g. via crypto.subtle.importKey / CKeyManager), ` +
+			`or provide one of: ${acceptedList}.`
+		)
+	}
+
+	throw new Error(
+		`[${context}] ERR_INVALID_KEY_TYPE: Unsupported ${paramName} type (${receivedType}). ` +
+		`Expected one of: ${acceptedList}.`
+	)
+}
+

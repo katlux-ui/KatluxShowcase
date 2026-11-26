@@ -11,7 +11,11 @@ import {
 	textDecoder,
 	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
-	assertMaxAllowedIterations
+	assertMaxAllowedIterations,
+	assertValidKeyMaterial,
+	isCryptoKeyLike,
+	isBinaryKeyMaterial,
+	toKeyUint8Array
 } from './cryptoUtils'
 import { CKeyManager } from './CKeyManager'
 import type { TKeyProvider, IKeyPair } from './types'
@@ -108,9 +112,23 @@ async function resolveWrappingKey(
 	if (!keyProvider) {
 		throw new Error(`[CWebCryptoStreamCipher] ${name} is required.`)
 	}
-	let resolved = typeof keyProvider === 'function' ? await (keyProvider as any)() : keyProvider
-	if (resolved && typeof resolved === 'object' && 'algorithm' in resolved) {
-		return resolved as CryptoKey
+	assertValidKeyMaterial(keyProvider, {
+		context: 'CWebCryptoStreamCipher',
+		allowFunction: true,
+		allowCryptoKey: true,
+		paramName: name,
+		emptyMessage: `[CWebCryptoStreamCipher] ${name} is required.`
+	})
+	const resolved: unknown = typeof keyProvider === 'function' ? await (keyProvider as () => unknown)() : keyProvider
+	assertValidKeyMaterial(resolved, {
+		context: 'CWebCryptoStreamCipher',
+		allowFunction: false,
+		allowCryptoKey: true,
+		paramName: name,
+		emptyMessage: `[CWebCryptoStreamCipher] ${name} is required.`
+	})
+	if (isCryptoKeyLike(resolved)) {
+		return resolved
 	}
 	if (typeof resolved === 'string') {
 		const trimmed = resolved.trim()
@@ -147,8 +165,8 @@ async function resolveWrappingKey(
 			['wrapKey', 'unwrapKey']
 		)
 	}
-	if (resolved instanceof Uint8Array || resolved instanceof ArrayBuffer) {
-		const b64 = CKeyManager.toBase64(resolved)
+	if (isBinaryKeyMaterial(resolved)) {
+		const b64 = CKeyManager.toBase64(toKeyUint8Array(resolved))
 		return await CKeyManager.importAESKey(b64, 'AES-KW', false)
 	}
 	throw new Error(

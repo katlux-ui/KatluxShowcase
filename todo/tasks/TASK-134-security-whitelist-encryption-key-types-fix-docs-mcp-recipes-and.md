@@ -1,6 +1,6 @@
 # [TASK-134] SECURITY: Whitelist encryption key types, fix docs/MCP recipes, and fix hybrid algorithm routing
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Critical)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: @katlux/providers
@@ -8,6 +8,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:42:18.037Z
 - **Updated**: 2026-11-26
+- **Closed At**: 2026-11-26T14:46:49.482Z
 
 ---
 
@@ -45,9 +46,9 @@ Wave 1 (Unified Crypto Core) — Priority 1 (Security), Priority 2 (Good Archite
 
 ## 4. Acceptance Criteria
 
-- [ ] Whitelist accepted key types (string, Uint8Array/bytes, CryptoKey, function) and throw an explicit error for unsupported types (plain objects, JWK objects, Date, numbers, etc.).
-- [ ] Update encryption-symmetric.md and mcp-helper/src/data/providers.manifest.json to use the correct constructor signature.
-- [ ] Handle hybrid algorithm names (e.g., RSA-OAEP+AES-GCM, ECDH+AES-GCM) before the "GCM" substring match in encryptionFactory.ts.
-- [ ] Add unit tests verifying invalid key types throw and hybrid algorithms route correctly.
-- [ ] Remove "| any" from AEncryptionProvider and subclass key constructor parameter types so invalid key objects fail at compile time, and centralize runtime key-material validation in one shared helper.
-- [ ] Standardize docs and MCP recipes on createEncryptionProvider(options) as the canonical uniform entry point (reducing downstream AI prompt tokens) and throw an actionable error when an options object is passed as the key parameter.
+- [x] Whitelist accepted key types (string, Uint8Array/bytes, CryptoKey, function) and throw an explicit error for unsupported types (plain objects, JWK objects, Date, numbers, etc.).
+- [x] Update encryption-symmetric.md and mcp-helper/src/data/providers.manifest.json to use the correct constructor signature.
+- [x] Handle hybrid algorithm names (e.g., RSA-OAEP+AES-GCM, ECDH+AES-GCM) before the "GCM" substring match in encryptionFactory.ts.
+- [x] Add unit tests verifying invalid key types throw and hybrid algorithms route correctly.
+- [x] Remove "| any" from AEncryptionProvider and subclass key constructor parameter types so invalid key objects fail at compile time, and centralize runtime key-material validation in one shared helper.
+- [x] Standardize docs and MCP recipes on createEncryptionProvider(options) as the canonical uniform entry point (reducing downstream AI prompt tokens) and throw an actionable error when an options object is passed as the key parameter.

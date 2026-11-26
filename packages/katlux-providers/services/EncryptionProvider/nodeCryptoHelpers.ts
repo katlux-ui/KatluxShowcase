@@ -1,6 +1,12 @@
 import type * as NodeCrypto from 'node:crypto'
 import type { IEncryptedPayload, IEncryptionContext } from './types'
 import { combineCiphertextAndTag } from './encryptionHelpers'
+import {
+	assertValidKeyMaterial,
+	isBinaryKeyMaterial,
+	isCryptoKeyLike,
+	toKeyUint8Array
+} from './cryptoUtils'
 
 let cachedNodeCrypto: typeof NodeCrypto | undefined
 
@@ -39,26 +45,28 @@ export function resolveInfoBuffer(infoRaw?: string | Uint8Array | ArrayBuffer): 
 }
 
 /** Validates and normalizes resolved key material for Node crypto operations. */
-export function validateAndNormalizeNodeRawKey(rawKey: any, syncOnlyLabel: string): string | Buffer {
-	if (
-		!rawKey ||
-		(typeof rawKey === 'string' && rawKey.trim().length === 0) ||
-		(typeof rawKey === 'object' && 'byteLength' in rawKey && (rawKey as any).byteLength === 0)
-	) {
-		throw new Error('[CNodeCryptoEncryptionProvider] Key provider resolved to empty or undefined key.')
-	}
-
-	if (typeof rawKey === 'object') {
-		if (Buffer.isBuffer(rawKey)) return rawKey
-		if (rawKey instanceof ArrayBuffer) return Buffer.from(rawKey)
-		if (rawKey instanceof Uint8Array) return Buffer.from(rawKey.buffer, rawKey.byteOffset, rawKey.byteLength)
+export function validateAndNormalizeNodeRawKey(rawKey: unknown, syncOnlyLabel: string): string | Buffer {
+	if (isCryptoKeyLike(rawKey)) {
 		throw new Error(
 			`[CNodeCryptoEncryptionProvider] CryptoKey objects cannot be used with the ` +
 			`${syncOnlyLabel}provider. Use a string passphrase, Buffer, or ArrayBuffer.`
 		)
 	}
 
-	return rawKey
+	assertValidKeyMaterial(rawKey, {
+		context: 'CNodeCryptoEncryptionProvider',
+		allowFunction: false,
+		allowCryptoKey: false,
+		emptyMessage: '[CNodeCryptoEncryptionProvider] Key provider resolved to empty or undefined key.'
+	})
+
+	if (Buffer.isBuffer(rawKey)) return rawKey
+	if (isBinaryKeyMaterial(rawKey)) {
+		const bytes = toKeyUint8Array(rawKey)
+		return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+	}
+
+	return rawKey as string
 }
 
 /** Encrypts serialized plaintext bytes with AES-256-GCM into an envelope. */

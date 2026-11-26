@@ -24,12 +24,12 @@ describe('TASK-079: Encryption Architecture Audit Regressions', () => {
 	})
 
 	it('CWebCryptoEncryptionProvider.setKeyring() invalidates _keyringCache on key rotation under same kid', async () => {
-		const provider = new CWebCryptoEncryptionProvider({
+		const provider = new CWebCryptoEncryptionProvider(undefined, {
 			keys: { k1: 'old-passphrase-1' },
 			activeKid: 'k1',
 			kdf: 'pbkdf2',
 			kdfIterations: 10_000
-		} as any)
+		})
 		const envOld = await provider.encrypt('hello-old')
 		expect(await provider.decrypt(envOld)).toBe('hello-old')
 
@@ -40,12 +40,12 @@ describe('TASK-079: Encryption Architecture Audit Regressions', () => {
 	})
 
 	it('CNodeCryptoEncryptionProvider.setKeyring() zeros old _keyringCache buffers and uses rotated key', async () => {
-		const provider = new CNodeCryptoEncryptionProvider({
+		const provider = new CNodeCryptoEncryptionProvider(undefined, {
 			keys: { k1: 'old-node-passphrase-1' },
 			activeKid: 'k1',
 			kdf: 'pbkdf2',
 			kdfIterations: 10_000
-		} as any)
+		})
 		await provider.warmupKey()
 		const oldEntry = (provider as any)._keyringCache.get('kid:k1')
 		expect(oldEntry?.key).toBeInstanceOf(Buffer)

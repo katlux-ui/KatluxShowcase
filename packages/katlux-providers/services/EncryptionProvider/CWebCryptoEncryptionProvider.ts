@@ -3,6 +3,7 @@ import type {
 	IEncryptedPayload,
 	IEncryptionContext,
 	TKeyProvider,
+	TCbcKeyProvider,
 	IKeyPair,
 	IKDFOptions,
 	TKdfStrategy
@@ -19,7 +20,10 @@ import {
 	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
 	resolveAndClampPbkdf2Iterations,
-	resolveCachedSaltDerivation
+	resolveCachedSaltDerivation,
+	isCryptoKeyLike,
+	isBinaryKeyMaterial,
+	toKeyUint8Array
 } from './cryptoUtils'
 
 interface IResolvedWebCryptoKey {
@@ -94,7 +98,13 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		this._inflightKeyCache.clear()
 	}
 
-	constructor(key?: TKeyProvider | IKeyPair, options?: ICWebCryptoOptions) {
+	/** Static options-object constructor for `CWebCryptoEncryptionProvider`. */
+	static create(options: ICWebCryptoOptions & { key?: TKeyProvider } = {}): CWebCryptoEncryptionProvider {
+		const { key, ...rest } = options
+		return new CWebCryptoEncryptionProvider(key, rest)
+	}
+
+	constructor(key?: TKeyProvider, options?: ICWebCryptoOptions) {
 		super(key, options)
 		if (options) {
 			if (options.maxAllowedIterations !== undefined) {
@@ -117,7 +127,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	 * Derives or returns a CryptoKey for encryption/decryption based on KDF settings.
 	 */
 	private async resolveCryptoKey(
-		keyProvider?: TKeyProvider | IKeyPair | any,
+		keyProvider?: TCbcKeyProvider | IKeyPair,
 		kdfOverride?: 'none' | 'pbkdf2' | 'hkdf',
 		saltOverride?: string | Uint8Array | ArrayBuffer,
 		options?: IEncryptionContext,
@@ -155,7 +165,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	}
 
 	private async _resolveCryptoKeyInternal(
-		keyProvider?: TKeyProvider | IKeyPair | any,
+		keyProvider?: TCbcKeyProvider | IKeyPair,
 		kdfOverride?: 'none' | 'pbkdf2' | 'hkdf',
 		saltOverride?: string | Uint8Array | ArrayBuffer,
 		options?: IEncryptionContext,
@@ -166,18 +176,19 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		const currentKeyId = getSafeKeyIdentifier(rawKey)
 
 		// Direct CryptoKey provided
-		if (typeof rawKey !== 'string' && (rawKey as CryptoKey).algorithm) {
-			const res: IResolvedWebCryptoKey = { cryptoKey: rawKey as CryptoKey, kdf: 'direct', keyId: currentKeyId }
+		if (isCryptoKeyLike(rawKey)) {
+			const res: IResolvedWebCryptoKey = { cryptoKey: rawKey, kdf: 'direct', keyId: currentKeyId }
 			setLruCacheEntry(this._keyringCache, currentKeyId, res)
 			if (!keyProvider || keyProvider === this.defaultKey) {
-				this._cachedKey = rawKey as CryptoKey
+				this._cachedKey = rawKey
 				this._cachedKdf = 'direct'
 				this._cachedKeyId = currentKeyId
 			}
 			return res
 		}
 
-		if (rawKey instanceof Uint8Array || rawKey instanceof ArrayBuffer) {
+		if (isBinaryKeyMaterial(rawKey)) {
+			const rawBytes = toKeyUint8Array(rawKey)
 			const cached = getLruCacheEntry(this._keyringCache, currentKeyId)
 			if (cached) {
 				return cached
@@ -185,15 +196,15 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 			if (!keyProvider && this._cachedKey && this._cachedKdf === 'raw') {
 				return { cryptoKey: this._cachedKey, kdf: 'raw', keyId: this._cachedKeyId }
 			}
-			if (rawKey.byteLength !== 32) {
+			if (rawBytes.byteLength !== 32) {
 				throw new Error(
-					`[CWebCryptoEncryptionProvider] Binary key for AES-GCM-256 must be exactly 32 bytes (256 bits). Received ${rawKey.byteLength} bytes.`
+					`[CWebCryptoEncryptionProvider] Binary key for AES-GCM-256 must be exactly 32 bytes (256 bits). Received ${rawBytes.byteLength} bytes.`
 				)
 			}
 			const subtle = getSubtleCrypto()
 			const cryptoKey = await subtle.importKey(
 				'raw',
-				rawKey as BufferSource,
+				rawBytes as BufferSource,
 				{ name: 'AES-GCM' },
 				false,
 				['encrypt', 'decrypt']

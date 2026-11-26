@@ -96,6 +96,13 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 		)
 	}
 
+	/** Static options-object constructor for `CECDHEncryptionProvider`. */
+	static create(
+		options: IBaseEncryptionProviderOptions & Pick<IEncryptionOperationOptions, 'publicKey' | 'privateKey' | 'recipientPublicKey' | 'recipientPrivateKey' | 'curve'> = {}
+	): CECDHEncryptionProvider {
+		return new CECDHEncryptionProvider(options)
+	}
+
 	constructor(
 		recipientPublicKeyOrPair?: CryptoKey | IKeyPair | (IBaseEncryptionProviderOptions & Pick<IEncryptionOperationOptions, 'publicKey' | 'privateKey' | 'recipientPublicKey' | 'recipientPrivateKey' | 'curve'>),
 		recipientPrivateKey?: CryptoKey,

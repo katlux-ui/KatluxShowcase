@@ -3,6 +3,10 @@ h1 Payload Encryption & SSR Security
 p.api-description Native, zero-dependency AES-256-GCM in-flight payload encryption and decryption for zero-trust data storage, client-side protection, and SSR memory guards.
 
 p
+	NuxtLink(to="/providers/classes/EncryptionProviderFactory") 🏭 EncryptionProviderFactory
+	|  · 
+	NuxtLink(to="/providers/types/EEncryptionAlgorithm") 🏷️ EEncryptionAlgorithm
+	|  · 
 	NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") 🔒 CWebCryptoEncryptionProvider
 	|  · 
 	NuxtLink(to="/providers/classes/AEncryptionProvider") 🏛️ AEncryptionProvider

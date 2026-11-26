@@ -236,9 +236,15 @@ describe('CNodeCryptoEncryptionProvider — Core & Interoperability', () => {
 			/CryptoKey objects cannot be used with the Node\.js provider/
 		)
 
-		const providerArbitrary = new CNodeCryptoEncryptionProvider({ foo: 'bar' } as any)
-		expect(() => providerArbitrary.encryptSync('data')).toThrow(
-			/CryptoKey objects cannot be used with the synchronous Node\.js provider/
+		expect(() => new CNodeCryptoEncryptionProvider({ foo: 'bar' } as any)).toThrow(
+			/ERR_INVALID_KEY_TYPE/
+		)
+		const providerArbitraryFn = new CNodeCryptoEncryptionProvider((() => ({ foo: 'bar' })) as any)
+		expect(() => providerArbitraryFn.encryptSync('data')).toThrow(
+			/ERR_INVALID_KEY_TYPE/
+		)
+		await expect(providerArbitraryFn.encrypt('data')).rejects.toThrow(
+			/ERR_INVALID_KEY_TYPE/
 		)
 	})
 

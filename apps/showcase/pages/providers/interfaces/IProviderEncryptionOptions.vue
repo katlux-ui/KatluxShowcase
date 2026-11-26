@@ -5,6 +5,10 @@ p.api-description Configuration object for the Katlux end-to-end encryption pipe
 p
 	NuxtLink(to="/providers/request/encryption") 📖 Encryption &amp; SSR Security Guide
 	|  · 
+	NuxtLink(to="/providers/classes/EncryptionProviderFactory") 🏭 EncryptionProviderFactory
+	|  · 
+	NuxtLink(to="/providers/types/EEncryptionAlgorithm") 🏷️ EEncryptionAlgorithm
+	|  · 
 	NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") 🔒 CWebCryptoEncryptionProvider
 	|  · 
 	NuxtLink(to="/providers/classes/AEncryptionProvider") 🏛️ AEncryptionProvider

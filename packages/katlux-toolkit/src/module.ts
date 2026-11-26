@@ -85,6 +85,7 @@ export default defineNuxtModule<ModuleOptions>({
 			'CLocalStorageKeyPinningStore',
 			'CIndexedDBKeyPinningStore',
 			'isEncrypted',
+			'EncryptionProviderFactory',
 			'createEncryptionProvider',
 			'rewriteEncryptedFilters',
 			'reencryptDataset',
@@ -105,6 +106,7 @@ export default defineNuxtModule<ModuleOptions>({
 			// Runtime Enums
 			'ECacheStrategy',
 			'EDataFilterOperator',
+			'EEncryptionAlgorithm',
 			'EQueueStorage'
 		]
 

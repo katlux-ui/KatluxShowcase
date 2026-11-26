@@ -86,6 +86,13 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		)
 	}
 
+	/** Static options-object constructor for `CRSAEncryptionProvider`. */
+	static create(
+		options: IBaseEncryptionProviderOptions & Pick<IEncryptionOperationOptions, 'publicKey' | 'privateKey' | 'recipientPublicKey' | 'recipientPrivateKey'> = {}
+	): CRSAEncryptionProvider {
+		return new CRSAEncryptionProvider(options)
+	}
+
 	constructor(
 		publicKeyOrPair?: CryptoKey | IKeyPair | (IBaseEncryptionProviderOptions & Pick<IEncryptionOperationOptions, 'publicKey' | 'privateKey' | 'recipientPublicKey' | 'recipientPrivateKey'>),
 		privateKey?: CryptoKey

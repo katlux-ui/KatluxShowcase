@@ -16,24 +16,26 @@ Katlux supports selective **field-level encryption** across data rows, allowing 
 Encrypt single fields with contextual AAD binding without allocating dummy wrapper objects:
 
 ```ts
-import { CWebCryptoEncryptionProvider } from '@katlux/providers'
+import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-const cipher = new CWebCryptoEncryptionProvider({
+const cipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_GCM,
   key: process.env.DATA_KEY,
-  kid: 'v1',
-  baseAad: 'tenant:corp'
+  kid: 'v1'
 })
 
 // Encrypt a single field:
 const envelope = await cipher.encryptField('123-45-6789', {
   recordId: 'REC-101',
-  fieldName: 'ssn'
+  fieldName: 'ssn',
+  baseAad: 'tenant:corp'
 })
 
 // Decrypt verifying contextual AAD:
 const plainSSN = await cipher.decryptField(envelope, {
   recordId: 'REC-101',
-  fieldName: 'ssn'
+  fieldName: 'ssn',
+  baseAad: 'tenant:corp'
 })
 ```
 

@@ -7,6 +7,8 @@
 | `IDataSort` | Sorting configuration | `{ field: string, direction: 'asc' \| 'desc' }` |
 | `IDataResult` | Standardized API response | `{ rowCount: number, rows: T[] }` |
 | `ECacheStrategy` | Caching persistence tiers | `Memory`, `ServerSession`, `BrowserSession`, `LocalStorage`, `IndexedDB`, `Cookie`, `Application` |
+| `EEncryptionAlgorithm` | Type-safe encryption algorithms | `AES_GCM`, `AES_CBC`, `RSA_OAEP_4096_AES_GCM_256`, `ECDH_P256_AES_GCM_256`, `NODE_CRYPTO` |
+| `ICbcKeyPair` | Pre-derived AES-CBC + HMAC keys | `{ encKey: CryptoKey, macKey: CryptoKey }` |
 | `IDataProviderOptions` | Constructor configuration | See table in §3.2 |
 | `IKDatatableAction` | Row/Bulk action config | `{ label: string, action: Function, icon?: string, iconOnly?: boolean, type?: string, visible?: Function }` |
 | `ITreeNode` | Tree node wrapper | `{ data: Record<string, unknown>, id: string \| number, parentId: string \| number \| null, depth: number, hasChildren: boolean, isExpanded: boolean }` |

@@ -10,7 +10,9 @@ import {
 	textEncoder,
 	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
-	assertMaxAllowedIterations
+	assertMaxAllowedIterations,
+	assertValidKeyMaterial,
+	toKeyUint8Array
 } from '../cryptoUtils'
 import { resolveSalt, toBase64, randomBytes } from './encodingUtils'
 
@@ -22,13 +24,13 @@ export async function deriveKey(
 	passphrase: string | Uint8Array | ArrayBuffer,
 	options: IKDFOptions
 ): Promise<{ key: CryptoKey; salt: string }> {
-	if (
-		!passphrase ||
-		(typeof passphrase === 'string' && passphrase.trim().length === 0) ||
-		(typeof passphrase === 'object' && 'byteLength' in passphrase && (passphrase as any).byteLength === 0)
-	) {
-		throw new Error('[CKeyManager] Passphrase cannot be empty or undefined for key derivation.')
-	}
+	assertValidKeyMaterial(passphrase, {
+		context: 'CKeyManager',
+		allowFunction: false,
+		allowCryptoKey: false,
+		paramName: 'passphrase',
+		emptyMessage: '[CKeyManager] Passphrase cannot be empty or undefined for key derivation.'
+	})
 
 	const subtle = getSubtleCrypto()
 
@@ -41,7 +43,7 @@ export async function deriveKey(
 
 	const rawKeyBytes = typeof passphrase === 'string'
 		? textEncoder.encode(passphrase)
-		: (passphrase instanceof Uint8Array ? passphrase : new Uint8Array(passphrase))
+		: toKeyUint8Array(passphrase)
 
 	try {
 		if (options.kdf === 'pbkdf2') {
@@ -168,13 +170,13 @@ export async function deriveAuthAndEncryptionKeys(
 	salt?: Uint8Array | ArrayBuffer | string,
 	options: IDeriveAuthAndEncryptionOptions = {}
 ): Promise<IDomainDerivedKeys> {
-	if (
-		!password ||
-		(typeof password === 'string' && password.trim().length === 0) ||
-		(typeof password === 'object' && 'byteLength' in password && (password as any).byteLength === 0)
-	) {
-		throw new Error('[CKeyManager] Password cannot be empty or undefined for key derivation.')
-	}
+	assertValidKeyMaterial(password, {
+		context: 'CKeyManager',
+		allowFunction: false,
+		allowCryptoKey: false,
+		paramName: 'password',
+		emptyMessage: '[CKeyManager] Password cannot be empty or undefined for key derivation.'
+	})
 
 	const subtle = getSubtleCrypto()
 
@@ -203,7 +205,7 @@ export async function deriveAuthAndEncryptionKeys(
 
 	const rawPasswordBytes = typeof password === 'string'
 		? textEncoder.encode(password)
-		: (password instanceof Uint8Array ? new Uint8Array(password.buffer, password.byteOffset, password.byteLength) : new Uint8Array(password))
+		: toKeyUint8Array(password)
 
 	let masterBits: ArrayBuffer | undefined
 

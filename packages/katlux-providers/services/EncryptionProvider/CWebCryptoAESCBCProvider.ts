@@ -1,5 +1,6 @@
 import type {
 	IBaseEncryptionProviderOptions,
+	TCbcKeyProvider,
 	IEncryptedPayload,
 	IEncryptionContext,
 	TKeyProvider,
@@ -17,7 +18,11 @@ import {
 	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
 	resolveAndClampPbkdf2Iterations,
-	resolveCachedSaltDerivation
+	resolveCachedSaltDerivation,
+	isCryptoKeyLike,
+	isCbcCryptoKeyPair,
+	isBinaryKeyMaterial,
+	toKeyUint8Array
 } from './cryptoUtils'
 
 function buildCbcMacPayload(iv: Uint8Array, ciphertext: Uint8Array, aadBytes?: Uint8Array): Uint8Array {
@@ -74,19 +79,17 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	private _decryptSaltCache: Map<string, Promise<IDerivedCBCKeys>> = new Map()
 	private _inflightKeyCache: Map<string, Promise<IDerivedCBCKeys>> = new Map()
 
-	constructor(key?: TKeyProvider | IKeyPair | any, options?: ICWebCryptoAESCBCOptions) {
-		if (
-			key &&
-			typeof key === 'object' &&
-			!('algorithm' in key) &&
-			!('publicKey' in key) &&
-			!ArrayBuffer.isView(key) &&
-			!(key instanceof ArrayBuffer) &&
-			(key.keys || key.activeKid || key.allowedKids || key.kdf)
-		) {
-			options = key
-			key = undefined
-		}
+	/** Static options-object constructor for `CWebCryptoAESCBCProvider`. */
+	static create(options: ICWebCryptoAESCBCOptions & { key?: TCbcKeyProvider } = {}): CWebCryptoAESCBCProvider {
+		const { key, ...rest } = options
+		return new CWebCryptoAESCBCProvider(key, rest)
+	}
+
+	protected override _allowsCbcKeyPair(): boolean {
+		return true
+	}
+
+	constructor(key?: TCbcKeyProvider, options?: ICWebCryptoAESCBCOptions) {
 		super(key, options)
 		this.defaultAllowedAlgorithms = ['AES-CBC-256+HMAC-SHA-256', 'AES-CBC']
 		if (options) {
@@ -106,7 +109,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		}
 	}
 
-	override setDefaultKey(key: TKeyProvider | IKeyPair): void {
+	override setDefaultKey(key: TCbcKeyProvider | IKeyPair): void {
 		super.setDefaultKey(key)
 		this._cachedEncKey = undefined
 		this._cachedMacKey = undefined
@@ -162,7 +165,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	 * - Bytes 32..63 (256 bits) for HMAC-SHA-256 authentication key
 	 */
 	private async resolveCBCKeys(
-		keyProvider?: TKeyProvider | IKeyPair | any,
+		keyProvider?: TCbcKeyProvider | IKeyPair,
 		kdfOverride?: 'none' | 'pbkdf2' | 'hkdf',
 		saltOverride?: string | Uint8Array | ArrayBuffer,
 		options?: IEncryptionContext,
@@ -195,7 +198,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	}
 
 	private async _deriveCBCKeysInternal(
-		keyProvider?: TKeyProvider | IKeyPair | any,
+		keyProvider?: TCbcKeyProvider | IKeyPair,
 		kdfOverride?: 'none' | 'pbkdf2' | 'hkdf',
 		saltOverride?: string | Uint8Array | ArrayBuffer,
 		options?: IEncryptionContext,
@@ -224,16 +227,8 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		}
 
 		// Pre-derived key pair handling: { encKey, macKey } (supports non-extractable CryptoKeys)
-		if (
-			rawKey &&
-			typeof rawKey === 'object' &&
-			'encKey' in rawKey &&
-			'macKey' in rawKey &&
-			(rawKey as any).encKey?.algorithm &&
-			(rawKey as any).macKey?.algorithm
-		) {
-			const encKey = (rawKey as any).encKey as CryptoKey
-			const macKey = (rawKey as any).macKey as CryptoKey
+		if (isCbcCryptoKeyPair(rawKey)) {
+			const { encKey, macKey } = rawKey
 			if (!keyProvider) {
 				this._cachedEncKey = encKey
 				this._cachedMacKey = macKey
@@ -244,8 +239,8 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		}
 
 		// Direct CryptoKey handling: derive companion keys via HKDF with domain separation
-		if (typeof rawKey !== 'string' && (rawKey as CryptoKey).algorithm) {
-			const cryptoKey = rawKey as CryptoKey
+		if (isCryptoKeyLike(rawKey)) {
+			const cryptoKey = rawKey
 			let rawBits: ArrayBuffer
 			try {
 				rawBits = await subtle.exportKey('raw', cryptoKey)
@@ -282,8 +277,8 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		}
 
 		// Raw binary key handling (Uint8Array or ArrayBuffer)
-		if (rawKey instanceof Uint8Array || rawKey instanceof ArrayBuffer) {
-			const rawBytes = rawKey instanceof Uint8Array ? rawKey : new Uint8Array(rawKey)
+		if (isBinaryKeyMaterial(rawKey)) {
+			const rawBytes = toKeyUint8Array(rawKey)
 			if (rawBytes.length === 64) {
 				// 64-byte key: split directly into 32-byte AES-CBC and 32-byte HMAC keys
 				const encKeyBytes = rawBytes.slice(0, 32)
