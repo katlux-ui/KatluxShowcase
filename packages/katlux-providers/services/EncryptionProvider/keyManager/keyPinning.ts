@@ -8,7 +8,7 @@ import type {
 	IVerifyAndPinOptions,
 	IVerifyAndPinResult
 } from '../types'
-import { getSubtleCrypto } from '../cryptoUtils'
+import { getSubtleCrypto, lookupKeyringEntry } from '../cryptoUtils'
 import { getKeyFingerprint, sign, verify } from './keySignatures'
 
 /**
@@ -69,8 +69,9 @@ export async function resolveAuthorityCryptoKey(
 	// Plain Record/Object lookup
 	if (typeof trustedAuthorities === 'object') {
 		const record = trustedAuthorities as Record<string, CryptoKey>
-		if (record[authorityFingerprint]) {
-			return record[authorityFingerprint]
+		const directMatch = lookupKeyringEntry(record, authorityFingerprint)
+		if (directMatch) {
+			return directMatch
 		}
 		for (const [keyFp, key] of Object.entries(record)) {
 			if (keyFp === authorityFingerprint && key) return key

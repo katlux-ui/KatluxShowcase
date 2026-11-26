@@ -1,6 +1,6 @@
 # [TASK-135] SECURITY: Prevent prototype-pollution / Object.prototype kid lookup in keyring
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Critical)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: @katlux/providers
@@ -8,6 +8,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:42:19.212Z
 - **Updated**: 2026-11-26
+- **Closed At**: 2026-11-26T15:42:02.243Z
 
 ---
 
@@ -43,8 +44,8 @@ Wave 1 (Unified Crypto Core) — Audit also uncovered `RequestProvider.ts:37` (`
 
 ## 4. Acceptance Criteria
 
-- [ ] Use Object.hasOwn or a Map for keyring kid lookups in CWebCryptoStreamCipher.ts, reencryptKeyring.ts, and AEncryptionProvider.ts.
-- [ ] Reject any envelope whose kid is not an own property of the keyring (e.g., kid: "toString").
-- [ ] Add unit tests covering prototype property kid injection across stream cipher, reencryptKeyring, and AES providers.
-- [ ] Fix the additional prototype-lookup site in RequestProvider.ts:37 (enc.keys && enc.keys[kid]) alongside AEncryptionProvider, CWebCryptoStreamCipher, reencryptKeyring, and asymmetric keyring helpers.
-- [ ] Centralize keyring kid lookup into one shared lookupKeyringEntry(keyring, kid) / Map-backed helper enforcing Object.hasOwn and rejecting prototype keys (__proto__, constructor, prototype, toString).
+- [x] Use Object.hasOwn or a Map for keyring kid lookups in CWebCryptoStreamCipher.ts, reencryptKeyring.ts, and AEncryptionProvider.ts.
+- [x] Reject any envelope whose kid is not an own property of the keyring (e.g., kid: "toString").
+- [x] Add unit tests covering prototype property kid injection across stream cipher, reencryptKeyring, and AES providers.
+- [x] Fix the additional prototype-lookup site in RequestProvider.ts:37 (enc.keys && enc.keys[kid]) alongside AEncryptionProvider, CWebCryptoStreamCipher, reencryptKeyring, and asymmetric keyring helpers.
+- [x] Centralize keyring kid lookup into one shared lookupKeyringEntry(keyring, kid) / Map-backed helper enforcing Object.hasOwn and rejecting prototype keys (__proto__, constructor, prototype, toString).

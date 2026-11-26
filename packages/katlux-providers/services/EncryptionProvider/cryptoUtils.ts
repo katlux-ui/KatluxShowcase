@@ -62,6 +62,85 @@ export function safeSetProperty(target: Record<string, any>, key: string, value:
 	target[key] = value
 }
 
+const FORBIDDEN_KEYRING_KIDS = new Set<string>([
+	'__proto__',
+	'constructor',
+	'prototype',
+	'toString',
+	'valueOf',
+	'hasOwnProperty',
+	'isPrototypeOf',
+	'propertyIsEnumerable',
+	'toLocaleString',
+	'__defineGetter__',
+	'__defineSetter__',
+	'__lookupGetter__',
+	'__lookupSetter__'
+])
+
+/**
+ * Returns `true` when `kid` is not a non-empty string or matches a JavaScript prototype /
+ * `Object.prototype` property name (`__proto__`, `constructor`, `prototype`, `toString`, etc.).
+ */
+export function isForbiddenKeyringKid(kid: unknown): boolean {
+	return typeof kid !== 'string' || kid.length === 0 || FORBIDDEN_KEYRING_KIDS.has(kid)
+}
+
+/**
+ * Returns own, non-forbidden key identifiers (`kid`) present in a keyring dictionary or `Map`.
+ */
+export function getKeyringKids<T>(
+	keyring: Record<string, T> | Map<string, T> | null | undefined
+): string[] {
+	if (!keyring || typeof keyring !== 'object') return []
+	if (keyring instanceof Map) {
+		const kids: string[] = []
+		for (const k of keyring.keys()) {
+			if (!isForbiddenKeyringKid(k)) kids.push(k)
+		}
+		return kids
+	}
+	return Object.keys(keyring).filter(k => !FORBIDDEN_KEYRING_KIDS.has(k))
+}
+
+/**
+ * Checks whether `kid` is a safe, own entry in `keyring` (`Record` or `Map`),
+ * enforcing `Object.hasOwn` and rejecting prototype keys (`__proto__`, `constructor`, `prototype`, `toString`, etc.).
+ */
+export function hasKeyringEntry<T>(
+	keyring: Record<string, T> | Map<string, T> | null | undefined,
+	kid: string | undefined | null
+): boolean {
+	if (!keyring || typeof keyring !== 'object' || isForbiddenKeyringKid(kid)) {
+		return false
+	}
+	const key = kid as string
+	if (keyring instanceof Map) {
+		return keyring.has(key)
+	}
+	return Object.hasOwn(keyring, key)
+}
+
+/**
+ * Centralized safe keyring lookup supporting both plain `Record<string, T>` dictionaries and `Map<string, T>`.
+ * Enforces `Object.hasOwn` on plain objects and unconditionally rejects prototype keys
+ * (`__proto__`, `constructor`, `prototype`, `toString`, `valueOf`, `hasOwnProperty`, etc.)
+ * to prevent prototype-pollution / `Object.prototype` key-provider injection.
+ */
+export function lookupKeyringEntry<T>(
+	keyring: Record<string, T> | Map<string, T> | null | undefined,
+	kid: string | undefined | null
+): T | undefined {
+	if (!keyring || typeof keyring !== 'object' || isForbiddenKeyringKid(kid)) {
+		return undefined
+	}
+	const key = kid as string
+	if (keyring instanceof Map) {
+		return keyring.get(key)
+	}
+	return Object.hasOwn(keyring, key) ? keyring[key] : undefined
+}
+
 /**
  * Checks whether two cryptographic keys, passphrases, or buffers represent the identical key material.
  * Used to enforce strict key isolation between data encryption keys and HMAC blind index keys.

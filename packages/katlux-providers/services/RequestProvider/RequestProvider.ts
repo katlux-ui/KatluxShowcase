@@ -4,6 +4,7 @@ import { ACacheProvider } from '../CacheProvider/ACacheProvider'
 import { RequestQueue } from './RequestQueue'
 import { RequestProviderRegistry } from './RequestProviderRegistry'
 import { createEncryptionProvider } from '../EncryptionProvider/encryptionFactory'
+import { isForbiddenKeyringKid, lookupKeyringEntry } from '../EncryptionProvider/cryptoUtils'
 import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../EncryptionProvider/types'
 import { $fetch } from 'ofetch'
 import { resolveFullRequestUrl } from './requestHelpers/queueSerializationHelpers'
@@ -32,9 +33,12 @@ export class RequestProvider {
 	static resolveCipherProvider(kid?: string): IEncryptionProvider | undefined {
 		const providers = [...this._activeProvidersWithEncryption].reverse()
 		if (kid) {
+			if (isForbiddenKeyringKid(kid)) {
+				return undefined
+			}
 			for (const p of providers) {
 				const enc = p.encryption
-				if (enc?.enabled && (enc.kid === kid || enc.keyId === kid || enc.activeKid === kid || (enc.keys && enc.keys[kid]))) {
+				if (enc?.enabled && (enc.kid === kid || enc.keyId === kid || enc.activeKid === kid || lookupKeyringEntry(enc.keys, kid) !== undefined)) {
 					return p.getCipherProvider(enc)
 				}
 			}

@@ -8,7 +8,9 @@ import {
 	DEFAULT_PBKDF2_ITERATIONS,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
 	attachSaltDerivationBudget,
-	acquireSaltDerivationSlot
+	acquireSaltDerivationSlot,
+	lookupKeyringEntry,
+	getKeyringKids
 } from '../cryptoUtils'
 import type {
 	IEncryptedPayload,
@@ -230,15 +232,17 @@ export function createBatchKeyLookup<TRow>(
 		const cached = keyCache.get(cacheKey)
 		if (cached) return cached
 
-		let keyProv = options.keyring[kid]
-		if (!keyProv) {
-			if (!envelope?.kid && Object.keys(options.keyring).length === 1) {
-				keyProv = options.keyring[Object.keys(options.keyring)[0]]
-			} else {
-				const missingErr = new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${kid}' was not found in keyring.`)
-				;(missingErr as any).code = 'ERR_REKEY_KEY_MISSING'
-				throw missingErr
+		let keyProv = lookupKeyringEntry(options.keyring, kid)
+		if (!keyProv && !envelope?.kid) {
+			const kids = getKeyringKids(options.keyring)
+			if (kids.length === 1) {
+				keyProv = lookupKeyringEntry(options.keyring, kids[0])
 			}
+		}
+		if (!keyProv) {
+			const missingErr = new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${kid}' was not found in keyring.`)
+			;(missingErr as any).code = 'ERR_REKEY_KEY_MISSING'
+			throw missingErr
 		}
 
 		const kdfContext = envelope

@@ -18,7 +18,9 @@ import {
 	isAuthOrDecryptionError,
 	areKeysIdentical,
 	attachSaltDerivationBudget,
-	assertValidKeyMaterial
+	assertValidKeyMaterial,
+	lookupKeyringEntry,
+	getKeyringKids
 } from './cryptoUtils'
 import { CKeyManager } from './CKeyManager'
 import {
@@ -102,7 +104,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		if (options?.allowedKids) this.allowedKids = options.allowedKids
 		if (options?.allowedAlgorithms) this.allowedAlgorithms = options.allowedAlgorithms
 		if (options?.hmacKey) {
-			const activeDataKey = (this.keys && this.activeKid ? this.keys[this.activeKid] : undefined) || this.defaultKey
+			const activeDataKey = lookupKeyringEntry(this.keys, this.activeKid) || this.defaultKey
 			if (activeDataKey && areKeysIdentical(activeDataKey, options.hmacKey)) {
 				throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
 			}
@@ -188,7 +190,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	}
 
 	setHmacKey(key: TKeyProvider): void {
-		const activeDataKey = (this.keys && this.activeKid ? this.keys[this.activeKid] : undefined) || this.defaultKey
+		const activeDataKey = lookupKeyringEntry(this.keys, this.activeKid) || this.defaultKey
 		if (key && activeDataKey && areKeysIdentical(activeDataKey, key)) {
 			throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
 		}
@@ -228,7 +230,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			throw new Error('[AEncryptionProvider] ERR_BIDX_MISSING_HMAC_KEY: computeBlindIndex requires a dedicated HMAC key. Configure hmacKey or pass a key directly.')
 		}
 
-		const activeDataKey = (this.keys && this.activeKid ? this.keys[this.activeKid] : undefined) || this.defaultKey
+		const activeDataKey = lookupKeyringEntry(this.keys, this.activeKid) || this.defaultKey
 		if (activeDataKey && areKeysIdentical(activeDataKey, keyMaterial)) {
 			throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
 		}
@@ -242,7 +244,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	}
 
 	protected async resolveRawKey(keyProvider?: TCbcKeyProvider | IKeyPair): Promise<TRawKey> {
-		const target = keyProvider || (this.keys && this.activeKid ? this.keys[this.activeKid] : undefined) || this.defaultKey
+		const target = keyProvider || lookupKeyringEntry(this.keys, this.activeKid) || this.defaultKey
 		if (!target) {
 			throw new Error(
 				`[${this.constructor.name}] No encryption key or keyProvider was supplied. Key cannot be empty or undefined. ` +
@@ -353,17 +355,18 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		let effectiveKid = options?.kid || effectiveActiveKid
 
 		if (effectiveKeys && effectiveActiveKid) {
-			if (effectiveKeys[effectiveActiveKid]) {
-				effectiveKey = options?.key || effectiveKeys[effectiveActiveKid]
+			const activeKeyEntry = lookupKeyringEntry(effectiveKeys, effectiveActiveKid)
+			if (activeKeyEntry) {
+				effectiveKey = options?.key || activeKeyEntry
 				effectiveKid = effectiveActiveKid
 			} else if (!options?.key && !options?.publicKey && !options?.recipientPublicKey) {
 				throw new Error(`[${this.constructor.name}] Active kid '${effectiveActiveKid}' not found in keyring keys.`)
 			}
 		} else if (effectiveKeys && !effectiveKey) {
-			const kids = Object.keys(effectiveKeys)
+			const kids = getKeyringKids(effectiveKeys)
 			if (kids.length > 0) {
 				effectiveKid = kids[0]
-				effectiveKey = effectiveKeys[kids[0]]
+				effectiveKey = lookupKeyringEntry(effectiveKeys, kids[0])
 			}
 		}
 
@@ -395,11 +398,21 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		const effectiveKeys = options?.keys || this.keys
 		const effectiveActiveKid = options?.activeKid || this.activeKid
 
-		if (payload && typeof payload === 'object' && payload.kid && effectiveKeys && effectiveKeys[payload.kid]) {
-			return effectiveKeys[payload.kid]
+		if (payload && typeof payload === 'object' && payload.kid && effectiveKeys) {
+			const matchedKey = lookupKeyringEntry(effectiveKeys, payload.kid)
+			if (matchedKey !== undefined) {
+				return matchedKey
+			}
+			const effectiveAllowedKids = options?.allowedKids || this.allowedKids
+			if (!effectiveAllowedKids?.includes(payload.kid)) {
+				return undefined
+			}
 		}
-		if (effectiveKeys && effectiveActiveKid && effectiveKeys[effectiveActiveKid]) {
-			return effectiveKeys[effectiveActiveKid]
+		if (effectiveKeys && effectiveActiveKid) {
+			const activeKey = lookupKeyringEntry(effectiveKeys, effectiveActiveKid)
+			if (activeKey !== undefined) {
+				return activeKey
+			}
 		}
 		return options?.key || this._getDefaultFallbackKey() || this.defaultKey
 	}

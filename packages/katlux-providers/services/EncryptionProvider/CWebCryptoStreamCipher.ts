@@ -15,7 +15,9 @@ import {
 	assertValidKeyMaterial,
 	isCryptoKeyLike,
 	isBinaryKeyMaterial,
-	toKeyUint8Array
+	toKeyUint8Array,
+	isForbiddenKeyringKid,
+	lookupKeyringEntry
 } from './cryptoUtils'
 import { CKeyManager } from './CKeyManager'
 import type { TKeyProvider, IKeyPair } from './types'
@@ -528,8 +530,11 @@ export function createDecryptionStream(
 
 	const resolveUnwrappingKey = async (kid?: string, salt?: Uint8Array): Promise<CryptoKey> => {
 		const keyring = options.keyring || options.keys
+		if (kid !== undefined && kid !== '' && isForbiddenKeyringKid(kid)) {
+			throw new Error('ERR_STREAM_UNSUPPORTED')
+		}
 		if (keyring && kid) {
-			const candidate = keyring[kid]
+			const candidate = lookupKeyringEntry(keyring, kid)
 			if (candidate) {
 				return await resolveWrappingKey(
 					candidate as any,
@@ -539,6 +544,7 @@ export function createDecryptionStream(
 					options.maxAllowedIterations
 				)
 			}
+			throw new Error('ERR_STREAM_UNSUPPORTED')
 		}
 		if (options.key) {
 			return await resolveWrappingKey(

@@ -1,7 +1,7 @@
 import { CKeyManager } from '../CKeyManager'
 import { isEncrypted } from '../index'
 import { extractTrigrams } from '../CSearchIndex'
-import { textDecoder } from '../cryptoUtils'
+import { textDecoder, getKeyringKids } from '../cryptoUtils'
 import { computeBlindIndexSchemeId } from '../keyManager/keySignatures'
 import type { INormalizeOptions } from '../../utils/normalization'
 import type { IBlindIndexOptions, IEncryptedPayload, IReencryptBatchOptions } from '../types'
@@ -387,7 +387,7 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		// Target verification failed: only attempt keyring recovery when explicitly requested
 		let recoveredBuffer: ArrayBuffer | null = null
 		if (options.recoverForgedTargetKid === true) {
-			for (const otherKid of Object.keys(options.keyring)) {
+			for (const otherKid of getKeyringKids(options.keyring)) {
 				if (otherKid === options.targetKid) continue
 				try {
 					const otherKey = await getKey(otherKid, envelope)

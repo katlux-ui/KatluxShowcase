@@ -1,4 +1,4 @@
-import { getSubtleCrypto, DEFAULT_PBKDF2_ITERATIONS } from '../cryptoUtils'
+import { getSubtleCrypto, DEFAULT_PBKDF2_ITERATIONS, lookupKeyringEntry } from '../cryptoUtils'
 import type { IReencryptBatchOptions, IReencryptBatchResult } from '../types'
 import {
 	createBatchKeyLookup,
@@ -54,7 +54,7 @@ export async function reencryptBatch<TRow = any>(
 	const getKey = createBatchKeyLookup(options, defaultKdf, defaultIterations)
 
 	// Pre-resolve target key and KDF metadata (fail-fast if missing)
-	const targetKeyProv = options.keyring[options.targetKid]
+	const targetKeyProv = lookupKeyringEntry(options.keyring, options.targetKid)
 	if (!targetKeyProv) {
 		throw new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${options.targetKid}' was not found in keyring.`)
 	}

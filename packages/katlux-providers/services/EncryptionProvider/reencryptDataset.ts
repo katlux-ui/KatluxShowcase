@@ -6,6 +6,7 @@
  */
 
 import { CKeyManager } from './CKeyManager'
+import { lookupKeyringEntry } from './cryptoUtils'
 import { extractDefaultRowId } from './reencrypt/reencryptKeyring'
 import { reencryptBatch } from './reencrypt/reencryptBatch'
 import type {
@@ -56,7 +57,7 @@ export async function reencryptDataset<TRow = any>(
 		signal: undefined, // reencryptDataset coordinates cancellation at batch boundaries
 		kdfSalt: options.perRowSalt
 			? undefined
-			: (options.kdfSalt ?? (typeof options.keyring?.[options.targetKid] === 'string'
+			: (options.kdfSalt ?? (typeof lookupKeyringEntry(options.keyring, options.targetKid) === 'string'
 				? CKeyManager.toBase64(CKeyManager.randomBytes(16))
 				: undefined))
 	}

@@ -15,7 +15,11 @@ import {
 	textDecoder,
 	escapeAadComponent,
 	buildCanonicalFieldAad,
-	DEFAULT_MAX_ALLOWED_ITERATIONS
+	DEFAULT_MAX_ALLOWED_ITERATIONS,
+	isForbiddenKeyringKid,
+	hasKeyringEntry,
+	lookupKeyringEntry,
+	getKeyringKids
 } from './cryptoUtils'
 
 /** Converts an optional AAD string or binary view into a non-empty `Uint8Array`. */
@@ -465,7 +469,15 @@ export function validateEnvelopeMetadata(
 
 	const effectiveKeys = options?.keys || cfg.keys
 	const effectiveAllowedKids = options?.allowedKids || cfg.allowedKids
-	const allowedKids = effectiveAllowedKids ?? (effectiveKeys ? Object.keys(effectiveKeys) : undefined)
+	if (payload.kid !== undefined && payload.kid !== null && payload.kid !== '') {
+		if (typeof payload.kid !== 'string' || isForbiddenKeyringKid(payload.kid)) {
+			return new Error(`[AEncryptionProvider] Unauthorized key: forbidden or invalid kid '${String(payload.kid)}'.`)
+		}
+		if (effectiveKeys && !hasKeyringEntry(effectiveKeys, payload.kid) && !effectiveAllowedKids?.includes(payload.kid)) {
+			return new Error(`[AEncryptionProvider] Unauthorized key: kid '${payload.kid}' is not in allowedKids.`)
+		}
+	}
+	const allowedKids = effectiveAllowedKids ?? (effectiveKeys ? getKeyringKids(effectiveKeys) : undefined)
 	if (allowedKids && allowedKids.length > 0) {
 		if (payload.kid && !allowedKids.includes(payload.kid)) {
 			return new Error(`[AEncryptionProvider] Unauthorized key: kid '${payload.kid}' is not in allowedKids.`)
@@ -875,17 +887,18 @@ export async function resolveAsymmetricPublicKeyAndKid(
 
 	if (!candidate && effectiveKeys) {
 		if (targetKid) {
-			if (effectiveKeys[targetKid]) {
-				candidate = effectiveKeys[targetKid]
+			const matched = lookupKeyringEntry(effectiveKeys, targetKid)
+			if (matched) {
+				candidate = matched
 				resolvedKid = targetKid
 			} else if (options?.activeKid || config.instanceActiveKid) {
 				throw new Error(`[${config.providerLabel}] Active kid '${targetKid}' not found in keyring keys.`)
 			}
 		} else {
-			const kids = Object.keys(effectiveKeys)
+			const kids = getKeyringKids(effectiveKeys)
 			if (kids.length > 0) {
 				resolvedKid = kids[0]
-				candidate = effectiveKeys[kids[0]]
+				candidate = lookupKeyringEntry(effectiveKeys, kids[0])
 			}
 		}
 	}
@@ -913,22 +926,30 @@ export async function resolveAsymmetricPrivateKeyForDecrypt(
 	const effectiveKeys = options?.keys || config.instanceKeys
 	const effectiveActiveKid = options?.activeKid || config.instanceActiveKid || config.instanceConfiguredKid
 
+	if (payload?.kid && isForbiddenKeyringKid(payload.kid)) {
+		throw new Error(`[${config.providerLabel}] Unauthorized key: forbidden or invalid kid '${payload.kid}'.`)
+	}
+
+	const optKidMatch = lookupKeyringEntry(options?.keys, payload?.kid)
+	const instanceKidMatch = lookupKeyringEntry(config.instanceKeys, payload?.kid)
+	const activeKidMatch = lookupKeyringEntry(effectiveKeys, effectiveActiveKid)
+
 	let candidate: any
-	if (payload?.kid && options?.keys?.[payload.kid]) {
-		candidate = options.keys[payload.kid]
+	if (payload?.kid && optKidMatch !== undefined) {
+		candidate = optKidMatch
 	} else if (options?.privateKey || options?.recipientPrivateKey) {
 		candidate = options.privateKey || options.recipientPrivateKey
-	} else if (payload?.kid && config.instanceKeys?.[payload.kid]) {
-		candidate = config.instanceKeys[payload.kid]
+	} else if (payload?.kid && instanceKidMatch !== undefined) {
+		candidate = instanceKidMatch
 	} else if (options?.key) {
 		candidate = options.key
-	} else if (effectiveKeys && effectiveActiveKid && effectiveKeys[effectiveActiveKid]) {
-		candidate = effectiveKeys[effectiveActiveKid]
-	} else if (config.instancePrivateKey) {
+	} else if (!payload?.kid && effectiveKeys && effectiveActiveKid && activeKidMatch !== undefined) {
+		candidate = activeKidMatch
+	} else if ((!effectiveKeys || !payload?.kid) && config.instancePrivateKey) {
 		candidate = config.instancePrivateKey
 	} else if (effectiveKeys && !payload?.kid) {
-		const kids = Object.keys(effectiveKeys)
-		if (kids.length > 0) candidate = effectiveKeys[kids[0]]
+		const kids = getKeyringKids(effectiveKeys)
+		if (kids.length > 0) candidate = lookupKeyringEntry(effectiveKeys, kids[0])
 	}
 
 	if (candidate) {

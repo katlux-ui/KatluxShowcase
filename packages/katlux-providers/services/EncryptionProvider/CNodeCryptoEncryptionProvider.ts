@@ -23,7 +23,8 @@ import {
 	resolveAndClampPbkdf2Iterations,
 	attachSaltDerivationBudget,
 	runWithSaltDerivationSlot,
-	claimSaltDerivationSlotSync
+	claimSaltDerivationSlotSync,
+	lookupKeyringEntry
 } from './cryptoUtils'
 import {
 	aadToBytes,
@@ -242,7 +243,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	}
 
 	private resolveRawKeySync(keyProvider?: TCbcKeyProvider | IKeyPair): string | Buffer {
-		const target = keyProvider || (this.activeKid && this.keys ? this.keys[this.activeKid] : undefined) || this.defaultKey
+		const target = keyProvider || lookupKeyringEntry(this.keys, this.activeKid) || this.defaultKey
 		if (!target) throw new Error('[CNodeCryptoEncryptionProvider] No encryption key or keyProvider was supplied.')
 		const rawKey = typeof target === 'function' ? target() : target
 		if (rawKey instanceof Promise) {
@@ -252,7 +253,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	}
 
 	private async resolveRawKeyAsync(keyProvider?: TCbcKeyProvider | IKeyPair): Promise<string | Buffer> {
-		const target = keyProvider || (this.activeKid && this.keys ? this.keys[this.activeKid] : undefined) || this.defaultKey
+		const target = keyProvider || lookupKeyringEntry(this.keys, this.activeKid) || this.defaultKey
 		if (!target) throw new Error('[CNodeCryptoEncryptionProvider] No encryption key or keyProvider was supplied.')
 		const rawKey = typeof target === 'function' ? await target() : target
 		return validateAndNormalizeNodeRawKey(rawKey, 'Node.js ')

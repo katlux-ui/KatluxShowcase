@@ -1,4 +1,5 @@
 import type { IBlindIndexKeyring, IBlindIndexOptions } from '../types'
+import { isForbiddenKeyringKid, lookupKeyringEntry, getKeyringKids } from '../cryptoUtils'
 import { normalizeFilterValue } from '../../utils/normalization'
 import { computeBlindIndex } from './keySignatures'
 
@@ -17,14 +18,14 @@ export function validateBlindIndexKeyring(keyring: IBlindIndexKeyring): void {
 	if (!keyring || typeof keyring !== 'object') {
 		throw new Error('[CKeyManager] ERR_BIDX_KEYRING_INVALID: Keyring must be a valid object.')
 	}
-	if (!keyring.activeKid || typeof keyring.activeKid !== 'string') {
-		throw new Error('[CKeyManager] ERR_BIDX_KEYRING_INVALID: Keyring must define a non-empty activeKid string.')
+	if (!keyring.activeKid || typeof keyring.activeKid !== 'string' || isForbiddenKeyringKid(keyring.activeKid)) {
+		throw new Error('[CKeyManager] ERR_BIDX_KEYRING_INVALID: Keyring must define a non-empty, safe activeKid string.')
 	}
 	if (!keyring.keys || typeof keyring.keys !== 'object' || Array.isArray(keyring.keys)) {
 		throw new Error('[CKeyManager] ERR_BIDX_KEYRING_INVALID: Keyring keys must be a dictionary object.')
 	}
 
-	if (!keyring.keys[keyring.activeKid]) {
+	if (!lookupKeyringEntry(keyring.keys, keyring.activeKid)) {
 		throw new Error(`[CKeyManager] ERR_BIDX_KEYRING_INVALID: activeKid "${keyring.activeKid}" does not exist in keys dictionary.`)
 	}
 
@@ -40,8 +41,8 @@ export function validateBlindIndexKeyring(keyring: IBlindIndexKeyring): void {
 	}
 
 	for (const [kid, entry] of entries) {
-		if (!kid || typeof kid !== 'string' || !kid.trim()) {
-			throw new Error('[CKeyManager] ERR_BIDX_KEYRING_INVALID: Keyring key identifier must be a non-empty string.')
+		if (!kid || typeof kid !== 'string' || !kid.trim() || isForbiddenKeyringKid(kid)) {
+			throw new Error('[CKeyManager] ERR_BIDX_KEYRING_INVALID: Keyring key identifier must be a non-empty, safe string.')
 		}
 		if (!entry || typeof entry !== 'object') {
 			throw new Error(`[CKeyManager] ERR_BIDX_KEYRING_INVALID: Key entry "${kid}" must be an object.`)
@@ -78,16 +79,16 @@ export async function computeMultiBlindIndex(
 	validateBlindIndexKeyring(keyring)
 
 	// 1. Compute active key token first
-	const activeEntry = keyring.keys[keyring.activeKid]
+	const activeEntry = lookupKeyringEntry(keyring.keys, keyring.activeKid)!
 	const activeToken = await computeBlindIndex(value, activeEntry.key, options)
 
 	// 2. Compute search-only key tokens
-	const searchOnlyKids = Object.keys(keyring.keys).filter(
-		kid => keyring.keys[kid].status === 'search-only'
+	const searchOnlyKids = getKeyringKids(keyring.keys).filter(
+		kid => lookupKeyringEntry(keyring.keys, kid)?.status === 'search-only'
 	)
 
 	const searchTokens = await Promise.all(
-		searchOnlyKids.map(kid => computeBlindIndex(value, keyring.keys[kid].key, options))
+		searchOnlyKids.map(kid => computeBlindIndex(value, lookupKeyringEntry(keyring.keys, kid)!.key, options))
 	)
 
 	// 3. De-duplicate preserving active token first
@@ -128,7 +129,7 @@ export async function computeWriteBlindIndex(
 
 	validateBlindIndexKeyring(keyring)
 
-	const activeEntry = keyring.keys[keyring.activeKid]
+	const activeEntry = lookupKeyringEntry(keyring.keys, keyring.activeKid)!
 	return await computeBlindIndex(value, activeEntry.key, options)
 }
 
