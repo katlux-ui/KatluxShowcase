@@ -265,48 +265,75 @@ export async function verifyEncryptedFilterCandidates<TRow>(
 	hasEncryptedField: (row: any, filter: any, fields?: string[]) => boolean
 ): Promise<TRow[]> {
 	if (!candidates || candidates.length === 0) return []
-	let decryptedCandidates: (TRow | undefined)[] = []
-	let decryptionOk = true
-	if (host.encryption?.decryptedCache) {
-		const uncached = candidates.filter(r => r !== undefined && r !== null && !host.getDecryptedRow(r))
-		if (uncached.length > 0) {
-			const { rows: newlyDecrypted, decrypted } = await host.decryptRows(uncached)
-			decryptionOk = decrypted
-			if (decrypted) {
-				for (let i = 0; i < uncached.length; i++) {
-					host.cacheDecryptedRow(uncached[i], newlyDecrypted[i])
-				}
-			}
-		}
-		decryptedCandidates = candidates.map(r => host.getDecryptedRow(r))
-	} else {
-		const { rows, decrypted } = await host.decryptRows(candidates)
-		decryptionOk = decrypted
-		decryptedCandidates = decrypted ? rows : []
-	}
-
+	const cacheLimit = typeof host.encryption?.maxDecryptedCacheSize === 'number' &&
+		Number.isFinite(host.encryption.maxDecryptedCacheSize) &&
+		host.encryption.maxDecryptedCacheSize >= 1
+		? Math.floor(host.encryption.maxDecryptedCacheSize)
+		: 5000
+	const shouldPopulateCache = Boolean(host.encryption?.decryptedCache && candidates.length <= cacheLimit)
+	const chunkSize = 500
 	const matchingCipherRows: TRow[] = []
 	let warnedUncached = false
-	for (let i = 0; i < candidates.length; i++) {
-		const cand = candidates[i]
-		const dec = decryptedCandidates[i]
-		if (!dec) {
-			if (hasEncryptedField(cand, filter, filterFields) || !decryptionOk) {
-				if (!warnedUncached) {
-					warnedUncached = true
-					console.warn(
-						'[Katlux Providers] Encrypted candidate skipped during search verification because decryption was unavailable.'
-					)
+
+	for (let offset = 0; offset < candidates.length; offset += chunkSize) {
+		const chunk = candidates.slice(offset, offset + chunkSize)
+		let decryptedChunk: (TRow | undefined)[] = new Array(chunk.length)
+		let decryptionOk = true
+
+		if (host.encryption?.decryptedCache) {
+			const uncachedIndices: number[] = []
+			const uncachedRows: TRow[] = []
+			for (let i = 0; i < chunk.length; i++) {
+				const cand = chunk[i]
+				if (cand === undefined || cand === null) continue
+				const cached = host.getDecryptedRow(cand)
+				if (cached !== undefined) {
+					decryptedChunk[i] = cached
+				} else {
+					uncachedIndices.push(i)
+					uncachedRows.push(cand)
+				}
+			}
+			if (uncachedRows.length > 0) {
+				const { rows: newlyDecrypted, decrypted } = await host.decryptRows(uncachedRows)
+				decryptionOk = decrypted
+				if (decrypted && newlyDecrypted) {
+					for (let j = 0; j < uncachedRows.length; j++) {
+						const dec = newlyDecrypted[j]
+						decryptedChunk[uncachedIndices[j]] = dec
+						if (shouldPopulateCache && dec !== undefined) {
+							host.cacheDecryptedRow(uncachedRows[j], dec)
+						}
+					}
+				}
+			}
+		} else {
+			const { rows, decrypted } = await host.decryptRows(chunk)
+			decryptionOk = decrypted
+			decryptedChunk = decrypted ? rows : []
+		}
+
+		for (let i = 0; i < chunk.length; i++) {
+			const cand = chunk[i]
+			const dec = decryptedChunk[i]
+			if (!dec) {
+				if (hasEncryptedField(cand, filter, filterFields) || !decryptionOk) {
+					if (!warnedUncached) {
+						warnedUncached = true
+						console.warn(
+							'[Katlux Providers] Encrypted candidate skipped during search verification because decryption was unavailable.'
+						)
+					}
+					continue
+				}
+				if (host.searchIndex!.verifyDecryptedRow(cand as TDataRow, filter)) {
+					matchingCipherRows.push(cand)
 				}
 				continue
 			}
-			if (host.searchIndex!.verifyDecryptedRow(cand as TDataRow, filter)) {
+			if (host.searchIndex!.verifyDecryptedRow(dec as TDataRow, filter)) {
 				matchingCipherRows.push(cand)
 			}
-			continue
-		}
-		if (host.searchIndex!.verifyDecryptedRow(dec as TDataRow, filter)) {
-			matchingCipherRows.push(cand)
 		}
 	}
 	return matchingCipherRows

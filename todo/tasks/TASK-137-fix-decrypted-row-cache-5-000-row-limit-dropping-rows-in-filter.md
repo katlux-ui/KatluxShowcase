@@ -1,6 +1,6 @@
 # [TASK-137] Fix decrypted row cache 5,000-row limit dropping rows in filter and sort
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Critical)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: @katlux/providers
@@ -8,6 +8,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:42:21.656Z
 - **Updated**: 2026-11-26
+- **Closed At**: 2026-11-26T17:15:47.872Z
 
 ---
 
@@ -48,7 +49,7 @@ Wave 4 (Encrypted Client Providers) — Bounded LRU memory optimization (`CLruMa
 
 ## 5. Acceptance Criteria
 
-- [ ] Decrypt rows on the fly when not present in the cache, or make the cache limit configurable when decryptedCache is enabled.
-- [ ] Ensure filtering and sorting over >5,000 rows in flat and tree encrypted client providers return accurate, complete results.
-- [ ] Add unit tests with >5,000 rows verifying filter accuracy, sort order, and page navigation stability.
-- [ ] Architectural invariant (Priority 1 & 2 over Priority 4): Making maxDecryptedCacheSize configurable is NOT an acceptable standalone fix—bounded caches must never silently drop rows or corrupt sort order when dataset size exceeds cache capacity.
+- [x] Decrypt rows on the fly when not present in the cache, or make the cache limit configurable when decryptedCache is enabled.
+- [x] Ensure filtering and sorting over >5,000 rows in flat and tree encrypted client providers return accurate, complete results.
+- [x] Add unit tests with >5,000 rows verifying filter accuracy, sort order, and page navigation stability.
+- [x] Architectural invariant (Priority 1 & 2 over Priority 4): Making maxDecryptedCacheSize configurable is NOT an acceptable standalone fix—bounded caches must never silently drop rows or corrupt sort order when dataset size exceeds cache capacity.

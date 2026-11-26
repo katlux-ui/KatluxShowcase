@@ -36,6 +36,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	private _staticNodesCache: ITreeNodeStatic<TRow>[] | null = null
 	private _nodeMapCache: Map<string | number, ITreeNodeStatic<TRow>> | null = null
 	private _sortedNodeIdsCache: (string | number)[] | null = null
+	private _matchingNodeIdsCache: Set<string | number> | null = null
 	private _filteredNodesCache: ITreeNode<TRow>[] | null = null
 	private _allVisibleRowsCache: (TRow & ITreeNode<TRow> & { __treeNode: ITreeNode<TRow> })[] | null = null
 	protected _decryptedNodeMap: Map<string | number, TRow> = new CLruMap(5000)
@@ -45,6 +46,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		super.clearDecryptedCache()
 		this._decryptedNodeMap.clear()
 		this._sortedNodeIdsCache = null
+		this._matchingNodeIdsCache = null
 		this._filteredNodesCache = null
 		this._allVisibleRowsCache = null
 	}
@@ -59,6 +61,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			this._deleteCacheIdVariants(this._decryptedNodeMap, rowOrId)
 		}
 		this._sortedNodeIdsCache = null
+		this._matchingNodeIdsCache = null
 		this._filteredNodesCache = null
 		this._allVisibleRowsCache = null
 	}
@@ -110,6 +113,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		this._staticNodesCache = null
 		this._nodeMapCache = null
 		this._sortedNodeIdsCache = null
+		this._matchingNodeIdsCache = null
 		this._filteredNodesCache = null
 		this._allVisibleRowsCache = null
 	}
@@ -119,12 +123,14 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	}
 
 	override setFilter(filter: IDataFilter | null, immediate: boolean = false): void | Promise<void> {
+		this._matchingNodeIdsCache = null
 		this._filteredNodesCache = null
 		this._allVisibleRowsCache = null
 		return super.setFilter(filter, immediate)
 	}
 
 	protected override onFilterUpdated(): void {
+		this._matchingNodeIdsCache = null
 		this._filteredNodesCache = null
 		this._allVisibleRowsCache = null
 		super.onFilterUpdated()
@@ -144,29 +150,52 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		return this._nodeMapCache
 	}
 
+	private _computeSortedNodeIds(sortKeyMap?: Map<object, Record<string, any>>): (string | number)[] {
+		const encryption = this.encryption
+		const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
+		const locale = this.locale ?? this._options?.locale ?? encryption?.locale
+		return computeSortedTreeIds(
+			this._staticNodes,
+			this._nodeMap,
+			this.sortList,
+			this.idKey,
+			{
+				rangeBuckets,
+				locale,
+				resolveValue: (row: any, field: string) => {
+					if (sortKeyMap && row && typeof row === 'object') {
+						const precomputed = sortKeyMap.get(row)
+						if (precomputed && field in precomputed) {
+							return precomputed[field]
+						}
+					}
+					return resolveEncryptedSortValue(
+						row,
+						field,
+						rangeBuckets,
+						encryption,
+						(r) => this.getDecryptedRow(r),
+						this.searchIndex,
+						this._decryptedNodeMap,
+						this.idKey
+					)
+				}
+			}
+		)
+	}
+
 	private get _sortedNodeIds(): (string | number)[] {
 		if (!this._sortedNodeIdsCache) {
-			const encryption = this.encryption
-			const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
-			const locale = this.locale ?? this._options?.locale ?? encryption?.locale
-			this._sortedNodeIdsCache = computeSortedTreeIds(
-				this._staticNodes,
-				this._nodeMap,
-				this.sortList,
-				this.idKey,
-				{
-					rangeBuckets,
-					locale,
-					resolveValue: (row: any, field: string) =>
-						resolveEncryptedSortValue(row, field, rangeBuckets, encryption, (r) => this.getDecryptedRow(r), this.searchIndex, this._decryptedNodeMap, this.idKey)
-				}
-			)
+			this._sortedNodeIdsCache = this._computeSortedNodeIds()
 		}
 		return this._sortedNodeIdsCache
 	}
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
+		if (options?.encryption?.maxDecryptedCacheSize !== undefined) {
+			this._decryptedNodeMap = new CLruMap(this._resolveDecryptedCacheSize(options.encryption))
+		}
 		if (options?.parentKey) this.parentKey = options.parentKey
 		if (options?.idKey) this.idKey = options.idKey
 		if (options?.expandedByDefault) this.expandedByDefault = options.expandedByDefault
@@ -198,16 +227,17 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 
 	private async _decryptAndCacheTreeNodes(nodesToDecrypt: ITreeNode<TRow>[] | ITreeNodeStatic<TRow>[]): Promise<boolean> {
 		if (nodesToDecrypt.length === 0) return false
-		const rawRowsToDecrypt = nodesToDecrypt.map(node => ({ ...node.data, ...node, __treeNode: node }))
-		const { rows, decrypted } = await this.decryptRows(rawRowsToDecrypt as any)
+		const rawRowsToDecrypt = nodesToDecrypt.map(node => (node.data ?? node) as TRow)
+		const { rows, decrypted } = await this.decryptRows(rawRowsToDecrypt)
 		if (!decrypted) return false
-		for (const r of rows) {
-			const id = (r as any)[this.idKey] ?? (r as any).id
-			if (id !== undefined && id !== null) {
+		for (let i = 0; i < rows.length; i++) {
+			const r = rows[i]
+			const matchingNode = nodesToDecrypt[i]
+			const id = matchingNode?.id ?? (r as any)?.[this.idKey] ?? (r as any)?.id
+			if (id !== undefined && id !== null && r !== undefined) {
 				this._decryptedNodeMap.set(id, r)
 				if (this.encryption?.decryptedCache) {
 					this.cacheDecryptedRow(id, r)
-					const matchingNode = nodesToDecrypt.find(n => n.id === id)
 					if (matchingNode?.data) this.cacheDecryptedRow(matchingNode.data, r)
 				}
 			}
@@ -333,12 +363,14 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 
 	protected override onSortUpdated(): void {
 		this._sortedNodeIdsCache = null
+		this._filteredNodesCache = null
 		this._allVisibleRowsCache = null
 		super.onSortUpdated()
 	}
 
 	override setSortList(sortList: IDataSort[], immediate: boolean = false): void | Promise<void> {
 		this._sortedNodeIdsCache = null
+		this._filteredNodesCache = null
 		this._allVisibleRowsCache = null
 		return super.setSortList(sortList, immediate)
 	}
@@ -368,6 +400,127 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		}
 	}
 
+	/**
+	 * Evaluates an active tree filter across all static nodes in bounded chunks, decrypting cache
+	 * misses on the fly so datasets larger than `_decryptedCacheMaxSize` never drop matching nodes.
+	 */
+	private async _filterTreeNodesStreaming(nodes: ITreeNodeStatic<TRow>[]): Promise<Set<string | number>> {
+		const evalFn = this._activeFilterEvaluator || this._createTreeNodeFilterEvaluator()
+		const matchingIds = new Set<string | number>()
+		if (nodes.length <= this._decryptedCacheMaxSize) {
+			const uncachedNodes = nodes.filter(n => !this.getDecryptedRow(n.data) && !this._decryptedNodeMap.has(n.id))
+			if (uncachedNodes.length > 0) {
+				await this._decryptAndCacheTreeNodes(uncachedNodes)
+			}
+			for (let i = 0; i < nodes.length; i++) {
+				if (evalFn(nodes[i])) {
+					matchingIds.add(nodes[i].id)
+				}
+			}
+			return matchingIds
+		}
+		await this._decryptRowsOnDemandInChunks(
+			nodes,
+			(node) => node.data,
+			(chunk) => {
+				for (let i = 0; i < chunk.length; i++) {
+					const node = chunk[i]
+					if (evalFn(node)) {
+						matchingIds.add(node.id)
+					}
+				}
+			},
+			{
+				populateCacheIfFits: false,
+				totalItemCount: nodes.length,
+				lookupExisting: (node, row) => this.getDecryptedRow(row) ?? this._decryptedNodeMap.get(node.id)
+			}
+		)
+		return matchingIds
+	}
+
+	/**
+	 * Post-verifies candidate tree nodes in bounded chunks so large candidate sets (> cache capacity)
+	 * never lose decrypted rows to LRU eviction before verification.
+	 */
+	private async _verifyTreeCandidateNodesStreaming(candidateNodes: ITreeNodeStatic<TRow>[]): Promise<Set<string | number>> {
+		const verifiedIds = new Set<string | number>()
+		if (!candidateNodes || candidateNodes.length === 0) return verifiedIds
+		const canCacheNodes = Boolean(this.encryption?.decryptedCache && candidateNodes.length <= this._decryptedCacheMaxSize)
+		await this._decryptRowsOnDemandInChunks(
+			candidateNodes,
+			(node) => node.data,
+			(chunk, decryptedByRow) => {
+				for (let i = 0; i < chunk.length; i++) {
+					const node = chunk[i]
+					const dec = decryptedByRow.get(node.data as unknown as object)
+						?? this.getDecryptedRow(node.data)
+						?? this._decryptedNodeMap.get(node.id)
+					if (this.searchIndex!.verifyDecryptedRow(dec ? { ...node.data, ...dec } : node.data, this.filter)) {
+						verifiedIds.add(node.id)
+					}
+				}
+			},
+			{
+				populateCacheIfFits: true,
+				totalItemCount: candidateNodes.length,
+				lookupExisting: (node, row) => this.getDecryptedRow(row) ?? this._decryptedNodeMap.get(node.id),
+				onDecrypted: canCacheNodes
+					? (node, dec) => { this._decryptedNodeMap.set(node.id, dec) }
+					: undefined
+			}
+		)
+		return verifiedIds
+	}
+
+	/**
+	 * Resolves decrypted payloads for target visible tree nodes without losing entries to LRU
+	 * eviction when `targetNodes.length` exceeds `_decryptedCacheMaxSize` (e.g. `pageSize <= 0`).
+	 */
+	private async _resolveDecryptedTreeNodeMap(
+		targetNodes: ITreeNode<TRow>[]
+	): Promise<{ nodeMap: Map<string | number, TRow>; didDecrypt: boolean }> {
+		if (targetNodes.length === 0) {
+			return { nodeMap: this._decryptedNodeMap, didDecrypt: false }
+		}
+		if (targetNodes.length <= this._decryptedCacheMaxSize) {
+			const uncachedTarget = targetNodes.filter(n => !this._decryptedNodeMap.has(n.id) && !this.getDecryptedRow(n.data))
+			const didDecrypt = uncachedTarget.length > 0 ? await this._decryptAndCacheTreeNodes(uncachedTarget) : false
+			return { nodeMap: this._decryptedNodeMap, didDecrypt }
+		}
+
+		const localMap = new Map<string | number, TRow>()
+		let didDecrypt = false
+		await this._decryptRowsOnDemandInChunks(
+			targetNodes,
+			(node) => node.data,
+			(chunk, decryptedByRow) => {
+				for (let i = 0; i < chunk.length; i++) {
+					const node = chunk[i]
+					const dec = decryptedByRow.get(node.data as unknown as object)
+						?? this.getDecryptedRow(node.data)
+						?? this._decryptedNodeMap.get(node.id)
+					if (dec !== undefined) {
+						localMap.set(node.id, dec)
+					}
+				}
+			},
+			{
+				populateCacheIfFits: false,
+				lookupExisting: (node, row) => this.getDecryptedRow(row) ?? this._decryptedNodeMap.get(node.id),
+				onDecrypted: (node, dec) => {
+					didDecrypt = true
+					this._decryptedNodeMap.set(node.id, dec)
+					if (this.encryption?.decryptedCache) {
+						this.cacheDecryptedRow(node.id, dec)
+						if (node.data) this.cacheDecryptedRow(node.data, dec)
+					}
+				}
+			}
+		)
+		return { nodeMap: localMap, didDecrypt }
+	}
+
 	private updatePageData(): void {
 		if (!this._staticNodesCache || this._staticNodesCache.length !== this.allData.length) {
 			this.invalidateStaticCache()
@@ -375,9 +528,13 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 
 		if (this.filter && this.filter.active !== false) {
 			if (!this._filteredNodesCache) {
-				const evalFn = this._activeFilterEvaluator || this._createTreeNodeFilterEvaluator()
-				const matchingNodes = this._staticNodes.filter(evalFn)
-				const matchingIds = new Set(matchingNodes.map(node => node.id))
+				let matchingIds = this._matchingNodeIdsCache
+				if (!matchingIds) {
+					const evalFn = this._activeFilterEvaluator || this._createTreeNodeFilterEvaluator()
+					const matchingNodes = this._staticNodes.filter(evalFn)
+					matchingIds = new Set(matchingNodes.map(node => node.id))
+					this._matchingNodeIdsCache = matchingIds
+				}
 				this._filteredNodesCache = buildFilteredTreeHierarchy(matchingIds, this._nodeMap, this._sortedNodeIds, this.expandedNodes)
 			}
 			this.filteredData = this._filteredNodesCache as unknown as TRow[]
@@ -394,8 +551,12 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	}
 
 	protected override _executeLoadPageDataSync(): void {
-		if (this._filterDirty || !this.filter || this.filter.active === false) this._activeFilterEvaluator = null
+		if (this._filterDirty || !this.filter || this.filter.active === false) {
+			this._activeFilterEvaluator = null
+			this._matchingNodeIdsCache = null
+		}
 		this._filterDirty = false
+		this._sortDirty = false
 		this.batchUpdates(() => {
 			this.loading = true
 			this.error = null
@@ -412,27 +573,26 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	}
 
 	protected override async _executeLoadPageData(): Promise<void> {
+		const filterActive = Boolean(this.filter && this.filter.active !== false)
 		if (this._filterDirty) {
-			if (this.encryption?.decryptedCache && this.filter && this.filter.active !== false) {
-				if (this._hasUnindexedEncryptedFilter(this.filter, this.allData)) {
-					const uncachedNodes = this._staticNodes.filter(n => !this.getDecryptedRow(n.data))
-					if (uncachedNodes.length > 0) {
-						await this._decryptAndCacheTreeNodes(uncachedNodes)
-						this._filteredNodesCache = null
-					}
-				}
-			}
 			this.warnIfEncryptedFilterWithoutSupport(this.filter, this.allData)
-			if (this.searchIndex && this.filter && this.filter.active !== false) {
+			if (this.searchIndex && filterActive) {
 				this._activeFilterEvaluator = await this.searchIndex.createFilterEvaluator(this.filter)
+				this._matchingNodeIdsCache = null
 				this._filteredNodesCache = null
-			} else if (this.encryption?.decryptedCache && this.filter && this.filter.active !== false) {
+			} else if (this.encryption?.decryptedCache && filterActive) {
 				this._activeFilterEvaluator = this._createTreeNodeFilterEvaluator()
+				this._matchingNodeIdsCache = null
+				this._filteredNodesCache = null
 			} else {
 				this._activeFilterEvaluator = null
+				this._matchingNodeIdsCache = null
+				this._filteredNodesCache = null
 			}
-		} else if (!this.filter || this.filter.active === false) {
+		} else if (!filterActive) {
 			this._activeFilterEvaluator = null
+			this._matchingNodeIdsCache = null
+			this._filteredNodesCache = null
 		}
 		this._filterDirty = false
 
@@ -445,39 +605,71 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 			this.loading = true
 			this.error = null
 			try {
-				if (this.encryption?.decryptedCache && this.sortList.length > 0) {
-					const rangeBuckets = (this.encryption as any)?.rangeBuckets || (this.encryption as any)?.shadowBuckets
-					if (this.sortList.some(s => this.isFieldEncrypted(s.field, this.allData) && !rangeBuckets?.[s.field])) {
-						const uncached = this._staticNodes.filter(n => !this._decryptedNodeMap.has(n.id) && !this.getDecryptedRow(n.data))
-						if (await this._decryptAndCacheTreeNodes(uncached)) {
-							this._sortedNodeIdsCache = null
+				if (!this._staticNodesCache || this._staticNodesCache.length !== this.allData.length) {
+					this.invalidateStaticCache()
+				}
+
+				if (!this._sortedNodeIdsCache) {
+					let sortKeyMap: Map<object, Record<string, any>> | undefined
+					if (this.encryption?.decryptedCache && this.sortList.length > 0) {
+						const rangeBuckets = (this.encryption as any)?.rangeBuckets || (this.encryption as any)?.shadowBuckets
+						const encryptedSortFields = this.sortList
+							.filter(s => this.isFieldEncrypted(s.field, this.allData) && !rangeBuckets?.[s.field])
+							.map(s => s.field)
+						if (encryptedSortFields.length > 0) {
+							sortKeyMap = await this._buildEncryptedSortKeyMap(
+								this._staticNodes,
+								(node) => node.data,
+								encryptedSortFields,
+								(node, row) => this.getDecryptedRow(row) ?? this._decryptedNodeMap.get(node.id)
+							)
 						}
 					}
+					this._sortedNodeIdsCache = this._computeSortedNodeIds(sortKeyMap)
 				}
+				this._sortDirty = false
 
-				const needsVerification = Boolean(
-					this.searchIndex && this.filter && this.filter.active !== false && this.searchIndex.requiresPostVerification(this.filter)
-				)
-				if (needsVerification && !this._filteredNodesCache) {
-					if (!this._staticNodesCache || this._staticNodesCache.length !== this.allData.length) this.invalidateStaticCache()
-					const candidateNodes = this._staticNodes.filter(node => this._activeFilterEvaluator ? this._activeFilterEvaluator(node) : true)
-					await this._decryptAndCacheTreeNodes(candidateNodes.filter(n => !this._decryptedNodeMap.has(n.id) && !this.getDecryptedRow(n.data)))
-					const verifiedMatching = candidateNodes.filter(node => {
-						const dec = this.getDecryptedRow(node.data) || this._decryptedNodeMap.get(node.id)
-						return this.searchIndex!.verifyDecryptedRow(dec ? { ...node.data, ...dec } : node.data, this.filter)
-					})
-					this._filteredNodesCache = buildFilteredTreeHierarchy(new Set(verifiedMatching.map(n => n.id)), this._nodeMap, this._sortedNodeIds, this.expandedNodes)
+				if (filterActive) {
+					const needsVerification = Boolean(
+						this.searchIndex && this.searchIndex.requiresPostVerification(this.filter)
+					)
+					if (!this._matchingNodeIdsCache) {
+						const hasUnindexedEncrypted = Boolean(
+							this.encryption?.decryptedCache && this._hasUnindexedEncryptedFilter(this.filter!, this.allData)
+						)
+						if (hasUnindexedEncrypted) {
+							this._matchingNodeIdsCache = await this._filterTreeNodesStreaming(this._staticNodes)
+							if (needsVerification) {
+								const candidates = this._staticNodes.filter(n => this._matchingNodeIdsCache!.has(n.id))
+								this._matchingNodeIdsCache = await this._verifyTreeCandidateNodesStreaming(candidates)
+							}
+						} else if (needsVerification) {
+							const candidateNodes = this._staticNodes.filter(node =>
+								this._activeFilterEvaluator ? this._activeFilterEvaluator(node) : true
+							)
+							this._matchingNodeIdsCache = await this._verifyTreeCandidateNodesStreaming(candidateNodes)
+						} else {
+							const evalFn = this._activeFilterEvaluator || this._createTreeNodeFilterEvaluator()
+							this._matchingNodeIdsCache = new Set(this._staticNodes.filter(evalFn).map(n => n.id))
+						}
+						this._filteredNodesCache = null
+					}
+
+					if (!this._filteredNodesCache) {
+						this._filteredNodesCache = buildFilteredTreeHierarchy(
+							this._matchingNodeIdsCache,
+							this._nodeMap,
+							this._sortedNodeIds,
+							this.expandedNodes
+						)
+					}
 					this.filteredData = this._filteredNodesCache as unknown as TRow[]
-					this.rowCount = this._filteredNodesCache.length
 				}
 
-				const targetNodes = this.paginateNodes(this._filteredNodesCache ?? this.allVisibleNodes)
-				const uncachedTarget = targetNodes.filter(n => !this._decryptedNodeMap.has(n.id) && !this.getDecryptedRow(n.data))
-				if (uncachedTarget.length > 0) {
-					await this._decryptAndCacheTreeNodes(uncachedTarget)
-				}
+				const targetNodes = this.paginateNodes(filterActive ? (this._filteredNodesCache ?? []) : this.allVisibleNodes)
+				const { nodeMap: decryptedMapForTarget } = await this._resolveDecryptedTreeNodeMap(targetNodes)
 
-				const fullyDecryptedNodes = hydrateTreeNodeRows(targetNodes, true, (r) => this.getDecryptedRow(r), this._decryptedNodeMap)
+				const fullyDecryptedNodes = hydrateTreeNodeRows(targetNodes, true, (r) => this.getDecryptedRow(r), decryptedMapForTarget)
 				if (this.pageSize <= 0) {
 					this._allVisibleRowsCache = fullyDecryptedNodes as any
 					this.pageData = [...(this._allVisibleRowsCache ?? [])]
@@ -503,7 +695,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 
 	override setEncryption(encryption?: IProviderEncryptionOptions): void {
 		super.setEncryption(encryption)
-		this._decryptedNodeMap.clear()
+		this._decryptedNodeMap = new CLruMap(this._resolveDecryptedCacheSize(encryption))
 		this.invalidateStaticCache()
 	}
 
@@ -512,6 +704,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		this._decryptedNodeMap.clear()
 		this._filterDirty = true
 		this._sortDirty = true
+		this._matchingNodeIdsCache = null
 		this._filteredNodesCache = null
 		this._allVisibleRowsCache = null
 	}
@@ -521,7 +714,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	}
 
 	get allVisibleNodes(): ITreeNode<TRow>[] {
-		if (this.filter && this.filter.active) {
+		if (this.filter && this.filter.active !== false) {
 			if (!this._filteredNodesCache) this.updatePageData()
 			return this._filteredNodesCache || []
 		}
@@ -556,15 +749,18 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 
 	override async resolveRangeRows(startIndex: number, endIndex: number): Promise<TRow[]> {
 		if (endIndex <= startIndex || startIndex < 0) return []
-		const slice = this.allVisibleRows.slice(startIndex, endIndex)
-		if (!slice || slice.length === 0 || !this.isEncryptionEnabled) return slice || []
+		if (!this.isEncryptionEnabled) {
+			return this.allVisibleRows.slice(startIndex, endIndex)
+		}
+		const nodes = this.allVisibleNodes.slice(startIndex, endIndex)
+		if (nodes.length === 0) return []
 
-		const uncachedNodes = slice.map(r => r.__treeNode || r).filter(n => !this._decryptedNodeMap.has(n.id) && !this.getDecryptedRow(n.data))
-		if (await this._decryptAndCacheTreeNodes(uncachedNodes)) {
+		const { nodeMap, didDecrypt } = await this._resolveDecryptedTreeNodeMap(nodes)
+		if (didDecrypt) {
 			this._allVisibleRowsCache = null
 			this.notify()
 		}
-		return this.allVisibleRows.slice(startIndex, endIndex)
+		return hydrateTreeNodeRows(nodes, true, (r) => this.getDecryptedRow(r), nodeMap) as unknown as TRow[]
 	}
 
 	override getWindowRows(startIndex: number, endIndex: number): Promise<TRow[]> {
@@ -579,7 +775,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	getFlatNodes(): ITreeNode<TRow>[] { return this.treeNodes }
 
 	private _commitExpansionChange(): void {
-		if (this.filter && this.filter.active) this._filteredNodesCache = null
+		if (this.filter && this.filter.active !== false) this._filteredNodesCache = null
 		this._allVisibleRowsCache = null
 		this.updatePageData()
 		if (!this.isEncryptionEnabled) this.notify()

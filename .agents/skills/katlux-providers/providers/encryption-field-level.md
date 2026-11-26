@@ -99,7 +99,7 @@ In client-side data providers (`CFlatClientDataProvider` and `CTreeClientDataPro
 
 1. **Filtering on Encrypted Fields**:
    - **Blind Index (`searchIndex: true`)**: Recommended for large datasets (10,000+ rows). Uses HMAC tokens and trigram hashes without holding plaintext copies of records at rest.
-   - **Decrypted Row Cache (`decryptedCache: true`)**: Opt-in in-memory cache holding plaintext row representations for instant local evaluation across any filter operator (`Equal`, `Contains`, `In`, custom predicates) without blind index setup.
+   - **Decrypted Row Cache (`decryptedCache: true`, `maxDecryptedCacheSize?: number`)**: Opt-in bounded LRU in-memory cache (default `5000` rows) holding plaintext row representations for local evaluation across any filter operator (`Equal`, `Contains`, `In`, custom predicates) and sorting without blind index setup. When datasets exceed `maxDecryptedCacheSize`, filtering, sorting, candidate post-verification, and page hydration automatically fall back to bounded chunked on-the-fly decryption so no rows are dropped and sort order stays exact without exceeding the cache bound.
    - **Unconfigured Guard**: Attempting to filter on an encrypted field without `searchIndex` or `decryptedCache` emits an informative console warning. Filter comparisons explicitly guard against `"[object Object]"` string coercion, ensuring raw envelopes never match plaintext queries.
 
 2. **Sorting on Encrypted Fields (Sort Guard)**:

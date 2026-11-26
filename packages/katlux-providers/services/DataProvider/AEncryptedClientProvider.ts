@@ -14,26 +14,233 @@ import { areKeysIdentical } from '../EncryptionProvider/cryptoUtils'
 import { isEncryptedPayload, extractFilterFieldNames } from '../utils/filterLogic'
 import { CLruMap } from './dataProviderHelpers/CLruMap'
 
+export const DEFAULT_DECRYPTED_CACHE_SIZE = 5000
+
 export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataProvider<TRow> {
 	encryption?: IProviderEncryptionOptions
 	protected _searchIndex?: CSearchIndex
 	protected _decryptedRefCache: WeakMap<object, TRow> = new WeakMap()
 	protected _idToEncryptedRef: Map<string | number, object> = new Map()
-	protected _decryptedCache: Map<string | number, TRow> = new CLruMap(5000, (evictedId) => {
-		const ref = this._idToEncryptedRef.get(evictedId)
-		if (ref) {
-			this._decryptedRefCache.delete(ref)
-			this._idToEncryptedRef.delete(evictedId)
-		}
-	})
+	protected _decryptedCache: Map<string | number, TRow> = this._createDecryptedCache(DEFAULT_DECRYPTED_CACHE_SIZE)
+	protected _transientDecryptedRefMap?: Map<object, TRow>
+	protected _transientDecryptedIdMap?: Map<string | number, TRow>
 
 	constructor(options?: IDataProviderOptions) {
 		super(options)
 		if (options?.encryption) {
 			this.encryption = options.encryption
+			const resolvedSize = this._resolveDecryptedCacheSize(options.encryption)
+			if (resolvedSize !== DEFAULT_DECRYPTED_CACHE_SIZE) {
+				this._decryptedCache = this._createDecryptedCache(resolvedSize)
+			}
 			this._initSearchIndex()
 			this._warmupKeyAsync()
 		}
+	}
+
+	protected _resolveDecryptedCacheSize(encryption?: IProviderEncryptionOptions): number {
+		const configured = encryption?.maxDecryptedCacheSize
+		if (typeof configured === 'number' && Number.isFinite(configured) && configured >= 1) {
+			return Math.floor(configured)
+		}
+		return DEFAULT_DECRYPTED_CACHE_SIZE
+	}
+
+	protected _createDecryptedCache(maxSize: number): CLruMap<string | number, TRow> {
+		return new CLruMap(maxSize, (evictedId) => {
+			const ref = this._idToEncryptedRef.get(evictedId)
+			if (ref) {
+				this._decryptedRefCache.delete(ref)
+				this._idToEncryptedRef.delete(evictedId)
+			}
+		})
+	}
+
+	protected get _decryptedCacheMaxSize(): number {
+		const cache = this._decryptedCache as CLruMap<string | number, TRow>
+		return typeof cache.maxSize === 'number' ? cache.maxSize : DEFAULT_DECRYPTED_CACHE_SIZE
+	}
+
+	protected _withTransientDecryptedMap<T>(
+		refMap: Map<object, TRow> | undefined,
+		idMap: Map<string | number, TRow> | undefined,
+		fn: () => T
+	): T {
+		const prevRef = this._transientDecryptedRefMap
+		const prevId = this._transientDecryptedIdMap
+		this._transientDecryptedRefMap = refMap
+		this._transientDecryptedIdMap = idMap
+		try {
+			return fn()
+		} finally {
+			this._transientDecryptedRefMap = prevRef
+			this._transientDecryptedIdMap = prevId
+		}
+	}
+
+	/**
+	 * Streams items in bounded chunks, decrypting only cache misses on the fly so datasets larger than
+	 * `_decryptedCacheMaxSize` never silently drop rows or corrupt sort order while keeping cache size bounded.
+	 */
+	protected async _decryptRowsOnDemandInChunks<TItem>(
+		items: TItem[],
+		extractRow: (item: TItem) => TRow | undefined,
+		onChunk: (chunk: TItem[], decryptedByRow: Map<object, TRow>) => void,
+		options?: {
+			chunkSize?: number
+			populateCacheIfFits?: boolean
+			totalItemCount?: number
+			lookupExisting?: (item: TItem, row: TRow) => TRow | undefined
+			onDecrypted?: (item: TItem, decrypted: TRow) => void
+		}
+	): Promise<void> {
+		if (!items || items.length === 0) return
+		const chunkSize = Math.max(1, options?.chunkSize ?? 500)
+		const totalCount = options?.totalItemCount ?? items.length
+		const canCache = Boolean(
+			options?.populateCacheIfFits &&
+			this.encryption?.decryptedCache &&
+			totalCount <= this._decryptedCacheMaxSize
+		)
+		const idKey = this.idKey || 'id'
+
+		for (let offset = 0; offset < items.length; offset += chunkSize) {
+			const chunk = items.slice(offset, offset + chunkSize)
+			const chunkRefMap = new Map<object, TRow>()
+			const chunkIdMap = new Map<string | number, TRow>()
+			const uncachedItems: TItem[] = []
+			const uncachedRows: TRow[] = []
+
+			for (let i = 0; i < chunk.length; i++) {
+				const item = chunk[i]
+				const row = extractRow(item)
+				if (row === undefined || row === null || typeof row !== 'object') continue
+				const existing = options?.lookupExisting
+					? options.lookupExisting(item, row)
+					: this.getDecryptedRow(row)
+				if (existing !== undefined && !this._containsEncryptedPayload(existing)) {
+					chunkRefMap.set(row, existing)
+					const id = (row as any)[idKey] ?? (row as any).id ?? (row as any)._id
+					if (id !== undefined && id !== null) chunkIdMap.set(id, existing)
+				} else {
+					uncachedItems.push(item)
+					uncachedRows.push(row)
+				}
+			}
+
+			if (uncachedRows.length > 0) {
+				const { rows: decrypted, decrypted: success } = await this.decryptRows(uncachedRows)
+				if (success && decrypted) {
+					for (let j = 0; j < uncachedRows.length; j++) {
+						const dec = decrypted[j]
+						if (dec && !this._containsEncryptedPayload(dec)) {
+							const origRow = uncachedRows[j] as unknown as object
+							chunkRefMap.set(origRow, dec)
+							const id = (origRow as any)[idKey] ?? (origRow as any).id ?? (origRow as any)._id
+							if (id !== undefined && id !== null) chunkIdMap.set(id, dec)
+							if (canCache) {
+								this.cacheDecryptedRow(origRow, dec)
+							}
+							options?.onDecrypted?.(uncachedItems[j], dec)
+						}
+					}
+				}
+			}
+
+			this._withTransientDecryptedMap(chunkRefMap, chunkIdMap, () => {
+				onChunk(chunk, chunkRefMap)
+			})
+
+			if (offset + chunkSize < items.length) {
+				await new Promise<void>(resolve => setTimeout(resolve, 0))
+			}
+		}
+	}
+
+	/**
+	 * Builds a temporary map of row reference -> projected plaintext sort field values using chunked
+	 * on-the-fly decryption so sorting remains exact across datasets exceeding `_decryptedCacheMaxSize`.
+	 */
+	protected async _buildEncryptedSortKeyMap<TItem>(
+		items: TItem[],
+		extractRow: (item: TItem) => TRow | undefined,
+		fields: string[],
+		lookupExisting?: (item: TItem, row: TRow) => TRow | undefined
+	): Promise<Map<object, Record<string, any>>> {
+		const sortKeyMap = new Map<object, Record<string, any>>()
+		if (!items || items.length === 0 || fields.length === 0) return sortKeyMap
+
+		await this._decryptRowsOnDemandInChunks(
+			items,
+			extractRow,
+			(chunk, decryptedByRow) => {
+				for (let i = 0; i < chunk.length; i++) {
+					const row = extractRow(chunk[i])
+					if (row === undefined || row === null || typeof row !== 'object') continue
+					const dec = decryptedByRow.get(row as unknown as object)
+					if (!dec) continue
+					const projected: Record<string, any> = {}
+					for (let f = 0; f < fields.length; f++) {
+						const field = fields[f]
+						projected[field] = (dec as any)[field]
+					}
+					sortKeyMap.set(row as unknown as object, projected)
+				}
+			},
+			{
+				populateCacheIfFits: true,
+				totalItemCount: items.length,
+				lookupExisting
+			}
+		)
+
+		return sortKeyMap
+	}
+
+	/**
+	 * Resolves decrypted rows for an output slice without losing entries to LRU eviction when
+	 * `slice.length` exceeds `_decryptedCacheMaxSize` (e.g. `pageSize <= 0`).
+	 */
+	protected async _resolveDecryptedRowsForSlice(slice: TRow[]): Promise<TRow[]> {
+		if (!slice || slice.length === 0) return []
+		const resolved: TRow[] = new Array(slice.length)
+		const uncachedIndices: number[] = []
+		const uncachedRows: TRow[] = []
+
+		for (let i = 0; i < slice.length; i++) {
+			const row = slice[i]
+			if (row === undefined || row === null) {
+				resolved[i] = row
+				continue
+			}
+			const cached = this.getDecryptedRow(row)
+			if (cached !== undefined) {
+				resolved[i] = cached
+			} else {
+				resolved[i] = row
+				uncachedIndices.push(i)
+				uncachedRows.push(row)
+			}
+		}
+
+		if (uncachedRows.length > 0) {
+			const chunkSize = 500
+			for (let offset = 0; offset < uncachedRows.length; offset += chunkSize) {
+				const chunkRows = uncachedRows.slice(offset, offset + chunkSize)
+				const { rows: newlyDecrypted, decrypted } = await this.decryptRows(chunkRows)
+				if (decrypted && newlyDecrypted) {
+					for (let j = 0; j < chunkRows.length; j++) {
+						const dec = newlyDecrypted[j]
+						if (dec !== undefined) {
+							resolved[uncachedIndices[offset + j]] = dec
+							this.cacheDecryptedRow(chunkRows[j], dec)
+						}
+					}
+				}
+			}
+		}
+
+		return resolved
 	}
 
 	get isEncryptionEnabled(): boolean {
@@ -72,15 +279,23 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 	getDecryptedRow(rowOrId: any): TRow | undefined {
 		if (rowOrId === undefined || rowOrId === null) return undefined
 		if (typeof rowOrId === 'object') {
+			const transient = this._transientDecryptedRefMap?.get(rowOrId)
+			if (transient && !this._containsEncryptedPayload(transient)) return transient
 			const ref = this._decryptedRefCache.get(rowOrId)
 			if (ref && !this._containsEncryptedPayload(ref)) return ref
 			const id = (rowOrId as any)[this.idKey] ?? (rowOrId as any).id ?? (rowOrId as any)._id
-			if (id !== undefined && id !== null && this._decryptedCache.has(id)) {
-				const cached = this._decryptedCache.get(id)
-				if (cached && !this._containsEncryptedPayload(cached)) return cached
+			if (id !== undefined && id !== null) {
+				const transientById = this._transientDecryptedIdMap?.get(id)
+				if (transientById && !this._containsEncryptedPayload(transientById)) return transientById
+				if (this._decryptedCache.has(id)) {
+					const cached = this._decryptedCache.get(id)
+					if (cached && !this._containsEncryptedPayload(cached)) return cached
+				}
 			}
 			return undefined
 		}
+		const transientById = this._transientDecryptedIdMap?.get(rowOrId)
+		if (transientById && !this._containsEncryptedPayload(transientById)) return transientById
 		if (this._decryptedCache.has(rowOrId)) {
 			const cached = this._decryptedCache.get(rowOrId)
 			if (cached && !this._containsEncryptedPayload(cached)) return cached
@@ -275,6 +490,10 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		}
 		this.clearDecryptedCache()
 		this.encryption = encryption
+		const resolvedSize = this._resolveDecryptedCacheSize(encryption)
+		if (resolvedSize !== this._decryptedCacheMaxSize) {
+			this._decryptedCache = this._createDecryptedCache(resolvedSize)
+		}
 		this._initSearchIndex()
 		this._warmupKeyAsync()
 	}

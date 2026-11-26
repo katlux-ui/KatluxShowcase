@@ -59,8 +59,8 @@ Katlux solves privacy-preserving queries through a decoupled, multi-tiered searc
      > [!CAUTION]
      > **DO NOT USE deterministic range buckets on high-sensitivity personal data** (`salary`, `age`, `birthDate`, `dob`, `creditScore`, `income`, `ssn`) unless explicitly authorized by compliance (`allowSensitiveBucket: true`) — distribution profiling and order inference attacks apply. Prefer keeping these columns as unindexed **AES-256-GCM** envelope ciphertext (filtered client-side after decryption), or restrict opt-in usage to broad tier bands (`$25,000+` salary bands) and `'year'`/`'quarter'` date granularity.
 4. **`decryptedCache` [Toggle 4 - Opt-In Client Memory]**:
-   - **Enables**: Re-rendering and navigating back and forth across previously loaded pages without re-running CPU-intensive WebCrypto AES decryption.
-   - **Controlled Leak**: Decrypted rows are retained in client JavaScript memory (`WeakMap`/RAM) until page unmount.
+   - **Enables**: Re-rendering and navigating back and forth across previously loaded pages without re-running CPU-intensive WebCrypto AES decryption, plus local client-side filtering and sorting over encrypted fields. Bounded by a configurable LRU limit (`maxDecryptedCacheSize`, default `5000`); datasets larger than the cache bound automatically stream cache misses via chunked on-the-fly decryption without dropping rows or corrupting sort order.
+   - **Controlled Leak**: Up to `maxDecryptedCacheSize` decrypted rows are retained in client JavaScript memory (`CLruMap`/`WeakMap`) until page unmount or cache invalidation.
    - **Security Notice**: Disabled by default (`false`) to ensure high-security terminals automatically garbage-collect decrypted records upon page transitions.
 
 ---

@@ -194,6 +194,12 @@ export interface IProviderEncryptionOptions extends IEncryptionOperationOptions 
 	 * on encrypted fields directly without requiring blind indexing.
 	 */
 	decryptedCache?: boolean
+	/**
+	 * Maximum number of decrypted rows retained in the bounded LRU cache when `decryptedCache` is enabled.
+	 * Defaults to 5000. Datasets exceeding this limit are still filtered, sorted, and paginated accurately
+	 * via on-the-fly chunked decryption without exceeding the cache bound.
+	 */
+	maxDecryptedCacheSize?: number
 	/** Target locale for case conversion (e.g. 'tr', 'az', 'en', etc.) */
 	locale?: string
 	/** When true, folds non-ASCII and accented characters to their standard ASCII equivalents */
