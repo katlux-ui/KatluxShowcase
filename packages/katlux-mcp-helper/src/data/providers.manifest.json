@@ -686,7 +686,7 @@
       {
         "name": "kdfIterations",
         "type": "number",
-        "description": "PBKDF2 iterations (default: 310,000 for browser E2EE; set to 100_000 on Cloudflare Workers / edge runtimes capped at 100,000)"
+        "description": "PBKDF2 iterations (default: 600,000 for cipher providers, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; set to 100_000 on cloud/edge runtimes capped at 100,000)"
       },
       {
         "name": "decryptedCache",
@@ -738,7 +738,7 @@
       {
         "name": "options.kdfIterations (arg 2)",
         "type": "number",
-        "description": "PBKDF2 iterations (default: 310,000 for browser E2EE; Cloudflare Workers caps WebCrypto PBKDF2 at 100,000, requiring kdfIterations: 100_000 or kdf: hkdf on the server)"
+        "description": "PBKDF2 iterations (default: 600,000, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted. Some cloud/edge runtimes cap WebCrypto PBKDF2 at 100,000, requiring kdfIterations: 100_000 or kdf: hkdf on the server)"
       }
     ],
     "methods": [
@@ -813,6 +813,11 @@
         "name": "options.kid (arg 2)",
         "type": "string",
         "description": "Key version identifier (inside 2nd argument options object)"
+      },
+      {
+        "name": "options.kdfIterations (arg 2)",
+        "type": "number",
+        "description": "PBKDF2 iterations (default: 600,000, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted)"
       }
     ],
     "methods": [

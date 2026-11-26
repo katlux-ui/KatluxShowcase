@@ -1,6 +1,6 @@
 # [TASK-141] SECURITY: Reject saltless PBKDF2/HKDF envelopes and prevent cache poisoning / iteration downgrade
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: providers
@@ -8,6 +8,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:45:36.529Z
 - **Updated**: 2026-11-26
+- **Closed At**: 2026-11-26T18:21:45.006Z
 
 ---
 
@@ -38,8 +39,8 @@ Wave 1 (Unified Crypto Core) — Coordinate directly with TASK-210 so KDF valida
 
 ## 4. Acceptance Criteria
 
-- [ ] Reject saltless PBKDF2/HKDF envelopes.
-- [ ] Never populate the encryption key cache from the decryption path.
-- [ ] Enforce the minimum iteration count when reading/decrypting envelopes.
-- [ ] Ensure salt budget cannot be bypassed via saltless envelopes.
-- [ ] Isolate outbound encryption key caches strictly from inbound decryption salt/key caches and share one unified KDF floor/ceiling/salt validator with TASK-210 across all providers, stream cipher, and reencryptKeyring.
+- [x] Reject saltless PBKDF2/HKDF envelopes.
+- [x] Never populate the encryption key cache from the decryption path.
+- [x] Enforce the minimum iteration count when reading/decrypting envelopes.
+- [x] Ensure salt budget cannot be bypassed via saltless envelopes.
+- [x] Isolate outbound encryption key caches strictly from inbound decryption salt/key caches and share one unified KDF floor/ceiling/salt validator with TASK-210 across all providers, stream cipher, and reencryptKeyring.

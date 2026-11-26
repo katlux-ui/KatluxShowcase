@@ -50,7 +50,7 @@ export async function reencryptBatch<TRow = any>(
 	}
 
 	const defaultKdf = options.kdf || 'pbkdf2'
-	const defaultIterations = options.kdfIterations || DEFAULT_PBKDF2_ITERATIONS
+	const defaultIterations = options.kdfIterations ?? DEFAULT_PBKDF2_ITERATIONS
 	const getKey = createBatchKeyLookup(options, defaultKdf, defaultIterations)
 
 	// Pre-resolve target key and KDF metadata (fail-fast if missing)

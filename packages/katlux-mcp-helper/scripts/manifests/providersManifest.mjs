@@ -285,7 +285,7 @@ const cipher = EncryptionProviderFactory.create({
 			{ name: 'fields', type: 'string[]', description: 'Field-level encryption target field list' },
 			{ name: 'searchIndex', type: 'boolean', description: 'Enables deterministic HMAC blind indexing and trigram search sets' },
 			{ name: 'kdf', type: "'pbkdf2' | 'hkdf' | 'none'", description: "KDF strategy (default: 'pbkdf2')" },
-			{ name: 'kdfIterations', type: 'number', description: 'PBKDF2 iterations (default: 310,000 for browser E2EE; set to 100_000 on Cloudflare Workers / edge runtimes capped at 100,000)' },
+			{ name: 'kdfIterations', type: 'number', description: 'PBKDF2 iterations (default: 600,000 for cipher providers, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; set to 100_000 on cloud/edge runtimes capped at 100,000)' },
 			{ name: 'decryptedCache', type: 'boolean', description: 'Enables in-memory decrypted row cache for local filtering without blind index' }
 		],
 		methods: [
@@ -312,7 +312,7 @@ const envelope = await cipher.encrypt({ ssn: '000-11-2222' })`
 			{ name: 'key (arg 1)', type: 'TKeyProvider', description: 'Positional 1st argument: string passphrase, Uint8Array/ArrayBuffer, CryptoKey, or callback (never an options object)' },
 			{ name: 'options.kid (arg 2)', type: 'string', description: 'Key version identifier (inside 2nd argument options object)' },
 			{ name: 'options.kdf (arg 2)', type: "'pbkdf2' | 'hkdf' | 'none'", description: 'Key derivation mode (inside 2nd argument options object)' },
-			{ name: 'options.kdfIterations (arg 2)', type: 'number', description: 'PBKDF2 iterations (default: 310,000 for browser E2EE; Cloudflare Workers caps WebCrypto PBKDF2 at 100,000, requiring kdfIterations: 100_000 or kdf: hkdf on the server)' }
+			{ name: 'options.kdfIterations (arg 2)', type: 'number', description: 'PBKDF2 iterations (default: 600,000, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted. Some cloud/edge runtimes cap WebCrypto PBKDF2 at 100,000, requiring kdfIterations: 100_000 or kdf: hkdf on the server)' }
 		],
 		methods: [
 			{ name: 'encrypt', signature: '(data: any) => Promise<IEncryptedPayload>', description: 'AES-GCM 256-bit encryption' },
@@ -354,7 +354,8 @@ const envelope = await cipher.encrypt({ sharedTenantKey })`
 		type: 'server',
 		constructorOptions: [
 			{ name: 'key (arg 1)', type: 'TKeyProvider', description: 'Positional 1st argument: string passphrase, 32-byte Buffer/Uint8Array, or sync callback (never an options object)' },
-			{ name: 'options.kid (arg 2)', type: 'string', description: 'Key version identifier (inside 2nd argument options object)' }
+			{ name: 'options.kid (arg 2)', type: 'string', description: 'Key version identifier (inside 2nd argument options object)' },
+			{ name: 'options.kdfIterations (arg 2)', type: 'number', description: 'PBKDF2 iterations (default: 600,000, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted)' }
 		],
 		methods: [
 			{ name: 'encryptSync', signature: '(data: any) => IEncryptedPayload', description: 'Synchronous AES-GCM encryption' },

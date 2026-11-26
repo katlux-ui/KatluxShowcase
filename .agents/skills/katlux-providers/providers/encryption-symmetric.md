@@ -32,13 +32,13 @@ const cipher = EncryptionProviderFactory.create({
   key: process.env.DATA_KEY, // or useRuntimeConfig().public.dataEncryptionKey, or dynamic callback
   kid: 'tenant-v1',
   kdf: 'pbkdf2', // 'pbkdf2' or 'hkdf' for derivation (raw 256-bit keys bypass KDF; 'none' is decryption-only with allowInsecureKdf: true)
-  kdfIterations: 310000
+  kdfIterations: 600000
 })
 
 // Shorthand static factory / static constructor / 2-arg constructor equivalents:
-// const cipher = EncryptionProviderFactory.aesGcm({ key: process.env.DATA_KEY, kid: 'tenant-v1', kdf: 'pbkdf2', kdfIterations: 310000 })
-// const cipher = CWebCryptoEncryptionProvider.create({ key: process.env.DATA_KEY, kid: 'tenant-v1', kdf: 'pbkdf2', kdfIterations: 310000 })
-// const cipher = new CWebCryptoEncryptionProvider(process.env.DATA_KEY, { kid: 'tenant-v1', kdf: 'pbkdf2', kdfIterations: 310000 })
+// const cipher = EncryptionProviderFactory.aesGcm({ key: process.env.DATA_KEY, kid: 'tenant-v1', kdf: 'pbkdf2', kdfIterations: 600000 })
+// const cipher = CWebCryptoEncryptionProvider.create({ key: process.env.DATA_KEY, kid: 'tenant-v1', kdf: 'pbkdf2', kdfIterations: 600000 })
+// const cipher = new CWebCryptoEncryptionProvider(process.env.DATA_KEY, { kid: 'tenant-v1', kdf: 'pbkdf2', kdfIterations: 600000 })
 
 // Encrypt arbitrary object, array, or string:
 const envelope = await cipher.encrypt({ ssn: '123-45-6789', salary: 150000 })
@@ -51,7 +51,7 @@ const data = await cipher.decrypt(envelope)
 > **Production Key Security**: Never hardcode secret passphrases or keys in frontend bundles or source code. Always source credentials dynamically from secure runtime environments (`process.env`), KMS key agreement, authenticated sessions, or interactive user prompts.
 
 > [!WARNING]
-> **Edge / Serverless Runtime PBKDF2 Limit (`kdfIterations`)**: `kdfIterations` defaults to `310,000` (OWASP recommendation for browser E2EE). Cloud/edge runtimes such as **Cloudflare Workers (`workerd`)** cap WebCrypto PBKDF2 at `100,000` iterations and fail with `NotSupportedError` on server-side derivation unless `kdfIterations: 100_000` is specified or `kdf: 'hkdf'` is used with high-entropy server secrets.
+> **Edge / Serverless Runtime PBKDF2 Limit (`kdfIterations`)**: `kdfIterations` defaults to `600,000` (OWASP recommendation for browser E2EE) and is enforced within `[1,000, maxAllowedIterations (1,000,000)]` without silent clamping (`ERR_INSUFFICIENT_KDF_ITERATIONS` / `ERR_EXCESSIVE_KDF_ITERATIONS`). Saltless `PBKDF2`/`HKDF` envelopes are rejected with `ERR_MISSING_KDF_SALT`, and inbound decryption caches are strictly isolated from outbound encryption caches. Some cloud/edge runtimes cap WebCrypto PBKDF2 at `100,000` iterations and fail with `NotSupportedError` on server-side derivation unless `kdfIterations: 100_000` is specified (respected even when `kdf` is omitted) or `kdf: 'hkdf'` is used with high-entropy server secrets.
 
 ---
 

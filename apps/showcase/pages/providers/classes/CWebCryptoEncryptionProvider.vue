@@ -103,10 +103,10 @@ KTabs
 								code ICWebCryptoOptions
 								span  (optional)
 							td
-								| Options for KDF and keyring: #[code kdf: 'none' | 'pbkdf2' | 'hkdf'], #[code kdfIterations] (default #[code 310,000]), #[code keys] (keyring dictionary), #[code activeKid], #[code allowedKids], #[code allowedAlgorithms], #[code strict], #[code aadFields], #[code baseAad], and #[code onDecryptError].
+								| Options for KDF and keyring: #[code kdf: 'none' | 'pbkdf2' | 'hkdf'], #[code kdfIterations] (default #[code 600,000], enforced #[code [1,000, maxAllowedIterations]]), #[code keys] (keyring dictionary), #[code activeKid], #[code allowedKids], #[code allowedAlgorithms], #[code strict], #[code aadFields], #[code baseAad], and #[code onDecryptError]. Saltless #[code PBKDF2]/#[code HKDF] envelopes are rejected (#[code ERR_MISSING_KDF_SALT]) and inbound decryption caches are strictly isolated from outbound encryption caches.
 								br
 								strong ⚠️ Edge / Serverless Runtime Warning: 
-								| While #[code 310,000] is the default for browser E2EE, cloud/edge runtimes like #[strong Cloudflare Workers] cap WebCrypto PBKDF2 at #[code 100,000] iterations and fail with #[code NotSupportedError] unless #[code kdfIterations: 100_000] or #[code kdf: 'hkdf'] is set on server endpoints.
+								| While #[code 600,000] is the default for browser E2EE, some cloud/edge runtimes cap WebCrypto PBKDF2 at #[code 100,000] iterations and fail with #[code NotSupportedError] unless #[code kdfIterations: 100_000] (respected even when #[code kdf] is omitted) or #[code kdf: 'hkdf'] is set on server endpoints.
 
 			KPanel
 				template(#header) Instance Methods

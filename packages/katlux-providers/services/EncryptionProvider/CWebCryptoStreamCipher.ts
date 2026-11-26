@@ -9,9 +9,8 @@ import {
 	getRandomValues,
 	textEncoder,
 	textDecoder,
-	DEFAULT_PBKDF2_ITERATIONS,
-	DEFAULT_MAX_ALLOWED_ITERATIONS,
-	assertMaxAllowedIterations,
+	assertValidKdfSalt,
+	resolveAndValidatePbkdf2Iterations,
 	assertValidKeyMaterial,
 	isCryptoKeyLike,
 	isBinaryKeyMaterial,
@@ -141,9 +140,14 @@ async function resolveWrappingKey(
 			return await CKeyManager.importAESKey(trimmed, 'AES-KW', false)
 		}
 		// Treat unprefixed non-base64 strings as human passphrases and derive 256-bit AES-KW key via PBKDF2
-		const iterations = kdfIterations || DEFAULT_PBKDF2_ITERATIONS
-		const maxAllowed = maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
-		assertMaxAllowedIterations(iterations, maxAllowed, '[CWebCryptoStreamCipher]')
+		const iterations = resolveAndValidatePbkdf2Iterations({
+			optionsIterations: kdfIterations,
+			optionsMaxAllowed: maxAllowedIterations,
+			context: '[CWebCryptoStreamCipher]'
+		})
+		if (salt !== undefined) {
+			assertValidKdfSalt('pbkdf2', salt, '[CWebCryptoStreamCipher]')
+		}
 
 		const subtle = getSubtleCrypto()
 		const phraseBytes = textEncoder.encode(resolved)
@@ -604,7 +608,12 @@ export function createDecryptionStream(
 				try {
 					unwrappingKey = await resolveUnwrappingKey(headerInfo.kid, headerInfo.salt)
 				} catch (err: any) {
-					if (err?.message === 'ERR_STREAM_UNSUPPORTED' || err?.code === 'ERR_EXCESSIVE_KDF_ITERATIONS') {
+					if (
+						err?.message === 'ERR_STREAM_UNSUPPORTED' ||
+						err?.code === 'ERR_EXCESSIVE_KDF_ITERATIONS' ||
+						err?.code === 'ERR_INSUFFICIENT_KDF_ITERATIONS' ||
+						err?.code === 'ERR_MISSING_KDF_SALT'
+					) {
 						throw err
 					}
 					throw new Error('ERR_STREAM_UNSUPPORTED')

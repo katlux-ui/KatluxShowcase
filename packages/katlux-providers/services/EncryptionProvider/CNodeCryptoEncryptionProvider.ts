@@ -18,9 +18,8 @@ import {
 	setLruCacheEntry,
 	DEFAULT_KEY_CACHE_MAX_SIZE,
 	isAuthOrDecryptionError,
-	DEFAULT_PBKDF2_ITERATIONS,
-	DEFAULT_MAX_ALLOWED_ITERATIONS,
-	resolveAndClampPbkdf2Iterations,
+	assertValidKdfSalt,
+	resolveAndValidatePbkdf2Iterations,
 	attachSaltDerivationBudget,
 	runWithSaltDerivationSlot,
 	claimSaltDerivationSlotSync,
@@ -46,6 +45,11 @@ import {
 	validateAndNormalizeNodeRawKey,
 	type ICachedNodeKeyEntry
 } from './nodeCryptoHelpers'
+
+interface INodeKeyCacheEntry extends ICachedNodeKeyEntry {
+	hash?: string
+	infoKey?: string
+}
 
 interface INodeDecryptBatchSession extends IDecryptBatchSession {
 	keyCache: Map<string, Promise<Buffer>>
@@ -89,10 +93,13 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	private _cachedKdf?: string
 	private _cachedIter?: number
 	private _cachedHash?: string
+	private _cachedInfoKey?: string
 	private _cachedKeyId?: string
-	private _keyringCache: Map<string, ICachedNodeKeyEntry> = new Map()
-	private _decryptSaltCache: Map<string, ICachedNodeKeyEntry> = new Map()
-	private _inFlightSaltDerivations: Map<string, Promise<ICachedNodeKeyEntry>> = new Map()
+	private _keyringCache: Map<string, INodeKeyCacheEntry> = new Map()
+	private _encryptSaltCache: Map<string, INodeKeyCacheEntry> = new Map()
+	private _decryptSaltCache: Map<string, INodeKeyCacheEntry> = new Map()
+	private _decryptKeyCache: Map<string, INodeKeyCacheEntry> = new Map()
+	private _inFlightSaltDerivations: Map<string, Promise<INodeKeyCacheEntry>> = new Map()
 
 	/** Static options-object constructor for `CNodeCryptoEncryptionProvider`. */
 	static create(options: ICNodeCryptoOptions & { key?: TKeyProvider } = {}): CNodeCryptoEncryptionProvider {
@@ -105,9 +112,9 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		if (options) {
 			if (options.maxAllowedIterations !== undefined) this._maxAllowedIterations = options.maxAllowedIterations
 			this._defaultKdf = options.kdf || 'pbkdf2'
-			if (options.kdf && options.kdf !== 'none') {
+			if (this._defaultKdf !== 'none') {
 				this._kdfOptions = {
-					kdf: options.kdf,
+					kdf: this._defaultKdf,
 					iterations: options.kdfIterations,
 					hash: options.kdfHash,
 					salt: options.kdfSalt,
@@ -122,7 +129,13 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		for (const entry of this._keyringCache.values()) {
 			if (entry.key === key) return true
 		}
+		for (const entry of this._encryptSaltCache.values()) {
+			if (entry.key === key) return true
+		}
 		for (const entry of this._decryptSaltCache.values()) {
+			if (entry.key === key) return true
+		}
+		for (const entry of this._decryptKeyCache.values()) {
 			if (entry.key === key) return true
 		}
 		return false
@@ -137,15 +150,24 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			entry.key.fill(0)
 		}
 		this._keyringCache.clear()
+		for (const entry of this._encryptSaltCache.values()) {
+			entry.key.fill(0)
+		}
+		this._encryptSaltCache.clear()
 		for (const entry of this._decryptSaltCache.values()) {
 			entry.key.fill(0)
 		}
 		this._decryptSaltCache.clear()
+		for (const entry of this._decryptKeyCache.values()) {
+			entry.key.fill(0)
+		}
+		this._decryptKeyCache.clear()
 		this._inFlightSaltDerivations.clear()
 		this._cachedSalt = undefined
 		this._cachedKdf = undefined
 		this._cachedIter = undefined
 		this._cachedHash = undefined
+		this._cachedInfoKey = undefined
 		this._cachedKeyId = undefined
 	}
 
@@ -164,16 +186,17 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		this._wipeCachedBuffers()
 	}
 
-	private _setPrimaryCached(res: ICachedNodeKeyEntry, keyId: string, options?: IEncryptionContext): void {
+	private _setPrimaryCached(res: INodeKeyCacheEntry, keyId: string, options?: IEncryptionContext): void {
 		this._cachedKey = res.key
 		this._cachedSalt = res.salt
 		this._cachedKdf = res.kdf
 		this._cachedIter = res.iter
-		this._cachedHash = options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
+		this._cachedHash = res.hash || (options?.kdfHash || this._kdfOptions?.hash || 'SHA-256').toLowerCase().replace('-', '')
+		this._cachedInfoKey = res.infoKey
 		this._cachedKeyId = keyId
 	}
 
-	private _setKeyringCached(key: string, entry: ICachedNodeKeyEntry): void {
+	private _setKeyringCached(key: string, entry: INodeKeyCacheEntry): void {
 		setLruCacheEntry(this._keyringCache, key, entry, DEFAULT_KEY_CACHE_MAX_SIZE, (_evictedKey, evictedEntry) => {
 			if (!this.isKeyRetained(evictedEntry.key)) {
 				evictedEntry.key.fill(0)
@@ -181,7 +204,15 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		})
 	}
 
-	private _setDecryptSaltCached(key: string, entry: ICachedNodeKeyEntry): void {
+	private _setEncryptSaltCached(key: string, entry: INodeKeyCacheEntry): void {
+		setLruCacheEntry(this._encryptSaltCache, key, entry, DEFAULT_KEY_CACHE_MAX_SIZE, (_evictedKey, evictedEntry) => {
+			if (!this.isKeyRetained(evictedEntry.key)) {
+				evictedEntry.key.fill(0)
+			}
+		})
+	}
+
+	private _setDecryptSaltCached(key: string, entry: INodeKeyCacheEntry): void {
 		setLruCacheEntry(this._decryptSaltCache, key, entry, DEFAULT_KEY_CACHE_MAX_SIZE, (_evictedKey, evictedEntry) => {
 			if (!this.isKeyRetained(evictedEntry.key)) {
 				evictedEntry.key.fill(0)
@@ -189,55 +220,75 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		})
 	}
 
+	private _setDecryptKeyCached(key: string, entry: INodeKeyCacheEntry): void {
+		setLruCacheEntry(this._decryptKeyCache, key, entry, DEFAULT_KEY_CACHE_MAX_SIZE, (_evictedKey, evictedEntry) => {
+			if (!this.isKeyRetained(evictedEntry.key)) {
+				evictedEntry.key.fill(0)
+			}
+		})
+	}
+
 	override async warmupKey(options?: IEncryptionContext): Promise<void> {
+		const effectiveKdf = (options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase()
+		const isOutboundWarmup = effectiveKdf !== 'none'
 		const effectiveKeys = options?.keys || this.keys
 		if (effectiveKeys && Object.keys(effectiveKeys).length > 0) {
 			const results = await Promise.all(
 				Object.entries(effectiveKeys).map(async ([kid, keyProv]) => {
-					const res = await this.deriveKeyAsync(keyProv, undefined, undefined, { ...options, key: keyProv, kid })
+					const res = await this.deriveKeyAsync(keyProv, undefined, undefined, { ...options, key: keyProv, kid }, undefined, isOutboundWarmup)
 					const raw = await this.resolveRawKeyAsync(keyProv)
 					const keyId = getSafeKeyIdentifier(raw)
-					this._setKeyringCached(keyId, res)
-					this._setKeyringCached(`kid:${kid}`, res)
+					if (isOutboundWarmup) {
+						this._setKeyringCached(keyId, res)
+						this._setKeyringCached(`kid:${kid}`, res)
+					}
 					return { kid, res }
 				})
 			)
-			const effectiveActiveKid = options?.activeKid || this.activeKid
-			const primary = (effectiveActiveKid && results.find(r => r.kid === effectiveActiveKid)?.res) || results[0]?.res
-			if (primary) {
-				this._setPrimaryCached(primary, getSafeKeyIdentifier(await this.resolveRawKeyAsync(options?.key)), options)
+			if (isOutboundWarmup) {
+				const effectiveActiveKid = options?.activeKid || this.activeKid
+				const primary = (effectiveActiveKid && results.find(r => r.kid === effectiveActiveKid)?.res) || results[0]?.res
+				if (primary) {
+					this._setPrimaryCached(primary, getSafeKeyIdentifier(await this.resolveRawKeyAsync(options?.key)), options)
+				}
 			}
 			return
 		}
 
-		const res = await this.deriveKeyAsync(options?.key, undefined, undefined, options)
-		if (!options?.key) {
+		const res = await this.deriveKeyAsync(options?.key, undefined, undefined, options, undefined, isOutboundWarmup)
+		if (isOutboundWarmup && !options?.key) {
 			this._setPrimaryCached(res, getSafeKeyIdentifier(await this.resolveRawKeyAsync(options?.key)), options)
 		}
 	}
 
 	warmupKeySync(options?: IEncryptionContext): void {
+		const effectiveKdf = (options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase()
+		const isOutboundWarmup = effectiveKdf !== 'none'
 		const effectiveKeys = options?.keys || this.keys
 		if (effectiveKeys && Object.keys(effectiveKeys).length > 0) {
-			const results: { kid: string; res: ICachedNodeKeyEntry }[] = []
+			const results: { kid: string; res: INodeKeyCacheEntry }[] = []
 			for (const [kid, keyProv] of Object.entries(effectiveKeys)) {
-				const res = this.deriveKeySync(keyProv, undefined, undefined, { ...options, key: keyProv, kid })
+				const res = this.deriveKeySync(keyProv, undefined, undefined, { ...options, key: keyProv, kid }, undefined, isOutboundWarmup)
 				const raw = this.resolveRawKeySync(keyProv)
 				const keyId = getSafeKeyIdentifier(raw)
-				this._setKeyringCached(keyId, res)
-				this._setKeyringCached(`kid:${kid}`, res)
+				if (isOutboundWarmup) {
+					this._setKeyringCached(keyId, res)
+					this._setKeyringCached(`kid:${kid}`, res)
+				}
 				results.push({ kid, res })
 			}
-			const effectiveActiveKid = options?.activeKid || this.activeKid
-			const primary = (effectiveActiveKid && results.find(r => r.kid === effectiveActiveKid)?.res) || results[0]?.res
-			if (primary) {
-				this._setPrimaryCached(primary, getSafeKeyIdentifier(this.resolveRawKeySync(options?.key)), options)
+			if (isOutboundWarmup) {
+				const effectiveActiveKid = options?.activeKid || this.activeKid
+				const primary = (effectiveActiveKid && results.find(r => r.kid === effectiveActiveKid)?.res) || results[0]?.res
+				if (primary) {
+					this._setPrimaryCached(primary, getSafeKeyIdentifier(this.resolveRawKeySync(options?.key)), options)
+				}
 			}
 			return
 		}
 
-		const res = this.deriveKeySync(options?.key, undefined, undefined, options)
-		if (!options?.key) {
+		const res = this.deriveKeySync(options?.key, undefined, undefined, options, undefined, isOutboundWarmup)
+		if (isOutboundWarmup && !options?.key) {
 			this._setPrimaryCached(res, getSafeKeyIdentifier(this.resolveRawKeySync(options?.key)), options)
 		}
 	}
@@ -267,20 +318,39 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		options: IEncryptionContext | undefined,
 		iterationsOverride: number | undefined,
 		isEncrypt: boolean
-	): { cached?: ICachedNodeKeyEntry; kdf?: 'none' | 'pbkdf2' | 'hkdf'; currentKeyId: string; compoundKey: string } {
+	): {
+		cached?: INodeKeyCacheEntry
+		kdf?: 'none' | 'pbkdf2' | 'hkdf'
+		iterations?: number
+		hash?: string
+		infoKey?: string
+		currentKeyId: string
+		compoundKey: string
+		isDecryptSalt: boolean
+		isEncryptSalt: boolean
+	} {
 		const currentKeyId = getSafeKeyIdentifier(raw)
+
 		if (Buffer.isBuffer(raw)) {
 			if (raw.length === 32) {
+				if (!isEncrypt) {
+					const decryptCacheKey = `raw:${currentKeyId}`
+					const cached = getLruCacheEntry(this._decryptKeyCache, decryptCacheKey)
+					if (cached) return { cached, currentKeyId, compoundKey: '', isDecryptSalt: false, isEncryptSalt: false }
+					const res: INodeKeyCacheEntry = { key: Buffer.from(raw), kdf: 'raw' }
+					this._setDecryptKeyCached(decryptCacheKey, res)
+					return { cached: res, currentKeyId, compoundKey: '', isDecryptSalt: false, isEncryptSalt: false }
+				}
 				const cached = getLruCacheEntry(this._keyringCache, currentKeyId)
-				if (cached) return { cached, currentKeyId, compoundKey: '' }
-				const res: ICachedNodeKeyEntry = { key: Buffer.from(raw), kdf: 'raw' }
+				if (cached && cached.kdf === 'raw') return { cached, currentKeyId, compoundKey: '', isDecryptSalt: false, isEncryptSalt: false }
+				const res: INodeKeyCacheEntry = { key: Buffer.from(raw), kdf: 'raw' }
 				this._setKeyringCached(currentKeyId, res)
 				if (!keyProvider || keyProvider === this.defaultKey) {
 					this._cachedKey = res.key
 					this._cachedKdf = 'raw'
 					this._cachedKeyId = currentKeyId
 				}
-				return { cached: res, currentKeyId, compoundKey: '' }
+				return { cached: res, currentKeyId, compoundKey: '', isDecryptSalt: false, isEncryptSalt: false }
 			}
 			throw new Error(
 				`[CNodeCryptoEncryptionProvider] AES-GCM-256 requires a 32-byte key. Received a Buffer of ${raw.length} bytes. Provide exactly 32 bytes or a string passphrase.`
@@ -289,38 +359,51 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 
 		const kdf = (kdfOverride || options?.kdf || this._defaultKdf || 'pbkdf2').toLowerCase() as 'none' | 'pbkdf2' | 'hkdf'
 		this._assertKdfAllowed(kdf, isEncrypt, options)
-		if (kdf === 'none') {
-			console.warn('[CNodeCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF (raw SHA-256 key derivation). This is cryptographically weak. Migrate to pbkdf2 or hkdf.')
-		}
 
-		const targetIter = iterationsOverride || options?.kdfIterations
-		const targetHash = options?.kdfHash
-		const normalizedSalt = saltOverride
-			? (typeof saltOverride === 'string' ? saltOverride : CKeyManager.toBase64(saltOverride))
-			: undefined
-		const matchesIter = !targetIter || (this._cachedIter !== undefined && targetIter === this._cachedIter)
-		const matchesHash = !targetHash || (this._cachedHash !== undefined && targetHash.toLowerCase() === this._cachedHash.toLowerCase())
-		const matchesKdf = this._cachedKdf !== undefined && kdf === this._cachedKdf.toLowerCase()
-		const matchesSalt = !normalizedSalt || (this._cachedSalt !== undefined && normalizedSalt === this._cachedSalt)
+		const hash = (options?.kdfHash || this._kdfOptions?.hash || 'SHA-256').toLowerCase().replace('-', '')
+		const info = options?.info || this._kdfOptions?.info
+		const infoKey = info ? (typeof info === 'string' ? info : CKeyManager.toBase64(info)) : ''
 
-		if (this._cachedKey && matchesSalt && !options?.kdfSalt && matchesKdf && matchesIter && matchesHash && this._cachedKeyId === currentKeyId) {
-			return { cached: { key: this._cachedKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter }, currentKeyId, compoundKey: '' }
-		}
-
-		if (!options?.kdfSalt) {
-			const cached = getLruCacheEntry(this._keyringCache, currentKeyId)
-			const cMatchesSalt = !normalizedSalt || (cached?.salt !== undefined && normalizedSalt === cached.salt)
-			if (cached && cMatchesSalt && (!cached.kdf || cached.kdf.toLowerCase() === kdf) && (!targetIter || cached.iter === targetIter)) {
-				return { cached, currentKeyId, compoundKey: '' }
+		// Inbound decryption path: strictly isolated from outbound encryption caches
+		if (!isEncrypt) {
+			if (kdf === 'none') {
+				console.warn('[CNodeCryptoEncryptionProvider] WARNING: Decrypting a legacy envelope with no KDF (raw SHA-256 key derivation). This is cryptographically weak. Migrate to pbkdf2 or hkdf.')
+				const cachedNone = getLruCacheEntry(this._decryptKeyCache, `none:${currentKeyId}`)
+				if (cachedNone) {
+					return { cached: cachedNone, currentKeyId, compoundKey: '', isDecryptSalt: false, isEncryptSalt: false }
+				}
+				return { kdf, hash, currentKeyId, compoundKey: '', isDecryptSalt: false, isEncryptSalt: false }
 			}
+
+			assertValidKdfSalt(kdf, saltOverride, '[CNodeCryptoEncryptionProvider]')
+			const saltBytes = CKeyManager.resolveSalt(saltOverride as any)
+			const saltKey = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength).toString('base64')
+
+			const iterations = kdf === 'pbkdf2'
+				? resolveAndValidatePbkdf2Iterations({
+					iterationsOverride,
+					optionsIterations: options?.kdfIterations,
+					defaultIterations: this._kdfOptions?.iterations,
+					optionsMaxAllowed: options?.maxAllowedIterations,
+					providerMaxAllowed: this._maxAllowedIterations,
+					context: '[CNodeCryptoEncryptionProvider]'
+				})
+				: undefined
+
+			const compoundKey = kdf === 'pbkdf2'
+				? `${currentKeyId}:pbkdf2:${iterations}:${hash}:${saltKey}`
+				: `${currentKeyId}:hkdf:${hash}:${infoKey}:${saltKey}`
+
+			const cached = getLruCacheEntry(this._decryptSaltCache, compoundKey)
+			if (cached) {
+				return { cached, currentKeyId, compoundKey, isDecryptSalt: true, isEncryptSalt: false }
+			}
+			return { kdf, iterations, hash, infoKey, currentKeyId, compoundKey, isDecryptSalt: true, isEncryptSalt: false }
 		}
 
-		const s = saltOverride || options?.kdfSalt
-		let compoundKey = ''
-		if (s) {
-			const saltBytes = CKeyManager.resolveSalt(s as any)
-			const saltKey = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength).toString('base64')
-			const iterations = resolveAndClampPbkdf2Iterations({
+		// Outbound encryption path: strictly isolated from inbound decryption caches
+		const iterations = kdf === 'pbkdf2'
+			? resolveAndValidatePbkdf2Iterations({
 				iterationsOverride,
 				optionsIterations: options?.kdfIterations,
 				defaultIterations: this._kdfOptions?.iterations,
@@ -328,25 +411,58 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 				providerMaxAllowed: this._maxAllowedIterations,
 				context: '[CNodeCryptoEncryptionProvider]'
 			})
-			const hash = (options?.kdfHash || this._kdfOptions?.hash || 'SHA-256').toLowerCase().replace('-', '')
-			compoundKey = `${currentKeyId}:${kdf}:${iterations}:${hash}:${saltKey}`
+			: undefined
 
-			const cached = getLruCacheEntry(this._decryptSaltCache, compoundKey)
+		const explicitSalt = saltOverride || options?.kdfSalt
+		if (explicitSalt) {
+			const saltBytes = CKeyManager.resolveSalt(explicitSalt as any)
+			const saltKey = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength).toString('base64')
+			const compoundKey = kdf === 'pbkdf2'
+				? `${currentKeyId}:pbkdf2:${iterations}:${hash}:${saltKey}`
+				: `${currentKeyId}:hkdf:${hash}:${infoKey}:${saltKey}`
+			const cached = getLruCacheEntry(this._encryptSaltCache, compoundKey)
 			if (cached) {
-				return { cached, currentKeyId, compoundKey }
+				return { cached, currentKeyId, compoundKey, isDecryptSalt: false, isEncryptSalt: true }
+			}
+			return { kdf, iterations, hash, infoKey, currentKeyId, compoundKey, isDecryptSalt: false, isEncryptSalt: true }
+		}
+
+		const matchesKdf = this._cachedKdf !== undefined && kdf === this._cachedKdf.toLowerCase()
+		const matchesIter = kdf !== 'pbkdf2' || (this._cachedIter !== undefined && iterations === this._cachedIter)
+		const matchesHash = this._cachedHash !== undefined && hash === this._cachedHash.toLowerCase().replace('-', '')
+		const matchesInfo = kdf !== 'hkdf' || (this._cachedInfoKey || '') === infoKey
+
+		if (this._cachedKey && matchesKdf && matchesIter && matchesHash && matchesInfo && this._cachedKeyId === currentKeyId) {
+			return {
+				cached: { key: this._cachedKey, salt: this._cachedSalt, kdf: this._cachedKdf, iter: this._cachedIter, hash: this._cachedHash, infoKey: this._cachedInfoKey },
+				currentKeyId,
+				compoundKey: '',
+				isDecryptSalt: false,
+				isEncryptSalt: false
 			}
 		}
 
-		return { kdf, currentKeyId, compoundKey }
+		const cached = getLruCacheEntry(this._keyringCache, currentKeyId)
+		if (
+			cached &&
+			cached.kdf?.toLowerCase() === kdf &&
+			(kdf !== 'pbkdf2' || cached.iter === iterations) &&
+			(!cached.hash || cached.hash === hash) &&
+			(kdf !== 'hkdf' || (cached.infoKey || '') === infoKey)
+		) {
+			return { cached, currentKeyId, compoundKey: '', isDecryptSalt: false, isEncryptSalt: false }
+		}
+
+		return { kdf, iterations, hash, infoKey, currentKeyId, compoundKey: '', isDecryptSalt: false, isEncryptSalt: false }
 	}
 
-	private _recordDerivedKey(
-		res: ICachedNodeKeyEntry,
+	private _recordOutboundDerivedKey(
+		res: INodeKeyCacheEntry,
 		currentKeyId: string,
 		keyProvider: any,
 		saltOverride: any,
 		options?: IEncryptionContext
-	): ICachedNodeKeyEntry {
+	): INodeKeyCacheEntry {
 		if (!saltOverride && !options?.kdfSalt) {
 			this._setKeyringCached(currentKeyId, res)
 			if (!keyProvider || keyProvider === this.defaultKey) {
@@ -363,54 +479,48 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		options?: IEncryptionContext,
 		iterationsOverride?: number,
 		isEncrypt: boolean = false
-	): ICachedNodeKeyEntry {
+	): INodeKeyCacheEntry {
 		const raw = this.resolveRawKeySync(keyProvider)
 		const prep = this._resolveCachedOrRawBuffer(raw, keyProvider, kdfOverride, saltOverride, options, iterationsOverride, isEncrypt)
 		if (prep.cached) return prep.cached
 
 		const passphrase = raw as string
 		const kdf = prep.kdf!
-		let res: ICachedNodeKeyEntry
+		const hash = prep.hash!
+		let res: INodeKeyCacheEntry
 
 		if (kdf === 'pbkdf2') {
-			const saltBytes = CKeyManager.resolveSalt((saltOverride || options?.kdfSalt || this._kdfOptions?.salt) as any)
+			const saltSource = isEncrypt ? (saltOverride || options?.kdfSalt || this._kdfOptions?.salt) : saltOverride
+			const saltBytes = CKeyManager.resolveSalt(saltSource as any)
 			const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
-			const iterations = resolveAndClampPbkdf2Iterations({
-				iterationsOverride,
-				optionsIterations: options?.kdfIterations,
-				defaultIterations: this._kdfOptions?.iterations,
-				optionsMaxAllowed: options?.maxAllowedIterations,
-				providerMaxAllowed: this._maxAllowedIterations,
-				context: '[CNodeCryptoEncryptionProvider]'
-			})
-			if (prep.compoundKey) claimSaltDerivationSlotSync(options, prep.compoundKey)
-			const hash = (options?.kdfHash || this._kdfOptions?.hash || 'SHA-256').toLowerCase().replace('-', '')
+			const iterations = prep.iterations!
+			if (prep.isDecryptSalt) claimSaltDerivationSlotSync(options, prep.compoundKey)
 			const key = crypto.pbkdf2Sync(passphrase, saltBuf, iterations, 32, hash)
-			res = this._recordDerivedKey({ key, salt: saltBuf.toString('base64'), kdf: 'PBKDF2', iter: iterations }, prep.currentKeyId, keyProvider, saltOverride, options)
+			res = { key, salt: saltBuf.toString('base64'), kdf: 'PBKDF2', iter: iterations, hash }
+			if (isEncrypt) {
+				res = this._recordOutboundDerivedKey(res, prep.currentKeyId, keyProvider, saltOverride, options)
+			}
 		} else if (kdf === 'hkdf') {
 			console.warn('[CNodeCryptoEncryptionProvider] ADVISORY: HKDF is designed for high-entropy input key material (IKM), not low-entropy human passphrases. Use "pbkdf2" for password-derived encryption.')
-			const saltBytes = CKeyManager.resolveSalt((saltOverride || options?.kdfSalt || this._kdfOptions?.salt) as any)
+			const saltSource = isEncrypt ? (saltOverride || options?.kdfSalt || this._kdfOptions?.salt) : saltOverride
+			const saltBytes = CKeyManager.resolveSalt(saltSource as any)
 			const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
-			const hash = (options?.kdfHash || this._kdfOptions?.hash || 'SHA-256').toLowerCase().replace('-', '')
 			const info = resolveInfoBuffer(options?.info || this._kdfOptions?.info)
 			const key = Buffer.from(crypto.hkdfSync(hash, passphrase, saltBuf, info, 32))
-			res = this._recordDerivedKey({ key, salt: saltBuf.toString('base64'), kdf: 'HKDF' }, prep.currentKeyId, keyProvider, saltOverride, options)
-		} else {
-			if ((!keyProvider || keyProvider === this.defaultKey) && this._cachedKey && this._cachedKdf === 'none' && this._cachedKeyId === prep.currentKeyId) {
-				return { key: this._cachedKey, kdf: 'none' }
+			res = { key, salt: saltBuf.toString('base64'), kdf: 'HKDF', hash, infoKey: prep.infoKey }
+			if (isEncrypt) {
+				res = this._recordOutboundDerivedKey(res, prep.currentKeyId, keyProvider, saltOverride, options)
 			}
+		} else {
 			const key = crypto.createHash('sha256').update(passphrase, 'utf8').digest()
 			res = { key, kdf: 'none' }
-			this._setKeyringCached(prep.currentKeyId, res)
-			if (!keyProvider || keyProvider === this.defaultKey) {
-				this._cachedKey = key
-				this._cachedKdf = 'none'
-				this._cachedKeyId = prep.currentKeyId
-			}
+			this._setDecryptKeyCached(`none:${prep.currentKeyId}`, res)
 		}
 
-		if (prep.compoundKey) {
+		if (prep.isDecryptSalt && prep.compoundKey) {
 			this._setDecryptSaltCached(prep.compoundKey, res)
+		} else if (prep.isEncryptSalt && prep.compoundKey) {
+			this._setEncryptSaltCached(prep.compoundKey, res)
 		}
 		return res
 	}
@@ -422,65 +532,53 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		options?: IEncryptionContext,
 		iterationsOverride?: number,
 		isEncrypt: boolean = false
-	): Promise<ICachedNodeKeyEntry> {
+	): Promise<INodeKeyCacheEntry> {
 		const raw = await this.resolveRawKeyAsync(keyProvider)
 		const prep = this._resolveCachedOrRawBuffer(raw, keyProvider, kdfOverride, saltOverride, options, iterationsOverride, isEncrypt)
 		if (prep.cached) return prep.cached
 
-		if (prep.compoundKey) {
+		if (prep.isDecryptSalt && prep.compoundKey) {
 			const inFlight = this._inFlightSaltDerivations.get(prep.compoundKey)
 			if (inFlight) return await inFlight
 		}
 
 		const passphrase = raw as string
 		const kdf = prep.kdf!
+		const hash = prep.hash!
 
-		const executeDerivation = async (): Promise<ICachedNodeKeyEntry> => {
+		const executeDerivation = async (): Promise<INodeKeyCacheEntry> => {
 			if (kdf === 'pbkdf2') {
-				const saltBytes = CKeyManager.resolveSalt((saltOverride || options?.kdfSalt || this._kdfOptions?.salt) as any)
+				const saltSource = isEncrypt ? (saltOverride || options?.kdfSalt || this._kdfOptions?.salt) : saltOverride
+				const saltBytes = CKeyManager.resolveSalt(saltSource as any)
 				const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
-				const iterations = resolveAndClampPbkdf2Iterations({
-					iterationsOverride,
-					optionsIterations: options?.kdfIterations,
-					defaultIterations: this._kdfOptions?.iterations,
-					optionsMaxAllowed: options?.maxAllowedIterations,
-					providerMaxAllowed: this._maxAllowedIterations,
-					context: '[CNodeCryptoEncryptionProvider]'
-				})
-				const hash = (options?.kdfHash || this._kdfOptions?.hash || 'SHA-256').toLowerCase().replace('-', '')
+				const iterations = prep.iterations!
 				const key = await new Promise<Buffer>((resolve, reject) => {
 					crypto.pbkdf2(passphrase, saltBuf, iterations, 32, hash, (err, derived) => (err ? reject(err) : resolve(derived)))
 				})
-				return this._recordDerivedKey({ key, salt: saltBuf.toString('base64'), kdf: 'PBKDF2', iter: iterations }, prep.currentKeyId, keyProvider, saltOverride, options)
+				const res: INodeKeyCacheEntry = { key, salt: saltBuf.toString('base64'), kdf: 'PBKDF2', iter: iterations, hash }
+				return isEncrypt ? this._recordOutboundDerivedKey(res, prep.currentKeyId, keyProvider, saltOverride, options) : res
 			}
 
 			if (kdf === 'hkdf') {
 				console.warn('[CNodeCryptoEncryptionProvider] ADVISORY: HKDF is designed for high-entropy input key material (IKM), not low-entropy human passphrases. Use "pbkdf2" for password-derived encryption.')
-				const saltBytes = CKeyManager.resolveSalt((saltOverride || options?.kdfSalt || this._kdfOptions?.salt) as any)
+				const saltSource = isEncrypt ? (saltOverride || options?.kdfSalt || this._kdfOptions?.salt) : saltOverride
+				const saltBytes = CKeyManager.resolveSalt(saltSource as any)
 				const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
-				const hash = (options?.kdfHash || this._kdfOptions?.hash || 'SHA-256').toLowerCase().replace('-', '')
 				const info = resolveInfoBuffer(options?.info || this._kdfOptions?.info)
 				const key = await new Promise<Buffer>((resolve, reject) => {
 					crypto.hkdf(hash, passphrase, saltBuf, info, 32, (err, derived) => (err ? reject(err) : resolve(Buffer.from(derived))))
 				})
-				return this._recordDerivedKey({ key, salt: saltBuf.toString('base64'), kdf: 'HKDF' }, prep.currentKeyId, keyProvider, saltOverride, options)
+				const res: INodeKeyCacheEntry = { key, salt: saltBuf.toString('base64'), kdf: 'HKDF', hash, infoKey: prep.infoKey }
+				return isEncrypt ? this._recordOutboundDerivedKey(res, prep.currentKeyId, keyProvider, saltOverride, options) : res
 			}
 
-			if ((!keyProvider || keyProvider === this.defaultKey) && this._cachedKey && this._cachedKdf === 'none' && this._cachedKeyId === prep.currentKeyId) {
-				return { key: this._cachedKey, kdf: 'none' }
-			}
 			const key = crypto.createHash('sha256').update(passphrase, 'utf8').digest()
-			const res = { key, kdf: 'none' }
-			this._setKeyringCached(prep.currentKeyId, res)
-			if (!keyProvider || keyProvider === this.defaultKey) {
-				this._cachedKey = key
-				this._cachedKdf = 'none'
-				this._cachedKeyId = prep.currentKeyId
-			}
+			const res: INodeKeyCacheEntry = { key, kdf: 'none' }
+			this._setDecryptKeyCached(`none:${prep.currentKeyId}`, res)
 			return res
 		}
 
-		if (prep.compoundKey) {
+		if (prep.isDecryptSalt && prep.compoundKey) {
 			const inFlightPromise = runWithSaltDerivationSlot(kdf === 'pbkdf2', options, prep.compoundKey, executeDerivation)
 			this._inFlightSaltDerivations.set(prep.compoundKey, inFlightPromise)
 			try {
@@ -492,7 +590,11 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			}
 		}
 
-		return await executeDerivation()
+		const res = await executeDerivation()
+		if (prep.isEncryptSalt && prep.compoundKey) {
+			this._setEncryptSaltCached(prep.compoundKey, res)
+		}
+		return res
 	}
 
 	static override isEncrypted(payload: any): boolean {

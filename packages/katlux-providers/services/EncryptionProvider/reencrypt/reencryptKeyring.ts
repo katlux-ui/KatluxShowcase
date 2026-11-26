@@ -6,7 +6,8 @@ import {
 	buildCanonicalFieldAad,
 	getSafeKeyIdentifier,
 	DEFAULT_PBKDF2_ITERATIONS,
-	DEFAULT_MAX_ALLOWED_ITERATIONS,
+	assertValidKdfEnvelopePolicy,
+	resolveAndValidatePbkdf2Iterations,
 	attachSaltDerivationBudget,
 	acquireSaltDerivationSlot,
 	lookupKeyringEntry,
@@ -170,24 +171,33 @@ export async function resolveKeyringKey(
 			}
 		}
 
-		const maxAllowed = options?.maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
-		const rawIter = kdfContext?.iter
-		if (rawIter !== undefined && rawIter > maxAllowed) {
-			const err = new Error(
-				`[reencryptBatch] ERR_EXCESSIVE_KDF_ITERATIONS: Envelope specifies ${rawIter} iterations, exceeding the maximum allowed ceiling of ${maxAllowed}.`
-			)
-			;(err as any).code = 'ERR_EXCESSIVE_KDF_ITERATIONS'
-			throw err
+		if (kdfContext !== undefined) {
+			assertValidKdfEnvelopePolicy({
+				kdf,
+				salt: kdfContext.salt,
+				iterations: kdfContext.iter,
+				requireSalt: true,
+				maxAllowedIterations: options?.maxAllowedIterations,
+				context: '[reencryptBatch]'
+			})
 		}
 
-		const iterations = rawIter || defaultIterations || DEFAULT_PBKDF2_ITERATIONS
-		const salt = kdfContext?.salt || saltOverride
+		const iterations = kdf === 'pbkdf2'
+			? resolveAndValidatePbkdf2Iterations({
+				iterationsOverride: kdfContext?.iter,
+				defaultIterations,
+				optionsMaxAllowed: options?.maxAllowedIterations,
+				context: '[reencryptBatch]'
+			})
+			: undefined
+		const salt = kdfContext !== undefined ? kdfContext.salt : saltOverride
 
 		const deriveTask = () => CKeyManager.deriveKey(resolved, {
 			kdf,
 			salt,
 			iterations,
-			hash: 'SHA-256'
+			hash: 'SHA-256',
+			maxAllowedIterations: options?.maxAllowedIterations
 		})
 
 		const derived = (kdf === 'pbkdf2' && options?.saltBudget)
@@ -224,9 +234,19 @@ export function createBatchKeyLookup<TRow>(
 	)
 	return async (kid: string, envelope?: IEncryptedPayload): Promise<CryptoKey> => {
 		const isLegacyUnsalted = Boolean(envelope && !envelope.kdf && !envelope.salt)
+		if (envelope && !isLegacyUnsalted) {
+			assertValidKdfEnvelopePolicy({
+				kdf: envelope.kdf,
+				salt: envelope.salt,
+				iterations: envelope.iter,
+				requireSalt: true,
+				maxAllowedIterations: options.maxAllowedIterations,
+				context: '[reencryptBatch]'
+			})
+		}
 		const saltKey = envelope?.salt || ''
 		const kdfKey = isLegacyUnsalted ? 'none' : (envelope?.kdf ? envelope.kdf.toLowerCase() : '')
-		const iterKey = envelope?.iter || 0
+		const iterKey = envelope?.iter ?? 0
 		const cacheKey = `${kid}:${saltKey}:${kdfKey}:${iterKey}`
 
 		const cached = keyCache.get(cacheKey)

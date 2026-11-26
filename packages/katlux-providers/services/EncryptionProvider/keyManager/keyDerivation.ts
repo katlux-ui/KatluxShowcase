@@ -8,9 +8,7 @@ import {
 	getSubtleCrypto,
 	resolveInfoBytes,
 	textEncoder,
-	DEFAULT_PBKDF2_ITERATIONS,
-	DEFAULT_MAX_ALLOWED_ITERATIONS,
-	assertMaxAllowedIterations,
+	resolveAndValidatePbkdf2Iterations,
 	assertValidKeyMaterial,
 	toKeyUint8Array
 } from '../cryptoUtils'
@@ -47,9 +45,11 @@ export async function deriveKey(
 
 	try {
 		if (options.kdf === 'pbkdf2') {
-			const iterations = options.iterations || DEFAULT_PBKDF2_ITERATIONS
-			const maxAllowed = options.maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
-			assertMaxAllowedIterations(iterations, maxAllowed, '[CKeyManager]')
+			const iterations = resolveAndValidatePbkdf2Iterations({
+				optionsIterations: options.iterations,
+				optionsMaxAllowed: options.maxAllowedIterations,
+				context: '[CKeyManager]'
+			})
 
 			const baseKey = await subtle.importKey(
 				'raw',
@@ -189,9 +189,11 @@ export async function deriveAuthAndEncryptionKeys(
 	}
 	const saltBase64 = toBase64(saltBytes)
 
-	const iterations = options.iterations || DEFAULT_PBKDF2_ITERATIONS
-	const maxAllowed = options.maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
-	assertMaxAllowedIterations(iterations, maxAllowed, '[CKeyManager]')
+	const iterations = resolveAndValidatePbkdf2Iterations({
+		optionsIterations: options.iterations,
+		optionsMaxAllowed: options.maxAllowedIterations,
+		context: '[CKeyManager]'
+	})
 	const hash = options.hash || 'SHA-256'
 	const authKeyLength = options.authKeyLength || 256
 	const encryptionKeyLength = options.encryptionKeyLength || 256

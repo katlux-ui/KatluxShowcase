@@ -82,3 +82,4 @@ const nodeEncryptedStream = Readable.fromWeb(encryptedWebStream)
 - **Header Tamper Resistance**: Modifying any byte in the magic, version, algorithm, chunk size, nonce prefix, kid, or wrapped DEK invalidates the AAD tag and aborts with `ERR_STREAM_AUTH_FAILED`.
 - **Truncation Defense**: Dropping chunks or cutting the stream prematurely fails with `ERR_STREAM_TRUNCATED` on `flush()`.
 - **Reordering & Extension Defense**: Swapping blocks or appending unauthorized chunks alters nonces or final flags, immediately throwing `ERR_STREAM_AUTH_FAILED`.
+- **PBKDF2 Iteration Bounds**: Passphrase-wrapped streams default to `600,000` PBKDF2 iterations and strictly enforce `[1,000, maxAllowedIterations (1,000,000)]`, throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` or `ERR_EXCESSIVE_KDF_ITERATIONS` without silent clamping.

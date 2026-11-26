@@ -101,7 +101,7 @@ Derives two cryptographically isolated keys from a single master passphrase and 
 
 ```ts
 const derived = await CKeyManager.deriveAuthAndEncryptionKeys(passphrase, salt, {
-  iterations: 310000,
+  iterations: 600000,
   hash: 'SHA-256'
 })
 
@@ -111,7 +111,7 @@ const dataKey = derived.encryptionKey
 ```
 
 > [!WARNING]
-> **Edge / Serverless PBKDF2 Ceiling (`100,000` on Cloudflare Workers)**: Both `deriveAuthAndEncryptionKeys` and `deriveBlindIndexHmacKey` default to `310,000` PBKDF2 iterations for browser E2EE. On serverless/edge runtimes such as Cloudflare Workers (`workerd`), WebCrypto `crypto.subtle` caps PBKDF2 at `100,000` iterations and throws `NotSupportedError` above `100,000`. Pass `{ iterations: 100_000 }` / `{ kdfIterations: 100_000 }` when deriving keys on edge servers.
+> **Cloud / Edge PBKDF2 Ceiling (`100,000` on some cloud systems)**: `deriveKey` and `deriveAuthAndEncryptionKeys` default to `600,000` PBKDF2 iterations (and enforce `[1,000, maxAllowedIterations (1,000,000)]` without silent clamping, throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` / `ERR_EXCESSIVE_KDF_ITERATIONS`); `deriveBlindIndexHmacKey` defaults to `310,000`. On some cloud/serverless runtimes, WebCrypto `crypto.subtle` caps PBKDF2 at `100,000` iterations and throws `NotSupportedError` above `100,000`. Pass `{ iterations: 100_000 }` / `{ kdfIterations: 100_000 }` when deriving keys on those server environments.
 
 ---
 

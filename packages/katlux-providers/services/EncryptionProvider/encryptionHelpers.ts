@@ -16,6 +16,7 @@ import {
 	escapeAadComponent,
 	buildCanonicalFieldAad,
 	DEFAULT_MAX_ALLOWED_ITERATIONS,
+	assertValidKdfEnvelopePolicy,
 	isForbiddenKeyringKid,
 	hasKeyringEntry,
 	lookupKeyringEntry,
@@ -488,8 +489,17 @@ export function validateEnvelopeMetadata(
 	}
 
 	const maxAllowedIterations = options?.maxAllowedIterations ?? cfg.maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
-	if (typeof payload.iter === 'number' && payload.iter > maxAllowedIterations) {
-		return new Error(`[AEncryptionProvider] ERR_EXCESSIVE_KDF_ITERATIONS: Envelope specifies ${payload.iter} iterations, exceeding the maximum allowed ceiling of ${maxAllowedIterations}.`)
+	try {
+		assertValidKdfEnvelopePolicy({
+			kdf: typeof payload.kdf === 'string' ? payload.kdf : undefined,
+			salt: payload.salt,
+			iterations: payload.iter,
+			requireSalt: true,
+			maxAllowedIterations,
+			context: '[AEncryptionProvider]'
+		})
+	} catch (err: any) {
+		return err instanceof Error ? err : new Error(String(err))
 	}
 
 	if (options?.strict && !options?.allowInsecureKdf && !cfg.allowInsecureKdf) {

@@ -389,9 +389,45 @@ export function canonicalizeJson(value: any, seen: Set<any> = new Set()): string
 	return JSON.stringify(value)
 }
 
+export const MIN_PBKDF2_ITERATIONS = 1_000
 export const DEFAULT_PBKDF2_ITERATIONS = 600_000
 export const DEFAULT_MAX_ALLOWED_ITERATIONS = 1_000_000
 export const DEFAULT_MAX_SALT_DERIVATIONS = 5
+
+/**
+ * Checks whether a KDF salt value is non-empty (non-whitespace string or non-zero-length binary buffer).
+ */
+export function hasNonEmptyKdfSalt(salt: unknown): boolean {
+	if (salt === undefined || salt === null) return false
+	if (typeof salt === 'string') {
+		return salt.trim().length > 0
+	}
+	if (salt instanceof ArrayBuffer || ArrayBuffer.isView(salt)) {
+		return salt.byteLength > 0
+	}
+	return false
+}
+
+/**
+ * Enforces that salted KDF strategies (`pbkdf2`, `hkdf`) supply a valid non-empty salt.
+ * Throws an Error with `code = 'ERR_MISSING_KDF_SALT'` when salt is absent or empty.
+ */
+export function assertValidKdfSalt(
+	kdf: string | undefined,
+	salt: unknown,
+	context: string = '[CryptoUtils]'
+): void {
+	const normalizedKdf = typeof kdf === 'string' ? kdf.trim().toLowerCase() : ''
+	if (normalizedKdf === 'pbkdf2' || normalizedKdf === 'hkdf') {
+		if (!hasNonEmptyKdfSalt(salt)) {
+			const err = new Error(
+				`${context} ERR_MISSING_KDF_SALT: Envelope with kdf "${kdf}" is missing a valid non-empty salt.`
+			)
+			;(err as any).code = 'ERR_MISSING_KDF_SALT'
+			throw err
+		}
+	}
+}
 
 /**
  * Validates that a requested PBKDF2 iteration count does not exceed the configured ceiling.
@@ -412,9 +448,77 @@ export function assertMaxAllowedIterations(
 }
 
 /**
+ * Unified PBKDF2 iteration floor & ceiling validator shared across all providers,
+ * stream cipher, CKeyManager, and reencryptKeyring.
+ * Rejects non-finite/non-integer/below-floor values with `ERR_INSUFFICIENT_KDF_ITERATIONS`
+ * and above-ceiling values with `ERR_EXCESSIVE_KDF_ITERATIONS` instead of silently clamping.
+ */
+export function assertValidPbkdf2Iterations(
+	iterations: unknown,
+	options?: {
+		minAllowed?: number
+		maxAllowed?: number
+		context?: string
+	}
+): number {
+	const minAllowed = options?.minAllowed ?? MIN_PBKDF2_ITERATIONS
+	const maxAllowed = options?.maxAllowed ?? DEFAULT_MAX_ALLOWED_ITERATIONS
+	const context = options?.context ?? '[CryptoUtils]'
+
+	if (typeof iterations !== 'number' || Number.isNaN(iterations)) {
+		const err = new Error(
+			`${context} ERR_INSUFFICIENT_KDF_ITERATIONS: PBKDF2 iterations must be a finite integer >= ${minAllowed}. Received ${String(iterations)}.`
+		)
+		;(err as any).code = 'ERR_INSUFFICIENT_KDF_ITERATIONS'
+		throw err
+	}
+
+	assertMaxAllowedIterations(iterations, maxAllowed, context)
+
+	if (!Number.isInteger(iterations) || iterations < minAllowed) {
+		const err = new Error(
+			`${context} ERR_INSUFFICIENT_KDF_ITERATIONS: PBKDF2 iterations (${iterations}) are below the minimum allowed floor of ${minAllowed}.`
+		)
+		;(err as any).code = 'ERR_INSUFFICIENT_KDF_ITERATIONS'
+		throw err
+	}
+
+	return iterations
+}
+
+/**
  * Resolves the effective PBKDF2 iteration count from override, per-call options,
- * provider defaults, and `DEFAULT_PBKDF2_ITERATIONS`, validates it against the
- * configured `maxAllowedIterations` ceiling, and clamps it to `[1000, maxAllowed]`.
+ * provider defaults, and `DEFAULT_PBKDF2_ITERATIONS` (using nullish coalescing so `0`/`NaN`
+ * are never silently coerced), and strictly validates `[minAllowed, maxAllowed]`.
+ */
+export function resolveAndValidatePbkdf2Iterations(params: {
+	iterationsOverride?: number
+	optionsIterations?: number
+	defaultIterations?: number
+	optionsMaxAllowed?: number
+	providerMaxAllowed?: number
+	minAllowed?: number
+	context?: string
+}): number {
+	const rawIterations =
+		params.iterationsOverride ??
+		params.optionsIterations ??
+		params.defaultIterations ??
+		DEFAULT_PBKDF2_ITERATIONS
+	const maxAllowed =
+		params.optionsMaxAllowed ??
+		params.providerMaxAllowed ??
+		DEFAULT_MAX_ALLOWED_ITERATIONS
+	return assertValidPbkdf2Iterations(rawIterations, {
+		minAllowed: params.minAllowed ?? MIN_PBKDF2_ITERATIONS,
+		maxAllowed,
+		context: params.context
+	})
+}
+
+/**
+ * @deprecated Use `resolveAndValidatePbkdf2Iterations`. Retained as an alias that enforces
+ * strict floor/ceiling validation without silently clamping below-minimum values.
  */
 export function resolveAndClampPbkdf2Iterations(params: {
 	iterationsOverride?: number
@@ -422,19 +526,38 @@ export function resolveAndClampPbkdf2Iterations(params: {
 	defaultIterations?: number
 	optionsMaxAllowed?: number
 	providerMaxAllowed?: number
+	minAllowed?: number
 	context?: string
 }): number {
-	const rawIterations =
-		params.iterationsOverride ||
-		params.optionsIterations ||
-		params.defaultIterations ||
-		DEFAULT_PBKDF2_ITERATIONS
-	const maxAllowed =
-		params.optionsMaxAllowed ??
-		params.providerMaxAllowed ??
-		DEFAULT_MAX_ALLOWED_ITERATIONS
-	assertMaxAllowedIterations(rawIterations, maxAllowed, params.context)
-	return Math.min(Math.max(rawIterations, 1000), maxAllowed)
+	return resolveAndValidatePbkdf2Iterations(params)
+}
+
+/**
+ * Unified inbound envelope KDF policy validator:
+ * - Rejects saltless PBKDF2/HKDF envelopes with `ERR_MISSING_KDF_SALT`.
+ * - Enforces PBKDF2 iteration floor (`MIN_PBKDF2_ITERATIONS`) and ceiling (`maxAllowedIterations`).
+ */
+export function assertValidKdfEnvelopePolicy(params: {
+	kdf?: string
+	salt?: unknown
+	iterations?: unknown
+	requireSalt?: boolean
+	minAllowedIterations?: number
+	maxAllowedIterations?: number
+	context?: string
+}): void {
+	const context = params.context ?? '[CryptoUtils]'
+	const normalizedKdf = typeof params.kdf === 'string' ? params.kdf.trim().toLowerCase() : undefined
+	if (params.requireSalt !== false && (normalizedKdf === 'pbkdf2' || normalizedKdf === 'hkdf')) {
+		assertValidKdfSalt(params.kdf, params.salt, context)
+	}
+	if (params.iterations !== undefined) {
+		assertValidPbkdf2Iterations(params.iterations, {
+			minAllowed: params.minAllowedIterations,
+			maxAllowed: params.maxAllowedIterations,
+			context
+		})
+	}
 }
 
 const SALT_BUDGET_SYM = Symbol('katluxSaltDerivationBudget')
@@ -577,7 +700,12 @@ export function getSaltDerivationBudget(options?: Record<string, any>): ISaltDer
  */
 export function claimSaltDerivationSlotSync(options: Record<string, any> | undefined, saltKey: string): void {
 	const budget = getSaltDerivationBudget(options)
-	if (!budget || !saltKey) return
+	if (!budget) return
+	if (!saltKey) {
+		const err = new Error('[CryptoUtils] ERR_MISSING_KDF_SALT: PBKDF2 salt derivation requires a non-empty salt key.')
+		;(err as any).code = 'ERR_MISSING_KDF_SALT'
+		throw err
+	}
 	if (budget.seenSalts.has(saltKey)) return
 
 	if (budget.seenSalts.size >= budget.hardCapSalts) {
@@ -599,7 +727,15 @@ export async function acquireSaltDerivationSlot<R>(
 	task: () => Promise<R>
 ): Promise<R> {
 	const budget = getSaltDerivationBudget(options)
-	if (!budget || !saltKey || budget.seenSalts.has(saltKey)) {
+	if (!budget) {
+		return task()
+	}
+	if (!saltKey) {
+		const err = new Error('[CryptoUtils] ERR_MISSING_KDF_SALT: PBKDF2 salt derivation requires a non-empty salt key.')
+		;(err as any).code = 'ERR_MISSING_KDF_SALT'
+		throw err
+	}
+	if (budget.seenSalts.has(saltKey)) {
 		return task()
 	}
 

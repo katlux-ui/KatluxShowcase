@@ -25,9 +25,9 @@ export interface IEncryptedPayload {
   alg: string             // 'AES-GCM' | 'AES-CBC-256+HMAC-SHA-256' | 'RSA-OAEP-4096+AES-GCM-256' | 'ECDH-P-256+AES-GCM-256'
   kid?: string            // Key identifier / version for key rotation tracking
   iv?: string             // Base64 IV
-  salt?: string           // Base64 KDF salt
+  salt?: string           // Base64 KDF salt (required for PBKDF2 / HKDF; saltless envelopes throw ERR_MISSING_KDF_SALT)
   kdf?: string            // 'PBKDF2' | 'HKDF'
-  iter?: number           // PBKDF2 iteration count (default: 310,000, clamped [1,000, 600,000])
+  iter?: number           // PBKDF2 iteration count (default: 600,000; enforced [1,000, maxAllowedIterations (1,000,000)] without clamping)
   tag?: string            // Explicit HMAC tag (AES-CBC)
   wrappedKey?: string     // Base64 RSA-wrapped AES key (RSA hybrid)
   sharedKey?: boolean     // Shared DEK marker for field-level encryption
@@ -78,7 +78,7 @@ export interface IProviderEncryptionOptions {
                               // - 'pbkdf2': Recommended for human passphrases/passwords (OWASP recommended rounds)
                               // - 'hkdf': For high-entropy IKM / subkey derivation (warns if used with string passwords)
                               // - 'none': When supplying pre-derived 256-bit raw keys, Buffers, or CryptoKeys
-  kdfIterations?: number      // PBKDF2 rounds (default: 310,000 per OWASP, clamped [1,000, 600,000]; also forwarded to CSearchIndex)
+  kdfIterations?: number      // PBKDF2 rounds (default: 600,000 per OWASP, enforced [1,000, maxAllowedIterations (1,000,000)] — throws ERR_INSUFFICIENT_KDF_ITERATIONS / ERR_EXCESSIVE_KDF_ITERATIONS; also forwarded to CSearchIndex)
   kdfHash?: 'SHA-256' | 'SHA-512' // KDF hash algorithm
   kdfSalt?: string | Uint8Array | ArrayBuffer // Optional static salt (random salt in envelope if omitted)
   publicKey?: CryptoKey       // Optional public key for asymmetric encryption
@@ -91,7 +91,7 @@ export interface IProviderEncryptionOptions {
 ```
 
 > [!WARNING]
-> **Cloud & Edge Runtime PBKDF2 Limit (`kdfIterations`)**: While `310,000` is the default for browser E2EE, certain serverless/edge runtimes — notably **Cloudflare Workers (`workerd`)** — enforce a hard `100,000`-iteration ceiling on WebCrypto `crypto.subtle` PBKDF2 and throw `NotSupportedError` when deriving keys on the server with `310,000` iterations. When deriving cipher or `CSearchIndex` blind-index keys on edge runtimes, explicitly set `kdfIterations: 100_000` (or use `kdf: 'hkdf'` / pre-imported `CryptoKey` instances for high-entropy server secrets).
+> **Cloud & Edge Runtime PBKDF2 Limit (`kdfIterations`)**: While `600,000` is the default for browser E2EE, some cloud/edge runtimes enforce a hard `100,000`-iteration ceiling on WebCrypto `crypto.subtle` PBKDF2 and throw `NotSupportedError` when deriving keys on the server with `600,000` iterations. When deriving cipher or `CSearchIndex` blind-index keys on such cloud/edge runtimes, explicitly set `kdfIterations: 100_000` (respected even when `kdf` is omitted) or use `kdf: 'hkdf'` / pre-imported `CryptoKey` instances for high-entropy server secrets.
 
 ---
 
@@ -114,6 +114,7 @@ const cipher = EncryptionProviderFactory.create({
 
 - **Memory Zeroization**: Intermediate plaintext byte buffers (`Uint8Array`, `Buffer`) are immediately zeroed in memory via `.fill(0)` within `finally` blocks.
 - **Session Cleanup (`clearKeys()` / `dispose()`)**: Calling `clearKeys()` or `dispose()` on any provider clears in-memory CryptoKeys, zeroes cached key buffers, and invalidates derived key caches upon user logout.
+- **KDF Policy & Cache Isolation**: `PBKDF2`/`HKDF` envelopes without a valid non-empty salt are rejected with `ERR_MISSING_KDF_SALT`, PBKDF2 iteration counts outside `[1,000, maxAllowedIterations]` throw `ERR_INSUFFICIENT_KDF_ITERATIONS` or `ERR_EXCESSIVE_KDF_ITERATIONS` without silent clamping, and inbound decryption caches are strictly isolated from outbound encryption caches to prevent iteration downgrade or cache poisoning.
 - **SSR Confidentiality Guard**: With `decryptOnSSR: false` (default zero-trust setting), sensitive payloads remain as encrypted envelopes in server memory and HTML hydration strings.
 
 ---
