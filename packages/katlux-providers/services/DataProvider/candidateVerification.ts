@@ -1,4 +1,4 @@
-import { EDataFilterOperator, type IDataFilter, type IProviderEncryptionOptions } from '../types'
+import { EDataFilterOperator, SEARCH_FILTER_NOT_OPERATOR, type IDataFilter, type IProviderEncryptionOptions } from '../types'
 import { evaluateFilter, filterTreeData, normalizeFilter } from '../utils/filterLogic'
 import { normalizeFilterValue, type INormalizeOptions } from '../utils/normalization'
 import { collectEncryptedFieldNames } from './outboundFilter'
@@ -78,6 +78,13 @@ export function normalizeServerFilter(filter: any): IDataFilter | null {
 			}
 		}
 
+		if (node.not && typeof node.not === 'object') {
+			return {
+				...node,
+				not: preprocess(node.not)
+			}
+		}
+
 		if (isCompoundOp(node.operator) && node.field) {
 			if (Array.isArray(node.field)) {
 				return {
@@ -100,7 +107,7 @@ export function normalizeServerFilter(filter: any): IDataFilter | null {
 		if (
 			node.field &&
 			typeof node.field === 'object' &&
-			('operator' in node.field || 'and' in node.field || 'or' in node.field || 'nand' in node.field || 'nor' in node.field)
+			('operator' in node.field || 'and' in node.field || 'or' in node.field || 'nand' in node.field || 'nor' in node.field || 'not' in node.field)
 		) {
 			return {
 				...node,
@@ -136,6 +143,10 @@ export function shouldPostVerifyServerFilter(
 	const inspectNode = (node: IDataFilter | null): boolean => {
 		if (!node || node.active === false) return false
 		const op = node.operator
+
+		if ((op as string) === SEARCH_FILTER_NOT_OPERATOR) {
+			return inspectNode(normalizeServerFilter(node.field))
+		}
 
 		if (isCompoundOp(op)) {
 			const subFilters: IDataFilter[] = Array.isArray(node.field)

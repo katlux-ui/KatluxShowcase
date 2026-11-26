@@ -495,3 +495,13 @@ export interface ISearchIndexEvalContext {
 	) => Set<string>
 	getBucketsForField: (field: string) => Set<string>
 }
+
+/**
+ * Resolved per-field normalization and token versioning spec used by `rewriteEncryptedFilters`.
+ */
+export interface IResolvedQueryVersionSpec {
+	normalizeOpts: INormalizeOptions
+	version?: string | number
+	versionTag?: string | boolean
+	allowLegacyUnscoped: boolean
+}

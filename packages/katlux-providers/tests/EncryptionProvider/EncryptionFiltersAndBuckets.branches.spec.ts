@@ -363,6 +363,12 @@ describe('rewriteEncryptedFilters — branch coverage', () => {
 		)
 		expect((res1.filters as any).operator).toBe(EDataFilterOperator.And)
 		expect((res1.filters as any).field).toHaveLength(4)
+		// Negated approximate bucket filter `{ nor: { age: { gte: 20 } } }` must emit match-all rather than unsafe NOR pushdown
+		expect((res1.filters as any).field[3]).toEqual({
+			operator: EDataFilterOperator.And,
+			field: [],
+			active: true
+		})
 
 		// Standard compound operators
 		const res2 = await rewriteEncryptedFilters(
@@ -375,6 +381,24 @@ describe('rewriteEncryptedFilters — branch coverage', () => {
 		)
 		expect(Array.isArray(res2.filters)).toBe(true)
 		expect(res2.filters).toHaveLength(3)
+		// NAND over bucket range -> match-all
+		expect((res2.filters as any)[1]).toEqual({
+			operator: EDataFilterOperator.And,
+			field: [],
+			active: true
+		})
+		// NOR over exact blind-index + bucket range -> AND pushing down safe exact email_bidx NOT IN while avoiding unsafe bucket negation
+		expect((res2.filters as any)[2]).toMatchObject({
+			operator: EDataFilterOperator.And,
+			field: [
+				{
+					operator: EDataFilterOperator.NotIn,
+					field: { email_bidx: expect.any(Array) },
+					active: true
+				}
+			],
+			active: true
+		})
 	})
 
 	it('handles comparison operators, in/nin, contains/like, between, and unbounded negation on buckets', async () => {
