@@ -1,0 +1,37 @@
+# [TASK-141] SECURITY: Reject saltless PBKDF2/HKDF envelopes and prevent cache poisoning / iteration downgrade
+
+- **Status**: `[ ] TODO`
+- **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.5.0-opensource`
+- **Component / Package**: providers
+- **Assignee**: Unassigned
+- **Created At**: 2026-11-26T01:45:36.529Z
+- **Updated**: 2026-11-26
+
+---
+
+## 1. Objective
+
+A saltless PBKDF2 envelope (`{ kdf: 'PBKDF2', iter: 1 }`) downgrades subsequent writes to 1,000 iterations and bypasses the salt budget.
+
+When decrypting a saltless envelope containing `{ kdf: 'PBKDF2', iter: 1 }`:
+1. The key is derived using a random salt and `iter` clamped to the minimum bound of `1,000` iterations.
+2. The derived result is written into the provider's primary key cache.
+3. Even though decryption fails, every subsequent `encrypt` call reuses the cached entry and writes `iter: 1000`.
+4. Reproduced in both WebCrypto and Node, with `strict` enabled and disabled, with a keyring, and even when `kdfIterations: 600000` is explicitly passed to the constructor (CBC is unaffected).
+5. Because the salt budget added on Nov 10 only counts salts, saltless envelopes with varying iteration counts bypass the limit.
+
+---
+
+## 2. Scope & Requirements
+
+`CWebCryptoEncryptionProvider.ts:222-236, 263-289, 471-487`, `CNodeCryptoEncryptionProvider.ts:288-300, 335-349`, `cryptoUtils.ts:358, 462-549`
+
+---
+
+## 3. Acceptance Criteria
+
+- [ ] Reject saltless PBKDF2/HKDF envelopes.
+- [ ] Never populate the encryption key cache from the decryption path.
+- [ ] Enforce the minimum iteration count when reading/decrypting envelopes.
+- [ ] Ensure salt budget cannot be bypassed via saltless envelopes.

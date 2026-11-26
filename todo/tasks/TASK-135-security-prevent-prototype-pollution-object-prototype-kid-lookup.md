@@ -1,0 +1,42 @@
+# [TASK-135] SECURITY: Prevent prototype-pollution / Object.prototype kid lookup in keyring
+
+- **Status**: `[ ] TODO`
+- **Priority**: `P0 (Critical)`
+- **Target Milestone**: `v0.5.0-opensource`
+- **Component / Package**: @katlux/providers
+- **Type**: `bug`
+- **Assignee**: Unassigned
+- **Created At**: 2026-11-26T01:42:19.212Z
+- **Updated**: 2026-11-26
+
+---
+
+## 1. Objective
+
+Key ID (`kid`) in the encryption envelope is resolved through the JavaScript object prototype, allowing forged data with `kid: "toString"` to be accepted as authentic.
+
+- The keyring is a plain object and key lookup uses `keyring[kid]`.
+- `keyring['toString']` returns `Object.prototype.toString`, which the library mistakes for a key-provider function, invokes it, and uses the resulting constant string (`"[object Undefined]"`) as the password—a value known to anyone.
+- Live test findings:
+  1. A victim with a single real key in their keyring decrypted a forged stream produced by an attacker with `kid: "toString"` as authentic.
+  2. The key migration tool (`reencryptKeyring`) decrypted the forged envelope and re-encrypted it with the real target key (even with `strict` enabled), causing a strict client to accept the attacker's payload after migration.
+  3. AES providers are only partially protected by the default `allowedKids` list; in an empty keyring + default key setup, the forged envelope still opens.
+
+Affected Files:
+- `CWebCryptoStreamCipher.ts:511-515`
+- `reencrypt/reencryptKeyring.ts:233`
+- `AEncryptionProvider.ts:381`
+
+---
+
+## 2. Scope & Requirements
+
+@katlux/providers stream cipher, reencryptKeyring, AEncryptionProvider
+
+---
+
+## 3. Acceptance Criteria
+
+- [ ] Use Object.hasOwn or a Map for keyring kid lookups in CWebCryptoStreamCipher.ts, reencryptKeyring.ts, and AEncryptionProvider.ts.
+- [ ] Reject any envelope whose kid is not an own property of the keyring (e.g., kid: "toString").
+- [ ] Add unit tests covering prototype property kid injection across stream cipher, reencryptKeyring, and AES providers.

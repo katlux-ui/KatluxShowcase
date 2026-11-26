@@ -1,0 +1,37 @@
+# [TASK-216] Fix ai-test --changed 0-test pass, archive DEBT-048, and scan dist/ for hardcoded passwords
+
+- **Status**: `[ ] TODO`
+- **Priority**: `P3 (Low)`
+- **Target Milestone**: `post-opensource`
+- **Component / Package**: `scripts/`, `todo/`
+- **Type**: `Bugfix`
+- **Assignee**: Unassigned
+- **Created At**: 2026-11-26T02:13:35.756Z
+
+---
+
+## 1. Objective
+
+Three minor tooling and hygiene gaps remain: (1) `scripts/ai-test.mjs:65-67` exits 0 when `--changed` runs 0 tests; (2) `DEBT-048` is `[x] CLOSED` in active tasks while `todo/INDEX.md` prints no active debt; (3) the no-password-in-packages test only scans source files rather than built `dist/` artifacts.
+
+---
+
+## 2. Scope & Requirements
+
+- scripts/ai-test.mjs (lines 65-67)
+- todo/INDEX.md and DEBT-048 archival
+- No-password-in-packages security test
+
+---
+
+## 3. Notes
+
+Trimmed replacement for draft TASK-192. Rejected loosening .agents/rules/rules.md MCP-first/bounded-read rules (core Lower AI Token Usage design) and rejected requiring auth on public showcase demo endpoint /api/demoCryptoSession.
+
+---
+
+## 4. Acceptance Criteria
+
+- [ ] scripts/ai-test.mjs --changed warns clearly or exits non-zero instead of silently succeeding when 0 tests ran
+- [ ] Archive closed DEBT-048 and ensure todo/INDEX.md active debt reporting stays accurate
+- [ ] Extend the no-password-in-packages check to scan built dist/ output in addition to source files
