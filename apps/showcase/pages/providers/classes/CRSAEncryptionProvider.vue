@@ -87,6 +87,12 @@ KTabs
 								code CryptoKey
 								span  (optional)
 							td RSA-OAEP private key used for unwrapping and decrypting the payload.
+						tr
+							td options
+							td
+								code IBaseEncryptionProviderOptions
+								span  (optional)
+							td Alternatively pass an options object (or #[code CRSAEncryptionProvider.create(options)]) with #[code publicKey], #[code privateKey], #[code senderSigningPrivateKey], #[code senderVerifyPublicKey], #[code pinningStore], and #[code pinEntityId]. Configuring #[code senderVerifyPublicKey] enforces sender signatures by default.
 
 			KPanel
 				template(#header) Static Methods

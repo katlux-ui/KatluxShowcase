@@ -14,12 +14,18 @@
       "tag": "Explicit HMAC-SHA256 authentication tag (AES-CBC)",
       "wrappedKey": "Base64 RSA-wrapped AES-256 key (RSA hybrid cipher)",
       "epk": "JsonWebKey ephemeral public key (ECDH forward-secure cipher)",
-      "sharedKey": "boolean marker for multi-field shared DEK caching"
+      "sharedKey": "boolean marker for multi-field shared DEK caching",
+      "aad": "boolean marker (true) when AEAD additionalData was bound during encryption",
+      "signature": "Optional Base64 ECDSA sender signature over canonical envelope + AAD value + recipient + freshness",
+      "recipient": "Intended recipient identifier or public-key fingerprint bound into the sender signature",
+      "signedAt": "Epoch ms timestamp when the sender signature was created",
+      "signatureExpiresAt": "Optional epoch ms expiration timestamp for the sender signature",
+      "sigNonce": "Random Base64 freshness nonce bound into the sender signature"
     },
     "threatModel": {
       "primaryObjective": "Provide robust End-to-End Encryption (E2EE) to prevent server-side data leaks (database dumps, cloud infrastructure compromises, rogue backend admin access). In multi-tenant, multi-user SaaS architectures, all GDPR-protected and sensitive data is stored and relayed exclusively as ciphertext envelopes (__encrypted: true).",
       "controlledLeakageArchitecture": "Searchable encryption involves controlled, deliberate trade-offs between query utility and information leakage. All searchable features (blindIndex, trigrams, rangeBuckets, decryptedCache) are opt-in feature toggles. Client-side providers never keep bulk decrypted datasets in memory—data remains encrypted in RAM, filtering operates on ciphertext tags via CSearchIndex, and only the visible page slice is decrypted on the fly with automatic candidate false-positive pruning.",
-      "asymmetricAuthenticityBoundary": "Hybrid asymmetric ciphers (CRSAEncryptionProvider, CECDHEncryptionProvider) provide recipient confidentiality (only holder of recipient private key can decrypt), but do NOT provide sender authenticity on their own. In multi-user multi-tenant architectures where write authenticity must be strictly enforced, pair asymmetric encryption with digital signatures (ECDSA/Ed25519) or symmetric tenant role keys (AES-GCM).",
+      "asymmetricAuthenticityBoundary": "Hybrid asymmetric ciphers (CRSAEncryptionProvider, CECDHEncryptionProvider) provide recipient confidentiality (only holder of recipient private key can decrypt), but do NOT provide sender authenticity on their own. Configure senderSigningPrivateKey and senderVerifyPublicKey for ECDSA sender signatures (which fail closed by default whenever senderVerifyPublicKey is set, binding AAD value, recipient, and freshness), or pair with symmetric tenant role keys (AES-GCM).",
       "nonGoals": "The encryption system does NOT protect against client-side compromise (OS-level trojans, hardware keyloggers, screen grabbers, malicious browser extensions). Once legitimately decrypted in client DOM/memory for the authorized user to view, local endpoint security is the device owner's responsibility."
     },
     "keyDerivation": {
@@ -87,7 +93,11 @@
         { "name": "publicKey", "type": "CryptoKey", "description": "Own public key for key agreement" },
         { "name": "privateKey", "type": "CryptoKey", "description": "Own private key for decryption" },
         { "name": "recipientPublicKey", "type": "CryptoKey", "description": "Target recipient public key for hybrid encryption" },
-        { "name": "info", "type": "string", "description": "HKDF context string" }
+        { "name": "info", "type": "string", "description": "HKDF context string" },
+        { "name": "senderSigningPrivateKey", "type": "CryptoKey", "description": "ECDSA private key for signing outbound envelopes (binds AAD value, recipient, and freshness)" },
+        { "name": "senderVerifyPublicKey", "type": "CryptoKey", "description": "ECDSA public key for verifying inbound envelopes (automatically enforces sender signatures by default)" },
+        { "name": "pinningStore", "type": "IKeyPinningStore", "description": "Key-pinning store for TOFU verification of recipient and sender public keys" },
+        { "name": "pinEntityId", "type": "string", "description": "Explicit non-empty entity ID required when pinningStore is configured (never defaults to kid or 'default')" }
       ],
       "methods": [
         { "name": "encrypt", "signature": "<T = unknown>(data: T, options?: IEncryptionContext) => Promise<IEncryptedPayload>", "description": "Encrypts data using recipient public key and ephemeral ECDH keypair." },
@@ -112,7 +122,11 @@
       "options": [
         { "name": "recipientPublicKey", "type": "CryptoKey", "description": "Recipient RSA public key for encryption" },
         { "name": "privateKey", "type": "CryptoKey", "description": "Recipient RSA private key for decryption" },
-        { "name": "kid", "type": "string", "description": "Key identifier" }
+        { "name": "kid", "type": "string", "description": "Key identifier" },
+        { "name": "senderSigningPrivateKey", "type": "CryptoKey", "description": "ECDSA private key for signing outbound envelopes (binds AAD value, recipient, and freshness)" },
+        { "name": "senderVerifyPublicKey", "type": "CryptoKey", "description": "ECDSA public key for verifying inbound envelopes (automatically enforces sender signatures by default)" },
+        { "name": "pinningStore", "type": "IKeyPinningStore", "description": "Key-pinning store for TOFU verification of recipient and sender public keys" },
+        { "name": "pinEntityId", "type": "string", "description": "Explicit non-empty entity ID required when pinningStore is configured (never defaults to kid or 'default')" }
       ],
       "methods": [
         { "name": "encrypt", "signature": "<T = unknown>(data: T) => Promise<IEncryptedPayload>", "description": "Encrypts data, returning envelope with wrappedKey." },

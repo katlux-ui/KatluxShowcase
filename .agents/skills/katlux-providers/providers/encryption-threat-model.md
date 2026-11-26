@@ -9,7 +9,7 @@
 
 - **Primary Objective**: Provide robust **End-to-End Encryption (E2EE)** to prevent catastrophic server-side data leaks (database dumps, cloud infrastructure compromises, rogue backend admin access). In multi-tenant, multi-user SaaS architectures, all GDPR-protected and sensitive data is stored and relayed exclusively as ciphertext envelopes (`__encrypted: true`).
 - **Multi-User Role-Based Key Sharing**: Users with appropriate roles (defined in database permissions) can encrypt and decrypt shared tenant data. Roles may contain symmetric keys or wrapped/encrypted keys. Keys may exist in memory or be wrapped for secure transport across the network to client sessions.
-- **Asymmetric Sender Authenticity Boundary**: Hybrid asymmetric ciphers (`CRSAEncryptionProvider`, `CECDHEncryptionProvider`) provide **recipient confidentiality** (only the holder of the recipient private key can decrypt), but do **not** provide sender authenticity on their own—anyone possessing the recipient public key can encrypt envelopes. In multi-user multi-tenant architectures where write authenticity must be strictly enforced, pair asymmetric encryption with digital signatures (ECDSA/Ed25519) or symmetric tenant role keys (AES-GCM).
+- **Asymmetric Sender Authenticity Boundary**: Hybrid asymmetric ciphers (`CRSAEncryptionProvider`, `CECDHEncryptionProvider`) provide **recipient confidentiality** (only the holder of the recipient private key can decrypt), but do **not** provide sender authenticity on their own—anyone possessing the recipient public key can encrypt envelopes. In multi-user multi-tenant architectures where write authenticity must be strictly enforced, pair asymmetric encryption with ECDSA sender signatures (`senderSigningPrivateKey` / `senderVerifyPublicKey` — which fail closed by default whenever `senderVerifyPublicKey` is configured, binding AAD, recipient, and freshness) or symmetric tenant role keys (`AES-GCM`).
 - **Explicit Non-Goals (Client Endpoint Security)**: The encryption system does **not** protect against client-side compromise (OS-level trojans, hardware keyloggers, screen grabbers, or malicious browser extensions). Once data is legitimately decrypted in client DOM/memory for the authorized user to view, local endpoint security is the user's/device owner's responsibility.
 
 ---
@@ -32,6 +32,12 @@ export interface IEncryptedPayload {
   wrappedKey?: string     // Base64 RSA-wrapped AES key (RSA hybrid)
   sharedKey?: boolean     // Shared DEK marker for field-level encryption
   epk?: JsonWebKey        // Ephemeral public key (ECDH)
+  aad?: boolean           // True if AEAD additionalData was bound during encryption
+  signature?: string      // Optional Base64 ECDSA sender signature over canonical envelope + AAD + recipient + freshness
+  recipient?: string      // Intended recipient identifier or public-key fingerprint bound into signature
+  signedAt?: number       // Epoch ms timestamp when sender signature was created
+  signatureExpiresAt?: number // Optional epoch ms expiration timestamp for sender signature
+  sigNonce?: string       // Random Base64 freshness nonce bound into sender signature
 }
 ```
 
@@ -87,6 +93,18 @@ export interface IProviderEncryptionOptions {
   recipientPrivateKey?: CryptoKey // Recipient private key for hybrid decryption
   curve?: 'P-256' | 'P-384' | 'P-521' // Curve for ECDH providers
   info?: string               // Optional context/info string for HKDF
+  pinningStore?: IKeyPinningStore // Key-pinning store for TOFU verification (required when pinning options are set; throws ERR_KEY_PINNING_STORE_MISSING otherwise)
+  pinEntityId?: string        // Explicit peer/entity ID required for recipient key pinning (never defaults to kid or 'default')
+  senderPinEntityId?: string  // Optional dedicated entity ID for pinning senderVerifyPublicKey on decrypt (falls back to pinEntityId)
+  pinningOptions?: Partial<Omit<IVerifyAndPinOptions, 'store'>> & { store?: IKeyPinningStore } // Attestation & pin-change options
+  senderSigningPrivateKey?: CryptoKey // ECDSA private key for signing outbound RSA/ECDH envelopes
+  senderVerifyPublicKey?: CryptoKey   // ECDSA public key for verifying inbound RSA/ECDH envelopes (automatically enforces signatures by default)
+  requireSenderSignature?: boolean    // Rejects unsigned/stripped envelopes (defaults to true when senderVerifyPublicKey is set; cannot be disabled in strict mode)
+  recipientId?: string        // Explicit recipient identifier bound into sender signature (defaults to recipient public-key fingerprint)
+  signatureTtlMs?: number     // Optional TTL (ms) stamped as signatureExpiresAt on outbound signed envelopes
+  maxSignatureAgeMs?: number  // Optional max age (ms) enforced on inbound signed envelopes
+  signatureClockSkewMs?: number // Clock skew tolerance (ms) for signature freshness (default: 300,000)
+  signatureNow?: number       // Optional reference epoch timestamp (ms) for signature freshness checks
 }
 ```
 

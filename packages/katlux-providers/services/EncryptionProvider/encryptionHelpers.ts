@@ -5,6 +5,7 @@ import type {
 	IEncryptionOperationOptions,
 	IFieldEncryptionContext,
 	IKeyPair,
+	IKeyPinningStore,
 	IProviderEncryptionOptions,
 	TKeyProvider,
 	TEncryptionAlgorithm
@@ -20,7 +21,8 @@ import {
 	isForbiddenKeyringKid,
 	hasKeyringEntry,
 	lookupKeyringEntry,
-	getKeyringKids
+	getKeyringKids,
+	getSubtleCrypto
 } from './cryptoUtils'
 
 /** Converts an optional AAD string or binary view into a non-empty `Uint8Array`. */
@@ -634,11 +636,25 @@ export type IAsymmetricSecurityDefaults = Pick<
 	IBaseEncryptionProviderOptions,
 	| 'pinningStore'
 	| 'pinEntityId'
+	| 'senderPinEntityId'
 	| 'pinningOptions'
 	| 'senderSigningPrivateKey'
 	| 'senderVerifyPublicKey'
 	| 'requireSenderSignature'
+	| 'recipientId'
+	| 'signatureTtlMs'
+	| 'maxSignatureAgeMs'
+	| 'signatureClockSkewMs'
+	| 'signatureNow'
 >
+
+export interface ISignatureEnvelopeContext {
+	aadBytes?: Uint8Array
+	recipient?: string
+	now?: number
+}
+
+const DEFAULT_SIGNATURE_CLOCK_SKEW_MS = 5 * 60 * 1000
 
 function assertExhaustiveKeys<TExpected>() {
 	return <const TTuple extends readonly (keyof TExpected)[]>(
@@ -684,10 +700,16 @@ export const PROVIDER_CONSTRUCTOR_OPTION_KEYS = assertExhaustiveKeys<IBaseEncryp
 	'maxSaltDerivations',
 	'pinningStore',
 	'pinEntityId',
+	'senderPinEntityId',
 	'pinningOptions',
 	'senderSigningPrivateKey',
 	'senderVerifyPublicKey',
-	'requireSenderSignature'
+	'requireSenderSignature',
+	'recipientId',
+	'signatureTtlMs',
+	'maxSignatureAgeMs',
+	'signatureClockSkewMs',
+	'signatureNow'
 ])
 
 /**
@@ -735,34 +757,83 @@ export function pickEncryptionContext(
 	return pickDefinedKeys(options, ENCRYPTION_CONTEXT_KEYS, ctx)
 }
 
-function buildSignableEnvelope(payload: IEncryptedPayload): Record<string, any> {
+function buildSignableEnvelope(
+	payload: IEncryptedPayload,
+	context?: { aadBytes?: Uint8Array; recipient?: string }
+): Record<string, any> {
 	const signable: Record<string, any> = {
 		__encrypted: payload.__encrypted,
 		ciphertext: payload.ciphertext,
 		alg: payload.alg
 	}
 	const optionalKeys: (keyof IEncryptedPayload)[] = [
-		'iv', 'salt', 'kdf', 'iter', 'tag', 'wrappedKey', 'sharedKey', 'epk', 'kid', 'aad'
+		'iv', 'salt', 'kdf', 'iter', 'tag', 'wrappedKey', 'sharedKey', 'epk', 'kid', 'aad',
+		'recipient', 'signedAt', 'signatureExpiresAt', 'sigNonce'
 	]
 	for (const k of optionalKeys) {
 		if (payload[k] !== undefined) {
 			signable[k] = payload[k]
 		}
 	}
+	if (context?.recipient !== undefined) {
+		signable.recipient = context.recipient
+	}
+	if (context?.aadBytes && context.aadBytes.byteLength > 0) {
+		signable.aadValue = CKeyManager.toBase64(context.aadBytes)
+	}
 	return signable
 }
 
-/** Executes TOFU key pinning verification via CKeyManager.verifyAndPinKey when a pinningStore is configured. */
-export async function verifyPinnedRecipientKey(
-	publicKey: CryptoKey,
-	kid: string | undefined,
+function resolvePinningStoreOrThrow(
+	providerLabel: string,
 	options?: IEncryptionContext,
 	defaults?: IAsymmetricSecurityDefaults
-): Promise<void> {
+): IKeyPinningStore | undefined {
 	const store = options?.pinningStore ?? options?.pinningOptions?.store ?? defaults?.pinningStore ?? defaults?.pinningOptions?.store
+	if (store) return store
+
+	const hasPinningConfig =
+		options?.pinningStore !== undefined ||
+		defaults?.pinningStore !== undefined ||
+		options?.pinEntityId !== undefined ||
+		defaults?.pinEntityId !== undefined ||
+		options?.senderPinEntityId !== undefined ||
+		defaults?.senderPinEntityId !== undefined ||
+		options?.pinningOptions !== undefined ||
+		defaults?.pinningOptions !== undefined
+
+	if (hasPinningConfig) {
+		throw new Error(
+			`[${providerLabel}] ERR_KEY_PINNING_STORE_MISSING: Key pinning options were configured without a backing pinningStore. Supply pinningStore (or pinningOptions.store) to enable key pinning.`
+		)
+	}
+	return undefined
+}
+
+/** Executes TOFU key pinning verification via CKeyManager.verifyAndPinKey for a recipient or sender public key. */
+export async function verifyPinnedKey(
+	publicKey: CryptoKey,
+	options?: IEncryptionContext,
+	defaults?: IAsymmetricSecurityDefaults,
+	config?: { providerLabel?: string; entityId?: string; entityRole?: 'recipient' | 'sender' }
+): Promise<void> {
+	const providerLabel = config?.providerLabel || 'AEncryptionProvider'
+	const store = resolvePinningStoreOrThrow(providerLabel, options, defaults)
 	if (!store) return
 
-	const entityId = options?.pinEntityId || defaults?.pinEntityId || kid || 'default'
+	const entityRole = config?.entityRole || 'recipient'
+	const rawEntityId = config?.entityId !== undefined
+		? config.entityId
+		: (entityRole === 'sender'
+			? (options?.senderPinEntityId ?? defaults?.senderPinEntityId ?? options?.pinEntityId ?? defaults?.pinEntityId)
+			: (options?.pinEntityId ?? defaults?.pinEntityId))
+	const entityId = typeof rawEntityId === 'string' ? rawEntityId.trim() : ''
+	if (!entityId) {
+		throw new Error(
+			`[${providerLabel}] ERR_KEY_PINNING_ENTITY_ID_MISSING: Key pinning requires an explicit non-empty ${entityRole === 'sender' ? 'senderPinEntityId or pinEntityId' : 'pinEntityId'} (cannot default to kid or 'default').`
+		)
+	}
+
 	const mergedPinningOpts = {
 		...defaults?.pinningOptions,
 		...options?.pinningOptions
@@ -774,34 +845,98 @@ export async function verifyPinnedRecipientKey(
 	})
 }
 
-/** Signs an outbound RSA/ECDH envelope with ECDSA when senderSigningPrivateKey is configured. */
+/** Executes TOFU key pinning verification via CKeyManager.verifyAndPinKey when key pinning is configured. */
+export async function verifyPinnedRecipientKey(
+	publicKey: CryptoKey,
+	_kid: string | undefined,
+	options?: IEncryptionContext,
+	defaults?: IAsymmetricSecurityDefaults,
+	providerLabel: string = 'AEncryptionProvider'
+): Promise<void> {
+	await verifyPinnedKey(publicKey, options, defaults, { providerLabel, entityRole: 'recipient' })
+}
+
+/** Signs an outbound RSA/ECDH envelope with ECDSA (binding AAD value, recipient, and freshness) when senderSigningPrivateKey is configured. */
 export async function signAsymmetricEnvelope(
 	envelope: IEncryptedPayload,
 	options?: IEncryptionContext,
-	defaults?: IAsymmetricSecurityDefaults
+	defaults?: IAsymmetricSecurityDefaults,
+	context?: ISignatureEnvelopeContext
 ): Promise<IEncryptedPayload> {
 	const signingKey = options?.senderSigningPrivateKey ?? defaults?.senderSigningPrivateKey
 	if (!signingKey) return envelope
 
-	const signature = await CKeyManager.sign(buildSignableEnvelope(envelope), signingKey)
-	return { ...envelope, signature }
+	const explicitRecipient = options?.recipientId ?? defaults?.recipientId
+	const rawRecipient = explicitRecipient ?? context?.recipient ?? envelope.recipient
+	const recipient = typeof rawRecipient === 'string' ? rawRecipient.trim() : ''
+	if (!recipient) {
+		throw new Error(
+			'[AEncryptionProvider] ERR_SENDER_SIGNATURE_RECIPIENT_MISSING: Cannot sign envelope without a recipient identity or recipient public key fingerprint.'
+		)
+	}
+
+	const now = options?.signatureNow ?? defaults?.signatureNow ?? context?.now ?? Date.now()
+	if (typeof now !== 'number' || !Number.isFinite(now) || now <= 0) {
+		throw new Error('[AEncryptionProvider] ERR_SENDER_SIGNATURE_CONFIG_INVALID: signatureNow must be a positive finite epoch timestamp.')
+	}
+
+	const ttlMs = options?.signatureTtlMs ?? defaults?.signatureTtlMs
+	if (ttlMs !== undefined && (typeof ttlMs !== 'number' || !Number.isFinite(ttlMs) || ttlMs <= 0)) {
+		throw new Error('[AEncryptionProvider] ERR_SENDER_SIGNATURE_CONFIG_INVALID: signatureTtlMs must be a positive finite number.')
+	}
+
+	const sigNonce = CKeyManager.toBase64(CKeyManager.randomBytes(16))
+	const stampedEnvelope: IEncryptedPayload = {
+		...envelope,
+		recipient,
+		signedAt: now,
+		sigNonce,
+		...(ttlMs !== undefined ? { signatureExpiresAt: now + ttlMs } : {})
+	}
+
+	const aadBytes = context?.aadBytes !== undefined
+		? context.aadBytes
+		: aadToBytes(resolveEffectiveAad(options))
+
+	const signature = await CKeyManager.sign(
+		buildSignableEnvelope(stampedEnvelope, { aadBytes, recipient }),
+		signingKey
+	)
+	return { ...stampedEnvelope, signature }
 }
 
-/** Verifies an inbound RSA/ECDH envelope's optional or required ECDSA sender signature. */
+/** Verifies an inbound RSA/ECDH envelope's ECDSA sender signature (fail-closed when senderVerifyPublicKey is configured). */
 export async function verifyAsymmetricEnvelopeSignature(
 	providerLabel: string,
 	payload: IEncryptedPayload,
 	options?: IEncryptionContext,
-	defaults?: IAsymmetricSecurityDefaults
+	defaults?: IAsymmetricSecurityDefaults,
+	context?: ISignatureEnvelopeContext
 ): Promise<void> {
-	const verifyKey = options?.senderVerifyPublicKey ?? defaults?.senderVerifyPublicKey
-	const requireSig = options?.requireSenderSignature ?? defaults?.requireSenderSignature ?? false
+	// Fail closed whenever key-pinning options are supplied without a backing store
+	const pinningStore = resolvePinningStoreOrThrow(providerLabel, options, defaults)
 
-	if (requireSig && !payload.signature) {
+	const verifyKey = options?.senderVerifyPublicKey ?? defaults?.senderVerifyPublicKey
+	const explicitRequire = options?.requireSenderSignature ?? defaults?.requireSenderSignature
+	// Fail closed by default: configuring senderVerifyPublicKey automatically enforces
+	// mandatory signature verification without requiring requireSenderSignature: true.
+	// Under strict mode, a configured senderVerifyPublicKey can never be bypassed.
+	const requireSig = options?.strict
+		? Boolean(verifyKey) || explicitRequire === true
+		: (explicitRequire ?? Boolean(verifyKey))
+
+	const hasSignature = typeof payload.signature === 'string' && payload.signature.trim().length > 0
+
+	if (requireSig && !hasSignature) {
 		throw new Error(`[${providerLabel}] ERR_SENDER_SIGNATURE_MISSING: Envelope is missing required sender signature.`)
 	}
 
-	if (!payload.signature) return
+	if (!hasSignature) {
+		if (payload.signature !== undefined && verifyKey) {
+			throw new Error(`[${providerLabel}] ERR_SENDER_SIGNATURE_INVALID: Envelope sender signature is malformed.`)
+		}
+		return
+	}
 
 	if (!verifyKey) {
 		if (requireSig) {
@@ -810,7 +945,80 @@ export async function verifyAsymmetricEnvelopeSignature(
 		return
 	}
 
-	const valid = await CKeyManager.verify(buildSignableEnvelope(payload), payload.signature, verifyKey)
+	// Verify / pin sender's verification public key if a pinning store is configured
+	if (pinningStore) {
+		await verifyPinnedKey(verifyKey, options, defaults, { providerLabel, entityRole: 'sender' })
+	}
+
+	// Validate freshness configuration and envelope freshness fields
+	const now = options?.signatureNow ?? defaults?.signatureNow ?? context?.now ?? Date.now()
+	if (typeof now !== 'number' || !Number.isFinite(now) || now <= 0) {
+		throw new Error(`[${providerLabel}] ERR_SENDER_SIGNATURE_CONFIG_INVALID: signatureNow must be a positive finite epoch timestamp.`)
+	}
+	const clockSkewMs = options?.signatureClockSkewMs ?? defaults?.signatureClockSkewMs ?? DEFAULT_SIGNATURE_CLOCK_SKEW_MS
+	if (typeof clockSkewMs !== 'number' || !Number.isFinite(clockSkewMs) || clockSkewMs < 0) {
+		throw new Error(`[${providerLabel}] ERR_SENDER_SIGNATURE_CONFIG_INVALID: signatureClockSkewMs must be a non-negative finite number.`)
+	}
+	const maxAgeMs = options?.maxSignatureAgeMs ?? defaults?.maxSignatureAgeMs
+	if (maxAgeMs !== undefined && (typeof maxAgeMs !== 'number' || !Number.isFinite(maxAgeMs) || maxAgeMs <= 0)) {
+		throw new Error(`[${providerLabel}] ERR_SENDER_SIGNATURE_CONFIG_INVALID: maxSignatureAgeMs must be a positive finite number.`)
+	}
+
+	if (typeof payload.signedAt !== 'number' || !Number.isFinite(payload.signedAt) || payload.signedAt <= 0) {
+		throw new Error(`[${providerLabel}] ERR_SENDER_SIGNATURE_FRESHNESS_INVALID: Signed envelope is missing a valid signedAt timestamp.`)
+	}
+	if (typeof payload.sigNonce !== 'string' || payload.sigNonce.trim().length === 0) {
+		throw new Error(`[${providerLabel}] ERR_SENDER_SIGNATURE_FRESHNESS_INVALID: Signed envelope is missing a valid sigNonce freshness nonce.`)
+	}
+	if (payload.signedAt > now + clockSkewMs) {
+		throw new Error(
+			`[${providerLabel}] ERR_SENDER_SIGNATURE_FRESHNESS_INVALID: Envelope signature signedAt (${payload.signedAt}) is in the future beyond allowed clock skew (${clockSkewMs}ms).`
+		)
+	}
+	if (payload.signatureExpiresAt !== undefined) {
+		if (
+			typeof payload.signatureExpiresAt !== 'number' ||
+			!Number.isFinite(payload.signatureExpiresAt) ||
+			payload.signatureExpiresAt < payload.signedAt
+		) {
+			throw new Error(`[${providerLabel}] ERR_SENDER_SIGNATURE_FRESHNESS_INVALID: Envelope signatureExpiresAt is invalid.`)
+		}
+		if (now > payload.signatureExpiresAt + clockSkewMs) {
+			throw new Error(`[${providerLabel}] ERR_SENDER_SIGNATURE_EXPIRED: Envelope sender signature has expired.`)
+		}
+	}
+	if (maxAgeMs !== undefined && now - payload.signedAt > maxAgeMs + clockSkewMs) {
+		throw new Error(
+			`[${providerLabel}] ERR_SENDER_SIGNATURE_EXPIRED: Envelope sender signature age (${now - payload.signedAt}ms) exceeds maxSignatureAgeMs (${maxAgeMs}ms).`
+		)
+	}
+
+	// Validate recipient binding
+	const envelopeRecipient = typeof payload.recipient === 'string' ? payload.recipient.trim() : ''
+	if (!envelopeRecipient) {
+		throw new Error(`[${providerLabel}] ERR_SENDER_SIGNATURE_RECIPIENT_MISSING: Signed envelope is missing required recipient binding.`)
+	}
+	const explicitExpectedRecipient = options?.recipientId ?? defaults?.recipientId
+	const rawExpectedRecipient = explicitExpectedRecipient ?? context?.recipient
+	const expectedRecipient = typeof rawExpectedRecipient === 'string' && rawExpectedRecipient.trim()
+		? rawExpectedRecipient.trim()
+		: undefined
+
+	if (expectedRecipient && envelopeRecipient !== expectedRecipient) {
+		throw new Error(
+			`[${providerLabel}] ERR_SENDER_SIGNATURE_RECIPIENT_MISMATCH: Envelope recipient '${envelopeRecipient}' does not match expected recipient '${expectedRecipient}'.`
+		)
+	}
+
+	const aadBytes = context?.aadBytes !== undefined
+		? context.aadBytes
+		: aadToBytes(resolveEffectiveAad(options))
+
+	const valid = await CKeyManager.verify(
+		buildSignableEnvelope(payload, { aadBytes, recipient: expectedRecipient ?? envelopeRecipient }),
+		payload.signature!,
+		verifyKey
+	)
 	if (!valid) {
 		throw new Error(`[${providerLabel}] ERR_SENDER_SIGNATURE_INVALID: Envelope sender signature verification failed.`)
 	}
@@ -884,7 +1092,7 @@ export async function resolveAsymmetricPublicKeyAndKid(
 
 	const finalize = async (publicKey: CryptoKey, kid?: string): Promise<{ publicKey: CryptoKey; kid?: string }> => {
 		if (onBeforePin) await onBeforePin(publicKey, kid)
-		await verifyPinnedRecipientKey(publicKey, kid, options, config.securityDefaults)
+		await verifyPinnedRecipientKey(publicKey, kid, options, config.securityDefaults, config.providerLabel)
 		return { publicKey, kid }
 	}
 
@@ -970,5 +1178,112 @@ export async function resolveAsymmetricPrivateKeyForDecrypt(
 	}
 
 	throw new Error(`[${config.providerLabel}] No ${config.noKeyLabel} provided for decryption.`)
+}
+
+/** Resolves the recipient public key fingerprint (if available) for inbound asymmetric signature recipient binding verification. */
+export async function resolveAsymmetricRecipientFingerprintForDecrypt(
+	config: IAsymmetricKeyringConfig,
+	payload: IEncryptedPayload,
+	options?: IEncryptionContext
+): Promise<string | undefined> {
+	const effectiveKeys = options?.keys || config.instanceKeys
+	const effectiveActiveKid = options?.activeKid || config.instanceActiveKid || config.instanceConfiguredKid
+
+	const tryExtractPublicKey = async (candidate: any): Promise<CryptoKey | undefined> => {
+		if (!candidate) return undefined
+		const resolved = typeof candidate === 'function' ? await candidate() : candidate
+		if (!resolved) return undefined
+		const extracted: CryptoKey | undefined = config.preferRecipientField
+			? (resolved?.recipientPublicKey || resolved?.publicKey)
+			: (resolved?.publicKey || resolved?.recipientPublicKey)
+		const pub = extracted || (resolved?.type === 'public' ? resolved : undefined)
+		if (pub && pub.type === 'public' && (!pub.algorithm || pub.algorithm.name === config.algorithmName)) {
+			return pub
+		}
+		return undefined
+	}
+
+	const tryDerivePublicFromExtractablePrivateKey = async (candidate: any): Promise<CryptoKey | undefined> => {
+		if (!candidate) return undefined
+		const resolved = typeof candidate === 'function' ? await candidate() : candidate
+		if (!resolved) return undefined
+		const extracted: CryptoKey | undefined = config.preferRecipientField
+			? (resolved?.recipientPrivateKey || resolved?.privateKey)
+			: (resolved?.privateKey || resolved?.recipientPrivateKey)
+		const priv = extracted || (resolved?.type === 'private' ? resolved : undefined)
+		if (!priv || priv.type !== 'private' || !priv.extractable) return undefined
+		if (priv.algorithm && priv.algorithm.name !== config.algorithmName) return undefined
+		try {
+			const subtle = getSubtleCrypto()
+			const jwk = await subtle.exportKey('jwk', priv)
+			if (config.algorithmName === 'RSA-OAEP' && jwk.kty === 'RSA' && jwk.n && jwk.e) {
+				const hashName = ((priv.algorithm as RsaHashedKeyAlgorithm)?.hash?.name) || 'SHA-256'
+				return await subtle.importKey(
+					'jwk',
+					{ kty: 'RSA', n: jwk.n, e: jwk.e, ext: true, key_ops: ['encrypt'] },
+					{ name: 'RSA-OAEP', hash: hashName },
+					true,
+					['encrypt']
+				)
+			}
+			if (config.algorithmName === 'ECDH' && jwk.kty === 'EC' && jwk.crv && jwk.x && jwk.y) {
+				return await subtle.importKey(
+					'jwk',
+					{ kty: 'EC', crv: jwk.crv, x: jwk.x, y: jwk.y, ext: true, key_ops: [] },
+					{ name: 'ECDH', namedCurve: jwk.crv },
+					true,
+					[]
+				)
+			}
+		} catch {
+			return undefined
+		}
+		return undefined
+	}
+
+	const validKid = payload?.kid && !isForbiddenKeyringKid(payload.kid) ? payload.kid : undefined
+	const optKidMatch = validKid ? lookupKeyringEntry(options?.keys, validKid) : undefined
+	const instanceKidMatch = validKid ? lookupKeyringEntry(config.instanceKeys, validKid) : undefined
+	const activeKidMatch = lookupKeyringEntry(effectiveKeys, effectiveActiveKid)
+
+	const candidates: any[] = []
+	if (validKid && optKidMatch !== undefined) candidates.push(optKidMatch)
+	if (options?.publicKey || options?.recipientPublicKey) {
+		candidates.push(config.preferRecipientField
+			? (options.recipientPublicKey || options.publicKey)
+			: (options.publicKey || options.recipientPublicKey))
+	}
+	if (validKid && instanceKidMatch !== undefined) candidates.push(instanceKidMatch)
+	if (options?.key) candidates.push(options.key)
+	if (!validKid && effectiveKeys && effectiveActiveKid && activeKidMatch !== undefined) {
+		candidates.push(activeKidMatch)
+	}
+	if ((!effectiveKeys || !validKid) && config.instancePublicKey) {
+		candidates.push(config.instancePublicKey)
+	}
+	if (effectiveKeys && !validKid) {
+		const kids = getKeyringKids(effectiveKeys)
+		if (kids.length > 0) candidates.push(lookupKeyringEntry(effectiveKeys, kids[0]))
+	}
+
+	for (const c of candidates) {
+		const pub = await tryExtractPublicKey(c)
+		if (pub) return await CKeyManager.getKeyFingerprint(pub)
+	}
+
+	const privateCandidates: any[] = [
+		optKidMatch,
+		options?.privateKey || options?.recipientPrivateKey,
+		instanceKidMatch,
+		options?.key,
+		activeKidMatch,
+		config.instancePrivateKey
+	]
+	for (const c of privateCandidates) {
+		const pub = await tryDerivePublicFromExtractablePrivateKey(c)
+		if (pub) return await CKeyManager.getKeyFingerprint(pub)
+	}
+
+	return undefined
 }
 

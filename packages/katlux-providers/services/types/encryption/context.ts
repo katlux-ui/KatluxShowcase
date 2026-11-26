@@ -54,16 +54,28 @@ export interface IBaseEncryptionProviderOptions {
 	maxSaltDerivations?: number
 	/** Optional key-pinning store for Trust On First Use (TOFU) public key verification in asymmetric providers */
 	pinningStore?: IKeyPinningStore
-	/** Entity / peer identifier used when pinning or verifying recipient public keys (defaults to resolved kid/keyId if omitted) */
+	/** Explicit peer/entity identifier required when pinning or verifying recipient public keys (never defaults to kid or 'default') */
 	pinEntityId?: string
+	/** Optional dedicated peer/entity identifier for pinning senderVerifyPublicKey on decryption (falls back to pinEntityId when omitted) */
+	senderPinEntityId?: string
 	/** Additional options forwarded to CKeyManager.verifyAndPinKey (trustedAuthorities, fetchAttestation, onPinChange, clockSkewMs, etc.) */
 	pinningOptions?: Partial<Omit<IVerifyAndPinOptions, 'store'>> & { store?: IKeyPinningStore }
 	/** Optional ECDSA private key used to sign outbound RSA/ECDH envelopes */
 	senderSigningPrivateKey?: CryptoKey
-	/** Optional ECDSA public key used to verify inbound RSA/ECDH envelope signatures */
+	/** Optional ECDSA public key used to verify inbound RSA/ECDH envelope signatures. Configuring this key automatically enforces mandatory sender signature verification by default. */
 	senderVerifyPublicKey?: CryptoKey
-	/** When true, RSA/ECDH decryption rejects envelopes without a valid sender signature */
+	/** Controls whether RSA/ECDH decryption rejects envelopes without a valid sender signature. Defaults to true whenever senderVerifyPublicKey is configured (and cannot be disabled under strict: true). */
 	requireSenderSignature?: boolean
+	/** Optional explicit recipient identifier bound into outbound sender signatures and enforced on inbound verification (defaults to recipient public-key fingerprint) */
+	recipientId?: string
+	/** Optional TTL (in milliseconds) stamped as signatureExpiresAt = signedAt + signatureTtlMs on outbound signed envelopes */
+	signatureTtlMs?: number
+	/** Optional maximum allowed age (in milliseconds) for inbound signed envelopes (now - signedAt <= maxSignatureAgeMs + signatureClockSkewMs) */
+	maxSignatureAgeMs?: number
+	/** Optional clock skew tolerance (in milliseconds) for signature freshness validation (defaults to 300,000ms / 5 minutes) */
+	signatureClockSkewMs?: number
+	/** Optional reference epoch timestamp (ms) for deterministic signature freshness stamping/validation (defaults to Date.now()) */
+	signatureNow?: number
 }
 
 /**

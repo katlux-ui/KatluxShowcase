@@ -121,10 +121,16 @@ describe('TASK-118: EncryptionProvider Type Alignment & Option-Forwarding Drift 
 			maxSaltDerivations: 17,
 			pinningStore: sentinelPinningStore,
 			pinEntityId: 'sentinel-pin-entity',
+			senderPinEntityId: 'sentinel-sender-pin-entity',
 			pinningOptions: sentinelPinningOptions,
 			senderSigningPrivateKey: sentinelSignPriv,
 			senderVerifyPublicKey: sentinelVerifyPub,
 			requireSenderSignature: true,
+			recipientId: 'sentinel-recipient-id',
+			signatureTtlMs: 60_000,
+			maxSignatureAgeMs: 120_000,
+			signatureClockSkewMs: 15_000,
+			signatureNow: 1_700_000_000_000,
 			key: 'sentinel-primary-key',
 			bindRequestContextAad: true,
 			fields: sentinelFields,
@@ -190,10 +196,16 @@ describe('TASK-118: EncryptionProvider Type Alignment & Option-Forwarding Drift 
 			maxSaltDerivations: 13,
 			pinningStore: sentinelPinningStore,
 			pinEntityId: 'sentinel-pin-entity',
+			senderPinEntityId: 'sentinel-sender-pin-entity',
 			pinningOptions: sentinelPinningOptions,
 			senderSigningPrivateKey: sentinelSignPriv,
 			senderVerifyPublicKey: sentinelVerifyPub,
-			requireSenderSignature: true
+			requireSenderSignature: true,
+			recipientId: 'sentinel-recipient-id',
+			signatureTtlMs: 60_000,
+			maxSignatureAgeMs: 120_000,
+			signatureClockSkewMs: 15_000,
+			signatureNow: 1_700_000_000_000
 		}
 
 		const picked = pickProviderOptions(baseSentinels)
@@ -221,10 +233,16 @@ describe('TASK-118: EncryptionProvider Type Alignment & Option-Forwarding Drift 
 			expect(provider.maxSaltDerivations, branch.name).toBe(baseSentinels.maxSaltDerivations)
 			expect(provider.pinningStore, branch.name).toBe(baseSentinels.pinningStore)
 			expect(provider.pinEntityId, branch.name).toBe(baseSentinels.pinEntityId)
+			expect(provider.senderPinEntityId, branch.name).toBe(baseSentinels.senderPinEntityId)
 			expect(provider.pinningOptions, branch.name).toBe(baseSentinels.pinningOptions)
 			expect(provider.senderSigningPrivateKey, branch.name).toBe(baseSentinels.senderSigningPrivateKey)
 			expect(provider.senderVerifyPublicKey, branch.name).toBe(baseSentinels.senderVerifyPublicKey)
 			expect(provider.requireSenderSignature, branch.name).toBe(baseSentinels.requireSenderSignature)
+			expect(provider.recipientId, branch.name).toBe(baseSentinels.recipientId)
+			expect(provider.signatureTtlMs, branch.name).toBe(baseSentinels.signatureTtlMs)
+			expect(provider.maxSignatureAgeMs, branch.name).toBe(baseSentinels.maxSignatureAgeMs)
+			expect(provider.signatureClockSkewMs, branch.name).toBe(baseSentinels.signatureClockSkewMs)
+			expect(provider.signatureNow, branch.name).toBe(baseSentinels.signatureNow)
 			expect(provider._defaultKdf, branch.name).toBe(baseSentinels.kdf)
 			expect(provider._kdfOptions?.iterations, branch.name).toBe(baseSentinels.kdfIterations)
 			expect(provider._kdfOptions?.hash, branch.name).toBe(baseSentinels.kdfHash)
@@ -253,10 +271,16 @@ describe('TASK-118: EncryptionProvider Type Alignment & Option-Forwarding Drift 
 		expect(rsaProvider.maxSaltDerivations).toBe(baseSentinels.maxSaltDerivations)
 		expect(rsaProvider.pinningStore).toBe(baseSentinels.pinningStore)
 		expect(rsaProvider.pinEntityId).toBe(baseSentinels.pinEntityId)
+		expect(rsaProvider.senderPinEntityId).toBe(baseSentinels.senderPinEntityId)
 		expect(rsaProvider.pinningOptions).toBe(baseSentinels.pinningOptions)
 		expect(rsaProvider.senderSigningPrivateKey).toBe(baseSentinels.senderSigningPrivateKey)
 		expect(rsaProvider.senderVerifyPublicKey).toBe(baseSentinels.senderVerifyPublicKey)
 		expect(rsaProvider.requireSenderSignature).toBe(baseSentinels.requireSenderSignature)
+		expect(rsaProvider.recipientId).toBe(baseSentinels.recipientId)
+		expect(rsaProvider.signatureTtlMs).toBe(baseSentinels.signatureTtlMs)
+		expect(rsaProvider.maxSignatureAgeMs).toBe(baseSentinels.maxSignatureAgeMs)
+		expect(rsaProvider.signatureClockSkewMs).toBe(baseSentinels.signatureClockSkewMs)
+		expect(rsaProvider.signatureNow).toBe(baseSentinels.signatureNow)
 
 		const ecdhProvider = createEncryptionProvider({
 			...baseSentinels,
@@ -281,10 +305,16 @@ describe('TASK-118: EncryptionProvider Type Alignment & Option-Forwarding Drift 
 		expect(ecdhProvider.maxSaltDerivations).toBe(baseSentinels.maxSaltDerivations)
 		expect(ecdhProvider.pinningStore).toBe(baseSentinels.pinningStore)
 		expect(ecdhProvider.pinEntityId).toBe(baseSentinels.pinEntityId)
+		expect(ecdhProvider.senderPinEntityId).toBe(baseSentinels.senderPinEntityId)
 		expect(ecdhProvider.pinningOptions).toBe(baseSentinels.pinningOptions)
 		expect(ecdhProvider.senderSigningPrivateKey).toBe(baseSentinels.senderSigningPrivateKey)
 		expect(ecdhProvider.senderVerifyPublicKey).toBe(baseSentinels.senderVerifyPublicKey)
 		expect(ecdhProvider.requireSenderSignature).toBe(baseSentinels.requireSenderSignature)
+		expect(ecdhProvider.recipientId).toBe(baseSentinels.recipientId)
+		expect(ecdhProvider.signatureTtlMs).toBe(baseSentinels.signatureTtlMs)
+		expect(ecdhProvider.maxSignatureAgeMs).toBe(baseSentinels.maxSignatureAgeMs)
+		expect(ecdhProvider.signatureClockSkewMs).toBe(baseSentinels.signatureClockSkewMs)
+		expect(ecdhProvider.signatureNow).toBe(baseSentinels.signatureNow)
 
 		// Verify centralized _configuredKid fallback from keyId when kid is omitted across all 5 branches
 		const keyIdBranches: IProviderEncryptionOptions[] = [

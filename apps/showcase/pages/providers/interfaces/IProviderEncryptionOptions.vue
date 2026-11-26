@@ -331,6 +331,66 @@ KTabs
 							td string | Uint8Array
 							td undefined
 							td Context and application specific information string passed to HKDF key expansion.
+						tr
+							td pinningStore
+							td IKeyPinningStore
+							td undefined
+							td Key-pinning store for Trust On First Use (TOFU) public key verification in asymmetric providers. Supplying pinning options without a backing store throws #[code ERR_KEY_PINNING_STORE_MISSING].
+						tr
+							td pinEntityId
+							td string
+							td undefined
+							td Explicit non-empty peer/entity identifier required when #[code pinningStore] is configured (never defaults to #[code kid] or #[code 'default']).
+						tr
+							td senderPinEntityId
+							td string
+							td undefined
+							td Optional dedicated entity identifier for pinning #[code senderVerifyPublicKey] on decryption (falls back to #[code pinEntityId]).
+						tr
+							td pinningOptions
+							td Partial&lt;IVerifyAndPinOptions&gt;
+							td undefined
+							td Additional options forwarded to #[code CKeyManager.verifyAndPinKey] (#[code trustedAuthorities], #[code fetchAttestation], #[code onPinChange], #[code clockSkewMs]).
+						tr
+							td senderSigningPrivateKey
+							td CryptoKey
+							td undefined
+							td Optional ECDSA private key used to sign outbound RSA/ECDH envelopes (binding AAD value, recipient, and freshness metadata).
+						tr
+							td senderVerifyPublicKey
+							td CryptoKey
+							td undefined
+							td Optional ECDSA public key used to verify inbound RSA/ECDH envelopes. Configuring this key automatically enforces mandatory signature verification by default.
+						tr
+							td requireSenderSignature
+							td boolean
+							td true when senderVerifyPublicKey is set
+							td Controls whether RSA/ECDH decryption rejects envelopes without a valid sender signature. Cannot be disabled under #[code strict: true] when #[code senderVerifyPublicKey] is configured.
+						tr
+							td recipientId
+							td string
+							td undefined
+							td Optional explicit recipient identifier bound into outbound sender signatures and enforced on inbound verification (defaults to recipient public-key fingerprint).
+						tr
+							td signatureTtlMs
+							td number
+							td undefined
+							td Optional TTL (ms) stamped as #[code signatureExpiresAt] on outbound signed envelopes.
+						tr
+							td maxSignatureAgeMs
+							td number
+							td undefined
+							td Optional maximum allowed age (ms) for inbound signed envelopes.
+						tr
+							td signatureClockSkewMs
+							td number
+							td 300000
+							td Clock skew tolerance (ms) for signature freshness validation.
+						tr
+							td signatureNow
+							td number
+							td Date.now()
+							td Optional reference epoch timestamp (ms) for deterministic signature freshness checks.
 
 			KPanel
 

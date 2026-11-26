@@ -19,8 +19,11 @@ Asymmetric cryptography alone cannot efficiently encrypt arbitrary-sized payload
 | `CECDHEncryptionProvider` | ECDH (P-256, P-384, P-521) + HKDF | AES-GCM-256 | Forward-secure ephemeral key exchange, role-based key sharing |
 
 > [!IMPORTANT]
-> **Sender Authenticity Boundary**:
-> Asymmetric hybrid encryption provides **recipient confidentiality**, not sender authenticity. Anyone with the recipient's public key can encrypt envelopes. For write authenticity, combine with digital signatures (`CKeyManager.sign` / `CKeyManager.verify`) or symmetric role keys.
+> **Sender Authenticity & Fail-Closed Signatures**:
+> Asymmetric hybrid encryption alone provides **recipient confidentiality**, not sender authenticity. Anyone with the recipient's public key can encrypt envelopes.
+> - Configure `senderSigningPrivateKey` (ECDSA) on the sender to sign outbound envelopes and `senderVerifyPublicKey` on the receiver to verify them.
+> - **Fail-closed default**: Whenever `senderVerifyPublicKey` is configured, sender signature verification is **mandatory by default** (unsigned or stripped envelopes are rejected with `ERR_SENDER_SIGNATURE_MISSING` without requiring `requireSenderSignature: true`, and cannot be bypassed under `strict: true`).
+> - **Signed Payload Scope**: Signatures cover the canonical envelope fields **plus** the exact bound `AAD` value (`aadValue`), intended `recipient` (recipient public key fingerprint or explicit `recipientId`), and freshness metadata (`signedAt`, `sigNonce`, and optional `signatureExpiresAt` via `signatureTtlMs` / `maxSignatureAgeMs` / `signatureClockSkewMs`).
 
 ---
 

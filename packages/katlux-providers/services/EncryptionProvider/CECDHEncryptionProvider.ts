@@ -13,7 +13,8 @@ import {
 	assertAsymmetricCryptoKey,
 	combineCiphertextAndTag,
 	resolveAsymmetricPrivateKeyForDecrypt,
-	resolveAsymmetricPublicKeyAndKid
+	resolveAsymmetricPublicKeyAndKid,
+	resolveAsymmetricRecipientFingerprintForDecrypt
 } from './encryptionHelpers'
 
 interface IEcdhKeyMaterial extends IEncryptRecordSession {
@@ -22,6 +23,8 @@ interface IEcdhKeyMaterial extends IEncryptRecordSession {
 	saltBase64: string
 	alg: string
 	kid?: string
+	publicKey: CryptoKey
+	recipientFingerprint?: string
 }
 
 interface IEcdhDecryptBatchSession extends IDecryptBatchSession {
@@ -308,8 +311,39 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 			epkJwk,
 			saltBase64: CKeyManager.toBase64(saltBytes),
 			alg: `ECDH-${curve}+AES-GCM-256`,
-			kid
+			kid,
+			publicKey: targetPubKey
 		}
+	}
+
+	protected override async _resolveEncryptRecipientFingerprint(keyMaterial: IEcdhKeyMaterial): Promise<string | undefined> {
+		if (!keyMaterial?.publicKey) return undefined
+		if (!keyMaterial.recipientFingerprint) {
+			keyMaterial.recipientFingerprint = await CKeyManager.getKeyFingerprint(keyMaterial.publicKey)
+		}
+		return keyMaterial.recipientFingerprint
+	}
+
+	protected override async _resolveDecryptRecipientFingerprint(
+		payload: IEncryptedPayload,
+		options?: IEncryptionContext
+	): Promise<string | undefined> {
+		return resolveAsymmetricRecipientFingerprintForDecrypt(
+			{
+				providerLabel: 'CECDHEncryptionProvider',
+				algorithmName: 'ECDH',
+				keyRoleLabel: 'recipient public key',
+				noKeyLabel: 'recipient ECDH public key',
+				preferRecipientField: true,
+				instanceKeys: this.keys,
+				instanceActiveKid: this.activeKid,
+				instanceConfiguredKid: this._configuredKid,
+				instancePublicKey: this.recipientPublicKey,
+				instancePrivateKey: this.recipientPrivateKey
+			},
+			payload,
+			options
+		)
 	}
 
 	protected override async _beginEncryptRecordSession(options?: IEncryptionContext): Promise<IEcdhKeyMaterial> {

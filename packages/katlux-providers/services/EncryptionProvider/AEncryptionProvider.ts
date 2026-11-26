@@ -73,10 +73,16 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	protected maxSaltDerivations?: number
 	protected pinningStore?: IKeyPinningStore
 	protected pinEntityId?: string
+	protected senderPinEntityId?: string
 	protected pinningOptions?: Partial<Omit<IVerifyAndPinOptions, 'store'>> & { store?: IKeyPinningStore }
 	protected senderSigningPrivateKey?: CryptoKey
 	protected senderVerifyPublicKey?: CryptoKey
 	protected requireSenderSignature?: boolean
+	protected recipientId?: string
+	protected signatureTtlMs?: number
+	protected maxSignatureAgeMs?: number
+	protected signatureClockSkewMs?: number
+	protected signatureNow?: number
 	protected _configuredKid?: string
 	protected _usesAsymmetricEnvelopeSignature = false
 
@@ -116,20 +122,32 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		if (options?.maxSaltDerivations !== undefined) this.maxSaltDerivations = options.maxSaltDerivations
 		if (options?.pinningStore !== undefined) this.pinningStore = options.pinningStore
 		if (options?.pinEntityId !== undefined) this.pinEntityId = options.pinEntityId
+		if (options?.senderPinEntityId !== undefined) this.senderPinEntityId = options.senderPinEntityId
 		if (options?.pinningOptions !== undefined) this.pinningOptions = options.pinningOptions
 		if (options?.senderSigningPrivateKey !== undefined) this.senderSigningPrivateKey = options.senderSigningPrivateKey
 		if (options?.senderVerifyPublicKey !== undefined) this.senderVerifyPublicKey = options.senderVerifyPublicKey
 		if (options?.requireSenderSignature !== undefined) this.requireSenderSignature = options.requireSenderSignature
+		if (options?.recipientId !== undefined) this.recipientId = options.recipientId
+		if (options?.signatureTtlMs !== undefined) this.signatureTtlMs = options.signatureTtlMs
+		if (options?.maxSignatureAgeMs !== undefined) this.maxSignatureAgeMs = options.maxSignatureAgeMs
+		if (options?.signatureClockSkewMs !== undefined) this.signatureClockSkewMs = options.signatureClockSkewMs
+		if (options?.signatureNow !== undefined) this.signatureNow = options.signatureNow
 	}
 
 	protected _getAsymmetricSecurityDefaults(): IAsymmetricSecurityDefaults {
 		return {
 			pinningStore: this.pinningStore,
 			pinEntityId: this.pinEntityId,
+			senderPinEntityId: this.senderPinEntityId,
 			pinningOptions: this.pinningOptions,
 			senderSigningPrivateKey: this.senderSigningPrivateKey,
 			senderVerifyPublicKey: this.senderVerifyPublicKey,
-			requireSenderSignature: this.requireSenderSignature
+			requireSenderSignature: this.requireSenderSignature,
+			recipientId: this.recipientId,
+			signatureTtlMs: this.signatureTtlMs,
+			maxSignatureAgeMs: this.maxSignatureAgeMs,
+			signatureClockSkewMs: this.signatureClockSkewMs,
+			signatureNow: this.signatureNow
 		}
 	}
 
@@ -474,6 +492,17 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		_options?: IEncryptionContext
 	): void {}
 
+	protected async _resolveEncryptRecipientFingerprint(_keyMaterial: any): Promise<string | undefined> {
+		return undefined
+	}
+
+	protected async _resolveDecryptRecipientFingerprint(
+		_payload: IEncryptedPayload,
+		_options?: IEncryptionContext
+	): Promise<string | undefined> {
+		return undefined
+	}
+
 	private async _encryptValueWithSession(
 		value: any,
 		options?: IEncryptionContext,
@@ -486,7 +515,12 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			const aadBytes = aadToBytes(this._resolveEffectiveAad(resolvedOptions, false))
 			const envelope = await this._sealPayload(plaintextBytes, keyMaterial, aadBytes, resolvedOptions)
 			if (this._usesAsymmetricEnvelopeSignature) {
-				return signAsymmetricEnvelope(envelope, resolvedOptions, this._getAsymmetricSecurityDefaults())
+				const defaults = this._getAsymmetricSecurityDefaults()
+				const signingKey = resolvedOptions?.senderSigningPrivateKey ?? defaults?.senderSigningPrivateKey
+				if (signingKey) {
+					const recipient = await this._resolveEncryptRecipientFingerprint(keyMaterial)
+					return signAsymmetricEnvelope(envelope, resolvedOptions, defaults, { aadBytes, recipient })
+				}
 			}
 			return envelope
 		} finally {
@@ -540,7 +574,18 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 				throw new Error(`[${this.constructor.name}] Decryption rejected: missing IV in envelope`)
 			}
 			if (this._usesAsymmetricEnvelopeSignature) {
-				await verifyAsymmetricEnvelopeSignature(this.constructor.name, payload, options, this._getAsymmetricSecurityDefaults())
+				const defaults = this._getAsymmetricSecurityDefaults()
+				const verifyKey = options?.senderVerifyPublicKey ?? defaults?.senderVerifyPublicKey
+				const explicitRequire = options?.requireSenderSignature ?? defaults?.requireSenderSignature
+				const needsSignatureContext = Boolean(verifyKey) || explicitRequire === true || Boolean(payload.signature)
+				const verifyAadBytes = needsSignatureContext ? aadToBytes(this._resolveEffectiveAad(options, true)) : undefined
+				const recipientFingerprint = needsSignatureContext
+					? await this._resolveDecryptRecipientFingerprint(payload, options)
+					: undefined
+				await verifyAsymmetricEnvelopeSignature(this.constructor.name, payload, options, defaults, {
+					aadBytes: verifyAadBytes,
+					recipient: recipientFingerprint
+				})
 			}
 			const keyMaterial = await this._resolveDecryptKeyMaterial(payload, options, session)
 			try {
@@ -693,7 +738,8 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 					let decryptedVal: any
 					if (localMemo) {
 						const aadPart = boundOptions.aad ? (typeof boundOptions.aad === 'string' ? boundOptions.aad : '') : ''
-						const memoKey = `${env.ciphertext}:${env.iv || ''}:${aadPart}:${env.kid || ''}`
+						const sigPart = env.signature ? `:${env.signature}:${env.recipient || ''}:${env.signedAt ?? ''}:${env.sigNonce || ''}` : ''
+						const memoKey = `${env.ciphertext}:${env.iv || ''}:${aadPart}:${env.kid || ''}${sigPart}`
 						if (!localMemo.has(memoKey)) localMemo.set(memoKey, runFieldDecrypt())
 						decryptedVal = await localMemo.get(memoKey)!
 					} else {
@@ -735,7 +781,8 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 					const envelopeKey = this._resolveDecryptionKeyForEnvelope(item, options)
 					const envelopeOptions = envelopeKey !== options?.key ? { ...options, key: envelopeKey } : options
 					const aadPart = options?.aad ? (typeof options.aad === 'string' ? options.aad : '') : ''
-					const memoKey = `${item.ciphertext}:${item.iv || ''}:${aadPart}:${item.kid || ''}`
+					const sigPart = item.signature ? `:${item.signature}:${item.recipient || ''}:${item.signedAt ?? ''}:${item.sigNonce || ''}` : ''
+					const memoKey = `${item.ciphertext}:${item.iv || ''}:${aadPart}:${item.kid || ''}${sigPart}`
 					try {
 						if (!localMemo.has(memoKey)) {
 							localMemo.set(

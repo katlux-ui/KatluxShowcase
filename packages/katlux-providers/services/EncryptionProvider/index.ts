@@ -21,7 +21,12 @@ export {
 	serializePlaintextToBytes,
 	parseDecryptedJsonSafely,
 	normalizeDecryptError,
-	type IAsymmetricSecurityDefaults
+	verifyPinnedKey,
+	verifyPinnedRecipientKey,
+	signAsymmetricEnvelope,
+	verifyAsymmetricEnvelopeSignature,
+	type IAsymmetricSecurityDefaults,
+	type ISignatureEnvelopeContext
 } from './encryptionHelpers'
 export * from './cryptoUtils'
 export * from './CSearchIndex'

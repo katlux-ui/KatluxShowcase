@@ -127,3 +127,12 @@ const result = await CKeyManager.verifyAndPinKey('peer-alice', peerPublicKey, {
    6. Time validity: `issuedAt - clockSkewMs <= now <= expiresAt + clockSkewMs` and validity window $\le$ `maxExpirationWindowMs`.
    7. `sequence > currentPin.attestationSequence` (replay/rollback protection).
 5. **Atomic Update**: On success, updates the pin via `compareAndSet` and dispatches `onPinChange` with type `'attested_reset'`.
+
+---
+
+## 5. Provider Integration & Fail-Closed Configuration (`CRSAEncryptionProvider` / `CECDHEncryptionProvider`)
+
+Asymmetric encryption providers automatically run key pinning on both the **encryption path** (recipient public key) and the **decryption path** (`senderVerifyPublicKey` when configured):
+
+- **Explicit `pinEntityId` Required**: When `pinningStore` (or `pinningOptions.store`) is configured, an explicit non-empty `pinEntityId` MUST be provided for recipient key pinning (and `senderPinEntityId`, falling back to `pinEntityId`, for sender verification key pinning). Key pinning **never** defaults to `kid` or `'default'` (throwing `ERR_KEY_PINNING_ENTITY_ID_MISSING`).
+- **Fail-Closed Without Backing Store**: Supplying `pinEntityId`, `senderPinEntityId`, or `pinningOptions` without a backing `pinningStore` (or `pinningOptions.store`) throws an explicit `ERR_KEY_PINNING_STORE_MISSING` configuration error instead of silently disabling key pinning.

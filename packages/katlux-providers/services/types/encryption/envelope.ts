@@ -18,6 +18,14 @@ export interface IEncryptedPayload {
 	aad?: boolean
 	/** Optional Base64-encoded ECDSA sender signature over the canonical envelope */
 	signature?: string
+	/** Intended recipient identifier or public-key fingerprint bound into the sender signature */
+	recipient?: string
+	/** Epoch timestamp (ms) when the sender signature was created (freshness / replay protection) */
+	signedAt?: number
+	/** Optional epoch timestamp (ms) after which the sender signature is considered expired */
+	signatureExpiresAt?: number
+	/** Random Base64 freshness nonce bound into the sender signature */
+	sigNonce?: string
 }
 
 export type TRawKey = string | CryptoKey | Uint8Array | ArrayBuffer
