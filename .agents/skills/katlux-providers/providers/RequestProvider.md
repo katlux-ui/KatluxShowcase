@@ -8,7 +8,7 @@ The core engine for all HTTP communication, supporting deduplication, tag-based 
 | `setCacheLifetime(ms)` | `number` | Sets default global expiration (milliseconds) |
 | `setDeduplicate(bool)` | `boolean` | Toggle request deduplication |
 | `onDataReceived(cb)` | `<T = unknown>(data: T, generation?: number) => void` | Registers a callback triggered when data is successfully received (passes request generation if available) |
-| `refresh(hardRefresh)` | `boolean` | Re-runs the last request. Cache will only be overridden if `hardRefresh` parameter is true. |
+| `refresh(hardRefresh)` | `boolean` | Re-runs the last GET request (non-GET mutations are never recorded or replayed). Cache will only be overridden if `hardRefresh` parameter is true. |
 
 - **Constructor**: `new RequestProvider(provider?, lifetime?, deduplicate?, tags?)`
   - `provider`: `ACacheProvider | ECacheStrategy` — optional default cache backend

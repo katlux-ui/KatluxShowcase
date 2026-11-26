@@ -1,6 +1,6 @@
 # [TASK-139] Fix RequestProvider / CAPITreeClientDataProvider refresh() replaying POST requests
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Critical)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: @katlux/providers
@@ -8,6 +8,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:42:24.046Z
 - **Updated**: 2026-11-26
+- **Closed At**: 2026-11-26T17:43:17.665Z
 
 ---
 
@@ -32,6 +33,6 @@ Affected Files:
 
 ## 3. Acceptance Criteria
 
-- [ ] Only save the last request state for GET requests in RequestProvider.
-- [ ] Ensure CAPITreeClientDataProvider.create() with refreshOnMutation and subsequent refresh() calls send GET instead of replaying POST.
-- [ ] Add unit tests verifying refresh() after mutations does not replay write requests.
+- [x] Only save the last request state for GET requests in RequestProvider.
+- [x] Ensure CAPITreeClientDataProvider.create() with refreshOnMutation and subsequent refresh() calls send GET instead of replaying POST.
+- [x] Add unit tests verifying refresh() after mutations does not replay write requests.

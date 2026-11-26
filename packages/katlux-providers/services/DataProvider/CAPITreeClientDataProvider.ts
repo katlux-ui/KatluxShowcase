@@ -167,33 +167,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	}
 
 	override async refreshData(options?: { disableCache?: boolean }): Promise<void> {
-		this.clearDecryptedCache()
-		this.invalidateStaticCache()
-		if ((typeof this.batchSize === 'number' && this.batchSize > 0) || !this.requestProvider.hasLastUrl()) {
-			await this._initialFetch(options?.disableCache ?? false)
-			return
-		}
-		const reqGen = this._bumpRequestGeneration()
-		this.loading = true
-		this.error = null
-		try {
-			await this.requestProvider.refresh(options?.disableCache ?? false)
-			if (reqGen !== this._requestGeneration) return
-			if (this._lastDataReceivedPromise) {
-				await this._lastDataReceivedPromise
-				this._lastDataReceivedPromise = null
-			}
-		} catch (err) {
-			if (reqGen === this._requestGeneration) {
-				this.error = err
-				throw err
-			}
-		} finally {
-			if (reqGen === this._requestGeneration) {
-				this.loading = false
-				this.notify()
-			}
-		}
+		await this._initialFetch(options?.disableCache ?? false)
 	}
 
 	private async _tryHydrateTreeFromSsr(shouldSkipDecryption: boolean): Promise<{ hydrated: boolean; rowCountInBatch?: number }> {
@@ -230,6 +204,9 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		this.invalidateStaticCache()
 
 		if (!this.SSR && typeof window === 'undefined') return
+		this.loading = true
+		this.error = null
+		this.notify()
 		const shouldSkipDecryption = this._shouldSkipDecryption()
 		if (typeof this.batchSize === 'number' && this.batchSize > 0) {
 			await this._fetchBatchedTree(reqGen, batchGen, disableCache, shouldSkipDecryption)
@@ -637,6 +614,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		if (!this.apiUrl) return
 		const result = await this.requestProvider.registerRequest(this.apiUrl, { method: 'POST', body: item, context: this.context })
 		if (this.refreshOnMutation) {
+			await this._clearMutationCaches()
 			await this.refresh(true)
 			return
 		}
@@ -661,6 +639,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		if (!this.apiUrl) return
 		const result = await this.requestProvider.registerRequest(this.apiUrl, { method: 'PUT', body: item, context: this.context })
 		if (this.refreshOnMutation) {
+			await this._clearMutationCaches()
 			await this.refresh(true)
 			return
 		}
@@ -688,6 +667,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			.filter((id): id is string | number => id !== undefined && id !== null)
 		await this.requestProvider.registerRequest(this.apiUrl, { method: 'DELETE', body: { id: ids }, context: this.context })
 		if (this.refreshOnMutation) {
+			await this._clearMutationCaches()
 			await this.refresh(true)
 			return
 		}

@@ -178,8 +178,11 @@ export class RequestProvider {
 
 	private finalizeResponse(url: string, options: IRequestOptions | undefined, data: any, emitCallback: boolean): void {
 		if (options?.sideChannel) return
-		this.lastUrl = url
-		this.lastOptions = options
+		const requestMethod = (options?.method || 'GET').toUpperCase()
+		if (requestMethod === 'GET') {
+			this.lastUrl = url
+			this.lastOptions = options
+		}
 		if (emitCallback) this.invokeDataReceivedCallback(data, options?._generation, url)
 	}
 
@@ -192,6 +195,11 @@ export class RequestProvider {
 			return null
 		}
 		const options: IRequestOptions = { ...this.lastOptions }
+		delete options.signal
+		if (options.method && options.method.toUpperCase() !== 'GET') {
+			console.warn('[RequestProvider] refresh skipped because last recorded request is not a GET request.')
+			return null
+		}
 		if (hardRefresh) options.disableCache = true
 		return this.request(this.lastUrl, options)
 	}
@@ -458,7 +466,7 @@ export class RequestProvider {
 			: (this.cacheProvider || (this.cacheStrategy ? await CacheProviderFactory.getProvider(this.cacheStrategy) : null))
 		const cacheLifetime = lifetime !== undefined ? lifetime : this.cacheLifetime
 		const requestMethod = method || 'GET'
-		const isGetRequest = requestMethod === 'GET'
+		const isGetRequest = requestMethod.toUpperCase() === 'GET'
 		const encOptions = options?.encryption || this.encryption
 		const skipDecryption = options?.skipDecryption ?? encOptions?.lazy ?? false
 

@@ -166,6 +166,96 @@ describe('RequestProvider', () => {
 
 			expect(requestSpy).toHaveBeenCalledWith('/api/items', expect.objectContaining({ disableCache: true }))
 		})
+
+		it('does not record lastUrl or replay write requests (POST/PUT/PATCH/DELETE) when no prior GET occurred', async () => {
+			const provider = makeProvider(false)
+			const mockFetch = vi.fn().mockResolvedValue({ ok: true })
+			;(globalThis as any).$fetch = mockFetch
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+			provider.onDataReceived(() => {})
+
+			try {
+				for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'] as const) {
+					await provider.request('/api/items', { method, body: { name: `item-${method}` } })
+					expect(provider.hasLastUrl()).toBe(false)
+					const refreshResult = await provider.refresh(true)
+					expect(refreshResult).toBeNull()
+				}
+				// Only the 4 write calls should have been sent; refresh() must never replay any of them
+				expect(mockFetch).toHaveBeenCalledTimes(4)
+				expect(mockFetch.mock.calls.map(c => c[1]?.method)).toEqual(['POST', 'PUT', 'PATCH', 'DELETE'])
+			} finally {
+				warnSpy.mockRestore()
+			}
+		})
+
+		it('preserves the previous GET request across subsequent mutations and replays GET on refresh()', async () => {
+			const provider = makeProvider(false)
+			const mockFetch = vi.fn().mockImplementation((_url: string, opts: any) => {
+				if (opts?.method === 'GET') {
+					return Promise.resolve({ rows: [{ id: 1 }, { id: 2 }], rowCount: 2 })
+				}
+				return Promise.resolve({ ok: true })
+			})
+			;(globalThis as any).$fetch = mockFetch
+
+			let received: any = null
+			provider.onDataReceived((data) => { received = data })
+
+			await provider.request('/api/items', { query: { page: 1 } })
+			expect(provider.hasLastUrl()).toBe(true)
+
+			await provider.request('/api/items', { method: 'POST', body: { name: 'new' } })
+			await provider.request('/api/items', { method: 'PUT', body: { id: 1, name: 'edited' } })
+			await provider.request('/api/items', { method: 'DELETE', body: { id: [1] } })
+
+			await provider.refresh(true)
+
+			expect(mockFetch).toHaveBeenCalledTimes(5)
+			const lastCall = mockFetch.mock.calls[4]
+			expect(lastCall[0]).toBe('/api/items')
+			expect(lastCall[1]?.method).toBe('GET')
+			expect(lastCall[1]?.body).toBeUndefined()
+			expect(lastCall[1]?.query).toEqual({ page: 1 })
+			expect(received).toEqual({ rows: [{ id: 1 }, { id: 2 }], rowCount: 2 })
+		})
+
+		it('strips stale AbortSignal from previous GET before replaying on refresh()', async () => {
+			const provider = makeProvider(false)
+			const mockFetch = vi.fn().mockResolvedValue({ rows: [{ id: 1 }], rowCount: 1 })
+			;(globalThis as any).$fetch = mockFetch
+
+			provider.onDataReceived(() => {})
+			const controller = new AbortController()
+			await provider.request('/api/items', { signal: controller.signal })
+			controller.abort()
+
+			await provider.refresh(true)
+
+			expect(mockFetch).toHaveBeenCalledTimes(2)
+			expect(mockFetch.mock.calls[1][1]?.signal).toBeUndefined()
+			expect(mockFetch.mock.calls[1][1]?.method).toBe('GET')
+		})
+
+		it('refuses to replay if lastOptions was externally mutated to a non-GET method', async () => {
+			const provider = makeProvider(false)
+			const mockFetch = vi.fn().mockResolvedValue({ ok: true })
+			;(globalThis as any).$fetch = mockFetch
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+			provider.onDataReceived(() => {})
+			;(provider as any).lastUrl = '/api/items'
+			;(provider as any).lastOptions = { method: 'POST', body: { unsafe: true } }
+
+			try {
+				const result = await provider.refresh(true)
+				expect(result).toBeNull()
+				expect(mockFetch).not.toHaveBeenCalled()
+			} finally {
+				warnSpy.mockRestore()
+			}
+		})
 	})
 
 	// ─── Cache hit / miss ─────────────────────────────────────────────────────
