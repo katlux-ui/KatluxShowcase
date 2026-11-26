@@ -8,7 +8,7 @@ Katlux-agnostic Model Context Protocol (MCP) server host, plugin auto-discovery 
 ## Features
 
 - **Single Unified MCP Server Host**: Configure `@katlux/mcp-core` once in your IDE (`Cursor`, `VS Code`, `Antigravity`, `Claude Desktop`).
-- **Automatic Plugin Discovery**: Automatically loads installed plugins (`@katlux/mcp-helper`, `@katlux/mcp-workflow`) into the same process with shared RAM index and cross-plugin `katlux_batch`.
+- **Allowlisted & Explicit Plugin Loading**: Loads allowlisted plugins (`@katlux/mcp-helper`, `@katlux/mcp-workflow`) exclusively from the server's own installation, or additional plugins passed explicitly via `--plugin <path|package>` (never auto-scans workspace repositories or working-directory `node_modules`).
 - **Dynamic Workspace Introspection (`katlux_inspect_project`)**: `overview`, `stats`, `components`, `types`, `sql`, `slice` (cross-stack dependency tracing), and `diff` (semantic git diff & change-impact indexing).
 - **Security Hardened**: Workspace confinement, UNC path rejection, secret denylist, and source redaction.
 
@@ -16,5 +16,7 @@ Katlux-agnostic Model Context Protocol (MCP) server host, plugin auto-discovery 
 
 ```bash
 npx -y @katlux/mcp-core@alpha
+# Or with an explicit plugin:
+npx -y @katlux/mcp-core@alpha --plugin @katlux/mcp-helper
 ```
 

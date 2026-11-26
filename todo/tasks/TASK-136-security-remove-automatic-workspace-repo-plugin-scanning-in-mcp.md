@@ -1,6 +1,6 @@
 # [TASK-136] SECURITY: Remove automatic workspace/repo plugin scanning in mcp-core loader
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Critical)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: @katlux/mcp-core
@@ -8,6 +8,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:42:20.548Z
 - **Updated**: 2026-11-26
+- **Closed At**: 2026-11-26T16:39:27.247Z
 
 ---
 
@@ -35,6 +36,6 @@ Affected Files:
 
 ## 3. Acceptance Criteria
 
-- [ ] Remove automatic scanning of packages/katlux-mcp-* and working-directory node_modules/@katlux/mcp-* in katlux-mcp-core/src/plugin/loader.ts.
-- [ ] Only load plugins from the server's own installation or an explicit --plugin CLI flag.
-- [ ] Update katlux-mcp-core/tests/pluginArchitecture.spec.ts to reflect the secure plugin loading behavior.
+- [x] Remove automatic scanning of packages/katlux-mcp-* and working-directory node_modules/@katlux/mcp-* in katlux-mcp-core/src/plugin/loader.ts.
+- [x] Only load plugins from the server's own installation or an explicit --plugin CLI flag.
+- [x] Update katlux-mcp-core/tests/pluginArchitecture.spec.ts to reflect the secure plugin loading behavior.

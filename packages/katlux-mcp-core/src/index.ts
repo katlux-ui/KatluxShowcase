@@ -6,7 +6,13 @@ import pkg from '../package.json' with { type: 'json' }
 import { getOrSyncWorkspaceIndex, clearWorkspaceIndexCache, schedulePrewarm } from './introspection/cache.js'
 import { buildInspectProjectInputSchema, handleInspectProject } from './tools/inspectProject.js'
 import { buildBatchInputSchema, handleBatch } from './tools/batch.js'
-import { discoverWorkspacePlugins, resolvePluginStates, type IResolvedPluginsState } from './plugin/loader.js'
+import {
+	loadExplicitPlugins,
+	loadServerPlugins,
+	parsePluginCliArgs,
+	resolvePluginStates,
+	type IResolvedPluginsState
+} from './plugin/loader.js'
 import { pinServerRoot } from './utils/pathConfinement.js'
 import type { IActivePluginInfo, IMcpHostContext, IMcpPlugin, IMcpPluginTool } from './plugin/types.js'
 import type { IInspectProjectArgs, IMcpBatchArgs, IMcpToolResult } from './types/tools.js'
@@ -14,6 +20,9 @@ import type { IInspectProjectArgs, IMcpBatchArgs, IMcpToolResult } from './types
 export interface ICreateServerOptions {
 	cwd?: string
 	plugins?: IMcpPlugin[]
+	pluginSpecifiers?: string[]
+	serverPackageRoot?: string
+	argv?: string[]
 	disableAutoDiscovery?: boolean
 	instructions?: string
 }
@@ -54,16 +63,29 @@ export function createServer(options: ICreateServerOptions = {}) {
 	let resolvedPromise: Promise<IResolvedPluginsState> | null = null
 
 	const ensurePluginsResolved = async (): Promise<IResolvedPluginsState> => {
-		if (options.plugins) {
+		const explicitSpecifiers = options.pluginSpecifiers || []
+		if (options.plugins && explicitSpecifiers.length === 0) {
 			return resolvePluginStates(options.plugins, rootCwd, infos => buildHostContext(infos, []))
 		}
-		if (options.disableAutoDiscovery) {
-			return resolvePluginStates([], rootCwd, infos => buildHostContext(infos, []))
-		}
 		if (!resolvedPromise) {
-			resolvedPromise = discoverWorkspacePlugins(rootCwd).then(discovered =>
-				resolvePluginStates(discovered, rootCwd, infos => buildHostContext(infos, []))
-			)
+			resolvedPromise = (async () => {
+				if (options.plugins) {
+					const extra = await loadExplicitPlugins(explicitSpecifiers, {
+						baseDir: rootCwd,
+						serverPackageRoot: options.serverPackageRoot
+					})
+					return resolvePluginStates([...options.plugins, ...extra], rootCwd, infos =>
+						buildHostContext(infos, [])
+					)
+				}
+				const loaded = await loadServerPlugins({
+					pluginSpecifiers: explicitSpecifiers,
+					baseDir: rootCwd,
+					serverPackageRoot: options.serverPackageRoot,
+					disableAutoDiscovery: options.disableAutoDiscovery
+				})
+				return resolvePluginStates(loaded, rootCwd, infos => buildHostContext(infos, []))
+			})()
 		}
 		return resolvedPromise
 	}
@@ -195,12 +217,34 @@ export function createServer(options: ICreateServerOptions = {}) {
 export async function startServer(options: ICreateServerOptions = {}) {
 	const cwd = options.cwd || process.cwd()
 	pinServerRoot(cwd)
-	const plugins = options.plugins ?? (options.disableAutoDiscovery ? [] : await discoverWorkspacePlugins(cwd))
+	const cliArgv = options.argv ?? process.argv.slice(2)
+	const cliPluginSpecifiers = parsePluginCliArgs(cliArgv)
+	const allSpecifiers = [...(options.pluginSpecifiers || []), ...cliPluginSpecifiers]
+
+	let plugins: IMcpPlugin[]
+	if (options.plugins) {
+		const extra =
+			allSpecifiers.length > 0
+				? await loadExplicitPlugins(allSpecifiers, {
+					baseDir: cwd,
+					serverPackageRoot: options.serverPackageRoot
+				})
+				: []
+		plugins = [...options.plugins, ...extra]
+	} else {
+		plugins = await loadServerPlugins({
+			pluginSpecifiers: allSpecifiers,
+			baseDir: cwd,
+			serverPackageRoot: options.serverPackageRoot,
+			disableAutoDiscovery: options.disableAutoDiscovery
+		})
+	}
+
 	const state = resolvePluginStates(plugins, cwd, activeInfos =>
 		createHostContext(cwd, activeInfos, [])
 	)
 
-	if (process.argv.includes('--stats')) {
+	if (cliArgv.includes('--stats')) {
 		const res = await handleInspectProject(
 			{ scope: 'stats', cwd },
 			{ enrichers: state.activeEnrichers, activePlugins: state.pluginInfos }
@@ -213,6 +257,7 @@ export async function startServer(options: ICreateServerOptions = {}) {
 		...options,
 		cwd,
 		plugins,
+		pluginSpecifiers: undefined,
 		instructions: options.instructions ?? buildServerInstructions(state)
 	})
 	const transport = new StdioServerTransport()
