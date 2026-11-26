@@ -1,6 +1,6 @@
 # [TASK-143] Fix undecryptable RequestQueue records being treated as network errors and blocking the queue forever
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: providers
@@ -9,6 +9,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:45:37.916Z
 - **Updated**: 2026-11-26
+- **Closed At**: 2026-11-26T19:12:40.779Z
 
 ---
 
@@ -34,6 +35,6 @@ Elevated from `post-opensource` to `v0.5.0-opensource` (Wave 3) — Legacy queue
 
 ## 4. Acceptance Criteria
 
-- [ ] Distinguish decryption/serialization failures from transient network errors so undecryptable records do not block the queue indefinitely (e.g., move to dead-letter or handle deterministically).
-- [ ] Clean up legacy-format records containing keys on startup.
-- [ ] Ensure subsequent unrelated/unencrypted records in the queue can still be flushed.
+- [x] Distinguish decryption/serialization failures from transient network errors so undecryptable records do not block the queue indefinitely (e.g., move to dead-letter or handle deterministically).
+- [x] Clean up legacy-format records containing keys on startup.
+- [x] Ensure subsequent unrelated/unencrypted records in the queue can still be flushed.

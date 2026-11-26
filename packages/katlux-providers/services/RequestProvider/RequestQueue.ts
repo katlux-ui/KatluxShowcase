@@ -1,7 +1,6 @@
 import type { IQueuedOperation, IDeadLetterItem, IFlushOptions, EQueueStorage } from '../types'
 import { QueueStorageFactory, type IQueueStorageAdapter } from './QueueStorageFactory'
 import { RequestProviderRegistry } from './RequestProviderRegistry'
-import { createEncryptionProvider } from '../EncryptionProvider/encryptionFactory'
 import type { IEncryptionProvider, IEncryptionContext } from '../EncryptionProvider/types'
 import { $fetch } from 'ofetch'
 import {
@@ -10,12 +9,31 @@ import {
 	normalizeHeadersRecord,
 	reconstituteQueueBody,
 	resolveFullRequestUrl,
+	sanitizeLegacyQueueRecord,
 	sanitizeQueuedOptions,
 	serializeQueueBody
 } from './requestHelpers/queueSerializationHelpers'
 import { isEncryptedBinaryEnvelope } from './requestHelpers/requestExecutionHelpers'
 
 export { SENSITIVE_HEADER_KEYS }
+
+const QUEUE_LOCAL_FAILURE = Symbol('katlux.queue.localFailure')
+
+function tagLocalQueueError(err: unknown): Error {
+	const error = err instanceof Error ? err : new Error(String(err))
+	if (!(error as any)[QUEUE_LOCAL_FAILURE]) {
+		Object.defineProperty(error, QUEUE_LOCAL_FAILURE, {
+			value: true,
+			enumerable: false,
+			configurable: true
+		})
+	}
+	return error
+}
+
+function isLocalQueueError(err: any): boolean {
+	return Boolean(err && typeof err === 'object' && err[QUEUE_LOCAL_FAILURE] === true)
+}
 
 /**
  * RequestQueue
@@ -167,8 +185,33 @@ export class RequestQueue {
 				const existingDlIds = new Set(this.deadLetterQueue.map(i => i.id))
 				const mergedDl = [...loadedDeadLetter.filter(i => !existingDlIds.has(i.id)), ...this.deadLetterQueue]
 
-				this.queue = mergedQueue
-				this.deadLetterQueue = mergedDl
+				let queueScrubbed = false
+				const cleanedQueue = mergedQueue.map(item => {
+					const { record, modified } = sanitizeLegacyQueueRecord(item)
+					if (modified) queueScrubbed = true
+					return record
+				})
+
+				let deadLetterScrubbed = false
+				const cleanedDl = mergedDl.map(item => {
+					const { record, modified } = sanitizeLegacyQueueRecord(item)
+					if (modified) deadLetterScrubbed = true
+					return record
+				})
+
+				this.queue = cleanedQueue
+				this.deadLetterQueue = cleanedDl
+
+				if (queueScrubbed) {
+					await this.persistQueue()
+				}
+				if (deadLetterScrubbed) {
+					await this.persistDeadLetter()
+				}
+				if (queueScrubbed || deadLetterScrubbed) {
+					console.warn('[RequestQueue] Removed legacy encryption key material from persisted queue record(s) on startup.')
+				}
+
 				this.initialized = true
 				this.notify()
 			} finally {
@@ -232,34 +275,44 @@ export class RequestQueue {
 		return this.deadLetterQueue.filter(i => i.tags.includes(tag))
 	}
 
-	private static async handleFlushFailure(item: IQueuedOperation, error: any): Promise<void> {
-		const isNetworkError = !error?.response && !error?.status
+	private static async handleFlushFailure(
+		item: IQueuedOperation,
+		error: any
+	): Promise<'network_error' | 'dead_lettered' | 'fatal_error'> {
+		const isLocalFailure = isLocalQueueError(error)
+		const isNetworkError = !isLocalFailure && !error?.response && !error?.status
 		const httpStatus = error?.response?.status || error?.status
+		const updatedItem: IQueuedOperation = {
+			...item,
+			status: 'pending' as const,
+			flushAttempts: item.flushAttempts + 1
+		}
 
-		this.queue = this.queue.map(i =>
-			i.id === item.id ? { ...i, status: 'pending' as const, flushAttempts: i.flushAttempts + 1 } : i
-		)
+		this.queue = this.queue.map(i => (i.id === item.id ? updatedItem : i))
 
 		if (isNetworkError) {
 			await this.persistQueue()
 			this.notify()
-			this._onNetworkError?.(item)
-			return
+			this._onNetworkError?.(updatedItem)
+			return 'network_error'
 		}
 
 		try {
-			await this.moveToDeadLetter(item, error, httpStatus)
+			await this.moveToDeadLetter(updatedItem, error, httpStatus)
+			return 'dead_lettered'
 		} catch (dlErr: any) {
 			await this.persistQueue().catch(() => {})
 			this.notify()
 			const fatalError = dlErr instanceof Error ? dlErr : new Error(String(dlErr))
 			console.error('[RequestQueue] Fatal capacity error moving to dead-letter:', fatalError)
 			this._onError?.(fatalError)
+			return 'fatal_error'
 		}
 	}
 
 	/**
-	 * Flush queued items in FIFO order. Stops on first failure.
+	 * Flush queued items in FIFO order. Stops on first network/server failure;
+	 * undecryptable or corrupt local records are quarantined to dead-letter so subsequent records can still flush.
 	 */
 	static async flushAll(options?: IFlushOptions): Promise<void> {
 		await this.init()
@@ -287,7 +340,10 @@ export class RequestQueue {
 					this.notify()
 					succeededTags.push(...item.tags)
 				} catch (error: any) {
-					await this.handleFlushFailure(item, error)
+					const outcome = await this.handleFlushFailure(item, error)
+					if (isLocalQueueError(error) && outcome === 'dead_lettered') {
+						continue
+					}
 					break
 				}
 			}
@@ -395,48 +451,49 @@ export class RequestQueue {
 
 	private static async executeRequest(item: IQueuedOperation): Promise<void> {
 		const { url, options } = item
-		const headers = await this.regenerateHeaders(options.headers)
-		let rawBody = options.body
-		if (rawBody && typeof rawBody === 'object' && rawBody.__katlux_encrypted_binary_payload) {
-			const kid = rawBody.kid || rawBody.payload?.kid || rawBody.encryption?.kid || rawBody.encryption?.keyId || rawBody.encryption?.activeKid
-			let cipher = await this.resolveCipher(kid)
-			if (!cipher && rawBody.encryption) {
-				try {
-					cipher = createEncryptionProvider(rawBody.encryption)
-				} catch {}
+		let fetchOptions: any
+		try {
+			const headers = await this.regenerateHeaders(options?.headers)
+			let rawBody = options?.body
+			if (rawBody && typeof rawBody === 'object' && rawBody.__katlux_encrypted_binary_payload) {
+				const kid = rawBody.kid || rawBody.payload?.kid
+				const cipher = await this.resolveCipher(kid)
+				if (!cipher) {
+					throw new Error(
+						`[RequestQueue] Cannot flush encrypted binary payload: no cipher provider registered for kid '${kid || 'default'}'. ` +
+						`Register a cipher resolver via RequestQueue.setCipherResolver() or RequestQueue.setCipherProvider().`
+					)
+				}
+				if (!isEncryptedBinaryEnvelope(cipher, rawBody.payload)) {
+					throw new Error(
+						'[RequestQueue] ERR_BINARY_ENCRYPTION_FAILED: Refusing to flush queued binary wrapper containing an unencrypted or invalid payload.'
+					)
+				}
+				const effectiveUrl = this.resolveFullRequestUrl(url, options?.query)
+				const effectiveAad = rawBody.aad ?? rawBody.baseAad
+				const decryptContext: IEncryptionContext = {
+					url: effectiveUrl,
+					method: item.method,
+					kid,
+					...(effectiveAad !== undefined ? { aad: effectiveAad } : {}),
+					bindRequestContextAad: rawBody.bindRequestContextAad ?? (rawBody.payload?.aad === true && !effectiveAad)
+				}
+				rawBody = await cipher.decrypt(rawBody.payload, decryptContext)
 			}
-			if (!cipher) {
-				throw new Error(
-					`[RequestQueue] Cannot flush encrypted binary payload: no cipher provider registered for kid '${kid || 'default'}'. ` +
-					`Register a cipher resolver via RequestQueue.setCipherResolver() or RequestQueue.setCipherProvider().`
-				)
+			const body = this.reconstituteBody(rawBody)
+			if (typeof FormData !== 'undefined' && (body instanceof FormData || Object.prototype.toString.call(body) === '[object FormData]')) {
+				delete headers['content-type']
+				delete headers['Content-Type']
 			}
-			if (!isEncryptedBinaryEnvelope(cipher, rawBody.payload)) {
-				throw new Error(
-					'[RequestQueue] ERR_BINARY_ENCRYPTION_FAILED: Refusing to flush queued binary wrapper containing an unencrypted or invalid payload.'
-				)
-			}
-			const effectiveUrl = this.resolveFullRequestUrl(url, options.query)
-			const decryptContext: IEncryptionContext = {
-				url: effectiveUrl,
+			fetchOptions = {
 				method: item.method,
-				kid,
-				aad: rawBody.aad,
-				bindRequestContextAad: rawBody.bindRequestContextAad ?? (rawBody.payload?.aad === true && !rawBody.aad)
+				body,
+				headers,
+				query: options?.query,
+				credentials: options?.credentials || 'include'
 			}
-			rawBody = await cipher.decrypt(rawBody.payload, decryptContext)
-		}
-		const body = this.reconstituteBody(rawBody)
-		if (typeof FormData !== 'undefined' && (body instanceof FormData || Object.prototype.toString.call(body) === '[object FormData]')) {
-			delete headers['content-type']
-			delete headers['Content-Type']
-		}
-		const fetchOptions: any = {
-			method: item.method,
-			body,
-			headers,
-			query: options.query,
-			credentials: options.credentials || 'include'
+		} catch (prepErr: unknown) {
+			throw tagLocalQueueError(prepErr)
 		}
 		const fetchFn = (globalThis as any).$fetch || $fetch
 		await fetchFn(url, fetchOptions)

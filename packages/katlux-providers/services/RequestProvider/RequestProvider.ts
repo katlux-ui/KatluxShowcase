@@ -38,7 +38,21 @@ export class RequestProvider {
 			}
 			for (const p of providers) {
 				const enc = p.encryption
-				if (enc?.enabled && (enc.kid === kid || enc.keyId === kid || enc.activeKid === kid || lookupKeyringEntry(enc.keys, kid) !== undefined)) {
+				if (!enc?.enabled) continue
+				const customProvider = enc.customProvider as any
+				const matchesCustom = Boolean(
+					customProvider && (
+						(typeof customProvider.getActiveKid === 'function' && customProvider.getActiveKid() === kid) ||
+						(typeof customProvider.getKeyring === 'function' && lookupKeyringEntry(customProvider.getKeyring(), kid) !== undefined)
+					)
+				)
+				if (
+					enc.kid === kid ||
+					enc.keyId === kid ||
+					enc.activeKid === kid ||
+					lookupKeyringEntry(enc.keys, kid) !== undefined ||
+					matchesCustom
+				) {
 					return p.getCipherProvider(enc)
 				}
 			}

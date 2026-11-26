@@ -29,6 +29,9 @@ function uint8ArrayToBase64(bytes: Uint8Array): string {
 }
 
 function base64ToUint8Array(base64: string): Uint8Array {
+	if (typeof base64 !== 'string') {
+		throw new Error('[RequestQueue] Corrupted serialized binary payload: expected base64 string.')
+	}
 	if (typeof Buffer !== 'undefined') {
 		const buf = Buffer.from(base64, 'base64')
 		return new Uint8Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength))
@@ -57,6 +60,14 @@ async function readBlobAsUint8Array(blob: Blob): Promise<Uint8Array> {
 	throw new Error('[RequestQueue] Blob binary extraction is not supported in this environment')
 }
 
+function serializeQueryParamValue(value: unknown): string | undefined {
+	if (value === undefined || value === null) return undefined
+	if (value instanceof Date) {
+		return Number.isNaN(value.getTime()) ? undefined : value.toISOString()
+	}
+	return String(value)
+}
+
 /**
  * Canonical URL resolver appending query parameters consistently across RequestProvider and RequestQueue.
  */
@@ -72,10 +83,16 @@ export function resolveFullRequestUrl(url: string, query?: any): string {
 			if (v !== undefined && v !== null) {
 				if (Array.isArray(v)) {
 					for (const item of v) {
-						searchParams.append(k, String(item))
+						const serialized = serializeQueryParamValue(item)
+						if (serialized !== undefined) {
+							searchParams.append(k, serialized)
+						}
 					}
 				} else {
-					searchParams.append(k, String(v))
+					const serialized = serializeQueryParamValue(v)
+					if (serialized !== undefined) {
+						searchParams.append(k, serialized)
+					}
 				}
 			}
 		}
@@ -270,6 +287,98 @@ export function normalizeHeadersRecord(headers: any, stripSensitive: boolean = f
 	return result
 }
 
+const LEGACY_SECRET_KEYS = [
+	'encryption',
+	'key',
+	'keys',
+	'privateKey',
+	'recipientPrivateKey',
+	'hmacKey'
+] as const
+
+function migrateNonSecretEncryptionMetadata(target: Record<string, any>, enc: any): void {
+	if (!enc || typeof enc !== 'object') return
+	if (!target.kid && (enc.kid || enc.keyId || enc.activeKid)) {
+		target.kid = enc.kid || enc.keyId || enc.activeKid
+	}
+	if (target.bindRequestContextAad === undefined && enc.bindRequestContextAad !== undefined) {
+		target.bindRequestContextAad = enc.bindRequestContextAad
+	}
+	if (target.aad === undefined) {
+		if (typeof enc.aad === 'string') {
+			target.aad = enc.aad
+		} else if (typeof enc.baseAad === 'string') {
+			target.aad = enc.baseAad
+		}
+	}
+	if (target.algorithm === undefined && enc.algorithm) {
+		target.algorithm = enc.algorithm
+	}
+}
+
+function stripLegacyBinaryWrapperSecrets(wrapper: Record<string, any>): boolean {
+	let modified = false
+	if ('encryption' in wrapper) {
+		migrateNonSecretEncryptionMetadata(wrapper, wrapper.encryption)
+		delete wrapper.encryption
+		modified = true
+	}
+	for (const secretKey of LEGACY_SECRET_KEYS) {
+		if (secretKey !== 'encryption' && secretKey in wrapper) {
+			delete wrapper[secretKey]
+			modified = true
+		}
+	}
+	return modified
+}
+
+/**
+ * Scrubs legacy persisted queue/dead-letter records that may contain plaintext encryption
+ * configs or key material, preserving safe non-secret metadata (`kid`, `aad`, `algorithm`,
+ * `bindRequestContextAad`) on encrypted binary wrappers.
+ */
+export function sanitizeLegacyQueueRecord<T extends { options?: any }>(record: T): { record: T; modified: boolean } {
+	if (!record || typeof record !== 'object' || !record.options || typeof record.options !== 'object') {
+		return { record, modified: false }
+	}
+
+	const options = record.options
+	const hasLegacyOptionSecret = LEGACY_SECRET_KEYS.some(secretKey => secretKey in options)
+	const body = options.body
+	const isEncryptedBinaryWrapper = Boolean(body && typeof body === 'object' && body.__katlux_encrypted_binary_payload)
+	const hasLegacyBodySecret = isEncryptedBinaryWrapper && LEGACY_SECRET_KEYS.some(secretKey => secretKey in body)
+
+	if (!hasLegacyOptionSecret && !hasLegacyBodySecret) {
+		return { record, modified: false }
+	}
+
+	const nextOptions: Record<string, any> = { ...options }
+	let nextBody = body
+
+	if (isEncryptedBinaryWrapper) {
+		nextBody = { ...body }
+		if ('encryption' in nextOptions) {
+			migrateNonSecretEncryptionMetadata(nextBody, nextOptions.encryption)
+		}
+		stripLegacyBinaryWrapperSecrets(nextBody)
+		nextOptions.body = nextBody
+	}
+
+	for (const secretKey of LEGACY_SECRET_KEYS) {
+		if (secretKey in nextOptions) {
+			delete nextOptions[secretKey]
+		}
+	}
+
+	return {
+		record: {
+			...record,
+			options: nextOptions
+		},
+		modified: true
+	}
+}
+
 /**
  * Sanitizes request options for persistent offline queue storage, stripping credentials and key material.
  */
@@ -292,24 +401,7 @@ export async function sanitizeQueuedOptions(options: any, maxPayloadSizeBytes: n
 		try {
 			const serializedBody = await serializeQueueBody(options.body)
 			if (serializedBody && typeof serializedBody === 'object' && serializedBody.__katlux_encrypted_binary_payload) {
-				if ('encryption' in serializedBody) {
-					if (!serializedBody.kid && (serializedBody.encryption?.kid || serializedBody.encryption?.keyId || serializedBody.encryption?.activeKid)) {
-						serializedBody.kid = serializedBody.encryption.kid || serializedBody.encryption.keyId || serializedBody.encryption.activeKid
-					}
-					if (serializedBody.bindRequestContextAad === undefined && serializedBody.encryption?.bindRequestContextAad !== undefined) {
-						serializedBody.bindRequestContextAad = serializedBody.encryption.bindRequestContextAad
-					}
-					if (serializedBody.aad === undefined && typeof serializedBody.encryption?.aad === 'string') {
-						serializedBody.aad = serializedBody.encryption.aad
-					}
-					if (serializedBody.algorithm === undefined && serializedBody.encryption?.algorithm) {
-						serializedBody.algorithm = serializedBody.encryption.algorithm
-					}
-					delete serializedBody.encryption
-				}
-				if ('key' in serializedBody) {
-					delete serializedBody.key
-				}
+				stripLegacyBinaryWrapperSecrets(serializedBody)
 			}
 			const serialized = JSON.stringify(serializedBody)
 			if (serialized && serialized.length > maxPayloadSizeBytes) {
