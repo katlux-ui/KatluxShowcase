@@ -516,9 +516,11 @@ export function validateEnvelopeMetadata(
 				return new Error(`[AEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
 			}
 			if (!kdf) {
-				const keyKind = classifyKeyEntropy(cfg.activeDecryptionKey)
-				// Async TKeyProvider functions cannot be inspected synchronously; KDF checks run after resolveRawKey.
-				if (keyKind === 'other') {
+				// Function key providers (sync or async) are not invoked during metadata pre-validation
+				// so user-supplied keyProvider callbacks execute only once per envelope during key resolution,
+				// where _assertKdfAllowed enforces ERR_INSECURE_KDF for string passphrases.
+				const activeKey = cfg.activeDecryptionKey
+				if (typeof activeKey !== 'function' && !isRawOrKeypairObject(activeKey)) {
 					return new Error(`[AEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
 				}
 			}
@@ -1189,9 +1191,20 @@ export async function resolveAsymmetricRecipientFingerprintForDecrypt(
 	const effectiveKeys = options?.keys || config.instanceKeys
 	const effectiveActiveKid = options?.activeKid || config.instanceActiveKid || config.instanceConfiguredKid
 
+	const resolvedCandidateCache = new Map<Function, Promise<any>>()
+	const resolveCandidateOnce = async (candidate: any): Promise<any> => {
+		if (typeof candidate !== 'function') return candidate
+		let pending = resolvedCandidateCache.get(candidate)
+		if (!pending) {
+			pending = Promise.resolve().then(() => candidate())
+			resolvedCandidateCache.set(candidate, pending)
+		}
+		return await pending
+	}
+
 	const tryExtractPublicKey = async (candidate: any): Promise<CryptoKey | undefined> => {
 		if (!candidate) return undefined
-		const resolved = typeof candidate === 'function' ? await candidate() : candidate
+		const resolved = await resolveCandidateOnce(candidate)
 		if (!resolved) return undefined
 		const extracted: CryptoKey | undefined = config.preferRecipientField
 			? (resolved?.recipientPublicKey || resolved?.publicKey)
@@ -1205,7 +1218,7 @@ export async function resolveAsymmetricRecipientFingerprintForDecrypt(
 
 	const tryDerivePublicFromExtractablePrivateKey = async (candidate: any): Promise<CryptoKey | undefined> => {
 		if (!candidate) return undefined
-		const resolved = typeof candidate === 'function' ? await candidate() : candidate
+		const resolved = await resolveCandidateOnce(candidate)
 		if (!resolved) return undefined
 		const extracted: CryptoKey | undefined = config.preferRecipientField
 			? (resolved?.recipientPrivateKey || resolved?.privateKey)

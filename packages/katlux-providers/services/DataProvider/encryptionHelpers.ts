@@ -26,6 +26,8 @@ export function clearCachedCipherProvider(encryption?: IProviderEncryptionOption
 		const provider = providerCache.get(encryption)
 		if (provider && typeof provider.dispose === 'function') {
 			try { provider.dispose() } catch { }
+		} else if (provider && typeof provider.clearKeys === 'function') {
+			try { provider.clearKeys() } catch { }
 		}
 		providerCache.delete(encryption)
 	}

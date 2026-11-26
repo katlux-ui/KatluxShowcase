@@ -45,7 +45,7 @@ export {
  */
 export class CSearchIndex {
 	private _hmacKey?: CryptoKey
-	private _rawKeyMaterial: TKeyProvider
+	private _rawKeyMaterial?: TKeyProvider
 	private _index = new WeakMap<any, Map<string, ISearchIndexRowEntry>>()
 	private _indexedFields: Set<string>
 	private _fieldBuckets = new Map<string, Set<string>>()
@@ -195,10 +195,33 @@ export class CSearchIndex {
 
 	private async _getHmacKey(): Promise<CryptoKey> {
 		if (this._hmacKey) return this._hmacKey
+		if (!this._rawKeyMaterial) {
+			throw new Error('[CSearchIndex] ERR_BIDX_MISSING_HMAC_KEY: CSearchIndex HMAC key has been cleared.')
+		}
 		this._hmacKey = await CKeyManager.deriveBlindIndexHmacKey(this._rawKeyMaterial, {
 			kdfIterations: this.options?.kdfIterations
 		})
 		return this._hmacKey
+	}
+
+	/** Clears cached and raw blind-index HMAC key material from this search index and CKeyManager's cache. */
+	clearKeys(): void {
+		this._hmacKey = undefined
+		this._rawKeyMaterial = undefined
+		CKeyManager.clearBlindIndexKeyCache()
+	}
+
+	/** Purges key material and all in-memory index structures on session logout or provider disposal. */
+	dispose(): void {
+		this.clearKeys()
+		this._index = new WeakMap()
+		this._fieldBuckets.clear()
+		this._bucketToRows.clear()
+		this._decryptedRowResolver = undefined
+	}
+
+	[Symbol.dispose](): void {
+		this.dispose()
 	}
 
 	/**

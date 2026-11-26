@@ -38,6 +38,11 @@ export class CKeyManager {
 		km.clearBlindIndexKeyCache()
 	}
 
+	/** Clears all in-memory derived key caches managed by CKeyManager (alias for logout hygiene). */
+	static clearKeys(): void {
+		km.clearBlindIndexKeyCache()
+	}
+
 	// ── Binary & Encoding Utilities ──────────────────────────────────────────
 	static randomBytes(length: number): Uint8Array {
 		return km.randomBytes(length)

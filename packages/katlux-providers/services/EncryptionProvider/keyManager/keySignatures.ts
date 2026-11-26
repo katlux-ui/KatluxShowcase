@@ -291,53 +291,60 @@ export async function deriveBlindIndexHmacKey(
 		}
 
 		// Stage 1: PBKDF2 stretching (600,000 iterations per OWASP recommendation; configurable for edge runtimes)
-		const baseKey = await subtle.importKey(
-			'raw',
-			textEncoder.encode(resolvedKey) as BufferSource,
-			'PBKDF2',
-			false,
-			['deriveBits']
-		)
+		const passphraseBytes = textEncoder.encode(resolvedKey)
+		let masterBits: ArrayBuffer | undefined
+		try {
+			const baseKey = await subtle.importKey(
+				'raw',
+				passphraseBytes as BufferSource,
+				'PBKDF2',
+				false,
+				['deriveBits']
+			)
 
-		const pbkdf2Salt = textEncoder.encode('katlux-blind-index-salt-v1') as BufferSource
-		const masterBits = await subtle.deriveBits(
-			{
-				name: 'PBKDF2',
-				salt: pbkdf2Salt,
-				iterations: targetIterations,
-				hash: 'SHA-256'
-			},
-			baseKey,
-			256
-		)
+			const pbkdf2Salt = textEncoder.encode('katlux-blind-index-salt-v1') as BufferSource
+			masterBits = await subtle.deriveBits(
+				{
+					name: 'PBKDF2',
+					salt: pbkdf2Salt,
+					iterations: targetIterations,
+					hash: 'SHA-256'
+				},
+				baseKey,
+				256
+			)
 
-		// Stage 2: HKDF expansion with domain separation 'katlux-blind-index'
-		const hkdfKey = await subtle.importKey(
-			'raw',
-			masterBits,
-			'HKDF',
-			false,
-			['deriveKey']
-		)
+			// Stage 2: HKDF expansion with domain separation 'katlux-blind-index'
+			const hkdfKey = await subtle.importKey(
+				'raw',
+				masterBits,
+				'HKDF',
+				false,
+				['deriveKey']
+			)
 
-		const derivedHmacKey = await subtle.deriveKey(
-			{
-				name: 'HKDF',
-				hash: 'SHA-256',
-				salt: textEncoder.encode('katlux-blind-index-salt-v1') as BufferSource,
-				info: textEncoder.encode('katlux-blind-index') as BufferSource
-			},
-			hkdfKey,
-			{ name: 'HMAC', hash: 'SHA-256', length: 256 },
-			false,
-			['sign']
-		)
+			const derivedHmacKey = await subtle.deriveKey(
+				{
+					name: 'HKDF',
+					hash: 'SHA-256',
+					salt: textEncoder.encode('katlux-blind-index-salt-v1') as BufferSource,
+					info: textEncoder.encode('katlux-blind-index') as BufferSource
+				},
+				hkdfKey,
+				{ name: 'HMAC', hash: 'SHA-256', length: 256 },
+				false,
+				['sign']
+			)
 
-		// Immediate zeroization of intermediate masterBits
-		new Uint8Array(masterBits).fill(0)
-
-		setLruCacheEntry(_bidxHmacKeyCache, cacheKey, derivedHmacKey)
-		return derivedHmacKey
+			setLruCacheEntry(_bidxHmacKeyCache, cacheKey, derivedHmacKey)
+			return derivedHmacKey
+		} finally {
+			// Immediate zeroization of intermediate passphrase bytes and masterBits
+			passphraseBytes.fill(0)
+			if (masterBits) {
+				new Uint8Array(masterBits).fill(0)
+			}
+		}
 	}
 
 	const rawBytes = toKeyUint8Array(resolvedKey as Uint8Array | ArrayBuffer | ArrayBufferView)

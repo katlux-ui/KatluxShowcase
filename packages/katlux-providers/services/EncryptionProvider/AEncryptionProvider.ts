@@ -212,6 +212,9 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		if (key && activeDataKey && areKeysIdentical(activeDataKey, key)) {
 			throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
 		}
+		if (this._hmacKey && this._hmacKey !== key) {
+			CKeyManager.clearBlindIndexKeyCache()
+		}
 		this._hmacKey = key || undefined
 	}
 
@@ -298,9 +301,13 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 
 	clearKeys(): void {
 		this.defaultKey = undefined
+		this._hmacKey = undefined
 		this.keys = undefined
 		this.activeKid = undefined
 		this.allowedKids = undefined
+		this.senderSigningPrivateKey = undefined
+		this.senderVerifyPublicKey = undefined
+		CKeyManager.clearBlindIndexKeyCache()
 	}
 
 	dispose(): void {
@@ -578,6 +585,19 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 				const verifyKey = options?.senderVerifyPublicKey ?? defaults?.senderVerifyPublicKey
 				const explicitRequire = options?.requireSenderSignature ?? defaults?.requireSenderSignature
 				const needsSignatureContext = Boolean(verifyKey) || explicitRequire === true || Boolean(payload.signature)
+				if (needsSignatureContext && typeof options?.key === 'function') {
+					const originalKeyFn = options.key as () => any
+					let memoizedKeyPromise: Promise<any> | undefined
+					options = {
+						...options,
+						key: () => {
+							if (!memoizedKeyPromise) {
+								memoizedKeyPromise = Promise.resolve().then(() => originalKeyFn())
+							}
+							return memoizedKeyPromise
+						}
+					}
+				}
 				const verifyAadBytes = needsSignatureContext ? aadToBytes(this._resolveEffectiveAad(options, true)) : undefined
 				const recipientFingerprint = needsSignatureContext
 					? await this._resolveDecryptRecipientFingerprint(payload, options)

@@ -492,11 +492,22 @@ export class RequestProvider {
 		if (canReadFromCache) {
 			const cached = await provider!.get<T>(uniqueKey, context)
 			if (cached !== null && cached !== undefined) {
-				const cachedData = await decryptResponsePayloadIfNeeded(
-					cached, encOptions, skipDecryption, url, requestMethod, isServer, query, (o) => this.getCipherProvider(o)
-				)
-				this.finalizeResponse(url, options, cachedData, true)
-				return cachedData
+				try {
+					const cachedData = await decryptResponsePayloadIfNeeded(
+						cached, encOptions, skipDecryption, url, requestMethod, isServer, query, (o) => this.getCipherProvider(o)
+					)
+					this.finalizeResponse(url, options, cachedData, true)
+					return cachedData
+				} catch (err) {
+					if (typeof console !== 'undefined' && console.warn) {
+						console.warn(`[RequestProvider] Failed to decrypt cached entry for '${uniqueKey}'; evicting stale cache entry and re-fetching.`, err)
+					}
+					try {
+						await provider!.remove(uniqueKey, context)
+					} catch {
+						// Ignore cache removal errors so network recovery can proceed cleanly
+					}
+				}
 			}
 		}
 
@@ -536,9 +547,20 @@ export class RequestProvider {
 		if ((finalData === undefined || finalData === null) && canReadFromCache) {
 			const cached = await provider!.get<T>(uniqueKey, context)
 			if (cached !== null && cached !== undefined) {
-				finalData = await decryptResponsePayloadIfNeeded(
-					cached, encOptions, skipDecryption, url, requestMethod, isServer, query, (o) => this.getCipherProvider(o)
-				)
+				try {
+					finalData = await decryptResponsePayloadIfNeeded(
+						cached, encOptions, skipDecryption, url, requestMethod, isServer, query, (o) => this.getCipherProvider(o)
+					)
+				} catch (err) {
+					if (typeof console !== 'undefined' && console.warn) {
+						console.warn(`[RequestProvider] Failed to decrypt cached fallback entry for '${uniqueKey}'; evicting stale cache entry.`, err)
+					}
+					try {
+						await provider!.remove(uniqueKey, context)
+					} catch {
+						// Ignore cache removal errors
+					}
+				}
 			}
 		}
 

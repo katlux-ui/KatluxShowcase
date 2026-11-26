@@ -487,6 +487,7 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 	setEncryption(encryption?: IProviderEncryptionOptions): void {
 		if (this.encryption && this.encryption !== encryption) {
 			clearCachedCipherProvider(this.encryption)
+			this._searchIndex?.dispose()
 		}
 		this.clearDecryptedCache()
 		this.encryption = encryption
@@ -502,6 +503,7 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		if (this.encryption) {
 			clearCachedCipherProvider(this.encryption)
 		}
+		this._searchIndex?.dispose()
 		this.encryption = undefined
 		this._searchIndex = undefined
 		this.clearDecryptedCache()

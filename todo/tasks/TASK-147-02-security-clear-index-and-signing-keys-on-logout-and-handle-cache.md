@@ -1,12 +1,14 @@
 # [TASK-147-02] SECURITY: Clear index and signing keys on logout and handle cache decrypt failures
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: @katlux/providers
 - **Type**: `Security`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T13:59:12.513Z
+- **Updated**: 2026-11-26
+- **Closed At**: 2026-11-26T21:38:15.054Z
 
 ---
 
@@ -25,7 +27,7 @@ Key lifecycle hygiene and encrypted cache error-handling defects identified in T
 
 ## 3. Acceptance Criteria
 
-- [ ] Zeroize and clear derived blind-index HMAC keys and signing/verification key references in clearKeys() and dispose().
-- [ ] Catch cache decryption errors in RequestProvider / CacheProvider, evict the undecryptable cached entry, and fall back cleanly instead of throwing uncaught errors.
-- [ ] Eliminate redundant keyProvider invocation during strict envelope verification so async key callbacks run once per envelope.
-- [ ] Add unit tests covering logout key cleanup, rotated-key cache eviction fallback, and single keyProvider execution in strict mode.
+- [x] Zeroize and clear derived blind-index HMAC keys and signing/verification key references in clearKeys() and dispose().
+- [x] Catch cache decryption errors in RequestProvider / CacheProvider, evict the undecryptable cached entry, and fall back cleanly instead of throwing uncaught errors.
+- [x] Eliminate redundant keyProvider invocation during strict envelope verification so async key callbacks run once per envelope.
+- [x] Add unit tests covering logout key cleanup, rotated-key cache eviction fallback, and single keyProvider execution in strict mode.
