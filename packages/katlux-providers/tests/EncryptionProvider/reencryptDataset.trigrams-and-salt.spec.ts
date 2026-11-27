@@ -47,7 +47,8 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Trigram
 					encryptedFields: ['bio'],
 					trigramFields: ['bio'],
 					blindIndex: {
-						keyring: blindKeyring
+						keyring: blindKeyring,
+						version: 'v2'
 					}
 				})
 
@@ -91,7 +92,8 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Trigram
 					keyring: { v1: dataKeyV1, v2: dataKeyV2 },
 					encryptedFields: ['description'],
 					trigramFields: ['description'],
-					blindIndexKeyring: blindKeyring
+					blindIndexKeyring: blindKeyring,
+					tokenVersion: 'v2'
 				})
 
 				expect(result.migratedCount).toBe(1)
@@ -130,7 +132,8 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Trigram
 					encryptedFields: ['text'],
 					trigramFields: ['text'],
 					blindIndex: {
-						keyring: blindKeyring
+						keyring: blindKeyring,
+						version: 'v2'
 					},
 					fetchBatch: async () => ({ rows: [row1, row2], totalCount: 2 }),
 					updateRow: async (id, patch) => {
@@ -218,7 +221,8 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Trigram
 					locale: 'tr',
 					blindIndex: {
 						fields: ['city'],
-						keyring: blindKeyring
+						keyring: blindKeyring,
+						version: 'v1'
 					}
 				})
 
@@ -236,7 +240,8 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Trigram
 					blindIndex: {
 						fields: ['city'],
 						keyring: blindKeyring,
-						legacyUnscopedTokens: true
+						legacyUnscopedTokens: true,
+						version: 'v1'
 					}
 				})
 				expect(legacyResult.rows[0].patch.city_bidx).toBe(legacyExpectedToken)

@@ -85,7 +85,8 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				allowUnboundAadFallback: true,
 				blindIndex: {
 					fields: ['email'],
-					keyring: blindKeyring
+					keyring: blindKeyring,
+					version: 'v2'
 				}
 			})
 

@@ -7,6 +7,7 @@ import {
 } from './reencryptKeyring'
 import {
 	processRowFieldReencryption,
+	validateReindexTokenVersioning,
 	type IRowTargetKeyContext
 } from './reencryptField'
 
@@ -48,6 +49,8 @@ export async function reencryptBatch<TRow = any>(
 	if (!options.keyring) {
 		throw new Error('[reencryptBatch] Keyring dictionary is required.')
 	}
+
+	validateReindexTokenVersioning(options)
 
 	const defaultKdf = options.kdf || 'pbkdf2'
 	const defaultIterations = options.kdfIterations ?? DEFAULT_PBKDF2_ITERATIONS

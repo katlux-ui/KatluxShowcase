@@ -194,7 +194,8 @@ describe('Searchable Encryption Domain Separation, Ingest Validation, Sorting Gu
 				allowUnboundAadFallback: true,
 				blindIndex: {
 					fields: ['bio'],
-					keyring: blindKeyring
+					keyring: blindKeyring,
+					version: 'v2'
 				}
 			})
 

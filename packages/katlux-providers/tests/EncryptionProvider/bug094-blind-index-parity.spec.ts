@@ -72,7 +72,7 @@ describe('BUG-094: Blind-Index Token Write<->Query Parity & Scheme Versioning', 
 			keyring: { v1: aesV1, v2: aesV2 },
 			encryptedFields: ['email', 'name'],
 			trigramFields: ['name'],
-			blindIndex: { fields: ['email'], keyring: singleKeyringV1 },
+			blindIndex: { fields: ['email'], keyring: singleKeyringV1, version: 'v1' },
 			fetchBatch: async () => ({ rows: [rawRow1], totalCount: 1 }),
 			updateRow: async (id, patch) => {
 				dbRows[String(id)] = { ...rawRow1, ...patch }
@@ -192,7 +192,7 @@ describe('BUG-094: Blind-Index Token Write<->Query Parity & Scheme Versioning', 
 			encryptedFields: ['city'],
 			trigramFields: ['city'],
 			locale: 'tr',
-			blindIndex: { fields: ['city'], keyring }
+			blindIndex: { fields: ['city'], keyring, version: 'v1' }
 		})
 		const trPatch = trBatch.rows[0].patch as any
 
@@ -220,7 +220,7 @@ describe('BUG-094: Blind-Index Token Write<->Query Parity & Scheme Versioning', 
 			asciiFold: true,
 			normalizer: collapseSpaces,
 			normalizerId: 'strip-spaces-v1',
-			blindIndex: { fields: ['surname'], keyring }
+			blindIndex: { fields: ['surname'], keyring, version: 'v1' }
 		})
 		const foldPatch = foldBatch.rows[0].patch as any
 
@@ -255,7 +255,7 @@ describe('BUG-094: Blind-Index Token Write<->Query Parity & Scheme Versioning', 
 			targetKid: 'v2',
 			keyring: { v1: aesV1, v2: aesV2 },
 			encryptedFields: ['email', 'backup_email'],
-			blindIndex: { fields: ['email', 'backup_email'], keyring, domainSeparation: false }
+			blindIndex: { fields: ['email', 'backup_email'], keyring, domainSeparation: false, version: 'v1' }
 		})
 		const defaultPatch = defaultRes.rows[0].patch as any
 		expect(defaultPatch.email_bidx).not.toBe(defaultPatch.backup_email_bidx)
@@ -265,7 +265,7 @@ describe('BUG-094: Blind-Index Token Write<->Query Parity & Scheme Versioning', 
 			targetKid: 'v2',
 			keyring: { v1: aesV1, v2: aesV2 },
 			encryptedFields: ['email', 'backup_email'],
-			blindIndex: { fields: ['email', 'backup_email'], keyring, legacyUnscopedTokens: true }
+			blindIndex: { fields: ['email', 'backup_email'], keyring, legacyUnscopedTokens: true, version: 'v1' }
 		})
 		const legacyPatch = legacyRes.rows[0].patch as any
 		expect(legacyPatch.email_bidx).toBe(legacyPatch.backup_email_bidx)
@@ -413,7 +413,7 @@ describe('BUG-094: Blind-Index Token Write<->Query Parity & Scheme Versioning', 
 			computeBlindIndexSchemeId({ normalizer: s => s, normalizerId: 'n2' })
 		)
 		expect(computeBlindIndexSchemeId({ legacyUnscopedTokens: true })).not.toBe(baseScheme)
-		expect(computeBlindIndexSchemeId({ framing: 'legacy-unframed' })).not.toBe(baseScheme)
+		expect(() => computeBlindIndexSchemeId({ framing: 'legacy-unframed' as any })).toThrow(/ERR_BIDX_UNSUPPORTED_FRAMING/)
 
 		// Rewriter detects config mismatch when expectedTokenScheme is supplied
 		const rewrittenOk = await rewriteEncryptedFilters(
@@ -488,14 +488,21 @@ describe('BUG-094: Blind-Index Token Write<->Query Parity & Scheme Versioning', 
 		expect(patchesV1Only['stale-v1'].city).toBeUndefined()
 		expect(patchesV1Only['stale-v1'].city_bidx).toBe(currentTok)
 
-		// 2. Automatic version + scheme drift detection catches stale-scheme while skipping current-v2 & updated stale-v1
+		// 2. Automatic version + scheme drift detection catches stale-scheme (requires explicit allowSameVersionReindex when repairing in-place under same version)
 		const patchesAuto: Record<string, any> = {}
 		const summaryAuto = await reencryptDataset({
 			targetKid: 'v2',
 			keyring: { v2: aesV2 },
 			encryptedFields: ['city'],
 			locale: 'tr',
-			blindIndex: { fields: ['city'], keyring, version: 'v2', versionTag: true, persistScheme: true },
+			blindIndex: {
+				fields: ['city'],
+				keyring,
+				version: 'v2',
+				versionTag: true,
+				persistScheme: true,
+				allowSameVersionReindex: true
+			},
 			fetchBatch: async () => ({ rows: Object.values(table), totalCount: 3 }),
 			updateRow: async (id, patch) => {
 				patchesAuto[String(id)] = patch

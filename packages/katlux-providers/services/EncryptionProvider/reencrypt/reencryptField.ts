@@ -68,6 +68,78 @@ async function decryptWithOptionalAadFallback(
 	}
 }
 
+function isValidTokenVersion(version: unknown): version is string | number {
+	if (typeof version === 'number') {
+		return Number.isFinite(version)
+	}
+	if (typeof version === 'string') {
+		const trimmed = version.trim()
+		return trimmed.length > 0 && trimmed.toLowerCase() !== 'unversioned' && !trimmed.includes(':')
+	}
+	return false
+}
+
+/**
+ * Validates that explicit, non-conflicting token versioning is configured whenever
+ * blind-index or trigram re-indexing is enabled on `reencryptBatch` / `reencryptDataset`.
+ *
+ * Throws:
+ * - `ERR_REINDEX_TOKEN_VERSION_REQUIRED` when `tokenVersion` / `blindIndex.version` is missing or invalid.
+ * - `ERR_REINDEX_VERSION_CONFLICT` when `tokenVersion` conflicts with `blindIndex.version`, `staleTokenVersions`, or an invalid `versionTag`.
+ */
+export function validateReindexTokenVersioning<TRow>(options: IReencryptBatchOptions<TRow>): void {
+	const blindKeyring = options.blindIndex?.keyring ?? options.blindIndexKeyring
+	const bidxFields = options.blindIndex?.fields ?? []
+	const triFields = options.trigramFields ?? options.blindIndex?.trigramFields ?? []
+	const hasBlindIndexReindexing = Boolean(blindKeyring) && (bidxFields.length > 0 || triFields.length > 0)
+	if (!hasBlindIndexReindexing) return
+
+	const nestedVersion = options.blindIndex?.version
+	const topVersion = options.tokenVersion
+	if (nestedVersion !== undefined && topVersion !== undefined && String(nestedVersion) !== String(topVersion)) {
+		const err = new Error(
+			`[reencryptBatch] ERR_REINDEX_VERSION_CONFLICT: Conflicting token versions specified: blindIndex.version ("${nestedVersion}") does not match tokenVersion ("${topVersion}").`
+		)
+		;(err as any).code = 'ERR_REINDEX_VERSION_CONFLICT'
+		throw err
+	}
+
+	const effectiveVersion = nestedVersion ?? topVersion
+	if (!isValidTokenVersion(effectiveVersion)) {
+		const err = new Error(
+			'[reencryptBatch] ERR_REINDEX_TOKEN_VERSION_REQUIRED: Explicit non-empty tokenVersion (or blindIndex.version) is required when re-indexing blind-index or trigram fields (cannot be omitted, empty, "unversioned", non-finite, or contain ":").'
+		)
+		;(err as any).code = 'ERR_REINDEX_TOKEN_VERSION_REQUIRED'
+		throw err
+	}
+
+	const rawTag = options.blindIndex?.versionTag ?? options.versionTag
+	if (typeof rawTag === 'string') {
+		const trimmedTag = rawTag.trim()
+		if (!trimmedTag || trimmedTag.toLowerCase() === 'unversioned' || trimmedTag.includes(':')) {
+			const err = new Error(
+				`[reencryptBatch] ERR_REINDEX_VERSION_CONFLICT: Invalid versionTag "${rawTag}". Must be a non-empty string without ":" and not "unversioned".`
+			)
+			;(err as any).code = 'ERR_REINDEX_VERSION_CONFLICT'
+			throw err
+		}
+	}
+
+	if (Array.isArray(options.staleTokenVersions)) {
+		const targetNorm = String(effectiveVersion)
+		const collidesWithStale = options.staleTokenVersions.some(
+			v => v !== null && v !== undefined && String(v) === targetNorm
+		)
+		if (collidesWithStale) {
+			const err = new Error(
+				`[reencryptBatch] ERR_REINDEX_VERSION_CONFLICT: Target tokenVersion "${effectiveVersion}" cannot also appear in staleTokenVersions. Advance to a new tokenVersion to transition stale tokens safely.`
+			)
+			;(err as any).code = 'ERR_REINDEX_VERSION_CONFLICT'
+			throw err
+		}
+	}
+}
+
 function resolveFieldBlindIndexMeta<TRow>(
 	row: TRow,
 	field: string,
@@ -88,6 +160,9 @@ function resolveFieldBlindIndexMeta<TRow>(
 	const tokenVersion = options.blindIndex?.version ?? options.tokenVersion
 	const versionTag = options.blindIndex?.versionTag ?? options.versionTag
 	const useLegacyUnscoped = Boolean(options.blindIndex?.legacyUnscopedTokens ?? options.legacyUnscopedTokens)
+	const allowSameVersionReindex = Boolean(
+		options.blindIndex?.allowSameVersionReindex ?? options.allowSameVersionReindex
+	)
 	const persistScheme = Boolean(
 		options.blindIndex?.persistScheme ??
 		options.persistTokenScheme ??
@@ -134,6 +209,7 @@ function resolveFieldBlindIndexMeta<TRow>(
 		tokenVersion,
 		versionTag,
 		useLegacyUnscoped,
+		allowSameVersionReindex,
 		persistScheme,
 		bidxCol,
 		bidxVersionCol,
@@ -144,6 +220,53 @@ function resolveFieldBlindIndexMeta<TRow>(
 		expectedSchemeId,
 		expectedTriSchemeId,
 		expectedTagPrefix
+	}
+}
+
+function assertFieldVersionBumpOnSchemeChange(
+	rowObj: Record<string, any> | undefined,
+	field: string,
+	meta: ReturnType<typeof resolveFieldBlindIndexMeta>
+): void {
+	if (!rowObj || meta.allowSameVersionReindex || meta.tokenVersion === undefined) return
+	const targetVersionStr = String(meta.tokenVersion)
+
+	if (meta.isBidxField) {
+		const persistedScheme = rowObj[meta.bidxSchemeCol]
+		const persistedVersion = rowObj[meta.bidxVersionCol]
+		if (
+			typeof persistedScheme === 'string' &&
+			persistedScheme.length > 0 &&
+			persistedScheme !== meta.expectedSchemeId &&
+			persistedVersion !== undefined &&
+			persistedVersion !== null &&
+			String(persistedVersion) === targetVersionStr
+		) {
+			const err = new Error(
+				`[reencryptBatch] ERR_REINDEX_VERSION_BUMP_REQUIRED: Blind-index scheme for field "${field}" changed from "${persistedScheme}" to "${meta.expectedSchemeId}" while tokenVersion remained "${meta.tokenVersion}". Bump tokenVersion (and add "${persistedVersion}" to previousVersions during rolling migration) or set allowSameVersionReindex: true for intentional in-place repair.`
+			)
+			;(err as any).code = 'ERR_REINDEX_VERSION_BUMP_REQUIRED'
+			throw err
+		}
+	}
+
+	if (meta.isTrigramField) {
+		const persistedScheme = rowObj[meta.triSchemeCol]
+		const persistedVersion = rowObj[meta.triVersionCol]
+		if (
+			typeof persistedScheme === 'string' &&
+			persistedScheme.length > 0 &&
+			persistedScheme !== meta.expectedTriSchemeId &&
+			persistedVersion !== undefined &&
+			persistedVersion !== null &&
+			String(persistedVersion) === targetVersionStr
+		) {
+			const err = new Error(
+				`[reencryptBatch] ERR_REINDEX_VERSION_BUMP_REQUIRED: Trigram scheme for field "${field}" changed from "${persistedScheme}" to "${meta.expectedTriSchemeId}" while tokenVersion remained "${meta.tokenVersion}". Bump tokenVersion (and add "${persistedVersion}" to previousVersions during rolling migration) or set allowSameVersionReindex: true for intentional in-place repair.`
+			)
+			;(err as any).code = 'ERR_REINDEX_VERSION_BUMP_REQUIRED'
+			throw err
+		}
 	}
 }
 
@@ -176,10 +299,17 @@ export function isFieldBlindIndexStale<TRow>(
 		return false
 	}
 
+	const persistedBidxScheme = rowObj?.[meta.bidxSchemeCol]
+	const persistedTriScheme = rowObj?.[meta.triSchemeCol]
+	const hasPersistedScheme =
+		(meta.isBidxField && typeof persistedBidxScheme === 'string' && persistedBidxScheme.length > 0) ||
+		(meta.isTrigramField && typeof persistedTriScheme === 'string' && persistedTriScheme.length > 0)
+
 	const hasAutomaticTracking = Boolean(
 		meta.tokenVersion !== undefined ||
 		meta.versionTag !== undefined ||
 		meta.persistScheme ||
+		hasPersistedScheme ||
 		options.reindexStaleTokens === true
 	)
 	if (!hasAutomaticTracking) return false
@@ -187,7 +317,7 @@ export function isFieldBlindIndexStale<TRow>(
 	if (meta.isBidxField) {
 		if (meta.tokenVersion !== undefined && rowObj?.[meta.bidxVersionCol] !== meta.tokenVersion) return true
 		if (meta.expectedTagPrefix && (typeof rowObj?.[meta.bidxCol] !== 'string' || !rowObj[meta.bidxCol].startsWith(meta.expectedTagPrefix))) return true
-		if (meta.persistScheme && rowObj?.[meta.bidxSchemeCol] !== meta.expectedSchemeId) return true
+		if ((meta.persistScheme || typeof persistedBidxScheme === 'string') && persistedBidxScheme !== meta.expectedSchemeId) return true
 		if (options.reindexStaleTokens === true && (rowObj?.[meta.bidxCol] === undefined || rowObj?.[meta.bidxCol] === null || rowObj?.[meta.bidxCol] === '')) return true
 	}
 
@@ -199,7 +329,7 @@ export function isFieldBlindIndexStale<TRow>(
 				return true
 			}
 		}
-		if (meta.persistScheme && rowObj?.[meta.triSchemeCol] !== meta.expectedTriSchemeId) return true
+		if ((meta.persistScheme || typeof persistedTriScheme === 'string') && persistedTriScheme !== meta.expectedTriSchemeId) return true
 		if (options.reindexStaleTokens === true && (!Array.isArray(rowObj?.[meta.triCol]) || rowObj[meta.triCol].length === 0)) return true
 	}
 
@@ -216,6 +346,9 @@ async function updateFieldBlindIndexes<TRow>(
 ): Promise<void> {
 	const meta = resolveFieldBlindIndexMeta(row, field, options)
 	if (!meta.blindKeyring || (!meta.isBidxField && !meta.isTrigramField)) return
+
+	const rowObj = (row && typeof row === 'object') ? (row as Record<string, any>) : undefined
+	assertFieldVersionBumpOnSchemeChange(rowObj, field, meta)
 
 	const jsonStr = textDecoder.decode(decryptedBuffer)
 	let plainVal: any
@@ -244,7 +377,7 @@ async function updateFieldBlindIndexes<TRow>(
 			patch[meta.bidxVersionCol] = meta.tokenVersion
 			pushUpdated(meta.bidxVersionCol)
 		}
-		if (meta.persistScheme) {
+		if (meta.persistScheme || typeof rowObj?.[meta.bidxSchemeCol] === 'string') {
 			patch[meta.bidxSchemeCol] = meta.expectedSchemeId
 			pushUpdated(meta.bidxSchemeCol)
 		}
@@ -269,7 +402,7 @@ async function updateFieldBlindIndexes<TRow>(
 			patch[meta.triVersionCol] = meta.tokenVersion
 			pushUpdated(meta.triVersionCol)
 		}
-		if (meta.persistScheme) {
+		if (meta.persistScheme || typeof rowObj?.[meta.triSchemeCol] === 'string') {
 			patch[meta.triSchemeCol] = meta.expectedTriSchemeId
 			pushUpdated(meta.triSchemeCol)
 		}
@@ -489,10 +622,16 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 			...(aad && aad.byteLength > 0 ? { aad: true } : {})
 		}
 
+		const fieldPatch: Record<string, any> = {}
+		const fieldUpdated: string[] = []
+		await updateFieldBlindIndexes(row, field, decryptedBuffer, options, fieldPatch, fieldUpdated)
+
 		patch[field] = wasString ? JSON.stringify(newEnvelope) : newEnvelope
 		updatedFields.push(field)
-
-		await updateFieldBlindIndexes(row, field, decryptedBuffer, options, patch, updatedFields)
+		Object.assign(patch, fieldPatch)
+		for (const col of fieldUpdated) {
+			if (!updatedFields.includes(col)) updatedFields.push(col)
+		}
 	} catch (err: any) {
 		if (handleFieldError(err, field)) return
 		throw err

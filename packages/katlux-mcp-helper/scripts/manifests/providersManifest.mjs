@@ -377,7 +377,11 @@ const envelope = nodeCipher.encryptSync(payload)`
 		methods: [
 			{ name: 'generateAccountDataKey', signature: '() => Promise<CryptoKey>', description: 'Generates 256-bit AES-GCM tenant key' },
 			{ name: 'wrapAccountKeyForUser', signature: '(key: CryptoKey, pub: CryptoKey) => Promise<IEncryptedPayload>', description: 'Wraps tenant key with user public key' },
-			{ name: 'unwrapAccountKeyForUser', signature: '(env: IEncryptedPayload, priv: CryptoKey) => Promise<CryptoKey>', description: 'Unwraps tenant key into non-extractable CryptoKey' }
+			{ name: 'unwrapAccountKeyForUser', signature: '(env: IEncryptedPayload, priv: CryptoKey) => Promise<CryptoKey>', description: 'Unwraps tenant key into non-extractable CryptoKey' },
+			{ name: 'computeBlindIndex', signature: '(value: any, hmacKey: CryptoKey, options?: IBlindIndexOptions) => Promise<string>', description: "Computes length-prefixed ('lp1') domain-separated HMAC-SHA256 blind index token (rejects legacy unframed protocols with ERR_BIDX_UNSUPPORTED_FRAMING)" },
+			{ name: 'computeWriteBlindIndex', signature: '(value: any, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions) => Promise<string>', description: 'Computes write-time blind index token using the active keyring entry' },
+			{ name: 'computeMultiBlindIndex', signature: '(value: any, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions) => Promise<string[]>', description: 'Computes candidate query tokens across active and search-only keyring entries' },
+			{ name: 'computeBlindIndexSchemeId', signature: '(options?: IBlindIndexSchemeOptions) => string', description: "Computes canonical scheme identifier covering 'lp1' framing, domain scope, and normalization options" }
 		],
 		cachingSupported: true,
 		encryptionSupported: true,

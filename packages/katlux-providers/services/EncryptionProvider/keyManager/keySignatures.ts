@@ -24,7 +24,25 @@ import { fromBase64, toBase64 } from './encodingUtils'
 import { normalizeFilterValue, type INormalizeOptions } from '../../utils/normalization'
 
 /** Current blind-index HMAC framing protocol identifier (length-prefixed framing). */
-export const BLIND_INDEX_FRAMING_VERSION = 'lp1'
+export const BLIND_INDEX_FRAMING_VERSION = 'lp1' as const
+
+/** Supported blind-index HMAC framing protocol versions. */
+export type TBlindIndexFraming = typeof BLIND_INDEX_FRAMING_VERSION
+
+/**
+ * Validates that a blind-index framing identifier is supported.
+ * Only length-prefixed `'lp1'` framing is supported; legacy unframed tokens are rejected
+ * and must be re-indexed from AES-GCM ciphertext via `reencryptDataset` / `reencryptBatch`.
+ */
+export function assertSupportedBlindIndexFraming(framing: unknown): void {
+	if (framing !== undefined && framing !== BLIND_INDEX_FRAMING_VERSION) {
+		const err = new Error(
+			`[CKeyManager] ERR_BIDX_UNSUPPORTED_FRAMING: Unsupported blind-index framing "${String(framing)}". Only length-prefixed "${BLIND_INDEX_FRAMING_VERSION}" framing is supported; legacy unframed tokens must be re-indexed from AES-GCM ciphertext via reencryptDataset.`
+		)
+		;(err as any).code = 'ERR_BIDX_UNSUPPORTED_FRAMING'
+		throw err
+	}
+}
 
 /**
  * Parameters that determine blind-index token compatibility across writers and queries.
@@ -32,8 +50,8 @@ export const BLIND_INDEX_FRAMING_VERSION = 'lp1'
 export interface IBlindIndexSchemeOptions extends INormalizeOptions {
 	/** Whether tokens omit field+type domain separation (default: false -> 'field-type') */
 	legacyUnscopedTokens?: boolean
-	/** Framing protocol version (default: 'lp1') */
-	framing?: 'lp1' | 'legacy-unframed'
+	/** Framing protocol version (only length-prefixed 'lp1' is supported) */
+	framing?: TBlindIndexFraming
 	/** Whether `kid` is explicitly framed into HMAC input (default: false) */
 	includeKidInHmac?: boolean
 	/** Optional explicit `kid` if passed to `computeBlindIndex` */
@@ -46,6 +64,7 @@ export interface IBlindIndexSchemeOptions extends INormalizeOptions {
  * Persisting this identifier alongside blind-index columns makes normalization or scope drift detectable.
  */
 export function computeBlindIndexSchemeId(options?: IBlindIndexSchemeOptions): string {
+	assertSupportedBlindIndexFraming(options?.framing)
 	const framing = options?.framing ?? BLIND_INDEX_FRAMING_VERSION
 	const scope = options?.legacyUnscopedTokens ? 'unscoped' : 'field-type'
 	const kidScope = (options?.includeKidInHmac || (options?.kid !== undefined && options.kid !== '')) ? '+kid' : ''
@@ -383,6 +402,7 @@ export async function computeBlindIndex(
 	hmacKey: CryptoKey,
 	options?: IBlindIndexOptions
 ): Promise<string> {
+	assertSupportedBlindIndexFraming((options as { framing?: unknown } | undefined)?.framing)
 	if (value === null || value === undefined) return ''
 	const normalized = normalizeFilterValue(value, options)
 	if (!normalized) return ''

@@ -9,6 +9,7 @@ import { CKeyManager } from './CKeyManager'
 import { lookupKeyringEntry } from './cryptoUtils'
 import { extractDefaultRowId } from './reencrypt/reencryptKeyring'
 import { reencryptBatch } from './reencrypt/reencryptBatch'
+import { validateReindexTokenVersioning } from './reencrypt/reencryptField'
 import type {
 	IReencryptBatchOptions,
 	IReencryptDatasetOptions,
@@ -17,7 +18,7 @@ import type {
 
 export { buildAadString } from './reencrypt/reencryptKeyring'
 export { reencryptBatch } from './reencrypt/reencryptBatch'
-export { isFieldBlindIndexStale } from './reencrypt/reencryptField'
+export { isFieldBlindIndexStale, validateReindexTokenVersioning } from './reencrypt/reencryptField'
 
 /**
  * Universal storage-agnostic orchestrator for executing memory-bounded batch
@@ -35,6 +36,8 @@ export async function reencryptDataset<TRow = any>(
 	if (!options.updateRow && !options.dryRun) {
 		throw new Error('[reencryptDataset] updateRow callback adapter is required when dryRun is false.')
 	}
+
+	validateReindexTokenVersioning(options)
 
 	const startTime = Date.now()
 	const batchSize = options.batchSize ?? 100

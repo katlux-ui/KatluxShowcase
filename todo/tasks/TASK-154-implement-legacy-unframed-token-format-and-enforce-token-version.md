@@ -1,13 +1,14 @@
 # [TASK-154] Remove unused legacy unframed token type and enforce token versioning on re-indexing
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/**`)
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:48:00.596Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-11-27
+- **Closed At**: 2026-11-27T01:58:37.568Z
 
 ---
 
@@ -37,7 +38,7 @@ Elevated from `post-opensource` to `v0.5.0-opensource` (Wave 4) so the unused le
 
 ## 5. Acceptance Criteria
 
-- [ ] Token versioning during re-indexing is properly handled/enforced rather than silently invalidating older tokens on format changes.
-- [ ] The legacy unframed format defined in `keyManager/keySignatures.ts:33` is either implemented for backward-compatible verification/migration or explicitly removed/handled with a clear migration path.
-- [ ] Unit tests cover token version transitions and legacy unframed format handling.
-- [ ] `npm run ai:check` and `npm run ai:test` pass.
+- [x] Token versioning during re-indexing is properly handled/enforced rather than silently invalidating older tokens on format changes.
+- [x] The legacy unframed format defined in `keyManager/keySignatures.ts:33` is either implemented for backward-compatible verification/migration or explicitly removed/handled with a clear migration path.
+- [x] Unit tests cover token version transitions and legacy unframed format handling.
+- [x] `npm run ai:check` and `npm run ai:test` pass.

@@ -332,7 +332,7 @@ export interface IReencryptBatchOptions<TRow = any> extends INormalizeOptions {
 		normalizer?: (value: string) => string
 		/** Optional stable identifier for custom normalizer */
 		normalizerId?: string
-		/** Optional schema or token version identifier */
+		/** Schema or token version identifier (required when re-indexing blind-index or trigram fields unless top-level `tokenVersion` is set) */
 		version?: string | number
 		/** Optional version tag prefix for regenerated tokens */
 		versionTag?: string | boolean
@@ -346,17 +346,21 @@ export interface IReencryptBatchOptions<TRow = any> extends INormalizeOptions {
 		schemeColumn?: string
 		/** Optional mapping from field name to scheme column name */
 		schemeColumnMap?: Record<string, string>
+		/** Explicitly allow re-indexing rows whose persisted scheme changed without bumping `version` (default: false -> throws ERR_REINDEX_VERSION_BUMP_REQUIRED) */
+		allowSameVersionReindex?: boolean
 	}
 	/** Optional normalization options override */
 	normalizeOptions?: INormalizeOptions
 	/** Opt out of field+type domain separation for legacy unscoped blind-index columns (default: false) */
 	legacyUnscopedTokens?: boolean
-	/** Optional schema or token version identifier for regenerated blind index tokens */
+	/** Schema or token version identifier for regenerated blind index tokens (required whenever blind-index or trigram re-indexing is configured, unless `blindIndex.version` is set) */
 	tokenVersion?: string | number
 	/** Optional version tag prefix for regenerated blind index tokens */
 	versionTag?: string | boolean
 	/** Persist token scheme identifier (`computeBlindIndexSchemeId`) alongside regenerated tokens */
 	persistTokenScheme?: boolean
+	/** Explicitly allow re-indexing rows whose persisted scheme changed without bumping `tokenVersion` (default: false -> throws ERR_REINDEX_VERSION_BUMP_REQUIRED) */
+	allowSameVersionReindex?: boolean
 	/** Select/re-index rows whose persisted token version matches any value in this list (even if envelope kid === targetKid) */
 	staleTokenVersions?: Array<string | number | null | undefined>
 	/** Re-index stale/missing blind-index tokens even if envelope kid === targetKid (default: true when version/versionTag/persistScheme/staleTokenVersions is set) */

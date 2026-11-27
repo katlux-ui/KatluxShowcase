@@ -99,7 +99,7 @@ Selecting an appropriate cryptographic representation for application fields req
 | **Standard AES-256-GCM Envelope Encryption** | Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, national IDs / SSNs, phone numbers, rich text payloads | High or Low | None (direct ciphertext storage only; decrypted in client memory or authorized application layer) | Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis and enumeration. | **Gold standard for confidential data**. Use whenever fields do not require server-side filtering, searching, or indexing. |
 | **Blind Index Equality Token (HMAC-SHA256)** | High-entropy, unguessable identifiers: `email`, random `uuid`, `external_token_id` | **High Entropy Only** | Exact match (`==`, `!=`, `IN`, `NOT IN`) via B-Tree index on `*_bidx` column | Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable. | **Use strictly for exact lookups of high-entropy identifiers**. Always use a dedicated HMAC key separated from the DEK. Never apply to low-cardinality fields or structured/bounded IDs (national IDs, phone numbers). |
 | **Trigram Substring Search** | Long, high-entropy textual strings requiring substring/contains queries: `full_name`, `address_line`, `company_name` | **High to Medium Entropy** | Substring / Contains search via GIN inverted index (`@>` array containment) on `*_trigrams` | Leaks approximate string length and character co-occurrence frequencies. | **Use with caution on high-entropy text**. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets. |
-| **Deterministic Shadow-Bucket Range Index (`RFC-001` / `TASK-031` / `DEBT-042` / `BUG-093`)** | Coarse dates (`created_at` by year/quarter), non-PII amounts/counters, or compliance-approved broad bands | Low to Medium | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket keys | **Not zero-leakage.** Reveals bucket membership frequency, bucket order relations, and value distribution profiles (coarse OPE-equivalent leakage). | **Prohibited by default on high-sensitivity PII** (`ERR_RANGE_BUCKET_SENSITIVE_FIELD` on `salary`, `age`, `birthDate`, `dob`, `creditScore`, `ssn`). Leave sensitive attributes unindexed (`AES-256-GCM`) or require explicit `allowSensitiveBucket: true` + per-class floors; supply `knownBuckets` or domain bounds (`min`/`max`, `minDate`/`maxDate`) for open-ended queries (`ERR_BUCKET_RANGE_UNBOUNDED`). |
+| **Deterministic Shadow-Bucket Range Index** | Coarse dates (`created_at` by year/quarter), non-PII amounts/counters, or compliance-approved broad bands | Low to Medium | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket keys | **Not zero-leakage.** Reveals bucket membership frequency, bucket order relations, and value distribution profiles (coarse OPE-equivalent leakage). | **Prohibited by default on high-sensitivity PII** (`ERR_RANGE_BUCKET_SENSITIVE_FIELD` on `salary`, `age`, `birthDate`, `dob`, `creditScore`, `ssn`). Leave sensitive attributes unindexed (`AES-256-GCM`) or require explicit `allowSensitiveBucket: true` + per-class floors; supply `knownBuckets` or domain bounds (`min`/`max`, `minDate`/`maxDate`) for open-ended queries (`ERR_BUCKET_RANGE_UNBOUNDED`). |
 
 ---
 
@@ -247,16 +247,20 @@ WHERE email_trigrams @> $1::text[]
    OR email_trigrams @> $2::text[];
 ```
 
-### 5.1 Migration Path: Unframed (Pre-DEBT-036), Unscoped & Unversioned Tokens (Lazy Re-Index)
+### 5.1 Migration Path: Unframed, Unscoped & Unversioned Tokens (Lazy Re-Index)
 
-When upgrading existing datasets that contain **pre-DEBT-036 unframed tokens**, **legacy unscoped tokens**, or **unversioned tokens** (or after changing `locale`, `asciiFold`, or `normalizerId`):
+When upgrading existing datasets that contain **legacy unframed tokens**, **legacy unscoped tokens**, or **unversioned tokens** (or after changing `locale`, `asciiFold`, or `normalizerId`):
 
 1. **Zero-Downtime Query Compatibility During Rollout**:
    - **Unscoped tokens**: Set `allowLegacyUnscopedTokens: true` on `CSearchIndex` and/or `IEncryptedFilterRewriteOptions` during migration (keep `false` by default in steady state).
    - **Unversioned / prior-version tokens**: Set `version: 'v2', versionTag: true, previousVersions: ['v1', 'unversioned']` on `rewriteEncryptedFilters` so queries match both migrated (`v2:<hex>`) and legacy (`v1:<hex>` / `<hex>`) rows.
-   - **Pre-DEBT-036 unframed tokens**: Unframed tokens are not query-compatible with length-prefixed (`lp1`) HMAC tokens; re-index them from the AES-GCM ciphertext via `reencryptDataset` (or lazily via `reencryptBatch` on read/login).
-2. **Background or Lazy Re-Index via `reencryptDataset` (No AES Churn Required)**:
-   `reencryptDataset` / `reencryptBatch` automatically detects stale `_version`, missing `versionTag:` prefixes, or drifted `_scheme` values even when `envelope.kid === targetKid` (recomputing only the blind-index columns without re-encrypting AES envelopes):
+   - **Legacy unframed tokens**: Only length-prefixed `'lp1'` framing is supported (`ERR_BIDX_UNSUPPORTED_FRAMING` is thrown for `'legacy-unframed'` or any non-`'lp1'` framing in `computeBlindIndexSchemeId` / `computeBlindIndex`, and `ERR_BIDX_SCHEME_MISMATCH` in `rewriteEncryptedFilters`). Legacy unframed tokens must be re-indexed from the AES-GCM ciphertext via `reencryptDataset` (or lazily via `reencryptBatch` on read/login).
+2. **Mandatory Token Versioning & Format-Change Protection During Re-Indexing**:
+   - **Required `tokenVersion` (`ERR_REINDEX_TOKEN_VERSION_REQUIRED`)**: Whenever blind-index (`blindIndex.fields`) or trigram (`trigramFields` / `blindIndex.trigramFields`) re-indexing is configured on `reencryptBatch` or `reencryptDataset`, an explicit non-empty `tokenVersion` (or `blindIndex.version`) MUST be supplied (cannot be omitted, empty, `'unversioned'`, non-finite, or contain `':'`).
+   - **Version Conflict Guard (`ERR_REINDEX_VERSION_CONFLICT`)**: Conflicting `tokenVersion` vs `blindIndex.version`, invalid `versionTag` strings, or listing the target `tokenVersion` inside `staleTokenVersions` are rejected fail-fast.
+   - **Format-Change Version Bump Guard (`ERR_REINDEX_VERSION_BUMP_REQUIRED`)**: If a row has a persisted `*_scheme` column that differs from the target scheme (e.g., normalization, scope, or `legacy-unframed` -> `lp1` drift) while its `*_version` matches the target `tokenVersion`, re-indexing throws `ERR_REINDEX_VERSION_BUMP_REQUIRED` rather than silently invalidating older tokens. Bump `tokenVersion` (with `previousVersions` on queries during rollout), or pass `allowSameVersionReindex: true` only for intentional in-place repairs.
+3. **Background or Lazy Re-Index via `reencryptDataset` (No AES Churn Required)**:
+   `reencryptDataset` / `reencryptBatch` automatically detects stale `_version`, missing `versionTag:` prefixes, or drifted `_scheme` values (including persisted `'legacy-unframed|...'` schemes) even when `envelope.kid === targetKid` (recomputing only the blind-index columns without re-encrypting AES envelopes):
 
 ```ts
 import { reencryptDataset } from '@katlux/providers'
@@ -287,7 +291,7 @@ For **lazy on-read migration**, pass `[row]` to `reencryptBatch([row], { ...same
 
 ---
 
-## 6. Deterministic Shadow-Bucket Range Index Recipes & Security Disclaimer (`TASK-031` / `DEBT-042` / `BUG-093`)
+## 6. Deterministic Shadow-Bucket Range Index Recipes & Security Disclaimer
 
 > [!CAUTION]
 > **Security Disclaimer & Sensitive Field Policy (`ERR_RANGE_BUCKET_SENSITIVE_FIELD`)**:
