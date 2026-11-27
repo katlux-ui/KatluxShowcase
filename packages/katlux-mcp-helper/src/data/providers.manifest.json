@@ -201,7 +201,7 @@
       {
         "name": "batchSize",
         "type": "number | false",
-        "description": "When number, renders Batch 1 immediately and streams remaining batches sequentially in the background"
+        "description": "When number, renders Batch 1 immediately and streams remaining batches sequentially in the background, replacing allData with a new array reference on each chunk so shallowRef consumers (e.g. charts) re-render reactively"
       },
       {
         "name": "batchLoad",

@@ -32,7 +32,12 @@ const LARGE_DATA = generateTimeseries(1000)   // 1000 hours
 export default defineEventHandler(async (event) => {
 	const query = getQuery(event)
 	const size = query.size === 'large' ? 'large' : 'small'
-	const cacheKey = `/api/charts/timeseries?size=${size}`
+	const pageNumber = query.pageNumber ? parseInt(query.pageNumber as string) : undefined
+	const pageSize = query.pageSize ? parseInt(query.pageSize as string) : undefined
+	const delayMs = query.delay ? Math.min(500, Math.max(0, parseInt(query.delay as string) || 0)) : 0
+	const cacheKey = pageNumber !== undefined && pageSize !== undefined
+		? `/api/charts/timeseries?size=${size}&pageNumber=${pageNumber}&pageSize=${pageSize}`
+		: `/api/charts/timeseries?size=${size}`
 	let resultData: IDataResult | null = null
 
 	try {
@@ -44,8 +49,6 @@ export default defineEventHandler(async (event) => {
 
 	if (!resultData) {
 		const allData = size === 'large' ? LARGE_DATA : SMALL_DATA
-		const pageNumber = query.pageNumber ? parseInt(query.pageNumber as string) : undefined
-		const pageSize = query.pageSize ? parseInt(query.pageSize as string) : undefined
 
 		if (pageNumber !== undefined && pageSize !== undefined) {
 			const start = (pageNumber - 1) * pageSize
@@ -59,6 +62,11 @@ export default defineEventHandler(async (event) => {
 		} catch (e) {
 			console.warn('[API/charts] timeseries.get - Cache set error:', e)
 		}
+	}
+
+	if (delayMs > 0) {
+		await new Promise(resolve => setTimeout(resolve, delayMs))
+		return resultData
 	}
 
 	const etag = generateETag(resultData)

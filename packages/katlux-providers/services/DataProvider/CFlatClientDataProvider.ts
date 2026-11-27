@@ -193,11 +193,12 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 
 			const nextChunk = data.slice(i, i + batchSize)
 			const processedRes = await prepareIncomingEncryptedRows(this._getEncryptionHost(), nextChunk, { populateCache: true })
-			for (let j = 0; j < processedRes.rows.length; j++) {
-				this.allData.push(processedRes.rows[j])
+			if (processedRes.rows.length > 0) {
+				this._assignAllData(this.allData.concat(processedRes.rows), true)
+			} else {
+				this._filterDirty = true
+				this._sortDirty = true
 			}
-			this._filterDirty = true
-			this._sortDirty = true
 			if (!(this.pageSize > 0 && (this.pageData?.length ?? 0) >= this.pageSize)) {
 				await this.loadPageData()
 			}
@@ -659,7 +660,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 
 		const chunk = this._rawSourceData.slice(start, end)
 		const processed = await prepareIncomingEncryptedRows(this._getEncryptionHost(), chunk, { populateCache: true })
-		const currentAllData = this.allData
+		const currentAllData = this.allData.slice()
 		if (start > currentAllData.length) this._isSparse = true
 		if (currentAllData.length < start + processed.rows.length) {
 			currentAllData.length = start + processed.rows.length
@@ -669,8 +670,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		}
 
 		this.loadedBatches.add(batchNumber)
-		this._filterDirty = true
-		this._sortDirty = true
+		this._assignAllData(currentAllData, true)
 		await this.loadPageData()
 
 		const loadedCount = this._countDefinedRows()

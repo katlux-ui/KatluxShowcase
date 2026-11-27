@@ -71,7 +71,7 @@ await provider.setData(items)`
 		constructorOptions: [
 			{ name: 'apiUrl', type: 'string', description: 'Remote REST endpoint URL' },
 			{ name: 'pageSize', type: 'number', description: 'Visible items per page (default: 10). Set <= 0 for unpaged mode.' },
-			{ name: 'batchSize', type: 'number | false', description: 'When number, renders Batch 1 immediately and streams remaining batches sequentially in the background' },
+			{ name: 'batchSize', type: 'number | false', description: 'When number, renders Batch 1 immediately and streams remaining batches sequentially in the background, replacing allData with a new array reference on each chunk so shallowRef consumers (e.g. charts) re-render reactively' },
 			{ name: 'batchLoad', type: "'initially' | 'onDemand'", description: "Batch loading strategy ('initially' streams immediately, 'onDemand' defers until accessed)" },
 			{ name: 'onDemandFilterPolicy', type: "'ingestAll' | 'warnOnly'", description: "Filter & sort invalidation policy for on-demand batches (default: 'ingestAll')" },
 			{ name: 'onBatchLoaded', type: '(event: IBatchLoadedEvent) => void', description: 'Callback triggered whenever a sequential background batch arrives' },

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
+import { watch, nextTick } from 'vue'
 import { extractProviderItems, useChartData } from './useChartData'
-import { CFlatServerDataProvider, CTreeServerDataProvider } from '@katlux/providers'
+import { CFlatServerDataProvider, CTreeServerDataProvider, CAPIFlatClientDataProvider, CFlatClientDataProvider } from '@katlux/providers'
 
 describe('useChartData', () => {
 	it('extracts all items from filteredData/allData without truncating to pageData (pageSize 10)', () => {
@@ -362,6 +363,112 @@ describe('useChartData', () => {
 			expect(loading.value).toBe(false)
 			expect(items.value).toEqual(allRows)
 			expect(provider.pageData).toEqual(page1Rows)
+		})
+	})
+
+	describe('streaming chunk reactivity with shallowRef', () => {
+		it('updates items and triggers watchers across CAPIFlatClientDataProvider streaming chunks (5 -> 20 rows)', async () => {
+			const totalRows = 20
+			const batchSize = 5
+			const allRows = Array.from({ length: totalRows }, (_, i) => ({
+				id: i + 1,
+				date: i + 1,
+				series: 'Stream',
+				value: (i + 1) * 10
+			}))
+
+			const provider = new CAPIFlatClientDataProvider<{ id: number; date: number; series: string; value: number }>({
+				apiUrl: '/api/stream-metrics',
+				batchSize,
+				pageSize: -1
+			})
+
+			vi.spyOn(provider.requestProvider, 'registerRequest').mockImplementation(async (_url, options) => {
+				const pageNumber = Number(options?.query?.pageNumber) || 1
+				const size = Number(options?.query?.pageSize) || batchSize
+				const start = (pageNumber - 1) * size
+				const rows = allRows.slice(start, start + size)
+				const res = { rowCount: totalRows, rows }
+				;(provider.requestProvider as any).invokeDataReceivedCallback(res)
+				return res
+			})
+
+			const { items } = useChartData(provider)
+			const observedLengths: number[] = []
+			watch(items, (next) => {
+				observedLengths.push(next.length)
+			}, { flush: 'sync' })
+
+			await provider.refreshData()
+
+			expect(items.value.length).toBe(20)
+			expect(observedLengths).toEqual([5, 10, 15, 20])
+		})
+
+		it('updates items reactively across CFlatClientDataProvider batched ingestion', async () => {
+			const totalRows = 20
+			const allRows = Array.from({ length: totalRows }, (_, i) => ({
+				id: i + 1,
+				date: i + 1,
+				value: i * 5
+			}))
+
+			const provider = new CFlatClientDataProvider<{ id: number; date: number; value: number }>({
+				batchSize: 5,
+				pageSize: -1
+			})
+
+			const { items } = useChartData(provider)
+			const observedLengths: number[] = []
+			watch(items, (next) => {
+				observedLengths.push(next.length)
+			}, { flush: 'sync' })
+
+			await provider.setData(allRows)
+
+			expect(items.value.length).toBe(20)
+			expect(observedLengths).toEqual([5, 10, 15, 20])
+		})
+
+		it('triggers shallowRef updates even when a provider mutates its backing array in-place and notifies', async () => {
+			const backingArray: Array<{ id: number; value: number }> = Array.from({ length: 5 }, (_, i) => ({
+				id: i + 1,
+				value: i + 1
+			}))
+			let listener: (() => void) | null = null
+
+			const mockStreamingProvider: any = {
+				allData: backingArray,
+				loading: false,
+				initialLoad: false,
+				subscribe: (cb: () => void) => {
+					listener = cb
+					return () => { listener = null }
+				}
+			}
+
+			const { items } = useChartData(mockStreamingProvider)
+			const observedLengths: number[] = [items.value.length]
+			watch(items, (next) => {
+				observedLengths.push(next.length)
+			}, { flush: 'sync' })
+
+			// Simulate streaming chunks mutating the exact same array reference in-place
+			for (let chunkStart = 5; chunkStart < 20; chunkStart += 5) {
+				for (let i = chunkStart; i < chunkStart + 5; i++) {
+					backingArray.push({ id: i + 1, value: i + 1 })
+				}
+				listener?.()
+			}
+
+			expect(items.value.length).toBe(20)
+			expect(observedLengths).toEqual([5, 10, 15, 20])
+
+			// Non-data notification (e.g. loading flag toggle) should not spuriously re-trigger items watcher
+			mockStreamingProvider.loading = true
+			listener?.()
+			await nextTick()
+			expect(observedLengths).toEqual([5, 10, 15, 20])
 		})
 	})
 })

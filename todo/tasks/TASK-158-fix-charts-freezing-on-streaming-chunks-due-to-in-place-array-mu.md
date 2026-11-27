@@ -1,11 +1,12 @@
 # [TASK-158] Fix charts freezing on streaming chunks due to in-place array mutation
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `post-opensource`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:50:48.880Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-11-27
+- **Closed At**: 2026-11-27T03:31:31.035Z
 
 ---
 
@@ -24,5 +25,5 @@ Charts freeze when receiving streaming chunks: new rows are appended in-place to
 
 ## 3. Acceptance Criteria
 
-- [ ] Ensure streaming chunk appends produce a new array reference (or trigger the shallowRef / reactive update properly) so charts re-render as new chunks arrive.
-- [ ] Add a regression test verifying chart data updates reactively across multiple streaming chunks.
+- [x] Ensure streaming chunk appends produce a new array reference (or trigger the shallowRef / reactive update properly) so charts re-render as new chunks arrive.
+- [x] Add a regression test verifying chart data updates reactively across multiple streaming chunks.

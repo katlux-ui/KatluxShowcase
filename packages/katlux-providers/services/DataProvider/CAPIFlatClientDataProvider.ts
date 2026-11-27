@@ -185,12 +185,17 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				const processed = await this._processIncomingRows(safeRows, isStale)
 				if (!processed || isStale()) return
 				if (this._isAccumulating) {
+					const appended: TRow[] = []
 					for (const row of processed) {
 						const id = this._extractRowId(row)
 						if (id !== undefined && this._knownIds.has(id)) continue
 						if (id !== undefined) this._knownIds.add(id)
-						this.allData.push(row)
+						appended.push(row)
 						this._loadedRowCount++
+					}
+					if (appended.length > 0) {
+						// Replace array identity so shallowRef consumers (e.g. charts) react to streaming chunks
+						super._assignAllData(this.allData.concat(appended), true)
 					}
 				} else if (this.batchLoad === 'onDemand' && this.loadedBatches.size > 0) {
 					this._placeBatchRowsAt(processed, 0)
@@ -224,11 +229,12 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 	/** Places batch rows into `allData` at `targetIndex`, preserving sparse holes and updating row trackers. */
 	protected _placeBatchRowsAt(processed: TRow[], targetIndex: number): void {
 		if (processed.length === 0) return
-		if (targetIndex > this.allData.length) this._isSparse = true
-		if (this.allData.length < targetIndex + processed.length) this.allData.length = targetIndex + processed.length
+		const nextAllData = this.allData.slice()
+		if (targetIndex > nextAllData.length) this._isSparse = true
+		if (nextAllData.length < targetIndex + processed.length) nextAllData.length = targetIndex + processed.length
 		for (let i = 0; i < processed.length; i++) {
 			const slot = targetIndex + i
-			const prevRow = this.allData[slot]
+			const prevRow = nextAllData[slot]
 			const nextRow = processed[i]
 			const nextId = nextRow !== undefined ? this._extractRowId(nextRow) : undefined
 			if (nextId !== undefined && this._optimisticallyDeletedIds.has(nextId)) {
@@ -241,7 +247,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				const prevId = this._extractRowId(prevRow)
 				if (prevId !== undefined && this._optimisticallyCreatedIds.has(prevId) && prevId !== nextId) {
 					// Preserve optimistically created item by moving it to the end instead of overwriting it
-					this.allData.push(prevRow)
+					nextAllData.push(prevRow)
 				} else {
 					if (prevRow !== nextRow) {
 						this._decryptedRefCache.delete(prevRow as object)
@@ -251,14 +257,13 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					this._loadedRowCount = Math.max(0, this._loadedRowCount - 1)
 				}
 			}
-			this.allData[slot] = nextRow
+			nextAllData[slot] = nextRow
 			if (nextRow !== undefined) {
 				this._loadedRowCount++
 				if (nextId !== undefined) this._knownIds.add(nextId)
 			}
 		}
-		this._filterDirty = true
-		this._sortDirty = true
+		super._assignAllData(nextAllData, true)
 	}
 
 	private get _effectiveLoadedCount(): number {
@@ -844,12 +849,14 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			const appendIndex = Math.max(prevExpected, this.allData.length)
 			if (appendIndex > this.allData.length) this._isSparse = true
 			if (newId !== undefined) this._optimisticallyCreatedIds.add(newId)
-			this.allData[appendIndex] = newItem
+			const nextAllData = this.allData.slice()
+			nextAllData[appendIndex] = newItem
+			super._assignAllData(nextAllData, true)
 			this._loadedRowCount++
 			this._expectedRowCount = prevExpected + 1
 			this.rowCount = this._expectedRowCount
 		} else {
-			this.allData.push(newItem)
+			super._assignAllData([...this.allData, newItem], true)
 			this._loadedRowCount++
 			if (this._expectedRowCount !== undefined) {
 				this._expectedRowCount++
@@ -859,8 +866,6 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			}
 		}
 
-		this._filterDirty = true
-		this._sortDirty = true
 		await this.loadPageData()
 		await this._clearMutationCaches()
 	}
@@ -878,9 +883,9 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			const updatedPlain = (result && typeof result === 'object' && 'item' in result)
 				? (result as { item: TRow }).item
 				: (result && typeof result === 'object' && this._extractRowId(result) !== undefined ? result : item)
-			this.allData[index] = await prepareUpdatedMutationRow(this._getEncryptionHost(), this.allData[index], targetId, updatedPlain)
-			this._filterDirty = true
-			this._sortDirty = true
+			const nextAllData = this.allData.slice()
+			nextAllData[index] = await prepareUpdatedMutationRow(this._getEncryptionHost(), nextAllData[index], targetId, updatedPlain)
+			super._assignAllData(nextAllData, true)
 			await this.loadPageData()
 		} else if (targetId !== undefined) {
 			this.invalidateDecryptedRow(targetId)

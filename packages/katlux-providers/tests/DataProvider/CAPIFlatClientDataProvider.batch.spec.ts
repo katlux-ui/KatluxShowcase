@@ -207,4 +207,42 @@ describe('CAPIFlatClientDataProvider Batch Ingestion Suite (TASK-054)', () => {
 		expect(provider.rowCount).toBe(200)
 		expect(provider.isBatchLoading).toBe(false)
 	})
+
+	it('produces a new allData array reference on each streaming chunk append and deduplicates duplicate row IDs', async () => {
+		const arrayRefsDuringStream: any[] = []
+		let provider!: CAPIFlatClientDataProvider<{ id: number; value: number }>
+		provider = new CAPIFlatClientDataProvider<{ id: number; value: number }>({
+			apiUrl: API_URL,
+			batchSize: 5,
+			pageSize: -1,
+			onBatchLoaded: () => {
+				arrayRefsDuringStream.push(provider.allData)
+			}
+		})
+
+		const chunks = [
+			Array.from({ length: 5 }, (_, i) => ({ id: i + 1, value: (i + 1) * 10 })),
+			// Include a duplicate id (5) alongside 5 new rows to verify deduplication during accumulation
+			[{ id: 5, value: 999 }, ...Array.from({ length: 5 }, (_, i) => ({ id: i + 6, value: (i + 6) * 10 }))],
+			Array.from({ length: 5 }, (_, i) => ({ id: i + 11, value: (i + 11) * 10 })),
+			Array.from({ length: 5 }, (_, i) => ({ id: i + 16, value: (i + 16) * 10 }))
+		]
+
+		vi.spyOn(provider.requestProvider, 'registerRequest').mockImplementation(async (_url, options) => {
+			const pageNumber = Number(options?.query?.pageNumber) || 1
+			const rows = chunks[pageNumber - 1] ?? []
+			const res: IDataResult = { rowCount: 20, rows }
+			;(provider.requestProvider as any).invokeDataReceivedCallback(res)
+			return res
+		})
+
+		await provider.refreshData()
+
+		expect(provider.allData.length).toBe(20)
+		expect(provider.allData.find(r => r.id === 5)?.value).toBe(50)
+		// Every chunk append must produce a distinct array identity rather than mutating in place
+		const uniqueRefs = new Set(arrayRefsDuringStream)
+		expect(uniqueRefs.size).toBe(4)
+		expect(arrayRefsDuringStream.map(arr => arr.length)).toEqual([5, 10, 15, 20])
+	})
 })

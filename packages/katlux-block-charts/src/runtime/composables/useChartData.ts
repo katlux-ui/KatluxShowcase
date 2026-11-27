@@ -37,27 +37,33 @@ export function extractProviderItems<T = any>(
 			(typeof instance.hasFilter === 'function' && instance.hasFilter())
 		)
 	)
-
-	// 1. Check sorted & mapped data (_rowMap or sortedData from client data providers)
-	const rowMap = isRef((instance as any)._rowMap) ? (instance as any)._rowMap.value : (instance as any)._rowMap
-	if (Array.isArray(rowMap)) {
-		if (hasActiveFilter) {
-			return rowMap as T[]
-		}
-		if (rowMap.length > 0) {
-			return rowMap as T[]
-		}
-	}
-
-	// 2. Check filteredData (unpaginated filtered dataset if _rowMap is absent)
+	const hasActiveSort = Boolean(Array.isArray(instance.sortList) && instance.sortList.length > 0)
+	const hasDirtyDerivedView = Boolean((instance as any)._filterDirty || (instance as any)._sortDirty)
 	const filtered = isRef(instance.filteredData) ? instance.filteredData.value : instance.filteredData
-	if (Array.isArray(filtered)) {
-		if (hasActiveFilter) {
-			// An active filter matched 0 rows -> return empty array rather than unfiltered allData
-			return filtered as T[]
+
+	// When streaming chunks append to allData before the debounced loadPageData() flushes,
+	// _rowMap and filteredData still hold the prior chunk if no filter/sort is active.
+	if (!(hasDirtyDerivedView && !hasActiveFilter && !hasActiveSort)) {
+		// 1. Check sorted & mapped data (_rowMap or sortedData from client data providers)
+		const rowMap = isRef((instance as any)._rowMap) ? (instance as any)._rowMap.value : (instance as any)._rowMap
+		if (Array.isArray(rowMap)) {
+			if (hasActiveFilter) {
+				return rowMap as T[]
+			}
+			if (rowMap.length > 0) {
+				return rowMap as T[]
+			}
 		}
-		if (filtered.length > 0) {
-			return filtered as T[]
+
+		// 2. Check filteredData (unpaginated filtered dataset if _rowMap is absent)
+		if (Array.isArray(filtered)) {
+			if (hasActiveFilter) {
+				// An active filter matched 0 rows -> return empty array rather than unfiltered allData
+				return filtered as T[]
+			}
+			if (filtered.length > 0) {
+				return filtered as T[]
+			}
 		}
 	}
 
@@ -122,6 +128,8 @@ export function useChartData<T = any>(
 
 	let unsubscribe: (() => void) | null = null
 	let lastQuerySignature = ''
+	let lastSourceRef: T[] | null = null
+	let lastSourceLength = -1
 	let fetchSeq = 0
 	let activeAbortController: AbortController | null = null
 	let fetchAllPending = false
@@ -144,7 +152,13 @@ export function useChartData<T = any>(
 	const updateItems = () => {
 		const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
 		if (provider) {
-			items.value = extractProviderItems<T>(provider)
+			const nextItems = extractProviderItems<T>(provider)
+			if (nextItems !== lastSourceRef || nextItems.length !== lastSourceLength) {
+				lastSourceRef = nextItems
+				lastSourceLength = nextItems.length
+				// Snapshot into a new array reference so shallowRef always triggers when rows append
+				items.value = nextItems.slice()
+			}
 			const rawLoading = provider.loading !== undefined
 				? (isRef(provider.loading) ? provider.loading.value : ((provider as any).loading?.value ?? provider.loading))
 				: false
@@ -158,6 +172,8 @@ export function useChartData<T = any>(
 				: null
 			error.value = fetchAllError ?? (rawError ? formatError(rawError) : null)
 		} else {
+			lastSourceRef = null
+			lastSourceLength = -1
 			items.value = []
 			loading.value = false
 			error.value = null

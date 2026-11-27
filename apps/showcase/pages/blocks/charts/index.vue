@@ -5,7 +5,7 @@
 
 	.provider-notice
 		strong 💡 DataProvider Integration Architecture:
-		span  Charts automatically fetch the full unpaginated dataset from server DataProviders (e.g. <code>CFlatServerDataProvider</code>, <code>CAPIFlatServerDataProvider</code>, <code>CTreeServerDataProvider</code>, <code>CAPITreeServerDataProvider</code>) via <code>provider.fetchAll()</code> without modifying active table pagination. <code>useChartData</code> coordinates with provider filter/sort debouncing, cancels stale in-flight requests, and exposes <code>loading</code> and <code>error</code> states. For large datasets, developers can also use chunked data providers or pre-grouped series; progressive zoom-in detail loading and dynamic grouping are planned for a future release.
+		span  Charts automatically fetch the full unpaginated dataset from server DataProviders (e.g. <code>CFlatServerDataProvider</code>, <code>CAPIFlatServerDataProvider</code>, <code>CTreeServerDataProvider</code>, <code>CAPITreeServerDataProvider</code>) via <code>provider.fetchAll()</code> without modifying active table pagination. <code>useChartData</code> coordinates with provider filter/sort debouncing, cancels stale in-flight requests, and exposes <code>loading</code> and <code>error</code> states. For large datasets, developers can also use streaming/chunked data providers (<code>batchSize</code>) with reactive per-chunk rendering (see <nuxt-link to="/blocks/charts/line">Line Chart</nuxt-link>) or pre-grouped series; progressive zoom-in detail loading and dynamic grouping are planned for a future release.
 
 	.chart-grid
 		nuxt-link.chart-card(to="/blocks/charts/line")

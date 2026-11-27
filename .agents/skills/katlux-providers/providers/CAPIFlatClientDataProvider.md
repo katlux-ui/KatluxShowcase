@@ -6,7 +6,7 @@ Specialized versions that fetch a dataset **once** from an API and then manage i
   - When `batchSize: number` (e.g. `50`), fetches data using standard server-side pagination query parameters (`pageNumber: 1, 2, ...`, `pageSize: batchSize`), expecting standard `IDataResult<TRow>` (`{ rowCount: number, rows: TRow[] }`).
   - **Fast UI Readiness**: Batch 1 is displayed immediately (`loading` turns `false`), allowing immediate user interaction.
   - **Batch Loading Strategies (`batchLoad`)**:
-    - `'initially'` (default): Sequentially streams remaining batches in the background while `isBatchLoading` is `true`. Each batch accumulates into `allData`, updates `batchProgress`, and triggers `onBatchLoaded(event)`.
+    - `'initially'` (default): Sequentially streams remaining batches in the background while `isBatchLoading` is `true`. Each batch appends into a fresh `allData` array reference (ensuring `shallowRef` consumers like charts re-render per chunk), updates `batchProgress`, and triggers `onBatchLoaded(event)`.
     - `'onDemand'`: Loads only Batch 1 on initial fetch, setting `rowCount` from `result.rowCount` and registering batch 1 in `loadedBatches`. Defers subsequent batch requests until user interaction requires records outside loaded memory (pagination navigation, virtual scroll viewport shifts, or explicit calls to `loadBatch` / `ensureRangeLoaded`).
   - **On-Demand Buffer Management**:
     - `loadedBatches: Set<number>`: Registry tracking all currently ingested batch indices.
