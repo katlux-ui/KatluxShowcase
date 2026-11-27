@@ -140,17 +140,22 @@ export function useVirtualDataset<T = any>(
 		return resolveVirtualItemsArray(dpBridge.rawProvider, pageRows.value, Boolean(toValue(options.virtualScroll)))
 	})
 
+	const deliveredRowsCache = shallowRef<Map<any, T>>(new Map())
+	const deliveredIndexCache = shallowRef<Map<number, T>>(new Map())
+
+	const virtualTotalCount = computed<number>(() => {
+		const _ver = dpBridge.stateVersion.value
+		return resolveVirtualTotalCount(
+			dpBridge.rawProvider,
+			dpBridge.rowCount.value,
+			datasetItems.value,
+			pageRows.value.length,
+			Boolean(toValue(options.virtualScroll))
+		)
+	})
+
 	const virtualScrollReturn: IUseVirtualScrollReturn<T> = useVirtualScroll<T>({
-		totalCount: computed(() => {
-			const _ver = dpBridge.stateVersion.value
-			return resolveVirtualTotalCount(
-				dpBridge.rawProvider,
-				dpBridge.rowCount.value,
-				datasetItems.value,
-				pageRows.value.length,
-				Boolean(toValue(options.virtualScroll))
-			)
-		}),
+		totalCount: virtualTotalCount,
 		items: datasetItems,
 		getItem: (index: number) => deliveredIndexCache.value.get(index) as T,
 		itemHeight: computed(() => resolveItemHeightOption() ?? 40),
@@ -173,8 +178,6 @@ export function useVirtualDataset<T = any>(
 		totalHeight, scrollTop, viewportHeight, containerRef, onScroll, scrollToIndex, containerCssVars
 	} = virtualScrollReturn
 
-	const deliveredRowsCache = shallowRef<Map<any, T>>(new Map())
-	const deliveredIndexCache = shallowRef<Map<number, T>>(new Map())
 	const deliveredRowVersions = new Map<any, number>()
 	const requestedPages = new Set<number>()
 	let isFetchingPage = false
@@ -554,14 +557,19 @@ export function useVirtualDataset<T = any>(
 		let top = 0
 		for (let i = 0; i < index; i++) {
 			const item = (deliveredIndexCache.value.get(i) ?? datasetItems.value[i]) as T
-			top += fn(item, i)
+			const rawH = fn(item, i)
+			top += typeof rawH === 'number' && Number.isFinite(rawH) && rawH > 0 ? rawH : 40
 		}
 		const targetItem = (deliveredIndexCache.value.get(index) ?? datasetItems.value[index]) as T
-		return { top, height: fn(targetItem, index) }
+		const rawTargetH = fn(targetItem, index)
+		return {
+			top,
+			height: typeof rawTargetH === 'number' && Number.isFinite(rawTargetH) && rawTargetH > 0 ? rawTargetH : 40
+		}
 	}
 
 	const ensureVisible = (index: number) => {
-		const total = datasetItems.value.length
+		const total = virtualTotalCount.value
 		if (total === 0) return
 		const itemHeightOpt = resolveItemHeightOption()
 		const vpH = resolveDomViewportHeight(containerRef.value, viewportHeight.value, toValue(options.viewportHeight) ?? toValue(options.containerHeight))
@@ -588,7 +596,7 @@ export function useVirtualDataset<T = any>(
 
 	const handleKeyDown = (e: KeyboardEvent) => {
 		if (!toValue(options.virtualScroll)) return
-		const total = datasetItems.value.length
+		const total = virtualTotalCount.value
 		if (total === 0) return
 		const itemHeightOpt = resolveItemHeightOption()
 		const vpH = resolveDomViewportHeight(containerRef.value, viewportHeight.value, toValue(options.viewportHeight) ?? toValue(options.containerHeight))
@@ -600,7 +608,8 @@ export function useVirtualDataset<T = any>(
 			let foundFirst = false
 			for (let i = 0; i < total; i++) {
 				const item = (deliveredIndexCache.value.get(i) ?? datasetItems.value[i]) as T
-				const h = itemHeightOpt(item, i)
+				const rawH = itemHeightOpt(item, i)
+				const h = typeof rawH === 'number' && Number.isFinite(rawH) && rawH > 0 ? rawH : 40
 				if (!foundFirst && acc + h > scrollTop.value) {
 					firstInView = i
 					foundFirst = true
@@ -615,8 +624,8 @@ export function useVirtualDataset<T = any>(
 			pageStep = Math.max(1, lastInView - firstInView)
 		} else {
 			const itemH = resolveDomItemHeight(containerRef.value, itemHeightOpt)
-			firstInView = Math.floor(scrollTop.value / itemH)
-			lastInView = Math.min(total - 1, Math.floor((scrollTop.value + vpH) / itemH) - 1)
+			firstInView = Math.max(0, Math.min(total - 1, Math.floor(scrollTop.value / itemH)))
+			lastInView = Math.max(firstInView, Math.min(total - 1, Math.floor((scrollTop.value + vpH) / itemH) - 1))
 			pageStep = Math.max(1, Math.floor(vpH / itemH))
 		}
 		const next = computeNextKeyboardFocusIndex({

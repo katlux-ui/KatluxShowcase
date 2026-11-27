@@ -330,6 +330,146 @@ describe('useVirtualDataset', () => {
   		expect(focusedIndex.value).toBe(0)
   	})
 
+  	it('navigates past the first loaded window on CFlatServerDataProvider using rowCount and loads subsequent windows', async () => {
+  		const requestedPages: number[] = []
+  		const dp = new CFlatServerDataProvider({ idKey: 'id', pageSize: 10 })
+  		await dp.setPageDataHandler(async (page, size) => {
+  			requestedPages.push(page)
+  			const start = (page - 1) * size
+  			return {
+  				rowCount: 40,
+  				rows: Array.from({ length: size }, (_, i) => ({
+  					id: start + i + 1,
+  					name: `Srv #${start + i + 1}`
+  				}))
+  			}
+  		})
+
+  		const {
+  			focusedIndex,
+  			handleKeyDown,
+  			deliveredRowsCache,
+  			displayRows,
+  			rowCount
+  		} = useVirtualDataset({
+  			dataProvider: dp,
+  			virtualScroll: true,
+  			itemHeight: 40,
+  			viewportHeight: 200, // 5 visible items -> only page 1 loaded initially
+  			buffer: 0,
+  			pageSize: 10
+  		})
+
+  		await nextTick()
+  		await new Promise(resolve => setTimeout(resolve, 30))
+  		await nextTick()
+
+  		expect(rowCount.value).toBe(40)
+  		expect(deliveredRowsCache.value.size).toBe(10)
+  		expect(requestedPages).toEqual([1])
+
+  		const preventDefault = vi.fn()
+  		// Move through first window (indices 0..9) and past it to index 10
+  		for (let i = 0; i < 11; i++) {
+  			handleKeyDown({ key: 'ArrowDown', preventDefault } as any)
+  		}
+  		expect(focusedIndex.value).toBe(10)
+
+  		await nextTick()
+  		await new Promise(resolve => setTimeout(resolve, 40))
+  		await nextTick()
+
+  		expect(requestedPages).toContain(2)
+  		expect(deliveredRowsCache.value.get(11)?.name).toBe('Srv #11')
+  		expect(displayRows.value.some((r: any) => r.id === 11)).toBe(true)
+
+  		// PageDown (pageStep = 5) twice moves past index 20 into window 3
+  		handleKeyDown({ key: 'PageDown', preventDefault } as any)
+  		handleKeyDown({ key: 'PageDown', preventDefault } as any)
+  		expect(focusedIndex.value).toBe(20)
+
+  		await nextTick()
+  		await new Promise(resolve => setTimeout(resolve, 40))
+  		await nextTick()
+
+  		expect(requestedPages).toContain(3)
+  		expect(deliveredRowsCache.value.get(21)?.name).toBe('Srv #21')
+
+  		// End jumps to the final row (index 39) and loads window 4
+  		handleKeyDown({ key: 'End', preventDefault } as any)
+  		expect(focusedIndex.value).toBe(39)
+
+  		await nextTick()
+  		await new Promise(resolve => setTimeout(resolve, 40))
+  		await nextTick()
+
+  		expect(requestedPages).toContain(4)
+  		expect(deliveredRowsCache.value.get(40)?.name).toBe('Srv #40')
+
+  		// Home returns to index 0
+  		handleKeyDown({ key: 'Home', preventDefault } as any)
+  		expect(focusedIndex.value).toBe(0)
+  	})
+
+  	it('ignores keyboard navigation when server provider has zero rowCount and handles dynamic itemHeight + custom window providers', async () => {
+  		const emptyDp = new CFlatServerDataProvider({ idKey: 'id', pageSize: 10 })
+  		await emptyDp.setPageDataHandler(async () => ({ rowCount: 0, rows: [] }))
+
+  		const emptyVd = useVirtualDataset({
+  			dataProvider: emptyDp,
+  			virtualScroll: true,
+  			itemHeight: 40,
+  			viewportHeight: 200
+  		})
+  		await nextTick()
+  		await new Promise(resolve => setTimeout(resolve, 20))
+
+  		const emptyPrevent = vi.fn()
+  		emptyVd.handleKeyDown({ key: 'ArrowDown', preventDefault: emptyPrevent } as any)
+  		emptyVd.handleKeyDown({ key: 'End', preventDefault: emptyPrevent } as any)
+  		expect(emptyVd.focusedIndex.value).toBe(-1)
+  		expect(emptyPrevent).not.toHaveBeenCalled()
+
+  		// Custom server-like provider without allData (only pageData + rowCount + resolveRangeRows) and dynamic itemHeight
+  		const resolvedRanges: Array<[number, number]> = []
+  		const customDp: any = {
+  			idKey: 'id',
+  			pageSize: 10,
+  			rowCount: 30,
+  			pageData: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, tall: i % 2 === 0 })),
+  			resolveRangeRows: async (start: number, end: number) => {
+  				resolvedRanges.push([start, end])
+  				return Array.from({ length: end - start }, (_, i) => ({
+  					id: start + i + 1,
+  					tall: (start + i) % 2 === 0
+  				}))
+  			}
+  		}
+
+  		const customVd = useVirtualDataset({
+  			dataProvider: customDp,
+  			virtualScroll: true,
+  			itemHeight: (row: any) => (row?.tall ? 80 : 40),
+  			viewportHeight: 400,
+  			buffer: 0,
+  			pageSize: 10
+  		})
+  		await nextTick()
+
+  		const preventDefault = vi.fn()
+  		for (let i = 0; i < 11; i++) {
+  			customVd.handleKeyDown({ key: 'ArrowDown', preventDefault } as any)
+  		}
+  		expect(customVd.focusedIndex.value).toBe(10)
+
+  		await nextTick()
+  		await new Promise(resolve => setTimeout(resolve, 40))
+  		await nextTick()
+
+  		expect(resolvedRanges.some(([s, e]) => s === 10 && e === 20)).toBe(true)
+  		expect(customVd.deliveredRowsCache.value.get(11)?.id).toBe(11)
+  	})
+
   	it('reacts dynamically to provider custom event emissions', async () => {
   		const items = [{ id: 1, val: 'initial' }]
   		const dp = new CFlatClientDataProvider({ pageSize: 10 })
