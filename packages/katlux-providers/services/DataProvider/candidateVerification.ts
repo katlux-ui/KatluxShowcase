@@ -9,6 +9,64 @@ const DEFAULT_MIN_SEARCH_LENGTH = 3
 /** Safety bound on sequential server candidate refill pages per fill call. */
 export const MAX_CANDIDATE_REFILL_PAGES = 100
 
+function canonicalizeOperator(op: unknown): unknown {
+	if (typeof op !== 'string') return op
+	switch (op.toLowerCase().trim()) {
+		case '===':
+		case 'eq':
+		case EDataFilterOperator.Equal:
+			return EDataFilterOperator.Equal
+		case '!==':
+		case 'ne':
+		case EDataFilterOperator.NotEqual:
+			return EDataFilterOperator.NotEqual
+		case 'gt':
+		case EDataFilterOperator.GreaterThan:
+			return EDataFilterOperator.GreaterThan
+		case 'gte':
+		case EDataFilterOperator.GreaterThanOrEqual:
+			return EDataFilterOperator.GreaterThanOrEqual
+		case 'lt':
+		case EDataFilterOperator.LessThan:
+			return EDataFilterOperator.LessThan
+		case 'lte':
+		case EDataFilterOperator.LessThanOrEqual:
+			return EDataFilterOperator.LessThanOrEqual
+		case 'between':
+		case EDataFilterOperator.Between:
+			return EDataFilterOperator.Between
+		case 'in':
+		case EDataFilterOperator.In:
+			return EDataFilterOperator.In
+		case 'nin':
+		case 'notin':
+		case EDataFilterOperator.NotIn:
+			return EDataFilterOperator.NotIn
+		case 'contains':
+		case EDataFilterOperator.Contains:
+			return EDataFilterOperator.Contains
+		case 'like':
+		case EDataFilterOperator.Like:
+			return EDataFilterOperator.Like
+		case 'and':
+		case EDataFilterOperator.And:
+			return EDataFilterOperator.And
+		case 'or':
+		case EDataFilterOperator.Or:
+			return EDataFilterOperator.Or
+		case 'nand':
+		case EDataFilterOperator.Nand:
+			return EDataFilterOperator.Nand
+		case 'nor':
+		case EDataFilterOperator.Nor:
+			return EDataFilterOperator.Nor
+		case SEARCH_FILTER_NOT_OPERATOR:
+			return SEARCH_FILTER_NOT_OPERATOR
+		default:
+			return op
+	}
+}
+
 function isCompoundOp(op: unknown): boolean {
 	return (
 		op === EDataFilterOperator.And ||
@@ -62,12 +120,14 @@ export function normalizeServerFilter(filter: any): IDataFilter | null {
 			const val = node.value !== undefined ? node.value : (node.val !== undefined ? node.val : node.target)
 			if (val !== undefined) {
 				return {
-					operator: node.operator ?? EDataFilterOperator.Equal,
+					operator: canonicalizeOperator(node.operator ?? EDataFilterOperator.Equal),
 					field: { [node.field]: val },
 					active: node.active !== false
 				}
 			}
 		}
+
+		const canonicalOp = node.operator !== undefined ? canonicalizeOperator(node.operator) : undefined
 
 		for (const key of ['and', 'or', 'nand', 'nor'] as const) {
 			if (Array.isArray(node[key])) {
@@ -85,10 +145,11 @@ export function normalizeServerFilter(filter: any): IDataFilter | null {
 			}
 		}
 
-		if (isCompoundOp(node.operator) && node.field) {
+		if (isCompoundOp(canonicalOp) && node.field) {
 			if (Array.isArray(node.field)) {
 				return {
 					...node,
+					operator: canonicalOp,
 					field: node.field.map(preprocess)
 				}
 			}
@@ -99,6 +160,7 @@ export function normalizeServerFilter(filter: any): IDataFilter | null {
 				}
 				return {
 					...node,
+					operator: canonicalOp,
 					field: mapped
 				}
 			}
@@ -111,7 +173,15 @@ export function normalizeServerFilter(filter: any): IDataFilter | null {
 		) {
 			return {
 				...node,
+				...(canonicalOp !== undefined ? { operator: canonicalOp } : {}),
 				field: preprocess(node.field)
+			}
+		}
+
+		if (canonicalOp !== undefined && canonicalOp !== node.operator) {
+			return {
+				...node,
+				operator: canonicalOp
 			}
 		}
 
@@ -138,13 +208,13 @@ export function shouldPostVerifyServerFilter(
 	const normOpts = extractEncryptionNormalizeOptions(encryption)
 	const minSearchLength = typeof enc.minSearchLength === 'number' ? enc.minSearchLength : DEFAULT_MIN_SEARCH_LENGTH
 	const encryptedFields = collectEncryptedFieldNames(encryption)
-	const rangeBuckets = enc.rangeBuckets || enc.shadowBuckets
+	const rangeBuckets = enc.rangeBuckets || enc.shadowBuckets || enc.rangeBucketFields
 
 	const inspectNode = (node: IDataFilter | null): boolean => {
 		if (!node || node.active === false) return false
-		const op = node.operator
+		const op = canonicalizeOperator(node.operator)
 
-		if ((op as string) === SEARCH_FILTER_NOT_OPERATOR) {
+		if (op === SEARCH_FILTER_NOT_OPERATOR) {
 			return inspectNode(normalizeServerFilter(node.field))
 		}
 
@@ -166,22 +236,26 @@ export function shouldPostVerifyServerFilter(
 
 			const bucketConfig = rangeBuckets?.[key]
 			const isRange = isRangeOperator(op)
-			if (bucketConfig && (isRange || op === EDataFilterOperator.Equal || op === EDataFilterOperator.In)) {
+			if (
+				bucketConfig &&
+				(
+					isRange ||
+					op === EDataFilterOperator.Equal ||
+					op === EDataFilterOperator.NotEqual ||
+					op === EDataFilterOperator.In ||
+					op === EDataFilterOperator.NotIn
+				)
+			) {
 				return true
 			}
 			if (isRange) {
 				return true
 			}
-			if (
-				op === EDataFilterOperator.Contains ||
-				op === EDataFilterOperator.Like ||
-				(op as any) === 'contains' ||
-				(op as any) === 'like'
-			) {
+			if (op === EDataFilterOperator.Contains || op === EDataFilterOperator.Like) {
 				return true
 			}
 			if (
-				(op === EDataFilterOperator.In || op === EDataFilterOperator.NotIn || (op as any) === 'in' || (op as any) === 'notIn') &&
+				(op === EDataFilterOperator.In || op === EDataFilterOperator.NotIn) &&
 				!(Array.isArray(filterValue) || filterValue instanceof Set)
 			) {
 				return true
