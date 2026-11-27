@@ -1003,5 +1003,64 @@ describe('useVirtualDataset', () => {
   		// Pages 2 ([10, 20]) and 3 ([20, 30]) must each be fetched exactly once
   		expect(fetchedRanges).toEqual([[10, 20], [20, 30]])
   	})
+
+  	it('surfaces window fetch errors on error ref, replaces permanent skeletons with error rows, and recovers on invalidateCache', async () => {
+  		const fetchErr = new Error('Network timeout on page 2')
+  		let shouldFail = true
+  		let fetchCount = 0
+
+  		const customDp: any = {
+  			idKey: 'id',
+  			pageSize: 10,
+  			rowCount: 100,
+  			pageData: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` })),
+  			resolveRangeRows: async (start: number, end: number) => {
+  				fetchCount++
+  				if (shouldFail) throw fetchErr
+  				return Array.from({ length: end - start }, (_, i) => ({
+  					id: start + i + 1,
+  					name: `Row ${start + i + 1}`
+  				}))
+  			}
+  		}
+
+  		const { onScroll, displayRows, error, invalidateCache } = useVirtualDataset({
+  			dataProvider: customDp,
+  			virtualScroll: true,
+  			itemHeight: 40,
+  			viewportHeight: 360,
+  			buffer: 0,
+  			pageSize: 10
+  		})
+
+  		await nextTick()
+  		expect(error.value).toBeNull()
+
+  		// Scroll to page 2 (indices 10..19) which fails
+  		onScroll({ target: { scrollTop: 10 * 40, clientHeight: 360 } } as any)
+  		await nextTick()
+  		await new Promise(resolve => setTimeout(resolve, 10))
+  		await nextTick()
+
+  		expect(error.value).toBe(fetchErr)
+  		expect(displayRows.value.length).toBeGreaterThan(0)
+  		expect((displayRows.value[0] as any).__skeleton).toBe(false)
+  		expect((displayRows.value[0] as any).__error).toBe(true)
+  		expect((displayRows.value[0] as any).error).toBe(fetchErr)
+  		expect(fetchCount).toBe(1)
+
+  		// Recovery via invalidateCache retries cleanly and clears error + error rows
+  		shouldFail = false
+  		invalidateCache()
+  		await nextTick()
+  		await new Promise(resolve => setTimeout(resolve, 10))
+  		await nextTick()
+
+  		expect(error.value).toBeNull()
+  		expect((displayRows.value[0] as any).__error).toBeUndefined()
+  		expect((displayRows.value[0] as any).__skeleton).toBeUndefined()
+  		expect(displayRows.value[0]?.id).toBe(11)
+  		expect(fetchCount).toBe(2)
+  	})
   })
 })

@@ -79,9 +79,10 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 			await new Promise(r => setTimeout(r, 40))
 
 			expect(requestedPagesHistory).toContain(3)
-			// Page 3 failed -> skeleton placeholders shown, NOT crashed
+			// Page 3 failed -> error placeholders shown (permanent skeleton cleared), NOT crashed
 			expect(displayRows.value.length).toBeGreaterThan(0)
-			expect((displayRows.value[0] as any).__skeleton).toBe(true)
+			expect((displayRows.value[0] as any).__skeleton).toBe(false)
+			expect((displayRows.value[0] as any).__error).toBe(true)
 
 			// Network recovers; user scrolls away to page 5 (indices 40..49)
 			failPage3 = false

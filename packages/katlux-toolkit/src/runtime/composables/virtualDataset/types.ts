@@ -117,7 +117,6 @@ export interface IUseVirtualDatasetReturn<T = any> {
 	dpInitialLoad: Ref<boolean>
 	isLoading: ComputedRef<boolean>
 	error: Ref<any>
-	dpError: Ref<any>
 	stateVersion: Ref<number>
 	dpStateVersion: Ref<number>
 	filterSortVersion: Ref<number>

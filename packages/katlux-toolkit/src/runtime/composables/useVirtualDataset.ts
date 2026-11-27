@@ -181,6 +181,12 @@ export function useVirtualDataset<T = any>(
 	const deliveredRowVersions = new Map<any, number>()
 	const loadedPages = new Set<number>()
 	const pendingPages = new Set<number>()
+	const failedPages = shallowRef<Map<number, any>>(new Map())
+	const windowError = ref<any>(null)
+	const error = computed<any>({
+		get: () => windowError.value ?? dpBridge.error.value,
+		set: (val: any) => { windowError.value = val }
+	})
 	let inFlightPage: number | null = null
 	let activeFetchController: AbortController | null = null
 	let isFetchingPage = false
@@ -330,12 +336,24 @@ export function useVirtualDataset<T = any>(
 				resolved = true
 			}
 		} catch (err: any) {
-			if (!controller?.signal.aborted && err?.name !== 'AbortError') {
+			if (!controller?.signal.aborted && err?.name !== 'AbortError' && currentGen === cacheGeneration) {
 				console.warn('[useVirtualDataset] processPageQueue error:', err)
+				windowError.value = err
+				const nextFailed = new Map(failedPages.value)
+				nextFailed.set(nextPage, err)
+				failedPages.value = nextFailed
 			}
 		} finally {
 			if (resolved && currentGen === cacheGeneration && !controller?.signal.aborted) {
 				loadedPages.add(nextPage)
+				if (failedPages.value.has(nextPage)) {
+					const nextFailed = new Map(failedPages.value)
+					nextFailed.delete(nextPage)
+					failedPages.value = nextFailed
+				}
+				if (failedPages.value.size === 0) {
+					windowError.value = null
+				}
 			}
 			if (activeFetchController === controller) {
 				activeFetchController = null
@@ -347,7 +365,7 @@ export function useVirtualDataset<T = any>(
 	}
 
 	const queuePage = (page: number) => {
-		if (loadedPages.has(page) || inFlightPage === page) return
+		if (loadedPages.has(page) || inFlightPage === page || failedPages.value.has(page)) return
 		// Deduplicate and move to the latest position in the queue
 		if (pendingPages.has(page)) pendingPages.delete(page)
 		pendingPages.add(page)
@@ -365,6 +383,22 @@ export function useVirtualDataset<T = any>(
 
 		// Drop stale out-of-view pages so the currently visible window loads immediately
 		pruneStaleQueuedPages(range)
+
+		// Clear failed-page entries that scrolled out of view so scrolling back retries them
+		if (failedPages.value.size > 0) {
+			let changed = false
+			const nextFailed = new Map(failedPages.value)
+			for (const page of nextFailed.keys()) {
+				if (!isPageInVisibleRange(page, range)) {
+					nextFailed.delete(page)
+					changed = true
+				}
+			}
+			if (changed) {
+				failedPages.value = nextFailed
+				if (nextFailed.size === 0) windowError.value = null
+			}
+		}
 
 		for (let p = range.startPage; p <= range.endPage; p++) queuePage(p)
 
@@ -392,6 +426,8 @@ export function useVirtualDataset<T = any>(
 		dataVersion++
 		loadedPages.clear()
 		pendingPages.clear()
+		if (failedPages.value.size > 0) failedPages.value = new Map()
+		windowError.value = null
 		activeFetchController?.abort()
 		const dp = dpBridge.rawProvider as any
 		const curPage = dpBridge.currentPage.value || dp?.currentPage || 1
@@ -413,6 +449,8 @@ export function useVirtualDataset<T = any>(
 			deliveredIndexCache.value = new Map()
 			loadedPages.clear()
 			pendingPages.clear()
+			if (failedPages.value.size > 0) failedPages.value = new Map()
+			windowError.value = null
 			activeFetchController?.abort()
 			if (Array.isArray(pageRows.value) && pageRows.value.length > 0) {
 				const curPage = dpBridge.currentPage.value || dp?.currentPage || 1
@@ -466,6 +504,12 @@ export function useVirtualDataset<T = any>(
 			}
 			if (indexCache !== null && indexCache.has(absIdx)) {
 				result[i] = indexCache.get(absIdx)!
+				continue
+			}
+			const ps = effectivePageSize.value
+			const rowPage = ps > 0 ? Math.floor(absIdx / ps) + 1 : 1
+			if (failedPages.value.has(rowPage)) {
+				result[i] = { __error: true, __skeleton: false, error: failedPages.value.get(rowPage) } as unknown as T
 				continue
 			}
 			result[i] = { __encrypted: true, __skeleton: true } as unknown as T
@@ -720,7 +764,7 @@ export function useVirtualDataset<T = any>(
 		sortList: dpBridge.sortList, dpSortList: dpBridge.sortList,
 		loading: dpBridge.loading, dpLoading: dpBridge.loading,
 		initialLoad: dpBridge.initialLoad, dpInitialLoad: dpBridge.initialLoad, isLoading,
-		error: dpBridge.error, dpError: dpBridge.error,
+		error,
 		stateVersion: dpBridge.stateVersion, dpStateVersion: dpBridge.stateVersion,
 		filterSortVersion: dpBridge.filterSortVersion, dpFilterSortVersion: dpBridge.filterSortVersion,
 		currentPage: dpBridge.currentPage, dpCurrentPage: dpBridge.currentPage,

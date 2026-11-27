@@ -48,7 +48,7 @@ import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 | `endIndex` | `ComputedRef<number>` | Zero-based index of last row in visible window |
 | `loading` | `Ref<boolean>` | True when provider is fetching data from API/backend |
 | `initialLoad` | `Ref<boolean>` | True during initial load |
-| `error` | `Ref<any>` | Any error returned from the provider |
+| `error` | `Ref<any>` | Any error returned from the provider or a failed virtual window fetch (failed window pages emit `{ __error: true, __skeleton: false, error }` rows instead of permanent skeletons until cleared/retried via `invalidateCache()`) |
 | `dpBridge` | `IUseDataProviderReturn<T>` | Underlying `useDataProvider` instance |
 | `activeProvider` | `ComputedRef<ADataProvider \| null>` | The active resolved `ADataProvider` instance |
 | `selectedRows` | `Ref<T[]>` | Selected row objects |
