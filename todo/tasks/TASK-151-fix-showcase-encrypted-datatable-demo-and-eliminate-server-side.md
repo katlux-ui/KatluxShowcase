@@ -1,6 +1,6 @@
 # [TASK-151] Fix showcase encrypted datatable demo and eliminate server-side plaintext filtering
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `apps/showcase` & `server` (`apps/showcase/pages/components/datatable.vue`, `server/**`)
@@ -8,6 +8,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:47:58.177Z
 - **Updated**: 2026-11-27
+- **Closed At**: 2026-11-27T00:24:29.240Z
 
 ---
 
@@ -36,7 +37,7 @@ Showcase is an unauthenticated public live demo. Focus on configuring hmacKey in
 
 ## 4. Acceptance Criteria
 
-- [ ] `apps/showcase/pages/components/datatable.vue` configures `hmacKey` properly so encrypted search does not throw `ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK`.
-- [ ] `server/utils/encryptedDatatableFixture.ts` and `server/api/encryptedDataList.get.ts` do not store plaintext records alongside raw index key bytes or evaluate filters on plaintext records.
-- [ ] The server endpoint filters using blind-index/bucket tokens (matching the "Zero Database Plaintext" claim) and does not leak unauthenticated row counts.
-- [ ] Showcase encrypted datatable demo works end-to-end and passes checks/tests.
+- [x] `apps/showcase/pages/components/datatable.vue` configures `hmacKey` properly so encrypted search does not throw `ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK`.
+- [x] `server/utils/encryptedDatatableFixture.ts` and `server/api/encryptedDataList.get.ts` do not store plaintext records alongside raw index key bytes or evaluate filters on plaintext records.
+- [x] The server endpoint filters using blind-index/bucket tokens (matching the "Zero Database Plaintext" claim) and does not leak unauthenticated row counts.
+- [x] Showcase encrypted datatable demo works end-to-end and passes checks/tests.
