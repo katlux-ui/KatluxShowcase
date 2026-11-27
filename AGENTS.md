@@ -27,3 +27,4 @@ Before running any codebase inspection or exploration:
    - Affected showcase documentation pages (`apps/showcase/pages/**`)
    - Affected MCP manifests (`packages/katlux-mcp-helper/scripts/manifests/**`) and rebuild generated MCP data (`npm --workspace=@katlux/mcp-helper run build:manifests`)
    - Affected skill files (`.agents/skills/**`)
+9. **No Internal Todo/Task IDs in Public Artifacts**: NEVER mention internal `todo/` paths or task/bug/debt/RFC IDs (e.g., `TASK-XXX`, `BUG-XXX`, `DEBT-XXX`, `RFC-XXX`) in showcase documentation pages (`apps/showcase/pages/**`), MCP manifests/tools (`packages/katlux-mcp-helper/**`), skill files (`.agents/skills/**`), test files (descriptions/comments), or test filenames. Describe the feature, contract, or behavior directly instead.

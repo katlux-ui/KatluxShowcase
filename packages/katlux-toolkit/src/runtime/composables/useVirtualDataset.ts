@@ -179,9 +179,11 @@ export function useVirtualDataset<T = any>(
 	} = virtualScrollReturn
 
 	const deliveredRowVersions = new Map<any, number>()
-	const requestedPages = new Set<number>()
+	const loadedPages = new Set<number>()
+	const pendingPages = new Set<number>()
+	let inFlightPage: number | null = null
+	let activeFetchController: AbortController | null = null
 	let isFetchingPage = false
-	const pageQueue: number[] = []
 	let cacheGeneration = 0
 	let dataVersion = 0
 
@@ -242,23 +244,58 @@ export function useVirtualDataset<T = any>(
 		const curPage = dpBridge.currentPage.value || dp?.currentPage || 1
 		const ps = effectivePageSize.value
 		writeRowsToCache(pageRows.value, curPage > 1 && ps > 0 ? (curPage - 1) * ps : 0, true)
-		requestedPages.add(curPage)
+		loadedPages.add(curPage)
 	}
 	snapshot = buildSnapshot(dpBridge.rawProvider)
 
+	const getVisiblePageRange = (): { startPage: number; endPage: number } | null => {
+		const ps = effectivePageSize.value
+		if (!ps || ps <= 0) return null
+		const start = startIndex.value
+		const end = endIndex.value
+		const startPage = Math.floor(start / ps) + 1
+		const endPage = Math.floor(Math.max(0, end - 1) / ps) + 1
+		return { startPage, endPage }
+	}
+
+	const isPageInVisibleRange = (page: number, range: { startPage: number; endPage: number } | null): boolean => {
+		if (!range) return true
+		return page >= range.startPage && page <= range.endPage
+	}
+
+	const pruneStaleQueuedPages = (range: { startPage: number; endPage: number } | null) => {
+		if (!range || pendingPages.size === 0) return
+		for (const page of pendingPages) {
+			if (page < range.startPage || page > range.endPage) {
+				pendingPages.delete(page)
+			}
+		}
+	}
+
 	const processPageQueue = async () => {
-		if (isFetchingPage || pageQueue.length === 0) return
-		const nextPage = pageQueue.shift()!
-		const dp = dpBridge.rawProvider as any
-		if (!dp) {
-			requestedPages.delete(nextPage)
+		if (isFetchingPage || pendingPages.size === 0) return
+
+		// Drop any queued pages that have scrolled out of the current visible window before dequeuing
+		pruneStaleQueuedPages(getVisiblePageRange())
+		if (pendingPages.size === 0) return
+
+		const nextPage = pendingPages.values().next().value as number
+		pendingPages.delete(nextPage)
+		if (loadedPages.has(nextPage)) {
+			if (pendingPages.size > 0) processPageQueue()
 			return
 		}
+
+		const dp = dpBridge.rawProvider as any
+		if (!dp) return
 
 		const currentGen = cacheGeneration
 		const versionBefore = dpBridge.stateVersion.value
 		const pageBefore = pageRows.value
 		const allBefore = resolveProviderAllDataRef(dp)
+		const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+		activeFetchController = controller
+		inFlightPage = nextPage
 		isFetchingPage = true
 		let resolved = false
 		try {
@@ -275,7 +312,7 @@ export function useVirtualDataset<T = any>(
 				if (Array.isArray(dp.rowMap)) resolvedRows = dp.rowMap.slice(pageStart, pageEnd)
 			}
 
-			if (currentGen !== cacheGeneration) return
+			if (currentGen !== cacheGeneration || controller?.signal.aborted) return
 
 			if (
 				dpBridge.stateVersion.value !== versionBefore &&
@@ -292,21 +329,28 @@ export function useVirtualDataset<T = any>(
 				writeRowsToCache(resolvedRows, pageStart, false)
 				resolved = true
 			}
-		} catch (err) {
-			console.warn('[useVirtualDataset] processPageQueue error:', err)
+		} catch (err: any) {
+			if (!controller?.signal.aborted && err?.name !== 'AbortError') {
+				console.warn('[useVirtualDataset] processPageQueue error:', err)
+			}
 		} finally {
-			if (!resolved && currentGen === cacheGeneration) requestedPages.delete(nextPage)
-			isFetchingPage = false
-			if (pageQueue.length > 0) processPageQueue()
+			if (resolved && currentGen === cacheGeneration && !controller?.signal.aborted) {
+				loadedPages.add(nextPage)
+			}
+			if (activeFetchController === controller) {
+				activeFetchController = null
+				inFlightPage = null
+				isFetchingPage = false
+			}
+			if (!isFetchingPage && pendingPages.size > 0) processPageQueue()
 		}
 	}
 
 	const queuePage = (page: number) => {
-		if (!requestedPages.has(page)) {
-			requestedPages.add(page)
-			pageQueue.push(page)
-			processPageQueue()
-		}
+		if (loadedPages.has(page) || inFlightPage === page) return
+		// Deduplicate and move to the latest position in the queue
+		if (pendingPages.has(page)) pendingPages.delete(page)
+		pendingPages.add(page)
 	}
 
 	const ensureVisiblePagesLoaded = () => {
@@ -316,14 +360,28 @@ export function useVirtualDataset<T = any>(
 		const dp = dpBridge.rawProvider as any
 		if (dp && typeof dp.ensureRangeLoaded === 'function') dp.ensureRangeLoaded(start, end)
 
-		const ps = effectivePageSize.value
-		if (!ps || ps <= 0) return
+		const range = getVisiblePageRange()
+		if (!range) return
 
-		const startPage = Math.floor(start / ps) + 1
-		const endPage = Math.floor(Math.max(0, end - 1) / ps) + 1
+		// Drop stale out-of-view pages so the currently visible window loads immediately
+		pruneStaleQueuedPages(range)
 
-		for (let p = startPage; p <= endPage; p++) queuePage(p)
+		for (let p = range.startPage; p <= range.endPage; p++) queuePage(p)
+
+		// Cancel stale out-of-view in-flight fetch result if the viewport moved away
+		if (isFetchingPage && inFlightPage !== null && !isPageInVisibleRange(inFlightPage, range)) {
+			activeFetchController?.abort()
+		}
+
+		if (pendingPages.size > 0) processPageQueue()
 	}
+
+	try {
+		onScopeDispose(() => {
+			pendingPages.clear()
+			activeFetchController?.abort()
+		})
+	} catch {}
 
 	watch([startIndex, endIndex, () => datasetItems.value.length, dpBridge.stateVersion, () => !!toValue(options.virtualScroll)], () => {
 		if (typeof window !== 'undefined') ensureVisiblePagesLoaded()
@@ -332,13 +390,14 @@ export function useVirtualDataset<T = any>(
 	const invalidateCache = () => {
 		cacheGeneration++
 		dataVersion++
-		requestedPages.clear()
-		pageQueue.length = 0
+		loadedPages.clear()
+		pendingPages.clear()
+		activeFetchController?.abort()
 		const dp = dpBridge.rawProvider as any
 		const curPage = dpBridge.currentPage.value || dp?.currentPage || 1
 		const ps = effectivePageSize.value
 		writeRowsToCache(pageRows.value, curPage > 1 && ps > 0 ? (curPage - 1) * ps : 0, true)
-		if (Array.isArray(pageRows.value) && pageRows.value.length > 0) requestedPages.add(curPage)
+		if (Array.isArray(pageRows.value) && pageRows.value.length > 0) loadedPages.add(curPage)
 		snapshot = buildSnapshot(dp)
 		if (typeof window !== 'undefined' && toValue(options.virtualScroll)) ensureVisiblePagesLoaded()
 	}
@@ -352,12 +411,14 @@ export function useVirtualDataset<T = any>(
 		}
 		if (action === 'pageSwitch') {
 			deliveredIndexCache.value = new Map()
-			requestedPages.clear()
+			loadedPages.clear()
+			pendingPages.clear()
+			activeFetchController?.abort()
 			if (Array.isArray(pageRows.value) && pageRows.value.length > 0) {
 				const curPage = dpBridge.currentPage.value || dp?.currentPage || 1
 				const ps = effectivePageSize.value
 				writeRowsToCache(pageRows.value, curPage > 1 && ps > 0 ? (curPage - 1) * ps : 0, false)
-				requestedPages.add(curPage)
+				loadedPages.add(curPage)
 			}
 		}
 		snapshot = buildSnapshot(dp)

@@ -1,11 +1,11 @@
 # [TASK-166] Deduplicate and prioritize window fetch queue in useVirtualDataset
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `post-opensource`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:53:47.236Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-11-27
 
 ---
 
@@ -25,5 +25,5 @@ Affected files: `useVirtualDataset.ts:246-307`
 
 ## 3. Acceptance Criteria
 
-- [ ] Deduplicate pending/queued window fetch requests.
-- [ ] Cancel or drop stale out-of-view window fetches (e.g., LIFO/latest-window priority or AbortController) so the currently visible window loads immediately without waiting on obsolete requests.
+- [x] Deduplicate pending/queued window fetch requests.
+- [x] Cancel or drop stale out-of-view window fetches (e.g., LIFO/latest-window priority or AbortController) so the currently visible window loads immediately without waiting on obsolete requests.

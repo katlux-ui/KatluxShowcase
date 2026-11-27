@@ -11,7 +11,7 @@ KTabs
 				ul
 					li #[strong DOM Viewport Virtualization:] Only rendering visible rows (plus an overscan buffer) inside the scroll container, with #[code topSpacerHeight] and #[code bottomSpacerHeight] ensuring the scrollbar remains perfectly proportional to the full dataset.
 					li #[strong Row Delivery Cache:] Rolling in-memory cache (#[code Map&lt;number, T&gt;]) that stores recently delivered rows to prevent re-querying or re-slicing when scrolling back and forth.
-					li #[strong Asynchronous Page Slice Queueing:] Automatically coordinates missing chunk requests when connected to a virtual server provider (#[code CAPIFlatServerDataProvider] with #[code isVirtual: true]).
+					li #[strong Asynchronous Page Slice Queueing:] Automatically coordinates missing chunk requests with request deduplication and stale out-of-view fetch cancellation/pruning so fast scrolling loads the currently visible window immediately when connected to a virtual server provider (#[code CAPIFlatServerDataProvider] with #[code isVirtual: true]).
 					li #[strong Transparent Encryption Retention:] Off-screen items stay encrypted in memory, preventing mass decryption of non-visible rows and protecting client RAM.
 					li #[strong Unified Selection Bridge:] Handles row selection, multi-select checkboxes, and header select-all states across both paginated and continuous virtual scrolling modes without selection crosstalk.
 					li #[strong Keyboard Navigation:] Built-in ArrowUp, ArrowDown, PageUp, and PageDown handlers that navigate smoothly across virtual window boundaries.

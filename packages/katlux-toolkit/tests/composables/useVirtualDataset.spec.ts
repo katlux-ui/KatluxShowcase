@@ -860,4 +860,148 @@ describe('useVirtualDataset', () => {
   		expect(ds.dpFields.value).toEqual(['id', 'label'])
   	})
   })
+
+  describe('window fetch queue deduplication and stale out-of-view pruning', () => {
+  	it('drops stale out-of-view queued fetches during fast scroll so the currently visible window loads immediately', async () => {
+  		const fetchedRanges: Array<[number, number]> = []
+  		const resolvers: Array<() => void> = []
+
+  		const customDp: any = {
+  			idKey: 'id',
+  			pageSize: 10,
+  			rowCount: 1500,
+  			pageData: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` })),
+  			resolveRangeRows: (start: number, end: number) => {
+  				fetchedRanges.push([start, end])
+  				return new Promise(resolve => {
+  					resolvers.push(() => {
+  						resolve(
+  							Array.from({ length: end - start }, (_, i) => ({
+  								id: start + i + 1,
+  								name: `Row ${start + i + 1}`
+  							}))
+  						)
+  					})
+  				})
+  			}
+  		}
+
+  		const { onScroll, displayRows, deliveredRowsCache } = useVirtualDataset({
+  			dataProvider: customDp,
+  			virtualScroll: true,
+  			itemHeight: 40,
+  			viewportHeight: 360, // 9 items + 1 boundary = 10 items (indices 0..9 -> page 1 only)
+  			buffer: 0,
+  			pageSize: 10
+  		})
+
+  		await nextTick()
+  		// Page 1 is already loaded from pageData
+  		expect(fetchedRanges).toEqual([])
+
+  		// Scroll to page 2 (index 10..19) -> starts in-flight fetch for [10, 20]
+  		onScroll({ target: { scrollTop: 10 * 40, clientHeight: 360 } } as any)
+  		await nextTick()
+  		expect(fetchedRanges).toEqual([[10, 20]])
+  		expect(resolvers.length).toBe(1)
+
+  		// Rapidly drag scrollbar across 120 intermediate pages while page 2 is still in-flight
+  		for (let page = 3; page <= 122; page++) {
+  			const targetIndex = (page - 1) * 10
+  			onScroll({ target: { scrollTop: targetIndex * 40, clientHeight: 360 } } as any)
+  			await nextTick()
+  		}
+
+  		// Still only 1 in-flight request; intermediate pages must not have been dispatched
+  		expect(fetchedRanges).toEqual([[10, 20]])
+
+  		// Resolve the stale in-flight page 2 fetch
+  		resolvers[0]()
+  		await nextTick()
+  		await new Promise(resolve => setTimeout(resolve, 10))
+  		await nextTick()
+
+  		// The very next fetch must be the currently visible page 122 ([1210, 1220]), skipping all 119 stale pages
+  		expect(fetchedRanges).toEqual([[10, 20], [1210, 1220]])
+  		expect(resolvers.length).toBe(2)
+
+  		// Stale out-of-view page 2 result must have been dropped (not cached)
+  		expect(deliveredRowsCache.value.has(11)).toBe(false)
+
+  		// Resolve the currently visible page 122 fetch
+  		resolvers[1]()
+  		await nextTick()
+  		await new Promise(resolve => setTimeout(resolve, 10))
+  		await nextTick()
+
+  		expect(displayRows.value[0]?.id).toBe(1211)
+  		expect(deliveredRowsCache.value.get(1211)?.name).toBe('Row 1211')
+
+  		// Scrolling back to a previously dropped page (page 50) must still fetch it cleanly
+  		onScroll({ target: { scrollTop: 49 * 10 * 40, clientHeight: 360 } } as any)
+  		await nextTick()
+  		expect(fetchedRanges).toEqual([[10, 20], [1210, 1220], [490, 500]])
+  		resolvers[2]()
+  		await nextTick()
+  		await new Promise(resolve => setTimeout(resolve, 10))
+  		await nextTick()
+  		expect(displayRows.value[0]?.id).toBe(491)
+  	})
+
+  	it('deduplicates repeated requests for the same visible window while a fetch is pending or in-flight', async () => {
+  		const fetchedRanges: Array<[number, number]> = []
+  		const resolvers: Array<() => void> = []
+
+  		const customDp: any = {
+  			idKey: 'id',
+  			pageSize: 10,
+  			rowCount: 100,
+  			pageData: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` })),
+  			resolveRangeRows: (start: number, end: number) => {
+  				fetchedRanges.push([start, end])
+  				return new Promise(resolve => {
+  					resolvers.push(() => {
+  						resolve(
+  							Array.from({ length: end - start }, (_, i) => ({
+  								id: start + i + 1,
+  								name: `Row ${start + i + 1}`
+  							}))
+  						)
+  					})
+  				})
+  			}
+  		}
+
+  		const { onScroll, ensureVisiblePagesLoaded } = useVirtualDataset({
+  			dataProvider: customDp,
+  			virtualScroll: true,
+  			itemHeight: 40,
+  			viewportHeight: 560, // 14 items + 1 boundary = 15 items (spans 2 pages)
+  			buffer: 0,
+  			pageSize: 10
+  		})
+
+  		await nextTick()
+  		// Scroll to indices 15..29 (pages 2 and 3)
+  		onScroll({ target: { scrollTop: 15 * 40, clientHeight: 560 } } as any)
+  		await nextTick()
+
+  		// Repeatedly trigger ensureVisiblePagesLoaded for the exact same visible range
+  		ensureVisiblePagesLoaded()
+  		ensureVisiblePagesLoaded()
+  		ensureVisiblePagesLoaded()
+
+  		// Resolve all queued fetches
+  		while (resolvers.length > 0) {
+  			const next = resolvers.shift()!
+  			next()
+  			await nextTick()
+  			await new Promise(resolve => setTimeout(resolve, 10))
+  			await nextTick()
+  		}
+
+  		// Pages 2 ([10, 20]) and 3 ([20, 30]) must each be fetched exactly once
+  		expect(fetchedRanges).toEqual([[10, 20], [20, 30]])
+  	})
+  })
 })
