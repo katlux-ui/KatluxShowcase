@@ -121,7 +121,7 @@ KTabs
 									| Strictly recommended for high-entropy identifiers with dedicated, isolated HMAC keys (e.g., email address, SSN/tax ID, account number). Never index low-entropy enum fields.
 
 					KGrid(align="center")
-						KTextbox(v-model="encryptedServerSearch" placeholder="Search encrypted name, email or role/dept..." showClear style="width: 320px;")
+						KTextbox(v-model="encryptedServerSearch" placeholder="Search encrypted name (3+ chars)..." showClear style="width: 320px;")
 						KButton(@click="serverSideEncryptedDataProvider.refresh(true)") Hard Refresh (Bust Cache)
 						KButton(@click="serverSideEncryptedDataProvider.refresh()") Soft Refresh
 						span.count-badge Filtered: {{ encryptedServerFilteredCount }} / Total: {{ encryptedServerTotalCount }}
@@ -234,26 +234,40 @@ encryptedDataProvider.subscribe(() => {
 })
 
 const serverDemoKey = ref('')
-let serverDemoKeyPromise: Promise<string> | null = null
+const serverDemoHmacKey = ref('')
+let serverDemoSessionPromise: Promise<{ key: string; hmacKey: string }> | null = null
 
-const ensureServerDemoKey = async (): Promise<string> => {
-	if (serverDemoKey.value) return serverDemoKey.value
-	if (typeof window === 'undefined' || typeof $fetch !== 'function') return ''
-	if (!serverDemoKeyPromise) {
-		serverDemoKeyPromise = $fetch<{ key: string }>('/api/demoCryptoSession')
+const ensureServerDemoSession = async (): Promise<{ key: string; hmacKey: string }> => {
+	if (serverDemoKey.value && serverDemoHmacKey.value) {
+		return { key: serverDemoKey.value, hmacKey: serverDemoHmacKey.value }
+	}
+	if (typeof window === 'undefined' || typeof $fetch !== 'function') {
+		return { key: '', hmacKey: '' }
+	}
+	if (!serverDemoSessionPromise) {
+		serverDemoSessionPromise = $fetch<{ key: string; hmacKey: string }>('/api/demoCryptoSession')
 			.then((session) => {
 				if (session?.key) {
 					serverDemoKey.value = session.key
 				}
-				return serverDemoKey.value
+				if (session?.hmacKey) {
+					serverDemoHmacKey.value = session.hmacKey
+				}
+				return { key: serverDemoKey.value, hmacKey: serverDemoHmacKey.value }
 			})
-			.catch(() => '')
+			.catch(() => ({ key: '', hmacKey: '' }))
 	}
-	return serverDemoKeyPromise
+	return serverDemoSessionPromise
 }
 
+const ensureServerDemoKey = async (): Promise<string> => (await ensureServerDemoSession()).key
+const ensureServerDemoHmacKey = async (): Promise<string> => (await ensureServerDemoSession()).hmacKey
+
 onMounted(async () => {
-	await ensureServerDemoKey()
+	await ensureServerDemoSession()
+	if (serverSideEncryptedDataProvider.rowCount === undefined) {
+		await serverSideEncryptedDataProvider.refresh(true)
+	}
 	await encryptedDataProvider.setData(encryptedRowsData)
 	syncEncryptionInspector()
 })
@@ -274,6 +288,7 @@ const serverSideEncryptedDataProvider = new CAPIFlatServerDataProvider({
 	encryption: {
 		enabled: true,
 		key: () => ensureServerDemoKey(),
+		hmacKey: () => ensureServerDemoHmacKey(),
 		decryptOnSSR: false,
 		fields: ['name', 'email', 'salary'],
 		kdf: 'hkdf',
@@ -318,9 +333,15 @@ serverSideEncryptedDataProvider.subscribe(() => {
 
 watch(encryptedServerSearch, (query) => {
 	const q = query?.trim()
-	serverSideEncryptedDataProvider.setFilter(q
-		? { operator: EDataFilterOperator.In, field: { name: q }, active: true }
-		: null)
+	if (!q) {
+		serverSideEncryptedDataProvider.setFilter(null)
+	} else if (q.length >= 3) {
+		serverSideEncryptedDataProvider.setFilter({
+			operator: EDataFilterOperator.In,
+			field: { name: q },
+			active: true
+		})
+	}
 })
 </script>
 

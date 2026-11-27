@@ -1,20 +1,61 @@
 import { describe, it, expect } from 'vitest'
 import handler from '~/server/api/encryptedDataList.get'
-import { DEMO_SERVER_PASSPHRASE as DEMO_ENCRYPTION_KEY } from '~/server/utils/demoCrypto'
-import { CWebCryptoEncryptionProvider, decryptPageRows, type IDataResult } from '@katlux/providers'
+import {
+	DEMO_HMAC_KEY,
+	DEMO_SERVER_PASSPHRASE as DEMO_ENCRYPTION_KEY,
+	DEMO_SESSION_TOKEN
+} from '~/server/utils/demoCrypto'
+import * as fixture from '~/server/utils/encryptedDatatableFixture'
+import {
+	CKeyManager,
+	CWebCryptoEncryptionProvider,
+	EDataFilterOperator,
+	decryptPageRows,
+	rewriteEncryptedFilters,
+	type IDataFilter,
+	type IDataResult
+} from '@katlux/providers'
+
+async function rewriteClientFilter(filter: IDataFilter): Promise<IDataFilter> {
+	const hmacKey = await CKeyManager.deriveBlindIndexHmacKey(DEMO_HMAC_KEY, {
+		kdfIterations: 100_000
+	})
+	const keyring = { activeKid: 'default', keys: { default: { key: hmacKey, status: 'active' as const } } }
+	const rewritten = await rewriteEncryptedFilters(filter, {
+		blindIndexFields: {
+			name: { keyring, column: 'name_bidx' },
+			email: { keyring, column: 'email_bidx' }
+		},
+		trigramFields: {
+			name: { keyring, column: 'name_trigrams' },
+			email: { keyring, column: 'email_trigrams' }
+		}
+	})
+	return rewritten.filters as IDataFilter
+}
 
 interface IMockH3Event {
 	node: {
-		req: { url: string }
+		req: { url: string; headers?: Record<string, string> }
 		res: { setHeader: (name?: string, val?: string) => void }
 	}
 }
 
+const AUTH_HEADERS = { 'x-demo-session': DEMO_SESSION_TOKEN }
+
 describe('encryptedDataList.get API endpoint', () => {
-	it('generates 100 records and returns encrypted envelopes over the wire', async () => {
+	it('TASK-151: fixture does not export plaintext records or raw HMAC key bytes', () => {
+		expect((fixture as Record<string, unknown>).ENCRYPTED_DATATABLE_PLAIN_RECORDS).toBeUndefined()
+		expect((fixture as Record<string, unknown>).ENCRYPTED_DATATABLE_PLAIN_MAP).toBeUndefined()
+		expect((fixture as Record<string, unknown>).DEMO_PRECOMPUTED_HMAC_KEY_BYTES).toBeUndefined()
+		expect((fixture as Record<string, unknown>).getStaticEncryptedSearchIndex).toBeUndefined()
+		expect(fixture.getStaticEncryptedRows()).toHaveLength(100)
+	})
+
+	it('generates 100 records and returns encrypted envelopes over the wire for authenticated sessions', async () => {
 		const mockEvent: IMockH3Event = {
 			node: {
-				req: { url: '/api/encryptedDataList?pageNumber=1&pageSize=10' },
+				req: { url: '/api/encryptedDataList?pageNumber=1&pageSize=10', headers: AUTH_HEADERS },
 				res: { setHeader: () => {} }
 			}
 		}
@@ -46,10 +87,34 @@ describe('encryptedDataList.get API endpoint', () => {
 		expect(decName.length).toBeGreaterThan(0)
 	})
 
-	it('searches across encrypted names and emails using blind index and trigram filtering', async () => {
+	it('TASK-151: does not leak rowCount to unauthenticated requests', async () => {
 		const mockEvent: IMockH3Event = {
 			node: {
-				req: { url: '/api/encryptedDataList?search=Sophia' },
+				req: { url: '/api/encryptedDataList?pageNumber=1&pageSize=10' },
+				res: { setHeader: () => {} }
+			}
+		}
+
+		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
+		expect(result).toBeDefined()
+		expect(result.rows).toHaveLength(10)
+		expect(result.rowCount).toBeUndefined()
+	})
+
+	it('filters encrypted names using client-rewritten trigram tokens without server plaintext access', async () => {
+		const rawFilter: IDataFilter = {
+			operator: EDataFilterOperator.In,
+			field: { name: 'Sophia' },
+			active: true
+		}
+		const rewrittenFilter = await rewriteClientFilter(rawFilter)
+
+		const mockEvent: IMockH3Event = {
+			node: {
+				req: {
+					url: `/api/encryptedDataList?filter=${encodeURIComponent(JSON.stringify(rewrittenFilter))}`,
+					headers: AUTH_HEADERS
+				},
 				res: { setHeader: () => {} }
 			}
 		}
@@ -58,43 +123,44 @@ describe('encryptedDataList.get API endpoint', () => {
 		expect(result.rowCount).toBeGreaterThan(0)
 		expect(result.rowCount).toBeLessThan(100)
 
-		// Decrypt all returned rows to confirm every returned row actually contains 'Sophia'
 		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
 		for (const row of result.rows) {
 			const decName = await clientCipher.decryptField(row.name, { recordId: row.id, fieldName: 'name' })
-			const decEmail = await clientCipher.decryptField(row.email, { recordId: row.id, fieldName: 'email' })
-			const matches = decName.toLowerCase().includes('sophia') || decEmail.toLowerCase().includes('sophia')
-			expect(matches).toBe(true)
+			expect(decName.toLowerCase()).toContain('sophia')
 		}
 	})
 
-	it('BUG-055: directSearch with 1-2 char query does not match all 100 rows and returns only verified matches', async () => {
+	it('filters encrypted names using client-rewritten blind-index exact match', async () => {
+		const rawFilter: IDataFilter = {
+			operator: EDataFilterOperator.Equal,
+			field: { name: 'Elena Reyes' },
+			active: true
+		}
+		const rewrittenFilter = await rewriteClientFilter(rawFilter)
+
 		const mockEvent: IMockH3Event = {
 			node: {
-				req: { url: '/api/encryptedDataList?search=al' },
+				req: {
+					url: `/api/encryptedDataList?filter=${encodeURIComponent(JSON.stringify(rewrittenFilter))}`,
+					headers: AUTH_HEADERS
+				},
 				res: { setHeader: () => {} }
 			}
 		}
 
 		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
-		expect(result.rowCount).toBeGreaterThan(0)
-		expect(result.rowCount).toBeLessThan(100)
+		expect(result.rowCount).toBe(1)
 
 		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
-		for (const row of result.rows) {
-			const decName = await clientCipher.decryptField(row.name, { recordId: row.id, fieldName: 'name' })
-			const decEmail = await clientCipher.decryptField(row.email, { recordId: row.id, fieldName: 'email' })
-			const matches =
-				decName.toLowerCase().includes('al') ||
-				decEmail.toLowerCase().includes('al') ||
-				(typeof row.role === 'string' && row.role.toLowerCase().includes('al')) ||
-				(typeof row.department === 'string' && row.department.toLowerCase().includes('al'))
-			expect(matches).toBe(true)
-		}
+		const decName = await clientCipher.decryptField(result.rows[0].name, {
+			recordId: result.rows[0].id,
+			fieldName: 'name'
+		})
+		expect(decName).toBe('Elena Reyes')
 	})
 
-	it('supports structured IDataFilter queries on encrypted fields', async () => {
-		const filter = JSON.stringify({
+	it('fails closed when a plaintext filter targets an encrypted field', async () => {
+		const plaintextFilter = JSON.stringify({
 			operator: 'in',
 			field: { name: 'Elena' },
 			active: true
@@ -102,25 +168,23 @@ describe('encryptedDataList.get API endpoint', () => {
 
 		const mockEvent: IMockH3Event = {
 			node: {
-				req: { url: `/api/encryptedDataList?filter=${encodeURIComponent(filter)}` },
+				req: {
+					url: `/api/encryptedDataList?filter=${encodeURIComponent(plaintextFilter)}`,
+					headers: AUTH_HEADERS
+				},
 				res: { setHeader: () => {} }
 			}
 		}
 
 		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
-		expect(result.rowCount).toBeGreaterThan(0)
-
-		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
-		for (const row of result.rows) {
-			const decName = await clientCipher.decryptField(row.name, { recordId: row.id, fieldName: 'name' })
-			expect(decName.toLowerCase()).toContain('elena')
-		}
+		expect(result.rowCount).toBe(0)
+		expect(result.rows).toHaveLength(0)
 	})
 
 	it('integrates with decryptPageRows to seamlessly decrypt page data', async () => {
 		const mockEvent: IMockH3Event = {
 			node: {
-				req: { url: '/api/encryptedDataList?pageNumber=1&pageSize=5' },
+				req: { url: '/api/encryptedDataList?pageNumber=1&pageSize=5', headers: AUTH_HEADERS },
 				res: { setHeader: () => {} }
 			}
 		}
@@ -148,7 +212,7 @@ describe('encryptedDataList.get API endpoint', () => {
 		const start = performance.now()
 		const pageEvent: IMockH3Event = {
 			node: {
-				req: { url: '/api/encryptedDataList?pageNumber=2&pageSize=10' },
+				req: { url: '/api/encryptedDataList?pageNumber=2&pageSize=10', headers: AUTH_HEADERS },
 				res: { setHeader: () => {} }
 			}
 		}
@@ -173,7 +237,7 @@ describe('encryptedDataList.get API endpoint', () => {
 		// Negative search check: non-existent query returns 0 rows cleanly
 		const emptySearchEvent: IMockH3Event = {
 			node: {
-				req: { url: '/api/encryptedDataList?search=zzzz_nonexistent_token_999' },
+				req: { url: '/api/encryptedDataList?search=zzzz_nonexistent_token_999', headers: AUTH_HEADERS },
 				res: { setHeader: () => {} }
 			}
 		}
