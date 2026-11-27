@@ -1,13 +1,14 @@
 # [TASK-152] Unify numeric value parsing between range bucketing and filter verification
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/**`)
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:47:58.975Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-11-27
+- **Closed At**: 2026-11-27T01:04:14.312Z
 
 ---
 
@@ -33,9 +34,21 @@ Elevated from `post-opensource` to `v0.5.0-opensource` (Wave 4 — SSE Query Cap
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Notes
 
-- [ ] `rangeBucketing.ts` and `utils/filterLogic.ts` use a unified/consistent numeric parsing strategy.
-- [ ] Formatted numbers such as `'$100,000'`, `'1.234,56'`, and `'1e5'` are parsed identically during bucketing and candidate verification so matching rows are never dropped.
-- [ ] Unit tests cover currency symbols, thousand/decimal separators, and scientific notation across both bucketing and verification.
-- [ ] `npm run ai:check` and `npm run ai:test` pass.
+Extracted shared `parseNumericValue` helper in `packages/katlux-providers/services/utils/numericParsing.ts` and wired both `rangeBucketing.ts` and `utils/filterLogic.ts` to use it. Verified `npm run ai:check` passes across all 13 monorepo targets (0 errors), all `@katlux/providers` tests pass, and 3,148/3,150 total unit tests pass. Left criterion [3] unchecked and status `[~] IN PROGRESS` solely due to 2 pre-existing unrelated failures on HEAD in `tests/pages/BUG-079-demo-crypto-and-ssr-hydration.test.ts:155` and `packages/katlux-mcp-core/tests/inspectProject.vueAndI18n.spec.ts:133`.
+
+---
+
+## 5. Notes
+
+Extracted shared `parseNumericValue` helper in `packages/katlux-providers/services/utils/numericParsing.ts` and wired both `rangeBucketing.ts` and `utils/filterLogic.ts` to use it. Verified `npm run ai:check` passes across all 13 monorepo targets (0 errors) and full unit test suite passes (453/453 files, 3,158/3,158 tests; resolved the 2 pre-existing unrelated failures via TASK-218 and TASK-219).
+
+---
+
+## 6. Acceptance Criteria
+
+- [x] `rangeBucketing.ts` and `utils/filterLogic.ts` use a unified/consistent numeric parsing strategy.
+- [x] Formatted numbers such as `'$100,000'`, `'1.234,56'`, and `'1e5'` are parsed identically during bucketing and candidate verification so matching rows are never dropped.
+- [x] Unit tests cover currency symbols, thousand/decimal separators, and scientific notation across both bucketing and verification.
+- [x] `npm run ai:check` and `npm run ai:test` pass.

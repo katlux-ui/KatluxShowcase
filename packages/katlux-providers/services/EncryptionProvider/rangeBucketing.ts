@@ -1,4 +1,5 @@
 import { EDataFilterOperator } from '../types'
+import { parseNumericValue } from '../utils/numericParsing'
 import type {
 	TRangeBucketConfig,
 	TDateBucketGranularity,
@@ -6,6 +7,8 @@ import type {
 	ISteppedRangeBucketConfig,
 	ITierRangeBucketConfig
 } from '../types/encryption/search'
+
+export { parseNumericValue }
 
 /**
  * Default minimum numeric bucket width enforced for non-sensitive fields to prevent
@@ -301,23 +304,6 @@ export function parseDateValue(val: any): Date | null {
 
 		const d = new Date(trimmed)
 		return isNaN(d.getTime()) ? null : d
-	}
-	return null
-}
-
-/**
- * Safely parses numbers from numbers or numeric strings (including currency/commas).
- */
-export function parseNumericValue(val: any): number | null {
-	if (val === null || val === undefined || val === '') return null
-	if (typeof val === 'number') {
-		return isNaN(val) ? null : val
-	}
-	if (typeof val === 'string') {
-		const cleaned = val.replace(/[^0-9.-]+/g, '')
-		if (!cleaned) return null
-		const num = Number(cleaned)
-		return isNaN(num) ? null : num
 	}
 	return null
 }

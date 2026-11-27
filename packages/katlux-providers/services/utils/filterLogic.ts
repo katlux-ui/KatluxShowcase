@@ -1,6 +1,7 @@
 import type { TDataRow, IDataFilter } from '../types'
 import { EDataFilterOperator } from '../types'
 import { normalizeFilterValue, foldAscii, type INormalizeOptions } from './normalization'
+import { parseNumericValue } from './numericParsing'
 
 /**
  * Detects whether an arbitrary value is an encrypted payload envelope.
@@ -124,21 +125,18 @@ export const compareEqual = (rowValue: any, filterValue: any, options?: INormali
 
 const toComparableNumber = (val: any): number | null => {
 	if (val === null || val === undefined) return null
-	if (typeof val === 'number') {
-		return Number.isNaN(val) ? null : val
-	}
 	if (val instanceof Date) {
 		const ms = val.getTime()
 		return Number.isNaN(ms) ? null : ms
 	}
+	// 1. Unified numeric parsing (numbers, currency strings, US/EU separators, scientific notation)
+	const num = parseNumericValue(val)
+	if (num !== null) {
+		return num
+	}
 	if (typeof val === 'string') {
 		const trimmed = val.trim()
 		if (!trimmed) return null
-		// 1. Numeric string (e.g. "100000", "82000", "-5.2", "1e5")
-		const num = Number(trimmed)
-		if (!Number.isNaN(num)) {
-			return num
-		}
 		// 2. ISO Date string (e.g. "2026-11-11", "2026-11-11 00:30:00", "2026-11-11T00:00:00.000Z")
 		const isoMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:?\d{2})?)?$/)
 		if (isoMatch) {

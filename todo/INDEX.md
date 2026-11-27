@@ -47,7 +47,7 @@
 | `[TASK-148]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/providers` | Fix server-side negation dropping valid matches in encrypted filter rewriting | [TASK-148](tasks/TASK-148-fix-server-side-negation-dropping-valid-matches-in-encrypted-fil.md) |
 | `[TASK-149]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/providers` | Fix candidate verification for != and nin on bucket-only encrypted fields | [TASK-149](tasks/TASK-149-fix-candidate-verification-for-and-nin-on-bucket-only-encrypted.md) |
 | `[TASK-151]` | `[x] CLOSED` | `v0.4.0-alpha` | `apps/showcase` & `server` | Fix showcase encrypted datatable demo and eliminate server-side plaintext filtering | [TASK-151](tasks/TASK-151-fix-showcase-encrypted-datatable-demo-and-eliminate-server-side.md) |
-| `[TASK-152]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` | Unify numeric value parsing between range bucketing and filter verification | [TASK-152](tasks/TASK-152-unify-numeric-value-parsing-between-range-bucketing-and-filter-v.md) |
+| `[TASK-152]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/providers` | Unify numeric value parsing between range bucketing and filter verification | [TASK-152](tasks/TASK-152-unify-numeric-value-parsing-between-range-bucketing-and-filter-v.md) |
 | `[TASK-153]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` | Harden bucket width protection against field-name bypasses and day-precision exactness | [TASK-153](tasks/TASK-153-harden-bucket-width-protection-against-field-name-bypasses-and-d.md) |
 | `[TASK-154]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` | Remove unused legacy unframed token type and enforce token versioning on re-indexing | [TASK-154](tasks/TASK-154-implement-legacy-unframed-token-format-and-enforce-token-version.md) |
 | `[TASK-157]` | `[ ] TODO` | `post-opensource` | — | Fix useChartData full-dataset default, stale filter race condition, and tree server cache | [TASK-157](tasks/TASK-157-fix-usechartdata-full-dataset-default-stale-filter-race-conditio.md) |
@@ -97,6 +97,8 @@
 | `[TASK-215]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Security: Pin root, enforce timeout, and mark untrusted output in workflow_task runCheck | [TASK-215](tasks/TASK-215-security-pin-root-enforce-timeout-and-mark-untrusted-output-in-w.md) |
 | `[TASK-216]` | `[ ] TODO` | `post-opensource` | `scripts/`, `todo/` | Fix ai-test --changed 0-test pass, archive DEBT-048, and scan dist/ for hardcoded passwords | [TASK-216](tasks/TASK-216-fix-ai-test-changed-0-test-pass-archive-debt-048-and-scan-dist-f.md) |
 | `[TASK-217]` | `[ ] TODO` | `v0.5.0-opensource` | — | Open-Source Release Readiness (Umbrella Tracker) | [TASK-217](tasks/TASK-217-open-source-release-readiness-umbrella-tracker.md) |
+| `[TASK-218]` | `[x] CLOSED` | `v0.5.0-opensource` | `apps/showcase` | Fix scoped-CSS SSR input assertion in BUG-079 demo crypto test | [TASK-218](tasks/TASK-218-fix-scoped-css-ssr-input-assertion-in-bug-079-demo-crypto-test.md) |
+| `[TASK-219]` | `[x] CLOSED` | `v0.5.0-opensource` | `@katlux/mcp-core` | Fix stale hardcoded CodeBlock.vue style end line in inspectProject Vue test | [TASK-219](tasks/TASK-219-fix-stale-hardcoded-codeblock-vue-style-end-line-in-inspectproje.md) |
 
 ---
 

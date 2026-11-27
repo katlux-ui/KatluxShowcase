@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { join } from 'node:path'
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import {
 	handleInspectProject,
@@ -130,7 +130,21 @@ describe('TASK-074: Vue Reactive Ranges, Auto-Imports, Provide/Inject & i18n Ind
 
 			expect(res.isError).toBeFalsy()
 			const text = res.content[0].text
-			expect(text).toContain('sections: <template L1-L11> <script setup L13-L188> <style L190-L209> <style L211-L282>')
+			const codeBlockLines = readFileSync(
+				join(process.cwd(), 'apps/showcase/components/CodeBlock.vue'),
+				'utf8'
+			).split(/\r?\n/)
+			let lastStyleEndLine = -1
+			for (let i = codeBlockLines.length - 1; i >= 0; i--) {
+				if (codeBlockLines[i].trim() === '</style>') {
+					lastStyleEndLine = i + 1
+					break
+				}
+			}
+			expect(lastStyleEndLine).toBeGreaterThan(211)
+			expect(text).toContain(
+				`sections: <template L1-L11> <script setup L13-L188> <style L190-L209> <style L211-L${lastStyleEndLine}>`
+			)
 			expect(text).toContain('computed highlighted [L115-L139]')
 			expect(text).toContain('computed displayLang [L170-L181]')
 			expect(text).toContain('fn syncCode() [L159-L165]')

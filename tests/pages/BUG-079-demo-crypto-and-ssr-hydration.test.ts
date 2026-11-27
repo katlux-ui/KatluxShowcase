@@ -152,7 +152,9 @@ describe('BUG-079: Showcase Demo Secrets, Public RuntimeConfig Isolation & SSR H
 
 				// Both SSR renders must be 100% identical (no random key embedded during setup)
 				expect(ssrHtml1).toBe(ssrHtml2)
-				expect(ssrHtml1).toContain('<input data-label="Secret Key / Passphrase" value>')
+				// Allow Vue scoped-style data-v-* attributes while verifying the SSR value attribute is strictly empty
+				expect(ssrHtml1).toMatch(/<input data-label="Secret Key \/ Passphrase" value(?: data-v-[a-z0-9]+)*>/i)
+				expect(ssrHtml1).not.toMatch(/<input data-label="Secret Key \/ Passphrase"[^>]*value="[^"]+"/i)
 			} finally {
 				vi.stubGlobal('window', originalWindow)
 			}
