@@ -572,6 +572,10 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		if (!this.isEncryptionEnabled || !this._searchIndex || !rows || rows.length === 0) {
 			return
 		}
+		const isServer = typeof window === 'undefined'
+		if (isServer && this.encryption?.decryptOnSSR !== true) {
+			return
+		}
 		const cipher = getCipherProvider(this.encryption)
 		if (!cipher) return
 

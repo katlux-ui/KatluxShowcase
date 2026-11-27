@@ -44,7 +44,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 	}
 
 	protected _scheduleStreamRefresh(reqGen: number): void {
-		this._clearStreamRefreshTimer()
+		if (this._streamRefreshTimer !== undefined) return
 		this._streamRefreshTimer = setTimeout(() => {
 			this._streamRefreshTimer = undefined
 			if (reqGen !== this._requestGeneration) return
@@ -131,7 +131,9 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			const safeRows = Array.isArray(incomingRows) ? incomingRows : []
 			if (normalized?.rowCount !== undefined) {
 				this._expectedRowCount = normalized.rowCount
-				this.rowCount = normalized.rowCount
+				if (!this.filter || this.filter.active === false) {
+					this.rowCount = normalized.rowCount
+				}
 			}
 			this._lastDataReceivedPromise = (async () => {
 				const isAppend = this._isAccumulating || (this.batchLoad === 'onDemand' && this.loadedBatches.size > 0)
@@ -511,7 +513,9 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				const normBatch = normalizeDataResult<TRow>(batchRes)
 				if (normBatch?.rowCount !== undefined) {
 					this._expectedRowCount = normBatch.rowCount
-					this.rowCount = normBatch.rowCount
+					if (!this.filter || this.filter.active === false) {
+						this.rowCount = normBatch.rowCount
+					}
 				}
 				const incomingRows = normBatch ? normBatch.rows : ((batchRes?.rows || batchRes) as TRow[]) || []
 				const rawRows = Array.isArray(incomingRows) ? incomingRows : []

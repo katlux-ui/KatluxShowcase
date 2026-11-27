@@ -471,4 +471,52 @@ describe('useChartData', () => {
 			expect(observedLengths).toEqual([5, 10, 15, 20])
 		})
 	})
+
+	describe('TASK-164: sparse buffer gap safety', () => {
+		it('strips undefined/null sparse holes from extractProviderItems so charts do not throw', () => {
+			const sparse: Array<{ id: number; value: number }> = new Array(25)
+			sparse[0] = { id: 1, value: 10 }
+			sparse[1] = { id: 2, value: 20 }
+			sparse[20] = { id: 21, value: 210 }
+			;(sparse as any)[21] = null
+
+			const mockProvider: any = {
+				allData: sparse,
+				filteredData: sparse,
+				_rowMap: sparse
+			}
+
+			const extracted = extractProviderItems<{ id: number; value: number }>(mockProvider)
+			expect(extracted).toEqual([
+				{ id: 1, value: 10 },
+				{ id: 2, value: 20 },
+				{ id: 21, value: 210 }
+			])
+			// Accessing properties on every extracted item must never throw
+			expect(extracted.map(item => item.value)).toEqual([10, 20, 210])
+		})
+
+		it('updates useChartData items cleanly when sparse gaps are filled in later batches', () => {
+			const sparse: Array<{ id: number; value: number }> = new Array(20)
+			sparse[0] = { id: 1, value: 10 }
+			sparse[19] = { id: 20, value: 200 }
+
+			let listener: (() => void) | null = null
+			const mockProvider: any = {
+				allData: sparse,
+				subscribe: (cb: () => void) => {
+					listener = cb
+					return () => { listener = null }
+				}
+			}
+
+			const { items } = useChartData<{ id: number; value: number }>(mockProvider)
+			expect(items.value.map(i => i.id)).toEqual([1, 20])
+
+			// Fill middle gap without changing array length
+			sparse[10] = { id: 11, value: 110 }
+			listener?.()
+			expect(items.value.map(i => i.id)).toEqual([1, 11, 20])
+		})
+	})
 })

@@ -1,11 +1,11 @@
 # [TASK-164] Fix minor evaluation issues (range shortcut, sparse buffer, stream debounce/flicker, locale, dedup key, SSR guard, _rangeCache)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:50:57.449Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-11-27
 
 ---
 
@@ -38,7 +38,7 @@ Aligned milestone to `v0.5.0-opensource` (matching `TASK-217` Phase 2). Note: It
 
 ## 4. Acceptance Criteria
 
-- [ ] Fix range resolution page-1 shortcut returning rows 21-30 on page 3, and bound _rangeCache so it does not grow indefinitely.
-- [ ] Handle sparse buffer gaps safely so charts do not throw errors.
-- [ ] Fix filtered streaming rowCount flicker (20 -> 1 -> 20 -> 2) and 16 ms stream refresh debounce leaving tables empty on fast chunks until stream completion.
-- [ ] Unify sort/filter locale resolution precedence, include skipDecryption in deduplication keys, and add decryptOnSSR guard for indexing pre-encrypted rows on the server.
+- [x] Fix range resolution page-1 shortcut returning rows 21-30 on page 3, and bound _rangeCache so it does not grow indefinitely.
+- [x] Handle sparse buffer gaps safely so charts do not throw errors.
+- [x] Fix filtered streaming rowCount flicker (20 -> 1 -> 20 -> 2) and 16 ms stream refresh debounce leaving tables empty on fast chunks until stream completion.
+- [x] Unify sort/filter locale resolution precedence, include skipDecryption in deduplication keys, and add decryptOnSSR guard for indexing pre-encrypted rows on the server.

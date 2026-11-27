@@ -3,11 +3,14 @@ import type { TDataRow, IDataResult, TPageDataHandler, IDataFilter, IDataSort, I
 import { getSSRData, fetchWithSSR } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
 import { clearCachedCipherProvider, decryptPageRows } from './encryptionHelpers'
+import { CLruMap } from './dataProviderHelpers/CLruMap'
 import {
 	MAX_CANDIDATE_REFILL_PAGES,
 	shouldPostVerifyServerFilter,
 	verifyServerCandidateRows
 } from './candidateVerification'
+
+const DEFAULT_RANGE_CACHE_MAX_PAGES = 50
 
 export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow> {
 	pageDataHandler: TPageDataHandler<TRow> = (
@@ -68,7 +71,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	private latestRequestId = 0
 	private abortController: AbortController | null = null
-	private _rangeCache = new Map<number, TRow[]>()
+	private _rangeCache = new CLruMap<number, TRow[]>(DEFAULT_RANGE_CACHE_MAX_PAGES)
 	private _rangeCacheSignature: string | null = null
 	private _inFlightRangePages = new Map<number, Promise<TRow[]>>()
 	private _verifiedStream: {
@@ -646,13 +649,23 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			}
 			const pStart = (page - 1) * ps
 			const pEnd = this._rowCount > 0 ? Math.min(pStart + ps, this._rowCount) : pStart + ps
-			if (
-				(this._loadedQuerySignature === null || this._loadedQuerySignature === sig) &&
-				this._allData.length >= pEnd &&
-				(page === 1 || (this._loadedThroughPage !== null && page <= this._loadedThroughPage))
-			) {
-				const existing = this._allData.slice(pStart, pEnd)
-				if (existing.length > 0 && existing.every(r => r !== undefined)) {
+			if (this._loadedQuerySignature === null || this._loadedQuerySignature === sig) {
+				let existing: TRow[] | null = null
+				if (
+					this._loadedThroughPage !== null &&
+					this._currentPage === 1 &&
+					page <= this._loadedThroughPage &&
+					this._allData.length >= pEnd
+				) {
+					existing = this._allData.slice(pStart, pEnd)
+				} else if (
+					this._loadedThroughPage === null &&
+					page === this._currentPage &&
+					this._allData.length >= (pEnd - pStart)
+				) {
+					existing = this._allData.slice(0, pEnd - pStart)
+				}
+				if (existing && existing.length > 0 && existing.every(r => r !== undefined)) {
 					this._rangeCache.set(page, existing)
 					return existing
 				}

@@ -340,10 +340,11 @@ export function computeRequestUniqueKey(
 		}
 	}
 	const encSuffix = encOptions?.enabled ? `|enc_${encDiscriminator}` : ''
+	const skipDecSuffix = options?.skipDecryption ? '|skipDec' : ''
 
 	if (options?.key) {
 		const authSuffix = authTenantIdentity ? `|${hashIdentity(authTenantIdentity)}` : ''
-		const fullKey = `${options.key}${encSuffix}${authSuffix}`
+		const fullKey = `${options.key}${encSuffix}${skipDecSuffix}${authSuffix}`
 		return namespace ? `${namespace}:${fullKey}` : fullKey
 	}
 
@@ -359,6 +360,9 @@ export function computeRequestUniqueKey(
 	}
 	if (encSuffix) {
 		parts.push(encSuffix.slice(1))
+	}
+	if (skipDecSuffix) {
+		parts.push('skipDec')
 	}
 
 	const baseKey = parts.join('|')

@@ -102,7 +102,7 @@ export function resolveNormalizeOptions(
 	if (searchIndex?.options) {
 		return searchIndex.options
 	}
-	const effectiveLocale = encryption?.locale ?? instanceLocale ?? optionsLocale
+	const effectiveLocale = instanceLocale ?? optionsLocale ?? encryption?.locale
 	if (effectiveLocale || encryption?.asciiFold || encryption?.normalizer) {
 		return {
 			locale: effectiveLocale,

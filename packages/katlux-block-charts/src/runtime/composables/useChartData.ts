@@ -18,6 +18,26 @@ export interface IUseChartDataOptions {
 }
 
 /**
+ * Strips `undefined`/`null` holes from sparse arrays (e.g. on-demand batch buffers)
+ * without allocating a new array when the source is already dense.
+ */
+function compactSparseRows<T>(rows: T[]): T[] {
+	for (let i = 0; i < rows.length; i++) {
+		if (rows[i] === undefined || rows[i] === null) {
+			const compacted: T[] = []
+			for (let j = 0; j < rows.length; j++) {
+				const item = rows[j]
+				if (item !== undefined && item !== null) {
+					compacted.push(item)
+				}
+			}
+			return compacted
+		}
+	}
+	return rows
+}
+
+/**
  * Extracts item rows from a Katlux DataProvider instance.
  * Prioritizes complete unpaginated datasets (filteredData or allData)
  * so charts display all data points instead of being truncated to pageData (e.g. pageSize: 10).
@@ -48,10 +68,10 @@ export function extractProviderItems<T = any>(
 		const rowMap = isRef((instance as any)._rowMap) ? (instance as any)._rowMap.value : (instance as any)._rowMap
 		if (Array.isArray(rowMap)) {
 			if (hasActiveFilter) {
-				return rowMap as T[]
+				return compactSparseRows(rowMap as T[])
 			}
 			if (rowMap.length > 0) {
-				return rowMap as T[]
+				return compactSparseRows(rowMap as T[])
 			}
 		}
 
@@ -59,10 +79,10 @@ export function extractProviderItems<T = any>(
 		if (Array.isArray(filtered)) {
 			if (hasActiveFilter) {
 				// An active filter matched 0 rows -> return empty array rather than unfiltered allData
-				return filtered as T[]
+				return compactSparseRows(filtered as T[])
 			}
 			if (filtered.length > 0) {
-				return filtered as T[]
+				return compactSparseRows(filtered as T[])
 			}
 		}
 	}
@@ -70,7 +90,7 @@ export function extractProviderItems<T = any>(
 	// 2b. Check unpaginatedData (authoritative full-dataset cache from server fetchAll())
 	const unpaginated = isRef((instance as any).unpaginatedData) ? (instance as any).unpaginatedData.value : (instance as any).unpaginatedData
 	if (Array.isArray(unpaginated)) {
-		return unpaginated as T[]
+		return compactSparseRows(unpaginated as T[])
 	}
 
 	// 3. Check allData (unpaginated full dataset)
@@ -80,7 +100,7 @@ export function extractProviderItems<T = any>(
 		if (hasActiveFilter && Array.isArray(filtered)) {
 			return []
 		}
-		return all as T[]
+		return compactSparseRows(all as T[])
 	}
 
 	// 3. Check accumulated _allData (accumulated dataset on server providers)
@@ -89,7 +109,7 @@ export function extractProviderItems<T = any>(
 		if (hasActiveFilter && Array.isArray(filtered)) {
 			return []
 		}
-		return accumulated as T[]
+		return compactSparseRows(accumulated as T[])
 	}
 
 	// 4. Fallback to pageData
@@ -97,11 +117,11 @@ export function extractProviderItems<T = any>(
 	if (!raw) return []
 
 	if (Array.isArray(raw)) {
-		return raw as T[]
+		return compactSparseRows(raw as T[])
 	}
 
 	if (Array.isArray(raw.rows)) {
-		return raw.rows as T[]
+		return compactSparseRows(raw.rows as T[])
 	}
 
 	return []

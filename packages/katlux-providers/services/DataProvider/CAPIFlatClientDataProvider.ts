@@ -111,7 +111,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 	}
 
 	protected _scheduleStreamRefresh(reqGen: number): void {
-		this._clearStreamRefreshTimer()
+		if (this._streamRefreshTimer !== undefined) return
 		this._streamRefreshTimer = setTimeout(() => {
 			this._streamRefreshTimer = undefined
 			if (reqGen !== this._requestGeneration) return
@@ -184,7 +184,9 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			const safeRows = Array.isArray(incomingRows) ? incomingRows : []
 			if (normalized?.rowCount !== undefined) {
 				this._expectedRowCount = normalized.rowCount
-				this.rowCount = normalized.rowCount
+				if (!this.filter || this.filter.active === false) {
+					this.rowCount = normalized.rowCount
+				}
 				this._optimisticRowCountDelta = 0
 			}
 			this._lastDataReceivedPromise = (async () => {
@@ -531,7 +533,9 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			if (norm1?.rowCount !== undefined) {
 				const adjustedTotal = Math.max(0, norm1.rowCount + this._optimisticRowCountDelta)
 				this._expectedRowCount = adjustedTotal
-				this.rowCount = adjustedTotal
+				if (!this.filter || this.filter.active === false) {
+					this.rowCount = adjustedTotal
+				}
 			}
 			const processed1 = await this._processIncomingRows(Array.isArray(batch1Rows) ? batch1Rows : [], isStale)
 			if (!processed1 || isStale()) return
