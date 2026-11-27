@@ -236,9 +236,9 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 				emit('dayClicked', date, getDayMark(date))
 			} else {
 				// Completing range
-				let start = current[0] as Date
+				let start = parseDateValue(current[0]) || (current[0] as Date)
 				let end = date
-				if (end.getTime() < start.getTime()) {
+				if (start instanceof Date && end.getTime() < start.getTime()) {
 					const tmp = start
 					start = end
 					end = tmp

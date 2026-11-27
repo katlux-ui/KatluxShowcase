@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { useKDatePickerLogic, KDatePickerDefaultProps, type KDatePickerProps, areDateValuesEqual } from './KDatePicker.logic'
+import { useKDatePickerLogic, KDatePickerDefaultProps, areDateValuesEqual } from './KDatePicker.logic'
+import type { KDatePickerProps } from './types'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, watch } from 'vue'
 import KDatePickerDefault from '../../presets/default/components/KDatePicker/KDatePicker.vue'
@@ -105,7 +106,7 @@ watch(_date, (newDate, oldDate) => {
 		}
 
 		if (newDate.length === 2 && newDate[0] && newDate[1]) {
-			if (!areDateValuesEqual(newDate, props.modelValue) && !areDateValuesEqual(newDate, props.day)) {
+			if (!areDateValuesEqual(newDate, props.modelValue, props.valueMode) && !areDateValuesEqual(newDate, props.day, props.valueMode)) {
 				emitDateValueUpdate(newDate)
 			}
 		}
@@ -120,7 +121,7 @@ watch(_date, (newDate, oldDate) => {
 		}
 
 		const isUncontrolledClear = props.modelValue === undefined && props.day === undefined && !isEmptyDateValue(oldDate) && isEmptyDateValue(newDate)
-		if (isUncontrolledClear || (!areDateValuesEqual(newDate, props.modelValue) && !areDateValuesEqual(newDate, props.day))) {
+		if (isUncontrolledClear || (!areDateValuesEqual(newDate, props.modelValue, props.valueMode) && !areDateValuesEqual(newDate, props.day, props.valueMode))) {
 			emitDateValueUpdate(newDate)
 		}
 	}

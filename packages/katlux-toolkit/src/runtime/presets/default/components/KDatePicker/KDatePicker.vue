@@ -42,7 +42,7 @@ import type {
 	IMarkedDay,
 	IDefinedDay,
 } from '#toolkit/components/KCalendar/types'
-import type { IDatePickerQuickPreset } from '#toolkit/components/KDatePicker/KDatePicker.logic'
+import type { IDatePickerQuickPreset } from '#toolkit/components/KDatePicker/types'
 
 const { t } = useKatluxI18n()
 const activatorRef = ref<HTMLElement | null>(null)

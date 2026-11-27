@@ -1239,7 +1239,7 @@
     "typeImports": [
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
       "import type {\n\tIMarkedDay,\n\tIDefinedDay,\n} from '#toolkit/components/KCalendar/types'",
-      "import type { IDatePickerQuickPreset } from '#toolkit/components/KDatePicker/KDatePicker.logic'"
+      "import type { IDatePickerQuickPreset } from '#toolkit/components/KDatePicker/types'"
     ]
   },
   "KDateTimePicker": {

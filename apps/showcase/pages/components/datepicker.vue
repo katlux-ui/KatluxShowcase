@@ -64,6 +64,30 @@ KTabs
 				CodeBlock
 					pre.
 						KDatePicker(v-model="date" v-model:isOpen="isOpen" :definedDays="definedDays" format="MM-DD-YYYY")
+
+		ShowcaseViewer(title="Date-Only Value Mode (Timezone-Safe YYYY-MM-DD)")
+			template(#showcase)
+				KGrid(direction="column" gap="1rem")
+					p Set #[code valueMode="date-only"] to bind canonical #[code YYYY-MM-DD] strings instead of local-midnight #[code Date] objects, preventing day shifts across timezones and SSR/CSR hydration while preserving your chosen display #[code format].
+					KGrid(align="center" gap="1rem")
+						KDatePicker(
+							label="Date-Only String"
+							v-model="dateOnlyValue"
+							valueMode="date-only"
+							format="MM-DD-YYYY"
+							showClear
+						)
+					p Bound Model Value: {{ dateOnlyValue }}
+			template(#code)
+				CodeBlock
+					pre.
+						KDatePicker(
+							label="Date-Only String"
+							v-model="dateOnlyValue"
+							valueMode="date-only"
+							format="MM-DD-YYYY"
+							showClear
+						)
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
@@ -140,6 +164,11 @@ KTabs
 									td false
 									td Enable date range selection mode emitting [startDate, endDate].
 								tr
+									td valueMode
+									td 'date' | 'date-only'
+									td 'date'
+									td Model value representation: local Date objects ('date') or timezone-safe YYYY-MM-DD strings ('date-only').
+								tr
 									td placeholder
 									td string
 									td ''
@@ -191,6 +220,7 @@ KTabs
 
 	const alignLeftDate = ref('')
 	const alignRightDate = ref('')
+	const dateOnlyValue = ref('2025-04-11')
 
 	const validationStatesProvider = new CFlatClientDataProvider()
 	validationStatesProvider.setData([

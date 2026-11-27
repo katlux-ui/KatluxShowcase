@@ -1,11 +1,11 @@
 # [TASK-168] Fix KDatePicker timezone/SSR day-shifting and add date-only value mode
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `post-opensource`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:53:48.958Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-11-28
 
 ---
 
@@ -25,4 +25,4 @@ Affected files: `KDatePicker.logic.ts:118, 137, 248`
 
 ## 3. Acceptance Criteria
 
-- [ ] Introduce or support a timezone-safe date-only value mode (or normalize internal/external date handling) so dates do not shift days across timezones or SSR/CSR boundaries.
+- [x] Introduce or support a timezone-safe date-only value mode (or normalize internal/external date handling) so dates do not shift days across timezones or SSR/CSR boundaries.
