@@ -28,10 +28,46 @@ import {
 } from './requestHelpers/requestExecutionHelpers'
 
 export class RequestProvider {
-	private static _activeProvidersWithEncryption: Set<RequestProvider> = new Set()
+	private static _activeProvidersWithEncryption: Set<WeakRef<RequestProvider>> = new Set()
+	private static _providerWeakRefs: WeakMap<RequestProvider, WeakRef<RequestProvider>> = new WeakMap()
+	private static _providerRegistryCleanup: FinalizationRegistry<WeakRef<RequestProvider>> | null =
+		typeof FinalizationRegistry !== 'undefined'
+			? new FinalizationRegistry<WeakRef<RequestProvider>>((ref) => {
+				RequestProvider._activeProvidersWithEncryption.delete(ref)
+			})
+			: null
+
+	private static unregisterEncryptedProvider(provider: RequestProvider): void {
+		const existingRef = this._providerWeakRefs.get(provider)
+		if (existingRef) {
+			this._activeProvidersWithEncryption.delete(existingRef)
+			this._providerWeakRefs.delete(provider)
+			this._providerRegistryCleanup?.unregister(existingRef)
+		}
+	}
+
+	private static getLiveEncryptedProviders(): RequestProvider[] {
+		const liveProviders: RequestProvider[] = []
+		for (const ref of this._activeProvidersWithEncryption) {
+			const provider = ref.deref()
+			if (!provider || !provider.encryption?.enabled || isServerContext(provider._ambientContext)) {
+				this._activeProvidersWithEncryption.delete(ref)
+				this._providerRegistryCleanup?.unregister(ref)
+				if (provider) this._providerWeakRefs.delete(provider)
+				continue
+			}
+			liveProviders.push(provider)
+		}
+		return liveProviders
+	}
 
 	static resolveCipherProvider(kid?: string): IEncryptionProvider | undefined {
-		const providers = [...this._activeProvidersWithEncryption].reverse()
+		const ambientCtx = resolveEffectiveContext(undefined, RequestProvider.contextResolver)
+		if (isServerContext(ambientCtx)) {
+			return undefined
+		}
+
+		const providers = this.getLiveEncryptedProviders().reverse()
 		if (kid) {
 			if (isForbiddenKeyringKid(kid)) {
 				return undefined
@@ -56,11 +92,11 @@ export class RequestProvider {
 					return p.getCipherProvider(enc)
 				}
 			}
+			return undefined
 		}
-		for (const p of providers) {
-			if (p.encryption?.enabled) {
-				return p.getCipherProvider(p.encryption)
-			}
+
+		if (providers.length === 1 && providers[0].encryption?.enabled) {
+			return providers[0].getCipherProvider(providers[0].encryption)
 		}
 		return undefined
 	}
@@ -71,6 +107,13 @@ export class RequestProvider {
 	static resetEphemeralKeyDiscriminators(): void {
 		resetEphemeralDiscriminators()
 		RequestProvider.inFlightBridges.clear()
+		for (const ref of RequestProvider._activeProvidersWithEncryption) {
+			RequestProvider._providerRegistryCleanup?.unregister(ref)
+			const provider = ref.deref()
+			if (provider) {
+				RequestProvider._providerWeakRefs.delete(provider)
+			}
+		}
 		RequestProvider._activeProvidersWithEncryption.clear()
 	}
 
@@ -147,6 +190,18 @@ export class RequestProvider {
 		}
 	}
 
+	private registerEncryptedProvider(contextOverride?: any): void {
+		RequestProvider.unregisterEncryptedProvider(this)
+		if (!this.encryption?.enabled) return
+		const ctx = contextOverride ?? this.resolveContext() ?? this._ambientContext
+		if (isServerContext(ctx)) return
+		if (typeof WeakRef === 'undefined') return
+		const ref = new WeakRef(this)
+		RequestProvider._providerWeakRefs.set(this, ref)
+		RequestProvider._activeProvidersWithEncryption.add(ref)
+		RequestProvider._providerRegistryCleanup?.register(this, ref, ref)
+	}
+
 	setEncryption(encryption?: IProviderEncryptionOptions): void {
 		if (this._lastEncryptionConfig && this._lastEncryptionConfig !== encryption) {
 			const scopedOld = this._scopedCipherProviders.get(this._lastEncryptionConfig)
@@ -159,8 +214,7 @@ export class RequestProvider {
 		this.encryption = encryption
 		this._cachedCipherProvider = undefined
 		this._lastEncryptionConfig = undefined
-		RequestProvider._activeProvidersWithEncryption.delete(this)
-		if (encryption?.enabled) RequestProvider._activeProvidersWithEncryption.add(this)
+		this.registerEncryptedProvider()
 	}
 
 	clearEncryption(): void {
@@ -174,7 +228,20 @@ export class RequestProvider {
 		this.encryption = undefined
 		this._cachedCipherProvider = undefined
 		this._lastEncryptionConfig = undefined
-		RequestProvider._activeProvidersWithEncryption.delete(this)
+		RequestProvider.unregisterEncryptedProvider(this)
+	}
+
+	/**
+	 * Disposes this RequestProvider instance, wiping cached cipher material,
+	 * removing static registry references, and releasing captured context/callbacks.
+	 */
+	dispose(): void {
+		this.clearEncryption()
+		RequestProviderRegistry.unregister(this)
+		this._ambientContext = undefined
+		this.lastUrl = undefined
+		this.lastOptions = undefined
+		this.dataReceivedCallback = undefined
 	}
 
 	onDataReceived(callback: (data: any, generation?: number, url?: string) => void): void {
@@ -319,7 +386,7 @@ export class RequestProvider {
 				const encOptions = effectiveOptions.encryption
 				let effectiveBody = effectiveOptions.body
 				if (encOptions?.enabled && effectiveBody !== undefined && effectiveBody !== null) {
-					RequestProvider._activeProvidersWithEncryption.add(this)
+					this.registerEncryptedProvider(resolvedCtx)
 					effectiveBody = await prepareEncryptedQueuedBody(
 						url, method, effectiveOptions.query, effectiveBody, encOptions,
 						(opts) => this.getCipherProvider(opts)

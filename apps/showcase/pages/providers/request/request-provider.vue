@@ -172,7 +172,15 @@ KTabs
 										NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
 										|  or custom 
 										NuxtLink(to="/providers/classes/AEncryptionProvider") AEncryptionProvider
-										| . See #[NuxtLink(to="/providers/request/encryption") Payload Encryption Guide].
+										| . Client-only weak-reference tracking avoids SSR retention and cross-user cipher leaks. See #[NuxtLink(to="/providers/request/encryption") Payload Encryption Guide].
+								tr
+									td clearEncryption
+									td () => void
+									td Disposes cached cipher instances, clears encryption options, and unregisters the provider from client cipher resolution.
+								tr
+									td dispose
+									td () => void
+									td Tears down the provider by clearing encryption and cached ciphers, unregistering from RequestProviderRegistry, and releasing captured request context and callbacks.
 								tr
 									td options.encryption
 									td

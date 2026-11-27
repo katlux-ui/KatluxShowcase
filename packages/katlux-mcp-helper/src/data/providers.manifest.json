@@ -612,40 +612,65 @@
   },
   "RequestProvider": {
     "name": "RequestProvider",
-    "description": "Composable HTTP client with in-flight request deduplication, multi-tier caching, SSR hydration bridging, and offline mutation queue.",
+    "description": "Composable HTTP client with in-flight request deduplication, multi-tier caching, payload encryption, SSR isolation, and offline mutation queue.",
     "type": "client",
     "constructorOptions": [
       {
-        "name": "baseURL",
-        "type": "string",
-        "description": "Base endpoint URL"
+        "name": "provider",
+        "type": "ACacheProvider | ECacheStrategy",
+        "description": "Optional default cache backend or strategy"
       },
       {
-        "name": "cacheStrategy",
-        "type": "ECacheStrategy",
-        "description": "Default cache engine"
+        "name": "lifetime",
+        "type": "number",
+        "description": "Default cache TTL in milliseconds"
+      },
+      {
+        "name": "deduplicate",
+        "type": "boolean",
+        "description": "Toggle in-flight GET request deduplication (default: true)"
       }
     ],
     "methods": [
       {
-        "name": "get",
+        "name": "registerRequest",
         "signature": "<T>(url: string, options?: IRequestOptions) => Promise<T>",
-        "description": "Deduplicated GET request"
+        "description": "Executes a deduplicated request, enqueues offline mutations, or notifies tagged providers"
       },
       {
-        "name": "post",
-        "signature": "<T>(url: string, body: any, options?: IRequestOptions) => Promise<T>",
-        "description": "POST mutation"
+        "name": "request",
+        "signature": "<T>(url: string, options?: IRequestOptions) => Promise<T>",
+        "description": "Executes an HTTP request with caching, SSR cookie forwarding, and payload encryption"
       },
       {
-        "name": "mutateOffline",
-        "signature": "<T>(url: string, body: any, options?: IRequestOptions) => Promise<T>",
-        "description": "Queues mutation when offline"
+        "name": "setEncryption",
+        "signature": "(encryption?: IProviderEncryptionOptions) => void",
+        "description": "Configures payload/field encryption and registers client-only WeakRef cipher lookup"
+      },
+      {
+        "name": "clearEncryption",
+        "signature": "() => void",
+        "description": "Disposes cached ciphers, removes encryption config, and unregisters from client cipher lookup"
+      },
+      {
+        "name": "dispose",
+        "signature": "() => void",
+        "description": "Clears encryption, unregisters from RequestProviderRegistry, and releases captured context and callbacks"
+      },
+      {
+        "name": "resolveCipherProvider",
+        "signature": "(kid?: string) => IEncryptionProvider | undefined",
+        "description": "Static client-only strict cipher lookup by exact kid (returns undefined in SSR, on missing kid, or on ambiguous multi-provider lookup)"
+      },
+      {
+        "name": "refresh",
+        "signature": "(hardRefresh?: boolean) => Promise<any>",
+        "description": "Re-runs the last recorded GET request with optional cache bypass"
       }
     ],
     "cachingSupported": true,
-    "encryptionSupported": false,
-    "recipe": "const request = new RequestProvider({\n  cacheStrategy: ECacheStrategy.Memory,\n  cacheLifetime: 60000\n})\nconst data = await request.get('/api/stats')"
+    "encryptionSupported": true,
+    "recipe": "const request = new RequestProvider(ECacheStrategy.Memory, 60000)\nconst data = await request.registerRequest('/api/stats', { method: 'GET' })"
   },
   "EncryptionProviderFactory": {
     "name": "EncryptionProviderFactory",

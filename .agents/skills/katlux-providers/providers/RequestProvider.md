@@ -8,6 +8,10 @@ The core engine for all HTTP communication, supporting deduplication, tag-based 
 | `setCacheLifetime(ms)` | `number` | Sets default global expiration (milliseconds) |
 | `setDeduplicate(bool)` | `boolean` | Toggle request deduplication |
 | `onDataReceived(cb)` | `<T = unknown>(data: T, generation?: number) => void` | Registers a callback triggered when data is successfully received (passes request generation if available) |
+| `setEncryption(opts)` | `IProviderEncryptionOptions \| undefined` | Configures payload/field encryption, disposes replaced ciphers, and registers a client-only `WeakRef` entry for offline queue cipher lookup (never registered on SSR) |
+| `clearEncryption()` | None | Disposes cached cipher instances, clears encryption options, and removes the provider from client cipher resolution |
+| `dispose()` | None | Calls `clearEncryption()`, unregisters from `RequestProviderRegistry`, and releases captured request context, last request state, and callbacks |
+| `RequestProvider.resolveCipherProvider(kid?)` | `string \| undefined` | Static client-only cipher lookup used by `RequestQueue`. Always returns `undefined` on SSR, returns `undefined` when an explicit `kid` has no exact match (never falls back to another provider), and only resolves an unspecified `kid` when a single unambiguous client encrypted provider is active |
 | `refresh(hardRefresh)` | `boolean` | Re-runs the last GET request (non-GET mutations are never recorded or replayed). Cache will only be overridden if `hardRefresh` parameter is true. |
 
 - **Constructor**: `new RequestProvider(provider?, lifetime?, deduplicate?, tags?)`

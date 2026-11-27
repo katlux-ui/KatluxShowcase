@@ -559,9 +559,11 @@ describe('TASK-135: Keyring Prototype-Pollution & Object.prototype kid Lookup Pr
 			expect(cipherB).toBeDefined()
 			expect(cipherA).not.toBe(cipherB)
 
-			// Inherited property on providerA must not match providerA (falls back to most recent active providerB, not providerA)
+			// Inherited property on providerA must not match providerA or fall back to any other provider
 			const fallbackCipher = RequestProvider.resolveCipherProvider('leakedKid')
-			expect(fallbackCipher).toBe(cipherB)
+			expect(fallbackCipher).toBeUndefined()
+			providerA.dispose()
+			providerB.dispose()
 		})
 	})
 
