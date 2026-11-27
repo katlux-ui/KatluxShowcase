@@ -54,19 +54,23 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 			expect(monthRange!.max).toBe(Date.UTC(2026, 3, 1, 0, 0, 0, 0) - 1)
 		})
 
-		it('computes ISO week granularity bucket keys', () => {
-			const weekKey = computeDateBucket(sampleIso, 'week')
+		it('computes ISO week granularity bucket keys when explicitly opted in', () => {
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			const weekKey = computeDateBucket(sampleIso, 'week', { allowNarrowGranularity: true })
 			expect(weekKey).toMatch(/^2026-W\d{2}$/)
 			const weekRange = getDateBucketRange(weekKey!, 'week')
 			expect(weekRange).not.toBeNull()
 			expect(weekRange!.max - weekRange!.min).toBe(7 * 86400000 - 1)
+			warnSpy.mockRestore()
 		})
 
-		it('computes day granularity bucket keys', () => {
-			expect(computeDateBucket(sampleIso, 'day')).toBe('2026-03-15')
+		it('computes day granularity bucket keys when explicitly opted in', () => {
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			expect(computeDateBucket(sampleIso, 'day', { allowNarrowGranularity: true })).toBe('2026-03-15')
 			const dayRange = getDateBucketRange('2026-03-15', 'day')
 			expect(dayRange!.min).toBe(Date.UTC(2026, 2, 15, 0, 0, 0, 0))
 			expect(dayRange!.max).toBe(Date.UTC(2026, 2, 15, 23, 59, 59, 999))
+			warnSpy.mockRestore()
 		})
 
 		it('resolves date bucket candidates across operators', () => {

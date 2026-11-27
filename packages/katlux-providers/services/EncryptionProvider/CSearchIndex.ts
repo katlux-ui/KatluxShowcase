@@ -68,7 +68,10 @@ export class CSearchIndex {
 			options?.rangeBuckets || options?.shadowBuckets
 		if (rangeBuckets) {
 			for (const [f, cfg] of Object.entries(rangeBuckets)) {
-				validateRangeBucketConfig(cfg, f, { allowSensitiveBucket: options?.allowSensitiveBucket })
+				validateRangeBucketConfig(cfg, f, {
+					allowSensitiveBucket: options?.allowSensitiveBucket,
+					policy: options?.rangeBucketPolicy
+				})
 				this._indexedFields.add(f)
 			}
 		}
@@ -118,7 +121,10 @@ export class CSearchIndex {
 		this.options.rangeBuckets = rangeBuckets
 		if (rangeBuckets) {
 			for (const [f, cfg] of Object.entries(rangeBuckets)) {
-				validateRangeBucketConfig(cfg, f, { allowSensitiveBucket: this.options?.allowSensitiveBucket })
+				validateRangeBucketConfig(cfg, f, {
+					allowSensitiveBucket: this.options?.allowSensitiveBucket,
+					policy: this.options?.rangeBucketPolicy
+				})
 				this._indexedFields.add(f)
 			}
 		}
@@ -138,6 +144,7 @@ export class CSearchIndex {
 		if (!fieldOrConfig) return undefined
 		return computeRangeBucket(val, fieldOrConfig, fieldName, {
 			allowSensitiveBucket: this.options?.allowSensitiveBucket,
+			policy: this.options?.rangeBucketPolicy,
 			...options
 		})
 	}
@@ -159,6 +166,7 @@ export class CSearchIndex {
 		if (!fieldOrConfig) return new Set()
 		return resolveBucketsForRange(operator, targetValue, fieldOrConfig, knownBuckets, fieldName, {
 			allowSensitiveBucket: this.options?.allowSensitiveBucket,
+			policy: this.options?.rangeBucketPolicy,
 			...options
 		})
 	}

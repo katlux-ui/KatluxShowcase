@@ -9,6 +9,43 @@ export type TBlindIndexKeyStatus = 'active' | 'search-only' | 'retired'
 export type TDateBucketGranularity = 'year' | 'quarter' | 'month' | 'week' | 'day'
 
 /**
+ * Schema-driven sensitivity classification for range-bucketed fields.
+ * Language-independent alternative to field-name heuristics.
+ */
+export type TRangeBucketSensitivity =
+	| 'standard'
+	| 'financial'
+	| 'identifier'
+	| 'creditScore'
+	| 'age'
+	| 'sensitiveDate'
+
+/**
+ * Custom per-field range bucket policy rule.
+ */
+export interface IRangeBucketFieldPolicyRule {
+	readonly classification?: TRangeBucketSensitivity
+	readonly minStep?: number
+	readonly maxBucketCount?: number
+	readonly allowedGranularities?: readonly TDateBucketGranularity[]
+}
+
+/**
+ * Schema/configuration-driven range bucket security policy override.
+ * Enforces language-independent minimum widths, bucket counts, and coarse date granularities.
+ */
+export interface IRangeBucketPolicyOverride {
+	/** Minimum numeric bucket width floor applied to all non-class fields (cannot weaken built-in floor without allowNarrowStep) */
+	defaultMinStep?: number
+	/** Maximum allowed bucket count across a bounded numeric domain (default: 200) */
+	defaultMaxBucketCount?: number
+	/** Allowed coarse date granularities for general fields (intersection with built-in coarse default ['year', 'quarter', 'month']) */
+	defaultAllowedDateGranularities?: readonly TDateBucketGranularity[]
+	/** Language-independent schema mapping of field names (e.g. 'maas', 'tckn', 'dogum_tarihi') to sensitivity classes or custom rules */
+	fieldPolicies?: Record<string, TRangeBucketSensitivity | IRangeBucketFieldPolicyRule>
+}
+
+/**
  * Configuration for date/timestamp shadow range bucketing.
  *
  * @security Deterministic Shadow-Bucket Range Index:
@@ -16,16 +53,21 @@ export type TDateBucketGranularity = 'year' | 'quarter' | 'month' | 'week' | 'da
  * temporal distribution profiling (equivalent to coarse Order-Preserving Encryption).
  * Not IND-CPA / not zero-leakage.
  *
- * DO NOT USE fine granularities (`'week'`, `'day'`) on high-sensitivity personal data
- * fields such as `birthDate`, `dateOfBirth`, or `dob`; prefer `'year'` or `'quarter'`,
- * or leave the field as unindexed AES-256-GCM.
+ * Coarse granularities (`'year'`, `'quarter'`, `'month'`) are allowed by default across all fields.
+ * Fine granularities (`'week'`, `'day'`) — especially day-precision buckets that expose exact calendar dates —
+ * throw `ERR_BUCKET_STEP_TOO_NARROW` across ALL fields unless `allowNarrowGranularity: true` is explicitly
+ * opted in on that field.
  */
 export interface IDateRangeBucketConfig {
 	type: 'date'
 	granularity?: TDateBucketGranularity
 	minDate?: Date | string | number
 	maxDate?: Date | string | number
-	/** Explicitly suppress narrow-granularity warnings on sensitive date fields */
+	/** Language-independent sensitivity classification for this field */
+	sensitivity?: TRangeBucketSensitivity
+	/** Optional tighter subset of permitted date granularities for this field */
+	allowedGranularities?: readonly TDateBucketGranularity[]
+	/** Explicit per-field opt-in to allow fine granularities ('week', 'day', or 'month' on sensitive dates) with a warning */
 	allowNarrowGranularity?: boolean
 	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
 	allowSensitiveBucket?: boolean
@@ -38,10 +80,10 @@ export interface IDateRangeBucketConfig {
  * Stepped buckets leak value frequency distributions and ordering relations across buckets
  * (coarse OPE-equivalent leakage; NOT IND-CPA and NOT zero-leakage).
  *
- * DO NOT USE narrow steps (`step < 100` throws `ERR_BUCKET_STEP_TOO_NARROW` by default)
- * or fine increments on high-sensitivity personal data (`salary`, `age`, `birthDate`,
- * `creditScore`, `income`, `ssn`, etc.). For sensitive financial data, prefer coarse
- * tier bucketing (e.g. `$25,000+` salary bands) or unindexed AES-256-GCM.
+ * Universal minimum bucket width (`DEFAULT_MIN_BUCKET_STEP` = 100) and bounded-domain bucket count
+ * cap (`DEFAULT_MAX_BUCKET_COUNT` = 200) are enforced across all fields regardless of field naming or locale.
+ * Declare `sensitivity` explicitly for high-sensitivity numeric data (`'financial'`, `'identifier'`, etc.),
+ * or keep sensitive columns as unindexed AES-256-GCM.
  */
 export interface ISteppedRangeBucketConfig {
 	type: 'stepped'
@@ -50,11 +92,15 @@ export interface ISteppedRangeBucketConfig {
 	max?: number
 	ceiling?: number
 	floor?: number
-	/** Minimum allowed bucket step width (defaults to `DEFAULT_MIN_BUCKET_STEP` = 100) */
+	/** Language-independent sensitivity classification for this field */
+	sensitivity?: TRangeBucketSensitivity
+	/** Minimum allowed bucket step width (tighten-only above policy floor; defaults to `DEFAULT_MIN_BUCKET_STEP` = 100) */
 	minStep?: number
-	/** Alias for `minStep`: minimum allowed bucket interval width */
+	/** Alias for `minStep`: minimum allowed bucket interval width (tighten-only above policy floor) */
 	minBucketWidth?: number
-	/** Explicit opt-in to allow steps below `minStep` (emits a configuration warning; `step <= 0` still rejected) */
+	/** Optional tighter maximum bucket count cap across a bounded domain [min/floor, max/ceiling] (default: 200) */
+	maxBucketCount?: number
+	/** Explicit opt-in to allow steps below the effective floor (emits a configuration warning; `step <= 0` still rejected) */
 	allowNarrowStep?: boolean
 	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
 	allowSensitiveBucket?: boolean
@@ -66,17 +112,21 @@ export interface ISteppedRangeBucketConfig {
  * @security Deterministic Shadow-Bucket Range Index:
  * Threshold buckets leak bucket membership frequency and ordering across tiers (NOT zero-leakage).
  *
- * For high-sensitivity fields (`salary`, `age`, `creditScore`, etc.), use broad intervals
- * (e.g. `[0, 25000, 50000, 100000, 250000]`) rather than narrow bands, or use unindexed AES-256-GCM.
+ * Universal minimum threshold gap (`DEFAULT_MIN_BUCKET_STEP` = 100) and maximum tier count
+ * (`DEFAULT_MAX_BUCKET_COUNT` = 200) are enforced across all fields regardless of field naming or locale.
  */
 export interface ITierRangeBucketConfig {
 	type: 'tier' | 'threshold'
 	thresholds: number[]
-	/** Minimum allowed interval gap between consecutive thresholds (defaults to `DEFAULT_MIN_BUCKET_STEP` = 100) */
+	/** Language-independent sensitivity classification for this field */
+	sensitivity?: TRangeBucketSensitivity
+	/** Minimum allowed interval gap between consecutive thresholds (tighten-only above policy floor; defaults to `DEFAULT_MIN_BUCKET_STEP` = 100) */
 	minStep?: number
-	/** Alias for `minStep`: minimum allowed threshold gap width */
+	/** Alias for `minStep`: minimum allowed threshold gap width (tighten-only above policy floor) */
 	minBucketWidth?: number
-	/** Explicit opt-in to allow threshold gaps below `minStep` (emits a configuration warning) */
+	/** Optional tighter maximum tier bucket count cap (default: 200) */
+	maxBucketCount?: number
+	/** Explicit opt-in to allow threshold gaps below the effective floor (emits a configuration warning) */
 	allowNarrowStep?: boolean
 	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
 	allowSensitiveBucket?: boolean
@@ -165,6 +215,8 @@ export interface IRangeBucketFieldConfig {
 	column?: string
 	/** Range bucketing configuration ('date', 'stepped', or 'tier') */
 	config: TRangeBucketConfig
+	/** Language-independent sensitivity classification for this field */
+	sensitivity?: TRangeBucketSensitivity
 	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
 	allowSensitiveBucket?: boolean
 }
@@ -210,6 +262,8 @@ export interface IEncryptedFilterRewriteOptions extends INormalizeOptions {
 	normalizeOptions?: INormalizeOptions
 	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
 	allowSensitiveBucket?: boolean
+	/** Schema/configuration-driven range bucket security policy override */
+	rangeBucketPolicy?: IRangeBucketPolicyOverride
 	/** Generic fields map that may contain blindIndex, trigrams, and rangeBuckets */
 	fields?: Record<string, any>
 	/** Optional schema or token version identifier for generated query tokens */
@@ -449,6 +503,8 @@ export interface ISearchIndexOptions extends INormalizeOptions {
 	shadowBuckets?: Record<string, TRangeBucketConfig>
 	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
 	allowSensitiveBucket?: boolean
+	/** Schema/configuration-driven range bucket security policy override */
+	rangeBucketPolicy?: IRangeBucketPolicyOverride
 	idKey?: string
 	/**
 	 * Whether to allow matching against unscoped legacy blind index tokens (without field domain separation).

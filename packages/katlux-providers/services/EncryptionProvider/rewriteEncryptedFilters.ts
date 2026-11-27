@@ -111,7 +111,12 @@ export async function rewriteEncryptedFilters(
 			options.allowSensitiveBucket ||
 			(isFieldCfg && (rawEntry as IRangeBucketFieldConfig).allowSensitiveBucket)
 		)
-		validateRangeBucketConfig(cfg, fieldName, { allowSensitiveBucket })
+		const sensitivity = isFieldCfg ? (rawEntry as IRangeBucketFieldConfig).sensitivity : undefined
+		validateRangeBucketConfig(cfg, fieldName, {
+			allowSensitiveBucket,
+			sensitivity,
+			policy: options.rangeBucketPolicy
+		})
 	}
 
 	const normalizeOpts: INormalizeOptions | undefined = options.normalizeOptions ?? (

@@ -407,6 +407,33 @@ KTabs
 							td number
 							td Date.now()
 							td Optional reference epoch timestamp (ms) for deterministic signature freshness checks.
+						tr
+							td rangeBuckets
+							td
+								| Record&lt;string, 
+								NuxtLink(to="/providers/types/TRangeBucketConfig") TRangeBucketConfig
+								| &gt;
+							td undefined
+							td Deterministic shadow-bucket range index configuration across encrypted numeric or date columns.
+						tr
+							td shadowBuckets
+							td
+								| Record&lt;string, 
+								NuxtLink(to="/providers/types/TRangeBucketConfig") TRangeBucketConfig
+								| &gt;
+							td undefined
+							td Alias for #[code rangeBuckets].
+						tr
+							td allowSensitiveBucket
+							td boolean
+							td false
+							td Explicit opt-in required to use range bucketing on high-sensitivity fields (throws #[code ERR_RANGE_BUCKET_SENSITIVE_FIELD] otherwise).
+						tr
+							td rangeBucketPolicy
+							td
+								NuxtLink(to="/providers/interfaces/IRangeBucketPolicyOverride") IRangeBucketPolicyOverride
+							td undefined
+							td Schema/configuration-driven range bucket security policy override (language-independent #[code fieldPolicies], #[code defaultMinStep], #[code defaultMaxBucketCount], #[code defaultAllowedDateGranularities]).
 
 			KPanel
 

@@ -3,6 +3,9 @@ import { parseNumericValue } from '../utils/numericParsing'
 import type {
 	TRangeBucketConfig,
 	TDateBucketGranularity,
+	TRangeBucketSensitivity,
+	IRangeBucketFieldPolicyRule,
+	IRangeBucketPolicyOverride,
 	IDateRangeBucketConfig,
 	ISteppedRangeBucketConfig,
 	ITierRangeBucketConfig
@@ -11,10 +14,36 @@ import type {
 export { parseNumericValue }
 
 /**
- * Default minimum numeric bucket width enforced for non-sensitive fields to prevent
- * micro-bucketing (which approaches 1:1 deterministic equality leakage / exact value recovery).
+ * Default minimum numeric bucket width enforced universally across all range-bucketed fields
+ * to prevent micro-bucketing (which approaches 1:1 deterministic equality leakage / exact value recovery).
  */
 export const DEFAULT_MIN_BUCKET_STEP = 100
+
+/**
+ * Default maximum number of discrete buckets allowed across a bounded numeric domain
+ * (`[min/floor, max/ceiling]` or tier count) to prevent narrow domain-relative micro-bucketing
+ * regardless of field naming or locale.
+ */
+export const DEFAULT_MAX_BUCKET_COUNT = 200
+
+/**
+ * Universal safe default date granularities permitted across ALL date range-bucketed fields.
+ * Fine granularities (`'week'`, `'day'`) — especially day-precision exact-value buckets —
+ * are rejected by default unless `allowNarrowGranularity: true` is explicitly opted in on that field.
+ */
+export const DEFAULT_ALLOWED_DATE_GRANULARITIES: readonly TDateBucketGranularity[] = [
+	'year',
+	'quarter',
+	'month'
+]
+
+const KNOWN_DATE_GRANULARITIES: ReadonlySet<TDateBucketGranularity> = new Set([
+	'year',
+	'quarter',
+	'month',
+	'week',
+	'day'
+])
 
 /**
  * Safety upper bound on generated candidate buckets for unbounded/huge ranges so
@@ -26,6 +55,11 @@ const MAX_GENERATED_BUCKETS = 100_000
  * High-sensitivity personal and demographic fields where deterministic shadow-bucket
  * range indexes are prohibited by default (`ERR_RANGE_BUCKET_SENSITIVE_FIELD`) unless
  * `allowSensitiveBucket: true` is explicitly configured and per-class floors are respected.
+ *
+ * NOTE: Field-name matching is defense-in-depth only. Universal width/granularity defaults
+ * (`DEFAULT_MIN_BUCKET_STEP`, `DEFAULT_MAX_BUCKET_COUNT`, `DEFAULT_ALLOWED_DATE_GRANULARITIES`)
+ * and schema-driven `sensitivity` / `rangeBucketPolicy` apply across ALL fields regardless of
+ * naming or language.
  */
 export const SENSITIVE_RANGE_BUCKET_FIELDS: readonly string[] = [
 	'salary',
@@ -37,24 +71,32 @@ export const SENSITIVE_RANGE_BUCKET_FIELDS: readonly string[] = [
 	'age',
 	'birthDate',
 	'dateOfBirth',
-	'dob'
+	'dob',
+	'birthday'
 ]
 
 export interface ISensitiveFieldPolicyRule {
 	readonly classification: 'financial' | 'identifier' | 'creditScore' | 'age' | 'sensitiveDate'
 	readonly minStep?: number
+	readonly maxBucketCount?: number
 	readonly allowedGranularities?: readonly TDateBucketGranularity[]
 }
 
 /**
- * Per-class range bucket security policy (`rangeBucketPolicy`).
+ * Per-class and universal range bucket security policy (`rangeBucketPolicy`).
  *
- * Sensitive fields throw `ERR_RANGE_BUCKET_SENSITIVE_FIELD` by default unless `allowSensitiveBucket: true`
- * is explicitly set. Even with `allowSensitiveBucket: true`, each class enforces a minimum floor
- * (cannot be weakened by `minStep`) unless `allowNarrowStep: true` / `allowNarrowGranularity: true` is passed.
+ * - Universal defaults (`defaultMinStep`, `defaultMaxBucketCount`, `defaultAllowedDateGranularities`)
+ *   apply to ALL range-bucketed fields regardless of field name or locale.
+ * - Sensitive fields (matched via explicit schema `sensitivity` / `fieldPolicies`, or defense-in-depth
+ *   token-aware field matching) throw `ERR_RANGE_BUCKET_SENSITIVE_FIELD` by default unless
+ *   `allowSensitiveBucket: true` is explicitly set.
+ * - Even with `allowSensitiveBucket: true`, each class enforces its floor (cannot be weakened by `minStep`)
+ *   unless `allowNarrowStep: true` / `allowNarrowGranularity: true` is explicitly passed on that field.
  */
 export const RANGE_BUCKET_POLICY = {
 	defaultMinStep: DEFAULT_MIN_BUCKET_STEP,
+	defaultMaxBucketCount: DEFAULT_MAX_BUCKET_COUNT,
+	defaultAllowedDateGranularities: DEFAULT_ALLOWED_DATE_GRANULARITIES,
 	classes: {
 		financial: {
 			fields: new Set(['salary', 'income', 'compensation', 'networth']),
@@ -73,7 +115,7 @@ export const RANGE_BUCKET_POLICY = {
 			minStep: 10
 		},
 		sensitiveDate: {
-			fields: new Set(['birthdate', 'dateofbirth', 'dob']),
+			fields: new Set(['birthdate', 'dateofbirth', 'dob', 'birthday']),
 			allowedGranularities: ['year', 'quarter'] as readonly TDateBucketGranularity[]
 		}
 	}
@@ -83,15 +125,29 @@ export const RANGE_BUCKET_POLICY = {
 export const rangeBucketPolicy = RANGE_BUCKET_POLICY
 
 /**
- * Options controlling bucket width validation, sensitive-field opt-in, and narrow-bucket opt-in behavior.
+ * Options controlling bucket width validation, schema-driven sensitivity policy, and narrow-bucket opt-in behavior.
  */
 export interface IRangeBucketValidationOptions {
 	minStep?: number
 	minBucketWidth?: number
+	maxBucketCount?: number
+	allowedGranularities?: readonly TDateBucketGranularity[]
+	/** Language-independent schema sensitivity class for the validated field */
+	sensitivity?: TRangeBucketSensitivity
+	/** Schema/configuration-driven policy override (fieldPolicies, defaultMinStep, defaultMaxBucketCount, defaultAllowedDateGranularities) */
+	policy?: IRangeBucketPolicyOverride
 	allowNarrowStep?: boolean
 	allowNarrowGranularity?: boolean
-	/** Explicit opt-in required to use range bucketing on fields in `SENSITIVE_RANGE_BUCKET_FIELDS`. */
+	/** Explicit opt-in required to use range bucketing on high-sensitivity fields. */
 	allowSensitiveBucket?: boolean
+}
+
+interface IResolvedFieldPolicy {
+	readonly classification?: 'financial' | 'identifier' | 'creditScore' | 'age' | 'sensitiveDate'
+	readonly requiresSensitiveOptIn: boolean
+	readonly minStep?: number
+	readonly maxBucketCount?: number
+	readonly allowedGranularities?: readonly TDateBucketGranularity[]
 }
 
 function normalizeFieldSegment(fieldName?: string): string | undefined {
@@ -100,61 +156,243 @@ function normalizeFieldSegment(fieldName?: string): string | undefined {
 	return leaf.trim().toLowerCase().replace(/[_-]/g, '')
 }
 
-function getSensitiveFieldPolicy(normalizedField?: string): ISensitiveFieldPolicyRule | null {
-	if (!normalizedField) return null
+function extractFieldTokenCandidates(fieldName?: string): Set<string> {
+	const candidates = new Set<string>()
+	if (!fieldName || typeof fieldName !== 'string') return candidates
+	const leaf = (fieldName.split('.').pop() ?? fieldName).trim()
+	if (!leaf) return candidates
+
+	const normalized = normalizeFieldSegment(leaf)
+	if (normalized) candidates.add(normalized)
+
+	const spaced = leaf
+		.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+		.replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+	const tokens = spaced
+		.toLowerCase()
+		.split(/[^a-z0-9]+/)
+		.filter(Boolean)
+
+	for (let i = 0; i < tokens.length; i++) {
+		candidates.add(tokens[i])
+		if (i + 1 < tokens.length) {
+			candidates.add(tokens[i] + tokens[i + 1])
+		}
+		if (i + 2 < tokens.length) {
+			candidates.add(tokens[i] + tokens[i + 1] + tokens[i + 2])
+		}
+	}
+	return candidates
+}
+
+function getBuiltInClassPolicy(
+	sensitivity?: TRangeBucketSensitivity
+): IResolvedFieldPolicy | null {
+	if (!sensitivity || sensitivity === 'standard') return null
 	const { classes } = RANGE_BUCKET_POLICY
-	if (classes.financial.fields.has(normalizedField)) {
-		return { classification: 'financial', minStep: classes.financial.minStep }
+	switch (sensitivity) {
+		case 'financial':
+			return { classification: 'financial', requiresSensitiveOptIn: true, minStep: classes.financial.minStep }
+		case 'identifier':
+			return { classification: 'identifier', requiresSensitiveOptIn: true, minStep: classes.identifier.minStep }
+		case 'creditScore':
+			return { classification: 'creditScore', requiresSensitiveOptIn: true, minStep: classes.creditScore.minStep }
+		case 'age':
+			return { classification: 'age', requiresSensitiveOptIn: true, minStep: classes.age.minStep }
+		case 'sensitiveDate':
+			return {
+				classification: 'sensitiveDate',
+				requiresSensitiveOptIn: true,
+				allowedGranularities: classes.sensitiveDate.allowedGranularities
+			}
+		default:
+			return null
 	}
-	if (classes.identifier.fields.has(normalizedField)) {
-		return { classification: 'identifier', minStep: classes.identifier.minStep }
-	}
-	if (classes.creditScore.fields.has(normalizedField)) {
-		return { classification: 'creditScore', minStep: classes.creditScore.minStep }
-	}
-	if (classes.age.fields.has(normalizedField)) {
-		return { classification: 'age', minStep: classes.age.minStep }
-	}
-	if (classes.sensitiveDate.fields.has(normalizedField)) {
-		return { classification: 'sensitiveDate', allowedGranularities: classes.sensitiveDate.allowedGranularities }
+}
+
+function getHeuristicSensitiveFieldPolicy(fieldName?: string): IResolvedFieldPolicy | null {
+	const candidates = extractFieldTokenCandidates(fieldName)
+	if (candidates.size === 0) return null
+	const { classes } = RANGE_BUCKET_POLICY
+	for (const token of candidates) {
+		if (classes.financial.fields.has(token)) {
+			return getBuiltInClassPolicy('financial')
+		}
+		if (classes.identifier.fields.has(token)) {
+			return getBuiltInClassPolicy('identifier')
+		}
+		if (classes.creditScore.fields.has(token)) {
+			return getBuiltInClassPolicy('creditScore')
+		}
+		if (classes.age.fields.has(token)) {
+			return getBuiltInClassPolicy('age')
+		}
+		if (classes.sensitiveDate.fields.has(token)) {
+			return getBuiltInClassPolicy('sensitiveDate')
+		}
 	}
 	return null
 }
 
+function lookupPolicyEntry(
+	fieldPolicies: Record<string, TRangeBucketSensitivity | IRangeBucketFieldPolicyRule> | undefined,
+	fieldName?: string
+): TRangeBucketSensitivity | IRangeBucketFieldPolicyRule | undefined {
+	if (!fieldPolicies || typeof fieldPolicies !== 'object' || !fieldName) return undefined
+	if (Object.prototype.hasOwnProperty.call(fieldPolicies, fieldName)) {
+		return fieldPolicies[fieldName]
+	}
+	const leaf = fieldName.split('.').pop()
+	if (leaf && Object.prototype.hasOwnProperty.call(fieldPolicies, leaf)) {
+		return fieldPolicies[leaf]
+	}
+	const normalized = normalizeFieldSegment(fieldName)
+	if (normalized) {
+		for (const key of Object.keys(fieldPolicies)) {
+			if (normalizeFieldSegment(key) === normalized) {
+				return fieldPolicies[key]
+			}
+		}
+	}
+	return undefined
+}
+
+function intersectGranularities(
+	base: readonly TDateBucketGranularity[],
+	restriction?: readonly TDateBucketGranularity[]
+): readonly TDateBucketGranularity[] {
+	if (!Array.isArray(restriction) || restriction.length === 0) return base
+	const restrictionSet = new Set(restriction)
+	return base.filter(g => restrictionSet.has(g))
+}
+
+function mergeResolvedPolicies(
+	a: IResolvedFieldPolicy | null,
+	b: IResolvedFieldPolicy | null
+): IResolvedFieldPolicy | null {
+	if (!a) return b
+	if (!b) return a
+
+	const minStep =
+		a.minStep !== undefined && b.minStep !== undefined
+			? Math.max(a.minStep, b.minStep)
+			: (a.minStep ?? b.minStep)
+	const maxBucketCount =
+		a.maxBucketCount !== undefined && b.maxBucketCount !== undefined
+			? Math.min(a.maxBucketCount, b.maxBucketCount)
+			: (a.maxBucketCount ?? b.maxBucketCount)
+	const allowedGranularities =
+		a.allowedGranularities && b.allowedGranularities
+			? intersectGranularities(a.allowedGranularities, b.allowedGranularities)
+			: (a.allowedGranularities ?? b.allowedGranularities)
+
+	return {
+		classification: a.classification ?? b.classification,
+		requiresSensitiveOptIn: a.requiresSensitiveOptIn || b.requiresSensitiveOptIn,
+		minStep,
+		maxBucketCount,
+		allowedGranularities
+	}
+}
+
+function resolveExplicitFieldPolicy(
+	config: TRangeBucketConfig,
+	fieldName?: string,
+	options?: IRangeBucketValidationOptions
+): IResolvedFieldPolicy | null {
+	const directSensitivity = config.sensitivity ?? options?.sensitivity
+	let resolved = getBuiltInClassPolicy(directSensitivity)
+
+	const entry = lookupPolicyEntry(options?.policy?.fieldPolicies, fieldName)
+	if (entry) {
+		if (typeof entry === 'string') {
+			resolved = mergeResolvedPolicies(resolved, getBuiltInClassPolicy(entry))
+		} else if (typeof entry === 'object') {
+			const classBase = getBuiltInClassPolicy(entry.classification)
+			const customRule: IResolvedFieldPolicy = {
+				classification: classBase?.classification,
+				requiresSensitiveOptIn: Boolean(classBase?.requiresSensitiveOptIn),
+				minStep:
+					typeof entry.minStep === 'number' && Number.isFinite(entry.minStep) && entry.minStep > 0
+						? (classBase?.minStep !== undefined ? Math.max(classBase.minStep, entry.minStep) : entry.minStep)
+						: classBase?.minStep,
+				maxBucketCount:
+					typeof entry.maxBucketCount === 'number' && Number.isFinite(entry.maxBucketCount) && entry.maxBucketCount >= 1
+						? Math.floor(entry.maxBucketCount)
+						: classBase?.maxBucketCount,
+				allowedGranularities:
+					Array.isArray(entry.allowedGranularities) && entry.allowedGranularities.length > 0
+						? (classBase?.allowedGranularities
+							? intersectGranularities(classBase.allowedGranularities, entry.allowedGranularities)
+							: entry.allowedGranularities)
+						: classBase?.allowedGranularities
+			}
+			resolved = mergeResolvedPolicies(resolved, customRule)
+		}
+	}
+
+	return resolved
+}
+
 function resolveNumericValidationParams(
 	config: ISteppedRangeBucketConfig | ITierRangeBucketConfig,
-	policy: ISensitiveFieldPolicyRule | null,
+	policy: IResolvedFieldPolicy | null,
 	options?: IRangeBucketValidationOptions
-): { allowNarrow: boolean; effectiveMinStep: number; classFloor?: number } {
+): { allowNarrow: boolean; effectiveMinStep: number; effectiveMaxBucketCount: number; classFloor?: number } {
 	const allowNarrow = Boolean(config.allowNarrowStep || options?.allowNarrowStep)
 	const configuredMin = config.minStep ?? config.minBucketWidth ?? options?.minStep ?? options?.minBucketWidth
 	const hasConfiguredMin = typeof configuredMin === 'number' && Number.isFinite(configuredMin) && configuredMin > 0
+
+	const policyDefaultMin = options?.policy?.defaultMinStep
+	const universalMinFloor =
+		typeof policyDefaultMin === 'number' && Number.isFinite(policyDefaultMin) && policyDefaultMin > 0
+			? Math.max(DEFAULT_MIN_BUCKET_STEP, policyDefaultMin)
+			: DEFAULT_MIN_BUCKET_STEP
+
+	let effectiveMaxBucketCount = DEFAULT_MAX_BUCKET_COUNT
+	for (const candidate of [
+		options?.policy?.defaultMaxBucketCount,
+		policy?.maxBucketCount,
+		config.maxBucketCount,
+		options?.maxBucketCount
+	]) {
+		if (typeof candidate === 'number' && Number.isFinite(candidate) && candidate >= 1) {
+			effectiveMaxBucketCount = Math.min(effectiveMaxBucketCount, Math.floor(candidate))
+		}
+	}
 
 	if (policy?.minStep !== undefined) {
 		const requestedMin = hasConfiguredMin ? configuredMin! : policy.minStep
 		return {
 			allowNarrow,
 			effectiveMinStep: Math.max(policy.minStep, requestedMin),
+			effectiveMaxBucketCount,
 			classFloor: policy.minStep
 		}
 	}
 
+	// Universal safe default: minStep / minBucketWidth can only tighten (raise) the floor,
+	// never weaken it below DEFAULT_MIN_BUCKET_STEP without explicit allowNarrowStep: true.
+	const requestedMin = hasConfiguredMin ? configuredMin! : universalMinFloor
 	return {
 		allowNarrow,
-		effectiveMinStep: hasConfiguredMin ? configuredMin! : DEFAULT_MIN_BUCKET_STEP
+		effectiveMinStep: Math.max(universalMinFloor, requestedMin),
+		effectiveMaxBucketCount
 	}
 }
 
 /**
- * Validates a range bucket configuration against `rangeBucketPolicy` sensitivity and per-class floor rules.
+ * Validates a range bucket configuration against universal safe defaults and schema/class policy rules.
  *
- * - Throws `ERR_RANGE_BUCKET_SENSITIVE_FIELD` for fields in `SENSITIVE_RANGE_BUCKET_FIELDS` unless
- *   `allowSensitiveBucket: true` is set on `config` or `options`.
+ * - Throws `ERR_RANGE_BUCKET_SENSITIVE_FIELD` for sensitive fields (declared via `sensitivity` / `fieldPolicies`,
+ *   or matched via defense-in-depth token matching) unless `allowSensitiveBucket: true` is set.
  * - Throws `ERR_BUCKET_STEP_TOO_NARROW` when a numeric bucket width/gap is below the effective floor
- *   (per-class floor for sensitive fields, or `minStep` / `DEFAULT_MIN_BUCKET_STEP` = 100 otherwise)
- *   unless `allowNarrowStep: true` is explicitly set (and `step > 0`).
- * - Throws `ERR_BUCKET_STEP_TOO_NARROW` when a sensitive date field uses fine granularity (`'month'`, `'week'`, `'day'`)
- *   unless `allowNarrowGranularity: true` is explicitly set.
+ *   (per-class floor or universal `DEFAULT_MIN_BUCKET_STEP` = 100 — never weakened by `minStep`) or when a
+ *   bounded numeric domain produces more than `DEFAULT_MAX_BUCKET_COUNT` (200) buckets, unless
+ *   `allowNarrowStep: true` is explicitly set (and `step > 0`).
+ * - Throws `ERR_BUCKET_STEP_TOO_NARROW` when ANY date field uses fine granularity (`'day'`, `'week'`),
+ *   or when a sensitive date field uses `'month'`, unless `allowNarrowGranularity: true` is explicitly
+ *   opted in on that field.
  */
 export function validateRangeBucketConfig(
 	config: TRangeBucketConfig,
@@ -164,14 +402,15 @@ export function validateRangeBucketConfig(
 	if (!config || typeof config !== 'object') return
 
 	const fieldLabel = fieldName ? ` on field "${fieldName}"` : ''
-	const normalizedField = normalizeFieldSegment(fieldName)
-	const policy = getSensitiveFieldPolicy(normalizedField)
+	const explicitPolicy = resolveExplicitFieldPolicy(config, fieldName, options)
+	const heuristicPolicy = getHeuristicSensitiveFieldPolicy(fieldName)
+	const policy = mergeResolvedPolicies(explicitPolicy, heuristicPolicy)
 
-	if (policy) {
+	if (policy?.requiresSensitiveOptIn) {
 		const allowSensitive = Boolean((config as any).allowSensitiveBucket || options?.allowSensitiveBucket)
 		if (!allowSensitive) {
 			throw new Error(
-				`[EncryptionProvider] ERR_RANGE_BUCKET_SENSITIVE_FIELD: Range bucketing${fieldLabel} (${policy.classification}) is prohibited by default due to distribution-profiling and order-inference leakage. Keep "${fieldName}" unindexed (AES-256-GCM) or explicitly opt in with allowSensitiveBucket: true.`
+				`[EncryptionProvider] ERR_RANGE_BUCKET_SENSITIVE_FIELD: Range bucketing${fieldLabel} (${policy.classification}) is prohibited by default due to distribution-profiling and order-inference leakage. Keep "${fieldName ?? 'field'}" unindexed (AES-256-GCM) or explicitly opt in with allowSensitiveBucket: true.`
 			)
 		}
 	}
@@ -184,7 +423,11 @@ export function validateRangeBucketConfig(
 			)
 		}
 
-		const { allowNarrow, effectiveMinStep, classFloor } = resolveNumericValidationParams(config, policy, options)
+		const { allowNarrow, effectiveMinStep, effectiveMaxBucketCount, classFloor } = resolveNumericValidationParams(
+			config,
+			policy,
+			options
+		)
 
 		if (rawStep <= 1 && !allowNarrow) {
 			throw new Error(
@@ -192,10 +435,11 @@ export function validateRangeBucketConfig(
 			)
 		}
 
+		let warnedNarrow = false
 		if (rawStep < effectiveMinStep) {
 			if (!allowNarrow) {
 				const floorMsg = classFloor !== undefined
-					? `per-class minimum floor ${effectiveMinStep} (${policy!.classification})`
+					? `per-class minimum floor ${effectiveMinStep}${policy?.classification ? ` (${policy.classification})` : ''}`
 					: `minimum width ${effectiveMinStep}`
 				throw new Error(
 					`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Stepped bucket width ${rawStep}${fieldLabel} is below ${floorMsg}. Micro-buckets reveal fine-grained value distributions (not zero-leakage). Increase step or pass allowNarrowStep: true.`
@@ -204,6 +448,34 @@ export function validateRangeBucketConfig(
 			console.warn(
 				`[EncryptionProvider] Narrow shadow bucket width (${rawStep} < ${effectiveMinStep})${fieldLabel} enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
 			)
+			warnedNarrow = true
+		}
+
+		const lower =
+			typeof config.min === 'number' && Number.isFinite(config.min)
+				? config.min
+				: (typeof config.floor === 'number' && Number.isFinite(config.floor) ? config.floor : undefined)
+		const upper =
+			typeof config.max === 'number' && Number.isFinite(config.max)
+				? config.max
+				: (typeof config.ceiling === 'number' && Number.isFinite(config.ceiling) ? config.ceiling : undefined)
+
+		if (lower !== undefined && upper !== undefined && upper > lower) {
+			const span = upper - lower
+			const estimatedBuckets = Math.floor(span / rawStep) + 1
+			if (estimatedBuckets > effectiveMaxBucketCount) {
+				const minDomainStep = Math.ceil(span / effectiveMaxBucketCount)
+				if (!allowNarrow) {
+					throw new Error(
+						`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Stepped bucket width ${rawStep}${fieldLabel} produces ${estimatedBuckets} buckets across domain [${lower}, ${upper}] (exceeds safe maximum ${effectiveMaxBucketCount}). Increase step to >= ${minDomainStep} or pass allowNarrowStep: true.`
+					)
+				}
+				if (!warnedNarrow) {
+					console.warn(
+						`[EncryptionProvider] High-density shadow bucket width (${rawStep} -> ${estimatedBuckets} buckets > ${effectiveMaxBucketCount})${fieldLabel} enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
+					)
+				}
+			}
 		}
 		return
 	}
@@ -213,7 +485,26 @@ export function validateRangeBucketConfig(
 		const thresholds = Array.isArray(tierConfig.thresholds) ? [...tierConfig.thresholds].sort((a, b) => a - b) : []
 		if (thresholds.length < 2) return
 
-		const { allowNarrow, effectiveMinStep, classFloor } = resolveNumericValidationParams(tierConfig, policy, options)
+		const { allowNarrow, effectiveMinStep, effectiveMaxBucketCount, classFloor } = resolveNumericValidationParams(
+			tierConfig,
+			policy,
+			options
+		)
+
+		const uniqueThresholds = Array.from(new Set(thresholds))
+		const tierBucketCount = uniqueThresholds.length + 1
+		let warnedNarrow = false
+		if (tierBucketCount > effectiveMaxBucketCount) {
+			if (!allowNarrow) {
+				throw new Error(
+					`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Tier configuration${fieldLabel} produces ${tierBucketCount} buckets (exceeds safe maximum ${effectiveMaxBucketCount}). Reduce thresholds or pass allowNarrowStep: true.`
+				)
+			}
+			console.warn(
+				`[EncryptionProvider] High-density tier configuration (${tierBucketCount} buckets > ${effectiveMaxBucketCount})${fieldLabel} enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
+			)
+			warnedNarrow = true
+		}
 
 		let minGap = Infinity
 		for (let i = 0; i < thresholds.length - 1; i++) {
@@ -226,34 +517,64 @@ export function validateRangeBucketConfig(
 		if (minGap !== Infinity && minGap < effectiveMinStep) {
 			if (!allowNarrow) {
 				const floorMsg = classFloor !== undefined
-					? `per-class minimum floor ${effectiveMinStep} (${policy!.classification})`
+					? `per-class minimum floor ${effectiveMinStep}${policy?.classification ? ` (${policy.classification})` : ''}`
 					: `minimum width ${effectiveMinStep}`
 				throw new Error(
 					`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Tier threshold gap ${minGap}${fieldLabel} is below ${floorMsg}. Micro-tiers reveal fine-grained value distributions. Widen thresholds or pass allowNarrowStep: true.`
 				)
 			}
-			console.warn(
-				`[EncryptionProvider] Narrow tier bucket gap (${minGap} < ${effectiveMinStep})${fieldLabel} enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
-			)
+			if (!warnedNarrow) {
+				console.warn(
+					`[EncryptionProvider] Narrow tier bucket gap (${minGap} < ${effectiveMinStep})${fieldLabel} enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
+				)
+			}
 		}
 		return
 	}
 
 	if (config.type === 'date') {
-		const granularity = config.granularity ?? 'month'
+		const rawGranularity = config.granularity ?? 'month'
+		const granularity: TDateBucketGranularity = KNOWN_DATE_GRANULARITIES.has(rawGranularity)
+			? rawGranularity
+			: 'month'
 		const allowNarrowGranularity = Boolean(config.allowNarrowGranularity || options?.allowNarrowGranularity)
-		if (
-			policy?.allowedGranularities &&
-			!policy.allowedGranularities.includes(granularity)
-		) {
+
+		let allowedGranularities: readonly TDateBucketGranularity[] = DEFAULT_ALLOWED_DATE_GRANULARITIES
+		allowedGranularities = intersectGranularities(allowedGranularities, options?.policy?.defaultAllowedDateGranularities)
+		allowedGranularities = intersectGranularities(allowedGranularities, policy?.allowedGranularities)
+		allowedGranularities = intersectGranularities(allowedGranularities, config.allowedGranularities)
+		allowedGranularities = intersectGranularities(allowedGranularities, options?.allowedGranularities)
+
+		if (!allowedGranularities.includes(granularity)) {
+			const allowedLabel = allowedGranularities.length > 0 ? allowedGranularities.join(', ') : 'year'
 			if (!allowNarrowGranularity) {
+				if (policy?.classification === 'sensitiveDate') {
+					throw new Error(
+						`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Sensitive date field "${fieldName ?? 'field'}" cannot use '${granularity}' granularity (allowed: ${allowedLabel}). Use 'year' or 'quarter', or pass allowNarrowGranularity: true.`
+					)
+				}
+				if (granularity === 'day') {
+					throw new Error(
+						`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Day-precision date bucketing${fieldLabel} creates 1:1 exact-value calendar-date buckets that leak exact values and bypass minimum width protections (allowed coarse granularities: ${allowedLabel}). Use a coarser granularity or explicitly opt in on this field with allowNarrowGranularity: true.`
+					)
+				}
 				throw new Error(
-					`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Sensitive date field "${fieldName}" cannot use '${granularity}' granularity (allowed: ${policy.allowedGranularities.join(', ')}). Use 'year' or 'quarter', or pass allowNarrowGranularity: true.`
+					`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Date bucket granularity '${granularity}'${fieldLabel} is too narrow (allowed coarse granularities: ${allowedLabel}). Use a coarser granularity or explicitly opt in on this field with allowNarrowGranularity: true.`
 				)
 			}
-			console.warn(
-				`[EncryptionProvider] High-sensitivity date field "${fieldName}" uses fine '${granularity}' bucketing via allowNarrowGranularity. Deterministic shadow buckets leak temporal profiles; prefer 'year' or 'quarter' granularity, or leave unindexed.`
-			)
+			if (policy?.classification === 'sensitiveDate') {
+				console.warn(
+					`[EncryptionProvider] High-sensitivity date field "${fieldName ?? 'field'}" uses fine '${granularity}' bucketing via allowNarrowGranularity. Deterministic shadow buckets leak temporal profiles; prefer 'year' or 'quarter' granularity, or leave unindexed.`
+				)
+			} else {
+				console.warn(
+					`[EncryptionProvider] Fine date bucket granularity '${granularity}'${fieldLabel} enabled via allowNarrowGranularity. ${
+						granularity === 'day'
+							? 'Day-precision buckets expose exact calendar dates (1:1 exact-value leakage).'
+							: 'Deterministic shadow buckets leak temporal frequency distributions.'
+					}`
+				)
+			}
 		}
 	}
 }
@@ -342,30 +663,10 @@ function resolveDirectBucketValidation(
 	return { fieldName: optionsOrFieldName?.fieldName, options: optionsOrFieldName ?? maybeOptions }
 }
 
-/**
- * Computes a deterministic string shadow bucket key for a date or timestamp.
- * Supported granularities: 'year', 'quarter', 'month', 'week', 'day'.
- * Validates sensitive-field and granularity rules when `fieldName` or `options` are provided.
- */
-export function computeDateBucket(
+function _computeDateBucketCore(
 	val: any,
-	granularity: TDateBucketGranularity = 'month',
-	optionsOrFieldName?: TDirectBucketValidationArg,
-	maybeOptions?: IRangeBucketValidationOptions
+	granularity: TDateBucketGranularity = 'month'
 ): string | undefined {
-	if (optionsOrFieldName !== undefined || maybeOptions !== undefined) {
-		const { fieldName, options } = resolveDirectBucketValidation(optionsOrFieldName, maybeOptions)
-		validateRangeBucketConfig(
-			{
-				type: 'date',
-				granularity,
-				allowNarrowGranularity: options?.allowNarrowGranularity,
-				allowSensitiveBucket: options?.allowSensitiveBucket
-			},
-			fieldName,
-			options
-		)
-	}
 	const d = parseDateValue(val)
 	if (!d) return undefined
 
@@ -393,6 +694,34 @@ export function computeDateBucket(
 		default:
 			return `${year}-${String(month).padStart(2, '0')}`
 	}
+}
+
+/**
+ * Computes a deterministic string shadow bucket key for a date or timestamp.
+ * Supported granularities: 'year', 'quarter', 'month', 'week', 'day'.
+ * Always enforces universal coarse date granularity protections (rejecting 'day' and 'week'
+ * unless `allowNarrowGranularity: true` is explicitly opted in) and sensitive-field rules.
+ */
+export function computeDateBucket(
+	val: any,
+	granularity: TDateBucketGranularity = 'month',
+	optionsOrFieldName?: TDirectBucketValidationArg,
+	maybeOptions?: IRangeBucketValidationOptions
+): string | undefined {
+	const { fieldName, options } = resolveDirectBucketValidation(optionsOrFieldName, maybeOptions)
+	validateRangeBucketConfig(
+		{
+			type: 'date',
+			granularity,
+			sensitivity: options?.sensitivity,
+			allowedGranularities: options?.allowedGranularities,
+			allowNarrowGranularity: options?.allowNarrowGranularity,
+			allowSensitiveBucket: options?.allowSensitiveBucket
+		},
+		fieldName,
+		options
+	)
+	return _computeDateBucketCore(val, granularity)
 }
 
 /**
@@ -604,7 +933,7 @@ export function computeRangeBucketUnchecked(val: any, config: TRangeBucketConfig
 	if (!config || typeof config !== 'object') return undefined
 
 	if (config.type === 'date') {
-		return computeDateBucket(val, config.granularity)
+		return _computeDateBucketCore(val, config.granularity)
 	}
 
 	if (config.type === 'stepped') {
@@ -899,7 +1228,7 @@ function generateDateBucketSequence(
 				`[EncryptionProvider] ERR_BUCKET_RANGE_UNBOUNDED: Date bucket span (${startDate.toISOString()}..${endDate.toISOString()}, granularity '${granularity}') exceeds maximum generated bucket safety limit (${MAX_GENERATED_BUCKETS}). Supply knownBuckets or use coarser granularity.`
 			)
 		}
-		const b = computeDateBucket(cur, granularity)
+		const b = _computeDateBucketCore(cur, granularity)
 		if (b) buckets.add(b)
 		count++
 		cur = advanceBucketStartDate(cur, granularity)

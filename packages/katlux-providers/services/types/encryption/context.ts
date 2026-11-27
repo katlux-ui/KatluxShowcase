@@ -1,6 +1,6 @@
 import type { IEncryptedPayload, TKeyProvider, IDecryptErrorInfo } from './envelope'
 import type { IKeyPair, TCbcKeyProvider, IKeyPinningStore, IVerifyAndPinOptions } from './keyring'
-import type { TRangeBucketConfig } from './search'
+import type { TRangeBucketConfig, IRangeBucketPolicyOverride } from './search'
 import type { TEncryptionAlgorithm, TProviderEncryptionAlgorithm, TKdfStrategy, TKdfHash } from './algorithms'
 
 /**
@@ -267,6 +267,8 @@ export interface IProviderEncryptionOptions extends IEncryptionOperationOptions 
 	shadowBuckets?: Record<string, TRangeBucketConfig>
 	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
 	allowSensitiveBucket?: boolean
+	/** Schema/configuration-driven range bucket security policy override */
+	rangeBucketPolicy?: IRangeBucketPolicyOverride
 	/**
 	 * Set to true if API endpoints or data sources return pre-encrypted ciphertext envelopes.
 	 * When true, DataProviders decrypt search fields during ingest to populate CSearchIndex.

@@ -96,14 +96,16 @@ describe('rangeBucketing — branch coverage', () => {
 
 	describe('computeDateBucket & getDateBucketRange', () => {
 		it('computes all date granularities and default fallback', () => {
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 			const d = '2024-05-15T10:00:00Z'
 			expect(computeDateBucket(d, 'year')).toBe('2024')
 			expect(computeDateBucket(d, 'quarter')).toBe('2024-Q2')
 			expect(computeDateBucket(d, 'month')).toBe('2024-05')
-			expect(computeDateBucket(d, 'week')).toBe('2024-W20')
-			expect(computeDateBucket(d, 'day')).toBe('2024-05-15')
+			expect(computeDateBucket(d, 'week', { allowNarrowGranularity: true })).toBe('2024-W20')
+			expect(computeDateBucket(d, 'day', { allowNarrowGranularity: true })).toBe('2024-05-15')
 			expect(computeDateBucket(d, 'unknown' as any)).toBe('2024-05')
 			expect(computeDateBucket('invalid', 'month')).toBeUndefined()
+			warnSpy.mockRestore()
 		})
 
 		it('validates sensitive date fields when fieldName or options are passed', () => {

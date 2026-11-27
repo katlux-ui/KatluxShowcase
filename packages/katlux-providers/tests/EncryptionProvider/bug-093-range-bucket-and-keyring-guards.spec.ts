@@ -88,20 +88,24 @@ describe('BUG-093: Range Bucket Soundness, Sensitive-Field Policy & Trigram Keyr
 		})
 
 		it('throws ERR_BUCKET_RANGE_UNBOUNDED for unbounded date > / >= / < / <= without knownBuckets', () => {
-			const unbounded = { type: 'date' as const, granularity: 'day' as const }
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			const unbounded = { type: 'date' as const, granularity: 'day' as const, allowNarrowGranularity: true }
 			expect(() => resolveBucketsForRange('>', '2026-03-15', unbounded)).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
 			expect(() => resolveBucketsForRange('>=', '2026-03-15', unbounded)).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
 			expect(() => resolveBucketsForRange('<', '2026-03-15', unbounded)).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
 			expect(() => resolveBucketsForRange('<=', '2026-03-15', unbounded)).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
+			warnSpy.mockRestore()
 		})
 
 		it('returns complete date bucket sets (> 5 years and > 60 buckets) when minDate/maxDate are supplied', () => {
-			// > 60 days (180 days) with day granularity
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+			// > 60 days (180 days) with day granularity (explicitly opted in)
 			const dayBounded = {
 				type: 'date' as const,
 				granularity: 'day' as const,
 				minDate: '2026-01-01',
-				maxDate: '2026-06-30'
+				maxDate: '2026-06-30',
+				allowNarrowGranularity: true
 			}
 			const fromJan = resolveBucketsForRange('>=', '2026-01-01', dayBounded)
 			expect(fromJan.size).toBe(181)
@@ -124,12 +128,15 @@ describe('BUG-093: Range Bucket Soundness, Sensitive-Field Policy & Trigram Keyr
 			expect(sevenYears.size).toBe(84)
 			expect(sevenYears.has('2020-01')).toBe(true)
 			expect(sevenYears.has('2026-12')).toBe(true)
+			warnSpy.mockRestore()
 		})
 
 		it('handles date between across > 100 buckets and quarter/week boundaries without truncation or skipping', () => {
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 			const h1Days = resolveBucketsForRange('between', ['2026-01-01', '2026-06-30'], {
 				type: 'date',
-				granularity: 'day'
+				granularity: 'day',
+				allowNarrowGranularity: true
 			})
 			expect(h1Days.size).toBe(181)
 			expect(h1Days.has('2026-06-30')).toBe(true)
@@ -144,11 +151,13 @@ describe('BUG-093: Range Bucket Soundness, Sensitive-Field Policy & Trigram Keyr
 			// Sunday afternoon to Monday morning crosses ISO week boundary
 			const weeks = resolveBucketsForRange('between', ['2026-04-05T15:00:00Z', '2026-04-06T01:00:00Z'], {
 				type: 'date',
-				granularity: 'week'
+				granularity: 'week',
+				allowNarrowGranularity: true
 			})
 			expect(weeks.size).toBe(2)
 			expect(weeks.has('2026-W14')).toBe(true)
 			expect(weeks.has('2026-W15')).toBe(true)
+			warnSpy.mockRestore()
 		})
 	})
 

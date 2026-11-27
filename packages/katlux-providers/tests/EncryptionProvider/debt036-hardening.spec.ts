@@ -186,15 +186,17 @@ describe('DEBT-036: Crypto & Search Hardening (PBKDF2, AAD, HMAC Framing, Normal
 		})
 
 		it('parses timezone-naïve date strings deterministically as UTC while respecting explicit offsets', () => {
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 			// Without timezone offset -> strictly UTC regardless of local machine TZ
 			expect(parseDateValue('2023-05-15 00:30:00')!.toISOString()).toBe('2023-05-15T00:30:00.000Z')
 			expect(parseDateValue('2023-05-15T00:30:00')!.toISOString()).toBe('2023-05-15T00:30:00.000Z')
-			expect(computeDateBucket('2023-05-15 00:30:00', 'day')).toBe('2023-05-15')
+			expect(computeDateBucket('2023-05-15 00:30:00', 'day', { allowNarrowGranularity: true })).toBe('2023-05-15')
 			expect(computeDateBucket('2023-05-01 00:30:00', 'month')).toBe('2023-05')
 
 			// Explicit positive offset shifts into prior UTC calendar day as expected
 			expect(parseDateValue('2023-05-15T00:30:00+03:00')!.toISOString()).toBe('2023-05-14T21:30:00.000Z')
-			expect(computeDateBucket('2023-05-15T00:30:00+03:00', 'day')).toBe('2023-05-14')
+			expect(computeDateBucket('2023-05-15T00:30:00+03:00', 'day', { allowNarrowGranularity: true })).toBe('2023-05-14')
+			warnSpy.mockRestore()
 
 			// Stage 2 filterLogic date comparison also treats naive datetime as UTC
 			const matchBetween = evaluateFilter(

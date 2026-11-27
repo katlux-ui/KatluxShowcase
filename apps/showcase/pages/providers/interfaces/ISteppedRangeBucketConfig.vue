@@ -1,0 +1,56 @@
+<template lang="pug">
+h1 ISteppedRangeBucketConfig Interface
+p.api-description Configuration for stepped numeric shadow range bucketing. Enforces universal minimum width (#[code DEFAULT_MIN_BUCKET_STEP = 100]) and bounded-domain bucket count cap (#[code DEFAULT_MAX_BUCKET_COUNT = 200]).
+
+p
+	NuxtLink(to="/providers/types/TRangeBucketConfig") 📦 TRangeBucketConfig
+	|  · 
+	NuxtLink(to="/providers/types/TRangeBucketSensitivity") 🏷️ TRangeBucketSensitivity
+
+KPanel
+	template(#header) Properties
+	table.api-table
+		thead
+			tr
+				th Property
+				th Type
+				th Description
+		tbody
+			tr
+				td type
+				td 'stepped'
+				td Discriminator for stepped numeric bucketing.
+			tr
+				td step
+				td number
+				td Bucket interval width.
+			tr
+				td min / max / floor / ceiling
+				td number
+				td Optional domain bounds for open-ended queries and bucket-density validation.
+			tr
+				td sensitivity
+				td
+					NuxtLink(to="/providers/types/TRangeBucketSensitivity") TRangeBucketSensitivity
+				td Language-independent sensitivity classification for this field.
+			tr
+				td minStep / minBucketWidth
+				td number
+				td Tighten-only minimum bucket width floor above policy default.
+			tr
+				td maxBucketCount
+				td number
+				td Optional tighter maximum bucket count cap across a bounded domain (default: 200).
+			tr
+				td allowNarrowStep
+				td boolean
+				td Explicit opt-in to allow steps below the effective floor (emits a warning).
+			tr
+				td allowSensitiveBucket
+				td boolean
+				td Explicit opt-in to allow range bucketing on high-sensitivity fields.
+</template>
+<script lang="ts" setup>
+	definePageMeta({})
+</script>
+
