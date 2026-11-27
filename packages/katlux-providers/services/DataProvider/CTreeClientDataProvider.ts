@@ -41,6 +41,8 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	private _allVisibleRowsCache: (TRow & ITreeNode<TRow> & { __treeNode: ITreeNode<TRow> })[] | null = null
 	protected _decryptedNodeMap: Map<string | number, TRow> = new CLruMap(5000)
 	protected _knownIds: Set<string | number> = new Set()
+	protected _orphanNodesByRawParentId: Map<string | number, ITreeNodeStatic<TRow>[]> = new Map()
+	protected _collapsedNodes: Set<string | number> = new Set()
 
 	override clearDecryptedCache(): void {
 		super.clearDecryptedCache()
@@ -78,27 +80,184 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		this.invalidateStaticCache()
 	}
 
-	/** Appends unique rows in-place using _knownIds without cloning allData. */
+	/** Appends unique rows in-place using _knownIds and updates the cached static tree incrementally. */
 	protected _appendUniqueTreeRows(rows: TRow[]): boolean {
 		if (!Array.isArray(rows) || rows.length === 0) return false
 		const idKey = this.idKey || 'id'
-		let appended = false
+		const newRows: TRow[] = []
 		for (let i = 0; i < rows.length; i++) {
 			const row = rows[i]
 			const id = (row as any)?.[idKey]
 			if (id === undefined || id === null || !this._knownIds.has(id)) {
 				if (id !== undefined && id !== null) this._knownIds.add(id)
-				this.allData.push(row)
-				appended = true
+				newRows.push(row)
 			}
 		}
-		if (appended) {
-			this.invalidateStaticCache()
-			this._filterDirty = true
-			this._sortDirty = true
-			this.expandedNodes = computeRetainedExpandedNodes(this._staticNodes, this.expandedNodes, this.expandedByDefault)
+		if (newRows.length === 0) return false
+
+		if (!this._staticNodesCache || !this._nodeMapCache) {
+			if (this.allData.length === 0) {
+				this._staticNodesCache = []
+				this._nodeMapCache = new Map()
+				this._orphanNodesByRawParentId.clear()
+			} else {
+				// Materialize existing static tree before pushing newRows so subsequent appends stay O(chunk)
+				void this._staticNodes
+			}
 		}
-		return appended
+
+		for (let i = 0; i < newRows.length; i++) {
+			this.allData.push(newRows[i])
+		}
+		this._appendStaticTreeNodes(newRows)
+
+		this._sortedNodeIdsCache = null
+		this._matchingNodeIdsCache = null
+		this._filteredNodesCache = null
+		this._allVisibleRowsCache = null
+		this._filterDirty = true
+		this._sortDirty = true
+		return true
+	}
+
+	private _appendStaticTreeNodes(newRows: TRow[]): void {
+		if (newRows.length === 0) return
+		const staticNodes = this._staticNodesCache!
+		const nodeMap = this._nodeMapCache!
+		const idKey = this.idKey || 'id'
+		const parentKey = this.parentKey || 'parentId'
+		const newNodes: ITreeNodeStatic<TRow>[] = []
+		const newNodeIds = new Set<string | number>()
+
+		for (let i = 0; i < newRows.length; i++) {
+			const item = newRows[i]
+			const id = (item as any)?.[idKey]
+			const rawParentId = (item as any)?.[parentKey] != null ? (item as any)[parentKey] : null
+			const node: ITreeNodeStatic<TRow> = {
+				data: item,
+				id,
+				parentId: rawParentId,
+				depth: 0,
+				hasChildren: false,
+				childIds: []
+			}
+			staticNodes.push(node)
+			if (id !== undefined && id !== null) {
+				nodeMap.set(id, node)
+				newNodeIds.add(id)
+			}
+			newNodes.push(node)
+		}
+
+		const resolved = new Set<ITreeNodeStatic<TRow>>()
+		const visiting = new Set<ITreeNodeStatic<TRow>>()
+
+		for (let i = 0; i < newNodes.length; i++) {
+			const start = newNodes[i]
+			if (resolved.has(start)) continue
+			const chain: ITreeNodeStatic<TRow>[] = []
+			let curr: ITreeNodeStatic<TRow> | undefined = start
+			while (curr && !resolved.has(curr)) {
+				if (visiting.has(curr)) {
+					const prev = chain.pop()
+					if (prev) {
+						prev.parentId = null
+						prev.depth = 0
+						resolved.add(prev)
+						visiting.delete(prev)
+					}
+					break
+				}
+				visiting.add(curr)
+				chain.push(curr)
+				const rawParentId: string | number | null = curr.parentId
+				if (rawParentId === null || rawParentId === curr.id || !nodeMap.has(rawParentId)) {
+					curr.parentId = null
+					curr.depth = 0
+					if (rawParentId !== null && rawParentId !== curr.id) {
+						let list = this._orphanNodesByRawParentId.get(rawParentId)
+						if (!list) {
+							list = []
+							this._orphanNodesByRawParentId.set(rawParentId, list)
+						}
+						list.push(curr)
+					}
+					resolved.add(curr)
+					visiting.delete(curr)
+					chain.pop()
+					break
+				}
+				const parent: ITreeNodeStatic<TRow> = nodeMap.get(rawParentId)!
+				if (!newNodeIds.has(rawParentId) || resolved.has(parent)) {
+					break
+				}
+				curr = parent
+			}
+
+			for (let k = chain.length - 1; k >= 0; k--) {
+				const node = chain[k]
+				visiting.delete(node)
+				if (resolved.has(node)) continue
+				const pId = node.parentId
+				const parent = pId !== null ? nodeMap.get(pId) : undefined
+				if (!parent) {
+					node.parentId = null
+					node.depth = 0
+				} else {
+					node.depth = parent.depth + 1
+					if (node.id !== undefined && node.id !== null) {
+						parent.childIds!.push(node.id)
+					}
+					parent.hasChildren = true
+					if (this.expandedByDefault && !this._collapsedNodes.has(parent.id)) {
+						this.expandedNodes.add(parent.id)
+					}
+				}
+				resolved.add(node)
+			}
+		}
+
+		for (let i = 0; i < newNodes.length; i++) {
+			const parent = newNodes[i]
+			if (parent.id === undefined || parent.id === null) continue
+			const orphans = this._orphanNodesByRawParentId.get(parent.id)
+			if (!orphans || orphans.length === 0) continue
+			this._orphanNodesByRawParentId.delete(parent.id)
+
+			const ancestorIds = new Set<string | number>()
+			let cur: ITreeNodeStatic<TRow> | undefined = parent
+			while (cur && !ancestorIds.has(cur.id)) {
+				ancestorIds.add(cur.id)
+				cur = cur.parentId !== null ? nodeMap.get(cur.parentId) : undefined
+			}
+
+			for (let j = 0; j < orphans.length; j++) {
+				const orphan = orphans[j]
+				if (ancestorIds.has(orphan.id)) continue
+				orphan.parentId = parent.id
+				if (orphan.id !== undefined && orphan.id !== null) {
+					parent.childIds!.push(orphan.id)
+				}
+				parent.hasChildren = true
+				if (this.expandedByDefault && !this._collapsedNodes.has(parent.id)) {
+					this.expandedNodes.add(parent.id)
+				}
+				const stack: Array<{ node: ITreeNodeStatic<TRow>; depth: number }> = [
+					{ node: orphan, depth: parent.depth + 1 }
+				]
+				while (stack.length > 0) {
+					const entry = stack.pop()!
+					entry.node.depth = entry.depth
+					const childIds = entry.node.childIds
+					if (childIds && childIds.length > 0) {
+						for (let m = 0; m < childIds.length; m++) {
+							const child = nodeMap.get(childIds[m])
+							if (child) stack.push({ node: child, depth: entry.depth + 1 })
+						}
+					}
+				}
+			}
+		}
 	}
 
 	override get allData(): TRow[] {
@@ -112,6 +271,7 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	invalidateStaticCache() {
 		this._staticNodesCache = null
 		this._nodeMapCache = null
+		this._orphanNodesByRawParentId.clear()
 		this._sortedNodeIdsCache = null
 		this._matchingNodeIdsCache = null
 		this._filteredNodesCache = null
@@ -138,16 +298,36 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 
 	private get _staticNodes(): ITreeNodeStatic<TRow>[] {
 		if (!this._staticNodesCache) {
-			this._staticNodesCache = buildStaticTreeNodes(this.allData || [], this.idKey, this.parentKey)
+			const nodes = buildStaticTreeNodes(this.allData || [], this.idKey, this.parentKey)
+			this._staticNodesCache = nodes
+			const nodeMap = new Map<string | number, ITreeNodeStatic<TRow>>()
+			this._orphanNodesByRawParentId.clear()
+			const parentKey = this.parentKey || 'parentId'
+			for (let i = 0; i < nodes.length; i++) {
+				const node = nodes[i]
+				nodeMap.set(node.id, node)
+				if (node.parentId === null) {
+					const rawParentId = (node.data as any)?.[parentKey]
+					if (rawParentId !== undefined && rawParentId !== null) {
+						let list = this._orphanNodesByRawParentId.get(rawParentId)
+						if (!list) {
+							list = []
+							this._orphanNodesByRawParentId.set(rawParentId, list)
+						}
+						list.push(node)
+					}
+				}
+			}
+			this._nodeMapCache = nodeMap
 		}
 		return this._staticNodesCache
 	}
 
 	private get _nodeMap(): Map<string | number, ITreeNodeStatic<TRow>> {
 		if (!this._nodeMapCache) {
-			this._nodeMapCache = new Map(this._staticNodes.map(n => [n.id, n]))
+			void this._staticNodes
 		}
-		return this._nodeMapCache
+		return this._nodeMapCache!
 	}
 
 	private _computeSortedNodeIds(sortKeyMap?: Map<object, Record<string, any>>): (string | number)[] {
@@ -210,7 +390,15 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		if (!preserveDecryptedCache) this._decryptedNodeMap.clear()
 		this.invalidateStaticCache()
 		this._assignAllData(rows, preserveDecryptedCache)
-		this.expandedNodes = computeRetainedExpandedNodes(this._staticNodes, this.expandedNodes, this.expandedByDefault)
+		if (rows.length === 0) {
+			this._collapsedNodes.clear()
+		}
+		this.expandedNodes = computeRetainedExpandedNodes(
+			this._staticNodes,
+			this.expandedNodes,
+			this.expandedByDefault,
+			this._collapsedNodes
+		)
 	}
 
 	override setData(data: TRow[]): Promise<void> | void {
@@ -286,17 +474,21 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 		this.notify()
 
 		let pageNum = 2
+		let lastPageRefreshTime = Date.now()
 		for (let i = batchSize; i < total; i += batchSize) {
 			await new Promise(resolve => setTimeout(resolve, 0))
 			if (batchGen !== this._batchGeneration) return
 			const nextChunk = data.slice(i, i + batchSize)
-			const processedRes = await prepareIncomingEncryptedRows(this._getEncryptionHost(), nextChunk, { populateCache: true })
+			const processedRes = await prepareIncomingEncryptedRows(this._getEncryptionHost(), nextChunk, {
+				populateCache: true,
+				decryptedNodeMap: this._decryptedNodeMap
+			})
 			this._appendUniqueTreeRows(processedRes.rows)
-			if (this.isEncryptionEnabled && this.encryption?.decryptedCache) {
-				for (const [id, dec] of this._decryptedCache.entries()) this._decryptedNodeMap.set(id, dec)
-			}
-			if (!(this.pageSize > 0 && (this.pageData?.length ?? 0) >= this.pageSize)) {
+			const needsPageFill = this.pageSize > 0 && (this.pageData?.length ?? 0) < this.pageSize
+			const shouldThrottleRefresh = this.pageSize <= 0 && (Date.now() - lastPageRefreshTime >= 16)
+			if (needsPageFill || shouldThrottleRefresh) {
 				await this.loadPageData()
+				lastPageRefreshTime = Date.now()
 			}
 			emitBatchLoaded(this.onBatchLoaded, { pageNumber: pageNum, rows: nextChunk, totalLoaded: this.allData.length, rowCount: total })
 			this.loadedBatches.add(pageNum)
@@ -783,18 +975,25 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	}
 
 	toggleNode(nodeId: string | number): void {
-		if (this.expandedNodes.has(nodeId)) this.expandedNodes.delete(nodeId)
-		else this.expandedNodes.add(nodeId)
+		if (this.expandedNodes.has(nodeId)) {
+			this.expandedNodes.delete(nodeId)
+			this._collapsedNodes.add(nodeId)
+		} else {
+			this.expandedNodes.add(nodeId)
+			this._collapsedNodes.delete(nodeId)
+		}
 		this._commitExpansionChange()
 	}
 
 	expand(nodeId: string | number): void {
 		this.expandedNodes.add(nodeId)
+		this._collapsedNodes.delete(nodeId)
 		this._commitExpansionChange()
 	}
 
 	collapse(nodeId: string | number): void {
 		this.expandedNodes.delete(nodeId)
+		this._collapsedNodes.add(nodeId)
 		this._commitExpansionChange()
 	}
 
@@ -802,17 +1001,32 @@ export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends C
 	collapseNode(nodeId: string | number): void { this.collapse(nodeId) }
 
 	expandAll(): void {
+		this._collapsedNodes.clear()
 		this.expandedNodes = new Set(this._staticNodes.filter(n => n.hasChildren).map(n => n.id))
 		this._commitExpansionChange()
 	}
 
 	collapseAll(): void {
+		for (const id of this._knownIds) {
+			this._collapsedNodes.add(id)
+		}
+		for (const id of this.expandedNodes) {
+			this._collapsedNodes.add(id)
+		}
 		this.expandedNodes = new Set()
 		this._commitExpansionChange()
 	}
 
 	setExpandedNodes(nodes: Set<string | number> | (string | number)[]): void {
-		this.expandedNodes = nodes instanceof Set ? new Set(nodes) : new Set(nodes || [])
+		const nextExpanded = nodes instanceof Set ? new Set(nodes) : new Set(nodes || [])
+		for (const id of this._knownIds) {
+			if (nextExpanded.has(id)) this._collapsedNodes.delete(id)
+			else this._collapsedNodes.add(id)
+		}
+		for (const id of this.expandedNodes) {
+			if (!nextExpanded.has(id)) this._collapsedNodes.add(id)
+		}
+		this.expandedNodes = nextExpanded
 		this._commitExpansionChange()
 	}
 

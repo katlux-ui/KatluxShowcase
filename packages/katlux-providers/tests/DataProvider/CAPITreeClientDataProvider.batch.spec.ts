@@ -181,4 +181,124 @@ describe('CAPITreeClientDataProvider Batch Ingestion Suite (TASK-054)', () => {
 		expect((provider as any)._expectedRowCount).toBe(20)
 		expect(provider.isBatchLoading).toBe(false)
 	})
+
+	it('coalesces page refreshes and updates static tree incrementally during streamed batch ingestion', async () => {
+		const totalNodes = 600
+		const batchSize = 20
+		const mockNodes = Array.from({ length: totalNodes }, (_, idx) => {
+			const id = idx + 1
+			return {
+				id,
+				name: `Node ${id}`,
+				parentId: id <= 10 ? null : Math.floor((id - 1) / 4) + 1
+			}
+		})
+
+		const provider = new CAPITreeClientDataProvider<{ id: number; name: string; parentId: number | null }>({
+			apiUrl: API_URL,
+			batchSize,
+			pageSize: 0,
+			expandedByDefault: true
+		})
+
+		const loadPageSpy = vi.spyOn(provider, 'loadPageData')
+		vi.spyOn(provider.requestProvider, 'registerRequest').mockImplementation(async (_url, options) => {
+			const pageNumber = Number(options?.query?.pageNumber) || 1
+			const startIndex = (pageNumber - 1) * batchSize
+			const rows = mockNodes.slice(startIndex, startIndex + batchSize)
+			const res: IDataResult = { rowCount: totalNodes, rows }
+			;(provider.requestProvider as any).invokeDataReceivedCallback(res)
+			return res
+		})
+
+		await provider.refreshData()
+
+		expect(provider.allData.length).toBe(totalNodes)
+		expect((provider as any)._staticNodes.length).toBe(totalNodes)
+		expect(provider.pageData.length).toBe(totalNodes)
+		// 30 batches -> loadPageData must be coalesced instead of running 30 full tree re-hydrations
+		expect(loadPageSpy.mock.calls.length).toBeLessThan(10)
+
+		const leafNode = provider.getNode(totalNodes)
+		expect(leafNode).toBeDefined()
+		expect(leafNode!.parentId).toBe(Math.floor((totalNodes - 1) / 4) + 1)
+	})
+
+	it('preserves user-collapsed nodes across streamed and on-demand batches when expandedByDefault is true', async () => {
+		const mockNodes = [
+			// Batch 1
+			{ id: 1, name: 'Root A', parentId: null },
+			{ id: 2, name: 'Child A1', parentId: 1 },
+			{ id: 3, name: 'Root B', parentId: null },
+			{ id: 4, name: 'Child B1', parentId: 3 },
+			// Batch 2
+			{ id: 5, name: 'Child A2', parentId: 1 },
+			{ id: 6, name: 'Root C', parentId: null },
+			{ id: 7, name: 'Child C1', parentId: 6 },
+			{ id: 8, name: 'Child B2', parentId: 3 }
+		]
+
+		let streamProvider!: CAPITreeClientDataProvider<{ id: number; name: string; parentId: number | null }>
+		streamProvider = new CAPITreeClientDataProvider({
+			apiUrl: API_URL,
+			batchSize: 4,
+			pageSize: 20,
+			expandedByDefault: true,
+			onBatchLoaded: (ev) => {
+				if (ev.pageNumber === 1) {
+					streamProvider.collapse(1)
+				}
+			}
+		})
+
+		vi.spyOn(streamProvider.requestProvider, 'registerRequest').mockImplementation(async (_url, options) => {
+			const pageNumber = Number(options?.query?.pageNumber) || 1
+			const startIndex = (pageNumber - 1) * 4
+			const res: IDataResult = {
+				rowCount: mockNodes.length,
+				rows: mockNodes.slice(startIndex, startIndex + 4)
+			}
+			;(streamProvider.requestProvider as any).invokeDataReceivedCallback(res)
+			return res
+		})
+
+		await streamProvider.refreshData()
+
+		expect(streamProvider.expandedNodes.has(1)).toBe(false)
+		expect(streamProvider.expandedNodes.has(3)).toBe(true)
+		expect(streamProvider.expandedNodes.has(6)).toBe(true)
+
+		// On-demand batch loading also preserves user-collapsed state
+		const onDemandProvider = new CAPITreeClientDataProvider<{ id: number; name: string; parentId: number | null }>({
+			apiUrl: API_URL,
+			batchSize: 4,
+			batchLoad: 'onDemand',
+			expandedByDefault: true
+		})
+
+		vi.spyOn(onDemandProvider.requestProvider, 'registerRequest').mockImplementation(async (_url, options) => {
+			const pageNumber = Number(options?.query?.pageNumber) || 1
+			const startIndex = (pageNumber - 1) * 4
+			const res: IDataResult = {
+				rowCount: mockNodes.length,
+				rows: mockNodes.slice(startIndex, startIndex + 4)
+			}
+			if (!options?.sideChannel) {
+				;(onDemandProvider.requestProvider as any).invokeDataReceivedCallback(res)
+			}
+			return res
+		})
+
+		await onDemandProvider.refreshData()
+		onDemandProvider.collapse(1)
+		expect(onDemandProvider.expandedNodes.has(1)).toBe(false)
+
+		await onDemandProvider.loadBatch(2)
+		expect(onDemandProvider.expandedNodes.has(1)).toBe(false)
+		expect(onDemandProvider.expandedNodes.has(6)).toBe(true)
+
+		// Switching API URL resets collapsed node tracking for the new dataset
+		await onDemandProvider.setAPIUrl('/api/other-tree')
+		expect(onDemandProvider.expandedNodes.has(1)).toBe(true)
+	})
 })

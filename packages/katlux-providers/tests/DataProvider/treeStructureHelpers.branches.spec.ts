@@ -181,6 +181,7 @@ describe('treeStructureHelpers branch coverage', () => {
 			const staticNodes = buildStaticTreeNodes(data, 'id', 'parentId')
 			expect(Array.from(computeRetainedExpandedNodes(staticNodes, new Set([1, 999]), false))).toEqual([1])
 			expect(Array.from(computeRetainedExpandedNodes(staticNodes, new Set([999]), true))).toEqual([1])
+			expect(Array.from(computeRetainedExpandedNodes(staticNodes, new Set(), true, new Set([1])))).toEqual([])
 		})
 
 		it('merges unique rows and returns null when no new rows', () => {

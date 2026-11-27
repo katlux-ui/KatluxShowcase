@@ -320,14 +320,15 @@ export function hydrateTreeNodeRows<TRow>(
 export function computeRetainedExpandedNodes<TRow>(
 	staticNodes: ITreeNodeStatic<TRow>[],
 	expandedNodes: ReadonlySet<string | number>,
-	expandedByDefault: boolean
+	expandedByDefault: boolean,
+	collapsedNodes?: ReadonlySet<string | number>
 ): Set<string | number> {
 	const existingIds = new Set(staticNodes.map(n => n.id))
 	const validExisting = Array.from(expandedNodes).filter(id => existingIds.has(id))
 	if (!expandedByDefault) {
 		return new Set(validExisting)
 	}
-	const parentIds = staticNodes.filter(n => n.hasChildren).map(n => n.id)
+	const parentIds = staticNodes.filter(n => n.hasChildren && !collapsedNodes?.has(n.id)).map(n => n.id)
 	return new Set([...validExisting, ...parentIds])
 }
 

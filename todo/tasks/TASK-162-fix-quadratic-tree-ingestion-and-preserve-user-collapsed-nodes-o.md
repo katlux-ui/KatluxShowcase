@@ -1,11 +1,11 @@
 # [TASK-162] Fix quadratic tree ingestion and preserve user-collapsed nodes on chunk updates
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `post-opensource`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:50:51.788Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-11-27
 
 ---
 
@@ -24,6 +24,6 @@ Tree ingestion is still quadratic (O(n^2)), and because the tree is rebuilt from
 
 ## 3. Acceptance Criteria
 
-- [ ] Optimize tree ingestion to avoid quadratic complexity on incremental/chunked updates.
-- [ ] Preserve user-collapsed/expanded node state across chunk updates when expandedByDefault is enabled.
-- [ ] Add tests for incremental chunk ingestion performance and preserving collapsed node state.
+- [x] Optimize tree ingestion to avoid quadratic complexity on incremental/chunked updates.
+- [x] Preserve user-collapsed/expanded node state across chunk updates when expandedByDefault is enabled.
+- [x] Add tests for incremental chunk ingestion performance and preserving collapsed node state.

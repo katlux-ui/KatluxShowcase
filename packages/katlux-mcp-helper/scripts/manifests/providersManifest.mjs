@@ -132,7 +132,8 @@ provider.setAPIUrl('/api/users')`
 		constructorOptions: [
 			{ name: 'idKey', type: 'string', description: 'Key identifying node ID (default: id)' },
 			{ name: 'parentIdKey', type: 'string', description: 'Key identifying parent node (default: parentId)' },
-			{ name: 'batchSize', type: 'number | false', description: 'Progressive chunked ingestion size' },
+			{ name: 'expandedByDefault', type: 'boolean', description: 'Expands parent nodes automatically while preserving manually collapsed nodes across chunk updates' },
+			{ name: 'batchSize', type: 'number | false', description: 'Progressive chunked ingestion size with incremental O(chunk) tree updates' },
 			{ name: 'batchLoad', type: "'initially' | 'onDemand'", description: "Batch loading strategy (default: 'initially')" },
 			{ name: 'onBatchLoaded', type: '(event: IBatchLoadedEvent) => void', description: 'Telemetry callback fired when each sequential batch is ingested' }
 		],
@@ -157,7 +158,8 @@ await provider.setData(nodes)`
 		constructorOptions: [
 			{ name: 'idKey', type: 'string', description: 'Key identifying node ID (default: id)' },
 			{ name: 'parentIdKey', type: 'string', description: 'Key identifying parent node (default: parentId)' },
-			{ name: 'batchSize', type: 'number | false', description: 'Progressive batch ingestion size (queries ?pageNumber=1&pageSize=batchSize initially, then streams remaining)' },
+			{ name: 'expandedByDefault', type: 'boolean', description: 'Expands parent nodes automatically while preserving manually collapsed nodes across streamed and on-demand batches' },
+			{ name: 'batchSize', type: 'number | false', description: 'Progressive batch ingestion size (queries ?pageNumber=1&pageSize=batchSize initially, then streams remaining incrementally with coalesced page refreshes)' },
 			{ name: 'batchLoad', type: "'initially' | 'onDemand'", description: "Batch loading strategy (default: 'initially')" },
 			{ name: 'onBatchLoaded', type: '(event: IBatchLoadedEvent) => void', description: 'Telemetry callback fired when each sequential batch is ingested' }
 		],

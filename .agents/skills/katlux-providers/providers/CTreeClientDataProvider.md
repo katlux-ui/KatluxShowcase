@@ -1,6 +1,6 @@
 ### `CTreeClientDataProvider`
 Builds and manages reactive trees from flat arrays, extending `CFlatClientDataProvider`.
-- **`setData(data: TRow[]): Promise<void> | void`**: Ingests hierarchical items. When `batchSize` is set to a number, ingests nodes in sequential batches, displaying the initial batch immediately and rebuilding hierarchical structures progressively in the background while yielding to the event loop. Encrypts sensitive fields eagerly while preserving structural keys (`idKey`, `parentKey`) in plaintext.
+- **`setData(data: TRow[]): Promise<void> | void`**: Ingests hierarchical items. When `batchSize` is set to a number, ingests nodes in sequential batches, displaying the initial batch immediately and incrementally updating hierarchical structures in the background while yielding to the event loop and preserving user-collapsed/expanded node state when `expandedByDefault` is enabled. Encrypts sensitive fields eagerly while preserving structural keys (`idKey`, `parentKey`) in plaintext.
 - **`setDataChunked(data: TRow[], options?: ISetDataChunkedOptions)`**: Non-blocking chunked ingestion for large trees.
 - **Constructor Options (`ITreeDataProviderOptions`)**:
 | Option | Type | Default | Description |

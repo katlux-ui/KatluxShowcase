@@ -358,9 +358,14 @@
         "description": "Key identifying parent node (default: parentId)"
       },
       {
+        "name": "expandedByDefault",
+        "type": "boolean",
+        "description": "Expands parent nodes automatically while preserving manually collapsed nodes across chunk updates"
+      },
+      {
         "name": "batchSize",
         "type": "number | false",
-        "description": "Progressive chunked ingestion size"
+        "description": "Progressive chunked ingestion size with incremental O(chunk) tree updates"
       },
       {
         "name": "batchLoad",
@@ -410,9 +415,14 @@
         "description": "Key identifying parent node (default: parentId)"
       },
       {
+        "name": "expandedByDefault",
+        "type": "boolean",
+        "description": "Expands parent nodes automatically while preserving manually collapsed nodes across streamed and on-demand batches"
+      },
+      {
         "name": "batchSize",
         "type": "number | false",
-        "description": "Progressive batch ingestion size (queries ?pageNumber=1&pageSize=batchSize initially, then streams remaining)"
+        "description": "Progressive batch ingestion size (queries ?pageNumber=1&pageSize=batchSize initially, then streams remaining incrementally with coalesced page refreshes)"
       },
       {
         "name": "batchLoad",
