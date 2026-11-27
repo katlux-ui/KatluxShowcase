@@ -31,6 +31,8 @@
 					:selectedDay="monthSelectedDay"
 					:range="range"
 					:hoverDate="hoverDate"
+					:min="min"
+					:max="max"
 					@dayHover="onDayHover ? onDayHover($event) : null"
 					@dayClicked="dayClicked"
 				)
@@ -58,6 +60,8 @@ const props = defineProps<{
 	getExpandedDefinedDays: (i: number) => IDefinedDay[]
 	getExpandedMarkedDays: (i: number) => IMarkedDay[]
 	dayClicked: (date: Date) => void
+	min?: Date | string | null
+	max?: Date | string | null
 }>()
 </script>
 

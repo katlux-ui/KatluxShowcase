@@ -448,6 +448,18 @@
         "type": "IDefinedDay[]",
         "default": "[]",
         "description": "Styling for specific days"
+      },
+      {
+        "name": "min",
+        "type": "Date | string | null",
+        "default": "null",
+        "description": "Minimum selectable date (inclusive)"
+      },
+      {
+        "name": "max",
+        "type": "Date | string | null",
+        "default": "null",
+        "description": "Maximum selectable date (inclusive)"
       }
     ],
     "slots": [],

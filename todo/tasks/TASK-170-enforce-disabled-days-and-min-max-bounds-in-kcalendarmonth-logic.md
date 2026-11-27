@@ -1,6 +1,6 @@
 # [TASK-170] Enforce disabled days and min/max bounds in KCalendarMonth logic and keyboard navigation
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `post-opensource`
 - **Assignee**: Unassigned
@@ -25,5 +25,5 @@ Affected files: `presets/.../KCalendarMonth.vue:191-193`, `KCalendarMonth.logic.
 
 ## 3. Acceptance Criteria
 
-- [ ] Enforce disabled state and min/max bounds in KCalendarMonth.logic.ts so disabled/out-of-range days cannot be selected via keyboard navigation or programmatic calls.
-- [ ] Ensure UI attributes (e.g. aria-disabled, disabled) and selection guards match.
+- [x] Enforce disabled state and min/max bounds in KCalendarMonth.logic.ts so disabled/out-of-range days cannot be selected via keyboard navigation or programmatic calls.
+- [x] Ensure UI attributes (e.g. aria-disabled, disabled) and selection guards match.

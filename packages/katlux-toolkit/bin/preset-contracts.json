@@ -274,6 +274,16 @@
         "name": "dayClicked",
         "type": "(date: Date) => void",
         "required": true
+      },
+      {
+        "name": "min",
+        "type": "Date | string | null",
+        "required": false
+      },
+      {
+        "name": "max",
+        "type": "Date | string | null",
+        "required": false
       }
     ],
     "defaults": {},

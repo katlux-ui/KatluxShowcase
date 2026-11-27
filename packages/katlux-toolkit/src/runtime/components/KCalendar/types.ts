@@ -52,3 +52,42 @@ export interface IRecurringRule {
 	daysOfYear?: TDayOfYear[] // 1-366
 	//matchingDayStyle?: DayStyle // Matcing day style to occur 
 }
+
+export interface KCalendarProps {
+	view?: string
+	viewCount?: number
+	definedDays?: IDefinedDay[]
+	markedDays?: IMarkedDay[]
+	day?: Date | String
+	selectedDay?: Date | String | (Date | String | null)[]
+	modelValue?: Date | String | (Date | String | null)[]
+	range?: boolean
+	min?: Date | string | null
+	max?: Date | string | null
+}
+
+export interface KCalendarEmits {
+	(e: 'update:selectedDay', value: Date | String | [Date, Date] | (Date | String | null)[]): void
+	(e: 'update:modelValue', value: Date | String | [Date, Date] | (Date | String | null)[]): void
+	(e: 'dayClicked', date: Date, marked: IMarkedDay[]): void
+}
+
+export interface KCalendarMonthProps {
+	month: number
+	year: number
+	showingDate?: Date
+	startingWeekday?: string
+	definedDays?: IDefinedDay[]
+	markedDays?: IMarkedDay[]
+	selectedDay?: Date | string | (Date | string | null)[]
+	range?: boolean
+	hoverDate?: Date | null
+	min?: Date | string | null
+	max?: Date | string | null
+}
+
+export interface KCalendarMonthEmits {
+	(e: 'update:selectedDay', value: Date | string | (Date | string | null)[]): void
+	(e: 'dayClicked', value: Date | string): void
+	(e: 'dayHover', value: Date | null): void
+}

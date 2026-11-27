@@ -1,24 +1,9 @@
 import { computed, ref, type PropType } from 'vue'
-import type { IMarkedDay, IDefinedDay } from './types'
+import { DAY_NAMES, type IMarkedDay, type IDefinedDay, type KCalendarMonthProps, type KCalendarMonthEmits } from './types'
 import { parseDateValue } from '../KDatePicker/KDatePicker.logic'
+import { useKatluxI18n } from '../../composables/useKatluxI18n'
 
-export interface KCalendarMonthProps {
-	month: number
-	year: number
-	showingDate?: Date
-	startingWeekday?: string
-	definedDays?: IDefinedDay[]
-	markedDays?: IMarkedDay[]
-	selectedDay?: Date | string | (Date | string | null)[]
-	range?: boolean
-	hoverDate?: Date | null
-}
-
-export interface KCalendarMonthEmits {
-	(e: 'update:selectedDay', value: Date | string | (Date | string | null)[]): void
-	(e: 'dayClicked', value: Date | string): void
-	(e: 'dayHover', value: Date | null): void
-}
+export type { KCalendarMonthProps, KCalendarMonthEmits } from './types'
 
 export const KCalendarMonthDefaultProps = {
 	month: {
@@ -61,15 +46,24 @@ export const KCalendarMonthDefaultProps = {
 		type: [Date, Object] as PropType<Date | null>,
 		default: null,
 	},
+	min: {
+		type: [Date, String] as PropType<Date | string | null>,
+		default: null,
+	},
+	max: {
+		type: [Date, String] as PropType<Date | string | null>,
+		default: null,
+	},
 }
 
 export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalendarMonthEmits) {
-	const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+	const { t } = useKatluxI18n()
 	const weekdays = computed(() => {
-		const startIndex = days.findIndex(
+		const startIndex = DAY_NAMES.findIndex(
 			(d) => d.toLowerCase() === (props.startingWeekday || 'mon').toLowerCase()
 		)
-		return [...days.slice(startIndex), ...days.slice(0, startIndex)]
+		const ordered = [...DAY_NAMES.slice(startIndex), ...DAY_NAMES.slice(0, startIndex)]
+		return ordered.map((d) => t(d))
 	})
 
 	const calendarDays = computed(() => {
@@ -227,6 +221,32 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 		return false
 	}
 
+	function isDayDisabled(day: number | string): boolean {
+		if (!day) return false
+		const dayNum = typeof day === 'number' ? day : parseInt(day, 10)
+		if (isNaN(dayNum) || dayNum <= 0) return false
+
+		const hasDisabledMark = getCalendarDaysData(dayNum).some((d) => Boolean(d.dayStyle?.isDisabled))
+		if (hasDisabledMark) return true
+
+		const curTime = new Date(props.year, props.month - 1, dayNum).getTime()
+		if (props.min != null) {
+			const minParsed = parseDateValue(props.min)
+			if (minParsed) {
+				const minTime = new Date(minParsed.getFullYear(), minParsed.getMonth(), minParsed.getDate()).getTime()
+				if (curTime < minTime) return true
+			}
+		}
+		if (props.max != null) {
+			const maxParsed = parseDateValue(props.max)
+			if (maxParsed) {
+				const maxTime = new Date(maxParsed.getFullYear(), maxParsed.getMonth(), maxParsed.getDate()).getTime()
+				if (curTime > maxTime) return true
+			}
+		}
+		return false
+	}
+
 	function onDayHover(day: number | string) {
 		if (!props.range) return
 		if (!day) {
@@ -234,7 +254,7 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 			return
 		}
 		const dayNum = typeof day === 'number' ? day : parseInt(day, 10)
-		if (isNaN(dayNum) || dayNum <= 0) {
+		if (isNaN(dayNum) || dayNum <= 0 || isDayDisabled(dayNum)) {
 			emit('dayHover', null)
 			return
 		}
@@ -248,7 +268,9 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 	function onDayKeyDown(e: KeyboardEvent, day: number) {
 		if (e.key === 'Enter' || e.key === ' ') {
 			e.preventDefault()
-			selectDay(day)
+			if (!isDayDisabled(day)) {
+				selectDay(day)
+			}
 			return
 		}
 		let targetDay: number | null = null
@@ -286,7 +308,7 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 	function selectDay(day: number | string) {
 		if (!day) return
 		const dayNum = typeof day === 'number' ? day : parseInt(day, 10)
-		if (isNaN(dayNum) || dayNum <= 0) return
+		if (isNaN(dayNum) || dayNum <= 0 || isDayDisabled(dayNum)) return
 
 		const date = new Date(props.year, props.month - 1, dayNum)
 		emit('update:selectedDay', date)
@@ -307,6 +329,7 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 		onDayKeyDown,
 		getMarkedDayClass,
 		selectDay,
-		getCalendarDaysData
+		getCalendarDaysData,
+		isDayDisabled
 	}
 }

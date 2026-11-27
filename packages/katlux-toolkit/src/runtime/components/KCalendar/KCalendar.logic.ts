@@ -1,24 +1,9 @@
 import { watch, ref, computed, onMounted, type PropType } from 'vue'
-import type { IMarkedDay, IDefinedDay } from './types'
+import type { IMarkedDay, IDefinedDay, KCalendarProps, KCalendarEmits } from './types'
 import { expandAllRecurringDaysForRange } from './recurringUtils'
 import { parseDateValue } from '../KDatePicker/KDatePicker.logic'
 
-export interface KCalendarProps {
-	view?: string
-	viewCount?: number
-	definedDays?: IDefinedDay[]
-	markedDays?: IMarkedDay[]
-	day?: Date | String
-	selectedDay?: Date | String | (Date | String | null)[]
-	modelValue?: Date | String | (Date | String | null)[]
-	range?: boolean
-}
-
-export interface KCalendarEmits {
-	(e: 'update:selectedDay', value: Date | String | [Date, Date] | (Date | String | null)[]): void
-	(e: 'update:modelValue', value: Date | String | [Date, Date] | (Date | String | null)[]): void
-	(e: 'dayClicked', date: Date, marked: IMarkedDay[]): void
-}
+export type { KCalendarProps, KCalendarEmits } from './types'
 
 export const KCalendarDefaultProps = {
 	view: {
@@ -53,6 +38,14 @@ export const KCalendarDefaultProps = {
 	range: {
 		type: Boolean,
 		default: false,
+	},
+	min: {
+		type: [Date, String] as PropType<Date | string | null>,
+		default: null,
+	},
+	max: {
+		type: [Date, String] as PropType<Date | string | null>,
+		default: null,
 	},
 }
 

@@ -48,9 +48,8 @@ function matchesDayOfYear(date: Date, daysOfYear?: TDayOfYear[] | TDayOfYear) {
 // Helper to get the day name for a date, given a week start
 function getDayName(date: Date, weekStart: TDAY_NAME = 'Mon'): TDAY_NAME {
 	// Default is 'Mon' for Monday-starting calendars
-	const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 	const dayIndex = date.getDay(); // 0 (Sun) - 6 (Sat)
-	return dayNames[dayIndex] as TDAY_NAME;
+	return DAY_NAMES[dayIndex] as TDAY_NAME;
 }
 
 

@@ -97,6 +97,16 @@ KTabs
 								NuxtLink(to="/components/interfaces/IMarkedDay") IMarkedDay[]
 							td []
 							td Array of specific events or highlights attached to dates
+						tr
+							td min
+							td Date | string | null
+							td null
+							td Minimum selectable date (inclusive); earlier days are disabled
+						tr
+							td max
+							td Date | string | null
+							td null
+							td Maximum selectable date (inclusive); later days are disabled
 			KPanel
 				template(#header) Events
 				p.api-description Interactivity hooks for the KCalendar.

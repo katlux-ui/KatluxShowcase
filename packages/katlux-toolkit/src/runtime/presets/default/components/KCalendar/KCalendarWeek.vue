@@ -35,8 +35,9 @@
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
-import type { IMarkedDay } from '#toolkit/components/KCalendar/types'
+import { DAY_NAMES, type IMarkedDay } from '#toolkit/components/KCalendar/types'
 import { parseDateValue } from '#toolkit/components/KDatePicker/KDatePicker.logic'
+import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const timeContainerRef = ref<HTMLElement | null>(null)
 
@@ -54,7 +55,8 @@ const props = defineProps<{
 	dayClicked: (date: Date) => void
 }>()
 
-const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const { t } = useKatluxI18n()
+const weekDays = computed(() => [...DAY_NAMES.slice(1), DAY_NAMES[0]].map((d) => t(d)))
 
 const baseDate = computed(() => {
 	return parseDateValue(props.currentDate) || new Date()
