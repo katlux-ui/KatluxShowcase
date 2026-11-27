@@ -1,6 +1,6 @@
 # [TASK-169] Emit model update when clearing KDatePicker input in single mode
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `post-opensource`
 - **Assignee**: Unassigned
@@ -25,4 +25,4 @@ Affected files: `KDatePicker.global.vue:122-124`
 
 ## 3. Acceptance Criteria
 
-- [ ] Clearing the input text in single-date mode emits update:modelValue (with null/undefined as appropriate) so v-model stays synchronized with the empty input.
+- [x] Clearing the input text in single-date mode emits update:modelValue (with null/undefined as appropriate) so v-model stays synchronized with the empty input.

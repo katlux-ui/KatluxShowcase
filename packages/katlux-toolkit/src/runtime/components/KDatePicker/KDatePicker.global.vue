@@ -111,17 +111,16 @@ watch(_date, (newDate, oldDate) => {
 			}
 		}
 	} else {
-		if (props.range && isEmptyDateValue(newDate)) {
+		if (isEmptyDateValue(newDate)) {
 			const hadPropValue = !isEmptyDateValue(props.modelValue) || !isEmptyDateValue(props.day)
 			const hadUncontrolledValue = props.modelValue === undefined && props.day === undefined && !isEmptyDateValue(oldDate)
 			if (hadPropValue || hadUncontrolledValue) {
-				emitDateValueUpdate([])
+				emitDateValueUpdate(props.range ? [] : newDate)
 			}
 			return
 		}
 
-		const isUncontrolledClear = props.modelValue === undefined && props.day === undefined && !isEmptyDateValue(oldDate) && isEmptyDateValue(newDate)
-		if (isUncontrolledClear || (!areDateValuesEqual(newDate, props.modelValue, props.valueMode) && !areDateValuesEqual(newDate, props.day, props.valueMode))) {
+		if (!areDateValuesEqual(newDate, props.modelValue, props.valueMode) && !areDateValuesEqual(newDate, props.day, props.valueMode)) {
 			emitDateValueUpdate(newDate)
 		}
 	}

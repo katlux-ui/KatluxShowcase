@@ -259,4 +259,80 @@ describe('KDatePicker', () => {
 			}
 		})
 	})
+
+	describe('Single-Mode Input Clearing', () => {
+		it('emits update:modelValue when clearing the input text in single-date mode', async () => {
+			const model = ref<any>(new Date(2026, 2, 15))
+			const emitted: any[] = []
+
+			const Host = defineComponent({
+				components: globalComponents,
+				setup() {
+					const onUpdate = (val: any) => {
+						emitted.push(val)
+						model.value = val
+					}
+					return { model, onUpdate }
+				},
+				template: `<KDatePicker format="DD.MM.YYYY" :modelValue="model" @update:modelValue="onUpdate" />`,
+			})
+
+			const wrapper = mount(Host, {
+				global: {
+					components: globalComponents,
+					stubs: { Teleport: { template: '<div><slot /></div>' } },
+				},
+			})
+			await nextTick()
+
+			const input = wrapper.find('input')
+			expect((input.element as HTMLInputElement).value).toBe('15.03.2026')
+
+			await input.setValue('')
+			await nextTick()
+			await nextTick()
+
+			expect(emitted).toEqual([''])
+			expect(model.value).toBe('')
+
+			wrapper.unmount()
+		})
+
+		it('emits update:modelValue when clearing the input text in single date-only mode', async () => {
+			const model = ref<string>('2026-03-15')
+			const emitted: any[] = []
+
+			const Host = defineComponent({
+				components: globalComponents,
+				setup() {
+					const onUpdate = (val: any) => {
+						emitted.push(val)
+						model.value = val
+					}
+					return { model, onUpdate }
+				},
+				template: `<KDatePicker valueMode="date-only" format="YYYY-MM-DD" :modelValue="model" @update:modelValue="onUpdate" />`,
+			})
+
+			const wrapper = mount(Host, {
+				global: {
+					components: globalComponents,
+					stubs: { Teleport: { template: '<div><slot /></div>' } },
+				},
+			})
+			await nextTick()
+
+			const input = wrapper.find('input')
+			expect((input.element as HTMLInputElement).value).toBe('2026-03-15')
+
+			await input.setValue('')
+			await nextTick()
+			await nextTick()
+
+			expect(emitted).toEqual([''])
+			expect(model.value).toBe('')
+
+			wrapper.unmount()
+		})
+	})
 })
