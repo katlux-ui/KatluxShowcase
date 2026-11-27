@@ -107,3 +107,94 @@ describe('CFlatClientDataProvider In-Memory Batch Chunking Suite (TASK-054)', ()
 		expect(serverProvider.getState().isBatchLoading).toBeUndefined()
 	})
 })
+
+describe('CFlatClientDataProvider Batch Eviction (TASK-161)', () => {
+	it('evicts oldest batches in onDemand mode when maxCachedBatches is exceeded and re-fetches evicted batches on demand', async () => {
+		const totalItems = 100
+		const batchSize = 20
+		const items = Array.from({ length: totalItems }, (_, i) => ({ id: i + 1, name: `User ${i + 1}` }))
+
+		const provider = new CFlatClientDataProvider<{ id: number; name: string }>({
+			batchSize,
+			batchLoad: 'onDemand',
+			maxCachedBatches: 2,
+			pageSize: 10
+		})
+
+		await provider.setData(items)
+		expect(Array.from(provider.loadedBatches)).toEqual([1])
+		expect(provider.allData.filter(r => r !== undefined)).toHaveLength(20)
+
+		// Load batch 2 -> within maxCachedBatches (2)
+		await provider.loadBatch(2)
+		expect(Array.from(provider.loadedBatches)).toEqual([1, 2])
+		expect(provider.allData.filter(r => r !== undefined)).toHaveLength(40)
+
+		// Load batch 3 -> exceeds maxCachedBatches (2), batch 1 must be evicted
+		await provider.loadBatch(3)
+		expect(Array.from(provider.loadedBatches)).toEqual([2, 3])
+		expect(provider.isBatchLoaded(1)).toBe(false)
+		expect(provider.isBatchLoaded(2)).toBe(true)
+		expect(provider.isBatchLoaded(3)).toBe(true)
+		expect(provider.allData.slice(0, 20).every(r => r === undefined)).toBe(true)
+		expect(provider.allData.filter(r => r !== undefined)).toHaveLength(40)
+		expect(provider.rowCount).toBe(totalItems)
+
+		// Re-fetching evicted batch 1 via resolveRangeRows reloads batch 1 and evicts batch 2
+		const reloadedRows = await provider.resolveRangeRows(0, 20)
+		expect(reloadedRows).toHaveLength(20)
+		expect(reloadedRows[0].id).toBe(1)
+		expect(reloadedRows[19].id).toBe(20)
+		expect(Array.from(provider.loadedBatches)).toEqual([3, 1])
+		expect(provider.isBatchLoaded(2)).toBe(false)
+		expect(provider.allData.slice(20, 40).every(r => r === undefined)).toBe(true)
+		expect(provider.allData.filter(r => r !== undefined)).toHaveLength(40)
+
+		// Loading batch 2 evicts trailing batch 3 and trims trailing undefined slots
+		await provider.loadBatch(2)
+		expect(Array.from(provider.loadedBatches)).toEqual([1, 2])
+		expect(provider.isBatchLoaded(3)).toBe(false)
+		expect(provider.allData.length).toBe(40)
+		expect(provider.allData.filter(r => r !== undefined)).toHaveLength(40)
+	})
+
+	it('evicts oldest batches during progressive initial streaming when maxCachedBatches is set', async () => {
+		const totalItems = 100
+		const batchSize = 20
+		const items = Array.from({ length: totalItems }, (_, i) => ({ id: i + 1, name: `User ${i + 1}` }))
+
+		const provider = new CFlatClientDataProvider<{ id: number; name: string }>({
+			batchSize,
+			batchLoad: 'initially',
+			maxCachedBatches: 2,
+			pageSize: 10
+		})
+
+		await provider.setData(items)
+
+		expect(provider.loadedBatches.size).toBe(2)
+		expect(Array.from(provider.loadedBatches)).toEqual([4, 5])
+		expect(provider.allData.slice(0, 60).every(r => r === undefined)).toBe(true)
+		expect(provider.allData.filter(r => r !== undefined)).toHaveLength(40)
+		expect(provider.rowCount).toBe(totalItems)
+		expect(provider.isBatchLoading).toBe(false)
+	})
+
+	it('does not evict batches when maxCachedBatches is 0 or undefined', async () => {
+		const items = Array.from({ length: 60 }, (_, i) => ({ id: i + 1, name: `User ${i + 1}` }))
+
+		const providerZero = new CFlatClientDataProvider<{ id: number; name: string }>({
+			batchSize: 20,
+			batchLoad: 'onDemand',
+			maxCachedBatches: 0,
+			pageSize: 10
+		})
+
+		await providerZero.setData(items)
+		await providerZero.loadBatch(2)
+		await providerZero.loadBatch(3)
+
+		expect(Array.from(providerZero.loadedBatches)).toEqual([1, 2, 3])
+		expect(providerZero.allData.filter(r => r !== undefined)).toHaveLength(60)
+	})
+})

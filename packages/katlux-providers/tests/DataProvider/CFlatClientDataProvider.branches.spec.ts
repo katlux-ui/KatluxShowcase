@@ -10,7 +10,7 @@ describe('CFlatClientDataProvider branch coverage', () => {
 			onDemandFilterPolicy: 'warnOnly',
 			maxCachedBatches: 2,
 			onBatchLoaded
-		} as any)
+		})
 
 		expect(dp.batchSize).toBe(5)
 		expect(dp.batchLoad).toBe('onDemand')

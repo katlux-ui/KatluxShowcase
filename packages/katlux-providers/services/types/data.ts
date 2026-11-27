@@ -67,6 +67,8 @@ export interface IDataProviderOptions {
 	batchSize?: number | false
 	batchLoad?: 'initially' | 'onDemand'
 	onDemandFilterPolicy?: 'ingestAll' | 'warnOnly'
+	/** Maximum number of batches to retain in memory; oldest batches are evicted when exceeded. */
+	maxCachedBatches?: number
 	onBatchLoaded?: (batch: IBatchLoadedEvent<any>) => void
 	/** Locale identifier (e.g. 'tr', 'tr-TR', 'de-DE') for locale-aware sorting and string normalization. */
 	locale?: string

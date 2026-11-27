@@ -80,7 +80,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		if (options?.batchSize !== undefined) this.batchSize = options.batchSize
 		if (options?.batchLoad) this.batchLoad = options.batchLoad
 		if (options?.onDemandFilterPolicy) this.onDemandFilterPolicy = options.onDemandFilterPolicy
-		if ((options as any)?.maxCachedBatches !== undefined) this.maxCachedBatches = (options as any).maxCachedBatches
+		if (options?.maxCachedBatches !== undefined) this.maxCachedBatches = options.maxCachedBatches
 		if (options?.onBatchLoaded) this.onBatchLoaded = options.onBatchLoaded
 	}
 
@@ -91,6 +91,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	protected _evictOldestBatchesIfNeeded(activeBatch?: number): void {
 		if (this.maxCachedBatches === undefined || this.maxCachedBatches <= 0) return
 		if (typeof this.batchSize !== 'number' || this.batchSize <= 0) return
+		let didEvict = false
 		while (this.loadedBatches.size > this.maxCachedBatches) {
 			let evicted: number | undefined
 			for (const b of this.loadedBatches) {
@@ -104,9 +105,20 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			const start = (evicted - 1) * this.batchSize
 			const end = Math.min(evicted * this.batchSize, this._allData.length)
 			for (let i = start; i < end; i++) {
+				if (this._allData[i] !== undefined) {
+					this.invalidateDecryptedRow(this._allData[i])
+				}
 				this._allData[i] = undefined as any
 			}
 			this._isSparse = true
+			didEvict = true
+		}
+		if (didEvict) {
+			while (this._allData.length > 0 && this._allData[this._allData.length - 1] === undefined) {
+				this._allData.pop()
+			}
+			this._filterDirty = true
+			this._sortDirty = true
 		}
 	}
 
@@ -199,13 +211,15 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 				this._filterDirty = true
 				this._sortDirty = true
 			}
+			this.loadedBatches.add(pageNum)
+			this._evictOldestBatchesIfNeeded(pageNum)
 			if (!(this.pageSize > 0 && (this.pageData?.length ?? 0) >= this.pageSize)) {
 				await this.loadPageData()
 			}
 
-			emitBatchLoaded(this.onBatchLoaded, { pageNumber: pageNum, rows: nextChunk, totalLoaded: this.allData.length, rowCount: total })
-			this.loadedBatches.add(pageNum)
-			this.batchProgress = computeBatchProgress(this.allData.length, total)
+			const loadedCount = this._countDefinedRows()
+			emitBatchLoaded(this.onBatchLoaded, { pageNumber: pageNum, rows: nextChunk, totalLoaded: loadedCount, rowCount: total })
+			this.batchProgress = computeBatchProgress(loadedCount, total)
 			this.notify()
 			pageNum++
 		}
@@ -216,7 +230,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 				if (batchGen !== this._batchGeneration) return
 			}
 			this.isBatchLoading = false
-			this.batchProgress = { loaded: this.allData.length, total, percent: 100 }
+			this.batchProgress = { loaded: this._countDefinedRows(), total, percent: 100 }
 			this.notify()
 		}
 	}
@@ -671,6 +685,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 
 		this.loadedBatches.add(batchNumber)
 		this._assignAllData(currentAllData, true)
+		this._evictOldestBatchesIfNeeded(batchNumber)
 		await this.loadPageData()
 
 		const loadedCount = this._countDefinedRows()

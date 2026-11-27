@@ -1,11 +1,11 @@
 # [TASK-161] Implement chunk/batch eviction in CFlatClientDataProvider and type maxCachedBatches
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `post-opensource`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:50:51.019Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-11-27
 
 ---
 
@@ -23,6 +23,6 @@
 
 ## 3. Acceptance Criteria
 
-- [ ] Add maxCachedBatches to the proper options TypeScript interface/type (remove as any).
-- [ ] Call _evictOldestBatchesIfNeeded at the appropriate cache/batch insertion points so allData / cached batches stay bounded.
-- [ ] Add unit tests verifying that oldest batches are actually evicted when maxCachedBatches is exceeded.
+- [x] Add maxCachedBatches to the proper options TypeScript interface/type (remove as any).
+- [x] Call _evictOldestBatchesIfNeeded at the appropriate cache/batch insertion points so allData / cached batches stay bounded.
+- [x] Add unit tests verifying that oldest batches are actually evicted when maxCachedBatches is exceeded.

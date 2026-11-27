@@ -95,6 +95,14 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		return this._loadedRowCount
 	}
 
+	protected override _evictOldestBatchesIfNeeded(activeBatch?: number): void {
+		const beforeSize = this.loadedBatches.size
+		super._evictOldestBatchesIfNeeded(activeBatch)
+		if (this.loadedBatches.size < beforeSize) {
+			this._resetIndexTrackers(this.allData)
+		}
+	}
+
 	protected _clearStreamRefreshTimer(): void {
 		if (this._streamRefreshTimer !== undefined) {
 			clearTimeout(this._streamRefreshTimer)
@@ -681,6 +689,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 
 				this._placeBatchRowsAt(processedRows, (batchNumber - 1) * batchSize)
 				this.loadedBatches.add(batchNumber)
+				this._evictOldestBatchesIfNeeded(batchNumber)
 				this._filterDirty = true
 				this._sortDirty = true
 				if (!options?.skipPageLoad) {
