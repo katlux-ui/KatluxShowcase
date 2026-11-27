@@ -252,7 +252,8 @@ provider.setAPIUrl('/api/v1/taxonomy')`
 			{ name: 'request', signature: '<T>(url: string, options?: IRequestOptions) => Promise<T>', description: 'Executes an HTTP request with caching, SSR cookie forwarding, and payload encryption' },
 			{ name: 'setEncryption', signature: '(encryption?: IProviderEncryptionOptions) => void', description: 'Configures payload/field encryption and registers client-only WeakRef cipher lookup' },
 			{ name: 'clearEncryption', signature: '() => void', description: 'Disposes cached ciphers, removes encryption config, and unregisters from client cipher lookup' },
-			{ name: 'dispose', signature: '() => void', description: 'Clears encryption, unregisters from RequestProviderRegistry, and releases captured context and callbacks' },
+			{ name: 'dispose', signature: '() => void', description: 'Clears encryption, unregisters from RequestProviderRegistry, and releases cached request state and callbacks' },
+			{ name: 'setContextResolver', signature: '(resolver?: (options?: IRequestOptions) => any) => void', description: 'Static per-request SSR context resolver with isolated fallback to AsyncLocalStorage (never captured at setup time)' },
 			{ name: 'resolveCipherProvider', signature: '(kid?: string) => IEncryptionProvider | undefined', description: 'Static client-only strict cipher lookup by exact kid (returns undefined in SSR, on missing kid, or on ambiguous multi-provider lookup)' },
 			{ name: 'refresh', signature: '(hardRefresh?: boolean) => Promise<any>', description: 'Re-runs the last recorded GET request with optional cache bypass' }
 		],

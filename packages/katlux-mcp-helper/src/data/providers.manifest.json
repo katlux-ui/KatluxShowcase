@@ -655,7 +655,12 @@
       {
         "name": "dispose",
         "signature": "() => void",
-        "description": "Clears encryption, unregisters from RequestProviderRegistry, and releases captured context and callbacks"
+        "description": "Clears encryption, unregisters from RequestProviderRegistry, and releases cached request state and callbacks"
+      },
+      {
+        "name": "setContextResolver",
+        "signature": "(resolver?: (options?: IRequestOptions) => any) => void",
+        "description": "Static per-request SSR context resolver with isolated fallback to AsyncLocalStorage (never captured at setup time)"
       },
       {
         "name": "resolveCipherProvider",

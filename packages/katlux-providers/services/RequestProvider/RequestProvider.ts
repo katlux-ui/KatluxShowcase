@@ -50,7 +50,7 @@ export class RequestProvider {
 		const liveProviders: RequestProvider[] = []
 		for (const ref of this._activeProvidersWithEncryption) {
 			const provider = ref.deref()
-			if (!provider || !provider.encryption?.enabled || isServerContext(provider._ambientContext)) {
+			if (!provider || !provider.encryption?.enabled) {
 				this._activeProvidersWithEncryption.delete(ref)
 				this._providerRegistryCleanup?.unregister(ref)
 				if (provider) this._providerWeakRefs.delete(provider)
@@ -139,7 +139,6 @@ export class RequestProvider {
 		return RequestProvider.contextResolver
 	}
 
-	private _ambientContext?: any
 	private lastUrl?: string
 	private lastOptions?: IRequestOptions
 	private dataReceivedCallback?: (data: any, generation?: number, url?: string) => void
@@ -150,7 +149,6 @@ export class RequestProvider {
 	private _scopedCipherProviders = new WeakMap<IProviderEncryptionOptions, IEncryptionProvider>()
 
 	constructor(provider?: ACacheProvider | ECacheStrategy, lifetime?: number, deduplicate?: boolean) {
-		this._ambientContext = resolveEffectiveContext(undefined, RequestProvider.contextResolver) || undefined
 		if (provider) this.setCacheProvider(provider)
 		if (lifetime) this.setCacheLifetime(lifetime)
 		if (deduplicate !== undefined) this.setDeduplicate(deduplicate)
@@ -193,7 +191,7 @@ export class RequestProvider {
 	private registerEncryptedProvider(contextOverride?: any): void {
 		RequestProvider.unregisterEncryptedProvider(this)
 		if (!this.encryption?.enabled) return
-		const ctx = contextOverride ?? this.resolveContext() ?? this._ambientContext
+		const ctx = contextOverride ?? this.resolveContext()
 		if (isServerContext(ctx)) return
 		if (typeof WeakRef === 'undefined') return
 		const ref = new WeakRef(this)
@@ -238,7 +236,6 @@ export class RequestProvider {
 	dispose(): void {
 		this.clearEncryption()
 		RequestProviderRegistry.unregister(this)
-		this._ambientContext = undefined
 		this.lastUrl = undefined
 		this.lastOptions = undefined
 		this.dataReceivedCallback = undefined
@@ -262,7 +259,12 @@ export class RequestProvider {
 		const requestMethod = (options?.method || 'GET').toUpperCase()
 		if (requestMethod === 'GET') {
 			this.lastUrl = url
-			this.lastOptions = options
+			if (options && isServerContext(options.context)) {
+				const { context: _serverCtx, ...rest } = options
+				this.lastOptions = rest
+			} else {
+				this.lastOptions = options
+			}
 		}
 		if (emitCallback) this.invokeDataReceivedCallback(data, options?._generation, url)
 	}
@@ -368,7 +370,7 @@ export class RequestProvider {
 
 	registerRequest<T>(url: string, options?: IRequestOptions): Promise<T> {
 		const effectiveOptions: IRequestOptions = { ...options }
-		const resolvedCtx = resolveEffectiveContext(effectiveOptions, RequestProvider.contextResolver) || this._ambientContext
+		const resolvedCtx = resolveEffectiveContext(effectiveOptions, RequestProvider.contextResolver)
 		if (resolvedCtx && !effectiveOptions.context) {
 			effectiveOptions.context = resolvedCtx
 		}

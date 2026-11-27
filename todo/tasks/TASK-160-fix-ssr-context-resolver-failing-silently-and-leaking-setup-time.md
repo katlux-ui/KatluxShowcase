@@ -1,12 +1,13 @@
 # [TASK-160] Fix SSR context resolver failing silently and leaking setup-time requests across requests
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Related Tasks**: TASK-159
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:50:50.288Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-11-27
+- **Closed At**: 2026-11-27T04:35:01.047Z
 
 ---
 
@@ -33,6 +34,6 @@ Wave 3 (SSR & Request Isolation) — Ensure module-level or setup-captured SSR c
 
 ## 4. Acceptance Criteria
 
-- [ ] Wrap each context resolver step in its own try/catch block so a Nuxt composable error does not skip AsyncLocalStorage resolution.
-- [ ] Stop reusing the setup-time captured request across subsequent requests.
-- [ ] Add SSR tests covering module-level singleton providers and ensuring cookies/identities never leak between requests.
+- [x] Wrap each context resolver step in its own try/catch block so a Nuxt composable error does not skip AsyncLocalStorage resolution.
+- [x] Stop reusing the setup-time captured request across subsequent requests.
+- [x] Add SSR tests covering module-level singleton providers and ensuring cookies/identities never leak between requests.

@@ -140,16 +140,20 @@ export function resolveAmbientContext(
 	options?: IRequestOptions,
 	contextResolver?: (options?: IRequestOptions) => any
 ): any {
-	try {
-		if (contextResolver) {
+	if (contextResolver) {
+		try {
 			const resolved = contextResolver(options)
 			if (resolved) return resolved
-		}
+		} catch {}
+	}
+	try {
 		const getReqEvent = (globalThis as any).useRequestEvent
 		if (typeof getReqEvent === 'function') {
 			const evt = getReqEvent()
 			if (evt) return { event: evt }
 		}
+	} catch {}
+	try {
 		const getNuxtApp = (globalThis as any).useNuxtApp
 		if (typeof getNuxtApp === 'function') {
 			const app = getNuxtApp()
@@ -157,15 +161,21 @@ export function resolveAmbientContext(
 				return { event: app.ssrContext.event }
 			}
 		}
+	} catch {}
+	try {
 		const nitroEvent = (globalThis as any).__katlux_event || (globalThis as any).__h3_event
 		if (nitroEvent) {
 			return { event: nitroEvent }
 		}
+	} catch {}
+	try {
 		const getAlsEvent = (globalThis as any).__katlux_get_event
 		if (typeof getAlsEvent === 'function') {
 			const alsEvent = getAlsEvent()
 			if (alsEvent) return { event: alsEvent }
 		}
+	} catch {}
+	try {
 		const reqHeaders = resolveSsrRequestHeaders(['cookie'])
 		if (reqHeaders?.cookie || (reqHeaders as any)?.Cookie) {
 			return { headers: reqHeaders, isServer: true }

@@ -89,7 +89,6 @@ describe('RequestProvider', () => {
 			})
 			RequestProviderRegistry.register(rp, ['items'])
 			rp.onDataReceived(() => {})
-			;(rp as any)._ambientContext = { token: 'captured' }
 			;(rp as any).lastUrl = '/api/items'
 			;(rp as any).lastOptions = { headers: { authorization: 'Bearer secret' } }
 
@@ -103,7 +102,6 @@ describe('RequestProvider', () => {
 			expect(mockDispose).toHaveBeenCalledTimes(1)
 			expect(rp.encryption).toBeUndefined()
 			expect((rp as any)._cachedCipherProvider).toBeUndefined()
-			expect((rp as any)._ambientContext).toBeUndefined()
 			expect(rp.hasLastUrl()).toBe(false)
 			expect((rp as any).lastOptions).toBeUndefined()
 			expect((rp as any).dataReceivedCallback).toBeUndefined()
