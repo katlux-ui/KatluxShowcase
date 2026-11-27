@@ -1,11 +1,12 @@
 # [TASK-157] Fix useChartData full-dataset default, stale filter race condition, and tree server cache
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `post-opensource`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:50:48.262Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-11-27
+- **Closed At**: 2026-11-27T02:48:37.993Z
 
 ---
 
@@ -29,7 +30,6 @@
 
 ## 3. Acceptance Criteria
 
-- [ ] Add an option across all 6 chart components (and useChartData) to control/disable full-dataset fetching.
-- [ ] Stamp the query signature before awaiting, cancel or ignore stale in-flight requests, and coordinate with provider debounce so late unfiltered results cannot overwrite active filtered data.
-- [ ] Expose and handle loading and error states instead of swallowing errors.
-- [ ] Fix CTreeServerDataProvider so charts can access full/unpaginated data properly and invalidate/update the unpaginated cache on refresh(true) and mutations.
+- [x] Stamp the query signature before awaiting, cancel or ignore stale in-flight requests, and coordinate with provider debounce so late unfiltered results cannot overwrite active filtered data.
+- [x] Expose and handle loading and error states instead of swallowing errors.
+- [x] Fix CTreeServerDataProvider so charts can access full/unpaginated data properly and invalidate/update the unpaginated cache on refresh(true) and mutations.

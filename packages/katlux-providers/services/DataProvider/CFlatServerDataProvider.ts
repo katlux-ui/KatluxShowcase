@@ -26,8 +26,16 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	protected _allData: TRow[] = []
 	private _unpaginatedData: TRow[] | null = null
 	private _unpaginatedDataSignature: string | null = null
+	private _fetchAllRequestId = 0
 	protected _isAccumulating: boolean = false
 	protected _inFlightLoadMore: boolean = false
+
+	get unpaginatedData(): TRow[] | null {
+		if (this._unpaginatedData !== null && this._unpaginatedDataSignature === this._querySignature()) {
+			return this._unpaginatedData
+		}
+		return null
+	}
 
 	get allData(): TRow[] {
 		if (this._unpaginatedData !== null && this._unpaginatedDataSignature === this._querySignature()) {
@@ -36,14 +44,26 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		return this._allData
 	}
 	set allData(val: TRow[]) {
+		this._fetchAllRequestId++
 		this._unpaginatedData = null
 		this._unpaginatedDataSignature = null
 		this._allData = Array.isArray(val) ? val : []
 	}
 
 	protected _invalidateUnpaginatedData(): void {
+		this._fetchAllRequestId++
 		this._unpaginatedData = null
 		this._unpaginatedDataSignature = null
+	}
+
+	protected override onFilterUpdated(): void {
+		super.onFilterUpdated()
+		this._invalidateUnpaginatedData()
+	}
+
+	protected override onSortUpdated(): void {
+		super.onSortUpdated()
+		this._invalidateUnpaginatedData()
 	}
 
 	private latestRequestId = 0
@@ -528,13 +548,19 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	 */
 	override async fetchAll(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]> {
 		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) return []
+		const sig = this._querySignature()
+		const activeFilter = this.filter
+		const fetchAllId = ++this._fetchAllRequestId
 		const result = await this.pageDataHandler(
 			1,
 			0,
-			this.filter,
+			activeFilter,
 			this._sortList,
 			{ ...options, sideChannel: true }
 		)
+		if (fetchAllId !== this._fetchAllRequestId || this._querySignature() !== sig || options?.signal?.aborted) {
+			return []
+		}
 		if (result) {
 			const normalized = normalizeDataResult<TRow>(result)
 			let rows: TRow[] = normalized ? normalized.rows : ((result as any).rows || [])
@@ -542,18 +568,21 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
 				if (decrypted) rows = decRows
 			}
+			if (fetchAllId !== this._fetchAllRequestId || this._querySignature() !== sig || options?.signal?.aborted) {
+				return []
+			}
 			const isServerNoDecrypt = typeof window === 'undefined' && this.encryption?.decryptOnSSR !== true
-			if (!isServerNoDecrypt && shouldPostVerifyServerFilter(this.filter, this.encryption)) {
+			if (!isServerNoDecrypt && shouldPostVerifyServerFilter(activeFilter, this.encryption)) {
 				const { verifiedRows } = verifyServerCandidateRows(
 					rows,
-					this.filter,
+					activeFilter,
 					this.encryption,
 					{ contextLabel: this.constructor.name }
 				)
 				rows = verifiedRows
 			}
 			this._unpaginatedData = rows
-			this._unpaginatedDataSignature = this._querySignature()
+			this._unpaginatedDataSignature = sig
 			this.notify()
 			return rows
 		}

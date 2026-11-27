@@ -15,6 +15,8 @@ Handler-based server-side flat data provider that delegates pagination, filterin
 | Property | Type | Description |
 | --- | --- | --- |
 | `pageData` | `Ref<TRow[]>` | Current page slice of records |
+| `unpaginatedData` | `TRow[] \| null` | Cached unpaginated rows from `fetchAll()` matching the active query signature (`null` when invalidated) |
+| `allData` | `TRow[]` | Returns `unpaginatedData` when valid for the active query signature, otherwise accumulated rows |
 | `rowCount` | `Ref<number>` | Total matching record count returned by the handler |
 | `loading` | `Ref<boolean>` | Reactive fetching indicator |
 | `currentPage` | `Ref<number>` | Current page index (triggers reload when modified) |
@@ -27,7 +29,7 @@ Handler-based server-side flat data provider that delegates pagination, filterin
 | `setContextKey(key)` | `string` | Sets a stable unique key for Nuxt SSR hydration |
 | `setPageDataHandler(handler)` | `TPageDataHandler` | Sets the async fetching function and triggers initial load |
 | `loadPageData(opts?)` | `{ disableCache?: boolean; page?: number }` | Triggers the registered handler |
-| `fetchAll(opts?)` | `{ disableCache?: boolean; signal?: AbortSignal }` | Fetches unpaginated dataset (`pageSize: 0`) into `_allData` without altering active `pageSize` |
+| `fetchAll(opts?)` | `{ disableCache?: boolean; signal?: AbortSignal }` | Fetches unpaginated dataset (`pageSize: 0`) into `unpaginatedData`/`allData` without altering active `pageSize`. Captures query signature before awaiting, discards stale or aborted responses, and invalidates on filter/sort updates, `refresh()`, and mutations |
 | `loadMore()` | `none` | Progressively fetches and accumulates the next page into `allData` with deduplication |
 | `refresh(hardRefresh?)` | `boolean` | Re-runs the handler; overrides cache if `hardRefresh = true` |
 | `setFilter(filter)` | `IDataFilter \| null` | Updates active filter criteria and resets to page 1 |

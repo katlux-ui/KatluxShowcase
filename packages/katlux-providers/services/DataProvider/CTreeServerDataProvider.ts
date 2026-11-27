@@ -117,14 +117,27 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		inFlight: Promise<void> | null
 	} | null = null
 	private _preserveVerifiedStreamOnNextLoad: boolean = false
+	private _fetchAllRequestId = 0
 	private _unpaginatedData: TRow[] | null = null
 
 	get unpaginatedData(): TRow[] | null {
-		return this._unpaginatedData
+		if (this._unpaginatedCache && this._unpaginatedCache.sig === this._querySignature()) {
+			return this._unpaginatedCache.rows
+		}
+		return null
+	}
+
+	get allData(): TRow[] {
+		if (this._unpaginatedCache && this._unpaginatedCache.sig === this._querySignature()) {
+			return this._unpaginatedCache.rows
+		}
+		return []
 	}
 
 	protected _invalidateUnpaginatedData(): void {
+		this._fetchAllRequestId++
 		this._unpaginatedData = null
+		this._unpaginatedCache = null
 	}
 
 	protected override onFilterUpdated(): void {
@@ -797,14 +810,17 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			return this._unpaginatedCache.rows
 		}
 
+		const fetchAllId = ++this._fetchAllRequestId
 		const isServerNoDecrypt = typeof window === 'undefined' && this.encryption?.decryptOnSSR !== true
 		if (!isServerNoDecrypt && shouldPostVerifyServerFilter(this.filter, this.encryption)) {
 			const stream = await this._ensureVerifiedTreeCount(Number.POSITIVE_INFINITY, sig, { sideChannel: true })
-			if (this._querySignature() !== sig || this._verifiedTreeStream !== stream) {
+			if (fetchAllId !== this._fetchAllRequestId || this._querySignature() !== sig || this._verifiedTreeStream !== stream || options?.signal?.aborted) {
 				return []
 			}
 			const rows = stream.visibleNodes.slice()
 			this._unpaginatedCache = { sig, rows }
+			this._unpaginatedData = rows
+			this.notify()
 			return rows
 		}
 
@@ -817,7 +833,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			treeParams,
 			{ sideChannel: true, disableCache: options?.disableCache, signal: options?.signal }
 		)
-		if (this._querySignature() !== sig) {
+		if (fetchAllId !== this._fetchAllRequestId || this._querySignature() !== sig || options?.signal?.aborted) {
 			return []
 		}
 		if (!returnedData) return []
@@ -827,9 +843,12 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
 			if (decrypted) rows = decRows
 		}
-		if (this._querySignature() === sig) {
-			this._unpaginatedCache = { sig, rows }
+		if (fetchAllId !== this._fetchAllRequestId || this._querySignature() !== sig || options?.signal?.aborted) {
+			return []
 		}
+		this._unpaginatedCache = { sig, rows }
+		this._unpaginatedData = rows
+		this.notify()
 		return rows
 	}
 
@@ -851,6 +870,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		} else {
 			this.expandedNodes.add(nodeId)
 		}
+		this._invalidateUnpaginatedData()
 		if (this.pageDataHandler && !this.initialLoad) {
 			this.loadPageData()
 		} else {
@@ -860,6 +880,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	expand(nodeId: string | number): void {
 		this.expandedNodes.add(nodeId)
+		this._invalidateUnpaginatedData()
 		if (this.pageDataHandler && !this.initialLoad) {
 			this.loadPageData()
 		} else {
@@ -869,6 +890,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	collapse(nodeId: string | number): void {
 		this.expandedNodes.delete(nodeId)
+		this._invalidateUnpaginatedData()
 		if (this.pageDataHandler && !this.initialLoad) {
 			this.loadPageData()
 		} else {
@@ -878,6 +900,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	collapseAll(): void {
 		this.expandedNodes.clear()
+		this._invalidateUnpaginatedData()
 		if (this.pageDataHandler && !this.initialLoad) {
 			this.loadPageData()
 		} else {

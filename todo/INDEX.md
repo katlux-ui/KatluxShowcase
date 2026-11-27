@@ -50,7 +50,7 @@
 | `[TASK-152]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/providers` | Unify numeric value parsing between range bucketing and filter verification | [TASK-152](tasks/TASK-152-unify-numeric-value-parsing-between-range-bucketing-and-filter-v.md) |
 | `[TASK-153]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/providers` | Harden bucket width protection against field-name bypasses and day-precision exactness | [TASK-153](tasks/TASK-153-harden-bucket-width-protection-against-field-name-bypasses-and-d.md) |
 | `[TASK-154]` | `[x] CLOSED` | `v0.4.0-alpha` | `@katlux/providers` | Remove unused legacy unframed token type and enforce token versioning on re-indexing | [TASK-154](tasks/TASK-154-implement-legacy-unframed-token-format-and-enforce-token-version.md) |
-| `[TASK-157]` | `[ ] TODO` | `post-opensource` | — | Fix useChartData full-dataset default, stale filter race condition, and tree server cache | [TASK-157](tasks/TASK-157-fix-usechartdata-full-dataset-default-stale-filter-race-conditio.md) |
+| `[TASK-157]` | `[x] CLOSED` | `post-opensource` | — | Fix useChartData full-dataset default, stale filter race condition, and tree server cache | [TASK-157](tasks/TASK-157-fix-usechartdata-full-dataset-default-stale-filter-race-conditio.md) |
 | `[TASK-158]` | `[ ] TODO` | `post-opensource` | — | Fix charts freezing on streaming chunks due to in-place array mutation | [TASK-158](tasks/TASK-158-fix-charts-freezing-on-streaming-chunks-due-to-in-place-array-mu.md) |
 | `[TASK-159]` | `[ ] TODO` | `v0.5.0-opensource` | — | Fix RequestProvider static encrypted provider registry memory and cross-user leak | [TASK-159](tasks/TASK-159-fix-requestprovider-static-encrypted-provider-registry-memory-an.md) |
 | `[TASK-160]` | `[ ] TODO` | `v0.5.0-opensource` | — | Fix SSR context resolver failing silently and leaking setup-time requests across requests | [TASK-160](tasks/TASK-160-fix-ssr-context-resolver-failing-silently-and-leaking-setup-time.md) |
@@ -99,6 +99,10 @@
 | `[TASK-217]` | `[ ] TODO` | `v0.5.0-opensource` | — | Open-Source Release Readiness (Umbrella Tracker) | [TASK-217](tasks/TASK-217-open-source-release-readiness-umbrella-tracker.md) |
 | `[TASK-218]` | `[x] CLOSED` | `v0.5.0-opensource` | `apps/showcase` | Fix scoped-CSS SSR input assertion in BUG-079 demo crypto test | [TASK-218](tasks/TASK-218-fix-scoped-css-ssr-input-assertion-in-bug-079-demo-crypto-test.md) |
 | `[TASK-219]` | `[x] CLOSED` | `v0.5.0-opensource` | `@katlux/mcp-core` | Fix stale hardcoded CodeBlock.vue style end line in inspectProject Vue test | [TASK-219](tasks/TASK-219-fix-stale-hardcoded-codeblock-vue-style-end-line-in-inspectproje.md) |
+| `[TASK-220]` | `[ ] TODO` | `post-opensource` | `@katlux/providers`, `block-charts`, `block-gantt` | Add progressive zoom, grouping, and windowed detail fetching for Charts, Gantt, and DataProviders | [TASK-220](tasks/TASK-220-add-progressive-zoom-grouping-and-windowed-detail-fetching-for-c.md) |
+| `[TASK-220-01]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Add windowed range and progressive granularity/grouping query support to DataProviders | [TASK-220-01](tasks/TASK-220-01-add-windowed-range-and-progressive-granularity-grouping-query-su.md) |
+| `[TASK-220-02]` | `[ ] TODO` | `post-opensource` | `block-charts` | Integrate progressive zoom-in detail loading and dynamic grouping into block-charts | [TASK-220-02](tasks/TASK-220-02-integrate-progressive-zoom-in-detail-loading-and-dynamic-groupin.md) |
+| `[TASK-220-03]` | `[ ] TODO` | `post-opensource` | `block-gantt` | Add progressive time-scale zooming and grouping detail loading to Gantt | [TASK-220-03](tasks/TASK-220-03-add-progressive-time-scale-zooming-and-grouping-detail-loading-t.md) |
 
 ---
 

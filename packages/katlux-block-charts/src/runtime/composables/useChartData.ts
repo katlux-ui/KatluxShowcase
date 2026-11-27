@@ -61,7 +61,13 @@ export function extractProviderItems<T = any>(
 		}
 	}
 
-	// 2. Check allData (unpaginated full dataset)
+	// 2b. Check unpaginatedData (authoritative full-dataset cache from server fetchAll())
+	const unpaginated = isRef((instance as any).unpaginatedData) ? (instance as any).unpaginatedData.value : (instance as any).unpaginatedData
+	if (Array.isArray(unpaginated)) {
+		return unpaginated as T[]
+	}
+
+	// 3. Check allData (unpaginated full dataset)
 	const all = isRef(instance.allData) ? instance.allData.value : instance.allData
 	if (Array.isArray(all) && all.length > 0) {
 		// If there is an active filter and filtered was empty, do not fall back to allData
@@ -114,6 +120,27 @@ export function useChartData<T = any>(
 	const loading = ref(false)
 	const error = ref<string | null>(null)
 
+	let unsubscribe: (() => void) | null = null
+	let lastQuerySignature = ''
+	let fetchSeq = 0
+	let activeAbortController: AbortController | null = null
+	let fetchAllPending = false
+	let fetchAllError: string | null = null
+
+	const isAbortError = (err: any): boolean => {
+		return Boolean(
+			err?.name === 'AbortError' ||
+			err?.cause?.name === 'AbortError' ||
+			(typeof err?.message === 'string' && err.message.toLowerCase().includes('abort'))
+		)
+	}
+
+	const formatError = (err: any, fallback = 'Failed to fetch chart data'): string => {
+		if (typeof err === 'string' && err.length > 0) return err
+		if (err && typeof err.message === 'string' && err.message.length > 0) return err.message
+		return fallback
+	}
+
 	const updateItems = () => {
 		const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
 		if (provider) {
@@ -124,15 +151,27 @@ export function useChartData<T = any>(
 			const rawInitial = provider.initialLoad !== undefined
 				? (isRef(provider.initialLoad) ? provider.initialLoad.value : ((provider as any).initialLoad?.value ?? provider.initialLoad))
 				: false
-			loading.value = Boolean(rawLoading || rawInitial)
+			loading.value = Boolean(fetchAllPending || rawLoading || rawInitial)
+
+			const rawError = provider.error !== undefined
+				? (isRef(provider.error) ? provider.error.value : ((provider as any).error?.value ?? provider.error))
+				: null
+			error.value = fetchAllError ?? (rawError ? formatError(rawError) : null)
 		} else {
 			items.value = []
 			loading.value = false
+			error.value = null
 		}
 	}
 
-	let unsubscribe: (() => void) | null = null
-	let lastQuerySignature = ''
+	const cancelInFlightFetchAll = () => {
+		fetchSeq++
+		if (activeAbortController) {
+			activeAbortController.abort()
+			activeAbortController = null
+		}
+		fetchAllPending = false
+	}
 
 	const getQuerySignature = (provider: any): string => {
 		const filter = isRef(provider?.filter) ? provider.filter.value : provider?.filter
@@ -148,13 +187,68 @@ export function useChartData<T = any>(
 		return options?.fetchAll !== false && Boolean(provider && typeof provider.fetchAll === 'function')
 	}
 
-	const triggerFetchAll = (provider: any) => {
-		if (shouldFetchAll(provider)) {
-			provider.fetchAll().then(() => updateItems()).catch(() => {})
+	const triggerFetchAll = (provider: any, fetchOptions?: { disableCache?: boolean }): Promise<void> => {
+		if (!shouldFetchAll(provider)) return Promise.resolve()
+
+		// Coordinate with provider debounce: if a filter/sort debounce is pending,
+		// cancel any stale in-flight fetchAll and wait for the debounced load to fire.
+		if (provider.hasPendingDebounce) {
+			cancelInFlightFetchAll()
+			updateItems()
+			return Promise.resolve()
 		}
+
+		cancelInFlightFetchAll()
+		const seq = ++fetchSeq
+		const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+		activeAbortController = controller
+		const expectedSignature = getQuerySignature(provider)
+		lastQuerySignature = expectedSignature
+
+		fetchAllPending = true
+		fetchAllError = null
+		loading.value = true
+		error.value = null
+
+		const callOptions = controller
+			? { ...(fetchOptions ?? {}), signal: controller.signal }
+			: fetchOptions
+
+		let fetchPromise: Promise<any>
+		try {
+			fetchPromise = Promise.resolve(callOptions ? provider.fetchAll(callOptions) : provider.fetchAll())
+		} catch (err) {
+			fetchPromise = Promise.reject(err)
+		}
+
+		return fetchPromise
+			.then(() => {
+				if (seq !== fetchSeq || controller?.signal.aborted) return
+				if (getQuerySignature(provider) !== expectedSignature) return
+				fetchAllPending = false
+				fetchAllError = null
+				updateItems()
+			})
+			.catch((err: any) => {
+				if (seq !== fetchSeq) return
+				fetchAllPending = false
+				if (controller?.signal.aborted || isAbortError(err)) {
+					updateItems()
+					return
+				}
+				fetchAllError = formatError(err, 'Failed to fetch chart data')
+				updateItems()
+			})
+			.finally(() => {
+				if (activeAbortController === controller) {
+					activeAbortController = null
+				}
+			})
 	}
 
 	const setupSubscription = () => {
+		cancelInFlightFetchAll()
+		fetchAllError = null
 		if (unsubscribe) {
 			unsubscribe()
 			unsubscribe = null
@@ -170,8 +264,13 @@ export function useChartData<T = any>(
 			unsubscribe = provider.subscribe(() => {
 				const currentSignature = getQuerySignature(provider)
 				if (shouldFetchAll(provider) && currentSignature !== lastQuerySignature) {
-					lastQuerySignature = currentSignature
-					triggerFetchAll(provider)
+					if (provider.hasPendingDebounce) {
+						// Filter/sort is still debouncing on the provider: abort any stale
+						// in-flight fetchAll and defer refetching until the debounce settles.
+						cancelInFlightFetchAll()
+					} else {
+						triggerFetchAll(provider)
+					}
 				}
 				updateItems()
 			})
@@ -189,6 +288,7 @@ export function useChartData<T = any>(
 	if (getCurrentInstance()) {
 		onMounted(updateItems)
 		onUnmounted(() => {
+			cancelInFlightFetchAll()
 			if (unsubscribe) {
 				unsubscribe()
 				unsubscribe = null
@@ -198,6 +298,7 @@ export function useChartData<T = any>(
 
 	if (getCurrentScope()) {
 		onScopeDispose(() => {
+			cancelInFlightFetchAll()
 			if (unsubscribe) {
 				unsubscribe()
 				unsubscribe = null
@@ -209,20 +310,24 @@ export function useChartData<T = any>(
 		const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
 		if (!provider) return
 
+		if (shouldFetchAll(provider)) {
+			await triggerFetchAll(provider, { disableCache: true })
+			return
+		}
+
 		loading.value = true
 		error.value = null
+		fetchAllError = null
 
 		try {
-			if (shouldFetchAll(provider)) {
-				await (provider as any).fetchAll()
-			} else if (provider.refresh) {
+			if (provider.refresh) {
 				await provider.refresh()
 			} else if (provider.loadPageData) {
 				await provider.loadPageData()
 			}
 			updateItems()
 		} catch (e: any) {
-			error.value = e?.message ?? 'Failed to reload chart provider'
+			error.value = formatError(e, 'Failed to reload chart provider')
 		} finally {
 			loading.value = false
 		}

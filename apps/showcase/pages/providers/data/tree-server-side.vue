@@ -134,6 +134,22 @@ KTabs
 							td Ref&lt;any[]&gt;
 							td Array of already-processed hierarchical records for current page
 						tr
+							td unpaginatedData
+							td TRow[] | null
+							td Cached unpaginated tree rows from fetchAll() for the active query signature (null when invalidated)
+						tr
+							td allData
+							td TRow[]
+							td Returns cached unpaginated tree rows when valid for the current query signature, enabling full-dataset consumers such as charts
+						tr
+							td hasPendingDebounce
+							td boolean
+							td True while a debounced filter or sort load is still pending
+						tr
+							td fetchAll
+							td (opts?: { disableCache?: boolean; signal?: AbortSignal }) => Promise&lt;TRow[]&gt;
+							td Fetches the full unpaginated tree dataset (pageSize: 0), notifies subscribers, and invalidates its cache on refresh(true), filter/sort/expansion changes, and mutations
+						tr
 							td setPageDataHandler
 							td
 								| (handler: 

@@ -94,4 +94,75 @@ describe('CTreeServerDataProvider.fetchAll()', () => {
 		expect(provider.pageData).toEqual(page1Rows)
 		expect((provider as any)._requestGeneration).toBe(genBefore)
 	})
+
+	it('exposes fetched rows via allData/unpaginatedData and invalidates cache on refresh(true) without disableCache', async () => {
+		const provider = new CTreeServerDataProvider({ pageSize: 1 })
+		let version = 0
+		await provider.setPageDataHandler(async (_page: number, pageSize: number) => {
+			if (pageSize === 0) {
+				version++
+				return {
+					rows: [
+						{ id: 1, parentId: null, name: `Root v${version}` },
+						{ id: 2, parentId: 1, name: `Child v${version}` }
+					],
+					rowCount: 2
+				}
+			}
+			return { rows: [{ id: 1, parentId: null, name: `Root v${version}` }], rowCount: 2 }
+		})
+
+		const notified = vi.fn()
+		provider.subscribe(notified)
+
+		const first = await provider.fetchAll()
+		expect(first.length).toBe(2)
+		expect(provider.allData).toEqual(first)
+		expect(provider.unpaginatedData).toEqual(first)
+		expect(notified).toHaveBeenCalled()
+
+		// refresh(true) must invalidate the unpaginated cache so fetchAll() refetches fresh data
+		await provider.refresh(true)
+		expect(provider.unpaginatedData).toBeNull()
+		expect(provider.allData).toEqual([])
+
+		const second = await provider.fetchAll()
+		expect(version).toBe(2)
+		expect(second[0].name).toBe('Root v2')
+		expect(provider.allData).toEqual(second)
+	})
+
+	it('invalidates CAPITreeServerDataProvider unpaginated cache on create, update, and delete mutations', async () => {
+		const provider = new CAPITreeServerDataProvider({ pageSize: 1, refreshOnMutation: false })
+		provider.apiUrl = '/api/tree-items'
+		;(provider as any).requestProvider.registerRequest = vi.fn().mockResolvedValue({ ok: true })
+
+		let version = 0
+		await provider.setPageDataHandler(async (_page: number, pageSize: number) => {
+			if (pageSize === 0) {
+				version++
+				return { rows: [{ id: 1, parentId: null, name: `Item v${version}` }], rowCount: 1 }
+			}
+			return { rows: [], rowCount: 0 }
+		})
+
+		await provider.fetchAll()
+		expect(version).toBe(1)
+		expect(provider.allData[0].name).toBe('Item v1')
+
+		await provider.create({ id: 2, parentId: null, name: 'New' })
+		expect(provider.unpaginatedData).toBeNull()
+		await provider.fetchAll()
+		expect(version).toBe(2)
+
+		await provider.update({ id: 1, parentId: null, name: 'Updated' })
+		expect(provider.unpaginatedData).toBeNull()
+		await provider.fetchAll()
+		expect(version).toBe(3)
+
+		await provider.delete([{ id: 1, parentId: null, name: 'Updated' }])
+		expect(provider.unpaginatedData).toBeNull()
+		await provider.fetchAll()
+		expect(version).toBe(4)
+	})
 })

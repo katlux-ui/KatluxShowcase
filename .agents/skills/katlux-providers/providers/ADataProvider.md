@@ -37,6 +37,7 @@
 - **`filter`**: `IDataFilter | null` - Active filter configuration.
 - **`sortList`**: `IDataSort[]` - Active multi-column sort array.
 - **`stateVersion`**: `number` - Monotonically increasing version counter incremented on every `notify()` or mutation.
+- **`hasPendingDebounce`**: `boolean` - Readonly indicator that is `true` while a debounced `setFilter` or `setSortList` load has not yet executed (cleared when the debounced load fires or `cancelPending()` is called).
 - **`SSR`**: `boolean` - Server-side rendering flag.
 
 > **Architecture Note (Headless Data Layer & Client/Server Parity)**:
@@ -53,6 +54,7 @@
 - **`batchUpdates<R>(fn: () => R): R`**: Batches multiple state updates or mutations so that `notify()` and subscriber events fire exactly once upon completion rather than on every state change. Supports nested calls and asynchronous handlers.
 - **`loadPageData(options?)`**: (Abstract) Core logic for data retrieval. Supports `{ disableCache: true }` to force a fresh fetch.
 - **`refresh(hardRefresh?: boolean)`**: Re-runs the last request and reloads data. Cache will only be overridden if `hardRefresh` is true.
+- **`cancelPending()`**: Cancels any pending debounced filter/sort loads and clears `hasPendingDebounce`.
 - **`subscribe(listener: (provider) => void): () => void`**: Subscribes a listener to provider state updates. Returns an unsubscribe function.
 - **`notify()`**: Dispatches current state to all active subscribers and increments `stateVersion`.
 - **`onSortChanged(listener: (sortList: IDataSort[]) => void): () => void`**: Subscribes specifically to sort changes.

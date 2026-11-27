@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { extractProviderItems, useChartData } from './useChartData'
+import { CFlatServerDataProvider, CTreeServerDataProvider } from '@katlux/providers'
 
 describe('useChartData', () => {
 	it('extracts all items from filteredData/allData without truncating to pageData (pageSize 10)', () => {
@@ -222,6 +223,145 @@ describe('useChartData', () => {
 			mockServerProvider.sortList = [{ field: 'metric', direction: 'desc' }]
 			listener?.()
 			expect(mockServerProvider.fetchAll).toHaveBeenCalledTimes(3)
+		})
+	})
+
+	describe('stale filter race condition, debounce, loading/error states, and tree server data', () => {
+		it('ignores late-arriving unfiltered fetchAll results when a filter becomes active on CFlatServerDataProvider', async () => {
+			let resolveUnfiltered!: (val: any) => void
+			let resolveFiltered!: (val: any) => void
+			const unfilteredRows = [
+				{ id: 1, label: 'A', value: 10 },
+				{ id: 2, label: 'B', value: 20 },
+				{ id: 3, label: 'C', value: 30 }
+			]
+			const filteredRows = [{ id: 2, label: 'B', value: 20 }]
+
+			const provider = new CFlatServerDataProvider({ pageSize: 1, filterDebounce: 0 })
+			provider.pageDataHandler = vi.fn((_page: number, pageSize: number, filter: any) => {
+				if (pageSize !== 0) {
+					return { rows: filter ? filteredRows : [unfilteredRows[0]], rowCount: filter ? 1 : 3 }
+				}
+				if (!filter) {
+					return new Promise<any>(resolve => { resolveUnfiltered = resolve })
+				}
+				return new Promise<any>(resolve => { resolveFiltered = resolve })
+			})
+
+			const { items, loading } = useChartData(provider)
+			expect(loading.value).toBe(true)
+
+			// Apply an immediate filter before the initial unfiltered fetchAll resolves
+			await provider.setFilter({ active: true, field: { label: 'B' }, operator: 'eq' as any }, true)
+
+			// Filtered request resolves first
+			resolveFiltered({ rows: filteredRows, rowCount: 1 })
+			await Promise.resolve()
+			await Promise.resolve()
+			expect(items.value).toEqual(filteredRows)
+
+			// Late-arriving unfiltered request resolves afterwards — must NOT overwrite filtered data
+			resolveUnfiltered({ rows: unfilteredRows, rowCount: 3 })
+			await Promise.resolve()
+			await Promise.resolve()
+			expect(items.value).toEqual(filteredRows)
+			expect(provider.allData).toEqual(filteredRows)
+		})
+
+		it('coordinates with provider debounce and aborts stale in-flight fetchAll requests', async () => {
+			vi.useFakeTimers()
+			try {
+				const signals: (AbortSignal | undefined)[] = []
+				const provider = new CFlatServerDataProvider({ pageSize: 1, filterDebounce: 200 })
+				provider.pageDataHandler = vi.fn(async (_page: number, pageSize: number, filter: any, _sort: any, opts?: any) => {
+					if (pageSize === 0) {
+						signals.push(opts?.signal)
+						return {
+							rows: filter ? [{ id: 2, label: 'Filtered' }] : [{ id: 1, label: 'All' }, { id: 2, label: 'Filtered' }],
+							rowCount: filter ? 1 : 2
+						}
+					}
+					return { rows: [{ id: 1, label: 'All' }], rowCount: 2 }
+				})
+
+				const { items } = useChartData(provider)
+				// Initial fetchAll triggered once
+				expect(signals.length).toBe(1)
+
+				// Rapid debounced filter changes must NOT trigger fetchAll immediately
+				provider.setFilter({ active: true, field: { label: 'F' }, operator: 'contains' as any }, false)
+				expect(signals[0]?.aborted).toBe(true)
+				expect(signals.length).toBe(1)
+
+				provider.setFilter({ active: true, field: { label: 'Filtered' }, operator: 'contains' as any }, false)
+				expect(signals.length).toBe(1)
+
+				// Advance timers past debounce — fetchAll should fire once for the settled filter
+				await vi.advanceTimersByTimeAsync(250)
+				expect(signals.length).toBe(2)
+				expect(items.value).toEqual([{ id: 2, label: 'Filtered' }])
+			} finally {
+				vi.useRealTimers()
+			}
+		})
+
+		it('exposes loading and error states when fetchAll fails instead of swallowing errors', async () => {
+			let rejectFetch!: (err: Error) => void
+			let shouldFail = true
+			const mockProvider: any = {
+				pageData: [],
+				_allData: [],
+				loading: false,
+				initialLoad: false,
+				subscribe: vi.fn().mockReturnValue(() => {}),
+				fetchAll: vi.fn().mockImplementation(() => {
+					if (shouldFail) {
+						return new Promise((_resolve, reject) => { rejectFetch = reject })
+					}
+					mockProvider._allData = [{ id: 1, metric: 42 }]
+					return Promise.resolve(mockProvider._allData)
+				})
+			}
+
+			const { items, loading, error, reload } = useChartData(mockProvider)
+			expect(loading.value).toBe(true)
+			expect(error.value).toBeNull()
+
+			rejectFetch(new Error('Network timeout'))
+			await Promise.resolve()
+			await Promise.resolve()
+
+			expect(loading.value).toBe(false)
+			expect(error.value).toBe('Network timeout')
+
+			// Subsequent reload succeeds and clears error
+			shouldFail = false
+			await reload()
+			expect(loading.value).toBe(false)
+			expect(error.value).toBeNull()
+			expect(items.value).toEqual([{ id: 1, metric: 42 }])
+		})
+
+		it('displays full unpaginated dataset from CTreeServerDataProvider instead of only page 1', async () => {
+			const page1Rows = [{ id: 1, parentId: null, name: 'Root 1', value: 10 }]
+			const allRows = [
+				{ id: 1, parentId: null, name: 'Root 1', value: 10 },
+				{ id: 2, parentId: 1, name: 'Child 1', value: 20 },
+				{ id: 3, parentId: null, name: 'Root 2', value: 30 }
+			]
+			const provider = new CTreeServerDataProvider({ pageSize: 1 })
+			await provider.setPageDataHandler(async (_page: number, pageSize: number) => ({
+				rows: pageSize === 0 ? allRows : page1Rows,
+				rowCount: allRows.length
+			}))
+
+			const { items, loading } = useChartData(provider)
+			await Promise.resolve()
+			await Promise.resolve()
+
+			expect(loading.value).toBe(false)
+			expect(items.value).toEqual(allRows)
+			expect(provider.pageData).toEqual(page1Rows)
 		})
 	})
 })

@@ -127,6 +127,22 @@ KTabs
 							td Ref&lt;any[]&gt;
 							td Current page results
 						tr
+							td unpaginatedData
+							td TRow[] | null
+							td Cached unpaginated rows from fetchAll() for the active query signature (null when invalidated)
+						tr
+							td allData
+							td TRow[]
+							td Returns cached unpaginatedData when valid for the current query, otherwise accumulated rows
+						tr
+							td hasPendingDebounce
+							td boolean
+							td True while a debounced filter or sort load is still pending
+						tr
+							td fetchAll
+							td (opts?: { disableCache?: boolean; signal?: AbortSignal }) => Promise&lt;TRow[]&gt;
+							td Fetches the full unpaginated dataset (pageSize: 0) without altering active pagination; discards stale/aborted responses and invalidates on filter, sort, or refresh
+						tr
 							td setPageDataHandler
 							td
 								| (handler: 

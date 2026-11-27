@@ -304,6 +304,12 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	protected _options?: IDataProviderOptions
 	private _debouncedFilterLoad: (() => void) & { cancel?: () => void }
 	private _debouncedSortLoad: (() => void) & { cancel?: () => void }
+	protected _pendingFilterDebounce: boolean = false
+	protected _pendingSortDebounce: boolean = false
+
+	get hasPendingDebounce(): boolean {
+		return this._pendingFilterDebounce || this._pendingSortDebounce
+	}
 
 	constructor(options?: IDataProviderOptions) {
 		this._options = options
@@ -339,6 +345,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		const sortDebounceTime = typeof options?.sortDebounce === 'number' ? options.sortDebounce : 200
 
 		this._debouncedFilterLoad = useDebounce(() => {
+			this._pendingFilterDebounce = false
 			this._currentPage = 1
 			const res = this.loadPageData()
 			if (res instanceof Promise) {
@@ -349,6 +356,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		}, filterDebounceTime)
 
 		this._debouncedSortLoad = useDebounce(() => {
+			this._pendingSortDebounce = false
 			this._currentPage = 1
 			const res = this.loadPageData()
 			if (res instanceof Promise) {
@@ -627,6 +635,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this._pendingChangedKeys.add('filter')
 		this._pendingChangedKeys.add('currentPage')
 		if (immediate) {
+			this._pendingFilterDebounce = false
 			this._debouncedFilterLoad?.cancel?.()
 			const res = this.loadPageData()
 			if (res instanceof Promise) {
@@ -637,6 +646,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			this.notify()
 			return res
 		} else {
+			this._pendingFilterDebounce = true
 			this.notify()
 			this._debouncedFilterLoad()
 		}
@@ -650,6 +660,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this._pendingChangedKeys.add('sortList')
 		this._pendingChangedKeys.add('currentPage')
 		if (immediate) {
+			this._pendingSortDebounce = false
 			this._debouncedSortLoad?.cancel?.()
 			const res = this.loadPageData()
 			if (res instanceof Promise) {
@@ -660,6 +671,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			this.notify()
 			return res
 		} else {
+			this._pendingSortDebounce = true
 			this.notify()
 			this._debouncedSortLoad()
 		}
@@ -726,6 +738,8 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	}
 
 	cancelPending(): void {
+		this._pendingFilterDebounce = false
+		this._pendingSortDebounce = false
 		this._debouncedFilterLoad?.cancel?.()
 		this._debouncedSortLoad?.cancel?.()
 	}

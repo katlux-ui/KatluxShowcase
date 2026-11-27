@@ -150,6 +150,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 			body: { id: ids },
 			context: this.context
 		})
+		this._invalidateUnpaginatedData()
 
 		if (this.refreshOnMutation !== false) {
 			// Clear client-side cache for this resource to ensure consistency (e.g. other pages/filters)
