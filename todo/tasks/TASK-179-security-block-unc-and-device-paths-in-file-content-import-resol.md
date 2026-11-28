@@ -1,6 +1,6 @@
 # [TASK-179] Security: Block UNC and device paths in file-content import resolution
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `@katlux/mcp-core` (`packages/katlux-mcp-core/src/scanner/externalTypes.ts`)
@@ -36,6 +36,6 @@ Wave 2 (MCP `WorkspaceFS` Confinement) — Route import specifier existence/reso
 
 ## 4. Acceptance Criteria
 
-- [ ] Import specifiers containing UNC paths (`//...`, `\\\\...`) or device paths are rejected before any filesystem call (`existsSync`, etc.).
-- [ ] All resolved paths in `externalTypes.ts` are validated against workspace confinement.
-- [ ] Tests verify that scanning a file with `import ... from '//attacker/share/pkg'` does not trigger `existsSync` on the network path.
+- [x] Import specifiers containing UNC paths (`//...`, `\\\\...`) or device paths are rejected before any filesystem call (`existsSync`, etc.).
+- [x] All resolved paths in `externalTypes.ts` are validated against workspace confinement.
+- [x] Tests verify that scanning a file with `import ... from '//attacker/share/pkg'` does not trigger `existsSync` on the network path.
