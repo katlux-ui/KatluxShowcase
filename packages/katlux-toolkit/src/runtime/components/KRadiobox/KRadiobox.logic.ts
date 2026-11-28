@@ -1,10 +1,6 @@
-export interface KRadioboxProps {
-	label?: string
-	value?: string
-	disabled?: boolean
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-}
+import type { KRadioboxProps } from '@katlux/toolkit/types'
+
+export type { KRadioboxProps } from '@katlux/toolkit/types'
 
 export const KRadioboxDefaultProps = {
 	label: {

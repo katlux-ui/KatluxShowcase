@@ -84,6 +84,16 @@ KTabs
 							td #[code IDataFilter | null]
 							td #[code undefined]
 							td Active filter definition context passed down to action callbacks when selectAll is true.
+						tr
+							td idKey
+							td #[code string]
+							td #[code 'id']
+							td Unique identifier field name used to extract #[code selectedRowKeys] and #[code unselectedRowKeys] and match excluded rows.
+						tr
+							td datasetRows
+							td #[code TDataRow[]]
+							td #[code undefined]
+							td Optional in-memory filtered dataset rows used to resolve applicable items and keys when #[code selectAll] is true with an empty #[code selectedRows] array.
 
 			KPanel
 				template(#header) Action Definition (IKDatatableAction)
@@ -100,8 +110,8 @@ KTabs
 							td Display name of the action button or dropdown option.
 						tr
 							td action
-							td #[code (rows: any[], selectAll: boolean, filter?: IDataFilter | null) => void]
-							td Callback function executed when the action is triggered. Receives applicable rows, global selectAll flag, and active filter context.
+							td #[code (rows: TBulkActionsPayload, selectAll: boolean, filter?: IDataFilter | null) => void]
+							td Callback function executed when the action is triggered. Receives applicable rows (resolved from #[code datasetRows] minus #[code unselectedRows] when #[code selectAll] is true and rows are in memory, or #[code []] for unloaded server datasets), global #[code selectAll] flag, and active #[code filter] context, with #[code isAllSelected], #[code selectedRows], #[code selectedRowKeys], #[code unselectedRows], #[code unselectedRowKeys], and #[code filter] properties attached (importable via #[code @katlux/toolkit/types]).
 						tr
 							td icon
 							td #[code string]

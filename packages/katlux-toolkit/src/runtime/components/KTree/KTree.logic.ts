@@ -1,36 +1,9 @@
 import { computed, ref, watch, type PropType } from 'vue'
 import { ADataProvider, EDataFilterOperator, type ITreeDataProvider, type TTreeRow } from '@katlux/providers'
+import type { KTreeProps, KTreeEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 
-export interface KTreeProps {
-	dataProvider: ADataProvider & Partial<ITreeDataProvider>
-	labelField?: string
-	iconField?: string
-	idKey?: string
-	disabled?: boolean
-	multiSelect?: boolean
-	isNodeSelected?: (node: any) => boolean
-	selectable?: boolean
-	searchtext?: string
-	modelValue?: any
-	selectedNode?: any
-	expandedNodes?: Set<string | number> | (string | number)[]
-	virtualScroll?: boolean
-	itemHeight?: number | ((node: any, index: number) => number)
-	viewportHeight?: number
-	buffer?: number
-	loading?: boolean
-}
-
-export type KTreeEmits = {
-	(e: 'update:searchtext', val: string): void
-	(e: 'update:modelValue', val: any): void
-	(e: 'update:selectedNode', val: any): void
-	(e: 'update:expandedNodes', val: Set<string | number> | (string | number)[]): void
-	(e: 'select', node: any): void
-	(e: 'node-click', node: any): void
-	(e: 'node-toggle', nodeId: string | number): void
-}
+export type { KTreeProps, KTreeEmits } from '@katlux/toolkit/types'
 
 export const KTreeDefaultProps = {
 	dataProvider: {

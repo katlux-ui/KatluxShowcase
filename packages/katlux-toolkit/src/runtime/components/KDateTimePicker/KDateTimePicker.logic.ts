@@ -2,24 +2,10 @@ import { ref, watch, onMounted, computed, type PropType } from 'vue'
 import type {
 	IMarkedDay,
 	IDefinedDay,
-} from '../KCalendar/types'
+	KDateTimePickerProps,
+} from '@katlux/toolkit/types'
 
-export interface KDateTimePickerProps {
-	label?: string
-	format?: string
-	timeFormat?: string
-	day?: Date | string
-	modelValue?: Date | string
-	isOpen?: boolean
-	showClear?: boolean
-	timeStep?: number
-	definedDays?: IDefinedDay[]
-	markedDays?: IMarkedDay[]
-	teleportTo?: string
-	placeholder?: string
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-}
+export type { KDateTimePickerProps } from '@katlux/toolkit/types'
 
 export const KDateTimePickerDefaultProps = {
 	label: {

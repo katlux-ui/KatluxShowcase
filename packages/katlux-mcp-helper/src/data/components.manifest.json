@@ -350,6 +350,12 @@
         "type": "string",
         "default": "'id'",
         "description": "Unique identifier field for row key extraction"
+      },
+      {
+        "name": "datasetRows",
+        "type": "TDataRow[]",
+        "default": "undefined",
+        "description": "Optional in-memory filtered dataset rows used to resolve applicable items and keys when selectAll is true and selectedRows is empty"
       }
     ],
     "slots": [],

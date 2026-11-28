@@ -290,5 +290,90 @@ describe('KBulkActions Logic', () => {
 			warnSpy.mockRestore()
 		})
 	})
+
+	describe('Dataset-wide selection resolution and idKey extraction', () => {
+		it('resolves non-excluded datasetRows and extracts selectedRowKeys/unselectedRowKeys using custom idKey', () => {
+			const actionFn = vi.fn()
+			const datasetRows = [
+				{ uid: 'u-1', name: 'Alice', active: true },
+				{ uid: 'u-2', name: 'Bob', active: false },
+				{ uid: 'u-3', name: 'Charlie', active: true }
+			]
+			const unselectedRows = [{ uid: 'u-2', name: 'Bob', active: false }]
+
+			const { doAction } = useKBulkActionsLogic({
+				bulkActions: [makeBulkAction('Export', actionFn)],
+				selectedRows: [],
+				selectAll: true,
+				unselectedRows,
+				datasetRows,
+				idKey: 'uid'
+			})
+
+			doAction({ label: 'Export', action: actionFn })
+
+			expect(actionFn).toHaveBeenCalledTimes(1)
+			const [payload, isAll] = actionFn.mock.calls[0]
+			expect(isAll).toBe(true)
+			expect(payload).toEqual([datasetRows[0], datasetRows[2]])
+			expect(payload.isAllSelected).toBe(true)
+			expect(payload.selectedRows).toEqual([datasetRows[0], datasetRows[2]])
+			expect(payload.selectedRowKeys).toEqual(['u-1', 'u-3'])
+			expect(payload.unselectedRowKeys).toEqual(['u-2'])
+		})
+
+		it('evaluates per-row and bulk visible predicates against resolved datasetRows in selectAll mode', () => {
+			const activeFn = vi.fn()
+			const hiddenBulkFn = vi.fn()
+			const datasetRows = [
+				{ uid: 'a', active: true },
+				{ uid: 'b', active: false },
+				{ uid: 'c', active: true }
+			]
+
+			const { visibleBulkActions, doAction } = useKBulkActionsLogic({
+				bulkActions: [
+					{ label: 'Active Only', action: activeFn, visible: (row: any) => row.active === true },
+					{ label: 'Never', action: hiddenBulkFn, visible: (_rows: any[], _all: boolean) => false }
+				],
+				selectedRows: [],
+				selectAll: true,
+				unselectedRows: [{ uid: 'c', active: true }],
+				datasetRows,
+				idKey: 'uid'
+			})
+
+			expect(visibleBulkActions.value.map(a => a.label)).toEqual(['Active Only'])
+			doAction(visibleBulkActions.value[0])
+
+			expect(activeFn).toHaveBeenCalledTimes(1)
+			const [payload] = activeFn.mock.calls[0]
+			expect(payload).toEqual([{ uid: 'a', active: true }])
+			expect(payload.selectedRowKeys).toEqual(['a', 'b'])
+		})
+
+		it('skips skeleton and error placeholder rows when resolving datasetRows in selectAll mode', () => {
+			const actionFn = vi.fn()
+			const datasetRows = [
+				{ uid: 1, name: 'Valid' },
+				{ __skeleton: true, __encrypted: true },
+				{ __error: true, error: new Error('timeout') }
+			]
+
+			const { doAction } = useKBulkActionsLogic({
+				bulkActions: [makeBulkAction('Process', actionFn)],
+				selectedRows: [],
+				selectAll: true,
+				datasetRows,
+				idKey: 'uid'
+			})
+
+			doAction({ label: 'Process', action: actionFn })
+
+			const [payload] = actionFn.mock.calls[0]
+			expect(payload).toEqual([{ uid: 1, name: 'Valid' }])
+			expect(payload.selectedRowKeys).toEqual([1])
+		})
+	})
 })
 

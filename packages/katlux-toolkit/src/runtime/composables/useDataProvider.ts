@@ -1,36 +1,8 @@
 import { ref, shallowRef, triggerRef, onScopeDispose, isRef, watch, type Ref, type WritableComputedRef } from 'vue'
 import type { IDataFilter, IDataSort, TDataRow, IDataProviderState } from '@katlux/providers'
+import type { IUseDataProviderOptions, IUseDataProviderReturn } from '@katlux/toolkit/types'
 
-export interface IUseDataProviderOptions<TRow = any> {
-	currentPage?: Ref<number> | WritableComputedRef<number>
-	pageSize?: Ref<number> | WritableComputedRef<number>
-	filter?: Ref<IDataFilter | null> | WritableComputedRef<IDataFilter | null>
-	sortList?: Ref<IDataSort[]> | WritableComputedRef<IDataSort[]>
-}
-
-export interface IUseDataProviderReturn<T = TDataRow> {
-	rawProvider: any
-	pageData: Ref<T[]>
-	rowCount: Ref<number>
-	currentPage: Ref<number>
-	pageSize: Ref<number>
-	loading: Ref<boolean>
-	initialLoad: Ref<boolean>
-	error: Ref<any>
-	filter: Ref<IDataFilter | null>
-	sortList: Ref<IDataSort[]>
-	fields: Ref<string[]>
-	stateVersion: Ref<number>
-	filterSortVersion: Ref<number>
-	setCurrentPage: (page: number) => void
-	setPageSize: (size: number) => void
-	setFilter: (filter: IDataFilter | null, immediate?: boolean) => void | Promise<void>
-	setSortList: (sortList: IDataSort[], immediate?: boolean) => void | Promise<void>
-	refresh: (hardRefresh?: boolean) => Promise<void>
-	loadPageData: (options?: { disableCache?: boolean }) => Promise<void> | void
-	getState: () => IDataProviderState<T>
-	setState: (partial: Partial<IDataProviderState<T>>) => void
-}
+export type { IUseDataProviderOptions, IUseDataProviderReturn } from '@katlux/toolkit/types'
 
 /**
  * useDataProvider

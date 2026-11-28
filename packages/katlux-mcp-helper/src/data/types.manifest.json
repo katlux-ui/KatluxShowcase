@@ -444,7 +444,7 @@
     "kind": "type",
     "package": "@katlux/toolkit",
     "category": "toolkit",
-    "importStatement": "import type { TDatePickerValueMode } from '@katlux/toolkit/components/KDatePicker/types'",
+    "importStatement": "import type { TDatePickerValueMode } from '@katlux/toolkit/types'",
     "definition": "export type TDatePickerValueMode = 'date' | 'date-only'",
     "description": "Model value mode for KDatePicker ('date' for Date objects, 'date-only' for timezone-safe YYYY-MM-DD strings)",
     "relatedTypes": ["KDatePickerProps", "IDatePickerQuickPreset"]
@@ -454,7 +454,7 @@
     "kind": "interface",
     "package": "@katlux/toolkit",
     "category": "toolkit",
-    "importStatement": "import type { IDatePickerQuickPreset } from '@katlux/toolkit/components/KDatePicker/types'",
+    "importStatement": "import type { IDatePickerQuickPreset } from '@katlux/toolkit/types'",
     "definition": "export interface IDatePickerQuickPreset {\n\tid: string\n\tlabel: string\n}",
     "description": "Quick range preset item rendered in KDatePicker range selection mode",
     "relatedTypes": ["KDatePickerProps"]
@@ -464,9 +464,29 @@
     "kind": "interface",
     "package": "@katlux/toolkit",
     "category": "toolkit",
-    "importStatement": "import type { KDatePickerProps } from '@katlux/toolkit/components/KDatePicker/types'",
+    "importStatement": "import type { KDatePickerProps } from '@katlux/toolkit/types'",
     "definition": "export interface KDatePickerProps {\n\tlabel?: string\n\tformat: string\n\tday?: Date | string | (Date | string | null)[]\n\tmodelValue?: Date | string | (Date | string | null)[]\n\tvalueMode?: TDatePickerValueMode\n\tisOpen?: boolean\n\tshowClear?: boolean\n\tdefinedDays?: IDefinedDay[]\n\tmarkedDays?: IMarkedDay[]\n\tteleportTo?: string\n\tplaceholder?: string\n\tvalidation?: 'success' | 'warning' | 'error' | null\n\tvalidationText?: string\n\talign?: 'left' | 'right'\n\trange?: boolean\n\tviewCount?: number\n}",
     "description": "Props contract accepted by KDatePicker and useKDatePickerLogic",
     "relatedTypes": ["TDatePickerValueMode", "IDatePickerQuickPreset", "IDefinedDay", "IMarkedDay"]
+  },
+  "KBulkActionsProps": {
+    "name": "KBulkActionsProps",
+    "kind": "interface",
+    "package": "@katlux/toolkit",
+    "category": "toolkit",
+    "importStatement": "import type { KBulkActionsProps } from '@katlux/toolkit/types'",
+    "definition": "export interface KBulkActionsProps {\n\tbulkActions: IKDatatableAction[]\n\tselectedRows: TDataRow[]\n\tselectAll: boolean\n\tunselectedRows?: TDataRow[]\n\ttotalCount?: number\n\tfilter?: IDataFilter | null\n\tidKey?: string\n\tdatasetRows?: TDataRow[]\n\tdataProvider?: CFlatClientDataProvider\n}",
+    "description": "Props contract accepted by KBulkActions and useKBulkActionsLogic",
+    "relatedTypes": ["TBulkActionsPayload", "IKDatatableAction", "TDataRow", "IDataFilter"]
+  },
+  "TBulkActionsPayload": {
+    "name": "TBulkActionsPayload",
+    "kind": "type",
+    "package": "@katlux/toolkit",
+    "category": "toolkit",
+    "importStatement": "import type { TBulkActionsPayload } from '@katlux/toolkit/types'",
+    "definition": "export type TBulkActionsPayload<TRow = TDataRow> = TRow[] & {\n\tisAllSelected: boolean\n\tselectedRows: TRow[]\n\tselectedRowKeys: any[]\n\tunselectedRows: TRow[]\n\tunselectedRowKeys: any[]\n\tfilter?: IDataFilter | null\n}",
+    "description": "Augmented selection array passed to bulk action callbacks with isAllSelected, selectedRows, selectedRowKeys, unselectedRows, unselectedRowKeys, and filter metadata",
+    "relatedTypes": ["KBulkActionsProps", "IKDatatableAction", "TDataRow", "IDataFilter"]
   }
 }

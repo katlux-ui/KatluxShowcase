@@ -1,8 +1,9 @@
 import { ref, watch, computed, type Ref } from 'vue'
 import { ADataProvider, EDataFilterOperator, type IDataFilter } from '@katlux/providers'
+import type { KDataIteratorLayout, KDataIteratorProps, KDataIteratorEmits } from '../../../../types'
 import { useDataProvider } from '../../composables/useDataProvider'
 
-export type KDataIteratorLayout = 'list' | 'grid'
+export type { KDataIteratorLayout, KDataIteratorProps, KDataIteratorEmits } from '../../../../types'
 
 export function normalizeIteratorColumns(value: number | string | undefined, fallback = 3): number {
 	const parsed = Number(value)
@@ -10,44 +11,6 @@ export function normalizeIteratorColumns(value: number | string | undefined, fal
 		return fallback
 	}
 	return Math.floor(parsed)
-}
-
-export interface KDataIteratorProps {
-	dataProvider: ADataProvider
-	visibleFields?: Array<string> | null
-	loading?: boolean
-	search?: string
-	pageSize?: number
-	itemsPerPage?: number
-	currentPage?: number
-	page?: number
-	filter?: IDataFilter | null
-	selectedRows?: any[]
-	selectAll?: boolean
-	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
-	virtualScroll?: boolean
-	itemHeight?: number | ((row: any, index: number) => number)
-	gap?: number
-	viewportHeight?: number
-	buffer?: number
-	urlPageParam?: string
-	layout?: KDataIteratorLayout
-	columns?: number | string
-	showLayoutToggle?: boolean
-}
-
-export type KDataIteratorEmits = {
-	(e: 'update:currentPage', page: number): void
-	(e: 'update:pageSize', size: number): void
-	(e: 'update:search', query: string): void
-	(e: 'update:selectedRows', rows: any[]): void
-	(e: 'update:selectAll', selectAll: boolean): void
-	(e: 'update:selectAllScope', scope: 'page' | 'dataset'): void
-	(e: 'update:unselectedRows', rows: any[]): void
-	(e: 'update:filter', value: IDataFilter | null): void
-	(e: 'update:layout', layout: KDataIteratorLayout): void
-	(e: 'update:columns', columns: number): void
 }
 
 export const KDataIteratorDefaultProps = {

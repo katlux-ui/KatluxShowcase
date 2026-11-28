@@ -1,9 +1,7 @@
 import { ref, provide, watch, type PropType } from 'vue'
+import type { KAccordionProps, KAccordionEmits } from '@katlux/toolkit/types'
 
-export interface KAccordionProps {
-	multiOpen?: boolean
-	modelValue?: string | string[] | number | number[]
-}
+export type { KAccordionProps, KAccordionEmits } from '@katlux/toolkit/types'
 
 export const KAccordionDefaultProps = {
 	multiOpen: {
@@ -14,11 +12,6 @@ export const KAccordionDefaultProps = {
 		type: [String, Number, Array] as PropType<string | string[] | number | number[]>,
 		default: undefined,
 	},
-}
-
-export interface KAccordionEmits {
-	(e: 'update:modelValue', value: any): void
-	(e: 'change', value: any): void
 }
 
 export function useKAccordionLogic(props: KAccordionProps = {}, emit?: KAccordionEmits) {

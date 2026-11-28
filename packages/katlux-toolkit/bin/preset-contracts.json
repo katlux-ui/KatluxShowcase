@@ -290,7 +290,7 @@
     "emits": [],
     "slots": [],
     "typeImports": [
-      "import type { IMarkedDay, IDefinedDay } from '#toolkit/components/KCalendar/types'"
+      "import type { IMarkedDay, IDefinedDay } from '@katlux/toolkit/types'"
     ]
   },
   "KCheckbox": {
@@ -1248,8 +1248,7 @@
     "slots": [],
     "typeImports": [
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
-      "import type {\n\tIMarkedDay,\n\tIDefinedDay,\n} from '#toolkit/components/KCalendar/types'",
-      "import type { IDatePickerQuickPreset } from '#toolkit/components/KDatePicker/types'"
+      "import type {\n\tIMarkedDay,\n\tIDefinedDay,\n\tIDatePickerQuickPreset,\n} from '@katlux/toolkit/types'"
     ]
   },
   "KDateTimePicker": {
@@ -1371,7 +1370,7 @@
     ],
     "slots": [],
     "typeImports": [
-      "import type {\n\tIMarkedDay,\n\tIDefinedDay,\n} from '#toolkit/components/KCalendar/types'"
+      "import type {\n\tIMarkedDay,\n\tIDefinedDay,\n} from '@katlux/toolkit/types'"
     ]
   },
   "KDropdown": {

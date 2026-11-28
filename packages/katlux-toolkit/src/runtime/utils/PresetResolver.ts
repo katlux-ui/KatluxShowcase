@@ -1,18 +1,8 @@
 import { useRuntimeConfig, useAppConfig, useCookie, useNuxtApp, useState } from '#app'
 import type { Component } from 'vue'
+import type { PresetMetadata, PresetCache } from '@katlux/toolkit/types'
 
-export interface PresetMetadata {
-	componentName: string
-	presetName: string | string[]
-	hasCustomPreset: boolean
-	hasCustomStyles: boolean
-	presetPath?: string
-	stylesPath?: string
-}
-
-export interface PresetCache {
-	[key: string]: PresetMetadata
-}
+export type { PresetMetadata, PresetCache } from '@katlux/toolkit/types'
 
 /**
  * PresetResolver - Manages preset resolution and discovery for Katlux components

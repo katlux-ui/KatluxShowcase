@@ -12,7 +12,7 @@ import {
 import type { IDataFilter } from '@katlux/providers'
 import { useVirtualScroll, type IUseVirtualScrollReturn } from './useVirtualScroll'
 import { useDataProvider, type IUseDataProviderReturn } from './useDataProvider'
-import type { IUseVirtualDatasetOptions, IUseVirtualDatasetReturn } from './virtualDataset/types'
+import type { IUseVirtualDatasetOptions, IUseVirtualDatasetReturn, IVirtualProviderSnapshot } from '@katlux/toolkit/types'
 import {
 	buildSelectionIdSet,
 	buildTreeSelectionGraph,
@@ -30,10 +30,10 @@ import {
 import {
 	classifyVirtualStateChange,
 	isUseDataProviderReturn,
+	resolveInMemoryDatasetRows,
 	resolveProviderAllDataRef,
 	resolveVirtualItemsArray,
-	resolveVirtualTotalCount,
-	type IVirtualProviderSnapshot
+	resolveVirtualTotalCount
 } from './virtualDataset/cacheStateHelpers'
 import {
 	computeNextKeyboardFocusIndex,
@@ -42,7 +42,7 @@ import {
 	resolveDomViewportHeight
 } from './virtualDataset/keyboardNavHelpers'
 
-export type { IUseVirtualDatasetOptions, IUseVirtualDatasetReturn } from './virtualDataset/types'
+export type { IUseVirtualDatasetOptions, IUseVirtualDatasetReturn } from '@katlux/toolkit/types'
 export { getTreeBranchRows, getTreeAncestorIds } from './virtualDataset/treeSelectionHelpers'
 
 /**
@@ -148,6 +148,17 @@ export function useVirtualDataset<T = any>(
 
 	const deliveredRowsCache = shallowRef<Map<any, T>>(new Map())
 	const deliveredIndexCache = shallowRef<Map<number, T>>(new Map())
+
+	const inMemoryDatasetRows = computed<T[] | undefined>(() => {
+		const _ver = dpBridge.stateVersion.value
+		return resolveInMemoryDatasetRows(
+			dpBridge.rawProvider,
+			pageRows.value,
+			deliveredRowsCache.value,
+			dpBridge.rowCount.value,
+			rowIdKey.value
+		)
+	})
 
 	const virtualTotalCount = computed<number>(() => {
 		const _ver = dpBridge.stateVersion.value
@@ -932,7 +943,7 @@ export function useVirtualDataset<T = any>(
 	}
 
 	return {
-		datasetItems, datatableItems: datasetItems, displayRows, visibleItems,
+		datasetItems, inMemoryDatasetRows, datatableItems: datasetItems, displayRows, visibleItems,
 		startIndex, endIndex, topSpacerHeight, bottomSpacerHeight, totalHeight,
 		scrollTop, viewportHeight, containerRef, onScroll, scrollToIndex, containerCssVars,
 		deliveredRowsCache, invalidateCache, ensureVisiblePagesLoaded, isCellEncrypted,

@@ -59,6 +59,10 @@
 			"types": "./dist/runtime/utils/*.d.ts",
 			"default": "./dist/compiled/utils/*.mjs"
 		},
+		"./types": {
+			"types": "./types.ts",
+			"default": "./types.ts"
+		},
 		"./presets/*": "./dist/runtime/presets/*",
 		"./dist/runtime/presets/*": "./dist/runtime/presets/*",
 		"./cli": {
@@ -85,6 +89,7 @@
 	},
 	"files": [
 		"dist",
-		"bin"
+		"bin",
+		"types.ts"
 	]
 }

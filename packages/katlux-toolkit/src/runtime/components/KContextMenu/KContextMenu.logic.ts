@@ -1,18 +1,9 @@
 import { ref, watch, onMounted, onUnmounted, nextTick, type PropType, inject, computed, type Ref } from 'vue'
+import type { DomTargetLike, KContextMenuProps, KContextMenuEmits } from '@katlux/toolkit/types'
 import { KMODAL_PORTAL_ID_KEY } from '../KModal/KModal.logic'
-import { resolveElement, resolveModalTeleportTarget, type DomTargetLike } from '../../utils/dom'
+import { resolveElement, resolveModalTeleportTarget } from '../../utils/dom'
 
-export interface KContextMenuProps {
-	isOpen: boolean
-	x?: number
-	y?: number
-	teleportTo?: string
-	target?: string | DomTargetLike
-}
-
-export interface KContextMenuEmits {
-	(e: 'update:isOpen', value: boolean): void
-}
+export type { KContextMenuProps, KContextMenuEmits } from '@katlux/toolkit/types'
 
 export const KContextMenuDefaultProps = {
 	isOpen: {

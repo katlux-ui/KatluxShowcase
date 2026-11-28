@@ -1,43 +1,8 @@
 import { ref, computed, unref, toValue, watch, getCurrentScope, onScopeDispose, type Ref, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+import type { IUseVirtualScrollOptions, IUseVirtualScrollReturn } from '@katlux/toolkit/types'
 import { resolveElement } from '../utils/dom'
 
-export interface IUseVirtualScrollOptions<T> {
-	/** Reactive array, computed ref, or getter function for items (optional if totalCount is provided) */
-	items?: MaybeRefOrGetter<T[]>
-	/** Total count of items for virtualization (takes precedence over items.length if provided) */
-	totalCount?: MaybeRefOrGetter<number | undefined>
-	/** Optional on-demand item resolver callback for index */
-	getItem?: (index: number) => T
-	/** Height of each item in px (default: 40) or dynamic calculation function */
-	itemHeight?: MaybeRefOrGetter<number | ((item: T, index: number) => number) | undefined>
-	/** Viewport height of the scroll container in px (default: 400) */
-	containerHeight?: MaybeRefOrGetter<number | undefined>
-	/** Number of buffer items above and below the visible window (default: 5) */
-	buffer?: MaybeRefOrGetter<number | undefined>
-	/** Parametric opt-in flag. When false, returns all items with 0 spacers (default: false) */
-	virtualScroll?: MaybeRefOrGetter<boolean | undefined>
-	/** Number of columns for grid virtualization (default: 1) */
-	columns?: MaybeRefOrGetter<number | undefined>
-	/** Distance from bottom in px to trigger infinite/streaming load (default: 100) */
-	scrollThreshold?: MaybeRefOrGetter<number | undefined>
-	/** Callback fired when user scrolls near the bottom */
-	onThresholdReach?: () => void
-}
-
-export interface IUseVirtualScrollReturn<T> {
-	startIndex: ComputedRef<number>
-	endIndex: ComputedRef<number>
-	visibleItems: ComputedRef<T[]>
-	topSpacerHeight: ComputedRef<number>
-	bottomSpacerHeight: ComputedRef<number>
-	totalHeight: ComputedRef<number>
-	scrollTop: Ref<number>
-	viewportHeight: Ref<number>
-	containerRef: Ref<HTMLElement | null>
-	onScroll: (e: Event | UIEvent) => void
-	scrollToIndex: (index: number, behavior?: ScrollBehavior, offset?: number) => void
-	containerCssVars: ComputedRef<Record<string, string>>
-}
+export type { IUseVirtualScrollOptions, IUseVirtualScrollReturn } from '@katlux/toolkit/types'
 
 export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>): IUseVirtualScrollReturn<T> {
 	const containerRef = ref<HTMLElement | null>(null)

@@ -1,47 +1,9 @@
 import { ref, computed, watch, unref, type PropType } from 'vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IKDatatableAction, ITreeNode, ITreeDataProvider, TTreeRow, IDataFilter } from '@katlux/providers'
+import type { ITreeViewColumn, KTreeViewProps, KTreeViewEmits } from '@katlux/toolkit/types'
 
-export interface ITreeViewColumn {
-	field: string
-	header: string
-	component?: string
-	componentProps?: any
-	width?: string
-}
-
-export interface KTreeViewProps {
-	dataProvider: ADataProvider & Partial<ITreeDataProvider>
-	columns: ITreeViewColumn[]
-	treeColumnIndex: number
-	parentKey: string
-	idKey: string
-	bulkActions?: IKDatatableAction[]
-	rowActions?: IKDatatableAction[]
-	expandedByDefault?: boolean
-	headerSlots?: Record<string, any>
-	cellSlots?: Record<string, any>
-	selectedRows?: any[]
-	selectAll?: boolean
-	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
-	filter?: IDataFilter | null
-	expandedNodes?: Set<string | number> | (string | number)[]
-	virtualScroll?: boolean
-	itemHeight?: number | ((row: any, index: number) => number)
-	viewportHeight?: number
-	buffer?: number
-}
-
-export type KTreeViewEmits = {
-	(e: 'update:selectedRows', value: any[]): void
-	(e: 'update:selectAll', value: boolean): void
-	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
-	(e: 'update:unselectedRows', value: any[]): void
-	(e: 'update:filter', value: IDataFilter | null): void
-	(e: 'update:expandedNodes', value: any): void
-	(e: 'node-toggle', nodeId: string | number): void
-}
+export type { ITreeViewColumn, KTreeViewProps, KTreeViewEmits } from '@katlux/toolkit/types'
 
 export const KTreeViewDefaultProps = {
 	filter: {

@@ -1,93 +1,9 @@
 import { computed, unref, type PropType } from 'vue'
 import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
-import type { ITreeViewColumn } from '../KTreeView/KTreeView.logic'
+import type { IGanttTask, IGanttResource, IGanttTaskMapping, KGanttProps, ITreeViewColumn } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 
-/**
- * A single task (time block) assigned to a resource.
- * Resources can have multiple tasks displayed as bars on the timeline.
- */
-export interface IGanttTask {
-	id: string | number
-	title: string
-	startDate: Date | string | number
-	endDate: Date | string | number
-	color?: string
-	appearance?: 'filled' | 'bordered' | 'dashed' | 'shaded'
-	[key: string]: any
-}
-
-/**
- * A resource is a row in the Gantt chart (e.g., a person, machine, team).
- * It can optionally have child resources (nested) and has a `tasks` array
- * representing the work assigned to it.
- */
-export interface IGanttResource {
-	[key: string]: any
-}
-
-/**
- * Mapping configuration for where to find task fields in the resource data.
- */
-export interface IGanttTaskMapping {
-	/** Field on the resource that contains the tasks array (default: 'tasks') */
-	tasksField?: string
-	/** Field on each task for start date (default: 'startDate') */
-	startDate?: string
-	/** Field on each task for end date (default: 'endDate') */
-	endDate?: string
-	/** Field on each task for display color (default: 'color') */
-	color?: string
-	/** Field on each task for display title (default: 'title') */
-	title?: string
-	/** Field on each task for its type constraints (default: 'type') */
-	taskTypeField?: string
-	/** Field on each task for its visual appearance (default: 'appearance') */
-	appearanceField?: string
-}
-
-export interface KGanttProps {
-	dataProvider: any
-	columns: ITreeViewColumn[]
-	treeColumnIndex?: number
-	bulkActions?: IKDatatableAction[]
-	rowActions?: IKDatatableAction[]
-
-	// Date range for the visible timeline. If not provided, defaults to ±15/+45 days
-	startDate?: Date | string | number
-	endDate?: Date | string | number
-	/** @deprecated use startingPoint and endingPoint */
-	startingPoint?: Date | string | number
-	endingPoint?: Date | string | number
-
-	// Field mapping for tasks
-	taskMapping?: IGanttTaskMapping
-
-	// Editable props
-	editable?: boolean
-	snapTo?: string
-	resourceTypeField?: string
-	taskTypeField?: string
-
-	/** 'date' (Standard calendar) or 'numeric' (Plain numbers) */
-	mode?: 'date' | 'numeric'
-
-	/** When true in date mode, date-only string end dates span the full day (+24h) and single-day tasks remain visible */
-	inclusiveEndDate?: boolean
-
-	// Virtual scrolling props
-	virtualScroll?: boolean
-	itemHeight?: number | ((row: any, index: number) => number)
-	viewportHeight?: number
-	buffer?: number
-
-	// Selection props
-	selectedRows?: any[]
-	selectAll?: boolean
-	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
-	filter?: IDataFilter | null
-}
+export type { IGanttTask, IGanttResource, IGanttTaskMapping, KGanttProps } from '@katlux/toolkit/types'
 
 export const KGanttDefaultProps = {
 	dataProvider: {

@@ -1,6 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import KBulkActions from '#toolkit/components/KBulkActions/KBulkActions.global.vue'
+import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
+import KDataIteratorDefault from '#toolkit/presets/default/components/KDataIterator/KDataIterator.vue'
+import KCheckboxDefault from '#toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
 import type { IKDatatableAction } from '@katlux/providers'
 
 describe('KBulkActions Component (Toolkit Unit Tests)', () => {
@@ -61,6 +68,165 @@ describe('KBulkActions Component (Toolkit Unit Tests)', () => {
 
 		await btn.trigger('click')
 		expect(exportFn).toHaveBeenCalled()
+	})
+
+	it('forwards idKey and datasetRows from KBulkActions.global.vue to action handlers in dataset selectAll mode', async () => {
+		const actionFn = vi.fn()
+		const datasetRows = [
+			{ sku: 'SKU-1', name: 'Alpha' },
+			{ sku: 'SKU-2', name: 'Beta' },
+			{ sku: 'SKU-3', name: 'Gamma' }
+		]
+
+		const wrapper = mount(KBulkActions, {
+			props: {
+				bulkActions: [{ label: 'Archive', action: actionFn }],
+				selectedRows: [],
+				selectAll: true,
+				unselectedRows: [{ sku: 'SKU-2', name: 'Beta' }],
+				datasetRows,
+				idKey: 'sku'
+			}
+		})
+
+		const btn = wrapper.find('.k-bulk-actions button')
+		expect(btn.attributes('disabled')).toBeUndefined()
+		await btn.trigger('click')
+
+		expect(actionFn).toHaveBeenCalledTimes(1)
+		const [payload, isAll] = actionFn.mock.calls[0]
+		expect(isAll).toBe(true)
+		expect(payload).toEqual([datasetRows[0], datasetRows[2]])
+		expect(payload.selectedRowKeys).toEqual(['SKU-1', 'SKU-3'])
+		expect(payload.unselectedRowKeys).toEqual(['SKU-2'])
+	})
+
+	it('passes idKey and resolves dataset-wide bulk action items in KDatatable (default & modern) and KDataIterator, while keeping unloaded server datasets empty', async () => {
+		const stubs = {
+			KGrid: { template: '<div class="k-grid"><slot /></div>' },
+			KLoader: { template: '<div class="k-loader" />' },
+			KTooltip: { template: '<div><slot /></div>' },
+			KButton: { emits: ['click'], template: '<button class="k-btn" @click="$emit(\'click\')"><slot /></button>' },
+			KIcon: { template: '<i />' },
+			KPagination: { template: '<div class="k-pagination" />' }
+		}
+		const globalCfg = {
+			components: { KCheckbox: KCheckboxDefault, KBulkActions },
+			stubs
+		}
+
+		// Positive: client-side dataset with custom idKey across default & modern KDatatable
+		const clientDp = new CFlatClientDataProvider({ pageSize: 2, idKey: 'customId' })
+		await clientDp.setData([
+			{ customId: 'c-1', name: 'One' },
+			{ customId: 'c-2', name: 'Two' },
+			{ customId: 'c-3', name: 'Three' }
+		])
+
+		const defaultAction = vi.fn()
+		const defaultTable = mount(KDatatableDefault, {
+			props: {
+				dataProvider: clientDp,
+				visibleFields: ['customId', 'name'],
+				bulkActions: [{ label: 'Export', action: defaultAction }],
+				selectAll: true,
+				selectAllScope: 'dataset',
+				selectedRows: [],
+				unselectedRows: [{ customId: 'c-2', name: 'Two' }]
+			},
+			global: globalCfg
+		})
+		await nextTick()
+		await defaultTable.find('.k-bulk-actions button.k-btn').trigger('click')
+
+		expect(defaultAction).toHaveBeenCalledTimes(1)
+		const [defaultPayload] = defaultAction.mock.calls[0]
+		expect(defaultPayload).toEqual([
+			{ customId: 'c-1', name: 'One' },
+			{ customId: 'c-3', name: 'Three' }
+		])
+		expect(defaultPayload.selectedRowKeys).toEqual(['c-1', 'c-3'])
+		expect(defaultPayload.unselectedRowKeys).toEqual(['c-2'])
+
+		const modernAction = vi.fn()
+		const modernTable = mount(KDatatableModern, {
+			props: {
+				dataProvider: clientDp,
+				visibleFields: ['customId', 'name'],
+				bulkActions: [{ label: 'Export', action: modernAction }],
+				selectAll: true,
+				selectAllScope: 'dataset',
+				selectedRows: [],
+				unselectedRows: [{ customId: 'c-1', name: 'One' }]
+			},
+			global: globalCfg
+		})
+		await nextTick()
+		await modernTable.find('.k-bulk-actions button').trigger('click')
+
+		expect(modernAction).toHaveBeenCalledTimes(1)
+		const [modernPayload] = modernAction.mock.calls[0]
+		expect(modernPayload).toEqual([
+			{ customId: 'c-2', name: 'Two' },
+			{ customId: 'c-3', name: 'Three' }
+		])
+		expect(modernPayload.selectedRowKeys).toEqual(['c-2', 'c-3'])
+		expect(modernPayload.unselectedRowKeys).toEqual(['c-1'])
+
+		// Positive: KDataIterator with dataset-scoped selectAll
+		const iteratorAction = vi.fn()
+		const iterator = mount(KDataIteratorDefault, {
+			props: {
+				dataProvider: clientDp,
+				bulkActions: [{ label: 'Export', action: iteratorAction }],
+				selectAll: true,
+				selectAllScope: 'dataset',
+				selectedRows: [],
+				unselectedRows: [{ customId: 'c-3', name: 'Three' }]
+			},
+			global: globalCfg
+		})
+		await nextTick()
+		await iterator.find('.k-bulk-actions button.k-btn').trigger('click')
+
+		expect(iteratorAction).toHaveBeenCalledTimes(1)
+		const [iterPayload] = iteratorAction.mock.calls[0]
+		expect(iterPayload.selectedRowKeys).toEqual(['c-1', 'c-2'])
+		expect(iterPayload.unselectedRowKeys).toEqual(['c-3'])
+
+		// Negative: server-side dataset with more rows on server than loaded in memory stays [] with isAllSelected and idKey
+		const serverDp = new CFlatServerDataProvider({
+			pageSize: 2,
+			idKey: 'srvId'
+		})
+		serverDp.pageDataHandler = () => ({
+			rows: [{ srvId: 's-1', name: 'S1' }, { srvId: 's-2', name: 'S2' }],
+			rowCount: 100
+		})
+		await serverDp.loadPageData()
+
+		const serverAction = vi.fn()
+		const serverTable = mount(KDatatableDefault, {
+			props: {
+				dataProvider: serverDp,
+				visibleFields: ['srvId', 'name'],
+				bulkActions: [{ label: 'Delete All', action: serverAction }],
+				selectAll: true,
+				selectAllScope: 'dataset',
+				selectedRows: [],
+				unselectedRows: [{ srvId: 's-2', name: 'S2' }]
+			},
+			global: globalCfg
+		})
+		await nextTick()
+		await serverTable.find('.k-bulk-actions button.k-btn').trigger('click')
+
+		expect(serverAction).toHaveBeenCalledTimes(1)
+		const [serverPayload, serverSelectAll] = serverAction.mock.calls[0]
+		expect(serverSelectAll).toBe(true)
+		expect(serverPayload).toEqual([])
+		expect(serverPayload.isAllSelected).toBe(true)
+		expect(serverPayload.unselectedRowKeys).toEqual(['s-2'])
 	})
 })
 

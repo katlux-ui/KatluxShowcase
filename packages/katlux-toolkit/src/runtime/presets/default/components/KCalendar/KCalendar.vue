@@ -39,7 +39,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { IMarkedDay, IDefinedDay } from '#toolkit/components/KCalendar/types'
+import type { IMarkedDay, IDefinedDay } from '@katlux/toolkit/types'
 
 const props = defineProps<{
 	view: string

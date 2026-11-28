@@ -1,37 +1,7 @@
 import { ref, type Ref } from 'vue'
-import type { KToastType, KToastPosition } from '../components/KToast/KToast.logic'
+import type { KToastType, KToastPosition, KToastOptions, KToastItem } from '@katlux/toolkit/types'
 
-export type { KToastType, KToastPosition }
-
-export interface KToastOptions {
-	id?: string | number
-	text?: string
-	title?: string
-	type?: KToastType
-	duration?: number // Auto-dismiss delay in ms. Default: 3000. Set to 0 to disable.
-	timeout?: number // Alias for duration
-	position?: KToastPosition // Default: 'top-right'
-	pauseOnHover?: boolean // Default: true
-	closeable?: boolean // Default: true
-	onClose?: () => void
-}
-
-export interface KToastItem {
-	id: string | number
-	text: string
-	title?: string
-	type: KToastType
-	duration: number
-	position: KToastPosition
-	pauseOnHover: boolean
-	closeable: boolean
-	createdAt: number
-	remaining: number
-	startedAt: number
-	timerId: any
-	paused: boolean
-	onClose?: () => void
-}
+export type { KToastType, KToastPosition, KToastOptions, KToastItem } from '@katlux/toolkit/types'
 
 // Global singleton reactive queue across the client session
 const toastQueue: Ref<KToastItem[]> = ref([])

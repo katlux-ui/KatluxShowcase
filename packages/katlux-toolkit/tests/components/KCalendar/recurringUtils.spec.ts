@@ -5,7 +5,7 @@ import {
 	expandAllMarkedDaysForMonth,
 	expandAllRecurringDaysForRange
 } from '#toolkit/components/KCalendar/recurringUtils'
-import type { IDefinedDay, IMarkedDay } from '#toolkit/components/KCalendar/types'
+import type { IDefinedDay, IMarkedDay } from '@katlux/toolkit/types'
 
 describe('recurringUtils branch coverage', () => {
 	describe('expandRecurringForMonth', () => {

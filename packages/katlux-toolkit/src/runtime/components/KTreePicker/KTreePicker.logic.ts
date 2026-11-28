@@ -1,38 +1,8 @@
 import type { ADataProvider } from '@katlux/providers'
 import { type PropType } from 'vue'
+import type { KTreePickerProps } from '@katlux/toolkit/types'
 
-// Reuse the type if imported from KCombobox or define here.
-// Since KCombobox types are not exported conveniently or might change, redefining for clarity.
-export interface KTreePickerProps {
-	label?: string
-	// KCombobox props
-	modelValue?: any
-	dataProvider: ADataProvider
-	labelField: string
-	valueField?: string
-	placeholder?: string
-	disabled?: boolean
-	closeOnSelect?: boolean
-
-	// KTree specific props
-	idKey?: string
-	parentKey?: string
-	iconField?: string
-	loading?: boolean
-	multiSelect?: boolean
-	searchbox?: boolean
-	searchPlaceholder?: string
-	searchtext?: string
-	expandedNodes?: Set<string | number> | (string | number)[]
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-	isOptionsOpen?: boolean
-	fullWidth?: boolean
-	virtualScroll?: boolean
-	itemHeight?: number
-	viewportHeight?: number
-	buffer?: number
-}
+export type { KTreePickerProps } from '@katlux/toolkit/types'
 
 export const KTreePickerDefaultProps = {
 	searchtext: {

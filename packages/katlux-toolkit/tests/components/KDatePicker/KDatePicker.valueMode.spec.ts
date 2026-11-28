@@ -9,7 +9,7 @@ import {
 	toDateOnlyString,
 	areDateValuesEqual,
 } from '#toolkit/components/KDatePicker/KDatePicker.logic'
-import type { TDatePickerValueMode, KDatePickerProps } from '#toolkit/components/KDatePicker/types'
+import type { TDatePickerValueMode, KDatePickerProps } from '@katlux/toolkit/types'
 import KDatePicker from '#toolkit/components/KDatePicker/KDatePicker.global.vue'
 import KMaskTextbox from '#toolkit/components/KMaskTextbox/KMaskTextbox.global.vue'
 import KDropdown from '#toolkit/components/KDropdown/KDropdown.global.vue'

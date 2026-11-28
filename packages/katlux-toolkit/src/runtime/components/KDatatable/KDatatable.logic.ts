@@ -1,37 +1,9 @@
 import { ref, computed, watch, unref, isRef, type Ref } from 'vue'
 import { ADataProvider, type IDataSort, type IDataFilter } from '@katlux/providers'
+import type { KDatatableProps, KDatatableEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 
-export interface KDatatableProps {
-	dataProvider: ADataProvider
-	visibleFields?: Array<string> | null
-	emptyStateText?: string
-	emptyFilterStateText?: string
-	currentPage?: number
-	pageSize?: number
-	sortList?: IDataSort[]
-	filter?: IDataFilter | null
-	selectedRows?: any[]
-	selectAll?: boolean
-	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
-	virtualScroll?: boolean
-	itemHeight?: number
-	viewportHeight?: number
-	buffer?: number
-	urlPageParam?: string
-}
-
-export type KDatatableEmits = {
-	(e: 'update:currentPage', page: number): void
-	(e: 'update:pageSize', size: number): void
-	(e: 'update:sortList', sortList: IDataSort[]): void
-	(e: 'update:filter', filter: IDataFilter | null): void
-	(e: 'update:selectedRows', rows: any[]): void
-	(e: 'update:selectAll', selectAll: boolean): void
-	(e: 'update:unselectedRows', rows: any[]): void
-	(e: 'update:selectAllScope', scope: 'page' | 'dataset'): void
-}
+export type { KDatatableProps, KDatatableEmits } from '@katlux/toolkit/types'
 
 export const KDatatableDefaultProps = {
 	visibleFields: null,

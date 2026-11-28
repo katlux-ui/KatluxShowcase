@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { useKDatePickerLogic, KDatePickerDefaultProps, areDateValuesEqual } from './KDatePicker.logic'
-import type { KDatePickerProps } from './types'
+import type { KDatePickerProps } from '@katlux/toolkit/types'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, watch } from 'vue'
 import KDatePickerDefault from '../../presets/default/components/KDatePicker/KDatePicker.vue'

@@ -1,108 +1,26 @@
 import { ref, reactive, computed, nextTick, type Ref, type ComputedRef } from 'vue'
+import type {
+	StandardSchemaV1,
+	ZodLikeSchema,
+	CustomValidator,
+	KatluxFormSchema,
+	ValidationMode,
+	UseKatluxFormOptions,
+	RegisterOptions,
+	FieldBinding
+} from '@katlux/toolkit/types'
 import { focusTarget } from '../utils/dom'
 
-/**
- * Standard Schema V1 Specification interface (Lightweight definition)
- * Compatible with @standard-schema/spec without forcing a runtime dependency.
- */
-export interface StandardSchemaV1<Input = unknown, Output = Input> {
-	readonly '~standard': {
-		readonly version: 1
-		readonly vendor: string
-		readonly validate: (value: unknown) => StandardSchemaV1.Result<Output> | Promise<StandardSchemaV1.Result<Output>>
-		readonly types?: {
-			readonly input: Input
-			readonly output: Output
-		}
-	}
-}
-
-export namespace StandardSchemaV1 {
-	export type Result<Output> = SuccessResult<Output> | FailureResult
-	export interface SuccessResult<Output> {
-		readonly value: Output
-		readonly issues?: undefined
-	}
-	export interface FailureResult {
-		readonly issues: ReadonlyArray<Issue>
-	}
-	export interface Issue {
-		readonly message: string
-		readonly path?: ReadonlyArray<PropertyKey | PathSegment>
-	}
-	export interface PathSegment {
-		readonly key: PropertyKey
-	}
-}
-
-/**
- * Zod-compatible schema interface
- */
-export interface ZodLikeSchema<TOutput = unknown> {
-	safeParse?: (data: unknown) => { success: true; data: TOutput } | { success: false; error: { issues: Array<{ path: Array<string | number>; message: string }> } }
-	safeParseAsync?: (data: unknown) => Promise<{ success: true; data: TOutput } | { success: false; error: { issues: Array<{ path: Array<string | number>; message: string }> } }>
-}
-
-/**
- * Custom validation function
- */
-export type CustomValidator<T = unknown> = (values: T) => Record<string, string> | Promise<Record<string, string>>
-
-export type KatluxFormSchema<T = any> = StandardSchemaV1<unknown, T> | ZodLikeSchema<T> | CustomValidator<T>
-
-export type ValidationMode = 'onBlur' | 'onChange' | 'onSubmit'
-
-export interface UseKatluxFormOptions<TValues extends Record<string, unknown> = Record<string, unknown>, TOutput = TValues> {
-	/**
-	 * Initial form values
-	 */
-	initialValues?: TValues
-	/**
-	 * Schema or validator function (Standard Schema, Zod, or custom callback)
-	 */
-	schema?: KatluxFormSchema<TOutput> | KatluxFormSchema<TValues> | KatluxFormSchema<any>
-	/**
-	 * When to trigger validation for fields
-	 * @default 'onBlur'
-	 */
-	mode?: ValidationMode
-	/**
-	 * When to re-validate fields that currently have an active error
-	 * @default 'onChange'
-	 */
-	reValidateMode?: ValidationMode
-	/**
-	 * Automatically focus the first invalid field upon failed submission
-	 * @default true
-	 */
-	focusOnError?: boolean
-}
-
-export interface RegisterOptions {
-	/**
-	 * Transform value before saving to form state
-	 */
-	transform?: (value: unknown) => unknown
-	/**
-	 * Custom validation state override (e.g. 'warning')
-	 */
-	validation?: 'error' | 'warning' | 'success' | null
-	/**
-	 * Custom validation text override
-	 */
-	validationText?: string
-}
-
-export interface FieldBinding<T = unknown> {
-	name: string
-	modelValue: T
-	'onUpdate:modelValue': (value: T) => void
-	validation: 'error' | 'warning' | 'success' | null
-	validationText: string
-	onBlur: () => void
-	'aria-invalid'?: boolean
-	'aria-describedby'?: string
-}
+export type {
+	StandardSchemaV1,
+	ZodLikeSchema,
+	CustomValidator,
+	KatluxFormSchema,
+	ValidationMode,
+	UseKatluxFormOptions,
+	RegisterOptions,
+	FieldBinding
+} from '@katlux/toolkit/types'
 
 /**
  * Deep getter using dot notation (e.g. 'address.city')

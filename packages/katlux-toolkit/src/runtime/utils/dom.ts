@@ -1,17 +1,7 @@
-import { unref, type ComponentPublicInstance } from 'vue'
+import { unref } from 'vue'
+import type { MeasurableAndFocusableElement, DomTargetLike } from '@katlux/toolkit/types'
 
-export interface MeasurableAndFocusableElement extends Element {
-	focus?: (options?: FocusOptions) => void
-	tabIndex?: number
-}
-
-export type DomTargetLike =
-	| Element
-	| Node
-	| ComponentPublicInstance
-	| { $el?: unknown; focus?: () => void; getBoundingClientRect?: () => DOMRect }
-	| null
-	| undefined
+export type { MeasurableAndFocusableElement, DomTargetLike } from '@katlux/toolkit/types'
 
 function collectVNodeElements(vnode: any, out: Element[]): void {
 	if (!vnode) return

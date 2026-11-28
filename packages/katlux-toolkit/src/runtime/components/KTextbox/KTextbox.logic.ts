@@ -1,19 +1,7 @@
 import { computed } from 'vue'
+import type { KTextboxProps, KTextboxEmits } from '@katlux/toolkit/types'
 
-export interface KTextboxProps {
-	label?: string
-	modelValue?: string
-	placeholder?: string
-	showClear?: boolean
-	loading?: boolean
-	type?: 'text' | 'password' | 'email' | 'url' | 'tel' | 'search' | 'number'
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-}
-
-export interface KTextboxEmits {
-	(e: 'update:modelValue', value: string): void
-}
+export type { KTextboxProps, KTextboxEmits } from '@katlux/toolkit/types'
 
 /**
  * KTextbox Logic Composable

@@ -41,7 +41,7 @@
 | `[TASK-170]` | `[ ] TODO` | `post-opensource` | — | Enforce disabled days and min/max bounds in KCalendarMonth logic and keyboard navigation | [TASK-170](tasks/TASK-170-enforce-disabled-days-and-min-max-bounds-in-kcalendarmonth-logic.md) |
 | `[TASK-171]` | `[x] CLOSED` | `post-opensource` | — | Implement indeterminate state, symmetric cascading, and unloaded server children in tree selection | [TASK-171](tasks/TASK-171-implement-indeterminate-state-symmetric-cascading-and-unloaded-s.md) |
 | `[TASK-172]` | `[x] CLOSED` | `post-opensource` | — | Fix compatibility layer emitting legacy events twice in KDataIterator and KTreePicker | [TASK-172](tasks/TASK-172-fix-compatibility-layer-emitting-legacy-events-twice-in-kdataite.md) |
-| `[TASK-173]` | `[ ] TODO` | `post-opensource` | — | Fix dataset-wide bulk actions receiving empty array and missing idKey in KBulkActions | [TASK-173](tasks/TASK-173-fix-dataset-wide-bulk-actions-receiving-empty-array-and-missing.md) |
+| `[TASK-173]` | `[x] CLOSED` | `post-opensource` | — | Fix dataset-wide bulk actions receiving empty array and missing idKey in KBulkActions | [TASK-173](tasks/TASK-173-fix-dataset-wide-bulk-actions-receiving-empty-array-and-missing.md) |
 | `[TASK-174]` | `[ ] TODO` | `v0.5.0-opensource` | — | SECURITY: Replace regex-based sanitizeHtml with SSR-safe strict SVG/HTML allowlist | [TASK-174](tasks/TASK-174-security-replace-regex-based-sanitizehtml-with-dompurify-or-domp.md) |
 | `[TASK-175]` | `[ ] TODO` | `post-opensource` | — | Fix minor evaluation issues (warnings, date format/overflow, KDataIterator init, deepClone, duplicate emit, any count) | [TASK-175](tasks/TASK-175-fix-minor-evaluation-issues-warnings-date-format-overflow-kdatai.md) |
 | `[TASK-176]` | `[ ] TODO` | `v0.5.0-opensource` | `@katlux/mcp-core` | Security: Bind git to pinned root .git and reject filter.*/gpg.* configs | [TASK-176](tasks/TASK-176-security-bind-git-to-pinned-root-git-and-reject-filter-gpg-confi.md) |
@@ -78,6 +78,14 @@
 | `[TASK-220-01]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Add windowed range and progressive granularity/grouping query support to DataProviders | [TASK-220-01](tasks/TASK-220-01-add-windowed-range-and-progressive-granularity-grouping-query-su.md) |
 | `[TASK-220-02]` | `[ ] TODO` | `post-opensource` | `block-charts` | Integrate progressive zoom-in detail loading and dynamic grouping into block-charts | [TASK-220-02](tasks/TASK-220-02-integrate-progressive-zoom-in-detail-loading-and-dynamic-groupin.md) |
 | `[TASK-220-03]` | `[ ] TODO` | `post-opensource` | `block-gantt` | Add progressive time-scale zooming and grouping detail loading to Gantt | [TASK-220-03](tasks/TASK-220-03-add-progressive-time-scale-zooming-and-grouping-detail-loading-t.md) |
+| `[TASK-221]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Standardize package-level types.ts at root of @katlux/providers | [TASK-221](tasks/TASK-221-standardize-package-level-types-ts-at-root-of-katlux-providers.md) |
+| `[TASK-222]` | `[ ] TODO` | `post-opensource` | `@katlux/block-charts` | Standardize package-level types.ts at root of @katlux/block-charts | [TASK-222](tasks/TASK-222-standardize-package-level-types-ts-at-root-of-katlux-block-charts.md) |
+| `[TASK-223]` | `[ ] TODO` | `post-opensource` | `@katlux/block-ecommerce` | Standardize package-level types.ts at root of @katlux/block-ecommerce | [TASK-223](tasks/TASK-223-standardize-package-level-types-ts-at-root-of-katlux-block-ecommerce.md) |
+| `[TASK-224]` | `[ ] TODO` | `post-opensource` | `@katlux/preset-modern` | Standardize package-level types.ts at root of @katlux/preset-modern | [TASK-224](tasks/TASK-224-standardize-package-level-types-ts-at-root-of-katlux-preset-modern.md) |
+| `[TASK-225]` | `[ ] TODO` | `post-opensource` | `@katlux/preset-dark` | Standardize package-level types.ts at root of @katlux/preset-dark | [TASK-225](tasks/TASK-225-standardize-package-level-types-ts-at-root-of-katlux-preset-dark.md) |
+| `[TASK-226]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-core` | Standardize package-level types.ts at root of @katlux/mcp-core | [TASK-226](tasks/TASK-226-standardize-package-level-types-ts-at-root-of-katlux-mcp-core.md) |
+| `[TASK-227]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-helper` | Standardize package-level types.ts at root of @katlux/mcp-helper | [TASK-227](tasks/TASK-227-standardize-package-level-types-ts-at-root-of-katlux-mcp-helper.md) |
+| `[TASK-228]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Standardize package-level types.ts at root of @katlux/mcp-workflow | [TASK-228](tasks/TASK-228-standardize-package-level-types-ts-at-root-of-katlux-mcp-workflow.md) |
 
 ---
 

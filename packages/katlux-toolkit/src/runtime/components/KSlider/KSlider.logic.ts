@@ -1,14 +1,7 @@
 import { computed, type PropType } from 'vue'
+import type { KSliderProps } from '@katlux/toolkit/types'
 
-export interface KSliderProps {
-	label?: string
-	min?: number
-	max?: number
-	step?: number
-	disabled?: boolean
-	value?: number
-	modelValue?: number
-}
+export type { KSliderProps } from '@katlux/toolkit/types'
 
 /**
  * KSlider Logic Composable

@@ -1,13 +1,7 @@
 import { computed, type PropType } from 'vue'
+import type { KGridProps } from '@katlux/toolkit/types'
 
-export interface KGridProps {
-	direction?: 'row' | 'column'
-	wrap?: 'wrap' | 'nowrap'
-	flexChild?: boolean
-	align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline'
-	justify?: 'start' | 'center' | 'end' | 'space-between' | 'around' | 'evenly'
-	noGap?: boolean
-}
+export type { KGridProps } from '@katlux/toolkit/types'
 
 export const KGridDefaultProps = {
 	direction: {

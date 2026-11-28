@@ -1,17 +1,7 @@
 import { computed, type PropType } from 'vue'
+import type { KButtonProps, KButtonEmits } from '@katlux/toolkit/types'
 
-export interface KButtonProps {
-	type?: 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info' | 'light' | 'dark'
-	size?: 'large' | 'medium' | 'small'
-	disabled?: boolean
-	loading?: boolean
-	iconOnly?: boolean
-	href?: string
-}
-
-export interface KButtonEmits {
-	(e: 'click'): void
-}
+export type { KButtonProps, KButtonEmits } from '@katlux/toolkit/types'
 
 /**
  * KButton Logic Composable

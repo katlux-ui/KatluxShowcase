@@ -1,8 +1,7 @@
-import type { IMarkedDay, IDefinedDay, IRecurringDate, IRecurringRule, TDAY_NAME, TDayOfYear } from './types'
-import { DAY_NAMES } from './types'
+import type { IMarkedDay, IDefinedDay, IRecurringDate, IRecurringRule, TDAY_NAME, TDayOfYear, TDayWithRecurring } from '@katlux/toolkit/types'
 import { parseDateValue } from '../KDatePicker/KDatePicker.logic'
 
-type TDayWithRecurring = IMarkedDay | IDefinedDay
+export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 
 /**
  * Checks if a given date matches the recurring rules of a RecurringDate.

@@ -48,6 +48,7 @@ export default defineConfig({
       '#providers': path.resolve(__dirname, './packages/katlux-providers/services'),
       '#app': path.resolve(__dirname, './tests/mocks/app.ts'),
       '@katlux/toolkit/cli': path.resolve(__dirname, './packages/katlux-toolkit/bin/create-preset.mjs'),
+      '@katlux/toolkit/types': path.resolve(__dirname, './packages/katlux-toolkit/types.ts'),
       '@katlux/toolkit/composables': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime/composables'),
       '@katlux/toolkit/utils': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime/utils'),
       '@katlux/toolkit/components': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime/components'),

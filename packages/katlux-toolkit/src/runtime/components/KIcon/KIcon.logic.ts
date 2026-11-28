@@ -1,12 +1,7 @@
 import { computed, ref, watch, shallowRef } from 'vue'
+import type { KIconProps } from '@katlux/toolkit/types'
 
-export interface KIconProps {
-	iconname?: string
-	name?: string
-	width?: number | string
-	height?: number | string
-	rotate?: number | string
-}
+export type { KIconProps } from '@katlux/toolkit/types'
 
 export const KIconDefaultProps = {
 	iconname: {

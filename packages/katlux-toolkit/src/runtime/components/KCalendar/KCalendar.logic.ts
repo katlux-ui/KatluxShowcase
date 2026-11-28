@@ -1,9 +1,9 @@
 import { watch, ref, computed, onMounted, type PropType } from 'vue'
-import type { IMarkedDay, IDefinedDay, KCalendarProps, KCalendarEmits } from './types'
+import type { IMarkedDay, IDefinedDay, KCalendarProps, KCalendarEmits } from '@katlux/toolkit/types'
 import { expandAllRecurringDaysForRange } from './recurringUtils'
 import { parseDateValue } from '../KDatePicker/KDatePicker.logic'
 
-export type { KCalendarProps, KCalendarEmits } from './types'
+export type { KCalendarProps, KCalendarEmits, IMarkedDay, IDefinedDay } from '@katlux/toolkit/types'
 
 export const KCalendarDefaultProps = {
 	view: {

@@ -1,11 +1,8 @@
 import { computed, defineAsyncComponent, shallowReactive, type Component } from 'vue'
+import type { PresetComponentEntry } from '@katlux/toolkit/types'
 import { useAppConfig, useState } from '#app'
 
-/**
- * Type for preset component entries: either a direct Vue Component object/function,
- * or a dynamic loader function returning a module with the Component.
- */
-export type PresetComponentEntry = Component | (() => Promise<{ default?: Component } | Component | any>)
+export type { PresetComponentEntry } from '@katlux/toolkit/types'
 
 /**
  * Module-level registry mapping preset names to their respective component loaders or component objects.

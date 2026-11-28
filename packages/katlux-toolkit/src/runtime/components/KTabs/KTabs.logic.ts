@@ -1,9 +1,7 @@
 import { ref, provide, useSlots, computed, Fragment, isVNode, type VNode, watch, type PropType } from 'vue'
+import type { KTabsProps, KTabsEmits, KTabsEmitFn } from '@katlux/toolkit/types'
 
-export interface KTabsProps {
-	modelValue?: number | string
-	activeTab?: number | string
-}
+export type { KTabsProps, KTabsEmits, KTabsEmitFn } from '@katlux/toolkit/types'
 
 export const KTabsDefaultProps = {
 	modelValue: {
@@ -15,14 +13,6 @@ export const KTabsDefaultProps = {
 		default: undefined,
 	},
 }
-
-export interface KTabsEmits {
-	(e: 'update:modelValue', value: number | string): void
-	(e: 'update:activeTab', value: number | string): void
-	(e: 'change', value: number | string): void
-}
-
-export type KTabsEmitFn = KTabsEmits
 
 export function useKTabsLogic(
 	props: KTabsProps = {},

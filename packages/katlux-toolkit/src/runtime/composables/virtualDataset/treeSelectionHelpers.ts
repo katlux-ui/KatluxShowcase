@@ -6,7 +6,7 @@ import type {
 	ICreateTreeSelectionEvaluatorParams,
 	ITreeRowSelectionState,
 	ITreeSelectionGraph
-} from './types'
+} from '@katlux/toolkit/types'
 
 export type {
 	IComputeNextTreeToggleParams,
@@ -14,7 +14,7 @@ export type {
 	ICreateTreeSelectionEvaluatorParams,
 	ITreeRowSelectionState,
 	ITreeSelectionGraph
-} from './types'
+} from '@katlux/toolkit/types'
 
 /**
  * Resolves a row's canonical identifier using explicit `idKey` or standard fallbacks (`id`, `_id`, `__treeNode.id`).

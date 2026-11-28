@@ -31,7 +31,7 @@
 
 <script lang="ts" setup>
 import { watch } from 'vue'
-import type { IMarkedDay } from '#toolkit/components/KCalendar/types'
+import type { IMarkedDay } from '@katlux/toolkit/types'
 
 const props = defineProps<{
 	year: number

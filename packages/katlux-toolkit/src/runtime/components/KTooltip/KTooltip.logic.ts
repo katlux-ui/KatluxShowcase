@@ -1,11 +1,8 @@
 import { ref, computed, onMounted, onUnmounted, type PropType } from 'vue'
-import { resolveElement, type DomTargetLike } from '../../utils/dom'
+import type { DomTargetLike, KTooltipProps } from '@katlux/toolkit/types'
+import { resolveElement } from '../../utils/dom'
 
-export interface KTooltipProps {
-	text: string
-	position: 'top' | 'bottom' | 'left' | 'right'
-	disabled: boolean
-}
+export type { KTooltipProps } from '@katlux/toolkit/types'
 
 export const KTooltipDefaultProps = {
 	text: {

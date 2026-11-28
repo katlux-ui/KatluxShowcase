@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { useKBulkActionsLogic, KBulkActionsDefaultProps, type KBulkActionsProps } from './KBulkActions.logic'
+import { useKBulkActionsLogic, KBulkActionsDefaultProps } from './KBulkActions.logic'
+import type { KBulkActionsProps } from '@katlux/toolkit/types'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KBulkActionsDefault from '../../presets/default/components/KBulkActions/KBulkActions.vue'
@@ -12,6 +13,8 @@ interface Props {
 	unselectedRows?: TDataRow[]
 	totalCount?: number
 	filter?: IDataFilter | null
+	idKey?: string
+	datasetRows?: TDataRow[]
 	dataProvider?: CFlatClientDataProvider
 }
 const props = withDefaults(defineProps<Props>(), {
@@ -21,6 +24,8 @@ const props = withDefaults(defineProps<Props>(), {
 	unselectedRows: () => [],
 	totalCount: undefined,
 	filter: undefined,
+	idKey: 'id',
+	datasetRows: undefined,
 	dataProvider: undefined
 })
 

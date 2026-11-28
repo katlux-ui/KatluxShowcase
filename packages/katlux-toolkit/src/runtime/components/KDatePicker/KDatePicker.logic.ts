@@ -3,20 +3,18 @@ import { useKatluxI18n } from '../../composables/useKatluxI18n'
 import type {
 	IMarkedDay,
 	IDefinedDay,
-} from '../KCalendar/types'
-import type {
 	IDatePickerQuickPreset,
 	TDatePickerValueMode,
 	IDateParts,
 	KDatePickerProps,
-} from './types'
+} from '@katlux/toolkit/types'
 
 export type {
 	IDatePickerQuickPreset,
 	TDatePickerValueMode,
 	IDateParts,
 	KDatePickerProps,
-} from './types'
+} from '@katlux/toolkit/types'
 
 export const defaultQuickPresets: IDatePickerQuickPreset[] = [
 	{ id: 'today', label: 'Today' },

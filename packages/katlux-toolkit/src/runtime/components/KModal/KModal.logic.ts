@@ -1,11 +1,10 @@
 import { ref, provide, computed, watch } from 'vue'
+import type { KModalProps, KModalEmits } from '@katlux/toolkit/types'
+
+export type { KModalProps, KModalEmits } from '@katlux/toolkit/types'
 
 export const KMODAL_PORTAL_ID_KEY = 'KMODAL_PORTAL_ID'
 
-export interface KModalProps {
-	modelValue?: boolean
-	closeOnOutsideClick?: boolean
-}
 export const KModalDefaultProps = {
 	modelValue: {
 		type: Boolean,
@@ -16,8 +15,6 @@ export const KModalDefaultProps = {
 		default: true
 	}
 }
-
-export type KModalEmits = (e: 'update:modelValue', value: boolean) => void
 
 export function useKModalLogic(props: KModalProps, stableId: string, emit?: KModalEmits) {
 	const modalId = computed(() => stableId)

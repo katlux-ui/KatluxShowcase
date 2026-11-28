@@ -208,7 +208,7 @@ KTabs
 	import type {
 		IDefinedDay,
 		IRecurringDate,
-	} from '#toolkit/components/KCalendar/types'
+	} from '@katlux/toolkit/types'
 
 	const _date = ref<Date | string>('2025-04-11')
 	const _isCalendarOpen = ref(false)

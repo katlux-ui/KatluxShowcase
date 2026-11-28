@@ -1,77 +1,22 @@
 import { computed, watch, unref, type PropType } from 'vue'
 import type { ADataProvider } from '@katlux/providers'
+import type {
+	CompositeInputType,
+	SelectionSide,
+	ICompositeItem,
+	ICompositeInputConfig,
+	KCompositeInputProps,
+	KCompositeInputEmits
+} from '@katlux/toolkit/types'
 
-export type CompositeInputType = 'textbox' | 'textarea' | 'maskedtextbox' | 'combobox' | 'datepicker' | 'datetimepicker' | 'hourpicker'
-export type SelectionSide = 'left' | 'right'
-
-export interface ICompositeItem {
-	selection: any
-	value: any
-}
-
-/**
- * Per-selection input configuration.
- * Each item in the selection dataProvider can carry this config
- * to control what input component renders and how it behaves
- * when that item is selected.
- */
-export interface ICompositeInputConfig {
-	/** Which input component to render */
-	type?: CompositeInputType
-	/** For textbox: HTML input type (text, email, tel, number, etc.) */
-	inputType?: 'text' | 'password' | 'email' | 'url' | 'tel' | 'search' | 'number'
-	/** For maskedtextbox: mask pattern */
-	mask?: string
-	/** Placeholder for the input (overrides inputPlaceholder) */
-	placeholder?: string
-	/** Show clear button */
-	showClear?: boolean
-	/** For combobox type: a separate dataProvider for the input side */
-	inputDataProvider?: ADataProvider
-	/** For combobox type: label field */
-	inputLabelField?: string
-	/** For combobox type: value field */
-	inputValueField?: string
-	/** For combobox type: enable searchbox */
-	inputSearchbox?: boolean
-	/** For date/time pickers: date or time format */
-	inputFormat?: string
-	/** Per-selection validation state */
-	validation?: 'success' | 'warning' | 'error' | null
-	/** Per-selection validation text */
-	validationText?: string
-}
-
-export interface KCompositeInputProps {
-	label?: string
-	selectionValue: any
-	inputValue: any
-	modelValue?: ICompositeItem[]
-	dataProvider: ADataProvider
-	type?: CompositeInputType
-	selectionSide?: SelectionSide
-	inputType?: 'text' | 'password' | 'email' | 'url' | 'tel' | 'search' | 'number'
-	mask?: string
-	labelField?: string
-	valueField?: string
-	placeholder?: string
-	inputPlaceholder?: string
-	searchbox?: boolean
-	inputFormat?: string
-	showClear?: boolean
-	teleportTo?: string
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-	inputConfigField?: string
-	validateAll?: boolean
-	singleValue?: boolean
-}
-
-export interface KCompositeInputEmits {
-	(e: 'update:selectionValue', value: any): void
-	(e: 'update:inputValue', value: any): void
-	(e: 'update:modelValue', value: ICompositeItem[]): void
-}
+export type {
+	CompositeInputType,
+	SelectionSide,
+	ICompositeItem,
+	ICompositeInputConfig,
+	KCompositeInputProps,
+	KCompositeInputEmits
+} from '@katlux/toolkit/types'
 
 export const KCompositeInputDefaultProps = {
 	label: {

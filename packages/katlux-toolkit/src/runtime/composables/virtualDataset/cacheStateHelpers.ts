@@ -1,22 +1,7 @@
 import { isRef, unref } from 'vue'
-import type { IUseDataProviderReturn } from '../useDataProvider'
+import type { IUseDataProviderReturn, IVirtualProviderSnapshot } from '@katlux/toolkit/types'
 
-export interface IVirtualProviderSnapshot {
-	provider: any
-	stateVersion: number
-	pageRowsRef: any[]
-	allDataRef: any
-	loading: boolean
-	initialLoad: boolean
-	error: any
-	rowCount: number
-	currentPage: number
-	batchGeneration: any
-	loadedBatchesSize: number
-	batchProgress: any
-	isBatchLoading: boolean
-	customChangeCount: number
-}
+export type { IVirtualProviderSnapshot } from '@katlux/toolkit/types'
 
 /**
  * Type guard identifying an initialized `useDataProvider` composable return object.
@@ -88,6 +73,77 @@ export function resolveVirtualTotalCount<T>(
 		return dp.rowMap.length
 	}
 	return datasetItems.length
+}
+
+/**
+ * Resolves the full filtered dataset rows when all matching records are available in memory,
+ * returning `undefined` when a server or partially-loaded batch provider holds only a subset.
+ */
+export function resolveInMemoryDatasetRows<T>(
+	dp: any,
+	pageRows: T[],
+	deliveredRowsCache: Map<any, T>,
+	rowCount: number | undefined,
+	idKey: string
+): T[] | undefined {
+	if (!dp) return pageRows
+	if (dp._isSparse || dp.isBatchLoading) return undefined
+	if (typeof dp._expectedRowCount === 'number' && Array.isArray(dp.allData) && dp.allData.length < dp._expectedRowCount) {
+		return undefined
+	}
+
+	// Client tree providers expose all matching visible nodes via allVisibleRows
+	const treeRows = Array.isArray(dp.allVisibleRows)
+		? dp.allVisibleRows
+		: (Array.isArray(dp.allVisibleRows?.value) ? dp.allVisibleRows.value : null)
+	if (treeRows) {
+		return treeRows
+	}
+
+	// Client flat providers keep the full filtered dataset in filteredData (or _rowMap when sorted)
+	const hasFilteredArray = Array.isArray(dp.filteredData) || Array.isArray(dp.filteredData?.value)
+	if (hasFilteredArray) {
+		const rawRows: T[] = (Array.isArray(dp.sortList) && dp.sortList.length > 0 && Array.isArray(dp._rowMap))
+			? dp._rowMap
+			: (Array.isArray(dp.filteredData) ? dp.filteredData : dp.filteredData.value)
+		if (dp.isEncryptionEnabled && typeof dp.getDecryptedRow === 'function') {
+			return rawRows.map((row: any) => {
+				const dec = dp.getDecryptedRow(row)
+				if (dec) return dec
+				const key = row?.[idKey] ?? row?.id ?? row?._id
+				if (key !== undefined && key !== null && deliveredRowsCache.has(key)) {
+					return deliveredRowsCache.get(key)!
+				}
+				return row
+			})
+		}
+		return rawRows
+	}
+
+	// Server providers only hold the full dataset if unpaginatedData is cached or all rows were fetched
+	if (Array.isArray(dp.unpaginatedData)) {
+		return dp.unpaginatedData
+	}
+	if (typeof dp.fetchAll === 'function') {
+		if (typeof rowCount === 'number') {
+			if (rowCount === 0) return []
+			if (pageRows.length >= rowCount) return pageRows
+			if (deliveredRowsCache.size >= rowCount) return Array.from(deliveredRowsCache.values())
+		}
+		return undefined
+	}
+
+	// Plain / custom providers
+	if (Array.isArray(dp.allData) && (typeof rowCount !== 'number' || rowCount <= dp.allData.length)) {
+		return dp.allData
+	}
+	if (Array.isArray(dp.data) && (typeof rowCount !== 'number' || rowCount <= dp.data.length)) {
+		return dp.data
+	}
+	if (typeof rowCount === 'number' && pageRows.length >= rowCount) {
+		return pageRows
+	}
+	return undefined
 }
 
 /**

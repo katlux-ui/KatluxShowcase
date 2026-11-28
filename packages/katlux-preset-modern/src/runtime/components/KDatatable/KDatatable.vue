@@ -7,7 +7,7 @@
 )
 	.header(v-if="props.bulkActions && props.bulkActions.length > 0 && (selectedRows.length > 0 || selectAll)")
 		.selected-count {{ selectedInfoText }}
-		KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :totalCount="dpRowCount" :filter="dpFilter")
+		KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :totalCount="dpRowCount" :filter="dpFilter" :idKey="rowIdKey" :datasetRows="inMemoryDatasetRows")
 	
 	.k-datatable-wrapper(
 		ref="containerRef"
@@ -172,6 +172,7 @@ const pageSize = computed({
 
 const {
 	datatableItems,
+	inMemoryDatasetRows,
 	displayRows,
 	startIndex,
 	endIndex,

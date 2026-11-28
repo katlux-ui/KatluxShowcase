@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { useKCalendarMonthLogic, KCalendarMonthDefaultProps } from './KCalendarMonth.logic'
-import type { KCalendarMonthProps, KCalendarMonthEmits } from './types'
+import type { KCalendarMonthProps, KCalendarMonthEmits } from '@katlux/toolkit/types'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KCalendarMonthDefault from '../../presets/default/components/KCalendar/KCalendarMonth.vue'

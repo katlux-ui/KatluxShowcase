@@ -5,44 +5,10 @@ import {
 	type TDataRow,
 } from '@katlux/providers'
 import { ref, watch, computed, onMounted, unref, isRef, type PropType } from 'vue'
+import type { ComboboxItem, KComboboxProps, KComboboxEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 
-export type ComboboxItem = TDataRow
-
-export interface KComboboxProps {
-	label?: string
-	dataProvider: ADataProvider
-	closeOnSelect?: boolean
-	disabled?: boolean
-	multiSelect?: boolean
-	maxSelectedDisplay?: number | string | false
-	placeholder?: string
-	searchbox?: boolean
-	searchPlaceholder?: string
-	searchtext?: string
-	visibleFields?: Array<String> | null
-	labelField: string
-	valueField?: string
-	modelValue?: any // changed from ComboboxItem | ComboboxItem[] | null to any
-	teleportTo?: string
-	isOptionsOpen?: boolean
-	fullWidth?: boolean
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-	virtualScroll?: boolean
-	itemHeight?: number
-	buffer?: number
-	maxHeight?: number
-	scrollState?: { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }
-}
-
-export interface KComboboxEmits {
-	(e: 'update:modelValue', value: any): void
-	(e: 'update:isOptionsOpen', value: boolean): void
-	(e: 'update:searchtext', value: string): void
-	(e: 'update:scrollState', state: { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }): void
-	(e: 'blur', event: FocusEvent): void
-}
+export type { ComboboxItem, KComboboxProps, KComboboxEmits } from '@katlux/toolkit/types'
 
 export const KComboboxDefaultProps = {
 	label: {

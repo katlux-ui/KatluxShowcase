@@ -65,6 +65,8 @@
 				:unselectedRows="unselectedRows"
 				:totalCount="dpRowCount"
 				:filter="activeFilter"
+				:idKey="rowIdKey"
+				:datasetRows="inMemoryDatasetRows"
 			)
 			KPagination(v-if="!props.virtualScroll" :dataProvider="props.dataProvider" :urlPageParam="props.urlPageParam" @update:currentPage="emit('update:currentPage', $event)" @update:pageSize="emit('update:pageSize', $event)")
 	span.no-record(v-if="showNoRecord") {{ t('No record') }}
@@ -188,6 +190,7 @@ const effectivePitchHeight = computed(() => {
 
 const {
 	datasetItems: iteratorItems,
+	inMemoryDatasetRows,
 	displayRows,
 	startIndex,
 	endIndex,

@@ -1,20 +1,8 @@
 import { ref, computed, onMounted, type Ref } from 'vue'
+import type { TemplateMetadata, UseTemplateOptions, UseTemplateReturn } from '@katlux/toolkit/types'
 import { useTemplateResolver } from '../utils/TemplateResolver'
-import type { TemplateMetadata } from '../utils/TemplateResolver'
 
-export interface UseTemplateOptions {
-	componentName: string
-	fallbackToDefault?: boolean
-}
-
-export interface UseTemplateReturn {
-	metadata: Ref<TemplateMetadata>
-	isCustomTemplate: Ref<boolean>
-	templateName: Ref<string | string[]>
-	isLoading: Ref<boolean>
-	error: Ref<Error | null>
-	refreshTemplate: () => void
-}
+export type { UseTemplateOptions, UseTemplateReturn } from '@katlux/toolkit/types'
 
 /**
  * useTemplate - Composable for managing component template resolution

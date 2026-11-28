@@ -1,25 +1,10 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ADataProvider } from '@katlux/providers'
+import type { KPaginationProps, KPaginationEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 
-export interface KPaginationProps {
-	dataProvider?: ADataProvider
-	modelValue?: number
-	currentPage?: number
-	pageSize?: number
-	totalItems?: number
-	maxVisiblePages?: number
-	urlPageParam?: string
-}
-
-export type KPaginationEmits = {
-	(e: 'update:modelValue', page: number): void
-	(e: 'update:currentPage', page: number): void
-	(e: 'update:pageSize', size: number): void
-	(e: 'change', page: number): void
-	(e: 'page-click', page: number): void
-}
+export type { KPaginationProps, KPaginationEmits } from '@katlux/toolkit/types'
 
 export const KPaginationDefaultProps = {
 	maxVisiblePages: 10,

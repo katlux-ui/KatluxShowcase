@@ -3,11 +3,9 @@ import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
+import type { ModuleOptions } from '../types'
 
-export interface ModuleOptions {
-	autoAiReference?: boolean
-	[key: string]: any
-}
+export type { ModuleOptions } from '../types'
 
 export default defineNuxtModule<ModuleOptions>({
 	meta: {
@@ -232,6 +230,7 @@ export {}
 		// 4. Add aliases for easier internal imports
 		nuxt.options.alias['#toolkit'] = resolve('./runtime')
 		nuxt.options.alias['#toolkit/*'] = resolve('./runtime/*')
+		nuxt.options.alias['@katlux/toolkit/types'] = resolve('../types.ts')
 
 
 

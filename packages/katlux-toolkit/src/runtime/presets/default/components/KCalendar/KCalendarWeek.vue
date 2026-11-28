@@ -35,7 +35,8 @@
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
-import { DAY_NAMES, type IMarkedDay } from '#toolkit/components/KCalendar/types'
+import { DAY_NAMES } from '#toolkit/components/KCalendar/recurringUtils'
+import type { IMarkedDay } from '@katlux/toolkit/types'
 import { parseDateValue } from '#toolkit/components/KDatePicker/KDatePicker.logic'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 

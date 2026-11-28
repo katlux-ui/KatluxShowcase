@@ -1,24 +1,7 @@
 import { watch, onScopeDispose, type PropType } from 'vue'
+import type { KToastType, KToastPosition, KToastProps } from '@katlux/toolkit/types'
 
-export type KToastType = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'error' | 'default'
-
-export type KToastPosition =
-	| 'top-right'
-	| 'top-left'
-	| 'top-center'
-	| 'bottom-right'
-	| 'bottom-left'
-	| 'bottom-center'
-
-export interface KToastProps {
-	modelValue: boolean
-	text?: string
-	title?: string
-	timeout?: number
-	teleport?: boolean
-	type?: KToastType
-	pauseOnHover?: boolean
-}
+export type { KToastType, KToastPosition, KToastProps } from '@katlux/toolkit/types'
 
 export const KToastDefaultProps = {
 	modelValue: {

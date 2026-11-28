@@ -1,11 +1,7 @@
 import { inject, ref, computed, watch, onUnmounted, type PropType } from 'vue'
+import type { KTabItemProps } from '@katlux/toolkit/types'
 
-export interface KTabItemProps {
-	title: string
-	isOpen?: boolean
-	name?: string
-	value?: string | number
-}
+export type { KTabItemProps } from '@katlux/toolkit/types'
 
 export const KTabItemDefaultProps = {
 	title: {

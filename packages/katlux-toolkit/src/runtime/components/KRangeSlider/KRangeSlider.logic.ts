@@ -1,15 +1,7 @@
 import { computed, type PropType } from 'vue'
+import type { KRangeSliderProps } from '@katlux/toolkit/types'
 
-export interface KRangeSliderProps {
-	label?: string
-	min?: number
-	max?: number
-	step?: number
-	disabled?: boolean
-	minValue?: number
-	maxValue?: number
-	modelValue?: [number, number] | number[]
-}
+export type { KRangeSliderProps } from '@katlux/toolkit/types'
 
 /**
  * KRangeSlider Logic Composable

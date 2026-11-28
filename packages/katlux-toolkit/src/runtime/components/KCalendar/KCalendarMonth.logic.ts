@@ -1,9 +1,10 @@
 import { computed, ref, type PropType } from 'vue'
-import { DAY_NAMES, type IMarkedDay, type IDefinedDay, type KCalendarMonthProps, type KCalendarMonthEmits } from './types'
+import type { IMarkedDay, IDefinedDay, KCalendarMonthProps, KCalendarMonthEmits } from '@katlux/toolkit/types'
+import { DAY_NAMES } from './recurringUtils'
 import { parseDateValue } from '../KDatePicker/KDatePicker.logic'
 import { useKatluxI18n } from '../../composables/useKatluxI18n'
 
-export type { KCalendarMonthProps, KCalendarMonthEmits } from './types'
+export type { KCalendarMonthProps, KCalendarMonthEmits } from '@katlux/toolkit/types'
 
 export const KCalendarMonthDefaultProps = {
 	month: {

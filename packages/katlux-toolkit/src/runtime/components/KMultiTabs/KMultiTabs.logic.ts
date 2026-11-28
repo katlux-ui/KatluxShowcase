@@ -1,23 +1,7 @@
 import { ref, computed, type PropType } from 'vue'
+import type { KMultiTabsTab, KMultiTabsGroup, MultiTabsTab, MultiTabsGroup } from '@katlux/toolkit/types'
 
-export interface KMultiTabsTab {
-  id: string
-  title: string
-  slotName?: string
-  component?: any
-  props?: Record<string, any>
-  content?: string
-  isOpen?: boolean
-}
-
-export interface KMultiTabsGroup {
-  id: string
-  tabs: KMultiTabsTab[]
-}
-
-// Backward-compatible type aliases
-export type MultiTabsTab = KMultiTabsTab
-export type MultiTabsGroup = KMultiTabsGroup
+export type { KMultiTabsTab, KMultiTabsGroup, MultiTabsTab, MultiTabsGroup } from '@katlux/toolkit/types'
 
 export const KMultiTabsDefaultProps = {
   modelValue: {

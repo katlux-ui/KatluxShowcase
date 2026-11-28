@@ -1,9 +1,7 @@
 import { inject, ref, onMounted, computed, watch, nextTick, onUnmounted } from 'vue'
+import type { KAccordionItemProps } from '@katlux/toolkit/types'
 
-export interface KAccordionItemProps {
-	title: string
-	isOpen?: boolean
-}
+export type { KAccordionItemProps } from '@katlux/toolkit/types'
 
 export const KAccordionItemDefaultProps = {
 	title: {
