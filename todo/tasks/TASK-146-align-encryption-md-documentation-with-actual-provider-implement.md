@@ -2,7 +2,7 @@
 
 - **Status**: `[~] IN PROGRESS`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.5.0-opensource`
+- **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: docs
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:45:40.021Z

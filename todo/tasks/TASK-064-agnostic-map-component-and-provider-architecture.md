@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.5.0-alpha`
+- **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/toolkit` (`components/KMap/**`), `@katlux/providers` (`services/MapProvider/**`, `services/types/map.ts`)
 - **Assignee**: Unassigned
 - **Updated**: 2026-11-24

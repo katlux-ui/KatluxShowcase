@@ -2,7 +2,7 @@
 
 - **Status**: `PAUSED (Feature Freeze)`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.5.0-alpha`
+- **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `apps/showcase` (`apps/showcase/pages/home/getting-started.vue`)
 - **Related Tasks**: `[BUG-087]`, `[TASK-070]`
 - **Assignee**: Unassigned

@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `post-opensource`
+- **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/providers`
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned

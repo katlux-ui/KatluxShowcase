@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.5.0-opensource`
+- **Target Milestone**: `v0.5.0-alpha`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:58:04.369Z
 - **Updated**: 2026-11-26

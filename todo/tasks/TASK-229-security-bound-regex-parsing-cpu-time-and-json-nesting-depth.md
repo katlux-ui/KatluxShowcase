@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.5.0-opensource`
+- **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/mcp-core` (`gitignore.ts`, `testAnalyzer.ts`, `redact.ts`, `cache.ts`)
 - **Type**: `Security`
 - **Assignee**: Unassigned

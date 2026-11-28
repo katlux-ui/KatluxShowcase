@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P0 (Critical)`
-- **Target Milestone**: `v0.5.0-opensource`
+- **Target Milestone**: `v0.5.0-alpha`
 - **Type**: `TASK`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:19:50.015Z

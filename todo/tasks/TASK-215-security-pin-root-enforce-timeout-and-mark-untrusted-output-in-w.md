@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.5.0-opensource`
+- **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/mcp-workflow`
 - **Type**: `Security`
 - **Related Tasks**: TASK-176, TASK-180

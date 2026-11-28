@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P3 (Low)`
-- **Target Milestone**: `post-opensource`
+- **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `block-charts` (`packages/katlux-block-charts/**`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned

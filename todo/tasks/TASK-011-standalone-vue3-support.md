@@ -2,7 +2,7 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.5.0-alpha`
+- **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/presets`, `@katlux/block-*`
 - **Assignee**: Unassigned
 - **Updated**: 2026-11-24
