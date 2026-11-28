@@ -1,4 +1,4 @@
-# [TASK-181] Security: Bound regex/parsing CPU time and JSON nesting depth
+# [TASK-229] Security: Bound regex/parsing CPU time and JSON nesting depth
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
