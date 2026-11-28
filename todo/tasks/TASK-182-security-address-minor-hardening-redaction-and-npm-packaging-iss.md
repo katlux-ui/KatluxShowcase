@@ -1,6 +1,6 @@
 # [TASK-182] Security: Address minor hardening, redaction, and npm packaging issues
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `@katlux/mcp-core` & `@katlux/mcp-*`
@@ -42,8 +42,8 @@ Split into single-concern `v0.5.0-opensource` subtasks per `rules.md`:\n- `TASK-
 
 ## 4. Acceptance Criteria
 
-- [ ] Windows NTFS Alternate Data Streams (`::$DATA`, e.g. `.npmrc::$DATA`) are blocked by the path blacklist.
-- [ ] Untrusted content markers are included inline in the text rather than only in an out-of-band field.
-- [ ] Home directory is rejected as a workspace root.
-- [ ] Redaction filter catches single-quoted values, `Password=…;` format, and webhook URLs.
-- [ ] Legacy `@katlux/mcp` package is marked deprecated on npm, and generated config version pinning aligns with published `latest` versions across all packages.
+- [x] Windows NTFS Alternate Data Streams (`::$DATA`, e.g. `.npmrc::$DATA`) are blocked by the path blacklist.
+- [x] Untrusted content markers are included inline in the text rather than only in an out-of-band field.
+- [x] Home directory is rejected as a workspace root.
+- [x] Redaction filter catches single-quoted values, `Password=…;` format, and webhook URLs.
+- [x] Legacy `@katlux/mcp` package is marked deprecated on npm, and generated config version pinning aligns with published `latest` versions across all packages.
