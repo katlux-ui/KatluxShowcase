@@ -1,8 +1,8 @@
 # [TASK-181] Document protected methods of extensible classes in docs, MCP manifests, and skills
 
-- **Status:** `[x] DONE`
+- **Status:** `[x] CLOSED`
 - **Priority:** `P2`
-- **Target Milestone:** `post-opensource`
+- **Target Milestone:** `v0.5.0-alpha`
 - **Component / Package:** `apps/showcase`, `@katlux/mcp-helper`, `.agents/skills`
 
 ## Problem Statement
