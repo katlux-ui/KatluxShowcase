@@ -202,9 +202,7 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 				selectedRows.value = [...selectedRows.value, ...newSelections]
 			}
 		}
-		emit?.('update:selectedRows', selectedRows.value)
 		emit?.('update:selectAll', newVal)
-		emit?.('update:unselectedRows', unselectedRows.value)
 	})
 
 	// When selectedRows change, emit

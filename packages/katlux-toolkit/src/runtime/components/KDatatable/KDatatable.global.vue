@@ -118,21 +118,17 @@ const templateProps = computed(() => ({
 	urlPageParam: props.urlPageParam
 }))
 
-const updateSelectedRows = (val: any[]) => {
+const updateSelectedRows = (val: unknown[]) => {
 	selectedRows.value = val
-	emit('update:selectedRows', val)
 }
 const updateSelectAll = (val: boolean) => {
 	selectAll.value = val
-	emit('update:selectAll', val)
 }
-const updateUnselectedRows = (val: any[]) => {
+const updateUnselectedRows = (val: unknown[]) => {
 	unselectedRows.value = val
-	emit('update:unselectedRows', val)
 }
 const updateSelectAllScope = (val: 'page' | 'dataset') => {
 	selectAllScope.value = val
-	emit('update:selectAllScope', val)
 }
 const updateCurrentPage = (val: number) => {
 	setCurrentPage(val)

@@ -151,5 +151,31 @@ describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
 		await nextTick()
 		expect(activeLayout.value).toBe('list')
 	})
+
+	it('respects initial page and itemsPerPage on mount and emits update:selectedRows once per change', async () => {
+		const provider = new CFlatClientDataProvider({ pageSize: 10 })
+		provider.setData(Array.from({ length: 30 }, (_, i) => ({ id: i + 1, name: `Item ${i + 1}` })))
+		const emitFn = vi.fn()
+
+		const { currentPage, pageSize, selectAll, selectedRows } = useKDataIteratorLogic({
+			dataProvider: provider,
+			page: 3,
+			itemsPerPage: 5,
+		} as any, emitFn as any)
+
+		expect(pageSize.value).toBe(5)
+		expect(currentPage.value).toBe(3)
+
+		selectedRows.value = [{ id: 1, name: 'Item 1' }]
+		await nextTick()
+		const rowCalls = emitFn.mock.calls.filter(([event]) => event === 'update:selectedRows')
+		expect(rowCalls).toHaveLength(1)
+
+		emitFn.mockClear()
+		selectAll.value = true
+		await nextTick()
+		const selectAllRowCalls = emitFn.mock.calls.filter(([event]) => event === 'update:selectedRows')
+		expect(selectAllRowCalls).toHaveLength(1)
+	})
 })
 

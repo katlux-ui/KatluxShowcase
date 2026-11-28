@@ -171,15 +171,15 @@ KTabs
 									td ''
 									td Search string with two-way binding
 								tr
-									td currentPage (v-model:currentPage)
+									td currentPage (v-model:currentPage) / page
 									td number
 									td 1
-									td Current active page with two-way binding
+									td Current active page with two-way binding (page is supported as an alias, including on initial mount)
 								tr
-									td pageSize (v-model:pageSize)
+									td pageSize (v-model:pageSize) / itemsPerPage
 									td number
 									td 10
-									td Number of items to display per page with two-way binding
+									td Number of items to display per page with two-way binding (itemsPerPage is supported as an alias, including on initial mount)
 								tr
 									td selectedRows (v-model:selectedRows)
 									td any[]

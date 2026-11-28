@@ -1,7 +1,20 @@
 const warnedDeprecations = new Set<string>()
 
 function isProductionEnv(): boolean {
-	return typeof process !== 'undefined' && process.env?.NODE_ENV === 'production'
+	if (typeof process !== 'undefined' && process.env?.NODE_ENV === 'production') {
+		return true
+	}
+	const meta = import.meta as ImportMeta & {
+		dev?: boolean
+		env?: { PROD?: boolean; MODE?: string; NODE_ENV?: string }
+	}
+	if (meta.dev === false) {
+		return true
+	}
+	if (meta.env?.PROD === true || meta.env?.MODE === 'production' || meta.env?.NODE_ENV === 'production') {
+		return true
+	}
+	return false
 }
 
 /**

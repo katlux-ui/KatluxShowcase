@@ -995,16 +995,16 @@
         "description": "Search string with two-way binding"
       },
       {
-        "name": "v-model:currentPage / currentPage",
+        "name": "v-model:currentPage / currentPage / page",
         "type": "number",
         "default": "1",
-        "description": "Current page with two-way binding"
+        "description": "Current active page with two-way binding (page is supported as an alias, including on initial mount)"
       },
       {
-        "name": "v-model:pageSize / pageSize",
+        "name": "v-model:pageSize / pageSize / itemsPerPage",
         "type": "number",
         "default": "10",
-        "description": "Items per page with two-way binding"
+        "description": "Items per page with two-way binding (itemsPerPage is supported as an alias, including on initial mount)"
       },
       {
         "name": "v-model:selectedRows / selectedRows",

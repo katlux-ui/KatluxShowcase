@@ -5,18 +5,20 @@ import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, watch } from 'vue'
 import KDatePickerDefault from '../../presets/default/components/KDatePicker/KDatePicker.vue'
 
+type TDatePickerEmitValue = Date | string | (Date | string | null)[]
+
 const props = defineProps(KDatePickerDefaultProps)
 
 const emit = defineEmits<{
 	(e: 'update:maskedModel', value: string): void
 	(e: 'update:calendarShow', value: boolean): void
-	(e: 'update:day', value: any): void
-	(e: 'update:modelValue', value: any): void
+	(e: 'update:day', value: TDatePickerEmitValue): void
+	(e: 'update:modelValue', value: TDatePickerEmitValue): void
 	(e: 'update:isOpen', value: boolean): void
 	(e: 'blur', event: FocusEvent): void
 }>()
 
-const emitDateValueUpdate = (val: any) => {
+const emitDateValueUpdate = (val: TDatePickerEmitValue) => {
 	emit('update:day', val)
 	emit('update:modelValue', val)
 }
@@ -75,7 +77,9 @@ const handleClear = () => {
 const updateMaskedModel = (val: string) => { maskedModel.value = val }
 const updateCalendarShow = (val: boolean) => { calendarShow.value = val }
 const handleBlur = (event: FocusEvent) => {
-	reconcileIncompleteRange()
+	if (!calendarShow.value) {
+		reconcileIncompleteRange()
+	}
 	emit('blur', event)
 }
 
@@ -84,7 +88,7 @@ const handleDateSelected = (date: Date) => {
 	dateSelected(date)
 }
 
-const isEmptyDateValue = (val: any): boolean => {
+const isEmptyDateValue = (val: unknown): boolean => {
 	if (val === null || val === undefined || val === '') return true
 	if (Array.isArray(val)) return val.length === 0 || val.every(item => !item)
 	return false
@@ -103,7 +107,7 @@ watch(_date, (newDate, oldDate) => {
 		}
 
 		if (newDate.length === 2 && newDate[0] && newDate[1]) {
-			if (!areDateValuesEqual(newDate, props.modelValue, props.valueMode) && !areDateValuesEqual(newDate, props.day, props.valueMode)) {
+			if (!areDateValuesEqual(newDate, props.modelValue, props.valueMode, props.format) && !areDateValuesEqual(newDate, props.day, props.valueMode, props.format)) {
 				emitDateValueUpdate(newDate)
 			}
 		}
@@ -117,7 +121,7 @@ watch(_date, (newDate, oldDate) => {
 			return
 		}
 
-		if (!areDateValuesEqual(newDate, props.modelValue, props.valueMode) && !areDateValuesEqual(newDate, props.day, props.valueMode)) {
+		if (!areDateValuesEqual(newDate, props.modelValue, props.valueMode, props.format) && !areDateValuesEqual(newDate, props.day, props.valueMode, props.format)) {
 			emitDateValueUpdate(newDate)
 		}
 	}

@@ -390,5 +390,31 @@ describe('useKatluxForm Composable Unit Tests', () => {
 			form.clearErrors()
 			expect(form.errors.value.fieldB).toBeUndefined()
 		})
+
+		it('preserves File, Map, Set, and RegExp instances in initialValues and reset', () => {
+			const file = new File(['hello'], 'hello.txt', { type: 'text/plain' })
+			const map = new Map([['a', 1]])
+			const set = new Set(['x', 'y'])
+			const regex = /abc/i
+
+			const form = useKatluxForm({
+				initialValues: { file, map, set, regex }
+			})
+
+			expect(form.values.file).toBeInstanceOf(File)
+			expect(form.values.file.name).toBe('hello.txt')
+			expect(form.values.map).toBeInstanceOf(Map)
+			expect(form.values.map.get('a')).toBe(1)
+			expect(form.values.set).toBeInstanceOf(Set)
+			expect(form.values.set.has('x')).toBe(true)
+			expect(form.values.regex).toBeInstanceOf(RegExp)
+			expect(form.values.regex.source).toBe('abc')
+
+			form.values.map.set('a', 99)
+			form.reset()
+			expect(form.values.file).toBeInstanceOf(File)
+			expect(form.values.file.name).toBe('hello.txt')
+			expect(form.values.map.get('a')).toBe(1)
+		})
 	})
 })

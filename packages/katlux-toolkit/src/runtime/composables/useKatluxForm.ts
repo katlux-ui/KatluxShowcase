@@ -60,7 +60,22 @@ function setByPath(obj: unknown, path: string, value: unknown): void {
 function deepClone<T>(val: T): T {
 	if (val === null || typeof val !== 'object') return val
 	if (val instanceof Date) return new Date(val.getTime()) as unknown as T
+	if (val instanceof RegExp) return new RegExp(val.source, val.flags) as unknown as T
+	if (val instanceof Map) {
+		const copy = new Map()
+		val.forEach((v, k) => copy.set(deepClone(k), deepClone(v)))
+		return copy as unknown as T
+	}
+	if (val instanceof Set) {
+		const copy = new Set()
+		val.forEach((v) => copy.add(deepClone(v)))
+		return copy as unknown as T
+	}
+	if (typeof File !== 'undefined' && val instanceof File) return val
+	if (typeof Blob !== 'undefined' && val instanceof Blob) return val
 	if (Array.isArray(val)) return val.map(deepClone) as unknown as T
+	const proto = Object.getPrototypeOf(val)
+	if (proto !== Object.prototype && proto !== null) return val
 	const copy: Record<string, unknown> = {}
 	for (const key of Object.keys(val as Record<string, unknown>)) {
 		copy[key] = deepClone((val as Record<string, unknown>)[key])

@@ -1,11 +1,11 @@
 # [TASK-175] Fix minor evaluation issues (warnings, date format/overflow, KDataIterator init, deepClone, duplicate emit, any count)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `post-opensource`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:53:58.802Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-11-28
 
 ---
 
@@ -29,9 +29,9 @@ Removed unactionable item #9 (historical git commit title remarks) from original
 
 ## 4. Acceptance Criteria
 
-- [ ] Gate deprecation warnings behind dev-only checks so they do not print in production.
-- [ ] Preserve the first date on focus loss during range selection.
-- [ ] Respect format in text models and reject invalid calendar dates like 02-31-2026 instead of overflowing to March 3.
-- [ ] Respect initial page and itemsPerPage in KDataIterator and emit update:selectedRows only once per change.
-- [ ] Preserve File and Map (and similar built-ins) in form deepClone.
-- [ ] Reduce net : any additions.
+- [x] Gate deprecation warnings behind dev-only checks so they do not print in production.
+- [x] Preserve the first date on focus loss during range selection.
+- [x] Respect format in text models and reject invalid calendar dates like 02-31-2026 instead of overflowing to March 3.
+- [x] Respect initial page and itemsPerPage in KDataIterator and emit update:selectedRows only once per change.
+- [x] Preserve File and Map (and similar built-ins) in form deepClone.
+- [x] Reduce net : any additions.

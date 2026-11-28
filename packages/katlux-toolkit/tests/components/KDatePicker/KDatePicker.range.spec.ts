@@ -69,4 +69,20 @@ describe('BUG-108: KDatePicker Range Mode Half-Finished Range Reconciliation', (
 		expect(logic._date.value).toEqual([committedStart, committedEnd])
 		expect(logic.maskedModel.value).toBe('01.03.2026 - 05.03.2026')
 	})
+
+	it('respects format in text models and rejects invalid overflow dates like 02-31-2026', () => {
+		const formatted = useKDatePickerLogic({
+			format: 'DD.MM.YYYY',
+			modelValue: '25.03.2026',
+		} as any)
+		expect(formatted.maskedModel.value).toBe('25.03.2026')
+		expect(formatted._date.value).toBe('25.03.2026')
+
+		const overflow = useKDatePickerLogic({
+			format: 'MM-DD-YYYY',
+			modelValue: '02-31-2026',
+		} as any)
+		expect(overflow.maskedModel.value).toBe('')
+		expect(overflow._date.value).toBe('')
+	})
 })

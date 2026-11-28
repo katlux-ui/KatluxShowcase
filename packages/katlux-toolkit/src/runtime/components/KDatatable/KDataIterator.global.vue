@@ -106,13 +106,11 @@ const templateProps = computed(() => ({
 	showLayoutToggle: props.showLayoutToggle
 }))
 
-const updateSelectedRows = (val: any[]) => {
+const updateSelectedRows = (val: unknown[]) => {
 	selectedRows.value = val
-	emit('update:selectedRows', val)
 }
 const updateSelectAll = (val: boolean) => {
 	selectAll.value = val
-	emit('update:selectAll', val)
 }
 const updateCurrentPage = (val: number) => {
 	setCurrentPage(val)

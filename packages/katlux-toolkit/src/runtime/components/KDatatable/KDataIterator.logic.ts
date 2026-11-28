@@ -57,19 +57,19 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 	})
 
 	// Two-way sync: watch external props and sync to provider
-	watch([() => props.currentPage, () => props.page], ([cp, p]) => {
-		const targetPage = cp ?? p
-		if (targetPage !== undefined && targetPage !== dpCurrentPage.value) {
-			setCurrentPage(targetPage)
-		}
-	})
-
 	watch([() => props.pageSize, () => props.itemsPerPage], ([ps, ipp]) => {
 		const targetSize = ps ?? ipp
 		if (targetSize !== undefined && targetSize !== dpPageSize.value) {
 			setPageSize(targetSize)
 		}
-	})
+	}, { immediate: true })
+
+	watch([() => props.currentPage, () => props.page], ([cp, p]) => {
+		const targetPage = cp ?? p
+		if (targetPage !== undefined && targetPage !== dpCurrentPage.value) {
+			setCurrentPage(targetPage)
+		}
+	}, { immediate: true })
 
 	watch(() => props.search, (newVal) => {
 		if (newVal !== undefined) {
@@ -118,7 +118,6 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 		if (newVal === lastSyncedSelectAll) return
 		lastSyncedSelectAll = newVal
 		selectedRows.value = []
-		emit?.('update:selectedRows', selectedRows.value)
 		emit?.('update:selectAll', newVal)
 	})
 
