@@ -1,11 +1,11 @@
 # [TASK-171] Implement indeterminate state, symmetric cascading, and unloaded server children in tree selection
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `post-opensource`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:53:51.244Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-11-28
 
 ---
 
@@ -25,6 +25,6 @@ Affected files: `useVirtualDataset.ts:507-548`, `virtualDataset/treeSelectionHel
 
 ## 3. Acceptance Criteria
 
-- [ ] Implement indeterminate / partially selected state for parent nodes when only a subset of children are selected.
-- [ ] Make selection cascading symmetric between parent and children.
-- [ ] Properly handle unloaded server-side children in tree selection state and cascading.
+- [x] Implement indeterminate / partially selected state for parent nodes when only a subset of children are selected.
+- [x] Make selection cascading symmetric between parent and children.
+- [x] Properly handle unloaded server-side children in tree selection state and cascading.

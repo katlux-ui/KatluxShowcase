@@ -50,7 +50,7 @@
 					:style="getRowStyle(row, index)"
 				)
 					td.check-cell(v-if="props.bulkActions && props.bulkActions.length > 0")
-						KCheckbox(:model-value="isRowSelected(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
+						KCheckbox(:model-value="isRowSelected(row)" :indeterminate="isRowIndeterminate(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
 					td(v-for="visibleField in visibleFields || dpFields" :key="visibleField" :data-field="visibleField" :style="getColumnStyle(visibleField)")
 						span.cell-skeleton(v-if="row?.__encrypted || isCellEncrypted(row?.[visibleField])" aria-hidden="true")
 						component(v-else-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
@@ -185,6 +185,7 @@ const {
 	rowIdKey,
 	getRowKey,
 	isRowSelected,
+	isRowIndeterminate,
 	isAllSelected,
 	isIndeterminate,
 	pageSelectedCount,

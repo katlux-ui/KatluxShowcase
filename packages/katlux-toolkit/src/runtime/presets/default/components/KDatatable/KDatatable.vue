@@ -50,7 +50,7 @@
 						:style="getRowStyle(row, index)"
 					)
 						td.check(v-if="props.bulkActions && props.bulkActions.length > 0")
-							KCheckbox(:model-value="isRowSelected(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
+							KCheckbox(:model-value="isRowSelected(row)" :indeterminate="isRowIndeterminate(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
 						td(
 							v-for="visibleField in visibleFields || dpFields"
 							:key="visibleField"
@@ -188,6 +188,7 @@ const {
 	rowIdKey,
 	getRowKey,
 	isRowSelected,
+	isRowIndeterminate,
 	isAllSelected,
 	isIndeterminate,
 	pageSelectedCount,

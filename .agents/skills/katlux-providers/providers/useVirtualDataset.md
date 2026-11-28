@@ -54,8 +54,10 @@ import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 | `selectedRows` | `Ref<T[]>` | Selected row objects |
 | `selectAll` | `Ref<boolean>` | Select-all header boolean |
 | `unselectedRows` | `Ref<T[]>` | Deselected rows when `selectAll: true` in dataset mode |
-| `isRowSelected` | `(row: T) => boolean` | Helper function to check if a row is selected |
-| `toggleSelection` | `(row: T) => void` | Toggles selection state of a specific row |
+| `isRowSelected` | `(row: T) => boolean` | Helper function to check if a row is selected (supports tree parent/child cascading) |
+| `isRowIndeterminate` | `(row: T) => boolean` | Returns `true` for tree parent nodes when only a subset of children are selected or unloaded server children remain |
+| `isIndeterminate` | `ComputedRef<boolean>` | Header select-all indeterminate state |
+| `toggleRow` | `(row: T) => void` | Toggles selection state of a specific row with symmetric parent/child tree cascading and unloaded server child propagation |
 | `toggleSelectAll` | `() => void` | Toggles header select-all state |
 | `clearSelection` | `() => void` | Clears all selections |
 | `activeRowIndex` | `Ref<number>` | Focused row index for keyboard accessibility |
@@ -93,7 +95,7 @@ Preset components should use `useVirtualDataset` to handle all viewport windowin
         :class="{ 'is-selected': virtual.isRowSelected(row), 'is-active': virtual.activeRowIndex.value === (virtual.startIndex.value + idx) }"
       )
         td(v-if="multiSelect")
-          KCheckbox(:modelValue="virtual.isRowSelected(row)" @update:modelValue="virtual.toggleSelection(row)")
+          KCheckbox(:modelValue="virtual.isRowSelected(row)" :indeterminate="virtual.isRowIndeterminate(row)" @update:modelValue="virtual.toggleRow(row)")
         td(v-for="col in columns" :key="col.field")
           slot(:name="`cell-${col.field}`" :row="row" :value="row[col.field]")
             | {{ row[col.field] }}

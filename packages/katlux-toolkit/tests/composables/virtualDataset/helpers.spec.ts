@@ -7,6 +7,9 @@ import {
 	buildSelectionIdSet,
 	detectEncryptedCellValue,
 	computePageScopedSelectAllRows,
+	buildTreeSelectionGraph,
+	hasDirectUnloadedChildren,
+	createTreeSelectionEvaluator,
 } from '#toolkit/composables/virtualDataset/treeSelectionHelpers'
 import {
 	resolveDomTheadOffset,
@@ -84,6 +87,55 @@ describe('virtualDataset helpers branch coverage', () => {
 
 			const removed = computePageScopedSelectAllRows(items, [{ id: 1 }, { id: 3 }], new Set([1, 3]), dp, 'id', true)
 			expect(removed.map(r => r.id)).toEqual([3])
+		})
+
+		it('falls back from empty allData array on server tree providers and detects unloaded children', () => {
+			const serverRows = [
+				{ id: 1, parentId: null, __treeNode: { id: 1, parentId: null, depth: 0, hasChildren: true, isExpanded: false } },
+				{ id: 2, parentId: null, __treeNode: { id: 2, parentId: null, depth: 0, hasChildren: true, isExpanded: true } },
+				{ id: 3, parentId: 2, __treeNode: { id: 3, parentId: 2, depth: 1, hasChildren: false, isExpanded: false } },
+				{ id: 4, parentId: null, __treeNode: { id: 4, parentId: null, depth: 0, hasChildren: false, isExpanded: false } },
+			]
+			const serverDp = { parentKey: 'parentId', allData: [], rowCount: 10, toggleNode: () => {} }
+			const graph = buildTreeSelectionGraph(serverDp, serverRows, 'id')
+
+			expect(graph.hasAllData).toBe(false)
+			expect(getTreeBranchRows(serverRows[1], serverDp, serverRows, 'id', graph).map(r => r.id)).toEqual([2, 3])
+			// Node 1 is collapsed with hasChildren=true and 0 loaded children -> unloaded
+			expect(hasDirectUnloadedChildren(serverRows[0], graph, serverDp)).toBe(true)
+			// Node 2's DFS subtree ended cleanly at Node 4 (depth 0 <= 0) -> no unloaded children
+			expect(hasDirectUnloadedChildren(serverRows[1], graph, serverDp)).toBe(false)
+			// Node 4 is a leaf -> no unloaded children
+			expect(hasDirectUnloadedChildren(serverRows[3], graph, serverDp)).toBe(false)
+
+			// childIds and childCount metadata checks
+			const partialRows = [
+				{ id: 10, parentId: null, __treeNode: { id: 10, parentId: null, depth: 0, hasChildren: true, childIds: [11, 12], isExpanded: true } },
+				{ id: 11, parentId: 10, __treeNode: { id: 11, parentId: 10, depth: 1, hasChildren: false, isExpanded: false } },
+				{ id: 20, parentId: null, childCount: 2, hasChildren: true },
+				{ id: 21, parentId: 20 },
+			]
+			const partialGraph = buildTreeSelectionGraph({ parentKey: 'parentId', allData: [] }, partialRows, 'id')
+			expect(hasDirectUnloadedChildren(partialRows[0], partialGraph, serverDp)).toBe(true)
+			expect(hasDirectUnloadedChildren(partialRows[2], partialGraph, serverDp)).toBe(true)
+
+			// Cycle safety in createTreeSelectionEvaluator
+			const cyclicRows = [
+				{ id: 100, parentId: 101 },
+				{ id: 101, parentId: 100 },
+				{ id: 102, parentId: 101 },
+			]
+			const cyclicDp = { parentKey: 'parentId', allData: ref(cyclicRows) }
+			const cyclicGraph = buildTreeSelectionGraph(cyclicDp, cyclicRows, 'id')
+			const evalFn = createTreeSelectionEvaluator({
+				graph: cyclicGraph,
+				dp: cyclicDp,
+				selectAllActive: false,
+				selectedRowIds: new Set([100]),
+				unselectedRowIds: new Set(),
+			})
+			expect(evalFn(cyclicRows[0])).toEqual({ selected: true, indeterminate: false })
+			expect(evalFn(cyclicRows[1])).toEqual({ selected: false, indeterminate: true })
 		})
 	})
 

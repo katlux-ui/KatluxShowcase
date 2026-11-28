@@ -91,6 +91,7 @@ export interface IUseVirtualDatasetReturn<T = any> {
 	selectedRowIds: ComputedRef<Set<any>>
 	unselectedRowIds: ComputedRef<Set<any>>
 	isRowSelected: (row: any) => boolean
+	isRowIndeterminate: (row: any) => boolean
 	pageSelectedCount: ComputedRef<number>
 	isAllSelected: ComputedRef<boolean>
 	isIndeterminate: ComputedRef<boolean>
@@ -135,5 +136,52 @@ export interface IUseVirtualDatasetReturn<T = any> {
 	loadPageData: () => Promise<void> | void
 	getState: () => IDataProviderState<T>
 	setState: (partial: Partial<IDataProviderState<T>>) => void
+}
+
+export interface ITreeSelectionGraph {
+	isTree: boolean
+	hasAllData: boolean
+	parentKey: string
+	idKey: string
+	orderedRows: any[]
+	rowIndexById: Map<any, number>
+	nodeById: Map<any, any>
+	parentById: Map<any, any | null>
+	childrenByParent: Map<any, any[]>
+}
+
+export interface ITreeRowSelectionState {
+	selected: boolean
+	indeterminate: boolean
+}
+
+export interface ICreateTreeSelectionEvaluatorParams {
+	graph: ITreeSelectionGraph
+	dp: any
+	selectAllActive: boolean
+	selectedRowIds: Set<any>
+	unselectedRowIds: Set<any>
+	verifiedCompleteParents?: Set<any>
+}
+
+export interface IComputeNextTreeToggleParams {
+	row: any
+	graph: ITreeSelectionGraph
+	dp: any
+	idKey: string
+	selectAllActive: boolean
+	currentSelectedRows: any[]
+	currentUnselectedRows: any[]
+	selectedRowIds: Set<any>
+	unselectedRowIds: Set<any>
+	isCurrentlySelected: boolean
+	pendingSelectedParents: Set<any>
+	pendingUnselectedParents: Set<any>
+	verifiedCompleteParents?: Set<any>
+}
+
+export interface IComputeNextTreeToggleResult {
+	selectedRows?: any[]
+	unselectedRows?: any[]
 }
 

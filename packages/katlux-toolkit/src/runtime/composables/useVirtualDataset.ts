@@ -15,11 +15,17 @@ import { useDataProvider, type IUseDataProviderReturn } from './useDataProvider'
 import type { IUseVirtualDatasetOptions, IUseVirtualDatasetReturn } from './virtualDataset/types'
 import {
 	buildSelectionIdSet,
+	buildTreeSelectionGraph,
+	computeNextTreeToggleState,
 	computePageScopedSelectAllRows,
+	createTreeSelectionEvaluator,
 	detectEncryptedCellValue,
 	extractVirtualRowId,
 	getTreeAncestorIds,
-	getTreeBranchRows
+	getTreeBranchRows,
+	hasDirectUnloadedChildren,
+	isTreeDataProvider,
+	resolveSelectionRowId
 } from './virtualDataset/treeSelectionHelpers'
 import {
 	classifyVirtualStateChange,
@@ -421,6 +427,31 @@ export function useVirtualDataset<T = any>(
 		if (typeof window !== 'undefined') ensureVisiblePagesLoaded()
 	}, { immediate: true })
 
+	const knownTreeNodesById = new Map<any, any>()
+	const seenTreeNodeIds = new Set<any>()
+	const pendingSelectedParents = new Set<any>()
+	const pendingUnselectedParents = new Set<any>()
+	const verifiedCompleteParents = new Set<any>()
+	const getExpandedSignature = (dp: any): string => {
+		const raw = dp?.expandedNodes
+		const exp = raw ? ('value' in raw ? raw.value : raw) : null
+		if (!exp) return ''
+		const arr = Array.isArray(exp) ? exp : (exp instanceof Set ? Array.from(exp) : [])
+		return JSON.stringify(arr.slice().sort())
+	}
+	let lastExpandedSig = getExpandedSignature(dpBridge.rawProvider)
+	let isPropagatingTreeSelection = false
+
+	const resetTreeNodeCache = (clearPending: boolean = false) => {
+		knownTreeNodesById.clear()
+		seenTreeNodeIds.clear()
+		verifiedCompleteParents.clear()
+		if (clearPending) {
+			pendingSelectedParents.clear()
+			pendingUnselectedParents.clear()
+		}
+	}
+
 	const invalidateCache = () => {
 		cacheGeneration++
 		dataVersion++
@@ -430,6 +461,12 @@ export function useVirtualDataset<T = any>(
 		windowError.value = null
 		activeFetchController?.abort()
 		const dp = dpBridge.rawProvider as any
+		const nextExpandedSig = getExpandedSignature(dp)
+		if (nextExpandedSig === lastExpandedSig) {
+			resetTreeNodeCache(false)
+		} else {
+			lastExpandedSig = nextExpandedSig
+		}
 		const curPage = dpBridge.currentPage.value || dp?.currentPage || 1
 		const ps = effectivePageSize.value
 		writeRowsToCache(pageRows.value, curPage > 1 && ps > 0 ? (curPage - 1) * ps : 0, true)
@@ -462,8 +499,15 @@ export function useVirtualDataset<T = any>(
 		snapshot = buildSnapshot(dp)
 	})
 
-	watch([dpBridge.filter, dpBridge.sortList, dpBridge.filterSortVersion], () => invalidateCache())
-	watch(() => dpBridge.rawProvider, () => invalidateCache())
+	watch([dpBridge.filter, dpBridge.sortList, dpBridge.filterSortVersion], () => {
+		resetTreeNodeCache(true)
+		invalidateCache()
+	})
+	watch(() => dpBridge.rawProvider, (newDp) => {
+		lastExpandedSig = getExpandedSignature(newDp)
+		resetTreeNodeCache(true)
+		invalidateCache()
+	})
 
 	const displayRows = computed<T[]>(() => {
 		if (!toValue(options.virtualScroll)) return pageRows.value
@@ -545,38 +589,173 @@ export function useVirtualDataset<T = any>(
 	const selectedRowIds = computed<Set<any>>(() => buildSelectionIdSet(selectedRows.value, rowIdKey.value))
 	const unselectedRowIds = computed<Set<any>>(() => buildSelectionIdSet(unselectedRows.value, rowIdKey.value))
 
-	const isRowSelected = (row: any): boolean => {
+	const isDatasetSelectAllActive = computed<boolean>(() => {
+		if (effectiveSelectAllScope.value !== 'dataset' || !selectAll.value) return false
+		return selectAllFilter.value === null || selectAllFilter.value === JSON.stringify(activeFilter.value)
+	})
+
+	const syncTreeNodesAndPendingSelection = () => {
+		if (isPropagatingTreeSelection) return
+		const dp = dpBridge.rawProvider as any
+		if (!isTreeDataProvider(dp)) return
+
 		const idKey = rowIdKey.value
-		const rowId = (row as any)?.[idKey] ?? (row as any)?.id ?? (row as any)?._id ?? row
-		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
-			if (selectAllFilter.value !== null && selectAllFilter.value !== JSON.stringify(activeFilter.value)) {
-				if (unselectedRowIds.value.has(rowId) || unselectedRowIds.value.has(row)) return false
-				return selectedRowIds.value.has(rowId) || selectedRowIds.value.has(row)
-			}
-			return !unselectedRowIds.value.has(rowId) && !unselectedRowIds.value.has(row)
+		const loadedRows: any[] = []
+		for (const r of datasetItems.value || []) {
+			if (r && typeof r === 'object' && !(r as any).__skeleton && !(r as any).__error) loadedRows.push(r)
 		}
-		return selectedRowIds.value.has(rowId) || selectedRowIds.value.has(row)
+		for (const r of deliveredRowsCache.value.values()) {
+			if (r && typeof r === 'object' && !(r as any).__skeleton && !(r as any).__error) loadedRows.push(r)
+		}
+
+		const newlyArrivedRows: any[] = []
+		for (const r of loadedRows) {
+			const id = extractVirtualRowId(r, idKey)
+			if (id === null || id === undefined) continue
+			knownTreeNodesById.set(id, r)
+			if (!seenTreeNodeIds.has(id)) {
+				seenTreeNodeIds.add(id)
+				newlyArrivedRows.push(r)
+			}
+		}
+
+		const graph = buildTreeSelectionGraph(dp, datasetItems.value || [], idKey, [
+			...deliveredRowsCache.value.values(),
+			...knownTreeNodesById.values()
+		])
+
+		for (const r of loadedRows) {
+			const id = extractVirtualRowId(r, idKey)
+			if (id === null || id === undefined) continue
+			const meta = r?.__treeNode
+			const declaresChildren = Boolean(meta?.hasChildren ?? r?.hasChildren)
+			if (!declaresChildren) continue
+			if (meta?.isExpanded !== false && !hasDirectUnloadedChildren(r, graph, dp)) {
+				verifiedCompleteParents.add(id)
+			} else if (meta?.isExpanded !== false && hasDirectUnloadedChildren(r, graph, dp)) {
+				verifiedCompleteParents.delete(id)
+			}
+		}
+
+		if (newlyArrivedRows.length === 0) return
+
+		if (isDatasetSelectAllActive.value && pendingUnselectedParents.size > 0) {
+			const currentUnselectedIds = buildSelectionIdSet(unselectedRows.value, idKey)
+			const toExclude: any[] = []
+			for (const r of newlyArrivedRows) {
+				const rId = resolveSelectionRowId(r, idKey)
+				if (currentUnselectedIds.has(rId) || currentUnselectedIds.has(r)) continue
+				const ancs = getTreeAncestorIds(r, dp, graph.orderedRows, idKey, graph)
+				const matched = ancs.some(ancId => pendingUnselectedParents.has(ancId) && currentUnselectedIds.has(ancId))
+				if (matched) {
+					currentUnselectedIds.add(rId)
+					toExclude.push(r)
+					if (hasDirectUnloadedChildren(r, graph, dp, verifiedCompleteParents) || dp?.isBatchLoading) {
+						pendingUnselectedParents.add(rId)
+					}
+				}
+			}
+			if (toExclude.length > 0) {
+				isPropagatingTreeSelection = true
+				try {
+					unselectedRows.value = [...(unselectedRows.value || []), ...toExclude]
+				} finally {
+					isPropagatingTreeSelection = false
+				}
+			}
+		} else if (!isDatasetSelectAllActive.value && pendingSelectedParents.size > 0) {
+			const currentSelectedIds = buildSelectionIdSet(selectedRows.value, idKey)
+			const toSelect: any[] = []
+			for (const r of newlyArrivedRows) {
+				const rId = resolveSelectionRowId(r, idKey)
+				if (currentSelectedIds.has(rId) || currentSelectedIds.has(r)) continue
+				const ancs = getTreeAncestorIds(r, dp, graph.orderedRows, idKey, graph)
+				const matched = ancs.some(ancId => pendingSelectedParents.has(ancId) && currentSelectedIds.has(ancId))
+				if (matched) {
+					currentSelectedIds.add(rId)
+					toSelect.push(r)
+					if (hasDirectUnloadedChildren(r, graph, dp, verifiedCompleteParents) || dp?.isBatchLoading) {
+						pendingSelectedParents.add(rId)
+					}
+				}
+			}
+			if (toSelect.length > 0) {
+				isPropagatingTreeSelection = true
+				try {
+					selectedRows.value = [...(selectedRows.value || []), ...toSelect]
+				} finally {
+					isPropagatingTreeSelection = false
+				}
+			}
+		}
+	}
+
+	watch(
+		[datasetItems, deliveredRowsCache, () => dpBridge.stateVersion.value],
+		() => syncTreeNodesAndPendingSelection(),
+		{ immediate: true, flush: 'sync' }
+	)
+
+	const treeSelectionGraph = computed(() => {
+		const _ver = dpBridge.stateVersion.value
+		const dp = dpBridge.rawProvider as any
+		const baseRows = datasetItems.value || []
+		const extra = [
+			...deliveredRowsCache.value.values(),
+			...knownTreeNodesById.values(),
+			...(selectedRows.value || []),
+			...(unselectedRows.value || [])
+		]
+		return buildTreeSelectionGraph(dp, baseRows, rowIdKey.value, extra)
+	})
+
+	const treeSelectionEvaluator = computed(() =>
+		createTreeSelectionEvaluator({
+			graph: treeSelectionGraph.value,
+			dp: dpBridge.rawProvider,
+			selectAllActive: isDatasetSelectAllActive.value,
+			selectedRowIds: selectedRowIds.value,
+			unselectedRowIds: unselectedRowIds.value,
+			verifiedCompleteParents
+		})
+	)
+
+	const isRowSelected = (row: any): boolean => {
+		if (!isDatasetSelectAllActive.value && effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
+			const idKey = rowIdKey.value
+			const rowId = (row as any)?.[idKey] ?? (row as any)?.id ?? (row as any)?._id ?? row
+			if (unselectedRowIds.value.has(rowId) || unselectedRowIds.value.has(row)) return false
+		}
+		return treeSelectionEvaluator.value(row).selected
+	}
+
+	const isRowIndeterminate = (row: any): boolean => {
+		return treeSelectionEvaluator.value(row).indeterminate
 	}
 
 	const pageSelectedCount = computed<number>(() => {
 		if (!datasetItems.value || datasetItems.value.length === 0) return 0
 		let count = 0
-		const ids = selectedRowIds.value
-		const idKey = rowIdKey.value
+		const evaluate = treeSelectionEvaluator.value
 		for (const r of datasetItems.value) {
-			const id = (r as any)?.[idKey] ?? (r as any)?.id ?? (r as any)?._id ?? r
-			if (ids.has(id) || ids.has(r)) count++
+			if (evaluate(r).selected) count++
 		}
 		return count
+	})
+
+	const anyPageRowIndeterminate = computed<boolean>(() => {
+		if (!datasetItems.value || datasetItems.value.length === 0) return false
+		const evaluate = treeSelectionEvaluator.value
+		for (const r of datasetItems.value) {
+			if (evaluate(r).indeterminate) return true
+		}
+		return false
 	})
 
 	const isAllSelected = computed<boolean>(() => {
 		const total = datasetItems.value.length
 		if (total === 0) return false
-		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value === true) {
-			if (selectAllFilter.value !== null && selectAllFilter.value !== JSON.stringify(activeFilter.value)) {
-				return pageSelectedCount.value === total
-			}
+		if (isDatasetSelectAllActive.value) {
 			return unselectedRows.value.length === 0
 		}
 		return pageSelectedCount.value === total
@@ -585,13 +764,10 @@ export function useVirtualDataset<T = any>(
 	const isIndeterminate = computed<boolean>(() => {
 		const total = datasetItems.value.length
 		if (total === 0 || isAllSelected.value) return false
-		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value === true) {
-			if (selectAllFilter.value !== null && selectAllFilter.value !== JSON.stringify(activeFilter.value)) {
-				return pageSelectedCount.value > 0
-			}
+		if (isDatasetSelectAllActive.value) {
 			return unselectedRows.value.length > 0
 		}
-		return pageSelectedCount.value > 0 && pageSelectedCount.value < total
+		return (pageSelectedCount.value > 0 && pageSelectedCount.value < total) || anyPageRowIndeterminate.value
 	})
 
 	const handleSelectAll = () => {
@@ -602,56 +778,62 @@ export function useVirtualDataset<T = any>(
 			selectAllFilter.value = nextAll ? JSON.stringify(activeFilter.value) : null
 			unselectedRows.value = []
 			selectedRows.value = []
+			pendingSelectedParents.clear()
+			pendingUnselectedParents.clear()
 			return
 		}
+		const wasAllSelected = isAllSelected.value
+		const dp = dpBridge.rawProvider as any
+		const graph = treeSelectionGraph.value
+		const idKey = rowIdKey.value
 		selectedRows.value = computePageScopedSelectAllRows(
 			datasetItems.value, selectedRows.value || [], selectedRowIds.value,
-			dpBridge.rawProvider, rowIdKey.value, isAllSelected.value
+			dp, idKey, wasAllSelected, graph, verifiedCompleteParents
 		)
+		if (wasAllSelected) {
+			for (const r of datasetItems.value) {
+				for (const b of getTreeBranchRows(r, dp, datasetItems.value, idKey, graph)) {
+					pendingSelectedParents.delete(resolveSelectionRowId(b, idKey))
+				}
+				for (const ancId of getTreeAncestorIds(r, dp, datasetItems.value, idKey, graph)) {
+					pendingSelectedParents.delete(ancId)
+				}
+			}
+		} else {
+			for (const r of datasetItems.value) {
+				for (const b of getTreeBranchRows(r, dp, datasetItems.value, idKey, graph)) {
+					const bId = resolveSelectionRowId(b, idKey)
+					if (hasDirectUnloadedChildren(b, graph, dp, verifiedCompleteParents) || dp?.isBatchLoading) {
+						pendingSelectedParents.add(bId)
+					}
+				}
+			}
+		}
 		unselectedRows.value = []
 		selectAll.value = false
 	}
 
 	const toggleRow = (row: any) => {
-		const idKey = rowIdKey.value
-		const rowId = (row as any)?.[idKey] ?? (row as any)?.id ?? (row as any)?._id ?? row
-		const branchRows = getTreeBranchRows(row, dpBridge.rawProvider, datasetItems.value, idKey)
-		const branchIdSet = new Set<any>([row, rowId, ...branchRows.map((b: any) => b?.[idKey] ?? b?.id ?? b?._id ?? b)])
-
-		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
-			if (unselectedRowIds.value.has(rowId) || unselectedRowIds.value.has(row)) {
-				unselectedRows.value = (unselectedRows.value || []).filter((r: any) => {
-					const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
-					return !branchIdSet.has(rId) && !branchIdSet.has(r)
-				})
-			} else {
-				const existing = unselectedRowIds.value
-				const toAdd = branchRows.filter((b: any) => {
-					const bId = b?.[idKey] ?? b?.id ?? b?._id ?? b
-					return !existing.has(bId) && !existing.has(b)
-				})
-				unselectedRows.value = [...(unselectedRows.value || []), ...toAdd]
-			}
-			return
+		const next = computeNextTreeToggleState({
+			row,
+			graph: treeSelectionGraph.value,
+			dp: dpBridge.rawProvider,
+			idKey: rowIdKey.value,
+			selectAllActive: isDatasetSelectAllActive.value,
+			currentSelectedRows: selectedRows.value || [],
+			currentUnselectedRows: unselectedRows.value || [],
+			selectedRowIds: selectedRowIds.value,
+			unselectedRowIds: unselectedRowIds.value,
+			isCurrentlySelected: isRowSelected(row),
+			pendingSelectedParents,
+			pendingUnselectedParents,
+			verifiedCompleteParents
+		})
+		if (next.unselectedRows !== undefined) {
+			unselectedRows.value = next.unselectedRows
 		}
-
-		if (isRowSelected(row)) {
-			for (const ancId of getTreeAncestorIds(row, dpBridge.rawProvider, datasetItems.value, idKey)) branchIdSet.add(ancId)
-			selectedRows.value = (selectedRows.value || []).filter((r: any) => {
-				const rId = r?.[idKey] ?? r?.id ?? r?._id ?? r
-				return !branchIdSet.has(rId) && !branchIdSet.has(r)
-			})
-		} else {
-			const existing = new Set(selectedRowIds.value)
-			const toAdd: any[] = []
-			for (const b of branchRows) {
-				const bId = b?.[idKey] ?? b?.id ?? b?._id ?? b
-				if (!existing.has(bId) && !existing.has(b)) {
-					existing.add(bId)
-					toAdd.push(b)
-				}
-			}
-			selectedRows.value = [...(selectedRows.value || []), ...toAdd]
+		if (next.selectedRows !== undefined) {
+			selectedRows.value = next.selectedRows
 		}
 	}
 
@@ -755,7 +937,7 @@ export function useVirtualDataset<T = any>(
 		scrollTop, viewportHeight, containerRef, onScroll, scrollToIndex, containerCssVars,
 		deliveredRowsCache, invalidateCache, ensureVisiblePagesLoaded, isCellEncrypted,
 		rowIdKey, getRowKey, selectedRows, selectAll, unselectedRows, effectiveSelectAllScope,
-		selectedRowIds, unselectedRowIds, isRowSelected, pageSelectedCount, isAllSelected,
+		selectedRowIds, unselectedRowIds, isRowSelected, isRowIndeterminate, pageSelectedCount, isAllSelected,
 		isIndeterminate, handleSelectAll, toggleRow,
 		focusedIndex, handleKeyDown, ensureVisible,
 		get rawProvider() { return dpBridge.rawProvider },
