@@ -250,7 +250,7 @@ KTabs
 							td
 								| Enables an in-memory decrypted row cache on client-side data providers (#[code CFlatClientDataProvider], #[code CTreeClientDataProvider]).
 								br
-								| Allows instantaneous local filtering across any operator without blind index indexing. Plaintext is kept in memory while data in #[code allData] remains encrypted.
+								| Allows local filtering and sorting across any operator without blind indexing while #[code allData] remains encrypted. Plaintext rows ingested via #[code setData()] or SSR hydration are cached immediately; pre-encrypted datasets are decrypted and cached lazily on demand (for visible pages, expanded tree nodes, filters, and sorts).
 						tr
 							td searchIndex
 							td boolean
@@ -265,7 +265,7 @@ KTabs
 							td preEncrypted
 							td boolean
 							td false
-							td Informs the data provider that records arrive pre-encrypted as ciphertext envelopes; enables in-memory index decryption during ingestion.
+							td Informs the data provider that records arrive pre-encrypted as ciphertext envelopes; indexes #[code searchIndex] if configured and defers row decryption (including #[code decryptedCache] population during batch ingestion and SSR hydration) lazily on demand.
 						tr
 							td algorithm
 							td 'AES-GCM' | string

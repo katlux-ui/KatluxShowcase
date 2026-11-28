@@ -62,7 +62,7 @@ describe('CAPIFlatClientDataProvider & CAPITreeClientDataProvider SSR hydration 
 		expect(provider.getDecryptedRow(provider.allData[1]!)).toEqual({ id: 2, name: 'Bob' })
 	})
 
-	it('CAPIFlatClientDataProvider populates decrypted cache on SSR hydration for pre-encrypted off-page rows', async () => {
+	it('CAPIFlatClientDataProvider hydrates pre-encrypted SSR rows lazily and caches off-page rows on demand', async () => {
 		const encryption = {
 			enabled: true,
 			key: 'test-secret-key-for-ssr-hydration',
@@ -94,6 +94,13 @@ describe('CAPIFlatClientDataProvider & CAPITreeClientDataProvider SSR hydration 
 		expect(provider.initialLoad).toBe(false)
 		expect(provider.pageData).toHaveLength(1)
 		expect(provider.getDecryptedRow(1)).toEqual({ id: 1, name: 'Alice' })
+		// Off-page pre-encrypted rows must not be eagerly decrypted during SSR hydration
+		expect(provider.getDecryptedRow(2)).toBeUndefined()
+
+		// Navigating to page 2 decrypts and caches the off-page row on demand
+		provider.currentPage = 2
+		await provider.loadPageData()
+		expect(provider.pageData).toEqual([{ id: 2, name: 'Bob' }])
 		expect(provider.getDecryptedRow(2)).toEqual({ id: 2, name: 'Bob' })
 	})
 
@@ -125,7 +132,7 @@ describe('CAPIFlatClientDataProvider & CAPITreeClientDataProvider SSR hydration 
 		expect((provider as any)._decryptedNodeMap.get(2)).toMatchObject({ id: 2, parentId: 1, name: 'Child' })
 	})
 
-	it('CAPITreeClientDataProvider populates decrypted cache and _decryptedNodeMap for pre-encrypted SSR tree rows including unexpanded children', async () => {
+	it('CAPITreeClientDataProvider hydrates pre-encrypted SSR tree rows lazily and caches unexpanded children on expand', async () => {
 		const encryption = {
 			enabled: true,
 			key: 'test-secret-key-for-ssr-hydration',
@@ -155,8 +162,15 @@ describe('CAPIFlatClientDataProvider & CAPITreeClientDataProvider SSR hydration 
 
 		expect(provider.initialLoad).toBe(false)
 		expect(provider.getDecryptedRow(1)).toMatchObject({ id: 1, parentId: null, name: 'Root' })
-		expect(provider.getDecryptedRow(2)).toMatchObject({ id: 2, parentId: 1, name: 'Child' })
 		expect((provider as any)._decryptedNodeMap.get(1)).toMatchObject({ id: 1, parentId: null, name: 'Root' })
+		// Unexpanded pre-encrypted children must not be eagerly decrypted during SSR hydration
+		expect(provider.getDecryptedRow(2)).toBeUndefined()
+		expect((provider as any)._decryptedNodeMap.get(2)).toBeUndefined()
+
+		// Expanding the parent decrypts and caches the child node on demand
+		provider.expand(1)
+		await provider.loadPageData()
+		expect(provider.getDecryptedRow(2)).toMatchObject({ id: 2, parentId: 1, name: 'Child' })
 		expect((provider as any)._decryptedNodeMap.get(2)).toMatchObject({ id: 2, parentId: 1, name: 'Child' })
 	})
 })

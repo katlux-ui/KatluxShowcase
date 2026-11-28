@@ -78,15 +78,6 @@ export async function prepareIncomingEncryptedRows<TRow>(
 			await host.indexPreEncryptedRows(rows, { isStale: options?.isStale })
 			if (options?.isStale?.()) return { rows, preEncrypted: true, stale: true }
 		}
-		if (options?.populateCache && host.encryption?.decryptedCache) {
-			await host.populateDecryptedCache(rows, { isStale: options?.isStale })
-			if (options?.isStale?.()) return { rows, preEncrypted: true, stale: true }
-			if (options?.decryptedNodeMap) {
-				for (let i = 0; i < rows.length; i++) {
-					recordDecryptedNodeMap(options.decryptedNodeMap, host.idKey, rows[i], host.getDecryptedRow(rows[i]))
-				}
-			}
-		}
 		return { rows, preEncrypted: true, stale: Boolean(options?.isStale?.()) }
 	}
 
