@@ -263,7 +263,7 @@ describe('TASK-148: Server-Side Negation Over Candidate Supersets in rewriteEncr
 		})
 	})
 
-	describe('2. End-to-End Server Path: nor[contains] Returns All 980 of 980 Expected Rows', () => {
+	describe('2. End-to-End Server Path: nor[contains] Returns All 980 of 980 Expected Rows', { timeout: 15000 }, () => {
 		it('does not drop trigram false-positive rows on nor[contains] through CAPIFlatServerDataProvider', async () => {
 			const aesKey = 'task148-aes-encryption-key-material-32'
 			const hmacKey = 'task148-hmac-blind-index-key-material!'

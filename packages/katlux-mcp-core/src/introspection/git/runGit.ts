@@ -10,7 +10,7 @@ import type { IGitRunResult, IRunGitOptions, TGitUnavailableReason } from './typ
 
 export const EMPTY_TREE_SHA = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 
-export const DEFAULT_GIT_TIMEOUT_MS = 2000
+export const DEFAULT_GIT_TIMEOUT_MS = 10000
 export const DEFAULT_GIT_MAX_BUFFER = 4 * 1024 * 1024
 export const MAX_GIT_BLOB_BYTES = 512 * 1024
 
@@ -247,7 +247,7 @@ export function runGit(root: string, args: string[], opts: IRunGitOptions = {}):
 	}
 
 	const context = resolvePinnedGitContext(root)
-	if (!context.ok) {
+	if ('result' in context) {
 		return context.result
 	}
 

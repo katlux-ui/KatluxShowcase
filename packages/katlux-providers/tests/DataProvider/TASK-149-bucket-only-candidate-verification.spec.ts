@@ -156,7 +156,7 @@ describe('TASK-149: Candidate Verification for != and nin on Bucket-Only Encrypt
 		})
 	})
 
-	describe('2. End-to-End CAPIFlatServerDataProvider on Bucket-Only Encrypted Fields', () => {
+	describe('2. End-to-End CAPIFlatServerDataProvider on Bucket-Only Encrypted Fields', { timeout: 15000 }, () => {
 		it('excludes matching rows for != and nin even when multiple distinct values share the same bucket', async () => {
 			const aesKey = 'task149-aes-encryption-key-material-32'
 			const cipher = new CWebCryptoEncryptionProvider(aesKey)

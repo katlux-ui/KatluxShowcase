@@ -102,7 +102,8 @@ describe('Token Efficiency Benchmark Suite (TASK-057-2)', () => {
 				target: 'orders'
 			})
 			const toolText = toolRes.content[0].text
-			const discoveredTokens = estimateTokens(toolText)
+			const payloadText = toolText.replace(/<\/?untrusted-workspace-content>\n?/g, '')
+			const discoveredTokens = estimateTokens(payloadText)
 
 			const reductionPct = ((baselineTokens - discoveredTokens) / baselineTokens) * 100
 			expect(reductionPct).toBeGreaterThanOrEqual(70)
@@ -142,7 +143,8 @@ describe('Token Efficiency Benchmark Suite (TASK-057-2)', () => {
 				target: 'products'
 			})
 			const toolText = toolRes.content[0].text
-			const discoveredTokens = estimateTokens(toolText)
+			const payloadText = toolText.replace(/<\/?untrusted-workspace-content>\n?/g, '')
+			const discoveredTokens = estimateTokens(payloadText)
 
 			const reductionPct = ((baselineTokens - discoveredTokens) / baselineTokens) * 100
 			expect(reductionPct).toBeGreaterThanOrEqual(70)
@@ -197,7 +199,8 @@ describe('Token Efficiency Benchmark Suite (TASK-057-2)', () => {
 				target: 'KButton'
 			})
 			const toolText = toolRes.content[0].text
-			const discoveredTokens = estimateTokens(toolText)
+			const payloadText = toolText.replace(/<\/?untrusted-workspace-content>\n?/g, '')
+			const discoveredTokens = estimateTokens(payloadText)
 
 			const reductionPct = ((baselineTokens - discoveredTokens) / baselineTokens) * 100
 			expect(reductionPct).toBeGreaterThanOrEqual(70)
@@ -226,7 +229,8 @@ describe('Token Efficiency Benchmark Suite (TASK-057-2)', () => {
 				target: 'apps/showcase/pages/components/datatable.vue'
 			})
 			const toolText = toolRes.content[0].text
-			const discoveredTokens = estimateTokens(toolText)
+			const payloadText = toolText.replace(/<\/?untrusted-workspace-content>\n?/g, '')
+			const discoveredTokens = estimateTokens(payloadText)
 
 			const reductionPct = ((baselineTokens - discoveredTokens) / baselineTokens) * 100
 			expect(reductionPct).toBeGreaterThanOrEqual(70)

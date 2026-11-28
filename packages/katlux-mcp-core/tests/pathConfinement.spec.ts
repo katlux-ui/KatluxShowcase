@@ -459,7 +459,14 @@ describe('pathConfinement utility', () => {
 			const project = mkdtempSync(join(tmpdir(), 'katlux-project-'))
 			try {
 				writeFileSync(join(outer, 'secret.txt'), 'SUPER SECRET')
-				symlinkSync(join(outer, 'secret.txt'), join(project, 'symlink-escape.txt'))
+				try {
+					symlinkSync(join(outer, 'secret.txt'), join(project, 'symlink-escape.txt'))
+				} catch (err: unknown) {
+					if (process.platform === 'win32' && (err as NodeJS.ErrnoException)?.code === 'EPERM') {
+						return
+					}
+					throw err
+				}
 
 				expect(() => safeReadFile(project, 'symlink-escape.txt')).toThrowError(
 					/Security Error: Path "symlink-escape.txt" resolves outside root/
@@ -503,8 +510,15 @@ describe('pathConfinement utility', () => {
 			try {
 				writeFileSync(join(temp, '.env'), 'DATABASE_URL=postgres://user:pass@host/db')
 				writeFileSync(join(temp, 'allowed.txt'), 'safe content')
-				symlinkSync(join(temp, '.env'), join(temp, 'link-to-env'))
-				symlinkSync(join(temp, 'allowed.txt'), join(temp, 'link-to-allowed.txt'))
+				try {
+					symlinkSync(join(temp, '.env'), join(temp, 'link-to-env'))
+					symlinkSync(join(temp, 'allowed.txt'), join(temp, 'link-to-allowed.txt'))
+				} catch (err: unknown) {
+					if (process.platform === 'win32' && (err as NodeJS.ErrnoException)?.code === 'EPERM') {
+						return
+					}
+					throw err
+				}
 
 				const openCallsBefore = openSpy.mock.calls.length
 				const readCallsBefore = readSpy.mock.calls.length

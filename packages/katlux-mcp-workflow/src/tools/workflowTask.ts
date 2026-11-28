@@ -96,9 +96,9 @@ function validateCanonicalStatusExact(raw?: string): raw is (typeof CANONICAL_TA
 
 function hasPackageScript(root: string, scriptName: string): boolean {
 	try {
-		const pkgPath = resolve(root, 'package.json')
-		if (!existsSync(pkgPath)) return false
-		const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8')) as { scripts?: Record<string, string> }
+		const fs = createWorkspaceFS(root)
+		if (!fs.exists('package.json')) return false
+		const pkg = JSON.parse(fs.readFile('package.json')) as { scripts?: Record<string, string> }
 		return Boolean(pkg.scripts && typeof pkg.scripts[scriptName] === 'string')
 	} catch {
 		return false
@@ -257,7 +257,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			type: args.type?.trim(),
 			created: TODAY_ISO(),
 			createdAt: new Date().toISOString(),
-			closedAt: status === '[x] CLOSED' ? new Date().toISOString() : undefined,
+			closedAt: undefined,
 			tokensSpent: args.tokensSpent,
 			status,
 			statusIsCanonical: true,

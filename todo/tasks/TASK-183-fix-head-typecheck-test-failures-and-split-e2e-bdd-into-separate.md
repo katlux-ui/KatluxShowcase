@@ -1,6 +1,6 @@
 # [TASK-183] Fix HEAD typecheck/test failures and split e2e/BDD into separate CI job
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Assignee**: Unassigned
@@ -35,8 +35,8 @@ Merged full 118-error scope and env-specific test resilience from duplicate TASK
 
 ## 4. Acceptance Criteria
 
-- [ ] Root typecheck passes with 0 errors across all test files
-- [ ] ADataProvider.branches.spec.ts dp.setSort is not a function failure is resolved
-- [ ] e2e and BDD steps are split into a separate CI job in .github/workflows/ci.yml so coverage failures do not silently skip them
-- [ ] Resolve all 118 branch-test typecheck errors across root (59), providers test config (51), and toolkit test config (8) (merged from TASK-209)
-- [ ] Harden or guard environment-specific test failures (Windows symlink permissions, git timeouts under load, CRLF line endings)
+- [x] Root typecheck passes with 0 errors across all test files
+- [x] ADataProvider.branches.spec.ts dp.setSort is not a function failure is resolved
+- [x] e2e and BDD steps are split into a separate CI job in .github/workflows/ci.yml so coverage failures do not silently skip them
+- [x] Resolve all 118 branch-test typecheck errors across root (59), providers test config (51), and toolkit test config (8) (merged from TASK-209)
+- [x] Harden or guard environment-specific test failures (Windows symlink permissions, git timeouts under load, CRLF line endings)
