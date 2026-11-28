@@ -1,7 +1,13 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { z } from 'zod'
-import { assertSafeWorkspace, isDescendantOf, type IMcpHostContext, type IMcpToolResult } from '@katlux/mcp-core'
+import {
+	assertSafeWorkspace,
+	isDescendantOf,
+	wrapUntrustedWorkspaceContent,
+	type IMcpHostContext,
+	type IMcpToolResult
+} from '@katlux/mcp-core'
 import {
 	getTodoPaths,
 	loadActiveTasks,
@@ -63,7 +69,7 @@ function untrustedTextResult(text: string): IMcpToolResult {
 		content: [
 			{
 				type: 'text',
-				text,
+				text: wrapUntrustedWorkspaceContent(text),
 				annotations: { audience: ['assistant'] },
 				_meta: { untrustedWorkspaceContent: true, contentOrigin: 'workspace' }
 			}

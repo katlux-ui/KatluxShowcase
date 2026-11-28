@@ -278,6 +278,8 @@ export {
 	assertSafeWorkspace,
 	assertInspectableRoot,
 	assertNotUncPath,
+	hasNtfsAdsPath,
+	assertNotNtfsAdsPath,
 	toCanonical,
 	pinServerRoot,
 	getPinnedServerRoot,
@@ -300,6 +302,7 @@ export {
 	buildInspectProjectInputSchema,
 	CORE_INSPECT_SCOPES,
 	truncateAtLineBoundary,
+	wrapUntrustedWorkspaceContent,
 	MAX_TEXT_CHARS,
 	runGit,
 	getGitHistory

@@ -328,8 +328,8 @@ describe('katlux_inspect_project (TASK-057-3)', () => {
 			expect(text).toContain('<\\/untrusted-workspace-content>')
 			const openCount = (text.match(/<untrusted-workspace-content\b/g) || []).length
 			const closeCount = (text.match(/<\/untrusted-workspace-content>/g) || []).length
-			expect(openCount).toBe(1)
-			expect(closeCount).toBe(1)
+			expect(openCount).toBe(2)
+			expect(closeCount).toBe(2)
 		})
 
 		it('redacts DB connection URIs, Bearer tokens, and multi-line private keys in includeCode: true (BUG-077)', async () => {

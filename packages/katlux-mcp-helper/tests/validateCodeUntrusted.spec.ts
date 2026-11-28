@@ -31,6 +31,8 @@ describe('validateCode untrusted workspace tagging', () => {
 			filePath: 'src/Test.vue'
 		})
 		expect(res.isError).toBeFalsy()
+		expect(res.content[0].text).toContain('<untrusted-workspace-content>')
+		expect(res.content[0].text).toContain('</untrusted-workspace-content>')
 		expect(res.content[0].annotations).toEqual({ audience: ['assistant'] })
 		expect(res.content[0]._meta).toEqual({
 			untrustedWorkspaceContent: true,
@@ -43,6 +45,7 @@ describe('validateCode untrusted workspace tagging', () => {
 			code: '<template lang="pug">\nKButton(label="Hi")\n</template>\n'
 		})
 		expect(res.isError).toBeFalsy()
+		expect(res.content[0].text).not.toContain('<untrusted-workspace-content')
 		expect(res.content[0].annotations).toBeUndefined()
 		expect(res.content[0]._meta).toBeUndefined()
 	})

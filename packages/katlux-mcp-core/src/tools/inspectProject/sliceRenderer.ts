@@ -409,7 +409,7 @@ export function renderSliceOutput(
 				leadLines: [`  ${file}:L${q.line} (${q.kind}) ${q.operation} -> ${q.target} [${q.confidence}]`]
 			})
 		}
-		structuredSections.push({ title: 'Database Queries & NoSQL Operations:', items: queryItems })
+		structuredSections.push({ title: 'DB Queries & NoSQL:', items: queryItems })
 	}
 
 	const styleItems: ISliceItem[] = []

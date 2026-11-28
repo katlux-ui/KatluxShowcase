@@ -5,11 +5,14 @@ import { tmpdir, homedir } from 'node:os'
 import {
 	INITIAL_SERVER_ROOT,
 	getPinnedServerRoot,
+	pinServerRoot,
 	setTestServerRoot,
 	assertSafeWorkspace,
 	assertInspectableRoot,
 	toCanonical,
 	isUncPath,
+	hasNtfsAdsPath,
+	assertNotNtfsAdsPath,
 	isDescendantOf,
 	isKatluxWorkspace,
 	hasProjectSignals,
@@ -18,6 +21,7 @@ import {
 	fsSecurityHooks,
 	SECRET_DENYLIST_PATTERNS
 } from '../src/utils/pathConfinement.js'
+import { WorkspaceFS, createWorkspaceFS } from '../src/utils/workspaceFs.js'
 
 describe('pathConfinement utility', () => {
 	describe('isDescendantOf', () => {
@@ -123,6 +127,24 @@ describe('pathConfinement utility', () => {
 
 		it('rejects filesystem root with a security error', () => {
 			expect(() => assertSafeWorkspace('/')).toThrowError(/Security Error: Root filesystem/)
+			expect(() => assertSafeWorkspace('C:\\')).toThrowError(/Security Error: Root filesystem/)
+			expect(() => assertSafeWorkspace('C:/')).toThrowError(/Security Error: Root filesystem/)
+			expect(() => pinServerRoot('/')).toThrowError(/Security Error: Root filesystem/)
+			expect(() => pinServerRoot('C:\\')).toThrowError(/Security Error: Root filesystem/)
+			expect(() => createWorkspaceFS('/')).toThrowError(/Security Error: Root filesystem/)
+			expect(() => createWorkspaceFS('C:\\')).toThrowError(/Security Error: Root filesystem/)
+		})
+
+		it('rejects user home directory as workspace root while allowing nested project subdirectories', () => {
+			expect(() => assertSafeWorkspace(homedir())).toThrowError(/Security Error: User home directory/)
+			expect(() => pinServerRoot(homedir())).toThrowError(/Security Error: User home directory/)
+			expect(() => createWorkspaceFS(homedir())).toThrowError(/Security Error: User home directory/)
+			expect(() => assertInspectableRoot(homedir())).toThrowError(/Security Error: User home directory/)
+
+			// Adjacent positive: a project workspace nested under $HOME is allowed
+			const projectCwd = process.cwd()
+			expect(assertSafeWorkspace(projectCwd)).toBe(resolve(projectCwd))
+			expect(new WorkspaceFS(projectCwd).resolvedRoot).toBe(resolve(projectCwd))
 		})
 
 		it('rejects system paths outside the workspace without hardcoding folder names', () => {
@@ -353,6 +375,61 @@ describe('pathConfinement utility', () => {
 			expect(isDenylistedPath('package.json')).toBe(false)
 			expect(isDenylistedPath('schema.sql')).toBe(false)
 			expect(isDenylistedPath('migrations.sql')).toBe(false)
+			expect(isDenylistedPath('C:\\Users\\dev\\project\\src\\index.ts')).toBe(false)
+		})
+
+		it('detects secret files even with Windows NTFS Alternate Data Stream suffixes (::$DATA)', () => {
+			expect(isDenylistedPath('.npmrc::$DATA')).toBe(true)
+			expect(isDenylistedPath('.npmrc::$data')).toBe(true)
+			expect(isDenylistedPath('C:\\Users\\dev\\.npmrc::$DATA')).toBe(true)
+			expect(isDenylistedPath('.env:$DATA')).toBe(true)
+			expect(isDenylistedPath('.env.production:secret')).toBe(true)
+			expect(isDenylistedPath('credentials.json:hidden:$DATA')).toBe(true)
+			expect(isDenylistedPath('certs/server.key::$DATA')).toBe(true)
+			expect(isDenylistedPath('sub/.ssh:$DATA/id_rsa')).toBe(true)
+
+			expect(hasNtfsAdsPath('.npmrc::$DATA')).toBe(true)
+			expect(hasNtfsAdsPath('notes.txt:stream')).toBe(true)
+			expect(hasNtfsAdsPath('C:\\repo\\.npmrc::$DATA')).toBe(true)
+			expect(hasNtfsAdsPath('C:\\repo\\src\\index.ts')).toBe(false)
+			expect(hasNtfsAdsPath('src/index.ts')).toBe(false)
+			expect(() => assertNotNtfsAdsPath('notes.txt::$DATA')).toThrowError(/Security Error: NTFS Alternate Data Stream/)
+		})
+	})
+
+	describe('WorkspaceFS NTFS ADS & denylist enforcement', () => {
+		it('blocks NTFS ADS paths and denylisted secret files across WorkspaceFS and safeReadFile without fs access', () => {
+			const temp = mkdtempSync(join(tmpdir(), 'katlux-ads-ws-'))
+			const prevRoot = getPinnedServerRoot()
+			const openSpy = vi.spyOn(fsSecurityHooks, 'openSync')
+			const readSpy = vi.spyOn(fsSecurityHooks, 'readFileSync')
+
+			try {
+				setTestServerRoot(temp)
+				writeFileSync(join(temp, '.npmrc'), '//registry.npmjs.org/:_authToken=secret-token\n')
+				writeFileSync(join(temp, 'allowed.txt'), 'safe workspace file\n')
+
+				const fs = createWorkspaceFS(temp)
+				expect(() => fs.readFile('.npmrc::$DATA')).toThrowError(/Security Error/)
+				expect(() => fs.exists('.npmrc::$DATA')).toThrowError(/Security Error/)
+				expect(() => fs.writeFile('allowed.txt::$DATA', 'payload')).toThrowError(/Security Error/)
+				expect(() => fs.resolveConfined('allowed.txt:stream')).toThrowError(/Security Error/)
+				expect(() => fs.readFile('.env')).toThrowError(/Security Error/)
+				expect(() => safeReadFile(temp, '.npmrc::$DATA')).toThrowError(/Security Error: File "\.npmrc::\$DATA" is on the secret denylist/)
+				expect(() => safeReadFile(temp, 'allowed.txt::$DATA')).toThrowError(/Security Error: NTFS Alternate Data Stream/)
+
+				expect(openSpy).not.toHaveBeenCalled()
+				expect(readSpy).not.toHaveBeenCalled()
+
+				// Adjacent positive: normal workspace files remain accessible
+				expect(fs.readFile('allowed.txt')).toBe('safe workspace file\n')
+				expect(safeReadFile(temp, 'allowed.txt')).toBe('safe workspace file\n')
+			} finally {
+				openSpy.mockRestore()
+				readSpy.mockRestore()
+				setTestServerRoot(prevRoot)
+				rmSync(temp, { recursive: true, force: true })
+			}
 		})
 	})
 

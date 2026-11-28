@@ -46,12 +46,62 @@ export function formatUntrustedSourceSnippet(
 ): string {
 	const safePath = relPath.replace(/"/g, '&quot;')
 	const lineRange = lineEnd && lineEnd > lineStart ? `L${lineStart}-L${lineEnd}` : `L${lineStart}`
-	const escapedCode = code.replace(/<\/untrusted-workspace-content>/gi, '<\\/untrusted-workspace-content>')
+	const escapedCode = code
+		.replace(/<\/untrusted-workspace-content>/gi, '<\\/untrusted-workspace-content>')
+		.replace(/<untrusted-workspace-content\b/gi, '<\\untrusted-workspace-content')
 	return (
 		`      <untrusted-workspace-content path="${safePath}" lines="${lineRange}">\n` +
 		`      \`\`\`${lang}\n${escapedCode}\n      \`\`\`\n` +
 		`      </untrusted-workspace-content>`
 	)
+}
+
+function sanitizeUntrustedWrapperBoundaries(text: string): string {
+	const tagRegex = /(<untrusted-workspace-content\b[^>]*>|<\/untrusted-workspace-content>)/gi
+	let depth = 0
+	let result = ''
+	let lastIndex = 0
+	let match: RegExpExecArray | null
+
+	while ((match = tagRegex.exec(text)) !== null) {
+		result += text.slice(lastIndex, match.index)
+		const token = match[0]
+		if (/^<untrusted-workspace-content\b/i.test(token)) {
+			depth++
+			result += token
+		} else if (depth > 0) {
+			depth--
+			result += token
+		} else {
+			result += '<\\/untrusted-workspace-content>'
+		}
+		lastIndex = tagRegex.lastIndex
+	}
+
+	result += text.slice(lastIndex)
+	while (depth > 0) {
+		result += '\n</untrusted-workspace-content>'
+		depth--
+	}
+	return result
+}
+
+/**
+ * Wraps workspace-derived tool text output in an inline `<untrusted-workspace-content>`
+ * boundary so prompt-injection markers are present directly in returned text as well as `_meta`.
+ */
+export function wrapUntrustedWorkspaceContent(
+	text: string,
+	attrs: Record<string, string | undefined> = {}
+): string {
+	const entries = Object.entries(attrs).filter(
+		(entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].length > 0
+	)
+	const attrString = entries
+		.map(([k, v]) => ` ${k}="${v.replace(/"/g, '&quot;')}"`)
+		.join('')
+	const safeBody = sanitizeUntrustedWrapperBoundaries(text)
+	return `<untrusted-workspace-content${attrString}>\n${safeBody}\n</untrusted-workspace-content>`
 }
 
 export function extractSourceSnippet(

@@ -188,11 +188,11 @@ export function handlePresetsScope(
 
 	const lines: string[] = [
 		`Active Preset: ${analysis.activePreset} (cascade: ${analysis.cascade.join(' -> ')})`,
-		`Discovered Presets (${analysis.presets.length}):`
+		`Presets (${analysis.presets.length}):`
 	]
 
 	for (const p of analysis.presets) {
-		lines.push(`  - ${p.name}: ${p.path}${p.isWorkspacePackage ? ' (workspace package)' : ''}`)
+		lines.push(`  ${p.name}: ${p.path}${p.isWorkspacePackage ? ' (workspace package)' : ''}`)
 	}
 
 	const showingOStr = (offset > 0 || overrides.length > limit) ? ` (showing ${startO + 1}–${endO} of ${overrides.length})` : ''
@@ -203,7 +203,7 @@ export function handlePresetsScope(
 		for (const item of overrides.slice(startO, endO)) {
 			const o = item.override
 			lines.push(`  [presets/${item.preset}] ${o.filePath} L${o.lineStart}-L${o.lineEnd} <${o.componentName}>`)
-			lines.push(`    status: ${o.status}`)
+			lines.push(`    ${o.status}`)
 			if (o.driftWarnings && o.driftWarnings.length > 0) {
 				for (const w of o.driftWarnings) {
 					lines.push(`    ! contract drift: ${w}`)
@@ -216,17 +216,17 @@ export function handlePresetsScope(
 	}
 
 	const showingTStr = (offset > 0 || tokens.length > limit) ? ` (showing ${startT + 1}–${endT} of ${tokens.length})` : ''
-	lines.push(`\nCSS Variables & Design Tokens (${tokens.length}${showingTStr}):`)
+	lines.push(`\nDesign Tokens (${tokens.length}${showingTStr}):`)
 	if (tokens.length === 0) {
 		lines.push(`  None`)
 	} else {
 		for (const [tok, info] of tokens.slice(startT, endT)) {
 			let line = `  ${tok}`
 			if (info.definedIn.length > 0) {
-				line += ` (defined in ${info.definedIn.join(', ')})`
+				line += ` (in ${info.definedIn.join(', ')})`
 			}
 			if (info.usedIn.length > 0) {
-				line += ` -> used by ${info.usedIn.length} file(s)`
+				line += ` (${info.usedIn.length} file(s))`
 			}
 			lines.push(line)
 		}

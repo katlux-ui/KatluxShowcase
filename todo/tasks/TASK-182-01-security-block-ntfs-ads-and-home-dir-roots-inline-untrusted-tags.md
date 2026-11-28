@@ -1,6 +1,6 @@
 # [TASK-182-01] Security: Block NTFS ADS and home-dir roots, inline untrusted tags, and expand redaction
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: @katlux/mcp-core
@@ -26,8 +26,8 @@ Four workspace confinement, prompt-injection defense, and secret-redaction gaps 
 
 ## 3. Acceptance Criteria
 
-- [ ] Block or strip Windows NTFS Alternate Data Stream suffixes (e.g. .npmrc::$DATA) across WorkspaceFS and pathConfinement denylist checks.
-- [ ] Reject the user home directory ($HOME) and filesystem roots (/, C:\\) as workspace roots.
-- [ ] Include <untrusted-workspace-content> markers inline in all workspace-derived tool text outputs rather than only in out-of-band metadata fields.
-- [ ] Extend redact.ts to catch single-quoted secrets, Password=...; connection-string credentials, and webhook URLs.
-- [ ] Add unit tests covering NTFS ADS denylist enforcement, $HOME rejection, inline untrusted tags, and expanded secret redaction.
+- [x] Block or strip Windows NTFS Alternate Data Stream suffixes (e.g. .npmrc::$DATA) across WorkspaceFS and pathConfinement denylist checks.
+- [x] Reject the user home directory ($HOME) and filesystem roots (/, C:\\) as workspace roots.
+- [x] Include <untrusted-workspace-content> markers inline in all workspace-derived tool text outputs rather than only in out-of-band metadata fields.
+- [x] Extend redact.ts to catch single-quoted secrets, Password=...; connection-string credentials, and webhook URLs.
+- [x] Add unit tests covering NTFS ADS denylist enforcement, $HOME rejection, inline untrusted tags, and expanded secret redaction.

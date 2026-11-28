@@ -17,7 +17,8 @@ import {
 	resolveExternalTypeDeclaration,
 	escapeRegExp,
 	extractI18nCalls,
-	collectWorkspaceLocaleKeysSync
+	collectWorkspaceLocaleKeysSync,
+	wrapUntrustedWorkspaceContent
 } from '@katlux/mcp-core'
 import type { IPresetContract } from './scaffoldPresetComponent.js'
 
@@ -837,7 +838,8 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 		issues: uniqueIssues
 	}
 
-	const untrustedTag = Boolean(args.filePath || rootDir || i18nRoot)
+	const isUntrustedWorkspaceDerived = Boolean(args.filePath || rootDir || i18nRoot)
+	const untrustedTag = isUntrustedWorkspaceDerived
 		? {
 				annotations: { audience: ['assistant'] as Array<'user' | 'assistant'> },
 				_meta: { untrustedWorkspaceContent: true, contentOrigin: 'workspace' }
@@ -845,11 +847,14 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 		: {}
 
 	if (format === 'compact') {
+		const compactText = formatCompactDiagnostics(normalizedFilePath, uniqueIssues)
 		return {
 			content: [
 				{
 					type: 'text' as const,
-					text: formatCompactDiagnostics(normalizedFilePath, uniqueIssues),
+					text: isUntrustedWorkspaceDerived
+						? wrapUntrustedWorkspaceContent(compactText)
+						: compactText,
 					...untrustedTag
 				}
 			]

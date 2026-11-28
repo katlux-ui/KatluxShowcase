@@ -11,7 +11,14 @@ import {
 	type Dirent
 } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
-import { assertNotUncPath, assertSafeWorkspace, isDescendantOf, toCanonical } from './pathConfinement.js'
+import {
+	assertNotNtfsAdsPath,
+	assertNotUncPath,
+	assertSafeWorkspace,
+	isDenylistedPath,
+	isDescendantOf,
+	toCanonical
+} from './pathConfinement.js'
 
 /**
  * Confined filesystem gateway for MCP tools and scanners.
@@ -29,15 +36,26 @@ export class WorkspaceFS {
 
 	/**
 	 * Resolves a relative or absolute path within the workspace and verifies that
-	 * neither the path nor any existing ancestor (including symlinks/junctions) escapes `canonicalRoot`.
+	 * neither the path nor any existing ancestor (including symlinks/junctions) escapes `canonicalRoot`,
+	 * nor accesses NTFS ADS suffixes or denylisted secret files.
 	 */
 	resolveConfined(targetPath: string): string {
 		assertNotUncPath(targetPath)
+		if (isDenylistedPath(targetPath)) {
+			throw new Error(`Security Error: File "${targetPath}" is on the secret denylist and cannot be accessed.`)
+		}
+		assertNotNtfsAdsPath(targetPath)
+
 		const absPath = resolve(this.resolvedRoot, targetPath)
 		assertNotUncPath(absPath)
+		assertNotNtfsAdsPath(absPath)
 
 		if (!isDescendantOf(this.resolvedRoot, absPath)) {
 			throw new Error(`Security Error: Path "${targetPath}" is outside workspace root "${this.resolvedRoot}".`)
+		}
+		const relFromRoot = relative(this.resolvedRoot, absPath)
+		if (relFromRoot && isDenylistedPath(relFromRoot)) {
+			throw new Error(`Security Error: File "${targetPath}" is on the secret denylist and cannot be accessed.`)
 		}
 
 		// Walk up to the nearest existing filesystem entry (using lstatSync so broken symlinks are caught)
@@ -66,7 +84,14 @@ export class WorkspaceFS {
 					)
 				}
 				const relFromAncestor = relative(cur, absPath)
-				return relFromAncestor ? resolve(realAncestor, relFromAncestor) : realAncestor
+				const resolved = relFromAncestor ? resolve(realAncestor, relFromAncestor) : realAncestor
+				const relReal = relative(this.canonicalRoot, resolved)
+				if (relReal && isDenylistedPath(relReal)) {
+					throw new Error(
+						`Security Error: File "${targetPath}" resolves to a secret denylist path and cannot be accessed.`
+					)
+				}
+				return resolved
 			}
 
 			const parent = dirname(cur)

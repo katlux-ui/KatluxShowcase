@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { IMcpBatchArgs, IMcpBatchCall, IInspectProjectArgs, IMcpToolResult } from '../types/tools.js'
-import { handleInspectProject } from './inspectProject.js'
+import { handleInspectProject, wrapUntrustedWorkspaceContent } from './inspectProject.js'
 
 export const batchSchema = {
 	calls: z
@@ -76,7 +76,8 @@ export async function executeBatchCalls(
 				throw new Error(`Unsupported tool in batch: "${tool}"`)
 			}
 
-			if (response.content?.some(c => c._meta?.untrustedWorkspaceContent === true)) {
+			const isUntrustedSubCall = Boolean(response.content?.some(c => c._meta?.untrustedWorkspaceContent === true))
+			if (isUntrustedSubCall) {
 				hasUntrustedWorkspaceContent = true
 			}
 
@@ -95,10 +96,14 @@ export async function executeBatchCalls(
 						data: JSON.parse(textPayload)
 					})
 				} catch {
+					const safeTextData =
+						isUntrustedSubCall && !/<untrusted-workspace-content\b/i.test(textPayload)
+							? wrapUntrustedWorkspaceContent(textPayload)
+							: textPayload
 					results.push({
 						tool,
 						status: 'success',
-						data: textPayload
+						data: safeTextData
 					})
 				}
 			}

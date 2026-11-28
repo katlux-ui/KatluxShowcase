@@ -289,6 +289,79 @@ describe('redaction utilities (src/introspection/redact.ts)', () => {
 			expect(result).not.toContain('xK9mP2qR7vN4wZ8cB3yH6fJ1aS5dG0hL9')
 		})
 
+		it('redacts single-quoted secret values including values containing other quotes', () => {
+			const input = [
+				"const apiSecret = 'single-quoted-secret-123'",
+				"const dbPassword = 'p@ss\"with\\'quotes'",
+				"const slackWebhook = 'https://hooks.slack.com/services/T0000/B0000/SecretToken123'",
+				"const commentMsg = \"Use dbPassword = 'single-comment-secret' temporarily\""
+			].join('\n')
+
+			const result = redactSourceSecrets(input)
+
+			expect(result).toContain("apiSecret = '<redacted>'")
+			expect(result).toContain("dbPassword = '<redacted>'")
+			expect(result).toContain("slackWebhook = 'https://hooks.slack.com/services/<redacted>'")
+			expect(result).not.toContain('single-quoted-secret-123')
+			expect(result).not.toContain('with\\\'quotes')
+			expect(result).not.toContain('SecretToken123')
+			expect(redactCommentMessage("Use dbPassword = 'single-comment-secret' temporarily")).toBe(
+				'Use dbPassword = <redacted> temporarily'
+			)
+		})
+
+		it('redacts Password=...; and Pwd=...; connection-string segments while preserving JS variable assignments', () => {
+			const input = [
+				'const sqlConn = "Server=tcp:db.prod.local,1433;Database=app;User Id=admin;Password=ConnSecret!42;Encrypt=true;"',
+				"const pgConn = 'Host=localhost;Password=PgConnSecret99;Database=orders'",
+				'const azConn = "DefaultEndpointsProtocol=https;AccountName=acct;AccountKey=AbCdEf123456==;EndpointSuffix=core.windows.net"',
+				'const dynConn = `Server=db;Password=${dbPass};`',
+				'const password = req.body.password;'
+			].join('\n')
+
+			const result = redactSourceSecrets(input)
+
+			expect(result).toContain('Server=tcp:db.prod.local,1433;Database=app;User Id=admin;Password=<redacted>;Encrypt=true;')
+			expect(result).toContain('Host=localhost;Password=<redacted>;Database=orders')
+			expect(result).toContain('AccountName=acct;AccountKey=<redacted>;EndpointSuffix=core.windows.net')
+			expect(result).toContain('`Server=db;Password=${dbPass};`')
+			expect(result).toContain('const password = req.body.password;')
+			expect(result).not.toContain('ConnSecret!42')
+			expect(result).not.toContain('PgConnSecret99')
+			expect(result).not.toContain('AbCdEf123456==')
+		})
+
+		it('redacts Slack, Discord, Teams, Zapier, Telegram, and generic token webhook URLs while preserving benign API URLs', () => {
+			const input = [
+				"await fetch('https://hooks.slack.com/services/T11111/B22222/SecretSlackToken')",
+				'await axios.post("https://discord.com/api/webhooks/9876543210/SecretDiscordToken123", {})',
+				'const teams = "https://outlook.office.com/webhook/abc-123/IncomingWebhook/secret-part"',
+				'const zap = "https://hooks.zapier.com/hooks/catch/12345/abcdef/"',
+				'const tg = "https://api.telegram.org/bot123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11/sendMessage"',
+				'const custom = "https://notify.example.com/webhooks/whsec_1234567890abcdef1234"',
+				'const safeEndpoint = "https://example.com/api/webhooks/stripe"',
+				'const dynHook = `https://hooks.slack.com/services/${slackPath}`'
+			].join('\n')
+
+			const result = redactSourceSecrets(input)
+
+			expect(result).toContain("fetch('https://hooks.slack.com/services/<redacted>')")
+			expect(result).toContain('axios.post("https://discord.com/api/webhooks/9876543210/<redacted>"')
+			expect(result).toContain('https://outlook.office.com/webhook/<redacted>')
+			expect(result).toContain('https://hooks.zapier.com/hooks/catch/<redacted>')
+			expect(result).toContain('https://api.telegram.org/bot<redacted>')
+			expect(result).toContain('https://notify.example.com/webhooks/<redacted>')
+			expect(result).toContain('https://example.com/api/webhooks/stripe')
+			expect(result).toContain('`https://hooks.slack.com/services/${slackPath}`')
+			expect(result).not.toContain('SecretSlackToken')
+			expect(result).not.toContain('SecretDiscordToken123')
+			expect(result).not.toContain('whsec_1234567890abcdef1234')
+
+			expect(
+				redactCommentMessage('Alerts go to https://hooks.slack.com/services/T111/B222/SecretSlackComment')
+			).toBe('Alerts go to https://hooks.slack.com/services/<redacted>')
+		})
+
 		it('preserves non-secret identifiers, URLs without passwords, template interpolations, and Vue :key', () => {
 			const input = [
 				"const opts = { idKey: 'orderId', foreignKey: 'userId', apiUrl: '/api/v1/orders' }",

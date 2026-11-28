@@ -125,6 +125,43 @@ const KNOWN_SECRET_TOKEN_REGEX =
 const PRIVATE_KEY_BLOCK_REGEX =
 	/-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----(?:(?!-----BEGIN |-----END )[\s\S])*-----END (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/g
 
+const CONN_STRING_QUOTED_OR_DELIMITED_REGEX =
+	/((?:['"`]|;\s*)\b(?:Password|Pwd|AccountKey|SharedAccessKey|AccessKey|SecretKey)\s*=\s*)([^;\r\n'"`]+)/gi
+
+const CONN_STRING_UNQUOTED_SEMI_REGEX =
+	/((?<![.\w$])\b(?:Password|Pwd|AccountKey|SharedAccessKey|AccessKey|SecretKey)=)([^\s;'"`()\r\n]+)(?=;)/gi
+
+const KNOWN_WEBHOOK_URL_REGEX =
+	/(https?:\/\/(?:hooks\.slack(?:-gov)?\.com\/(?:services|workflows|triggers)\/|(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api(?:\/v\d+)?\/webhooks\/\d+\/|(?:[a-z0-9-]+\.)*webhook\.office\.com\/webhookb2\/|outlook\.office(?:365)?\.com\/webhook\/|hooks\.zapier\.com\/hooks\/catch\/|maker\.ifttt\.com\/trigger\/[^/\s'"`]+\/with\/key\/|api\.telegram\.org\/bot))([^\s'"`<>)]+)/gi
+
+const GENERIC_WEBHOOK_URL_REGEX =
+	/(https?:\/\/[^\s'"`<>)]+\/(?:api\/)?(?:webhooks?|hooks)\/)([A-Za-z0-9._-]{16,}(?:\/[^\s'"`<>)]*)?)/gi
+
+function redactConnectionStrings(input: string): string {
+	const skipDynamicOrRedacted = (fullMatch: string, prefix: string, val: string): string => {
+		const trimmed = val.trim()
+		if (/^\$\{[^}]+\}$/.test(trimmed) || val.includes('<redacted>')) {
+			return fullMatch
+		}
+		return `${prefix}<redacted>`
+	}
+	return input
+		.replace(CONN_STRING_QUOTED_OR_DELIMITED_REGEX, skipDynamicOrRedacted)
+		.replace(CONN_STRING_UNQUOTED_SEMI_REGEX, skipDynamicOrRedacted)
+}
+
+function redactWebhookUrls(input: string): string {
+	const replaceWebhookSecret = (fullMatch: string, prefix: string, secretPart: string): string => {
+		if (secretPart.includes('${') || secretPart.includes('<redacted>')) {
+			return fullMatch
+		}
+		return `${prefix}<redacted>`
+	}
+	return input
+		.replace(KNOWN_WEBHOOK_URL_REGEX, replaceWebhookSecret)
+		.replace(GENERIC_WEBHOOK_URL_REGEX, replaceWebhookSecret)
+}
+
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function shannonEntropy(str: string): number {
@@ -162,7 +199,8 @@ export function redactCommentMessage(message: string): string {
 
 	let cleaned = message
 
-	const keyValueSecretRegex = /\b(api_?key|secret|password|passphrase|auth_?token|access_?token|refresh_?token|private_?key|client_?secret|token|key)\b(\s*[:=]\s*)(['"][^'"]*['"]|[^\s,;)]+)/gi
+	const keyValueSecretRegex =
+		/\b([a-zA-Z0-9_]*(?:api_?key|secret|password|passphrase|auth_?token|access_?token|refresh_?token|private_?key|client_?secret|token|key))\b(\s*[:=]\s*)('(?:\\.|[^'\r\n])*'|"(?:\\.|[^"\r\n])*"|`(?:\\.|[^`\r\n])*`|[^\s,;)]+)/gi
 	cleaned = cleaned.replace(keyValueSecretRegex, (_match, k, sep) => {
 		if (isSensitiveKey(k)) {
 			return `${k}${sep}<redacted>`
@@ -182,6 +220,8 @@ export function redactCommentMessage(message: string): string {
 		}
 		return `${prefix}<redacted>`
 	})
+	cleaned = redactConnectionStrings(cleaned)
+	cleaned = redactWebhookUrls(cleaned)
 	cleaned = cleaned.replace(BEARER_TOKEN_REGEX, '$1 <redacted>')
 	cleaned = cleaned.replace(KNOWN_SECRET_TOKEN_REGEX, '<redacted>')
 
@@ -189,9 +229,9 @@ export function redactCommentMessage(message: string): string {
 }
 
 /**
- * Comprehensively redacts secrets, credentials, connection URIs, Bearer tokens,
- * private key blocks, and high-entropy API keys from source code snippets while
- * preserving exact line count so line numbers remain accurate.
+ * Comprehensively redacts secrets, credentials, connection URIs, connection strings,
+ * webhook URLs, Bearer tokens, private key blocks, and high-entropy API keys from source code snippets
+ * while preserving exact line count so line numbers remain accurate.
  */
 export function redactSourceSecrets(source: string): string {
 	if (!source) return ''
@@ -220,11 +260,13 @@ export function redactSourceSecrets(source: string): string {
 		return `${prefix}<redacted>`
 	})
 
+	safe = redactConnectionStrings(safe)
+	safe = redactWebhookUrls(safe)
 	safe = safe.replace(BEARER_TOKEN_REGEX, '$1 <redacted>')
 	safe = safe.replace(KNOWN_SECRET_TOKEN_REGEX, '<redacted>')
 
 	safe = safe.replace(
-		/(^|[^:@\w])(['"`]?)([a-zA-Z0-9_-]*(?:key|secret|password|passwd|passphrase|token|credential|authorization|auth_?header|dsn|connection_?string|directurl|shadowdatabaseurl|url)|[a-zA-Z0-9_-]+_(?:url|uri))\2(\s*[:=]\s*)(['"`])([^'"`]+)\5/gi,
+		/(^|[^:@\w])(['"`]?)([a-zA-Z0-9_-]*(?:key|secret|password|passwd|passphrase|token|credential|authorization|auth_?header|dsn|connection_?string|directurl|shadowdatabaseurl|webhook|url)|[a-zA-Z0-9_-]+_(?:url|uri))\2(\s*[:=]\s*)(['"`])((?:\\.|(?!\5)[^\\\r\n])+)\5/gi,
 		(fullMatch, lead: string, keyQuote: string, rawKey: string, sep: string, valQuote: string, value: string) => {
 			if (NON_SECRET_KEYS.has(rawKey.toLowerCase())) {
 				return fullMatch
