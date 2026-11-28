@@ -1,6 +1,6 @@
 # [TASK-182-02] Deprecate legacy @katlux/mcp on npm and align katlux-ai-init version pinning
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] DONE`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: @katlux/toolkit & @katlux/mcp-*
@@ -26,6 +26,6 @@ Two open-source packaging and CLI bootstrap issues were bundled in TASK-182:\n1.
 
 ## 3. Acceptance Criteria
 
-- [ ] Deprecate legacy @katlux/mcp package on npm with a clear message directing users to @katlux/mcp-core.
-- [ ] Align katlux-ai-init generated MCP config version pinning across @katlux/mcp-core and official plugins with published versions.
-- [ ] Add unit tests verifying generated MCP configuration version consistency across packages.
+- [x] Deprecate legacy @katlux/mcp package on npm with a clear message directing users to @katlux/mcp-core.
+- [x] Align katlux-ai-init generated MCP config version pinning across @katlux/mcp-core and official plugins with published versions.
+- [x] Add unit tests verifying generated MCP configuration version consistency across packages.

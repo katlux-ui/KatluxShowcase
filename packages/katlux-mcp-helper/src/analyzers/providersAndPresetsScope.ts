@@ -192,18 +192,18 @@ export function handlePresetsScope(
 	]
 
 	for (const p of analysis.presets) {
-		lines.push(`  ${p.name}: ${p.path}${p.isWorkspacePackage ? ' (workspace package)' : ''}`)
+		lines.push(`  - ${p.name}: ${p.path}${p.isWorkspacePackage ? ' (workspace package)' : ''}`)
 	}
 
 	const showingOStr = (offset > 0 || overrides.length > limit) ? ` (showing ${startO + 1}–${endO} of ${overrides.length})` : ''
-	lines.push(`\nPreset Component Overrides (${overrides.length}${showingOStr}):`)
+	lines.push(`\nPreset Overrides (${overrides.length}${showingOStr}):`)
 	if (overrides.length === 0) {
 		lines.push(`  None`)
 	} else {
 		for (const item of overrides.slice(startO, endO)) {
 			const o = item.override
 			lines.push(`  [presets/${item.preset}] ${o.filePath} L${o.lineStart}-L${o.lineEnd} <${o.componentName}>`)
-			lines.push(`    ${o.status}`)
+			lines.push(`    status: ${o.status}`)
 			if (o.driftWarnings && o.driftWarnings.length > 0) {
 				for (const w of o.driftWarnings) {
 					lines.push(`    ! contract drift: ${w}`)
@@ -223,10 +223,10 @@ export function handlePresetsScope(
 		for (const [tok, info] of tokens.slice(startT, endT)) {
 			let line = `  ${tok}`
 			if (info.definedIn.length > 0) {
-				line += ` (in ${info.definedIn.join(', ')})`
+				line += ` (defined in ${info.definedIn.join(', ')})`
 			}
 			if (info.usedIn.length > 0) {
-				line += ` (${info.usedIn.length} file(s))`
+				line += ` -> used by ${info.usedIn.length} file(s)`
 			}
 			lines.push(line)
 		}

@@ -19,6 +19,7 @@
 		"release": "node publish.mjs",
 		"release:dry": "node publish.mjs --dry-run",
 		"release:tags": "node publish.mjs --sync-tags",
+		"release:deprecate-legacy-mcp": "node scripts/deprecate-legacy-mcp.mjs",
 		"publish-packages": "node publish.mjs",
 		"test": "vitest run --reporter=verbose",
 		"test:coverage": "vitest run --coverage",
