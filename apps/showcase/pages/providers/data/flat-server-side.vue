@@ -189,6 +189,42 @@ KTabs
 					    ]
 					}
 			p.api-description The #[code id] field name is configurable via the #[code idKey] constructor option.
+		KPanel
+			template(#header) Protected Extension Hooks (Subclassing)
+			p.api-description
+				strong Advanced / Internal Subclassing API: 
+				| The following #[code protected] methods are intended strictly for subclasses extending #[code CFlatServerDataProvider] (such as #[code CAPIFlatServerDataProvider]), not as standard public API.
+			table.api-table
+				thead
+					tr
+						th Method
+						th Signature
+						th Description
+				tbody
+					tr
+						td
+							code protected _invalidateUnpaginatedData
+						td
+							code _invalidateUnpaginatedData(): void
+						td Clears cached #[code fetchAll()] unpaginated results and increments the internal fetch request ID to discard in-flight responses.
+					tr
+						td
+							code protected _invalidateRangeCache
+						td
+							code _invalidateRangeCache(): void
+						td Clears the side-channel virtual scroll page cache (#[code _rangeCache]) and in-flight range page promises.
+					tr
+						td
+							code protected _invalidateVerifiedStream
+						td
+							code _invalidateVerifiedStream(): void
+						td Resets the post-verified candidate stream used for encrypted server-side filtering.
+					tr
+						td
+							code protected onFilterUpdated / onSortUpdated
+						td
+							code onFilterUpdated(): void / onSortUpdated(): void
+						td Overrides #[code ADataProvider] hooks to automatically invalidate unpaginated cache whenever filters or sorts change.
 </template>
 
 <script lang="ts" setup>

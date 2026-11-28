@@ -180,6 +180,42 @@ KTabs
 					    ]
 					}
 			p.api-description The #[code id] and #[code parentId] field names are configurable via the #[code idKey] and #[code parentKey] constructor options.
+		KPanel
+			template(#header) Protected Extension Hooks (Subclassing)
+			p.api-description
+				strong Advanced / Internal Subclassing API: 
+				| The following #[code protected] methods are intended strictly for subclasses extending #[code CTreeServerDataProvider] (such as #[code CAPITreeServerDataProvider]), not as standard public API.
+			table.api-table
+				thead
+					tr
+						th Method
+						th Signature
+						th Description
+				tbody
+					tr
+						td
+							code protected _invalidateUnpaginatedData
+						td
+							code _invalidateUnpaginatedData(): void
+						td Clears cached #[code fetchAll()] unpaginated tree results and increments the internal fetch request ID.
+					tr
+						td
+							code protected _invalidateRangeCache
+						td
+							code _invalidateRangeCache(): void
+						td Clears the side-channel virtual scroll page cache (#[code _rangeCache]), in-flight range promises, and unpaginated cache.
+					tr
+						td
+							code protected _invalidateVerifiedStream
+						td
+							code _invalidateVerifiedStream(): void
+						td Resets the post-verified tree candidate stream used for encrypted server-side filtering.
+					tr
+						td
+							code protected onFilterUpdated / onSortUpdated
+						td
+							code onFilterUpdated(): void / onSortUpdated(): void
+						td Overrides #[code ADataProvider] hooks to automatically invalidate unpaginated tree cache whenever filters or sorts change.
 </template>
 
 <script lang="ts" setup>

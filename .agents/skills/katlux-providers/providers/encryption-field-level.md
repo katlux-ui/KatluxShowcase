@@ -78,6 +78,10 @@ await customerProvider.setDataChunked(largeEmployees, {
 ### Pre-Encrypted Dataset Ingestion (`preEncrypted: true`)
 When datasets arrive already encrypted from server endpoints, data providers perform a transient in-memory decryption pass on indexed fields to populate `CSearchIndex` without modifying or leaking persistent ciphertext rows in `allData`.
 
+### Protected Extension Hooks (`AEncryptedClientProvider` & `AEncryptionProvider` Subclassing Only)
+- **`AEncryptedClientProvider`**: `protected _resolveDecryptedCacheSize(encryption?)`, `protected _createDecryptedCache(maxSize)`, `protected get _decryptedCacheMaxSize()`, `protected _withTransientDecryptedMap(refMap, idMap, fn)`, `protected _decryptRowsOnDemandInChunks(...)`, `protected _buildEncryptedSortKeyMap(...)`, `protected _resolveDecryptedRowsForSlice(slice)`, `protected _containsEncryptedPayload(row)`, `protected _initSearchIndex()`, `protected _getApiUrl()`, `protected encryptRows(rows)`, `protected encryptRowsChunked(rows, options?)`.
+- **`AEncryptionProvider`**: Abstract cipher contract (`protected abstract _assertSupportedEnvelopeAlgorithm`, `_resolveEncryptKeyMaterial`, `_sealPayload`, `_resolveDecryptKeyMaterial`, `_unsealPayload`) and lifecycle hooks (`protected _allowsCbcKeyPair`, `_assertKdfAllowed`, `resolveRawKey`, `_resolveEffectiveAad`, `_bindFieldAad`, `_validateEnvelopeMetadata`, `_resolveOutboundKeyringOptions`, `_resolveDecryptionKeyForEnvelope`, `_beginEncryptRecordSession`, `_beginDecryptBatchSession`, `_releaseEncryptKeyMaterial`, `_releaseDecryptKeyMaterial`, `_prepareFieldDecryptContext`, `_finalizeDecryptedRecord`, `_handleDecryptError`).
+
 > [!IMPORTANT]
 > **Production Key Security**: Never hardcode secret passphrases or master encryption keys in client-side bundles or source code. Always retrieve keys dynamically from secure environment variables (`process.env.DATA_KEY`), Nuxt `useRuntimeConfig()`, an authenticated user session, or an async callback (`key: async () => await fetchSessionKey()`).
 

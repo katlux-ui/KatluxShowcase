@@ -25,3 +25,12 @@ Manages local arrays with client-side logic, extending `AEncryptedClientProvider
   - `onBatchLoaded`: `(event: IBatchLoadedEvent) => void` - Callback executed every time a batch chunk is ingested.
   - `isBatchLoading`: `boolean` - Reactive state property indicating whether background batch streaming is actively in progress.
   - `batchProgress`: `IBatchProgress | undefined` - `{ loaded: number, total: number, percent: number }` representing current streaming completion percentage.
+- **Protected Extension Hooks (Subclassing Only)**:
+  - `protected _assignAllData(data: TRow[], preserveDecryptedCache?: boolean): void`: Replaces `_allData`, marks filter/sort dirty, and optionally preserves the decrypted cache.
+  - `protected _setDataBatched(data: TRow[]): Promise<void>` / `protected _setDataEncrypted(data: TRow[]): Promise<void>`: Internal progressive batching and eager encryption ingestion pipelines.
+  - `protected _evictOldestBatchesIfNeeded(activeBatch?: number): void`: Evicts oldest loaded batches when `maxCachedBatches` is exceeded.
+  - `protected _getEncryptionHost(): IProviderEncryptionHost<TRow>`: Adapts protected encryption/cache hooks for stateless batch helpers.
+  - `protected _executeLoadPageDataSync(): void` / `protected _executeLoadPageData(): Promise<void>`: Core synchronous and async/encrypted page-computation pipelines.
+  - `protected _computeFilteredOnly(): void` / `protected _buildSortedRowMap(sortKeyMap?): TRow[]`: Evaluates active filters into `filteredData` and builds the sorted `_rowMap`.
+  - `protected _filterEncryptedRowsStreaming(rows: TRow[], filter: IDataFilter): Promise<TRow[]>`: Streams encrypted rows in bounded chunks for `decryptedCache` filtering.
+  - Inherited from `AEncryptedClientProvider`: `protected encryptRows(rows)`, `protected encryptRowsChunked(rows, options?)`, `protected _decryptRowsOnDemandInChunks(...)`, `protected _buildEncryptedSortKeyMap(...)`, `protected _resolveDecryptedRowsForSlice(slice)`, `protected _initSearchIndex()`, `protected _getApiUrl()`, `protected _containsEncryptedPayload(row)`.

@@ -36,6 +36,12 @@ Handler-based server-side flat data provider that delegates pagination, filterin
 | `setSortList(sorts)` | `IDataSort[]` | Updates sort order and resets to page 1 |
 | `batchUpdates(fn)` | `() => R` | Inherited from `ADataProvider`. Groups multiple mutations or state changes so `notify()` fires once. |
 
+- **Protected Extension Hooks (Subclassing Only)**:
+  - `protected _invalidateUnpaginatedData(): void`: Clears cached `fetchAll()` unpaginated results and increments the internal fetch request ID.
+  - `protected _invalidateRangeCache(): void`: Clears side-channel virtual scroll `_rangeCache` and in-flight range promises.
+  - `protected _invalidateVerifiedStream(): void`: Resets the post-verified candidate stream used for encrypted server-side filtering.
+  - `protected onFilterUpdated(): void` / `protected onSortUpdated(): void`: Overrides `ADataProvider` hooks to automatically invalidate unpaginated cache on filter/sort changes.
+
 - **Example Usage**:
   ```ts
   import { CFlatServerDataProvider } from '@katlux/providers'

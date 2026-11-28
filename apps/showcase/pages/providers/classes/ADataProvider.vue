@@ -77,6 +77,54 @@ ul
 	li
 		NuxtLink(to="/providers/request/request-provider") RequestProvider
 		|  &mdash; Underlying HTTP engine powering API data providers.
+
+h2 Protected Extension Hooks (Subclassing)
+p.api-description
+	strong Advanced / Internal Subclassing API: 
+	| The following #[code protected] methods are intended strictly for custom subclasses extending #[code ADataProvider], #[code AEncryptedClientProvider], or server providers, not as standard public consumer API.
+table.api-table
+	thead
+		tr
+			th Method
+			th Signature
+			th Description
+	tbody
+		tr
+			td
+				code protected onFilterUpdated
+			td
+				code onFilterUpdated(): void
+			td Lifecycle hook invoked whenever #[code filter] or #[code locale] changes. Subclasses override this to mark filter/sort caches dirty or invalidate unpaginated caches.
+		tr
+			td
+				code protected onSortUpdated
+			td
+				code onSortUpdated(): void
+			td Lifecycle hook invoked whenever #[code sortList] or #[code locale] changes. Subclasses override this to mark sort caches dirty or invalidate unpaginated caches.
+		tr
+			td
+				code protected mergeUniqueRows
+			td
+				code mergeUniqueRows(existing: TRow[], incoming: TRow[]): TRow[]
+			td Merges incoming rows onto existing rows during accumulation (#[code loadMore]), deduplicating by #[code idKey] (or JSON fallback).
+		tr
+			td
+				code protected applyAccumulatedPageData
+			td
+				code applyAccumulatedPageData(merged: TRow[], targetPage: number): void
+			td Updates #[code pageData] and #[code _loadedThroughPage] during an accumulation session without mutating #[code currentPage].
+		tr
+			td
+				code protected _querySignature
+			td
+				code _querySignature(): string
+			td Returns a deterministic signature string of #[code filter], #[code sortList], and #[code pageSize] for cache and stale-response validation.
+		tr
+			td
+				code protected _guardEncryptedSorting
+			td
+				code _guardEncryptedSorting(sortList: IDataSort[]): void
+			td Emits a warning if sorting is requested on an encrypted field without shadow range buckets or #[code decryptedCache].
 </template>
 
 <script lang="ts" setup>

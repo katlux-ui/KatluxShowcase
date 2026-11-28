@@ -66,4 +66,14 @@
 - **`serializeState(): string`**: Serializes active pagination, filters, and sorts to a URL query string (e.g. `page=2&pageSize=25`).
 - **`deserializeState(serialized: string, options?: IDataProviderSetStateOptions): void`**: Restores provider state from a URL query string.
 
+### Protected Extension Hooks (Subclassing Only)
+> [!NOTE]
+> The following `protected` methods are internal extension hooks intended strictly for custom subclasses extending `ADataProvider`, not for standard consumer usage.
+- **`protected onFilterUpdated(): void`**: Lifecycle hook invoked whenever `filter` or `locale` changes. Subclasses override this to mark filter/sort caches dirty or invalidate unpaginated caches.
+- **`protected onSortUpdated(): void`**: Lifecycle hook invoked whenever `sortList` or `locale` changes.
+- **`protected mergeUniqueRows(existing: TRow[], incoming: TRow[]): TRow[]`**: Deduplicates and merges incoming rows onto existing rows by `idKey` during `loadMore()` accumulation.
+- **`protected applyAccumulatedPageData(merged: TRow[], targetPage: number): void`**: Updates `pageData` and `_loadedThroughPage` during an accumulation session without mutating `currentPage`.
+- **`protected _querySignature(): string`**: Returns a deterministic signature of `filter`, `sortList`, and `pageSize` for cache and stale-response validation.
+- **`protected _guardEncryptedSorting(sortList: IDataSort[]): void`**: Emits a warning if sorting is requested on an encrypted field without shadow range buckets or `decryptedCache`.
+
 ---

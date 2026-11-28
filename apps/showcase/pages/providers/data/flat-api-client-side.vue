@@ -256,6 +256,60 @@ KTabs
 					    ]
 					}
 			p.api-description The #[code id] field name is configurable via the #[code idKey] constructor option.
+		KPanel
+			template(#header) Protected Extension Hooks (Subclassing)
+			p.api-description
+				strong Advanced / Internal Subclassing API: 
+				| The following #[code protected] methods on #[code CAPIFlatClientDataProvider] are extension hooks for custom subclasses, not standard public API.
+			table.api-table
+				thead
+					tr
+						th Method
+						th Signature
+						th Description
+				tbody
+					tr
+						td
+							code protected _getApiUrl
+						td
+							code _getApiUrl(): string | undefined
+						td Returns #[code apiUrl] (or #[code undefined]) for AAD context binding in inherited encryption helpers.
+					tr
+						td
+							code protected _assignAllData
+						td
+							code _assignAllData(data: TRow[], preserveDecryptedCache?: boolean): void
+						td Updates #[code allData] and resets internal row ID and sparse-buffer trackers (#[code _knownIds], #[code _loadedRowCount]).
+					tr
+						td
+							code protected _extractRowId / _resetIndexTrackers
+						td
+							code _extractRowId(row: any) / _resetIndexTrackers(rows?: TRow[])
+						td Extracts row identifier using #[code idKey] and rebuilds sparse-buffer and known-ID trackers.
+					tr
+						td
+							code protected _bumpRequestGeneration
+						td
+							code _bumpRequestGeneration(nextUrl?: string): number
+						td Increments request/batch generations, aborts any in-flight request, clears stream refresh timers, and updates #[code _activeUrl].
+					tr
+						td
+							code protected _processIncomingRows
+						td
+							code _processIncomingRows(incomingRows: TRow[], isStale: () => boolean): Promise&lt;TRow[] | null&gt;
+						td Encrypts or indexes incoming API rows according to encryption settings; returns #[code null] if the request became stale.
+					tr
+						td
+							code protected _placeBatchRowsAt
+						td
+							code _placeBatchRowsAt(processed: TRow[], targetIndex: number): void
+						td Splices batch rows into #[code allData] at #[code targetIndex], preserving sparse holes and optimistic mutations.
+					tr
+						td
+							code protected _scheduleStreamRefresh / _clearStreamRefreshTimer
+						td
+							code _scheduleStreamRefresh(reqGen: number): void / _clearStreamRefreshTimer(): void
+						td Coalesces background batch streaming page refreshes (16ms timer) and cancels pending timers.
 </template>
 
 <script lang="ts" setup>

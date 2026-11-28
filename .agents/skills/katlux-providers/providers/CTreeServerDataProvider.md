@@ -7,3 +7,8 @@ Hierarchical equivalent of `CFlatServerDataProvider`.
   - `fetchAll(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]>` requests `pageSize: 0` with `sideChannel: true` without mutating `pageData` or `currentPage`, populates `allData` and `unpaginatedData`, and calls `notify()` so full-dataset consumers (such as charts) receive all visible rows.
   - Captures query signature and monotonic request ID before awaiting; stale or aborted responses are discarded.
   - Unpaginated cache is automatically invalidated on `refresh()`, `refresh(true)`, filter/sort updates, `setEncryption()`/`clearEncryption()`, `setPageDataHandler()`, and expand/collapse mutations (`toggleNode`, `expand`, `collapse`, `collapseAll`).
+- **Protected Extension Hooks (Subclassing Only)**:
+  - `protected _invalidateUnpaginatedData(): void`: Clears cached `fetchAll()` unpaginated tree results and increments the internal fetch request ID.
+  - `protected _invalidateRangeCache(): void`: Clears side-channel virtual scroll `_rangeCache`, in-flight range promises, and unpaginated cache.
+  - `protected _invalidateVerifiedStream(): void`: Resets the post-verified tree candidate stream used for encrypted server-side filtering.
+  - `protected onFilterUpdated(): void` / `protected onSortUpdated(): void`: Overrides `ADataProvider` hooks to automatically invalidate unpaginated tree cache on filter/sort changes.

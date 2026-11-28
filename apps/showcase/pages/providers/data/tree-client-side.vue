@@ -201,6 +201,54 @@ KTabs
 						    { id: 4, parentId: 2,    name: 'Leaf Node' }
 						])
 				p.api-description The #[code id] and #[code parentId] field names are configurable via the #[code idKey] and #[code parentKey] constructor options.
+		KPanel
+			template(#header) Protected Extension Hooks (Subclassing)
+			p.api-description
+				strong Advanced / Internal Subclassing API: 
+				| The following #[code protected] methods on #[code CTreeClientDataProvider] (extending #[code CFlatClientDataProvider]) are extension hooks for custom subclasses, not standard public API.
+			table.api-table
+				thead
+					tr
+						th Method
+						th Signature
+						th Description
+				tbody
+					tr
+						td
+							code protected _assignAllData
+						td
+							code _assignAllData(data: TRow[], preserveDecryptedCache?: boolean): void
+						td Replaces #[code allData], updates #[code _knownIds], and invalidates cached static tree structures.
+					tr
+						td
+							code protected _applyTreeData
+						td
+							code _applyTreeData(rows: TRow[], preserveDecryptedCache?: boolean): void
+						td Invalidates static tree caches, assigns rows, and reconciles #[code expandedNodes] while preserving user-collapsed nodes.
+					tr
+						td
+							code protected _appendUniqueTreeRows
+						td
+							code _appendUniqueTreeRows(rows: TRow[]): boolean
+						td Appends unique rows in-place using #[code _knownIds] and incrementally updates the cached static tree in #[code O(chunk)] time.
+					tr
+						td
+							code protected _setDataBatchedTree / _setDataEncrypted
+						td
+							code _setDataBatchedTree(data: TRow[]) / _setDataEncrypted(data: TRow[])
+						td Internal ingestion pipelines for progressive hierarchical batching and eager tree encryption.
+					tr
+						td
+							code protected _executeLoadPageDataSync / _executeLoadPageData
+						td
+							code _executeLoadPageDataSync(): void / _executeLoadPageData(): Promise&lt;void&gt;
+						td Core synchronous and async/encrypted tree filtering, sorting, and pagination pipelines.
+					tr
+						td
+							code protected onFilterUpdated / onSortUpdated
+						td
+							code onFilterUpdated(): void / onSortUpdated(): void
+						td Invalidates tree node filter/sort/visible-row caches when filter or sort state changes.
 </template>
 
 <script lang="ts" setup>

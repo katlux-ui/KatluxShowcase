@@ -28,6 +28,14 @@ const PROVIDERS_MANIFEST = {
 			{ name: 'fetchAll', signature: '(options?: { disableCache?: boolean; signal?: AbortSignal }) => Promise<TRow[]>', description: 'Optional unpaginated full-dataset fetch (implemented by server providers for charts and exports)' },
 			{ name: 'batchUpdates', signature: '<R>(fn: () => R) => R', description: 'Batches multiple mutations to trigger a single notification' }
 		],
+		protectedMethods: [
+			{ name: 'onFilterUpdated', signature: 'protected () => void', description: 'Subclass hook invoked when filter or locale changes' },
+			{ name: 'onSortUpdated', signature: 'protected () => void', description: 'Subclass hook invoked when sortList or locale changes' },
+			{ name: 'mergeUniqueRows', signature: 'protected (existing: TRow[], incoming: TRow[]) => TRow[]', description: 'Deduplicates and merges incoming rows onto existing rows by idKey during accumulation' },
+			{ name: 'applyAccumulatedPageData', signature: 'protected (merged: TRow[], targetPage: number) => void', description: 'Updates pageData and _loadedThroughPage during loadMore() accumulation' },
+			{ name: '_querySignature', signature: 'protected () => string', description: 'Returns deterministic signature of filter, sortList, and pageSize for cache validation' },
+			{ name: '_guardEncryptedSorting', signature: 'protected (sortList: IDataSort[]) => void', description: 'Warns if sorting on encrypted fields without shadow range buckets or decryptedCache' }
+		],
 		cachingSupported: true,
 		encryptionSupported: true,
 		recipe: `// Abstract base class extended by CFlatClientDataProvider, CAPIFlatServerDataProvider, etc.`
@@ -53,6 +61,21 @@ const PROVIDERS_MANIFEST = {
 			{ name: 'setSortList', signature: '(sortList: IDataSort[]) => Promise<void>', description: 'Sets sort criteria' },
 			{ name: 'setCurrentPage', signature: '(page: number) => Promise<void>', description: 'Changes current page' },
 			{ name: 'setEncryption', signature: '(options: IProviderEncryptionOptions) => Promise<void>', description: 'Updates encryption keys or settings dynamically' }
+		],
+		protectedMethods: [
+			{ name: '_assignAllData', signature: 'protected (data: TRow[], preserveDecryptedCache?: boolean) => void', description: 'Replaces _allData, marks filter/sort dirty, and optionally preserves decrypted cache' },
+			{ name: '_setDataBatched', signature: 'protected (data: TRow[]) => Promise<void>', description: 'Internal progressive batch ingestion pipeline' },
+			{ name: '_setDataEncrypted', signature: 'protected (data: TRow[]) => Promise<void>', description: 'Internal eager encryption ingestion pipeline' },
+			{ name: '_evictOldestBatchesIfNeeded', signature: 'protected (activeBatch?: number) => void', description: 'Evicts oldest loaded batches when maxCachedBatches is exceeded' },
+			{ name: '_getEncryptionHost', signature: 'protected () => IProviderEncryptionHost<TRow>', description: 'Adapts protected encryption/cache hooks for stateless batch helpers' },
+			{ name: '_executeLoadPageDataSync', signature: 'protected () => void', description: 'Synchronous page-computation pipeline for unencrypted datasets' },
+			{ name: '_executeLoadPageData', signature: 'protected () => Promise<void>', description: 'Async/encrypted page-computation pipeline' },
+			{ name: '_computeFilteredOnly', signature: 'protected () => void', description: 'Evaluates active filters into filteredData' },
+			{ name: '_buildSortedRowMap', signature: 'protected (sortKeyMap?: Map<object, Record<string, any>>) => TRow[]', description: 'Builds sorted _rowMap reference array' },
+			{ name: '_filterEncryptedRowsStreaming', signature: 'protected (rows: TRow[], filter: IDataFilter) => Promise<TRow[]>', description: 'Streams encrypted rows in bounded chunks for decryptedCache filtering' },
+			{ name: 'encryptRows', signature: 'protected (rows: TRow[]) => Promise<TRow[]>', description: 'Inherited from AEncryptedClientProvider; encrypts rows and populates searchIndex' },
+			{ name: '_decryptRowsOnDemandInChunks', signature: 'protected (items, extractRow, onChunk, options?) => Promise<void>', description: 'Inherited from AEncryptedClientProvider; bounded chunked decryption for filtering/sorting' },
+			{ name: '_resolveDecryptedRowsForSlice', signature: 'protected (slice: TRow[]) => Promise<TRow[]>', description: 'Inherited from AEncryptedClientProvider; resolves decrypted rows for output slice without LRU eviction loss' }
 		],
 		cachingSupported: true,
 		encryptionSupported: true,
@@ -89,6 +112,17 @@ await provider.setData(items)`
 			{ name: 'setSortList', signature: '(sortList: IDataSort[], immediate?: boolean) => void', description: 'Applies client-side sorting (debounced by default, immediate optional)' },
 			{ name: 'setCurrentPage', signature: '(page: number) => void', description: 'Navigates to page, loading missing batches on demand if needed' }
 		],
+		protectedMethods: [
+			{ name: '_getApiUrl', signature: 'protected () => string | undefined', description: 'Returns apiUrl for AAD context binding in inherited encryption helpers' },
+			{ name: '_assignAllData', signature: 'protected (data: TRow[], preserveDecryptedCache?: boolean) => void', description: 'Updates allData and resets internal row ID and sparse-buffer trackers' },
+			{ name: '_extractRowId', signature: 'protected (row: any) => string | number | undefined', description: 'Extracts row identifier using idKey' },
+			{ name: '_resetIndexTrackers', signature: 'protected (rows?: TRow[]) => void', description: 'Rebuilds _knownIds and _loadedRowCount trackers' },
+			{ name: '_bumpRequestGeneration', signature: 'protected (nextUrl?: string) => number', description: 'Increments request/batch generations, aborts in-flight requests, and clears stream timers' },
+			{ name: '_processIncomingRows', signature: 'protected (incomingRows: TRow[], isStale: () => boolean) => Promise<TRow[] | null>', description: 'Encrypts or indexes incoming API rows; returns null if stale' },
+			{ name: '_placeBatchRowsAt', signature: 'protected (processed: TRow[], targetIndex: number) => void', description: 'Splices batch rows into allData at targetIndex preserving sparse holes' },
+			{ name: '_scheduleStreamRefresh', signature: 'protected (reqGen: number) => void', description: 'Coalesces background batch streaming page refreshes' },
+			{ name: '_clearStreamRefreshTimer', signature: 'protected () => void', description: 'Cancels pending stream refresh timer' }
+		],
 		cachingSupported: true,
 		encryptionSupported: true,
 		recipe: `const provider = new CAPIFlatClientDataProvider({
@@ -116,6 +150,13 @@ provider.setAPIUrl('/api/users')`
 			{ name: 'refresh', signature: '() => Promise<void>', description: 'Refetches current view from server' },
 			{ name: 'batchUpdates', signature: '<R>(fn: () => R) => R', description: 'Batches multiple state updates or mutations so notify() fires once upon completion' }
 		],
+		protectedMethods: [
+			{ name: '_invalidateUnpaginatedData', signature: 'protected () => void', description: 'Inherited from CFlatServerDataProvider; clears cached fetchAll() results and increments fetch request ID' },
+			{ name: '_invalidateRangeCache', signature: 'protected () => void', description: 'Inherited from CFlatServerDataProvider; clears side-channel virtual scroll range cache' },
+			{ name: '_invalidateVerifiedStream', signature: 'protected () => void', description: 'Inherited from CFlatServerDataProvider; resets post-verified candidate stream for encrypted server filtering' },
+			{ name: 'onFilterUpdated', signature: 'protected () => void', description: 'Inherited from CFlatServerDataProvider; invalidates unpaginated cache on filter change' },
+			{ name: 'onSortUpdated', signature: 'protected () => void', description: 'Inherited from CFlatServerDataProvider; invalidates unpaginated cache on sort change' }
+		],
 		cachingSupported: true,
 		encryptionSupported: true,
 		recipe: `const provider = new CAPIFlatServerDataProvider({
@@ -141,6 +182,15 @@ provider.setAPIUrl('/api/users')`
 			{ name: 'setData', signature: '(data: TDataRow[]) => Promise<void>', description: 'Loads flat array and builds tree node hierarchy, batching progressively if batchSize is set' },
 			{ name: 'toggleNode', signature: '(nodeId: any) => void', description: 'Expands or collapses node' },
 			{ name: 'batchUpdates', signature: '<R>(fn: () => R) => R', description: 'Batches multiple state updates or mutations so notify() fires once upon completion' }
+		],
+		protectedMethods: [
+			{ name: '_assignAllData', signature: 'protected (data: TRow[], preserveDecryptedCache?: boolean) => void', description: 'Replaces allData, updates _knownIds, and invalidates cached static tree structures' },
+			{ name: '_applyTreeData', signature: 'protected (rows: TRow[], preserveDecryptedCache?: boolean) => void', description: 'Invalidates static tree caches, assigns rows, and reconciles expandedNodes' },
+			{ name: '_appendUniqueTreeRows', signature: 'protected (rows: TRow[]) => boolean', description: 'Appends unique rows in-place and updates cached static tree in O(chunk) time' },
+			{ name: '_setDataBatchedTree', signature: 'protected (data: TRow[]) => Promise<void>', description: 'Internal progressive hierarchical batch ingestion pipeline' },
+			{ name: '_setDataEncrypted', signature: 'protected (data: TRow[]) => Promise<void>', description: 'Internal eager tree encryption ingestion pipeline' },
+			{ name: '_executeLoadPageDataSync', signature: 'protected () => void', description: 'Synchronous tree filtering, sorting, and pagination pipeline' },
+			{ name: '_executeLoadPageData', signature: 'protected () => Promise<void>', description: 'Async/encrypted tree filtering, sorting, and pagination pipeline' }
 		],
 		cachingSupported: true,
 		encryptionSupported: true,
@@ -169,6 +219,14 @@ await provider.setData(nodes)`
 			{ name: 'toggleNode', signature: '(nodeId: any) => void', description: 'Expands or collapses node' },
 			{ name: 'batchUpdates', signature: '<R>(fn: () => R) => R', description: 'Batches multiple state updates or mutations so notify() fires once upon completion' }
 		],
+		protectedMethods: [
+			{ name: '_getApiUrl', signature: 'protected () => string | undefined', description: 'Returns apiUrl for AAD context binding in inherited encryption helpers' },
+			{ name: '_bumpRequestGeneration', signature: 'protected (nextUrl?: string) => number', description: 'Increments request/batch generations, aborts in-flight requests, and clears stream timers' },
+			{ name: '_processIncomingTreeRows', signature: 'protected (incomingRows: TRow[], isStale: () => boolean) => Promise<TRow[] | null>', description: 'Encrypts or indexes incoming tree rows; returns null if stale' },
+			{ name: '_mergeTreeRows', signature: 'protected (rows: TRow[]) => void', description: 'Deduplicates incoming tree rows by idKey and appends incrementally' },
+			{ name: '_scheduleStreamRefresh', signature: 'protected (reqGen: number) => void', description: 'Coalesces background tree batch streaming page refreshes' },
+			{ name: '_clearStreamRefreshTimer', signature: 'protected () => void', description: 'Cancels pending stream refresh timer' }
+		],
 		cachingSupported: true,
 		encryptionSupported: true,
 		recipe: `const provider = new CAPITreeClientDataProvider({
@@ -196,6 +254,13 @@ provider.setAPIUrl('/api/tree-nodes')`
 			{ name: 'setCurrentPage', signature: '(currentPage: number) => void | Promise<void>', description: 'Changes current page and reloads tree data' },
 			{ name: 'setEncryption', signature: '(encryption?: IProviderEncryptionOptions) => void', description: 'Configures payload/field encryption' },
 			{ name: 'clearEncryption', signature: '() => void', description: 'Clears encryption configuration' }
+		],
+		protectedMethods: [
+			{ name: '_invalidateUnpaginatedData', signature: 'protected () => void', description: 'Clears cached fetchAll() unpaginated tree results and increments fetch request ID' },
+			{ name: '_invalidateRangeCache', signature: 'protected () => void', description: 'Clears side-channel virtual scroll range cache and in-flight range promises' },
+			{ name: '_invalidateVerifiedStream', signature: 'protected () => void', description: 'Resets post-verified tree candidate stream for encrypted server-side filtering' },
+			{ name: 'onFilterUpdated', signature: 'protected () => void', description: 'Invalidates unpaginated tree cache on filter change' },
+			{ name: 'onSortUpdated', signature: 'protected () => void', description: 'Invalidates unpaginated tree cache on sort change' }
 		],
 		cachingSupported: true,
 		encryptionSupported: true,
@@ -231,6 +296,13 @@ provider.setPageDataHandler(async (page, size, filter, sort, treeParams) => {
 			{ name: 'delete', signature: '(items: TRow[]) => Promise<void>', description: 'Deletes nodes via DELETE and invalidates the unpaginated cache' },
 			{ name: 'setEncryption', signature: '(encryption?: IProviderEncryptionOptions) => void', description: 'Configures payload/field encryption on provider and RequestProvider' },
 			{ name: 'clearEncryption', signature: '() => void', description: 'Clears encryption configuration' }
+		],
+		protectedMethods: [
+			{ name: '_invalidateUnpaginatedData', signature: 'protected () => void', description: 'Clears cached fetchAll() unpaginated tree results and increments fetch request ID' },
+			{ name: '_invalidateRangeCache', signature: 'protected () => void', description: 'Clears side-channel virtual scroll range cache and in-flight range promises' },
+			{ name: '_invalidateVerifiedStream', signature: 'protected () => void', description: 'Resets post-verified tree candidate stream for encrypted server-side filtering' },
+			{ name: 'onFilterUpdated', signature: 'protected () => void', description: 'Invalidates unpaginated tree cache on filter change' },
+			{ name: 'onSortUpdated', signature: 'protected () => void', description: 'Invalidates unpaginated tree cache on sort change' }
 		],
 		cachingSupported: true,
 		encryptionSupported: true,
@@ -305,6 +377,22 @@ const cipher = EncryptionProviderFactory.create({
 			{ name: 'encrypt', signature: '(data: any, options?: IEncryptionContext) => Promise<IEncryptedPayload>', description: 'Encrypts payload or fields into authenticated envelope' },
 			{ name: 'decrypt', signature: '(payload: any, options?: IEncryptionContext) => Promise<any>', description: 'Decrypts envelope back into original object' },
 			{ name: 'clearKeys', signature: '() => void', description: 'Wipes cached keys and zeroes memory buffers upon session termination' }
+		],
+		protectedMethods: [
+			{ name: '_assertSupportedEnvelopeAlgorithm', signature: 'protected abstract (alg?: string) => void', description: 'AEncryptionProvider subclass contract: validates envelope alg before decryption' },
+			{ name: '_resolveEncryptKeyMaterial', signature: 'protected abstract (options?: IEncryptionContext, session?: IEncryptRecordSession) => Promise<any>', description: 'AEncryptionProvider subclass contract: resolves key material for sealing' },
+			{ name: '_sealPayload', signature: 'protected abstract (plaintextBytes: Uint8Array, keyMaterial: any, aadBytes: Uint8Array | undefined, options?: IEncryptionContext) => Promise<IEncryptedPayload>', description: 'AEncryptionProvider subclass contract: low-level authenticated encryption' },
+			{ name: '_resolveDecryptKeyMaterial', signature: 'protected abstract (payload: IEncryptedPayload, options?: IEncryptionContext, session?: IDecryptBatchSession) => Promise<any>', description: 'AEncryptionProvider subclass contract: resolves key material for unsealing' },
+			{ name: '_unsealPayload', signature: 'protected abstract (payload: IEncryptedPayload, keyMaterial: any, aadBytes: Uint8Array | undefined, options?: IEncryptionContext) => Promise<ArrayBuffer | Uint8Array>', description: 'AEncryptionProvider subclass contract: low-level authenticated decryption' },
+			{ name: '_allowsCbcKeyPair', signature: 'protected () => boolean', description: 'Returns true if subclass accepts separate encryption + MAC key pairs' },
+			{ name: '_assertKdfAllowed', signature: 'protected (kdf: string, isEncrypt: boolean, options?: IEncryptionContext) => void', description: 'Enforces KDF strategy allow-list and rejects kdf: none on encryption' },
+			{ name: 'resolveRawKey', signature: 'protected (keyProvider?: TCbcKeyProvider | IKeyPair) => Promise<TRawKey>', description: 'Evaluates key callbacks/keyring and validates non-empty key material' },
+			{ name: '_resolveEffectiveAad', signature: 'protected (options?: IEncryptionContext, isDecrypt?: boolean) => string | Uint8Array | ArrayBuffer | undefined', description: 'Resolves effective Additional Authenticated Data (AAD)' },
+			{ name: '_bindFieldAad', signature: 'protected (data: any, field: string, options?: IEncryptionContext) => IEncryptionContext', description: 'Binds per-field contextual AAD for record encryption' },
+			{ name: '_validateEnvelopeMetadata', signature: 'protected (payload: any, options?: IEncryptionContext) => Error | undefined', description: 'Validates envelope algorithm, kid allow-list, KDF iterations, and AAD policies' },
+			{ name: '_beginEncryptRecordSession', signature: 'protected (options?: IEncryptionContext) => Promise<IEncryptRecordSession | undefined>', description: 'Optional session hook to share derived/wrapped keys across record fields' },
+			{ name: '_beginDecryptBatchSession', signature: 'protected (options?: IEncryptionContext) => IDecryptBatchSession | undefined', description: 'Optional session hook to share unwrapped keys across batch rows' },
+			{ name: '_handleDecryptError', signature: 'protected (err, record, field, value, index, options?) => any', description: 'Centralized decryption error handler for strict vs. fallback modes' }
 		],
 		cachingSupported: true,
 		encryptionSupported: true,

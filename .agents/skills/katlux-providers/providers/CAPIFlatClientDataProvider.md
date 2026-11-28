@@ -47,6 +47,10 @@ Available on `CTreeClientDataProvider` and `CAPITreeClientDataProvider`:
 | `getChildren(id)`| `string\|number` | Returns child `ITreeNode` array |
 | `isExpanded(id)` | `string\|number` | Returns current expansion state |
 
+#### Protected Extension Hooks (Subclassing Only)
+- **`CAPIFlatClientDataProvider`**: `protected _getApiUrl()`, `protected _assignAllData(data, preserveDecryptedCache?)`, `protected _extractRowId(row)`, `protected _resetIndexTrackers(rows?)`, `protected _bumpRequestGeneration(nextUrl?)`, `protected _processIncomingRows(incomingRows, isStale)`, `protected _placeBatchRowsAt(processed, targetIndex)`, `protected _scheduleStreamRefresh(reqGen)`, `protected _clearStreamRefreshTimer()`.
+- **`CAPITreeClientDataProvider`**: `protected _getApiUrl()`, `protected _bumpRequestGeneration(nextUrl?)`, `protected _processIncomingTreeRows(incomingRows, isStale)`, `protected _mergeTreeRows(rows)`, `protected _scheduleStreamRefresh(reqGen)`, `protected _clearStreamRefreshTimer()`.
+
 ---
 
 ## 3.4. Server-Side Data Providers (API)
