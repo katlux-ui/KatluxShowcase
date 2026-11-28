@@ -111,8 +111,9 @@ export default defineAppConfig({
    ```
 
 3. **SVG & Rich Text Sanitization**:
-   - Treat any `v-html` with unverified input as unsafe. `KIcon` passes its SVG string through `sanitizeHtml()` (`@katlux/toolkit`, `runtime/utils/sanitize.ts`), a best-effort **regex** filter that strips `<script>`/`<iframe>`-style tags, `on*=` handlers and plain `javascript:` URIs.
-   - **Limitation:** it is not a full HTML sanitizer — it does not catch every vector (e.g. `<svg/onload=…>` or entity-encoded `javascript:` URIs). Only feed it developer-controlled icon markup; use a real allowlist sanitizer such as DOMPurify for user-generated HTML.
+   - `KIcon` sanitizes all inline and registered SVG strings through `sanitizeHtml()` (`@katlux/toolkit`, `runtime/utils/sanitize.ts`), an SSR-safe, zero-DOM strict allowlist tokenizer and reconstructor.
+   - Because it uses no `DOMParser` or `jsdom`, it produces identical sanitized output in Browser, Node SSR, and Edge runtimes, neutralizing attribute-without-space (`onload=...`), nested tag reconstruction (`<scr<script>ipt>`), `<foreignObject>`, external/`javascript:` `<use href>`, and entity-encoded URI vectors.
+   - Only allowlisted SVG/HTML tags, safe presentation/geometry attributes, and strictly scoped local `#fragment` or `http(s):` URIs are emitted.
 
 ---
 
