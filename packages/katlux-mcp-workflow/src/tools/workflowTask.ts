@@ -95,10 +95,21 @@ function validateCanonicalStatusExact(raw?: string): raw is (typeof CANONICAL_TA
 	return typeof raw === 'string' && (CANONICAL_TASK_STATUSES as readonly string[]).includes(raw.trim())
 }
 
+function hasPackageScript(root: string, scriptName: string): boolean {
+	try {
+		const pkgPath = resolve(root, 'package.json')
+		if (!existsSync(pkgPath)) return false
+		const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8')) as { scripts?: Record<string, string> }
+		return Boolean(pkg.scripts && typeof pkg.scripts[scriptName] === 'string')
+	} catch {
+		return false
+	}
+}
+
 function runCompletionGates(root: string, runCheck?: boolean, runTest?: boolean): string | null {
-	const gates: Array<{ enabled?: boolean; script: string }> = [
-		{ enabled: runCheck, script: 'ai:check' },
-		{ enabled: runTest, script: 'ai:test' }
+	const gates: Array<{ enabled: boolean; script: string }> = [
+		{ enabled: runCheck === true || (runCheck !== false && hasPackageScript(root, 'ai:check')), script: 'ai:check' },
+		{ enabled: runTest === true || (runTest !== false && hasPackageScript(root, 'ai:test')), script: 'ai:test' }
 	]
 	for (const gate of gates) {
 		if (!gate.enabled) continue
@@ -165,6 +176,10 @@ function maybeAutoCompleteParentTask(root: string, completedTask: IParsedTask): 
 		return ''
 	}
 
+	if (enforceCloseGate(parent, '[x] CLOSED') !== null) {
+		return ''
+	}
+
 	const updatedParent: IParsedTask = {
 		...parent,
 		status: '[x] CLOSED',
@@ -215,6 +230,12 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		const status = args.status !== undefined ? args.status.trim() : '[ ] TODO'
 		if (!validateCanonicalStatusExact(status)) {
 			return errorResult(`Invalid status "${status}". Allowed canonical statuses: ${CANONICAL_TASK_STATUSES.map(s => `"${s}"`).join(', ')}.`)
+		}
+		if (status === '[x] CLOSED') {
+			return errorResult('Validation error: Cannot create a task directly with status "[x] CLOSED". Create it as "[ ] TODO" or "[~] IN PROGRESS" and transition it after verification.')
+		}
+		if (args.acceptanceCriteria.some(c => typeof c !== 'string' && Boolean(c.checked))) {
+			return errorResult('Validation error: Acceptance criteria cannot be pre-checked during action="create".')
 		}
 
 		const id = allocateNextTaskId(root, args.prefix || 'TASK', args.parentId)
@@ -427,8 +448,12 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 	}
 
 	const currentCanonical = normalizeTaskStatus(existing.status)
-	if (!args.force && currentCanonical !== '[x] CLOSED') {
-		return errorResult(`Archive blocked ${existing.id}: Task status is "${existing.status}" instead of "[x] CLOSED". Transition to "[x] CLOSED" first (or pass force: true).`)
+	if (currentCanonical !== '[x] CLOSED') {
+		return errorResult(`Archive blocked ${existing.id}: Task status is "${existing.status}" instead of "[x] CLOSED". Transition to "[x] CLOSED" first.`)
+	}
+	const archiveCloseError = enforceCloseGate(existing, '[x] CLOSED')
+	if (archiveCloseError) {
+		return errorResult(archiveCloseError)
 	}
 
 	const targetDir = resolve(archiveDir, milestone, 'tasks')

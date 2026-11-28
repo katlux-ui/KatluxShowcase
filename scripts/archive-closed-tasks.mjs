@@ -35,6 +35,10 @@ function extractMilestone(content) {
 	return null;
 }
 
+function hasUncheckedCriteria(content) {
+	return /^\s*-\s+\[\s\]\s+/m.test(content);
+}
+
 function main() {
 	const moved = [];
 
@@ -50,6 +54,11 @@ function main() {
 			const status = extractStatus(content);
 
 			if (!status || !CLOSED_STATUSES.has(status)) continue;
+
+			if (hasUncheckedCriteria(content)) {
+				console.warn(`[skip] Unchecked acceptance criteria in ${path.relative(ROOT, srcPath)}`);
+				continue;
+			}
 
 			const milestone = extractMilestone(content);
 			const destDir = milestone ? path.join(ARCHIVE_DIR, milestone, subDir) : path.join(ARCHIVE_DIR, subDir);

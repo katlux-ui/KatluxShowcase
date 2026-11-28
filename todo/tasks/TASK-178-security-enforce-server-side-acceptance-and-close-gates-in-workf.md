@@ -1,13 +1,13 @@
 # [TASK-178] Security: Enforce server-side acceptance and close gates in workflowTask
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `@katlux/mcp-workflow` (`packages/katlux-mcp-workflow/src/tools/workflowTask.ts`)
 - **Type**: `Security`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:56:01.543Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-11-28
 
 ---
 
@@ -40,9 +40,9 @@ Elevated from `post-opensource` to `v0.5.0-opensource` (Wave 2 — MCP Workflow 
 
 ## 5. Acceptance Criteria
 
-- [ ] `create` cannot produce a task with status `[x] CLOSED` or pre-checked acceptance criteria bypassing verification.
-- [ ] Close gates are enforced server-side by default rather than being self-declared or opt-in.
-- [ ] `force` cannot be used to bypass close-gate requirements when archiving unclosed tasks (or is appropriately restricted).
-- [ ] Tests verify lifecycle transitions and close-gate enforcement.
-- [ ] Parent task auto-close in workflowTask.ts checks parent acceptance criteria before setting status to closed (merged from TASK-185)
-- [ ] scripts/archive-closed-tasks.mjs rejects or flags tasks with unchecked acceptance criteria boxes (merged from TASK-185)
+- [x] `create` cannot produce a task with status `[x] CLOSED` or pre-checked acceptance criteria bypassing verification.
+- [x] Close gates are enforced server-side by default rather than being self-declared or opt-in.
+- [x] `force` cannot be used to bypass close-gate requirements when archiving unclosed tasks (or is appropriately restricted).
+- [x] Tests verify lifecycle transitions and close-gate enforcement.
+- [x] Parent task auto-close in workflowTask.ts checks parent acceptance criteria before setting status to closed (merged from TASK-185)
+- [x] scripts/archive-closed-tasks.mjs rejects or flags tasks with unchecked acceptance criteria boxes (merged from TASK-185)

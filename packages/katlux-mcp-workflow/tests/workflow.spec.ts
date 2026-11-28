@@ -161,7 +161,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			title: 'Ship telemetry',
 			problem: 'Missing request timing logs',
 			scope: 'Add middleware timer',
-			acceptanceCriteria: [{ text: 'Middleware emits latency', checked: true }]
+			acceptanceCriteria: ['Middleware emits latency']
 		})
 		expect(created.isError).toBeFalsy()
 		expect(created.content[0].text).toContain('TASK-001')
@@ -177,8 +177,9 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 
 		handleWorkflowTask({
 			cwd: root,
-			action: 'transition',
+			action: 'update',
 			id: 'TASK-001',
+			criteriaUpdates: [{ index: 0, checked: true }],
 			status: '[x] CLOSED'
 		})
 		const archived = handleWorkflowTask({
@@ -502,7 +503,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			title: 'Subtask 1',
 			problem: 'First part.',
 			scope: 'Part 1',
-			acceptanceCriteria: [{ text: 'Done 1', checked: true }]
+			acceptanceCriteria: ['Done 1']
 		})
 
 		handleWorkflowTask({
@@ -512,13 +513,21 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			title: 'Subtask 2',
 			problem: 'Second part.',
 			scope: 'Part 2',
-			acceptanceCriteria: [{ text: 'Done 2', checked: true }]
+			acceptanceCriteria: ['Done 2']
+		})
+
+		handleWorkflowTask({
+			cwd: root,
+			action: 'update',
+			id: 'TASK-001',
+			criteriaUpdates: [{ index: 0, checked: true }]
 		})
 
 		const closeFirst = handleWorkflowTask({
 			cwd: root,
-			action: 'transition',
+			action: 'update',
 			id: 'TASK-001-01',
+			criteriaUpdates: [{ index: 0, checked: true }],
 			status: '[x] CLOSED'
 		})
 		expect(closeFirst.isError).toBeFalsy()
@@ -531,6 +540,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			cwd: root,
 			action: 'update',
 			id: 'TASK-001-02',
+			criteriaUpdates: [{ index: 0, checked: true }],
 			status: '[x] CLOSED'
 		})
 		expect(closeSecond.isError).toBeFalsy()
@@ -549,7 +559,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			title: 'Timestamped Task',
 			problem: 'Track cycle time.',
 			scope: '`src/a.ts`',
-			acceptanceCriteria: [{ text: 'Done', checked: true }]
+			acceptanceCriteria: ['Done']
 		})
 		expect(created.isError).toBeFalsy()
 
@@ -560,8 +570,9 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 
 		const closed = handleWorkflowTask({
 			cwd: root,
-			action: 'transition',
+			action: 'update',
 			id: 'TASK-001',
+			criteriaUpdates: [{ index: 0, checked: true }],
 			status: '[x] CLOSED',
 			tokensSpent: 1500
 		})
@@ -622,7 +633,13 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			title: 'Gated Task',
 			problem: 'Verify gates.',
 			scope: '`src/a.ts`',
-			acceptanceCriteria: [{ text: 'Done', checked: true }]
+			acceptanceCriteria: ['Done']
+		})
+		handleWorkflowTask({
+			cwd: root,
+			action: 'update',
+			id: 'TASK-001',
+			criteriaUpdates: [{ index: 0, checked: true }]
 		})
 
 		const failedTestGate = handleWorkflowTask({
@@ -645,6 +662,76 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			runTest: false
 		})
 		expect(passedCheckOnly.isError).toBeFalsy()
+	})
+
+	it('rejects creating closed tasks or pre-checked criteria, blocks force-archiving unclosed tasks, and checks parent criteria on auto-close', () => {
+		handleWorkflowInit({ cwd: root })
+
+		const closedCreate = handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Bypass create',
+			problem: 'Should not allow creating as closed',
+			scope: '`src/a.ts`',
+			status: '[x] CLOSED',
+			acceptanceCriteria: ['Done']
+		})
+		expect(closedCreate.isError).toBe(true)
+		expect(closedCreate.content[0].text).toContain('Cannot create a task directly with status "[x] CLOSED"')
+
+		const preCheckedCreate = handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Pre-checked create',
+			problem: 'Should not allow pre-checked criteria',
+			scope: '`src/a.ts`',
+			acceptanceCriteria: [{ text: 'Done', checked: true }]
+		})
+		expect(preCheckedCreate.isError).toBe(true)
+		expect(preCheckedCreate.content[0].text).toContain('cannot be pre-checked during action="create"')
+
+		// Parent task with unchecked criteria + subtask
+		handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Parent task',
+			problem: 'Parent problem',
+			scope: '`src/a.ts`',
+			acceptanceCriteria: ['Parent criterion']
+		})
+		handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			parentId: 'TASK-001',
+			title: 'Subtask 1',
+			problem: 'Subtask problem',
+			scope: '`src/a.ts`',
+			acceptanceCriteria: ['Subtask criterion']
+		})
+
+		// Force archive on unclosed task must be rejected
+		const forceArchive = handleWorkflowTask({
+			cwd: root,
+			action: 'archive',
+			id: 'TASK-001',
+			milestone: 'v0.5.0',
+			force: true
+		})
+		expect(forceArchive.isError).toBe(true)
+		expect(forceArchive.content[0].text).toContain('Archive blocked TASK-001')
+
+		// Closing subtask should NOT auto-close parent while parent's own criterion is unchecked
+		const closeSub = handleWorkflowTask({
+			cwd: root,
+			action: 'update',
+			id: 'TASK-001-01',
+			criteriaUpdates: [{ index: 0, checked: true }],
+			status: '[x] CLOSED'
+		})
+		expect(closeSub.isError).toBeFalsy()
+		expect(closeSub.content[0].text).not.toContain('Auto-completed parent task')
+		expect(readFileSync(join(root, 'todo/INDEX.md'), 'utf-8')).toContain('TASK-001')
+		expect(readFileSync(join(root, 'todo/tasks/TASK-001-parent-task.md'), 'utf-8')).toContain('[ ] TODO')
 	})
 })
 
