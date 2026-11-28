@@ -3,49 +3,66 @@ import { CTreeServerDataProvider } from '../../services/DataProvider/CTreeServer
 
 describe('CTreeServerDataProvider extra branch coverage', () => {
 	it('handles getPage, loadMore, expand/collapse, and allData', async () => {
-		const handler = vi.fn(async () => ({
-			rows: [
-				{ id: 1, parentId: null, name: 'Root 1' },
-				{ id: 2, parentId: 1, name: 'Child 1' },
-				{ id: 3, parentId: null, name: 'Root 2' }
-			],
+		const handler = vi.fn(async (page: number) => ({
+			rows: page === 1
+				? [
+					{ id: 1, parentId: null, name: 'Root 1' },
+					{ id: 2, parentId: 1, name: 'Child 1' },
+				]
+				: [
+					{ id: 3, parentId: null, name: 'Root 2' }
+				],
 			rowCount: 3
 		}))
 
 		const dp = new CTreeServerDataProvider({
-			pageDataHandler: handler,
-			pageSize: 10,
+			pageSize: 2,
 			idKey: 'id',
 			parentKey: 'parentId'
-		} as any)
+		})
+		await dp.setPageDataHandler(handler)
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([1, 2])
+		expect(dp.rowCount).toBe(3)
 
 		await dp.setCurrentPage(2)
-		expect(dp.pageData).toBeDefined()
+		expect(dp.currentPage).toBe(2)
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([3])
 
+		await dp.setCurrentPage(1)
 		await dp.loadMore()
-		expect(dp.pageData).toBeDefined()
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([1, 2, 3])
 
-		await dp.setFilter({ name: 'Root 1' } as any)
-		await dp.setSortList([{ field: 'name', direction: 'desc' }])
-		dp.setPageSize(5)
-		await dp.refresh()
+		await dp.setFilter({ name: 'Root 1' } as any, true)
+		expect(dp.filter).toEqual({ name: 'Root 1' })
+		await dp.setSortList([{ field: 'name', direction: 'desc' }], true)
+		expect(dp.sortList).toEqual([{ field: 'name', direction: 'desc' }])
+
+		await dp.setPageSize(5)
 		expect(dp.pageSize).toBe(5)
+
+		handler.mockClear()
+		await dp.refresh()
+		expect(handler).toHaveBeenCalledWith(1, 5, { name: 'Root 1' }, [{ field: 'name', direction: 'desc' }], expect.anything(), expect.anything())
 	})
 
 	it('handles pageDataHandler returning null or throwing', async () => {
-		const dpNull = new CTreeServerDataProvider({
-			pageDataHandler: async () => null as any,
-			pageSize: 5
-		} as any)
-		await dpNull.setCurrentPage(2)
-		expect(dpNull.pageData).toEqual([])
+		const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+		try {
+			const dpNull = new CTreeServerDataProvider({ pageSize: 5 })
+			await dpNull.setPageDataHandler(async () => null as any)
+			await dpNull.setCurrentPage(2)
+			expect(dpNull.pageData).toEqual([])
+			expect(dpNull.rowCount).toBe(0)
 
-		const dpErr = new CTreeServerDataProvider({
-			pageDataHandler: async () => { throw new Error('server fail') },
-			pageSize: 5
-		} as any)
-		await expect(dpErr.setCurrentPage(2)).resolves.not.toThrow()
-		expect(dpErr.error).toBeDefined()
+			const dpErr = new CTreeServerDataProvider({ pageSize: 5 })
+			await dpErr.setPageDataHandler(async () => { throw new Error('server fail') })
+			await expect(dpErr.setCurrentPage(2)).resolves.not.toThrow()
+			expect(dpErr.error).toBeInstanceOf(Error)
+			expect((dpErr.error as Error).message).toBe('server fail')
+			expect(dpErr.pageData).toEqual([])
+		} finally {
+			errSpy.mockRestore()
+		}
 	})
 
 	it('covers resolveRangeRows edge cases, fetchAll caching, and expand/collapse without handler', async () => {
@@ -55,36 +72,65 @@ describe('CTreeServerDataProvider extra branch coverage', () => {
 		expect(dpNoHandler.isExpanded(1)).toBe(true)
 		dpNoHandler.toggleNode(1)
 		expect(dpNoHandler.isExpanded(1)).toBe(false)
+		expect(dpNoHandler.expandedNodes.has(1)).toBe(true)
 		dpNoHandler.expand(2)
+		expect(dpNoHandler.expandedNodes.has(2)).toBe(true)
 		dpNoHandler.collapse(2)
+		expect(dpNoHandler.expandedNodes.has(2)).toBe(false)
 		dpNoHandler.collapseAll()
+		expect(dpNoHandler.expandedNodes.size).toBe(0)
 
-		const handler = vi.fn(async (page: number) => ({
-			rows: [{ id: page, parentId: null, name: `R${page}` }],
+		const handler = vi.fn(async (page: number, pageSize: number) => ({
+			rows: pageSize === 0
+				? [
+					{ id: 1, parentId: null, name: 'R1' },
+					{ id: 2, parentId: null, name: 'R2' },
+					{ id: 3, parentId: null, name: 'R3' },
+					{ id: 4, parentId: null, name: 'R4' },
+				]
+				: [{ id: page, parentId: null, name: `R${page}` }],
 			rowCount: 4,
 		}))
-		const dp = new CTreeServerDataProvider({ pageDataHandler: handler, pageSize: 1 } as any)
-		await dp.loadPageData()
+		const dp = new CTreeServerDataProvider({ pageSize: 1 })
+		await dp.setPageDataHandler(handler)
 
 		expect(await dp.resolveRangeRows(2, 1)).toEqual([])
 		expect(await dp.resolveRangeRows(-1, 2)).toEqual([])
 		expect(await dp.resolveRangeRows(10, 12)).toEqual([])
 		const range = await dp.resolveRangeRows(0, 2)
-		expect(Array.isArray(range)).toBe(true)
+		expect(range.map((r: any) => r.id)).toEqual([1, 2])
 
 		const all1 = await dp.fetchAll()
+		expect(all1.map((r: any) => r.id)).toEqual([1, 2, 3, 4])
+		const callsAfterAll1 = handler.mock.calls.length
 		const all2 = await dp.fetchAll()
-		expect(all1).toEqual(all2)
-		await dp.fetchAll({ disableCache: true })
+		expect(all2).toEqual(all1)
+		expect(handler.mock.calls.length).toBe(callsAfterAll1)
 
-		const dpNullAll = new CTreeServerDataProvider({ pageDataHandler: async () => null as any, pageSize: 1 } as any)
+		const all3 = await dp.fetchAll({ disableCache: true })
+		expect(all3).toEqual(all1)
+		expect(handler.mock.calls.length).toBeGreaterThan(callsAfterAll1)
+
+		const dpNullAll = new CTreeServerDataProvider({ pageSize: 1 })
+		await dpNullAll.setPageDataHandler(async () => null as any)
 		expect(await dpNullAll.fetchAll()).toEqual([])
 
 		dp.setEncryption({ enabled: false, key: 'k1' } as any)
+		expect(dp.encryption).toEqual({ enabled: false, key: 'k1' })
 		dp.setEncryption({ enabled: false, key: 'k2' } as any)
+		expect(dp.encryption).toEqual({ enabled: false, key: 'k2' })
 		dp.clearEncryption()
+		expect(dp.encryption).toBeUndefined()
 		dp.clearEncryption()
+		expect(dp.encryption).toBeUndefined()
+
+		handler.mockClear()
 		await dp.refresh(true)
+		expect(handler).toHaveBeenCalledWith(1, 1, null, [], expect.anything(), expect.objectContaining({ disableCache: true }))
+
+		handler.mockClear()
 		await dp.refresh(false)
+		expect(handler).toHaveBeenCalledTimes(1)
+		expect((handler.mock.calls[0] as any[])?.[5]?.disableCache).toBeUndefined()
 	})
 })

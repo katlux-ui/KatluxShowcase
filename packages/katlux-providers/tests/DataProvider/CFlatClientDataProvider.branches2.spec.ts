@@ -10,7 +10,12 @@ describe('CFlatClientDataProvider CRUD & helper branches', () => {
 		} as any)
 
 		dp.setData([{ id: 3, name: 'C' }, { id: 2, name: 'B2' }])
-		expect(dp.allData).toHaveLength(2)
+		expect(dp.allData).toEqual([{ id: 3, name: 'C' }, { id: 2, name: 'B2' }])
+		expect(dp.rowCount).toBe(2)
+		expect(dp.pageData).toEqual([{ id: 3, name: 'C' }, { id: 2, name: 'B2' }])
+
+		dp.cacheDecryptedRow(2, { id: 2, name: 'B2' })
+		expect(dp.getDecryptedRow(2)).toEqual({ id: 2, name: 'B2' })
 
 		dp.clearDecryptedCache()
 		expect(dp.getDecryptedRow(2)).toBeUndefined()

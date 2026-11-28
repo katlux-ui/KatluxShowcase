@@ -10,42 +10,61 @@ describe('CFlatServerDataProvider extra branch coverage', () => {
 		})
 
 		const dp = new CFlatServerDataProvider({
-			pageDataHandler: handler,
 			pageSize: 5,
 			idKey: 'id'
-		} as any)
+		})
+		await dp.setPageDataHandler(handler)
 
 		dp.allData = 'not-an-array' as any
 		expect(dp.allData).toEqual([])
 
 		await dp.setCurrentPage(2)
-		expect(dp.pageData).toBeDefined()
+		expect(dp.currentPage).toBe(2)
+		expect(dp.rowCount).toBe(25)
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([6, 7, 8, 9, 10])
 
 		// loadMore appends next page
 		await dp.loadMore()
-		expect(dp.pageData).toBeDefined()
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
 
 		// setFilter, setSortList, setPageSize, refresh
-		await dp.setFilter({ name: 'Row 1' } as any)
-		await dp.setSortList([{ field: 'name', direction: 'desc' }])
-		dp.setPageSize(10)
-		await dp.refresh()
+		await dp.setFilter({ name: 'Row 1' } as any, true)
+		expect(dp.filter).toEqual({ name: 'Row 1' })
+
+		await dp.setSortList([{ field: 'name', direction: 'desc' }], true)
+		expect(dp.sortList).toEqual([{ field: 'name', direction: 'desc' }])
+
+		await dp.setPageSize(10)
 		expect(dp.pageSize).toBe(10)
+		expect(dp.pageData).toHaveLength(10)
+
+		handler.mockClear()
+		await dp.refresh()
+		expect(handler).toHaveBeenCalledWith(1, 10, { name: 'Row 1' }, [{ field: 'name', direction: 'desc' }], expect.anything())
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 	})
 
 	it('handles pageDataHandler returning null or throwing error', async () => {
-		const dpNull = new CFlatServerDataProvider({
-			pageDataHandler: async () => null as any,
-			pageSize: 5
-		} as any)
-		await dpNull.setCurrentPage(1)
-		expect(dpNull.pageData).toEqual([])
+		const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+		try {
+			const dpNull = new CFlatServerDataProvider({
+				pageSize: 5
+			})
+			await dpNull.setPageDataHandler(async () => null as any)
+			await dpNull.setCurrentPage(1)
+			expect(dpNull.pageData).toEqual([])
+			expect(dpNull.rowCount).toBe(0)
 
-		const dpErr = new CFlatServerDataProvider({
-			pageDataHandler: async () => { throw new Error('network fail') },
-			pageSize: 5
-		} as any)
-		await expect(dpErr.setCurrentPage(1)).resolves.not.toThrow()
-		expect(dpErr.error).toBeDefined()
+			const dpErr = new CFlatServerDataProvider({
+				pageSize: 5
+			})
+			await dpErr.setPageDataHandler(async () => { throw new Error('network fail') })
+			await expect(dpErr.setCurrentPage(1)).resolves.not.toThrow()
+			expect(dpErr.error).toBeInstanceOf(Error)
+			expect((dpErr.error as Error).message).toBe('network fail')
+			expect(dpErr.pageData).toEqual([])
+		} finally {
+			errSpy.mockRestore()
+		}
 	})
 })

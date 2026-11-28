@@ -16,12 +16,22 @@ describe('CFlatClientDataProvider branch coverage', () => {
 		expect(dp.batchLoad).toBe('onDemand')
 		expect(dp.onDemandFilterPolicy).toBe('warnOnly')
 		expect(dp.maxCachedBatches).toBe(2)
+		expect(dp.onBatchLoaded).toBe(onBatchLoaded)
+
+		const listener = vi.fn()
+		dp.subscribe(listener)
 
 		dp.isBatchLoading = true
 		expect(dp.isBatchLoading).toBe(true)
-		dp.isBatchLoading = true // no-op branch
+		expect(listener).toHaveBeenCalledTimes(1)
 
-		dp.batchProgress = { loaded: 1, total: 2, percentage: 50, isComplete: false } as any
-		expect(dp.batchProgress?.loaded).toBe(1)
+		dp.isBatchLoading = true // no-op branch does not re-notify
+		expect(dp.isBatchLoading).toBe(true)
+		expect(listener).toHaveBeenCalledTimes(1)
+
+		const progress = { loaded: 1, total: 2, percentage: 50, isComplete: false }
+		dp.batchProgress = progress as any
+		expect(dp.batchProgress).toEqual(progress)
+		expect(listener).toHaveBeenCalledTimes(2)
 	})
 })

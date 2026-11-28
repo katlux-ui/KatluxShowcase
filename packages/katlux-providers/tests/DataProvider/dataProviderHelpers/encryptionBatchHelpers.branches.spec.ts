@@ -287,7 +287,7 @@ describe('encryptionBatchHelpers branch coverage', () => {
 		const nodeMap = new Map()
 		const merged = await prepareUpdatedMutationRow(preHost, { id: 1, a: 1 }, 1, { b: 2 }, nodeMap)
 		expect(merged).toEqual({ id: 1, a: 1, b: 2 })
-		expect(nodeMap.get(1)).toBeDefined()
+		expect(nodeMap.get(1)).toEqual({ id: 1, a: 1, b: 2, name: 'dec' })
 
 		const encHost = createMockHost()
 		const updated = await prepareUpdatedMutationRow(encHost, { id: 3, __encrypted: true }, 3, { name: 'Bob' }, nodeMap)
@@ -366,7 +366,7 @@ describe('encryptionBatchHelpers branch coverage', () => {
 			encryption: { enabled: true, decryptedCache: false, fields: ['name'] }
 		})
 		const resOk = await verifyEncryptedFilterCandidates(noCacheHost, [{ id: 1 }], {}, ['name'], () => false)
-		expect(resOk).toHaveLength(1)
+		expect(resOk).toEqual([{ id: 1 }])
 
 		warnSpy.mockRestore()
 	})

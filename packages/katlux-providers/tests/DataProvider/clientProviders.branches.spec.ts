@@ -6,52 +6,58 @@ import { EDataFilterOperator } from '../../services/types'
 describe('CFlatClientDataProvider & CTreeClientDataProvider branch coverage', () => {
 	it('CFlatClientDataProvider handles filter, sort, pagination, and CRUD', async () => {
 		const dp = new CFlatClientDataProvider({
-			data: [
-				{ id: 1, name: 'Charlie', age: 30 },
-				{ id: 2, name: 'Alice', age: 25 },
-				{ id: 3, name: 'Bob', age: 35 }
-			],
 			idKey: 'id',
 			pageSize: 2
-		} as any)
+		})
+		await dp.setData([
+			{ id: 1, name: 'Charlie', age: 30 },
+			{ id: 2, name: 'Alice', age: 25 },
+			{ id: 3, name: 'Bob', age: 35 }
+		])
 
-		dp.sortList = [{ field: 'name', direction: 'asc' }]
-		await dp.loadPageData()
-		expect(dp.pageData).toBeDefined()
+		await dp.setSortList([{ field: 'name', direction: 'asc' }], true)
+		expect(dp.pageData.map((r: any) => r.name)).toEqual(['Alice', 'Bob'])
+		expect(dp.rowCount).toBe(3)
 
-		dp.filter = { operator: EDataFilterOperator.GreaterThan, field: { age: 26 }, active: true }
-		await dp.loadPageData()
-		expect(dp.pageData).toBeDefined()
+		await dp.setFilter({ operator: EDataFilterOperator.GreaterThan, field: { age: 26 }, active: true }, true)
+		expect(dp.pageData.map((r: any) => r.name)).toEqual(['Bob', 'Charlie'])
+		expect(dp.rowCount).toBe(2)
 
-		dp.filter = null
-		await dp.loadPageData()
-		expect(dp.pageData).toBeDefined()
+		await dp.setFilter(null, true)
+		expect(dp.pageData.map((r: any) => r.name)).toEqual(['Alice', 'Bob'])
+		expect(dp.rowCount).toBe(3)
 
-		dp.setPageSize(1)
+		await dp.setPageSize(1)
 		await dp.setCurrentPage(2)
-		expect(dp.pageData).toBeDefined()
+		expect(dp.pageData).toEqual([{ id: 3, name: 'Bob', age: 35 }])
 	})
 
 	it('CTreeClientDataProvider handles filter, sort, pagination, and expand/collapse', async () => {
 		const dp = new CTreeClientDataProvider({
-			data: [
-				{ id: 1, parentId: null, name: 'Root A' },
-				{ id: 2, parentId: 1, name: 'Child A1' },
-				{ id: 3, parentId: null, name: 'Root B' }
-			],
 			idKey: 'id',
 			parentKey: 'parentId',
 			pageSize: 2
-		} as any)
+		})
+		await dp.setData([
+			{ id: 1, parentId: null, name: 'Root A' },
+			{ id: 2, parentId: 1, name: 'Child A1' },
+			{ id: 3, parentId: null, name: 'Root B' }
+		])
 
-		dp.sortList = [{ field: 'name', direction: 'desc' }]
-		dp.filter = { operator: EDataFilterOperator.Contains, field: { name: 'Child' }, active: true }
-		await dp.loadPageData()
-		expect(dp.pageData).toBeDefined()
+		await dp.setSortList([{ field: 'name', direction: 'desc' }], true)
+		await dp.setFilter({ operator: EDataFilterOperator.Contains, field: { name: 'Child' }, active: true }, true)
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([1, 2])
 
-		dp.filter = null
-		dp.setPageSize(10)
-		await dp.loadPageData()
-		expect(dp.pageData).toBeDefined()
+		await dp.setFilter(null, true)
+		await dp.setPageSize(10)
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([3, 1])
+
+		dp.expand(1)
+		expect(dp.expandedNodes.has(1)).toBe(true)
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([3, 1, 2])
+
+		dp.collapse(1)
+		expect(dp.expandedNodes.has(1)).toBe(false)
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([3, 1])
 	})
 })

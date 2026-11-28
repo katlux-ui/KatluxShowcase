@@ -234,11 +234,18 @@ describe('CFlatServerDataProvider deep branch coverage', () => {
 
 	it('handles cancelPending', () => {
 		const provider = new CFlatServerDataProvider({ pageSize: 2 })
-		provider.pageDataHandler = vi.fn(() => new Promise(() => {})) as any
+		let capturedSignal: AbortSignal | undefined
+		provider.pageDataHandler = vi.fn((_p, _ps, _f, _s, opts) => {
+			capturedSignal = opts?.signal
+			return new Promise(() => {})
+		}) as any
 		provider.loadPageData()
+		expect(capturedSignal?.aborted).toBe(false)
+		provider.cancelPending()
+		expect(capturedSignal?.aborted).toBe(true)
+		// Second call when abortController is null is a safe no-op
 		expect(() => provider.cancelPending()).not.toThrow()
-		// Second call when abortController is null
-		expect(() => provider.cancelPending()).not.toThrow()
+		expect(provider.hasPendingDebounce).toBe(false)
 	})
 })
 
@@ -270,6 +277,7 @@ describe('CTreeServerDataProvider deep branch coverage', () => {
 		provider.clearEncryption()
 		expect(provider.encryption).toBeUndefined()
 		provider.clearEncryption()
+		expect(provider.encryption).toBeUndefined()
 
 		provider.setContextKey('tree-ctx')
 		expect(provider.contextKey).toBe('tree-ctx')
@@ -356,20 +364,24 @@ describe('CTreeServerDataProvider deep branch coverage', () => {
 
 		// fetchAll caches result
 		const all1 = await provider.fetchAll()
+		const callsAfterAll1 = (provider.pageDataHandler as any).mock.calls.length
 		const all2 = await provider.fetchAll()
 		expect(all1).toBe(all2)
+		expect(provider.pageDataHandler).toHaveBeenCalledTimes(callsAfterAll1)
 		// disableCache bypasses cache
-		await provider.fetchAll({ disableCache: true })
+		const all3 = await provider.fetchAll({ disableCache: true })
+		expect(all3).toEqual([{ id: 1 }, { id: 2 }])
+		expect((provider.pageDataHandler as any).mock.calls.length).toBeGreaterThan(callsAfterAll1)
 
 		// resolveRangeRows
 		expect(await provider.resolveRangeRows(2, 2)).toEqual([])
 		expect(await provider.resolveRangeRows(10, 12)).toEqual([])
 		const range = await provider.resolveRangeRows(0, 3)
-		expect(range).toHaveLength(3)
+		expect(range).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }])
 
 		// refresh
 		await provider.refresh(true)
-		expect(provider.pageData).toHaveLength(2)
+		expect(provider.pageData).toEqual([{ id: 1 }, { id: 2 }])
 	})
 
 	it('handles expand/collapse API and isExpanded with expandedByDefault', async () => {
@@ -397,12 +409,17 @@ describe('CTreeServerDataProvider deep branch coverage', () => {
 		provider.pageDataHandler = vi.fn(async () => ({ rows: [{ id: 1 }], rowCount: 1 }))
 		await provider.loadPageData()
 		expect(provider.initialLoad).toBe(false)
+		const callsBeforeTreeOps = (provider.pageDataHandler as any).mock.calls.length
 
 		provider.expand(10)
+		expect(provider.isExpanded(10)).toBe(true)
 		provider.collapse(10)
+		expect(provider.isExpanded(10)).toBe(false)
 		provider.toggleNode(10)
+		expect(provider.isExpanded(10)).toBe(true)
 		provider.collapseAll()
-		expect(provider.pageDataHandler).toHaveBeenCalled()
+		expect(provider.isExpanded(10)).toBe(false)
+		expect((provider.pageDataHandler as any).mock.calls.length).toBeGreaterThan(callsBeforeTreeOps)
 
 		// expandedByDefault: true inverts isExpanded
 		const providerDefaultExp = new CTreeServerDataProvider({ expandedByDefault: true })
@@ -413,9 +430,16 @@ describe('CTreeServerDataProvider deep branch coverage', () => {
 
 	it('handles cancelPending', () => {
 		const provider = new CTreeServerDataProvider({ pageSize: 2 })
-		provider.pageDataHandler = vi.fn(() => new Promise(() => {})) as any
+		let capturedSignal: AbortSignal | undefined
+		provider.pageDataHandler = vi.fn((_p, _ps, _f, _s, _tp, opts) => {
+			capturedSignal = opts?.signal
+			return new Promise(() => {})
+		}) as any
 		provider.loadPageData()
+		expect(capturedSignal?.aborted).toBe(false)
+		provider.cancelPending()
+		expect(capturedSignal?.aborted).toBe(true)
 		expect(() => provider.cancelPending()).not.toThrow()
-		expect(() => provider.cancelPending()).not.toThrow()
+		expect(provider.hasPendingDebounce).toBe(false)
 	})
 })

@@ -20,8 +20,10 @@ describe('treeStructureHelpers — branch coverage', () => {
 		expect(map.get(3)?.parentId).toBeNull()
 		expect(map.get(3)?.depth).toBe(0)
 		// Cycle nodes are broken and normalized
-		expect(map.get(4)?.depth).toBeDefined()
-		expect(map.get(5)?.depth).toBeDefined()
+		expect(map.get(4)?.parentId).toBeNull()
+		expect(map.get(4)?.depth).toBe(0)
+		expect(map.get(5)?.parentId).toBe(4)
+		expect(map.get(5)?.depth).toBe(1)
 	})
 
 	it('computeSortedTreeIds handles empty, unsorted, and sorted trees', () => {

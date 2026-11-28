@@ -29,12 +29,19 @@ describe('AEncryptedClientProvider — branch coverage', () => {
 
 		// Invalidate by object, by id, and by null
 		dp.invalidateDecryptedRow(null)
+		expect(dp.getDecryptedRow(1)).toEqual(decObj)
+		expect(dp.getDecryptedRow('42')).toEqual({ id: '42', secret: 'val' })
+
 		dp.invalidateDecryptedRow(encObj)
+		expect(dp.getDecryptedRow(encObj)).toBeUndefined()
 		expect(dp.getDecryptedRow(1)).toBeUndefined()
+		expect(dp.getDecryptedRow('42')).toEqual({ id: '42', secret: 'val' })
 
 		dp.cacheDecryptedRow(encObj, decObj)
 		dp.invalidateDecryptedRow(1)
 		expect(dp.getDecryptedRow(1)).toBeUndefined()
+		expect(dp.getDecryptedRow(encObj)).toBeUndefined()
+		expect(dp.getDecryptedRow('42')).toEqual({ id: '42', secret: 'val' })
 
 		dp.clearDecryptedCache()
 		expect(dp.getDecryptedRow('42')).toBeUndefined()

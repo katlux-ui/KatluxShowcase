@@ -16,7 +16,7 @@ Umbrella tracker split into single-concern tasks per the One Task = One Concern 
 | Sub-Task | Status | Package / Scope | Focus |
 | :--- | :--- | :--- | :--- |
 | `[TASK-184-01]` | `[x] CLOSED` | `@katlux/providers` | Review and remediate unintended production code change in `encryptionBatchHelpers.ts` |
-| `[TASK-184-02]` | `[ ] TODO` | `@katlux/providers` | Audit & strengthen `DataProvider` `*.branches*.spec.ts` tests (21 files) |
+| `[TASK-184-02]` | `[x] CLOSED` | `@katlux/providers` | Audit & strengthen `DataProvider` `*.branches*.spec.ts` tests (21 files) |
 | `[TASK-184-03]` | `[ ] TODO` | `@katlux/providers` | Audit & strengthen `EncryptionProvider` `*.branches*.spec.ts` tests (19 files) |
 | `[TASK-184-04]` | `[ ] TODO` | `@katlux/providers` | Audit & strengthen `CacheProvider`, `RequestProvider`, and `utils` `*.branches*.spec.ts` tests (15 files) |
 | `[TASK-184-05]` | `[ ] TODO` | `@katlux/toolkit` | Audit & strengthen `@katlux/toolkit` `*.branches*.spec.ts` tests (13 files) |
