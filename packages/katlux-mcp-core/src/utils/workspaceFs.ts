@@ -1,0 +1,130 @@
+import {
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	renameSync,
+	unlinkSync,
+	writeFileSync,
+	type Dirent
+} from 'node:fs'
+import { dirname, relative, resolve } from 'node:path'
+import { assertNotUncPath, assertSafeWorkspace, isDescendantOf, toCanonical } from './pathConfinement.js'
+
+/**
+ * Confined filesystem gateway for MCP tools and scanners.
+ * Every path is resolved against the workspace root and verified after symlink/junction
+ * resolution to prevent escaping the confined workspace root.
+ */
+export class WorkspaceFS {
+	public readonly resolvedRoot: string
+	public readonly canonicalRoot: string
+
+	constructor(root: string) {
+		this.resolvedRoot = assertSafeWorkspace(root)
+		this.canonicalRoot = toCanonical(this.resolvedRoot)
+	}
+
+	/**
+	 * Resolves a relative or absolute path within the workspace and verifies that
+	 * neither the path nor any existing ancestor (including symlinks/junctions) escapes `canonicalRoot`.
+	 */
+	resolveConfined(targetPath: string): string {
+		assertNotUncPath(targetPath)
+		const absPath = resolve(this.resolvedRoot, targetPath)
+		assertNotUncPath(absPath)
+
+		if (!isDescendantOf(this.resolvedRoot, absPath)) {
+			throw new Error(`Security Error: Path "${targetPath}" is outside workspace root "${this.resolvedRoot}".`)
+		}
+
+		// Walk up to the nearest existing filesystem entry (using lstatSync so broken symlinks are caught)
+		let cur = absPath
+		while (true) {
+			let exists = false
+			try {
+				lstatSync(cur)
+				exists = true
+			} catch {
+				exists = false
+			}
+
+			if (exists) {
+				let realAncestor: string
+				try {
+					realAncestor = realpathSync(cur)
+				} catch {
+					throw new Error(
+						`Security Error: Path "${targetPath}" contains an unresolvable symlink at "${cur}".`
+					)
+				}
+				if (!isDescendantOf(this.canonicalRoot, realAncestor)) {
+					throw new Error(
+						`Security Error: Path "${targetPath}" resolves outside workspace root "${this.canonicalRoot}".`
+					)
+				}
+				const relFromAncestor = relative(cur, absPath)
+				return relFromAncestor ? resolve(realAncestor, relFromAncestor) : realAncestor
+			}
+
+			const parent = dirname(cur)
+			if (parent === cur) {
+				break
+			}
+			cur = parent
+		}
+
+		throw new Error(`Security Error: Could not resolve confined ancestor for "${targetPath}".`)
+	}
+
+	exists(targetPath: string): boolean {
+		const confined = this.resolveConfined(targetPath)
+		return existsSync(confined)
+	}
+
+	readFile(targetPath: string, encoding: BufferEncoding = 'utf-8'): string {
+		const confined = this.resolveConfined(targetPath)
+		return readFileSync(confined, encoding)
+	}
+
+	writeFile(targetPath: string, content: string, encoding: BufferEncoding = 'utf-8'): void {
+		const confined = this.resolveConfined(targetPath)
+		const parentDir = dirname(confined)
+		if (!existsSync(parentDir)) {
+			mkdirSync(parentDir, { recursive: true })
+		}
+		writeFileSync(confined, content, encoding)
+	}
+
+	mkdir(targetPath: string, options: { recursive?: boolean } = { recursive: true }): void {
+		const confined = this.resolveConfined(targetPath)
+		mkdirSync(confined, options)
+	}
+
+	readdir(targetPath: string): Dirent[] {
+		const confined = this.resolveConfined(targetPath)
+		return readdirSync(confined, { withFileTypes: true })
+	}
+
+	rename(oldPath: string, newPath: string): void {
+		const confinedOld = this.resolveConfined(oldPath)
+		const confinedNew = this.resolveConfined(newPath)
+		renameSync(confinedOld, confinedNew)
+	}
+
+	unlink(targetPath: string): void {
+		const confined = this.resolveConfined(targetPath)
+		unlinkSync(confined)
+	}
+
+	realpath(targetPath: string): string {
+		return this.resolveConfined(targetPath)
+	}
+}
+
+export function createWorkspaceFS(root: string): WorkspaceFS {
+	return new WorkspaceFS(root)
+}
+

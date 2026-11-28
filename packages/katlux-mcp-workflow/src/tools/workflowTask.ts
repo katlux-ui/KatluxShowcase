@@ -1,8 +1,7 @@
 import { execSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { z } from 'zod'
-import { assertSafeWorkspace, isDescendantOf, type IMcpToolResult } from '@katlux/mcp-core'
+import { assertSafeWorkspace, createWorkspaceFS, isDescendantOf, type IMcpToolResult } from '@katlux/mcp-core'
 import {
 	allocateNextTaskId,
 	getTodoPaths,
@@ -186,7 +185,7 @@ function maybeAutoCompleteParentTask(root: string, completedTask: IParsedTask): 
 		statusIsCanonical: true,
 		updated: TODAY_ISO()
 	}
-	writeFileSync(updatedParent.filePath, serializeCanonicalTask(updatedParent), 'utf-8')
+	createWorkspaceFS(root).writeFile(updatedParent.filePath, serializeCanonicalTask(updatedParent), 'utf-8')
 	return `\n- Auto-completed parent task **${updatedParent.id}** (all ${subtasks.length} subtask(s) closed)`
 }
 
@@ -280,8 +279,9 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		const concernError = enforceOneTaskOneConcernGate(task)
 		if (concernError) return errorResult(concernError)
 
-		mkdirSync(tasksDir, { recursive: true })
-		writeFileSync(absFile, serializeCanonicalTask(task), 'utf-8')
+		const fs = createWorkspaceFS(root)
+		fs.mkdir(tasksDir, { recursive: true })
+		fs.writeFile(absFile, serializeCanonicalTask(task), 'utf-8')
 		syncTodoIndex(root)
 
 		return {
@@ -386,7 +386,8 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			if (concernError) return errorResult(concernError)
 		}
 
-		writeFileSync(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
+		const fs = createWorkspaceFS(root)
+		fs.writeFile(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
 		const autoCompletedNote = maybeAutoCompleteParentTask(root, updated)
 		syncTodoIndex(root)
 
@@ -427,7 +428,8 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			...(args.tokensSpent !== undefined ? { tokensSpent: args.tokensSpent } : {})
 		}
 
-		writeFileSync(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
+		const fs = createWorkspaceFS(root)
+		fs.writeFile(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
 		const autoCompletedNote = maybeAutoCompleteParentTask(root, updated)
 		syncTodoIndex(root)
 
@@ -462,11 +464,12 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		return errorResult(`Security error: Invalid archive destination "${destPath}".`)
 	}
 
-	mkdirSync(targetDir, { recursive: true })
-	const contentToArchive = readFileSync(existing.filePath, 'utf-8')
-	writeFileSync(destPath, contentToArchive, 'utf-8')
-	if (existsSync(existing.filePath) && existing.filePath !== destPath) {
-		unlinkSync(existing.filePath)
+	const fs = createWorkspaceFS(root)
+	fs.mkdir(targetDir, { recursive: true })
+	const contentToArchive = fs.readFile(existing.filePath, 'utf-8')
+	fs.writeFile(destPath, contentToArchive, 'utf-8')
+	if (fs.exists(existing.filePath) && existing.filePath !== destPath) {
+		fs.unlink(existing.filePath)
 	}
 
 	syncArchiveMilestoneIndex(root, milestone)

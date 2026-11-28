@@ -1,6 +1,6 @@
 # [TASK-180] Security: Enforce path confinement on all derived paths and symlink targets
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-opensource`
 - **Component / Package**: `@katlux/mcp-core` & `@katlux/mcp-workflow` (`utils/pathConfinement.ts`, `indexManager.ts`)
@@ -36,7 +36,7 @@ Wave 2 (MCP `WorkspaceFS` Confinement) — Structural fix preventing repeat regr
 
 ## 4. Acceptance Criteria
 
-- [ ] All derived paths (e.g., `todo/`, `todo/INDEX.md`, task files) are resolved (including symlinks/junctions) and checked against workspace confinement.
-- [ ] A symlink or junction pointing outside the workspace root cannot cause `workflow_task` or `workflow_inspect` (including repair mode) to read or write outside the root.
-- [ ] Tests cover symlink/junction escape attempts for both `workflow_task` and `indexManager`.
-- [ ] Centralize MCP filesystem reads, writes, and realpath checks behind a single confined WorkspaceFS gateway and enforce an ESLint no-restricted-imports rule banning direct node:fs usage in MCP scanner/tool feature modules.
+- [x] All derived paths (e.g., `todo/`, `todo/INDEX.md`, task files) are resolved (including symlinks/junctions) and checked against workspace confinement.
+- [x] A symlink or junction pointing outside the workspace root cannot cause `workflow_task` or `workflow_inspect` (including repair mode) to read or write outside the root.
+- [x] Tests cover symlink/junction escape attempts for both `workflow_task` and `indexManager`.
+- [x] Centralize MCP filesystem reads, writes, and realpath checks behind a single confined WorkspaceFS gateway and enforce an ESLint no-restricted-imports rule banning direct node:fs usage in MCP scanner/tool feature modules.

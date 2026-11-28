@@ -292,6 +292,7 @@ export {
 	fsSecurityHooks,
 	SECRET_DENYLIST_PATTERNS
 } from './utils/pathConfinement.js'
+export { WorkspaceFS, createWorkspaceFS } from './utils/workspaceFs.js'
 export { handleBatch, executeBatchCalls, batchSchema, buildBatchInputSchema } from './tools/batch.js'
 export {
 	handleInspectProject,

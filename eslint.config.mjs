@@ -44,5 +44,29 @@ export default withNuxt(
 			'no-control-regex': 'warn',
 			'no-extra-boolean-cast': 'warn'
 		}
+	},
+	{
+		files: [
+			'packages/katlux-mcp-*/src/tools/**/*.ts',
+			'packages/katlux-mcp-*/src/introspection/scanner/**/*.ts',
+			'packages/katlux-mcp-workflow/src/indexManager.ts'
+		],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					paths: [
+						{
+							name: 'node:fs',
+							message: 'Direct node:fs usage is forbidden in MCP scanner/tool modules. Use WorkspaceFS from @katlux/mcp-core instead.'
+						},
+						{
+							name: 'fs',
+							message: 'Direct fs usage is forbidden in MCP scanner/tool modules. Use WorkspaceFS from @katlux/mcp-core instead.'
+						}
+					]
+				}
+			]
+		}
 	}
 )
