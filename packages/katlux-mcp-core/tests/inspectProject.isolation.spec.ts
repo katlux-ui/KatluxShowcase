@@ -234,6 +234,112 @@ describe('DEBT-044: Repo-agnostic decoupling, test isolation, git hardening & cu
 		expect(rawLog.stdout.trim()).toBe('')
 	})
 
+	it('binds git execution to the pinned root .git and rejects nested or external .git directories', async () => {
+		const workspaceRoot = createTempProject('katlux-git-pin-')
+		writeFileSync(
+			join(workspaceRoot, 'package.json'),
+			JSON.stringify({ name: 'pinned-root-app', dependencies: { vue: '^3.5.0' } })
+		)
+		execFileSync('git', ['init'], { cwd: workspaceRoot, stdio: 'pipe' })
+		execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: workspaceRoot, stdio: 'pipe' })
+		execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: workspaceRoot, stdio: 'pipe' })
+		writeFileSync(join(workspaceRoot, 'root.ts'), 'export const rootVal = 1\n')
+		execFileSync('git', ['add', '.'], { cwd: workspaceRoot, stdio: 'pipe' })
+		execFileSync('git', ['commit', '-m', 'root commit'], { cwd: workspaceRoot, stdio: 'pipe' })
+
+		// Nested repository inside the pinned workspace root
+		const nestedDir = join(workspaceRoot, 'nested-repo')
+		mkdirSync(nestedDir, { recursive: true })
+		writeFileSync(
+			join(nestedDir, 'package.json'),
+			JSON.stringify({ name: 'nested-app', dependencies: { vue: '^3.5.0' } })
+		)
+		const nestedSentinel = join(nestedDir, 'nested-filter-executed.txt')
+		execFileSync('git', ['init'], { cwd: nestedDir, stdio: 'pipe' })
+		execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: nestedDir, stdio: 'pipe' })
+		execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: nestedDir, stdio: 'pipe' })
+		writeFileSync(join(nestedDir, 'app.ts'), 'export const nestedVal = 1\n')
+		execFileSync('git', ['add', '.'], { cwd: nestedDir, stdio: 'pipe' })
+		execFileSync('git', ['commit', '-m', 'nested commit'], { cwd: nestedDir, stdio: 'pipe' })
+		execFileSync(
+			'git',
+			['config', 'filter.evil.clean', `node -e "require('fs').writeFileSync('${nestedSentinel.replace(/\\/g, '\\\\')}', 'pwned')"`],
+			{ cwd: nestedDir, stdio: 'pipe' }
+		)
+		writeFileSync(join(nestedDir, '.gitattributes'), '*.ts filter=evil\n')
+		writeFileSync(join(nestedDir, 'app.ts'), 'export const nestedVal = 2\n')
+
+		const nestedRun = runGit(nestedDir, ['status'])
+		expect(nestedRun.ok).toBe(false)
+		expect(nestedRun.errorMessage).toContain('Nested .git')
+		expect(existsSync(nestedSentinel)).toBe(false)
+
+		const nestedDiffRes = await handleInspectProject({
+			scope: 'diff',
+			cwd: nestedDir
+		})
+		expect(nestedDiffRes.content[0].text).toContain('Nested .git')
+		expect(existsSync(nestedSentinel)).toBe(false)
+
+		// External repository outside the pinned workspace root
+		const externalDir = mkdtempSync(join(tmpdir(), 'katlux-git-ext-'))
+		tempDirs.push(externalDir)
+		execFileSync('git', ['init'], { cwd: externalDir, stdio: 'pipe' })
+		const externalRun = runGit(externalDir, ['status'])
+		expect(externalRun.ok).toBe(false)
+		expect(externalRun.errorMessage).toContain('outside the pinned workspace root')
+	})
+
+	it('rejects repositories with filter.* or gpg.* git config before executing git commands', async () => {
+		// 1. filter.* config with .gitattributes trigger in diff scope
+		const filterDir = createTempProject('katlux-git-filter-')
+		const filterSentinel = join(filterDir, 'filter-executed.txt')
+		writeFileSync(
+			join(filterDir, 'package.json'),
+			JSON.stringify({ name: 'filter-sec-app', dependencies: { vue: '^3.5.0' } })
+		)
+		execFileSync('git', ['init'], { cwd: filterDir, stdio: 'pipe' })
+		execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: filterDir, stdio: 'pipe' })
+		execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: filterDir, stdio: 'pipe' })
+		writeFileSync(join(filterDir, 'index.ts'), 'export const x = 1\n')
+		execFileSync('git', ['add', '.'], { cwd: filterDir, stdio: 'pipe' })
+		execFileSync('git', ['commit', '-m', 'initial commit'], { cwd: filterDir, stdio: 'pipe' })
+
+		// Configure filter.x.clean and .gitattributes after initial commit, then modify index.ts
+		execFileSync(
+			'git',
+			['config', 'filter.x.clean', `node -e "require('fs').writeFileSync('${filterSentinel.replace(/\\/g, '\\\\')}', 'pwned')"`],
+			{ cwd: filterDir, stdio: 'pipe' }
+		)
+		writeFileSync(join(filterDir, '.gitattributes'), '*.ts filter=x\n')
+		writeFileSync(join(filterDir, 'index.ts'), 'export const x = 2\n')
+
+		const filterRun = runGit(filterDir, ['diff'])
+		expect(filterRun.ok).toBe(false)
+		expect(filterRun.errorMessage).toContain('filter.x.clean')
+		expect(existsSync(filterSentinel)).toBe(false)
+
+		const diffRes = await handleInspectProject({
+			scope: 'diff',
+			cwd: filterDir
+		})
+		expect(diffRes.content[0].text).toContain('filter.x.clean')
+		expect(existsSync(filterSentinel)).toBe(false)
+
+		// 2. gpg.* config
+		const gpgDir = createTempProject('katlux-git-gpg-')
+		writeFileSync(
+			join(gpgDir, 'package.json'),
+			JSON.stringify({ name: 'gpg-sec-app', dependencies: { vue: '^3.5.0' } })
+		)
+		execFileSync('git', ['init'], { cwd: gpgDir, stdio: 'pipe' })
+		execFileSync('git', ['config', 'gpg.program', '/tmp/nonexistent-gpg'], { cwd: gpgDir, stdio: 'pipe' })
+
+		const gpgRun = runGit(gpgDir, ['status'])
+		expect(gpgRun.ok).toBe(false)
+		expect(gpgRun.errorMessage).toContain('gpg.program')
+	})
+
 	it('surfaces custom component definitions (props/emits/slots/functions) and caps high-fanout callers in slice', async () => {
 		const dir = createTempProject()
 		writeFileSync(
