@@ -4,7 +4,6 @@ import type { KDatePickerProps } from './types'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, watch } from 'vue'
 import KDatePickerDefault from '../../presets/default/components/KDatePicker/KDatePicker.vue'
-import { createLegacyEventEmitter } from '../../utils/deprecation'
 
 const props = defineProps(KDatePickerDefaultProps)
 
@@ -14,14 +13,12 @@ const emit = defineEmits<{
 	(e: 'update:day', value: any): void
 	(e: 'update:modelValue', value: any): void
 	(e: 'update:isOpen', value: boolean): void
-	(e: 'change', value: any): void
 	(e: 'blur', event: FocusEvent): void
 }>()
 
-const emitWithLegacy = createLegacyEventEmitter('KDatePicker', emit)
 const emitDateValueUpdate = (val: any) => {
 	emit('update:day', val)
-	emitWithLegacy('update:modelValue', ['change'], val)
+	emit('update:modelValue', val)
 }
 
 // Use the logic composable

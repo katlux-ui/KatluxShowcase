@@ -129,7 +129,7 @@ describe('useVirtualDataset & KCombobox.logic branch coverage', () => {
 			logic.selectItem({ id: 1, label: 'Alpha', code: 'A' })
 			expect(logic.isOptionsOpen.value).toBe(true)
 			expect(emit).toHaveBeenCalledWith('update:modelValue', 'A')
-			expect(emit).toHaveBeenCalledWith('change', 'A')
+			expect(emit).not.toHaveBeenCalledWith('change', expect.anything())
 
 			const emitNoVal = vi.fn()
 			const logicNoVal = useKComboboxLogic(makeProps({ closeOnSelect: true }), emitNoVal as any)

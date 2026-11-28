@@ -139,11 +139,8 @@ export const KTreePickerDefaultProps = {
 }
 
 import { useKComboboxLogic, type KComboboxProps } from '../KCombobox/KCombobox.logic'
-import { createLegacyEventEmitter } from '../../utils/deprecation'
 
 export function useKTreePickerLogic(props: KTreePickerProps, emit: any) {
-	const emitWithLegacy = createLegacyEventEmitter('KTreePicker', emit)
-
 	// Use a Proxy to forward all property accesses to the original reactive props object.
 	// This keeps watchers in useKComboboxLogic live and reactive, while intercepting
 	// 'valueField' to apply the idKey fallback without breaking reactivity.
@@ -154,15 +151,7 @@ export function useKTreePickerLogic(props: KTreePickerProps, emit: any) {
 		}
 	})
 
-	const wrappedEmit = (event: string, ...args: any[]) => {
-		if (event === 'update:modelValue') {
-			emitWithLegacy('update:modelValue', ['change'], args[0])
-			return
-		}
-		emit?.(event, ...args)
-	}
-
-	const comboboxLogic = useKComboboxLogic(effectiveProps as unknown as KComboboxProps, wrappedEmit as any)
+	const comboboxLogic = useKComboboxLogic(effectiveProps as unknown as KComboboxProps, emit)
 
 	return {
 		...comboboxLogic

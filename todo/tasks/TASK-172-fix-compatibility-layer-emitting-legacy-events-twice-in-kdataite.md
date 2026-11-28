@@ -1,11 +1,11 @@
 # [TASK-172] Fix compatibility layer emitting legacy events twice in KDataIterator and KTreePicker
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `post-opensource`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:53:51.982Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-11-28
 
 ---
 
@@ -31,4 +31,4 @@ Pre-opensource architectural decision: Consider deleting the deprecated legacy e
 
 ## 4. Acceptance Criteria
 
-- [ ] Emit each compatibility/legacy event only once per user/programmatic action (deduplicate between component and logic layers).
+- [x] Emit each compatibility/legacy event only once per user/programmatic action (resolved per Notes architectural decision: removed deprecated legacy event compatibility aliases and `createLegacyEventEmitter` completely, keeping canonical `update:*` events emitting once).

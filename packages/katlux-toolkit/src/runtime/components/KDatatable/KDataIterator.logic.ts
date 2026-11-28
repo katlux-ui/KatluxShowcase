@@ -1,7 +1,6 @@
 import { ref, watch, computed, type Ref } from 'vue'
 import { ADataProvider, EDataFilterOperator, type IDataFilter } from '@katlux/providers'
 import { useDataProvider } from '../../composables/useDataProvider'
-import { createLegacyEventEmitter } from '../../utils/deprecation'
 
 export type KDataIteratorLayout = 'list' | 'grid'
 
@@ -40,9 +39,7 @@ export interface KDataIteratorProps {
 
 export type KDataIteratorEmits = {
 	(e: 'update:currentPage', page: number): void
-	(e: 'update:page', page: number): void
 	(e: 'update:pageSize', size: number): void
-	(e: 'update:itemsPerPage', size: number): void
 	(e: 'update:search', query: string): void
 	(e: 'update:selectedRows', rows: any[]): void
 	(e: 'update:selectAll', selectAll: boolean): void
@@ -51,8 +48,6 @@ export type KDataIteratorEmits = {
 	(e: 'update:filter', value: IDataFilter | null): void
 	(e: 'update:layout', layout: KDataIteratorLayout): void
 	(e: 'update:columns', columns: number): void
-	(e: 'page-change', page: number): void
-	(e: 'search-change', query: string): void
 }
 
 export const KDataIteratorDefaultProps = {
@@ -72,7 +67,6 @@ export const KDataIteratorDefaultProps = {
 }
 
 export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIteratorEmits) {
-	const emitWithLegacy = createLegacyEventEmitter('KDataIterator', emit)
 	const {
 		pageData,
 		currentPage: dpCurrentPage,
@@ -116,7 +110,7 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 
 	watch(() => props.search, (newVal) => {
 		if (newVal !== undefined) {
-			emitWithLegacy('update:search', ['search-change'], newVal)
+			emit?.('update:search', newVal)
 		}
 	})
 
@@ -135,11 +129,11 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 	// Two-way sync: provider changes emit update events to parent
 	watch(dpCurrentPage, (newVal) => {
 		if (props.virtualScroll) return
-		emitWithLegacy('update:currentPage', ['update:page', 'page-change'], newVal)
+		emit?.('update:currentPage', newVal)
 	})
 
 	watch(dpPageSize, (newVal) => {
-		emitWithLegacy('update:pageSize', ['update:itemsPerPage'], newVal)
+		emit?.('update:pageSize', newVal)
 	})
 
 	watch(dpFilter, (newVal, oldVal) => {

@@ -39,7 +39,7 @@ describe('useKComboboxLogic', () => {
 
   		expect(isSelected(item)).toBe(true)
   		expect(emit).toHaveBeenCalledWith('update:modelValue', 101)
-  		expect(emit).toHaveBeenCalledWith('change', 101)
+  		expect(emit).not.toHaveBeenCalledWith('change', expect.anything())
   	})
 
   	it('handles multiselect selection and deselection', () => {
@@ -666,7 +666,7 @@ describe('useKComboboxLogic', () => {
   			])
   			await new Promise(r => setTimeout(r, 10))
   			expect(emit).toHaveBeenCalledWith('update:scrollState', expect.objectContaining({ loadedCount: 3 }))
-  			expect(emit).toHaveBeenCalledWith('scroll-state-change', expect.objectContaining({ loadedCount: 3 }))
+  			expect(emit).not.toHaveBeenCalledWith('scroll-state-change', expect.anything())
 
   			searchtext.value = 'query'
   			await new Promise(r => setTimeout(r, 10))

@@ -2,7 +2,6 @@
 import { computed, useSlots } from 'vue'
 import { useKGanttLogic, KGanttDefaultProps, type KGanttProps } from './KGantt.logic'
 import { usePresetComponent } from '#toolkit/composables/usePresetComponent'
-import { createLegacyEventEmitter } from '#toolkit/utils/deprecation'
 import KGanttDefault from '#toolkit/presets/default/components/KGantt/KGantt.vue'
 
 const props = defineProps(KGanttDefaultProps)
@@ -25,7 +24,6 @@ const emit = defineEmits([
 	'update:startingPoint',
 	'update:endingPoint',
 	'update:task',
-	'task-change',
 	'update:selectedRows',
 	'update:selectAll',
 	'update:selectAllScope',
@@ -37,9 +35,8 @@ const emit = defineEmits([
 	'task-rightclick'
 ])
 
-const emitWithLegacy = createLegacyEventEmitter('KGantt', emit)
 const onUpdateTask = (payload: any) => {
-	emitWithLegacy('update:task', ['task-change'], payload)
+	emit('update:task', payload)
 }
 
 const moveTime = (amount: number) => {

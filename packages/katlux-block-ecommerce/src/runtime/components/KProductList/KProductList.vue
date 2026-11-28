@@ -80,7 +80,6 @@ const { t } = useKatluxI18n()
 const emit = defineEmits<{
 	(e: 'update:currentPage', page: number): void
 	(e: 'update:pageSize', size: number): void
-	(e: 'page-change', page: number): void
 }>()
 
 const props = withDefaults(defineProps<{

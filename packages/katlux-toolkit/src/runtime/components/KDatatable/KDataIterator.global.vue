@@ -5,7 +5,6 @@ import { computed, useSlots } from 'vue'
 import KDataIteratorDefault from '../../presets/default/components/KDataIterator/KDataIterator.vue'
 import { ADataProvider } from '@katlux/providers'
 import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
-import { createLegacyEventEmitter } from '../../utils/deprecation'
 
 interface Props {
 	dataProvider: ADataProvider
@@ -61,9 +60,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
 	(e: 'update:currentPage', value: number): void
-	(e: 'update:page', value: number): void
 	(e: 'update:pageSize', value: number): void
-	(e: 'update:itemsPerPage', value: number): void
 	(e: 'update:search', value: string): void
 	(e: 'update:selectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
@@ -72,11 +69,7 @@ const emit = defineEmits<{
 	(e: 'update:filter', value: IDataFilter | null): void
 	(e: 'update:layout', value: KDataIteratorLayout): void
 	(e: 'update:columns', value: number): void
-	(e: 'page-change', value: number): void
-	(e: 'search-change', value: string): void
 }>()
-
-const emitWithLegacy = createLegacyEventEmitter('KDataIterator', emit)
 
 const { selectedRows, selectAll, activeLayout, activeColumns, currentPage, pageSize, setCurrentPage, setPageSize, setLayout, setColumns } = useKDataIteratorLogic(props as KDataIteratorProps, emit)
 
@@ -123,14 +116,15 @@ const updateSelectAll = (val: boolean) => {
 }
 const updateCurrentPage = (val: number) => {
 	setCurrentPage(val)
-	emitWithLegacy('update:currentPage', ['update:page', 'page-change'], val)
+	if (props.virtualScroll) {
+		emit('update:currentPage', val)
+	}
 }
 const updatePageSize = (val: number) => {
 	setPageSize(val)
-	emitWithLegacy('update:pageSize', ['update:itemsPerPage'], val)
 }
 const updateSearch = (val: string) => {
-	emitWithLegacy('update:search', ['search-change'], val)
+	emit('update:search', val)
 }
 </script>
 

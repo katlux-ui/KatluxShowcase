@@ -96,5 +96,60 @@ describe('KDataIterator.logic branch coverage', () => {
 		await wrapper2.setProps({ page: 2, itemsPerPage: 1 })
 		wrapper2.unmount()
 	})
+
+	it('emits canonical update events once without legacy aliases', async () => {
+		const dp = new CFlatClientDataProvider({
+			data: [
+				{ id: 1, name: 'A' },
+				{ id: 2, name: 'B' },
+				{ id: 3, name: 'C' }
+			],
+			idKey: 'id',
+			pageSize: 1
+		} as any)
+		await dp.setData([
+			{ id: 1, name: 'A' },
+			{ id: 2, name: 'B' },
+			{ id: 3, name: 'C' }
+		])
+
+		const emit = vi.fn()
+		const Comp = defineComponent({
+			props: {
+				dataProvider: { type: Object, required: true },
+				search: String
+			},
+			setup(props) {
+				return useKDataIteratorLogic(props as unknown as KDataIteratorProps, emit as any)
+			},
+			render() {
+				return h('div')
+			}
+		})
+
+		const wrapper = mount(Comp, {
+			props: {
+				dataProvider: dp,
+				search: ''
+			}
+		})
+
+		dp.setPageSize(2)
+		await wrapper.vm.$nextTick()
+		dp.setCurrentPage(2)
+		await wrapper.vm.$nextTick()
+		await wrapper.setProps({ search: 'A' })
+
+		const emittedNames = emit.mock.calls.map(([eventName]) => eventName)
+		expect(emittedNames.filter(name => name === 'update:currentPage')).toHaveLength(1)
+		expect(emittedNames.filter(name => name === 'update:pageSize')).toHaveLength(1)
+		expect(emittedNames.filter(name => name === 'update:search')).toHaveLength(1)
+		expect(emittedNames).not.toContain('update:page')
+		expect(emittedNames).not.toContain('page-change')
+		expect(emittedNames).not.toContain('update:itemsPerPage')
+		expect(emittedNames).not.toContain('search-change')
+
+		wrapper.unmount()
+	})
 })
 

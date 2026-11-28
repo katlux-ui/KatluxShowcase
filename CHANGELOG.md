@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Package Documentation & Licensing**: Standardized `README.md` (with version and license badges) and `LICENSE` (`Apache-2.0`) across all nine publishable monorepo packages, including `@katlux/preset-dark`, `@katlux/block-charts`, `@katlux/block-ecommerce`, `@katlux/mcp-core`, `@katlux/mcp-helper`, and `@katlux/mcp-workflow`.
 - **Single-Warn Deprecation Helper (`MultiTabs`)**: Consolidated `<MultiTabs>` component alias warnings onto `warnDeprecatedOnce()` so dev-mode deprecation notices log once per session.
 
+### Removed
+- **Deprecated Legacy Event Compatibility Aliases (`@katlux/toolkit`, `@katlux/block-ecommerce`)**: Removed `createLegacyEventEmitter` and deprecated legacy event aliases (`@page-change`, `@update:page`, `@update:itemsPerPage`, `@search-change` on `KDataIterator`; `@change` on `KDatePicker`, `KCombobox`, and `KTreePicker`; `@scroll-state-change` on `KCombobox` and `KTreePicker`; `@task-change` on `KGantt`; `@page-change` on `KProductList`) in favor of canonical `update:*` events.
+
 ---
 
 ## [0.3.0-alpha] - 2026-11-16

@@ -1,19 +1,39 @@
-import { describe, it, expect, vi } from 'vitest'
-import { createLegacyEventEmitter } from '../../src/runtime/utils/deprecation'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { warnDeprecatedOnce, clearDeprecationWarnings } from '../../src/runtime/utils/deprecation'
 
 describe('deprecation.ts branch coverage', () => {
-	it('emits primary and legacy events and warns once per legacy event', () => {
-		const emit = vi.fn()
+	beforeEach(() => {
+		clearDeprecationWarnings()
+	})
+
+	it('warns once per key and allows resetting via clearDeprecationWarnings', () => {
 		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-		const emitter = createLegacyEventEmitter('KTest', emit)
 
-		emitter('update:modelValue', ['change'], 123)
-		emitter('update:modelValue', ['change'], 456)
+		warnDeprecatedOnce('Comp:alias', '<Comp> is deprecated.')
+		warnDeprecatedOnce('Comp:alias', '<Comp> is deprecated.')
 
-		expect(emit).toHaveBeenCalledWith('update:modelValue', 123)
-		expect(emit).toHaveBeenCalledWith('change', 123)
-		expect(warnSpy).toHaveBeenCalled()
+		expect(warnSpy).toHaveBeenCalledTimes(1)
+		expect(warnSpy).toHaveBeenCalledWith('[Katlux Toolkit]: <Comp> is deprecated.')
+
+		clearDeprecationWarnings()
+		warnDeprecatedOnce('Comp:alias', '<Comp> is deprecated.')
+		expect(warnSpy).toHaveBeenCalledTimes(2)
+
 		warnSpy.mockRestore()
+	})
+
+	it('suppresses warnings in production mode', () => {
+		const originalEnv = process.env.NODE_ENV
+		process.env.NODE_ENV = 'production'
+		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+		try {
+			warnDeprecatedOnce('Comp:prod', '<Comp> is deprecated.')
+			expect(warnSpy).not.toHaveBeenCalled()
+		} finally {
+			process.env.NODE_ENV = originalEnv
+			warnSpy.mockRestore()
+		}
 	})
 })
 
