@@ -53,18 +53,47 @@ describe('KTree.logic branch coverage', () => {
 		})
 
 		expect(wrapper.vm.loading).toBe(true)
+		expect(Array.from(wrapper.vm.expandedNodes)).toEqual([1])
+
 		await wrapper.setProps({ loading: undefined, searchtext: 'Root', expandedNodes: new Set([1, 2]) })
+		expect(wrapper.vm.loading).toBe(false)
 		expect(emit).toHaveBeenCalledWith('update:searchtext', 'Root')
+		expect(dp1.filter).toEqual(expect.objectContaining({
+			field: { name: 'Root' },
+			active: true
+		}))
+		expect(Array.from(wrapper.vm.expandedNodes)).toEqual([1, 2])
 
+		// toggleNode collapses node 1 and emits node-toggle + update:expandedNodes (Set)
 		wrapper.vm.toggleNode(1)
-		wrapper.vm.selectNode({ id: 1, name: 'Root' })
-		expect(emit).toHaveBeenCalledWith('select', { id: 1, name: 'Root' })
+		expect(wrapper.vm.expandedNodes.has(1)).toBe(false)
+		expect(wrapper.vm.expandedNodes.has(2)).toBe(true)
+		expect(emit).toHaveBeenCalledWith('node-toggle', 1)
+		expect(emit).toHaveBeenCalledWith('update:expandedNodes', expect.any(Set))
 
-		// Swap dataProvider with searchtext & expandedNodes set
+		// selectNode emits all selection events
+		const rootNode = { id: 1, name: 'Root' }
+		wrapper.vm.selectNode(rootNode)
+		expect(emit).toHaveBeenCalledWith('update:modelValue', rootNode)
+		expect(emit).toHaveBeenCalledWith('update:selectedNode', rootNode)
+		expect(emit).toHaveBeenCalledWith('select', rootNode)
+		expect(emit).toHaveBeenCalledWith('node-click', rootNode)
+
+		// Swap dataProvider reapplies active searchtext filter and expandedNodes
 		await wrapper.setProps({ dataProvider: dp2 })
+		expect(dp2.filter).toEqual(expect.objectContaining({
+			field: { name: 'Root' },
+			active: true
+		}))
+		expect(dp2.expandedNodes.has(2)).toBe(true)
+
+		// Disabled state blocks both toggleNode and selectNode
 		await wrapper.setProps({ disabled: true })
+		const emitCountBeforeDisabled = emit.mock.calls.length
 		wrapper.vm.toggleNode(10)
 		wrapper.vm.selectNode({ id: 10 })
+		expect(wrapper.vm.expandedNodes.has(10)).toBe(false)
+		expect(emit.mock.calls).toHaveLength(emitCountBeforeDisabled)
 
 		wrapper.unmount()
 	})
@@ -96,15 +125,20 @@ describe('KTree.logic branch coverage', () => {
 			props: { dataProvider: mockDp, expandedNodes: [1] }
 		})
 
-		expect(mockDp.clearVisibleCache).toHaveBeenCalled()
-		expect(mockDp.updatePageData).toHaveBeenCalled()
-		expect(mockDp.notify).toHaveBeenCalled()
+		expect(mockDp.expandedNodes).toEqual(new Set([1]))
+		expect(mockDp.clearVisibleCache).toHaveBeenCalledTimes(1)
+		expect(mockDp.updatePageData).toHaveBeenCalledTimes(1)
+		expect(mockDp.notify).toHaveBeenCalledTimes(1)
 
-		// Toggle add and delete without dp.toggleNode
+		// Toggle add and delete without dp.toggleNode emits Array when expandedNodes prop is an Array
 		wrapper.vm.toggleNode(2)
 		expect(wrapper.vm.expandedNodes.has(2)).toBe(true)
+		expect(emit).toHaveBeenCalledWith('node-toggle', 2)
+		expect(emit).toHaveBeenLastCalledWith('update:expandedNodes', [1, 2])
+
 		wrapper.vm.toggleNode(2)
 		expect(wrapper.vm.expandedNodes.has(2)).toBe(false)
+		expect(emit).toHaveBeenLastCalledWith('update:expandedNodes', [1])
 
 		wrapper.unmount()
 	})
