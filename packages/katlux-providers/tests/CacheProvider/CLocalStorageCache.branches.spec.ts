@@ -5,8 +5,9 @@ import { CMemoryCache } from '#providers/CacheProvider/CMemoryCache'
 describe('CLocalStorageCache — branch coverage', () => {
 	let cache: CLocalStorageCache
 
-	beforeEach(() => {
+	beforeEach(async () => {
 		localStorage.clear()
+		await CMemoryCache.getInstance().removeByPrefix('')
 		cache = CLocalStorageCache.getInstance()
 		cache.configureQuota({
 			maxEntries: 1000,
@@ -56,28 +57,32 @@ describe('CLocalStorageCache — branch coverage', () => {
 		expect(cache.evictLRU()).toBe(0)
 	})
 
-	it('evictLRU evicts corrupt and oldest entries', () => {
+	it('evictLRU evicts corrupt and oldest entries while preserving newer entries', () => {
 		localStorage.setItem('cache:corrupt', '{bad-json')
 		localStorage.setItem('cache:old', JSON.stringify({ data: '1', timestamp: 100, lifetime: 100000, lastAccessed: 100, accessCount: 1 }))
 		localStorage.setItem('cache:new', JSON.stringify({ data: '2', timestamp: Date.now(), lifetime: 100000, lastAccessed: Date.now(), accessCount: 5 }))
 
 		const evicted = cache.evictLRU(0.5)
-		expect(evicted).toBeGreaterThanOrEqual(1)
+		expect(evicted).toBe(2)
+		expect(localStorage.getItem('cache:corrupt')).toBeNull()
+		expect(localStorage.getItem('cache:old')).toBeNull()
+		expect(localStorage.getItem('cache:new')).not.toBeNull()
 	})
 
-	it('set handles localStorage.setItem throwing QuotaExceededError without throwing', async () => {
+	it('set falls back to CMemoryCache when localStorage.setItem throws QuotaExceededError', async () => {
 		const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
 			throw new DOMException('QuotaExceededError', 'QuotaExceededError')
 		})
 		try {
 			cache.configureQuota({ fallbackToMemory: true })
-			await expect(cache.set('fallback-key', { ok: true }, 60000)).resolves.not.toThrow()
+			await cache.set('fallback-key', { ok: true }, 60000)
+			expect(await CMemoryCache.getInstance().get('fallback-key')).toEqual({ ok: true })
 		} finally {
 			spy.mockRestore()
 		}
 	})
 
-	it('get returns null for missing, corrupt, or expired entries', async () => {
+	it('get returns null for missing, corrupt, or expired entries and evicts expired entries', async () => {
 		expect(await cache.get('nonexistent')).toBeNull()
 
 		localStorage.setItem('cache:corrupt-get', 'not-json')
@@ -85,6 +90,7 @@ describe('CLocalStorageCache — branch coverage', () => {
 
 		localStorage.setItem('cache:expired-get', JSON.stringify({ data: 'old', timestamp: 1, lifetime: 10 }))
 		expect(await cache.get('expired-get')).toBeNull()
+		expect(localStorage.getItem('cache:expired-get')).toBeNull()
 	})
 
 	it('set, get, and remove work for valid entries', async () => {
@@ -107,12 +113,22 @@ describe('CLocalStorageCache — branch coverage', () => {
 		}
 	})
 
-	it('get updates access metadata when accessThrottleMs <= 0 and reads SSR payload', async () => {
+	it('get updates access metadata when unthrottled, skips write-back when throttled, and reads SSR payload', async () => {
 		cache.configureQuota({ accessThrottleMs: 0 })
 		localStorage.setItem('cache:t1', JSON.stringify({ data: 'ok', timestamp: Date.now(), lifetime: 60000, lastAccessed: 0, accessCount: 1 }))
 		expect(await cache.get('t1')).toBe('ok')
 		const updated = JSON.parse(localStorage.getItem('cache:t1')!)
 		expect(updated.accessCount).toBe(2)
+		expect(updated.lastAccessed).toBeGreaterThan(0)
+
+		// Throttled access within accessThrottleMs does not rewrite localStorage
+		cache.configureQuota({ accessThrottleMs: 60_000 })
+		const recentTs = Date.now()
+		localStorage.setItem('cache:t2', JSON.stringify({ data: 'ok2', timestamp: recentTs, lifetime: 60000, lastAccessed: recentTs, accessCount: 5 }))
+		const setItemSpy = vi.spyOn(localStorage, 'setItem')
+		expect(await cache.get('t2')).toBe('ok2')
+		expect(setItemSpy).not.toHaveBeenCalled()
+		setItemSpy.mockRestore()
 
 		const ctx = {
 			payload: {
@@ -126,28 +142,35 @@ describe('CLocalStorageCache — branch coverage', () => {
 		expect(await cache.get('ssr-exp', ctx)).toBeNull()
 	})
 
-	it('set handles nearEntriesLimit, retry failure with fallbackToMemory=false, and SSR fallback', async () => {
+	it('set handles nearEntriesLimit proactive eviction, retry failure with fallbackToMemory=false, and SSR fallback', async () => {
 		cache.configureQuota({ maxEntries: 1, quotaThresholdRatio: 0.5 })
-		localStorage.setItem('cache:existing', JSON.stringify({ data: 'x', timestamp: 1, lifetime: 60000 }))
+		localStorage.setItem('cache:existing', JSON.stringify({ data: 'x', timestamp: 1, lifetime: 60000, lastAccessed: 1 }))
 		await cache.set('new-key', { y: 2 }, 60000)
+		expect(localStorage.getItem('cache:existing')).toBeNull()
+		expect(await cache.get('new-key')).toEqual({ y: 2 })
 
 		const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
 			throw new DOMException('QuotaExceededError', 'QuotaExceededError')
 		})
 		try {
 			cache.configureQuota({ fallbackToMemory: false })
-			await expect(cache.set('fail-key', { z: 3 }, 60000)).rejects.toThrow()
+			await expect(cache.set('fail-key', { z: 3 }, 60000)).rejects.toThrow(/QuotaExceededError/)
+			expect(await CMemoryCache.getInstance().get('fail-key')).toBeNull()
 		} finally {
 			spy.mockRestore()
 		}
 
+		// SSR set with fallbackToMemory delegates to CMemoryCache (writes to SSR payload, never server heap)
 		vi.stubGlobal('window', undefined)
 		cache.configureQuota({ fallbackToMemory: true })
+		const ssrCtx: any = { payload: { data: {} } }
 		try {
-			await expect(cache.set('ssr-mem', { m: 1 }, 60000)).resolves.not.toThrow()
+			await cache.set('ssr-mem', { m: 1 }, 60000, ssrCtx)
+			expect(ssrCtx.payload.data['cache:ssr-mem']?.data).toEqual({ m: 1 })
 		} finally {
 			vi.unstubAllGlobals()
 		}
+		expect(await CMemoryCache.getInstance().get('ssr-mem')).toBeNull()
 	})
 
 	it('removeByPrefix, getRemainingTime, and cleanupExpired cover client and SSR branches', async () => {
@@ -157,12 +180,15 @@ describe('CLocalStorageCache — branch coverage', () => {
 		localStorage.setItem('cache:expired', JSON.stringify({ data: 4, timestamp: 1, lifetime: 10 }))
 		localStorage.setItem('cache:corrupt', '{bad')
 
-		expect(await cache.getRemainingTime('grp:1')).toBeGreaterThan(0)
+		const rem = await cache.getRemainingTime('grp:1')
+		expect(rem).toBeGreaterThan(0)
+		expect(rem).toBeLessThanOrEqual(60000)
 		expect(await cache.getRemainingTime('missing')).toBeNull()
 		expect(await cache.getRemainingTime('corrupt')).toBeNull()
 
 		await cache.removeByPrefix('grp:')
 		expect(localStorage.getItem('cache:grp:1')).toBeNull()
+		expect(localStorage.getItem('cache:grp:2')).toBeNull()
 		expect(localStorage.getItem('cache:keep')).not.toBeNull()
 
 		await cache.cleanupExpired()
@@ -172,11 +198,13 @@ describe('CLocalStorageCache — branch coverage', () => {
 
 		vi.stubGlobal('window', undefined)
 		try {
-			const ctx = { payload: { data: { 'cache:a': 1, 'cache:b:1': 2 } } }
+			const ctx = { payload: { data: { 'cache:a': 1, 'cache:b:1': 2, 'cache:keep': 3 } } }
 			await cache.remove('a', ctx)
 			expect(ctx.payload.data['cache:a']).toBeUndefined()
+			expect(ctx.payload.data['cache:keep']).toBe(3)
 			await cache.removeByPrefix('b:', ctx)
 			expect(ctx.payload.data['cache:b:1']).toBeUndefined()
+			expect(ctx.payload.data['cache:keep']).toBe(3)
 			expect(await cache.getRemainingTime('keep')).toBeNull()
 		} finally {
 			vi.unstubAllGlobals()

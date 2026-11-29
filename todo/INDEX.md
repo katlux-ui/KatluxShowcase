@@ -34,7 +34,7 @@
 | `[TASK-184-01]` | `[x] CLOSED` | `post-opensource` | `@katlux/providers` | Review and remediate unintended production code change in encryptionBatchHelpers | [TASK-184-01](tasks/TASK-184-01-review-and-remediate-encryption-batch-helpers-change.md) |
 | `[TASK-184-02]` | `[x] CLOSED` | `post-opensource` | `@katlux/providers` | Audit and strengthen DataProvider branch coverage specs | [TASK-184-02](tasks/TASK-184-02-audit-strengthen-dataprovider-branch-coverage-specs.md) |
 | `[TASK-184-03]` | `[x] CLOSED` | `post-opensource` | `@katlux/providers` | Audit and strengthen EncryptionProvider branch coverage specs | [TASK-184-03](tasks/TASK-184-03-audit-strengthen-encryptionprovider-branch-coverage-specs.md) |
-| `[TASK-184-04]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Audit and strengthen CacheProvider, RequestProvider, and utils branch coverage specs | [TASK-184-04](tasks/TASK-184-04-audit-strengthen-cache-request-utils-branch-coverage-specs.md) |
+| `[TASK-184-04]` | `[x] CLOSED` | `post-opensource` | `@katlux/providers` | Audit and strengthen CacheProvider, RequestProvider, and utils branch coverage specs | [TASK-184-04](tasks/TASK-184-04-audit-strengthen-cache-request-utils-branch-coverage-specs.md) |
 | `[TASK-184-05]` | `[ ] TODO` | `post-opensource` | `@katlux/toolkit` | Audit and strengthen @katlux/toolkit branch coverage specs | [TASK-184-05](tasks/TASK-184-05-audit-strengthen-toolkit-branch-coverage-specs.md) |
 | `[TASK-184-06]` | `[ ] TODO` | `post-opensource` | Monorepo | Expand Vitest per-package coverage thresholds across all 9 packages | [TASK-184-06](tasks/TASK-184-06-expand-vitest-per-package-coverage-thresholds-all-9-packages.md) |
 | `[TASK-186]` | `[ ] TODO` | `v0.5.0-opensource` | — | Remove route-level cache from showcase write endpoints and cache GET only | [TASK-186](tasks/TASK-186-remove-route-level-cache-from-showcase-write-endpoints-and-cache.md) |
@@ -69,6 +69,7 @@
 | `[TASK-227]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-helper` | Standardize package-level types.ts at root of @katlux/mcp-helper | [TASK-227](tasks/TASK-227-standardize-package-level-types-ts-at-root-of-katlux-mcp-helper.md) |
 | `[TASK-228]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Standardize package-level types.ts at root of @katlux/mcp-workflow | [TASK-228](tasks/TASK-228-standardize-package-level-types-ts-at-root-of-katlux-mcp-workflow.md) |
 | `[TASK-229]` | `[ ] TODO` | `v0.5.0-opensource` | `@katlux/mcp-core` | Security: Bound regex/parsing CPU time and JSON nesting depth | [TASK-229](tasks/TASK-229-security-bound-regex-parsing-cpu-time-and-json-nesting-depth.md) |
+| `[TASK-230]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Move cleanupExpired() invocation out of ACacheProvider constructor into concrete subclasses | [TASK-230](tasks/TASK-230-move-cleanup-expired-out-of-acacheprovider-constructor.md) |
 
 ---
 

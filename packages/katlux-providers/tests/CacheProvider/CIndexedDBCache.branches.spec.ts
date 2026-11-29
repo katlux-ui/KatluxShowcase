@@ -1,11 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { CIndexedDBCache } from '#providers/CacheProvider/CIndexedDBCache'
+import { CMemoryCache } from '#providers/CacheProvider/CMemoryCache'
 import { KatluxIndexedDB } from '#providers/CacheProvider/KatluxIndexedDB'
 
 describe('CIndexedDBCache — branch coverage', () => {
 	let cache: CIndexedDBCache
 
-	beforeEach(() => {
+	beforeEach(async () => {
+		await CMemoryCache.getInstance().removeByPrefix('')
 		cache = CIndexedDBCache.getInstance('test-store')
 		cache.configureQuota({
 			maxEntries: 100,
@@ -147,7 +149,7 @@ describe('CIndexedDBCache — branch coverage', () => {
 			return req
 		}
 
-		// Valid entry with accessThrottleMs <= 0 -> updates lastAccessed
+		// Valid entry with accessThrottleMs <= 0 -> updates lastAccessed & increments accessCount
 		cache.configureQuota({ accessThrottleMs: 0 })
 		vi.spyOn(KatluxIndexedDB, 'getStore').mockResolvedValue({
 			get: () => makeReq({ data: 'v1', timestamp: Date.now(), lifetime: 60000, lastAccessed: 0, accessCount: 1 }),
@@ -155,7 +157,23 @@ describe('CIndexedDBCache — branch coverage', () => {
 			delete: (k: string) => { delSpy(k); return makeReq(undefined) },
 		} as any)
 		expect(await cache.get('k1')).toBe('v1')
-		expect(putSpy).toHaveBeenCalled()
+		expect(putSpy).toHaveBeenCalledTimes(1)
+		expect(putSpy).toHaveBeenCalledWith(
+			expect.objectContaining({ data: 'v1', accessCount: 2 }),
+			'cache:k1'
+		)
+		expect(putSpy.mock.calls[0][0].lastAccessed).toBeGreaterThan(0)
+
+		// Throttled access within accessThrottleMs skips write-back put
+		putSpy.mockClear()
+		cache.configureQuota({ accessThrottleMs: 60_000 })
+		const recentTs = Date.now()
+		vi.spyOn(KatluxIndexedDB, 'getStore').mockResolvedValue({
+			get: () => makeReq({ data: 'v-throttled', timestamp: recentTs, lifetime: 60000, lastAccessed: recentTs, accessCount: 3 }),
+			put: (val: any, k: string) => { putSpy(val, k); return makeReq(undefined) },
+		} as any)
+		expect(await cache.get('k-throttled')).toBe('v-throttled')
+		expect(putSpy).not.toHaveBeenCalled()
 
 		// Expired entry -> deletes
 		vi.spyOn(KatluxIndexedDB, 'getStore').mockResolvedValue({
@@ -185,31 +203,43 @@ describe('CIndexedDBCache — branch coverage', () => {
 			setTimeout(() => req.onsuccess?.(), 0)
 			return req
 		}
+		const putSpy = vi.fn()
 		vi.spyOn(cache, 'estimateStorageUsage').mockResolvedValue({ quota: 100, usage: 90, ratio: 0.9, isNearQuota: true })
 		const evictSpy = vi.spyOn(cache, 'evictLRU').mockResolvedValue(1)
 		vi.spyOn(KatluxIndexedDB, 'getStore').mockResolvedValue({
-			put: () => makeReq(),
+			put: (entry: any, key: string) => { putSpy(entry, key); return makeReq() },
 		} as any)
 
 		await cache.set('k1', { a: 1 }, 60000)
 		expect(evictSpy).toHaveBeenCalledWith(0.25)
+		expect(putSpy).toHaveBeenCalledWith(
+			expect.objectContaining({ data: { a: 1 }, lifetime: 60000, accessCount: 1 }),
+			'cache:k1'
+		)
 
-		// Put fails -> reactive eviction + fallbackToMemory
+		// Put fails -> reactive eviction (0.35) + fallbackToMemory stores value in CMemoryCache
+		evictSpy.mockClear()
 		vi.spyOn(KatluxIndexedDB, 'getStore').mockRejectedValue(new Error('quota'))
 		cache.configureQuota({ fallbackToMemory: true })
-		await expect(cache.set('k-mem', { b: 2 }, 60000)).resolves.not.toThrow()
+		await cache.set('k-mem', { b: 2 }, 60000)
+		expect(evictSpy).toHaveBeenCalledWith(0.35)
+		expect(await CMemoryCache.getInstance().get('k-mem')).toEqual({ b: 2 })
 
 		cache.configureQuota({ fallbackToMemory: false })
-		await expect(cache.set('k-fail', { c: 3 }, 60000)).rejects.toThrow()
+		await expect(cache.set('k-fail', { c: 3 }, 60000)).rejects.toThrow('quota')
+		expect(await CMemoryCache.getInstance().get('k-fail')).toBeNull()
 
-		// SSR set with fallbackToMemory
+		// SSR set with fallbackToMemory delegates to CMemoryCache (writes to SSR payload, never server heap)
 		vi.stubGlobal('window', undefined)
 		cache.configureQuota({ fallbackToMemory: true })
+		const ssrCtx: any = { payload: { data: {} } }
 		try {
-			await expect(cache.set('k-ssr', { d: 4 }, 60000)).resolves.not.toThrow()
+			await cache.set('k-ssr', { d: 4 }, 60000, ssrCtx)
+			expect(ssrCtx.payload.data['cache:k-ssr']?.data).toEqual({ d: 4 })
 		} finally {
 			vi.unstubAllGlobals()
 		}
+		expect(await CMemoryCache.getInstance().get('k-ssr')).toBeNull()
 	})
 
 	it('remove, removeByPrefix, getRemainingTime, and cleanupExpired cover client and SSR branches', async () => {
@@ -220,7 +250,7 @@ describe('CIndexedDBCache — branch coverage', () => {
 		}
 		const deleted: string[] = []
 		const now = Date.now()
-		vi.spyOn(KatluxIndexedDB, 'getStore').mockResolvedValue({
+		const getStoreSpy = vi.spyOn(KatluxIndexedDB, 'getStore').mockResolvedValue({
 			delete: (k: string) => { deleted.push(k); return makeReq() },
 			getAllKeys: () => makeReq(['cache:p:1', 'cache:p:2', 'cache:other']),
 			get: (k: string) => makeReq(
@@ -233,13 +263,16 @@ describe('CIndexedDBCache — branch coverage', () => {
 		} as any)
 
 		await cache.remove('x')
-		expect(deleted).toContain('cache:x')
+		expect(deleted).toEqual(['cache:x'])
 
+		deleted.length = 0
 		await cache.removeByPrefix('p:')
-		expect(deleted).toContain('cache:p:1')
-		expect(deleted).toContain('cache:p:2')
+		expect(deleted).toEqual(['cache:p:1', 'cache:p:2'])
+		expect(deleted).not.toContain('cache:other')
 
-		expect(await cache.getRemainingTime('p:2')).toBeGreaterThan(0)
+		const remaining = await cache.getRemainingTime('p:2')
+		expect(remaining).toBeGreaterThan(0)
+		expect(remaining).toBeLessThanOrEqual(60000)
 		expect(await cache.getRemainingTime('missing')).toBeNull()
 
 		deleted.length = 0
@@ -247,6 +280,7 @@ describe('CIndexedDBCache — branch coverage', () => {
 		expect(deleted).toEqual(['cache:p:1'])
 
 		// SSR branches
+		getStoreSpy.mockClear()
 		vi.stubGlobal('window', undefined)
 		try {
 			const ctx = {
@@ -254,15 +288,19 @@ describe('CIndexedDBCache — branch coverage', () => {
 					data: {
 						'cache:x': { data: 1 },
 						'cache:p:1': { data: 2 },
+						'cache:keep': { data: 3 },
 					},
 				},
 			}
 			await cache.remove('x', ctx)
 			expect(ctx.payload.data['cache:x']).toBeUndefined()
+			expect(ctx.payload.data['cache:keep']).toEqual({ data: 3 })
 			await cache.removeByPrefix('p:', ctx)
 			expect(ctx.payload.data['cache:p:1']).toBeUndefined()
+			expect(ctx.payload.data['cache:keep']).toEqual({ data: 3 })
 			expect(await cache.getRemainingTime('p:2')).toBeNull()
 			await cache.cleanupExpired()
+			expect(getStoreSpy).not.toHaveBeenCalled()
 		} finally {
 			vi.unstubAllGlobals()
 		}

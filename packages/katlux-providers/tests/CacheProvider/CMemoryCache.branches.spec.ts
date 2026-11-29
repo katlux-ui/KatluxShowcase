@@ -15,7 +15,7 @@ describe('CMemoryCache branch coverage', () => {
 		vi.restoreAllMocks()
 	})
 
-	it('hydrates from SSR payload on construction and handles errors', () => {
+	it('hydrates from SSR payload on construction and handles errors', async () => {
 		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 		vi.spyOn(hydration, 'getSSRPayload').mockReturnValueOnce({
 			'cache:hydrated': { data: 'val', timestamp: Date.now(), lifetime: 10000 },
@@ -24,17 +24,19 @@ describe('CMemoryCache branch coverage', () => {
 		})
 
 		cache = CMemoryCache.getInstance()
-		expect((CMemoryCache as any)._storage.has('cache:hydrated')).toBe(true)
+		expect(await cache.get('hydrated')).toBe('val')
 		expect((CMemoryCache as any)._storage.has('cache:invalid')).toBe(false)
+		expect((CMemoryCache as any)._storage.has('other')).toBe(false)
 
-		// Error during hydration
+		// Error during hydration warns and still initializes usable empty storage
 		;(CMemoryCache as any).instance = null
 		;(CMemoryCache as any)._storage = null
 		vi.spyOn(hydration, 'getSSRPayload').mockImplementationOnce(() => {
 			throw new Error('hydration boom')
 		})
-		CMemoryCache.getInstance()
-		expect(warnSpy).toHaveBeenCalled()
+		const recovered = CMemoryCache.getInstance()
+		expect(warnSpy).toHaveBeenCalledTimes(1)
+		expect(await recovered.getKeyList()).toEqual([])
 	})
 
 	it('handles getKeyList on client and server', async () => {
@@ -80,19 +82,23 @@ describe('CMemoryCache branch coverage', () => {
 		expect(await cache.get('err', { event: {} })).toBeNull()
 		expect(warnSpy).toHaveBeenCalled()
 
-		// Client: expired in storage -> deleted, then SSR fallback
+		// Client: expired in storage -> deleted, then hydrated from SSR fallback and cached locally
 		;(CMemoryCache as any)._storage.set('cache:exp', { data: 'old', timestamp: now - 10000, lifetime: 1000 })
-		vi.spyOn(hydration, 'getSSRPayload').mockReturnValueOnce({
+		const ssrSpy = vi.spyOn(hydration, 'getSSRPayload').mockReturnValueOnce({
 			'cache:exp': { data: 'fresh', timestamp: now, lifetime: 5000 }
 		})
 		expect(await cache.get('exp')).toBe('fresh')
-		expect(await cache.get('exp')).toBe('fresh') // now from storage
+		ssrSpy.mockClear()
+		expect(await cache.get('exp')).toBe('fresh') // served directly from local storage without hitting SSR payload again
+		expect(ssrSpy).not.toHaveBeenCalled()
 
-		// Client: SSR fallback error
+		// Client: SSR fallback error warns and returns null
+		warnSpy.mockClear()
 		vi.spyOn(hydration, 'getSSRPayload').mockImplementationOnce(() => {
 			throw new Error('client ssr fail')
 		})
 		expect(await cache.get('missing')).toBeNull()
+		expect(warnSpy).toHaveBeenCalledTimes(1)
 	})
 
 	it('handles set, remove, and removeByPrefix on server and client', async () => {
@@ -116,21 +122,24 @@ describe('CMemoryCache branch coverage', () => {
 			}
 		}
 		await cache.set('c', 3, 5000, badCtx)
-		expect(warnSpy).toHaveBeenCalled()
+		expect(warnSpy).toHaveBeenCalledTimes(1)
 
 		// Server remove
 		await cache.remove('a', ctx1)
 		expect(ctx1.payload.data['cache:a']).toBeUndefined()
 		await cache.remove('c', badCtx)
+		expect(warnSpy).toHaveBeenCalledTimes(2)
 
-		// Server removeByPrefix
+		// Server removeByPrefix removes all matching keys and preserves others
 		await cache.set('p_1', 1, 5000, ctx1)
 		await cache.set('p_2', 2, 5000, ctx1)
 		await cache.set('other', 3, 5000, ctx1)
 		await cache.removeByPrefix('p_', ctx1)
 		expect(ctx1.payload.data['cache:p_1']).toBeUndefined()
-		expect(ctx1.payload.data['cache:other']).toBeDefined()
+		expect(ctx1.payload.data['cache:p_2']).toBeUndefined()
+		expect(ctx1.payload.data['cache:other'].data).toBe(3)
 		await cache.removeByPrefix('p_', badCtx)
+		expect(warnSpy).toHaveBeenCalledTimes(3)
 
 		// Client remove & removeByPrefix
 		await cache.set('x_1', 1, 5000)
@@ -150,13 +159,17 @@ describe('CMemoryCache branch coverage', () => {
 		// Client getRemainingTime
 		expect(await cache.getRemainingTime('missing')).toBeNull()
 		await cache.set('rem', 'v', 5000)
-		expect(await cache.getRemainingTime('rem')).toBeGreaterThan(0)
+		const clientRem = await cache.getRemainingTime('rem')
+		expect(clientRem).toBeGreaterThan(0)
+		expect(clientRem).toBeLessThanOrEqual(5000)
 
 		// Server getRemainingTime
 		vi.spyOn(hydration, 'getSSRPayload').mockReturnValueOnce({
 			'cache:srem': { data: 'v', timestamp: now, lifetime: 5000 }
 		})
-		expect(await cache.getRemainingTime('srem', { event: {} })).toBeGreaterThan(0)
+		const serverRem = await cache.getRemainingTime('srem', { event: {} })
+		expect(serverRem).toBeGreaterThan(0)
+		expect(serverRem).toBeLessThanOrEqual(5000)
 
 		vi.spyOn(hydration, 'getSSRPayload').mockReturnValueOnce({})
 		expect(await cache.getRemainingTime('missing', { event: {} })).toBeNull()
