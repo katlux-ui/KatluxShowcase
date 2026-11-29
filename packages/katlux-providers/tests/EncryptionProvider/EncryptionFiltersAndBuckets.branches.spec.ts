@@ -365,6 +365,22 @@ describe('rewriteEncryptedFilters — branch coverage', () => {
 		)
 		expect((res1.filters as any).operator).toBe(EDataFilterOperator.And)
 		expect((res1.filters as any).field).toHaveLength(4)
+		// Child 0: exact blind-index rewrite without plaintext leakage
+		expect((res1.filters as any).field[0]).toMatchObject({
+			operator: EDataFilterOperator.In,
+			field: { email_bidx: expect.any(Array) }
+		})
+		expect((res1.filters as any).field[0].field.email_bidx).toHaveLength(1)
+		expect((res1.filters as any).field[0].field.email_bidx[0]).not.toContain('alice@example.com')
+		// Child 1: OR preserving rewritten trigram column + untouched plaintext status filter
+		expect((res1.filters as any).field[1].operator).toBe(EDataFilterOperator.Or)
+		expect(JSON.stringify((res1.filters as any).field[1])).toContain('name_tri')
+		expect(JSON.stringify((res1.filters as any).field[1])).toContain('"status":"active"')
+		expect(JSON.stringify((res1.filters as any).field[1])).not.toContain('Alice')
+		// Child 2: NAND on exact blind index + plain field retains NAND rewrite
+		expect((res1.filters as any).field[2].operator).toBe(EDataFilterOperator.Nand)
+		expect(JSON.stringify((res1.filters as any).field[2])).toContain('email_bidx')
+		expect(JSON.stringify((res1.filters as any).field[2])).not.toContain('bob@example.com')
 		// Negated approximate bucket filter `{ nor: { age: { gte: 20 } } }` must emit match-all rather than unsafe NOR pushdown
 		expect((res1.filters as any).field[3]).toEqual({
 			operator: EDataFilterOperator.And,
@@ -424,17 +440,28 @@ describe('rewriteEncryptedFilters — branch coverage', () => {
 		// Blind index: ==, !=, in, nin
 		const eqRes = await rewriteEncryptedFilters({ operator: '==', field: { email: 'a@b.com' } } as any, opts)
 		expect((eqRes.filters as any).operator).toBe(EDataFilterOperator.In)
-		expect((eqRes.filters as any).field.email_bidx.length).toBeGreaterThan(0)
+		expect((eqRes.filters as any).field.email_bidx.length).toBeGreaterThanOrEqual(4)
+		expect((eqRes.filters as any).field.email_bidx.every((t: string) => !t.includes('a@b.com'))).toBe(true)
 
 		const ninRes = await rewriteEncryptedFilters({ field: 'email', operator: 'nin', value: new Set(['a@b.com', 'b@c.com']) } as any, opts)
 		expect((ninRes.filters as any).operator).toBe(EDataFilterOperator.NotIn)
+		expect((ninRes.filters as any).field).toBe('email_bidx')
+		expect(Array.isArray((ninRes.filters as any).value)).toBe(true)
+		expect((ninRes.filters as any).value.length).toBeGreaterThanOrEqual(8)
+		expect((ninRes.filters as any).value.every((t: string) => !t.includes('a@b.com') && !t.includes('b@c.com'))).toBe(true)
 
 		// Trigram: contains, like, scalar in -> multi-kid OR branches
 		const triRes = await rewriteEncryptedFilters({ operator: EDataFilterOperator.Like, field: { bio: 'developer' } } as any, opts)
 		expect((triRes.filters as any).operator).toBe(EDataFilterOperator.Or)
+		expect((triRes.filters as any).field).toHaveLength(2)
+		expect(JSON.stringify(triRes.filters)).toContain('bio_trigrams')
+		expect(JSON.stringify(triRes.filters)).not.toContain('developer')
 
 		const scalarInRes = await rewriteEncryptedFilters({ field: 'bio', operator: 'in', value: 'dev' } as any, opts)
 		expect((scalarInRes.filters as any).operator).toBe(EDataFilterOperator.Or)
+		expect((scalarInRes.filters as any).field).toHaveLength(2)
+		expect(JSON.stringify(scalarInRes.filters)).toContain('bio_trigrams')
+		expect(JSON.stringify(scalarInRes.filters)).not.toContain('"dev"')
 
 		// Short trigram query throws
 		await expect(
@@ -445,6 +472,7 @@ describe('rewriteEncryptedFilters — branch coverage', () => {
 		const betweenRes = await rewriteEncryptedFilters({ field: 'score', operator: 'between', value: [100, 250] } as any, opts)
 		expect((betweenRes.filters as any).operator).toBe(EDataFilterOperator.In)
 		expect((betweenRes.filters as any).field).toBe('score_bucket')
+		expect((betweenRes.filters as any).value).toEqual(['100-199', '200-299'])
 
 		const unboundedNeq = await rewriteEncryptedFilters({ operator: '!=', field: { score: 150 } } as any, opts)
 		expect(unboundedNeq.filters).toEqual({ operator: EDataFilterOperator.And, field: [], active: true })

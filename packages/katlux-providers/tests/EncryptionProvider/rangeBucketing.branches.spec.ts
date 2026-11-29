@@ -54,6 +54,7 @@ describe('rangeBucketing — branch coverage', () => {
 		expect(() =>
 			validateRangeBucketConfig({ type: 'tier', thresholds: [100, 120], allowNarrowStep: true })
 		).not.toThrow()
+		expect(warnSpy).toHaveBeenCalledTimes(1)
 		expect(() =>
 			validateRangeBucketConfig({ type: 'date', granularity: 'month' }, 'dob', { allowSensitiveBucket: true })
 		).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
@@ -64,9 +65,11 @@ describe('rangeBucketing — branch coverage', () => {
 				{ allowSensitiveBucket: true }
 			)
 		).not.toThrow()
+		expect(warnSpy).toHaveBeenCalledTimes(2)
 		expect(() =>
 			validateRangeBucketConfig({ type: 'date', granularity: 'year' }, 'dob', { allowSensitiveBucket: true })
 		).not.toThrow()
+		expect(warnSpy).toHaveBeenCalledTimes(2)
 		warnSpy.mockRestore()
 	})
 })
