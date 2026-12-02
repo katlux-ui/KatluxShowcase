@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { watch, nextTick } from 'vue'
-import { extractProviderItems, useChartData } from './useChartData'
+import { extractProviderItems, useChartData } from '#block-charts/composables/useChartData'
 import { CFlatServerDataProvider, CTreeServerDataProvider, CAPIFlatClientDataProvider, CFlatClientDataProvider } from '@katlux/providers'
 
 describe('useChartData', () => {

@@ -12,7 +12,7 @@ describe('KAreaChart stacked area computation', () => {
 	})
 
 	it('findNearestX correctly maps pixel coordinates to nearest data point in area chart data', async () => {
-		const { useChartHitTest } = await import('../../composables/useChartHitTest')
+		const { useChartHitTest } = await import('#block-charts/composables/useChartHitTest')
 		const { findNearestX } = useChartHitTest()
 
 		const items = [

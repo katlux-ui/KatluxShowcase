@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cleanNumber, safeMax, safeMin } from './chartUtils'
+import { cleanNumber, safeMax, safeMin } from '#block-charts/composables/chartUtils'
 
 describe('chartUtils', () => {
 	describe('cleanNumber', () => {

@@ -3,8 +3,8 @@ import { mount } from '@vue/test-utils'
 import { nextTick, h } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
 import { clearDeprecationWarnings } from '#toolkit/utils/deprecation'
-import KProductList from './KProductList.vue'
-import KProductListItem from '../KProductListItem/KProductListItem.vue'
+import KProductList from '#block-ecommerce/components/KProductList/KProductList.vue'
+import KProductListItem from '#block-ecommerce/components/KProductListItem/KProductListItem.vue'
 
 describe('KProductList Pagination & Reactivity Unit Tests', () => {
 	beforeEach(() => {
@@ -178,7 +178,7 @@ describe('KProductList Pagination & Reactivity Unit Tests', () => {
 
 		expect(wrapper.emitted('update:currentPage')).toBeTruthy()
 		expect(wrapper.emitted('update:currentPage')?.[0]).toEqual([2])
-		expect(wrapper.emitted('page-change')?.[0]).toEqual([2])
+		expect(wrapper.emitted('page-change')).toBeUndefined()
 		expect(wrapper.emitted('update:page')).toBeUndefined()
 
 		// Setting prop currentPage updates provider

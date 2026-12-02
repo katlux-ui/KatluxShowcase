@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { cleanNumber, safeMin, safeMax } from './chartUtils'
-import { useChartAxes } from './useChartAxes'
+import { cleanNumber, safeMin, safeMax } from '#block-charts/composables/chartUtils'
+import { useChartAxes } from '#block-charts/composables/useChartAxes'
 import { ref } from 'vue'
 
 describe('Charts Engine — Robustness & Worst Cases (TASK-010)', () => {

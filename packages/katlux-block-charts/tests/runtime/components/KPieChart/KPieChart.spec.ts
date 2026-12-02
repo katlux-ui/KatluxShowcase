@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cleanNumber } from '../../composables/chartUtils'
+import { cleanNumber } from '#block-charts/composables/chartUtils'
 
 describe('KPieChart negative value & slice safety', () => {
 	it('clamps negative values to 0 to prevent inverted arc sweeps', () => {

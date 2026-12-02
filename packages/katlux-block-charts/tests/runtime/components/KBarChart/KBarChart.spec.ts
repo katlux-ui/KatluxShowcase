@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { ref, computed } from 'vue'
-import { cleanNumber, safeMax, safeMin } from '../../composables/chartUtils'
+import { cleanNumber, safeMax, safeMin } from '#block-charts/composables/chartUtils'
 
 describe('KBarChart logic & robustness', () => {
 	it('calculates maxValue properly even with string numbers like "1, 200"', () => {

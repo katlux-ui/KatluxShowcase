@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { useChartAnimation, easeOut } from './useChartAnimation'
+import { useChartAnimation, easeOut } from '#block-charts/composables/useChartAnimation'
 
 describe('easeOut', () => {
 	it('returns 0 at t=0', () => {

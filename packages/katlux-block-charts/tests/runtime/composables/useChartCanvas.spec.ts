@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { useChartCanvas } from './useChartCanvas'
+import { useChartCanvas } from '#block-charts/composables/useChartCanvas'
 
 // Build a minimal canvas mock
 const makeCanvasMock = (rectWidth = 800, rectHeight = 400) => {

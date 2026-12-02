@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick, h } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
-import KProductList from './KProductList.vue'
+import KProductList from '#block-ecommerce/components/KProductList/KProductList.vue'
 
 describe('KProductList Virtualization Unit Tests (TASK-002)', () => {
 	const defaultGlobal = {

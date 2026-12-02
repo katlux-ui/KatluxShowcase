@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatCurrencyPrice, useKProductListItemLogic } from './KProductListItem.logic'
+import { formatCurrencyPrice, useKProductListItemLogic } from '#block-ecommerce/components/KProductListItem/KProductListItem.logic'
 
 describe('KProductListItem currency formatting and resilience', () => {
 	it('formats Turkish Lira properly with "TRY" or "TL" without throwing RangeError', () => {
@@ -53,7 +53,7 @@ describe('KProductListItem currency formatting and resilience', () => {
 
 	it('falls back to placeholder when image fails to load', async () => {
 		const { mount } = await import('@vue/test-utils')
-		const { default: KProductListItem } = await import('./KProductListItem.vue')
+		const { default: KProductListItem } = await import('#block-ecommerce/components/KProductListItem/KProductListItem.vue')
 
 		const wrapper = mount(KProductListItem, {
 			props: {

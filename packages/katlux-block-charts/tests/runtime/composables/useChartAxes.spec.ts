@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { ref } from 'vue'
-import { useChartAxes, parseValue } from './useChartAxes'
+import { useChartAxes, parseValue } from '#block-charts/composables/useChartAxes'
 
 describe('useChartAxes', () => {
 	it('parseValue correctly handles numeric strings formatted with commas like "1, 200"', () => {

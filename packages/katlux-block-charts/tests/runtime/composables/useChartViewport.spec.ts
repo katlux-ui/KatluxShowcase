@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { ref, watch } from 'vue'
-import { useChartViewport } from './useChartViewport'
+import { useChartViewport } from '#block-charts/composables/useChartViewport'
 
 describe('useChartViewport', () => {
 	const createMockWheelEvent = (opts: { ctrlKey?: boolean; shiftKey?: boolean; deltaY?: number; deltaX?: number }) => {

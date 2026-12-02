@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { useChartCanvas } from './useChartCanvas'
+import { useChartCanvas } from '#block-charts/composables/useChartCanvas'
 
 describe('chartResize & hidden tab mount handling', () => {
 	it('increments resizeTick when canvas is resized from 0 to positive dimensions (tab becomes visible)', () => {

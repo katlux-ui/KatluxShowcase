@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 
 describe('Katlux Preset Dark Suite (@katlux/preset-dark)', () => {
 	it('defines valid [data-preset~="dark"] selector in css-variables.scss', () => {
-		const scssPath = resolve(__dirname, 'assets/scss/css-variables.scss')
+		const scssPath = resolve(__dirname, '../../src/runtime/assets/scss/css-variables.scss')
 		expect(existsSync(scssPath)).toBe(true)
 
 		const content = readFileSync(scssPath, 'utf8')
@@ -12,7 +12,7 @@ describe('Katlux Preset Dark Suite (@katlux/preset-dark)', () => {
 	})
 
 	it('includes core color tokens and dark palette variables', () => {
-		const scssPath = resolve(__dirname, 'assets/scss/css-variables.scss')
+		const scssPath = resolve(__dirname, '../../src/runtime/assets/scss/css-variables.scss')
 		const content = readFileSync(scssPath, 'utf8')
 
 		// Semantic colors

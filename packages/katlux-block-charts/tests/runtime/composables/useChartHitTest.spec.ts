@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { computed } from 'vue'
-import { useChartHitTest } from './useChartHitTest'
+import { useChartHitTest } from '#block-charts/composables/useChartHitTest'
 
 // Minimal axes mock — matches IChartAxesContext interface used by hit-test
 const makeAxes = (xMin = 0, xMax = 10, yMin = 0, yMax = 100, plotLeft = 0, plotWidth = 500) => ({

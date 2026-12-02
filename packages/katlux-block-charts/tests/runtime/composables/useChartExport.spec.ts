@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { useChartExport } from './useChartExport'
+import { useChartExport } from '#block-charts/composables/useChartExport'
 
 describe('useChartExport', () => {
 	it('exportSvg embeds canvas image data into the SVG so the output is not an empty clipPath', () => {

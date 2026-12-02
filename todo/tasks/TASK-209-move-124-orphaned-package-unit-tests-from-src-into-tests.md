@@ -1,12 +1,14 @@
 # [TASK-209] Move 124 orphaned package unit tests from src/ into tests/
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/block-charts`, `@katlux/block-ecommerce`, `@katlux/preset-modern`, `@katlux/preset-dark`
 - **Type**: `Refactor`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:13:35.021Z
+- **Updated**: 2026-12-02
+- **Closed At**: 2026-12-02T09:07:20.863Z
 
 ---
 
@@ -33,6 +35,6 @@ Replaces draft TASK-140 (which proposed reverting vitest.config.ts against .agen
 
 ## 4. Acceptance Criteria
 
-- [ ] Move all 21 spec files (124 tests) in katlux-block-charts, katlux-block-ecommerce, katlux-preset-modern, and katlux-preset-dark from src/ into each package's tests/ directory mirroring src/ 1:1
-- [ ] Keep vitest.config.ts strict on packages/*/tests/**/*.spec.ts (do not re-add packages/*/src/**/*.spec.ts)
-- [ ] Verify all 124 tests are discovered and pass via npm run ai:test
+- [x] Move all 21 spec files (124 tests) in katlux-block-charts, katlux-block-ecommerce, katlux-preset-modern, and katlux-preset-dark from src/ into each package's tests/ directory mirroring src/ 1:1
+- [x] Keep vitest.config.ts strict on packages/*/tests/**/*.spec.ts (do not re-add packages/*/src/**/*.spec.ts)
+- [x] Verify all 124 tests are discovered and pass via npm run ai:test
