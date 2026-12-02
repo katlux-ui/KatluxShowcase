@@ -14,7 +14,7 @@
  *   6. Optionally adds "ai:check" script to package.json with --scripts
  *
  * Usage:
- *   npx @katlux/toolkit katlux-ai-init [options]
+ *   npx @katlux/toolkit@alpha katlux-ai-init [options]
  *
  * Options:
  *   --cursor     Configure Cursor MCP (.cursor/mcp.json)
@@ -407,7 +407,7 @@ export async function runAiInit(options = {}) {
 ${BOLD}Katlux AI Assistant & MCP Initializer${RESET}
 
 ${BOLD}Usage:${RESET}
-  npx @katlux/toolkit katlux-ai-init [options]
+  npx @katlux/toolkit@alpha katlux-ai-init [options]
 
 ${BOLD}Options:${RESET}
   ${CYAN}--cursor${RESET}     Configure Cursor MCP (.cursor/mcp.json)

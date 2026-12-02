@@ -15,7 +15,7 @@
 - **Stacked Presets & Theming**: Compose and override design presets at runtime (e.g. `['dark', 'modern']` over `default`) with zero-runtime CSS custom properties.
 - **Headless Reactive DataProviders**: Built-in pagination, sorting, filtering, batch ingestion, and client/server caching via `@katlux/providers`.
 - **Optional Searchable Encryption**: Client-side AEAD (`AES-GCM`) and searchable encryption for sensitive tabular datasets out of the box.
-- **AI & MCP-Native Tooling**: Ships modular AI skills (`npx @katlux/toolkit katlux-ai-init --all`) and MCP servers (`@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow`) for coding assistants.
+- **AI & MCP-Native Tooling**: Ships modular AI skills (`npx @katlux/toolkit@alpha katlux-ai-init --all`) and MCP servers (`@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow`) for coding assistants.
 
 ## Usage Example
 
@@ -53,6 +53,9 @@ await provider.setData([
 | `@katlux/mcp-core` | `0.1.0-alpha.27` | Model Context Protocol (MCP) core server & plugin host | `npm install @katlux/mcp-core@alpha` |
 | `@katlux/mcp-helper` | `0.1.0-alpha.27` | Katlux UI & DataProvider MCP tools plugin | `npm install @katlux/mcp-helper@alpha` |
 | `@katlux/mcp-workflow` | `0.1.0-alpha.27` | Schema-enforced AI task & workflow MCP plugin | `npm install @katlux/mcp-workflow@alpha` |
+
+> [!IMPORTANT]
+> Katlux packages are published under the `@alpha` dist-tag on npm. Always append `@alpha` when installing or running CLI commands (plain `npm install @katlux/toolkit` or unversioned `npx @katlux/toolkit` resolves to an older unsupported `latest` snapshot).
 
 ## Quick Start
 
@@ -93,7 +96,7 @@ Katlux ships modular AI skill files and an index (`KATLUX_INDEX.md`) that docume
 **Add the AI skills to your project with a single command:**
 
 ```bash
-npx @katlux/toolkit katlux-ai-init --all
+npx @katlux/toolkit@alpha katlux-ai-init --all
 ```
 
 This installs focused skill files and the skill routing index at:

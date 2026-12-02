@@ -10,7 +10,7 @@
 			p Inside any project using #[code @katlux/toolkit], run #[code katlux-ai-init] to configure IDE configs and sync AI skills:
 			CodeBlock(lang="bash")
 				pre.
-					npx @katlux/toolkit katlux-ai-init --all
+					npx @katlux/toolkit@alpha katlux-ai-init --all
 
 		KPanel
 			template(#header) 🔧 Manual IDE Configuration

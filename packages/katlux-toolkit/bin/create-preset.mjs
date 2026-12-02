@@ -4,10 +4,10 @@
  * Scaffolds a new Katlux preset in the consumer's Nuxt project.
  *
  * Usage:
- *   npx @katlux/toolkit create-preset <preset-name> [--base=<base-preset>]
+ *   npx @katlux/toolkit@alpha create-preset <preset-name> [--base=<base-preset>]
  *
  * Example:
- *   npx @katlux/toolkit create-preset cyber-brand --base=modern
+ *   npx @katlux/toolkit@alpha create-preset cyber-brand --base=modern
  */
 
 import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'fs'
@@ -476,7 +476,7 @@ function runCli() {
 ${BOLD}Katlux Preset Scaffolding Tool${RESET}
 
 ${BOLD}Usage:${RESET}
-  npx @katlux/toolkit create-preset <preset-name> [--base=<base-preset>]
+  npx @katlux/toolkit@alpha create-preset <preset-name> [--base=<base-preset>]
 
 ${BOLD}Arguments:${RESET}
   <preset-name>          Name of your new preset in kebab-case (e.g. "cyber-brand")
@@ -487,8 +487,8 @@ ${BOLD}Options:${RESET}
   -h, --help             Show this help message
 
 ${BOLD}Examples:${RESET}
-  npx @katlux/toolkit create-preset cyber-brand --base=modern
-  npx @katlux/toolkit create-preset my-theme
+  npx @katlux/toolkit@alpha create-preset cyber-brand --base=modern
+  npx @katlux/toolkit@alpha create-preset my-theme
 `)
 		if (args.length === 0) {
 			process.exit(1)

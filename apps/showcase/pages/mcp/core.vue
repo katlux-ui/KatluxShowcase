@@ -40,7 +40,7 @@
 			CodeBlock(lang="bash")
 				pre.
 					# Standalone inspection stats:
-					npx @katlux/mcp-core --stats
+					npx @katlux/mcp-core@alpha --stats
 </template>
 
 <script lang="ts" setup>

@@ -25,12 +25,12 @@ Inside projects using `@katlux/toolkit`, run `katlux-ai-init` instead of hand-ed
 
 ```bash
 # Sync .agents/skills/, AGENTS.md, .agents/mcp_config.json, Cursor, and VS Code
-npx @katlux/toolkit katlux-ai-init --all
+npx @katlux/toolkit@alpha katlux-ai-init --all
 
 # Target a single editor or inject package.json "ai:check"
-npx @katlux/toolkit katlux-ai-init --cursor
-npx @katlux/toolkit katlux-ai-init --vscode --scripts
-npx @katlux/toolkit katlux-ai-init --dry-run
+npx @katlux/toolkit@alpha katlux-ai-init --cursor
+npx @katlux/toolkit@alpha katlux-ai-init --vscode --scripts
+npx @katlux/toolkit@alpha katlux-ai-init --dry-run
 ```
 
 ---
@@ -136,7 +136,7 @@ Set `KATLUX_MCP_BUDGET` in the server `env` block to match your model's context 
 
 1. **Inspect active plugins, file counts, and RAM footprint from CLI**:
    ```bash
-   npx @katlux/mcp-core --stats
+   npx @katlux/mcp-core@alpha --stats
    # Or with explicit monorepo plugins:
    node packages/katlux-mcp-core/bin/katlux-mcp-core.mjs --plugin ./packages/katlux-mcp-helper --plugin ./packages/katlux-mcp-workflow --stats
    ```

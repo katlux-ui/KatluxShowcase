@@ -1,11 +1,11 @@
 # [TASK-187] Fix npm latest tag for @katlux/toolkit contradicting README and SECURITY.md
 
-- **Status**: `[ ] TODO`
+- **Status**: `[~] IN PROGRESS`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:58:02.017Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-12-02
 
 ---
 
@@ -25,7 +25,13 @@ npm @katlux/toolkit latest tag, README.md, SECURITY.md
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Updated `README.md`, `SECURITY.md`, `packages/katlux-toolkit/README.md`, CLI help/usage strings (`cli.mjs`, `ai-init.mjs`, `create-preset.mjs`), showcase documentation pages (`apps/showcase/pages/index.vue`, `home/install.vue`, `mcp/setup.vue`, `mcp/core.vue`, `presetting/starting/creating.vue`), and AI skill files (`.agents/skills/KATLUX_INDEX.md`, `katlux-config/SKILL.md`, `katlux-mcp/SKILL.md`, `katlux-presets/SKILL.md`, `katlux-presets/creating-a-preset.md`) to consistently specify `@alpha` and document that unversioned commands resolve to the unsupported legacy `latest` snapshot (`0.1.0-beta.0`). Kept TASK-187 in `[~] IN PROGRESS` because updating the live npm `latest` dist-tag requires maintainer registry access and 2FA OTP locally (`npm run release:tags -- --package @katlux/toolkit --tag latest --version 0.1.1-alpha.148 --force-latest`).
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] npm latest tag for @katlux/toolkit points to a supported version containing the katlux-ai-init binary/script
 - [ ] npx @katlux/toolkit katlux-ai-init --all and npm i @katlux/toolkit match README.md and SECURITY.md
