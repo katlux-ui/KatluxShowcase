@@ -1,8 +1,19 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+const registerPresetComponentsMock = vi.fn()
+vi.mock('#toolkit/composables/usePresetComponent', () => ({
+	registerPresetComponents: registerPresetComponentsMock
+}))
+
 describe('Katlux Preset Dark Suite (@katlux/preset-dark)', () => {
+	it('registers dark preset via runtime plugin', async () => {
+		registerPresetComponentsMock.mockClear()
+		const { default: darkPlugin } = await import('../../src/runtime/plugin')
+		;(darkPlugin as () => void)()
+		expect(registerPresetComponentsMock).toHaveBeenCalledWith('dark', {})
+	})
 	it('defines valid [data-preset~="dark"] selector in css-variables.scss', () => {
 		const scssPath = resolve(__dirname, '../../src/runtime/assets/scss/css-variables.scss')
 		expect(existsSync(scssPath)).toBe(true)

@@ -1,13 +1,14 @@
 # [TASK-184-06] Expand Vitest per-package coverage thresholds across all 9 packages
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: Monorepo (`vitest.config.ts`, all 9 `packages/*`)
 - **Type**: `Testing / Infrastructure`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-29T01:40:00.000Z
-- **Updated**: 2026-11-29
+- **Updated**: 2026-12-02
+- **Closed At**: 2026-12-02T09:48:39.407Z
 
 ---
 
@@ -26,9 +27,14 @@ Note: Coordinate with `TASK-209` (moving orphaned unit tests in blocks/presets f
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
 
-- [ ] `vitest.config.ts` includes source files from all 9 workspace packages in coverage measurement
-- [ ] Per-package coverage thresholds (including branches) are enforced in `vitest.config.ts` for all 9 packages
-- [ ] `npm run test:coverage` (or equivalent coverage run) and `npm run ai:check` pass cleanly across all 9 packages
+Expanded vitest.config.ts coverage include globs and enforced explicit per-package coverage thresholds (statements, branches, functions, lines) across all 9 workspace packages. Added a runtime plugin unit test for @katlux/preset-dark so all 9 packages have non-zero enforced coverage. Verified with npm run test:coverage (exit 0) and npm run ai:check (0 errors across all 13 targets).
 
+---
+
+## 4. Acceptance Criteria
+
+- [x] `vitest.config.ts` includes source files from all 9 workspace packages in coverage measurement
+- [x] Per-package coverage thresholds (including branches) are enforced in `vitest.config.ts` for all 9 packages
+- [x] `npm run test:coverage` (or equivalent coverage run) and `npm run ai:check` pass cleanly across all 9 packages
