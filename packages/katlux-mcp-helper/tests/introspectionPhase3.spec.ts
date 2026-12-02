@@ -15,7 +15,7 @@ import { checkPresetContractDrift, katluxEnricher } from '../src/index.js'
 const handleInspectProject = (args: IInspectProjectArgs) =>
 	handleCoreInspectProject(args, { enrichers: [katluxEnricher] })
 
-describe('Katlux Project Introspection Phase 3 (TASK-057-6)', () => {
+describe('Katlux Project Introspection Phase 3', () => {
 	let fixtureDir: string
 
 	beforeEach(() => {

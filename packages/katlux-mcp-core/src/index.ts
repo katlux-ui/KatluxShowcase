@@ -303,7 +303,11 @@ export {
 	CORE_INSPECT_SCOPES,
 	truncateAtLineBoundary,
 	wrapUntrustedWorkspaceContent,
+	INSPECT_BUDGET_PROFILES,
 	MAX_TEXT_CHARS,
+	MAX_CODE_TEXT_CHARS,
+	resolveInspectBudgetProfile,
+	getScopeCharBudget,
 	runGit,
 	getGitHistory
 } from './tools/inspectProject.js'

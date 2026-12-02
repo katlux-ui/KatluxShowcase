@@ -26,6 +26,7 @@ If the Katlux MCP server is unavailable in the environment, or when deep archite
 | Skill | Description | When to Use |
 | --- | --- | --- |
 | [katlux-config](katlux-config/SKILL.md) | Project setup, `nuxt.config.ts`, `app.config.ts`, packages, dev workflow | Setting up the project, installing packages, monorepo commands |
+| [katlux-mcp](katlux-mcp/SKILL.md) | Katlux MCP installation, IDE setup, `--plugin` wiring, `KATLUX_MCP_BUDGET`, and diagnostics | Configuring or troubleshooting Katlux MCP servers in an editor |
 | [katlux-components](katlux-components/SKILL.md) | All UI component APIs (props, slots, events, examples) | Fallback when MCP is inactive or reviewing all components |
 | [katlux-providers](katlux-providers/SKILL.md) | Data management, `ADataProvider`, all provider classes, composables, caching, encryption, API protocol | Deep data flow architecture, custom provider subclassing |
 | [katlux-presets](katlux-presets/SKILL.md) | Preset system, creating custom presets, runtime switching, KLayout slot forwarding | Advanced visual theming, layout slot cascades |

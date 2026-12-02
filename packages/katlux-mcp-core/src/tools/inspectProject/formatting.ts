@@ -4,8 +4,58 @@
 
 import { safeReadFile } from '../../utils/pathConfinement.js'
 import { redactSourceSecrets } from '../../introspection/redact.js'
+import type { IInspectBudgetConfig, TTokenBudgetProfile } from '../../types/tools.js'
 
-export const MAX_TEXT_CHARS = 3400
+export const INSPECT_BUDGET_PROFILES: Record<TTokenBudgetProfile, IInspectBudgetConfig> = {
+	compact: {
+		profile: 'compact',
+		summaryChars: 2800,
+		structuralChars: 3400,
+		codeChars: 5000,
+		maxSnippetLines: 60,
+		narrowSnippetLines: 60
+	},
+	balanced: {
+		profile: 'balanced',
+		summaryChars: 3600,
+		structuralChars: 6000,
+		codeChars: 9500,
+		maxSnippetLines: 60,
+		narrowSnippetLines: 100
+	},
+	max: {
+		profile: 'max',
+		summaryChars: 4800,
+		structuralChars: 8000,
+		codeChars: 11000,
+		maxSnippetLines: 80,
+		narrowSnippetLines: 130
+	}
+}
+
+export const MAX_TEXT_CHARS = INSPECT_BUDGET_PROFILES.balanced.structuralChars
+export const MAX_CODE_TEXT_CHARS = INSPECT_BUDGET_PROFILES.balanced.codeChars
+
+const SUMMARY_SCOPES = new Set(['overview', 'stats', 'sql'])
+
+export function resolveInspectBudgetProfile(
+	rawProfile: string | undefined = process.env.KATLUX_MCP_BUDGET
+): IInspectBudgetConfig {
+	const normalized = rawProfile?.trim().toLowerCase()
+	if (normalized === 'compact') return INSPECT_BUDGET_PROFILES.compact
+	if (normalized === 'max') return INSPECT_BUDGET_PROFILES.max
+	return INSPECT_BUDGET_PROFILES.balanced
+}
+
+export function getScopeCharBudget(
+	scope: string,
+	includeCode: boolean = false,
+	rawProfile?: string
+): number {
+	const cfg = resolveInspectBudgetProfile(rawProfile)
+	if (includeCode) return cfg.codeChars
+	return SUMMARY_SCOPES.has(scope) ? cfg.summaryChars : cfg.structuralChars
+}
 
 export function truncateAtLineBoundary(text: string, maxChars: number, hint?: string): string {
 	if (text.length <= maxChars) {
@@ -30,9 +80,11 @@ export function truncateAtLineBoundary(text: string, maxChars: number, hint?: st
 		truncated += '\n      </untrusted-workspace-content>'
 	}
 
+	const tokenCapLabel =
+		maxChars <= 3400 ? '~800 tokens' : `~${Math.round(maxChars / 400) * 100} tokens`
 	const suffix = hint
-		? `\n… (truncated at ~800 tokens cap) — ${hint}`
-		: '\n… (truncated at ~800 tokens cap)'
+		? `\n… (truncated at ${tokenCapLabel} cap) — ${hint}`
+		: `\n… (truncated at ${tokenCapLabel} cap)`
 
 	return truncated + suffix
 }

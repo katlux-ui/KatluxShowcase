@@ -38,6 +38,20 @@
 							    }
 							  }
 							}
+				KTabItem(title="Context Size & Budget")
+					p Tune #[code KATLUX_MCP_BUDGET] to match your model's context window (#[code compact] ~850 tokens for tighter context windows, #[code balanced] default ~900–2400 tokens, #[code max] ~1200–2750 tokens). If your IDE spawns MCP servers from #[code $HOME] or #[code /], also set #[code cwd] to your project root:
+					CodeBlock(lang="json")
+						pre.
+							{
+							  "mcpServers": {
+							    "katlux": {
+							      "command": "npx",
+							      "cwd": "/path/to/your-project",
+							      "args": ["-y", "@katlux/mcp-core@alpha"],
+							      "env": { "KATLUX_MCP_BUDGET": "compact" }
+							    }
+							  }
+							}
 				KTabItem(title="Non-Katlux Repo (Core + Workflow)")
 					p Use Core + Workflow in any non-Katlux backend or library without installing Katlux UI components:
 					CodeBlock(lang="bash")

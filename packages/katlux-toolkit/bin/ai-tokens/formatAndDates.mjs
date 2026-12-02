@@ -20,6 +20,120 @@ export const BRAIN_DIRS = [
 ]
 export const BRAIN_DIR = BRAIN_DIRS.find(d => existsSync(d)) || BRAIN_DIRS[0]
 
+/** Shared column width for the `TOPIC / PROMPT` column in list views and adapters. */
+export const TOPIC_COLUMN_WIDTH = 34
+
+/** Returns active Antigravity brain directories (honoring `ANTIGRAVITY_BRAIN_DIR` override when set). */
+export function getBrainDirs() {
+	if (process.env.ANTIGRAVITY_BRAIN_DIR) {
+		return [resolve(process.env.ANTIGRAVITY_BRAIN_DIR)]
+	}
+	return BRAIN_DIRS
+}
+
+const ANSI_ESCAPE_RE = /\x1b\[[0-9;]*m/g
+
+function getCodePointWidth(code) {
+	if (
+		code < 0x20 ||
+		(code >= 0x7f && code < 0xa0) ||
+		(code >= 0x0300 && code <= 0x036f) ||
+		(code >= 0x200b && code <= 0x200d) ||
+		(code >= 0xfe00 && code <= 0xfe0f)
+	) {
+		return 0
+	}
+	if (
+		code >= 0x1100 && (
+			code <= 0x115f ||
+			code === 0x2329 ||
+			code === 0x232a ||
+			(code >= 0x2e80 && code <= 0xa4cf && code !== 0x303f) ||
+			(code >= 0xac00 && code <= 0xd7a3) ||
+			(code >= 0xf900 && code <= 0xfaff) ||
+			(code >= 0xfe10 && code <= 0xfe19) ||
+			(code >= 0xfe30 && code <= 0xfe6f) ||
+			(code >= 0xff00 && code <= 0xff60) ||
+			(code >= 0xffe0 && code <= 0xffe6) ||
+			(code >= 0x1f300 && code <= 0x1faff) ||
+			(code >= 0x20000 && code <= 0x3fffd)
+		)
+	) {
+		return 2
+	}
+	return 1
+}
+
+/** Computes terminal column display width of a string (ignoring ANSI escape codes). */
+export function getDisplayWidth(str = '') {
+	if (!str) return 0
+	const plain = String(str).replace(ANSI_ESCAPE_RE, '')
+	let width = 0
+	for (const ch of plain) {
+		width += getCodePointWidth(ch.codePointAt(0))
+	}
+	return width
+}
+
+/** Truncates a topic string to `maxWidth` terminal columns using `…` when needed. */
+export function truncateTopic(text = '', maxWidth = TOPIC_COLUMN_WIDTH) {
+	if (!text) return ''
+	const str = String(text)
+	if (getDisplayWidth(str) <= maxWidth) return str
+	if (maxWidth <= 1) return '…'.slice(0, Math.max(0, maxWidth))
+
+	const limit = maxWidth - 1
+	let out = ''
+	let used = 0
+	for (const ch of str) {
+		const w = getCodePointWidth(ch.codePointAt(0))
+		if (used + w > limit) break
+		out += ch
+		used += w
+	}
+	return out + '…'
+}
+
+/** Truncates (if needed) and right-pads a topic string to `width` terminal columns. */
+export function padTopicEnd(text = '', width = TOPIC_COLUMN_WIDTH) {
+	const truncated = truncateTopic(text, width)
+	const padCount = Math.max(0, width - getDisplayWidth(truncated))
+	return truncated + ' '.repeat(padCount)
+}
+
+/**
+ * Normalizes raw user prompt text for topic titles:
+ * - Strips `<USER_REQUEST>` wrappers and trailing system metadata blocks if present
+ * - Replaces `@[<path>]` file mentions with `@<basename>`
+ * - Unescapes leaked literal `\n`/`\r`/`\t` sequences and collapses whitespace
+ */
+export function normalizePromptTitle(rawText = '') {
+	if (!rawText || typeof rawText !== 'string') return ''
+	let text = rawText
+
+	const wrappedMatch = text.match(/^\s*<USER_REQUEST>([\s\S]*?)(?:<\/USER_REQUEST>|$)/i)
+	if (wrappedMatch) {
+		text = wrappedMatch[1]
+	} else {
+		text = text.replace(/<(?:ADDITIONAL_METADATA|USER_SETTINGS_CHANGE)>[\s\S]*$/i, '')
+	}
+
+	text = text
+		.replace(/\\[nrt]/g, ' ')
+		.replace(/\\"/g, '"')
+		.replace(/@\[([^\]]+)\]/g, (full, rawPath) => {
+			const cleaned = String(rawPath).trim().replace(/\\/g, '/').replace(/\/+$/, '')
+			if (!cleaned) return full
+			const parts = cleaned.split('/')
+			const base = parts[parts.length - 1]
+			return base ? `@${base}` : full
+		})
+		.replace(/\s+/g, ' ')
+		.trim()
+
+	return text
+}
+
 /** Estimates BPE token count for code and conversation JSON (~3.75 chars per token). */
 export function estimateTokens(input = 0) {
 	if (!input) return 0

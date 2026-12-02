@@ -11,7 +11,7 @@ import {
 	escapeRegExp
 } from '../src/index.js'
 
-describe('Security Invariants (TASK-106, TASK-107, TASK-108)', () => {
+describe('Security Invariants', () => {
 	let tempDir: string
 
 	beforeEach(() => {

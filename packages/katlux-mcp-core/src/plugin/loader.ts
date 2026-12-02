@@ -216,7 +216,7 @@ export async function discoverInstalledPlugins(
 }
 
 /**
- * @deprecated Automatic workspace/repository plugin scanning has been removed for security (TASK-136).
+ * @deprecated Automatic workspace/repository plugin scanning has been removed for security.
  * The workspace `root` argument is ignored; only allowlisted plugins from the server's own installation are loaded.
  */
 export async function discoverWorkspacePlugins(_root?: string): Promise<IMcpPlugin[]> {

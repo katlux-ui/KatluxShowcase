@@ -125,6 +125,7 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 	const matchedTokens = new Set<string>()
 	const matchedClasses = new Set<string>()
 	const matchedTasks = new Set<string>()
+	const i18nMatchedFiles = new Set<string>()
 
 	for (const [relPath, record] of index.files.entries()) {
 		if (record.facts.kind === 'todo') continue
@@ -307,11 +308,22 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		}
 
 		if (record.facts.i18nCalls?.some(c => c.key.toLowerCase().includes(targetLower))) {
-			matchedFiles.add(relPath)
+			i18nMatchedFiles.add(relPath)
 		}
 
 		if (record.facts.localeKeys?.some(lk => lk.key.toLowerCase().includes(targetLower))) {
-			matchedFiles.add(relPath)
+			i18nMatchedFiles.add(relPath)
+		}
+	}
+
+	if (directFileMatches.size === 0) {
+		for (const f of i18nMatchedFiles) matchedFiles.add(f)
+	} else {
+		for (const f of i18nMatchedFiles) {
+			const kind = index.files.get(f)?.facts.kind
+			if (kind !== 'vue-page' && kind !== 'vue-component') {
+				matchedFiles.add(f)
+			}
 		}
 	}
 
@@ -417,11 +429,15 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 
 		if (dir === 'seed' || dir === 'up' || currentId.startsWith('db#')) {
 			const appCallerIds: string[] = []
+			const allowTestCallerLink =
+				Boolean(currentFile) &&
+				seedFiles.has(currentFile) &&
+				(!isBarrelFile(currentFile) || directFileMatches.has(currentFile))
 			for (const callerId of node.usedBy) {
 				const [callerFile] = callerId.split('#')
 				const callerRec = index.files.get(callerFile)
 				if (callerRec?.facts.kind === 'test') {
-					matchedTests.add(callerFile)
+					if (allowTestCallerLink) matchedTests.add(callerFile)
 					continue
 				}
 				if (callerRec?.facts.kind === 'todo' || callerId.startsWith('todo#')) continue
@@ -456,7 +472,10 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		}
 	}
 
-	collectRelatedTests(index, seedFiles, matchedFiles, matchedTests)
+	collectRelatedTests(index, seedFiles, matchedFiles, matchedTests, {
+		directFileMatches,
+		targetLower
+	})
 
 	for (const [filePath, rec] of index.files.entries()) {
 		if (rec.facts.kind === 'todo') {
@@ -482,10 +501,31 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		return null
 	}
 
+	const rankMatchedFile = (f: string): number => {
+		const lower = f.toLowerCase()
+		const baseLower = basename(f).toLowerCase()
+		const stemLower = baseLower.replace(/\.[^.]+$/, '')
+		const barrel = isBarrelFile(f)
+		if (lower === targetLower || (!barrel && (baseLower === targetLower || stemLower === targetLower))) {
+			return 0
+		}
+		if (directFileMatches.has(f) && !barrel) return 1
+		if (seedFiles.has(f) && !barrel) {
+			const rec = index.files.get(f)
+			const definesTargetSymbol = Boolean(
+				rec?.facts.types?.some(t => t.name.toLowerCase().includes(targetLower)) ||
+				rec?.facts.providers?.some(p => p.name.toLowerCase().includes(targetLower)) ||
+				rec?.facts.routes?.some(r => r.path.toLowerCase().includes(targetLower))
+			)
+			return definesTargetSymbol ? 2 : 3
+		}
+		if (directFileMatches.has(f)) return 4
+		if (!barrel) return 5
+		return 6
+	}
+
 	const orderedMatchedFiles = Array.from(matchedFiles).sort((a, b) => {
-		const aSeed = seedFiles.has(a) ? 0 : 1
-		const bSeed = seedFiles.has(b) ? 0 : 1
-		return aSeed - bSeed || a.localeCompare(b)
+		return rankMatchedFile(a) - rankMatchedFile(b) || a.localeCompare(b)
 	})
 
 	const finalComponentDefs: ISliceComponentDef[] = []
@@ -497,11 +537,18 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 	const finalQueries: Array<{ file: string; query: IEmbeddedQueryFact }> = []
 	const finalTokens = new Set<string>()
 
+	const onlyNonVueDirectFiles =
+		directFileMatches.size > 0 &&
+		Array.from(directFileMatches).every(df => !df.toLowerCase().endsWith('.vue')) &&
+		usageOnlyComponents.length === 0
+
 	for (const f of orderedMatchedFiles) {
 		const rec = index.files.get(f)
 		if (!rec || rec.facts.kind === 'test' || rec.facts.kind === 'todo') continue
 
 		if (rec.facts.kind === 'vue-component' || rec.facts.kind === 'vue-page') {
+			const skipNonSeedCompDef =
+				onlyNonVueDirectFiles && rec.facts.kind === 'vue-component' && !seedFiles.has(f)
 			const fileStem = basename(f).replace(/\.[^.]+$/, '').toLowerCase()
 			const isExactFileTarget =
 				f.toLowerCase() === targetLower ||
@@ -519,7 +566,10 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 			)
 			const cappedCallers = cappedHighFanoutCallers.get(f)
 			const allAppCallers = cappedCallers || (rec.facts.kind === 'vue-component' ? getAppCallers(index, f) : [])
-			if (hasDefs || (seedFiles.has(f) && (rec.facts.kind === 'vue-component' || (isExactFileTarget && hasSections))) || allAppCallers.length > 15) {
+			if (
+				!skipNonSeedCompDef &&
+				(hasDefs || (seedFiles.has(f) && (rec.facts.kind === 'vue-component' || (isExactFileTarget && hasSections))) || allAppCallers.length > 15)
+			) {
 				finalComponentDefs.push({
 					file: f,
 					kind: rec.facts.kind,
@@ -575,6 +625,29 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 			for (const t of rec.facts.todoTasks) matchedTasks.add(t)
 		}
 	}
+
+	const fileOrderIndex = new Map(orderedMatchedFiles.map((f, idx) => [f, idx]))
+	finalTypes.sort((a, b) => {
+		const scoreType = (entry: { file: string; type: ITypeFact }): number => {
+			const nameLower = entry.type.name.toLowerCase()
+			const barrel = isBarrelFile(entry.file)
+			if (nameLower === targetLower && !barrel) return 0
+			if (nameLower === targetLower) return 1
+			if (directFileMatches.has(entry.file) && nameLower.includes(targetLower)) return 2
+			if (nameLower.includes(targetLower) && !barrel) return 3
+			if (directFileMatches.has(entry.file) && !barrel) return 4
+			if (entry.type.members?.some(m => m.name.toLowerCase().includes(targetLower))) return 5
+			if (seedFiles.has(entry.file) && !barrel) return 6
+			if (directFileMatches.has(entry.file)) return 7
+			if (!barrel) return 8
+			return 9
+		}
+		return (
+			scoreType(a) - scoreType(b) ||
+			(fileOrderIndex.get(a.file) ?? 9999) - (fileOrderIndex.get(b.file) ?? 9999) ||
+			(a.type.lineStart ?? 0) - (b.type.lineStart ?? 0)
+		)
+	})
 
 	const sortedRelatedTests = Array.from(matchedTests).sort()
 	const relatedTestDetails: IRelatedTestDetail[] = []
@@ -651,7 +724,7 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		relatedTestDetails.push(detail)
 	}
 
-	// Flag modified symbols (from TASK-071) on matched source files that have 0 linked tests
+	// Flag modified symbols on matched source files that have 0 linked tests
 	const untestedModifiedSymbols: IUntestedModifiedSymbol[] = []
 	const filesNeedingCoverageCheck = Array.from(matchedFiles).filter(f => {
 		const rec = index.files.get(f)

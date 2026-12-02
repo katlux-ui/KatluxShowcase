@@ -2,7 +2,7 @@
  * Handlers for Katlux-specific 'providers' and 'presets' scopes of katlux_inspect_project.
  */
 
-import { MAX_TEXT_CHARS, type IWorkspaceIndex, type IProviderFact } from '@katlux/mcp-core'
+import { getScopeCharBudget, type IWorkspaceIndex, type IProviderFact } from '@katlux/mcp-core'
 import { analyzePresets } from './presetAnalyzer.js'
 
 export function handleProvidersScope(
@@ -73,11 +73,12 @@ export function handleProvidersScope(
 		: `[providers] Matched providers: ${results.length}${showingRange}`
 	outputBlocks.push(header)
 
+	const charBudget = getScopeCharBudget('providers', false)
 	let currentChars = header.length
 	let truncatedCount = 0
 
 	for (let i = 0; i < sliced.length; i++) {
-		if (currentChars >= MAX_TEXT_CHARS) {
+		if (currentChars >= charBudget) {
 			truncatedCount = results.length - (startIdx + i)
 			break
 		}

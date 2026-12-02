@@ -26,7 +26,7 @@ import {
 	cleanupInspectFixture
 } from './inspectProject.fixtures.js'
 
-describe('katlux_inspect_project (TASK-057-3)', () => {
+describe('katlux_inspect_project', () => {
 	let fixtureDir: string
 
 	beforeEach(() => {

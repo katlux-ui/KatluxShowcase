@@ -17,12 +17,12 @@ import {
 const createdDirs: string[] = []
 
 function makeFixture(): string {
-	const dir = mkdtempSync(join(tmpdir(), 'katlux-task074-core-'))
+	const dir = mkdtempSync(join(tmpdir(), 'katlux-vue-i18n-core-'))
 	setTestServerRoot(dir)
 	createdDirs.push(dir)
 	writeFileSync(
 		join(dir, 'package.json'),
-		JSON.stringify({ name: 'task074-app', dependencies: { vue: '^3.5.0', nuxt: '^3.15.0' } })
+		JSON.stringify({ name: 'vue-i18n-app', dependencies: { vue: '^3.5.0', nuxt: '^3.15.0' } })
 	)
 	return dir
 }
@@ -36,7 +36,7 @@ afterEach(() => {
 	}
 })
 
-describe('TASK-074: Vue Reactive Ranges, Auto-Imports, Provide/Inject & i18n Indexing', () => {
+describe('Vue Reactive Ranges, Auto-Imports, Provide/Inject & i18n Indexing', () => {
 	describe('SFC Block Ranges & Reactive Declarations', () => {
 		it('extracts <template>, <script setup>, and <style> ranges even with nested <template #slot>', () => {
 			const sfc = [

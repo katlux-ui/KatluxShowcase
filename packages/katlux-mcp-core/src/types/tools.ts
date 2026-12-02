@@ -19,7 +19,7 @@ export interface IInspectProjectArgs {
 	includeCode?: boolean
 	/** If true (with target), runs on-demand git log for matched files and lists linked tasks. Default: false. */
 	includeGit?: boolean
-	/** Max items before truncation (bounded by ~800-token response cap). */
+	/** Max items before truncation (bounded by tiered ~900–2400 token cap; configurable via KATLUX_MCP_BUDGET). */
 	limit?: number
 	/** Pagination offset index for list scopes (default: 0). */
 	offset?: number
@@ -55,5 +55,35 @@ export interface IMcpToolResult {
 	content: IMcpToolTextContent[]
 	isError?: boolean
 	[key: string]: unknown
+}
+
+export type TTokenBudgetProfile = 'compact' | 'balanced' | 'max'
+
+export interface IInspectBudgetConfig {
+	profile: TTokenBudgetProfile
+	/** Summary/map scopes ('overview', 'stats', 'sql') character cap (~900 tokens in balanced). */
+	summaryChars: number
+	/** Structural/graph scopes ('slice', 'diff', 'tests', 'components', 'providers', 'presets', 'types') without code (~1500 tokens in balanced). */
+	structuralChars: number
+	/** Code-carrying queries (includeCode: true) character cap (~2400 tokens in balanced, below IDE spill ceiling). */
+	codeChars: number
+	/** Default max lines extracted per symbol snippet when includeCode: true. */
+	maxSnippetLines: number
+	/** Max lines extracted per symbol snippet when limit <= 3 (focused lookup). */
+	narrowSnippetLines: number
+}
+
+export interface ICollectRelatedTestsOptions {
+	directFileMatches?: Set<string>
+	targetLower?: string
+}
+
+export interface IWorkspaceFSOptions {
+	/**
+	 * When true, skips the top-level `assertSafeWorkspace` project-signal / pinned-root gate
+	 * (for internal scanner modules whose caller already validated `root`, or unit-test fixtures)
+	 * while still enforcing full `resolveConfined` symlink, traversal, ADS, UNC, and denylist confinement.
+	 */
+	trustedRoot?: boolean
 }
 

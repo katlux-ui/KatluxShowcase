@@ -2,13 +2,92 @@
  * Shared workspace index lookup, package metadata, database alteration, and test discovery helpers.
  */
 
-import { resolve, basename, dirname } from 'node:path'
-import { existsSync, readFileSync } from 'node:fs'
+import { basename, dirname } from 'node:path'
+import { WorkspaceFS } from '../../utils/workspaceFs.js'
 import type {
 	IWorkspaceIndex,
 	IFileRecord,
 	IDatabaseAlteration
 } from '../../introspection/types.js'
+import type { ICollectRelatedTestsOptions } from '../../types/tools.js'
+
+const DETECTED_FRAMEWORK_PACKAGES = new Set([
+	'nuxt',
+	'vue',
+	'next',
+	'react',
+	'svelte',
+	'@sveltejs/kit',
+	'astro',
+	'typescript'
+])
+
+function collectDepsFromPkgJson(
+	content: Record<string, any>,
+	frameworks: Record<string, string>,
+	katluxPackages: Record<string, string>,
+	includeSelfPackage: boolean = false
+): void {
+	if (
+		includeSelfPackage &&
+		content.private !== true &&
+		typeof content.name === 'string' &&
+		content.name.startsWith('@katlux/') &&
+		typeof content.version === 'string' &&
+		!katluxPackages[content.name]
+	) {
+		katluxPackages[content.name] = content.version
+	}
+	const allDeps = {
+		...(content.dependencies || {}),
+		...(content.devDependencies || {})
+	}
+	for (const [name, ver] of Object.entries(allDeps)) {
+		const verStr = String(ver)
+		if (DETECTED_FRAMEWORK_PACKAGES.has(name)) {
+			if (!frameworks[name]) frameworks[name] = verStr
+		} else if (name.startsWith('@katlux/') && verStr !== '*' && !verStr.startsWith('workspace:')) {
+			if (!katluxPackages[name]) katluxPackages[name] = verStr
+		}
+	}
+}
+
+function expandWorkspacePackageJsonPaths(wfs: WorkspaceFS, rawWorkspaces: unknown[]): string[] {
+	const paths: string[] = []
+	for (const entry of rawWorkspaces) {
+		if (typeof entry !== 'string') continue
+		const norm = entry.replace(/\\/g, '/').replace(/\/+$/, '')
+		if (!norm || norm.startsWith('!') || norm.includes('..')) continue
+		if (norm.endsWith('/*') || norm.endsWith('/**')) {
+			const parentRel = norm.replace(/\/\*+$/, '')
+			try {
+				if (!wfs.exists(parentRel)) continue
+				const dirents = wfs
+					.readdir(parentRel)
+					.filter(d => d.isDirectory() && !d.name.startsWith('.'))
+					.sort((a, b) => a.name.localeCompare(b.name))
+				for (const d of dirents) {
+					const memberPkgRel = `${parentRel}/${d.name}/package.json`
+					try {
+						if (wfs.exists(memberPkgRel)) paths.push(memberPkgRel)
+					} catch {
+						// ignore confined/broken member symlink
+					}
+				}
+			} catch {
+				// ignore unreadable workspace parent
+			}
+		} else {
+			const memberPkgRel = `${norm}/package.json`
+			try {
+				if (wfs.exists(memberPkgRel)) paths.push(memberPkgRel)
+			} catch {
+				// ignore confined/broken member symlink
+			}
+		}
+	}
+	return paths
+}
 
 export function getProjectPackageInfo(root: string): {
 	frameworks: Record<string, string>
@@ -17,34 +96,40 @@ export function getProjectPackageInfo(root: string): {
 	const frameworks: Record<string, string> = {}
 	const katluxPackages: Record<string, string> = {}
 
-	const pkgPath = resolve(root, 'package.json')
-	if (existsSync(pkgPath)) {
-		try {
-			const content = JSON.parse(readFileSync(pkgPath, 'utf-8'))
-			const allDeps = {
-				...(content.dependencies || {}),
-				...(content.devDependencies || {})
-			}
-			for (const [name, ver] of Object.entries(allDeps)) {
-				if (name === 'nuxt' || name === 'vue' || name === 'typescript') {
-					frameworks[name] = String(ver)
-				} else if (name.startsWith('@katlux/')) {
-					katluxPackages[name] = String(ver)
+	try {
+		const wfs = new WorkspaceFS(root, { trustedRoot: true })
+		if (wfs.exists('package.json')) {
+			const content = JSON.parse(wfs.readFile('package.json', 'utf-8'))
+			collectDepsFromPkgJson(content, frameworks, katluxPackages, false)
+
+			const rawWorkspaces = Array.isArray(content.workspaces)
+				? content.workspaces
+				: Array.isArray(content.workspaces?.packages)
+					? content.workspaces.packages
+					: []
+			if (rawWorkspaces.length > 0) {
+				for (const memberPkgRel of expandWorkspacePackageJsonPaths(wfs, rawWorkspaces)) {
+					try {
+						const memberPkg = JSON.parse(wfs.readFile(memberPkgRel, 'utf-8'))
+						collectDepsFromPkgJson(memberPkg, frameworks, katluxPackages, true)
+					} catch {
+						// ignore malformed member package.json
+					}
 				}
 			}
-		} catch {
-			// ignore
 		}
+	} catch {
+		// ignore
 	}
 
 	return { frameworks, katluxPackages }
 }
 
 export function getWorkspacePackagePrefixes(root: string): string[] {
-	const pkgPath = resolve(root, 'package.json')
-	if (!existsSync(pkgPath)) return []
 	try {
-		const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'))
+		const wfs = new WorkspaceFS(root, { trustedRoot: true })
+		if (!wfs.exists('package.json')) return []
+		const pkg = JSON.parse(wfs.readFile('package.json', 'utf-8'))
 		const rawWorkspaces = Array.isArray(pkg.workspaces)
 			? pkg.workspaces
 			: Array.isArray(pkg.workspaces?.packages)
@@ -129,23 +214,99 @@ function resolveImportPathForMatch(filePath: string, files: Map<string, IFileRec
 	return undefined
 }
 
+const GENERIC_FILE_STEMS = new Set([
+	'index',
+	'types',
+	'utils',
+	'helpers',
+	'constants',
+	'config',
+	'common',
+	'shared',
+	'schema',
+	'models'
+])
+
+function isBarrelFilename(filePath: string): boolean {
+	return /^index\.(ts|mts|cts|js|mjs|cjs|tsx|jsx)$/i.test(basename(filePath))
+}
+
 export function collectRelatedTests(
 	index: IWorkspaceIndex,
 	seedFiles: Set<string>,
 	matchedFiles: Set<string>,
-	matchedTests: Set<string>
+	matchedTests: Set<string>,
+	options?: ICollectRelatedTestsOptions
 ): void {
-	// Include any tests directly linked via Layer 2 testSummary coverage or ProjectGraph
+	const directFiles = options?.directFileMatches ?? new Set<string>()
+	const targetLower = options?.targetLower
+
+	const nonBarrelSeedFiles = new Set<string>()
+	const indirectBarrelSeeds = new Set<string>()
+	for (const sf of seedFiles) {
+		if (isBarrelFilename(sf) && !directFiles.has(sf)) {
+			indirectBarrelSeeds.add(sf)
+		} else {
+			nonBarrelSeedFiles.add(sf)
+		}
+	}
+
+	const primarySourceFiles =
+		nonBarrelSeedFiles.size > 0
+			? nonBarrelSeedFiles
+			: seedFiles.size > 0
+				? seedFiles
+				: new Set(Array.from(matchedFiles).filter(mf => !isBarrelFilename(mf) || directFiles.has(mf)))
+
+	const relevantExports = new Set<string>()
+	for (const sf of primarySourceFiles) {
+		const rec = index.files.get(sf)
+		if (rec) {
+			for (const exp of rec.exports) relevantExports.add(exp.toLowerCase())
+		}
+	}
+
+	const testImportMatchesBarrelTarget = (testRec: IFileRecord, barrelFile: string): boolean => {
+		for (const imp of testRec.imports) {
+			if (!imp.resolvedPath) continue
+			const resolved = resolveImportPathForMatch(imp.resolvedPath, index.files)
+			if (resolved !== barrelFile) continue
+			if (imp.specifiers.some(s => s.imported === '*')) return true
+			if (
+				imp.specifiers.some(s => {
+					const impLower = s.imported.toLowerCase()
+					const locLower = s.local.toLowerCase()
+					if (targetLower && (impLower.includes(targetLower) || locLower.includes(targetLower))) return true
+					return relevantExports.has(impLower)
+				})
+			) {
+				return true
+			}
+		}
+		return false
+	}
+
+	// Include tests linked via Layer 2 testSummary coverage for primary seed source files
 	if (index.testSummary) {
-		for (const mf of matchedFiles) {
+		for (const mf of primarySourceFiles) {
 			const covering = index.testSummary.coverageBySource.get(mf)
 			if (covering) {
 				for (const t of covering) matchedTests.add(t)
 			}
 		}
+		for (const bf of indirectBarrelSeeds) {
+			const covering = index.testSummary.coverageBySource.get(bf)
+			if (!covering) continue
+			for (const t of covering) {
+				const tRec = index.files.get(t)
+				if (tRec && testImportMatchesBarrelTarget(tRec, bf)) {
+					matchedTests.add(t)
+				}
+			}
+		}
 	}
 
-	const seedEntries = Array.from(seedFiles).map(seed => ({
+	const seedEntries = Array.from(primarySourceFiles).map(seed => ({
 		path: seed,
 		dir: dirname(seed),
 		base: basename(seed).toLowerCase(),
@@ -160,9 +321,17 @@ export function collectRelatedTests(
 		for (const imp of testRec.imports) {
 			if (imp.resolvedPath) {
 				const resolved = resolveImportPathForMatch(imp.resolvedPath, index.files)
-				if (resolved && matchedFiles.has(resolved)) {
-					isRelated = true
-					break
+				if (resolved) {
+					if (primarySourceFiles.has(resolved)) {
+						isRelated = true
+						break
+					}
+					if (indirectBarrelSeeds.has(resolved) && testImportMatchesBarrelTarget(testRec, resolved)) {
+						isRelated = true
+						break
+					}
+					// Resolved to an unrelated workspace file; do not fall through to basename suffix matching
+					continue
 				}
 			}
 			const sourceLower = imp.source.toLowerCase()
@@ -170,6 +339,7 @@ export function collectRelatedTests(
 				seedEntries.some(
 					s =>
 						s.stem.length > 3 &&
+						!GENERIC_FILE_STEMS.has(s.stem) &&
 						(sourceLower.endsWith(`/${s.stem}`) || sourceLower.endsWith(`/${s.base}`))
 				)
 			) {
@@ -181,7 +351,7 @@ export function collectRelatedTests(
 		// Also match mounted/referenced components from test or step files to seed Vue components
 		if (!isRelated && testRec.facts.test?.mountedComponents?.length) {
 			const mountedLower = new Set(testRec.facts.test.mountedComponents.map(c => c.toLowerCase()))
-			if (seedEntries.some(s => mountedLower.has(s.stem))) {
+			if (seedEntries.some(s => !GENERIC_FILE_STEMS.has(s.stem) && mountedLower.has(s.stem))) {
 				isRelated = true
 			}
 		}
@@ -199,7 +369,7 @@ export function collectRelatedTests(
 					isRelated = true
 					break
 				}
-				if (!isSiblingDir && s.stem.length > 3 && s.stem !== 'index' && stemMatches) {
+				if (!isSiblingDir && s.stem.length > 3 && !GENERIC_FILE_STEMS.has(s.stem) && stemMatches) {
 					isRelated = true
 					break
 				}
@@ -211,17 +381,73 @@ export function collectRelatedTests(
 		}
 	}
 
-	// Propagate from matched *.steps.* files to any .feature file that uses their step definitions
+	// Propagate from matched *.steps.* files to .feature files using relevant step definitions
 	const matchedStepsFiles = new Set(
 		Array.from(matchedTests).filter(t => index.files.get(t)?.facts.test?.testKind === 'bdd-steps')
 	)
 	if (matchedStepsFiles.size > 0) {
+		const sliceComponentNames = new Set<string>()
+		const sliceRoutes = new Set<string>()
+		for (const sf of primarySourceFiles) {
+			const rec = index.files.get(sf)
+			if (rec?.facts.kind === 'vue-component') {
+				sliceComponentNames.add(stripCodeExt(sf))
+			}
+			if (rec?.facts.routes) {
+				for (const r of rec.facts.routes) sliceRoutes.add(r.path.toLowerCase())
+			}
+		}
+
+		const relevantStepRangesByFile = new Map<string, Array<[number, number]> | 'all'>()
+		for (const stepFile of matchedStepsFiles) {
+			const stepRec = index.files.get(stepFile)
+			const defs = stepRec?.facts.test?.stepDefinitions || []
+			const directlyImportsPrimary = Boolean(
+				stepRec?.imports.some(imp => {
+					if (!imp.resolvedPath) return false
+					const res = resolveImportPathForMatch(imp.resolvedPath, index.files)
+					return Boolean(res && primarySourceFiles.has(res))
+				})
+			)
+			const specificRanges: Array<[number, number]> = []
+			for (const d of defs) {
+				const patMatch = Boolean(targetLower && d.pattern.toLowerCase().includes(targetLower))
+				const compMatch = Boolean(
+					d.referencedComponents?.some(c => {
+						const cl = c.toLowerCase()
+						return (targetLower && cl.includes(targetLower)) || sliceComponentNames.has(cl)
+					})
+				)
+				const routeMatch = Boolean(
+					d.referencedRoutes?.some(r => {
+						const rl = r.toLowerCase()
+						return (targetLower && rl.includes(targetLower)) || sliceRoutes.has(rl)
+					})
+				)
+				if (patMatch || compMatch || routeMatch) {
+					specificRanges.push([d.lineStart, d.lineEnd])
+				}
+			}
+			if (specificRanges.length > 0) {
+				relevantStepRangesByFile.set(stepFile, specificRanges)
+			} else if (directlyImportsPrimary && !/^common\.steps\./i.test(basename(stepFile))) {
+				relevantStepRangesByFile.set(stepFile, 'all')
+			}
+		}
+
 		for (const [testPath, testRec] of index.files.entries()) {
 			if (testRec.facts.kind !== 'test' || matchedTests.has(testPath)) continue
 			const feature = testRec.facts.test?.feature
 			if (!feature) continue
 			const usesMatchedSteps = feature.scenarios.some(sc =>
-				sc.steps.some(st => st.matchedDefinition && matchedStepsFiles.has(st.matchedDefinition.filePath))
+				sc.steps.some(st => {
+					const def = st.matchedDefinition
+					if (!def) return false
+					const rule = relevantStepRangesByFile.get(def.filePath)
+					if (!rule) return false
+					if (rule === 'all') return true
+					return rule.some(([start, end]) => def.lineStart === start && def.lineEnd === end)
+				})
 			)
 			if (usesMatchedSteps) {
 				matchedTests.add(testPath)

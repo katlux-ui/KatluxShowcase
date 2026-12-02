@@ -10,7 +10,7 @@ import {
 	setTestServerRoot
 } from '../src/index.js'
 
-describe('Katlux Project Introspection Phase 2: SQL & Server Data Layer (TASK-057-5)', () => {
+describe('Katlux Project Introspection Phase 2: SQL & Server Data Layer', () => {
 	let fixtureDir: string
 
 	beforeEach(() => {

@@ -6,10 +6,14 @@ import {
 	readFileSync,
 	realpathSync,
 	renameSync,
+	statSync,
 	unlinkSync,
 	writeFileSync,
-	type Dirent
+	type Dirent,
+	type Stats
 } from 'node:fs'
+
+export type { Dirent, Stats } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import {
 	assertNotNtfsAdsPath,
@@ -19,6 +23,7 @@ import {
 	isDescendantOf,
 	toCanonical
 } from './pathConfinement.js'
+import type { IWorkspaceFSOptions } from '../types/tools.js'
 
 /**
  * Confined filesystem gateway for MCP tools and scanners.
@@ -29,8 +34,16 @@ export class WorkspaceFS {
 	public readonly resolvedRoot: string
 	public readonly canonicalRoot: string
 
-	constructor(root: string) {
-		this.resolvedRoot = assertSafeWorkspace(root)
+	constructor(root: string, options?: IWorkspaceFSOptions) {
+		if (options?.trustedRoot) {
+			assertNotUncPath(root)
+			assertNotNtfsAdsPath(root)
+			this.resolvedRoot = resolve(root)
+			assertNotUncPath(this.resolvedRoot)
+			assertNotNtfsAdsPath(this.resolvedRoot)
+		} else {
+			this.resolvedRoot = assertSafeWorkspace(root)
+		}
 		this.canonicalRoot = toCanonical(this.resolvedRoot)
 	}
 
@@ -146,6 +159,11 @@ export class WorkspaceFS {
 
 	realpath(targetPath: string): string {
 		return this.resolveConfined(targetPath)
+	}
+
+	stat(targetPath: string): Stats {
+		const confined = this.resolveConfined(targetPath)
+		return statSync(confined)
 	}
 }
 

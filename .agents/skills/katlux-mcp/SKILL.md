@@ -1,0 +1,147 @@
+---
+name: katlux-mcp
+description: Setup, configure, and troubleshoot Katlux MCP servers (@katlux/mcp-core, @katlux/mcp-helper, @katlux/mcp-workflow) across IDEs and token budget profiles. Use when installing Katlux MCP, wiring IDE config files, enabling plugins, tuning KATLUX_MCP_BUDGET, or diagnosing MCP server issues.
+---
+
+# Katlux MCP Setup & Configuration
+
+Use **one** MCP host entry (`@katlux/mcp-core`) in your editor. At startup, Core builds a single in-memory AST & dependency graph and mounts any co-installed or explicitly passed `@katlux/mcp-*` plugins.
+
+---
+
+## 1. Choose Packages to Install
+
+| Project Type | Packages to Install | What Activates |
+| :--- | :--- | :--- |
+| **Katlux UI / Nuxt App** | `npm install -D @katlux/mcp-helper@alpha` | Installs `@katlux/mcp-core` automatically + adds `katlux_query`, `katlux_scaffold`, `katlux_validate_code`, and `providers` / `presets` inspection scopes |
+| **Non-Katlux TS / JS / Vue / SQL Repo** | `npm install -D @katlux/mcp-core@alpha` | Core only (`katlux_inspect_project`, `katlux_batch`) — zero Katlux UI noise |
+| **Opt-In Task Management** | `npm install -D @katlux/mcp-workflow@alpha` | Adds `katlux_workflow_init`, `katlux_workflow_task`, and `katlux_workflow_inspect` |
+
+---
+
+## 2. Automatic Setup (Recommended)
+
+Inside projects using `@katlux/toolkit`, run `katlux-ai-init` instead of hand-editing config files:
+
+```bash
+# Sync .agents/skills/, AGENTS.md, .agents/mcp_config.json, Cursor, and VS Code
+npx @katlux/toolkit katlux-ai-init --all
+
+# Target a single editor or inject package.json "ai:check"
+npx @katlux/toolkit katlux-ai-init --cursor
+npx @katlux/toolkit katlux-ai-init --vscode --scripts
+npx @katlux/toolkit katlux-ai-init --dry-run
+```
+
+---
+
+## 3. Manual Client Configurations
+
+### Cursor / Antigravity / `.mcp.json` (`mcpServers` schema)
+
+```json
+{
+  "mcpServers": {
+    "katlux": {
+      "command": "npx",
+      "args": ["-y", "@katlux/mcp-core@alpha"]
+    }
+  }
+}
+```
+
+### VS Code Copilot (`.vscode/mcp.json` + `.vscode/settings.json`)
+
+VS Code requires `"servers"` at the root and `"type": "stdio"`:
+
+```json
+{
+  "servers": {
+    "katlux": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@katlux/mcp-core@alpha"]
+    }
+  }
+}
+```
+
+Enable discovery in `.vscode/settings.json`:
+
+```json
+{
+  "chat.mcp.autostart": "newAndOutdated",
+  "chat.mcp.discovery.enabled": true
+}
+```
+
+### Global / Desktop Hosts Spawned from `$HOME` or `/`
+
+Core rejects `$HOME` and `/` as workspace roots for security. Any global host that does not launch inside the project directory **must** pass `"cwd"`:
+
+```json
+{
+  "mcpServers": {
+    "katlux": {
+      "command": "npx",
+      "cwd": "/abs/path/to/your-project",
+      "args": ["-y", "@katlux/mcp-core@alpha"]
+    }
+  }
+}
+```
+
+### Running Directly from a Monorepo Source Tree
+
+For security, Core never auto-executes workspace `packages/` directories — it only auto-discovers allowlisted `@katlux/mcp-*` packages installed alongside Core inside `node_modules`. When running straight from built monorepo sources, pass `--plugin` explicitly:
+
+```json
+{
+  "mcpServers": {
+    "katlux": {
+      "command": "node",
+      "args": [
+        "/abs/path/to/KatluxShowcase/packages/katlux-mcp-core/bin/katlux-mcp-core.mjs",
+        "--plugin",
+        "/abs/path/to/KatluxShowcase/packages/katlux-mcp-helper",
+        "--plugin",
+        "/abs/path/to/KatluxShowcase/packages/katlux-mcp-workflow"
+      ]
+    }
+  }
+}
+```
+
+---
+
+## 4. Tuning Output Budget by Context Window (`KATLUX_MCP_BUDGET`)
+
+Set `KATLUX_MCP_BUDGET` in the server `env` block to match your model's context window:
+
+| Profile | Summary (`overview`, `stats`, `sql`) | Structural (`slice`, `diff`, `tests`, `components`, `types`) | With Code (`includeCode: true`) | Best For |
+| :--- | :--- | :--- | :--- | :--- |
+| `compact` | `2,800` chars (~700 tok) | `3,400` chars (~850 tok) | `5,000` chars (~1,250 tok, 60 lines/fn) | Tight context windows |
+| `balanced` *(default)* | `3,600` chars (~900 tok) | `6,000` chars (~1,500 tok) | `9,500` chars (~2,400 tok, up to 100 lines/fn) | Standard multi-turn workflows |
+| `max` | `4,800` chars (~1,200 tok) | `8,000` chars (~2,000 tok) | `11,000` chars (~2,750 tok, up to 130 lines/fn) | Large-context deep audits |
+
+```json
+"env": {
+  "KATLUX_MCP_BUDGET": "compact"
+}
+```
+
+---
+
+## 5. Verification & Troubleshooting
+
+1. **Inspect active plugins, file counts, and RAM footprint from CLI**:
+   ```bash
+   npx @katlux/mcp-core --stats
+   # Or with explicit monorepo plugins:
+   node packages/katlux-mcp-core/bin/katlux-mcp-core.mjs --plugin ./packages/katlux-mcp-helper --plugin ./packages/katlux-mcp-workflow --stats
+   ```
+2. **Helper tools (`katlux_query`, `katlux_scaffold`, `katlux_validate_code`) missing**:
+   - Confirm `@katlux/mcp-helper` is installed alongside `@katlux/mcp-core` (or passed via `--plugin`), and that the workspace `package.json` depends on `@katlux/*`.
+   - Reload/restart MCP servers in the IDE after editing config files.
+3. **`Security Error: User home directory ... cannot be used as a workspace root`**:
+   - Add `"cwd": "/abs/path/to/your-project"` to the server entry.

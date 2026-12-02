@@ -41,6 +41,10 @@ npx @katlux/toolkit katlux-ai-init --all
 
 # Scaffold a custom visual preset
 npx @katlux/toolkit create-preset my-preset
+
+# Inspect AI coding session token usage & weekly reports (Antigravity, Claude Code, Cursor, Codex)
+npx @katlux/toolkit katlux-tokens -p 1
+npx @katlux/toolkit katlux-tokens --report
 ```
 
 ## Documentation & Changelog

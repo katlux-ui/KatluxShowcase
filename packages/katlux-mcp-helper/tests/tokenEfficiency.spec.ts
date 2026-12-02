@@ -17,7 +17,7 @@ function estimateTokens(input: string | number = 0): number {
 	return Math.ceil(chars / 3.75)
 }
 
-describe('Token Efficiency Benchmark Suite (TASK-057-2)', () => {
+describe('Token Efficiency Benchmark Suite', () => {
 	const fixtureDir = resolve(__dirname, '../../katlux-mcp-core/tests/fixtures/consumer-nuxt-app')
 	const showcaseRoot = resolve(__dirname, '../../..')
 

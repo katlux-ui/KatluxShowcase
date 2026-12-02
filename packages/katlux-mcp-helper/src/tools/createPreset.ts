@@ -1,18 +1,7 @@
-import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
-import { resolve, dirname } from 'node:path'
+import { resolve } from 'node:path'
 import { z } from 'zod'
 import type { ICreatePresetOptions, IMcpToolResult } from '../types.js'
-import { assertNotUncPath, assertSafeWorkspace, isDescendantOf, toCanonical } from '@katlux/mcp-core'
-
-function resolveDeepestExistingCanonical(targetPath: string): string {
-	let current = resolve(targetPath)
-	while (!existsSync(current)) {
-		const parent = dirname(current)
-		if (parent === current) break
-		current = parent
-	}
-	return toCanonical(current)
-}
+import { WorkspaceFS, assertNotUncPath, assertSafeWorkspace, isDescendantOf } from '@katlux/mcp-core'
 
 export const createPresetSchema = {
 	name: z
@@ -106,6 +95,7 @@ export function createPresetEngine({
 	}
 
 	const resolvedCwd = assertSafeWorkspace(cwd)
+	const wfs = new WorkspaceFS(resolvedCwd)
 	let targetDir: string
 
 	if (customTargetDir && typeof customTargetDir === 'string') {
@@ -113,12 +103,17 @@ export function createPresetEngine({
 		targetDir = resolve(resolvedCwd, customTargetDir)
 	} else {
 		// Follow standard Nuxt conventions
-		const hasAppDir = existsSync(resolve(resolvedCwd, 'app'))
+		const hasAppDir = wfs.exists('app')
 		const baseDir = hasAppDir ? resolve(resolvedCwd, 'app', 'presets') : resolve(resolvedCwd, 'presets')
 		targetDir = resolve(baseDir, trimmedName)
 	}
 
-	if (!isDescendantOf(resolvedCwd, targetDir) || !isDescendantOf(toCanonical(resolvedCwd), resolveDeepestExistingCanonical(targetDir))) {
+	if (!isDescendantOf(resolvedCwd, targetDir)) {
+		throw new Error('Security Error: Target path escapes workspace root.')
+	}
+	try {
+		wfs.resolveConfined(targetDir)
+	} catch {
 		throw new Error('Security Error: Target path escapes workspace root.')
 	}
 
@@ -127,14 +122,14 @@ export function createPresetEngine({
 	const cssVarsFile = resolve(assetsDir, 'css-variables.scss')
 
 	if (!previewOnly) {
-		if (existsSync(targetDir)) {
+		if (wfs.exists(targetDir)) {
 			throw new Error(
 				`Directory already exists at ${targetDir}. Please choose a different preset name or remove the existing directory.`
 			)
 		}
 
-		mkdirSync(assetsDir, { recursive: true })
-		mkdirSync(componentsDir, { recursive: true })
+		wfs.mkdir(assetsDir, { recursive: true })
+		wfs.mkdir(componentsDir, { recursive: true })
 	}
 
 	const scssContent = `// Katlux Preset: ${trimmedName}
@@ -176,14 +171,13 @@ export function createPresetEngine({
 	let packageJsonUpdated = false
 
 	if (!previewOnly) {
-		writeFileSync(cssVarsFile, scssContent, 'utf-8')
+		wfs.writeFile(cssVarsFile, scssContent, 'utf-8')
 
 		// Opt-in cross-platform ai:check helper injection into consumer package.json
 		if (addScripts) {
-			const pkgJsonPath = resolve(resolvedCwd, 'package.json')
-			if (existsSync(pkgJsonPath)) {
+			if (wfs.exists('package.json')) {
 				try {
-					const rawPkg = readFileSync(pkgJsonPath, 'utf-8')
+					const rawPkg = wfs.readFile('package.json', 'utf-8')
 					const pkg = JSON.parse(rawPkg)
 					if (!pkg.scripts || typeof pkg.scripts !== 'object') {
 						pkg.scripts = {}
@@ -198,7 +192,7 @@ export function createPresetEngine({
 						if (trailingNewline) {
 							formatted += eol
 						}
-						writeFileSync(pkgJsonPath, formatted, 'utf-8')
+						wfs.writeFile('package.json', formatted, 'utf-8')
 						packageJsonUpdated = true
 					}
 				} catch {

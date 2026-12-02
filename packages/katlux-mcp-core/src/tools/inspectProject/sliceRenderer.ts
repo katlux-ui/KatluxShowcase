@@ -3,7 +3,8 @@
  */
 
 import {
-	MAX_TEXT_CHARS,
+	getScopeCharBudget,
+	resolveInspectBudgetProfile,
 	formatComponentDefinitionLine,
 	formatUntrustedSourceSnippet,
 	extractSourceSnippet
@@ -166,7 +167,16 @@ export function renderSliceOutput(
 	const compItems: ISliceItem[] = []
 	const compFooters: string[] = []
 
-	for (const def of finalComponentDefs) {
+	const budgetCfg = resolveInspectBudgetProfile()
+	const effectiveLimit = Math.max(1, limit)
+	const limitedDefs = finalComponentDefs.slice(0, effectiveLimit)
+	if (finalComponentDefs.length > effectiveLimit) {
+		compFooters.push(`    … and ${finalComponentDefs.length - effectiveLimit} more component definitions`)
+	}
+
+	const vueSnippetMaxLines = effectiveLimit <= 3 ? Math.min(80, budgetCfg.narrowSnippetLines) : 40
+
+	for (const def of limitedDefs) {
 		const leadLines: string[] = [`  ${def.file} (${def.kind})`]
 		const defLine = formatComponentDefinitionLine(def.declaredProps, def.declaredEmits, def.declaredSlots)
 		if (defLine) leadLines.push(`    definition: ${defLine}`)
@@ -193,8 +203,8 @@ export function renderSliceOutput(
 		}
 		let codeSnippet: string | undefined
 		if (includeCode && seedFiles.has(def.file)) {
-			const code = extractSourceSnippet(index.root, def.file, 1, 40)
-			if (code) codeSnippet = formatUntrustedSourceSnippet(def.file, 1, 40, 'vue', code)
+			const code = extractSourceSnippet(index.root, def.file, 1, vueSnippetMaxLines)
+			if (code) codeSnippet = formatUntrustedSourceSnippet(def.file, 1, vueSnippetMaxLines, 'vue', code)
 		}
 		compItems.push({ leadLines, codeSnippet })
 	}
@@ -324,7 +334,6 @@ export function renderSliceOutput(
 	const typeItems: ISliceItem[] = []
 	const typeFooters: string[] = []
 	if (finalTypes.length > 0) {
-		const effectiveLimit = Math.max(1, limit)
 		const limitedTypes = finalTypes.slice(0, effectiveLimit)
 		for (const { file, type: t } of limitedTypes) {
 			const dep = t.deprecated ? ` [deprecated: ${t.deprecated}]` : ''
@@ -350,7 +359,9 @@ export function renderSliceOutput(
 			}
 			let codeSnippet: string | undefined
 			if (includeCode && t.lineStart && t.lineEnd) {
-				const boundedEnd = Math.min(t.lineEnd, t.lineStart + 59)
+				const maxSnippetLines =
+					effectiveLimit <= 3 ? budgetCfg.narrowSnippetLines : budgetCfg.maxSnippetLines
+				const boundedEnd = Math.min(t.lineEnd, t.lineStart + maxSnippetLines - 1)
 				const code = extractSourceSnippet(index.root, file, t.lineStart, boundedEnd)
 				if (code) codeSnippet = formatUntrustedSourceSnippet(file, t.lineStart, boundedEnd, 'ts', code)
 			}
@@ -360,7 +371,14 @@ export function renderSliceOutput(
 				codeSnippet
 			})
 		}
-		structuredSections.push({ title: 'Types, Classes & Functions:', items: typeItems })
+		if (finalTypes.length > effectiveLimit) {
+			typeFooters.push(`  … and ${finalTypes.length - effectiveLimit} more symbols`)
+		}
+		structuredSections.push({
+			title: 'Types, Classes & Functions:',
+			items: typeItems,
+			footerLines: typeFooters.length > 0 ? typeFooters : undefined
+		})
 	}
 
 	const schemaItems: ISliceItem[] = []
@@ -579,10 +597,11 @@ export function renderSliceOutput(
 		}
 	}
 
+	const sliceCharBudget = Math.max(200, getScopeCharBudget('slice', includeCode) - 64)
 	return renderSliceSections(
 		`[slice] Target: "${target}" — ${matchedFiles.size} matched file(s)`,
 		structuredSections,
-		includeCode ? 5000 : MAX_TEXT_CHARS,
+		sliceCharBudget,
 		includeCode
 	)
 }
