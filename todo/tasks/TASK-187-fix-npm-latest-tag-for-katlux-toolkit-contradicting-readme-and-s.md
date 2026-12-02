@@ -1,11 +1,12 @@
 # [TASK-187] Fix npm latest tag for @katlux/toolkit contradicting README and SECURITY.md
 
-- **Status**: `[~] IN PROGRESS`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:58:02.017Z
 - **Updated**: 2026-12-02
+- **Closed At**: 2026-12-02T10:58:47.094Z
 
 ---
 
@@ -31,7 +32,13 @@ Updated `README.md`, `SECURITY.md`, `packages/katlux-toolkit/README.md`, CLI hel
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Notes
 
-- [ ] npm latest tag for @katlux/toolkit points to a supported version containing the katlux-ai-init binary/script
-- [ ] npx @katlux/toolkit katlux-ai-init --all and npm i @katlux/toolkit match README.md and SECURITY.md
+User confirmed running the npm dist-tag update locally (`npm run release:tags -- --package @katlux/toolkit --tag latest --version 0.1.1-alpha.148 --force-latest`). Documentation (`README.md`, `SECURITY.md`, package docs, CLI help, showcase pages, and AI skills) updated and verified with `npm run ai:check` (0 errors) and `npm run ai:test` (484 files / 3439 tests passed).
+
+---
+
+## 5. Acceptance Criteria
+
+- [x] npm latest tag for @katlux/toolkit points to a supported version containing the katlux-ai-init binary/script
+- [x] npx @katlux/toolkit katlux-ai-init --all and npm i @katlux/toolkit match README.md and SECURITY.md
