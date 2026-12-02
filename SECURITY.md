@@ -17,10 +17,9 @@ Always install and run packages using the `@alpha` tag (for example `npm install
 
 **Please do not report security vulnerabilities through public GitHub issues or discussions.**
 
-If you discover a security vulnerability in any `@katlux/*` package or in this repository, please report it privately using one of the following channels:
+If you discover a security vulnerability in any `@katlux/*` package or in this repository, please report it privately via email:
 
-1. **GitHub Security Advisories (Preferred)**: Open a private advisory at [https://github.com/katlux-ui/KatluxShowcase/security/advisories/new](https://github.com/katlux-ui/KatluxShowcase/security/advisories/new).
-2. **Email**: Send details to [contact@katlux.dev](mailto:contact@katlux.dev).
+1. **Email (Preferred)**: Send details to [contact@katlux.dev](mailto:contact@katlux.dev).
 
 ### What to Include
 

@@ -61,7 +61,7 @@ Each component in `@katlux/toolkit` follows a strict three-part architecture:
 
 ### Prerequisites
 
-- **Node.js**: `>= 18.0.0` (LTS recommended)
+- **Node.js**: `>= 20.19.0` (LTS recommended)
 - **npm**: `>= 9.0.0`
 - **Git**
 

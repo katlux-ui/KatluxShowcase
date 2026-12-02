@@ -1,11 +1,12 @@
 # [TASK-188] Update outdated CHANGELOG.md, SECURITY.md, and CONTRIBUTING.md documentation
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:58:02.861Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-12-02
+- **Closed At**: 2026-12-02T11:14:04.206Z
 
 ---
 
@@ -27,6 +28,6 @@ CHANGELOG.md, SECURITY.md, CONTRIBUTING.md
 
 ## 3. Acceptance Criteria
 
-- [ ] CHANGELOG.md accurately reflects KProductList @page-change, selectedRows/selectAll, MCP 3-package split, PBKDF2 600,000 default, and alpha.147/148 releases
-- [ ] SECURITY.md preferred reporting channel does not point to a 404 private repo for external users
-- [ ] CONTRIBUTING.md Node version requirement matches installed Nuxt (>= 20.19)
+- [x] CHANGELOG.md accurately reflects KProductList @page-change, selectedRows/selectAll, MCP 3-package split, PBKDF2 600,000 default, and alpha.147/148 releases
+- [x] SECURITY.md preferred reporting channel does not point to a 404 private repo for external users
+- [x] CONTRIBUTING.md Node version requirement matches installed Nuxt (>= 20.19)
