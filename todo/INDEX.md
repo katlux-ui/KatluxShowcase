@@ -36,7 +36,7 @@
 | `[TASK-184-04]` | `[x] CLOSED` | `post-opensource` | `@katlux/providers` | Audit and strengthen CacheProvider, RequestProvider, and utils branch coverage specs | [TASK-184-04](tasks/TASK-184-04-audit-strengthen-cache-request-utils-branch-coverage-specs.md) |
 | `[TASK-184-05]` | `[x] CLOSED` | `post-opensource` | `@katlux/toolkit` | Audit and strengthen @katlux/toolkit branch coverage specs | [TASK-184-05](tasks/TASK-184-05-audit-strengthen-toolkit-branch-coverage-specs.md) |
 | `[TASK-184-06]` | `[x] CLOSED` | `post-opensource` | Monorepo | Expand Vitest per-package coverage thresholds across all 9 packages | [TASK-184-06](tasks/TASK-184-06-expand-vitest-per-package-coverage-thresholds-all-9-packages.md) |
-| `[TASK-186]` | `[ ] TODO` | `v0.5.0-opensource` | — | Remove route-level cache from showcase write endpoints and cache GET only | [TASK-186](tasks/TASK-186-remove-route-level-cache-from-showcase-write-endpoints-and-cache.md) |
+| `[TASK-186]` | `[~] IN PROGRESS` | `v0.5.0-alpha` | — | Remove route-level cache from showcase write endpoints and cache GET only | [TASK-186](tasks/TASK-186-remove-route-level-cache-from-showcase-write-endpoints-and-cache.md) |
 | `[TASK-187]` | `[ ] TODO` | `v0.5.0-opensource` | — | Fix npm latest tag for @katlux/toolkit contradicting README and SECURITY.md | [TASK-187](tasks/TASK-187-fix-npm-latest-tag-for-katlux-toolkit-contradicting-readme-and-s.md) |
 | `[TASK-188]` | `[ ] TODO` | `v0.5.0-opensource` | — | Update outdated CHANGELOG.md, SECURITY.md, and CONTRIBUTING.md documentation | [TASK-188](tasks/TASK-188-update-outdated-changelog-md-security-md-and-contributing-md-doc.md) |
 | `[TASK-189]` | `[ ] TODO` | `post-opensource` | — | Expand zero-warnings test hook, keyboard navigation tests, and coverage audit script | [TASK-189](tasks/TASK-189-expand-zero-warnings-test-hook-keyboard-navigation-tests-and-cov.md) |
@@ -69,6 +69,7 @@
 | `[TASK-228]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Standardize package-level types.ts at root of @katlux/mcp-workflow | [TASK-228](tasks/TASK-228-standardize-package-level-types-ts-at-root-of-katlux-mcp-workflow.md) |
 | `[TASK-229]` | `[ ] TODO` | `v0.5.0-opensource` | `@katlux/mcp-core` | Security: Bound regex/parsing CPU time and JSON nesting depth | [TASK-229](tasks/TASK-229-security-bound-regex-parsing-cpu-time-and-json-nesting-depth.md) |
 | `[TASK-230]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Move cleanupExpired() invocation out of ACacheProvider constructor into concrete subclasses | [TASK-230](tasks/TASK-230-move-cleanup-expired-out-of-acacheprovider-constructor.md) |
+| `[TASK-231]` | `[ ] TODO` | `TBD` | — | Optional: Add Nitro GET-only caching and reduce cold-start CPU in showcase API handlers | [TASK-231](tasks/TASK-231-optional-add-nitro-get-only-caching-and-reduce-cold-start-cpu-in.md) |
 
 ---
 

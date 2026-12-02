@@ -1,11 +1,11 @@
 # [TASK-186] Remove route-level cache from showcase write endpoints and cache GET only
 
-- **Status**: `[ ] TODO`
+- **Status**: `[~] IN PROGRESS`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:58:01.275Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-12-02
 
 ---
 
@@ -27,6 +27,6 @@ apps/showcase/nuxt.config.ts, apps/showcase/server/api/exampleDataList.{post,put
 
 ## 3. Acceptance Criteria
 
-- [ ] Remove route-level cache rule from apps/showcase/nuxt.config.ts:53-54 for /api/exampleDataList and /api/treeDataList
-- [ ] Cache only GET handlers for those endpoints so POST/PUT/DELETE are never cached or rejected
-- [ ] Add tests covering showcase CRUD demos
+- [x] Remove route-level cache rule from apps/showcase/nuxt.config.ts:53-54 for /api/exampleDataList and /api/treeDataList
+- [x] Cache only GET handlers for those endpoints so POST/PUT/DELETE are never cached or rejected
+- [x] Add tests covering showcase CRUD demos

@@ -53,8 +53,6 @@ export default defineNuxtConfig({
 		'/developers/**': { prerender: true },
 		'/mcp/**': { prerender: true },
 		'/api/charts/**': { cache: { maxAge: 3600, swr: true } },
-		'/api/exampleDataList': { cache: { maxAge: 3600, swr: true } },
-		'/api/treeDataList': { cache: { maxAge: 3600, swr: true } },
 		'/ai-reference/**': { cache: { maxAge: 300, swr: true } },
 		...(process.env.NODE_ENV === 'production' ? {
 			'/api/debug/**': { redirect: { to: '/404', statusCode: 404 } }
