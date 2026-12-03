@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
+import { allowExpectedWarnings } from '../setup'
 import { defineComponent, h, ref, nextTick } from 'vue'
 import * as appMock from '#app'
 import {
@@ -42,6 +43,7 @@ afterEach(() => {
 describe('DEBT-046: Custom Preset Safety & DOM Boundary Resilience', () => {
 	describe('KCombobox with multi-root fragment KGrid and custom nested KTextbox', () => {
 		it('focuses custom KTextbox via component contract and restores focus when KGrid is a fragment', async () => {
+			allowExpectedWarnings()
 			vi.spyOn(appMock, 'useAppConfig').mockReturnValue({
 				katluxToolkit: { activePreset: 'custom-frag' }
 			} as any)
@@ -508,6 +510,7 @@ describe('DEBT-046: Custom Preset Safety & DOM Boundary Resilience', () => {
 
 	describe('KTooltip custom preset resilience', () => {
 		it('positions and toggles when custom KTooltip preset omits registerWrapperRef', async () => {
+			allowExpectedWarnings()
 			vi.spyOn(appMock, 'useAppConfig').mockReturnValue({
 				katluxToolkit: { activePreset: 'custom-tip' }
 			} as any)

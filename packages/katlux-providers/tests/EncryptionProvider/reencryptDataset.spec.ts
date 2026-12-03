@@ -107,13 +107,15 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 			}
 
 			// Keyring only has v2, missing v1
-			await expect(
-				reencryptBatch([row], {
-					targetKid: 'v2',
-					keyring: { v2: keyV2 },
-					encryptedFields: ['secret']
-				})
-			).rejects.toThrow('ERR_REKEY_KEY_MISSING')
+			await (globalThis as any).allowExpectedWarnings(async () => {
+				await expect(
+					reencryptBatch([row], {
+						targetKid: 'v2',
+						keyring: { v2: keyV2 },
+						encryptedFields: ['secret']
+					})
+				).rejects.toThrow('ERR_REKEY_KEY_MISSING')
+			})
 		})
 	})
 
@@ -434,15 +436,17 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 
 			const row = { id: 1, field: envelopeV1 }
 
-			const result = await reencryptBatch([row], {
-				targetKid: 'v2',
-				keyring: {
-					v1: async () => keyV1, // Async factory!
-					v2: rawKeyV2 // Raw Uint8Array!
-				},
-				encryptedFields: ['field'],
-				allowUnboundAadFallback: true
-			})
+			const result = await (globalThis as any).allowExpectedWarnings(() =>
+				reencryptBatch([row], {
+					targetKid: 'v2',
+					keyring: {
+						v1: async () => keyV1, // Async factory!
+						v2: rawKeyV2 // Raw Uint8Array!
+					},
+					encryptedFields: ['field'],
+					allowUnboundAadFallback: true
+				})
+			)
 
 			expect(result.migratedCount).toBe(1)
 			const migratedEnvelope = result.rows[0].patch.field as IEncryptedPayload
@@ -474,13 +478,15 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 
 			const updateRowSpy = vi.fn().mockResolvedValue(true)
 
-			const summary = await reencryptDataset({
-				targetKid: 'v2',
-				keyring: { v1: keyV1, v2: keyV2 },
-				encryptedFields: ['secret'],
-				fetchBatch: async (cursor) => cursor === undefined ? { rows: [forgedRow], nextCursor: undefined } : { rows: [], nextCursor: undefined },
-				updateRow: updateRowSpy
-			})
+			const summary = await (globalThis as any).allowExpectedWarnings(() =>
+				reencryptDataset({
+					targetKid: 'v2',
+					keyring: { v1: keyV1, v2: keyV2 },
+					encryptedFields: ['secret'],
+					fetchBatch: async (cursor) => cursor === undefined ? { rows: [forgedRow], nextCursor: undefined } : { rows: [], nextCursor: undefined },
+					updateRow: updateRowSpy
+				})
+			)
 
 			expect(summary.success).toBe(false)
 			expect(summary.failedRows).toHaveLength(1)

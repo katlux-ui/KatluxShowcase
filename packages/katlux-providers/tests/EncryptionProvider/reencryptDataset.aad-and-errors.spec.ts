@@ -30,11 +30,13 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Provide
 			expect(encryptedRecord.ssn.aad).toBe(true)
 
 			// Re-encrypt without custom buildAad
-			const result = await reencryptBatch([encryptedRecord], {
-				targetKid: 'v2',
-				keyring: { v1: keyV1, v2: keyV2 },
-				encryptedFields: ['ssn']
-			})
+			const result = await (globalThis as any).allowExpectedWarnings(() =>
+				reencryptBatch([encryptedRecord], {
+					targetKid: 'v2',
+					keyring: { v1: keyV1, v2: keyV2 },
+					encryptedFields: ['ssn']
+				})
+			)
 
 			expect(result.migratedCount).toBe(1)
 			expect(result.failedRows).toHaveLength(0)
@@ -71,11 +73,13 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Provide
 			expect(encRecord.apiToken.kid).toBe('v1')
 			expect(encRecord.apiToken.aad).toBe(true)
 
-			const result = await reencryptBatch([encRecord], {
-				targetKid: 'v2',
-				keyring: { v1: rawKeyV1, v2: rawKeyV2 },
-				encryptedFields: ['apiToken']
-			})
+			const result = await (globalThis as any).allowExpectedWarnings(() =>
+				reencryptBatch([encRecord], {
+					targetKid: 'v2',
+					keyring: { v1: rawKeyV1, v2: rawKeyV2 },
+					encryptedFields: ['apiToken']
+				})
+			)
 
 			expect(result.migratedCount).toBe(1)
 			const migratedRecord = { ...encRecord, ...result.rows[0].patch }
@@ -107,13 +111,15 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Provide
 			})
 
 			// Reencrypt specifying baseAad and aadFields in different order
-			const result = await reencryptBatch([encRecord], {
-				targetKid: 'v2',
-				keyring: { v1: keyV1, v2: keyV2 },
-				encryptedFields: ['payload'],
-				baseAad: 'custom-tenant-base',
-				aadFields: ['category', 'tenantId'] // Different order, verified lexicographical sort!
-			})
+			const result = await (globalThis as any).allowExpectedWarnings(() =>
+				reencryptBatch([encRecord], {
+					targetKid: 'v2',
+					keyring: { v1: keyV1, v2: keyV2 },
+					encryptedFields: ['payload'],
+					baseAad: 'custom-tenant-base',
+					aadFields: ['category', 'tenantId'] // Different order, verified lexicographical sort!
+				})
+			)
 
 			expect(result.migratedCount).toBe(1)
 			const reencrypted = { ...encRecord, ...result.rows[0].patch }
@@ -141,13 +147,15 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Provide
 
 			const row = { id: 'BAD-1', secret: corruptedEnvelope }
 
-			await expect(
-				reencryptBatch([row], {
-					targetKid: 'v2',
-					keyring: { v1: keyV1, v2: keyV2 },
-					encryptedFields: ['secret']
-				})
-			).rejects.toThrow(/ERR_REKEY_DECRYPT_FAILED/)
+			await (globalThis as any).allowExpectedWarnings(async () => {
+				await expect(
+					reencryptBatch([row], {
+						targetKid: 'v2',
+						keyring: { v1: keyV1, v2: keyV2 },
+						encryptedFields: ['secret']
+					})
+				).rejects.toThrow(/ERR_REKEY_DECRYPT_FAILED/)
+			})
 		})
 
 		it('resiliently skips corrupted rows when onRowError is skip, populating failedRows', async () => {
@@ -170,12 +178,14 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Provide
 			}
 			const row3 = await providerV1.encrypt({ id: 'ROW-3', secret: 'data-3' }, { fields: ['secret'] })
 
-			const result = await reencryptBatch([row1, row2Corrupted, row3], {
-				targetKid: 'v2',
-				keyring: { v1: keyV1, v2: keyV2 },
-				encryptedFields: ['secret'],
-				onRowError: 'skip'
-			})
+			const result = await (globalThis as any).allowExpectedWarnings(() =>
+				reencryptBatch([row1, row2Corrupted, row3], {
+					targetKid: 'v2',
+					keyring: { v1: keyV1, v2: keyV2 },
+					encryptedFields: ['secret'],
+					onRowError: 'skip'
+				})
+			)
 
 			expect(result.migratedCount).toBe(2)
 			expect(result.skippedCount).toBe(1)
@@ -216,17 +226,19 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Provide
 
 			const persisted: Record<number, any> = {}
 
-			const summary = await reencryptDataset({
-				targetKid: 'v2',
-				keyring: { v1: keyV1, v2: keyV2 },
-				encryptedFields: ['secret'],
-				onRowError: 'record',
-				fetchBatch: async () => ({ rows, totalCount: rows.length }),
-				updateRow: async (id, patch) => {
-					persisted[Number(id)] = patch
-					return true
-				}
-			})
+			const summary = await (globalThis as any).allowExpectedWarnings(() =>
+				reencryptDataset({
+					targetKid: 'v2',
+					keyring: { v1: keyV1, v2: keyV2 },
+					encryptedFields: ['secret'],
+					onRowError: 'record',
+					fetchBatch: async () => ({ rows, totalCount: rows.length }),
+					updateRow: async (id, patch) => {
+						persisted[Number(id)] = patch
+						return true
+					}
+				})
+			)
 
 			expect(summary.success).toBe(false) // Because of failedRows
 			expect(summary.scannedRows).toBe(3)

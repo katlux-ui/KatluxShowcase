@@ -56,7 +56,8 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 		const provider = new RequestProvider()
 		provider.setEncryption({
 			enabled: true,
-			key: secretKey
+			key: secretKey,
+			kid: 'test-kid'
 		})
 
 		const sensitiveCustomer = { id: 101, name: 'Alice Smith', secretPin: '9876' }
@@ -94,7 +95,8 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 		const provider = new RequestProvider()
 		provider.setEncryption({
 			enabled: true,
-			key: secretKey
+			key: secretKey,
+			kid: 'test-kid'
 		})
 
 		const result = await provider.request<typeof rawCustomerList>('/api/customers')
@@ -116,6 +118,7 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 			provider.setEncryption({
 				enabled: true,
 				key: secretKey,
+				kid: 'test-kid',
 				decryptOnSSR: false // Disallow server-side plaintext exposure
 			})
 
@@ -157,6 +160,7 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 			provider.setEncryption({
 				enabled: true,
 				key: secretKey,
+				kid: 'test-kid',
 				decryptOnSSR: true
 			})
 
@@ -187,7 +191,8 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 		const provider = new RequestProvider(cache, 60_000)
 		provider.setEncryption({
 			enabled: true,
-			key: secretKey
+			key: secretKey,
+			kid: 'test-kid'
 		})
 
 		// 1. Initial request from network
@@ -222,7 +227,8 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 			body,
 			encryption: {
 				enabled: true,
-				key: perRequestKey
+				key: perRequestKey,
+				kid: 'per-req-kid'
 			}
 		})
 
@@ -246,7 +252,8 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 		const provider = new RequestProvider()
 		provider.setEncryption({
 			enabled: true,
-			key: secretKey
+			key: secretKey,
+			kid: 'test-kid'
 		})
 
 		// 1. PUT request
@@ -276,7 +283,8 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 		const provider = new RequestProvider()
 		provider.setEncryption({
 			enabled: true,
-			key: secretKey
+			key: secretKey,
+			kid: 'test-kid'
 		})
 
 		// When API returns unencrypted response, RequestProvider must return it intact
@@ -293,7 +301,8 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 		const provider = new RequestProvider(cache, 60_000)
 		provider.setEncryption({
 			enabled: true,
-			key: secretKey
+			key: secretKey,
+			kid: 'test-kid'
 		})
 
 		// 1. Initial request from network returns plaintext
@@ -326,7 +335,8 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 			provider.setEncryption({
 				enabled: true,
 				algorithm: 'AES-CBC',
-				key: secretKey
+				key: secretKey,
+				kid: 'test-kid'
 			})
 
 			const data = { cbcPayload: 'cbc-data' }
@@ -394,7 +404,8 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 			const provider = new RequestProvider()
 			provider.setEncryption({
 				enabled: true,
-				key: secretKey
+				key: secretKey,
+				kid: 'test-kid'
 			})
 
 			const cipher1 = (provider as any).getCipherProvider((provider as any).encryption)
@@ -419,7 +430,8 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 			const provider = new RequestProvider()
 			provider.setEncryption({
 				enabled: true,
-				key: secretKey
+				key: secretKey,
+				kid: 'test-kid'
 			})
 
 			// 1. URLSearchParams
@@ -443,7 +455,7 @@ describe('RequestProvider with Payload Encryption & SSR Security', () => {
 
 		it('handles circular references in isDataEncrypted safely without infinite recursion', () => {
 			const provider = new RequestProvider()
-			provider.setEncryption({ enabled: true, key: secretKey })
+			provider.setEncryption({ enabled: true, key: secretKey, kid: 'test-kid' })
 			const cipher = (provider as any).getCipherProvider((provider as any).encryption)
 
 			const circular: any = { name: 'circular-test' }

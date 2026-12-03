@@ -421,10 +421,12 @@ describe('Context-Bound AEAD & Dynamic AAD Extensions (TASK-029-1)', () => {
 			expect((clientDataProvider.pageData[1] as any).bonus).toBe('$12,000')
 
 			// 3. Tampering with in-memory department or org_id causes decryption failure
-			;(clientDataProvider.allData[0] as any).org_id = 'org-evil'
-			clientDataProvider.updateMap()
-			await clientDataProvider.loadPageData()
-			expect(clientDataProvider.error).toBeTruthy()
+			await (globalThis as any).allowExpectedWarnings(async () => {
+				;(clientDataProvider.allData[0] as any).org_id = 'org-evil'
+				clientDataProvider.updateMap()
+				await clientDataProvider.loadPageData()
+				expect(clientDataProvider.error).toBeTruthy()
+			})
 		})
 	})
 })

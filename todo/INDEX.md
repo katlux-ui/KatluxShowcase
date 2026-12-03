@@ -38,7 +38,7 @@
 | `[TASK-184-06]` | `[x] CLOSED` | `post-opensource` | Monorepo | Expand Vitest per-package coverage thresholds across all 9 packages | [TASK-184-06](tasks/TASK-184-06-expand-vitest-per-package-coverage-thresholds-all-9-packages.md) |
 | `[TASK-187]` | `[x] CLOSED` | `v0.5.0-opensource` | — | Fix npm latest tag for @katlux/toolkit contradicting README and SECURITY.md | [TASK-187](tasks/TASK-187-fix-npm-latest-tag-for-katlux-toolkit-contradicting-readme-and-s.md) |
 | `[TASK-188]` | `[x] CLOSED` | `v0.5.0-opensource` | — | Update outdated CHANGELOG.md, SECURITY.md, and CONTRIBUTING.md documentation | [TASK-188](tasks/TASK-188-update-outdated-changelog-md-security-md-and-contributing-md-doc.md) |
-| `[TASK-189]` | `[ ] TODO` | `post-opensource` | — | Expand zero-warnings test hook, keyboard navigation tests, and coverage audit script | [TASK-189](tasks/TASK-189-expand-zero-warnings-test-hook-keyboard-navigation-tests-and-cov.md) |
+| `[TASK-189]` | `[~] IN PROGRESS` | `post-opensource` | scripts/audit-test-coverage.mjs, package.json | Expand zero-warnings test hook, keyboard navigation tests, and coverage audit script (Umbrella Tracker) | [TASK-189](tasks/TASK-189-expand-zero-warnings-test-hook-keyboard-navigation-tests-and-cov.md) |
 | `[TASK-190]` | `[ ] TODO` | `v0.5.0-opensource` | — | Fix Windows CRLF handling in .gitattributes and MCP manifest generator scripts | [TASK-190](tasks/TASK-190-fix-windows-crlf-handling-in-gitattributes-and-mcp-manifest-gene.md) |
 | `[TASK-191]` | `[ ] TODO` | `post-opensource` | — | Fix BDD step weaknesses (self-comparisons, mock classes, chart assertions, audit script, BUG-087) | [TASK-191](tasks/TASK-191-fix-bdd-step-weaknesses-self-comparisons-mock-classes-chart-asse.md) |
 | `[TASK-193]` | `[ ] TODO` | `post-opensource` | — | Address minor evaluation issues (e2e guards, lint warnings, prerender errors, archive links, bundle-report.html) | [TASK-193](tasks/TASK-193-address-minor-evaluation-issues-e2e-guards-lint-warnings-prerend.md) |
@@ -69,6 +69,9 @@
 | `[TASK-229]` | `[ ] TODO` | `v0.5.0-opensource` | `@katlux/mcp-core` | Security: Bound regex/parsing CPU time and JSON nesting depth | [TASK-229](tasks/TASK-229-security-bound-regex-parsing-cpu-time-and-json-nesting-depth.md) |
 | `[TASK-230]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Move cleanupExpired() invocation out of ACacheProvider constructor into concrete subclasses | [TASK-230](tasks/TASK-230-move-cleanup-expired-out-of-acacheprovider-constructor.md) |
 | `[TASK-231]` | `[ ] TODO` | `TBD` | — | Optional: Add Nitro GET-only caching and reduce cold-start CPU in showcase API handlers | [TASK-231](tasks/TASK-231-optional-add-nitro-get-only-caching-and-reduce-cold-start-cpu-in.md) |
+| `[TASK-232]` | `[x] CLOSED` | `v0.5.0-alpha` | tests/setup.ts | Expand zero-warnings test hook in tests/setup.ts to all unit test files | [TASK-232](tasks/TASK-232-expand-zero-warnings-test-hook-in-tests-setup-ts-to-all-unit-tes.md) |
+| `[TASK-233]` | `[ ] TODO` | `v0.5.0-alpha` | @katlux/toolkit | Expand keyboard navigation test coverage across toolkit components | [TASK-233](tasks/TASK-233-expand-keyboard-navigation-test-coverage-across-toolkit-componen.md) |
+| `[TASK-234]` | `[x] CLOSED` | `v0.5.0-alpha` | scripts/audit-test-coverage.mjs, package.json | Update coverage audit script to measure real coverage and assertions and wire threshold script | [TASK-234](tasks/TASK-234-update-coverage-audit-script-to-measure-real-coverage-and-assert.md) |
 
 ---
 

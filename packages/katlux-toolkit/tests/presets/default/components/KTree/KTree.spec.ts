@@ -23,6 +23,9 @@ describe('KTree.vue — branch coverage', () => {
 		const wVirtual = mount(KTree, {
 			props: {
 				dataProvider: dp,
+				visibleRows: [],
+				expandedNodes: new Set(),
+				toggleNode: () => {},
 				virtualScroll: true,
 				itemHeight: 32,
 				viewportHeight: 200,
@@ -34,6 +37,9 @@ describe('KTree.vue — branch coverage', () => {
 		const wNormal = mount(KTree, {
 			props: {
 				dataProvider: dp,
+				visibleRows: [],
+				expandedNodes: new Set(),
+				toggleNode: () => {},
 				virtualScroll: false,
 			} as any,
 			global,

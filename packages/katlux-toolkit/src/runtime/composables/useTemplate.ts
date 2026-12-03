@@ -1,4 +1,4 @@
-import { ref, computed, onMounted, type Ref } from 'vue'
+import { ref, computed, onMounted, getCurrentInstance, type Ref } from 'vue'
 import type { TemplateMetadata, UseTemplateOptions, UseTemplateReturn } from '@katlux/toolkit/types'
 import { useTemplateResolver } from '../utils/TemplateResolver'
 
@@ -66,9 +66,11 @@ export function useTemplate(options: UseTemplateOptions): UseTemplateReturn {
 	}
 
 	// Initialize on mount
-	onMounted(() => {
-		refreshTemplate()
-	})
+	if (getCurrentInstance()) {
+		onMounted(() => {
+			refreshTemplate()
+		})
+	}
 
 	return {
 		metadata,
@@ -111,9 +113,11 @@ export function useTemplateStyles(componentName: string) {
 		}
 	}
 
-	onMounted(() => {
-		loadStyles()
-	})
+	if (getCurrentInstance()) {
+		onMounted(() => {
+			loadStyles()
+		})
+	}
 
 	return {
 		isLoaded,

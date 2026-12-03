@@ -5,6 +5,7 @@ import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.v
 import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
 import KCheckboxDefault from '#toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
 import KBulkActionsGlobal from '#toolkit/components/KBulkActions/KBulkActions.global.vue'
+import KTreeViewGlobal from '#toolkit/components/KTreeView/KTreeView.global.vue'
 import KTreeViewDefault from '#toolkit/presets/default/components/KTreeView/KTreeView.vue'
 import KGanttDefault from '#toolkit/presets/default/components/KGantt/KGantt.vue'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
@@ -278,7 +279,7 @@ describe('BUG-045: Dataset-Scope Select All & Bulk Actions Contract', () => {
 			global: {
 				components: {
 					KCheckbox: KCheckboxDefault,
-					KTreeView: KTreeViewDefault,
+					KTreeView: KTreeViewGlobal,
 					KDatatable: KDatatableDefault,
 					KBulkActions: KBulkActionsGlobal
 				},
@@ -287,7 +288,7 @@ describe('BUG-045: Dataset-Scope Select All & Bulk Actions Contract', () => {
 		})
 
 		await nextTick()
-		const treeInsideGantt = ganttWrapper.findComponent(KTreeViewDefault)
+		const treeInsideGantt = ganttWrapper.findComponent(KTreeViewGlobal)
 		expect(treeInsideGantt.exists()).toBe(true)
 		expect(treeInsideGantt.props('selectAllScope')).toBe('dataset')
 		expect(treeInsideGantt.props('unselectedRows')).toEqual([{ id: 2 }])

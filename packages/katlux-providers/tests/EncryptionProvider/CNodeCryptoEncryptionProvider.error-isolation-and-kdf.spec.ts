@@ -203,6 +203,7 @@ describe('CNodeCryptoEncryptionProvider — Error Isolation, Salt Cache & Harden
 		}
 
 		it('unconditionally rejects encryptSync() and encrypt() with kdf: "none" even with allowInsecureKdf: true', async () => {
+			;(globalThis as any).allowExpectedWarnings()
 			const ctorNone = new CNodeCryptoEncryptionProvider(testSecret, { kdf: 'none', allowInsecureKdf: true })
 			expect(() => ctorNone.encryptSync({ a: 1 })).toThrow(/ERR_INSECURE_KDF/)
 			await expect(ctorNone.encrypt({ a: 1 })).rejects.toThrow(/ERR_INSECURE_KDF/)

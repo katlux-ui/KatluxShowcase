@@ -6,6 +6,7 @@ describe('CIndexedDBCache Quota Guard & LRU Eviction (TASK-007)', () => {
 	let cache: CIndexedDBCache
 
 	beforeEach(() => {
+		(globalThis as any).allowExpectedWarnings()
 		cache = CIndexedDBCache.getInstance('test-quota-store')
 		cache.configureQuota({
 			maxEntries: 10,
@@ -52,6 +53,7 @@ describe('CIndexedDBCache Quota Guard & LRU Eviction (TASK-007)', () => {
 	})
 
 	it('falls back to memory cache when IndexedDB operations fail', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		vi.spyOn(cache as any, 'getStore').mockRejectedValue(new Error('IndexedDB blocked'))
 
 		await cache.set('idb-failed-key', { test: 'data' }, 60000)

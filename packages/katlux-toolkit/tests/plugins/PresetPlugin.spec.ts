@@ -15,7 +15,8 @@ vi.mock('#app', () => ({
 	useState: (_key: string, init: () => any) => {
 		init()
 		return mockState
-	}
+	},
+	useCookie: () => ref(null)
 }))
 
 describe('PresetPlugin branch coverage', () => {

@@ -128,6 +128,7 @@ describe('CAPIFlatServerDataProvider Unit & Error Boundary Tests', () => {
 					enabled: true,
 					strict: true,
 					key: passphrase,
+					kid: 'test-kid',
 					fields: ['secret']
 				}
 			})
@@ -177,6 +178,7 @@ describe('CAPIFlatServerDataProvider Unit & Error Boundary Tests', () => {
 					enabled: true,
 					strict: true,
 					key: passphrase,
+					kid: 'test-kid',
 					fields: ['secret']
 				}
 			})

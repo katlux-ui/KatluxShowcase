@@ -29,6 +29,8 @@ describe('KGantt.vue — branch coverage', () => {
 				columns: [{ field: 'name', header: 'Name' }],
 				globalDateRange: { start: new Date('2026-01-01').getTime(), end: new Date('2026-01-10').getTime() },
 				totalDuration: 9 * 86400000,
+				resolvedMapping: { title: 'title', startDate: 'startDate', endDate: 'endDate' },
+				getTasksForRow: () => [],
 				getRowTasks: () => [],
 				getTaskStyle: () => ({}),
 				timelineTicks: [],

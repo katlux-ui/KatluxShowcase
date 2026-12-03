@@ -9,6 +9,7 @@ describe('CWebCryptoEncryptionProvider — Lifecycle, Isolation & Hardening', ()
 	const testSecret = 'super-secret-master-key-32-chars!'
 
 	it('Pass 9 #8: HKDF key derivation respects info option and differentiates derived keys', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		const providerA = new CWebCryptoEncryptionProvider('shared-passphrase', { kdf: 'hkdf', info: 'tenant-1' })
 		const providerB = new CWebCryptoEncryptionProvider('shared-passphrase', { kdf: 'hkdf', info: 'tenant-2' })
 
@@ -39,6 +40,7 @@ describe('CWebCryptoEncryptionProvider — Lifecycle, Isolation & Hardening', ()
 	})
 
 	it('Pass 10 #2: accepts binary Uint8Array as info in HKDF', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		const infoA = new Uint8Array([1, 2, 3, 4])
 		const infoB = new Uint8Array([5, 6, 7, 8])
 		const providerA = new CWebCryptoEncryptionProvider('shared-key', { kdf: 'hkdf', info: infoA })
@@ -106,6 +108,7 @@ describe('CWebCryptoEncryptionProvider — Lifecycle, Isolation & Hardening', ()
 	})
 
 	it('caps _decryptSaltCache to maximum 100 entries under diverse salts', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		const provider = new CWebCryptoEncryptionProvider(testSecret, { kdf: 'hkdf' })
 		for (let i = 0; i < 105; i++) {
 			const salt = `salt-${i}`
@@ -227,6 +230,7 @@ describe('CWebCryptoEncryptionProvider — Lifecycle, Isolation & Hardening', ()
 		}
 
 		it('unconditionally rejects encrypt() with kdf: "none" even when allowInsecureKdf: true is passed', async () => {
+			;(globalThis as any).allowExpectedWarnings()
 			const ctorNone = new CWebCryptoEncryptionProvider(testSecret, { kdf: 'none', allowInsecureKdf: true })
 			await expect(ctorNone.encrypt({ a: 1 })).rejects.toThrow(/ERR_INSECURE_KDF/)
 

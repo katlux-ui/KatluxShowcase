@@ -8,7 +8,10 @@ describe('CIndexedDBCache — branch coverage', () => {
 
 	beforeEach(async () => {
 		await CMemoryCache.getInstance().removeByPrefix('')
-		cache = CIndexedDBCache.getInstance('test-store')
+		await (globalThis as any).allowExpectedWarnings(async () => {
+			cache = CIndexedDBCache.getInstance('test-store')
+			await new Promise(r => setTimeout(r, 0))
+		})
 		cache.configureQuota({
 			maxEntries: 100,
 			maxSizeBytes: 1024 * 1024,
@@ -22,12 +25,15 @@ describe('CIndexedDBCache — branch coverage', () => {
 		vi.restoreAllMocks()
 	})
 
-	it('getInstance returns singleton for default and named stores', () => {
-		const def1 = CIndexedDBCache.getInstance()
-		const def2 = CIndexedDBCache.getInstance('cache')
-		expect(def1).toBe(def2)
-		const named = CIndexedDBCache.getInstance('test-store')
-		expect(named).toBe(cache)
+	it('getInstance returns singleton for default and named stores', async () => {
+		await (globalThis as any).allowExpectedWarnings(async () => {
+			const def1 = CIndexedDBCache.getInstance()
+			const def2 = CIndexedDBCache.getInstance('cache')
+			expect(def1).toBe(def2)
+			const named = CIndexedDBCache.getInstance('test-store')
+			expect(named).toBe(cache)
+			await new Promise(r => setTimeout(r, 10))
+		})
 	})
 
 	it('configureQuota and getQuotaOptions update and return options', () => {
@@ -115,7 +121,7 @@ describe('CIndexedDBCache — branch coverage', () => {
 		expect(deleted).toEqual(['cache:old'])
 
 		vi.spyOn(KatluxIndexedDB, 'getStore').mockRejectedValue(new Error('idb fail'))
-		expect(await cache.evictLRU()).toBe(0)
+		expect(await (globalThis as any).allowExpectedWarnings(() => cache.evictLRU())).toBe(0)
 	})
 
 	it('getKeyList returns stripped keys, empty on error or SSR', async () => {
@@ -130,7 +136,7 @@ describe('CIndexedDBCache — branch coverage', () => {
 		expect(await cache.getKeyList()).toEqual(['a', 'c'])
 
 		vi.spyOn(KatluxIndexedDB, 'getStore').mockRejectedValue(new Error('fail'))
-		expect(await cache.getKeyList()).toEqual([])
+		expect(await (globalThis as any).allowExpectedWarnings(() => cache.getKeyList())).toEqual([])
 
 		vi.stubGlobal('window', undefined)
 		try {
@@ -184,6 +190,7 @@ describe('CIndexedDBCache — branch coverage', () => {
 		expect(delSpy).toHaveBeenCalledWith('cache:k-exp')
 
 		// SSR payload fallback when IDB throws
+		;(globalThis as any).allowExpectedWarnings()
 		vi.spyOn(KatluxIndexedDB, 'getStore').mockRejectedValue(new Error('idb down'))
 		const ctx = {
 			payload: {
@@ -218,6 +225,7 @@ describe('CIndexedDBCache — branch coverage', () => {
 		)
 
 		// Put fails -> reactive eviction (0.35) + fallbackToMemory stores value in CMemoryCache
+		;(globalThis as any).allowExpectedWarnings()
 		evictSpy.mockClear()
 		vi.spyOn(KatluxIndexedDB, 'getStore').mockRejectedValue(new Error('quota'))
 		cache.configureQuota({ fallbackToMemory: true })

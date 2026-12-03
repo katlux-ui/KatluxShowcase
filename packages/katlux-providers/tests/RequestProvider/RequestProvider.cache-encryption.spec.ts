@@ -142,6 +142,7 @@ describe('C3: Cache × Field Encryption at Rest (TASK-025-3)', () => {
 			rp.setEncryption({
 				enabled: true,
 				key: secretKey,
+				kid: 'test-kid',
 				fields: ['ssn'], // Only SSN is explicitly targeted for field encryption
 				decryptOnSSR: true // Ensure server-side reads unwrap cache envelopes
 			})
@@ -194,6 +195,7 @@ describe('C3: Cache × Field Encryption at Rest (TASK-025-3)', () => {
 		rp.setEncryption({
 			enabled: true,
 			key: secretKey,
+			kid: 'test-kid',
 			fields: ['ssn']
 		})
 
@@ -230,7 +232,8 @@ describe('C3: Cache × Field Encryption at Rest (TASK-025-3)', () => {
 		const rp = new RequestProvider(cache, 60_000)
 		rp.setEncryption({
 			enabled: true,
-			key: secretKey
+			key: secretKey,
+			kid: 'test-kid'
 		})
 
 		const result = await rp.request<any>('/api/medical-records')
@@ -261,6 +264,7 @@ describe('C3: Cache × Field Encryption at Rest (TASK-025-3)', () => {
 		rp.setEncryption({
 			enabled: true,
 			key: secretKey,
+			kid: 'test-kid',
 			decryptOnSSR: false // Disallow server-side plaintext exposure
 		})
 
@@ -291,7 +295,8 @@ describe('C3: Cache × Field Encryption at Rest (TASK-025-3)', () => {
 		const rp = new RequestProvider()
 		rp.setEncryption({
 			enabled: true,
-			key: secretKey
+			key: secretKey,
+			kid: 'test-kid'
 		})
 
 		const options: IRequestOptions = {
@@ -371,6 +376,7 @@ describe('C3: Cache × Field Encryption at Rest (TASK-025-3)', () => {
 		rp.setEncryption({
 			enabled: true,
 			key: secretKey,
+			kid: 'test-kid',
 			fields: ['ssn']
 		})
 
@@ -421,6 +427,7 @@ describe('C3: Cache × Field Encryption at Rest (TASK-025-3)', () => {
 			rp.setEncryption({
 				enabled: true,
 				key: secretKey,
+				kid: 'test-kid',
 				bindRequestContextAad: true,
 				strict: true
 			})
@@ -464,6 +471,7 @@ describe('C3: Cache × Field Encryption at Rest (TASK-025-3)', () => {
 			rp.setEncryption({
 				enabled: true,
 				key: secretKey,
+				kid: 'test-kid',
 				strict: true // strict: true without bindRequestContextAad
 			})
 
@@ -499,6 +507,7 @@ describe('C3: Cache × Field Encryption at Rest (TASK-025-3)', () => {
 			rp.setEncryption({
 				enabled: true,
 				key: secretKey,
+				kid: 'test-kid',
 				fields: ['notes'],
 				bindRequestContextAad: true,
 				strict: true

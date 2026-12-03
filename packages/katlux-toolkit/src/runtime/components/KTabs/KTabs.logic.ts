@@ -1,4 +1,4 @@
-import { ref, provide, useSlots, computed, Fragment, isVNode, type VNode, watch, type PropType } from 'vue'
+import { ref, provide, useSlots, getCurrentInstance, computed, Fragment, isVNode, type VNode, watch, type PropType } from 'vue'
 import type { KTabsProps, KTabsEmits, KTabsEmitFn } from '@katlux/toolkit/types'
 
 export type { KTabsProps, KTabsEmits, KTabsEmitFn } from '@katlux/toolkit/types'
@@ -23,11 +23,14 @@ export function useKTabsLogic(
 	const registeredItems = ref<any[]>([])
 	const fallbackItems = ref<any[]>([])
 
+	const hasInstance = !!getCurrentInstance()
 	let slots: any = null
-	try {
-		slots = useSlots()
-	} catch (e) {
-		// Fallback for isolated unit tests outside setup()
+	if (hasInstance) {
+		try {
+			slots = useSlots()
+		} catch (e) {
+			// Fallback for isolated unit tests outside setup()
+		}
 	}
 
 	const parsedSlotItems = computed(() => {
@@ -205,15 +208,13 @@ export function useKTabsLogic(
 
 	const isControlled = () => getTargetProp() !== undefined
 
-	try {
+	if (hasInstance) {
 		provide('tabRegister', registerItem)
 		provide('tabUnregister', unregisterItem)
 		provide('tabGetIndex', getItemIndex)
 		provide('tabToggle', toggleItem)
 		provide('tabIsOpen', isOpen)
 		provide('tabIsControlled', isControlled)
-	} catch (e) {
-		// Ignore provider warnings during isolated testing
 	}
 
 	function onTabKeyDown(e: KeyboardEvent, index: number): number | void {

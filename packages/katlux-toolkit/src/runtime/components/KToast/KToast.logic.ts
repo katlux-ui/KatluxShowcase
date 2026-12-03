@@ -1,4 +1,4 @@
-import { watch, onScopeDispose, type PropType } from 'vue'
+import { watch, onScopeDispose, getCurrentScope, type PropType } from 'vue'
 import type { KToastType, KToastPosition, KToastProps } from '@katlux/toolkit/types'
 
 export type { KToastType, KToastPosition, KToastProps } from '@katlux/toolkit/types'
@@ -98,12 +98,10 @@ export function useKToastLogic(props: KToastProps, emit: any) {
 		}
 	})
 
-	try {
+	if (getCurrentScope()) {
 		onScopeDispose(() => {
 			stopTimeout()
 		})
-	} catch {
-		// Outside effect scope (e.g. tests)
 	}
 
 	return {

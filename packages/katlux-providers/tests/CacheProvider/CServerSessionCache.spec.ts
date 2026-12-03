@@ -174,6 +174,7 @@ describe('CServerSessionCache', () => {
 		})
 
 		it('does NOT purge sessions when called without session context', async () => {
+			;(globalThis as any).allowExpectedWarnings()
 			const { CServerSessionCache } = await import('#providers/CacheProvider/CServerSessionCache')
 			const cache = new CServerSessionCache()
 

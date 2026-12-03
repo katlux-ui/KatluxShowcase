@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { allowExpectedWarnings } from '../setup'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -137,9 +138,11 @@ describe('Release Tooling — Cascade Abort, Changelog & README Sync (publish.mj
 				}
 			})
 
-			expect(() => prepareAndPrebuild(releasePlan, snapshots, { isDryRun: false, execFn: execMock as any })).toThrow(
-				'nuxt-module-build failed'
-			)
+			allowExpectedWarnings(() => {
+				expect(() => prepareAndPrebuild(releasePlan, snapshots, { isDryRun: false, execFn: execMock as any })).toThrow(
+					'nuxt-module-build failed'
+				)
+			})
 
 			expect(JSON.parse(fs.readFileSync(providers.jsonPath, 'utf-8')).version).toBe('0.1.1-alpha.133')
 			expect(JSON.parse(fs.readFileSync(toolkit.jsonPath, 'utf-8')).version).toBe('0.1.1-alpha.145')
@@ -171,11 +174,13 @@ describe('Release Tooling — Cascade Abort, Changelog & README Sync (publish.mj
 
 			const askMock = vi.fn().mockResolvedValue('s')
 
-			const outcome = await executeReleasePlan(releasePlan, snapshots, {
-				isDryRun: false,
-				execFn: execMock as any,
-				askFn: askMock
-			})
+			const outcome = await allowExpectedWarnings(() =>
+				executeReleasePlan(releasePlan, snapshots, {
+					isDryRun: false,
+					execFn: execMock as any,
+					askFn: askMock
+				})
+			)
 
 			expect(outcome.aborted).toBe(true)
 			expect(outcome.results.find(r => r.name === '@katlux/providers')?.status).toBe('published')
@@ -220,11 +225,13 @@ describe('Release Tooling — Cascade Abort, Changelog & README Sync (publish.mj
 				}
 			})
 
-			const outcome = await executeReleasePlan(releasePlan, snapshots, {
-				isDryRun: false,
-				execFn: execMock as any,
-				askFn: vi.fn().mockResolvedValue('s')
-			})
+			const outcome = await allowExpectedWarnings(() =>
+				executeReleasePlan(releasePlan, snapshots, {
+					isDryRun: false,
+					execFn: execMock as any,
+					askFn: vi.fn().mockResolvedValue('s')
+				})
+			)
 
 			expect(outcome.aborted).toBe(true)
 			expect(publishedDirs).toHaveLength(0)
@@ -256,11 +263,13 @@ describe('Release Tooling — Cascade Abort, Changelog & README Sync (publish.mj
 				}
 			})
 
-			const outcome = await executeReleasePlan(releasePlan, snapshots, {
-				isDryRun: false,
-				execFn: execMock as any,
-				askFn: vi.fn().mockResolvedValue('s')
-			})
+			const outcome = await allowExpectedWarnings(() =>
+				executeReleasePlan(releasePlan, snapshots, {
+					isDryRun: false,
+					execFn: execMock as any,
+					askFn: vi.fn().mockResolvedValue('s')
+				})
+			)
 
 			expect(outcome.aborted).toBe(false)
 			expect(outcome.results.find(r => r.name === '@katlux/providers')?.status).toBe('published')

@@ -1,4 +1,4 @@
-import { ref, watch, onMounted, computed, type PropType } from 'vue'
+import { ref, watch, onMounted, getCurrentInstance, computed, type PropType } from 'vue'
 import { useKatluxI18n } from '../../composables/useKatluxI18n'
 import type {
 	IMarkedDay,
@@ -518,15 +518,17 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 	// Immediately sync value during setup so SSR render has populated maskedModel
 	syncValue(props.modelValue !== undefined ? props.modelValue : props.day)
 
-	onMounted(() => {
-		const initVal = props.modelValue !== undefined ? props.modelValue : props.day
-		if (!areDateValuesEqual(initVal, _date.value, props.valueMode, props.format)) {
-			syncValue(initVal)
-		}
-		if (props.isOpen) {
-			calendarShow.value = props.isOpen
-		}
-	})
+	if (getCurrentInstance()) {
+		onMounted(() => {
+			const initVal = props.modelValue !== undefined ? props.modelValue : props.day
+			if (!areDateValuesEqual(initVal, _date.value, props.valueMode, props.format)) {
+				syncValue(initVal)
+			}
+			if (props.isOpen) {
+				calendarShow.value = props.isOpen
+			}
+		})
+	}
 
 	// Watch for external changes to day prop
 	watch(() => props.day, (newDay) => {

@@ -60,29 +60,31 @@ describe('BUG-098: Hash Raw-Key Map Keys & Bounded LRU Eviction', () => {
 	})
 
 	it('hashes passphrases in ephemeralKeyDiscriminators and enforces bounded LRU eviction (max 100)', () => {
-		const pass0 = 'ephem-raw-passphrase-0'
-		const pass1 = 'ephem-raw-passphrase-1'
+		;(globalThis as any).allowExpectedWarnings(() => {
+			const pass0 = 'ephem-raw-passphrase-0'
+			const pass1 = 'ephem-raw-passphrase-1'
 
-		const id0 = getEphemeralPassphraseDiscriminator(pass0)
-		const id1 = getEphemeralPassphraseDiscriminator(pass1)
+			const id0 = getEphemeralPassphraseDiscriminator(pass0)
+			const id1 = getEphemeralPassphraseDiscriminator(pass1)
 
-		const mapKeys = Array.from(ephemeralKeyDiscriminators.keys())
-		expect(mapKeys.every(k => !k.includes(pass0) && !k.includes(pass1))).toBe(true)
-		expect(ephemeralKeyDiscriminators.has(getSafeKeyIdentifier(pass0))).toBe(true)
+			const mapKeys = Array.from(ephemeralKeyDiscriminators.keys())
+			expect(mapKeys.every(k => !k.includes(pass0) && !k.includes(pass1))).toBe(true)
+			expect(ephemeralKeyDiscriminators.has(getSafeKeyIdentifier(pass0))).toBe(true)
 
-		for (let i = 2; i < DEFAULT_KEY_CACHE_MAX_SIZE; i++) {
-			getEphemeralPassphraseDiscriminator(`ephem-raw-passphrase-${i}`)
-		}
-		expect(ephemeralKeyDiscriminators.size).toBe(DEFAULT_KEY_CACHE_MAX_SIZE)
+			for (let i = 2; i < DEFAULT_KEY_CACHE_MAX_SIZE; i++) {
+				getEphemeralPassphraseDiscriminator(`ephem-raw-passphrase-${i}`)
+			}
+			expect(ephemeralKeyDiscriminators.size).toBe(DEFAULT_KEY_CACHE_MAX_SIZE)
 
-		// Touch pass0 to refresh its LRU position
-		expect(getEphemeralPassphraseDiscriminator(pass0)).toBe(id0)
+			// Touch pass0 to refresh its LRU position
+			expect(getEphemeralPassphraseDiscriminator(pass0)).toBe(id0)
 
-		// Inserting one more evicts pass1 (LRU) and keeps pass0
-		getEphemeralPassphraseDiscriminator('ephem-raw-passphrase-extra')
-		expect(ephemeralKeyDiscriminators.size).toBe(DEFAULT_KEY_CACHE_MAX_SIZE)
-		expect(getEphemeralPassphraseDiscriminator(pass0)).toBe(id0)
-		expect(getEphemeralPassphraseDiscriminator(pass1)).not.toBe(id1)
+			// Inserting one more evicts pass1 (LRU) and keeps pass0
+			getEphemeralPassphraseDiscriminator('ephem-raw-passphrase-extra')
+			expect(ephemeralKeyDiscriminators.size).toBe(DEFAULT_KEY_CACHE_MAX_SIZE)
+			expect(getEphemeralPassphraseDiscriminator(pass0)).toBe(id0)
+			expect(getEphemeralPassphraseDiscriminator(pass1)).not.toBe(id1)
+		})
 	})
 
 	it('enforces bounded LRU eviction (max 100) on CWebCryptoEncryptionProvider._keyringCache', async () => {

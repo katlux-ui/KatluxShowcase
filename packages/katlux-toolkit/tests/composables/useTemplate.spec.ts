@@ -59,7 +59,7 @@ describe('useTemplate', () => {
   		mockResolver.resolveTemplate
   			.mockImplementationOnce(() => { throw new Error('boom') })
   			.mockReturnValueOnce({ hasCustomTemplate: false, templateName: 'default' })
-  		t1.refreshTemplate()
+  		;(globalThis as any).allowExpectedWarnings(() => t1.refreshTemplate())
   		expect(mockResolver.setActiveTemplate).toHaveBeenCalledWith('default')
   		expect(t1.error.value).toBeInstanceOf(Error)
   		expect(t1.isLoading.value).toBe(false)
@@ -68,7 +68,7 @@ describe('useTemplate', () => {
   		mockResolver.resolveTemplate.mockReturnValueOnce({ hasCustomTemplate: false, templateName: 'default' })
   		const t2 = useTemplate({ componentName: 'KInput', fallbackToDefault: false })
   		mockResolver.resolveTemplate.mockImplementationOnce(() => { throw new Error('boom2') })
-  		t2.refreshTemplate()
+  		;(globalThis as any).allowExpectedWarnings(() => t2.refreshTemplate())
   		expect(t2.error.value?.message).toBe('boom2')
   	})
 

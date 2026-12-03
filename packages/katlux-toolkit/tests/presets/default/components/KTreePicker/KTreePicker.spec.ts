@@ -11,20 +11,35 @@ describe('KTreePicker.vue — branch coverage', () => {
 		},
 	}
 
+	const baseProps = {
+		dataProvider: {},
+		disabled: false,
+		isOptionsOpen: false,
+		labelField: 'name',
+		placeholder: '',
+		searchPlaceholder: '',
+		multiSelect: false,
+		searchtext: '',
+		loading: false,
+		closeOnSelect: true,
+		fullWidth: false,
+		filteredOptions: [],
+		getSelectedContent: () => '',
+		toggleDropdown: vi.fn(),
+		closeDropdown: vi.fn(),
+		selectItem: vi.fn(),
+		isSelected: () => false,
+	}
+
 	it('renders with searchbox, virtualScroll, and emits select/toggle events', () => {
 		const w = mount(KTreePicker, {
 			props: {
+				...baseProps,
 				label: 'Pick',
 				searchbox: true,
 				virtualScroll: true,
 				itemHeight: 32,
 				treeViewportHeight: 200,
-				filteredOptions: [],
-				getSelectedContent: () => '',
-				toggleDropdown: vi.fn(),
-				closeDropdown: vi.fn(),
-				selectItem: vi.fn(),
-				isSelected: () => false,
 			} as any,
 			global,
 		})
@@ -35,14 +50,9 @@ describe('KTreePicker.vue — branch coverage', () => {
 	it('renders without searchbox and virtualScroll', () => {
 		const w = mount(KTreePicker, {
 			props: {
+				...baseProps,
 				searchbox: false,
 				virtualScroll: false,
-				filteredOptions: [],
-				getSelectedContent: () => '',
-				toggleDropdown: vi.fn(),
-				closeDropdown: vi.fn(),
-				selectItem: vi.fn(),
-				isSelected: () => false,
 			} as any,
 			global,
 		})

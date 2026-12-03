@@ -29,14 +29,16 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — KDF, Pa
 			expect(encrypted.secret.salt).toBeDefined()
 
 			// Re-encrypt passing raw string passphrases in the keyring
-			const result = await reencryptBatch([encrypted], {
-				targetKid: 'v2',
-				keyring: {
-					v1: sourcePassphrase,
-					v2: targetPassphrase
-				},
-				encryptedFields: ['secret']
-			})
+			const result = await (globalThis as any).allowExpectedWarnings(() =>
+				reencryptBatch([encrypted], {
+					targetKid: 'v2',
+					keyring: {
+						v1: sourcePassphrase,
+						v2: targetPassphrase
+					},
+					encryptedFields: ['secret']
+				})
+			)
 
 			expect(result.migratedCount).toBe(1)
 			expect(result.failedRows).toHaveLength(0)
@@ -68,14 +70,16 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — KDF, Pa
 			const encrypted = await providerV1.encrypt(record, { fields: ['data'] })
 			expect(encrypted.data.salt).toBeUndefined()
 
-			const result = await reencryptBatch([encrypted], {
-				targetKid: 'v2',
-				keyring: {
-					v1: rawKeyV1,
-					v2: targetPassphrase
-				},
-				encryptedFields: ['data']
-			})
+			const result = await (globalThis as any).allowExpectedWarnings(() =>
+				reencryptBatch([encrypted], {
+					targetKid: 'v2',
+					keyring: {
+						v1: rawKeyV1,
+						v2: targetPassphrase
+					},
+					encryptedFields: ['data']
+				})
+			)
 
 			expect(result.migratedCount).toBe(1)
 			const reencEnvelope = result.rows[0].patch.data as IEncryptedPayload
@@ -99,14 +103,16 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — KDF, Pa
 			const encrypted = await providerV1.encrypt(record, { fields: ['note'] })
 			expect(encrypted.note.salt).toBeDefined()
 
-			const result = await reencryptBatch([encrypted], {
-				targetKid: 'v2',
-				keyring: {
-					v1: sourcePassphrase,
-					v2: rawKeyV2
-				},
-				encryptedFields: ['note']
-			})
+			const result = await (globalThis as any).allowExpectedWarnings(() =>
+				reencryptBatch([encrypted], {
+					targetKid: 'v2',
+					keyring: {
+						v1: sourcePassphrase,
+						v2: rawKeyV2
+					},
+					encryptedFields: ['note']
+				})
+			)
 
 			expect(result.migratedCount).toBe(1)
 			const reencEnvelope = result.rows[0].patch.note as IEncryptedPayload
@@ -395,12 +401,14 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — KDF, Pa
 				).rejects.toThrow('ERR_EXCESSIVE_KDF_ITERATIONS')
 
 				// Resilient skip/record behavior: populates failedRows
-				const result = await reencryptBatch([row], {
-					targetKid: 'v2',
-					keyring: { v1: sourcePassphrase, v2: targetPassphrase },
-					encryptedFields: ['secret'],
-					onRowError: 'record'
-				})
+				const result = await (globalThis as any).allowExpectedWarnings(() =>
+					reencryptBatch([row], {
+						targetKid: 'v2',
+						keyring: { v1: sourcePassphrase, v2: targetPassphrase },
+						encryptedFields: ['secret'],
+						onRowError: 'record'
+					})
+				)
 
 				expect(result.migratedCount).toBe(0)
 				expect(result.failedRows).toHaveLength(1)

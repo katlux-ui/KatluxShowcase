@@ -70,6 +70,7 @@ describe('CLocalStorageCache — branch coverage', () => {
 	})
 
 	it('set falls back to CMemoryCache when localStorage.setItem throws QuotaExceededError', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
 			throw new DOMException('QuotaExceededError', 'QuotaExceededError')
 		})
@@ -83,6 +84,7 @@ describe('CLocalStorageCache — branch coverage', () => {
 	})
 
 	it('get returns null for missing, corrupt, or expired entries and evicts expired entries', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		expect(await cache.get('nonexistent')).toBeNull()
 
 		localStorage.setItem('cache:corrupt-get', 'not-json')
@@ -143,6 +145,7 @@ describe('CLocalStorageCache — branch coverage', () => {
 	})
 
 	it('set handles nearEntriesLimit proactive eviction, retry failure with fallbackToMemory=false, and SSR fallback', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		cache.configureQuota({ maxEntries: 1, quotaThresholdRatio: 0.5 })
 		localStorage.setItem('cache:existing', JSON.stringify({ data: 'x', timestamp: 1, lifetime: 60000, lastAccessed: 1 }))
 		await cache.set('new-key', { y: 2 }, 60000)
@@ -174,6 +177,7 @@ describe('CLocalStorageCache — branch coverage', () => {
 	})
 
 	it('removeByPrefix, getRemainingTime, and cleanupExpired cover client and SSR branches', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		localStorage.setItem('cache:grp:1', JSON.stringify({ data: 1, timestamp: Date.now(), lifetime: 60000 }))
 		localStorage.setItem('cache:grp:2', JSON.stringify({ data: 2, timestamp: Date.now(), lifetime: 60000 }))
 		localStorage.setItem('cache:keep', JSON.stringify({ data: 3, timestamp: Date.now(), lifetime: 60000 }))

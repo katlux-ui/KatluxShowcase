@@ -9,6 +9,7 @@ describe('Cache Providers — Worst Cases & Resilient Recovery (TASK-010)', () =
 
 	describe('Corrupted & Tampered Serialized Data', () => {
 		it('recovers gracefully when LocalStorage contains unparseable / malformed JSON', async () => {
+			;(globalThis as any).allowExpectedWarnings()
 			const cache = CLocalStorageCache.getInstance()
 
 			// Intentionally write invalid non-JSON strings directly to cache keys

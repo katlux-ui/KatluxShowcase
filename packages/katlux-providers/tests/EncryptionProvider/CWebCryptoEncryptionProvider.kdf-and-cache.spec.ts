@@ -35,6 +35,7 @@ describe('CWebCryptoEncryptionProvider — KDF Strategies, Caching & Envelope Fo
 	})
 
 	it('supports HKDF key derivation with random salt in envelope', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		const provider = new CWebCryptoEncryptionProvider('user-master-passphrase', {
 			kdf: 'hkdf'
 		})
@@ -63,6 +64,7 @@ describe('CWebCryptoEncryptionProvider — KDF Strategies, Caching & Envelope Fo
 	})
 
 	it('preserves 100% backward compatibility with legacy envelopes lacking salt and kdf when allowInsecureKdf: true is set', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		const subtle = (globalThis as any).crypto.subtle
 		const enc = new TextEncoder()
 		const keyHash = await subtle.digest('SHA-256', enc.encode(testSecret))
@@ -100,6 +102,7 @@ describe('CWebCryptoEncryptionProvider — KDF Strategies, Caching & Envelope Fo
 	})
 
 	it('Fix #7: rethrows SyntaxError unwrapped when decrypted ciphertext does not contain valid JSON', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		const provider = new CWebCryptoEncryptionProvider(testSecret)
 		const subtle = (globalThis as any).crypto.subtle
 		const enc = new TextEncoder()
@@ -211,6 +214,7 @@ describe('CWebCryptoEncryptionProvider — KDF Strategies, Caching & Envelope Fo
 	})
 
 	it('Pass 5 #1: decrypting a legacy envelope does not poison _cachedKey or degrade subsequent encrypt() calls', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		// 1. Construct a legacy envelope without KDF
 		const subtle = (globalThis as any).crypto.subtle
 		const enc = new TextEncoder()
@@ -311,6 +315,7 @@ describe('CWebCryptoEncryptionProvider — KDF Strategies, Caching & Envelope Fo
 	})
 
 	it('Pass 9 #4: decrypts external AES-GCM envelope where auth tag is stored in separate payload.tag field', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		// Create a synthetic envelope with separate ciphertext and tag
 		const key = 'shared-tag-passphrase'
 		const provider = new CWebCryptoEncryptionProvider(key, { kdf: 'hkdf' })

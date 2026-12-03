@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, getCurrentInstance } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ADataProvider } from '@katlux/providers'
 import type { KPaginationProps, KPaginationEmits } from '@katlux/toolkit/types'
@@ -71,11 +71,13 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 
 	let route: any
 	let router: any
-	try {
-		route = useRoute()
-		router = useRouter()
-	} catch {
-		// outside vue-router context
+	if (getCurrentInstance() && props.urlPageParam) {
+		try {
+			route = useRoute()
+			router = useRouter()
+		} catch {
+			// outside vue-router context
+		}
 	}
 
 	const urlParamKey = computed(() => props.urlPageParam)

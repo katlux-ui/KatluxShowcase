@@ -300,6 +300,7 @@ describe('User Reported Bug Fixes Verification', () => {
 			encryption: {
 				enabled: true,
 				key,
+				kid: 'test-kid',
 				fields: ['name', 'secretData']
 			}
 		})
@@ -365,6 +366,7 @@ describe('User Reported Bug Fixes Verification', () => {
 			encryption: {
 				enabled: true,
 				key,
+				kid: 'test-kid',
 				fields: ['name', 'secretData']
 			}
 		})

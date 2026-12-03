@@ -346,31 +346,33 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Trigram
 				}
 
 				// With onRowError: 'record' and strict: true
-				const result = await reencryptBatch([corruptedRow], {
-					targetKid: 'v2',
-					keyring: { v1: keyV1, v2: keyV2 },
-					encryptedFields: ['secret'],
-					strict: true,
-					onRowError: 'record'
+				await (globalThis as any).allowExpectedWarnings(async () => {
+					const result = await reencryptBatch([corruptedRow], {
+						targetKid: 'v2',
+						keyring: { v1: keyV1, v2: keyV2 },
+						encryptedFields: ['secret'],
+						strict: true,
+						onRowError: 'record'
+					})
+
+					expect(result.failedRows).toHaveLength(1)
+					expect((result.failedRows[0].error as any).code).toBe('ERR_REKEY_INTEGRITY_FAILED')
+					expect(result.migratedCount).toBe(0)
+
+					// In reencryptDataset, this ensures summary.success is false!
+					const summary = await reencryptDataset({
+						targetKid: 'v2',
+						keyring: { v1: keyV1, v2: keyV2 },
+						encryptedFields: ['secret'],
+						strict: true,
+						onRowError: 'record',
+						fetchBatch: async () => ({ rows: [corruptedRow], totalCount: 1 }),
+						updateRow: async () => true
+					})
+
+					expect(summary.success).toBe(false)
+					expect(summary.failedRows).toHaveLength(1)
 				})
-
-				expect(result.failedRows).toHaveLength(1)
-				expect((result.failedRows[0].error as any).code).toBe('ERR_REKEY_INTEGRITY_FAILED')
-				expect(result.migratedCount).toBe(0)
-
-				// In reencryptDataset, this ensures summary.success is false!
-				const summary = await reencryptDataset({
-					targetKid: 'v2',
-					keyring: { v1: keyV1, v2: keyV2 },
-					encryptedFields: ['secret'],
-					strict: true,
-					onRowError: 'record',
-					fetchBatch: async () => ({ rows: [corruptedRow], totalCount: 1 }),
-					updateRow: async () => true
-				})
-
-				expect(summary.success).toBe(false)
-				expect(summary.failedRows).toHaveLength(1)
 			})
 
 			it('safely skips already-migrated genuine records after verifying integrity under strict: true', async () => {

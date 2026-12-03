@@ -1,4 +1,4 @@
-import { ref, shallowRef, triggerRef, onScopeDispose, isRef, watch, type Ref, type WritableComputedRef } from 'vue'
+import { ref, shallowRef, triggerRef, onScopeDispose, getCurrentScope, isRef, watch, type Ref, type WritableComputedRef } from 'vue'
 import type { IDataFilter, IDataSort, TDataRow, IDataProviderState } from '@katlux/providers'
 import type { IUseDataProviderOptions, IUseDataProviderReturn } from '@katlux/toolkit/types'
 
@@ -153,7 +153,7 @@ export function useDataProvider<T = TDataRow>(
 	attachListener()
 	syncFromProvider()
 
-	try {
+	if (getCurrentScope()) {
 		onScopeDispose(() => {
 			if (unsubscribe) {
 				try { unsubscribe() } catch {}
@@ -163,8 +163,6 @@ export function useDataProvider<T = TDataRow>(
 				activeProvider?.cancelPending?.()
 			} catch {}
 		})
-	} catch {
-		// Outside effect scope (e.g. testing)
 	}
 
 	// Watch for dynamic provider swaps when provider is a Ref or getter

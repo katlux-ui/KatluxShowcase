@@ -318,6 +318,7 @@ describe('TASK-148: Server-Side Negation Over Candidate Supersets in rewriteEncr
 				encryption: {
 					enabled: true,
 					key: aesKey,
+					kid: 'task148-test-kid',
 					hmacKey,
 					searchIndex: true,
 					fields: ['bio']

@@ -85,6 +85,7 @@ describe('RequestQueue', () => {
 	})
 
 	it('safely catches dead-letter capacity error during flushAll and emits to onError without unhandled promise rejection', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		RequestQueue.setStorageBackend(EQueueStorage.Memory)
 		RequestQueue.setMaxDeadLetterSize(1)
 
@@ -125,6 +126,7 @@ describe('RequestQueue', () => {
 	})
 
 	it('safely catches dead-letter capacity error during flushOne and emits to onError without unhandled promise rejection', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		RequestQueue.setStorageBackend(EQueueStorage.Memory)
 		RequestQueue.setMaxDeadLetterSize(1)
 

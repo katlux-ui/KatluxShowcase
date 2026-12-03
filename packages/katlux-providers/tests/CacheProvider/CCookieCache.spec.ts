@@ -61,7 +61,7 @@ describe('CCookieCache (Issue 3 & 11)', () => {
 		// Generate ~5KB string
 		const hugeData = { data: 'x'.repeat(5000) }
 
-		await cache.set(key, hugeData, 60000)
+		await (globalThis as any).allowExpectedWarnings(() => cache.set(key, hugeData, 60000))
 		// Oversized data should not be written to cookie store to avoid silent truncation / HTTP 431 errors
 		const cached = await cache.get(key)
 		expect(cached).toBeNull()

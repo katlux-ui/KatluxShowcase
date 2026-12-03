@@ -1,4 +1,4 @@
-import { ref, watch, onMounted, computed, type PropType } from 'vue'
+import { ref, watch, onMounted, getCurrentInstance, computed, type PropType } from 'vue'
 import { isValidCalendarDate, parseDateValue } from '../KDatePicker/KDatePicker.logic'
 import type {
 	IMarkedDay,
@@ -237,12 +237,14 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 	// Immediately sync value during setup so SSR render has populated maskedModel
 	syncValue(props.modelValue || props.day)
 
-	onMounted(() => {
-		syncValue(props.modelValue || props.day)
-		if (props.isOpen) {
-			calendarShow.value = props.isOpen
-		}
-	})
+	if (getCurrentInstance()) {
+		onMounted(() => {
+			syncValue(props.modelValue || props.day)
+			if (props.isOpen) {
+				calendarShow.value = props.isOpen
+			}
+		})
+	}
 
 	watch(() => props.modelValue, (newVal) => {
 		if (newVal !== undefined) {

@@ -34,6 +34,7 @@ describe('BUG-096: Strict Mode KDF, Plaintext Detection, Option Forwarding & Sal
 		})
 
 		it('rejects async TKeyProvider returning string passphrase for kdf: none / missing kdf under strict: true unless allowInsecureKdf: true', async () => {
+			;(globalThis as any).allowExpectedWarnings()
 			const legacyEnvelope = {
 				__encrypted: true,
 				alg: 'AES-GCM',
@@ -71,6 +72,7 @@ describe('BUG-096: Strict Mode KDF, Plaintext Detection, Option Forwarding & Sal
 		})
 
 		it('rejects CWebCryptoAESCBCProvider kdf: none / missing kdf passphrase envelopes under strict: true unless allowInsecureKdf: true', async () => {
+			;(globalThis as any).allowExpectedWarnings()
 			const cbcPass = new CWebCryptoAESCBCProvider('cbc-passphrase-secret', { kdf: 'none' })
 			await expect(cbcPass.encrypt({ secret: 'legacy' })).rejects.toThrow(/ERR_INSECURE_KDF/)
 

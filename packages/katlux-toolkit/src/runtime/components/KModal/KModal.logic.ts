@@ -1,4 +1,4 @@
-import { ref, provide, computed, watch } from 'vue'
+import { ref, provide, computed, watch, getCurrentInstance } from 'vue'
 import type { KModalProps, KModalEmits } from '@katlux/toolkit/types'
 
 export type { KModalProps, KModalEmits } from '@katlux/toolkit/types'
@@ -18,9 +18,9 @@ export const KModalDefaultProps = {
 
 export function useKModalLogic(props: KModalProps, stableId: string, emit?: KModalEmits) {
 	const modalId = computed(() => stableId)
-	try {
+	if (getCurrentInstance()) {
 		provide(KMODAL_PORTAL_ID_KEY, modalId)
-	} catch (e) {}
+	}
 
 	const internalOpened = ref(props.modelValue ?? false)
 

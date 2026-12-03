@@ -158,36 +158,38 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Primary
 				const progressEvents: any[] = []
 
 				// No onRowError or abortOnError passed: must default to resilient 'record' mode
-				const summary = await reencryptDataset({
-					targetKid: 'v2',
-					keyring: { v1: keyV1, v2: keyV2 },
-					encryptedFields: ['secret'],
-					batchSize: 2,
-					fetchBatch: async (cursor, limit) => {
-						const start = cursor === undefined ? 0 : rows.findIndex(r => r.uuid === cursor) + 1
-						const slice = rows.slice(start, start + limit)
-						const nextCursor = start + limit < rows.length && slice.length > 0
-							? slice[slice.length - 1].uuid
-							: undefined
-						return { rows: slice, nextCursor, totalCount: rows.length }
-					},
-					updateRow: async (id, patch) => {
-						persisted[String(id)] = patch
-						return true
-					},
-					onProgress: p => {
-						progressEvents.push(p)
-					}
-				})
+				await (globalThis as any).allowExpectedWarnings(async () => {
+					const summary = await reencryptDataset({
+						targetKid: 'v2',
+						keyring: { v1: keyV1, v2: keyV2 },
+						encryptedFields: ['secret'],
+						batchSize: 2,
+						fetchBatch: async (cursor, limit) => {
+							const start = cursor === undefined ? 0 : rows.findIndex(r => r.uuid === cursor) + 1
+							const slice = rows.slice(start, start + limit)
+							const nextCursor = start + limit < rows.length && slice.length > 0
+								? slice[slice.length - 1].uuid
+								: undefined
+							return { rows: slice, nextCursor, totalCount: rows.length }
+						},
+						updateRow: async (id, patch) => {
+							persisted[String(id)] = patch
+							return true
+						},
+						onProgress: p => {
+							progressEvents.push(p)
+						}
+					})
 
-				expect(summary.completed).toBe(true)
-				expect(summary.success).toBe(false)
-				expect(summary.scannedRows).toBe(4)
-				expect(summary.migratedRows).toBe(2)
-				expect(summary.skippedRows).toBe(2)
-				expect(summary.failedRows).toHaveLength(2)
-				expect(summary.failedRows!.map(f => f.id)).toEqual(['UUID-CORRUPT-2', 'UUID-MALFORMED-3'])
-				expect(summary.failedRowIds).toEqual(['UUID-CORRUPT-2', 'UUID-MALFORMED-3'])
+					expect(summary.completed).toBe(true)
+					expect(summary.success).toBe(false)
+					expect(summary.scannedRows).toBe(4)
+					expect(summary.migratedRows).toBe(2)
+					expect(summary.skippedRows).toBe(2)
+					expect(summary.failedRows).toHaveLength(2)
+					expect(summary.failedRows!.map(f => f.id)).toEqual(['UUID-CORRUPT-2', 'UUID-MALFORMED-3'])
+					expect(summary.failedRowIds).toEqual(['UUID-CORRUPT-2', 'UUID-MALFORMED-3'])
+				})
 
 				// Progress telemetry reflects errors, skipped rows, and failed row identifiers
 				expect(progressEvents.length).toBeGreaterThan(0)
@@ -261,12 +263,14 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Primary
 					} as IEncryptedPayload
 				}
 
-				const result = await reencryptBatch([row], {
-					targetKid: 'v2',
-					keyring: { v1: keyV1, v2: keyV2 },
-					encryptedFields: ['secret'],
-					abortOnError: false
-				})
+				const result = await (globalThis as any).allowExpectedWarnings(() =>
+					reencryptBatch([row], {
+						targetKid: 'v2',
+						keyring: { v1: keyV1, v2: keyV2 },
+						encryptedFields: ['secret'],
+						abortOnError: false
+					})
+				)
 
 				expect(result.migratedCount).toBe(0)
 				expect(result.skippedCount).toBe(1)

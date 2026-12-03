@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, config } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { createSSRApp, h } from 'vue'
@@ -13,6 +13,7 @@ import {
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
 import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
+import KPaginationGlobal from '#toolkit/components/KPagination/KPagination.global.vue'
 
 describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Guard & Dynamic itemHeight CSS', () => {
 	const originalFetch = (globalThis as any).$fetch
@@ -330,6 +331,10 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 					})
 			})
 			app.config.globalProperties.t = (k: string) => k
+			for (const [name, comp] of Object.entries(config.global.components || {})) {
+				app.component(name, comp as any)
+			}
+			app.component('KPagination', KPaginationGlobal)
 
 			const html = await renderToString(app)
 			expect(html).toContain('k-datatable')

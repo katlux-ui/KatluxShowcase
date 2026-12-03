@@ -2,13 +2,15 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import TreePickerPage from '~/pages/components/treepicker.vue'
 import KTreePicker from '#toolkit/components/KTreePicker/KTreePicker.global.vue'
+import KTree from '#toolkit/components/KTree/KTree.global.vue'
 
 describe('TreePicker Component Page (apps/showcase/pages/components/treepicker.vue)', () => {
   it('should render treepicker page and mount tree picker interactively', async () => {
     const wrapper = mount(TreePickerPage, {
       global: {
         components: {
-          KTreePicker
+          KTreePicker,
+          KTree
         },
         stubs: {
           KTabs: { template: '<div class="k-tabs-stub"><slot /></div>' },

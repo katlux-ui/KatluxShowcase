@@ -100,6 +100,7 @@ describe('ServerDataProvider outbound filter security (BUG-104)', () => {
 		const encryption: IProviderEncryptionOptions = {
 			enabled: true,
 			key: AES_KEY,
+			kid: 'test-kid',
 			hmacKey: HMAC_KEY,
 			searchIndex: true,
 			fields: ['ssn']
@@ -162,6 +163,7 @@ describe('ServerDataProvider outbound filter security (BUG-104)', () => {
 		const nonStrictEncryption: IProviderEncryptionOptions = {
 			enabled: true,
 			key: AES_KEY,
+			kid: 'test-kid',
 			fields: ['ssn']
 			// strict is omitted (non-strict), and no hmacKey / blindIndexFields / trigramFields / rangeBuckets
 		}

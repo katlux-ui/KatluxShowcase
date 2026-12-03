@@ -46,17 +46,19 @@ describe('CNodeCryptoEncryptionProvider — Core & Interoperability', () => {
 	})
 
 	it('supports HKDF with random salt via hkdfSync', () => {
-		const provider = new CNodeCryptoEncryptionProvider(testSecret, {
-			kdf: 'hkdf'
+		;(globalThis as any).allowExpectedWarnings(() => {
+			const provider = new CNodeCryptoEncryptionProvider(testSecret, {
+				kdf: 'hkdf'
+			})
+
+			const data = { token: 'node-hkdf-token' }
+			const enc = provider.encryptSync(data)
+			expect(enc.kdf).toBe('HKDF')
+			expect(typeof enc.salt).toBe('string')
+
+			const dec = provider.decryptSync(enc)
+			expect(dec).toEqual(data)
 		})
-
-		const data = { token: 'node-hkdf-token' }
-		const enc = provider.encryptSync(data)
-		expect(enc.kdf).toBe('HKDF')
-		expect(typeof enc.salt).toBe('string')
-
-		const dec = provider.decryptSync(enc)
-		expect(dec).toEqual(data)
 	})
 
 	it('supports field-level synchronous encryption', () => {
@@ -172,7 +174,9 @@ describe('CNodeCryptoEncryptionProvider — Core & Interoperability', () => {
 			}
 		}
 
-		const decrypted = provider.decryptSync(record, { fields: ['secretField'], allowInsecureKdf: true, allowUnboundAadFallback: true })
+		const decrypted = (globalThis as any).allowExpectedWarnings(() =>
+			provider.decryptSync(record, { fields: ['secretField'], allowInsecureKdf: true, allowUnboundAadFallback: true })
+		)
 		expect(decrypted.id).toBe(42)
 		expect(decrypted.secretField).toBe('secret-field-value')
 	})
@@ -212,16 +216,18 @@ describe('CNodeCryptoEncryptionProvider — Core & Interoperability', () => {
 	})
 
 	it('Fix #1: derives key asynchronously with HKDF without blocking event loop', async () => {
-		const provider = new CNodeCryptoEncryptionProvider(testSecret, {
-			kdf: 'hkdf'
-		})
-		const data = { asyncHkdf: true, timestamp: Date.now() }
-		const enc = await provider.encrypt(data)
-		expect(enc.kdf).toBe('HKDF')
-		expect(typeof enc.salt).toBe('string')
+		await (globalThis as any).allowExpectedWarnings(async () => {
+			const provider = new CNodeCryptoEncryptionProvider(testSecret, {
+				kdf: 'hkdf'
+			})
+			const data = { asyncHkdf: true, timestamp: Date.now() }
+			const enc = await provider.encrypt(data)
+			expect(enc.kdf).toBe('HKDF')
+			expect(typeof enc.salt).toBe('string')
 
-		const dec = await provider.decrypt(enc)
-		expect(dec).toEqual(data)
+			const dec = await provider.decrypt(enc)
+			expect(dec).toEqual(data)
+		})
 	})
 
 	it('Fix #2: rejects CryptoKey and arbitrary objects in resolveRawKeySync and resolveRawKeyAsync', async () => {
@@ -265,7 +271,11 @@ describe('CNodeCryptoEncryptionProvider — Core & Interoperability', () => {
 			alg: 'AES-GCM'
 		}
 
-		expect(() => provider.decryptSync(badEnvelope, { allowInsecureKdf: true })).toThrow(SyntaxError)
+		expect(() =>
+			(globalThis as any).allowExpectedWarnings(() =>
+				provider.decryptSync(badEnvelope, { allowInsecureKdf: true })
+			)
+		).toThrow(SyntaxError)
 	})
 
 	it('Pass 3 #2: preserves custom kdfIterations in sync field-level encryption and decrypts accurately', () => {

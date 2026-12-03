@@ -1,4 +1,4 @@
-import { ref, onUnmounted, type Ref } from 'vue'
+import { ref, onUnmounted, getCurrentInstance, type Ref } from 'vue'
 
 export interface IChartCanvasContext {
 	canvas: Ref<HTMLCanvasElement | null>
@@ -98,10 +98,12 @@ export function useChartCanvas(): IChartCanvasContext {
 		}
 	}
 
-	onUnmounted(() => {
-		resizeObserver?.disconnect()
-		dprMediaQuery?.removeEventListener?.('change', handleDprChange)
-	})
+	if (getCurrentInstance()) {
+		onUnmounted(() => {
+			resizeObserver?.disconnect()
+			dprMediaQuery?.removeEventListener?.('change', handleDprChange)
+		})
+	}
 
 	return { canvas, ctx, width, height, dpr, resizeTick, clear, setupCanvas }
 }

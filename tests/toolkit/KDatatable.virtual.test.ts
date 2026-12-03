@@ -181,7 +181,8 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 				stubs: {
 					KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
 					KLoader: true,
-					KCheckbox: true
+					KCheckbox: true,
+					KPagination: true
 				}
 			}
 		})
@@ -301,7 +302,8 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 					KGrid: { template: '<div class="k-grid-stub"><slot /></div>' },
 					KLoader: { template: '<div class="k-loader-stub" />' },
 					KCheckbox: { template: '<input type="checkbox" />' },
-					KTooltip: { template: '<div><slot /></div>' }
+					KTooltip: { template: '<div><slot /></div>' },
+					KPagination: true
 				}
 			}
 		})

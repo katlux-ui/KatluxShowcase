@@ -82,7 +82,9 @@ describe('encryptedDataList.get API endpoint', () => {
 
 		// Decrypt using client cipher to verify plaintext integrity
 		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
-		const decName = await clientCipher.decryptField(firstRow.name, { recordId: firstRow.id, fieldName: 'name' })
+		const decName = await (globalThis as any).allowExpectedWarnings(() =>
+			clientCipher.decryptField(firstRow.name, { recordId: firstRow.id, fieldName: 'name' })
+		)
 		expect(typeof decName).toBe('string')
 		expect(decName.length).toBeGreaterThan(0)
 	})
@@ -125,7 +127,9 @@ describe('encryptedDataList.get API endpoint', () => {
 
 		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
 		for (const row of result.rows) {
-			const decName = await clientCipher.decryptField(row.name, { recordId: row.id, fieldName: 'name' })
+			const decName = await (globalThis as any).allowExpectedWarnings(() =>
+				clientCipher.decryptField(row.name, { recordId: row.id, fieldName: 'name' })
+			)
 			expect(decName.toLowerCase()).toContain('sophia')
 		}
 	})
@@ -152,10 +156,12 @@ describe('encryptedDataList.get API endpoint', () => {
 		expect(result.rowCount).toBe(1)
 
 		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
-		const decName = await clientCipher.decryptField(result.rows[0].name, {
-			recordId: result.rows[0].id,
-			fieldName: 'name'
-		})
+		const decName = await (globalThis as any).allowExpectedWarnings(() =>
+			clientCipher.decryptField(result.rows[0].name, {
+				recordId: result.rows[0].id,
+				fieldName: 'name'
+			})
+		)
 		expect(decName).toBe('Elena Reyes')
 	})
 
@@ -193,11 +199,11 @@ describe('encryptedDataList.get API endpoint', () => {
 		expect(apiResponse.rows).toHaveLength(5)
 		expect(apiResponse.rows[0].name.__encrypted).toBe(true)
 
-		const decResult = await decryptPageRows(apiResponse.rows, {
+		const decResult = await (globalThis as any).allowExpectedWarnings(() => decryptPageRows(apiResponse.rows, {
 			enabled: true,
 			key: DEMO_ENCRYPTION_KEY,
 			fields: ['name', 'email', 'salary']
-		})
+		}))
 
 		expect(decResult.decrypted).toBe(true)
 		expect(decResult.rows).toHaveLength(5)

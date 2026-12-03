@@ -7,6 +7,7 @@ import {
 	toValue,
 	watch,
 	onScopeDispose,
+	getCurrentScope,
 	type Ref
 } from 'vue'
 import type { IDataFilter } from '@katlux/providers'
@@ -97,14 +98,14 @@ export function useVirtualDataset<T = any>(
 	}
 
 	attachCustomProviderListener(resolveRawProvider())
-	try {
+	if (getCurrentScope()) {
 		onScopeDispose(() => {
 			if (customUnsub) {
 				try { customUnsub() } catch {}
 				customUnsub = null
 			}
 		})
-	} catch {}
+	}
 
 	if (isRef(options.dataProvider) || typeof options.dataProvider === 'function') {
 		watch(resolveRawProvider, (newDp) => attachCustomProviderListener(newDp))
@@ -427,12 +428,12 @@ export function useVirtualDataset<T = any>(
 		if (pendingPages.size > 0) processPageQueue()
 	}
 
-	try {
+	if (getCurrentScope()) {
 		onScopeDispose(() => {
 			pendingPages.clear()
 			activeFetchController?.abort()
 		})
-	} catch {}
+	}
 
 	watch([startIndex, endIndex, () => datasetItems.value.length, dpBridge.stateVersion, () => !!toValue(options.virtualScroll)], () => {
 		if (typeof window !== 'undefined') ensureVisiblePagesLoaded()
@@ -594,7 +595,9 @@ export function useVirtualDataset<T = any>(
 		if (row && row[idKey] !== undefined && row[idKey] !== null) return row[idKey]
 		if (row && row.id !== undefined && row.id !== null) return row.id
 		if (row && row._id !== undefined && row._id !== null) return row._id
-		return toValue(options.virtualScroll) ? startIndex.value + index : index
+		const absIndex = toValue(options.virtualScroll) ? startIndex.value + index : index
+		if (row && (row.__skeleton || row.__error)) return `__placeholder_${absIndex}`
+		return absIndex
 	}
 
 	const selectedRowIds = computed<Set<any>>(() => buildSelectionIdSet(selectedRows.value, rowIdKey.value))

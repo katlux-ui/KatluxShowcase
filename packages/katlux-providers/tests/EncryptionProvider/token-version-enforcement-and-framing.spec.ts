@@ -309,15 +309,17 @@ describe('Legacy Unframed Removal & Re-Indexing Token Version Enforcement', () =
 				})
 			).rejects.toThrow(/ERR_REINDEX_VERSION_BUMP_REQUIRED/)
 
-			const recordedFailure = await reencryptBatch([row1], {
-				targetKid: 'v2',
-				keyring: { v1: aesV1, v2: aesV2 },
-				encryptedFields: ['city'],
-				trigramFields: ['city'],
-				locale: 'tr',
-				onRowError: 'record',
-				blindIndex: { keyring, version: 'v1', versionTag: true, persistScheme: true }
-			})
+			const recordedFailure = await (globalThis as any).allowExpectedWarnings(() =>
+				reencryptBatch([row1], {
+					targetKid: 'v2',
+					keyring: { v1: aesV1, v2: aesV2 },
+					encryptedFields: ['city'],
+					trigramFields: ['city'],
+					locale: 'tr',
+					onRowError: 'record',
+					blindIndex: { keyring, version: 'v1', versionTag: true, persistScheme: true }
+				})
+			)
 			expect(recordedFailure.failedRows).toHaveLength(1)
 			expect(String(recordedFailure.failedRows[0].error)).toMatch(/ERR_REINDEX_VERSION_BUMP_REQUIRED/)
 			expect(recordedFailure.rows[0].needsUpdate).toBe(false)

@@ -1037,10 +1037,12 @@ describe('useVirtualDataset', () => {
   		expect(error.value).toBeNull()
 
   		// Scroll to page 2 (indices 10..19) which fails
-  		onScroll({ target: { scrollTop: 10 * 40, clientHeight: 360 } } as any)
-  		await nextTick()
-  		await new Promise(resolve => setTimeout(resolve, 10))
-  		await nextTick()
+  		await (globalThis as any).allowExpectedWarnings(async () => {
+  			onScroll({ target: { scrollTop: 10 * 40, clientHeight: 360 } } as any)
+  			await nextTick()
+  			await new Promise(resolve => setTimeout(resolve, 10))
+  			await nextTick()
+  		})
 
   		expect(error.value).toBe(fetchErr)
   		expect(displayRows.value.length).toBeGreaterThan(0)

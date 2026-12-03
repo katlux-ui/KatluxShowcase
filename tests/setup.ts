@@ -45,6 +45,7 @@ import KTextbox from '#toolkit/components/KTextbox/KTextbox.global.vue'
 import KDropdown from '#toolkit/components/KDropdown/KDropdown.global.vue'
 import KLoader from '#toolkit/components/KLoader/KLoader.global.vue'
 import KPanel from '#toolkit/components/KPanel/KPanel.global.vue'
+import KAccordion from '#toolkit/components/KAccordion/KAccordion.global.vue'
 import KAccordionItem from '#toolkit/components/KAccordion/KAccordionItem.global.vue'
 import KTabItem from '#toolkit/components/KTabs/KTabItem.global.vue'
 import KCalendarMonth from '#toolkit/components/KCalendar/KCalendarMonth.global.vue'
@@ -61,6 +62,9 @@ import KTextarea from '#toolkit/components/KTextarea/KTextarea.global.vue'
 import KDatePicker from '#toolkit/components/KDatePicker/KDatePicker.global.vue'
 import KDateTimePicker from '#toolkit/components/KDateTimePicker/KDateTimePicker.global.vue'
 import KHourPicker from '#toolkit/components/KHourPicker/KHourPicker.global.vue'
+import CodeBlock from '~/components/CodeBlock.vue'
+import DemoCryptoNotice from '~/components/DemoCryptoNotice.vue'
+import KatluxLogo from '~/components/KatluxLogo.vue'
 
 // Shim HTMLDialogElement if needed
 if (typeof HTMLDialogElement !== 'undefined') {
@@ -92,6 +96,7 @@ config.global.components = {
   KDropdown,
   KLoader,
   KPanel,
+  KAccordion,
   KAccordionItem,
   KTabItem,
   KCalendarMonth,
@@ -107,7 +112,10 @@ config.global.components = {
   KTextarea,
   KDatePicker,
   KDateTimePicker,
-  KHourPicker
+  KHourPicker,
+  CodeBlock,
+  DemoCryptoNotice,
+  KatluxLogo
 }
 
 ;(globalThis as any).definePageMeta = (_meta: any) => {
@@ -186,16 +194,16 @@ let isWarningAllowed = false
 let warnSpy: ReturnType<typeof vi.spyOn> | null = null
 let errorSpy: ReturnType<typeof vi.spyOn> | null = null
 
-export function allowExpectedWarnings(fn?: () => void | Promise<void>) {
+export function allowExpectedWarnings<T = void>(fn?: () => T): T {
   if (!fn) {
     isWarningAllowed = true
-    return
+    return undefined as T
   }
   isWarningAllowed = true
   try {
     const res = fn()
-    if (res && typeof (res as Promise<void>).finally === 'function') {
-      return (res as Promise<void>).finally(() => {
+    if (res && typeof (res as any).finally === 'function') {
+      return (res as any).finally(() => {
         isWarningAllowed = false
       })
     }
@@ -207,16 +215,22 @@ export function allowExpectedWarnings(fn?: () => void | Promise<void>) {
   }
 }
 
-function isToolkitUnitTest(): boolean {
-  const testPath = expect.getState().testPath || ''
-  return testPath.includes('/tests/toolkit/') && testPath.endsWith('.unit.test.ts')
+;(globalThis as any).allowExpectedWarnings = allowExpectedWarnings
+
+function isUnitTest(): boolean {
+  const testPath = (expect.getState().testPath || '').replace(/\\/g, '/')
+  return (
+    /\/tests\/.*\.test\.ts$/.test(testPath) ||
+    /\/packages\/[^/]+\/tests\/.*\.spec\.ts$/.test(testPath) ||
+    /\/apps\/.*\.spec\.ts$/.test(testPath)
+  )
 }
 
 beforeEach(() => {
   unexpectedWarnings = []
   isWarningAllowed = false
 
-  if (!isToolkitUnitTest()) return
+  if (!isUnitTest()) return
 
   warnSpy = vi.spyOn(console, 'warn').mockImplementation((...args: any[]) => {
     if (!isWarningAllowed) {
@@ -238,7 +252,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  if (!isToolkitUnitTest()) return
+  if (!isUnitTest()) return
 
   warnSpy?.mockRestore()
   errorSpy?.mockRestore()

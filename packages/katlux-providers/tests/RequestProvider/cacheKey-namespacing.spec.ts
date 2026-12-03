@@ -54,6 +54,7 @@ describe('RequestProvider cacheKey Namespacing', () => {
 
 	describe('Encrypted cache key security (BUG-028 - Option A)', () => {
 		it('does not contain fastKeyHash output or passphrase when using raw string passphrase', async () => {
+			;(globalThis as any).allowExpectedWarnings()
 			const { fastKeyHash } = await import('#providers/EncryptionProvider/cryptoUtils')
 			const passphrase = 'super-secret-user-passphrase-2026!'
 			const fastHash = fastKeyHash(passphrase)
@@ -77,6 +78,7 @@ describe('RequestProvider cacheKey Namespacing', () => {
 		})
 
 		it('reuses the same ephemeral discriminator within the same session for the same passphrase', () => {
+			;(globalThis as any).allowExpectedWarnings()
 			const provider = new RequestProvider()
 			const key1 = getKey(provider, '/api/data', {
 				encryption: { enabled: true, key: 'passphrase-alpha' }
@@ -89,6 +91,7 @@ describe('RequestProvider cacheKey Namespacing', () => {
 		})
 
 		it('produces distinct, collision-free cache keys for different passphrases in the same session', () => {
+			;(globalThis as any).allowExpectedWarnings()
 			const provider = new RequestProvider()
 			const key1 = getKey(provider, '/api/data', {
 				encryption: { enabled: true, key: 'passphrase-alpha' }
@@ -103,6 +106,7 @@ describe('RequestProvider cacheKey Namespacing', () => {
 		})
 
 		it('generates a fresh random discriminator across sessions after reset', () => {
+			;(globalThis as any).allowExpectedWarnings()
 			const provider = new RequestProvider()
 			const keyBefore = getKey(provider, '/api/data', {
 				encryption: { enabled: true, key: 'test-passphrase' }

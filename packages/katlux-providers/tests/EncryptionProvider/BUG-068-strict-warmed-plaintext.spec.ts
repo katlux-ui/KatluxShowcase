@@ -54,6 +54,7 @@ describe('BUG-068: Cryptographic Core Engine - Strict Mode Raw/CryptoKey, _warme
 		})
 
 		it('strictly rejects kdf: "none" and missing kdf for string passphrases unless allowInsecureKdf: true', async () => {
+			;(globalThis as any).allowExpectedWarnings()
 			const provider = new CWebCryptoEncryptionProvider('human-readable-passphrase')
 
 			// Synthetic envelope with kdf missing (legacy unsalted SHA-256)

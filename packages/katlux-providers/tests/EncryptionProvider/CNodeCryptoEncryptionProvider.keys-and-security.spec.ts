@@ -64,6 +64,7 @@ describe('CNodeCryptoEncryptionProvider — Key Formats, Caching, Lifecycle & Se
 	})
 
 	it('Pass 5 #1: decrypting a legacy envelope does not poison _cachedKey or degrade subsequent encrypt() calls', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		const iv = crypto.randomBytes(12)
 		const key = crypto.createHash('sha256').update(testSecret, 'utf8').digest()
 		const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
@@ -237,6 +238,7 @@ describe('CNodeCryptoEncryptionProvider — Key Formats, Caching, Lifecycle & Se
 	})
 
 	it('Pass 10 #2: HKDF supports binary Uint8Array info context', () => {
+		;(globalThis as any).allowExpectedWarnings()
 		const infoBufA = new Uint8Array([10, 20, 30])
 		const infoBufB = new Uint8Array([40, 50, 60])
 		const providerA = new CNodeCryptoEncryptionProvider('shared-key', { kdf: 'hkdf', info: infoBufA })

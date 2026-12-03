@@ -252,45 +252,47 @@ describe('TASK-135: Keyring Prototype-Pollution & Object.prototype kid Lookup Pr
 			).rejects.toThrow(/ERR_REKEY_KEY_MISSING/)
 
 			// Non-strict mode with record error handling: must record failure and NOT migrate
-			const batchRes = await reencryptBatch([row], {
-				keyring: { v1: v1Key, v2: v2Key },
-				targetKid: 'v2',
-				encryptedFields: ['secret'],
-				strict: false,
-				onRowError: 'record',
-				versionField: 'updatedAt'
-			})
-			expect(batchRes.migratedCount).toBe(0)
-			expect(batchRes.failedRows.length).toBe(1)
-			expect(String(batchRes.failedRows[0].error)).toMatch(/ERR_REKEY_KEY_MISSING/)
-			expect(batchRes.rows[0].needsUpdate).toBe(false)
-
-			// Target kid set to prototype property must also fail fast
-			await expect(
-				reencryptBatch([row], {
-					keyring: { v1: v1Key },
-					targetKid: 'toString',
-					encryptedFields: ['secret']
+			await (globalThis as any).allowExpectedWarnings(async () => {
+				const batchRes = await reencryptBatch([row], {
+					keyring: { v1: v1Key, v2: v2Key },
+					targetKid: 'v2',
+					encryptedFields: ['secret'],
+					strict: false,
+					onRowError: 'record',
+					versionField: 'updatedAt'
 				})
-			).rejects.toThrow(/ERR_REKEY_KEY_MISSING/)
+				expect(batchRes.migratedCount).toBe(0)
+				expect(batchRes.failedRows.length).toBe(1)
+				expect(String(batchRes.failedRows[0].error)).toMatch(/ERR_REKEY_KEY_MISSING/)
+				expect(batchRes.rows[0].needsUpdate).toBe(false)
 
-			// reencryptDataset must also refuse to migrate forged kid: "toString" rows
-			let updateCalled = false
-			const datasetRes = await reencryptDataset({
-				keyring: { v1: v1Key, v2: v2Key },
-				targetKid: 'v2',
-				encryptedFields: ['secret'],
-				strict: true,
-				versionField: 'updatedAt',
-				fetchBatch: async (cursor) => cursor ? { rows: [] } : { rows: [row] },
-				updateRow: async () => {
-					updateCalled = true
-					return true
-				}
+				// Target kid set to prototype property must also fail fast
+				await expect(
+					reencryptBatch([row], {
+						keyring: { v1: v1Key },
+						targetKid: 'toString',
+						encryptedFields: ['secret']
+					})
+				).rejects.toThrow(/ERR_REKEY_KEY_MISSING/)
+
+				// reencryptDataset must also refuse to migrate forged kid: "toString" rows
+				let updateCalled = false
+				const datasetRes = await reencryptDataset({
+					keyring: { v1: v1Key, v2: v2Key },
+					targetKid: 'v2',
+					encryptedFields: ['secret'],
+					strict: true,
+					versionField: 'updatedAt',
+					fetchBatch: async (cursor) => cursor ? { rows: [] } : { rows: [row] },
+					updateRow: async () => {
+						updateCalled = true
+						return true
+					}
+				})
+				expect(updateCalled).toBe(false)
+				expect(datasetRes.migratedRows).toBe(0)
+				expect(datasetRes.failedRows?.length).toBe(1)
 			})
-			expect(updateCalled).toBe(false)
-			expect(datasetRes.migratedRows).toBe(0)
-			expect(datasetRes.failedRows?.length).toBe(1)
 		})
 
 		it('rejects inherited prototype keyring entries and migrates valid own-kid rows cleanly', async () => {

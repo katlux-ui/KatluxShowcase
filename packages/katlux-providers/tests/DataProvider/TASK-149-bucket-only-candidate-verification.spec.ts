@@ -23,6 +23,7 @@ describe('TASK-149: Candidate Verification for != and nin on Bucket-Only Encrypt
 	const bucketOnlyEncryption: IProviderEncryptionOptions = {
 		enabled: true,
 		key: 'task149-aes-encryption-key-material-32',
+		kid: 'test-kid',
 		fields: ['salary'],
 		rangeBuckets: {
 			salary: steppedSalaryConfig
@@ -222,6 +223,7 @@ describe('TASK-149: Candidate Verification for != and nin on Bucket-Only Encrypt
 			const unboundedEnc: IProviderEncryptionOptions = {
 				enabled: true,
 				key: aesKey,
+				kid: 'test-kid',
 				fields: ['salary'],
 				rangeBuckets: {
 					salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true }

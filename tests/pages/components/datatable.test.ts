@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 import { ref, h } from 'vue'
 import { mount, config } from '@vue/test-utils'
-import { routeLocationKey } from 'vue-router'
+import { routeLocationKey, routerKey } from 'vue-router'
 import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
 import DatatablePage from '~/pages/components/datatable.vue'
 import KDatatable from '#toolkit/components/KDatatable/KDatatable.global.vue'
@@ -18,6 +18,11 @@ config.global.provide = {
     matched: [],
     params: {},
     meta: {}
+  },
+  [routerKey as symbol]: {
+    push: vi.fn(),
+    replace: vi.fn(),
+    back: vi.fn()
   }
 }
 

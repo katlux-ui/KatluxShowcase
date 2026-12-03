@@ -53,7 +53,8 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 			pageSize: 10,
 			encryption: {
 				enabled: true,
-				key: secretKey
+				key: secretKey,
+				kid: 'test-kid'
 			}
 		})
 
@@ -122,7 +123,8 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 			idKey: 'id',
 			encryption: {
 				enabled: true,
-				key: secretKey
+				key: secretKey,
+				kid: 'test-kid'
 			}
 		})
 		provider.apiUrl = '/api/records'
@@ -159,7 +161,8 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 			idKey: 'id',
 			encryption: {
 				enabled: true,
-				key: secretKey
+				key: secretKey,
+				kid: 'test-kid'
 			}
 		})
 
@@ -183,7 +186,8 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 			idKey: 'id',
 			encryption: {
 				enabled: true,
-				key: secretKey
+				key: secretKey,
+				kid: 'test-kid'
 			}
 		})
 		provider.apiUrl = '/api/records'
@@ -210,7 +214,8 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 			idKey: 'id',
 			encryption: {
 				enabled: true,
-				key: secretKey
+				key: secretKey,
+				kid: 'test-kid'
 			}
 		})
 
@@ -235,7 +240,8 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 			idKey: 'id',
 			encryption: {
 				enabled: true,
-				key: oldKey
+				key: oldKey,
+				kid: 'v1'
 			}
 		})
 		await provider.setAPIUrl('/api/items')
@@ -244,7 +250,8 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 		// 2. Rotate to new key at runtime
 		provider.setEncryption({
 			enabled: true,
-			key: newKey
+			key: newKey,
+			kid: 'v2'
 		})
 
 		const dataV2 = [{ id: 2, title: 'New Rotated Data' }]
@@ -256,12 +263,12 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 
 	it('Pass 7: supports encryption configuration on CAPIFlatServerDataProvider and CAPITreeServerDataProvider', async () => {
 		const serverFlat = new CAPIFlatServerDataProvider({
-			encryption: { enabled: true, key: secretKey }
+			encryption: { enabled: true, key: secretKey, kid: 'test-kid' }
 		})
 		expect(serverFlat.encryption?.enabled).toBe(true)
 		expect(serverFlat.requestProvider.encryption?.enabled).toBe(true)
 
-		serverFlat.setEncryption({ enabled: true, key: 'rotated-server-key-32-chars!!' })
+		serverFlat.setEncryption({ enabled: true, key: 'rotated-server-key-32-chars!!', kid: 'test-kid-2' })
 		expect(serverFlat.encryption?.key).toBe('rotated-server-key-32-chars!!')
 		expect(serverFlat.requestProvider.encryption?.key).toBe('rotated-server-key-32-chars!!')
 
@@ -270,12 +277,12 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 		expect(serverFlat.requestProvider.encryption).toBeUndefined()
 
 		const serverTree = new CAPITreeServerDataProvider({
-			encryption: { enabled: true, key: secretKey }
+			encryption: { enabled: true, key: secretKey, kid: 'test-kid' }
 		})
 		expect(serverTree.encryption?.enabled).toBe(true)
 		expect(serverTree.requestProvider.encryption?.enabled).toBe(true)
 
-		serverTree.setEncryption({ enabled: true, key: 'rotated-server-tree-key-32b!' })
+		serverTree.setEncryption({ enabled: true, key: 'rotated-server-tree-key-32b!', kid: 'test-kid-3' })
 		expect(serverTree.encryption?.key).toBe('rotated-server-tree-key-32b!')
 		expect(serverTree.requestProvider.encryption?.key).toBe('rotated-server-tree-key-32b!')
 
@@ -351,6 +358,7 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 			encryption: {
 				enabled: true,
 				key: secretKey,
+				kid: 'test-kid',
 				fields: ['name', 'surname']
 			}
 		})
@@ -446,6 +454,7 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 			encryption: {
 				enabled: true,
 				key: secretKey,
+				kid: 'test-kid',
 				fields: ['name']
 			}
 		})
@@ -516,28 +525,28 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 
 		// 5. CAPIFlatClientDataProvider (API client flat)
 		const apiFlatClient = new CAPIFlatClientDataProvider({
-			encryption: { enabled: true, key: secretKey, fields: ['val'] }
+			encryption: { enabled: true, key: secretKey, kid: 'test-kid', fields: ['val'] }
 		})
 		expect(apiFlatClient.isEncryptionEnabled).toBe(true)
 		expect(apiFlatClient.requestProvider.encryption?.enabled).toBe(true)
 
 		// 6. CAPITreeClientDataProvider (API client tree/gantt)
 		const apiTreeClient = new CAPITreeClientDataProvider({
-			encryption: { enabled: true, key: secretKey, fields: ['val'] }
+			encryption: { enabled: true, key: secretKey, kid: 'test-kid', fields: ['val'] }
 		})
 		expect(apiTreeClient.isEncryptionEnabled).toBe(true)
 		expect(apiTreeClient.requestProvider.encryption?.enabled).toBe(true)
 
 		// 7. CAPIFlatServerDataProvider (API server flat)
 		const apiFlatServer = new CAPIFlatServerDataProvider({
-			encryption: { enabled: true, key: secretKey, fields: ['val'] }
+			encryption: { enabled: true, key: secretKey, kid: 'test-kid', fields: ['val'] }
 		})
 		expect(apiFlatServer.encryption?.enabled).toBe(true)
 		expect(apiFlatServer.requestProvider.encryption?.enabled).toBe(true)
 
 		// 8. CAPITreeServerDataProvider (API server tree/gantt)
 		const apiTreeServer = new CAPITreeServerDataProvider({
-			encryption: { enabled: true, key: secretKey, fields: ['val'] }
+			encryption: { enabled: true, key: secretKey, kid: 'test-kid', fields: ['val'] }
 		})
 		expect(apiTreeServer.encryption?.enabled).toBe(true)
 		expect(apiTreeServer.requestProvider.encryption?.enabled).toBe(true)
@@ -572,6 +581,7 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 				encryption: {
 					enabled: true,
 					key: secretKey,
+					kid: 'test-kid',
 					fields: ['ssn']
 				}
 			})
@@ -599,6 +609,7 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 				encryption: {
 					enabled: true,
 					key: secretKey,
+					kid: 'test-kid',
 					fields: ['ssn']
 				}
 			})

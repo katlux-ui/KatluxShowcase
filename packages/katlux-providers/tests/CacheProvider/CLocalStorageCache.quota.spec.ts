@@ -75,6 +75,7 @@ describe('CLocalStorageCache Quota Guard & LRU Eviction (TASK-007)', () => {
 	})
 
 	it('reactively evicts on simulated QuotaExceededError and retries successfully', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		await cache.set('existing1', 'data1', 60000)
 		await cache.set('existing2', 'data2', 60000)
 
@@ -100,6 +101,7 @@ describe('CLocalStorageCache Quota Guard & LRU Eviction (TASK-007)', () => {
 	})
 
 	it('gracefully falls back to CMemoryCache when storage repeatedly fails', async () => {
+		;(globalThis as any).allowExpectedWarnings()
 		// Mock localStorage.setItem to persistently throw QuotaExceededError
 		const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
 			throw new DOMException('Storage quota reached', 'QuotaExceededError')

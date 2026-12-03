@@ -1,4 +1,4 @@
-import { ref, provide, watch, type PropType } from 'vue'
+import { ref, provide, watch, getCurrentInstance, type PropType } from 'vue'
 import type { KAccordionProps, KAccordionEmits } from '@katlux/toolkit/types'
 
 export type { KAccordionProps, KAccordionEmits } from '@katlux/toolkit/types'
@@ -70,11 +70,11 @@ export function useKAccordionLogic(props: KAccordionProps = {}, emit?: KAccordio
 		return openIds.value.includes(id)
 	}
 
-	try {
+	if (getCurrentInstance()) {
 		provide('accordionRegister', registerItem)
 		provide('accordionToggle', toggleItem)
 		provide('accordionIsOpen', isOpen)
-	} catch (e) {}
+	}
 
 	return {
 		openIds,

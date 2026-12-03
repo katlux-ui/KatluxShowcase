@@ -110,17 +110,19 @@ describe('CWebCryptoAESCBCProvider', () => {
 	})
 
 	it('supports HKDF key derivation', async () => {
-		const provider = new CWebCryptoAESCBCProvider(testSecret, {
-			kdf: 'hkdf'
+		await (globalThis as any).allowExpectedWarnings(async () => {
+			const provider = new CWebCryptoAESCBCProvider(testSecret, {
+				kdf: 'hkdf'
+			})
+
+			const plain = { data: 'hkdf-cbc' }
+			const enc = await provider.encrypt(plain)
+			expect(enc.kdf).toBe('HKDF')
+			expect(typeof enc.salt).toBe('string')
+
+			const dec = await provider.decrypt(enc)
+			expect(dec).toEqual(plain)
 		})
-
-		const plain = { data: 'hkdf-cbc' }
-		const enc = await provider.encrypt(plain)
-		expect(enc.kdf).toBe('HKDF')
-		expect(typeof enc.salt).toBe('string')
-
-		const dec = await provider.decrypt(enc)
-		expect(dec).toEqual(plain)
 	})
 
 	it('supports field-level encryption and decryption', async () => {
@@ -259,7 +261,9 @@ describe('CWebCryptoAESCBCProvider', () => {
 			alg: 'AES-CBC-256+HMAC-SHA-256'
 		}
 
-		await expect(provider.decrypt(envelope, { allowInsecureKdf: true })).rejects.toThrow(SyntaxError)
+		await (globalThis as any).allowExpectedWarnings(async () => {
+			await expect(provider.decrypt(envelope, { allowInsecureKdf: true })).rejects.toThrow(SyntaxError)
+		})
 	})
 
 	it('Fix #A: inherits and executes resolveRawKey from AEncryptionProvider', async () => {
@@ -375,7 +379,9 @@ describe('CWebCryptoAESCBCProvider', () => {
 		expect(envelope.salt).toBeUndefined()
 
 		await expect(provider.decrypt(envelope)).rejects.toThrow(/ERR_INSECURE_KDF/)
-		const decrypted = await provider.decrypt(envelope, { allowInsecureKdf: true })
+		const decrypted = await (globalThis as any).allowExpectedWarnings(() =>
+			provider.decrypt(envelope, { allowInsecureKdf: true })
+		)
 		expect(decrypted).toEqual({ test: 'none-kdf' })
 	})
 
@@ -487,15 +493,17 @@ describe('CWebCryptoAESCBCProvider', () => {
 	})
 
 	it('Pass 9 #8: supports info in options for HKDF key derivation', async () => {
-		const providerA = new CWebCryptoAESCBCProvider('shared-passphrase', { kdf: 'hkdf', info: 'tenant-A' })
-		const providerB = new CWebCryptoAESCBCProvider('shared-passphrase', { kdf: 'hkdf', info: 'tenant-B' })
+		await (globalThis as any).allowExpectedWarnings(async () => {
+			const providerA = new CWebCryptoAESCBCProvider('shared-passphrase', { kdf: 'hkdf', info: 'tenant-A' })
+			const providerB = new CWebCryptoAESCBCProvider('shared-passphrase', { kdf: 'hkdf', info: 'tenant-B' })
 
-		const encA = await providerA.encrypt({ data: 'secret' })
-		const decA = await providerA.decrypt(encA)
-		expect(decA).toEqual({ data: 'secret' })
+			const encA = await providerA.encrypt({ data: 'secret' })
+			const decA = await providerA.decrypt(encA)
+			expect(decA).toEqual({ data: 'secret' })
 
-		// Provider with different info should fail HMAC verification / decryption
-		await expect(providerB.decrypt(encA)).rejects.toThrow(/HMAC authentication tag mismatch|Decryption failed/)
+			// Provider with different info should fail HMAC verification / decryption
+			await expect(providerB.decrypt(encA)).rejects.toThrow(/HMAC authentication tag mismatch|Decryption failed/)
+		})
 	})
 
 	it('Pass 9 #9: encryptFields returns input copy unchanged without deriving keys when no fields need encryption', async () => {
@@ -506,14 +514,16 @@ describe('CWebCryptoAESCBCProvider', () => {
 	})
 
 	it('Pass 10 #2: HKDF supports binary Uint8Array info context', async () => {
-		const infoA = new Uint8Array([11, 22, 33])
-		const infoB = new Uint8Array([44, 55, 66])
-		const providerA = new CWebCryptoAESCBCProvider('cbc-passphrase', { kdf: 'hkdf', info: infoA })
-		const providerB = new CWebCryptoAESCBCProvider('cbc-passphrase', { kdf: 'hkdf', info: infoB })
+		await (globalThis as any).allowExpectedWarnings(async () => {
+			const infoA = new Uint8Array([11, 22, 33])
+			const infoB = new Uint8Array([44, 55, 66])
+			const providerA = new CWebCryptoAESCBCProvider('cbc-passphrase', { kdf: 'hkdf', info: infoA })
+			const providerB = new CWebCryptoAESCBCProvider('cbc-passphrase', { kdf: 'hkdf', info: infoB })
 
-		const enc = await providerA.encrypt({ secret: 'cbc-binary-info' })
-		expect(await providerA.decrypt(enc)).toEqual({ secret: 'cbc-binary-info' })
-		await expect(providerB.decrypt(enc)).rejects.toThrow(/HMAC authentication tag mismatch|Decryption failed/)
+			const enc = await providerA.encrypt({ secret: 'cbc-binary-info' })
+			expect(await providerA.decrypt(enc)).toEqual({ secret: 'cbc-binary-info' })
+			await expect(providerB.decrypt(enc)).rejects.toThrow(/HMAC authentication tag mismatch|Decryption failed/)
+		})
 	})
 
 	it('Pass 12 #4: supports ECMAScript explicit resource management via Symbol.dispose', async () => {
@@ -537,14 +547,16 @@ describe('CWebCryptoAESCBCProvider', () => {
 	})
 
 	it('caps _decryptSaltCache to maximum 100 entries under diverse salts', async () => {
-		const provider = new CWebCryptoAESCBCProvider('test-cbc-passphrase', { kdf: 'hkdf' })
-		for (let i = 0; i < 105; i++) {
-			const salt = `salt-${i}`
-			const enc = await provider.encrypt({ id: i }, { kdfSalt: salt })
-			await provider.decrypt(enc)
-		}
-		const cache = (provider as any)._decryptSaltCache as Map<string, any>
-		expect(cache.size).toBe(100)
+		await (globalThis as any).allowExpectedWarnings(async () => {
+			const provider = new CWebCryptoAESCBCProvider('test-cbc-passphrase', { kdf: 'hkdf' })
+			for (let i = 0; i < 105; i++) {
+				const salt = `salt-${i}`
+				const enc = await provider.encrypt({ id: i }, { kdfSalt: salt })
+				await provider.decrypt(enc)
+			}
+			const cache = (provider as any)._decryptSaltCache as Map<string, any>
+			expect(cache.size).toBe(100)
+		})
 	})
 
 	it('isolates dynamic function keyProviders in _decryptSaltCache without cross-tenant collisions', { timeout: 15000 }, async () => {

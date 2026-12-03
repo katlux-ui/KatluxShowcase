@@ -1,4 +1,4 @@
-import { watch, ref, computed, onMounted, type PropType } from 'vue'
+import { watch, ref, computed, onMounted, getCurrentInstance, type PropType } from 'vue'
 import type { IMarkedDay, IDefinedDay, KCalendarProps, KCalendarEmits } from '@katlux/toolkit/types'
 import { expandAllRecurringDaysForRange } from './recurringUtils'
 import { parseDateValue } from '../KDatePicker/KDatePicker.logic'
@@ -125,21 +125,23 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 		{ flush: 'sync' }
 	)
 
-	onMounted(() => {
-		const initVal = props.modelValue !== undefined ? props.modelValue : props.selectedDay
-		if (props.range && Array.isArray(initVal)) {
-			monthSelectedDay.value = initVal
-		} else {
-			monthSelectedDay.value = (initVal as any) || ''
-		}
-		// Final fallback: ensure year/month are always valid
-		if (actualYear.value === undefined) {
-			const now = new Date()
-			actualMonth.value = now.getMonth() + 1
-			actualYear.value = now.getFullYear()
-			activeDate.value = now
-		}
-	})
+	if (getCurrentInstance()) {
+		onMounted(() => {
+			const initVal = props.modelValue !== undefined ? props.modelValue : props.selectedDay
+			if (props.range && Array.isArray(initVal)) {
+				monthSelectedDay.value = initVal
+			} else {
+				monthSelectedDay.value = (initVal as any) || ''
+			}
+			// Final fallback: ensure year/month are always valid
+			if (actualYear.value === undefined) {
+				const now = new Date()
+				actualMonth.value = now.getMonth() + 1
+				actualYear.value = now.getFullYear()
+				activeDate.value = now
+			}
+		})
+	}
 
 	const months = [
 		'January', 'February', 'March', 'April', 'May', 'June',
