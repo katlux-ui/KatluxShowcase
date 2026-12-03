@@ -70,7 +70,11 @@
 | `[TASK-230]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Move cleanupExpired() invocation out of ACacheProvider constructor into concrete subclasses | [TASK-230](tasks/TASK-230-move-cleanup-expired-out-of-acacheprovider-constructor.md) |
 | `[TASK-231]` | `[ ] TODO` | `TBD` | — | Optional: Add Nitro GET-only caching and reduce cold-start CPU in showcase API handlers | [TASK-231](tasks/TASK-231-optional-add-nitro-get-only-caching-and-reduce-cold-start-cpu-in.md) |
 | `[TASK-232]` | `[x] CLOSED` | `v0.5.0-alpha` | tests/setup.ts | Expand zero-warnings test hook in tests/setup.ts to all unit test files | [TASK-232](tasks/TASK-232-expand-zero-warnings-test-hook-in-tests-setup-ts-to-all-unit-tes.md) |
-| `[TASK-233]` | `[ ] TODO` | `v0.5.0-alpha` | @katlux/toolkit | Expand keyboard navigation test coverage across toolkit components | [TASK-233](tasks/TASK-233-expand-keyboard-navigation-test-coverage-across-toolkit-componen.md) |
+| `[TASK-233]` | `[~] IN PROGRESS` | `v0.5.0-alpha` | @katlux/toolkit | Expand keyboard navigation test coverage across toolkit components | [TASK-233](tasks/TASK-233-expand-keyboard-navigation-test-coverage-across-toolkit-componen.md) |
+| `[TASK-233-01]` | `[ ] TODO` | `v0.5.0-alpha` | @katlux/toolkit | Add keyboard navigation tests for form and input toolkit components | [TASK-233-01](tasks/TASK-233-01-add-keyboard-navigation-tests-for-form-and-input-toolkit-compone.md) |
+| `[TASK-233-02]` | `[ ] TODO` | `v0.5.0-alpha` | @katlux/toolkit | Add keyboard navigation tests for date and time toolkit components | [TASK-233-02](tasks/TASK-233-02-add-keyboard-navigation-tests-for-date-and-time-toolkit-componen.md) |
+| `[TASK-233-03]` | `[ ] TODO` | `v0.5.0-alpha` | @katlux/toolkit | Add keyboard navigation tests for data display and tree toolkit components | [TASK-233-03](tasks/TASK-233-03-add-keyboard-navigation-tests-for-data-display-and-tree-toolkit.md) |
+| `[TASK-233-04]` | `[ ] TODO` | `v0.5.0-alpha` | @katlux/toolkit | Add keyboard navigation tests for feedback, overlay, and multi-tab toolkit components | [TASK-233-04](tasks/TASK-233-04-add-keyboard-navigation-tests-for-feedback-overlay-and-multi-tab.md) |
 | `[TASK-234]` | `[x] CLOSED` | `v0.5.0-alpha` | scripts/audit-test-coverage.mjs, package.json | Update coverage audit script to measure real coverage and assertions and wire threshold script | [TASK-234](tasks/TASK-234-update-coverage-audit-script-to-measure-real-coverage-and-assert.md) |
 
 ---
