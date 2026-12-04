@@ -1,6 +1,6 @@
 # [TASK-233-02] Add keyboard navigation tests for date and time toolkit components
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/toolkit (packages/katlux-toolkit/**)
@@ -8,6 +8,8 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-03T18:10:32.967Z
+- **Updated**: 2026-12-04
+- **Closed At**: 2026-12-04T14:21:06.281Z
 
 ---
 
@@ -30,6 +32,6 @@ Date and time toolkit components (KCalendar, KDatePicker, KDateTimePicker, KHour
 
 ## 3. Acceptance Criteria
 
-- [ ] Verify existing keyboard interaction behavior (Enter, Space, Escape, Arrow keys as applicable) for KCalendar, KDatePicker, KDateTimePicker, KHourPicker, and KHourSelect
-- [ ] Add keyboard navigation unit tests across the 5 date and time component test suites
-- [ ] Full npm run ai:test and npm run ai:check pass cleanly
+- [x] Verify existing keyboard interaction behavior (Enter, Space, Escape, Arrow keys as applicable) for KCalendar, KDatePicker, KDateTimePicker, KHourPicker, and KHourSelect
+- [x] Add keyboard navigation unit tests across the 5 date and time component test suites
+- [x] Full npm run ai:test and npm run ai:check pass cleanly
