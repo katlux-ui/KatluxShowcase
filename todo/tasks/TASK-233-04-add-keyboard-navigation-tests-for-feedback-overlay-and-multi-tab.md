@@ -1,6 +1,6 @@
 # [TASK-233-04] Add keyboard navigation tests for feedback, overlay, and multi-tab toolkit components
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/toolkit (packages/katlux-toolkit/**)
@@ -8,6 +8,8 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-03T18:10:33.253Z
+- **Updated**: 2026-12-04
+- **Closed At**: 2026-12-04T15:01:05.697Z
 
 ---
 
@@ -29,6 +31,6 @@ Feedback, overlay, and multi-tab toolkit components (KAlert, KToast, KTooltip, K
 
 ## 3. Acceptance Criteria
 
-- [ ] Verify existing keyboard interaction behavior (Enter, Space, Escape, Arrow keys, Home/End as applicable) for KAlert, KToast, KTooltip, and KMultiTabs
-- [ ] Add keyboard navigation unit tests across the 4 feedback, overlay, and multi-tab component test suites
-- [ ] Full npm run ai:test and npm run ai:check pass cleanly
+- [x] Verify existing keyboard interaction behavior (Enter, Space, Escape, Arrow keys, Home/End as applicable) for KAlert, KToast, KTooltip, and KMultiTabs
+- [x] Add keyboard navigation unit tests across the 4 feedback, overlay, and multi-tab component test suites
+- [x] Full npm run ai:test and npm run ai:check pass cleanly
