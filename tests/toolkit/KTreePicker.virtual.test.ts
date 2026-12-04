@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import KTreePicker from '#toolkit/components/KTreePicker/KTreePicker.global.vue'
 import KTree from '#toolkit/components/KTree/KTree.global.vue'
 import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
@@ -349,5 +350,165 @@ describe('KTreePicker Virtualization Unit Tests', () => {
 		expect(modelValueEmits).toBeDefined()
 		expect(modelValueEmits!.length).toBe(1)
 		expect(modelValueEmits![0][0]).toEqual([1])
+	})
+
+	describe('Keyboard Interaction', () => {
+		const createTreeHierarchy = () => [
+			{ id: 1, parentId: null, name: 'Engineering' },
+			{ id: 11, parentId: 1, name: 'Frontend' },
+			{ id: 12, parentId: 1, name: 'Backend' },
+			{ id: 2, parentId: null, name: 'Design' },
+			{ id: 21, parentId: 2, name: 'UX Research' }
+		]
+
+		it('navigates tree nodes with ArrowDown, ArrowUp, Home, End, ArrowRight, ArrowLeft, Space, and Enter in virtual mode', async () => {
+			const dp = new CTreeClientDataProvider({
+				idKey: 'id',
+				parentKey: 'parentId',
+				expandedByDefault: false
+			})
+			dp.setData(createTreeHierarchy())
+
+			const wrapper = mount(KTreePicker, {
+				attachTo: document.body,
+				props: {
+					dataProvider: dp,
+					labelField: 'name',
+					virtualScroll: true,
+					itemHeight: 32,
+					viewportHeight: 300,
+					isOptionsOpen: true
+				},
+				global: defaultGlobal
+			})
+
+			await nextTick()
+
+			// Initially only roots (id 1, id 2) are visible; first node has tabindex="0"
+			let nodes = wrapper.findAll('.tree-node[role="treeitem"]')
+			expect(nodes.map(n => n.attributes('data-node-id'))).toEqual(['1', '2'])
+			expect(nodes[0].attributes('tabindex')).toBe('0')
+			expect(nodes[1].attributes('tabindex')).toBe('-1')
+
+			// ArrowDown moves focus from Engineering (1) to Design (2)
+			await nodes[0].trigger('keydown', { key: 'ArrowDown' })
+			await nextTick()
+			nodes = wrapper.findAll('.tree-node[role="treeitem"]')
+			expect(nodes[0].attributes('tabindex')).toBe('-1')
+			expect(nodes[1].attributes('tabindex')).toBe('0')
+
+			// Home returns focus to first node (Engineering)
+			await nodes[1].trigger('keydown', { key: 'Home' })
+			await nextTick()
+			nodes = wrapper.findAll('.tree-node[role="treeitem"]')
+			expect(nodes[0].attributes('tabindex')).toBe('0')
+
+			// End moves focus to last visible node (Design)
+			await nodes[0].trigger('keydown', { key: 'End' })
+			await nextTick()
+			nodes = wrapper.findAll('.tree-node[role="treeitem"]')
+			expect(nodes[1].attributes('tabindex')).toBe('0')
+
+			// ArrowUp returns focus to Engineering (1)
+			await nodes[1].trigger('keydown', { key: 'ArrowUp' })
+			await nextTick()
+			nodes = wrapper.findAll('.tree-node[role="treeitem"]')
+			expect(nodes[0].attributes('tabindex')).toBe('0')
+
+			// ArrowRight expands Engineering (1) without moving focus yet
+			await nodes[0].trigger('keydown', { key: 'ArrowRight' })
+			await nextTick()
+			await nextTick()
+			expect(wrapper.emitted('node-toggle')?.[0]).toEqual([1])
+			nodes = wrapper.findAll('.tree-node[role="treeitem"]')
+			expect(nodes.map(n => n.attributes('data-node-id'))).toEqual(['1', '11', '12', '2'])
+			expect(nodes[0].attributes('aria-expanded')).toBe('true')
+			expect(nodes[0].attributes('tabindex')).toBe('0')
+
+			// Second ArrowRight on already-expanded parent moves focus to first child (Frontend: 11)
+			await nodes[0].trigger('keydown', { key: 'ArrowRight' })
+			await nextTick()
+			nodes = wrapper.findAll('.tree-node[role="treeitem"]')
+			expect(nodes[1].attributes('tabindex')).toBe('0')
+
+			// ArrowLeft on child returns focus to parent (Engineering: 1)
+			await nodes[1].trigger('keydown', { key: 'ArrowLeft' })
+			await nextTick()
+			nodes = wrapper.findAll('.tree-node[role="treeitem"]')
+			expect(nodes[0].attributes('tabindex')).toBe('0')
+
+			// Space on parent toggles collapse
+			await nodes[0].trigger('keydown', { key: ' ' })
+			await nextTick()
+			await nextTick()
+			nodes = wrapper.findAll('.tree-node[role="treeitem"]')
+			expect(nodes.map(n => n.attributes('data-node-id'))).toEqual(['1', '2'])
+
+			// ArrowRight to expand again, ArrowDown to Frontend (11), Enter to select it
+			await nodes[0].trigger('keydown', { key: 'ArrowRight' })
+			await nextTick()
+			await nextTick()
+			nodes = wrapper.findAll('.tree-node[role="treeitem"]')
+			await nodes[0].trigger('keydown', { key: 'ArrowDown' })
+			await nextTick()
+			nodes = wrapper.findAll('.tree-node[role="treeitem"]')
+			await nodes[1].trigger('keydown', { key: 'Enter' })
+			await nextTick()
+
+			expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([11])
+
+			wrapper.unmount()
+		})
+
+		it('opens and closes KTreePicker dropdown via combobox trigger ArrowDown, Enter, and Escape', async () => {
+			const dp = new CTreeClientDataProvider({
+				idKey: 'id',
+				parentKey: 'parentId',
+				expandedByDefault: true
+			})
+			dp.setData(createTreeHierarchy())
+
+			const wrapper = mount(KTreePicker, {
+				attachTo: document.body,
+				props: {
+					dataProvider: dp,
+					labelField: 'name',
+					placeholder: 'Pick department'
+				},
+				global: {
+					components: { KTree }
+				}
+			})
+
+			await flushPromises()
+
+			const trigger = wrapper.find('[role="combobox"]')
+			expect(trigger.exists()).toBe(true)
+			expect(trigger.attributes('tabindex')).toBe('0')
+			expect(trigger.attributes('aria-expanded')).toBe('false')
+
+			// ArrowDown on closed trigger opens dropdown
+			await trigger.trigger('keydown', { key: 'ArrowDown' })
+			await flushPromises()
+			expect(trigger.attributes('aria-expanded')).toBe('true')
+			expect(wrapper.emitted('update:isOptionsOpen')?.at(-1)).toEqual([true])
+
+			// Escape closes dropdown
+			await trigger.trigger('keydown', { key: 'Escape' })
+			await flushPromises()
+			expect(trigger.attributes('aria-expanded')).toBe('false')
+			expect(wrapper.emitted('update:isOptionsOpen')?.at(-1)).toEqual([false])
+
+			// Enter on closed trigger opens dropdown, window Escape closes it
+			await trigger.trigger('keydown', { key: 'Enter' })
+			await flushPromises()
+			expect(trigger.attributes('aria-expanded')).toBe('true')
+
+			window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+			await flushPromises()
+			expect(trigger.attributes('aria-expanded')).toBe('false')
+
+			wrapper.unmount()
+		})
 	})
 })
