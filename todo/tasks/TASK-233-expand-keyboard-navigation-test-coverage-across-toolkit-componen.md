@@ -1,6 +1,6 @@
 # [TASK-233] Expand keyboard navigation test coverage across toolkit components
 
-- **Status**: `[~] IN PROGRESS`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/toolkit (packages/katlux-toolkit/**)
@@ -8,7 +8,8 @@
 - **Related Tasks**: TASK-233-01, TASK-233-02, TASK-233-03, TASK-233-04
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-03T07:29:21.814Z
-- **Updated**: 2026-12-03
+- **Updated**: 2026-12-04
+- **Closed At**: 2026-12-04T15:29:33.864Z
 
 ---
 
@@ -39,5 +40,5 @@ Split into 4 single-concern subtasks by subsystem: TASK-233-01 (form & input con
 ## 5. Acceptance Criteria
 
 - [x] Audit all 32 toolkit components to identify interactive components lacking keyboard navigation unit tests
-- [ ] Add keyboard navigation tests (Enter, Space, Escape, Arrow keys, Home/End as applicable) across interactive component test suites beyond the initial 7
-- [ ] Full npm run ai:test and npm run ai:check pass cleanly
+- [x] Add keyboard navigation tests (Enter, Space, Escape, Arrow keys, Home/End as applicable) across interactive component test suites beyond the initial 7
+- [x] Full npm run ai:test and npm run ai:check pass cleanly
