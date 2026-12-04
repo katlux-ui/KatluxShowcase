@@ -104,7 +104,7 @@ function analyzeComponentPreset(rootDir, presetsDir, globalsDir, comp) {
 
 	if (parsed.descriptor.template) {
 		const tmpl = parsed.descriptor.template.content
-		const firstLine = tmpl.split('\n').map((l) => l.trim()).find((l) => l.length > 0) || ''
+		const firstLine = tmpl.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 0) || ''
 		const pugMatch = firstLine.match(/^([a-zA-Z0-9_-]+)?(?:\.([a-zA-Z0-9_-]+))?/)
 		if (pugMatch) {
 			if (pugMatch[1] && !pugMatch[1].startsWith('.')) rootTag = pugMatch[1]
@@ -197,8 +197,8 @@ function analyzeComponentPreset(rootDir, presetsDir, globalsDir, comp) {
 		const tpMatch = gContent.match(/const\s+templateProps\s*=\s*computed\(\s*\(\)\s*=>\s*\(\s*\{([\s\S]*?)\}\s*\)\s*\)/)
 		if (tpMatch) {
 			const propNames = new Set(props.map((p) => p.name))
-			for (const l of tpMatch[1].split('\n')) {
-				const pm = l.match(/^\s*([a-zA-Z0-9_$]+)\s*[:,\n]/)
+			for (const l of tpMatch[1].split(/\r?\n/)) {
+				const pm = l.match(/^\s*([a-zA-Z0-9_$]+)\s*[:,\r\n]/)
 				if (pm && !pm[1].startsWith('//') && pm[1] !== '...' && !propNames.has(pm[1])) {
 					console.warn(`  ⚠ [cross-check] ${comp}: templateProps passes "${pm[1]}" but preset contract does not declare it.`)
 				}

@@ -2409,7 +2409,7 @@
       },
       {
         "name": "text",
-        "type": "string",
+        "type": "string | number",
         "required": true
       },
       {
