@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import KBulkActions from '#toolkit/components/KBulkActions/KBulkActions.global.vue'
 import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
@@ -227,6 +227,139 @@ describe('KBulkActions Component (Toolkit Unit Tests)', () => {
 		expect(serverPayload).toEqual([])
 		expect(serverPayload.isAllSelected).toBe(true)
 		expect(serverPayload.unselectedRowKeys).toEqual(['s-2'])
+	})
+
+	describe('Keyboard Interaction', () => {
+		it('focuses enabled inline bulk action buttons and blocks focus when no rows are selected', async () => {
+			const actions: IKDatatableAction[] = [
+				{ label: 'Export', action: vi.fn() },
+				{ label: 'Delete', action: vi.fn(), type: 'danger' }
+			]
+
+			const enabledWrapper = mount(KBulkActions, {
+				attachTo: document.body,
+				props: {
+					bulkActions: actions,
+					selectedRows: [{ id: 1 }],
+					selectAll: false
+				}
+			})
+
+			const enabledBtn = enabledWrapper.find('.k-bulk-actions button.KButton')
+			;(enabledBtn.element as HTMLButtonElement).focus()
+			expect(document.activeElement).toBe(enabledBtn.element)
+			await enabledBtn.trigger('keydown', { key: 'Enter' })
+			await enabledBtn.trigger('keydown', { key: ' ' })
+			enabledWrapper.unmount()
+
+			const disabledWrapper = mount(KBulkActions, {
+				attachTo: document.body,
+				props: {
+					bulkActions: actions,
+					selectedRows: [],
+					selectAll: false
+				}
+			})
+			const disabledBtn = disabledWrapper.find('.k-bulk-actions button.KButton')
+			expect(disabledBtn.attributes('disabled')).toBeDefined()
+			;(disabledBtn.element as HTMLButtonElement).focus()
+			expect(document.activeElement).not.toBe(disabledBtn.element)
+			disabledWrapper.unmount()
+		})
+
+		it('supports ArrowDown/ArrowUp/Home/End/Enter keyboard selection in overflow combobox mode (>3 actions) and executes on Apply', async () => {
+			const exportFn = vi.fn()
+			const archiveFn = vi.fn()
+			const publishFn = vi.fn()
+			const deleteFn = vi.fn()
+			const actions: IKDatatableAction[] = [
+				{ label: 'Export', action: exportFn },
+				{ label: 'Archive', action: archiveFn },
+				{ label: 'Publish', action: publishFn },
+				{ label: 'Delete', action: deleteFn, type: 'danger' }
+			]
+
+			const wrapper = mount(KBulkActions, {
+				attachTo: document.body,
+				props: {
+					bulkActions: actions,
+					selectedRows: [{ id: 42, name: 'Row 42' }],
+					selectAll: false
+				}
+			})
+			await flushPromises()
+
+			const combobox = wrapper.find('[role="combobox"]')
+			const applyBtn = wrapper.find('.k-bulk-actions button.KButton')
+			expect(combobox.attributes('tabindex')).toBe('0')
+			expect(combobox.attributes('aria-disabled')).toBe('false')
+			expect(applyBtn.attributes('disabled')).toBeDefined()
+
+			;(combobox.element as HTMLElement).focus()
+			expect(document.activeElement).toBe(combobox.element)
+
+			// Navigate options with ArrowDown, End, ArrowUp, Home, then select Archive (index 1) via Enter
+			await combobox.trigger('keydown', { key: 'ArrowDown' })
+			expect(combobox.attributes('aria-expanded')).toBe('true')
+			expect(combobox.attributes('aria-activedescendant')).toMatch(/-opt-0$/)
+
+			await combobox.trigger('keydown', { key: 'End' })
+			expect(combobox.attributes('aria-activedescendant')).toMatch(/-opt-3$/)
+
+			await combobox.trigger('keydown', { key: 'Home' })
+			expect(combobox.attributes('aria-activedescendant')).toMatch(/-opt-0$/)
+
+			await combobox.trigger('keydown', { key: 'ArrowDown' })
+			expect(combobox.attributes('aria-activedescendant')).toMatch(/-opt-1$/)
+
+			await combobox.trigger('keydown', { key: 'Enter' })
+			expect(combobox.attributes('aria-expanded')).toBe('false')
+			expect(applyBtn.attributes('disabled')).toBeUndefined()
+
+			await applyBtn.trigger('click')
+			expect(archiveFn).toHaveBeenCalledTimes(1)
+			expect(archiveFn.mock.calls[0][0]).toEqual([{ id: 42, name: 'Row 42' }])
+			expect(exportFn).not.toHaveBeenCalled()
+
+			wrapper.unmount()
+		})
+
+		it('closes overflow action combobox on Escape without enabling Apply and ignores keys when no rows are selected', async () => {
+			const actions: IKDatatableAction[] = [
+				{ label: 'Export', action: vi.fn() },
+				{ label: 'Archive', action: vi.fn() },
+				{ label: 'Publish', action: vi.fn() },
+				{ label: 'Delete', action: vi.fn() }
+			]
+
+			const wrapper = mount(KBulkActions, {
+				props: {
+					bulkActions: actions,
+					selectedRows: [{ id: 1 }],
+					selectAll: false
+				}
+			})
+			await flushPromises()
+
+			const combobox = wrapper.find('[role="combobox"]')
+			const applyBtn = wrapper.find('.k-bulk-actions button.KButton')
+
+			await combobox.trigger('keydown', { key: 'ArrowDown' })
+			expect(combobox.attributes('aria-expanded')).toBe('true')
+
+			await combobox.trigger('keydown', { key: 'Escape' })
+			expect(combobox.attributes('aria-expanded')).toBe('false')
+			expect(applyBtn.attributes('disabled')).toBeDefined()
+
+			// Disabled state when selection becomes empty
+			await wrapper.setProps({ selectedRows: [], selectAll: false })
+			expect(combobox.attributes('aria-disabled')).toBe('true')
+			expect(combobox.attributes('tabindex')).toBe('-1')
+			await combobox.trigger('keydown', { key: 'ArrowDown' })
+			expect(combobox.attributes('aria-expanded')).toBe('false')
+
+			wrapper.unmount()
+		})
 	})
 })
 

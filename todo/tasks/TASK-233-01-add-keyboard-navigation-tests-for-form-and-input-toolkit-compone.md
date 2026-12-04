@@ -1,6 +1,6 @@
 # [TASK-233-01] Add keyboard navigation tests for form and input toolkit components
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/toolkit (packages/katlux-toolkit/**)
@@ -8,6 +8,8 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-03T18:10:26.029Z
+- **Updated**: 2026-12-03
+- **Closed At**: 2026-12-03T18:24:20.243Z
 
 ---
 
@@ -33,6 +35,6 @@ Form and input toolkit components (KButton, KTextbox, KTextarea, KMaskTextbox, K
 
 ## 3. Acceptance Criteria
 
-- [ ] Verify existing keyboard interaction behavior (Enter, Space, Arrow keys, Home/End, Escape as applicable) for KButton, KTextbox, KTextarea, KMaskTextbox, KCompositeInput, KSlider, KRangeSlider, and KBulkActions
-- [ ] Add keyboard navigation unit tests across the 8 form and input component test suites
-- [ ] Full npm run ai:test and npm run ai:check pass cleanly
+- [x] Verify existing keyboard interaction behavior (Enter, Space, Arrow keys, Home/End, Escape as applicable) for KButton, KTextbox, KTextarea, KMaskTextbox, KCompositeInput, KSlider, KRangeSlider, and KBulkActions
+- [x] Add keyboard navigation unit tests across the 8 form and input component test suites
+- [x] Full npm run ai:test and npm run ai:check pass cleanly

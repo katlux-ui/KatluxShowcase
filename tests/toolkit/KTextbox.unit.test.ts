@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import KTextbox from '#toolkit/components/KTextbox/KTextbox.global.vue'
 
@@ -110,5 +110,93 @@ describe('KTextbox Component (Toolkit Unit Tests)', () => {
 		expect(textbox.classes()).not.toContain('is-loading')
 		expect(wrapper.find('input').attributes('aria-busy')).toBeUndefined()
 		expect(textbox.find('.KLoader').exists()).toBe(false)
+	})
+
+	describe('Keyboard Interaction', () => {
+		it('focuses inner input via exposed focus() and associates label for attribute with input id', () => {
+			const wrapper = mount(KTextbox, {
+				attachTo: document.body,
+				props: {
+					label: 'Email',
+					modelValue: ''
+				}
+			})
+
+			const label = wrapper.find('label.k-input-label')
+			const input = wrapper.find('input')
+			expect(label.attributes('for')).toBe(input.attributes('id'))
+
+			;(wrapper.vm as { focus: () => void }).focus()
+			expect(document.activeElement).toBe(input.element)
+			wrapper.unmount()
+		})
+
+		it('prevents focus on disabled input', () => {
+			const wrapper = mount(KTextbox, {
+				attachTo: document.body,
+				props: {
+					modelValue: 'locked',
+					disabled: true
+				}
+			})
+
+			const input = wrapper.find('input')
+			expect(input.attributes('disabled')).toBeDefined()
+			;(wrapper.vm as { focus: () => void }).focus()
+			expect(document.activeElement).not.toBe(input.element)
+			wrapper.unmount()
+		})
+
+		it('forwards Enter, Escape, Arrow, and Home/End keydown events directly to the input element', async () => {
+			const onKeydown = vi.fn()
+			const wrapper = mount(KTextbox, {
+				props: {
+					modelValue: 'hello'
+				},
+				attrs: {
+					onKeydown
+				}
+			})
+
+			const input = wrapper.find('input')
+			for (const key of ['Enter', 'Escape', 'ArrowLeft', 'ArrowRight', 'Home', 'End']) {
+				await input.trigger('keydown', { key })
+			}
+
+			expect(onKeydown).toHaveBeenCalledTimes(6)
+			expect(onKeydown.mock.calls.map(c => c[0].key)).toEqual([
+				'Enter',
+				'Escape',
+				'ArrowLeft',
+				'ArrowRight',
+				'Home',
+				'End'
+			])
+			expect(onKeydown.mock.calls[0][0].target).toBe(input.element)
+		})
+
+		it('allows focus and navigation keys on readonly input without emitting value edits', async () => {
+			const onKeydown = vi.fn()
+			const wrapper = mount(KTextbox, {
+				attachTo: document.body,
+				props: {
+					modelValue: 'readonly-text',
+					readonly: true
+				},
+				attrs: {
+					onKeydown
+				}
+			})
+
+			const input = wrapper.find('input')
+			;(wrapper.vm as { focus: () => void }).focus()
+			expect(document.activeElement).toBe(input.element)
+
+			await input.trigger('keydown', { key: 'Home' })
+			await input.trigger('keydown', { key: 'End' })
+			expect(onKeydown).toHaveBeenCalledTimes(2)
+			expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+			wrapper.unmount()
+		})
 	})
 })
