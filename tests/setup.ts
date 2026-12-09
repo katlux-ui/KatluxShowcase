@@ -3,37 +3,6 @@ import { ref } from 'vue'
 import { config } from '@vue/test-utils'
 import { vi, beforeEach, afterEach, expect } from 'vitest'
 import * as Providers from '@katlux/providers'
-
-// Make Vue reactivity primitives and Katlux Providers available globally for Nuxt auto-imports
-Object.assign(globalThis, {
-  ...Providers,
-  ref: Vue.ref,
-  computed: Vue.computed,
-  reactive: Vue.reactive,
-  unref: Vue.unref,
-  watch: Vue.watch,
-  onMounted: Vue.onMounted,
-  nextTick: Vue.nextTick
-})
-
-// Shim vue-i18n globally
-vi.mock('vue-i18n', () => ({
-  useI18n: () => ({
-    t: (key: string) => key,
-    locale: ref('en')
-  })
-}))
-
-// Shim Nuxt auto-imported useI18n globally for tests
-;(globalThis as any).useI18n = () => ({
-  t: (key: string) => key,
-  locale: ref('en')
-})
-
-// Shim Nuxt macros & composables globally for tests
-;(globalThis as any).useId = () => Math.random().toString(36).substring(2, 9)
-
-// Auto-register Katlux logic composables globally
 import { useKAlertLogic } from '#toolkit/components/KAlert/KAlert.logic'
 import { useKModalLogic } from '#toolkit/components/KModal/KModal.logic'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
@@ -65,6 +34,35 @@ import KHourPicker from '#toolkit/components/KHourPicker/KHourPicker.global.vue'
 import CodeBlock from '~/components/CodeBlock.vue'
 import DemoCryptoNotice from '~/components/DemoCryptoNotice.vue'
 import KatluxLogo from '~/components/KatluxLogo.vue'
+
+// Make Vue reactivity primitives and Katlux Providers available globally for Nuxt auto-imports
+Object.assign(globalThis, {
+  ...Providers,
+  ref: Vue.ref,
+  computed: Vue.computed,
+  reactive: Vue.reactive,
+  unref: Vue.unref,
+  watch: Vue.watch,
+  onMounted: Vue.onMounted,
+  nextTick: Vue.nextTick
+})
+
+// Shim vue-i18n globally
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({
+    t: (key: string) => key,
+    locale: ref('en')
+  })
+}))
+
+// Shim Nuxt auto-imported useI18n globally for tests
+;(globalThis as any).useI18n = () => ({
+  t: (key: string) => key,
+  locale: ref('en')
+})
+
+// Shim Nuxt macros & composables globally for tests
+;(globalThis as any).useId = () => Math.random().toString(36).substring(2, 9)
 
 // Shim HTMLDialogElement if needed
 if (typeof HTMLDialogElement !== 'undefined') {

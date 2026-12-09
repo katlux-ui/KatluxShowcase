@@ -2,6 +2,15 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { IDataResult } from '@katlux/providers'
+import { globalStorage } from '../../server/utils/memoryStorage'
+import exampleGet from '../../server/api/exampleDataList.get'
+import examplePost from '../../server/api/exampleDataList.post'
+import examplePut from '../../server/api/exampleDataList.put'
+import exampleDelete from '../../server/api/exampleDataList.delete'
+import treeGet from '../../server/api/treeDataList.get'
+import treePost from '../../server/api/treeDataList.post'
+import treePut from '../../server/api/treeDataList.put'
+import treeDelete from '../../server/api/treeDataList.delete'
 
 interface MockEvent {
 	method: string
@@ -69,16 +78,6 @@ vi.mock('@katlux/providers', async (importOriginal) => {
 		},
 	}
 })
-
-import { globalStorage } from '../../server/utils/memoryStorage'
-import exampleGet from '../../server/api/exampleDataList.get'
-import examplePost from '../../server/api/exampleDataList.post'
-import examplePut from '../../server/api/exampleDataList.put'
-import exampleDelete from '../../server/api/exampleDataList.delete'
-import treeGet from '../../server/api/treeDataList.get'
-import treePost from '../../server/api/treeDataList.post'
-import treePut from '../../server/api/treeDataList.put'
-import treeDelete from '../../server/api/treeDataList.delete'
 
 describe('Showcase CRUD API endpoints and GET-only caching', () => {
 	beforeEach(() => {

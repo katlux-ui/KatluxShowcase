@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { resolveExternalTypeDeclaration } from '../src/introspection/scanner/externalTypes.js'
 
 const { existsSyncSpy, readFileSyncSpy } = vi.hoisted(() => ({
 	existsSyncSpy: vi.fn(),
@@ -22,8 +23,6 @@ vi.mock('node:fs', async (importOriginal) => {
 		}
 	}
 })
-
-import { resolveExternalTypeDeclaration } from '../src/introspection/scanner/externalTypes.js'
 
 describe('resolveExternalTypeDeclaration security & confinement', () => {
 	let tempRoot: string

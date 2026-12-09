@@ -1,5 +1,5 @@
 import { ECacheStrategy } from '../types'
-import { ACacheProvider } from './ACacheProvider'
+import type { ACacheProvider } from './ACacheProvider'
 
 export type CacheDriverLoader = () => Promise<{ getInstance: () => ACacheProvider }>
 

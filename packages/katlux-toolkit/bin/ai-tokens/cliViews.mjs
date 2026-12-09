@@ -1,6 +1,7 @@
 import { basename } from 'node:path'
 import {
 	ANSI,
+	estimateTokens,
 	formatBytes,
 	formatDateTime,
 	formatTokens,
@@ -9,7 +10,6 @@ import {
 } from './formatAndDates.mjs'
 import { getIdeAdapter, SUPPORTED_IDES } from './adapters/index.mjs'
 import { generateWeekReport, listDetectedProjects } from './reportGenerator.mjs'
-import { estimateTokens } from './formatAndDates.mjs'
 import { resolveStepContent } from './transcriptParser.mjs'
 
 const { RESET, BOLD, DIM, CYAN, GREEN, YELLOW, RED, MAGENTA, BLUE } = ANSI

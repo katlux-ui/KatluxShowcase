@@ -331,8 +331,7 @@ KTabs
 
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
-import { CTreeClientDataProvider } from '@katlux/providers'
+import { CFlatClientDataProvider, CTreeClientDataProvider } from '@katlux/providers'
 import { useDemoCrypto } from '~/composables/useDemoCrypto'
 
 const { getClientKey } = useDemoCrypto()

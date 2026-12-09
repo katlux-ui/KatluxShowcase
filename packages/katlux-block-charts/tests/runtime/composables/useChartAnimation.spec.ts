@@ -43,7 +43,7 @@ describe('useChartAnimation', () => {
 		const callbacks: FrameRequestCallback[] = []
 		const rafSpy = vi.spyOn(globalThis, 'requestAnimationFrame')
 			.mockImplementation((cb) => { callbacks.push(cb); return callbacks.length })
-		vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => {})
+		vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => { })
 
 		const { animate } = useChartAnimation(600)
 		animate()
@@ -56,7 +56,7 @@ describe('useChartAnimation', () => {
 		const callbacks: FrameRequestCallback[] = []
 		vi.spyOn(globalThis, 'requestAnimationFrame')
 			.mockImplementation((cb) => { callbacks.push(cb); return callbacks.length })
-		vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => {})
+		vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => { })
 
 		const { animate, progress } = useChartAnimation(600)
 		animate()
@@ -74,7 +74,7 @@ describe('useChartAnimation', () => {
 		const callbacks: FrameRequestCallback[] = []
 		vi.spyOn(globalThis, 'requestAnimationFrame')
 			.mockImplementation((cb) => { callbacks.push(cb); return callbacks.length })
-		vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => {})
+		vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => { })
 
 		const { animate, progress } = useChartAnimation(600)
 		animate()
@@ -87,7 +87,7 @@ describe('useChartAnimation', () => {
 
 	it('stop() cancels the animation frame', () => {
 		const rafIds: number[] = []
-		const cancelSpy = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => {})
+		const cancelSpy = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => { })
 		vi.spyOn(globalThis, 'requestAnimationFrame')
 			.mockImplementation((cb) => {
 				const id = rafIds.length + 1
@@ -123,7 +123,7 @@ describe('useChartAnimation', () => {
 	})
 
 	it('cancels active animation frame automatically when effect scope is disposed', () => {
-		const cancelSpy = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => {})
+		const cancelSpy = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => { })
 		vi.spyOn(globalThis, 'requestAnimationFrame').mockReturnValue(42)
 
 		const scope = effectScope()

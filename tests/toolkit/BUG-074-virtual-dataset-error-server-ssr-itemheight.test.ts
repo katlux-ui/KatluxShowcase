@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount, config } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { nextTick, createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { createSSRApp, h } from 'vue'
 import {
 	CFlatClientDataProvider,
 	CFlatServerDataProvider,

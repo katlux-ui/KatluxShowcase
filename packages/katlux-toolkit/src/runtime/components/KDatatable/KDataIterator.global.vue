@@ -3,8 +3,7 @@ import { useKDataIteratorLogic, KDataIteratorDefaultProps, type KDataIteratorPro
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, useSlots } from 'vue'
 import KDataIteratorDefault from '../../presets/default/components/KDataIterator/KDataIterator.vue'
-import { ADataProvider } from '@katlux/providers'
-import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
+import type { ADataProvider, IKDatatableAction, IDataFilter } from '@katlux/providers'
 
 interface Props {
 	dataProvider: ADataProvider

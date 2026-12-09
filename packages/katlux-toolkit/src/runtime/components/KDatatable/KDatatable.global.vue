@@ -3,8 +3,7 @@ import { useKDatatableLogic, KDatatableDefaultProps, type KDatatableProps, type 
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, useSlots } from 'vue'
 import DatatableDefault from '../../presets/default/components/KDatatable/KDatatable.vue'
-import { ADataProvider } from '@katlux/providers'
-import type { IKDatatableAction, IDataSort, IDataFilter } from '@katlux/providers'
+import type { ADataProvider, IKDatatableAction, IDataSort, IDataFilter } from '@katlux/providers'
 
 interface Props {
 	dataProvider: ADataProvider

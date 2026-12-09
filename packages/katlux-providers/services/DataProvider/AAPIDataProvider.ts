@@ -1,5 +1,4 @@
-import { ECacheStrategy } from '../types'
-import type { IDataProviderOptions, IProviderEncryptionOptions } from '../types'
+import type { ECacheStrategy, IDataProviderOptions, IProviderEncryptionOptions } from '../types'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
 import {
 	getCipherProvider,

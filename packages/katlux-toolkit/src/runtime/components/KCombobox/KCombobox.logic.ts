@@ -1,6 +1,6 @@
-import type { ADataProvider } from '@katlux/providers'
 import {
 	EDataFilterOperator,
+	type ADataProvider,
 	type IDataFilter,
 	type TDataRow,
 } from '@katlux/providers'

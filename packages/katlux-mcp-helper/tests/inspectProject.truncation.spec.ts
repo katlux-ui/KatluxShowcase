@@ -12,13 +12,13 @@ import {
 	type IInspectProjectArgs
 } from '@katlux/mcp-core'
 import { katluxEnricher } from '../src/index.js'
-
-const handleInspectProject = (args: IInspectProjectArgs) =>
-	handleCoreInspectProject(args, { enrichers: [katluxEnricher] })
 import {
 	createInspectOrdersFixture,
 	cleanupInspectFixture
 } from './inspectProject.fixtures.js'
+
+const handleInspectProject = (args: IInspectProjectArgs) =>
+	handleCoreInspectProject(args, { enrichers: [katluxEnricher] })
 
 describe('Smart Section-Balanced Truncation, Line-Safety & Pagination (offset)', () => {
 	let fixtureDir: string

@@ -12,8 +12,6 @@ import {
 	type Dirent,
 	type Stats
 } from 'node:fs'
-
-export type { Dirent, Stats } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import {
 	assertNotNtfsAdsPath,
@@ -24,6 +22,8 @@ import {
 	toCanonical
 } from './pathConfinement.js'
 import type { IWorkspaceFSOptions } from '../types/tools.js'
+
+export type { Dirent, Stats } from 'node:fs'
 
 /**
  * Confined filesystem gateway for MCP tools and scanners.

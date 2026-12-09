@@ -92,8 +92,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { ADataProvider } from '@katlux/providers'
-import type { IKDatatableAction } from '@katlux/providers'
+import type { ADataProvider, IKDatatableAction } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 

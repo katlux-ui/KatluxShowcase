@@ -1,7 +1,8 @@
 import { ref, computed, watch, unref, type PropType } from 'vue'
-import { ADataProvider } from '@katlux/providers'
-import type { IKDatatableAction, ITreeNode, ITreeDataProvider, TTreeRow, IDataFilter } from '@katlux/providers'
+import type { ADataProvider, IKDatatableAction, ITreeNode, ITreeDataProvider, TTreeRow, IDataFilter } from '@katlux/providers'
 import type { ITreeViewColumn, KTreeViewProps, KTreeViewEmits } from '@katlux/toolkit/types'
+import { useDataProvider } from '../../composables/useDataProvider'
+import { getTreeBranchRows, getTreeAncestorIds } from '../../composables/useVirtualDataset'
 
 export type { ITreeViewColumn, KTreeViewProps, KTreeViewEmits } from '@katlux/toolkit/types'
 
@@ -83,11 +84,6 @@ export const KTreeViewDefaultProps = {
 		default: 5
 	}
 }
-
-
-
-import { useDataProvider } from '../../composables/useDataProvider'
-import { getTreeBranchRows, getTreeAncestorIds } from '../../composables/useVirtualDataset'
 
 export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) {
 	const { pageData } = useDataProvider(() => props.dataProvider)

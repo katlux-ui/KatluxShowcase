@@ -23,6 +23,7 @@
 <script lang="ts" setup>
 import { ref } from 'vue'
 import type { KProductItemData, KProductRowAction } from '../../types/product'
+import { useKProductListItemLogic } from './KProductListItem.logic'
 
 const props = defineProps<{
 	item: KProductItemData
@@ -35,7 +36,6 @@ const handleImageError = () => {
 	imageFailed.value = true
 }
 
-import { useKProductListItemLogic } from './KProductListItem.logic'
 const { hasActions, formattedPrice } = useKProductListItemLogic(props)
 </script>
 

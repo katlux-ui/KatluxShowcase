@@ -1,6 +1,5 @@
 import { defineEventHandler, readBody, createError } from 'h3'
-import { CacheProviderFactory } from '@katlux/providers'
-import { ECacheStrategy } from '@katlux/providers'
+import { CacheProviderFactory, type ECacheStrategy } from '@katlux/providers'
 
 export default defineEventHandler(async (event) => {
 	// Guard: never expose cache manipulation in production environments

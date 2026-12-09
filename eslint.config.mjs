@@ -39,8 +39,8 @@ export default withNuxt(
 			'@typescript-eslint/no-dynamic-delete': 'warn',
 			'@typescript-eslint/no-empty-object-type': 'warn',
 			'@typescript-eslint/no-unsafe-function-type': 'warn',
-			'import/first': 'warn',
-			'import/no-duplicates': 'warn',
+			'import/first': 'error',
+			'import/no-duplicates': 'error',
 			'no-empty': 'warn',
 			'no-useless-escape': 'warn',
 			'prefer-const': 'warn',
@@ -51,7 +51,7 @@ export default withNuxt(
 		// Scope TS-only consistent-type-imports so running eslint without --quiet does not fail on .js/.mjs files.
 		files: ['**/*.{ts,tsx,mts,cts,vue}'],
 		rules: {
-			'@typescript-eslint/consistent-type-imports': 'warn'
+			'@typescript-eslint/consistent-type-imports': 'error'
 		}
 	},
 	{

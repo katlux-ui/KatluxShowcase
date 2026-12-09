@@ -22,11 +22,12 @@
 
 <script lang="ts" setup>
 import { computed, watch, ref } from 'vue'
-const activatorRef = ref<HTMLElement | null>(null)
 import type {
 	IMarkedDay,
 	IDefinedDay,
 } from '@katlux/toolkit/types'
+
+const activatorRef = ref<HTMLElement | null>(null)
 
 const props = defineProps<{
 	label?: string

@@ -1,7 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { RequestProviderRegistry } from '@katlux/providers'
-import { RequestQueue } from '@katlux/providers'
-import { EQueueStorage } from '@katlux/providers'
+import { RequestProviderRegistry, RequestQueue, EQueueStorage } from '@katlux/providers'
 
 // ============================================================================
 // RequestProviderRegistry Tests

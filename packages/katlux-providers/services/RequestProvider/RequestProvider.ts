@@ -1,4 +1,4 @@
-import { ECacheStrategy, type IRequestOptions, type IQueuedRequest, type InFlightSubscriber, type InFlightBridge } from '../types'
+import type { ECacheStrategy, IRequestOptions, IQueuedRequest, InFlightSubscriber, InFlightBridge } from '../types'
 import { CacheProviderFactory } from '../CacheProvider/CacheProviderFactory'
 import { ACacheProvider } from '../CacheProvider/ACacheProvider'
 import { RequestQueue } from './RequestQueue'

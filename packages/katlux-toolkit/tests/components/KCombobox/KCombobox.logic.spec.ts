@@ -1,8 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ref } from 'vue'
+import { ref, reactive, nextTick } from 'vue'
 import { useKComboboxLogic } from '#toolkit/components/KCombobox/KCombobox.logic'
 import { CFlatClientDataProvider } from '@katlux/providers'
-import { reactive, nextTick } from 'vue'
 
 describe('useKComboboxLogic', () => {
   describe('useKComboboxLogic Unit & Accessibility Tests', () => {

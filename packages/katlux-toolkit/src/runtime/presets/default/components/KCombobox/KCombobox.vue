@@ -57,6 +57,9 @@
 <script lang="ts" setup>
 import { computed, ref, useSlots, watch, useId, getCurrentInstance } from 'vue'
 import { focusTarget, type DomTargetLike } from '#toolkit/utils/dom'
+import KComboboxList from './KComboboxList.vue'
+import type { ComboboxItem } from '#toolkit/components/KCombobox/KCombobox.logic'
+
 const instance = getCurrentInstance()
 const t = (key: string) => (instance?.appContext.config.globalProperties as any)?.$t ? (instance!.appContext.config.globalProperties as any).$t(key) : key
 const activatorRef = ref<DomTargetLike>(null)
@@ -64,8 +67,6 @@ const triggerRef = ref<{ focus?: () => void } | null>(null)
 const slots = useSlots()
 const comboboxId = useId()
 const listboxId = `${comboboxId}-listbox`
-import KComboboxList from './KComboboxList.vue'
-import type { ComboboxItem } from '#toolkit/components/KCombobox/KCombobox.logic'
 
 const props = withDefaults(defineProps<{
 	label?: string

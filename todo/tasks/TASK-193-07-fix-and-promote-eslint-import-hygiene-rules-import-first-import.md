@@ -1,6 +1,6 @@
 # [TASK-193-07] Fix and promote ESLint import-hygiene rules (import/first, import/no-duplicates, consistent-type-imports)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: eslint
@@ -8,6 +8,8 @@
 - **Related Tasks**: TASK-193-02
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-09T20:52:03.676Z
+- **Updated**: 2026-12-09
+- **Closed At**: 2026-12-09T21:30:51.583Z
 
 ---
 
@@ -25,7 +27,7 @@ eslint.config.mjs and affected TS/Vue/MJS files (~30 files across apps/showcase,
 
 ## 3. Acceptance Criteria
 
-- [ ] Fix all 58 import/first warnings across 14 files and promote import/first to error in eslint.config.mjs
-- [ ] Fix all 24 import/no-duplicates warnings across 11 files and promote import/no-duplicates to error in eslint.config.mjs
-- [ ] Fix all 15 @typescript-eslint/consistent-type-imports warnings across 15 TS/Vue files and promote the rule (scoped to TS/Vue files) to error in eslint.config.mjs
-- [ ] Verify npm run ai:check and npm run ai:test pass cleanly
+- [x] Fix all 58 import/first warnings across 14 files and promote import/first to error in eslint.config.mjs
+- [x] Fix all 24 import/no-duplicates warnings across 11 files and promote import/no-duplicates to error in eslint.config.mjs
+- [x] Fix all 15 @typescript-eslint/consistent-type-imports warnings across 15 TS/Vue files and promote the rule (scoped to TS/Vue files) to error in eslint.config.mjs
+- [x] Verify npm run ai:check and npm run ai:test pass cleanly

@@ -10,6 +10,10 @@ import {
 	type IInspectProjectArgs
 } from '@katlux/mcp-core'
 import { createKatluxHelperPlugin, dispatchHelperTool, katluxEnricher } from '../src/index.js'
+import {
+	createInspectOrdersFixture,
+	cleanupInspectFixture
+} from './inspectProject.fixtures.js'
 
 const handleInspectProject = (args: IInspectProjectArgs) =>
 	handleCoreInspectProject(args, { enrichers: [katluxEnricher] })
@@ -21,10 +25,6 @@ const handleBatch: typeof handleCoreBatch = args =>
 		if (tool === 'katlux_inspect_project') return await handleInspectProject(subArgs as unknown as IInspectProjectArgs)
 		return { isError: true, content: [{ type: 'text', text: `Unknown tool: ${tool}` }] }
 	})
-import {
-	createInspectOrdersFixture,
-	cleanupInspectFixture
-} from './inspectProject.fixtures.js'
 
 describe('katlux_inspect_project', () => {
 	let fixtureDir: string

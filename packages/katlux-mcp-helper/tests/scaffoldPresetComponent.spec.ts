@@ -6,12 +6,11 @@ import { join } from 'path'
 import { tmpdir } from 'os'
 import { parse as parseSfc, compileScript, compileTemplate } from '@vue/compiler-sfc'
 import { handleBatch as handleCoreBatch, setTestServerRoot } from '@katlux/mcp-core'
-import { handleScaffoldPresetComponent } from '../src/tools/scaffoldPresetComponent.js'
+import { handleScaffoldPresetComponent, scaffoldPresetComponent } from '../src/tools/scaffoldPresetComponent.js'
 import { dispatchHelperTool } from '../src/index.js'
 
 const handleBatch: typeof handleCoreBatch = args =>
 	handleCoreBatch(args, (tool, subArgs) => dispatchHelperTool(tool, subArgs) || { isError: true, content: [{ type: 'text', text: `Unknown tool: ${tool}` }] })
-import { scaffoldPresetComponent } from '../src/tools/scaffoldPresetComponent.js'
 
 describe('katlux_scaffold_preset_component Tool & CLI Engine', () => {
 	let tempDir: string

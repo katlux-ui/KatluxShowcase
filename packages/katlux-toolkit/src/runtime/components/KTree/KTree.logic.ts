@@ -1,5 +1,5 @@
 import { computed, ref, watch, type PropType } from 'vue'
-import { ADataProvider, EDataFilterOperator, type ITreeDataProvider, type TTreeRow } from '@katlux/providers'
+import { EDataFilterOperator, type ADataProvider, type ITreeDataProvider, type TTreeRow } from '@katlux/providers'
 import type { KTreeProps, KTreeEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 

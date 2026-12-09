@@ -620,7 +620,7 @@ export interface KCalendarMonthEmits {
 	(e: 'dayHover', value: Date | null): void
 }
 
-export interface KCalendarWeekProps {}
+export interface KCalendarWeekProps { }
 
 export interface KCheckboxProps {
 	disabled?: boolean

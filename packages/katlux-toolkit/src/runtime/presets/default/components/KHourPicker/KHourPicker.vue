@@ -31,9 +31,10 @@
 
 <script lang="ts" setup>
 import { ref, computed } from 'vue'
-const activatorRef = ref<HTMLElement | null>(null)
 import KHourSelect from '#toolkit/components/KHourSelect/KHourSelect.global.vue'
 import KMaskTextbox from '#toolkit/components/KMaskTextbox/KMaskTextbox.global.vue'
+
+const activatorRef = ref<HTMLElement | null>(null)
 
 const props = defineProps<{
 	label?: string

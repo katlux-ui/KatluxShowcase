@@ -1,6 +1,7 @@
 import type { ADataProvider } from '@katlux/providers'
 import type { PropType } from 'vue'
 import type { KTreePickerProps } from '@katlux/toolkit/types'
+import { useKComboboxLogic, type KComboboxProps } from '../KCombobox/KCombobox.logic'
 
 export type { KTreePickerProps } from '@katlux/toolkit/types'
 
@@ -107,8 +108,6 @@ export const KTreePickerDefaultProps = {
 		default: 5
 	}
 }
-
-import { useKComboboxLogic, type KComboboxProps } from '../KCombobox/KCombobox.logic'
 
 export function useKTreePickerLogic(props: KTreePickerProps, emit: any) {
 	// Use a Proxy to forward all property accesses to the original reactive props object.

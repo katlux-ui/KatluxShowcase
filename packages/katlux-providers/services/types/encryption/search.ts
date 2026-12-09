@@ -1,3 +1,6 @@
+import type { IDataFilter } from '../../types/filter'
+import type { INormalizeOptions } from '../../utils/normalization'
+
 /**
  * Lifecycle status for blind-index HMAC keys in a multi-KID keyring.
  */
@@ -147,9 +150,6 @@ export interface IBlindIndexKeyring {
 	/** Dictionary of key descriptors and their lifecycle statuses */
 	keys: Record<string, { key: CryptoKey; status: TBlindIndexKeyStatus; algorithm?: string }>
 }
-
-import type { IDataFilter } from '../../types/filter'
-import type { INormalizeOptions } from '../../utils/normalization'
 
 /**
  * Historical or alternate version configuration for multi-version blind-index query expansion.

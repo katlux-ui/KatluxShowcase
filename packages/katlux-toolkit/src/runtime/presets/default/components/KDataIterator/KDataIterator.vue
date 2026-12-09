@@ -74,8 +74,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ADataProvider } from '@katlux/providers'
-import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
+import type { ADataProvider, IKDatatableAction, IDataFilter } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 import { normalizeIteratorColumns, type KDataIteratorLayout } from '#toolkit/components/KDatatable/KDataIterator.logic'

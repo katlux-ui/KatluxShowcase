@@ -39,8 +39,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
-import type { IKDatatableAction } from '@katlux/providers'
+import type { CFlatClientDataProvider, IKDatatableAction } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const { t } = useKatluxI18n()
