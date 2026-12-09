@@ -6,12 +6,10 @@ import KTreePickerDefault from '../../presets/default/components/KTreePicker/KTr
 
 const props = defineProps(KTreePickerDefaultProps)
 const emit = defineEmits<{
-	(e: 'update:modelValue', value: any): void
+	(e: 'update:modelValue' | 'update:expandedNodes' | 'update:scrollState', value: any): void
 	(e: 'update:isOptionsOpen', value: boolean): void
 	(e: 'update:searchtext', value: string): void
-	(e: 'update:expandedNodes', value: any): void
 	(e: 'node-toggle', nodeId: string | number): void
-	(e: 'update:scrollState', value: any): void
 }>()
 
 // Use the logic composable

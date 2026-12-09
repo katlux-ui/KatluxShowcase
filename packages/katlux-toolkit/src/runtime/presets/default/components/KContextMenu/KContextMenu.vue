@@ -38,8 +38,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
 	(e: 'update:isOpen', value: boolean): void
-	(e: 'registerRef', el: any): void
-	(e: 'registerSourceRef', el: any): void
+	(e: 'registerRef' | 'registerSourceRef', el: any): void
 }>()
 
 const closeMenuHandler = () => {

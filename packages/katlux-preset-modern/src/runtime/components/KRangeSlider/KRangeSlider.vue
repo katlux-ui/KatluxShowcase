@@ -39,8 +39,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-	(e: 'update:minValue', value: number): void
-	(e: 'update:maxValue', value: number): void
+	(e: 'update:minValue' | 'update:maxValue', value: number): void
 }>()
 
 const minInputValue = computed({

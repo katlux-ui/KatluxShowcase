@@ -32,8 +32,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-	(e: 'update:modelValue', value: any): void
-	(e: 'update:model', value: any): void
+	(e: 'update:modelValue' | 'update:model', value: any): void
 }>()
 
 const internalModel = computed({

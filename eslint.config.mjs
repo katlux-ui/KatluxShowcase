@@ -42,7 +42,7 @@ export default withNuxt(
 			// Remaining warning-level debt tracked in dedicated single-concern follow-up tasks
 			'@typescript-eslint/no-explicit-any': 'warn',
 			'@typescript-eslint/no-unused-vars': 'warn',
-			'@typescript-eslint/unified-signatures': 'warn',
+			'@typescript-eslint/unified-signatures': 'error',
 			'import/first': 'error',
 			'import/no-duplicates': 'error'
 		}

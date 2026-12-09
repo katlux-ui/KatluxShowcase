@@ -9,10 +9,9 @@ import type { IDataFilter } from '@katlux/providers'
 const props = defineProps(KTreeViewDefaultProps)
 
 const emit = defineEmits<{
-	(e: 'update:selectedRows', value: any[]): void
+	(e: 'update:selectedRows' | 'update:unselectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
-	(e: 'update:unselectedRows', value: any[]): void
 	(e: 'update:filter', value: IDataFilter | null): void
 	(e: 'update:expandedNodes', value: any): void
 	(e: 'node-toggle', nodeId: string | number): void

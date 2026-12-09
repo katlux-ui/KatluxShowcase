@@ -138,12 +138,10 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-	(e: 'update:selectedRows', value: any[]): void
+	(e: 'update:selectedRows' | 'update:unselectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
-	(e: 'update:unselectedRows', value: any[]): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
-	(e: 'update:currentPage', value: number): void
-	(e: 'update:pageSize', value: number): void
+	(e: 'update:currentPage' | 'update:pageSize', value: number): void
 }>()
 
 // Bi-directional binding helpers

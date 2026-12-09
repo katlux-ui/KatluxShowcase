@@ -119,15 +119,12 @@ const props = defineProps<{
 
 const emit = defineEmits<{
 	(e: 'update:task', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void
-	(e: 'update:selectedRows', value: any[]): void
+	(e: 'update:selectedRows' | 'update:unselectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
-	(e: 'update:unselectedRows', value: any[]): void
 	(e: 'update:filter', value: IDataFilter | null): void
-	(e: 'task-click', payload: { task: IGanttTask; row: any }): void
-	(e: 'task-dblclick', payload: { task: IGanttTask; row: any }): void
-	(e: 'task-contextmenu', payload: any): void
-	(e: 'task-rightclick', payload: any): void
+	(e: 'task-click' | 'task-dblclick', payload: { task: IGanttTask; row: any }): void
+	(e: 'task-contextmenu' | 'task-rightclick', payload: any): void
 }>()
 
 // ── Drag state (owned here so all rows can share it) ─────────────

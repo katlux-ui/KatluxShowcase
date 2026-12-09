@@ -20,8 +20,7 @@ export interface KProductListProps {
 }
 
 export type KProductListEmits = {
-	(e: 'update:currentPage', page: number): void
-	(e: 'update:pageSize', size: number): void
+	(e: 'update:currentPage' | 'update:pageSize', value: number): void
 }
 
 export const KProductListDefaultProps = {

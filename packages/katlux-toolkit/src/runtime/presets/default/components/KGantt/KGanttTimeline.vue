@@ -68,8 +68,7 @@ const emit = defineEmits<{
 	(e: 'cell-mouseenter', rowId: any): void
 	(e: 'task-click', payload: { task: IGanttTask; row: any; event?: MouseEvent }): void
 	(e: 'task-dblclick', payload: { task: IGanttTask; row: any }): void
-	(e: 'task-contextmenu', payload: { event: MouseEvent; task: IGanttTask; row: any; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; clientX: number; clientY: number }): void
-	(e: 'task-rightclick', payload: { event: MouseEvent; task: IGanttTask; row: any; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; clientX: number; clientY: number }): void
+	(e: 'task-contextmenu' | 'task-rightclick', payload: { event: MouseEvent; task: IGanttTask; row: any; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; clientX: number; clientY: number }): void
 }>()
 
 const wrapperRef = ref<{ clientWidth?: number; getBoundingClientRect?: () => { width: number } } | null>(null)

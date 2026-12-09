@@ -92,11 +92,10 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-	(e: 'update:modelValue', value: any): void
+	(e: 'update:modelValue' | 'update:expandedNodes', value: any): void
 	(e: 'update:searchtext', value: string): void
 	(e: 'update:isOptionsOpen', value: boolean): void
 	(e: 'node-toggle', nodeId: string | number): void
-	(e: 'update:expandedNodes', value: any): void
 }>()
 
 const searchtextModel = computed({

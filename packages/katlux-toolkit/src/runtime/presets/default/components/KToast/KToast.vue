@@ -33,8 +33,7 @@ defineProps<{
 defineEmits<{
 	(e: 'update:modelValue', value: boolean): void
 	(e: 'close'): void
-	(e: 'mouseenter', event: MouseEvent): void
-	(e: 'mouseleave', event: MouseEvent): void
+	(e: 'mouseenter' | 'mouseleave', event: MouseEvent): void
 }>()
 </script>
 

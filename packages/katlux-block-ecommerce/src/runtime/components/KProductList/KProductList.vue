@@ -78,8 +78,7 @@ import { useKProductListLogic } from './KProductList.logic'
 const { t } = useKatluxI18n()
 
 const emit = defineEmits<{
-	(e: 'update:currentPage', page: number): void
-	(e: 'update:pageSize', size: number): void
+	(e: 'update:currentPage' | 'update:pageSize', value: number): void
 }>()
 
 const props = withDefaults(defineProps<{

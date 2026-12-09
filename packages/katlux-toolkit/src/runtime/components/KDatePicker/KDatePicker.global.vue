@@ -11,10 +11,8 @@ const props = defineProps(KDatePickerDefaultProps)
 
 const emit = defineEmits<{
 	(e: 'update:maskedModel', value: string): void
-	(e: 'update:calendarShow', value: boolean): void
-	(e: 'update:day', value: TDatePickerEmitValue): void
-	(e: 'update:modelValue', value: TDatePickerEmitValue): void
-	(e: 'update:isOpen', value: boolean): void
+	(e: 'update:calendarShow' | 'update:isOpen', value: boolean): void
+	(e: 'update:day' | 'update:modelValue', value: TDatePickerEmitValue): void
 	(e: 'blur', event: FocusEvent): void
 }>()
 

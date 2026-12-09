@@ -111,8 +111,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
 	(e: 'update:modelValue', value: any[]): void
-	(e: 'update:selectionValue', value: any): void
-	(e: 'update:inputValue', value: any): void
+	(e: 'update:selectionValue' | 'update:inputValue', value: any): void
 }>()
 
 const selectionValue = computed({

@@ -58,16 +58,13 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const emit = defineEmits<{
-	(e: 'update:currentPage', value: number): void
-	(e: 'update:pageSize', value: number): void
+	(e: 'update:currentPage' | 'update:pageSize' | 'update:columns', value: number): void
 	(e: 'update:search', value: string): void
-	(e: 'update:selectedRows', value: any[]): void
+	(e: 'update:selectedRows' | 'update:unselectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
-	(e: 'update:unselectedRows', value: any[]): void
 	(e: 'update:filter', value: IDataFilter | null): void
 	(e: 'update:layout', value: KDataIteratorLayout): void
-	(e: 'update:columns', value: number): void
 }>()
 
 const { selectedRows, selectAll, activeLayout, activeColumns, currentPage, pageSize, setCurrentPage, setPageSize, setLayout, setColumns } = useKDataIteratorLogic(props as KDataIteratorProps, emit)

@@ -1,6 +1,6 @@
 # [TASK-193-10] Fix and promote @typescript-eslint/unified-signatures lint rule
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: eslint
@@ -8,6 +8,8 @@
 - **Related Tasks**: TASK-193-02
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-09T20:52:04.232Z
+- **Updated**: 2026-12-09
+- **Closed At**: 2026-12-09T23:25:03.701Z
 
 ---
 
@@ -25,6 +27,6 @@ eslint.config.mjs and 25 affected TS/Vue files across packages/* and apps/showca
 
 ## 3. Acceptance Criteria
 
-- [ ] Review and unify all 76 @typescript-eslint/unified-signatures warnings across 25 files without breaking public TypeScript API compatibility
-- [ ] Promote @typescript-eslint/unified-signatures to error in eslint.config.mjs
-- [ ] Verify npm run ai:check and npm run ai:test pass cleanly
+- [x] Review and unify all 76 @typescript-eslint/unified-signatures warnings across 25 files without breaking public TypeScript API compatibility
+- [x] Promote @typescript-eslint/unified-signatures to error in eslint.config.mjs
+- [x] Verify npm run ai:check and npm run ai:test pass cleanly

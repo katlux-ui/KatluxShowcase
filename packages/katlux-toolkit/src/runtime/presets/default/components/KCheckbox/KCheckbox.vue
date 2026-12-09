@@ -38,8 +38,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-	(e: 'update:model', value: any): void
-	(e: 'update:modelValue', value: any): void
+	(e: 'update:model' | 'update:modelValue', value: any): void
 	(e: 'update:indeterminate', value: boolean): void
 	(e: 'blur', event: FocusEvent): void
 }>()

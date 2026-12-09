@@ -25,11 +25,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const emit = defineEmits<{
-	(e: 'update:modelValue', value: number): void
-	(e: 'update:currentPage', value: number): void
-	(e: 'update:pageSize', value: number): void
-	(e: 'change', value: number): void
-	(e: 'page-click', value: number): void
+	(e: 'update:modelValue' | 'update:currentPage' | 'update:pageSize' | 'change' | 'page-click', value: number): void
 }>()
 
 const {

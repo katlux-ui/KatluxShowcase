@@ -475,8 +475,7 @@ export interface KAccordionProps {
 }
 
 export interface KAccordionEmits {
-	(e: 'update:modelValue', value: any): void
-	(e: 'change', value: any): void
+	(e: 'update:modelValue' | 'change', value: any): void
 }
 
 export interface KAccordionItemProps {
@@ -595,8 +594,7 @@ export interface KCalendarProps {
 }
 
 export interface KCalendarEmits {
-	(e: 'update:selectedDay', value: Date | string | [Date, Date] | (Date | string | null)[]): void
-	(e: 'update:modelValue', value: Date | string | [Date, Date] | (Date | string | null)[]): void
+	(e: 'update:selectedDay' | 'update:modelValue', value: Date | string | [Date, Date] | (Date | string | null)[]): void
 	(e: 'dayClicked', date: Date, marked: IMarkedDay[]): void
 }
 
@@ -723,8 +721,7 @@ export interface KCompositeInputProps {
 }
 
 export interface KCompositeInputEmits {
-	(e: 'update:selectionValue', value: any): void
-	(e: 'update:inputValue', value: any): void
+	(e: 'update:selectionValue' | 'update:inputValue', value: any): void
 	(e: 'update:modelValue', value: ICompositeItem[]): void
 }
 
@@ -768,16 +765,13 @@ export interface KDataIteratorProps {
 }
 
 export type KDataIteratorEmits = {
-	(e: 'update:currentPage', page: number): void
-	(e: 'update:pageSize', size: number): void
+	(e: 'update:currentPage' | 'update:pageSize' | 'update:columns', value: number): void
 	(e: 'update:search', query: string): void
-	(e: 'update:selectedRows', rows: any[]): void
+	(e: 'update:selectedRows' | 'update:unselectedRows', rows: any[]): void
 	(e: 'update:selectAll', selectAll: boolean): void
 	(e: 'update:selectAllScope', scope: 'page' | 'dataset'): void
-	(e: 'update:unselectedRows', rows: any[]): void
 	(e: 'update:filter', value: IDataFilter | null): void
 	(e: 'update:layout', layout: KDataIteratorLayout): void
-	(e: 'update:columns', columns: number): void
 }
 
 export interface KDatatableProps {
@@ -801,13 +795,11 @@ export interface KDatatableProps {
 }
 
 export type KDatatableEmits = {
-	(e: 'update:currentPage', page: number): void
-	(e: 'update:pageSize', size: number): void
+	(e: 'update:currentPage' | 'update:pageSize', value: number): void
 	(e: 'update:sortList', sortList: IDataSort[]): void
 	(e: 'update:filter', filter: IDataFilter | null): void
-	(e: 'update:selectedRows', rows: any[]): void
+	(e: 'update:selectedRows' | 'update:unselectedRows', rows: any[]): void
 	(e: 'update:selectAll', selectAll: boolean): void
-	(e: 'update:unselectedRows', rows: any[]): void
 	(e: 'update:selectAllScope', scope: 'page' | 'dataset'): void
 }
 
@@ -1027,11 +1019,7 @@ export interface KPaginationProps {
 }
 
 export type KPaginationEmits = {
-	(e: 'update:modelValue', page: number): void
-	(e: 'update:currentPage', page: number): void
-	(e: 'update:pageSize', size: number): void
-	(e: 'change', page: number): void
-	(e: 'page-click', page: number): void
+	(e: 'update:modelValue' | 'update:currentPage' | 'update:pageSize' | 'change' | 'page-click', value: number): void
 }
 
 export interface KPanelProps {
@@ -1084,9 +1072,7 @@ export interface KTabsProps {
 }
 
 export interface KTabsEmits {
-	(e: 'update:modelValue', value: number | string): void
-	(e: 'update:activeTab', value: number | string): void
-	(e: 'change', value: number | string): void
+	(e: 'update:modelValue' | 'update:activeTab' | 'change', value: number | string): void
 }
 
 export type KTabsEmitFn = KTabsEmits
@@ -1147,11 +1133,8 @@ export interface KTreeProps {
 
 export type KTreeEmits = {
 	(e: 'update:searchtext', val: string): void
-	(e: 'update:modelValue', val: any): void
-	(e: 'update:selectedNode', val: any): void
+	(e: 'update:modelValue' | 'update:selectedNode' | 'select' | 'node-click', val: any): void
 	(e: 'update:expandedNodes', val: Set<string | number> | (string | number)[]): void
-	(e: 'select', node: any): void
-	(e: 'node-click', node: any): void
 	(e: 'node-toggle', nodeId: string | number): void
 }
 
@@ -1215,10 +1198,9 @@ export interface KTreeViewProps {
 }
 
 export type KTreeViewEmits = {
-	(e: 'update:selectedRows', value: any[]): void
+	(e: 'update:selectedRows' | 'update:unselectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
-	(e: 'update:unselectedRows', value: any[]): void
 	(e: 'update:filter', value: IDataFilter | null): void
 	(e: 'update:expandedNodes', value: any): void
 	(e: 'node-toggle', nodeId: string | number): void
