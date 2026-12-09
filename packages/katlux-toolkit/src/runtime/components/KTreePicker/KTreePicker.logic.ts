@@ -1,5 +1,5 @@
 import type { ADataProvider } from '@katlux/providers'
-import { type PropType } from 'vue'
+import type { PropType } from 'vue'
 import type { KTreePickerProps } from '@katlux/toolkit/types'
 
 export type { KTreePickerProps } from '@katlux/toolkit/types'

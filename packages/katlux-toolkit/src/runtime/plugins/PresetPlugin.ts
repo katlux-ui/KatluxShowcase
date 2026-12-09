@@ -73,7 +73,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 	nuxtApp.provide('presetResolver', resolver)
 
 	// In development mode, set up HMR for preset changes
-	if (process.dev && import.meta.hot) {
+	if (import.meta.dev && import.meta.hot) {
 		import.meta.hot.accept(() => {
 			console.log('[Katlux] Preset files changed, clearing cache')
 			resolver.clearCache()

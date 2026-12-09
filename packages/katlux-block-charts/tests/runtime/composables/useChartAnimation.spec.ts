@@ -1,3 +1,4 @@
+import { effectScope } from 'vue'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useChartAnimation, easeOut } from '#block-charts/composables/useChartAnimation'
 
@@ -125,7 +126,6 @@ describe('useChartAnimation', () => {
 		const cancelSpy = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => {})
 		vi.spyOn(globalThis, 'requestAnimationFrame').mockReturnValue(42)
 
-		const { effectScope } = require('vue')
 		const scope = effectScope()
 		scope.run(() => {
 			const { animate } = useChartAnimation(600)

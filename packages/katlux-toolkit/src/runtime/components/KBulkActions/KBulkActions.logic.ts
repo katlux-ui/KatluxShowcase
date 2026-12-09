@@ -94,7 +94,7 @@ export function getApplicableRows(
 		try {
 			const probeResult = action.visible(arrayProbe, selectAll)
 			if (!accessedNonArrayProp) {
-				return Boolean(probeResult) ? rows : []
+				return probeResult ? rows : []
 			}
 		} catch (err) {
 			if (!accessedNonArrayProp) {

@@ -217,7 +217,7 @@ export function useKTabsLogic(
 		provide('tabIsControlled', isControlled)
 	}
 
-	function onTabKeyDown(e: KeyboardEvent, index: number): number | void {
+	function onTabKeyDown(e: KeyboardEvent, index: number): number | undefined {
 		const allItems = items.value
 		const total = allItems.length
 		if (total <= 1) return

@@ -32,7 +32,7 @@ const props = defineProps<{
 	items: any[]
 	toggleItem: (index: number) => void
 	isOpen: (index: number) => boolean
-	onTabKeyDown?: (e: KeyboardEvent, index: number) => number | void
+	onTabKeyDown?: (e: KeyboardEvent, index: number) => number | undefined
 }>()
 
 const scrollArea = ref<HTMLElement | null>(null)

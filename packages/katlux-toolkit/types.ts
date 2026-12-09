@@ -359,6 +359,8 @@ export interface StandardSchemaV1<Input = unknown, Output = Input> {
 	}
 }
 
+// Standard Schema v1 spec requires interface + namespace declaration merging.
+// eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace StandardSchemaV1 {
 	export type Result<Output> = SuccessResult<Output> | FailureResult
 	export interface SuccessResult<Output> {
@@ -584,17 +586,17 @@ export interface KCalendarProps {
 	viewCount?: number
 	definedDays?: IDefinedDay[]
 	markedDays?: IMarkedDay[]
-	day?: Date | String
-	selectedDay?: Date | String | (Date | String | null)[]
-	modelValue?: Date | String | (Date | String | null)[]
+	day?: Date | string
+	selectedDay?: Date | string | (Date | string | null)[]
+	modelValue?: Date | string | (Date | string | null)[]
 	range?: boolean
 	min?: Date | string | null
 	max?: Date | string | null
 }
 
 export interface KCalendarEmits {
-	(e: 'update:selectedDay', value: Date | String | [Date, Date] | (Date | String | null)[]): void
-	(e: 'update:modelValue', value: Date | String | [Date, Date] | (Date | String | null)[]): void
+	(e: 'update:selectedDay', value: Date | string | [Date, Date] | (Date | string | null)[]): void
+	(e: 'update:modelValue', value: Date | string | [Date, Date] | (Date | string | null)[]): void
 	(e: 'dayClicked', date: Date, marked: IMarkedDay[]): void
 }
 
@@ -643,7 +645,7 @@ export interface KComboboxProps {
 	searchbox?: boolean
 	searchPlaceholder?: string
 	searchtext?: string
-	visibleFields?: Array<String> | null
+	visibleFields?: Array<string> | null
 	labelField: string
 	valueField?: string
 	modelValue?: any

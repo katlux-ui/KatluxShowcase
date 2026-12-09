@@ -295,7 +295,7 @@ export interface IVerifyAndPinOptions {
 	/** Current epoch timestamp in ms (defaults to Date.now(), useful for testing) */
 	now?: number
 	/** Audit hook invoked whenever a pin is created or modified */
-	onPinChange?: (event: IKeyPinChangeEvent) => void | Promise<void> | any
+	onPinChange?: (event: IKeyPinChangeEvent) => unknown
 }
 
 /**

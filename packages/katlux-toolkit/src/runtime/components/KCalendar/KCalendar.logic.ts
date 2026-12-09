@@ -24,15 +24,15 @@ export const KCalendarDefaultProps = {
 		default: () => [],
 	},
 	day: {
-		type: [Date, String] as PropType<Date | String>,
+		type: [Date, String] as PropType<Date | string>,
 		required: false,
 	},
 	selectedDay: {
-		type: [Date, String, Array] as PropType<Date | String | (Date | String | null)[]>,
+		type: [Date, String, Array] as PropType<Date | string | (Date | string | null)[]>,
 		default: null,
 	},
 	modelValue: {
-		type: [Date, String, Array] as PropType<Date | String | (Date | String | null)[]>,
+		type: [Date, String, Array] as PropType<Date | string | (Date | string | null)[]>,
 		default: undefined,
 	},
 	range: {
@@ -60,7 +60,7 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 
 	const activeDate = ref<Date>(new Date())
 
-	function initViewFromDate(dateInput: Date | String | (Date | String)[] | undefined | null) {
+	function initViewFromDate(dateInput: Date | string | (Date | string)[] | undefined | null) {
 		if (!dateInput) return false
 		const target = Array.isArray(dateInput) ? dateInput[0] : dateInput
 		if (!target) return false

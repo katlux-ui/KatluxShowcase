@@ -52,7 +52,7 @@ export const KComboboxDefaultProps = {
 		default: '',
 	},
 	visibleFields: {
-		type: Array as PropType<Array<String>>,
+		type: Array as PropType<Array<string>>,
 		default: null,
 	},
 	labelField: {

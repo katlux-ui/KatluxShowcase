@@ -33,7 +33,7 @@
 					// Toggle
 					.tree-toggle(
 						v-if="(row.__treeNode?.hasChildren || row.hasChildren)" 
-						@click.stop="toggleNode(getNodeKey(row))"
+						@click.stop="handleToggleNode(getNodeKey(row))"
 						:class="{ expanded: (row.__treeNode?.isExpanded ?? row.isExpanded) }"
 						role="button"
 						:aria-label="t('Toggle node')"
@@ -74,7 +74,7 @@
 			:isSelected="isSelected"
 			@focus="onNodeFocus"
 			@click="onNodeClick"
-			@toggle="toggleNode"
+			@toggle="handleToggleNode"
 			@keydown="handleKeyDown"
 		)
 			template(v-for="(_, slot) in $slots" #[slot]="scope")
@@ -134,7 +134,7 @@ const emit = defineEmits<{
 	(e: 'select', row: TTreeRow): void
 }>()
 
-function toggleNode(id: string | number) {
+function handleToggleNode(id: string | number) {
 	props.toggleNode(id)
 }
 
@@ -370,7 +370,7 @@ const handleKeyDown = (e: KeyboardEvent, row: TTreeRow) => {
 		const isExpanded = Boolean(currentRow.__treeNode?.isExpanded ?? currentRow.isExpanded)
 		if (hasChildren) {
 			if (!isExpanded) {
-				toggleNode(getNodeKey(currentRow))
+				handleToggleNode(getNodeKey(currentRow))
 			} else if (currentIdx < visibleList.length - 1) {
 				setFocusToNode(visibleList[currentIdx + 1], currentIdx + 1)
 			}
@@ -380,7 +380,7 @@ const handleKeyDown = (e: KeyboardEvent, row: TTreeRow) => {
 		const hasChildren = Boolean(currentRow.__treeNode?.hasChildren ?? currentRow.hasChildren)
 		const isExpanded = Boolean(currentRow.__treeNode?.isExpanded ?? currentRow.isExpanded)
 		if (hasChildren && isExpanded) {
-			toggleNode(getNodeKey(currentRow))
+			handleToggleNode(getNodeKey(currentRow))
 		} else {
 			const parentId = currentRow.__treeNode?.parentId ?? currentRow.parentId
 			if (parentId !== null && parentId !== undefined) {
@@ -410,7 +410,7 @@ const handleKeyDown = (e: KeyboardEvent, row: TTreeRow) => {
 		e.preventDefault()
 		const hasChildren = Boolean(currentRow.__treeNode?.hasChildren ?? currentRow.hasChildren)
 		if (hasChildren) {
-			toggleNode(getNodeKey(currentRow))
+			handleToggleNode(getNodeKey(currentRow))
 		} else {
 			onNodeClick(currentRow)
 		}

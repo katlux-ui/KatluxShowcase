@@ -20,7 +20,6 @@
 
 <script lang="ts" setup>
 defineProps<{
-	model: any
 	label?: string
 	value?: string
 	disabled?: boolean
