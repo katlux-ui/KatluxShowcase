@@ -106,7 +106,7 @@ export async function prepareEncryptedQueuedBody(
 			try {
 				const res = (encOptions.aad as any)(undefined, '')
 				if (typeof res === 'string') resolvedAad = res
-			} catch {}
+			} catch { /* fall back to baseAad when dynamic aad resolver throws without a request */ }
 		}
 		if (resolvedAad === undefined && encOptions.baseAad) {
 			resolvedAad = encOptions.baseAad

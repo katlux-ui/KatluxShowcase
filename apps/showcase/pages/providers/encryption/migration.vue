@@ -231,7 +231,7 @@ async function handleRunMigration() {
 					try {
 						const parsed = typeof found.salaryEnvelope === 'string' ? JSON.parse(found.salaryEnvelope) : found.salaryEnvelope
 						found.decryptedSalary = String(await targetProvider.decrypt(parsed, { aad: `salary:${found.id}` }))
-					} catch {}
+					} catch { /* ignore decrypt preview failures for incompatible rows */ }
 					return true
 				}
 				return false

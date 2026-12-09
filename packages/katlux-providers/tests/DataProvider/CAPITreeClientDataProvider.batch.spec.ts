@@ -238,8 +238,7 @@ describe('CAPITreeClientDataProvider Batch Ingestion Suite (TASK-054)', () => {
 			{ id: 8, name: 'Child B2', parentId: 3 }
 		]
 
-		let streamProvider!: CAPITreeClientDataProvider<{ id: number; name: string; parentId: number | null }>
-		streamProvider = new CAPITreeClientDataProvider({
+		const streamProvider: CAPITreeClientDataProvider<{ id: number; name: string; parentId: number | null }> = new CAPITreeClientDataProvider({
 			apiUrl: API_URL,
 			batchSize: 4,
 			pageSize: 20,

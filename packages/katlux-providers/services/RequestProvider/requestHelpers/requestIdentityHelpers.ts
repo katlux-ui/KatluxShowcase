@@ -26,7 +26,7 @@ export function hashIdentity(str: string): string {
 					return crypto.createHash('sha256').update(str).digest('hex').slice(0, 16)
 				}
 			}
-		} catch {}
+		} catch { /* fall back to FNV/Murmur hash when node:crypto is unavailable */ }
 	}
 
 	let h1 = 0xdeadbeef ^ 5381
@@ -129,7 +129,7 @@ export function resolveSsrRequestHeaders(fields: string[]): Record<string, strin
 				return res as Record<string, string>
 			}
 		}
-	} catch {}
+	} catch { /* ignore when ambient useRequestHeaders is unavailable */ }
 	return null
 }
 
@@ -144,7 +144,7 @@ export function resolveAmbientContext(
 		try {
 			const resolved = contextResolver(options)
 			if (resolved) return resolved
-		} catch {}
+		} catch { /* ignore custom contextResolver failure and try fallbacks */ }
 	}
 	try {
 		const getReqEvent = (globalThis as any).useRequestEvent
@@ -152,7 +152,7 @@ export function resolveAmbientContext(
 			const evt = getReqEvent()
 			if (evt) return { event: evt }
 		}
-	} catch {}
+	} catch { /* ignore when ambient useRequestEvent is unavailable */ }
 	try {
 		const getNuxtApp = (globalThis as any).useNuxtApp
 		if (typeof getNuxtApp === 'function') {
@@ -161,26 +161,26 @@ export function resolveAmbientContext(
 				return { event: app.ssrContext.event }
 			}
 		}
-	} catch {}
+	} catch { /* ignore when ambient useNuxtApp is unavailable */ }
 	try {
 		const nitroEvent = (globalThis as any).__katlux_event || (globalThis as any).__h3_event
 		if (nitroEvent) {
 			return { event: nitroEvent }
 		}
-	} catch {}
+	} catch { /* ignore when global Nitro/H3 event is unavailable */ }
 	try {
 		const getAlsEvent = (globalThis as any).__katlux_get_event
 		if (typeof getAlsEvent === 'function') {
 			const alsEvent = getAlsEvent()
 			if (alsEvent) return { event: alsEvent }
 		}
-	} catch {}
+	} catch { /* ignore when ALS event getter is unavailable */ }
 	try {
 		const reqHeaders = resolveSsrRequestHeaders(['cookie'])
 		if (reqHeaders?.cookie || (reqHeaders as any)?.Cookie) {
 			return { headers: reqHeaders, isServer: true }
 		}
-	} catch {}
+	} catch { /* ignore when SSR request headers are unavailable */ }
 	return null
 }
 

@@ -31,6 +31,7 @@ export function getBrainDirs() {
 	return BRAIN_DIRS
 }
 
+// eslint-disable-next-line no-control-regex -- Match ANSI SGR escape sequences for display width calculation
 const ANSI_ESCAPE_RE = /\x1b\[[0-9;]*m/g
 
 function getCodePointWidth(code) {

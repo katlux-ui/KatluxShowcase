@@ -210,8 +210,7 @@ describe('CAPIFlatClientDataProvider Batch Ingestion Suite (TASK-054)', () => {
 
 	it('produces a new allData array reference on each streaming chunk append and deduplicates duplicate row IDs', async () => {
 		const arrayRefsDuringStream: any[] = []
-		let provider!: CAPIFlatClientDataProvider<{ id: number; value: number }>
-		provider = new CAPIFlatClientDataProvider<{ id: number; value: number }>({
+		const provider: CAPIFlatClientDataProvider<{ id: number; value: number }> = new CAPIFlatClientDataProvider<{ id: number; value: number }>({
 			apiUrl: API_URL,
 			batchSize: 5,
 			pageSize: -1,

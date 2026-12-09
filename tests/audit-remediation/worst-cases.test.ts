@@ -357,7 +357,7 @@ describe('Audit Remediation — Worst Case & Adversarial Scenarios', () => {
 
 			try {
 				await apiProvider.loadMore()
-			} catch {}
+			} catch { /* expected rejection under simulated network timeout */ }
 
 			// Existing 10 rows must NOT be wiped out
 			expect(apiProvider.allData).toHaveLength(10)

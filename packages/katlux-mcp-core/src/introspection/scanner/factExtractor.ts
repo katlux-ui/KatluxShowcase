@@ -17,7 +17,7 @@ import { extractAnnotations, NON_ISSUE_STANDARD_KEYS } from './packageGates.js'
 import type { IFileImport, IFileFacts, ILocaleKeyFact, II18nCallFact, IProvideInjectFact, TFileKind } from '../types.js'
 import type { IWorkspaceEnricher } from '../../plugin/types.js'
 
-const ISSUE_KEY_PATTERN = /(?<![-A-Za-z0-9\[])((?=[A-Z0-9]{2,10}-)[A-Z][A-Z0-9]*[A-Z][A-Z0-9]*-\d+(?:-\d+)?)\b(?![-A-Za-z0-9])/g
+const ISSUE_KEY_PATTERN = /(?<![-A-Za-z0-9[])((?=[A-Z0-9]{2,10}-)[A-Z][A-Z0-9]*[A-Z][A-Z0-9]*-\d+(?:-\d+)?)\b(?![-A-Za-z0-9])/g
 
 function extractCommentsText(content: string): string {
 	const commentPattern = /\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(?:^|[^\S\r\n:])\/\/-?[^\r\n]*|^\s*--[^\r\n]*/gm

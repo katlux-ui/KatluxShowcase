@@ -21,7 +21,7 @@ export default defineEventHandler((event) => {
 				sameSite: 'lax',
 				httpOnly: true
 			})
-		} catch {}
+		} catch { /* ignore cookie write failure in non-HTTP test contexts */ }
 	}
 	return {
 		key: DEMO_SERVER_PASSPHRASE,

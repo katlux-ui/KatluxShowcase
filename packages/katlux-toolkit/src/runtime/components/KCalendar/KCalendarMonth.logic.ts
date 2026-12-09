@@ -203,7 +203,7 @@ export function useKCalendarMonthLogic(props: KCalendarMonthProps, emit: KCalend
 		if (!props.range || !props.selectedDay || !day) return false
 		if (Array.isArray(props.selectedDay)) {
 			const [d1, d2] = props.selectedDay
-			let start = d1 ? parseDateValue(d1) : null
+			const start = d1 ? parseDateValue(d1) : null
 			let end = d2 ? parseDateValue(d2) : null
 			if (start && !end && props.hoverDate) {
 				end = parseDateValue(props.hoverDate)

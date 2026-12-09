@@ -113,7 +113,7 @@ export function extractProviderItems<T = any>(
 	}
 
 	// 4. Fallback to pageData
-	let raw = isRef(instance.pageData) ? instance.pageData.value : instance.pageData
+	const raw = isRef(instance.pageData) ? instance.pageData.value : instance.pageData
 	if (!raw) return []
 
 	if (Array.isArray(raw)) {

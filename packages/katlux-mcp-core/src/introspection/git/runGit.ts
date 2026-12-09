@@ -36,7 +36,8 @@ export function validateGitRef(ref: string): boolean {
 	if (ref.startsWith('-') || ref.startsWith('.') || ref.startsWith('/')) return false
 	if (ref.endsWith('.') || ref.endsWith('/') || ref.endsWith('.lock')) return false
 	if (ref.includes('..') || ref.includes('//') || ref.includes('@{') || ref.includes('\\')) return false
-	if (/[\s\x00-\x1f\x7f;|&$`<>()\[\]{}*?!'":]/.test(ref)) return false
+	// eslint-disable-next-line no-control-regex -- Reject ASCII control characters in git ref validation
+	if (/[\s\x00-\x1f\x7f;|&$`<>()[\]{}*?!'":]/.test(ref)) return false
 	return /^[A-Za-z0-9][A-Za-z0-9_./~^-]*$/.test(ref)
 }
 
@@ -82,6 +83,7 @@ export function isDangerousTargetInput(target: string): boolean {
 	const trimmed = target.trim()
 	if (trimmed.startsWith('-')) return true
 	if (trimmed.includes('../') || trimmed.includes('..\\') || trimmed === '..') return true
+	// eslint-disable-next-line no-control-regex -- Reject ASCII control characters in git target validation
 	if (/[;|&$`\x00-\x1f\x7f<>()\\]/.test(trimmed)) return true
 	return false
 }

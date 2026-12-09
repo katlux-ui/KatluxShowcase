@@ -160,7 +160,7 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 
 	function showingYear(monthIndex: number) {
 		let year = actualYear.value
-		let month = actualMonth.value + (monthIndex - 1)
+		const month = actualMonth.value + (monthIndex - 1)
 
 		if (month > 12) {
 			year += Math.floor((month - 1) / 12)

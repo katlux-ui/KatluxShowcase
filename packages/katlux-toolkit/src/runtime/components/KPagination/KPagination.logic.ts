@@ -167,7 +167,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 		const half = Math.floor(maxVisiblePages / 2)
 
 		let start = Math.max(1, current - half)
-		let end = Math.min(total, start + maxVisiblePages - 1)
+		const end = Math.min(total, start + maxVisiblePages - 1)
 
 		if (end - start + 1 < maxVisiblePages) {
 			start = Math.max(1, end - maxVisiblePages + 1)

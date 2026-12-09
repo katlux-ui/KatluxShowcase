@@ -26,6 +26,10 @@ export default withNuxt(
 			'nuxt/prefer-import-meta': 'error',
 			'no-useless-catch': 'error',
 			'no-extra-boolean-cast': 'error',
+			'no-empty': 'error',
+			'no-useless-escape': 'error',
+			'prefer-const': 'error',
+			'no-control-regex': 'error',
 
 			// Intentional exceptions matching toolkit conventions
 			'vue/multi-word-component-names': 'off',
@@ -40,11 +44,7 @@ export default withNuxt(
 			'@typescript-eslint/no-empty-object-type': 'warn',
 			'@typescript-eslint/no-unsafe-function-type': 'warn',
 			'import/first': 'error',
-			'import/no-duplicates': 'error',
-			'no-empty': 'warn',
-			'no-useless-escape': 'warn',
-			'prefer-const': 'warn',
-			'no-control-regex': 'warn'
+			'import/no-duplicates': 'error'
 		}
 	},
 	{

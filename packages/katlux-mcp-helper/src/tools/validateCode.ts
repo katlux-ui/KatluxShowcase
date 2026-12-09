@@ -215,7 +215,7 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 	}
 
 	let code = args.code ?? ''
-	let normalizedFilePath = args.filePath ? args.filePath.replace(/\\/g, '/') : 'snippet'
+	const normalizedFilePath = args.filePath ? args.filePath.replace(/\\/g, '/') : 'snippet'
 	let rootDir: string | null = null
 
 	if (hasFile) {

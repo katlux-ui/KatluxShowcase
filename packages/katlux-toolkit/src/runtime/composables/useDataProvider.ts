@@ -140,7 +140,7 @@ export function useDataProvider<T = TDataRow>(
 
 	const attachListener = () => {
 		if (unsubscribe) {
-			try { unsubscribe() } catch {}
+			try { unsubscribe() } catch { /* ignore unsubscribe errors on provider swap */ }
 			unsubscribe = null
 		}
 		if (activeProvider && typeof activeProvider.subscribe === 'function') {
@@ -156,12 +156,12 @@ export function useDataProvider<T = TDataRow>(
 	if (getCurrentScope()) {
 		onScopeDispose(() => {
 			if (unsubscribe) {
-				try { unsubscribe() } catch {}
+				try { unsubscribe() } catch { /* ignore unsubscribe errors on scope dispose */ }
 				unsubscribe = null
 			}
 			try {
 				activeProvider?.cancelPending?.()
-			} catch {}
+			} catch { /* ignore cancellation errors on scope dispose */ }
 		})
 	}
 

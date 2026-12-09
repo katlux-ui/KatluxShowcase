@@ -104,7 +104,7 @@ export function extractTranscriptStartTime(filePath) {
 		return null
 	} finally {
 		if (fd !== undefined) {
-			try { closeSync(fd) } catch {}
+			try { closeSync(fd) } catch { /* ignore fd close errors */ }
 		}
 	}
 }
@@ -273,9 +273,9 @@ function defaultAntigravityLineChars(line) {
 function detectProjectFromChunk(chunk) {
 	const m1 = chunk.match(/\[URI\] -> \[CorpusName\]:\s*\n([^\s\n\r]+)\s*->/)
 	if (m1) return basename(m1[1])
-	const m2 = chunk.match(/\/Desktop\/projects\/([a-zA-Z0-9_\-]+)/)
+	const m2 = chunk.match(/\/Desktop\/projects\/([a-zA-Z0-9_-]+)/)
 	if (m2) return m2[1]
-	const m3 = chunk.match(/\/projects\/([a-zA-Z0-9_\-]+)/)
+	const m3 = chunk.match(/\/projects\/([a-zA-Z0-9_-]+)/)
 	if (m3) return m3[1]
 	return 'Unknown'
 }
@@ -395,7 +395,7 @@ export function getConversationPreviewFast(dirPath, searchQuery = '') {
 		return { project: 'Unknown', title: '(read error)', fullTitle: '', rawSize: 0, estimatedTokens: 0, matchesSearch: false, stepsCount: 0 }
 	} finally {
 		if (fd !== undefined) {
-			try { closeSync(fd) } catch {}
+			try { closeSync(fd) } catch { /* ignore fd close errors */ }
 		}
 	}
 }
@@ -435,7 +435,7 @@ export function getConversations(brainDirs = getBrainDirs()) {
 					} else {
 						lastActive = fullMtime || normMtime || dirStat.mtime
 					}
-				} catch {}
+				} catch { /* fall back to directory mtime */ }
 			}
 
 			let createdAt = extractTranscriptStartTime(hasFull ? transcriptFullPath : null) ||
@@ -477,7 +477,7 @@ export function parseTranscript(conversationDir) {
 		try {
 			const obj = JSON.parse(lines[i])
 			steps.push(obj)
-		} catch {}
+		} catch { /* skip malformed JSONL line */ }
 	}
 	return steps
 }
@@ -533,7 +533,7 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 			const m1 = content.match(/\[URI\] -> \[CorpusName\]:\s*\n([^\s\n\r]+)\s*->/)
 			if (m1) detectedProject = basename(m1[1])
 			else {
-				const m2 = content.match(/\/Desktop\/projects\/([a-zA-Z0-9_\-]+)/)
+				const m2 = content.match(/\/Desktop\/projects\/([a-zA-Z0-9_-]+)/)
 				if (m2) detectedProject = m2[1]
 			}
 		}
@@ -553,7 +553,7 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 				pendingToolCalls.push(tc)
 				let args = tc.args
 				if (!args && typeof tc.arguments === 'string' && tc.arguments.trim().startsWith('{')) {
-					try { args = JSON.parse(tc.arguments) } catch {}
+					try { args = JSON.parse(tc.arguments) } catch { /* keep unparsed string arguments */ }
 				}
 				args = args || {}
 

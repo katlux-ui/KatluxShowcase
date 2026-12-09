@@ -37,7 +37,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 				// Accumulating (loadMore) responses are merged centrally by loadPageData()
 				// so the same chunk is never appended twice (rows without ids would duplicate).
 				if (this._isAccumulating) return
-				let rows = data.rows || data;
+				const rows = data.rows || data;
 				this._allData = rows
 				this.pageData = rows
 				if (data.rowCount !== undefined) {

@@ -228,6 +228,7 @@ function isWhitespace(ch: string): boolean {
 }
 
 function stripControlAndWhitespace(str: string): string {
+	// eslint-disable-next-line no-control-regex -- Strip C0/C1 control characters and whitespace before URI scheme check
 	return str.replace(/[\u0000-\u0020\u007F-\u009F]/g, '')
 }
 
@@ -531,6 +532,7 @@ export function sanitizeHtml(input: string | null | undefined): string {
 	if (!input || typeof input !== 'string') return ''
 
 	// Strip null bytes to prevent split-keyword evasion
+	// eslint-disable-next-line no-control-regex -- Strip NUL bytes for HTML sanitizer security
 	const cleanInput = input.replace(/\u0000/g, '')
 	const out: string[] = []
 	const tagStack: string[] = []

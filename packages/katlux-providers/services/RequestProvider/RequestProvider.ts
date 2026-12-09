@@ -182,9 +182,9 @@ export class RequestProvider {
 	private disposeCipherInstance(provider?: IEncryptionProvider): void {
 		if (!provider) return
 		if (typeof provider.dispose === 'function') {
-			try { provider.dispose() } catch {}
+			try { provider.dispose() } catch { /* ignore best-effort cipher disposal error */ }
 		} else if (typeof provider.clearKeys === 'function') {
-			try { provider.clearKeys() } catch {}
+			try { provider.clearKeys() } catch { /* ignore best-effort key cleanup error */ }
 		}
 	}
 

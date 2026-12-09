@@ -20,7 +20,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 			if (evt) return { event: evt }
 			const reqHeaders = typeof _useRequestHeaders === 'function' ? _useRequestHeaders(['cookie']) : null
 			if (reqHeaders?.cookie) return { headers: reqHeaders, isServer: true }
-		} catch {}
+		} catch { /* ignore when outside active Nuxt request event */ }
 		return null
 	})
 

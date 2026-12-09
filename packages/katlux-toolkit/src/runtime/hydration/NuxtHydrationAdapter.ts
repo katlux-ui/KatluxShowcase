@@ -36,13 +36,13 @@ export class NuxtHydrationAdapter implements ISSRHydrationAdapter {
 				const res = app.runWithContext(() => useNuxtData(key))
 				const val = this.extractVal<T>(res)
 				if (val !== null) return val
-			} catch {}
+			} catch { /* fall back when Nuxt context is unavailable */ }
 		} else {
 			try {
 				const res = useNuxtData(key)
 				const val = this.extractVal<T>(res)
 				if (val !== null) return val
-			} catch {}
+			} catch { /* fall back when useNuxtData is unavailable */ }
 		}
 
 		return this.fallback.getSSRData<T>(key, context)
@@ -58,13 +58,13 @@ export class NuxtHydrationAdapter implements ISSRHydrationAdapter {
 				const res: any = await app.runWithContext(() => useAsyncData(key, fetcher, { dedupe: 'defer' }))
 				const val = this.extractVal<T>(res)
 				if (val !== null) return val
-			} catch {}
+			} catch { /* fall back when Nuxt context is unavailable */ }
 		} else {
 			try {
 				const res: any = await useAsyncData(key, fetcher, { dedupe: 'defer' })
 				const val = this.extractVal<T>(res)
 				if (val !== null) return val
-			} catch {}
+			} catch { /* fall back when useAsyncData is unavailable */ }
 		}
 
 		return this.fallback.fetchWithSSR<T>(key, fetcher, context)
@@ -75,11 +75,11 @@ export class NuxtHydrationAdapter implements ISSRHydrationAdapter {
 		if (app?.runWithContext) {
 			try {
 				app.runWithContext(() => clearNuxtData(key))
-			} catch {}
+			} catch { /* fall back when Nuxt context is unavailable */ }
 		} else {
 			try {
 				clearNuxtData(key)
-			} catch {}
+			} catch { /* fall back when clearNuxtData is unavailable */ }
 		}
 
 		this.fallback.clearSSRData?.(key, context)

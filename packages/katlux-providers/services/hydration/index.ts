@@ -61,7 +61,7 @@ export function getPlatformApp(): any {
 	if (typeof (globalThis as any).useNuxtApp === 'function') {
 		try {
 			return (globalThis as any).useNuxtApp()
-		} catch {}
+		} catch { /* ignore when Nuxt app context is unavailable */ }
 	}
 	return null
 }

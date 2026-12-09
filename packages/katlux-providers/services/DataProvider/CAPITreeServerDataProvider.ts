@@ -43,7 +43,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 					return
 				}
 				if (this._isAccumulating) return
-				let rows = data.rows || data
+				const rows = data.rows || data
 				this.pageData = rows
 				if (data.rowCount !== undefined) {
 					this.rowCount = data.rowCount

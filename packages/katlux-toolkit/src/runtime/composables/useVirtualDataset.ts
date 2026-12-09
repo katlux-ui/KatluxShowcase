@@ -80,7 +80,7 @@ export function useVirtualDataset<T = any>(
 	let customUnsub: (() => void) | null = null
 	const attachCustomProviderListener = (dp: any) => {
 		if (customUnsub) {
-			try { customUnsub() } catch {}
+			try { customUnsub() } catch { /* ignore unsubscribe errors on provider swap */ }
 			customUnsub = null
 		}
 		if (dp && typeof dp.on === 'function') {
@@ -93,7 +93,7 @@ export function useVirtualDataset<T = any>(
 					if (typeof off === 'function') off()
 					else if (typeof dp.off === 'function') dp.off('change')
 				}
-			} catch {}
+			} catch { /* ignore providers that do not support 'change' event */ }
 		}
 	}
 
@@ -101,7 +101,7 @@ export function useVirtualDataset<T = any>(
 	if (getCurrentScope()) {
 		onScopeDispose(() => {
 			if (customUnsub) {
-				try { customUnsub() } catch {}
+				try { customUnsub() } catch { /* ignore unsubscribe errors on scope dispose */ }
 				customUnsub = null
 			}
 		})

@@ -27,7 +27,7 @@ function isAuthenticatedDemoSession(event: unknown): boolean {
 			if (getCookie(event as Parameters<typeof getCookie>[0], DEMO_SESSION_COOKIE_NAME) === DEMO_SESSION_TOKEN) {
 				return true
 			}
-		} catch {}
+		} catch { /* ignore cookie read failure when event is not an HTTP request */ }
 	}
 	const headers = ev?.node?.req?.headers
 	if (headers) {
@@ -285,7 +285,7 @@ export default defineEventHandler(async (event) => {
 			setResponseHeader(event, 'ETag', etag)
 			setResponseHeader(event, 'Cache-Control', 'no-cache')
 		}
-	} catch {}
+	} catch { /* ignore response header failure in non-HTTP contexts */ }
 
 	return resultData
 })

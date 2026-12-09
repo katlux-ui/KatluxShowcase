@@ -128,7 +128,7 @@ export function parseTodoIndexRows(indexContent: string): IIndexRow[] {
 		if (/^\*?\(none\)\*?$/i.test(idCell) || idCell === '—' || idCell === '-') continue
 
 		if (cells.length >= 6) {
-			const cleanId = idCell.replace(/[`*\[\]]/g, '').trim()
+			const cleanId = idCell.replace(/[`*[\]]/g, '').trim()
 			const status = cells[1].replace(/^`+|`+$/g, '').trim()
 			const specMatch = cells[5].match(/^\[([^\]]+)\]\(([^)]+)\)$/)
 			const linkPath = specMatch ? specMatch[2].trim() : ''
@@ -145,7 +145,7 @@ export function parseTodoIndexRows(indexContent: string): IIndexRow[] {
 		}
 
 		if (cells.length === 5) {
-			const cleanId = idCell.replace(/[`*\[\]]/g, '').trim()
+			const cleanId = idCell.replace(/[`*[\]]/g, '').trim()
 			const specMatch = cells[4].match(/^\[([^\]]+)\]\(([^)]+)\)$/)
 			const linkPath = specMatch ? specMatch[2].trim() : ''
 			if (!cleanId) continue
@@ -251,7 +251,7 @@ export function syncTodoIndex(root: string, activeTasks?: IParsedTask[]): void {
 				.slice(1, -1)
 				.map(c => c.trim())
 			if (cells.length >= 6) {
-				const cleanId = cells[0].replace(/[`*\[\]]/g, '').trim().toUpperCase()
+				const cleanId = cells[0].replace(/[`*[\]]/g, '').trim().toUpperCase()
 				if (cleanId) {
 					existingMetaById.set(cleanId, {
 						status: cells[1].replace(/^`+|`+$/g, '').trim(),

@@ -120,7 +120,7 @@ const URI_SECRET_QUERY_PARAM_REGEX =
 const BEARER_TOKEN_REGEX = /\b(Bearer)\s+[A-Za-z0-9\-._~+/]+=*/gi
 
 const KNOWN_SECRET_TOKEN_REGEX =
-	/\b(?:(?:AKIA|ASIA)[0-9A-Z]{16}|(?:gh[pousr]_[A-Za-z0-9_]{10,}|github_pat_[A-Za-z0-9_]{20,})|sk-[A-Za-z0-9_\-]{16,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z\-_]{35}|SG\.[A-Za-z0-9_\-]{16,}\.[A-Za-z0-9_\-]{16,}|npm_[A-Za-z0-9]{30,}|eyJ[A-Za-z0-9\-_]{10,}\.eyJ[A-Za-z0-9\-_]{10,}\.[A-Za-z0-9\-_]+)\b/g
+	/\b(?:(?:AKIA|ASIA)[0-9A-Z]{16}|(?:gh[pousr]_[A-Za-z0-9_]{10,}|github_pat_[A-Za-z0-9_]{20,})|sk-[A-Za-z0-9_-]{16,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z\-_]{35}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{30,}|eyJ[A-Za-z0-9\-_]{10,}\.eyJ[A-Za-z0-9\-_]{10,}\.[A-Za-z0-9\-_]+)\b/g
 
 const PRIVATE_KEY_BLOCK_REGEX =
 	/-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----(?:(?!-----BEGIN |-----END )[\s\S])*-----END (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/g

@@ -114,7 +114,7 @@ export default defineNuxtModule<ModuleOptions>({
 		} catch {
 			try {
 				providersImportPath = resolveModule('@katlux/providers')
-			} catch {}
+			} catch { /* fall back to bare package specifier */ }
 		}
 
 		addImports(
@@ -364,7 +364,7 @@ export function syncAiReference(rootDir: string, resolve: (...paths: string[]) =
 		if (existsSync(pkgPath)) {
 			packageVersion = JSON.parse(readFileSync(pkgPath, 'utf-8')).version || '0.0.0'
 		}
-	} catch {}
+	} catch { /* fall back to default 0.0.0 version */ }
 
 	const agentsDir = resolve(rootDir, '.agents')
 	const skillsDir = resolve(agentsDir, 'skills')
@@ -375,7 +375,7 @@ export function syncAiReference(rootDir: string, resolve: (...paths: string[]) =
 	if (existsSync(manifestFile)) {
 		try {
 			manifest = JSON.parse(readFileSync(manifestFile, 'utf-8'))
-		} catch {}
+		} catch { /* ignore corrupt manifest and rebuild */ }
 	}
 	if (!manifest.hashes) manifest.hashes = {}
 
@@ -386,7 +386,7 @@ export function syncAiReference(rootDir: string, resolve: (...paths: string[]) =
 			if (recordedVersion === packageVersion) {
 				return
 			}
-		} catch {}
+		} catch { /* ignore unreadable version file and resync */ }
 	}
 
 	if (!existsSync(skillsDir)) mkdirSync(skillsDir, { recursive: true })

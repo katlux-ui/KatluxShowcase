@@ -149,8 +149,7 @@ describe('CTreeClientDataProvider In-Memory Batch Chunking Suite (TASK-054)', ()
 			{ id: 10, name: 'Child 2.2', parentId: 3 }
 		]
 
-		let provider!: CTreeClientDataProvider<{ id: number; name: string; parentId: number | null }>
-		provider = new CTreeClientDataProvider({
+		const provider: CTreeClientDataProvider<{ id: number; name: string; parentId: number | null }> = new CTreeClientDataProvider({
 			batchSize: 5,
 			pageSize: 20,
 			expandedByDefault: true,

@@ -74,7 +74,7 @@ export function resolvePackageVersions(projectRoot) {
 			if (pkg.version) toolkitVersion = pkg.version
 			if (pkg.katlux?.mcpVersion) mcpVersion = pkg.katlux.mcpVersion
 		}
-	} catch {}
+	} catch { /* fall back to default versions when package.json is unreadable */ }
 
 	try {
 		const mcpPkgPath = resolve(__dirname, '../../katlux-mcp-core/package.json')
@@ -82,7 +82,7 @@ export function resolvePackageVersions(projectRoot) {
 			const mcpPkg = JSON.parse(readFileSync(mcpPkgPath, 'utf-8'))
 			if (mcpPkg.version) mcpVersion = mcpPkg.version
 		}
-	} catch {}
+	} catch { /* fall back to default MCP version */ }
 
 	if (projectRoot) {
 		try {
@@ -91,7 +91,7 @@ export function resolvePackageVersions(projectRoot) {
 				const mcpPkg = JSON.parse(readFileSync(consumerMcpPkg, 'utf-8'))
 				if (mcpPkg.version) mcpVersion = mcpPkg.version
 			}
-		} catch {}
+		} catch { /* ignore unreadable consumer package.json */ }
 	}
 
 	return { toolkitVersion, mcpVersion }
@@ -315,13 +315,13 @@ export async function syncSkills({
 	if (existsSync(manifestFile)) {
 		try {
 			manifest = JSON.parse(readFileSync(manifestFile, 'utf-8'))
-		} catch {}
+		} catch { /* ignore corrupt manifest and recreate */ }
 	}
 	if (!manifest.hashes) manifest.hashes = {}
 
 	let copied = 0
 	let skippedUserModified = 0
-	let preservedFiles = []
+	const preservedFiles = []
 
 	const hasPackaged = packagedSkillsDir && existsSync(join(packagedSkillsDir, 'KATLUX_INDEX.md'))
 	if (!hasPackaged) {

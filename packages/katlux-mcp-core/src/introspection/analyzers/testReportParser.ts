@@ -69,6 +69,7 @@ const STANDARD_REPORT_DIRS = ['test-results', 'playwright-report', 'reports']
 const MAX_REPORT_BYTES = 2 * 1024 * 1024
 
 function stripAnsi(text: string): string {
+	// eslint-disable-next-line no-control-regex -- Strip ANSI SGR escape sequences from test runner output
 	return text.replace(/\x1b\[[0-9;]*m/g, '')
 }
 

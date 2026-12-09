@@ -20,6 +20,7 @@ import {
 	truncateTopic
 } from '../../packages/katlux-toolkit/bin/ai-tokens.mjs'
 
+// eslint-disable-next-line no-control-regex -- Strip ANSI SGR escape sequences in test helper
 const stripAnsi = (value: string) => value.replace(/\x1b\[[0-9;]*m/g, '')
 
 function writeAntigravitySession(

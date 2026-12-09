@@ -539,7 +539,7 @@ export class RequestQueue {
 		this._headerProvider = null
 		this._cipherResolver = null
 		for (const hook of this._resetHooks) {
-			try { hook() } catch {}
+			try { hook() } catch { /* ignore reset hook errors during test cleanup */ }
 		}
 		this.MAX_PAYLOAD_SIZE_BYTES = 5 * 1024 * 1024
 		this.MAX_QUEUE_SIZE = 500

@@ -451,7 +451,7 @@ export function createPreset({ name, base = null, cwd = process.cwd() }) {
 				writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2) + '\n', 'utf-8')
 				injectedAiCheck = true
 			}
-		} catch {}
+		} catch { /* skip optional package.json ai:check injection if unreadable */ }
 	}
 
 	return {

@@ -224,6 +224,7 @@ describe('Release Tooling (publish.mjs)', () => {
 			]
 
 			const formatted = formatSummaryTable(results)
+			// eslint-disable-next-line no-control-regex -- Strip ANSI SGR escape sequences in test assertion
 			const plain = formatted.replace(/\x1b\[[0-9;]*m/g, '')
 
 			expect(plain).toContain('@katlux/providers')

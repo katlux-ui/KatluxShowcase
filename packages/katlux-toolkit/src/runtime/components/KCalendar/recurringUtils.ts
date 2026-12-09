@@ -65,7 +65,7 @@ export function expandRecurringForMonth<T extends IDefinedDay | IMarkedDay>(
 
 	for (const rule of recurringDate.recurringRules) {
 		if (rule.unit === 'month') {
-			let matchingDays: Date[] = [];
+			const matchingDays: Date[] = [];
 			for (let d = 1; d <= daysInMonth; d++) {
 				const date = new Date(year, month - 1, d);
 				const dayOfWeek = getDayName(date); // Now always the correct name
@@ -175,9 +175,9 @@ export function expandAllRecurringDaysForRange<T extends TDayWithRecurring>(
 			return true;
 		}
 
-		let allDates: Date[] = [];
+		const allDates: Date[] = [];
 		// Generate all candidate dates in the range
-		let cursor = new Date(rangeStart);
+		const cursor = new Date(rangeStart);
 		cursor.setHours(0, 0, 0, 0);
 		const end = new Date(rangeEnd);
 		end.setHours(0, 0, 0, 0);
@@ -190,7 +190,7 @@ export function expandAllRecurringDaysForRange<T extends TDayWithRecurring>(
 		let occurrences = 0;
 		for (const rule of recurringDate.recurringRules) {
 			// Group dates by unit (week/month/year)
-			let grouped: Date[][] = [];
+			const grouped: Date[][] = [];
 			if (rule.unit === 'week') {
 				let week: Date[] = [];
 				let lastWeekNum = null;
@@ -236,7 +236,7 @@ export function expandAllRecurringDaysForRange<T extends TDayWithRecurring>(
 			}
 			// For each group (unit), apply AND logic and per-unit limits
 			let unitOccIdx = 0;
-			for (let group of grouped) {
+			for (const group of grouped) {
 				// Filter by AND logic
 				let matches = group.filter(d => matchesAll(d, rule));
 				// Apply reverse if needed

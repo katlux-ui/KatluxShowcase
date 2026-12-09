@@ -288,7 +288,7 @@ export class CWebCryptoStreamCipher {
 		let headerEmitted = false
 
 		// Internal bounded buffers
-		let pendingBuffers: Uint8Array[] = []
+		const pendingBuffers: Uint8Array[] = []
 		let pendingBytes = 0
 		let heldChunk: Uint8Array | null = null
 

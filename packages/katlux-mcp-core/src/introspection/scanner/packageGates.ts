@@ -177,7 +177,7 @@ export function extractAnnotations(
 
 	let fileTaskId: string | undefined
 	if (isTaskFile) {
-		const taskMatch = relPath.match(/(?<![-A-Za-z0-9\[])((?=[A-Z0-9]{2,10}-)[A-Z][A-Z0-9]*[A-Z][A-Z0-9]*-\d+(?:-\d+)?)\b/)
+		const taskMatch = relPath.match(/(?<![-A-Za-z0-9[])((?=[A-Z0-9]{2,10}-)[A-Z][A-Z0-9]*[A-Z][A-Z0-9]*-\d+(?:-\d+)?)\b/)
 		if (taskMatch && !NON_ISSUE_STANDARD_KEYS.has(taskMatch[1])) {
 			fileTaskId = taskMatch[1]
 		}

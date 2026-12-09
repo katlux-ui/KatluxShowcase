@@ -295,7 +295,7 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 					top: targetScrollTop,
 					behavior
 				})
-			} catch {}
+			} catch { /* ignore scrollTo errors in jsdom/happy-dom environments */ }
 		}
 	}
 
