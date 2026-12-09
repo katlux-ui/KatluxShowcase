@@ -1,6 +1,10 @@
 <template lang="pug">
 .k-chart-wrapper(
 	:class="{ 'k-chart--grabbing': isDragging, 'k-chart--pannable': canPan }"
+	:data-zoom-scale="scale.toFixed(2)"
+	:data-pan-x="panOffset.x.toFixed(2)"
+	:data-wheel-navigation="String(props.wheelNavigation)"
+	:data-point-count="items.length"
 	@wheel="onWheel"
 	@mousedown="onMouseDown"
 	@mousemove="onMouseMove"

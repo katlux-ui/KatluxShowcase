@@ -373,7 +373,7 @@ const products = ref([
 ])
 
 const productDP = new CFlatClientDataProvider({
-	pageSize: 5,
+	pageSize: 6,
 	currentPage: 1
 })
 productDP.setData(products.value)

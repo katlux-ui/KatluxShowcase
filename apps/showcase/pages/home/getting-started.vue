@@ -7,6 +7,17 @@
 		section
 			h2.section-title The TaskRecorder Application
 			p The #[strong TaskRecorder] is a basic application that allows users to pick a date, add tasks with titles and descriptions, and visualize them on a calendar. It demonstrates the seamless integration of form elements, layout components, and data visualization.
+
+		KPanel.form-preview
+			template(#header) Interactive Form Preview
+			p.api-description Try typing into the reactive #[code KTextbox] below and click #[strong Reset] to clear the bound state.
+			KGrid(direction="column" gap="md")
+				KGrid(align="center" gap="sm")
+					KTextbox(v-model="sampleInput" placeholder="Enter your name..." showClear)
+					KButton(type="light" size="small" @click="sampleInput = ''") Reset
+				p.reactive-output
+					strong Live Output: 
+					span {{ sampleInput || '(empty)' }}
 			
 		section
 			h2.section-title Core Components Used
@@ -173,7 +184,11 @@
 				NuxtLink.dev-link(to="/developers") 📖 View Developer Guide
 </template>
 
-<script lang="ts" setup></script>
+<script lang="ts" setup>
+import { ref } from 'vue'
+
+const sampleInput = ref('')
+</script>
 
 <style lang="scss" scoped>
 .getting-started-page {
@@ -208,6 +223,11 @@
 		margin: 2rem 0 1rem;
 		font-size: 1.5rem;
 		color: var(--font-color-heading);
+	}
+
+	.reactive-output {
+		margin: 0;
+		color: var(--font-color-primary);
 	}
 
 	:not(pre) > code {

@@ -15,8 +15,10 @@ KTabs
 								KButton(size="small" :type="source === 'client' ? 'primary' : 'light'" @click="source = 'client'") Numeric (1-12)
 								KButton(size="small" :type="source === 'quarters' ? 'primary' : 'light'" @click="source = 'quarters'") Categories (Q1-Q4)
 								KButton(size="small" :type="source === 'string-dates' ? 'primary' : 'light'" @click="source = 'string-dates'") Date Strings (May 1-5)
+								KButton(size="small" :type="source === 'last-30-days' ? 'primary' : 'light'" @click="source = 'last-30-days'") Last 30 Days
 								KButton(size="small" :type="source === 'server-small' ? 'primary' : 'light'" @click="loadServer('small')") Server Small (36 rows)
 								KButton(size="small" :type="source === 'server-large' ? 'primary' : 'light'" @click="loadServer('large')") Server Large (3650 rows)
+								KButton.wheel-nav-toggle(size="small" :type="wheelNavigation ? 'primary' : 'light'" :aria-pressed="wheelNavigation" @click="wheelNavigation = !wheelNavigation") Wheel Nav: {{ wheelNavigation ? 'On' : 'Off' }}
 								KButton.export-btn(size="small" type="light" @click="chartRef?.exportPng()") Export PNG
 
 						KPanel.mb-lg
@@ -29,6 +31,7 @@ KTabs
 									y-field="value"
 									series-field="series"
 									:animated="true"
+									:wheel-navigation="wheelNavigation"
 									@click-point="onPointClick"
 								)
 
@@ -233,7 +236,8 @@ KTabs
 import { ref, computed, shallowRef, onMounted, onUnmounted } from 'vue'
 import { CFlatClientDataProvider, CAPIFlatClientDataProvider } from '@katlux/providers'
 
-const source = ref<'client' | 'quarters' | 'string-dates' | 'server-small' | 'server-large'>('client')
+const source = ref<'client' | 'quarters' | 'string-dates' | 'last-30-days' | 'server-small' | 'server-large'>('client')
+const wheelNavigation = ref(true)
 const chartRef = ref<any>(null)
 
 const seededRandom = (seed: number) => {
@@ -279,12 +283,27 @@ stringDatesProvider.setData([
 	{ date: 'May 5', series: 'Target', value: 60 },
 ])
 
+// 3b. Last 30 Days (30 daily data points)
+const last30DaysProvider = new CFlatClientDataProvider({ pageSize: -1 })
+last30DaysProvider.setData(
+	Array.from({ length: 30 }, (_, i) => {
+		const d = new Date(Date.UTC(2026, 2, i + 1))
+		return {
+			id: i + 1,
+			date: d.toISOString().slice(0, 10),
+			series: 'Daily Active Users',
+			value: 100 + Math.round(seededRandom(i + 101) * 150)
+		}
+	})
+)
+
 const serverProvider = shallowRef<CAPIFlatClientDataProvider | null>(null)
 
 const activeProvider = computed(() => {
 	if (source.value === 'client') return clientProvider
 	if (source.value === 'quarters') return quarterlyProvider
 	if (source.value === 'string-dates') return stringDatesProvider
+	if (source.value === 'last-30-days') return last30DaysProvider
 	return serverProvider.value
 })
 

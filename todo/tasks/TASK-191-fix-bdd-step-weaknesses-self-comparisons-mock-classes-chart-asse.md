@@ -1,11 +1,12 @@
 # [TASK-191] Fix BDD step weaknesses (self-comparisons, mock classes, chart assertions, audit script, BUG-087)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:58:05.125Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-12-04
+- **Closed At**: 2026-12-04T17:23:39.803Z
 
 ---
 
@@ -28,8 +29,8 @@ tests/bdd/steps/providers.steps.ts, tests/bdd/steps/blocks.steps.ts, scripts/aud
 
 ## 3. Acceptance Criteria
 
-- [ ] Replace 22 self-comparing assertions in BDD steps with meaningful assertions
-- [ ] Refactor providers.steps.ts to test actual product code instead of an inline class
-- [ ] Strengthen chart zoom/pan steps to verify actual zoom/pan state rather than only visibility
-- [ ] Update scripts/audit-bdd-steps.mjs to require meaningful expect assertions and prevent trivial toBeGreaterThanOrEqual(0) bypasses
-- [ ] Restore/fix the BUG-087 scenario that was closed by deletion
+- [x] Replace 22 self-comparing assertions in BDD steps with meaningful assertions
+- [x] Refactor providers.steps.ts to test actual product code instead of an inline class
+- [x] Strengthen chart zoom/pan steps to verify actual zoom/pan state rather than only visibility
+- [x] Update scripts/audit-bdd-steps.mjs to require meaningful expect assertions and prevent trivial toBeGreaterThanOrEqual(0) bypasses
+- [x] Restore/fix the BUG-087 scenario that was closed by deletion
