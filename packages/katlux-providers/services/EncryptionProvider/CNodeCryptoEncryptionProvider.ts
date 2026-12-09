@@ -60,7 +60,7 @@ const crypto = new Proxy({} as typeof NodeCrypto, {
 	get: (_target, prop) => (getNodeCrypto() as any)[prop]
 })
 
-export interface ICNodeCryptoOptions extends IBaseEncryptionProviderOptions {}
+export type ICNodeCryptoOptions = IBaseEncryptionProviderOptions
 
 /**
  * Server-side synchronous AES-GCM-256 encryption provider using Node.js native `node:crypto`.

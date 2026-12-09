@@ -99,7 +99,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 		if (!param || !router || !route) return
 		const currentQuery = { ...(route.query || {}) }
 		if (page === 1) {
-			delete currentQuery[param]
+			Reflect.deleteProperty(currentQuery, param)
 		} else {
 			currentQuery[param] = String(page)
 		}
@@ -146,7 +146,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 
 		const query = { ...(route.query || {}) }
 		if (page === 1) {
-			delete query[param]
+			Reflect.deleteProperty(query, param)
 		} else {
 			query[param] = page.toString()
 		}

@@ -74,10 +74,10 @@ describe('useVirtualDataset & KCombobox.logic branch coverage', () => {
 
 		it('attaches and cleans up custom provider .on("change") listener', async () => {
 			const offSpy = vi.fn()
-			const listeners: Record<string, Function> = {}
+			const listeners: Record<string, () => void> = {}
 			const customProvider = {
 				...createMockProvider(),
-				on: vi.fn((ev: string, cb: Function) => {
+				on: vi.fn((ev: string, cb: () => void) => {
 					listeners[ev] = cb
 					return offSpy
 				}),

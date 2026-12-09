@@ -35,7 +35,7 @@ interface IResolvedWebCryptoKey {
 	keyId?: string
 }
 
-export interface ICWebCryptoOptions extends IBaseEncryptionProviderOptions {}
+export type ICWebCryptoOptions = IBaseEncryptionProviderOptions
 
 /**
  * Zero-dependency AES-256-GCM cipher provider using native Web Crypto API (crypto.subtle).

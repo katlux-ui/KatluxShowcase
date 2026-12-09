@@ -471,7 +471,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 							active: true
 						}
 					} else {
-						delete updatedFields[props.labelField]
+						Reflect.deleteProperty(updatedFields, props.labelField)
 						const hasRemaining = Object.keys(updatedFields).length > 0
 						nextFilter = hasRemaining
 							? {

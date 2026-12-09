@@ -330,7 +330,7 @@ export class CIndexedDBCache extends ACacheProvider {
 			try {
 				const payload = context.payload?.data || context.ssrContext?.payload?.data
 				if (payload && payload[prefixedKey]) {
-					delete payload[prefixedKey]
+					Reflect.deleteProperty(payload, prefixedKey)
 				}
 			} catch (e) {
 				console.warn('[Katlux Cache] IndexedDB error deleting key from SSR payload: ' + key, e)
@@ -368,7 +368,7 @@ export class CIndexedDBCache extends ACacheProvider {
 				if (payload) {
 					for (const key in payload) {
 						if (key.startsWith(fullPrefix)) {
-							delete payload[key]
+							Reflect.deleteProperty(payload, key)
 						}
 					}
 				}

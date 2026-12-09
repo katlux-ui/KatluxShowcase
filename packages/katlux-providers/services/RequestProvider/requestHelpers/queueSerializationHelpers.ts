@@ -325,7 +325,7 @@ function stripLegacyBinaryWrapperSecrets(wrapper: Record<string, any>): boolean 
 	}
 	for (const secretKey of LEGACY_SECRET_KEYS) {
 		if (secretKey !== 'encryption' && secretKey in wrapper) {
-			delete wrapper[secretKey]
+			Reflect.deleteProperty(wrapper, secretKey)
 			modified = true
 		}
 	}
@@ -366,7 +366,7 @@ export function sanitizeLegacyQueueRecord<T extends { options?: any }>(record: T
 
 	for (const secretKey of LEGACY_SECRET_KEYS) {
 		if (secretKey in nextOptions) {
-			delete nextOptions[secretKey]
+			Reflect.deleteProperty(nextOptions, secretKey)
 		}
 	}
 

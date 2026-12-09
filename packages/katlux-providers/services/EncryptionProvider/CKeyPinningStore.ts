@@ -173,7 +173,9 @@ export class CLocalStorageKeyPinningStore implements IKeyPinningStore {
 
 		await prev
 		try {
-			const locks = typeof navigator !== 'undefined' ? (navigator as { locks?: { request?: Function } }).locks : undefined
+			const locks = typeof navigator !== 'undefined'
+				? (navigator as { locks?: { request?: <R>(name: string, options: { mode: 'exclusive' | 'shared' }, callback: () => Promise<R>) => Promise<R> } }).locks
+				: undefined
 			if (locks && typeof locks.request === 'function') {
 				let taskStarted = false
 				try {

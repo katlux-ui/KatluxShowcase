@@ -50,7 +50,7 @@ export function registerPresetComponents(presetName: string, loaders: Record<str
 export function clearPresetComponentCache() {
 	_asyncComponentCache.clear()
 	for (const key in _loadersRegistry) {
-		delete _loadersRegistry[key]
+		Reflect.deleteProperty(_loadersRegistry, key)
 	}
 }
 

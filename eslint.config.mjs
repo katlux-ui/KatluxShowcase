@@ -22,6 +22,9 @@ export default withNuxt(
 			'@typescript-eslint/no-import-type-side-effects': 'error',
 			'@typescript-eslint/no-require-imports': 'error',
 			'@typescript-eslint/no-namespace': 'error',
+			'@typescript-eslint/no-dynamic-delete': 'error',
+			'@typescript-eslint/no-empty-object-type': 'error',
+			'@typescript-eslint/no-unsafe-function-type': 'error',
 			'vue/no-dupe-keys': 'error',
 			'nuxt/prefer-import-meta': 'error',
 			'no-useless-catch': 'error',
@@ -40,9 +43,6 @@ export default withNuxt(
 			'@typescript-eslint/no-explicit-any': 'warn',
 			'@typescript-eslint/no-unused-vars': 'warn',
 			'@typescript-eslint/unified-signatures': 'warn',
-			'@typescript-eslint/no-dynamic-delete': 'warn',
-			'@typescript-eslint/no-empty-object-type': 'warn',
-			'@typescript-eslint/no-unsafe-function-type': 'warn',
 			'import/first': 'error',
 			'import/no-duplicates': 'error'
 		}

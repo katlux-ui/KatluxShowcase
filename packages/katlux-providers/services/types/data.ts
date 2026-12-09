@@ -6,12 +6,12 @@ export type TDataProviderListener<T = unknown> = (provider: T) => void
 export type TUnsubscribe = () => void
 
 export interface IKDatatableAction {
-	action: Function
+	action: (...args: any[]) => any
 	label: string
 	icon?: string
 	iconOnly?: boolean
 	type?: 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info' | 'light' | 'dark'
-	visible?: Function
+	visible?: (...args: any[]) => boolean
 }
 
 // DataRow is a map for a data row

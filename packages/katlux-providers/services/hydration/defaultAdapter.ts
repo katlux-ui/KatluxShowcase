@@ -52,16 +52,16 @@ export class DefaultHydrationAdapter implements ISSRHydrationAdapter {
 
 	clearSSRData(key: string, context?: any): void {
 		if (context?.payload?.data) {
-			delete context.payload.data[key]
+			Reflect.deleteProperty(context.payload.data, key)
 		}
 		if (context?.ssrContext?.payload?.data) {
-			delete context.ssrContext.payload.data[key]
+			Reflect.deleteProperty(context.ssrContext.payload.data, key)
 		}
 		if (typeof window !== 'undefined') {
 			const win = window as any
-			if (win.__KATLUX_DATA__?.payload?.data) delete win.__KATLUX_DATA__.payload.data[key]
-			if (win.__SSR_DATA__?.payload?.data) delete win.__SSR_DATA__.payload.data[key]
-			if (win.__INITIAL_DATA__?.payload?.data) delete win.__INITIAL_DATA__.payload.data[key]
+			if (win.__KATLUX_DATA__?.payload?.data) Reflect.deleteProperty(win.__KATLUX_DATA__.payload.data, key)
+			if (win.__SSR_DATA__?.payload?.data) Reflect.deleteProperty(win.__SSR_DATA__.payload.data, key)
+			if (win.__INITIAL_DATA__?.payload?.data) Reflect.deleteProperty(win.__INITIAL_DATA__.payload.data, key)
 		}
 	}
 

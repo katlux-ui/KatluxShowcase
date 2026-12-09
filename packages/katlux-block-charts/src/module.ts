@@ -1,6 +1,6 @@
 import { defineNuxtModule, createResolver, addComponentsDir } from '@nuxt/kit'
 
-export interface ModuleOptions { }
+export type ModuleOptions = Record<string, unknown>
 
 export default defineNuxtModule<ModuleOptions>({
 	meta: {

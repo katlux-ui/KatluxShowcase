@@ -231,9 +231,9 @@ export function useKatluxForm<TValues extends Record<string, unknown> = Record<s
 				return false
 			} else {
 				const nextErrors = { ...errors.value }
-				delete nextErrors[targetPath]
-				delete nextErrors[bracketPath]
-				delete nextErrors[dotPath]
+				Reflect.deleteProperty(nextErrors, targetPath)
+				Reflect.deleteProperty(nextErrors, bracketPath)
+				Reflect.deleteProperty(nextErrors, dotPath)
 				errors.value = nextErrors
 				return true
 			}
@@ -297,7 +297,7 @@ export function useKatluxForm<TValues extends Record<string, unknown> = Record<s
 	function clearErrors(path?: string) {
 		if (path) {
 			const nextErrors = { ...errors.value }
-			delete nextErrors[path]
+			Reflect.deleteProperty(nextErrors, path)
 			errors.value = nextErrors
 		} else {
 			errors.value = {}
@@ -317,7 +317,7 @@ export function useKatluxForm<TValues extends Record<string, unknown> = Record<s
 	function reset(newValues?: Partial<TValues>) {
 		const targetValues = newValues ? deepClone(newValues) : deepClone(initialValues)
 		for (const key of Object.keys(values)) {
-			delete (values as Record<string, unknown>)[key]
+			Reflect.deleteProperty(values as Record<string, unknown>, key)
 		}
 		Object.assign(values, targetValues)
 

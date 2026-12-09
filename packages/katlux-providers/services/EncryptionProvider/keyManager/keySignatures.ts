@@ -275,7 +275,7 @@ export async function deriveBlindIndexHmacKey(
 	}
 
 	const resolvedKey: unknown = typeof keyMaterial === 'function'
-		? await (keyMaterial as Function)()
+		? await keyMaterial()
 		: keyMaterial
 
 	assertValidKeyMaterial(resolvedKey, {

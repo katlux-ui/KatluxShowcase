@@ -78,7 +78,7 @@ export interface IBaseEncryptionProviderOptions {
 	signatureNow?: number
 }
 
-export interface ICWebCryptoAESCBCOptions extends IBaseEncryptionProviderOptions {}
+export type ICWebCryptoAESCBCOptions = IBaseEncryptionProviderOptions
 
 export interface IDerivedCBCKeys {
 	encKey: CryptoKey

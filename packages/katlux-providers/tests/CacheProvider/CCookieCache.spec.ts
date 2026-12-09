@@ -3,17 +3,17 @@ import { CCookieCache } from '#providers/CacheProvider/CCookieCache'
 
 describe('CCookieCache (Issue 3 & 11)', () => {
 	let cache: CCookieCache
-	let mockCookieStore: Record<string, string> = {}
+	let mockCookieStore = new Map<string, string>()
 
 	beforeEach(() => {
 		cache = new CCookieCache()
-		mockCookieStore = {}
+		mockCookieStore = new Map<string, string>()
 
 		// Mock document.cookie
 		Object.defineProperty(globalThis, 'document', {
 			value: {
 				get cookie() {
-					return Object.entries(mockCookieStore)
+					return Array.from(mockCookieStore.entries())
 						.map(([k, v]) => `${k}=${v}`)
 						.join('; ')
 				},
@@ -24,9 +24,9 @@ describe('CCookieCache (Issue 3 & 11)', () => {
 					if (k && v !== undefined) {
 						// If max-age=0 or empty, delete
 						if (val.includes('Max-Age=0')) {
-							delete mockCookieStore[k.trim()]
+							mockCookieStore.delete(k.trim())
 						} else {
-							mockCookieStore[k.trim()] = v.trim()
+							mockCookieStore.set(k.trim(), v.trim())
 						}
 					}
 				}

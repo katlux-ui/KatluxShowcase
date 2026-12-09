@@ -1213,7 +1213,7 @@ export async function resolveAsymmetricRecipientFingerprintForDecrypt(
 	const effectiveKeys = options?.keys || config.instanceKeys
 	const effectiveActiveKid = options?.activeKid || config.instanceActiveKid || config.instanceConfiguredKid
 
-	const resolvedCandidateCache = new Map<Function, Promise<any>>()
+	const resolvedCandidateCache = new Map<() => unknown, Promise<any>>()
 	const resolveCandidateOnce = async (candidate: any): Promise<any> => {
 		if (typeof candidate !== 'function') return candidate
 		let pending = resolvedCandidateCache.get(candidate)

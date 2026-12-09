@@ -8,7 +8,7 @@ import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientData
 // Mock vue-router
 const mockQuery = reactive<Record<string, any>>({})
 const mockReplace = vi.fn().mockImplementation((options: { query: Record<string, any> }) => {
-	Object.keys(mockQuery).forEach(k => delete mockQuery[k])
+	Object.keys(mockQuery).forEach(k => Reflect.deleteProperty(mockQuery, k))
 	Object.assign(mockQuery, options.query)
 	return Promise.resolve()
 })
@@ -38,7 +38,7 @@ const defaultGlobal = {
 describe('KPagination & KDatatable URL Sync Architecture', () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
-		Object.keys(mockQuery).forEach(k => delete mockQuery[k])
+		Object.keys(mockQuery).forEach(k => Reflect.deleteProperty(mockQuery, k))
 	})
 
 	it('reads initial page from URL query when urlPageParam is set on KPagination', async () => {
