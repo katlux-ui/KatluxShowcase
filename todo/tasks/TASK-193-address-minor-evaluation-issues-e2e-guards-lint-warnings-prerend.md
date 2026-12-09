@@ -1,33 +1,43 @@
-# [TASK-193] Address minor evaluation issues (e2e guards, lint warnings, prerender errors, archive links, bundle-report.html)
+# [TASK-193] Address minor evaluation issues (Umbrella Tracker)
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.5.0-alpha`
+- **Related Tasks**: TASK-193-01, TASK-193-02, TASK-193-03, TASK-193-04, TASK-193-05, TASK-193-06
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:58:06.715Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-12-09
 
 ---
 
 ## 1. Objective
 
-Address minor evaluation findings:
-1. 4 of 6 new e2e flows assert nothing after interaction and use forbidden `if (await x.isVisible())` guards.
-2. 24 lint rules are set to warning level and hidden by `lint --quiet` (including `no-unused-vars`, `no-empty`, `vue/no-dupe-keys`).
-3. Prerender errors do not fail the build, resulting in 404s in production.
-4. The "one task, one topic" gate is only a size heuristic.
-5. 63 archived files contain local machine links.
-6. `bundle-report.html` is still committed in the repository.
+Umbrella tracker split into single-concern tasks per the One Task = One Concern policy:
+
+| Sub-Task | Status | Scope | Focus |
+| :--- | :--- | :--- | :--- |
+| `[TASK-193-01]` | `[ ] TODO` | `tests/e2e` | Fix E2E post-interaction assertions and remove `isVisible()` guards |
+| `[TASK-193-02]` | `[ ] TODO` | `eslint` | Review and promote or fix the 24 warning-level lint rules hidden by `lint --quiet` |
+| `[TASK-193-03]` | `[ ] TODO` | `@katlux/showcase` | Fail build on Nuxt prerender errors to prevent production 404s |
+| `[TASK-193-04]` | `[ ] TODO` | `@katlux/mcp-workflow` | Strengthen the one task, one topic workflow gate beyond a size heuristic |
+| `[TASK-193-05]` | `[ ] TODO` | `todo/archive` | Clean up local machine links across 63 archived todo files |
+| `[TASK-193-06]` | `[ ] TODO` | `repository` | Remove committed `bundle-report.html` and prevent re-commit |
 
 ---
 
 ## 2. Scope & Requirements
 
-e2e tests, eslint config, nuxt prerender config, todo/archive, bundle-report.html
+See linked child tasks TASK-193-01 through TASK-193-06.
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Split into single-concern child tasks TASK-193-01 through TASK-193-06 per One Task = One Concern policy.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Add post-interaction assertions to the 4 new e2e flows and remove forbidden if (await x.isVisible()) guards
 - [ ] Review and promote or fix the 24 warning-level lint rules hidden by lint --quiet (including no-unused-vars, no-empty, vue/no-dupe-keys)
