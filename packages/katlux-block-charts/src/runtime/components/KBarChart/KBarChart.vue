@@ -67,11 +67,12 @@ import { useChartExport } from '../../composables/useChartExport'
 import { cleanNumber, safeMax, safeMin } from '../../composables/chartUtils'
 import { isChartProviderLoading } from '../../utils/canvasDrawHelpers'
 import { drawBarChartScene, type IBarRect } from '../../utils/barChartCanvas'
+import type { TChartDataProviderInput, TChartRecord } from '../../types/chart'
 
 const clipId = useId()
 
 const props = withDefaults(defineProps<{
-	dataProvider?: any
+	dataProvider?: TChartDataProviderInput
 	categoryField?: string
 	valueField?: string
 	groupField?: string
@@ -104,8 +105,8 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-	'click-point': [item: any, index: number]
-	'hover-point': [item: any, index: number]
+	'click-point': [item: TChartRecord, index: number]
+	'hover-point': [item: TChartRecord, index: number]
 	'zoom-change': [scale: number]
 	'pan-change': [offset: { x: number; y: number }]
 }>()
@@ -159,7 +160,7 @@ const groups = computed(() => [...new Set(items.value.map(r => String(r[props.gr
 
 // Fast O(1) category lookup map to avoid O(C * N) filtering in draw frames
 const categoryMap = computed(() => {
-	const map = new Map<string, any[]>()
+	const map = new Map<string, TChartRecord[]>()
 	for (const item of items.value) {
 		const cat = String(item[props.categoryField])
 		let list = map.get(cat)

@@ -31,16 +31,18 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, watch, computed, onMounted, nextTick, isRef } from 'vue'
+import { ref, watch, computed, onMounted, nextTick } from 'vue'
 import { useChartCanvas } from '../../composables/useChartCanvas'
 import { useChartSvg } from '../../composables/useChartSvg'
 import { useChartData } from '../../composables/useChartData'
 import { useChartAnimation, easeOut } from '../../composables/useChartAnimation'
 import { useChartExport } from '../../composables/useChartExport'
 import { cleanNumber } from '../../composables/chartUtils'
+import { isChartProviderLoading } from '../../utils/canvasDrawHelpers'
+import type { TChartDataProviderInput, TChartRecord } from '../../types/chart'
 
 const props = withDefaults(defineProps<{
-	dataProvider?: any
+	dataProvider?: TChartDataProviderInput
 	labelField?: string
 	valueField?: string
 	donut?: boolean
@@ -61,8 +63,8 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-	'click-point': [item: any, index: number]
-	'hover-point': [item: any, index: number]
+	'click-point': [item: TChartRecord, index: number]
+	'hover-point': [item: TChartRecord, index: number]
 }>()
 
 const containerRef = ref<HTMLElement | null>(null)
@@ -76,20 +78,14 @@ const { items, loading: dataLoading } = useChartData(dataRef)
 const { progress, animate } = useChartAnimation()
 const { exportPng, exportSvg: exportSvgFile } = useChartExport()
 
-const isLoading = computed(() => {
-	const dp = props.dataProvider as any
-	if (!dp) return dataLoading.value
-	const rawLoading = dp.loading !== undefined ? (isRef(dp.loading) ? dp.loading.value : (dp.loading?.value ?? dp.loading)) : false
-	const rawInitial = dp.initialLoad !== undefined ? (isRef(dp.initialLoad) ? dp.initialLoad.value : (dp.initialLoad?.value ?? dp.initialLoad)) : false
-	return Boolean(dataLoading.value || rawLoading || rawInitial)
-})
+const isLoading = computed(() => isChartProviderLoading(props.dataProvider, dataLoading))
 
 const tooltipStyle = computed(() => ({
 	left: `${tooltipState.value.x}px`,
 	top: `${tooltipState.value.y}px`
 }))
 
-interface ISegment { d: string; cx: number; cy: number; item: any; label: string; startAngle: number; endAngle: number }
+interface ISegment { d: string; cx: number; cy: number; item: TChartRecord; label: string; startAngle: number; endAngle: number }
 const hitSegments = ref<ISegment[]>([])
 
 // Clamp negative values to 0 and parse strings with cleanNumber

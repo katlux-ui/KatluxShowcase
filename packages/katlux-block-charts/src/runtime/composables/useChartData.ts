@@ -1,7 +1,9 @@
 import { shallowRef, ref, watch, onMounted, onUnmounted, onScopeDispose, getCurrentScope, getCurrentInstance, isRef, type Ref, type ShallowRef } from 'vue'
 import type { ADataProvider } from '@katlux/providers'
+import { unwrapMaybeRef } from './chartUtils'
+import type { IChartDataProvider, IChartProviderInternal, TChartRecord } from '../types/chart'
 
-export interface IChartDataContext<T = any> {
+export interface IChartDataContext<T = TChartRecord> {
 	items: ShallowRef<T[]>
 	loading: Ref<boolean>
 	error: Ref<string | null>
@@ -42,13 +44,14 @@ function compactSparseRows<T>(rows: T[]): T[] {
  * Prioritizes complete unpaginated datasets (filteredData or allData)
  * so charts display all data points instead of being truncated to pageData (e.g. pageSize: 10).
  */
-export function extractProviderItems<T = any>(
-	provider?: ADataProvider | any
+export function extractProviderItems<T = TChartRecord>(
+	provider?: ADataProvider<T> | IChartDataProvider<T> | Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | null
 ): T[] {
 	if (!provider) return []
 
-	const instance = isRef(provider) ? provider.value : provider
-	if (!instance) return []
+	const rawInstance = isRef(provider) ? provider.value : provider
+	if (!rawInstance) return []
+	const instance = rawInstance as IChartProviderInternal<T>
 
 	const hasActiveFilter = Boolean(
 		instance.filter && (
@@ -58,14 +61,14 @@ export function extractProviderItems<T = any>(
 		)
 	)
 	const hasActiveSort = Boolean(Array.isArray(instance.sortList) && instance.sortList.length > 0)
-	const hasDirtyDerivedView = Boolean((instance as any)._filterDirty || (instance as any)._sortDirty)
+	const hasDirtyDerivedView = Boolean(instance._filterDirty || instance._sortDirty)
 	const filtered = isRef(instance.filteredData) ? instance.filteredData.value : instance.filteredData
 
 	// When streaming chunks append to allData before the debounced loadPageData() flushes,
 	// _rowMap and filteredData still hold the prior chunk if no filter/sort is active.
 	if (!(hasDirtyDerivedView && !hasActiveFilter && !hasActiveSort)) {
 		// 1. Check sorted & mapped data (_rowMap or sortedData from client data providers)
-		const rowMap = isRef((instance as any)._rowMap) ? (instance as any)._rowMap.value : (instance as any)._rowMap
+		const rowMap = isRef(instance._rowMap) ? instance._rowMap.value : instance._rowMap
 		if (Array.isArray(rowMap)) {
 			if (hasActiveFilter) {
 				return compactSparseRows(rowMap as T[])
@@ -88,7 +91,7 @@ export function extractProviderItems<T = any>(
 	}
 
 	// 2b. Check unpaginatedData (authoritative full-dataset cache from server fetchAll())
-	const unpaginated = isRef((instance as any).unpaginatedData) ? (instance as any).unpaginatedData.value : (instance as any).unpaginatedData
+	const unpaginated = isRef(instance.unpaginatedData) ? instance.unpaginatedData.value : instance.unpaginatedData
 	if (Array.isArray(unpaginated)) {
 		return compactSparseRows(unpaginated as T[])
 	}
@@ -104,7 +107,7 @@ export function extractProviderItems<T = any>(
 	}
 
 	// 3. Check accumulated _allData (accumulated dataset on server providers)
-	const accumulated = isRef((instance as any)._allData) ? (instance as any)._allData.value : (instance as any)._allData
+	const accumulated = isRef(instance._allData) ? instance._allData.value : instance._allData
 	if (Array.isArray(accumulated) && accumulated.length > 0) {
 		if (hasActiveFilter && Array.isArray(filtered)) {
 			return []
@@ -120,7 +123,7 @@ export function extractProviderItems<T = any>(
 		return compactSparseRows(raw as T[])
 	}
 
-	if (Array.isArray(raw.rows)) {
+	if ('rows' in raw && Array.isArray(raw.rows)) {
 		return compactSparseRows(raw.rows as T[])
 	}
 
@@ -138,10 +141,11 @@ export function extractProviderItems<T = any>(
  *   to trigger `provider.fetchAll()` (which requests `pageSize: 0` without overwriting table pagination),
  *   or enable accumulation on the provider via `provider.setAccumulating(true)`.
  */
-export function useChartData<T = any>(
-	dataProvider: Ref<ADataProvider | null | undefined> | ADataProvider | null | undefined,
+export function useChartData<T = TChartRecord>(
+	dataProvider: Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | ADataProvider<T> | IChartDataProvider<T> | null | undefined,
 	options?: IUseChartDataOptions
 ): IChartDataContext<T> {
+	type TProviderValue = ADataProvider<T> | IChartDataProvider<T> | null | undefined
 	const items = shallowRef<T[]>([])
 	const loading = ref(false)
 	const error = ref<string | null>(null)
@@ -155,17 +159,22 @@ export function useChartData<T = any>(
 	let fetchAllPending = false
 	let fetchAllError: string | null = null
 
-	const isAbortError = (err: any): boolean => {
+	const isAbortError = (err: unknown): boolean => {
+		if (typeof err !== 'object' || err === null) return false
+		const e = err as { name?: unknown; cause?: { name?: unknown }; message?: unknown }
 		return Boolean(
-			err?.name === 'AbortError' ||
-			err?.cause?.name === 'AbortError' ||
-			(typeof err?.message === 'string' && err.message.toLowerCase().includes('abort'))
+			e.name === 'AbortError' ||
+			e.cause?.name === 'AbortError' ||
+			(typeof e.message === 'string' && e.message.toLowerCase().includes('abort'))
 		)
 	}
 
-	const formatError = (err: any, fallback = 'Failed to fetch chart data'): string => {
+	const formatError = (err: unknown, fallback = 'Failed to fetch chart data'): string => {
 		if (typeof err === 'string' && err.length > 0) return err
-		if (err && typeof err.message === 'string' && err.message.length > 0) return err.message
+		if (typeof err === 'object' && err !== null) {
+			const msg = (err as { message?: unknown }).message
+			if (typeof msg === 'string' && msg.length > 0) return msg
+		}
 		return fallback
 	}
 
@@ -179,17 +188,11 @@ export function useChartData<T = any>(
 				// Snapshot into a new array reference so shallowRef always triggers when rows append
 				items.value = nextItems.slice()
 			}
-			const rawLoading = provider.loading !== undefined
-				? (isRef(provider.loading) ? provider.loading.value : ((provider as any).loading?.value ?? provider.loading))
-				: false
-			const rawInitial = provider.initialLoad !== undefined
-				? (isRef(provider.initialLoad) ? provider.initialLoad.value : ((provider as any).initialLoad?.value ?? provider.initialLoad))
-				: false
+			const rawLoading = unwrapMaybeRef(provider.loading) ?? false
+			const rawInitial = unwrapMaybeRef(provider.initialLoad) ?? false
 			loading.value = Boolean(fetchAllPending || rawLoading || rawInitial)
 
-			const rawError = provider.error !== undefined
-				? (isRef(provider.error) ? provider.error.value : ((provider as any).error?.value ?? provider.error))
-				: null
+			const rawError = unwrapMaybeRef(provider.error) ?? null
 			error.value = fetchAllError ?? (rawError ? formatError(rawError) : null)
 		} else {
 			lastSourceRef = null
@@ -209,9 +212,9 @@ export function useChartData<T = any>(
 		fetchAllPending = false
 	}
 
-	const getQuerySignature = (provider: any): string => {
-		const filter = isRef(provider?.filter) ? provider.filter.value : provider?.filter
-		const sortList = isRef(provider?.sortList) ? provider.sortList.value : provider?.sortList
+	const getQuerySignature = (provider: TProviderValue): string => {
+		const filter = unwrapMaybeRef(provider?.filter)
+		const sortList = unwrapMaybeRef(provider?.sortList)
 		try {
 			return JSON.stringify({ filter: filter ?? null, sortList: sortList ?? null })
 		} catch {
@@ -219,12 +222,12 @@ export function useChartData<T = any>(
 		}
 	}
 
-	const shouldFetchAll = (provider: any): boolean => {
+	const shouldFetchAll = (provider: TProviderValue): boolean => {
 		return options?.fetchAll !== false && Boolean(provider && typeof provider.fetchAll === 'function')
 	}
 
-	const triggerFetchAll = (provider: any, fetchOptions?: { disableCache?: boolean }): Promise<void> => {
-		if (!shouldFetchAll(provider)) return Promise.resolve()
+	const triggerFetchAll = (provider: TProviderValue, fetchOptions?: { disableCache?: boolean }): Promise<void> => {
+		if (!provider || !shouldFetchAll(provider)) return Promise.resolve()
 
 		// Coordinate with provider debounce: if a filter/sort debounce is pending,
 		// cancel any stale in-flight fetchAll and wait for the debounced load to fire.
@@ -250,9 +253,9 @@ export function useChartData<T = any>(
 			? { ...(fetchOptions ?? {}), signal: controller.signal }
 			: fetchOptions
 
-		let fetchPromise: Promise<any>
+		let fetchPromise: Promise<unknown>
 		try {
-			fetchPromise = Promise.resolve(callOptions ? provider.fetchAll(callOptions) : provider.fetchAll())
+			fetchPromise = Promise.resolve(callOptions ? provider.fetchAll!(callOptions) : provider.fetchAll!())
 		} catch (err) {
 			fetchPromise = Promise.reject(err)
 		}
@@ -265,7 +268,7 @@ export function useChartData<T = any>(
 				fetchAllError = null
 				updateItems()
 			})
-			.catch((err: any) => {
+			.catch((err: unknown) => {
 				if (seq !== fetchSeq) return
 				fetchAllPending = false
 				if (controller?.signal.aborted || isAbortError(err)) {
@@ -289,7 +292,7 @@ export function useChartData<T = any>(
 			unsubscribe()
 			unsubscribe = null
 		}
-		const isServer = typeof window === 'undefined' || (typeof import.meta !== 'undefined' && Boolean((import.meta as any).server))
+		const isServer = typeof window === 'undefined' || (typeof import.meta !== 'undefined' && Boolean((import.meta as ImportMeta & { server?: boolean }).server))
 		const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
 		lastQuerySignature = getQuerySignature(provider)
 
@@ -362,7 +365,7 @@ export function useChartData<T = any>(
 				await provider.loadPageData()
 			}
 			updateItems()
-		} catch (e: any) {
+		} catch (e: unknown) {
 			error.value = formatError(e, 'Failed to reload chart provider')
 		} finally {
 			loading.value = false

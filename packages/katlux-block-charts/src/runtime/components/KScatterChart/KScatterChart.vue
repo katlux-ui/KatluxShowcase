@@ -53,7 +53,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, watch, computed, onMounted, nextTick, useId, isRef } from 'vue'
+import { ref, watch, computed, onMounted, nextTick, useId } from 'vue'
 import { useChartCanvas } from '../../composables/useChartCanvas'
 import { useChartSvg } from '../../composables/useChartSvg'
 import { useChartData } from '../../composables/useChartData'
@@ -63,11 +63,13 @@ import { useChartAnimation, easeOut } from '../../composables/useChartAnimation'
 import { useChartExport } from '../../composables/useChartExport'
 import { useChartHitTest } from '../../composables/useChartHitTest'
 import { cleanNumber, safeMax } from '../../composables/chartUtils'
+import { isChartProviderLoading } from '../../utils/canvasDrawHelpers'
+import type { TChartDataProviderInput, TChartRecord } from '../../types/chart'
 
 const clipId = useId()
 
 const props = withDefaults(defineProps<{
-	dataProvider?: any
+	dataProvider?: TChartDataProviderInput
 	xField?: string
 	yField?: string
 	seriesField?: string
@@ -100,8 +102,8 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-	'click-point': [item: any, index: number]
-	'hover-point': [item: any, index: number]
+	'click-point': [item: TChartRecord, index: number]
+	'hover-point': [item: TChartRecord, index: number]
 	'zoom-change': [scale: number]
 	'pan-change': [offset: { x: number; y: number }]
 }>()
@@ -117,13 +119,7 @@ const { items, loading: dataLoading } = useChartData(dataRef)
 const { progress, animate } = useChartAnimation()
 const { exportPng, exportSvg: exportSvgFile } = useChartExport()
 
-const isLoading = computed(() => {
-	const dp = props.dataProvider as any
-	if (!dp) return dataLoading.value
-	const rawLoading = dp.loading !== undefined ? (isRef(dp.loading) ? dp.loading.value : (dp.loading?.value ?? dp.loading)) : false
-	const rawInitial = dp.initialLoad !== undefined ? (isRef(dp.initialLoad) ? dp.initialLoad.value : (dp.initialLoad?.value ?? dp.initialLoad)) : false
-	return Boolean(dataLoading.value || rawLoading || rawInitial)
-})
+const isLoading = computed(() => isChartProviderLoading(props.dataProvider, dataLoading))
 
 const tooltipStyle = computed(() => ({
 	left: `${tooltipState.value.x}px`,
@@ -192,7 +188,7 @@ const categoryIndexMap = computed(() => {
 	return map
 })
 
-const resolveX = (item: any, index: number = 0): number => {
+const resolveX = (item: TChartRecord | null | undefined, index: number = 0): number => {
 	if (!item) return index
 	const raw = item[props.xField]
 	if (xAxisType.value === 'category') return categoryIndexMap.value[String(raw)] ?? index
@@ -214,7 +210,7 @@ const axes = useChartAxes({
 const maxSize = computed(() => safeMax(items.value.map(r => cleanNumber(r[props.sizeField] ?? 1, 1)), 1))
 
 interface IScatterPoint {
-	item: any
+	item: TChartRecord
 	index: number
 	xVal: number
 	yVal: number

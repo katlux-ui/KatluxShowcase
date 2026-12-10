@@ -42,15 +42,17 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, watch, computed, onMounted, nextTick, isRef } from 'vue'
+import { ref, watch, computed, onMounted, nextTick } from 'vue'
 import { useChartSvg } from '../../composables/useChartSvg'
 import { useChartData } from '../../composables/useChartData'
 import { useChartCanvas } from '../../composables/useChartCanvas'
 import { useChartExport } from '../../composables/useChartExport'
 import { cleanNumber, safeMax, safeMin } from '../../composables/chartUtils'
+import { isChartProviderLoading } from '../../utils/canvasDrawHelpers'
+import type { TChartDataProviderInput, TChartRecord } from '../../types/chart'
 
 const props = withDefaults(defineProps<{
-	dataProvider?: any
+	dataProvider?: TChartDataProviderInput
 	rowField?: string
 	columnField?: string
 	valueField?: string
@@ -75,8 +77,8 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-	'click-point': [item: any, index: number]
-	'hover-point': [item: any, index: number]
+	'click-point': [item: TChartRecord, index: number]
+	'hover-point': [item: TChartRecord, index: number]
 }>()
 
 const containerRef = ref<HTMLElement | null>(null)
@@ -90,13 +92,7 @@ const dataRef = computed(() => props.dataProvider)
 const { items, loading: dataLoading } = useChartData(dataRef)
 const { exportPng, exportSvg: exportSvgFile } = useChartExport()
 
-const isLoading = computed(() => {
-	const dp = props.dataProvider as any
-	if (!dp) return dataLoading.value
-	const rawLoading = dp.loading !== undefined ? (isRef(dp.loading) ? dp.loading.value : (dp.loading?.value ?? dp.loading)) : false
-	const rawInitial = dp.initialLoad !== undefined ? (isRef(dp.initialLoad) ? dp.initialLoad.value : (dp.initialLoad?.value ?? dp.initialLoad)) : false
-	return Boolean(dataLoading.value || rawLoading || rawInitial)
-})
+const isLoading = computed(() => isChartProviderLoading(props.dataProvider, dataLoading))
 
 const tooltipStyle = computed(() => ({
 	left: `${tooltipState.value.x}px`,
@@ -154,7 +150,7 @@ const lerp = (t: number) => {
 	return `rgb(${r},${g},${b})`
 }
 
-interface ICell { x: number; y: number; w: number; h: number; color: string; item: any; label: string }
+interface ICell { x: number; y: number; w: number; h: number; color: string; item: TChartRecord; label: string }
 
 const renderedCells = computed<ICell[]>(() => {
 	const range = maxVal.value - minVal.value || 1

@@ -82,11 +82,12 @@ import {
 	drawXYSeriesAxes
 } from '../../utils/canvasDrawHelpers'
 import { useXYSeriesData, drawLineSeries } from '../../utils/xySeriesHelpers'
+import type { IChartHoveredSeriesPoint, TChartDataProviderInput, TChartRecord } from '../../types/chart'
 
 const clipId = useId()
 
 const props = withDefaults(defineProps<{
-	dataProvider?: any
+	dataProvider?: TChartDataProviderInput
 	xField?: string
 	yField?: string
 	seriesField?: string
@@ -115,8 +116,8 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-	'click-point': [item: any, index: number]
-	'hover-point': [item: any, index: number]
+	'click-point': [item: TChartRecord, index: number]
+	'hover-point': [item: TChartRecord, index: number]
 	'zoom-change': [scale: number]
 	'pan-change': [offset: { x: number; y: number }]
 }>()
@@ -271,7 +272,7 @@ const hoveredPoints = computed(() => {
 	const xVal = resolveX(item)
 	const xPx = axes.toX(xVal)
 	
-	const pts: any[] = []
+	const pts: IChartHoveredSeriesPoint[] = []
 	let seriesIdx = 0
 	for (const [, seriesList] of sortedSeriesMap.value) {
 		const found = seriesList.find(pt => pt.xVal === xVal)
