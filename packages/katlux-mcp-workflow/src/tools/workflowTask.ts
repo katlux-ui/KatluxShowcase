@@ -9,6 +9,7 @@ import {
 	syncArchiveMilestoneIndex,
 	syncTodoIndex
 } from '../indexManager.js'
+import { enforceOneTaskOneConcernGate } from '../concernGate.js'
 import {
 	extractIdParts,
 	formatCanonicalPriority,
@@ -133,29 +134,6 @@ function enforceCloseGate(task: IParsedTask, targetStatus: string): string | nul
 		return `Close gate blocked ${task.id}: Cannot transition to "[x] CLOSED" while ${unchecked.length} acceptance criterion(s) remain unchecked:\n${list}`
 	}
 	return null
-}
-
-const MAX_CRITERIA_GATE = 6
-const MAX_SCOPE_FILES_GATE = 8
-
-function enforceOneTaskOneConcernGate(task: IParsedTask): string | null {
-	const reasons: string[] = []
-	if (task.acceptanceCriteria.length > MAX_CRITERIA_GATE) {
-		reasons.push(`${task.acceptanceCriteria.length} acceptance criteria (max: ${MAX_CRITERIA_GATE})`)
-	}
-	const fileMatches = new Set<string>()
-	const fileRegex = /`([a-zA-Z0-9_@./-]+\.[a-z0-9]{1,6})`/g
-	for (const source of [task.scope, task.problem]) {
-		let m: RegExpExecArray | null
-		while ((m = fileRegex.exec(source)) !== null) {
-			fileMatches.add(m[1])
-		}
-	}
-	if (fileMatches.size > MAX_SCOPE_FILES_GATE) {
-		reasons.push(`${fileMatches.size} referenced files (max: ${MAX_SCOPE_FILES_GATE})`)
-	}
-	if (reasons.length === 0) return null
-	return `One-task-one-concern gate blocked ${task.id}: This task has ${reasons.join(' and ')}. Explode it into separate main tasks or \`PREFIX-XXX-YY\` subtasks (via \`parentId\`).`
 }
 
 function maybeAutoCompleteParentTask(root: string, completedTask: IParsedTask): string {
@@ -380,7 +358,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			updated.status = normalizeTaskStatus(updated.status) || updated.status
 		}
 
-		if (args.addCriteria?.length || args.scope !== undefined || args.problem !== undefined) {
+		if (args.addCriteria?.length || args.scope !== undefined || args.problem !== undefined || args.component !== undefined || args.title !== undefined) {
 			const concernError = enforceOneTaskOneConcernGate(updated)
 			if (concernError) return errorResult(concernError)
 		}
