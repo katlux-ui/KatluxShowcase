@@ -1,9 +1,9 @@
 import type { ADataProvider } from '@katlux/providers'
 import type { PropType } from 'vue'
-import type { KTreePickerProps } from '@katlux/toolkit/types'
-import { useKComboboxLogic, type KComboboxProps } from '../KCombobox/KCombobox.logic'
+import type { KComboboxEmits, KComboboxProps, KTreePickerProps } from '@katlux/toolkit/types'
+import { useKComboboxLogic } from '../KCombobox/KCombobox.logic'
 
-export type { KTreePickerProps } from '@katlux/toolkit/types'
+export type { KTreePickerProps, KTreePickerEmits, IKTreePickerPresetRef } from '@katlux/toolkit/types'
 
 export const KTreePickerDefaultProps = {
 	searchtext: {
@@ -11,7 +11,7 @@ export const KTreePickerDefaultProps = {
 		default: '',
 	},
 	expandedNodes: {
-		type: [Object, Array] as PropType<any>,
+		type: [Object, Array] as PropType<Set<string | number> | (string | number)[]>,
 		default: undefined,
 	},
 	label: {
@@ -19,7 +19,7 @@ export const KTreePickerDefaultProps = {
 		default: '',
 	},
 	modelValue: {
-		type: [Object, Array, Number, String] as PropType<any>,
+		type: [Object, Array, Number, String] as PropType<unknown>,
 		default: null
 	},
 	dataProvider: {
@@ -109,14 +109,14 @@ export const KTreePickerDefaultProps = {
 	}
 }
 
-export function useKTreePickerLogic(props: KTreePickerProps, emit: any) {
+export function useKTreePickerLogic(props: KTreePickerProps, emit: KComboboxEmits) {
 	// Use a Proxy to forward all property accesses to the original reactive props object.
 	// This keeps watchers in useKComboboxLogic live and reactive, while intercepting
 	// 'valueField' to apply the idKey fallback without breaking reactivity.
 	const effectiveProps = new Proxy(props, {
 		get(target, key) {
 			if (key === 'valueField') return target.valueField || target.idKey
-			return (target as any)[key]
+			return Reflect.get(target, key)
 		}
 	})
 

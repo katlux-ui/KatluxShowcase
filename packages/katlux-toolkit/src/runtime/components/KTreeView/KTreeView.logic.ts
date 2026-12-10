@@ -1,14 +1,22 @@
 import { ref, computed, watch, unref, type PropType } from 'vue'
-import type { ADataProvider, IKDatatableAction, ITreeDataProvider, TTreeRow } from '@katlux/providers'
+import type { ADataProvider, IDataFilter, IKDatatableAction, ITreeDataProvider, TDataRow, TTreeRow } from '@katlux/providers'
 import type { ITreeViewColumn, KTreeViewProps, KTreeViewEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 import { getTreeBranchRows, getTreeAncestorIds } from '../../composables/useVirtualDataset'
 
 export type { ITreeViewColumn, KTreeViewProps, KTreeViewEmits } from '@katlux/toolkit/types'
 
+function unwrapExpandedNodes(raw: unknown): Set<string | number> | (string | number)[] | undefined {
+	if (!raw) return undefined
+	if (typeof raw === 'object' && 'value' in raw) {
+		return (raw as { value?: Set<string | number> | (string | number)[] }).value
+	}
+	return raw as Set<string | number> | (string | number)[]
+}
+
 export const KTreeViewDefaultProps = {
 	filter: {
-		type: null as any,
+		type: Object as PropType<IDataFilter | null>,
 		default: undefined,
 	},
 	dataProvider: {
@@ -44,15 +52,15 @@ export const KTreeViewDefaultProps = {
 		default: () => [],
 	},
 	headerSlots: {
-		type: Object as PropType<Record<string, any>>,
+		type: Object as PropType<Record<string, unknown>>,
 		default: null,
 	},
 	cellSlots: {
-		type: Object as PropType<Record<string, any>>,
+		type: Object as PropType<Record<string, unknown>>,
 		default: () => ({})
 	},
 	selectedRows: {
-		type: Array as PropType<any[]>,
+		type: Array as PropType<TDataRow[]>,
 		default: () => []
 	},
 	selectAll: {
@@ -64,7 +72,7 @@ export const KTreeViewDefaultProps = {
 		default: undefined
 	},
 	unselectedRows: {
-		type: Array as PropType<any[]>,
+		type: Array as PropType<TDataRow[]>,
 		default: () => []
 	},
 	virtualScroll: {
@@ -72,7 +80,7 @@ export const KTreeViewDefaultProps = {
 		default: false
 	},
 	itemHeight: {
-		type: [Number, Function] as PropType<number | ((row: any, index: number) => number)>,
+		type: [Number, Function] as PropType<number | ((row: TDataRow, index: number) => number)>,
 		default: 40
 	},
 	viewportHeight: {
@@ -87,9 +95,9 @@ export const KTreeViewDefaultProps = {
 
 export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) {
 	const { pageData } = useDataProvider(() => props.dataProvider)
-	const selectedRows = ref<any[]>(props.selectedRows || [])
+	const selectedRows = ref<TDataRow[]>(props.selectedRows || [])
 	const selectAll = ref(props.selectAll || false)
-	const unselectedRows = ref<any[]>(props.unselectedRows || [])
+	const unselectedRows = ref<TDataRow[]>(props.unselectedRows || [])
 
 	const rawScope = unref(props.selectAllScope)
 	if (props.virtualScroll && rawScope === 'page') {
@@ -150,8 +158,7 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 		} else {
 			console.warn('DataProvider does not support toggleNode')
 		}
-		const currentExpanded = props.dataProvider?.expandedNodes
-		const exp = currentExpanded ? ('value' in (currentExpanded as any) ? (currentExpanded as any).value : currentExpanded) : undefined
+		const exp = unwrapExpandedNodes(props.dataProvider?.expandedNodes)
 		emit?.('node-toggle', nodeId)
 		if (exp !== undefined) {
 			emit?.('update:expandedNodes', exp)
@@ -159,13 +166,13 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 	}
 
 	const idKey = props.idKey || 'id'
-	const getRowKey = (r: any) => r?.[idKey] ?? r?.id ?? r?._id ?? r
+	const getRowKey = (r: TDataRow): string | number => (r?.[idKey] ?? r?.id ?? r?._id ?? r) as string | number
 
 	// Selection management
-	const toggleRowSelection = (row: any) => {
+	const toggleRowSelection = (row: TDataRow) => {
 		const rowKey = getRowKey(row)
 		const branchRows = getTreeBranchRows(row, props.dataProvider, visibleRows.value, idKey)
-		const branchIdSet = new Set<any>([row, rowKey, ...branchRows.map(getRowKey)])
+		const branchIdSet = new Set<unknown>([row, rowKey, ...branchRows.map(getRowKey)])
 
 		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
 			const isExcluded = unselectedRows.value.some(r => getRowKey(r) === rowKey)
@@ -208,8 +215,8 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 
 		selectAll.value = !selectAll.value
 		if (selectAll.value) {
-			const seen = new Set<any>()
-			const allSelected: any[] = []
+			const seen = new Set<string | number>()
+			const allSelected: TDataRow[] = []
 			for (const r of visibleRows.value) {
 				for (const item of getTreeBranchRows(r, props.dataProvider, visibleRows.value, idKey)) {
 					const k = getRowKey(item)
@@ -226,7 +233,7 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 	}
 
 	// Check if row is selected
-	const isRowSelected = (row: any): boolean => {
+	const isRowSelected = (row: TDataRow): boolean => {
 		const rowKey = getRowKey(row)
 		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
 			return !unselectedRows.value.some(r => getRowKey(r) === rowKey)
@@ -240,9 +247,9 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 	})
 
 	const expandedNodes = computed<Set<string | number>>(() => {
-		const rawExpanded = props.dataProvider?.expandedNodes
-		if (!rawExpanded) return new Set<string | number>()
-		return 'value' in (rawExpanded as any) ? (rawExpanded as any).value : rawExpanded
+		const exp = unwrapExpandedNodes(props.dataProvider?.expandedNodes)
+		if (!exp) return new Set<string | number>()
+		return exp instanceof Set ? exp : new Set(exp)
 	})
 
 	return {

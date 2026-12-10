@@ -1,6 +1,6 @@
 # [TASK-193-23] Eliminate no-explicit-any in @katlux/toolkit data, tree, and gantt runtime components
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/toolkit
@@ -8,6 +8,8 @@
 - **Related Tasks**: TASK-193-12, TASK-193-21
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-10T00:47:23.925Z
+- **Updated**: 2026-12-10
+- **Closed At**: 2026-12-10T14:47:38.591Z
 
 ---
 
@@ -25,6 +27,6 @@ packages/katlux-toolkit/src/runtime/components/{KBulkActions,KDatatable,KPaginat
 
 ## 3. Acceptance Criteria
 
-- [ ] Replace unintended explicit any usages in KDatatable, KBulkActions, and KPagination runtime component files (7 files, 50 warnings)
-- [ ] Replace unintended explicit any usages in KGantt, KTree, KTreePicker, and KTreeView runtime component files (7 files, 79 warnings)
-- [ ] Verify npm run ai:check and npm run ai:test pass cleanly
+- [x] Replace unintended explicit any usages in KDatatable, KBulkActions, and KPagination runtime component files (7 files, 50 warnings)
+- [x] Replace unintended explicit any usages in KGantt, KTree, KTreePicker, and KTreeView runtime component files (7 files, 79 warnings)
+- [x] Verify npm run ai:check and npm run ai:test pass cleanly

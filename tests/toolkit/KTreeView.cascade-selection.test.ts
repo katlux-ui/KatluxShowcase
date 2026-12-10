@@ -79,7 +79,7 @@ describe('KTreeView & useVirtualDataset descendant cascade selection (BUG-089)',
 		toggleRowSelection(projects)
 
 		// Projects (5) -> WebApp (6) -> (7, 8, 9) + MobileApp (10)
-		expect(selectedRows.value.map(r => r.id).sort((a, b) => a - b)).toEqual([5, 6, 7, 8, 9, 10])
+		expect(selectedRows.value.map(r => Number(r.id)).sort((a, b) => a - b)).toEqual([5, 6, 7, 8, 9, 10])
 
 		// Expanding collapsed parent reveals selected descendants
 		toggleNode(5)
@@ -89,12 +89,12 @@ describe('KTreeView & useVirtualDataset descendant cascade selection (BUG-089)',
 
 		// Unchecking a child removes it and its ancestors (WebApp, Projects) while keeping siblings selected
 		toggleRowSelection(indexHtml)
-		expect(selectedRows.value.map(r => r.id).sort((a, b) => a - b)).toEqual([8, 9, 10])
+		expect(selectedRows.value.map(r => Number(r.id)).sort((a, b) => a - b)).toEqual([8, 9, 10])
 		expect(isRowSelected(projects)).toBe(false)
 
 		// Re-selecting Projects checks the full branch again without duplicates
 		toggleRowSelection(projects)
-		expect(selectedRows.value.map(r => r.id).sort((a, b) => a - b)).toEqual([5, 6, 7, 8, 9, 10])
+		expect(selectedRows.value.map(r => Number(r.id)).sort((a, b) => a - b)).toEqual([5, 6, 7, 8, 9, 10])
 
 		// Unchecking Projects clears the entire branch
 		toggleRowSelection(projects)
@@ -119,7 +119,7 @@ describe('KTreeView & useVirtualDataset descendant cascade selection (BUG-089)',
 
 		// Unchecking WebApp excludes WebApp + (7, 8, 9)
 		toggleRowSelection(webApp)
-		expect(unselectedRows.value.map(r => r.id).sort((a, b) => a - b)).toEqual([6, 7, 8, 9])
+		expect(unselectedRows.value.map(r => Number(r.id)).sort((a, b) => a - b)).toEqual([6, 7, 8, 9])
 		expect(isRowSelected({ id: 7 })).toBe(false)
 		expect(isRowSelected({ id: 1 })).toBe(true)
 
@@ -145,7 +145,7 @@ describe('KTreeView & useVirtualDataset descendant cascade selection (BUG-089)',
 		})
 
 		toggleRowSelection({ id: 1, parentId: 2, name: 'Node A' })
-		expect(selectedRows.value.map(r => r.id).sort((a, b) => a - b)).toEqual([1, 2])
+		expect(selectedRows.value.map(r => Number(r.id)).sort((a, b) => a - b)).toEqual([1, 2])
 	})
 
 	it('wires KTreeView + default KDatatable + KCheckbox DOM checkboxes with header indeterminate state', async () => {

@@ -1,7 +1,8 @@
 import { computed, unref, type PropType } from 'vue'
-import type { IGanttTask, IGanttTaskMapping, KGanttProps } from '@katlux/toolkit/types'
+import type { IDataFilter, TDataRow } from '@katlux/providers'
+import type { IGanttMarker, IGanttTask, IGanttTaskMapping, KGanttProps } from '@katlux/toolkit/types'
 
-export type { IGanttTask, IGanttResource, IGanttTaskMapping, KGanttProps } from '@katlux/toolkit/types'
+export type { IGanttMarker, IGanttTask, IGanttResource, IGanttTaskMapping, KGanttProps } from '@katlux/toolkit/types'
 
 export const KGanttDefaultProps = {
 	dataProvider: {
@@ -77,11 +78,11 @@ export const KGanttDefaultProps = {
 		default: true,
 	},
 	cellSlots: {
-		type: Object,
+		type: Object as PropType<Record<string, unknown>>,
 		default: () => ({})
 	},
 	headerSlots: {
-		type: Object,
+		type: Object as PropType<Record<string, unknown>>,
 		default: () => ({})
 	},
 	virtualScroll: {
@@ -89,7 +90,7 @@ export const KGanttDefaultProps = {
 		default: false,
 	},
 	itemHeight: {
-		type: [Number, Function] as PropType<number | ((row: any, index: number) => number)>,
+		type: [Number, Function] as PropType<number | ((row: TDataRow, index: number) => number)>,
 		default: 40,
 	},
 	viewportHeight: {
@@ -101,7 +102,7 @@ export const KGanttDefaultProps = {
 		default: 5,
 	},
 	selectedRows: {
-		type: Array as PropType<any[]>,
+		type: Array as PropType<TDataRow[]>,
 		default: () => []
 	},
 	selectAll: {
@@ -113,11 +114,11 @@ export const KGanttDefaultProps = {
 		default: undefined
 	},
 	unselectedRows: {
-		type: Array as PropType<any[]>,
+		type: Array as PropType<TDataRow[]>,
 		default: () => []
 	},
 	filter: {
-		type: null as any,
+		type: Object as PropType<IDataFilter | null>,
 		default: undefined
 	}
 }
@@ -154,17 +155,17 @@ export function useKGanttLogic(props: KGanttProps) {
 		...(props.taskMapping || {})
 	}))
 
-	const getTasksForRow = (row: any): IGanttTask[] => {
+	const getTasksForRow = (row: TDataRow | null | undefined): IGanttTask[] => {
 		if (!row) return []
 		const field = resolvedMapping.value.tasksField || 'tasks'
 		return (row[field] as IGanttTask[]) || []
 	}
 
-	const getTaskStyle = (task: any) => {
+	const getTaskStyle = (task: Partial<IGanttTask>) => {
 		const m = resolvedMapping.value
 		const isDate = props.mode === 'date'
-		const rawStart = task[m.startDate!]
-		const rawEnd = task[m.endDate!]
+		const rawStart = task[m.startDate!] as Date | string | number
+		const rawEnd = task[m.endDate!] as Date | string | number
 		const startMs = isDate ? new Date(rawStart).getTime() : Number(rawStart)
 		let endMs = isDate ? new Date(rawEnd).getTime() : Number(rawEnd)
 
@@ -189,7 +190,7 @@ export function useKGanttLogic(props: KGanttProps) {
 		return {
 			left: `${leftPct}%`,
 			width: `calc(${widthPct}% - 1px)`,
-			'--task-color': task[m.color!] || 'var(--primary-color, #3b82f6)'
+			'--task-color': (task[m.color!] as string) || 'var(--primary-color, #3b82f6)'
 		}
 	}
 
@@ -197,7 +198,7 @@ export function useKGanttLogic(props: KGanttProps) {
 	 * Moves the timeline by a given amount.
 	 * @param delta - Amount to move (ms for date mode, units for numeric)
 	 */
-	const moveTime = (delta: number, startingPoint: any, endingPoint: any) => {
+	const moveTime = (delta: number, startingPoint: Date | string | number | null | undefined, endingPoint: Date | string | number | null | undefined) => {
 		const isDate = props.mode === 'date'
 		const currentStart = (startingPoint !== null && startingPoint !== undefined)
 			? (isDate ? new Date(startingPoint).getTime() : Number(startingPoint))
@@ -220,7 +221,7 @@ export function useKGanttLogic(props: KGanttProps) {
 	/**
 	 * Zooms the timeline by a given factor.
 	 */
-	const zoom = (factor: number, startingPoint: any, endingPoint: any) => {
+	const zoom = (factor: number, startingPoint: Date | string | number | null | undefined, endingPoint: Date | string | number | null | undefined) => {
 		const isDate = props.mode === 'date'
 		const start = (startingPoint !== null && startingPoint !== undefined)
 			? (isDate ? new Date(startingPoint).getTime() : Number(startingPoint))
@@ -283,11 +284,6 @@ export function useKGanttLogic(props: KGanttProps) {
 		selectAllScope,
 		unselectedRows
 	}
-}
-
-export interface IGanttMarker {
-	label: string
-	position: number // percent 0-100
 }
 
 /**
@@ -418,15 +414,15 @@ export function getSnapMs(snapTo: string): number {
 }
 
 export function isTaskOverlapping(
-	task: any,
-	tasks: any[],
+	task: Partial<IGanttTask>,
+	tasks: Array<Partial<IGanttTask>>,
 	startDateField: string,
 	endDateField: string,
 	inclusiveEndDate: boolean = false
 ): boolean {
-	const isDateOnly = (val: any) => typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val)
-	const getMs = (val: any, isEnd: boolean) => {
-		const ms = new Date(val).getTime()
+	const isDateOnly = (val: unknown): val is string => typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val)
+	const getMs = (val: unknown, isEnd: boolean) => {
+		const ms = new Date(val as Date | string | number).getTime()
 		if (inclusiveEndDate && isEnd && isDateOnly(val)) {
 			return ms + 24 * 60 * 60 * 1000
 		}

@@ -1,23 +1,11 @@
 <script lang="ts" setup>
-import { useKBulkActionsLogic } from './KBulkActions.logic'
-import type { KBulkActionsProps } from '@katlux/toolkit/types'
+import { useKBulkActionsLogic, type KBulkActionsProps } from './KBulkActions.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KBulkActionsDefault from '../../presets/default/components/KBulkActions/KBulkActions.vue'
-import type { IKDatatableAction, TDataRow, IDataFilter, CFlatClientDataProvider } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 
-interface Props {
-	bulkActions?: IKDatatableAction[]
-	selectedRows?: TDataRow[]
-	selectAll?: boolean
-	unselectedRows?: TDataRow[]
-	totalCount?: number
-	filter?: IDataFilter | null
-	idKey?: string
-	datasetRows?: TDataRow[]
-	dataProvider?: CFlatClientDataProvider
-}
-const props = withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<KBulkActionsProps>(), {
 	selectAll: false,
 	bulkActions: () => [],
 	selectedRows: () => [],
@@ -29,7 +17,7 @@ const props = withDefaults(defineProps<Props>(), {
 	dataProvider: undefined
 })
 
-const { selected, dp, doAction, visibleBulkActions } = useKBulkActionsLogic(props as KBulkActionsProps)
+const { selected, dp, doAction, visibleBulkActions } = useKBulkActionsLogic(props)
 
 const presetComponent = usePresetComponent('KBulkActions', KBulkActionsDefault)
 
@@ -45,7 +33,7 @@ const templateProps = computed(() => ({
 	doAction
 }))
 
-const updateSelected = (val: any) => { selected.value = val }
+const updateSelected = (val: IKDatatableAction | null) => { selected.value = val }
 </script>
 
 <template lang="pug">

@@ -35,7 +35,7 @@ const emit = defineEmits([
 	'task-rightclick'
 ])
 
-const onUpdateTask = (payload: any) => {
+const onUpdateTask = (payload: unknown) => {
 	emit('update:task', payload)
 }
 
@@ -89,8 +89,8 @@ const templateProps = computed(() => ({
 	selectAll: selectAll.value,
 	selectAllScope: selectAllScope.value,
 	unselectedRows: unselectedRows.value,
-	filter: (props as any).filter,
-	cellSlots: { ...slots, ...((props as any).cellSlots || {}) },
+	filter: props.filter,
+	cellSlots: { ...slots, ...(props.cellSlots || {}) },
 	virtualScroll: props.virtualScroll,
 	itemHeight: props.itemHeight,
 	viewportHeight: props.viewportHeight,

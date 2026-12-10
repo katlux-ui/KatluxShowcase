@@ -1,21 +1,14 @@
 <script lang="ts" setup>
 import { computed, useSlots } from 'vue'
-import { useKTreeViewLogic, KTreeViewDefaultProps, type KTreeViewProps } from './KTreeView.logic'
+import { useKTreeViewLogic, KTreeViewDefaultProps, type ITreeViewColumn, type KTreeViewProps, type KTreeViewEmits } from './KTreeView.logic'
 import { usePresetComponent } from '#toolkit/composables/usePresetComponent'
 import KTreeViewDefault from '#toolkit/presets/default/components/KTreeView/KTreeView.vue'
 
-import type { IDataFilter } from '@katlux/providers'
+import type { IDataFilter, TDataRow } from '@katlux/providers'
 
 const props = defineProps(KTreeViewDefaultProps)
 
-const emit = defineEmits<{
-	(e: 'update:selectedRows' | 'update:unselectedRows', value: any[]): void
-	(e: 'update:selectAll', value: boolean): void
-	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
-	(e: 'update:filter', value: IDataFilter | null): void
-	(e: 'update:expandedNodes', value: any): void
-	(e: 'node-toggle', nodeId: string | number): void
-}>()
+const emit = defineEmits<KTreeViewEmits>()
 
 const {
 	expandedNodes,
@@ -39,7 +32,7 @@ const slots = useSlots()
 // Build field → header label map to pass to KDatatable
 const columnHeaders = computed(() => {
 	const map: Record<string, string> = {}
-	;(props.columns as any[]).forEach((col: any) => {
+	;(props.columns as ITreeViewColumn[]).forEach((col: ITreeViewColumn) => {
 		if (col.field && col.header) map[col.field] = col.header
 	})
 	return map
@@ -48,7 +41,7 @@ const columnHeaders = computed(() => {
 // Build field → width map to pass to KDatatable
 const columnWidths = computed(() => {
 	const map: Record<string, string> = {}
-	;(props.columns as any[]).forEach((col: any) => {
+	;(props.columns as ITreeViewColumn[]).forEach((col: ITreeViewColumn) => {
 		if (col.field && col.width) map[col.field] = col.width
 	})
 	return Object.keys(map).length ? map : undefined
@@ -57,7 +50,7 @@ const columnWidths = computed(() => {
 const mergedCellSlots = computed(() => {
 	return {
 		...slots,
-		...((props as any).cellSlots || {})
+		...(props.cellSlots || {})
 	}
 })
 
@@ -81,14 +74,14 @@ const templateProps = computed(() => ({
 	cellSlots: mergedCellSlots.value,
 	columnHeaders: columnHeaders.value,
 	columnWidths: columnWidths.value,
-	headerSlots: (props as any).headerSlots || undefined,
+	headerSlots: props.headerSlots || undefined,
 	virtualScroll: props.virtualScroll,
 	itemHeight: props.itemHeight,
 	viewportHeight: props.viewportHeight,
 	buffer: props.buffer
 }))
 
-const onUpdateSelectedRows = (val: any[]) => {
+const onUpdateSelectedRows = (val: TDataRow[]) => {
 	selectedRows.value = val
 	emit('update:selectedRows', val)
 }
@@ -102,12 +95,12 @@ const onUpdateSelectAllScope = (val: 'page' | 'dataset') => {
 	emit('update:selectAllScope', val)
 }
 
-const onUpdateUnselectedRows = (val: any[]) => {
+const onUpdateUnselectedRows = (val: TDataRow[]) => {
 	unselectedRows.value = val
 	emit('update:unselectedRows', val)
 }
 
-const onUpdateFilter = (val: any) => {
+const onUpdateFilter = (val: IDataFilter | null) => {
 	emit('update:filter', val)
 }
 </script>

@@ -1,4 +1,5 @@
 import { ref, watch, computed, type Ref } from 'vue'
+import type { TDataRow } from '@katlux/providers'
 import type { KDataIteratorLayout, KDataIteratorProps, KDataIteratorEmits } from '../../../../types'
 import { useDataProvider } from '../../composables/useDataProvider'
 
@@ -40,15 +41,15 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 		setPageSize
 	} = useDataProvider(() => props.dataProvider)
 
-	const selectedRows: Ref<any[]> = props.selectedRows !== undefined
+	const selectedRows: Ref<TDataRow[]> = props.selectedRows !== undefined
 		? ref(props.selectedRows)
 		: ref([])
 	const selectAll: Ref<boolean> = props.selectAll !== undefined
 		? ref(props.selectAll)
 		: ref(false)
 
-	const pageRows = computed<any[]>((): any[] => {
-		return (pageData.value as any[]) || []
+	const pageRows = computed<TDataRow[]>((): TDataRow[] => {
+		return (pageData.value as TDataRow[]) || []
 	})
 
 	// Two-way sync: watch external props and sync to provider

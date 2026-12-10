@@ -1,9 +1,19 @@
 import { computed, ref, watch, type PropType } from 'vue'
-import { EDataFilterOperator, type ADataProvider, type ITreeDataProvider, type TTreeRow } from '@katlux/providers'
-import type { KTreeProps, KTreeEmits } from '@katlux/toolkit/types'
+import { EDataFilterOperator, type ADataProvider, type ITreeDataProvider, type TDataRow, type TTreeRow } from '@katlux/providers'
+import type { ITreeProviderCompat, KTreeProps, KTreeEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 
 export type { KTreeProps, KTreeEmits } from '@katlux/toolkit/types'
+
+function resolveExpandedNodesSet(raw: unknown): Set<string | number> {
+	if (!raw) return new Set<string | number>()
+	const resolved = typeof raw === 'object' && 'value' in raw
+		? (raw as { value?: unknown }).value
+		: raw
+	if (resolved instanceof Set) return resolved as Set<string | number>
+	if (Array.isArray(resolved)) return new Set(resolved as Array<string | number>)
+	return new Set<string | number>()
+}
 
 export const KTreeDefaultProps = {
 	dataProvider: {
@@ -31,7 +41,7 @@ export const KTreeDefaultProps = {
 		default: false,
 	},
 	isNodeSelected: {
-		type: Function as PropType<(node: any) => boolean>,
+		type: Function as PropType<(node: TDataRow) => boolean>,
 		default: () => false,
 	},
 	selectable: {
@@ -43,11 +53,11 @@ export const KTreeDefaultProps = {
 		default: '',
 	},
 	modelValue: {
-		type: [Object, String, Number] as PropType<any>,
+		type: [Object, String, Number] as PropType<unknown>,
 		default: null,
 	},
 	selectedNode: {
-		type: [Object, String, Number] as PropType<any>,
+		type: [Object, String, Number] as PropType<unknown>,
 		default: null,
 	},
 	expandedNodes: {
@@ -59,7 +69,7 @@ export const KTreeDefaultProps = {
 		default: false,
 	},
 	itemHeight: {
-		type: [Number, Function] as PropType<number | ((node: any, index: number) => number)>,
+		type: [Number, Function] as PropType<number | ((node: TDataRow, index: number) => number)>,
 		default: 32,
 	},
 	viewportHeight: {
@@ -96,8 +106,9 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 			active: true
 		} : null
 
-		if (typeof (props.dataProvider as any)?.setFilter === 'function') {
-			(props.dataProvider as any).setFilter(filterObj, true)
+		const dp = props.dataProvider as unknown as ITreeProviderCompat | undefined
+		if (typeof dp?.setFilter === 'function') {
+			dp.setFilter(filterObj, true)
 		} else {
 			setFilter(filterObj, true)
 		}
@@ -109,21 +120,22 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 	}, { immediate: true })
 
 	const syncProviderExpanded = (nodes: Set<string | number>) => {
-		if (props.dataProvider) {
-			if (typeof (props.dataProvider as any).setExpandedNodes === 'function') {
-				(props.dataProvider as any).setExpandedNodes(nodes)
+		const dp = props.dataProvider as unknown as ITreeProviderCompat | undefined
+		if (dp) {
+			if (typeof dp.setExpandedNodes === 'function') {
+				dp.setExpandedNodes(nodes)
 			} else {
-				props.dataProvider.expandedNodes = nodes
-				if (typeof (props.dataProvider as any).clearVisibleCache === 'function') {
-					(props.dataProvider as any).clearVisibleCache()
+				dp.expandedNodes = nodes
+				if (typeof dp.clearVisibleCache === 'function') {
+					dp.clearVisibleCache()
 				}
-				if (typeof (props.dataProvider as any).updatePageData === 'function') {
-					(props.dataProvider as any).updatePageData()
+				if (typeof dp.updatePageData === 'function') {
+					dp.updatePageData()
 				}
-				if ((props.dataProvider as any).isEncryptionEnabled && typeof (props.dataProvider as any).loadPageData === 'function') {
-					(props.dataProvider as any).loadPageData()
-				} else if (typeof (props.dataProvider as any).notify === 'function') {
-					(props.dataProvider as any).notify()
+				if (dp.isEncryptionEnabled && typeof dp.loadPageData === 'function') {
+					dp.loadPageData()
+				} else if (typeof dp.notify === 'function') {
+					dp.notify()
 				}
 			}
 		}
@@ -133,9 +145,7 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 	const expandedNodes = ref<Set<string | number>>(
 		props.expandedNodes
 			? (props.expandedNodes instanceof Set ? props.expandedNodes : new Set(props.expandedNodes))
-			: (rawExpanded
-				? ('value' in (rawExpanded as any) ? (rawExpanded as any).value : rawExpanded)
-				: new Set<string | number>())
+			: resolveExpandedNodesSet(rawExpanded)
 	)
 
 	if (props.expandedNodes) {
@@ -154,10 +164,7 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 		if (props.expandedNodes !== undefined) {
 			syncProviderExpanded(expandedNodes.value)
 		} else {
-			const nextRaw = newDp?.expandedNodes
-			expandedNodes.value = nextRaw
-				? ('value' in (nextRaw as any) ? (nextRaw as any).value : nextRaw)
-				: new Set<string | number>()
+			expandedNodes.value = resolveExpandedNodesSet(newDp?.expandedNodes)
 		}
 		if (props.searchtext) {
 			const filterObj = {
@@ -165,8 +172,9 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 				field: { [props.labelField || 'name']: props.searchtext },
 				active: true
 			}
-			if (typeof (newDp as any)?.setFilter === 'function') {
-				(newDp as any).setFilter(filterObj, true)
+			const dp = newDp as unknown as ITreeProviderCompat | undefined
+			if (typeof dp?.setFilter === 'function') {
+				dp.setFilter(filterObj, true)
 			} else {
 				setFilter(filterObj, true)
 			}
@@ -178,9 +186,7 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 
 		if (typeof props.dataProvider?.toggleNode === 'function') {
 			props.dataProvider.toggleNode(nodeId)
-			const raw = props.dataProvider.expandedNodes
-			const current = raw ? ('value' in (raw as any) ? (raw as any).value : raw) : []
-			expandedNodes.value = new Set(current)
+			expandedNodes.value = new Set(resolveExpandedNodesSet(props.dataProvider.expandedNodes))
 		} else {
 			if (expandedNodes.value.has(nodeId)) {
 				expandedNodes.value.delete(nodeId)
@@ -197,7 +203,7 @@ export function useKTreeLogic(props: KTreeProps, emit?: KTreeEmits) {
 		emit?.('update:expandedNodes', emitted)
 	}
 
-	const selectNode = (node: any) => {
+	const selectNode = (node: unknown) => {
 		if (props.disabled) return
 		emit?.('update:modelValue', node)
 		emit?.('update:selectedNode', node)

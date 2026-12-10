@@ -294,6 +294,13 @@ export interface IDataProviderLike {
 	off?(event: string, listener?: (...args: unknown[]) => void): void
 }
 
+export interface ITreeProviderCompat extends IDataProviderLike {
+	setExpandedNodes?(nodes: Set<string | number>): void
+	clearVisibleCache?(): void
+	updatePageData?(): void
+	notify?(): void
+}
+
 export interface IUseDataProviderOptions<_TRow = TDataRow> {
 	currentPage?: Ref<number> | WritableComputedRef<number>
 	pageSize?: Ref<number> | WritableComputedRef<number>
@@ -744,9 +751,9 @@ export interface KAlertEmits {
 }
 
 export interface KBulkActionsProps {
-	bulkActions: IKDatatableAction[]
-	selectedRows: TDataRow[]
-	selectAll: boolean
+	bulkActions?: IKDatatableAction[]
+	selectedRows?: TDataRow[]
+	selectAll?: boolean
 	unselectedRows?: TDataRow[]
 	totalCount?: number
 	filter?: IDataFilter | null
@@ -986,6 +993,8 @@ export type KDataIteratorLayout = 'list' | 'grid'
 export interface KDataIteratorProps {
 	dataProvider: ADataProvider
 	visibleFields?: Array<string> | null
+	rowActions?: IKDatatableAction[]
+	bulkActions?: IKDatatableAction[]
 	loading?: boolean
 	search?: string
 	pageSize?: number
@@ -1021,6 +1030,12 @@ export type KDataIteratorEmits = {
 export interface KDatatableProps {
 	dataProvider: ADataProvider
 	visibleFields?: Array<string> | null
+	rowActions?: Array<IKDatatableAction>
+	bulkActions?: Array<IKDatatableAction>
+	cellSlots?: Record<string, unknown>
+	headerSlots?: Record<string, unknown>
+	columnHeaders?: Record<string, string>
+	columnWidths?: Record<string, string>
 	emptyStateText?: string
 	emptyFilterStateText?: string
 	currentPage?: number
@@ -1135,6 +1150,11 @@ export interface IGanttTaskMapping {
 	title?: string
 	taskTypeField?: string
 	appearanceField?: string
+}
+
+export interface IGanttMarker {
+	label: string
+	position: number // percent 0-100
 }
 
 export interface KGanttProps {
@@ -1408,6 +1428,21 @@ export interface KTreePickerProps {
 	itemHeight?: number
 	viewportHeight?: number
 	buffer?: number
+}
+
+export interface KTreePickerEmits {
+	(e: 'update:modelValue', value: unknown): void
+	(e: 'update:expandedNodes', value: Set<string | number> | (string | number)[]): void
+	(e: 'update:scrollState', value: { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }): void
+	(e: 'update:isOptionsOpen', value: boolean): void
+	(e: 'update:searchtext', value: string): void
+	(e: 'node-toggle', nodeId: string | number): void
+	(e: 'blur', event: FocusEvent): void
+}
+
+export interface IKTreePickerPresetRef {
+	recalculateHeight?: () => void
+	calculatedHeight?: number
 }
 
 export interface ITreeViewColumn {

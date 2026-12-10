@@ -1,9 +1,15 @@
-import { computed, ref, watch, getCurrentInstance } from 'vue'
+import { computed, ref, watch, getCurrentInstance, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { KPaginationProps, KPaginationEmits } from '@katlux/toolkit/types'
+import type { IDataProviderLike, KPaginationProps, KPaginationEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 
 export type { KPaginationProps, KPaginationEmits } from '@katlux/toolkit/types'
+
+function readNumericProviderProp(prop: number | Ref<number> | { value?: number } | undefined): number | undefined {
+	if (typeof prop === 'number') return prop
+	if (prop && typeof prop === 'object' && 'value' in prop) return prop.value
+	return undefined
+}
 
 export const KPaginationDefaultProps = {
 	maxVisiblePages: 10,
@@ -17,33 +23,33 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 	const localPageSize = ref(props.pageSize ?? 10)
 
 	watch(() => props.modelValue, (val) => {
-		const dp = props.dataProvider
-		const currentDpPage = (dp as any)?.currentPage?.value ?? dp?.currentPage
+		const dp = props.dataProvider as unknown as IDataProviderLike | undefined
+		const currentDpPage = readNumericProviderProp(dp?.currentPage)
 		if (val !== undefined && val !== localCurrentPage.value && val !== currentDpPage) {
 			localCurrentPage.value = val
-			if (dp && typeof (dp as any).setCurrentPage === 'function') {
+			if (dp && typeof dp.setCurrentPage === 'function') {
 				dp.setCurrentPage(val)
 			}
 		}
 	})
 
 	watch(() => props.currentPage, (val) => {
-		const dp = props.dataProvider
-		const currentDpPage = (dp as any)?.currentPage?.value ?? dp?.currentPage
+		const dp = props.dataProvider as unknown as IDataProviderLike | undefined
+		const currentDpPage = readNumericProviderProp(dp?.currentPage)
 		if (val !== undefined && val !== localCurrentPage.value && val !== currentDpPage) {
 			localCurrentPage.value = val
-			if (dp && typeof (dp as any).setCurrentPage === 'function') {
+			if (dp && typeof dp.setCurrentPage === 'function') {
 				dp.setCurrentPage(val)
 			}
 		}
 	})
 
 	watch(() => props.pageSize, (val) => {
-		const dp = props.dataProvider
-		const currentDpSize = (dp as any)?.pageSize?.value ?? dp?.pageSize
+		const dp = props.dataProvider as unknown as IDataProviderLike | undefined
+		const currentDpSize = readNumericProviderProp(dp?.pageSize)
 		if (val !== undefined && val !== localPageSize.value && val !== currentDpSize) {
 			localPageSize.value = val
-			if (dp && typeof (dp as any).setPageSize === 'function') {
+			if (dp && typeof dp.setPageSize === 'function') {
 				dp.setPageSize(val)
 			}
 		}
@@ -68,8 +74,8 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 		return localCurrentPage.value
 	})
 
-	let route: any
-	let router: any
+	let route: ReturnType<typeof useRoute> | undefined
+	let router: ReturnType<typeof useRouter> | undefined
 	if (getCurrentInstance() && props.urlPageParam) {
 		try {
 			route = useRoute()
@@ -86,8 +92,8 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 		const parsed = parseInt(String(route.query[urlParamKey.value]), 10)
 		if (!isNaN(parsed) && parsed > 0 && parsed !== currentPage.value) {
 			localCurrentPage.value = parsed
-			const dp = props.dataProvider
-			if (dp && typeof (dp as any).setCurrentPage === 'function') {
+			const dp = props.dataProvider as unknown as IDataProviderLike | undefined
+			if (dp && typeof dp.setCurrentPage === 'function') {
 				dp.setCurrentPage(parsed)
 			}
 		}
@@ -120,15 +126,15 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 			const target = !isNaN(parsed) && parsed > 0 ? parsed : 1
 			if (target !== currentPage.value) {
 				localCurrentPage.value = target
-				const dp = props.dataProvider
-				if (dp && typeof (dp as any).setCurrentPage === 'function') {
+				const dp = props.dataProvider as unknown as IDataProviderLike | undefined
+				if (dp && typeof dp.setCurrentPage === 'function') {
 					dp.setCurrentPage(target)
 				}
 			}
 		} else if (currentPage.value !== 1) {
 			localCurrentPage.value = 1
-			const dp = props.dataProvider
-			if (dp && typeof (dp as any).setCurrentPage === 'function') {
+			const dp = props.dataProvider as unknown as IDataProviderLike | undefined
+			if (dp && typeof dp.setCurrentPage === 'function') {
 				dp.setCurrentPage(1)
 			}
 		}
@@ -193,12 +199,12 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 			return
 		}
 		localCurrentPage.value = item
-		const dp = props.dataProvider
+		const dp = props.dataProvider as unknown as IDataProviderLike | undefined
 		if (typeof dp?.setCurrentPage === 'function') {
 			dp.setCurrentPage(item)
 		} else if (dp) {
-			if (typeof (dp.currentPage as any) === 'object' && 'value' in (dp.currentPage as any)) {
-				(dp.currentPage as any).value = item
+			if (dp.currentPage && typeof dp.currentPage === 'object' && 'value' in dp.currentPage) {
+				;(dp.currentPage as { value: number }).value = item
 			} else {
 				dp.currentPage = item
 			}

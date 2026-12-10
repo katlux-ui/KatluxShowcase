@@ -1,12 +1,12 @@
 import { ref, watch, computed } from 'vue'
 import type { IKDatatableAction, TDataRow } from '@katlux/providers'
 import { CFlatClientDataProvider } from '@katlux/providers'
-import type { KBulkActionsProps, TBulkActionsPayload } from '@katlux/toolkit/types'
+import type { IVirtualTreeRow, KBulkActionsProps, TBulkActionsPayload } from '@katlux/toolkit/types'
 
 export type { KBulkActionsProps, TBulkActionsPayload } from '@katlux/toolkit/types'
 
-function extractRowKey(row: any, idKey: string): any {
-	return row?.[idKey] ?? row?.id ?? row?._id ?? row
+function extractRowKey(row: TDataRow, idKey: string): string | number {
+	return (row?.[idKey] ?? row?.id ?? row?._id ?? row) as string | number
 }
 
 function resolveEffectiveSelectedRows(props: KBulkActionsProps): TDataRow[] {
@@ -20,12 +20,12 @@ function resolveEffectiveSelectedRows(props: KBulkActionsProps): TDataRow[] {
 		const idKey = props.idKey || 'id'
 		const unselectedList = props.unselectedRows || []
 		if (unselectedList.length === 0) {
-			return props.datasetRows.filter(row => row && !(row as any).__skeleton && !(row as any).__error)
+			return props.datasetRows.filter(row => row && !(row as IVirtualTreeRow).__skeleton && !(row as IVirtualTreeRow).__error)
 		}
 		const unselectedSet = new Set(unselectedList)
 		const unselectedKeys = new Set(unselectedList.map(r => extractRowKey(r, idKey)))
 		return props.datasetRows.filter(row => {
-			if (!row || (row as any).__skeleton || (row as any).__error) return false
+			if (!row || (row as IVirtualTreeRow).__skeleton || (row as IVirtualTreeRow).__error) return false
 			if (unselectedSet.has(row)) return false
 			return !unselectedKeys.has(extractRowKey(row, idKey))
 		})
@@ -120,24 +120,26 @@ export function useKBulkActionsLogic(props: KBulkActionsProps) {
 	const dp = props.dataProvider ?? new CFlatClientDataProvider()
 
 	const visibleBulkActions = computed(() => {
-		const hasVisiblePredicates = props.bulkActions.some(action => Boolean(action.visible))
+		const actions = props.bulkActions || []
+		const selectAll = Boolean(props.selectAll)
+		const hasVisiblePredicates = actions.some(action => Boolean(action.visible))
 		const effectiveRows = hasVisiblePredicates ? resolveEffectiveSelectedRows(props) : []
-		return props.bulkActions.filter(action => {
+		return actions.filter(action => {
 			if (!action.visible) return true
-			if (!props.selectAll && effectiveRows.length === 0) {
+			if (!selectAll && effectiveRows.length === 0) {
 				try {
-					return Boolean(action.visible([], props.selectAll))
+					return Boolean(action.visible([], selectAll))
 				} catch (err) {
 					console.error(`[KBulkActions] Error evaluating action visible predicate for "${action.label}":`, err)
 					return false
 				}
 			}
-			const applicable = getApplicableRows(action, effectiveRows, props.selectAll)
+			const applicable = getApplicableRows(action, effectiveRows, selectAll)
 			if (applicable.length > 0) return true
-			if (props.selectAll && effectiveRows.length === 0) {
+			if (selectAll && effectiveRows.length === 0) {
 				if (typeof action.visible === 'function' && action.visible.length >= 2) {
 					try {
-						return Boolean(action.visible(effectiveRows, props.selectAll))
+						return Boolean(action.visible(effectiveRows, selectAll))
 					} catch (err) {
 						console.error(`[KBulkActions] Error evaluating bulk action visible predicate for "${action.label}":`, err)
 						return false
@@ -157,21 +159,22 @@ export function useKBulkActionsLogic(props: KBulkActionsProps) {
 		})))
 	}, { immediate: true })
 
-	function doAction(action: any) {
-		const act = action as IKDatatableAction
+	function doAction(action: Partial<IKDatatableAction> | null | undefined) {
+		const act = action as IKDatatableAction | null | undefined
 		if (act && act.action) {
 			const idKey = props.idKey || 'id'
-			const getRowKey = (r: any) => extractRowKey(r, idKey)
+			const selectAll = Boolean(props.selectAll)
+			const getRowKey = (r: TDataRow) => extractRowKey(r, idKey)
 			const effectiveRows = resolveEffectiveSelectedRows(props)
 			const selectedRowKeys = effectiveRows.map(getRowKey)
 			const unselectedRowKeys = (props.unselectedRows || []).map(getRowKey)
 
-			const applicableRows = getApplicableRows(act, effectiveRows, props.selectAll)
+			const applicableRows = getApplicableRows(act, effectiveRows, selectAll)
 
 			// Attach context properties directly to applicableRows array for destructuring
 			const payload = [...applicableRows] as TBulkActionsPayload
 			Object.defineProperties(payload, {
-				isAllSelected: { value: Boolean(props.selectAll), enumerable: false, configurable: true, writable: true },
+				isAllSelected: { value: selectAll, enumerable: false, configurable: true, writable: true },
 				selectedRows: { value: effectiveRows, enumerable: false, configurable: true, writable: true },
 				selectedRowKeys: { value: selectedRowKeys, enumerable: false, configurable: true, writable: true },
 				unselectedRows: { value: props.unselectedRows || [], enumerable: false, configurable: true, writable: true },
@@ -179,7 +182,7 @@ export function useKBulkActionsLogic(props: KBulkActionsProps) {
 				filter: { value: props.filter, enumerable: false, configurable: true, writable: true }
 			})
 
-			act.action(payload, props.selectAll, props.filter)
+			act.action(payload, selectAll, props.filter)
 		}
 	}
 
