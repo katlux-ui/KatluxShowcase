@@ -48,7 +48,7 @@ export type ICWebCryptoOptions = IBaseEncryptionProviderOptions
  * - Non-Goals: Client-side trojan, keylogger, or DOM-scraping malware defense is out of scope
  *   and remains the responsibility of the client endpoint device owner.
  */
-export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
+export class CWebCryptoEncryptionProvider extends AEncryptionProvider<IResolvedWebCryptoKey, CryptoKey> {
 	private _defaultKdf: TKdfStrategy = 'pbkdf2'
 	private _maxAllowedIterations?: number
 	private _cachedKey?: CryptoKey
@@ -501,12 +501,13 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 		return res
 	}
 
-	static override isEncrypted(payload: any): boolean {
+	static override isEncrypted(payload: unknown): boolean {
 		if (!payload || typeof payload !== 'object') return false
-		return payload.__encrypted === true && typeof payload.ciphertext === 'string' && typeof payload.iv === 'string'
+		const env = payload as Record<string, unknown>
+		return env.__encrypted === true && typeof env.ciphertext === 'string' && typeof env.iv === 'string'
 	}
 
-	override isEncrypted(payload: any): boolean {
+	override isEncrypted(payload: unknown): boolean {
 		return CWebCryptoEncryptionProvider.isEncrypted(payload)
 	}
 
@@ -565,7 +566,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider {
 	protected override async _resolveEncryptKeyMaterial(options?: IEncryptionContext): Promise<IResolvedWebCryptoKey> {
 		return this.resolveCryptoKey(
 			options?.key,
-			options?.kdf as any,
+			options?.kdf,
 			options?.kdfSalt,
 			options,
 			undefined,

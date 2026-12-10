@@ -20,6 +20,15 @@ import { CECDHEncryptionProvider, type TECDHCurve } from './CECDHEncryptionProvi
 import { CNodeCryptoEncryptionProvider, type ICNodeCryptoOptions } from './CNodeCryptoEncryptionProvider'
 import { pickProviderOptions } from './encryptionHelpers'
 
+interface IAsymmetricKeyObject {
+	publicKey?: CryptoKey
+	privateKey?: CryptoKey
+	recipientPublicKey?: CryptoKey
+	recipientPrivateKey?: CryptoKey
+	type?: string
+	curve?: TECDHCurve
+}
+
 export type IAesGcmProviderCreateOptions = ICWebCryptoOptions & {
 	key?: TKeyProvider
 }
@@ -147,9 +156,9 @@ export class EncryptionProviderFactory {
 			if (typeof options.key === 'string') {
 				console.warn('[createEncryptionProvider] Warning: RSA-OAEP requires CryptoKey instances (publicKey/privateKey), not string passphrases. Pass valid CryptoKeys or use AES-GCM for string passphrases.')
 			}
-			const keyObj = (typeof options.key === 'object' && options.key !== null) ? (options.key as any) : undefined
-			const pub = options.publicKey || options.recipientPublicKey || keyObj?.publicKey || keyObj?.recipientPublicKey || (keyObj?.type === 'public' ? keyObj : undefined)
-			const priv = options.privateKey || options.recipientPrivateKey || keyObj?.privateKey || keyObj?.recipientPrivateKey || (keyObj?.type === 'private' ? keyObj : undefined)
+			const keyObj = (typeof options.key === 'object' && options.key !== null) ? (options.key as IAsymmetricKeyObject) : undefined
+			const pub = options.publicKey || options.recipientPublicKey || keyObj?.publicKey || keyObj?.recipientPublicKey || (keyObj?.type === 'public' ? (keyObj as CryptoKey) : undefined)
+			const priv = options.privateKey || options.recipientPrivateKey || keyObj?.privateKey || keyObj?.recipientPrivateKey || (keyObj?.type === 'private' ? (keyObj as CryptoKey) : undefined)
 			return new CRSAEncryptionProvider({
 				...constructorOptions,
 				...(pub !== undefined ? { publicKey: pub } : {}),
@@ -161,11 +170,11 @@ export class EncryptionProviderFactory {
 			if (typeof options.key === 'string') {
 				console.warn('[createEncryptionProvider] Warning: ECDH requires CryptoKey instances (recipientPublicKey/recipientPrivateKey), not string passphrases. Pass valid CryptoKeys or use AES-GCM for string passphrases.')
 			}
-			const keyObj = (typeof options.key === 'object' && options.key !== null) ? (options.key as any) : undefined
-			const pub = options.recipientPublicKey || options.publicKey || keyObj?.recipientPublicKey || keyObj?.publicKey || (keyObj?.type === 'public' ? keyObj : undefined)
-			const priv = options.recipientPrivateKey || options.privateKey || keyObj?.recipientPrivateKey || keyObj?.privateKey || (keyObj?.type === 'private' ? keyObj : undefined)
+			const keyObj = (typeof options.key === 'object' && options.key !== null) ? (options.key as IAsymmetricKeyObject) : undefined
+			const pub = options.recipientPublicKey || options.publicKey || keyObj?.recipientPublicKey || keyObj?.publicKey || (keyObj?.type === 'public' ? (keyObj as CryptoKey) : undefined)
+			const priv = options.recipientPrivateKey || options.privateKey || keyObj?.recipientPrivateKey || keyObj?.privateKey || (keyObj?.type === 'private' ? (keyObj as CryptoKey) : undefined)
 			const algCurve = rawAlg.includes('P-521') ? 'P-521' : rawAlg.includes('P-384') ? 'P-384' : rawAlg.includes('P-256') ? 'P-256' : undefined
-			const curve = options.curve || keyObj?.curve || (pub?.algorithm as any)?.namedCurve || (priv?.algorithm as any)?.namedCurve || algCurve
+			const curve = options.curve || keyObj?.curve || ((pub?.algorithm as Partial<EcKeyAlgorithm> | undefined)?.namedCurve as TECDHCurve | undefined) || ((priv?.algorithm as Partial<EcKeyAlgorithm> | undefined)?.namedCurve as TECDHCurve | undefined) || algCurve
 			return new CECDHEncryptionProvider({
 				...constructorOptions,
 				...(pub !== undefined ? { recipientPublicKey: pub } : {}),

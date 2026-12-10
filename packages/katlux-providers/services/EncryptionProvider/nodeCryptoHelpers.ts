@@ -13,7 +13,7 @@ let cachedNodeCrypto: typeof NodeCrypto | undefined
 /** Lazily resolves Node's built-in `node:crypto` module without a static import that triggers Vite browser-externalization warnings. */
 export function getNodeCrypto(): typeof NodeCrypto {
 	if (cachedNodeCrypto) return cachedNodeCrypto
-	const proc = (globalThis as any).process
+	const proc = (globalThis as { process?: { getBuiltinModule?: (id: string) => typeof NodeCrypto | undefined } }).process
 	if (proc && typeof proc.getBuiltinModule === 'function') {
 		const mod = proc.getBuiltinModule('node:crypto')
 		if (mod) {
@@ -25,7 +25,7 @@ export function getNodeCrypto(): typeof NodeCrypto {
 }
 
 const crypto = new Proxy({} as typeof NodeCrypto, {
-	get: (_target, prop) => (getNodeCrypto() as any)[prop]
+	get: (_target, prop) => Reflect.get(getNodeCrypto(), prop)
 })
 
 export interface ICachedNodeKeyEntry {

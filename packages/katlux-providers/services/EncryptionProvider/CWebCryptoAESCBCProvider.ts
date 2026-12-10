@@ -37,7 +37,7 @@ import {
  * Upon decryption, the HMAC is strictly verified before CBC decryption to mitigate
  * padding oracle, AAD framing ambiguity, and bit-flipping attacks.
  */
-export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
+export class CWebCryptoAESCBCProvider extends AEncryptionProvider<IDerivedCBCKeys, IDerivedCBCKeys, IEncryptedPayload & { iv: string; tag: string }> {
 	private static readonly _MAC_DOMAIN = textEncoder.encode('katlux:cbc-hmac:v1')
 	private static readonly _DEFAULT_MAC_ALG = 'AES-CBC-256+HMAC-SHA-256'
 
@@ -221,7 +221,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		return await this._resolveEncryptCBCKeys(keyProvider, kdfOverride, saltOverride, options, iterationsOverride)
 	}
 
-	private async _importNonPassphraseCBCKeys(rawKey: any, currentKeyId: string): Promise<IDerivedCBCKeys | null> {
+	private async _importNonPassphraseCBCKeys(rawKey: unknown, currentKeyId: string): Promise<IDerivedCBCKeys | null> {
 		const subtle = getSubtleCrypto()
 
 		// Pre-derived key pair handling: { encKey, macKey } (supports non-extractable CryptoKeys)
@@ -353,7 +353,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 
 		try {
 			if (kdf === 'pbkdf2') {
-				const saltBytes = CKeyManager.resolveSalt(saltSource as any)
+				const saltBytes = CKeyManager.resolveSalt(saltSource)
 				saltStr = CKeyManager.toBase64(saltBytes)
 				kdfType = 'PBKDF2'
 				iterNum = iterations!
@@ -376,7 +376,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 					512
 				)
 			} else if (kdf === 'hkdf') {
-				const saltBytes = CKeyManager.resolveSalt(saltSource as any)
+				const saltBytes = CKeyManager.resolveSalt(saltSource)
 				saltStr = CKeyManager.toBase64(saltBytes)
 				kdfType = 'HKDF'
 
@@ -660,12 +660,13 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 		return await derivePromise
 	}
 
-	static override isEncrypted(payload: any): boolean {
+	static override isEncrypted(payload: unknown): boolean {
 		if (!payload || typeof payload !== 'object') return false
-		return payload.__encrypted === true && typeof payload.ciphertext === 'string' && typeof payload.iv === 'string'
+		const env = payload as Record<string, unknown>
+		return env.__encrypted === true && typeof env.ciphertext === 'string' && typeof env.iv === 'string'
 	}
 
-	override isEncrypted(payload: any): boolean {
+	override isEncrypted(payload: unknown): boolean {
 		return CWebCryptoAESCBCProvider.isEncrypted(payload)
 	}
 
@@ -678,7 +679,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider {
 	protected override async _resolveEncryptKeyMaterial(options?: IEncryptionContext): Promise<IDerivedCBCKeys> {
 		return this.resolveCBCKeys(
 			options?.key,
-			options?.kdf as any,
+			options?.kdf,
 			options?.kdfSalt,
 			options,
 			undefined,

@@ -171,8 +171,8 @@ describe('BUG-097: Cryptographic Provider Hardening', () => {
 				}
 			})
 			expect(decRsa.good).toBe('ok')
-			expect(decRsa.__decryptErrors.wrongKey).toBeInstanceOf(Error)
-			expect(decRsa.__decryptErrors.badKid).toBeInstanceOf(Error)
+			expect(decRsa.__decryptErrors?.wrongKey).toBeInstanceOf(Error)
+			expect(decRsa.__decryptErrors?.badKid).toBeInstanceOf(Error)
 			expect(rsaErrors).toContain('wrongKey')
 			expect(rsaErrors).toContain('badKid')
 
@@ -203,8 +203,8 @@ describe('BUG-097: Cryptographic Provider Hardening', () => {
 			expect(decEcdh.good).toBe('ecdh-ok')
 			expect(decEcdh.wrongKey).toBe('[⚠ Decryption Error]')
 			expect(decEcdh.badKid).toBe('[⚠ Decryption Error]')
-			expect(decEcdh.__decryptErrors.wrongKey).toBeInstanceOf(Error)
-			expect(decEcdh.__decryptErrors.badKid).toBeInstanceOf(Error)
+			expect(decEcdh.__decryptErrors?.wrongKey).toBeInstanceOf(Error)
+			expect(decEcdh.__decryptErrors?.badKid).toBeInstanceOf(Error)
 		})
 	})
 

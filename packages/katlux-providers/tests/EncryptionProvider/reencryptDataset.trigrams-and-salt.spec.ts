@@ -227,7 +227,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Trigram
 				})
 
 				expect(batchResult.migratedCount).toBe(1)
-				const patch = batchResult.rows[0].patch
+				const patch = batchResult.rows[0].patch as Record<string, unknown>
 				expect(patch.city_bidx).toBe(expectedToken)
 
 				// Explicit legacyUnscopedTokens opt-out preserves unscoped tokens when migrating legacy schemas
@@ -244,7 +244,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Trigram
 						version: 'v1'
 					}
 				})
-				expect(legacyResult.rows[0].patch.city_bidx).toBe(legacyExpectedToken)
+				expect((legacyResult.rows[0].patch as Record<string, unknown>).city_bidx).toBe(legacyExpectedToken)
 			})
 
 			it('adds schema/version metadata and version tags to regenerated blind index tokens', async () => {
@@ -275,7 +275,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — Trigram
 				})
 
 				expect(batchResult.migratedCount).toBe(1)
-				const patch = batchResult.rows[0].patch
+				const patch = batchResult.rows[0].patch as Record<string, unknown>
 				expect(patch.name_bidx_version).toBe('v2')
 				expect(patch.name_bidx).toMatch(/^v2:[0-9a-f]{64}$/)
 				expect(batchResult.rows[0].updatedFields).toContain('name_bidx_version')

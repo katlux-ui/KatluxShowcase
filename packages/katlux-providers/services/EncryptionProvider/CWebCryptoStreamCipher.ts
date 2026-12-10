@@ -433,7 +433,7 @@ export class CWebCryptoStreamCipher {
 			}
 		})
 
-		;(transformStream as any).getBufferedBytes = getBufferedBytes
+		;(transformStream as unknown as IStreamWithBufferMetric<Uint8Array, Uint8Array>).getBufferedBytes = getBufferedBytes
 		return transformStream as IStreamWithBufferMetric<Uint8Array, Uint8Array>
 	}
 
@@ -474,7 +474,7 @@ export class CWebCryptoStreamCipher {
 				if (hasKeyringEntry(keyring, kid)) {
 					const candidate = lookupKeyringEntry(keyring, kid)
 					return await CWebCryptoStreamCipher._resolveWrappingKey(
-						candidate as any,
+						candidate as CryptoKey | TKeyProvider,
 						`keyring[${kid}]`,
 						salt,
 						options.kdfIterations,
@@ -536,13 +536,14 @@ export class CWebCryptoStreamCipher {
 					let unwrappingKey: CryptoKey
 					try {
 						unwrappingKey = await resolveUnwrappingKey(headerInfo.kid, headerInfo.salt)
-					} catch (err: any) {
+					} catch (err: unknown) {
+						const errObj = (err && typeof err === 'object') ? (err as { message?: unknown; code?: unknown }) : undefined
 						if (
-							err?.message === 'ERR_STREAM_UNSUPPORTED' ||
-							err?.code === 'ERR_EXCESSIVE_KDF_ITERATIONS' ||
-							err?.code === 'ERR_INSUFFICIENT_KDF_ITERATIONS' ||
-							err?.code === 'ERR_MISSING_KDF_SALT' ||
-							(typeof err?.message === 'string' && err.message.includes('ERR_INVALID_KEY_TYPE'))
+							errObj?.message === 'ERR_STREAM_UNSUPPORTED' ||
+							errObj?.code === 'ERR_EXCESSIVE_KDF_ITERATIONS' ||
+							errObj?.code === 'ERR_INSUFFICIENT_KDF_ITERATIONS' ||
+							errObj?.code === 'ERR_MISSING_KDF_SALT' ||
+							(typeof errObj?.message === 'string' && errObj.message.includes('ERR_INVALID_KEY_TYPE'))
 						) {
 							throw err
 						}
@@ -610,7 +611,7 @@ export class CWebCryptoStreamCipher {
 			}
 		})
 
-		;(transformStream as any).getBufferedBytes = getBufferedBytes
+		;(transformStream as unknown as IStreamWithBufferMetric<Uint8Array, Uint8Array>).getBufferedBytes = getBufferedBytes
 		return transformStream as IStreamWithBufferMetric<Uint8Array, Uint8Array>
 	}
 
@@ -626,7 +627,7 @@ export class CWebCryptoStreamCipher {
 			if (done) break
 			if (value) chunks.push(value)
 		}
-		return new Blob(chunks as any[], { type: 'application/octet-stream' })
+		return new Blob(chunks as BlobPart[], { type: 'application/octet-stream' })
 	}
 
 	/**
@@ -645,7 +646,7 @@ export class CWebCryptoStreamCipher {
 			if (done) break
 			if (value) chunks.push(value)
 		}
-		return new Blob(chunks as any[], { type: mimeType || 'application/octet-stream' })
+		return new Blob(chunks as BlobPart[], { type: mimeType || 'application/octet-stream' })
 	}
 }
 

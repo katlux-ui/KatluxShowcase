@@ -301,7 +301,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		return this._stateVersion
 	}
 
-	private _listeners: Set<TDataProviderListener<this>> = new Set()
+	private _listeners: Set<TDataProviderListener<never>> = new Set()
 	private _stateListeners: Set<TDataProviderStateChangeListener<TRow>> = new Set()
 	private _sortListeners: Set<(sortList: IDataSort[]) => void> = new Set()
 	private _filterListeners: Set<(filter: IDataFilter | null) => void> = new Set()
@@ -443,7 +443,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		try {
 			this._listeners.forEach((listener) => {
 				try {
-					listener(this)
+					listener(this as never)
 				} catch (e) {
 					console.error('[Katlux Providers] Listener error:', e)
 				}

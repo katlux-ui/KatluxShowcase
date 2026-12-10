@@ -1,6 +1,6 @@
 # [TASK-193-19] Eliminate no-explicit-any in @katlux/providers EncryptionProvider core ciphers and helpers
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/providers
@@ -9,6 +9,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-10T00:47:23.114Z
 - **Updated**: 2026-12-10
+- **Closed At**: 2026-12-10T12:21:11.623Z
 
 ---
 
@@ -26,6 +27,6 @@ packages/katlux-providers/services/EncryptionProvider top-level provider classes
 
 ## 3. Acceptance Criteria
 
-- [ ] Replace unintended explicit any usages in AEncryptionProvider and concrete C* encryption provider/cipher classes (8 files)
-- [ ] Replace unintended explicit any usages in encryptionFactory, cryptoUtils, encryptionHelpers, nodeCryptoHelpers, and index (5 files)
-- [ ] Verify npm run ai:check and npm run ai:test pass cleanly
+- [x] Replace unintended explicit any usages in AEncryptionProvider and concrete C* encryption provider/cipher classes (8 files)
+- [x] Replace unintended explicit any usages in encryptionFactory, cryptoUtils, encryptionHelpers, nodeCryptoHelpers, and index (5 files)
+- [x] Verify npm run ai:check and npm run ai:test pass cleanly

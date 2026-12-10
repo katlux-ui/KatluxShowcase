@@ -4,6 +4,7 @@ import type {
 	IEncryptionContext,
 	IEncryptionOperationOptions,
 	IKeyPair,
+	TCbcKeyProvider,
 	TKeyProvider
 } from './types'
 import { AEncryptionProvider, type IDecryptBatchSession, type IEncryptRecordSession } from './AEncryptionProvider'
@@ -48,7 +49,7 @@ interface IRsaDecryptBatchSession extends IDecryptBatchSession {
  * authenticity is required, sign payloads with a digital signature (e.g. ECDSA/RSA-PSS) or use
  * authenticated symmetric role keys (AES-GCM) governed by database role permissions.
  */
-export class CRSAEncryptionProvider extends AEncryptionProvider {
+export class CRSAEncryptionProvider extends AEncryptionProvider<IRsaKeyMaterial, CryptoKey, IEncryptedPayload & { iv: string }, { wrappedKey?: string }> {
 	protected override _usesAsymmetricEnvelopeSignature = true
 	private publicKey?: CryptoKey
 	private privateKey?: CryptoKey
@@ -57,13 +58,27 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		return this.privateKey
 	}
 
-	override setDefaultKey(key: TKeyProvider | IKeyPair | Record<string, any>): void {
+	override setDefaultKey(key: TCbcKeyProvider | IKeyPair | {
+		publicKey?: CryptoKey
+		privateKey?: CryptoKey
+		recipientPublicKey?: CryptoKey
+		recipientPrivateKey?: CryptoKey
+		algorithm?: KeyAlgorithm
+		type?: string
+	}): void {
 		if (key === undefined || key === null) {
 			this.clearKeys()
 			return
 		}
 		if (typeof key === 'object') {
-			const k = key as any
+			const k = key as {
+				publicKey?: CryptoKey
+				privateKey?: CryptoKey
+				recipientPublicKey?: CryptoKey
+				recipientPrivateKey?: CryptoKey
+				algorithm?: KeyAlgorithm
+				type?: string
+			}
 			if ('publicKey' in k || 'privateKey' in k || 'recipientPublicKey' in k || 'recipientPrivateKey' in k) {
 				if (k.publicKey) this.setPublicKey(k.publicKey)
 				if (k.recipientPublicKey) this.setPublicKey(k.recipientPublicKey)
@@ -181,12 +196,13 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		return await CKeyManager.exportPrivateKeyToPEM(key)
 	}
 
-	static override isEncrypted(payload: any): boolean {
+	static override isEncrypted(payload: unknown): boolean {
 		if (!payload || typeof payload !== 'object') return false
-		return payload.__encrypted === true && typeof payload.ciphertext === 'string' && typeof payload.iv === 'string' && (typeof payload.wrappedKey === 'string' || payload.sharedKey === true)
+		const env = payload as Record<string, unknown>
+		return env.__encrypted === true && typeof env.ciphertext === 'string' && typeof env.iv === 'string' && (typeof env.wrappedKey === 'string' || env.sharedKey === true)
 	}
 
-	override isEncrypted(payload: any): boolean {
+	override isEncrypted(payload: unknown): boolean {
 		return CRSAEncryptionProvider.isEncrypted(payload)
 	}
 
@@ -349,24 +365,25 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 	}
 
 	protected override _prepareFieldDecryptContext(
-		item: Record<string, any>,
+		item: Record<string, unknown>,
 		_field: string,
 		payload: IEncryptedPayload,
 		options?: IEncryptionContext
 	): { payload: IEncryptedPayload; options?: IEncryptionContext } {
-		if (!payload.wrappedKey && item.wrappedKey) {
+		if (!payload.wrappedKey && typeof item.wrappedKey === 'string') {
 			return { payload: { ...payload, wrappedKey: item.wrappedKey }, options }
 		}
 		return { payload, options }
 	}
 
 	protected override _finalizeDecryptedRecord(
-		item: Record<string, any>,
-		result: Record<string, any>
+		item: Record<string, unknown>,
+		result: Record<string, unknown>
 	): void {
 		const firstSharedField = Object.values(item).find(
-			f => f && typeof f === 'object' && (f as any).sharedKey === true && (f as any).wrappedKey
-		) as any
+			(f): f is { sharedKey: boolean; wrappedKey: string; preserveDomainWrappedKey?: boolean } =>
+				Boolean(f && typeof f === 'object' && (f as { sharedKey?: unknown }).sharedKey === true && (f as { wrappedKey?: unknown }).wrappedKey)
+		)
 		if (item.wrappedKey && !firstSharedField?.preserveDomainWrappedKey && firstSharedField?.wrappedKey === item.wrappedKey) {
 			delete result.wrappedKey
 		}

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest'
+import type { AEncryptionProvider } from '#providers/EncryptionProvider/AEncryptionProvider'
 import { CRSAEncryptionProvider } from '#providers/EncryptionProvider/CRSAEncryptionProvider'
 import { CECDHEncryptionProvider } from '#providers/EncryptionProvider/CECDHEncryptionProvider'
 import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
@@ -37,7 +38,7 @@ describe('TASK-144: Sender Signature Enforcement & Key Pinning Identity Hardenin
 				name: 'RSA-OAEP',
 				bobPair: rsaBob,
 				carolPair: rsaCarol,
-				makeProvider: (opts: any) => new CRSAEncryptionProvider(opts),
+				makeProvider: (opts: any): AEncryptionProvider => new CRSAEncryptionProvider(opts),
 				pubOpt: (pair: IKeyPair) => ({ publicKey: pair.publicKey }),
 				privOpt: (pair: IKeyPair) => ({ privateKey: pair.privateKey })
 			},

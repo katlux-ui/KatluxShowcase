@@ -9,7 +9,13 @@ import type {
 	IKDFOptions,
 	TKdfStrategy
 } from './types'
-import { AEncryptionProvider, type IDecryptBatchSession } from './AEncryptionProvider'
+import {
+	AEncryptionProvider,
+	type IDecryptBatchSession,
+	type TDecryptedRecord,
+	type TDefaultDecryptedValue,
+	type TEncryptedRecord
+} from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
 import {
 	safeSetProperty,
@@ -57,7 +63,7 @@ interface INodeDecryptBatchSession extends IDecryptBatchSession {
 }
 
 const crypto = new Proxy({} as typeof NodeCrypto, {
-	get: (_target, prop) => (getNodeCrypto() as any)[prop]
+	get: (_target, prop) => Reflect.get(getNodeCrypto(), prop)
 })
 
 export type ICNodeCryptoOptions = IBaseEncryptionProviderOptions
@@ -72,13 +78,13 @@ export type ICNodeCryptoOptions = IBaseEncryptionProviderOptions
  * Provides both synchronous (`encryptSync`, `decryptSync`) and standard Promise-based
  * (`encrypt`, `decrypt`) methods for Nitro routes, worker threads, and CLI tools.
  */
-export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
+export class CNodeCryptoEncryptionProvider extends AEncryptionProvider<ICachedNodeKeyEntry, Buffer> {
 	static randomBytes(length: number): Buffer {
 		return crypto.randomBytes(length)
 	}
 
 	static createDecipheriv(algorithm: string, key: NodeCrypto.CipherKey, iv: NodeCrypto.BinaryLike | null, options?: NodeCrypto.CipherCCMOptions): NodeCrypto.DecipherGCM {
-		return (crypto.createDecipheriv as any)(algorithm, key, iv, options)
+		return (crypto.createDecipheriv as (algorithm: string, key: NodeCrypto.CipherKey, iv: NodeCrypto.BinaryLike | null, options?: NodeCrypto.CipherCCMOptions) => NodeCrypto.DecipherGCM)(algorithm, key, iv, options)
 	}
 
 	private _defaultKdf: TKdfStrategy = 'pbkdf2'
@@ -312,7 +318,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 
 	private _resolveCachedOrRawBuffer(
 		raw: string | Buffer,
-		keyProvider: any,
+		keyProvider: TCbcKeyProvider | IKeyPair | undefined,
 		kdfOverride: 'none' | 'pbkdf2' | 'hkdf' | undefined,
 		saltOverride: string | Uint8Array | ArrayBuffer | undefined,
 		options: IEncryptionContext | undefined,
@@ -376,7 +382,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			}
 
 			assertValidKdfSalt(kdf, saltOverride, '[CNodeCryptoEncryptionProvider]')
-			const saltBytes = CKeyManager.resolveSalt(saltOverride as any)
+			const saltBytes = CKeyManager.resolveSalt(saltOverride)
 			const saltKey = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength).toString('base64')
 
 			const iterations = kdf === 'pbkdf2'
@@ -415,7 +421,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 
 		const explicitSalt = saltOverride || options?.kdfSalt
 		if (explicitSalt) {
-			const saltBytes = CKeyManager.resolveSalt(explicitSalt as any)
+			const saltBytes = CKeyManager.resolveSalt(explicitSalt)
 			const saltKey = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength).toString('base64')
 			const compoundKey = kdf === 'pbkdf2'
 				? `${currentKeyId}:pbkdf2:${iterations}:${hash}:${saltKey}`
@@ -459,8 +465,8 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	private _recordOutboundDerivedKey(
 		res: INodeKeyCacheEntry,
 		currentKeyId: string,
-		keyProvider: any,
-		saltOverride: any,
+		keyProvider: TCbcKeyProvider | IKeyPair | undefined,
+		saltOverride: string | Uint8Array | ArrayBuffer | undefined,
 		options?: IEncryptionContext
 	): INodeKeyCacheEntry {
 		if (!saltOverride && !options?.kdfSalt) {
@@ -473,7 +479,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	}
 
 	private deriveKeySync(
-		keyProvider?: TKeyProvider | IKeyPair | any,
+		keyProvider?: TCbcKeyProvider | IKeyPair,
 		kdfOverride?: 'none' | 'pbkdf2' | 'hkdf',
 		saltOverride?: string | Uint8Array | ArrayBuffer,
 		options?: IEncryptionContext,
@@ -491,7 +497,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 
 		if (kdf === 'pbkdf2') {
 			const saltSource = isEncrypt ? (saltOverride || options?.kdfSalt || this._kdfOptions?.salt) : saltOverride
-			const saltBytes = CKeyManager.resolveSalt(saltSource as any)
+			const saltBytes = CKeyManager.resolveSalt(saltSource)
 			const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
 			const iterations = prep.iterations!
 			if (prep.isDecryptSalt) claimSaltDerivationSlotSync(options, prep.compoundKey)
@@ -503,7 +509,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		} else if (kdf === 'hkdf') {
 			console.warn('[CNodeCryptoEncryptionProvider] ADVISORY: HKDF is designed for high-entropy input key material (IKM), not low-entropy human passphrases. Use "pbkdf2" for password-derived encryption.')
 			const saltSource = isEncrypt ? (saltOverride || options?.kdfSalt || this._kdfOptions?.salt) : saltOverride
-			const saltBytes = CKeyManager.resolveSalt(saltSource as any)
+			const saltBytes = CKeyManager.resolveSalt(saltSource)
 			const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
 			const info = resolveInfoBuffer(options?.info || this._kdfOptions?.info)
 			const key = Buffer.from(crypto.hkdfSync(hash, passphrase, saltBuf, info, 32))
@@ -526,7 +532,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	}
 
 	private async deriveKeyAsync(
-		keyProvider?: TKeyProvider | IKeyPair | any,
+		keyProvider?: TCbcKeyProvider | IKeyPair,
 		kdfOverride?: 'none' | 'pbkdf2' | 'hkdf',
 		saltOverride?: string | Uint8Array | ArrayBuffer,
 		options?: IEncryptionContext,
@@ -549,7 +555,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		const executeDerivation = async (): Promise<INodeKeyCacheEntry> => {
 			if (kdf === 'pbkdf2') {
 				const saltSource = isEncrypt ? (saltOverride || options?.kdfSalt || this._kdfOptions?.salt) : saltOverride
-				const saltBytes = CKeyManager.resolveSalt(saltSource as any)
+				const saltBytes = CKeyManager.resolveSalt(saltSource)
 				const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
 				const iterations = prep.iterations!
 				const key = await new Promise<Buffer>((resolve, reject) => {
@@ -562,7 +568,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			if (kdf === 'hkdf') {
 				console.warn('[CNodeCryptoEncryptionProvider] ADVISORY: HKDF is designed for high-entropy input key material (IKM), not low-entropy human passphrases. Use "pbkdf2" for password-derived encryption.')
 				const saltSource = isEncrypt ? (saltOverride || options?.kdfSalt || this._kdfOptions?.salt) : saltOverride
-				const saltBytes = CKeyManager.resolveSalt(saltSource as any)
+				const saltBytes = CKeyManager.resolveSalt(saltSource)
 				const saltBuf = Buffer.from(saltBytes.buffer, saltBytes.byteOffset, saltBytes.byteLength)
 				const info = resolveInfoBuffer(options?.info || this._kdfOptions?.info)
 				const key = await new Promise<Buffer>((resolve, reject) => {
@@ -597,12 +603,13 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		return res
 	}
 
-	static override isEncrypted(payload: any): boolean {
+	static override isEncrypted(payload: unknown): boolean {
 		if (!payload || typeof payload !== 'object') return false
-		return payload.__encrypted === true && typeof payload.ciphertext === 'string' && typeof payload.iv === 'string'
+		const env = payload as Record<string, unknown>
+		return env.__encrypted === true && typeof env.ciphertext === 'string' && typeof env.iv === 'string'
 	}
 
-	override isEncrypted(payload: any): boolean {
+	override isEncrypted(payload: unknown): boolean {
 		return CNodeCryptoEncryptionProvider.isEncrypted(payload)
 	}
 
@@ -625,7 +632,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		payload: IEncryptedPayload,
 		key: Buffer,
 		options?: IEncryptionContext
-	): any {
+	): unknown {
 		const aad = this._resolveEffectiveAad(options, true)
 		const { aadBytes, hasAad, canUseUnboundFallback } = resolveDecryptionAadOrThrow(
 			'CNodeCryptoEncryptionProvider',
@@ -637,7 +644,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		let decrypted: Buffer
 		try {
 			decrypted = unsealNodeAesGcmRaw(payload, key, aadBytes, CNodeCryptoEncryptionProvider.createDecipheriv)
-		} catch (firstErr: any) {
+		} catch (firstErr: unknown) {
 			if (!payload.aad && hasAad && canUseUnboundFallback) {
 				try {
 					decrypted = unsealNodeAesGcmRaw(payload, key, undefined, CNodeCryptoEncryptionProvider.createDecipheriv)
@@ -658,10 +665,10 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		boundOptions: IEncryptionContext,
 		baseOptions: IEncryptionContext | undefined,
 		options?: IEncryptionContext
-	): any {
+	): unknown {
 		try {
 			return this._decryptEnvelopeSyncWithAadFallback(fieldPayload, derivedKey, boundOptions)
-		} catch (err: any) {
+		} catch (err: unknown) {
 			if (isAuthOrDecryptionError(err)) {
 				const fallbackOptsList = buildFieldAadFallbackOptions(
 					boundOptions,
@@ -682,11 +689,11 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 	}
 
-	encryptValueSync(data: any, options?: IEncryptionContext): IEncryptedPayload {
+	encryptValueSync(data: unknown, options?: IEncryptionContext): IEncryptedPayload {
 		const resolvedOptions = this._resolveOutboundKeyringOptions(options)
 		const derived = this.deriveKeySync(
 			resolvedOptions?.key,
-			resolvedOptions?.kdf as any,
+			resolvedOptions?.kdf,
 			resolvedOptions?.kdfSalt,
 			resolvedOptions,
 			undefined,
@@ -702,7 +709,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 	}
 
-	decryptValueSync(payload: IEncryptedPayload, options?: IEncryptionContext): any {
+	decryptValueSync(payload: IEncryptedPayload, options?: IEncryptionContext): unknown {
 		options = attachSaltDerivationBudget(options, this.maxSaltDerivations)
 		try {
 			this._validateDecryptPreconditions(payload, options)
@@ -721,12 +728,29 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 			} finally {
 				if (!this.isKeyRetained(key)) key.fill(0)
 			}
-		} catch (err: any) {
+		} catch (err: unknown) {
 			throw normalizeDecryptError(err, 'CNodeCryptoEncryptionProvider')
 		}
 	}
 
-	encryptSync(data: any, options?: IEncryptionContext): any {
+	encryptSync<T extends Record<string, unknown>, K extends string = string>(
+		data: T,
+		options: IEncryptionContext & { fields: readonly K[] }
+	): TEncryptedRecord<T, K, IEncryptedPayload & { iv: string }>
+	encryptSync<T extends Record<string, unknown>, K extends string = string>(
+		data: T[],
+		options: IEncryptionContext & { fields: readonly K[] }
+	): TEncryptedRecord<T, K, IEncryptedPayload & { iv: string }>[]
+	encryptSync<T extends Record<string, unknown>>(
+		data: T,
+		options: IEncryptionContext & { valueEncryption: true }
+	): { [P in keyof T]: IEncryptedPayload & { iv: string } }
+	encryptSync<T extends Record<string, unknown>>(
+		data: T[],
+		options: IEncryptionContext & { valueEncryption: true }
+	): { [P in keyof T]: IEncryptedPayload & { iv: string } }[]
+	encryptSync(data: unknown, options?: IEncryptionContext): IEncryptedPayload & { iv: string }
+	encryptSync(data: unknown, options?: IEncryptionContext): unknown {
 		if (data === undefined || data === null) return data
 		if (this.isEncrypted(data)) return data
 
@@ -758,11 +782,11 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		if (keysToEncrypt !== null) {
 			if (keysToEncrypt.length === 0) {
 				return options?.valueEncryption === true && (!options.fields || options.fields.length === 0)
-					? { ...data }
+					? { ...(data as Record<string, unknown>) }
 					: data
 			}
-			if (!(options as any)?._warmed) this.warmupKeySync(options)
-			const result: Record<string, any> = { ...data }
+			if (!(options as (IEncryptionContext & { _warmed?: boolean }) | undefined)?._warmed) this.warmupKeySync(options)
+			const result: Record<string, unknown> = { ...(data as Record<string, unknown>) }
 			for (const field of keysToEncrypt) {
 				safeSetProperty(result, field, this.encryptValueSync(result[field], this._bindFieldAad(data, field, options)))
 			}
@@ -773,44 +797,46 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 	}
 
 	private _decryptRowSync(
-		item: any,
+		item: unknown,
 		options: IEncryptionContext | undefined,
 		rowIndex: number | undefined,
 		keyCache: Map<string, Buffer>
-	): any {
+	): unknown {
 		if (item === undefined || item === null) return item
 		if (this.isEncrypted(item)) {
-			const envelopeKey = this._resolveDecryptionKeyForEnvelope(item, options)
+			const envItem = item as IEncryptedPayload
+			const envelopeKey = this._resolveDecryptionKeyForEnvelope(envItem, options)
 			const envelopeOptions = envelopeKey !== options?.key ? { ...options, key: envelopeKey } : options
 			try {
-				return this.decryptValueSync(item, envelopeOptions)
-			} catch (err: any) {
-				return this._handleDecryptError(err, item, '', item, rowIndex, envelopeOptions)
+				return this.decryptValueSync(envItem, envelopeOptions)
+			} catch (err: unknown) {
+				return this._handleDecryptError(err instanceof Error ? err : new Error(String(err)), envItem, '', envItem, rowIndex, envelopeOptions)
 			}
 		}
 
 		if (typeof item === 'object' && !(item instanceof Uint8Array) && !(item instanceof ArrayBuffer) && !Buffer.isBuffer(item)) {
-			const prepared = prepareRecordForDecrypt(item, options, v => this.isEncrypted(v), 'CNodeCryptoEncryptionProvider')
+			const record = item as Record<string, unknown>
+			const prepared = prepareRecordForDecrypt(record, options, v => this.isEncrypted(v), 'CNodeCryptoEncryptionProvider')
 			if (prepared.emptyStrictError) {
-				return this._handleDecryptError(prepared.emptyStrictError, item, '', item, rowIndex, options)
+				return this._handleDecryptError(prepared.emptyStrictError, record, '', record, rowIndex, options)
 			}
 
 			const { keysToDecrypt, strictViolationKeys } = prepared
 			if (keysToDecrypt.length === 0 && strictViolationKeys.length === 0) {
-				return item
+				return record
 			}
 
-			const result = clonePreservingProto(item)
+			const result = clonePreservingProto(record)
 			for (const key of strictViolationKeys) {
 				const err = new Error(`[CNodeCryptoEncryptionProvider] Strict decryption violation: field '${key}' contains unencrypted plaintext.`)
-				safeSetProperty(result, key, this._handleDecryptError(err, result, key, item[key], rowIndex, options))
+				safeSetProperty(result, key, this._handleDecryptError(err, result, key, record[key], rowIndex, options))
 			}
 
 			for (const key of keysToDecrypt) {
-				const fieldPayload = result[key]
+				const fieldPayload = result[key] as IEncryptedPayload
 				const envelopeKey = this._resolveDecryptionKeyForEnvelope(fieldPayload, options)
 				const baseOptions = envelopeKey !== options?.key ? { ...options, key: envelopeKey } : options
-				const boundOptions = this._bindFieldAad(item, key, baseOptions)
+				const boundOptions = this._bindFieldAad(record, key, baseOptions)
 
 				try {
 					this._validateDecryptPreconditions(fieldPayload, boundOptions)
@@ -831,7 +857,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 					}
 					const decryptedVal = this._decryptFieldPayloadSyncWithKey(fieldPayload, derivedKey, key, boundOptions, baseOptions, options)
 					safeSetProperty(result, key, decryptedVal)
-				} catch (err: any) {
+				} catch (err: unknown) {
 					safeSetProperty(result, key, this._handleDecryptError(normalizeDecryptError(err, 'CNodeCryptoEncryptionProvider'), result, key, fieldPayload, rowIndex, boundOptions))
 				}
 			}
@@ -845,7 +871,18 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		return item
 	}
 
-	decryptSync(payload: any, options?: IEncryptionContext): any {
+	decryptSync<T extends Record<string, unknown>>(
+		payload: T,
+		options: IEncryptionContext & { fields: readonly string[] }
+	): TDecryptedRecord<T>
+	decryptSync<T extends Record<string, unknown>>(
+		payload: T[],
+		options: IEncryptionContext & { fields: readonly string[] }
+	): TDecryptedRecord<T>[]
+	decryptSync<T extends Record<string, unknown>>(payload: T, options?: IEncryptionContext): TDecryptedRecord<T>
+	decryptSync<T extends Record<string, unknown>>(payload: T[], options?: IEncryptionContext): TDecryptedRecord<T>[]
+	decryptSync<T = TDefaultDecryptedValue>(payload: unknown, options?: IEncryptionContext): T
+	decryptSync(payload: unknown, options?: IEncryptionContext): unknown {
 		if (payload === undefined || payload === null) return payload
 		options = attachSaltDerivationBudget(options, this.maxSaltDerivations)
 		const keyCache = new Map<string, Buffer>()
@@ -862,13 +899,56 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider {
 		}
 	}
 
-	encryptFieldsSync(data: any, fields: string[]): any { return this.encryptSync(data, { fields }) }
-	decryptFieldsSync(data: any, fields: string[], options?: IEncryptionContext): any { return this.decryptSync(data, { ...options, fields }) }
-	async encryptFields(data: any, fields: string[]): Promise<any> { return this.encrypt(data, { fields }) }
-	async decryptFields(data: any, fields: string[], options?: IEncryptionContext): Promise<any> { return this.decrypt(data, { ...options, fields }) }
+	encryptFieldsSync<T extends Record<string, unknown>, K extends string = string>(
+		data: T,
+		fields: readonly K[]
+	): TEncryptedRecord<T, K, IEncryptedPayload & { iv: string }>
+	encryptFieldsSync<T extends Record<string, unknown>, K extends string = string>(
+		data: T[],
+		fields: readonly K[]
+	): TEncryptedRecord<T, K, IEncryptedPayload & { iv: string }>[]
+	encryptFieldsSync(data: unknown, fields: string[]): unknown
+	encryptFieldsSync(data: unknown, fields: string[]): unknown { return this.encryptSync(data, { fields }) }
+
+	decryptFieldsSync<T extends Record<string, unknown>>(
+		data: T,
+		fields: readonly string[],
+		options?: IEncryptionContext
+	): TDecryptedRecord<T>
+	decryptFieldsSync<T extends Record<string, unknown>>(
+		data: T[],
+		fields: readonly string[],
+		options?: IEncryptionContext
+	): TDecryptedRecord<T>[]
+	decryptFieldsSync(data: unknown, fields: string[], options?: IEncryptionContext): unknown
+	decryptFieldsSync(data: unknown, fields: string[], options?: IEncryptionContext): unknown { return this.decryptSync(data, { ...options, fields }) }
+
+	async encryptFields<T extends Record<string, unknown>, K extends string = string>(
+		data: T,
+		fields: readonly K[]
+	): Promise<TEncryptedRecord<T, K, IEncryptedPayload & { iv: string }>>
+	async encryptFields<T extends Record<string, unknown>, K extends string = string>(
+		data: T[],
+		fields: readonly K[]
+	): Promise<TEncryptedRecord<T, K, IEncryptedPayload & { iv: string }>[]>
+	async encryptFields(data: unknown, fields: string[]): Promise<unknown>
+	async encryptFields(data: unknown, fields: string[]): Promise<unknown> { return this.encrypt(data, { fields }) }
+
+	async decryptFields<T extends Record<string, unknown>>(
+		data: T,
+		fields: readonly string[],
+		options?: IEncryptionContext
+	): Promise<TDecryptedRecord<T>>
+	async decryptFields<T extends Record<string, unknown>>(
+		data: T[],
+		fields: readonly string[],
+		options?: IEncryptionContext
+	): Promise<TDecryptedRecord<T>[]>
+	async decryptFields(data: unknown, fields: string[], options?: IEncryptionContext): Promise<unknown>
+	async decryptFields(data: unknown, fields: string[], options?: IEncryptionContext): Promise<unknown> { return this.decrypt(data, { ...options, fields }) }
 
 	protected override async _resolveEncryptKeyMaterial(options?: IEncryptionContext): Promise<ICachedNodeKeyEntry> {
-		return this.deriveKeyAsync(options?.key, options?.kdf as any, options?.kdfSalt, options, undefined, true)
+		return this.deriveKeyAsync(options?.key, options?.kdf, options?.kdfSalt, options, undefined, true)
 	}
 
 	protected override _releaseEncryptKeyMaterial(derived: ICachedNodeKeyEntry): void {

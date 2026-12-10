@@ -39,6 +39,6 @@ export * from './rangeBucketing'
 /**
  * Universal helper that verifies whether an arbitrary object is a Katlux encrypted payload envelope.
  */
-export function isEncrypted(payload: any): boolean {
+export function isEncrypted(payload: unknown): boolean {
 	return AEncryptionProvider.isEncrypted(payload)
 }

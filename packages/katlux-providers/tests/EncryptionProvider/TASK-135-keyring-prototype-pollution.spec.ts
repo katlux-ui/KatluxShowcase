@@ -338,7 +338,7 @@ describe('TASK-135: Keyring Prototype-Pollution & Object.prototype kid Lookup Pr
 			})
 			expect(okRes.migratedCount).toBe(1)
 			expect(okRes.rows[0].needsUpdate).toBe(true)
-			expect(okRes.rows[0].patch.secret.kid).toBe('v2')
+			expect(okRes.rows[0].patch.secret?.kid).toBe('v2')
 
 			const verifyCipher = new CWebCryptoEncryptionProvider(undefined, { keys: { v2: v2Key }, activeKid: 'v2' })
 			const decryptedRow = await verifyCipher.decrypt(okRes.rows[0].row, { fields: ['secret'] })

@@ -59,7 +59,7 @@ export function combineCiphertextAndTag(
 }
 
 /** Serializes a JSON-compatible value into UTF-8 plaintext bytes for sealing. */
-export function serializePlaintextToBytes(data: any): Uint8Array {
+export function serializePlaintextToBytes(data: unknown): Uint8Array {
 	const jsonString = JSON.stringify(data)
 	return textEncoder.encode(jsonString)
 }
@@ -71,7 +71,7 @@ export function serializePlaintextToBytes(data: any): Uint8Array {
 export function parseDecryptedJsonSafely(
 	decryptedBytes: ArrayBuffer | Uint8Array,
 	providerLabel: string = 'AEncryptionProvider'
-): any {
+): unknown {
 	const view = decryptedBytes instanceof Uint8Array ? decryptedBytes : new Uint8Array(decryptedBytes)
 	let jsonString: string
 	try {
@@ -81,7 +81,7 @@ export function parseDecryptedJsonSafely(
 	}
 	try {
 		return JSON.parse(jsonString)
-	} catch (err: any) {
+	} catch (err: unknown) {
 		if (err instanceof SyntaxError) {
 			throw new SyntaxError(`[${providerLabel}] Decryption failed: Malformed JSON payload.`)
 		}
@@ -91,7 +91,7 @@ export function parseDecryptedJsonSafely(
 
 /** Normalizes low-level cipher/unwrap errors while preserving sanitized `SyntaxError` and tagged provider errors. */
 export function normalizeDecryptError(
-	err: any,
+	err: unknown,
 	providerLabel: string,
 	fallbackMessage: string = 'Authentication tag mismatch or corrupted ciphertext'
 ): Error {
@@ -99,6 +99,9 @@ export function normalizeDecryptError(
 		const sanitizedMsg = `[${providerLabel}] Decryption failed: Malformed JSON payload.`
 		return err.message === sanitizedMsg ? err : new SyntaxError(sanitizedMsg)
 	}
+	const errObj = (err && typeof err === 'object')
+		? (err as { message?: unknown; name?: unknown; code?: unknown })
+		: undefined
 	if (
 		err instanceof Error &&
 		typeof err.message === 'string' &&
@@ -108,24 +111,26 @@ export function normalizeDecryptError(
 	) {
 		return err
 	}
-	const normalized = new Error(`[${providerLabel}] Decryption failed: ${err?.message || fallbackMessage}`)
-	if (err?.name) normalized.name = err.name
-	if (err?.code) (normalized as any).code = err.code
-	;(normalized as any).cause = err
+	const msg = typeof errObj?.message === 'string' && errObj.message ? errObj.message : fallbackMessage
+	const normalized: Error & { code?: unknown; cause?: unknown } = new Error(`[${providerLabel}] Decryption failed: ${msg}`)
+	if (typeof errObj?.name === 'string' && errObj.name) normalized.name = errObj.name
+	if (errObj?.code !== undefined) normalized.code = errObj.code
+	normalized.cause = err
 	return normalized
 }
 
 /** Determines whether an array contains at least one unencrypted entry in the configured `fields`. */
 export function hasArrayUnencryptedField(
-	items: any[],
+	items: unknown[],
 	fields: string[],
-	isEncryptedFn: (value: any) => boolean
+	isEncryptedFn: (value: unknown) => boolean
 ): boolean {
 	for (let i = 0; i < items.length; i++) {
 		const item = items[i]
 		if (item && typeof item === 'object') {
+			const record = item as Record<string, unknown>
 			for (let f = 0; f < fields.length; f++) {
-				const val = item[fields[f]]
+				const val = record[fields[f]]
 				if (val !== undefined && val !== null && !isEncryptedFn(val)) {
 					return true
 				}
@@ -140,25 +145,26 @@ export function hasArrayUnencryptedField(
  * or `valueEncryption: true`, or returns `null` when whole-value encryption applies.
  */
 export function resolveRecordKeysToEncrypt(
-	data: any,
+	data: unknown,
 	options: IEncryptionContext | undefined,
-	isEncryptedFn: (value: any) => boolean
+	isEncryptedFn: (value: unknown) => boolean
 ): string[] | null {
 	if (!data || typeof data !== 'object' || ArrayBuffer.isView(data) || data instanceof ArrayBuffer) {
 		return null
 	}
+	const record = data as Record<string, unknown>
 	if (options?.fields && options.fields.length > 0) {
 		return options.fields.filter(
 			field =>
-				Object.prototype.hasOwnProperty.call(data, field) &&
-				data[field] !== undefined &&
-				data[field] !== null &&
-				!isEncryptedFn(data[field])
+				Object.prototype.hasOwnProperty.call(record, field) &&
+				record[field] !== undefined &&
+				record[field] !== null &&
+				!isEncryptedFn(record[field])
 		)
 	}
 	if (options?.valueEncryption === true) {
-		return Object.keys(data).filter(
-			key => data[key] !== undefined && data[key] !== null && !isEncryptedFn(data[key])
+		return Object.keys(record).filter(
+			key => record[key] !== undefined && record[key] !== null && !isEncryptedFn(record[key])
 		)
 	}
 	return null
@@ -198,9 +204,9 @@ export interface IPreparedRecordDecrypt {
 
 /** Prepares field lists and strict-mode violation checks for record-level decryption. */
 export function prepareRecordForDecrypt(
-	item: Record<string, any>,
+	item: Record<string, unknown>,
 	options: IEncryptionContext | undefined,
-	isEncryptedFn: (value: any) => boolean,
+	isEncryptedFn: (value: unknown) => boolean,
 	providerLabel: string
 ): IPreparedRecordDecrypt {
 	if (options?.strict && Object.keys(item).length === 0) {
@@ -351,10 +357,11 @@ export function resolveEffectiveAad(options?: IEncryptionContext): string | Uint
  * Intentionally decouples HTTP request context (`bindRequestContextAad: false`) so persisted field-level
  * ciphertexts encrypted over POST/PUT decrypt cleanly when subsequently fetched over GET.
  */
-export function bindFieldAad(data: any, field: string, options?: IEncryptionContext): IEncryptionContext {
+export function bindFieldAad(data: unknown, field: string, options?: IEncryptionContext): IEncryptionContext {
 	let explicitAad: string | undefined
 	if (options?.aad) {
-		const raw = typeof options.aad === 'function' ? options.aad(data, field) : options.aad
+		const recordData = (data && typeof data === 'object') ? (data as Record<string, unknown>) : undefined
+		const raw = typeof options.aad === 'function' ? options.aad(recordData, field) : options.aad
 		if (typeof raw === 'string') {
 			explicitAad = raw
 		} else if (raw instanceof Uint8Array || raw instanceof ArrayBuffer) {
@@ -380,7 +387,7 @@ export function bindFieldAad(data: any, field: string, options?: IEncryptionCont
 /** Builds bound AAD options for single-scalar `encryptField`/`decryptField` calls. */
 export function buildSingleFieldContextOptions(context?: IFieldEncryptionContext): IEncryptionContext {
 	const field = context?.fieldName || 'field'
-	const dummyData: any = {}
+	const dummyData: Record<string, unknown> = {}
 	if (context?.recordId !== undefined) {
 		dummyData.id = context.recordId
 	}
@@ -393,8 +400,9 @@ export function buildSingleFieldContextOptions(context?: IFieldEncryptionContext
 			boundOptions.aadFields = Object.keys(aadFields)
 		} else if (Array.isArray(aadFields)) {
 			boundOptions.aadFields = aadFields
-			if ((context as any)?.record) {
-				Object.assign(dummyData, (context as any).record)
+			const ctxWithRecord = context as (IFieldEncryptionContext & { record?: Record<string, unknown> }) | undefined
+			if (ctxWithRecord?.record) {
+				Object.assign(dummyData, ctxWithRecord.record)
 			}
 		}
 	}
@@ -402,41 +410,42 @@ export function buildSingleFieldContextOptions(context?: IFieldEncryptionContext
 	return bindFieldAad(dummyData, field, boundOptions)
 }
 
-function isAsyncThenable(val: any): boolean {
-	return Boolean(val && (typeof val === 'object' || typeof val === 'function') && typeof val.then === 'function')
+function isAsyncThenable(val: unknown): val is PromiseLike<unknown> {
+	return Boolean(val && (typeof val === 'object' || typeof val === 'function') && typeof (val as { then?: unknown }).then === 'function')
 }
 
-function isRawOrKeypairObject(key: any): boolean {
+function isRawOrKeypairObject(key: unknown): boolean {
 	if (!key) return false
 	if (typeof CryptoKey !== 'undefined' && key instanceof CryptoKey) return true
 	if (key instanceof ArrayBuffer && (key.byteLength === 32 || key.byteLength === 64)) return true
 	if (ArrayBuffer.isView(key) && (key.byteLength === 32 || key.byteLength === 64)) return true
 	if (typeof key === 'object') {
-		if ('algorithm' in key || key.type === 'secret' || key.type === 'public' || key.type === 'private') return true
-		if ('encKey' in key || 'macKey' in key) {
-			const hasEnc = 'encKey' in key && key.encKey !== undefined
-			const hasMac = 'macKey' in key && key.macKey !== undefined
+		const keyObj = key as Record<string, unknown>
+		if ('algorithm' in keyObj || keyObj.type === 'secret' || keyObj.type === 'public' || keyObj.type === 'private') return true
+		if ('encKey' in keyObj || 'macKey' in keyObj) {
+			const hasEnc = 'encKey' in keyObj && keyObj.encKey !== undefined
+			const hasMac = 'macKey' in keyObj && keyObj.macKey !== undefined
 			return Boolean(
 				(hasEnc || hasMac) &&
-				(!hasEnc || isRawKeyOrCryptoKey(key.encKey)) &&
-				(!hasMac || isRawKeyOrCryptoKey(key.macKey))
+				(!hasEnc || isRawKeyOrCryptoKey(keyObj.encKey)) &&
+				(!hasMac || isRawKeyOrCryptoKey(keyObj.macKey))
 			)
 		}
-		if ('privateKey' in key || 'publicKey' in key) {
-			return isRawKeyOrCryptoKey(key.privateKey || key.publicKey)
+		if ('privateKey' in keyObj || 'publicKey' in keyObj) {
+			return isRawKeyOrCryptoKey(keyObj.privateKey || keyObj.publicKey)
 		}
 	}
 	return false
 }
 
-function classifyKeyEntropy(key: any): 'raw' | 'async' | 'other' {
+function classifyKeyEntropy(key: unknown): 'raw' | 'async' | 'other' {
 	if (!key) return 'other'
 	if (isRawOrKeypairObject(key)) return 'raw'
 	if (typeof key === 'function') {
 		try {
-			const evaluated = key()
+			const evaluated = (key as () => unknown)()
 			if (isAsyncThenable(evaluated)) {
-				evaluated.catch?.(() => {})
+				Promise.resolve(evaluated).catch(() => {})
 				return 'async'
 			}
 			return isRawKeyOrCryptoKey(evaluated) ? 'raw' : 'other'
@@ -448,7 +457,7 @@ function classifyKeyEntropy(key: any): 'raw' | 'async' | 'other' {
 }
 
 /** Detects whether a supplied key is a 32/64-byte raw symmetric key, keypair container, or WebCrypto CryptoKey. */
-export function isRawKeyOrCryptoKey(key: any): boolean {
+export function isRawKeyOrCryptoKey(key: unknown): boolean {
 	return classifyKeyEntropy(key) === 'raw'
 }
 
@@ -460,16 +469,17 @@ export interface IEnvelopeValidationConfig {
 	maxAllowedIterations?: number
 	allowInsecureKdf?: boolean
 	allowUnboundAadFallback?: boolean
-	activeDecryptionKey?: any
+	activeDecryptionKey?: unknown
 }
 
 /** Validates envelope metadata against algorithm whitelists, kids, AAD requirements, and strict KDF rules. */
 export function validateEnvelopeMetadata(
-	payload: any,
+	payload: unknown,
 	options: IEncryptionContext | undefined,
 	cfg: IEnvelopeValidationConfig
 ): Error | undefined {
 	if (!payload || typeof payload !== 'object') return undefined
+	const env = payload as Record<string, unknown>
 
 	const expectedAad = Boolean(
 		options?.aad !== undefined ||
@@ -478,35 +488,35 @@ export function validateEnvelopeMetadata(
 		(options?.aadFields && options.aadFields.length > 0)
 	)
 	const allowUnboundFallback = !options?.strict && Boolean(options?.allowUnboundAadFallback ?? cfg.allowUnboundAadFallback)
-	if (expectedAad && payload.aad === false && !allowUnboundFallback) {
+	if (expectedAad && env.aad === false && !allowUnboundFallback) {
 		const code = options?.strict ? 'ERR_STRICT_AAD_VIOLATION' : 'ERR_AAD_VIOLATION'
 		return new Error(`[AEncryptionProvider] ${code}: Envelope explicitly specifies aad=false but AAD is required.`)
 	}
 
 	const allowedAlgorithms = options?.allowedAlgorithms ?? cfg.allowedAlgorithms ?? (options?.strict ? cfg.defaultAllowedAlgorithms : undefined)
 	if (allowedAlgorithms && allowedAlgorithms.length > 0) {
-		const alg = payload.alg
-		if (!alg || !allowedAlgorithms.includes(alg)) {
-			return new Error(`[AEncryptionProvider] Algorithm mismatch: algorithm '${alg || 'unknown'}' is not in allowedAlgorithms.`)
+		const alg = env.alg
+		if (typeof alg !== 'string' || !allowedAlgorithms.includes(alg as TEncryptionAlgorithm)) {
+			return new Error(`[AEncryptionProvider] Algorithm mismatch: algorithm '${typeof alg === 'string' && alg ? alg : 'unknown'}' is not in allowedAlgorithms.`)
 		}
 	}
 
 	const effectiveKeys = options?.keys || cfg.keys
 	const effectiveAllowedKids = options?.allowedKids || cfg.allowedKids
-	if (payload.kid !== undefined && payload.kid !== null && payload.kid !== '') {
-		if (typeof payload.kid !== 'string' || isForbiddenKeyringKid(payload.kid)) {
-			return new Error(`[AEncryptionProvider] Unauthorized key: forbidden or invalid kid '${String(payload.kid)}'.`)
+	if (env.kid !== undefined && env.kid !== null && env.kid !== '') {
+		if (typeof env.kid !== 'string' || isForbiddenKeyringKid(env.kid)) {
+			return new Error(`[AEncryptionProvider] Unauthorized key: forbidden or invalid kid '${String(env.kid)}'.`)
 		}
-		if (effectiveKeys && !hasKeyringEntry(effectiveKeys, payload.kid) && !effectiveAllowedKids?.includes(payload.kid)) {
-			return new Error(`[AEncryptionProvider] Unauthorized key: kid '${payload.kid}' is not in allowedKids.`)
+		if (effectiveKeys && !hasKeyringEntry(effectiveKeys, env.kid) && !effectiveAllowedKids?.includes(env.kid)) {
+			return new Error(`[AEncryptionProvider] Unauthorized key: kid '${env.kid}' is not in allowedKids.`)
 		}
 	}
 	const allowedKids = effectiveAllowedKids ?? (effectiveKeys ? getKeyringKids(effectiveKeys) : undefined)
 	if (allowedKids && allowedKids.length > 0) {
-		if (payload.kid && !allowedKids.includes(payload.kid)) {
-			return new Error(`[AEncryptionProvider] Unauthorized key: kid '${payload.kid}' is not in allowedKids.`)
+		if (typeof env.kid === 'string' && env.kid && !allowedKids.includes(env.kid)) {
+			return new Error(`[AEncryptionProvider] Unauthorized key: kid '${env.kid}' is not in allowedKids.`)
 		}
-		if (options?.strict && !payload.kid) {
+		if (options?.strict && !env.kid) {
 			return new Error(`[AEncryptionProvider] Unauthorized key: missing kid in envelope while allowedKids is enforced under strict mode.`)
 		}
 	}
@@ -514,25 +524,25 @@ export function validateEnvelopeMetadata(
 	const maxAllowedIterations = options?.maxAllowedIterations ?? cfg.maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
 	try {
 		assertValidKdfEnvelopePolicy({
-			kdf: typeof payload.kdf === 'string' ? payload.kdf : undefined,
-			salt: payload.salt,
-			iterations: payload.iter,
+			kdf: typeof env.kdf === 'string' ? env.kdf : undefined,
+			salt: env.salt,
+			iterations: env.iter,
 			requireSalt: true,
 			maxAllowedIterations,
 			context: '[AEncryptionProvider]'
 		})
-	} catch (err: any) {
+	} catch (err: unknown) {
 		return err instanceof Error ? err : new Error(String(err))
 	}
 
 	if (options?.strict && !options?.allowInsecureKdf && !cfg.allowInsecureKdf) {
 		const isAsymmetric = Boolean(
-			payload.wrappedKey ||
-			payload.epk ||
-			(typeof payload.alg === 'string' && (payload.alg.startsWith('RSA') || payload.alg.startsWith('ECDH')))
+			env.wrappedKey ||
+			env.epk ||
+			(typeof env.alg === 'string' && (env.alg.startsWith('RSA') || env.alg.startsWith('ECDH')))
 		)
 		if (!isAsymmetric) {
-			const kdf = payload.kdf ? String(payload.kdf).toLowerCase() : undefined
+			const kdf = env.kdf ? String(env.kdf).toLowerCase() : undefined
 			if (kdf === 'none') {
 				return new Error(`[AEncryptionProvider] ERR_INSECURE_KDF: Envelope with kdf: "none" is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`)
 			}
@@ -554,15 +564,16 @@ export function validateEnvelopeMetadata(
 /** Handles per-field or per-payload decryption errors according to `onDecryptError`. */
 export function handleDecryptError(
 	err: Error,
-	record: any,
+	record: unknown,
 	field: string,
-	value: any,
+	value: unknown,
 	index: number | undefined,
 	options?: IEncryptionContext
-): any {
+): unknown {
 	if (record && typeof record === 'object' && record !== value) {
-		record.__decryptErrors = {
-			...(record.__decryptErrors || {}),
+		const rec = record as Record<string, unknown>
+		rec.__decryptErrors = {
+			...((rec.__decryptErrors as Record<string, Error> | undefined) || {}),
 			[field || '__payload']: err
 		}
 	}
@@ -583,7 +594,7 @@ export function handleDecryptError(
 }
 
 /** Clones an object preserving its custom prototype chain if present. */
-export function clonePreservingProto<T extends Record<string, any>>(item: T): T {
+export function clonePreservingProto<T extends Record<string, unknown>>(item: T): T {
 	const proto = Object.getPrototypeOf(item)
 	return proto && proto !== Object.prototype
 		? Object.assign(Object.create(proto), item)
@@ -784,8 +795,8 @@ export function pickEncryptionContext(
 function buildSignableEnvelope(
 	payload: IEncryptedPayload,
 	context?: { aadBytes?: Uint8Array; recipient?: string }
-): Record<string, any> {
-	const signable: Record<string, any> = {
+): Record<string, unknown> {
+	const signable: Record<string, unknown> = {
 		__encrypted: payload.__encrypted,
 		ciphertext: payload.ciphertext,
 		alg: payload.alg
@@ -1078,23 +1089,33 @@ export function assertAsymmetricCryptoKey(
 	}
 }
 
+interface IAsymmetricKeyContainer {
+	publicKey?: CryptoKey
+	privateKey?: CryptoKey
+	recipientPublicKey?: CryptoKey
+	recipientPrivateKey?: CryptoKey
+	type?: string
+	algorithm?: KeyAlgorithm
+}
+
 /** Resolves a keypair object, CryptoKey, or lazy provider function into a validated public or private CryptoKey. */
 export async function resolveAsymmetricKeyCandidate(
-	candidate: any,
+	candidate: unknown,
 	expectedType: 'public' | 'private',
 	config: Pick<IAsymmetricKeyringConfig, 'providerLabel' | 'algorithmName' | 'keyRoleLabel' | 'preferRecipientField'>
 ): Promise<CryptoKey | undefined> {
 	if (!candidate) return undefined
-	const resolved = typeof candidate === 'function' ? await candidate() : candidate
-	if (!resolved) return undefined
+	const resolved = typeof candidate === 'function' ? await (candidate as () => unknown)() : candidate
+	if (!resolved || typeof resolved !== 'object') return undefined
+	const resObj = resolved as IAsymmetricKeyContainer
 
 	const extracted: CryptoKey | undefined = expectedType === 'public'
 		? (config.preferRecipientField
-			? (resolved?.recipientPublicKey || resolved?.publicKey)
-			: (resolved?.publicKey || resolved?.recipientPublicKey)) || (resolved?.type === 'public' ? resolved : undefined)
+			? (resObj.recipientPublicKey || resObj.publicKey)
+			: (resObj.publicKey || resObj.recipientPublicKey)) || (resObj.type === 'public' ? (resolved as CryptoKey) : undefined)
 		: (config.preferRecipientField
-			? (resolved?.recipientPrivateKey || resolved?.privateKey)
-			: (resolved?.privateKey || resolved?.recipientPrivateKey)) || (resolved?.type === 'private' ? resolved : undefined)
+			? (resObj.recipientPrivateKey || resObj.privateKey)
+			: (resObj.privateKey || resObj.recipientPrivateKey)) || (resObj.type === 'private' ? (resolved as CryptoKey) : undefined)
 
 	if (!extracted) return undefined
 	if (extracted.type !== expectedType || (extracted.algorithm && extracted.algorithm.name !== config.algorithmName)) {
@@ -1124,7 +1145,7 @@ export async function resolveAsymmetricPublicKeyAndKid(
 		return finalize(explicitPub, targetKid)
 	}
 
-	let candidate: any = options?.key
+	let candidate: unknown = options?.key
 	let resolvedKid: string | undefined = targetKid
 
 	if (!candidate && effectiveKeys) {
@@ -1176,7 +1197,7 @@ export async function resolveAsymmetricPrivateKeyForDecrypt(
 	const instanceKidMatch = lookupKeyringEntry(config.instanceKeys, payload?.kid)
 	const activeKidMatch = lookupKeyringEntry(effectiveKeys, effectiveActiveKid)
 
-	let candidate: any
+	let candidate: unknown
 	if (payload?.kid && optKidMatch !== undefined) {
 		candidate = optKidMatch
 	} else if (options?.privateKey || options?.recipientPrivateKey) {
@@ -1213,39 +1234,42 @@ export async function resolveAsymmetricRecipientFingerprintForDecrypt(
 	const effectiveKeys = options?.keys || config.instanceKeys
 	const effectiveActiveKid = options?.activeKid || config.instanceActiveKid || config.instanceConfiguredKid
 
-	const resolvedCandidateCache = new Map<() => unknown, Promise<any>>()
-	const resolveCandidateOnce = async (candidate: any): Promise<any> => {
+	const resolvedCandidateCache = new Map<() => unknown, Promise<unknown>>()
+	const resolveCandidateOnce = async (candidate: unknown): Promise<unknown> => {
 		if (typeof candidate !== 'function') return candidate
-		let pending = resolvedCandidateCache.get(candidate)
+		const fn = candidate as () => unknown
+		let pending = resolvedCandidateCache.get(fn)
 		if (!pending) {
-			pending = Promise.resolve().then(() => candidate())
-			resolvedCandidateCache.set(candidate, pending)
+			pending = Promise.resolve().then(() => fn())
+			resolvedCandidateCache.set(fn, pending)
 		}
 		return await pending
 	}
 
-	const tryExtractPublicKey = async (candidate: any): Promise<CryptoKey | undefined> => {
+	const tryExtractPublicKey = async (candidate: unknown): Promise<CryptoKey | undefined> => {
 		if (!candidate) return undefined
 		const resolved = await resolveCandidateOnce(candidate)
-		if (!resolved) return undefined
+		if (!resolved || typeof resolved !== 'object') return undefined
+		const resObj = resolved as IAsymmetricKeyContainer
 		const extracted: CryptoKey | undefined = config.preferRecipientField
-			? (resolved?.recipientPublicKey || resolved?.publicKey)
-			: (resolved?.publicKey || resolved?.recipientPublicKey)
-		const pub = extracted || (resolved?.type === 'public' ? resolved : undefined)
+			? (resObj.recipientPublicKey || resObj.publicKey)
+			: (resObj.publicKey || resObj.recipientPublicKey)
+		const pub = extracted || (resObj.type === 'public' ? (resolved as CryptoKey) : undefined)
 		if (pub && pub.type === 'public' && (!pub.algorithm || pub.algorithm.name === config.algorithmName)) {
 			return pub
 		}
 		return undefined
 	}
 
-	const tryDerivePublicFromExtractablePrivateKey = async (candidate: any): Promise<CryptoKey | undefined> => {
+	const tryDerivePublicFromExtractablePrivateKey = async (candidate: unknown): Promise<CryptoKey | undefined> => {
 		if (!candidate) return undefined
 		const resolved = await resolveCandidateOnce(candidate)
-		if (!resolved) return undefined
+		if (!resolved || typeof resolved !== 'object') return undefined
+		const resObj = resolved as IAsymmetricKeyContainer
 		const extracted: CryptoKey | undefined = config.preferRecipientField
-			? (resolved?.recipientPrivateKey || resolved?.privateKey)
-			: (resolved?.privateKey || resolved?.recipientPrivateKey)
-		const priv = extracted || (resolved?.type === 'private' ? resolved : undefined)
+			? (resObj.recipientPrivateKey || resObj.privateKey)
+			: (resObj.privateKey || resObj.recipientPrivateKey)
+		const priv = extracted || (resObj.type === 'private' ? (resolved as CryptoKey) : undefined)
 		if (!priv || priv.type !== 'private' || !priv.extractable) return undefined
 		if (priv.algorithm && priv.algorithm.name !== config.algorithmName) return undefined
 		try {
@@ -1281,7 +1305,7 @@ export async function resolveAsymmetricRecipientFingerprintForDecrypt(
 	const instanceKidMatch = validKid ? lookupKeyringEntry(config.instanceKeys, validKid) : undefined
 	const activeKidMatch = lookupKeyringEntry(effectiveKeys, effectiveActiveKid)
 
-	const candidates: any[] = []
+	const candidates: unknown[] = []
 	if (validKid && optKidMatch !== undefined) candidates.push(optKidMatch)
 	if (options?.publicKey || options?.recipientPublicKey) {
 		candidates.push(config.preferRecipientField
@@ -1306,7 +1330,7 @@ export async function resolveAsymmetricRecipientFingerprintForDecrypt(
 		if (pub) return await CKeyManager.getKeyFingerprint(pub)
 	}
 
-	const privateCandidates: any[] = [
+	const privateCandidates: unknown[] = [
 		optKidMatch,
 		options?.privateKey || options?.recipientPrivateKey,
 		instanceKidMatch,

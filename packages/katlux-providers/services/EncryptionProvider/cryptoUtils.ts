@@ -9,7 +9,7 @@
  */
 export function getSubtleCrypto(): SubtleCrypto {
 	if (globalThis?.crypto?.subtle) return globalThis.crypto.subtle
-	const isInsecureContext = typeof window !== 'undefined' && (window as any).isSecureContext === false
+	const isInsecureContext = typeof window !== 'undefined' && window.isSecureContext === false
 	const reason = isInsecureContext
 		? 'The application is running in an insecure context (HTTP). Web Crypto API requires HTTPS or localhost.'
 		: 'Requires Node.js 18+, Chrome 84+, Firefox 96+, or Safari 15+ in a secure context (HTTPS).'
@@ -49,7 +49,7 @@ export function resolveInfoBytes(info?: string | Uint8Array | ArrayBuffer, fallb
  * Safely assigns a property to a target object, preventing prototype pollution attacks
  * via __proto__, constructor, or prototype manipulation.
  */
-export function safeSetProperty(target: Record<string, any>, key: string, value: any): void {
+export function safeSetProperty(target: Record<string, unknown>, key: string, value: unknown): void {
 	if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
 		Object.defineProperty(target, key, {
 			value,
@@ -145,7 +145,7 @@ export function lookupKeyringEntry<T>(
  * Checks whether two cryptographic keys, passphrases, or buffers represent the identical key material.
  * Used to enforce strict key isolation between data encryption keys and HMAC blind index keys.
  */
-export function areKeysIdentical(key1: any, key2: any): boolean {
+export function areKeysIdentical(key1: unknown, key2: unknown): boolean {
 	if (!key1 || !key2) return false
 	if (key1 === key2) return true
 	if (typeof key1 === 'string' && typeof key2 === 'string') {
@@ -173,7 +173,7 @@ export function toBase64(buffer: ArrayBuffer | Uint8Array): string {
 	let binary = ''
 	for (let i = 0; i < bytes.byteLength; i += CHUNK_SIZE) {
 		const chunk = bytes.subarray(i, Math.min(i + CHUNK_SIZE, bytes.byteLength))
-		binary += String.fromCharCode.apply(null, chunk as any)
+		binary += String.fromCharCode.apply(null, chunk as unknown as number[])
 	}
 	return btoa(binary)
 }
@@ -204,7 +204,7 @@ export function fastKeyHash(str: string): string {
  * Hashes raw string passphrases to ensure secrets never reside in compound Map keys (Minor 8)
  * and resolves function outputs so multi-tenant SSR requests never collide on function references (Major 3).
  */
-export function getSafeKeyIdentifier(rawKey: any): string {
+export function getSafeKeyIdentifier(rawKey: unknown): string {
 	if (typeof rawKey === 'string') {
 		return `h_${fastKeyHash(rawKey)}`
 	}
@@ -227,7 +227,7 @@ export function getSafeKeyIdentifier(rawKey: any): string {
  * Uses a hashed identifier for strings and WeakMap for objects to prevent
  * cross-tenant cache collisions and avoid storing secrets in heap Map keys.
  */
-export function getKeyIdentifier(keyProvider?: any, defaultKey?: any): string {
+export function getKeyIdentifier(keyProvider?: unknown, defaultKey?: unknown): string {
 	const target = keyProvider ?? defaultKey
 	return getSafeKeyIdentifier(target)
 }
@@ -297,17 +297,18 @@ const KNOWN_AUTH_DECRYPT_ERROR_CODES = new Set([
  * (e.g. tag mismatch, invalid AAD, corrupted ciphertext) across Web Crypto and Node.js runtimes.
  * Conforms to W3C Web Cryptography API specification (OperationError) and Node.js crypto error codes.
  */
-export function isAuthOrDecryptionError(err: any): boolean {
-	if (!err) return false
+export function isAuthOrDecryptionError(err: unknown): boolean {
+	if (!err || typeof err !== 'object') return false
+	const errObj = err as { name?: unknown; code?: unknown; cause?: unknown; message?: unknown }
 	// Standard W3C Web Cryptography API error for AES-GCM MAC validation failure
-	if (err.name === 'OperationError') return true
+	if (errObj.name === 'OperationError') return true
 	// Typed error codes across Node.js crypto and Katlux provider error contracts
-	if (err.code && KNOWN_AUTH_DECRYPT_ERROR_CODES.has(err.code)) return true
+	if (typeof errObj.code === 'string' && KNOWN_AUTH_DECRYPT_ERROR_CODES.has(errObj.code)) return true
 	// Check underlying cause if wrapped
-	if (err.cause && isAuthOrDecryptionError(err.cause)) return true
+	if (errObj.cause && isAuthOrDecryptionError(errObj.cause)) return true
 
 	// Strict discriminating runtime messages (avoid generic "decrypt", "tag", "mac" substring collisions)
-	const msg = String(err.message || '').toLowerCase()
+	const msg = String(errObj.message || '').toLowerCase()
 	return (
 		msg.includes('operationerror') ||
 		msg.includes('unable to authenticate data') ||
@@ -324,7 +325,7 @@ export function isAuthOrDecryptionError(err: any): boolean {
  * Guarantees consistent property sorting by UTF-16 code units, omission of undefined/symbol/function values,
  * standard ECMAScript number formatting (-0 serialized as 0), and detection of circular references.
  */
-export function canonicalizeJson(value: any, seen: Set<any> = new Set()): string {
+export function canonicalizeJson(value: unknown, seen: Set<object> = new Set()): string {
 	if (value === undefined) {
 		return ''
 	}
@@ -347,17 +348,18 @@ export function canonicalizeJson(value: any, seen: Set<any> = new Set()): string
 	}
 
 	if (typeof value === 'object') {
-		if (typeof value.toJSON === 'function') {
-			return canonicalizeJson(value.toJSON(), seen)
+		const obj = value as Record<string, unknown> & { toJSON?: () => unknown }
+		if (typeof obj.toJSON === 'function') {
+			return canonicalizeJson(obj.toJSON(), seen)
 		}
-		if (seen.has(value)) {
+		if (seen.has(obj)) {
 			throw new TypeError('Converting circular structure to JSON')
 		}
-		seen.add(value)
+		seen.add(obj)
 
 		try {
-			if (Array.isArray(value)) {
-				const items = value.map(item => {
+			if (Array.isArray(obj)) {
+				const items = obj.map(item => {
 					if (item === undefined || typeof item === 'function' || typeof item === 'symbol') {
 						return 'null'
 					}
@@ -368,10 +370,10 @@ export function canonicalizeJson(value: any, seen: Set<any> = new Set()): string
 			}
 
 			// Sort object keys by UTF-16 code unit values (RFC 8785 section 3.2.2)
-			const keys = Object.keys(value).sort()
+			const keys = Object.keys(obj).sort()
 			const entries: string[] = []
 			for (const key of keys) {
-				const val = value[key]
+				const val = obj[key]
 				if (val === undefined || typeof val === 'function' || typeof val === 'symbol') {
 					continue
 				}
@@ -382,7 +384,7 @@ export function canonicalizeJson(value: any, seen: Set<any> = new Set()): string
 			}
 			return `{${entries.join(',')}}`
 		} finally {
-			seen.delete(value)
+			seen.delete(obj)
 		}
 	}
 
@@ -408,6 +410,14 @@ export function hasNonEmptyKdfSalt(salt: unknown): boolean {
 	return false
 }
 
+export type TCodedError = Error & { code?: string }
+
+function createCodedError(message: string, code: string): TCodedError {
+	const err: TCodedError = new Error(message)
+	err.code = code
+	return err
+}
+
 /**
  * Enforces that salted KDF strategies (`pbkdf2`, `hkdf`) supply a valid non-empty salt.
  * Throws an Error with `code = 'ERR_MISSING_KDF_SALT'` when salt is absent or empty.
@@ -420,11 +430,10 @@ export function assertValidKdfSalt(
 	const normalizedKdf = typeof kdf === 'string' ? kdf.trim().toLowerCase() : ''
 	if (normalizedKdf === 'pbkdf2' || normalizedKdf === 'hkdf') {
 		if (!hasNonEmptyKdfSalt(salt)) {
-			const err = new Error(
-				`${context} ERR_MISSING_KDF_SALT: Envelope with kdf "${kdf}" is missing a valid non-empty salt.`
+			throw createCodedError(
+				`${context} ERR_MISSING_KDF_SALT: Envelope with kdf "${kdf}" is missing a valid non-empty salt.`,
+				'ERR_MISSING_KDF_SALT'
 			)
-			;(err as any).code = 'ERR_MISSING_KDF_SALT'
-			throw err
 		}
 	}
 }
@@ -439,11 +448,10 @@ export function assertMaxAllowedIterations(
 	context: string = '[CKeyManager]'
 ): void {
 	if (iterations > maxAllowed) {
-		const err = new Error(
-			`${context} ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${iterations}) exceed maximum allowed ceiling of ${maxAllowed}.`
+		throw createCodedError(
+			`${context} ERR_EXCESSIVE_KDF_ITERATIONS: PBKDF2 iterations (${iterations}) exceed maximum allowed ceiling of ${maxAllowed}.`,
+			'ERR_EXCESSIVE_KDF_ITERATIONS'
 		)
-		;(err as any).code = 'ERR_EXCESSIVE_KDF_ITERATIONS'
-		throw err
 	}
 }
 
@@ -466,21 +474,19 @@ export function assertValidPbkdf2Iterations(
 	const context = options?.context ?? '[CryptoUtils]'
 
 	if (typeof iterations !== 'number' || Number.isNaN(iterations)) {
-		const err = new Error(
-			`${context} ERR_INSUFFICIENT_KDF_ITERATIONS: PBKDF2 iterations must be a finite integer >= ${minAllowed}. Received ${String(iterations)}.`
+		throw createCodedError(
+			`${context} ERR_INSUFFICIENT_KDF_ITERATIONS: PBKDF2 iterations must be a finite integer >= ${minAllowed}. Received ${String(iterations)}.`,
+			'ERR_INSUFFICIENT_KDF_ITERATIONS'
 		)
-		;(err as any).code = 'ERR_INSUFFICIENT_KDF_ITERATIONS'
-		throw err
 	}
 
 	assertMaxAllowedIterations(iterations, maxAllowed, context)
 
 	if (!Number.isInteger(iterations) || iterations < minAllowed) {
-		const err = new Error(
-			`${context} ERR_INSUFFICIENT_KDF_ITERATIONS: PBKDF2 iterations (${iterations}) are below the minimum allowed floor of ${minAllowed}.`
+		throw createCodedError(
+			`${context} ERR_INSUFFICIENT_KDF_ITERATIONS: PBKDF2 iterations (${iterations}) are below the minimum allowed floor of ${minAllowed}.`,
+			'ERR_INSUFFICIENT_KDF_ITERATIONS'
 		)
-		;(err as any).code = 'ERR_INSUFFICIENT_KDF_ITERATIONS'
-		throw err
 	}
 
 	return iterations
@@ -592,21 +598,22 @@ export function escapeAadComponent(value: string): string {
  * Extracts a record's primary key using standard Katlux primary key fallbacks
  * (`id`, `_id`, `uuid`, `key`), ignoring `null` and `undefined`.
  */
-export function extractDefaultRowId(row: any): any {
+export function extractDefaultRowId<R = string | number>(row: unknown): R {
 	if (row && typeof row === 'object') {
-		if (row.id !== undefined && row.id !== null) return row.id
-		if (row._id !== undefined && row._id !== null) return row._id
-		if (row.uuid !== undefined && row.uuid !== null) return row.uuid
-		if (row.key !== undefined && row.key !== null) return row.key
+		const rec = row as Record<string, unknown>
+		if (rec.id !== undefined && rec.id !== null) return rec.id as R
+		if (rec._id !== undefined && rec._id !== null) return rec._id as R
+		if (rec.uuid !== undefined && rec.uuid !== null) return rec.uuid as R
+		if (rec.key !== undefined && rec.key !== null) return rec.key as R
 	}
-	return undefined
+	return undefined as unknown as R
 }
 
 /**
  * Type-tags and delimiter-escapes an `aadFields` value so distinct JS types
  * (`null` vs `'null'`, `undefined` vs `''`, `7` vs `'7'`, objects) never collide.
  */
-export function serializeAadFieldValue(val: any): string {
+export function serializeAadFieldValue(val: unknown): string {
 	if (val === undefined) return 'u:'
 	if (val === null) return 'null:'
 	if (typeof val === 'string') return `s:${escapeAadComponent(val)}`
@@ -620,20 +627,20 @@ export function serializeAadFieldValue(val: any): string {
 /**
  * Builds the canonical framed AAD string shared by field encryption and batch re-encryption.
  */
-export function buildCanonicalFieldAad(params: {
-	data: any
+export function buildCanonicalFieldAad<T = unknown>(params: {
+	data: T
 	field: string
 	baseAad?: string
 	explicitAad?: string
 	aadFields?: string[]
 	recordId?: string | number
-	getRowId?: (row: any) => string | number | undefined
+	getRowId?: (row: T) => string | number | undefined
 	reqPart?: string
 }): string {
 	const escapedBase = params.baseAad ? escapeAadComponent(params.baseAad) : ''
 	const escapedOpt = params.explicitAad ? `|opt:${escapeAadComponent(params.explicitAad)}` : ''
 
-	let rawRecId: any
+	let rawRecId: unknown
 	if (params.recordId !== undefined && params.recordId !== null && params.recordId !== '') {
 		rawRecId = params.recordId
 	} else if (params.getRowId) {
@@ -646,10 +653,11 @@ export function buildCanonicalFieldAad(params: {
 
 	let contextPart = ''
 	if (params.aadFields && params.aadFields.length > 0 && params.data && typeof params.data === 'object') {
+		const record = params.data as Record<string, unknown>
 		const sortedFields = [...params.aadFields].sort()
 		const parts: string[] = []
 		for (const f of sortedFields) {
-			parts.push(`${escapeAadComponent(f)}=${serializeAadFieldValue(params.data[f])}`)
+			parts.push(`${escapeAadComponent(f)}=${serializeAadFieldValue(record[f])}`)
 		}
 		contextPart = `|ctx:${parts.join(',')}`
 	}
@@ -657,16 +665,22 @@ export function buildCanonicalFieldAad(params: {
 	return `aad:${escapedBase}${escapedOpt}${recordPart}${contextPart}|field:${escapeAadComponent(params.field)}${params.reqPart || ''}`
 }
 
+export interface ISaltBudgetCarrier {
+	[SALT_BUDGET_SYM]?: ISaltDerivationBudget
+	maxSaltDerivations?: number
+	strict?: boolean
+}
+
 /**
  * Attaches a request/batch-scoped PBKDF2 distinct salt derivation budget to options
  * without adding enumerable string keys. Preserved across object-spread copies.
  */
-export function attachSaltDerivationBudget<T extends Record<string, any> | undefined>(
+export function attachSaltDerivationBudget<T extends ISaltBudgetCarrier | undefined>(
 	options: T,
 	providerMaxSaltDerivations?: number
 ): T & { [SALT_BUDGET_SYM]?: ISaltDerivationBudget } {
-	if (options && (options as any)[SALT_BUDGET_SYM]) {
-		return options as any
+	if (options && options[SALT_BUDGET_SYM]) {
+		return options as T & { [SALT_BUDGET_SYM]?: ISaltDerivationBudget }
 	}
 	const explicitVal = options?.maxSaltDerivations ?? providerMaxSaltDerivations
 	const strict = Boolean(options?.strict)
@@ -685,26 +699,27 @@ export function attachSaltDerivationBudget<T extends Record<string, any> | undef
 		queue: Promise.resolve()
 	}
 
-	const cloned: any = options ? { ...options } : {}
+	const cloned: ISaltBudgetCarrier = options ? { ...options } : {}
 	cloned[SALT_BUDGET_SYM] = budget
-	return cloned
+	return cloned as T & { [SALT_BUDGET_SYM]?: ISaltDerivationBudget }
 }
 
-export function getSaltDerivationBudget(options?: Record<string, any>): ISaltDerivationBudget | undefined {
-	return options ? (options as any)[SALT_BUDGET_SYM] : undefined
+export function getSaltDerivationBudget(options?: ISaltBudgetCarrier): ISaltDerivationBudget | undefined {
+	return options ? options[SALT_BUDGET_SYM] : undefined
 }
 
 /**
  * Synchronously claims a PBKDF2 salt derivation slot for `saltKey` within a request/batch budget.
  * Rejects with `ERR_KDF_SALT_LIMIT_EXCEEDED` when distinct uncached salts exceed the budget cap.
  */
-export function claimSaltDerivationSlotSync(options: Record<string, any> | undefined, saltKey: string): void {
+export function claimSaltDerivationSlotSync(options: ISaltBudgetCarrier | undefined, saltKey: string): void {
 	const budget = getSaltDerivationBudget(options)
 	if (!budget) return
 	if (!saltKey) {
-		const err = new Error('[CryptoUtils] ERR_MISSING_KDF_SALT: PBKDF2 salt derivation requires a non-empty salt key.')
-		;(err as any).code = 'ERR_MISSING_KDF_SALT'
-		throw err
+		throw createCodedError(
+			'[CryptoUtils] ERR_MISSING_KDF_SALT: PBKDF2 salt derivation requires a non-empty salt key.',
+			'ERR_MISSING_KDF_SALT'
+		)
 	}
 	if (budget.seenSalts.has(saltKey)) return
 
@@ -722,7 +737,7 @@ export function claimSaltDerivationSlotSync(options: Record<string, any> | undef
  * overflow bursts up to `hardCapSalts` before rejecting with `ERR_KDF_SALT_LIMIT_EXCEEDED`.
  */
 export async function acquireSaltDerivationSlot<R>(
-	options: Record<string, any> | undefined,
+	options: ISaltBudgetCarrier | undefined,
 	saltKey: string,
 	task: () => Promise<R>
 ): Promise<R> {
@@ -731,9 +746,10 @@ export async function acquireSaltDerivationSlot<R>(
 		return task()
 	}
 	if (!saltKey) {
-		const err = new Error('[CryptoUtils] ERR_MISSING_KDF_SALT: PBKDF2 salt derivation requires a non-empty salt key.')
-		;(err as any).code = 'ERR_MISSING_KDF_SALT'
-		throw err
+		throw createCodedError(
+			'[CryptoUtils] ERR_MISSING_KDF_SALT: PBKDF2 salt derivation requires a non-empty salt key.',
+			'ERR_MISSING_KDF_SALT'
+		)
 	}
 	if (budget.seenSalts.has(saltKey)) {
 		return task()
@@ -769,7 +785,7 @@ export async function acquireSaltDerivationSlot<R>(
  */
 export function runWithSaltDerivationSlot<R>(
 	useSlotBudget: boolean,
-	options: Record<string, any> | undefined,
+	options: ISaltBudgetCarrier | undefined,
 	saltKey: string,
 	task: () => Promise<R>
 ): Promise<R> {
@@ -787,7 +803,7 @@ export async function resolveCachedSaltDerivation<T>(params: {
 	compoundKey: string
 	deriveTask: () => Promise<T>
 	useSlotBudget: boolean
-	options?: Record<string, any>
+	options?: ISaltBudgetCarrier
 	onCacheHit?: () => void
 	maxSize?: number
 }): Promise<T> {

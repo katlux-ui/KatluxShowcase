@@ -4,6 +4,7 @@ import type {
 	IEncryptionContext,
 	IEncryptionOperationOptions,
 	IKeyPair,
+	TCbcKeyProvider,
 	TKeyProvider
 } from './types'
 import { AEncryptionProvider, type IDecryptBatchSession, type IEncryptRecordSession } from './AEncryptionProvider'
@@ -57,7 +58,7 @@ const CURVE_BIT_LENGTH: Record<TECDHCurve, number> = {
  * SaaS environments requiring sender authenticity, sign payloads with a digital signature (ECDSA/Ed25519)
  * or use authenticated symmetric role keys (AES-GCM) managed via database role permissions.
  */
-export class CECDHEncryptionProvider extends AEncryptionProvider {
+export class CECDHEncryptionProvider extends AEncryptionProvider<IEcdhKeyMaterial, CryptoKey, IEncryptedPayload & { iv: string; epk: JsonWebKey; salt: string }> {
 	protected override _usesAsymmetricEnvelopeSignature = true
 	private recipientPublicKey?: CryptoKey
 	private recipientPrivateKey?: CryptoKey
@@ -67,13 +68,27 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 	}
 	private curve: TECDHCurve
 
-	override setDefaultKey(key: TKeyProvider | IKeyPair | Record<string, any>): void {
+	override setDefaultKey(key: TCbcKeyProvider | IKeyPair | {
+		publicKey?: CryptoKey
+		privateKey?: CryptoKey
+		recipientPublicKey?: CryptoKey
+		recipientPrivateKey?: CryptoKey
+		algorithm?: KeyAlgorithm
+		type?: string
+	}): void {
 		if (key === undefined || key === null) {
 			this.clearKeys()
 			return
 		}
 		if (typeof key === 'object') {
-			const k = key as any
+			const k = key as {
+				publicKey?: CryptoKey
+				privateKey?: CryptoKey
+				recipientPublicKey?: CryptoKey
+				recipientPrivateKey?: CryptoKey
+				algorithm?: KeyAlgorithm
+				type?: string
+			}
 			if ('publicKey' in k || 'privateKey' in k || 'recipientPublicKey' in k || 'recipientPrivateKey' in k) {
 				if (k.recipientPublicKey) this.setRecipientPublicKey(k.recipientPublicKey)
 				if (k.publicKey) this.setRecipientPublicKey(k.publicKey)
@@ -125,7 +140,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 			if (k.publicKey) this.setRecipientPublicKey(k.publicKey)
 			if (k.recipientPrivateKey) this.setRecipientPrivateKey(k.recipientPrivateKey)
 			if (k.privateKey) this.setRecipientPrivateKey(k.privateKey)
-			this.curve = k.curve || curve || (k.recipientPublicKey?.algorithm as any)?.namedCurve || (k.publicKey?.algorithm as any)?.namedCurve || 'P-256'
+			this.curve = k.curve || curve || ((k.recipientPublicKey?.algorithm as Partial<EcKeyAlgorithm> | undefined)?.namedCurve as TECDHCurve | undefined) || ((k.publicKey?.algorithm as Partial<EcKeyAlgorithm> | undefined)?.namedCurve as TECDHCurve | undefined) || 'P-256'
 		} else {
 			if (recipientPublicKeyOrPair) this.setRecipientPublicKey(recipientPublicKeyOrPair as CryptoKey)
 			if (recipientPrivateKey) this.setRecipientPrivateKey(recipientPrivateKey)
@@ -201,12 +216,13 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 		return await CKeyManager.exportPrivateKeyToPEM(key)
 	}
 
-	static override isEncrypted(payload: any): boolean {
+	static override isEncrypted(payload: unknown): boolean {
 		if (!payload || typeof payload !== 'object') return false
-		return payload.__encrypted === true && typeof payload.ciphertext === 'string' && typeof payload.iv === 'string' && !!payload.epk && typeof payload.epk === 'object'
+		const env = payload as Record<string, unknown>
+		return env.__encrypted === true && typeof env.ciphertext === 'string' && typeof env.iv === 'string' && !!env.epk && typeof env.epk === 'object'
 	}
 
-	override isEncrypted(payload: any): boolean {
+	override isEncrypted(payload: unknown): boolean {
 		return CECDHEncryptionProvider.isEncrypted(payload)
 	}
 
@@ -227,7 +243,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 			},
 			options,
 			(pub) => {
-				resolvedCurve = (options?.curve as TECDHCurve) || ((pub.algorithm as any)?.namedCurve as TECDHCurve) || this.curve
+				resolvedCurve = (options?.curve as TECDHCurve) || ((pub.algorithm as Partial<EcKeyAlgorithm> | undefined)?.namedCurve as TECDHCurve | undefined) || this.curve
 				if (!CURVE_BIT_LENGTH[resolvedCurve]) {
 					throw new Error(`[CECDHEncryptionProvider] Unsupported curve: '${resolvedCurve}'. Supported curves are P-256, P-384, P-521.`)
 				}
@@ -466,7 +482,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 		const ecdhSession = session as IEcdhDecryptBatchSession | undefined
 		if (ecdhSession?.keyCache) {
 			const epk = payload.epk
-			const infoKey = typeof options?.info === 'string' ? options.info : (options?.info ? CKeyManager.toBase64(options.info as any) : '')
+			const infoKey = typeof options?.info === 'string' ? options.info : (options?.info ? CKeyManager.toBase64(options.info) : '')
 			const cacheKey = `${payload.kid || ''}:${getSafeKeyIdentifier(targetPrivKey)}:${epk.crv || ''}:${epk.x || ''}:${epk.y || ''}:${payload.salt || ''}:${infoKey}`
 			let cached = ecdhSession.keyCache.get(cacheKey)
 			if (!cached) {

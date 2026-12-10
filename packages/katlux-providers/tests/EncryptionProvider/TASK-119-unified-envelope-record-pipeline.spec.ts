@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import * as crypto from 'node:crypto'
+import type { AEncryptionProvider } from '#providers/EncryptionProvider/AEncryptionProvider'
 import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
 import { CWebCryptoAESCBCProvider } from '#providers/EncryptionProvider/CWebCryptoAESCBCProvider'
 import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
@@ -433,7 +434,7 @@ describe('TASK-119: Unified EncryptionProvider Envelope & Record Pipeline', () =
 			const ecdhPair = await CECDHEncryptionProvider.generateKeyPair('P-256')
 			const sigPair = await CKeyManager.generateECDSAKeyPair('P-256')
 
-			for (const prov of [new CRSAEncryptionProvider(rsaPair), new CECDHEncryptionProvider(ecdhPair)]) {
+			for (const prov of [new CRSAEncryptionProvider(rsaPair), new CECDHEncryptionProvider(ecdhPair)] as AEncryptionProvider[]) {
 				const signed = await prov.encrypt(
 					{ id: 10, secret: 'signed-field' },
 					{ fields: ['secret'], senderSigningPrivateKey: sigPair.privateKey }

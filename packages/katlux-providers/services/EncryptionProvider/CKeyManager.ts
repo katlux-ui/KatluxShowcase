@@ -127,7 +127,7 @@ export class CKeyManager {
 		return km.wrapKey(keyToWrap, wrappingKey, format)
 	}
 
-	static async unwrapKey(wrappedBase64: string, unwrappingKey: CryptoKey, unwrappedKeyAlgorithm: any = { name: 'AES-GCM', length: 256 }, extractable: boolean = false, keyUsages: KeyUsage[] = ['encrypt', 'decrypt'], format: KeyFormat = 'raw'): Promise<CryptoKey> {
+	static async unwrapKey(wrappedBase64: string, unwrappingKey: CryptoKey, unwrappedKeyAlgorithm: Parameters<SubtleCrypto['unwrapKey']>[4] = { name: 'AES-GCM', length: 256 }, extractable: boolean = false, keyUsages: KeyUsage[] = ['encrypt', 'decrypt'], format: KeyFormat = 'raw'): Promise<CryptoKey> {
 		return km.unwrapKey(wrappedBase64, unwrappingKey, unwrappedKeyAlgorithm, extractable, keyUsages, format)
 	}
 
@@ -139,7 +139,7 @@ export class CKeyManager {
 		return km.wrapAccountKeyForUser(adek, userPublicKey)
 	}
 
-	static async unwrapAccountKeyForUser(wrappedKeyBase64: string, userPrivateKey: CryptoKey, unwrappedKeyAlgorithm: any = { name: 'AES-GCM', length: 256 }, extractable: boolean = false): Promise<CryptoKey> {
+	static async unwrapAccountKeyForUser(wrappedKeyBase64: string, userPrivateKey: CryptoKey, unwrappedKeyAlgorithm: Parameters<SubtleCrypto['importKey']>[2] = { name: 'AES-GCM', length: 256 }, extractable: boolean = false): Promise<CryptoKey> {
 		return km.unwrapAccountKeyForUser(wrappedKeyBase64, userPrivateKey, unwrappedKeyAlgorithm, extractable)
 	}
 
@@ -181,11 +181,11 @@ export class CKeyManager {
 		return km.getKeyFingerprint(publicKey)
 	}
 
-	static async sign(data: any | string | Uint8Array, privateKey: CryptoKey): Promise<string> {
+	static async sign(data: unknown, privateKey: CryptoKey): Promise<string> {
 		return km.sign(data, privateKey)
 	}
 
-	static async verify(data: any | string | Uint8Array, signature: string, publicKey: CryptoKey): Promise<boolean> {
+	static async verify(data: unknown, signature: string, publicKey: CryptoKey): Promise<boolean> {
 		return km.verify(data, signature, publicKey)
 	}
 
@@ -193,7 +193,7 @@ export class CKeyManager {
 		return km.deriveBlindIndexHmacKey(keyMaterial, options)
 	}
 
-	static async computeBlindIndex(value: any, hmacKey: CryptoKey, options?: IBlindIndexOptions): Promise<string> {
+	static async computeBlindIndex(value: unknown, hmacKey: CryptoKey, options?: IBlindIndexOptions): Promise<string> {
 		return km.computeBlindIndex(value, hmacKey, options)
 	}
 
@@ -244,11 +244,11 @@ export class CKeyManager {
 		km.validateBlindIndexKeyring(keyring)
 	}
 
-	static async computeMultiBlindIndex(value: any, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions): Promise<string[]> {
+	static async computeMultiBlindIndex(value: unknown, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions): Promise<string[]> {
 		return km.computeMultiBlindIndex(value, keyring, options)
 	}
 
-	static async computeWriteBlindIndex(value: any, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions): Promise<string> {
+	static async computeWriteBlindIndex(value: unknown, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions): Promise<string> {
 		return km.computeWriteBlindIndex(value, keyring, options)
 	}
 

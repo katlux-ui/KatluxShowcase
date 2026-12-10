@@ -4,6 +4,7 @@ import type {
 	IEncryptionContext,
 	IFieldEncryptionContext,
 	IBaseEncryptionProviderOptions,
+	ICbcKeyPair,
 	TCbcKeyProvider,
 	IKeyPair,
 	IKeyPinningStore,
@@ -51,8 +52,37 @@ export interface IEncryptRecordSession {
 	dispose?(): void
 }
 
+type TObjectPrototypeKeys =
+	| 'constructor'
+	| 'toString'
+	| 'toLocaleString'
+	| 'valueOf'
+	| 'hasOwnProperty'
+	| 'isPrototypeOf'
+	| 'propertyIsEnumerable'
+
+export type TEncryptedRecord<
+	T extends Record<string, unknown>,
+	K extends string = string,
+	E extends IEncryptedPayload = IEncryptedPayload
+> = {
+	[P in keyof T]: P extends K ? E : T[P]
+} & {
+	[P in Exclude<K, keyof T | TObjectPrototypeKeys>]?: E
+}
+
+export type TDecryptedRecord<T extends Record<string, unknown>> = T & {
+	__decryptErrors?: Record<string, Error>
+}
+
+export type TDefaultDecryptedValue = Record<string, unknown> & Record<number, Record<string, unknown>>
+
 export interface IDecryptBatchSession {
 	dispose?(): void
+}
+
+interface IWarmableEncryptionContext extends IEncryptionContext {
+	_warmed?: boolean
 }
 
 /**
@@ -60,7 +90,12 @@ export interface IDecryptBatchSession {
  * Provides key storage, lifecycle management, reusable value-level traversal,
  * and enforces the isomorphic IEncryptionProvider contract.
  */
-export abstract class AEncryptionProvider implements IEncryptionProvider {
+export abstract class AEncryptionProvider<
+	TEncryptKey = unknown,
+	TDecryptKey = unknown,
+	TEnvelope extends IEncryptedPayload = IEncryptedPayload & { iv: string },
+	TRecordExtra = unknown
+> implements IEncryptionProvider {
 	protected defaultKey?: TCbcKeyProvider | IKeyPair
 	protected _hmacKey?: TKeyProvider
 	protected keys?: Record<string, TKeyProvider | IKeyPair>
@@ -224,7 +259,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	}
 
 	async computeBlindIndex(
-		value: any,
+		value: unknown,
 		hmacKeyOrOptions?: CryptoKey | TKeyProvider | IBlindIndexOptions,
 		options?: IBlindIndexOptions
 	): Promise<string> {
@@ -291,12 +326,13 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		return rawKey as TRawKey
 	}
 
-	static isEncrypted(payload: any): boolean {
+	static isEncrypted(payload: unknown): boolean {
 		if (!payload || typeof payload !== 'object') return false
-		return payload.__encrypted === true && typeof payload.ciphertext === 'string' && typeof payload.iv === 'string'
+		const env = payload as Record<string, unknown>
+		return env.__encrypted === true && typeof env.ciphertext === 'string' && typeof env.iv === 'string'
 	}
 
-	isEncrypted(payload: any): boolean {
+	isEncrypted(payload: unknown): boolean {
 		return AEncryptionProvider.isEncrypted(payload)
 	}
 
@@ -335,11 +371,11 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		return resolveEffectiveAad(options)
 	}
 
-	protected _bindFieldAad(data: any, field: string, options?: IEncryptionContext): IEncryptionContext {
+	protected _bindFieldAad(data: unknown, field: string, options?: IEncryptionContext): IEncryptionContext {
 		return bindFieldAad(data, field, options)
 	}
 
-	protected _validateEnvelopeMetadata(payload: any, options?: IEncryptionContext): Error | undefined {
+	protected _validateEnvelopeMetadata(payload: unknown, options?: IEncryptionContext): Error | undefined {
 		const activeKey = this._resolveDecryptionKeyForEnvelope(payload, options) || this._getActiveDecryptionKey()
 		return validateEnvelopeMetadata(payload, options, {
 			defaultAllowedAlgorithms: this.defaultAllowedAlgorithms,
@@ -353,12 +389,12 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		})
 	}
 
-	protected _isRawKeyOrCryptoKey(key: any): boolean {
+	protected _isRawKeyOrCryptoKey(key: unknown): boolean {
 		return isRawKeyOrCryptoKey(key)
 	}
 
 	protected _resolveStrictViolationKeys(
-		record: Record<string, any>,
+		record: Record<string, unknown>,
 		targetKeys: string[],
 		options?: IEncryptionContext
 	): string[] {
@@ -418,19 +454,20 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	}
 
 	protected _resolveDecryptionKeyForEnvelope(
-		payload: any,
+		payload: unknown,
 		options?: IEncryptionContext
 	): TCbcKeyProvider | IKeyPair | undefined {
 		const effectiveKeys = options?.keys || this.keys
 		const effectiveActiveKid = options?.activeKid || this.activeKid
+		const envKid = (payload && typeof payload === 'object') ? (payload as { kid?: unknown }).kid : undefined
 
-		if (payload && typeof payload === 'object' && payload.kid && effectiveKeys) {
-			const matchedKey = lookupKeyringEntry(effectiveKeys, payload.kid)
+		if (typeof envKid === 'string' && envKid && effectiveKeys) {
+			const matchedKey = lookupKeyringEntry(effectiveKeys, envKid)
 			if (matchedKey !== undefined) {
 				return matchedKey
 			}
 			const effectiveAllowedKids = options?.allowedKids || this.allowedKids
-			if (!effectiveAllowedKids?.includes(payload.kid)) {
+			if (!effectiveAllowedKids?.includes(envKid)) {
 				return undefined
 			}
 		}
@@ -445,20 +482,20 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 
 	protected _handleDecryptError(
 		err: Error,
-		record: any,
+		record: unknown,
 		field: string,
-		value: any,
+		value: unknown,
 		index: number | undefined,
 		options?: IEncryptionContext
-	): any {
+	): unknown {
 		return handleDecryptError(err, record, field, value, index, options)
 	}
 
 	protected abstract _assertSupportedEnvelopeAlgorithm(alg?: string): void
-	protected abstract _resolveEncryptKeyMaterial(options?: IEncryptionContext, session?: IEncryptRecordSession): Promise<any>
+	protected abstract _resolveEncryptKeyMaterial(options?: IEncryptionContext, session?: IEncryptRecordSession): Promise<TEncryptKey>
 	protected abstract _sealPayload(
 		plaintextBytes: Uint8Array,
-		keyMaterial: any,
+		keyMaterial: TEncryptKey,
 		aadBytes: Uint8Array | undefined,
 		options?: IEncryptionContext
 	): Promise<IEncryptedPayload>
@@ -466,16 +503,16 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		payload: IEncryptedPayload,
 		options?: IEncryptionContext,
 		session?: IDecryptBatchSession
-	): Promise<any>
+	): Promise<TDecryptKey>
 	protected abstract _unsealPayload(
 		payload: IEncryptedPayload,
-		keyMaterial: any,
+		keyMaterial: TDecryptKey,
 		aadBytes: Uint8Array | undefined,
 		options?: IEncryptionContext
 	): Promise<ArrayBuffer | Uint8Array>
 
-	protected _releaseEncryptKeyMaterial(_keyMaterial: any, _session?: IEncryptRecordSession): void {}
-	protected _releaseDecryptKeyMaterial(_keyMaterial: any, _session?: IDecryptBatchSession): void {}
+	protected _releaseEncryptKeyMaterial(_keyMaterial: TEncryptKey, _session?: IEncryptRecordSession): void {}
+	protected _releaseDecryptKeyMaterial(_keyMaterial: TDecryptKey, _session?: IDecryptBatchSession): void {}
 
 	protected async _beginEncryptRecordSession(_options?: IEncryptionContext): Promise<IEncryptRecordSession | undefined> {
 		return undefined
@@ -486,7 +523,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	}
 
 	protected _prepareFieldDecryptContext(
-		_item: Record<string, any>,
+		_item: Record<string, unknown>,
 		_field: string,
 		payload: IEncryptedPayload,
 		options?: IEncryptionContext
@@ -495,12 +532,12 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	}
 
 	protected _finalizeDecryptedRecord(
-		_item: Record<string, any>,
-		_result: Record<string, any>,
+		_item: Record<string, unknown>,
+		_result: Record<string, unknown>,
 		_options?: IEncryptionContext
 	): void {}
 
-	protected async _resolveEncryptRecipientFingerprint(_keyMaterial: any): Promise<string | undefined> {
+	protected async _resolveEncryptRecipientFingerprint(_keyMaterial: TEncryptKey): Promise<string | undefined> {
 		return undefined
 	}
 
@@ -512,7 +549,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	}
 
 	private async _encryptValueWithSession(
-		value: any,
+		value: unknown,
 		options?: IEncryptionContext,
 		session?: IEncryptRecordSession
 	): Promise<IEncryptedPayload> {
@@ -538,9 +575,9 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 
 	private async _decryptEnvelopeWithAadFallback(
 		payload: IEncryptedPayload,
-		keyMaterial: any,
+		keyMaterial: TDecryptKey,
 		options?: IEncryptionContext
-	): Promise<any> {
+	): Promise<unknown> {
 		const aad = this._resolveEffectiveAad(options, true)
 		const { aadBytes, hasAad, canUseUnboundFallback } = resolveDecryptionAadOrThrow(
 			this.constructor.name,
@@ -552,7 +589,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		let decryptedBytes: ArrayBuffer | Uint8Array
 		try {
 			decryptedBytes = await this._unsealPayload(payload, keyMaterial, aadBytes, options)
-		} catch (firstErr: any) {
+		} catch (firstErr: unknown) {
 			// Backwards-compatible fallback for legacy unbound envelopes when explicitly opted in via allowUnboundAadFallback
 			if (!payload.aad && hasAad && canUseUnboundFallback) {
 				try {
@@ -572,7 +609,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		options?: IEncryptionContext,
 		session?: IDecryptBatchSession,
 		getFallbackOptions?: () => IEncryptionContext[]
-	): Promise<any> {
+	): Promise<unknown> {
 		options = attachSaltDerivationBudget(options, this.maxSaltDerivations)
 		try {
 			const metaErr = this._validateEnvelopeMetadata(payload, options)
@@ -587,8 +624,8 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 				const explicitRequire = options?.requireSenderSignature ?? defaults?.requireSenderSignature
 				const needsSignatureContext = Boolean(verifyKey) || explicitRequire === true || Boolean(payload.signature)
 				if (needsSignatureContext && typeof options?.key === 'function') {
-					const originalKeyFn = options.key as () => any
-					let memoizedKeyPromise: Promise<any> | undefined
+					const originalKeyFn = options.key as () => TRawKey | ICbcKeyPair | Promise<TRawKey | ICbcKeyPair>
+					let memoizedKeyPromise: Promise<TRawKey | ICbcKeyPair> | undefined
 					options = {
 						...options,
 						key: () => {
@@ -612,7 +649,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			try {
 				try {
 					return await this._decryptEnvelopeWithAadFallback(payload, keyMaterial, options)
-				} catch (err: any) {
+				} catch (err: unknown) {
 					if (getFallbackOptions && isAuthOrDecryptionError(err)) {
 						for (const fallbackOpts of getFallbackOptions()) {
 							try {
@@ -627,32 +664,49 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 			} finally {
 				this._releaseDecryptKeyMaterial(keyMaterial, session)
 			}
-		} catch (err: any) {
+		} catch (err: unknown) {
 			throw normalizeDecryptError(err, this.constructor.name)
 		}
 	}
 
-	async encryptValue(value: any, options?: IEncryptionContext): Promise<IEncryptedPayload> {
+	async encryptValue(value: unknown, options?: IEncryptionContext): Promise<IEncryptedPayload> {
 		return this._encryptValueWithSession(value, options, undefined)
 	}
 
-	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<any> {
+	async decryptValue(payload: IEncryptedPayload, options?: IEncryptionContext): Promise<unknown> {
 		return this._decryptValueWithSession(payload, options, undefined)
 	}
 
-	async encryptField(value: any, context?: IFieldEncryptionContext): Promise<IEncryptedPayload> {
-		if (value === undefined || value === null) return value as any
-		if (this.isEncrypted(value)) return value
+	async encryptField(value: unknown, context?: IFieldEncryptionContext): Promise<IEncryptedPayload> {
+		if (value === undefined || value === null) return value as unknown as IEncryptedPayload
+		if (this.isEncrypted(value)) return value as IEncryptedPayload
 		return this.encryptValue(value, buildSingleFieldContextOptions(context))
 	}
 
-	async decryptField(envelope: IEncryptedPayload, context?: IFieldEncryptionContext): Promise<any> {
+	async decryptField(envelope: IEncryptedPayload, context?: IFieldEncryptionContext): Promise<unknown> {
 		if (!this.isEncrypted(envelope)) return envelope
 		const boundOptions = attachSaltDerivationBudget(buildSingleFieldContextOptions(context), this.maxSaltDerivations)
 		return this.decryptValue(envelope, boundOptions)
 	}
 
-	async encrypt(data: any, options?: IEncryptionContext): Promise<any> {
+	async encrypt<T extends Record<string, unknown>, K extends string = string>(
+		data: T,
+		options: IEncryptionContext & { fields: readonly K[] }
+	): Promise<TEncryptedRecord<T, K, TEnvelope> & TRecordExtra>
+	async encrypt<T extends Record<string, unknown>, K extends string = string>(
+		data: T[],
+		options: IEncryptionContext & { fields: readonly K[] }
+	): Promise<(TEncryptedRecord<T, K, TEnvelope> & TRecordExtra)[]>
+	async encrypt<T extends Record<string, unknown>>(
+		data: T,
+		options: IEncryptionContext & { valueEncryption: true }
+	): Promise<{ [P in keyof T]: TEnvelope } & TRecordExtra>
+	async encrypt<T extends Record<string, unknown>>(
+		data: T[],
+		options: IEncryptionContext & { valueEncryption: true }
+	): Promise<({ [P in keyof T]: TEnvelope } & TRecordExtra)[]>
+	async encrypt(data: unknown, options?: IEncryptionContext): Promise<TEnvelope>
+	async encrypt(data: unknown, options?: IEncryptionContext): Promise<unknown> {
 		if (data === undefined || data === null) return data
 		if (this.isEncrypted(data)) return data
 
@@ -669,12 +723,12 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 					return data
 				}
 				await this.warmupKey(options)
-				const itemOptions = { ...options, _warmed: true }
+				const itemOptions: IWarmableEncryptionContext = { ...options, _warmed: true }
 				return Promise.all(data.map(item => this.encrypt(item, itemOptions)))
 			}
 			if (options?.valueEncryption === true) {
 				await this.warmupKey(options)
-				const itemOptions = { ...options, _warmed: true }
+				const itemOptions: IWarmableEncryptionContext = { ...options, _warmed: true }
 				return Promise.all(data.map(item => this.encrypt(item, itemOptions)))
 			}
 			return this.encryptValue(data, options)
@@ -684,13 +738,13 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		if (keysToEncrypt !== null) {
 			if (keysToEncrypt.length === 0) {
 				return options?.valueEncryption === true && (!options.fields || options.fields.length === 0)
-					? { ...data }
+					? { ...(data as Record<string, unknown>) }
 					: data
 			}
-			if (!(options as any)?._warmed) await this.warmupKey(options)
+			if (!(options as IWarmableEncryptionContext | undefined)?._warmed) await this.warmupKey(options)
 			const recordSession = await this._beginEncryptRecordSession(options)
 			try {
-				const result: Record<string, any> = { ...data }
+				const result: Record<string, unknown> = { ...(data as Record<string, unknown>) }
 				const entries = await Promise.all(
 					keysToEncrypt.map(async key => [
 						key,
@@ -712,12 +766,12 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 	}
 
 	private async _decryptRecordFields(
-		item: Record<string, any>,
+		item: Record<string, unknown>,
 		options: IEncryptionContext | undefined,
 		rowIndex: number | undefined,
-		localMemo?: Map<string, Promise<any>>,
+		localMemo?: Map<string, Promise<unknown>>,
 		batchSession?: IDecryptBatchSession
-	): Promise<any> {
+	): Promise<unknown> {
 		const prepared = prepareRecordForDecrypt(item, options, v => this.isEncrypted(v), this.constructor.name)
 		if (prepared.emptyStrictError) {
 			return this._handleDecryptError(prepared.emptyStrictError, item, '', item, rowIndex, options)
@@ -736,7 +790,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 
 		await Promise.all(
 			keysToDecrypt.map(async key => {
-				const rawEnv = item[key]
+				const rawEnv = item[key] as IEncryptedPayload
 				const fieldCtx = this._prepareFieldDecryptContext(item, key, rawEnv, options)
 				const env = fieldCtx.payload
 				const fieldInputOptions = fieldCtx.options
@@ -756,7 +810,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 					)
 
 				try {
-					let decryptedVal: any
+					let decryptedVal: unknown
 					if (localMemo) {
 						const aadPart = boundOptions.aad ? (typeof boundOptions.aad === 'string' ? boundOptions.aad : '') : ''
 						const sigPart = env.signature ? `:${env.signature}:${env.recipient || ''}:${env.signedAt ?? ''}:${env.sigNonce || ''}` : ''
@@ -767,8 +821,8 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 						decryptedVal = await runFieldDecrypt()
 					}
 					safeSetProperty(result, key, decryptedVal)
-				} catch (err: any) {
-					safeSetProperty(result, key, this._handleDecryptError(err, result, key, rawEnv, rowIndex, boundOptions))
+				} catch (err: unknown) {
+					safeSetProperty(result, key, this._handleDecryptError(err instanceof Error ? err : new Error(String(err)), result, key, rawEnv, rowIndex, boundOptions))
 				}
 			})
 		)
@@ -777,49 +831,62 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		return result
 	}
 
-	async decrypt(payload: any, options?: IEncryptionContext): Promise<any> {
+	async decrypt<T extends Record<string, unknown>>(
+		payload: T,
+		options: IEncryptionContext & { fields: readonly string[] }
+	): Promise<TDecryptedRecord<T> & TRecordExtra>
+	async decrypt<T extends Record<string, unknown>>(
+		payload: T[],
+		options: IEncryptionContext & { fields: readonly string[] }
+	): Promise<(TDecryptedRecord<T> & TRecordExtra)[]>
+	async decrypt<T extends Record<string, unknown>>(payload: T, options?: IEncryptionContext): Promise<TDecryptedRecord<T> & TRecordExtra>
+	async decrypt<T extends Record<string, unknown>>(payload: T[], options?: IEncryptionContext): Promise<(TDecryptedRecord<T> & TRecordExtra)[]>
+	async decrypt<T = TDefaultDecryptedValue>(payload: unknown, options?: IEncryptionContext): Promise<T>
+	async decrypt(payload: unknown, options?: IEncryptionContext): Promise<unknown> {
 		if (payload === undefined || payload === null) return payload
 		options = attachSaltDerivationBudget(options, this.maxSaltDerivations)
 
 		if (this.isEncrypted(payload)) {
-			const envelopeKey = this._resolveDecryptionKeyForEnvelope(payload, options)
+			const envPayload = payload as IEncryptedPayload
+			const envelopeKey = this._resolveDecryptionKeyForEnvelope(envPayload, options)
 			const envelopeOptions = envelopeKey !== options?.key ? { ...options, key: envelopeKey } : options
 			try {
-				return await this.decryptValue(payload, envelopeOptions)
-			} catch (err: any) {
-				return this._handleDecryptError(err, payload, '', payload, undefined, envelopeOptions)
+				return await this.decryptValue(envPayload, envelopeOptions)
+			} catch (err: unknown) {
+				return this._handleDecryptError(err instanceof Error ? err : new Error(String(err)), envPayload, '', envPayload, undefined, envelopeOptions)
 			}
 		}
 
 		if (Array.isArray(payload)) {
 			if (payload.length === 0) return payload
-			const localMemo = new Map<string, Promise<any>>()
+			const localMemo = new Map<string, Promise<unknown>>()
 			const batchSession = this._beginDecryptBatchSession(options)
 
-			const decryptRow = async (item: any, rowIndex?: number) => {
+			const decryptRow = async (item: unknown, rowIndex?: number): Promise<unknown> => {
 				if (item === undefined || item === null) return item
 				if (this.isEncrypted(item)) {
-					const envelopeKey = this._resolveDecryptionKeyForEnvelope(item, options)
+					const envItem = item as IEncryptedPayload
+					const envelopeKey = this._resolveDecryptionKeyForEnvelope(envItem, options)
 					const envelopeOptions = envelopeKey !== options?.key ? { ...options, key: envelopeKey } : options
 					const aadPart = options?.aad ? (typeof options.aad === 'string' ? options.aad : '') : ''
-					const sigPart = item.signature ? `:${item.signature}:${item.recipient || ''}:${item.signedAt ?? ''}:${item.sigNonce || ''}` : ''
-					const memoKey = `${item.ciphertext}:${item.iv || ''}:${aadPart}:${item.kid || ''}${sigPart}`
+					const sigPart = envItem.signature ? `:${envItem.signature}:${envItem.recipient || ''}:${envItem.signedAt ?? ''}:${envItem.sigNonce || ''}` : ''
+					const memoKey = `${envItem.ciphertext}:${envItem.iv || ''}:${aadPart}:${envItem.kid || ''}${sigPart}`
 					try {
 						if (!localMemo.has(memoKey)) {
 							localMemo.set(
 								memoKey,
 								batchSession
-									? this._decryptValueWithSession(item, envelopeOptions, batchSession)
-									: this.decryptValue(item, envelopeOptions)
+									? this._decryptValueWithSession(envItem, envelopeOptions, batchSession)
+									: this.decryptValue(envItem, envelopeOptions)
 							)
 						}
 						return await localMemo.get(memoKey)!
-					} catch (err: any) {
-						return this._handleDecryptError(err, item, '', item, rowIndex, envelopeOptions)
+					} catch (err: unknown) {
+						return this._handleDecryptError(err instanceof Error ? err : new Error(String(err)), envItem, '', envItem, rowIndex, envelopeOptions)
 					}
 				}
 				if (typeof item === 'object' && !ArrayBuffer.isView(item) && !(item instanceof ArrayBuffer)) {
-					return this._decryptRecordFields(item, options, rowIndex, localMemo, batchSession)
+					return this._decryptRecordFields(item as Record<string, unknown>, options, rowIndex, localMemo, batchSession)
 				}
 				if (options?.strict) {
 					const err = new Error(`[${this.constructor.name}] Strict decryption violation: unencrypted primitive or non-envelope payload cannot be accepted under strict mode.`)
@@ -851,7 +918,7 @@ export abstract class AEncryptionProvider implements IEncryptionProvider {
 		if (typeof payload === 'object' && !ArrayBuffer.isView(payload) && !(payload instanceof ArrayBuffer)) {
 			const batchSession = this._beginDecryptBatchSession(options)
 			try {
-				return await this._decryptRecordFields(payload, options, undefined, undefined, batchSession)
+				return await this._decryptRecordFields(payload as Record<string, unknown>, options, undefined, undefined, batchSession)
 			} finally {
 				batchSession?.dispose?.()
 			}
