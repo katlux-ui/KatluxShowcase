@@ -42,6 +42,7 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 	protected _knownIds: Set<string | number> = new Set()
 	protected _orphanNodesByRawParentId: Map<string | number, ITreeNodeStatic<TRow>[]> = new Map()
 	protected _collapsedNodes: Set<string | number> = new Set()
+	private _treeFilterEvaluator: ((node: ITreeNodeStatic<TRow>) => boolean) | null = null
 
 	override clearDecryptedCache(): void {
 		super.clearDecryptedCache()
@@ -52,13 +53,14 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 		this._allVisibleRowsCache = null
 	}
 
-	override invalidateDecryptedRow(rowOrId: any): void {
+	override invalidateDecryptedRow(rowOrId: unknown): void {
 		super.invalidateDecryptedRow(rowOrId)
 		if (rowOrId === undefined || rowOrId === null) return
 		if (typeof rowOrId === 'object') {
 			const idKey = this.idKey || 'id'
-			this._deleteCacheIdVariants(this._decryptedNodeMap, rowOrId[idKey] ?? rowOrId.id ?? rowOrId._id)
-		} else {
+			const rowRec = rowOrId as Record<string, unknown>
+			this._deleteCacheIdVariants(this._decryptedNodeMap, rowRec[idKey] ?? rowRec.id ?? rowRec._id)
+		} else if (typeof rowOrId === 'string' || typeof rowOrId === 'number') {
 			this._deleteCacheIdVariants(this._decryptedNodeMap, rowOrId)
 		}
 		this._sortedNodeIdsCache = null
@@ -73,8 +75,8 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 		this._knownIds.clear()
 		const idKey = this.idKey || 'id'
 		for (let i = 0; i < this.allData.length; i++) {
-			const id = (this.allData[i] as any)?.[idKey]
-			if (id !== undefined && id !== null) this._knownIds.add(id)
+			const id = (this.allData[i] as Record<string, unknown> | null | undefined)?.[idKey]
+			if (typeof id === 'string' || typeof id === 'number') this._knownIds.add(id)
 		}
 		this.invalidateStaticCache()
 	}
@@ -86,9 +88,11 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 		const newRows: TRow[] = []
 		for (let i = 0; i < rows.length; i++) {
 			const row = rows[i]
-			const id = (row as any)?.[idKey]
-			if (id === undefined || id === null || !this._knownIds.has(id)) {
-				if (id !== undefined && id !== null) this._knownIds.add(id)
+			const id = (row as Record<string, unknown> | null | undefined)?.[idKey]
+			if (typeof id !== 'string' && typeof id !== 'number') {
+				newRows.push(row)
+			} else if (!this._knownIds.has(id)) {
+				this._knownIds.add(id)
 				newRows.push(row)
 			}
 		}
@@ -130,8 +134,9 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 
 		for (let i = 0; i < newRows.length; i++) {
 			const item = newRows[i]
-			const id = (item as any)?.[idKey]
-			const rawParentId = (item as any)?.[parentKey] != null ? (item as any)[parentKey] : null
+			const itemRec = item as Record<string, unknown> | null | undefined
+			const id = itemRec?.[idKey] as string | number
+			const rawParentId = itemRec?.[parentKey] != null ? (itemRec[parentKey] as string | number) : null
 			const node: ITreeNodeStatic<TRow> = {
 				data: item,
 				id,
@@ -306,8 +311,8 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 				const node = nodes[i]
 				nodeMap.set(node.id, node)
 				if (node.parentId === null) {
-					const rawParentId = (node.data as any)?.[parentKey]
-					if (rawParentId !== undefined && rawParentId !== null) {
+					const rawParentId = (node.data as Record<string, unknown> | null | undefined)?.[parentKey]
+					if (typeof rawParentId === 'string' || typeof rawParentId === 'number') {
 						let list = this._orphanNodesByRawParentId.get(rawParentId)
 						if (!list) {
 							list = []
@@ -329,9 +334,9 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 		return this._nodeMapCache!
 	}
 
-	private _computeSortedNodeIds(sortKeyMap?: Map<object, Record<string, any>>): (string | number)[] {
+	private _computeSortedNodeIds(sortKeyMap?: Map<object, Record<string, unknown>>): (string | number)[] {
 		const encryption = this.encryption
-		const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
+		const rangeBuckets = encryption?.rangeBuckets || encryption?.shadowBuckets
 		const locale = this.locale ?? this._options?.locale ?? encryption?.locale
 		return computeSortedTreeIds(
 			this._staticNodes,
@@ -341,9 +346,9 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 			{
 				rangeBuckets,
 				locale,
-				resolveValue: (row: any, field: string) => {
+				resolveValue: (row: TDataRow, field: string) => {
 					if (sortKeyMap && row && typeof row === 'object') {
-						const precomputed = sortKeyMap.get(row)
+						const precomputed = sortKeyMap.get(row as unknown as object)
 						if (precomputed && field in precomputed) {
 							return precomputed[field]
 						}
@@ -420,8 +425,9 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 		for (let i = 0; i < rows.length; i++) {
 			const r = rows[i]
 			const matchingNode = nodesToDecrypt[i]
-			const id = matchingNode?.id ?? (r as any)?.[this.idKey] ?? (r as any)?.id
-			if (id !== undefined && id !== null && r !== undefined) {
+			const rRec = r as Record<string, unknown> | null | undefined
+			const id = matchingNode?.id ?? rRec?.[this.idKey] ?? rRec?.id
+			if ((typeof id === 'string' || typeof id === 'number') && r !== undefined) {
 				this._decryptedNodeMap.set(id, r)
 				if (this.encryption?.decryptedCache) {
 					this.cacheDecryptedRow(id, r)
@@ -572,13 +578,13 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 		return res.rows
 	}
 
-	private _createTreeNodeFilterEvaluator(): (node: any) => boolean {
+	private _createTreeNodeFilterEvaluator(): (node: ITreeNodeStatic<TRow>) => boolean {
 		let warnedUncached = false
-		return (node: any) => {
-			const rowData = node.data || node
+		return (node: ITreeNodeStatic<TRow>) => {
+			const rowData = (node.data ?? node) as TRow
 			if (this.encryption?.decryptedCache) {
 				const dec = this.getDecryptedRow(rowData) || this._decryptedNodeMap.get(node.id)
-				if (dec !== undefined) return evaluateFilter(this.filter!, dec, this._getNormalizeOptions())
+				if (dec !== undefined) return evaluateFilter(this.filter!, dec as TDataRow, this._getNormalizeOptions())
 				if (this._hasEncryptedRowFilterField(rowData, this.filter!)) {
 					if (!warnedUncached) {
 						warnedUncached = true
@@ -587,7 +593,7 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 					return false
 				}
 			}
-			return evaluateFilter(this.filter!, rowData, this._getNormalizeOptions())
+			return evaluateFilter(this.filter!, rowData as TDataRow, this._getNormalizeOptions())
 		}
 	}
 
@@ -596,7 +602,7 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 	 * misses on the fly so datasets larger than `_decryptedCacheMaxSize` never drop matching nodes.
 	 */
 	private async _filterTreeNodesStreaming(nodes: ITreeNodeStatic<TRow>[]): Promise<Set<string | number>> {
-		const evalFn = this._activeFilterEvaluator || this._createTreeNodeFilterEvaluator()
+		const evalFn = this._treeFilterEvaluator || this._createTreeNodeFilterEvaluator()
 		const matchingIds = new Set<string | number>()
 		if (nodes.length <= this._decryptedCacheMaxSize) {
 			const uncachedNodes = nodes.filter(n => !this.getDecryptedRow(n.data) && !this._decryptedNodeMap.has(n.id))
@@ -721,7 +727,7 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 			if (!this._filteredNodesCache) {
 				let matchingIds = this._matchingNodeIdsCache
 				if (!matchingIds) {
-					const evalFn = this._activeFilterEvaluator || this._createTreeNodeFilterEvaluator()
+					const evalFn = this._treeFilterEvaluator || this._createTreeNodeFilterEvaluator()
 					const matchingNodes = this._staticNodes.filter(evalFn)
 					matchingIds = new Set(matchingNodes.map(node => node.id))
 					this._matchingNodeIdsCache = matchingIds
@@ -743,6 +749,7 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 
 	protected override _executeLoadPageDataSync(): void {
 		if (this._filterDirty || !this.filter || this.filter.active === false) {
+			this._treeFilterEvaluator = null
 			this._activeFilterEvaluator = null
 			this._matchingNodeIdsCache = null
 		}
@@ -768,19 +775,21 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 		if (this._filterDirty) {
 			this.warnIfEncryptedFilterWithoutSupport(this.filter, this.allData)
 			if (this.searchIndex && filterActive) {
-				this._activeFilterEvaluator = await this.searchIndex.createFilterEvaluator(this.filter)
+				this._treeFilterEvaluator = await this.searchIndex.createFilterEvaluator(this.filter)
 				this._matchingNodeIdsCache = null
 				this._filteredNodesCache = null
 			} else if (this.encryption?.decryptedCache && filterActive) {
-				this._activeFilterEvaluator = this._createTreeNodeFilterEvaluator()
+				this._treeFilterEvaluator = this._createTreeNodeFilterEvaluator()
 				this._matchingNodeIdsCache = null
 				this._filteredNodesCache = null
 			} else {
+				this._treeFilterEvaluator = null
 				this._activeFilterEvaluator = null
 				this._matchingNodeIdsCache = null
 				this._filteredNodesCache = null
 			}
 		} else if (!filterActive) {
+			this._treeFilterEvaluator = null
 			this._activeFilterEvaluator = null
 			this._matchingNodeIdsCache = null
 			this._filteredNodesCache = null
@@ -801,9 +810,9 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 				}
 
 				if (!this._sortedNodeIdsCache) {
-					let sortKeyMap: Map<object, Record<string, any>> | undefined
+					let sortKeyMap: Map<object, Record<string, unknown>> | undefined
 					if (this.encryption?.decryptedCache && this.sortList.length > 0) {
-						const rangeBuckets = (this.encryption as any)?.rangeBuckets || (this.encryption as any)?.shadowBuckets
+						const rangeBuckets = this.encryption?.rangeBuckets || this.encryption?.shadowBuckets
 						const encryptedSortFields = this.sortList
 							.filter(s => this.isFieldEncrypted(s.field, this.allData) && !rangeBuckets?.[s.field])
 							.map(s => s.field)
@@ -836,11 +845,11 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 							}
 						} else if (needsVerification) {
 							const candidateNodes = this._staticNodes.filter(node =>
-								this._activeFilterEvaluator ? this._activeFilterEvaluator(node) : true
+								this._treeFilterEvaluator ? this._treeFilterEvaluator(node) : true
 							)
 							this._matchingNodeIdsCache = await this._verifyTreeCandidateNodesStreaming(candidateNodes)
 						} else {
-							const evalFn = this._activeFilterEvaluator || this._createTreeNodeFilterEvaluator()
+							const evalFn = this._treeFilterEvaluator || this._createTreeNodeFilterEvaluator()
 							this._matchingNodeIdsCache = new Set(this._staticNodes.filter(evalFn).map(n => n.id))
 						}
 						this._filteredNodesCache = null
@@ -862,11 +871,11 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 
 				const fullyDecryptedNodes = hydrateTreeNodeRows(targetNodes, true, (r) => this.getDecryptedRow(r), decryptedMapForTarget)
 				if (this.pageSize <= 0) {
-					this._allVisibleRowsCache = fullyDecryptedNodes as any
-					this.pageData = [...(this._allVisibleRowsCache ?? [])]
+					this._allVisibleRowsCache = fullyDecryptedNodes
+					this.pageData = [...(this._allVisibleRowsCache ?? [])] as unknown as TRow[]
 				} else {
 					this._allVisibleRowsCache = null
-					this.pageData = fullyDecryptedNodes as any
+					this.pageData = fullyDecryptedNodes as unknown as TRow[]
 				}
 				if (this.allData.length > 0) this.initialLoad = false
 			} catch (err) {
@@ -931,7 +940,7 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 			if (this.isEncryptionEnabled && this.pageData && this.pageData.length > 0) {
 				const startIndex = this.pageSize <= 0 ? 0 : (this.currentPage - 1) * this.pageSize
 				for (let i = 0; i < this.pageData.length; i++) {
-					this._allVisibleRowsCache[startIndex + i] = this.pageData[i] as any
+					this._allVisibleRowsCache[startIndex + i] = this.pageData[i] as (TRow & ITreeNode<TRow> & { __treeNode: ITreeNode<TRow> })
 				}
 			}
 		}

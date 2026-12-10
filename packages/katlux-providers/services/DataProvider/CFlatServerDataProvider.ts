@@ -144,7 +144,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			}
 
 			const runFetch = (async () => {
-				const returnedData: any = await this.pageDataHandler(
+				const returnedData = await this.pageDataHandler(
 					serverPage,
 					fetchSize,
 					this.filter,
@@ -173,7 +173,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 					const { rows: decRows, decrypted } = await decryptPageRows(
 						rows,
 						this.encryption,
-						(this as any).apiUrl || this.contextKey,
+						(this as { apiUrl?: string }).apiUrl || this.contextKey,
 						this.idKey
 					)
 					if (decrypted) rows = decRows
@@ -262,7 +262,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	}
 
 	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal; page?: number; accumulate?: boolean }): Promise<void> {
-		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) return
+		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server)) return
 		const promise = this._runLoadPageData(options)
 		if (options?.accumulate !== true) {
 			this._activePageLoad = promise
@@ -291,7 +291,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			const { rows: decRows, decrypted } = await decryptPageRows(
 				rows,
 				this.encryption,
-				(this as any).apiUrl || this.contextKey,
+				(this as { apiUrl?: string }).apiUrl || this.contextKey,
 				this.idKey
 			)
 			if (decrypted) rows = decRows
@@ -378,7 +378,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		const needsPostVerification = !isServerNoDecrypt && shouldPostVerifyServerFilter(this.filter, this.encryption)
 
 		// Stable key generation for SSR hydration
-		const stableStringify = (val: any) => JSON.stringify(val === undefined ? "" : val)
+		const stableStringify = (val: unknown) => JSON.stringify(val === undefined ? "" : val)
 		const key = [
 			this.contextKey,
 			targetPage,
@@ -399,7 +399,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		try {
 			// Check existing data from SSR payload first (if SSR enabled)
 			if (!accumulate && !options?.disableCache && this.SSR && this.contextKey && this.initialLoad) {
-				const result = getSSRData<any>(key, this.context)
+				const result = getSSRData<unknown>(key, this.context)
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
 					await this._applySSRNormalizedResult(normalized, requestId, targetPage, querySignature, needsPostVerification, fetchOptions)
@@ -409,7 +409,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 			// SSR hydration fetch
 			if (!accumulate && this.SSR && this.contextKey && !options?.disableCache && (typeof window === 'undefined' || this.initialLoad)) {
-				const result = await fetchWithSSR<any>(key, fetcher, this.context)
+				const result = await fetchWithSSR<unknown>(key, fetcher, this.context)
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
 					await this._applySSRNormalizedResult(normalized, requestId, targetPage, querySignature, needsPostVerification, fetchOptions)
@@ -451,7 +451,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			}
 
 			// Standard fetch execution
-			const returnedData: any = await fetcher()
+			const returnedData = await fetcher()
 
 			// Discard stale out-of-order responses
 			if (requestId !== this.latestRequestId) return
@@ -462,7 +462,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				const rowCount: number = normalized ? normalized.rowCount : (returnedData.rowCount ?? 0)
 
 				if (this.encryption?.enabled && rows && rows.length > 0) {
-					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
+					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as { apiUrl?: string }).apiUrl || this.contextKey, this.idKey)
 					if (decrypted) rows = decRows
 				}
 
@@ -490,8 +490,9 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			} else {
 				this.initialLoad = false
 			}
-		} catch (err: any) {
-			const isAbort = err?.name === 'AbortError' || err?.cause?.name === 'AbortError' || err?.message?.toLowerCase().includes('abort')
+		} catch (err: unknown) {
+			const errorLike = err as { name?: string; cause?: { name?: string }; message?: string } | null | undefined
+			const isAbort = errorLike?.name === 'AbortError' || errorLike?.cause?.name === 'AbortError' || errorLike?.message?.toLowerCase().includes('abort')
 			if (isAbort) return
 			if (requestId === this.latestRequestId) {
 				this.error = err
@@ -550,7 +551,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	 * Stores the result in `_allData` and returns it.
 	 */
 	override async fetchAll(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]> {
-		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) return []
+		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server)) return []
 		const sig = this._querySignature()
 		const activeFilter = this.filter
 		const fetchAllId = ++this._fetchAllRequestId
@@ -566,9 +567,9 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		}
 		if (result) {
 			const normalized = normalizeDataResult<TRow>(result)
-			let rows: TRow[] = normalized ? normalized.rows : ((result as any).rows || [])
+			let rows: TRow[] = normalized ? normalized.rows : ((result as IDataResult<TRow>).rows || [])
 			if (this.encryption?.enabled && rows && rows.length > 0) {
-				const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
+				const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as { apiUrl?: string }).apiUrl || this.contextKey, this.idKey)
 				if (decrypted) rows = decRows
 			}
 			if (fetchAllId !== this._fetchAllRequestId || this._querySignature() !== sig || options?.signal?.aborted) {
@@ -612,7 +613,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		if (this._pageSize <= 0 || !this.pageDataHandler) {
 			return super.resolveRangeRows(startIndex, endIndex)
 		}
-		if (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server) return []
+		if (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server) return []
 
 		const effectiveEnd = this._rowCount > 0 ? Math.min(endIndex, this._rowCount) : endIndex
 		if (effectiveEnd <= startIndex) return []
@@ -674,7 +675,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				return this._inFlightRangePages.get(page)!
 			}
 			const promise = (async () => {
-				const returnedData: any = await this.pageDataHandler(
+				const returnedData = await this.pageDataHandler(
 					page,
 					ps,
 					this.filter,
@@ -688,7 +689,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				const normalized = normalizeDataResult<TRow>(returnedData)
 				let rows: TRow[] = normalized ? normalized.rows : (returnedData.rows || [])
 				if (this.encryption?.enabled && rows && rows.length > 0) {
-					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
+					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as { apiUrl?: string }).apiUrl || this.contextKey, this.idKey)
 					if (decrypted) rows = decRows
 				}
 				if (this._querySignature() === sig && this._rangeCacheSignature === sig) {

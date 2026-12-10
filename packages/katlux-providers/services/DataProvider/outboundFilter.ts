@@ -13,7 +13,8 @@ export const DEFAULT_BLIND_INDEX_KID = 'default'
 export function collectEncryptedFieldNames(encryption?: IProviderEncryptionOptions): Set<string> {
 	const fields = new Set<string>()
 	if (!encryption) return fields
-	const enc = encryption as IProviderEncryptionOptions & Record<string, any>
+	const enc = encryption as IProviderEncryptionOptions &
+		Partial<Pick<IEncryptedFilterRewriteOptions, 'blindIndexFields' | 'trigramFields'>>
 	if (Array.isArray(encryption.fields)) {
 		for (const f of encryption.fields) {
 			if (typeof f === 'string' && f) fields.add(f)
@@ -62,7 +63,8 @@ export function filterReferencesFields(node: unknown, fields: ReadonlySet<string
 export async function buildEncryptedFilterRewriteOptions(
 	encryption: IProviderEncryptionOptions
 ): Promise<IEncryptedFilterRewriteOptions | null> {
-	const enc = encryption as IProviderEncryptionOptions & Record<string, any>
+	const enc = encryption as IProviderEncryptionOptions &
+		Partial<Pick<IEncryptedFilterRewriteOptions, 'version' | 'maxCandidateTokens' | 'knownBuckets' | 'blindIndexFields' | 'trigramFields'>>
 
 	if (encryption.key && encryption.hmacKey && areKeysIdentical(encryption.key, encryption.hmacKey)) {
 		throw new Error('[Katlux Providers] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')

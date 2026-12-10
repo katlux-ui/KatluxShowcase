@@ -120,8 +120,9 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 					: this.getDecryptedRow(row)
 				if (existing !== undefined && !this._containsEncryptedPayload(existing)) {
 					chunkRefMap.set(row, existing)
-					const id = (row as any)[idKey] ?? (row as any).id ?? (row as any)._id
-					if (id !== undefined && id !== null) chunkIdMap.set(id, existing)
+					const rowRec = row as Record<string, unknown>
+					const id = rowRec[idKey] ?? rowRec.id ?? rowRec._id
+					if (typeof id === 'string' || typeof id === 'number') chunkIdMap.set(id, existing)
 				} else {
 					uncachedItems.push(item)
 					uncachedRows.push(row)
@@ -136,8 +137,9 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 						if (dec && !this._containsEncryptedPayload(dec)) {
 							const origRow = uncachedRows[j] as unknown as object
 							chunkRefMap.set(origRow, dec)
-							const id = (origRow as any)[idKey] ?? (origRow as any).id ?? (origRow as any)._id
-							if (id !== undefined && id !== null) chunkIdMap.set(id, dec)
+							const origRec = origRow as Record<string, unknown>
+							const id = origRec[idKey] ?? origRec.id ?? origRec._id
+							if (typeof id === 'string' || typeof id === 'number') chunkIdMap.set(id, dec)
 							if (canCache) {
 								this.cacheDecryptedRow(origRow, dec)
 							}
@@ -166,8 +168,8 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		extractRow: (item: TItem) => TRow | undefined,
 		fields: string[],
 		lookupExisting?: (item: TItem, row: TRow) => TRow | undefined
-	): Promise<Map<object, Record<string, any>>> {
-		const sortKeyMap = new Map<object, Record<string, any>>()
+	): Promise<Map<object, Record<string, unknown>>> {
+		const sortKeyMap = new Map<object, Record<string, unknown>>()
 		if (!items || items.length === 0 || fields.length === 0) return sortKeyMap
 
 		await this._decryptRowsOnDemandInChunks(
@@ -179,10 +181,11 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 					if (row === undefined || row === null || typeof row !== 'object') continue
 					const dec = decryptedByRow.get(row as unknown as object)
 					if (!dec) continue
-					const projected: Record<string, any> = {}
+					const decRec = dec as Record<string, unknown>
+					const projected: Record<string, unknown> = {}
 					for (let f = 0; f < fields.length; f++) {
 						const field = fields[f]
-						projected[field] = (dec as any)[field]
+						projected[field] = decRec[field]
 					}
 					sortKeyMap.set(row as unknown as object, projected)
 				}
@@ -263,28 +266,30 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		}
 	}
 
-	protected _containsEncryptedPayload(row: any): boolean {
+	protected _containsEncryptedPayload(row: unknown): boolean {
 		if (!row || typeof row !== 'object') return false
-		if (row.__encrypted === true) return true
+		const rowRec = row as Record<string, unknown>
+		if (rowRec.__encrypted === true) return true
 		const fields = this.encryption?.fields
 		if (fields && fields.length > 0) {
 			return fields.some(f => {
-				const val = row[f]
-				return val !== null && typeof val === 'object' && val.__encrypted === true
+				const val = rowRec[f]
+				return val !== null && typeof val === 'object' && (val as { __encrypted?: unknown }).__encrypted === true
 			})
 		}
 		return false
 	}
 
-	getDecryptedRow(rowOrId: any): TRow | undefined {
+	getDecryptedRow(rowOrId: unknown): TRow | undefined {
 		if (rowOrId === undefined || rowOrId === null) return undefined
 		if (typeof rowOrId === 'object') {
 			const transient = this._transientDecryptedRefMap?.get(rowOrId)
 			if (transient && !this._containsEncryptedPayload(transient)) return transient
 			const ref = this._decryptedRefCache.get(rowOrId)
 			if (ref && !this._containsEncryptedPayload(ref)) return ref
-			const id = (rowOrId as any)[this.idKey] ?? (rowOrId as any).id ?? (rowOrId as any)._id
-			if (id !== undefined && id !== null) {
+			const rowRec = rowOrId as Record<string, unknown>
+			const id = rowRec[this.idKey] ?? rowRec.id ?? rowRec._id
+			if (typeof id === 'string' || typeof id === 'number') {
 				const transientById = this._transientDecryptedIdMap?.get(id)
 				if (transientById && !this._containsEncryptedPayload(transientById)) return transientById
 				if (this._decryptedCache.has(id)) {
@@ -294,25 +299,28 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 			}
 			return undefined
 		}
-		const transientById = this._transientDecryptedIdMap?.get(rowOrId)
-		if (transientById && !this._containsEncryptedPayload(transientById)) return transientById
-		if (this._decryptedCache.has(rowOrId)) {
-			const cached = this._decryptedCache.get(rowOrId)
-			if (cached && !this._containsEncryptedPayload(cached)) return cached
+		if (typeof rowOrId === 'string' || typeof rowOrId === 'number') {
+			const transientById = this._transientDecryptedIdMap?.get(rowOrId)
+			if (transientById && !this._containsEncryptedPayload(transientById)) return transientById
+			if (this._decryptedCache.has(rowOrId)) {
+				const cached = this._decryptedCache.get(rowOrId)
+				if (cached && !this._containsEncryptedPayload(cached)) return cached
+			}
 		}
 		return undefined
 	}
 
-	cacheDecryptedRow(rowOrId: any, decryptedRow: TRow): void {
+	cacheDecryptedRow(rowOrId: unknown, decryptedRow: TRow): void {
 		if (this._containsEncryptedPayload(decryptedRow)) return
 		if (rowOrId && typeof rowOrId === 'object') {
 			this._decryptedRefCache.set(rowOrId, decryptedRow)
-			const id = (rowOrId as any)[this.idKey] ?? (rowOrId as any).id ?? (rowOrId as any)._id
-			if (id !== undefined && id !== null) {
+			const rowRec = rowOrId as Record<string, unknown>
+			const id = rowRec[this.idKey] ?? rowRec.id ?? rowRec._id
+			if (typeof id === 'string' || typeof id === 'number') {
 				this._idToEncryptedRef.set(id, rowOrId)
 				this._decryptedCache.set(id, decryptedRow)
 			}
-		} else if (rowOrId !== undefined && rowOrId !== null) {
+		} else if (typeof rowOrId === 'string' || typeof rowOrId === 'number') {
 			this._decryptedCache.set(rowOrId, decryptedRow)
 		}
 	}
@@ -326,32 +334,35 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 	/**
 	 * Invalidate cached decrypted representations for a single row or row ID.
 	 */
-	invalidateDecryptedRow(rowOrId: any): void {
+	invalidateDecryptedRow(rowOrId: unknown): void {
 		if (rowOrId === undefined || rowOrId === null) {
 			return
 		}
 		if (typeof rowOrId === 'object') {
 			this._decryptedRefCache.delete(rowOrId)
 			const idKey = this.idKey || 'id'
-			const rowId = rowOrId[idKey] ?? rowOrId.id ?? rowOrId._id
+			const rowRec = rowOrId as Record<string, unknown>
+			const rowId = rowRec[idKey] ?? rowRec.id ?? rowRec._id
 			this._deleteCacheIdVariants(this._decryptedCache, rowId)
-			if (rowId !== undefined && rowId !== null) {
+			if (typeof rowId === 'string' || typeof rowId === 'number') {
 				this._idToEncryptedRef.delete(rowId)
 			}
 			return
 		}
-		const ref = this._idToEncryptedRef.get(rowOrId)
-		if (ref) {
-			this._decryptedRefCache.delete(ref)
-			this._idToEncryptedRef.delete(rowOrId)
+		if (typeof rowOrId === 'string' || typeof rowOrId === 'number') {
+			const ref = this._idToEncryptedRef.get(rowOrId)
+			if (ref) {
+				this._decryptedRefCache.delete(ref)
+				this._idToEncryptedRef.delete(rowOrId)
+			}
+			this._deleteCacheIdVariants(this._decryptedCache, rowOrId)
 		}
-		this._deleteCacheIdVariants(this._decryptedCache, rowOrId)
 	}
 
 	/**
 	 * Evicts a single row or row ID from both `_decryptedCache` and `_decryptedRefCache`.
 	 */
-	evictDecryptedRow(rowOrId: any): void {
+	evictDecryptedRow(rowOrId: unknown): void {
 		this.invalidateDecryptedRow(rowOrId)
 	}
 
@@ -393,17 +404,17 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		if (!this.isEncryptionEnabled) return false
 		if (this.encryption?.fields && this.encryption.fields.includes(field)) return true
 		if (sampleRows && sampleRows.length > 0) {
-			return sampleRows.some(r => isEncryptedPayload((r as any)?.[field]))
+			return sampleRows.some(r => isEncryptedPayload((r as Record<string, unknown> | null | undefined)?.[field]))
 		}
 		return false
 	}
 
-	warnIfEncryptedFilterWithoutSupport(filter: IDataFilter | any, sampleRows?: TRow[]): void {
+	warnIfEncryptedFilterWithoutSupport(filter: IDataFilter | null | undefined, sampleRows?: TRow[]): void {
 		if (!this.isEncryptionEnabled || !filter || filter.active === false) return
 		const filterFields = extractFilterFieldNames(filter)
 		const hasDecryptedCache = Boolean(this.encryption?.decryptedCache)
 		const hasBlindIndex = Boolean(this.searchIndex)
-		const rangeBuckets = (this.encryption as any)?.rangeBuckets || (this.encryption as any)?.shadowBuckets
+		const rangeBuckets = this.encryption?.rangeBuckets || this.encryption?.shadowBuckets
 
 		for (const field of filterFields) {
 			if (this.isFieldEncrypted(field, sampleRows)) {
@@ -423,7 +434,7 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		const encryption = this.encryption || this._options?.encryption
 		if (!encryption || encryption.enabled === false || !Array.isArray(encryption.fields)) return
 
-		const rangeBuckets = (encryption as any).rangeBuckets || (encryption as any).shadowBuckets
+		const rangeBuckets = encryption.rangeBuckets || encryption.shadowBuckets
 		const hasDecryptedCache = Boolean(encryption.decryptedCache)
 		for (const sortItem of sortList) {
 			if (sortItem?.field && encryption.fields.includes(sortItem.field)) {
@@ -451,7 +462,7 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		if (this.encryption?.key && this.encryption?.hmacKey && areKeysIdentical(this.encryption.key, this.encryption.hmacKey)) {
 			throw new Error('[AEncryptedClientProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
 		}
-		const rangeBuckets = (this.encryption as any)?.rangeBuckets || (this.encryption as any)?.shadowBuckets
+		const rangeBuckets = this.encryption?.rangeBuckets || this.encryption?.shadowBuckets
 		if (this.encryption?.enabled && (this.encryption.searchIndex || rangeBuckets)) {
 			if (this.encryption.searchIndex && !this.encryption.hmacKey) {
 				throw new Error('[AEncryptedClientProvider] ERR_BIDX_MISSING_HMAC_KEY: searchIndex requires a dedicated hmacKey to be configured.')
@@ -514,19 +525,20 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		return undefined
 	}
 
-	private _extractPlainFields(row: any, fields?: string[]): Record<string, any> {
-		const plainFields: Record<string, any> = {}
+	private _extractPlainFields(row: unknown, fields?: string[]): Record<string, unknown> {
+		const plainFields: Record<string, unknown> = {}
 		if (!row || typeof row !== 'object') return plainFields
-		const targetFields = fields && fields.length > 0 ? fields : Object.keys(row)
+		const rec = row as Record<string, unknown>
+		const targetFields = fields && fields.length > 0 ? fields : Object.keys(rec)
 		for (const f of targetFields) {
-			if (row[f] !== undefined) {
-				plainFields[f] = row[f]
+			if (rec[f] !== undefined) {
+				plainFields[f] = rec[f]
 			}
 		}
 		return plainFields
 	}
 
-	private async _indexEncryptedRows(encryptedRows: TRow[], plainRows: any[]): Promise<void> {
+	private async _indexEncryptedRows(encryptedRows: TRow[], plainRows: unknown[]): Promise<void> {
 		if (!this._searchIndex) return
 		await Promise.all(encryptedRows.map((encRow, idx) => {
 			const plainFields = this._extractPlainFields(plainRows[idx], this.encryption?.fields)

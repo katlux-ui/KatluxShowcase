@@ -8,7 +8,8 @@ import type {
 	IBatchProgress,
 	IBatchLoadedEvent,
 	IDataProviderState,
-	IDataProviderSetStateOptions
+	IDataProviderSetStateOptions,
+	TRangeBucketConfig
 } from '../types'
 import type { ISetDataChunkedOptions } from './encryptionHelpers'
 import { filterData, evaluateFilter, extractFilterFieldNames } from '../utils/filterLogic'
@@ -38,7 +39,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	protected _rowMap: TRow[] = []
 	protected _filterDirty: boolean = true
 	protected _sortDirty: boolean = true
-	protected _activeFilterEvaluator: ((row: any) => boolean) | null = null
+	protected _activeFilterEvaluator: ((row: TRow) => boolean) | null = null
 	protected _expectedRowCount?: number
 	protected _isSparse: boolean = false
 
@@ -108,7 +109,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 				if (this._allData[i] !== undefined) {
 					this.invalidateDecryptedRow(this._allData[i])
 				}
-				this._allData[i] = undefined as any
+				this._allData[i] = undefined as unknown as TRow
 			}
 			this._isSparse = true
 			didEvict = true
@@ -374,13 +375,13 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	}
 
 	protected _resolveSortValue(
-		row: any,
+		row: TRow,
 		field: string,
-		rangeBuckets: any,
-		sortKeyMap?: Map<object, Record<string, any>>
-	): any {
+		rangeBuckets: Record<string, TRangeBucketConfig> | undefined,
+		sortKeyMap?: Map<object, Record<string, unknown>>
+	): unknown {
 		if (sortKeyMap && row && typeof row === 'object') {
-			const precomputed = sortKeyMap.get(row)
+			const precomputed = sortKeyMap.get(row as unknown as object)
 			if (precomputed && field in precomputed) {
 				return precomputed[field]
 			}
@@ -388,21 +389,21 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		return resolveEncryptedSortValue(row, field, rangeBuckets, this.encryption, (r) => this.getDecryptedRow(r), this.searchIndex)
 	}
 
-	protected _buildSortedRowMap(sortKeyMap?: Map<object, Record<string, any>>): TRow[] {
+	protected _buildSortedRowMap(sortKeyMap?: Map<object, Record<string, unknown>>): TRow[] {
 		if (this.sortList.length > 0) {
 			const encryption = this.encryption
-			const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
+			const rangeBuckets = encryption?.rangeBuckets || encryption?.shadowBuckets
 			const locale = this.locale ?? this._options?.locale ?? encryption?.locale
-			return sortData(this.sortList, this.filteredData as unknown as TDataRow[], {
-				resolveValue: (row: any, field: string) => this._resolveSortValue(row, field, rangeBuckets, sortKeyMap),
+			return sortData<TRow>(this.sortList, this.filteredData, {
+				resolveValue: (row: TRow, field: string) => this._resolveSortValue(row, field, rangeBuckets, sortKeyMap),
 				rangeBuckets,
 				locale
-			}) as TRow[]
+			})
 		}
 		return this.isEncryptionEnabled ? [...this.filteredData] : this.filteredData
 	}
 
-	protected _hasEncryptedRowFilterField(row: any, filter: IDataFilter | null, filterFields?: string[]): boolean {
+	protected _hasEncryptedRowFilterField(row: TRow, filter: IDataFilter | null, filterFields?: string[]): boolean {
 		return hasEncryptedRowFilterField(row, filter, this.encryption, filterFields)
 	}
 
@@ -424,10 +425,10 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 	protected _createDecryptedCacheFilterEvaluator(
 		filter: IDataFilter,
 		normOpts?: INormalizeOptions
-	): (row: any) => boolean {
+	): (row: TRow) => boolean {
 		const filterFields = extractFilterFieldNames(filter)
 		let warnedUncached = false
-		return (row: any): boolean => {
+		return (row: TRow): boolean => {
 			if (row === undefined || row === null) return false
 			const dec = this.getDecryptedRow(row)
 			if (dec !== undefined) {
@@ -487,7 +488,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		} else {
 			const normOpts = this._getNormalizeOptions()
 			const filterOpts = this._activeFilterEvaluator
-				? { rowEvaluator: (row: any) => this._activeFilterEvaluator!(row), normalizeOptions: normOpts }
+				? { rowEvaluator: (row: TRow) => this._activeFilterEvaluator!(row), normalizeOptions: normOpts }
 				: (this.encryption?.decryptedCache
 					? { rowEvaluator: this._createDecryptedCacheFilterEvaluator(this.filter, normOpts), normalizeOptions: normOpts }
 					: (normOpts ? { normalizeOptions: normOpts } : undefined))
@@ -619,9 +620,9 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 				}
 
 				if (this._sortDirty) {
-					let sortKeyMap: Map<object, Record<string, any>> | undefined
+					let sortKeyMap: Map<object, Record<string, unknown>> | undefined
 					if (this.encryption?.decryptedCache && this.sortList.length > 0) {
-						const rangeBuckets = (this.encryption as any)?.rangeBuckets || (this.encryption as any)?.shadowBuckets
+						const rangeBuckets = this.encryption?.rangeBuckets || this.encryption?.shadowBuckets
 						const encryptedSortFields = this.sortList
 							.filter(s => this.isFieldEncrypted(s.field, this.filteredData) && !rangeBuckets?.[s.field])
 							.map(s => s.field)

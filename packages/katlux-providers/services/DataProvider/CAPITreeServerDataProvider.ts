@@ -12,7 +12,7 @@ import { RequestProvider } from '../RequestProvider/RequestProvider'
  * - Request management (caching, deduplication)
  * - Automatic tree parameter serialization in query
  */
-export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerDataProvider<TRow> implements AAPIDataProvider {
+export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerDataProvider<TRow> implements AAPIDataProvider<TRow> {
 
 	apiUrl: string = ""
 	requestProvider: RequestProvider = new RequestProvider()
@@ -32,7 +32,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 			this.requestProvider.setEncryption(options.encryption)
 		}
 
-		this.requestProvider.onDataReceived((data: any, generation?: number) => {
+		this.requestProvider.onDataReceived((data: unknown, generation?: number) => {
 			// Discard stale responses: a newer request already fired.
 			if (generation !== undefined && generation !== this._requestGeneration) return
 			if (data) {
@@ -43,10 +43,11 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 					return
 				}
 				if (this._isAccumulating) return
-				const rows = data.rows || data
+				const record = typeof data === 'object' ? (data as { rows?: TRow[]; rowCount?: number }) : null
+				const rows = (record?.rows ?? data) as TRow[]
 				this.pageData = rows
-				if (data.rowCount !== undefined) {
-					this.rowCount = data.rowCount
+				if (record?.rowCount !== undefined) {
+					this.rowCount = record.rowCount
 				}
 			}
 		})
@@ -106,7 +107,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 					? await prepareOutboundFilter(filter, this.encryption)
 					: undefined
 				// Send all parameters to server for server-side tree pagination
-				const queryParams: any = {
+				const queryParams: Record<string, unknown> = {
 					pageNumber: currentPage,
 					pageSize: pageSize,
 					sortList: sortList,
@@ -123,7 +124,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 				const result = await this.requestProvider.registerRequest<IDataResult<TRow>>(this.apiUrl, {
 					query: queryParams,
 					deduplicate: this.deduplicate,
-					context: this.context,
+					context: this.context ?? undefined,
 					disableCache: options?.disableCache,
 					signal: options?.signal,
 					skipDecryption: Boolean(this.encryption?.enabled),
@@ -148,7 +149,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'DELETE',
 			body: { id: ids },
-			context: this.context
+			context: this.context ?? undefined
 		})
 		this._invalidateUnpaginatedData()
 
@@ -169,7 +170,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'POST',
 			body: item,
-			context: this.context
+			context: this.context ?? undefined
 		})
 		this._invalidateUnpaginatedData()
 		if (this.refreshOnMutation !== false) {
@@ -185,7 +186,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'PUT',
 			body: item,
-			context: this.context
+			context: this.context ?? undefined
 		})
 		this._invalidateUnpaginatedData()
 		if (this.refreshOnMutation !== false) {

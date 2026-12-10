@@ -231,8 +231,9 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	): void {
 		for (const row of rows) {
 			if (row && typeof row === 'object') {
-				const nodeId = (row as any)[this.idKey] ?? (row as any).id
-				if (nodeId !== undefined && nodeId !== null) {
+				const rowRec = row as Record<string, unknown>
+				const nodeId = rowRec[this.idKey] ?? rowRec.id
+				if (typeof nodeId === 'string' || typeof nodeId === 'number') {
 					if (stream.seenNodeIds.has(nodeId)) continue
 					stream.seenNodeIds.add(nodeId)
 				}
@@ -313,7 +314,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			}
 
 			const runFetch = (async () => {
-				const returnedData: any = await this.pageDataHandler!(
+				const returnedData = await this.pageDataHandler!(
 					serverPage,
 					fetchSize,
 					this.filter,
@@ -346,7 +347,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 					const { rows: decRows, decrypted } = await decryptPageRows(
 						rows,
 						this.encryption,
-						(this as any).apiUrl || this.contextKey,
+						(this as { apiUrl?: string }).apiUrl || this.contextKey,
 						this.idKey
 					)
 					if (decrypted) rows = decRows
@@ -393,7 +394,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	 * Server handles tree building, visibility, and pagination
 	 */
 	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal; page?: number; accumulate?: boolean }): Promise<void> {
-		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) return
+		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server)) return
 		const promise = this._runLoadPageData(options)
 		if (options?.accumulate !== true) {
 			this._activePageLoad = promise
@@ -421,7 +422,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			const { rows: decRows, decrypted } = await decryptPageRows(
 				rows,
 				this.encryption,
-				(this as any).apiUrl || this.contextKey,
+				(this as { apiUrl?: string }).apiUrl || this.contextKey,
 				this.idKey
 			)
 			if (decrypted) rows = decRows
@@ -507,7 +508,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		const isServerNoDecrypt = typeof window === 'undefined' && this.encryption?.decryptOnSSR !== true
 		const needsPostVerification = !isServerNoDecrypt && shouldPostVerifyServerFilter(this.filter, this.encryption)
 
-		const stableStringify = (val: any) => JSON.stringify(val === undefined ? "" : val)
+		const stableStringify = (val: unknown) => JSON.stringify(val === undefined ? "" : val)
 		const expandedArray = Array.from(this.expandedNodes).sort()
 		const key = [
 			this.contextKey,
@@ -532,7 +533,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 		try {
 			if (!accumulate && !options?.disableCache && this.SSR && this.contextKey && this.initialLoad) {
-				const result = getSSRData<any>(key, this.context)
+				const result = getSSRData<unknown>(key, this.context)
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
 					await this._applySSRNormalizedResult(normalized, requestId, querySignature, needsPostVerification, fetchOptions)
@@ -541,7 +542,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			}
 
 			if (!accumulate && this.SSR && this.contextKey && !options?.disableCache && (typeof window === 'undefined' || this.initialLoad)) {
-				const result = await fetchWithSSR<any>(key, fetcher, this.context)
+				const result = await fetchWithSSR<unknown>(key, fetcher, this.context)
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
 					await this._applySSRNormalizedResult(normalized, requestId, querySignature, needsPostVerification, fetchOptions)
@@ -567,7 +568,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				return
 			}
 
-			const returnedData: any = await fetcher()
+			const returnedData = await fetcher()
 			if (requestId !== this.latestRequestId) return
 
 			if (returnedData) {
@@ -576,7 +577,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				const rowCount: number = normalized ? normalized.rowCount : (returnedData.rowCount ?? 0)
 
 				if (this.encryption?.enabled && rows && rows.length > 0) {
-					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
+					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as { apiUrl?: string }).apiUrl || this.contextKey, this.idKey)
 					if (decrypted) rows = decRows
 				}
 
@@ -598,8 +599,9 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			} else {
 				this.initialLoad = false
 			}
-		} catch (err: any) {
-			const isAbort = err?.name === 'AbortError' || err?.cause?.name === 'AbortError' || err?.message?.toLowerCase().includes('abort')
+		} catch (err: unknown) {
+			const errorLike = err as { name?: string; cause?: { name?: string }; message?: string } | null | undefined
+			const isAbort = errorLike?.name === 'AbortError' || errorLike?.cause?.name === 'AbortError' || errorLike?.message?.toLowerCase().includes('abort')
 			if (isAbort) return
 			if (requestId === this.latestRequestId) {
 				this.error = err
@@ -627,7 +629,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		if (this._pageSize <= 0 || !this.pageDataHandler) {
 			return super.resolveRangeRows(startIndex, endIndex)
 		}
-		if (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server) return []
+		if (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server) return []
 
 		const effectiveEnd = this._rowCount > 0 ? Math.min(endIndex, this._rowCount) : endIndex
 		if (effectiveEnd <= startIndex) return []
@@ -762,7 +764,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	protected _loadMoreInFlight: boolean = false
 
 	protected async fetchPageForLoadMore(page: number): Promise<TRow[]> {
-		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) return []
+		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server)) return []
 		const isServerNoDecrypt = typeof window === 'undefined' && this.encryption?.decryptOnSSR !== true
 		if (!isServerNoDecrypt && shouldPostVerifyServerFilter(this.filter, this.encryption)) {
 			const sig = this._querySignature()
@@ -779,7 +781,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		}
 
 		const treeParams = this._createTreeParams()
-		const returnedData: any = await this.pageDataHandler(
+		const returnedData = await this.pageDataHandler(
 			page,
 			this.pageSize,
 			this.filter,
@@ -791,7 +793,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		const normalized = normalizeDataResult<TRow>(returnedData)
 		let rows: TRow[] = normalized ? normalized.rows : (returnedData.rows || [])
 		if (this.encryption?.enabled && rows && rows.length > 0) {
-			const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
+			const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as { apiUrl?: string }).apiUrl || this.contextKey, this.idKey)
 			if (decrypted) rows = decRows
 		}
 		return rows
@@ -800,7 +802,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	protected _unpaginatedCache: { sig: string; rows: TRow[] } | null = null
 
 	override async fetchAll(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]> {
-		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) {
+		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server)) {
 			return []
 		}
 		const sig = this._querySignature()
@@ -823,7 +825,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		}
 
 		const treeParams = this._createTreeParams()
-		const returnedData: any = await this.pageDataHandler(
+		const returnedData = await this.pageDataHandler(
 			1,
 			0,
 			this.filter,
@@ -838,7 +840,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		const normalized = normalizeDataResult<TRow>(returnedData)
 		let rows: TRow[] = normalized ? normalized.rows : (returnedData.rows || [])
 		if (this.encryption?.enabled && rows && rows.length > 0) {
-			const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
+			const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as { apiUrl?: string }).apiUrl || this.contextKey, this.idKey)
 			if (decrypted) rows = decRows
 		}
 		if (fetchAllId !== this._fetchAllRequestId || this._querySignature() !== sig || options?.signal?.aborted) {

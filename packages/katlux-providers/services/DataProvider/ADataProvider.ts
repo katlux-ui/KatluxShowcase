@@ -7,7 +7,8 @@ import type {
 	TUnsubscribe,
 	IDataProviderState,
 	IDataProviderSetStateOptions,
-	TDataProviderStateChangeListener
+	TDataProviderStateChangeListener,
+	IProviderEncryptionOptions
 } from '../types'
 import { useDebounce } from '../utils/debounce'
 import { getPlatformApp } from '../hydration'
@@ -44,7 +45,14 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			return _globalDataProviderConfig.locale
 		}
 		try {
-			const useAppConfigFn = (globalThis as any).useAppConfig
+			const useAppConfigFn = (
+				globalThis as {
+					useAppConfig?: () => {
+						katluxProviders?: { locale?: string }
+						katluxToolkit?: { locale?: string }
+					}
+				}
+			).useAppConfig
 			if (typeof useAppConfigFn === 'function') {
 				const appConfig = useAppConfigFn()
 				const configLocale = appConfig?.katluxProviders?.locale ?? appConfig?.katluxToolkit?.locale
@@ -111,11 +119,11 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	/** Merges incoming rows onto existing rows, deduplicating by `idKey` when present. */
 	protected mergeUniqueRows(existing: TRow[], incoming: TRow[]): TRow[] {
 		const idKey = this.idKey
-		const seen = new Set<any>()
+		const seen = new Set<unknown>()
 		const result: TRow[] = []
-		const getKey = (row: TRow): any => {
+		const getKey = (row: TRow): unknown => {
 			if (row != null && typeof row === 'object') {
-				const id = (row as any)[idKey]
+				const id = (row as Record<string, unknown>)[idKey]
 				if (id !== undefined && id !== null) return id
 				try {
 					return JSON.stringify(row)
@@ -213,11 +221,11 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		}
 	}
 
-	protected _error: any = null
-	get error(): any {
-		return this._error
+	protected _error: unknown = null
+	get error(): (Error & { message?: string }) | Record<string, unknown> | null {
+		return this._error as (Error & { message?: string }) | Record<string, unknown> | null
 	}
-	set error(val: any) {
+	set error(val: unknown) {
 		if (this._error !== val) {
 			this._error = val
 			this._pendingChangedKeys.add('error')
@@ -227,7 +235,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	SSR: boolean = false
 	deduplicate: boolean = true
-	context: any = null
+	context: Record<string, unknown> | null = null
 
 	protected _currentPage: number = 1
 	protected _pageSize: number = 10
@@ -293,7 +301,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		return this._stateVersion
 	}
 
-	private _listeners: Set<TDataProviderListener<any>> = new Set()
+	private _listeners: Set<TDataProviderListener<this>> = new Set()
 	private _stateListeners: Set<TDataProviderStateChangeListener<TRow>> = new Set()
 	private _sortListeners: Set<(sortList: IDataSort[]) => void> = new Set()
 	private _filterListeners: Set<(filter: IDataFilter | null) => void> = new Set()
@@ -392,7 +400,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		let isAsync = false
 		try {
 			const res = fn()
-			if (res instanceof Promise || (res && typeof (res as any).then === 'function')) {
+			if (res instanceof Promise || (res && typeof (res as { then?: unknown }).then === 'function')) {
 				isAsync = true
 				return Promise.resolve(res).finally(() => {
 					this._batchDepth = Math.max(0, this._batchDepth - 1)
@@ -672,10 +680,10 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	protected _guardEncryptedSorting(sortList: IDataSort[]): void {
 		if (!sortList || sortList.length === 0) return
-		const encryption = (this as any).encryption || this._options?.encryption
+		const encryption = (this as { encryption?: IProviderEncryptionOptions }).encryption || this._options?.encryption
 		if (!encryption || encryption.enabled === false || !Array.isArray(encryption.fields)) return
 
-		const rangeBuckets = (encryption as any).rangeBuckets || (encryption as any).shadowBuckets
+		const rangeBuckets = encryption.rangeBuckets || encryption.shadowBuckets
 		const hasDecryptedCache = Boolean(encryption.decryptedCache)
 		for (const sortItem of sortList) {
 			if (sortItem?.field && encryption.fields.includes(sortItem.field)) {
@@ -742,7 +750,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	 */
 	async resolveRangeRows(startIndex: number, endIndex: number): Promise<TRow[]> {
 		if (endIndex <= startIndex || startIndex < 0) return []
-		const data = (this as any).allData || (this as any).pageData
+		const data = (this as { allData?: TRow[] }).allData || this.pageData
 		if (Array.isArray(data)) {
 			return data.slice(startIndex, endIndex)
 		}

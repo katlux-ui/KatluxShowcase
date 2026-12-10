@@ -117,6 +117,7 @@ export default withNuxt(
 			'packages/katlux-preset-modern/src/**',
 			'packages/katlux-block-charts/src/**',
 			'packages/katlux-providers/services/CacheProvider/**',
+			'packages/katlux-providers/services/DataProvider/**',
 			'packages/katlux-providers/services/RequestProvider/**',
 			'packages/katlux-providers/services/types/**',
 			'packages/katlux-providers/services/utils/**',

@@ -1,4 +1,4 @@
-import type { IDataSort, ITreeNode, ITreeNodeStatic, TDataRow, TreePaginationMode } from '../../types'
+import type { IDataSort, ITreeNode, ITreeNodeStatic, TDataRow, TRangeBucketConfig, TreePaginationMode } from '../../types'
 import { sortData } from '../../utils/sortLogic'
 
 /**
@@ -13,8 +13,9 @@ export function buildStaticTreeNodes<TRow = TDataRow>(
 	const childrenMap = new Map<string | number, (string | number)[]>()
 
 	for (const item of allData) {
-		const id = (item as any)[idKey]
-		const parentId = (item as any)[parentKey] != null ? (item as any)[parentKey] : null
+		const record = item as Record<string, unknown>
+		const id = record[idKey] as string | number
+		const parentId = record[parentKey] != null ? (record[parentKey] as string | number) : null
 		nodeMap.set(id, {
 			data: item,
 			id,
@@ -85,9 +86,9 @@ export function computeSortedTreeIds<TRow = TDataRow>(
 	sortList: IDataSort[],
 	idKey: string,
 	sortOptions: {
-		rangeBuckets: any
+		rangeBuckets: Record<string, TRangeBucketConfig> | undefined
 		locale?: string
-		resolveValue: (row: any, field: string) => any
+		resolveValue: (row: TDataRow, field: string) => unknown
 	}
 ): (string | number)[] {
 	if (nodes.length === 0) return []
@@ -96,10 +97,10 @@ export function computeSortedTreeIds<TRow = TDataRow>(
 	const sortNodes = (nodesToSort: ITreeNodeStatic<TRow>[]): ITreeNodeStatic<TRow>[] => {
 		if (!sortList || sortList.length === 0) return nodesToSort
 		const nodeById = new Map<string | number, ITreeNodeStatic<TRow>>()
-		const nodeByData = new Map<any, ITreeNodeStatic<TRow>>()
+		const nodeByData = new Map<TDataRow, ITreeNodeStatic<TRow>>()
 		for (const n of nodesToSort) {
 			nodeById.set(n.id, n)
-			if (n.data) nodeByData.set(n.data, n)
+			if (n.data) nodeByData.set(n.data as TDataRow, n)
 		}
 		const dataRows = nodesToSort.map(n => n.data as TDataRow)
 		const sortedData = sortData(sortList, dataRows, sortOptions)
@@ -297,7 +298,7 @@ export function buildFilteredTreeHierarchy<TRow>(
 export function hydrateTreeNodeRows<TRow>(
 	nodes: ITreeNode<TRow>[],
 	isEncryptionEnabled: boolean,
-	getDecryptedRow: (rowOrId: any) => any,
+	getDecryptedRow: (rowOrId: TRow | string | number) => TRow | undefined,
 	decryptedNodeMap: Map<string | number, TRow>
 ): (TRow & ITreeNode<TRow> & { __treeNode: ITreeNode<TRow> })[] {
 	return nodes.map(node => {
@@ -346,7 +347,7 @@ export function mergeUniqueTreeRows<TRow>(
 			.filter(id => id !== undefined && id !== null)
 	)
 	const uniqueIncoming = existingIds.size > 0
-		? incomingRows.filter((r: any) => {
+		? incomingRows.filter((r: TRow) => {
 			const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
 			return id === undefined || id === null || !existingIds.has(id)
 		})
