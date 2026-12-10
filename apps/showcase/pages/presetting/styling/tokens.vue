@@ -74,11 +74,11 @@ const activePresetKey = computed(() => {
 const activePresetName = computed(() => {
 	const raw = appConfig.katluxToolkit?.activePreset
 	const list = appConfig.katluxToolkit?.presetList || []
-	const found = list.find((p: any) => JSON.stringify(p.value) === JSON.stringify(raw))
+	const found = list.find(p => JSON.stringify(p.value) === JSON.stringify(raw))
 	if (found) return found.name
 	if (Array.isArray(raw)) {
 		return raw.map(k => {
-			const item = list.find((p: any) => p.value === k)
+			const item = list.find(p => p.value === k)
 			return item ? item.name : k
 		}).join(' over ')
 	}

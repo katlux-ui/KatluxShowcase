@@ -148,11 +148,11 @@ KTabs
 
 <script lang="ts" setup>
 import { ref, computed, shallowRef } from 'vue'
-import { CFlatClientDataProvider, CAPIFlatClientDataProvider } from '@katlux/providers'
+import { CFlatClientDataProvider, CAPIFlatClientDataProvider, type TDataRow } from '@katlux/providers'
 
 const donut = ref(false)
 const source = ref<'client' | 'server'>('client')
-const chartRef = ref<any>(null)
+const chartRef = ref<{ exportPng: () => void } | null>(null)
 const lastClicked = ref('')
 
 const clientItems = ref([
@@ -176,7 +176,7 @@ const loadServer = async () => {
 	serverProvider.value = provider
 }
 
-const onSliceClick = (item: any, index: number) => {
+const onSliceClick = (item: TDataRow, index: number) => {
 	alert(`Clicked slice ${index}: ${JSON.stringify(item)}`)
 	lastClicked.value = `${item.category ?? item.label}: ${item.value}`
 }

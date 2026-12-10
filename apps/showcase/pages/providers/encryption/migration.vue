@@ -114,6 +114,7 @@ KTabs
 
 <script lang="ts" setup>
 import { ref, reactive, onMounted } from 'vue'
+import type { IMigrationProgress } from '@katlux/providers'
 import { useDemoCrypto } from '~/composables/useDemoCrypto'
 
 const { createEphemeralKey } = useDemoCrypto()
@@ -210,13 +211,13 @@ async function handleRunMigration() {
 			encryptedFields: ['salaryEnvelope'],
 			buildAad: (row) => `salary:${row.id}`,
 			batchSize: Number(batchSize.value) || 2,
-			fetchBatch: async (cursor: any, limit: number) => {
+			fetchBatch: async (cursor: string | number | undefined, limit: number) => {
 				const startIdx = Number(cursor) || 0
 				const slice = mockRows.value.slice(startIdx, startIdx + limit)
 				const nextCursor = startIdx + limit < mockRows.value.length ? startIdx + limit : undefined
 				return { rows: slice, nextCursor }
 			},
-			updateRow: async (rowId: string | number, patch: Partial<IMockRow>, _expectedVersion: any) => {
+			updateRow: async (rowId: string | number, patch: Partial<IMockRow>, _expectedVersion: unknown) => {
 				// Simulate batch write delay
 				await new Promise(r => setTimeout(r, 60))
 				const found = mockRows.value.find(r => r.id === Number(rowId))
@@ -231,7 +232,7 @@ async function handleRunMigration() {
 				}
 				return false
 			},
-			onProgress: (p: any) => {
+			onProgress: (p: IMigrationProgress) => {
 				progress.scannedRows = p.scannedRows
 				progress.migratedRows = p.migratedRows
 				progress.skippedRows = p.skippedRows
@@ -241,7 +242,7 @@ async function handleRunMigration() {
 
 		progress.durationMs = Date.now() - startTime
 		isCompleted.value = true
-	} catch (err: any) {
+	} catch (err: unknown) {
 		console.error('Migration failed:', err)
 	} finally {
 		isMigrating.value = false

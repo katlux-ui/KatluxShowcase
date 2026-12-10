@@ -114,6 +114,8 @@ KTabs
 
 <script lang="ts" setup>
 import { ref, onMounted, watch } from 'vue'
+import type { IKeyPinningStore } from '@katlux/providers'
+import type { IAuditLog, IAuditStatus, IKeyPinRecord } from '~/types'
 
 const apiInterfaceCode = `interface IKeyPin {
     entityId: string
@@ -133,29 +135,6 @@ interface IKeyPinningStore {
     clear(): Promise<void>
 }`
 
-interface IKeyPinRecord {
-	entityId: string
-	fingerprint: string
-	publicKeyPem?: string
-	pinnedAt: number
-	attestationSequence: number
-	metadata?: Record<string, any>
-}
-
-interface IAuditLog {
-	time: string
-	action: string
-	detail: string
-	type: 'info' | 'success' | 'danger'
-}
-
-interface IAuditStatus {
-	status: string
-	message: string
-	timestamp: string
-	type: 'status-success' | 'status-danger' | 'status-warning'
-}
-
 const entityId = ref('tenant-service-01')
 const selectedStoreType = ref('memory')
 
@@ -171,7 +150,7 @@ const currentPin = ref<IKeyPinRecord | null>(null)
 const auditStatus = ref<IAuditStatus | null>(null)
 const auditLogs = ref<IAuditLog[]>([])
 
-let activeStore: any = null
+let activeStore: IKeyPinningStore | null = null
 const memoryStore = new CMemoryKeyPinningStore()
 
 function getStoreInstance() {
@@ -243,8 +222,8 @@ async function handlePinKey() {
 			}
 			addLog('PIN_FAILED', 'compareAndSet rejected because a pin already exists.', 'danger')
 		}
-	} catch (err: any) {
-		addLog('ERROR', err.message || 'Key pinning failed', 'danger')
+	} catch (err: unknown) {
+		addLog('ERROR', err instanceof Error ? err.message : 'Key pinning failed', 'danger')
 	}
 }
 
@@ -303,8 +282,8 @@ async function handleSimulateMitm() {
 			}
 			addLog('MITM_PREVENTED', `Rejected forged key (${rogueFingerprint.slice(0, 16)}...). Atomic CAS protected entity pin.`, 'danger')
 		}
-	} catch (err: any) {
-		addLog('MITM_SIMULATION_ERROR', err.message, 'danger')
+	} catch (err: unknown) {
+		addLog('MITM_SIMULATION_ERROR', err instanceof Error ? err.message : String(err), 'danger')
 	}
 }
 
