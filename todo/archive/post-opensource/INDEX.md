@@ -1,0 +1,49 @@
+# Archive Index — post-opensource
+
+| ID | Title | Priority | Status | Criteria |
+| :--- | :--- | :--- | :--- | :--- |
+| [TASK-184-01](./tasks/TASK-184-01-review-and-remediate-encryption-batch-helpers-change.md) | Review and remediate unintended production code change in encryptionBatchHelpers | P1 (High) | [x] CLOSED | 4/4 |
+| [TASK-184-02](./tasks/TASK-184-02-audit-strengthen-dataprovider-branch-coverage-specs.md) | Audit and strengthen DataProvider branch coverage specs | P1 (High) | [x] CLOSED | 3/3 |
+| [TASK-184-03](./tasks/TASK-184-03-audit-strengthen-encryptionprovider-branch-coverage-specs.md) | Audit and strengthen EncryptionProvider branch coverage specs | P1 (High) | [x] CLOSED | 2/2 |
+| [TASK-184-04](./tasks/TASK-184-04-audit-strengthen-cache-request-utils-branch-coverage-specs.md) | Audit and strengthen CacheProvider, RequestProvider, and utils branch coverage specs | P1 (High) | [x] CLOSED | 3/3 |
+| [TASK-184-05](./tasks/TASK-184-05-audit-strengthen-toolkit-branch-coverage-specs.md) | Audit and strengthen @katlux/toolkit branch coverage specs | P1 (High) | [x] CLOSED | 2/2 |
+| [TASK-184-06](./tasks/TASK-184-06-expand-vitest-per-package-coverage-thresholds-all-9-packages.md) | Expand Vitest per-package coverage thresholds across all 9 packages | P1 (High) | [x] CLOSED | 3/3 |
+| [TASK-184](./tasks/TASK-184-audit-superficial-branch-coverage-tests-expand-package-threshold.md) | Audit superficial branch coverage tests, expand package thresholds, and review commit b75c946 (Umbrella Tracker) | P1 (High) | [x] CLOSED | 3/3 |
+| [TASK-187](./tasks/TASK-187-fix-npm-latest-tag-for-katlux-toolkit-contradicting-readme-and-s.md) | Fix npm latest tag for @katlux/toolkit contradicting README and SECURITY.md | P1 (High) | [x] CLOSED | 2/2 |
+| [TASK-188](./tasks/TASK-188-update-outdated-changelog-md-security-md-and-contributing-md-doc.md) | Update outdated CHANGELOG.md, SECURITY.md, and CONTRIBUTING.md documentation | P2 (Medium) | [x] CLOSED | 3/3 |
+| [TASK-189](./tasks/TASK-189-expand-zero-warnings-test-hook-keyboard-navigation-tests-and-cov.md) | Expand zero-warnings test hook, keyboard navigation tests, and coverage audit script (Umbrella Tracker) | P2 (Medium) | [x] CLOSED | 3/3 |
+| [TASK-190](./tasks/TASK-190-fix-windows-crlf-handling-in-gitattributes-and-mcp-manifest-gene.md) | Fix Windows CRLF handling in .gitattributes and MCP manifest generator scripts | P1 (High) | [x] CLOSED | 3/3 |
+| [TASK-191](./tasks/TASK-191-fix-bdd-step-weaknesses-self-comparisons-mock-classes-chart-asse.md) | Fix BDD step weaknesses (self-comparisons, mock classes, chart assertions, audit script, BUG-087) | P2 (Medium) | [x] CLOSED | 5/5 |
+| [TASK-193-01](./tasks/TASK-193-01-fix-e2e-post-interaction-assertions-and-remove-isvisible-guards.md) | Fix E2E post-interaction assertions and remove isVisible() guards | P3 (Low) | [x] CLOSED | 4/4 |
+| [TASK-193-02](./tasks/TASK-193-02-review-and-promote-or-fix-the-24-warning-level-lint-rules-hidden.md) | Fix ESLint config scoping bugs and promote low-volume correctness lint rules (Phase 1 of 24-rule audit) | P3 (Low) | [x] CLOSED | 3/3 |
+| [TASK-193-07](./tasks/TASK-193-07-fix-and-promote-eslint-import-hygiene-rules-import-first-import.md) | Fix and promote ESLint import-hygiene rules (import/first, import/no-duplicates, consistent-type-imports) | P3 (Low) | [x] CLOSED | 4/4 |
+| [TASK-193-08](./tasks/TASK-193-08-fix-and-promote-eslint-control-flow-regex-and-prefer-const-rules.md) | Fix and promote ESLint control-flow, regex, and prefer-const rules | P3 (Low) | [x] CLOSED | 5/5 |
+| [TASK-193-09](./tasks/TASK-193-09-fix-and-promote-typescript-type-safety-lint-rules-no-empty-objec.md) | Fix and promote TypeScript type-safety lint rules (no-empty-object-type, no-unsafe-function-type, no-dynamic-delete) | P3 (Low) | [x] CLOSED | 4/4 |
+| [TASK-193-10](./tasks/TASK-193-10-fix-and-promote-typescript-eslint-unified-signatures-lint-rule.md) | Fix and promote @typescript-eslint/unified-signatures lint rule | P3 (Low) | [x] CLOSED | 3/3 |
+| [TASK-193-11](./tasks/TASK-193-11-clean-up-and-promote-typescript-eslint-no-unused-vars-across-wor.md) | Clean up and promote @typescript-eslint/no-unused-vars across workspace | P3 (Low) | [x] CLOSED | 4/4 |
+| [TASK-193-12](./tasks/TASK-193-12-address-typescript-eslint-no-explicit-any-debt-and-define-test-v.md) | Address @typescript-eslint/no-explicit-any debt and define test vs runtime lint policy | P3 (Low) | [x] CLOSED | 3/3 |
+| [TASK-193-13](./tasks/TASK-193-13-eliminate-no-explicit-any-in-katlux-mcp-core-and-katlux-mcp-help.md) | Eliminate no-explicit-any in @katlux/mcp-core and @katlux/mcp-helper runtime src | P3 (Low) | [x] CLOSED | 4/4 |
+| [TASK-193-14](./tasks/TASK-193-14-eliminate-no-explicit-any-in-katlux-preset-modern-runtime-src.md) | Eliminate no-explicit-any in @katlux/preset-modern runtime src | P3 (Low) | [x] CLOSED | 3/3 |
+| [TASK-193-15](./tasks/TASK-193-15-eliminate-no-explicit-any-in-katlux-block-charts-runtime-src.md) | Eliminate no-explicit-any in @katlux/block-charts runtime src | P3 (Low) | [x] CLOSED | 3/3 |
+| [TASK-193-16](./tasks/TASK-193-16-eliminate-no-explicit-any-in-katlux-providers-cacheprovider-and.md) | Eliminate no-explicit-any in @katlux/providers CacheProvider and RequestProvider | P3 (Low) | [x] CLOSED | 4/4 |
+| [TASK-193-17](./tasks/TASK-193-17-eliminate-no-explicit-any-in-katlux-providers-types-utils-hydrat.md) | Eliminate no-explicit-any in @katlux/providers types, utils, hydration, and declarations | P3 (Low) | [x] CLOSED | 4/4 |
+| [TASK-193-18](./tasks/TASK-193-18-eliminate-no-explicit-any-in-katlux-providers-dataprovider.md) | Eliminate no-explicit-any in @katlux/providers DataProvider | P3 (Low) | [x] CLOSED | 3/3 |
+| [TASK-193-19](./tasks/TASK-193-19-eliminate-no-explicit-any-in-katlux-providers-encryptionprovider.md) | Eliminate no-explicit-any in @katlux/providers EncryptionProvider core ciphers and helpers | P3 (Low) | [x] CLOSED | 3/3 |
+| [TASK-193-20](./tasks/TASK-193-20-eliminate-no-explicit-any-in-katlux-providers-encryptionprovider.md) | Eliminate no-explicit-any in @katlux/providers EncryptionProvider keyManager, searchIndex, and reencrypt | P3 (Low) | [x] CLOSED | 5/5 |
+| [TASK-193-21](./tasks/TASK-193-21-eliminate-no-explicit-any-in-katlux-toolkit-types-and-composable.md) | Eliminate no-explicit-any in @katlux/toolkit types and composables | P3 (Low) | [x] CLOSED | 4/4 |
+| [TASK-193-22](./tasks/TASK-193-22-eliminate-no-explicit-any-in-katlux-toolkit-hydration-plugins-di.md) | Eliminate no-explicit-any in @katlux/toolkit hydration, plugins, directives, server, and utils | P3 (Low) | [x] CLOSED | 4/4 |
+| [TASK-193-23](./tasks/TASK-193-23-eliminate-no-explicit-any-in-katlux-toolkit-data-tree-and-gantt.md) | Eliminate no-explicit-any in @katlux/toolkit data, tree, and gantt runtime components | P3 (Low) | [x] CLOSED | 3/3 |
+| [TASK-193-24](./tasks/TASK-193-24-eliminate-no-explicit-any-in-katlux-toolkit-form-tab-and-overlay.md) | Eliminate no-explicit-any in @katlux/toolkit form, tab, and overlay runtime components | P3 (Low) | [x] CLOSED | 4/4 |
+| [TASK-193-25](./tasks/TASK-193-25-eliminate-no-explicit-any-in-katlux-toolkit-default-preset-data.md) | Eliminate no-explicit-any in @katlux/toolkit default preset data, tree, and gantt components | P3 (Low) | [x] CLOSED | 3/3 |
+| [TASK-193-26](./tasks/TASK-193-26-eliminate-no-explicit-any-in-katlux-toolkit-default-preset-form.md) | Eliminate no-explicit-any in @katlux/toolkit default preset form and feedback components | P3 (Low) | [x] CLOSED | 4/4 |
+| [TASK-193-27](./tasks/TASK-193-27-eliminate-no-explicit-any-in-katlux-showcase-components-layouts.md) | Eliminate no-explicit-any in @katlux/showcase components, layouts, server, and utils | P3 (Low) | [x] CLOSED | 3/3 |
+| [TASK-193-28](./tasks/TASK-193-28-eliminate-no-explicit-any-in-katlux-showcase-component-documenta.md) | Eliminate no-explicit-any in @katlux/showcase component documentation pages | P3 (Low) | [x] CLOSED | 2/2 |
+| [TASK-193-29](./tasks/TASK-193-29-eliminate-no-explicit-any-in-katlux-showcase-blocks-providers-an.md) | Eliminate no-explicit-any in @katlux/showcase blocks, providers, and presetting pages | P3 (Low) | [x] CLOSED | 4/4 |
+| [TASK-209](./tasks/TASK-209-move-124-orphaned-package-unit-tests-from-src-into-tests.md) | Move 124 orphaned package unit tests from src/ into tests/ | P1 (High) | [x] CLOSED | 3/3 |
+| [TASK-232](./tasks/TASK-232-expand-zero-warnings-test-hook-in-tests-setup-ts-to-all-unit-tes.md) | Expand zero-warnings test hook in tests/setup.ts to all unit test files | P2 (Medium) | [x] CLOSED | 3/3 |
+| [TASK-233-01](./tasks/TASK-233-01-add-keyboard-navigation-tests-for-form-and-input-toolkit-compone.md) | Add keyboard navigation tests for form and input toolkit components | P2 (Medium) | [x] CLOSED | 3/3 |
+| [TASK-233-02](./tasks/TASK-233-02-add-keyboard-navigation-tests-for-date-and-time-toolkit-componen.md) | Add keyboard navigation tests for date and time toolkit components | P2 (Medium) | [x] CLOSED | 3/3 |
+| [TASK-233-03](./tasks/TASK-233-03-add-keyboard-navigation-tests-for-data-display-and-tree-toolkit.md) | Add keyboard navigation tests for data display and tree toolkit components | P2 (Medium) | [x] CLOSED | 3/3 |
+| [TASK-233-04](./tasks/TASK-233-04-add-keyboard-navigation-tests-for-feedback-overlay-and-multi-tab.md) | Add keyboard navigation tests for feedback, overlay, and multi-tab toolkit components | P2 (Medium) | [x] CLOSED | 3/3 |
+| [TASK-233](./tasks/TASK-233-expand-keyboard-navigation-test-coverage-across-toolkit-componen.md) | Expand keyboard navigation test coverage across toolkit components | P2 (Medium) | [x] CLOSED | 3/3 |
+| [TASK-234](./tasks/TASK-234-update-coverage-audit-script-to-measure-real-coverage-and-assert.md) | Update coverage audit script to measure real coverage and assertions and wire threshold script | P2 (Medium) | [x] CLOSED | 4/4 |
