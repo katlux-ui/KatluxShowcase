@@ -12,7 +12,7 @@ const props = defineProps<{
 	overlay?: boolean
 	size?: 'small' | 'medium' | 'large'
 	label?: string
-	loaderClasses?: any
+	loaderClasses?: Record<string, boolean> | Array<string | Record<string, boolean>>
 }>()
 
 const computedClasses = computed(() => {

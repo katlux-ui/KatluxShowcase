@@ -134,7 +134,8 @@ export default withNuxt(
 			'packages/katlux-toolkit/src/runtime/plugins/**',
 			'packages/katlux-toolkit/src/runtime/directives/**',
 			'packages/katlux-toolkit/src/runtime/server/**',
-			'packages/katlux-toolkit/src/runtime/utils/**'
+			'packages/katlux-toolkit/src/runtime/utils/**',
+			'packages/katlux-toolkit/src/runtime/presets/default/**'
 		],
 		rules: {
 			'@typescript-eslint/no-explicit-any': 'error'

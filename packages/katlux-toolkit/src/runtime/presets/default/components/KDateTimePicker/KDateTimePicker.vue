@@ -33,7 +33,7 @@ const props = defineProps<{
 	label?: string
 	maskedModel: string
 	calendarShow: boolean
-	_date: any
+	_date: Date | string
 	_time: string
 	calendarDay: Date | string
 	format: string

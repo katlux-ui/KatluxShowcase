@@ -43,7 +43,7 @@ const props = withDefaults(defineProps<{
 
 const { toasts, dismiss, pause, resume } = useToast()
 
-let leaveDebounceTimer: any = null
+let leaveDebounceTimer: ReturnType<typeof setTimeout> | null = null
 
 const handleMouseEnter = () => {
 	if (leaveDebounceTimer) {

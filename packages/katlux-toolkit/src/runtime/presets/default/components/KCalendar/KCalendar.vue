@@ -45,10 +45,10 @@ defineProps<{
 	view: string
 	viewCount: number
 	range?: boolean
-	actualYear: any
-	actualMonth: any
+	actualYear?: number
+	actualMonth?: number
 	activeDate: Date
-	monthSelectedDay: any
+	monthSelectedDay?: Date | string | (Date | string | null)[]
 	rawMarkedDays?: IMarkedDay[]
 	hoverDate?: Date | null
 	onDayHover?: (date: Date | null) => void

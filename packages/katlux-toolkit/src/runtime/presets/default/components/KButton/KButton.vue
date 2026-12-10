@@ -18,7 +18,7 @@ button.KButton(v-else @click="onClick" :class="buttonClasses" :disabled="isDisab
 defineProps<{
 	isLink: boolean
 	isDisabled: boolean
-	buttonClasses: any
+	buttonClasses: string | Record<string, boolean | undefined> | Array<string | Record<string, boolean | undefined>>
 	onClick: (e?: MouseEvent) => void
 	href?: string
 	loading?: boolean

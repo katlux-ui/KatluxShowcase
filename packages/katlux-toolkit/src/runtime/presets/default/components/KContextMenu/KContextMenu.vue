@@ -19,6 +19,7 @@
 
 <script lang="ts" setup>
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import type { DomTargetLike } from '@katlux/toolkit/types'
 import KPanel from '../KPanel/KPanel.vue'
 
 defineOptions({
@@ -38,7 +39,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
 	(e: 'update:isOpen', value: boolean): void
-	(e: 'registerRef' | 'registerSourceRef', el: any): void
+	(e: 'registerRef' | 'registerSourceRef', el: DomTargetLike): void
 }>()
 
 const closeMenuHandler = () => {

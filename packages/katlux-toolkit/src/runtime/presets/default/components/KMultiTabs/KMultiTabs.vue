@@ -16,11 +16,11 @@ KGrid.k-multi-tabs(direction="row" align="stretch" flexChild :noGap="true")
 </template>
 
 <script lang="ts" setup>
-import type { KMultiTabsTab } from '#toolkit/components/KMultiTabs/KMultiTabs.logic'
+import type { KMultiTabsGroup, KMultiTabsTab } from '#toolkit/components/KMultiTabs/KMultiTabs.logic'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 defineProps<{
-  groups: any[]
+  groups: KMultiTabsGroup[]
   addTab: (tab: KMultiTabsTab, groupId?: string) => void
   splitScreen: (initialTab?: KMultiTabsTab) => string
   closeSplit: (groupId: string) => void

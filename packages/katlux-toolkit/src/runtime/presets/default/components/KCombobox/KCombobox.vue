@@ -61,7 +61,10 @@ import KComboboxList from './KComboboxList.vue'
 import type { ComboboxItem } from '#toolkit/components/KCombobox/KCombobox.logic'
 
 const instance = getCurrentInstance()
-const t = (key: string) => (instance?.appContext.config.globalProperties as any)?.$t ? (instance!.appContext.config.globalProperties as any).$t(key) : key
+const t = (key: string) => {
+	const gp = instance?.appContext.config.globalProperties as { $t?: (key: string) => string } | undefined
+	return gp?.$t ? gp.$t(key) : key
+}
 const activatorRef = ref<DomTargetLike>(null)
 const triggerRef = ref<{ focus?: () => void } | null>(null)
 const slots = useSlots()
@@ -79,8 +82,8 @@ const props = withDefaults(defineProps<{
 	searchbox: boolean
 	searchPlaceholder: string
 	searchtext: string
-	filteredOptions: any[]
-	getSelectedContent: () => any[]
+	filteredOptions: ComboboxItem[]
+	getSelectedContent: () => ComboboxItem[]
 	toggleDropdown: () => void
 	closeDropdown: () => void
 	selectItem: (option: ComboboxItem) => void
