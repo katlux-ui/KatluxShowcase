@@ -203,7 +203,7 @@ KTabs
 								tr
 									td v-model:filter / filter
 									td 
-										NuxtLink(to="/providers/types/IDataFilter") IDataFilter | null
+										NuxtLink(to="/providers/interfaces/IDataFilter") IDataFilter | null
 									td undefined
 									td Active data provider filter with two-way sync
 								tr

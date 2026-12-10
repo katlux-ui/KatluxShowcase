@@ -1,6 +1,6 @@
 <template lang="pug">
 h1 EncryptionProviderFactory Class
-p.api-description Canonical static factory for creating Katlux encryption providers with strict compile-time #[NuxtLink(to="/providers/types/EEncryptionAlgorithm") EEncryptionAlgorithm] type safety and concrete provider return-type inference. Mirrors #[NuxtLink(to="/providers/classes/CacheProviderFactory") CacheProviderFactory] and #[code QueueStorageFactory].
+p.api-description Canonical static factory for creating Katlux encryption providers with strict compile-time #[NuxtLink(to="/providers/types/EEncryptionAlgorithm") EEncryptionAlgorithm] type safety and concrete provider return-type inference. Mirrors #[NuxtLink(to="/providers/cache/custom") CacheProviderFactory] and #[code QueueStorageFactory].
 
 p
 	NuxtLink(to="/providers/types/EEncryptionAlgorithm") 🏷️ EEncryptionAlgorithm Enum

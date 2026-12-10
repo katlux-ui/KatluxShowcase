@@ -112,7 +112,7 @@ export default defineNuxtConfig({
 	nitro: {
 		prerender: {
 			crawlLinks: true,
-			failOnError: false,
+			failOnError: true,
 		},
 		compressPublicAssets: {
 			gzip: true,
