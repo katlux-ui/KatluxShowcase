@@ -1,10 +1,14 @@
 import { ref, computed, unref, toValue, watch, getCurrentScope, onScopeDispose } from 'vue'
-import type { IUseVirtualScrollOptions, IUseVirtualScrollReturn } from '@katlux/toolkit/types'
+import type {
+	IElementWithVsObserver,
+	IUseVirtualScrollOptions,
+	IUseVirtualScrollReturn
+} from '@katlux/toolkit/types'
 import { resolveElement } from '../utils/dom'
 
 export type { IUseVirtualScrollOptions, IUseVirtualScrollReturn } from '@katlux/toolkit/types'
 
-export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>): IUseVirtualScrollReturn<T> {
+export function useVirtualScroll<T = unknown>(options: IUseVirtualScrollOptions<T>): IUseVirtualScrollReturn<T> {
 	const containerRef = ref<HTMLElement | null>(null)
 	const scrollTop = ref(0)
 
@@ -84,9 +88,9 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 	watch([containerRef, isVirtual], ([el, virtual], [oldEl]) => {
 		if (typeof window === 'undefined' || typeof ResizeObserver === 'undefined') return
 		const prevEl = resolveElement(oldEl) ?? oldEl
-		if (prevEl && (prevEl as any).__vsObserver) {
-			;(prevEl as any).__vsObserver.disconnect()
-			delete (prevEl as any).__vsObserver
+		if (prevEl && (prevEl as IElementWithVsObserver).__vsObserver) {
+			;(prevEl as IElementWithVsObserver).__vsObserver?.disconnect()
+			delete (prevEl as IElementWithVsObserver).__vsObserver
 		}
 		const targetEl = resolveElement(el) ?? el
 		if (targetEl && virtual && typeof Element !== 'undefined' && targetEl instanceof Element) {
@@ -99,16 +103,16 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 				}
 			})
 			ro.observe(targetEl)
-			;(targetEl as any).__vsObserver = ro
+			;(targetEl as IElementWithVsObserver).__vsObserver = ro
 		}
 	})
 
 	if (getCurrentScope()) {
 		onScopeDispose(() => {
 			const targetEl = resolveElement(containerRef.value) ?? containerRef.value
-			if (targetEl && (targetEl as any).__vsObserver) {
-				;(targetEl as any).__vsObserver.disconnect()
-				delete (targetEl as any).__vsObserver
+			if (targetEl && (targetEl as IElementWithVsObserver).__vsObserver) {
+				;(targetEl as IElementWithVsObserver).__vsObserver?.disconnect()
+				delete (targetEl as IElementWithVsObserver).__vsObserver
 			}
 		})
 	}
@@ -124,7 +128,7 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 		offsets[0] = 0
 		let current = 0
 		for (let i = 0; i < count; i++) {
-			const item = items[i] ?? (typeof options.getItem === 'function' ? options.getItem(i) : (undefined as any))
+			const item = items[i] ?? (typeof options.getItem === 'function' ? options.getItem(i) : (undefined as unknown as T))
 			current += getItemHeight(item, i)
 			offsets[i + 1] = current
 		}

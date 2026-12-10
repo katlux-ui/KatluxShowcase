@@ -9,7 +9,7 @@ const isQueuePaused: Ref<boolean> = ref(false)
 let idCounter = 0
 
 export function useToast() {
-	const isClient = typeof window !== 'undefined' && !(import.meta as any)?.server
+	const isClient = typeof window !== 'undefined' && !(import.meta as { server?: boolean })?.server
 
 	const dismiss = (id: string | number) => {
 		if (!isClient) return

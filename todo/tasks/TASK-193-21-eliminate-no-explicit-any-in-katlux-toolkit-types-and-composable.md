@@ -1,6 +1,6 @@
 # [TASK-193-21] Eliminate no-explicit-any in @katlux/toolkit types and composables
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/toolkit
@@ -8,6 +8,8 @@
 - **Related Tasks**: TASK-193-12
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-10T00:47:23.521Z
+- **Updated**: 2026-12-10
+- **Closed At**: 2026-12-10T13:42:30.393Z
 
 ---
 
@@ -25,7 +27,7 @@ packages/katlux-toolkit/types.ts, packages/katlux-toolkit/src/*, packages/katlux
 
 ## 3. Acceptance Criteria
 
-- [ ] Replace unintended explicit any usages in packages/katlux-toolkit/types.ts (94 warnings) and root src files (module.ts and global/entry files, 2 files, 23 warnings)
-- [ ] Replace unintended explicit any usages in packages/katlux-toolkit/src/runtime/composables/** (10 files, 186 warnings) without breaking generic composable signatures
-- [ ] Update eslint.config.mjs to enforce @typescript-eslint/no-explicit-any as error on packages/katlux-toolkit/types.ts and packages/katlux-toolkit/src/runtime/composables/**
-- [ ] Verify npm run ai:check and npm run ai:test pass cleanly
+- [x] Replace unintended explicit any usages in packages/katlux-toolkit/types.ts (94 warnings) and root src files (module.ts and global/entry files, 2 files, 23 warnings)
+- [x] Replace unintended explicit any usages in packages/katlux-toolkit/src/runtime/composables/** (10 files, 186 warnings) without breaking generic composable signatures
+- [x] Update eslint.config.mjs to enforce @typescript-eslint/no-explicit-any as error on packages/katlux-toolkit/types.ts and packages/katlux-toolkit/src/runtime/composables/**
+- [x] Verify npm run ai:check and npm run ai:test pass cleanly

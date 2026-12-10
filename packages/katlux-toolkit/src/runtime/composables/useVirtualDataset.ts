@@ -10,10 +10,16 @@ import {
 	getCurrentScope,
 	type Ref
 } from 'vue'
-import type { IDataFilter } from '@katlux/providers'
+import type { IDataFilter, TDataRow } from '@katlux/providers'
 import { useVirtualScroll, type IUseVirtualScrollReturn } from './useVirtualScroll'
 import { useDataProvider, type IUseDataProviderReturn } from './useDataProvider'
-import type { IUseVirtualDatasetOptions, IUseVirtualDatasetReturn, IVirtualProviderSnapshot } from '@katlux/toolkit/types'
+import type {
+	IDataProviderLike,
+	IUseVirtualDatasetOptions,
+	IUseVirtualDatasetReturn,
+	IVirtualProviderSnapshot,
+	IVirtualTreeRow
+} from '@katlux/toolkit/types'
 import {
 	buildSelectionIdSet,
 	buildTreeSelectionGraph,
@@ -34,7 +40,8 @@ import {
 	resolveInMemoryDatasetRows,
 	resolveProviderAllDataRef,
 	resolveVirtualItemsArray,
-	resolveVirtualTotalCount
+	resolveVirtualTotalCount,
+	unwrapRefLike
 } from './virtualDataset/cacheStateHelpers'
 import {
 	computeNextKeyboardFocusIndex,
@@ -51,18 +58,19 @@ export { getTreeBranchRows, getTreeAncestorIds } from './virtualDataset/treeSele
  * delivered-row caching, decryption retention, page queue scheduling, keyboard navigation,
  * and flat/tree selection state.
  */
-export function useVirtualDataset<T = any>(
+export function useVirtualDataset<T = TDataRow>(
 	options: IUseVirtualDatasetOptions<T>
 ): IUseVirtualDatasetReturn<T> {
-	const resolveRawProvider = (): any => {
+	const resolveRawProvider = (): IDataProviderLike | null | undefined => {
 		if (isUseDataProviderReturn<T>(options.dataProvider)) {
 			return options.dataProvider.rawProvider
 		}
-		return toValue(options.dataProvider)
+		return toValue(options.dataProvider) as IDataProviderLike | null | undefined
 	}
 
 	const rawProvider = resolveRawProvider()
-	const datasetPageSize = ref<number>(toValue(options.pageSize) ?? (rawProvider as any)?.pageSize ?? 10)
+	const initialPageSize = unwrapRefLike(rawProvider?.pageSize)
+	const datasetPageSize = ref<number>(toValue(options.pageSize) ?? (typeof initialPageSize === 'number' ? initialPageSize : 10))
 
 	if (options.pageSize !== undefined && (isRef(options.pageSize) || typeof options.pageSize === 'function')) {
 		watch(() => toValue(options.pageSize), (newVal) => {
@@ -78,7 +86,7 @@ export function useVirtualDataset<T = any>(
 
 	let customChangeCount = 0
 	let customUnsub: (() => void) | null = null
-	const attachCustomProviderListener = (dp: any) => {
+	const attachCustomProviderListener = (dp: IDataProviderLike | null | undefined) => {
 		if (customUnsub) {
 			try { customUnsub() } catch { /* ignore unsubscribe errors on provider swap */ }
 			customUnsub = null
@@ -112,26 +120,26 @@ export function useVirtualDataset<T = any>(
 	}
 
 	const pageRows = computed<T[]>(() => dpBridge.pageData.value || [])
-	const activeFilter = computed<IDataFilter | null>(() => dpBridge.filter.value || (dpBridge.rawProvider as any)?.filter || null)
+	const activeFilter = computed<IDataFilter | null>(() => dpBridge.filter.value || unwrapRefLike(dpBridge.rawProvider?.filter) || null)
 	const effectivePageSize = computed<number>(() => {
-		const ps = toValue(options.pageSize) ?? dpBridge.pageSize.value ?? (dpBridge.rawProvider as any)?.pageSize
+		const ps = toValue(options.pageSize) ?? dpBridge.pageSize.value ?? unwrapRefLike(dpBridge.rawProvider?.pageSize)
 		return typeof ps === 'number' && ps > 0 ? ps : 10
 	})
 	const isLoading = computed<boolean>(() => dpBridge.loading.value || dpBridge.initialLoad.value || false)
 
 	const dpFields = computed<string[]>(() => {
 		const _ver = dpBridge.stateVersion.value
-		const bridgeFields = (dpBridge as any).fields?.value
+		const bridgeFields = dpBridge.fields?.value
 		if (Array.isArray(bridgeFields) && bridgeFields.length > 0) return bridgeFields
-		const rawFields = (dpBridge.rawProvider as any)?.fields
-		if (Array.isArray(rawFields) && rawFields.length > 0) return rawFields
-		if (pageRows.value.length > 0 && pageRows.value[0]) {
-			return Object.keys(pageRows.value[0]).filter(k => !k.startsWith('__'))
+		const rawFields = dpBridge.rawProvider?.fields
+		if (Array.isArray(rawFields) && rawFields.length > 0) return [...rawFields]
+		if (pageRows.value.length > 0 && pageRows.value[0] && typeof pageRows.value[0] === 'object') {
+			return Object.keys(pageRows.value[0] as object).filter(k => !k.startsWith('__'))
 		}
 		return []
 	})
 
-	const rowIdKey = computed<string>(() => toValue(options.idKey) || (dpBridge.rawProvider as any)?.idKey || 'id')
+	const rowIdKey = computed<string>(() => toValue(options.idKey) || dpBridge.rawProvider?.idKey || 'id')
 
 	// Avoid invoking dynamic height callbacks `(item, index) => number` as 0-arg Vue getters via toValue()
 	const resolveItemHeightOption = (): number | ((item: T, index: number) => number) | undefined => {
@@ -147,7 +155,7 @@ export function useVirtualDataset<T = any>(
 		return resolveVirtualItemsArray(dpBridge.rawProvider, pageRows.value, Boolean(toValue(options.virtualScroll)))
 	})
 
-	const deliveredRowsCache = shallowRef<Map<any, T>>(new Map())
+	const deliveredRowsCache = shallowRef<Map<unknown, T>>(new Map())
 	const deliveredIndexCache = shallowRef<Map<number, T>>(new Map())
 
 	const inMemoryDatasetRows = computed<T[] | undefined>(() => {
@@ -183,7 +191,7 @@ export function useVirtualDataset<T = any>(
 		columns: options.columns,
 		scrollThreshold: options.scrollThreshold,
 		onThresholdReach: () => {
-			const dp = dpBridge.rawProvider as any
+			const dp = dpBridge.rawProvider
 			if (!toValue(options.virtualScroll) && typeof dp?.nextPage === 'function' && dp.hasMore) {
 				dp.nextPage()
 			}
@@ -196,14 +204,14 @@ export function useVirtualDataset<T = any>(
 		totalHeight, scrollTop, viewportHeight, containerRef, onScroll, scrollToIndex, containerCssVars
 	} = virtualScrollReturn
 
-	const deliveredRowVersions = new Map<any, number>()
+	const deliveredRowVersions = new Map<unknown, number>()
 	const loadedPages = new Set<number>()
 	const pendingPages = new Set<number>()
-	const failedPages = shallowRef<Map<number, any>>(new Map())
-	const windowError = ref<any>(null)
-	const error = computed<any>({
+	const failedPages = shallowRef<Map<number, unknown>>(new Map())
+	const windowError = ref<unknown>(null)
+	const error = computed<unknown>({
 		get: () => windowError.value ?? dpBridge.error.value,
-		set: (val: any) => { windowError.value = val }
+		set: (val: unknown) => { windowError.value = val }
 	})
 	let inFlightPage: number | null = null
 	let activeFetchController: AbortController | null = null
@@ -211,7 +219,7 @@ export function useVirtualDataset<T = any>(
 	let cacheGeneration = 0
 	let dataVersion = 0
 
-	const buildSnapshot = (dp: any): IVirtualProviderSnapshot => ({
+	const buildSnapshot = (dp: IDataProviderLike | null | undefined): IVirtualProviderSnapshot => ({
 		provider: dp,
 		stateVersion: dpBridge.stateVersion.value,
 		pageRowsRef: pageRows.value,
@@ -221,7 +229,7 @@ export function useVirtualDataset<T = any>(
 		error: dpBridge.error.value,
 		rowCount: dpBridge.rowCount.value,
 		currentPage: dpBridge.currentPage.value,
-		batchGeneration: dp?._batchGeneration,
+		batchGeneration: (dp as (IDataProviderLike & { _batchGeneration?: unknown }) | null | undefined)?._batchGeneration,
 		loadedBatchesSize: dp?.loadedBatches instanceof Set ? dp.loadedBatches.size : 0,
 		batchProgress: dp?.batchProgress,
 		isBatchLoading: Boolean(dp?.isBatchLoading),
@@ -232,7 +240,7 @@ export function useVirtualDataset<T = any>(
 
 	const writeRowsToCache = (rows: T[], startIdx: number, reset: boolean) => {
 		if (reset) deliveredRowVersions.clear()
-		const nextCache = reset ? new Map<any, T>() : new Map(deliveredRowsCache.value)
+		const nextCache = reset ? new Map<unknown, T>() : new Map(deliveredRowsCache.value)
 		const nextIndexCache = reset ? new Map<number, T>() : new Map(deliveredIndexCache.value)
 		if (Array.isArray(rows) && rows.length > 0) {
 			const idKey = rowIdKey.value
@@ -250,7 +258,7 @@ export function useVirtualDataset<T = any>(
 		deliveredIndexCache.value = nextIndexCache
 	}
 
-	const getStateClassification = (dp: any) => classifyVirtualStateChange({
+	const getStateClassification = (dp: IDataProviderLike | null | undefined) => classifyVirtualStateChange({
 		dp,
 		dpBridgeStateVersion: dpBridge.stateVersion.value,
 		pageRowsRef: pageRows.value,
@@ -264,8 +272,8 @@ export function useVirtualDataset<T = any>(
 	})
 
 	if (Array.isArray(pageRows.value) && pageRows.value.length > 0) {
-		const dp = dpBridge.rawProvider as any
-		const curPage = dpBridge.currentPage.value || dp?.currentPage || 1
+		const dp = dpBridge.rawProvider
+		const curPage = dpBridge.currentPage.value || unwrapRefLike(dp?.currentPage) || 1
 		const ps = effectivePageSize.value
 		writeRowsToCache(pageRows.value, curPage > 1 && ps > 0 ? (curPage - 1) * ps : 0, true)
 		loadedPages.add(curPage)
@@ -310,7 +318,7 @@ export function useVirtualDataset<T = any>(
 			return
 		}
 
-		const dp = dpBridge.rawProvider as any
+		const dp = dpBridge.rawProvider
 		if (!dp) return
 
 		const currentGen = cacheGeneration
@@ -328,12 +336,13 @@ export function useVirtualDataset<T = any>(
 			const pageEnd = pageStart + ps
 			let resolvedRows: T[] | undefined
 			if (typeof dp.resolveRangeRows === 'function') {
-				resolvedRows = await dp.resolveRangeRows(pageStart, pageEnd)
+				resolvedRows = await dp.resolveRangeRows(pageStart, pageEnd) as T[]
 			} else if (typeof dp.getWindowRows === 'function') {
-				resolvedRows = await dp.getWindowRows(pageStart, pageEnd)
+				resolvedRows = await dp.getWindowRows(pageStart, pageEnd) as T[]
 			} else if (typeof dp.loadRange === 'function') {
 				await dp.loadRange(pageStart, pageEnd)
-				if (Array.isArray(dp.rowMap)) resolvedRows = dp.rowMap.slice(pageStart, pageEnd)
+				const rowMap = unwrapRefLike(dp.rowMap)
+				if (Array.isArray(rowMap)) resolvedRows = rowMap.slice(pageStart, pageEnd) as T[]
 			}
 
 			if (currentGen !== cacheGeneration || controller?.signal.aborted) return
@@ -353,8 +362,9 @@ export function useVirtualDataset<T = any>(
 				writeRowsToCache(resolvedRows, pageStart, false)
 				resolved = true
 			}
-		} catch (err: any) {
-			if (!controller?.signal.aborted && err?.name !== 'AbortError' && currentGen === cacheGeneration) {
+		} catch (err: unknown) {
+			const errName = err && typeof err === 'object' && 'name' in err ? (err as { name?: unknown }).name : undefined
+			if (!controller?.signal.aborted && errName !== 'AbortError' && currentGen === cacheGeneration) {
 				console.warn('[useVirtualDataset] processPageQueue error:', err)
 				windowError.value = err
 				const nextFailed = new Map(failedPages.value)
@@ -393,7 +403,7 @@ export function useVirtualDataset<T = any>(
 		if (typeof window === 'undefined' || !toValue(options.virtualScroll)) return
 		const start = startIndex.value
 		const end = endIndex.value
-		const dp = dpBridge.rawProvider as any
+		const dp = dpBridge.rawProvider
 		if (dp && typeof dp.ensureRangeLoaded === 'function') dp.ensureRangeLoaded(start, end)
 
 		const range = getVisiblePageRange()
@@ -439,14 +449,14 @@ export function useVirtualDataset<T = any>(
 		if (typeof window !== 'undefined') ensureVisiblePagesLoaded()
 	}, { immediate: true })
 
-	const knownTreeNodesById = new Map<any, any>()
-	const seenTreeNodeIds = new Set<any>()
-	const pendingSelectedParents = new Set<any>()
-	const pendingUnselectedParents = new Set<any>()
-	const verifiedCompleteParents = new Set<any>()
-	const getExpandedSignature = (dp: any): string => {
+	const knownTreeNodesById = new Map<unknown, T>()
+	const seenTreeNodeIds = new Set<unknown>()
+	const pendingSelectedParents = new Set<unknown>()
+	const pendingUnselectedParents = new Set<unknown>()
+	const verifiedCompleteParents = new Set<unknown>()
+	const getExpandedSignature = (dp: IDataProviderLike | null | undefined): string => {
 		const raw = dp?.expandedNodes
-		const exp = raw ? ('value' in raw ? raw.value : raw) : null
+		const exp = raw && typeof raw === 'object' && 'value' in raw ? raw.value : raw
 		if (!exp) return ''
 		const arr = Array.isArray(exp) ? exp : (exp instanceof Set ? Array.from(exp) : [])
 		return JSON.stringify(arr.slice().sort())
@@ -472,14 +482,14 @@ export function useVirtualDataset<T = any>(
 		if (failedPages.value.size > 0) failedPages.value = new Map()
 		windowError.value = null
 		activeFetchController?.abort()
-		const dp = dpBridge.rawProvider as any
+		const dp = dpBridge.rawProvider
 		const nextExpandedSig = getExpandedSignature(dp)
 		if (nextExpandedSig === lastExpandedSig) {
 			resetTreeNodeCache(false)
 		} else {
 			lastExpandedSig = nextExpandedSig
 		}
-		const curPage = dpBridge.currentPage.value || dp?.currentPage || 1
+		const curPage = dpBridge.currentPage.value || unwrapRefLike(dp?.currentPage) || 1
 		const ps = effectivePageSize.value
 		writeRowsToCache(pageRows.value, curPage > 1 && ps > 0 ? (curPage - 1) * ps : 0, true)
 		if (Array.isArray(pageRows.value) && pageRows.value.length > 0) loadedPages.add(curPage)
@@ -488,7 +498,7 @@ export function useVirtualDataset<T = any>(
 	}
 
 	watch([dpBridge.stateVersion, pageRows], () => {
-		const dp = dpBridge.rawProvider as any
+		const dp = dpBridge.rawProvider
 		const action = getStateClassification(dp)
 		if (action === 'invalidate') {
 			invalidateCache()
@@ -502,7 +512,7 @@ export function useVirtualDataset<T = any>(
 			windowError.value = null
 			activeFetchController?.abort()
 			if (Array.isArray(pageRows.value) && pageRows.value.length > 0) {
-				const curPage = dpBridge.currentPage.value || dp?.currentPage || 1
+				const curPage = dpBridge.currentPage.value || unwrapRefLike(dp?.currentPage) || 1
 				const ps = effectivePageSize.value
 				writeRowsToCache(pageRows.value, curPage > 1 && ps > 0 ? (curPage - 1) * ps : 0, false)
 				loadedPages.add(curPage)
@@ -531,7 +541,7 @@ export function useVirtualDataset<T = any>(
 
 		const rawAll = datasetItems.value
 		const items = visibleItems.value
-		const dp = dpBridge.rawProvider as any
+		const dp = dpBridge.rawProvider
 		const staleState = getStateClassification(dp) === 'invalidate'
 		const cache = staleState ? null : deliveredRowsCache.value
 		const indexCache = staleState ? null : deliveredIndexCache.value
@@ -549,7 +559,7 @@ export function useVirtualDataset<T = any>(
 					continue
 				}
 				if (hasRefDecrypt && typeof item === 'object') {
-					const decrypted = dp.getDecryptedRow(item)
+					const decrypted = dp.getDecryptedRow!(item) as T | undefined
 					if (decrypted) {
 						result[i] = decrypted
 						continue
@@ -573,11 +583,11 @@ export function useVirtualDataset<T = any>(
 		return result
 	})
 
-	const isCellEncrypted = (val: any): boolean => detectEncryptedCellValue(val, dpBridge.rawProvider)
+	const isCellEncrypted = (val: unknown): boolean => detectEncryptedCellValue(val, dpBridge.rawProvider)
 
-	const selectedRows: Ref<any[]> = (options.selectedRows ?? ref<any[]>([])) as Ref<any[]>
-	const selectAll: Ref<boolean> = (options.selectAll ?? ref<boolean>(false)) as Ref<boolean>
-	const unselectedRows: Ref<any[]> = (options.unselectedRows ?? ref<any[]>([])) as Ref<any[]>
+	const selectedRows: Ref<T[]> = options.selectedRows ?? (ref<T[]>([]) as Ref<T[]>)
+	const selectAll: Ref<boolean> = options.selectAll ?? ref<boolean>(false)
+	const unselectedRows: Ref<T[]> = options.unselectedRows ?? (ref<T[]>([]) as Ref<T[]>)
 	const selectAllFilter = ref<string | null>(null)
 
 	const effectiveSelectAllScope = computed<'page' | 'dataset'>(() => {
@@ -590,18 +600,20 @@ export function useVirtualDataset<T = any>(
 		return toValue(options.selectAllScope) || 'page'
 	})
 
-	const getRowKey = (row: any, index: number): string | number => {
+	const getRowKey = (row: T | object | string | number, index: number): string | number => {
 		const idKey = rowIdKey.value
-		if (row && row[idKey] !== undefined && row[idKey] !== null) return row[idKey]
-		if (row && row.id !== undefined && row.id !== null) return row.id
-		if (row && row._id !== undefined && row._id !== null) return row._id
+		const r = row && typeof row === 'object' ? (row as IVirtualTreeRow) : undefined
+		const keyVal = r?.[idKey]
+		if (keyVal !== undefined && keyVal !== null) return keyVal as string | number
+		if (r && r.id !== undefined && r.id !== null) return r.id as string | number
+		if (r && r._id !== undefined && r._id !== null) return r._id as string | number
 		const absIndex = toValue(options.virtualScroll) ? startIndex.value + index : index
-		if (row && (row.__skeleton || row.__error)) return `__placeholder_${absIndex}`
+		if (r && (r.__skeleton || r.__error)) return `__placeholder_${absIndex}`
 		return absIndex
 	}
 
-	const selectedRowIds = computed<Set<any>>(() => buildSelectionIdSet(selectedRows.value, rowIdKey.value))
-	const unselectedRowIds = computed<Set<any>>(() => buildSelectionIdSet(unselectedRows.value, rowIdKey.value))
+	const selectedRowIds = computed<Set<unknown>>(() => buildSelectionIdSet(selectedRows.value, rowIdKey.value))
+	const unselectedRowIds = computed<Set<unknown>>(() => buildSelectionIdSet(unselectedRows.value, rowIdKey.value))
 
 	const isDatasetSelectAllActive = computed<boolean>(() => {
 		if (effectiveSelectAllScope.value !== 'dataset' || !selectAll.value) return false
@@ -610,19 +622,21 @@ export function useVirtualDataset<T = any>(
 
 	const syncTreeNodesAndPendingSelection = () => {
 		if (isPropagatingTreeSelection) return
-		const dp = dpBridge.rawProvider as any
+		const dp = dpBridge.rawProvider
 		if (!isTreeDataProvider(dp)) return
 
 		const idKey = rowIdKey.value
-		const loadedRows: any[] = []
+		const loadedRows: T[] = []
 		for (const r of datasetItems.value || []) {
-			if (r && typeof r === 'object' && !(r as any).__skeleton && !(r as any).__error) loadedRows.push(r)
+			const rec = r && typeof r === 'object' ? (r as IVirtualTreeRow) : undefined
+			if (rec && !rec.__skeleton && !rec.__error) loadedRows.push(r)
 		}
 		for (const r of deliveredRowsCache.value.values()) {
-			if (r && typeof r === 'object' && !(r as any).__skeleton && !(r as any).__error) loadedRows.push(r)
+			const rec = r && typeof r === 'object' ? (r as IVirtualTreeRow) : undefined
+			if (rec && !rec.__skeleton && !rec.__error) loadedRows.push(r)
 		}
 
-		const newlyArrivedRows: any[] = []
+		const newlyArrivedRows: T[] = []
 		for (const r of loadedRows) {
 			const id = extractVirtualRowId(r, idKey)
 			if (id === null || id === undefined) continue
@@ -641,8 +655,9 @@ export function useVirtualDataset<T = any>(
 		for (const r of loadedRows) {
 			const id = extractVirtualRowId(r, idKey)
 			if (id === null || id === undefined) continue
-			const meta = r?.__treeNode
-			const declaresChildren = Boolean(meta?.hasChildren ?? r?.hasChildren)
+			const rec = r && typeof r === 'object' ? (r as IVirtualTreeRow) : undefined
+			const meta = rec?.__treeNode
+			const declaresChildren = Boolean(meta?.hasChildren ?? rec?.hasChildren)
 			if (!declaresChildren) continue
 			if (meta?.isExpanded !== false && !hasDirectUnloadedChildren(r, graph, dp)) {
 				verifiedCompleteParents.add(id)
@@ -655,7 +670,7 @@ export function useVirtualDataset<T = any>(
 
 		if (isDatasetSelectAllActive.value && pendingUnselectedParents.size > 0) {
 			const currentUnselectedIds = buildSelectionIdSet(unselectedRows.value, idKey)
-			const toExclude: any[] = []
+			const toExclude: T[] = []
 			for (const r of newlyArrivedRows) {
 				const rId = resolveSelectionRowId(r, idKey)
 				if (currentUnselectedIds.has(rId) || currentUnselectedIds.has(r)) continue
@@ -679,7 +694,7 @@ export function useVirtualDataset<T = any>(
 			}
 		} else if (!isDatasetSelectAllActive.value && pendingSelectedParents.size > 0) {
 			const currentSelectedIds = buildSelectionIdSet(selectedRows.value, idKey)
-			const toSelect: any[] = []
+			const toSelect: T[] = []
 			for (const r of newlyArrivedRows) {
 				const rId = resolveSelectionRowId(r, idKey)
 				if (currentSelectedIds.has(rId) || currentSelectedIds.has(r)) continue
@@ -712,7 +727,7 @@ export function useVirtualDataset<T = any>(
 
 	const treeSelectionGraph = computed(() => {
 		const _ver = dpBridge.stateVersion.value
-		const dp = dpBridge.rawProvider as any
+		const dp = dpBridge.rawProvider
 		const baseRows = datasetItems.value || []
 		const extra = [
 			...deliveredRowsCache.value.values(),
@@ -734,17 +749,18 @@ export function useVirtualDataset<T = any>(
 		})
 	)
 
-	const isRowSelected = (row: any): boolean => {
+	const isRowSelected = (row: T | object | string | number): boolean => {
 		if (!isDatasetSelectAllActive.value && effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
 			const idKey = rowIdKey.value
-			const rowId = (row as any)?.[idKey] ?? (row as any)?.id ?? (row as any)?._id ?? row
+			const r = row && typeof row === 'object' ? (row as IVirtualTreeRow) : undefined
+			const rowId = r?.[idKey] ?? r?.id ?? r?._id ?? row
 			if (unselectedRowIds.value.has(rowId) || unselectedRowIds.value.has(row)) return false
 		}
-		return treeSelectionEvaluator.value(row).selected
+		return treeSelectionEvaluator.value(row as T).selected
 	}
 
-	const isRowIndeterminate = (row: any): boolean => {
-		return treeSelectionEvaluator.value(row).indeterminate
+	const isRowIndeterminate = (row: T | object | string | number): boolean => {
+		return treeSelectionEvaluator.value(row as T).indeterminate
 	}
 
 	const pageSelectedCount = computed<number>(() => {
@@ -797,7 +813,7 @@ export function useVirtualDataset<T = any>(
 			return
 		}
 		const wasAllSelected = isAllSelected.value
-		const dp = dpBridge.rawProvider as any
+		const dp = dpBridge.rawProvider
 		const graph = treeSelectionGraph.value
 		const idKey = rowIdKey.value
 		selectedRows.value = computePageScopedSelectAllRows(
@@ -827,9 +843,9 @@ export function useVirtualDataset<T = any>(
 		selectAll.value = false
 	}
 
-	const toggleRow = (row: any) => {
+	const toggleRow = (row: T | object | string | number) => {
 		const next = computeNextTreeToggleState({
-			row,
+			row: row as T,
 			graph: treeSelectionGraph.value,
 			dp: dpBridge.rawProvider,
 			idKey: rowIdKey.value,

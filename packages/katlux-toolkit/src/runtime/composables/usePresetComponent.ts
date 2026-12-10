@@ -1,5 +1,9 @@
-import { computed, defineAsyncComponent, shallowReactive, type Component } from 'vue'
-import type { PresetComponentEntry } from '@katlux/toolkit/types'
+import { computed, defineAsyncComponent, shallowReactive, type Component, type Ref } from 'vue'
+import type {
+	IComponentFnMeta,
+	PresetComponentEntry,
+	TAsyncComponentModuleLoader
+} from '@katlux/toolkit/types'
 import { useAppConfig, useState } from '#app'
 
 export type { PresetComponentEntry } from '@katlux/toolkit/types'
@@ -57,13 +61,14 @@ export function clearPresetComponentCache() {
 /**
  * Helper to identify whether an entry is a direct Vue component vs an async loader function.
  */
-function isDirectComponent(entry: any): boolean {
+function isDirectComponent(entry: unknown): boolean {
 	if (!entry) return false
 	// Direct object component: { setup?, render?, template?, ... }
 	if (typeof entry === 'object') return true
 	// Direct functional or class component: has setup, render, __name, or __file
 	if (typeof entry === 'function') {
-		return Boolean(entry.setup || entry.render || (entry as any).__name || (entry as any).__file)
+		const fnMeta = entry as IComponentFnMeta
+		return Boolean(fnMeta.setup || fnMeta.render || fnMeta.__name || fnMeta.__file)
 	}
 	return false
 }
@@ -79,14 +84,14 @@ export function usePresetComponent(
 	componentBaseName: string,
 	defaultComponent: Component
 ) {
-	let activePresetState: any = null
+	let activePresetState: Ref<string | string[]> | null = null
 	try {
 		activePresetState = useState<string | string[]>('katlux-active-preset-state')
 	} catch {
 		// Outside Nuxt or isolated unit test context
 	}
 
-	let appConfig: any = null
+	let appConfig: ReturnType<typeof useAppConfig> | null = null
 	try {
 		appConfig = useAppConfig()
 	} catch {
@@ -94,7 +99,7 @@ export function usePresetComponent(
 	}
 
 	return computed(() => {
-		const raw = activePresetState?.value ?? (appConfig as any)?.katluxToolkit?.activePreset
+		const raw = activePresetState?.value ?? appConfig?.katluxToolkit?.activePreset
 
 		// Fast-path: When activePreset is not set or exclusively 'default',
 		// return defaultComponent synchronously with zero iterations.
@@ -122,8 +127,8 @@ export function usePresetComponent(
 					let cached = _asyncComponentCache.get(cacheKey)
 					if (!cached) {
 						cached = defineAsyncComponent({
-							loader: candidate as () => Promise<any>,
-							errorComponent: defaultComponent as any
+							loader: candidate as TAsyncComponentModuleLoader,
+							errorComponent: defaultComponent
 						})
 						_asyncComponentCache.set(cacheKey, cached!)
 					}
@@ -132,12 +137,12 @@ export function usePresetComponent(
 			}
 
 			// 2. Check internal presets from hoisted import.meta.glob
-			let internalLoader: (() => Promise<any>) | undefined
+			let internalLoader: TAsyncComponentModuleLoader | undefined
 			const targetSuffix = `/presets/${presetName}/components/${componentBaseName}/${componentBaseName}.vue`
 
 			for (const [key, importFn] of Object.entries(_internalPresetLoaders)) {
 				if (key.endsWith(targetSuffix)) {
-					internalLoader = importFn as (() => Promise<any>)
+					internalLoader = importFn as TAsyncComponentModuleLoader
 					break
 				}
 			}
@@ -147,7 +152,7 @@ export function usePresetComponent(
 				if (!cached) {
 					cached = defineAsyncComponent({
 						loader: internalLoader,
-						errorComponent: defaultComponent as any
+						errorComponent: defaultComponent
 					})
 					_asyncComponentCache.set(cacheKey, cached!)
 				}

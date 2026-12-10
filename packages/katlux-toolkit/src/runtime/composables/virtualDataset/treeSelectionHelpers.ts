@@ -1,12 +1,14 @@
-import { unref } from 'vue'
-import { isEncrypted } from '@katlux/providers'
+import { type TDataRow, isEncrypted } from '@katlux/providers'
 import type {
 	IComputeNextTreeToggleParams,
 	IComputeNextTreeToggleResult,
 	ICreateTreeSelectionEvaluatorParams,
+	IDataProviderLike,
 	ITreeRowSelectionState,
-	ITreeSelectionGraph
+	ITreeSelectionGraph,
+	IVirtualTreeRow
 } from '@katlux/toolkit/types'
+import { unwrapRefLike } from './cacheStateHelpers'
 
 export type {
 	IComputeNextTreeToggleParams,
@@ -19,40 +21,47 @@ export type {
 /**
  * Resolves a row's canonical identifier using explicit `idKey` or standard fallbacks (`id`, `_id`, `__treeNode.id`).
  */
-export function extractVirtualRowId(row: any, idKey: string): any {
-	return row?.[idKey] ?? row?.id ?? row?._id ?? row?.__treeNode?.id
+export function extractVirtualRowId(row: unknown, idKey: string): unknown {
+	if (!row || typeof row !== 'object') return undefined
+	const r = row as IVirtualTreeRow
+	return r[idKey] ?? r.id ?? r._id ?? r.__treeNode?.id
 }
 
 /**
  * Resolves a row's selection key, falling back to the raw row reference for primitive/keyless rows.
  */
-export function resolveSelectionRowId(row: any, idKey: string): any {
+export function resolveSelectionRowId(row: unknown, idKey: string): unknown {
 	return extractVirtualRowId(row, idKey) ?? row
 }
 
 /**
  * Returns true when the given provider exposes hierarchical tree capabilities.
  */
-export function isTreeDataProvider(dp: any): boolean {
+export function isTreeDataProvider(dp: IDataProviderLike | null | undefined): boolean {
 	return Boolean(dp && ('parentKey' in dp || typeof dp.toggleNode === 'function'))
 }
 
-function resolveTreeSourceRows(dp: any, fallbackRows: any[]): { rows: any[]; hasAllData: boolean } {
-	const rawAll = dp ? unref(dp.allData) : undefined
+function resolveTreeSourceRows<T = TDataRow>(
+	dp: IDataProviderLike | null | undefined,
+	fallbackRows: readonly T[]
+): { rows: T[]; hasAllData: boolean } {
+	const rawAll = dp ? unwrapRefLike(dp.allData) : undefined
 	if (Array.isArray(rawAll) && rawAll.length > 0) {
-		return { rows: rawAll, hasAllData: true }
+		return { rows: rawAll as T[], hasAllData: true }
 	}
-	return { rows: Array.isArray(fallbackRows) ? fallbackRows : [], hasAllData: false }
+	return { rows: Array.isArray(fallbackRows) ? [...fallbackRows] : [], hasAllData: false }
 }
 
-function mergeNodeMetadata(existing: any, incoming: any): any {
+function mergeNodeMetadata<T = TDataRow>(existing: T, incoming: T): T {
 	if (!existing || typeof existing !== 'object') return incoming
 	if (!incoming || typeof incoming !== 'object') return existing
-	if (!existing.__treeNode && incoming.__treeNode) {
-		return { ...existing, __treeNode: incoming.__treeNode }
+	const ex = existing as IVirtualTreeRow
+	const inc = incoming as IVirtualTreeRow
+	if (!ex.__treeNode && inc.__treeNode) {
+		return { ...ex, __treeNode: inc.__treeNode } as unknown as T
 	}
-	if (incoming.__treeNode && existing.__treeNode) {
-		return { ...existing, ...incoming, __treeNode: { ...existing.__treeNode, ...incoming.__treeNode } }
+	if (inc.__treeNode && ex.__treeNode) {
+		return { ...ex, ...inc, __treeNode: { ...ex.__treeNode, ...inc.__treeNode } } as unknown as T
 	}
 	return existing
 }
@@ -60,22 +69,22 @@ function mergeNodeMetadata(existing: any, incoming: any): any {
 /**
  * Builds an indexed tree graph from provider `allData` (if populated) or loaded `fallbackRows` + `extraRows`.
  */
-export function buildTreeSelectionGraph(
-	dp: any,
-	fallbackRows: any[],
+export function buildTreeSelectionGraph<T = TDataRow>(
+	dp: IDataProviderLike | null | undefined,
+	fallbackRows: readonly T[],
 	idKey: string,
-	extraRows?: Iterable<any>
-): ITreeSelectionGraph {
+	extraRows?: Iterable<T>
+): ITreeSelectionGraph<T> {
 	const isTree = isTreeDataProvider(dp)
 	const parentKey = dp?.parentKey || 'parentId'
 	const { rows: primaryRows, hasAllData } = resolveTreeSourceRows(dp, fallbackRows)
 
-	const orderedRows: any[] = []
-	const rowIndexById = new Map<any, number>()
-	const nodeById = new Map<any, any>()
-	const parentById = new Map<any, any | null>()
-	const childrenByParent = new Map<any, any[]>()
-	const childIdsByParent = new Map<any, Set<any>>()
+	const orderedRows: T[] = []
+	const rowIndexById = new Map<unknown, number>()
+	const nodeById = new Map<unknown, T>()
+	const parentById = new Map<unknown, unknown | null>()
+	const childrenByParent = new Map<unknown, T[]>()
+	const childIdsByParent = new Map<unknown, Set<unknown>>()
 
 	if (!isTree) {
 		return {
@@ -91,13 +100,15 @@ export function buildTreeSelectionGraph(
 		}
 	}
 
-	const registerRow = (row: any, recordInOrdered: boolean) => {
-		if (!row || typeof row !== 'object' || row.__skeleton || row.__error) return
+	const registerRow = (row: T, recordInOrdered: boolean) => {
+		if (!row || typeof row !== 'object') return
+		const r = row as IVirtualTreeRow
+		if (r.__skeleton || r.__error) return
 		const id = extractVirtualRowId(row, idKey)
 		if (id === null || id === undefined) return
-		const pId = row?.__treeNode?.parentId ?? row?.[parentKey] ?? null
+		const pId = r.__treeNode?.parentId ?? r[parentKey] ?? null
 		const alreadyRegistered = nodeById.has(id)
-		const merged = alreadyRegistered ? mergeNodeMetadata(nodeById.get(id), row) : row
+		const merged = alreadyRegistered ? mergeNodeMetadata(nodeById.get(id)!, row) : row
 		nodeById.set(id, merged)
 
 		if (recordInOrdered && !rowIndexById.has(id)) {
@@ -114,7 +125,7 @@ export function buildTreeSelectionGraph(
 		if (pId !== null && pId !== undefined && pId !== id) {
 			let set = childIdsByParent.get(pId)
 			if (!set) {
-				set = new Set<any>()
+				set = new Set<unknown>()
 				childIdsByParent.set(pId, set)
 				childrenByParent.set(pId, [])
 			}
@@ -153,22 +164,23 @@ export function buildTreeSelectionGraph(
 /**
  * Returns true if a tree node declares children that are not yet present in the loaded graph.
  */
-export function hasDirectUnloadedChildren(
-	row: any,
-	graph: ITreeSelectionGraph,
-	dp: any,
-	verifiedCompleteParents?: Set<any>
+export function hasDirectUnloadedChildren<T = TDataRow>(
+	row: T,
+	graph: ITreeSelectionGraph<T>,
+	dp: IDataProviderLike | null | undefined,
+	verifiedCompleteParents?: Set<unknown>
 ): boolean {
 	if (!graph.isTree || !row || typeof row !== 'object') return false
 	const id = extractVirtualRowId(row, graph.idKey)
 	if (id === null || id === undefined) return false
 
-	const resolved = graph.nodeById.get(id) ?? row
+	const resolved = (graph.nodeById.get(id) ?? row) as IVirtualTreeRow
 	const meta = resolved?.__treeNode
 	const loadedChildren = graph.childrenByParent.get(id) || []
+	const provider = dp
 
 	if (Array.isArray(meta?.childIds)) {
-		return meta.childIds.some((cid: any) => !graph.nodeById.has(cid))
+		return meta.childIds.some((cid: unknown) => !graph.nodeById.has(cid))
 	}
 
 	const expectedCount =
@@ -183,10 +195,10 @@ export function hasDirectUnloadedChildren(
 	if (!declaresChildren) return false
 
 	if (graph.hasAllData) {
-		const rawAll = dp ? unref(dp.allData) : undefined
+		const rawAll = provider ? unwrapRefLike(provider.allData) : undefined
 		const rawLen = Array.isArray(rawAll) ? rawAll.length : 0
-		const rc = typeof dp?.rowCount === 'number' ? dp.rowCount : unref(dp?.rowCount)
-		if ((dp?.isBatchLoading || (typeof rc === 'number' && rc > rawLen)) && loadedChildren.length === 0) {
+		const rc = typeof provider?.rowCount === 'number' ? provider.rowCount : unwrapRefLike(provider?.rowCount)
+		if ((provider?.isBatchLoading || (typeof rc === 'number' && rc > rawLen)) && loadedChildren.length === 0) {
 			return true
 		}
 		return false
@@ -196,7 +208,7 @@ export function hasDirectUnloadedChildren(
 	if (verifiedCompleteParents?.has(id)) return false
 	if (meta?.isExpanded === false) return true
 
-	const rc = typeof dp?.rowCount === 'number' ? dp.rowCount : unref(dp?.rowCount)
+	const rc = typeof provider?.rowCount === 'number' ? provider.rowCount : unwrapRefLike(provider?.rowCount)
 	if (typeof rc !== 'number' || graph.orderedRows.length >= rc) return false
 
 	const idx = graph.rowIndexById.get(id)
@@ -206,7 +218,7 @@ export function hasDirectUnloadedChildren(
 			: (typeof resolved?.depth === 'number' ? resolved.depth : undefined)
 	if (idx !== undefined && nodeDepth !== undefined) {
 		for (let k = idx + 1; k < graph.orderedRows.length; k++) {
-			const nextRow = graph.orderedRows[k]
+			const nextRow = graph.orderedRows[k] as IVirtualTreeRow | undefined
 			if (!nextRow || nextRow.__skeleton || nextRow.__error) return true
 			const nextDepth = nextRow.__treeNode?.depth ?? nextRow.depth
 			if (typeof nextDepth === 'number' && nextDepth <= nodeDepth) {
@@ -222,19 +234,20 @@ export function hasDirectUnloadedChildren(
 /**
  * Creates a memoized evaluator returning `{ selected, indeterminate }` for any row in the dataset.
  */
-export function createTreeSelectionEvaluator(
-	params: ICreateTreeSelectionEvaluatorParams
-): (row: any) => ITreeRowSelectionState {
+export function createTreeSelectionEvaluator<T = TDataRow>(
+	params: ICreateTreeSelectionEvaluatorParams<T>
+): (row: T) => ITreeRowSelectionState {
 	const { graph, dp, selectAllActive, selectedRowIds, unselectedRowIds, verifiedCompleteParents } = params
-	const memo = new Map<any, ITreeRowSelectionState>()
-	const visiting = new Set<any>()
+	const memo = new Map<unknown, ITreeRowSelectionState>()
+	const visiting = new Set<unknown>()
 
-	const evaluate = (row: any): ITreeRowSelectionState => {
+	const evaluate = (row: T): ITreeRowSelectionState => {
 		return evaluateInternal(row).state
 	}
 
-	const evaluateInternal = (row: any): { state: ITreeRowSelectionState; cycleTruncated: boolean } => {
-		if (!row || (typeof row === 'object' && (row.__skeleton || row.__error))) {
+	const evaluateInternal = (row: T): { state: ITreeRowSelectionState; cycleTruncated: boolean } => {
+		const r = row && typeof row === 'object' ? (row as IVirtualTreeRow) : undefined
+		if (!row || (r && (r.__skeleton || r.__error))) {
 			return { state: { selected: false, indeterminate: false }, cycleTruncated: false }
 		}
 
@@ -340,13 +353,13 @@ export function createTreeSelectionEvaluator(
 /**
  * Resolves all descendant rows (including the target root row) in a hierarchical dataset for cascade selection.
  */
-export function getTreeBranchRows(
-	row: any,
-	dp: any,
-	fallbackRows: any[],
+export function getTreeBranchRows<T = TDataRow, TRow = T>(
+	row: TRow,
+	dp: IDataProviderLike | null | undefined,
+	fallbackRows: readonly T[],
 	idKey: string,
-	graphOverride?: ITreeSelectionGraph
-): any[] {
+	graphOverride?: ITreeSelectionGraph<T>
+): Array<T | TRow> {
 	if (!isTreeDataProvider(dp)) {
 		return [row]
 	}
@@ -354,10 +367,10 @@ export function getTreeBranchRows(
 	const rootId = extractVirtualRowId(row, idKey)
 	if (rootId === null || rootId === undefined) return [row]
 
-	const rootRow = graph.nodeById.get(rootId) ?? row
-	const result: any[] = [rootRow]
-	const visited = new Set<any>([rootId])
-	const queue: any[] = [rootId]
+	const rootRow: T | TRow = graph.nodeById.get(rootId) ?? row
+	const result: Array<T | TRow> = [rootRow]
+	const visited = new Set<unknown>([rootId])
+	const queue: unknown[] = [rootId]
 	while (queue.length > 0) {
 		const curr = queue.shift()
 		for (const child of graph.childrenByParent.get(curr) || []) {
@@ -375,20 +388,21 @@ export function getTreeBranchRows(
 /**
  * Walks upward along parent references to collect ancestor node IDs for partial unselection cascades.
  */
-export function getTreeAncestorIds(
-	row: any,
-	dp: any,
-	fallbackRows: any[],
+export function getTreeAncestorIds<T = TDataRow, TRow = T>(
+	row: TRow,
+	dp: IDataProviderLike | null | undefined,
+	fallbackRows: readonly T[],
 	idKey: string,
-	graphOverride?: ITreeSelectionGraph
-): any[] {
+	graphOverride?: ITreeSelectionGraph<T>
+): unknown[] {
 	if (!isTreeDataProvider(dp)) return []
 	const graph = graphOverride ?? buildTreeSelectionGraph(dp, fallbackRows, idKey)
 	const parentKey = graph.parentKey
-	const ancestors: any[] = []
+	const ancestors: unknown[] = []
 	const startId = extractVirtualRowId(row, idKey)
-	const visited = new Set<any>([startId])
-	let currParent = row?.__treeNode?.parentId ?? row?.[parentKey] ?? graph.parentById.get(startId) ?? null
+	const visited = new Set<unknown>([startId])
+	const r = row && typeof row === 'object' ? (row as IVirtualTreeRow) : undefined
+	let currParent: unknown = r?.__treeNode?.parentId ?? r?.[parentKey] ?? graph.parentById.get(startId) ?? null
 	while (currParent !== null && currParent !== undefined && !visited.has(currParent)) {
 		visited.add(currParent)
 		ancestors.push(currParent)
@@ -400,9 +414,9 @@ export function getTreeAncestorIds(
 /**
  * Computes updated selection arrays and pending unloaded parent sets when toggling a row in flat or tree mode.
  */
-export function computeNextTreeToggleState(
-	params: IComputeNextTreeToggleParams
-): IComputeNextTreeToggleResult {
+export function computeNextTreeToggleState<T = TDataRow>(
+	params: IComputeNextTreeToggleParams<T>
+): IComputeNextTreeToggleResult<T> {
 	const {
 		row,
 		graph,
@@ -419,19 +433,20 @@ export function computeNextTreeToggleState(
 		verifiedCompleteParents
 	} = params
 
+	const provider = dp
 	const rowId = resolveSelectionRowId(row, idKey)
 	const branchRows = getTreeBranchRows(row, dp, graph.orderedRows, idKey, graph)
-	const branchIdSet = new Set<any>([row, rowId, ...branchRows.map(b => resolveSelectionRowId(b, idKey))])
+	const branchIdSet = new Set<unknown>([row, rowId, ...branchRows.map(b => resolveSelectionRowId(b, idKey))])
 	const ancestorIds = getTreeAncestorIds(row, dp, graph.orderedRows, idKey, graph)
 
 	if (selectAllActive) {
 		if (isCurrentlySelected) {
 			const existing = new Set(unselectedRowIds)
-			const toAdd: any[] = []
+			const toAdd: T[] = []
 			for (const b of branchRows) {
 				const bId = resolveSelectionRowId(b, idKey)
 				pendingSelectedParents.delete(bId)
-				if (hasDirectUnloadedChildren(b, graph, dp, verifiedCompleteParents) || dp?.isBatchLoading) {
+				if (hasDirectUnloadedChildren(b, graph, dp, verifiedCompleteParents) || provider?.isBatchLoading) {
 					pendingUnselectedParents.add(bId)
 				}
 				if (!existing.has(bId) && !existing.has(b)) {
@@ -443,7 +458,7 @@ export function computeNextTreeToggleState(
 				pendingSelectedParents.delete(ancId)
 				if (!existing.has(ancId)) {
 					existing.add(ancId)
-					toAdd.push(graph.nodeById.get(ancId) ?? { [idKey]: ancId })
+					toAdd.push(graph.nodeById.get(ancId) ?? ({ [idKey]: ancId } as unknown as T))
 				}
 			}
 			return { unselectedRows: [...currentUnselectedRows, ...toAdd] }
@@ -460,7 +475,7 @@ export function computeNextTreeToggleState(
 		remainingIds.delete(rowId)
 		remainingIds.delete(row)
 
-		const ancestorsToRestore = new Set<any>()
+		const ancestorsToRestore = new Set<unknown>()
 		for (const ancId of ancestorIds) {
 			const ancNode = graph.nodeById.get(ancId)
 			if (!ancNode) break
@@ -482,7 +497,7 @@ export function computeNextTreeToggleState(
 		}
 
 		return {
-			unselectedRows: currentUnselectedRows.filter((r: any) => {
+			unselectedRows: currentUnselectedRows.filter((r: T) => {
 				const rId = resolveSelectionRowId(r, idKey)
 				return !branchIdSet.has(rId) && !branchIdSet.has(r) && !ancestorsToRestore.has(rId)
 			})
@@ -497,7 +512,7 @@ export function computeNextTreeToggleState(
 			pendingSelectedParents.delete(ancId)
 		}
 		return {
-			selectedRows: currentSelectedRows.filter((r: any) => {
+			selectedRows: currentSelectedRows.filter((r: T) => {
 				const rId = resolveSelectionRowId(r, idKey)
 				return !removeIds.has(rId) && !removeIds.has(r)
 			})
@@ -505,11 +520,11 @@ export function computeNextTreeToggleState(
 	}
 
 	const existing = new Set(selectedRowIds)
-	const toAdd: any[] = []
+	const toAdd: T[] = []
 	for (const b of branchRows) {
 		const bId = resolveSelectionRowId(b, idKey)
 		pendingUnselectedParents.delete(bId)
-		if (hasDirectUnloadedChildren(b, graph, dp, verifiedCompleteParents) || dp?.isBatchLoading) {
+		if (hasDirectUnloadedChildren(b, graph, dp, verifiedCompleteParents) || provider?.isBatchLoading) {
 			pendingSelectedParents.add(bId)
 		}
 		if (!existing.has(bId) && !existing.has(b)) {
@@ -538,10 +553,11 @@ export function computeNextTreeToggleState(
 /**
  * Builds a lookup set containing both extracted IDs and raw object references for selection membership checks.
  */
-export function buildSelectionIdSet(rows: any[] | undefined, idKey: string): Set<any> {
-	const set = new Set<any>()
+export function buildSelectionIdSet<T = unknown>(rows: T[] | undefined, idKey: string): Set<unknown> {
+	const set = new Set<unknown>()
 	for (const r of rows || []) {
-		const id = r?.[idKey] ?? r?.id ?? r?._id ?? r
+		const rowRecord = r && typeof r === 'object' ? (r as Record<string, unknown>) : undefined
+		const id = rowRecord?.[idKey] ?? rowRecord?.id ?? rowRecord?._id ?? r
 		set.add(id)
 		set.add(r)
 	}
@@ -551,9 +567,12 @@ export function buildSelectionIdSet(rows: any[] | undefined, idKey: string): Set
 /**
  * Detects whether a cell value carries an encrypted payload envelope or provider ciphertext format.
  */
-export function detectEncryptedCellValue(val: any, rawProvider: any): boolean {
+export function detectEncryptedCellValue(
+	val: unknown,
+	rawProvider: IDataProviderLike | null | undefined
+): boolean {
 	if (!val || typeof val !== 'object') return false
-	if (val.__encrypted === true) return true
+	if ((val as { __encrypted?: unknown }).__encrypted === true) return true
 	const cipher = rawProvider?.cipherProvider
 	if (cipher && typeof cipher.isEncrypted === 'function') {
 		return cipher.isEncrypted(val)
@@ -564,19 +583,19 @@ export function detectEncryptedCellValue(val: any, rawProvider: any): boolean {
 /**
  * Computes next `selectedRows` array when toggling select-all in page-scoped mode.
  */
-export function computePageScopedSelectAllRows(
-	datasetItems: any[],
-	currentSelected: any[],
-	selectedRowIds: Set<any>,
-	dp: any,
+export function computePageScopedSelectAllRows<T = TDataRow>(
+	datasetItems: T[],
+	currentSelected: T[],
+	selectedRowIds: Set<unknown>,
+	dp: IDataProviderLike | null | undefined,
 	idKey: string,
 	allSelected: boolean,
-	graphOverride?: ITreeSelectionGraph,
-	verifiedCompleteParents?: Set<any>
-): any[] {
+	graphOverride?: ITreeSelectionGraph<T>,
+	verifiedCompleteParents?: Set<unknown>
+): T[] {
 	const graph = graphOverride ?? buildTreeSelectionGraph(dp, datasetItems, idKey)
 	if (allSelected) {
-		const pageIdSet = new Set<any>()
+		const pageIdSet = new Set<unknown>()
 		for (const r of datasetItems) {
 			for (const b of getTreeBranchRows(r, dp, datasetItems, idKey, graph)) {
 				pageIdSet.add(resolveSelectionRowId(b, idKey))
@@ -585,14 +604,14 @@ export function computePageScopedSelectAllRows(
 				pageIdSet.add(ancId)
 			}
 		}
-		return currentSelected.filter((r: any) => {
+		return currentSelected.filter((r: T) => {
 			const id = resolveSelectionRowId(r, idKey)
 			return !pageIdSet.has(id) && !pageIdSet.has(r)
 		})
 	}
 
 	const existingIds = new Set(selectedRowIds)
-	const toAdd: any[] = []
+	const toAdd: T[] = []
 	for (const r of datasetItems) {
 		for (const item of getTreeBranchRows(r, dp, datasetItems, idKey, graph)) {
 			const id = resolveSelectionRowId(item, idKey)

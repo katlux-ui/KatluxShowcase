@@ -1,52 +1,70 @@
-import { isRef, unref } from 'vue'
-import type { IUseDataProviderReturn, IVirtualProviderSnapshot } from '@katlux/toolkit/types'
+import { isRef, type Ref } from 'vue'
+import type {
+	IDataProviderInternalFields,
+	IDataProviderLike,
+	IUseDataProviderReturn,
+	IVirtualProviderSnapshot
+} from '@katlux/toolkit/types'
 
 export type { IVirtualProviderSnapshot } from '@katlux/toolkit/types'
+
+export function unwrapRefLike<V>(val: V | Ref<V> | { value?: V } | undefined): V | undefined {
+	if (val === undefined || val === null) return undefined
+	if (isRef(val)) return val.value
+	if (typeof val === 'object' && 'value' in val) return (val as { value?: V }).value
+	return val as V
+}
 
 /**
  * Type guard identifying an initialized `useDataProvider` composable return object.
  */
-export function isUseDataProviderReturn<T>(val: any): val is IUseDataProviderReturn<T> {
+export function isUseDataProviderReturn<T>(val: unknown): val is IUseDataProviderReturn<T> {
+	if (val === null || typeof val !== 'object') return false
+	const candidate = val as { pageData?: unknown; stateVersion?: unknown }
 	return (
-		val !== null &&
-		typeof val === 'object' &&
-		'pageData' in val &&
-		isRef(val.pageData) &&
-		'stateVersion' in val &&
-		isRef(val.stateVersion)
+		'pageData' in candidate &&
+		isRef(candidate.pageData) &&
+		'stateVersion' in candidate &&
+		isRef(candidate.stateVersion)
 	)
 }
 
 /**
  * Resolves the underlying dataset array reference from a client/server/tree DataProvider.
  */
-export function resolveProviderAllDataRef(dp: any): any {
+export function resolveProviderAllDataRef(
+	dp: IDataProviderLike | null | undefined
+): unknown {
 	if (!dp) return undefined
-	return dp.allData?.value ?? dp.allData ?? dp.rowMap?.value ?? dp.rowMap ?? dp.data
+	return unwrapRefLike(dp.allData) ?? unwrapRefLike(dp.rowMap) ?? dp.data
 }
 
 /**
  * Resolves the ordered item source array exposed to the virtual scroll window.
  */
-export function resolveVirtualItemsArray<T>(dp: any, fallbackPageRows: T[], isVirtual: boolean): T[] {
+export function resolveVirtualItemsArray<T>(
+	dp: IDataProviderLike | null | undefined,
+	fallbackPageRows: T[],
+	isVirtual: boolean
+): T[] {
 	if (isVirtual && dp) {
-		const candidates = [
+		const candidates: unknown[] = [
 			dp.rowMap,
-			dp.rowMap?.value,
+			unwrapRefLike(dp.rowMap),
 			dp.allVisibleRows,
-			dp.allVisibleRows?.value,
+			unwrapRefLike(dp.allVisibleRows),
 			dp.allVisibleNodes,
-			dp.allVisibleNodes?.value,
+			unwrapRefLike(dp.allVisibleNodes),
 			dp.visibleRows,
-			dp.visibleRows?.value,
-			dp.filteredData?.value,
+			unwrapRefLike(dp.visibleRows),
+			unwrapRefLike(dp.filteredData),
 			dp.filteredData,
-			dp.allData?.value,
+			unwrapRefLike(dp.allData),
 			dp.allData,
 			dp.data
 		]
 		for (const candidate of candidates) {
-			if (Array.isArray(candidate)) return candidate
+			if (Array.isArray(candidate)) return candidate as T[]
 		}
 	}
 	return fallbackPageRows
@@ -56,7 +74,7 @@ export function resolveVirtualItemsArray<T>(dp: any, fallbackPageRows: T[], isVi
  * Resolves total scrollable item count for virtual window calculations.
  */
 export function resolveVirtualTotalCount<T>(
-	dp: any,
+	dp: IDataProviderLike | null | undefined,
 	bridgeRowCount: number | undefined,
 	datasetItems: T[],
 	pageRowsLength: number,
@@ -67,7 +85,7 @@ export function resolveVirtualTotalCount<T>(
 		return dp.allVisibleRows.length
 	}
 	const rc = bridgeRowCount ?? dp?.rowCount
-	const count = typeof rc === 'number' ? rc : unref(rc)
+	const count = typeof rc === 'number' ? rc : unwrapRefLike(rc)
 	if (typeof count === 'number' && (count > 0 || datasetItems.length === 0)) return count
 	if (Array.isArray(dp?.rowMap)) {
 		return dp.rowMap.length
@@ -80,37 +98,42 @@ export function resolveVirtualTotalCount<T>(
  * returning `undefined` when a server or partially-loaded batch provider holds only a subset.
  */
 export function resolveInMemoryDatasetRows<T>(
-	dp: any,
+	dp: IDataProviderLike | null | undefined,
 	pageRows: T[],
-	deliveredRowsCache: Map<any, T>,
+	deliveredRowsCache: Map<unknown, T>,
 	rowCount: number | undefined,
 	idKey: string
 ): T[] | undefined {
 	if (!dp) return pageRows
-	if (dp._isSparse || dp.isBatchLoading) return undefined
-	if (typeof dp._expectedRowCount === 'number' && Array.isArray(dp.allData) && dp.allData.length < dp._expectedRowCount) {
+	const internal = dp as IDataProviderLike & IDataProviderInternalFields
+	if (internal._isSparse || dp.isBatchLoading) return undefined
+	if (typeof internal._expectedRowCount === 'number' && Array.isArray(dp.allData) && dp.allData.length < internal._expectedRowCount) {
 		return undefined
 	}
 
 	// Client tree providers expose all matching visible nodes via allVisibleRows
+	const unwrappedAllVisible = unwrapRefLike(dp.allVisibleRows)
 	const treeRows = Array.isArray(dp.allVisibleRows)
 		? dp.allVisibleRows
-		: (Array.isArray(dp.allVisibleRows?.value) ? dp.allVisibleRows.value : null)
+		: (Array.isArray(unwrappedAllVisible) ? unwrappedAllVisible : null)
 	if (treeRows) {
-		return treeRows
+		return treeRows as T[]
 	}
 
 	// Client flat providers keep the full filtered dataset in filteredData (or _rowMap when sorted)
-	const hasFilteredArray = Array.isArray(dp.filteredData) || Array.isArray(dp.filteredData?.value)
+	const unwrappedFiltered = unwrapRefLike(dp.filteredData)
+	const hasFilteredArray = Array.isArray(dp.filteredData) || Array.isArray(unwrappedFiltered)
 	if (hasFilteredArray) {
-		const rawRows: T[] = (Array.isArray(dp.sortList) && dp.sortList.length > 0 && Array.isArray(dp._rowMap))
-			? dp._rowMap
-			: (Array.isArray(dp.filteredData) ? dp.filteredData : dp.filteredData.value)
+		const sortList = unwrapRefLike(dp.sortList)
+		const rawRows: T[] = (Array.isArray(sortList) && sortList.length > 0 && Array.isArray(internal._rowMap))
+			? (internal._rowMap as T[])
+			: (Array.isArray(dp.filteredData) ? (dp.filteredData as T[]) : (unwrappedFiltered as T[]))
 		if (dp.isEncryptionEnabled && typeof dp.getDecryptedRow === 'function') {
-			return rawRows.map((row: any) => {
-				const dec = dp.getDecryptedRow(row)
+			return rawRows.map((row: T) => {
+				const dec = dp.getDecryptedRow!(row) as T | undefined
 				if (dec) return dec
-				const key = row?.[idKey] ?? row?.id ?? row?._id
+				const rowRecord = row && typeof row === 'object' ? (row as Record<string, unknown>) : undefined
+				const key = rowRecord?.[idKey] ?? rowRecord?.id ?? rowRecord?._id
 				if (key !== undefined && key !== null && deliveredRowsCache.has(key)) {
 					return deliveredRowsCache.get(key)!
 				}
@@ -122,7 +145,7 @@ export function resolveInMemoryDatasetRows<T>(
 
 	// Server providers only hold the full dataset if unpaginatedData is cached or all rows were fetched
 	if (Array.isArray(dp.unpaginatedData)) {
-		return dp.unpaginatedData
+		return dp.unpaginatedData as T[]
 	}
 	if (typeof dp.fetchAll === 'function') {
 		if (typeof rowCount === 'number') {
@@ -135,10 +158,10 @@ export function resolveInMemoryDatasetRows<T>(
 
 	// Plain / custom providers
 	if (Array.isArray(dp.allData) && (typeof rowCount !== 'number' || rowCount <= dp.allData.length)) {
-		return dp.allData
+		return dp.allData as T[]
 	}
 	if (Array.isArray(dp.data) && (typeof rowCount !== 'number' || rowCount <= dp.data.length)) {
-		return dp.data
+		return dp.data as T[]
 	}
 	if (typeof rowCount === 'number' && pageRows.length >= rowCount) {
 		return pageRows
@@ -151,12 +174,12 @@ export function resolveInMemoryDatasetRows<T>(
  * page switches from full dataset invalidations.
  */
 export function classifyVirtualStateChange(params: {
-	dp: any
+	dp: IDataProviderLike | null | undefined
 	dpBridgeStateVersion: number
-	pageRowsRef: any[]
+	pageRowsRef: unknown[]
 	loading: boolean
 	initialLoad: boolean
-	error: any
+	error: unknown
 	currentPage: number
 	customChangeCount: number
 	isFetchingPage: boolean
@@ -175,7 +198,8 @@ export function classifyVirtualStateChange(params: {
 		return 'none'
 	}
 
-	const batchGenNow = dp?._batchGeneration
+	const internal = dp as (IDataProviderLike & IDataProviderInternalFields) | null | undefined
+	const batchGenNow = internal?._batchGeneration
 	const loadedBatchesSizeNow = dp?.loadedBatches instanceof Set ? dp.loadedBatches.size : 0
 	const isIncrementalBatchAppend = Boolean(
 		dp &&

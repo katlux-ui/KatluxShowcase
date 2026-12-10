@@ -247,8 +247,8 @@ const onTaskDragStart = (
 
 	const startField = props.resolvedMapping?.startDate ?? 'startDate'
 	const endField = props.resolvedMapping?.endDate ?? 'endDate'
-	const originalStartMs = new Date(task[startField]).getTime()
-	const originalEndMs = new Date(task[endField]).getTime()
+	const originalStartMs = new Date(task[startField] as string | number | Date).getTime()
+	const originalEndMs = new Date(task[endField] as string | number | Date).getTime()
 
 	activeDragState.value = {
 		taskId: task.id,

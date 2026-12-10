@@ -27,8 +27,12 @@ export default defineNuxtModule<ModuleOptions>({
 		nuxt.options.css.push(finalCssPath)
 
 		// Ensure Vite can access assets from the toolkit's runtime directory (important for linked packages)
-		nuxt.hook('vite:extendConfig', (config: any) => {
-			const server = config.server || (config.server = {})
+		nuxt.hook('vite:extendConfig', (config) => {
+			const mutableConfig = config as {
+				server?: { fs?: { allow?: string[] } }
+				ssr?: { noExternal?: string[] | string | RegExp | Array<string | RegExp> | boolean }
+			}
+			const server = mutableConfig.server || (mutableConfig.server = {})
 			const fs = server.fs || (server.fs = {})
 			const allow = fs.allow || (fs.allow = [])
 			if (!allow.includes(runtimePath)) {
@@ -36,7 +40,7 @@ export default defineNuxtModule<ModuleOptions>({
 			}
 
 			// Configure SSR to include this package for asset processing
-			const ssr = config.ssr || (config.ssr = {})
+			const ssr = mutableConfig.ssr || (mutableConfig.ssr = {})
 			const noExternal = ssr.noExternal || (ssr.noExternal = [])
 			if (Array.isArray(noExternal) && !noExternal.includes('@katlux/toolkit')) {
 				noExternal.push('@katlux/toolkit')
@@ -313,10 +317,10 @@ export default defineNuxtPlugin(() => {
 		nuxt.hook('prepare:types', (options) => {
 			options.tsConfig.compilerOptions = options.tsConfig.compilerOptions || {}
 			options.tsConfig.compilerOptions.allowArbitraryExtensions = true
-			if (!options.references.some((ref: any) => ref?.types === '@katlux/providers/global')) {
+			if (!options.references.some((ref) => 'types' in ref && ref.types === '@katlux/providers/global')) {
 				options.references.push({ types: '@katlux/providers/global' })
 			}
-			if (!options.references.some((ref: any) => ref?.path?.includes('katlux-providers-global.d.ts'))) {
+			if (!options.references.some((ref) => 'path' in ref && typeof ref.path === 'string' && ref.path.includes('katlux-providers-global.d.ts'))) {
 				options.references.push({ path: './types/katlux-providers-global.d.ts' })
 			}
 		})

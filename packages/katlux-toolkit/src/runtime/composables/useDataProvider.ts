@@ -1,6 +1,10 @@
-import { ref, shallowRef, triggerRef, onScopeDispose, getCurrentScope, isRef, watch, type Ref } from 'vue'
+import { ref, shallowRef, triggerRef, onScopeDispose, getCurrentScope, isRef, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 import type { IDataFilter, IDataSort, TDataRow, IDataProviderState } from '@katlux/providers'
-import type { IUseDataProviderOptions, IUseDataProviderReturn } from '@katlux/toolkit/types'
+import type {
+	IDataProviderLike,
+	IUseDataProviderOptions,
+	IUseDataProviderReturn
+} from '@katlux/toolkit/types'
 
 export type { IUseDataProviderOptions, IUseDataProviderReturn } from '@katlux/toolkit/types'
 
@@ -18,47 +22,50 @@ export type { IUseDataProviderOptions, IUseDataProviderReturn } from '@katlux/to
  * - Cleans up listeners automatically with onScopeDispose (zero SSR memory leaks).
  */
 export function useDataProvider<T = TDataRow>(
-	provider: any | Ref<any> | (() => any),
+	provider: MaybeRefOrGetter<IDataProviderLike | null | undefined>,
 	options?: IUseDataProviderOptions<T>
 ): IUseDataProviderReturn<T> {
 	// Helper to resolve the active provider instance whether passed as raw, Ref, or getter
-	const resolveProvider = () => {
-		if (typeof provider === 'function') return provider()
-		return isRef(provider) ? provider.value : provider
+	const resolveProvider = (): IDataProviderLike | null | undefined => {
+		const resolved = typeof provider === 'function'
+			? provider()
+			: (isRef(provider) ? provider.value : provider)
+		return resolved as IDataProviderLike | null | undefined
 	}
 
 	let activeProvider = resolveProvider()
-	const activeProviderRef = shallowRef<any>(activeProvider)
+	const activeProviderRef = shallowRef<IDataProviderLike | null | undefined>(activeProvider)
 
 	// Helper to extract initial value whether it's a Ref or raw primitive/array
-	const extractVal = (prop: any, fallback: any) => {
+	const extractVal = <V>(prop: V | Ref<V> | { value?: V } | undefined | null, fallback: V): V => {
 		if (prop === undefined || prop === null) return fallback
-		if (isRef(prop) || (typeof prop === 'object' && 'value' in prop)) {
+		if (isRef(prop)) {
 			return prop.value !== undefined ? prop.value : fallback
 		}
-		return prop
+		if (typeof prop === 'object' && 'value' in prop) {
+			const val = (prop as { value?: V }).value
+			return val !== undefined ? val : fallback
+		}
+		return prop as V
 	}
 
 	// Reactive Vue refs initialized from the active provider or provided external options
-	const pageData = shallowRef<T[]>(
-		activeProvider
-			? (activeProvider.pageData?.value !== undefined
-				? activeProvider.pageData.value
-				: (Array.isArray(activeProvider.pageData) ? activeProvider.pageData : extractVal(activeProvider.pageData, [])))
-			: []
-	)
-	const rowCount = ref<number>(activeProvider ? extractVal(activeProvider.rowCount, 0) : 0)
-	const currentPage = options?.currentPage || ref<number>(activeProvider ? extractVal(activeProvider.currentPage, 1) : 1)
-	const pageSize = options?.pageSize || ref<number>(activeProvider ? extractVal(activeProvider.pageSize, 10) : 10)
-	const loading = ref<boolean>(activeProvider ? extractVal(activeProvider.loading, false) : false)
-	const initialLoad = ref<boolean>(activeProvider ? extractVal(activeProvider.initialLoad, false) : false)
-	const error = ref<any>(activeProvider ? extractVal(activeProvider.error, null) : null)
-	const filter = options?.filter || ref<IDataFilter | null>(activeProvider ? extractVal(activeProvider.filter, null) : null)
-	const sortList = options?.sortList || ref<IDataSort[]>(activeProvider ? extractVal(activeProvider.sortList, []) : [])
+	const initialPageData = activeProvider ? extractVal<readonly unknown[]>(activeProvider.pageData, []) : []
+	const pageData = shallowRef<T[]>(Array.isArray(initialPageData) ? (initialPageData as T[]) : [])
+	const rowCount = ref<number>(activeProvider ? extractVal<number>(activeProvider.rowCount, 0) : 0)
+	const currentPage = options?.currentPage || ref<number>(activeProvider ? extractVal<number>(activeProvider.currentPage, 1) : 1)
+	const pageSize = options?.pageSize || ref<number>(activeProvider ? extractVal<number>(activeProvider.pageSize, 10) : 10)
+	const loading = ref<boolean>(activeProvider ? extractVal<boolean>(activeProvider.loading, false) : false)
+	const initialLoad = ref<boolean>(activeProvider ? extractVal<boolean>(activeProvider.initialLoad, false) : false)
+	const error = ref<unknown>(activeProvider ? extractVal<unknown>(activeProvider.error as unknown, null) : null)
+	const filter = options?.filter || ref<IDataFilter | null>(activeProvider ? extractVal<IDataFilter | null>(activeProvider.filter, null) : null)
+	const sortList = options?.sortList || ref<IDataSort[]>(activeProvider ? [...extractVal<readonly IDataSort[]>(activeProvider.sortList, [])] : [])
 	const fields = ref<string[]>(
 		activeProvider && Array.isArray(activeProvider.fields) && activeProvider.fields.length > 0
 			? [...activeProvider.fields]
-			: (pageData.value.length > 0 && pageData.value[0] ? Object.keys(pageData.value[0]).filter(k => !k.startsWith('__')) : [])
+			: (pageData.value.length > 0 && pageData.value[0] && typeof pageData.value[0] === 'object'
+				? Object.keys(pageData.value[0] as object).filter(k => !k.startsWith('__'))
+				: [])
 	)
 	const stateVersion = ref<number>(activeProvider ? extractVal(activeProvider.stateVersion, 0) : 0)
 	const filterSortVersion = ref<number>(0)
@@ -86,13 +93,12 @@ export function useDataProvider<T = TDataRow>(
 		isSyncingFromProvider = true
 		try {
 			stateVersion.value++
-			pageData.value = activeProvider.pageData?.value !== undefined
-				? activeProvider.pageData.value
-				: (Array.isArray(activeProvider.pageData) ? activeProvider.pageData : extractVal(activeProvider.pageData, []))
+			const resolvedPageData = extractVal<readonly unknown[]>(activeProvider.pageData, [])
+			pageData.value = Array.isArray(resolvedPageData) ? (resolvedPageData as T[]) : []
 			if (Array.isArray(activeProvider.fields) && activeProvider.fields.length > 0) {
 				fields.value = [...activeProvider.fields]
-			} else if (pageData.value.length > 0 && pageData.value[0]) {
-				fields.value = Object.keys(pageData.value[0]).filter(k => !k.startsWith('__'))
+			} else if (pageData.value.length > 0 && pageData.value[0] && typeof pageData.value[0] === 'object') {
+				fields.value = Object.keys(pageData.value[0] as object).filter(k => !k.startsWith('__'))
 			} else {
 				fields.value = []
 			}
@@ -144,9 +150,10 @@ export function useDataProvider<T = TDataRow>(
 			unsubscribe = null
 		}
 		if (activeProvider && typeof activeProvider.subscribe === 'function') {
-			unsubscribe = activeProvider.subscribe(() => {
+			const sub = activeProvider.subscribe(() => {
 				syncFromProvider()
 			})
+			unsubscribe = typeof sub === 'function' ? sub : null
 		}
 	}
 
@@ -183,8 +190,11 @@ export function useDataProvider<T = TDataRow>(
 		if (typeof activeProvider.setCurrentPage === 'function') {
 			activeProvider.setCurrentPage(page)
 		} else if ('currentPage' in activeProvider) {
-			if (isRef(activeProvider.currentPage) || (typeof activeProvider.currentPage === 'object' && activeProvider.currentPage !== null && 'value' in activeProvider.currentPage)) {
-				activeProvider.currentPage.value = page
+			const prop = activeProvider.currentPage
+			if (isRef(prop)) {
+				prop.value = page
+			} else if (prop !== null && typeof prop === 'object' && 'value' in prop) {
+				(prop as { value: number }).value = page
 			} else {
 				activeProvider.currentPage = page
 			}
@@ -197,8 +207,11 @@ export function useDataProvider<T = TDataRow>(
 		if (typeof activeProvider.setPageSize === 'function') {
 			activeProvider.setPageSize(size)
 		} else if ('pageSize' in activeProvider) {
-			if (isRef(activeProvider.pageSize) || (typeof activeProvider.pageSize === 'object' && activeProvider.pageSize !== null && 'value' in activeProvider.pageSize)) {
-				activeProvider.pageSize.value = size
+			const prop = activeProvider.pageSize
+			if (isRef(prop)) {
+				prop.value = size
+			} else if (prop !== null && typeof prop === 'object' && 'value' in prop) {
+				(prop as { value: number }).value = size
 			} else {
 				activeProvider.pageSize = size
 			}
@@ -208,12 +221,15 @@ export function useDataProvider<T = TDataRow>(
 
 	const setFilter = (f: IDataFilter | null, immediate: boolean = false) => {
 		if (!activeProvider) return
-		let res: any
+		let res: void | Promise<void> = undefined
 		if (typeof activeProvider.setFilter === 'function') {
 			res = activeProvider.setFilter(f, immediate)
 		} else if ('filter' in activeProvider) {
-			if (isRef(activeProvider.filter) || (typeof activeProvider.filter === 'object' && activeProvider.filter !== null && 'value' in activeProvider.filter)) {
-				activeProvider.filter.value = f
+			const prop = activeProvider.filter
+			if (isRef(prop)) {
+				prop.value = f
+			} else if (prop !== null && typeof prop === 'object' && 'value' in prop) {
+				(prop as { value: IDataFilter | null }).value = f
 			} else {
 				activeProvider.filter = f
 			}
@@ -224,12 +240,15 @@ export function useDataProvider<T = TDataRow>(
 
 	const setSortList = (s: IDataSort[], immediate: boolean = false) => {
 		if (!activeProvider) return
-		let res: any
+		let res: void | Promise<void> = undefined
 		if (typeof activeProvider.setSortList === 'function') {
 			res = activeProvider.setSortList(s, immediate)
 		} else if ('sortList' in activeProvider) {
-			if (isRef(activeProvider.sortList) || (typeof activeProvider.sortList === 'object' && activeProvider.sortList !== null && 'value' in activeProvider.sortList)) {
-				activeProvider.sortList.value = s
+			const prop = activeProvider.sortList
+			if (isRef(prop)) {
+				prop.value = s
+			} else if (prop !== null && typeof prop === 'object' && 'value' in prop) {
+				(prop as { value: IDataSort[] }).value = s
 			} else {
 				activeProvider.sortList = s
 			}
@@ -327,7 +346,7 @@ export function useDataProvider<T = TDataRow>(
 
 	const getState = (): IDataProviderState<T> => {
 		if (activeProvider && typeof activeProvider.getState === 'function') {
-			return activeProvider.getState()
+			return activeProvider.getState() as IDataProviderState<T>
 		}
 		return {
 			pageData: pageData.value,
@@ -344,7 +363,7 @@ export function useDataProvider<T = TDataRow>(
 
 	const setState = (partial: Partial<IDataProviderState<T>>) => {
 		if (activeProvider && typeof activeProvider.setState === 'function') {
-			activeProvider.setState(partial)
+			activeProvider.setState(partial as Partial<IDataProviderState<unknown>>)
 		} else {
 			if (partial.currentPage !== undefined) setCurrentPage(partial.currentPage)
 			if (partial.pageSize !== undefined) setPageSize(partial.pageSize)
@@ -355,7 +374,7 @@ export function useDataProvider<T = TDataRow>(
 
 	return {
 		get rawProvider() {
-			return activeProviderRef.value
+			return activeProviderRef.value as IDataProviderLike
 		},
 		pageData,
 		rowCount,

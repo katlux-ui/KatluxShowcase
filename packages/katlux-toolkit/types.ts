@@ -16,7 +16,7 @@ import type {
 
 export interface ModuleOptions {
 	autoAiReference?: boolean
-	[key: string]: any
+	[key: string]: unknown
 }
 
 // ============================================================================
@@ -36,7 +36,85 @@ export type DomTargetLike =
 	| null
 	| undefined
 
-export type PresetComponentEntry = Component | (() => Promise<{ default?: Component } | Component | any>)
+export type PresetComponentEntry = Component | (() => Promise<{ default?: Component } | Component | unknown>)
+
+export interface IComponentFnMeta {
+	setup?: unknown
+	render?: unknown
+	__name?: unknown
+	__file?: unknown
+}
+
+export type TAsyncComponentModuleLoader = () => Promise<Component | { default: Component }>
+
+export interface IElementWithVsObserver extends Element {
+	__vsObserver?: ResizeObserver
+}
+
+export interface IKatluxNuxtAppCompat {
+	runWithContext: <T>(fn: () => T) => T
+	provide: (name: string, value: unknown) => void
+	payload: { data: Record<string, unknown> }
+	ssrContext?: { event?: unknown }
+	vueApp: {
+		directive: (name: string, directive: unknown) => unknown
+		_context: import('vue').AppContext
+		[key: string]: unknown
+	}
+	$t?: (key: string, params?: Record<string, unknown>) => string
+	$i18n?: {
+		locale?: string | { value?: string }
+		t?: (key: string, params?: Record<string, unknown>) => string
+	}
+	i18n?: {
+		locale?: { value?: string }
+	}
+	[key: string]: unknown
+}
+
+export interface IKatluxAppConfigCompat {
+	katluxToolkit?: {
+		activePreset?: string | string[]
+		locale?: string
+		translations?: Record<string, unknown>
+		[key: string]: unknown
+	}
+	katluxProviders?: {
+		locale?: string
+		[key: string]: unknown
+	}
+	[key: string]: unknown
+}
+
+export interface IKatluxContextGlobals {
+	useRequestEvent?: () => unknown
+	useNuxtApp?: () => { ssrContext?: { event?: unknown } }
+}
+
+export type TKatluxI18nParams = Record<string, unknown>
+
+export interface IKatluxI18nNuxtAppLike {
+	$t?: (key: string, params?: TKatluxI18nParams) => string
+	$i18n?: {
+		locale?: string | { value?: string }
+		t?: (key: string, params?: TKatluxI18nParams) => string
+	}
+	i18n?: {
+		locale?: { value?: string }
+	}
+}
+
+export interface IKatluxI18nAppConfigLike {
+	katluxToolkit?: {
+		locale?: string
+		translations?: Record<string, string | Record<string, string>>
+	}
+}
+
+export interface IKatluxI18nGlobals {
+	useNuxtApp?: () => IKatluxI18nNuxtAppLike
+	useAppConfig?: () => IKatluxI18nAppConfigLike
+}
 
 export interface PresetMetadata {
 	componentName: string
@@ -78,7 +156,67 @@ export interface UseTemplateReturn {
 // DataProvider, Virtual Scroll & Virtual Dataset Composables
 // ============================================================================
 
-export interface IUseDataProviderOptions<_TRow = any> {
+export type TDataProviderRefLike<T = TDataRow> = ADataProvider<T> | IDataProviderLike
+
+export interface IDataProviderLike {
+	idKey?: string
+	parentKey?: string
+	pageData?: readonly unknown[] | Ref<readonly unknown[]> | { value?: readonly unknown[] }
+	rowCount?: number | Ref<number> | { value?: number }
+	currentPage?: number | Ref<number> | { value?: number }
+	pageSize?: number | Ref<number> | { value?: number }
+	loading?: boolean | Ref<boolean> | { value?: boolean }
+	initialLoad?: boolean | Ref<boolean> | { value?: boolean }
+	error?: unknown
+	filter?: IDataFilter | null | Ref<IDataFilter | null> | { value?: IDataFilter | null }
+	sortList?: readonly IDataSort[] | Ref<readonly IDataSort[]> | { value?: readonly IDataSort[] }
+	fields?: readonly string[]
+	stateVersion?: number | Ref<number> | { value?: number }
+	allData?: readonly unknown[] | Ref<readonly unknown[]> | { value?: readonly unknown[] }
+	rowMap?: readonly unknown[] | Ref<readonly unknown[]> | { value?: readonly unknown[] }
+	allVisibleRows?: readonly unknown[] | Ref<readonly unknown[]> | { value?: readonly unknown[] }
+	allVisibleNodes?: readonly unknown[] | Ref<readonly unknown[]> | { value?: readonly unknown[] }
+	visibleRows?: readonly unknown[] | Ref<readonly unknown[]> | { value?: readonly unknown[] }
+	filteredData?: readonly unknown[] | Ref<readonly unknown[]> | { value?: readonly unknown[] }
+	data?: readonly unknown[]
+	unpaginatedData?: readonly unknown[] | null
+	paginateBy?: string
+	hasMore?: boolean
+	nextPage?(): void
+	selectedRows?: readonly unknown[] | Ref<readonly unknown[]> | { value?: readonly unknown[] }
+	selectAll?: boolean | Ref<boolean> | { value?: boolean }
+	unselectedRows?: readonly unknown[] | Ref<readonly unknown[]> | { value?: readonly unknown[] }
+	expandedNodes?: Set<string | number> | readonly (string | number)[] | Ref<Set<string | number> | readonly (string | number)[]> | { value?: Set<string | number> | readonly (string | number)[] }
+	batchLoad?: string
+	loadedBatches?: Set<number>
+	batchProgress?: unknown
+	isBatchLoading?: boolean
+	isEncryptionEnabled?: boolean
+	cipherProvider?: {
+		isEncrypted?(val: unknown): boolean
+	}
+	getDecryptedRow?(row: unknown): unknown
+	resolveRangeRows?(start: number, end: number): Promise<unknown[]> | unknown[]
+	getWindowRows?(start: number, end: number): Promise<unknown[]> | unknown[]
+	loadRange?(start: number, end: number): Promise<void> | void
+	ensureRangeLoaded?(start: number, end: number): void
+	fetchAll?(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<unknown[]> | unknown[]
+	toggleNode?(nodeId: string | number): void | Promise<void>
+	subscribe?: ((listener: () => void) => () => void) | ((listener: () => void) => void)
+	cancelPending?(): void
+	setCurrentPage?(page: number): void | Promise<void>
+	setPageSize?(size: number, resetPage?: boolean): void | Promise<void>
+	setFilter?(filter: IDataFilter | null, immediate?: boolean): void | Promise<void>
+	setSortList?(sortList: IDataSort[], immediate?: boolean): void | Promise<void>
+	refresh?(hardRefresh?: boolean): Promise<void> | void
+	loadPageData?(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> | void
+	getState?(): IDataProviderState<unknown>
+	setState?(partial: Partial<IDataProviderState<unknown>>): void
+	on?: ((event: string, listener: (...args: unknown[]) => void) => () => void) | ((event: string, listener: (...args: unknown[]) => void) => void)
+	off?(event: string, listener?: (...args: unknown[]) => void): void
+}
+
+export interface IUseDataProviderOptions<_TRow = TDataRow> {
 	currentPage?: Ref<number> | WritableComputedRef<number>
 	pageSize?: Ref<number> | WritableComputedRef<number>
 	filter?: Ref<IDataFilter | null> | WritableComputedRef<IDataFilter | null>
@@ -86,14 +224,14 @@ export interface IUseDataProviderOptions<_TRow = any> {
 }
 
 export interface IUseDataProviderReturn<T = TDataRow> {
-	rawProvider: any
+	rawProvider: IDataProviderLike
 	pageData: Ref<T[]>
 	rowCount: Ref<number>
 	currentPage: Ref<number>
 	pageSize: Ref<number>
 	loading: Ref<boolean>
 	initialLoad: Ref<boolean>
-	error: Ref<any>
+	error: Ref<unknown>
 	filter: Ref<IDataFilter | null>
 	sortList: Ref<IDataSort[]>
 	fields: Ref<string[]>
@@ -148,28 +286,28 @@ export interface IUseVirtualScrollReturn<T> {
 }
 
 export interface IVirtualProviderSnapshot {
-	provider: any
+	provider: unknown
 	stateVersion: number
-	pageRowsRef: any[]
-	allDataRef: any
+	pageRowsRef: unknown[]
+	allDataRef: unknown
 	loading: boolean
 	initialLoad: boolean
-	error: any
+	error: unknown
 	rowCount: number
 	currentPage: number
-	batchGeneration: any
+	batchGeneration: unknown
 	loadedBatchesSize: number
-	batchProgress: any
+	batchProgress: unknown
 	isBatchLoading: boolean
 	customChangeCount: number
 }
 
-export interface IUseVirtualDatasetOptions<T = any> {
+export interface IUseVirtualDatasetOptions<T = TDataRow> {
 	/**
 	 * Data provider instance, reactive ref to data provider, getter function,
 	 * or an already initialized useDataProvider return object.
 	 */
-	dataProvider?: MaybeRefOrGetter<any> | IUseDataProviderReturn<T>
+	dataProvider?: MaybeRefOrGetter<IDataProviderLike | null | undefined> | IUseDataProviderReturn<T>
 
 	/** Enable or disable virtualization. When false, acts as standard paginated dataset. */
 	virtualScroll?: MaybeRefOrGetter<boolean | undefined>
@@ -205,19 +343,19 @@ export interface IUseVirtualDatasetOptions<T = any> {
 	theadStickyOffset?: number
 
 	/** Two-way bound or reactive array of selected rows */
-	selectedRows?: Ref<any[]>
+	selectedRows?: Ref<NoInfer<T>[]>
 
 	/** Two-way bound or reactive flag for select-all state */
 	selectAll?: Ref<boolean>
 
 	/** Two-way bound or reactive array of unselected rows (exclusion list for dataset scope) */
-	unselectedRows?: Ref<any[]>
+	unselectedRows?: Ref<NoInfer<T>[]>
 
 	/** Selection scope ('page' or 'dataset'). Note: virtual mode automatically enforces 'dataset' */
 	selectAllScope?: MaybeRefOrGetter<'page' | 'dataset' | undefined>
 }
 
-export interface IUseVirtualDatasetReturn<T = any> {
+export interface IUseVirtualDatasetReturn<T = TDataRow> {
 	datasetItems: ComputedRef<T[]>
 	inMemoryDatasetRows: ComputedRef<T[] | undefined>
 	datatableItems: ComputedRef<T[]>
@@ -235,32 +373,32 @@ export interface IUseVirtualDatasetReturn<T = any> {
 	scrollToIndex: (index: number, behavior?: ScrollBehavior, offset?: number) => void
 	containerCssVars: ComputedRef<Record<string, string>>
 
-	deliveredRowsCache: ShallowRef<Map<any, T>>
+	deliveredRowsCache: ShallowRef<Map<unknown, T>>
 	invalidateCache: () => void
 	ensureVisiblePagesLoaded: () => void
-	isCellEncrypted: (val: any) => boolean
+	isCellEncrypted: (val: unknown) => boolean
 
 	rowIdKey: ComputedRef<string>
-	getRowKey: (row: any, index: number) => string | number
-	selectedRows: Ref<any[]>
+	getRowKey: (row: T | object | string | number, index: number) => string | number
+	selectedRows: Ref<T[]>
 	selectAll: Ref<boolean>
-	unselectedRows: Ref<any[]>
+	unselectedRows: Ref<T[]>
 	effectiveSelectAllScope: ComputedRef<'page' | 'dataset'>
-	selectedRowIds: ComputedRef<Set<any>>
-	unselectedRowIds: ComputedRef<Set<any>>
-	isRowSelected: (row: any) => boolean
-	isRowIndeterminate: (row: any) => boolean
+	selectedRowIds: ComputedRef<Set<unknown>>
+	unselectedRowIds: ComputedRef<Set<unknown>>
+	isRowSelected: (row: T | object | string | number) => boolean
+	isRowIndeterminate: (row: T | object | string | number) => boolean
 	pageSelectedCount: ComputedRef<number>
 	isAllSelected: ComputedRef<boolean>
 	isIndeterminate: ComputedRef<boolean>
 	handleSelectAll: () => void
-	toggleRow: (row: any) => void
+	toggleRow: (row: T | object | string | number) => void
 
 	focusedIndex: Ref<number>
 	handleKeyDown: (e: KeyboardEvent) => void
 	ensureVisible: (index: number) => void
 
-	rawProvider: any
+	rawProvider: IDataProviderLike
 	pageData: ShallowRef<T[]>
 	pageRows: ComputedRef<T[]>
 	rowCount: Ref<number>
@@ -275,7 +413,7 @@ export interface IUseVirtualDatasetReturn<T = any> {
 	initialLoad: Ref<boolean>
 	dpInitialLoad: Ref<boolean>
 	isLoading: ComputedRef<boolean>
-	error: Ref<any>
+	error: Ref<unknown>
 	stateVersion: Ref<number>
 	dpStateVersion: Ref<number>
 	filterSortVersion: Ref<number>
@@ -296,16 +434,16 @@ export interface IUseVirtualDatasetReturn<T = any> {
 	setState: (partial: Partial<IDataProviderState<T>>) => void
 }
 
-export interface ITreeSelectionGraph {
+export interface ITreeSelectionGraph<T = TDataRow> {
 	isTree: boolean
 	hasAllData: boolean
 	parentKey: string
 	idKey: string
-	orderedRows: any[]
-	rowIndexById: Map<any, number>
-	nodeById: Map<any, any>
-	parentById: Map<any, any | null>
-	childrenByParent: Map<any, any[]>
+	orderedRows: T[]
+	rowIndexById: Map<unknown, number>
+	nodeById: Map<unknown, T>
+	parentById: Map<unknown, unknown | null>
+	childrenByParent: Map<unknown, T[]>
 }
 
 export interface ITreeRowSelectionState {
@@ -313,34 +451,62 @@ export interface ITreeRowSelectionState {
 	indeterminate: boolean
 }
 
-export interface ICreateTreeSelectionEvaluatorParams {
-	graph: ITreeSelectionGraph
-	dp: any
+export interface ICreateTreeSelectionEvaluatorParams<T = TDataRow> {
+	graph: ITreeSelectionGraph<T>
+	dp: IDataProviderLike | null | undefined
 	selectAllActive: boolean
-	selectedRowIds: Set<any>
-	unselectedRowIds: Set<any>
-	verifiedCompleteParents?: Set<any>
+	selectedRowIds: Set<unknown>
+	unselectedRowIds: Set<unknown>
+	verifiedCompleteParents?: Set<unknown>
 }
 
-export interface IComputeNextTreeToggleParams {
-	row: any
-	graph: ITreeSelectionGraph
-	dp: any
+export interface IComputeNextTreeToggleParams<T = TDataRow> {
+	row: T
+	graph: ITreeSelectionGraph<T>
+	dp: IDataProviderLike | null | undefined
 	idKey: string
 	selectAllActive: boolean
-	currentSelectedRows: any[]
-	currentUnselectedRows: any[]
-	selectedRowIds: Set<any>
-	unselectedRowIds: Set<any>
+	currentSelectedRows: T[]
+	currentUnselectedRows: T[]
+	selectedRowIds: Set<unknown>
+	unselectedRowIds: Set<unknown>
 	isCurrentlySelected: boolean
-	pendingSelectedParents: Set<any>
-	pendingUnselectedParents: Set<any>
-	verifiedCompleteParents: Set<any>
+	pendingSelectedParents: Set<unknown>
+	pendingUnselectedParents: Set<unknown>
+	verifiedCompleteParents: Set<unknown>
 }
 
-export interface IComputeNextTreeToggleResult {
-	selectedRows?: any[]
-	unselectedRows?: any[]
+export interface IComputeNextTreeToggleResult<T = TDataRow> {
+	selectedRows?: T[]
+	unselectedRows?: T[]
+}
+
+export interface IDataProviderInternalFields {
+	_rowMap?: readonly unknown[]
+	_batchGeneration?: unknown
+	_isSparse?: boolean
+	_expectedRowCount?: number
+}
+
+export interface IVirtualTreeNodeMeta {
+	id?: unknown
+	parentId?: unknown
+	childIds?: unknown[]
+	childCount?: number
+	hasChildren?: boolean
+	isExpanded?: boolean
+	depth?: number
+}
+
+export interface IVirtualTreeRow extends Record<string, unknown> {
+	id?: unknown
+	_id?: unknown
+	__skeleton?: boolean
+	__error?: boolean
+	__treeNode?: IVirtualTreeNodeMeta
+	childCount?: number
+	hasChildren?: boolean
+	depth?: number
 }
 
 // ============================================================================
@@ -386,13 +552,13 @@ export interface ZodLikeSchema<TOutput = unknown> {
 
 export type CustomValidator<T = unknown> = (values: T) => Record<string, string> | Promise<Record<string, string>>
 
-export type KatluxFormSchema<T = any> = StandardSchemaV1<unknown, T> | ZodLikeSchema<T> | CustomValidator<T>
+export type KatluxFormSchema<T = unknown> = StandardSchemaV1<unknown, T> | ZodLikeSchema<T> | CustomValidator<T>
 
 export type ValidationMode = 'onBlur' | 'onChange' | 'onSubmit'
 
 export interface UseKatluxFormOptions<TValues extends Record<string, unknown> = Record<string, unknown>, TOutput = TValues> {
 	initialValues?: TValues
-	schema?: KatluxFormSchema<TOutput> | KatluxFormSchema<TValues> | KatluxFormSchema<any>
+	schema?: KatluxFormSchema<TOutput> | KatluxFormSchema<TValues> | KatluxFormSchema<Record<string, unknown>> | KatluxFormSchema<unknown>
 	mode?: ValidationMode
 	reValidateMode?: ValidationMode
 	focusOnError?: boolean
@@ -460,7 +626,7 @@ export interface KToastItem {
 	createdAt: number
 	remaining: number
 	startedAt: number
-	timerId: any
+	timerId: ReturnType<typeof setTimeout> | null
 	paused: boolean
 	onClose?: () => void
 }
@@ -475,7 +641,7 @@ export interface KAccordionProps {
 }
 
 export interface KAccordionEmits {
-	(e: 'update:modelValue' | 'change', value: any): void
+	(e: 'update:modelValue' | 'change', value: string | string[] | number | number[]): void
 }
 
 export interface KAccordionItemProps {
@@ -514,9 +680,9 @@ export interface KBulkActionsProps {
 export type TBulkActionsPayload<TRow = TDataRow> = TRow[] & {
 	isAllSelected: boolean
 	selectedRows: TRow[]
-	selectedRowKeys: any[]
+	selectedRowKeys: Array<string | number>
 	unselectedRows: TRow[]
-	unselectedRowKeys: any[]
+	unselectedRowKeys: Array<string | number>
 	filter?: IDataFilter | null
 }
 
@@ -627,7 +793,7 @@ export interface KCalendarWeekProps {
 
 export interface KCheckboxProps {
 	disabled?: boolean
-	value?: any
+	value?: unknown
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
 	label?: string
@@ -651,7 +817,7 @@ export interface KComboboxProps {
 	visibleFields?: Array<string> | null
 	labelField: string
 	valueField?: string
-	modelValue?: any
+	modelValue?: unknown
 	teleportTo?: string
 	isOptionsOpen?: boolean
 	fullWidth?: boolean
@@ -665,7 +831,7 @@ export interface KComboboxProps {
 }
 
 export interface KComboboxEmits {
-	(e: 'update:modelValue', value: any): void
+	(e: 'update:modelValue', value: unknown): void
 	(e: 'update:isOptionsOpen', value: boolean): void
 	(e: 'update:searchtext', value: string): void
 	(e: 'update:scrollState', state: { loadedCount: number; hasMore: boolean; lastAppendedPage: number; totalCount: number }): void
@@ -676,8 +842,8 @@ export type CompositeInputType = 'textbox' | 'textarea' | 'maskedtextbox' | 'com
 export type SelectionSide = 'left' | 'right'
 
 export interface ICompositeItem {
-	selection: any
-	value: any
+	selection: unknown
+	value: unknown
 }
 
 export interface ICompositeInputConfig {
@@ -697,8 +863,8 @@ export interface ICompositeInputConfig {
 
 export interface KCompositeInputProps {
 	label?: string
-	selectionValue: any
-	inputValue: any
+	selectionValue: unknown
+	inputValue: unknown
 	modelValue?: ICompositeItem[]
 	dataProvider: ADataProvider
 	type?: CompositeInputType
@@ -721,7 +887,7 @@ export interface KCompositeInputProps {
 }
 
 export interface KCompositeInputEmits {
-	(e: 'update:selectionValue' | 'update:inputValue', value: any): void
+	(e: 'update:selectionValue' | 'update:inputValue', value: unknown): void
 	(e: 'update:modelValue', value: ICompositeItem[]): void
 }
 
@@ -749,12 +915,12 @@ export interface KDataIteratorProps {
 	currentPage?: number
 	page?: number
 	filter?: IDataFilter | null
-	selectedRows?: any[]
+	selectedRows?: TDataRow[]
 	selectAll?: boolean
 	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
+	unselectedRows?: TDataRow[]
 	virtualScroll?: boolean
-	itemHeight?: number | ((row: any, index: number) => number)
+	itemHeight?: number | ((row: TDataRow, index: number) => number)
 	gap?: number
 	viewportHeight?: number
 	buffer?: number
@@ -767,7 +933,7 @@ export interface KDataIteratorProps {
 export type KDataIteratorEmits = {
 	(e: 'update:currentPage' | 'update:pageSize' | 'update:columns', value: number): void
 	(e: 'update:search', query: string): void
-	(e: 'update:selectedRows' | 'update:unselectedRows', rows: any[]): void
+	(e: 'update:selectedRows' | 'update:unselectedRows', rows: TDataRow[]): void
 	(e: 'update:selectAll', selectAll: boolean): void
 	(e: 'update:selectAllScope', scope: 'page' | 'dataset'): void
 	(e: 'update:filter', value: IDataFilter | null): void
@@ -783,10 +949,10 @@ export interface KDatatableProps {
 	pageSize?: number
 	sortList?: IDataSort[]
 	filter?: IDataFilter | null
-	selectedRows?: any[]
+	selectedRows?: TDataRow[]
 	selectAll?: boolean
 	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
+	unselectedRows?: TDataRow[]
 	virtualScroll?: boolean
 	itemHeight?: number
 	viewportHeight?: number
@@ -798,7 +964,7 @@ export type KDatatableEmits = {
 	(e: 'update:currentPage' | 'update:pageSize', value: number): void
 	(e: 'update:sortList', sortList: IDataSort[]): void
 	(e: 'update:filter', filter: IDataFilter | null): void
-	(e: 'update:selectedRows' | 'update:unselectedRows', rows: any[]): void
+	(e: 'update:selectedRows' | 'update:unselectedRows', rows: TDataRow[]): void
 	(e: 'update:selectAll', selectAll: boolean): void
 	(e: 'update:selectAllScope', scope: 'page' | 'dataset'): void
 }
@@ -876,11 +1042,11 @@ export interface IGanttTask {
 	endDate: Date | string | number
 	color?: string
 	appearance?: 'filled' | 'bordered' | 'dashed' | 'shaded'
-	[key: string]: any
+	[key: string]: unknown
 }
 
 export interface IGanttResource {
-	[key: string]: any
+	[key: string]: unknown
 }
 
 export interface IGanttTaskMapping {
@@ -894,7 +1060,7 @@ export interface IGanttTaskMapping {
 }
 
 export interface KGanttProps {
-	dataProvider: any
+	dataProvider: IDataProviderLike
 	columns: ITreeViewColumn[]
 	treeColumnIndex?: number
 	bulkActions?: IKDatatableAction[]
@@ -911,13 +1077,13 @@ export interface KGanttProps {
 	mode?: 'date' | 'numeric'
 	inclusiveEndDate?: boolean
 	virtualScroll?: boolean
-	itemHeight?: number | ((row: any, index: number) => number)
+	itemHeight?: number | ((row: TDataRow, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
-	selectedRows?: any[]
+	selectedRows?: TDataRow[]
 	selectAll?: boolean
 	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
+	unselectedRows?: TDataRow[]
 	filter?: IDataFilter | null
 }
 
@@ -994,8 +1160,8 @@ export interface KMultiTabsTab {
 	id: string
 	title: string
 	slotName?: string
-	component?: any
-	props?: Record<string, any>
+	component?: Component | string
+	props?: Record<string, unknown>
 	content?: string
 	isOpen?: boolean
 }
@@ -1118,14 +1284,14 @@ export interface KTreeProps {
 	idKey?: string
 	disabled?: boolean
 	multiSelect?: boolean
-	isNodeSelected?: (node: any) => boolean
+	isNodeSelected?: (node: TDataRow) => boolean
 	selectable?: boolean
 	searchtext?: string
-	modelValue?: any
-	selectedNode?: any
+	modelValue?: unknown
+	selectedNode?: unknown
 	expandedNodes?: Set<string | number> | (string | number)[]
 	virtualScroll?: boolean
-	itemHeight?: number | ((node: any, index: number) => number)
+	itemHeight?: number | ((node: TDataRow, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
 	loading?: boolean
@@ -1133,14 +1299,14 @@ export interface KTreeProps {
 
 export type KTreeEmits = {
 	(e: 'update:searchtext', val: string): void
-	(e: 'update:modelValue' | 'update:selectedNode' | 'select' | 'node-click', val: any): void
+	(e: 'update:modelValue' | 'update:selectedNode' | 'select' | 'node-click', val: unknown): void
 	(e: 'update:expandedNodes', val: Set<string | number> | (string | number)[]): void
 	(e: 'node-toggle', nodeId: string | number): void
 }
 
 export interface KTreePickerProps {
 	label?: string
-	modelValue?: any
+	modelValue?: unknown
 	dataProvider: ADataProvider
 	labelField: string
 	valueField?: string
@@ -1170,7 +1336,7 @@ export interface ITreeViewColumn {
 	field: string
 	header: string
 	component?: string
-	componentProps?: any
+	componentProps?: Record<string, unknown>
 	width?: string
 }
 
@@ -1183,26 +1349,26 @@ export interface KTreeViewProps {
 	bulkActions?: IKDatatableAction[]
 	rowActions?: IKDatatableAction[]
 	expandedByDefault?: boolean
-	headerSlots?: Record<string, any>
-	cellSlots?: Record<string, any>
-	selectedRows?: any[]
+	headerSlots?: Record<string, unknown>
+	cellSlots?: Record<string, unknown>
+	selectedRows?: TDataRow[]
 	selectAll?: boolean
 	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
+	unselectedRows?: TDataRow[]
 	filter?: IDataFilter | null
 	expandedNodes?: Set<string | number> | (string | number)[]
 	virtualScroll?: boolean
-	itemHeight?: number | ((row: any, index: number) => number)
+	itemHeight?: number | ((row: TDataRow, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
 }
 
 export type KTreeViewEmits = {
-	(e: 'update:selectedRows' | 'update:unselectedRows', value: any[]): void
+	(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void
 	(e: 'update:selectAll', value: boolean): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
 	(e: 'update:filter', value: IDataFilter | null): void
-	(e: 'update:expandedNodes', value: any): void
+	(e: 'update:expandedNodes', value: Set<string | number> | (string | number)[]): void
 	(e: 'node-toggle', nodeId: string | number): void
 }
 
