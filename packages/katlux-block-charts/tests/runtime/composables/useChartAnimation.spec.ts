@@ -1,5 +1,5 @@
 import { effectScope } from 'vue'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { useChartAnimation, easeOut } from '#block-charts/composables/useChartAnimation'
 
 describe('easeOut', () => {
@@ -89,7 +89,7 @@ describe('useChartAnimation', () => {
 		const rafIds: number[] = []
 		const cancelSpy = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => { })
 		vi.spyOn(globalThis, 'requestAnimationFrame')
-			.mockImplementation((cb) => {
+			.mockImplementation((_cb) => {
 				const id = rafIds.length + 1
 				rafIds.push(id)
 				return id

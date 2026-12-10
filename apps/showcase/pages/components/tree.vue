@@ -306,7 +306,7 @@ KTabs
 </template>
 
 <script lang="ts" setup>
-import { CTreeClientDataProvider, CAPITreeServerDataProvider, ECacheStrategy } from '@katlux/providers'
+import { CTreeClientDataProvider, CAPITreeServerDataProvider } from '@katlux/providers'
 import { ref, onMounted } from 'vue'
 import { useDemoCrypto } from '~/composables/useDemoCrypto'
 

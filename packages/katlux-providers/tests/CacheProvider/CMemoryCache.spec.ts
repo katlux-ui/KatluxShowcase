@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { CMemoryCache } from '#providers/CacheProvider/CMemoryCache'
 
 describe('CMemoryCache Client-Side Only & SSR Isolation Tests', () => {

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useKBulkActionsLogic, KBulkActionsDefaultProps } from './KBulkActions.logic'
+import { useKBulkActionsLogic } from './KBulkActions.logic'
 import type { KBulkActionsProps } from '@katlux/toolkit/types'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'

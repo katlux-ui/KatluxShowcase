@@ -1,4 +1,4 @@
-import { ECacheStrategy, type IDataResult, type TDataRow, CServerSessionCache, useFilterLogic, type IDataFilter } from '@katlux/providers'
+import { type IDataResult, type TDataRow, CServerSessionCache, useFilterLogic, type IDataFilter } from '@katlux/providers'
 import { globalStorage } from '../utils/memoryStorage';
 import { generateETag } from '../utils/hash'
 
@@ -260,7 +260,7 @@ export default defineEventHandler(async (event) => {
 			filter = { active: false, field: {}, operator: 'and' } as IDataFilter
 		}
 
-		const { evaluateFilter, filterData } = useFilterLogic()
+		const { filterData } = useFilterLogic()
 
 		if (expandedNodes !== undefined) {
 			// Server-side tree pagination mode

@@ -1,4 +1,4 @@
-import { ref, shallowRef, triggerRef, onScopeDispose, getCurrentScope, isRef, watch, type Ref, type WritableComputedRef } from 'vue'
+import { ref, shallowRef, triggerRef, onScopeDispose, getCurrentScope, isRef, watch, type Ref } from 'vue'
 import type { IDataFilter, IDataSort, TDataRow, IDataProviderState } from '@katlux/providers'
 import type { IUseDataProviderOptions, IUseDataProviderReturn } from '@katlux/toolkit/types'
 

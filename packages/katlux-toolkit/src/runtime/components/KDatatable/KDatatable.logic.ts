@@ -1,5 +1,4 @@
 import { ref, computed, watch, unref, isRef, type Ref } from 'vue'
-import { ADataProvider, type IDataSort, type IDataFilter } from '@katlux/providers'
 import type { KDatatableProps, KDatatableEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 

@@ -7,12 +7,10 @@ import {
 	computeDateBucket,
 	computeSteppedBucket,
 	computeTierBucket,
-	computeRangeBucket,
 	resolveBucketsForRange,
 	resolveBucketsForRangeUnchecked
 } from '#providers/EncryptionProvider/rangeBucketing'
 import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
-import { CSearchIndex } from '#providers/EncryptionProvider/CSearchIndex'
 import { rewriteEncryptedFilters } from '#providers/EncryptionProvider/rewriteEncryptedFilters'
 import { evaluateFilter } from '#providers/utils/filterLogic'
 import { EDataFilterOperator, type IBlindIndexKeyring, type IDataFilter } from '#providers/types'

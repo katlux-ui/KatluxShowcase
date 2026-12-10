@@ -1,10 +1,8 @@
-import { ref, reactive, computed, nextTick, type Ref, type ComputedRef } from 'vue'
+import { ref, reactive, computed, nextTick } from 'vue'
 import type {
 	StandardSchemaV1,
 	ZodLikeSchema,
 	CustomValidator,
-	KatluxFormSchema,
-	ValidationMode,
 	UseKatluxFormOptions,
 	RegisterOptions,
 	FieldBinding

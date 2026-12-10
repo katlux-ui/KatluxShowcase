@@ -1,5 +1,5 @@
 import { ref, computed, type PropType } from 'vue'
-import type { KMultiTabsTab, KMultiTabsGroup, MultiTabsTab, MultiTabsGroup } from '@katlux/toolkit/types'
+import type { KMultiTabsTab, KMultiTabsGroup } from '@katlux/toolkit/types'
 
 export type { KMultiTabsTab, KMultiTabsGroup, MultiTabsTab, MultiTabsGroup } from '@katlux/toolkit/types'
 

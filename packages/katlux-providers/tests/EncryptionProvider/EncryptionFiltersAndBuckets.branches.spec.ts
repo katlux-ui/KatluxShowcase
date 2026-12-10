@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { EDataFilterOperator } from '../../services/types'
-import { CKeyManager } from '../../services/EncryptionProvider/CKeyManager'
 import type { IBlindIndexKeyring } from '../../services/EncryptionProvider/types'
 import {
 	DEFAULT_MIN_BUCKET_STEP,

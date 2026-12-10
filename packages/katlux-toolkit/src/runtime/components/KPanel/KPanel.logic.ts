@@ -25,6 +25,6 @@ export const KPanelDefaultProps = {
 	},
 }
 
-export function useKPanelLogic(props: KPanelProps) {
+export function useKPanelLogic(_props: KPanelProps) {
 	return {}
 }

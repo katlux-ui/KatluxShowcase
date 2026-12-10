@@ -92,7 +92,7 @@ describe('useKGanttLogic', () => {
 
   	it('moveTime and zoom do not fall back to 1970 epoch when startingPoint is omitted (Finding 6)', () => {
   		const mockProvider = { selectedRows: ref([]), selectAll: ref(false) }
-  		const { moveTime, zoom, globalDateRange } = useKGanttLogic({
+  		const { moveTime, zoom } = useKGanttLogic({
   			dataProvider: mockProvider,
   			columns: [],
   			mode: 'date'

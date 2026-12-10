@@ -1,7 +1,5 @@
 import { ADataProvider } from './ADataProvider'
 import type {
-	IDataResult,
-	IDataFilter,
 	IDataSort,
 	ITreeDataProviderOptions,
 	TreePaginationMode,

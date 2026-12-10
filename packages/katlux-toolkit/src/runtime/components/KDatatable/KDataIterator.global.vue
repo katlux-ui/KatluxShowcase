@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useKDataIteratorLogic, KDataIteratorDefaultProps, type KDataIteratorProps, type KDataIteratorEmits, type KDataIteratorLayout } from './KDataIterator.logic'
+import { useKDataIteratorLogic, type KDataIteratorProps, type KDataIteratorLayout } from './KDataIterator.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, useSlots } from 'vue'
 import KDataIteratorDefault from '../../presets/default/components/KDataIterator/KDataIterator.vue'

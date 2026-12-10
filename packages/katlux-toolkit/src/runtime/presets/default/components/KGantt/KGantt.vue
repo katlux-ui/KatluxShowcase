@@ -237,7 +237,7 @@ function formatTaskDate(originalValue: any, ms: number, mode?: 'date' | 'numeric
 }
 
 const onTaskDragStart = (
-	{ event, task, rowId, mode, wrapperWidth }: { event: MouseEvent; task: IGanttTask; rowId: any; mode: string; wrapperWidth: number },
+	{ event, task, rowId: _rowId, mode, wrapperWidth }: { event: MouseEvent; task: IGanttTask; rowId: any; mode: string; wrapperWidth: number },
 	row: any
 ) => {
 	wasDragging = false

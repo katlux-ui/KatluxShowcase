@@ -1,5 +1,4 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ref } from 'vue'
 import { useKComboboxLogic } from '#toolkit/components/KCombobox/KCombobox.logic'
 import { CFlatClientDataProvider } from '@katlux/providers'
 

@@ -77,7 +77,7 @@ export class KatluxIndexedDB {
 						const upgraded = await KatluxIndexedDB.upgradeToVersion((db.version || 1) + 1)
 						resolve(upgraded)
 						return
-					} catch (e) {
+					} catch {
 						// fallback to current db
 					}
 				}

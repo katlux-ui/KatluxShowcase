@@ -1,4 +1,4 @@
-import { computed, ref, watch, shallowRef } from 'vue'
+import { computed, watch, shallowRef } from 'vue'
 import type { KIconProps } from '@katlux/toolkit/types'
 
 export type { KIconProps } from '@katlux/toolkit/types'

@@ -1,4 +1,4 @@
-import type { IDataFilter, ISearchIndexEvalContext } from '../../types'
+import type { ISearchIndexEvalContext } from '../../types'
 import { EDataFilterOperator } from '../../types'
 import { isEncryptedPayload, applyOperator, normalizeFilter, compareValues } from '../../utils/filterLogic'
 import {

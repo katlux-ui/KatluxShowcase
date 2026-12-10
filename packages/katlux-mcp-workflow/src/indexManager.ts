@@ -1,4 +1,4 @@
-import { join, posix, relative, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { createWorkspaceFS, isDescendantOf, type WorkspaceFS } from '@katlux/mcp-core'
 import { extractIdParts, normalizeTaskStatus, parseTaskMarkdown } from './parser.js'
 import type { IArchiveEntry, IIndexRow, IParsedTask, TTaskPrefix } from './types.js'

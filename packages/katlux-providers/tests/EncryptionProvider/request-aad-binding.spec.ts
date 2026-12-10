@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { AEncryptionProvider, normalizeUrl } from '#providers/EncryptionProvider/AEncryptionProvider'
+import { normalizeUrl } from '#providers/EncryptionProvider/AEncryptionProvider'
 import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
 import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
 import { RequestProvider } from '#providers/RequestProvider/RequestProvider'

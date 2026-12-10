@@ -1,4 +1,4 @@
-import type { PresetMetadata, TemplateMetadata } from '@katlux/toolkit/types'
+import type { TemplateMetadata } from '@katlux/toolkit/types'
 import { PresetResolver, usePresetResolver } from './PresetResolver'
 import { useNuxtApp } from '#app'
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, ref, nextTick } from 'vue'
 import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
@@ -33,14 +33,12 @@ describe('BUG-060: Toolkit Selection Scope, Reactive Fields & KTree Virtual Decr
 
 			let receivedRows: any = null
 			let receivedSelectAll: boolean | null = null
-			let receivedFilter: any = null
 
 			const bulkAction: IKDatatableAction = {
 				label: 'Export Selected',
-				action: (rows: any, selectAll: boolean, filter: any) => {
+				action: (rows: any, selectAll: boolean, _filter: any) => {
 					receivedRows = rows
 					receivedSelectAll = selectAll
-					receivedFilter = filter
 				}
 			}
 

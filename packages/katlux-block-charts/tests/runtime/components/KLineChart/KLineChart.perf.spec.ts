@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest'
-import { ref } from 'vue'
 
 describe('KLineChart performance & complexity guards', () => {
 	it('point hover check should be O(1) by identity or pre-indexed pointer rather than items.indexOf(item)', () => {

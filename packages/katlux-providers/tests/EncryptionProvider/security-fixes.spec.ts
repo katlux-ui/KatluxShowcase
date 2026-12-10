@@ -78,10 +78,8 @@ describe('Security Fixes: BUG-001 & BUG-003', () => {
 			const provider = new CWebCryptoEncryptionProvider('tenant-encryption-key-xyz')
 
 			const record1 = { id: 'user-001', secretScore: 999 }
-			const record2 = { id: 'user-002', secretScore: 100 }
 
 			const enc1 = await provider.encrypt(record1, { fields: ['secretScore'] })
-			const enc2 = await provider.encrypt(record2, { fields: ['secretScore'] })
 
 			// Malicious actor swaps user-001's secretScore into user-002
 			const tamperedUser2 = {

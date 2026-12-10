@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { CAPITreeClientDataProvider } from '#providers/DataProvider/CAPITreeClientDataProvider'
 import { EDataFilterOperator } from '#providers/types'
-import type { IDataResult, ITreeNode, IBatchLoadedEvent } from '#providers/types'
+import type { IDataResult, IBatchLoadedEvent } from '#providers/types'
 
 interface ICategoryNode {
 	id: number

@@ -303,7 +303,7 @@ describe('Strict Decryption Mode, Algorithm Whitelisting & Per-Field Error Repor
 			).rejects.toThrow(/ERR_STRICT_AAD_VIOLATION/)
 
 			// With errorHandler: captures ERR_STRICT_AAD_VIOLATION
-			const errorHandler = vi.fn((info) => DECRYPT_ERROR_SENTINEL)
+			const errorHandler = vi.fn((_info) => DECRYPT_ERROR_SENTINEL)
 			const decryptedRecord = await provider.decrypt(record, {
 				fields: ['salary'],
 				strict: true,

@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
 					} else {
 						sessionId = JSON.parse(decoded).data
 					}
-				} catch (e) {
+				} catch {
 					sessionId = cookieVal
 				}
 			}

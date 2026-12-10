@@ -1,5 +1,5 @@
 import { ref, computed, watch } from 'vue'
-import type { KAlertType, KAlertProps, KAlertEmits } from '@katlux/toolkit/types'
+import type { KAlertType, KAlertProps } from '@katlux/toolkit/types'
 
 export type { KAlertType, KAlertProps, KAlertEmits } from '@katlux/toolkit/types'
 

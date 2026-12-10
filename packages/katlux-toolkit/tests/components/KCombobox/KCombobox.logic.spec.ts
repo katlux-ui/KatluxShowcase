@@ -406,7 +406,7 @@ describe('useKComboboxLogic', () => {
   				{ id: 2, name: 'Beta' },
   				{ id: 3, name: 'Gamma' },
   			])
-  			const { isOptionsOpen, highlightedIndex, onKeyDown } = useKComboboxLogic(
+  			const { highlightedIndex, onKeyDown } = useKComboboxLogic(
   				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id' },
   				emit
   			)
@@ -465,7 +465,7 @@ describe('useKComboboxLogic', () => {
   				{ id: 2, name: 'Beta' },
   				{ id: 3, name: 'Gamma' },
   			])
-  			const { isOptionsOpen, highlightedIndex, onKeyDown, isSelected } = useKComboboxLogic(
+  			const { isOptionsOpen, onKeyDown, isSelected } = useKComboboxLogic(
   				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id', closeOnSelect: true },
   				emit
   			)
@@ -650,7 +650,7 @@ describe('useKComboboxLogic', () => {
   				{ id: 1, name: 'Option 1' },
   				{ id: 2, name: 'Option 2' }
   			])
-  			const { searchtext, virtualScrollState, loadMore } = useKComboboxLogic(
+  			const { searchtext, virtualScrollState } = useKComboboxLogic(
   				{ dataProvider: mockProvider, labelField: 'name', valueField: 'id' },
   				emit
   			)

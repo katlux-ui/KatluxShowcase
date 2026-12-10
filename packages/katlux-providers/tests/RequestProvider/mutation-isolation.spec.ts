@@ -23,7 +23,7 @@ describe('Mutation Isolation & Create Fallback (Issues 7 & 8)', () => {
 
 		// 1. GET request -> should trigger callback
 		fetchMock.mockResolvedValueOnce([{ id: 1, name: 'Item 1' }])
-		const res = await provider.registerRequest('/api/items', { method: 'GET' })
+		await provider.registerRequest('/api/items', { method: 'GET' })
 		expect(receivedData).toEqual([[{ id: 1, name: 'Item 1' }]])
 
 		// 2. POST request -> should NOT trigger callback

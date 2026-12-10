@@ -10,7 +10,7 @@
 </template>
 
 <script lang="ts" setup>
-const props = withDefaults(defineProps<{
+withDefaults(defineProps<{
 	noGap?: boolean
 	flexContent?: boolean
 	scrollable?: boolean

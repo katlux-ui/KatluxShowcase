@@ -53,14 +53,6 @@ describe('BUG-036: SSR HTML Plaintext Leak Guard (decryptOnSSR: false)', () => {
 		const secretDiagnosis = 'CONFIDENTIAL-DIAGNOSIS-ACUTE-CARDIAC-999'
 		const secretPrescription = 'RX-CONTROLLED-SUBSTANCE-ALPHA-42'
 
-		// Prepare row data encrypted at field level
-		const plaintextRow = {
-			id: 'pat-100',
-			patientName: 'Jane Doe',
-			medicalDiagnosis: secretDiagnosis,
-			prescriptionCode: secretPrescription
-		}
-
 		const encryptedMedical = await cipher.encrypt(secretDiagnosis)
 		const encryptedRx = await cipher.encrypt(secretPrescription)
 

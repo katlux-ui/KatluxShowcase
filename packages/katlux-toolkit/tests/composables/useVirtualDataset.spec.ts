@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ref, computed, nextTick } from 'vue'
+import { ref, nextTick } from 'vue'
 import { CFlatClientDataProvider, CFlatServerDataProvider, EDataFilterOperator } from '@katlux/providers'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 import { useDataProvider } from '#toolkit/composables/useDataProvider'
@@ -85,8 +85,7 @@ describe('useVirtualDataset', () => {
   		const {
   			displayRows,
   			deliveredRowsCache,
-  			onScroll,
-  			scrollTop
+  			onScroll
   		} = useVirtualDataset({
   			dataProvider: dp,
   			virtualScroll: true,
@@ -137,7 +136,6 @@ describe('useVirtualDataset', () => {
   		const setCurrentPageSpy = vi.spyOn(dp, 'setCurrentPage')
 
   		const {
-  			displayRows,
   			deliveredRowsCache,
   			onScroll
   		} = useVirtualDataset({
@@ -261,8 +259,7 @@ describe('useVirtualDataset', () => {
   			toggleRow,
   			handleSelectAll,
   			isAllSelected,
-  			isIndeterminate,
-  			pageSelectedCount
+  			isIndeterminate
   		} = useVirtualDataset({
   			dataProvider: dp,
   			virtualScroll: true,

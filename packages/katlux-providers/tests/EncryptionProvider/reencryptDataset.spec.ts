@@ -136,7 +136,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 				keyring: { v2: keyV2 },
 				encryptedFields: ['email'],
 				allowUnboundAadFallback: true,
-				fetchBatch: async (cursor, limit) => {
+				fetchBatch: async (cursor, _limit) => {
 					if (cursor === undefined) {
 						return { rows, nextCursor: undefined, totalCount: 3 }
 					}
@@ -197,7 +197,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 					dbRow = { ...dbRow, ...patch, version: 3 }
 					return true
 				},
-				refetchRow: async (id) => {
+				refetchRow: async (_id) => {
 					return { ...dbRow }
 				}
 			})

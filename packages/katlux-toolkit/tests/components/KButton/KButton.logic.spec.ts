@@ -1,5 +1,4 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ref } from 'vue'
 import { useKButtonLogic, type KButtonProps } from '#toolkit/components/KButton/KButton.logic'
 
 function makeEmit() {

@@ -1,6 +1,6 @@
-import { resolve, relative, isAbsolute, basename } from 'node:path'
+import { resolve, relative, isAbsolute } from 'node:path'
 import { existsSync, realpathSync, readFileSync, statSync, openSync, readSync, closeSync, readdirSync } from 'node:fs'
-import { tmpdir, homedir } from 'node:os'
+import { homedir } from 'node:os'
 
 /**
  * Options for safeReadFile.

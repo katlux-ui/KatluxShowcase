@@ -10,7 +10,7 @@ class DummyCache extends ACacheProvider {
 		return this.instance
 	}
 	async getKeyList() { return [] }
-	async get<T>() { return null }
+	async get<_T>() { return null }
 	async set() {}
 	async remove() {}
 	async removeByPrefix() {}

@@ -5,7 +5,6 @@ import {
 	CNodeCryptoEncryptionProvider,
 	CRSAEncryptionProvider,
 	CECDHEncryptionProvider,
-	CKeyManager,
 	RequestProvider,
 	fastKeyHash,
 	getSafeKeyIdentifier,

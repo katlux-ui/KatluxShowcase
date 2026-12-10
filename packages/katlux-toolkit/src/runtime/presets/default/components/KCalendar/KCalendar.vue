@@ -41,7 +41,7 @@
 <script lang="ts" setup>
 import type { IMarkedDay, IDefinedDay } from '@katlux/toolkit/types'
 
-const props = defineProps<{
+defineProps<{
 	view: string
 	viewCount: number
 	range?: boolean

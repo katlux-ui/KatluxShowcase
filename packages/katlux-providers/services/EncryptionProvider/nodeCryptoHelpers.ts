@@ -1,5 +1,5 @@
 import type * as NodeCrypto from 'node:crypto'
-import type { IEncryptedPayload, IEncryptionContext } from './types'
+import type { IEncryptedPayload } from './types'
 import { combineCiphertextAndTag } from './encryptionHelpers'
 import {
 	assertValidKeyMaterial,

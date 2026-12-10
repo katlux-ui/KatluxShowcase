@@ -1,5 +1,5 @@
 import { unref } from 'vue'
-import type { MeasurableAndFocusableElement, DomTargetLike } from '@katlux/toolkit/types'
+import type { MeasurableAndFocusableElement } from '@katlux/toolkit/types'
 
 export type { MeasurableAndFocusableElement, DomTargetLike } from '@katlux/toolkit/types'
 

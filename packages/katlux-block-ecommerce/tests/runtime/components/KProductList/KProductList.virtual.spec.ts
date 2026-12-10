@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { nextTick, h } from 'vue'
+import { nextTick } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
 import KProductList from '#block-ecommerce/components/KProductList/KProductList.vue'
 

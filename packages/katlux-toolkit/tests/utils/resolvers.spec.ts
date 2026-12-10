@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { TemplateResolver, useTemplateResolver } from '#toolkit/utils/TemplateResolver'
 import { PresetResolver } from '#toolkit/utils/PresetResolver'
 

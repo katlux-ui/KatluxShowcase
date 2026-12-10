@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { ref, h } from 'vue'
+import { h } from 'vue'
 import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
 import KModernDatatable from '#preset-modern/components/KDatatable/KDatatable.vue'
 

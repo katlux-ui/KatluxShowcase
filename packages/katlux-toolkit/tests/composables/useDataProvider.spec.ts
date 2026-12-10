@@ -62,7 +62,7 @@ describe('useDataProvider', () => {
   				{ id: 4, tag: 'prod' },
   			])
 
-  			const { pageData, currentPage, setCurrentPage, setFilter, loadPageData } = useDataProvider(provider)
+  			const { pageData, currentPage, setCurrentPage, setFilter } = useDataProvider(provider)
 
   			expect(pageData.value.length).toBe(2)
   			expect(pageData.value[0].id).toBe(1)
@@ -146,7 +146,7 @@ describe('useDataProvider', () => {
 
   		const scope = effectScope()
   		await scope.run(async () => {
-  			const { pageData, currentPage, pageSize } = useDataProvider(provider, {
+  			const { pageData, currentPage } = useDataProvider(provider, {
   				currentPage: externalPage,
   				pageSize: externalPageSize,
   			})

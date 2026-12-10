@@ -3,7 +3,6 @@ import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
 import { getPlatformApp } from '#providers/hydration/index'
 
 describe('SSR Context & Isolation Specification (Bug 2 - SSR Isolation)', () => {
-	const originalWindow = globalThis.window
 	const originalKatluxApp = (globalThis as any).__KATLUX_APP__
 	const originalUseRequestEvent = (globalThis as any).useRequestEvent
 

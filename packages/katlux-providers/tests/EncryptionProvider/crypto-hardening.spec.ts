@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
 	CKeyManager,
 	CWebCryptoEncryptionProvider,
@@ -8,8 +8,7 @@ import {
 	createDecryptionStream,
 	reencryptBatch,
 	reencryptDataset,
-	CLocalStorageKeyPinningStore,
-	CMemoryKeyPinningStore
+	CLocalStorageKeyPinningStore
 } from '#providers/EncryptionProvider/index'
 import type {
 	IEncryptedPayload,
@@ -386,14 +385,12 @@ describe('Cryptographic Primitives, Key Lifecycle & Storage Hardening', () => {
 	// ── 5. Key Pinning Hardening & Attestation ─────────────────────────────────
 	describe('5. Key Pinning Hardening & Attestation', () => {
 		it('CKeyManager.verifyAttestation rejects attestations with version !== 1', async () => {
-			const authorityPair = await CKeyManager.generateECDHKeyPair('P-256')
 			// Generate signing authority key
 			const signAuthorityPair = await globalThis.crypto.subtle.generateKey(
 				{ name: 'ECDSA', namedCurve: 'P-256' },
 				true,
 				['sign', 'verify']
 			)
-			const authorityPubSpki = await globalThis.crypto.subtle.exportKey('spki', signAuthorityPair.publicKey)
 			const authFp = await CKeyManager.getKeyFingerprint(signAuthorityPair.publicKey)
 
 			const invalidAttestation: any = {
@@ -426,7 +423,6 @@ describe('Cryptographic Primitives, Key Lifecycle & Storage Hardening', () => {
 				true,
 				['sign', 'verify']
 			)
-			const authorityPubSpki = await globalThis.crypto.subtle.exportKey('spki', signAuthorityPair.publicKey)
 			const authFp = await CKeyManager.getKeyFingerprint(signAuthorityPair.publicKey)
 
 			const signed = await CKeyManager.signKeyResetAttestation(

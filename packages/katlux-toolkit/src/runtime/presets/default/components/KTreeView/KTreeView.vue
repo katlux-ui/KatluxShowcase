@@ -69,7 +69,7 @@ const props = defineProps<{
 	buffer?: number
 }>()
 
-const emit = defineEmits<{
+defineEmits<{
 	(e: 'update:selectedRows' | 'update:unselectedRows', value: any[]): void
 	(e: 'update:selectAll', value: boolean): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void

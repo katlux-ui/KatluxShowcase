@@ -83,8 +83,6 @@ import {
 } from '../../utils/canvasDrawHelpers'
 import { useXYSeriesData, drawLineSeries } from '../../utils/xySeriesHelpers'
 
-interface ILinePoint { x: number; y: number; item: any }
-
 const clipId = useId()
 
 const props = withDefaults(defineProps<{

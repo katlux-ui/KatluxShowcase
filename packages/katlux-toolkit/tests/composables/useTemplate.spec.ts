@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { TemplateResolver, useTemplateResolver } from '#toolkit/utils/TemplateResolver'
+import { TemplateResolver } from '#toolkit/utils/TemplateResolver'
 import { useTemplate, useTemplateStyles } from '#toolkit/composables/useTemplate'
 import * as TemplateResolverModule from '#toolkit/utils/TemplateResolver'
 

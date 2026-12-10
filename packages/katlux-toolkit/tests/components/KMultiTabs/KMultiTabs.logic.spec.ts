@@ -92,7 +92,7 @@ describe('KMultiTabs Logic', () => {
 		const initialGroup = Object.freeze({ id: 'g1', tabs: Object.freeze([initialTab]) as any })
 		const modelValue = Object.freeze([initialGroup])
 
-		const { groups, addTab } = useKMultiTabsLogic({ modelValue }, emit)
+		const { addTab } = useKMultiTabsLogic({ modelValue }, emit)
 
 		expect(() => {
 			addTab({ id: 'tab-2', title: 'Analytics' }, 'g1')

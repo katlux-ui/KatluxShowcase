@@ -1,4 +1,4 @@
-import { computed, type PropType } from 'vue'
+import { computed } from 'vue'
 import type { KSliderProps } from '@katlux/toolkit/types'
 
 export type { KSliderProps } from '@katlux/toolkit/types'

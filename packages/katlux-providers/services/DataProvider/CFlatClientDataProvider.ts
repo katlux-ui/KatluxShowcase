@@ -345,7 +345,7 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		this.loadPageData()
 	}
 
-	async refreshData(options?: { disableCache?: boolean }): Promise<void> {
+	async refreshData(_options?: { disableCache?: boolean }): Promise<void> {
 		this.clearDecryptedCache()
 		this._filterDirty = true
 		this._sortDirty = true

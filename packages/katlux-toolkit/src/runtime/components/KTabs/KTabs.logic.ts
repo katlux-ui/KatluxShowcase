@@ -1,5 +1,5 @@
 import { ref, provide, useSlots, getCurrentInstance, computed, Fragment, isVNode, type VNode, watch, type PropType } from 'vue'
-import type { KTabsProps, KTabsEmits, KTabsEmitFn } from '@katlux/toolkit/types'
+import type { KTabsProps, KTabsEmits } from '@katlux/toolkit/types'
 
 export type { KTabsProps, KTabsEmits, KTabsEmitFn } from '@katlux/toolkit/types'
 
@@ -28,7 +28,7 @@ export function useKTabsLogic(
 	if (hasInstance) {
 		try {
 			slots = useSlots()
-		} catch (e) {
+		} catch {
 			// Fallback for isolated unit tests outside setup()
 		}
 	}

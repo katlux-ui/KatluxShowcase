@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 
 describe('CFlatClientDataProvider In-Memory Batch Chunking Suite (TASK-054)', () => {

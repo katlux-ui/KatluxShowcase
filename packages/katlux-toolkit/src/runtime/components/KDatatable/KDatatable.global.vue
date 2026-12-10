@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useKDatatableLogic, KDatatableDefaultProps, type KDatatableProps, type KDatatableEmits } from './KDatatable.logic'
+import { useKDatatableLogic, type KDatatableProps } from './KDatatable.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, useSlots } from 'vue'
 import DatatableDefault from '../../presets/default/components/KDatatable/KDatatable.vue'
@@ -71,14 +71,8 @@ const {
 	unselectedRows,
 	currentPage,
 	pageSize,
-	sortList,
-	filter,
 	setCurrentPage,
-	setPageSize,
-	setSortList,
-	setFilter,
-	getRowKey,
-	pageData
+	setPageSize
 } = useKDatatableLogic(props as KDatatableProps, emit)
 
 const presetComponent = usePresetComponent('KDatatable', DatatableDefault)

@@ -89,7 +89,7 @@ const calendarShow = computed({
 })
 
 // Debug: watch prop changes
-watch(() => props.maskedModel, (newVal) => {
+watch(() => props.maskedModel, (_newVal) => {
 })
 </script>
 

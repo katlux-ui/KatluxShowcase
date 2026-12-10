@@ -19,11 +19,11 @@
 		)
 			KGrid(align="center" justify="space-between").KCombobox__trigger-grid
 				KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
-					.KCombobox__selected-content-item(
-						v-if="getSelectedContent().length>0"
-						v-for="(item, index) in getSelectedContent()"
-						:key="item.value || item.id || index"
-					) {{ item[labelField] }}
+					template(v-if="getSelectedContent().length>0")
+						.KCombobox__selected-content-item(
+							v-for="(item, index) in getSelectedContent()"
+							:key="item.value || item.id || index"
+						) {{ item[labelField] }}
 					.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
 				KIcon(iconname="chevron" width="20" height="20").chevron
 		KDropdown(v-model:isOpen="isOptionsOpenModel" :anchorEl="activatorRef" :fullWidth="fullWidth" :teleportTo="teleportTo" :maxHeight="maxHeight").KCombobox__options

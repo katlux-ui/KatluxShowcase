@@ -1,5 +1,5 @@
 import { ref, watch, computed } from 'vue'
-import type { IKDatatableAction, TDataRow, IDataFilter } from '@katlux/providers'
+import type { IKDatatableAction, TDataRow } from '@katlux/providers'
 import { CFlatClientDataProvider } from '@katlux/providers'
 import type { KBulkActionsProps, TBulkActionsPayload } from '@katlux/toolkit/types'
 

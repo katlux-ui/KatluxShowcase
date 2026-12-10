@@ -11,7 +11,7 @@ const _useRequestHeaders = (nuxtAppModule as Record<string, any>).useRequestHead
  * Configures the NuxtHydrationAdapter on @katlux/providers and bridges
  * Nuxt 3 composables for platform integration.
  */
-export default defineNuxtPlugin((nuxtApp) => {
+export default defineNuxtPlugin((_nuxtApp) => {
 	setHydrationAdapter(new NuxtHydrationAdapter())
 
 	RequestProvider.setContextResolver(() => {

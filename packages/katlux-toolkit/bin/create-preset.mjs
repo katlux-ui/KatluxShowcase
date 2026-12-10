@@ -11,7 +11,7 @@
  */
 
 import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'fs'
-import { resolve, join, relative } from 'path'
+import { resolve, relative } from 'path'
 
 const RESET = '\x1b[0m'
 const GREEN = '\x1b[32m'

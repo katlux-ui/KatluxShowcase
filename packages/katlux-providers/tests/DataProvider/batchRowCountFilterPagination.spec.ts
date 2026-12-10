@@ -2,8 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
 import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
-import { CAPITreeClientDataProvider } from '#providers/DataProvider/CAPITreeClientDataProvider'
-import { getSSRData } from '#providers/hydration'
 import { EDataFilterOperator } from '#providers/types'
 
 vi.mock('#providers/hydration', async (importOriginal) => {

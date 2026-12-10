@@ -13,7 +13,6 @@ import {
 } from './cliAndConfig.mjs'
 import {
 	CORE_PACKAGES,
-	applyReleasePlanToPackageJsons,
 	findBlockedUpstream,
 	formatSummaryTable,
 	isPrereleaseVersion,

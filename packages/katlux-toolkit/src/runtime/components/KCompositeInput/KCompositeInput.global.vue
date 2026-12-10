@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, watch, shallowRef, ref, onMounted } from 'vue'
+import { computed } from 'vue'
 import { 
 	useKCompositeInputLogic, 
 	KCompositeInputDefaultProps, 
@@ -8,7 +8,6 @@ import {
 } from './KCompositeInput.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import KCompositeInputDefault from '../../presets/default/components/KCompositeInput/KCompositeInput.vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
 
 const props = defineProps(KCompositeInputDefaultProps)
 const emit = defineEmits<KCompositeInputEmits>()
@@ -19,8 +18,6 @@ const emit = defineEmits<KCompositeInputEmits>()
 const {
 	internalSelectionValue,
 	internalInputValue,
-	selectionProps,
-	inputProps,
 	resolvedInputConfig,
 	resolvedValidation,
 	resolvedValidationText,

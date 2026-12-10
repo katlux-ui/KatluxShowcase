@@ -4,7 +4,6 @@ import { ref } from 'vue'
 import {
 	CNodeCryptoEncryptionProvider,
 	CWebCryptoEncryptionProvider,
-	CKeyManager,
 	RequestProvider,
 	RequestQueue,
 	EQueueStorage,

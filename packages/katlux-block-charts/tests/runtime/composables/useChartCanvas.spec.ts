@@ -68,7 +68,7 @@ describe('useChartCanvas', () => {
 	})
 
 	it('clear() calls clearRect with full dimensions after setup', () => {
-		const { setupCanvas, clear, ctx } = useChartCanvas()
+		const { setupCanvas, clear } = useChartCanvas()
 		const { canvas, ctx2d } = makeCanvasMock(400, 300)
 		setupCanvas(canvas)
 		clear()
@@ -76,7 +76,7 @@ describe('useChartCanvas', () => {
 	})
 
 	it('clear(color) fills canvas with the given background color', () => {
-		const { setupCanvas, clear, ctx } = useChartCanvas()
+		const { setupCanvas, clear } = useChartCanvas()
 		const { canvas, ctx2d } = makeCanvasMock()
 		setupCanvas(canvas)
 		clear('#ffffff')

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useKPaginationLogic, KPaginationDefaultProps, type KPaginationProps, type KPaginationEmits } from './KPagination.logic'
+import { useKPaginationLogic, type KPaginationProps } from './KPagination.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KPaginationDefault from '../../presets/default/components/KPagination/KPagination.vue'

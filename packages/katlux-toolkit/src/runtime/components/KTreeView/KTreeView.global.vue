@@ -18,7 +18,6 @@ const emit = defineEmits<{
 }>()
 
 const {
-	visibleRows,
 	expandedNodes,
 	selectedRows,
 	selectAll,
@@ -110,10 +109,6 @@ const onUpdateUnselectedRows = (val: any[]) => {
 
 const onUpdateFilter = (val: any) => {
 	emit('update:filter', val)
-}
-
-const onToggleNode = (nodeId: string | number) => {
-	toggleNode(nodeId)
 }
 </script>
 

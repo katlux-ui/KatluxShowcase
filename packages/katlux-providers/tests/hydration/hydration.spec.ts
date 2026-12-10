@@ -2,11 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
 	DefaultHydrationAdapter,
 	setHydrationAdapter,
-	getHydrationAdapter,
-	getSSRData,
 	fetchWithSSR,
-	clearSSRData,
-	getSSRPayload
+	clearSSRData
 } from '#providers/hydration/index'
 import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
 import { CMemoryCache } from '#providers/CacheProvider/CMemoryCache'

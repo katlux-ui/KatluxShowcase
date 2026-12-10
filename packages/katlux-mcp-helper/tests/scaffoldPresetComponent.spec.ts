@@ -4,9 +4,9 @@ import { mount } from '@vue/test-utils'
 import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, readFileSync } from 'fs'
 import { join } from 'path'
 import { tmpdir } from 'os'
-import { parse as parseSfc, compileScript, compileTemplate } from '@vue/compiler-sfc'
+import { parse as parseSfc, compileScript } from '@vue/compiler-sfc'
 import { handleBatch as handleCoreBatch, setTestServerRoot } from '@katlux/mcp-core'
-import { handleScaffoldPresetComponent, scaffoldPresetComponent } from '../src/tools/scaffoldPresetComponent.js'
+import { handleScaffoldPresetComponent } from '../src/tools/scaffoldPresetComponent.js'
 import { dispatchHelperTool } from '../src/index.js'
 
 const handleBatch: typeof handleCoreBatch = args =>

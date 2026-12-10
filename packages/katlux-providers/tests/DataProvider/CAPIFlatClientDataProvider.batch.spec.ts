@@ -14,7 +14,7 @@ describe('CAPIFlatClientDataProvider Batch Ingestion Suite (TASK-054)', () => {
 			apiUrl: API_URL
 		})
 
-		const registerSpy = vi.spyOn(provider.requestProvider, 'registerRequest').mockImplementation(async (url, options) => {
+		const registerSpy = vi.spyOn(provider.requestProvider, 'registerRequest').mockImplementation(async (_url, _options) => {
 			const res: IDataResult = {
 				rowCount: 3,
 				rows: [
@@ -146,9 +146,7 @@ describe('CAPIFlatClientDataProvider Batch Ingestion Suite (TASK-054)', () => {
 			batchSize: 50
 		})
 
-		let requestCount = 0
-		vi.spyOn(provider.requestProvider, 'registerRequest').mockImplementation(async (url, options) => {
-			requestCount++
+		vi.spyOn(provider.requestProvider, 'registerRequest').mockImplementation(async (_url, options) => {
 			const pageNumber = options?.query?.pageNumber || 1
 			if (pageNumber === 1) {
 				const res: IDataResult = {

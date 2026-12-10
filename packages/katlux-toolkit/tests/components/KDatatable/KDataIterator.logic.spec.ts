@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { reactive, ref, nextTick } from 'vue'
+import { reactive, nextTick } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
 import { useKDataIteratorLogic, normalizeIteratorColumns } from '#toolkit/components/KDatatable/KDataIterator.logic'
 

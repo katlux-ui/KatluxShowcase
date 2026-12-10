@@ -6,7 +6,6 @@ import type {
 	TRangeBucketSensitivity,
 	IRangeBucketFieldPolicyRule,
 	IRangeBucketPolicyOverride,
-	IDateRangeBucketConfig,
 	ISteppedRangeBucketConfig,
 	ITierRangeBucketConfig
 } from '../types/encryption/search'

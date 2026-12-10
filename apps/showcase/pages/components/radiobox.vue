@@ -119,7 +119,6 @@ import { ref } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
 const radioModel = ref('radio1')
-const radioModel2 = ref('radio4')
 
 const validState = ref<any>(null)
 const validText = ref('Please select an option')

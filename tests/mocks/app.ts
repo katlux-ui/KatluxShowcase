@@ -29,7 +29,7 @@ export const useNuxtApp = () => {
   }
 }
 
-export const useNuxtData = (key: string) => ({
+export const useNuxtData = (_key: string) => ({
   data: ref(null)
 })
 
@@ -42,9 +42,9 @@ export const useAsyncData = async <T>(key: string, fetcher: () => Promise<T>) =>
   }
 }
 
-export const clearNuxtData = (key?: string) => {}
+export const clearNuxtData = (_key?: string) => {}
 
-export const useCookie = (name: string) => ref('')
+export const useCookie = (_name: string) => ref('')
 
 export const useRoute = () => {
   if (typeof (globalThis as any).useRoute === 'function') {

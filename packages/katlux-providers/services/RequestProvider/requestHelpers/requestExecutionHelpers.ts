@@ -11,7 +11,7 @@ import { buildRequestEncryptionContext, isBinaryOrFormPayload, isPayloadEncrypte
  * Attaches an `AbortSignal` listener to a deduplicated in-flight subscriber, aborting the
  * shared controller only if all subscribers abort.
  */
-export function attachInFlightAbortListener<T>(
+export function attachInFlightAbortListener<_T>(
 	signal: AbortSignal | undefined,
 	bridge: InFlightBridge,
 	bridgeMap: Map<string, InFlightBridge>,

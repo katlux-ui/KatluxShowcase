@@ -35,7 +35,7 @@ KPanel(padding="20px")
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
 import { CAPITreeClientDataProvider, CFlatClientDataProvider } from '@katlux/providers'
 // Global components are registered automatically in Nuxt
 // We only import what we need (providers, etc.)

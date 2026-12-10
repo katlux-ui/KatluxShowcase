@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { defineComponent, h, provide, ref } from 'vue'
+import { defineComponent, h, provide } from 'vue'
 import { mount } from '@vue/test-utils'
 import { useKTabItemLogic, type KTabItemProps } from '#toolkit/components/KTabs/KTabItem.logic'
 

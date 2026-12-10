@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import { useKatluxForm, type StandardSchemaV1 } from '#toolkit/composables/useKatluxForm'
 import { clearPresetComponentCache } from '#toolkit/composables/usePresetComponent'
 

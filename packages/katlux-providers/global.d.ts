@@ -40,7 +40,7 @@ declare global {
 	type IDataFilter = _IDataFilter
 	type IDataSort = _IDataSort
 	type IDataResult<TRow = _TDataRow> = _IDataResult<TRow>
-	type IDataProviderOptions<TRow = _TDataRow> = _IDataProviderOptions
+	type IDataProviderOptions<_TRow = _TDataRow> = _IDataProviderOptions
 	type IDataProviderState<TRow = _TDataRow> = _IDataProviderState<TRow>
 	type TDataRow = _TDataRow
 	type TPageDataHandler<TRow = _TDataRow> = _TPageDataHandler<TRow>

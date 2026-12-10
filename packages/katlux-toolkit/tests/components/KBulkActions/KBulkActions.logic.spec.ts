@@ -1,5 +1,4 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ref } from 'vue'
 import type { IDataFilter } from '@katlux/providers'
 import { EDataFilterOperator } from '@katlux/providers'
 import { useKBulkActionsLogic } from '#toolkit/components/KBulkActions/KBulkActions.logic'

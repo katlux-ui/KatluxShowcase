@@ -153,14 +153,6 @@ function isMaskPattern(mask: string, position: number): boolean {
 }
 
 /**
- * Get the length of the pattern at this position
- */
-function getPatternLength(mask: string, position: number): number {
-	const def = getMaskPatternDef(mask, position)
-	return def ? def.length : 1
-}
-
-/**
  * Apply mask to raw input value with case conversion
  * Does NOT validate - just formats the input
  */

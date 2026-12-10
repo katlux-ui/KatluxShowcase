@@ -61,7 +61,7 @@ export class MockIDBDatabase {
 		}
 		return s
 	}
-	transaction(storeNames: string | string[], mode: any) {
+	transaction(storeNames: string | string[], _mode: any) {
 		const names = Array.isArray(storeNames) ? storeNames : [storeNames]
 		return new MockIDBTransaction(this, names) as any
 	}

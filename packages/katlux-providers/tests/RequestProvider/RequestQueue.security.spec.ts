@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { RequestQueue, SENSITIVE_HEADER_KEYS } from '#providers/RequestProvider/RequestQueue'
 import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
-import { EQueueStorage, type IQueuedOperation } from '#providers/types'
+import { EQueueStorage } from '#providers/types'
 import { QueueStorageFactory } from '#providers/RequestProvider/QueueStorageFactory'
 
 describe('RequestQueue Security & Sensitive Headers', () => {

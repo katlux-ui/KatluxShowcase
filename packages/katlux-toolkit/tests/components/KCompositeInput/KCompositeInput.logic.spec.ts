@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ref, reactive, nextTick } from 'vue'
-import { useKCompositeInputLogic, type KCompositeInputProps, type ICompositeItem } from '#toolkit/components/KCompositeInput/KCompositeInput.logic'
+import { reactive, nextTick } from 'vue'
+import { useKCompositeInputLogic, type ICompositeItem } from '#toolkit/components/KCompositeInput/KCompositeInput.logic'
 
 function createMockDataProvider(data: any[] = []) {
 	return {

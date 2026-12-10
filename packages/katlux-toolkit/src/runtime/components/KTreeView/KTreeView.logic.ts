@@ -1,5 +1,5 @@
 import { ref, computed, watch, unref, type PropType } from 'vue'
-import type { ADataProvider, IKDatatableAction, ITreeNode, ITreeDataProvider, TTreeRow, IDataFilter } from '@katlux/providers'
+import type { ADataProvider, IKDatatableAction, ITreeDataProvider, TTreeRow } from '@katlux/providers'
 import type { ITreeViewColumn, KTreeViewProps, KTreeViewEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 import { getTreeBranchRows, getTreeAncestorIds } from '../../composables/useVirtualDataset'

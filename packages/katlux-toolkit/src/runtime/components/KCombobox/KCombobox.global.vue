@@ -11,7 +11,6 @@ const presetRef = ref<any>(null)
 
 // Use the logic composable
 const {
-	selectedItems,
 	isOptionsOpen,
 	focusRequestId,
 	searchtext,

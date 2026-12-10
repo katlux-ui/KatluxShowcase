@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { useKDateTimePickerLogic } from '#toolkit/components/KDateTimePicker/KDateTimePicker.logic'
 import { reactive, nextTick } from 'vue'
 
@@ -48,7 +48,6 @@ describe('useKDateTimePickerLogic', () => {
 
   describe('KDateTimePicker.logic — branch coverage', () => {
   	it('handles modelValue, day, isOpen, format, textboxClicked, dateSelected, and timeSelected', async () => {
-  		const emit = vi.fn()
   		const props = reactive<any>({
   			modelValue: new Date('2026-05-10T14:30:00Z'),
   			format: 'MM-DD-YYYY HH:mm',

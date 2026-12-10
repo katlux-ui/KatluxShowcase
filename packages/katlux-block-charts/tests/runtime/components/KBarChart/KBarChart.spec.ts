@@ -19,7 +19,6 @@ describe('KBarChart logic & robustness', () => {
 
 	it('computes horizontal orientation dimensions correctly', () => {
 		const plotWidth = 600
-		const plotHeight = 300
 		const maxValue = 1200
 		const val = 600
 

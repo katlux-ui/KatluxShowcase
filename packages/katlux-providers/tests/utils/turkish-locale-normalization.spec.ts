@@ -4,19 +4,12 @@ import {
 	foldAscii
 } from '#providers/utils/normalization'
 import {
-	compareEqual,
-	compareIn,
-	compareContains,
-	applyOperator,
-	evaluateFilter,
-	filterData,
-	useFilterLogic
+	filterData
 } from '#providers/utils/filterLogic'
 import { CSearchIndex, normalizeIndexTerm } from '#providers/EncryptionProvider/CSearchIndex'
 import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
 import { rewriteEncryptedFilters } from '#providers/EncryptionProvider/rewriteEncryptedFilters'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
-import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
 import { EDataFilterOperator } from '#providers/types'
 
 describe('BUG-033: Turkish Locale and Unicode Normalization Parity', () => {

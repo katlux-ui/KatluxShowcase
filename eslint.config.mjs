@@ -1,5 +1,6 @@
 // @ts-check
 import withNuxt from './apps/showcase/.nuxt/eslint.config.mjs'
+import PugTokenizer from './scripts/eslint-pug-tokenizer.mjs'
 
 export default withNuxt(
 	{
@@ -41,17 +42,52 @@ export default withNuxt(
 
 			// Remaining warning-level debt tracked in dedicated single-concern follow-up tasks
 			'@typescript-eslint/no-explicit-any': 'warn',
-			'@typescript-eslint/no-unused-vars': 'warn',
 			'@typescript-eslint/unified-signatures': 'error',
 			'import/first': 'error',
 			'import/no-duplicates': 'error'
 		}
 	},
 	{
-		// Scope TS-only consistent-type-imports so running eslint without --quiet does not fail on .js/.mjs files.
+		// Parse <template lang="pug"> in Vue SFCs so script-setup references used in Pug templates are tracked accurately.
+		files: ['**/*.vue'],
+		languageOptions: {
+			parserOptions: {
+				templateTokenizer: {
+					pug: PugTokenizer
+				}
+			}
+		},
+		rules: {
+			// HTML-only formatting rules do not apply to Pug templates.
+			'vue/html-self-closing': 'off',
+			'vue/first-attribute-linebreak': 'off'
+		}
+	},
+	{
+		// Scope TS-only rules so running eslint without --quiet does not fail or double-report on .js/.mjs/.cjs files.
 		files: ['**/*.{ts,tsx,mts,cts,vue}'],
 		rules: {
-			'@typescript-eslint/consistent-type-imports': 'error'
+			'@typescript-eslint/consistent-type-imports': 'error',
+			'@typescript-eslint/no-unused-vars': [
+				'error',
+				{
+					args: 'after-used',
+					argsIgnorePattern: '^_',
+					caughtErrors: 'all',
+					caughtErrorsIgnorePattern: '^_',
+					destructuredArrayIgnorePattern: '^_',
+					ignoreRestSiblings: true,
+					vars: 'all',
+					varsIgnorePattern: '^_'
+				}
+			]
+		}
+	},
+	{
+		// Test fixtures intentionally simulate consumer app snippets (including illustrative unused bindings/imports).
+		files: ['**/tests/fixtures/**'],
+		rules: {
+			'@typescript-eslint/no-unused-vars': 'off'
 		}
 	},
 	{
@@ -59,7 +95,19 @@ export default withNuxt(
 		// (where @typescript-eslint/no-unused-vars handles unused bindings without template/type false positives).
 		files: ['**/*.{js,mjs,cjs}'],
 		rules: {
-			'no-unused-vars': 'warn'
+			'no-unused-vars': [
+				'error',
+				{
+					args: 'after-used',
+					argsIgnorePattern: '^_',
+					caughtErrors: 'all',
+					caughtErrorsIgnorePattern: '^_',
+					destructuredArrayIgnorePattern: '^_',
+					ignoreRestSiblings: true,
+					vars: 'all',
+					varsIgnorePattern: '^_'
+				}
+			]
 		}
 	},
 	{

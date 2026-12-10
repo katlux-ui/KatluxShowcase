@@ -128,7 +128,6 @@ describe('CRSAEncryptionProvider', () => {
 	})
 
 	it('supports backward-compatible decryption of legacy records with top-level wrappedKey', async () => {
-		const plainUser = { id: 7, ssn: '999-88-7777', email: 'test@example.com' }
 		const enc = await provider.encrypt('999-88-7777')
 		const legacyRecord = {
 			id: 7,

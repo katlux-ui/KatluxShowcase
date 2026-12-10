@@ -1,7 +1,7 @@
 <template lang="pug">
 .KCalendarMonth
 	.calendar-header
-		.weekday(v-for="weekday of weekdays") {{weekday}}
+		.weekday(v-for="weekday of weekdays" :key="weekday") {{weekday}}
 	.calendar-days(@mouseleave="onDayHover ? onDayHover('') : null")
 		.day(
 			v-for="(day, index) of calendarDays" 

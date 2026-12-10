@@ -1,4 +1,4 @@
-import { ref, computed, unref, toValue, watch, getCurrentScope, onScopeDispose, type Ref, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+import { ref, computed, unref, toValue, watch, getCurrentScope, onScopeDispose } from 'vue'
 import type { IUseVirtualScrollOptions, IUseVirtualScrollReturn } from '@katlux/toolkit/types'
 import { resolveElement } from '../utils/dom'
 

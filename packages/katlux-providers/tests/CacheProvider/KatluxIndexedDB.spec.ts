@@ -68,7 +68,7 @@ class MockIDBDatabase {
 		return s
 	}
 
-	transaction(storeNames: string | string[], mode: any) {
+	transaction(storeNames: string | string[], _mode: any) {
 		const names = Array.isArray(storeNames) ? storeNames : [storeNames]
 		for (const n of names) {
 			if (!this.stores.has(n)) {

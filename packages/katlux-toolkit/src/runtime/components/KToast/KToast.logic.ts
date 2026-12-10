@@ -1,5 +1,5 @@
 import { watch, onScopeDispose, getCurrentScope, type PropType } from 'vue'
-import type { KToastType, KToastPosition, KToastProps } from '@katlux/toolkit/types'
+import type { KToastType, KToastProps } from '@katlux/toolkit/types'
 
 export type { KToastType, KToastPosition, KToastProps } from '@katlux/toolkit/types'
 

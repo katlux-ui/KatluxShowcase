@@ -4,8 +4,6 @@ import componentsData from '../data/components.manifest.json' with { type: 'json
 import providersData from '../data/providers.manifest.json' with { type: 'json' }
 import typesData from '../data/types.manifest.json' with { type: 'json' }
 import iconsData from '../data/icons.manifest.json' with { type: 'json' }
-import tokensData from '../data/tokens.manifest.json' with { type: 'json' }
-import encryptionData from '../data/encryption.manifest.json' with { type: 'json' }
 
 import { handleGetType } from './getType.js'
 import { handleGetComponent } from './getComponent.js'

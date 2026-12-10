@@ -56,7 +56,6 @@ describe('useChartHitTest', () => {
 		})
 
 		it('uses custom xValueGetter when provided', () => {
-			const axes = makeAxes()
 			// Getter maps item.x * 2 so item[0]→0, item[1]→10, item[2]→20, domain is 0-10
 			// Mouse at px=500 (x=10 in domain) → nearest xVal=10 → item[1] (xVal*2=10)
 			const getter = (item: any) => item.x * 2

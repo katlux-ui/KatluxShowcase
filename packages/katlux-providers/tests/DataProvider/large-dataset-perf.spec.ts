@@ -42,7 +42,6 @@ describe('Large Dataset Performance & Call Stack Protection (1,000,000 Records)'
 		provider.setData(million)
 
 		// Filter with compound Or + In on 1,000,000 items
-		const tFilter = performance.now()
 		provider.setFilter({
 			operator: 'or' as any,
 			active: true,
@@ -51,7 +50,6 @@ describe('Large Dataset Performance & Call Stack Protection (1,000,000 Records)'
 				{ operator: 'in' as any, field: { description: 'task #999' }, active: true }
 			]
 		}, true)
-		const filterDuration = performance.now() - tFilter
 
 		expect(provider.rowCount).toBeGreaterThan(0)
 		expect(provider.rowMap.length).toBe(provider.rowCount)

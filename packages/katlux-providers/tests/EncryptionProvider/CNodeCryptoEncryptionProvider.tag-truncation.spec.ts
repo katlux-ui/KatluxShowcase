@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import * as crypto from 'node:crypto'
 import { CNodeCryptoEncryptionProvider } from '#providers/EncryptionProvider/CNodeCryptoEncryptionProvider'
 import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
-import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
 import { isAuthOrDecryptionError } from '#providers/EncryptionProvider/cryptoUtils'
 import type { IEncryptedPayload } from '#providers/EncryptionProvider/types'
 

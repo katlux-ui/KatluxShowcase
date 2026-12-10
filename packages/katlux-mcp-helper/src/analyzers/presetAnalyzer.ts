@@ -7,8 +7,7 @@ import presetContractsManifest from '../data/preset-contracts.manifest.json' wit
 import { ALL_KNOWN_TOKENS } from './katluxComponentEnricher.js'
 import type {
 	IFileRecord,
-	IPresetFact,
-	IPresetOverrideFact
+	IPresetFact
 } from '@katlux/mcp-core'
 
 export interface IContractDriftResult {

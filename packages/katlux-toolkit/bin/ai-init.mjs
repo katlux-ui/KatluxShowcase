@@ -430,7 +430,7 @@ ${BOLD}Options:${RESET}
 	const localMcpPath = resolve(projectRoot, 'packages/katlux-mcp-core/bin/katlux-mcp-core.mjs')
 	const isMonorepo = existsSync(localMcpPath)
 
-	const { toolkitVersion, mcpVersion } = resolvePackageVersions(projectRoot)
+	const { mcpVersion } = resolvePackageVersions(projectRoot)
 
 	console.log()
 	log(CYAN, '[katlux-ai-init]', `Initializing Katlux AI assistant context & tools...${dryRun ? ` ${YELLOW}(dry-run)${RESET}` : ''}`)

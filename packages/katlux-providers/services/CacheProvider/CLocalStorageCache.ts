@@ -128,7 +128,7 @@ export class CLocalStorageCache extends ACacheProvider {
 							entry,
 							sizeBytes
 						})
-					} catch (e) {
+					} catch {
 						// Corrupt entry - treat as zero size for deletion
 						items.push({
 							fullKey,
@@ -182,7 +182,7 @@ export class CLocalStorageCache extends ACacheProvider {
 		return evictedCount
 	}
 
-	async getKeyList(context?: any): Promise<Array<string>> {
+	async getKeyList(_context?: any): Promise<Array<string>> {
 		if (!(typeof window !== 'undefined')) return []
 		const prefix = 'cache:'
 		return Object.keys(localStorage)
@@ -285,7 +285,7 @@ export class CLocalStorageCache extends ACacheProvider {
 					if (usage.isNearQuota) {
 						this.evictLRU(0.25)
 					}
-				} catch (e) {
+				} catch {
 					// Quota estimation non-fatal
 				}
 			}
@@ -293,7 +293,7 @@ export class CLocalStorageCache extends ACacheProvider {
 			const serialized = JSON.stringify(entry)
 			try {
 				localStorage.setItem(prefixedKey, serialized)
-			} catch (e: any) {
+			} catch {
 				console.warn('[Katlux Cache] LocalStorage setItem error (quota exceeded) for key: ' + key + ', triggering reactive LRU eviction')
 				// Reactive LRU eviction on QuotaExceededError
 				try {
@@ -365,7 +365,7 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 	}
 
-	async getRemainingTime(key: string, context?: any): Promise<number | null> {
+	async getRemainingTime(key: string, _context?: any): Promise<number | null> {
 		if ((typeof window !== 'undefined')) {
 			const prefixedKey = 'cache:' + key
 			const entryStr = localStorage.getItem(prefixedKey)
@@ -399,7 +399,7 @@ export class CLocalStorageCache extends ACacheProvider {
 								if (now - entry.timestamp > entry.lifetime) {
 									keysToDelete.push(key)
 								}
-							} catch (e) {
+							} catch {
 								keysToDelete.push(key)
 							}
 						}

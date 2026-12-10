@@ -2,9 +2,8 @@ import {
 	EDataFilterOperator,
 	type ADataProvider,
 	type IDataFilter,
-	type TDataRow,
 } from '@katlux/providers'
-import { ref, watch, computed, onMounted, unref, isRef, type PropType } from 'vue'
+import { ref, watch, computed, unref, isRef, type PropType } from 'vue'
 import type { ComboboxItem, KComboboxProps, KComboboxEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 

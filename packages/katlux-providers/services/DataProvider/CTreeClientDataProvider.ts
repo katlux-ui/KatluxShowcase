@@ -1,4 +1,3 @@
-import { ADataProvider } from './ADataProvider'
 import { CFlatClientDataProvider } from './CFlatClientDataProvider'
 import { evaluateFilter } from '../utils/filterLogic'
 import type {

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { ref } from 'vue'
 import { mount } from '@vue/test-utils'
-import { useKatluxI18n, defaultKatluxTranslations } from '#toolkit/composables/useKatluxI18n'
+import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import KMultiTabs from '#toolkit/presets/default/components/KMultiTabs/KMultiTabs.vue'
 
 describe('useKatluxI18n Translation Composable', () => {

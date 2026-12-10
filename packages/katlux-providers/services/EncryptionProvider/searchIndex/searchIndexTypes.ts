@@ -1,5 +1,4 @@
 import type {
-	IDataFilter,
 	ISearchIndexOptions,
 	ISearchIndexRowEntry,
 	ISearchIndexEvalContext,

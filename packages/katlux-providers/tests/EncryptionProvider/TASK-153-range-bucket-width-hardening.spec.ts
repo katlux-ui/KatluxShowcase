@@ -7,7 +7,6 @@ import {
 	validateRangeBucketConfig,
 	computeDateBucket,
 	computeSteppedBucket,
-	computeTierBucket,
 	computeRangeBucket,
 	resolveBucketsForRange
 } from '#providers/EncryptionProvider/rangeBucketing'

@@ -1,4 +1,4 @@
-import { defineProps, computed, type PropType } from 'vue'
+import { computed, type PropType } from 'vue'
 import type { KLoaderProps } from '@katlux/toolkit/types'
 
 export type { KLoaderProps } from '@katlux/toolkit/types'

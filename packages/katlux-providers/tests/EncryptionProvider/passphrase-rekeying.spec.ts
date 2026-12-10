@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
 import { getSubtleCrypto } from '#providers/EncryptionProvider/cryptoUtils'
-import type { IEncryptedPayload, IRekeyKeypairParams } from '#providers/EncryptionProvider/types'
 
 describe('CKeyManager: Passphrase Re-Keying & Asymmetric Keypair Lifecycle', () => {
 	const currentPass = 'correct-horse-battery-staple-1'
@@ -160,7 +159,6 @@ describe('CKeyManager: Passphrase Re-Keying & Asymmetric Keypair Lifecycle', () 
 	describe('2. rekeyUserKeypair Pipeline', () => {
 		it('executes re-key round-trip successfully and fails with old passphrase', async () => {
 			const user = await setupTestUser()
-			const subtle = getSubtleCrypto()
 
 			const result = await CKeyManager.rekeyUserKeypair({
 				encryptedPrivateKey: user.encryptedPrivateKey,

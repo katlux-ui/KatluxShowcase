@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
 import { RequestQueue } from '#providers/RequestProvider/RequestQueue'
-import { EQueueStorage, EDataFilterOperator } from '#providers/types'
+import { EQueueStorage } from '#providers/types'
 import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
 import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
 
@@ -214,7 +214,7 @@ describe('BUG-046: Server Request Deduplication, Context Isolation, Abort Fan-Ou
 			const provider = new CFlatServerDataProvider<{ id: number; name: string }>({ pageSize: 10 })
 
 			let resolveData: (res: any) => void
-			const initPromise = provider.setPageDataHandler(async (page, size) => {
+			const initPromise = provider.setPageDataHandler(async (_page, _size) => {
 				return new Promise((resolve) => {
 					resolveData = resolve
 				})

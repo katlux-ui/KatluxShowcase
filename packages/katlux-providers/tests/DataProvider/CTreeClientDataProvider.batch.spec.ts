@@ -19,7 +19,6 @@ describe('CTreeClientDataProvider In-Memory Batch Chunking Suite (TASK-054)', ()
 	})
 
 	it('progressively ingests large tree dataset in chunks with event loop yields when batchSize is 5', async () => {
-		const totalNodes = 20
 		const batchSize = 5
 
 		// Generate a 20-node tree: 4 roots, each with 4 children

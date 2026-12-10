@@ -179,7 +179,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async getKeyList(context?: any): Promise<Array<string>> {
+	async getKeyList(_context?: any): Promise<Array<string>> {
 		if (!(typeof window !== 'undefined')) return []
 		try {
 			const store = await this.getStore('readonly')
@@ -378,7 +378,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async getRemainingTime(key: string, context?: any): Promise<number | null> {
+	async getRemainingTime(key: string, _context?: any): Promise<number | null> {
 		if ((typeof window !== 'undefined')) {
 			try {
 				const prefixedKey = 'cache:' + key

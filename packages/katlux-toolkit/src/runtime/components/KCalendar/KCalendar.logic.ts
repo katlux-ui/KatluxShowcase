@@ -1,4 +1,4 @@
-import { watch, ref, computed, onMounted, getCurrentInstance, type PropType } from 'vue'
+import { watch, ref, onMounted, getCurrentInstance, type PropType } from 'vue'
 import type { IMarkedDay, IDefinedDay, KCalendarProps, KCalendarEmits } from '@katlux/toolkit/types'
 import { expandAllRecurringDaysForRange } from './recurringUtils'
 import { parseDateValue } from '../KDatePicker/KDatePicker.logic'
@@ -53,10 +53,7 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 	const initialDay = (props.modelValue !== undefined ? props.modelValue : props.selectedDay) || ''
 	const monthSelectedDay = ref<any>(initialDay)
 	const actualMonth = ref()
-	const actualWeek = ref()
 	const actualYear = ref()
-
-	const currentView = computed(() => props.view ?? 'month')
 
 	const activeDate = ref<Date>(new Date())
 

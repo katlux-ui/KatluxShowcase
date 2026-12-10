@@ -644,7 +644,6 @@ describe('CWebCryptoAESCBCProvider', () => {
 		it('BUG-069: Encrypt a record field with AES-CBC and contextual AAD; decrypt with different record AAD rejects with HMAC failure', async () => {
 			const provider = new CWebCryptoAESCBCProvider('secure-cbc-key-for-aad-test')
 			const record1 = { id: 101, iban: 'TR123456789012345678901234' }
-			const record2 = { id: 102, iban: 'TR987654321098765432109876' }
 
 			// Encrypt record 1 field 'iban' with contextual AAD bound to record 101
 			const encrypted1 = await provider.encrypt(record1, { fields: ['iban'], strict: true })

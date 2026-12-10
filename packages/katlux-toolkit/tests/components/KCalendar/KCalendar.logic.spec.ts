@@ -1,5 +1,4 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ref } from 'vue'
 import { useKCalendarLogic } from '#toolkit/components/KCalendar/KCalendar.logic'
 import { useKCalendarMonthLogic } from '#toolkit/components/KCalendar/KCalendarMonth.logic'
 

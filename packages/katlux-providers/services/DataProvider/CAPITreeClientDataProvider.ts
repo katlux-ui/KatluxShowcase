@@ -16,7 +16,6 @@ import {
 	computeMissingBatchNumbers,
 	emitBatchLoaded
 } from './dataProviderHelpers/paginationBatchHelpers'
-import { mergeUniqueTreeRows } from './dataProviderHelpers/treeStructureHelpers'
 
 export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extends CTreeClientDataProvider<TRow> implements AAPIDataProvider {
 
@@ -612,7 +611,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 		if (immediate) await this.loadPageData()
 	}
 
-	override async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
+	override async loadPageData(_options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
 		if (this.batchLoad === 'onDemand' && this.hasMissingBatches() && this._inFlightBatches.size === 0) {
 			const hasActiveFilter = Boolean(this.filter && this.filter.active !== false)
 			const hasActiveSort = Boolean(this.sortList && this.sortList.length > 0)

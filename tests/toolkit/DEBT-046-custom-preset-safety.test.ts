@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { allowExpectedWarnings } from '../setup'
-import { defineComponent, h, ref, nextTick } from 'vue'
+import { defineComponent, ref, nextTick } from 'vue'
 import * as appMock from '#app'
 import {
 	registerPresetComponents,

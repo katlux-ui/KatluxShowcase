@@ -1,10 +1,6 @@
 import { unref, type ObjectDirective, type DirectiveBinding, type ComponentPublicInstance, type Ref } from 'vue'
 import { resolveElements } from '../utils/dom'
 
-interface ClickOutsideBinding extends DirectiveBinding {
-  value: (event: Event) => void
-}
-
 type ExtraInsideTarget =
   | string
   | Node

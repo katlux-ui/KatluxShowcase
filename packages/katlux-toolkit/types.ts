@@ -78,7 +78,7 @@ export interface UseTemplateReturn {
 // DataProvider, Virtual Scroll & Virtual Dataset Composables
 // ============================================================================
 
-export interface IUseDataProviderOptions<TRow = any> {
+export interface IUseDataProviderOptions<_TRow = any> {
 	currentPage?: Ref<number> | WritableComputedRef<number>
 	pageSize?: Ref<number> | WritableComputedRef<number>
 	filter?: Ref<IDataFilter | null> | WritableComputedRef<IDataFilter | null>

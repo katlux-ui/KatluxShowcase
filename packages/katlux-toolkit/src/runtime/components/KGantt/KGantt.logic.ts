@@ -1,7 +1,5 @@
 import { computed, unref, type PropType } from 'vue'
-import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
-import type { IGanttTask, IGanttResource, IGanttTaskMapping, KGanttProps, ITreeViewColumn } from '@katlux/toolkit/types'
-import { useDataProvider } from '../../composables/useDataProvider'
+import type { IGanttTask, IGanttTaskMapping, KGanttProps } from '@katlux/toolkit/types'
 
 export type { IGanttTask, IGanttResource, IGanttTaskMapping, KGanttProps } from '@katlux/toolkit/types'
 
@@ -360,7 +358,6 @@ export function getGanttMarkers(start: number, end: number, mode: 'date' | 'nume
 		const pct = ((d.getTime() - start) / duration) * 100
 		if (pct >= 0 && pct <= 100) {
 			let label = ''
-			const options: Intl.DateTimeFormatOptions = {}
 
 			if (stepUnit === 'second') {
 				label = d.toLocaleTimeString('en', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })

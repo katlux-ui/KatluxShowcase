@@ -1,9 +1,7 @@
 import type {
 	IKeyPin,
-	IKeyPinningStore,
 	IKeyResetAttestation,
 	ISignedKeyResetAttestation,
-	IKeyPinChangeEvent,
 	TTrustedAuthorities,
 	IVerifyAndPinOptions,
 	IVerifyAndPinResult

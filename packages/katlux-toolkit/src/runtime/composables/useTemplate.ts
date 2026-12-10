@@ -1,4 +1,4 @@
-import { ref, computed, onMounted, getCurrentInstance, type Ref } from 'vue'
+import { ref, computed, onMounted, getCurrentInstance } from 'vue'
 import type { TemplateMetadata, UseTemplateOptions, UseTemplateReturn } from '@katlux/toolkit/types'
 import { useTemplateResolver } from '../utils/TemplateResolver'
 

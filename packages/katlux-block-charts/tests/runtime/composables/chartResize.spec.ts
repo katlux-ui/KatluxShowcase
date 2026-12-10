@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { useChartCanvas } from '#block-charts/composables/useChartCanvas'
 
 describe('chartResize & hidden tab mount handling', () => {

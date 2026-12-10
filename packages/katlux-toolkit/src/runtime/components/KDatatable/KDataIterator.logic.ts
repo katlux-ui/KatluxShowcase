@@ -1,5 +1,4 @@
 import { ref, watch, computed, type Ref } from 'vue'
-import { ADataProvider, EDataFilterOperator, type IDataFilter } from '@katlux/providers'
 import type { KDataIteratorLayout, KDataIteratorProps, KDataIteratorEmits } from '../../../../types'
 import { useDataProvider } from '../../composables/useDataProvider'
 
@@ -38,8 +37,7 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 		loading: dpLoading,
 		initialLoad: dpInitialLoad,
 		setCurrentPage,
-		setPageSize,
-		setFilter
+		setPageSize
 	} = useDataProvider(() => props.dataProvider)
 
 	const selectedRows: Ref<any[]> = props.selectedRows !== undefined
@@ -48,9 +46,6 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 	const selectAll: Ref<boolean> = props.selectAll !== undefined
 		? ref(props.selectAll)
 		: ref(false)
-
-	const idKey = computed(() => (props.dataProvider as any)?.idKey || 'id')
-	const getRowId = (row: any) => row?.[idKey.value] ?? row?.id ?? row
 
 	const pageRows = computed<any[]>((): any[] => {
 		return (pageData.value as any[]) || []

@@ -31,12 +31,11 @@ nav.k-pagination(v-if="totalPages > 1" :aria-label="t('Pagination Navigation')")
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const { t } = useKatluxI18n()
 
-const props = defineProps<{
+defineProps<{
 	dp: any
 	currentPage: number
 	totalPages: number

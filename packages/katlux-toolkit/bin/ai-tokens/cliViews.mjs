@@ -119,9 +119,9 @@ export function renderSingleConversationDetailView(selectedConv, allConversation
 	console.log(`  ${'CATEGORY'.padEnd(25)} ${'CALLS'.padStart(6)} ${'TOKENS'.padStart(10)} ${'PERCENT'.padStart(8)}`)
 	console.log(`  ${'─'.repeat(25)} ${'─'.repeat(6)} ${'─'.repeat(10)} ${'─'.repeat(8)}`)
 	Object.entries(data.categories)
-		.filter(([_, cat]) => cat.count > 0)
+		.filter(([, cat]) => cat.count > 0)
 		.sort((a, b) => b[1].tokens - a[1].tokens)
-		.forEach(([_, cat]) => {
+		.forEach(([, cat]) => {
 			const pct = Math.round((cat.tokens / data.totalTokens) * 100) || 0
 			const color = pct > 40 ? RED : pct > 20 ? YELLOW : CYAN
 			console.log(`  ${cat.label.padEnd(25)} ${String(cat.count).padStart(6)} ${BOLD}${formatTokens(cat.tokens).padStart(10)}${RESET} ${color}${String(pct + '%').padStart(8)}${RESET}`)

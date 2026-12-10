@@ -1,11 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
-import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
 import { EDataFilterOperator } from '#providers/types'
 
 describe('CTreeClientDataProvider - BUG-042 Tree Filtering & Sorting on Encrypted Envelopes', () => {
 	const secretKey = 'tree-client-provider-secret-key32!'
-	const cryptoProvider = new CWebCryptoEncryptionProvider(secretKey)
 
 	it('emits a development warning and guards against [object Object] comparisons when sorting tree nodes on encrypted attributes', async () => {
 		const treeItems = [

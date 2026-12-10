@@ -91,7 +91,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import type { ADataProvider, IKDatatableAction } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
@@ -175,32 +175,25 @@ const {
 	inMemoryDatasetRows,
 	displayRows,
 	startIndex,
-	endIndex,
 	topSpacerHeight,
 	bottomSpacerHeight,
 	containerRef,
 	onScroll,
-	scrollToIndex,
 	containerCssVars,
-	scrollTop,
 	rowIdKey,
 	getRowKey,
 	isRowSelected,
 	isRowIndeterminate,
 	isAllSelected,
 	isIndeterminate,
-	pageSelectedCount,
 	handleSelectAll,
 	toggleRow,
-	effectiveSelectAllScope,
 	focusedIndex,
 	handleKeyDown,
 	effectivePageSize,
 	isLoading,
-	pageRows,
 	dpRowCount,
 	dpFilter,
-	dpSortList,
 	dpFields,
 	activeFilter,
 	isCellEncrypted

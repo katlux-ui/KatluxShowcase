@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { sortData } from '#providers/utils/sortLogic'
-import { debounce, useDebounce } from '#providers/utils/debounce'
+import { debounce } from '#providers/utils/debounce'
 import { filterData, evaluateFilter } from '#providers/utils/filterLogic'
 import { EDataFilterOperator } from '#providers/types'
 

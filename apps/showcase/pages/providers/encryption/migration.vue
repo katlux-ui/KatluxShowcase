@@ -203,11 +203,6 @@ async function handleRunMigration() {
 			activeKid: targetKid.value
 		})
 
-		const legacyProvider = new CWebCryptoEncryptionProvider(undefined, {
-			keys: keyring,
-			activeKid: sourceKid.value
-		})
-
 		// Use the official reencryptDataset function
 		await reencryptDataset<IMockRow>({
 			keyring,

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { resolve, relative, extname, dirname, basename } from 'node:path'
+import { resolve, relative, dirname } from 'node:path'
 import type {
 	IValidationIssue,
 	IValidationResult,
@@ -599,7 +599,6 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 			if (scriptMatch) {
 				const scriptContent = scriptMatch[1]
 				const scriptStartOffset = code.indexOf(scriptMatch[0])
-				const scriptStartLine = code.slice(0, scriptStartOffset).split('\n').length
 
 				const definePropsMatch = scriptContent.match(/defineProps\s*<\s*\{([\s\S]*?)\}\s*>/)
 				if (definePropsMatch) {

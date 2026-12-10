@@ -39,7 +39,7 @@
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
-import { getSnapMs, type IGanttTask, getGanttMarkers } from '#toolkit/components/KGantt/KGantt.logic'
+import { type IGanttTask, getGanttMarkers } from '#toolkit/components/KGantt/KGantt.logic'
 
 const props = defineProps<{
 	row?: any

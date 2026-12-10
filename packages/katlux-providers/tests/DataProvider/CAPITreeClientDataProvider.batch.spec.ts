@@ -14,7 +14,7 @@ describe('CAPITreeClientDataProvider Batch Ingestion Suite (TASK-054)', () => {
 			apiUrl: API_URL
 		})
 
-		const registerSpy = vi.spyOn(provider.requestProvider, 'registerRequest').mockImplementation(async (url, options) => {
+		const registerSpy = vi.spyOn(provider.requestProvider, 'registerRequest').mockImplementation(async (_url, _options) => {
 			const res: IDataResult = {
 				rowCount: 2,
 				rows: [

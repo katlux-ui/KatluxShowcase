@@ -3,7 +3,6 @@ import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
 import { ECacheStrategy } from '#providers/types'
 import { CApplicationCache } from '#providers/CacheProvider/CApplicationCache'
 import { CServerSessionCache } from '#providers/CacheProvider/CServerSessionCache'
-import { CMemoryCache } from '#providers/CacheProvider/CMemoryCache'
 import { CacheProviderFactory } from '#providers/CacheProvider/CacheProviderFactory'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 

@@ -305,7 +305,7 @@ KTabs
 <script lang="ts" setup>
 import { ref, watch, onMounted } from 'vue'
 import { CAPIFlatServerDataProvider, CFlatClientDataProvider } from '@katlux/providers'
-import { EDataFilterOperator, type IDataFilter, type TDataRow, type IKDatatableAction } from '@katlux/providers'
+import { EDataFilterOperator, type TDataRow, type IKDatatableAction } from '@katlux/providers'
 import { useDemoCrypto } from '~/composables/useDemoCrypto'
 
 const { getClientKey } = useDemoCrypto()

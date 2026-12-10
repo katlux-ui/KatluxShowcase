@@ -790,7 +790,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		}
 	}
 
-	override async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
+	override async loadPageData(_options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<void> {
 		if (!this._suppressOnDemandWarn && this.batchLoad === 'onDemand' && this.hasMissingBatches() && this._inFlightBatches.size === 0) {
 			const hasActiveFilter = Boolean(this.filter && this.filter.active !== false)
 			const hasActiveSort = Boolean(this.sortList && this.sortList.length > 0)

@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import {
 	compareValues,
 	applyOperator,
-	evaluateFilter,
 	filterData,
 	useFilterLogic
 } from '#providers/utils/filterLogic'

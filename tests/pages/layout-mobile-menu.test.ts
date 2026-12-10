@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DefaultLayout from '~/layouts/default.vue'
 import KLayout from '#toolkit/presets/default/components/KLayout/KLayout.vue'

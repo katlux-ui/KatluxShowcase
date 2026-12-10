@@ -3,7 +3,6 @@ import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
 import { CSearchIndex } from '#providers/EncryptionProvider/CSearchIndex'
 import { reencryptBatch } from '#providers/EncryptionProvider/reencryptDataset'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
-import { EDataFilterOperator } from '#providers/types'
 import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
 import type { IBlindIndexKeyring } from '#providers/EncryptionProvider/types'
 

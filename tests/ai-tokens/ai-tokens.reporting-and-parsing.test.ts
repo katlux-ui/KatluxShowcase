@@ -459,7 +459,7 @@ describe('ai-tokens parsing, formatting, search, and reporting alignment', () =>
 				{ step_index: 5, type: 'GENERIC', content: 'ok' }
 			]
 
-			const { convDir } = writeAntigravitySession(tempRoot, 'conv-file-filter', steps)
+			writeAntigravitySession(tempRoot, 'conv-file-filter', steps)
 			const allConvs = getConversations()
 
 			const logs: string[] = []

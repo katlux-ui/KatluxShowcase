@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import cachesHandler from '~/server/api/debug/caches.get'
 import removeCacheHandler from '~/server/api/debug/removeCache.delete'
 

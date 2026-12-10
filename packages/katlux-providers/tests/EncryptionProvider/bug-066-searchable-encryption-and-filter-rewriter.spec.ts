@@ -1,9 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
-	resolveBucketsForRange,
-	computeDateBucket,
-	computeSteppedBucket,
-	computeTierBucket
+	resolveBucketsForRange
 } from '#providers/EncryptionProvider/rangeBucketing'
 import {
 	rewriteEncryptedFilters,

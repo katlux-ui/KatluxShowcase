@@ -28,11 +28,9 @@ describe('BUG-037: Optimistic Mutations Encrypted Cache Invariants & Blind Index
 		}
 
 		let capturedMethod: string | null = null
-		let capturedBody: any = null
 
 		const mockFetch = vi.fn().mockImplementation((url: string, opts: any) => {
 			capturedMethod = opts?.method || 'GET'
-			capturedBody = opts?.body
 			if (capturedMethod === 'POST') {
 				// Server creates the record and echoes back the created item
 				const createdItem = opts?.body

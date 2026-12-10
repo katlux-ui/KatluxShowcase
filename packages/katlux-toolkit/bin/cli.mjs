@@ -10,7 +10,6 @@
  */
 
 import { spawn } from 'child_process'
-import { existsSync } from 'fs'
 import { resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { resolvePackageVersions } from './ai-init.mjs'
@@ -21,8 +20,6 @@ const RESET = '\x1b[0m'
 const CYAN = '\x1b[36m'
 const BOLD = '\x1b[1m'
 const RED = '\x1b[31m'
-const YELLOW = '\x1b[33m'
-const DIM = '\x1b[2m'
 
 export function printHelp() {
 	console.log(`

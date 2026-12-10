@@ -129,7 +129,7 @@ ShowcaseViewer(title="Datatable with Custom Cell Slots")
 				.name-cell
 					KIcon(iconname="user" :width="16" :height="16")
 					strong {{ value }}
-			template(#cell-email="{ value, row }")
+			template(#cell-email="{ value }")
 				a.email-link(:href="`mailto:${value}`") {{ value }}
 	template(#code)
 		CodeBlock

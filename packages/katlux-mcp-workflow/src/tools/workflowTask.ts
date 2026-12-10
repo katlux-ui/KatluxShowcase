@@ -13,7 +13,6 @@ import {
 	extractIdParts,
 	formatCanonicalPriority,
 	normalizeTaskStatus,
-	parseTaskMarkdown,
 	serializeCanonicalTask,
 	slugifyTitle
 } from '../parser.js'

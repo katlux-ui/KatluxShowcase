@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, ref, nextTick } from 'vue'
 import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
@@ -34,14 +34,12 @@ describe('BUG-045: Dataset-Scope Select All & Bulk Actions Contract', () => {
 
 		let receivedItems: any[] = []
 		let receivedSelectAll: any = null
-		let receivedFilter: any = null
 
 		const bulkAction: IKDatatableAction = {
 			label: 'Bulk Operation',
-			action: (rows: any[], selectAll: boolean, filter: any) => {
+			action: (rows: any[], selectAll: boolean, _filter: any) => {
 				receivedItems = rows
 				receivedSelectAll = selectAll
-				receivedFilter = filter
 			}
 		}
 

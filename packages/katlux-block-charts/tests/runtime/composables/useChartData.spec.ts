@@ -25,16 +25,14 @@ describe('useChartData', () => {
 	it('useChartData reactivity tracks full dataset without overwriting provider pageSize', () => {
 		const allItems = Array.from({ length: 150 }, (_, i) => ({ id: i, score: i }))
 		const pageItems = allItems.slice(0, 10)
-		let listener: (() => void) | null = null
 
 		const mockProvider: any = {
 			allData: allItems,
 			filteredData: allItems,
 			pageData: pageItems,
 			pageSize: 10,
-			subscribe: (cb: () => void) => {
-				listener = cb
-				return () => { listener = null }
+			subscribe: (_cb: () => void) => {
+				return () => {}
 			}
 		}
 

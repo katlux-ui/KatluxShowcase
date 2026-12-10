@@ -1,6 +1,5 @@
 import { computed, ref, watch, getCurrentInstance } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ADataProvider } from '@katlux/providers'
 import type { KPaginationProps, KPaginationEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 

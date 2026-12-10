@@ -1,5 +1,4 @@
 import { useRuntimeConfig, useAppConfig, useCookie, useNuxtApp, useState } from '#app'
-import type { Component } from 'vue'
 import type { PresetMetadata, PresetCache } from '@katlux/toolkit/types'
 
 export type { PresetMetadata, PresetCache } from '@katlux/toolkit/types'

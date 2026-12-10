@@ -218,7 +218,7 @@ describe('CAPIFlatClientDataProvider On-Demand Batch Loading Suite (TASK-055)', 
 		expect(requestCount).toBe(1)
 
 		// Trigger batch 3 twice simultaneously
-		const [p1, p2] = await Promise.all([
+		await Promise.all([
 			provider.loadBatch(3),
 			provider.loadBatch(3)
 		])

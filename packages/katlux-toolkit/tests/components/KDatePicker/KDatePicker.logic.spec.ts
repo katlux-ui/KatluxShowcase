@@ -126,7 +126,7 @@ describe('useKDatePickerLogic Unit Tests & Edge Cases', () => {
 				markedDays: [],
 			}
 
-			const { applyQuickPreset, _date, maskedModel, calendarShow, quickPresets } = useKDatePickerLogic(props)
+			const { applyQuickPreset, _date, calendarShow, quickPresets } = useKDatePickerLogic(props)
 
 			expect(quickPresets.map(p => p.id)).toEqual([
 				'today',
