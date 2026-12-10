@@ -331,7 +331,7 @@ KTabs
 
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue'
-import { CFlatClientDataProvider, CTreeClientDataProvider } from '@katlux/providers'
+import { CFlatClientDataProvider, CTreeClientDataProvider, type TDataRow } from '@katlux/providers'
 import { useDemoCrypto } from '~/composables/useDemoCrypto'
 
 const { getClientKey } = useDemoCrypto()
@@ -340,7 +340,7 @@ const isMultiSelect = ref(false)
 const hasSearch = ref(false)
 const selectedNode = ref(null)
 
-const validState = ref<any>(null)
+const validState = ref<'success' | 'warning' | 'error' | null>(null)
 const validText = ref('Please select a valid node')
 const validSelected = ref(null)
 
@@ -369,7 +369,7 @@ const treeData = [
 ]
 treeDataProvider.setData(treeData)
 
-const virtualSelectedNode = ref<any>(null)
+const virtualSelectedNode = ref<TDataRow | null>(null)
 const virtualTreeDataProvider = new CTreeClientDataProvider({
 	idKey: 'id',
 	parentKey: 'parentId',
@@ -417,7 +417,7 @@ const encryptedPickerProvider = new CTreeClientDataProvider({
 	}
 })
 
-const selectedEncryptedNode = ref<any>(null)
+const selectedEncryptedNode = ref<TDataRow | null>(null)
 const sampleEncryptedPickerNode = ref('Encrypting in-memory hierarchy...')
 const sampleDecryptedPickerNode = ref('Decrypting selected picker node...')
 
@@ -425,19 +425,19 @@ const syncPickerEncryptionInspector = () => {
 	const inactive = encryptedPickerProvider.allData?.[2]
 	if (inactive) {
 		sampleEncryptedPickerNode.value = JSON.stringify({
-			id: (inactive as any).id,
-			parentId: (inactive as any).parentId,
-			name: (inactive as any).name,
-			vaultCode: (inactive as any).vaultCode
+			id: inactive.id,
+			parentId: inactive.parentId,
+			name: inactive.name,
+			vaultCode: inactive.vaultCode
 		}, null, 2)
 	}
-	const active = selectedEncryptedNode.value || (encryptedPickerProvider as any).allVisibleRows?.[0]
+	const active = selectedEncryptedNode.value || encryptedPickerProvider.allVisibleRows?.[0]
 	if (active) {
 		sampleDecryptedPickerNode.value = JSON.stringify({
-			id: (active as any).id,
-			parentId: (active as any).parentId,
-			name: (active as any).name,
-			vaultCode: (active as any).vaultCode
+			id: active.id,
+			parentId: active.parentId,
+			name: active.name,
+			vaultCode: active.vaultCode
 		}, null, 2)
 	}
 }

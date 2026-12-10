@@ -1,6 +1,6 @@
 # [TASK-193-28] Eliminate no-explicit-any in @katlux/showcase component documentation pages
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/showcase
@@ -9,6 +9,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-10T00:47:34.412Z
 - **Updated**: 2026-12-10
+- **Closed At**: 2026-12-10T21:47:30.371Z
 
 ---
 
@@ -26,5 +27,5 @@ apps/showcase/pages/components/** (20 files)
 
 ## 3. Acceptance Criteria
 
-- [ ] Replace unintended explicit any usages in apps/showcase/pages/components/** (20 files, 117 warnings) with typed example row/node/handler definitions
-- [ ] Verify npm run ai:check and npm run ai:test pass cleanly
+- [x] Replace unintended explicit any usages in apps/showcase/pages/components/** (20 files, 117 warnings) with typed example row/node/handler definitions
+- [x] Verify npm run ai:check and npm run ai:test pass cleanly

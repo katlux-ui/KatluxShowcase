@@ -142,7 +142,7 @@ const items = [
 	{ id: 5, name: 'Backup.zip', status: 'locked' }
 ]
 
-const selectedRows = ref<any[]>([items[0], items[1]])
+const selectedRows = ref<typeof items>([items[0], items[1]])
 const selectAll = ref(false)
 
 function toggleSelection() {
@@ -158,19 +158,19 @@ const inlineActions: IKDatatableAction[] = [
 		label: 'Download',
 		icon: 'download',
 		type: 'primary',
-		action: (rows: any[]) => alert(`Downloading ${rows.length} file(s)`)
+		action: (rows: typeof items) => alert(`Downloading ${rows.length} file(s)`)
 	},
 	{
 		label: 'Archive',
 		icon: 'folder',
 		type: 'warning',
-		action: (rows: any[]) => alert(`Archiving ${rows.length} file(s)`)
+		action: (rows: typeof items) => alert(`Archiving ${rows.length} file(s)`)
 	},
 	{
 		label: 'Delete',
 		icon: 'trash',
 		type: 'danger',
-		action: (rows: any[]) => alert(`Deleting ${rows.length} file(s)`)
+		action: (rows: typeof items) => alert(`Deleting ${rows.length} file(s)`)
 	}
 ]
 
@@ -180,13 +180,13 @@ const menuActions: IKDatatableAction[] = [
 		label: 'Mark as Reviewed',
 		icon: 'check',
 		type: 'success',
-		action: (rows: any[]) => alert(`Marked ${rows.length} file(s) as reviewed`)
+		action: (rows: typeof items) => alert(`Marked ${rows.length} file(s) as reviewed`)
 	},
 	{
 		label: 'Send by Email',
 		icon: 'mail',
 		type: 'info',
-		action: (rows: any[]) => alert(`Sending ${rows.length} file(s) by email`)
+		action: (rows: typeof items) => alert(`Sending ${rows.length} file(s) by email`)
 	}
 ]
 </script>

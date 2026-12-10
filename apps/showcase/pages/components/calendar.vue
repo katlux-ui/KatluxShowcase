@@ -210,19 +210,19 @@ KTabs
 			description: 'This is my birthday',
 		},
 		{
-			date: formatIsoSlot(0, 9) as any,
+			date: formatIsoSlot(0, 9),
 			type: 'primary',
 			label: 'Team Sync',
 			description: 'Weekly sprint planning',
 		},
 		{
-			date: formatIsoSlot(1, 14) as any,
+			date: formatIsoSlot(1, 14),
 			type: 'success',
 			label: 'Client Demo',
 			description: 'Present Katlux Showcase',
 		},
 		{
-			date: formatIsoSlot(2, 11) as any,
+			date: formatIsoSlot(2, 11),
 			type: 'warning',
 			label: 'Code Review',
 			description: 'PR Walkthrough',

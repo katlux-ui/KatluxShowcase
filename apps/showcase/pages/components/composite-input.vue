@@ -80,6 +80,7 @@ KTabs
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
+import type { ICompositeItem } from '@katlux/toolkit/types'
 import { useDemoCrypto } from '~/composables/useDemoCrypto'
 import { ENCRYPTED_VAULT_CHANNELS } from '~/data/compositeInputExamples'
 import CompositeInputExamplesSection from '~/components/examples/composite-input/CompositeInputExamplesSection.vue'
@@ -100,7 +101,7 @@ const encryptedCompositeProvider = new CFlatClientDataProvider({
 
 const encryptedChannelSelection = ref('vault')
 const encryptedChannelInput = ref('AUTH-TOK-99812')
-const encryptedChannelData = ref<any[]>([{ selection: 'vault', value: 'AUTH-TOK-99812' }])
+const encryptedChannelData = ref<ICompositeItem[]>([{ selection: 'vault', value: 'AUTH-TOK-99812' }])
 const sampleEncryptedCompositeRow = ref('Encrypting in-memory channels...')
 const sampleDecryptedCompositeRow = ref('Decrypting active channel...')
 
@@ -108,17 +109,17 @@ const syncCompositeEncryptionInspector = () => {
 	const inactive = encryptedCompositeProvider.allData?.[1]
 	if (inactive) {
 		sampleEncryptedCompositeRow.value = JSON.stringify({
-			code: (inactive as any).code,
-			label: (inactive as any).label,
-			secretIdentifier: (inactive as any).secretIdentifier
+			code: inactive.code,
+			label: inactive.label,
+			secretIdentifier: inactive.secretIdentifier
 		}, null, 2)
 	}
 	const active = encryptedCompositeProvider.pageData?.[0]
 	if (active) {
 		sampleDecryptedCompositeRow.value = JSON.stringify({
-			code: (active as any).code,
-			label: (active as any).label,
-			secretIdentifier: (active as any).secretIdentifier
+			code: active.code,
+			label: active.label,
+			secretIdentifier: active.secretIdentifier
 		}, null, 2)
 	}
 }

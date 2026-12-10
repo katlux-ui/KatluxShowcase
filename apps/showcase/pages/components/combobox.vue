@@ -329,7 +329,7 @@ KTabs
 	const selectedItem = ref(items[2])
 	const selectedId = ref('Cherry')
 
-	const validState = ref<any>(null)
+	const validState = ref<'success' | 'warning' | 'error' | null>(null)
 	const validText = ref('Please select an item')
 	const selectedVal = ref(null)
 
@@ -347,7 +347,7 @@ KTabs
 	}))
 	const largePaginatedDataProvider = new CFlatClientDataProvider({ pageSize: 20 })
 	largePaginatedDataProvider.setData(largeItems)
-	const selectedVirtualItem = ref<any>(null)
+	const selectedVirtualItem = ref<number | string | null>(null)
 
 	// Encrypted Combobox DataProvider
 	const encryptedComboboxItems = [
@@ -368,7 +368,7 @@ KTabs
 		}
 	})
 
-	const selectedEncryptedOption = ref<any>(1)
+	const selectedEncryptedOption = ref<number | string | null>(1)
 	const sampleEncryptedComboboxRow = ref('Encrypting in-memory options...')
 	const sampleDecryptedComboboxRow = ref('Decrypting selected option...')
 
@@ -376,19 +376,19 @@ KTabs
 		const inactive = encryptedComboboxProvider.allData?.[1]
 		if (inactive) {
 			sampleEncryptedComboboxRow.value = JSON.stringify({
-				id: (inactive as any).id,
-				label: (inactive as any).label,
-				secretToken: (inactive as any).secretToken,
-				environment: (inactive as any).environment
+				id: inactive.id,
+				label: inactive.label,
+				secretToken: inactive.secretToken,
+				environment: inactive.environment
 			}, null, 2)
 		}
 		const active = encryptedComboboxProvider.pageData?.[0]
 		if (active) {
 			sampleDecryptedComboboxRow.value = JSON.stringify({
-				id: (active as any).id,
-				label: (active as any).label,
-				secretToken: (active as any).secretToken,
-				environment: (active as any).environment
+				id: active.id,
+				label: active.label,
+				secretToken: active.secretToken,
+				environment: active.environment
 			}, null, 2)
 		}
 	}

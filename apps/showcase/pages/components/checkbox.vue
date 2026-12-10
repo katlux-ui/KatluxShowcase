@@ -157,7 +157,7 @@ import { CFlatClientDataProvider } from '@katlux/providers'
 const checkbox1Checked = ref(false)
 const checkbox2Checked = ref(false)
 
-const validState = ref<any>(null)
+const validState = ref<'success' | 'warning' | 'error' | null>(null)
 const validText = ref('You must agree to continue')
 const validCheck = ref(false)
 

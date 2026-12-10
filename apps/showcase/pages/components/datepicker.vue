@@ -214,7 +214,7 @@ KTabs
 	const _isCalendarOpen = ref(false)
 	const rangeDate = ref<[Date, Date] | null>(null)
 
-	const validState = ref<any>(null)
+	const validState = ref<'success' | 'warning' | 'error' | null>(null)
 	const validText = ref('Date must be in the future')
 	const validDate = ref('')
 

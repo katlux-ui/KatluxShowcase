@@ -353,21 +353,21 @@ const syncIteratorEncryptionInspector = () => {
 	const inactive = encryptedIteratorProvider.allData?.[12]
 	if (inactive) {
 		sampleEncryptedIteratorRow.value = JSON.stringify({
-			id: (inactive as any).id,
-			name: (inactive as any).name,
-			diagnosis: (inactive as any).diagnosis,
-			ssn: (inactive as any).ssn,
-			billing: (inactive as any).billing
+			id: inactive.id,
+			name: inactive.name,
+			diagnosis: inactive.diagnosis,
+			ssn: inactive.ssn,
+			billing: inactive.billing
 		}, null, 2)
 	}
 	const active = encryptedIteratorProvider.pageData?.[0]
 	if (active) {
 		sampleDecryptedIteratorRow.value = JSON.stringify({
-			id: (active as any).id,
-			name: (active as any).name,
-			diagnosis: (active as any).diagnosis,
-			ssn: (active as any).ssn,
-			billing: (active as any).billing
+			id: active.id,
+			name: active.name,
+			diagnosis: active.diagnosis,
+			ssn: active.ssn,
+			billing: active.billing
 		}, null, 2)
 	}
 }

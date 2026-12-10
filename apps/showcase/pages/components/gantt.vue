@@ -78,7 +78,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, type ComponentPublicInstance } from 'vue'
 import { CTreeClientDataProvider } from '@katlux/providers'
 import { useDemoCrypto } from '~/composables/useDemoCrypto'
 import { ENCRYPTED_GANTT_RESOURCES } from '~/data/ganttExamples'
@@ -95,7 +95,7 @@ const encryptedGanttColumns = [
 
 const encryptedGanttStartingPoint = ref('2026-03-01')
 const encryptedGanttEndingPoint = ref('2026-03-15')
-const encryptedGanttRef = ref<any>(null)
+const encryptedGanttRef = ref<ComponentPublicInstance | null>(null)
 
 const encryptedGanttResources = ENCRYPTED_GANTT_RESOURCES
 
@@ -117,19 +117,19 @@ const syncGanttEncryptionInspector = () => {
 	const inactive = encryptedGanttProvider.allData?.[1]
 	if (inactive) {
 		sampleEncryptedGanttRow.value = JSON.stringify({
-			id: (inactive as any).id,
-			resource: (inactive as any).resource,
-			department: (inactive as any).department,
-			budget: (inactive as any).budget
+			id: inactive.id,
+			resource: inactive.resource,
+			department: inactive.department,
+			budget: inactive.budget
 		}, null, 2)
 	}
-	const active = (encryptedGanttProvider as any).allVisibleRows?.[0] || encryptedGanttProvider.pageData?.[0]
+	const active = encryptedGanttProvider.allVisibleRows?.[0] || encryptedGanttProvider.pageData?.[0]
 	if (active) {
 		sampleDecryptedGanttRow.value = JSON.stringify({
-			id: (active as any).id,
-			resource: (active as any).resource,
-			department: (active as any).department,
-			budget: (active as any).budget
+			id: active.id,
+			resource: active.resource,
+			department: active.department,
+			budget: active.budget
 		}, null, 2)
 	}
 }

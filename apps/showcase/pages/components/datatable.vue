@@ -179,6 +179,7 @@ KTabs
 <script lang="ts" setup>
 import { ref, watch, onMounted } from 'vue'
 import { CAPIFlatServerDataProvider, CFlatClientDataProvider, EDataFilterOperator, ECacheStrategy } from '@katlux/providers'
+import type { IDataResult } from '@katlux/providers'
 import { useDemoCrypto } from '~/composables/useDemoCrypto'
 import { generateEncryptedEmployeeRows } from '~/data/datatableExamples'
 import DatatableBasicAndBatchExamples from '~/components/examples/datatable/DatatableBasicAndBatchExamples.vue'
@@ -211,20 +212,20 @@ const syncEncryptionInspector = () => {
 	const inactive = encryptedDataProvider.allData?.[sampleIdx]
 	if (inactive) {
 		sampleEncryptedRow.value = JSON.stringify({
-			id: (inactive as any).id,
-			name: (inactive as any).name,
-			salary: (inactive as any).salary,
-			secretCode: (inactive as any).secretCode
+			id: inactive.id,
+			name: inactive.name,
+			salary: inactive.salary,
+			secretCode: inactive.secretCode
 		}, null, 2)
 	}
 
 	const active = encryptedDataProvider.pageData?.[0]
 	if (active) {
 		sampleDecryptedRow.value = JSON.stringify({
-			id: (active as any).id,
-			name: (active as any).name,
-			salary: (active as any).salary,
-			secretCode: (active as any).secretCode
+			id: active.id,
+			name: active.name,
+			salary: active.salary,
+			secretCode: active.secretCode
 		}, null, 2)
 	}
 }
@@ -297,7 +298,7 @@ const serverSideEncryptedDataProvider = new CAPIFlatServerDataProvider({
 })
 serverSideEncryptedDataProvider.setAPIUrl('/api/encryptedDataList')
 
-serverSideEncryptedDataProvider.requestProvider.onDataReceived((data: any) => {
+serverSideEncryptedDataProvider.requestProvider.onDataReceived<IDataResult>((data) => {
 	if (data) {
 		if (data.rowCount !== undefined) {
 			encryptedServerFilteredCount.value = data.rowCount
@@ -319,11 +320,11 @@ serverSideEncryptedDataProvider.subscribe(() => {
 	const firstDec = serverSideEncryptedDataProvider.pageData?.[0]
 	if (firstDec) {
 		sampleServerDecryptedRow.value = JSON.stringify({
-			id: (firstDec as any).id,
-			name: (firstDec as any).name,
-			email: (firstDec as any).email,
-			role: (firstDec as any).role,
-			salary: (firstDec as any).salary
+			id: firstDec.id,
+			name: firstDec.name,
+			email: firstDec.email,
+			role: firstDec.role,
+			salary: firstDec.salary
 		}, null, 2)
 	}
 	if (serverSideEncryptedDataProvider.rowCount !== undefined) {

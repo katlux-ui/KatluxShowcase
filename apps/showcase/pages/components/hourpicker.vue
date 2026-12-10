@@ -184,7 +184,7 @@ const _time5 = ref('12:00')
 const _time6 = ref('')
 const _isOpen1 = ref(false)
 
-const validState = ref<any>(null)
+const validState = ref<'success' | 'warning' | 'error' | null>(null)
 const validText = ref('Selected time is outside working hours')
 const validTime = ref('')
 
