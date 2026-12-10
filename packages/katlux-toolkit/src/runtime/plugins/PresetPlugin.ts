@@ -1,5 +1,6 @@
 import { defineNuxtPlugin, useHead, useAppConfig, useState } from '#app'
 import { ref, watch } from 'vue'
+import type { IKatluxToolkitPresetConfig } from '@katlux/toolkit/types'
 import { PresetResolver } from '../utils/PresetResolver'
 
 /**
@@ -18,7 +19,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 
 	// Ensure appConfig stays synchronized with resolved initial preset (from cookie/SSR)
 	if (appConfig?.katluxToolkit && activePresetState.value) {
-		(appConfig.katluxToolkit as any).activePreset = activePresetState.value
+		(appConfig.katluxToolkit as IKatluxToolkitPresetConfig).activePreset = activePresetState.value
 	}
 
 	// Derive the active preset string (join preset stack into space-separated string for [data-preset~="..."])
@@ -47,7 +48,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 		if (newPreset) {
 			currentPreset.value = resolvePresetString(newPreset)
 			if (appConfig?.katluxToolkit && JSON.stringify(appConfig.katluxToolkit.activePreset) !== JSON.stringify(newPreset)) {
-				(appConfig.katluxToolkit as any).activePreset = newPreset
+				(appConfig.katluxToolkit as IKatluxToolkitPresetConfig).activePreset = newPreset
 			}
 			nuxtApp.runWithContext(() => {
 				resolver.setActivePreset(newPreset)
@@ -56,7 +57,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 	})
 
 	if (appConfig?.katluxToolkit) {
-		watch(() => (appConfig.katluxToolkit as any)?.activePreset, (newPreset) => {
+		watch(() => (appConfig.katluxToolkit as IKatluxToolkitPresetConfig | undefined)?.activePreset, (newPreset) => {
 			if (newPreset) {
 				currentPreset.value = resolvePresetString(newPreset)
 				if (JSON.stringify(activePresetState.value) !== JSON.stringify(newPreset)) {

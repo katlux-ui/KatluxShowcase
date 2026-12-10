@@ -128,7 +128,12 @@ export default withNuxt(
 			'packages/katlux-toolkit/types.ts',
 			'packages/katlux-toolkit/src/env.d.ts',
 			'packages/katlux-toolkit/src/module.ts',
-			'packages/katlux-toolkit/src/runtime/composables/**'
+			'packages/katlux-toolkit/src/runtime/composables/**',
+			'packages/katlux-toolkit/src/runtime/hydration/**',
+			'packages/katlux-toolkit/src/runtime/plugins/**',
+			'packages/katlux-toolkit/src/runtime/directives/**',
+			'packages/katlux-toolkit/src/runtime/server/**',
+			'packages/katlux-toolkit/src/runtime/utils/**'
 		],
 		rules: {
 			'@typescript-eslint/no-explicit-any': 'error'

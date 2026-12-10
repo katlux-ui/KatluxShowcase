@@ -1,5 +1,11 @@
 import { useRuntimeConfig, useAppConfig, useCookie, useNuxtApp, useState } from '#app'
-import type { PresetMetadata, PresetCache } from '@katlux/toolkit/types'
+import type {
+	IKatluxRuntimeConfig,
+	IKatluxToolkitPresetConfig,
+	INuxtAppWithPresetResolver,
+	PresetMetadata,
+	PresetCache
+} from '@katlux/toolkit/types'
 
 export type { PresetMetadata, PresetCache } from '@katlux/toolkit/types'
 
@@ -39,13 +45,13 @@ export class PresetResolver {
 					this.activePreset = presetCookie.value as string
 				}
 				if (appConfig.katluxToolkit) {
-					(appConfig.katluxToolkit as any).activePreset = this.activePreset
+					(appConfig.katluxToolkit as IKatluxToolkitPresetConfig).activePreset = this.activePreset
 				}
 			} else if (appConfig.katluxToolkit?.activePreset) {
-				this.activePreset = appConfig.katluxToolkit.activePreset as any
+				this.activePreset = appConfig.katluxToolkit.activePreset as string | string[]
 			}
 
-			const publicConfig = (runtimeConfig as any)?.public
+			const publicConfig = (runtimeConfig as IKatluxRuntimeConfig)?.public
 			if (publicConfig?.katluxToolkit?.presetsDir) {
 				this.presetsDir = publicConfig.katluxToolkit.presetsDir as string
 			}
@@ -109,7 +115,7 @@ export class PresetResolver {
 			try {
 				const appConfig = useAppConfig()
 				if (appConfig?.katluxToolkit) {
-					(appConfig.katluxToolkit as any).activePreset = presetName
+					(appConfig.katluxToolkit as IKatluxToolkitPresetConfig).activePreset = presetName
 				}
 			} catch {
 				// Outside active Nuxt context
@@ -164,6 +170,6 @@ export class PresetResolver {
  * Factory function to get the PresetResolver instance
  */
 export function usePresetResolver(): PresetResolver {
-	const nuxtApp = useNuxtApp() as any
+	const nuxtApp = useNuxtApp() as unknown as INuxtAppWithPresetResolver<PresetResolver>
 	return nuxtApp.$presetResolver as PresetResolver
 }

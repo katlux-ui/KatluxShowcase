@@ -1,4 +1,4 @@
-import type { TemplateMetadata } from '@katlux/toolkit/types'
+import type { INuxtAppWithTemplateResolver, TemplateMetadata } from '@katlux/toolkit/types'
 import { PresetResolver, usePresetResolver } from './PresetResolver'
 import { useNuxtApp } from '#app'
 
@@ -28,8 +28,9 @@ export class TemplateResolver extends PresetResolver {
 export function useTemplateResolver(): TemplateResolver {
 	try {
 		const nuxtApp = useNuxtApp()
-		if ((nuxtApp as any)?.$templateResolver) {
-			return (nuxtApp as any).$templateResolver
+		const existingResolver = (nuxtApp as unknown as INuxtAppWithTemplateResolver<TemplateResolver>)?.$templateResolver
+		if (existingResolver) {
+			return existingResolver
 		}
 		const nuxtPresetResolver = usePresetResolver()
 		const tr = new TemplateResolver()

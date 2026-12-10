@@ -1,4 +1,4 @@
-import type { Component, ComputedRef, MaybeRefOrGetter, Ref, ShallowRef, WritableComputedRef } from 'vue'
+import type { Component, ComponentPublicInstance, ComputedRef, MaybeRefOrGetter, Ref, ShallowRef, WritableComputedRef } from 'vue'
 import type {
 	ADataProvider,
 	CFlatClientDataProvider,
@@ -89,6 +89,84 @@ export interface IKatluxAppConfigCompat {
 export interface IKatluxContextGlobals {
 	useRequestEvent?: () => unknown
 	useNuxtApp?: () => { ssrContext?: { event?: unknown } }
+}
+
+export interface IVNodeLike {
+	el?: Node | null
+	anchor?: Node | null
+	component?: { subTree?: IVNodeLike | null } | null
+	children?: unknown
+}
+
+export interface IComponentInstanceLike {
+	$el?: Node | null
+	$?: { subTree?: IVNodeLike | null } | null
+}
+
+export type TExtraInsideTarget =
+	| string
+	| Node
+	| HTMLElement
+	| Ref<unknown>
+	| ComponentPublicInstance
+	| { $el?: unknown }
+	| ((target: HTMLElement) => boolean)
+
+export type TUnwrappedExtraInsideTarget = Exclude<TExtraInsideTarget, Ref<unknown>>
+
+export interface IClickOutsideOptions {
+	handler: (event: Event) => void
+	extraInside?: TExtraInsideTarget | TExtraInsideTarget[]
+}
+
+export interface INuxtHydrationAppLike {
+	runWithContext?: <T>(fn: () => T) => T
+	payload?: {
+		data?: Record<string, unknown>
+	}
+	ssrContext?: {
+		payload?: {
+			data?: Record<string, unknown>
+		}
+	}
+}
+
+export interface IKatluxToolkitPresetConfig {
+	activePreset?: string | string[]
+}
+
+export interface IKatluxRuntimeConfig {
+	public?: {
+		katluxToolkit?: {
+			presetsDir?: string
+		}
+	}
+}
+
+export interface INuxtAppWithPresetResolver<T = unknown> {
+	$presetResolver?: T
+}
+
+export interface INuxtAppWithTemplateResolver<T = unknown> {
+	$templateResolver?: T
+}
+
+export type TUseRequestHeaders = (include?: string[]) => Record<string, string | undefined>
+
+export interface IKatluxCompatGlobals {
+	useNuxtApp?: (...args: never[]) => unknown
+	useAsyncData?: (...args: never[]) => unknown
+	useNuxtData?: (...args: never[]) => unknown
+	clearNuxtData?: (...args: never[]) => unknown
+	useRoute?: (...args: never[]) => unknown
+	useRouter?: (...args: never[]) => unknown
+	onNuxtReady?: (...args: never[]) => unknown
+	useRequestEvent?: (...args: never[]) => unknown
+	useRequestHeaders?: TUseRequestHeaders
+}
+
+export interface IKatluxEventGlobal<TEvent = unknown> {
+	__katlux_get_event?: () => TEvent | undefined
 }
 
 export type TKatluxI18nParams = Record<string, unknown>

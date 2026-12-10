@@ -1,9 +1,10 @@
 import { defineNuxtPlugin, useNuxtApp, useAsyncData, useNuxtData, clearNuxtData, useRoute, useRouter, onNuxtReady, useRequestEvent } from '#app'
 import * as nuxtAppModule from '#app'
 import { setHydrationAdapter, RequestProvider } from '@katlux/providers'
+import type { IKatluxCompatGlobals, TUseRequestHeaders } from '@katlux/toolkit/types'
 import { NuxtHydrationAdapter } from '../hydration/NuxtHydrationAdapter'
 
-const _useRequestHeaders = (nuxtAppModule as Record<string, any>).useRequestHeaders
+const _useRequestHeaders = (nuxtAppModule as Record<string, unknown>).useRequestHeaders as TUseRequestHeaders | undefined
 
 /**
  * nuxtCompatPlugin
@@ -24,7 +25,7 @@ export default defineNuxtPlugin((_nuxtApp) => {
 		return null
 	})
 
-	const _global = globalThis as any
+	const _global = globalThis as unknown as IKatluxCompatGlobals
 	_global.useNuxtApp = useNuxtApp
 	_global.useAsyncData = useAsyncData
 	_global.useNuxtData = useNuxtData

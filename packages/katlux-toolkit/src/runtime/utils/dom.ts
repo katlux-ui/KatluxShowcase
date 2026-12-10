@@ -1,9 +1,13 @@
-import { unref } from 'vue'
-import type { MeasurableAndFocusableElement } from '@katlux/toolkit/types'
+import { isRef } from 'vue'
+import type {
+	IComponentInstanceLike,
+	IVNodeLike,
+	MeasurableAndFocusableElement
+} from '@katlux/toolkit/types'
 
 export type { MeasurableAndFocusableElement, DomTargetLike } from '@katlux/toolkit/types'
 
-function collectVNodeElements(vnode: any, out: Element[]): void {
+function collectVNodeElements(vnode: IVNodeLike | null | undefined, out: Element[]): void {
 	if (!vnode) return
 
 	// Prefer bounded DOM sibling walk when Vue provides both fragment start (`el`) and end (`anchor`)
@@ -32,7 +36,7 @@ function collectVNodeElements(vnode: any, out: Element[]): void {
 	if (Array.isArray(vnode.children)) {
 		for (const child of vnode.children) {
 			if (child && typeof child === 'object') {
-				collectVNodeElements(child, out)
+				collectVNodeElements(child as IVNodeLike, out)
 			}
 		}
 	}
@@ -43,7 +47,7 @@ function collectVNodeElements(vnode: any, out: Element[]): void {
  * `ComponentPublicInstance` (including multi-root fragment components), or raw `Node`/`Element`.
  */
 export function resolveElements(target: unknown): Element[] {
-	const raw = unref(target as any)
+	const raw: unknown = isRef(target) ? target.value : target
 	if (!raw) return []
 
 	if (Array.isArray(raw)) {
@@ -63,7 +67,7 @@ export function resolveElements(target: unknown): Element[] {
 	}
 
 	if (typeof raw === 'object') {
-		const obj = raw as any
+		const obj = raw as IComponentInstanceLike
 		if (obj.$el) {
 			if (obj.$el.nodeType === 1) {
 				return [obj.$el as Element]
@@ -89,10 +93,10 @@ export function resolveElements(target: unknown): Element[] {
  * from a ref, `ComponentPublicInstance` (single-root or fragment), or element.
  */
 export function resolveElement<T extends Element = MeasurableAndFocusableElement>(target: unknown): T | null {
-	const raw = unref(target as any)
+	const raw: unknown = isRef(target) ? target.value : target
 	if (!raw) return null
 
-	if (typeof raw === 'object' && typeof raw.getBoundingClientRect === 'function' && !('$el' in raw)) {
+	if (typeof raw === 'object' && 'getBoundingClientRect' in raw && typeof (raw as { getBoundingClientRect?: unknown }).getBoundingClientRect === 'function' && !('$el' in raw)) {
 		return raw as T
 	}
 
@@ -109,14 +113,14 @@ export function resolveElement<T extends Element = MeasurableAndFocusableElement
  * (including multi-root fragment components), returning `true` when a target was focused.
  */
 export function focusTarget(target: unknown): boolean {
-	const raw = unref(target as any)
+	const raw: unknown = isRef(target) ? target.value : target
 	if (!raw) return false
 
 	// Component instances / plain focus mocks expose .focus(); DOM nodes still use the
 	// focusability check below so a non-focusable wrapper delegates to its inner control.
 	const isDomNode = typeof Node !== 'undefined' && raw instanceof Node
-	if (!isDomNode && typeof (raw as any).focus === 'function') {
-		;(raw as any).focus()
+	if (!isDomNode && (typeof raw === 'object' || typeof raw === 'function') && typeof (raw as { focus?: unknown }).focus === 'function') {
+		;(raw as { focus: () => void }).focus()
 		return true
 	}
 
@@ -159,7 +163,7 @@ export function resolveModalTeleportTarget(
 ): string {
 	if (explicitTeleportTo) return explicitTeleportTo
 
-	const resolvedId = unref(modalPortalId as any)
+	const resolvedId: unknown = isRef(modalPortalId) ? modalPortalId.value : modalPortalId
 	if (typeof resolvedId === 'string' && resolvedId.length > 0) {
 		if (typeof document !== 'undefined') {
 			if (document.getElementById(resolvedId)) {
