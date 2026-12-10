@@ -1,7 +1,7 @@
 import { inject, ref, computed, watch, onUnmounted, getCurrentInstance, type PropType } from 'vue'
-import type { KTabItemProps } from '@katlux/toolkit/types'
+import type { KTabItemProps, IKTabRegisteredItem } from '@katlux/toolkit/types'
 
-export type { KTabItemProps } from '@katlux/toolkit/types'
+export type { KTabItemProps, IKTabRegisteredItem } from '@katlux/toolkit/types'
 
 export const KTabItemDefaultProps = {
 	title: {
@@ -23,9 +23,9 @@ export const KTabItemDefaultProps = {
 
 export function useKTabItemLogic(props: KTabItemProps) {
 	const hasInstance = !!getCurrentInstance()
-	const register = hasInstance ? inject<((item: any) => number) | undefined>('tabRegister', undefined) : undefined
-	const unregister = hasInstance ? inject<((item: any) => void) | undefined>('tabUnregister', undefined) : undefined
-	const getIndex = hasInstance ? inject<((item: any) => number) | undefined>('tabGetIndex', undefined) : undefined
+	const register = hasInstance ? inject<((item: IKTabRegisteredItem) => number) | undefined>('tabRegister', undefined) : undefined
+	const unregister = hasInstance ? inject<((item: IKTabRegisteredItem) => void) | undefined>('tabUnregister', undefined) : undefined
+	const getIndex = hasInstance ? inject<((item: IKTabRegisteredItem) => number) | undefined>('tabGetIndex', undefined) : undefined
 	const toggle = hasInstance ? inject<((index: number) => void) | undefined>('tabToggle', undefined) : undefined
 	const isOpenFn = hasInstance ? inject<((index: number) => boolean) | undefined>('tabIsOpen', undefined) : undefined
 	const isControlled = hasInstance ? inject<() => boolean>('tabIsControlled', () => false) : (() => false)

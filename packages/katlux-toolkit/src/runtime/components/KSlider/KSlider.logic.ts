@@ -1,4 +1,4 @@
-import { computed } from 'vue'
+import { computed, type Ref } from 'vue'
 import type { KSliderProps } from '@katlux/toolkit/types'
 
 export type { KSliderProps } from '@katlux/toolkit/types'
@@ -8,7 +8,7 @@ export type { KSliderProps } from '@katlux/toolkit/types'
  * 
  * Contains all business logic for the KSlider component
  */
-export function useKSliderLogic(props: KSliderProps, valueModel: any) {
+export function useKSliderLogic(props: KSliderProps, valueModel?: Readonly<Ref<number | undefined>>) {
 	// Computed properties for range bounds
 	const rangeMin = computed(() => props.min ?? 0)
 	const rangeMax = computed(() => props.max ?? 100)

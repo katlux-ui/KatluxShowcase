@@ -686,6 +686,11 @@ export interface KToastProps {
 	pauseOnHover?: boolean
 }
 
+export interface KToastEmits {
+	(e: 'update:modelValue', value: boolean): void
+	(e: 'close'): void
+}
+
 export interface KToastOptions {
 	id?: string | number
 	text?: string
@@ -1272,6 +1277,14 @@ export interface KMultiTabsGroup {
 export type MultiTabsTab = KMultiTabsTab
 export type MultiTabsGroup = KMultiTabsGroup
 
+export interface KMultiTabsProps {
+	modelValue?: readonly KMultiTabsGroup[]
+}
+
+export interface KMultiTabsEmits {
+	(e: 'update:modelValue', value: KMultiTabsGroup[]): void
+}
+
 export interface KPaginationProps {
 	dataProvider?: ADataProvider
 	modelValue?: number
@@ -1326,6 +1339,13 @@ export interface KSliderProps {
 export interface KTabItemProps {
 	title: string
 	isOpen?: boolean
+	name?: string
+	value?: string | number
+}
+
+export interface IKTabRegisteredItem {
+	title: string
+	isOpen?: boolean | string
 	name?: string
 	value?: string | number
 }

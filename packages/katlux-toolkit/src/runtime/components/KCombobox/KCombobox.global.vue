@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { useKComboboxLogic, KComboboxDefaultProps, type KComboboxProps, type KComboboxEmits } from './KCombobox.logic'
+import type { DomTargetLike } from '@katlux/toolkit/types'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, ref, watch } from 'vue'
 import KComboboxDefault from '../../presets/default/components/KCombobox/KCombobox.vue'
@@ -7,7 +8,7 @@ import { focusTarget } from '../../utils/dom'
 
 const props = defineProps(KComboboxDefaultProps)
 const emit = defineEmits<KComboboxEmits>()
-const presetRef = ref<any>(null)
+const presetRef = ref<DomTargetLike>(null)
 
 // Use the logic composable
 const {

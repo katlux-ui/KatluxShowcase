@@ -1,5 +1,5 @@
 import { ref, computed, watch } from 'vue'
-import type { KAlertType, KAlertProps } from '@katlux/toolkit/types'
+import type { KAlertType, KAlertProps, KAlertEmits } from '@katlux/toolkit/types'
 
 export type { KAlertType, KAlertProps, KAlertEmits } from '@katlux/toolkit/types'
 
@@ -12,7 +12,7 @@ export const KAlertDefaultProps: KAlertProps = {
 
 export function useKAlertLogic(
 	props: KAlertProps,
-	emit: ((event: 'update:modelValue', value: boolean) => void) & ((event: 'dismiss') => void) | ((event: any, ...args: any[]) => void)
+	emit: KAlertEmits
 ) {
 	const visible = ref(props.modelValue ?? true)
 

@@ -1,6 +1,6 @@
 # [TASK-193-24] Eliminate no-explicit-any in @katlux/toolkit form, tab, and overlay runtime components
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/toolkit
@@ -8,6 +8,8 @@
 - **Related Tasks**: TASK-193-12, TASK-193-21, TASK-193-23
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-10T00:47:33.615Z
+- **Updated**: 2026-12-10
+- **Closed At**: 2026-12-10T15:28:27.882Z
 
 ---
 
@@ -25,7 +27,7 @@ packages/katlux-toolkit/src/runtime/components/{KAccordion,KAlert,KCalendar,KChe
 
 ## 3. Acceptance Criteria
 
-- [ ] Replace unintended explicit any usages in form and input runtime components (KCalendar, KCheckbox, KCombobox, KCompositeInput, KDatePicker, KRadiobox, KRangeSlider, KSlider, KTextbox)
-- [ ] Replace unintended explicit any usages in layout, tab, and overlay runtime components (KAccordion, KAlert, KContextMenu, KMultiTabs, KTabs, KToast)
-- [ ] Promote packages/katlux-toolkit/src/runtime/components/** to error in eslint.config.mjs once both runtime/components tasks are complete
-- [ ] Verify npm run ai:check and npm run ai:test pass cleanly
+- [x] Replace unintended explicit any usages in form and input runtime components (KCalendar, KCheckbox, KCombobox, KCompositeInput, KDatePicker, KRadiobox, KRangeSlider, KSlider, KTextbox)
+- [x] Replace unintended explicit any usages in layout, tab, and overlay runtime components (KAccordion, KAlert, KContextMenu, KMultiTabs, KTabs, KToast)
+- [x] Promote packages/katlux-toolkit/src/runtime/components/** to error in eslint.config.mjs once both runtime/components tasks are complete
+- [x] Verify npm run ai:check and npm run ai:test pass cleanly

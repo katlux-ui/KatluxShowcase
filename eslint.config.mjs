@@ -129,6 +129,7 @@ export default withNuxt(
 			'packages/katlux-toolkit/src/env.d.ts',
 			'packages/katlux-toolkit/src/module.ts',
 			'packages/katlux-toolkit/src/runtime/composables/**',
+			'packages/katlux-toolkit/src/runtime/components/**',
 			'packages/katlux-toolkit/src/runtime/hydration/**',
 			'packages/katlux-toolkit/src/runtime/plugins/**',
 			'packages/katlux-toolkit/src/runtime/directives/**',

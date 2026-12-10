@@ -140,8 +140,8 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 				boundElement = resolveElement(props.target)
 			}
 		} else if (sourceRef.value) {
-			const rawSource = sourceRef.value as any
-			boundElement = rawSource.parentElement ?? resolveElement(rawSource)?.parentElement ?? null
+			const rawSource = sourceRef.value
+			boundElement = (rawSource as { parentElement?: HTMLElement | null }).parentElement ?? resolveElement(rawSource)?.parentElement ?? null
 		}
 
 		if (boundElement && typeof boundElement.addEventListener === 'function') {

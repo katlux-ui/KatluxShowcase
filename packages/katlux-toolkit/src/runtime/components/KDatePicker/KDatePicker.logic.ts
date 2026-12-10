@@ -238,7 +238,7 @@ export function areDateValuesEqual(a: unknown, b: unknown, valueMode: TDatePicke
 
 export function useKDatePickerLogic(props: KDatePickerProps) {
 	const { t } = useKatluxI18n()
-	const _date = ref<any>(props.range ? [] : '')
+	const _date = ref<Date | string | (Date | string | null)[]>(props.range ? [] : '')
 	const maskedModel = ref<string>('')
 	const calendarShow = ref(false)
 	const isDateOnly = () => props.valueMode === 'date-only'
@@ -461,7 +461,7 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 		calendarShow.value = false
 	}
 
-	const syncValue = (val: any) => {
+	const syncValue = (val: Date | string | (Date | string | null)[] | null | undefined) => {
 		if (val === undefined || val === null || val === '') {
 			_date.value = props.range ? [] : ''
 			maskedModel.value = ''

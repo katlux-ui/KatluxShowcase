@@ -1,4 +1,4 @@
-import { computed, type PropType } from 'vue'
+import { computed, type PropType, type Ref } from 'vue'
 import type { KCheckboxProps } from '@katlux/toolkit/types'
 
 export type { KCheckboxProps } from '@katlux/toolkit/types'
@@ -8,7 +8,7 @@ export type { KCheckboxProps } from '@katlux/toolkit/types'
  * 
  * Contains all business logic for the KCheckbox component
  */
-export function useKCheckboxLogic(props: KCheckboxProps, model: any) {
+export function useKCheckboxLogic<T = unknown>(props: KCheckboxProps, model: Ref<T>) {
 	const isDisabled = computed(() => props.disabled)
 	const checkboxValue = computed(() => props.value)
 	const label = computed(() => props.label)
@@ -30,7 +30,7 @@ export const KCheckboxDefaultProps = {
 		default: false,
 	},
 	value: {
-		type: [String, Number, Boolean, Object] as PropType<any>,
+		type: [String, Number, Boolean, Object] as PropType<KCheckboxProps['value']>,
 		default: undefined,
 	},
 	validation: {

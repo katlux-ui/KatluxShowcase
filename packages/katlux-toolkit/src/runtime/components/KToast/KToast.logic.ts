@@ -1,7 +1,7 @@
 import { watch, onScopeDispose, getCurrentScope, type PropType } from 'vue'
-import type { KToastType, KToastProps } from '@katlux/toolkit/types'
+import type { KToastType, KToastProps, KToastEmits } from '@katlux/toolkit/types'
 
-export type { KToastType, KToastPosition, KToastProps } from '@katlux/toolkit/types'
+export type { KToastType, KToastPosition, KToastProps, KToastEmits } from '@katlux/toolkit/types'
 
 export const KToastDefaultProps = {
 	modelValue: {
@@ -34,8 +34,8 @@ export const KToastDefaultProps = {
 	}
 }
 
-export function useKToastLogic(props: KToastProps, emit: any) {
-	let timeoutId: any = null
+export function useKToastLogic(props: KToastProps, emit: KToastEmits) {
+	let timeoutId: ReturnType<typeof setTimeout> | null = null
 	let startTime = 0
 	let remaining = props.timeout ?? 3000
 	let isPaused = false

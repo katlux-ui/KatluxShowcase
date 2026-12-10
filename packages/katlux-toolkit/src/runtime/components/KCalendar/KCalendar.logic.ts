@@ -51,13 +51,13 @@ export const KCalendarDefaultProps = {
 
 export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 	const initialDay = (props.modelValue !== undefined ? props.modelValue : props.selectedDay) || ''
-	const monthSelectedDay = ref<any>(initialDay)
+	const monthSelectedDay = ref<Date | string | (Date | string | null)[]>(initialDay)
 	const actualMonth = ref()
 	const actualYear = ref()
 
 	const activeDate = ref<Date>(new Date())
 
-	function initViewFromDate(dateInput: Date | string | (Date | string)[] | undefined | null) {
+	function initViewFromDate(dateInput: Date | string | (Date | string | null)[] | undefined | null) {
 		if (!dateInput) return false
 		const target = Array.isArray(dateInput) ? dateInput[0] : dateInput
 		if (!target) return false
@@ -98,10 +98,10 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 					initViewFromDate(newValue[0])
 				}
 			} else {
-				monthSelectedDay.value = (newValue as any) ?? ''
+				monthSelectedDay.value = newValue ?? ''
 				// If the calendar view hasn't been set yet (no day prop), sync view to selectedDay / modelValue
 				if (!props.day && actualYear.value === undefined && newValue) {
-					initViewFromDate(newValue as any)
+					initViewFromDate(newValue)
 				}
 			}
 		},
@@ -115,9 +115,9 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 				return
 			}
 			if (newValue !== props.selectedDay)
-				emit('update:selectedDay', newValue as any)
+				emit('update:selectedDay', newValue)
 			if (newValue !== props.modelValue)
-				emit('update:modelValue', newValue as any)
+				emit('update:modelValue', newValue)
 		},
 		{ flush: 'sync' }
 	)
@@ -128,7 +128,7 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 			if (props.range && Array.isArray(initVal)) {
 				monthSelectedDay.value = initVal
 			} else {
-				monthSelectedDay.value = (initVal as any) || ''
+				monthSelectedDay.value = initVal || ''
 			}
 			// Final fallback: ensure year/month are always valid
 			if (actualYear.value === undefined) {

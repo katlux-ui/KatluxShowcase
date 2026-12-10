@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { 
 	useKCompositeInputLogic, 
 	KCompositeInputDefaultProps, 
+	type ICompositeItem,
 	type KCompositeInputProps, 
 	type KCompositeInputEmits 
 } from './KCompositeInput.logic'
@@ -40,15 +41,15 @@ const templateProps = computed(() => ({
 	validationText: resolvedValidationText.value,
 }))
 
-function updateSelection(val: any) {
+function updateSelection(val: unknown) {
 	internalSelectionValue.value = val
 }
 
-function updateInput(val: any) {
+function updateInput(val: unknown) {
 	internalInputValue.value = val
 }
 
-function updateModelValue(val: any) {
+function updateModelValue(val: ICompositeItem[]) {
 	emit('update:modelValue', val)
 }
 </script>

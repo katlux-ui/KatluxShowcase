@@ -3,8 +3,8 @@ import {
 	type ADataProvider,
 	type IDataFilter,
 } from '@katlux/providers'
-import { ref, watch, computed, unref, isRef, type PropType } from 'vue'
-import type { ComboboxItem, KComboboxProps, KComboboxEmits } from '@katlux/toolkit/types'
+import { ref, watch, computed, isRef, type PropType } from 'vue'
+import type { ComboboxItem, IDataProviderLike, KComboboxProps, KComboboxEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 
 export type { ComboboxItem, KComboboxProps, KComboboxEmits } from '@katlux/toolkit/types'
@@ -63,7 +63,7 @@ export const KComboboxDefaultProps = {
 		default: null,
 	},
 	modelValue: {
-		type: [Object, Array, String, Number] as PropType<any>,
+		type: [Object, Array, String, Number] as PropType<KComboboxProps['modelValue']>,
 		default: null,
 	},
 	teleportTo: {
@@ -146,10 +146,19 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		emit('update:scrollState', state)
 	}, { deep: true })
 
-	function getItemKey(item: ComboboxItem, index?: number): any {
+	function unwrapProviderRows(val: IDataProviderLike['rowMap']): ComboboxItem[] {
+		const unwrapped = isRef(val)
+			? val.value
+			: (val && typeof val === 'object' && 'value' in val)
+				? (val as { value?: readonly unknown[] }).value
+				: val
+		return Array.isArray(unwrapped) ? (unwrapped as ComboboxItem[]) : []
+	}
+
+	function getItemKey(item: ComboboxItem, index?: number): unknown {
 		if (!item) return index
 		if (props.valueField && item[props.valueField] !== undefined) return item[props.valueField]
-		const idKey = (props.dataProvider as any)?.idKey || 'id'
+		const idKey = (props.dataProvider as IDataProviderLike)?.idKey || 'id'
 		if (item[idKey] !== undefined) return item[idKey]
 		if (props.labelField && item[props.labelField] !== undefined) return item[props.labelField]
 		return index
@@ -256,7 +265,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 				if (item && isEncryptedFieldValue(item[props.labelField])) {
 					const val = props.valueField ? item[props.valueField] : item.id
 					const decryptedCandidate = loadedOptions.value.find(opt => (props.valueField ? opt[props.valueField] : opt.id) === val)
-						|| (unref((props.dataProvider as any)?.rowMap) || []).find((opt: any) => (props.valueField ? opt[props.valueField] : opt.id) === val)
+						|| unwrapProviderRows((props.dataProvider as IDataProviderLike)?.rowMap).find((opt) => (props.valueField ? opt[props.valueField] : opt.id) === val)
 						|| (dpPageData.value || []).find(opt => (props.valueField ? opt[props.valueField] : opt.id) === val)
 					if (decryptedCandidate && (typeof decryptedCandidate[props.labelField] === 'string' || !isEncryptedFieldValue(decryptedCandidate[props.labelField]))) {
 						return decryptedCandidate
@@ -449,10 +458,11 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 			let nextFilter: IDataFilter | null = null
 
 			// Helper to check if a filter was created by this combobox search
-			const isComboboxFilter = (f: any): boolean => {
+			const isComboboxFilter = (f: unknown): boolean => {
 				if (!f || typeof f !== 'object') return false
-				if (f.__source === 'kcombobox') return true
-				if (f.field && typeof f.field === 'object' && !Array.isArray(f.field) && props.labelField in f.field) {
+				const record = f as Record<string, unknown>
+				if (record.__source === 'kcombobox') return true
+				if (record.field && typeof record.field === 'object' && !Array.isArray(record.field) && props.labelField in record.field) {
 					return true
 				}
 				return false
@@ -463,8 +473,8 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 
 				if (currentFilterCopy.field && typeof currentFilterCopy.field === 'object' && !Array.isArray(currentFilterCopy.field)) {
 					// Field is an object map of field-value criteria (e.g. { role: 'admin' })
-					const currentFields = currentFilterCopy.field as Record<string, any>
-					const updatedFields: Record<string, any> = { ...currentFields }
+					const currentFields = currentFilterCopy.field as Record<string, unknown>
+					const updatedFields: Record<string, unknown> = { ...currentFields }
 					if (trimmed !== '') {
 						updatedFields[props.labelField] = trimmed
 						nextFilter = {
@@ -487,14 +497,14 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 					}
 				} else if (Array.isArray(currentFilterCopy.field)) {
 					// Compound filters array (e.g. [filterA, filterB])
-					const otherSubFilters = (currentFilterCopy.field as any[]).filter(f => !isComboboxFilter(f))
+					const otherSubFilters = (currentFilterCopy.field as IDataFilter[]).filter(f => !isComboboxFilter(f))
 					if (trimmed !== '') {
-						const comboSub: IDataFilter = {
+						const comboSub = {
 							operator: EDataFilterOperator.In,
 							field: { [props.labelField]: trimmed },
 							active: true,
 							__source: 'kcombobox'
-						} as any
+						} as IDataFilter & { __source: string }
 						nextFilter = {
 							...currentFilterCopy,
 							field: [...otherSubFilters, comboSub],
@@ -593,19 +603,19 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 			}
 		}
 
-		const provider = props.dataProvider as any
-		const rowMap = unref(provider?.rowMap)
-		const pageData = dpPageData.value || unref(provider?.pageData)
-		const data = (Array.isArray(loadedOptions.value) && loadedOptions.value.length > 0)
+		const provider = props.dataProvider as IDataProviderLike
+		const rowMap = unwrapProviderRows(provider?.rowMap)
+		const pageData = dpPageData.value || unwrapProviderRows(provider?.pageData)
+		const data: ComboboxItem[] = (Array.isArray(loadedOptions.value) && loadedOptions.value.length > 0)
 			? loadedOptions.value
-			: (Array.isArray(rowMap) && rowMap.length > 0)
+			: rowMap.length > 0
 				? rowMap
-				: (Array.isArray(pageData) && pageData.length > 0)
+				: pageData.length > 0
 					? pageData
-					: unref(provider?.allData) || []
+					: unwrapProviderRows(provider?.allData)
 		if (data.length === 0) return // Wait for data to load
 
-		const matchedItems = data.filter((item: any) => values.includes(item[props.valueField!]))
+		const matchedItems = data.filter((item) => values.includes(item[props.valueField!]))
 
 		if (matchedItems.length > 0) {
 			selectedItems.value = matchedItems
@@ -629,7 +639,11 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 
 	// Watch for data loading to resolve initial values
 	watch(
-		() => [unref((props.dataProvider as any)?.allData), unref(props.dataProvider?.pageData), loadedOptions.value.length],
+		() => [
+			unwrapProviderRows((props.dataProvider as IDataProviderLike)?.allData),
+			unwrapProviderRows((props.dataProvider as IDataProviderLike)?.pageData),
+			loadedOptions.value.length
+		],
 		() => {
 			if (props.modelValue !== undefined && props.modelValue !== null && (!selectedItems.value || selectedItems.value.length === 0 || !selectedItems.value[0]?.[props.labelField] || isEncryptedFieldValue(selectedItems.value[0]?.[props.labelField]))) {
 				resolveSelectedFromValue()

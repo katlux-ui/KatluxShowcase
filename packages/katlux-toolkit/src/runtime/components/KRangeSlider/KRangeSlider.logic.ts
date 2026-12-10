@@ -1,4 +1,4 @@
-import { computed, type PropType } from 'vue'
+import { computed, type PropType, type Ref } from 'vue'
 import type { KRangeSliderProps } from '@katlux/toolkit/types'
 
 export type { KRangeSliderProps } from '@katlux/toolkit/types'
@@ -8,7 +8,11 @@ export type { KRangeSliderProps } from '@katlux/toolkit/types'
  * 
  * Contains all business logic for the KRangeSlider component
  */
-export function useKRangeSliderLogic(props: KRangeSliderProps, minModel: any, maxModel: any) {
+export function useKRangeSliderLogic(
+	props: KRangeSliderProps,
+	minModel?: Readonly<Ref<number | undefined>>,
+	maxModel?: Readonly<Ref<number | undefined>>
+) {
 	// Computed properties for range bounds
 	const rangeMin = computed(() => props.min ?? 0)
 	const rangeMax = computed(() => props.max ?? 100)

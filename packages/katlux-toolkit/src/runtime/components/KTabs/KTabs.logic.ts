@@ -1,7 +1,7 @@
 import { ref, provide, useSlots, getCurrentInstance, computed, Fragment, isVNode, type VNode, watch, type PropType } from 'vue'
-import type { KTabsProps, KTabsEmits } from '@katlux/toolkit/types'
+import type { KTabsProps, KTabsEmits, IKTabRegisteredItem } from '@katlux/toolkit/types'
 
-export type { KTabsProps, KTabsEmits, KTabsEmitFn } from '@katlux/toolkit/types'
+export type { KTabsProps, KTabsEmits, KTabsEmitFn, IKTabRegisteredItem } from '@katlux/toolkit/types'
 
 export const KTabsDefaultProps = {
 	modelValue: {
@@ -20,11 +20,11 @@ export function useKTabsLogic(
 ) {
 	// Track open indexes (array for multi, single value for single)
 	const openIndexes = ref<number[]>([])
-	const registeredItems = ref<any[]>([])
-	const fallbackItems = ref<any[]>([])
+	const registeredItems = ref<IKTabRegisteredItem[]>([])
+	const fallbackItems = ref<IKTabRegisteredItem[]>([])
 
 	const hasInstance = !!getCurrentInstance()
-	let slots: any = null
+	let slots: ReturnType<typeof useSlots> | null = null
 	if (hasInstance) {
 		try {
 			slots = useSlots()
@@ -36,7 +36,7 @@ export function useKTabsLogic(
 	const parsedSlotItems = computed(() => {
 		if (!slots?.default) return []
 		const vnodes = slots.default()
-		const tabs: any[] = []
+		const tabs: IKTabRegisteredItem[] = []
 
 		const processVNode = (vnode: VNode) => {
 			if (vnode.type === Fragment && Array.isArray(vnode.children)) {
@@ -44,7 +44,7 @@ export function useKTabsLogic(
 					if (isVNode(child)) processVNode(child)
 				})
 			} else if (vnode.props && 'title' in vnode.props) {
-				tabs.push({ title: vnode.props.title, ...vnode.props })
+				tabs.push({ ...(vnode.props as Record<string, unknown>), title: String(vnode.props.title ?? '') } as IKTabRegisteredItem)
 			}
 		}
 
@@ -161,7 +161,7 @@ export function useKTabsLogic(
 		}
 	}, { immediate: true })
 
-	function registerItem(item: any) {
+	function registerItem(item: IKTabRegisteredItem) {
 		const existingIdx = registeredItems.value.indexOf(item)
 		if (existingIdx !== -1) {
 			return existingIdx
@@ -177,7 +177,7 @@ export function useKTabsLogic(
 		return registeredItems.value.length - 1
 	}
 
-	function unregisterItem(item: any) {
+	function unregisterItem(item: IKTabRegisteredItem) {
 		const idx = registeredItems.value.indexOf(item)
 		if (idx !== -1) {
 			registeredItems.value.splice(idx, 1)
@@ -190,7 +190,7 @@ export function useKTabsLogic(
 		}
 	}
 
-	function getItemIndex(item: any) {
+	function getItemIndex(item: IKTabRegisteredItem) {
 		return registeredItems.value.indexOf(item)
 	}
 

@@ -49,7 +49,7 @@ describe('User Reported Bug Fixes Verification', () => {
 		const initialContent = logic.getSelectedContent()
 		expect(initialContent).toHaveLength(1)
 		expect(initialContent[0].label).toBe('Stripe Secret')
-		expect(initialContent[0].label.__encrypted).toBeUndefined()
+		expect((initialContent[0].label as { __encrypted?: unknown }).__encrypted).toBeUndefined()
 
 		// Select another item (id: 3)
 		const option3 = (provider.pageData as any[]).find(opt => opt.id === 3)
@@ -62,7 +62,7 @@ describe('User Reported Bug Fixes Verification', () => {
 		const updatedContent = logic.getSelectedContent()
 		expect(updatedContent).toHaveLength(1)
 		expect(updatedContent[0].label).toBe('Database Replication Passphrase')
-		expect(updatedContent[0].label.__encrypted).toBeUndefined()
+		expect((updatedContent[0].label as { __encrypted?: unknown }).__encrypted).toBeUndefined()
 	})
 
 	it('Issue 3: Composite input selected value is decrypted', async () => {
@@ -91,11 +91,11 @@ describe('User Reported Bug Fixes Verification', () => {
 			type: 'textbox'
 		} as any, emit)
 
-		const resolved = logic.resolvedSelectionItem.value
+		const resolved = logic.resolvedSelectionItem.value as Record<string, unknown>
 		expect(resolved).toBeDefined()
 		expect(resolved.code).toBe('vault')
 		expect(resolved.label).toBe('Corporate Vault (CH-8921)')
-		expect(resolved.label.__encrypted).toBeUndefined()
+		expect((resolved.label as { __encrypted?: unknown }).__encrypted).toBeUndefined()
 	})
 
 	it('Issue 4: Decrypted data remains decrypted on Collapse/Expand in CTreeClientDataProvider', async () => {

@@ -15,14 +15,14 @@ export const KAccordionDefaultProps = {
 }
 
 export function useKAccordionLogic(props: KAccordionProps = {}, emit?: KAccordionEmits) {
-	function parseModelValue(val: any): string[] {
+	function parseModelValue(val: KAccordionProps['modelValue'] | null): string[] {
 		if (val === undefined || val === null) return []
 		if (Array.isArray(val)) return val.map(String)
 		return [String(val)]
 	}
 
 	const openIds = ref<string[]>(parseModelValue(props.modelValue))
-	const items = ref<Map<string, any>>(new Map())
+	const items = ref<Map<string, Record<string, unknown>>>(new Map())
 
 	watch(
 		() => props.modelValue,
@@ -37,7 +37,7 @@ export function useKAccordionLogic(props: KAccordionProps = {}, emit?: KAccordio
 		{ deep: true }
 	)
 
-	function registerItem(id: string, item: any) {
+	function registerItem(id: string, item: Record<string, unknown>) {
 		items.value.set(id, item)
 		return () => {
 			items.value.delete(id)

@@ -81,8 +81,9 @@ describe('useKDatePickerLogic Unit Tests & Edge Cases', () => {
 
 			expect(calendarShow.value).toBe(true)
 			expect(Array.isArray(_date.value)).toBe(true)
-			expect(_date.value[0].getTime()).toBe(d1.getTime())
-			expect(_date.value[1]).toBe(null)
+			const firstSelection = _date.value as [Date, Date | null]
+			expect(firstSelection[0].getTime()).toBe(d1.getTime())
+			expect(firstSelection[1]).toBe(null)
 			expect(maskedModel.value).toBe('2026-06-10 - ')
 
 			// 2nd click: selects end date, closes popup
@@ -91,8 +92,9 @@ describe('useKDatePickerLogic Unit Tests & Edge Cases', () => {
 
 			expect(calendarShow.value).toBe(false)
 			expect(Array.isArray(_date.value)).toBe(true)
-			expect(_date.value[0].getTime()).toBe(d1.getTime())
-			expect(_date.value[1].getTime()).toBe(d2.getTime())
+			const completedSelection = _date.value as [Date, Date]
+			expect(completedSelection[0].getTime()).toBe(d1.getTime())
+			expect(completedSelection[1].getTime()).toBe(d2.getTime())
 			expect(maskedModel.value).toBe('2026-06-10 - 2026-06-20')
 		})
 
@@ -113,8 +115,9 @@ describe('useKDatePickerLogic Unit Tests & Edge Cases', () => {
 			dateSelected(laterDate)
 			dateSelected(earlierDate)
 
-			expect(_date.value[0].getTime()).toBe(earlierDate.getTime())
-			expect(_date.value[1].getTime()).toBe(laterDate.getTime())
+			const swappedRange = _date.value as [Date, Date]
+			expect(swappedRange[0].getTime()).toBe(earlierDate.getTime())
+			expect(swappedRange[1].getTime()).toBe(laterDate.getTime())
 			expect(maskedModel.value).toBe('2026-09-10 - 2026-09-25')
 		})
 
@@ -141,34 +144,39 @@ describe('useKDatePickerLogic Unit Tests & Edge Cases', () => {
 
 			// 1. Today
 			applyQuickPreset('today')
-			expect(_date.value[0].getTime()).toBe(todayMidnight)
-			expect(_date.value[1].getTime()).toBe(todayMidnight)
+			let presetRange = _date.value as [Date, Date]
+			expect(presetRange[0].getTime()).toBe(todayMidnight)
+			expect(presetRange[1].getTime()).toBe(todayMidnight)
 			expect(calendarShow.value).toBe(false)
 
 			// 2. Yesterday
 			applyQuickPreset('yesterday')
+			presetRange = _date.value as [Date, Date]
 			const yesterdayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime()
-			expect(_date.value[0].getTime()).toBe(yesterdayMidnight)
-			expect(_date.value[1].getTime()).toBe(yesterdayMidnight)
+			expect(presetRange[0].getTime()).toBe(yesterdayMidnight)
+			expect(presetRange[1].getTime()).toBe(yesterdayMidnight)
 
 			// 3. Last 7 Days
 			applyQuickPreset('last7Days')
+			presetRange = _date.value as [Date, Date]
 			const last7Start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime()
-			expect(_date.value[0].getTime()).toBe(last7Start)
-			expect(_date.value[1].getTime()).toBe(todayMidnight)
+			expect(presetRange[0].getTime()).toBe(last7Start)
+			expect(presetRange[1].getTime()).toBe(todayMidnight)
 
 			// 4. Last 30 Days
 			applyQuickPreset('last30Days')
+			presetRange = _date.value as [Date, Date]
 			const last30Start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29).getTime()
-			expect(_date.value[0].getTime()).toBe(last30Start)
-			expect(_date.value[1].getTime()).toBe(todayMidnight)
+			expect(presetRange[0].getTime()).toBe(last30Start)
+			expect(presetRange[1].getTime()).toBe(todayMidnight)
 
 			// 5. This Month
 			applyQuickPreset('thisMonth')
+			presetRange = _date.value as [Date, Date]
 			const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime()
 			const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0).getTime()
-			expect(_date.value[0].getTime()).toBe(monthStart)
-			expect(_date.value[1].getTime()).toBe(monthEnd)
+			expect(presetRange[0].getTime()).toBe(monthStart)
+			expect(presetRange[1].getTime()).toBe(monthEnd)
 		})
 
 		it('parses typed range string in maskedModel', async () => {
@@ -185,10 +193,11 @@ describe('useKDatePickerLogic Unit Tests & Edge Cases', () => {
 			await new Promise(r => setTimeout(r, 10))
 
 			expect(Array.isArray(_date.value)).toBe(true)
-			expect(_date.value[0].getFullYear()).toBe(2026)
-			expect(_date.value[0].getMonth()).toBe(2)
-			expect(_date.value[0].getDate()).toBe(1)
-			expect(_date.value[1].getDate()).toBe(15)
+			const parsedRange = _date.value as [Date, Date]
+			expect(parsedRange[0].getFullYear()).toBe(2026)
+			expect(parsedRange[0].getMonth()).toBe(2)
+			expect(parsedRange[0].getDate()).toBe(1)
+			expect(parsedRange[1].getDate()).toBe(15)
 		})
 	})
 

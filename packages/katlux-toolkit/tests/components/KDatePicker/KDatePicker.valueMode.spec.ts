@@ -192,11 +192,12 @@ describe('KDatePicker', () => {
 
 			logic.applyQuickPreset('last7Days')
 			expect(Array.isArray(logic._date.value)).toBe(true)
-			expect(typeof logic._date.value[0]).toBe('string')
-			expect(typeof logic._date.value[1]).toBe('string')
-			expect(logic._date.value[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-			expect(logic._date.value[1]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-			expect(logic._date.value[0] <= logic._date.value[1]).toBe(true)
+			const presetDateRange = logic._date.value as [string, string]
+			expect(typeof presetDateRange[0]).toBe('string')
+			expect(typeof presetDateRange[1]).toBe('string')
+			expect(presetDateRange[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+			expect(presetDateRange[1]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+			expect(presetDateRange[0] <= presetDateRange[1]).toBe(true)
 
 			logic.maskedModel.value = '2026-06-20 - 2026-06-05'
 			await nextTick()
