@@ -124,7 +124,7 @@ const {
 	effectiveItemHeight,
 	loading,
 	emitPageUpdate
-} = useKProductListLogic(props as any, emit)
+} = useKProductListLogic(props, emit)
 
 const skeletonCount = computed(() => Number(props.gridColumns) || 4)
 

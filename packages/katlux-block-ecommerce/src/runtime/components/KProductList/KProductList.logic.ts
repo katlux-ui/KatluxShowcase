@@ -17,6 +17,7 @@ export interface KProductListProps {
 	itemHeight?: number
 	viewportHeight?: number
 	buffer?: number
+	urlPageParam?: string
 }
 
 export type KProductListEmits = {
@@ -117,8 +118,8 @@ export function useKProductListLogic(props: KProductListProps, emit?: KProductLi
 	watch([() => props.currentPage, () => props.pageSize], ([page, size]) => {
 		if (size !== undefined && size !== dpPageSize.value) {
 			const targetPage = page !== undefined ? page : dpCurrentPage.value
-			if (typeof (props.dataProvider as any)?.setPageSize === 'function') {
-				(props.dataProvider as any).setPageSize(size, false)
+			if (typeof props.dataProvider?.setPageSize === 'function') {
+				props.dataProvider.setPageSize(size, false)
 				if (targetPage !== dpCurrentPage.value) {
 					setCurrentPage(targetPage)
 				}

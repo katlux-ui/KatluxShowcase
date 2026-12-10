@@ -40,7 +40,7 @@ export default withNuxt(
 			// Static facade/factory/registry classes (CKeyManager, CacheProviderFactory, RequestQueue, etc.) are intentional.
 			'@typescript-eslint/no-extraneous-class': 'off',
 
-			// Remaining warning-level debt tracked in dedicated single-concern follow-up tasks
+			// Baseline for non-runtime/non-showcase files (tests/** overrides below)
 			'@typescript-eslint/no-explicit-any': 'warn',
 			'@typescript-eslint/unified-signatures': 'error',
 			'import/first': 'error',
@@ -111,35 +111,25 @@ export default withNuxt(
 		}
 	},
 	{
+		// Runtime package sources and showcase code strictly forbid explicit `any`.
 		files: [
-			'packages/katlux-mcp-core/src/**',
-			'packages/katlux-mcp-helper/src/**',
-			'packages/katlux-preset-modern/src/**',
-			'packages/katlux-block-charts/src/**',
-			'packages/katlux-providers/services/CacheProvider/**',
-			'packages/katlux-providers/services/DataProvider/**',
-			'packages/katlux-providers/services/RequestProvider/**',
-			'packages/katlux-providers/services/EncryptionProvider/**',
-			'packages/katlux-providers/services/types/**',
-			'packages/katlux-providers/services/utils/**',
-			'packages/katlux-providers/services/hydration/**',
-			'packages/katlux-providers/services/env.d.ts',
+			'packages/*/src/**',
+			'packages/katlux-providers/services/**',
 			'packages/katlux-providers/global.d.ts',
 			'packages/katlux-toolkit/types.ts',
-			'packages/katlux-toolkit/src/env.d.ts',
-			'packages/katlux-toolkit/src/module.ts',
-			'packages/katlux-toolkit/src/runtime/composables/**',
-			'packages/katlux-toolkit/src/runtime/components/**',
-			'packages/katlux-toolkit/src/runtime/hydration/**',
-			'packages/katlux-toolkit/src/runtime/plugins/**',
-			'packages/katlux-toolkit/src/runtime/directives/**',
-			'packages/katlux-toolkit/src/runtime/server/**',
-			'packages/katlux-toolkit/src/runtime/utils/**',
-			'packages/katlux-toolkit/src/runtime/presets/default/**',
 			'apps/showcase/**'
 		],
 		rules: {
 			'@typescript-eslint/no-explicit-any': 'error'
+		}
+	},
+	{
+		// Test-layer policy: unit/E2E/BDD suites and fixtures emit warnings for mock/stub casts
+		// while keeping apps/showcase/tests/** at error (already zero-any).
+		files: ['tests/**', '**/tests/**'],
+		ignores: ['apps/showcase/tests/**'],
+		rules: {
+			'@typescript-eslint/no-explicit-any': 'warn'
 		}
 	},
 	{

@@ -1,6 +1,6 @@
 # [TASK-193-12] Address @typescript-eslint/no-explicit-any debt and define test vs runtime lint policy
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: eslint
@@ -9,6 +9,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-09T20:52:04.611Z
 - **Updated**: 2026-12-10
+- **Closed At**: 2026-12-10T22:47:27.336Z
 
 ---
 
@@ -32,6 +33,6 @@ Split per One Task = One Concern into focused subtasks TASK-193-13 through TASK-
 
 ## 4. Acceptance Criteria
 
-- [ ] Define explicit policy in eslint.config.mjs for @typescript-eslint/no-explicit-any (e.g. enforce error in runtime package src/ vs allow/warn in tests/ or phase per-package cleanup)
-- [ ] Replace unintended any usages in scoped runtime packages without breaking public generic signatures
-- [ ] Verify npm run ai:check and npm run ai:test pass cleanly
+- [x] Define explicit policy in eslint.config.mjs for @typescript-eslint/no-explicit-any (e.g. enforce error in runtime package src/ vs allow/warn in tests/ or phase per-package cleanup)
+- [x] Replace unintended any usages in scoped runtime packages without breaking public generic signatures
+- [x] Verify npm run ai:check and npm run ai:test pass cleanly
