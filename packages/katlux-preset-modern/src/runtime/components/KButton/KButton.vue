@@ -18,11 +18,13 @@ button.KButton.modern-button(v-else @click="onClick" :class="buttonClasses" :dis
 </template>
 
 <script lang="ts" setup>
+type TButtonClassItem = string | Record<string, boolean | undefined>
+
 // Modern template for KButton
 defineProps<{
 	isLink: boolean
 	isDisabled: boolean
-	buttonClasses: any
+	buttonClasses: TButtonClassItem | TButtonClassItem[]
 	onClick: (e?: MouseEvent) => void
 	href?: string
 	loading?: boolean

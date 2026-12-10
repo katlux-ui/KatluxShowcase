@@ -22,9 +22,9 @@
 import { computed } from 'vue'
 
 const props = defineProps<{
-	modelValue?: any
-	model?: any
-	value?: any
+	modelValue?: unknown
+	model?: unknown
+	value?: unknown
 	disabled?: boolean
 	label?: string
 	validation?: 'success' | 'warning' | 'error' | null
@@ -32,7 +32,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-	(e: 'update:modelValue' | 'update:model', value: any): void
+	(e: 'update:modelValue' | 'update:model', value: unknown): void
 }>()
 
 const internalModel = computed({

@@ -24,9 +24,9 @@ import { ref, computed, watch } from 'vue'
 
 // Modern template for KCheckbox
 const props = defineProps<{
-	model?: any
-	modelValue?: any
-	checkboxValue?: any
+	model?: unknown
+	modelValue?: unknown
+	checkboxValue?: unknown
 	isDisabled?: boolean
 	label?: string
 	validation?: 'success' | 'warning' | 'error' | null
@@ -36,7 +36,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-	(e: 'update:model' | 'update:modelValue', value: any): void
+	(e: 'update:model' | 'update:modelValue', value: unknown): void
 	(e: 'update:indeterminate', value: boolean): void
 	(e: 'blur', event: FocusEvent): void
 }>()
@@ -56,23 +56,24 @@ watch(() => props.indeterminate, (val) => {
 	}
 }, { immediate: true, flush: 'post' })
 
-const getId = (item: any) => {
+const getId = (item: unknown): unknown => {
 	if (item && typeof item === 'object') {
+		const record = item as Record<string, unknown>
 		const key = props.idKey
-		if (key && item[key] !== undefined && item[key] !== null) {
-			return item[key]
+		if (key && record[key] !== undefined && record[key] !== null) {
+			return record[key]
 		}
-		return item.id ?? item._id ?? item.key ?? item.value
+		return record.id ?? record._id ?? record.key ?? record.value
 	}
 	return item
 }
 
-const findModelIndex = (arr: any[], value: any): number => {
+const findModelIndex = (arr: unknown[], value: unknown): number => {
 	const refIdx = arr.indexOf(value)
 	if (refIdx > -1) return refIdx
 	const targetId = getId(value)
 	if (targetId !== undefined && targetId !== null) {
-		return arr.findIndex((item: any) => {
+		return arr.findIndex((item: unknown) => {
 			const itemId = getId(item)
 			return itemId !== undefined && itemId !== null && itemId === targetId
 		})

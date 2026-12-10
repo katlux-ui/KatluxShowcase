@@ -84,10 +84,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { ADataProvider, IKDatatableAction } from '@katlux/providers'
+import { computed, type Component, type Slot } from 'vue'
+import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
+
+type TDatatableSlot = Slot | Component | undefined
 
 const { t } = useKatluxI18n()
 
@@ -96,20 +98,20 @@ const props = withDefaults(defineProps<{
 	visibleFields?: Array<string> | null
 	rowActions?: Array<IKDatatableAction>
 	bulkActions?: Array<IKDatatableAction>
-	selectedRows?: any[]
+	selectedRows?: TDataRow[]
 	selectAll?: boolean
 	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
+	unselectedRows?: TDataRow[]
 	currentPage?: number
 	pageSize?: number
-	cellSlots?: Record<string, any>
-	headerSlots?: Record<string, any>
+	cellSlots?: Record<string, TDatatableSlot>
+	headerSlots?: Record<string, TDatatableSlot>
 	columnHeaders?: Record<string, string>
 	columnWidths?: Record<string, string>
 	emptyStateText?: string
 	emptyFilterStateText?: string
 	virtualScroll?: boolean
-	itemHeight?: number | ((row: any, index: number) => number)
+	itemHeight?: number | ((row: TDataRow, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
 	urlPageParam?: string
@@ -135,7 +137,7 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-	(e: 'update:selectedRows' | 'update:unselectedRows', value: any[]): void
+	(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void
 	(e: 'update:selectAll', value: boolean): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
 	(e: 'update:currentPage' | 'update:pageSize', value: number): void
@@ -159,12 +161,20 @@ const unselectedRows = computed({
 
 const selectAllScope = computed({
 	get: () => props.selectAllScope,
-	set: (val) => emit('update:selectAllScope', val as any)
+	set: (val) => {
+		if (val !== undefined) {
+			emit('update:selectAllScope', val)
+		}
+	}
 })
 
 const pageSize = computed({
 	get: () => props.pageSize,
-	set: (val) => emit('update:pageSize', val as any)
+	set: (val) => {
+		if (val !== undefined) {
+			emit('update:pageSize', val)
+		}
+	}
 })
 
 const {
@@ -240,7 +250,7 @@ const getColumnStyle = (field: string) => {
 	return { width: w, whiteSpace: 'nowrap' as const }
 }
 
-const getRowStyle = (row: any, index: number) => {
+const getRowStyle = (row: TDataRow, index: number) => {
 	if (typeof props.itemHeight !== 'function') return undefined
 	const absIndex = props.virtualScroll ? startIndex.value + index : index
 	const h = props.itemHeight(row, absIndex)

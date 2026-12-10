@@ -113,7 +113,8 @@ export default withNuxt(
 	{
 		files: [
 			'packages/katlux-mcp-core/src/**',
-			'packages/katlux-mcp-helper/src/**'
+			'packages/katlux-mcp-helper/src/**',
+			'packages/katlux-preset-modern/src/**'
 		],
 		rules: {
 			'@typescript-eslint/no-explicit-any': 'error'
