@@ -1312,17 +1312,17 @@
       },
       {
         "name": "computeBlindIndex",
-        "signature": "(value: any, hmacKey: CryptoKey, options?: IBlindIndexOptions) => Promise<string>",
+        "signature": "(value: unknown, hmacKey: CryptoKey, options?: IBlindIndexOptions) => Promise<string>",
         "description": "Computes length-prefixed ('lp1') domain-separated HMAC-SHA256 blind index token (rejects legacy unframed protocols with ERR_BIDX_UNSUPPORTED_FRAMING)"
       },
       {
         "name": "computeWriteBlindIndex",
-        "signature": "(value: any, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions) => Promise<string>",
+        "signature": "(value: unknown, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions) => Promise<string>",
         "description": "Computes write-time blind index token using the active keyring entry"
       },
       {
         "name": "computeMultiBlindIndex",
-        "signature": "(value: any, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions) => Promise<string[]>",
+        "signature": "(value: unknown, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions) => Promise<string[]>",
         "description": "Computes candidate query tokens across active and search-only keyring entries"
       },
       {

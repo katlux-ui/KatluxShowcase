@@ -108,7 +108,7 @@ export async function deriveKey(
 			}
 		}
 
-		throw new Error(`[CKeyManager] Unsupported KDF strategy: ${(options as any).kdf}`)
+		throw new Error(`[CKeyManager] Unsupported KDF strategy: ${String((options as { kdf?: unknown }).kdf)}`)
 	} finally {
 		if (typeof passphrase === 'string') {
 			rawKeyBytes.fill(0)

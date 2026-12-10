@@ -406,7 +406,7 @@ export function validateRangeBucketConfig(
 	const policy = mergeResolvedPolicies(explicitPolicy, heuristicPolicy)
 
 	if (policy?.requiresSensitiveOptIn) {
-		const allowSensitive = Boolean((config as any).allowSensitiveBucket || options?.allowSensitiveBucket)
+		const allowSensitive = Boolean(config.allowSensitiveBucket || options?.allowSensitiveBucket)
 		if (!allowSensitive) {
 			throw new Error(
 				`[EncryptionProvider] ERR_RANGE_BUCKET_SENSITIVE_FIELD: Range bucketing${fieldLabel} (${policy.classification}) is prohibited by default due to distribution-profiling and order-inference leakage. Keep "${fieldName ?? 'field'}" unindexed (AES-256-GCM) or explicitly opt in with allowSensitiveBucket: true.`
@@ -479,7 +479,7 @@ export function validateRangeBucketConfig(
 		return
 	}
 
-	if (config.type === 'tier' || (config as any).type === 'threshold') {
+	if (config.type === 'tier' || config.type === 'threshold') {
 		const tierConfig = config as ITierRangeBucketConfig
 		const thresholds = Array.isArray(tierConfig.thresholds) ? [...tierConfig.thresholds].sort((a, b) => a - b) : []
 		if (thresholds.length < 2) return
@@ -581,7 +581,7 @@ export function validateRangeBucketConfig(
 /**
  * Safely parses any date string, Unix timestamp (in seconds or ms), or Date instance.
  */
-export function parseDateValue(val: any): Date | null {
+export function parseDateValue(val: unknown): Date | null {
 	if (val === null || val === undefined || val === '') return null
 	if (val instanceof Date) {
 		return isNaN(val.getTime()) ? null : val
@@ -663,7 +663,7 @@ function resolveDirectBucketValidation(
 }
 
 function _computeDateBucketCore(
-	val: any,
+	val: unknown,
 	granularity: TDateBucketGranularity = 'month'
 ): string | undefined {
 	const d = parseDateValue(val)
@@ -702,7 +702,7 @@ function _computeDateBucketCore(
  * unless `allowNarrowGranularity: true` is explicitly opted in) and sensitive-field rules.
  */
 export function computeDateBucket(
-	val: any,
+	val: unknown,
 	granularity: TDateBucketGranularity = 'month',
 	optionsOrFieldName?: TDirectBucketValidationArg,
 	maybeOptions?: IRangeBucketValidationOptions
@@ -789,7 +789,7 @@ export function getDateBucketRange(
 	return null
 }
 
-function _computeSteppedBucketCore(val: any, step: number, min: number = 0): string | undefined {
+function _computeSteppedBucketCore(val: unknown, step: number, min: number = 0): string | undefined {
 	const num = parseNumericValue(val)
 	if (num === null || !step || step <= 0) return undefined
 
@@ -807,7 +807,7 @@ function _computeSteppedBucketCore(val: any, step: number, min: number = 0): str
  * (`DEFAULT_MIN_BUCKET_STEP` = 100 for non-sensitive fields) unless overridden via options.
  */
 export function computeSteppedBucket(
-	val: any,
+	val: unknown,
 	step: number,
 	min: number = 0,
 	optionsOrFieldName?: TDirectBucketValidationArg,
@@ -846,7 +846,7 @@ export function getSteppedBucketRange(bucketKey: string, step?: number): { min: 
 	return { min: lower, max }
 }
 
-function _computeTierBucketCore(val: any, rawThresholds: number[]): string | undefined {
+function _computeTierBucketCore(val: unknown, rawThresholds: number[]): string | undefined {
 	const num = parseNumericValue(val)
 	if (num === null || !Array.isArray(rawThresholds) || rawThresholds.length === 0) return undefined
 
@@ -871,7 +871,7 @@ function _computeTierBucketCore(val: any, rawThresholds: number[]): string | und
  * Enforces `rangeBucketPolicy` sensitive-field checks and per-class minimum threshold gap floors.
  */
 export function computeTierBucket(
-	val: any,
+	val: unknown,
 	rawThresholds: number[],
 	optionsOrFieldName?: TDirectBucketValidationArg,
 	maybeOptions?: IRangeBucketValidationOptions
@@ -928,7 +928,7 @@ export function getTierBucketRange(bucketKey: string, rawThresholds: number[]): 
  * Computes a shadow range bucket key without re-running config validation (for internal loops
  * where config has already been validated at setup time).
  */
-export function computeRangeBucketUnchecked(val: any, config: TRangeBucketConfig): string | undefined {
+export function computeRangeBucketUnchecked(val: unknown, config: TRangeBucketConfig): string | undefined {
 	if (!config || typeof config !== 'object') return undefined
 
 	if (config.type === 'date') {
@@ -939,7 +939,7 @@ export function computeRangeBucketUnchecked(val: any, config: TRangeBucketConfig
 		return _computeSteppedBucketCore(val, config.step, config.min)
 	}
 
-	if (config.type === 'tier' || (config as any).type === 'threshold') {
+	if (config.type === 'tier' || config.type === 'threshold') {
 		return _computeTierBucketCore(val, config.thresholds)
 	}
 
@@ -951,7 +951,7 @@ export function computeRangeBucketUnchecked(val: any, config: TRangeBucketConfig
  * Validates the configuration via `validateRangeBucketConfig`.
  */
 export function computeRangeBucket(
-	val: any,
+	val: unknown,
 	config: TRangeBucketConfig,
 	fieldName?: string,
 	options?: IRangeBucketValidationOptions
@@ -978,7 +978,7 @@ export function getRangeBucketRange(
 		return getSteppedBucketRange(bucketKey, config.step)
 	}
 
-	if (config.type === 'tier' || (config as any).type === 'threshold') {
+	if (config.type === 'tier' || config.type === 'threshold') {
 		return getTierBucketRange(bucketKey, config.thresholds)
 	}
 
@@ -1007,7 +1007,7 @@ export function compareSteppedBuckets(a: string, b: string): number {
  * Compares two shadow bucket values (or resolved sort values) numerically/chronologically
  * using the configured TRangeBucketConfig (supports stepped, tier, and date buckets).
  */
-export function compareRangeBuckets(a: any, b: any, config?: TRangeBucketConfig): number {
+export function compareRangeBuckets(a: unknown, b: unknown, config?: TRangeBucketConfig): number {
 	if (a === b) return 0
 	if (typeof a === 'number' && typeof b === 'number') {
 		return a < b ? -1 : a > b ? 1 : 0
@@ -1025,23 +1025,24 @@ export function compareRangeBuckets(a: any, b: any, config?: TRangeBucketConfig)
 			return compareSteppedBuckets(a, b)
 		}
 	}
-	return a < b ? -1 : a > b ? 1 : 0
+	return (a as string | number) < (b as string | number) ? -1 : (a as string | number) > (b as string | number) ? 1 : 0
 }
 
-function extractBetweenBounds(targetVal: any, isDate: boolean): { min: number | null; max: number | null } {
-	const parse = (v: any): number | null =>
+function extractBetweenBounds(targetVal: unknown, isDate: boolean): { min: number | null; max: number | null } {
+	const parse = (v: unknown): number | null =>
 		isDate ? (parseDateValue(v)?.getTime() ?? null) : parseNumericValue(v)
 
 	if (Array.isArray(targetVal)) {
 		return { min: parse(targetVal[0]), max: parse(targetVal[1]) }
 	}
 	if (targetVal && typeof targetVal === 'object') {
-		const rawMin = targetVal.min ?? targetVal.gte ?? targetVal.gt ?? targetVal.from ?? targetVal.start
-		const rawMax = targetVal.max ?? targetVal.lte ?? targetVal.lt ?? targetVal.to ?? targetVal.end
+		const obj = targetVal as Record<string, unknown>
+		const rawMin = obj.min ?? obj.gte ?? obj.gt ?? obj.from ?? obj.start
+		const rawMax = obj.max ?? obj.lte ?? obj.lt ?? obj.to ?? obj.end
 		if (rawMin !== undefined || rawMax !== undefined) {
 			return { min: parse(rawMin), max: parse(rawMax) }
 		}
-		const values = Object.values(targetVal)
+		const values = Object.values(obj)
 		if (values.length >= 2) {
 			return { min: parse(values[0]), max: parse(values[1]) }
 		}
@@ -1065,7 +1066,7 @@ function isNotEqualOrNotInOp(op: string): boolean {
 export function isIntervalMatchingOperator(
 	interval: { min: number; max: number },
 	operator: string,
-	targetVal: any,
+	targetVal: unknown,
 	isDate: boolean
 ): boolean {
 	const op = String(operator).toLowerCase().trim()
@@ -1134,7 +1135,7 @@ export function isIntervalMatchingOperator(
 export function isIntervalFullyMatchingOperator(
 	interval: { min: number; max: number },
 	operator: string,
-	targetVal: any,
+	targetVal: unknown,
 	isDate: boolean
 ): boolean {
 	const op = String(operator).toLowerCase().trim()
@@ -1266,7 +1267,7 @@ function emitSteppedIndexRange(startIdx: number, endIdx: number, baseMin: number
  */
 export function resolveBucketsForRangeUnchecked(
 	operator: string,
-	targetValue: any,
+	targetValue: unknown,
 	config: TRangeBucketConfig,
 	knownBuckets?: Iterable<string>
 ): Set<string> {
@@ -1289,7 +1290,7 @@ export function resolveBucketsForRangeUnchecked(
 	}
 
 	// ── 1. Tier / Threshold bucketing without knownBuckets (always finite) ──
-	if (config.type === 'tier' || (config as any).type === 'threshold') {
+	if (config.type === 'tier' || config.type === 'threshold') {
 		const rawTier = config as ITierRangeBucketConfig
 		const thresholds = Array.isArray(rawTier.thresholds) ? [...rawTier.thresholds].sort((a, b) => a - b) : []
 		if (thresholds.length === 0) return matching
@@ -1340,8 +1341,8 @@ export function resolveBucketsForRangeUnchecked(
 		const step = config.step
 		if (!step || step <= 0) return matching
 
-		const rawLower = config.min ?? (config as any).floor
-		const rawUpper = config.max ?? (config as any).ceiling
+		const rawLower = config.min ?? config.floor
+		const rawUpper = config.max ?? config.ceiling
 		const hasLower = typeof rawLower === 'number' && Number.isFinite(rawLower)
 		const hasUpper = typeof rawUpper === 'number' && Number.isFinite(rawUpper)
 		const baseMin = hasLower ? rawLower! : 0
@@ -1479,7 +1480,7 @@ export function resolveBucketsForRangeUnchecked(
  */
 export function resolveBucketsForRange(
 	operator: string,
-	targetValue: any,
+	targetValue: unknown,
 	config: TRangeBucketConfig,
 	knownBuckets?: Iterable<string>,
 	fieldName?: string,

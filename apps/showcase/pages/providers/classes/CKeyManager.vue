@@ -250,17 +250,17 @@ KTabs
 						tr
 							td computeBlindIndex
 							td
-								code computeBlindIndex(value: any, hmacKey: CryptoKey, options?: IBlindIndexOptions): Promise&lt;string&gt;
+								code computeBlindIndex(value: unknown, hmacKey: CryptoKey, options?: IBlindIndexOptions): Promise&lt;string&gt;
 							td Computes a deterministic, length-prefixed (#[code 'lp1']), domain-separated HMAC-SHA256 blind index token. Rejects unsupported or legacy unframed protocols with #[code ERR_BIDX_UNSUPPORTED_FRAMING].
 						tr
 							td computeWriteBlindIndex
 							td
-								code computeWriteBlindIndex(value: any, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions): Promise&lt;string&gt;
+								code computeWriteBlindIndex(value: unknown, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions): Promise&lt;string&gt;
 							td Computes a write-time blind index token using exclusively the keyring's active key.
 						tr
 							td computeMultiBlindIndex
 							td
-								code computeMultiBlindIndex(value: any, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions): Promise&lt;string[]&gt;
+								code computeMultiBlindIndex(value: unknown, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions): Promise&lt;string[]&gt;
 							td Computes de-duplicated candidate query tokens across #[code active] and #[code search-only] keyring entries.
 						tr
 							td computeBlindIndexSchemeId

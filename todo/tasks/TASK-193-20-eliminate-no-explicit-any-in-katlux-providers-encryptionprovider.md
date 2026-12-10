@@ -1,6 +1,6 @@
 # [TASK-193-20] Eliminate no-explicit-any in @katlux/providers EncryptionProvider keyManager, searchIndex, and reencrypt
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/providers
@@ -9,6 +9,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-10T00:47:23.323Z
 - **Updated**: 2026-12-10
+- **Closed At**: 2026-12-10T13:04:07.919Z
 
 ---
 
@@ -26,8 +27,8 @@ packages/katlux-providers/services/EncryptionProvider/{keyManager,searchIndex,re
 
 ## 3. Acceptance Criteria
 
-- [ ] Replace unintended explicit any usages in EncryptionProvider/keyManager/** (7 files, 42 warnings)
-- [ ] Replace unintended explicit any usages in EncryptionProvider/searchIndex/**, CSearchIndex, rewriteEncryptedFilters, and rangeBucketing (5 files, 179 warnings)
-- [ ] Replace unintended explicit any usages in EncryptionProvider/reencrypt/** and reencryptDataset modules (5 files, 41 warnings)
-- [ ] Promote packages/katlux-providers/services/EncryptionProvider/** to error in eslint.config.mjs once both EncryptionProvider tasks are complete
-- [ ] Verify npm run ai:check and npm run ai:test pass cleanly
+- [x] Replace unintended explicit any usages in EncryptionProvider/keyManager/** (7 files, 42 warnings)
+- [x] Replace unintended explicit any usages in EncryptionProvider/searchIndex/**, CSearchIndex, rewriteEncryptedFilters, and rangeBucketing (5 files, 179 warnings)
+- [x] Replace unintended explicit any usages in EncryptionProvider/reencrypt/** and reencryptDataset modules (5 files, 41 warnings)
+- [x] Promote packages/katlux-providers/services/EncryptionProvider/** to error in eslint.config.mjs once both EncryptionProvider tasks are complete
+- [x] Verify npm run ai:check and npm run ai:test pass cleanly

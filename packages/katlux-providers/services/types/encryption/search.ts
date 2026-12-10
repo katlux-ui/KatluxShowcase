@@ -566,3 +566,34 @@ export interface IResolvedQueryVersionSpec {
 	versionTag?: string | boolean
 	allowLegacyUnscoped: boolean
 }
+
+/**
+ * Generic record shape representing an unnormalized or shorthand filter AST node.
+ */
+export type TFilterAstRecord = Record<string, unknown>
+
+/**
+ * Output filter node union produced by `rewriteEncryptedFilters`.
+ */
+export type TRewrittenFilterNode = IDataFilter | TFilterAstRecord
+
+/**
+ * Per-field configuration entry accepted in `IEncryptedFilterRewriteOptions.fields`.
+ */
+export interface IRewritableFieldSpec {
+	blindIndex?: IBlindIndexFieldConfig | IBlindIndexKeyring
+	keyring?: IBlindIndexKeyring
+	trigrams?: ITrigramFieldConfig | IBlindIndexKeyring
+	trigramKeyring?: IBlindIndexKeyring
+	trigramColumn?: string
+	rangeBucket?: IRangeBucketFieldConfig | TRangeBucketConfig
+	rangeBuckets?: IRangeBucketFieldConfig | TRangeBucketConfig
+}
+
+/**
+ * Union of blind-index, trigram, or direct keyring configurations supported by query rewriters.
+ */
+export type TBlindIndexOrTrigramConfig =
+	| IBlindIndexFieldConfig
+	| ITrigramFieldConfig
+	| IBlindIndexKeyring

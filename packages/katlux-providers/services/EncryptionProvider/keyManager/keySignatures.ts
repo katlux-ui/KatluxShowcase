@@ -36,10 +36,10 @@ export type TBlindIndexFraming = typeof BLIND_INDEX_FRAMING_VERSION
  */
 export function assertSupportedBlindIndexFraming(framing: unknown): void {
 	if (framing !== undefined && framing !== BLIND_INDEX_FRAMING_VERSION) {
-		const err = new Error(
+		const err: Error & { code?: string } = new Error(
 			`[CKeyManager] ERR_BIDX_UNSUPPORTED_FRAMING: Unsupported blind-index framing "${String(framing)}". Only length-prefixed "${BLIND_INDEX_FRAMING_VERSION}" framing is supported; legacy unframed tokens must be re-indexed from AES-GCM ciphertext via reencryptDataset.`
 		)
-		;(err as any).code = 'ERR_BIDX_UNSUPPORTED_FRAMING'
+		err.code = 'ERR_BIDX_UNSUPPORTED_FRAMING'
 		throw err
 	}
 }
@@ -166,7 +166,7 @@ export async function getKeyFingerprint(
  * Objects are automatically serialized via canonicalizeJson() before hashing.
  */
 export async function sign(
-	data: any | string | Uint8Array,
+	data: unknown,
 	privateKey: CryptoKey
 ): Promise<string> {
 	const subtle = getSubtleCrypto()
@@ -189,7 +189,7 @@ export async function sign(
 		dataBytes = textEncoder.encode(canonical)
 	}
 
-	const namedCurve = (privateKey.algorithm as any).namedCurve || 'P-256'
+	const namedCurve = (privateKey.algorithm as Partial<EcKeyAlgorithm>).namedCurve || 'P-256'
 	const hashName = namedCurve === 'P-384' ? 'SHA-384' : namedCurve === 'P-521' ? 'SHA-512' : 'SHA-256'
 
 	const signatureBuffer = await subtle.sign(
@@ -208,7 +208,7 @@ export async function sign(
  * Verifies an ECDSA P-256 signature against original data or JSON object.
  */
 export async function verify(
-	data: any | string | Uint8Array,
+	data: unknown,
 	signature: string,
 	publicKey: CryptoKey
 ): Promise<boolean> {
@@ -238,7 +238,7 @@ export async function verify(
 			dataBytes = textEncoder.encode(canonical)
 		}
 
-		const namedCurve = (publicKey.algorithm as any).namedCurve || 'P-256'
+		const namedCurve = (publicKey.algorithm as Partial<EcKeyAlgorithm>).namedCurve || 'P-256'
 		const hashName = namedCurve === 'P-384' ? 'SHA-384' : namedCurve === 'P-521' ? 'SHA-512' : 'SHA-256'
 
 		return await subtle.verify(
@@ -398,7 +398,7 @@ export async function deriveBlindIndexHmacKey(
  * @returns Lowercase hexadecimal HMAC-SHA256 blind index hash (or `${tag}:${hex}` when `versionTag` is enabled).
  */
 export async function computeBlindIndex(
-	value: any,
+	value: unknown,
 	hmacKey: CryptoKey,
 	options?: IBlindIndexOptions
 ): Promise<string> {

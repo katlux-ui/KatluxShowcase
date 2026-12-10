@@ -48,7 +48,7 @@ export function validateBlindIndexKeyring(keyring: IBlindIndexKeyring): void {
 			throw new Error(`[CKeyManager] ERR_BIDX_KEYRING_INVALID: Key entry "${kid}" must be an object.`)
 		}
 		if (entry.status !== 'active' && entry.status !== 'search-only' && entry.status !== 'retired') {
-			throw new Error(`[CKeyManager] ERR_BIDX_KEYRING_INVALID: Key "${kid}" has invalid status "${(entry as any).status}". Must be 'active', 'search-only', or 'retired'.`)
+			throw new Error(`[CKeyManager] ERR_BIDX_KEYRING_INVALID: Key "${kid}" has invalid status "${String((entry as { status?: unknown }).status)}". Must be 'active', 'search-only', or 'retired'.`)
 		}
 		if (!entry.key || !entry.key.algorithm || entry.key.algorithm.name !== 'HMAC') {
 			throw new Error(`[CKeyManager] ERR_BIDX_KEYRING_INVALID: Key "${kid}" must be a valid HMAC CryptoKey.`)
@@ -68,7 +68,7 @@ export function validateBlindIndexKeyring(keyring: IBlindIndexKeyring): void {
  * @param keyring - Validated multi-KID blind index keyring
  */
 export async function computeMultiBlindIndex(
-	value: any,
+	value: unknown,
 	keyring: IBlindIndexKeyring,
 	options?: IBlindIndexOptions
 ): Promise<string[]> {
@@ -119,7 +119,7 @@ export async function computeMultiBlindIndex(
  * @param keyring - Validated multi-KID blind index keyring
  */
 export async function computeWriteBlindIndex(
-	value: any,
+	value: unknown,
 	keyring: IBlindIndexKeyring,
 	options?: IBlindIndexOptions
 ): Promise<string> {

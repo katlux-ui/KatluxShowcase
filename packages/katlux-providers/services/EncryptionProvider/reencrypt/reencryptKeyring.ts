@@ -11,7 +11,8 @@ import {
 	attachSaltDerivationBudget,
 	acquireSaltDerivationSlot,
 	lookupKeyringEntry,
-	getKeyringKids
+	getKeyringKids,
+	type ISaltBudgetCarrier
 } from '../cryptoUtils'
 import type {
 	IEncryptedPayload,
@@ -24,13 +25,13 @@ export { extractDefaultRowId }
  * Builds standard contextual AAD string matching Katlux AEAD convention.
  * Prioritizes explicit `recordId`, then `getRowId(row)`, then standard PK fallbacks (`id`, `_id`, `uuid`, `key`).
  */
-export function buildAadString(
-	row: any,
+export function buildAadString<TRow = unknown>(
+	row: TRow,
 	field: string,
 	baseAad?: string,
 	aadFields?: string[],
 	recordId?: string | number,
-	getRowId?: (row: any) => string | number | undefined
+	getRowId?: (row: TRow) => string | number | undefined
 ): string {
 	return buildCanonicalFieldAad({
 		data: row,
@@ -133,12 +134,12 @@ export async function resolveKeyringKey(
 		maxAllowedIterations?: number
 		strict?: boolean
 		allowInsecureKdf?: boolean
-		saltBudget?: Record<string, any>
+		saltBudget?: ISaltBudgetCarrier
 	}
 ): Promise<IResolvedKeyringKey> {
-	const resolved: any = typeof keyProv === 'function' ? await keyProv() : keyProv
+	const resolved: unknown = typeof keyProv === 'function' ? await keyProv() : keyProv
 
-	if (resolved && typeof resolved === 'object' && resolved.algorithm) {
+	if (resolved && typeof resolved === 'object' && 'algorithm' in resolved) {
 		return { key: resolved as CryptoKey }
 	}
 
@@ -154,10 +155,10 @@ export async function resolveKeyringKey(
 
 		if (kdf === 'none') {
 			if (options?.strict && !options?.allowInsecureKdf) {
-				const err = new Error(
+				const err: Error & { code?: string } = new Error(
 					`[reencryptBatch] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`
 				)
-				;(err as any).code = 'ERR_INSECURE_KDF'
+				err.code = 'ERR_INSECURE_KDF'
 				throw err
 			}
 
@@ -260,8 +261,8 @@ export function createBatchKeyLookup<TRow>(
 			}
 		}
 		if (!keyProv) {
-			const missingErr = new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${kid}' was not found in keyring.`)
-			;(missingErr as any).code = 'ERR_REKEY_KEY_MISSING'
+			const missingErr: Error & { code?: string } = new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${kid}' was not found in keyring.`)
+			missingErr.code = 'ERR_REKEY_KEY_MISSING'
 			throw missingErr
 		}
 

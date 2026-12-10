@@ -1,5 +1,6 @@
 import { getSubtleCrypto, DEFAULT_PBKDF2_ITERATIONS, lookupKeyringEntry } from '../cryptoUtils'
 import type { IReencryptBatchOptions, IReencryptBatchResult } from '../types'
+import type { TDataRow } from '../../types'
 import {
 	createBatchKeyLookup,
 	extractDefaultRowId,
@@ -11,12 +12,13 @@ import {
 	type IRowTargetKeyContext
 } from './reencryptField'
 
-function resolveRowVersion(r: any, versionField: string): any {
+function resolveRowVersion(r: unknown, versionField: string): unknown {
 	if (r && typeof r === 'object') {
-		if (r[versionField] !== undefined) return r[versionField]
-		if (r.version !== undefined) return r.version
-		if (r.updatedAt !== undefined) return r.updatedAt
-		if (r._version !== undefined) return r._version
+		const rec = r as Record<string, unknown>
+		if (rec[versionField] !== undefined) return rec[versionField]
+		if (rec.version !== undefined) return rec.version
+		if (rec.updatedAt !== undefined) return rec.updatedAt
+		if (rec._version !== undefined) return rec._version
 	}
 	return undefined
 }
@@ -29,7 +31,7 @@ function resolveRowVersion(r: any, versionField: string): any {
  * @param options - Re-encryption options including targetKid, keyring, and field configs
  * @returns Batch processing result detailing modified rows, patches, and metrics
  */
-export async function reencryptBatch<TRow = any>(
+export async function reencryptBatch<TRow = TDataRow>(
 	rows: TRow[],
 	options: IReencryptBatchOptions<TRow>
 ): Promise<IReencryptBatchResult<TRow>> {
@@ -87,7 +89,7 @@ export async function reencryptBatch<TRow = any>(
 	const versionField = options.versionField ?? 'updatedAt'
 
 	const resultRows: IReencryptBatchResult<TRow>['rows'] = []
-	const failedRows: Array<{ id: any; field: string; error: Error | string }> = []
+	const failedRows: Array<{ id: string | number; field: string; error: Error | string }> = []
 	let migratedCount = 0
 	let skippedCount = 0
 	let aborted = false
@@ -124,7 +126,7 @@ export async function reencryptBatch<TRow = any>(
 			)
 		}
 
-		const patch: Record<string, any> = {}
+		const patch: Record<string, unknown> = {}
 		const updatedFields: string[] = []
 		const skippedFields: string[] = []
 

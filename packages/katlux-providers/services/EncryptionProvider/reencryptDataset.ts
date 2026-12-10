@@ -15,6 +15,7 @@ import type {
 	IReencryptDatasetOptions,
 	IMigrationSummary
 } from './types'
+import type { TDataRow } from '../types'
 
 export { buildAadString } from './reencrypt/reencryptKeyring'
 export { reencryptBatch } from './reencrypt/reencryptBatch'
@@ -27,7 +28,7 @@ export { isFieldBlindIndexStale, validateReindexTokenVersioning } from './reencr
  * @param options - Dataset migration options including fetchBatch and updateRow adapters
  * @returns Final migration summary report with telemetry metrics
  */
-export async function reencryptDataset<TRow = any>(
+export async function reencryptDataset<TRow = TDataRow>(
 	options: IReencryptDatasetOptions<TRow>
 ): Promise<IMigrationSummary> {
 	if (!options.fetchBatch) {
@@ -47,7 +48,7 @@ export async function reencryptDataset<TRow = any>(
 	let migratedRows = 0
 	let skippedRows = 0
 	let conflictRows = 0
-	const failedRows: Array<{ id: any; field: string; error: Error | string }> = []
+	const failedRows: Array<{ id: string | number; field: string; error: Error | string }> = []
 	let completed = false
 
 	const effectiveOnRowError: 'abort' | 'skip' | 'record' = options.abortOnError

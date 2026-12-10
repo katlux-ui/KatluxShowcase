@@ -1,5 +1,6 @@
-import type { ISearchIndexEvalContext } from '../../types'
+import type { ISearchIndexEvalContext, TDataRow, TRangeBucketConfig } from '../../types'
 import { EDataFilterOperator } from '../../types'
+import type { INormalizeOptions } from '../../utils/normalization'
 import { isEncryptedPayload, applyOperator, normalizeFilter, compareValues } from '../../utils/filterLogic'
 import {
 	getRangeBucketRange,
@@ -24,12 +25,18 @@ import {
  */
 export type TSearchTriState = boolean | 'maybe'
 
+type TTriStateRowEvaluator = (row: TDataRow) => TSearchTriState
+
+type TIndexedRowEvaluator = TTriStateRowEvaluator & { isIndexed?: boolean }
+
+type TIndexedBooleanEvaluator = ((row: unknown) => boolean) & { isIndexed?: boolean }
+
 function triNot(value: TSearchTriState): TSearchTriState {
 	if (value === 'maybe') return 'maybe'
 	return !value
 }
 
-function triAnd(evaluators: Array<(row: any) => TSearchTriState>, row: any): TSearchTriState {
+function triAnd(evaluators: TTriStateRowEvaluator[], row: TDataRow): TSearchTriState {
 	let hasMaybe = false
 	for (const ev of evaluators) {
 		const res = ev(row)
@@ -39,7 +46,7 @@ function triAnd(evaluators: Array<(row: any) => TSearchTriState>, row: any): TSe
 	return hasMaybe ? 'maybe' : true
 }
 
-function triOr(evaluators: Array<(row: any) => TSearchTriState>, row: any): TSearchTriState {
+function triOr(evaluators: TTriStateRowEvaluator[], row: TDataRow): TSearchTriState {
 	let hasMaybe = false
 	for (const ev of evaluators) {
 		const res = ev(row)
@@ -49,8 +56,8 @@ function triOr(evaluators: Array<(row: any) => TSearchTriState>, row: any): TSea
 	return hasMaybe ? 'maybe' : false
 }
 
-function normalizeOperator(operator: any): any {
-	if (typeof operator !== 'string') return operator
+function normalizeOperator(operator: unknown): string {
+	if (typeof operator !== 'string') return String(operator ?? '')
 	const op = operator.toLowerCase().trim()
 	switch (op) {
 		case '===':
@@ -108,7 +115,7 @@ function normalizeOperator(operator: any): any {
 	}
 }
 
-function isRangeOperator(op: any): boolean {
+function isRangeOperator(op: string): boolean {
 	return (
 		op === EDataFilterOperator.GreaterThan ||
 		op === EDataFilterOperator.GreaterThanOrEqual ||
@@ -118,15 +125,15 @@ function isRangeOperator(op: any): boolean {
 	)
 }
 
-function isNotInOperator(op: any): boolean {
+function isNotInOperator(op: string): boolean {
 	return op === EDataFilterOperator.NotIn
 }
 
-function isContainsLikeOperator(op: any): boolean {
+function isContainsLikeOperator(op: string): boolean {
 	return op === EDataFilterOperator.Contains || op === EDataFilterOperator.Like
 }
 
-function isBlindIndexOperator(op: any): boolean {
+function isBlindIndexOperator(op: string): boolean {
 	return (
 		op === EDataFilterOperator.Equal ||
 		op === EDataFilterOperator.NotEqual ||
@@ -137,14 +144,17 @@ function isBlindIndexOperator(op: any): boolean {
 	)
 }
 
-function isCanonicalNonInvertedBetween(filterValue: any, isDate: boolean, options?: any): boolean {
-	let minVal: any
-	let maxVal: any
+function isCanonicalNonInvertedBetween(filterValue: unknown, isDate: boolean, options?: INormalizeOptions): boolean {
+	let minVal: unknown
+	let maxVal: unknown
 	if (Array.isArray(filterValue)) {
-		;[minVal, maxVal] = filterValue
+		const [a, b] = filterValue
+		minVal = a
+		maxVal = b
 	} else if (filterValue && typeof filterValue === 'object') {
-		minVal = filterValue.min ?? filterValue.from ?? filterValue.start
-		maxVal = filterValue.max ?? filterValue.to ?? filterValue.end
+		const fv = filterValue as { min?: unknown; from?: unknown; start?: unknown; max?: unknown; to?: unknown; end?: unknown }
+		minVal = fv.min ?? fv.from ?? fv.start
+		maxVal = fv.max ?? fv.to ?? fv.end
 	} else {
 		return false
 	}
@@ -164,7 +174,7 @@ function isCanonicalNonInvertedBetween(filterValue: any, isDate: boolean, option
 	return compareValues(minVal, maxVal, options) <= 0
 }
 
-function isNestedFilterWrapper(field: any): boolean {
+function isNestedFilterWrapper(field: unknown): boolean {
 	return Boolean(
 		field &&
 		typeof field === 'object' &&
@@ -180,11 +190,11 @@ function isNestedFilterWrapper(field: any): boolean {
 	)
 }
 
-function extractActiveCompoundChildren(field: any): TSearchFilterNode[] {
-	const raw: any[] = Array.isArray(field)
+function extractActiveCompoundChildren(field: unknown): TSearchFilterNode[] {
+	const raw: unknown[] = Array.isArray(field)
 		? field
 		: (field && typeof field === 'object' ? Object.values(field) : [])
-	return raw.filter(sf => sf && typeof sf === 'object' && sf.active !== false) as TSearchFilterNode[]
+	return raw.filter((sf): sf is TSearchFilterNode => Boolean(sf && typeof sf === 'object' && (sf as { active?: unknown }).active !== false))
 }
 
 /**
@@ -193,9 +203,9 @@ function extractActiveCompoundChildren(field: any): TSearchFilterNode[] {
 export async function evaluateSearchField(
 	ctx: ISearchIndexEvalContext,
 	operator: string,
-	row: any,
+	row: TDataRow,
 	field: string,
-	filterValue: any
+	filterValue: unknown
 ): Promise<boolean | null> {
 	const normOp = normalizeOperator(operator)
 	const entry = ctx.getEntry(row, field)
@@ -204,7 +214,7 @@ export async function evaluateSearchField(
 	const rawVal = ctx.getRowFieldValue(row, field)
 	const hasPlaintext = rawVal !== undefined && !isEncryptedPayload(rawVal)
 
-	const rangeBuckets = ctx.options.rangeBuckets || (ctx.options as any).shadowBuckets
+	const rangeBuckets = ctx.options.rangeBuckets || ctx.options.shadowBuckets
 	const bucketConfig = rangeBuckets?.[field]
 	if (bucketConfig && isRangeOperator(normOp)) {
 		if (hasPlaintext) {
@@ -305,16 +315,17 @@ export async function evaluateSearchField(
 
 function evaluatePlaintextOrMissing(
 	ctx: ISearchIndexEvalContext,
-	op: any,
-	row: any,
+	op: string,
+	row: TDataRow,
 	key: string,
-	filterValue: any
+	filterValue: unknown
 ): TSearchTriState | undefined {
 	const rawVal = ctx.getRowFieldValue(row, key)
 	if (rawVal !== undefined && !isEncryptedPayload(rawVal)) {
 		return applyOperator(op, rawVal, filterValue, ctx.options)
 	}
-	const rawField = row?.[key] !== undefined ? row[key] : row?.data?.[key]
+	const rowData = row?.data && typeof row.data === 'object' ? (row.data as Record<string, unknown>) : undefined
+	const rawField = row?.[key] !== undefined ? row[key] : rowData?.[key]
 	if (isEncryptedPayload(rawVal) || isEncryptedPayload(rawField)) {
 		return undefined
 	}
@@ -327,17 +338,17 @@ function evaluatePlaintextOrMissing(
 
 async function buildSingleContainsCheck(
 	ctx: ISearchIndexEvalContext,
-	op: any,
+	op: string,
 	key: string,
-	itemValue: any
-): Promise<(row: any) => TSearchTriState> {
+	itemValue: unknown
+): Promise<TTriStateRowEvaluator> {
 	if (itemValue === null || itemValue === undefined || itemValue === '') {
 		return () => true
 	}
 
 	const normQuery = normalizeIndexTerm(itemValue, ctx.options)
 	if (!normQuery || normQuery.length < ctx.minSearchLength) {
-		return (row: any) => {
+		return (row: TDataRow) => {
 			const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, itemValue)
 			return resolved !== undefined ? resolved : 'maybe'
 		}
@@ -348,7 +359,7 @@ async function buildSingleContainsCheck(
 		? await ctx.computeTrigramTokens(itemValue)
 		: undefined
 
-	return (row: any) => {
+	return (row: TDataRow) => {
 		const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, itemValue)
 		if (resolved !== undefined) return resolved
 
@@ -364,10 +375,10 @@ async function buildSingleContainsCheck(
 
 async function buildBlindIndexCheck(
 	ctx: ISearchIndexEvalContext,
-	op: any,
+	op: string,
 	key: string,
-	filterValue: any
-): Promise<(row: any) => TSearchTriState> {
+	filterValue: unknown
+): Promise<TTriStateRowEvaluator> {
 	if (op === EDataFilterOperator.Equal || op === EDataFilterOperator.NotEqual) {
 		const expectEqual = op === EDataFilterOperator.Equal
 		const queryToken = await ctx.computeToken(filterValue, key)
@@ -375,7 +386,7 @@ async function buildBlindIndexCheck(
 			? await ctx.computeToken(filterValue)
 			: undefined
 
-		return (row: any) => {
+		return (row: TDataRow) => {
 			const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
 			if (resolved !== undefined) return resolved
 
@@ -406,7 +417,7 @@ async function buildBlindIndexCheck(
 			)
 			const tokenSet = new Set([...tokens, ...legacyTokens].filter(Boolean))
 
-			return (row: any) => {
+			return (row: TDataRow) => {
 				const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
 				if (resolved !== undefined) return resolved
 
@@ -429,7 +440,7 @@ async function buildBlindIndexCheck(
 			return () => isIn
 		}
 		if (typeof filterValue !== 'string') {
-			return (row: any) => {
+			return (row: TDataRow) => {
 				const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
 				return resolved !== undefined ? resolved : 'maybe'
 			}
@@ -437,7 +448,7 @@ async function buildBlindIndexCheck(
 
 		const normQuery = normalizeIndexTerm(filterValue, ctx.options)
 		if (!normQuery || normQuery.length < ctx.minSearchLength) {
-			return (row: any) => {
+			return (row: TDataRow) => {
 				const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
 				return resolved !== undefined ? resolved : 'maybe'
 			}
@@ -448,7 +459,7 @@ async function buildBlindIndexCheck(
 			? await ctx.computeTrigramTokens(filterValue)
 			: undefined
 
-		return (row: any) => {
+		return (row: TDataRow) => {
 			const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
 			if (resolved !== undefined) return resolved
 
@@ -467,7 +478,7 @@ async function buildBlindIndexCheck(
 	if (Array.isArray(filterValue)) {
 		if (filterValue.length === 0) return () => false
 		const itemChecks = await Promise.all(filterValue.map(item => buildSingleContainsCheck(ctx, op, key, item)))
-		return (row: any) => triOr(itemChecks, row)
+		return (row: TDataRow) => triOr(itemChecks, row)
 	}
 
 	return buildSingleContainsCheck(ctx, op, key, filterValue)
@@ -475,12 +486,12 @@ async function buildBlindIndexCheck(
 
 function buildRangeBucketCheck(
 	ctx: ISearchIndexEvalContext,
-	op: any,
+	op: string,
 	key: string,
-	filterValue: any,
-	bucketConfig: any,
-	tokenFallbackCheck?: (row: any) => TSearchTriState
-): (row: any) => TSearchTriState {
+	filterValue: unknown,
+	bucketConfig: TRangeBucketConfig,
+	tokenFallbackCheck?: TTriStateRowEvaluator
+): TTriStateRowEvaluator {
 	const isDate = bucketConfig.type === 'date'
 	const isNegatedDiscrete = op === EDataFilterOperator.NotEqual || op === EDataFilterOperator.NotIn
 	const lookupOp = op === EDataFilterOperator.NotEqual
@@ -497,7 +508,7 @@ function buildRangeBucketCheck(
 		!isNegatedDiscrete &&
 		(op !== EDataFilterOperator.Between || isCanonicalNonInvertedBetween(filterValue, isDate, ctx.options))
 
-	return (row: any) => {
+	return (row: TDataRow) => {
 		const rawVal = ctx.getRowFieldValue(row, key)
 		if (rawVal !== undefined && !isEncryptedPayload(rawVal)) {
 			return applyOperator(op, rawVal, filterValue, ctx.options)
@@ -541,7 +552,7 @@ function buildRangeBucketCheck(
 export async function compileTriStateFilterEvaluator(
 	ctx: ISearchIndexEvalContext,
 	filter: TSearchFilterNode
-): Promise<((row: any) => TSearchTriState) | null> {
+): Promise<TIndexedRowEvaluator | null> {
 	if (!filter || filter.active === false) return null
 
 	const op = normalizeOperator(filter.operator)
@@ -554,8 +565,8 @@ export async function compileTriStateFilterEvaluator(
 		if (!inner || typeof inner !== 'object') return null
 		const innerEval = await compileTriStateFilterEvaluator(ctx, inner as TSearchFilterNode)
 		if (!innerEval) return null
-		const notEval = (row: any) => triNot(innerEval(row))
-		;(notEval as any).isIndexed = (innerEval as any).isIndexed
+		const notEval: TIndexedRowEvaluator = (row: TDataRow) => triNot(innerEval(row))
+		notEval.isIndexed = innerEval.isIndexed
 		return notEval
 	}
 
@@ -585,15 +596,15 @@ export async function compileTriStateFilterEvaluator(
 		}
 
 		const rawEvaluators = await Promise.all(subFilters.map(sf => compileTriStateFilterEvaluator(ctx, sf)))
-		const evaluators = rawEvaluators.map(ev => ev ?? (() => false as TSearchTriState))
+		const evaluators: TIndexedRowEvaluator[] = rawEvaluators.map(ev => ev ?? (() => false as TSearchTriState))
 		const orderedEvaluators = isCompoundAnd
-			? [...evaluators].sort((a, b) => ((b as any).isIndexed ? 1 : 0) - ((a as any).isIndexed ? 1 : 0))
+			? [...evaluators].sort((a, b) => (b.isIndexed ? 1 : 0) - (a.isIndexed ? 1 : 0))
 			: evaluators
 
-		const compoundEvaluator = (row: any): TSearchTriState =>
+		const compoundEvaluator: TIndexedRowEvaluator = (row: TDataRow): TSearchTriState =>
 			isCompoundAnd ? triAnd(orderedEvaluators, row) : triOr(orderedEvaluators, row)
 
-		;(compoundEvaluator as any).isIndexed = evaluators.some(ev => (ev as any).isIndexed)
+		compoundEvaluator.isIndexed = evaluators.some(ev => ev.isIndexed)
 		return compoundEvaluator
 	}
 
@@ -602,12 +613,12 @@ export async function compileTriStateFilterEvaluator(
 		return nested ? compileTriStateFilterEvaluator(ctx, nested as TSearchFilterNode) : null
 	}
 
-	const fieldObj = filter.field as Record<string, any>
+	const fieldObj = filter.field as Record<string, unknown>
 	if (!fieldObj || typeof fieldObj !== 'object' || Array.isArray(fieldObj)) return null
 
-	const checks: Array<{ isIndexed: boolean; fn: (row: any) => TSearchTriState }> = []
+	const checks: Array<{ isIndexed: boolean; fn: TTriStateRowEvaluator }> = []
 	const isWhitelistEmpty = ctx.indexedFields.size === 0
-	const rangeBuckets = ctx.options.rangeBuckets || (ctx.options as any).shadowBuckets
+	const rangeBuckets = ctx.options.rangeBuckets || ctx.options.shadowBuckets
 
 	for (const key of Object.keys(fieldObj)) {
 		const filterValue = fieldObj[key]
@@ -638,7 +649,7 @@ export async function compileTriStateFilterEvaluator(
 		} else {
 			checks.push({
 				isIndexed: false,
-				fn: (row: any) => {
+				fn: (row: TDataRow) => {
 					const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
 					return resolved !== undefined ? resolved : 'maybe'
 				}
@@ -650,8 +661,8 @@ export async function compileTriStateFilterEvaluator(
 	checks.sort((a, b) => (b.isIndexed ? 1 : 0) - (a.isIndexed ? 1 : 0))
 
 	const checkFns = checks.map(c => c.fn)
-	const leafEvaluator = (row: any): TSearchTriState => triAnd(checkFns, row)
-	;(leafEvaluator as any).isIndexed = checks.some(c => c.isIndexed)
+	const leafEvaluator: TIndexedRowEvaluator = (row: TDataRow): TSearchTriState => triAnd(checkFns, row)
+	leafEvaluator.isIndexed = checks.some(c => c.isIndexed)
 	return leafEvaluator
 }
 
@@ -663,10 +674,10 @@ export async function compileTriStateFilterEvaluator(
 export async function compileSearchFilterEvaluator(
 	ctx: ISearchIndexEvalContext,
 	filter: TSearchFilterNode
-): Promise<((row: any) => boolean) | null> {
+): Promise<TIndexedBooleanEvaluator | null> {
 	const triEvaluator = await compileTriStateFilterEvaluator(ctx, filter)
 	if (!triEvaluator) return null
-	const evaluator = (row: any) => triEvaluator(row) !== false
-	;(evaluator as any).isIndexed = (triEvaluator as any).isIndexed
+	const evaluator: TIndexedBooleanEvaluator = (row: unknown) => triEvaluator(row as TDataRow) !== false
+	evaluator.isIndexed = triEvaluator.isIndexed
 	return evaluator
 }

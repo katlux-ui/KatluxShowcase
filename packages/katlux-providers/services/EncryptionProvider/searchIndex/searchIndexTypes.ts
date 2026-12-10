@@ -20,7 +20,13 @@ export {
 	type TSearchFilterNode
 }
 
-function isNestedFilterObject(val: any): boolean {
+interface IFilterNodeLike {
+	operator?: string
+	field?: unknown
+	active?: boolean
+}
+
+function isNestedFilterObject(val: unknown): boolean {
 	return Boolean(
 		val &&
 		typeof val === 'object' &&
@@ -33,14 +39,14 @@ function isNestedFilterObject(val: any): boolean {
  * Normalizes text for consistent deterministic blind indexing (lowercased, trimmed, NFKC normalized).
  * Delegates to the shared normalizeFilterValue primitive.
  */
-export function normalizeIndexTerm(value: any, options?: INormalizeOptions): string {
+export function normalizeIndexTerm(value: unknown, options?: INormalizeOptions): string {
 	return normalizeFilterValue(value, options)
 }
 
 /**
  * Extracts 3-character trigrams from a string for substring search.
  */
-export function extractTrigrams(value: any, options?: INormalizeOptions): string[] {
+export function extractTrigrams(value: unknown, options?: INormalizeOptions): string[] {
 	const normalized = normalizeIndexTerm(value, options)
 	if (!normalized) return []
 	if (normalized.length <= 3) {
@@ -57,7 +63,7 @@ export function extractTrigrams(value: any, options?: INormalizeOptions): string
  * Returns the exact logical complement of an operator if one exists in EDataFilterOperator,
  * or null for operators without an exact inverse (e.g. contains, like, between, unknown).
  */
-export function invertFilterOperator(operator: any): EDataFilterOperator | null {
+export function invertFilterOperator(operator: unknown): EDataFilterOperator | null {
 	if (operator === null || operator === undefined) return null
 	const op = String(operator).toLowerCase().trim()
 	switch (op) {
@@ -105,15 +111,16 @@ export function invertFilterOperator(operator: any): EDataFilterOperator | null 
  * Negates a filter AST node using De Morgan's Laws for compound nodes,
  * exact operator inversion when available, and explicit NOT wrapping otherwise.
  */
-export function negateFilterNode(filter: TSearchFilterNode | any): TSearchFilterNode {
-	if (!filter || typeof filter !== 'object') return filter
+export function negateFilterNode(filter: TSearchFilterNode | unknown): TSearchFilterNode {
+	if (!filter || typeof filter !== 'object') return filter as TSearchFilterNode
 
-	const wasInactive = filter.active === false
-	let target: any = filter
+	const filterObj = filter as IFilterNodeLike
+	const wasInactive = filterObj.active === false
+	let target: IFilterNodeLike = filterObj
 	if (!target.operator) {
 		const normalized = normalizeFilter({ ...target, active: true })
 		if (!normalized) {
-			return { operator: SEARCH_FILTER_NOT_OPERATOR, field: filter, active: !wasInactive }
+			return { operator: SEARCH_FILTER_NOT_OPERATOR, field: filter as TSearchFilterNode, active: !wasInactive }
 		}
 		target = wasInactive ? { ...normalized, active: false } : normalized
 	}
@@ -126,7 +133,7 @@ export function negateFilterNode(filter: TSearchFilterNode | any): TSearchFilter
 			const inner = target.field as TSearchFilterNode
 			return wasInactive ? { ...inner, active: false } : inner
 		}
-		return target
+		return target as TSearchFilterNode
 	}
 
 	if (isNestedFilterObject(target.field)) {
@@ -134,21 +141,21 @@ export function negateFilterNode(filter: TSearchFilterNode | any): TSearchFilter
 	}
 
 	if (op === EDataFilterOperator.Nor || normOp === 'nor') {
-		return { ...target, operator: EDataFilterOperator.Or }
+		return { ...target, operator: EDataFilterOperator.Or } as TSearchFilterNode
 	}
 	if (op === EDataFilterOperator.Nand || normOp === 'nand') {
-		return { ...target, operator: EDataFilterOperator.And }
+		return { ...target, operator: EDataFilterOperator.And } as TSearchFilterNode
 	}
 	if (op === EDataFilterOperator.And || normOp === 'and' || op === EDataFilterOperator.Or || normOp === 'or') {
 		const isAnd = op === EDataFilterOperator.And || normOp === 'and'
-		const children: any[] = Array.isArray(target.field)
+		const children: unknown[] = Array.isArray(target.field)
 			? target.field
 			: (target.field && typeof target.field === 'object' ? Object.values(target.field) : [])
 		if (children.length === 0) {
 			// Empty And/Or both evaluate to true in filterLogic; empty Or cannot represent false, so wrap in NOT.
 			return {
 				operator: SEARCH_FILTER_NOT_OPERATOR,
-				field: target,
+				field: target as TSearchFilterNode,
 				active: target.active !== false
 			}
 		}
@@ -156,10 +163,10 @@ export function negateFilterNode(filter: TSearchFilterNode | any): TSearchFilter
 			...target,
 			operator: isAnd ? EDataFilterOperator.Or : EDataFilterOperator.And,
 			field: children.map(sf => negateFilterNode(sf))
-		}
+		} as TSearchFilterNode
 	}
 
-	const fieldObj = target.field
+	const fieldObj = target.field as Record<string, unknown> | undefined
 	if (fieldObj && typeof fieldObj === 'object' && !Array.isArray(fieldObj)) {
 		const keys = Object.keys(fieldObj)
 		if (keys.length > 1) {
@@ -177,12 +184,12 @@ export function negateFilterNode(filter: TSearchFilterNode | any): TSearchFilter
 
 	const inverted = invertFilterOperator(op)
 	if (inverted !== null) {
-		return { ...target, operator: inverted }
+		return { ...target, operator: inverted } as TSearchFilterNode
 	}
 
 	return {
 		operator: SEARCH_FILTER_NOT_OPERATOR,
-		field: target,
+		field: target as TSearchFilterNode,
 		active: target.active !== false
 	}
 }
@@ -216,12 +223,12 @@ export function trigramsMatchEntry(
  * (e.g. substring/trigram queries, short queries, range buckets, or unindexed fields).
  */
 export function filterRequiresPostVerification(
-	filter: TSearchFilterNode | any,
+	filter: unknown,
 	options: ISearchIndexOptions,
 	indexedFields: Set<string>,
 	minSearchLength: number
 ): boolean {
-	if (!filter || filter.active === false) return false
+	if (!filter || typeof filter !== 'object' || (filter as IFilterNodeLike).active === false) return false
 	const norm = normalizeFilter(filter)
 	if (!norm || norm.active === false) return false
 
@@ -239,9 +246,9 @@ export function filterRequiresPostVerification(
 		op === EDataFilterOperator.Nor
 
 	if (isCompound) {
-		const subFilters: TSearchFilterNode[] = Array.isArray(norm.field)
-			? (norm.field as TSearchFilterNode[])
-			: (typeof norm.field === 'object' && norm.field !== null ? Object.values(norm.field as Record<string, any>) : [])
+		const subFilters: unknown[] = Array.isArray(norm.field)
+			? norm.field
+			: (typeof norm.field === 'object' && norm.field !== null ? Object.values(norm.field as Record<string, unknown>) : [])
 		return subFilters.some(sf => filterRequiresPostVerification(sf, options, indexedFields, minSearchLength))
 	}
 
@@ -252,7 +259,7 @@ export function filterRequiresPostVerification(
 	if (fields.length === 0) return true
 
 	for (const [key, filterValue] of fields) {
-		const bucketConfig = options.rangeBuckets?.[key] || (options as any)?.shadowBuckets?.[key]
+		const bucketConfig = options.rangeBuckets?.[key] || options.shadowBuckets?.[key]
 		const isRangeOp =
 			op === EDataFilterOperator.GreaterThan ||
 			op === EDataFilterOperator.GreaterThanOrEqual ||

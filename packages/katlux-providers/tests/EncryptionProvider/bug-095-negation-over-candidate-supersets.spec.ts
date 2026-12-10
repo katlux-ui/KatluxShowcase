@@ -559,7 +559,7 @@ describe('BUG-095: Negation Over Candidate Supersets & Tri-State Stage-1 Evaluat
 			for (let i = 0; i < encRows.length; i++) {
 				await resolvedIndex.indexRowDecrypted(encRows[i], plainRows[i])
 			}
-			resolvedIndex.setDecryptedRowResolver(row => plainById.get(row.id))
+			resolvedIndex.setDecryptedRowResolver(row => plainById.get(row.id as number))
 
 			const rng = createSeededRng(0xb0952026)
 			const pick = <T>(arr: T[]): T => arr[Math.floor(rng() * arr.length)]

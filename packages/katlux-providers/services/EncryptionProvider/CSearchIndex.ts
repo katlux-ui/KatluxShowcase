@@ -1,5 +1,6 @@
 import type {
 	IDataFilter,
+	TDataRow,
 	TKeyProvider,
 	ISearchIndexOptions,
 	ISearchIndexRowEntry,
@@ -46,11 +47,11 @@ export {
 export class CSearchIndex {
 	private _hmacKey?: CryptoKey
 	private _rawKeyMaterial?: TKeyProvider
-	private _index = new WeakMap<any, Map<string, ISearchIndexRowEntry>>()
+	private _index = new WeakMap<object, Map<string, ISearchIndexRowEntry>>()
 	private _indexedFields: Set<string>
 	private _fieldBuckets = new Map<string, Set<string>>()
-	private _bucketToRows = new Map<string, Map<string, Set<any>>>()
-	private _decryptedRowResolver?: (row: any) => any
+	private _bucketToRows = new Map<string, Map<string, Set<TDataRow>>>()
+	private _decryptedRowResolver?: (row: TDataRow) => unknown
 	public minSearchLength: number = 3
 	public options: ISearchIndexOptions
 
@@ -89,7 +90,7 @@ export class CSearchIndex {
 		return this._indexedFields.size === 0 || this._indexedFields.has(field)
 	}
 
-	setDecryptedRowResolver(resolver?: (row: any) => any): void {
+	setDecryptedRowResolver(resolver?: (row: TDataRow) => unknown): void {
 		this._decryptedRowResolver = resolver
 	}
 
@@ -97,7 +98,7 @@ export class CSearchIndex {
 		return typeof this._decryptedRowResolver === 'function'
 	}
 
-	private _addBucketRow(field: string, bucket: string, row: any): void {
+	private _addBucketRow(field: string, bucket: string, row: TDataRow): void {
 		if (!this._fieldBuckets.has(field)) {
 			this._fieldBuckets.set(field, new Set())
 		}
@@ -131,13 +132,13 @@ export class CSearchIndex {
 	}
 
 	computeRangeBucket(
-		val: any,
+		val: unknown,
 		fieldOrConfig: string | TRangeBucketConfig,
 		fieldName?: string,
 		options?: { allowSensitiveBucket?: boolean }
 	): string | undefined {
 		if (typeof fieldOrConfig === 'string') {
-			const config = this.options.rangeBuckets?.[fieldOrConfig] || (this.options as any)?.shadowBuckets?.[fieldOrConfig]
+			const config = this.options.rangeBuckets?.[fieldOrConfig] || this.options.shadowBuckets?.[fieldOrConfig]
 			if (!config) return undefined
 			return computeRangeBucketUnchecked(val, config)
 		}
@@ -151,14 +152,14 @@ export class CSearchIndex {
 
 	resolveBucketsForRange(
 		operator: string,
-		targetValue: any,
+		targetValue: unknown,
 		fieldOrConfig: string | TRangeBucketConfig,
 		knownBuckets?: Iterable<string>,
 		fieldName?: string,
 		options?: { allowSensitiveBucket?: boolean }
 	): Set<string> {
 		if (typeof fieldOrConfig === 'string') {
-			const config = this.options.rangeBuckets?.[fieldOrConfig] || (this.options as any)?.shadowBuckets?.[fieldOrConfig]
+			const config = this.options.rangeBuckets?.[fieldOrConfig] || this.options.shadowBuckets?.[fieldOrConfig]
 			if (!config) return new Set()
 			const known = knownBuckets ?? this.getBucketsForField(fieldOrConfig)
 			return resolveBucketsForRangeUnchecked(operator, targetValue, config, known)
@@ -171,8 +172,8 @@ export class CSearchIndex {
 		})
 	}
 
-	getCandidateRowsForBuckets(field: string, bucketKeys: Iterable<string>): Set<any> {
-		const result = new Set<any>()
+	getCandidateRowsForBuckets(field: string, bucketKeys: Iterable<string>): Set<TDataRow> {
+		const result = new Set<TDataRow>()
 		const bucketMap = this._bucketToRows.get(field)
 		if (!bucketMap) return result
 		for (const b of bucketKeys) {
@@ -184,8 +185,8 @@ export class CSearchIndex {
 		return result
 	}
 
-	getCandidateRecordIdsForBuckets(field: string, bucketKeys: Iterable<string>, idKey: string = 'id'): Set<any> {
-		const result = new Set<any>()
+	getCandidateRecordIdsForBuckets(field: string, bucketKeys: Iterable<string>, idKey: string = 'id'): Set<unknown> {
+		const result = new Set<unknown>()
 		const rows = this.getCandidateRowsForBuckets(field, bucketKeys)
 		for (const r of rows) {
 			const id = r?.[idKey] ?? r?.id
@@ -196,7 +197,7 @@ export class CSearchIndex {
 		return result
 	}
 
-	getCandidateRecordIdsForRange(operator: string, targetValue: any, field: string, idKey: string = 'id'): Set<any> {
+	getCandidateRecordIdsForRange(operator: string, targetValue: unknown, field: string, idKey: string = 'id'): Set<unknown> {
 		const buckets = this.resolveBucketsForRange(operator, targetValue, field)
 		return this.getCandidateRecordIdsForBuckets(field, buckets, idKey)
 	}
@@ -236,7 +237,7 @@ export class CSearchIndex {
 	 * Computes a deterministic HMAC-SHA256 token for a term.
 	 * Supports domain separation via field name or full IBlindIndexOptions.
 	 */
-	async computeToken(term: any, fieldOrOptions?: string | IBlindIndexOptions): Promise<string> {
+	async computeToken(term: unknown, fieldOrOptions?: string | IBlindIndexOptions): Promise<string> {
 		const normalized = normalizeIndexTerm(term, this.options)
 		if (!normalized) return ''
 		const key = await this._getHmacKey()
@@ -250,7 +251,7 @@ export class CSearchIndex {
 	 * Computes a deterministic HMAC-SHA256 blind index hash for a term using the configured HMAC key.
 	 * Performs Unicode NFKC normalization, trimming, and lowercasing.
 	 */
-	async computeBlindIndex(term: any, fieldOrOptions?: string | IBlindIndexOptions): Promise<string> {
+	async computeBlindIndex(term: unknown, fieldOrOptions?: string | IBlindIndexOptions): Promise<string> {
 		return this.computeToken(term, fieldOrOptions)
 	}
 
@@ -258,7 +259,7 @@ export class CSearchIndex {
 	 * Computes HMAC-SHA256 tokens for all trigrams of a term.
 	 * Supports domain separation via field name or full IBlindIndexOptions.
 	 */
-	async computeTrigramTokens(term: any, fieldOrOptions?: string | IBlindIndexOptions): Promise<Set<string>> {
+	async computeTrigramTokens(term: unknown, fieldOrOptions?: string | IBlindIndexOptions): Promise<Set<string>> {
 		const trigrams = extractTrigrams(term, this.options)
 		const key = await this._getHmacKey()
 		const opts: IBlindIndexOptions = typeof fieldOrOptions === 'string'
@@ -275,28 +276,29 @@ export class CSearchIndex {
 	/**
 	 * Indexes a single row before its fields are encrypted.
 	 */
-	async indexRow(row: any, plaintextFields?: Record<string, any>): Promise<void> {
+	async indexRow(row: unknown, plaintextFields?: Record<string, unknown>): Promise<void> {
 		if (!row || typeof row !== 'object') return
+		const rowObj = row as TDataRow
 
-		let fieldMap = this._index.get(row)
+		let fieldMap = this._index.get(rowObj)
 		if (!fieldMap) {
 			fieldMap = new Map()
-			this._index.set(row, fieldMap)
+			this._index.set(rowObj, fieldMap)
 		}
 
 		const fieldsToProcess = this._indexedFields.size > 0
 			? Array.from(this._indexedFields)
-			: Object.keys(plaintextFields || row)
+			: Object.keys(plaintextFields || rowObj)
 
 		for (const field of fieldsToProcess) {
 			const rawVal = plaintextFields && plaintextFields[field] !== undefined
 				? plaintextFields[field]
-				: row[field]
+				: rowObj[field]
 
-			const rangeBuckets = this.options.rangeBuckets || (this.options as any).shadowBuckets
+			const rangeBuckets = this.options.rangeBuckets || this.options.shadowBuckets
 			const bucketConfig = rangeBuckets?.[field]
 
-			if (rawVal !== undefined && rawVal !== null && !(rawVal && typeof rawVal === 'object' && rawVal.__encrypted === true)) {
+			if (rawVal !== undefined && rawVal !== null && !this._isEncryptedEnvelope(rawVal)) {
 				let token = ''
 				let trigrams = new Set<string>()
 				try {
@@ -310,15 +312,15 @@ export class CSearchIndex {
 				if (bucketConfig) {
 					bucket = computeRangeBucketUnchecked(rawVal, bucketConfig)
 					if (bucket !== undefined) {
-						this._addBucketRow(field, bucket, row)
+						this._addBucketRow(field, bucket, rowObj)
 					}
 				}
 
 				fieldMap.set(field, { token, trigrams, bucket })
-			} else if (rawVal && typeof rawVal === 'object' && rawVal.__encrypted === true) {
-				const precomputedToken = row[`${field}_bidx`] || row[`${field}_token`]
-				const precomputedTri = row[`${field}_trigrams`] || row[`${field}_tri`]
-				const precomputedBucket = row[`${field}_bucket`] ?? row[`${field}_bkt`]
+			} else if (this._isEncryptedEnvelope(rawVal)) {
+				const precomputedToken = rowObj[`${field}_bidx`] || rowObj[`${field}_token`]
+				const precomputedTri = rowObj[`${field}_trigrams`] || rowObj[`${field}_tri`]
+				const precomputedBucket = rowObj[`${field}_bucket`] ?? rowObj[`${field}_bkt`]
 
 				const trigramsSet = new Set<string>()
 				if (Array.isArray(precomputedTri)) {
@@ -341,7 +343,7 @@ export class CSearchIndex {
 				let bucket: string | undefined
 				if (precomputedBucket !== undefined) {
 					bucket = String(precomputedBucket)
-					this._addBucketRow(field, bucket, row)
+					this._addBucketRow(field, bucket, rowObj)
 				}
 
 				if (validToken || trigramsSet.size > 0 || bucket !== undefined) {
@@ -355,14 +357,14 @@ export class CSearchIndex {
 	 * Indexes a row using pre-decrypted plaintext field values.
 	 * Allows indexing rows that contain pre-encrypted ciphertext envelopes in allData.
 	 */
-	async indexRowDecrypted(row: any, decryptedPlaintext: Record<string, any>): Promise<void> {
+	async indexRowDecrypted(row: unknown, decryptedPlaintext: Record<string, unknown>): Promise<void> {
 		return this.indexRow(row, decryptedPlaintext)
 	}
 
 	/**
 	 * Indexes an array of rows.
 	 */
-	async indexRows(rows: any[], plaintextMap?: Map<any, Record<string, any>>): Promise<void> {
+	async indexRows<TRow = TDataRow>(rows: TRow[], plaintextMap?: Map<TRow, Record<string, unknown>>): Promise<void> {
 		if (!rows || rows.length === 0) return
 		const results = await Promise.allSettled(rows.map(row => {
 			const plain = plaintextMap?.get(row)
@@ -378,12 +380,13 @@ export class CSearchIndex {
 	/**
 	 * Returns the index entry for a given row and field.
 	 */
-	getEntry(row: any, field: string): ISearchIndexRowEntry | undefined {
+	getEntry(row: unknown, field: string): ISearchIndexRowEntry | undefined {
 		if (!row || typeof row !== 'object') return undefined
-		const direct = this._index.get(row)?.get(field)
+		const rowObj = row as TDataRow
+		const direct = this._index.get(rowObj)?.get(field)
 		if (direct) return direct
-		if (row.data && typeof row.data === 'object') {
-			return this._index.get(row.data)?.get(field)
+		if (rowObj.data && typeof rowObj.data === 'object') {
+			return this._index.get(rowObj.data)?.get(field)
 		}
 		return undefined
 	}
@@ -391,45 +394,55 @@ export class CSearchIndex {
 	/**
 	 * Evaluates whether a row matches an exact or substring query on an indexed encrypted field.
 	 */
-	async evaluateField(operator: string, row: any, field: string, filterValue: any): Promise<boolean | null> {
-		return evaluateSearchField(this._createEvalContext(), operator, row, field, filterValue)
+	async evaluateField(operator: string, row: unknown, field: string, filterValue: unknown): Promise<boolean | null> {
+		return evaluateSearchField(this._createEvalContext(), operator, row as TDataRow, field, filterValue)
 	}
 
 	private _isEncryptedEnvelope(val: unknown): boolean {
-		return typeof val === 'object' && val !== null && (val as any).__encrypted === true
+		return typeof val === 'object' && val !== null && (val as { __encrypted?: unknown }).__encrypted === true
 	}
 
-	private _getRowFieldValue(row: any, key: string): any {
+	private _getRowFieldValue(row: unknown, key: string): unknown {
 		if (!row || typeof row !== 'object') return undefined
+		const rowObj = row as TDataRow
 		if (this._decryptedRowResolver) {
-			const dec = this._decryptedRowResolver(row)
-			if (dec && dec[key] !== undefined && !this._isEncryptedEnvelope(dec[key])) {
-				return dec[key]
-			}
-		}
-		if (row[key] !== undefined) {
-			const val = row[key]
-			if (this._isEncryptedEnvelope(val)) {
-				return undefined
-			}
-			return val
-		}
-		if (row.data && typeof row.data === 'object' && row.data[key] !== undefined) {
-			const val = row.data[key]
-			if (this._isEncryptedEnvelope(val)) {
-				if (this._decryptedRowResolver) {
-					const dec = this._decryptedRowResolver(row.data)
-					if (dec && dec[key] !== undefined && !this._isEncryptedEnvelope(dec[key])) {
-						return dec[key]
-					}
+			const dec = this._decryptedRowResolver(rowObj)
+			if (dec && typeof dec === 'object') {
+				const decRec = dec as Record<string, unknown>
+				if (decRec[key] !== undefined && !this._isEncryptedEnvelope(decRec[key])) {
+					return decRec[key]
 				}
+			}
+		}
+		if (rowObj[key] !== undefined) {
+			const val = rowObj[key]
+			if (this._isEncryptedEnvelope(val)) {
 				return undefined
 			}
 			return val
 		}
-		if (key in row) return row[key]
-		if (row.data && typeof row.data === 'object' && key in row.data) {
-			return row.data[key]
+		if (rowObj.data && typeof rowObj.data === 'object') {
+			const dataRec = rowObj.data as TDataRow
+			if (dataRec[key] !== undefined) {
+				const val = dataRec[key]
+				if (this._isEncryptedEnvelope(val)) {
+					if (this._decryptedRowResolver) {
+						const dec = this._decryptedRowResolver(dataRec)
+						if (dec && typeof dec === 'object') {
+							const decRec = dec as Record<string, unknown>
+							if (decRec[key] !== undefined && !this._isEncryptedEnvelope(decRec[key])) {
+								return decRec[key]
+							}
+						}
+					}
+					return undefined
+				}
+				return val
+			}
+		}
+		if (key in rowObj) return rowObj[key]
+		if (rowObj.data && typeof rowObj.data === 'object' && key in rowObj.data) {
+			return (rowObj.data as TDataRow)[key]
 		}
 		return undefined
 	}
@@ -457,8 +470,8 @@ export class CSearchIndex {
 	 * - Evaluates all unindexed filter conditions against decrypted/plaintext row fields in memory.
 	 * - Never treats an unhandled filter branch or null evaluator as a match-all inside an AND conjunction.
 	 */
-	async createFilterEvaluator(filter: IDataFilter | any): Promise<((row: any) => boolean) | null> {
-		if (!filter || filter.active === false) return null
+	async createFilterEvaluator(filter: IDataFilter | unknown): Promise<((row: unknown) => boolean) | null> {
+		if (!filter || typeof filter !== 'object' || (filter as { active?: unknown }).active === false) return null
 
 		const norm = normalizeFilter(filter)
 		if (!norm || norm.active === false) return null
@@ -470,16 +483,17 @@ export class CSearchIndex {
 	 * Secondary in-memory verification filter executed post-decryption to filter out
 	 * false positives from non-contiguous trigram matches and verify exact substring containment.
 	 */
-	verifyDecryptedRows<T = any>(rows: T[], filter: IDataFilter | any): T[] {
-		if (!filter || filter.active === false || !Array.isArray(rows) || rows.length === 0) {
+	verifyDecryptedRows<T = TDataRow>(rows: T[], filter: IDataFilter | unknown): T[] {
+		if (!filter || typeof filter !== 'object' || (filter as { active?: unknown }).active === false || !Array.isArray(rows) || rows.length === 0) {
 			return rows
 		}
 		const norm = normalizeFilter(filter)
 		if (!norm || norm.active === false) return rows
 
 		return rows.filter(row => {
-			const evalTarget = (row && typeof row === 'object' && (row as any).data && typeof (row as any).data === 'object')
-				? { ...(row as any).data, ...row }
+			const rowRec = row as Record<string, unknown> | null | undefined
+			const evalTarget = (rowRec && typeof rowRec === 'object' && rowRec.data && typeof rowRec.data === 'object')
+				? { ...(rowRec.data as Record<string, unknown>), ...rowRec }
 				: row
 			return evaluateFilter(norm, evalTarget, this.options)
 		})
@@ -488,12 +502,13 @@ export class CSearchIndex {
 	/**
 	 * Verifies a single decrypted row against an active filter post-decryption.
 	 */
-	verifyDecryptedRow(row: any, filter: IDataFilter | any): boolean {
-		if (!filter || filter.active === false) return true
+	verifyDecryptedRow(row: unknown, filter: IDataFilter | unknown): boolean {
+		if (!filter || typeof filter !== 'object' || (filter as { active?: unknown }).active === false) return true
 		const norm = normalizeFilter(filter)
 		if (!norm || norm.active === false) return true
-		const evalTarget = (row && typeof row === 'object' && row.data && typeof row.data === 'object')
-			? { ...row.data, ...row }
+		const rowRec = row as Record<string, unknown> | null | undefined
+		const evalTarget = (rowRec && typeof rowRec === 'object' && rowRec.data && typeof rowRec.data === 'object')
+			? { ...(rowRec.data as Record<string, unknown>), ...rowRec }
 			: row
 		return evaluateFilter(norm, evalTarget, this.options)
 	}
@@ -503,7 +518,7 @@ export class CSearchIndex {
 	 * (e.g. for substring / trigram queries, short queries < minSearchLength, range buckets,
 	 * or any queries that may yield candidate false positives in stage-1 blind index filtering).
 	 */
-	requiresPostVerification(filter: IDataFilter | any): boolean {
+	requiresPostVerification(filter: IDataFilter | unknown): boolean {
 		return filterRequiresPostVerification(filter, this.options, this._indexedFields, this.minSearchLength)
 	}
 }
