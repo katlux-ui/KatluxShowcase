@@ -53,18 +53,20 @@ KCombobox(
 
 <script lang="ts" setup>
 import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import type { ADataProvider, TTreeRow } from '@katlux/providers'
+import type { ComboboxItem, IDataProviderLike } from '@katlux/toolkit/types'
 
 // Props passed from global component (which handles the logic)
 const props = defineProps<{
 	label?: string
 	// Tree specific
-	dataProvider: any 
+	dataProvider: ADataProvider
 	idKey?: string
 	parentKey?: string
 	iconField?: string
 	
 	// Combobox Logic Props
-	modelValue?: any
+	modelValue?: unknown
 	disabled: boolean
 	isOptionsOpen: boolean
 	labelField: string
@@ -74,12 +76,12 @@ const props = defineProps<{
 	searchPlaceholder: string
 	multiSelect: boolean
 	searchtext: string
-	filteredOptions: any[]
-	getSelectedContent: () => any[]
+	filteredOptions: ComboboxItem[]
+	getSelectedContent: () => ComboboxItem[]
 	toggleDropdown: () => void
 	closeDropdown: () => void
-	selectItem: (option: any) => void
-	isSelected: (option: any) => boolean
+	selectItem: (option: ComboboxItem) => void
+	isSelected: (option: ComboboxItem) => boolean
 	loading: boolean
 	closeOnSelect: boolean
 	fullWidth: boolean
@@ -92,7 +94,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-	(e: 'update:modelValue' | 'update:expandedNodes', value: any): void
+	(e: 'update:modelValue', value: unknown): void
+	(e: 'update:expandedNodes', value: Set<string | number> | (string | number)[]): void
 	(e: 'update:searchtext', value: string): void
 	(e: 'update:isOptionsOpen', value: boolean): void
 	(e: 'node-toggle', nodeId: string | number): void
@@ -108,22 +111,29 @@ const isOptionsOpenModel = computed({
 	set: (value) => emit('update:isOptionsOpen', value)
 })
 
-function onTreeSelect(node: any) {
+function onTreeSelect(node: TTreeRow) {
 	props.selectItem(node)
 }
 
+function extractArrayLength(source: readonly unknown[] | { value?: readonly unknown[] } | undefined): number | undefined {
+	if (!source) return undefined
+	if (Array.isArray(source)) return source.length
+	if (typeof source === 'object' && 'value' in source && Array.isArray(source.value)) {
+		return source.value.length
+	}
+	return undefined
+}
+
 function getVisibleCount(): number {
-	const dp = props.dataProvider as any
+	const dp = props.dataProvider as unknown as IDataProviderLike | undefined
 	if (!dp) return 0
-	if (Array.isArray(dp.allVisibleRows)) return dp.allVisibleRows.length
-	if (Array.isArray(dp.allVisibleRows?.value)) return dp.allVisibleRows.value.length
-	if (Array.isArray(dp.allVisibleNodes)) return dp.allVisibleNodes.length
-	if (Array.isArray(dp.allVisibleNodes?.value)) return dp.allVisibleNodes.value.length
-	if (Array.isArray(dp.visibleRows)) return dp.visibleRows.length
-	if (Array.isArray(dp.visibleRows?.value)) return dp.visibleRows.value.length
-	if (Array.isArray(dp.pageData)) return dp.pageData.length
-	if (Array.isArray(dp.pageData?.value)) return dp.pageData.value.length
-	return 0
+	return (
+		extractArrayLength(dp.allVisibleRows) ??
+		extractArrayLength(dp.allVisibleNodes) ??
+		extractArrayLength(dp.visibleRows) ??
+		extractArrayLength(dp.pageData) ??
+		0
+	)
 }
 
 const calculatedHeight = ref<number>(props.viewportHeight || 300)
@@ -164,7 +174,7 @@ function onNodeToggle(nodeId: string | number) {
 	emit('node-toggle', nodeId)
 }
 
-function onExpandedNodesUpdate(val: any) {
+function onExpandedNodesUpdate(val: Set<string | number> | (string | number)[]) {
 	recalculateHeight()
 	nextTick(() => recalculateHeight())
 	emit('update:expandedNodes', val)

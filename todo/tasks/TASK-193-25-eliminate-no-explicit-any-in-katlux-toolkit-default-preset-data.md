@@ -1,6 +1,6 @@
 # [TASK-193-25] Eliminate no-explicit-any in @katlux/toolkit default preset data, tree, and gantt components
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/toolkit
@@ -8,6 +8,8 @@
 - **Related Tasks**: TASK-193-12, TASK-193-21
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-10T00:47:33.810Z
+- **Updated**: 2026-12-10
+- **Closed At**: 2026-12-10T15:46:35.372Z
 
 ---
 
@@ -25,6 +27,6 @@ packages/katlux-toolkit/src/runtime/presets/default/components/{KBulkActions,KDa
 
 ## 3. Acceptance Criteria
 
-- [ ] Replace unintended explicit any usages in default preset KBulkActions, KDataIterator, KDatatable, and KPagination components (4 files, 23 warnings)
-- [ ] Replace unintended explicit any usages in default preset KGantt, KTree, KTreePicker, and KTreeView components (6 files, 52 warnings)
-- [ ] Verify npm run ai:check and npm run ai:test pass cleanly
+- [x] Replace unintended explicit any usages in default preset KBulkActions, KDataIterator, KDatatable, and KPagination components (4 files, 23 warnings)
+- [x] Replace unintended explicit any usages in default preset KGantt, KTree, KTreePicker, and KTreeView components (6 files, 52 warnings)
+- [x] Verify npm run ai:check and npm run ai:test pass cleanly

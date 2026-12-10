@@ -24,21 +24,21 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { CFlatClientDataProvider, IKDatatableAction, IDataFilter } from '@katlux/providers'
+import type { CFlatClientDataProvider, IKDatatableAction, IDataFilter, TDataRow } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const { t } = useKatluxI18n()
 
 const props = defineProps<{
 	bulkActions: IKDatatableAction[]
-	selectedRows: any[]
+	selectedRows: TDataRow[]
 	selectAll: boolean
-	unselectedRows?: any[]
+	unselectedRows?: TDataRow[]
 	totalCount?: number
 	filter?: IDataFilter | null
-	selected: any
+	selected?: IKDatatableAction | null
 	dp: CFlatClientDataProvider
-	doAction: (action: any) => void
+	doAction: (action: Partial<IKDatatableAction> | null | undefined) => void
 }>()
 
 const selectedCount = computed(() => {
@@ -69,12 +69,12 @@ const infoText = computed(() => {
 })
 
 const emit = defineEmits<{
-	(e: 'update:selected', value: any): void
+	(e: 'update:selected', value: IKDatatableAction | null): void
 }>()
 
 const internalSelected = computed({
-	get: () => props.selected,
-	set: (val) => emit('update:selected', val)
+	get: () => props.selected ?? null,
+	set: (val) => emit('update:selected', val ?? null)
 })
 
 </script>

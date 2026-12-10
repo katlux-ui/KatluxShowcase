@@ -36,41 +36,41 @@
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, type Component, type Slot } from 'vue'
 import KTreeCell from './KTreeCell.vue'
 import type { ITreeViewColumn } from '#toolkit/components/KTreeView/KTreeView.logic'
-import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
+import type { ADataProvider, IKDatatableAction, IDataFilter, ITreeDataProvider, TDataRow } from '@katlux/providers'
 
 const props = defineProps<{
-	dataProvider: any
+	dataProvider: ADataProvider & Partial<ITreeDataProvider>
 	columns: ITreeViewColumn[]
 	treeColumnIndex?: number
 	bulkActions?: IKDatatableAction[]
 	rowActions?: IKDatatableAction[]
 	showCheckboxes: boolean
-	selectedRows: any[]
+	selectedRows: TDataRow[]
 	selectAll: boolean
 	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
+	unselectedRows?: TDataRow[]
 	filter?: IDataFilter | null
 	expandedNodes: Set<string | number>
 	toggleNode: (id: string | number) => void
-	toggleRowSelection: (row: any) => void
+	toggleRowSelection: (row: TDataRow) => void
 	toggleSelectAll: () => void
-	isRowSelected: (row: any) => boolean
+	isRowSelected: (row: TDataRow) => boolean
 	// Merged cell slots from global (external slots like gantt timeline)
-	cellSlots?: Record<string, any>
-	headerSlots?: Record<string, any>
+	cellSlots?: Record<string, Slot | Component | undefined>
+	headerSlots?: Record<string, Slot | Component | undefined>
 	columnHeaders?: Record<string, string>
 	columnWidths?: Record<string, string>
 	virtualScroll?: boolean
-	itemHeight?: number | ((row: any, index: number) => number)
+	itemHeight?: number | ((row: TDataRow, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
 }>()
 
 defineEmits<{
-	(e: 'update:selectedRows' | 'update:unselectedRows', value: any[]): void
+	(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void
 	(e: 'update:selectAll', value: boolean): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
 	(e: 'update:filter', value: IDataFilter | null): void

@@ -69,16 +69,16 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, onBeforeUnmount } from 'vue'
+import { computed, ref, onBeforeUnmount, type Component, type Slot } from 'vue'
 import KGanttRuler from './KGanttRuler.vue'
 import KGanttTimeline from './KGanttTimeline.vue'
 import type { ITreeViewColumn } from '#toolkit/components/KTreeView/KTreeView.logic'
-import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
-import type { IGanttTask } from '#toolkit/components/KGantt/KGantt.logic'
+import type { ADataProvider, IKDatatableAction, IDataFilter, ITreeDataProvider, TDataRow, TTreeRow } from '@katlux/providers'
+import type { IGanttTask, IGanttTaskMapping } from '#toolkit/components/KGantt/KGantt.logic'
 import { getSnapMs, isTaskOverlapping, calculateGanttMinWidth } from '#toolkit/components/KGantt/KGantt.logic'
 
 const props = defineProps<{
-	dataProvider: any 
+	dataProvider: ADataProvider & Partial<ITreeDataProvider>
 	columns: ITreeViewColumn[]
 	treeColumnIndex?: number
 	bulkActions?: IKDatatableAction[]
@@ -86,22 +86,22 @@ const props = defineProps<{
 	
 	globalDateRange: { start: number, end: number }
 	totalDuration: number
-	resolvedMapping: any
-	getTasksForRow: (row: any) => IGanttTask[]
-	getTaskStyle: (task: any) => any
+	resolvedMapping: IGanttTaskMapping
+	getTasksForRow: (row: TTreeRow | null | undefined) => IGanttTask[]
+	getTaskStyle: (task: Partial<IGanttTask>) => Record<string, string>
 	
 	editable?: boolean
 	snapTo?: string
 	resourceTypeField?: string
 	taskTypeField?: string
 
-	selectedRows?: any[]
+	selectedRows?: TDataRow[]
 	selectAll?: boolean
 	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
+	unselectedRows?: TDataRow[]
 	filter?: IDataFilter | null
-	cellSlots?: any
-	headerSlots?: any
+	cellSlots?: Record<string, Slot | Component | undefined>
+	headerSlots?: Record<string, Slot | Component | undefined>
 
 	startingPoint?: Date | string | number
 	endingPoint?: Date | string | number
@@ -109,7 +109,7 @@ const props = defineProps<{
 	inclusiveEndDate?: boolean
 
 	virtualScroll?: boolean
-	itemHeight?: number | ((row: any, index: number) => number)
+	itemHeight?: number | ((row: TDataRow, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
 
@@ -118,22 +118,22 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-	(e: 'update:task', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void
-	(e: 'update:selectedRows' | 'update:unselectedRows', value: any[]): void
+	(e: 'update:task', payload: { task: IGanttTask; sourceRow: TTreeRow | null | undefined; targetRow?: TTreeRow | null }): void
+	(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void
 	(e: 'update:selectAll', value: boolean): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
 	(e: 'update:filter', value: IDataFilter | null): void
-	(e: 'task-click' | 'task-dblclick', payload: { task: IGanttTask; row: any }): void
-	(e: 'task-contextmenu' | 'task-rightclick', payload: any): void
+	(e: 'task-click' | 'task-dblclick', payload: { task: IGanttTask; row: TTreeRow | null | undefined }): void
+	(e: 'task-contextmenu' | 'task-rightclick', payload: { event: MouseEvent; task: IGanttTask; row: TTreeRow | null | undefined; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; clientX: number; clientY: number }): void
 }>()
 
 // ── Drag state (owned here so all rows can share it) ─────────────
 interface ActiveDrag {
 	taskId: string | number
 	task: IGanttTask
-	sourceRow: any
-	sourceRowId: string | number
-	currentHoverRow: any
+	sourceRow: TTreeRow | null | undefined
+	sourceRowId: string | number | undefined
+	currentHoverRow: TTreeRow | null | undefined
 	mode: 'move' | 'resize-left' | 'resize-right'
 	startX: number
 	startY: number
@@ -206,7 +206,7 @@ let wasDragging = false
 let draggedTaskIdForClick: string | number | null = null
 let captureClickTimer: ReturnType<typeof setTimeout> | null = null
 
-const onTaskClick = (payload: { task: IGanttTask; row: any; event?: MouseEvent }) => {
+const onTaskClick = (payload: { task: IGanttTask; row: TTreeRow | null | undefined; event?: MouseEvent }) => {
 	if (wasDragging && draggedTaskIdForClick !== null && payload.task?.id === draggedTaskIdForClick) {
 		payload.event?.preventDefault()
 		if (captureClickTimer) {
@@ -220,7 +220,7 @@ const onTaskClick = (payload: { task: IGanttTask; row: any; event?: MouseEvent }
 	emit('task-click', { task: payload.task, row: payload.row })
 }
 
-function formatTaskDate(originalValue: any, ms: number, mode?: 'date' | 'numeric') {
+function formatTaskDate(originalValue: unknown, ms: number, mode?: 'date' | 'numeric') {
 	if (mode === 'numeric' || typeof originalValue === 'number') return ms
 	if (originalValue instanceof Date) return new Date(ms)
 	if (typeof originalValue === 'string') {
@@ -237,8 +237,8 @@ function formatTaskDate(originalValue: any, ms: number, mode?: 'date' | 'numeric
 }
 
 const onTaskDragStart = (
-	{ event, task, rowId: _rowId, mode, wrapperWidth }: { event: MouseEvent; task: IGanttTask; rowId: any; mode: string; wrapperWidth: number },
-	row: any
+	{ event, task, rowId: _rowId, mode, wrapperWidth }: { event: MouseEvent; task: IGanttTask; rowId: string | number | undefined; mode: string; wrapperWidth: number },
+	row: TTreeRow | null | undefined
 ) => {
 	wasDragging = false
 	draggedTaskIdForClick = null
@@ -270,7 +270,7 @@ const onTaskDragStart = (
 	window.addEventListener('mouseup', onMouseUp)
 }
 
-const onCellMouseEnter = (rowId: any, row: any) => {
+const onCellMouseEnter = (_rowId: string | number | undefined, row: TTreeRow | null | undefined) => {
 	if (!activeDragState.value) return
 	// Track which row the mouse is hovering over during a move drag
 	if (activeDragState.value.mode === 'move') {
@@ -387,7 +387,7 @@ const onMouseUp = () => {
 	// Overlap check on target row (excluding the task itself)
 	const targetTasks: IGanttTask[] = targetRow === state.sourceRow
 		? props.getTasksForRow(targetRow)
-		: (targetRow?.[tasksField] || [])
+		: ((targetRow?.[tasksField] as IGanttTask[] | undefined) || [])
 
 	const overlapping = isTaskOverlapping(
 		updatedTask,

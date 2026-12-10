@@ -73,8 +73,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import type { ADataProvider, IKDatatableAction, IDataFilter } from '@katlux/providers'
+import { computed, ref, watch, type Component, type Slot } from 'vue'
+import type { ADataProvider, IKDatatableAction, IDataFilter, TDataRow } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 import { normalizeIteratorColumns, type KDataIteratorLayout } from '#toolkit/components/KDatatable/KDataIterator.logic'
@@ -86,18 +86,18 @@ const props = withDefaults(defineProps<{
 	visibleFields?: Array<string> | null
 	rowActions?: Array<IKDatatableAction>
 	bulkActions?: Array<IKDatatableAction>
-	selectedRows?: any[]
+	selectedRows?: TDataRow[]
 	selectAll?: boolean
 	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
+	unselectedRows?: TDataRow[]
 	filter?: IDataFilter | null
 	loading?: boolean
 	search?: string
 	pageSize?: number
 	currentPage?: number
-	slots?: any
+	slots?: Record<string, Slot | Component | undefined>
 	virtualScroll?: boolean
-	itemHeight?: number | ((row: any, index: number) => number)
+	itemHeight?: number | ((row: TDataRow, index: number) => number)
 	gap?: number
 	viewportHeight?: number
 	buffer?: number
@@ -125,7 +125,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
 	(e: 'update:currentPage' | 'update:pageSize' | 'update:columns', value: number): void
 	(e: 'update:search', value: string): void
-	(e: 'update:selectedRows' | 'update:unselectedRows', value: any[]): void
+	(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void
 	(e: 'update:selectAll', value: boolean): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
 	(e: 'update:filter', value: IDataFilter | null): void
@@ -170,7 +170,9 @@ const unselectedRows = computed({
 
 const selectAllScope = computed({
 	get: () => props.selectAllScope,
-	set: (val) => emit('update:selectAllScope', val as any)
+	set: (val) => {
+		if (val) emit('update:selectAllScope', val)
+	}
 })
 
 // Pitch height includes gap between items
@@ -178,7 +180,7 @@ const effectivePitchHeight = computed(() => {
 	const gap = props.gap ?? 10
 	if (typeof props.itemHeight === 'function') {
 		const fn = props.itemHeight
-		return (item: any, index: number) => fn(item, index) + gap
+		return (item: TDataRow, index: number) => fn(item, index) + gap
 	}
 	const base = typeof props.itemHeight === 'number' && props.itemHeight > 0 ? props.itemHeight : 60
 	return base + gap
@@ -232,7 +234,7 @@ const isLoading = computed(() => props.loading || dpLoading.value || dpInitialLo
 const hasData = computed(() => (props.virtualScroll ? iteratorItems.value.length > 0 : pageRows.value.length > 0))
 const showNoRecord = computed(() => !isLoading.value && !hasData.value)
 
-const getRowStyle = (row: any, index: number): Record<string, string> | undefined => {
+const getRowStyle = (row: TDataRow, index: number): Record<string, string> | undefined => {
 	if (typeof props.itemHeight !== 'function') return undefined
 	return { height: `${props.itemHeight(row, index)}px` }
 }

@@ -39,36 +39,38 @@
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
+import type { TTreeRow } from '@katlux/providers'
+import type { IGanttTaskMapping } from '@katlux/toolkit/types'
 import { type IGanttTask, getGanttMarkers } from '#toolkit/components/KGantt/KGantt.logic'
 
 const props = defineProps<{
-	row?: any
+	row?: TTreeRow | null
 	tasks: IGanttTask[]
 	titleField: string
-	getTaskStyle: (task: any) => any
+	getTaskStyle: (task: Partial<IGanttTask>) => Record<string, string>
 	startMs: number
 	endMs: number
 	editable?: boolean
 	snapTo?: string
 	resourceTypeField?: string
-	resolvedMapping?: any
+	resolvedMapping?: IGanttTaskMapping
 	// Global drag state provided from KGantt parent
 	activeDrag?: {
 		taskId: string | number
 		currentStartMs: number
 		currentEndMs: number
-		sourceRowId: string | number
+		sourceRowId?: string | number
 	} | null
 	mode?: 'date' | 'numeric'
 }>()
 
 const emit = defineEmits<{
 	(e: 'timeline-panstart', event: MouseEvent): void
-	(e: 'task-dragstart', payload: { event: MouseEvent; task: IGanttTask; rowId: any; mode: string; wrapperWidth: number }): void
-	(e: 'cell-mouseenter', rowId: any): void
-	(e: 'task-click', payload: { task: IGanttTask; row: any; event?: MouseEvent }): void
-	(e: 'task-dblclick', payload: { task: IGanttTask; row: any }): void
-	(e: 'task-contextmenu' | 'task-rightclick', payload: { event: MouseEvent; task: IGanttTask; row: any; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; clientX: number; clientY: number }): void
+	(e: 'task-dragstart', payload: { event: MouseEvent; task: IGanttTask; rowId: string | number | undefined; mode: string; wrapperWidth: number }): void
+	(e: 'cell-mouseenter', rowId: string | number | undefined): void
+	(e: 'task-click', payload: { task: IGanttTask; row: TTreeRow | null | undefined; event?: MouseEvent }): void
+	(e: 'task-dblclick', payload: { task: IGanttTask; row: TTreeRow | null | undefined }): void
+	(e: 'task-contextmenu' | 'task-rightclick', payload: { event: MouseEvent; task: IGanttTask; row: TTreeRow | null | undefined; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; clientX: number; clientY: number }): void
 }>()
 
 const wrapperRef = ref<{ clientWidth?: number; getBoundingClientRect?: () => { width: number } } | null>(null)
@@ -111,27 +113,30 @@ const isDraggingThisTask = (taskId: string | number): boolean => {
 
 // Shows live-updated position during drag
 const displayTasks = computed(() => {
-	if (!props.activeDrag || !props.resolvedMapping) return props.tasks
+	const mapping = props.resolvedMapping
+	if (!props.activeDrag || !mapping) return props.tasks
 	const drag = props.activeDrag
+	const startField = mapping.startDate ?? 'startDate'
+	const endField = mapping.endDate ?? 'endDate'
 	return props.tasks.map(t => {
 		if (t.id === drag.taskId) {
 			return {
 				...t,
-				[props.resolvedMapping.startDate]: drag.currentStartMs,
-				[props.resolvedMapping.endDate]: drag.currentEndMs
+				[startField]: drag.currentStartMs,
+				[endField]: drag.currentEndMs
 			}
 		}
 		return t
 	})
 })
 
-const getTaskAppearance = (task: any) => {
+const getTaskAppearance = (task: IGanttTask) => {
 	const field = props.resolvedMapping?.appearanceField || 'appearance'
-	return task[field] || 'filled'
+	return String(task[field] || 'filled')
 }
 
 // Use parent getTaskStyle but pass live task data
-const getBarStyle = (task: any) => props.getTaskStyle(task)
+const getBarStyle = (task: IGanttTask) => props.getTaskStyle(task)
 
 const gridMarkers = computed(() => getGanttMarkers(props.startMs, props.endMs, props.mode))
 </script>

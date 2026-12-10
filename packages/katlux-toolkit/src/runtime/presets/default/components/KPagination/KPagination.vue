@@ -31,12 +31,13 @@ nav.k-pagination(v-if="totalPages > 1" :aria-label="t('Pagination Navigation')")
 </template>
 
 <script setup lang="ts">
+import type { ADataProvider } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const { t } = useKatluxI18n()
 
 defineProps<{
-	dp: any
+	dp?: ADataProvider
 	currentPage: number
 	totalPages: number
 	getPageHref: (page: number) => string | undefined

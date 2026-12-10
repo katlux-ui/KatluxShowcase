@@ -83,7 +83,8 @@
 
 <script lang="ts" setup>
 import { ref, computed, watch, nextTick } from 'vue'
-import type { TTreeRow } from '@katlux/providers'
+import type { ADataProvider, ITreeDataProvider, TTreeRow } from '@katlux/providers'
+import type { IDataProviderLike } from '@katlux/toolkit/types'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 import KTreeNodeItem, { type ITreeRenderNode } from './KTreeNodeItem.vue'
@@ -99,16 +100,16 @@ const props = withDefaults(
 		idKey?: string
 		disabled?: boolean
 		multiSelect?: boolean
-		isNodeSelected?: (node: any) => boolean
+		isNodeSelected?: (node: TTreeRow) => boolean
 		toggleNode: (id: string | number) => void
-		selectNode?: (node: any) => void
+		selectNode?: (node: TTreeRow) => void
 		selectable?: boolean
-		dataProvider?: any
+		dataProvider?: (ADataProvider & Partial<ITreeDataProvider>) | IDataProviderLike
 		searchtext?: string
-		modelValue?: any
-		selectedNode?: any
+		modelValue?: unknown
+		selectedNode?: unknown
 		virtualScroll?: boolean
-		itemHeight?: number | ((node: any, index: number) => number)
+		itemHeight?: number | ((node: TTreeRow, index: number) => number)
 		viewportHeight?: number
 		buffer?: number
 		loading?: boolean
@@ -153,7 +154,10 @@ const isSelected = (row: TTreeRow): boolean => {
 	const target = props.selectedNode || props.modelValue
 	if (target) {
 		if (target === row || target === node) return true
-		if (typeof target === 'object' && (target.id === id || target[props.idKey] === id)) return true
+		if (typeof target === 'object') {
+			const targetRecord = target as Record<string, unknown>
+			if (targetRecord.id === id || targetRecord[props.idKey] === id) return true
+		}
 		if (target === id) return true
 	}
 	return false
