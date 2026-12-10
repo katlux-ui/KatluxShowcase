@@ -1,13 +1,14 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
 import { getSSRPayload } from '../hydration'
+import { asCacheContext, extractCachePayloadData } from './cacheContextHelpers'
 
 
 export class CMemoryCache extends ACacheProvider {
 	private static instance: CMemoryCache | null = null
-	private static _storage: Map<string, ICacheEntry<any>> | null = null
+	private static _storage: Map<string, ICacheEntry<unknown>> | null = null
 
-	private static get storage(): Map<string, ICacheEntry<any>> {
+	private static get storage(): Map<string, ICacheEntry<unknown>> {
 		if (!this._storage) this._storage = new Map()
 		return this._storage
 	}
@@ -21,7 +22,7 @@ export class CMemoryCache extends ACacheProvider {
 
 	private constructor() {
 		super()
-		const isClient = (typeof window !== 'undefined') || (typeof import.meta !== 'undefined' && !!(import.meta as any).client)
+		const isClient = (typeof window !== 'undefined') || (typeof import.meta !== 'undefined' && !!import.meta.client)
 		if (isClient && CMemoryCache.storage.size === 0) {
 			this._hydrateFromPayload()
 		}
@@ -35,8 +36,8 @@ export class CMemoryCache extends ACacheProvider {
 			for (const key in payloadData) {
 				const value = payloadData[key]
 				if (value && typeof value === 'object' && 'data' in value && 'timestamp' in value && 'lifetime' in value) {
-					if (typeof (value as any).lifetime === 'number') {
-						CMemoryCache.storage.set(key, value as ICacheEntry<any>)
+					if (typeof (value as Partial<ICacheEntry<unknown>>).lifetime === 'number') {
+						CMemoryCache.storage.set(key, value as ICacheEntry<unknown>)
 					}
 				}
 			}
@@ -45,7 +46,7 @@ export class CMemoryCache extends ACacheProvider {
 		}
 	}
 
-	async getKeyList(context?: any): Promise<Array<string>> {
+	async getKeyList(context?: unknown): Promise<Array<string>> {
 		const prefix = 'cache:'
 		if (this.isServer(context)) {
 			const payload = getSSRPayload(context)
@@ -59,7 +60,7 @@ export class CMemoryCache extends ACacheProvider {
 			.map(key => key.substring(prefix.length))
 	}
 
-	async get<T>(key: string, context?: any): Promise<T | null> {
+	async get<T>(key: string, context?: unknown): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
 
 		if (this.isServer(context)) {
@@ -105,11 +106,12 @@ export class CMemoryCache extends ACacheProvider {
 		return null
 	}
 
-	private isServer(context?: any): boolean {
-		return (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && !!(import.meta as any).server) || !!context?.event || !!context?.ssrContext || !!context?.node
+	private isServer(context?: unknown): boolean {
+		const ctx = asCacheContext(context)
+		return (typeof window === 'undefined') || (typeof import.meta !== 'undefined' && !!import.meta.server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
+	async set<T>(key: string, data: T, lifetime: number, context?: unknown): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		const entry: ICacheEntry<T> = {
 			data,
@@ -120,7 +122,7 @@ export class CMemoryCache extends ACacheProvider {
 		if (this.isServer(context)) {
 			if (context) {
 				try {
-					const payload = context.payload?.data || context.ssrContext?.payload?.data
+					const payload = extractCachePayloadData(context)
 					if (payload) {
 						payload[prefixedKey] = entry
 					}
@@ -135,13 +137,13 @@ export class CMemoryCache extends ACacheProvider {
 		CMemoryCache.storage.set(prefixedKey, entry)
 	}
 
-	async remove(key: string, context?: any): Promise<void> {
+	async remove(key: string, context?: unknown): Promise<void> {
 		const prefixedKey = 'cache:' + key
 
 		if (this.isServer(context)) {
 			if (context) {
 				try {
-					const payload = context.payload?.data || context.ssrContext?.payload?.data
+					const payload = extractCachePayloadData(context)
 					if (payload && payload[prefixedKey]) {
 						Reflect.deleteProperty(payload, prefixedKey)
 					}
@@ -155,13 +157,13 @@ export class CMemoryCache extends ACacheProvider {
 		CMemoryCache.storage.delete(prefixedKey)
 	}
 
-	async removeByPrefix(prefix: string, context?: any): Promise<void> {
+	async removeByPrefix(prefix: string, context?: unknown): Promise<void> {
 		const fullPrefix = 'cache:' + prefix
 
 		if (this.isServer(context)) {
 			if (context) {
 				try {
-					const payload = context.payload?.data || context.ssrContext?.payload?.data
+					const payload = extractCachePayloadData(context)
 					if (payload) {
 						for (const key in payload) {
 							if (key.startsWith(fullPrefix)) {
@@ -187,12 +189,12 @@ export class CMemoryCache extends ACacheProvider {
 		}
 	}
 
-	async getRemainingTime(key: string, context?: any): Promise<number | null> {
+	async getRemainingTime(key: string, context?: unknown): Promise<number | null> {
 		const prefixedKey = 'cache:' + key
 		if (this.isServer(context)) {
 			const payload = getSSRPayload(context)
 			if (payload && payload[prefixedKey]) {
-				const entry = payload[prefixedKey] as ICacheEntry<any>
+				const entry = payload[prefixedKey] as ICacheEntry<unknown>
 				return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
 			}
 			return null

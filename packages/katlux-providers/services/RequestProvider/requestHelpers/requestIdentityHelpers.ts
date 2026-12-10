@@ -1,8 +1,66 @@
-import { getRequestHeader } from 'h3'
-import type { IRequestOptions } from '../../types'
+import { getRequestHeader, type H3Event } from 'h3'
+import type { IRequestOptions, TServerRequestEvent } from '../../types'
 import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../../EncryptionProvider/types'
 import { getSafeKeyIdentifier, getLruCacheEntry, setLruCacheEntry } from '../../EncryptionProvider/cryptoUtils'
 import { pickEncryptionContext } from '../../EncryptionProvider/encryptionHelpers'
+
+export interface IRequestHeaderBag {
+	get?: (name: string) => string | null | undefined
+	cookie?: string
+	Cookie?: string
+	host?: string
+	Host?: string
+}
+
+export interface IRequestEventLike {
+	headers?: IRequestHeaderBag
+	node?: { req?: { headers?: Record<string, string | string[] | undefined> }; res?: unknown }
+	req?: { headers?: Record<string, string | string[] | undefined> }
+	context?: Record<string, unknown> & {
+		user?: unknown
+		auth?: unknown
+		tenant?: unknown
+		tenantId?: unknown
+	}
+}
+
+export interface IRequestContextLike {
+	event?: IRequestEventLike | TServerRequestEvent
+	ssrContext?: { event?: IRequestEventLike | TServerRequestEvent; payload?: { data?: Record<string, unknown> } }
+	payload?: { data?: Record<string, unknown> }
+	node?: { req?: { headers?: Record<string, string | string[] | undefined> }; res?: unknown }
+	req?: { headers?: Record<string, string | string[] | undefined> }
+	headers?: IRequestHeaderBag
+	isServer?: boolean
+	ssr?: boolean
+	user?: unknown
+	auth?: unknown
+	tenant?: unknown
+	tenantId?: unknown
+	[key: string]: unknown
+}
+
+interface INodeCryptoLike {
+	createHash?: (alg: string) => { update: (str: string) => { digest: (enc: 'hex') => string } }
+}
+
+type TAmbientGlobals = typeof globalThis & {
+	__non_webpack_require__?: (id: string) => INodeCryptoLike | undefined
+	useRequestHeaders?: (fields: string[]) => Record<string, string> | undefined
+	useRequestEvent?: () => IRequestEventLike | TServerRequestEvent | undefined
+	useNuxtApp?: () => { ssrContext?: { event?: IRequestEventLike | TServerRequestEvent } } | undefined
+	__katlux_event?: IRequestEventLike | TServerRequestEvent
+	__h3_event?: IRequestEventLike | TServerRequestEvent
+	__katlux_get_event?: () => IRequestEventLike | TServerRequestEvent | undefined
+}
+
+function asRequestContext(ctx: unknown): IRequestContextLike | null {
+	return ctx && typeof ctx === 'object' ? (ctx as IRequestContextLike) : null
+}
+
+function asRequestEvent(evt: unknown): IRequestEventLike | null {
+	return evt && typeof evt === 'object' ? (evt as IRequestEventLike) : null
+}
 
 /**
  * Hashes auth identity to safely isolate cache keys across users on the server without
@@ -12,16 +70,17 @@ import { pickEncryptionContext } from '../../EncryptionProvider/encryptionHelper
 export function hashIdentity(str: string): string {
 	if (typeof globalThis.process !== 'undefined' && globalThis.process.versions?.node) {
 		try {
-			const getBuiltin = (globalThis.process as any).getBuiltinModule
+			const proc = globalThis.process as NodeJS.Process & { getBuiltinModule?: (id: string) => INodeCryptoLike | undefined }
+			const getBuiltin = proc.getBuiltinModule
 			if (typeof getBuiltin === 'function') {
 				const crypto = getBuiltin('node:crypto')
 				if (crypto?.createHash) {
 					return crypto.createHash('sha256').update(str).digest('hex').slice(0, 16)
 				}
 			}
-			const req = typeof require !== 'undefined' ? require : (globalThis as any).__non_webpack_require__
+			const req = typeof require !== 'undefined' ? require : (globalThis as TAmbientGlobals).__non_webpack_require__
 			if (req) {
-				const crypto = req('node:crypto')
+				const crypto = req('node:crypto') as INodeCryptoLike | undefined
 				if (crypto?.createHash) {
 					return crypto.createHash('sha256').update(str).digest('hex').slice(0, 16)
 				}
@@ -60,7 +119,7 @@ function randomEphemId(): string {
 /**
  * Resolves an ephemeral cache-key discriminator for encryption configs missing an explicit `kid`.
  */
-export function getEphemeralPassphraseDiscriminator(rawKey: any): string {
+export function getEphemeralPassphraseDiscriminator(rawKey: unknown): string {
 	if (rawKey && (typeof rawKey === 'object' || typeof rawKey === 'function')) {
 		let id = ephemeralObjectDiscriminators.get(rawKey)
 		if (!id) {
@@ -122,11 +181,11 @@ export function filterAuthCookies(cookieHeader: string): string {
  */
 export function resolveSsrRequestHeaders(fields: string[]): Record<string, string> | null {
 	try {
-		const getReqHeaders = (globalThis as any).useRequestHeaders
+		const getReqHeaders = (globalThis as TAmbientGlobals).useRequestHeaders
 		if (typeof getReqHeaders === 'function') {
 			const res = getReqHeaders(fields)
 			if (res && typeof res === 'object') {
-				return res as Record<string, string>
+				return res
 			}
 		}
 	} catch { /* ignore when ambient useRequestHeaders is unavailable */ }
@@ -138,23 +197,24 @@ export function resolveSsrRequestHeaders(fields: string[]): Record<string, strin
  */
 export function resolveAmbientContext(
 	options?: IRequestOptions,
-	contextResolver?: (options?: IRequestOptions) => any
-): any {
+	contextResolver?: (options?: IRequestOptions) => unknown
+): IRequestContextLike | null {
+	const globals = globalThis as TAmbientGlobals
 	if (contextResolver) {
 		try {
 			const resolved = contextResolver(options)
-			if (resolved) return resolved
+			if (resolved) return asRequestContext(resolved)
 		} catch { /* ignore custom contextResolver failure and try fallbacks */ }
 	}
 	try {
-		const getReqEvent = (globalThis as any).useRequestEvent
+		const getReqEvent = globals.useRequestEvent
 		if (typeof getReqEvent === 'function') {
 			const evt = getReqEvent()
 			if (evt) return { event: evt }
 		}
 	} catch { /* ignore when ambient useRequestEvent is unavailable */ }
 	try {
-		const getNuxtApp = (globalThis as any).useNuxtApp
+		const getNuxtApp = globals.useNuxtApp
 		if (typeof getNuxtApp === 'function') {
 			const app = getNuxtApp()
 			if (app?.ssrContext?.event) {
@@ -163,13 +223,13 @@ export function resolveAmbientContext(
 		}
 	} catch { /* ignore when ambient useNuxtApp is unavailable */ }
 	try {
-		const nitroEvent = (globalThis as any).__katlux_event || (globalThis as any).__h3_event
+		const nitroEvent = globals.__katlux_event || globals.__h3_event
 		if (nitroEvent) {
 			return { event: nitroEvent }
 		}
 	} catch { /* ignore when global Nitro/H3 event is unavailable */ }
 	try {
-		const getAlsEvent = (globalThis as any).__katlux_get_event
+		const getAlsEvent = globals.__katlux_get_event
 		if (typeof getAlsEvent === 'function') {
 			const alsEvent = getAlsEvent()
 			if (alsEvent) return { event: alsEvent }
@@ -177,7 +237,7 @@ export function resolveAmbientContext(
 	} catch { /* ignore when ALS event getter is unavailable */ }
 	try {
 		const reqHeaders = resolveSsrRequestHeaders(['cookie'])
-		if (reqHeaders?.cookie || (reqHeaders as any)?.Cookie) {
+		if (reqHeaders?.cookie || reqHeaders?.Cookie) {
 			return { headers: reqHeaders, isServer: true }
 		}
 	} catch { /* ignore when SSR request headers are unavailable */ }
@@ -189,10 +249,10 @@ export function resolveAmbientContext(
  */
 export function resolveEffectiveContext(
 	options?: IRequestOptions,
-	contextResolver?: (options?: IRequestOptions) => any
-): any {
+	contextResolver?: (options?: IRequestOptions) => unknown
+): IRequestContextLike | null {
 	if (options?.context) {
-		const ctx = options.context as any
+		const ctx = options.context as IRequestContextLike
 		const hasExplicitEventOrHeaders = Boolean(ctx.event || ctx.ssrContext?.event || ctx.node || ctx.headers)
 		if (hasExplicitEventOrHeaders) {
 			return ctx
@@ -207,30 +267,33 @@ export function resolveEffectiveContext(
 /**
  * Determines whether execution is in a server/SSR context.
  */
-export function isServerContext(ctx: any): boolean {
+export function isServerContext(ctx: unknown): boolean {
+	const c = asRequestContext(ctx)
 	return (typeof window === 'undefined') ||
-		(typeof import.meta !== 'undefined' && (import.meta as any).server) ||
-		Boolean(ctx?.event || ctx?.ssrContext || ctx?.node || ctx?.isServer || ctx?.ssr)
+		(typeof import.meta !== 'undefined' && Boolean(import.meta.server)) ||
+		Boolean(c?.event || c?.ssrContext || c?.node || c?.isServer || c?.ssr)
 }
 
 /**
  * Resolves incoming cookie header on SSR from H3 event, context headers, or Nuxt composables.
  */
-export async function resolveSsrCookieHeader(event: any, context: any): Promise<string | undefined> {
-	if (event) {
+export async function resolveSsrCookieHeader(event: unknown, context: unknown): Promise<string | undefined> {
+	const evt = asRequestEvent(event)
+	const ctx = asRequestContext(context)
+	if (evt) {
 		try {
-			const cookieHeader = getRequestHeader(event, 'cookie')
+			const cookieHeader = getRequestHeader(evt as H3Event, 'cookie')
 			if (cookieHeader) return cookieHeader
 		} catch {
-			const cookieHeader = event.node?.req?.headers?.cookie || event.headers?.get?.('cookie')
-			if (cookieHeader) return cookieHeader
+			const cookieHeader = evt.node?.req?.headers?.cookie || evt.headers?.get?.('cookie')
+			if (typeof cookieHeader === 'string' && cookieHeader) return cookieHeader
 		}
 	}
-	const ctxCookie = context?.headers?.cookie || context?.headers?.Cookie || context?.req?.headers?.cookie
-	if (ctxCookie) return ctxCookie
+	const ctxCookie = ctx?.headers?.cookie || ctx?.headers?.Cookie || ctx?.req?.headers?.cookie
+	if (typeof ctxCookie === 'string' && ctxCookie) return ctxCookie
 
 	const reqHeaders = resolveSsrRequestHeaders(['cookie'])
-	const nuxtCookie = reqHeaders?.cookie || (reqHeaders as any)?.Cookie
+	const nuxtCookie = reqHeaders?.cookie || reqHeaders?.Cookie
 	if (nuxtCookie) return nuxtCookie
 
 	return undefined
@@ -239,7 +302,7 @@ export async function resolveSsrCookieHeader(event: any, context: any): Promise<
 /**
  * Checks whether a target URL belongs to the same origin as the browser window or SSR host.
  */
-export function isSameOriginUrl(url: string, context?: any): boolean {
+export function isSameOriginUrl(url: string, context?: unknown): boolean {
 	if (!url.startsWith('http://') && !url.startsWith('https://')) {
 		return true
 	}
@@ -248,11 +311,12 @@ export function isSameOriginUrl(url: string, context?: any): boolean {
 		if (typeof window !== 'undefined' && typeof window.location !== 'undefined') {
 			return targetUrl.origin === window.location.origin
 		}
-		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+		const ctx = asRequestContext(context)
+		const event = asRequestEvent(ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null))
 		const host = event?.node?.req?.headers?.host ||
 			event?.headers?.get?.('host') ||
-			context?.headers?.host ||
-			context?.headers?.Host ||
+			ctx?.headers?.host ||
+			ctx?.headers?.Host ||
 			resolveSsrRequestHeaders(['host'])?.host
 		if (host) {
 			return targetUrl.host === host
@@ -271,37 +335,38 @@ export function computeRequestUniqueKey(
 	options: IRequestOptions | undefined,
 	defaultCacheKey: string,
 	defaultEncryption: IProviderEncryptionOptions | undefined,
-	ctx: any
+	ctx: unknown
 ): string {
 	const namespace = options?.cacheKey || defaultCacheKey
 	const { query, body, headers, method } = options || {}
-	const stableStringify = (val: any) => JSON.stringify(val === undefined ? null : val)
+	const stableStringify = (val: unknown) => JSON.stringify(val === undefined ? null : val)
 
 	let authTenantIdentity = ''
 	const isServer = isServerContext(ctx)
-	const event = isServer ? (ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)) : null
+	const c = asRequestContext(ctx)
+	const event = isServer ? asRequestEvent(c?.event ?? c?.ssrContext?.event ?? (c?.node ? c : null)) : null
 
-	const optAuth = (headers as any)?.['authorization'] || (headers as any)?.['Authorization'] || ''
-	const optCookie = (headers as any)?.['cookie'] || (headers as any)?.['Cookie'] || ''
-	const optTenant = (headers as any)?.['x-tenant-id'] || (headers as any)?.['X-Tenant-ID'] || (headers as any)?.['tenant-id'] || (headers as any)?.['x-tenant'] || ''
-	const optUser = (headers as any)?.['x-user-id'] || (headers as any)?.['X-User-ID'] || ''
+	const optAuth = headers?.['authorization'] || headers?.['Authorization'] || ''
+	const optCookie = headers?.['cookie'] || headers?.['Cookie'] || ''
+	const optTenant = headers?.['x-tenant-id'] || headers?.['X-Tenant-ID'] || headers?.['tenant-id'] || headers?.['x-tenant'] || ''
+	const optUser = headers?.['x-user-id'] || headers?.['X-User-ID'] || ''
 
 	let serverAuthIdentity = ''
 	let serverTenantIdentity = ''
 	let serverUserIdentity = ''
 
 	if (isServer && event) {
-		const authHeader = (event?.headers?.get ? event.headers.get('authorization') : event?.node?.req?.headers?.['authorization']) || ''
-		const cookieHeader = (event?.headers?.get ? event.headers.get('cookie') : event?.node?.req?.headers?.['cookie']) || ''
-		const tenantHeader = (event?.headers?.get ? (event.headers.get('x-tenant-id') || event.headers.get('tenant-id')) : (event?.node?.req?.headers?.['x-tenant-id'] || event?.node?.req?.headers?.['tenant-id'])) || ''
-		const userContext = event?.context?.user || event?.context?.auth || ctx?.user || ctx?.auth
-		const tenantContext = event?.context?.tenant || event?.context?.tenantId || ctx?.tenant || ctx?.tenantId
+		const authHeader = (event.headers?.get ? event.headers.get('authorization') : event.node?.req?.headers?.['authorization']) || ''
+		const cookieHeader = (event.headers?.get ? event.headers.get('cookie') : event.node?.req?.headers?.['cookie']) || ''
+		const tenantHeader = (event.headers?.get ? (event.headers.get('x-tenant-id') || event.headers.get('tenant-id')) : (event.node?.req?.headers?.['x-tenant-id'] || event.node?.req?.headers?.['tenant-id'])) || ''
+		const userContext = event.context?.user || event.context?.auth || c?.user || c?.auth
+		const tenantContext = event.context?.tenant || event.context?.tenantId || c?.tenant || c?.tenantId
 
-		serverAuthIdentity = authHeader || filterAuthCookies(cookieHeader as string) || ''
-		serverTenantIdentity = tenantHeader || (tenantContext ? String(tenantContext) : '')
+		serverAuthIdentity = (typeof authHeader === 'string' ? authHeader : '') || filterAuthCookies(String(cookieHeader || '')) || ''
+		serverTenantIdentity = (typeof tenantHeader === 'string' ? tenantHeader : '') || (tenantContext ? String(tenantContext) : '')
 		serverUserIdentity = userContext ? (typeof userContext === 'object' ? JSON.stringify(userContext) : String(userContext)) : ''
 	} else if (isServer) {
-		const fallbackCookie = ctx?.headers?.cookie || ctx?.headers?.Cookie || resolveSsrRequestHeaders(['cookie'])?.cookie || ''
+		const fallbackCookie = c?.headers?.cookie || c?.headers?.Cookie || resolveSsrRequestHeaders(['cookie'])?.cookie || ''
 		if (fallbackCookie) {
 			serverAuthIdentity = filterAuthCookies(String(fallbackCookie))
 		}
@@ -317,7 +382,7 @@ export function computeRequestUniqueKey(
 		authTenantIdentity = identityParts.join('::')
 	}
 
-	let headersForCache: Record<string, any> = headers || {}
+	let headersForCache: Record<string, unknown> = headers || {}
 	if (headers) {
 		headersForCache = {}
 		const sensitiveSet = new Set(['authorization', 'cookie', 'set-cookie', 'x-csrf-token', 'x-tenant-id', 'tenant-id', 'x-user-id'])
@@ -331,8 +396,8 @@ export function computeRequestUniqueKey(
 	const encOptions = options?.encryption || defaultEncryption
 	let encDiscriminator = '1'
 	if (encOptions) {
-		if (encOptions.keyId || encOptions.kid || (encOptions as any).activeKid) {
-			encDiscriminator = encOptions.keyId || encOptions.kid || (encOptions as any).activeKid!
+		if (encOptions.keyId || encOptions.kid || encOptions.activeKid) {
+			encDiscriminator = encOptions.keyId || encOptions.kid || encOptions.activeKid!
 		} else if (encOptions.key !== undefined && encOptions.key !== null) {
 			encDiscriminator = getEphemeralPassphraseDiscriminator(encOptions.key)
 		} else {
@@ -372,9 +437,10 @@ export function computeRequestUniqueKey(
 /**
  * Checks recursively whether a value contains encrypted envelopes or fields.
  */
-export function isPayloadEncrypted(provider: IEncryptionProvider, data: any): boolean {
+export function isPayloadEncrypted(provider: IEncryptionProvider, data: unknown): boolean {
 	if (!data || typeof data !== 'object') return false
-	if (data.__encrypted === true) return true
+	const record = data as Record<string, unknown>
+	if (record.__encrypted === true) return true
 	if (typeof provider.isEncrypted === 'function' && provider.isEncrypted(data)) {
 		return true
 	}
@@ -394,12 +460,12 @@ export function isPayloadEncrypted(provider: IEncryptionProvider, data: any): bo
 		}
 		return false
 	}
-	if (data.data && typeof data.data === 'object' && isPayloadEncrypted(provider, data.data)) return true
-	if (data.items && typeof data.items === 'object' && isPayloadEncrypted(provider, data.items)) return true
-	if (data.rows && typeof data.rows === 'object' && isPayloadEncrypted(provider, data.rows)) return true
-	for (const key of Object.keys(data)) {
-		const val = data[key]
-		if (val && typeof val === 'object' && (val.__encrypted === true || (typeof provider.isEncrypted === 'function' && provider.isEncrypted(val)))) {
+	if (record.data && typeof record.data === 'object' && isPayloadEncrypted(provider, record.data)) return true
+	if (record.items && typeof record.items === 'object' && isPayloadEncrypted(provider, record.items)) return true
+	if (record.rows && typeof record.rows === 'object' && isPayloadEncrypted(provider, record.rows)) return true
+	for (const key of Object.keys(record)) {
+		const val = record[key]
+		if (val && typeof val === 'object' && ((val as Record<string, unknown>).__encrypted === true || (typeof provider.isEncrypted === 'function' && provider.isEncrypted(val)))) {
 			return true
 		}
 	}
@@ -421,7 +487,7 @@ export function buildRequestEncryptionContext(
 /**
  * Returns true for binary/multipart/search-params payloads that cannot be plain JSON-encrypted inline.
  */
-export function isBinaryOrFormPayload(body: any, includeObjectToStringCheck: boolean = false): boolean {
+export function isBinaryOrFormPayload(body: unknown, includeObjectToStringCheck: boolean = false): boolean {
 	if (body === undefined || body === null) return false
 	return (
 		(typeof FormData !== 'undefined' && (body instanceof FormData || (includeObjectToStringCheck && Object.prototype.toString.call(body) === '[object FormData]'))) ||

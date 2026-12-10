@@ -11,7 +11,9 @@ import {
 	resolveFullRequestUrl,
 	sanitizeLegacyQueueRecord,
 	sanitizeQueuedOptions,
-	serializeQueueBody
+	serializeQueueBody,
+	type TReconstitutedBody,
+	type TSerializedBody
 } from './requestHelpers/queueSerializationHelpers'
 import { isEncryptedBinaryEnvelope } from './requestHelpers/requestExecutionHelpers'
 
@@ -19,9 +21,28 @@ export { SENSITIVE_HEADER_KEYS }
 
 const QUEUE_LOCAL_FAILURE = Symbol('katlux.queue.localFailure')
 
+interface IHttpLikeError {
+	message?: string
+	status?: number
+	response?: { status?: number }
+}
+
+interface IEncryptedBinaryWrapper {
+	__katlux_encrypted_binary_payload?: boolean
+	kid?: string
+	aad?: string
+	baseAad?: string
+	bindRequestContextAad?: boolean
+	aadStripQueryParams?: string[]
+	payload?: {
+		kid?: string
+		aad?: boolean
+	}
+}
+
 function tagLocalQueueError(err: unknown): Error {
 	const error = err instanceof Error ? err : new Error(String(err))
-	if (!(error as any)[QUEUE_LOCAL_FAILURE]) {
+	if (!Reflect.get(error, QUEUE_LOCAL_FAILURE)) {
 		Object.defineProperty(error, QUEUE_LOCAL_FAILURE, {
 			value: true,
 			enumerable: false,
@@ -31,8 +52,8 @@ function tagLocalQueueError(err: unknown): Error {
 	return error
 }
 
-function isLocalQueueError(err: any): boolean {
-	return Boolean(err && typeof err === 'object' && err[QUEUE_LOCAL_FAILURE] === true)
+function isLocalQueueError(err: unknown): boolean {
+	return Boolean(err && typeof err === 'object' && Reflect.get(err, QUEUE_LOCAL_FAILURE) === true)
 }
 
 /**
@@ -71,21 +92,21 @@ export class RequestQueue {
 	/**
 	 * Canonical URL resolver appending query parameters consistently with RequestProvider.
 	 */
-	static resolveFullRequestUrl(url: string, query?: any): string {
+	static resolveFullRequestUrl(url: string, query?: unknown): string {
 		return resolveFullRequestUrl(url, query)
 	}
 
 	/**
 	 * Adapts binary, multipart, and specialized payload types into JSON-serializable structures.
 	 */
-	static serializeBody(body: any): Promise<any> {
+	static serializeBody<T>(body: T): Promise<TSerializedBody<T>> {
 		return serializeQueueBody(body)
 	}
 
 	/**
 	 * Reconstitutes serialized offline request bodies back into live runtime instances.
 	 */
-	static reconstituteBody(body: any): any {
+	static reconstituteBody<T>(body: T): TReconstitutedBody<T> {
 		return reconstituteQueueBody(body)
 	}
 
@@ -135,7 +156,7 @@ export class RequestQueue {
 
 	static setCipherProvider(provider: IEncryptionProvider | ((kid?: string) => IEncryptionProvider | Promise<IEncryptionProvider> | null | undefined) | null): void {
 		if (typeof provider === 'function') {
-			this._cipherResolver = provider as any
+			this._cipherResolver = provider
 		} else if (provider) {
 			this._cipherResolver = () => provider
 		} else {
@@ -277,11 +298,12 @@ export class RequestQueue {
 
 	private static async handleFlushFailure(
 		item: IQueuedOperation,
-		error: any
+		error: unknown
 	): Promise<'network_error' | 'dead_lettered' | 'fatal_error'> {
 		const isLocalFailure = isLocalQueueError(error)
-		const isNetworkError = !isLocalFailure && !error?.response && !error?.status
-		const httpStatus = error?.response?.status || error?.status
+		const httpErr = error && typeof error === 'object' ? (error as IHttpLikeError) : undefined
+		const isNetworkError = !isLocalFailure && !httpErr?.response && !httpErr?.status
+		const httpStatus = httpErr?.response?.status || httpErr?.status
 		const updatedItem: IQueuedOperation = {
 			...item,
 			status: 'pending' as const,
@@ -300,7 +322,7 @@ export class RequestQueue {
 		try {
 			await this.moveToDeadLetter(updatedItem, error, httpStatus)
 			return 'dead_lettered'
-		} catch (dlErr: any) {
+		} catch (dlErr: unknown) {
 			await this.persistQueue().catch(() => {})
 			this.notify()
 			const fatalError = dlErr instanceof Error ? dlErr : new Error(String(dlErr))
@@ -339,7 +361,7 @@ export class RequestQueue {
 					await this.persistQueue()
 					this.notify()
 					succeededTags.push(...item.tags)
-				} catch (error: any) {
+				} catch (error: unknown) {
 					const outcome = await this.handleFlushFailure(item, error)
 					if (isLocalQueueError(error) && outcome === 'dead_lettered') {
 						continue
@@ -347,7 +369,7 @@ export class RequestQueue {
 					break
 				}
 			}
-		} catch (topErr: any) {
+		} catch (topErr: unknown) {
 			const fatalError = topErr instanceof Error ? topErr : new Error(String(topErr))
 			console.error('[RequestQueue] flushAll fatal error:', fatalError)
 			this._onError?.(fatalError)
@@ -383,7 +405,7 @@ export class RequestQueue {
 			const uniqueTags = [...new Set(item.tags)]
 			await RequestProviderRegistry.notifyMutation(uniqueTags)
 			this._onFlushComplete?.(uniqueTags)
-		} catch (error: any) {
+		} catch (error: unknown) {
 			await this.handleFlushFailure(item, error)
 		}
 	}
@@ -434,7 +456,7 @@ export class RequestQueue {
 		this.notify()
 	}
 
-	private static async regenerateHeaders(existingHeaders?: any): Promise<Record<string, string>> {
+	private static async regenerateHeaders(existingHeaders?: unknown): Promise<Record<string, string>> {
 		const headers = normalizeHeadersRecord(existingHeaders, false)
 		if (this._headerProvider) {
 			try {
@@ -451,12 +473,13 @@ export class RequestQueue {
 
 	private static async executeRequest(item: IQueuedOperation): Promise<void> {
 		const { url, options } = item
-		let fetchOptions: any
+		let fetchOptions: Parameters<typeof $fetch>[1]
 		try {
 			const headers = await this.regenerateHeaders(options?.headers)
-			let rawBody = options?.body
-			if (rawBody && typeof rawBody === 'object' && rawBody.__katlux_encrypted_binary_payload) {
-				const kid = rawBody.kid || rawBody.payload?.kid
+			let rawBody: unknown = options?.body
+			if (rawBody && typeof rawBody === 'object' && (rawBody as IEncryptedBinaryWrapper).__katlux_encrypted_binary_payload) {
+				const wrapper = rawBody as IEncryptedBinaryWrapper
+				const kid = wrapper.kid || wrapper.payload?.kid
 				const cipher = await this.resolveCipher(kid)
 				if (!cipher) {
 					throw new Error(
@@ -464,22 +487,22 @@ export class RequestQueue {
 						`Register a cipher resolver via RequestQueue.setCipherResolver() or RequestQueue.setCipherProvider().`
 					)
 				}
-				if (!isEncryptedBinaryEnvelope(cipher, rawBody.payload)) {
+				if (!isEncryptedBinaryEnvelope(cipher, wrapper.payload)) {
 					throw new Error(
 						'[RequestQueue] ERR_BINARY_ENCRYPTION_FAILED: Refusing to flush queued binary wrapper containing an unencrypted or invalid payload.'
 					)
 				}
 				const effectiveUrl = this.resolveFullRequestUrl(url, options?.query)
-				const effectiveAad = rawBody.aad ?? rawBody.baseAad
+				const effectiveAad = wrapper.aad ?? wrapper.baseAad
 				const decryptContext: IEncryptionContext = {
 					url: effectiveUrl,
 					method: item.method,
 					kid,
 					...(effectiveAad !== undefined ? { aad: effectiveAad } : {}),
-					bindRequestContextAad: rawBody.bindRequestContextAad ?? (rawBody.payload?.aad === true && !effectiveAad),
-					...(Array.isArray(rawBody.aadStripQueryParams) ? { aadStripQueryParams: rawBody.aadStripQueryParams } : {})
+					bindRequestContextAad: wrapper.bindRequestContextAad ?? (wrapper.payload?.aad === true && !effectiveAad),
+					...(Array.isArray(wrapper.aadStripQueryParams) ? { aadStripQueryParams: wrapper.aadStripQueryParams } : {})
 				}
-				rawBody = await cipher.decrypt(rawBody.payload, decryptContext)
+				rawBody = await cipher.decrypt(wrapper.payload, decryptContext)
 			}
 			const body = this.reconstituteBody(rawBody)
 			if (typeof FormData !== 'undefined' && (body instanceof FormData || Object.prototype.toString.call(body) === '[object FormData]')) {
@@ -488,7 +511,7 @@ export class RequestQueue {
 			}
 			fetchOptions = {
 				method: item.method,
-				body,
+				body: body as BodyInit | Record<string, unknown> | null | undefined,
 				headers,
 				query: options?.query,
 				credentials: options?.credentials || 'include'
@@ -496,18 +519,23 @@ export class RequestQueue {
 		} catch (prepErr: unknown) {
 			throw tagLocalQueueError(prepErr)
 		}
-		const fetchFn = (globalThis as any).$fetch || $fetch
+		const fetchFn = (globalThis as unknown as { $fetch?: typeof $fetch }).$fetch || $fetch
 		await fetchFn(url, fetchOptions)
 	}
 
-	private static async moveToDeadLetter(item: IQueuedOperation, error: any, httpStatus?: number): Promise<void> {
+	private static async moveToDeadLetter(item: IQueuedOperation, error: unknown, httpStatus?: number): Promise<void> {
 		if (this.deadLetterQueue.length >= this.MAX_DEAD_LETTER_SIZE) {
 			throw new Error(`[RequestQueue] Dead-letter queue reached capacity (${this.MAX_DEAD_LETTER_SIZE}). Please clear the queue manually before proceeding to prevent data loss.`)
 		}
+		const errorMessage = error instanceof Error
+			? error.message
+			: (error && typeof error === 'object' && 'message' in error && typeof (error as IHttpLikeError).message === 'string'
+				? (error as IHttpLikeError).message!
+				: String(error))
 		const deadItem: IDeadLetterItem = {
 			...item,
 			failedAt: Date.now(),
-			lastError: error?.message || String(error),
+			lastError: errorMessage,
 			httpStatus
 		}
 		this.queue = this.queue.filter(i => i.id !== item.id)

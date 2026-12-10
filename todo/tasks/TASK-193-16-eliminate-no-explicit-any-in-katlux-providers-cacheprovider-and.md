@@ -1,6 +1,6 @@
 # [TASK-193-16] Eliminate no-explicit-any in @katlux/providers CacheProvider and RequestProvider
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/providers
@@ -8,6 +8,8 @@
 - **Related Tasks**: TASK-193-12
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-10T00:47:12.942Z
+- **Updated**: 2026-12-10
+- **Closed At**: 2026-12-10T02:52:55.009Z
 
 ---
 
@@ -25,7 +27,7 @@ packages/katlux-providers/services/CacheProvider/** (8 files), packages/katlux-p
 
 ## 3. Acceptance Criteria
 
-- [ ] Replace unintended explicit any usages in packages/katlux-providers/services/CacheProvider/** (8 files, 82 warnings)
-- [ ] Replace unintended explicit any usages in packages/katlux-providers/services/RequestProvider/** (6 files, 147 warnings)
-- [ ] Update eslint.config.mjs to enforce @typescript-eslint/no-explicit-any as error on these cleaned subdirectories
-- [ ] Verify npm run ai:check and npm run ai:test pass cleanly
+- [x] Replace unintended explicit any usages in packages/katlux-providers/services/CacheProvider/** (8 files, 82 warnings)
+- [x] Replace unintended explicit any usages in packages/katlux-providers/services/RequestProvider/** (6 files, 147 warnings)
+- [x] Update eslint.config.mjs to enforce @typescript-eslint/no-explicit-any as error on these cleaned subdirectories
+- [x] Verify npm run ai:check and npm run ai:test pass cleanly

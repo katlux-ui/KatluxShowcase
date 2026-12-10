@@ -3,28 +3,34 @@ import { RequestQueue } from './RequestQueue'
 import { EQueueStorage } from '../types'
 import { KatluxIndexedDB } from '../CacheProvider/KatluxIndexedDB'
 
+interface IMockIDBRequest<T = unknown> {
+	result?: T
+	onsuccess: ((event: { target: IMockIDBRequest<T> }) => void) | null
+	onerror: ((event: { target: IMockIDBRequest<T> }) => void) | null
+}
+
 export class MockIDBObjectStore {
-	data = new Map<string, any>()
+	data = new Map<string, unknown>()
 	constructor(public name: string) {}
-	get(key: string) {
-		const req: any = { result: this.data.get(key), onsuccess: null, onerror: null }
+	get(key: string): IMockIDBRequest<unknown> {
+		const req: IMockIDBRequest<unknown> = { result: this.data.get(key), onsuccess: null, onerror: null }
 		setTimeout(() => req.onsuccess?.({ target: req }), 0)
 		return req
 	}
-	put(value: any, key: string) {
+	put(value: unknown, key: string): IMockIDBRequest<undefined> {
 		this.data.set(key, value)
-		const req: any = { onsuccess: null, onerror: null }
+		const req: IMockIDBRequest<undefined> = { onsuccess: null, onerror: null }
 		setTimeout(() => req.onsuccess?.({ target: req }), 0)
 		return req
 	}
-	delete(key: string) {
+	delete(key: string): IMockIDBRequest<undefined> {
 		this.data.delete(key)
-		const req: any = { onsuccess: null, onerror: null }
+		const req: IMockIDBRequest<undefined> = { onsuccess: null, onerror: null }
 		setTimeout(() => req.onsuccess?.({ target: req }), 0)
 		return req
 	}
-	getAllKeys() {
-		const req: any = { result: Array.from(this.data.keys()), onsuccess: null, onerror: null }
+	getAllKeys(): IMockIDBRequest<string[]> {
+		const req: IMockIDBRequest<string[]> = { result: Array.from(this.data.keys()), onsuccess: null, onerror: null }
 		setTimeout(() => req.onsuccess?.({ target: req }), 0)
 		return req
 	}
@@ -61,11 +67,16 @@ export class MockIDBDatabase {
 		}
 		return s
 	}
-	transaction(storeNames: string | string[], _mode: any) {
+	transaction(storeNames: string | string[], _mode: IDBTransactionMode): IDBTransaction {
 		const names = Array.isArray(storeNames) ? storeNames : [storeNames]
-		return new MockIDBTransaction(this, names) as any
+		return new MockIDBTransaction(this, names) as unknown as IDBTransaction
 	}
 	close() {}
+}
+
+type TMutableGlobals = {
+	$fetch?: unknown
+	indexedDB?: unknown
 }
 
 /**
@@ -75,7 +86,8 @@ export function setupRequestQueueEncryptionEnv(): MockIDBDatabase {
 	vi.restoreAllMocks()
 	RequestQueue._reset()
 	RequestQueue.setStorageBackend(EQueueStorage.Memory)
-	delete (globalThis as any).$fetch
+	const globals = globalThis as unknown as TMutableGlobals
+	delete globals.$fetch
 	localStorage.clear()
 
 	const mockDb = new MockIDBDatabase('KatluxDB', 1)
@@ -83,9 +95,14 @@ export function setupRequestQueueEncryptionEnv(): MockIDBDatabase {
 	mockDb.createObjectStore('dead_letter')
 	KatluxIndexedDB._reset()
 
-	;(globalThis as any).indexedDB = {
+	globals.indexedDB = {
 		open: () => {
-			const req: any = { result: mockDb, onsuccess: null, onerror: null, onupgradeneeded: null }
+			const req: IMockIDBRequest<MockIDBDatabase> & { onupgradeneeded: null } = {
+				result: mockDb,
+				onsuccess: null,
+				onerror: null,
+				onupgradeneeded: null
+			}
 			setTimeout(() => {
 				req.onsuccess?.({ target: req })
 			}, 0)
@@ -99,8 +116,9 @@ export function setupRequestQueueEncryptionEnv(): MockIDBDatabase {
  * Shared cleanup helper for RequestQueue encryption test files.
  */
 export function teardownRequestQueueEncryptionEnv(): void {
-	delete (globalThis as any).$fetch
-	delete (globalThis as any).indexedDB
+	const globals = globalThis as unknown as TMutableGlobals
+	delete globals.$fetch
+	delete globals.indexedDB
 	localStorage.clear()
 }
 

@@ -37,8 +37,8 @@ export class CacheProviderFactory {
 		// Check custom driver registration
 		const custom = this.customDrivers.get(strategy)
 		if (custom) {
-			if (typeof (custom as any).getInstance === 'function') {
-				const instance = (custom as { getInstance: () => ACacheProvider }).getInstance()
+			if ('getInstance' in custom && typeof custom.getInstance === 'function') {
+				const instance = custom.getInstance()
 				this.instanceCache.set(strategy, instance)
 				return instance
 			}

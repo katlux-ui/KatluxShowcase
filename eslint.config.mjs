@@ -115,7 +115,9 @@ export default withNuxt(
 			'packages/katlux-mcp-core/src/**',
 			'packages/katlux-mcp-helper/src/**',
 			'packages/katlux-preset-modern/src/**',
-			'packages/katlux-block-charts/src/**'
+			'packages/katlux-block-charts/src/**',
+			'packages/katlux-providers/services/CacheProvider/**',
+			'packages/katlux-providers/services/RequestProvider/**'
 		],
 		rules: {
 			'@typescript-eslint/no-explicit-any': 'error'

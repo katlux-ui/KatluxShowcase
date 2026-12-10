@@ -6,7 +6,7 @@ import { RequestProviderRegistry } from './RequestProviderRegistry'
 import { createEncryptionProvider } from '../EncryptionProvider/encryptionFactory'
 import { isForbiddenKeyringKid, lookupKeyringEntry } from '../EncryptionProvider/cryptoUtils'
 import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../EncryptionProvider/types'
-import { $fetch } from 'ofetch'
+import { $fetch, type FetchOptions } from 'ofetch'
 import { resolveFullRequestUrl } from './requestHelpers/queueSerializationHelpers'
 import {
 	buildRequestEncryptionContext,
@@ -17,7 +17,9 @@ import {
 	isServerContext,
 	resetEphemeralDiscriminators,
 	resolveEffectiveContext,
-	resolveSsrCookieHeader
+	resolveSsrCookieHeader,
+	type IRequestContextLike,
+	type IRequestEventLike
 } from './requestHelpers/requestIdentityHelpers'
 import {
 	attachInFlightAbortListener,
@@ -75,7 +77,7 @@ export class RequestProvider {
 			for (const p of providers) {
 				const enc = p.encryption
 				if (!enc?.enabled) continue
-				const customProvider = enc.customProvider as any
+				const customProvider = enc.customProvider
 				const matchesCustom = Boolean(
 					customProvider && (
 						(typeof customProvider.getActiveKid === 'function' && customProvider.getActiveKid() === kid) ||
@@ -127,21 +129,21 @@ export class RequestProvider {
 
 	private static requestQueue: IQueuedRequest[] = []
 	private static executing: boolean = false
-	private static requestsInFlight: Map<string, Promise<any>> = new Map()
+	private static requestsInFlight: Map<string, Promise<unknown>> = new Map()
 	private static inFlightBridges: Map<string, InFlightBridge> = new Map()
-	private static contextResolver?: (options?: IRequestOptions) => any
+	private static contextResolver?: (options?: IRequestOptions) => unknown
 
-	public static setContextResolver(resolver: ((options?: IRequestOptions) => any) | undefined): void {
+	public static setContextResolver(resolver: ((options?: IRequestOptions) => unknown) | undefined): void {
 		RequestProvider.contextResolver = resolver
 	}
 
-	public static getContextResolver(): ((options?: IRequestOptions) => any) | undefined {
+	public static getContextResolver(): ((options?: IRequestOptions) => unknown) | undefined {
 		return RequestProvider.contextResolver
 	}
 
 	private lastUrl?: string
 	private lastOptions?: IRequestOptions
-	private dataReceivedCallback?: (data: any, generation?: number, url?: string) => void
+	private dataReceivedCallback?: (data: unknown, generation?: number, url?: string) => void
 
 	encryption?: IProviderEncryptionOptions
 	private _cachedCipherProvider?: IEncryptionProvider
@@ -188,7 +190,7 @@ export class RequestProvider {
 		}
 	}
 
-	private registerEncryptedProvider(contextOverride?: any): void {
+	private registerEncryptedProvider(contextOverride?: unknown): void {
 		RequestProvider.unregisterEncryptedProvider(this)
 		if (!this.encryption?.enabled) return
 		const ctx = contextOverride ?? this.resolveContext()
@@ -241,11 +243,11 @@ export class RequestProvider {
 		this.dataReceivedCallback = undefined
 	}
 
-	onDataReceived(callback: (data: any, generation?: number, url?: string) => void): void {
-		this.dataReceivedCallback = callback
+	onDataReceived<T = unknown>(callback: (data: T, generation?: number, url?: string) => void): void {
+		this.dataReceivedCallback = callback as (data: unknown, generation?: number, url?: string) => void
 	}
 
-	private invokeDataReceivedCallback(data: any, generation?: number, url?: string): void {
+	private invokeDataReceivedCallback(data: unknown, generation?: number, url?: string): void {
 		if (!this.dataReceivedCallback) return
 		try {
 			this.dataReceivedCallback(data, generation, url)
@@ -254,7 +256,7 @@ export class RequestProvider {
 		}
 	}
 
-	private finalizeResponse(url: string, options: IRequestOptions | undefined, data: any, emitCallback: boolean): void {
+	private finalizeResponse(url: string, options: IRequestOptions | undefined, data: unknown, emitCallback: boolean): void {
 		if (options?.sideChannel) return
 		const requestMethod = (options?.method || 'GET').toUpperCase()
 		if (requestMethod === 'GET') {
@@ -271,7 +273,7 @@ export class RequestProvider {
 
 	hasLastUrl(): boolean { return !!this.lastUrl }
 
-	async refresh(hardRefresh: boolean = false): Promise<any> {
+	async refresh(hardRefresh: boolean = false): Promise<unknown> {
 		if (!this.dataReceivedCallback) return null
 		if (!this.lastUrl) {
 			console.warn('[RequestProvider] refresh called before any request was made.')
@@ -287,11 +289,11 @@ export class RequestProvider {
 		return this.request(this.lastUrl, options)
 	}
 
-	private resolveContext(options?: IRequestOptions): any {
+	private resolveContext(options?: IRequestOptions): IRequestContextLike | null {
 		return resolveEffectiveContext(options, RequestProvider.contextResolver)
 	}
 
-	private getInFlightMap(options?: IRequestOptions): Map<string, Promise<any>> {
+	private getInFlightMap(options?: IRequestOptions): Map<string, Promise<unknown>> {
 		return this.getInFlightContainer(options, '__katluxRequestsInFlight', RequestProvider.requestsInFlight)
 	}
 
@@ -299,7 +301,7 @@ export class RequestProvider {
 		return this.getInFlightContainer(options, '__katluxInFlightBridges', RequestProvider.inFlightBridges)
 	}
 
-	private isDataEncrypted(provider: IEncryptionProvider, data: any): boolean {
+	private isDataEncrypted(provider: IEncryptionProvider, data: unknown): boolean {
 		return isPayloadEncrypted(provider, data)
 	}
 
@@ -312,16 +314,16 @@ export class RequestProvider {
 		return buildRequestEncryptionContext(encOptions, url, method, isServer)
 	}
 
-	private async decryptPayloadIfNeeded(
-		data: any,
+	private async decryptPayloadIfNeeded<T = unknown>(
+		data: unknown,
 		encOptions: IProviderEncryptionOptions | undefined,
 		skipDecryption: boolean,
 		url: string,
 		requestMethod: string,
 		isServer: boolean,
-		query?: any
-	): Promise<any> {
-		return decryptResponsePayloadIfNeeded(
+		query?: unknown
+	): Promise<T> {
+		return decryptResponsePayloadIfNeeded<T>(
 			data,
 			encOptions,
 			skipDecryption,
@@ -336,11 +338,11 @@ export class RequestProvider {
 	private getInFlightContainer<TVal>(options: IRequestOptions | undefined, eventKey: '__katluxRequestsInFlight' | '__katluxInFlightBridges', clientMap: Map<string, TVal>): Map<string, TVal> {
 		const ctx = this.resolveContext(options)
 		if (isServerContext(ctx)) {
-			const event = ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)
+			const event = (ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)) as IRequestEventLike | null
 			if (event) {
 				if (!event.context) event.context = {}
 				if (!event.context[eventKey]) event.context[eventKey] = new Map<string, TVal>()
-				return event.context[eventKey]
+				return event.context[eventKey] as Map<string, TVal>
 			}
 			return new Map<string, TVal>()
 		}
@@ -469,12 +471,12 @@ export class RequestProvider {
 					url,
 					options: { ...effectiveOptions, signal: controller.signal },
 					instance: this,
-					resolve: (val: any) => {
+					resolve: (val: unknown) => {
 						const subs = Array.from(bridge.subscribers.values())
 						bridge.subscribers.clear()
 						for (const sub of subs) { sub.cleanup?.(); sub.resolve(val) }
 					},
-					reject: (err: any) => {
+					reject: (err: unknown) => {
 						const subs = Array.from(bridge.subscribers.values())
 						bridge.subscribers.clear()
 						for (const sub of subs) { sub.cleanup?.(); sub.reject(err) }
@@ -537,7 +539,8 @@ export class RequestProvider {
 			if (cookieHeader) serverHeaders = { cookie: cookieHeader }
 		}
 
-		const hasExplicitCookie = Boolean((headers as any)?.cookie || (headers as any)?.Cookie)
+		const headerRecord = headers as Record<string, string | undefined> | undefined
+		const hasExplicitCookie = Boolean(headerRecord?.cookie || headerRecord?.Cookie)
 		if (isServer && !event && isSameOrigin && !hasExplicitCookie && !serverHeaders.cookie) {
 			if (typeof console !== 'undefined' && console.warn) {
 				console.warn(`[RequestProvider] SSR request to '${url}' executed without request event context; Cookie headers cannot be forwarded. Pass context with event or configure RequestProvider.setContextResolver().`)
@@ -562,7 +565,7 @@ export class RequestProvider {
 			const cached = await provider!.get<T>(uniqueKey, context)
 			if (cached !== null && cached !== undefined) {
 				try {
-					const cachedData = await decryptResponsePayloadIfNeeded(
+					const cachedData = await decryptResponsePayloadIfNeeded<T>(
 						cached, encOptions, skipDecryption, url, requestMethod, isServer, query, (o) => this.getCipherProvider(o)
 					)
 					this.finalizeResponse(url, options, cachedData, true)
@@ -590,7 +593,7 @@ export class RequestProvider {
 			)
 		}
 
-		const fetchOptions: any = {
+		const fetchOptions: FetchOptions<'json'> = {
 			method: requestMethod,
 			body: effectiveBody,
 			headers: { ...serverHeaders, ...headers },
@@ -599,8 +602,8 @@ export class RequestProvider {
 			...(options?.disableCache ? { cache: 'no-store' } : {})
 		}
 
-		const fetchFn = (globalThis as any).$fetch || $fetch
-		const responseData = await fetchFn(url, fetchOptions)
+		const fetchFn = (globalThis as unknown as { $fetch?: typeof $fetch }).$fetch || $fetch
+		const responseData = await fetchFn<T>(url, fetchOptions)
 
 		if (canWriteToCache && responseData !== undefined && responseData !== null) {
 			const dataToCache = await prepareDataForCacheWrite(
@@ -609,7 +612,7 @@ export class RequestProvider {
 			await provider!.set(uniqueKey, dataToCache, cacheLifetime!, context)
 		}
 
-		let finalData = await decryptResponsePayloadIfNeeded(
+		let finalData = await decryptResponsePayloadIfNeeded<T>(
 			responseData, encOptions, skipDecryption, url, requestMethod, isServer, query, (o) => this.getCipherProvider(o)
 		)
 
@@ -617,7 +620,7 @@ export class RequestProvider {
 			const cached = await provider!.get<T>(uniqueKey, context)
 			if (cached !== null && cached !== undefined) {
 				try {
-					finalData = await decryptResponsePayloadIfNeeded(
+					finalData = await decryptResponsePayloadIfNeeded<T>(
 						cached, encOptions, skipDecryption, url, requestMethod, isServer, query, (o) => this.getCipherProvider(o)
 					)
 				} catch (err) {

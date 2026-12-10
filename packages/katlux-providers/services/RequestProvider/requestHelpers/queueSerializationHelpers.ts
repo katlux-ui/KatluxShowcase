@@ -1,4 +1,68 @@
+import type { IRequestOptions } from '../../types'
+
 export const SENSITIVE_HEADER_KEYS = ['authorization', 'cookie', 'set-cookie', 'x-csrf-token']
+
+export interface ISerializedFile {
+	__katlux_type: 'File'
+	name: string
+	type: string
+	lastModified: number
+	data: string
+}
+
+export interface ISerializedBlob {
+	__katlux_type: 'Blob'
+	type: string
+	data: string
+}
+
+export interface ISerializedFormData {
+	__katlux_type: 'FormData'
+	entries: Array<[string, string | ISerializedFile | ISerializedBlob]>
+}
+
+export interface ISerializedArrayBuffer {
+	__katlux_type: 'ArrayBuffer'
+	data: string
+}
+
+export interface ISerializedUint8Array {
+	__katlux_type: 'Uint8Array'
+	data: string
+}
+
+export interface ISerializedURLSearchParams {
+	__katlux_type: 'URLSearchParams'
+	data: string
+}
+
+export type TSerializedQueueBinary =
+	| ISerializedFormData
+	| ISerializedFile
+	| ISerializedBlob
+	| ISerializedArrayBuffer
+	| ISerializedUint8Array
+	| ISerializedURLSearchParams
+
+export type TSerializedBody<T> =
+	0 extends (1 & T) ? T :
+	T extends FormData ? ISerializedFormData :
+	T extends File ? ISerializedFile :
+	T extends Blob ? ISerializedBlob :
+	T extends ArrayBuffer ? ISerializedArrayBuffer :
+	T extends ArrayBufferView ? ISerializedUint8Array :
+	T extends URLSearchParams ? ISerializedURLSearchParams :
+	T
+
+export type TReconstitutedBody<T> =
+	0 extends (1 & T) ? T :
+	T extends ISerializedFormData ? FormData :
+	T extends ISerializedFile ? File :
+	T extends ISerializedBlob ? Blob :
+	T extends ISerializedArrayBuffer ? ArrayBuffer :
+	T extends ISerializedUint8Array ? Uint8Array :
+	T extends ISerializedURLSearchParams ? URLSearchParams :
+	T
 
 /**
  * Generates a unique queue operation ID.
@@ -23,7 +87,7 @@ function uint8ArrayToBase64(bytes: Uint8Array): string {
 	const chunkSize = 8192
 	for (let i = 0; i < bytes.byteLength; i += chunkSize) {
 		const chunk = bytes.subarray(i, i + chunkSize)
-		binary += String.fromCharCode.apply(null, chunk as any)
+		binary += String.fromCharCode(...chunk)
 	}
 	return btoa(binary)
 }
@@ -71,7 +135,7 @@ function serializeQueryParamValue(value: unknown): string | undefined {
 /**
  * Canonical URL resolver appending query parameters consistently across RequestProvider and RequestQueue.
  */
-export function resolveFullRequestUrl(url: string, query?: any): string {
+export function resolveFullRequestUrl(url: string, query?: unknown): string {
 	if (!query) return url
 	if (typeof query === 'string') {
 		const separator = url.includes('?') ? '&' : '?'
@@ -105,32 +169,40 @@ export function resolveFullRequestUrl(url: string, query?: any): string {
 	return url
 }
 
-async function serializeBinaryOrFormFieldValue(val: any): Promise<any> {
+async function serializeBinaryOrFormFieldValue(val: unknown): Promise<string | ISerializedFile | ISerializedBlob> {
 	if (typeof File !== 'undefined' && (val instanceof File || Object.prototype.toString.call(val) === '[object File]')) {
-		const bytes = await readBlobAsUint8Array(val)
+		const file = val as File
+		const bytes = await readBlobAsUint8Array(file)
 		return {
 			__katlux_type: 'File',
-			name: val.name,
-			type: val.type || 'application/octet-stream',
-			lastModified: val.lastModified,
+			name: file.name,
+			type: file.type || 'application/octet-stream',
+			lastModified: file.lastModified,
 			data: uint8ArrayToBase64(bytes)
 		}
 	}
 	if (typeof Blob !== 'undefined' && (val instanceof Blob || Object.prototype.toString.call(val) === '[object Blob]')) {
-		const bytes = await readBlobAsUint8Array(val)
+		const blob = val as Blob
+		const bytes = await readBlobAsUint8Array(blob)
 		return {
 			__katlux_type: 'Blob',
-			type: val.type || 'application/octet-stream',
+			type: blob.type || 'application/octet-stream',
 			data: uint8ArrayToBase64(bytes)
 		}
 	}
 	return typeof val === 'string' ? val : String(val)
 }
 
+interface IFormDataLike {
+	entries?: () => IterableIterator<[string, unknown]>
+	forEach?: (callback: (val: unknown, key: string) => void) => void
+}
+
 /**
  * Adapts binary and multipart payloads into JSON-serializable structures for offline storage.
  */
-export async function serializeQueueBody(body: any): Promise<any> {
+export function serializeQueueBody<T>(body: T): Promise<TSerializedBody<T>>
+export async function serializeQueueBody(body: unknown): Promise<unknown> {
 	if (body === undefined || body === null) return body
 
 	const isFormData = typeof FormData !== 'undefined' && (
@@ -138,14 +210,15 @@ export async function serializeQueueBody(body: any): Promise<any> {
 		Object.prototype.toString.call(body) === '[object FormData]'
 	)
 	if (isFormData) {
-		const entries: Array<[string, any]> = []
-		if (typeof (body as any).entries === 'function') {
-			for (const [key, val] of (body as any).entries()) {
+		const entries: Array<[string, string | ISerializedFile | ISerializedBlob]> = []
+		const formData = body as IFormDataLike
+		if (typeof formData.entries === 'function') {
+			for (const [key, val] of formData.entries()) {
 				entries.push([key, await serializeBinaryOrFormFieldValue(val)])
 			}
-		} else if (typeof (body as any).forEach === 'function') {
-			const raw: Array<[string, any]> = []
-			;(body as any).forEach((val: any, key: string) => { raw.push([key, val]) })
+		} else if (typeof formData.forEach === 'function') {
+			const raw: Array<[string, unknown]> = []
+			formData.forEach((val: unknown, key: string) => { raw.push([key, val]) })
 			for (const [key, val] of raw) {
 				entries.push([key, await serializeBinaryOrFormFieldValue(val)])
 			}
@@ -174,7 +247,7 @@ export async function serializeQueueBody(body: any): Promise<any> {
 		Object.prototype.toString.call(body) === '[object ArrayBuffer]'
 	)
 	if (isArrayBuffer) {
-		return { __katlux_type: 'ArrayBuffer', data: uint8ArrayToBase64(new Uint8Array(body)) }
+		return { __katlux_type: 'ArrayBuffer', data: uint8ArrayToBase64(new Uint8Array(body as ArrayBuffer)) }
 	}
 
 	if (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView(body)) {
@@ -190,92 +263,112 @@ export async function serializeQueueBody(body: any): Promise<any> {
 		Object.prototype.toString.call(body) === '[object URLSearchParams]'
 	)
 	if (isURLSearchParams) {
-		return { __katlux_type: 'URLSearchParams', data: body.toString() }
+		return { __katlux_type: 'URLSearchParams', data: (body as URLSearchParams).toString() }
 	}
 
 	return body
+}
+
+interface ISerializedBodyShape {
+	__katlux_type?: string
+	entries?: Array<[string, unknown]>
+	data?: string
+	name?: string
+	type?: string
+	lastModified?: number
 }
 
 /**
  * Reconstitutes serialized offline payloads back into live `FormData`, `Blob`, `File`, or typed arrays.
  */
-export function reconstituteQueueBody(body: any): any {
+export function reconstituteQueueBody<T>(body: T): TReconstitutedBody<T>
+export function reconstituteQueueBody(body: unknown): unknown {
 	if (!body || typeof body !== 'object') return body
 
-	if (body.__katlux_type === 'FormData' && Array.isArray(body.entries)) {
+	const typed = body as ISerializedBodyShape
+
+	if (typed.__katlux_type === 'FormData' && Array.isArray(typed.entries)) {
 		if (typeof FormData === 'undefined') return body
 		const fd = new FormData()
-		for (const [key, val] of body.entries) {
-			if (val && typeof val === 'object' && val.__katlux_type === 'File') {
-				const u8 = base64ToUint8Array(val.data)
+		for (const [key, val] of typed.entries) {
+			if (val && typeof val === 'object' && (val as ISerializedBodyShape).__katlux_type === 'File') {
+				const fileShape = val as ISerializedFile
+				const u8 = base64ToUint8Array(fileShape.data)
 				if (typeof File !== 'undefined') {
-					fd.append(key, new File([u8 as any], val.name, {
-						type: val.type || 'application/octet-stream',
-						lastModified: val.lastModified
-					}), val.name)
+					fd.append(key, new File([u8 as BlobPart], fileShape.name, {
+						type: fileShape.type || 'application/octet-stream',
+						lastModified: fileShape.lastModified
+					}), fileShape.name)
 				} else if (typeof Blob !== 'undefined') {
-					fd.append(key, new Blob([u8 as any], { type: val.type || 'application/octet-stream' }), val.name)
+					fd.append(key, new Blob([u8 as BlobPart], { type: fileShape.type || 'application/octet-stream' }), fileShape.name)
 				}
-			} else if (val && typeof val === 'object' && val.__katlux_type === 'Blob') {
+			} else if (val && typeof val === 'object' && (val as ISerializedBodyShape).__katlux_type === 'Blob') {
+				const blobShape = val as ISerializedBlob
 				if (typeof Blob !== 'undefined') {
-					fd.append(key, new Blob([base64ToUint8Array(val.data) as any], { type: val.type || 'application/octet-stream' }))
+					fd.append(key, new Blob([base64ToUint8Array(blobShape.data) as BlobPart], { type: blobShape.type || 'application/octet-stream' }))
 				}
 			} else {
-				fd.append(key, val)
+				fd.append(key, String(val))
 			}
 		}
 		return fd
 	}
 
-	if (body.__katlux_type === 'File') {
-		const u8 = base64ToUint8Array(body.data)
+	if (typed.__katlux_type === 'File') {
+		const fileShape = typed as ISerializedFile
+		const u8 = base64ToUint8Array(fileShape.data)
 		if (typeof File !== 'undefined') {
-			return new File([u8 as any], body.name, {
-				type: body.type || 'application/octet-stream',
-				lastModified: body.lastModified
+			return new File([u8 as BlobPart], fileShape.name, {
+				type: fileShape.type || 'application/octet-stream',
+				lastModified: fileShape.lastModified
 			})
 		}
-		return typeof Blob !== 'undefined' ? new Blob([u8 as any], { type: body.type || 'application/octet-stream' }) : u8
+		return typeof Blob !== 'undefined' ? new Blob([u8 as BlobPart], { type: fileShape.type || 'application/octet-stream' }) : u8
 	}
 
-	if (body.__katlux_type === 'Blob') {
-		const u8 = base64ToUint8Array(body.data)
-		return typeof Blob !== 'undefined' ? new Blob([u8 as any], { type: body.type || 'application/octet-stream' }) : u8
+	if (typed.__katlux_type === 'Blob') {
+		const blobShape = typed as ISerializedBlob
+		const u8 = base64ToUint8Array(blobShape.data)
+		return typeof Blob !== 'undefined' ? new Blob([u8 as BlobPart], { type: blobShape.type || 'application/octet-stream' }) : u8
 	}
 
-	if (body.__katlux_type === 'ArrayBuffer') {
-		const u8 = base64ToUint8Array(body.data)
+	if (typed.__katlux_type === 'ArrayBuffer') {
+		const u8 = base64ToUint8Array((typed as ISerializedArrayBuffer).data)
 		return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength)
 	}
 
-	if (body.__katlux_type === 'Uint8Array') {
-		return base64ToUint8Array(body.data)
+	if (typed.__katlux_type === 'Uint8Array') {
+		return base64ToUint8Array((typed as ISerializedUint8Array).data)
 	}
 
-	if (body.__katlux_type === 'URLSearchParams') {
-		return typeof URLSearchParams !== 'undefined' ? new URLSearchParams(body.data) : body.data
+	if (typed.__katlux_type === 'URLSearchParams') {
+		return typeof URLSearchParams !== 'undefined' ? new URLSearchParams((typed as ISerializedURLSearchParams).data) : typed.data
 	}
 
 	return body
 }
 
+interface IForEachHeadersLike {
+	forEach: (callback: (value: unknown, key: unknown) => void) => void
+}
+
 /**
  * Extracts normalized headers into a plain string map, optionally stripping sensitive credentials.
  */
-export function normalizeHeadersRecord(headers: any, stripSensitive: boolean = false): Record<string, string> {
+export function normalizeHeadersRecord(headers: unknown, stripSensitive: boolean = false): Record<string, string> {
 	const result: Record<string, string> = {}
 	if (!headers) return result
 	const sensitiveSet = stripSensitive ? new Set(SENSITIVE_HEADER_KEYS.map(k => k.toLowerCase())) : null
-	const setEntry = (key: any, value: any) => {
+	const setEntry = (key: unknown, value: unknown) => {
 		const k = String(key)
 		if (!sensitiveSet || !sensitiveSet.has(k.toLowerCase())) {
 			result[k] = String(value)
 		}
 	}
-	if (typeof headers.forEach === 'function') {
-		headers.forEach((value: any, key: any) => setEntry(key, value))
+	if (typeof (headers as IForEachHeadersLike).forEach === 'function') {
+		(headers as IForEachHeadersLike).forEach((value, key) => setEntry(key, value))
 	} else if (Array.isArray(headers)) {
-		for (const [key, value] of headers) setEntry(key, value)
+		for (const [key, value] of headers as Array<[unknown, unknown]>) setEntry(key, value)
 	} else if (typeof headers === 'object') {
 		for (const [key, value] of Object.entries(headers)) {
 			const k = String(key)
@@ -296,27 +389,38 @@ const LEGACY_SECRET_KEYS = [
 	'hmacKey'
 ] as const
 
-function migrateNonSecretEncryptionMetadata(target: Record<string, any>, enc: any): void {
+interface ILegacyEncryptionMeta {
+	kid?: string
+	keyId?: string
+	activeKid?: string
+	bindRequestContextAad?: boolean
+	aad?: unknown
+	baseAad?: unknown
+	algorithm?: string
+}
+
+function migrateNonSecretEncryptionMetadata(target: Record<string, unknown>, enc: unknown): void {
 	if (!enc || typeof enc !== 'object') return
-	if (!target.kid && (enc.kid || enc.keyId || enc.activeKid)) {
-		target.kid = enc.kid || enc.keyId || enc.activeKid
+	const meta = enc as ILegacyEncryptionMeta
+	if (!target.kid && (meta.kid || meta.keyId || meta.activeKid)) {
+		target.kid = meta.kid || meta.keyId || meta.activeKid
 	}
-	if (target.bindRequestContextAad === undefined && enc.bindRequestContextAad !== undefined) {
-		target.bindRequestContextAad = enc.bindRequestContextAad
+	if (target.bindRequestContextAad === undefined && meta.bindRequestContextAad !== undefined) {
+		target.bindRequestContextAad = meta.bindRequestContextAad
 	}
 	if (target.aad === undefined) {
-		if (typeof enc.aad === 'string') {
-			target.aad = enc.aad
-		} else if (typeof enc.baseAad === 'string') {
-			target.aad = enc.baseAad
+		if (typeof meta.aad === 'string') {
+			target.aad = meta.aad
+		} else if (typeof meta.baseAad === 'string') {
+			target.aad = meta.baseAad
 		}
 	}
-	if (target.algorithm === undefined && enc.algorithm) {
-		target.algorithm = enc.algorithm
+	if (target.algorithm === undefined && meta.algorithm) {
+		target.algorithm = meta.algorithm
 	}
 }
 
-function stripLegacyBinaryWrapperSecrets(wrapper: Record<string, any>): boolean {
+function stripLegacyBinaryWrapperSecrets(wrapper: Record<string, unknown>): boolean {
 	let modified = false
 	if ('encryption' in wrapper) {
 		migrateNonSecretEncryptionMetadata(wrapper, wrapper.encryption)
@@ -337,25 +441,25 @@ function stripLegacyBinaryWrapperSecrets(wrapper: Record<string, any>): boolean 
  * configs or key material, preserving safe non-secret metadata (`kid`, `aad`, `algorithm`,
  * `bindRequestContextAad`) on encrypted binary wrappers.
  */
-export function sanitizeLegacyQueueRecord<T extends { options?: any }>(record: T): { record: T; modified: boolean } {
+export function sanitizeLegacyQueueRecord<T extends { options?: IRequestOptions }>(record: T): { record: T; modified: boolean } {
 	if (!record || typeof record !== 'object' || !record.options || typeof record.options !== 'object') {
 		return { record, modified: false }
 	}
 
-	const options = record.options
+	const options = record.options as Record<string, unknown>
 	const hasLegacyOptionSecret = LEGACY_SECRET_KEYS.some(secretKey => secretKey in options)
-	const body = options.body
+	const body = options.body as Record<string, unknown> | undefined
 	const isEncryptedBinaryWrapper = Boolean(body && typeof body === 'object' && body.__katlux_encrypted_binary_payload)
-	const hasLegacyBodySecret = isEncryptedBinaryWrapper && LEGACY_SECRET_KEYS.some(secretKey => secretKey in body)
+	const hasLegacyBodySecret = isEncryptedBinaryWrapper && LEGACY_SECRET_KEYS.some(secretKey => secretKey in body!)
 
 	if (!hasLegacyOptionSecret && !hasLegacyBodySecret) {
 		return { record, modified: false }
 	}
 
-	const nextOptions: Record<string, any> = { ...options }
+	const nextOptions: Record<string, unknown> = { ...options }
 	let nextBody = body
 
-	if (isEncryptedBinaryWrapper) {
+	if (isEncryptedBinaryWrapper && body) {
 		nextBody = { ...body }
 		if ('encryption' in nextOptions) {
 			migrateNonSecretEncryptionMetadata(nextBody, nextOptions.encryption)
@@ -373,7 +477,7 @@ export function sanitizeLegacyQueueRecord<T extends { options?: any }>(record: T
 	return {
 		record: {
 			...record,
-			options: nextOptions
+			options: nextOptions as IRequestOptions
 		},
 		modified: true
 	}
@@ -382,26 +486,31 @@ export function sanitizeLegacyQueueRecord<T extends { options?: any }>(record: T
 /**
  * Sanitizes request options for persistent offline queue storage, stripping credentials and key material.
  */
-export async function sanitizeQueuedOptions(options: any, maxPayloadSizeBytes: number): Promise<any> {
+export async function sanitizeQueuedOptions(
+	options: IRequestOptions | Record<string, unknown> | null | undefined,
+	maxPayloadSizeBytes: number
+): Promise<IRequestOptions> {
 	if (!options) return {}
 
-	const sanitized: any = { method: options.method }
-	if (options.credentials) sanitized.credentials = options.credentials
-	if (options.headers) sanitized.headers = normalizeHeadersRecord(options.headers, true)
+	const opts = options as Partial<IRequestOptions> & Record<string, unknown>
+	const sanitized: Record<string, unknown> = { method: opts.method }
+	if (opts.credentials) sanitized.credentials = opts.credentials
+	if (opts.headers) sanitized.headers = normalizeHeadersRecord(opts.headers, true)
 
-	if (options.query) {
+	if (opts.query) {
 		try {
-			sanitized.query = JSON.parse(JSON.stringify(options.query))
-		} catch (err: any) {
-			throw new Error(`[RequestQueue] Failed to serialize request query parameters: ${err?.message || 'circular structure'}`)
+			sanitized.query = JSON.parse(JSON.stringify(opts.query))
+		} catch (err: unknown) {
+			const message = err instanceof Error ? err.message : undefined
+			throw new Error(`[RequestQueue] Failed to serialize request query parameters: ${message || 'circular structure'}`)
 		}
 	}
 
-	if (options.body !== undefined) {
+	if (opts.body !== undefined) {
 		try {
-			const serializedBody = await serializeQueueBody(options.body)
-			if (serializedBody && typeof serializedBody === 'object' && serializedBody.__katlux_encrypted_binary_payload) {
-				stripLegacyBinaryWrapperSecrets(serializedBody)
+			const serializedBody = await serializeQueueBody(opts.body)
+			if (serializedBody && typeof serializedBody === 'object' && '__katlux_encrypted_binary_payload' in serializedBody && (serializedBody as Record<string, unknown>).__katlux_encrypted_binary_payload) {
+				stripLegacyBinaryWrapperSecrets(serializedBody as Record<string, unknown>)
 			}
 			const serialized = JSON.stringify(serializedBody)
 			if (serialized && serialized.length > maxPayloadSizeBytes) {
@@ -410,12 +519,13 @@ export async function sanitizeQueuedOptions(options: any, maxPayloadSizeBytes: n
 				)
 			}
 			sanitized.body = JSON.parse(serialized)
-		} catch (err: any) {
-			if (err.message?.includes('exceeds maximum allowed size')) throw err
-			throw new Error(`[RequestQueue] Failed to serialize request body: ${err?.message || 'circular structure'}`)
+		} catch (err: unknown) {
+			const message = err instanceof Error ? err.message : undefined
+			if (message?.includes('exceeds maximum allowed size')) throw err
+			throw new Error(`[RequestQueue] Failed to serialize request body: ${message || 'circular structure'}`)
 		}
 	}
 
-	return sanitized
+	return sanitized as IRequestOptions
 }
 

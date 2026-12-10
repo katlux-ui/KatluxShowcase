@@ -1,8 +1,9 @@
 import { ACacheProvider } from './ACacheProvider'
-import { KatluxIndexedDB } from './KatluxIndexedDB'
+import { KatluxIndexedDB, type TKatluxStore } from './KatluxIndexedDB'
 import type { ICacheEntry, ICacheQuotaOptions } from '../types'
 import { getSSRPayload } from '../hydration'
 import { CMemoryCache } from './CMemoryCache'
+import { extractCachePayloadData } from './cacheContextHelpers'
 
 export class CIndexedDBCache extends ACacheProvider {
 	private static instance: CIndexedDBCache | null = null
@@ -78,7 +79,7 @@ export class CIndexedDBCache extends ACacheProvider {
 	}
 
 	private async getStore(mode: IDBTransactionMode): Promise<IDBObjectStore> {
-		return KatluxIndexedDB.getStore(this.storeName as any, mode)
+		return KatluxIndexedDB.getStore(this.storeName as TKatluxStore, mode)
 	}
 
 	/**
@@ -139,9 +140,9 @@ export class CIndexedDBCache extends ACacheProvider {
 			const cacheKeys = keys.filter(k => k.startsWith(prefix))
 			if (cacheKeys.length === 0) return 0
 
-			const entriesWithKeys: Array<{ key: string; entry: ICacheEntry<any> }> = []
+			const entriesWithKeys: Array<{ key: string; entry: ICacheEntry<unknown> }> = []
 			for (const k of cacheKeys) {
-				const entry = await new Promise<ICacheEntry<any> | undefined>((resolve) => {
+				const entry = await new Promise<ICacheEntry<unknown> | undefined>((resolve) => {
 					const req = readStore.get(k)
 					req.onsuccess = () => resolve(req.result)
 					req.onerror = () => resolve(undefined)
@@ -179,7 +180,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async getKeyList(_context?: any): Promise<Array<string>> {
+	async getKeyList(_context?: unknown): Promise<Array<string>> {
 		if (!(typeof window !== 'undefined')) return []
 		try {
 			const store = await this.getStore('readonly')
@@ -198,7 +199,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async get<T>(key: string, context?: any): Promise<T | null> {
+	async get<T>(key: string, context?: unknown): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
 
 		if ((typeof window !== 'undefined')) {
@@ -256,7 +257,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		return null
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
+	async set<T>(key: string, data: T, lifetime: number, context?: unknown): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		const now = Date.now()
 		const entry: ICacheEntry<T> = {
@@ -312,7 +313,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async remove(key: string, context?: any): Promise<void> {
+	async remove(key: string, context?: unknown): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		if ((typeof window !== 'undefined')) {
 			try {
@@ -328,7 +329,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 		if ((typeof window === 'undefined') && context) {
 			try {
-				const payload = context.payload?.data || context.ssrContext?.payload?.data
+				const payload = extractCachePayloadData(context)
 				if (payload && payload[prefixedKey]) {
 					Reflect.deleteProperty(payload, prefixedKey)
 				}
@@ -338,7 +339,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async removeByPrefix(prefix: string, context?: any): Promise<void> {
+	async removeByPrefix(prefix: string, context?: unknown): Promise<void> {
 		const fullPrefix = 'cache:' + prefix
 		if ((typeof window !== 'undefined')) {
 			try {
@@ -364,7 +365,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 		if ((typeof window === 'undefined') && context) {
 			try {
-				const payload = context.payload?.data || context.ssrContext?.payload?.data
+				const payload = extractCachePayloadData(context)
 				if (payload) {
 					for (const key in payload) {
 						if (key.startsWith(fullPrefix)) {
@@ -378,12 +379,12 @@ export class CIndexedDBCache extends ACacheProvider {
 		}
 	}
 
-	async getRemainingTime(key: string, _context?: any): Promise<number | null> {
+	async getRemainingTime(key: string, _context?: unknown): Promise<number | null> {
 		if ((typeof window !== 'undefined')) {
 			try {
 				const prefixedKey = 'cache:' + key
 				const store = await this.getStore('readonly')
-				const entry = await new Promise<ICacheEntry<any> | undefined>((resolve, reject) => {
+				const entry = await new Promise<ICacheEntry<unknown> | undefined>((resolve, reject) => {
 					const req = store.get(prefixedKey)
 					req.onsuccess = () => resolve(req.result)
 					req.onerror = () => reject(req.error)
@@ -415,7 +416,7 @@ export class CIndexedDBCache extends ACacheProvider {
 
 			for (const key of allKeys) {
 				if (key.startsWith(prefix)) {
-					const entry = await new Promise<ICacheEntry<any> | undefined>((resolve, reject) => {
+					const entry = await new Promise<ICacheEntry<unknown> | undefined>((resolve, reject) => {
 						const req = store.get(key)
 						req.onsuccess = () => resolve(req.result)
 						req.onerror = () => reject(req.error)

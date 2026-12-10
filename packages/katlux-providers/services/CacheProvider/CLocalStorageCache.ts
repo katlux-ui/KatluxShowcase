@@ -2,6 +2,7 @@ import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry, ICacheQuotaOptions } from '../types'
 import { getSSRPayload } from '../hydration'
 import { CMemoryCache } from './CMemoryCache'
+import { extractCachePayloadData } from './cacheContextHelpers'
 
 export class CLocalStorageCache extends ACacheProvider {
 	private static instance: CLocalStorageCache | null = null
@@ -99,10 +100,10 @@ export class CLocalStorageCache extends ACacheProvider {
 	/**
 	 * Inspects all cache:* items in LocalStorage and returns metadata sorted for LRU analysis.
 	 */
-	private _getCacheEntriesMetadata(): Array<{ fullKey: string; key: string; entry: ICacheEntry<any>; sizeBytes: number }> {
+	private _getCacheEntriesMetadata(): Array<{ fullKey: string; key: string; entry: ICacheEntry<unknown>; sizeBytes: number }> {
 		if (typeof window === 'undefined' || typeof localStorage === 'undefined') return []
 		const prefix = 'cache:'
-		const items: Array<{ fullKey: string; key: string; entry: ICacheEntry<any>; sizeBytes: number }> = []
+		const items: Array<{ fullKey: string; key: string; entry: ICacheEntry<unknown>; sizeBytes: number }> = []
 
 		for (let i = 0; i < localStorage.length; i++) {
 			const fullKey = localStorage.key(i)
@@ -110,7 +111,7 @@ export class CLocalStorageCache extends ACacheProvider {
 				const raw = localStorage.getItem(fullKey)
 				if (raw) {
 					try {
-						const entry: ICacheEntry<any> = JSON.parse(raw)
+						const entry: ICacheEntry<unknown> = JSON.parse(raw)
 						const memMeta = this.inMemoryAccessMeta.get(fullKey)
 						if (memMeta) {
 							if (memMeta.lastAccessed > (entry.lastAccessed || 0)) {
@@ -182,7 +183,7 @@ export class CLocalStorageCache extends ACacheProvider {
 		return evictedCount
 	}
 
-	async getKeyList(_context?: any): Promise<Array<string>> {
+	async getKeyList(_context?: unknown): Promise<Array<string>> {
 		if (!(typeof window !== 'undefined')) return []
 		const prefix = 'cache:'
 		return Object.keys(localStorage)
@@ -190,7 +191,7 @@ export class CLocalStorageCache extends ACacheProvider {
 			.map(key => key.substring(prefix.length))
 	}
 
-	async get<T>(key: string, context?: any): Promise<T | null> {
+	async get<T>(key: string, context?: unknown): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
 
 		if ((typeof window !== 'undefined')) {
@@ -257,7 +258,7 @@ export class CLocalStorageCache extends ACacheProvider {
 		return null
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
+	async set<T>(key: string, data: T, lifetime: number, context?: unknown): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		const now = Date.now()
 		this.inMemoryAccessMeta.set(prefixedKey, { lastAccessed: now, accessCount: 1 })
@@ -316,7 +317,7 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 	}
 
-	async remove(key: string, context?: any): Promise<void> {
+	async remove(key: string, context?: unknown): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		this.inMemoryAccessMeta.delete(prefixedKey)
 		if ((typeof window !== 'undefined')) {
@@ -324,7 +325,7 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 		if ((typeof window === 'undefined') && context) {
 			try {
-				const payload = context.payload?.data || context.ssrContext?.payload?.data
+				const payload = extractCachePayloadData(context)
 				if (payload && payload[prefixedKey]) {
 					Reflect.deleteProperty(payload, prefixedKey)
 				}
@@ -334,7 +335,7 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 	}
 
-	async removeByPrefix(prefix: string, context?: any): Promise<void> {
+	async removeByPrefix(prefix: string, context?: unknown): Promise<void> {
 		const fullPrefix = 'cache:' + prefix
 		if ((typeof window !== 'undefined')) {
 			const keysToDelete: string[] = []
@@ -351,7 +352,7 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 		if ((typeof window === 'undefined') && context) {
 			try {
-				const payload = context.payload?.data || context.ssrContext?.payload?.data
+				const payload = extractCachePayloadData(context)
 				if (payload) {
 					for (const key in payload) {
 						if (key.startsWith(fullPrefix)) {
@@ -365,14 +366,14 @@ export class CLocalStorageCache extends ACacheProvider {
 		}
 	}
 
-	async getRemainingTime(key: string, _context?: any): Promise<number | null> {
+	async getRemainingTime(key: string, _context?: unknown): Promise<number | null> {
 		if ((typeof window !== 'undefined')) {
 			const prefixedKey = 'cache:' + key
 			const entryStr = localStorage.getItem(prefixedKey)
 			if (!entryStr) return null
 
 			try {
-				const entry: ICacheEntry<any> = JSON.parse(entryStr)
+				const entry: ICacheEntry<unknown> = JSON.parse(entryStr)
 				return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
 			} catch (e) {
 				console.warn('[Katlux Cache] LocalStorage error parsing entry in getRemainingTime for key: ' + key, e)
@@ -395,7 +396,7 @@ export class CLocalStorageCache extends ACacheProvider {
 						const stored = localStorage.getItem(key)
 						if (stored) {
 							try {
-								const entry: ICacheEntry<any> = JSON.parse(stored)
+								const entry: ICacheEntry<unknown> = JSON.parse(stored)
 								if (now - entry.timestamp > entry.lifetime) {
 									keysToDelete.push(key)
 								}
