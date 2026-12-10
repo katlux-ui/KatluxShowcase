@@ -383,8 +383,8 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 			nodeId.toLowerCase() === `type#${targetLower}` ||
 			nodeId.toLowerCase() === `token#${targetLower}` ||
 			nodeId.toLowerCase() === `class#${targetLower}` ||
-			(node.metadata?.columns && node.metadata.columns.some((c: any) => c.name.toLowerCase().includes(targetLower))) ||
-			(node.metadata?.alterations && node.metadata.alterations.some((a: any) => (a.columnName && a.columnName.toLowerCase().includes(targetLower)) || a.statement.toLowerCase().includes(targetLower)))
+			(node.metadata?.columns && node.metadata.columns.some((c) => c.name.toLowerCase().includes(targetLower))) ||
+			(node.metadata?.alterations && node.metadata.alterations.some((a) => (a.columnName && a.columnName.toLowerCase().includes(targetLower)) || a.statement.toLowerCase().includes(targetLower)))
 		) {
 			queue.push({ id: nodeId, depth: 0, dir: 'seed' })
 			visitedNodes.add(nodeId)

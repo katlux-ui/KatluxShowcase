@@ -110,15 +110,64 @@ function parseXmlAttributes(attrText: string): Record<string, string> {
 	return attrs
 }
 
+interface IVitestJsonAssertion {
+	status?: unknown
+	fullName?: unknown
+	title?: unknown
+	location?: { line?: unknown } | null
+	failureMessages?: unknown[]
+}
+
+interface IVitestJsonSuite {
+	name?: unknown
+	message?: unknown
+	assertionResults?: IVitestJsonAssertion[]
+}
+
+interface IVitestJsonReport {
+	testResults?: IVitestJsonSuite[]
+}
+
+interface IPlaywrightTestResult {
+	status?: unknown
+	error?: { message?: unknown } | null
+	errors?: Array<{ message?: unknown } | null>
+}
+
+interface IPlaywrightSpecTest {
+	status?: unknown
+	results?: IPlaywrightTestResult[]
+}
+
+interface IPlaywrightSpec {
+	file?: unknown
+	line?: unknown
+	title?: unknown
+	ok?: unknown
+	tests?: IPlaywrightSpecTest[]
+}
+
+interface IPlaywrightSuite {
+	file?: unknown
+	title?: unknown
+	specs?: IPlaywrightSpec[]
+	suites?: IPlaywrightSuite[]
+}
+
+interface IPlaywrightJsonReport {
+	suites?: IPlaywrightSuite[]
+}
+
 export function parseVitestOrJestJsonReport(
 	root: string,
 	reportPath: string,
-	parsed: Record<string, any>
+	parsed: IVitestJsonReport | Record<string, unknown>
 ): ITestFailureFact[] {
 	const failures: ITestFailureFact[] = []
-	if (!Array.isArray(parsed.testResults)) return failures
+	const testResults = (parsed as IVitestJsonReport).testResults
+	if (!Array.isArray(testResults)) return failures
 
-	for (const suite of parsed.testResults) {
+	for (const suite of testResults) {
 		const suiteFile = normalizeReportFilePath(root, String(suite?.name || ''))
 		if (!Array.isArray(suite?.assertionResults)) continue
 
@@ -146,12 +195,13 @@ export function parseVitestOrJestJsonReport(
 export function parsePlaywrightJsonReport(
 	root: string,
 	reportPath: string,
-	parsed: Record<string, any>
+	parsed: IPlaywrightJsonReport | Record<string, unknown>
 ): ITestFailureFact[] {
 	const failures: ITestFailureFact[] = []
-	if (!Array.isArray(parsed.suites)) return failures
+	const suites = (parsed as IPlaywrightJsonReport).suites
+	if (!Array.isArray(suites)) return failures
 
-	const walkSuite = (suite: any, titleTrail: string[], inheritedFile?: string) => {
+	const walkSuite = (suite: IPlaywrightSuite, titleTrail: string[], inheritedFile?: string) => {
 		const currentFile = suite?.file ? normalizeReportFilePath(root, String(suite.file)) : inheritedFile
 		const nextTrail = suite?.title && suite.title !== suite.file
 			? [...titleTrail, String(suite.title)]
@@ -167,7 +217,7 @@ export function parsePlaywrightJsonReport(
 					for (const t of spec.tests) {
 						const results = Array.isArray(t?.results) ? t.results : []
 						const failedResult = results.find(
-							(r: any) => r?.status === 'failed' || r?.status === 'timedOut' || r?.status === 'interrupted'
+							(r: IPlaywrightTestResult) => r?.status === 'failed' || r?.status === 'timedOut' || r?.status === 'interrupted'
 						)
 						const isUnexpected = t?.status === 'unexpected' || spec?.ok === false
 						if (failedResult || isUnexpected) {
@@ -196,7 +246,7 @@ export function parsePlaywrightJsonReport(
 		}
 	}
 
-	for (const topSuite of parsed.suites) {
+	for (const topSuite of suites) {
 		walkSuite(topSuite, [], undefined)
 	}
 

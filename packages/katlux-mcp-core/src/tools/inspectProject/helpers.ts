@@ -22,8 +22,16 @@ const DETECTED_FRAMEWORK_PACKAGES = new Set([
 	'typescript'
 ])
 
+interface IPackageJsonContent {
+	private?: unknown
+	name?: unknown
+	version?: unknown
+	dependencies?: Record<string, unknown>
+	devDependencies?: Record<string, unknown>
+}
+
 function collectDepsFromPkgJson(
-	content: Record<string, any>,
+	content: IPackageJsonContent,
 	frameworks: Record<string, string>,
 	katluxPackages: Record<string, string>,
 	includeSelfPackage: boolean = false

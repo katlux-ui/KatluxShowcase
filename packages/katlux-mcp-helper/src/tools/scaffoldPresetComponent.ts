@@ -425,7 +425,7 @@ export function handleScaffoldPresetComponent(args: IScaffoldPresetComponentOpti
 			writeToDisk: args.writeToDisk,
 			withTest: args.withTest,
 			cwd: args.cwd || process.cwd(),
-			contracts: presetContractsData as any
+			contracts: presetContractsData as Record<string, IPresetContract>
 		})
 
 		if (args.writeToDisk) {

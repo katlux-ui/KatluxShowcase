@@ -78,7 +78,7 @@ export interface IProviderFact {
 	name: string
 	type: string
 	genericType?: string
-	options?: Record<string, any>
+	options?: Record<string, unknown>
 	lineStart?: number
 	lineEnd?: number
 	apiUrl?: {
@@ -409,6 +409,27 @@ export interface IExternalTypeDeclaration {
 
 export type TConfidence = 'resolved' | 'inferred' | 'dynamic'
 
+export interface IGraphNodeMetadata {
+	key?: string
+	provides?: Array<{ filePath: string; line: number }>
+	injects?: Array<{ filePath: string; line: number }>
+	lineStart?: number
+	lineEnd?: number
+	deprecated?: string | boolean
+	signature?: string
+	members?: IProjectMember[]
+	isKatluxConnected?: boolean
+	source?: IDatabaseTableFact['source']
+	columns?: IDatabaseColumn[]
+	alterations?: IDatabaseAlteration[]
+	seedInsertsCount?: number
+	path?: string
+	method?: string
+	usesDataFilter?: boolean
+	filterImports?: string[]
+	[key: string]: unknown
+}
+
 export interface IGraphNode {
 	id: string
 	filePath: string
@@ -417,7 +438,7 @@ export interface IGraphNode {
 	confidence?: TConfidence
 	uses: Set<string>
 	usedBy: Set<string>
-	metadata?: Record<string, any>
+	metadata?: IGraphNodeMetadata
 }
 
 export interface IProjectGraph {

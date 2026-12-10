@@ -4,7 +4,7 @@
  */
 
 import { basename } from 'node:path'
-import type { IGraphNode, IProjectGraph, IFileRecord, IProvideInjectFact, TConfidence } from './types.js'
+import type { IGraphNode, IProjectGraph, IFileRecord, IProvideInjectFact, IWorkspaceIndex, TConfidence } from './types.js'
 import type { IWorkspaceEnricher } from '../plugin/types.js'
 import { linkTestAndBddEdges } from './analyzers/testAnalyzer.js'
 
@@ -473,7 +473,9 @@ export function buildProjectGraph(
 				const key = resolveInjectionKeyName(record, p)
 				const hubId = `provide#${key}`
 				const hub = ensureProvideHubNode(graph, hubId, key, p.isSymbol)
-				hub.metadata!.provides.push({ filePath: relPath, line: p.line })
+				const hubMeta = (hub.metadata ??= {})
+				const providesList = (hubMeta.provides ??= [])
+				providesList.push({ filePath: relPath, line: p.line })
 				graph.addEdge(hubId, relPath, p.isSymbol ? 'resolved' : 'inferred')
 			}
 		}
@@ -483,7 +485,9 @@ export function buildProjectGraph(
 				const key = resolveInjectionKeyName(record, inj)
 				const hubId = `provide#${key}`
 				const hub = ensureProvideHubNode(graph, hubId, key, inj.isSymbol)
-				hub.metadata!.injects.push({ filePath: relPath, line: inj.line })
+				const hubMeta = (hub.metadata ??= {})
+				const injectsList = (hubMeta.injects ??= [])
+				injectsList.push({ filePath: relPath, line: inj.line })
 				graph.addEdge(relPath, hubId, inj.isSymbol ? 'resolved' : 'inferred')
 			}
 		}
@@ -492,10 +496,30 @@ export function buildProjectGraph(
 	linkTestAndBddEdges(files, graph)
 
 	if (enrichers.length > 0) {
-		const stubIndex: any = {
+		const stubIndex: IWorkspaceIndex = {
 			root,
 			files,
-			graph
+			graph,
+			externalTypes: new Map(),
+			packageVersions: new Map(),
+			stats: {
+				coldMs: 0,
+				warmMs: 0,
+				lastSyncedAt: 0,
+				syncCount: 0,
+				filesIndexed: files.size,
+				cached: 0,
+				reparsed: 0,
+				deleted: 0,
+				skipped: {
+					gitignore: 0,
+					denylist: 0,
+					binary: 0,
+					oversized: 0,
+					extensions: { vue: 0, tsJs: 0, scssCss: 0, sqlPrisma: 0, todoMd: 0, other: 0 }
+				},
+				memory: { filesBytes: 0, graphBytes: 0, externalTypesBytes: 0, heapUsed: 0, heapTotal: 0, rss: 0 }
+			}
 		}
 		for (const enricher of enrichers) {
 			enricher.enrichGraph?.(stubIndex)

@@ -6,7 +6,7 @@
 import { basename } from 'node:path'
 import { getScopeCharBudget, formatComponentDefinitionLine } from './formatting.js'
 import { getAppCallers } from './helpers.js'
-import type { IWorkspaceIndex, IComponentUsageFact } from '../../introspection/types.js'
+import type { IWorkspaceIndex, IComponentUsageFact, IStyleFact } from '../../introspection/types.js'
 
 export function handleComponents(
 	index: IWorkspaceIndex,
@@ -21,7 +21,7 @@ export function handleComponents(
 		declaredProps?: string[]
 		declaredEmits?: string[]
 		declaredSlots?: string[]
-		styles?: any
+		styles?: IStyleFact
 		usedBy?: string[]
 		isDefiningMatch?: boolean
 	}> = []

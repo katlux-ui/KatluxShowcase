@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IKatluxQueryArgs, IMcpToolResult } from '../types/index.js'
+import type { ComponentCategory, IGetTypeOptions, IKatluxQueryArgs, IMcpToolResult } from '../types/index.js'
 import componentsData from '../data/components.manifest.json' with { type: 'json' }
 import providersData from '../data/providers.manifest.json' with { type: 'json' }
 import typesData from '../data/types.manifest.json' with { type: 'json' }
@@ -219,19 +219,19 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 
 	switch (domain) {
 		case 'type':
-			subResult = handleGetType({ name: value, category: args.filter as any })
+			subResult = handleGetType({ name: value, category: args.filter as IGetTypeOptions['category'] })
 			break
 		case 'component': {
 			const valueLower = value.trim().toLowerCase()
 			const filterLower = args.filter?.trim().toLowerCase()
 			if (COMPONENT_CATEGORIES.has(valueLower)) {
 				subResult = handleListComponents({
-					category: valueLower as any,
+					category: valueLower as ComponentCategory,
 					query: args.filter
 				})
 			} else if (valueLower === 'all' || valueLower === 'list' || valueLower === 'components' || valueLower === '') {
 				subResult = handleListComponents({
-					category: filterLower && COMPONENT_CATEGORIES.has(filterLower) ? (filterLower as any) : undefined,
+					category: filterLower && COMPONENT_CATEGORIES.has(filterLower) ? (filterLower as ComponentCategory) : undefined,
 					query: filterLower && !COMPONENT_CATEGORIES.has(filterLower) ? args.filter : undefined
 				})
 			} else {
@@ -308,7 +308,16 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 	}
 
 	if (domain === 'prop' && parsedData && typeof parsedData === 'object') {
-		const raw = parsedData as Record<string, any>
+		const raw = parsedData as {
+			component?: unknown
+			matchType?: unknown
+			definition?: {
+				name?: unknown
+				type?: unknown
+				default?: unknown
+				description?: unknown
+			}
+		}
 		if (raw.definition) {
 			parsedData = {
 				component: raw.component,

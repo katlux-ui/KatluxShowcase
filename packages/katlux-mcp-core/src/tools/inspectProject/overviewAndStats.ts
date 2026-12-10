@@ -75,7 +75,7 @@ export function handleOverview(index: IWorkspaceIndex, format: 'text' | 'json'):
 	const hasHelperEnricher = activeEnrichers.some(e => e.id === 'helper')
 
 	if (format === 'json') {
-		const result: Record<string, any> = {
+		const result: Record<string, unknown> = {
 			frameworks,
 			...(hasHelperEnricher || Object.keys(katluxPackages).length > 0 ? { katluxPackages } : {}),
 			activePlugins: [

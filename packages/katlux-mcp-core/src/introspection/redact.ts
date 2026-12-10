@@ -77,7 +77,7 @@ export function redactProviderOptions<T>(obj: T): T {
 		return obj.map((item) => redactProviderOptions(item)) as unknown as T
 	}
 
-	const result: Record<string, any> = {}
+	const result: Record<string, unknown> = {}
 	for (const [k, v] of Object.entries(obj)) {
 		if (isSensitiveKey(k)) {
 			result[k] = '<redacted>'

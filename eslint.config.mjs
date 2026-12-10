@@ -112,6 +112,15 @@ export default withNuxt(
 	},
 	{
 		files: [
+			'packages/katlux-mcp-core/src/**',
+			'packages/katlux-mcp-helper/src/**'
+		],
+		rules: {
+			'@typescript-eslint/no-explicit-any': 'error'
+		}
+	},
+	{
+		files: [
 			'packages/katlux-mcp-*/src/tools/**/*.ts',
 			'packages/katlux-mcp-*/src/introspection/scanner/**/*.ts',
 			'packages/katlux-mcp-workflow/src/indexManager.ts'

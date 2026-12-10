@@ -14,7 +14,7 @@ import { analyzeTestFile } from '../analyzers/testAnalyzer.js'
 import { analyzeLocaleFile, extractI18nCalls } from '../analyzers/i18nAnalyzer.js'
 import { analyzeVueCompositionCalls } from '../analyzers/vueCompositionAnalyzer.js'
 import { extractAnnotations, NON_ISSUE_STANDARD_KEYS } from './packageGates.js'
-import type { IFileImport, IFileFacts, ILocaleKeyFact, II18nCallFact, IProvideInjectFact, TFileKind } from '../types.js'
+import type { IComponentUsageFact, IFileImport, IFileFacts, ILocaleKeyFact, II18nCallFact, IProvideInjectFact, IRouteFact, IStyleFact, ITypeFact, TFileKind } from '../types.js'
 import type { IWorkspaceEnricher } from '../../plugin/types.js'
 
 const ISSUE_KEY_PATTERN = /(?<![-A-Za-z0-9[])((?=[A-Z0-9]{2,10}-)[A-Z][A-Z0-9]*[A-Z][A-Z0-9]*-\d+(?:-\d+)?)\b(?![-A-Za-z0-9])/g
@@ -178,10 +178,10 @@ export function extractBasicFileFacts(
 	}
 
 	let customComponents: string[] | undefined
-	let componentUsages: any[] | undefined
-	let routes: any[] | undefined
-	let styles: any | undefined
-	let styleBlocks: any[] | undefined
+	let componentUsages: IComponentUsageFact[] | undefined
+	let routes: IRouteFact[] | undefined
+	let styles: IStyleFact | undefined
+	let styleBlocks: IStyleFact[] | undefined
 	let declaredProps: string[] | undefined
 	let declaredEmits: string[] | undefined
 	let declaredSlots: string[] | undefined
@@ -222,7 +222,7 @@ export function extractBasicFileFacts(
 	}
 
 	let database: IFileFacts['database']
-	let typesList: any[] | undefined
+	let typesList: ITypeFact[] | undefined
 
 	if (kind === 'sql') {
 		const sqlRes = analyzeSqlFile(relPath, content)
