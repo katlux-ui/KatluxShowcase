@@ -51,7 +51,7 @@ describe('useVirtualDataset', () => {
 		})
 
 		it('computes indeterminate state and cascades symmetrically between parents and children (page scope)', () => {
-			const dp = new CTreeClientDataProvider({
+			const dp = new CTreeClientDataProvider<ITreeSampleRow>({
 				idKey: 'id',
 				parentKey: 'parentId',
 				expandedByDefault: true,
@@ -121,7 +121,7 @@ describe('useVirtualDataset', () => {
 		})
 
 		it('preserves header and collapsed-parent indeterminate state when children are collapsed', () => {
-			const dp = new CTreeClientDataProvider({
+			const dp = new CTreeClientDataProvider<ITreeSampleRow>({
 				idKey: 'id',
 				parentKey: 'parentId',
 				expandedByDefault: false,
@@ -142,7 +142,7 @@ describe('useVirtualDataset', () => {
 		})
 
 		it('cascades symmetrically in dataset selectAll exclusion mode', () => {
-			const dp = new CTreeClientDataProvider({
+			const dp = new CTreeClientDataProvider<ITreeSampleRow>({
 				idKey: 'id',
 				parentKey: 'parentId',
 				expandedByDefault: true,
@@ -247,7 +247,7 @@ describe('useVirtualDataset', () => {
 
 			// 1. Collapsed server parent selected before its children load
 			const rootRow = dp.pageData[0]
-			expect(rootRow.__treeNode.hasChildren).toBe(true)
+			expect((rootRow.__treeNode as { hasChildren?: boolean }).hasChildren).toBe(true)
 			ds.toggleRow(rootRow)
 			expect(ds.isRowSelected(rootRow)).toBe(true)
 			expect(ds.isRowIndeterminate(rootRow)).toBe(false)

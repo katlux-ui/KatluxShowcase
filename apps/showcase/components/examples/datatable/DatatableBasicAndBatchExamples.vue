@@ -232,7 +232,7 @@ const rowActions: IKDatatableAction[] = [
 		icon: 'trash',
 		type: 'danger',
 		iconOnly: true,
-		visible: (row: TDataRow) => row.id % 2 === 0,
+		visible: (row: TDataRow) => Number(row.id) % 2 === 0,
 		action: (selectedRow: TDataRow) => { console.log('delete', selectedRow) }
 	}
 ]
@@ -243,7 +243,7 @@ const bulkActions: IKDatatableAction[] = [
 		icon: 'trash',
 		type: 'danger',
 		iconOnly: true,
-		visible: (row: TDataRow) => row.id % 2 === 0,
+		visible: (row: TDataRow) => Number(row.id) % 2 === 0,
 		action: (selectedRows: TDataRow[], selectAll: boolean, filter?: IDataFilter | null) => {
 			console.log('delete', selectedRows, selectAll, filter)
 		}

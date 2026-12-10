@@ -55,7 +55,7 @@ declare global {
 	type IKDatatableAction = _IKDatatableAction
 	type KProductItemData = _KProductItemData
 	type KProductRowAction = _KProductRowAction
-	type ICacheEntry<T = any> = _ICacheEntry<T>
+	type ICacheEntry<T = unknown> = _ICacheEntry<T>
 	type ICacheQuotaOptions = _ICacheQuotaOptions
 	type ICookieCacheOptions = _ICookieCacheOptions
 	type IRequestOptions = _IRequestOptions

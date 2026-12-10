@@ -100,8 +100,8 @@ describe('BUG-036: SSR HTML Plaintext Leak Guard (decryptOnSSR: false)', () => {
 
 		// Provider pageData must retain ciphertext envelopes, NOT decrypted plaintext
 		expect(provider.pageData.length).toBe(1)
-		expect(provider.pageData[0].medicalDiagnosis.__encrypted).toBe(true)
-		expect(provider.pageData[0].prescriptionCode.__encrypted).toBe(true)
+		expect((provider.pageData[0].medicalDiagnosis as { __encrypted?: boolean }).__encrypted).toBe(true)
+		expect((provider.pageData[0].prescriptionCode as { __encrypted?: boolean }).__encrypted).toBe(true)
 
 		// 2. Render Vue SSR component to HTML wire string
 		const app = createDatatableSSRApp(provider, ['id', 'patientName', 'medicalDiagnosis', 'prescriptionCode'])

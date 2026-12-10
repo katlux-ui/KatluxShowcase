@@ -172,7 +172,14 @@ describe('RequestQueue Security & Sensitive Headers', () => {
 			expect(queue).toHaveLength(1)
 
 			const queuedItem = queue[0]
-			const queuedBody = queuedItem.options.body
+			const queuedBody = queuedItem.options.body as {
+				patientName?: unknown
+				ssn?: unknown
+				diagnosis?: unknown
+				__encrypted?: boolean
+				ciphertext?: string
+				iv?: string
+			}
 
 			// Plaintext PII must NOT exist in the queued body!
 			expect(queuedBody).toBeDefined()

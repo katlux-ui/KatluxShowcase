@@ -38,11 +38,11 @@ export default defineEventHandler(async (event) => {
 	const cacheKey = pageNumber !== undefined && pageSize !== undefined
 		? `/api/charts/timeseries?size=${size}&pageNumber=${pageNumber}&pageSize=${pageSize}`
 		: `/api/charts/timeseries?size=${size}`
-	let resultData: IDataResult | null = null
+	let resultData: IDataResult<ITimeseriesRow> | null = null
 
 	try {
 		const cacheProvider = CServerSessionCache.getInstance()
-		if (cacheProvider) resultData = await cacheProvider.get(cacheKey, event) as IDataResult | null
+		if (cacheProvider) resultData = await cacheProvider.get(cacheKey, event) as IDataResult<ITimeseriesRow> | null
 	} catch (e) {
 		console.warn('[API/charts] timeseries.get - Cache get error:', e)
 	}

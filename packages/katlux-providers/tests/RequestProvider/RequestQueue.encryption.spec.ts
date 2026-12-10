@@ -80,7 +80,7 @@ describe('C1: Request Queue × Encryption Integration Tests (TASK-025)', () => {
 		// 1. Check in-memory queue representation
 		const queue = RequestQueue.getQueue()
 		expect(queue).toHaveLength(1)
-		expect(queue[0].options.body.__encrypted).toBe(true)
+		expect((queue[0].options.body as { __encrypted?: boolean }).__encrypted).toBe(true)
 
 		// 2. Check storage layer directly
 		if (backend === EQueueStorage.Memory) {
@@ -367,7 +367,7 @@ describe('C1: Request Queue × Encryption Integration Tests (TASK-025)', () => {
 		expect(deadLetter).toHaveLength(1)
 
 		const deadItem = deadLetter[0]
-		expect(deadItem.options.body.__encrypted).toBe(true)
+		expect((deadItem.options.body as { __encrypted?: boolean }).__encrypted).toBe(true)
 		expect(deadItem.lastError).not.toContain('4111-2222-3333-4444')
 		expect(deadItem.lastError).not.toContain('123')
 
@@ -417,7 +417,7 @@ describe('C1: Request Queue × Encryption Integration Tests (TASK-025)', () => {
 
 		const queue = RequestQueue.getQueue()
 		expect(queue).toHaveLength(1)
-		const body = queue[0].options.body
+		const body = queue[0].options.body as { id: string; patientName: string; ssn: { __encrypted?: boolean; ciphertext?: string } }
 
 		// Unlisted fields remain unencrypted
 		expect(body.id).toBe('rec-123')

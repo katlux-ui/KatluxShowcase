@@ -171,7 +171,7 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 		expect(mockFetch).toHaveBeenCalledTimes(1)
 		expect(treeProvider.allData.length).toBe(1)
 		expect(treeProvider.allData[0].name).toBe('Parent Node')
-		expect(treeProvider.allData[0].children.length).toBe(2)
+		expect((treeProvider.allData[0].children as unknown[]).length).toBe(2)
 	})
 
 	it('encrypts mutation payloads when updating an existing record via provider.update()', async () => {
@@ -369,9 +369,9 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 		expect(provider.allData.length).toBe(6)
 
 		// CRITICAL: allData rows MUST retain ciphertext in memory!
-		expect(provider.allData[0].name.__encrypted).toBe(true)
-		expect(provider.allData[0].surname.__encrypted).toBe(true)
-		expect(provider.allData[3].name.__encrypted).toBe(true)
+		expect((provider.allData[0].name as { __encrypted?: boolean }).__encrypted).toBe(true)
+		expect((provider.allData[0].surname as { __encrypted?: boolean }).__encrypted).toBe(true)
+		expect((provider.allData[3].name as { __encrypted?: boolean }).__encrypted).toBe(true)
 
 		// ONLY pageData (page 1, rows 1-3) is decrypted!
 		expect(provider.pageData.length).toBe(3)
@@ -386,7 +386,7 @@ describe('DataProvider Encryption & SSR Hydration Tests', () => {
 		await provider.loadPageData()
 
 		// allData still retains ciphertext!
-		expect(provider.allData[3].name.__encrypted).toBe(true)
+		expect((provider.allData[3].name as { __encrypted?: boolean }).__encrypted).toBe(true)
 
 		// pageData now has decrypted rows for Page 2 (rows 4-6)
 		expect(provider.pageData.length).toBe(3)

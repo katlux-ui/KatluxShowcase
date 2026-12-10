@@ -49,7 +49,7 @@ describe('C1: Request Queue × Encryption — FormData & Binary Payloads', () =>
 
 		const queue = RequestQueue.getQueue()
 		expect(queue).toHaveLength(1)
-		const queuedBody = queue[0].options.body
+		const queuedBody = queue[0].options.body as { __katlux_type?: string; entries?: Array<[string, string]> }
 
 		// BUG-014 resolution: FormData is serialized with structured entries, NOT wiped to {}
 		expect(queuedBody).toBeDefined()
@@ -60,7 +60,7 @@ describe('C1: Request Queue × Encryption — FormData & Binary Payloads', () =>
 		])
 
 		// When reconstituted directly
-		const reconstituted = RequestQueue.reconstituteBody(queuedBody)
+		const reconstituted = RequestQueue.reconstituteBody(queuedBody) as unknown as FormData
 		expect(reconstituted).toBeInstanceOf(FormData)
 		expect(reconstituted.get('username')).toBe('admin')
 		expect(reconstituted.get('fileData')).toBe('content')
@@ -94,7 +94,7 @@ describe('C1: Request Queue × Encryption — FormData & Binary Payloads', () =>
 		})
 
 		const queueBefore = RequestQueue.getQueue()
-		const initialCiphertext = queueBefore[0].options.body.ciphertext
+		const initialCiphertext = (queueBefore[0].options.body as { ciphertext?: string }).ciphertext
 
 		// Set header provider for runtime JWT injection at flush
 		RequestQueue.setHeaderProvider(async () => ({
@@ -141,10 +141,14 @@ describe('C1: Request Queue × Encryption — FormData & Binary Payloads', () =>
 			const queue = RequestQueue.getQueue()
 			expect(queue).toHaveLength(1)
 
-			const queuedBody = queue[0].options.body
+			const queuedBody = queue[0].options.body as {
+				__katlux_encrypted_binary_payload?: boolean
+				payload?: { ciphertext?: string }
+				encryption?: unknown
+			}
 			expect(queuedBody.__katlux_encrypted_binary_payload).toBe(true)
 			expect(queuedBody.payload).toBeDefined()
-			expect(queuedBody.payload.ciphertext).toBeDefined()
+			expect(queuedBody.payload!.ciphertext).toBeDefined()
 
 			// In-memory queue representation must NEVER contain secretKey or encryption config
 			const serializedQueue = JSON.stringify(queue)
@@ -289,8 +293,9 @@ describe('C1: Request Queue × Encryption — FormData & Binary Payloads', () =>
 
 			const queue = RequestQueue.getQueue()
 			expect(queue).toHaveLength(1)
-			expect(queue[0].options.body.__katlux_encrypted_binary_payload).toBe(true)
-			expect(queue[0].options.body.payload.aad).toBe(true)
+			const body = queue[0].options.body as { __katlux_encrypted_binary_payload?: boolean; payload?: { aad?: boolean } }
+			expect(body.__katlux_encrypted_binary_payload).toBe(true)
+			expect(body.payload?.aad).toBe(true)
 
 			// Flush queue — must reconstruct matching AAD context without AEAD authentication error
 			await RequestQueue.flushAll()
@@ -327,7 +332,7 @@ describe('C1: Request Queue × Encryption — FormData & Binary Payloads', () =>
 			})
 
 			const queue = RequestQueue.getQueue()
-			expect(queue[0].options.body.aad).toBe('tenant-99:domain:records')
+			expect((queue[0].options.body as { aad?: string }).aad).toBe('tenant-99:domain:records')
 
 			// Flush queue
 			await RequestQueue.flushAll()
@@ -367,7 +372,7 @@ describe('C1: Request Queue × Encryption — FormData & Binary Payloads', () =>
 			})
 
 			const queue = RequestQueue.getQueue()
-			expect(queue[0].options.body.kid).toBe('key-rotation-v2')
+			expect((queue[0].options.body as { kid?: string }).kid).toBe('key-rotation-v2')
 
 			// Test setting function resolver
 			const resolverSpy = vi.fn().mockImplementation((kid?: string) => {
@@ -456,13 +461,16 @@ describe('C1: Request Queue × Encryption — FormData & Binary Payloads', () =>
 
 			const queue = RequestQueue.getQueue()
 			expect(queue).toHaveLength(1)
-			const queuedBody = queue[0].options.body
+			const queuedBody = queue[0].options.body as {
+				__katlux_encrypted_binary_payload?: boolean
+				payload?: { __encrypted?: boolean; ciphertext?: string; iv?: string; __katlux_type?: unknown }
+			}
 			expect(queuedBody.__katlux_encrypted_binary_payload).toBe(true)
-			expect(queuedBody.payload.__encrypted).toBe(true)
-			expect(typeof queuedBody.payload.ciphertext).toBe('string')
-			expect(queuedBody.payload.ciphertext.length).toBeGreaterThan(0)
-			expect(typeof queuedBody.payload.iv).toBe('string')
-			expect(queuedBody.payload.__katlux_type).toBeUndefined()
+			expect(queuedBody.payload?.__encrypted).toBe(true)
+			expect(typeof queuedBody.payload?.ciphertext).toBe('string')
+			expect(queuedBody.payload!.ciphertext!.length).toBeGreaterThan(0)
+			expect(typeof queuedBody.payload?.iv).toBe('string')
+			expect(queuedBody.payload?.__katlux_type).toBeUndefined()
 
 			const assertNoPlaintextLeak = (serialized: string) => {
 				expect(serialized).not.toContain(fileText)
@@ -529,10 +537,14 @@ describe('C1: Request Queue × Encryption — FormData & Binary Payloads', () =>
 
 			const queue = RequestQueue.getQueue()
 			expect(queue).toHaveLength(1)
-			const queuedBody = queue[0].options.body
+			const queuedBody = queue[0].options.body as {
+				__katlux_encrypted_binary_payload?: boolean
+				payload?: { __encrypted?: boolean; __katlux_type?: unknown }
+				aad?: string
+			}
 			expect(queuedBody.__katlux_encrypted_binary_payload).toBe(true)
-			expect(queuedBody.payload.__encrypted).toBe(true)
-			expect(queuedBody.payload.__katlux_type).toBeUndefined()
+			expect(queuedBody.payload?.__encrypted).toBe(true)
+			expect(queuedBody.payload?.__katlux_type).toBeUndefined()
 			expect(queuedBody.aad).toBe('tenant:42:uploads')
 
 			const serialized = JSON.stringify(queue)
@@ -565,11 +577,15 @@ describe('C1: Request Queue × Encryption — FormData & Binary Payloads', () =>
 
 			const queue = RequestQueue.getQueue()
 			expect(queue).toHaveLength(1)
-			const queuedBody = queue[0].options.body
+			const queuedBody = queue[0].options.body as {
+				__katlux_encrypted_binary_payload?: boolean
+				id?: string
+				ssn?: { __encrypted?: boolean; ciphertext?: string }
+			}
 			expect(queuedBody.__katlux_encrypted_binary_payload).toBeUndefined()
 			expect(queuedBody.id).toBe('user-7')
-			expect(queuedBody.ssn.__encrypted).toBe(true)
-			expect(typeof queuedBody.ssn.ciphertext).toBe('string')
+			expect(queuedBody.ssn?.__encrypted).toBe(true)
+			expect(typeof queuedBody.ssn?.ciphertext).toBe('string')
 			expect(JSON.stringify(queue)).not.toContain('123-45-6789')
 		})
 

@@ -229,13 +229,19 @@ const visibleTree = computed(() => {
 	return buildVisibleTree(props.visibleRows || [])
 })
 
+const resolveRowKey = (row: TTreeRow): string | number | undefined => {
+	const raw = row[props.idKey] ?? row.id ?? row.__treeNode?.id
+	return typeof raw === 'string' || typeof raw === 'number' ? raw : undefined
+}
+
 // Precalculate sibling setsize and posinset for virtual WAI-ARIA compliance
 const nodeSiblingMeta = computed(() => {
 	const rows = props.virtualScroll ? treeRows.value : (props.visibleRows || [])
 	const groups = new Map<string | number | null, (string | number)[]>()
 	for (const r of rows) {
 		const pid = r.__treeNode?.parentId ?? r.parentId ?? null
-		const id = r[props.idKey] ?? r.id ?? r.__treeNode?.id
+		const id = resolveRowKey(r)
+		if (id === undefined) continue
 		if (!groups.has(pid)) {
 			groups.set(pid, [])
 		}
@@ -253,19 +259,19 @@ const nodeSiblingMeta = computed(() => {
 })
 
 const getNodeSetSize = (row: TTreeRow): number => {
-	const id = row[props.idKey] ?? row.id ?? row.__treeNode?.id
-	return nodeSiblingMeta.value.get(id)?.setSize ?? 1
+	const id = resolveRowKey(row)
+	return id !== undefined ? (nodeSiblingMeta.value.get(id)?.setSize ?? 1) : 1
 }
 
 const getNodePosInSet = (row: TTreeRow): number => {
-	const id = row[props.idKey] ?? row.id ?? row.__treeNode?.id
-	return nodeSiblingMeta.value.get(id)?.posInSet ?? 1
+	const id = resolveRowKey(row)
+	return id !== undefined ? (nodeSiblingMeta.value.get(id)?.posInSet ?? 1) : 1
 }
 
 const focusedNodeId = ref<string | number | null>(null)
 
 const getNodeKey = (row: TTreeRow, idx?: number): string | number => {
-	return row[props.idKey] ?? row.id ?? row.__treeNode?.id ?? (idx !== undefined ? idx : 0)
+	return resolveRowKey(row) ?? (idx !== undefined ? idx : 0)
 }
 
 const getRowStyle = (row: TTreeRow, index: number): Record<string, string | number> => {

@@ -135,12 +135,12 @@ export interface IEncryptionOperationOptions extends IBaseEncryptionProviderOpti
 	 * Hook invoked whenever decryption fails for an individual field or row.
 	 * Can return a fallback cell value (e.g. sentinel or marker), or string/boolean.
 	 */
-	onDecryptError?: ((info: IDecryptErrorInfo) => any) | boolean | string
+	onDecryptError?: ((info: IDecryptErrorInfo) => unknown) | boolean | string
 	/**
 	 * Authenticated Additional Data (AAD) bound to the ciphertext to prevent field/record swapping.
 	 * Can be static string/buffer or dynamic callback evaluated per record and field.
 	 */
-	aad?: string | Uint8Array | ArrayBuffer | ((record: any, field: string) => string | Uint8Array | ArrayBuffer)
+	aad?: string | Uint8Array | ArrayBuffer | ((record: Record<string, unknown> | undefined, field: string) => string | Uint8Array | ArrayBuffer)
 	/** Sibling record fields to deterministically bind into AEAD additional data (e.g. ['contact_id', 'version']) */
 	aadFields?: string[]
 	/** Optional base AAD prefix when aadFields or dynamic aad is enabled */
@@ -174,22 +174,22 @@ export interface IFieldEncryptionContext extends Omit<IEncryptionContext, 'aadFi
 	/** Target field name being encrypted/decrypted */
 	fieldName?: string
 	/** Sibling record fields (map or array of keys) to deterministically bind into AEAD */
-	aadFields?: Record<string, any> | string[]
+	aadFields?: Record<string, unknown> | string[]
 	/** Optional base AAD prefix */
 	baseAad?: string
 }
 
 export interface IEncryptionProvider {
-	encrypt(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload | any>
-	decrypt(payload: IEncryptedPayload | any, options?: IEncryptionContext): Promise<any>
+	encrypt(data: unknown, options?: IEncryptionContext): Promise<unknown>
+	decrypt(payload: unknown, options?: IEncryptionContext): Promise<unknown>
 	/** Encrypts a single scalar value with contextual AAD binding */
-	encryptField?(value: any, context?: IFieldEncryptionContext): Promise<IEncryptedPayload>
+	encryptField?(value: unknown, context?: IFieldEncryptionContext): Promise<IEncryptedPayload>
 	/** Decrypts a single scalar field envelope with contextual AAD */
-	decryptField?(envelope: IEncryptedPayload, context?: IFieldEncryptionContext): Promise<any>
+	decryptField?(envelope: IEncryptedPayload, context?: IFieldEncryptionContext): Promise<unknown>
 	/** Computes deterministic HMAC-SHA256 blind index hash */
-	computeBlindIndex?(value: any, hmacKey?: CryptoKey | TKeyProvider): Promise<string>
+	computeBlindIndex?(value: unknown, hmacKey?: CryptoKey | TKeyProvider): Promise<string>
 	warmupKey?(options?: IEncryptionContext): Promise<void>
-	isEncrypted?(payload: any): boolean
+	isEncrypted?(payload: unknown): boolean
 	setDefaultKey?(key: TKeyProvider | IKeyPair): void
 	setKeyring?(keys: Record<string, TKeyProvider | IKeyPair>, activeKid?: string): void
 	getKeyring?(): Record<string, TKeyProvider | IKeyPair> | undefined

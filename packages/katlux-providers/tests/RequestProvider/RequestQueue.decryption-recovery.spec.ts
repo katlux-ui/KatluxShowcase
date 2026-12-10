@@ -536,15 +536,16 @@ describe('RequestQueue', () => {
 			const loadedQueue = RequestQueue.getQueue()
 			expect(loadedQueue).toHaveLength(1)
 			assertScrubbed(JSON.stringify(loadedQueue))
-			expect(loadedQueue[0].options.body.kid).toBe('legacy-kid-1')
-			expect(loadedQueue[0].options.body.aad).toBe('tenant:legacy-42')
-			expect(loadedQueue[0].options.body.bindRequestContextAad).toBe(true)
-			expect(loadedQueue[0].options.body.algorithm).toBe('AES-GCM')
+			const bodyMeta = loadedQueue[0].options.body as Record<string, unknown>
+			expect(bodyMeta.kid).toBe('legacy-kid-1')
+			expect(bodyMeta.aad).toBe('tenant:legacy-42')
+			expect(bodyMeta.bindRequestContextAad).toBe(true)
+			expect(bodyMeta.algorithm).toBe('AES-GCM')
 
 			const loadedDl = RequestQueue.getDeadLetterQueue()
 			expect(loadedDl).toHaveLength(1)
 			assertScrubbed(JSON.stringify(loadedDl))
-			expect(loadedDl[0].options.body.kid).toBe('legacy-dl-kid')
+			expect((loadedDl[0].options.body as Record<string, unknown>).kid).toBe('legacy-dl-kid')
 
 			// 2. Underlying storage scrubbed immediately on startup
 			assertScrubbed(JSON.stringify(await adapter.loadQueue()))

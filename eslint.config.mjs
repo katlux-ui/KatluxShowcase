@@ -117,7 +117,12 @@ export default withNuxt(
 			'packages/katlux-preset-modern/src/**',
 			'packages/katlux-block-charts/src/**',
 			'packages/katlux-providers/services/CacheProvider/**',
-			'packages/katlux-providers/services/RequestProvider/**'
+			'packages/katlux-providers/services/RequestProvider/**',
+			'packages/katlux-providers/services/types/**',
+			'packages/katlux-providers/services/utils/**',
+			'packages/katlux-providers/services/hydration/**',
+			'packages/katlux-providers/services/env.d.ts',
+			'packages/katlux-providers/global.d.ts'
 		],
 		rules: {
 			'@typescript-eslint/no-explicit-any': 'error'

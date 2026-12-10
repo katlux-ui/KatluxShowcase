@@ -11,7 +11,7 @@ import KCheckbox from '#toolkit/presets/default/components/KCheckbox/KCheckbox.v
 import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
 import KCheckboxModern from '#preset-modern/components/KCheckbox/KCheckbox.vue'
 
-interface SampleNode {
+type SampleNode = {
 	id: number
 	parentId: number | null
 	name: string

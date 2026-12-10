@@ -246,15 +246,19 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 		return selectedItems.value?.some((item) => item[props.labelField] === option[props.labelField])
 	}
 
+	function isEncryptedFieldValue(val: unknown): boolean {
+		return Boolean(val && typeof val === 'object' && '__encrypted' in val && (val as { __encrypted?: unknown }).__encrypted)
+	}
+
 	function getSelectedContent() {
 		if (selectedItems.value && selectedItems.value.length > 0) {
 			const sanitizedItems = selectedItems.value.map(item => {
-				if (item && item[props.labelField] && typeof item[props.labelField] === 'object' && item[props.labelField].__encrypted) {
+				if (item && isEncryptedFieldValue(item[props.labelField])) {
 					const val = props.valueField ? item[props.valueField] : item.id
 					const decryptedCandidate = loadedOptions.value.find(opt => (props.valueField ? opt[props.valueField] : opt.id) === val)
 						|| (unref((props.dataProvider as any)?.rowMap) || []).find((opt: any) => (props.valueField ? opt[props.valueField] : opt.id) === val)
 						|| (dpPageData.value || []).find(opt => (props.valueField ? opt[props.valueField] : opt.id) === val)
-					if (decryptedCandidate && (typeof decryptedCandidate[props.labelField] === 'string' || !decryptedCandidate[props.labelField]?.__encrypted)) {
+					if (decryptedCandidate && (typeof decryptedCandidate[props.labelField] === 'string' || !isEncryptedFieldValue(decryptedCandidate[props.labelField]))) {
 						return decryptedCandidate
 					}
 				}
@@ -580,7 +584,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 				selectedItems.value!.some(item => {
 					const itemVal = item[props.valueField!]
 					const labelVal = item[props.labelField]
-					const isDecrypted = typeof labelVal === 'string' || (labelVal && typeof labelVal === 'object' && !labelVal.__encrypted)
+					const isDecrypted = typeof labelVal === 'string' || (labelVal && typeof labelVal === 'object' && !isEncryptedFieldValue(labelVal))
 					return itemVal === v && Boolean(isDecrypted)
 				})
 			)
@@ -627,7 +631,7 @@ export function useKComboboxLogic(props: KComboboxProps, emit: KComboboxEmits) {
 	watch(
 		() => [unref((props.dataProvider as any)?.allData), unref(props.dataProvider?.pageData), loadedOptions.value.length],
 		() => {
-			if (props.modelValue !== undefined && props.modelValue !== null && (!selectedItems.value || selectedItems.value.length === 0 || !selectedItems.value[0]?.[props.labelField] || selectedItems.value[0]?.[props.labelField]?.__encrypted)) {
+			if (props.modelValue !== undefined && props.modelValue !== null && (!selectedItems.value || selectedItems.value.length === 0 || !selectedItems.value[0]?.[props.labelField] || isEncryptedFieldValue(selectedItems.value[0]?.[props.labelField]))) {
 				resolveSelectedFromValue()
 			}
 		}

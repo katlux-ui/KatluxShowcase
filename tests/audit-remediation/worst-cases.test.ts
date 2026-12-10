@@ -170,11 +170,17 @@ describe('Audit Remediation — Worst Case & Adversarial Scenarios', () => {
 
 			const deadItem = deadLetter[0]
 			// CRITICAL AUDIT CHECK: Payload in dead-letter storage MUST NOT be plaintext!
-			expect(deadItem.options.body).toBeDefined()
-			expect(deadItem.options.body.__encrypted).toBe(true)
-			expect(deadItem.options.body.ssn).toBeUndefined()
-			expect(deadItem.options.body.patientName).toBeUndefined()
-			expect(deadItem.options.body.medicalDiagnosis).toBeUndefined()
+			const deadBody = deadItem.options.body as {
+				__encrypted?: boolean
+				ssn?: unknown
+				patientName?: unknown
+				medicalDiagnosis?: unknown
+			}
+			expect(deadBody).toBeDefined()
+			expect(deadBody.__encrypted).toBe(true)
+			expect(deadBody.ssn).toBeUndefined()
+			expect(deadBody.patientName).toBeUndefined()
+			expect(deadBody.medicalDiagnosis).toBeUndefined()
 
 			// But authorized server with the secret key CAN still recover the dead-letter payload
 			const cipher = new CNodeCryptoEncryptionProvider()

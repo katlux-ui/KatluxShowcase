@@ -32,9 +32,9 @@ export type TRawKey = string | CryptoKey | Uint8Array | ArrayBuffer
 export type TKeyProvider = TRawKey | (() => TRawKey | Promise<TRawKey>)
 
 export interface IDecryptErrorInfo {
-	record: any
+	record: unknown
 	field: string
-	value: any
+	value: unknown
 	error: Error
 	index?: number
 }

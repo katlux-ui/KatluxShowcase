@@ -13,8 +13,19 @@ import {
 	decryptPageRows,
 	rewriteEncryptedFilters,
 	type IDataFilter,
-	type IDataResult
+	type IDataResult,
+	type IEncryptedPayload
 } from '@katlux/providers'
+
+type IEncryptedTestRow = {
+	id: number
+	name: IEncryptedPayload
+	email: IEncryptedPayload
+	salary: IEncryptedPayload
+	role: string
+	department: string
+	status: string
+}
 
 async function rewriteClientFilter(filter: IDataFilter): Promise<IDataFilter> {
 	const hmacKey = await CKeyManager.deriveBlindIndexHmacKey(DEMO_HMAC_KEY, {
@@ -60,7 +71,7 @@ describe('encryptedDataList.get API endpoint', () => {
 			}
 		}
 
-		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
+		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
 		expect(result).toBeDefined()
 		expect(result.rowCount).toBe(100)
 		expect(result.rows).toHaveLength(10)
@@ -97,7 +108,7 @@ describe('encryptedDataList.get API endpoint', () => {
 			}
 		}
 
-		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
+		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
 		expect(result).toBeDefined()
 		expect(result.rows).toHaveLength(10)
 		expect(result.rowCount).toBeUndefined()
@@ -121,7 +132,7 @@ describe('encryptedDataList.get API endpoint', () => {
 			}
 		}
 
-		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
+		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
 		expect(result.rowCount).toBeGreaterThan(0)
 		expect(result.rowCount).toBeLessThan(100)
 
@@ -152,7 +163,7 @@ describe('encryptedDataList.get API endpoint', () => {
 			}
 		}
 
-		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
+		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
 		expect(result.rowCount).toBe(1)
 
 		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
@@ -182,7 +193,7 @@ describe('encryptedDataList.get API endpoint', () => {
 			}
 		}
 
-		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
+		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
 		expect(result.rowCount).toBe(0)
 		expect(result.rows).toHaveLength(0)
 	})
@@ -195,11 +206,11 @@ describe('encryptedDataList.get API endpoint', () => {
 			}
 		}
 
-		const apiResponse = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
+		const apiResponse = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
 		expect(apiResponse.rows).toHaveLength(5)
 		expect(apiResponse.rows[0].name.__encrypted).toBe(true)
 
-		const decResult = await (globalThis as any).allowExpectedWarnings(() => decryptPageRows(apiResponse.rows, {
+		const decResult = await (globalThis as any).allowExpectedWarnings(() => decryptPageRows(apiResponse.rows as Record<string, unknown>[], {
 			enabled: true,
 			key: DEMO_ENCRYPTION_KEY,
 			fields: ['name', 'email', 'salary']

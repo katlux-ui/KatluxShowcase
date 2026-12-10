@@ -25,7 +25,7 @@ import {
 	paginateTreeNodes
 } from './dataProviderHelpers/treeStructureHelpers'
 
-export class CTreeClientDataProvider<TRow extends TDataRow = TDataRow> extends CFlatClientDataProvider<TRow> implements ITreeDataProvider<TRow> {
+export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataProvider<TRow> implements ITreeDataProvider<TRow> {
 	parentKey: string = 'parentId'
 	override idKey: string = 'id'
 	expandedByDefault: boolean = false

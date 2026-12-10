@@ -17,7 +17,7 @@ import {
 	emitBatchLoaded
 } from './dataProviderHelpers/paginationBatchHelpers'
 
-export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extends CTreeClientDataProvider<TRow> implements AAPIDataProvider {
+export class CAPITreeClientDataProvider<TRow = TDataRow> extends CTreeClientDataProvider<TRow> implements AAPIDataProvider {
 
 	apiUrl: string = ''
 	contextKey: string = ''
@@ -125,7 +125,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 				reqGen !== this._requestGeneration ||
 				batchGen !== this._batchGeneration ||
 				Boolean(expectedUrl && this._activeUrl && expectedUrl !== this._activeUrl)
-			const normalized = normalizeDataResult(data)
+			const normalized = normalizeDataResult<TRow>(data)
 			const incomingRows = normalized ? normalized.rows : (((data.rows || data) as TRow[]) || [])
 			const safeRows = Array.isArray(incomingRows) ? incomingRows : []
 			if (normalized?.rowCount !== undefined) {
@@ -264,7 +264,7 @@ export class CAPITreeClientDataProvider<TRow extends TDataRow = TDataRow> extend
 			if (disableCache) clearSSRData(key, this.context)
 			try {
 				const result = await fetchWithSSR<any>(key, fetcher, this.context)
-				const normalized = normalizeDataResult(result)
+				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
 					this._applyTreeData(normalized.rows)
 					await this.loadPageData()

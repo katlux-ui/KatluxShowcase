@@ -425,7 +425,7 @@ export class RequestProvider {
 						signal: options?.signal,
 						resolve: (val) => {
 							this.finalizeResponse(url, options, val, true)
-							resolve(val)
+							resolve(val as T)
 						},
 						reject
 					}
@@ -461,7 +461,7 @@ export class RequestProvider {
 				const leaderSubscriber: InFlightSubscriber = {
 					id: subId,
 					signal: options?.signal,
-					resolve: (val) => resolve(val),
+					resolve: (val) => resolve(val as T),
 					reject
 				}
 				attachInFlightAbortListener(options?.signal, bridge, bridgeMap, inFlightMap, uniqueKey, subId, leaderSubscriber, reject)
@@ -595,7 +595,7 @@ export class RequestProvider {
 
 		const fetchOptions: FetchOptions<'json'> = {
 			method: requestMethod,
-			body: effectiveBody,
+			body: effectiveBody as BodyInit | Record<string, unknown> | null | undefined,
 			headers: { ...serverHeaders, ...headers },
 			query,
 			...(options?.signal ? { signal: options.signal } : {}),

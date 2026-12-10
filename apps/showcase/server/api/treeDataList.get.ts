@@ -89,8 +89,9 @@ function buildTreeWithVisibility(
 
 	// First pass: create nodes and map children
 	allData.forEach((item) => {
-		const id = item[idKey]
-		const parentId = item[parentKey] ?? null
+		const id = item[idKey] as string | number
+		const rawParent = item[parentKey]
+		const parentId = typeof rawParent === 'string' || typeof rawParent === 'number' ? rawParent : null
 
 		nodeMap.set(id, {
 			data: item,
@@ -119,7 +120,7 @@ function buildTreeWithVisibility(
 		if (children && children.length > 0) {
 			node.hasChildren = true
 			children.forEach((child) => {
-				calculateDepth(child[idKey], depth + 1)
+				calculateDepth(child[idKey] as string | number, depth + 1)
 			})
 		}
 	}
@@ -144,7 +145,7 @@ function buildTreeWithVisibility(
 		sortedNodes.push(node)
 		const children = childrenMap.get(node.id) || []
 		children.forEach(child => {
-			const childNode = nodeMap.get(child[idKey])
+			const childNode = nodeMap.get(child[idKey] as string | number)
 			if (childNode) collectNodes(childNode)
 		})
 	}

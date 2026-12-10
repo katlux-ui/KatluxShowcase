@@ -103,7 +103,7 @@ describe('sortLogic branch coverage', () => {
 			{ id: 'z', meta: { rank: 2 } }
 		]
 		const resolved = sortData([{ field: 'rank', direction: 'asc' }], nested, {
-			resolveValue: (row, field) => row.meta?.[field]
+			resolveValue: (row, field) => (row.meta as Record<string, unknown>)?.[field]
 		})
 		expect(resolved.map(r => r.id)).toEqual(['y', 'z', 'x'])
 	})

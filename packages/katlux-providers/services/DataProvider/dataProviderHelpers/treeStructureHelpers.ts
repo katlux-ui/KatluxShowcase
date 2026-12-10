@@ -4,7 +4,7 @@ import { sortData } from '../../utils/sortLogic'
 /**
  * Builds cycle-safe static tree nodes with normalized orphan roots and computed depths.
  */
-export function buildStaticTreeNodes<TRow extends TDataRow>(
+export function buildStaticTreeNodes<TRow = TDataRow>(
 	allData: TRow[],
 	idKey: string,
 	parentKey: string
@@ -79,7 +79,7 @@ export function buildStaticTreeNodes<TRow extends TDataRow>(
 /**
  * Computes depth-first pre-order node IDs respecting sort rules at each sibling level.
  */
-export function computeSortedTreeIds<TRow extends TDataRow>(
+export function computeSortedTreeIds<TRow = TDataRow>(
 	nodes: ITreeNodeStatic<TRow>[],
 	nodeMap: Map<string | number, ITreeNodeStatic<TRow>>,
 	sortList: IDataSort[],
@@ -107,7 +107,7 @@ export function computeSortedTreeIds<TRow extends TDataRow>(
 		const visited = new Set<ITreeNodeStatic<TRow>>()
 		for (const row of sortedData) {
 			const id = row?.[idKey] ?? row?.id
-			const found = (id !== undefined && id !== null ? nodeById.get(id) : undefined) ?? nodeByData.get(row)
+			const found = ((typeof id === 'string' || typeof id === 'number') ? nodeById.get(id) : undefined) ?? nodeByData.get(row)
 			if (found && !visited.has(found)) {
 				sortedNodes.push(found)
 				visited.add(found)

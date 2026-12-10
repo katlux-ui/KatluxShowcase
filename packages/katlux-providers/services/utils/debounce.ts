@@ -1,9 +1,9 @@
-export interface IDebouncedFunction<T extends (...args: any[]) => any> {
+export interface IDebouncedFunction<T extends (...args: never[]) => unknown> {
 	(...args: Parameters<T>): void
 	cancel: () => void
 }
 
-export const useDebounce = <T extends (...args: any[]) => any>(
+export const useDebounce = <T extends (...args: never[]) => unknown>(
 	callback: T, 
 	delay: number
 ): IDebouncedFunction<T> => {

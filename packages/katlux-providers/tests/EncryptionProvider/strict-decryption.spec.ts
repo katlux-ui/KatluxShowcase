@@ -237,11 +237,11 @@ describe('Strict Decryption Mode, Algorithm Whitelisting & Per-Field Error Repor
 
 		// Row 2: tampered ciphertext marked with safe placeholder
 		expect(page[1].ssn).toBe('[⚠ Decryption Error]')
-		expect(page[1].__decryptErrors?.ssn).toBeDefined()
+		expect((page[1].__decryptErrors as Record<string, unknown> | undefined)?.ssn).toBeDefined()
 
 		// Row 3: injected plaintext marked with safe placeholder
 		expect(page[2].ssn).toBe('[⚠ Decryption Error]')
-		expect(page[2].__decryptErrors?.ssn).toBeDefined()
+		expect((page[2].__decryptErrors as Record<string, unknown> | undefined)?.ssn).toBeDefined()
 	})
 
 	describe('BUG-025: Strict Mode AAD Enforcement & Prevention of Attacker aad: false Bypass', () => {

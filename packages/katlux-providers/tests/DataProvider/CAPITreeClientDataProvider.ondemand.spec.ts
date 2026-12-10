@@ -62,7 +62,7 @@ describe('CAPITreeClientDataProvider On-Demand Batch Loading Suite (TASK-055)', 
 			const pageNumber = Number(options?.query?.pageNumber) || 1
 			const start = (pageNumber - 1) * BATCH_SIZE
 			const rows = mockNodes.slice(start, start + BATCH_SIZE)
-			const res: IDataResult = {
+			const res: IDataResult<ICategoryNode> = {
 				rowCount: TOTAL_NODES,
 				rows
 			}
@@ -93,7 +93,7 @@ describe('CAPITreeClientDataProvider On-Demand Batch Loading Suite (TASK-055)', 
 			const pageNumber = Number(options?.query?.pageNumber) || 1
 			const start = (pageNumber - 1) * BATCH_SIZE
 			const rows = mockNodes.slice(start, start + BATCH_SIZE)
-			const res: IDataResult = {
+			const res: IDataResult<ICategoryNode> = {
 				rowCount: TOTAL_NODES,
 				rows
 			}
@@ -137,7 +137,7 @@ describe('CAPITreeClientDataProvider On-Demand Batch Loading Suite (TASK-055)', 
 			requestedPages.push(pageNumber)
 			const start = (pageNumber - 1) * BATCH_SIZE
 			const rows = mockNodes.slice(start, start + BATCH_SIZE)
-			const res: IDataResult = {
+			const res: IDataResult<ICategoryNode> = {
 				rowCount: TOTAL_NODES,
 				rows
 			}
@@ -170,7 +170,7 @@ describe('CAPITreeClientDataProvider On-Demand Batch Loading Suite (TASK-055)', 
 			requestedPages.push(pageNumber)
 			const start = (pageNumber - 1) * BATCH_SIZE
 			const rows = mockNodes.slice(start, start + BATCH_SIZE)
-			const res: IDataResult = {
+			const res: IDataResult<ICategoryNode> = {
 				rowCount: TOTAL_NODES,
 				rows
 			}
@@ -220,7 +220,7 @@ describe('CAPITreeClientDataProvider On-Demand Batch Loading Suite (TASK-055)', 
 			const pageNumber = Number(options?.query?.pageNumber) || 1
 			const start = (pageNumber - 1) * BATCH_SIZE
 			const rows = mockNodes.slice(start, start + BATCH_SIZE)
-			const res: IDataResult = {
+			const res: IDataResult<ICategoryNode> = {
 				rowCount: TOTAL_NODES,
 				rows
 			}
@@ -252,7 +252,7 @@ describe('CAPITreeClientDataProvider On-Demand Batch Loading Suite (TASK-055)', 
 			return { promise, resolve, reject }
 		}
 
-		const pending = new Map<number, ReturnType<typeof createDeferred<IDataResult>>>()
+		const pending = new Map<number, ReturnType<typeof createDeferred<IDataResult<ICategoryNode>>>>()
 		vi.stubGlobal('$fetch', vi.fn().mockImplementation((_url: string, opts: any) => {
 			const pageNumber = Number(opts?.query?.pageNumber) || 1
 			if (pageNumber === 1) {
@@ -261,7 +261,7 @@ describe('CAPITreeClientDataProvider On-Demand Batch Loading Suite (TASK-055)', 
 					rows: mockNodes.slice(0, BATCH_SIZE)
 				})
 			}
-			const d = createDeferred<IDataResult>()
+			const d = createDeferred<IDataResult<ICategoryNode>>()
 			pending.set(pageNumber, d)
 			return d.promise
 		}))

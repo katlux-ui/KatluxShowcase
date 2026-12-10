@@ -328,10 +328,14 @@ describe('BUG-046: Server Request Deduplication, Context Isolation, Abort Fan-Ou
 			expect(queue).toHaveLength(1)
 
 			// Assert payload is stored encrypted in offline storage (no plaintext FormData)
-			const queuedBody = queue[0].options.body
+			const queuedBody = queue[0].options.body as {
+				__katlux_encrypted_binary_payload?: boolean
+				payload?: { ciphertext?: string }
+				encryption?: unknown
+			}
 			expect(queuedBody.__katlux_encrypted_binary_payload).toBe(true)
-			expect(queuedBody.payload.ciphertext).toBeDefined()
-			expect(queuedBody.payload.ciphertext).not.toContain('classified-payload-content')
+			expect(queuedBody.payload?.ciphertext).toBeDefined()
+			expect(queuedBody.payload?.ciphertext).not.toContain('classified-payload-content')
 
 			// BUG-063: Secret key material and plaintext encryption options must never be persisted in queue storage
 			const serializedQueue = JSON.stringify(queue)

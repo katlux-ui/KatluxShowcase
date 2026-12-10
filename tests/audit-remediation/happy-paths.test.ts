@@ -74,12 +74,19 @@ describe('Audit Remediation — Happy Path Scenarios', () => {
 			const queuedItem = queue[0]
 
 			// 2. The body inside queue storage must be an encrypted envelope, NOT plaintext
-			expect(queuedItem.options.body).toBeDefined()
-			expect(queuedItem.options.body.__encrypted).toBe(true)
-			expect(queuedItem.options.body.ciphertext).toBeDefined()
-			expect(queuedItem.options.body.iv).toBeDefined()
-			expect(queuedItem.options.body.email).toBeUndefined()
-			expect(queuedItem.options.body.userId).toBeUndefined()
+			const queuedBody = queuedItem.options.body as {
+				__encrypted?: boolean
+				ciphertext?: string
+				iv?: string
+				email?: unknown
+				userId?: unknown
+			}
+			expect(queuedBody).toBeDefined()
+			expect(queuedBody.__encrypted).toBe(true)
+			expect(queuedBody.ciphertext).toBeDefined()
+			expect(queuedBody.iv).toBeDefined()
+			expect(queuedBody.email).toBeUndefined()
+			expect(queuedBody.userId).toBeUndefined()
 
 			// 3. Mock global $fetch to verify dispatched payload during queue flush
 			const mockFetch = vi.fn().mockResolvedValue({ success: true })

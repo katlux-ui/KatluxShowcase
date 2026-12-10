@@ -1,3 +1,4 @@
+import type { TDataRow } from '../../types/data'
 import type { IDataFilter } from '../../types/filter'
 import type { INormalizeOptions } from '../../utils/normalization'
 
@@ -265,7 +266,7 @@ export interface IEncryptedFilterRewriteOptions extends INormalizeOptions {
 	/** Schema/configuration-driven range bucket security policy override */
 	rangeBucketPolicy?: IRangeBucketPolicyOverride
 	/** Generic fields map that may contain blindIndex, trigrams, and rangeBuckets */
-	fields?: Record<string, any>
+	fields?: Record<string, Record<string, unknown>>
 	/** Optional schema or token version identifier for generated query tokens */
 	version?: string | number
 	/** Optional version tag prefix for generated query tokens (e.g. true -> `${version}:`, or explicit 'v2') */
@@ -298,7 +299,7 @@ export type IRewrittenPersistenceQuery = IRewrittenEncryptedFilters
 /**
  * Options for reencryptBatch.
  */
-export interface IReencryptBatchOptions<TRow = any> extends INormalizeOptions {
+export interface IReencryptBatchOptions<TRow = TDataRow> extends INormalizeOptions {
 	/** Target Key Identifier to migrate payloads to */
 	targetKid: string
 	/** Keyring containing source keys and target key */
@@ -408,20 +409,20 @@ export interface IReencryptBatchOptions<TRow = any> extends INormalizeOptions {
 /**
  * Result returned by reencryptBatch.
  */
-export interface IReencryptBatchResult<TRow = any> {
+export interface IReencryptBatchResult<TRow = TDataRow> {
 	rows: Array<{
 		row: TRow
 		id: string | number
 		needsUpdate: boolean
 		patch: Partial<TRow>
-		expectedVersion: any
+		expectedVersion: unknown
 		updatedFields: string[]
 		skippedFields: string[]
 	}>
 	scannedCount: number
 	migratedCount: number
 	skippedCount: number
-	failedRows: Array<{ id: any; field: string; error: Error | string }>
+	failedRows: Array<{ id: string | number; field: string; error: Error | string }>
 	/** Whether batch execution was aborted early via AbortSignal */
 	aborted?: boolean
 }
@@ -429,7 +430,7 @@ export interface IReencryptBatchResult<TRow = any> {
 /**
  * Universal orchestrator options for dataset re-encryption.
  */
-export interface IReencryptDatasetOptions<TRow = any> extends IReencryptBatchOptions<TRow> {
+export interface IReencryptDatasetOptions<TRow = TDataRow> extends IReencryptBatchOptions<TRow> {
 	/** Size of each chunk fetched into memory (default: 100) */
 	batchSize?: number
 	/** Starting cursor for resuming an interrupted migration */
@@ -444,11 +445,11 @@ export interface IReencryptDatasetOptions<TRow = any> extends IReencryptBatchOpt
 		limit: number
 	) => Promise<{ rows: TRow[]; nextCursor?: string | number; totalCount?: number }>
 	/** Callback to persist updated row with optimistic lock verification. Returns false on conflict. */
-	updateRow: (
+	updateRow(
 		rowId: string | number,
 		patch: Partial<TRow>,
-		expectedVersion: any
-	) => Promise<boolean>
+		expectedVersion: unknown
+	): Promise<boolean>
 	/** Callback to refetch a single conflicting record during optimistic concurrency retries */
 	refetchRow?: (rowId: string | number) => Promise<TRow | null>
 	/** Progress telemetry callback (can be async to persist checkpoints) */
@@ -467,15 +468,15 @@ export interface IMigrationProgress {
 	conflictRows: number
 	failedRows?: number
 	/** Unique identifiers of rows that encountered errors so far */
-	failedRowIds?: any[]
+	failedRowIds?: Array<string | number>
 	currentCursor?: string | number
 	percentComplete?: number
 	/** Persistent checkpoint payload */
 	checkpoint?: {
-		lastProcessedId: any
+		lastProcessedId: string | number | undefined
 		count: number
 	}
-	lastProcessedId?: any
+	lastProcessedId?: string | number
 	count?: number
 }
 
@@ -491,9 +492,9 @@ export interface IMigrationSummary {
 	lastProcessedCursor?: string | number
 	completed: boolean
 	durationMs: number
-	failedRows?: Array<{ id: any; field: string; error: Error | string }>
+	failedRows?: Array<{ id: string | number; field: string; error: Error | string }>
 	/** Unique identifiers of rows that failed during migration */
-	failedRowIds?: any[]
+	failedRowIds?: Array<string | number>
 	/** Whether the migration was cancelled/aborted via AbortSignal */
 	aborted?: boolean
 }
@@ -542,13 +543,13 @@ export interface ISearchIndexEvalContext {
 	options: ISearchIndexOptions
 	minSearchLength: number
 	indexedFields: Set<string>
-	getEntry: (row: any, field: string) => ISearchIndexRowEntry | undefined
-	getRowFieldValue: (row: any, key: string) => any
-	computeToken: (term: any, fieldOrOptions?: string | IBlindIndexOptions) => Promise<string>
-	computeTrigramTokens: (term: any, fieldOrOptions?: string | IBlindIndexOptions) => Promise<Set<string>>
+	getEntry(row: TDataRow, field: string): ISearchIndexRowEntry | undefined
+	getRowFieldValue(row: TDataRow, key: string): unknown
+	computeToken: (term: unknown, fieldOrOptions?: string | IBlindIndexOptions) => Promise<string>
+	computeTrigramTokens: (term: unknown, fieldOrOptions?: string | IBlindIndexOptions) => Promise<Set<string>>
 	resolveBucketsForRange: (
 		operator: string,
-		targetValue: any,
+		targetValue: unknown,
 		fieldOrConfig: string | TRangeBucketConfig,
 		knownBuckets?: Iterable<string>,
 		fieldName?: string

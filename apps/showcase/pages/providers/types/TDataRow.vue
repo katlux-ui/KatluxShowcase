@@ -14,8 +14,8 @@ KTabs
 					pre.
 						import type { TDataRow } from '@katlux/providers'
 
-						// TDataRow is simply: { [key: string]: any }
-						// Any plain object satisfies it.
+						// TDataRow is simply: Record&lt;string, unknown&gt;
+						// Any plain object with string keys satisfies it.
 
 						// 1. Any object is a valid TDataRow
 						const userRow: TDataRow = { id: 1, name: 'Alice', role: 'admin', active: true }
@@ -60,8 +60,8 @@ KTabs
 				CodeBlock(lang="typescript")
 					pre.
 						// Full definition
-						export type TDataRow = { [key: string]: any }
-				p.api-description #[code TDataRow] is an index signature type — it accepts any string key with any value. It is used as the element type of:
+						export type TDataRow = Record&lt;string, unknown&gt;
+				p.api-description #[code TDataRow] is a key-value map type — it accepts any string key with #[code unknown] values. It is used as the element type of:
 				table.api-table
 					thead
 						tr

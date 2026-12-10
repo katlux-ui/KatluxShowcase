@@ -59,8 +59,8 @@ describe('BUG-037: Optimistic Mutations Encrypted Cache Invariants & Blind Index
 		expect(provider.rowCount).toBe(2)
 		expect(provider.allData.length).toBe(2)
 		// Initial rows in allData must be encrypted
-		expect(provider.allData[0].secretNotes.__encrypted).toBe(true)
-		expect(provider.allData[1].secretNotes.__encrypted).toBe(true)
+		expect((provider.allData[0].secretNotes as { __encrypted?: boolean }).__encrypted).toBe(true)
+		expect((provider.allData[1].secretNotes as { __encrypted?: boolean }).__encrypted).toBe(true)
 
 		// 1. Create a new item with plaintext fields
 		const newPatient = {
@@ -78,8 +78,8 @@ describe('BUG-037: Optimistic Mutations Encrypted Cache Invariants & Blind Index
 		expect(createdStoredRow).toBeDefined()
 		expect(createdStoredRow!.name).toBe('Charlie') // identity field
 		// Encrypted fields in allData MUST be ciphertext envelopes, NOT raw plaintext
-		expect(createdStoredRow!.secretNotes.__encrypted).toBe(true)
-		expect(createdStoredRow!.ssn.__encrypted).toBe(true)
+		expect((createdStoredRow!.secretNotes as { __encrypted?: boolean }).__encrypted).toBe(true)
+		expect((createdStoredRow!.ssn as { __encrypted?: boolean }).__encrypted).toBe(true)
 		expect(createdStoredRow!.secretNotes).not.toBe('CONFIDENTIAL-NOTE-103')
 		expect(createdStoredRow!.ssn).not.toBe('333-33-3333')
 
@@ -156,7 +156,7 @@ describe('BUG-037: Optimistic Mutations Encrypted Cache Invariants & Blind Index
 
 		await provider.refreshData()
 		expect(provider.pageData[0].diagnosis).toBe('DIAG-CARDIAC-201')
-		expect(provider.allData[0].diagnosis.__encrypted).toBe(true)
+		expect((provider.allData[0].diagnosis as { __encrypted?: boolean }).__encrypted).toBe(true)
 
 		// Update the record with a new plaintext diagnosis
 		await provider.update({
@@ -165,7 +165,7 @@ describe('BUG-037: Optimistic Mutations Encrypted Cache Invariants & Blind Index
 		})
 
 		// 1. allData preserves encrypted invariant
-		expect(provider.allData[0].diagnosis.__encrypted).toBe(true)
+		expect((provider.allData[0].diagnosis as { __encrypted?: boolean }).__encrypted).toBe(true)
 		expect(provider.allData[0].diagnosis).not.toBe('DIAG-RESOLVED-SUPER-HEALTHY')
 
 		// 2. pageData reflects the updated decrypted value
@@ -218,7 +218,7 @@ describe('BUG-037: Optimistic Mutations Encrypted Cache Invariants & Blind Index
 		})
 
 		await treeProvider.refreshData()
-		expect(treeProvider.allData[0].classifiedNote.__encrypted).toBe(true)
+		expect((treeProvider.allData[0].classifiedNote as { __encrypted?: boolean }).__encrypted).toBe(true)
 		expect(treeProvider.pageData[0].classifiedNote).toBe('SECRET-ROOT-NOTE')
 
 		// Create child node
@@ -232,7 +232,7 @@ describe('BUG-037: Optimistic Mutations Encrypted Cache Invariants & Blind Index
 		expect(treeProvider.allData.length).toBe(2)
 		const childInAllData = treeProvider.allData.find(r => r.id === 302)
 		expect(childInAllData).toBeDefined()
-		expect(childInAllData!.classifiedNote.__encrypted).toBe(true)
+		expect((childInAllData!.classifiedNote as { __encrypted?: boolean }).__encrypted).toBe(true)
 
 		// Filter for child note via search index
 		treeProvider.setFilter({

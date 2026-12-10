@@ -109,7 +109,7 @@ export async function decryptPageRows<T = any>(
 	}
 
 	const ctx = buildEncryptionContext(encryption, apiUrl, idKey)
-	const decryptedRows = await cipherProvider.decrypt(rows, ctx)
+	const decryptedRows = (await cipherProvider.decrypt(rows, ctx)) as T[]
 	return { rows: decryptedRows, decrypted: true }
 }
 
@@ -151,7 +151,7 @@ export async function encryptRows<T = any>(
 	if (typeof cipherProvider.warmupKey === 'function') {
 		await cipherProvider.warmupKey(ctx)
 	}
-	return await cipherProvider.encrypt(rows, ctx)
+	return (await cipherProvider.encrypt(rows, ctx)) as T[]
 }
 
 export async function encryptRowsChunked<T = any>(
@@ -211,7 +211,7 @@ export async function encryptRowsChunked<T = any>(
 
 	for (let i = 0; i < total; i += chunkSize) {
 		const chunk = rows.slice(i, i + chunkSize)
-		const encryptedChunk = await cipherProvider.encrypt(chunk, ctx)
+		const encryptedChunk = (await cipherProvider.encrypt(chunk, ctx)) as T[]
 		if (onChunkEncrypted) {
 			await onChunkEncrypted(chunk, encryptedChunk, i)
 		}

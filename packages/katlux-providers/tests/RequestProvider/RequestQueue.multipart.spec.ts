@@ -43,7 +43,7 @@ describe('RequestQueue Binary & Multipart Serialization (BUG-014 Resolution)', (
 		expect(queue[0].id).toBe(id)
 
 		// Assert structured serialization without silent data loss
-		const serialized = queue[0].options.body
+		const serialized = queue[0].options.body as { __katlux_type: string; entries: Array<[string, string]> }
 		expect(serialized.__katlux_type).toBe('FormData')
 		expect(serialized.entries).toEqual([
 			['title', 'Annual Report'],
@@ -51,7 +51,7 @@ describe('RequestQueue Binary & Multipart Serialization (BUG-014 Resolution)', (
 		])
 
 		// Assert reconstitution
-		const reconstituted = RequestQueue.reconstituteBody(serialized)
+		const reconstituted = RequestQueue.reconstituteBody(serialized) as unknown as FormData
 		expect(reconstituted).toBeInstanceOf(FormData)
 		expect(reconstituted.get('title')).toBe('Annual Report')
 		expect(reconstituted.get('department')).toBe('Engineering')
@@ -100,15 +100,18 @@ describe('RequestQueue Binary & Multipart Serialization (BUG-014 Resolution)', (
 		const queue = RequestQueue.getQueue()
 		expect(queue).toHaveLength(1)
 
-		const serialized = queue[0].options.body
+		const serialized = queue[0].options.body as {
+			__katlux_type: string
+			entries: Array<[string, { __katlux_type?: string; type?: string; data?: string }]>
+		}
 		expect(serialized.__katlux_type).toBe('FormData')
-		const notesEntry = serialized.entries.find((e: [string, any]) => e[0] === 'notes')
+		const notesEntry = serialized.entries.find((e) => e[0] === 'notes')!
 		expect(['Blob', 'File']).toContain(notesEntry[1].__katlux_type)
 		expect(notesEntry[1].type).toBe('text/plain')
 		expect(typeof notesEntry[1].data).toBe('string')
 
 		// Reconstitute directly
-		const reconstituted = RequestQueue.reconstituteBody(serialized)
+		const reconstituted = RequestQueue.reconstituteBody(serialized) as unknown as FormData
 		expect(reconstituted).toBeInstanceOf(FormData)
 		expect(reconstituted.get('author')).toBe('Alice')
 
@@ -146,11 +149,11 @@ describe('RequestQueue Binary & Multipart Serialization (BUG-014 Resolution)', (
 
 		const queue = RequestQueue.getQueue()
 		expect(queue).toHaveLength(1)
-		const serialized = queue[0].options.body
+		const serialized = queue[0].options.body as { __katlux_type: string; type: string }
 		expect(serialized.__katlux_type).toBe('Blob')
 		expect(serialized.type).toBe('application/octet-stream')
 
-		const reconstituted = RequestQueue.reconstituteBody(serialized)
+		const reconstituted = RequestQueue.reconstituteBody(serialized) as unknown as Blob
 		expect(reconstituted).toBeInstanceOf(Blob)
 		expect(reconstituted.type).toBe('application/octet-stream')
 		const buf = await (reconstituted as Blob).arrayBuffer()
@@ -180,16 +183,16 @@ describe('RequestQueue Binary & Multipart Serialization (BUG-014 Resolution)', (
 		expect(queue).toHaveLength(2)
 
 		// Uint8Array assertion
-		const u8Serialized = queue[0].options.body
+		const u8Serialized = queue[0].options.body as { __katlux_type: string }
 		expect(u8Serialized.__katlux_type).toBe('Uint8Array')
-		const reconstitutedU8 = RequestQueue.reconstituteBody(u8Serialized)
+		const reconstitutedU8 = RequestQueue.reconstituteBody(u8Serialized) as unknown as Uint8Array
 		expect(reconstitutedU8).toBeInstanceOf(Uint8Array)
 		expect(Array.from(reconstitutedU8)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
 
 		// ArrayBuffer assertion
-		const abSerialized = queue[1].options.body
+		const abSerialized = queue[1].options.body as { __katlux_type: string }
 		expect(abSerialized.__katlux_type).toBe('ArrayBuffer')
-		const reconstitutedAB = RequestQueue.reconstituteBody(abSerialized)
+		const reconstitutedAB = RequestQueue.reconstituteBody(abSerialized) as unknown as ArrayBuffer
 		expect(reconstitutedAB).toBeInstanceOf(ArrayBuffer)
 		expect(Array.from(new Uint8Array(reconstitutedAB))).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
 	})
@@ -208,11 +211,11 @@ describe('RequestQueue Binary & Multipart Serialization (BUG-014 Resolution)', (
 
 		const queue = RequestQueue.getQueue()
 		expect(queue).toHaveLength(1)
-		const serialized = queue[0].options.body
+		const serialized = queue[0].options.body as { __katlux_type: string; data: string }
 		expect(serialized.__katlux_type).toBe('URLSearchParams')
 		expect(serialized.data).toBe('filter=active&page=2')
 
-		const reconstituted = RequestQueue.reconstituteBody(serialized)
+		const reconstituted = RequestQueue.reconstituteBody(serialized) as unknown as URLSearchParams
 		expect(reconstituted).toBeInstanceOf(URLSearchParams)
 		expect(reconstituted.get('filter')).toBe('active')
 		expect(reconstituted.get('page')).toBe('2')
@@ -241,7 +244,7 @@ describe('RequestQueue Binary & Multipart Serialization (BUG-014 Resolution)', (
 		const queue = RequestQueue.getQueue()
 		expect(queue).toHaveLength(1)
 
-		const reconstituted = RequestQueue.reconstituteBody(queue[0].options.body)
+		const reconstituted = RequestQueue.reconstituteBody(queue[0].options.body) as FormData
 		expect(reconstituted).toBeInstanceOf(FormData)
 		expect(reconstituted.get('key1')).toBe('value1')
 		expect(reconstituted.get('key2')).toBe('value2')

@@ -6,16 +6,16 @@ export type TDataProviderListener<T = unknown> = (provider: T) => void
 export type TUnsubscribe = () => void
 
 export interface IKDatatableAction {
-	action: (...args: any[]) => any
+	action(...args: unknown[]): unknown
 	label: string
 	icon?: string
 	iconOnly?: boolean
 	type?: 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info' | 'light' | 'dark'
-	visible?: (...args: any[]) => boolean
+	visible?(...args: unknown[]): boolean
 }
 
 // DataRow is a map for a data row
-export type TDataRow = { [key: string]: any }
+export type TDataRow = Record<string, unknown>
 
 // DataResult interface for the result
 export interface IDataResult<TRow = TDataRow> {
@@ -38,7 +38,7 @@ export interface IBatchProgress {
 	percent: number
 }
 
-export interface IBatchLoadedEvent<TRow = any> {
+export interface IBatchLoadedEvent<TRow = TDataRow> {
 	pageNumber: number
 	rows: TRow[]
 	totalLoaded: number
@@ -69,7 +69,7 @@ export interface IDataProviderOptions {
 	onDemandFilterPolicy?: 'ingestAll' | 'warnOnly'
 	/** Maximum number of batches to retain in memory; oldest batches are evicted when exceeded. */
 	maxCachedBatches?: number
-	onBatchLoaded?: (batch: IBatchLoadedEvent<any>) => void
+	onBatchLoaded?(batch: IBatchLoadedEvent<unknown>): void
 	/** Locale identifier (e.g. 'tr', 'tr-TR', 'de-DE') for locale-aware sorting and string normalization. */
 	locale?: string
 }
