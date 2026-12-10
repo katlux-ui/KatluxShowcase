@@ -65,7 +65,13 @@ const props = withDefaults(defineProps<{
 	description: ''
 })
 
-const CLIENT_PROVIDER_RESOLVERS: Record<string, () => any> = {
+type TClientCacheProvider =
+	| ReturnType<typeof CMemoryCache.getInstance>
+	| ReturnType<typeof CLocalStorageCache.getInstance>
+	| ReturnType<typeof CIndexedDBCache.getInstance>
+	| ReturnType<typeof CCookieCache.getInstance>
+
+const CLIENT_PROVIDER_RESOLVERS: Record<string, () => TClientCacheProvider> = {
 	Memory: () => CMemoryCache.getInstance(),
 	LocalStorage: () => CLocalStorageCache.getInstance(),
 	IndexedDB: () => CIndexedDBCache.getInstance(),
@@ -114,12 +120,12 @@ const statusBadgeLabel = computed(() => {
 	}
 })
 
-function getClientProvider() {
+function getClientProvider(): TClientCacheProvider | null {
 	const resolver = CLIENT_PROVIDER_RESOLVERS[props.strategy]
 	return resolver ? resolver() : null
 }
 
-async function syncClientTtl(provider: any) {
+async function syncClientTtl(provider: TClientCacheProvider | null) {
 	if (!provider || typeof provider.getRemainingTime !== 'function') return
 	remainingTtlMs.value = await provider.getRemainingTime(props.cacheKey)
 }

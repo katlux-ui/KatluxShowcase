@@ -54,6 +54,13 @@ interface IMockH3Event {
 
 const AUTH_HEADERS = { 'x-demo-session': DEMO_SESSION_TOKEN }
 
+type TGlobalWithWarnings = typeof globalThis & {
+	allowExpectedWarnings: <T>(fn: () => T) => T
+}
+
+const allowExpectedWarnings = <T>(fn: () => T): T =>
+	(globalThis as TGlobalWithWarnings).allowExpectedWarnings(fn)
+
 describe('encryptedDataList.get API endpoint', () => {
 	it('TASK-151: fixture does not export plaintext records or raw HMAC key bytes', () => {
 		expect((fixture as Record<string, unknown>).ENCRYPTED_DATATABLE_PLAIN_RECORDS).toBeUndefined()
@@ -93,11 +100,11 @@ describe('encryptedDataList.get API endpoint', () => {
 
 		// Decrypt using client cipher to verify plaintext integrity
 		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
-		const decName = await (globalThis as any).allowExpectedWarnings(() =>
+		const decName = await allowExpectedWarnings(() =>
 			clientCipher.decryptField(firstRow.name, { recordId: firstRow.id, fieldName: 'name' })
 		)
 		expect(typeof decName).toBe('string')
-		expect(decName.length).toBeGreaterThan(0)
+		expect(String(decName).length).toBeGreaterThan(0)
 	})
 
 	it('TASK-151: does not leak rowCount to unauthenticated requests', async () => {
@@ -138,10 +145,10 @@ describe('encryptedDataList.get API endpoint', () => {
 
 		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
 		for (const row of result.rows) {
-			const decName = await (globalThis as any).allowExpectedWarnings(() =>
+			const decName = await allowExpectedWarnings(() =>
 				clientCipher.decryptField(row.name, { recordId: row.id, fieldName: 'name' })
 			)
-			expect(decName.toLowerCase()).toContain('sophia')
+			expect(String(decName).toLowerCase()).toContain('sophia')
 		}
 	})
 
@@ -167,7 +174,7 @@ describe('encryptedDataList.get API endpoint', () => {
 		expect(result.rowCount).toBe(1)
 
 		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
-		const decName = await (globalThis as any).allowExpectedWarnings(() =>
+		const decName = await allowExpectedWarnings(() =>
 			clientCipher.decryptField(result.rows[0].name, {
 				recordId: result.rows[0].id,
 				fieldName: 'name'
@@ -210,7 +217,7 @@ describe('encryptedDataList.get API endpoint', () => {
 		expect(apiResponse.rows).toHaveLength(5)
 		expect(apiResponse.rows[0].name.__encrypted).toBe(true)
 
-		const decResult = await (globalThis as any).allowExpectedWarnings(() => decryptPageRows(apiResponse.rows as Record<string, unknown>[], {
+		const decResult = await allowExpectedWarnings(() => decryptPageRows(apiResponse.rows as Record<string, unknown>[], {
 			enabled: true,
 			key: DEMO_ENCRYPTION_KEY,
 			fields: ['name', 'email', 'salary']
@@ -219,7 +226,7 @@ describe('encryptedDataList.get API endpoint', () => {
 		expect(decResult.decrypted).toBe(true)
 		expect(decResult.rows).toHaveLength(5)
 		expect(typeof decResult.rows[0].name).toBe('string')
-		expect(decResult.rows[0].name.__encrypted).toBeUndefined()
+		expect((decResult.rows[0].name as { __encrypted?: unknown }).__encrypted).toBeUndefined()
 		expect(typeof decResult.rows[0].email).toBe('string')
 		expect(typeof decResult.rows[0].salary).toBe('string')
 		expect(apiResponse.rowCount).toBe(100)

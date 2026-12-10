@@ -271,7 +271,7 @@ const openCreateModal = () => {
 	modalRef.value?.openModal()
 }
 
-const openEditModal = (row: any) => {
+const openEditModal = (row: TTreeRow) => {
 	modalMode.value = 'edit'
 	formData.id = row.id
 	formData.parentId = row.parentId
@@ -298,7 +298,16 @@ const saveItem = async () => {
 	}
 }
 
-const sourceMoveNode = ref<any>(null)
+type TTreeRow = {
+	id: number
+	parentId: number | null
+	name: string
+	type: string
+	size?: string
+	modified?: string
+}
+
+const sourceMoveNode = ref<TTreeRow | null>(null)
 const moveSearchFilter = ref('')
 
 const _moveTreeProvider = new CAPITreeServerDataProvider({
@@ -318,7 +327,7 @@ watch(moveSearchFilter, (val) => {
 		: null)
 })
 
-const openMoveModal = (row: any) => {
+const openMoveModal = (row: TTreeRow) => {
 	sourceMoveNode.value = row
 	moveSearchFilter.value = ''
 	moveModalRef.value?.openModal()
@@ -331,7 +340,7 @@ const closeMoveModal = () => {
 	sourceMoveNode.value = null
 }
 
-const handleMoveSelection = async (targetRow: any) => {
+const handleMoveSelection = async (targetRow: TTreeRow) => {
 	if (!sourceMoveNode.value) return
 	if (targetRow.id === sourceMoveNode.value.id) return alert('Cannot move an item to itself.')
 	if (targetRow.id === sourceMoveNode.value.parentId) return alert('Item is already in this folder.')
@@ -351,11 +360,14 @@ const handleMoveSelection = async (targetRow: any) => {
 }
 
 const _moveRowActions: IKDatatableAction[] = [
-	{ label: 'Select', action: (row: any) => handleMoveSelection(row) }
+	{ label: 'Select', action: (row: TTreeRow) => handleMoveSelection(row) }
 ]
 
-const createApiDeleteAction = (provider: { delete: (rows: any[]) => Promise<any> }, multiple: boolean) => async (target: any) => {
-	const rows = multiple ? target : [target]
+const createApiDeleteAction = (
+	provider: { delete: (rows: Record<string, unknown>[]) => Promise<void> },
+	_multiple: boolean
+) => async (target: TTreeRow | TTreeRow[]) => {
+	const rows = Array.isArray(target) ? target : [target]
 	if (!confirm(`Are you sure you want to delete ${rows.length} item(s)?`)) return
 	try {
 		await provider.delete(rows)
@@ -389,16 +401,16 @@ watch([selectedNode1, nameFilter1, typeFilter1], ([selected, name, type]) => {
 })
 
 const _rowActions1: IKDatatableAction[] = [
-	{ label: 'Edit', action: (row: any) => openEditModal(row) },
-	{ label: 'Move', action: (row: any) => openMoveModal(row) },
+	{ label: 'Edit', action: (row: TTreeRow) => openEditModal(row) },
+	{ label: 'Move', action: (row: TTreeRow) => openMoveModal(row) },
 	{ label: 'Delete', action: createApiDeleteAction(_apiTreeClientProvider, false) }
 ]
 const _bulkActions1: IKDatatableAction[] = [
 	{ label: 'Delete Selected', icon: 'trash', type: 'danger', action: createApiDeleteAction(_apiTreeClientProvider, true) },
-	{ label: 'Export Selected', icon: 'download', type: 'primary', action: (rows: any[]) => console.log('Exporting client tree items:', rows) }
+	{ label: 'Export Selected', icon: 'download', type: 'primary', action: (rows: TTreeRow[]) => console.log('Exporting client tree items:', rows) }
 ]
 
-const deleteStaticRows = (rows: any[]) => {
+const deleteStaticRows = (rows: TTreeRow[]) => {
 	if (!confirm(`Are you sure you want to delete ${rows.length} item(s)?`)) return
 	const idSet = new Set(rows.map(item => item.id))
 	const newData = _staticTreeData.filter(item => !idSet.has(item.id))
@@ -409,11 +421,11 @@ const deleteStaticRows = (rows: any[]) => {
 }
 
 const _rowActions2: IKDatatableAction[] = [
-	{ label: 'Delete', action: (row: any) => deleteStaticRows([row]) }
+	{ label: 'Delete', action: (row: TTreeRow) => deleteStaticRows([row]) }
 ]
 const _bulkActions2: IKDatatableAction[] = [
 	{ label: 'Delete Selected', icon: 'trash', type: 'danger', action: deleteStaticRows },
-	{ label: 'Export Selected', icon: 'download', type: 'primary', action: (rows: any[]) => console.log('Exporting static tree items:', rows) }
+	{ label: 'Export Selected', icon: 'download', type: 'primary', action: (rows: TTreeRow[]) => console.log('Exporting static tree items:', rows) }
 ]
 
 const _apiTreeServerProvider = new CAPITreeServerDataProvider({
@@ -438,17 +450,17 @@ watch([selectedNode3, nameFilter3, typeFilter3], ([selected, name, type]) => {
 })
 
 const _rowActions3: IKDatatableAction[] = [
-	{ label: 'Move', action: (row: any) => openMoveModal(row) },
+	{ label: 'Move', action: (row: TTreeRow) => openMoveModal(row) },
 	{ label: 'Delete', action: createApiDeleteAction(_apiTreeServerProvider, false) }
 ]
 const _bulkActions3: IKDatatableAction[] = [
 	{ label: 'Delete Selected', icon: 'trash', type: 'danger', action: createApiDeleteAction(_apiTreeServerProvider, true) },
-	{ label: 'Export Selected', icon: 'download', type: 'primary', action: (rows: any[]) => console.log('Exporting server tree items:', rows) }
+	{ label: 'Export Selected', icon: 'download', type: 'primary', action: (rows: TTreeRow[]) => console.log('Exporting server tree items:', rows) }
 ]
 
 const _virtualBulkActions: IKDatatableAction[] = [
-	{ label: 'Export Selected', icon: 'download', type: 'primary', action: (rows: any[], selectAll: boolean) => console.log('Exporting virtual nodes:', rows.length, 'selectAll:', selectAll) },
-	{ label: 'Delete Selected', icon: 'trash', type: 'danger', action: (rows: any[], selectAll: boolean) => console.log('Deleting virtual nodes:', rows.length, 'selectAll:', selectAll) }
+	{ label: 'Export Selected', icon: 'download', type: 'primary', action: (rows: TTreeRow[], selectAll: boolean) => console.log('Exporting virtual nodes:', rows.length, 'selectAll:', selectAll) },
+	{ label: 'Delete Selected', icon: 'trash', type: 'danger', action: (rows: TTreeRow[], selectAll: boolean) => console.log('Deleting virtual nodes:', rows.length, 'selectAll:', selectAll) }
 ]
 </script>
 

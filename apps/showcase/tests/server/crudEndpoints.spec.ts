@@ -31,7 +31,7 @@ const createMockEvent = (options: Partial<MockEvent> = {}): MockEvent => ({
 })
 
 // Stub Nitro / H3 auto-imported globals before importing server handlers
-vi.stubGlobal('defineEventHandler', <T extends (...args: any[]) => any>(handler: T) => handler)
+vi.stubGlobal('defineEventHandler', <T extends (...args: never[]) => unknown>(handler: T) => handler)
 vi.stubGlobal('getQuery', (event: MockEvent) => event.query)
 vi.stubGlobal('readBody', async (event: MockEvent) => event.body)
 vi.stubGlobal('getRequestHeader', (event: MockEvent, name: string) => event.headers[name.toLowerCase()])
@@ -79,6 +79,9 @@ vi.mock('@katlux/providers', async (importOriginal) => {
 	}
 })
 
+type TH3Event = Parameters<typeof exampleGet>[0]
+const asH3Event = (event: MockEvent): TH3Event => event as unknown as TH3Event
+
 describe('Showcase CRUD API endpoints and GET-only caching', () => {
 	beforeEach(() => {
 		mockSessionStore.clear()
@@ -106,7 +109,7 @@ describe('Showcase CRUD API endpoints and GET-only caching', () => {
 
 		it('caches GET responses and sets ETag and Cache-Control headers', async () => {
 			const event1 = createMockEvent({ method: 'GET', query: { pageNumber: '1', pageSize: '10' } })
-			const res1 = await exampleGet(event1 as any)
+			const res1 = await exampleGet(asH3Event(event1))
 
 			expect(res1.rowCount).toBe(2)
 			expect(res1.rows).toHaveLength(2)
@@ -116,21 +119,21 @@ describe('Showcase CRUD API endpoints and GET-only caching', () => {
 
 			// Subsequent GET should hit cache
 			const event2 = createMockEvent({ method: 'GET', query: { pageNumber: '1', pageSize: '10' } })
-			const res2 = await exampleGet(event2 as any)
+			const res2 = await exampleGet(asH3Event(event2))
 			expect(res2.rowCount).toBe(2)
 			expect(mockSessionCache.set).toHaveBeenCalledTimes(1)
 		})
 
 		it('sets Cache-Control: no-store when bust query param is present', async () => {
 			const event = createMockEvent({ method: 'GET', query: { bust: '1' } })
-			await exampleGet(event as any)
+			await exampleGet(asH3Event(event))
 			expect(event.responseHeaders['Cache-Control']).toBe('no-store')
 		})
 
 		it('executes POST, PUT, and DELETE without caching and invalidates GET cache immediately', async () => {
 			// Prime GET cache
 			const initialGet = createMockEvent({ method: 'GET' })
-			const initialRes = await exampleGet(initialGet as any)
+			const initialRes = await exampleGet(asH3Event(initialGet))
 			expect(initialRes.rowCount).toBe(2)
 
 			// POST creates a new record and invalidates GET cache
@@ -138,13 +141,13 @@ describe('Showcase CRUD API endpoints and GET-only caching', () => {
 				method: 'POST',
 				body: { name: 'Charlie Day', email: 'charlie@example.com' },
 			})
-			const postRes = await examplePost(postEvent as any)
+			const postRes = await examplePost(asH3Event(postEvent))
 			expect(postRes.success).toBe(true)
 			expect(mockSessionCache.removeByPrefix).toHaveBeenCalledWith('/api/exampleDataList', postEvent)
 			expect(mockAppCache.removeByPrefix).toHaveBeenCalledWith('/api/exampleDataList', postEvent)
 
 			const createdId = postRes.user.id
-			const afterPostRes = await exampleGet(createMockEvent({ method: 'GET' }) as any)
+			const afterPostRes = await exampleGet(asH3Event(createMockEvent({ method: 'GET' })))
 			expect(afterPostRes.rowCount).toBe(3)
 			expect(afterPostRes.rows.some((r) => r.id === createdId && r.name === 'Charlie Day')).toBe(true)
 
@@ -153,11 +156,11 @@ describe('Showcase CRUD API endpoints and GET-only caching', () => {
 				method: 'PUT',
 				body: { id: createdId, name: 'Charlie Updated', email: 'charlie.updated@example.com' },
 			})
-			const putRes = await examplePut(putEvent as any)
+			const putRes = await examplePut(asH3Event(putEvent))
 			expect(putRes.success).toBe(true)
 			expect(mockSessionCache.removeByPrefix).toHaveBeenCalledWith('/api/exampleDataList', putEvent)
 
-			const afterPutRes = await exampleGet(createMockEvent({ method: 'GET' }) as any)
+			const afterPutRes = await exampleGet(asH3Event(createMockEvent({ method: 'GET' })))
 			expect(afterPutRes.rows.find((r) => r.id === createdId)).toEqual({
 				id: createdId,
 				name: 'Charlie Updated',
@@ -169,30 +172,30 @@ describe('Showcase CRUD API endpoints and GET-only caching', () => {
 				method: 'DELETE',
 				body: { id: createdId },
 			})
-			const deleteRes = await exampleDelete(deleteEvent as any)
+			const deleteRes = await exampleDelete(asH3Event(deleteEvent))
 			expect(deleteRes.success).toBe(true)
 			expect(mockSessionCache.removeByPrefix).toHaveBeenCalledWith('/api/exampleDataList', deleteEvent)
 
-			const afterDeleteRes = await exampleGet(createMockEvent({ method: 'GET' }) as any)
+			const afterDeleteRes = await exampleGet(asH3Event(createMockEvent({ method: 'GET' })))
 			expect(afterDeleteRes.rowCount).toBe(2)
 			expect(afterDeleteRes.rows.some((r) => r.id === createdId)).toBe(false)
 		})
 
 		it('returns 400/404 validation errors on invalid write payloads', async () => {
 			await expect(
-				examplePost(createMockEvent({ method: 'POST', body: { name: 'No Email' } }) as any)
+				examplePost(asH3Event(createMockEvent({ method: 'POST', body: { name: 'No Email' } })))
 			).rejects.toMatchObject({ statusCode: 400 })
 
 			await expect(
-				examplePut(createMockEvent({ method: 'PUT', body: { id: 99999, name: 'X', email: 'x@e.com' } }) as any)
+				examplePut(asH3Event(createMockEvent({ method: 'PUT', body: { id: 99999, name: 'X', email: 'x@e.com' } })))
 			).rejects.toMatchObject({ statusCode: 404 })
 
 			await expect(
-				exampleDelete(createMockEvent({ method: 'DELETE', body: {} }) as any)
+				exampleDelete(asH3Event(createMockEvent({ method: 'DELETE', body: {} })))
 			).rejects.toMatchObject({ statusCode: 400 })
 
 			await expect(
-				exampleDelete(createMockEvent({ method: 'DELETE', body: { id: 99999 } }) as any)
+				exampleDelete(asH3Event(createMockEvent({ method: 'DELETE', body: { id: 99999 } })))
 			).rejects.toMatchObject({ statusCode: 404 })
 		})
 	})
@@ -207,7 +210,7 @@ describe('Showcase CRUD API endpoints and GET-only caching', () => {
 
 		it('caches GET responses, sets ETag/Cache-Control, and returns 304 on matching If-None-Match', async () => {
 			const event1 = createMockEvent({ method: 'GET' })
-			const res1 = await treeGet(event1 as any) as IDataResult
+			const res1 = await treeGet(asH3Event(event1)) as IDataResult
 
 			expect(res1.rowCount).toBe(2)
 			expect(event1.responseHeaders['ETag']).toBeTruthy()
@@ -218,14 +221,14 @@ describe('Showcase CRUD API endpoints and GET-only caching', () => {
 				method: 'GET',
 				headers: { 'if-none-match': event1.responseHeaders['ETag'] },
 			})
-			const res2 = await treeGet(event2 as any)
+			const res2 = await treeGet(asH3Event(event2))
 			expect(event2.statusCode).toBe(304)
 			expect(res2).toBe('')
 		})
 
 		it('executes POST, PUT, and DELETE without caching and invalidates GET cache immediately', async () => {
 			// Prime GET cache
-			const initialRes = await treeGet(createMockEvent({ method: 'GET' }) as any) as IDataResult
+			const initialRes = await treeGet(asH3Event(createMockEvent({ method: 'GET' }))) as IDataResult
 			expect(initialRes.rowCount).toBe(2)
 
 			// POST creates a new tree item and invalidates GET cache
@@ -233,13 +236,13 @@ describe('Showcase CRUD API endpoints and GET-only caching', () => {
 				method: 'POST',
 				body: { parentId: 1, name: 'Notes.txt', type: 'file', size: '4 KB' },
 			})
-			const postRes = await treePost(postEvent as any)
+			const postRes = await treePost(asH3Event(postEvent))
 			expect(postRes.success).toBe(true)
 			expect(postRes.item.id).toBe(3)
 			expect(mockSessionCache.removeByPrefix).toHaveBeenCalledWith('/api/treeDataList', postEvent)
 			expect(mockAppCache.removeByPrefix).toHaveBeenCalledWith('/api/treeDataList', postEvent)
 
-			const afterPostRes = await treeGet(createMockEvent({ method: 'GET' }) as any) as IDataResult
+			const afterPostRes = await treeGet(asH3Event(createMockEvent({ method: 'GET' }))) as IDataResult
 			expect(afterPostRes.rowCount).toBe(3)
 			expect(afterPostRes.rows.some((r) => r.id === 3 && r.name === 'Notes.txt')).toBe(true)
 
@@ -248,12 +251,12 @@ describe('Showcase CRUD API endpoints and GET-only caching', () => {
 				method: 'PUT',
 				body: { id: 3, name: 'Notes-v2.txt', size: '8 KB' },
 			})
-			const putRes = await treePut(putEvent as any)
+			const putRes = await treePut(asH3Event(putEvent))
 			expect(putRes.success).toBe(true)
 			expect(putRes.item.name).toBe('Notes-v2.txt')
 			expect(mockSessionCache.removeByPrefix).toHaveBeenCalledWith('/api/treeDataList', putEvent)
 
-			const afterPutRes = await treeGet(createMockEvent({ method: 'GET' }) as any) as IDataResult
+			const afterPutRes = await treeGet(asH3Event(createMockEvent({ method: 'GET' }))) as IDataResult
 			expect(afterPutRes.rows.find((r) => r.id === 3)?.name).toBe('Notes-v2.txt')
 
 			// DELETE removes multiple tree items and invalidates GET cache
@@ -261,31 +264,31 @@ describe('Showcase CRUD API endpoints and GET-only caching', () => {
 				method: 'DELETE',
 				body: { id: [2, 3] },
 			})
-			const deleteRes = await treeDelete(deleteEvent as any)
+			const deleteRes = await treeDelete(asH3Event(deleteEvent))
 			expect(deleteRes.success).toBe(true)
 			expect(deleteRes.message).toContain('2 record(s) deleted')
 			expect(mockSessionCache.removeByPrefix).toHaveBeenCalledWith('/api/treeDataList', deleteEvent)
 
-			const afterDeleteRes = await treeGet(createMockEvent({ method: 'GET' }) as any) as IDataResult
+			const afterDeleteRes = await treeGet(asH3Event(createMockEvent({ method: 'GET' }))) as IDataResult
 			expect(afterDeleteRes.rowCount).toBe(1)
 			expect(afterDeleteRes.rows.map((r) => r.id)).toEqual([1])
 		})
 
 		it('returns 400/404 validation errors on invalid tree write payloads', async () => {
 			await expect(
-				treePost(createMockEvent({ method: 'POST', body: { name: 'Missing Type' } }) as any)
+				treePost(asH3Event(createMockEvent({ method: 'POST', body: { name: 'Missing Type' } })))
 			).rejects.toMatchObject({ statusCode: 400 })
 
 			await expect(
-				treePut(createMockEvent({ method: 'PUT', body: { id: 99999, name: 'Ghost' } }) as any)
+				treePut(asH3Event(createMockEvent({ method: 'PUT', body: { id: 99999, name: 'Ghost' } })))
 			).rejects.toMatchObject({ statusCode: 404 })
 
 			await expect(
-				treeDelete(createMockEvent({ method: 'DELETE', body: {} }) as any)
+				treeDelete(asH3Event(createMockEvent({ method: 'DELETE', body: {} })))
 			).rejects.toMatchObject({ statusCode: 400 })
 
 			await expect(
-				treeDelete(createMockEvent({ method: 'DELETE', body: { id: 99999 } }) as any)
+				treeDelete(asH3Event(createMockEvent({ method: 'DELETE', body: { id: 99999 } })))
 			).rejects.toMatchObject({ statusCode: 404 })
 		})
 	})

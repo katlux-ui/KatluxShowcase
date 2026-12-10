@@ -277,8 +277,25 @@ export const generateNumericData = () => {
 	]
 }
 
-export const generateVirtualGanttData = () => {
-	const data: any[] = []
+export type TGanttExampleTask = {
+	id: string
+	title: string
+	startDate: string | number
+	endDate: string | number
+	color: string
+	appearance: 'filled' | 'bordered' | 'dashed' | 'shaded'
+}
+
+export type TGanttExampleResource = {
+	id: number
+	parentId: number | null
+	resource: string
+	capacity: string
+	tasks: TGanttExampleTask[]
+}
+
+export const generateVirtualGanttData = (): TGanttExampleResource[] => {
+	const data: TGanttExampleResource[] = []
 	const departments = ['Engineering', 'Product', 'Operations', 'Quality Assurance', 'Infrastructure', 'Security', 'Design', 'Data Science', 'DevOps', 'Mobile']
 	const colors = ['#1d4ed8', '#047857', '#b45309', '#6d28d9', '#be185d', '#0e7490', '#475569']
 	const appearances: Array<'filled' | 'bordered' | 'dashed' | 'shaded'> = ['filled', 'bordered', 'dashed', 'shaded']

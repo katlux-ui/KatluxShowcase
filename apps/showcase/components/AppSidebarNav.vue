@@ -98,11 +98,12 @@ import {
 	transformMenuToTree,
 	isRouteMatch,
 	getAutoExpandedGroupIds,
+	type IShowcaseMenuItem,
 	type ShowcaseTreeNode,
 } from '~/utils/navigationTree'
 
 const props = defineProps<{
-	menu: any[]
+	menu: IShowcaseMenuItem[]
 	sectionLabel: string
 }>()
 
