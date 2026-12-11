@@ -192,6 +192,18 @@ KTabs
 							td Ref&lt;any[]&gt;
 							td Reactive array of the current page's results
 						tr
+							td unpaginatedData
+							td TRow[] | null
+							td Cached unpaginated rows from fetchAll() for the active query signature (null when invalidated)
+						tr
+							td allData
+							td TRow[]
+							td Returns cached unpaginatedData when valid for the current query, otherwise current page rows
+						tr
+							td fetchAll
+							td (opts?: { disableCache?: boolean; signal?: AbortSignal }) => Promise&lt;TRow[]&gt;
+							td Side-channel fetch for the full unpaginated dataset (pageSize: 0) into unpaginatedData/allData without mutating pageData, currentPage, pageSize, or rowCount
+						tr
 							td apiUrl
 							td Ref&lt;string&gt;
 							td Target API endpoint

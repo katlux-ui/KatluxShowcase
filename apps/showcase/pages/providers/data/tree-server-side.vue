@@ -148,7 +148,7 @@ KTabs
 						tr
 							td fetchAll
 							td (opts?: { disableCache?: boolean; signal?: AbortSignal }) => Promise&lt;TRow[]&gt;
-							td Fetches the full unpaginated tree dataset (pageSize: 0), notifies subscribers, and invalidates its cache on refresh(true), filter/sort/expansion changes, and mutations
+							td Side-channel fetch for the full unpaginated tree dataset (pageSize: 0) into unpaginatedData/allData without mutating pageData, currentPage, pageSize, or rowCount; notifies subscribers and invalidates cache on refresh(true), filter/sort/expansion changes, and mutations
 						tr
 							td setPageDataHandler
 							td

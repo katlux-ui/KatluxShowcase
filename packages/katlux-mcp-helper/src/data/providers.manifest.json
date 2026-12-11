@@ -94,7 +94,7 @@
       {
         "name": "fetchAll",
         "signature": "(options?: { disableCache?: boolean; signal?: AbortSignal }) => Promise<TRow[]>",
-        "description": "Optional unpaginated full-dataset fetch (implemented by server providers for charts and exports)"
+        "description": "Optional side-channel unpaginated full-dataset fetch (implemented by server providers into unpaginatedData/allData without mutating pageData, currentPage, pageSize, or rowCount)"
       },
       {
         "name": "batchUpdates",
@@ -461,7 +461,7 @@
       {
         "name": "fetchAll",
         "signature": "(options?: { disableCache?: boolean; signal?: AbortSignal }) => Promise<TRow[]>",
-        "description": "Fetches full unpaginated dataset (pageSize: 0) into unpaginatedData/allData with stale-request and abort guards; invalidated on filter, sort, refresh, and mutations"
+        "description": "Fetches full unpaginated dataset (pageSize: 0, sideChannel: true) into unpaginatedData/allData without mutating pageData, currentPage, pageSize, or rowCount; guards against stale/aborted responses and invalidates on filter, sort, refresh, and mutations"
       },
       {
         "name": "setFilter",
@@ -748,7 +748,7 @@
       {
         "name": "fetchAll",
         "signature": "(options?: { disableCache?: boolean; signal?: AbortSignal }) => Promise<TRow[]>",
-        "description": "Fetches full unpaginated tree dataset (pageSize: 0), exposes rows via allData/unpaginatedData, notifies subscribers, and invalidates cache on refresh, filter, sort, expansion, and encryption changes"
+        "description": "Fetches full unpaginated tree dataset (pageSize: 0, sideChannel: true), exposes rows via allData/unpaginatedData without mutating pageData, currentPage, pageSize, or rowCount, notifies subscribers, and invalidates cache on refresh, filter, sort, expansion, and encryption changes"
       },
       {
         "name": "setContextKey",
@@ -852,7 +852,7 @@
       {
         "name": "fetchAll",
         "signature": "(options?: { disableCache?: boolean; signal?: AbortSignal }) => Promise<TRow[]>",
-        "description": "Fetches full unpaginated tree dataset (pageSize: 0) into allData/unpaginatedData; cache is invalidated on refresh(true) and create/update/delete mutations"
+        "description": "Fetches full unpaginated tree dataset (pageSize: 0, sideChannel: true) into allData/unpaginatedData without mutating pageData, currentPage, pageSize, or rowCount; cache is invalidated on refresh(true) and create/update/delete mutations"
       },
       {
         "name": "refresh",

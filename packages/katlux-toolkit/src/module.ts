@@ -165,8 +165,6 @@ import type {
 	TreePaginationMode as _TreePaginationMode,
 	TTreeRow as _TTreeRow,
 	IKDatatableAction as _IKDatatableAction,
-	KProductItemData as _KProductItemData,
-	KProductRowAction as _KProductRowAction,
 	ICacheEntry as _ICacheEntry,
 	ICacheQuotaOptions as _ICacheQuotaOptions,
 	ICookieCacheOptions as _ICookieCacheOptions,
@@ -199,8 +197,6 @@ declare global {
 	type TreePaginationMode = _TreePaginationMode
 	type TTreeRow<TRow = _TDataRow> = _TTreeRow<TRow>
 	type IKDatatableAction = _IKDatatableAction
-	type KProductItemData = _KProductItemData
-	type KProductRowAction = _KProductRowAction
 	type ICacheEntry<T = any> = _ICacheEntry<T>
 	type ICacheQuotaOptions = _ICacheQuotaOptions
 	type ICookieCacheOptions = _ICookieCacheOptions

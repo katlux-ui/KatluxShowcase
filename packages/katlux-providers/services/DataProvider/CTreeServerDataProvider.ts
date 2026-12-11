@@ -29,7 +29,7 @@ import {
  * - Tree structure, visibility, and pagination are handled SERVER-SIDE
  * - Client only sends expanded state to server
  * - Server returns already-paginated visible rows with __treeNode metadata
- * - No allData - server handles everything
+ * - Unpaginated rows are exposed via `unpaginatedData` / `allData` on `fetchAll()` without mutating `pageData`
  */
 export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow> implements ITreeDataProvider<TRow> {
 	// Tree configuration (sent to server)
@@ -793,6 +793,11 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	protected _unpaginatedCache: { sig: string; rows: TRow[] } | null = null
 
+	/**
+	 * Fetches the full unpaginated visible tree dataset from the server (e.g. for charts or exports).
+	 * Passes `pageSize: 0` and `sideChannel: true` without mutating `pageData`, `currentPage`,
+	 * `pageSize`, or `rowCount`. Populates `unpaginatedData` / `allData` and calls `notify()`.
+	 */
 	override async fetchAll(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]> {
 		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server)) {
 			return []

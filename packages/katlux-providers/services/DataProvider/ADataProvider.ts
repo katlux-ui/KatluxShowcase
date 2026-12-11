@@ -734,7 +734,8 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	abstract loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): void | Promise<void>
 
 	/**
-	 * Fetches or returns the full unpaginated dataset (e.g. for charts, analytics, or bulk exports).
+	 * Fetches or returns the full unpaginated dataset (e.g. for charts, analytics, or bulk exports)
+	 * as a side-channel operation without mutating `pageData`, `currentPage`, `pageSize`, or `rowCount`.
 	 */
 	fetchAll?(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]>
 

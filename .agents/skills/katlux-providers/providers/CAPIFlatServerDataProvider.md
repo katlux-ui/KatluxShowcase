@@ -17,7 +17,7 @@ Handle full API integration with automatic query generation. Pagination, filteri
 | --- | --- | --- |
 | `refresh(hardRefresh?)`| `boolean` | Manual trigger for reload. Cache will only be overridden if `hardRefresh` parameter is true. |
 | `loadPageData(opts)` | `{ disableCache?: boolean }` | Core logic for data retrieval |
-| `fetchAll(opts?)` | `{ disableCache?: boolean; signal?: AbortSignal }` | Fetches unpaginated dataset (`pageSize: 0`) into `_allData` without altering active `pageSize` |
+| `fetchAll(opts?)` | `{ disableCache?: boolean; signal?: AbortSignal }` | Fetches unpaginated dataset (`pageSize: 0`, `sideChannel: true`) into `unpaginatedData`/`allData` without mutating `pageData`, `currentPage`, `pageSize`, or `rowCount` |
 | `create(item)` | `TRow` | Async POST request to creation endpoint |
 | `update(item)` | `TRow` | Async PUT request to update endpoint |
 | `delete(items)` | `TRow[]` | Async batch deletion via endpoint |
@@ -55,6 +55,6 @@ provider.setFilter({
 
 #### Chart Visualization Architecture & Full-Dataset Loading
 Server-side data providers (`CAPIFlatServerDataProvider`, `CFlatServerDataProvider`) display `pageData` (the current page) by default. For full unpaginated charting:
-1. Pass `{ fetchAll: true }` to `useChartData(provider, { fetchAll: true })` — this calls `provider.fetchAll()`, which requests `pageSize: 0` without mutating the provider's active paginated `pageSize`.
-2. Or call `await provider.fetchAll()` manually — this loads and decrypts the complete dataset into `unpaginatedData` / `allData` and returns it.
+1. Pass `{ fetchAll: true }` to `useChartData(provider, { fetchAll: true })` (default for server providers) — this calls `provider.fetchAll()`, which requests `pageSize: 0` with `sideChannel: true` without mutating `pageData`, `currentPage`, `pageSize`, or `rowCount`.
+2. Or call `await provider.fetchAll()` manually — this loads and decrypts the complete dataset into `unpaginatedData` / `allData` and notifies subscribers while leaving paginated `pageData` untouched.
 

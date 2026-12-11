@@ -32,7 +32,7 @@ Handler-based server-side flat data provider that delegates pagination, filterin
 | `setContextKey(key)` | `string` | Sets a stable unique key for Nuxt SSR hydration |
 | `setPageDataHandler(handler)` | `TPageDataHandler` | Sets the async fetching function and triggers initial load |
 | `loadPageData(opts?)` | `{ disableCache?: boolean; page?: number }` | Triggers the registered handler |
-| `fetchAll(opts?)` | `{ disableCache?: boolean; signal?: AbortSignal }` | Fetches unpaginated dataset (`pageSize: 0`) into `unpaginatedData`/`allData` without altering active `pageSize`. Captures query signature before awaiting, discards stale or aborted responses, and invalidates on filter/sort updates, `refresh()`, and mutations |
+| `fetchAll(opts?)` | `{ disableCache?: boolean; signal?: AbortSignal }` | Fetches unpaginated dataset (`pageSize: 0`, `sideChannel: true`) into `unpaginatedData`/`allData` without mutating `pageData`, `currentPage`, `pageSize`, or `rowCount`. Captures query signature before awaiting, discards stale or aborted responses, and invalidates on filter/sort updates, `refresh()`, `setEncryption()`/`clearEncryption()`, `setPageDataHandler()`, and mutations |
 | `refresh(hardRefresh?)` | `boolean` | Re-runs the handler; overrides cache if `hardRefresh = true` |
 | `setFilter(filter)` | `IDataFilter \| null` | Updates active filter criteria and resets to page 1 |
 | `setSortList(sorts)` | `IDataSort[]` | Updates sort order and resets to page 1 |

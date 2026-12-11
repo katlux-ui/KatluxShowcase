@@ -154,7 +154,7 @@ KTabs
 						tr
 							td fetchAll
 							td (opts?: { disableCache?: boolean; signal?: AbortSignal }) => Promise&lt;TRow[]&gt;
-							td Fetches the full unpaginated dataset (pageSize: 0) without altering active pagination; discards stale/aborted responses and invalidates on filter, sort, or refresh
+							td Side-channel fetch for the full unpaginated dataset (pageSize: 0) into unpaginatedData/allData without mutating pageData, currentPage, pageSize, or rowCount; discards stale/aborted responses and invalidates on filter, sort, refresh, encryption, or handler changes
 						tr
 							td setPageDataHandler
 							td

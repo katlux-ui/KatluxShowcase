@@ -277,6 +277,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this.encryption = encryption
 		this._invalidateRangeCache()
 		this._invalidateVerifiedStream()
+		this._invalidateUnpaginatedData()
 	}
 
 	clearEncryption(): void {
@@ -286,6 +287,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this.encryption = undefined
 		this._invalidateRangeCache()
 		this._invalidateVerifiedStream()
+		this._invalidateUnpaginatedData()
 	}
 
 	setContextKey(key: string) {
@@ -297,6 +299,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this.pageDataHandler = handler
 		this._invalidateRangeCache()
 		this._invalidateVerifiedStream()
+		this._invalidateUnpaginatedData()
 		await this.loadPageData()
 	}
 
@@ -523,8 +526,10 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	/**
 	 * Fetches the complete unpaginated dataset from the server (e.g. for charts or exports).
-	 * Passes pageSize: 0 to the page data handler without modifying this provider's active paginated `pageSize`.
-	 * Stores the result in `_allData` and returns it.
+	 * Passes `pageSize: 0` and `sideChannel: true` to `pageDataHandler` without mutating
+	 * `pageData`, `currentPage`, `pageSize`, `rowCount`, or `_allData`.
+	 * Stores the result in `_unpaginatedData` (exposed via `unpaginatedData` and `allData`
+	 * while the active query signature matches), calls `notify()`, and returns the rows.
 	 */
 	override async fetchAll(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]> {
 		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server)) return []
