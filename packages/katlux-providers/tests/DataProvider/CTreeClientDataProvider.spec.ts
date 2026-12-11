@@ -188,7 +188,8 @@ describe('CTreeClientDataProvider - BUG-042 Tree Filtering & Sorting on Encrypte
 					hmacKey,
 					kdfIterations: 1000,
 					searchIndex: true,
-					fields: ['text']
+					fields: ['text'],
+					trigramFields: ['text']
 				}
 			})
 
@@ -230,7 +231,8 @@ describe('CTreeClientDataProvider - BUG-042 Tree Filtering & Sorting on Encrypte
 					hmacKey,
 					kdfIterations: 1000,
 					searchIndex: true,
-					fields: ['name']
+					fields: ['name'],
+					trigramFields: ['name']
 				}
 			})
 

@@ -189,6 +189,7 @@ describe('AEncryptionProvider', () => {
 					key: 'flat-data-key-secret',
 					hmacKey: 'flat-bidx-key-secret',
 					fields: ['email'],
+					blindIndexFields: ['email'],
 					searchIndex: true,
 					kdfIterations: 1000
 				}

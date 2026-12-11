@@ -34,7 +34,8 @@ describe('Pre-Encrypted Ingest & Search Indexing', () => {
 				hmacKey: hmacSecret,
 				preEncrypted: true,
 				searchIndex: true,
-				fields: ['name', 'tin']
+				fields: ['name', 'tin'],
+				trigramFields: ['name']
 			}
 		})
 
@@ -99,7 +100,8 @@ describe('Pre-Encrypted Ingest & Search Indexing', () => {
 				hmacKey: hmacSecret,
 				preEncrypted: true,
 				searchIndex: true,
-				fields: ['name', 'email']
+				fields: ['name', 'email'],
+				trigramFields: ['name']
 			}
 		})
 
@@ -150,7 +152,8 @@ describe('Pre-Encrypted Ingest & Search Indexing', () => {
 				hmacKey: hmacSecret,
 				preEncrypted: true,
 				searchIndex: true,
-				fields: ['tin']
+				fields: ['tin'],
+				blindIndexFields: ['tin']
 			}
 		})
 

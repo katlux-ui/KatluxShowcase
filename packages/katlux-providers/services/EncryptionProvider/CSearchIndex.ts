@@ -49,6 +49,10 @@ export class CSearchIndex {
 	private _rawKeyMaterial?: TKeyProvider
 	private _index = new WeakMap<object, Map<string, ISearchIndexRowEntry>>()
 	private _indexedFields: Set<string>
+	private _baseFields: Set<string>
+	private _blindIndexFields?: Set<string>
+	private _trigramFields?: Set<string>
+	private _explicitTokenFieldSelection: boolean = false
 	private _fieldBuckets = new Map<string, Set<string>>()
 	private _bucketToRows = new Map<string, Map<string, Set<TDataRow>>>()
 	private _decryptedRowResolver?: (row: TDataRow) => unknown
@@ -60,8 +64,20 @@ export class CSearchIndex {
 			throw new Error('[CSearchIndex] ERR_BIDX_MISSING_HMAC_KEY: CSearchIndex requires a dedicated HMAC key.')
 		}
 		this._rawKeyMaterial = keyMaterial
+		this._baseFields = new Set(fields)
 		this._indexedFields = new Set(fields)
 		this.options = options || {}
+		if (options?.blindIndexFields !== undefined || options?.trigramFields !== undefined) {
+			this._explicitTokenFieldSelection = true
+			this._blindIndexFields = new Set((options.blindIndexFields ?? []).filter((f): f is string => typeof f === 'string' && f.length > 0))
+			this._trigramFields = new Set((options.trigramFields ?? []).filter((f): f is string => typeof f === 'string' && f.length > 0))
+			for (const f of this._blindIndexFields) {
+				this._indexedFields.add(f)
+			}
+			for (const f of this._trigramFields) {
+				this._indexedFields.add(f)
+			}
+		}
 		if (options?.minSearchLength !== undefined) {
 			this.minSearchLength = options.minSearchLength
 		}
@@ -83,11 +99,38 @@ export class CSearchIndex {
 	}
 
 	setFields(fields: string[]): void {
+		this._explicitTokenFieldSelection = false
+		this._blindIndexFields = undefined
+		this._trigramFields = undefined
+		this._baseFields = new Set(fields)
 		this._indexedFields = new Set(fields)
 	}
 
 	isFieldIndexed(field: string): boolean {
+		if (this._explicitTokenFieldSelection) {
+			return this._indexedFields.has(field)
+		}
 		return this._indexedFields.size === 0 || this._indexedFields.has(field)
+	}
+
+	isFieldBlindIndexed(field: string): boolean {
+		if (this._explicitTokenFieldSelection) {
+			return Boolean(this._blindIndexFields?.has(field))
+		}
+		if (this._baseFields.size > 0) {
+			return this._baseFields.has(field)
+		}
+		return this._indexedFields.size === 0
+	}
+
+	isFieldTrigramIndexed(field: string): boolean {
+		if (this._explicitTokenFieldSelection) {
+			return Boolean(this._trigramFields?.has(field))
+		}
+		if (this._baseFields.size > 0) {
+			return this._baseFields.has(field)
+		}
+		return this._indexedFields.size === 0
 	}
 
 	setDecryptedRowResolver(resolver?: (row: TDataRow) => unknown): void {
@@ -287,9 +330,11 @@ export class CSearchIndex {
 			this._index.set(rowObj, fieldMap)
 		}
 
-		const fieldsToProcess = this._indexedFields.size > 0
+		const fieldsToProcess = this._explicitTokenFieldSelection
 			? Array.from(this._indexedFields)
-			: Object.keys(plaintextFields || rowObj)
+			: (this._indexedFields.size > 0
+				? Array.from(this._indexedFields)
+				: Object.keys(plaintextFields || rowObj))
 
 		for (const field of fieldsToProcess) {
 			const rawVal = plaintextFields && plaintextFields[field] !== undefined
@@ -298,15 +343,23 @@ export class CSearchIndex {
 
 			const rangeBuckets = this.options.rangeBuckets || this.options.shadowBuckets
 			const bucketConfig = rangeBuckets?.[field]
+			const shouldBlindIndex = this.isFieldBlindIndexed(field)
+			const shouldTrigrams = this.isFieldTrigramIndexed(field)
 
 			if (rawVal !== undefined && rawVal !== null && !this._isEncryptedEnvelope(rawVal)) {
 				let token = ''
 				let trigrams = new Set<string>()
-				try {
-					token = await this.computeToken(rawVal, field)
-					trigrams = await this.computeTrigramTokens(rawVal, field)
-				} catch {
-					// Fallback when only rangeBuckets is active or rawKeyMaterial is a placeholder
+				if (shouldBlindIndex || shouldTrigrams) {
+					try {
+						if (shouldBlindIndex) {
+							token = await this.computeToken(rawVal, field)
+						}
+						if (shouldTrigrams) {
+							trigrams = await this.computeTrigramTokens(rawVal, field)
+						}
+					} catch {
+						// Fallback when only rangeBuckets is active or rawKeyMaterial is a placeholder
+					}
 				}
 
 				let bucket: string | undefined
@@ -317,10 +370,12 @@ export class CSearchIndex {
 					}
 				}
 
-				fieldMap.set(field, { token, trigrams, bucket })
+				if (shouldBlindIndex || shouldTrigrams || bucket !== undefined) {
+					fieldMap.set(field, { token, trigrams, bucket })
+				}
 			} else if (this._isEncryptedEnvelope(rawVal)) {
-				const precomputedToken = rowObj[`${field}_bidx`] || rowObj[`${field}_token`]
-				const precomputedTri = rowObj[`${field}_trigrams`] || rowObj[`${field}_tri`]
+				const precomputedToken = shouldBlindIndex ? (rowObj[`${field}_bidx`] || rowObj[`${field}_token`]) : undefined
+				const precomputedTri = shouldTrigrams ? (rowObj[`${field}_trigrams`] || rowObj[`${field}_tri`]) : undefined
 				const precomputedBucket = rowObj[`${field}_bucket`] ?? rowObj[`${field}_bkt`]
 
 				const trigramsSet = new Set<string>()
@@ -455,6 +510,8 @@ export class CSearchIndex {
 			indexedFields: this._indexedFields,
 			getEntry: (row, field) => this.getEntry(row, field),
 			getRowFieldValue: (row, key) => this._getRowFieldValue(row, key),
+			isFieldBlindIndexed: (field) => this.isFieldBlindIndexed(field),
+			isFieldTrigramIndexed: (field) => this.isFieldTrigramIndexed(field),
 			computeToken: (term, fieldOrOpts) => this.computeToken(term, fieldOrOpts),
 			computeTrigramTokens: (term, fieldOrOpts) => this.computeTrigramTokens(term, fieldOrOpts),
 			resolveBucketsForRange: (op, val, fieldOrCfg, known, fieldName) => this.resolveBucketsForRange(op, val, fieldOrCfg, known, fieldName),
@@ -520,6 +577,12 @@ export class CSearchIndex {
 	 * or any queries that may yield candidate false positives in stage-1 blind index filtering).
 	 */
 	requiresPostVerification(filter: IDataFilter | unknown): boolean {
-		return filterRequiresPostVerification(filter, this.options, this._indexedFields, this.minSearchLength)
+		return filterRequiresPostVerification(
+			filter,
+			this.options,
+			this._indexedFields,
+			this.minSearchLength,
+			(field) => this.isFieldBlindIndexed(field)
+		)
 	}
 }

@@ -207,6 +207,7 @@ describe('BUG-030: Blind Index Dedicated HMAC Key & Domain Separation', () => {
 					key: dataKey,
 					hmacKey: hmacSecret,
 					fields: ['name'],
+					blindIndexFields: ['name'],
 					searchIndex: true
 				}
 			})

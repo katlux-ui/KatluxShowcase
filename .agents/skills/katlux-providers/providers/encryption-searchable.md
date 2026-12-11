@@ -40,12 +40,14 @@ Katlux solves privacy-preserving queries through a decoupled, multi-tiered searc
 
 1. **`blindIndex` (`_bidx`) [Toggle 1 - Opt-In]**:
    - **Enables**: Exact match (`==`, `!=`, `in`, `nin`).
+   - **Explicit Field Opt-In (`blindIndexFields`)**: Configure `blindIndexFields` on `IProviderEncryptionOptions` (as a `string[]` backed by `hmacKey` or a per-field keyring map) or `ISearchIndexOptions`. Providing `hmacKey` or `searchIndex: true` alone **never** auto-indexes every field in `encryption.fields` — unindexed encrypted fields remain pure randomized AEAD ciphertext with zero companion search tokens and zero HMAC/trigram derivation overhead.
    - **Controlled Leak**: Deterministic equality preserves frequency distribution.
    - **Security Warning**:
      > [!CAUTION]
      > **Never blind-index low-cardinality fields or structured/bounded identifiers.** If applied to status, boolean, gender, or small enums, an attacker can recover plaintexts via frequency analysis without having the HMAC key. Similarly, **national ID numbers (including SSNs) and phone numbers** have predictable formats and bounded keyspaces and are **not** high-entropy/safe for blind indexing (vulnerable to offline enumeration). Apply blind indexing strictly to genuinely high-entropy unique identifiers (e.g. `email`, random `uuid`, cryptographic tokens).
 2. **`trigrams` (`_trigrams`) [Toggle 2 - Opt-In]**:
    - **Enables**: Substring search (`contains`, `like`) for terms $\ge 3$ characters.
+   - **Explicit Field Opt-In (`trigramFields`)**: Configure `trigramFields` on `IProviderEncryptionOptions` (as a `string[]` backed by `hmacKey` or a per-field keyring map) or `ISearchIndexOptions`. Fields opted only into `blindIndexFields` never emit trigram tokens, and fields omitted from both lists remain pure randomized AEAD ciphertext.
    - **Controlled Leak**: Substring overlap patterns and approximate string length.
    - **Security Warning**:
      > [!WARNING]

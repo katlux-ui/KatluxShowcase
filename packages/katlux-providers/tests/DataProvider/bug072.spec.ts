@@ -38,7 +38,8 @@ describe('Server Providers Outbound Filter Rewriting, Tree Expand Isolation & Si
 					key: AES_KEY,
 					hmacKey: HMAC_KEY,
 					searchIndex: true,
-					fields: ['ssn', 'email']
+					fields: ['ssn', 'email'],
+					blindIndexFields: ['ssn', 'email']
 				}
 			})
 
@@ -87,7 +88,8 @@ describe('Server Providers Outbound Filter Rewriting, Tree Expand Isolation & Si
 					key: AES_KEY,
 					hmacKey: HMAC_KEY,
 					searchIndex: true,
-					fields: ['ssn']
+					fields: ['ssn'],
+					trigramFields: ['ssn']
 				}
 			})
 
@@ -126,7 +128,8 @@ describe('Server Providers Outbound Filter Rewriting, Tree Expand Isolation & Si
 					key: AES_KEY,
 					hmacKey: HMAC_KEY,
 					searchIndex: true,
-					fields: ['ssn']
+					fields: ['ssn'],
+					blindIndexFields: ['ssn']
 				}
 			})
 

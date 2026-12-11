@@ -226,7 +226,8 @@ export function filterRequiresPostVerification(
 	filter: unknown,
 	options: ISearchIndexOptions,
 	indexedFields: Set<string>,
-	minSearchLength: number
+	minSearchLength: number,
+	isFieldBlindIndexed?: (field: string) => boolean
 ): boolean {
 	if (!filter || typeof filter !== 'object' || (filter as IFilterNodeLike).active === false) return false
 	const norm = normalizeFilter(filter)
@@ -236,7 +237,7 @@ export function filterRequiresPostVerification(
 	const normOp = typeof op === 'string' ? op.toLowerCase().trim() : op
 
 	if (normOp === SEARCH_FILTER_NOT_OPERATOR) {
-		return filterRequiresPostVerification(norm.field, options, indexedFields, minSearchLength)
+		return filterRequiresPostVerification(norm.field, options, indexedFields, minSearchLength, isFieldBlindIndexed)
 	}
 
 	const isCompound =
@@ -249,7 +250,7 @@ export function filterRequiresPostVerification(
 		const subFilters: unknown[] = Array.isArray(norm.field)
 			? norm.field
 			: (typeof norm.field === 'object' && norm.field !== null ? Object.values(norm.field as Record<string, unknown>) : [])
-		return subFilters.some(sf => filterRequiresPostVerification(sf, options, indexedFields, minSearchLength))
+		return subFilters.some(sf => filterRequiresPostVerification(sf, options, indexedFields, minSearchLength, isFieldBlindIndexed))
 	}
 
 	const fields = typeof norm.field === 'object' && norm.field !== null
@@ -321,6 +322,7 @@ export function filterRequiresPostVerification(
 
 		const isExplicitlyIndexed = indexedFields.size > 0 && indexedFields.has(key)
 		if (!isExplicitlyIndexed && indexedFields.size > 0) return true
+		if ((isExactEq || isInOp) && isFieldBlindIndexed && !isFieldBlindIndexed(key)) return true
 
 		if (!isExactEq && !isInOp) {
 			return true

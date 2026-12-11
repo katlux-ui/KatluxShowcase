@@ -110,15 +110,16 @@ KTabs
 									  }
 									})
 							KPanel
-								template(#header) 8 · Blind Index Search (CSearchIndex)
+								template(#header) 8 · Selective Blind Index &amp; Trigram Search (CSearchIndex)
 								pre.code-preview.
 									const provider = new CFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
 									    key: () => useAuth().getSessionKey(),
 									    hmacKey: () => useAuth().getHmacIndexKey(),
-									    fields: ['email', 'phone'],
-									    searchIndex: true // Keeps memory encrypted at rest
+									    fields: ['email', 'fullName', 'ssn'], // ssn stays pure randomized AEAD ciphertext
+									    blindIndexFields: ['email'], // exact-match (_bidx) opt-in only
+									    trigramFields: ['fullName'] // substring (_trigrams) opt-in only
 									  }
 									})
 			template(#code)
@@ -254,13 +255,23 @@ KTabs
 						tr
 							td searchIndex
 							td boolean
-							td false
-							td Enables HMAC-SHA256 blind indexing and trigram substring search over encrypted fields via #[code CSearchIndex]. Recommended for large datasets to keep data encrypted at rest in memory.
+							td undefined
+							td Controls HMAC-SHA256 search indexing behavior. Set to #[code false] to suppress search-token generation even when #[code hmacKey] or field lists are present. Indexed fields must be explicitly declared via #[code blindIndexFields] and/or #[code trigramFields]; configuring #[code hmacKey] or #[code searchIndex: true] alone never auto-indexes every field in #[code fields].
 						tr
 							td hmacKey
 							td string | CryptoKey | (() =&gt; Promise&lt;string | CryptoKey&gt;)
 							td undefined
-							td Dedicated HMAC key used for blind indexing and trigram generation (independent of data encryption key for domain separation).
+							td Dedicated HMAC key used strictly for fields explicitly opted into #[code blindIndexFields] and/or #[code trigramFields] (independent of data encryption key for domain separation). Unlisted encrypted fields remain pure randomized AEAD ciphertext with zero companion search tokens.
+						tr
+							td blindIndexFields
+							td string[] | Record&lt;string, IBlindIndexFieldConfig | IBlindIndexKeyring&gt;
+							td undefined
+							td Explicit opt-in list (derived from #[code hmacKey] into #[code *_bidx] columns) or per-field keyring map for deterministic HMAC-SHA256 equality search tokens (#[code ==], #[code !=], #[code in], #[code nin]). Fields omitted from this list receive zero blind-index tokens.
+						tr
+							td trigramFields
+							td string[] | Record&lt;string, ITrigramFieldConfig | IBlindIndexKeyring&gt;
+							td undefined
+							td Explicit opt-in list (derived from #[code hmacKey] into #[code *_trigrams] columns) or per-field keyring map for HMAC-SHA256 substring trigram search tokens (#[code contains], #[code like]). Fields omitted from this list receive zero trigram tokens.
 						tr
 							td preEncrypted
 							td boolean

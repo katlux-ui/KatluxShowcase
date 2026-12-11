@@ -1,13 +1,14 @@
 # [TASK-211] SECURITY: Restrict hmacKey search token generation to explicitly indexed fields
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/providers`
 - **Type**: `Security`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:13:35.219Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-12-11
+- **Closed At**: 2026-12-11T10:46:54.045Z
 
 ---
 
@@ -37,7 +38,7 @@ Wave 4 (SSE Query Capability Matrix) — Searchable tokens (`_bidx`, `_trigrams`
 
 ## 5. Acceptance Criteria
 
-- [ ] Only generate blind-index or trigram tokens for fields explicitly opted into indexing rather than every encrypted field when hmacKey is configured
-- [ ] Unindexed encrypted fields remain pure randomized AEAD ciphertext with zero companion search tokens
-- [ ] Add unit tests verifying selective field indexing when hmacKey is present
-- [ ] Remove the automatic loop over encryption.fields in outboundFilter.ts:119-130 when hmacKey is provided so both Priority-1 metadata leakage and Priority-4 redundant HMAC/trigram CPU and memory overhead are eliminated.
+- [x] Only generate blind-index or trigram tokens for fields explicitly opted into indexing rather than every encrypted field when hmacKey is configured
+- [x] Unindexed encrypted fields remain pure randomized AEAD ciphertext with zero companion search tokens
+- [x] Add unit tests verifying selective field indexing when hmacKey is present
+- [x] Remove the automatic loop over encryption.fields in outboundFilter.ts:119-130 when hmacKey is provided so both Priority-1 metadata leakage and Priority-4 redundant HMAC/trigram CPU and memory overhead are eliminated.

@@ -1037,12 +1037,27 @@
       {
         "name": "fields",
         "type": "string[]",
-        "description": "Field-level encryption target field list"
+        "description": "Field-level encryption target field list (unlisted in blindIndexFields/trigramFields stay pure randomized AEAD ciphertext with zero search tokens)"
+      },
+      {
+        "name": "hmacKey",
+        "type": "TKeyProvider",
+        "description": "Dedicated HMAC key used strictly for fields explicitly opted into blindIndexFields and/or trigramFields (never auto-indexes all fields)"
+      },
+      {
+        "name": "blindIndexFields",
+        "type": "string[] | Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring>",
+        "description": "Explicit opt-in list or keyring map for deterministic HMAC-SHA256 blind-index (*_bidx) equality tokens"
+      },
+      {
+        "name": "trigramFields",
+        "type": "string[] | Record<string, ITrigramFieldConfig | IBlindIndexKeyring>",
+        "description": "Explicit opt-in list or keyring map for HMAC-SHA256 trigram (*_trigrams) substring search tokens"
       },
       {
         "name": "searchIndex",
         "type": "boolean",
-        "description": "Enables deterministic HMAC blind indexing and trigram search sets"
+        "description": "Controls HMAC search indexing behavior (set false to disable; indexed fields must still be explicitly declared via blindIndexFields/trigramFields)"
       },
       {
         "name": "kdf",

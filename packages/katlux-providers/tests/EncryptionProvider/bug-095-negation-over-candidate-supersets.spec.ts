@@ -469,6 +469,7 @@ describe('BUG-095: Negation Over Candidate Supersets & Tri-State Stage-1 Evaluat
 					hmacKey: hmacSecret,
 					searchIndex: true,
 					fields: ['name', 'salary'],
+					trigramFields: ['name'],
 					rangeBuckets: {
 						salary: { type: 'stepped', step: 25000, min: 0, max: 150000, allowSensitiveBucket: true }
 					}

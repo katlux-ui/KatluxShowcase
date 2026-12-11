@@ -458,43 +458,95 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		}
 	}
 
+	private _extractConfiguredFieldNames(
+		fieldSpec?: string[] | Record<string, unknown>
+	): string[] {
+		if (!fieldSpec) return []
+		if (Array.isArray(fieldSpec)) {
+			return fieldSpec.filter((f): f is string => typeof f === 'string' && f.length > 0)
+		}
+		if (typeof fieldSpec === 'object') {
+			return Object.keys(fieldSpec).filter(f => f.length > 0)
+		}
+		return []
+	}
+
+	private _extractKeyFromFieldMap(
+		fieldSpec?: string[] | Record<string, unknown>
+	): TKeyProvider | undefined {
+		if (!fieldSpec || Array.isArray(fieldSpec) || typeof fieldSpec !== 'object') return undefined
+		for (const entry of Object.values(fieldSpec)) {
+			if (!entry || typeof entry !== 'object') continue
+			const cfg = entry as {
+				keyring?: { activeKid?: string; keys?: Record<string, { key?: TKeyProvider }> }
+				activeKid?: string
+				keys?: Record<string, { key?: TKeyProvider }>
+			}
+			const keyring = cfg.keyring ?? cfg
+			if (keyring?.activeKid && keyring.keys?.[keyring.activeKid]?.key) {
+				return keyring.keys[keyring.activeKid].key
+			}
+			if (keyring?.keys) {
+				const firstKey = Object.values(keyring.keys).find(k => k?.key)?.key
+				if (firstKey) return firstKey
+			}
+		}
+		return undefined
+	}
+
 	protected _initSearchIndex(): void {
 		if (this.encryption?.key && this.encryption?.hmacKey && areKeysIdentical(this.encryption.key, this.encryption.hmacKey)) {
 			throw new Error('[AEncryptedClientProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
 		}
 		const rangeBuckets = this.encryption?.rangeBuckets || this.encryption?.shadowBuckets
-		if (this.encryption?.enabled && (this.encryption.searchIndex || rangeBuckets)) {
-			if (this.encryption.searchIndex && !this.encryption.hmacKey) {
+		const allowHmacSearch = this.encryption?.searchIndex !== false
+		const blindIndexFields = allowHmacSearch
+			? this._extractConfiguredFieldNames(this.encryption?.blindIndexFields)
+			: []
+		const trigramFields = allowHmacSearch
+			? this._extractConfiguredFieldNames(this.encryption?.trigramFields)
+			: []
+		const hasExplicitHmacFields = blindIndexFields.length > 0 || trigramFields.length > 0
+		const hasRangeBuckets = Boolean(rangeBuckets && Object.keys(rangeBuckets).length > 0)
+
+		if (this.encryption?.enabled) {
+			const derivedMapKey =
+				this._extractKeyFromFieldMap(this.encryption.blindIndexFields) ??
+				this._extractKeyFromFieldMap(this.encryption.trigramFields)
+			const effectiveHmacKey = this.encryption.hmacKey ?? derivedMapKey
+
+			if ((this.encryption.searchIndex === true || hasExplicitHmacFields) && !effectiveHmacKey) {
 				throw new Error('[AEncryptedClientProvider] ERR_BIDX_MISSING_HMAC_KEY: searchIndex requires a dedicated hmacKey to be configured.')
 			}
-			const keyMaterial = this.encryption.hmacKey || 'shadow-range-bucket-placeholder-key'
-			if (keyMaterial && !(typeof keyMaterial === 'object' && keyMaterial !== null && 'publicKey' in keyMaterial)) {
-				const fields = Array.from(new Set([
-					...(this.encryption.fields || []),
-					...Object.keys(rangeBuckets || {})
-				]))
-				this._searchIndex = new CSearchIndex(
-					keyMaterial as TKeyProvider,
-					fields,
-					{
-						minSearchLength: this.encryption.minSearchLength ?? 3,
-						rangeBuckets,
-						idKey: this.idKey,
-						allowLegacyUnscopedTokens: this.encryption.allowLegacyUnscopedTokens ?? false,
-						locale: this.encryption.locale,
-						asciiFold: this.encryption.asciiFold,
-						normalizer: this.encryption.normalizer,
-						kdfIterations: this.encryption.kdfIterations,
-						maxAllowedIterations: this.encryption.maxAllowedIterations,
-						allowSensitiveBucket: this.encryption.allowSensitiveBucket,
-						rangeBucketPolicy: this.encryption.rangeBucketPolicy
-					}
-				)
-				this._searchIndex.setDecryptedRowResolver((row) => this.getDecryptedRow(row))
+
+			if (hasExplicitHmacFields || hasRangeBuckets) {
+				const keyMaterial = effectiveHmacKey || 'shadow-range-bucket-placeholder-key'
+				if (keyMaterial && !(typeof keyMaterial === 'object' && keyMaterial !== null && 'publicKey' in keyMaterial)) {
+					this._searchIndex = new CSearchIndex(
+						keyMaterial as TKeyProvider,
+						[],
+						{
+							minSearchLength: this.encryption.minSearchLength ?? 3,
+							blindIndexFields,
+							trigramFields,
+							rangeBuckets,
+							idKey: this.idKey,
+							allowLegacyUnscopedTokens: this.encryption.allowLegacyUnscopedTokens ?? false,
+							locale: this.encryption.locale,
+							asciiFold: this.encryption.asciiFold,
+							normalizer: this.encryption.normalizer,
+							kdfIterations: this.encryption.kdfIterations,
+							maxAllowedIterations: this.encryption.maxAllowedIterations,
+							allowSensitiveBucket: this.encryption.allowSensitiveBucket,
+							rangeBucketPolicy: this.encryption.rangeBucketPolicy
+						}
+					)
+					this._searchIndex.setDecryptedRowResolver((row) => this.getDecryptedRow(row))
+					return
+				}
 			}
-		} else {
-			this._searchIndex = undefined
 		}
+		this._searchIndex = undefined
 	}
 
 	setEncryption(encryption?: IProviderEncryptionOptions): void {
@@ -541,8 +593,10 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 
 	private async _indexEncryptedRows(encryptedRows: TRow[], plainRows: unknown[]): Promise<void> {
 		if (!this._searchIndex) return
+		const indexedFields = Array.from(this._searchIndex.indexedFields)
+		if (indexedFields.length === 0) return
 		await Promise.all(encryptedRows.map((encRow, idx) => {
-			const plainFields = this._extractPlainFields(plainRows[idx], this.encryption?.fields)
+			const plainFields = this._extractPlainFields(plainRows[idx], indexedFields)
 			return this._searchIndex!.indexRow(encRow, plainFields)
 		}))
 	}
@@ -551,12 +605,13 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		if (!this.isEncryptionEnabled || !rows || rows.length === 0) {
 			return rows
 		}
-		const plainRows = this._searchIndex
-			? rows.map(r => this._extractPlainFields(r, this.encryption?.fields))
+		const indexedFields = this._searchIndex ? Array.from(this._searchIndex.indexedFields) : []
+		const plainRows = this._searchIndex && indexedFields.length > 0
+			? rows.map(r => this._extractPlainFields(r, indexedFields))
 			: []
 		const encryptedRows = await encryptRows(rows, this.encryption, this._getApiUrl(), this.idKey)
 		// encryptRows preserves 1-to-1 input array ordering; index i in encryptedRows corresponds to rows[i]
-		if (this._searchIndex) {
+		if (this._searchIndex && indexedFields.length > 0) {
 			await this._indexEncryptedRows(encryptedRows, plainRows)
 		}
 		return encryptedRows

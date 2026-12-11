@@ -148,8 +148,11 @@ KTabs
 						  encryption: {
 						    enabled: true,
 						    key: () => useAuth().getSessionKey(), // Obtain dynamically per session (never store in runtimeConfig.public)
+						    hmacKey: () => useAuth().getHmacIndexKey(), // Dedicated HMAC key for explicitly opted-in fields only
 						    decryptOnSSR: false,
-						    fields: ['name', 'email', 'salary'],
+						    fields: ['name', 'email', 'salary'], // salary remains pure randomized AEAD ciphertext (unindexed)
+						    blindIndexFields: ['name', 'email'],
+						    trigramFields: ['name', 'email'],
 						    kdf: 'hkdf',
 						    kdfIterations: 100_000 // Edge/Cloudflare Workers cap PBKDF2 at 100,000 iterations
 						  }
@@ -292,6 +295,8 @@ const serverSideEncryptedDataProvider = new CAPIFlatServerDataProvider({
 		hmacKey: () => ensureServerDemoHmacKey(),
 		decryptOnSSR: false,
 		fields: ['name', 'email', 'salary'],
+		blindIndexFields: ['name', 'email'],
+		trigramFields: ['name', 'email'],
 		kdf: 'hkdf',
 		kdfIterations: 100_000
 	}

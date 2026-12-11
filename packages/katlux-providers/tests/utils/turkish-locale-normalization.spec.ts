@@ -375,6 +375,7 @@ describe('BUG-033: Turkish Locale and Unicode Normalization Parity', () => {
 					searchIndex: true,
 					hmacKey: 'test-hmac-key-flat-client-provider-12345',
 					fields: ['city'],
+					blindIndexFields: ['city'],
 					asciiFold: true
 				}
 			})

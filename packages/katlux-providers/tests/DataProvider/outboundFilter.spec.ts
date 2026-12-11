@@ -15,6 +15,8 @@ describe('outboundFilter (BUG-121)', () => {
 		hmacKey: HMAC_KEY,
 		searchIndex: true,
 		fields: ['score', 'email'],
+		blindIndexFields: ['score', 'email'],
+		trigramFields: ['score', 'email'],
 		rangeBuckets: {
 			score: {
 				type: 'stepped',
@@ -25,7 +27,7 @@ describe('outboundFilter (BUG-121)', () => {
 		}
 	})
 
-	it('populates blindIndexFields and trigramFields alongside rangeBuckets when hmacKey is configured', async () => {
+	it('populates explicitly opted-in blindIndexFields and trigramFields alongside rangeBuckets when hmacKey is configured', async () => {
 		const options = await buildEncryptedFilterRewriteOptions(createEncryptionConfig())
 
 		expect(options).not.toBeNull()
@@ -103,7 +105,8 @@ describe('ServerDataProvider outbound filter security (BUG-104)', () => {
 			kid: 'test-kid',
 			hmacKey: HMAC_KEY,
 			searchIndex: true,
-			fields: ['ssn']
+			fields: ['ssn'],
+			blindIndexFields: ['ssn']
 		}
 
 		const flatProvider = new CAPIFlatServerDataProvider({

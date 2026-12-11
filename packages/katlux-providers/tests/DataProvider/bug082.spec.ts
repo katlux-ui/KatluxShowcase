@@ -116,7 +116,8 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 					key: AES_KEY,
 					hmacKey: HMAC_KEY,
 					searchIndex: true,
-					fields: ['name']
+					fields: ['name'],
+					trigramFields: ['name']
 				}
 			})
 
@@ -187,7 +188,8 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 					key: AES_KEY,
 					hmacKey: HMAC_KEY,
 					searchIndex: true,
-					fields: ['name']
+					fields: ['name'],
+					trigramFields: ['name']
 				}
 			})
 
@@ -393,7 +395,8 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 					key: AES_KEY,
 					hmacKey: HMAC_KEY,
 					searchIndex: true,
-					fields: ['name']
+					fields: ['name'],
+					trigramFields: ['name']
 				}
 			})
 

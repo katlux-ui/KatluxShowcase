@@ -505,6 +505,10 @@ export interface IMigrationSummary {
  */
 export interface ISearchIndexOptions extends INormalizeOptions {
 	minSearchLength?: number
+	/** Explicit opt-in list of fields for deterministic HMAC-SHA256 blind-index equality tokens */
+	blindIndexFields?: string[]
+	/** Explicit opt-in list of fields for HMAC-SHA256 trigram substring search tokens */
+	trigramFields?: string[]
 	rangeBuckets?: Record<string, TRangeBucketConfig>
 	shadowBuckets?: Record<string, TRangeBucketConfig>
 	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
@@ -549,6 +553,8 @@ export interface ISearchIndexEvalContext {
 	indexedFields: Set<string>
 	getEntry(row: TDataRow, field: string): ISearchIndexRowEntry | undefined
 	getRowFieldValue(row: TDataRow, key: string): unknown
+	isFieldBlindIndexed?: (field: string) => boolean
+	isFieldTrigramIndexed?: (field: string) => boolean
 	computeToken: (term: unknown, fieldOrOptions?: string | IBlindIndexOptions) => Promise<string>
 	computeTrigramTokens: (term: unknown, fieldOrOptions?: string | IBlindIndexOptions) => Promise<Set<string>>
 	resolveBucketsForRange: (

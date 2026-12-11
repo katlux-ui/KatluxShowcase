@@ -224,7 +224,8 @@ describe('CFlatClientDataProvider - BUG-042 Client Filtering & Sorting on Encryp
 					hmacKey,
 					kdfIterations: 1000,
 					searchIndex: true,
-					fields: ['name']
+					fields: ['name'],
+					trigramFields: ['name']
 				}
 			})
 
@@ -265,7 +266,8 @@ describe('CFlatClientDataProvider - BUG-042 Client Filtering & Sorting on Encryp
 					hmacKey,
 					kdfIterations: 1000,
 					searchIndex: true,
-					fields: ['text']
+					fields: ['text'],
+					trigramFields: ['text']
 				}
 			})
 

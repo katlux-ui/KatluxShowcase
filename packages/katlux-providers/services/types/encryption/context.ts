@@ -1,6 +1,12 @@
 import type { IEncryptedPayload, TKeyProvider, IDecryptErrorInfo } from './envelope'
 import type { IKeyPair, TCbcKeyProvider, IKeyPinningStore, IVerifyAndPinOptions } from './keyring'
-import type { TRangeBucketConfig, IRangeBucketPolicyOverride } from './search'
+import type {
+	TRangeBucketConfig,
+	IRangeBucketPolicyOverride,
+	IBlindIndexFieldConfig,
+	IBlindIndexKeyring,
+	ITrigramFieldConfig
+} from './search'
 import type { TEncryptionAlgorithm, TProviderEncryptionAlgorithm, TKdfStrategy, TKdfHash } from './algorithms'
 
 /**
@@ -21,7 +27,9 @@ export interface IBaseEncryptionProviderOptions {
 	allowedAlgorithms?: TEncryptionAlgorithm[]
 	/**
 	 * Dedicated HMAC key for search indexing and blind index computation.
-	 * Required when searchIndex is enabled. Must never default to or share the AES data encryption key.
+	 * Used only for fields explicitly opted into `blindIndexFields` and/or `trigramFields`
+	 * (unlisted encrypted fields remain pure randomized AEAD ciphertext with zero companion search tokens).
+	 * Must never default to or share the AES data encryption key.
 	 */
 	hmacKey?: TKeyProvider
 	/**
@@ -217,8 +225,29 @@ export interface IProviderEncryptionOptions extends IEncryptionOperationOptions 
 	 * at rest before persisting into IndexedDB/storage, and decrypts them upon flush.
 	 */
 	encryptBinary?: boolean
-	/** Enable HMAC-SHA256 blind indexing and trigram search index on encrypted fields for local DataProviders */
+	/**
+	 * Controls HMAC-SHA256 search indexing behavior.
+	 * Set to `false` to disable search-index token generation even when `hmacKey` or field lists are present.
+	 * Fields to index must still be explicitly declared via `blindIndexFields` and/or `trigramFields` —
+	 * setting `searchIndex: true` or `hmacKey` alone never auto-indexes every field in `fields`.
+	 */
 	searchIndex?: boolean
+	/**
+	 * Explicit opt-in list or per-field keyring/column map of encrypted fields for deterministic
+	 * HMAC-SHA256 blind-index (`*_bidx`) equality tokens (`==`, `!=`, `in`, `nin`).
+	 * - `string[]`: Derives a keyring from `hmacKey` and builds `${field}_bidx` configs strictly for these fields.
+	 * - `Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring>`: Explicit per-field keyring/column map.
+	 * Unlisted encrypted fields remain pure randomized AEAD ciphertext with zero blind-index tokens.
+	 */
+	blindIndexFields?: string[] | Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring>
+	/**
+	 * Explicit opt-in list or per-field keyring/column map of encrypted fields for HMAC-SHA256
+	 * trigram (`*_trigrams`) substring search tokens (`contains`, `like`).
+	 * - `string[]`: Derives a keyring from `hmacKey` and builds `${field}_trigrams` configs strictly for these fields.
+	 * - `Record<string, ITrigramFieldConfig | IBlindIndexKeyring>`: Explicit per-field keyring/column map.
+	 * Unlisted encrypted fields remain pure randomized AEAD ciphertext with zero trigram tokens.
+	 */
+	trigramFields?: string[] | Record<string, ITrigramFieldConfig | IBlindIndexKeyring>
 	/**
 	 * Explicitly permits sending plaintext filters for encrypted fields in outbound server queries
 	 * when no searchable encryption rewrite configuration is available (in non-strict mode).

@@ -321,7 +321,8 @@ describe('TASK-148: Server-Side Negation Over Candidate Supersets in rewriteEncr
 					kid: 'task148-test-kid',
 					hmacKey,
 					searchIndex: true,
-					fields: ['bio']
+					fields: ['bio'],
+					trigramFields: ['bio']
 				}
 			})
 			await provider.setAPIUrl('/api/records')

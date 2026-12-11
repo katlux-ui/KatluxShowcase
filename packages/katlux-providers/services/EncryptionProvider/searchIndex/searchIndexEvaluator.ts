@@ -630,7 +630,8 @@ export async function compileTriStateFilterEvaluator(
 				(Array.isArray(filterValue) || filterValue instanceof Set))
 
 		if (bucketConfig && (isRangeOperator(op) || isDiscreteBucketOp)) {
-			const tokenFallback = isDiscreteBucketOp
+			const canUseBlindIndex = ctx.isFieldBlindIndexed ? ctx.isFieldBlindIndexed(key) : true
+			const tokenFallback = isDiscreteBucketOp && canUseBlindIndex
 				? await buildBlindIndexCheck(ctx, op, key, filterValue)
 				: undefined
 			checks.push({
@@ -641,7 +642,22 @@ export async function compileTriStateFilterEvaluator(
 		}
 
 		const isExplicitlyIndexed = !isWhitelistEmpty && ctx.indexedFields.has(key)
-		if ((isExplicitlyIndexed || isWhitelistEmpty) && isBlindIndexOperator(op)) {
+		const usesEqualityToken =
+			op === EDataFilterOperator.Equal ||
+			op === EDataFilterOperator.NotEqual ||
+			((op === EDataFilterOperator.In || op === EDataFilterOperator.NotIn) &&
+				(Array.isArray(filterValue) || filterValue instanceof Set))
+		const usesTrigramToken =
+			isContainsLikeOperator(op) ||
+			((op === EDataFilterOperator.In || op === EDataFilterOperator.NotIn) &&
+				typeof filterValue === 'string')
+		const hasTokenIndexForOp = usesEqualityToken
+			? (ctx.isFieldBlindIndexed ? ctx.isFieldBlindIndexed(key) : (isExplicitlyIndexed || isWhitelistEmpty))
+			: (usesTrigramToken
+				? (ctx.isFieldTrigramIndexed ? ctx.isFieldTrigramIndexed(key) : (isExplicitlyIndexed || isWhitelistEmpty))
+				: (isExplicitlyIndexed || isWhitelistEmpty))
+
+		if (hasTokenIndexForOp && isBlindIndexOperator(op)) {
 			checks.push({
 				isIndexed: true,
 				fn: await buildBlindIndexCheck(ctx, op, key, filterValue)

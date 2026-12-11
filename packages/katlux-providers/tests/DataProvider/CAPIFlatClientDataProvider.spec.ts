@@ -50,7 +50,9 @@ describe('BUG-037: Optimistic Mutations Encrypted Cache Invariants & Blind Index
 				hmacKey,
 				searchIndex: true,
 				strict: true,
-				fields: ['secretNotes', 'ssn']
+				fields: ['secretNotes', 'ssn'],
+				blindIndexFields: ['secretNotes'],
+				trigramFields: ['secretNotes']
 			}
 		})
 
@@ -150,7 +152,8 @@ describe('BUG-037: Optimistic Mutations Encrypted Cache Invariants & Blind Index
 				hmacKey,
 				searchIndex: true,
 				strict: true,
-				fields: ['diagnosis']
+				fields: ['diagnosis'],
+				blindIndexFields: ['diagnosis']
 			}
 		})
 
@@ -213,7 +216,8 @@ describe('BUG-037: Optimistic Mutations Encrypted Cache Invariants & Blind Index
 				hmacKey,
 				searchIndex: true,
 				strict: true,
-				fields: ['classifiedNote']
+				fields: ['classifiedNote'],
+				blindIndexFields: ['classifiedNote']
 			}
 		})
 

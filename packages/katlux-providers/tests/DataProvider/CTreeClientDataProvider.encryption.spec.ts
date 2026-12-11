@@ -195,6 +195,7 @@ describe('CTreeClientDataProvider Encryption Suite (DEBT-005)', () => {
 				key: secretKey,
 				hmacKey: 'dedicated-test-hmac-key',
 				fields: ['label'],
+				trigramFields: ['label'],
 				searchIndex: true
 			}
 		})

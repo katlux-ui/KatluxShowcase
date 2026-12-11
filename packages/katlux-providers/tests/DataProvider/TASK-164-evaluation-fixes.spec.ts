@@ -316,6 +316,7 @@ describe('TASK-164: Evaluation fixes', () => {
 						keyId: 'ssr-k1',
 						hmacKey: 'ssr-hmac-key-1',
 						fields: ['secret'],
+						blindIndexFields: ['secret'],
 						searchIndex: true,
 						preEncrypted: true
 						// decryptOnSSR omitted (defaults to false)
@@ -350,6 +351,7 @@ describe('TASK-164: Evaluation fixes', () => {
 						keyId: 'ssr-k2',
 						hmacKey: 'ssr-hmac-key-2',
 						fields: ['secret'],
+						blindIndexFields: ['secret'],
 						searchIndex: true,
 						preEncrypted: true,
 						decryptOnSSR: true

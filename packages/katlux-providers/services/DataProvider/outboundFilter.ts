@@ -13,15 +13,24 @@ export const DEFAULT_BLIND_INDEX_KID = 'default'
 export function collectEncryptedFieldNames(encryption?: IProviderEncryptionOptions): Set<string> {
 	const fields = new Set<string>()
 	if (!encryption) return fields
-	const enc = encryption as IProviderEncryptionOptions &
-		Partial<Pick<IEncryptedFilterRewriteOptions, 'blindIndexFields' | 'trigramFields'>>
 	if (Array.isArray(encryption.fields)) {
 		for (const f of encryption.fields) {
 			if (typeof f === 'string' && f) fields.add(f)
 		}
 	}
-	for (const mapName of ['blindIndexFields', 'trigramFields', 'rangeBuckets', 'shadowBuckets'] as const) {
-		const map = enc[mapName]
+	for (const fieldSpec of [encryption.blindIndexFields, encryption.trigramFields] as const) {
+		if (Array.isArray(fieldSpec)) {
+			for (const f of fieldSpec) {
+				if (typeof f === 'string' && f) fields.add(f)
+			}
+		} else if (fieldSpec && typeof fieldSpec === 'object') {
+			for (const f of Object.keys(fieldSpec)) {
+				if (f) fields.add(f)
+			}
+		}
+	}
+	for (const mapName of ['rangeBuckets', 'shadowBuckets'] as const) {
+		const map = encryption[mapName]
 		if (map && typeof map === 'object') {
 			for (const f of Object.keys(map)) {
 				if (f) fields.add(f)
@@ -64,7 +73,7 @@ export async function buildEncryptedFilterRewriteOptions(
 	encryption: IProviderEncryptionOptions
 ): Promise<IEncryptedFilterRewriteOptions | null> {
 	const enc = encryption as IProviderEncryptionOptions &
-		Partial<Pick<IEncryptedFilterRewriteOptions, 'version' | 'maxCandidateTokens' | 'knownBuckets' | 'blindIndexFields' | 'trigramFields'>>
+		Partial<Pick<IEncryptedFilterRewriteOptions, 'version' | 'maxCandidateTokens' | 'knownBuckets'>>
 
 	if (encryption.key && encryption.hmacKey && areKeysIdentical(encryption.key, encryption.hmacKey)) {
 		throw new Error('[Katlux Providers] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
@@ -88,52 +97,71 @@ export async function buildEncryptedFilterRewriteOptions(
 	if (enc.allowSensitiveBucket !== undefined) options.allowSensitiveBucket = enc.allowSensitiveBucket
 
 	const rangeBuckets = enc.rangeBuckets || enc.shadowBuckets
-	if (rangeBuckets && typeof rangeBuckets === 'object') {
+	if (rangeBuckets && typeof rangeBuckets === 'object' && Object.keys(rangeBuckets).length > 0) {
 		options.rangeBuckets = rangeBuckets
 		configured = true
 	}
 
-	if (enc.blindIndexFields && typeof enc.blindIndexFields === 'object') {
+	const allowHmacSearch = encryption.searchIndex !== false
+	const blindIndexFieldList = Array.isArray(enc.blindIndexFields)
+		? enc.blindIndexFields.filter((f): f is string => typeof f === 'string' && f.length > 0)
+		: []
+	const trigramFieldList = Array.isArray(enc.trigramFields)
+		? enc.trigramFields.filter((f): f is string => typeof f === 'string' && f.length > 0)
+		: []
+
+	if (allowHmacSearch && !Array.isArray(enc.blindIndexFields) && enc.blindIndexFields && typeof enc.blindIndexFields === 'object' && Object.keys(enc.blindIndexFields).length > 0) {
 		options.blindIndexFields = { ...enc.blindIndexFields }
 		configured = true
 	}
-	if (enc.trigramFields && typeof enc.trigramFields === 'object') {
+	if (allowHmacSearch && !Array.isArray(enc.trigramFields) && enc.trigramFields && typeof enc.trigramFields === 'object' && Object.keys(enc.trigramFields).length > 0) {
 		options.trigramFields = { ...enc.trigramFields }
 		configured = true
+	}
+
+	const activeBlindIndexList = allowHmacSearch ? blindIndexFieldList : []
+	const activeTrigramList = allowHmacSearch ? trigramFieldList : []
+	const needsDerivedHmacKey = activeBlindIndexList.length > 0 || activeTrigramList.length > 0
+
+	if (needsDerivedHmacKey && !encryption.hmacKey) {
+		throw new Error('[Katlux Providers] ERR_BIDX_MISSING_HMAC_KEY: String-array blindIndexFields or trigramFields require a dedicated hmacKey to rewrite outbound encrypted filters.')
 	}
 
 	if (encryption.searchIndex === true && !encryption.hmacKey && !options.blindIndexFields && !options.trigramFields) {
 		throw new Error('[Katlux Providers] ERR_BIDX_MISSING_HMAC_KEY: searchIndex requires a dedicated hmacKey, blindIndexFields, or trigramFields to rewrite outbound encrypted filters.')
 	}
 
-	if (encryption.hmacKey && encryption.searchIndex !== false && Array.isArray(encryption.fields) && encryption.fields.length > 0) {
+	if (needsDerivedHmacKey && encryption.hmacKey) {
 		const hmacKey = await CKeyManager.deriveBlindIndexHmacKey(encryption.hmacKey, {
 			kdfIterations: encryption.kdfIterations,
 			maxAllowedIterations: encryption.maxAllowedIterations
 		})
 		const kid = encryption.activeKid || encryption.kid || DEFAULT_BLIND_INDEX_KID
 		const keyring = { activeKid: kid, keys: { [kid]: { key: hmacKey, status: 'active' as const } } }
-		const blindIndexFields: Record<string, IBlindIndexFieldConfig> = options.blindIndexFields
-			? { ...(options.blindIndexFields as Record<string, IBlindIndexFieldConfig>) }
-			: {}
-		const trigramFields: Record<string, ITrigramFieldConfig> = options.trigramFields
-			? { ...(options.trigramFields as Record<string, ITrigramFieldConfig>) }
-			: {}
-		for (const field of encryption.fields) {
-			if (!blindIndexFields[field] && !trigramFields[field]) {
+
+		if (activeBlindIndexList.length > 0) {
+			const blindIndexFields: Record<string, IBlindIndexFieldConfig> = {}
+			for (const field of activeBlindIndexList) {
 				blindIndexFields[field] = {
 					keyring,
 					column: `${field}_bidx`
 				}
+			}
+			options.blindIndexFields = blindIndexFields
+			configured = true
+		}
+
+		if (activeTrigramList.length > 0) {
+			const trigramFields: Record<string, ITrigramFieldConfig> = {}
+			for (const field of activeTrigramList) {
 				trigramFields[field] = {
 					keyring,
 					column: `${field}_trigrams`
 				}
 			}
+			options.trigramFields = trigramFields
+			configured = true
 		}
-		options.blindIndexFields = blindIndexFields
-		options.trigramFields = trigramFields
-		configured = true
 	}
 
 	return configured ? options : null
@@ -168,7 +196,7 @@ export async function prepareOutboundFilter(
 			return filter
 		}
 		throw new Error(
-			'[Katlux Providers] ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK: Refusing to send a filter on encrypted field(s) to the server in plaintext. Configure searchable encryption (searchIndex + hmacKey, blindIndexFields, trigramFields or rangeBuckets) for the filtered field(s), or explicitly opt in with allowPlaintextServerFilter: true.'
+			'[Katlux Providers] ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK: Refusing to send a filter on encrypted field(s) to the server in plaintext. Configure explicit searchable encryption (blindIndexFields, trigramFields, or rangeBuckets) for the filtered field(s), or explicitly opt in with allowPlaintextServerFilter: true.'
 		)
 	}
 
@@ -177,7 +205,7 @@ export async function prepareOutboundFilter(
 
 	if (filterReferencesFields(outbound, encryptedFields)) {
 		throw new Error(
-			'[Katlux Providers] ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK: Refusing to send a filter on encrypted field(s) to the server in plaintext. Configure searchable encryption (searchIndex + hmacKey, blindIndexFields, trigramFields or rangeBuckets) for the filtered field(s).'
+			'[Katlux Providers] ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK: Refusing to send a filter on encrypted field(s) to the server in plaintext. Configure explicit searchable encryption (blindIndexFields, trigramFields, or rangeBuckets) for the filtered field(s).'
 		)
 	}
 	return outbound

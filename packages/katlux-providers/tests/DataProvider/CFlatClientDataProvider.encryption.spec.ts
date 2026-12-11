@@ -226,6 +226,8 @@ describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
 				key: secretKey,
 				hmacKey: 'dedicated-test-hmac-key',
 				fields: ['name'],
+				blindIndexFields: ['name'],
+				trigramFields: ['name'],
 				searchIndex: true
 			}
 		})
@@ -274,6 +276,7 @@ describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
 				key: secretKey,
 				hmacKey: 'dedicated-hmac-key-different-from-enc-secret!',
 				fields: ['name'],
+				blindIndexFields: ['name'],
 				searchIndex: true
 			}
 		})
@@ -384,7 +387,8 @@ describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
 				key: secretKey,
 				hmacKey: 'dedicated-bidx-hmac-key32bytes!',
 				searchIndex: true,
-				fields: ['email'] // ONLY email is encrypted and blind-indexed; status is plaintext
+				fields: ['email'], // ONLY email is encrypted and blind-indexed; status is plaintext
+				blindIndexFields: ['email']
 			}
 		})
 
@@ -440,7 +444,9 @@ describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
 				key: secretKey,
 				hmacKey: 'dedicated-bidx-hmac-key32bytes!',
 				searchIndex: true,
-				fields: ['name', 'notes']
+				fields: ['name', 'notes'],
+				blindIndexFields: ['name', 'notes'],
+				trigramFields: ['name', 'notes']
 			}
 		})
 
@@ -644,6 +650,7 @@ describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
 				key: secretKey,
 				hmacKey: hmacSecret,
 				fields: ['name'],
+				blindIndexFields: ['name'],
 				searchIndex: true,
 				kdfIterations: 100_000
 			}
@@ -671,6 +678,7 @@ describe('CFlatClientDataProvider Encryption Suite (DEBT-005)', () => {
 			key: secretKey,
 			hmacKey: hmacSecret,
 			fields: ['name'],
+			blindIndexFields: ['name'],
 			searchIndex: true,
 			kdfIterations: 100_000
 		})
