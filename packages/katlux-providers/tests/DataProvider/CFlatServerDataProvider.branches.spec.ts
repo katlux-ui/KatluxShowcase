@@ -39,9 +39,8 @@ describe('CFlatServerDataProvider — branch coverage', () => {
 		errSpy.mockRestore()
 	})
 
-	it('hasMore, loadMore, fetchAll, refresh, and cancelPending cover pagination and unpaginated branches', async () => {
+	it('nextPage, fetchAll, refresh, and cancelPending cover pagination and unpaginated branches', async () => {
 		const dp = new CFlatServerDataProvider({ pageSize: 2 })
-		expect(dp.hasMore).toBe(false)
 		expect(await dp.fetchAll()).toEqual([])
 
 		const handler = vi.fn().mockImplementation(async (page: number, pageSize: number) => {
@@ -55,15 +54,15 @@ describe('CFlatServerDataProvider — branch coverage', () => {
 		})
 
 		await dp.setPageDataHandler(handler)
-		expect(dp.hasMore).toBe(true)
+		expect(dp.pageData).toEqual([{ id: 1 }, { id: 2 }])
 
-		await dp.loadMore()
-		expect(dp.pageData).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }])
-		expect(dp.hasMore).toBe(false)
+		await dp.nextPage()
+		expect(dp.currentPage).toBe(2)
+		expect(dp.pageData).toEqual([{ id: 3 }])
 
-		// loadMore when hasMore is false is a no-op
+		// nextPage on the final page is a no-op
 		const callsBefore = handler.mock.calls.length
-		await dp.loadMore()
+		await dp.nextPage()
 		expect(handler.mock.calls.length).toBe(callsBefore)
 
 		const all = await dp.fetchAll()

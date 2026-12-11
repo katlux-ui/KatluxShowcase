@@ -1,15 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
-import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
 import { CAPITreeServerDataProvider } from '#providers/DataProvider/CAPITreeServerDataProvider'
 import { CTreeServerDataProvider } from '#providers/DataProvider/CTreeServerDataProvider'
 import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
 import { prepareOutboundFilter } from '#providers/DataProvider/outboundFilter'
 import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
 import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
-import { EDataFilterOperator, type IDataFilter, type IDataResult } from '#providers/types'
+import { EDataFilterOperator, type IDataFilter } from '#providers/types'
 
-describe('BUG-072: Server Providers Outbound Filter Rewriting, hasMore Final Page, and loadMore Decoupling', () => {
+describe('Server Providers Outbound Filter Rewriting, Tree Expand Isolation & Side-Channel Requests', () => {
 	const AES_KEY = 'bug072-aes-encryption-key-material-32'
 	const HMAC_KEY = 'bug072-hmac-blind-index-key-material!'
 
@@ -327,75 +326,8 @@ describe('BUG-072: Server Providers Outbound Filter Rewriting, hasMore Final Pag
 		})
 	})
 
-	describe('2. hasMore Calculation in Paginated vs Accumulating Mode (CFlatServerDataProvider)', () => {
-		it('returns false on final page (page 3 of 25 records, pageSize 10) in paginated mode', async () => {
-			const totalRows = Array.from({ length: 25 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` }))
-			const provider = new CFlatServerDataProvider({ pageSize: 10 })
-
-			await provider.setPageDataHandler(async (page, size) => {
-				const start = (page - 1) * size
-				return {
-					rows: totalRows.slice(start, start + size),
-					rowCount: totalRows.length
-				}
-			})
-
-			// Page 1: 10 of 25
-			expect(provider.currentPage).toBe(1)
-			expect(provider.pageData.length).toBe(10)
-			expect(provider.allData.length).toBe(10)
-			expect(provider.hasMore).toBe(true)
-
-			// Page 2: 10 of 25
-			await provider.setCurrentPage(2)
-			expect(provider.currentPage).toBe(2)
-			expect(provider.pageData.length).toBe(10)
-			expect(provider.hasMore).toBe(true)
-
-			// Page 3 (final page): _allData.length is 5 < 25, yet hasMore MUST be false
-			await provider.setCurrentPage(3)
-			expect(provider.currentPage).toBe(3)
-			expect(provider.pageData.length).toBe(5)
-			expect(provider.allData.length).toBe(5)
-			expect(provider.hasMore).toBe(false)
-		})
-
-		it('tracks hasMore accurately across loadMore() accumulation and fetchAll() (dual case)', async () => {
-			const totalRows = Array.from({ length: 25 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` }))
-			const provider = new CFlatServerDataProvider({ pageSize: 10 })
-
-			await provider.setPageDataHandler(async (page, size) => {
-				if (size === 0) return { rows: totalRows, rowCount: totalRows.length }
-				const start = (page - 1) * size
-				return {
-					rows: totalRows.slice(start, start + size),
-					rowCount: totalRows.length
-				}
-			})
-
-			expect(provider.hasMore).toBe(true)
-
-			// fetchAll() sets _allData to 25 rows without changing pageData or currentPage
-			await provider.fetchAll()
-			expect(provider.currentPage).toBe(1)
-			expect(provider.hasMore).toBe(true)
-
-			// loadMore() accumulates page 2 -> 20 rows, still hasMore
-			await provider.loadMore()
-			expect(provider.currentPage).toBe(1)
-			expect(provider.pageData.length).toBe(20)
-			expect(provider.hasMore).toBe(true)
-
-			// loadMore() accumulates page 3 -> 25 rows, hasMore becomes false
-			await provider.loadMore()
-			expect(provider.currentPage).toBe(1)
-			expect(provider.pageData.length).toBe(25)
-			expect(provider.hasMore).toBe(false)
-		})
-	})
-
-	describe('3. loadMore() Decoupled from _currentPage, In-Flight Filter Races & ID-less Deduplication', () => {
-		it('does not mutate currentPage on expand/toggle or loadMore() in CTreeClientDataProvider, CTreeServerDataProvider, and CAPITreeServerDataProvider', async () => {
+	describe('2. Tree Expand/Toggle Pagination Isolation & RequestProvider Side-Channel', () => {
+		it('does not mutate currentPage on expand/toggle in CTreeClientDataProvider and CTreeServerDataProvider', async () => {
 			// A. Client tree provider
 			const treeClient = new CTreeClientDataProvider({
 				idKey: 'id',
@@ -411,15 +343,13 @@ describe('BUG-072: Server Providers Outbound Filter Rewriting, hasMore Final Pag
 			])
 
 			expect(treeClient.currentPage).toBe(1)
-			expect(treeClient.hasMore).toBe(true)
 
 			treeClient.expand(1)
 			expect(treeClient.currentPage).toBe(1)
 
-			await treeClient.loadMore()
+			await treeClient.nextPage()
 			expect(treeClient.currentPage).toBe(2)
 			expect(treeClient.pageData.length).toBe(2)
-			expect(treeClient.hasMore).toBe(true)
 
 			// B. Server tree provider (CTreeServerDataProvider)
 			const treeServer = new CTreeServerDataProvider({
@@ -444,148 +374,9 @@ describe('BUG-072: Server Providers Outbound Filter Rewriting, hasMore Final Pag
 
 			expect(treeServer.currentPage).toBe(1)
 			expect(treeServer.pageData.map((r: any) => r.id)).toEqual([1, 2])
-			expect(treeServer.hasMore).toBe(true)
 
 			treeServer.toggleNode(1)
 			expect(treeServer.currentPage).toBe(1)
-
-			await treeServer.loadMore()
-			expect(treeServer.currentPage).toBe(1)
-			expect(treeServer.pageData.map((r: any) => r.id)).toEqual([1, 2, 3, 4])
-			expect(treeServer.hasMore).toBe(true)
-
-			await treeServer.loadMore()
-			expect(treeServer.currentPage).toBe(1)
-			expect(treeServer.pageData.map((r: any) => r.id)).toEqual([1, 2, 3, 4, 5])
-			expect(treeServer.hasMore).toBe(false)
-
-			// C. API server tree provider (CAPITreeServerDataProvider)
-			const mockFetch = vi.fn().mockImplementation(async (_url: string, opts: any) => {
-				const page = opts?.query?.pageNumber ?? 1
-				const size = opts?.query?.pageSize ?? 2
-				const start = (page - 1) * size
-				return {
-					rows: allTreeRows.slice(start, start + size),
-					rowCount: allTreeRows.length
-				}
-			})
-			vi.stubGlobal('$fetch', mockFetch)
-			;(globalThis as any).$fetch = mockFetch
-
-			const apiTreeServer = new CAPITreeServerDataProvider({
-				idKey: 'id',
-				parentKey: 'parentId',
-				pageSize: 2
-			})
-			await apiTreeServer.setAPIUrl('/api/tree')
-			expect(apiTreeServer.currentPage).toBe(1)
-			expect(apiTreeServer.pageData.map((r: any) => r.id)).toEqual([1, 2])
-
-			await apiTreeServer.loadMore()
-			expect(apiTreeServer.currentPage).toBe(1)
-			expect(apiTreeServer.pageData.map((r: any) => r.id)).toEqual([1, 2, 3, 4])
-		})
-
-		it('discards stale in-flight loadMore() chunk when filter changes mid-request and prevents pending debounced loadMore()', async () => {
-			const provider = new CFlatServerDataProvider<{ id: number; group: string }>({
-				pageSize: 2,
-				filterDebounce: 300
-			})
-
-			let resolvePage2!: (res: IDataResult<{ id: number; group: string }>) => void
-			const page2Promise = new Promise<IDataResult<{ id: number; group: string }>>((resolve) => {
-				resolvePage2 = resolve
-			})
-
-			let callCount = 0
-			await provider.setPageDataHandler(async (page, _size, filter) => {
-				callCount++
-				if (callCount === 1) {
-					return {
-						rows: [{ id: 1, group: 'A' }, { id: 2, group: 'A' }],
-						rowCount: 10
-					}
-				}
-				if (page === 2 && !filter) {
-					return page2Promise
-				}
-				return {
-					rows: [{ id: 100, group: 'B' }],
-					rowCount: 1
-				}
-			})
-
-			expect(provider.pageData.map(r => r.id)).toEqual([1, 2])
-
-			// Start loadMore() for page 2 of unfiltered query
-			const loadMorePromise = provider.loadMore()
-
-			// While page 2 is in flight, change filter (non-immediate / debounced)
-			provider.setFilter({
-				operator: EDataFilterOperator.Equal,
-				field: { group: 'B' },
-				active: true
-			}, false)
-
-			// Resolve the stale page 2 response from the old filter
-			resolvePage2({
-				rows: [{ id: 3, group: 'A' }, { id: 4, group: 'A' }],
-				rowCount: 10
-			})
-			await loadMorePromise
-
-			// Stale chunk must NOT be appended to pageData
-			expect(provider.pageData.map(r => r.id)).toEqual([1, 2])
-
-			// Cancel debounced timer cleanly and apply immediate filter
-			await provider.setFilter({
-				operator: EDataFilterOperator.Equal,
-				field: { group: 'B' },
-				active: true
-			}, true)
-			expect(provider.pageData.map(r => r.id)).toEqual([100])
-			expect(provider.hasMore).toBe(false)
-		})
-
-		it('deduplicates rows without an explicit id key using composite field-content keys across loadMore()', async () => {
-			const provider = new CFlatServerDataProvider<{ label: string; score: number }>({
-				pageSize: 2
-			})
-
-			await provider.setPageDataHandler(async (page) => {
-				if (page === 1) {
-					return {
-						rows: [
-							{ label: 'Alpha', score: 10 },
-							{ label: 'Beta', score: 20 }
-						],
-						rowCount: 4
-					}
-				}
-				// Page 2 re-delivers 'Alpha' (no id!) alongside a genuinely new 'Gamma'
-				return {
-					rows: [
-						{ label: 'Alpha', score: 10 },
-						{ label: 'Gamma', score: 30 }
-					],
-					rowCount: 4
-				}
-			})
-
-			expect(provider.pageData.length).toBe(2)
-
-			await provider.loadMore()
-			expect(provider.pageData).toEqual([
-				{ label: 'Alpha', score: 10 },
-				{ label: 'Beta', score: 20 },
-				{ label: 'Gamma', score: 30 }
-			])
-			expect(provider.currentPage).toBe(1)
-
-			// Calling loadMore() again when server repeats the same ID-less rows does not duplicate
-			await provider.loadMore()
-			expect(provider.pageData.length).toBe(3)
-			expect(provider.hasMore).toBe(false)
 		})
 
 		it('RequestProvider sideChannel suppresses onDataReceived and preserves lastUrl/lastOptions on the instance', async () => {

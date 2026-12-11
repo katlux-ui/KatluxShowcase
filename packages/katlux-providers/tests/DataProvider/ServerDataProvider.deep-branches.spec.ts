@@ -147,9 +147,8 @@ describe('CFlatServerDataProvider deep branch coverage', () => {
 		expect(provider.pageData).toEqual([{ id: 2 }])
 	})
 
-	it('handles hasMore, loadMore, activePageLoad waiting, and query change during accumulate', async () => {
+	it('handles nextPage and stops cleanly at the final page', async () => {
 		const provider = new CFlatServerDataProvider<{ id: number }>({ pageSize: 2 })
-		expect(provider.hasMore).toBe(false)
 
 		provider.pageDataHandler = vi.fn(async (page: number) => {
 			if (page === 1) return { rows: [{ id: 1 }, { id: 2 }], rowCount: 4 }
@@ -157,26 +156,15 @@ describe('CFlatServerDataProvider deep branch coverage', () => {
 		})
 
 		await provider.loadPageData()
-		expect(provider.hasMore).toBe(true)
+		expect(provider.pageData).toEqual([{ id: 1 }, { id: 2 }])
 
-		await provider.loadMore()
-		expect(provider.pageData).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }])
-		expect(provider.hasMore).toBe(false)
+		await provider.nextPage()
+		expect(provider.currentPage).toBe(2)
+		expect(provider.pageData).toEqual([{ id: 3 }, { id: 4 }])
 
-		// loadMore when hasMore is false is a no-op
-		await provider.loadMore()
+		// nextPage on the final page is a no-op
+		await provider.nextPage()
 		expect(provider.pageDataHandler).toHaveBeenCalledTimes(2)
-
-		// loadMore waits for _activePageLoad even if it rejects
-		const provider2 = new CFlatServerDataProvider<{ id: number }>({ pageSize: 2 })
-		let rejectActive!: (e: any) => void
-		provider2.pageDataHandler = vi.fn(() => new Promise((_, rej) => { rejectActive = rej })) as any
-		const active = provider2.loadPageData()
-		const morePromise = provider2.loadMore()
-		rejectActive(new Error('fail'))
-		await active
-		await morePromise
-		expect(provider2.error).toBeInstanceOf(Error)
 	})
 
 	it('handles fetchAll returning null and refresh(hardRefresh)', async () => {
@@ -348,7 +336,7 @@ describe('CTreeServerDataProvider deep branch coverage', () => {
 		expect(provider.pageData).toEqual([{ id: 2 }])
 	})
 
-	it('handles loadMore, refresh, fetchAll caching, and resolveRangeRows', async () => {
+	it('handles nextPage, refresh, fetchAll caching, and resolveRangeRows', async () => {
 		const provider = new CTreeServerDataProvider<{ id: number }>({ pageSize: 2 })
 		provider.pageDataHandler = vi.fn(async (page: number) => ({
 			rows: [{ id: (page - 1) * 2 + 1 }, { id: (page - 1) * 2 + 2 }],
@@ -356,11 +344,11 @@ describe('CTreeServerDataProvider deep branch coverage', () => {
 		}))
 
 		await provider.loadPageData()
-		expect(provider.hasMore).toBe(true)
+		expect(provider.pageData).toEqual([{ id: 1 }, { id: 2 }])
 
-		await provider.loadMore()
-		expect(provider.pageData).toHaveLength(4)
-		expect(provider.hasMore).toBe(false)
+		await provider.nextPage()
+		expect(provider.currentPage).toBe(2)
+		expect(provider.pageData).toEqual([{ id: 3 }, { id: 4 }])
 
 		// fetchAll caches result
 		const all1 = await provider.fetchAll()
@@ -379,7 +367,8 @@ describe('CTreeServerDataProvider deep branch coverage', () => {
 		const range = await provider.resolveRangeRows(0, 3)
 		expect(range).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }])
 
-		// refresh
+		// refresh reloads current page (reset to page 1 first)
+		await provider.setCurrentPage(1)
 		await provider.refresh(true)
 		expect(provider.pageData).toEqual([{ id: 1 }, { id: 2 }])
 	})

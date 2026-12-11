@@ -3,9 +3,8 @@ import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClie
 import { ECacheStrategy } from '#providers/types'
 
 describe('CAPIFlatClientDataProvider branch coverage', () => {
-	it('handles setData, allData, _extractRowId, _resetIndexTrackers, and hasMore', () => {
+	it('handles setData, allData, _extractRowId, and _resetIndexTrackers', () => {
 		const dp = new CAPIFlatClientDataProvider({ apiUrl: '/api/items', pageSize: 5 })
-		expect(dp.hasMore).toBe(false)
 
 		dp.allData = [{ id: 1 }, undefined as any, { _id: 'm2' }]
 		expect(dp.allData).toHaveLength(3)

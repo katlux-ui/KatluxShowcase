@@ -192,7 +192,13 @@ export function useVirtualDataset<T = TDataRow>(
 		scrollThreshold: options.scrollThreshold,
 		onThresholdReach: () => {
 			const dp = dpBridge.rawProvider
-			if (!toValue(options.virtualScroll) && typeof dp?.nextPage === 'function' && dp.hasMore) {
+			if (
+				!toValue(options.virtualScroll) &&
+				typeof dp?.nextPage === 'function' &&
+				dpBridge.rowCount.value > 0 &&
+				effectivePageSize.value > 0 &&
+				(dpBridge.currentPage.value * effectivePageSize.value) < dpBridge.rowCount.value
+			) {
 				dp.nextPage()
 			}
 			options.onThresholdReach?.()

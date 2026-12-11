@@ -3,14 +3,13 @@ import { CFlatClientDataProvider } from '../../services/DataProvider/CFlatClient
 import { EDataFilterOperator } from '../../services/types'
 
 describe('ADataProvider base branch coverage', () => {
-	it('handles setPageSize, setCurrentPage, hasMore, filter/sort resets, and subscribe lifecycle', async () => {
+	it('handles setPageSize, setCurrentPage, filter/sort resets, and subscribe lifecycle', async () => {
 		const dp = new CFlatClientDataProvider({
 			idKey: 'id',
 			pageSize: 10
 		})
 		await dp.setData(Array.from({ length: 25 }, (_, i) => ({ id: i + 1, name: `Item ${i + 1}` })))
 		expect(dp.rowCount).toBe(25)
-		expect(dp.hasMore).toBe(true)
 		expect(dp.pageData).toHaveLength(10)
 
 		await dp.setCurrentPage(2)
@@ -19,17 +18,14 @@ describe('ADataProvider base branch coverage', () => {
 
 		dp.setPageSize(5)
 		expect(dp.pageSize).toBe(5)
-		expect(dp.hasMore).toBe(true)
 		expect(dp.pageData).toHaveLength(5)
 
 		dp.setPageSize(0)
 		expect(dp.pageSize).toBe(0)
-		expect(dp.hasMore).toBe(false)
 		expect(dp.pageData).toHaveLength(25)
 
 		dp.setPageSize(5)
 		expect(dp.pageSize).toBe(5)
-		expect(dp.hasMore).toBe(true)
 		expect(dp.pageData).toHaveLength(5)
 
 		const listener = vi.fn()

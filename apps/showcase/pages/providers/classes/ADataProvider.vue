@@ -103,18 +103,6 @@ table.api-table
 			td Lifecycle hook invoked whenever #[code sortList] or #[code locale] changes. Subclasses override this to mark sort caches dirty or invalidate unpaginated caches.
 		tr
 			td
-				code protected mergeUniqueRows
-			td
-				code mergeUniqueRows(existing: TRow[], incoming: TRow[]): TRow[]
-			td Merges incoming rows onto existing rows during accumulation (#[code loadMore]), deduplicating by #[code idKey] (or JSON fallback).
-		tr
-			td
-				code protected applyAccumulatedPageData
-			td
-				code applyAccumulatedPageData(merged: TRow[], targetPage: number): void
-			td Updates #[code pageData] and #[code _loadedThroughPage] during an accumulation session without mutating #[code currentPage].
-		tr
-			td
 				code protected _querySignature
 			td
 				code _querySignature(): string

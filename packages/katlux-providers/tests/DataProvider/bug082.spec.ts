@@ -136,7 +136,6 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 			expect(provider.pageData.map((r: any) => r.id)).toEqual([1, 3])
 			expect(provider.pageData.map((r: any) => r.name)).toEqual(['katlux-toolkit', 'my-katlux-app'])
 			expect(provider.rowCount).toBe(2)
-			expect(provider.hasMore).toBe(false)
 
 			// Telemetry debug log emitted for the 2 discarded false positives
 			expect(debugSpy).toHaveBeenCalledWith(
@@ -265,7 +264,6 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 			expect(fetchedPages).toEqual([1, 2, 3])
 			expect(provider.pageData.map((r: any) => r.id)).toEqual([1, 4, 7, 10, 11])
 			expect(provider.rowCount).toBe(7)
-			expect(provider.hasMore).toBe(true)
 
 			// Navigating to Page 2 serves remaining 2 verified rows without re-fetching pages 1..3
 			const callsBeforePage2 = fetchedPages.length
@@ -273,7 +271,6 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 			expect(fetchedPages.length).toBe(callsBeforePage2)
 			expect(provider.pageData.map((r: any) => r.id)).toEqual([13, 15])
 			expect(provider.rowCount).toBe(7)
-			expect(provider.hasMore).toBe(false)
 
 			// Navigating back to Page 1 also reuses the verified stream
 			await provider.setCurrentPage(1)
@@ -287,7 +284,7 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 			expect(provider.pageData.map((r: any) => r.id)).toEqual([1, 4, 7, 10, 11])
 		})
 
-		it('handles loadMore(), fetchAll(), and virtual scroll resolveRangeRows() with contiguous verified windows', async () => {
+		it('handles nextPage(), fetchAll(), and virtual scroll resolveRangeRows() with contiguous verified windows', async () => {
 			const cipher = new CWebCryptoEncryptionProvider(AES_KEY)
 
 			// 12 server candidates, every odd id is true match, every even id is trigram FP -> 6 true matches
@@ -324,17 +321,15 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 
 			// Page 1 (size 3): verified ids [1, 3, 5]
 			expect(provider.pageData.map((r: any) => r.id)).toEqual([1, 3, 5])
-			expect(provider.hasMore).toBe(true)
 
 			// Virtual scroll window [3, 6) returns contiguous verified rows [7, 9, 11] with zero empty slots
 			const window2 = await provider.resolveRangeRows(3, 6)
 			expect(window2.map((r: any) => r.id)).toEqual([7, 9, 11])
 			expect(provider.rowCount).toBe(6)
 
-			// loadMore() appends contiguous verified page [7, 9, 11]
-			await provider.loadMore()
-			expect(provider.pageData.map((r: any) => r.id)).toEqual([1, 3, 5, 7, 9, 11])
-			expect(provider.hasMore).toBe(false)
+			// nextPage() navigates to contiguous verified page [7, 9, 11]
+			await provider.nextPage()
+			expect(provider.pageData.map((r: any) => r.id)).toEqual([7, 9, 11])
 
 			// fetchAll() also prunes all false positives
 			const allVerified = await provider.fetchAll()
@@ -420,7 +415,7 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 			expect(treeProvider.rowCount).toBe(3)
 		})
 
-		it('supports paginated tree refill, paginateBy="root", loadMore(), and resolveRangeRows() in CTreeServerDataProvider', async () => {
+		it('supports paginated tree refill, paginateBy="root", nextPage(), and resolveRangeRows() in CTreeServerDataProvider', async () => {
 			const cipher = new CWebCryptoEncryptionProvider(AES_KEY)
 
 			const plainNodes = [
@@ -449,13 +444,11 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 
 			// Page 1 gets [3 (Folder 2), 4 (katlux-match-1)] after pruning [1, 2]
 			expect(treeAll.pageData.map((r: any) => r.id)).toEqual([3, 4])
-			expect(treeAll.hasMore).toBe(true)
 
-			// loadMore() fetches remaining page and includes [6 (katlux-match-2)]
-			await treeAll.loadMore()
-			expect(treeAll.pageData.map((r: any) => r.id)).toEqual([3, 4, 6])
+			// nextPage() fetches remaining page and returns [6 (katlux-match-2)]
+			await treeAll.nextPage()
+			expect(treeAll.pageData.map((r: any) => r.id)).toEqual([6])
 			expect(treeAll.rowCount).toBe(3)
-			expect(treeAll.hasMore).toBe(false)
 
 			// Virtual scroll range [1, 3) returns [4, 6]
 			const rangeRows = await treeAll.resolveRangeRows(1, 3)
@@ -485,12 +478,10 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 
 			// Page 1 (1 root) refills past FP root 1 and serves Root 3 + Child 4
 			expect(treeRoot.pageData.map((r: any) => r.id)).toEqual([3, 4])
-			expect(treeRoot.hasMore).toBe(true)
 
 			await treeRoot.setCurrentPage(2)
 			expect(treeRoot.pageData.map((r: any) => r.id)).toEqual([6])
 			expect(treeRoot.rowCount).toBe(2)
-			expect(treeRoot.hasMore).toBe(false)
 		})
 	})
 

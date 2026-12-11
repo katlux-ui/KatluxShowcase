@@ -40,7 +40,6 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	// Server-side data handler
 	pageDataHandler: TTreePageDataHandler<TRow> | null = null
-	protected _isAccumulating: boolean = false
 	contextKey: string = ""
 	encryption?: IProviderEncryptionOptions
 
@@ -393,19 +392,9 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	 * Load page data from server
 	 * Server handles tree building, visibility, and pagination
 	 */
-	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal; page?: number; accumulate?: boolean }): Promise<void> {
+	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal; page?: number }): Promise<void> {
 		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server)) return
-		const promise = this._runLoadPageData(options)
-		if (options?.accumulate !== true) {
-			this._activePageLoad = promise
-		}
-		try {
-			await promise
-		} finally {
-			if (this._activePageLoad === promise) {
-				this._activePageLoad = null
-			}
-		}
+		await this._runLoadPageData(options)
 	}
 
 	private async _applySSRNormalizedResult(
@@ -479,18 +468,15 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		})
 	}
 
-	private async _runLoadPageData(options?: { disableCache?: boolean; signal?: AbortSignal; page?: number; accumulate?: boolean }): Promise<void> {
+	private async _runLoadPageData(options?: { disableCache?: boolean; signal?: AbortSignal; page?: number }): Promise<void> {
 		if (!this.pageDataHandler) return
-		const accumulate = options?.accumulate === true
-		const targetPage = options?.page ?? (accumulate ? ((this._loadedThroughPage ?? this._currentPage) + 1) : this.currentPage)
+		const targetPage = options?.page ?? this.currentPage
 		const preserveStream = this._preserveVerifiedStreamOnNextLoad
 		this._preserveVerifiedStreamOnNextLoad = false
-		if (!accumulate) {
-			this._invalidateRangeCache()
-		}
+		this._invalidateRangeCache()
 
 		const querySignature = this._querySignature()
-		if (!accumulate && (!preserveStream || options?.disableCache === true || (this._verifiedTreeStream && this._verifiedTreeStream.signature !== querySignature))) {
+		if (!preserveStream || options?.disableCache === true || (this._verifiedTreeStream && this._verifiedTreeStream.signature !== querySignature)) {
 			this._invalidateVerifiedStream()
 		}
 
@@ -532,7 +518,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		)
 
 		try {
-			if (!accumulate && !options?.disableCache && this.SSR && this.contextKey && this.initialLoad) {
+			if (!options?.disableCache && this.SSR && this.contextKey && this.initialLoad) {
 				const result = getSSRData<unknown>(key, this.context)
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
@@ -541,7 +527,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				}
 			}
 
-			if (!accumulate && this.SSR && this.contextKey && !options?.disableCache && (typeof window === 'undefined' || this.initialLoad)) {
+			if (this.SSR && this.contextKey && !options?.disableCache && (typeof window === 'undefined' || this.initialLoad)) {
 				const result = await fetchWithSSR<unknown>(key, fetcher, this.context)
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
@@ -581,21 +567,11 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 					if (decrypted) rows = decRows
 				}
 
-				if (accumulate) {
-					if (querySignature !== this._querySignature()) return
-					const merged = this.mergeUniqueRows(this.pageData, rows)
-					this.batchUpdates(() => {
-						this.applyAccumulatedPageData(merged, targetPage)
-						this.rowCount = rowCount
-						this.initialLoad = false
-					})
-				} else {
-					this.batchUpdates(() => {
-						this.pageData = rows
-						this.rowCount = rowCount
-						this.initialLoad = false
-					})
-				}
+				this.batchUpdates(() => {
+					this.pageData = rows
+					this.rowCount = rowCount
+					this.initialLoad = false
+				})
 			} else {
 				this.initialLoad = false
 			}
@@ -667,11 +643,13 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			const pStart = (page - 1) * ps
 			const pEnd = this._rowCount > 0 ? Math.min(pStart + ps, this._rowCount) : pStart + ps
 			if (
-				(this._loadedQuerySignature === null || this._loadedQuerySignature === sig) &&
-				this.pageData.length >= pEnd &&
-				(page === 1 || (this._loadedThroughPage !== null && page <= this._loadedThroughPage))
+				!this.loading &&
+				!this.hasPendingDebounce &&
+				!this.error &&
+				page === this._currentPage &&
+				this.pageData.length >= (pEnd - pStart)
 			) {
-				const existing = this.pageData.slice(pStart, pEnd)
+				const existing = this.pageData.slice(0, pEnd - pStart)
 				if (existing.length > 0 && existing.every(r => r !== undefined)) {
 					this._rangeCache.set(page, existing)
 					return existing
@@ -681,7 +659,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				return this._inFlightRangePages.get(page)!
 			}
 			const promise = (async () => {
-				const rows = await this.fetchPageForLoadMore(page)
+				const rows = await this._fetchRangePage(page)
 				if (this._querySignature() !== sig || this._rangeCacheSignature !== sig) {
 					return []
 				}
@@ -715,55 +693,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		return collected
 	}
 
-	override async loadMore(): Promise<void> {
-		if (this._loading && this._activePageLoad && !this._loadMoreInFlight) {
-			try {
-				await this._activePageLoad
-			} catch {
-				// Errors from the originating load are handled by the loader
-			}
-		}
-		if (!this.hasMore || this._loading || this._loadMoreInFlight) return
-		const isServerNoDecrypt = typeof window === 'undefined' && this.encryption?.decryptOnSSR !== true
-		if (isServerNoDecrypt || !shouldPostVerifyServerFilter(this.filter, this.encryption)) {
-			const nextPage = (this._loadedThroughPage ?? this._currentPage) + 1
-			this._loadMoreInFlight = true
-			this._isAccumulating = true
-			try {
-				await this.loadPageData({ page: nextPage, accumulate: true })
-			} finally {
-				this._isAccumulating = false
-				this._loadMoreInFlight = false
-			}
-			return
-		}
-		const signature = this._querySignature()
-		if (this._loadedQuerySignature !== null && this._loadedQuerySignature !== signature) return
-		const nextPage = (this._loadedThroughPage ?? this._currentPage) + 1
-		this._loadMoreInFlight = true
-		try {
-			const targetEnd = this._pageSize > 0 ? nextPage * this._pageSize : Number.POSITIVE_INFINITY
-			const stream = await this._ensureVerifiedTreeCount(targetEnd, signature, { sideChannel: true })
-			if (signature !== this._querySignature() || this._verifiedTreeStream !== stream) return
-			const updatedRowCount = this._getTreeVerifiedRowCount(stream)
-			if (updatedRowCount !== this._rowCount) {
-				this.rowCount = updatedRowCount
-			}
-			const accumulated = this._pageSize > 0
-				? (this.paginateBy === 'root'
-					? getTreeRootsAndSlice(stream.visibleNodes, this.idKey, this.parentKey, 0, targetEnd).rows
-					: stream.visibleNodes.slice(0, targetEnd))
-				: stream.visibleNodes.slice()
-			if (accumulated.length === 0 && this.pageData.length === 0) return
-			this.applyAccumulatedPageData(accumulated, nextPage)
-		} finally {
-			this._loadMoreInFlight = false
-		}
-	}
-
-	protected _loadMoreInFlight: boolean = false
-
-	protected async fetchPageForLoadMore(page: number): Promise<TRow[]> {
+	protected async _fetchRangePage(page: number): Promise<TRow[]> {
 		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server)) return []
 		const isServerNoDecrypt = typeof window === 'undefined' && this.encryption?.decryptOnSSR !== true
 		if (!isServerNoDecrypt && shouldPostVerifyServerFilter(this.filter, this.encryption)) {

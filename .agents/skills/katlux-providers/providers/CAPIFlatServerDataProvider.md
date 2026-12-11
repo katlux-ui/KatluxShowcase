@@ -52,6 +52,5 @@ provider.setFilter({
 #### Chart Visualization Architecture & Full-Dataset Loading
 Server-side data providers (`CAPIFlatServerDataProvider`, `CFlatServerDataProvider`) display `pageData` (the current page) by default. For full unpaginated charting:
 1. Pass `{ fetchAll: true }` to `useChartData(provider, { fetchAll: true })` — this calls `provider.fetchAll()`, which requests `pageSize: 0` without mutating the provider's active paginated `pageSize`.
-2. Or call `await provider.fetchAll()` manually — this loads and decrypts the complete dataset into `_allData` and returns it.
-3. Or enable accumulation via infinite-scroll / `loadMore()` so `_allData` contains all loaded pages.
+2. Or call `await provider.fetchAll()` manually — this loads and decrypts the complete dataset into `unpaginatedData` / `allData` and returns it.
 

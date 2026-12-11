@@ -36,7 +36,7 @@ describe('CAPIFlatClientDataProvider Generic Typing Tests', () => {
 		expect(provider.pageData[0].customField).toBe('any-value')
 	})
 
-	it('supports hasMore, nextPage(), and loadMore() for virtual and infinite scrolling', async () => {
+	it('supports nextPage() and prevPage() pagination across pages', async () => {
 		const provider = new CAPIFlatClientDataProvider<IUserRow>({
 			idKey: 'id',
 			pageSize: 2
@@ -54,22 +54,23 @@ describe('CAPIFlatClientDataProvider Generic Typing Tests', () => {
 		expect(provider.rowCount).toBe(5)
 		expect(provider.currentPage).toBe(1)
 		expect(provider.pageData.length).toBe(2)
-		expect(provider.hasMore).toBe(true)
 
 		await provider.nextPage()
 		expect(provider.currentPage).toBe(2)
 		expect(provider.pageData.length).toBe(2)
 		expect(provider.pageData[0].username).toBe('charlie')
-		expect(provider.hasMore).toBe(true)
 
-		await provider.loadMore()
+		await provider.nextPage()
 		expect(provider.currentPage).toBe(3)
 		expect(provider.pageData.length).toBe(1)
 		expect(provider.pageData[0].username).toBe('eve')
-		expect(provider.hasMore).toBe(false)
+
+		await provider.prevPage()
+		expect(provider.currentPage).toBe(2)
+		expect(provider.pageData[0].username).toBe('charlie')
 	})
 
-	it('fetches dataset from API once and performs pagination, filtering, and rowCount purely client-side (BUG-021)', async () => {
+	it('fetches dataset from API once and performs pagination, filtering, and rowCount purely client-side', async () => {
 		const provider = new CAPIFlatClientDataProvider<IUserRow>({
 			idKey: 'id',
 			pageSize: 10
@@ -92,17 +93,15 @@ describe('CAPIFlatClientDataProvider Generic Typing Tests', () => {
 		expect(provider.allData.length).toBe(30)
 		expect(provider.pageData.length).toBe(10)
 		expect(provider.currentPage).toBe(1)
-		expect(provider.hasMore).toBe(true)
 
-		// 2. Client-side pagination via loadMore / nextPage - does NOT refetch from server
-		await provider.loadMore()
+		// 2. Client-side pagination via nextPage - does NOT refetch from server
+		await provider.nextPage()
 		expect(mockFetch).toHaveBeenCalledTimes(1) // Still 1! Zero extra HTTP requests
 		expect(provider.currentPage).toBe(2)
 		expect(provider.pageData.length).toBe(10)
 		expect(provider.pageData[0].username).toBe('user_11')
 		expect(provider.pageData[9].username).toBe('user_20')
 		expect(provider.rowCount).toBe(30)
-		expect(provider.hasMore).toBe(true)
 
 		// 3. Client-side filtering updates rowCount to filtered count
 		const { EDataFilterOperator } = await import('#providers/types')
@@ -116,40 +115,6 @@ describe('CAPIFlatClientDataProvider Generic Typing Tests', () => {
 		expect(provider.filteredData.length).toBe(1)
 		expect(provider.pageData.length).toBe(1)
 		expect(provider.pageData[0].username).toBe('user_11')
-	})
-
-	it('server provider accumulates rows on loadMore without shifting or vanishing rows (BUG-021)', async () => {
-		const { CFlatServerDataProvider } = await import('#providers/DataProvider/CFlatServerDataProvider')
-		const provider = new CFlatServerDataProvider<IUserRow>({
-			idKey: 'id',
-			pageSize: 10
-		})
-
-		await provider.setPageDataHandler(async (currentPage, pageSize) => {
-			const start = (currentPage - 1) * pageSize
-			const rows = Array.from({ length: pageSize }, (_, i) => ({
-				id: start + i + 1,
-				username: `server_user_${start + i + 1}`,
-				email: `server_user_${start + i + 1}@example.com`
-			}))
-			return { rows, rowCount: 40 }
-		})
-
-		// Page 1 initial
-		expect(provider.rowCount).toBe(40)
-		expect(provider.allData.length).toBe(10)
-		expect(provider.pageData.length).toBe(10)
-		expect(provider.pageData[0].username).toBe('server_user_1')
-		expect(provider.hasMore).toBe(true)
-
-		// loadMore accumulates page 2 without mutating currentPage (BUG-072)
-		await provider.loadMore()
-		expect(provider.currentPage).toBe(1)
-		expect(provider.allData.length).toBe(20)
-		expect(provider.pageData.length).toBe(20)
-		expect(provider.allData[0].username).toBe('server_user_1')
-		expect(provider.allData[19].username).toBe('server_user_20')
-		expect(provider.hasMore).toBe(true)
 	})
 })
 

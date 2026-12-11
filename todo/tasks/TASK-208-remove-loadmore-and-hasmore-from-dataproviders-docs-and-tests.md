@@ -1,12 +1,14 @@
 # [TASK-208] Remove loadMore and hasMore from DataProviders, docs, and tests
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/providers`, `@katlux/toolkit`
 - **Type**: `Refactor`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:13:34.923Z
+- **Updated**: 2026-12-11
+- **Closed At**: 2026-12-11T02:10:27.868Z
 
 ---
 
@@ -31,7 +33,7 @@ Replaces obsolete draft tasks TASK-138, TASK-156, and TASK-200 per architectural
 
 ## 4. Acceptance Criteria
 
-- [ ] Remove loadMore, hasMore, _loadedThroughPage, and _loadedQuerySignature from ADataProvider and all client/server DataProvider subclasses
-- [ ] Remove or migrate any toolkit component, composable, or showcase references to loadMore/hasMore
-- [ ] Update provider skill documentation and tests (removing obsolete loadMore/hasMore specs)
-- [ ] npm run ai:check and npm run ai:test pass
+- [x] Remove loadMore, hasMore, _loadedThroughPage, and _loadedQuerySignature from ADataProvider and all client/server DataProvider subclasses
+- [x] Remove or migrate any toolkit component, composable, or showcase references to loadMore/hasMore
+- [x] Update provider skill documentation and tests (removing obsolete loadMore/hasMore specs)
+- [x] npm run ai:check and npm run ai:test pass

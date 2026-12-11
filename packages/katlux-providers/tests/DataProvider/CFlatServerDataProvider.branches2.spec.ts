@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { CFlatServerDataProvider } from '../../services/DataProvider/CFlatServerDataProvider'
 
 describe('CFlatServerDataProvider extra branch coverage', () => {
-	it('handles allData getter/setter, non-array fallback, loadMore, and getRange', async () => {
+	it('handles allData getter/setter, non-array fallback, pagination, and refresh', async () => {
 		const handler = vi.fn(async (page: number, pageSize: number) => {
 			const start = (page - 1) * pageSize
 			const rows = Array.from({ length: pageSize }, (_, i) => ({ id: start + i + 1, name: `Row ${start + i + 1}` }))
@@ -23,9 +23,10 @@ describe('CFlatServerDataProvider extra branch coverage', () => {
 		expect(dp.rowCount).toBe(25)
 		expect(dp.pageData.map((r: any) => r.id)).toEqual([6, 7, 8, 9, 10])
 
-		// loadMore appends next page
-		await dp.loadMore()
-		expect(dp.pageData.map((r: any) => r.id)).toEqual([6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+		// nextPage advances to page 3
+		await dp.nextPage()
+		expect(dp.currentPage).toBe(3)
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([11, 12, 13, 14, 15])
 
 		// setFilter, setSortList, setPageSize, refresh
 		await dp.setFilter({ name: 'Row 1' } as any, true)

@@ -177,7 +177,6 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 				}
 			})
 
-			const loadMoreSpy = vi.spyOn(dp, 'loadMore')
 			expect(fetchedPages).toEqual([1])
 
 			const wrapper = mount(KDatatableModern, {
@@ -205,8 +204,7 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 			await new Promise(r => setTimeout(r, 80))
 			await nextTick()
 
-			// Must NOT sequentially call loadMore or fetch intermediate pages 2..2499
-			expect(loadMoreSpy).not.toHaveBeenCalled()
+			// Must NOT sequentially fetch intermediate pages 2..2499
 			expect(fetchedPages.some(p => p >= 2 && p <= 2498)).toBe(false)
 			// Page ~2500/2501 (row 50,000 is index 49,999 / 50,000 -> pages 2500 & 2501) fetched directly!
 			expect(fetchedPages.some(p => p === 2500 || p === 2501)).toBe(true)
@@ -304,15 +302,14 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 		})
 	})
 
-	describe('3. SSR Guard: No virtual page loading or loadMore fires on server', () => {
-		it('does not invoke loadMore or resolveRangeRows during SSR when window is undefined', async () => {
+	describe('3. SSR Guard: No virtual page loading fires on server', () => {
+		it('does not invoke resolveRangeRows during SSR when window is undefined', async () => {
 			const dp = new CFlatServerDataProvider({ idKey: 'id', pageSize: 10 })
 			const handler = vi.fn().mockResolvedValue({
 				rowCount: 100,
 				rows: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` }))
 			})
 			await dp.setPageDataHandler(handler)
-			const loadMoreSpy = vi.spyOn(dp, 'loadMore')
 			const resolveRangeSpy = vi.spyOn(dp, 'resolveRangeRows')
 
 			// Simulate server environment where window is undefined
@@ -337,7 +334,6 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 
 			const html = await renderToString(app)
 			expect(html).toContain('k-datatable')
-			expect(loadMoreSpy).not.toHaveBeenCalled()
 			expect(resolveRangeSpy).not.toHaveBeenCalled()
 		})
 

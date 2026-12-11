@@ -30,8 +30,6 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	private _unpaginatedData: TRow[] | null = null
 	private _unpaginatedDataSignature: string | null = null
 	private _fetchAllRequestId = 0
-	protected _isAccumulating: boolean = false
-	protected _inFlightLoadMore: boolean = false
 
 	get unpaginatedData(): TRow[] | null {
 		if (this._unpaginatedData !== null && this._unpaginatedDataSignature === this._querySignature()) {
@@ -261,19 +259,9 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		}
 	}
 
-	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal; page?: number; accumulate?: boolean }): Promise<void> {
+	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal; page?: number }): Promise<void> {
 		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server)) return
-		const promise = this._runLoadPageData(options)
-		if (options?.accumulate !== true) {
-			this._activePageLoad = promise
-		}
-		try {
-			await promise
-		} finally {
-			if (this._activePageLoad === promise) {
-				this._activePageLoad = null
-			}
-		}
+		await this._runLoadPageData(options)
 	}
 
 	private async _applySSRNormalizedResult(
@@ -346,7 +334,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		})
 	}
 
-	private async _runLoadPageData(options?: { disableCache?: boolean; signal?: AbortSignal; page?: number; accumulate?: boolean }): Promise<void> {
+	private async _runLoadPageData(options?: { disableCache?: boolean; signal?: AbortSignal; page?: number }): Promise<void> {
 		if (!this.pageDataHandler) return
 
 		const preserveStream = this._preserveVerifiedStreamOnNextLoad
@@ -363,17 +351,12 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this.loading = true
 		this.error = null
 
-		// Accumulation is an explicit per-request intent (set only by loadMore), never inferred from
-		// instance state, so a regular reload racing a loadMore can never be appended.
-		const accumulate = options?.accumulate === true
 		const querySignature = this._querySignature()
-		if (!accumulate) {
-			this._invalidateRangeCache()
-			if (!preserveStream || options?.disableCache === true || (this._verifiedStream && this._verifiedStream.signature !== querySignature)) {
-				this._invalidateVerifiedStream()
-			}
+		this._invalidateRangeCache()
+		if (!preserveStream || options?.disableCache === true || (this._verifiedStream && this._verifiedStream.signature !== querySignature)) {
+			this._invalidateVerifiedStream()
 		}
-		const targetPage = options?.page ?? (accumulate ? ((this._loadedThroughPage ?? this._currentPage) + 1) : this.currentPage)
+		const targetPage = options?.page ?? this.currentPage
 		const isServerNoDecrypt = typeof window === 'undefined' && this.encryption?.decryptOnSSR !== true
 		const needsPostVerification = !isServerNoDecrypt && shouldPostVerifyServerFilter(this.filter, this.encryption)
 
@@ -398,7 +381,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 		try {
 			// Check existing data from SSR payload first (if SSR enabled)
-			if (!accumulate && !options?.disableCache && this.SSR && this.contextKey && this.initialLoad) {
+			if (!options?.disableCache && this.SSR && this.contextKey && this.initialLoad) {
 				const result = getSSRData<unknown>(key, this.context)
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
@@ -408,7 +391,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			}
 
 			// SSR hydration fetch
-			if (!accumulate && this.SSR && this.contextKey && !options?.disableCache && (typeof window === 'undefined' || this.initialLoad)) {
+			if (this.SSR && this.contextKey && !options?.disableCache && (typeof window === 'undefined' || this.initialLoad)) {
 				const result = await fetchWithSSR<unknown>(key, fetcher, this.context)
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
@@ -422,31 +405,18 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				const targetEnd = this._pageSize > 0 ? targetPage * this._pageSize : Number.POSITIVE_INFINITY
 				const stream = await this._ensureVerifiedRowsCount(targetEnd, querySignature, {
 					disableCache: options?.disableCache,
-					signal: fetchOptions.signal,
-					sideChannel: accumulate
+					signal: fetchOptions.signal
 				})
 				if (requestId !== this.latestRequestId) return
 
 				const verifiedRowCount = this._getVerifiedStreamRowCount(stream)
-				if (accumulate) {
-					if (querySignature !== this._querySignature()) return
-					const nextChunk = this._pageSize > 0 ? stream.rows.slice(targetStart, targetEnd) : stream.rows
-					const merged = this.mergeUniqueRows(this.pageData, nextChunk)
-					this._allData = merged
-					this.batchUpdates(() => {
-						this.applyAccumulatedPageData(merged, targetPage)
-						this.rowCount = verifiedRowCount
-						this.initialLoad = false
-					})
-				} else {
-					const pageRows = this._pageSize > 0 ? stream.rows.slice(targetStart, targetEnd) : stream.rows.slice()
-					this._allData = pageRows
-					this.batchUpdates(() => {
-						this.pageData = pageRows
-						this.rowCount = verifiedRowCount
-						this.initialLoad = false
-					})
-				}
+				const pageRows = this._pageSize > 0 ? stream.rows.slice(targetStart, targetEnd) : stream.rows.slice()
+				this._allData = pageRows
+				this.batchUpdates(() => {
+					this.pageData = pageRows
+					this.rowCount = verifiedRowCount
+					this.initialLoad = false
+				})
 				return
 			}
 
@@ -466,27 +436,12 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 					if (decrypted) rows = decRows
 				}
 
-				if (accumulate) {
-					// Discard the chunk if the query changed while it was in flight: its page offset
-					// belongs to the previous filter/sort and must not be mixed into the new result set.
-					if (querySignature !== this._querySignature()) return
-					// Accumulate on top of the displayed rows (not _allData, which fetchAll() may have
-					// replaced with the full unpaginated dataset).
-					const merged = this.mergeUniqueRows(this.pageData, rows)
-					this._allData = merged
-					this.batchUpdates(() => {
-						this.applyAccumulatedPageData(merged, targetPage)
-						this.rowCount = rowCount
-						this.initialLoad = false
-					})
-				} else {
-					this._allData = rows
-					this.batchUpdates(() => {
-						this.pageData = rows
-						this.rowCount = rowCount
-						this.initialLoad = false
-					})
-				}
+				this._allData = rows
+				this.batchUpdates(() => {
+					this.pageData = rows
+					this.rowCount = rowCount
+					this.initialLoad = false
+				})
 			} else {
 				this.initialLoad = false
 			}
@@ -504,44 +459,6 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				this.initialLoad = false
 				this.notify()
 			}
-		}
-	}
-
-	/**
-	 * Paginated mode: `currentPage * pageSize < rowCount`.
-	 * Accumulating mode (after loadMore): `lastAppendedPage * pageSize < rowCount`.
-	 * `_allData.length` is intentionally NOT used: in paginated mode it only holds the current
-	 * page (always < rowCount), and after fetchAll() it holds the full dataset.
-	 */
-	override get hasMore(): boolean {
-		if (this._rowCount <= 0 || this._pageSize <= 0) return false
-		const effectivePage = this._loadedThroughPage ?? this._currentPage
-		return (effectivePage * this._pageSize) < this._rowCount
-	}
-
-	/**
-	 * Appends the next server page to the displayed rows without mutating `currentPage`.
-	 */
-	override async loadMore(): Promise<void> {
-		if (this.loading && this._activePageLoad && !this._inFlightLoadMore) {
-			try {
-				await this._activePageLoad
-			} catch {
-				// Errors from the originating load are handled by the loader
-			}
-		}
-		if (!this.hasMore || this.loading || this._inFlightLoadMore) return
-		// A filter/sort change is pending (debounced): do not append a page of the new query
-		// onto rows that belong to the previous one.
-		if (this._loadedQuerySignature !== null && this._loadedQuerySignature !== this._querySignature()) return
-		this._inFlightLoadMore = true
-		this._isAccumulating = true
-		try {
-			const nextPage = (this._loadedThroughPage ?? this._currentPage) + 1
-			await this.loadPageData({ page: nextPage, accumulate: true })
-		} finally {
-			this._isAccumulating = false
-			this._inFlightLoadMore = false
 		}
 	}
 
@@ -650,23 +567,15 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			}
 			const pStart = (page - 1) * ps
 			const pEnd = this._rowCount > 0 ? Math.min(pStart + ps, this._rowCount) : pStart + ps
-			if (this._loadedQuerySignature === null || this._loadedQuerySignature === sig) {
-				let existing: TRow[] | null = null
-				if (
-					this._loadedThroughPage !== null &&
-					this._currentPage === 1 &&
-					page <= this._loadedThroughPage &&
-					this._allData.length >= pEnd
-				) {
-					existing = this._allData.slice(pStart, pEnd)
-				} else if (
-					this._loadedThroughPage === null &&
-					page === this._currentPage &&
-					this._allData.length >= (pEnd - pStart)
-				) {
-					existing = this._allData.slice(0, pEnd - pStart)
-				}
-				if (existing && existing.length > 0 && existing.every(r => r !== undefined)) {
+			if (
+				!this.loading &&
+				!this.hasPendingDebounce &&
+				!this.error &&
+				page === this._currentPage &&
+				this._allData.length >= (pEnd - pStart)
+			) {
+				const existing = this._allData.slice(0, pEnd - pStart)
+				if (existing.length > 0 && existing.every(r => r !== undefined)) {
 					this._rangeCache.set(page, existing)
 					return existing
 				}

@@ -293,8 +293,8 @@ describe('Audit Remediation — Happy Path Scenarios', () => {
 		})
 	})
 
-	describe('Scenario 5 (Finding 6): Happy Path API Provider Infinite Scrolling Accumulation', () => {
-		it('accumulates incoming pages into allData when loadMore() is triggered', async () => {
+	describe('Scenario 5 (Finding 6): Happy Path API Provider Pagination', () => {
+		it('advances through pages cleanly via nextPage() and prevPage()', async () => {
 			const mockUsers = [
 				{ id: 1, name: 'Item 1' },
 				{ id: 2, name: 'Item 2' },
@@ -312,19 +312,21 @@ describe('Audit Remediation — Happy Path Scenarios', () => {
 			expect(apiProvider.rowCount).toBe(5)
 			expect(apiProvider.currentPage).toBe(1)
 			expect(apiProvider.pageData.length).toBe(2)
-			expect(apiProvider.hasMore).toBe(true)
 
 			// Next page
 			await apiProvider.nextPage()
 			expect(apiProvider.currentPage).toBe(2)
 			expect(apiProvider.pageData.length).toBe(2)
-			expect(apiProvider.hasMore).toBe(true)
 
-			// Load more accumulates
-			await apiProvider.loadMore()
+			// Final page
+			await apiProvider.nextPage()
 			expect(apiProvider.currentPage).toBe(3)
 			expect(apiProvider.pageData.length).toBe(1)
-			expect(apiProvider.hasMore).toBe(false)
+
+			// Previous page
+			await apiProvider.prevPage()
+			expect(apiProvider.currentPage).toBe(2)
+			expect(apiProvider.pageData.length).toBe(2)
 		})
 	})
 

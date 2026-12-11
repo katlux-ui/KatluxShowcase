@@ -50,9 +50,8 @@ describe('CTreeServerDataProvider — branch coverage', () => {
 		errSpy.mockRestore()
 	})
 
-	it('hasMore, loadMore, fetchAll, resolveRangeRows, and cancelPending cover pagination and caching', async () => {
+	it('nextPage, fetchAll, resolveRangeRows, and cancelPending cover pagination and caching', async () => {
 		const dp = new CTreeServerDataProvider({ pageSize: 2 })
-		expect(dp.hasMore).toBe(false)
 		expect(await dp.fetchAll()).toEqual([])
 		expect(await dp.resolveRangeRows(2, 1)).toEqual([])
 		expect(await dp.resolveRangeRows(-1, 2)).toEqual([])
@@ -84,11 +83,11 @@ describe('CTreeServerDataProvider — branch coverage', () => {
 		})
 
 		await dp.setPageDataHandler(handler)
-		expect(dp.hasMore).toBe(true)
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([1, 2])
 
-		await dp.loadMore()
-		expect(dp.pageData.map((r: any) => r.id)).toEqual([1, 2, 3])
-		expect(dp.hasMore).toBe(false)
+		await dp.nextPage()
+		expect(dp.currentPage).toBe(2)
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([3])
 
 		const all1 = await dp.fetchAll()
 		expect(all1.map((r: any) => r.id)).toEqual([1, 2, 3])

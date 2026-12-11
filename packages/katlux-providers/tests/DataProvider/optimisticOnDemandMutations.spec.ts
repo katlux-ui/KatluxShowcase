@@ -7,7 +7,7 @@ describe('BUG-102: Optimistic mutations on sparse onDemand buffers', () => {
 		vi.restoreAllMocks()
 	})
 
-	it('CAPIFlatClientDataProvider: create() with direct item response preserves sparse onDemand buffer, hasMore, and does not double-count rowCount on loadBatch()', async () => {
+	it('CAPIFlatClientDataProvider: create() with direct item response preserves sparse onDemand buffer and does not double-count rowCount on loadBatch()', async () => {
 		const provider = new CAPIFlatClientDataProvider<any>()
 		provider.batchSize = 2
 		provider.batchLoad = 'onDemand'
@@ -30,12 +30,10 @@ describe('BUG-102: Optimistic mutations on sparse onDemand buffers', () => {
 
 		await provider.setAPIUrl('/api/items')
 		expect(provider.rowCount).toBe(4)
-		expect(provider.hasMore).toBe(true)
 
 		await provider.create({ name: 'Created Item' })
 		expect(provider.rowCount).toBe(5)
 		expect((provider as any)._expectedRowCount).toBe(5)
-		expect(provider.hasMore).toBe(true)
 		expect(provider.allData.some(r => r?.id === 99)).toBe(true)
 
 		await provider.loadBatch(2)

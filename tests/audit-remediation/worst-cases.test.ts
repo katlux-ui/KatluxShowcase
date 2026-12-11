@@ -311,8 +311,8 @@ describe('Audit Remediation — Worst Case & Adversarial Scenarios', () => {
 		})
 	})
 
-	describe('Scenario 5 (Worst Case / Finding 6): API Infinite Pagination Boundary & Network Errors', () => {
-		it('guards against concurrent duplicate loadMore() calls while in flight', async () => {
+	describe('Scenario 5 (Worst Case / Finding 6): API Pagination Boundary & Network Errors', () => {
+		it('guards against concurrent duplicate nextPage() calls while in flight', async () => {
 			const apiProvider = new CAPIFlatServerDataProvider({
 				idKey: 'id',
 				pageSize: 10,
@@ -332,18 +332,18 @@ describe('Audit Remediation — Worst Case & Adversarial Scenarios', () => {
 			// Set initial state
 			apiProvider.rowCount = 100
 
-			// Trigger loadMore twice concurrently
-			const p1 = apiProvider.loadMore()
-			const p2 = apiProvider.loadMore()
+			// Trigger nextPage twice concurrently
+			const p1 = apiProvider.nextPage()
+			const p2 = apiProvider.nextPage()
 
-			// Second call should be dropped by _inFlightLoadMore guard
+			// Second call should be dropped by loading guard
 			expect(callCount).toBe(1)
 
 			resolveRequest({ rows: Array.from({ length: 10 }, (_, i) => ({ id: i + 11 })), rowCount: 100 })
 			await Promise.all([p1, p2])
 		})
 
-		it('retains existing loaded items if subsequent loadMore() suffers network failure', async () => {
+		it('retains existing loaded items if subsequent refresh() suffers network failure', async () => {
 			const apiProvider = new CAPIFlatClientDataProvider({
 				idKey: 'id',
 				apiUrl: '/api/items',
@@ -356,13 +356,13 @@ describe('Audit Remediation — Worst Case & Adversarial Scenarios', () => {
 			apiProvider.rowCount = 50
 			expect(apiProvider.allData).toHaveLength(10)
 
-			// Subsequent loadMore fails
+			// Subsequent refresh fails
 			vi.spyOn((apiProvider as any).requestProvider, 'registerRequest').mockRejectedValueOnce(
 				new Error('Network timeout')
 			)
 
 			try {
-				await apiProvider.loadMore()
+				await apiProvider.refresh(true)
 			} catch { /* expected rejection under simulated network timeout */ }
 
 			// Existing 10 rows must NOT be wiped out
@@ -370,7 +370,7 @@ describe('Audit Remediation — Worst Case & Adversarial Scenarios', () => {
 			expect(apiProvider.allData[0].id).toBe(1)
 		})
 
-		it('does nothing when loadMore() is called and hasMore is false', async () => {
+		it('does nothing when nextPage() is called on the final page', async () => {
 			const apiProvider = new CAPIFlatClientDataProvider({
 				idKey: 'id',
 				apiUrl: '/api/items',
@@ -379,11 +379,11 @@ describe('Audit Remediation — Worst Case & Adversarial Scenarios', () => {
 
 			apiProvider.setData(Array.from({ length: 5 }, (_, i) => ({ id: i + 1 })))
 			apiProvider.rowCount = 5
-			expect(apiProvider.hasMore).toBe(false)
 
 			const fetchSpy = vi.spyOn((apiProvider as any).requestProvider, 'registerRequest')
-			await apiProvider.loadMore()
+			await apiProvider.nextPage()
 
+			expect(apiProvider.currentPage).toBe(1)
 			expect(fetchSpy).not.toHaveBeenCalled()
 		})
 	})

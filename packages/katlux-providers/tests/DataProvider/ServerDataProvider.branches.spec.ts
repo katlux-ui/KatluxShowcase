@@ -51,7 +51,7 @@ describe('CFlatServerDataProvider & CTreeServerDataProvider branch coverage', ()
 		}
 	})
 
-	it('CFlatServerDataProvider handles resolveRangeRows, fetchAll, loadMore, refresh, and cancelPending', async () => {
+	it('CFlatServerDataProvider handles resolveRangeRows, fetchAll, nextPage, refresh, and cancelPending', async () => {
 		const dp = new CFlatServerDataProvider({ pageSize: 2 })
 		const handler = vi.fn(async (page: number, pageSize: number) => ({
 			rows: pageSize === 0
@@ -66,8 +66,8 @@ describe('CFlatServerDataProvider & CTreeServerDataProvider branch coverage', ()
 		expect(await dp.resolveRangeRows(10, 12)).toEqual([])
 		expect(await dp.resolveRangeRows(0, 2)).toEqual([{ id: 1 }, { id: 2 }])
 
-		await dp.loadMore()
-		expect(dp.pageData).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }])
+		await dp.nextPage()
+		expect(dp.pageData).toEqual([{ id: 3 }, { id: 4 }])
 
 		const all = await dp.fetchAll()
 		expect(all).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }])

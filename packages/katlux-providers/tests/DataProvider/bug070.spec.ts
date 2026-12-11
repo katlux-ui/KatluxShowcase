@@ -68,7 +68,7 @@ describe('BUG-070: Data Providers active filter streaming & fetchAll isolation',
 		})
 	})
 
-	it('loadMore() in onDemand mode fetches next batch even when active filter reduces rowCount to 0', async () => {
+	it('loadBatch() in onDemand mode fetches next batch even when active filter reduces rowCount to 0', async () => {
 		const provider = new CAPIFlatClientDataProvider<{ id: number; category: string }>({
 			batchSize: 5,
 			pageSize: 5,
@@ -112,7 +112,6 @@ describe('BUG-070: Data Providers active filter streaming & fetchAll isolation',
 			field: { category: 'target' }
 		}, true)
 		expect(provider.rowCount).toBe(0)
-		expect(provider.hasMore).toBe(true)
 
 		await provider.loadBatch(2)
 
@@ -123,7 +122,7 @@ describe('BUG-070: Data Providers active filter streaming & fetchAll isolation',
 		expect(provider.rowCount).toBe(1)
 	})
 
-	it('loadMore() in standard mode fetches next page when active filter reduces rowCount below allData.length', async () => {
+	it('nextPage() in standard mode stays on page 1 when active filter reduces rowCount below pageSize', async () => {
 		const provider = new CAPIFlatClientDataProvider<{ id: number; category: string }>({
 			pageSize: 5,
 			batchSize: 0
@@ -164,11 +163,10 @@ describe('BUG-070: Data Providers active filter streaming & fetchAll isolation',
 			field: { category: 'target' }
 		}, true)
 		expect(provider.rowCount).toBe(1)
-		expect(provider.hasMore).toBe(true)
 
-		await provider.loadMore()
+		await provider.nextPage()
 
-		// loadMore() aliases nextPage() which checks (currentPage * pageSize) < rowCount (5 < 1 is false)
+		// nextPage() checks (currentPage * pageSize) < rowCount (5 < 1 is false)
 		expect(provider.currentPage).toBe(1)
 		expect(fetchSpy).toHaveBeenCalledTimes(1)
 		expect(provider.allData.length).toBe(5)

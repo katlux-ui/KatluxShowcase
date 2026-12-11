@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { CTreeServerDataProvider } from '../../services/DataProvider/CTreeServerDataProvider'
 
 describe('CTreeServerDataProvider extra branch coverage', () => {
-	it('handles getPage, loadMore, expand/collapse, and allData', async () => {
+	it('handles getPage, nextPage, expand/collapse, and allData', async () => {
 		const handler = vi.fn(async (page: number) => ({
 			rows: page === 1
 				? [
@@ -29,8 +29,9 @@ describe('CTreeServerDataProvider extra branch coverage', () => {
 		expect(dp.pageData.map((r: any) => r.id)).toEqual([3])
 
 		await dp.setCurrentPage(1)
-		await dp.loadMore()
-		expect(dp.pageData.map((r: any) => r.id)).toEqual([1, 2, 3])
+		await dp.nextPage()
+		expect(dp.currentPage).toBe(2)
+		expect(dp.pageData.map((r: any) => r.id)).toEqual([3])
 
 		await dp.setFilter({ name: 'Root 1' } as any, true)
 		expect(dp.filter).toEqual({ name: 'Root 1' })

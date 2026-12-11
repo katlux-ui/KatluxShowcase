@@ -31,8 +31,6 @@ const PROVIDERS_MANIFEST = {
 		protectedMethods: [
 			{ name: 'onFilterUpdated', signature: 'protected () => void', description: 'Subclass hook invoked when filter or locale changes' },
 			{ name: 'onSortUpdated', signature: 'protected () => void', description: 'Subclass hook invoked when sortList or locale changes' },
-			{ name: 'mergeUniqueRows', signature: 'protected (existing: TRow[], incoming: TRow[]) => TRow[]', description: 'Deduplicates and merges incoming rows onto existing rows by idKey during accumulation' },
-			{ name: 'applyAccumulatedPageData', signature: 'protected (merged: TRow[], targetPage: number) => void', description: 'Updates pageData and _loadedThroughPage during loadMore() accumulation' },
 			{ name: '_querySignature', signature: 'protected () => string', description: 'Returns deterministic signature of filter, sortList, and pageSize for cache validation' },
 			{ name: '_guardEncryptedSorting', signature: 'protected (sortList: IDataSort[]) => void', description: 'Warns if sorting on encrypted fields without shadow range buckets or decryptedCache' }
 		],

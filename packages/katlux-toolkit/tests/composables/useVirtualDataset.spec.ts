@@ -658,7 +658,7 @@ describe('useVirtualDataset', () => {
   			expect(displayRows.value.length).toBe(0)
   		})
 
-  		it('invalidates stale cached rows on refresh() and updateMap(), while preserving cache during loadMore()', async () => {
+  		it('invalidates stale cached rows on refresh() while preserving cache across virtual scroll windows', async () => {
   			let version = 1
   			const dp = new CFlatServerDataProvider({ idKey: 'id', pageSize: 10 })
   			await dp.setPageDataHandler(async (page, size) => {
@@ -685,9 +685,10 @@ describe('useVirtualDataset', () => {
   			await new Promise(resolve => setTimeout(resolve, 30))
   			expect(deliveredRowsCache.value.get(1)?.name).toBe('Srv v1 #1')
 
-  			// Accumulate page 2 via loadMore(): page 1 must remain cached
-  			await dp.loadMore()
+  			// Scroll to page 2: page 1 must remain cached while page 2 is resolved
+  			onScroll({ target: { scrollTop: 10 * 40, clientHeight: 400, scrollHeight: 40 * 40 } } as any)
   			await nextTick()
+  			await new Promise(resolve => setTimeout(resolve, 40))
   			expect(deliveredRowsCache.value.get(1)?.name).toBe('Srv v1 #1')
   			expect(deliveredRowsCache.value.get(11)?.name).toBe('Srv v1 #11')
 

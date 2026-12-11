@@ -259,7 +259,6 @@ export interface IDataProviderLike {
 	data?: readonly unknown[]
 	unpaginatedData?: readonly unknown[] | null
 	paginateBy?: string
-	hasMore?: boolean
 	nextPage?(): void
 	selectedRows?: readonly unknown[] | Ref<readonly unknown[]> | { value?: readonly unknown[] }
 	selectAll?: boolean | Ref<boolean> | { value?: boolean }

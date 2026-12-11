@@ -22,7 +22,6 @@ Specialized versions that fetch a dataset **once** from an API and then manage i
 | Method | Params | Description |
 | --- | --- | --- |
 | `setAPIUrl(url)` | `string` | Sets endpoint and triggers initial fetch |
-| `loadMore()` | None | Progressively fetches and accumulates the next page into `allData` with deduplication |
 | `refresh(hardRefresh?)`| `boolean` | Manually refetch the entire dataset. Cache will only be overridden if `hardRefresh` parameter is true. Resets batch registry. |
 | `loadBatch(batchNumber)` | `number` | On-demand fetch of a specific batch index; splices into `allData`. |
 | `ensureRangeLoaded(start, end)` | `number, number` | Ensures all batches covering index range `[start, end)` are loaded. |

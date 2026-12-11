@@ -152,7 +152,5 @@ const virtual = useVirtualDataset({
    Off-screen encrypted items remain ciphertexts until scrolled into the visible window, keeping client RAM secure and lightweight.
 4. **Side-Channel Window Slicing (`resolveRangeRows`)**:
    `useVirtualDataset` resolves and decrypts visible window slices via `dataProvider.resolveRangeRows(startIndex, endIndex)` without calling `dp.setCurrentPage()` or mutating `dp.currentPage` or `dp.pageData`. This isolates virtual scrolling from external `<KPagination>` components and URL query synchronization.
-5. **Progressive Virtual Accumulation**:
-   When used with paginated API or server providers (`CAPIFlatClientDataProvider`, `CFlatServerDataProvider`, `CAPIFlatServerDataProvider`), `useVirtualDataset` monitors visible window boundaries and triggers `dp.loadMore()` whenever visible rows approach unretrieved pages (`end > datasetItems.length && dp.hasMore`). Providers accumulate incoming pages into `allData` with `idKey` deduplication, preserving earlier pages in the virtual list without rendering blank windows or mutating `dp.currentPage`.
-6. **Deduplicated Visible-Window Fetch Queue & Stale Cancellation**:
+5. **Deduplicated Visible-Window Fetch Queue & Stale Cancellation**:
    Pending window fetches are deduplicated in a `Set` (`pendingPages`) separated from loaded (`loadedPages`) and in-flight (`inFlightPage`) state. Whenever the visible range changes (e.g. during fast scrolling or scrollbar dragging), stale out-of-view pages are pruned from the queue and any stale out-of-view in-flight fetch is aborted via `AbortController` (discarding its obsolete result) so the currently visible window loads immediately without waiting on obsolete requests.

@@ -133,7 +133,7 @@ KTabs
 						tr
 							td allData
 							td TRow[]
-							td Returns cached unpaginatedData when valid for the current query, otherwise accumulated rows
+							td Returns cached unpaginatedData when valid for the current query, otherwise current page rows
 						tr
 							td hasPendingDebounce
 							td boolean

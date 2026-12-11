@@ -105,57 +105,6 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.notify()
 	}
 
-	/**
-	 * Highest page appended through loadMore() during the current accumulation session.
-	 * null when not accumulating (the displayed rows correspond to `currentPage`).
-	 * loadMore() never mutates `currentPage`; it tracks progress here instead.
-	 */
-	protected _loadedThroughPage: number | null = null
-	/** Query signature of the currently loaded pageData. */
-	protected _loadedQuerySignature: string | null = null
-	/** Active non-accumulating page load promise. */
-	protected _activePageLoad: Promise<void> | null = null
-
-	/** Merges incoming rows onto existing rows, deduplicating by `idKey` when present. */
-	protected mergeUniqueRows(existing: TRow[], incoming: TRow[]): TRow[] {
-		const idKey = this.idKey
-		const seen = new Set<unknown>()
-		const result: TRow[] = []
-		const getKey = (row: TRow): unknown => {
-			if (row != null && typeof row === 'object') {
-				const id = (row as Record<string, unknown>)[idKey]
-				if (id !== undefined && id !== null) return id
-				try {
-					return JSON.stringify(row)
-				} catch {
-					return row
-				}
-			}
-			return row
-		}
-		for (const row of existing) {
-			const key = getKey(row)
-			if (!seen.has(key)) {
-				seen.add(key)
-				result.push(row)
-			}
-		}
-		for (const row of incoming) {
-			const key = getKey(row)
-			if (!seen.has(key)) {
-				seen.add(key)
-				result.push(row)
-			}
-		}
-		return result
-	}
-
-	/** Updates `pageData` and `_loadedThroughPage` during an accumulation session. */
-	protected applyAccumulatedPageData(merged: TRow[], targetPage: number): void {
-		this.pageData = merged
-		this._loadedThroughPage = targetPage
-	}
-
 	/** Stable signature of the query parameters that determine page contents. */
 	protected _querySignature(): string {
 		try {
@@ -270,24 +219,11 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.setSortList(s)
 	}
 
-	get hasMore(): boolean {
-		if (this._rowCount <= 0 || this._pageSize <= 0) return false
-		const effectivePage = this._loadedThroughPage ?? this._currentPage
-		return (effectivePage * this._pageSize) < this._rowCount
-	}
-
 	async nextPage(): Promise<void> {
 		const hasNextPage = this._rowCount > 0 && this._pageSize > 0 && (this._currentPage * this._pageSize) < this._rowCount
 		if (hasNextPage && !this._loading) {
 			await this.setCurrentPage(this._currentPage + 1)
 		}
-	}
-
-	/**
-	 * Alias for `nextPage()`.
-	 */
-	async loadMore(): Promise<void> {
-		return this.nextPage()
 	}
 
 	async prevPage(): Promise<void> {

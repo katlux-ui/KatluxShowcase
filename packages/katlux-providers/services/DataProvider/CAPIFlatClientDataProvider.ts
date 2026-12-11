@@ -282,13 +282,6 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		return this._isSparse ? this._loadedRowCount : this.allData.length
 	}
 
-	override get hasMore(): boolean {
-		const expectedTotal = this._expectedRowCount ?? this._rowCount
-		if (expectedTotal <= 0) return false
-		if (this._effectiveLoadedCount < expectedTotal) return true
-		return (this._currentPage * this._pageSize) < this._rowCount
-	}
-
 	override setEncryption(encryption?: IProviderEncryptionOptions): void {
 		super.setEncryption(encryption)
 		this.requestProvider.setEncryption(encryption)

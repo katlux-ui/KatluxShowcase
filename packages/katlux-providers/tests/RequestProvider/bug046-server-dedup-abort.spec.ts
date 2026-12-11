@@ -3,7 +3,6 @@ import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
 import { RequestQueue } from '#providers/RequestProvider/RequestQueue'
 import { EQueueStorage } from '#providers/types'
 import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
-import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
 
 describe('BUG-046: Server Request Deduplication, Context Isolation, Abort Fan-Out & Async Pagination', () => {
 	beforeEach(() => {
@@ -251,27 +250,6 @@ describe('BUG-046: Server Request Deduplication, Context Isolation, Abort Fan-Ou
 			expect(provider.currentPage).toBe(2)
 			expect(provider.loading).toBe(false)
 			expect(provider.pageData[0].name).toBe('Item 11')
-		})
-
-		it('ensures loadMore in CAPIFlatServerDataProvider accumulates data after promise resolution', async () => {
-			const mockFetch = vi.fn()
-				.mockResolvedValueOnce({ rows: [{ id: 1, name: 'Row 1' }], rowCount: 20 })
-				.mockResolvedValueOnce({ rows: [{ id: 2, name: 'Row 2' }], rowCount: 20 })
-			;(globalThis as any).$fetch = mockFetch
-
-			const provider = new CAPIFlatServerDataProvider<{ id: number; name: string }>({ pageSize: 1 })
-			await provider.setAPIUrl('/api/items')
-			provider.rowCount = 20
-
-			expect(provider.pageData.length).toBe(1)
-			expect(provider.pageData[0].name).toBe('Row 1')
-
-			// Call loadMore
-			await provider.loadMore()
-
-			// Must resolve after accumulating row 2
-			expect(provider.pageData.length).toBe(2)
-			expect(provider.pageData[1].name).toBe('Row 2')
 		})
 	})
 

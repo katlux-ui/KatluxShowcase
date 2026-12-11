@@ -34,9 +34,6 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 					// to prevent strict-mode decryption violations.
 					return
 				}
-				// Accumulating (loadMore) responses are merged centrally by loadPageData()
-				// so the same chunk is never appended twice (rows without ids would duplicate).
-				if (this._isAccumulating) return
 				const record = typeof data === 'object' ? (data as { rows?: TRow[]; rowCount?: number }) : null
 				const rows = (record?.rows ?? data) as TRow[]
 				this._allData = rows
@@ -93,7 +90,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 				const isSideChannel = Boolean(options?.sideChannel)
 				// Increment generation for normal paginated requests so any in-flight response
 				// from a previous request will be discarded by the onDataReceived callback.
-				// Side-channel requests (e.g. fetchAll / background loadMore) leave generation unset
+				// Side-channel requests (e.g. fetchAll / resolveRangeRows) leave generation unset
 				// so RequestProvider skips onDataReceived and preserves lastUrl/lastOptions.
 				const generation = isSideChannel ? undefined : ++this._requestGeneration
 				const queryParams: Record<string, unknown> = {
