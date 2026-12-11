@@ -50,7 +50,7 @@
 
 - **Never Hardcode Secrets**: Passphrases, symmetric keys, and private keys must never be hardcoded into frontend bundles or repository source files.
 - **Dynamic Key Resolution**:
-  - **Web & SSR**: Use Nuxt `useRuntimeConfig()` or environment variables (`process.env.DATA_KEY`).
+  - **Server & SSR**: Use server-only Nuxt `useRuntimeConfig()` (never `useRuntimeConfig().public`, which is serialized to every visitor's browser) or environment variables (`process.env.DATA_KEY`).
   - **Interactive & Multi-Tenant**: Pass an asynchronous key getter callback `key: async () => await fetchSessionKey()` to dynamically retrieve keys from an authenticated session or secure KMS ceremony.
   - **Showcase & Local Sandbox**: Use centralized demo constants via `apps/showcase/config/demoCrypto.ts` or runtime generated ephemeral keys (`generateEphemeralTenantKey()`).
 

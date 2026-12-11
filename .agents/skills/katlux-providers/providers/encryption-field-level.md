@@ -52,9 +52,10 @@ const customerProvider = new CFlatClientDataProvider({
   pageSize: 20,
   encryption: {
     enabled: true,
-    // In production, retrieve credentials dynamically from environment variables, KMS, or runtime config:
-    key: () => useRuntimeConfig().public.dataEncryptionKey, // or process.env.DATA_KEY
-    hmacKey: () => useRuntimeConfig().public.blindIndexHmacKey, // required for searchIndex; must differ from key
+    // Client-side: retrieve keys dynamically from an authenticated session or KMS key-unwrapping callback.
+    // Server-side only: use server-only useRuntimeConfig().dataEncryptionKey or process.env.DATA_KEY (never runtimeConfig.public).
+    key: async () => await useAuth().getSessionKey(),
+    hmacKey: async () => await useAuth().getHmacIndexKey(), // required for searchIndex; must differ from key
     kid: 'tenant-key-v1',
     fields: ['ssn', 'salary', 'creditCard'],
     searchIndex: true // Enables search/filter on encrypted fields via CSearchIndex
@@ -83,7 +84,7 @@ When datasets arrive already encrypted from server endpoints, data providers per
 - **`AEncryptionProvider`**: Abstract cipher contract (`protected abstract _assertSupportedEnvelopeAlgorithm`, `_resolveEncryptKeyMaterial`, `_sealPayload`, `_resolveDecryptKeyMaterial`, `_unsealPayload`) and lifecycle hooks (`protected _allowsCbcKeyPair`, `_assertKdfAllowed`, `resolveRawKey`, `_resolveEffectiveAad`, `_bindFieldAad`, `_validateEnvelopeMetadata`, `_resolveOutboundKeyringOptions`, `_resolveDecryptionKeyForEnvelope`, `_beginEncryptRecordSession`, `_beginDecryptBatchSession`, `_releaseEncryptKeyMaterial`, `_releaseDecryptKeyMaterial`, `_prepareFieldDecryptContext`, `_finalizeDecryptedRecord`, `_handleDecryptError`).
 
 > [!IMPORTANT]
-> **Production Key Security**: Never hardcode secret passphrases or master encryption keys in client-side bundles or source code. Always retrieve keys dynamically from secure environment variables (`process.env.DATA_KEY`), Nuxt `useRuntimeConfig()`, an authenticated user session, or an async callback (`key: async () => await fetchSessionKey()`).
+> **Production Key Security**: Never hardcode secret passphrases or master encryption keys in client-side bundles, source code, or `useRuntimeConfig().public` (which is serialized into every visitor's browser payload). Always retrieve keys dynamically from server-only environment variables (`process.env.DATA_KEY`) / server-only `useRuntimeConfig()` on the server, or from an authenticated user session / KMS callback (`key: async () => await fetchSessionKey()`) on the client.
 
 ---
 

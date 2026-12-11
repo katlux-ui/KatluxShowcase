@@ -233,5 +233,27 @@ describe('BUG-079: Showcase Demo Secrets, Public RuntimeConfig Isolation & SSR H
 			expect(optionsDoc).not.toContain('useRuntimeConfig().public.hmacIndexKey')
 			expect(optionsDoc).not.toContain('DEMO_CLIENT_PASSPHRASE')
 		})
+
+		it('keeps provider skill documentation free of public runtimeConfig secret keys and shows secure key provisioning', () => {
+			const skillProvidersDir = resolve(__dirname, '../../.agents/skills/katlux-providers/providers')
+			const encryptionSkillDocs = [
+				'encryption-field-level.md',
+				'encryption-symmetric.md',
+				'CAPIFlatServerDataProvider.md',
+				'encryption.md'
+			]
+
+			for (const fileName of encryptionSkillDocs) {
+				const content = readFileSync(resolve(skillProvidersDir, fileName), 'utf8')
+				expect(content, `${fileName} must not reference useRuntimeConfig().public.dataEncryptionKey`).not.toContain('useRuntimeConfig().public.dataEncryptionKey')
+				expect(content, `${fileName} must not reference useRuntimeConfig().public.blindIndexHmacKey`).not.toContain('useRuntimeConfig().public.blindIndexHmacKey')
+			}
+
+			for (const fileName of ['encryption-field-level.md', 'encryption-symmetric.md', 'CAPIFlatServerDataProvider.md']) {
+				const content = readFileSync(resolve(skillProvidersDir, fileName), 'utf8')
+				expect(content, `${fileName} should document server-only useRuntimeConfig().dataEncryptionKey`).toContain('useRuntimeConfig().dataEncryptionKey')
+				expect(content, `${fileName} should document a secure session/KMS key-provisioning callback`).toMatch(/getSessionKey\(\)|fetchSessionKey\(\)/)
+			}
+		})
 	})
 })

@@ -28,8 +28,9 @@ import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/provide
 
 const cipher = EncryptionProviderFactory.create({
   algorithm: EEncryptionAlgorithm.AES_GCM,
-  // In production, supply credentials dynamically via environment variables, KMS, or runtime config:
-  key: process.env.DATA_KEY, // or useRuntimeConfig().public.dataEncryptionKey, or dynamic callback
+  // Server-side: use process.env.DATA_KEY or server-only useRuntimeConfig().dataEncryptionKey (never runtimeConfig.public).
+  // Client-side: use an async session/KMS callback, e.g. async () => await fetchSessionKey()
+  key: () => useRuntimeConfig().dataEncryptionKey, // server-only runtimeConfig, process.env.DATA_KEY, or client session callback
   kid: 'tenant-v1',
   kdf: 'pbkdf2', // 'pbkdf2' or 'hkdf' for derivation (raw 256-bit keys bypass KDF; 'none' is decryption-only with allowInsecureKdf: true)
   kdfIterations: 600000
@@ -48,7 +49,7 @@ const data = await cipher.decrypt(envelope)
 ```
 
 > [!IMPORTANT]
-> **Production Key Security**: Never hardcode secret passphrases or keys in frontend bundles or source code. Always source credentials dynamically from secure runtime environments (`process.env`), KMS key agreement, authenticated sessions, or interactive user prompts.
+> **Production Key Security**: Never hardcode secret passphrases or keys in frontend bundles, source code, or `useRuntimeConfig().public` (which is sent to every browser). Always source credentials dynamically from server-only runtime config (`useRuntimeConfig().dataEncryptionKey`) / environment variables (`process.env`), KMS key agreement, authenticated sessions, or interactive user prompts.
 
 > [!WARNING]
 > **Edge / Serverless Runtime PBKDF2 Limit (`kdfIterations`)**: `kdfIterations` defaults to `600,000` (OWASP recommendation for browser E2EE) and is enforced within `[1,000, maxAllowedIterations (1,000,000)]` without silent clamping (`ERR_INSUFFICIENT_KDF_ITERATIONS` / `ERR_EXCESSIVE_KDF_ITERATIONS`). Saltless `PBKDF2`/`HKDF` envelopes are rejected with `ERR_MISSING_KDF_SALT`, and inbound decryption caches are strictly isolated from outbound encryption caches. Some cloud/edge runtimes cap WebCrypto PBKDF2 at `100,000` iterations and fail with `NotSupportedError` on server-side derivation unless `kdfIterations: 100_000` is specified (respected even when `kdf` is omitted) or `kdf: 'hkdf'` is used with high-entropy server secrets.

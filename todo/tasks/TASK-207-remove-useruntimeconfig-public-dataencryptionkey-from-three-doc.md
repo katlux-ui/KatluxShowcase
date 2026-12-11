@@ -1,11 +1,12 @@
 # [TASK-207] Remove useRuntimeConfig().public.dataEncryptionKey from three doc files
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Critical)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:01:32.845Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-12-11
+- **Closed At**: 2026-12-11T01:39:13.894Z
 
 ---
 
@@ -25,5 +26,5 @@ Documentation files referencing useRuntimeConfig().public.dataEncryptionKey
 
 ## 3. Acceptance Criteria
 
-- [ ] All three documentation files no longer reference useRuntimeConfig().public.dataEncryptionKey
-- [ ] Docs show server-only runtime config or secure key-provisioning pattern instead
+- [x] All three documentation files no longer reference useRuntimeConfig().public.dataEncryptionKey
+- [x] Docs show server-only runtime config or secure key-provisioning pattern instead
