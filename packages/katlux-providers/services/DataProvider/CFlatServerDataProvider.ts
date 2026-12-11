@@ -1,13 +1,19 @@
 import { ADataProvider } from './ADataProvider'
-import type { TDataRow, IDataResult, TPageDataHandler, IDataFilter, IDataSort, IDataProviderOptions, IProviderEncryptionOptions } from '../types'
+import type { TDataRow, IDataResult, TPageDataHandler, IDataFilter, IDataSort, IDataProviderOptions, IProviderEncryptionOptions, IRowCountMeta } from '../types'
 import { getSSRData, fetchWithSSR } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
 import { clearCachedCipherProvider, decryptPageRows } from './encryptionHelpers'
 import { CLruMap } from './dataProviderHelpers/CLruMap'
 import {
-	MAX_CANDIDATE_REFILL_PAGES,
+	DEFAULT_MAX_CANDIDATE_REFILL_PAGES,
+	resolveMaxCandidateRefillPages,
 	shouldPostVerifyServerFilter,
 	verifyServerCandidateRows
+} from './candidateVerification'
+
+export {
+	DEFAULT_MAX_CANDIDATE_REFILL_PAGES,
+	MAX_CANDIDATE_REFILL_PAGES_HARD_CAP
 } from './candidateVerification'
 
 const DEFAULT_RANGE_CACHE_MAX_PAGES = 50
@@ -26,6 +32,11 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	}
 	contextKey: string = ""
 	encryption?: IProviderEncryptionOptions
+	/**
+	 * Bounded maximum number of sequential server page fetches performed per page load or range fill
+	 * during encrypted candidate verification (default: 3, hard cap: 20).
+	 */
+	maxCandidateRefillPages: number = DEFAULT_MAX_CANDIDATE_REFILL_PAGES
 	protected _allData: TRow[] = []
 	private _unpaginatedData: TRow[] | null = null
 	private _unpaginatedDataSignature: string | null = null
@@ -80,6 +91,8 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		fetchedServerRows: number
 		discardedCount: number
 		exhausted: boolean
+		lastFillCapped: boolean
+		lastFillPagesFetched: number
 		inFlight: Promise<void> | null
 	} | null = null
 	private _preserveVerifiedStreamOnNextLoad: boolean = false
@@ -102,10 +115,34 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		return Math.max(stream.rows.length, serverTotal - stream.discardedCount)
 	}
 
+	private _getVerifiedStreamRowCountMeta(
+		stream: NonNullable<CFlatServerDataProvider<TRow>['_verifiedStream']>
+	): IRowCountMeta {
+		const upperBound = this._getVerifiedStreamRowCount(stream)
+		if (stream.exhausted) {
+			return {
+				accuracy: 'exact',
+				verifiedCount: stream.rows.length,
+				upperBound: stream.rows.length,
+				hasMore: false,
+				refillCapped: false,
+				refillPagesFetched: stream.lastFillPagesFetched
+			}
+		}
+		return {
+			accuracy: 'approximate',
+			verifiedCount: stream.rows.length,
+			upperBound,
+			hasMore: true,
+			refillCapped: stream.lastFillCapped,
+			refillPagesFetched: stream.lastFillPagesFetched
+		}
+	}
+
 	private async _ensureVerifiedRowsCount(
 		targetCount: number,
 		signature: string,
-		options?: { disableCache?: boolean; signal?: AbortSignal; sideChannel?: boolean }
+		options?: { disableCache?: boolean; signal?: AbortSignal; sideChannel?: boolean; initialPagesFetched?: number }
 	): Promise<NonNullable<CFlatServerDataProvider<TRow>['_verifiedStream']>> {
 		if (!this._verifiedStream || this._verifiedStream.signature !== signature) {
 			this._verifiedStream = {
@@ -116,14 +153,19 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				fetchedServerRows: 0,
 				discardedCount: 0,
 				exhausted: false,
+				lastFillCapped: false,
+				lastFillPagesFetched: 0,
 				inFlight: null
 			}
 		}
 		const stream = this._verifiedStream
-		let pagesFetched = 0
+		const maxPages = resolveMaxCandidateRefillPages(this.maxCandidateRefillPages)
+		let pagesFetched = Math.max(0, options?.initialPagesFetched ?? 0)
+		let stoppedEarly = false
 
-		while (!stream.exhausted && stream.rows.length < targetCount && pagesFetched < MAX_CANDIDATE_REFILL_PAGES) {
+		while (!stream.exhausted && stream.rows.length < targetCount && pagesFetched < maxPages) {
 			if (options?.signal?.aborted || this._querySignature() !== signature || this._verifiedStream !== stream) {
+				stoppedEarly = true
 				break
 			}
 			if (stream.inFlight) {
@@ -210,6 +252,11 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			}
 		}
 
+		if (!stoppedEarly && this._verifiedStream === stream) {
+			stream.lastFillPagesFetched = pagesFetched
+			stream.lastFillCapped = !stream.exhausted && stream.rows.length < targetCount && pagesFetched >= maxPages
+		}
+
 		return stream
 	}
 
@@ -217,6 +264,9 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		super(options)
 		if (options?.encryption) {
 			this.encryption = options.encryption
+		}
+		if (options?.maxCandidateRefillPages !== undefined) {
+			this.maxCandidateRefillPages = resolveMaxCandidateRefillPages(options.maxCandidateRefillPages)
 		}
 	}
 
@@ -299,6 +349,9 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				rawBatchCount < this._pageSize ||
 				rawBatchCount >= normalized.rowCount ||
 				normalized.rowCount === 0
+			const targetStart = this._pageSize > 0 ? (targetPage - 1) * this._pageSize : 0
+			const targetEnd = this._pageSize > 0 ? targetPage * this._pageSize : Number.POSITIVE_INFINITY
+			const maxPages = resolveMaxCandidateRefillPages(this.maxCandidateRefillPages)
 			this._verifiedStream = {
 				signature: querySignature,
 				rows: [...verifiedRows],
@@ -307,20 +360,22 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				fetchedServerRows: rawBatchCount,
 				discardedCount,
 				exhausted,
+				lastFillCapped: !exhausted && verifiedRows.length < targetEnd && maxPages <= 1,
+				lastFillPagesFetched: 1,
 				inFlight: null
 			}
-			const targetStart = this._pageSize > 0 ? (targetPage - 1) * this._pageSize : 0
-			const targetEnd = this._pageSize > 0 ? targetPage * this._pageSize : Number.POSITIVE_INFINITY
-			const stream = !exhausted && this._verifiedStream.rows.length < targetEnd
-				? await this._ensureVerifiedRowsCount(targetEnd, querySignature, fetchOptions)
+			const stream = !exhausted && this._verifiedStream.rows.length < targetEnd && maxPages > 1
+				? await this._ensureVerifiedRowsCount(targetEnd, querySignature, { ...fetchOptions, initialPagesFetched: 1 })
 				: this._verifiedStream
 			if (requestId !== this.latestRequestId) return
 			const pageRows = this._pageSize > 0 ? stream.rows.slice(targetStart, targetEnd) : stream.rows.slice()
 			const verifiedRowCount = this._getVerifiedStreamRowCount(stream)
+			const verifiedRowCountMeta = this._getVerifiedStreamRowCountMeta(stream)
 			this.batchUpdates(() => {
 				this._allData = pageRows
 				this.pageData = pageRows
 				this.rowCount = verifiedRowCount
+				this.rowCountMeta = verifiedRowCountMeta
 				this.initialLoad = false
 			})
 			return
@@ -330,6 +385,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			this._allData = rows
 			this.pageData = rows
 			this.rowCount = normalized.rowCount
+			this.rowCountMeta = null
 			this.initialLoad = false
 		})
 	}
@@ -410,11 +466,13 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				if (requestId !== this.latestRequestId) return
 
 				const verifiedRowCount = this._getVerifiedStreamRowCount(stream)
+				const verifiedRowCountMeta = this._getVerifiedStreamRowCountMeta(stream)
 				const pageRows = this._pageSize > 0 ? stream.rows.slice(targetStart, targetEnd) : stream.rows.slice()
 				this._allData = pageRows
 				this.batchUpdates(() => {
 					this.pageData = pageRows
 					this.rowCount = verifiedRowCount
+					this.rowCountMeta = verifiedRowCountMeta
 					this.initialLoad = false
 				})
 				return
@@ -440,6 +498,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				this.batchUpdates(() => {
 					this.pageData = rows
 					this.rowCount = rowCount
+					this.rowCountMeta = null
 					this.initialLoad = false
 				})
 			} else {
@@ -543,9 +602,13 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				return []
 			}
 			const updatedRowCount = this._getVerifiedStreamRowCount(stream)
-			if (updatedRowCount !== this._rowCount) {
-				this.rowCount = updatedRowCount
-			}
+			const updatedMeta = this._getVerifiedStreamRowCountMeta(stream)
+			this.batchUpdates(() => {
+				if (updatedRowCount !== this._rowCount) {
+					this.rowCount = updatedRowCount
+				}
+				this.rowCountMeta = updatedMeta
+			})
 			const clampedEnd = Math.min(effectiveEnd, stream.rows.length)
 			if (clampedEnd <= startIndex) return []
 			return stream.rows.slice(startIndex, clampedEnd)

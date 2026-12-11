@@ -8,6 +8,8 @@ import type {
 	IDataResult as _IDataResult,
 	IDataProviderOptions as _IDataProviderOptions,
 	IDataProviderState as _IDataProviderState,
+	IRowCountMeta as _IRowCountMeta,
+	TRowCountAccuracy as _TRowCountAccuracy,
 	TDataRow as _TDataRow,
 	TPageDataHandler as _TPageDataHandler,
 	TDataProviderListener as _TDataProviderListener,
@@ -42,6 +44,8 @@ declare global {
 	type IDataResult<TRow = _TDataRow> = _IDataResult<TRow>
 	type IDataProviderOptions<_TRow = _TDataRow> = _IDataProviderOptions
 	type IDataProviderState<TRow = _TDataRow> = _IDataProviderState<TRow>
+	type IRowCountMeta = _IRowCountMeta
+	type TRowCountAccuracy = _TRowCountAccuracy
 	type TDataRow = _TDataRow
 	type TPageDataHandler<TRow = _TDataRow> = _TPageDataHandler<TRow>
 	type TDataProviderListener<T = unknown> = _TDataProviderListener<T>

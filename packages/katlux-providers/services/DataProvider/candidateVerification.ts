@@ -7,8 +7,36 @@ import { collectEncryptedFieldNames } from './outboundFilter'
 /** Default minimum query length before trigram indexing applies without post-verification. */
 const DEFAULT_MIN_SEARCH_LENGTH = 3
 
-/** Safety bound on sequential server candidate refill pages per fill call. */
-export const MAX_CANDIDATE_REFILL_PAGES = 100
+/**
+ * Default bounded maximum of sequential server candidate-verification page fetches
+ * performed per page load or range fill to prevent excessive sequential round-trips.
+ */
+export const DEFAULT_MAX_CANDIDATE_REFILL_PAGES = 3
+
+/**
+ * Hard upper safety cap for per-page candidate-verification refill requests when configured explicitly.
+ */
+export const MAX_CANDIDATE_REFILL_PAGES_HARD_CAP = 20
+
+/**
+ * Safety bound for full unpaginated `fetchAll()` scans over server candidate streams.
+ */
+export const MAX_FETCH_ALL_CANDIDATE_PAGES = 100
+
+/**
+ * Default bounded cap on sequential server candidate refill pages per fill call.
+ */
+export const MAX_CANDIDATE_REFILL_PAGES = DEFAULT_MAX_CANDIDATE_REFILL_PAGES
+
+/**
+ * Normalizes a caller-supplied `maxCandidateRefillPages` option into the bounded `[1, MAX_CANDIDATE_REFILL_PAGES_HARD_CAP]` range.
+ */
+export function resolveMaxCandidateRefillPages(value?: number): number {
+	if (typeof value !== 'number' || !Number.isFinite(value)) {
+		return DEFAULT_MAX_CANDIDATE_REFILL_PAGES
+	}
+	return Math.min(MAX_CANDIDATE_REFILL_PAGES_HARD_CAP, Math.max(1, Math.floor(value)))
+}
 
 function canonicalizeOperator(op: unknown): unknown {
 	if (typeof op !== 'string') return op

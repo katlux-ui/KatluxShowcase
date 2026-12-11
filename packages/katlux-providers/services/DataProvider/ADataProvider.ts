@@ -6,6 +6,7 @@ import type {
 	TDataProviderListener,
 	TUnsubscribe,
 	IDataProviderState,
+	IRowCountMeta,
 	IDataProviderSetStateOptions,
 	TDataProviderStateChangeListener,
 	IProviderEncryptionOptions
@@ -142,6 +143,71 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		if (this._rowCount !== val) {
 			this._rowCount = val
 			this._pendingChangedKeys.add('rowCount')
+			this.notify()
+		}
+	}
+
+	protected _isRowCountApproximate: boolean = false
+	/**
+	 * Indicates whether `rowCount` is currently an approximate upper bound rather than an exact total.
+	 * Becomes `true` during server-side encrypted candidate verification while unverified candidate
+	 * pages remain on the server, and transitions to `false` once the candidate stream is exhausted
+	 * or when post-decryption verification is not active.
+	 */
+	get isRowCountApproximate(): boolean {
+		return this._isRowCountApproximate
+	}
+	set isRowCountApproximate(val: boolean) {
+		const next = Boolean(val)
+		if (this._isRowCountApproximate !== next) {
+			this._isRowCountApproximate = next
+			this._pendingChangedKeys.add('isRowCountApproximate')
+			this.notify()
+		}
+	}
+
+	protected _rowCountMeta: IRowCountMeta | null = null
+	/**
+	 * Structured metadata describing `rowCount` accuracy (`'exact' | 'approximate'`),
+	 * lower/upper bounds (`verifiedCount` / `upperBound`), and candidate refill status.
+	 */
+	get rowCountMeta(): IRowCountMeta {
+		if (this._rowCountMeta) {
+			return { ...this._rowCountMeta }
+		}
+		return {
+			accuracy: this._isRowCountApproximate ? 'approximate' : 'exact',
+			verifiedCount: this._rowCount,
+			upperBound: this._rowCount,
+			hasMore: this._isRowCountApproximate,
+			refillCapped: false,
+			refillPagesFetched: 0
+		}
+	}
+	set rowCountMeta(val: IRowCountMeta | null) {
+		const prev = this._rowCountMeta
+		const next = val ? { ...val } : null
+		const changed =
+			(prev === null) !== (next === null) ||
+			(prev !== null &&
+				next !== null &&
+				(prev.accuracy !== next.accuracy ||
+					prev.verifiedCount !== next.verifiedCount ||
+					prev.upperBound !== next.upperBound ||
+					prev.hasMore !== next.hasMore ||
+					prev.refillCapped !== next.refillCapped ||
+					prev.refillPagesFetched !== next.refillPagesFetched))
+		const nextApprox = next ? next.accuracy === 'approximate' : false
+		const approxChanged = this._isRowCountApproximate !== nextApprox
+		this._rowCountMeta = next
+		this._isRowCountApproximate = nextApprox
+		if (changed) {
+			this._pendingChangedKeys.add('rowCountMeta')
+		}
+		if (approxChanged) {
+			this._pendingChangedKeys.add('isRowCountApproximate')
+		}
+		if (changed || approxChanged) {
 			this.notify()
 		}
 	}
@@ -458,6 +524,8 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		return {
 			pageData: this.pageData,
 			rowCount: this.rowCount,
+			isRowCountApproximate: this.isRowCountApproximate,
+			rowCountMeta: this.rowCountMeta,
 			currentPage: this._currentPage,
 			pageSize: this._pageSize,
 			loading: this.loading,

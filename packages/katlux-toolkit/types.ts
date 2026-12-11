@@ -6,6 +6,7 @@ import type {
 	IDataProviderState,
 	IDataSort,
 	IKDatatableAction,
+	IRowCountMeta,
 	ITreeDataProvider,
 	TDataRow
 } from '@katlux/providers'
@@ -241,6 +242,8 @@ export interface IDataProviderLike {
 	parentKey?: string
 	pageData?: readonly unknown[] | Ref<readonly unknown[]> | { value?: readonly unknown[] }
 	rowCount?: number | Ref<number> | { value?: number }
+	isRowCountApproximate?: boolean | Ref<boolean> | { value?: boolean }
+	rowCountMeta?: IRowCountMeta | null | Ref<IRowCountMeta | null> | { value?: IRowCountMeta | null }
 	currentPage?: number | Ref<number> | { value?: number }
 	pageSize?: number | Ref<number> | { value?: number }
 	loading?: boolean | Ref<boolean> | { value?: boolean }
@@ -311,6 +314,8 @@ export interface IUseDataProviderReturn<T = TDataRow> {
 	rawProvider: IDataProviderLike
 	pageData: Ref<T[]>
 	rowCount: Ref<number>
+	isRowCountApproximate: Ref<boolean>
+	rowCountMeta: Ref<IRowCountMeta | null>
 	currentPage: Ref<number>
 	pageSize: Ref<number>
 	loading: Ref<boolean>

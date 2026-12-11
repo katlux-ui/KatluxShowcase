@@ -7,6 +7,8 @@ Hierarchical equivalent of `CFlatServerDataProvider`.
   - `fetchAll(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]>` requests `pageSize: 0` with `sideChannel: true` without mutating `pageData` or `currentPage`, populates `allData` and `unpaginatedData`, and calls `notify()` so full-dataset consumers (such as charts) receive all visible rows.
   - Captures query signature and monotonic request ID before awaiting; stale or aborted responses are discarded.
   - Unpaginated cache is automatically invalidated on `refresh()`, `refresh(true)`, filter/sort updates, `setEncryption()`/`clearEncryption()`, `setPageDataHandler()`, and expand/collapse mutations (`toggleNode`, `expand`, `collapse`, `collapseAll`).
+- **Bounded Encrypted Candidate Refills & Approximate Totals**:
+  - Paginated encrypted candidate verification is bounded by `maxCandidateRefillPages` (default: `3`, hard cap: `20`), exposing upper-bound total semantics via `isRowCountApproximate` and `rowCountMeta` until the candidate stream is exhausted. `fetchAll()` remains free to scan beyond the per-page refill cap.
 - **Protected Extension Hooks (Subclassing Only)**:
   - `protected _invalidateUnpaginatedData(): void`: Clears cached `fetchAll()` unpaginated tree results and increments the internal fetch request ID.
   - `protected _invalidateRangeCache(): void`: Clears side-channel virtual scroll `_rangeCache`, in-flight range promises, and unpaginated cache.

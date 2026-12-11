@@ -1,5 +1,5 @@
 import { ref, shallowRef, triggerRef, onScopeDispose, getCurrentScope, isRef, watch, type MaybeRefOrGetter, type Ref } from 'vue'
-import type { IDataFilter, IDataSort, TDataRow, IDataProviderState } from '@katlux/providers'
+import type { IDataFilter, IDataSort, TDataRow, IDataProviderState, IRowCountMeta } from '@katlux/providers'
 import type {
 	IDataProviderLike,
 	IUseDataProviderOptions,
@@ -53,6 +53,8 @@ export function useDataProvider<T = TDataRow>(
 	const initialPageData = activeProvider ? extractVal<readonly unknown[]>(activeProvider.pageData, []) : []
 	const pageData = shallowRef<T[]>(Array.isArray(initialPageData) ? (initialPageData as T[]) : [])
 	const rowCount = ref<number>(activeProvider ? extractVal<number>(activeProvider.rowCount, 0) : 0)
+	const isRowCountApproximate = ref<boolean>(activeProvider ? extractVal<boolean>(activeProvider.isRowCountApproximate, false) : false)
+	const rowCountMeta = ref<IRowCountMeta | null>(activeProvider ? extractVal<IRowCountMeta | null>(activeProvider.rowCountMeta, null) : null)
 	const currentPage = options?.currentPage || ref<number>(activeProvider ? extractVal<number>(activeProvider.currentPage, 1) : 1)
 	const pageSize = options?.pageSize || ref<number>(activeProvider ? extractVal<number>(activeProvider.pageSize, 10) : 10)
 	const loading = ref<boolean>(activeProvider ? extractVal<boolean>(activeProvider.loading, false) : false)
@@ -77,6 +79,8 @@ export function useDataProvider<T = TDataRow>(
 		if (!activeProvider) {
 			pageData.value = []
 			rowCount.value = 0
+			isRowCountApproximate.value = false
+			rowCountMeta.value = null
 			currentPage.value = 1
 			pageSize.value = 10
 			loading.value = false
@@ -103,6 +107,8 @@ export function useDataProvider<T = TDataRow>(
 				fields.value = []
 			}
 			rowCount.value = extractVal(activeProvider.rowCount, 0)
+			isRowCountApproximate.value = extractVal(activeProvider.isRowCountApproximate, false)
+			rowCountMeta.value = extractVal<IRowCountMeta | null>(activeProvider.rowCountMeta, null)
 
 			const newPage = extractVal(activeProvider.currentPage, 1)
 			if (currentPage.value !== newPage) {
@@ -351,6 +357,8 @@ export function useDataProvider<T = TDataRow>(
 		return {
 			pageData: pageData.value,
 			rowCount: rowCount.value,
+			isRowCountApproximate: isRowCountApproximate.value,
+			rowCountMeta: rowCountMeta.value ?? undefined,
 			currentPage: currentPage.value,
 			pageSize: pageSize.value,
 			loading: loading.value,
@@ -378,6 +386,8 @@ export function useDataProvider<T = TDataRow>(
 		},
 		pageData,
 		rowCount,
+		isRowCountApproximate,
+		rowCountMeta,
 		currentPage,
 		pageSize,
 		loading,

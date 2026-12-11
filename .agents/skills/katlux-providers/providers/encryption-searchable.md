@@ -88,6 +88,7 @@ When querying encrypted persistence columns on the server (`CAPIFlatServerDataPr
 - ❌ **No SQL `ORDER BY` on Encrypted Columns**: AES-256-GCM ciphertext and HMAC digests are cryptographically randomized. You cannot sort alphabetically or numerically in SQL on ciphertext columns. (Sorting must occur on the client, or coarsely by bucket).
 - ❌ **No Database Aggregations**: SQL `SUM(salary)`, `AVG(salary)`, `MIN(salary)` cannot be computed in the database on encrypted columns.
 - ❌ **Substrings $< 3$ Characters**: Substrings with 1 or 2 characters cannot form trigrams and are rejected.
+- ⚠️ **Bounded Candidate Refills & Approximate Totals**: When server-side queries return candidate supersets (trigrams, range buckets, or bucketed negations), exact totals across all pages cannot be computed without decrypting every candidate row. `CFlatServerDataProvider` / `CAPIFlatServerDataProvider` (and `CTreeServerDataProvider`) cap sequential refill requests per page fetch via `maxCandidateRefillPages` (default: `3`, hard cap: `20`) and expose upper-bound total semantics through `isRowCountApproximate` and `rowCountMeta` (`accuracy: 'approximate' | 'exact'`, `verifiedCount`, `upperBound`, `hasMore`, `refillCapped`, `refillPagesFetched`) until the candidate stream is exhausted.
 
 ---
 

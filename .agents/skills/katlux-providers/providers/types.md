@@ -15,6 +15,7 @@
 | `ICompositeItem`| Composite input pair | `{ selection: string \| number \| null, value: unknown }` (e.g. `{ selection: 'en', value: 'Hello' }`) |
 | `IBatchProgress`| Batch progress details | `{ loaded: number, total: number, percent: number }` |
 | `IBatchLoadedEvent`| Batch load telemetry event | `{ pageNumber: number, rows: T[], totalLoaded: number, rowCount: number }` |
+| `IRowCountMeta` | Approximate/exact total metadata | `{ accuracy: 'exact' \| 'approximate', verifiedCount: number, upperBound: number, hasMore: boolean, refillCapped: boolean, refillPagesFetched: number }` |
 
 ### Standard Data Structure (`IDataResult`)
 All Katlux DataProviders (and components consuming them, such as `KDatatable`, `KLineChart`, `KBarChart`, `KPieChart`, `KCombobox`, etc.) use `IDataResult` as the standard payload format:

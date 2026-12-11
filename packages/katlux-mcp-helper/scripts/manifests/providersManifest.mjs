@@ -15,7 +15,8 @@ const PROVIDERS_MANIFEST = {
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Persistence engine' },
 			{ name: 'cacheLifetime', type: 'number', description: 'Cache expiration in ms' },
 			{ name: 'context', type: 'Record<string, unknown>', description: 'Framework-agnostic SSR context' },
-			{ name: 'refreshOnMutation', type: 'boolean', description: 'Reload data after mutations (default: true)' }
+			{ name: 'refreshOnMutation', type: 'boolean', description: 'Reload data after mutations (default: true)' },
+			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Maximum sequential server page fetches per page load or range fill during encrypted candidate verification (default: 3, hard cap: 20)' }
 		],
 		methods: [
 			{ name: 'subscribe', signature: '(listener: TDataProviderListener) => TUnsubscribe', description: 'Subscribes to provider state changes' },
@@ -138,7 +139,8 @@ provider.setAPIUrl('/api/users')`
 			{ name: 'url', type: 'string', description: 'API endpoint URL (e.g. /api/users)' },
 			{ name: 'pageSize', type: 'number', description: 'Page size requested from server (default: 15). Set <= 0 for unpaged mode.' },
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache strategy (ServerSession, BrowserSession, Memory)' },
-			{ name: 'cacheLifetime', type: 'number', description: 'Cache TTL in ms' }
+			{ name: 'cacheLifetime', type: 'number', description: 'Cache TTL in ms' },
+			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' }
 		],
 		methods: [
 			{ name: 'loadPageData', signature: '() => Promise<void>', description: 'Fetches current page from backend' },
@@ -243,7 +245,8 @@ provider.setAPIUrl('/api/tree-nodes')`
 			{ name: 'parentIdKey', type: 'string', description: 'Key identifying parent node (default: parentId)' },
 			{ name: 'pageSize', type: 'number', description: 'Page size requested from server (default: 10). Set <= 0 for unpaged mode.' },
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache strategy (ServerSession, BrowserSession, Memory)' },
-			{ name: 'cacheLifetime', type: 'number', description: 'Cache TTL in ms' }
+			{ name: 'cacheLifetime', type: 'number', description: 'Cache TTL in ms' },
+			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' }
 		],
 		methods: [
 			{ name: 'setPageDataHandler', signature: '(handler: TTreePageDataHandler<TRow>) => void', description: 'Registers custom async handler for hierarchical page data' },

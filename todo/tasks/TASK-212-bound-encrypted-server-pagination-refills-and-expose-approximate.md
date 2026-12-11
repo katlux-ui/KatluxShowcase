@@ -1,13 +1,14 @@
 # [TASK-212] Bound encrypted server pagination refills and expose approximate total semantics
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/providers`
 - **Type**: `Refactor`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:13:35.315Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-12-11
+- **Closed At**: 2026-12-11T11:28:06.165Z
 
 ---
 
@@ -37,6 +38,6 @@ Elevated from `post-opensource` to `v0.5.0-opensource` (Wave 4 — SSE Query Cap
 
 ## 5. Acceptance Criteria
 
-- [ ] Cap sequential candidate-verification refill requests per page fetch in CFlatServerDataProvider to a bounded maximum
-- [ ] Expose or clearly document approximate/upper-bound total semantics when server-side encrypted candidate verification is active
-- [ ] Add unit tests verifying bounded request counts and predictable page/total behavior
+- [x] Cap sequential candidate-verification refill requests per page fetch in CFlatServerDataProvider to a bounded maximum
+- [x] Expose or clearly document approximate/upper-bound total semantics when server-side encrypted candidate verification is active
+- [x] Add unit tests verifying bounded request counts and predictable page/total behavior

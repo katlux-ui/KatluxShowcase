@@ -26,10 +26,13 @@
 | `context` | `Record<string, unknown>` | `undefined` | Framework-agnostic SSR context (React SSR state, Next.js context, or Nuxt app instance) |
 | `nuxtApp` | `unknown` | `undefined` | *(Deprecated, use `context`)* Nuxt app instance for backward compatibility |
 | `refreshOnMutation` | `boolean` | `true` | Reload data after `create`/`update`/`delete` |
+| `maxCandidateRefillPages` | `number` | `3` | Maximum sequential server page fetches per page load or range fill during encrypted candidate verification (hard cap: `20`) |
 
 ### State Properties (Pure native TypeScript properties)
 - **`pageData`**: `T[]` - Current visible slice of data.
-- **`rowCount`**: `number` - Total results (filtered count or server total).
+- **`rowCount`**: `number` - Total results (filtered count or server total; upper-bound approximation when `isRowCountApproximate` is `true`).
+- **`isRowCountApproximate`**: `boolean` - `true` when server-side encrypted candidate verification is active and unverified server candidate pages remain (`rowCount` is an upper bound); transitions to `false` once the candidate stream is exhausted or when post-verification is not active.
+- **`rowCountMeta`**: `IRowCountMeta` - Structured accuracy metadata (`accuracy: 'exact' | 'approximate'`, `verifiedCount`, `upperBound`, `hasMore`, `refillCapped`, `refillPagesFetched`).
 - **`loading`**: `boolean` - Active data operation status.
 - **`error`**: `Error | unknown` - Last error encountered during fetch.
 - **`currentPage`**: `number` - Active page index (1-based).

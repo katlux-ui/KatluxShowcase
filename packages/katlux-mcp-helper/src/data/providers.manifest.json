@@ -48,6 +48,11 @@
         "name": "refreshOnMutation",
         "type": "boolean",
         "description": "Reload data after mutations (default: true)"
+      },
+      {
+        "name": "maxCandidateRefillPages",
+        "type": "number",
+        "description": "Maximum sequential server page fetches per page load or range fill during encrypted candidate verification (default: 3, hard cap: 20)"
       }
     ],
     "methods": [
@@ -440,6 +445,11 @@
         "name": "cacheLifetime",
         "type": "number",
         "description": "Cache TTL in ms"
+      },
+      {
+        "name": "maxCandidateRefillPages",
+        "type": "number",
+        "description": "Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta"
       }
     ],
     "methods": [
@@ -722,6 +732,11 @@
         "name": "cacheLifetime",
         "type": "number",
         "description": "Cache TTL in ms"
+      },
+      {
+        "name": "maxCandidateRefillPages",
+        "type": "number",
+        "description": "Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta"
       }
     ],
     "methods": [

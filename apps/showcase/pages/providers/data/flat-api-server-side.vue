@@ -148,6 +148,11 @@ KTabs
 							td boolean
 							td true
 							td Re-runs refresh automatically on delete
+						tr
+							td maxCandidateRefillPages
+							td number
+							td 3
+							td Bounded maximum of sequential server page fetches per page load during encrypted candidate verification (hard cap: 20)
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Reactive state and methods for controlling the server-side data flow.
@@ -169,7 +174,15 @@ KTabs
 						tr
 							td rowCount
 							td Ref&lt;number&gt;
-							td Total records reported by the API
+							td Total records reported by the API (upper-bound approximation when isRowCountApproximate is true)
+						tr
+							td isRowCountApproximate
+							td boolean
+							td True when encrypted candidate verification has unverified server pages remaining; false when exact
+						tr
+							td rowCountMeta
+							td IRowCountMeta
+							td Structured accuracy bounds (accuracy, verifiedCount, upperBound, hasMore, refillCapped, refillPagesFetched)
 						tr
 							td loading
 							td Ref&lt;boolean&gt;

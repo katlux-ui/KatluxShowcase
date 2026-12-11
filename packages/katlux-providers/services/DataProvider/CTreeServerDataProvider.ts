@@ -6,15 +6,18 @@ import type {
 	TTreePageDataHandler,
 	TDataRow,
 	ITreeDataProvider,
-	IProviderEncryptionOptions
+	IProviderEncryptionOptions,
+	IRowCountMeta
 } from '../types'
 import { getSSRData, fetchWithSSR } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
 import { clearCachedCipherProvider, decryptPageRows } from './encryptionHelpers'
 import {
+	DEFAULT_MAX_CANDIDATE_REFILL_PAGES,
 	getTreeRootsAndSlice,
 	logCandidatePruningTelemetry,
-	MAX_CANDIDATE_REFILL_PAGES,
+	MAX_FETCH_ALL_CANDIDATE_PAGES,
+	resolveMaxCandidateRefillPages,
 	shouldPostVerifyServerFilter,
 	verifyServerCandidateRows
 } from './candidateVerification'
@@ -42,6 +45,11 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	pageDataHandler: TTreePageDataHandler<TRow> | null = null
 	contextKey: string = ""
 	encryption?: IProviderEncryptionOptions
+	/**
+	 * Bounded maximum number of sequential server page fetches performed per page load or range fill
+	 * during encrypted candidate verification (default: 3, hard cap: 20).
+	 */
+	maxCandidateRefillPages: number = DEFAULT_MAX_CANDIDATE_REFILL_PAGES
 
 	constructor(options?: ITreeDataProviderOptions) {
 		super(options)
@@ -54,6 +62,9 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		if (options?.expandedByDefault !== undefined) this.expandedByDefault = options.expandedByDefault
 		if (options?.paginateBy) this.paginateBy = options.paginateBy
 		if (options?.encryption) this.encryption = options.encryption
+		if (options?.maxCandidateRefillPages !== undefined) {
+			this.maxCandidateRefillPages = resolveMaxCandidateRefillPages(options.maxCandidateRefillPages)
+		}
 	}
 
 	setEncryption(encryption?: IProviderEncryptionOptions): void {
@@ -111,6 +122,8 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		discardedCount: number
 		loggedDiscardedCount: number
 		exhausted: boolean
+		lastFillCapped: boolean
+		lastFillPagesFetched: number
 		inFlight: Promise<void> | null
 	} | null = null
 	private _preserveVerifiedStreamOnNextLoad: boolean = false
@@ -209,6 +222,31 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		return Math.max(stream.visibleNodes.length, (stream.serverRowCount ?? 0) - stream.discardedCount)
 	}
 
+	private _getTreeVerifiedRowCountMeta(
+		stream: NonNullable<CTreeServerDataProvider<TRow>['_verifiedTreeStream']>
+	): IRowCountMeta {
+		const verifiedCount = this._getTreeFilledItemCount(stream)
+		const upperBound = this._getTreeVerifiedRowCount(stream)
+		if (stream.exhausted) {
+			return {
+				accuracy: 'exact',
+				verifiedCount,
+				upperBound: verifiedCount,
+				hasMore: false,
+				refillCapped: false,
+				refillPagesFetched: stream.lastFillPagesFetched
+			}
+		}
+		return {
+			accuracy: 'approximate',
+			verifiedCount,
+			upperBound,
+			hasMore: true,
+			refillCapped: stream.lastFillCapped,
+			refillPagesFetched: stream.lastFillPagesFetched
+		}
+	}
+
 	private _getTreePageRows(
 		stream: NonNullable<CTreeServerDataProvider<TRow>['_verifiedTreeStream']>,
 		page: number
@@ -269,7 +307,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	private async _ensureVerifiedTreeCount(
 		targetCount: number,
 		signature: string,
-		options?: { disableCache?: boolean; signal?: AbortSignal; sideChannel?: boolean }
+		options?: { disableCache?: boolean; signal?: AbortSignal; sideChannel?: boolean; initialPagesFetched?: number; maxPages?: number }
 	): Promise<NonNullable<CTreeServerDataProvider<TRow>['_verifiedTreeStream']>> {
 		if (!this._verifiedTreeStream || this._verifiedTreeStream.signature !== signature) {
 			this._verifiedTreeStream = {
@@ -283,18 +321,23 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				discardedCount: 0,
 				loggedDiscardedCount: 0,
 				exhausted: false,
+				lastFillCapped: false,
+				lastFillPagesFetched: 0,
 				inFlight: null
 			}
 		}
 		const stream = this._verifiedTreeStream
-		let pagesFetched = 0
+		const maxPages = options?.maxPages ?? resolveMaxCandidateRefillPages(this.maxCandidateRefillPages)
+		let pagesFetched = Math.max(0, options?.initialPagesFetched ?? 0)
+		let stoppedEarly = false
 
 		while (
 			!stream.exhausted &&
 			this._getTreeFilledItemCount(stream) < targetCount &&
-			pagesFetched < MAX_CANDIDATE_REFILL_PAGES
+			pagesFetched < maxPages
 		) {
 			if (options?.signal?.aborted || this._querySignature() !== signature || this._verifiedTreeStream !== stream) {
+				stoppedEarly = true
 				break
 			}
 			if (stream.inFlight) {
@@ -379,6 +422,11 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			}
 		}
 
+		if (!stoppedEarly && this._verifiedTreeStream === stream) {
+			stream.lastFillPagesFetched = pagesFetched
+			stream.lastFillCapped = !stream.exhausted && this._getTreeFilledItemCount(stream) < targetCount && pagesFetched >= maxPages
+		}
+
 		this._flushTreeTelemetry(stream)
 		return stream
 	}
@@ -429,6 +477,8 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				(this.paginateBy === 'root' && batchProgressCount < this.pageSize) ||
 				batchProgressCount >= normalized.rowCount ||
 				normalized.rowCount === 0
+			const targetEnd = this.pageSize > 0 ? this.currentPage * this.pageSize : Number.POSITIVE_INFINITY
+			const maxPages = resolveMaxCandidateRefillPages(this.maxCandidateRefillPages)
 			const stream = {
 				signature: querySignature,
 				rawDecryptedNodes: [] as TRow[],
@@ -440,22 +490,26 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				discardedCount: 0,
 				loggedDiscardedCount: 0,
 				exhausted,
+				lastFillCapped: false,
+				lastFillPagesFetched: 1,
 				inFlight: null as Promise<void> | null
 			}
 			this._appendAndVerifyTreeBatch(stream, rows)
+			stream.lastFillCapped = !exhausted && this._getTreeFilledItemCount(stream) < targetEnd && maxPages <= 1
 			this._flushTreeTelemetry(stream)
 			this._verifiedTreeStream = stream
 
-			const targetEnd = this.pageSize > 0 ? this.currentPage * this.pageSize : Number.POSITIVE_INFINITY
-			const activeStream = !exhausted && this._getTreeFilledItemCount(stream) < targetEnd
-				? await this._ensureVerifiedTreeCount(targetEnd, querySignature, fetchOptions)
+			const activeStream = !exhausted && this._getTreeFilledItemCount(stream) < targetEnd && maxPages > 1
+				? await this._ensureVerifiedTreeCount(targetEnd, querySignature, { ...fetchOptions, initialPagesFetched: 1 })
 				: stream
 			if (requestId !== this.latestRequestId) return
 			const pageRows = this._getTreePageRows(activeStream, this.currentPage)
 			const verifiedRowCount = this._getTreeVerifiedRowCount(activeStream)
+			const verifiedRowCountMeta = this._getTreeVerifiedRowCountMeta(activeStream)
 			this.batchUpdates(() => {
 				this.pageData = pageRows
 				this.rowCount = verifiedRowCount
+				this.rowCountMeta = verifiedRowCountMeta
 				this.initialLoad = false
 			})
 			return
@@ -464,6 +518,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this.batchUpdates(() => {
 			this.pageData = rows
 			this.rowCount = normalized.rowCount
+			this.rowCountMeta = null
 			this.initialLoad = false
 		})
 	}
@@ -546,9 +601,11 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 				const pageRows = this._getTreePageRows(stream, this.currentPage)
 				const verifiedRowCount = this._getTreeVerifiedRowCount(stream)
+				const verifiedRowCountMeta = this._getTreeVerifiedRowCountMeta(stream)
 				this.batchUpdates(() => {
 					this.pageData = pageRows
 					this.rowCount = verifiedRowCount
+					this.rowCountMeta = verifiedRowCountMeta
 					this.initialLoad = false
 				})
 				return
@@ -570,6 +627,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				this.batchUpdates(() => {
 					this.pageData = rows
 					this.rowCount = rowCount
+					this.rowCountMeta = null
 					this.initialLoad = false
 				})
 			} else {
@@ -704,9 +762,13 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				return []
 			}
 			const updatedRowCount = this._getTreeVerifiedRowCount(stream)
-			if (updatedRowCount !== this._rowCount) {
-				this.rowCount = updatedRowCount
-			}
+			const updatedMeta = this._getTreeVerifiedRowCountMeta(stream)
+			this.batchUpdates(() => {
+				if (updatedRowCount !== this._rowCount) {
+					this.rowCount = updatedRowCount
+				}
+				this.rowCountMeta = updatedMeta
+			})
 			return this._getTreePageRows(stream, page)
 		}
 
@@ -743,7 +805,10 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		const fetchAllId = ++this._fetchAllRequestId
 		const isServerNoDecrypt = typeof window === 'undefined' && this.encryption?.decryptOnSSR !== true
 		if (!isServerNoDecrypt && shouldPostVerifyServerFilter(this.filter, this.encryption)) {
-			const stream = await this._ensureVerifiedTreeCount(Number.POSITIVE_INFINITY, sig, { sideChannel: true })
+			const stream = await this._ensureVerifiedTreeCount(Number.POSITIVE_INFINITY, sig, {
+				sideChannel: true,
+				maxPages: MAX_FETCH_ALL_CANDIDATE_PAGES
+			})
 			if (fetchAllId !== this._fetchAllRequestId || this._querySignature() !== sig || this._verifiedTreeStream !== stream || options?.signal?.aborted) {
 				return []
 			}

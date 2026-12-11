@@ -96,6 +96,11 @@ KTabs
 							td boolean
 							td true
 							td Enables request deduplication
+						tr
+							td maxCandidateRefillPages
+							td number
+							td 3
+							td Bounded cap on sequential server page fetches per page load or range fill during encrypted candidate verification (hard cap: 20)
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Reactive state and methods for server-side processing.
@@ -117,7 +122,15 @@ KTabs
 						tr
 							td rowCount
 							td Ref&lt;number&gt;
-							td Total record count reported by the handler
+							td Total record count reported by the handler (upper-bound approximation while encrypted candidate verification has unverified server pages remaining)
+						tr
+							td isRowCountApproximate
+							td boolean
+							td True while encrypted candidate verification has unverified server candidate pages remaining; transitions to false once the stream is exhausted
+						tr
+							td rowCountMeta
+							td IRowCountMeta
+							td Structured accuracy metadata (accuracy, verifiedCount, upperBound, hasMore, refillCapped, refillPagesFetched) for encrypted pagination totals
 						tr
 							td loading
 							td Ref&lt;boolean&gt;

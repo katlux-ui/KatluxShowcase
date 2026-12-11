@@ -10,6 +10,7 @@ Handle full API integration with automatic query generation. Pagination, filteri
 | `cacheLifetime` | `number` | Expiration in milliseconds |
 | `refreshOnMutation`| `boolean` | Reload data after `delete`/`update` (Default: true) |
 | `encryption` | `IProviderEncryptionOptions` | Client-side decryption config (`fields: string[]`, `key`, `strict`). Automatically decrypts received page slices on-the-fly via `decryptPageRows()`. |
+| `maxCandidateRefillPages` | `number` | Bounded maximum of sequential server page fetches per page load or range fill during encrypted candidate verification (default: `3`, hard cap: `20`). |
 
 - **Methods**:
 | Method | Params | Description |
@@ -41,7 +42,10 @@ provider.setAPIUrl('/api/encryptedDataList')
 
 // Filtering triggers structured queries to the server;
 // The server matches queries against HMAC blind indices / GIN trigrams and returns encrypted envelopes.
-// CAPIFlatServerDataProvider automatically decrypts the 10 received page rows for KDatatable.
+// CAPIFlatServerDataProvider automatically decrypts and verifies received page rows for KDatatable.
+// For candidate-superset queries (trigrams / range buckets), sequential refills are bounded by
+// maxCandidateRefillPages (default: 3), and provider.isRowCountApproximate / provider.rowCountMeta
+// indicate when rowCount is an upper-bound approximation vs. an exact exhausted total.
 provider.setFilter({
   operator: EDataFilterOperator.In,
   field: { name: 'Elena' },
