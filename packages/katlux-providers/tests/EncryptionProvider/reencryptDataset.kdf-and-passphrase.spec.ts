@@ -6,7 +6,7 @@ import {
 	CWebCryptoEncryptionProvider,
 	type IEncryptedPayload
 } from '#providers/EncryptionProvider/index'
-import { getSubtleCrypto, textDecoder, textEncoder } from '#providers/EncryptionProvider/cryptoUtils'
+import { getSubtleCrypto, textEncoder } from '#providers/EncryptionProvider/cryptoUtils'
 import { createAesKey, encryptValue } from '#providers/EncryptionProvider/reencryptDataset.fixtures'
 
 describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — KDF, Passphrase & Fallback AAD', () => {
@@ -205,7 +205,7 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — KDF, Pa
 				expect(decrypted.secret).toBe('field-aad-protected')
 			})
 
-			it('retries with aad: undefined for truly unbound legacy envelopes', async () => {
+			it('decrypts legacy unbound envelopes when allowUnboundAadFallback is enabled and re-encrypts them with canonical AAD binding', async () => {
 				const keyV1 = await createAesKey()
 				const keyV2 = await createAesKey()
 
@@ -229,7 +229,8 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — KDF, Pa
 					})
 				).rejects.toThrow(/ERR_REKEY_DECRYPT_FAILED/)
 
-				// Re-encrypt with explicit allowUnboundAadFallback: true migrates legacy unbound envelope
+				// Re-encrypt with explicit allowUnboundAadFallback: true decrypts legacy unbound envelope
+				// and re-encrypts it WITH canonical field AAD binding (never regenerating an unbound envelope)
 				const result = await reencryptBatch([row], {
 					targetKid: 'v2',
 					keyring: { v1: keyV1, v2: keyV2 },
@@ -242,14 +243,24 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator — KDF, Pa
 
 				const reencSecret = result.rows[0].patch.secret as IEncryptedPayload
 				expect(reencSecret.kid).toBe('v2')
-				expect(reencSecret.aad).toBeUndefined()
+				expect(reencSecret.aad).toBe(true)
 
-				// Verify payload decrypts without AAD
+				// Migrated envelope must decrypt cleanly with canonical field AAD (no fallback needed)
+				const providerV2 = new CWebCryptoEncryptionProvider(keyV2, { kid: 'v2', kdf: 'none' })
+				const reencRow = { ...row, ...result.rows[0].patch }
+				const decrypted = await providerV2.decrypt(reencRow, { fields: ['secret'], strict: true })
+				expect(decrypted.secret).toBe('legacy-raw-data')
+
+				// Migrated envelope must reject unbound raw decryption and tampered record ID
 				const subtle = getSubtleCrypto()
 				const iv = CKeyManager.fromBase64(reencSecret.iv!)
 				const ct = CKeyManager.fromBase64(reencSecret.ciphertext)
-				const decryptedBuf = await subtle.decrypt({ name: 'AES-GCM', iv: iv as BufferSource }, keyV2, ct as BufferSource)
-				expect(JSON.parse(textDecoder.decode(decryptedBuf))).toBe('legacy-raw-data')
+				await expect(
+					subtle.decrypt({ name: 'AES-GCM', iv: iv as BufferSource }, keyV2, ct as BufferSource)
+				).rejects.toThrow()
+				await expect(
+					providerV2.decrypt({ ...reencRow, id: 'ROW-UNBOUND-TAMPERED' }, { fields: ['secret'] })
+				).rejects.toThrow()
 			})
 
 			it('reencryptDataset successfully migrates dataset with omitted envelope.aad without explicit AAD options', async () => {

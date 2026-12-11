@@ -13,7 +13,6 @@ import { CKeyManager } from './CKeyManager'
 import { combineCiphertextAndTag } from './encryptionHelpers'
 import {
 	getSubtleCrypto,
-	textEncoder,
 	getSafeKeyIdentifier,
 	getLruCacheEntry,
 	setLruCacheEntry,
@@ -22,7 +21,8 @@ import {
 	resolveCachedSaltDerivation,
 	isCryptoKeyLike,
 	isBinaryKeyMaterial,
-	toKeyUint8Array
+	importRawAesGcmKey,
+	deriveLegacySha256AesGcmKey
 } from './cryptoUtils'
 
 interface IResolvedWebCryptoKey {
@@ -167,20 +167,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider<IResolvedW
 			const cacheKey = `raw:${currentKeyId}`
 			const cached = getLruCacheEntry(this._decryptKeyCache, cacheKey)
 			if (cached) return cached
-			const rawBytes = toKeyUint8Array(rawKey)
-			if (rawBytes.byteLength !== 32) {
-				throw new Error(
-					`[CWebCryptoEncryptionProvider] Binary key for AES-GCM-256 must be exactly 32 bytes (256 bits). Received ${rawBytes.byteLength} bytes.`
-				)
-			}
-			const subtle = getSubtleCrypto()
-			const cryptoKey = await subtle.importKey(
-				'raw',
-				rawBytes as BufferSource,
-				{ name: 'AES-GCM' },
-				false,
-				['encrypt', 'decrypt']
-			)
+			const cryptoKey = await importRawAesGcmKey(rawKey, 'CWebCryptoEncryptionProvider')
 			const res: IResolvedWebCryptoKey = { cryptoKey, kdf: 'raw', keyId: currentKeyId }
 			setLruCacheEntry(this._decryptKeyCache, cacheKey, res)
 			return res
@@ -260,27 +247,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider<IResolvedW
 		const cachedNone = getLruCacheEntry(this._decryptKeyCache, noneCacheKey)
 		if (cachedNone) return cachedNone
 
-		const subtle = getSubtleCrypto()
-		const phraseBytes = textEncoder.encode(passphrase)
-		let keyHash: ArrayBuffer
-		try {
-			keyHash = await subtle.digest('SHA-256', phraseBytes)
-		} finally {
-			phraseBytes.fill(0)
-		}
-		let cryptoKey: CryptoKey
-		try {
-			cryptoKey = await subtle.importKey(
-				'raw',
-				keyHash,
-				{ name: 'AES-GCM' },
-				false,
-				['encrypt', 'decrypt']
-			)
-		} finally {
-			new Uint8Array(keyHash).fill(0)
-		}
-
+		const cryptoKey = await deriveLegacySha256AesGcmKey(passphrase)
 		const res: IResolvedWebCryptoKey = { cryptoKey, kdf: 'none', keyId: currentKeyId }
 		setLruCacheEntry(this._decryptKeyCache, noneCacheKey, res)
 		return res
@@ -309,7 +276,6 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider<IResolvedW
 		}
 
 		if (isBinaryKeyMaterial(rawKey)) {
-			const rawBytes = toKeyUint8Array(rawKey)
 			const cached = getLruCacheEntry(this._keyringCache, currentKeyId)
 			if (cached && cached.kdf === 'raw') {
 				return cached
@@ -317,19 +283,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider<IResolvedW
 			if (!keyProvider && this._cachedKey && this._cachedKdf === 'raw' && this._cachedKeyId === currentKeyId) {
 				return { cryptoKey: this._cachedKey, kdf: 'raw', keyId: this._cachedKeyId }
 			}
-			if (rawBytes.byteLength !== 32) {
-				throw new Error(
-					`[CWebCryptoEncryptionProvider] Binary key for AES-GCM-256 must be exactly 32 bytes (256 bits). Received ${rawBytes.byteLength} bytes.`
-				)
-			}
-			const subtle = getSubtleCrypto()
-			const cryptoKey = await subtle.importKey(
-				'raw',
-				rawBytes as BufferSource,
-				{ name: 'AES-GCM' },
-				false,
-				['encrypt', 'decrypt']
-			)
+			const cryptoKey = await importRawAesGcmKey(rawKey, 'CWebCryptoEncryptionProvider')
 			const res: IResolvedWebCryptoKey = { cryptoKey, kdf: 'raw', keyId: currentKeyId }
 			setLruCacheEntry(this._keyringCache, currentKeyId, res)
 			if (!keyProvider || keyProvider === this.defaultKey) {

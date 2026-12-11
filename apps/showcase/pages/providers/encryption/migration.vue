@@ -23,6 +23,7 @@ KTabs
 							li #[strong Keyring Multi-KID Resolution]: Seamlessly decrypts records encrypted with retired keys (e.g. #[code k2024], #[code k2025]) using historical key providers, and re-encrypts with the designated #[code targetKid] (e.g. #[code k2026]).
 							li #[strong Cursor-Based Chunking]: Iterates over datasets in manageable batches (default 100 rows) with cooperative cancellation (#[code AbortSignal]) and automatic retry policies.
 							li #[strong Conflict &amp; Hash Guards]: Detects concurrent record modifications during migration to avoid overwriting newer writes.
+							li #[strong Mandatory AAD Envelope Binding]: Authenticates every migrated envelope with canonical field AAD (or custom #[code buildAad]) and #[code aad: true]. Legacy unbound envelopes can only be read in non-strict mode with #[code allowUnboundAadFallback: true] and are automatically upgraded to AAD-bound envelopes instead of regenerating unbound ciphertexts.
 
 					KPanel
 						template(#header) Live Migration Sandbox

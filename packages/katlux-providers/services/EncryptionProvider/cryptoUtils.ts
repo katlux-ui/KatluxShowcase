@@ -142,6 +142,34 @@ export function lookupKeyringEntry<T>(
 }
 
 /**
+ * Resolves an own, prototype-safe keyring entry for `kid`, with optional single-key fallback
+ * when an envelope omits an explicit `kid`.
+ */
+export function resolveKeyringEntry<T>(
+	keyring: Record<string, T> | Map<string, T> | null | undefined,
+	kid: string | undefined | null,
+	options?: {
+		fallbackToSingleKey?: boolean
+		hasExplicitEnvelopeKid?: boolean
+	}
+): { kid: string; entry: T } | undefined {
+	const direct = lookupKeyringEntry(keyring, kid)
+	if (direct !== undefined && typeof kid === 'string') {
+		return { kid, entry: direct }
+	}
+	if (options?.fallbackToSingleKey && !options.hasExplicitEnvelopeKid) {
+		const kids = getKeyringKids(keyring)
+		if (kids.length === 1) {
+			const fallbackEntry = lookupKeyringEntry(keyring, kids[0])
+			if (fallbackEntry !== undefined) {
+				return { kid: kids[0], entry: fallbackEntry }
+			}
+		}
+	}
+	return undefined
+}
+
+/**
  * Checks whether two cryptographic keys, passphrases, or buffers represent the identical key material.
  * Used to enforce strict key isolation between data encryption keys and HMAC blind index keys.
  */
@@ -1062,5 +1090,118 @@ export function assertValidKeyMaterial(
 		`[${context}] ERR_INVALID_KEY_TYPE: Unsupported ${paramName} type (${receivedType}). ` +
 		`Expected one of: ${acceptedList}.`
 	)
+}
+
+/**
+ * Shared key-provider resolution and runtime key-type validation primitive.
+ * Validates the key provider before invoking function providers and validates
+ * the resolved key material against the strict key-type whitelist.
+ */
+export async function resolveValidatedRawKey(
+	keyProvider: unknown,
+	options: Omit<IValidateKeyMaterialOptions, 'allowFunction' | 'allowEmpty'> & {
+		resolvedEmptyMessage?: string
+	}
+): Promise<string | Uint8Array | ArrayBuffer | ArrayBufferView | CryptoKey | { encKey: CryptoKey; macKey: CryptoKey }> {
+	assertValidKeyMaterial(keyProvider, {
+		...options,
+		allowFunction: true,
+		allowEmpty: true
+	})
+	const resolved = typeof keyProvider === 'function' ? await (keyProvider as () => unknown)() : keyProvider
+	assertValidKeyMaterial(resolved, {
+		...options,
+		allowFunction: false,
+		allowEmpty: false,
+		emptyMessage: options.resolvedEmptyMessage ?? options.emptyMessage
+	})
+	return resolved as string | Uint8Array | ArrayBuffer | ArrayBufferView | CryptoKey | { encKey: CryptoKey; macKey: CryptoKey }
+}
+
+/**
+ * Shared symmetric KDF allow-list and insecure-KDF (`kdf: 'none'`) policy validator.
+ */
+export function assertKdfStrategyAllowed(
+	kdf: string,
+	options: {
+		context: string
+		isEncrypt: boolean
+		allowInsecureKdf?: boolean
+		requireAllowInsecureForDecrypt?: boolean
+		encryptErrorMessage?: string
+		decryptErrorMessage?: string
+	}
+): asserts kdf is 'pbkdf2' | 'hkdf' | 'none' {
+	const { context, isEncrypt, allowInsecureKdf = false, requireAllowInsecureForDecrypt = true } = options
+	if (kdf !== 'pbkdf2' && kdf !== 'hkdf' && kdf !== 'none') {
+		throw new Error(`[${context}] Unsupported KDF strategy: '${kdf}'. Expected 'pbkdf2', 'hkdf', or 'none'.`)
+	}
+	if (kdf === 'none') {
+		if (isEncrypt) {
+			const err: Error & { code?: string } = new Error(
+				options.encryptErrorMessage ||
+				`[${context}] ERR_INSECURE_KDF: Encryption with kdf: 'none' is disallowed.`
+			)
+			err.code = 'ERR_INSECURE_KDF'
+			throw err
+		}
+		if (requireAllowInsecureForDecrypt && !allowInsecureKdf) {
+			const err: Error & { code?: string } = new Error(
+				options.decryptErrorMessage ||
+				`[${context}] ERR_INSECURE_KDF: Decrypting legacy envelopes with kdf: 'none' (or missing kdf) requires allowInsecureKdf: true.`
+			)
+			err.code = 'ERR_INSECURE_KDF'
+			throw err
+		}
+	}
+}
+
+/**
+ * Validates and imports a raw 256-bit binary key into a non-extractable WebCrypto AES-GCM `CryptoKey`.
+ */
+export async function importRawAesGcmKey(
+	rawKey: Uint8Array | ArrayBuffer | ArrayBufferView,
+	context: string
+): Promise<CryptoKey> {
+	const rawBytes = toKeyUint8Array(rawKey)
+	if (rawBytes.byteLength !== 32) {
+		throw new Error(
+			`[${context}] Binary key for AES-GCM-256 must be exactly 32 bytes (256 bits). Received ${rawBytes.byteLength} bytes.`
+		)
+	}
+	const subtle = getSubtleCrypto()
+	return await subtle.importKey(
+		'raw',
+		rawBytes as BufferSource,
+		{ name: 'AES-GCM' },
+		false,
+		['encrypt', 'decrypt']
+	)
+}
+
+/**
+ * Derives a legacy raw SHA-256 AES-GCM `CryptoKey` from a passphrase (decryption-only migration path)
+ * while wiping both the UTF-8 passphrase bytes and intermediate digest buffer in `finally`.
+ */
+export async function deriveLegacySha256AesGcmKey(passphrase: string): Promise<CryptoKey> {
+	const subtle = getSubtleCrypto()
+	const phraseBytes = textEncoder.encode(passphrase)
+	let keyHash: ArrayBuffer
+	try {
+		keyHash = await subtle.digest('SHA-256', phraseBytes)
+	} finally {
+		phraseBytes.fill(0)
+	}
+	try {
+		return await subtle.importKey(
+			'raw',
+			keyHash,
+			{ name: 'AES-GCM' },
+			false,
+			['encrypt', 'decrypt']
+		)
+	} finally {
+		new Uint8Array(keyHash).fill(0)
+	}
 }
 

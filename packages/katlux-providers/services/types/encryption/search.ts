@@ -402,7 +402,7 @@ export interface IReencryptBatchOptions<TRow = TDataRow> extends INormalizeOptio
 	verifyTargetKid?: boolean
 	/** Attempt recovery using other keys in `keyring` when an envelope claiming `targetKid` fails `targetKey` authentication (default: false) */
 	recoverForgedTargetKid?: boolean
-	/** Explicitly allows legacy fallback decryption without AAD when an envelope omits AAD or sets `aad: false` in non-strict mode. Defaults to false. */
+	/** Explicitly allows legacy fallback decryption without AAD when an envelope omits AAD or sets `aad: false` in non-strict mode. Migrated envelopes are always re-encrypted with AAD binding (`aad: true`). Defaults to false. */
 	allowUnboundAadFallback?: boolean
 }
 

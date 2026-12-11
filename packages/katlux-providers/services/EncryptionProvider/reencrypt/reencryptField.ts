@@ -7,7 +7,7 @@ import type { INormalizeOptions } from '../../utils/normalization'
 import type { IBlindIndexOptions, IEncryptedPayload, IReencryptBatchOptions } from '../types'
 import {
 	decodeEnvelopeBytes,
-	resolveFieldAad
+	resolveFieldAadBinding
 } from './reencryptKeyring'
 
 interface ICodedError extends Error {
@@ -458,9 +458,10 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		return
 	}
 
-	const allowUnboundAadFallback = !options.strict && Boolean(options.allowUnboundAadFallback)
 	let decryptedBuffer: ArrayBuffer | undefined
-	let aad: Uint8Array | undefined
+	let decryptAad: Uint8Array | undefined
+	let targetAad!: Uint8Array
+	let allowUnboundAadFallback = false
 	let ivBytes!: Uint8Array
 	let ciphertextBytes!: Uint8Array
 
@@ -469,7 +470,7 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		const reindexStale = isFieldBlindIndexStale(row, field, options)
 		const verifyTargetKid = options.verifyTargetKid !== false
 
-		if (!verifyTargetKid && !options.strict && !reindexStale) {
+		if (!verifyTargetKid && !options.strict && !reindexStale && envelope.aad !== false) {
 			skippedFields.push(field)
 			return
 		}
@@ -477,7 +478,9 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		// Verify envelope integrity / decrypt for stale blind-index re-indexing
 		try {
 			;({ ivBytes, ciphertextBytes } = decodeEnvelopeBytes(envelope))
-			aad = resolveFieldAad(row, field, envelope, rowId, getRowId, options)
+			;({ decryptAad, targetAad, allowUnboundFallback: allowUnboundAadFallback } = resolveFieldAadBinding(
+				row, field, envelope, rowId, getRowId, options
+			))
 		} catch (err: unknown) {
 			const decodeErr = createCodedError(
 				`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Envelope decoding failed for field '${field}' on row '${rowId}': ${toErrorMessage(err) || 'Malformed envelope'}`,
@@ -488,7 +491,7 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		}
 
 		let verifyKey = targetKey
-		if (envelope.salt) {
+		if (envelope.salt || envelope.kdf || envelope.iter !== undefined) {
 			try {
 				verifyKey = await getKey(options.targetKid, envelope)
 			} catch (err: unknown) {
@@ -500,66 +503,74 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		}
 
 		let verifiedBuffer: ArrayBuffer | null = null
+		let verifiedWithBoundAad = false
 		try {
 			const res = await decryptWithOptionalAadFallback(
-				subtle, verifyKey, ivBytes, ciphertextBytes, aad, envelope.aad, allowUnboundAadFallback
+				subtle, verifyKey, ivBytes, ciphertextBytes, decryptAad, envelope.aad, allowUnboundAadFallback
 			)
 			verifiedBuffer = res.buffer
+			verifiedWithBoundAad = Boolean(res.usedAad && res.usedAad.byteLength > 0)
 		} catch {
 			verifiedBuffer = null
 		}
 
 		if (verifiedBuffer) {
-			try {
-				if (reindexStale) {
-					await updateFieldBlindIndexes(row, field, verifiedBuffer, options, patch, updatedFields)
-					if (!updatedFields.includes(field)) {
+			if (verifiedWithBoundAad) {
+				try {
+					if (reindexStale) {
+						await updateFieldBlindIndexes(row, field, verifiedBuffer, options, patch, updatedFields)
+						if (!updatedFields.includes(field)) {
+							skippedFields.push(field)
+						}
+					} else {
 						skippedFields.push(field)
 					}
-				} else {
-					skippedFields.push(field)
+				} catch (err: unknown) {
+					if (handleFieldError(toError(err), field)) return
+					throw err
+				} finally {
+					new Uint8Array(verifiedBuffer).fill(0)
+					ivBytes.fill(0)
+					ciphertextBytes.fill(0)
 				}
-			} catch (err: unknown) {
-				if (handleFieldError(toError(err), field)) return
-				throw err
-			} finally {
-				new Uint8Array(verifiedBuffer).fill(0)
-				ivBytes.fill(0)
-				ciphertextBytes.fill(0)
+				return
 			}
-			return
+			// Envelope is already on targetKid but unbound (decrypted only via legacy fallback):
+			// upgrade it in-place by re-encrypting with mandatory targetAad binding.
+			decryptedBuffer = verifiedBuffer
 		}
 
 		// Target verification failed: only attempt keyring recovery when explicitly requested
-		let recoveredBuffer: ArrayBuffer | null = null
-		if (options.recoverForgedTargetKid === true) {
-			for (const otherKid of getKeyringKids(options.keyring)) {
-				if (otherKid === options.targetKid) continue
-				try {
-					const otherKey = await getKey(otherKid, envelope)
-					const res = await decryptWithOptionalAadFallback(
-						subtle, otherKey, ivBytes, ciphertextBytes, aad, envelope.aad, allowUnboundAadFallback
-					)
-					recoveredBuffer = res.buffer
-					aad = res.usedAad
-					break
-				} catch {
-					// continue trying remaining keyring entries
+		if (!decryptedBuffer) {
+			let recoveredBuffer: ArrayBuffer | null = null
+			if (options.recoverForgedTargetKid === true) {
+				for (const otherKid of getKeyringKids(options.keyring)) {
+					if (otherKid === options.targetKid) continue
+					try {
+						const otherKey = await getKey(otherKid, envelope)
+						const res = await decryptWithOptionalAadFallback(
+							subtle, otherKey, ivBytes, ciphertextBytes, decryptAad, envelope.aad, allowUnboundAadFallback
+						)
+						recoveredBuffer = res.buffer
+						break
+					} catch {
+						// continue trying remaining keyring entries
+					}
 				}
 			}
-		}
 
-		if (recoveredBuffer) {
-			decryptedBuffer = recoveredBuffer
-		} else {
-			ivBytes.fill(0)
-			ciphertextBytes.fill(0)
-			const integrityErr = createCodedError(
-				`[reencryptBatch] ERR_REKEY_INTEGRITY_FAILED: Envelope for field '${field}' on row '${rowId}' claims targetKid '${options.targetKid}', but envelope integrity verification failed.`,
-				'ERR_REKEY_INTEGRITY_FAILED'
-			)
-			if (handleFieldError(integrityErr, field)) return
-			throw integrityErr
+			if (recoveredBuffer) {
+				decryptedBuffer = recoveredBuffer
+			} else {
+				ivBytes.fill(0)
+				ciphertextBytes.fill(0)
+				const integrityErr = createCodedError(
+					`[reencryptBatch] ERR_REKEY_INTEGRITY_FAILED: Envelope for field '${field}' on row '${rowId}' claims targetKid '${options.targetKid}', but envelope integrity verification failed.`,
+					'ERR_REKEY_INTEGRITY_FAILED'
+				)
+				if (handleFieldError(integrityErr, field)) return
+				throw integrityErr
+			}
 		}
 	}
 
@@ -574,7 +585,9 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		}
 
 		try {
-			aad = resolveFieldAad(row, field, envelope, rowId, getRowId, options)
+			;({ decryptAad, targetAad, allowUnboundFallback: allowUnboundAadFallback } = resolveFieldAadBinding(
+				row, field, envelope, rowId, getRowId, options
+			))
 			;({ ivBytes, ciphertextBytes } = decodeEnvelopeBytes(envelope))
 		} catch (err: unknown) {
 			const decodeErr = createCodedError(
@@ -587,10 +600,9 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 
 		try {
 			const res = await decryptWithOptionalAadFallback(
-				subtle, sourceKey, ivBytes, ciphertextBytes, aad, envelope.aad, allowUnboundAadFallback
+				subtle, sourceKey, ivBytes, ciphertextBytes, decryptAad, envelope.aad, allowUnboundAadFallback
 			)
 			decryptedBuffer = res.buffer
-			aad = res.usedAad
 		} catch (err: unknown) {
 			const decryptErr = createCodedError(
 				`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Decryption of field '${field}' on row '${rowId}' with key '${sourceKid}' failed: ${toErrorMessage(err) || 'Authentication tag mismatch'}`,
@@ -609,10 +621,8 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		const newIv = CKeyManager.randomBytes(12)
 		const encryptParams: AesGcmParams = {
 			name: 'AES-GCM',
-			iv: newIv as BufferSource
-		}
-		if (aad && aad.byteLength > 0) {
-			encryptParams.additionalData = aad as BufferSource
+			iv: newIv as BufferSource,
+			additionalData: targetAad as BufferSource
 		}
 
 		const newCiphertextBuffer = await subtle.encrypt(
@@ -632,7 +642,7 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 				kdf: currentTargetKdfMeta.kdf,
 				...(currentTargetKdfMeta.iter ? { iter: currentTargetKdfMeta.iter } : {})
 			} : {}),
-			...(aad && aad.byteLength > 0 ? { aad: true } : {})
+			aad: true
 		}
 
 		const fieldPatch: Record<string, unknown> = {}

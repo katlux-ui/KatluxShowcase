@@ -21,6 +21,8 @@ import {
 	areKeysIdentical,
 	attachSaltDerivationBudget,
 	assertValidKeyMaterial,
+	resolveValidatedRawKey,
+	assertKdfStrategyAllowed,
 	lookupKeyringEntry,
 	getKeyringKids
 } from './cryptoUtils'
@@ -192,18 +194,11 @@ export abstract class AEncryptionProvider<
 	 * and disallows `kdf: 'none'` for encryption or without `allowInsecureKdf: true` on decrypt.
 	 */
 	protected _assertKdfAllowed(kdf: string, isEncrypt: boolean, options?: IEncryptionContext): void {
-		if (kdf !== 'pbkdf2' && kdf !== 'hkdf' && kdf !== 'none') {
-			throw new Error(`[${this.constructor.name}] Unsupported KDF strategy: '${kdf}'. Expected 'pbkdf2', 'hkdf', or 'none'.`)
-		}
-		if (kdf === 'none') {
-			if (isEncrypt) {
-				throw new Error(`[${this.constructor.name}] ERR_INSECURE_KDF: Encryption with kdf: 'none' is disallowed.`)
-			}
-			const allowInsecure = Boolean(options?.allowInsecureKdf ?? this.allowInsecureKdf)
-			if (!allowInsecure) {
-				throw new Error(`[${this.constructor.name}] ERR_INSECURE_KDF: Decrypting legacy envelopes with kdf: 'none' (or missing kdf) requires allowInsecureKdf: true.`)
-			}
-		}
+		assertKdfStrategyAllowed(kdf, {
+			context: this.constructor.name,
+			isEncrypt,
+			allowInsecureKdf: Boolean(options?.allowInsecureKdf ?? this.allowInsecureKdf)
+		})
 	}
 
 	setDefaultKey(key: TCbcKeyProvider | IKeyPair): void {
@@ -308,20 +303,11 @@ export abstract class AEncryptionProvider<
 				`A valid key must be supplied from your authentication or secret management system.`
 			)
 		}
-		assertValidKeyMaterial(target, {
+		const rawKey = await resolveValidatedRawKey(target, {
 			context: this.constructor.name,
-			allowFunction: true,
 			allowCryptoKey: true,
 			allowCbcKeyPair: this._allowsCbcKeyPair(),
-			allowEmpty: true
-		})
-		const rawKey = typeof target === 'function' ? await target() : target
-		assertValidKeyMaterial(rawKey, {
-			context: this.constructor.name,
-			allowFunction: false,
-			allowCryptoKey: true,
-			allowCbcKeyPair: this._allowsCbcKeyPair(),
-			emptyMessage: `[${this.constructor.name}] No encryption key or keyProvider was supplied. Key provider resolved to empty or undefined key.`
+			resolvedEmptyMessage: `[${this.constructor.name}] No encryption key or keyProvider was supplied. Key provider resolved to empty or undefined key.`
 		})
 		return rawKey as TRawKey
 	}

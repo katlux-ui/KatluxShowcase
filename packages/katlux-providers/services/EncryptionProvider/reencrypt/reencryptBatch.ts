@@ -1,4 +1,4 @@
-import { getSubtleCrypto, DEFAULT_PBKDF2_ITERATIONS, lookupKeyringEntry } from '../cryptoUtils'
+import { getSubtleCrypto, DEFAULT_PBKDF2_ITERATIONS, resolveKeyringEntry } from '../cryptoUtils'
 import type { IReencryptBatchOptions, IReencryptBatchResult } from '../types'
 import type { TDataRow } from '../../types'
 import {
@@ -58,11 +58,14 @@ export async function reencryptBatch<TRow = TDataRow>(
 	const defaultIterations = options.kdfIterations ?? DEFAULT_PBKDF2_ITERATIONS
 	const getKey = createBatchKeyLookup(options, defaultKdf, defaultIterations)
 
-	// Pre-resolve target key and KDF metadata (fail-fast if missing)
-	const targetKeyProv = lookupKeyringEntry(options.keyring, options.targetKid)
-	if (!targetKeyProv) {
-		throw new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${options.targetKid}' was not found in keyring.`)
+	// Pre-resolve target key and KDF metadata (fail-fast if missing or invalid)
+	const targetEntry = resolveKeyringEntry(options.keyring, options.targetKid)
+	if (!targetEntry) {
+		const missingErr: Error & { code?: string } = new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${options.targetKid}' was not found in keyring.`)
+		missingErr.code = 'ERR_REKEY_KEY_MISSING'
+		throw missingErr
 	}
+	const targetKeyProv = targetEntry.entry
 
 	const targetResolved = await resolveKeyringKey(
 		options.targetKid,
@@ -146,7 +149,7 @@ export async function reencryptBatch<TRow = TDataRow>(
 
 		const getRowTargetKey = async (): Promise<IRowTargetKeyContext> => {
 			if (!rowKeyResolved) {
-				if (options.perRowSalt && !options.kdfSalt && typeof targetKeyProv === 'string') {
+				if (options.perRowSalt && !options.kdfSalt && Boolean(targetKdfMeta)) {
 					const perRowResolved = await resolveKeyringKey(
 						options.targetKid,
 						targetKeyProv,

@@ -14,12 +14,13 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 		it('selectively re-encrypts fields with deprecated kid while skipping targetKid and plaintext fields', async () => {
 			const keyV1 = await createAesKey()
 			const keyV2 = await createAesKey()
+			const cipherV2 = new CWebCryptoEncryptionProvider(keyV2, { kid: 'v2', kdf: 'none' })
 
 			const row = {
 				id: 'ROW-101',
 				name: 'Alice Plaintext',
 				ssn: await encryptValue('123-45-6789', keyV1, 'v1'),
-				salary: await encryptValue(95000, keyV2, 'v2'), // already on targetKid!
+				salary: await cipherV2.encryptField(95000, { recordId: 'ROW-101', fieldName: 'salary' }), // already on targetKid & AAD-bound!
 				updatedAt: 1000
 			}
 
@@ -42,15 +43,16 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 			expect(item.skippedFields).toContain('name')
 			expect(item.expectedVersion).toBe(1000)
 
-			// SSN envelope was migrated to v2
+			// SSN envelope was migrated to v2 and upgraded to AAD-bound
 			const updatedSsn = item.patch.ssn as IEncryptedPayload
 			expect(updatedSsn.kid).toBe('v2')
+			expect(updatedSsn.aad).toBe(true)
 			expect(updatedSsn.ciphertext).not.toBe(row.ssn.ciphertext)
 
-			// Can decrypt updated SSN with keyV2
-			const cipherV2 = new CWebCryptoEncryptionProvider(keyV2, { kid: 'v2', kdf: 'none' })
-			const decryptedSsn = await cipherV2.decrypt(updatedSsn)
-			expect(decryptedSsn).toBe('123-45-6789')
+			// Can decrypt updated SSN with keyV2 in field-bound mode (and unbound decrypt fails)
+			const decryptedRow = await cipherV2.decrypt({ ...row, ...item.patch }, { fields: ['ssn'] })
+			expect(decryptedRow.ssn).toBe('123-45-6789')
+			await expect(cipherV2.decrypt(updatedSsn)).rejects.toThrow()
 		})
 
 		it('updates HMAC blind index column alongside re-encrypted envelope', async () => {
@@ -122,11 +124,12 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 	describe('2. Idempotency', () => {
 		it('results in 0 row updates and 100% skipped count on an already migrated dataset', async () => {
 			const keyV2 = await createAesKey()
+			const cipherV2 = new CWebCryptoEncryptionProvider(keyV2, { kid: 'v2', kdf: 'none' })
 
 			const rows = [
-				{ id: 1, email: await encryptValue('a@a.com', keyV2, 'v2'), updatedAt: 1 },
-				{ id: 2, email: await encryptValue('b@b.com', keyV2, 'v2'), updatedAt: 2 },
-				{ id: 3, email: await encryptValue('c@c.com', keyV2, 'v2'), updatedAt: 3 }
+				await cipherV2.encrypt({ id: 1, email: 'a@a.com', updatedAt: 1 }, { fields: ['email'] }),
+				await cipherV2.encrypt({ id: 2, email: 'b@b.com', updatedAt: 2 }, { fields: ['email'] }),
+				await cipherV2.encrypt({ id: 3, email: 'c@c.com', updatedAt: 3 }, { fields: ['email'] })
 			]
 
 			const updateRowSpy = vi.fn().mockResolvedValue(true)
@@ -207,10 +210,11 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 			expect(summary.migratedRows).toBe(1)
 			expect(summary.conflictRows).toBe(0)
 
-			// Decrypt final notes in DB with keyV2
+			// Decrypt final notes in DB with keyV2 using canonical field AAD binding
 			const cipherV2 = new CWebCryptoEncryptionProvider(keyV2, { kid: 'v2', kdf: 'none' })
-			const decryptedNotes = await cipherV2.decrypt(dbRow.notes)
-			expect(decryptedNotes).toBe('Top Secret Modified Concurrently')
+			expect(dbRow.notes.aad).toBe(true)
+			const decryptedRow = await cipherV2.decrypt(dbRow, { fields: ['notes'] })
+			expect(decryptedRow.notes).toBe('Top Secret Modified Concurrently')
 		})
 
 		it('increments conflictRows when retry budget is exhausted', async () => {
@@ -360,10 +364,11 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 		it('dryRun: true generates migration metrics and candidate re-encryption without calling updateRow', async () => {
 			const keyV1 = await createAesKey()
 			const keyV2 = await createAesKey()
+			const cipherV2 = new CWebCryptoEncryptionProvider(keyV2, { kid: 'v2', kdf: 'none' })
 
 			const rows = [
 				{ id: 1, email: await encryptValue('a@a.com', keyV1, 'v1'), updatedAt: 1 },
-				{ id: 2, email: await encryptValue('b@b.com', keyV2, 'v2'), updatedAt: 2 },
+				await cipherV2.encrypt({ id: 2, email: 'b@b.com', updatedAt: 2 }, { fields: ['email'] }),
 				{ id: 3, email: await encryptValue('c@c.com', keyV1, 'v1'), updatedAt: 3 }
 			]
 
@@ -451,12 +456,13 @@ describe('Pluggable Batch Re-Encryption & Key Migration Orchestrator (TASK-044) 
 			expect(result.migratedCount).toBe(1)
 			const migratedEnvelope = result.rows[0].patch.field as IEncryptedPayload
 			expect(migratedEnvelope.kid).toBe('v2')
+			expect(migratedEnvelope.aad).toBe(true)
 
-			// Verify decryption using raw key V2
+			// Verify decryption using raw key V2 in field-bound mode
 			const importedKeyV2 = await crypto.subtle.importKey('raw', rawKeyV2 as BufferSource, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'])
 			const cipher = new CWebCryptoEncryptionProvider(importedKeyV2, { kid: 'v2', kdf: 'none' })
-			const plain = await cipher.decrypt(migratedEnvelope)
-			expect(plain).toBe('flexible-keys-payload')
+			const decrypted = await cipher.decrypt({ ...row, ...result.rows[0].patch }, { fields: ['field'] })
+			expect(decrypted.field).toBe('flexible-keys-payload')
 		})
 	})
 
