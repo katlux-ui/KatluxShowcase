@@ -1,6 +1,6 @@
 # [TASK-215] Security: Pin root, enforce timeout, and mark untrusted output in workflow_task runCheck
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/mcp-workflow`
@@ -8,7 +8,8 @@
 - **Related Tasks**: TASK-176, TASK-180
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:13:35.626Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-12-11
+- **Closed At**: 2026-12-11T18:24:54.177Z
 
 ---
 
@@ -38,7 +39,7 @@ Elevated from `post-opensource` to `v0.5.0-opensource` (Wave 2 — MCP `SafeExec
 
 ## 5. Acceptance Criteria
 
-- [ ] Pin runCheck and runTest execution strictly to the workspace root so cwd cannot target a subdirectory package.json
-- [ ] Enforce a strict shell execution timeout and cap batch execution
-- [ ] Mark error output returned to the assistant as untrusted content and add unit tests
-- [ ] Execute completion scripts via a confined SafeExec helper (execFileSync, pinned workspace root, strict timeout, batch rate cap) rather than unbounded shell execSync.
+- [x] Pin runCheck and runTest execution strictly to the workspace root so cwd cannot target a subdirectory package.json
+- [x] Enforce a strict shell execution timeout and cap batch execution
+- [x] Mark error output returned to the assistant as untrusted content and add unit tests
+- [x] Execute completion scripts via a confined SafeExec helper (execFileSync, pinned workspace root, strict timeout, batch rate cap) rather than unbounded shell execSync.

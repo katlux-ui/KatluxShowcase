@@ -295,7 +295,21 @@ export {
 	SECRET_DENYLIST_PATTERNS
 } from './utils/pathConfinement.js'
 export { WorkspaceFS, createWorkspaceFS } from './utils/workspaceFs.js'
-export { handleBatch, executeBatchCalls, batchSchema, buildBatchInputSchema } from './tools/batch.js'
+export {
+	safeExec,
+	runWithSafeExecBatchScope,
+	resetSafeExecRateLimiter,
+	DEFAULT_SAFE_EXEC_TIMEOUT_MS,
+	MAX_SAFE_EXEC_TIMEOUT_MS,
+	DEFAULT_SAFE_EXEC_MAX_BUFFER,
+	MAX_SAFE_EXEC_BUFFER,
+	MAX_SAFE_EXEC_ERROR_CHARS,
+	MAX_SAFE_EXEC_PER_BATCH,
+	DEFAULT_SAFE_EXEC_RATE_LIMIT,
+	DEFAULT_SAFE_EXEC_RATE_WINDOW_MS,
+	DEFAULT_ALLOWED_NPM_SCRIPTS
+} from './utils/safeExec.js'
+export { handleBatch, executeBatchCalls, batchSchema, buildBatchInputSchema, MAX_BATCH_CALLS } from './tools/batch.js'
 export {
 	handleInspectProject,
 	inspectProjectSchema,

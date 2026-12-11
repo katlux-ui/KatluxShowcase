@@ -87,3 +87,37 @@ export interface IWorkspaceFSOptions {
 	trustedRoot?: boolean
 }
 
+export interface ISafeExecOptions {
+	/** Allowlisted executable name ('npm'). */
+	command: 'npm'
+	/** Argument vector passed directly via execFileSync without a shell. */
+	args: string[]
+	/** Target directory; must canonicalize strictly to the pinned workspace root. */
+	cwd?: string
+	/** Strict execution timeout in ms (clamped to MAX_SAFE_EXEC_TIMEOUT_MS). */
+	timeoutMs?: number
+	/** Max stdio buffer in bytes (clamped to MAX_SAFE_EXEC_BUFFER). */
+	maxBuffer?: number
+	/** Allowed npm script names (defaults to ['ai:check', 'ai:test']). */
+	allowedScripts?: readonly string[]
+	/** Optional sliding-window rate limit override (clamped to DEFAULT_SAFE_EXEC_RATE_LIMIT). */
+	maxCallsInWindow?: number
+	/** Optional sliding-window duration in ms (clamped to DEFAULT_SAFE_EXEC_RATE_WINDOW_MS). */
+	rateWindowMs?: number
+}
+
+export interface ISafeExecBatchState {
+	count: number
+}
+
+export interface ISafeExecResult {
+	ok: boolean
+	stdout: string
+	stderr: string
+	timedOut?: boolean
+	rateLimited?: boolean
+	securityBlocked?: boolean
+	errorMessage?: string
+}
+
+

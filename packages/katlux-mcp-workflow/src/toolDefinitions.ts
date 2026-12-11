@@ -113,11 +113,11 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 				},
 				runCheck: {
 					type: 'boolean',
-					description: 'Run `npm run ai:check` before closing a task (default: false; recommended for coding tasks)'
+					description: 'Run `npm run ai:check` at the pinned workspace root via SafeExec (strict timeout & rate cap) before closing a task'
 				},
 				runTest: {
 					type: 'boolean',
-					description: 'Run `npm run ai:test` before closing a task (default: false; recommended for coding tasks)'
+					description: 'Run `npm run ai:test` at the pinned workspace root via SafeExec (strict timeout & rate cap) before closing a task'
 				},
 				tokensSpent: {
 					type: 'number',

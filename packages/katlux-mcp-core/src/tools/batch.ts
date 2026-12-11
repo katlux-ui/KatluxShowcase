@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import type { IMcpBatchArgs, IMcpBatchCall, IInspectProjectArgs, IMcpToolResult } from '../types/tools.js'
 import { handleInspectProject, wrapUntrustedWorkspaceContent } from './inspectProject.js'
+import { runWithSafeExecBatchScope } from '../utils/safeExec.js'
+
+export const MAX_BATCH_CALLS = 20
 
 export const batchSchema = {
 	calls: z
@@ -11,7 +14,8 @@ export const batchSchema = {
 			})
 		)
 		.min(1)
-		.describe('Array of tool invocation requests to execute in a single round-trip')
+		.max(MAX_BATCH_CALLS)
+		.describe(`Array of tool invocation requests to execute in a single round-trip (max ${MAX_BATCH_CALLS} calls)`)
 }
 
 export interface IBatchCallResult {
@@ -32,7 +36,9 @@ export function buildBatchInputSchema(availableToolNames: string[]): Record<stri
 		properties: {
 			calls: {
 				type: 'array',
-				description: 'List of tool calls to execute sequentially in memory across Core and installed plugins',
+				minItems: 1,
+				maxItems: MAX_BATCH_CALLS,
+				description: `List of tool calls to execute sequentially in memory across Core and installed plugins (max ${MAX_BATCH_CALLS} calls per batch)`,
 				items: {
 					type: 'object',
 					properties: {
@@ -58,85 +64,103 @@ export async function executeBatchCalls(
 	calls: IMcpBatchCall[],
 	dispatcher?: TBatchToolDispatcher
 ): Promise<IMcpToolResult> {
-	const results: IBatchCallResult[] = []
-	let hasUntrustedWorkspaceContent = false
+	if (calls.length > MAX_BATCH_CALLS) {
+		return {
+			isError: true,
+			content: [
+				{
+					type: 'text',
+					text: `Batch limit exceeded: at most ${MAX_BATCH_CALLS} calls are allowed per katlux_batch invocation (received ${calls.length}).`
+				}
+			]
+		}
+	}
 
-	for (const call of calls) {
-		const tool = call.tool
-		const toolArgs = call.args || {}
+	return await runWithSafeExecBatchScope(async () => {
+		const results: IBatchCallResult[] = []
+		let hasUntrustedWorkspaceContent = false
 
-		try {
-			let response: IMcpToolResult | null = null
+		for (const call of calls) {
+			const tool = call.tool
+			const toolArgs = call.args || {}
 
-			if (dispatcher) {
-				response = await dispatcher(tool, toolArgs)
-			} else if (tool === 'katlux_inspect_project') {
-				response = await handleInspectProject(toolArgs as unknown as IInspectProjectArgs)
-			} else {
-				throw new Error(`Unsupported tool in batch: "${tool}"`)
-			}
+			try {
+				let response: IMcpToolResult | null = null
 
-			const isUntrustedSubCall = Boolean(response.content?.some(c => c._meta?.untrustedWorkspaceContent === true))
-			if (isUntrustedSubCall) {
-				hasUntrustedWorkspaceContent = true
-			}
+				if (dispatcher) {
+					response = await dispatcher(tool, toolArgs)
+				} else if (tool === 'katlux_inspect_project') {
+					response = await handleInspectProject(toolArgs as unknown as IInspectProjectArgs)
+				} else {
+					throw new Error(`Unsupported tool in batch: "${tool}"`)
+				}
 
-			const textPayload = response.content?.[0]?.text || ''
-			if (response.isError) {
-				results.push({
-					tool,
-					status: 'error',
-					error: textPayload
-				})
-			} else {
-				try {
-					results.push({
-						tool,
-						status: 'success',
-						data: JSON.parse(textPayload)
-					})
-				} catch {
-					const safeTextData =
+				const isUntrustedSubCall = Boolean(response.content?.some(c => c._meta?.untrustedWorkspaceContent === true))
+				if (isUntrustedSubCall) {
+					hasUntrustedWorkspaceContent = true
+				}
+
+				const textPayload = response.content?.[0]?.text || ''
+				if (response.isError) {
+					const safeErrorText =
 						isUntrustedSubCall && !/<untrusted-workspace-content\b/i.test(textPayload)
 							? wrapUntrustedWorkspaceContent(textPayload)
 							: textPayload
 					results.push({
 						tool,
-						status: 'success',
-						data: safeTextData
+						status: 'error',
+						error: safeErrorText
 					})
+				} else {
+					try {
+						results.push({
+							tool,
+							status: 'success',
+							data: JSON.parse(textPayload)
+						})
+					} catch {
+						const safeTextData =
+							isUntrustedSubCall && !/<untrusted-workspace-content\b/i.test(textPayload)
+								? wrapUntrustedWorkspaceContent(textPayload)
+								: textPayload
+						results.push({
+							tool,
+							status: 'success',
+							data: safeTextData
+						})
+					}
 				}
+			} catch (err: unknown) {
+				results.push({
+					tool,
+					status: 'error',
+					error: err instanceof Error ? err.message : String(err)
+				})
 			}
-		} catch (err: unknown) {
-			results.push({
-				tool,
-				status: 'error',
-				error: err instanceof Error ? err.message : String(err)
-			})
 		}
-	}
 
-	const summary = {
-		total: results.length,
-		successful: results.filter(r => r.status === 'success').length,
-		failed: results.filter(r => r.status === 'error').length,
-		results
-	}
+		const summary = {
+			total: results.length,
+			successful: results.filter(r => r.status === 'success').length,
+			failed: results.filter(r => r.status === 'error').length,
+			results
+		}
 
-	return {
-		content: [
-			{
-				type: 'text',
-				text: JSON.stringify(summary, null, 2),
-				...(hasUntrustedWorkspaceContent
-					? {
-							annotations: { audience: ['assistant'] },
-							_meta: { untrustedWorkspaceContent: true, contentOrigin: 'workspace' }
-						}
-					: {})
-			}
-		]
-	}
+		return {
+			content: [
+				{
+					type: 'text',
+					text: JSON.stringify(summary, null, 2),
+					...(hasUntrustedWorkspaceContent
+						? {
+								annotations: { audience: ['assistant'] },
+								_meta: { untrustedWorkspaceContent: true, contentOrigin: 'workspace' }
+							}
+						: {})
+				}
+			]
+		}
+	})
 }
 
 export async function handleBatch(
@@ -150,6 +174,18 @@ export async function handleBatch(
 				{
 					type: 'text',
 					text: 'Invalid batch request: "calls" must be a non-empty array of { tool, args } objects.'
+				}
+			]
+		}
+	}
+
+	if (args.calls.length > MAX_BATCH_CALLS) {
+		return {
+			isError: true,
+			content: [
+				{
+					type: 'text',
+					text: `Batch limit exceeded: at most ${MAX_BATCH_CALLS} calls are allowed per katlux_batch invocation (received ${args.calls.length}).`
 				}
 			]
 		}

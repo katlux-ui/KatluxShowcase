@@ -1,7 +1,15 @@
-import { execSync } from 'node:child_process'
 import { basename, resolve } from 'node:path'
 import { z } from 'zod'
-import { assertSafeWorkspace, createWorkspaceFS, isDescendantOf, type IMcpToolResult } from '@katlux/mcp-core'
+import {
+	assertSafeWorkspace,
+	createWorkspaceFS,
+	getPinnedServerRoot,
+	isDescendantOf,
+	safeExec,
+	toCanonical,
+	wrapUntrustedWorkspaceContent,
+	type IMcpToolResult
+} from '@katlux/mcp-core'
 import {
 	allocateNextTaskId,
 	getTodoPaths,
@@ -73,6 +81,20 @@ function errorResult(message: string): IMcpToolResult {
 	}
 }
 
+function untrustedErrorResult(message: string): IMcpToolResult {
+	return {
+		isError: true,
+		content: [
+			{
+				type: 'text',
+				text: wrapUntrustedWorkspaceContent(message),
+				annotations: { audience: ['assistant'] },
+				_meta: { untrustedWorkspaceContent: true, contentOrigin: 'workspace' }
+			}
+		]
+	}
+}
+
 function normalizeScope(scope?: string | string[]): string {
 	if (!scope) return ''
 	if (Array.isArray(scope)) {
@@ -105,19 +127,49 @@ function hasPackageScript(root: string, scriptName: string): boolean {
 	}
 }
 
-function runCompletionGates(root: string, runCheck?: boolean, runTest?: boolean): string | null {
-	const gates: Array<{ enabled: boolean; script: string }> = [
-		{ enabled: runCheck === true || (runCheck !== false && hasPackageScript(root, 'ai:check')), script: 'ai:check' },
-		{ enabled: runTest === true || (runTest !== false && hasPackageScript(root, 'ai:test')), script: 'ai:test' }
+function runCompletionGates(
+	requestedRoot: string,
+	runCheck?: boolean,
+	runTest?: boolean
+): { message: string; untrusted: boolean } | null {
+	const pinnedRoot = getPinnedServerRoot()
+	const canonicalRequested = toCanonical(requestedRoot)
+
+	if (
+		canonicalRequested !== pinnedRoot &&
+		(runCheck === true ||
+			runTest === true ||
+			(runCheck !== false && hasPackageScript(requestedRoot, 'ai:check')) ||
+			(runTest !== false && hasPackageScript(requestedRoot, 'ai:test')))
+	) {
+		return {
+			message: `Security Error: Completion gates (runCheck/runTest) are pinned strictly to the workspace root (${pinnedRoot}); subdirectory "${requestedRoot}" cannot target a subdirectory package.json.`,
+			untrusted: false
+		}
+	}
+
+	const gates: Array<{ enabled: boolean; script: 'ai:check' | 'ai:test' }> = [
+		{ enabled: runCheck === true || (runCheck !== false && hasPackageScript(pinnedRoot, 'ai:check')), script: 'ai:check' },
+		{ enabled: runTest === true || (runTest !== false && hasPackageScript(pinnedRoot, 'ai:test')), script: 'ai:test' }
 	]
 	for (const gate of gates) {
 		if (!gate.enabled) continue
-		try {
-			execSync(`npm run ${gate.script}`, { cwd: root, stdio: 'pipe', encoding: 'utf-8' })
-		} catch (error: unknown) {
-			const err = error as { stdout?: string; stderr?: string; message?: string }
-			const details = (err.stderr || err.stdout || err.message || 'Unknown error').trim()
-			return `Completion gate "npm run ${gate.script}" failed:\n${details}`
+		const res = safeExec({
+			command: 'npm',
+			args: ['run', gate.script],
+			cwd: pinnedRoot
+		})
+		if (!res.ok) {
+			if (res.securityBlocked || res.rateLimited) {
+				return {
+					message: res.errorMessage || `Completion gate "npm run ${gate.script}" blocked by SafeExec policy.`,
+					untrusted: false
+				}
+			}
+			return {
+				message: `Completion gate "npm run ${gate.script}" failed:\n${res.errorMessage || 'Unknown error'}`,
+				untrusted: true
+			}
 		}
 	}
 	return null
@@ -346,7 +398,9 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			if (closeError) return errorResult(closeError)
 			if (candidateStatus === '[x] CLOSED') {
 				const gateError = runCompletionGates(root, args.runCheck, args.runTest)
-				if (gateError) return errorResult(gateError)
+				if (gateError) {
+					return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
+				}
 				updated.closedAt = new Date().toISOString()
 			}
 			if (args.tokensSpent !== undefined) {
@@ -393,7 +447,9 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 
 		if (targetStatus === '[x] CLOSED') {
 			const gateError = runCompletionGates(root, args.runCheck, args.runTest)
-			if (gateError) return errorResult(gateError)
+			if (gateError) {
+				return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
+			}
 		}
 
 		const updated: IParsedTask = {

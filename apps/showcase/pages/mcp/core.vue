@@ -32,7 +32,7 @@
 
 		KPanel
 			template(#header) ⚡ Cross-Plugin Batching (#[code katlux_batch])
-			p Executes heterogeneous calls across Core and every active plugin (#[code @katlux/mcp-helper], #[code @katlux/mcp-workflow]) sequentially in a single tool round-trip.
+			p Executes heterogeneous calls across Core and every active plugin (#[code @katlux/mcp-helper], #[code @katlux/mcp-workflow]) sequentially in a single tool round-trip (capped at 20 calls per batch, with per-batch rate limits on completion script execution).
 
 		KPanel
 			template(#header) 🧩 Plugin Extension API (#[code IMcpPlugin])
