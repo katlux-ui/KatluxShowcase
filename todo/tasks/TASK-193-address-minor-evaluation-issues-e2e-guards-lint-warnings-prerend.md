@@ -1,12 +1,13 @@
 # [TASK-193] Address minor evaluation issues (Umbrella Tracker)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Related Tasks**: TASK-193-01, TASK-193-02, TASK-193-03, TASK-193-04, TASK-193-05, TASK-193-06
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:58:06.715Z
-- **Updated**: 2026-12-09
+- **Updated**: 2026-12-11
+- **Closed At**: 2026-12-11T01:01:55.560Z
 
 ---
 
@@ -39,7 +40,7 @@ Split into single-concern child tasks TASK-193-01 through TASK-193-06 per One Ta
 
 ## 4. Acceptance Criteria
 
-- [ ] Add post-interaction assertions to the 4 new e2e flows and remove forbidden if (await x.isVisible()) guards
-- [ ] Review and promote or fix the 24 warning-level lint rules hidden by lint --quiet (including no-unused-vars, no-empty, vue/no-dupe-keys)
-- [ ] Fail build on prerender errors so they do not become production 404s
-- [ ] Clean up local machine links in 63 archived files and remove committed bundle-report.html
+- [x] Add post-interaction assertions to the 4 new e2e flows and remove forbidden if (await x.isVisible()) guards
+- [x] Review and promote or fix the 24 warning-level lint rules hidden by lint --quiet (including no-unused-vars, no-empty, vue/no-dupe-keys)
+- [x] Fail build on prerender errors so they do not become production 404s
+- [x] Clean up local machine links in 63 archived files and remove committed bundle-report.html

@@ -29,7 +29,7 @@
 | `[TASK-116]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KDrawer Sliding Overlay Panel Component | [TASK-116](tasks/TASK-116-kdrawer-sliding-overlay-panel.md) |
 | `[TASK-117]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KColorPicker Component (Native Browser Wrapper & Swatches) | [TASK-117](tasks/TASK-117-kcolorpicker-component.md) |
 | `[BUG-123]` | `[ ] TODO` | `v0.5.0-opensource` | `packages/katlux-mcp-*/bin/*.mjs` | Bugfix: Use pathToFileURL in MCP server bin entrypoints for Windows ESM | [BUG-123](tasks/BUG-123-bugfix-use-pathtofileurl-in-mcp-server-bin-entrypoints-for-windo.md) |
-| `[TASK-193]` | `[ ] TODO` | `post-opensource` | — | Address minor evaluation issues (Umbrella Tracker) | [TASK-193](tasks/TASK-193-address-minor-evaluation-issues-e2e-guards-lint-warnings-prerend.md) |
+| `[TASK-193]` | `[x] CLOSED` | `post-opensource` | — | Address minor evaluation issues (Umbrella Tracker) | [TASK-193](tasks/TASK-193-address-minor-evaluation-issues-e2e-guards-lint-warnings-prerend.md) |
 | `[TASK-193-03]` | `[x] CLOSED` | `v0.5.0-alpha` | @katlux/showcase | Fail build on Nuxt prerender errors to prevent production 404s | [TASK-193-03](tasks/TASK-193-03-fail-build-on-nuxt-prerender-errors-to-prevent-production-404s.md) |
 | `[TASK-193-04]` | `[x] CLOSED` | `v0.5.0-alpha` | @katlux/mcp-workflow | Strengthen the one task, one topic workflow gate beyond a size heuristic | [TASK-193-04](tasks/TASK-193-04-strengthen-the-one-task-one-topic-workflow-gate-beyond-a-size-he.md) |
 | `[TASK-193-05]` | `[x] CLOSED` | `v0.5.0-alpha` | todo/archive | Clean up local machine links across 63 archived todo files | [TASK-193-05](tasks/TASK-193-05-clean-up-local-machine-links-across-63-archived-todo-files.md) |
