@@ -2,7 +2,7 @@ import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, IProvid
 import { CFlatServerDataProvider } from './CFlatServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
-import { prepareOutboundFilter } from './outboundFilter';
+import { prepareOutboundFilter, prepareOutboundSortList } from './outboundFilter';
 
 export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerDataProvider<TRow> implements AAPIDataProvider<TRow> {
 	apiUrl: string = ""
@@ -103,7 +103,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 					queryParams.filter = await prepareOutboundFilter(filter, this.encryption)
 				}
 				if (sortList && sortList.length > 0) {
-					queryParams.sortList = sortList
+					queryParams.sortList = prepareOutboundSortList(sortList, this.encryption)
 				}
 				const shouldSkipDecryption = Boolean(this.encryption?.enabled)
 				const result = await this.requestProvider.registerRequest<IDataResult<TRow>>(this.apiUrl, {

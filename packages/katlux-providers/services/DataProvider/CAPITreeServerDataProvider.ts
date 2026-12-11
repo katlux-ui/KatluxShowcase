@@ -1,6 +1,6 @@
 import type { IDataResult, IDataFilter, IDataSort, ITreeDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy, TreePaginationMode, TDataRow } from '../types'
 import { CTreeServerDataProvider } from './CTreeServerDataProvider'
-import { prepareOutboundFilter } from './outboundFilter'
+import { prepareOutboundFilter, prepareOutboundSortList } from './outboundFilter'
 import type { AAPIDataProvider } from './AAPIDataProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
 
@@ -105,11 +105,14 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 				const outboundFilter = filter && filter.active !== false
 					? await prepareOutboundFilter(filter, this.encryption)
 					: undefined
+				const outboundSortList = sortList && sortList.length > 0
+					? prepareOutboundSortList(sortList, this.encryption)
+					: sortList
 				// Send all parameters to server for server-side tree pagination
 				const queryParams: Record<string, unknown> = {
 					pageNumber: currentPage,
 					pageSize: pageSize,
-					sortList: sortList,
+					sortList: outboundSortList,
 					// Tree-specific params for server-side processing
 					expandedNodes: JSON.stringify(Array.from(treeParams.expandedNodes)),
 					parentKey: treeParams.parentKey,

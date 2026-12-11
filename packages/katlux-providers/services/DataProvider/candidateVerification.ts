@@ -291,6 +291,15 @@ export function shouldPostVerifyServerFilter(
 			) {
 				return true
 			}
+			if (filterValue === null || filterValue === undefined) {
+				return true
+			}
+			if (Array.isArray(filterValue) || filterValue instanceof Set) {
+				const items = Array.isArray(filterValue) ? filterValue : Array.from(filterValue)
+				if (items.some(v => v === null || v === undefined)) {
+					return true
+				}
+			}
 			if (typeof filterValue === 'string') {
 				const normalizedTerm = normalizeFilterValue(filterValue, normOpts)
 				if (normalizedTerm.length < minSearchLength) {

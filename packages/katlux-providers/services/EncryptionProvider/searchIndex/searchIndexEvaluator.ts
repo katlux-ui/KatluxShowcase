@@ -232,6 +232,10 @@ export async function evaluateSearchField(
 			return applyOperator(normOp, rawVal, filterValue, ctx.options)
 		}
 		const expectEqual = normOp === EDataFilterOperator.Equal
+		if (filterValue === null || filterValue === undefined) {
+			if (entry.token) return !expectEqual
+			return true
+		}
 		const queryToken = await ctx.computeToken(filterValue, field)
 		if (!entry.token || !queryToken) return true
 		if (entry.token === queryToken) return expectEqual
@@ -381,6 +385,18 @@ async function buildBlindIndexCheck(
 ): Promise<TTriStateRowEvaluator> {
 	if (op === EDataFilterOperator.Equal || op === EDataFilterOperator.NotEqual) {
 		const expectEqual = op === EDataFilterOperator.Equal
+		if (filterValue === null || filterValue === undefined) {
+			return (row: TDataRow) => {
+				const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
+				if (resolved !== undefined) return resolved
+
+				const entry = ctx.getEntry(row, key)
+				if (entry?.token) {
+					return !expectEqual
+				}
+				return 'maybe'
+			}
+		}
 		const queryToken = await ctx.computeToken(filterValue, key)
 		const legacyToken = ctx.options.allowLegacyUnscopedTokens
 			? await ctx.computeToken(filterValue)
@@ -413,7 +429,7 @@ async function buildBlindIndexCheck(
 				? await Promise.all(values.map(v => ctx.computeToken(v)))
 				: []
 			const hasEmptyNormalizedTarget = values.some(
-				v => v !== null && v !== undefined && normalizeIndexTerm(v, ctx.options) === ''
+				v => v === null || v === undefined || normalizeIndexTerm(v, ctx.options) === ''
 			)
 			const tokenSet = new Set([...tokens, ...legacyTokens].filter(Boolean))
 
@@ -521,7 +537,9 @@ function buildRangeBucketCheck(
 
 		const bucketKey = entry?.bucket ?? row[`${key}_bucket`] ?? row[`${key}_bkt`]
 		if (bucketKey === undefined) {
-			if (!entry && !isEncryptedPayload(rawVal)) {
+			const rowData = row?.data && typeof row.data === 'object' ? (row.data as Record<string, unknown>) : undefined
+			const rawField = row?.[key] !== undefined ? row[key] : rowData?.[key]
+			if (!entry && !isEncryptedPayload(rawVal) && !isEncryptedPayload(rawField)) {
 				return applyOperator(op, undefined, filterValue, ctx.options)
 			}
 			return 'maybe'

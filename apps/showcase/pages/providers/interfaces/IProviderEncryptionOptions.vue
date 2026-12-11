@@ -273,6 +273,16 @@ KTabs
 							td undefined
 							td Explicit opt-in list (derived from #[code hmacKey] into #[code *_trigrams] columns) or per-field keyring map for HMAC-SHA256 substring trigram search tokens (#[code contains], #[code like]). Fields omitted from this list receive zero trigram tokens.
 						tr
+							td allowPlaintextServerFilter
+							td boolean
+							td false
+							td Explicitly permits sending plaintext filters on encrypted fields in outbound server queries when no searchable encryption rewrite configuration is available (in non-strict mode). Defaults to fail-closed (#[code ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK]).
+						tr
+							td allowPlaintextServerSort
+							td boolean
+							td false
+							td Explicitly permits forwarding server-side sort clauses on unindexed encrypted fields (in non-strict mode). Defaults to fail-closed (#[code ERR_ENCRYPTED_SORT_UNSUPPORTED]); encrypted fields with #[code rangeBuckets] / #[code shadowBuckets] are automatically rewritten to their companion bucket column.
+						tr
 							td preEncrypted
 							td boolean
 							td false

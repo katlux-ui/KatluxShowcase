@@ -17,8 +17,7 @@ import type {
 } from './types'
 import { CKeyManager } from './CKeyManager'
 import { computeBlindIndexSchemeId } from './keyManager/keySignatures'
-import { extractTrigrams } from './CSearchIndex'
-import { invertFilterOperator } from './searchIndex/searchIndexTypes'
+import { invertFilterOperator, normalizeIndexTerm } from './searchIndex/searchIndexTypes'
 import { resolveBucketsForRangeUnchecked, validateRangeBucketConfig } from './rangeBucketing'
 import type { INormalizeOptions } from '../utils/normalization'
 
@@ -593,16 +592,15 @@ export async function rewriteEncryptedFilters(
 					? (triConfig as IBlindIndexFieldConfig).trigramColumn!
 					: `${fieldName}_trigrams`)
 
-			const queryStr = String(rawValue ?? '').trim()
-			if (queryStr.length < 3) {
+			const versionSpecs = resolveFieldVersionSpecs(triConfig)
+			const primaryNormalized = normalizeIndexTerm(rawValue, versionSpecs[0]?.normalizeOpts)
+			if (primaryNormalized.length < 3) {
 				throw new Error(
-					`[rewriteEncryptedFilters] ERR_TRIGRAM_QUERY_TOO_SHORT: Substring query on '${fieldName}' must be at least 3 characters.`
+					`[rewriteEncryptedFilters] ERR_TRIGRAM_QUERY_TOO_SHORT: Substring query on '${fieldName}' must be at least 3 characters after normalization.`
 				)
 			}
 
 			CKeyManager.validateBlindIndexKeyring(keyring)
-
-			const versionSpecs = resolveFieldVersionSpecs(triConfig)
 
 			// Multi-key / multi-version keyring: group candidate tokens by (kid, versionSpec) to avoid invalid array containment
 			const searchKids = [
@@ -623,7 +621,21 @@ export async function rewriteEncryptedFilters(
 				}
 
 				for (const spec of versionSpecs) {
-					const trigrams = extractTrigrams(queryStr, spec.normalizeOpts)
+					const normalizedQuery = spec === versionSpecs[0]
+						? primaryNormalized
+						: normalizeIndexTerm(rawValue, spec.normalizeOpts)
+					if (normalizedQuery.length < 3) {
+						continue
+					}
+					const trigrams: string[] = []
+					const seenTrigrams = new Set<string>()
+					for (let i = 0; i <= normalizedQuery.length - 3; i++) {
+						const tri = normalizedQuery.slice(i, i + 3)
+						if (!seenTrigrams.has(tri)) {
+							seenTrigrams.add(tri)
+							trigrams.push(tri)
+						}
+					}
 					const tokensForBranch: string[] = []
 					const seen = new Set<string>()
 
@@ -718,6 +730,35 @@ export async function rewriteEncryptedFilters(
 
 		// ── 3. Exact Match & Set Membership (==, !=, in, nin) ─────────────────
 		if (isEquality || isNegation) {
+			const makeColumnLeaf = (
+				column: string,
+				leafOp: EDataFilterOperator,
+				value: unknown
+			): TRewrittenFilterNode => {
+				if (isDirectDescriptor) {
+					return {
+						field: column,
+						operator: leafOp,
+						value,
+						active: active !== false
+					}
+				}
+				return {
+					operator: leafOp,
+					field: {
+						[column]: value
+					},
+					active: active !== false
+				}
+			}
+
+			const rawValues: unknown[] = Array.isArray(rawValue)
+				? rawValue
+				: (rawValue instanceof Set ? Array.from(rawValue) : [rawValue])
+			const hasNull = rawValues.some(v => v === null || v === undefined)
+			const nonNullValues = rawValues.filter(v => v !== null && v !== undefined)
+			const effectivelyEquality = negated ? isNegation : isEquality
+
 			if (hasBlindIndex && bidxConfig) {
 				const keyring: IBlindIndexKeyring = typeof bidxConfig === 'object' && 'keyring' in bidxConfig
 					? bidxConfig.keyring
@@ -728,7 +769,6 @@ export async function rewriteEncryptedFilters(
 					: `${fieldName}_bidx`
 
 				const versionSpecs = resolveFieldVersionSpecs(bidxConfig)
-				const rawValues: unknown[] = Array.isArray(rawValue) ? rawValue : (rawValue instanceof Set ? Array.from(rawValue) : [rawValue])
 				const tokenCandidates: string[] = []
 				const seen = new Set<string>()
 
@@ -741,7 +781,7 @@ export async function rewriteEncryptedFilters(
 					}
 				}
 
-				for (const val of rawValues) {
+				for (const val of nonNullValues) {
 					for (const spec of versionSpecs) {
 						const tokens = await CKeyManager.computeMultiBlindIndex(val, keyring, {
 							...spec.normalizeOpts,
@@ -770,28 +810,83 @@ export async function rewriteEncryptedFilters(
 					)
 				}
 
-				const effectivelyEquality = negated ? isNegation : isEquality
-				const outOp = effectivelyEquality ? EDataFilterOperator.In : EDataFilterOperator.NotIn
-
-				if (isDirectDescriptor) {
+				if (hasNull) {
+					if (tokenCandidates.length === 0) {
+						return makeColumnLeaf(
+							targetColumn,
+							effectivelyEquality ? EDataFilterOperator.Equal : EDataFilterOperator.NotEqual,
+							null
+						)
+					}
+					if (effectivelyEquality) {
+						return {
+							operator: EDataFilterOperator.Or,
+							field: [
+								makeColumnLeaf(targetColumn, EDataFilterOperator.In, tokenCandidates),
+								makeColumnLeaf(targetColumn, EDataFilterOperator.Equal, null)
+							],
+							active: active !== false
+						}
+					}
 					return {
-						field: targetColumn,
-						operator: outOp,
-						value: tokenCandidates,
+						operator: EDataFilterOperator.And,
+						field: [
+							makeColumnLeaf(targetColumn, EDataFilterOperator.NotIn, tokenCandidates),
+							makeColumnLeaf(targetColumn, EDataFilterOperator.NotEqual, null)
+						],
 						active: active !== false
 					}
 				}
 
-				return {
-					operator: outOp,
-					field: {
-						[targetColumn]: tokenCandidates
-					},
-					active: active !== false
-				}
+				const outOp = effectivelyEquality ? EDataFilterOperator.In : EDataFilterOperator.NotIn
+				return makeColumnLeaf(targetColumn, outOp, tokenCandidates)
 			}
 
 			if (hasRangeBucket) {
+				const targetColumn = (typeof bucketConfigEntry === 'object' && 'column' in bucketConfigEntry && bucketConfigEntry.column)
+					? bucketConfigEntry.column
+					: `${fieldName}_bucket`
+
+				const bucketConfig: TRangeBucketConfig = (typeof bucketConfigEntry === 'object' && 'config' in bucketConfigEntry)
+					? bucketConfigEntry.config
+					: (bucketConfigEntry as TRangeBucketConfig)
+
+				const knownBuckets = options.knownBuckets?.[fieldName]
+
+				if (hasNull) {
+					if (nonNullValues.length === 0) {
+						return makeColumnLeaf(
+							targetColumn,
+							effectivelyEquality ? EDataFilterOperator.Equal : EDataFilterOperator.NotEqual,
+							null
+						)
+					}
+					if (!effectivelyEquality) {
+						// Coarse buckets cannot safely exclude non-null bucket members, but null rows can be excluded.
+						return makeColumnLeaf(targetColumn, EDataFilterOperator.NotEqual, null)
+					}
+					const candidateBuckets = Array.from(
+						resolveBucketsForRangeUnchecked(EDataFilterOperator.In, nonNullValues, bucketConfig, knownBuckets)
+					)
+					totalCandidatesCount += candidateBuckets.length
+					if (totalCandidatesCount > maxCandidateTokens) {
+						throw new Error(
+							`[rewriteEncryptedFilters] ERR_BIDX_TOO_MANY_CANDIDATES: Total candidate tokens (${totalCandidatesCount}) exceeded maximum limit (${maxCandidateTokens}).`
+						)
+					}
+					if (candidateBuckets.length === 0) {
+						return makeColumnLeaf(targetColumn, EDataFilterOperator.Equal, null)
+					}
+					return {
+						operator: EDataFilterOperator.Or,
+						field: [
+							makeColumnLeaf(targetColumn, EDataFilterOperator.In, candidateBuckets),
+							makeColumnLeaf(targetColumn, EDataFilterOperator.Equal, null)
+						],
+						active: active !== false
+					}
+				}
+
 				// Pure shadow bucket field exact equality / membership / negation
 				if (negated && isEquality) {
 					// Negating a coarse bucket equality/in predicate cannot safely exclude values in the same bucket or null values.
@@ -804,15 +899,6 @@ export async function rewriteEncryptedFilters(
 						: EDataFilterOperator.Equal)
 					: op
 
-				const targetColumn = (typeof bucketConfigEntry === 'object' && 'column' in bucketConfigEntry && bucketConfigEntry.column)
-					? bucketConfigEntry.column
-					: `${fieldName}_bucket`
-
-				const bucketConfig: TRangeBucketConfig = (typeof bucketConfigEntry === 'object' && 'config' in bucketConfigEntry)
-					? bucketConfigEntry.config
-					: (bucketConfigEntry as TRangeBucketConfig)
-
-				const knownBuckets = options.knownBuckets?.[fieldName]
 				let candidateBuckets: string[]
 				try {
 					candidateBuckets = Array.from(resolveBucketsForRangeUnchecked(String(effectiveBucketOp ?? ''), rawValue, bucketConfig, knownBuckets))
@@ -836,24 +922,7 @@ export async function rewriteEncryptedFilters(
 					)
 				}
 
-				const outOp = EDataFilterOperator.In
-
-				if (isDirectDescriptor) {
-					return {
-						field: targetColumn,
-						operator: outOp,
-						value: candidateBuckets,
-						active: active !== false
-					}
-				}
-
-				return {
-					operator: outOp,
-					field: {
-						[targetColumn]: candidateBuckets
-					},
-					active: active !== false
-				}
+				return makeColumnLeaf(targetColumn, EDataFilterOperator.In, candidateBuckets)
 			}
 		}
 

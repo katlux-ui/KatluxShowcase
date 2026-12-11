@@ -255,6 +255,13 @@ export interface IProviderEncryptionOptions extends IEncryptionOperationOptions 
 	 */
 	allowPlaintextServerFilter?: boolean
 	/**
+	 * Explicitly permits forwarding server-side sort clauses on unindexed encrypted fields
+	 * (in non-strict mode). Defaults to false (fail-closed: throws ERR_ENCRYPTED_SORT_UNSUPPORTED).
+	 * Encrypted fields configured with `rangeBuckets` / `shadowBuckets` are automatically rewritten
+	 * to their coarse bucket column instead of forwarding raw ciphertext sorts.
+	 */
+	allowPlaintextServerSort?: boolean
+	/**
 	 * Whether to allow matching against unscoped legacy blind index tokens (without field domain separation).
 	 * Defaults to false for security (prevents cross-field and equality-vs-trigram token collisions).
 	 */

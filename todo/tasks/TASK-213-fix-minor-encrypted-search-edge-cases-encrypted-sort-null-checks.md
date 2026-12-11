@@ -1,13 +1,14 @@
 # [TASK-213] Fix minor encrypted search edge cases (encrypted sort, null checks, post-normalization length)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/providers`
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:13:35.410Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-12-11
+- **Closed At**: 2026-12-11T14:55:02.074Z
 
 ---
 
@@ -37,7 +38,7 @@ Elevated from `post-opensource` to `v0.5.0-opensource` (Wave 4 — SSE Query Cap
 
 ## 5. Acceptance Criteria
 
-- [ ] Reject or safely handle server-side sorting on unindexed encrypted fields instead of forwarding raw ciphertext sorts to the server
-- [ ] Fix == null and != null filter evaluation on encrypted fields
-- [ ] Apply the 3-character trigram minimum length check after string normalization rather than before
-- [ ] Add unit tests covering all three encrypted search edge cases
+- [x] Reject or safely handle server-side sorting on unindexed encrypted fields instead of forwarding raw ciphertext sorts to the server
+- [x] Fix == null and != null filter evaluation on encrypted fields
+- [x] Apply the 3-character trigram minimum length check after string normalization rather than before
+- [x] Add unit tests covering all three encrypted search edge cases

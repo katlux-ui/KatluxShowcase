@@ -146,7 +146,7 @@ provider.setAPIUrl('/api/users')`
 			{ name: 'loadPageData', signature: '() => Promise<void>', description: 'Fetches current page from backend' },
 			{ name: 'fetchAll', signature: '(options?: { disableCache?: boolean; signal?: AbortSignal }) => Promise<TRow[]>', description: 'Fetches full unpaginated dataset (pageSize: 0) into unpaginatedData/allData with stale-request and abort guards; invalidated on filter, sort, refresh, and mutations' },
 			{ name: 'setFilter', signature: '(filter: IDataFilter) => Promise<void>', description: 'Transmits serialized filter payload to server' },
-			{ name: 'setSortList', signature: '(sortList: IDataSort[]) => Promise<void>', description: 'Transmits sort array to server' },
+			{ name: 'setSortList', signature: '(sortList: IDataSort[]) => Promise<void>', description: 'Transmits sort array to server; when encryption is enabled, rewrites range-bucketed encrypted fields to their companion bucket column and rejects unindexed encrypted sorts with ERR_ENCRYPTED_SORT_UNSUPPORTED' },
 			{ name: 'refresh', signature: '() => Promise<void>', description: 'Refetches current view from server' },
 			{ name: 'batchUpdates', signature: '<R>(fn: () => R) => R', description: 'Batches multiple state updates or mutations so notify() fires once upon completion' }
 		],
@@ -288,7 +288,7 @@ provider.setPageDataHandler(async (page, size, filter, sort, treeParams) => {
 			{ name: 'encryption', type: 'IProviderEncryptionOptions', description: 'Optional payload/field encryption configuration' }
 		],
 		methods: [
-			{ name: 'setAPIUrl', signature: '(url: string) => void', description: 'Sets API endpoint URL and triggers initial tree load' },
+			{ name: 'setAPIUrl', signature: '(url: string) => void', description: 'Sets API endpoint URL and triggers initial tree load; rewrites outbound encrypted filters and guards encrypted sort clauses (rewriting range-bucketed fields and rejecting unindexed encrypted sorts with ERR_ENCRYPTED_SORT_UNSUPPORTED)' },
 			{ name: 'fetchAll', signature: '(options?: { disableCache?: boolean; signal?: AbortSignal }) => Promise<TRow[]>', description: 'Fetches full unpaginated tree dataset (pageSize: 0) into allData/unpaginatedData; cache is invalidated on refresh(true) and create/update/delete mutations' },
 			{ name: 'refresh', signature: '(hardRefresh?: boolean) => Promise<void>', description: 'Refreshes tree data from the server and invalidates unpaginated cache' },
 			{ name: 'refreshData', signature: '(options?: { disableCache?: boolean }) => Promise<void>', description: 'Refreshes tree data with optional cache bypass' },

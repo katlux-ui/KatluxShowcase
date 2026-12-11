@@ -471,7 +471,7 @@
       {
         "name": "setSortList",
         "signature": "(sortList: IDataSort[]) => Promise<void>",
-        "description": "Transmits sort array to server"
+        "description": "Transmits sort array to server; when encryption is enabled, rewrites range-bucketed encrypted fields to their companion bucket column and rejects unindexed encrypted sorts with ERR_ENCRYPTED_SORT_UNSUPPORTED"
       },
       {
         "name": "refresh",
@@ -847,7 +847,7 @@
       {
         "name": "setAPIUrl",
         "signature": "(url: string) => void",
-        "description": "Sets API endpoint URL and triggers initial tree load"
+        "description": "Sets API endpoint URL and triggers initial tree load; rewrites outbound encrypted filters and guards encrypted sort clauses (rewriting range-bucketed fields and rejecting unindexed encrypted sorts with ERR_ENCRYPTED_SORT_UNSUPPORTED)"
       },
       {
         "name": "fetchAll",

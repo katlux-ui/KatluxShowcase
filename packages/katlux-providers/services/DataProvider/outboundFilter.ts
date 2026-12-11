@@ -1,4 +1,4 @@
-import type { IDataFilter, IProviderEncryptionOptions } from '../types'
+import type { IDataFilter, IDataSort, IProviderEncryptionOptions } from '../types'
 import type { IEncryptedFilterRewriteOptions, IBlindIndexFieldConfig, ITrigramFieldConfig } from '../EncryptionProvider/types'
 import { rewriteEncryptedFilters } from '../EncryptionProvider/rewriteEncryptedFilters'
 import { CKeyManager } from '../EncryptionProvider/CKeyManager'
@@ -29,8 +29,10 @@ export function collectEncryptedFieldNames(encryption?: IProviderEncryptionOptio
 			}
 		}
 	}
-	for (const mapName of ['rangeBuckets', 'shadowBuckets'] as const) {
-		const map = encryption[mapName]
+	const encWithBuckets = encryption as IProviderEncryptionOptions & {
+		rangeBucketFields?: Record<string, unknown>
+	}
+	for (const map of [encryption.rangeBuckets, encryption.shadowBuckets, encWithBuckets.rangeBucketFields]) {
 		if (map && typeof map === 'object') {
 			for (const f of Object.keys(map)) {
 				if (f) fields.add(f)
@@ -209,4 +211,72 @@ export async function prepareOutboundFilter(
 		)
 	}
 	return outbound
+}
+
+/**
+ * Prepares a sort list for transmission to a remote server when field-level encryption is enabled.
+ *
+ * - Plaintext (non-encrypted) fields pass through unchanged.
+ * - Encrypted fields with a `rangeBuckets` / `shadowBuckets` configuration are rewritten to sort
+ *   coarsely by their companion bucket column (`${field}_bucket` or configured `column`).
+ * - Unindexed encrypted fields (including raw AEAD ciphertext, blind-index, and trigram fields,
+ *   which are cryptographically randomized and non-orderable) fail closed with
+ *   `ERR_ENCRYPTED_SORT_UNSUPPORTED`, unless `allowPlaintextServerSort: true` is explicitly
+ *   configured in non-strict mode.
+ */
+export function prepareOutboundSortList(
+	sortList: IDataSort[],
+	encryption?: IProviderEncryptionOptions
+): IDataSort[] {
+	if (!encryption?.enabled || !Array.isArray(sortList) || sortList.length === 0) {
+		return sortList
+	}
+
+	const encryptedFields = collectEncryptedFieldNames(encryption)
+	if (encryptedFields.size === 0) {
+		return sortList
+	}
+
+	const encWithBuckets = encryption as IProviderEncryptionOptions & {
+		rangeBucketFields?: Record<string, unknown>
+	}
+
+	return sortList.map((sortItem) => {
+		const field = sortItem?.field
+		if (typeof field !== 'string' || !field || !encryptedFields.has(field)) {
+			return sortItem
+		}
+
+		const bucketEntry =
+			encryption.rangeBuckets?.[field] ??
+			encryption.shadowBuckets?.[field] ??
+			encWithBuckets.rangeBucketFields?.[field]
+
+		if (bucketEntry) {
+			const bucketColumn =
+				typeof bucketEntry === 'object' &&
+				bucketEntry !== null &&
+				'column' in bucketEntry &&
+				typeof (bucketEntry as { column?: unknown }).column === 'string' &&
+				(bucketEntry as { column: string }).column.length > 0
+					? (bucketEntry as { column: string }).column
+					: `${field}_bucket`
+
+			return {
+				...sortItem,
+				field: bucketColumn
+			}
+		}
+
+		if (encryption.allowPlaintextServerSort === true && !encryption.strict) {
+			console.warn(
+				`[Katlux Providers] Warning: Sorting by encrypted field "${field}" without an orderable range bucket index. Sort is sent as-is because allowPlaintextServerSort is enabled.`
+			)
+			return sortItem
+		}
+
+		throw new Error(
+			`[Katlux Providers] ERR_ENCRYPTED_SORT_UNSUPPORTED: Refusing to forward server-side sort on encrypted field "${field}". Ciphertext and HMAC blind-index/trigram columns are cryptographically randomized and cannot be ordered on the server. Sort on a plaintext column, configure rangeBuckets for coarse bucket sorting, use a client-side provider, or explicitly opt in with allowPlaintextServerSort: true.`
+		)
+	})
 }
