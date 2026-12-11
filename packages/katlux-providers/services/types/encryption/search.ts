@@ -237,7 +237,8 @@ export interface IBlindIndexOptions extends INormalizeOptions {
 	/** Optional version tag prefix for the generated token (e.g. 'v1' produces 'v1:<token>') */
 	versionTag?: string | boolean
 	/**
-	 * PBKDF2 iteration count for blind index HMAC key derivation from passphrase strings (default: 310,000).
+	 * PBKDF2 iteration count for blind index HMAC key derivation from passphrase strings
+	 * (default: 600,000; enforced within [1,000, maxAllowedIterations] without clamping).
 	 * Edge runtimes such as Cloudflare Workers cap PBKDF2 at 100,000 iterations.
 	 */
 	kdfIterations?: number
@@ -517,10 +518,13 @@ export interface ISearchIndexOptions extends INormalizeOptions {
 	 */
 	allowLegacyUnscopedTokens?: boolean
 	/**
-	 * PBKDF2 iteration count for deriving the blind index HMAC key from string key material (default: 310,000 per OWASP).
+	 * PBKDF2 iteration count for deriving the blind index HMAC key from string key material
+	 * (default: 600,000 per OWASP; enforced within [1,000, maxAllowedIterations] without clamping).
 	 * Edge/serverless runtimes such as Cloudflare Workers cap WebCrypto PBKDF2 at 100,000 iterations and require lowering this (e.g., 100_000).
 	 */
 	kdfIterations?: number
+	/** Maximum allowable PBKDF2 iterations when deriving the blind index HMAC key (default: 1,000,000). */
+	maxAllowedIterations?: number
 	/** Optional schema or token version identifier */
 	version?: string | number
 	/** Optional version tag prefix for generated blind-index tokens */

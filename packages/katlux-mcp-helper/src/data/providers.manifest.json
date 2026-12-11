@@ -1052,7 +1052,7 @@
       {
         "name": "kdfIterations",
         "type": "number",
-        "description": "PBKDF2 iterations (default: 600,000 for cipher providers, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; set to 100_000 on cloud/edge runtimes capped at 100,000)"
+        "description": "PBKDF2 iterations (default: 600,000 for cipher providers and blind-index HMAC derivation, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted; set to 100_000 on cloud/edge runtimes capped at 100,000)"
       },
       {
         "name": "decryptedCache",

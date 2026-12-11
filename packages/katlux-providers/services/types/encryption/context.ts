@@ -33,7 +33,7 @@ export interface IBaseEncryptionProviderOptions {
 	kdf?: TKdfStrategy
 	/**
 	 * Number of PBKDF2 iterations for cipher key derivation and CSearchIndex blind-index HMAC derivation
-	 * (default: 310,000 per OWASP recommendation).
+	 * (default: 600,000 per OWASP recommendation; enforced within [1,000, maxAllowedIterations] without clamping).
 	 * Edge/serverless runtimes such as Cloudflare Workers cap WebCrypto PBKDF2 at 100,000 iterations and will throw
 	 * NotSupportedError on the server unless lowered (e.g., `100_000`) or `kdf: 'hkdf'` is used for high-entropy secrets.
 	 */

@@ -208,7 +208,8 @@ export class CSearchIndex {
 			throw new Error('[CSearchIndex] ERR_BIDX_MISSING_HMAC_KEY: CSearchIndex HMAC key has been cleared.')
 		}
 		this._hmacKey = await CKeyManager.deriveBlindIndexHmacKey(this._rawKeyMaterial, {
-			kdfIterations: this.options?.kdfIterations
+			kdfIterations: this.options?.kdfIterations,
+			maxAllowedIterations: this.options?.maxAllowedIterations
 		})
 		return this._hmacKey
 	}

@@ -288,7 +288,7 @@ KTabs
 							td number
 							td 600,000
 							td
-								| Iteration count for PBKDF2 cipher key derivation (default: #[code 600,000] per OWASP, enforced #[code [1,000, maxAllowedIterations (1,000,000)]] without silent clamping; #[code CSearchIndex] blind-index HMAC defaults to #[code 310,000]). Saltless #[code PBKDF2]/#[code HKDF] envelopes throw #[code ERR_MISSING_KDF_SALT].
+								| Iteration count for PBKDF2 cipher key derivation and #[code CSearchIndex] / #[code computeBlindIndex] blind-index HMAC derivation (default: #[code 600,000] per OWASP, enforced #[code [1,000, maxAllowedIterations (1,000,000)]] without silent clamping). Saltless #[code PBKDF2]/#[code HKDF] envelopes throw #[code ERR_MISSING_KDF_SALT].
 								br
 								strong ⚠️ Edge / Serverless Runtime Limit: 
 								| Some cloud/edge runtimes hard-cap WebCrypto PBKDF2 at #[code 100,000] iterations and throw #[code NotSupportedError] on the server unless #[code kdfIterations: 100_000] (respected even when #[code kdf] is omitted) or #[code kdf: 'hkdf'] for high-entropy server keys is set.

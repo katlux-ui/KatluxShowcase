@@ -89,7 +89,7 @@ describe('KDatatable Virtual Scrolling API & Server Pagination (TASK-002 / BUG-0
 			const rows = allUsers.slice(start, start + pageSize)
 			return Promise.resolve({ rows, rowCount: 30 })
 		})
-		;(globalThis as any).$fetch = mockFetch
+			; (globalThis as any).$fetch = mockFetch
 
 		const dp = new CAPIFlatClientDataProvider({
 			idKey: 'id',
@@ -210,7 +210,7 @@ describe('KDatatable Virtual Scrolling API & Server Pagination (TASK-002 / BUG-0
 			}))
 			return Promise.resolve({ rows, rowCount: 30 })
 		})
-		;(globalThis as any).$fetch = mockFetch
+			; (globalThis as any).$fetch = mockFetch
 
 		const dp = new CAPIFlatServerDataProvider({
 			idKey: 'id',

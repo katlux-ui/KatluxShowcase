@@ -485,6 +485,7 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 						asciiFold: this.encryption.asciiFold,
 						normalizer: this.encryption.normalizer,
 						kdfIterations: this.encryption.kdfIterations,
+						maxAllowedIterations: this.encryption.maxAllowedIterations,
 						allowSensitiveBucket: this.encryption.allowSensitiveBucket,
 						rangeBucketPolicy: this.encryption.rangeBucketPolicy
 					}

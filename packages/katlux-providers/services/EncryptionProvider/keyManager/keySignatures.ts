@@ -13,9 +13,7 @@ import {
 	getSafeKeyIdentifier,
 	getLruCacheEntry,
 	setLruCacheEntry,
-	DEFAULT_PBKDF2_ITERATIONS,
-	DEFAULT_MAX_ALLOWED_ITERATIONS,
-	assertMaxAllowedIterations,
+	resolveAndValidatePbkdf2Iterations,
 	assertValidKeyMaterial,
 	isCryptoKeyLike,
 	toKeyUint8Array
@@ -300,9 +298,11 @@ export async function deriveBlindIndexHmacKey(
 			throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind index HMAC key passphrase cannot be empty.')
 		}
 
-		const targetIterations = options?.kdfIterations || DEFAULT_PBKDF2_ITERATIONS
-		const maxAllowed = options?.maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
-		assertMaxAllowedIterations(targetIterations, maxAllowed, '[CKeyManager]')
+		const targetIterations = resolveAndValidatePbkdf2Iterations({
+			optionsIterations: options?.kdfIterations,
+			optionsMaxAllowed: options?.maxAllowedIterations,
+			context: '[CKeyManager]'
+		})
 		const cacheKey = `${getSafeKeyIdentifier(resolvedKey)}:${targetIterations}`
 		const cachedKey = getLruCacheEntry(_bidxHmacKeyCache, cacheKey)
 		if (cachedKey) {

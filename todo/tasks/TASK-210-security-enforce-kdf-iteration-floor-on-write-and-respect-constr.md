@@ -1,6 +1,6 @@
 # [TASK-210] SECURITY: Enforce KDF iteration floor on write and respect constructor kdfIterations
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/providers`
@@ -8,7 +8,8 @@
 - **Related Tasks**: TASK-141
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:13:35.121Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-12-11
+- **Closed At**: 2026-12-11T10:05:37.174Z
 
 ---
 
@@ -40,7 +41,7 @@ Wave 1 (Unified Crypto Core) — Coordinate with `TASK-141` to unify KDF iterati
 
 ## 5. Acceptance Criteria
 
-- [ ] Respect constructor kdfIterations in WebCrypto GCM and Node encryption providers even when kdf is omitted
-- [ ] Reject below-minimum kdfIterations (e.g. kdfIterations: 1) on write across encryption providers and CWebCryptoStreamCipher instead of silently clamping
-- [ ] Add dual-case unit tests covering explicit valid kdfIterations (e.g. 100_000) and rejected low values
-- [ ] Share the unified KDF floor/ceiling validator with TASK-141 (fixing CWebCryptoEncryptionProvider.ts:104 where omitted options.kdf skipped _kdfOptions) so Edge/Workers kdfIterations (e.g. 100_000) work reliably without clamping weak values.
+- [x] Respect constructor kdfIterations in WebCrypto GCM and Node encryption providers even when kdf is omitted
+- [x] Reject below-minimum kdfIterations (e.g. kdfIterations: 1) on write across encryption providers and CWebCryptoStreamCipher instead of silently clamping
+- [x] Add dual-case unit tests covering explicit valid kdfIterations (e.g. 100_000) and rejected low values
+- [x] Share the unified KDF floor/ceiling validator with TASK-141 (fixing CWebCryptoEncryptionProvider.ts:104 where omitted options.kdf skipped _kdfOptions) so Edge/Workers kdfIterations (e.g. 100_000) work reliably without clamping weak values.

@@ -108,7 +108,8 @@ export async function buildEncryptedFilterRewriteOptions(
 
 	if (encryption.hmacKey && encryption.searchIndex !== false && Array.isArray(encryption.fields) && encryption.fields.length > 0) {
 		const hmacKey = await CKeyManager.deriveBlindIndexHmacKey(encryption.hmacKey, {
-			kdfIterations: encryption.kdfIterations
+			kdfIterations: encryption.kdfIterations,
+			maxAllowedIterations: encryption.maxAllowedIterations
 		})
 		const kid = encryption.activeKid || encryption.kid || DEFAULT_BLIND_INDEX_KID
 		const keyring = { activeKid: kid, keys: { [kid]: { key: hmacKey, status: 'active' as const } } }

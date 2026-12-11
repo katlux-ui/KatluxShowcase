@@ -107,6 +107,7 @@ export abstract class AEncryptionProvider<
 	protected defaultAllowedAlgorithms: TEncryptionAlgorithm[] = ['AES-GCM']
 	protected allowInsecureKdf?: boolean
 	protected allowUnboundAadFallback?: boolean
+	protected kdfIterations?: number
 	protected maxAllowedIterations?: number
 	protected maxSaltDerivations?: number
 	protected pinningStore?: IKeyPinningStore
@@ -156,6 +157,7 @@ export abstract class AEncryptionProvider<
 		}
 		if (options?.allowInsecureKdf !== undefined) this.allowInsecureKdf = options.allowInsecureKdf
 		if (options?.allowUnboundAadFallback !== undefined) this.allowUnboundAadFallback = options.allowUnboundAadFallback
+		if (options?.kdfIterations !== undefined) this.kdfIterations = options.kdfIterations
 		if (options?.maxAllowedIterations !== undefined) this.maxAllowedIterations = options.maxAllowedIterations
 		if (options?.maxSaltDerivations !== undefined) this.maxSaltDerivations = options.maxSaltDerivations
 		if (options?.pinningStore !== undefined) this.pinningStore = options.pinningStore
@@ -269,7 +271,16 @@ export abstract class AEncryptionProvider<
 			!('algorithm' in hmacKeyOrOptions) &&
 			!(hmacKeyOrOptions instanceof Uint8Array) &&
 			typeof hmacKeyOrOptions !== 'function' &&
-			('field' in hmacKeyOrOptions || 'type' in hmacKeyOrOptions || 'locale' in hmacKeyOrOptions || 'asciiFold' in hmacKeyOrOptions)
+			('field' in hmacKeyOrOptions ||
+				'type' in hmacKeyOrOptions ||
+				'locale' in hmacKeyOrOptions ||
+				'asciiFold' in hmacKeyOrOptions ||
+				'kdfIterations' in hmacKeyOrOptions ||
+				'kid' in hmacKeyOrOptions ||
+				'version' in hmacKeyOrOptions ||
+				'versionTag' in hmacKeyOrOptions ||
+				'normalizer' in hmacKeyOrOptions ||
+				'normalizerId' in hmacKeyOrOptions)
 		) {
 			actualOptions = hmacKeyOrOptions as IBlindIndexOptions
 		} else {
@@ -287,7 +298,11 @@ export abstract class AEncryptionProvider<
 			throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
 		}
 
-		const importedHmacKey = await CKeyManager.deriveBlindIndexHmacKey(keyMaterial)
+		const effectiveIterations = actualOptions?.kdfIterations ?? this.kdfIterations
+		const importedHmacKey = await CKeyManager.deriveBlindIndexHmacKey(keyMaterial, {
+			...(effectiveIterations !== undefined ? { kdfIterations: effectiveIterations } : {}),
+			...(this.maxAllowedIterations !== undefined ? { maxAllowedIterations: this.maxAllowedIterations } : {})
+		})
 		return CKeyManager.computeBlindIndex(value, importedHmacKey, actualOptions)
 	}
 
