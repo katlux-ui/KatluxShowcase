@@ -8,10 +8,10 @@
 
 ## 1. Summary & Context
 
-Commit `d95cc55` moved the pre-flight verification gate before the initial OTP prompt in [`publish.mjs`](file:///home/cagatay/Desktop/projects/KatluxShowcase/publish.mjs#L370-L383) and added a per-package retry prompt on failure (`L458-L498`). However, three release-engineering gaps identified in Section C5 remain open:
+Commit `d95cc55` moved the pre-flight verification gate before the initial OTP prompt in [`publish.mjs`](../../../../publish.mjs#L370-L383) and added a per-package retry prompt on failure (`L458-L498`). However, three release-engineering gaps identified in Section C5 remain open:
 
 1. **No rollback of uncommitted `package.json` mutations on partial publish or abort**:
-   - In [`publish.mjs`](file:///home/cagatay/Desktop/projects/KatluxShowcase/publish.mjs#L438-L503), each package's `package.json` is mutated and written to disk immediately before `npm publish`. If package #4 of 7 fails and the operator chooses `'a'` (abort) or max retries are exhausted (`L479-L496`), `process.exit(1)` terminates the script leaving dirty, partially bumped `package.json` files on disk and no summary table of which packages succeeded vs. remained unpublished.
+   - In [`publish.mjs`](../../../../publish.mjs#L438-L503), each package's `package.json` is mutated and written to disk immediately before `npm publish`. If package #4 of 7 fails and the operator chooses `'a'` (abort) or max retries are exhausted (`L479-L496`), `process.exit(1)` terminates the script leaving dirty, partially bumped `package.json` files on disk and no summary table of which packages succeeded vs. remained unpublished.
 2. **Single OTP code reused across all 7 sequential `npm publish` invocations**:
    - Because each `npm publish` triggers `prepublishOnly` (`npm run build`), publishing all 7 workspace packages sequentially takes well over the 30-second TOTP validity window, virtually guaranteeing an `EOTP` failure midway through the loop.
 3. **No dist-tag management / synchronization path (`npm dist-tag`)**:

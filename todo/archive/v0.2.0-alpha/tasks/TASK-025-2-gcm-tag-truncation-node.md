@@ -2,7 +2,7 @@
 
 - **Status**: `[x] COMPLETED`
 - **Priority**: `P1 (High)`
-- **Parent Epic**: `[TASK-025]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-025-provider-security-integration-tests.md)
+- **Parent Epic**: [`TASK-025`](./TASK-025-provider-security-integration-tests.md)
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/providers` / `CNodeCryptoEncryptionProvider`
 - **Assignee**: Antigravity
@@ -14,12 +14,12 @@
 Prove that the Node.js crypto provider strictly enforces a 16-byte (128-bit) GCM authentication tag across all decryption paths (async `decrypt()`, combined format, field-level encryption, envelope/account-key mode, and legacy fallback). A truncated tag (e.g. 12, 8, 4 bytes) must never be accepted.
 
 ## Source References
-- [CNodeCryptoEncryptionProvider.ts:524-546](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CNodeCryptoEncryptionProvider.ts#L524-L546) (`decryptCiphertextWithKey`)
-- [CNodeCryptoEncryptionProvider.ts:759](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CNodeCryptoEncryptionProvider.ts#L759) (envelope / account-key path)
-- Existing baseline: [CNodeCryptoEncryptionProvider.spec.ts:659](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CNodeCryptoEncryptionProvider.spec.ts#L659) (`decryptSync` separate tag check)
+- [CNodeCryptoEncryptionProvider.ts:524-546](../../../../packages/katlux-providers/services/EncryptionProvider/CNodeCryptoEncryptionProvider.ts#L524-L546) (`decryptCiphertextWithKey`)
+- [CNodeCryptoEncryptionProvider.ts:759](../../../../packages/katlux-providers/services/EncryptionProvider/CNodeCryptoEncryptionProvider.ts#L759) (envelope / account-key path)
+- Existing baseline: [CNodeCryptoEncryptionProvider.spec.ts:659](../../../../packages/katlux-providers/services/EncryptionProvider/CNodeCryptoEncryptionProvider.spec.ts#L659) (`decryptSync` separate tag check)
 
 ## Target Test File
-- [CNodeCryptoEncryptionProvider.tag-truncation.spec.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CNodeCryptoEncryptionProvider.tag-truncation.spec.ts)
+- [CNodeCryptoEncryptionProvider.tag-truncation.spec.ts](../../../../packages/katlux-providers/services/EncryptionProvider/CNodeCryptoEncryptionProvider.tag-truncation.spec.ts)
 
 ## Test Cases
 - [x] **Async `decrypt()` with truncated separate `tag`.** Provide a separate `tag` field of 12, 8, or 4 bytes. It must reject with "exactly 16 bytes" error.

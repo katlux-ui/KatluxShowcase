@@ -2,7 +2,7 @@
 
 - **Status**: `[x] COMPLETED`
 - **Priority**: `P1 (High)`
-- **Parent Epic**: `[TASK-025]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-025-provider-security-integration-tests.md)
+- **Parent Epic**: [`TASK-025`](./TASK-025-provider-security-integration-tests.md)
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/providers` / `RequestProvider`, `ssr-context`
 - **Assignee**: Antigravity
@@ -14,12 +14,12 @@
 Prove that encrypted requests and responses maintain complete confidentiality and strict tenant isolation during Server-Side Rendering (SSR), hydration payload generation, and server application caching.
 
 ## Source References
-- [RequestProvider.ts:238, 264, 572](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/RequestProvider/RequestProvider.ts#L238) (`isServer` detection, `decryptOnSSR`)
-- [ssr-context.spec.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/RequestProvider/ssr-context.spec.ts) (baseline concurrent SSR test suite)
-- Existing single-request coverage: [RequestProvider.encryption.spec.ts:104,144](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/RequestProvider/RequestProvider.encryption.spec.ts#L104)
+- [RequestProvider.ts:238, 264, 572](../../../../packages/katlux-providers/services/RequestProvider/RequestProvider.ts#L238) (`isServer` detection, `decryptOnSSR`)
+- [ssr-context.spec.ts](../../../../packages/katlux-providers/services/RequestProvider/ssr-context.spec.ts) (baseline concurrent SSR test suite)
+- Existing single-request coverage: [RequestProvider.encryption.spec.ts:104,144](../../../../packages/katlux-providers/services/RequestProvider/RequestProvider.encryption.spec.ts#L104)
 
 ## Target Test File
-- [RequestProvider.ssr-encryption.spec.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/RequestProvider/RequestProvider.ssr-encryption.spec.ts)
+- [RequestProvider.ssr-encryption.spec.ts](../../../../packages/katlux-providers/services/RequestProvider/RequestProvider.ssr-encryption.spec.ts)
 
 ## Test Cases
 - [x] **Concurrent SSR + encryption.** Two concurrent server events (User A and User B with different cookies/keys) request the same endpoint. Each user receives data decrypted exclusively with their own key. In-flight deduplication does not leak User A's plaintext or promise to User B.

@@ -47,7 +47,7 @@ External audit of the repository's CI/CD pipeline, automated test suite, and tas
    - `tests/treeshaking.spec.ts` only checks whether a pre-committed report file exists on disk rather than executing real treeshaking verification during the build process.
 
 5. **Machine-Specific Absolute File Paths in Task Documents**:
-   - Task specification links in `todo/INDEX.md` and task files use developer-specific absolute file URIs (`file:///home/cagatay/Desktop/...`). These break when viewed by collaborators, CI runners, or other machines.
+   - Task specification links in `todo/INDEX.md` and task files use developer-specific absolute file URIs (`<file-scheme>://<local-user>/...`). These break when viewed by collaborators, CI runners, or other machines.
 
 ---
 
@@ -78,7 +78,7 @@ External audit of the repository's CI/CD pipeline, automated test suite, and tas
    - Expand axe-core automated audits to catch "serious" accessibility violations.
    - Update `tests/treeshaking.spec.ts` to validate actual build artifacts.
 4. **Normalize Task Specification Links**:
-   - Convert machine-specific `file:///home/cagatay/...` links in `todo/INDEX.md` and task files to portable repository-relative links (`todo/tasks/...`).
+   - Convert machine-specific `<file-scheme>://<local-user>/...` links in `todo/INDEX.md` and task files to portable repository-relative links (`todo/tasks/...`).
 
 ---
 

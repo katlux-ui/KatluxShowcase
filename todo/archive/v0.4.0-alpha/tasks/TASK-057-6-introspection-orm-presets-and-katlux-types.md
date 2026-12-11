@@ -2,7 +2,7 @@
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low / Coverage Extension)`
-- **Parent Epic**: `[TASK-057]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-057-mcp-project-introspection-epic.md)
+- **Parent Epic**: [`TASK-057`](./TASK-057-mcp-project-introspection-epic.md)
 - **Depends On**: `TASK-057-5`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` (`src/introspection/analyzers/orm.ts`, `presets.ts`, `types.ts`, `src/tools/inspectProject.ts`)

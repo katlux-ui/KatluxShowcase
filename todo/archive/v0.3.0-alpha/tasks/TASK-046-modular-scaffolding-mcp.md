@@ -136,7 +136,7 @@ All code emitted by the scaffolding suite must adhere strictly to repository rul
      - Register `katlux_scaffold_provider`.
      - Upgrade `katlux_scaffold` to support the new composite patterns while keeping legacy arguments working.
 3. **Update IDE Schemas**:
-   - Create tool definition JSON files in `/home/cagatay/.gemini/antigravity-ide/mcp/katlux/`:
+   - Create tool definition JSON files in `~/.gemini/antigravity-ide/mcp/katlux/`:
      - `katlux_scaffold_component.json`
      - `katlux_scaffold_provider.json`
      - Updated `katlux_scaffold.json`

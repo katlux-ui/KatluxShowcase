@@ -2,7 +2,7 @@
 
 - **Status**: `[x] COMPLETED`
 - **Priority**: `P1 (High)`
-- **Parent Epic**: `[TASK-025]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-025-provider-security-integration-tests.md)
+- **Parent Epic**: [`TASK-025`](./TASK-025-provider-security-integration-tests.md)
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/providers` / `CKeyManager`, `EncryptionProviders`
 - **Assignee**: Antigravity
@@ -14,11 +14,11 @@
 Prove that multi-user envelope encryption correctly isolates unauthorized users, prevents forged records from non-members, enforces revocation on key rotation, and blocks cross-account/cross-record ciphertext transposition.
 
 ## Source References
-- [CKeyManager.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CKeyManager.ts) (`generateAccountDataKey`, `wrapAccountKeyForUser`, `unwrapAccountKeyForUser`)
-- Baseline & Extended Spec: [envelope-multiuser.spec.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/envelope-multiuser.spec.ts)
+- [CKeyManager.ts](../../../../packages/katlux-providers/services/EncryptionProvider/CKeyManager.ts) (`generateAccountDataKey`, `wrapAccountKeyForUser`, `unwrapAccountKeyForUser`)
+- Baseline & Extended Spec: [envelope-multiuser.spec.ts](../../../../packages/katlux-providers/services/EncryptionProvider/envelope-multiuser.spec.ts)
 
 ## Target Test File
-- [envelope-multiuser.spec.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/envelope-multiuser.spec.ts)
+- [envelope-multiuser.spec.ts](../../../../packages/katlux-providers/services/EncryptionProvider/envelope-multiuser.spec.ts)
 
 ## Test Cases
 - [x] **Non-member cannot read.** User C with own keypair but no wrapped account key attempts `unwrapAccountKeyForUser` on A's wrapped blob. It rejects, and decrypting records with User C's rogue key rejects.

@@ -1,6 +1,6 @@
 # [TASK-193-05] Clean up local machine links across 63 archived todo files
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: todo/archive
@@ -8,6 +8,8 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-09T18:37:48.385Z
+- **Updated**: 2026-12-11
+- **Closed At**: 2026-12-11T00:03:58.156Z
 
 ---
 
@@ -25,6 +27,6 @@ todo/archive/**
 
 ## 3. Acceptance Criteria
 
-- [ ] Locate all local machine links across archived files in todo/archive/
-- [ ] Replace local machine links with portable repository-relative references
-- [ ] Verify zero local machine file links remain in todo/archive/
+- [x] Locate all local machine links across archived files in todo/archive/
+- [x] Replace local machine links with portable repository-relative references
+- [x] Verify zero local machine file links remain in todo/archive/

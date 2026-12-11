@@ -118,7 +118,7 @@ Write an automated extraction script using TypeScript Compiler API (`ts.createSo
   - Wire handler into tool execution switch statement.
 
 ### Step 4: IDE Configuration & Manifest Registration
-- Add `katlux_get_type.json` schema to `/home/cagatay/.gemini/antigravity-ide/mcp/katlux/`.
+- Add `katlux_get_type.json` schema to `~/.gemini/antigravity-ide/mcp/katlux/`.
 - Update `packages/katlux-mcp/README.md`.
 
 ### Step 5: Test Suite

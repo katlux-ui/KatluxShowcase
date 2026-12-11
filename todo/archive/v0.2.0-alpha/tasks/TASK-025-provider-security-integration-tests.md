@@ -16,12 +16,12 @@ To avoid context overflow and keep each unit of work atomic, this task was split
 
 | Subtask | Title | Target Subsystem / File | Status |
 | :--- | :--- | :--- | :--- |
-| **[TASK-025-1](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-025-1-request-queue-encryption.md)** | Request Queue × Encryption | `RequestQueue.encryption.spec.ts` | `[x] COMPLETED` |
-| **[TASK-025-2](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-025-2-gcm-tag-truncation-node.md)** | Node GCM Tag Truncation | `CNodeCryptoEncryptionProvider.tag-truncation.spec.ts` | `[x] COMPLETED` |
-| **[TASK-025-3](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-025-3-cache-field-encryption-rest.md)** | Cache × Field Encryption at Rest | `RequestProvider.cache-encryption.spec.ts` | `[x] COMPLETED` |
-| **[TASK-025-4](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-025-4-multi-user-unauthorized-writer.md)** | Multi-User Unauthorized Writer & Isolation | `envelope-multiuser.spec.ts` | `[x] COMPLETED` |
-| **[TASK-025-5](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-025-5-iv-nonce-uniqueness.md)** | IV & Nonce Uniqueness | `EncryptionProvider.nonce-uniqueness.spec.ts` | `[x] COMPLETED` |
-| **[TASK-025-6](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-025-6-ssr-encryption-path.md)** | SSR × Payload Encryption & Isolation | `RequestProvider.ssr-encryption.spec.ts` | `[x] COMPLETED` |
+| **[TASK-025-1](./TASK-025-1-request-queue-encryption.md)** | Request Queue × Encryption | `RequestQueue.encryption.spec.ts` | `[x] COMPLETED` |
+| **[TASK-025-2](./TASK-025-2-gcm-tag-truncation-node.md)** | Node GCM Tag Truncation | `CNodeCryptoEncryptionProvider.tag-truncation.spec.ts` | `[x] COMPLETED` |
+| **[TASK-025-3](./TASK-025-3-cache-field-encryption-rest.md)** | Cache × Field Encryption at Rest | `RequestProvider.cache-encryption.spec.ts` | `[x] COMPLETED` |
+| **[TASK-025-4](./TASK-025-4-multi-user-unauthorized-writer.md)** | Multi-User Unauthorized Writer & Isolation | `envelope-multiuser.spec.ts` | `[x] COMPLETED` |
+| **[TASK-025-5](./TASK-025-5-iv-nonce-uniqueness.md)** | IV & Nonce Uniqueness | `EncryptionProvider.nonce-uniqueness.spec.ts` | `[x] COMPLETED` |
+| **[TASK-025-6](./TASK-025-6-ssr-encryption-path.md)** | SSR × Payload Encryption & Isolation | `RequestProvider.ssr-encryption.spec.ts` | `[x] COMPLETED` |
 
 ---
 
