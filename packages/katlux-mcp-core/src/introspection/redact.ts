@@ -100,7 +100,7 @@ export function identifiersOnly(sql: string): string {
 
 	let cleaned = sql.replace(/\/\*[\s\S]*?\*\//g, ' ')
 	cleaned = cleaned.replace(/--[^\r\n]*/g, ' ')
-	cleaned = cleaned.replace(/\$([a-zA-Z_0-9]*)\$[\s\S]*?\$\1\$/g, '?')
+	cleaned = cleaned.replace(/\$([a-zA-Z_0-9]{0,32})\$[\s\S]*?\$\1\$/g, '?')
 	cleaned = cleaned.replace(/'(?:''|[^'])*'/g, '?')
 	cleaned = cleaned.replace(/\bVALUES\s*\(([^)]+)\)/gi, (_match, group: string) => {
 		const items = group.split(',')
@@ -112,30 +112,30 @@ export function identifiersOnly(sql: string): string {
 }
 
 const DB_URI_CREDENTIAL_REGEX =
-	/([a-z][a-z0-9+.-]*:\/\/[^:@\s'"`/?#]*:)([^@\s'"`/?#]+)(@[^\s'"`]+)/gi
+	/(?<![a-z0-9+.-])([a-z][a-z0-9+.-]{0,31}:\/\/[^:@\s'"`/?#]{0,128}:)([^@\s'"`/?#]{1,512})(@[^\s'"`]{1,512})/gi
 
 const URI_SECRET_QUERY_PARAM_REGEX =
-	/([?&](?:password|passwd|secret|token|auth_?token|access_?token|api_?key|client_?secret|key)=)([^&\s'"`#]+)/gi
+	/([?&](?:password|passwd|secret|token|auth_?token|access_?token|api_?key|client_?secret|key)=)([^&\s'"`#]{1,1024})/gi
 
-const BEARER_TOKEN_REGEX = /\b(Bearer)\s+[A-Za-z0-9\-._~+/]+=*/gi
+const BEARER_TOKEN_REGEX = /\b(Bearer)\s+[A-Za-z0-9\-._~+/]{1,2048}={0,8}/gi
 
 const KNOWN_SECRET_TOKEN_REGEX =
-	/\b(?:(?:AKIA|ASIA)[0-9A-Z]{16}|(?:gh[pousr]_[A-Za-z0-9_]{10,}|github_pat_[A-Za-z0-9_]{20,})|sk-[A-Za-z0-9_-]{16,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z\-_]{35}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{30,}|eyJ[A-Za-z0-9\-_]{10,}\.eyJ[A-Za-z0-9\-_]{10,}\.[A-Za-z0-9\-_]+)\b/g
+	/\b(?:(?:AKIA|ASIA)[0-9A-Z]{16}|(?:gh[pousr]_[A-Za-z0-9_]{10,256}|github_pat_[A-Za-z0-9_]{20,256})|sk-[A-Za-z0-9_-]{16,256}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,256}|xox[baprs]-[A-Za-z0-9-]{10,256}|AIza[0-9A-Za-z\-_]{35}|SG\.[A-Za-z0-9_-]{16,128}\.[A-Za-z0-9_-]{16,128}|npm_[A-Za-z0-9]{30,256}|eyJ[A-Za-z0-9\-_]{10,512}\.eyJ[A-Za-z0-9\-_]{10,1024}\.[A-Za-z0-9\-_]{1,512})\b/g
 
 const PRIVATE_KEY_BLOCK_REGEX =
-	/-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----(?:(?!-----BEGIN |-----END )[\s\S])*-----END (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/g
+	/-----BEGIN (?:[A-Z0-9 ]{1,32} )?PRIVATE KEY-----(?:(?!-----BEGIN |-----END )[\s\S]){0,16384}-----END (?:[A-Z0-9 ]{1,32} )?PRIVATE KEY-----/g
 
 const CONN_STRING_QUOTED_OR_DELIMITED_REGEX =
-	/((?:['"`]|;\s*)\b(?:Password|Pwd|AccountKey|SharedAccessKey|AccessKey|SecretKey)\s*=\s*)([^;\r\n'"`]+)/gi
+	/((?:['"`]|;\s*)\b(?:Password|Pwd|AccountKey|SharedAccessKey|AccessKey|SecretKey)\s*=\s*)([^;\r\n'"`]{1,1024})/gi
 
 const CONN_STRING_UNQUOTED_SEMI_REGEX =
-	/((?<![.\w$])\b(?:Password|Pwd|AccountKey|SharedAccessKey|AccessKey|SecretKey)=)([^\s;'"`()\r\n]+)(?=;)/gi
+	/((?<![.\w$])\b(?:Password|Pwd|AccountKey|SharedAccessKey|AccessKey|SecretKey)=)([^\s;'"`()\r\n]{1,1024})(?=;)/gi
 
 const KNOWN_WEBHOOK_URL_REGEX =
-	/(https?:\/\/(?:hooks\.slack(?:-gov)?\.com\/(?:services|workflows|triggers)\/|(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api(?:\/v\d+)?\/webhooks\/\d+\/|(?:[a-z0-9-]+\.)*webhook\.office\.com\/webhookb2\/|outlook\.office(?:365)?\.com\/webhook\/|hooks\.zapier\.com\/hooks\/catch\/|maker\.ifttt\.com\/trigger\/[^/\s'"`]+\/with\/key\/|api\.telegram\.org\/bot))([^\s'"`<>)]+)/gi
+	/(https?:\/\/(?:hooks\.slack(?:-gov)?\.com\/(?:services|workflows|triggers)\/|(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api(?:\/v\d+)?\/webhooks\/\d+\/|(?:[a-z0-9-]{1,63}\.){0,8}webhook\.office\.com\/webhookb2\/|outlook\.office(?:365)?\.com\/webhook\/|hooks\.zapier\.com\/hooks\/catch\/|maker\.ifttt\.com\/trigger\/[^/\s'"`]{1,128}\/with\/key\/|api\.telegram\.org\/bot))([^\s'"`<>)]{1,512})/gi
 
 const GENERIC_WEBHOOK_URL_REGEX =
-	/(https?:\/\/[^\s'"`<>)]+\/(?:api\/)?(?:webhooks?|hooks)\/)([A-Za-z0-9._-]{16,}(?:\/[^\s'"`<>)]*)?)/gi
+	/(https?:\/\/[^\s'"`<>)]{1,512}\/(?:api\/)?(?:webhooks?|hooks)\/)([A-Za-z0-9._-]{16,512}(?:\/[^\s'"`<>)]{0,512})?)/gi
 
 function redactConnectionStrings(input: string): string {
 	const skipDynamicOrRedacted = (fullMatch: string, prefix: string, val: string): string => {
@@ -151,6 +151,7 @@ function redactConnectionStrings(input: string): string {
 }
 
 function redactWebhookUrls(input: string): string {
+	if (!input.includes('://')) return input
 	const replaceWebhookSecret = (fullMatch: string, prefix: string, secretPart: string): string => {
 		if (secretPart.includes('${') || secretPart.includes('<redacted>')) {
 			return fullMatch
@@ -200,7 +201,7 @@ export function redactCommentMessage(message: string): string {
 	let cleaned = message
 
 	const keyValueSecretRegex =
-		/\b([a-zA-Z0-9_]*(?:api_?key|secret|password|passphrase|auth_?token|access_?token|refresh_?token|private_?key|client_?secret|token|key))\b(\s*[:=]\s*)('(?:\\.|[^'\r\n])*'|"(?:\\.|[^"\r\n])*"|`(?:\\.|[^`\r\n])*`|[^\s,;)]+)/gi
+		/\b([a-zA-Z0-9_]{0,64}(?:api_?key|secret|password|passphrase|auth_?token|access_?token|refresh_?token|private_?key|client_?secret|token|key))\b(\s*[:=]\s*)('(?:\\.|[^'\\\r\n])*'|"(?:\\.|[^"\\\r\n])*"|`(?:\\.|[^`\\\r\n])*`|[^\s,;)]{1,1024})/gi
 	cleaned = cleaned.replace(keyValueSecretRegex, (_match, k, sep) => {
 		if (isSensitiveKey(k)) {
 			return `${k}${sep}<redacted>`
@@ -208,19 +209,25 @@ export function redactCommentMessage(message: string): string {
 		return _match
 	})
 
-	cleaned = cleaned.replace(DB_URI_CREDENTIAL_REGEX, (fullMatch, prefix: string, pass: string, suffix: string) => {
-		if (/^\$\{[^}]+\}$/.test(pass)) {
-			return fullMatch
-		}
-		return `${prefix}<redacted>${suffix}`
-	})
-	cleaned = cleaned.replace(URI_SECRET_QUERY_PARAM_REGEX, (fullMatch, prefix: string, val: string) => {
-		if (/^\$\{[^}]+\}$/.test(val) || val.includes('<redacted>')) {
-			return fullMatch
-		}
-		return `${prefix}<redacted>`
-	})
-	cleaned = redactConnectionStrings(cleaned)
+	if (cleaned.includes('://')) {
+		cleaned = cleaned.replace(DB_URI_CREDENTIAL_REGEX, (fullMatch, prefix: string, pass: string, suffix: string) => {
+			if (/^\$\{[^}]+\}$/.test(pass)) {
+				return fullMatch
+			}
+			return `${prefix}<redacted>${suffix}`
+		})
+	}
+	if (cleaned.includes('=') && (cleaned.includes('?') || cleaned.includes('&'))) {
+		cleaned = cleaned.replace(URI_SECRET_QUERY_PARAM_REGEX, (fullMatch, prefix: string, val: string) => {
+			if (/^\$\{[^}]+\}$/.test(val) || val.includes('<redacted>')) {
+				return fullMatch
+			}
+			return `${prefix}<redacted>`
+		})
+	}
+	if (cleaned.includes('=')) {
+		cleaned = redactConnectionStrings(cleaned)
+	}
 	cleaned = redactWebhookUrls(cleaned)
 	cleaned = cleaned.replace(BEARER_TOKEN_REGEX, '$1 <redacted>')
 	cleaned = cleaned.replace(KNOWN_SECRET_TOKEN_REGEX, '<redacted>')
@@ -236,37 +243,45 @@ export function redactCommentMessage(message: string): string {
 export function redactSourceSecrets(source: string): string {
 	if (!source) return ''
 
-	let safe = source.replace(PRIVATE_KEY_BLOCK_REGEX, (match) => {
-		if (!match.includes('\n')) {
-			return '<redacted>'
-		}
-		return match
-			.split('\n')
-			.map(() => '<redacted>')
-			.join('\n')
-	})
+	let safe = source.includes('PRIVATE KEY-----')
+		? source.replace(PRIVATE_KEY_BLOCK_REGEX, (match) => {
+				if (!match.includes('\n')) {
+					return '<redacted>'
+				}
+				return match
+					.split('\n')
+					.map(() => '<redacted>')
+					.join('\n')
+			})
+		: source
 
-	safe = safe.replace(DB_URI_CREDENTIAL_REGEX, (fullMatch, prefix: string, pass: string, suffix: string) => {
-		if (/^\$\{[^}]+\}$/.test(pass)) {
-			return fullMatch
-		}
-		return `${prefix}<redacted>${suffix}`
-	})
+	if (safe.includes('://')) {
+		safe = safe.replace(DB_URI_CREDENTIAL_REGEX, (fullMatch, prefix: string, pass: string, suffix: string) => {
+			if (/^\$\{[^}]+\}$/.test(pass)) {
+				return fullMatch
+			}
+			return `${prefix}<redacted>${suffix}`
+		})
+	}
 
-	safe = safe.replace(URI_SECRET_QUERY_PARAM_REGEX, (fullMatch, prefix: string, val: string) => {
-		if (/^\$\{[^}]+\}$/.test(val) || val.includes('<redacted>')) {
-			return fullMatch
-		}
-		return `${prefix}<redacted>`
-	})
+	if (safe.includes('=') && (safe.includes('?') || safe.includes('&'))) {
+		safe = safe.replace(URI_SECRET_QUERY_PARAM_REGEX, (fullMatch, prefix: string, val: string) => {
+			if (/^\$\{[^}]+\}$/.test(val) || val.includes('<redacted>')) {
+				return fullMatch
+			}
+			return `${prefix}<redacted>`
+		})
+	}
 
-	safe = redactConnectionStrings(safe)
+	if (safe.includes('=')) {
+		safe = redactConnectionStrings(safe)
+	}
 	safe = redactWebhookUrls(safe)
 	safe = safe.replace(BEARER_TOKEN_REGEX, '$1 <redacted>')
 	safe = safe.replace(KNOWN_SECRET_TOKEN_REGEX, '<redacted>')
 
 	safe = safe.replace(
-		/(^|[^:@\w])(['"`]?)([a-zA-Z0-9_-]*(?:key|secret|password|passwd|passphrase|token|credential|authorization|auth_?header|dsn|connection_?string|directurl|shadowdatabaseurl|webhook|url)|[a-zA-Z0-9_-]+_(?:url|uri))\2(\s*[:=]\s*)(['"`])((?:\\.|(?!\5)[^\\\r\n])+)\5/gi,
+		/(^|[^:@\w-])(['"`]?)([a-zA-Z0-9_][a-zA-Z0-9_-]{0,63}(?:key|secret|password|passwd|passphrase|token|credential|authorization|auth_?header|dsn|connection_?string|directurl|shadowdatabaseurl|webhook|url)|(?:key|secret|password|passwd|passphrase|token|credential|authorization|auth_?header|dsn|connection_?string|directurl|shadowdatabaseurl|webhook|url)|[a-zA-Z0-9_][a-zA-Z0-9_-]{0,63}_(?:url|uri))\2(\s*[:=]\s*)(['"`])((?:\\.|(?!\5)[^\\\r\n])+)\5/gi,
 		(fullMatch, lead: string, keyQuote: string, rawKey: string, sep: string, valQuote: string, value: string) => {
 			if (NON_SECRET_KEYS.has(rawKey.toLowerCase())) {
 				return fullMatch
@@ -278,7 +293,7 @@ export function redactSourceSecrets(source: string): string {
 		}
 	)
 
-	safe = safe.replace(/(['"`])([A-Za-z0-9+/=_-]{32,})\1/g, (fullMatch, quote: string, token: string) => {
+	safe = safe.replace(/(['"`])([A-Za-z0-9+/=_-]{32,2048})\1/g, (fullMatch, quote: string, token: string) => {
 		if (isLikelyHighEntropyApiKey(token)) {
 			return `${quote}<redacted>${quote}`
 		}

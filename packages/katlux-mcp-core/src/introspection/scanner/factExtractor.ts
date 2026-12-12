@@ -56,6 +56,28 @@ function parseNamedSpecifiers(namedBlock: string): Array<{ imported: string; loc
 	return specifiers
 }
 
+export const DEFAULT_MAX_ANALYZABLE_LINE_LENGTH = 32_768
+
+export interface IExtractFileFactsOptions {
+	deadlineMs?: number
+	maxLineLength?: number
+}
+
+function hasOversizedLine(content: string, maxLineLength: number): boolean {
+	if (content.length <= maxLineLength) return false
+	let lineStart = 0
+	while (lineStart < content.length) {
+		const nl = content.indexOf('\n', lineStart)
+		const lineEnd = nl === -1 ? content.length : nl
+		if (lineEnd - lineStart > maxLineLength) {
+			return true
+		}
+		if (nl === -1) break
+		lineStart = nl + 1
+	}
+	return false
+}
+
 /**
  * Extracts basic facts, imports (including re-exports), and exports from source code
  * without retaining AST or full code in memory.
@@ -66,7 +88,8 @@ export function extractBasicFileFacts(
 	kind: TFileKind,
 	root?: string,
 	packageCache?: Map<string, string>,
-	enrichers: IWorkspaceEnricher[] = []
+	enrichers: IWorkspaceEnricher[] = [],
+	options?: IExtractFileFactsOptions
 ): {
 	imports: IFileImport[]
 	exports: string[]
@@ -75,10 +98,25 @@ export function extractBasicFileFacts(
 	const imports: IFileImport[] = []
 	const exportsSet = new Set<string>()
 	const fileDir = dirname(relPath)
+	const deadlineMs = options?.deadlineMs
+	const maxLineLength = options?.maxLineLength ?? DEFAULT_MAX_ANALYZABLE_LINE_LENGTH
+	const isTimedOut = (): boolean => deadlineMs !== undefined && Date.now() >= deadlineMs
+
+	if (isTimedOut()) {
+		return { imports, exports: [], facts: { kind } }
+	}
+
+	// Guard against huge minified or hostile single-line files locking up multi-pass regex analyzers.
+	// Locale JSON files may legitimately be minified on one line and are handled by the bounded iterative parser.
+	if (kind !== 'locale' && hasOversizedLine(content, maxLineLength)) {
+		return { imports, exports: [], facts: { kind } }
+	}
 
 	const importRegex = /import\s+(?:type\s+)?(?:(\*\s+as\s+\w+)|(?:\{([^}]+)\})|(\w+))?\s*(?:from\s+)?['"]([^'"]+)['"]/g
 	let match: RegExpExecArray | null
+	let loopCount = 0
 	while ((match = importRegex.exec(content)) !== null) {
+		if ((++loopCount & 127) === 0 && isTimedOut()) break
 		const starImport = match[1]
 		const namedImports = match[2]
 		const defaultImport = match[3]
@@ -105,7 +143,9 @@ export function extractBasicFileFacts(
 	}
 
 	const reexportRegex = /export\s+(?:type\s+)?(?:(\*\s+as\s+\w+)|(\*)|(?:\{([^}]+)\}))\s+from\s+['"]([^'"]+)['"]/g
-	while ((match = reexportRegex.exec(content)) !== null) {
+	loopCount = 0
+	while (!isTimedOut() && (match = reexportRegex.exec(content)) !== null) {
+		if ((++loopCount & 127) === 0 && isTimedOut()) break
 		const starAs = match[1]
 		const starAll = match[2]
 		const namedExports = match[3]
@@ -135,7 +175,9 @@ export function extractBasicFileFacts(
 	}
 
 	const exportRegex = /export\s+(?:default\s+|type\s+)?(?:(?:class|interface|type|const|function|enum)\s+([a-zA-Z0-9_$]+)|(?:\{([^}]+)\}))/g
-	while ((match = exportRegex.exec(content)) !== null) {
+	loopCount = 0
+	while (!isTimedOut() && (match = exportRegex.exec(content)) !== null) {
+		if ((++loopCount & 127) === 0 && isTimedOut()) break
 		if (match[1]) {
 			exportsSet.add(match[1])
 		} else if (match[2]) {
@@ -145,16 +187,20 @@ export function extractBasicFileFacts(
 		}
 	}
 
-	const todoSearchText = kind === 'todo' ? content : extractCommentsText(content)
 	const todoSet = new Set<string>()
-	const todoRegex = new RegExp(ISSUE_KEY_PATTERN.source, 'g')
-	while ((match = todoRegex.exec(todoSearchText)) !== null) {
-		if (!NON_ISSUE_STANDARD_KEYS.has(match[1])) {
-			todoSet.add(match[1])
+	if (!isTimedOut()) {
+		const todoSearchText = kind === 'todo' ? content : extractCommentsText(content)
+		const todoRegex = new RegExp(ISSUE_KEY_PATTERN.source, 'g')
+		loopCount = 0
+		while ((match = todoRegex.exec(todoSearchText)) !== null) {
+			if ((++loopCount & 127) === 0 && isTimedOut()) break
+			if (!NON_ISSUE_STANDARD_KEYS.has(match[1])) {
+				todoSet.add(match[1])
+			}
 		}
 	}
 
-	const annotations = extractAnnotations(content, kind, relPath, root, packageCache)
+	const annotations = isTimedOut() ? [] : extractAnnotations(content, kind, relPath, root, packageCache, deadlineMs)
 	for (const ann of annotations) {
 		if (ann.taskId) {
 			todoSet.add(ann.taskId)
@@ -190,7 +236,7 @@ export function extractBasicFileFacts(
 	let scriptIsSetup: boolean | undefined
 	let styleRanges: Array<[number, number]> | undefined
 
-	if (kind === 'vue-page' || kind === 'vue-component') {
+	if (!isTimedOut() && (kind === 'vue-page' || kind === 'vue-component')) {
 		const vueAnalysis = analyzeVueComponent(relPath, content)
 		if (vueAnalysis.customComponents.length > 0) customComponents = vueAnalysis.customComponents
 		if (vueAnalysis.componentUsages.length > 0) componentUsages = vueAnalysis.componentUsages
@@ -224,7 +270,7 @@ export function extractBasicFileFacts(
 	let database: IFileFacts['database']
 	let typesList: ITypeFact[] | undefined
 
-	if (kind === 'sql') {
+	if (!isTimedOut() && kind === 'sql') {
 		const sqlRes = analyzeSqlFile(relPath, content)
 		const tables = sqlRes.tables.filter(t => t.kind === 'table').map(t => t.name)
 		const views = sqlRes.tables.filter(t => t.kind === 'view').map(t => t.name)
@@ -237,12 +283,13 @@ export function extractBasicFileFacts(
 	}
 
 	if (
-		kind === 'prisma' ||
-		kind === 'sql' ||
-		kind === 'server-route' ||
-		kind === 'composable' ||
-		kind === 'provider' ||
-		kind === 'other'
+		!isTimedOut() &&
+		(kind === 'prisma' ||
+			kind === 'sql' ||
+			kind === 'server-route' ||
+			kind === 'composable' ||
+			kind === 'provider' ||
+			kind === 'other')
 	) {
 		const ormRes = analyzeOrmAndDatabase(relPath, content)
 		if (ormRes.tables.length > 0) {
@@ -256,10 +303,11 @@ export function extractBasicFileFacts(
 	}
 
 	if (
-		kind === 'server-route' ||
-		kind === 'composable' ||
-		kind === 'provider' ||
-		kind === 'other'
+		!isTimedOut() &&
+		(kind === 'server-route' ||
+			kind === 'composable' ||
+			kind === 'provider' ||
+			kind === 'other')
 	) {
 		const queryRes = analyzeEmbeddedQueries(relPath, content)
 		if (queryRes.queries.length > 0) {
@@ -269,13 +317,14 @@ export function extractBasicFileFacts(
 	}
 
 	if (
-		kind === 'type-declaration' ||
-		kind === 'server-route' ||
-		kind === 'composable' ||
-		kind === 'provider' ||
-		kind === 'vue-component' ||
-		kind === 'vue-page' ||
-		kind === 'other'
+		!isTimedOut() &&
+		(kind === 'type-declaration' ||
+			kind === 'server-route' ||
+			kind === 'composable' ||
+			kind === 'provider' ||
+			kind === 'vue-component' ||
+			kind === 'vue-page' ||
+			kind === 'other')
 	) {
 		const typeRes = analyzeTypesAndClasses(relPath, content)
 		if (typeRes.types.length > 0) {
@@ -283,11 +332,11 @@ export function extractBasicFileFacts(
 		}
 	}
 
-	const testFact = kind === 'test' ? analyzeTestFile(relPath, content, root, packageCache) : undefined
+	const testFact = !isTimedOut() && kind === 'test' ? analyzeTestFile(relPath, content, root, packageCache) : undefined
 
 	let localeKeys: ILocaleKeyFact[] | undefined
-	if (kind === 'locale') {
-		const localeRes = analyzeLocaleFile(relPath, content)
+	if (!isTimedOut() && kind === 'locale') {
+		const localeRes = analyzeLocaleFile(relPath, content, deadlineMs)
 		if (localeRes.localeKeys.length > 0) {
 			localeKeys = localeRes.localeKeys
 		}
@@ -306,7 +355,7 @@ export function extractBasicFileFacts(
 		kind === 'server-route' ||
 		(kind === 'other' && /\.(vue|ts|js|mjs)$/i.test(relPath))
 
-	if (isScriptOrVueSource) {
+	if (!isTimedOut() && isScriptOrVueSource) {
 		const importedLocals = new Set<string>()
 		for (const imp of imports) {
 			for (const spec of imp.specifiers) {
@@ -325,9 +374,11 @@ export function extractBasicFileFacts(
 		if (compRes.provides.length > 0) provides = compRes.provides
 		if (compRes.injects.length > 0) injects = compRes.injects
 
-		const extractedI18n = extractI18nCalls(relPath, content)
-		if (extractedI18n.length > 0) {
-			i18nCalls = extractedI18n
+		if (!isTimedOut()) {
+			const extractedI18n = extractI18nCalls(relPath, content)
+			if (extractedI18n.length > 0) {
+				i18nCalls = extractedI18n
+			}
 		}
 	}
 
@@ -359,6 +410,7 @@ export function extractBasicFileFacts(
 	}
 
 	for (const enricher of enrichers) {
+		if (isTimedOut()) break
 		enricher.enrichFileFacts?.(relPath, content, facts, { root: root || '', packageCache })
 	}
 

@@ -6,6 +6,7 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
+import { safeJsonParse } from '../../utils/safeJson.js'
 import { findBalancedClose, maskCommentsAndLiterals } from './typeAnalyzer/masking.js'
 import type {
 	IBddFeatureFact,
@@ -177,7 +178,11 @@ export function detectWorkspaceTestRunners(
 	try {
 		const pkgPath = join(root, 'package.json')
 		if (existsSync(pkgPath)) {
-			const parsed = JSON.parse(readFileSync(pkgPath, 'utf-8'))
+			const parsed = safeJsonParse<{
+				dependencies?: Record<string, string>
+				devDependencies?: Record<string, string>
+				peerDependencies?: Record<string, string>
+			}>(readFileSync(pkgPath, 'utf-8'))
 			const allDeps = {
 				...(parsed.dependencies || {}),
 				...(parsed.devDependencies || {}),
@@ -570,40 +575,221 @@ function escapeRegexChars(str: string): string {
 	return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+const MAX_STEP_REGEX_LENGTH = 512
+const MAX_STEP_TEXT_LENGTH = 1024
+const MAX_CUCUMBER_PLACEHOLDERS = 16
+const MAX_CUCUMBER_ANONYMOUS_PLACEHOLDERS = 4
+const MAX_STEP_REGEX_GROUP_DEPTH = 8
+const MAX_STEP_REGEX_QUANTIFIERS = 20
+
+/**
+ * Static ReDoS safety check for untrusted BDD step-definition regular expressions.
+ * Rejects patterns with nested quantifiers, quantified alternations, backreferences,
+ * lookarounds inside quantified groups, excessive nesting, or huge repetition bounds.
+ */
+export function isSafeStepRegex(pattern: string): boolean {
+	if (!pattern || pattern.length > MAX_STEP_REGEX_LENGTH) {
+		return false
+	}
+
+	const groupStack: Array<{ hasQuantifier: boolean; hasAlternation: boolean; hasLookaround: boolean }> = []
+	let inCharClass = false
+	let totalQuantifiers = 0
+	let prevTokenWasUnboundedWildcard = false
+
+	const readQuantifierAt = (idx: number): { endIdx: number; isUnbounded: boolean; valid: boolean } | null => {
+		const ch = pattern[idx]
+		if (ch === '*' || ch === '+') {
+			const endIdx = pattern[idx + 1] === '?' ? idx + 2 : idx + 1
+			return { endIdx, isUnbounded: true, valid: true }
+		}
+		if (ch === '?') {
+			const endIdx = pattern[idx + 1] === '?' ? idx + 2 : idx + 1
+			return { endIdx, isUnbounded: false, valid: true }
+		}
+		if (ch === '{') {
+			const m = /^\{\s*(\d+)\s*(?:,\s*(\d*)\s*)?\}/.exec(pattern.slice(idx))
+			if (!m) return null
+			const min = Number(m[1])
+			const max = m[2] === undefined ? min : m[2] === '' ? Infinity : Number(m[2])
+			if (min > 100 || (Number.isFinite(max) && max > 500)) {
+				return { endIdx: idx + m[0].length, isUnbounded: true, valid: false }
+			}
+			const after = idx + m[0].length
+			const endIdx = pattern[after] === '?' ? after + 1 : after
+			return { endIdx, isUnbounded: !Number.isFinite(max) || max > 1, valid: true }
+		}
+		return null
+	}
+
+	let i = 0
+	while (i < pattern.length) {
+		const ch = pattern[i]
+
+		if (ch === '\\') {
+			const next = pattern[i + 1]
+			if (!inCharClass && next) {
+				if ((next >= '1' && next <= '9') || next === 'k') {
+					return false
+				}
+			}
+			i += 2
+			prevTokenWasUnboundedWildcard = false
+			continue
+		}
+
+		if (inCharClass) {
+			if (ch === ']') inCharClass = false
+			i++
+			continue
+		}
+
+		if (ch === '[') {
+			inCharClass = true
+			i++
+			prevTokenWasUnboundedWildcard = false
+			continue
+		}
+
+		if (ch === '(') {
+			if (groupStack.length >= MAX_STEP_REGEX_GROUP_DEPTH) {
+				return false
+			}
+			let isLookaround = false
+			if (pattern[i + 1] === '?') {
+				const la = pattern.slice(i + 2, i + 4)
+				if (la.startsWith('=') || la.startsWith('!') || la === '<=' || la === '<!') {
+					isLookaround = true
+				}
+			}
+			groupStack.push({ hasQuantifier: false, hasAlternation: false, hasLookaround: isLookaround })
+			i++
+			prevTokenWasUnboundedWildcard = false
+			continue
+		}
+
+		if (ch === ')') {
+			const closed = groupStack.pop()
+			const quant = readQuantifierAt(i + 1)
+			if (quant) {
+				if (!quant.valid) return false
+				totalQuantifiers++
+				if (totalQuantifiers > MAX_STEP_REGEX_QUANTIFIERS) return false
+				if (
+					closed &&
+					quant.isUnbounded &&
+					(closed.hasQuantifier || closed.hasAlternation || closed.hasLookaround)
+				) {
+					return false
+				}
+				if (groupStack.length > 0) {
+					const parent = groupStack[groupStack.length - 1]
+					parent.hasQuantifier = true
+					if (closed?.hasAlternation) parent.hasAlternation = true
+					if (closed?.hasLookaround) parent.hasLookaround = true
+				}
+				i = quant.endIdx
+				prevTokenWasUnboundedWildcard = quant.isUnbounded
+				continue
+			}
+			if (closed && groupStack.length > 0) {
+				const parent = groupStack[groupStack.length - 1]
+				if (closed.hasQuantifier) parent.hasQuantifier = true
+				if (closed.hasAlternation) parent.hasAlternation = true
+				if (closed.hasLookaround) parent.hasLookaround = true
+			}
+			i++
+			prevTokenWasUnboundedWildcard = false
+			continue
+		}
+
+		if (ch === '|') {
+			if (groupStack.length > 0) {
+				groupStack[groupStack.length - 1].hasAlternation = true
+			}
+			i++
+			prevTokenWasUnboundedWildcard = false
+			continue
+		}
+
+		const quant = readQuantifierAt(i)
+		if (quant) {
+			if (!quant.valid) return false
+			totalQuantifiers++
+			if (totalQuantifiers > MAX_STEP_REGEX_QUANTIFIERS) return false
+			if (groupStack.length > 0 && quant.isUnbounded) {
+				groupStack[groupStack.length - 1].hasQuantifier = true
+			}
+			if (quant.isUnbounded && prevTokenWasUnboundedWildcard) {
+				return false
+			}
+			const prevChar = i > 0 ? pattern[i - 1] : ''
+			prevTokenWasUnboundedWildcard = quant.isUnbounded && prevChar === '.'
+			i = quant.endIdx
+			continue
+		}
+
+		if (ch !== '.') {
+			prevTokenWasUnboundedWildcard = false
+		}
+		i++
+	}
+
+	return true
+}
+
 /**
  * Compiles a Cucumber expression (supporting {string}, {int}, {float}, {word}, {}, optional (text),
- * word1/word2 alternatives, and Scenario Outline <param> placeholders) into a RegExp.
+ * word1/word2 alternatives, and Scenario Outline <param> placeholders) into a bounded RegExp.
  */
 export function compileCucumberPattern(pattern: string): RegExp {
+	if (pattern.length > MAX_STEP_REGEX_LENGTH) {
+		throw new Error(`Cucumber pattern exceeds max length (${MAX_STEP_REGEX_LENGTH}).`)
+	}
+
+	const normalizedPattern = pattern.replace(/(?:\{\}){2,}/g, '{}')
 	const tokens: string[] = []
 	const placeholderRegex = /\{(string|int|float|word|)\}/g
 	let tokenized = ''
 	let lastIndex = 0
+	let anonymousCount = 0
 	let m: RegExpExecArray | null
 
-	while ((m = placeholderRegex.exec(pattern)) !== null) {
-		tokenized += pattern.slice(lastIndex, m.index)
+	while ((m = placeholderRegex.exec(normalizedPattern)) !== null) {
+		if (tokens.length >= MAX_CUCUMBER_PLACEHOLDERS) {
+			throw new Error(`Cucumber pattern exceeds max placeholders (${MAX_CUCUMBER_PLACEHOLDERS}).`)
+		}
+		tokenized += normalizedPattern.slice(lastIndex, m.index)
 		const kind = m[1]
-		let rx = '(?:.+?)'
-		if (kind === 'string') rx = '(?:"[^"]*"|\'[^\']*\'|<[^>]+>)'
-		else if (kind === 'int') rx = '(?:-?\\d+|<[^>]+>)'
-		else if (kind === 'float') rx = '(?:-?\\d+(?:\\.\\d+)?|<[^>]+>)'
-		else if (kind === 'word') rx = '(?:\\S+|<[^>]+>)'
+		let rx = '(?:.{1,200}?)'
+		if (kind === '') {
+			anonymousCount++
+			if (anonymousCount > MAX_CUCUMBER_ANONYMOUS_PLACEHOLDERS) {
+				throw new Error(
+					`Cucumber pattern exceeds max anonymous placeholders (${MAX_CUCUMBER_ANONYMOUS_PLACEHOLDERS}).`
+				)
+			}
+		} else if (kind === 'string') rx = '(?:"[^"]{0,200}"|\'[^\']{0,200}\'|<[^>]{1,100}>)'
+		else if (kind === 'int') rx = '(?:-?\\d{1,32}|<[^>]{1,100}>)'
+		else if (kind === 'float') rx = '(?:-?\\d{1,32}(?:\\.\\d{1,32})?|<[^>]{1,100}>)'
+		else if (kind === 'word') rx = '(?:\\S{1,200}|<[^>]{1,100}>)'
 		const idx = tokens.push(rx) - 1
 		tokenized += `__CUCUMBER_TOK_${idx}__`
 		lastIndex = m.index + m[0].length
 	}
-	tokenized += pattern.slice(lastIndex)
+	tokenized += normalizedPattern.slice(lastIndex)
 
 	// Handle Cucumber optional `(text)` and `word1/word2` alternatives before escaping
 	const optTokens: string[] = []
-	tokenized = tokenized.replace(/\(([^()]+)\)/g, (_, inner) => {
+	tokenized = tokenized.replace(/\(([^()]{1,64})\)/g, (full, inner) => {
+		if (optTokens.length >= 10) return full
 		const idx = optTokens.push(`(?:${escapeRegexChars(inner)})?`) - 1
 		return `__CUCUMBER_OPT_${idx}__`
 	})
 
 	const altTokens: string[] = []
-	tokenized = tokenized.replace(/(?<=^|\s)([A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)+)(?=\s|$)/g, (_, group: string) => {
+	tokenized = tokenized.replace(/(?<=^|\s)([A-Za-z0-9_-]{1,32}(?:\/[A-Za-z0-9_-]{1,32}){1,8})(?=\s|$)/g, (full, group: string) => {
+		if (altTokens.length >= 10) return full
 		const alts = group.split('/').map(escapeRegexChars).join('|')
 		const idx = altTokens.push(`(?:${alts})`) - 1
 		return `__CUCUMBER_ALT_${idx}__`
@@ -619,7 +805,13 @@ export function compileCucumberPattern(pattern: string): RegExp {
 
 export function doesStepDefinitionMatchText(def: IBddStepDefinitionFact, stepText: string): boolean {
 	const cleaned = stepText.trim()
+	if (cleaned.length > MAX_STEP_TEXT_LENGTH || def.pattern.length > MAX_STEP_REGEX_LENGTH) {
+		return def.pattern === cleaned
+	}
 	if (def.isRegex) {
+		if (!isSafeStepRegex(def.pattern)) {
+			return false
+		}
 		try {
 			const rx = new RegExp(def.pattern, def.regexFlags || '')
 			return rx.test(cleaned)

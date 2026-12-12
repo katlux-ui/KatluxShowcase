@@ -1,6 +1,7 @@
 import { resolve, relative, isAbsolute } from 'node:path'
 import { existsSync, realpathSync, readFileSync, statSync, openSync, readSync, closeSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { safeJsonParse } from './safeJson.js'
 
 /**
  * Options for safeReadFile.
@@ -401,7 +402,13 @@ export function hasInspectableProjectSignals(dir: string): boolean {
 	const pkgPath = resolve(resolved, 'package.json')
 	if (fsSecurityHooks.existsSync(pkgPath)) {
 		try {
-			const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'))
+			const pkg = safeJsonParse<{
+				name?: unknown
+				dependencies?: Record<string, unknown>
+				devDependencies?: Record<string, unknown>
+				scripts?: Record<string, unknown>
+				workspaces?: unknown
+			}>(readFileSync(pkgPath, 'utf-8'))
 			if (
 				typeof pkg.name === 'string' ||
 				(pkg.dependencies && Object.keys(pkg.dependencies).length > 0) ||

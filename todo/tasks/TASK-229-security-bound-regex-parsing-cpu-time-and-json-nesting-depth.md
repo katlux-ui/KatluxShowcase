@@ -1,13 +1,14 @@
 # [TASK-229] Security: Bound regex/parsing CPU time and JSON nesting depth
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/mcp-core` (`gitignore.ts`, `testAnalyzer.ts`, `redact.ts`, `cache.ts`)
 - **Type**: `Security`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T01:56:03.840Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-12-12
+- **Closed At**: 2026-12-12T03:22:47.625Z
 
 ---
 
@@ -39,7 +40,7 @@ Elevated from `post-opensource` to `v0.5.0-opensource` (Wave 2 — MCP Hardening
 
 ## 4. Acceptance Criteria
 
-- [ ] `.gitignore` pattern matching, `testAnalyzer` step-definition regexes, and `redact.ts` filters are safe from catastrophic backtracking / ReDoS on hostile or 230 KB single-line inputs.
-- [ ] CPU/time limits are enforced within file processing (not only between files).
-- [ ] `cache.ts` JSON parsing guards against deeply nested JSON without throwing an uncaught stack overflow.
-- [ ] Regression tests cover hostile `.gitignore`, large single-line files, `redact.ts`, and deeply nested JSON.
+- [x] `.gitignore` pattern matching, `testAnalyzer` step-definition regexes, and `redact.ts` filters are safe from catastrophic backtracking / ReDoS on hostile or 230 KB single-line inputs.
+- [x] CPU/time limits are enforced within file processing (not only between files).
+- [x] `cache.ts` JSON parsing guards against deeply nested JSON without throwing an uncaught stack overflow.
+- [x] Regression tests cover hostile `.gitignore`, large single-line files, `redact.ts`, and deeply nested JSON.

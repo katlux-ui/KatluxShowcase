@@ -187,13 +187,14 @@ export function isInspectableSourceFile(relPath: string): { inspectable: boolean
 
 export async function walkProjectWorkspace(
 	root: string,
-	onFile: (relPath: string, stat: { mtimeMs: number; size: number }) => Promise<void> | void,
+	onFile: (relPath: string, stat: { mtimeMs: number; size: number }, deadlineMs: number) => Promise<void> | void,
 	options: IWalkOptions = {}
 ): Promise<IWalkResult> {
 	const yieldEvery = options.yieldEvery ?? 50
 	const maxFiles = options.maxFiles ?? DEFAULT_WALK_MAX_FILES
 	const timeoutMs = options.timeoutMs ?? DEFAULT_WALK_TIMEOUT_MS
 	const startTime = Date.now()
+	const deadlineMs = startTime + timeoutMs
 	const gitignoreMatcher = new GitIgnoreMatcher()
 	const wfs = new WorkspaceFS(root, { trustedRoot: true })
 
@@ -310,7 +311,8 @@ export async function walkProjectWorkspace(
 				}
 
 				fileCounter++
-				await onFile(entryRelPath, stat)
+				await onFile(entryRelPath, stat, deadlineMs)
+				if (checkBounds()) return
 			}
 		}
 	}

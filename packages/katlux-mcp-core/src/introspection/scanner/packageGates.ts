@@ -4,6 +4,7 @@
 
 import { join } from 'node:path'
 import { WorkspaceFS } from '../../utils/workspaceFs.js'
+import { safeJsonParse } from '../../utils/safeJson.js'
 import { redactCommentMessage } from '../redact.js'
 import type { TFileKind, IPackageVersionGate, IAnnotationFact } from '../types.js'
 
@@ -121,7 +122,7 @@ export function resolveInstalledPackageVersion(
 			const nmPkgRel = join('node_modules', packageName, 'package.json')
 			if (wfs.exists(nmPkgRel)) {
 				const raw = wfs.readFile(nmPkgRel, 'utf-8')
-				const parsed = JSON.parse(raw)
+				const parsed = safeJsonParse<{ version?: unknown }>(raw)
 				if (parsed.version && typeof parsed.version === 'string') {
 					resolvedVersion = parsed.version.trim()
 				}
@@ -134,7 +135,11 @@ export function resolveInstalledPackageVersion(
 			try {
 				if (wfs.exists('package.json')) {
 					const raw = wfs.readFile('package.json', 'utf-8')
-					const parsed = JSON.parse(raw)
+					const parsed = safeJsonParse<{
+						dependencies?: Record<string, unknown>
+						devDependencies?: Record<string, unknown>
+						peerDependencies?: Record<string, unknown>
+					}>(raw)
 					const deps = {
 						...(parsed.dependencies || {}),
 						...(parsed.devDependencies || {}),
@@ -158,12 +163,15 @@ export function resolveInstalledPackageVersion(
 	return resolvedVersion
 }
 
+const MAX_ANNOTATION_LINE_LENGTH = 4096
+
 export function extractAnnotations(
 	content: string,
 	kind: TFileKind,
 	relPath: string,
 	root?: string,
-	packageCache?: Map<string, string>
+	packageCache?: Map<string, string>,
+	deadlineMs?: number
 ): IAnnotationFact[] {
 	const annotations: IAnnotationFact[] = []
 	const lines = content.split('\n')
@@ -187,7 +195,11 @@ export function extractAnnotations(
 	const TASK_MD_GATE_REGEX = /-\s*\*\*(?:Wait For Package|Blocked By Package)\*\*:\s*`?([^`\r\n]+)`?/i
 
 	for (let i = 0; i < lines.length; i++) {
-		const line = lines[i]
+		if (deadlineMs !== undefined && (i & 127) === 0 && Date.now() >= deadlineMs) {
+			break
+		}
+		const rawLine = lines[i]
+		const line = rawLine.length > MAX_ANNOTATION_LINE_LENGTH ? rawLine.slice(0, MAX_ANNOTATION_LINE_LENGTH) : rawLine
 		const lineNumber = i + 1
 
 		if (isTaskFile) {
