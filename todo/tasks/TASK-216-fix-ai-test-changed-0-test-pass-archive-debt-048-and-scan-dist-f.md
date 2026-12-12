@@ -1,13 +1,14 @@
 # [TASK-216] Fix ai-test --changed 0-test pass, archive DEBT-048, and scan dist/ for hardcoded passwords
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `scripts/`, `todo/`
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:13:35.756Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-12-11
+- **Closed At**: 2026-12-11T18:51:13.643Z
 
 ---
 
@@ -39,6 +40,6 @@ Elevated from `post-opensource` to `v0.5.0-opensource` because scanning built `d
 
 ## 5. Acceptance Criteria
 
-- [ ] scripts/ai-test.mjs --changed warns clearly or exits non-zero instead of silently succeeding when 0 tests ran
-- [ ] Archive closed DEBT-048 and ensure todo/INDEX.md active debt reporting stays accurate
-- [ ] Extend the no-password-in-packages check to scan built dist/ output in addition to source files
+- [x] scripts/ai-test.mjs --changed warns clearly or exits non-zero instead of silently succeeding when 0 tests ran
+- [x] Archive closed DEBT-048 and ensure todo/INDEX.md active debt reporting stays accurate
+- [x] Extend the no-password-in-packages check to scan built dist/ output in addition to source files
