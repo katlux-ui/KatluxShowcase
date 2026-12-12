@@ -26,6 +26,13 @@ export class CBrowserSessionCache extends ACacheProvider {
 
 	private readonly PREFIX = 'bscache:'
 
+	public constructor() {
+		super()
+		if (typeof window !== 'undefined') {
+			this.runInitialCleanup('CBrowserSessionCache')
+		}
+	}
+
 	async getKeyList(_context?: unknown): Promise<string[]> {
 		// Server: no browser session keys to enumerate
 		if (typeof window === 'undefined') return []

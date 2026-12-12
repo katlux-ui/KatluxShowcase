@@ -83,6 +83,7 @@ export class CServerSessionCache extends ACacheProvider {
 		super()
 		// Use cookie cache for storing sessionId on client via Singleton
 		this.sessionIdCache = CCookieCache.getInstance()
+		this.runInitialCleanup('CServerSessionCache')
 	}
 
 	/**

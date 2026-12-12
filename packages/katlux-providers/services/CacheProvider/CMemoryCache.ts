@@ -26,6 +26,9 @@ export class CMemoryCache extends ACacheProvider {
 		if (isClient && CMemoryCache.storage.size === 0) {
 			this._hydrateFromPayload()
 		}
+		if (typeof window !== 'undefined') {
+			this.runInitialCleanup('CMemoryCache')
+		}
 	}
 
 	private async _hydrateFromPayload() {

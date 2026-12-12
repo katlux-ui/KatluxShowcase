@@ -45,6 +45,7 @@ export class CIndexedDBCache extends ACacheProvider {
 		this.storeName = storeName
 		if ((typeof window !== 'undefined')) {
 			this._hydrateFromPayload()
+			this.runInitialCleanup('CIndexedDBCache')
 		}
 	}
 

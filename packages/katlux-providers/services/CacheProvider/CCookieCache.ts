@@ -44,6 +44,9 @@ export class CCookieCache extends ACacheProvider {
 		if (options) {
 			this.configure(options)
 		}
+		if (this.isClient() && typeof document !== 'undefined') {
+			this.runInitialCleanup('CCookieCache')
+		}
 	}
 
 	public configure(options: ICookieCacheOptions): void {
@@ -80,6 +83,12 @@ export class CCookieCache extends ACacheProvider {
 			return decodeURIComponent(decoded.substring(prefix.length))
 		}
 		return null
+	}
+
+	private getClientCookieAttributes(maxAge: number): string {
+		const sameSiteFormatted = this.sameSite.charAt(0).toUpperCase() + this.sameSite.slice(1).toLowerCase()
+		const secureFlag = this.resolveSecure() ? '; Secure' : ''
+		return `Max-Age=${maxAge}; Path=${this.path}; SameSite=${sameSiteFormatted}${secureFlag}`
 	}
 
 	private isClient(context?: unknown): boolean {
@@ -193,12 +202,10 @@ export class CCookieCache extends ACacheProvider {
 		}
 
 		const maxAge = Math.floor(lifetime / 1000)
-		const sameSiteFormatted = this.sameSite.charAt(0).toUpperCase() + this.sameSite.slice(1).toLowerCase()
 
 		if (this.isClient(context)) {
 			if (typeof document !== 'undefined') {
-				const secureFlag = this.resolveSecure() ? '; Secure' : ''
-				document.cookie = `${cookieKey}=${cookieValue}; Max-Age=${maxAge}; Path=${this.path}; SameSite=${sameSiteFormatted}${secureFlag}`
+				document.cookie = `${cookieKey}=${cookieValue}; ${this.getClientCookieAttributes(maxAge)}`
 			}
 		} else if (context) {
 			const event = extractCacheEvent(context)
@@ -221,12 +228,10 @@ export class CCookieCache extends ACacheProvider {
 
 	async remove(key: string, context?: unknown): Promise<void> {
 		const cookieKey = this.getCookieKey(key)
-		const sameSiteFormatted = this.sameSite.charAt(0).toUpperCase() + this.sameSite.slice(1).toLowerCase()
 
 		if (this.isClient(context)) {
 			if (typeof document !== 'undefined') {
-				const secureFlag = this.resolveSecure() ? '; Secure' : ''
-				document.cookie = `${cookieKey}=; Max-Age=0; Path=${this.path}; SameSite=${sameSiteFormatted}${secureFlag}`
+				document.cookie = `${cookieKey}=; ${this.getClientCookieAttributes(0)}`
 			}
 		} else if (context) {
 			const event = extractCacheEvent(context)
@@ -300,6 +305,7 @@ export class CCookieCache extends ACacheProvider {
 	async cleanupExpired(): Promise<void> {
 		if (this.isClient() && typeof document !== 'undefined') {
 			const now = Date.now()
+			const deleteAttrs = this.getClientCookieAttributes(0)
 			const cookies = document.cookie.split(';')
 			for (let i = 0; i < cookies.length; i++) {
 				const cookie = cookies[i].trim()
@@ -312,11 +318,11 @@ export class CCookieCache extends ACacheProvider {
 						try {
 							const val: ICacheEntry<unknown> = JSON.parse(decodeURIComponent(rawValue))
 							if (now - val.timestamp > val.lifetime) {
-								document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax`
+								document.cookie = `${name}=; ${deleteAttrs}`
 							}
 						} catch (err) {
 							console.warn('[Katlux Cache] CCookieCache error during cleanupExpired parsing: ' + name, err)
-							document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax`
+							document.cookie = `${name}=; ${deleteAttrs}`
 						}
 					}
 				}

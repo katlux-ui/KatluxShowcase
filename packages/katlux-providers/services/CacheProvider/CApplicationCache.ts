@@ -49,6 +49,9 @@ export class CApplicationCache extends ACacheProvider {
 
 	private constructor() {
 		super()
+		if (this.isServer()) {
+			this.runInitialCleanup('CApplicationCache')
+		}
 	}
 
 	private isServer(context?: unknown): boolean {

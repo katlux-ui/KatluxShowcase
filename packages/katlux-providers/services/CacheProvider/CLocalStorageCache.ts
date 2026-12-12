@@ -39,6 +39,7 @@ export class CLocalStorageCache extends ACacheProvider {
 		super()
 		if ((typeof window !== 'undefined')) {
 			this._hydrateFromPayload()
+			this.runInitialCleanup('CLocalStorageCache')
 		}
 	}
 

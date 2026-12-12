@@ -59,7 +59,7 @@ const cache = new CCookieCache({ sameSite: 'strict', path: '/app' })
 To create a custom caching backend (e.g. Redis, WebWorker, LRU cache, or multi-tab BroadcastChannel), follow these three steps:
 
 **Step 1 — Subclass `ACacheProvider`**:
-Implement all abstract methods and provide a static `getInstance()` method.
+Implement all abstract methods and provide a static `getInstance()` method. Note that `ACacheProvider`'s base constructor does not invoke `cleanupExpired()`; if your driver needs initialization-time cleanup, invoke `this.runInitialCleanup()` (or `this.cleanupExpired().catch(...)`) at the end of the subclass constructor after all fields and options are initialized.
 
 ```typescript
 import { ACacheProvider, type ICacheEntry } from '@katlux/providers'
