@@ -87,7 +87,7 @@ describe('katlux_scaffold_preset_component Tool & CLI Engine', () => {
 			const code = result.content[0].text
 			expect(code).toContain('isLink: boolean')
 			expect(code).toContain('isDisabled: boolean')
-			expect(code).toContain('buttonClasses: any')
+			expect(code).toContain('buttonClasses: string | Record<string, boolean | undefined> | Array<string | Record<string, boolean | undefined>>')
 			expect(code).toContain('onClick: (e?: MouseEvent) => void')
 			expect(code).toContain('href?: string')
 			expect(code).toContain('loading?: boolean')
@@ -103,7 +103,7 @@ describe('katlux_scaffold_preset_component Tool & CLI Engine', () => {
 			})
 
 			const code = result.content[0].text
-			expect(code).toContain("import type { ADataProvider } from '@katlux/providers'")
+			expect(code).toContain("import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'")
 			expect(code).toContain('dataProvider: ADataProvider')
 			expect(code).toContain('visibleFields?: Array<string> | null')
 			expect(code).toContain("update:selectedRows")

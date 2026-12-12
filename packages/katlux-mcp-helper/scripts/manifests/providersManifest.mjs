@@ -422,7 +422,7 @@ const envelope = await cipher.encrypt({ ssn: '000-11-2222' })`
 		],
 		methods: [
 			{ name: 'encrypt', signature: '(data: any) => Promise<IEncryptedPayload>', description: 'AES-GCM 256-bit encryption' },
-			{ name: 'decrypt', signature: '(payload: any) => Promise<any>', description: 'AES-GCM decryption with memory zeroing' },
+			{ name: 'decrypt', signature: '(payload: any) => Promise<any>', description: 'AES-GCM decryption enforcing 12-byte IV and 16-byte tag with memory zeroing' },
 			{ name: 'clearKeys', signature: '() => void', description: 'Clears cached keys and zeroes buffers' }
 		],
 		cachingSupported: true,
@@ -465,7 +465,7 @@ const envelope = await cipher.encrypt({ sharedTenantKey })`
 		],
 		methods: [
 			{ name: 'encryptSync', signature: '(data: any) => IEncryptedPayload', description: 'Synchronous AES-GCM encryption' },
-			{ name: 'decryptSync', signature: '(payload: any) => any', description: 'Synchronous AES-GCM decryption' }
+			{ name: 'decryptSync', signature: '(payload: any) => any', description: 'Synchronous AES-GCM decryption enforcing 12-byte IV and 16-byte tag' }
 		],
 		cachingSupported: true,
 		encryptionSupported: true,

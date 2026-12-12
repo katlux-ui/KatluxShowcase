@@ -35,6 +35,7 @@ import {
 	aadToBytes,
 	buildFieldAadFallbackOptions,
 	clonePreservingProto,
+	decodeAndValidateAesGcmIv,
 	hasArrayUnencryptedField,
 	normalizeDecryptError,
 	parseDecryptedJsonSafely,
@@ -619,6 +620,10 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider<ICachedNo
 		}
 	}
 
+	protected override _validateEnvelopeIv(iv: string): void {
+		decodeAndValidateAesGcmIv(iv, 'CNodeCryptoEncryptionProvider')
+	}
+
 	private _validateDecryptPreconditions(payload: IEncryptedPayload, options?: IEncryptionContext): void {
 		const metaErr = this._validateEnvelopeMetadata(payload, options)
 		if (metaErr) throw metaErr
@@ -626,6 +631,7 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider<ICachedNo
 		if (!payload.iv) {
 			throw new Error('[CNodeCryptoEncryptionProvider] Decryption rejected: missing IV in envelope')
 		}
+		this._validateEnvelopeIv(payload.iv)
 	}
 
 	private _decryptEnvelopeSyncWithAadFallback(

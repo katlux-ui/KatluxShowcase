@@ -78,7 +78,7 @@
       },
       {
         "name": "selectedRows",
-        "type": "any[]",
+        "type": "TDataRow[]",
         "required": true
       },
       {
@@ -88,7 +88,7 @@
       },
       {
         "name": "unselectedRows",
-        "type": "any[]",
+        "type": "TDataRow[]",
         "required": false
       },
       {
@@ -103,8 +103,8 @@
       },
       {
         "name": "selected",
-        "type": "any",
-        "required": true
+        "type": "IKDatatableAction | null",
+        "required": false
       },
       {
         "name": "dp",
@@ -113,7 +113,7 @@
       },
       {
         "name": "doAction",
-        "type": "(action: any) => void",
+        "type": "(action: Partial<IKDatatableAction> | null | undefined) => void",
         "required": true
       }
     ],
@@ -121,13 +121,12 @@
     "emits": [
       {
         "name": "update:selected",
-        "signature": "(e: 'update:selected', value: any): void"
+        "signature": "(e: 'update:selected', value: IKDatatableAction | null): void"
       }
     ],
     "slots": [],
     "typeImports": [
-      "import { CFlatClientDataProvider } from '@katlux/providers'",
-      "import type { IKDatatableAction, IDataFilter } from '@katlux/providers'",
+      "import type { CFlatClientDataProvider, IKDatatableAction, IDataFilter, TDataRow } from '@katlux/providers'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'"
     ]
   },
@@ -148,7 +147,7 @@
       },
       {
         "name": "buttonClasses",
-        "type": "any",
+        "type": "string | Record<string, boolean | undefined> | Array<string | Record<string, boolean | undefined>>",
         "required": true
       },
       {
@@ -202,13 +201,13 @@
       },
       {
         "name": "actualYear",
-        "type": "any",
-        "required": true
+        "type": "number",
+        "required": false
       },
       {
         "name": "actualMonth",
-        "type": "any",
-        "required": true
+        "type": "number",
+        "required": false
       },
       {
         "name": "activeDate",
@@ -217,8 +216,8 @@
       },
       {
         "name": "monthSelectedDay",
-        "type": "any",
-        "required": true
+        "type": "Date | string | (Date | string | null)[]",
+        "required": false
       },
       {
         "name": "rawMarkedDays",
@@ -300,17 +299,17 @@
     "props": [
       {
         "name": "model",
-        "type": "any",
+        "type": "unknown",
         "required": false
       },
       {
         "name": "modelValue",
-        "type": "any",
+        "type": "unknown",
         "required": false
       },
       {
         "name": "checkboxValue",
-        "type": "any",
+        "type": "unknown",
         "required": false
       },
       {
@@ -347,12 +346,8 @@
     "defaults": {},
     "emits": [
       {
-        "name": "update:model",
-        "signature": "(e: 'update:model', value: any): void"
-      },
-      {
-        "name": "update:modelValue",
-        "signature": "(e: 'update:modelValue', value: any): void"
+        "name": "update:model' | 'update:modelValue",
+        "signature": "(e: 'update:model' | 'update:modelValue', value: unknown): void"
       },
       {
         "name": "update:indeterminate",
@@ -426,12 +421,12 @@
       },
       {
         "name": "filteredOptions",
-        "type": "any[]",
+        "type": "ComboboxItem[]",
         "required": true
       },
       {
         "name": "getSelectedContent",
-        "type": "() => any[]",
+        "type": "() => ComboboxItem[]",
         "required": true
       },
       {
@@ -577,17 +572,17 @@
       },
       {
         "name": "selectionValue",
-        "type": "any",
+        "type": "unknown",
         "required": true
       },
       {
         "name": "inputValue",
-        "type": "any",
+        "type": "unknown",
         "required": true
       },
       {
         "name": "modelValue",
-        "type": "any[]",
+        "type": "ICompositeItem[]",
         "required": true
       },
       {
@@ -597,7 +592,7 @@
       },
       {
         "name": "type",
-        "type": "string",
+        "type": "CompositeInputType",
         "required": true
       },
       {
@@ -607,7 +602,7 @@
       },
       {
         "name": "inputType",
-        "type": "any",
+        "type": "KCompositeInputProps['inputType']",
         "required": true
       },
       {
@@ -680,21 +675,17 @@
     "emits": [
       {
         "name": "update:modelValue",
-        "signature": "(e: 'update:modelValue', value: any[]): void"
+        "signature": "(e: 'update:modelValue', value: ICompositeItem[]): void"
       },
       {
-        "name": "update:selectionValue",
-        "signature": "(e: 'update:selectionValue', value: any): void"
-      },
-      {
-        "name": "update:inputValue",
-        "signature": "(e: 'update:inputValue', value: any): void"
+        "name": "update:selectionValue' | 'update:inputValue",
+        "signature": "(e: 'update:selectionValue' | 'update:inputValue', value: unknown): void"
       }
     ],
     "slots": [],
     "typeImports": [
       "import type { ADataProvider } from '@katlux/providers'",
-      "import type { ICompositeInputConfig } from '#toolkit/components/KCompositeInput/KCompositeInput.logic'"
+      "import type {\n\tCompositeInputType,\n\tICompositeInputConfig,\n\tICompositeItem,\n\tKCompositeInputProps,\n} from '#toolkit/components/KCompositeInput/KCompositeInput.logic'"
     ]
   },
   "KContextMenu": {
@@ -750,18 +741,16 @@
         "signature": "(e: 'update:isOpen', value: boolean): void"
       },
       {
-        "name": "registerRef",
-        "signature": "(e: 'registerRef', el: any): void"
-      },
-      {
-        "name": "registerSourceRef",
-        "signature": "(e: 'registerSourceRef', el: any): void"
+        "name": "registerRef' | 'registerSourceRef",
+        "signature": "(e: 'registerRef' | 'registerSourceRef', el: DomTargetLike): void"
       }
     ],
     "slots": [
       "default"
     ],
-    "typeImports": []
+    "typeImports": [
+      "import type { DomTargetLike } from '@katlux/toolkit/types'"
+    ]
   },
   "KDataIterator": {
     "name": "KDataIterator",
@@ -790,7 +779,7 @@
       },
       {
         "name": "selectedRows",
-        "type": "any[]",
+        "type": "TDataRow[]",
         "required": false
       },
       {
@@ -805,7 +794,7 @@
       },
       {
         "name": "unselectedRows",
-        "type": "any[]",
+        "type": "TDataRow[]",
         "required": false
       },
       {
@@ -835,7 +824,7 @@
       },
       {
         "name": "slots",
-        "type": "any",
+        "type": "Record<string, Slot | Component | undefined>",
         "required": false
       },
       {
@@ -845,7 +834,7 @@
       },
       {
         "name": "itemHeight",
-        "type": "number | ((row: any, index: number) => number)",
+        "type": "number | ((row: TDataRow, index: number) => number)",
         "required": false
       },
       {
@@ -902,20 +891,16 @@
     },
     "emits": [
       {
-        "name": "update:currentPage",
-        "signature": "(e: 'update:currentPage', value: number): void"
-      },
-      {
-        "name": "update:pageSize",
-        "signature": "(e: 'update:pageSize', value: number): void"
+        "name": "update:currentPage' | 'update:pageSize' | 'update:columns",
+        "signature": "(e: 'update:currentPage' | 'update:pageSize' | 'update:columns', value: number): void"
       },
       {
         "name": "update:search",
         "signature": "(e: 'update:search', value: string): void"
       },
       {
-        "name": "update:selectedRows",
-        "signature": "(e: 'update:selectedRows', value: any[]): void"
+        "name": "update:selectedRows' | 'update:unselectedRows",
+        "signature": "(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void"
       },
       {
         "name": "update:selectAll",
@@ -926,28 +911,19 @@
         "signature": "(e: 'update:selectAllScope', value: 'page' | 'dataset'): void"
       },
       {
-        "name": "update:unselectedRows",
-        "signature": "(e: 'update:unselectedRows', value: any[]): void"
-      },
-      {
         "name": "update:filter",
         "signature": "(e: 'update:filter', value: IDataFilter | null): void"
       },
       {
         "name": "update:layout",
         "signature": "(e: 'update:layout', value: KDataIteratorLayout): void"
-      },
-      {
-        "name": "update:columns",
-        "signature": "(e: 'update:columns', value: number): void"
       }
     ],
     "slots": [
       "default"
     ],
     "typeImports": [
-      "import { ADataProvider } from '@katlux/providers'",
-      "import type { IKDatatableAction, IDataFilter } from '@katlux/providers'",
+      "import type { ADataProvider, IKDatatableAction, IDataFilter, TDataRow } from '@katlux/providers'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
       "import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'",
       "import { normalizeIteratorColumns, type KDataIteratorLayout } from '#toolkit/components/KDatatable/KDataIterator.logic'"
@@ -980,7 +956,7 @@
       },
       {
         "name": "selectedRows",
-        "type": "any[]",
+        "type": "TDataRow[]",
         "required": false
       },
       {
@@ -995,7 +971,7 @@
       },
       {
         "name": "unselectedRows",
-        "type": "any[]",
+        "type": "TDataRow[]",
         "required": false
       },
       {
@@ -1010,12 +986,12 @@
       },
       {
         "name": "cellSlots",
-        "type": "Record<string, any>",
+        "type": "Record<string, Slot | Component | undefined>",
         "required": false
       },
       {
         "name": "headerSlots",
-        "type": "Record<string, any>",
+        "type": "Record<string, Slot | Component | undefined>",
         "required": false
       },
       {
@@ -1045,7 +1021,7 @@
       },
       {
         "name": "itemHeight",
-        "type": "number | ((row: any, index: number) => number)",
+        "type": "number | ((row: TDataRow, index: number) => number)",
         "required": false
       },
       {
@@ -1082,34 +1058,25 @@
     },
     "emits": [
       {
-        "name": "update:selectedRows",
-        "signature": "(e: 'update:selectedRows', value: any[]): void"
+        "name": "update:selectedRows' | 'update:unselectedRows",
+        "signature": "(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void"
       },
       {
         "name": "update:selectAll",
         "signature": "(e: 'update:selectAll', value: boolean): void"
       },
       {
-        "name": "update:unselectedRows",
-        "signature": "(e: 'update:unselectedRows', value: any[]): void"
-      },
-      {
         "name": "update:selectAllScope",
         "signature": "(e: 'update:selectAllScope', value: 'page' | 'dataset'): void"
       },
       {
-        "name": "update:currentPage",
-        "signature": "(e: 'update:currentPage', value: number): void"
-      },
-      {
-        "name": "update:pageSize",
-        "signature": "(e: 'update:pageSize', value: number): void"
+        "name": "update:currentPage' | 'update:pageSize",
+        "signature": "(e: 'update:currentPage' | 'update:pageSize', value: number): void"
       }
     ],
     "slots": [],
     "typeImports": [
-      "import { ADataProvider } from '@katlux/providers'",
-      "import type { IKDatatableAction } from '@katlux/providers'",
+      "import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
       "import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'"
     ]
@@ -1136,7 +1103,7 @@
       },
       {
         "name": "_date",
-        "type": "any",
+        "type": "Date | string | (Date | string | null)[]",
         "required": true
       },
       {
@@ -1273,7 +1240,7 @@
       },
       {
         "name": "_date",
-        "type": "any",
+        "type": "Date | string",
         "required": true
       },
       {
@@ -1450,7 +1417,7 @@
     "props": [
       {
         "name": "dataProvider",
-        "type": "any",
+        "type": "ADataProvider & Partial<ITreeDataProvider>",
         "required": true
       },
       {
@@ -1485,17 +1452,17 @@
       },
       {
         "name": "resolvedMapping",
-        "type": "any",
+        "type": "IGanttTaskMapping",
         "required": true
       },
       {
         "name": "getTasksForRow",
-        "type": "(row: any) => IGanttTask[]",
+        "type": "(row: TTreeRow | null | undefined) => IGanttTask[]",
         "required": true
       },
       {
         "name": "getTaskStyle",
-        "type": "(task: any) => any",
+        "type": "(task: Partial<IGanttTask>) => Record<string, string>",
         "required": true
       },
       {
@@ -1520,7 +1487,7 @@
       },
       {
         "name": "selectedRows",
-        "type": "any[]",
+        "type": "TDataRow[]",
         "required": false
       },
       {
@@ -1535,7 +1502,7 @@
       },
       {
         "name": "unselectedRows",
-        "type": "any[]",
+        "type": "TDataRow[]",
         "required": false
       },
       {
@@ -1545,12 +1512,12 @@
       },
       {
         "name": "cellSlots",
-        "type": "any",
+        "type": "Record<string, Slot | Component | undefined>",
         "required": false
       },
       {
         "name": "headerSlots",
-        "type": "any",
+        "type": "Record<string, Slot | Component | undefined>",
         "required": false
       },
       {
@@ -1580,7 +1547,7 @@
       },
       {
         "name": "itemHeight",
-        "type": "number | ((row: any, index: number) => number)",
+        "type": "number | ((row: TDataRow, index: number) => number)",
         "required": false
       },
       {
@@ -1608,11 +1575,11 @@
     "emits": [
       {
         "name": "update:task",
-        "signature": "(e: 'update:task', payload: { task: IGanttTask; sourceRow: any; targetRow?: any }): void"
+        "signature": "(e: 'update:task', payload: { task: IGanttTask; sourceRow: TTreeRow | null | undefined; targetRow?: TTreeRow | null }): void"
       },
       {
-        "name": "update:selectedRows",
-        "signature": "(e: 'update:selectedRows', value: any[]): void"
+        "name": "update:selectedRows' | 'update:unselectedRows",
+        "signature": "(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void"
       },
       {
         "name": "update:selectAll",
@@ -1623,35 +1590,23 @@
         "signature": "(e: 'update:selectAllScope', value: 'page' | 'dataset'): void"
       },
       {
-        "name": "update:unselectedRows",
-        "signature": "(e: 'update:unselectedRows', value: any[]): void"
-      },
-      {
         "name": "update:filter",
         "signature": "(e: 'update:filter', value: IDataFilter | null): void"
       },
       {
-        "name": "task-click",
-        "signature": "(e: 'task-click', payload: { task: IGanttTask; row: any }): void"
+        "name": "task-click' | 'task-dblclick",
+        "signature": "(e: 'task-click' | 'task-dblclick', payload: { task: IGanttTask; row: TTreeRow | null | undefined }): void"
       },
       {
-        "name": "task-dblclick",
-        "signature": "(e: 'task-dblclick', payload: { task: IGanttTask; row: any }): void"
-      },
-      {
-        "name": "task-contextmenu",
-        "signature": "(e: 'task-contextmenu', payload: any): void"
-      },
-      {
-        "name": "task-rightclick",
-        "signature": "(e: 'task-rightclick', payload: any): void"
+        "name": "task-contextmenu' | 'task-rightclick",
+        "signature": "(e: 'task-contextmenu' | 'task-rightclick', payload: { event: MouseEvent; task: IGanttTask; row: TTreeRow | null | undefined; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; clientX: number; clientY: number }): void"
       }
     ],
     "slots": [],
     "typeImports": [
       "import type { ITreeViewColumn } from '#toolkit/components/KTreeView/KTreeView.logic'",
-      "import type { IKDatatableAction, IDataFilter } from '@katlux/providers'",
-      "import type { IGanttTask } from '#toolkit/components/KGantt/KGantt.logic'",
+      "import type { ADataProvider, IKDatatableAction, IDataFilter, ITreeDataProvider, TDataRow, TTreeRow } from '@katlux/providers'",
+      "import type { IGanttTask, IGanttTaskMapping } from '#toolkit/components/KGantt/KGantt.logic'",
       "import { getSnapMs, isTaskOverlapping, calculateGanttMinWidth } from '#toolkit/components/KGantt/KGantt.logic'"
     ]
   },
@@ -1889,7 +1844,7 @@
       },
       {
         "name": "loaderClasses",
-        "type": "any",
+        "type": "Record<string, boolean> | Array<string | Record<string, boolean>>",
         "required": false
       }
     ],
@@ -1999,7 +1954,7 @@
     "props": [
       {
         "name": "groups",
-        "type": "any[]",
+        "type": "KMultiTabsGroup[]",
         "required": true
       },
       {
@@ -2024,7 +1979,7 @@
       "default"
     ],
     "typeImports": [
-      "import type { KMultiTabsTab } from '#toolkit/components/KMultiTabs/KMultiTabs.logic'",
+      "import type { KMultiTabsGroup, KMultiTabsTab } from '#toolkit/components/KMultiTabs/KMultiTabs.logic'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'"
     ]
   },
@@ -2035,8 +1990,8 @@
     "props": [
       {
         "name": "dp",
-        "type": "any",
-        "required": true
+        "type": "ADataProvider",
+        "required": false
       },
       {
         "name": "currentPage",
@@ -2108,6 +2063,7 @@
     "emits": [],
     "slots": [],
     "typeImports": [
+      "import type { ADataProvider } from '@katlux/providers'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'"
     ]
   },
@@ -2161,11 +2117,6 @@
     "rootTag": "div",
     "rootClass": "KRadiobox-wrapper",
     "props": [
-      {
-        "name": "model",
-        "type": "any",
-        "required": true
-      },
       {
         "name": "label",
         "type": "string",
@@ -2254,12 +2205,8 @@
     "defaults": {},
     "emits": [
       {
-        "name": "update:minValue",
-        "signature": "(e: 'update:minValue', value: number): void"
-      },
-      {
-        "name": "update:maxValue",
-        "signature": "(e: 'update:maxValue', value: number): void"
+        "name": "update:minValue' | 'update:maxValue",
+        "signature": "(e: 'update:minValue' | 'update:maxValue', value: number): void"
       }
     ],
     "slots": [],
@@ -2323,7 +2270,7 @@
     "props": [
       {
         "name": "items",
-        "type": "any[]",
+        "type": "IKTabRegisteredItem[]",
         "required": true
       },
       {
@@ -2338,7 +2285,7 @@
       },
       {
         "name": "onTabKeyDown",
-        "type": "(e: KeyboardEvent, index: number) => number | void",
+        "type": "(e: KeyboardEvent, index: number) => number | undefined",
         "required": false
       }
     ],
@@ -2348,6 +2295,7 @@
       "default"
     ],
     "typeImports": [
+      "import type { IKTabRegisteredItem } from '#toolkit/components/KTabs/KTabs.logic'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'"
     ]
   },
@@ -2512,12 +2460,8 @@
         "signature": "(e: 'close'): void"
       },
       {
-        "name": "mouseenter",
-        "signature": "(e: 'mouseenter', event: MouseEvent): void"
-      },
-      {
-        "name": "mouseleave",
-        "signature": "(e: 'mouseleave', event: MouseEvent): void"
+        "name": "mouseenter' | 'mouseleave",
+        "signature": "(e: 'mouseenter' | 'mouseleave', event: MouseEvent): void"
       }
     ],
     "slots": [
@@ -2649,7 +2593,7 @@
       },
       {
         "name": "isNodeSelected",
-        "type": "(node: any) => boolean",
+        "type": "(node: TTreeRow) => boolean",
         "required": false
       },
       {
@@ -2659,7 +2603,7 @@
       },
       {
         "name": "selectNode",
-        "type": "(node: any) => void",
+        "type": "(node: TTreeRow) => void",
         "required": false
       },
       {
@@ -2669,7 +2613,7 @@
       },
       {
         "name": "dataProvider",
-        "type": "any",
+        "type": "(ADataProvider & Partial<ITreeDataProvider>) | IDataProviderLike",
         "required": false
       },
       {
@@ -2679,12 +2623,12 @@
       },
       {
         "name": "modelValue",
-        "type": "any",
+        "type": "unknown",
         "required": false
       },
       {
         "name": "selectedNode",
-        "type": "any",
+        "type": "unknown",
         "required": false
       },
       {
@@ -2694,7 +2638,7 @@
       },
       {
         "name": "itemHeight",
-        "type": "number | ((node: any, index: number) => number)",
+        "type": "number | ((node: TTreeRow, index: number) => number)",
         "required": false
       },
       {
@@ -2738,7 +2682,8 @@
       "default"
     ],
     "typeImports": [
-      "import type { TTreeRow } from '@katlux/providers'",
+      "import type { ADataProvider, ITreeDataProvider, TTreeRow } from '@katlux/providers'",
+      "import type { IDataProviderLike } from '@katlux/toolkit/types'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
       "import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'"
     ]
@@ -2755,7 +2700,7 @@
       },
       {
         "name": "dataProvider",
-        "type": "any",
+        "type": "ADataProvider",
         "required": true
       },
       {
@@ -2775,7 +2720,7 @@
       },
       {
         "name": "modelValue",
-        "type": "any",
+        "type": "unknown",
         "required": false
       },
       {
@@ -2825,12 +2770,12 @@
       },
       {
         "name": "filteredOptions",
-        "type": "any[]",
+        "type": "ComboboxItem[]",
         "required": true
       },
       {
         "name": "getSelectedContent",
-        "type": "() => any[]",
+        "type": "() => ComboboxItem[]",
         "required": true
       },
       {
@@ -2845,12 +2790,12 @@
       },
       {
         "name": "selectItem",
-        "type": "(option: any) => void",
+        "type": "(option: ComboboxItem) => void",
         "required": true
       },
       {
         "name": "isSelected",
-        "type": "(option: any) => boolean",
+        "type": "(option: ComboboxItem) => boolean",
         "required": true
       },
       {
@@ -2903,7 +2848,11 @@
     "emits": [
       {
         "name": "update:modelValue",
-        "signature": "(e: 'update:modelValue', value: any): void"
+        "signature": "(e: 'update:modelValue', value: unknown): void"
+      },
+      {
+        "name": "update:expandedNodes",
+        "signature": "(e: 'update:expandedNodes', value: Set<string | number> | (string | number)[]): void"
       },
       {
         "name": "update:searchtext",
@@ -2916,14 +2865,13 @@
       {
         "name": "node-toggle",
         "signature": "(e: 'node-toggle', nodeId: string | number): void"
-      },
-      {
-        "name": "update:expandedNodes",
-        "signature": "(e: 'update:expandedNodes', value: any): void"
       }
     ],
     "slots": [],
-    "typeImports": []
+    "typeImports": [
+      "import type { ADataProvider, TTreeRow } from '@katlux/providers'",
+      "import type { ComboboxItem, IDataProviderLike } from '@katlux/toolkit/types'"
+    ]
   },
   "KTreeView": {
     "name": "KTreeView",
@@ -2932,7 +2880,7 @@
     "props": [
       {
         "name": "dataProvider",
-        "type": "any",
+        "type": "ADataProvider & Partial<ITreeDataProvider>",
         "required": true
       },
       {
@@ -2962,7 +2910,7 @@
       },
       {
         "name": "selectedRows",
-        "type": "any[]",
+        "type": "TDataRow[]",
         "required": true
       },
       {
@@ -2977,7 +2925,7 @@
       },
       {
         "name": "unselectedRows",
-        "type": "any[]",
+        "type": "TDataRow[]",
         "required": false
       },
       {
@@ -2997,7 +2945,7 @@
       },
       {
         "name": "toggleRowSelection",
-        "type": "(row: any) => void",
+        "type": "(row: TDataRow) => void",
         "required": true
       },
       {
@@ -3007,17 +2955,17 @@
       },
       {
         "name": "isRowSelected",
-        "type": "(row: any) => boolean",
+        "type": "(row: TDataRow) => boolean",
         "required": true
       },
       {
         "name": "cellSlots",
-        "type": "Record<string, any>",
+        "type": "Record<string, Slot | Component | undefined>",
         "required": false
       },
       {
         "name": "headerSlots",
-        "type": "Record<string, any>",
+        "type": "Record<string, Slot | Component | undefined>",
         "required": false
       },
       {
@@ -3037,7 +2985,7 @@
       },
       {
         "name": "itemHeight",
-        "type": "number | ((row: any, index: number) => number)",
+        "type": "number | ((row: TDataRow, index: number) => number)",
         "required": false
       },
       {
@@ -3054,8 +3002,8 @@
     "defaults": {},
     "emits": [
       {
-        "name": "update:selectedRows",
-        "signature": "(e: 'update:selectedRows', value: any[]): void"
+        "name": "update:selectedRows' | 'update:unselectedRows",
+        "signature": "(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void"
       },
       {
         "name": "update:selectAll",
@@ -3064,10 +3012,6 @@
       {
         "name": "update:selectAllScope",
         "signature": "(e: 'update:selectAllScope', value: 'page' | 'dataset'): void"
-      },
-      {
-        "name": "update:unselectedRows",
-        "signature": "(e: 'update:unselectedRows', value: any[]): void"
       },
       {
         "name": "update:filter",
@@ -3079,7 +3023,7 @@
     ],
     "typeImports": [
       "import type { ITreeViewColumn } from '#toolkit/components/KTreeView/KTreeView.logic'",
-      "import type { IKDatatableAction, IDataFilter } from '@katlux/providers'"
+      "import type { ADataProvider, IKDatatableAction, IDataFilter, ITreeDataProvider, TDataRow } from '@katlux/providers'"
     ]
   }
 }

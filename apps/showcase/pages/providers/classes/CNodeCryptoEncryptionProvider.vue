@@ -108,7 +108,7 @@ KTabs
 							td decryptSync
 							td
 								code decryptSync&lt;T = unknown&gt;(payload: IEncryptedPayload | T, options?: IEncryptionContext): T
-							td Synchronously verifies authentication tag and decrypts payload. Respects strict mode and algorithm whitelisting.
+							td Synchronously verifies the 12-byte (96-bit) IV, 16-byte authentication tag, and decrypts payload. Respects strict mode and algorithm whitelisting.
 						tr
 							td warmupKeySync
 							td

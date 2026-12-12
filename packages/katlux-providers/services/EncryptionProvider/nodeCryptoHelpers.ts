@@ -1,6 +1,6 @@
 import type * as NodeCrypto from 'node:crypto'
 import type { IEncryptedPayload } from './types'
-import { combineCiphertextAndTag } from './encryptionHelpers'
+import { combineCiphertextAndTag, decodeAndValidateAesGcmIv } from './encryptionHelpers'
 import {
 	assertValidKeyMaterial,
 	isBinaryKeyMaterial,
@@ -111,7 +111,8 @@ export function unsealNodeAesGcmRaw(
 	aadBytes: Uint8Array | undefined,
 	createDecipheriv: (algorithm: string, key: NodeCrypto.CipherKey, iv: NodeCrypto.BinaryLike | null, opts?: NodeCrypto.CipherCCMOptions) => NodeCrypto.DecipherGCM
 ): Buffer {
-	const iv = Buffer.from(payload.iv!, 'base64')
+	const ivBytes = decodeAndValidateAesGcmIv(payload.iv, 'CNodeCryptoEncryptionProvider')
+	const iv = Buffer.from(ivBytes.buffer, ivBytes.byteOffset, ivBytes.byteLength)
 	const combined = combineCiphertextAndTag(payload.ciphertext, payload.tag, 16, 'CNodeCryptoEncryptionProvider')
 	if (combined.length < 16) {
 		throw new Error('Ciphertext too short to contain authentication tag')

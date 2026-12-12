@@ -39,6 +39,21 @@ export function aadToBytes(aad?: string | Uint8Array | ArrayBuffer): Uint8Array 
 	return bytes.byteLength > 0 ? bytes : undefined
 }
 
+/** Decodes a Base64 AES-GCM IV and enforces the standard 12-byte (96-bit) nonce length. */
+export function decodeAndValidateAesGcmIv(
+	iv: string | undefined,
+	providerLabel: string = 'AEncryptionProvider'
+): Uint8Array {
+	if (!iv || typeof iv !== 'string') {
+		throw new Error(`[${providerLabel}] Decryption rejected: missing IV in envelope`)
+	}
+	const ivBytes = CKeyManager.fromBase64(iv)
+	if (ivBytes.byteLength !== 12) {
+		throw new Error(`[${providerLabel}] IV must be exactly 12 bytes for AES-256-GCM`)
+	}
+	return ivBytes
+}
+
 /** Decodes and concatenates Base64/binary ciphertext with an optional detached auth tag. */
 export function combineCiphertextAndTag(
 	ciphertext: Uint8Array | string,

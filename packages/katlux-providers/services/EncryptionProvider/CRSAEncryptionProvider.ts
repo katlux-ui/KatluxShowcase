@@ -13,6 +13,7 @@ import { getSubtleCrypto, getSafeKeyIdentifier } from './cryptoUtils'
 import {
 	assertAsymmetricCryptoKey,
 	combineCiphertextAndTag,
+	decodeAndValidateAesGcmIv,
 	resolveAsymmetricPrivateKeyForDecrypt,
 	resolveAsymmetricPublicKeyAndKid,
 	resolveAsymmetricRecipientFingerprintForDecrypt
@@ -397,6 +398,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider<IRsaKeyMaterial,
 		if (!payload.wrappedKey) {
 			throw new Error('[CRSAEncryptionProvider] Decryption rejected: missing wrappedKey in envelope')
 		}
+		decodeAndValidateAesGcmIv(payload.iv, 'CRSAEncryptionProvider')
 		const privKey = await this._resolvePrivateKeyForDecrypt(payload, options)
 		const unwrap = async (): Promise<CryptoKey> => {
 			const subtle = getSubtleCrypto()
@@ -442,7 +444,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider<IRsaKeyMaterial,
 		aadBytes: Uint8Array | undefined
 	): Promise<ArrayBuffer> {
 		const subtle = getSubtleCrypto()
-		const iv = CKeyManager.fromBase64(payload.iv!)
+		const iv = decodeAndValidateAesGcmIv(payload.iv, 'CRSAEncryptionProvider')
 		const ciphertextBytes = combineCiphertextAndTag(payload.ciphertext, payload.tag, 16, 'CRSAEncryptionProvider')
 		const decryptParams: AesGcmParams = {
 			name: 'AES-GCM',

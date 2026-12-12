@@ -107,7 +107,7 @@ export default defineEventHandler(async (event) => {
 })
 ```
 
-- **Strict Tag Enforcement**: Strictly enforces a 16-byte (128-bit) GCM tag on all decryption operations, rejecting truncated tags (e.g. 12, 8, or 4 bytes).
+- **Strict IV & Tag Enforcement**: All AES-GCM decryption paths (`CWebCryptoEncryptionProvider`, `CNodeCryptoEncryptionProvider`, `CRSAEncryptionProvider`, and `CECDHEncryptionProvider`) strictly enforce a 12-byte (96-bit) IV (`iv.byteLength === 12`) and a 16-byte (128-bit) GCM authentication tag, rejecting non-12-byte IVs and truncated tags (e.g. 12, 8, or 4 bytes).
 
 ---
 

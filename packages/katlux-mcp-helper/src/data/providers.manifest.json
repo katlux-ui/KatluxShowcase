@@ -1223,7 +1223,7 @@
       {
         "name": "decrypt",
         "signature": "(payload: any) => Promise<any>",
-        "description": "AES-GCM decryption with memory zeroing"
+        "description": "AES-GCM decryption enforcing 12-byte IV and 16-byte tag with memory zeroing"
       },
       {
         "name": "clearKeys",
@@ -1302,7 +1302,7 @@
       {
         "name": "decryptSync",
         "signature": "(payload: any) => any",
-        "description": "Synchronous AES-GCM decryption"
+        "description": "Synchronous AES-GCM decryption enforcing 12-byte IV and 16-byte tag"
       }
     ],
     "cachingSupported": true,

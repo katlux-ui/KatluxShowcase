@@ -13,6 +13,7 @@ import { getSubtleCrypto, resolveInfoBytes, getSafeKeyIdentifier } from './crypt
 import {
 	assertAsymmetricCryptoKey,
 	combineCiphertextAndTag,
+	decodeAndValidateAesGcmIv,
 	resolveAsymmetricPrivateKeyForDecrypt,
 	resolveAsymmetricPublicKeyAndKid,
 	resolveAsymmetricRecipientFingerprintForDecrypt
@@ -478,6 +479,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider<IEcdhKeyMateria
 		if (!payload.epk || typeof payload.epk !== 'object') {
 			throw new Error('[CECDHEncryptionProvider] Decryption rejected: missing or invalid epk in envelope')
 		}
+		decodeAndValidateAesGcmIv(payload.iv, 'CECDHEncryptionProvider')
 		const targetPrivKey = await this._resolvePrivateKeyForDecrypt(payload, options)
 		const ecdhSession = session as IEcdhDecryptBatchSession | undefined
 		if (ecdhSession?.keyCache) {
@@ -503,7 +505,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider<IEcdhKeyMateria
 		aadBytes: Uint8Array | undefined
 	): Promise<ArrayBuffer> {
 		const subtle = getSubtleCrypto()
-		const iv = CKeyManager.fromBase64(payload.iv!)
+		const iv = decodeAndValidateAesGcmIv(payload.iv, 'CECDHEncryptionProvider')
 		const ciphertextBytes = combineCiphertextAndTag(payload.ciphertext, payload.tag, 16, 'CECDHEncryptionProvider')
 		const decryptParams: AesGcmParams = {
 			name: 'AES-GCM',

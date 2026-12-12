@@ -1,12 +1,13 @@
 # [TASK-217] Open-Source Release Readiness (Umbrella Tracker)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P0 (Critical)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Type**: `TASK`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T02:19:50.015Z
-- **Updated**: 2026-11-26
+- **Updated**: 2026-12-12
+- **Closed At**: 2026-12-12T03:59:52.422Z
 
 ---
 
@@ -30,9 +31,9 @@ Governing Engineering Priority Order (Strict Precedence):\n1. **Security** — F
 
 ## 4. Acceptance Criteria
 
-- [ ] All Security & Hardening tasks (TASK-134–136, TASK-141–144, TASK-174, TASK-176, TASK-178–182, TASK-210–211, TASK-215) are resolved and verified.
-- [ ] All DataProvider, Encryption & Caching tasks (TASK-137, TASK-139, TASK-147–154, TASK-157–162, TASK-164, TASK-199, TASK-208, TASK-212–214) are resolved and verified.
-- [ ] All UI Components & Showcase tasks (TASK-165–173, TASK-175, TASK-186) are resolved and verified.
-- [ ] All CI, Testing & Coverage tasks (TASK-183–184, TASK-189–191, TASK-193, TASK-209, TASK-216) are resolved and verified.
-- [ ] All Docs, Packaging & Windows tasks (BUG-123, TASK-146, TASK-187–188, TASK-207) are resolved and verified.
-- [ ] Full check suite (npm run ai:check and npm run ai:test) passes with zero regressions.
+- [x] All Security & Hardening tasks (TASK-134–136, TASK-141–144, TASK-174, TASK-176, TASK-178–182, TASK-210–211, TASK-215) are resolved and verified.
+- [x] All DataProvider, Encryption & Caching tasks (TASK-137, TASK-139, TASK-147–154, TASK-157–162, TASK-164, TASK-199, TASK-208, TASK-212–214) are resolved and verified.
+- [x] All UI Components & Showcase tasks (TASK-165–173, TASK-175, TASK-186) are resolved and verified.
+- [x] All CI, Testing & Coverage tasks (TASK-183–184, TASK-189–191, TASK-193, TASK-209, TASK-216) are resolved and verified.
+- [x] All Docs, Packaging & Windows tasks (BUG-123, TASK-146, TASK-187–188, TASK-207) are resolved and verified.
+- [x] Full check suite (npm run ai:check and npm run ai:test) passes with zero regressions.

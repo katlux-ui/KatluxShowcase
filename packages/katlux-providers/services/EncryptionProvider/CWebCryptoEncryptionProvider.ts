@@ -10,7 +10,7 @@ import type {
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
-import { combineCiphertextAndTag } from './encryptionHelpers'
+import { combineCiphertextAndTag, decodeAndValidateAesGcmIv } from './encryptionHelpers'
 import {
 	getSubtleCrypto,
 	getSafeKeyIdentifier,
@@ -517,6 +517,10 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider<IResolvedW
 		}
 	}
 
+	protected override _validateEnvelopeIv(iv: string): void {
+		decodeAndValidateAesGcmIv(iv, 'CWebCryptoEncryptionProvider')
+	}
+
 	protected override async _resolveEncryptKeyMaterial(options?: IEncryptionContext): Promise<IResolvedWebCryptoKey> {
 		return this.resolveCryptoKey(
 			options?.key,
@@ -590,7 +594,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider<IResolvedW
 		aadBytes: Uint8Array | undefined
 	): Promise<ArrayBuffer> {
 		const subtle = getSubtleCrypto()
-		const iv = CKeyManager.fromBase64(payload.iv!)
+		const iv = decodeAndValidateAesGcmIv(payload.iv, 'CWebCryptoEncryptionProvider')
 		const ciphertextBytes = combineCiphertextAndTag(payload.ciphertext, payload.tag, 16, 'CWebCryptoEncryptionProvider')
 
 		const decryptParams: AesGcmParams = {

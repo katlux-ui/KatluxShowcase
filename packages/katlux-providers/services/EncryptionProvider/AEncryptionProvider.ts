@@ -493,6 +493,7 @@ export abstract class AEncryptionProvider<
 	}
 
 	protected abstract _assertSupportedEnvelopeAlgorithm(alg?: string): void
+	protected _validateEnvelopeIv(_iv: string): void {}
 	protected abstract _resolveEncryptKeyMaterial(options?: IEncryptionContext, session?: IEncryptRecordSession): Promise<TEncryptKey>
 	protected abstract _sealPayload(
 		plaintextBytes: Uint8Array,
@@ -619,6 +620,7 @@ export abstract class AEncryptionProvider<
 			if (!payload.iv) {
 				throw new Error(`[${this.constructor.name}] Decryption rejected: missing IV in envelope`)
 			}
+			this._validateEnvelopeIv(payload.iv)
 			if (this._usesAsymmetricEnvelopeSignature) {
 				const defaults = this._getAsymmetricSecurityDefaults()
 				const verifyKey = options?.senderVerifyPublicKey ?? defaults?.senderVerifyPublicKey

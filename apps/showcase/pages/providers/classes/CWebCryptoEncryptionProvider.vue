@@ -138,7 +138,7 @@ KTabs
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionContext
 									| ): Promise&lt;T&gt;
 							td
-								| Decrypts an #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload] envelope. Enforces strict mode, allowed algorithms, and allowed kids whitelisting. Validates Authenticated Additional Data (AAD) for tamper detection, with automatic backward compatibility fallback for legacy envelopes without field AAD.
+								| Decrypts an #[NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload] envelope. Enforces strict 12-byte (96-bit) AES-GCM IV length, 16-byte authentication tag, strict mode, allowed algorithms, and allowed kids whitelisting. Validates Authenticated Additional Data (AAD) for tamper detection, with automatic backward compatibility fallback for legacy envelopes without field AAD.
 						tr
 							td warmupKey
 							td
