@@ -122,6 +122,11 @@ KTabs
 							td 'initially'
 							td (Client-side) Batch ingestion loading strategy. 'initially' streams batches automatically, 'onDemand' defers until accessed.
 						tr
+							td maxCachedBatches
+							td number | undefined
+							td undefined
+							td (Client-side) Maximum number of batches retained in #[code allData] at once; oldest loaded batches are evicted when exceeded during initial streaming or on-demand loading.
+						tr
 							td onBatchLoaded
 							td
 								| (event: 

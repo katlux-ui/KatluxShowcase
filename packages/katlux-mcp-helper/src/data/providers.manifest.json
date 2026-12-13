@@ -149,6 +149,11 @@
         "description": "Batch loading strategy (default: 'initially')"
       },
       {
+        "name": "maxCachedBatches",
+        "type": "number",
+        "description": "Maximum number of batches to retain in allData; oldest loaded batches are evicted when exceeded"
+      },
+      {
         "name": "onBatchLoaded",
         "type": "(event: IBatchLoadedEvent) => void",
         "description": "Telemetry callback fired when each sequential batch is ingested"
@@ -308,6 +313,11 @@
         "description": "Filter & sort invalidation policy for on-demand batches (default: 'ingestAll')"
       },
       {
+        "name": "maxCachedBatches",
+        "type": "number",
+        "description": "Maximum number of batches to retain in allData; oldest loaded batches are evicted during initial streaming and on-demand loading when exceeded"
+      },
+      {
         "name": "onBatchLoaded",
         "type": "(event: IBatchLoadedEvent) => void",
         "description": "Callback triggered whenever a sequential background batch arrives"
@@ -390,6 +400,11 @@
         "name": "_resetIndexTrackers",
         "signature": "protected (rows?: TRow[]) => void",
         "description": "Rebuilds _knownIds and _loadedRowCount trackers"
+      },
+      {
+        "name": "_evictOldestBatchesIfNeeded",
+        "signature": "protected (activeBatch?: number) => void",
+        "description": "Evicts oldest loaded batches when maxCachedBatches is exceeded and refreshes index trackers"
       },
       {
         "name": "_bumpRequestGeneration",

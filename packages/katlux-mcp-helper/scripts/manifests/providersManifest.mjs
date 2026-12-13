@@ -47,6 +47,7 @@ const PROVIDERS_MANIFEST = {
 			{ name: 'pageSize', type: 'number', description: 'Items per page (default: 10). Set <= 0 for unpaged mode.' },
 			{ name: 'batchSize', type: 'number | false', description: 'Batch ingestion size (default: false). When set, yields to event loop between chunks.' },
 			{ name: 'batchLoad', type: "'initially' | 'onDemand'", description: "Batch loading strategy (default: 'initially')" },
+			{ name: 'maxCachedBatches', type: 'number', description: 'Maximum number of batches to retain in allData; oldest loaded batches are evicted when exceeded' },
 			{ name: 'onBatchLoaded', type: '(event: IBatchLoadedEvent) => void', description: 'Telemetry callback fired when each sequential batch is ingested' },
 			{ name: 'encryption', type: 'IProviderEncryptionOptions', description: 'AES-GCM / Web Crypto client-side encryption options' },
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Client persistence (Memory, LocalStorage, IndexedDB)' },
@@ -96,6 +97,7 @@ await provider.setData(items)`
 			{ name: 'batchSize', type: 'number | false', description: 'When number, renders Batch 1 immediately and streams remaining batches sequentially in the background, replacing allData with a new array reference on each chunk so shallowRef consumers (e.g. charts) re-render reactively' },
 			{ name: 'batchLoad', type: "'initially' | 'onDemand'", description: "Batch loading strategy ('initially' streams immediately, 'onDemand' defers until accessed)" },
 			{ name: 'onDemandFilterPolicy', type: "'ingestAll' | 'warnOnly'", description: "Filter & sort invalidation policy for on-demand batches (default: 'ingestAll')" },
+			{ name: 'maxCachedBatches', type: 'number', description: 'Maximum number of batches to retain in allData; oldest loaded batches are evicted during initial streaming and on-demand loading when exceeded' },
 			{ name: 'onBatchLoaded', type: '(event: IBatchLoadedEvent) => void', description: 'Callback triggered whenever a sequential background batch arrives' },
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache engine (Memory, LocalStorage, IndexedDB)' },
 			{ name: 'cacheLifetime', type: 'number', description: 'Cache expiration in ms' }
@@ -116,6 +118,7 @@ await provider.setData(items)`
 			{ name: '_assignAllData', signature: 'protected (data: TRow[], preserveDecryptedCache?: boolean) => void', description: 'Updates allData and resets internal row ID and sparse-buffer trackers' },
 			{ name: '_extractRowId', signature: 'protected (row: any) => string | number | undefined', description: 'Extracts row identifier using idKey' },
 			{ name: '_resetIndexTrackers', signature: 'protected (rows?: TRow[]) => void', description: 'Rebuilds _knownIds and _loadedRowCount trackers' },
+			{ name: '_evictOldestBatchesIfNeeded', signature: 'protected (activeBatch?: number) => void', description: 'Evicts oldest loaded batches when maxCachedBatches is exceeded and refreshes index trackers' },
 			{ name: '_bumpRequestGeneration', signature: 'protected (nextUrl?: string) => number', description: 'Increments request/batch generations, aborts in-flight requests, and clears stream timers' },
 			{ name: '_processIncomingRows', signature: 'protected (incomingRows: TRow[], isStale: () => boolean) => Promise<TRow[] | null>', description: 'Encrypts or indexes incoming API rows; returns null if stale' },
 			{ name: '_placeBatchRowsAt', signature: 'protected (processed: TRow[], targetIndex: number) => void', description: 'Splices batch rows into allData at targetIndex preserving sparse holes' },

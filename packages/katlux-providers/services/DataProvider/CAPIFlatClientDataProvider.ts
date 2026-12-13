@@ -576,7 +576,8 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 		this._isStreamingBatches = true
 		const requestUrl = this.apiUrl
 		const expectedTotal = this._expectedRowCount ?? this.rowCount
-		this.batchProgress = computeBatchProgress(this._loadedRowCount, expectedTotal, true)
+		let cumulativeFetchedCount = this._effectiveLoadedCount
+		this.batchProgress = computeBatchProgress(cumulativeFetchedCount, expectedTotal, true)
 		this.notify()
 
 		let currentPageNumber = startPage
@@ -585,9 +586,10 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			this._isStreamingBatches &&
 			reqGen === this._requestGeneration &&
 			batchGen === this._batchGeneration &&
-			this._effectiveLoadedCount < (this._expectedRowCount ?? this.rowCount)
+			cumulativeFetchedCount < (this._expectedRowCount ?? this.rowCount)
 		) {
 			try {
+				const prevLoadedRowCount = this._loadedRowCount
 				const batchRes = await this.requestProvider.registerRequest<unknown>(requestUrl, {
 					query: { pageNumber: currentPageNumber, pageSize: batchSize },
 					deduplicate: this.deduplicate,
@@ -605,7 +607,12 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 				if (reqGen !== this._requestGeneration || batchGen !== this._batchGeneration) return
 				const normBatch = normalizeDataResult<TRow>(batchRes)
 				const batchRows = normBatch ? normBatch.rows : (Array.isArray(batchRes) ? (batchRes as TRow[]) : [])
-				this.loadedBatches.add(currentPageNumber)
+				const newlyAppendedCount = Math.max(0, this._loadedRowCount - prevLoadedRowCount)
+				cumulativeFetchedCount += newlyAppendedCount > 0 ? newlyAppendedCount : batchRows.length
+				if (batchRows.length > 0) {
+					this.loadedBatches.add(currentPageNumber)
+					this._evictOldestBatchesIfNeeded(currentPageNumber)
+				}
 
 				const currentExpected = this._expectedRowCount ?? this.rowCount
 				emitBatchLoaded(this.onBatchLoaded, {
@@ -614,7 +621,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 					totalLoaded: this._loadedRowCount,
 					rowCount: currentExpected
 				})
-				this.batchProgress = computeBatchProgress(this._loadedRowCount, currentExpected)
+				this.batchProgress = computeBatchProgress(cumulativeFetchedCount, currentExpected)
 				this.notify()
 				if (batchRows.length === 0 || batchRows.length < batchSize) break
 				currentPageNumber++
@@ -641,7 +648,7 @@ export class CAPIFlatClientDataProvider<TRow = TDataRow> extends CFlatClientData
 			}
 			const finalExpected = this._expectedRowCount ?? this.rowCount
 			this.isBatchLoading = false
-			this.batchProgress = { loaded: this._loadedRowCount, total: finalExpected, percent: 100 }
+			this.batchProgress = { loaded: cumulativeFetchedCount, total: finalExpected, percent: 100 }
 			this.notify()
 		}
 	}
