@@ -53,7 +53,7 @@ export function handleScaffoldProvider(args: IScaffoldProviderOptions): IMcpTool
 					optionsLines.push(`  cacheStrategy: ECacheStrategy.ServerSession`)
 				}
 				if (features.has('encryption')) {
-					optionsLines.push(`  encryption: {\n    key: 'tenant-secret-passphrase'\n  }`)
+					optionsLines.push(`  encryption: {\n    key: () => useRuntimeConfig().dataEncryptionKey\n  }`)
 				}
 
 				const optionsBlock = optionsLines.length > 0 ? `{\n${optionsLines.join(',\n')}\n}` : '{}'
@@ -75,7 +75,7 @@ export const ${entityLower}DataProvider = new CAPIFlatServerDataProvider(${optio
 
 			if (features.has('encryption')) {
 				optionsLines.push(`  encryption: {`)
-				optionsLines.push(`    key: 'tenant-secret-passphrase',`)
+				optionsLines.push(`    key: () => useRuntimeConfig().dataEncryptionKey,`)
 				optionsLines.push(`    kid: 'v1'`)
 				optionsLines.push(`  }`)
 			}
@@ -125,7 +125,7 @@ export const ${entityLower}ColumnHeaders: Partial<Record<keyof I${entity}Record,
 					optionsLines.push(`  cacheStrategy: ECacheStrategy.LocalStorage`)
 				}
 				if (features.has('encryption')) {
-					optionsLines.push(`  encryption: {\n    key: 'user-passphrase-2026'\n  }`)
+					optionsLines.push(`  encryption: {\n    key: async () => await fetchSessionKey()\n  }`)
 				}
 
 				const optionsBlock = optionsLines.length > 0 ? `{\n${optionsLines.join(',\n')}\n}` : '{}'
@@ -155,7 +155,7 @@ export const ${entityLower}DataProvider = new CFlatClientDataProvider(${optionsB
 
 			if (features.has('encryption')) {
 				optionsLines.push(`  encryption: {`)
-				optionsLines.push(`    key: 'user-passphrase-2026',`)
+				optionsLines.push(`    key: async () => await fetchSessionKey(),`)
 				optionsLines.push(`    strict: true`)
 				optionsLines.push(`  }`)
 			}
@@ -235,32 +235,32 @@ export async function fetch${entityPlural}() {
 
 		case 'CWebCryptoEncryptionProvider': {
 			if (density === 'minimal') {
-				snippet = `import { CWebCryptoEncryptionProvider } from '@katlux/providers'
+				snippet = `import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-export const cipherProvider = new CWebCryptoEncryptionProvider({
-  key: 'secure-tenant-passphrase',
-  kdfIterations: 310000
+export const cipherProvider = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_GCM,
+  key: () => useRuntimeConfig().dataEncryptionKey,
+  kdfIterations: 600000
 })`
 				break
 			}
 
-			snippet = `import { CWebCryptoEncryptionProvider } from '@katlux/providers'
+			snippet = `import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-export const cipherProvider = new CWebCryptoEncryptionProvider({
-  key: 'secure-tenant-passphrase',
+export const cipherProvider = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_GCM,
+  key: () => useRuntimeConfig().dataEncryptionKey,
   kid: 'v1',
   kdf: 'pbkdf2',
-  kdfIterations: 310000,
-  strict: true,
-  baseAad: 'tenant:42'
+  kdfIterations: 600000
 })
 
 export async function encryptSensitiveField(plaintext: string): Promise<Record<string, unknown>> {
-  return (await cipherProvider.encrypt(plaintext)) as unknown as Record<string, unknown>
+  return (await cipherProvider.encrypt(plaintext, { baseAad: 'tenant:42' })) as unknown as Record<string, unknown>
 }
 
 export async function decryptSensitiveField(envelope: Record<string, unknown>): Promise<string> {
-  return (await cipherProvider.decrypt(envelope)) as string
+  return (await cipherProvider.decrypt(envelope, { baseAad: 'tenant:42' })) as string
 }`
 			break
 		}

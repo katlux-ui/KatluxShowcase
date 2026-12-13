@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import {
 	createEncryptionProvider,
 	CWebCryptoEncryptionProvider,
@@ -265,16 +265,87 @@ describe('TASK-134: Encryption key type whitelisting, options-object guard, and 
 	})
 
 	describe('MCP manifest recipes use canonical createEncryptionProvider(options) entry point', () => {
-		it('providers.manifest.json does not pass options objects to symmetric provider constructors', () => {
-			const manifestPath = resolve(process.cwd(), 'packages/katlux-mcp-helper/src/data/providers.manifest.json')
+		const manifestDataDir = resolve(process.cwd(), 'packages/katlux-mcp-helper/src/data')
+		const symmetricProviders = [
+			'CWebCryptoEncryptionProvider',
+			'CWebCryptoAESCBCProvider',
+			'CNodeCryptoEncryptionProvider'
+		] as const
+		const symmetricOptionsCtorRe = new RegExp(
+			`\\bnew\\s+(?:${symmetricProviders.join('|')})\\s*\\(\\s*\\{`
+		)
+		const symmetricLiteralKeyCtorRe = new RegExp(
+			`\\bnew\\s+(?:${symmetricProviders.join('|')})\\s*\\(\\s*['"\`]`
+		)
+		const hardCodedKeyPropRe = /\b(?:key|hmacKey)\s*:\s*['"`][^'"`]+['"`]/
+
+		function collectStringFields(node: unknown, path = '$'): Array<{ path: string; value: string }> {
+			if (typeof node === 'string') {
+				return [{ path, value: node }]
+			}
+			if (Array.isArray(node)) {
+				return node.flatMap((item, idx) => collectStringFields(item, `${path}[${idx}]`))
+			}
+			if (node && typeof node === 'object') {
+				return Object.entries(node).flatMap(([k, v]) => collectStringFields(v, `${path}.${k}`))
+			}
+			return []
+		}
+
+		it('providers.manifest.json does not pass options objects or literal keys to symmetric provider constructors', () => {
+			const manifestPath = join(manifestDataDir, 'providers.manifest.json')
 			const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'))
 
 			for (const name of ['EncryptionProvider', 'CWebCryptoEncryptionProvider', 'CECDHEncryptionProvider', 'CNodeCryptoEncryptionProvider']) {
 				const recipe: string = manifest[name]?.recipe || ''
 				expect(recipe, `${name} recipe should use EncryptionProviderFactory.create`).toContain('EncryptionProviderFactory.create(')
 				expect(recipe, `${name} recipe should use EEncryptionAlgorithm`).toContain('EEncryptionAlgorithm.')
-				expect(recipe, `${name} recipe must not pass options object to CWebCryptoEncryptionProvider`).not.toMatch(/new CWebCryptoEncryptionProvider\(\s*\{/)
-				expect(recipe, `${name} recipe must not pass options object to CNodeCryptoEncryptionProvider`).not.toMatch(/new CNodeCryptoEncryptionProvider\(\s*\{/)
+				expect(recipe, `${name} recipe must not pass options object to symmetric constructors`).not.toMatch(symmetricOptionsCtorRe)
+				expect(recipe, `${name} recipe must not pass hard-coded literal keys`).not.toMatch(symmetricLiteralKeyCtorRe)
+				expect(recipe, `${name} recipe must not contain hard-coded key/hmacKey properties`).not.toMatch(hardCodedKeyPropRe)
+			}
+		})
+
+		it('encryption.manifest.json uses canonical factory or 2-arg constructors without hard-coded literal keys', () => {
+			const manifestPath = join(manifestDataDir, 'encryption.manifest.json')
+			const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'))
+
+			for (const name of symmetricProviders) {
+				const recipe: string = manifest.providers?.[name]?.recipe || ''
+				expect(recipe, `${name} recipe should exist`).toBeTruthy()
+				expect(recipe, `${name} recipe should use EncryptionProviderFactory.create`).toContain('EncryptionProviderFactory.create(')
+				expect(recipe, `${name} recipe should use EEncryptionAlgorithm`).toContain('EEncryptionAlgorithm.')
+				expect(recipe, `${name} recipe must not pass options object to symmetric constructors`).not.toMatch(symmetricOptionsCtorRe)
+				expect(recipe, `${name} recipe must not pass hard-coded literal keys`).not.toMatch(symmetricLiteralKeyCtorRe)
+				expect(recipe, `${name} recipe must not contain hard-coded key/hmacKey properties`).not.toMatch(hardCodedKeyPropRe)
+			}
+
+			for (const [key, integration] of Object.entries<any>(manifest.integrations || {})) {
+				const example: string = integration?.example || ''
+				expect(example, `integration ${key} must not pass options object to symmetric constructors`).not.toMatch(symmetricOptionsCtorRe)
+				expect(example, `integration ${key} must not pass hard-coded literal keys`).not.toMatch(symmetricLiteralKeyCtorRe)
+				expect(example, `integration ${key} must not contain hard-coded key/hmacKey properties`).not.toMatch(hardCodedKeyPropRe)
+			}
+		})
+
+		it('all *.manifest.json files in mcp-helper data never pass options objects or literal keys to symmetric constructors', () => {
+			const manifestFiles = readdirSync(manifestDataDir).filter(f => f.endsWith('.manifest.json')).sort()
+			expect(manifestFiles).toContain('encryption.manifest.json')
+			expect(manifestFiles).toContain('providers.manifest.json')
+
+			for (const file of manifestFiles) {
+				const parsed = JSON.parse(readFileSync(join(manifestDataDir, file), 'utf-8'))
+				const stringFields = collectStringFields(parsed)
+				for (const { path, value } of stringFields) {
+					expect(
+						value,
+						`${file} (${path}) must not pass an options object as 1st arg to a symmetric provider constructor`
+					).not.toMatch(symmetricOptionsCtorRe)
+					expect(
+						value,
+						`${file} (${path}) must not pass a hard-coded string literal key to a symmetric provider constructor`
+					).not.toMatch(symmetricLiteralKeyCtorRe)
+				}
 			}
 		})
 	})

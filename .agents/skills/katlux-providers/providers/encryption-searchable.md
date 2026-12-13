@@ -314,7 +314,7 @@ const provider = new CFlatClientDataProvider({
   pageSize: 10,
   encryption: {
     enabled: true,
-    key: 'master-encryption-secret',
+    key: async () => await useAuth().getSessionKey(),
     fields: ['orderTotal', 'createdAt'],
     rangeBuckets: {
       // Broad tier bands for commercial order amounts

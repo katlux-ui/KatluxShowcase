@@ -73,7 +73,7 @@
         { "name": "isEncrypted", "signature": "(payload: unknown) => boolean", "description": "Checks if object has __encrypted: true envelope." },
         { "name": "clearKeys", "signature": "() => void", "description": "Wipes cached keys and zeroes memory buffers." }
       ],
-      "recipe": "import { CWebCryptoEncryptionProvider } from '@katlux/providers'\n\nconst cipher = new CWebCryptoEncryptionProvider('my-super-secret-passphrase-or-key', {\n  kid: 'tenant-key-v1',\n  kdf: 'pbkdf2',\n  kdfIterations: 600000\n})\n\n// Encrypt payload\nconst envelope = await cipher.encrypt({ ssn: '123-45-6789', email: 'user@example.com' })\n\n// Decrypt payload\nconst decrypted = await cipher.decrypt(envelope)\n\n// Session end\ncipher.clearKeys()"
+      "recipe": "import { EncryptionProviderFactory, EEncryptionAlgorithm, CWebCryptoEncryptionProvider } from '@katlux/providers'\n\nconst cipher = EncryptionProviderFactory.create({\n  algorithm: EEncryptionAlgorithm.AES_GCM,\n  key: () => useRuntimeConfig().dataEncryptionKey,\n  kid: 'tenant-key-v1',\n  kdf: 'pbkdf2',\n  kdfIterations: 600000\n})\n// 2-arg constructor equivalent (key MUST be 1st argument, never an options object):\n// const cipher = new CWebCryptoEncryptionProvider(async () => await fetchSessionKey(), { kid: 'tenant-key-v1', kdf: 'pbkdf2', kdfIterations: 600000 })\n\n// Encrypt payload\nconst envelope = await cipher.encrypt({ ssn: '123-45-6789', email: 'user@example.com' })\n\n// Decrypt payload\nconst decrypted = await cipher.decrypt(envelope)\n\n// Session end\ncipher.clearKeys()"
     },
     "CECDHEncryptionProvider": {
       "name": "CECDHEncryptionProvider",
@@ -153,7 +153,7 @@
         { "name": "encrypt", "signature": "<T = unknown>(data: T) => Promise<IEncryptedPayload>", "description": "Encrypts data, attaching IV and explicit HMAC tag." },
         { "name": "decrypt", "signature": "<T = unknown>(payload: IEncryptedPayload | Record<string, unknown>) => Promise<T>", "description": "Verifies HMAC tag before CBC decryption." }
       ],
-      "recipe": "import { CWebCryptoAESCBCProvider } from '@katlux/providers'\n\nconst cbc = new CWebCryptoAESCBCProvider({\n  key: 'my-32-character-secret-key-12345'\n})\nconst envelope = await cbc.encrypt('Confidential string')\nconst plaintext = await cbc.decrypt(envelope)"
+      "recipe": "import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'\n\nconst cbc = EncryptionProviderFactory.create({\n  algorithm: EEncryptionAlgorithm.AES_CBC,\n  key: process.env.LEGACY_CIPHER_KEY!,\n  kid: 'legacy-v1',\n  kdf: 'pbkdf2'\n})\n// Shorthand / static / 2-arg equivalents:\n// const cbc = EncryptionProviderFactory.aesCbc({ key: process.env.LEGACY_CIPHER_KEY!, kid: 'legacy-v1' })\n// const cbc = CWebCryptoAESCBCProvider.create({ key: process.env.LEGACY_CIPHER_KEY!, kid: 'legacy-v1' })\n// const cbc = new CWebCryptoAESCBCProvider(process.env.LEGACY_CIPHER_KEY!, { kid: 'legacy-v1', kdf: 'pbkdf2' })\n\nconst envelope = await cbc.encrypt('Confidential string')\nconst plaintext = await cbc.decrypt(envelope)"
     },
     "CNodeCryptoEncryptionProvider": {
       "name": "CNodeCryptoEncryptionProvider",
@@ -187,7 +187,7 @@
         { "name": "encrypt", "signature": "<T = unknown>(data: T) => Promise<IEncryptedPayload>", "description": "Asynchronous encryption." },
         { "name": "decrypt", "signature": "<T = unknown>(payload: IEncryptedPayload | Record<string, unknown>) => Promise<T>", "description": "Asynchronous decryption." }
       ],
-      "recipe": "import { CNodeCryptoEncryptionProvider } from '@katlux/providers'\n\nconst nodeCipher = new CNodeCryptoEncryptionProvider({\n  key: process.env.SERVER_ENCRYPTION_KEY,\n  kid: 'server-v1'\n})\n\n// Fast synchronous server route handling\nexport default defineEventHandler(async (event) => {\n  const body = await readBody(event)\n  const encryptedEnvelope = nodeCipher.encryptSync(body, { recordId: 'REC-123', field: 'taxId' })\n  return encryptedEnvelope\n})"
+      "recipe": "import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'\n\nconst nodeCipher = EncryptionProviderFactory.create({\n  algorithm: EEncryptionAlgorithm.NODE_CRYPTO,\n  key: process.env.SERVER_ENCRYPTION_KEY!,\n  kid: 'server-v1'\n})\n// Shorthand / static / 2-arg equivalents:\n// const nodeCipher = EncryptionProviderFactory.node({ key: process.env.SERVER_ENCRYPTION_KEY!, kid: 'server-v1' })\n// const nodeCipher = CNodeCryptoEncryptionProvider.create({ key: process.env.SERVER_ENCRYPTION_KEY!, kid: 'server-v1' })\n// const nodeCipher = new CNodeCryptoEncryptionProvider(process.env.SERVER_ENCRYPTION_KEY!, { kid: 'server-v1' })\n\n// Fast synchronous server route handling\nexport default defineEventHandler(async (event) => {\n  const body = await readBody(event)\n  const encryptedEnvelope = nodeCipher.encryptSync(body, { fields: ['taxId'], baseAad: 'tenant:corp' })\n  return encryptedEnvelope\n})"
     },
     "CKeyManager": {
       "name": "CKeyManager",
@@ -269,12 +269,12 @@
     "searchIndex": {
       "title": "Blind Indexing & Trigram Search on Encrypted Fields (CSearchIndex)",
       "description": "Enables exact matching (==, !=) and substring searching (in) over ciphertext without full dataset decryption or server access to plaintext keys, using HMAC-SHA256 blind tokens and trigram hashes. String hmacKey material defaults to 310,000 PBKDF2 iterations (set kdfIterations: 100_000 on cloud/edge runtimes capped at 100,000 PBKDF2 iterations).",
-      "example": "import { CFlatClientDataProvider } from '@katlux/providers'\n\nconst provider = new CFlatClientDataProvider({\n  encryption: {\n    enabled: true,\n    key: 'tenant-secret-encryption-key-32b',\n    hmacKey: 'dedicated-hmac-index-key-32bytes',\n    fields: ['email', 'phone'],\n    searchIndex: true, // Blind index enabled\n    // kdfIterations: 100_000 // Required on some cloud/edge runtimes when deriving string keys on the server (default: 310_000)\n  }\n})\n\nawait provider.setData(records)\n\n// Substring search operates directly on ciphertext trigram hashes!\nprovider.setFilter({\n  field: 'email',\n  operator: 'in',\n  value: 'alice@'\n})\nawait provider.loadPageData()"
+      "example": "import { CFlatClientDataProvider } from '@katlux/providers'\n\nconst provider = new CFlatClientDataProvider({\n  encryption: {\n    enabled: true,\n    key: async () => await useAuth().getSessionKey(),\n    hmacKey: async () => await useAuth().getHmacIndexKey(),\n    fields: ['email', 'phone'],\n    searchIndex: true, // Blind index enabled\n    // kdfIterations: 100_000 // Required on some cloud/edge runtimes when deriving string keys on the server (default: 310_000)\n  }\n})\n\nawait provider.setData(records)\n\n// Substring search operates directly on ciphertext trigram hashes!\nprovider.setFilter({\n  field: 'email',\n  operator: 'in',\n  value: 'alice@'\n})\nawait provider.loadPageData()"
     },
     "requestProvider": {
       "title": "In-Flight HTTP Request/Response Payload Encryption",
       "description": "Transparently encrypts outbound POST/PUT/PATCH bodies and automatically decrypts inbound server envelopes. Wraps cached responses in full envelopes at rest.",
-      "example": "import { RequestProvider } from '@katlux/providers'\n\nconst rp = new RequestProvider()\nrp.setEncryption({\n  enabled: true,\n  key: 'my-in-flight-secret-key-32-bytes',\n  kid: 'transit-v1'\n})\n\n// Outbound body is encrypted into envelope before network transmission;\n// Encrypted response envelopes are automatically decrypted:\nconst result = await rp.post('/api/gdpr/submit-contact', { phone: '+123456789', address: 'Private St.' })\n\n// Session end / logout:\nrp.clearEncryption()"
+      "example": "import { RequestProvider } from '@katlux/providers'\n\nconst rp = new RequestProvider()\nrp.setEncryption({\n  enabled: true,\n  key: async () => await useAuth().getSessionKey(),\n  kid: 'transit-v1'\n})\n\n// Outbound body is encrypted into envelope before network transmission;\n// Encrypted response envelopes are automatically decrypted:\nconst result = await rp.post('/api/gdpr/submit-contact', { phone: '+123456789', address: 'Private St.' })\n\n// Session end / logout:\nrp.clearEncryption()"
     },
     "batchMigration": {
       "title": "Pluggable Batch Re-Encryption & Key Migration Orchestrator (reencryptDataset)",

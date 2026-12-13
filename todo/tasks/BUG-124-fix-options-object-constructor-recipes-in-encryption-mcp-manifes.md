@@ -1,6 +1,6 @@
 # [BUG-124] Fix options-object constructor recipes in encryption MCP manifest and extend recipe guard test
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/mcp-helper` (`packages/katlux-mcp-helper/src/data/encryption.manifest.json`), `@katlux/providers` tests
@@ -9,6 +9,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:08:11.591Z
 - **Updated**: 2026-12-13
+- **Closed At**: 2026-12-13T16:14:48.375Z
 
 ---
 
@@ -44,8 +45,8 @@ Found during verification of the external security review follow-ups. Remaining 
 
 ## 4. Acceptance Criteria
 
-- [ ] `encryption.manifest.json` contains no `new CWebCryptoAESCBCProvider({`, `new CNodeCryptoEncryptionProvider({`, or `new CWebCryptoEncryptionProvider({` usages; CBC and Node recipes use the canonical factory or 2-arg constructor form
-- [ ] No recipe in any MCP manifest uses a hard-coded literal encryption key
-- [ ] Guard test covers every `*.manifest.json` in `packages/katlux-mcp-helper/src/data/` and fails when an options object is passed as a symmetric provider constructor's first argument (verified by temporarily reintroducing the old recipe)
-- [ ] Showcase pages and skill files audited; any remaining options-object constructor examples corrected
-- [ ] `npm --workspace=@katlux/mcp-helper run build:manifests`, `npm run ai:test`, and `npm run ai:check` pass
+- [x] `encryption.manifest.json` contains no `new CWebCryptoAESCBCProvider({`, `new CNodeCryptoEncryptionProvider({`, or `new CWebCryptoEncryptionProvider({` usages; CBC and Node recipes use the canonical factory or 2-arg constructor form
+- [x] No recipe in any MCP manifest uses a hard-coded literal encryption key
+- [x] Guard test covers every `*.manifest.json` in `packages/katlux-mcp-helper/src/data/` and fails when an options object is passed as a symmetric provider constructor's first argument (verified by temporarily reintroducing the old recipe)
+- [x] Showcase pages and skill files audited; any remaining options-object constructor examples corrected
+- [x] `npm --workspace=@katlux/mcp-helper run build:manifests`, `npm run ai:test`, and `npm run ai:check` pass
