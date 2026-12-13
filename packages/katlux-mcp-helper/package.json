@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/mcp-helper",
-	"version": "0.1.0-alpha.27",
+	"version": "0.1.0-alpha.28",
 	"description": "Katlux UI Toolkit & Data Providers plugin for @katlux/mcp-core (component/provider/token queries, scaffolding, validation, and Katlux AST enricher)",
 	"author": "Katlux",
 	"license": "Apache-2.0",
@@ -47,7 +47,7 @@
 		}
 	},
 	"dependencies": {
-		"@katlux/mcp-core": "^0.1.0-alpha.27",
+		"@katlux/mcp-core": "^0.1.0-alpha.28",
 		"zod": "^3.24.2"
 	},
 	"devDependencies": {

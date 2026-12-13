@@ -44,15 +44,15 @@ await provider.setData([
 
 | Package | Version | Description | Install Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.1-alpha.148` | Core UI toolkit, components, presets, and Nuxt module | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.1-alpha.135` | Data providers, client/server caching, AEAD & searchable encryption | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.1-alpha.122` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.1-alpha.53` | Dark mode preset & styling variables | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.1-alpha.122` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.1-alpha.122` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
-| `@katlux/mcp-core` | `0.1.0-alpha.27` | Model Context Protocol (MCP) core server & plugin host | `npm install @katlux/mcp-core@alpha` |
-| `@katlux/mcp-helper` | `0.1.0-alpha.27` | Katlux UI & DataProvider MCP tools plugin | `npm install @katlux/mcp-helper@alpha` |
-| `@katlux/mcp-workflow` | `0.1.0-alpha.27` | Schema-enforced AI task & workflow MCP plugin | `npm install @katlux/mcp-workflow@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.149` | Core UI toolkit, components, presets, and Nuxt module | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.136` | Data providers, client/server caching, AEAD & searchable encryption | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.123` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.54` | Dark mode preset & styling variables | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.123` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.123` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/mcp-core` | `0.1.0-alpha.28` | Model Context Protocol (MCP) core server & plugin host | `npm install @katlux/mcp-core@alpha` |
+| `@katlux/mcp-helper` | `0.1.0-alpha.28` | Katlux UI & DataProvider MCP tools plugin | `npm install @katlux/mcp-helper@alpha` |
+| `@katlux/mcp-workflow` | `0.1.0-alpha.28` | Schema-enforced AI task & workflow MCP plugin | `npm install @katlux/mcp-workflow@alpha` |
 
 > [!IMPORTANT]
 > Katlux packages are published under the `@alpha` dist-tag on npm. Always append `@alpha` when installing or running CLI commands (plain `npm install @katlux/toolkit` or unversioned `npx @katlux/toolkit` resolves to an older unsupported `latest` snapshot).
