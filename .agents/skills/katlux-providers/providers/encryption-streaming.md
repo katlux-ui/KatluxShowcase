@@ -10,20 +10,21 @@
 Streaming AEAD cipher for large files, document payloads, media, and archives using native Web Streams (`TransformStream`). Built on the **STREAM** construction (Hoang, Reyhanitabar, Rogaway, Vizár — 2015) using AES-256-GCM, per-stream wrapped DEKs, deterministic 96-bit nonces, and authenticated header binding.
 
 > [!NOTE]
-> The wire format is Katlux-specific (`KTLXSTRM\x02`) and is **not** interoperable with Tink, `age`, or libsodium.
+> The wire format is Katlux-specific (`KTLXSTRM\x03`) and is **not** interoperable with Tink, `age`, or libsodium.
 
 ---
 
-## 2. Wire Format (Version 2)
+## 2. Wire Format (Version 3)
 
 | Field | Size | Description |
 | :--- | :--- | :--- |
 | **Magic** | 8 bytes | ASCII `KTLXSTRM` (`0x4B 0x54 0x4C 0x58 0x53 0x54 0x52 0x4D`) |
-| **Version** | 1 byte | `0x02` (outbound streams always write v2; legacy v1 `0x01` saltless streams remain readable on decryption) |
+| **Version** | 1 byte | `0x03` (outbound streams always write v3; v2 `0x02` and v1 `0x01` headers remain readable on decryption) |
 | **Algorithm** | 1 byte | `0x01` (AES-256-GCM) |
 | **Chunk Size** | 4 bytes | Plaintext bytes per block (uint32 BE, default `65536`, range `4096..4194304`) |
 | **Nonce Prefix** | 7 bytes | Cryptographically random bytes generated per stream |
 | **KDF Salt** | 16 bytes | Cryptographically random per-stream salt (used for PBKDF2 wrapping-key derivation) |
+| **KDF Iterations** | 4 bytes | PBKDF2 iteration count (uint32 BE; `0` when non-PBKDF2 key wrapping is used). Enables self-describing decryption when `options.kdfIterations` is omitted |
 | **KID Length + KID** | 1 + $n$ bytes | UTF-8 key identifier string ($n \le 255$, `0` if absent) |
 | **Wrapped DEK Length + DEK** | 2 + $m$ bytes | uint16 BE length + binary wrapped 256-bit AES-GCM data encryption key |
 
@@ -83,5 +84,5 @@ const nodeEncryptedStream = Readable.fromWeb(encryptedWebStream)
 - **Header Tamper Resistance**: Modifying any byte in the magic, version, algorithm, chunk size, nonce prefix, kid, or wrapped DEK invalidates the AAD tag and aborts with `ERR_STREAM_AUTH_FAILED`.
 - **Truncation Defense**: Dropping chunks or cutting the stream prematurely fails with `ERR_STREAM_TRUNCATED` on `flush()`.
 - **Reordering & Extension Defense**: Swapping blocks or appending unauthorized chunks alters nonces or final flags, immediately throwing `ERR_STREAM_AUTH_FAILED`.
-- **PBKDF2 Iteration Bounds**: Passphrase-wrapped streams default to `600,000` PBKDF2 iterations and strictly enforce `[1,000, maxAllowedIterations (1,000,000)]`, throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` or `ERR_EXCESSIVE_KDF_ITERATIONS` without silent clamping.
+- **PBKDF2 Iteration Bounds**: Passphrase-wrapped streams default to `600,000` PBKDF2 iterations, embed the iteration count in the v3 header for self-describing decryption, and strictly enforce `[1,000, maxAllowedIterations (1,000,000)]` on both explicit options and header-embedded iterations, throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` or `ERR_EXCESSIVE_KDF_ITERATIONS` without silent clamping. Explicit `options.kdfIterations` on decrypt takes precedence over the header-embedded value with no silent fallback.
 - **Strict Explicit Key Types (No Base64 String Heuristics)**: All `string` keys (including 43–44 character base64-looking strings) are unconditionally treated as passphrases and stretched via PBKDF2 with the per-stream salt. Raw 128/192/256-bit wrapping keys must be supplied explicitly as `Uint8Array` / `ArrayBuffer` or `CryptoKey`. Invalid key types (plain/options objects, JWK objects, numbers, booleans, dates, arrays) are rejected via `assertValidKeyMaterial` (`ERR_INVALID_KEY_TYPE`).

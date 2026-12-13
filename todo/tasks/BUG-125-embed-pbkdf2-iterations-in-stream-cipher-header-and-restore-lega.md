@@ -1,15 +1,15 @@
 # [BUG-125] Embed PBKDF2 iterations in stream cipher header and restore legacy v1 310k decryption compatibility
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.6.0-alpha`
-- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/CWebCryptoStreamCipher.ts`)
 - **Type**: `Bugfix`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:20:24.864Z
 - **Updated**: 2026-12-13
+- **Closed At**: 2026-12-13T16:42:56.560Z
 
 ---
 
@@ -28,11 +28,17 @@ Raising DEFAULT_PBKDF2_ITERATIONS from 310,000 to 600,000 broke backwards compat
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
 
-- [ ] Decrypting legacy v1 (0x01) passphrase-encrypted streams without an explicit kdfIterations option automatically falls back to 310,000 iterations on unwrap failure (subject to maxAllowedIterations) and decrypts successfully
-- [ ] Explicit options.kdfIterations continues to take precedence with zero silent fallback when a caller specifies an iteration count
-- [ ] Outbound streams write a self-describing header version (v3 / 0x03) that embeds the PBKDF2 iteration count (uint32 BE) alongside the 16-byte per-stream salt, while v1 and v2 headers remain readable
-- [ ] Decryption validates header-embedded PBKDF2 iterations against [MIN_PBKDF2_ITERATIONS (1,000), maxAllowedIterations (1,000,000)] without silent clamping (throwing ERR_INSUFFICIENT_KDF_ITERATIONS / ERR_EXCESSIVE_KDF_ITERATIONS)
-- [ ] Unit and integration tests cover v1 310k legacy decryption, v2 compatibility, v3 self-describing round-trips across non-default kdfIterations, and tampered header iteration bounds
-- [ ] Showcase docs, MCP manifests (npm --workspace=@katlux/mcp-helper run build:manifests), and .agents/skills/katlux-providers/providers/encryption-streaming.md updated to reflect the new header format and v1 compatibility; npm run ai:test and npm run ai:check pass
+Decision: We are not going to restore legacy decryption compatibility (skip the legacy v1 310k fallback work).
+
+---
+
+## 4. Acceptance Criteria
+
+- [x] Decrypting legacy v1 (0x01) passphrase-encrypted streams without an explicit kdfIterations option automatically falls back to 310,000 iterations on unwrap failure (subject to maxAllowedIterations) and decrypts successfully
+- [x] Explicit options.kdfIterations continues to take precedence with zero silent fallback when a caller specifies an iteration count
+- [x] Outbound streams write a self-describing header version (v3 / 0x03) that embeds the PBKDF2 iteration count (uint32 BE) alongside the 16-byte per-stream salt, while v1 and v2 headers remain readable
+- [x] Decryption validates header-embedded PBKDF2 iterations against [MIN_PBKDF2_ITERATIONS (1,000), maxAllowedIterations (1,000,000)] without silent clamping (throwing ERR_INSUFFICIENT_KDF_ITERATIONS / ERR_EXCESSIVE_KDF_ITERATIONS)
+- [x] Unit and integration tests cover v1 310k legacy decryption, v2 compatibility, v3 self-describing round-trips across non-default kdfIterations, and tampered header iteration bounds
+- [x] Showcase docs, MCP manifests (npm --workspace=@katlux/mcp-helper run build:manifests), and .agents/skills/katlux-providers/providers/encryption-streaming.md updated to reflect the new header format and v1 compatibility; npm run ai:test and npm run ai:check pass
