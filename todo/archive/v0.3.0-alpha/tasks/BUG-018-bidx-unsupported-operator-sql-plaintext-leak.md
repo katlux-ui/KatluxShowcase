@@ -5,7 +5,7 @@
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `rewriteEncryptedFilters.ts`
 - **Related Files**: `packages/katlux-providers/services/EncryptionProvider/rewriteEncryptedFilters.ts:180-191, 319-326`, `docs/skills/encryption-field-level.md:205-220`
-- **Related Task**: `[BUG-019]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-019-sql-rewriter-or-nand-nor-flattening.md)
+- **Related Task**: [`BUG-019`](./BUG-019-sql-rewriter-or-nand-nor-flattening.md)
 - **Assignee**: Antigravity
 
 ---

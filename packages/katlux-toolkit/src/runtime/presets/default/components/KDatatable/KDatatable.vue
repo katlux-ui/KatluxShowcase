@@ -10,7 +10,7 @@
 			ref="containerRef"
 			@scroll="props.virtualScroll ? onScroll($event) : undefined"
 			@keydown="handleKeyDown"
-			:tabindex="props.virtualScroll ? 0 : undefined"
+			:tabindex="0"
 		)
 			KLoader(:loading="isLoading" overlay)
 			table(role="grid" :aria-busy="isLoading")
@@ -50,7 +50,7 @@
 						:style="getRowStyle(row, index)"
 					)
 						td.check(v-if="props.bulkActions && props.bulkActions.length > 0")
-							KCheckbox(:model-value="isRowSelected(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
+							KCheckbox(:model-value="isRowSelected(row)" :indeterminate="isRowIndeterminate(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
 						td(
 							v-for="visibleField in visibleFields || dpFields"
 							:key="visibleField"
@@ -84,16 +84,15 @@
 					)
 						td(:colspan="totalColspan")
 		.footer(v-if="!props.virtualScroll")
-			KBulkActions.bulk-actions(v-if="props.bulkActions && props.bulkActions.length > 0" :bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :totalCount="dpRowCount" :filter="activeFilter")
+			KBulkActions.bulk-actions(v-if="props.bulkActions && props.bulkActions.length > 0" :bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :totalCount="dpRowCount" :filter="activeFilter" :idKey="rowIdKey" :datasetRows="inMemoryDatasetRows")
 			KPagination.pagination(:dataProvider="props.dataProvider" :urlPageParam="props.urlPageParam" @update:currentPage="emit('update:currentPage', $event)" @update:pageSize="emit('update:pageSize', $event)")
 		.footer.virtual-footer(v-else-if="props.bulkActions && props.bulkActions.length > 0")
-			KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :totalCount="dpRowCount" :filter="activeFilter")
+			KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :totalCount="dpRowCount" :filter="activeFilter" :idKey="rowIdKey" :datasetRows="inMemoryDatasetRows")
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { ADataProvider } from '@katlux/providers'
-import type { IKDatatableAction } from '@katlux/providers'
+import { computed, type Component, type Slot } from 'vue'
+import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 
@@ -104,20 +103,20 @@ const props = withDefaults(defineProps<{
 	visibleFields?: Array<string> | null
 	rowActions?: Array<IKDatatableAction>
 	bulkActions?: Array<IKDatatableAction>
-	selectedRows?: any[]
+	selectedRows?: TDataRow[]
 	selectAll?: boolean
 	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
+	unselectedRows?: TDataRow[]
 	currentPage?: number
 	pageSize?: number
-	cellSlots?: Record<string, any>
-	headerSlots?: Record<string, any>
+	cellSlots?: Record<string, Slot | Component | undefined>
+	headerSlots?: Record<string, Slot | Component | undefined>
 	columnHeaders?: Record<string, string>
 	columnWidths?: Record<string, string>
 	emptyStateText?: string
 	emptyFilterStateText?: string
 	virtualScroll?: boolean
-	itemHeight?: number | ((row: any, index: number) => number)
+	itemHeight?: number | ((row: TDataRow, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
 	urlPageParam?: string
@@ -139,12 +138,10 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-	(e: 'update:selectedRows', value: any[]): void
+	(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void
 	(e: 'update:selectAll', value: boolean): void
-	(e: 'update:unselectedRows', value: any[]): void
 	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
-	(e: 'update:currentPage', value: number): void
-	(e: 'update:pageSize', value: number): void
+	(e: 'update:currentPage' | 'update:pageSize', value: number): void
 }>()
 
 // Bi-directional binding helpers
@@ -165,43 +162,42 @@ const unselectedRows = computed({
 
 const selectAllScope = computed({
 	get: () => props.selectAllScope,
-	set: (val) => emit('update:selectAllScope', val as any)
+	set: (val) => {
+		if (val) emit('update:selectAllScope', val)
+	}
 })
 
 const pageSize = computed({
 	get: () => props.pageSize,
-	set: (val) => emit('update:pageSize', val as any)
+	set: (val) => {
+		if (val !== undefined) emit('update:pageSize', val)
+	}
 })
 
 const {
 	datatableItems,
+	inMemoryDatasetRows,
 	displayRows,
 	startIndex,
-	endIndex,
 	topSpacerHeight,
 	bottomSpacerHeight,
 	containerRef,
 	onScroll,
-	scrollToIndex,
 	containerCssVars,
-	scrollTop,
 	rowIdKey,
 	getRowKey,
 	isRowSelected,
+	isRowIndeterminate,
 	isAllSelected,
 	isIndeterminate,
-	pageSelectedCount,
 	handleSelectAll,
 	toggleRow,
-	effectiveSelectAllScope,
 	focusedIndex,
 	handleKeyDown,
 	effectivePageSize,
 	isLoading,
-	pageRows,
 	dpRowCount,
 	dpFilter,
-	dpSortList,
 	dpFields,
 	activeFilter,
 	isCellEncrypted
@@ -228,7 +224,7 @@ const getHeaderSlot = (fieldName: string) => {
 	return props.headerSlots?.[slotName] || props.cellSlots?.[slotName]
 }
 
-const getRowStyle = (row: any, index: number) => {
+const getRowStyle = (row: TDataRow, index: number) => {
 	if (typeof props.itemHeight !== 'function') return undefined
 	const absIndex = props.virtualScroll ? startIndex.value + index : index
 	const h = props.itemHeight(row, absIndex)

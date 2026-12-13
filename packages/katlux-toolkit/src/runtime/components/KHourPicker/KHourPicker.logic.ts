@@ -1,19 +1,7 @@
-import { ref, watch, onMounted, computed, type PropType } from 'vue'
+import { ref, watch, type PropType } from 'vue'
+import type { KHourPickerProps } from '@katlux/toolkit/types'
 
-export interface KHourPickerProps {
-	label?: string
-	step?: number
-	format?: string
-	startHour?: string
-	endHour?: string
-	modelValue?: string
-	placeholder?: string
-	disabled?: boolean
-	isOpen?: boolean
-	showClear?: boolean
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-}
+export type { KHourPickerProps } from '@katlux/toolkit/types'
 
 export const KHourPickerDefaultProps = {
 	label: {

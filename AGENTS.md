@@ -23,3 +23,8 @@ Before running any codebase inspection or exploration:
 6. **Consolidated `edit_file` Calls (Max 1–2 per File)**:
    - Plan all changes for a file before editing and combine adjacent hunks into **1–2 contiguous `edit_file` calls per file**. NEVER make 5–10 separate micro-edits on the same file.
 7. **`run_command` is reserved strictly for**: `npm run ai:test`, `npm run ai:check`, build scripts, and git operations.
+8. **Mandatory Post-Update Docs, MCP & Skills Sync**: After any code, API, or behavior update (before closing a task), always check and update:
+   - Affected showcase documentation pages (`apps/showcase/pages/**`)
+   - Affected MCP manifests (`packages/katlux-mcp-helper/scripts/manifests/**`) and rebuild generated MCP data (`npm --workspace=@katlux/mcp-helper run build:manifests`)
+   - Affected skill files (`.agents/skills/**`)
+9. **No Internal Todo/Task IDs in Public Artifacts**: NEVER mention internal `todo/` paths or task/bug/debt/RFC IDs (e.g., `TASK-XXX`, `BUG-XXX`, `DEBT-XXX`, `RFC-XXX`) in showcase documentation pages (`apps/showcase/pages/**`), MCP manifests/tools (`packages/katlux-mcp-helper/**`), skill files (`.agents/skills/**`), test files (descriptions/comments), or test filenames. Describe the feature, contract, or behavior directly instead.

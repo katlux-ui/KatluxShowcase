@@ -10,6 +10,20 @@ import { randomBytes, toBase64, fromBase64 } from './encodingUtils'
 import { deriveAuthAndEncryptionKeys } from './keyDerivation'
 import { CKeyManager } from '../CKeyManager'
 
+interface ICodedError extends Error {
+	code?: string
+}
+
+function createCodedError(message: string, code: string): ICodedError {
+	const err: ICodedError = new Error(message)
+	err.code = code
+	return err
+}
+
+function toErrorMessage(err: unknown): string {
+	return err instanceof Error ? err.message : String(err)
+}
+
 /**
  * Encrypts raw bytes (e.g. PKCS#8 private key) into a standardized Katlux AES-GCM envelope.
  *
@@ -116,9 +130,7 @@ export async function decryptPayload(
 	try {
 		return await subtle.decrypt(decryptParams, key, ciphertextBytes as BufferSource)
 	} catch {
-		const error = new Error('[CKeyManager] ERR_REKEY_DECRYPT_FAILED: Decryption of encrypted payload failed.')
-		;(error as any).code = 'ERR_REKEY_DECRYPT_FAILED'
-		throw error
+		throw createCodedError('[CKeyManager] ERR_REKEY_DECRYPT_FAILED: Decryption of encrypted payload failed.', 'ERR_REKEY_DECRYPT_FAILED')
 	} finally {
 		iv.fill(0)
 		ciphertextBytes.fill(0)
@@ -192,9 +204,7 @@ export async function rekeyEncryptedPayload(
 			decryptedBuffer = await subtle.decrypt(decryptParams, oldKey, ciphertextBytes as BufferSource)
 			decryptedBytes = new Uint8Array(decryptedBuffer)
 		} catch {
-			const err = new Error('[CKeyManager] ERR_REKEY_DECRYPT_FAILED: Decryption of encrypted payload failed.')
-			;(err as any).code = 'ERR_REKEY_DECRYPT_FAILED'
-			throw err
+			throw createCodedError('[CKeyManager] ERR_REKEY_DECRYPT_FAILED: Decryption of encrypted payload failed.', 'ERR_REKEY_DECRYPT_FAILED')
 		}
 
 		// 2. Generate fresh 96-bit IV for re-encryption
@@ -269,9 +279,7 @@ export async function rekeyUserKeypair(params: IRekeyKeypairParams): Promise<IRe
 		throw new Error('[CKeyManager] newPassphrase is required and must be a string.')
 	}
 	if (params.newPassphrase === params.currentPassphrase) {
-		const err = new Error('[CKeyManager] ERR_REKEY_SAME_PASSPHRASE: New passphrase must be different from current passphrase.')
-		;(err as any).code = 'ERR_REKEY_SAME_PASSPHRASE'
-		throw err
+		throw createCodedError('[CKeyManager] ERR_REKEY_SAME_PASSPHRASE: New passphrase must be different from current passphrase.', 'ERR_REKEY_SAME_PASSPHRASE')
 	}
 	if (!params.encryptedPrivateKey || !params.encryptedSigningKey) {
 		throw new Error('[CKeyManager] Both encryptedPrivateKey and encryptedSigningKey payloads are required.')
@@ -308,9 +316,7 @@ export async function rekeyUserKeypair(params: IRekeyKeypairParams): Promise<IRe
 			aad: params.signingKeyAad
 		})
 	} catch {
-		const err = new Error('[CKeyManager] ERR_INVALID_CURRENT_PASSPHRASE: Current passphrase failed authentication/decryption.')
-		;(err as any).code = 'ERR_INVALID_CURRENT_PASSPHRASE'
-		throw err
+		throw createCodedError('[CKeyManager] ERR_INVALID_CURRENT_PASSPHRASE: Current passphrase failed authentication/decryption.', 'ERR_INVALID_CURRENT_PASSPHRASE')
 	} finally {
 		if (testPrivateKeyBytes) new Uint8Array(testPrivateKeyBytes).fill(0)
 		if (testSigningKeyBytes) new Uint8Array(testSigningKeyBytes).fill(0)
@@ -377,8 +383,8 @@ export async function rekeyUserKeypair(params: IRekeyKeypairParams): Promise<IRe
 
 		if (params.publicKeys) {
 			if (params.publicKeys.encryption) {
-				const rsaAlgo = params.publicKeys.encryption.algorithm as any
-				const hashName = rsaAlgo.hash?.name || (typeof rsaAlgo.hash === 'string' ? rsaAlgo.hash : 'SHA-256')
+				const rsaAlgo = params.publicKeys.encryption.algorithm as Partial<RsaHashedKeyAlgorithm> & { hash?: string | { name?: string } }
+				const hashName = (typeof rsaAlgo.hash === 'object' ? rsaAlgo.hash?.name : rsaAlgo.hash) || 'SHA-256'
 				let rsaPrivKey: CryptoKey
 				try {
 					rsaPrivKey = await subtle.importKey(
@@ -388,10 +394,8 @@ export async function rekeyUserKeypair(params: IRekeyKeypairParams): Promise<IRe
 						false,
 						['decrypt']
 					)
-				} catch (importErr: any) {
-					const err = new Error(`[CKeyManager] ERR_REKEY_KEYPAIR_MISMATCH: Failed to import rekeyed RSA private key: ${importErr.message}`)
-					;(err as any).code = 'ERR_REKEY_KEYPAIR_MISMATCH'
-					throw err
+				} catch (importErr: unknown) {
+					throw createCodedError(`[CKeyManager] ERR_REKEY_KEYPAIR_MISMATCH: Failed to import rekeyed RSA private key: ${toErrorMessage(importErr)}`, 'ERR_REKEY_KEYPAIR_MISMATCH')
 				}
 
 				const probe = randomBytesFn(32)
@@ -399,10 +403,8 @@ export async function rekeyUserKeypair(params: IRekeyKeypairParams): Promise<IRe
 				try {
 					const cipherProbe = await subtle.encrypt({ name: 'RSA-OAEP' }, params.publicKeys.encryption, probe as BufferSource)
 					decryptedProbeBuffer = await subtle.decrypt({ name: 'RSA-OAEP' }, rsaPrivKey, cipherProbe)
-				} catch (probeErr: any) {
-					const err = new Error(`[CKeyManager] ERR_REKEY_KEYPAIR_MISMATCH: RSA encrypt/decrypt round-trip verification failed: ${probeErr.message}`)
-					;(err as any).code = 'ERR_REKEY_KEYPAIR_MISMATCH'
-					throw err
+				} catch (probeErr: unknown) {
+					throw createCodedError(`[CKeyManager] ERR_REKEY_KEYPAIR_MISMATCH: RSA encrypt/decrypt round-trip verification failed: ${toErrorMessage(probeErr)}`, 'ERR_REKEY_KEYPAIR_MISMATCH')
 				}
 
 				const decryptedProbeBytes = new Uint8Array(decryptedProbeBuffer)
@@ -418,14 +420,12 @@ export async function rekeyUserKeypair(params: IRekeyKeypairParams): Promise<IRe
 				probe.fill(0)
 				decryptedProbeBytes.fill(0)
 				if (!match) {
-					const err = new Error('[CKeyManager] ERR_REKEY_KEYPAIR_MISMATCH: RSA round-trip decrypted probe does not match original.')
-					;(err as any).code = 'ERR_REKEY_KEYPAIR_MISMATCH'
-					throw err
+					throw createCodedError('[CKeyManager] ERR_REKEY_KEYPAIR_MISMATCH: RSA round-trip decrypted probe does not match original.', 'ERR_REKEY_KEYPAIR_MISMATCH')
 				}
 			}
 
 			if (params.publicKeys.signing) {
-				const ecdsaAlgo = params.publicKeys.signing.algorithm as any
+				const ecdsaAlgo = params.publicKeys.signing.algorithm as Partial<EcKeyAlgorithm>
 				const namedCurve = ecdsaAlgo.namedCurve || 'P-256'
 				const hashName = namedCurve === 'P-384' ? 'SHA-384' : namedCurve === 'P-521' ? 'SHA-512' : 'SHA-256'
 				let ecdsaPrivKey: CryptoKey
@@ -437,10 +437,8 @@ export async function rekeyUserKeypair(params: IRekeyKeypairParams): Promise<IRe
 						false,
 						['sign']
 					)
-				} catch (importErr: any) {
-					const err = new Error(`[CKeyManager] ERR_REKEY_KEYPAIR_MISMATCH: Failed to import rekeyed ECDSA signing key: ${importErr.message}`)
-					;(err as any).code = 'ERR_REKEY_KEYPAIR_MISMATCH'
-					throw err
+				} catch (importErr: unknown) {
+					throw createCodedError(`[CKeyManager] ERR_REKEY_KEYPAIR_MISMATCH: Failed to import rekeyed ECDSA signing key: ${toErrorMessage(importErr)}`, 'ERR_REKEY_KEYPAIR_MISMATCH')
 				}
 
 				const probe = randomBytesFn(32)
@@ -458,27 +456,21 @@ export async function rekeyUserKeypair(params: IRekeyKeypairParams): Promise<IRe
 						signature,
 						probe as BufferSource
 					)
-				} catch (signErr: any) {
-					const err = new Error(`[CKeyManager] ERR_REKEY_KEYPAIR_MISMATCH: ECDSA sign/verify check failed: ${signErr.message}`)
-					;(err as any).code = 'ERR_REKEY_KEYPAIR_MISMATCH'
-					throw err
+				} catch (signErr: unknown) {
+					throw createCodedError(`[CKeyManager] ERR_REKEY_KEYPAIR_MISMATCH: ECDSA sign/verify check failed: ${toErrorMessage(signErr)}`, 'ERR_REKEY_KEYPAIR_MISMATCH')
 				} finally {
 					probe.fill(0)
 				}
 				if (!valid) {
-					const err = new Error('[CKeyManager] ERR_REKEY_KEYPAIR_MISMATCH: ECDSA signature did not verify against public signing key.')
-					;(err as any).code = 'ERR_REKEY_KEYPAIR_MISMATCH'
-					throw err
+					throw createCodedError('[CKeyManager] ERR_REKEY_KEYPAIR_MISMATCH: ECDSA signature did not verify against public signing key.', 'ERR_REKEY_KEYPAIR_MISMATCH')
 				}
 			}
 		}
-	} catch (selfCheckErr: any) {
-		if (selfCheckErr.code === 'ERR_REKEY_KEYPAIR_MISMATCH') {
+	} catch (selfCheckErr: unknown) {
+		if ((selfCheckErr as ICodedError | null)?.code === 'ERR_REKEY_KEYPAIR_MISMATCH') {
 			throw selfCheckErr
 		}
-		const err = new Error(`[CKeyManager] ERR_REKEY_KEYPAIR_MISMATCH: Self-check verification failed: ${selfCheckErr.message}`)
-		;(err as any).code = 'ERR_REKEY_KEYPAIR_MISMATCH'
-		throw err
+		throw createCodedError(`[CKeyManager] ERR_REKEY_KEYPAIR_MISMATCH: Self-check verification failed: ${toErrorMessage(selfCheckErr)}`, 'ERR_REKEY_KEYPAIR_MISMATCH')
 	} finally {
 		if (checkRsaBytes) checkRsaBytes.fill(0)
 		if (checkEcdsaBytes) checkEcdsaBytes.fill(0)

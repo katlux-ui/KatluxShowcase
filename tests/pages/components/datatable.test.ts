@@ -1,8 +1,9 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { ref, h } from 'vue'
-import { mount, config } from '@vue/test-utils'
-import { routeLocationKey } from 'vue-router'
+import { mount, config, flushPromises } from '@vue/test-utils'
+import { routeLocationKey, routerKey } from 'vue-router'
 import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
+import { allowExpectedWarnings } from '../../setup'
 import DatatablePage from '~/pages/components/datatable.vue'
 import KDatatable from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import KPagination from '#toolkit/components/KPagination/KPagination.global.vue'
@@ -18,76 +19,86 @@ config.global.provide = {
     matched: [],
     params: {},
     meta: {}
+  },
+  [routerKey as symbol]: {
+    push: vi.fn(),
+    replace: vi.fn(),
+    back: vi.fn()
   }
 }
-
-beforeAll(() => {
-  vi.spyOn(console, 'warn').mockImplementation(() => {})
-  vi.spyOn(console, 'error').mockImplementation(() => {})
-})
-
-afterAll(() => {
-  vi.restoreAllMocks()
-})
 
 describe('Datatable Component Page (apps/showcase/pages/components/datatable.vue)', () => {
 
   it('should render datatable page and display data tables interactively', async () => {
-    const wrapper = mount(DatatablePage, {
-      global: {
-        provide: {
-          [routeLocationKey as symbol]: {
-            path: '/components/datatable',
-            query: {},
-            hash: '',
-            fullPath: '/components/datatable',
-            matched: [],
-            params: {},
-            meta: {}
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ rows: [], rowCount: 0, totalCount: 0 }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' }
+    })))
+    vi.stubGlobal('$fetch', vi.fn(async () => ({ rows: [], rowCount: 0, totalCount: 0, key: '', hmacKey: '' })))
+
+    try {
+      await allowExpectedWarnings(async () => {
+        const wrapper = mount(DatatablePage, {
+          global: {
+            provide: {
+              [routeLocationKey as symbol]: {
+                path: '/components/datatable',
+                query: {},
+                hash: '',
+                fullPath: '/components/datatable',
+                matched: [],
+                params: {},
+                meta: {}
+              }
+            },
+            components: {
+              KDatatable,
+              KPagination,
+              KButton,
+              ClientOnly: {
+                render(this: any) { return this.$slots.default?.() }
+              }
+            },
+            stubs: {
+              KTabs: { render(this: any) { return h('div', this.$slots.default?.()) } },
+              KTabItem: { render(this: any) { return h('div', this.$slots.default?.()) } },
+              ShowcaseViewer: { render(this: any) { return h('div', [this.$slots.showcase?.(), this.$slots.code?.()]) } },
+              CodeBlock: { render(this: any) { return h('div', this.$slots.default?.()) } },
+              KGrid: { render(this: any) { return h('div', this.$slots.default?.()) } },
+              KPanel: { render(this: any) { return h('div', [this.$slots.header?.(), this.$slots.default?.()]) } },
+              KTooltip: { render(this: any) { return h('div', this.$slots.default?.()) } },
+              KTextbox: true,
+              KCombobox: true,
+              KLoader: true,
+              KCheckbox: true,
+              KIcon: true,
+              KBulkActions: true,
+              NuxtLink: true
+            }
           }
-        },
-        components: {
-          KDatatable,
-          KPagination,
-          KButton,
-          ClientOnly: {
-            render(this: any) { return this.$slots.default?.() }
-          }
-        },
-        stubs: {
-          KTabs: { render(this: any) { return h('div', this.$slots.default?.()) } },
-          KTabItem: { render(this: any) { return h('div', this.$slots.default?.()) } },
-          ShowcaseViewer: { render(this: any) { return h('div', [this.$slots.showcase?.(), this.$slots.code?.()]) } },
-          CodeBlock: { render(this: any) { return h('div', this.$slots.default?.()) } },
-          KGrid: { render(this: any) { return h('div', this.$slots.default?.()) } },
-          KPanel: { render(this: any) { return h('div', [this.$slots.header?.(), this.$slots.default?.()]) } },
-          KTooltip: { render(this: any) { return h('div', this.$slots.default?.()) } },
-          KTextbox: true,
-          KCombobox: true,
-          KLoader: true,
-          KCheckbox: true,
-          KIcon: true,
-          KBulkActions: true,
-          NuxtLink: true
-        }
-      }
-    })
+        })
 
-    const datatables = wrapper.findAllComponents(KDatatable)
-    expect(datatables.length).toBeGreaterThan(0)
+        const datatables = wrapper.findAllComponents(KDatatable)
+        expect(datatables.length).toBeGreaterThan(0)
 
-    const virtualTable = datatables.find(d => d.props('virtualScroll') === true)
-    expect(virtualTable).toBeDefined()
-    expect(virtualTable?.props('bulkActions')).toBeDefined()
-    expect(virtualTable?.props('bulkActions')?.length).toBeGreaterThan(0)
+        const virtualTable = datatables.find(d => d.props('virtualScroll') === true)
+        expect(virtualTable).toBeDefined()
+        expect(virtualTable?.props('bulkActions')).toBeDefined()
+        expect(virtualTable?.props('bulkActions')?.length).toBeGreaterThan(0)
 
-    // BUG-034: Verify showcase architecture badge and trust model disclosure
-    const pageHtml = wrapper.html()
-    expect(pageHtml).not.toContain('Wire Transport: Zero Plaintext Over HTTP')
-    expect(pageHtml).toContain('Architecture: Server-Side Blind Indexing Demo')
-    expect(pageHtml).toContain('Cryptographic Trust Model &amp; Blind Index Disclosure')
+        // Verify showcase architecture badge and trust model disclosure
+        const pageHtml = wrapper.html()
+        expect(pageHtml).not.toContain('Wire Transport: Zero Plaintext Over HTTP')
+        expect(pageHtml).toContain('Architecture: Server-Side Blind Indexing Demo')
+        expect(pageHtml).toContain('Cryptographic Trust Model &amp; Blind Index Disclosure')
 
-    wrapper.unmount()
+        await flushPromises()
+        wrapper.unmount()
+        await flushPromises()
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('should handle pagination correctly and update rendered table rows', async () => {

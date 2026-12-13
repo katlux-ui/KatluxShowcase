@@ -148,6 +148,11 @@ KTabs
 							td boolean
 							td true
 							td Re-runs refresh automatically on delete
+						tr
+							td maxCandidateRefillPages
+							td number
+							td 3
+							td Bounded maximum of sequential server page fetches per page load during encrypted candidate verification (hard cap: 20)
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Reactive state and methods for controlling the server-side data flow.
@@ -169,7 +174,15 @@ KTabs
 						tr
 							td rowCount
 							td Ref&lt;number&gt;
-							td Total records reported by the API
+							td Total records reported by the API (upper-bound approximation when isRowCountApproximate is true)
+						tr
+							td isRowCountApproximate
+							td boolean
+							td True when encrypted candidate verification has unverified server pages remaining; false when exact
+						tr
+							td rowCountMeta
+							td IRowCountMeta
+							td Structured accuracy bounds (accuracy, verifiedCount, upperBound, hasMore, refillCapped, refillPagesFetched)
 						tr
 							td loading
 							td Ref&lt;boolean&gt;
@@ -178,6 +191,18 @@ KTabs
 							td pageData
 							td Ref&lt;any[]&gt;
 							td Reactive array of the current page's results
+						tr
+							td unpaginatedData
+							td TRow[] | null
+							td Cached unpaginated rows from fetchAll() for the active query signature (null when invalidated)
+						tr
+							td allData
+							td TRow[]
+							td Returns cached unpaginatedData when valid for the current query, otherwise current page rows
+						tr
+							td fetchAll
+							td (opts?: { disableCache?: boolean; signal?: AbortSignal }) => Promise&lt;TRow[]&gt;
+							td Side-channel fetch for the full unpaginated dataset (pageSize: 0) into unpaginatedData/allData without mutating pageData, currentPage, pageSize, or rowCount
 						tr
 							td apiUrl
 							td Ref&lt;string&gt;

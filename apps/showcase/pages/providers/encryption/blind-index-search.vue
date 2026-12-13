@@ -228,6 +228,7 @@ KTabs
 
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue'
+import type { IRewrittenEncryptedFilters } from '@katlux/providers'
 import { useDemoCrypto } from '~/composables/useDemoCrypto'
 
 const { createEphemeralKey } = useDemoCrypto()
@@ -286,7 +287,7 @@ const hmacKeyring: Record<string, string> = {}
 const allEncryptedRecords = ref<IEncryptedRecord[]>([])
 const matchingRows = ref<IEncryptedRecord[]>([])
 const generatedCandidateTokens = ref<ICandidateToken[]>([])
-const rewrittenAst = ref<any>(null)
+const rewrittenAst = ref<IRewrittenEncryptedFilters | IDataFilter | null>(null)
 
 const hmacCryptoKeys: Record<string, CryptoKey> = {}
 
@@ -368,7 +369,7 @@ async function handleSearch() {
 	generatedCandidateTokens.value = tokens
 
 	// 2. Synthesize rewriteEncryptedFilters output
-	const rawFilter: any = {
+	const rawFilter: IDataFilter = {
 		operator: EDataFilterOperator.Equal,
 		field: { [selectedField.value]: term },
 		active: true

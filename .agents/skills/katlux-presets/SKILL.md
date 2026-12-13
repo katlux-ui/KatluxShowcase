@@ -39,10 +39,10 @@ Katlux preset scaffolding uses a single source of truth (`createPreset` engine).
 ### Option A: CLI Tool (`create-preset`)
 ```bash
 # Scaffolding based on another preset (e.g., 'modern'):
-npx @katlux/toolkit create-preset cyber-brand --base=modern
+npx @katlux/toolkit@alpha create-preset cyber-brand --base=modern
 
 # Scaffolding without a base preset (falls back directly to 'default'):
-npx @katlux/toolkit create-preset cyber-brand
+npx @katlux/toolkit@alpha create-preset cyber-brand
 ```
 
 ### Option B: Model Context Protocol (MCP) Tool (`katlux_scaffold`)

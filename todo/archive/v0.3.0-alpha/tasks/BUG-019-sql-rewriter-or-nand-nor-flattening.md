@@ -5,7 +5,7 @@
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` / `rewriteEncryptedFilters.ts`, `types/search.ts`
 - **Related Files**: `packages/katlux-providers/services/EncryptionProvider/rewriteEncryptedFilters.ts:39-53, 104-198`, `packages/katlux-providers/services/EncryptionProvider/types/search.ts:30-80`
-- **Related Task**: `[TASK-032]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-032-server-provider-encrypted-query-middleware.md)
+- **Related Task**: [`TASK-032`](../../v0.4.0-alpha/tasks/TASK-032-server-provider-encrypted-query-middleware.md)
 - **Assignee**: Unassigned
 
 ---

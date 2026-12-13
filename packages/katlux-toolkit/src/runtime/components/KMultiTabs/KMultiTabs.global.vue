@@ -1,11 +1,11 @@
 <script lang="ts" setup>
-import { useKMultiTabsLogic, KMultiTabsDefaultProps } from './KMultiTabs.logic'
+import { useKMultiTabsLogic, KMultiTabsDefaultProps, type KMultiTabsEmits } from './KMultiTabs.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KMultiTabsDefault from '../../presets/default/components/KMultiTabs/KMultiTabs.vue'
 
 const props = defineProps(KMultiTabsDefaultProps)
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<KMultiTabsEmits>()
 
 const { groups, addTab, splitScreen, closeSplit } = useKMultiTabsLogic(props, emit)
 

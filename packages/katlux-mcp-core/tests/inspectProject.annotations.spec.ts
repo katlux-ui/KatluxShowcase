@@ -11,7 +11,7 @@ import {
 	extractAnnotations
 } from '../src/introspection/scanner.js'
 
-describe('TASK-060: Inline @workaround / TODO indexing & package version trigger', () => {
+describe('Inline @workaround / TODO indexing & package version trigger', () => {
 	describe('compareSemver & evaluatePackageGate', () => {
 		it('correctly compares semantic versions and prereleases', () => {
 			expect(compareSemver('2.3.1', '2.3.0')).toBeGreaterThan(0)

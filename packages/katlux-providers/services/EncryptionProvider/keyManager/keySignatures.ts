@@ -13,15 +13,34 @@ import {
 	getSafeKeyIdentifier,
 	getLruCacheEntry,
 	setLruCacheEntry,
-	DEFAULT_PBKDF2_ITERATIONS,
-	DEFAULT_MAX_ALLOWED_ITERATIONS,
-	assertMaxAllowedIterations
+	resolveAndValidatePbkdf2Iterations,
+	assertValidKeyMaterial,
+	isCryptoKeyLike,
+	toKeyUint8Array
 } from '../cryptoUtils'
 import { fromBase64, toBase64 } from './encodingUtils'
 import { normalizeFilterValue, type INormalizeOptions } from '../../utils/normalization'
 
 /** Current blind-index HMAC framing protocol identifier (length-prefixed framing). */
-export const BLIND_INDEX_FRAMING_VERSION = 'lp1'
+export const BLIND_INDEX_FRAMING_VERSION = 'lp1' as const
+
+/** Supported blind-index HMAC framing protocol versions. */
+export type TBlindIndexFraming = typeof BLIND_INDEX_FRAMING_VERSION
+
+/**
+ * Validates that a blind-index framing identifier is supported.
+ * Only length-prefixed `'lp1'` framing is supported; legacy unframed tokens are rejected
+ * and must be re-indexed from AES-GCM ciphertext via `reencryptDataset` / `reencryptBatch`.
+ */
+export function assertSupportedBlindIndexFraming(framing: unknown): void {
+	if (framing !== undefined && framing !== BLIND_INDEX_FRAMING_VERSION) {
+		const err: Error & { code?: string } = new Error(
+			`[CKeyManager] ERR_BIDX_UNSUPPORTED_FRAMING: Unsupported blind-index framing "${String(framing)}". Only length-prefixed "${BLIND_INDEX_FRAMING_VERSION}" framing is supported; legacy unframed tokens must be re-indexed from AES-GCM ciphertext via reencryptDataset.`
+		)
+		err.code = 'ERR_BIDX_UNSUPPORTED_FRAMING'
+		throw err
+	}
+}
 
 /**
  * Parameters that determine blind-index token compatibility across writers and queries.
@@ -29,8 +48,8 @@ export const BLIND_INDEX_FRAMING_VERSION = 'lp1'
 export interface IBlindIndexSchemeOptions extends INormalizeOptions {
 	/** Whether tokens omit field+type domain separation (default: false -> 'field-type') */
 	legacyUnscopedTokens?: boolean
-	/** Framing protocol version (default: 'lp1') */
-	framing?: 'lp1' | 'legacy-unframed'
+	/** Framing protocol version (only length-prefixed 'lp1' is supported) */
+	framing?: TBlindIndexFraming
 	/** Whether `kid` is explicitly framed into HMAC input (default: false) */
 	includeKidInHmac?: boolean
 	/** Optional explicit `kid` if passed to `computeBlindIndex` */
@@ -43,6 +62,7 @@ export interface IBlindIndexSchemeOptions extends INormalizeOptions {
  * Persisting this identifier alongside blind-index columns makes normalization or scope drift detectable.
  */
 export function computeBlindIndexSchemeId(options?: IBlindIndexSchemeOptions): string {
+	assertSupportedBlindIndexFraming(options?.framing)
 	const framing = options?.framing ?? BLIND_INDEX_FRAMING_VERSION
 	const scope = options?.legacyUnscopedTokens ? 'unscoped' : 'field-type'
 	const kidScope = (options?.includeKidInHmac || (options?.kid !== undefined && options.kid !== '')) ? '+kid' : ''
@@ -144,7 +164,7 @@ export async function getKeyFingerprint(
  * Objects are automatically serialized via canonicalizeJson() before hashing.
  */
 export async function sign(
-	data: any | string | Uint8Array,
+	data: unknown,
 	privateKey: CryptoKey
 ): Promise<string> {
 	const subtle = getSubtleCrypto()
@@ -167,7 +187,7 @@ export async function sign(
 		dataBytes = textEncoder.encode(canonical)
 	}
 
-	const namedCurve = (privateKey.algorithm as any).namedCurve || 'P-256'
+	const namedCurve = (privateKey.algorithm as Partial<EcKeyAlgorithm>).namedCurve || 'P-256'
 	const hashName = namedCurve === 'P-384' ? 'SHA-384' : namedCurve === 'P-521' ? 'SHA-512' : 'SHA-256'
 
 	const signatureBuffer = await subtle.sign(
@@ -186,7 +206,7 @@ export async function sign(
  * Verifies an ECDSA P-256 signature against original data or JSON object.
  */
 export async function verify(
-	data: any | string | Uint8Array,
+	data: unknown,
 	signature: string,
 	publicKey: CryptoKey
 ): Promise<boolean> {
@@ -216,7 +236,7 @@ export async function verify(
 			dataBytes = textEncoder.encode(canonical)
 		}
 
-		const namedCurve = (publicKey.algorithm as any).namedCurve || 'P-256'
+		const namedCurve = (publicKey.algorithm as Partial<EcKeyAlgorithm>).namedCurve || 'P-256'
 		const hashName = namedCurve === 'P-384' ? 'SHA-384' : namedCurve === 'P-521' ? 'SHA-512' : 'SHA-256'
 
 		return await subtle.verify(
@@ -252,16 +272,19 @@ export async function deriveBlindIndexHmacKey(
 		throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind indexing requires a dedicated HMAC key.')
 	}
 
-	let resolvedKey: any = typeof keyMaterial === 'function'
-		? await (keyMaterial as Function)()
+	const resolvedKey: unknown = typeof keyMaterial === 'function'
+		? await keyMaterial()
 		: keyMaterial
 
-	if (!resolvedKey) {
-		throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind indexing requires a dedicated HMAC key.')
-	}
+	assertValidKeyMaterial(resolvedKey, {
+		context: 'CKeyManager',
+		allowFunction: false,
+		allowCryptoKey: true,
+		emptyMessage: '[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind indexing requires a dedicated HMAC key.'
+	})
 
-	if (typeof resolvedKey !== 'string' && (resolvedKey as CryptoKey).algorithm) {
-		const cryptoKey = resolvedKey as CryptoKey
+	if (isCryptoKeyLike(resolvedKey)) {
+		const cryptoKey = resolvedKey
 		if (cryptoKey.algorithm && cryptoKey.algorithm.name === 'HMAC') {
 			return cryptoKey
 		}
@@ -275,9 +298,11 @@ export async function deriveBlindIndexHmacKey(
 			throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind index HMAC key passphrase cannot be empty.')
 		}
 
-		const targetIterations = options?.kdfIterations || DEFAULT_PBKDF2_ITERATIONS
-		const maxAllowed = options?.maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
-		assertMaxAllowedIterations(targetIterations, maxAllowed, '[CKeyManager]')
+		const targetIterations = resolveAndValidatePbkdf2Iterations({
+			optionsIterations: options?.kdfIterations,
+			optionsMaxAllowed: options?.maxAllowedIterations,
+			context: '[CKeyManager]'
+		})
 		const cacheKey = `${getSafeKeyIdentifier(resolvedKey)}:${targetIterations}`
 		const cachedKey = getLruCacheEntry(_bidxHmacKeyCache, cacheKey)
 		if (cachedKey) {
@@ -285,58 +310,63 @@ export async function deriveBlindIndexHmacKey(
 		}
 
 		// Stage 1: PBKDF2 stretching (600,000 iterations per OWASP recommendation; configurable for edge runtimes)
-		const baseKey = await subtle.importKey(
-			'raw',
-			textEncoder.encode(resolvedKey) as BufferSource,
-			'PBKDF2',
-			false,
-			['deriveBits']
-		)
+		const passphraseBytes = textEncoder.encode(resolvedKey)
+		let masterBits: ArrayBuffer | undefined
+		try {
+			const baseKey = await subtle.importKey(
+				'raw',
+				passphraseBytes as BufferSource,
+				'PBKDF2',
+				false,
+				['deriveBits']
+			)
 
-		const pbkdf2Salt = textEncoder.encode('katlux-blind-index-salt-v1') as BufferSource
-		const masterBits = await subtle.deriveBits(
-			{
-				name: 'PBKDF2',
-				salt: pbkdf2Salt,
-				iterations: targetIterations,
-				hash: 'SHA-256'
-			},
-			baseKey,
-			256
-		)
+			const pbkdf2Salt = textEncoder.encode('katlux-blind-index-salt-v1') as BufferSource
+			masterBits = await subtle.deriveBits(
+				{
+					name: 'PBKDF2',
+					salt: pbkdf2Salt,
+					iterations: targetIterations,
+					hash: 'SHA-256'
+				},
+				baseKey,
+				256
+			)
 
-		// Stage 2: HKDF expansion with domain separation 'katlux-blind-index'
-		const hkdfKey = await subtle.importKey(
-			'raw',
-			masterBits,
-			'HKDF',
-			false,
-			['deriveKey']
-		)
+			// Stage 2: HKDF expansion with domain separation 'katlux-blind-index'
+			const hkdfKey = await subtle.importKey(
+				'raw',
+				masterBits,
+				'HKDF',
+				false,
+				['deriveKey']
+			)
 
-		const derivedHmacKey = await subtle.deriveKey(
-			{
-				name: 'HKDF',
-				hash: 'SHA-256',
-				salt: textEncoder.encode('katlux-blind-index-salt-v1') as BufferSource,
-				info: textEncoder.encode('katlux-blind-index') as BufferSource
-			},
-			hkdfKey,
-			{ name: 'HMAC', hash: 'SHA-256', length: 256 },
-			false,
-			['sign']
-		)
+			const derivedHmacKey = await subtle.deriveKey(
+				{
+					name: 'HKDF',
+					hash: 'SHA-256',
+					salt: textEncoder.encode('katlux-blind-index-salt-v1') as BufferSource,
+					info: textEncoder.encode('katlux-blind-index') as BufferSource
+				},
+				hkdfKey,
+				{ name: 'HMAC', hash: 'SHA-256', length: 256 },
+				false,
+				['sign']
+			)
 
-		// Immediate zeroization of intermediate masterBits
-		new Uint8Array(masterBits).fill(0)
-
-		setLruCacheEntry(_bidxHmacKeyCache, cacheKey, derivedHmacKey)
-		return derivedHmacKey
+			setLruCacheEntry(_bidxHmacKeyCache, cacheKey, derivedHmacKey)
+			return derivedHmacKey
+		} finally {
+			// Immediate zeroization of intermediate passphrase bytes and masterBits
+			passphraseBytes.fill(0)
+			if (masterBits) {
+				new Uint8Array(masterBits).fill(0)
+			}
+		}
 	}
 
-	const rawBytes = resolvedKey instanceof Uint8Array
-		? resolvedKey
-		: new Uint8Array(resolvedKey as any)
+	const rawBytes = toKeyUint8Array(resolvedKey as Uint8Array | ArrayBuffer | ArrayBufferView)
 
 	if (rawBytes.byteLength === 0) {
 		throw new Error('[CKeyManager] ERR_BIDX_MISSING_HMAC_KEY: Blind index HMAC key material cannot be empty.')
@@ -368,10 +398,11 @@ export async function deriveBlindIndexHmacKey(
  * @returns Lowercase hexadecimal HMAC-SHA256 blind index hash (or `${tag}:${hex}` when `versionTag` is enabled).
  */
 export async function computeBlindIndex(
-	value: any,
+	value: unknown,
 	hmacKey: CryptoKey,
 	options?: IBlindIndexOptions
 ): Promise<string> {
+	assertSupportedBlindIndexFraming((options as { framing?: unknown } | undefined)?.framing)
 	if (value === null || value === undefined) return ''
 	const normalized = normalizeFilterValue(value, options)
 	if (!normalized) return ''

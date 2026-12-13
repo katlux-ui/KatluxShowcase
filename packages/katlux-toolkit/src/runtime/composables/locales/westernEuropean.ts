@@ -46,7 +46,14 @@ export const en: Record<string, string> = {
 	'List view': 'List view',
 	'Grid view': 'Grid view',
 	'List': 'List',
-	'Grid': 'Grid'
+	'Grid': 'Grid',
+	'Sun': 'Sun',
+	'Mon': 'Mon',
+	'Tue': 'Tue',
+	'Wed': 'Wed',
+	'Thu': 'Thu',
+	'Fri': 'Fri',
+	'Sat': 'Sat'
 }
 
 export const es: Record<string, string> = {

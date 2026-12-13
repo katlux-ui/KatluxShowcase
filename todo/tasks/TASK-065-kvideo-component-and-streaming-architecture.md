@@ -2,9 +2,10 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.4.0-alpha`
+- **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/toolkit` (`components/KVideo/**`, `composables/**`), `@katlux/providers` (`services/RequestProvider/**`)
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-24
 
 ---
 

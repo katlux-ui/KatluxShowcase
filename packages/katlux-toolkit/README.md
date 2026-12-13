@@ -1,6 +1,6 @@
 # @katlux/toolkit
 
-[![npm version](https://img.shields.io/badge/version-0.1.1--alpha.147-orange.svg)](https://www.npmjs.com/package/@katlux/toolkit)
+[![npm version](https://img.shields.io/badge/version-0.1.1--alpha.149-orange.svg)](https://www.npmjs.com/package/@katlux/toolkit)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 
 Core UI toolkit, WAI-ARIA accessible components, preset system, and Nuxt 3 module for the Katlux framework.
@@ -37,10 +37,14 @@ Katlux automatically:
 
 ```bash
 # Install AI skill references (.agents/skills/) into your project
-npx @katlux/toolkit katlux-ai-init --all
+npx @katlux/toolkit@alpha katlux-ai-init --all
 
 # Scaffold a custom visual preset
-npx @katlux/toolkit create-preset my-preset
+npx @katlux/toolkit@alpha create-preset my-preset
+
+# Inspect AI coding session token usage & weekly reports (Antigravity, Claude Code, Cursor, Codex)
+npx @katlux/toolkit@alpha katlux-tokens -p 1
+npx @katlux/toolkit@alpha katlux-tokens --report
 ```
 
 ## Documentation & Changelog

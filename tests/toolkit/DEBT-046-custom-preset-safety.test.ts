@@ -1,21 +1,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, h, ref, nextTick } from 'vue'
+import { allowExpectedWarnings } from '../setup'
+import { defineComponent, ref, nextTick } from 'vue'
 import * as appMock from '#app'
 import {
 	registerPresetComponents,
 	clearPresetComponentCache
-} from '../../packages/katlux-toolkit/src/runtime/composables/usePresetComponent'
-import { clickOutside } from '../../packages/katlux-toolkit/src/runtime/directives/clickOutside'
-import KCombobox from '../../packages/katlux-toolkit/src/runtime/components/KCombobox/KCombobox.global.vue'
-import KDropdown from '../../packages/katlux-toolkit/src/runtime/components/KDropdown/KDropdown.global.vue'
-import KContextMenu from '../../packages/katlux-toolkit/src/runtime/components/KContextMenu/KContextMenu.global.vue'
-import KTooltip from '../../packages/katlux-toolkit/src/runtime/components/KTooltip/KTooltip.global.vue'
-import KModal from '../../packages/katlux-toolkit/src/runtime/components/KModal/KModal.global.vue'
-import KCalendarMonth from '../../packages/katlux-toolkit/src/runtime/components/KCalendar/KCalendarMonth.global.vue'
-import KGantt from '../../packages/katlux-toolkit/src/runtime/components/KGantt/KGantt.global.vue'
-import KTreeView from '../../packages/katlux-toolkit/src/runtime/components/KTreeView/KTreeView.global.vue'
-import KDatatable from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDatatable.global.vue'
+} from '#toolkit/composables/usePresetComponent'
+import { clickOutside } from '#toolkit/directives/clickOutside'
+import KCombobox from '#toolkit/components/KCombobox/KCombobox.global.vue'
+import KDropdown from '#toolkit/components/KDropdown/KDropdown.global.vue'
+import KContextMenu from '#toolkit/components/KContextMenu/KContextMenu.global.vue'
+import KTooltip from '#toolkit/components/KTooltip/KTooltip.global.vue'
+import KModal from '#toolkit/components/KModal/KModal.global.vue'
+import KCalendarMonth from '#toolkit/components/KCalendar/KCalendarMonth.global.vue'
+import KGantt from '#toolkit/components/KGantt/KGantt.global.vue'
+import KTreeView from '#toolkit/components/KTreeView/KTreeView.global.vue'
+import KDatatable from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import { CFlatClientDataProvider, CTreeClientDataProvider } from '@katlux/providers'
 
 const mountedWrappers: VueWrapper<any>[] = []
@@ -42,6 +43,7 @@ afterEach(() => {
 describe('DEBT-046: Custom Preset Safety & DOM Boundary Resilience', () => {
 	describe('KCombobox with multi-root fragment KGrid and custom nested KTextbox', () => {
 		it('focuses custom KTextbox via component contract and restores focus when KGrid is a fragment', async () => {
+			allowExpectedWarnings()
 			vi.spyOn(appMock, 'useAppConfig').mockReturnValue({
 				katluxToolkit: { activePreset: 'custom-frag' }
 			} as any)
@@ -508,6 +510,7 @@ describe('DEBT-046: Custom Preset Safety & DOM Boundary Resilience', () => {
 
 	describe('KTooltip custom preset resilience', () => {
 		it('positions and toggles when custom KTooltip preset omits registerWrapperRef', async () => {
+			allowExpectedWarnings()
 			vi.spyOn(appMock, 'useAppConfig').mockReturnValue({
 				katluxToolkit: { activePreset: 'custom-tip' }
 			} as any)

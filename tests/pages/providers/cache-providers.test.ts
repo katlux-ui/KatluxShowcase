@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { allowExpectedWarnings } from '../../setup'
 import { CMemoryCache, CLocalStorageCache, CCookieCache, CApplicationCache } from '@katlux/providers'
 import CacheProviderDemo from '~/components/CacheProviderDemo.vue'
 import CacheIndexPage from '~/pages/providers/cache/index.vue'
@@ -204,6 +205,7 @@ describe('CacheProviderDemo & /providers/cache/* Showcase Pages', () => {
 	})
 
 	it('renders all /providers/cache/* pages with expected strategy metadata', async () => {
+		allowExpectedWarnings()
 		const cases = [
 			{ comp: CacheIndexPage, text: 'Cache Providers' },
 			{ comp: MemoryCachePage, text: 'users_list_page_1' },

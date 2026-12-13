@@ -2,8 +2,8 @@
 
 - **Status**: `[x] COMPLETED`
 - **Priority**: `P1 (High)`
-- **Parent Subtask**: `[TASK-026-1]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-026-1-virtual-window-state-changes.md)
-- **Parent Epic**: `[TASK-026]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-026-toolkit-component-behavior-tests.md)
+- **Parent Subtask**: [`TASK-026-1`](./TASK-026-1-virtual-window-state-changes.md)
+- **Parent Epic**: [`TASK-026`](./TASK-026-toolkit-component-behavior-tests.md)
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/toolkit` (`KDatatable`, `useVirtualScroll`), `@katlux/preset-modern`
 - **Assignee**: Antigravity

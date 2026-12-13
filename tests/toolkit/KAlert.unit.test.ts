@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import KAlert from '#toolkit/components/KAlert/KAlert.global.vue'
 
@@ -71,6 +71,64 @@ describe('KAlert Component (Toolkit Unit Tests)', () => {
 			props: { hideIcon: true }
 		})
 		expect(wrapperNoIcon.find('.alert-icon').exists()).toBe(false)
+	})
+
+	describe('Keyboard Interaction', () => {
+		it('focuses dismiss button when dismissible and omits interactive buttons when not dismissible', () => {
+			const nonDismissibleWrapper = mount(KAlert, {
+				props: { dismissible: false },
+				slots: { default: 'Static alert' }
+			})
+			expect(nonDismissibleWrapper.find('button.alert-dismiss').exists()).toBe(false)
+
+			const dismissibleWrapper = mount(KAlert, {
+				props: { dismissible: true, title: 'Focusable Alert' },
+				slots: { default: 'Press dismiss' },
+				attachTo: document.body
+			})
+
+			const dismissBtn = dismissibleWrapper.find('button.alert-dismiss')
+			expect(dismissBtn.exists()).toBe(true)
+			expect(dismissBtn.attributes('aria-label')).toBeTruthy()
+			;(dismissBtn.element as HTMLButtonElement).focus()
+			expect(document.activeElement).toBe(dismissBtn.element)
+			dismissibleWrapper.unmount()
+		})
+
+		it('forwards Enter, Space, and Escape keydown events without dismissing until button activation', async () => {
+			const onKeydown = vi.fn()
+			const wrapper = mount(KAlert, {
+				props: {
+					modelValue: true,
+					dismissible: true,
+					title: 'Keyboard Alert'
+				},
+				attrs: {
+					onKeydown
+				},
+				slots: {
+					default: 'Dismissible content'
+				}
+			})
+
+			const dismissBtn = wrapper.find('button.alert-dismiss')
+			const keys = ['Enter', ' ', 'Escape']
+			for (const key of keys) {
+				await dismissBtn.trigger('keydown', { key })
+			}
+
+			expect(onKeydown).toHaveBeenCalledTimes(keys.length)
+			expect(onKeydown.mock.calls.map(c => c[0].key)).toEqual(keys)
+			expect(onKeydown.mock.calls[0][0].target).toBe(dismissBtn.element)
+			expect(wrapper.emitted('dismiss')).toBeUndefined()
+			expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+			expect(wrapper.find('.KAlert').exists()).toBe(true)
+
+			await dismissBtn.trigger('click')
+			expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([false])
+			expect(wrapper.emitted('dismiss')).toHaveLength(1)
+			expect(wrapper.find('.KAlert').exists()).toBe(false)
+		})
 	})
 })
 

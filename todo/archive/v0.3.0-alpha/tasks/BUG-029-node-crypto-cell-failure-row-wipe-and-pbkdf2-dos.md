@@ -38,7 +38,7 @@ The Node.js encryption provider (`CNodeCryptoEncryptionProvider`) exhibits two d
 ## Resolution
 
 - **LRU Salt Cache (`_decryptSaltCache`)**:
-  - Implemented in-memory LRU cache (`_decryptSaltCache`) and in-flight promise deduplication map (`_inFlightSaltDerivations`) in [CNodeCryptoEncryptionProvider.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CNodeCryptoEncryptionProvider.ts).
+  - Implemented in-memory LRU cache (`_decryptSaltCache`) and in-flight promise deduplication map (`_inFlightSaltDerivations`) in [CNodeCryptoEncryptionProvider.ts](../../../../packages/katlux-providers/services/EncryptionProvider/CNodeCryptoEncryptionProvider.ts).
   - Derived keys are keyed by `compoundKey = "${keyId}:${kdf}:${iter}:${hash}:${salt}"` with maximum capacity 100 entries and O(1) Map-based LRU eviction.
   - Zero-fill eviction is safely integrated through `isKeyRetained` checking `_decryptSaltCache` entries, and clearing upon key rotation/keyring update.
 - **Cell-Level Error Isolation**:
@@ -46,4 +46,4 @@ The Node.js encryption provider (`CNodeCryptoEncryptionProvider`) exhibits two d
   - When individual fields trigger metadata errors (`_validateEnvelopeMetadata`), derivation errors, or decryption auth tag mismatches, errors are routed to `_handleDecryptError` and assigned per-field via `safeSetProperty(result, key, fallbackVal)`.
   - Surrounding uncorrupted fields and unencrypted fields on the row object remain fully intact.
 - **Automated Tests**:
-  - Added unit test suite in [CNodeCryptoEncryptionProvider.spec.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CNodeCryptoEncryptionProvider.spec.ts) validating partial cell error isolation, corrupted ciphertext isolation across array rows, identical-salt PBKDF2 key cache reuse, and 100-entry LRU eviction. All 44 tests passing.
+  - Added unit test suite in [CNodeCryptoEncryptionProvider.spec.ts](../../../../packages/katlux-providers/services/EncryptionProvider/CNodeCryptoEncryptionProvider.spec.ts) validating partial cell error isolation, corrupted ciphertext isolation across array rows, identical-salt PBKDF2 key cache reuse, and 100-entry LRU eviction. All 44 tests passing.

@@ -1,40 +1,7 @@
-import type { IMarkedDay, IDefinedDay, IRecurringDate, IRecurringRule, TDAY_NAME, TDayOfYear } from './types'
-import { DAY_NAMES } from './types'
+import type { IMarkedDay, IDefinedDay, IRecurringDate, IRecurringRule, TDAY_NAME, TDayOfYear, TDayWithRecurring } from '@katlux/toolkit/types'
 import { parseDateValue } from '../KDatePicker/KDatePicker.logic'
 
-type TDayWithRecurring = IMarkedDay | IDefinedDay
-
-/**
- * Checks if a given date matches the recurring rules of a RecurringDate.
- */
-function isDateMatchingRecurring(date: Date, recurringDate: IRecurringDate): boolean {
-	for (const rule of recurringDate.recurringRules) {
-		const day = date.getDate()
-		const dayOfWeek = DAY_NAMES[date.getDay()]
-		const startOfYear = new Date(date.getFullYear(), 0, 0)
-		const dayOfYear = Math.floor((date.getTime() - startOfYear.getTime()) / 86400000) + 1
-		if (
-			(rule.daysOfWeek && rule.daysOfWeek.includes(dayOfWeek)) ||
-			(rule.daysOfMonth && rule.daysOfMonth.includes(day)) ||
-			matchesDayOfYear(date, rule.daysOfYear)
-		) {
-			return true
-		}
-	}
-	return false
-}
-
-function isDateMatchingRule(date: Date, rule: IRecurringRule): boolean {
-	const day = date.getDate()
-	const dayOfWeek = DAY_NAMES[date.getDay()]
-	const startOfYear = new Date(date.getFullYear(), 0, 0)
-	const dayOfYear = Math.floor((date.getTime() - startOfYear.getTime()) / 86400000) + 1
-	return (
-		(Array.isArray(rule.daysOfWeek) && rule.daysOfWeek.includes(dayOfWeek)) ||
-		(Array.isArray(rule.daysOfMonth) && rule.daysOfMonth.includes(day)) ||
-		matchesDayOfYear(date, rule.daysOfYear)
-	)
-}
+export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 
 // Helper for daysOfYear
 function matchesDayOfYear(date: Date, daysOfYear?: TDayOfYear[] | TDayOfYear) {
@@ -46,11 +13,10 @@ function matchesDayOfYear(date: Date, daysOfYear?: TDayOfYear[] | TDayOfYear) {
 }
 
 // Helper to get the day name for a date, given a week start
-function getDayName(date: Date, weekStart: TDAY_NAME = 'Mon'): TDAY_NAME {
+function getDayName(date: Date, _weekStart: TDAY_NAME = 'Mon'): TDAY_NAME {
 	// Default is 'Mon' for Monday-starting calendars
-	const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 	const dayIndex = date.getDay(); // 0 (Sun) - 6 (Sat)
-	return dayNames[dayIndex] as TDAY_NAME;
+	return DAY_NAMES[dayIndex] as TDAY_NAME;
 }
 
 
@@ -67,11 +33,10 @@ export function expandRecurringForMonth<T extends IDefinedDay | IMarkedDay>(
 
 	for (const rule of recurringDate.recurringRules) {
 		if (rule.unit === 'month') {
-			let matchingDays: Date[] = [];
+			const matchingDays: Date[] = [];
 			for (let d = 1; d <= daysInMonth; d++) {
 				const date = new Date(year, month - 1, d);
 				const dayOfWeek = getDayName(date); // Now always the correct name
-				const dayOfYear = Math.floor((date.getTime() - new Date(date.getFullYear(), 0, 0).getTime()) / 86400000) + 1;
 				if (
 					(!rule.daysOfWeek || rule.daysOfWeek.includes(dayOfWeek)) &&
 					(!rule.daysOfMonth || rule.daysOfMonth.includes(d)) &&
@@ -94,7 +59,6 @@ export function expandRecurringForMonth<T extends IDefinedDay | IMarkedDay>(
 				const date = new Date(year, month - 1, d);
 				const dayOfWeek = getDayName(date); // Now always the correct name
 				if (rule.daysOfWeek && rule.daysOfWeek.includes(dayOfWeek)) {
-					const weekNum = Math.floor((d - 1) / 7);
 					// For week, similar logic can be applied if needed
 					result.push({ ...recurringDay, date });
 				}
@@ -177,9 +141,9 @@ export function expandAllRecurringDaysForRange<T extends TDayWithRecurring>(
 			return true;
 		}
 
-		let allDates: Date[] = [];
+		const allDates: Date[] = [];
 		// Generate all candidate dates in the range
-		let cursor = new Date(rangeStart);
+		const cursor = new Date(rangeStart);
 		cursor.setHours(0, 0, 0, 0);
 		const end = new Date(rangeEnd);
 		end.setHours(0, 0, 0, 0);
@@ -192,7 +156,7 @@ export function expandAllRecurringDaysForRange<T extends TDayWithRecurring>(
 		let occurrences = 0;
 		for (const rule of recurringDate.recurringRules) {
 			// Group dates by unit (week/month/year)
-			let grouped: Date[][] = [];
+			const grouped: Date[][] = [];
 			if (rule.unit === 'week') {
 				let week: Date[] = [];
 				let lastWeekNum = null;
@@ -237,8 +201,7 @@ export function expandAllRecurringDaysForRange<T extends TDayWithRecurring>(
 				if (year.length) grouped.push(year);
 			}
 			// For each group (unit), apply AND logic and per-unit limits
-			let unitOccIdx = 0;
-			for (let group of grouped) {
+			for (const group of grouped) {
 				// Filter by AND logic
 				let matches = group.filter(d => matchesAll(d, rule));
 				// Apply reverse if needed
@@ -253,7 +216,6 @@ export function expandAllRecurringDaysForRange<T extends TDayWithRecurring>(
 					occurrences++;
 				}
 				if (recurringDate.occurrenceCountLimit && occurrences >= recurringDate.occurrenceCountLimit) break;
-				unitOccIdx++;
 			}
 			if (recurringDate.occurrenceCountLimit && occurrences >= recurringDate.occurrenceCountLimit) break;
 		}

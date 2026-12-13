@@ -1,6 +1,7 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
 import { getSSRPayload } from '../hydration'
+import { extractCachePayloadData } from './cacheContextHelpers'
 
 /**
  * CBrowserSessionCache — client-side tab-lifetime cache backed by window.sessionStorage.
@@ -25,7 +26,14 @@ export class CBrowserSessionCache extends ACacheProvider {
 
 	private readonly PREFIX = 'bscache:'
 
-	async getKeyList(_context?: any): Promise<string[]> {
+	public constructor() {
+		super()
+		if (typeof window !== 'undefined') {
+			this.runInitialCleanup('CBrowserSessionCache')
+		}
+	}
+
+	async getKeyList(_context?: unknown): Promise<string[]> {
 		// Server: no browser session keys to enumerate
 		if (typeof window === 'undefined') return []
 
@@ -34,7 +42,7 @@ export class CBrowserSessionCache extends ACacheProvider {
 			.map(key => key.substring(this.PREFIX.length))
 	}
 
-	async get<T>(key: string, context?: any): Promise<T | null> {
+	async get<T>(key: string, context?: unknown): Promise<T | null> {
 		// Server: no read — data is only transferred via SSR payload
 		if (typeof window === 'undefined') return null
 
@@ -73,7 +81,7 @@ export class CBrowserSessionCache extends ACacheProvider {
 		return null
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
+	async set<T>(key: string, data: T, lifetime: number, context?: unknown): Promise<void> {
 		const prefixedKey = this.PREFIX + key
 		const entry: ICacheEntry<T> = {
 			data,
@@ -84,7 +92,7 @@ export class CBrowserSessionCache extends ACacheProvider {
 		// Server: write only into SSR payload for hydration — no server-side memory allocation
 		if (typeof window === 'undefined') {
 			try {
-				const payload = context?.payload?.data ?? context?.ssrContext?.payload?.data
+				const payload = extractCachePayloadData(context)
 				if (payload) {
 					payload[prefixedKey] = entry
 				}
@@ -102,13 +110,13 @@ export class CBrowserSessionCache extends ACacheProvider {
 		}
 	}
 
-	async remove(key: string, _context?: any): Promise<void> {
+	async remove(key: string, _context?: unknown): Promise<void> {
 		if (typeof window === 'undefined') return
 
 		sessionStorage.removeItem(this.PREFIX + key)
 	}
 
-	async removeByPrefix(prefix: string, _context?: any): Promise<void> {
+	async removeByPrefix(prefix: string, _context?: unknown): Promise<void> {
 		if (typeof window === 'undefined') return
 
 		const fullPrefix = this.PREFIX + prefix
@@ -124,13 +132,13 @@ export class CBrowserSessionCache extends ACacheProvider {
 		}
 	}
 
-	async getRemainingTime(key: string, _context?: any): Promise<number | null> {
+	async getRemainingTime(key: string, _context?: unknown): Promise<number | null> {
 		if (typeof window === 'undefined') return null
 
 		const stored = sessionStorage.getItem(this.PREFIX + key)
 		if (!stored) return null
 		try {
-			const entry: ICacheEntry<any> = JSON.parse(stored)
+			const entry: ICacheEntry<unknown> = JSON.parse(stored)
 			return Math.max(0, (entry.timestamp + entry.lifetime) - Date.now())
 		} catch (e) {
 			console.warn('[Katlux Cache] CBrowserSessionCache getRemainingTime parse error for key: ' + key, e)
@@ -138,7 +146,7 @@ export class CBrowserSessionCache extends ACacheProvider {
 		}
 	}
 
-	async cleanupExpired(_context?: any): Promise<void> {
+	async cleanupExpired(_context?: unknown): Promise<void> {
 		if (typeof window === 'undefined') return
 
 		const now = Date.now()
@@ -149,7 +157,7 @@ export class CBrowserSessionCache extends ACacheProvider {
 				const stored = sessionStorage.getItem(key)
 				if (stored) {
 					try {
-						const entry: ICacheEntry<any> = JSON.parse(stored)
+						const entry: ICacheEntry<unknown> = JSON.parse(stored)
 						if (now - entry.timestamp > entry.lifetime) {
 							keysToDelete.push(key)
 						}

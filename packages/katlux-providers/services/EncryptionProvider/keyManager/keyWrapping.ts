@@ -7,7 +7,7 @@ import { toBase64, fromBase64 } from './encodingUtils'
  */
 export async function wrapKey(keyToWrap: CryptoKey, wrappingKey: CryptoKey, format: KeyFormat = 'raw'): Promise<string> {
 	const subtle = getSubtleCrypto()
-	let wrapAlgorithm: any
+	let wrapAlgorithm: AlgorithmIdentifier | RsaOaepParams | AesGcmParams
 
 	if (wrappingKey.algorithm.name === 'RSA-OAEP') {
 		wrapAlgorithm = { name: 'RSA-OAEP' }
@@ -15,7 +15,7 @@ export async function wrapKey(keyToWrap: CryptoKey, wrappingKey: CryptoKey, form
 		wrapAlgorithm = 'AES-KW'
 	} else if (wrappingKey.algorithm.name === 'AES-GCM') {
 		const iv = getRandomValues(new Uint8Array(12))
-		wrapAlgorithm = { name: 'AES-GCM', iv }
+		wrapAlgorithm = { name: 'AES-GCM', iv: iv as BufferSource }
 		const wrappedBuffer = await subtle.wrapKey(format, keyToWrap, wrappingKey, wrapAlgorithm)
 		const combined = new Uint8Array(iv.length + wrappedBuffer.byteLength)
 		combined.set(iv, 0)
@@ -36,7 +36,7 @@ export async function wrapKey(keyToWrap: CryptoKey, wrappingKey: CryptoKey, form
 export async function unwrapKey(
 	wrappedBase64: string,
 	unwrappingKey: CryptoKey,
-	unwrappedKeyAlgorithm: any = { name: 'AES-GCM', length: 256 },
+	unwrappedKeyAlgorithm: Parameters<SubtleCrypto['unwrapKey']>[4] = { name: 'AES-GCM', length: 256 },
 	extractable: boolean = false,
 	keyUsages: KeyUsage[] = ['encrypt', 'decrypt'],
 	format: KeyFormat = 'raw'
@@ -44,7 +44,7 @@ export async function unwrapKey(
 	const subtle = getSubtleCrypto()
 	const wrappedBytes = fromBase64(wrappedBase64)
 
-	let unwrapAlgorithm: any
+	let unwrapAlgorithm: AlgorithmIdentifier | RsaOaepParams | AesGcmParams
 	let bytesToUnwrap: Uint8Array = wrappedBytes
 
 	if (unwrappingKey.algorithm.name === 'RSA-OAEP') {
@@ -123,7 +123,7 @@ export async function wrapAccountKeyForUser(
 export async function unwrapAccountKeyForUser(
 	wrappedKeyBase64: string,
 	userPrivateKey: CryptoKey,
-	unwrappedKeyAlgorithm: any = { name: 'AES-GCM', length: 256 },
+	unwrappedKeyAlgorithm: Parameters<SubtleCrypto['importKey']>[2] = { name: 'AES-GCM', length: 256 },
 	extractable: boolean = false
 ): Promise<CryptoKey> {
 	const subtle = getSubtleCrypto()

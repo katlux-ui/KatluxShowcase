@@ -31,7 +31,7 @@ withDefaults(defineProps<{
 }
 
 .notice-title {
-	color: #b45309;
+	color: var(--yellow-900);
 	margin-bottom: 4px;
 	font-size: 0.875rem;
 }

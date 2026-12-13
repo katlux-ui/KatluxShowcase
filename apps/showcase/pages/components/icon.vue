@@ -196,8 +196,13 @@ KTabs
 								tr
 									td iconname
 									td string
-									td -
-									td Required. The name of the SVG icon file (without the .svg extension)
+									td ''
+									td Built-in icon name (without .svg), raw inline &lt;svg&gt; string, or custom name registered via registerSvgIcon
+								tr
+									td name
+									td string
+									td undefined
+									td Optional alias for iconname
 								tr
 									td width
 									td number | string
@@ -217,6 +222,10 @@ KTabs
 						template(#header) Styling
 						p.api-description Icons inherit their primary color from <code>currentColor</code>, so you can change their main color by setting the CSS <code>color</code> property on the component.
 						p.api-description For more complex two-tone icons (like the <code>calendar</code> icon), you can override the secondary color by defining the <code>--icon-secondary</code> CSS variable.
+					KPanel
+						template(#header) Security &amp; Sanitization
+						p.api-description All inline and registered SVG strings rendered by <code>KIcon</code> are sanitized through <code>sanitizeHtml</code> (<code>@katlux/toolkit</code>, <code>runtime/utils/sanitize.ts</code>), an SSR-safe, zero-DOM strict allowlist tokenizer and reconstructor.
+						p.api-description Because it runs without <code>DOMParser</code> or <code>jsdom</code>, it produces identical output in Browser, Node SSR, and Edge workers while stripping event handlers, <code>&lt;script&gt;</code>, <code>&lt;style&gt;</code>, <code>&lt;foreignObject&gt;</code>, external or <code>javascript:</code> <code>&lt;use href&gt;</code> references, and entity-encoded URI payloads.
 </template>
 
 <script lang="ts" setup>

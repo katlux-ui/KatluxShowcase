@@ -8,7 +8,7 @@ const props = defineProps(KRadioboxDefaultProps)
 const model = defineModel()
 
 // Use the logic composable
-const logic = useKRadioboxLogic(props as KRadioboxProps, model)
+useKRadioboxLogic(props as KRadioboxProps, model)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KRadiobox', KRadioboxDefault)

@@ -1,25 +1,12 @@
-import { ref, watch, onMounted, computed, type PropType } from 'vue'
+import { ref, watch, onMounted, getCurrentInstance, computed, type PropType } from 'vue'
+import { isValidCalendarDate, parseDateValue } from '../KDatePicker/KDatePicker.logic'
 import type {
 	IMarkedDay,
 	IDefinedDay,
-} from '../KCalendar/types'
+	KDateTimePickerProps,
+} from '@katlux/toolkit/types'
 
-export interface KDateTimePickerProps {
-	label?: string
-	format?: string
-	timeFormat?: string
-	day?: Date | string
-	modelValue?: Date | string
-	isOpen?: boolean
-	showClear?: boolean
-	timeStep?: number
-	definedDays?: IDefinedDay[]
-	markedDays?: IMarkedDay[]
-	teleportTo?: string
-	placeholder?: string
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-}
+export type { KDateTimePickerProps } from '@katlux/toolkit/types'
 
 export const KDateTimePickerDefaultProps = {
 	label: {
@@ -99,6 +86,7 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 
 		// Try to parse the raw value based on the format
 		const format = props.format || 'MM-DD-YYYY HH:mm'
+		if (newVal.trim().length !== format.length) return
 		let day = '', month = '', year = '', hours = '', minutes = ''
 
 		let rawIdx = 0
@@ -120,21 +108,29 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 				minutes += newVal[rawIdx] || ''
 				rawIdx++
 			} else {
+				if (newVal[rawIdx] !== char) return
 				rawIdx++
 			}
 		}
 
-		if (month.length === 2 && day.length === 2 && year.length === 4) {
-			const d = new Date(parseInt(year), parseInt(month) - 1, parseInt(day))
-			if (hours.length === 2 && minutes.length === 2) {
-				d.setHours(parseInt(hours))
-				d.setMinutes(parseInt(minutes))
+		if (/^\d{2}$/.test(month) && /^\d{2}$/.test(day) && /^\d{4}$/.test(year)) {
+			const y = parseInt(year, 10)
+			const m = parseInt(month, 10)
+			const dNum = parseInt(day, 10)
+			if (!isValidCalendarDate(y, m, dNum)) return
+			const d = new Date(y, m - 1, dNum)
+			if (y < 100) d.setFullYear(y)
+			if (/^\d{2}$/.test(hours) && /^\d{2}$/.test(minutes)) {
+				const h = parseInt(hours, 10)
+				const min = parseInt(minutes, 10)
+				if (h < 0 || h > 23 || min < 0 || min > 59) return
+				d.setHours(h, min, 0, 0)
 			}
 			if (!isNaN(d.getTime())) {
-				const oldTime = _date.value instanceof Date ? _date.value.getTime() : new Date(_date.value).getTime()
+				const oldTime = _date.value instanceof Date ? _date.value.getTime() : (parseDateValue(_date.value, props.format?.split(' ')[0])?.getTime() ?? NaN)
 				if (d.getTime() !== oldTime) {
 					_date.value = d
-					if (hours.length === 2 && minutes.length === 2) {
+					if (/^\d{2}$/.test(hours) && /^\d{2}$/.test(minutes)) {
 						_time.value = `${hours}:${minutes}`
 					}
 				}
@@ -177,8 +173,9 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 
 	const updateMaskedModel = () => {
 		if (_date.value) {
-			const d = _date.value instanceof Date ? _date.value : new Date(_date.value)
-			if (!isNaN(d.getTime())) {
+			const dateFormat = props.format?.split(' ')[0] || 'MM-DD-YYYY'
+			const d = _date.value instanceof Date ? _date.value : parseDateValue(_date.value, dateFormat)
+			if (d && !isNaN(d.getTime())) {
 				const dateStr = formatDate(d)
 				const timeStr = _time.value || '00:00'
 				maskedModel.value = `${dateStr} ${timeStr}`
@@ -240,12 +237,14 @@ export function useKDateTimePickerLogic(props: KDateTimePickerProps) {
 	// Immediately sync value during setup so SSR render has populated maskedModel
 	syncValue(props.modelValue || props.day)
 
-	onMounted(() => {
-		syncValue(props.modelValue || props.day)
-		if (props.isOpen) {
-			calendarShow.value = props.isOpen
-		}
-	})
+	if (getCurrentInstance()) {
+		onMounted(() => {
+			syncValue(props.modelValue || props.day)
+			if (props.isOpen) {
+				calendarShow.value = props.isOpen
+			}
+		})
+	}
 
 	watch(() => props.modelValue, (newVal) => {
 		if (newVal !== undefined) {

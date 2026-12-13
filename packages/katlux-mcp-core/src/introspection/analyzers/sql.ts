@@ -18,7 +18,7 @@ export function cleanIdentifier(raw: string): string {
 		const parts = trimmed.split('.')
 		trimmed = parts[parts.length - 1]
 	}
-	return trimmed.replace(/^["`\[]/, '').replace(/["`\]]$/, '').trim()
+	return trimmed.replace(/^["`[]/, '').replace(/["`\]]$/, '').trim()
 }
 
 function sanitizeSqlPreservingLines(sql: string): string {
@@ -71,7 +71,7 @@ export function analyzeSqlFile(
 
 	const sanitized = sanitizeSqlPreservingLines(content)
 
-	const createTableRegex = /\bCREATE\s+(?:TEMPORARY\s+|TEMP\s+|UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-zA-Z0-9_."`\[\]]+)\s*\(/gi
+	const createTableRegex = /\bCREATE\s+(?:TEMPORARY\s+|TEMP\s+|UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-zA-Z0-9_."`[\]]+)\s*\(/gi
 	let ctm: RegExpExecArray | null
 
 	while ((ctm = createTableRegex.exec(sanitized)) !== null) {
@@ -112,7 +112,7 @@ export function analyzeSqlFile(
 				continue
 			}
 
-			const fkMatch = trimmed.match(/(?:CONSTRAINT\s+[a-zA-Z0-9_"`\[\]]+\s+)?FOREIGN\s+KEY\s*\(([^)]+)\)\s*REFERENCES\s+([a-zA-Z0-9_."`\[\]]+)\s*(?:\(([^)]+)\))?/i)
+			const fkMatch = trimmed.match(/(?:CONSTRAINT\s+[a-zA-Z0-9_"`[\]]+\s+)?FOREIGN\s+KEY\s*\(([^)]+)\)\s*REFERENCES\s+([a-zA-Z0-9_."`[\]]+)\s*(?:\(([^)]+)\))?/i)
 			if (fkMatch) {
 				const fkCol = cleanIdentifier(fkMatch[1])
 				const targetTable = cleanIdentifier(fkMatch[2])
@@ -121,7 +121,7 @@ export function analyzeSqlFile(
 				continue
 			}
 
-			const uqMatch = trimmed.match(/(?:CONSTRAINT\s+[a-zA-Z0-9_"`\[\]]+\s+)?UNIQUE\s*\(([^)]+)\)/i)
+			const uqMatch = trimmed.match(/(?:CONSTRAINT\s+[a-zA-Z0-9_"`[\]]+\s+)?UNIQUE\s*\(([^)]+)\)/i)
 			if (uqMatch) {
 				for (const c of uqMatch[1].split(',').map(cleanIdentifier)) uniqueCols.add(c)
 			}
@@ -131,7 +131,7 @@ export function analyzeSqlFile(
 			const trimmed = def.trim()
 			if (/^\b(?:CONSTRAINT|PRIMARY\s+KEY|FOREIGN\s+KEY|UNIQUE|CHECK)\b/i.test(trimmed)) continue
 
-			const colMatch = trimmed.match(/^([a-zA-Z0-9_"`\[\]]+)\s+([a-zA-Z0-9_]+(?:\s*\([^)]*\))?)(.*)$/s)
+			const colMatch = trimmed.match(/^([a-zA-Z0-9_"`[\]]+)\s+([a-zA-Z0-9_]+(?:\s*\([^)]*\))?)(.*)$/s)
 			if (colMatch) {
 				const colName = cleanIdentifier(colMatch[1])
 				const colType = colMatch[2].trim()
@@ -142,7 +142,7 @@ export function analyzeSqlFile(
 				const isInlineNotNull = /\bNOT\s+NULL\b/i.test(rest)
 
 				let references: string | undefined
-				const refMatch = rest.match(/\bREFERENCES\s+([a-zA-Z0-9_."`\[\]]+)(?:\s*\(([^)]+)\))?/i)
+				const refMatch = rest.match(/\bREFERENCES\s+([a-zA-Z0-9_."`[\]]+)(?:\s*\(([^)]+)\))?/i)
 				if (refMatch) {
 					const targetTable = cleanIdentifier(refMatch[1])
 					const targetCol = refMatch[2] ? cleanIdentifier(refMatch[2]) : 'id'
@@ -177,7 +177,7 @@ export function analyzeSqlFile(
 		})
 	}
 
-	const createViewRegex = /\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMPORARY\s+|TEMP\s+)?VIEW\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-zA-Z0-9_."`\[\]]+)(?:\s*\(([^)]+)\))?\s+AS\b/gi
+	const createViewRegex = /\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMPORARY\s+|TEMP\s+)?VIEW\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-zA-Z0-9_."`[\]]+)(?:\s*\(([^)]+)\))?\s+AS\b/gi
 	let cvm: RegExpExecArray | null
 
 	while ((cvm = createViewRegex.exec(sanitized)) !== null) {
@@ -197,7 +197,7 @@ export function analyzeSqlFile(
 		})
 	}
 
-	const alterTableRegex = /\bALTER\s+TABLE\s+(?:ONLY\s+)?(?:IF\s+EXISTS\s+)?([a-zA-Z0-9_."`\[\]]+)\s+([\s\S]*?)(?:;|$)/gi
+	const alterTableRegex = /\bALTER\s+TABLE\s+(?:ONLY\s+)?(?:IF\s+EXISTS\s+)?([a-zA-Z0-9_."`[\]]+)\s+([\s\S]*?)(?:;|$)/gi
 	let atm: RegExpExecArray | null
 
 	while ((atm = alterTableRegex.exec(sanitized)) !== null) {
@@ -214,14 +214,14 @@ export function analyzeSqlFile(
 		let columnName: string | undefined
 		let columnType: string | undefined
 
-		const addColMatch = rawAction.match(/\bADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?([a-zA-Z0-9_"`\[\]]+)\s+([a-zA-Z0-9_]+(?:\s*\([^)]*\))?)/i)
+		const addColMatch = rawAction.match(/\bADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?([a-zA-Z0-9_"`[\]]+)\s+([a-zA-Z0-9_]+(?:\s*\([^)]*\))?)/i)
 		if (addColMatch) {
 			kind = 'add-column'
 			columnName = cleanIdentifier(addColMatch[1])
 			columnType = addColMatch[2].trim()
 		} else if (/\bDROP\s+(?:COLUMN\s+)?/i.test(rawAction)) {
 			kind = 'drop-column'
-			const dropMatch = rawAction.match(/\bDROP\s+(?:COLUMN\s+)?(?:IF\s+EXISTS\s+)?([a-zA-Z0-9_"`\[\]]+)/i)
+			const dropMatch = rawAction.match(/\bDROP\s+(?:COLUMN\s+)?(?:IF\s+EXISTS\s+)?([a-zA-Z0-9_"`[\]]+)/i)
 			if (dropMatch) columnName = cleanIdentifier(dropMatch[1])
 		} else if (/\bRENAME\s+(?:COLUMN\s+)?/i.test(rawAction)) {
 			kind = 'rename-column'
@@ -238,7 +238,7 @@ export function analyzeSqlFile(
 		})
 	}
 
-	const insertRegex = /\bINSERT\s+INTO\s+([a-zA-Z0-9_."`\[\]]+)/gi
+	const insertRegex = /\bINSERT\s+INTO\s+([a-zA-Z0-9_."`[\]]+)/gi
 	let insMatch: RegExpExecArray | null
 	while ((insMatch = insertRegex.exec(sanitized)) !== null) {
 		const tableName = cleanIdentifier(insMatch[1])
@@ -317,7 +317,7 @@ export function analyzeEmbeddedQueries(
 		const isDynamic = body.includes('${')
 		const opMatch = body.match(/\b(SELECT|INSERT|UPDATE|DELETE|WITH)\b/i)
 		const operation = opMatch ? opMatch[1].toUpperCase() : 'SQL'
-		const fromMatch = body.match(/\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-zA-Z0-9_."`\[\]$]+)/i)
+		const fromMatch = body.match(/\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-zA-Z0-9_."`[\]$]+)/i)
 		if (fromMatch) {
 			const target = cleanIdentifier(fromMatch[1])
 			queries.push({
@@ -339,7 +339,7 @@ export function analyzeEmbeddedQueries(
 		const line = content.slice(0, qcm.index).split('\n').length
 		const opMatch = body.match(/\b(SELECT|INSERT|UPDATE|DELETE|WITH)\b/i)
 		const operation = opMatch ? opMatch[1].toUpperCase() : 'SQL'
-		const fromMatch = body.match(/\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-zA-Z0-9_."`\[\]$]+)/i)
+		const fromMatch = body.match(/\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-zA-Z0-9_."`[\]$]+)/i)
 		if (fromMatch) {
 			const target = cleanIdentifier(fromMatch[1])
 			queries.push({
@@ -359,7 +359,7 @@ export function analyzeEmbeddedQueries(
 	while ((litMatch = sqlLiteralRegex.exec(content)) !== null) {
 		const fullStmt = `${litMatch[2]} ${litMatch[3]}`
 		const line = content.slice(0, litMatch.index).split('\n').length
-		const fromMatch = fullStmt.match(/\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-zA-Z0-9_."`\[\]$]+)/i)
+		const fromMatch = fullStmt.match(/\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-zA-Z0-9_."`[\]$]+)/i)
 		if (fromMatch) {
 			const target = cleanIdentifier(fromMatch[1])
 			if (!queries.some(q => q.filePath === relPath && q.line === line && q.target === target)) {

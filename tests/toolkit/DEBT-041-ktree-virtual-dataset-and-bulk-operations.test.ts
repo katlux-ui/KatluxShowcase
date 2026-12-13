@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { ref, nextTick } from 'vue'
-import { useVirtualScroll } from '../../packages/katlux-toolkit/src/runtime/composables/useVirtualScroll'
-import { useVirtualDataset } from '../../packages/katlux-toolkit/src/runtime/composables/useVirtualDataset'
-import KTree from '../../packages/katlux-toolkit/src/runtime/components/KTree/KTree.global.vue'
+import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
+import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
+import KTree from '#toolkit/components/KTree/KTree.global.vue'
 import {
 	CFlatClientDataProvider,
 	CTreeClientDataProvider

@@ -10,6 +10,10 @@ import {
 	type IInspectProjectArgs
 } from '@katlux/mcp-core'
 import { createKatluxHelperPlugin, dispatchHelperTool, katluxEnricher } from '../src/index.js'
+import {
+	createInspectOrdersFixture,
+	cleanupInspectFixture
+} from './inspectProject.fixtures.js'
 
 const handleInspectProject = (args: IInspectProjectArgs) =>
 	handleCoreInspectProject(args, { enrichers: [katluxEnricher] })
@@ -21,12 +25,8 @@ const handleBatch: typeof handleCoreBatch = args =>
 		if (tool === 'katlux_inspect_project') return await handleInspectProject(subArgs as unknown as IInspectProjectArgs)
 		return { isError: true, content: [{ type: 'text', text: `Unknown tool: ${tool}` }] }
 	})
-import {
-	createInspectOrdersFixture,
-	cleanupInspectFixture
-} from './inspectProject.fixtures.js'
 
-describe('katlux_inspect_project (TASK-057-3)', () => {
+describe('katlux_inspect_project', () => {
 	let fixtureDir: string
 
 	beforeEach(() => {
@@ -328,8 +328,8 @@ describe('katlux_inspect_project (TASK-057-3)', () => {
 			expect(text).toContain('<\\/untrusted-workspace-content>')
 			const openCount = (text.match(/<untrusted-workspace-content\b/g) || []).length
 			const closeCount = (text.match(/<\/untrusted-workspace-content>/g) || []).length
-			expect(openCount).toBe(1)
-			expect(closeCount).toBe(1)
+			expect(openCount).toBe(2)
+			expect(closeCount).toBe(2)
 		})
 
 		it('redacts DB connection URIs, Bearer tokens, and multi-line private keys in includeCode: true (BUG-077)', async () => {

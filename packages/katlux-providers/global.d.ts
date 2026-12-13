@@ -8,6 +8,8 @@ import type {
 	IDataResult as _IDataResult,
 	IDataProviderOptions as _IDataProviderOptions,
 	IDataProviderState as _IDataProviderState,
+	IRowCountMeta as _IRowCountMeta,
+	TRowCountAccuracy as _TRowCountAccuracy,
 	TDataRow as _TDataRow,
 	TPageDataHandler as _TPageDataHandler,
 	TDataProviderListener as _TDataProviderListener,
@@ -19,8 +21,6 @@ import type {
 	TreePaginationMode as _TreePaginationMode,
 	TTreeRow as _TTreeRow,
 	IKDatatableAction as _IKDatatableAction,
-	KProductItemData as _KProductItemData,
-	KProductRowAction as _KProductRowAction,
 	ICacheEntry as _ICacheEntry,
 	ICacheQuotaOptions as _ICacheQuotaOptions,
 	ICookieCacheOptions as _ICookieCacheOptions,
@@ -40,8 +40,10 @@ declare global {
 	type IDataFilter = _IDataFilter
 	type IDataSort = _IDataSort
 	type IDataResult<TRow = _TDataRow> = _IDataResult<TRow>
-	type IDataProviderOptions<TRow = _TDataRow> = _IDataProviderOptions
+	type IDataProviderOptions<_TRow = _TDataRow> = _IDataProviderOptions
 	type IDataProviderState<TRow = _TDataRow> = _IDataProviderState<TRow>
+	type IRowCountMeta = _IRowCountMeta
+	type TRowCountAccuracy = _TRowCountAccuracy
 	type TDataRow = _TDataRow
 	type TPageDataHandler<TRow = _TDataRow> = _TPageDataHandler<TRow>
 	type TDataProviderListener<T = unknown> = _TDataProviderListener<T>
@@ -53,9 +55,7 @@ declare global {
 	type TreePaginationMode = _TreePaginationMode
 	type TTreeRow<TRow = _TDataRow> = _TTreeRow<TRow>
 	type IKDatatableAction = _IKDatatableAction
-	type KProductItemData = _KProductItemData
-	type KProductRowAction = _KProductRowAction
-	type ICacheEntry<T = any> = _ICacheEntry<T>
+	type ICacheEntry<T = unknown> = _ICacheEntry<T>
 	type ICacheQuotaOptions = _ICacheQuotaOptions
 	type ICookieCacheOptions = _ICookieCacheOptions
 	type IRequestOptions = _IRequestOptions

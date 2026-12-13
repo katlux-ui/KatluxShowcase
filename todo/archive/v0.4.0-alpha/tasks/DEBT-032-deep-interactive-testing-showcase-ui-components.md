@@ -16,7 +16,7 @@ In the Katlux project, the Showcase pages serve a triple purpose:
 2. **Living Documentation**: Concrete code samples and API specifications.
 3. **Integration Test Harness**: A realistic execution context where real `@katlux/toolkit` components are mounted with dynamic `v-model` bindings, prop permutations (`min`, `max`, `step`, `disabled`, `loading`), reactive `.values` display readouts, and user event listeners.
 
-Currently, all 38 test files in [`tests/pages/components/`](file:///home/cagatay/Desktop/projects/KatluxShowcase/tests/pages/components/) contain superficial assertions:
+Currently, all 38 test files in [`tests/pages/components/`](../../../../tests/pages/components) contain superficial assertions:
 ```ts
 expect(wrapper.find('.api-description').text().length).toBeGreaterThan(0)
 expect(wrapper.find('h1').text()).toContain('Component')

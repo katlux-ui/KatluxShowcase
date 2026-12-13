@@ -14,10 +14,10 @@ This epic proves critical runtime behavior, accessibility, and integration corre
 
 | Subtask | Title | Target Subsystem / File | Status |
 | :--- | :--- | :--- | :--- |
-| **[TASK-026-1](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-026-1-virtual-window-state-changes.md)** | Virtual Mode — Window Correctness After State Changes | `KDatatable.virtual-window.test.ts` | `[x] COMPLETED` |
-| **[TASK-026-2](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-026-2-ktree-events-keyboard-wai-aria.md)** | KTree — Global → Preset Event Binding & WAI-ARIA Keyboard | `KTree.events.test.ts` | `[x] COMPLETED` |
-| **[TASK-026-3](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-026-3-form-real-k-components.md)** | Form ↔ Real K* Component Integration | `useKatluxForm.integration.test.ts` | `[x] COMPLETED` |
-| **[TASK-026-4](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-026-4-form-double-submit-async-races.md)** | Form Double Submit & Async Race Condition Tests | `useKatluxForm.races.test.ts` | `[x] COMPLETED` |
+| **[TASK-026-1](./TASK-026-1-virtual-window-state-changes.md)** | Virtual Mode — Window Correctness After State Changes | `KDatatable.virtual-window.test.ts` | `[x] COMPLETED` |
+| **[TASK-026-2](./TASK-026-2-ktree-events-keyboard-wai-aria.md)** | KTree — Global → Preset Event Binding & WAI-ARIA Keyboard | `KTree.events.test.ts` | `[x] COMPLETED` |
+| **[TASK-026-3](./TASK-026-3-form-real-k-components.md)** | Form ↔ Real K* Component Integration | `useKatluxForm.integration.test.ts` | `[x] COMPLETED` |
+| **[TASK-026-4](./TASK-026-4-form-double-submit-async-races.md)** | Form Double Submit & Async Race Condition Tests | `useKatluxForm.races.test.ts` | `[x] COMPLETED` |
 
 > [!IMPORTANT]
 > Mount the **real** global component (`*.global.vue`) with the **real** default preset wherever possible. Stub only leaf components that are irrelevant to the assertion. Stubbing `KGrid` / `KCheckbox` (as older tests do) hides integration bugs.
@@ -26,9 +26,9 @@ This epic proves critical runtime behavior, accessibility, and integration corre
 
 ## 1. Virtual Mode — Window Correctness After State Changes
 
-**Source**: [KDatatable.vue (default preset)](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue), [KDatatable.vue (modern preset)](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-preset-modern/src/runtime/components/KDatatable/KDatatable.vue), [useVirtualScroll.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-toolkit/src/runtime/composables/useVirtualScroll.ts)
+**Source**: [KDatatable.vue (default preset)](../../../../packages/katlux-toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue), [KDatatable.vue (modern preset)](../../../../packages/katlux-preset-modern/src/runtime/components/KDatatable/KDatatable.vue), [useVirtualScroll.ts](../../../../packages/katlux-toolkit/src/runtime/composables/useVirtualScroll.ts)
 
-**Why the current test is insufficient**: [KDatatable.virtual.test.ts:139](file:///home/cagatay/Desktop/projects/KatluxShowcase/tests/toolkit/KDatatable.virtual.test.ts#L139) filters and sorts a **4-item** dataset in a 400px viewport. Every row fits in the window, so windowing is never exercised. The select-all test (line 198) stubs `KCheckbox` and only checks the emitted array length, without filtering.
+**Why the current test is insufficient**: [KDatatable.virtual.test.ts:139](../../../../tests/toolkit/KDatatable.virtual.test.ts#L139) filters and sorts a **4-item** dataset in a 400px viewport. Every row fits in the window, so windowing is never exercised. The select-all test (line 198) stubs `KCheckbox` and only checks the emitted array length, without filtering.
 
 **Add** (`tests/toolkit/KDatatable.virtual-window.test.ts`, with the scenarios also mirrored for `KDataIterator` and `KTree`):
 - [x] **Scroll then filter.** 10,000 rows, `itemHeight: 40`, `viewportHeight: 400`. Scroll to `scrollTop = 200_000` (≈ row 5000), then apply a filter that leaves 30 rows. Assert:
@@ -48,7 +48,7 @@ This epic proves critical runtime behavior, accessibility, and integration corre
 
 ## 2. KTree — Global → Preset Event Binding & Keyboard Accessibility
 
-**Source**: [KTree.global.vue](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-toolkit/src/runtime/components/KTree/KTree.global.vue), [KTree.logic.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-toolkit/src/runtime/components/KTree/KTree.logic.ts), [KTree.vue (default preset)](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-toolkit/src/runtime/presets/default/components/KTree/KTree.vue)
+**Source**: [KTree.global.vue](../../../../packages/katlux-toolkit/src/runtime/components/KTree/KTree.global.vue), [KTree.logic.ts](../../../../packages/katlux-toolkit/src/runtime/components/KTree/KTree.logic.ts), [KTree.vue (default preset)](../../../../packages/katlux-toolkit/src/runtime/presets/default/components/KTree/KTree.vue)
 
 ### 2a. Event wiring — current situation (from code reading)
 - The global component renders `component(:is="presetComponent" v-bind="templateProps" @select="selectNode")`. It listens to **`select` only**.
@@ -85,9 +85,9 @@ This epic proves critical runtime behavior, accessibility, and integration corre
 
 ## 3. Form ↔ Real K* Component Integration
 
-**Source**: [useKatluxForm.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-toolkit/src/runtime/composables/useKatluxForm.ts) (`register()` line ~388, `focusFirstInvalid`, `handleSubmit` line ~462)
+**Source**: [useKatluxForm.ts](../../../../packages/katlux-toolkit/src/runtime/composables/useKatluxForm.ts) (`register()` line ~388, `focusFirstInvalid`, `handleSubmit` line ~462)
 
-**Already covered**: [useKatluxForm.spec.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-toolkit/src/runtime/composables/useKatluxForm.spec.ts) checks that the `register()` return value has the right **shape**. Focus-on-error uses a hand-made `<input>`.
+**Already covered**: [useKatluxForm.spec.ts](../../../../packages/katlux-toolkit/src/runtime/composables/useKatluxForm.spec.ts) checks that the `register()` return value has the right **shape**. Focus-on-error uses a hand-made `<input>`.
 
 **Add** (`tests/toolkit/useKatluxForm.integration.test.ts`): mount a real form using `v-bind="form.register('field')"` on each of:
 - [x] `KTextbox`: typing updates `form.values.field`. `onBlur` mode shows the error after blur; the error message renders in the component's error slot / prop; `aria-invalid="true"` is set.

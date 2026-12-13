@@ -4,7 +4,7 @@
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers`
-- **Related Task**: `[DEBT-005]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/DEBT-005-local-provider-encryption.md)
+- **Related Task**: [`DEBT-005`](../../v0.2.0-alpha/tasks/DEBT-005-local-provider-encryption.md)
 
 ---
 
@@ -13,8 +13,8 @@
 - [x] **Client-side Trigram Substring Search**: 3-character trigram extraction and evaluation in `CSearchIndex` for `contains` filtering without decrypting all rows upfront.
 - [x] **Client Data Provider Integration**: Ingested in `CFlatClientDataProvider` and `CTreeClientDataProvider`.
 - [x] **Multi-KID Blind Index Search & Query Resolution (`TASK-039`)**: Keyring rotation support (`active`, `search-only`, `retired`) with `computeMultiBlindIndex`, `computeWriteBlindIndex`, and `rewriteEncryptedFilters` supporting PostgreSQL array containment (`= ANY`, `!= ALL`) and SQLite/MySQL chunked `IN` queries.
-- [x] **Range Queries (`<`, `>`, `<=`, `>=`)**: Plaintext shadow bucketing for dates/numbers. ([TASK-031](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-031-encrypted-range-queries-shadow-bucketing.md))
-- [x] **Server-Side Data Providers Middleware**: Automated persistence query rewriting layer for `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider`. ([TASK-032](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-032-server-provider-encrypted-query-middleware.md))
+- [x] **Range Queries (`<`, `>`, `<=`, `>=`)**: Plaintext shadow bucketing for dates/numbers. ([TASK-031](./TASK-031-encrypted-range-queries-shadow-bucketing.md))
+- [x] **Server-Side Data Providers Middleware**: Automated persistence query rewriting layer for `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider`. ([TASK-032](./TASK-032-server-provider-encrypted-query-middleware.md))
 
 ---
 

@@ -1,17 +1,7 @@
 import { computed } from 'vue'
+import type { KTextareaProps, KTextareaEmits } from '@katlux/toolkit/types'
 
-export interface KTextareaProps {
-	label?: string
-	modelValue: string
-	placeholder?: string
-	rows?: number
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-}
-
-export interface KTextareaEmits {
-	(e: 'update:modelValue', value: string): void
-}
+export type { KTextareaProps, KTextareaEmits } from '@katlux/toolkit/types'
 
 /**
  * KTextarea Logic Composable

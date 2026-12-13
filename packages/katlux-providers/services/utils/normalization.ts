@@ -119,7 +119,7 @@ function isAsciiString(str: string): boolean {
 	return true
 }
 
-export function normalizeFilterValue(value: any, options?: INormalizeOptions): string {
+export function normalizeFilterValue(value: unknown, options?: INormalizeOptions): string {
 	if (value === null || value === undefined) {
 		return ''
 	}

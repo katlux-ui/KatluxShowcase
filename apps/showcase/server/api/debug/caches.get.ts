@@ -1,6 +1,5 @@
 import { defineEventHandler, createError, getCookie } from 'h3'
-import { CServerSessionCache } from '@katlux/providers'
-import { CApplicationCache } from '@katlux/providers'
+import { CServerSessionCache, CApplicationCache } from '@katlux/providers'
 
 export default defineEventHandler(async (event) => {
 	// Guard: never expose internal cache snapshots in production environments
@@ -30,7 +29,7 @@ export default defineEventHandler(async (event) => {
 					} else {
 						sessionId = JSON.parse(decoded).data
 					}
-				} catch (e) {
+				} catch {
 					sessionId = cookieVal
 				}
 			}

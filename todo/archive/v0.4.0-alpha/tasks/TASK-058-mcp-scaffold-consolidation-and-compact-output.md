@@ -21,8 +21,8 @@ Reduce the token footprint of `@katlux/mcp` itself (both in `ListToolsRequestSch
 
 ## 2. Deliverables
 
-### 2.1 Remove Schema Duplications in [`src/index.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/index.ts)
-- In `katlux_scaffold` ([`src/index.ts` L152-L181](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/index.ts#L152-L181)), `template` and `pattern` currently duplicate the exact same 9-item `enum` array in the JSON Schema. Keep `template` in the public schema while still accepting `pattern` as an internal fallback in `CallToolRequestSchema`.
+### 2.1 Remove Schema Duplications in [`src/index.ts`](../../../../packages/katlux-mcp/src/index.ts)
+- In `katlux_scaffold` ([`src/index.ts` L152-L181](../../../../packages/katlux-mcp/src/index.ts#L152-L181)), `template` and `pattern` currently duplicate the exact same 9-item `enum` array in the JSON Schema. Keep `template` in the public schema while still accepting `pattern` as an internal fallback in `CallToolRequestSchema`.
 
 ### 2.2 Consolidate the 5 Scaffolding Tools into Unified `katlux_scaffold`
 Earlier, we consolidated 7 lookup tools (`get_component`, `lookup_prop`, `get_provider`, `get_tokens`, `list_icons`, `get_type`) into `katlux_query`. However, `ListToolsRequestSchema` still exposes **5 separate scaffolding tools**:
@@ -43,7 +43,7 @@ Earlier, we consolidated 7 lookup tools (`get_component`, `lookup_prop`, `get_pr
   5. `katlux_batch` *(Single-turn multi-tool execution)*
 
 ### 2.3 Lossless Compact Format for `katlux_query` Outputs (Replacing Pretty-Printed `JSON.stringify(obj, null, 2)`)
-Currently, [`getComponent.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/tools/getComponent.ts#L78), [`getProvider.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/tools/getProvider.ts#L38), [`getTokens.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/tools/getTokens.ts#L33), [`getType.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/tools/getType.ts#L93), and [`lookupProp.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/tools/lookupProp.ts#L73) return `JSON.stringify(data, null, 2)`.
+Currently, [`getComponent.ts`](../../../../packages/katlux-mcp/src/tools/getComponent.ts#L78), [`getProvider.ts`](../../../../packages/katlux-mcp/src/tools/getProvider.ts#L38), [`getTokens.ts`](../../../../packages/katlux-mcp/src/tools/getTokens.ts#L33), [`getType.ts`](../../../../packages/katlux-mcp/src/tools/getType.ts#L93), and [`lookupProp.ts`](../../../../packages/katlux-mcp/src/tools/lookupProp.ts#L73) return `JSON.stringify(data, null, 2)`.
 
 #### Why This Is 100% Valid MCP Format & Better Understood by All AI Models:
 1. **Native MCP `type: 'text'` Contract:**

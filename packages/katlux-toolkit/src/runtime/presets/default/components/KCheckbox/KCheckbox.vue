@@ -2,13 +2,14 @@
 .KCheckbox-wrapper
 	label.KCheckbox(
 		role="checkbox"
+		:aria-label="$attrs['aria-label'] || label || t('Toggle selection')"
 		:aria-checked="props.indeterminate ? 'mixed' : isChecked"
 		:aria-disabled="isDisabled"
 		tabindex="0"
 		@keydown.space.prevent="handleSpaceKey"
 		@blur="emit('blur', $event)"
 	)
-		input(ref="inputRef" type="checkbox" :checked="isChecked" :indeterminate.prop="props.indeterminate" :disabled="isDisabled" tabindex="-1" @change="toggleCheckbox")
+		input(ref="inputRef" type="checkbox" :checked="isChecked" :indeterminate.prop="props.indeterminate" :disabled="isDisabled" tabindex="-1" aria-hidden="true" @change="toggleCheckbox")
 		.icon-container(:class="[validation ? `is-${validation}` : '', { 'is-indeterminate': props.indeterminate }]")
 			KIcon.icon(:iconname="props.indeterminate ? 'minus' : 'check'")
 		span
@@ -19,13 +20,18 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, getCurrentInstance } from 'vue'
+const instance = getCurrentInstance()
+const t = (key: string) => {
+	const gp = instance?.appContext.config.globalProperties as { $t?: (key: string) => string } | undefined
+	return gp?.$t ? gp.$t(key) : key
+}
 
 // Default template for KCheckbox
 const props = defineProps<{
-	model?: any
-	modelValue?: any
-	checkboxValue?: any
+	model?: unknown
+	modelValue?: unknown
+	checkboxValue?: unknown
 	isDisabled?: boolean
 	label?: string
 	validation?: 'success' | 'warning' | 'error' | null
@@ -35,8 +41,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-	(e: 'update:model', value: any): void
-	(e: 'update:modelValue', value: any): void
+	(e: 'update:model' | 'update:modelValue', value: unknown): void
 	(e: 'update:indeterminate', value: boolean): void
 	(e: 'blur', event: FocusEvent): void
 }>()
@@ -56,18 +61,19 @@ watch(() => props.indeterminate, (val) => {
 	}
 }, { immediate: true, flush: 'post' })
 
-const getId = (item: any) => {
+const getId = (item: unknown): unknown => {
 	if (item && typeof item === 'object') {
+		const record = item as Record<string, unknown>
 		const key = props.idKey
-		if (key && item[key] !== undefined && item[key] !== null) {
-			return item[key]
+		if (key && record[key] !== undefined && record[key] !== null) {
+			return record[key]
 		}
-		return item.id ?? item._id ?? item
+		return record.id ?? record._id ?? item
 	}
 	return item
 }
 
-const findItemIndex = (arr: any[], target: any): number => {
+const findItemIndex = (arr: unknown[], target: unknown): number => {
 	const targetId = getId(target)
 	return arr.findIndex(item => {
 		if (item === target) return true
@@ -126,13 +132,7 @@ function handleSpaceKey() {
 	cursor: pointer;
 	
 	input {
-		position: absolute;
-		opacity: 0;
-		width: 1px;
-		height: 1px;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
+		display: none;
 	}
 	
 	.icon-container {

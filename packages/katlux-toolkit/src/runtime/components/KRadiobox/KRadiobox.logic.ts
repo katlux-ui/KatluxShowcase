@@ -1,10 +1,7 @@
-export interface KRadioboxProps {
-	label?: string
-	value?: string
-	disabled?: boolean
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-}
+import type { PropType, Ref } from 'vue'
+import type { KRadioboxProps } from '@katlux/toolkit/types'
+
+export type { KRadioboxProps } from '@katlux/toolkit/types'
 
 export const KRadioboxDefaultProps = {
 	label: {
@@ -18,7 +15,7 @@ export const KRadioboxDefaultProps = {
 		default: false,
 	},
 	validation: {
-		type: String as import('vue').PropType<KRadioboxProps['validation']>,
+		type: String as PropType<KRadioboxProps['validation']>,
 		default: null,
 		validator: (value: string) => [null, 'success', 'warning', 'error'].includes(value)
 	},
@@ -28,7 +25,7 @@ export const KRadioboxDefaultProps = {
 	}
 }
 
-export function useKRadioboxLogic(props: KRadioboxProps, model: any) {
+export function useKRadioboxLogic<T = unknown>(props: KRadioboxProps, _model?: Ref<T>) {
 	return {
 		// Pass-through props that don't need transformation
 		label: props.label,

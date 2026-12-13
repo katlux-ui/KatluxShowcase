@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DataIteratorPage from '~/pages/components/dataIterator.vue'
 import KDataIterator from '#toolkit/components/KDatatable/KDataIterator.global.vue'
+import KPagination from '#toolkit/components/KPagination/KPagination.global.vue'
 import KTextbox from '#toolkit/components/KTextbox/KTextbox.global.vue'
 
 describe('DataIterator Component Page (apps/showcase/pages/components/dataIterator.vue)', () => {
@@ -10,6 +11,7 @@ describe('DataIterator Component Page (apps/showcase/pages/components/dataIterat
       global: {
         components: {
           KDataIterator,
+          KPagination,
           KTextbox
         },
         stubs: {

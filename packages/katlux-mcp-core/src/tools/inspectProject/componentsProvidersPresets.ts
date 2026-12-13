@@ -4,9 +4,9 @@
  */
 
 import { basename } from 'node:path'
-import { MAX_TEXT_CHARS, formatComponentDefinitionLine } from './formatting.js'
+import { getScopeCharBudget, formatComponentDefinitionLine } from './formatting.js'
 import { getAppCallers } from './helpers.js'
-import type { IWorkspaceIndex, IComponentUsageFact } from '../../introspection/types.js'
+import type { IWorkspaceIndex, IComponentUsageFact, IStyleFact } from '../../introspection/types.js'
 
 export function handleComponents(
 	index: IWorkspaceIndex,
@@ -21,7 +21,7 @@ export function handleComponents(
 		declaredProps?: string[]
 		declaredEmits?: string[]
 		declaredSlots?: string[]
-		styles?: any
+		styles?: IStyleFact
 		usedBy?: string[]
 		isDefiningMatch?: boolean
 	}> = []
@@ -116,11 +116,12 @@ export function handleComponents(
 		: `[components] Matched components: ${results.length}${showingRange}`
 	outputBlocks.push(header)
 
+	const charBudget = getScopeCharBudget('components', false)
 	let currentChars = header.length
 	let truncatedCount = 0
 
 	for (let i = 0; i < sliced.length; i++) {
-		if (currentChars >= MAX_TEXT_CHARS) {
+		if (currentChars >= charBudget) {
 			truncatedCount = results.length - (startIdx + i)
 			break
 		}
@@ -133,7 +134,8 @@ export function handleComponents(
 			blockLines.push(`  definition: ${defLine}`)
 		}
 
-		for (const u of item.usages) {
+		const maxUsagesShown = targetLower ? item.usages.length : 6
+		for (const u of item.usages.slice(0, maxUsagesShown)) {
 			const propStr = u.props.length > 0 ? u.props.map(p => `${p.isBound ? ':' : ''}${p.name}${p.value !== undefined ? `="${p.value}"` : ''}`).join(', ') : 'none'
 			const slotStr = u.slots.length > 0 ? u.slots.map(s => `#${s.name}`).join(', ') : ''
 			const evtStr = u.events.length > 0 ? u.events.map(e => `@${e.name}`).join(', ') : ''
@@ -149,6 +151,9 @@ export function handleComponents(
 					blockLines.push(`    [warning] ${w}`)
 				}
 			}
+		}
+		if (item.usages.length > maxUsagesShown) {
+			blockLines.push(`  … and ${item.usages.length - maxUsagesShown} more component usages`)
 		}
 
 		if (item.styles?.tokens && item.styles.tokens.length > 0) {

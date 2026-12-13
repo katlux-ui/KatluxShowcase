@@ -2,13 +2,19 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import GanttPage from '~/pages/components/gantt.vue'
 import KGantt from '#toolkit/components/KGantt/KGantt.global.vue'
+import KTreeView from '#toolkit/components/KTreeView/KTreeView.global.vue'
+import KDatatable from '#toolkit/components/KDatatable/KDatatable.global.vue'
+import KPagination from '#toolkit/components/KPagination/KPagination.global.vue'
 
 describe('Gantt Component Page (apps/showcase/pages/components/gantt.vue)', () => {
   it('should render gantt page and mount gantt component interactively', async () => {
     const wrapper = mount(GanttPage, {
       global: {
         components: {
-          KGantt
+          KGantt,
+          KTreeView,
+          KDatatable,
+          KPagination
         },
         stubs: {
           KTabs: { template: '<div class="k-tabs-stub"><slot /></div>' },

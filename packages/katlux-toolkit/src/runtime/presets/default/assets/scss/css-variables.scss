@@ -79,7 +79,7 @@
 
 	// Font Colors
 	--font-color-primary: var(--neutral-800);
-	--font-color-secondary: var(--neutral-600);
+	--font-color-secondary: var(--neutral-700);
 	--font-color-heading: var(--neutral-900);
 	--font-color-light: var(--neutral-50);
 
@@ -145,8 +145,8 @@
 	--h6-font-size: 1rem;
 
 	// Link Styles
-	--link-color: var(--primary-500);
-	--link-hover-color: var(--primary-700);
+	--link-color: #1565c0;
+	--link-hover-color: var(--primary-900);
 	--link-font-weight: var(--font-weight-medium);
 	--link-text-decoration: none;
 	--link-hover-text-decoration: underline;
@@ -169,14 +169,14 @@
 	--button-hover-bg-default: var(--neutral-700);
 
 	// Button Colors - Primary
-	--button-bg-primary: var(--primary-500);
+	--button-bg-primary: #1565c0;
 	--button-text-primary: var(--font-color-light);
-	--button-hover-bg-primary: var(--primary-700);
+	--button-hover-bg-primary: var(--primary-900);
 
 	// Button Colors - Success
-	--button-bg-success: var(--success-color);
+	--button-bg-success: #2e7d32;
 	--button-text-success: var(--font-color-light);
-	--button-hover-bg-success: var(--accent-700);
+	--button-hover-bg-success: var(--accent-900);
 
 	// Button Colors - Warning
 	--button-bg-warning: var(--warning-color);
@@ -184,14 +184,14 @@
 	--button-hover-bg-warning: var(--yellow-700);
 
 	// Button Colors - Danger/Error
-	--button-bg-danger: var(--error-color);
+	--button-bg-danger: var(--red-700);
 	--button-text-danger: var(--font-color-light);
-	--button-hover-bg-danger: var(--red-700);
+	--button-hover-bg-danger: var(--red-900);
 
 	// Button Colors - Info
-	--button-bg-info: var(--info-color);
+	--button-bg-info: var(--cyan-700);
 	--button-text-info: var(--font-color-light);
-	--button-hover-bg-info: var(--cyan-700);
+	--button-hover-bg-info: var(--cyan-900);
 
 	// Button Colors - Light
 	--button-bg-light: var(--neutral-50);

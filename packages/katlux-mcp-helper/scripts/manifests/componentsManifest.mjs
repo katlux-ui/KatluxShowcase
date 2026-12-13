@@ -29,10 +29,20 @@ function classifyComponentCategory(primaryName) {
 	if (['KDatatable', 'KPagination', 'KDataIterator', 'KGantt', 'KCalendar'].includes(primaryName)) return 'data'
 	if (['KTreeView', 'KTree', 'KTreePicker'].includes(primaryName)) return 'data'
 	if (['KTabs', 'KDropdown', 'KContextMenu'].includes(primaryName)) return 'navigation'
-	if (['KModal', 'KLoader', 'KTooltip', 'KAlert', 'KToast'].includes(primaryName)) return 'feedback'
+	if (['KModal', 'KLoader', 'KTooltip', 'KAlert', 'KToast', 'KIcon'].includes(primaryName)) return 'feedback'
 	if (['KLineChart', 'KAreaChart', 'KBarChart', 'KPieChart', 'KScatterChart', 'KHeatMap'].includes(primaryName)) return 'charts'
 	if (['KProductList', 'KBulkActions'].includes(primaryName)) return 'ecommerce'
 	return 'form'
+}
+
+function extractMarkdownTableRows(section, heading) {
+	const tableRegex = new RegExp(
+		`(?:-\\s*\\*\\*${heading}\\*\\*|${heading})[^\\r\\n]*\\r?\\n\\|([^\\r\\n]+)\\|\\r?\\n\\|[-|\\s]+\\|\\r?\\n([\\s\\S]*?)(?=\\r?\\n\\s*-\\s*\\*\\*|\\r?\\n\\s*###|\\r?\\n\\s*\`\`\`|$)`,
+		'i'
+	)
+	const match = section.match(tableRegex)
+	if (!match) return []
+	return match[2].split(/\r?\n/).map(splitMarkdownTableRow)
 }
 
 /** Generate `components.manifest.json` from katlux-components skill markdown docs. */
@@ -47,13 +57,15 @@ export function buildComponentsManifest(rootDir, dataDir) {
 	} else if (existsSync(compSkillPath)) {
 		compSkillContent = readFileSync(compSkillPath, 'utf-8')
 	}
+	// Normalize CRLF/CR line endings so Windows checkouts parse identically to LF
+	compSkillContent = compSkillContent.replace(/\r\n?/g, '\n')
 
 	const components = {}
-	const compSections = compSkillContent.split(/\n(?=### `K)/)
+	const compSections = compSkillContent.split(/\r?\n(?=### `K)/)
 
 	for (const section of compSections) {
 		// Skip sub-guides like "### `KTree` Item Customization" or "### `KDatatable` Cell Customization"
-		const firstLine = section.split('\n')[0]
+		const firstLine = section.split(/\r?\n/)[0]
 		if (firstLine.includes('Customization') || firstLine.includes('Guidance')) continue
 
 		const titleMatch = firstLine.match(/^###\s*`(K[a-zA-Z0-9]+)(?:`\s*\/\s*`?(K[a-zA-Z0-9]+))?`?/)
@@ -63,54 +75,42 @@ export function buildComponentsManifest(rootDir, dataDir) {
 		const secondaryName = titleMatch[2]
 		const category = classifyComponentCategory(primaryName)
 
-		const purposeMatch = section.match(/\*\*Purpose\*\*:\s*([^\n]+)/)
+		const purposeMatch = section.match(/\*\*Purpose\*\*:\s*([^\r\n]+)/)
 		const description = purposeMatch ? purposeMatch[1].trim() : `${primaryName} component`
 
 		const props = []
-		const propsTableMatch = section.match(/(?:-\s*\*\*Props\*\*|Props)[^\n]*\n\|([^\n]+)\|\n\|[-|\s]+\|\n([\s\S]*?)(?=\n\s*-\s*\*\*|\n\s*###|\n\s*```|$)/i)
-		if (propsTableMatch) {
-			for (const row of propsTableMatch[2].split('\n')) {
-				const cols = splitMarkdownTableRow(row)
-				if (cols.length >= 3) {
-					props.push({
-						name: cols[0].replace(/[`*]/g, ''),
-						type: cols[1].replace(/[`*]/g, ''),
-						default: cols[2]?.replace(/[`*]/g, ''),
-						description: cols[cols.length - 1]?.replace(/[`*]/g, '')
-					})
-				}
+		for (const cols of extractMarkdownTableRows(section, 'Props')) {
+			if (cols.length >= 3) {
+				props.push({
+					name: cols[0].replace(/[`*]/g, ''),
+					type: cols[1].replace(/[`*]/g, ''),
+					default: cols[2]?.replace(/[`*]/g, ''),
+					description: cols[cols.length - 1]?.replace(/[`*]/g, '')
+				})
 			}
 		}
 
 		const slots = []
-		const slotsTableMatch = section.match(/(?:-\s*\*\*Slots\*\*|Slots)[^\n]*\n\|([^\n]+)\|\n\|[-|\s]+\|\n([\s\S]*?)(?=\n\s*-\s*\*\*|\n\s*###|\n\s*```|$)/i)
-		if (slotsTableMatch) {
-			for (const row of slotsTableMatch[2].split('\n')) {
-				const cols = splitMarkdownTableRow(row)
-				if (cols.length >= 2) {
-					slots.push({
-						name: cols[0].replace(/[`*]/g, ''),
-						description: cols[cols.length - 1]?.replace(/[`*]/g, '')
-					})
-				}
+		for (const cols of extractMarkdownTableRows(section, 'Slots')) {
+			if (cols.length >= 2) {
+				slots.push({
+					name: cols[0].replace(/[`*]/g, ''),
+					description: cols[cols.length - 1]?.replace(/[`*]/g, '')
+				})
 			}
 		}
 
 		const events = []
-		const eventsTableMatch = section.match(/(?:-\s*\*\*Events\*\*|Events)[^\n]*\n\|([^\n]+)\|\n\|[-|\s]+\|\n([\s\S]*?)(?=\n\s*-\s*\*\*|\n\s*###|\n\s*```|$)/i)
-		if (eventsTableMatch) {
-			for (const row of eventsTableMatch[2].split('\n')) {
-				const cols = splitMarkdownTableRow(row)
-				if (cols.length >= 2) {
-					events.push({
-						name: cols[0].replace(/[`*@]/g, ''),
-						description: cols[cols.length - 1]?.replace(/[`*]/g, '')
-					})
-				}
+		for (const cols of extractMarkdownTableRows(section, 'Events')) {
+			if (cols.length >= 2) {
+				events.push({
+					name: cols[0].replace(/[`*@]/g, ''),
+					description: cols[cols.length - 1]?.replace(/[`*]/g, '')
+				})
 			}
 		}
 
-		const codeExampleMatch = section.match(/```pug\n([\s\S]*?)```/)
+		const codeExampleMatch = section.match(/```pug\r?\n([\s\S]*?)```/)
 		const example = codeExampleMatch ? codeExampleMatch[1].trim() : `${primaryName}`
 
 		const compDef = {

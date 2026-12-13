@@ -57,6 +57,7 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 		return
 	}
 
+	const totalConversations = all.length
 	const mapped = all.map((c, i) => ({
 		...c,
 		originalIndex: i + 1,
@@ -73,8 +74,23 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 			return
 		}
 	}
+	const otherProjectCount = totalConversations - filtered.length
 
-	const activeConversations = filtered.filter(c => c.preview.rawSize > 0)
+	const weekScoped = weekFilter
+		? filtered.filter(c => c.weekKey.toLowerCase().includes(weekFilter.toLowerCase()))
+		: filtered
+	const otherWeekCount = filtered.length - weekScoped.length
+
+	let emptyCount = 0
+	const activeConversations = []
+	weekScoped.forEach(conv => {
+		if (!conv.preview || conv.preview.rawSize === 0) {
+			emptyCount++
+		} else {
+			activeConversations.push(conv)
+		}
+	})
+
 	const weeklyMap = new Map()
 
 	activeConversations.forEach(conv => {
@@ -85,19 +101,27 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 		weeklyMap.get(wk).dirs.push(conv)
 	})
 
+	let analyzedSessionCount = 0
+	let trivialSkippedCount = 0
 	const weeklyStats = []
 	for (const [wk, entry] of weeklyMap.entries()) {
-		if (weekFilter && !wk.toLowerCase().includes(weekFilter.toLowerCase())) continue
-		const analyzedSessions = entry.dirs.map(d => {
+		const analyzedSessions = []
+		for (const d of entry.dirs) {
 			const steps = adapter.parseTranscript(d.path)
-			return steps ? adapter.analyzeSession(steps, d.id, d.mtime, d.preview.project) : null
-		}).filter(Boolean)
+			if (!steps || steps.length === 0) {
+				emptyCount++
+				continue
+			}
+			analyzedSessions.push(adapter.analyzeSession(steps, d.id, d.mtime, d.preview.project))
+		}
 		if (analyzedSessions.length === 0) continue
 
 		const realTasks = analyzedSessions.filter(s => s.totalSteps >= 6)
 		const targetSessions = realTasks.length > 0 ? realTasks : analyzedSessions
 		const trivialCount = analyzedSessions.length - targetSessions.length
+		trivialSkippedCount += trivialCount
 		const count = targetSessions.length
+		analyzedSessionCount += count
 		const sum = (fn) => targetSessions.reduce((s, x) => s + fn(x), 0)
 		const avg = (fn) => Math.round(sum(fn) / count)
 
@@ -146,10 +170,18 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 			: null
 	}
 
+	const breakdownParts = [
+		`${emptyCount} empty`,
+		`${trivialSkippedCount} trivial skipped`
+	]
+	if (otherProjectCount > 0) breakdownParts.push(`${otherProjectCount} other projects`)
+	if (otherWeekCount > 0) breakdownParts.push(`${otherWeekCount} other weeks`)
+	const reconciliationSummary = `${analyzedSessionCount} sessions analyzed of ${totalConversations} total conversations (${breakdownParts.join(', ')})`
+
 	const projectLabel = projectFilter ? `Project: ${projectFilter}` : 'All Projects'
 	const md = [
 		`# Antigravity AI Token Usage: Week-by-Week Report`,
-		`*Scope: ${projectLabel} | Analyzed ${activeConversations.length} sessions across ${weeklyStats.length} calendar weeks*\n`,
+		`*Scope: ${projectLabel} | ${reconciliationSummary} across ${weeklyStats.length} calendar weeks*\n`,
 		`## 1. Week-by-Week Token & Efficiency Progression\n`,
 		`| Calendar Week | Date Range | Tasks | Avg Tokens / Task | Avg Test Tokens | Avg File View | Avg MCP Tokens | Avg Steps | Avg Cost (Claude) | WoW Trend |`,
 		`| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |`
@@ -188,7 +220,7 @@ export function generateWeekReport({ weekFilter = '', projectFilter = '', asMark
 	console.log(`\n${BOLD}╭──────────────────────────────────────────────────────────────────────────────╮${RESET}`)
 	console.log(`${BOLD}│             ANTIGRAVITY AI TOKEN USAGE: WEEK-BY-WEEK REPORT                  │${RESET}`)
 	console.log(`${BOLD}╰──────────────────────────────────────────────────────────────────────────────╯${RESET}`)
-	console.log(`  Scope: ${BOLD}${projectLabel}${RESET} (${activeConversations.length} total sessions analyzed across ${weeklyStats.length} calendar weeks)\n`)
+	console.log(`  Scope: ${BOLD}${projectLabel}${RESET} — ${reconciliationSummary} across ${weeklyStats.length} calendar weeks\n`)
 	console.log(`${BOLD}1. WEEK-BY-WEEK PROGRESSION TABLE${RESET}`)
 	console.log(`  ${'WEEK'.padEnd(10)} ${'DATE RANGE'.padEnd(16)} ${'TASKS'.padStart(6)} ${'AVG TOKENS'.padStart(11)} ${'TESTS'.padStart(8)} ${'VIEW'.padStart(8)} ${'MCP'.padStart(8)} ${'STEPS'.padStart(6)} ${'COST'.padStart(7)}  ${'WoW TREND'.padStart(10)}`)
 	console.log(`  ${'─'.repeat(10)} ${'─'.repeat(16)} ${'─'.repeat(6)} ${'─'.repeat(11)} ${'─'.repeat(8)} ${'─'.repeat(8)} ${'─'.repeat(8)} ${'─'.repeat(6)} ${'─'.repeat(7)}  ${'─'.repeat(10)}`)

@@ -268,8 +268,16 @@ import { ref } from 'vue'
 import { useKatluxForm, type ValidationMode } from '#toolkit/composables/useKatluxForm'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
+interface IFormShowcaseValues {
+	name: string
+	email: string
+	password: string
+	role: string
+	acceptTerms: boolean
+}
+
 const currentMode = ref<ValidationMode>('onBlur')
-const submittedData = ref<any>(null)
+const submittedData = ref<IFormShowcaseValues | null>(null)
 
 const roleProvider = new CFlatClientDataProvider()
 roleProvider.setData([
@@ -280,28 +288,29 @@ roleProvider.setData([
 ])
 
 const formSchema = {
-	safeParse: (data: any) => {
+	safeParse: (data: unknown) => {
+		const fieldValues = (data ?? {}) as Partial<IFormShowcaseValues>
 		const issues: Array<{ path: string[]; message: string }> = []
-		if (!data.name || data.name.trim().length < 3) {
+		if (!fieldValues.name || fieldValues.name.trim().length < 3) {
 			issues.push({ path: ['name'], message: 'Full name must be at least 3 characters' })
 		}
-		if (!data.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+		if (!fieldValues.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fieldValues.email)) {
 			issues.push({ path: ['email'], message: 'Please provide a valid email address' })
 		}
-		if (!data.password || data.password.length < 6) {
+		if (!fieldValues.password || fieldValues.password.length < 6) {
 			issues.push({ path: ['password'], message: 'Password must contain at least 6 characters' })
 		}
-		if (!data.role) {
+		if (!fieldValues.role) {
 			issues.push({ path: ['role'], message: 'Please select your role' })
 		}
-		if (!data.acceptTerms) {
+		if (!fieldValues.acceptTerms) {
 			issues.push({ path: ['acceptTerms'], message: 'You must accept the terms of service' })
 		}
 
 		if (issues.length > 0) {
 			return { success: false as const, error: { issues } }
 		}
-		return { success: true as const, data }
+		return { success: true as const, data: fieldValues as IFormShowcaseValues }
 	}
 }
 

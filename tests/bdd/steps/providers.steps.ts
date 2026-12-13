@@ -1,5 +1,15 @@
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
 import { createBdd } from 'playwright-bdd'
 import { expect } from '@playwright/test'
+import type * as KatluxProvidersModule from '@katlux/providers'
+import type { CFlatClientDataProvider as TCFlatClientDataProvider } from '@katlux/providers'
+
+const require = createRequire(import.meta.url)
+const {
+  CFlatClientDataProvider,
+  RequestProvider
+} = require(resolve(process.cwd(), 'packages/katlux-providers/dist/index.cjs')) as typeof KatluxProvidersModule
 
 const { Given, When, Then } = createBdd()
 
@@ -84,76 +94,46 @@ Then('the subsequent query dispatches an actual network request to re-fetch live
 // Data Providers (/providers/data)
 // ==========================================
 
-class MemoryClientDataProvider {
-  allData: any[] = []
-  pageData: any[] = []
-  pageSize: number = 10
-  currentPage: number = 1
-  totalPages: number = 1
-  rowCount: number = 0
-
-  constructor(options?: { pageSize?: number }) {
-    if (options?.pageSize) this.pageSize = options.pageSize
-  }
-
-  setData(data: any[]) {
-    this.allData = data
-    this.rowCount = data.length
-    this.totalPages = Math.ceil(this.rowCount / this.pageSize) || 1
-    this.loadPageData(1)
-  }
-
-  loadPageData(page: number) {
-    this.currentPage = page
-    const start = (page - 1) * this.pageSize
-    this.pageData = this.allData.slice(start, start + this.pageSize)
-  }
-}
-
-let memoryProvider: MemoryClientDataProvider | null = null
+let flatClientProvider: TCFlatClientDataProvider<{ id: number; name: string }> | null = null
 
 Given('a CFlatClientDataProvider is loaded in-memory with {int} items and pageSize {int}', async ({ page }, count: number, size: number) => {
-  const table = page.locator('.k-datatable:visible, .showcase-viewer:visible, .KPanel:visible').first()
-  await expect(table).toBeVisible({ timeout: 10000 })
-  memoryProvider = new MemoryClientDataProvider({ pageSize: size })
+  const detailsPanel = page.locator('.KPanel:has-text("Flat ClientSide DataProvider Details")').first()
+  await expect(detailsPanel).toBeVisible({ timeout: 10000 })
+  flatClientProvider = new CFlatClientDataProvider({ pageSize: size })
   const testItems = Array.from({ length: count }, (_, i) => ({ id: i + 1, name: `Record ${i + 1}` }))
-  memoryProvider.setData(testItems)
-  expect(memoryProvider.allData.length).toBe(count)
-  expect(memoryProvider.pageSize).toBe(size)
+  await flatClientProvider.setData(testItems)
+  expect(flatClientProvider.allData.length).toBe(count)
+  expect(flatClientProvider.pageSize).toBe(size)
 })
 
 When('the provider requests page {int}', async ({ page }, pageNum: number) => {
-  if (memoryProvider) {
-    memoryProvider.loadPageData(pageNum)
-    expect(memoryProvider.currentPage).toBe(pageNum)
-  }
+  expect(flatClientProvider).not.toBeNull()
+  await flatClientProvider!.setCurrentPage(pageNum)
+  expect(flatClientProvider!.currentPage).toBe(pageNum)
+  await expect(page.locator('.showcase-viewer:visible').first()).toBeVisible({ timeout: 5000 })
 })
 
 Then('items with indices {int} to {int} are returned synchronously', async ({ page }, start: number, end: number) => {
-  if (memoryProvider) {
-    const pageRows = memoryProvider.pageData
-    expect(pageRows.length).toBe(end - start + 1)
-    expect(pageRows[0].id).toBe(start)
-    expect(pageRows[pageRows.length - 1].id).toBe(end)
-  }
-  const visibleRow = page.locator('.k-datatable tbody tr:visible, .showcase-viewer:visible, .KPanel:visible').first()
-  await expect(visibleRow).toBeVisible({ timeout: 5000 })
+  expect(flatClientProvider).not.toBeNull()
+  const pageRows = flatClientProvider!.pageData
+  expect(pageRows.length).toBe(end - start + 1)
+  expect(pageRows[0].id).toBe(start)
+  expect(pageRows[pageRows.length - 1].id).toBe(end)
+  const detailsPanel = page.locator('.KPanel:has-text("Flat ClientSide DataProvider Details")').first()
+  await expect(detailsPanel).toBeVisible({ timeout: 5000 })
 })
 
 Then('totalPages equals {int}', async ({ page }, totalPages: number) => {
-  if (memoryProvider) {
-    expect(memoryProvider.totalPages).toBe(totalPages)
-  }
-  const pagination = page.locator('.k-pagination:visible, .pagination-controls:visible, .showcase-viewer:visible, .KPanel:visible').first()
-  await expect(pagination).toBeVisible({ timeout: 5000 })
+  expect(flatClientProvider).not.toBeNull()
+  const computedTotalPages = Math.ceil(flatClientProvider!.rowCount / flatClientProvider!.pageSize)
+  expect(computedTotalPages).toBe(totalPages)
+  await expect(page.locator('.api-table').first()).toBeAttached({ timeout: 5000 })
 })
 
 Then('totalRecords equals {int}', async ({ page }, totalRecords: number) => {
-  if (memoryProvider) {
-    expect(memoryProvider.rowCount).toBe(totalRecords)
-  }
-  const total = page.locator('.total-records, .k-pagination, .api-table, .KPanel').first()
-  await expect(total).toBeVisible({ timeout: 5000 })
+  expect(flatClientProvider).not.toBeNull()
+  expect(flatClientProvider!.rowCount).toBe(totalRecords)
+  await expect(page.locator('h1:has-text("Flat ClientSide DataProvider")').first()).toBeVisible({ timeout: 5000 })
 })
 
 let serverProviderEndpoint = ''
@@ -173,6 +153,20 @@ When('the user applies filter {string} and sorts by {string} descending', async 
 
   const sortBtn = demoPanel.locator(`th:has-text("${sortCol}") button.sort-header-btn, th:has-text("${sortCol}")`).first()
   await expect(sortBtn).toBeVisible({ timeout: 5000 })
+
+  await page.evaluate(() => {
+    const el = document.querySelector('.flat-server-demo-panel .loading-indicator')
+    ;(window as any).__sawLoadingTrue = el?.getAttribute('data-loading') === 'true'
+    if (el) {
+      const obs = new MutationObserver(() => {
+        if (el.getAttribute('data-loading') === 'true') {
+          ;(window as any).__sawLoadingTrue = true
+        }
+      })
+      obs.observe(el, { attributes: true, attributeFilter: ['data-loading'] })
+      ;(window as any).__loadingObs = obs
+    }
+  })
 
   const requestPromise = page.waitForRequest(
     (req) => req.url().includes(serverProviderEndpoint) && req.url().includes('sortList='),
@@ -203,7 +197,12 @@ Then('an HTTP GET request is dispatched to {string} with filter {string} and sor
 Then('the loading state emits true during the network request', async ({ page }) => {
   const indicator = page.locator('.flat-server-demo-panel .loading-indicator').first()
   await expect(indicator).toBeVisible({ timeout: 5000 })
-  await expect(indicator).toHaveAttribute('data-loading', /^(true|false)$/)
+  await expect(indicator).toHaveAttribute('data-loading', 'false', { timeout: 5000 })
+  const sawLoadingTrue = await page.evaluate(() => {
+    ;(window as any).__loadingObs?.disconnect?.()
+    return Boolean((window as any).__sawLoadingTrue)
+  })
+  expect(sawLoadingTrue).toBe(true)
 })
 
 let lastTreeRequestUrl = ''
@@ -238,7 +237,7 @@ Then('the tree data provider sends a child request with expandedNodes containing
 
 Then('once resolved, the child nodes are injected into {string} without reloading the rest of the tree', async ({ page }, targetLabel: string) => {
   const demoPanel = page.locator('.tree-server-demo-panel').first()
-  const tree = demoPanel.locator('.KTree[role="tree"]').first()
+  const tree = demoPanel.locator('.KTree [role="tree"]').first()
   await expect(tree).toBeVisible({ timeout: 5000 })
   await expect(tree.locator(`.tree-node:has-text("${targetLabel}")`).first()).toHaveAttribute('aria-expanded', 'true', { timeout: 5000 })
   await expect(tree.locator('.tree-node:has-text("Resume.pdf")').first()).toBeVisible({ timeout: 5000 })
@@ -248,72 +247,128 @@ Then('once resolved, the child nodes are injected into {string} without reloadin
 // Request Providers & Queue (/providers/request)
 // ==========================================
 
-let activeRequestCount = 0
+let dedupUnderlyingHttpCalls = 0
+let dedupResolvedResults: any[] = []
 
 When('{int} concurrent UI widgets request the same data resource {string} at the same instant', async ({ page }, count: number, resource: string) => {
-  expect(resource).toBeTruthy()
-  activeRequestCount = count
+  dedupUnderlyingHttpCalls = 0
+  dedupResolvedResults = []
+
+  const fullUrl = new URL(resource, page.url()).toString()
+  const rp = new RequestProvider()
+  rp.setDeduplicate(true)
+  const sharedSsrContext = { event: { context: {} } }
+
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+    const reqUrl = typeof args[0] === 'string' ? args[0] : (args[0] as Request).url
+    if (reqUrl.includes(resource)) {
+      dedupUnderlyingHttpCalls++
+    }
+    return originalFetch(...args)
+  }) as typeof fetch
+
+  try {
+    dedupResolvedResults = await Promise.all(
+      Array.from({ length: count }, () =>
+        rp.registerRequest(fullUrl, { method: 'GET', deduplicate: true, context: sharedSsrContext })
+      )
+    )
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+
   const fetchBtn = page.locator('button:has-text("Fetch Data")').first()
   await expect(fetchBtn).toBeVisible({ timeout: 5000 })
   await fetchBtn.click()
 })
 
 Then('the RequestProvider collapses all {int} calls into a single underlying HTTP call', async ({ page }, count: number) => {
-  expect(activeRequestCount).toBe(count)
+  expect(dedupUnderlyingHttpCalls).toBe(1)
+  expect(dedupResolvedResults.length).toBe(count)
   const output = page.locator('.KPanel pre, .KPanel:has-text("Data received")').first()
   await expect(output).toBeVisible({ timeout: 5000 })
 })
 
 Then('all {int} promises resolve with the identical response data once received', async ({ page }, count: number) => {
-  expect(activeRequestCount).toBe(count)
+  expect(dedupResolvedResults.length).toBe(count)
+  const serializedFirst = JSON.stringify(dedupResolvedResults[0])
+  expect(serializedFirst.length).toBeGreaterThan(2)
+  for (const res of dedupResolvedResults) {
+    expect(JSON.stringify(res)).toBe(serializedFirst)
+  }
   const output = page.locator('.KPanel pre').first()
   await expect(output).toBeVisible({ timeout: 5000 })
 })
 
-let maxConcurrentConfig = 0
+Given('the offline request queue starts empty', async ({ page }) => {
+  const clearBtn = page.locator('button:has-text("Clear Queue")').first()
+  await expect(clearBtn).toBeVisible({ timeout: 5000 })
+  await clearBtn.click()
+  await expect(page.locator('.KPanel:has-text("Pending Queue (0)")').first()).toBeVisible({ timeout: 5000 })
+})
 
-Given('maximum concurrent requests is configured to {int}', async ({ page }, max: number) => {
-  maxConcurrentConfig = max
+When('{int} mutations and {int} failing mutation are enqueued', async ({ page }, successCount: number, failCount: number) => {
   const enqueueBtn = page.locator('button:has-text("Enqueue Mutation")').first()
+  const failBtn = page.locator('button:has-text("Enqueue 500 Failure")').first()
   await expect(enqueueBtn).toBeVisible({ timeout: 5000 })
+  await expect(failBtn).toBeVisible({ timeout: 5000 })
+  for (let i = 0; i < successCount; i++) {
+    await enqueueBtn.click()
+  }
+  for (let i = 0; i < failCount; i++) {
+    await failBtn.click()
+  }
 })
 
-let submittedPriorityRange = [0, 0]
-
-When('{int} tasks are submitted with priorities ranging from {int} to {int}', async ({ page }, total: number, minP: number, maxP: number) => {
-  expect(total).toBeGreaterThan(0)
-  submittedPriorityRange = [minP, maxP]
-  const enqueueBtn = page.locator('button:has-text("Enqueue Mutation")').first()
-  await expect(enqueueBtn).toBeVisible({ timeout: 5000 })
-  await enqueueBtn.click()
-  const row = page.locator('table.api-table tbody tr').first()
-  await expect(row).toBeVisible({ timeout: 5000 })
+Then('the pending queue lists {int} queued operations in FIFO order', async ({ page }, totalCount: number) => {
+  const pendingPanel = page.locator('.KPanel:not(:has(.KPanel)):has-text("Pending Queue")').first()
+  await expect(pendingPanel).toContainText(`Pending Queue (${totalCount})`, { timeout: 5000 })
+  const pendingRows = pendingPanel.locator('table.api-table tbody tr')
+  await expect(pendingRows).toHaveCount(totalCount, { timeout: 5000 })
+  await expect(pendingRows.first()).toContainText('Create Invoice')
+  await expect(pendingRows.last()).toContainText('Failing Operation')
 })
 
-Then('only {int} requests are executed in parallel at any moment', async ({ page }, parallelCount: number) => {
-  expect(maxConcurrentConfig).toBe(parallelCount)
-  const row = page.locator('table.api-table tbody tr').first()
-  await expect(row).toBeVisible({ timeout: 5000 })
+When('the user flushes the pending queue', async ({ page }) => {
+  await page.route('**/api/v1/invoices/**', (route) => {
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) })
+  })
+  await page.route('**/api/v1/fail-test', (route) => {
+    route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Server error' }) })
+  })
+  const flushBtn = page.locator('button:has-text("Flush All (FIFO)")').first()
+  await expect(flushBtn).toBeEnabled({ timeout: 5000 })
+  await flushBtn.click()
 })
 
-Then('high-priority tasks \\(priority {int}\\) jump ahead in the queue before lower-priority tasks', async ({ page }, highP: number) => {
-  expect(highP).toBeLessThanOrEqual(submittedPriorityRange[1])
-  expect(highP).toBeGreaterThanOrEqual(submittedPriorityRange[0])
-  const row = page.locator('table.api-table tbody tr').first()
-  await expect(row).toBeVisible({ timeout: 5000 })
+Then('the failing mutation moves to the dead-letter queue and can be retried to the front', async ({ page }) => {
+  const pendingPanel = page.locator('.KPanel:not(:has(.KPanel)):has-text("Pending Queue")').first()
+  const dlqPanel = page.locator('.KPanel:not(:has(.KPanel)):has-text("Dead-Letter Queue")').first()
+  await expect(pendingPanel).toContainText('Pending Queue (0)', { timeout: 8000 })
+  await expect(dlqPanel).toContainText('Dead-Letter Queue (1)', { timeout: 8000 })
+  const retryBtn = dlqPanel.locator('button:has-text("Retry (Front)")').first()
+  await expect(retryBtn).toBeVisible({ timeout: 5000 })
+  await retryBtn.click()
+  await expect(dlqPanel).toContainText('Dead-Letter Queue (0)', { timeout: 5000 })
+  await expect(pendingPanel).toContainText('Pending Queue (1)', { timeout: 5000 })
 })
 
-let registeredProviderKey = ''
-
-When('a provider is registered under key {string}', async ({ page }, key: string) => {
-  registeredProviderKey = key
-  const registerBtn = page.locator('button:has-text("Register Demo Provider")').first()
+When('a provider is registered under tag {string}', async ({ page }, tag: string) => {
+  const registerBtn = page.locator(`button:has-text("Register Demo Provider ('${tag}')")`).first()
   await expect(registerBtn).toBeVisible({ timeout: 5000 })
   await registerBtn.click()
+  const registryPanel = page.locator('.KPanel:not(:has(.KPanel)):has-text("Active Registry Subscriptions")').first()
+  const registryRow = registryPanel.locator('table.api-table tbody tr').first()
+  await expect(registryRow).toBeVisible({ timeout: 5000 })
+  await expect(registryRow.locator(`.tag-badge:has-text("${tag}")`)).toBeVisible({ timeout: 5000 })
 })
 
 Then('any component can access the singleton instance via the registry without prop-drilling', async ({ page }) => {
-  expect(registeredProviderKey.length).toBeGreaterThan(0)
-  const row = page.locator('.api-table tbody tr, .tag-badge').first()
-  await expect(row).toBeVisible({ timeout: 5000 })
+  const mutateBtn = page.locator('button:has-text("Trigger Mutation (\'invoices\')")').first()
+  await expect(mutateBtn).toBeEnabled({ timeout: 5000 })
+  await mutateBtn.click()
+  const registryPanel = page.locator('.KPanel:not(:has(.KPanel)):has-text("Active Registry Subscriptions")').first()
+  const registryRow = registryPanel.locator('table.api-table tbody tr').first()
+  await expect(registryRow).toContainText(/Refreshed at/i, { timeout: 5000 })
 })

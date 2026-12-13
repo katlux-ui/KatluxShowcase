@@ -1,24 +1,14 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, getCurrentInstance, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ADataProvider } from '@katlux/providers'
+import type { IDataProviderLike, KPaginationProps, KPaginationEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 
-export interface KPaginationProps {
-	dataProvider?: ADataProvider
-	modelValue?: number
-	currentPage?: number
-	pageSize?: number
-	totalItems?: number
-	maxVisiblePages?: number
-	urlPageParam?: string
-}
+export type { KPaginationProps, KPaginationEmits } from '@katlux/toolkit/types'
 
-export type KPaginationEmits = {
-	(e: 'update:modelValue', page: number): void
-	(e: 'update:currentPage', page: number): void
-	(e: 'update:pageSize', size: number): void
-	(e: 'change', page: number): void
-	(e: 'page-click', page: number): void
+function readNumericProviderProp(prop: number | Ref<number> | { value?: number } | undefined): number | undefined {
+	if (typeof prop === 'number') return prop
+	if (prop && typeof prop === 'object' && 'value' in prop) return prop.value
+	return undefined
 }
 
 export const KPaginationDefaultProps = {
@@ -33,33 +23,33 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 	const localPageSize = ref(props.pageSize ?? 10)
 
 	watch(() => props.modelValue, (val) => {
-		const dp = props.dataProvider
-		const currentDpPage = (dp as any)?.currentPage?.value ?? dp?.currentPage
+		const dp = props.dataProvider as unknown as IDataProviderLike | undefined
+		const currentDpPage = readNumericProviderProp(dp?.currentPage)
 		if (val !== undefined && val !== localCurrentPage.value && val !== currentDpPage) {
 			localCurrentPage.value = val
-			if (dp && typeof (dp as any).setCurrentPage === 'function') {
+			if (dp && typeof dp.setCurrentPage === 'function') {
 				dp.setCurrentPage(val)
 			}
 		}
 	})
 
 	watch(() => props.currentPage, (val) => {
-		const dp = props.dataProvider
-		const currentDpPage = (dp as any)?.currentPage?.value ?? dp?.currentPage
+		const dp = props.dataProvider as unknown as IDataProviderLike | undefined
+		const currentDpPage = readNumericProviderProp(dp?.currentPage)
 		if (val !== undefined && val !== localCurrentPage.value && val !== currentDpPage) {
 			localCurrentPage.value = val
-			if (dp && typeof (dp as any).setCurrentPage === 'function') {
+			if (dp && typeof dp.setCurrentPage === 'function') {
 				dp.setCurrentPage(val)
 			}
 		}
 	})
 
 	watch(() => props.pageSize, (val) => {
-		const dp = props.dataProvider
-		const currentDpSize = (dp as any)?.pageSize?.value ?? dp?.pageSize
+		const dp = props.dataProvider as unknown as IDataProviderLike | undefined
+		const currentDpSize = readNumericProviderProp(dp?.pageSize)
 		if (val !== undefined && val !== localPageSize.value && val !== currentDpSize) {
 			localPageSize.value = val
-			if (dp && typeof (dp as any).setPageSize === 'function') {
+			if (dp && typeof dp.setPageSize === 'function') {
 				dp.setPageSize(val)
 			}
 		}
@@ -84,13 +74,15 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 		return localCurrentPage.value
 	})
 
-	let route: any
-	let router: any
-	try {
-		route = useRoute()
-		router = useRouter()
-	} catch {
-		// outside vue-router context
+	let route: ReturnType<typeof useRoute> | undefined
+	let router: ReturnType<typeof useRouter> | undefined
+	if (getCurrentInstance() && props.urlPageParam) {
+		try {
+			route = useRoute()
+			router = useRouter()
+		} catch {
+			// outside vue-router context
+		}
 	}
 
 	const urlParamKey = computed(() => props.urlPageParam)
@@ -100,8 +92,8 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 		const parsed = parseInt(String(route.query[urlParamKey.value]), 10)
 		if (!isNaN(parsed) && parsed > 0 && parsed !== currentPage.value) {
 			localCurrentPage.value = parsed
-			const dp = props.dataProvider
-			if (dp && typeof (dp as any).setCurrentPage === 'function') {
+			const dp = props.dataProvider as unknown as IDataProviderLike | undefined
+			if (dp && typeof dp.setCurrentPage === 'function') {
 				dp.setCurrentPage(parsed)
 			}
 		}
@@ -112,7 +104,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 		if (!param || !router || !route) return
 		const currentQuery = { ...(route.query || {}) }
 		if (page === 1) {
-			delete currentQuery[param]
+			Reflect.deleteProperty(currentQuery, param)
 		} else {
 			currentQuery[param] = String(page)
 		}
@@ -134,15 +126,15 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 			const target = !isNaN(parsed) && parsed > 0 ? parsed : 1
 			if (target !== currentPage.value) {
 				localCurrentPage.value = target
-				const dp = props.dataProvider
-				if (dp && typeof (dp as any).setCurrentPage === 'function') {
+				const dp = props.dataProvider as unknown as IDataProviderLike | undefined
+				if (dp && typeof dp.setCurrentPage === 'function') {
 					dp.setCurrentPage(target)
 				}
 			}
 		} else if (currentPage.value !== 1) {
 			localCurrentPage.value = 1
-			const dp = props.dataProvider
-			if (dp && typeof (dp as any).setCurrentPage === 'function') {
+			const dp = props.dataProvider as unknown as IDataProviderLike | undefined
+			if (dp && typeof dp.setCurrentPage === 'function') {
 				dp.setCurrentPage(1)
 			}
 		}
@@ -159,7 +151,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 
 		const query = { ...(route.query || {}) }
 		if (page === 1) {
-			delete query[param]
+			Reflect.deleteProperty(query, param)
 		} else {
 			query[param] = page.toString()
 		}
@@ -180,7 +172,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 		const half = Math.floor(maxVisiblePages / 2)
 
 		let start = Math.max(1, current - half)
-		let end = Math.min(total, start + maxVisiblePages - 1)
+		const end = Math.min(total, start + maxVisiblePages - 1)
 
 		if (end - start + 1 < maxVisiblePages) {
 			start = Math.max(1, end - maxVisiblePages + 1)
@@ -207,12 +199,12 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 			return
 		}
 		localCurrentPage.value = item
-		const dp = props.dataProvider
+		const dp = props.dataProvider as unknown as IDataProviderLike | undefined
 		if (typeof dp?.setCurrentPage === 'function') {
 			dp.setCurrentPage(item)
 		} else if (dp) {
-			if (typeof (dp.currentPage as any) === 'object' && 'value' in (dp.currentPage as any)) {
-				(dp.currentPage as any).value = item
+			if (dp.currentPage && typeof dp.currentPage === 'object' && 'value' in dp.currentPage) {
+				;(dp.currentPage as { value: number }).value = item
 			} else {
 				dp.currentPage = item
 			}

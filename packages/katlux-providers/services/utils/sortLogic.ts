@@ -3,8 +3,8 @@ import type { TRangeBucketConfig } from '../types/encryption/search'
 import { isEncryptedPayload } from './filterLogic'
 import { compareRangeBuckets } from '../EncryptionProvider/rangeBucketing'
 
-export interface ISortDataOptions {
-	resolveValue?: (row: TDataRow, field: string) => any
+export interface ISortDataOptions<TRow = TDataRow> {
+	resolveValue?: (row: TRow, field: string) => unknown
 	rangeBuckets?: Record<string, TRangeBucketConfig>
 	locale?: string
 }
@@ -17,12 +17,12 @@ function createCollator(locale?: string): Intl.Collator {
 	}
 }
 
-export const sortData = (sortList: IDataSort[], rows: TDataRow[], options?: ISortDataOptions): TDataRow[] => {
+export const sortData = <TRow = TDataRow>(sortList: IDataSort[], rows: TRow[], options?: ISortDataOptions<TRow>): TRow[] => {
 	if (!sortList || sortList.length === 0 || !rows || rows.length === 0) {
 		return rows
 	}
 
-	const getValue = options?.resolveValue ?? ((row: TDataRow, field: string) => (row && typeof row === 'object' ? row[field] : undefined))
+	const getValue = options?.resolveValue ?? ((row: TRow, field: string) => (row && typeof row === 'object' ? (row as Record<string, unknown>)[field] : undefined))
 	let collator: Intl.Collator | undefined
 	const getCollator = (): Intl.Collator => {
 		if (!collator) {
@@ -42,9 +42,9 @@ export const sortData = (sortList: IDataSort[], rows: TDataRow[], options?: ISor
 		}
 	}
 
-	const sortedRows = rows.filter((r): r is TDataRow => r !== undefined && r !== null)
+	const sortedRows = rows.filter((r): r is TRow => r !== undefined && r !== null)
 
-	const compare = (a: TDataRow, b: TDataRow): number => {
+	const compare = (a: TRow, b: TRow): number => {
 		for (const sort of sortList) {
 			const aVal = getValue(a, sort.field)
 			const bVal = getValue(b, sort.field)
@@ -71,25 +71,38 @@ export const sortData = (sortList: IDataSort[], rows: TDataRow[], options?: ISor
 				continue
 			}
 
-			if (typeof aVal === 'string' || typeof bVal === 'string') {
-				const cmp = getCollator().compare(String(aVal), String(bVal))
-				if (cmp !== 0) {
+			if (typeof aVal === 'number' && typeof bVal === 'number') {
+				if (aVal < bVal) return sort.direction === 'asc' ? -1 : 1
+				if (aVal > bVal) return sort.direction === 'asc' ? 1 : -1
+				continue
+			}
+
+			if (aVal instanceof Date && bVal instanceof Date) {
+				const aMs = aVal.getTime()
+				const bMs = bVal.getTime()
+				if (aMs < bMs) return sort.direction === 'asc' ? -1 : 1
+				if (aMs > bMs) return sort.direction === 'asc' ? 1 : -1
+				continue
+			}
+
+			if (typeof aVal === 'boolean' && typeof bVal === 'boolean') {
+				if (aVal !== bVal) {
+					const cmp = aVal ? 1 : -1
 					return sort.direction === 'asc' ? cmp : -cmp
 				}
 				continue
 			}
 
-			if (aVal < bVal) {
-				return sort.direction === 'asc' ? -1 : 1
-			} else if (aVal > bVal) {
-				return sort.direction === 'asc' ? 1 : -1
+			const cmp = getCollator().compare(String(aVal), String(bVal))
+			if (cmp !== 0) {
+				return sort.direction === 'asc' ? cmp : -cmp
 			}
 		}
 		return 0
 	}
 
-	const merge = (left: TDataRow[], right: TDataRow[]): TDataRow[] => {
-		const result: TDataRow[] = []
+	const merge = (left: TRow[], right: TRow[]): TRow[] => {
+		const result: TRow[] = []
 		let leftIndex = 0
 		let rightIndex = 0
 
@@ -106,7 +119,7 @@ export const sortData = (sortList: IDataSort[], rows: TDataRow[], options?: ISor
 		return result.concat(left.slice(leftIndex)).concat(right.slice(rightIndex))
 	}
 
-	const mergeSort = (arr: TDataRow[]): TDataRow[] => {
+	const mergeSort = (arr: TRow[]): TRow[] => {
 		if (arr.length <= 1) {
 			return arr
 		}

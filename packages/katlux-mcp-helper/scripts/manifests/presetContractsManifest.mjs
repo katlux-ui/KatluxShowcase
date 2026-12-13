@@ -1,27 +1,74 @@
 import { readdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'fs'
-import { resolve, join } from 'path'
+import { resolve, join, dirname } from 'path'
 import ts from 'typescript'
 import { parse as parseSfc } from '@vue/compiler-sfc'
 
-function resolveTypeReference(rootDir, typeName, importPath, componentDir) {
-	let resolvedFilePath = null
-	if (importPath.startsWith('#toolkit/')) {
-		resolvedFilePath = resolve(rootDir, 'packages/katlux-toolkit/src/runtime', importPath.replace('#toolkit/', '') + '.ts')
-	} else if (importPath.startsWith('.')) {
-		resolvedFilePath = resolve(componentDir, importPath + '.ts')
+function resolveTypeFilePath(rootDir, importPath, fromDir) {
+	if (importPath === '@katlux/toolkit/types') {
+		return resolve(rootDir, 'packages/katlux-toolkit/types.ts')
 	}
+	if (importPath.startsWith('#toolkit/')) {
+		return resolve(rootDir, 'packages/katlux-toolkit/src/runtime', importPath.replace('#toolkit/', '') + '.ts')
+	}
+	if (importPath.startsWith('.')) {
+		const rawPath = resolve(fromDir, importPath)
+		return rawPath.endsWith('.ts') ? rawPath : rawPath + '.ts'
+	}
+	return null
+}
 
-	if (resolvedFilePath && existsSync(resolvedFilePath)) {
-		const content = readFileSync(resolvedFilePath, 'utf-8')
-		const sf = ts.createSourceFile('typeRef.ts', content, ts.ScriptTarget.Latest, true)
-		let members = []
-		ts.forEachChild(sf, (node) => {
-			if (ts.isInterfaceDeclaration(node) && node.name.text === typeName) {
-				members = node.members
+function resolveTypeReference(rootDir, typeName, importPath, fromDir, visited = new Set()) {
+	const resolvedFilePath = resolveTypeFilePath(rootDir, importPath, fromDir)
+	if (!resolvedFilePath || !existsSync(resolvedFilePath)) return null
+
+	const visitKey = `${resolvedFilePath}::${typeName}`
+	if (visited.has(visitKey)) return null
+	visited.add(visitKey)
+
+	const content = readFileSync(resolvedFilePath, 'utf-8')
+	const sf = ts.createSourceFile('typeRef.ts', content, ts.ScriptTarget.Latest, true)
+	let members = []
+	let namedReexport = null
+	const starReexports = []
+
+	ts.forEachChild(sf, (node) => {
+		if (ts.isInterfaceDeclaration(node) && node.name.text === typeName) {
+			members = node.members
+		} else if (ts.isTypeAliasDeclaration(node) && node.name.text === typeName && ts.isTypeLiteralNode(node.type)) {
+			members = node.type.members
+		} else if (
+			ts.isExportDeclaration(node) &&
+			node.moduleSpecifier &&
+			ts.isStringLiteral(node.moduleSpecifier)
+		) {
+			const modSpec = node.moduleSpecifier.text
+			if (node.exportClause && ts.isNamedExports(node.exportClause)) {
+				for (const spec of node.exportClause.elements) {
+					if (spec.name.text === typeName) {
+						const origName = spec.propertyName ? spec.propertyName.text : spec.name.text
+						namedReexport = { origName, modSpec }
+					}
+				}
+			} else if (!node.exportClause) {
+				starReexports.push(modSpec)
 			}
-		})
+		}
+	})
+
+	if (members.length > 0) {
 		return { members, sf }
 	}
+
+	const fileDir = dirname(resolvedFilePath)
+	if (namedReexport) {
+		const resolved = resolveTypeReference(rootDir, namedReexport.origName, namedReexport.modSpec, fileDir, visited)
+		if (resolved) return resolved
+	}
+	for (const modSpec of starReexports) {
+		const resolved = resolveTypeReference(rootDir, typeName, modSpec, fileDir, visited)
+		if (resolved && resolved.members.length > 0) return resolved
+	}
+
 	return null
 }
 
@@ -57,7 +104,7 @@ function analyzeComponentPreset(rootDir, presetsDir, globalsDir, comp) {
 
 	if (parsed.descriptor.template) {
 		const tmpl = parsed.descriptor.template.content
-		const firstLine = tmpl.split('\n').map((l) => l.trim()).find((l) => l.length > 0) || ''
+		const firstLine = tmpl.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 0) || ''
 		const pugMatch = firstLine.match(/^([a-zA-Z0-9_-]+)?(?:\.([a-zA-Z0-9_-]+))?/)
 		if (pugMatch) {
 			if (pugMatch[1] && !pugMatch[1].startsWith('.')) rootTag = pugMatch[1]
@@ -150,8 +197,8 @@ function analyzeComponentPreset(rootDir, presetsDir, globalsDir, comp) {
 		const tpMatch = gContent.match(/const\s+templateProps\s*=\s*computed\(\s*\(\)\s*=>\s*\(\s*\{([\s\S]*?)\}\s*\)\s*\)/)
 		if (tpMatch) {
 			const propNames = new Set(props.map((p) => p.name))
-			for (const l of tpMatch[1].split('\n')) {
-				const pm = l.match(/^\s*([a-zA-Z0-9_$]+)\s*[:,\n]/)
+			for (const l of tpMatch[1].split(/\r?\n/)) {
+				const pm = l.match(/^\s*([a-zA-Z0-9_$]+)\s*[:,\r\n]/)
 				if (pm && !pm[1].startsWith('//') && pm[1] !== '...' && !propNames.has(pm[1])) {
 					console.warn(`  ⚠ [cross-check] ${comp}: templateProps passes "${pm[1]}" but preset contract does not declare it.`)
 				}

@@ -3,12 +3,37 @@
  */
 
 import { resolve, relative, dirname } from 'node:path'
-import { existsSync, readFileSync } from 'node:fs'
 import { safeReadFile, isDescendantOf } from '../../utils/pathConfinement.js'
+import { WorkspaceFS } from '../../utils/workspaceFs.js'
 import type { IExternalTypeDeclaration, IExternalField, IExternalMethod } from '../types.js'
+
+function existsConfined(wfs: WorkspaceFS, targetPath: string): boolean {
+	try {
+		return wfs.exists(targetPath)
+	} catch {
+		return false
+	}
+}
 
 export function escapeRegExp(str: string): string {
 	return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/**
+ * Returns true if an import specifier or package-relative path is a UNC path,
+ * device path, absolute path, drive-letter path, null-byte path, or contains
+ * traversal segments (`..`).
+ */
+function isUnsafeSpecifierOrPath(value: string): boolean {
+	if (!value || value.includes('\0')) return true
+	// Block UNC paths (//..., \\..., /\..., \/...) and device paths (\\?\, \\.\, //?/, //./)
+	if (/^[/\\]{2}/.test(value)) return true
+	// Block absolute paths (/..., \...) and Windows drive-letter paths (C:\..., C:/...)
+	if (/^[/\\]/.test(value) || /^[a-zA-Z]:/.test(value)) return true
+	// Block path traversal segments
+	const segments = value.split(/[/\\]/)
+	if (segments.some((seg) => seg === '..')) return true
+	return false
 }
 
 export function resolveExternalTypeDeclaration(
@@ -16,11 +41,22 @@ export function resolveExternalTypeDeclaration(
 	packageName: string,
 	symbolName: string
 ): IExternalTypeDeclaration | null {
+	if (isUnsafeSpecifierOrPath(packageName)) {
+		return null
+	}
+
+	let wfs: WorkspaceFS
+	try {
+		wfs = new WorkspaceFS(root, { trustedRoot: true })
+	} catch {
+		return null
+	}
+
 	let pkgDir: string | null = null
 
 	if (packageName === '@prisma/client') {
 		const prismaCandidate = resolve(root, 'node_modules/.prisma/client/index.d.ts')
-		if (existsSync(prismaCandidate)) {
+		if (isDescendantOf(root, prismaCandidate) && existsConfined(wfs, prismaCandidate)) {
 			const content = safeReadFile(root, relative(root, prismaCandidate), { maxSize: 1024 * 1024 })
 			if (content) {
 				return parseTypeDeclarationFromDts(packageName, symbolName, relative(root, prismaCandidate), content)
@@ -31,7 +67,7 @@ export function resolveExternalTypeDeclaration(
 	let checkDir = root
 	while (true) {
 		const candidate = resolve(checkDir, 'node_modules', packageName)
-		if (existsSync(candidate)) {
+		if (isDescendantOf(root, candidate) && existsConfined(wfs, candidate)) {
 			pkgDir = candidate
 			break
 		}
@@ -45,23 +81,24 @@ export function resolveExternalTypeDeclaration(
 	if (!pkgDir) return null
 
 	const pkgJsonPath = resolve(pkgDir, 'package.json')
-	if (!existsSync(pkgJsonPath)) return null
+	if (!isDescendantOf(root, pkgJsonPath) || !existsConfined(wfs, pkgJsonPath)) return null
 
 	let typesPath: string | null = null
 	try {
-		const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf-8'))
+		const pkg = JSON.parse(wfs.readFile(pkgJsonPath, 'utf-8'))
 		const typesField = pkg.types || pkg.typings || pkg.exports?.['.']?.types
-		if (typesField) {
+		if (typeof typesField === 'string' && typesField.length > 0) {
+			if (isUnsafeSpecifierOrPath(typesField)) return null
 			typesPath = resolve(pkgDir, typesField)
 		} else {
 			const indexDts = resolve(pkgDir, 'index.d.ts')
-			if (existsSync(indexDts)) typesPath = indexDts
+			if (isDescendantOf(root, indexDts) && existsConfined(wfs, indexDts)) typesPath = indexDts
 		}
 	} catch {
 		return null
 	}
 
-	if (!typesPath || !existsSync(typesPath)) return null
+	if (!typesPath || !isDescendantOf(root, typesPath) || !existsConfined(wfs, typesPath)) return null
 
 	const relDts = relative(root, typesPath)
 	let content: string | null = null

@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
 	}
 
 	// Resolve target file path in storage
-	let targetKey = ROOT_SKILLS[reqPath] || reqPath
+	const targetKey = ROOT_SKILLS[reqPath] || reqPath
 
 	// Try with slash notation first, then unstorage colon notation if needed
 	let content = await storage.getItem<string>(targetKey)

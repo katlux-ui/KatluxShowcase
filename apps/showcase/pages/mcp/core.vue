@@ -27,10 +27,12 @@
 				li #[code sql] — SQL DDL tables/views/alterations, ORMs, and embedded NoSQL/SQL query mapping
 				li #[code slice] — Bidirectional dependency graph trace for any symbol, route, or DB table
 				li #[code diff] — Semantic symbol &amp; UI prop diff across working tree or commit ranges
+				li #[code tests] — Unit, E2E, and BDD #[code .feature] / step-definition mapping with untested-symbol warnings
+			p Output budgets scale automatically by query intent (#[code ~900] tokens for summary scopes, #[code ~1500] tokens for structural graphs, #[code ~2400] tokens with #[code includeCode: true]) and can be tuned by context size via #[code KATLUX_MCP_BUDGET=compact|balanced|max].
 
 		KPanel
 			template(#header) ⚡ Cross-Plugin Batching (#[code katlux_batch])
-			p Executes heterogeneous calls across Core and every active plugin (#[code @katlux/mcp-helper], #[code @katlux/mcp-workflow]) sequentially in a single tool round-trip.
+			p Executes heterogeneous calls across Core and every active plugin (#[code @katlux/mcp-helper], #[code @katlux/mcp-workflow]) sequentially in a single tool round-trip (capped at 20 calls per batch, with per-batch rate limits on completion script execution).
 
 		KPanel
 			template(#header) 🧩 Plugin Extension API (#[code IMcpPlugin])
@@ -38,7 +40,7 @@
 			CodeBlock(lang="bash")
 				pre.
 					# Standalone inspection stats:
-					npx @katlux/mcp-core --stats
+					npx @katlux/mcp-core@alpha --stats
 </template>
 
 <script lang="ts" setup>

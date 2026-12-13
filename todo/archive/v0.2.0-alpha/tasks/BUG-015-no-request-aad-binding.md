@@ -5,7 +5,7 @@
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/providers` / `RequestProvider`, `AEncryptionProvider`, `CWebCryptoEncryptionProvider`, `CNodeCryptoEncryptionProvider`
 - **Assignee**: Antigravity AI
-- **Discovered in**: `[TASK-025-1]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-025-1-request-queue-encryption.md)
+- **Discovered in**: [`TASK-025-1`](./TASK-025-1-request-queue-encryption.md)
 
 ---
 

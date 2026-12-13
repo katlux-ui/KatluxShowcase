@@ -1,9 +1,11 @@
-import { defineEventHandler, getCookie, setCookie } from 'h3'
+import { defineEventHandler, getCookie, setCookie, type H3Event } from 'h3'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import type { IKatluxEventGlobal } from '@katlux/toolkit/types'
 
-const ssrEventStorage = new AsyncLocalStorage<any>()
-if (typeof globalThis !== 'undefined' && !(globalThis as any).__katlux_get_event) {
-	;(globalThis as any).__katlux_get_event = () => ssrEventStorage.getStore()
+const ssrEventStorage = new AsyncLocalStorage<H3Event>()
+const globalEventStore = globalThis as unknown as IKatluxEventGlobal<H3Event>
+if (typeof globalThis !== 'undefined' && !globalEventStore.__katlux_get_event) {
+	globalEventStore.__katlux_get_event = () => ssrEventStorage.getStore()
 }
 
 export default defineEventHandler((event) => {

@@ -48,7 +48,7 @@ export interface IAnnotationFact {
      - `// TODO(vue-router >= 4.5.0): Switch to native typed route params`
      - `// TODO [TASK-061]: Replace custom filter with KDatePicker range mode`
      - `// FIXME: Handle empty dataset edge case`
-   - Pass extracted `message` text through secret redaction ([`redact.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/introspection/redact.ts)) so literal keys or tokens inside comments are never leaked.
+   - Pass extracted `message` text through secret redaction ([`redact.ts`](../../../../packages/katlux-mcp/src/introspection/redact.ts)) so literal keys or tokens inside comments are never leaked.
 2. **Markdown Task Files (`todo/**/*.md` when present)**:
    - Support optional metadata line `- **Wait For Package**: \`<pkg> <op> <ver>\`` or `- **Blocked By Package**: \`<pkg> <op> <ver>\`` inside task spec files, linking the package gate directly to the `TASK-xxx` / `BUG-xxx` / `DEBT-xxx` ID.
 
@@ -60,7 +60,7 @@ export interface IAnnotationFact {
    - Parse `major.minor.patch` (and pre-release tags if present).
    - Support both forward target syntax (`@workaround(pkg >= 2.3.0)` → ready when `installed >= 2.3.0`) and affected-version syntax (`@workaround(pkg < 2.3.0)` → workaround applies while `installed < 2.3.0`, ready to refactor when `installed >= 2.3.0`).
 3. **Cache Invalidation**:
-   - Ensure changes to `<root>/package.json` (or lockfiles) invalidate cached `installedVersion` evaluations on incremental workspace sync in [`cache.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/introspection/cache.ts).
+   - Ensure changes to `<root>/package.json` (or lockfiles) invalidate cached `installedVersion` evaluations on incremental workspace sync in [`cache.ts`](../../../../packages/katlux-mcp/src/introspection/cache.ts).
 
 ### 2.4 Surfacing in `katlux_inspect_project` (`packages/katlux-mcp/src/tools/inspectProject.ts`)
 1. **`scope: 'overview'`**:

@@ -1,10 +1,10 @@
-import type { IDataSort, ITreeNode, ITreeNodeStatic, TDataRow, TreePaginationMode } from '../../types'
+import type { IDataSort, ITreeNode, ITreeNodeStatic, TDataRow, TRangeBucketConfig, TreePaginationMode } from '../../types'
 import { sortData } from '../../utils/sortLogic'
 
 /**
  * Builds cycle-safe static tree nodes with normalized orphan roots and computed depths.
  */
-export function buildStaticTreeNodes<TRow extends TDataRow>(
+export function buildStaticTreeNodes<TRow = TDataRow>(
 	allData: TRow[],
 	idKey: string,
 	parentKey: string
@@ -13,8 +13,9 @@ export function buildStaticTreeNodes<TRow extends TDataRow>(
 	const childrenMap = new Map<string | number, (string | number)[]>()
 
 	for (const item of allData) {
-		const id = (item as any)[idKey]
-		const parentId = (item as any)[parentKey] != null ? (item as any)[parentKey] : null
+		const record = item as Record<string, unknown>
+		const id = record[idKey] as string | number
+		const parentId = record[parentKey] != null ? (record[parentKey] as string | number) : null
 		nodeMap.set(id, {
 			data: item,
 			id,
@@ -79,15 +80,15 @@ export function buildStaticTreeNodes<TRow extends TDataRow>(
 /**
  * Computes depth-first pre-order node IDs respecting sort rules at each sibling level.
  */
-export function computeSortedTreeIds<TRow extends TDataRow>(
+export function computeSortedTreeIds<TRow = TDataRow>(
 	nodes: ITreeNodeStatic<TRow>[],
 	nodeMap: Map<string | number, ITreeNodeStatic<TRow>>,
 	sortList: IDataSort[],
 	idKey: string,
 	sortOptions: {
-		rangeBuckets: any
+		rangeBuckets: Record<string, TRangeBucketConfig> | undefined
 		locale?: string
-		resolveValue: (row: any, field: string) => any
+		resolveValue: (row: TDataRow, field: string) => unknown
 	}
 ): (string | number)[] {
 	if (nodes.length === 0) return []
@@ -96,10 +97,10 @@ export function computeSortedTreeIds<TRow extends TDataRow>(
 	const sortNodes = (nodesToSort: ITreeNodeStatic<TRow>[]): ITreeNodeStatic<TRow>[] => {
 		if (!sortList || sortList.length === 0) return nodesToSort
 		const nodeById = new Map<string | number, ITreeNodeStatic<TRow>>()
-		const nodeByData = new Map<any, ITreeNodeStatic<TRow>>()
+		const nodeByData = new Map<TDataRow, ITreeNodeStatic<TRow>>()
 		for (const n of nodesToSort) {
 			nodeById.set(n.id, n)
-			if (n.data) nodeByData.set(n.data, n)
+			if (n.data) nodeByData.set(n.data as TDataRow, n)
 		}
 		const dataRows = nodesToSort.map(n => n.data as TDataRow)
 		const sortedData = sortData(sortList, dataRows, sortOptions)
@@ -107,7 +108,7 @@ export function computeSortedTreeIds<TRow extends TDataRow>(
 		const visited = new Set<ITreeNodeStatic<TRow>>()
 		for (const row of sortedData) {
 			const id = row?.[idKey] ?? row?.id
-			const found = (id !== undefined && id !== null ? nodeById.get(id) : undefined) ?? nodeByData.get(row)
+			const found = ((typeof id === 'string' || typeof id === 'number') ? nodeById.get(id) : undefined) ?? nodeByData.get(row)
 			if (found && !visited.has(found)) {
 				sortedNodes.push(found)
 				visited.add(found)
@@ -297,7 +298,7 @@ export function buildFilteredTreeHierarchy<TRow>(
 export function hydrateTreeNodeRows<TRow>(
 	nodes: ITreeNode<TRow>[],
 	isEncryptionEnabled: boolean,
-	getDecryptedRow: (rowOrId: any) => any,
+	getDecryptedRow: (rowOrId: TRow | string | number) => TRow | undefined,
 	decryptedNodeMap: Map<string | number, TRow>
 ): (TRow & ITreeNode<TRow> & { __treeNode: ITreeNode<TRow> })[] {
 	return nodes.map(node => {
@@ -320,14 +321,15 @@ export function hydrateTreeNodeRows<TRow>(
 export function computeRetainedExpandedNodes<TRow>(
 	staticNodes: ITreeNodeStatic<TRow>[],
 	expandedNodes: ReadonlySet<string | number>,
-	expandedByDefault: boolean
+	expandedByDefault: boolean,
+	collapsedNodes?: ReadonlySet<string | number>
 ): Set<string | number> {
 	const existingIds = new Set(staticNodes.map(n => n.id))
 	const validExisting = Array.from(expandedNodes).filter(id => existingIds.has(id))
 	if (!expandedByDefault) {
 		return new Set(validExisting)
 	}
-	const parentIds = staticNodes.filter(n => n.hasChildren).map(n => n.id)
+	const parentIds = staticNodes.filter(n => n.hasChildren && !collapsedNodes?.has(n.id)).map(n => n.id)
 	return new Set([...validExisting, ...parentIds])
 }
 
@@ -345,7 +347,7 @@ export function mergeUniqueTreeRows<TRow>(
 			.filter(id => id !== undefined && id !== null)
 	)
 	const uniqueIncoming = existingIds.size > 0
-		? incomingRows.filter((r: any) => {
+		? incomingRows.filter((r: TRow) => {
 			const id = r && typeof r === 'object' ? (r as Record<string, unknown>)[idKey] : undefined
 			return id === undefined || id === null || !existingIds.has(id)
 		})

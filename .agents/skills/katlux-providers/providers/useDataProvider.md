@@ -17,9 +17,11 @@ const { currentPage, pageSize, filter, sortList } = storeToRefs(store)
 
 // Idiomatic Vue 3 refs with automatic scope disposal (no SSR leaks) and recursion-safe two-way syncing:
 const {
-    pageData,        // ShallowRef<T[]> (current page data)
-    rowCount,        // Ref<number>
-    loading,         // Ref<boolean>
+    pageData,              // ShallowRef<T[]> (current page data)
+    rowCount,              // Ref<number> (exact total, or upper-bound estimate when isRowCountApproximate is true)
+    isRowCountApproximate, // Ref<boolean> (true during active server-side encrypted candidate verification before exhaustion)
+    rowCountMeta,          // Ref<IRowCountMeta | null> (accuracy, verifiedCount, upperBound, hasMore, refillCapped, refillPagesFetched)
+    loading,               // Ref<boolean>
     error,           // Ref<Error | unknown>
     currentPage,     // Ref<number> (synced with Pinia)
     pageSize,        // Ref<number> (synced with Pinia)

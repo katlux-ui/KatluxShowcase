@@ -1,13 +1,22 @@
 import { ADataProvider } from './ADataProvider'
-import type { TDataRow, IDataResult, TPageDataHandler, IDataFilter, IDataSort, IDataProviderOptions, IProviderEncryptionOptions } from '../types'
+import type { TDataRow, IDataResult, TPageDataHandler, IDataFilter, IDataSort, IDataProviderOptions, IProviderEncryptionOptions, IRowCountMeta } from '../types'
 import { getSSRData, fetchWithSSR } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
 import { clearCachedCipherProvider, decryptPageRows } from './encryptionHelpers'
+import { CLruMap } from './dataProviderHelpers/CLruMap'
 import {
-	MAX_CANDIDATE_REFILL_PAGES,
+	DEFAULT_MAX_CANDIDATE_REFILL_PAGES,
+	resolveMaxCandidateRefillPages,
 	shouldPostVerifyServerFilter,
 	verifyServerCandidateRows
 } from './candidateVerification'
+
+export {
+	DEFAULT_MAX_CANDIDATE_REFILL_PAGES,
+	MAX_CANDIDATE_REFILL_PAGES_HARD_CAP
+} from './candidateVerification'
+
+const DEFAULT_RANGE_CACHE_MAX_PAGES = 50
 
 export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow> {
 	pageDataHandler: TPageDataHandler<TRow> = (
@@ -23,11 +32,22 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	}
 	contextKey: string = ""
 	encryption?: IProviderEncryptionOptions
+	/**
+	 * Bounded maximum number of sequential server page fetches performed per page load or range fill
+	 * during encrypted candidate verification (default: 3, hard cap: 20).
+	 */
+	maxCandidateRefillPages: number = DEFAULT_MAX_CANDIDATE_REFILL_PAGES
 	protected _allData: TRow[] = []
 	private _unpaginatedData: TRow[] | null = null
 	private _unpaginatedDataSignature: string | null = null
-	protected _isAccumulating: boolean = false
-	protected _inFlightLoadMore: boolean = false
+	private _fetchAllRequestId = 0
+
+	get unpaginatedData(): TRow[] | null {
+		if (this._unpaginatedData !== null && this._unpaginatedDataSignature === this._querySignature()) {
+			return this._unpaginatedData
+		}
+		return null
+	}
 
 	get allData(): TRow[] {
 		if (this._unpaginatedData !== null && this._unpaginatedDataSignature === this._querySignature()) {
@@ -36,19 +56,31 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		return this._allData
 	}
 	set allData(val: TRow[]) {
+		this._fetchAllRequestId++
 		this._unpaginatedData = null
 		this._unpaginatedDataSignature = null
 		this._allData = Array.isArray(val) ? val : []
 	}
 
 	protected _invalidateUnpaginatedData(): void {
+		this._fetchAllRequestId++
 		this._unpaginatedData = null
 		this._unpaginatedDataSignature = null
 	}
 
+	protected override onFilterUpdated(): void {
+		super.onFilterUpdated()
+		this._invalidateUnpaginatedData()
+	}
+
+	protected override onSortUpdated(): void {
+		super.onSortUpdated()
+		this._invalidateUnpaginatedData()
+	}
+
 	private latestRequestId = 0
 	private abortController: AbortController | null = null
-	private _rangeCache = new Map<number, TRow[]>()
+	private _rangeCache = new CLruMap<number, TRow[]>(DEFAULT_RANGE_CACHE_MAX_PAGES)
 	private _rangeCacheSignature: string | null = null
 	private _inFlightRangePages = new Map<number, Promise<TRow[]>>()
 	private _verifiedStream: {
@@ -59,6 +91,8 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		fetchedServerRows: number
 		discardedCount: number
 		exhausted: boolean
+		lastFillCapped: boolean
+		lastFillPagesFetched: number
 		inFlight: Promise<void> | null
 	} | null = null
 	private _preserveVerifiedStreamOnNextLoad: boolean = false
@@ -81,10 +115,34 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		return Math.max(stream.rows.length, serverTotal - stream.discardedCount)
 	}
 
+	private _getVerifiedStreamRowCountMeta(
+		stream: NonNullable<CFlatServerDataProvider<TRow>['_verifiedStream']>
+	): IRowCountMeta {
+		const upperBound = this._getVerifiedStreamRowCount(stream)
+		if (stream.exhausted) {
+			return {
+				accuracy: 'exact',
+				verifiedCount: stream.rows.length,
+				upperBound: stream.rows.length,
+				hasMore: false,
+				refillCapped: false,
+				refillPagesFetched: stream.lastFillPagesFetched
+			}
+		}
+		return {
+			accuracy: 'approximate',
+			verifiedCount: stream.rows.length,
+			upperBound,
+			hasMore: true,
+			refillCapped: stream.lastFillCapped,
+			refillPagesFetched: stream.lastFillPagesFetched
+		}
+	}
+
 	private async _ensureVerifiedRowsCount(
 		targetCount: number,
 		signature: string,
-		options?: { disableCache?: boolean; signal?: AbortSignal; sideChannel?: boolean }
+		options?: { disableCache?: boolean; signal?: AbortSignal; sideChannel?: boolean; initialPagesFetched?: number }
 	): Promise<NonNullable<CFlatServerDataProvider<TRow>['_verifiedStream']>> {
 		if (!this._verifiedStream || this._verifiedStream.signature !== signature) {
 			this._verifiedStream = {
@@ -95,14 +153,19 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				fetchedServerRows: 0,
 				discardedCount: 0,
 				exhausted: false,
+				lastFillCapped: false,
+				lastFillPagesFetched: 0,
 				inFlight: null
 			}
 		}
 		const stream = this._verifiedStream
-		let pagesFetched = 0
+		const maxPages = resolveMaxCandidateRefillPages(this.maxCandidateRefillPages)
+		let pagesFetched = Math.max(0, options?.initialPagesFetched ?? 0)
+		let stoppedEarly = false
 
-		while (!stream.exhausted && stream.rows.length < targetCount && pagesFetched < MAX_CANDIDATE_REFILL_PAGES) {
+		while (!stream.exhausted && stream.rows.length < targetCount && pagesFetched < maxPages) {
 			if (options?.signal?.aborted || this._querySignature() !== signature || this._verifiedStream !== stream) {
+				stoppedEarly = true
 				break
 			}
 			if (stream.inFlight) {
@@ -121,7 +184,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			}
 
 			const runFetch = (async () => {
-				const returnedData: any = await this.pageDataHandler(
+				const returnedData = await this.pageDataHandler(
 					serverPage,
 					fetchSize,
 					this.filter,
@@ -150,7 +213,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 					const { rows: decRows, decrypted } = await decryptPageRows(
 						rows,
 						this.encryption,
-						(this as any).apiUrl || this.contextKey,
+						(this as { apiUrl?: string }).apiUrl || this.contextKey,
 						this.idKey
 					)
 					if (decrypted) rows = decRows
@@ -189,6 +252,11 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			}
 		}
 
+		if (!stoppedEarly && this._verifiedStream === stream) {
+			stream.lastFillPagesFetched = pagesFetched
+			stream.lastFillCapped = !stream.exhausted && stream.rows.length < targetCount && pagesFetched >= maxPages
+		}
+
 		return stream
 	}
 
@@ -196,6 +264,9 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		super(options)
 		if (options?.encryption) {
 			this.encryption = options.encryption
+		}
+		if (options?.maxCandidateRefillPages !== undefined) {
+			this.maxCandidateRefillPages = resolveMaxCandidateRefillPages(options.maxCandidateRefillPages)
 		}
 	}
 
@@ -206,6 +277,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this.encryption = encryption
 		this._invalidateRangeCache()
 		this._invalidateVerifiedStream()
+		this._invalidateUnpaginatedData()
 	}
 
 	clearEncryption(): void {
@@ -215,6 +287,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this.encryption = undefined
 		this._invalidateRangeCache()
 		this._invalidateVerifiedStream()
+		this._invalidateUnpaginatedData()
 	}
 
 	setContextKey(key: string) {
@@ -226,6 +299,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this.pageDataHandler = handler
 		this._invalidateRangeCache()
 		this._invalidateVerifiedStream()
+		this._invalidateUnpaginatedData()
 		await this.loadPageData()
 	}
 
@@ -238,19 +312,9 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		}
 	}
 
-	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal; page?: number; accumulate?: boolean }): Promise<void> {
-		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) return
-		const promise = this._runLoadPageData(options)
-		if (options?.accumulate !== true) {
-			this._activePageLoad = promise
-		}
-		try {
-			await promise
-		} finally {
-			if (this._activePageLoad === promise) {
-				this._activePageLoad = null
-			}
-		}
+	async loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal; page?: number }): Promise<void> {
+		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server)) return
+		await this._runLoadPageData(options)
 	}
 
 	private async _applySSRNormalizedResult(
@@ -268,7 +332,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			const { rows: decRows, decrypted } = await decryptPageRows(
 				rows,
 				this.encryption,
-				(this as any).apiUrl || this.contextKey,
+				(this as { apiUrl?: string }).apiUrl || this.contextKey,
 				this.idKey
 			)
 			if (decrypted) rows = decRows
@@ -288,6 +352,9 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				rawBatchCount < this._pageSize ||
 				rawBatchCount >= normalized.rowCount ||
 				normalized.rowCount === 0
+			const targetStart = this._pageSize > 0 ? (targetPage - 1) * this._pageSize : 0
+			const targetEnd = this._pageSize > 0 ? targetPage * this._pageSize : Number.POSITIVE_INFINITY
+			const maxPages = resolveMaxCandidateRefillPages(this.maxCandidateRefillPages)
 			this._verifiedStream = {
 				signature: querySignature,
 				rows: [...verifiedRows],
@@ -296,20 +363,22 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				fetchedServerRows: rawBatchCount,
 				discardedCount,
 				exhausted,
+				lastFillCapped: !exhausted && verifiedRows.length < targetEnd && maxPages <= 1,
+				lastFillPagesFetched: 1,
 				inFlight: null
 			}
-			const targetStart = this._pageSize > 0 ? (targetPage - 1) * this._pageSize : 0
-			const targetEnd = this._pageSize > 0 ? targetPage * this._pageSize : Number.POSITIVE_INFINITY
-			const stream = !exhausted && this._verifiedStream.rows.length < targetEnd
-				? await this._ensureVerifiedRowsCount(targetEnd, querySignature, fetchOptions)
+			const stream = !exhausted && this._verifiedStream.rows.length < targetEnd && maxPages > 1
+				? await this._ensureVerifiedRowsCount(targetEnd, querySignature, { ...fetchOptions, initialPagesFetched: 1 })
 				: this._verifiedStream
 			if (requestId !== this.latestRequestId) return
 			const pageRows = this._pageSize > 0 ? stream.rows.slice(targetStart, targetEnd) : stream.rows.slice()
 			const verifiedRowCount = this._getVerifiedStreamRowCount(stream)
+			const verifiedRowCountMeta = this._getVerifiedStreamRowCountMeta(stream)
 			this.batchUpdates(() => {
 				this._allData = pageRows
 				this.pageData = pageRows
 				this.rowCount = verifiedRowCount
+				this.rowCountMeta = verifiedRowCountMeta
 				this.initialLoad = false
 			})
 			return
@@ -319,11 +388,12 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			this._allData = rows
 			this.pageData = rows
 			this.rowCount = normalized.rowCount
+			this.rowCountMeta = null
 			this.initialLoad = false
 		})
 	}
 
-	private async _runLoadPageData(options?: { disableCache?: boolean; signal?: AbortSignal; page?: number; accumulate?: boolean }): Promise<void> {
+	private async _runLoadPageData(options?: { disableCache?: boolean; signal?: AbortSignal; page?: number }): Promise<void> {
 		if (!this.pageDataHandler) return
 
 		const preserveStream = this._preserveVerifiedStreamOnNextLoad
@@ -340,22 +410,17 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this.loading = true
 		this.error = null
 
-		// Accumulation is an explicit per-request intent (set only by loadMore), never inferred from
-		// instance state, so a regular reload racing a loadMore can never be appended.
-		const accumulate = options?.accumulate === true
 		const querySignature = this._querySignature()
-		if (!accumulate) {
-			this._invalidateRangeCache()
-			if (!preserveStream || options?.disableCache === true || (this._verifiedStream && this._verifiedStream.signature !== querySignature)) {
-				this._invalidateVerifiedStream()
-			}
+		this._invalidateRangeCache()
+		if (!preserveStream || options?.disableCache === true || (this._verifiedStream && this._verifiedStream.signature !== querySignature)) {
+			this._invalidateVerifiedStream()
 		}
-		const targetPage = options?.page ?? (accumulate ? ((this._loadedThroughPage ?? this._currentPage) + 1) : this.currentPage)
+		const targetPage = options?.page ?? this.currentPage
 		const isServerNoDecrypt = typeof window === 'undefined' && this.encryption?.decryptOnSSR !== true
 		const needsPostVerification = !isServerNoDecrypt && shouldPostVerifyServerFilter(this.filter, this.encryption)
 
 		// Stable key generation for SSR hydration
-		const stableStringify = (val: any) => JSON.stringify(val === undefined ? "" : val)
+		const stableStringify = (val: unknown) => JSON.stringify(val === undefined ? "" : val)
 		const key = [
 			this.contextKey,
 			targetPage,
@@ -375,8 +440,8 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 		try {
 			// Check existing data from SSR payload first (if SSR enabled)
-			if (!accumulate && !options?.disableCache && this.SSR && this.contextKey && this.initialLoad) {
-				const result = getSSRData<any>(key, this.context)
+			if (!options?.disableCache && this.SSR && this.contextKey && this.initialLoad) {
+				const result = getSSRData<unknown>(key, this.context)
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
 					await this._applySSRNormalizedResult(normalized, requestId, targetPage, querySignature, needsPostVerification, fetchOptions)
@@ -385,8 +450,8 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			}
 
 			// SSR hydration fetch
-			if (!accumulate && this.SSR && this.contextKey && !options?.disableCache && (typeof window === 'undefined' || this.initialLoad)) {
-				const result = await fetchWithSSR<any>(key, fetcher, this.context)
+			if (this.SSR && this.contextKey && !options?.disableCache && (typeof window === 'undefined' || this.initialLoad)) {
+				const result = await fetchWithSSR<unknown>(key, fetcher, this.context)
 				const normalized = normalizeDataResult<TRow>(result)
 				if (normalized) {
 					await this._applySSRNormalizedResult(normalized, requestId, targetPage, querySignature, needsPostVerification, fetchOptions)
@@ -399,36 +464,25 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				const targetEnd = this._pageSize > 0 ? targetPage * this._pageSize : Number.POSITIVE_INFINITY
 				const stream = await this._ensureVerifiedRowsCount(targetEnd, querySignature, {
 					disableCache: options?.disableCache,
-					signal: fetchOptions.signal,
-					sideChannel: accumulate
+					signal: fetchOptions.signal
 				})
 				if (requestId !== this.latestRequestId) return
 
 				const verifiedRowCount = this._getVerifiedStreamRowCount(stream)
-				if (accumulate) {
-					if (querySignature !== this._querySignature()) return
-					const nextChunk = this._pageSize > 0 ? stream.rows.slice(targetStart, targetEnd) : stream.rows
-					const merged = this.mergeUniqueRows(this.pageData, nextChunk)
-					this._allData = merged
-					this.batchUpdates(() => {
-						this.applyAccumulatedPageData(merged, targetPage)
-						this.rowCount = verifiedRowCount
-						this.initialLoad = false
-					})
-				} else {
-					const pageRows = this._pageSize > 0 ? stream.rows.slice(targetStart, targetEnd) : stream.rows.slice()
-					this._allData = pageRows
-					this.batchUpdates(() => {
-						this.pageData = pageRows
-						this.rowCount = verifiedRowCount
-						this.initialLoad = false
-					})
-				}
+				const verifiedRowCountMeta = this._getVerifiedStreamRowCountMeta(stream)
+				const pageRows = this._pageSize > 0 ? stream.rows.slice(targetStart, targetEnd) : stream.rows.slice()
+				this._allData = pageRows
+				this.batchUpdates(() => {
+					this.pageData = pageRows
+					this.rowCount = verifiedRowCount
+					this.rowCountMeta = verifiedRowCountMeta
+					this.initialLoad = false
+				})
 				return
 			}
 
 			// Standard fetch execution
-			const returnedData: any = await fetcher()
+			const returnedData = await fetcher()
 
 			// Discard stale out-of-order responses
 			if (requestId !== this.latestRequestId) return
@@ -439,36 +493,23 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				const rowCount: number = normalized ? normalized.rowCount : (returnedData.rowCount ?? 0)
 
 				if (this.encryption?.enabled && rows && rows.length > 0) {
-					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
+					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as { apiUrl?: string }).apiUrl || this.contextKey, this.idKey)
 					if (decrypted) rows = decRows
 				}
 
-				if (accumulate) {
-					// Discard the chunk if the query changed while it was in flight: its page offset
-					// belongs to the previous filter/sort and must not be mixed into the new result set.
-					if (querySignature !== this._querySignature()) return
-					// Accumulate on top of the displayed rows (not _allData, which fetchAll() may have
-					// replaced with the full unpaginated dataset).
-					const merged = this.mergeUniqueRows(this.pageData, rows)
-					this._allData = merged
-					this.batchUpdates(() => {
-						this.applyAccumulatedPageData(merged, targetPage)
-						this.rowCount = rowCount
-						this.initialLoad = false
-					})
-				} else {
-					this._allData = rows
-					this.batchUpdates(() => {
-						this.pageData = rows
-						this.rowCount = rowCount
-						this.initialLoad = false
-					})
-				}
+				this._allData = rows
+				this.batchUpdates(() => {
+					this.pageData = rows
+					this.rowCount = rowCount
+					this.rowCountMeta = null
+					this.initialLoad = false
+				})
 			} else {
 				this.initialLoad = false
 			}
-		} catch (err: any) {
-			const isAbort = err?.name === 'AbortError' || err?.cause?.name === 'AbortError' || err?.message?.toLowerCase().includes('abort')
+		} catch (err: unknown) {
+			const errorLike = err as { name?: string; cause?: { name?: string }; message?: string } | null | undefined
+			const isAbort = errorLike?.name === 'AbortError' || errorLike?.cause?.name === 'AbortError' || errorLike?.message?.toLowerCase().includes('abort')
 			if (isAbort) return
 			if (requestId === this.latestRequestId) {
 				this.error = err
@@ -484,76 +525,49 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	}
 
 	/**
-	 * Paginated mode: `currentPage * pageSize < rowCount`.
-	 * Accumulating mode (after loadMore): `lastAppendedPage * pageSize < rowCount`.
-	 * `_allData.length` is intentionally NOT used: in paginated mode it only holds the current
-	 * page (always < rowCount), and after fetchAll() it holds the full dataset.
-	 */
-	override get hasMore(): boolean {
-		if (this._rowCount <= 0 || this._pageSize <= 0) return false
-		const effectivePage = this._loadedThroughPage ?? this._currentPage
-		return (effectivePage * this._pageSize) < this._rowCount
-	}
-
-	/**
-	 * Appends the next server page to the displayed rows without mutating `currentPage`.
-	 */
-	override async loadMore(): Promise<void> {
-		if (this.loading && this._activePageLoad && !this._inFlightLoadMore) {
-			try {
-				await this._activePageLoad
-			} catch {
-				// Errors from the originating load are handled by the loader
-			}
-		}
-		if (!this.hasMore || this.loading || this._inFlightLoadMore) return
-		// A filter/sort change is pending (debounced): do not append a page of the new query
-		// onto rows that belong to the previous one.
-		if (this._loadedQuerySignature !== null && this._loadedQuerySignature !== this._querySignature()) return
-		this._inFlightLoadMore = true
-		this._isAccumulating = true
-		try {
-			const nextPage = (this._loadedThroughPage ?? this._currentPage) + 1
-			await this.loadPageData({ page: nextPage, accumulate: true })
-		} finally {
-			this._isAccumulating = false
-			this._inFlightLoadMore = false
-		}
-	}
-
-	/**
 	 * Fetches the complete unpaginated dataset from the server (e.g. for charts or exports).
-	 * Passes pageSize: 0 to the page data handler without modifying this provider's active paginated `pageSize`.
-	 * Stores the result in `_allData` and returns it.
+	 * Passes `pageSize: 0` and `sideChannel: true` to `pageDataHandler` without mutating
+	 * `pageData`, `currentPage`, `pageSize`, `rowCount`, or `_allData`.
+	 * Stores the result in `_unpaginatedData` (exposed via `unpaginatedData` and `allData`
+	 * while the active query signature matches), calls `notify()`, and returns the rows.
 	 */
 	override async fetchAll(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]> {
-		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server)) return []
+		if (!this.pageDataHandler || (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server)) return []
+		const sig = this._querySignature()
+		const activeFilter = this.filter
+		const fetchAllId = ++this._fetchAllRequestId
 		const result = await this.pageDataHandler(
 			1,
 			0,
-			this.filter,
+			activeFilter,
 			this._sortList,
 			{ ...options, sideChannel: true }
 		)
+		if (fetchAllId !== this._fetchAllRequestId || this._querySignature() !== sig || options?.signal?.aborted) {
+			return []
+		}
 		if (result) {
 			const normalized = normalizeDataResult<TRow>(result)
-			let rows: TRow[] = normalized ? normalized.rows : ((result as any).rows || [])
+			let rows: TRow[] = normalized ? normalized.rows : ((result as IDataResult<TRow>).rows || [])
 			if (this.encryption?.enabled && rows && rows.length > 0) {
-				const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
+				const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as { apiUrl?: string }).apiUrl || this.contextKey, this.idKey)
 				if (decrypted) rows = decRows
 			}
+			if (fetchAllId !== this._fetchAllRequestId || this._querySignature() !== sig || options?.signal?.aborted) {
+				return []
+			}
 			const isServerNoDecrypt = typeof window === 'undefined' && this.encryption?.decryptOnSSR !== true
-			if (!isServerNoDecrypt && shouldPostVerifyServerFilter(this.filter, this.encryption)) {
+			if (!isServerNoDecrypt && shouldPostVerifyServerFilter(activeFilter, this.encryption)) {
 				const { verifiedRows } = verifyServerCandidateRows(
 					rows,
-					this.filter,
+					activeFilter,
 					this.encryption,
 					{ contextLabel: this.constructor.name }
 				)
 				rows = verifiedRows
 			}
 			this._unpaginatedData = rows
-			this._unpaginatedDataSignature = this._querySignature()
+			this._unpaginatedDataSignature = sig
 			this.notify()
 			return rows
 		}
@@ -580,7 +594,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		if (this._pageSize <= 0 || !this.pageDataHandler) {
 			return super.resolveRangeRows(startIndex, endIndex)
 		}
-		if (!this.SSR && typeof window === 'undefined' && (import.meta as any)?.server) return []
+		if (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server) return []
 
 		const effectiveEnd = this._rowCount > 0 ? Math.min(endIndex, this._rowCount) : endIndex
 		if (effectiveEnd <= startIndex) return []
@@ -593,9 +607,13 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				return []
 			}
 			const updatedRowCount = this._getVerifiedStreamRowCount(stream)
-			if (updatedRowCount !== this._rowCount) {
-				this.rowCount = updatedRowCount
-			}
+			const updatedMeta = this._getVerifiedStreamRowCountMeta(stream)
+			this.batchUpdates(() => {
+				if (updatedRowCount !== this._rowCount) {
+					this.rowCount = updatedRowCount
+				}
+				this.rowCountMeta = updatedMeta
+			})
 			const clampedEnd = Math.min(effectiveEnd, stream.rows.length)
 			if (clampedEnd <= startIndex) return []
 			return stream.rows.slice(startIndex, clampedEnd)
@@ -618,11 +636,13 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			const pStart = (page - 1) * ps
 			const pEnd = this._rowCount > 0 ? Math.min(pStart + ps, this._rowCount) : pStart + ps
 			if (
-				(this._loadedQuerySignature === null || this._loadedQuerySignature === sig) &&
-				this._allData.length >= pEnd &&
-				(page === 1 || (this._loadedThroughPage !== null && page <= this._loadedThroughPage))
+				!this.loading &&
+				!this.hasPendingDebounce &&
+				!this.error &&
+				page === this._currentPage &&
+				this._allData.length >= (pEnd - pStart)
 			) {
-				const existing = this._allData.slice(pStart, pEnd)
+				const existing = this._allData.slice(0, pEnd - pStart)
 				if (existing.length > 0 && existing.every(r => r !== undefined)) {
 					this._rangeCache.set(page, existing)
 					return existing
@@ -632,7 +652,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				return this._inFlightRangePages.get(page)!
 			}
 			const promise = (async () => {
-				const returnedData: any = await this.pageDataHandler(
+				const returnedData = await this.pageDataHandler(
 					page,
 					ps,
 					this.filter,
@@ -646,7 +666,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				const normalized = normalizeDataResult<TRow>(returnedData)
 				let rows: TRow[] = normalized ? normalized.rows : (returnedData.rows || [])
 				if (this.encryption?.enabled && rows && rows.length > 0) {
-					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as any).apiUrl || this.contextKey, this.idKey)
+					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as { apiUrl?: string }).apiUrl || this.contextKey, this.idKey)
 					if (decrypted) rows = decRows
 				}
 				if (this._querySignature() === sig && this._rangeCacheSignature === sig) {

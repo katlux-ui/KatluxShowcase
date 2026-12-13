@@ -1,18 +1,7 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { resolve, relative, dirname } from 'node:path'
+import { resolve, relative } from 'node:path'
 import { z } from 'zod'
 import type { IScaffoldPresetComponentOptions, IMcpToolResult } from '../types.js'
-import { assertNotUncPath, assertSafeWorkspace, isDescendantOf, toCanonical } from '@katlux/mcp-core'
-
-function resolveDeepestExistingCanonical(targetPath: string): string {
-	let current = resolve(targetPath)
-	while (!existsSync(current)) {
-		const parent = dirname(current)
-		if (parent === current) break
-		current = parent
-	}
-	return toCanonical(current)
-}
+import { WorkspaceFS, assertNotUncPath, assertSafeWorkspace, isDescendantOf } from '@katlux/mcp-core'
 import presetContractsData from '../data/preset-contracts.manifest.json' with { type: 'json' }
 
 export interface IContractProp {
@@ -359,6 +348,7 @@ export function scaffoldPresetComponent({
 	}
 
 	const resolvedCwd = assertSafeWorkspace(cwd)
+	const wfs = new WorkspaceFS(resolvedCwd)
 	let targetPresetDir: string
 
 	if (customPresetDir && typeof customPresetDir === 'string') {
@@ -369,21 +359,26 @@ export function scaffoldPresetComponent({
 		const appPresets = resolve(resolvedCwd, 'app', 'presets', trimmedPreset!)
 		const rootPresets = resolve(resolvedCwd, 'presets', trimmedPreset!)
 
-		if (existsSync(appPresets)) {
+		if (wfs.exists(appPresets)) {
 			targetPresetDir = appPresets
-		} else if (existsSync(rootPresets)) {
+		} else if (wfs.exists(rootPresets)) {
 			targetPresetDir = rootPresets
 		} else {
-			const hasAppDir = existsSync(resolve(resolvedCwd, 'app'))
+			const hasAppDir = wfs.exists('app')
 			targetPresetDir = hasAppDir ? appPresets : rootPresets
 		}
 	}
 
-	if (!isDescendantOf(resolvedCwd, targetPresetDir) || !isDescendantOf(toCanonical(resolvedCwd), resolveDeepestExistingCanonical(targetPresetDir))) {
+	if (!isDescendantOf(resolvedCwd, targetPresetDir)) {
+		throw new Error('Security Error: Target path escapes workspace root.')
+	}
+	try {
+		wfs.resolveConfined(targetPresetDir)
+	} catch {
 		throw new Error('Security Error: Target path escapes workspace root.')
 	}
 
-	if (!existsSync(targetPresetDir)) {
+	if (!wfs.exists(targetPresetDir)) {
 		throw new Error(
 			`Preset directory does not exist at "${targetPresetDir}". Please create the preset first using "npx @katlux/toolkit create-preset ${trimmedPreset}" or "katlux_create_preset".`
 		)
@@ -392,7 +387,7 @@ export function scaffoldPresetComponent({
 	const componentDir = resolve(targetPresetDir, 'components', trimmedComp)
 	const targetFile = resolve(componentDir, `${trimmedComp}.vue`)
 
-	if (existsSync(targetFile)) {
+	if (wfs.exists(targetFile)) {
 		return {
 			status: 'skipped',
 			component: trimmedComp,
@@ -404,8 +399,8 @@ export function scaffoldPresetComponent({
 		}
 	}
 
-	mkdirSync(componentDir, { recursive: true })
-	writeFileSync(targetFile, sfcContent, 'utf-8')
+	wfs.mkdir(componentDir, { recursive: true })
+	wfs.writeFile(targetFile, sfcContent, 'utf-8')
 
 	return {
 		status: 'created',
@@ -430,7 +425,7 @@ export function handleScaffoldPresetComponent(args: IScaffoldPresetComponentOpti
 			writeToDisk: args.writeToDisk,
 			withTest: args.withTest,
 			cwd: args.cwd || process.cwd(),
-			contracts: presetContractsData as any
+			contracts: presetContractsData as Record<string, IPresetContract>
 		})
 
 		if (args.writeToDisk) {

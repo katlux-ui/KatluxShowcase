@@ -83,17 +83,22 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import type { ADataProvider } from '@katlux/providers'
-import type { ICompositeInputConfig } from '#toolkit/components/KCompositeInput/KCompositeInput.logic'
+import type {
+	CompositeInputType,
+	ICompositeInputConfig,
+	ICompositeItem,
+	KCompositeInputProps,
+} from '#toolkit/components/KCompositeInput/KCompositeInput.logic'
 
 const props = defineProps<{
 	label?: string
-	selectionValue: any
-	inputValue: any
-	modelValue: any[]
+	selectionValue: unknown
+	inputValue: unknown
+	modelValue: ICompositeItem[]
 	dataProvider: ADataProvider
-	type: string
+	type: CompositeInputType
 	selectionSide: string
-	inputType: any
+	inputType: KCompositeInputProps['inputType']
 	mask: string
 	labelField: string
 	valueField: string
@@ -110,8 +115,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-	(e: 'update:selectionValue', value: any): void
-	(e: 'update:inputValue', value: any): void
+	(e: 'update:modelValue', value: ICompositeItem[]): void
+	(e: 'update:selectionValue' | 'update:inputValue', value: unknown): void
 }>()
 
 const selectionValue = computed({
@@ -136,7 +141,7 @@ const activeConfig = computed<ICompositeInputConfig>(() => {
 	}
 	// Fallback to component-level props
 	return {
-		type: props.type as any,
+		type: props.type,
 		inputType: props.inputType,
 		mask: props.mask,
 		placeholder: props.inputPlaceholder,

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { getApplicableRows } from '../../packages/katlux-toolkit/src/runtime/components/KBulkActions/KBulkActions.logic'
+import { getApplicableRows } from '#toolkit/components/KBulkActions/KBulkActions.logic'
 import type { IKDatatableAction } from '@katlux/providers'
 
 describe('KBulkActions Predicate Evaluation and Error Handling', () => {

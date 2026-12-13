@@ -23,10 +23,10 @@ function git(dir: string, args: string[]): string {
 	return execFileSync('git', args, { cwd: dir, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 }
 
-describe('TASK-073: Test Suite & BDD .feature / Step-Definition Indexing, Graph & Failure Localization', () => {
+describe('Test Suite & BDD .feature / Step-Definition Indexing, Graph & Failure Localization', () => {
 	const tempDirs: string[] = []
 
-	function createTempWorkspace(prefix = 'katlux-task073-'): string {
+	function createTempWorkspace(prefix = 'katlux-test-analyzer-'): string {
 		const dir = mkdtempSync(join(tmpdir(), prefix))
 		setTestServerRoot(dir)
 		tempDirs.push(dir)
@@ -397,7 +397,7 @@ describe('TASK-073: Test Suite & BDD .feature / Step-Definition Indexing, Graph 
 		expect(untestedRes.content[0].text).not.toContain('composables/usePricing.ts')
 	})
 
-	it('correlates passive Vitest, Playwright JSON, and JUnit XML reports with TASK-071 modified source symbols', async () => {
+	it('correlates passive Vitest, Playwright JSON, and JUnit XML reports with modified source symbols', async () => {
 		const dir = createTempWorkspace()
 		git(dir, ['init', '-b', 'main'])
 		git(dir, ['config', 'user.email', 'dev@example.com'])

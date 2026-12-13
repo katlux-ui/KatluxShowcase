@@ -9,6 +9,7 @@
 			@keydown="onKeyDown"
 			@blur="emit('blur', $event)"
 			role="combobox"
+			:aria-label="$attrs['aria-label'] || label || placeholder || t('Select option')"
 			:aria-expanded="isOptionsOpen"
 			aria-haspopup="listbox"
 			:aria-controls="listboxId"
@@ -18,11 +19,11 @@
 		)
 			KGrid(align="center" justify="space-between").KCombobox__trigger-grid
 				KGrid(align="center" wrap="no-wrap").KCombobox__selected-content 
-					.KCombobox__selected-content-item(
-						v-if="getSelectedContent().length>0"
-						v-for="(item, index) in getSelectedContent()"
-						:key="item.value || item.id || index"
-					) {{ item[labelField] }}
+					template(v-if="getSelectedContent().length>0")
+						.KCombobox__selected-content-item(
+							v-for="(item, index) in getSelectedContent()"
+							:key="item.value || item.id || index"
+						) {{ item[labelField] }}
 					.KCombobox__selected-content-placeholder(v-else) {{placeholder}}
 				KIcon(iconname="chevron" width="20" height="20").chevron
 		KDropdown(v-model:isOpen="isOptionsOpenModel" :anchorEl="activatorRef" :fullWidth="fullWidth" :teleportTo="teleportTo" :maxHeight="maxHeight").KCombobox__options
@@ -54,15 +55,21 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, useSlots, watch, useId } from 'vue'
+import { computed, ref, useSlots, watch, useId, getCurrentInstance } from 'vue'
 import { focusTarget, type DomTargetLike } from '#toolkit/utils/dom'
+import KComboboxList from './KComboboxList.vue'
+import type { ComboboxItem } from '#toolkit/components/KCombobox/KCombobox.logic'
+
+const instance = getCurrentInstance()
+const t = (key: string) => {
+	const gp = instance?.appContext.config.globalProperties as { $t?: (key: string) => string } | undefined
+	return gp?.$t ? gp.$t(key) : key
+}
 const activatorRef = ref<DomTargetLike>(null)
 const triggerRef = ref<{ focus?: () => void } | null>(null)
 const slots = useSlots()
 const comboboxId = useId()
 const listboxId = `${comboboxId}-listbox`
-import KComboboxList from './KComboboxList.vue'
-import type { ComboboxItem } from '#toolkit/components/KCombobox/KCombobox.logic'
 
 const props = withDefaults(defineProps<{
 	label?: string
@@ -70,12 +77,13 @@ const props = withDefaults(defineProps<{
 	isOptionsOpen: boolean
 	focusRequestId?: number
 	labelField: string
+	valueField?: string
 	placeholder: string
 	searchbox: boolean
 	searchPlaceholder: string
 	searchtext: string
-	filteredOptions: any[]
-	getSelectedContent: () => any[]
+	filteredOptions: ComboboxItem[]
+	getSelectedContent: () => ComboboxItem[]
 	toggleDropdown: () => void
 	closeDropdown: () => void
 	selectItem: (option: ComboboxItem) => void
@@ -204,7 +212,6 @@ defineExpose({
 	}
 	&__selected-content-placeholder {
 		color: var(--font-color-secondary);
-		opacity: 0.8;
 	}
 }
 </style>

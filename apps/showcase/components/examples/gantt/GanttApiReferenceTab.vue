@@ -93,7 +93,7 @@ KGrid(direction="column")
 				tr
 					td filter (v-model:filter)
 					td 
-						NuxtLink(to="/providers/types/IDataFilter") IDataFilter | null
+						NuxtLink(to="/providers/interfaces/IDataFilter") IDataFilter | null
 					td undefined
 					td Active filter object forwarded down through KTreeView to KDatatable
 				tr

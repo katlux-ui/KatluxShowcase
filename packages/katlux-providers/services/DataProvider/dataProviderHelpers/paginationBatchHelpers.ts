@@ -102,7 +102,7 @@ export function resolveNormalizeOptions(
 	if (searchIndex?.options) {
 		return searchIndex.options
 	}
-	const effectiveLocale = encryption?.locale ?? instanceLocale ?? optionsLocale
+	const effectiveLocale = instanceLocale ?? optionsLocale ?? encryption?.locale
 	if (effectiveLocale || encryption?.asciiFold || encryption?.normalizer) {
 		return {
 			locale: effectiveLocale,
@@ -117,15 +117,16 @@ export function resolveNormalizeOptions(
  * Returns true when `row` is an encrypted envelope or has any filter field stored in encrypted form.
  */
 export function hasEncryptedRowFilterField(
-	row: any,
+	row: unknown,
 	filter: IDataFilter | null,
 	encryption?: IProviderEncryptionOptions,
 	filterFields?: string[]
 ): boolean {
 	if (!row || typeof row !== 'object') return false
 	if (isEncryptedPayload(row)) return true
+	const record = row as Record<string, unknown>
 	const fields = filterFields ?? (filter ? extractFilterFieldNames(filter) : [])
-	return fields.some(f => Boolean(encryption?.fields?.includes(f)) || isEncryptedPayload(row[f]))
+	return fields.some(f => Boolean(encryption?.fields?.includes(f)) || isEncryptedPayload(record[f]))
 }
 
 const COMPOUND_OPERATORS = new Set<string>([
@@ -169,7 +170,7 @@ export function hasUnindexedEncryptedFilter<TRow>(
 	encryption?: IProviderEncryptionOptions
 ): boolean {
 	if (!isEncryptionEnabled || !filter || filter.active === false) return false
-	const rangeBuckets = (encryption as any)?.rangeBuckets || (encryption as any)?.shadowBuckets
+	const rangeBuckets = encryption?.rangeBuckets || encryption?.shadowBuckets
 	let hasWholeRowEnvelope = false
 	for (let i = 0; i < sampleRows.length; i++) {
 		const r = sampleRows[i]
@@ -183,11 +184,12 @@ export function hasUnindexedEncryptedFilter<TRow>(
 
 	const inspectNode = (node: IDataFilter | null | undefined): boolean => {
 		if (!node || node.active === false) return false
+		const nodeRecord = node as IDataFilter & { value?: unknown }
 		const compoundChildren = Array.isArray(node.field)
 			? node.field
-			: (Array.isArray((node as any).value) ? (node as any).value : null)
+			: (Array.isArray(nodeRecord.value) ? (nodeRecord.value as IDataFilter[]) : null)
 		if (node.operator && COMPOUND_OPERATORS.has(node.operator) && compoundChildren) {
-			return compoundChildren.some((child: any) => inspectNode(child))
+			return compoundChildren.some((child) => inspectNode(child as IDataFilter))
 		}
 		if (!node.field) return false
 		const checkField = (fieldName: string): boolean => {
@@ -208,7 +210,7 @@ export function hasUnindexedEncryptedFilter<TRow>(
 				return false
 			}
 			if (SUBSTRING_OPERATORS.has(op)) {
-				const q = typeof (node as any).value === 'string' ? (node as any).value.trim() : ''
+				const q = typeof nodeRecord.value === 'string' ? nodeRecord.value.trim() : ''
 				return q.length < minSearchLength
 			}
 			return true

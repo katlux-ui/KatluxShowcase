@@ -84,6 +84,16 @@ KTabs
 							td #[code IDataFilter | null]
 							td #[code undefined]
 							td Active filter definition context passed down to action callbacks when selectAll is true.
+						tr
+							td idKey
+							td #[code string]
+							td #[code 'id']
+							td Unique identifier field name used to extract #[code selectedRowKeys] and #[code unselectedRowKeys] and match excluded rows.
+						tr
+							td datasetRows
+							td #[code TDataRow[]]
+							td #[code undefined]
+							td Optional in-memory filtered dataset rows used to resolve applicable items and keys when #[code selectAll] is true with an empty #[code selectedRows] array.
 
 			KPanel
 				template(#header) Action Definition (IKDatatableAction)
@@ -100,8 +110,8 @@ KTabs
 							td Display name of the action button or dropdown option.
 						tr
 							td action
-							td #[code (rows: any[], selectAll: boolean, filter?: IDataFilter | null) => void]
-							td Callback function executed when the action is triggered. Receives applicable rows, global selectAll flag, and active filter context.
+							td #[code (rows: TBulkActionsPayload, selectAll: boolean, filter?: IDataFilter | null) => void]
+							td Callback function executed when the action is triggered. Receives applicable rows (resolved from #[code datasetRows] minus #[code unselectedRows] when #[code selectAll] is true and rows are in memory, or #[code []] for unloaded server datasets), global #[code selectAll] flag, and active #[code filter] context, with #[code isAllSelected], #[code selectedRows], #[code selectedRowKeys], #[code unselectedRows], #[code unselectedRowKeys], and #[code filter] properties attached (importable via #[code @katlux/toolkit/types]).
 						tr
 							td icon
 							td #[code string]
@@ -132,7 +142,7 @@ const items = [
 	{ id: 5, name: 'Backup.zip', status: 'locked' }
 ]
 
-const selectedRows = ref<any[]>([items[0], items[1]])
+const selectedRows = ref<typeof items>([items[0], items[1]])
 const selectAll = ref(false)
 
 function toggleSelection() {
@@ -148,19 +158,19 @@ const inlineActions: IKDatatableAction[] = [
 		label: 'Download',
 		icon: 'download',
 		type: 'primary',
-		action: (rows: any[]) => alert(`Downloading ${rows.length} file(s)`)
+		action: (rows: typeof items) => alert(`Downloading ${rows.length} file(s)`)
 	},
 	{
 		label: 'Archive',
 		icon: 'folder',
 		type: 'warning',
-		action: (rows: any[]) => alert(`Archiving ${rows.length} file(s)`)
+		action: (rows: typeof items) => alert(`Archiving ${rows.length} file(s)`)
 	},
 	{
 		label: 'Delete',
 		icon: 'trash',
 		type: 'danger',
-		action: (rows: any[]) => alert(`Deleting ${rows.length} file(s)`)
+		action: (rows: typeof items) => alert(`Deleting ${rows.length} file(s)`)
 	}
 ]
 
@@ -170,13 +180,13 @@ const menuActions: IKDatatableAction[] = [
 		label: 'Mark as Reviewed',
 		icon: 'check',
 		type: 'success',
-		action: (rows: any[]) => alert(`Marked ${rows.length} file(s) as reviewed`)
+		action: (rows: typeof items) => alert(`Marked ${rows.length} file(s) as reviewed`)
 	},
 	{
 		label: 'Send by Email',
 		icon: 'mail',
 		type: 'info',
-		action: (rows: any[]) => alert(`Sending ${rows.length} file(s) by email`)
+		action: (rows: typeof items) => alert(`Sending ${rows.length} file(s) by email`)
 	}
 ]
 </script>

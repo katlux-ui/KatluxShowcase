@@ -175,6 +175,119 @@ KTabs
 							td
 								code clearKeyring(): void
 							td Wipes the multi-key dictionary, allowed kids list, and active kid from memory.
+						tr
+							td clearKeys / dispose
+							td
+								code clearKeys(): void / dispose(): void
+							td Clears default keys, HMAC blind-index keys, keyrings, and signature keys from memory (recommended on logout).
+						tr
+							td normalizeUrl (static)
+							td
+								code static normalizeUrl(rawUrl?: string, options?: INormalizeUrlOptions): string
+							td Deterministically normalizes a request URL for transport AAD context binding. Preserves all query parameters (including #[code cb], #[code timestamp], #[code _], and #[code _t]) by default unless #[code options.stripQueryParams] is configured.
+
+			KPanel
+				template(#header) Protected Extension Hooks (Subclassing)
+				p.api-description
+					strong Advanced / Internal Subclassing API: 
+					| The following #[code protected] abstract contracts and hooks are intended for custom cipher subclasses extending #[code AEncryptionProvider], not for direct application calls.
+				table.api-table
+					thead
+						tr
+							th Method
+							th Signature
+							th Description
+					tbody
+						tr
+							td
+								code protected abstract _assertSupportedEnvelopeAlgorithm
+							td
+								code _assertSupportedEnvelopeAlgorithm(alg?: string): void
+							td Validates that an incoming envelope's #[code alg] header is supported by the subclass before decryption.
+						tr
+							td
+								code protected abstract _resolveEncryptKeyMaterial
+							td
+								code _resolveEncryptKeyMaterial(options?: IEncryptionContext, session?: IEncryptRecordSession): Promise&lt;any&gt;
+							td Resolves or derives the cryptographic key material needed to seal a payload.
+						tr
+							td
+								code protected abstract _sealPayload
+							td
+								code _sealPayload(plaintextBytes: Uint8Array, keyMaterial: any, aadBytes: Uint8Array | undefined, options?: IEncryptionContext): Promise&lt;IEncryptedPayload&gt;
+							td Performs the low-level authenticated encryption of plaintext bytes into an #[code IEncryptedPayload] envelope.
+						tr
+							td
+								code protected abstract _resolveDecryptKeyMaterial
+							td
+								code _resolveDecryptKeyMaterial(payload: IEncryptedPayload, options?: IEncryptionContext, session?: IDecryptBatchSession): Promise&lt;any&gt;
+							td Resolves or derives the cryptographic key material needed to unseal an envelope.
+						tr
+							td
+								code protected abstract _unsealPayload
+							td
+								code _unsealPayload(payload: IEncryptedPayload, keyMaterial: any, aadBytes: Uint8Array | undefined, options?: IEncryptionContext): Promise&lt;ArrayBuffer | Uint8Array&gt;
+							td Performs the low-level authenticated decryption and returns raw plaintext bytes.
+						tr
+							td
+								code protected _allowsCbcKeyPair
+							td
+								code _allowsCbcKeyPair(): boolean
+							td Returns #[code true] if the subclass accepts separate encryption + MAC key pairs (overridden by AES-CBC).
+						tr
+							td
+								code protected _assertKdfAllowed
+							td
+								code _assertKdfAllowed(kdf: string, isEncrypt: boolean, options?: IEncryptionContext): void
+							td Enforces the KDF strategy allow-list (#[code pbkdf2], #[code hkdf], #[code none]) and rejects #[code kdf: 'none'] on encryption.
+						tr
+							td
+								code protected resolveRawKey
+							td
+								code resolveRawKey(keyProvider?: TCbcKeyProvider | IKeyPair): Promise&lt;TRawKey&gt;
+							td Evaluates key callbacks, keyring entries, or #[code defaultKey] and validates non-empty key material.
+						tr
+							td
+								code protected _resolveEffectiveAad / _bindFieldAad
+							td
+								code _resolveEffectiveAad(options?, isDecrypt?) / _bindFieldAad(data, field, options?)
+							td Resolves effective Additional Authenticated Data (AAD) and binds per-field contextual AAD for record encryption.
+						tr
+							td
+								code protected _validateEnvelopeMetadata
+							td
+								code _validateEnvelopeMetadata(payload: any, options?: IEncryptionContext): Error | undefined
+							td Validates envelope algorithm, #[code kid] allow-list, KDF iterations, and AAD policies prior to decryption.
+						tr
+							td
+								code protected _resolveOutboundKeyringOptions / _resolveDecryptionKeyForEnvelope
+							td
+								code _resolveOutboundKeyringOptions(options?) / _resolveDecryptionKeyForEnvelope(payload, options?)
+							td Resolves active outbound keyring entry for encryption or matches #[code payload.kid] against the keyring for decryption.
+						tr
+							td
+								code protected _getActiveDecryptionKey / _getDefaultFallbackKey
+							td
+								code _getActiveDecryptionKey() / _getDefaultFallbackKey()
+							td Subclass hooks returning the active cached decryption key or asymmetric fallback private key.
+						tr
+							td
+								code protected _beginEncryptRecordSession / _beginDecryptBatchSession
+							td
+								code _beginEncryptRecordSession(options?) / _beginDecryptBatchSession(options?)
+							td Optional session lifecycle hooks to share derived keys or wrapped DEKs across fields/rows in a batch, paired with #[code _releaseEncryptKeyMaterial] and #[code _releaseDecryptKeyMaterial].
+						tr
+							td
+								code protected _prepareFieldDecryptContext / _finalizeDecryptedRecord
+							td
+								code _prepareFieldDecryptContext(item, field, payload, options?) / _finalizeDecryptedRecord(item, result, options?)
+							td Hooks for transforming per-field decryption context or post-processing a decrypted record.
+						tr
+							td
+								code protected _handleDecryptError
+							td
+								code _handleDecryptError(err, record, field, value, index, options?): any
+							td Centralized decryption error handler supporting strict throw vs. graceful fallback modes.
 
 			KPanel
 				template(#header) Related Classes &amp; Interfaces

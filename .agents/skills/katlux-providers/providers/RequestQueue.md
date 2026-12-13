@@ -26,8 +26,9 @@ Static persistent queue manager for queuing mutations offline and flushing them 
   ```
 - **Flushing Behavior**:
   - Processed in **FIFO order** (first in, first out).
-  - **Stop-on-first-error**: Execution halts immediately if an item fails to preserve queue dependency integrity.
-  - **Dead-letter handling**: Server errors (4xx/5xx) move the failed operation to `deadLetterQueue` with `failedAt`, `lastError`, and `httpStatus`.
+  - **Stop-on-first-error**: Execution halts immediately on network or server errors to preserve queue dependency integrity.
+  - **Dead-letter handling**: Server errors (4xx/5xx) and local decryption/serialization failures (e.g., missing cipher provider, AEAD mismatch, tampered envelope, corrupt binary payload) move the failed operation to `deadLetterQueue` with `failedAt`, `lastError`, and optional `httpStatus`. Local decryption/serialization failures do not block subsequent unrelated records from flushing.
+  - **Startup legacy key cleanup**: `init()` automatically scrubs any legacy persisted queue or dead-letter records containing plaintext encryption configs or keys and immediately persists the sanitized state.
   - **Dead-letter capacity guard**: When `deadLetterQueue` reaches `MAX_DEAD_LETTER_SIZE`, subsequent additions halt to prevent silent data loss, emitting to `onError` without unhandled promise rejections.
   - **Network errors**: If fetch fails due to connectivity (no HTTP response), the item remains in `queue` for subsequent retry.
   - **Partial refresh**: Successfully processed item tags trigger `RequestProviderRegistry.notifyMutation()` immediately.

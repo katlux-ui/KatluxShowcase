@@ -1,8 +1,8 @@
-import { ECacheStrategy, EDataFilterOperator, type IDataFilter, type IDataResult, type IDataSort, type TDataRow, CServerSessionCache, useFilterLogic, useSortLogic } from '@katlux/providers'
+import { type IDataFilter, type IDataResult, type IDataSort, type TDataRow, CServerSessionCache, useFilterLogic, useSortLogic } from '@katlux/providers'
 import { globalStorage } from '../utils/memoryStorage';
 import { generateETag } from '../utils/hash';
 
-const { evaluateFilter, filterData } = useFilterLogic()
+const { filterData } = useFilterLogic()
 const { sortData } = useSortLogic()
 
 // Generate data rows function

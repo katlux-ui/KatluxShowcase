@@ -1,3 +1,5 @@
+import type { IKatluxContextGlobals } from '@katlux/toolkit/types'
+
 /**
  * useKatluxContext
  *
@@ -8,16 +10,17 @@
  *
  * @returns An object containing `{ event }` on server when an active request event exists, or `null` on the client.
  */
-export function useKatluxContext(): { event: any } | null {
+export function useKatluxContext(): { event: unknown } | null {
 	// If running on client, context is not required for SSR isolation
-	const isClient = typeof window !== 'undefined' && !(import.meta as any)?.server
+	const isClient = typeof window !== 'undefined' && !(import.meta as { server?: boolean })?.server
 	if (isClient) {
 		return null
 	}
 
 	try {
+		const globals = globalThis as unknown as IKatluxContextGlobals
 		// 1. Try global useRequestEvent (bridged by nuxtCompatPlugin)
-		const getReqEvent = (globalThis as any).useRequestEvent
+		const getReqEvent = globals.useRequestEvent
 		if (typeof getReqEvent === 'function') {
 			const evt = getReqEvent()
 			if (evt) {
@@ -26,7 +29,7 @@ export function useKatluxContext(): { event: any } | null {
 		}
 
 		// 2. Try useNuxtApp ssrContext
-		const getNuxtApp = (globalThis as any).useNuxtApp
+		const getNuxtApp = globals.useNuxtApp
 		if (typeof getNuxtApp === 'function') {
 			const app = getNuxtApp()
 			if (app?.ssrContext?.event) {

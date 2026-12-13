@@ -8,33 +8,139 @@ import {
 	useFilterLogic,
 	useSortLogic
 } from '@katlux/providers'
-import { defineEventHandler, getQuery, setResponseHeader } from 'h3'
+import { defineEventHandler, getCookie, getQuery, setResponseHeader } from 'h3'
 import { generateETag } from '../utils/hash'
-import {
-	getStaticEncryptedRows,
-	getStaticEncryptedSearchIndex
-} from '../utils/encryptedDatatableFixture'
+import { DEMO_SESSION_COOKIE_NAME, DEMO_SESSION_TOKEN } from '../utils/demoCrypto'
+import { getStaticEncryptedRows } from '../utils/encryptedDatatableFixture'
 
 const { filterData } = useFilterLogic()
 const { sortData } = useSortLogic()
 
+const ENCRYPTED_COLUMNS = new Set(['name', 'email', 'salary'])
+
+function isAuthenticatedDemoSession(event: unknown): boolean {
+	const ev = event as {
+		node?: { req?: { headers?: Record<string, string | string[] | undefined> } }
+	}
+	if (typeof getCookie === 'function') {
+		try {
+			if (getCookie(event as Parameters<typeof getCookie>[0], DEMO_SESSION_COOKIE_NAME) === DEMO_SESSION_TOKEN) {
+				return true
+			}
+		} catch { /* ignore cookie read failure when event is not an HTTP request */ }
+	}
+	const headers = ev?.node?.req?.headers
+	if (headers) {
+		const sessionHeader = headers['x-demo-session']
+		if (sessionHeader === DEMO_SESSION_TOKEN) {
+			return true
+		}
+		const cookieHeader = typeof headers.cookie === 'string' ? headers.cookie : ''
+		if (cookieHeader.split(';').some(part => part.trim() === `${DEMO_SESSION_COOKIE_NAME}=${DEMO_SESSION_TOKEN}`)) {
+			return true
+		}
+	}
+	return false
+}
+
+function evaluateBlindIndexLeaf(row: TDataRow, leaf: IDataFilter): boolean {
+	const op = String(leaf.operator ?? '').toLowerCase().trim()
+	const leafAny = leaf as unknown as { field?: unknown; value?: unknown }
+	const fieldObj = leafAny.field
+
+	// Direct descriptor form: { field: 'col', operator: 'contains', value: [...] }
+	if (typeof fieldObj === 'string') {
+		const col = fieldObj
+		if (ENCRYPTED_COLUMNS.has(col)) return false
+		if (col.endsWith('_trigrams') && op === EDataFilterOperator.Contains) {
+			const rowTokens = Array.isArray(row[col]) ? new Set(row[col] as string[]) : null
+			if (!rowTokens) return false
+			const queryTokens: unknown[] = Array.isArray(leafAny.value) ? leafAny.value : [leafAny.value]
+			return queryTokens.length > 0 && queryTokens.every((tok: unknown) => typeof tok === 'string' && rowTokens.has(tok))
+		}
+		return filterData([row], leaf).results.length > 0
+	}
+
+	// Object map form: { operator: 'contains', field: { name_trigrams: [...] } }
+	if (fieldObj && typeof fieldObj === 'object' && !Array.isArray(fieldObj)) {
+		const entries = Object.entries(fieldObj as Record<string, unknown>)
+		if (entries.length === 0) return true
+		for (const [col, val] of entries) {
+			if (ENCRYPTED_COLUMNS.has(col)) return false
+			if (col.endsWith('_trigrams') && op === EDataFilterOperator.Contains) {
+				const rowTokens = Array.isArray(row[col]) ? new Set(row[col] as string[]) : null
+				if (!rowTokens) return false
+				const queryTokens: unknown[] = Array.isArray(val) ? val : [val]
+				if (queryTokens.length === 0 || !queryTokens.every((tok: unknown) => typeof tok === 'string' && rowTokens.has(tok))) {
+					return false
+				}
+			} else {
+				const singleLeaf: IDataFilter = {
+					operator: leaf.operator,
+					field: { [col]: val },
+					active: true
+				}
+				if (filterData([row], singleLeaf).results.length === 0) {
+					return false
+				}
+			}
+		}
+		return true
+	}
+
+	return filterData([row], leaf).results.length > 0
+}
+
+function evaluateBlindIndexFilter(row: TDataRow, filter: IDataFilter): boolean {
+	if (!filter || filter.active === false) return true
+
+	const op = String(filter.operator ?? '').toLowerCase().trim()
+
+	if (op === 'not') {
+		const inner = (filter as unknown as { not?: IDataFilter }).not ?? filter.field
+		if (Array.isArray(inner)) {
+			return !inner.every(sub => evaluateBlindIndexFilter(row, sub as IDataFilter))
+		}
+		if (inner && typeof inner === 'object') {
+			return !evaluateBlindIndexFilter(row, inner as IDataFilter)
+		}
+	}
+
+	if (Array.isArray(filter.field)) {
+		const children = filter.field as IDataFilter[]
+		if (children.length === 0) return true
+		if (op === EDataFilterOperator.Or) {
+			return children.some(sub => evaluateBlindIndexFilter(row, sub))
+		}
+		if (op === EDataFilterOperator.Nand) {
+			return !children.every(sub => evaluateBlindIndexFilter(row, sub))
+		}
+		if (op === EDataFilterOperator.Nor) {
+			return !children.some(sub => evaluateBlindIndexFilter(row, sub))
+		}
+		return children.every(sub => evaluateBlindIndexFilter(row, sub))
+	}
+
+	if (
+		filter.field &&
+		typeof filter.field === 'object' &&
+		('operator' in filter.field || 'and' in filter.field || 'or' in filter.field || 'nand' in filter.field || 'nor' in filter.field || 'not' in filter.field)
+	) {
+		return evaluateBlindIndexFilter(row, filter.field as IDataFilter)
+	}
+
+	return evaluateBlindIndexLeaf(row, filter)
+}
+
 /**
- * --- Architectural & Trust Model Notice (BUG-034 / TASK-124) ---
- * This endpoint is a showcase demonstration of server-side blind indexing over records encrypted at rest.
- * Because Cloudflare Workers are stateless and public showcase endpoints receive unauthenticated bot/crawler
- * traffic across cold isolates, the 100 AES-256-GCM encrypted rows and their HMAC-SHA256 blind-index/trigram
- * tokens are precomputed in `encryptedDatatableFixture.ts` so cold Worker isolates perform zero row-encryption
- * or PBKDF2 key-stretching operations at request time (<2 ms CPU budget).
+ * --- Zero-Plaintext Blind Index Endpoint (TASK-151) ---
+ * This endpoint stores ONLY precomputed AES-256-GCM encrypted rows and HMAC-SHA256 blind-index/trigram
+ * tokens (`encryptedDatatableFixture.ts`). It holds zero plaintext records and zero HMAC keys.
  *
- * In a true End-to-End Encrypted (E2EE) zero-plaintext production architecture:
- * 1. The client holds the HMAC search key and executes `rewriteEncryptedFilters` locally in the browser.
- * 2. The client transmits ONLY opaque blind index hashes (e.g. `name_bidx = <hash>`) over the wire.
- * 3. The server never receives raw search terms or plaintext queries over HTTP.
- *
- * Security Disclosures:
- * - Deterministic equality tokens leak frequency distribution histograms (vulnerable to dictionary attacks on low-entropy fields).
- * - Trigram tokens leak approximate string length and character combinations.
- * - Safe for high-entropy fields with dedicated index keys (email, SSN/tax ID, account numbers); unsafe for low-entropy enum fields.
+ * The client (`CAPIFlatServerDataProvider`) holds the HMAC key and rewrites filters locally via
+ * `rewriteEncryptedFilters` into `*_bidx`, `*_trigrams`, or `*_bucket` token queries before sending
+ * them over HTTP. The server evaluates those opaque token filters without ever observing plaintext.
+ * Unauthenticated requests do not receive `rowCount` to prevent cardinality/existence leakage.
  */
 export default defineEventHandler(async (event) => {
 	const eventWithQuery = event as { query?: Record<string, unknown>, node?: { req?: { url?: string } } }
@@ -48,7 +154,8 @@ export default defineEventHandler(async (event) => {
 		})
 		query = parsedQuery
 	}
-	const cacheKey = '/api/encryptedDataList' + JSON.stringify(query)
+	const isAuthenticated = isAuthenticatedDemoSession(event)
+	const cacheKey = `/api/encryptedDataList:${isAuthenticated ? 'auth' : 'anon'}:${JSON.stringify(query)}`
 
 	let resultData: IDataResult | null = null
 
@@ -106,56 +213,25 @@ export default defineEventHandler(async (event) => {
 			}
 		}
 
-		// Optional direct search parameter
+		// Optional direct search parameter (evaluates strictly against unencrypted public fields)
 		const directSearch = query.search && typeof query.search === 'string' ? query.search.trim() : undefined
 
 		let filteredRows: TDataRow[] = allRows
 
-		// Apply structured IDataFilter
+		// Apply structured IDataFilter using blind-index/trigram/bucket tokens or public fields
 		if (filter && filter.active !== false) {
-			const searchIndex = await getStaticEncryptedSearchIndex()
-			const encryptedEvaluator = await searchIndex.createFilterEvaluator(filter)
-			if (encryptedEvaluator) {
-				filteredRows = filteredRows.filter(row => encryptedEvaluator(row))
-			} else {
-				// Fallback to unencrypted filter evaluation for plain fields (e.g. role, department, status)
-				const { results } = filterData(filteredRows, filter)
-				filteredRows = results
-			}
+			filteredRows = filteredRows.filter(row => evaluateBlindIndexFilter(row, filter))
 		}
 
-		// Apply direct search across encrypted fields (name, email) and plain fields (role, department)
+		// Direct search matches only unencrypted public fields (role, department, status);
+		// encrypted fields (name, email, salary) are never decrypted or hashed server-side.
 		if (directSearch) {
-			const searchIndex = await getStaticEncryptedSearchIndex()
-			const isShortQuery = directSearch.length < searchIndex.minSearchLength
-			const hasResolver = searchIndex.hasDecryptedRowResolver()
-
-			const nameFilter: IDataFilter = {
-				operator: EDataFilterOperator.In,
-				field: { name: directSearch },
-				active: true
-			}
-			const emailFilter: IDataFilter = {
-				operator: EDataFilterOperator.In,
-				field: { email: directSearch },
-				active: true
-			}
-
-			const nameEvaluator = (!isShortQuery || hasResolver)
-				? await searchIndex.createFilterEvaluator(nameFilter)
-				: null
-			const emailEvaluator = (!isShortQuery || hasResolver)
-				? await searchIndex.createFilterEvaluator(emailFilter)
-				: null
-
 			const searchLower = directSearch.toLowerCase()
-
 			filteredRows = filteredRows.filter(row => {
-				const nameMatch = nameEvaluator ? nameEvaluator(row) : false
-				const emailMatch = emailEvaluator ? emailEvaluator(row) : false
 				const roleMatch = typeof row.role === 'string' && row.role.toLowerCase().includes(searchLower)
 				const deptMatch = typeof row.department === 'string' && row.department.toLowerCase().includes(searchLower)
-				return nameMatch || emailMatch || roleMatch || deptMatch
+				const statusMatch = typeof row.status === 'string' && row.status.toLowerCase().includes(searchLower)
+				return roleMatch || deptMatch || statusMatch
 			})
 		}
 
@@ -181,10 +257,14 @@ export default defineEventHandler(async (event) => {
 			status: r.status
 		}))
 
-		resultData = {
-			rows: cleanRows,
-			rowCount: filteredRows.length
-		} as IDataResult
+		resultData = isAuthenticated
+			? ({
+				rows: cleanRows,
+				rowCount: filteredRows.length
+			} as IDataResult)
+			: ({
+				rows: cleanRows
+			} as unknown as IDataResult)
 
 		// Cloudflare stateless session caching
 		try {
@@ -205,7 +285,7 @@ export default defineEventHandler(async (event) => {
 			setResponseHeader(event, 'ETag', etag)
 			setResponseHeader(event, 'Cache-Control', 'no-cache')
 		}
-	} catch {}
+	} catch { /* ignore response header failure in non-HTTP contexts */ }
 
 	return resultData
 })

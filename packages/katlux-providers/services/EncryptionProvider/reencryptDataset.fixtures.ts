@@ -36,7 +36,7 @@ export const createHmacKey = async (): Promise<CryptoKey> => {
  * Encrypts a single value into a standard Katlux envelope using WebCrypto.
  */
 export const encryptValue = async (
-	val: any,
+	val: unknown,
 	key: CryptoKey,
 	kid: string,
 	aad?: string

@@ -1,29 +1,9 @@
 import type { ADataProvider } from '@katlux/providers'
-import type { KProductItemData, KProductRowAction } from '../../types/product'
+import type { KProductItemData, KProductRowAction, KProductListProps, KProductListEmits } from '@katlux/block-ecommerce/types'
 import { computed, watch, type PropType } from 'vue'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 
-export interface KProductListProps {
-	dataProvider: ADataProvider
-	layout?: 'grid' | 'list'
-	rowActions?: KProductRowAction[]
-	gridColumns?: number | string
-	gap?: string
-	locale?: string
-	emptyText?: string
-	currentPage?: number
-	pageSize?: number
-	virtualScroll?: boolean
-	itemHeight?: number
-	viewportHeight?: number
-	buffer?: number
-}
-
-export type KProductListEmits = {
-	(e: 'update:currentPage', page: number): void
-	(e: 'update:pageSize', size: number): void
-	(e: 'page-change', page: number): void
-}
+export type { KProductItemData, KProductRowAction, KProductListProps, KProductListEmits } from '@katlux/block-ecommerce/types'
 
 export const KProductListDefaultProps = {
 	dataProvider: {
@@ -119,8 +99,8 @@ export function useKProductListLogic(props: KProductListProps, emit?: KProductLi
 	watch([() => props.currentPage, () => props.pageSize], ([page, size]) => {
 		if (size !== undefined && size !== dpPageSize.value) {
 			const targetPage = page !== undefined ? page : dpCurrentPage.value
-			if (typeof (props.dataProvider as any)?.setPageSize === 'function') {
-				(props.dataProvider as any).setPageSize(size, false)
+			if (typeof props.dataProvider?.setPageSize === 'function') {
+				props.dataProvider.setPageSize(size, false)
 				if (targetPage !== dpCurrentPage.value) {
 					setCurrentPage(targetPage)
 				}
@@ -141,7 +121,6 @@ export function useKProductListLogic(props: KProductListProps, emit?: KProductLi
 			if (lastEmittedPage === val) lastEmittedPage = undefined
 		})
 		emit?.('update:currentPage', val)
-		emit?.('page-change', val)
 	}
 
 	watch(dpCurrentPage, (val) => {

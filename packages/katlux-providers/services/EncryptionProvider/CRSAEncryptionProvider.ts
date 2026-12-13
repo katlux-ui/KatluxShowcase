@@ -4,6 +4,7 @@ import type {
 	IEncryptionContext,
 	IEncryptionOperationOptions,
 	IKeyPair,
+	TCbcKeyProvider,
 	TKeyProvider
 } from './types'
 import { AEncryptionProvider, type IDecryptBatchSession, type IEncryptRecordSession } from './AEncryptionProvider'
@@ -12,8 +13,10 @@ import { getSubtleCrypto, getSafeKeyIdentifier } from './cryptoUtils'
 import {
 	assertAsymmetricCryptoKey,
 	combineCiphertextAndTag,
+	decodeAndValidateAesGcmIv,
 	resolveAsymmetricPrivateKeyForDecrypt,
-	resolveAsymmetricPublicKeyAndKid
+	resolveAsymmetricPublicKeyAndKid,
+	resolveAsymmetricRecipientFingerprintForDecrypt
 } from './encryptionHelpers'
 
 interface IRsaKeyMaterial extends IEncryptRecordSession {
@@ -22,6 +25,8 @@ interface IRsaKeyMaterial extends IEncryptRecordSession {
 	alg: string
 	kid?: string
 	sharedKey: boolean
+	publicKey: CryptoKey
+	recipientFingerprint?: string
 }
 
 interface IRsaDecryptBatchSession extends IDecryptBatchSession {
@@ -45,7 +50,7 @@ interface IRsaDecryptBatchSession extends IDecryptBatchSession {
  * authenticity is required, sign payloads with a digital signature (e.g. ECDSA/RSA-PSS) or use
  * authenticated symmetric role keys (AES-GCM) governed by database role permissions.
  */
-export class CRSAEncryptionProvider extends AEncryptionProvider {
+export class CRSAEncryptionProvider extends AEncryptionProvider<IRsaKeyMaterial, CryptoKey, IEncryptedPayload & { iv: string }, { wrappedKey?: string }> {
 	protected override _usesAsymmetricEnvelopeSignature = true
 	private publicKey?: CryptoKey
 	private privateKey?: CryptoKey
@@ -54,13 +59,27 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		return this.privateKey
 	}
 
-	override setDefaultKey(key: TKeyProvider | IKeyPair | Record<string, any>): void {
+	override setDefaultKey(key: TCbcKeyProvider | IKeyPair | {
+		publicKey?: CryptoKey
+		privateKey?: CryptoKey
+		recipientPublicKey?: CryptoKey
+		recipientPrivateKey?: CryptoKey
+		algorithm?: KeyAlgorithm
+		type?: string
+	}): void {
 		if (key === undefined || key === null) {
 			this.clearKeys()
 			return
 		}
 		if (typeof key === 'object') {
-			const k = key as any
+			const k = key as {
+				publicKey?: CryptoKey
+				privateKey?: CryptoKey
+				recipientPublicKey?: CryptoKey
+				recipientPrivateKey?: CryptoKey
+				algorithm?: KeyAlgorithm
+				type?: string
+			}
 			if ('publicKey' in k || 'privateKey' in k || 'recipientPublicKey' in k || 'recipientPrivateKey' in k) {
 				if (k.publicKey) this.setPublicKey(k.publicKey)
 				if (k.recipientPublicKey) this.setPublicKey(k.recipientPublicKey)
@@ -84,6 +103,13 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 			'[CRSAEncryptionProvider] Use setPublicKey() and setPrivateKey() for asymmetric key management. ' +
 			'setDefaultKey() is not applicable for string passphrases. Pass a public or private CryptoKey or key container ({ publicKey, privateKey }) instead.'
 		)
+	}
+
+	/** Static options-object constructor for `CRSAEncryptionProvider`. */
+	static create(
+		options: IBaseEncryptionProviderOptions & Pick<IEncryptionOperationOptions, 'publicKey' | 'privateKey' | 'recipientPublicKey' | 'recipientPrivateKey'> = {}
+	): CRSAEncryptionProvider {
+		return new CRSAEncryptionProvider(options)
 	}
 
 	constructor(
@@ -171,12 +197,13 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		return await CKeyManager.exportPrivateKeyToPEM(key)
 	}
 
-	static override isEncrypted(payload: any): boolean {
+	static override isEncrypted(payload: unknown): boolean {
 		if (!payload || typeof payload !== 'object') return false
-		return payload.__encrypted === true && typeof payload.ciphertext === 'string' && typeof payload.iv === 'string' && (typeof payload.wrappedKey === 'string' || payload.sharedKey === true)
+		const env = payload as Record<string, unknown>
+		return env.__encrypted === true && typeof env.ciphertext === 'string' && typeof env.iv === 'string' && (typeof env.wrappedKey === 'string' || env.sharedKey === true)
 	}
 
-	override isEncrypted(payload: any): boolean {
+	override isEncrypted(payload: unknown): boolean {
 		return CRSAEncryptionProvider.isEncrypted(payload)
 	}
 
@@ -249,8 +276,38 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 			wrappedKeyBase64: CKeyManager.toBase64(wrappedKeyBuffer),
 			alg: `RSA-OAEP-${modulusLength}+AES-GCM-256`,
 			kid,
-			sharedKey
+			sharedKey,
+			publicKey: pubKey
 		}
+	}
+
+	protected override async _resolveEncryptRecipientFingerprint(keyMaterial: IRsaKeyMaterial): Promise<string | undefined> {
+		if (!keyMaterial?.publicKey) return undefined
+		if (!keyMaterial.recipientFingerprint) {
+			keyMaterial.recipientFingerprint = await CKeyManager.getKeyFingerprint(keyMaterial.publicKey)
+		}
+		return keyMaterial.recipientFingerprint
+	}
+
+	protected override async _resolveDecryptRecipientFingerprint(
+		payload: IEncryptedPayload,
+		options?: IEncryptionContext
+	): Promise<string | undefined> {
+		return resolveAsymmetricRecipientFingerprintForDecrypt(
+			{
+				providerLabel: 'CRSAEncryptionProvider',
+				algorithmName: 'RSA-OAEP',
+				keyRoleLabel: 'public key',
+				noKeyLabel: 'RSA public key',
+				instanceKeys: this.keys,
+				instanceActiveKid: this.activeKid,
+				instanceConfiguredKid: this._configuredKid,
+				instancePublicKey: this.publicKey,
+				instancePrivateKey: this.privateKey
+			},
+			payload,
+			options
+		)
 	}
 
 	protected override async _beginEncryptRecordSession(options?: IEncryptionContext): Promise<IRsaKeyMaterial> {
@@ -309,24 +366,25 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 	}
 
 	protected override _prepareFieldDecryptContext(
-		item: Record<string, any>,
+		item: Record<string, unknown>,
 		_field: string,
 		payload: IEncryptedPayload,
 		options?: IEncryptionContext
 	): { payload: IEncryptedPayload; options?: IEncryptionContext } {
-		if (!payload.wrappedKey && item.wrappedKey) {
+		if (!payload.wrappedKey && typeof item.wrappedKey === 'string') {
 			return { payload: { ...payload, wrappedKey: item.wrappedKey }, options }
 		}
 		return { payload, options }
 	}
 
 	protected override _finalizeDecryptedRecord(
-		item: Record<string, any>,
-		result: Record<string, any>
+		item: Record<string, unknown>,
+		result: Record<string, unknown>
 	): void {
 		const firstSharedField = Object.values(item).find(
-			f => f && typeof f === 'object' && (f as any).sharedKey === true && (f as any).wrappedKey
-		) as any
+			(f): f is { sharedKey: boolean; wrappedKey: string; preserveDomainWrappedKey?: boolean } =>
+				Boolean(f && typeof f === 'object' && (f as { sharedKey?: unknown }).sharedKey === true && (f as { wrappedKey?: unknown }).wrappedKey)
+		)
 		if (item.wrappedKey && !firstSharedField?.preserveDomainWrappedKey && firstSharedField?.wrappedKey === item.wrappedKey) {
 			delete result.wrappedKey
 		}
@@ -340,6 +398,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		if (!payload.wrappedKey) {
 			throw new Error('[CRSAEncryptionProvider] Decryption rejected: missing wrappedKey in envelope')
 		}
+		decodeAndValidateAesGcmIv(payload.iv, 'CRSAEncryptionProvider')
 		const privKey = await this._resolvePrivateKeyForDecrypt(payload, options)
 		const unwrap = async (): Promise<CryptoKey> => {
 			const subtle = getSubtleCrypto()
@@ -385,7 +444,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider {
 		aadBytes: Uint8Array | undefined
 	): Promise<ArrayBuffer> {
 		const subtle = getSubtleCrypto()
-		const iv = CKeyManager.fromBase64(payload.iv!)
+		const iv = decodeAndValidateAesGcmIv(payload.iv, 'CRSAEncryptionProvider')
 		const ciphertextBytes = combineCiphertextAndTag(payload.ciphertext, payload.tag, 16, 'CRSAEncryptionProvider')
 		const decryptParams: AesGcmParams = {
 			name: 'AES-GCM',

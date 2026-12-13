@@ -48,14 +48,16 @@ import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 | `endIndex` | `ComputedRef<number>` | Zero-based index of last row in visible window |
 | `loading` | `Ref<boolean>` | True when provider is fetching data from API/backend |
 | `initialLoad` | `Ref<boolean>` | True during initial load |
-| `error` | `Ref<any>` | Any error returned from the provider |
+| `error` | `Ref<any>` | Any error returned from the provider or a failed virtual window fetch (failed window pages emit `{ __error: true, __skeleton: false, error }` rows instead of permanent skeletons until cleared/retried via `invalidateCache()`) |
 | `dpBridge` | `IUseDataProviderReturn<T>` | Underlying `useDataProvider` instance |
 | `activeProvider` | `ComputedRef<ADataProvider \| null>` | The active resolved `ADataProvider` instance |
 | `selectedRows` | `Ref<T[]>` | Selected row objects |
 | `selectAll` | `Ref<boolean>` | Select-all header boolean |
 | `unselectedRows` | `Ref<T[]>` | Deselected rows when `selectAll: true` in dataset mode |
-| `isRowSelected` | `(row: T) => boolean` | Helper function to check if a row is selected |
-| `toggleSelection` | `(row: T) => void` | Toggles selection state of a specific row |
+| `isRowSelected` | `(row: T) => boolean` | Helper function to check if a row is selected (supports tree parent/child cascading) |
+| `isRowIndeterminate` | `(row: T) => boolean` | Returns `true` for tree parent nodes when only a subset of children are selected or unloaded server children remain |
+| `isIndeterminate` | `ComputedRef<boolean>` | Header select-all indeterminate state |
+| `toggleRow` | `(row: T) => void` | Toggles selection state of a specific row with symmetric parent/child tree cascading and unloaded server child propagation |
 | `toggleSelectAll` | `() => void` | Toggles header select-all state |
 | `clearSelection` | `() => void` | Clears all selections |
 | `activeRowIndex` | `Ref<number>` | Focused row index for keyboard accessibility |
@@ -93,7 +95,7 @@ Preset components should use `useVirtualDataset` to handle all viewport windowin
         :class="{ 'is-selected': virtual.isRowSelected(row), 'is-active': virtual.activeRowIndex.value === (virtual.startIndex.value + idx) }"
       )
         td(v-if="multiSelect")
-          KCheckbox(:modelValue="virtual.isRowSelected(row)" @update:modelValue="virtual.toggleSelection(row)")
+          KCheckbox(:modelValue="virtual.isRowSelected(row)" :indeterminate="virtual.isRowIndeterminate(row)" @update:modelValue="virtual.toggleRow(row)")
         td(v-for="col in columns" :key="col.field")
           slot(:name="`cell-${col.field}`" :row="row" :value="row[col.field]")
             | {{ row[col.field] }}
@@ -150,5 +152,5 @@ const virtual = useVirtualDataset({
    Off-screen encrypted items remain ciphertexts until scrolled into the visible window, keeping client RAM secure and lightweight.
 4. **Side-Channel Window Slicing (`resolveRangeRows`)**:
    `useVirtualDataset` resolves and decrypts visible window slices via `dataProvider.resolveRangeRows(startIndex, endIndex)` without calling `dp.setCurrentPage()` or mutating `dp.currentPage` or `dp.pageData`. This isolates virtual scrolling from external `<KPagination>` components and URL query synchronization.
-5. **Progressive Virtual Accumulation (`BUG-050`)**:
-   When used with paginated API or server providers (`CAPIFlatClientDataProvider`, `CFlatServerDataProvider`, `CAPIFlatServerDataProvider`), `useVirtualDataset` monitors visible window boundaries and triggers `dp.loadMore()` whenever visible rows approach unretrieved pages (`end > datasetItems.length && dp.hasMore`). Providers accumulate incoming pages into `allData` with `idKey` deduplication, preserving earlier pages in the virtual list without rendering blank windows or mutating `dp.currentPage`.
+5. **Deduplicated Visible-Window Fetch Queue & Stale Cancellation**:
+   Pending window fetches are deduplicated in a `Set` (`pendingPages`) separated from loaded (`loadedPages`) and in-flight (`inFlightPage`) state. Whenever the visible range changes (e.g. during fast scrolling or scrollbar dragging), stale out-of-view pages are pruned from the queue and any stale out-of-view in-flight fetch is aborted via `AbortController` (discarding its obsolete result) so the currently visible window loads immediately without waiting on obsolete requests.

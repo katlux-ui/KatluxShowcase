@@ -70,35 +70,14 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
-import type { KProductItemData, KProductRowAction } from '../../types/product'
-import { ADataProvider } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
-import { useKProductListLogic } from './KProductList.logic'
+import { useKProductListLogic, type KProductListProps, type KProductListEmits } from './KProductList.logic'
 
 const { t } = useKatluxI18n()
 
-const emit = defineEmits<{
-	(e: 'update:currentPage', page: number): void
-	(e: 'update:pageSize', size: number): void
-	(e: 'page-change', page: number): void
-}>()
+const emit = defineEmits<KProductListEmits>()
 
-const props = withDefaults(defineProps<{
-	dataProvider: ADataProvider
-	layout?: 'grid' | 'list'
-	rowActions?: KProductRowAction[]
-	gridColumns?: number | string
-	gap?: string
-	locale?: string
-	emptyText?: string
-	currentPage?: number
-	pageSize?: number
-	virtualScroll?: boolean
-	itemHeight?: number
-	viewportHeight?: number
-	buffer?: number
-	urlPageParam?: string
-}>(), {
+const props = withDefaults(defineProps<KProductListProps>(), {
 	layout: 'grid',
 	rowActions: () => [],
 	gridColumns: 4,
@@ -126,7 +105,7 @@ const {
 	effectiveItemHeight,
 	loading,
 	emitPageUpdate
-} = useKProductListLogic(props as any, emit)
+} = useKProductListLogic(props, emit)
 
 const skeletonCount = computed(() => Number(props.gridColumns) || 4)
 

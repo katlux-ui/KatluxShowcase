@@ -14,7 +14,7 @@
  *   6. Optionally adds "ai:check" script to package.json with --scripts
  *
  * Usage:
- *   npx @katlux/toolkit katlux-ai-init [options]
+ *   npx @katlux/toolkit@alpha katlux-ai-init [options]
  *
  * Options:
  *   --cursor     Configure Cursor MCP (.cursor/mcp.json)
@@ -64,8 +64,8 @@ export function stripJsonComments(jsonString) {
  * Determines current Katlux package version and compatible MCP version.
  */
 export function resolvePackageVersions(projectRoot) {
-	let toolkitVersion = '0.1.1-alpha.147'
-	let mcpVersion = '0.1.0-alpha.26'
+	let toolkitVersion = '0.1.1-alpha.149'
+	let mcpVersion = '0.1.0-alpha.28'
 
 	try {
 		const pkgPath = resolve(__dirname, '../package.json')
@@ -74,7 +74,7 @@ export function resolvePackageVersions(projectRoot) {
 			if (pkg.version) toolkitVersion = pkg.version
 			if (pkg.katlux?.mcpVersion) mcpVersion = pkg.katlux.mcpVersion
 		}
-	} catch {}
+	} catch { /* fall back to default versions when package.json is unreadable */ }
 
 	try {
 		const mcpPkgPath = resolve(__dirname, '../../katlux-mcp-core/package.json')
@@ -82,7 +82,7 @@ export function resolvePackageVersions(projectRoot) {
 			const mcpPkg = JSON.parse(readFileSync(mcpPkgPath, 'utf-8'))
 			if (mcpPkg.version) mcpVersion = mcpPkg.version
 		}
-	} catch {}
+	} catch { /* fall back to default MCP version */ }
 
 	if (projectRoot) {
 		try {
@@ -91,7 +91,7 @@ export function resolvePackageVersions(projectRoot) {
 				const mcpPkg = JSON.parse(readFileSync(consumerMcpPkg, 'utf-8'))
 				if (mcpPkg.version) mcpVersion = mcpPkg.version
 			}
-		} catch {}
+		} catch { /* ignore unreadable consumer package.json */ }
 	}
 
 	return { toolkitVersion, mcpVersion }
@@ -315,13 +315,13 @@ export async function syncSkills({
 	if (existsSync(manifestFile)) {
 		try {
 			manifest = JSON.parse(readFileSync(manifestFile, 'utf-8'))
-		} catch {}
+		} catch { /* ignore corrupt manifest and recreate */ }
 	}
 	if (!manifest.hashes) manifest.hashes = {}
 
 	let copied = 0
 	let skippedUserModified = 0
-	let preservedFiles = []
+	const preservedFiles = []
 
 	const hasPackaged = packagedSkillsDir && existsSync(join(packagedSkillsDir, 'KATLUX_INDEX.md'))
 	if (!hasPackaged) {
@@ -407,7 +407,7 @@ export async function runAiInit(options = {}) {
 ${BOLD}Katlux AI Assistant & MCP Initializer${RESET}
 
 ${BOLD}Usage:${RESET}
-  npx @katlux/toolkit katlux-ai-init [options]
+  npx @katlux/toolkit@alpha katlux-ai-init [options]
 
 ${BOLD}Options:${RESET}
   ${CYAN}--cursor${RESET}     Configure Cursor MCP (.cursor/mcp.json)
@@ -430,7 +430,7 @@ ${BOLD}Options:${RESET}
 	const localMcpPath = resolve(projectRoot, 'packages/katlux-mcp-core/bin/katlux-mcp-core.mjs')
 	const isMonorepo = existsSync(localMcpPath)
 
-	const { toolkitVersion, mcpVersion } = resolvePackageVersions(projectRoot)
+	const { mcpVersion } = resolvePackageVersions(projectRoot)
 
 	console.log()
 	log(CYAN, '[katlux-ai-init]', `Initializing Katlux AI assistant context & tools...${dryRun ? ` ${YELLOW}(dry-run)${RESET}` : ''}`)

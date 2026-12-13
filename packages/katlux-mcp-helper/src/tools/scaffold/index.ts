@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import type {
-	IScaffoldOptions,
 	IUnifiedScaffoldOptions,
 	IScaffoldComponentOptions,
 	IScaffoldProviderOptions,

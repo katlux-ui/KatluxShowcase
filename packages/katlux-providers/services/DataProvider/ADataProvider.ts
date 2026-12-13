@@ -6,13 +6,13 @@ import type {
 	TDataProviderListener,
 	TUnsubscribe,
 	IDataProviderState,
+	IRowCountMeta,
 	IDataProviderSetStateOptions,
-	TDataProviderStateChangeListener
+	TDataProviderStateChangeListener,
+	IProviderEncryptionOptions
 } from '../types'
 import { useDebounce } from '../utils/debounce'
 import { getPlatformApp } from '../hydration'
-import { resolveEffectiveContext } from '../RequestProvider/requestHelpers/requestIdentityHelpers'
-import { RequestProvider } from '../RequestProvider/RequestProvider'
 
 export interface IDataProviderGlobalConfig {
 	locale?: string
@@ -46,7 +46,14 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			return _globalDataProviderConfig.locale
 		}
 		try {
-			const useAppConfigFn = (globalThis as any).useAppConfig
+			const useAppConfigFn = (
+				globalThis as {
+					useAppConfig?: () => {
+						katluxProviders?: { locale?: string }
+						katluxToolkit?: { locale?: string }
+					}
+				}
+			).useAppConfig
 			if (typeof useAppConfigFn === 'function') {
 				const appConfig = useAppConfigFn()
 				const configLocale = appConfig?.katluxProviders?.locale ?? appConfig?.katluxToolkit?.locale
@@ -99,57 +106,6 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.notify()
 	}
 
-	/**
-	 * Highest page appended through loadMore() during the current accumulation session.
-	 * null when not accumulating (the displayed rows correspond to `currentPage`).
-	 * loadMore() never mutates `currentPage`; it tracks progress here instead.
-	 */
-	protected _loadedThroughPage: number | null = null
-	/** Query signature of the currently loaded pageData. */
-	protected _loadedQuerySignature: string | null = null
-	/** Active non-accumulating page load promise. */
-	protected _activePageLoad: Promise<void> | null = null
-
-	/** Merges incoming rows onto existing rows, deduplicating by `idKey` when present. */
-	protected mergeUniqueRows(existing: TRow[], incoming: TRow[]): TRow[] {
-		const idKey = this.idKey
-		const seen = new Set<any>()
-		const result: TRow[] = []
-		const getKey = (row: TRow): any => {
-			if (row != null && typeof row === 'object') {
-				const id = (row as any)[idKey]
-				if (id !== undefined && id !== null) return id
-				try {
-					return JSON.stringify(row)
-				} catch {
-					return row
-				}
-			}
-			return row
-		}
-		for (const row of existing) {
-			const key = getKey(row)
-			if (!seen.has(key)) {
-				seen.add(key)
-				result.push(row)
-			}
-		}
-		for (const row of incoming) {
-			const key = getKey(row)
-			if (!seen.has(key)) {
-				seen.add(key)
-				result.push(row)
-			}
-		}
-		return result
-	}
-
-	/** Updates `pageData` and `_loadedThroughPage` during an accumulation session. */
-	protected applyAccumulatedPageData(merged: TRow[], targetPage: number): void {
-		this.pageData = merged
-		this._loadedThroughPage = targetPage
-	}
-
 	/** Stable signature of the query parameters that determine page contents. */
 	protected _querySignature(): string {
 		try {
@@ -191,6 +147,71 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		}
 	}
 
+	protected _isRowCountApproximate: boolean = false
+	/**
+	 * Indicates whether `rowCount` is currently an approximate upper bound rather than an exact total.
+	 * Becomes `true` during server-side encrypted candidate verification while unverified candidate
+	 * pages remain on the server, and transitions to `false` once the candidate stream is exhausted
+	 * or when post-decryption verification is not active.
+	 */
+	get isRowCountApproximate(): boolean {
+		return this._isRowCountApproximate
+	}
+	set isRowCountApproximate(val: boolean) {
+		const next = Boolean(val)
+		if (this._isRowCountApproximate !== next) {
+			this._isRowCountApproximate = next
+			this._pendingChangedKeys.add('isRowCountApproximate')
+			this.notify()
+		}
+	}
+
+	protected _rowCountMeta: IRowCountMeta | null = null
+	/**
+	 * Structured metadata describing `rowCount` accuracy (`'exact' | 'approximate'`),
+	 * lower/upper bounds (`verifiedCount` / `upperBound`), and candidate refill status.
+	 */
+	get rowCountMeta(): IRowCountMeta {
+		if (this._rowCountMeta) {
+			return { ...this._rowCountMeta }
+		}
+		return {
+			accuracy: this._isRowCountApproximate ? 'approximate' : 'exact',
+			verifiedCount: this._rowCount,
+			upperBound: this._rowCount,
+			hasMore: this._isRowCountApproximate,
+			refillCapped: false,
+			refillPagesFetched: 0
+		}
+	}
+	set rowCountMeta(val: IRowCountMeta | null) {
+		const prev = this._rowCountMeta
+		const next = val ? { ...val } : null
+		const changed =
+			(prev === null) !== (next === null) ||
+			(prev !== null &&
+				next !== null &&
+				(prev.accuracy !== next.accuracy ||
+					prev.verifiedCount !== next.verifiedCount ||
+					prev.upperBound !== next.upperBound ||
+					prev.hasMore !== next.hasMore ||
+					prev.refillCapped !== next.refillCapped ||
+					prev.refillPagesFetched !== next.refillPagesFetched))
+		const nextApprox = next ? next.accuracy === 'approximate' : false
+		const approxChanged = this._isRowCountApproximate !== nextApprox
+		this._rowCountMeta = next
+		this._isRowCountApproximate = nextApprox
+		if (changed) {
+			this._pendingChangedKeys.add('rowCountMeta')
+		}
+		if (approxChanged) {
+			this._pendingChangedKeys.add('isRowCountApproximate')
+		}
+		if (changed || approxChanged) {
+			this.notify()
+		}
+	}
+
 	protected _loading: boolean = false
 	get loading(): boolean {
 		return this._loading
@@ -215,11 +236,11 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		}
 	}
 
-	protected _error: any = null
-	get error(): any {
-		return this._error
+	protected _error: unknown = null
+	get error(): (Error & { message?: string }) | Record<string, unknown> | null {
+		return this._error as (Error & { message?: string }) | Record<string, unknown> | null
 	}
-	set error(val: any) {
+	set error(val: unknown) {
 		if (this._error !== val) {
 			this._error = val
 			this._pendingChangedKeys.add('error')
@@ -229,7 +250,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	SSR: boolean = false
 	deduplicate: boolean = true
-	context: any = null
+	context: Record<string, unknown> | null = null
 
 	protected _currentPage: number = 1
 	protected _pageSize: number = 10
@@ -264,24 +285,11 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this.setSortList(s)
 	}
 
-	get hasMore(): boolean {
-		if (this._rowCount <= 0 || this._pageSize <= 0) return false
-		const effectivePage = this._loadedThroughPage ?? this._currentPage
-		return (effectivePage * this._pageSize) < this._rowCount
-	}
-
 	async nextPage(): Promise<void> {
 		const hasNextPage = this._rowCount > 0 && this._pageSize > 0 && (this._currentPage * this._pageSize) < this._rowCount
 		if (hasNextPage && !this._loading) {
 			await this.setCurrentPage(this._currentPage + 1)
 		}
-	}
-
-	/**
-	 * Alias for `nextPage()`.
-	 */
-	async loadMore(): Promise<void> {
-		return this.nextPage()
 	}
 
 	async prevPage(): Promise<void> {
@@ -295,7 +303,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		return this._stateVersion
 	}
 
-	private _listeners: Set<TDataProviderListener<any>> = new Set()
+	private _listeners: Set<TDataProviderListener<never>> = new Set()
 	private _stateListeners: Set<TDataProviderStateChangeListener<TRow>> = new Set()
 	private _sortListeners: Set<(sortList: IDataSort[]) => void> = new Set()
 	private _filterListeners: Set<(filter: IDataFilter | null) => void> = new Set()
@@ -304,6 +312,12 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	protected _options?: IDataProviderOptions
 	private _debouncedFilterLoad: (() => void) & { cancel?: () => void }
 	private _debouncedSortLoad: (() => void) & { cancel?: () => void }
+	protected _pendingFilterDebounce: boolean = false
+	protected _pendingSortDebounce: boolean = false
+
+	get hasPendingDebounce(): boolean {
+		return this._pendingFilterDebounce || this._pendingSortDebounce
+	}
 
 	constructor(options?: IDataProviderOptions) {
 		this._options = options
@@ -328,17 +342,13 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 		if (options?.context) {
 			this.context = options.context
-		} else {
-			const ambientContext = resolveEffectiveContext(options, RequestProvider.getContextResolver?.())
-			if (ambientContext) {
-				this.context = ambientContext
-			}
 		}
 
 		const filterDebounceTime = typeof options?.filterDebounce === 'number' ? options.filterDebounce : 300
 		const sortDebounceTime = typeof options?.sortDebounce === 'number' ? options.sortDebounce : 200
 
 		this._debouncedFilterLoad = useDebounce(() => {
+			this._pendingFilterDebounce = false
 			this._currentPage = 1
 			const res = this.loadPageData()
 			if (res instanceof Promise) {
@@ -349,6 +359,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		}, filterDebounceTime)
 
 		this._debouncedSortLoad = useDebounce(() => {
+			this._pendingSortDebounce = false
 			this._currentPage = 1
 			const res = this.loadPageData()
 			if (res instanceof Promise) {
@@ -391,7 +402,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		let isAsync = false
 		try {
 			const res = fn()
-			if (res instanceof Promise || (res && typeof (res as any).then === 'function')) {
+			if (res instanceof Promise || (res && typeof (res as { then?: unknown }).then === 'function')) {
 				isAsync = true
 				return Promise.resolve(res).finally(() => {
 					this._batchDepth = Math.max(0, this._batchDepth - 1)
@@ -434,7 +445,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		try {
 			this._listeners.forEach((listener) => {
 				try {
-					listener(this)
+					listener(this as never)
 				} catch (e) {
 					console.error('[Katlux Providers] Listener error:', e)
 				}
@@ -513,6 +524,8 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		return {
 			pageData: this.pageData,
 			rowCount: this.rowCount,
+			isRowCountApproximate: this.isRowCountApproximate,
+			rowCountMeta: this.rowCountMeta,
 			currentPage: this._currentPage,
 			pageSize: this._pageSize,
 			loading: this.loading,
@@ -627,6 +640,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this._pendingChangedKeys.add('filter')
 		this._pendingChangedKeys.add('currentPage')
 		if (immediate) {
+			this._pendingFilterDebounce = false
 			this._debouncedFilterLoad?.cancel?.()
 			const res = this.loadPageData()
 			if (res instanceof Promise) {
@@ -637,6 +651,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			this.notify()
 			return res
 		} else {
+			this._pendingFilterDebounce = true
 			this.notify()
 			this._debouncedFilterLoad()
 		}
@@ -650,6 +665,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		this._pendingChangedKeys.add('sortList')
 		this._pendingChangedKeys.add('currentPage')
 		if (immediate) {
+			this._pendingSortDebounce = false
 			this._debouncedSortLoad?.cancel?.()
 			const res = this.loadPageData()
 			if (res instanceof Promise) {
@@ -660,6 +676,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 			this.notify()
 			return res
 		} else {
+			this._pendingSortDebounce = true
 			this.notify()
 			this._debouncedSortLoad()
 		}
@@ -667,10 +684,10 @@ export abstract class ADataProvider<TRow = TDataRow> {
 
 	protected _guardEncryptedSorting(sortList: IDataSort[]): void {
 		if (!sortList || sortList.length === 0) return
-		const encryption = (this as any).encryption || this._options?.encryption
+		const encryption = (this as { encryption?: IProviderEncryptionOptions }).encryption || this._options?.encryption
 		if (!encryption || encryption.enabled === false || !Array.isArray(encryption.fields)) return
 
-		const rangeBuckets = (encryption as any).rangeBuckets || (encryption as any).shadowBuckets
+		const rangeBuckets = encryption.rangeBuckets || encryption.shadowBuckets
 		const hasDecryptedCache = Boolean(encryption.decryptedCache)
 		for (const sortItem of sortList) {
 			if (sortItem?.field && encryption.fields.includes(sortItem.field)) {
@@ -717,7 +734,8 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	abstract loadPageData(options?: { disableCache?: boolean; signal?: AbortSignal }): void | Promise<void>
 
 	/**
-	 * Fetches or returns the full unpaginated dataset (e.g. for charts, analytics, or bulk exports).
+	 * Fetches or returns the full unpaginated dataset (e.g. for charts, analytics, or bulk exports)
+	 * as a side-channel operation without mutating `pageData`, `currentPage`, `pageSize`, or `rowCount`.
 	 */
 	fetchAll?(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<TRow[]>
 
@@ -726,6 +744,8 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	}
 
 	cancelPending(): void {
+		this._pendingFilterDebounce = false
+		this._pendingSortDebounce = false
 		this._debouncedFilterLoad?.cancel?.()
 		this._debouncedSortLoad?.cancel?.()
 	}
@@ -735,7 +755,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	 */
 	async resolveRangeRows(startIndex: number, endIndex: number): Promise<TRow[]> {
 		if (endIndex <= startIndex || startIndex < 0) return []
-		const data = (this as any).allData || (this as any).pageData
+		const data = (this as { allData?: TRow[] }).allData || this.pageData
 		if (Array.isArray(data)) {
 			return data.slice(startIndex, endIndex)
 		}

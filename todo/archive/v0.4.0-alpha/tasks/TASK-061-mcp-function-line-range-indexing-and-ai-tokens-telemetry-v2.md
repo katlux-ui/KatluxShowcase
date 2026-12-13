@@ -49,7 +49,7 @@ Address the top remaining AI token bottlenecks and telemetry blind spots discove
    - Exclude trivial `< 6 step` ping/hello conversations from the weekly `TASKS` and `AVG TOKENS` calculations in `--report` (or display trivial sessions separately) so Week-over-Week (WoW) trends reflect real engineering tasks.
 
 ### 2.3 Anti-Staircase Read Rule (`.agents/rules/rules.md`)
-- Update Section 6 (`Surgical File Reads & Strict Token Conservation`) in [`.agents/rules/rules.md`](file:///home/cagatay/Desktop/projects/KatluxShowcase/.agents/rules/rules.md) to instruct AI agents:
+- Update Section 6 (`Surgical File Reads & Strict Token Conservation`) in [`.agents/rules/rules.md`](../../../../.agents/rules/rules.md) to instruct AI agents:
   - Query `katlux_inspect_project` (`scope: 'slice'` or `scope: 'types'`) first to obtain exact `[Lstart-Lend]` ranges of functions, classes, components, and routes.
   - Read the complete function range (`30–120` lines) in **one single `read_file` call** instead of chaining 4–8 sequential 30-line "staircase reads" on the same file.
 

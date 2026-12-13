@@ -1,39 +1,11 @@
 <script lang="ts" setup>
-import { useKDataIteratorLogic, KDataIteratorDefaultProps, type KDataIteratorProps, type KDataIteratorEmits, type KDataIteratorLayout } from './KDataIterator.logic'
+import { useKDataIteratorLogic, type KDataIteratorProps, type KDataIteratorEmits } from './KDataIterator.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, useSlots } from 'vue'
 import KDataIteratorDefault from '../../presets/default/components/KDataIterator/KDataIterator.vue'
-import { ADataProvider } from '@katlux/providers'
-import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
-import { createLegacyEventEmitter } from '../../utils/deprecation'
+import type { TDataRow } from '@katlux/providers'
 
-interface Props {
-	dataProvider: ADataProvider
-	visibleFields?: Array<string> | null
-	rowActions?: IKDatatableAction[]
-	bulkActions?: IKDatatableAction[]
-	loading?: boolean
-	search?: string
-	pageSize?: number
-	itemsPerPage?: number
-	currentPage?: number
-	page?: number
-	filter?: IDataFilter | null
-	selectedRows?: any[]
-	selectAll?: boolean
-	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
-	virtualScroll?: boolean
-	itemHeight?: number | ((row: any, index: number) => number)
-	gap?: number
-	viewportHeight?: number
-	buffer?: number
-	urlPageParam?: string
-	layout?: KDataIteratorLayout
-	columns?: number | string
-	showLayoutToggle?: boolean
-}
-const props = withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<KDataIteratorProps>(), {
 	visibleFields: null,
 	rowActions: () => [],
 	bulkActions: () => [],
@@ -59,26 +31,9 @@ const props = withDefaults(defineProps<Props>(), {
 	showLayoutToggle: false
 })
 
-const emit = defineEmits<{
-	(e: 'update:currentPage', value: number): void
-	(e: 'update:page', value: number): void
-	(e: 'update:pageSize', value: number): void
-	(e: 'update:itemsPerPage', value: number): void
-	(e: 'update:search', value: string): void
-	(e: 'update:selectedRows', value: any[]): void
-	(e: 'update:selectAll', value: boolean): void
-	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
-	(e: 'update:unselectedRows', value: any[]): void
-	(e: 'update:filter', value: IDataFilter | null): void
-	(e: 'update:layout', value: KDataIteratorLayout): void
-	(e: 'update:columns', value: number): void
-	(e: 'page-change', value: number): void
-	(e: 'search-change', value: string): void
-}>()
+const emit = defineEmits<KDataIteratorEmits>()
 
-const emitWithLegacy = createLegacyEventEmitter('KDataIterator', emit)
-
-const { selectedRows, selectAll, activeLayout, activeColumns, currentPage, pageSize, setCurrentPage, setPageSize, setLayout, setColumns } = useKDataIteratorLogic(props as KDataIteratorProps, emit)
+const { selectedRows, selectAll, activeLayout, activeColumns, currentPage, pageSize, setCurrentPage, setPageSize, setLayout, setColumns } = useKDataIteratorLogic(props, emit)
 
 const slots = useSlots()
 const mergedSlots = computed(() => ({
@@ -113,24 +68,23 @@ const templateProps = computed(() => ({
 	showLayoutToggle: props.showLayoutToggle
 }))
 
-const updateSelectedRows = (val: any[]) => {
+const updateSelectedRows = (val: TDataRow[]) => {
 	selectedRows.value = val
-	emit('update:selectedRows', val)
 }
 const updateSelectAll = (val: boolean) => {
 	selectAll.value = val
-	emit('update:selectAll', val)
 }
 const updateCurrentPage = (val: number) => {
 	setCurrentPage(val)
-	emitWithLegacy('update:currentPage', ['update:page', 'page-change'], val)
+	if (props.virtualScroll) {
+		emit('update:currentPage', val)
+	}
 }
 const updatePageSize = (val: number) => {
 	setPageSize(val)
-	emitWithLegacy('update:pageSize', ['update:itemsPerPage'], val)
 }
 const updateSearch = (val: string) => {
-	emitWithLegacy('update:search', ['search-change'], val)
+	emit('update:search', val)
 }
 </script>
 

@@ -237,6 +237,41 @@ KTabs
 							td
 								code verifyGrant(signedGrant: ISignedGrant, granterPublicKey: CryptoKey, options?: { expectedGranteeId?: string }): Promise&lt;boolean&gt;
 							td Verifies authenticity, integrity, and granter key fingerprint of an access grant, defeating key-substitution attacks.
+
+			KPanel
+				template(#header) Blind Indexing &amp; Search Tokens
+				table.api-table
+					thead
+						tr
+							th Method
+							th Signature
+							th Description
+					tbody
+						tr
+							td computeBlindIndex
+							td
+								code computeBlindIndex(value: unknown, hmacKey: CryptoKey, options?: IBlindIndexOptions): Promise&lt;string&gt;
+							td Computes a deterministic, length-prefixed (#[code 'lp1']), domain-separated HMAC-SHA256 blind index token. Rejects unsupported or legacy unframed protocols with #[code ERR_BIDX_UNSUPPORTED_FRAMING].
+						tr
+							td computeWriteBlindIndex
+							td
+								code computeWriteBlindIndex(value: unknown, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions): Promise&lt;string&gt;
+							td Computes a write-time blind index token using exclusively the keyring's active key.
+						tr
+							td computeMultiBlindIndex
+							td
+								code computeMultiBlindIndex(value: unknown, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions): Promise&lt;string[]&gt;
+							td Computes de-duplicated candidate query tokens across #[code active] and #[code search-only] keyring entries.
+						tr
+							td computeBlindIndexSchemeId
+							td
+								code computeBlindIndexSchemeId(options?: IBlindIndexSchemeOptions): string
+							td Computes a canonical scheme identifier covering #[code 'lp1'] framing, domain scope, and normalization options. Rejects unsupported framing with #[code ERR_BIDX_UNSUPPORTED_FRAMING].
+						tr
+							td assertSupportedBlindIndexFraming
+							td
+								code assertSupportedBlindIndexFraming(framing: unknown): void
+							td Validates that blind-index framing is #[code undefined] or #[code 'lp1'], throwing #[code ERR_BIDX_UNSUPPORTED_FRAMING] otherwise.
 </template>
 
 <script lang="ts" setup>

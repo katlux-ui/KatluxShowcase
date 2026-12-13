@@ -11,11 +11,11 @@
 
 ## 1. Problem Statement
 
-Currently, [`handleInspectProject`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/tools/inspectProject.ts#L1643-L1650) enforces a flat `MAX_TEXT_CHARS = 3400` (~800 tokens) cap at the very end of string generation via `textOutput.slice(0, MAX_TEXT_CHARS)`.
+Currently, [`handleInspectProject`](../../../../packages/katlux-mcp/src/tools/inspectProject.ts#L1643-L1650) enforces a flat `MAX_TEXT_CHARS = 3400` (~800 tokens) cap at the very end of string generation via `textOutput.slice(0, MAX_TEXT_CHARS)`.
 
 While this protects the LLM context window from runaway output, it has three structural flaws:
 1. **Bottom-Section Starvation in `scope: 'slice'`**:
-   [`handleSlice`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/tools/inspectProject.ts#L1350-L1580) appends 9 architectural sections sequentially:
+   [`handleSlice`](../../../../packages/katlux-mcp/src/tools/inspectProject.ts#L1350-L1580) appends 9 architectural sections sequentially:
    - `UI Pages & Components` → `Data Providers` → `Server API Routes` → `Types & Interfaces` → `Database Schemas & Models` → `Database Queries & NoSQL` → `Stylings & Design Tokens` → `Linked TODO Tasks` → `Recent Git Commits`.
    - When a target has many components/providers or when `includeCode: true` is passed, the top 1–2 sections consume all `3,400` characters, causing `textOutput.slice(0, 3400)` to **completely clip the bottom sections (`Routes`, `Types`, `Database`, `Tasks`, `Git`)** — hiding critical cross-stack links.
 2. **Mid-Line & Mid-Code-Block Truncation**:
@@ -45,7 +45,7 @@ Instead of concatenating all 9 sections and blindly chopping the tail at charact
   3. Appends an actionable narrowing/pagination hint (`narrow with target="..." or pass offset=N`).
 
 ### 2.3 Add `offset` Pagination Support to `katlux_inspect_project`
-- Add `offset?: number` (default `0`) to `inspectProjectSchema` in [`inspectProject.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/tools/inspectProject.ts#L33-L66) and `IInspectProjectArgs` in [`types/tools.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/types/tools.ts).
+- Add `offset?: number` (default `0`) to `inspectProjectSchema` in [`inspectProject.ts`](../../../../packages/katlux-mcp/src/tools/inspectProject.ts#L33-L66) and `IInspectProjectArgs` in [`types/tools.ts`](../../../../packages/katlux-mcp/src/types/tools.ts).
 - Apply `offset` + `limit` slicing across list-based scopes (`components`, `providers`, `presets`, `types`, `sql`) and display `(showing X–Y of Total)` in the scope header so the AI knows exact pagination bounds.
 
 ---

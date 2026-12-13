@@ -1,16 +1,17 @@
-import { cleanNumber } from '../composables/chartUtils'
+import { cleanNumber, readChartField } from '../composables/chartUtils'
 import { drawAxisBorderLines, drawAxisTitles, drawChartLegend } from './canvasDrawHelpers'
+import type { TChartRecord } from '../types/chart'
 
-export interface IBarRect {
+export interface IBarRect<T = TChartRecord> {
 	x: number
 	y: number
 	w: number
 	h: number
-	item: any
+	item: T
 	label: string
 }
 
-export interface IBarChartDrawParams {
+export interface IBarChartDrawParams<T = TChartRecord> {
 	ctx: CanvasRenderingContext2D
 	plotLeft: number
 	plotTop: number
@@ -21,7 +22,7 @@ export interface IBarChartDrawParams {
 	mode: 'simple' | 'stacked' | 'clustered'
 	visibleCategories: string[]
 	groups: string[]
-	categoryMap: Map<string, any[]>
+	categoryMap: Map<string, T[]>
 	groupField: string
 	valueField: string
 	minValue: number
@@ -56,7 +57,7 @@ function formatCategoryLabel(cat: string): string {
 	return cat.length > 10 ? cat.slice(0, 10) + '…' : cat
 }
 
-function drawHorizontalBarChart(p: IBarChartDrawParams, bars: IBarRect[]): void {
+function drawHorizontalBarChart<T = TChartRecord>(p: IBarChartDrawParams<T>, bars: IBarRect<T>[]): void {
 	const {
 		ctx: c, plotLeft, plotTop, plotWidth, plotHeight, progress, mode,
 		visibleCategories, groups, categoryMap, groupField, valueField,
@@ -114,9 +115,9 @@ function drawHorizontalBarChart(p: IBarChartDrawParams, bars: IBarRect[]): void 
 			let xOffsetPos = 0
 			let xOffsetNeg = 0
 			groups.forEach((group, gIdx) => {
-				const item = catItems.find(r => String(r[groupField] ?? 'default') === group)
+				const item = catItems.find(r => String(readChartField(r, groupField) ?? 'default') === group)
 				if (!item) return
-				const rawVal = cleanNumber(item[valueField])
+				const rawVal = cleanNumber(readChartField(item, valueField))
 				const bw = (Math.abs(rawVal) * progress / valueRange) * plotWidth
 				let bx = xZero
 				if (rawVal >= 0) {
@@ -129,24 +130,24 @@ function drawHorizontalBarChart(p: IBarChartDrawParams, bars: IBarRect[]): void 
 				const by = catY + (catHeight - barHeight) / 2
 				const color = colors[gIdx % colors.length]
 				paintBar(c, bx, by, bw, barHeight, color, hoveredIndex === bars.length, true)
-				bars.push({ x: bx, y: by, w: bw, h: barHeight, item, label: `${cat} (${group}): ${item[valueField]}` })
+				bars.push({ x: bx, y: by, w: bw, h: barHeight, item, label: `${cat} (${group}): ${readChartField(item, valueField)}` })
 			})
 		} else if (mode === 'simple') {
 			const item = catItems[0]
 			if (item) {
-				const rawVal = cleanNumber(item[valueField])
+				const rawVal = cleanNumber(readChartField(item, valueField))
 				const bw = (Math.abs(rawVal) * progress / valueRange) * plotWidth
 				const bx = rawVal >= 0 ? xZero : xZero - bw
 				const by = catY + (catHeight - barHeight) / 2
 				const color = colors[0] || '#6366f1'
 				paintBar(c, bx, by, bw, barHeight, color, hoveredIndex === bars.length, false)
-				bars.push({ x: bx, y: by, w: bw, h: barHeight, item, label: `${cat}: ${item[valueField]}` })
+				bars.push({ x: bx, y: by, w: bw, h: barHeight, item, label: `${cat}: ${readChartField(item, valueField)}` })
 			}
 		} else {
 			groups.forEach((group, gIdx) => {
-				const item = catItems.find(r => String(r[groupField] ?? 'default') === group)
+				const item = catItems.find(r => String(readChartField(r, groupField) ?? 'default') === group)
 				if (!item) return
-				const rawVal = cleanNumber(item[valueField])
+				const rawVal = cleanNumber(readChartField(item, valueField))
 				const bw = (Math.abs(rawVal) * progress / valueRange) * plotWidth
 				const bx = rawVal >= 0 ? xZero : xZero - bw
 				const gCountTotal = groups.length
@@ -155,7 +156,7 @@ function drawHorizontalBarChart(p: IBarChartDrawParams, bars: IBarRect[]): void 
 				const by = startY + gIdx * (barHeight + 2)
 				const color = colors[gIdx % colors.length]
 				paintBar(c, bx, by, bw, barHeight, color, hoveredIndex === bars.length, false)
-				bars.push({ x: bx, y: by, w: bw, h: barHeight, item, label: `${cat} (${group}): ${item[valueField]}` })
+				bars.push({ x: bx, y: by, w: bw, h: barHeight, item, label: `${cat} (${group}): ${readChartField(item, valueField)}` })
 			})
 		}
 	})
@@ -172,7 +173,7 @@ function drawHorizontalBarChart(p: IBarChartDrawParams, bars: IBarRect[]): void 
 	c.restore()
 }
 
-function drawVerticalBarChart(p: IBarChartDrawParams, bars: IBarRect[]): void {
+function drawVerticalBarChart<T = TChartRecord>(p: IBarChartDrawParams<T>, bars: IBarRect<T>[]): void {
 	const {
 		ctx: c, plotLeft, plotTop, plotWidth, plotHeight, progress, mode,
 		visibleCategories, groups, categoryMap, groupField, valueField,
@@ -230,9 +231,9 @@ function drawVerticalBarChart(p: IBarChartDrawParams, bars: IBarRect[]): void {
 			let yOffsetPos = 0
 			let yOffsetNeg = 0
 			groups.forEach((group, gIdx) => {
-				const item = catItems.find(r => String(r[groupField] ?? 'default') === group)
+				const item = catItems.find(r => String(readChartField(r, groupField) ?? 'default') === group)
 				if (!item) return
-				const rawVal = cleanNumber(item[valueField])
+				const rawVal = cleanNumber(readChartField(item, valueField))
 				const bh = (Math.abs(rawVal) * progress / valueRange) * plotHeight
 				const bx = catX + (catWidth - barWidth) / 2
 				let by = yZero
@@ -245,24 +246,24 @@ function drawVerticalBarChart(p: IBarChartDrawParams, bars: IBarRect[]): void {
 				}
 				const color = colors[gIdx % colors.length]
 				paintBar(c, bx, by, barWidth, bh, color, hoveredIndex === bars.length, true)
-				bars.push({ x: bx, y: by, w: barWidth, h: bh, item, label: `${cat} (${group}): ${item[valueField]}` })
+				bars.push({ x: bx, y: by, w: barWidth, h: bh, item, label: `${cat} (${group}): ${readChartField(item, valueField)}` })
 			})
 		} else if (mode === 'simple') {
 			const item = catItems[0]
 			if (item) {
-				const rawVal = cleanNumber(item[valueField])
+				const rawVal = cleanNumber(readChartField(item, valueField))
 				const bh = (Math.abs(rawVal) * progress / valueRange) * plotHeight
 				const bx = catX + (catWidth - barWidth) / 2
 				const by = rawVal >= 0 ? yZero - bh : yZero
 				const color = colors[0] || '#6366f1'
 				paintBar(c, bx, by, barWidth, bh, color, hoveredIndex === bars.length, false)
-				bars.push({ x: bx, y: by, w: barWidth, h: bh, item, label: `${cat}: ${item[valueField]}` })
+				bars.push({ x: bx, y: by, w: barWidth, h: bh, item, label: `${cat}: ${readChartField(item, valueField)}` })
 			}
 		} else {
 			groups.forEach((group, gIdx) => {
-				const item = catItems.find(r => String(r[groupField] ?? 'default') === group)
+				const item = catItems.find(r => String(readChartField(r, groupField) ?? 'default') === group)
 				if (!item) return
-				const rawVal = cleanNumber(item[valueField])
+				const rawVal = cleanNumber(readChartField(item, valueField))
 				const bh = (Math.abs(rawVal) * progress / valueRange) * plotHeight
 				const gCountTotal = groups.length
 				const totalBarsW = gCountTotal * barWidth + (gCountTotal - 1) * 2
@@ -271,7 +272,7 @@ function drawVerticalBarChart(p: IBarChartDrawParams, bars: IBarRect[]): void {
 				const by = rawVal >= 0 ? yZero - bh : yZero
 				const color = colors[gIdx % colors.length]
 				paintBar(c, bx, by, barWidth, bh, color, hoveredIndex === bars.length, false)
-				bars.push({ x: bx, y: by, w: barWidth, h: bh, item, label: `${cat} (${group}): ${item[valueField]}` })
+				bars.push({ x: bx, y: by, w: barWidth, h: bh, item, label: `${cat} (${group}): ${readChartField(item, valueField)}` })
 			})
 		}
 	})
@@ -288,8 +289,8 @@ function drawVerticalBarChart(p: IBarChartDrawParams, bars: IBarRect[]): void {
 	c.restore()
 }
 
-export function drawBarChartScene(params: IBarChartDrawParams): IBarRect[] {
-	const bars: IBarRect[] = []
+export function drawBarChartScene<T = TChartRecord>(params: IBarChartDrawParams<T>): IBarRect<T>[] {
+	const bars: IBarRect<T>[] = []
 	if (params.orientation === 'horizontal') {
 		drawHorizontalBarChart(params, bars)
 	} else {

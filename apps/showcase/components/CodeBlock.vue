@@ -276,6 +276,10 @@ async function copyCode() {
       white-space: pre;
       color: #abb2bf;
       background: transparent !important;
+
+      :deep(.hljs-comment) {
+        color: #9ca3af;
+      }
     }
   }
 }

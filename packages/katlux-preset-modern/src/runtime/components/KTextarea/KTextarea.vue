@@ -21,7 +21,7 @@ defineOptions({
 // Modern template for KTextarea
 const text = defineModel<string>('text')
 
-const props = defineProps<{
+defineProps<{
 	placeholder: string
 	rows: number
 	label?: string

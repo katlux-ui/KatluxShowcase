@@ -31,11 +31,12 @@ export default defineEventHandler(async (event) => {
 		globalStorage.treeData.push(newItem);
 
 		// 3. Clear server cache for this resource group
-		const cacheProvider = CServerSessionCache.getInstance()
-		await cacheProvider.removeByPrefix('/api/treeDataList', event)
-
-		const appCache = CApplicationCache.getInstance()
-		await appCache.removeByPrefix('/api/treeDataList', event)
+		try {
+			await CServerSessionCache.getInstance().removeByPrefix('/api/treeDataList', event)
+			await CApplicationCache.getInstance().removeByPrefix('/api/treeDataList', event)
+		} catch {
+			// Ignore cache invalidation error
+		}
 
 		// 4. Return the response data (H3 automatically converts this to JSON)
 		return {

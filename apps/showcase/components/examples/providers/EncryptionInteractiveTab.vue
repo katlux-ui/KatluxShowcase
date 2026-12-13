@@ -28,7 +28,7 @@ ShowcaseViewer
 
 			KPanel
 				template(#header) Live Cryptographic Sandbox
-				p.security-warning-sandbox(style="color: var(--k-color-warning, #d97706); background: rgba(217, 119, 6, 0.1); padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 0.9rem;")
+				p.security-warning-sandbox
 					b ⚠️ Production Security Notice: 
 					| Never hardcode master secrets or passphrases in production frontend source code. In production applications, obtain keys dynamically from an authenticated session or secure key agreement.
 				KGrid(direction="column")
@@ -138,4 +138,15 @@ const handleDecrypt = async () => {
 	decryptedResult.value = await cipher.decrypt(encryptedEnvelope.value)
 }
 </script>
+
+<style lang="scss" scoped>
+.security-warning-sandbox {
+	color: var(--yellow-900);
+	background: var(--warning-color-light);
+	padding: 8px 12px;
+	border-radius: var(--border-radius-sm);
+	margin-bottom: 12px;
+	font-size: 0.9rem;
+}
+</style>
 

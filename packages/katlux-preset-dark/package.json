@@ -1,9 +1,25 @@
 {
 	"name": "@katlux/preset-dark",
-	"version": "0.1.1-alpha.52",
+	"version": "0.1.1-alpha.54",
 	"description": "Sleek Dark Mode design preset and styling variables for Katlux components",
 	"author": "Katlux",
 	"license": "Apache-2.0",
+	"homepage": "https://katlux.dev",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/katlux-ui/KatluxShowcase.git",
+		"directory": "packages/katlux-preset-dark"
+	},
+	"keywords": [
+		"katlux",
+		"preset",
+		"theme",
+		"dark-mode",
+		"design-tokens",
+		"nuxt",
+		"vue",
+		"ui"
+	],
 	"publishConfig": {
 		"access": "public"
 	},
@@ -26,7 +42,7 @@
 		"**/*.sass"
 	],
 	"dependencies": {
-		"@katlux/toolkit": "^0.1.1-alpha.147",
+		"@katlux/toolkit": "^0.1.1-alpha.149",
 		"@nuxt/kit": "^3.12.0"
 	},
 	"files": [

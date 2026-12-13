@@ -2,9 +2,9 @@
  * Workspace file discovery, classification, and bounded directory walker.
  */
 
-import { resolve, basename, extname } from 'node:path'
-import { readdirSync, statSync, readFileSync, type Dirent } from 'node:fs'
+import { basename, extname } from 'node:path'
 import { isDenylistedPath } from '../../utils/pathConfinement.js'
+import { WorkspaceFS, type Dirent } from '../../utils/workspaceFs.js'
 import { GitIgnoreMatcher } from '../gitignore.js'
 import type { TFileKind, ISkippedStats } from '../types.js'
 
@@ -187,23 +187,24 @@ export function isInspectableSourceFile(relPath: string): { inspectable: boolean
 
 export async function walkProjectWorkspace(
 	root: string,
-	onFile: (relPath: string, stat: { mtimeMs: number; size: number }) => Promise<void> | void,
+	onFile: (relPath: string, stat: { mtimeMs: number; size: number }, deadlineMs: number) => Promise<void> | void,
 	options: IWalkOptions = {}
 ): Promise<IWalkResult> {
 	const yieldEvery = options.yieldEvery ?? 50
 	const maxFiles = options.maxFiles ?? DEFAULT_WALK_MAX_FILES
 	const timeoutMs = options.timeoutMs ?? DEFAULT_WALK_TIMEOUT_MS
 	const startTime = Date.now()
+	const deadlineMs = startTime + timeoutMs
 	const gitignoreMatcher = new GitIgnoreMatcher()
+	const wfs = new WorkspaceFS(root, { trustedRoot: true })
 
-	const rootGitIgnorePath = resolve(root, '.gitignore')
-	if (existsSyncSafe(rootGitIgnorePath)) {
-		try {
-			const content = readFileSync(rootGitIgnorePath, 'utf-8')
+	try {
+		if (wfs.exists('.gitignore')) {
+			const content = wfs.readFile('.gitignore', 'utf-8')
 			gitignoreMatcher.addGitIgnore(content, '')
-		} catch {
-			// ignore
 		}
+	} catch {
+		// ignore
 	}
 
 	const skipped: ISkippedStats = {
@@ -240,12 +241,12 @@ export async function walkProjectWorkspace(
 		return false
 	}
 
-	async function walkDir(currentDir: string, relDir: string): Promise<void> {
+	async function walkDir(relDir: string): Promise<void> {
 		if (checkBounds()) return
 
-		let entries: Dirent<string>[] = []
+		let entries: Dirent[] = []
 		try {
-			entries = readdirSync(currentDir, { withFileTypes: true, encoding: 'utf-8' })
+			entries = wfs.readdir(relDir || '.')
 		} catch {
 			return
 		}
@@ -253,8 +254,7 @@ export async function walkProjectWorkspace(
 		const localGitIgnore = entries.find((e) => e.isFile() && String(e.name) === '.gitignore')
 		if (localGitIgnore && relDir) {
 			try {
-				const nestedPath = resolve(currentDir, '.gitignore')
-				const nestedContent = readFileSync(nestedPath, 'utf-8')
+				const nestedContent = wfs.readFile(`${relDir}/.gitignore`, 'utf-8')
 				gitignoreMatcher.addGitIgnore(nestedContent, relDir)
 			} catch {
 				// ignore
@@ -266,7 +266,6 @@ export async function walkProjectWorkspace(
 
 			const entryName = String(entry.name)
 			const entryRelPath = relDir ? `${relDir}/${entryName}` : entryName
-			const fullPath = resolve(currentDir, entryName)
 
 			if (entry.isDirectory()) {
 				if (EXCLUDED_DIRS.has(entryName)) continue
@@ -274,7 +273,7 @@ export async function walkProjectWorkspace(
 					skipped.gitignore++
 					continue
 				}
-				await walkDir(fullPath, entryRelPath)
+				await walkDir(entryRelPath)
 				if (truncated) return
 			} else if (entry.isFile()) {
 				if (isDenylistedPath(entryRelPath)) {
@@ -300,7 +299,7 @@ export async function walkProjectWorkspace(
 
 				let stat: { mtimeMs: number; size: number }
 				try {
-					stat = statSync(fullPath)
+					stat = wfs.stat(entryRelPath)
 				} catch {
 					continue
 				}
@@ -312,21 +311,13 @@ export async function walkProjectWorkspace(
 				}
 
 				fileCounter++
-				await onFile(entryRelPath, stat)
+				await onFile(entryRelPath, stat, deadlineMs)
+				if (checkBounds()) return
 			}
 		}
 	}
 
-	await walkDir(root, '')
+	await walkDir('')
 	return { totalWalked: fileCounter, skipped, truncated, truncationReason }
-}
-
-function existsSyncSafe(filePath: string): boolean {
-	try {
-		statSync(filePath)
-		return true
-	} catch {
-		return false
-	}
 }
 

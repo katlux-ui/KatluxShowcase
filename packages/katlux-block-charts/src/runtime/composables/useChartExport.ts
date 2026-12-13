@@ -58,7 +58,7 @@ export function useChartExport(): IChartExportContext {
 			setTimeout(() => {
 				try {
 					URL.revokeObjectURL(url)
-				} catch {}
+				} catch { /* ignore object URL revocation errors after download */ }
 			}, 1000)
 		} catch (e) {
 			console.error('[KChart] SVG export failed:', e)

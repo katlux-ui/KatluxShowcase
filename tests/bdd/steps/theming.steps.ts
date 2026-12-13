@@ -98,8 +98,9 @@ Then('the page outlines the core steps:', async ({ page }, dataTable: DataTable)
 })
 
 Given('the page contains a live preview of a basic Katlux form', async ({ page }) => {
-  const preview = page.locator('.form-preview, .showcase-viewer, .KPanel:has(form), .KPanel:has(button)').first()
+  const preview = page.locator('.getting-started-page .form-preview').first()
   await expect(preview).toBeVisible({ timeout: 8000 })
+  await expect(preview.locator('.KTextbox input:visible').first()).toBeVisible({ timeout: 5000 })
 })
 
 When('the user views the {string} tab', async ({ page }, tabName: string) => {

@@ -2,7 +2,7 @@
 
 - **Status**: `[x] COMPLETED`
 - **Priority**: `P1 (High)`
-- **Parent Epic**: `[TASK-025]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-025-provider-security-integration-tests.md)
+- **Parent Epic**: [`TASK-025`](./TASK-025-provider-security-integration-tests.md)
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/providers` / `EncryptionProviders`
 - **Assignee**: Antigravity
@@ -14,12 +14,12 @@
 Prove cryptographic nonce misuse resistance across all encryption providers: verify that Initialization Vectors (IVs) are globally unique, exact lengths (12 bytes for GCM, 16 bytes for CBC), freshly generated via cryptographically secure RNG per operation, and never reused across fields, records, or batch calls.
 
 ## Source References
-- [CNodeCryptoEncryptionProvider.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CNodeCryptoEncryptionProvider.ts) (`crypto.randomBytes`)
-- [CWebCryptoEncryptionProvider.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CWebCryptoEncryptionProvider.ts) (`crypto.getRandomValues`)
-- [CSearchIndex.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CSearchIndex.ts) (deterministic indexing)
+- [CNodeCryptoEncryptionProvider.ts](../../../../packages/katlux-providers/services/EncryptionProvider/CNodeCryptoEncryptionProvider.ts) (`crypto.randomBytes`)
+- [CWebCryptoEncryptionProvider.ts](../../../../packages/katlux-providers/services/EncryptionProvider/CWebCryptoEncryptionProvider.ts) (`crypto.getRandomValues`)
+- [CSearchIndex.ts](../../../../packages/katlux-providers/services/EncryptionProvider/CSearchIndex.ts) (deterministic indexing)
 
 ## Target Test File
-- [EncryptionProvider.nonce-uniqueness.spec.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/EncryptionProvider.nonce-uniqueness.spec.ts)
+- [EncryptionProvider.nonce-uniqueness.spec.ts](../../../../packages/katlux-providers/services/EncryptionProvider/EncryptionProvider.nonce-uniqueness.spec.ts)
 
 ## Test Cases
 - [x] **GCM IV uniqueness (WebCrypto + Node).** Encrypted the same plaintext 10,000 times with the same key. All IVs are verified strictly unique (`new Set(ivs).size === 10000`), exactly 12 bytes, and resulting ciphertexts all distinct.

@@ -1,17 +1,17 @@
-import { existsSync, mkdirSync } from 'node:fs'
-import { assertSafeWorkspace, type IMcpToolResult } from '@katlux/mcp-core'
+import { WorkspaceFS, assertSafeWorkspace, type IMcpToolResult } from '@katlux/mcp-core'
 import { getTodoPaths, loadActiveTasks, loadArchiveEntries, syncTodoIndex } from '../indexManager.js'
 import type { IWorkflowInitArgs } from '../types.js'
 
 export function handleWorkflowInit(args: IWorkflowInitArgs = {}, defaultCwd?: string): IMcpToolResult {
 	try {
 		const root = assertSafeWorkspace(args.cwd || defaultCwd)
+		const wfs = new WorkspaceFS(root)
 		const { todoDir, tasksDir, archiveDir, indexPath } = getTodoPaths(root)
-		const existedBefore = existsSync(indexPath)
+		const existedBefore = wfs.exists(indexPath)
 
-		mkdirSync(todoDir, { recursive: true })
-		mkdirSync(tasksDir, { recursive: true })
-		mkdirSync(archiveDir, { recursive: true })
+		wfs.mkdir(todoDir, { recursive: true })
+		wfs.mkdir(tasksDir, { recursive: true })
+		wfs.mkdir(archiveDir, { recursive: true })
 
 		const activeTasks = loadActiveTasks(root)
 		const archiveEntries = loadArchiveEntries(root)

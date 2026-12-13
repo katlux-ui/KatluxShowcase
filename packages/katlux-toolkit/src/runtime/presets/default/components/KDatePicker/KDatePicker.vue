@@ -41,8 +41,8 @@ import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import type {
 	IMarkedDay,
 	IDefinedDay,
-} from '#toolkit/components/KCalendar/types'
-import type { IDatePickerQuickPreset } from '#toolkit/components/KDatePicker/KDatePicker.logic'
+	IDatePickerQuickPreset,
+} from '@katlux/toolkit/types'
 
 const { t } = useKatluxI18n()
 const activatorRef = ref<HTMLElement | null>(null)
@@ -51,7 +51,7 @@ const props = defineProps<{
 	label?: string
 	maskedModel: string
 	calendarShow: boolean
-	_date: any
+	_date: Date | string | (Date | string | null)[]
 	calendarDay: Date | string
 	format: string
 	effectiveMask?: string
@@ -89,7 +89,7 @@ const calendarShow = computed({
 })
 
 // Debug: watch prop changes
-watch(() => props.maskedModel, (newVal) => {
+watch(() => props.maskedModel, (_newVal) => {
 })
 </script>
 

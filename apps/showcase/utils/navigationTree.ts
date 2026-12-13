@@ -7,6 +7,13 @@ export interface ShowcaseTreeNode {
 	depth: number
 }
 
+export interface IShowcaseMenuItem {
+	title?: string
+	label?: string
+	path?: string
+	items?: IShowcaseMenuItem[]
+}
+
 /**
  * Resolves the top-level navigation section key from the active route path.
  */
@@ -52,11 +59,11 @@ export function isRouteMatch(routePath: string, currentPath: string): boolean {
 /**
  * Flattens hierarchical showcase menu configuration into depth-annotated tree nodes.
  */
-export function transformMenuToTree(menuItems: any[]): ShowcaseTreeNode[] {
+export function transformMenuToTree(menuItems: IShowcaseMenuItem[]): ShowcaseTreeNode[] {
 	const nodes: ShowcaseTreeNode[] = []
 	if (!menuItems) return nodes
 
-	function traverse(items: any[], parentId: string | null, depth: number) {
+	function traverse(items: IShowcaseMenuItem[], parentId: string | null, depth: number) {
 		items.forEach(item => {
 			if (item.title) {
 				const groupId = parentId ? `${parentId}-${item.title}` : item.title
@@ -65,7 +72,7 @@ export function transformMenuToTree(menuItems: any[]): ShowcaseTreeNode[] {
 					traverse(item.items, groupId, depth + 1)
 				}
 			} else {
-				nodes.push({ id: item.path, label: item.label, parentId, path: item.path, depth })
+				nodes.push({ id: item.path ?? '', label: item.label ?? '', parentId, path: item.path, depth })
 			}
 		})
 	}

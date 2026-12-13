@@ -18,10 +18,10 @@
 
 | ID | Priority | Package | Title | Task Spec |
 | :--- | :--- | :--- | :--- | :--- |
-| `[TASK-000]` | `P0` | `@katlux/toolkit` | KCombobox Virtual Scrolling & Virtual Pagination Integration | [TASK-000](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.1.1-alpha/tasks/TASK-000-combobox-virtual-scrolling.md) |
-| `[TASK-000B]` | `P1` | Monorepo (`docs/`) | Living Gherkin BDD Feature Documentation Suite | [TASK-000B](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.1.1-alpha/tasks/TASK-000B-bdd-feature-documentation-suite.md) |
-| `[TASK-000C]` | `P1` | Monorepo (`todo/`) | Industry-Standard Repository Task Tracking Architecture | [TASK-000C](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.1.1-alpha/tasks/TASK-000C-repository-task-tracking-architecture.md) |
-| `[TASK-000D]` | `P0` | `@katlux/providers` | Fix 1M Record Call Stack Crash & Zero-Copy Performance in DataProviders | [TASK-000D](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.1.1-alpha/tasks/TASK-000D-fix-1m-record-call-stack-crash.md) |
+| `[TASK-000]` | `P0` | `@katlux/toolkit` | KCombobox Virtual Scrolling & Virtual Pagination Integration | [TASK-000](./tasks/TASK-000-combobox-virtual-scrolling.md) |
+| `[TASK-000B]` | `P1` | Monorepo (`docs/`) | Living Gherkin BDD Feature Documentation Suite | [TASK-000B](./tasks/TASK-000B-bdd-feature-documentation-suite.md) |
+| `[TASK-000C]` | `P1` | Monorepo (`todo/`) | Industry-Standard Repository Task Tracking Architecture | [TASK-000C](./tasks/TASK-000C-repository-task-tracking-architecture.md) |
+| `[TASK-000D]` | `P0` | `@katlux/providers` | Fix 1M Record Call Stack Crash & Zero-Copy Performance in DataProviders | [TASK-000D](./tasks/TASK-000D-fix-1m-record-call-stack-crash.md) |
 
 ---
 

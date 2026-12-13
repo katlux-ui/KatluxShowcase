@@ -21,18 +21,19 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, watch, ref } from 'vue'
-const activatorRef = ref<HTMLElement | null>(null)
+import { computed, ref } from 'vue'
 import type {
 	IMarkedDay,
 	IDefinedDay,
-} from '#toolkit/components/KCalendar/types'
+} from '@katlux/toolkit/types'
+
+const activatorRef = ref<HTMLElement | null>(null)
 
 const props = defineProps<{
 	label?: string
 	maskedModel: string
 	calendarShow: boolean
-	_date: any
+	_date: Date | string
 	_time: string
 	calendarDay: Date | string
 	format: string

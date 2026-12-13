@@ -2,6 +2,10 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import TreeViewPage from '~/pages/components/treeview.vue'
 import KTreeView from '#toolkit/components/KTreeView/KTreeView.global.vue'
+import KDatatable from '#toolkit/components/KDatatable/KDatatable.global.vue'
+import KModal from '#toolkit/components/KModal/KModal.global.vue'
+import KRadiobox from '#toolkit/components/KRadiobox/KRadiobox.global.vue'
+import KPagination from '#toolkit/components/KPagination/KPagination.global.vue'
 import KTextbox from '#toolkit/components/KTextbox/KTextbox.global.vue'
 
 describe('TreeView Component Page (apps/showcase/pages/components/treeview.vue)', () => {
@@ -10,6 +14,10 @@ describe('TreeView Component Page (apps/showcase/pages/components/treeview.vue)'
       global: {
         components: {
           KTreeView,
+          KDatatable,
+          KModal,
+          KRadiobox,
+          KPagination,
           KTextbox
         },
         stubs: {

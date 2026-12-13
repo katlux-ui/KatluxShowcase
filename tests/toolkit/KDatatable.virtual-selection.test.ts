@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
-import KDatatableDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue'
-import KDatatableModern from '../../packages/katlux-preset-modern/src/runtime/components/KDatatable/KDatatable.vue'
-import KCheckboxDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KCheckbox/KCheckbox.vue'
-import KCheckboxModern from '../../packages/katlux-preset-modern/src/runtime/components/KCheckbox/KCheckbox.vue'
-import { CFlatClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CFlatClientDataProvider'
-import { EDataFilterOperator } from '../../packages/katlux-providers/services/types'
+import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
+import KCheckboxDefault from '#toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
+import KCheckboxModern from '#preset-modern/components/KCheckbox/KCheckbox.vue'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { EDataFilterOperator } from '#providers/types'
 
 describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)', () => {
 	let consoleErrorSpy: any

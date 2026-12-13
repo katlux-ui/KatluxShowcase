@@ -1,77 +1,23 @@
-import { computed, watch, unref, type PropType } from 'vue'
-import type { ADataProvider } from '@katlux/providers'
+import { computed, watch, isRef, type PropType } from 'vue'
+import type { ADataProvider, TDataRow } from '@katlux/providers'
+import type {
+	CompositeInputType,
+	SelectionSide,
+	ICompositeItem,
+	ICompositeInputConfig,
+	IDataProviderLike,
+	KCompositeInputProps,
+	KCompositeInputEmits
+} from '@katlux/toolkit/types'
 
-export type CompositeInputType = 'textbox' | 'textarea' | 'maskedtextbox' | 'combobox' | 'datepicker' | 'datetimepicker' | 'hourpicker'
-export type SelectionSide = 'left' | 'right'
-
-export interface ICompositeItem {
-	selection: any
-	value: any
-}
-
-/**
- * Per-selection input configuration.
- * Each item in the selection dataProvider can carry this config
- * to control what input component renders and how it behaves
- * when that item is selected.
- */
-export interface ICompositeInputConfig {
-	/** Which input component to render */
-	type?: CompositeInputType
-	/** For textbox: HTML input type (text, email, tel, number, etc.) */
-	inputType?: 'text' | 'password' | 'email' | 'url' | 'tel' | 'search' | 'number'
-	/** For maskedtextbox: mask pattern */
-	mask?: string
-	/** Placeholder for the input (overrides inputPlaceholder) */
-	placeholder?: string
-	/** Show clear button */
-	showClear?: boolean
-	/** For combobox type: a separate dataProvider for the input side */
-	inputDataProvider?: ADataProvider
-	/** For combobox type: label field */
-	inputLabelField?: string
-	/** For combobox type: value field */
-	inputValueField?: string
-	/** For combobox type: enable searchbox */
-	inputSearchbox?: boolean
-	/** For date/time pickers: date or time format */
-	inputFormat?: string
-	/** Per-selection validation state */
-	validation?: 'success' | 'warning' | 'error' | null
-	/** Per-selection validation text */
-	validationText?: string
-}
-
-export interface KCompositeInputProps {
-	label?: string
-	selectionValue: any
-	inputValue: any
-	modelValue?: ICompositeItem[]
-	dataProvider: ADataProvider
-	type?: CompositeInputType
-	selectionSide?: SelectionSide
-	inputType?: 'text' | 'password' | 'email' | 'url' | 'tel' | 'search' | 'number'
-	mask?: string
-	labelField?: string
-	valueField?: string
-	placeholder?: string
-	inputPlaceholder?: string
-	searchbox?: boolean
-	inputFormat?: string
-	showClear?: boolean
-	teleportTo?: string
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-	inputConfigField?: string
-	validateAll?: boolean
-	singleValue?: boolean
-}
-
-export interface KCompositeInputEmits {
-	(e: 'update:selectionValue', value: any): void
-	(e: 'update:inputValue', value: any): void
-	(e: 'update:modelValue', value: ICompositeItem[]): void
-}
+export type {
+	CompositeInputType,
+	SelectionSide,
+	ICompositeItem,
+	ICompositeInputConfig,
+	KCompositeInputProps,
+	KCompositeInputEmits
+} from '@katlux/toolkit/types'
 
 export const KCompositeInputDefaultProps = {
 	label: {
@@ -166,11 +112,30 @@ export const KCompositeInputDefaultProps = {
 }
 
 export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KCompositeInputEmits) {
-	const getSelectionKey = (selection: any) => {
+	const getSelectionKey = (selection: unknown): unknown => {
 		if (selection && typeof selection === 'object' && props.valueField) {
-			return selection[props.valueField]
+			return (selection as Record<string, unknown>)[props.valueField]
 		}
 		return selection
+	}
+
+	const unwrapRows = (val: IDataProviderLike['rowMap']): TDataRow[] => {
+		const unwrapped = isRef(val)
+			? val.value
+			: (val && typeof val === 'object' && 'value' in val)
+				? (val as { value?: readonly unknown[] }).value
+				: val
+		return Array.isArray(unwrapped) ? (unwrapped as TDataRow[]) : []
+	}
+
+	const getProviderItems = (): TDataRow[] => {
+		const provider = props.dataProvider as IDataProviderLike | undefined
+		if (!provider || typeof provider !== 'object') return []
+		const pageData = unwrapRows(provider.pageData)
+		if (pageData.length > 0) return pageData
+		const rowMap = unwrapRows(provider.rowMap)
+		if (rowMap.length > 0) return rowMap
+		return unwrapRows(provider.allData)
 	}
 
 	// Resolve primitive key to full object for KCombobox display
@@ -179,16 +144,7 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 		if (typeof props.selectionValue === 'object') return props.selectionValue
 
 		if (props.dataProvider && typeof props.dataProvider === 'object') {
-			// Handle ADataProvider
-			const provider = props.dataProvider as any
-			const pageData = unref(provider.pageData)
-			const rowMap = unref(provider.rowMap)
-			const data = (Array.isArray(pageData) && pageData.length > 0)
-				? pageData
-				: (Array.isArray(rowMap) && rowMap.length > 0)
-					? rowMap
-					: unref(provider.allData) || []
-			return data.find((item: any) => getSelectionKey(item) === props.selectionValue) || props.selectionValue
+			return getProviderItems().find((item) => getSelectionKey(item) === props.selectionValue) || props.selectionValue
 		}
 		return props.selectionValue
 	})
@@ -202,8 +158,11 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 		const selectedItem = resolvedSelectionItem.value
 
 		// Extract per-item config if available
-		const itemConfig: ICompositeInputConfig = (selectedItem && typeof selectedItem === 'object' && selectedItem[configField])
-			? { ...selectedItem[configField] }
+		const rawItemConfig = (selectedItem && typeof selectedItem === 'object')
+			? (selectedItem as Record<string, unknown>)[configField]
+			: undefined
+		const itemConfig: ICompositeInputConfig = (rawItemConfig && typeof rawItemConfig === 'object')
+			? { ...(rawItemConfig as ICompositeInputConfig) }
 			: {}
 
 		// Merge with component-level defaults (per-item config takes priority)
@@ -225,14 +184,7 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 
 	const resolvedValidation = computed(() => {
 		if (props.validateAll) {
-			const provider = props.dataProvider as any
-			const pageData = unref(provider?.pageData)
-			const rowMap = unref(provider?.rowMap)
-			const data = (Array.isArray(pageData) && pageData.length > 0)
-				? pageData
-				: (Array.isArray(rowMap) && rowMap.length > 0)
-					? rowMap
-					: unref(provider?.allData) || []
+			const data = getProviderItems()
 			const configField = props.inputConfigField || 'inputConfig'
 			
 			// Prioritize active selection's validation if it has an error or warning
@@ -243,7 +195,7 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 			
 			// Check all other items in the dataProvider for error/warning states
 			for (const item of data) {
-				const itemConfig = (item && typeof item === 'object' && item[configField]) ? item[configField] : null
+				const itemConfig = (item && typeof item === 'object' ? item[configField] : null) as ICompositeInputConfig | null | undefined
 				if (itemConfig && itemConfig.validation && itemConfig.validation !== 'success') {
 					return itemConfig.validation
 				}
@@ -254,7 +206,7 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 				return 'success'
 			}
 			for (const item of data) {
-				const itemConfig = (item && typeof item === 'object' && item[configField]) ? item[configField] : null
+				const itemConfig = (item && typeof item === 'object' ? item[configField] : null) as ICompositeInputConfig | null | undefined
 				if (itemConfig && itemConfig.validation === 'success') {
 					return 'success'
 				}
@@ -267,14 +219,7 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 
 	const resolvedValidationText = computed(() => {
 		if (props.validateAll) {
-			const provider = props.dataProvider as any
-			const pageData = unref(provider?.pageData)
-			const rowMap = unref(provider?.rowMap)
-			const data = (Array.isArray(pageData) && pageData.length > 0)
-				? pageData
-				: (Array.isArray(rowMap) && rowMap.length > 0)
-					? rowMap
-					: unref(provider?.allData) || []
+			const data = getProviderItems()
 			const configField = props.inputConfigField || 'inputConfig'
 			
 			// Prioritize active selection's validation text if it is in error/warning
@@ -285,7 +230,7 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 			
 			// Check other items
 			for (const item of data) {
-				const itemConfig = (item && typeof item === 'object' && item[configField]) ? item[configField] : null
+				const itemConfig = (item && typeof item === 'object' ? item[configField] : null) as ICompositeInputConfig | null | undefined
 				if (itemConfig && itemConfig.validation && itemConfig.validation !== 'success') {
 					return itemConfig.validationText || ''
 				}
@@ -295,7 +240,7 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 				return activeConfig.validationText || ''
 			}
 			for (const item of data) {
-				const itemConfig = (item && typeof item === 'object' && item[configField]) ? item[configField] : null
+				const itemConfig = (item && typeof item === 'object' ? item[configField] : null) as ICompositeInputConfig | null | undefined
 				if (itemConfig && itemConfig.validation === 'success') {
 					return itemConfig.validationText || ''
 				}
@@ -305,7 +250,7 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 		return resolvedInputConfig.value.validationText || props.validationText || ''
 	})
 
-	const internalSelectionValue = computed({
+	const internalSelectionValue = computed<unknown>({
 		get: () => resolvedSelectionItem.value,
 		set: (val) => {
 			const key = getSelectionKey(val)
@@ -343,7 +288,7 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 		}
 	})
 
-	function updateModelValue(selection: any, value: any) {
+	function updateModelValue(selection: unknown, value: unknown) {
 		const selectionKey = getSelectionKey(selection)
 		if (selectionKey === undefined || selectionKey === null) return
 
@@ -369,7 +314,7 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 
 	const selectionProps = computed(() => ({
 		modelValue: internalSelectionValue.value,
-		'onUpdate:modelValue': (val: any) => internalSelectionValue.value = val,
+		'onUpdate:modelValue': (val: unknown) => { internalSelectionValue.value = val },
 		dataProvider: props.dataProvider,
 		labelField: props.labelField,
 		valueField: props.valueField,
@@ -381,7 +326,7 @@ export function useKCompositeInputLogic(props: KCompositeInputProps, emit: KComp
 
 	const inputProps = computed(() => ({
 		modelValue: props.inputValue,
-		'onUpdate:modelValue': (val: any) => internalInputValue.value = val,
+		'onUpdate:modelValue': (val: unknown) => { internalInputValue.value = val },
 		placeholder: resolvedInputConfig.value.placeholder,
 		type: resolvedInputConfig.value.inputType,
 		mask: resolvedInputConfig.value.mask,

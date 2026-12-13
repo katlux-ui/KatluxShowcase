@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import KButton from '#toolkit/components/KButton/KButton.global.vue'
 
@@ -112,5 +112,75 @@ describe('KButton Component (Toolkit Unit Tests)', () => {
 		const btn = wrapper.find('button.KButton')
 		await btn.trigger('click')
 		expect(wrapper.emitted('click')).toHaveLength(1)
+	})
+
+	describe('Keyboard Interaction', () => {
+		it('focuses enabled button and prevents focus when disabled or loading', () => {
+			const enabledWrapper = mount(KButton, {
+				attachTo: document.body,
+				slots: { default: 'Save' }
+			})
+			const enabledBtn = enabledWrapper.find('button.KButton')
+			;(enabledBtn.element as HTMLButtonElement).focus()
+			expect(document.activeElement).toBe(enabledBtn.element)
+			enabledWrapper.unmount()
+
+			const disabledWrapper = mount(KButton, {
+				attachTo: document.body,
+				props: { disabled: true },
+				slots: { default: 'Disabled' }
+			})
+			const disabledBtn = disabledWrapper.find('button.KButton')
+			expect(disabledBtn.attributes('disabled')).toBeDefined()
+			;(disabledBtn.element as HTMLButtonElement).focus()
+			expect(document.activeElement).not.toBe(disabledBtn.element)
+			disabledWrapper.unmount()
+
+			const loadingWrapper = mount(KButton, {
+				attachTo: document.body,
+				props: { loading: true },
+				slots: { default: 'Loading' }
+			})
+			const loadingBtn = loadingWrapper.find('button.KButton')
+			expect(loadingBtn.attributes('disabled')).toBeDefined()
+			;(loadingBtn.element as HTMLButtonElement).focus()
+			expect(document.activeElement).not.toBe(loadingBtn.element)
+			loadingWrapper.unmount()
+		})
+
+		it('forwards Enter and Space keydown events on enabled button and blocks disabled activation', async () => {
+			const onKeydown = vi.fn()
+			const wrapper = mount(KButton, {
+				attrs: { onKeydown },
+				slots: { default: 'Submit' }
+			})
+
+			const btn = wrapper.find('button.KButton')
+			await btn.trigger('keydown', { key: 'Enter' })
+			await btn.trigger('keydown', { key: ' ' })
+
+			expect(onKeydown).toHaveBeenCalledTimes(2)
+			expect(onKeydown.mock.calls[0][0].key).toBe('Enter')
+			expect(onKeydown.mock.calls[1][0].key).toBe(' ')
+
+			await wrapper.setProps({ disabled: true })
+			await btn.trigger('click')
+			expect(wrapper.emitted('click')).toBeUndefined()
+		})
+
+		it('supports Enter keydown forwarding when rendered as NuxtLink with href', async () => {
+			const onKeydown = vi.fn()
+			const wrapper = mount(KButton, {
+				props: { href: '/settings' },
+				attrs: { onKeydown },
+				slots: { default: 'Settings' }
+			})
+
+			const link = wrapper.find('.KButton')
+			expect(link.attributes('disabled')).toBeUndefined()
+			await link.trigger('keydown', { key: 'Enter' })
+			expect(onKeydown).toHaveBeenCalledTimes(1)
+			expect(onKeydown.mock.calls[0][0].key).toBe('Enter')
+		})
 	})
 })

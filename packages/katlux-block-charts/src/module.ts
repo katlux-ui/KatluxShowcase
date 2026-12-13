@@ -1,6 +1,6 @@
 import { defineNuxtModule, createResolver, addComponentsDir } from '@nuxt/kit'
 
-export interface ModuleOptions { }
+export type ModuleOptions = Record<string, unknown>
 
 export default defineNuxtModule<ModuleOptions>({
 	meta: {
@@ -11,7 +11,7 @@ export default defineNuxtModule<ModuleOptions>({
 		}
 	},
 	defaults: {},
-	async setup(options, nuxt) {
+	async setup(_options, _nuxt) {
 		const resolver = createResolver(import.meta.url)
 
 		// Add components directory

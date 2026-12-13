@@ -1,9 +1,7 @@
-import { ref, provide, useSlots, computed, Fragment, isVNode, type VNode, watch, type PropType } from 'vue'
+import { ref, provide, useSlots, getCurrentInstance, computed, Fragment, isVNode, type VNode, watch, type PropType } from 'vue'
+import type { KTabsProps, KTabsEmits, IKTabRegisteredItem } from '@katlux/toolkit/types'
 
-export interface KTabsProps {
-	modelValue?: number | string
-	activeTab?: number | string
-}
+export type { KTabsProps, KTabsEmits, KTabsEmitFn, IKTabRegisteredItem } from '@katlux/toolkit/types'
 
 export const KTabsDefaultProps = {
 	modelValue: {
@@ -16,34 +14,29 @@ export const KTabsDefaultProps = {
 	},
 }
 
-export interface KTabsEmits {
-	(e: 'update:modelValue', value: number | string): void
-	(e: 'update:activeTab', value: number | string): void
-	(e: 'change', value: number | string): void
-}
-
-export type KTabsEmitFn = KTabsEmits
-
 export function useKTabsLogic(
 	props: KTabsProps = {},
 	emit?: KTabsEmits
 ) {
 	// Track open indexes (array for multi, single value for single)
 	const openIndexes = ref<number[]>([])
-	const registeredItems = ref<any[]>([])
-	const fallbackItems = ref<any[]>([])
+	const registeredItems = ref<IKTabRegisteredItem[]>([])
+	const fallbackItems = ref<IKTabRegisteredItem[]>([])
 
-	let slots: any = null
-	try {
-		slots = useSlots()
-	} catch (e) {
-		// Fallback for isolated unit tests outside setup()
+	const hasInstance = !!getCurrentInstance()
+	let slots: ReturnType<typeof useSlots> | null = null
+	if (hasInstance) {
+		try {
+			slots = useSlots()
+		} catch {
+			// Fallback for isolated unit tests outside setup()
+		}
 	}
 
 	const parsedSlotItems = computed(() => {
 		if (!slots?.default) return []
 		const vnodes = slots.default()
-		const tabs: any[] = []
+		const tabs: IKTabRegisteredItem[] = []
 
 		const processVNode = (vnode: VNode) => {
 			if (vnode.type === Fragment && Array.isArray(vnode.children)) {
@@ -51,7 +44,7 @@ export function useKTabsLogic(
 					if (isVNode(child)) processVNode(child)
 				})
 			} else if (vnode.props && 'title' in vnode.props) {
-				tabs.push({ title: vnode.props.title, ...vnode.props })
+				tabs.push({ ...(vnode.props as Record<string, unknown>), title: String(vnode.props.title ?? '') } as IKTabRegisteredItem)
 			}
 		}
 
@@ -168,7 +161,7 @@ export function useKTabsLogic(
 		}
 	}, { immediate: true })
 
-	function registerItem(item: any) {
+	function registerItem(item: IKTabRegisteredItem) {
 		const existingIdx = registeredItems.value.indexOf(item)
 		if (existingIdx !== -1) {
 			return existingIdx
@@ -184,7 +177,7 @@ export function useKTabsLogic(
 		return registeredItems.value.length - 1
 	}
 
-	function unregisterItem(item: any) {
+	function unregisterItem(item: IKTabRegisteredItem) {
 		const idx = registeredItems.value.indexOf(item)
 		if (idx !== -1) {
 			registeredItems.value.splice(idx, 1)
@@ -197,7 +190,7 @@ export function useKTabsLogic(
 		}
 	}
 
-	function getItemIndex(item: any) {
+	function getItemIndex(item: IKTabRegisteredItem) {
 		return registeredItems.value.indexOf(item)
 	}
 
@@ -215,18 +208,16 @@ export function useKTabsLogic(
 
 	const isControlled = () => getTargetProp() !== undefined
 
-	try {
+	if (hasInstance) {
 		provide('tabRegister', registerItem)
 		provide('tabUnregister', unregisterItem)
 		provide('tabGetIndex', getItemIndex)
 		provide('tabToggle', toggleItem)
 		provide('tabIsOpen', isOpen)
 		provide('tabIsControlled', isControlled)
-	} catch (e) {
-		// Ignore provider warnings during isolated testing
 	}
 
-	function onTabKeyDown(e: KeyboardEvent, index: number): number | void {
+	function onTabKeyDown(e: KeyboardEvent, index: number): number | undefined {
 		const allItems = items.value
 		const total = allItems.length
 		if (total <= 1) return

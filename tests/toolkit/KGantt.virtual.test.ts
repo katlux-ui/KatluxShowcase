@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
-import KGantt from '../../packages/katlux-toolkit/src/runtime/components/KGantt/KGantt.global.vue'
-import KTreeView from '../../packages/katlux-toolkit/src/runtime/components/KTreeView/KTreeView.global.vue'
-import KDatatable from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDatatable.global.vue'
-import { CTreeClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CTreeClientDataProvider'
+import KGantt from '#toolkit/components/KGantt/KGantt.global.vue'
+import KTreeView from '#toolkit/components/KTreeView/KTreeView.global.vue'
+import KDatatable from '#toolkit/components/KDatatable/KDatatable.global.vue'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
 
 describe('KGantt Virtual Scrolling Unit Tests', () => {
 	const defaultGlobal = {

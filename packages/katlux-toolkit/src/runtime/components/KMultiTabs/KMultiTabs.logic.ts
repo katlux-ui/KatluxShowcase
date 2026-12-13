@@ -1,23 +1,7 @@
 import { ref, computed, type PropType } from 'vue'
+import type { KMultiTabsTab, KMultiTabsGroup, KMultiTabsProps, KMultiTabsEmits } from '@katlux/toolkit/types'
 
-export interface KMultiTabsTab {
-  id: string
-  title: string
-  slotName?: string
-  component?: any
-  props?: Record<string, any>
-  content?: string
-  isOpen?: boolean
-}
-
-export interface KMultiTabsGroup {
-  id: string
-  tabs: KMultiTabsTab[]
-}
-
-// Backward-compatible type aliases
-export type MultiTabsTab = KMultiTabsTab
-export type MultiTabsGroup = KMultiTabsGroup
+export type { KMultiTabsTab, KMultiTabsGroup, KMultiTabsProps, KMultiTabsEmits, MultiTabsTab, MultiTabsGroup } from '@katlux/toolkit/types'
 
 export const KMultiTabsDefaultProps = {
   modelValue: {
@@ -28,11 +12,11 @@ export const KMultiTabsDefaultProps = {
 
 export const MultiTabsDefaultProps = KMultiTabsDefaultProps
 
-export function useKMultiTabsLogic(props: any, emit: any) {
+export function useKMultiTabsLogic(props: KMultiTabsProps, emit: KMultiTabsEmits) {
   const internalGroups = ref<KMultiTabsGroup[]>([{ id: 'default', tabs: [] }])
 
   const groups = computed<KMultiTabsGroup[]>({
-    get: () => props.modelValue || internalGroups.value,
+    get: () => (props.modelValue || internalGroups.value) as KMultiTabsGroup[],
     set: (val: KMultiTabsGroup[]) => {
       emit('update:modelValue', val)
       if (props.modelValue === undefined) {

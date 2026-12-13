@@ -1,9 +1,10 @@
 import { defineNuxtPlugin, useNuxtApp, useAsyncData, useNuxtData, clearNuxtData, useRoute, useRouter, onNuxtReady, useRequestEvent } from '#app'
 import * as nuxtAppModule from '#app'
 import { setHydrationAdapter, RequestProvider } from '@katlux/providers'
+import type { IKatluxCompatGlobals, TUseRequestHeaders } from '@katlux/toolkit/types'
 import { NuxtHydrationAdapter } from '../hydration/NuxtHydrationAdapter'
 
-const _useRequestHeaders = (nuxtAppModule as Record<string, any>).useRequestHeaders
+const _useRequestHeaders = (nuxtAppModule as Record<string, unknown>).useRequestHeaders as TUseRequestHeaders | undefined
 
 /**
  * nuxtCompatPlugin
@@ -11,7 +12,7 @@ const _useRequestHeaders = (nuxtAppModule as Record<string, any>).useRequestHead
  * Configures the NuxtHydrationAdapter on @katlux/providers and bridges
  * Nuxt 3 composables for platform integration.
  */
-export default defineNuxtPlugin((nuxtApp) => {
+export default defineNuxtPlugin((_nuxtApp) => {
 	setHydrationAdapter(new NuxtHydrationAdapter())
 
 	RequestProvider.setContextResolver(() => {
@@ -20,11 +21,11 @@ export default defineNuxtPlugin((nuxtApp) => {
 			if (evt) return { event: evt }
 			const reqHeaders = typeof _useRequestHeaders === 'function' ? _useRequestHeaders(['cookie']) : null
 			if (reqHeaders?.cookie) return { headers: reqHeaders, isServer: true }
-		} catch {}
+		} catch { /* ignore when outside active Nuxt request event */ }
 		return null
 	})
 
-	const _global = globalThis as any
+	const _global = globalThis as unknown as IKatluxCompatGlobals
 	_global.useNuxtApp = useNuxtApp
 	_global.useAsyncData = useAsyncData
 	_global.useNuxtData = useNuxtData

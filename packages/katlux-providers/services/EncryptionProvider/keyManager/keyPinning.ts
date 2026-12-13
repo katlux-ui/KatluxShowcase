@@ -1,14 +1,12 @@
 import type {
 	IKeyPin,
-	IKeyPinningStore,
 	IKeyResetAttestation,
 	ISignedKeyResetAttestation,
-	IKeyPinChangeEvent,
 	TTrustedAuthorities,
 	IVerifyAndPinOptions,
 	IVerifyAndPinResult
 } from '../types'
-import { getSubtleCrypto } from '../cryptoUtils'
+import { getSubtleCrypto, lookupKeyringEntry } from '../cryptoUtils'
 import { getKeyFingerprint, sign, verify } from './keySignatures'
 
 /**
@@ -44,13 +42,13 @@ export async function resolveAuthorityCryptoKey(
 	if (Array.isArray(trustedAuthorities)) {
 		for (const item of trustedAuthorities) {
 			if (!item) continue
-			if (typeof item === 'object' && 'key' in item && (item as any).key) {
-				if ((item as any).fingerprint === authorityFingerprint) {
-					return (item as any).key
+			if (typeof item === 'object' && 'key' in item && item.key) {
+				if (item.fingerprint === authorityFingerprint) {
+					return item.key
 				}
 				try {
-					const fp = await getKeyFingerprint((item as any).key)
-					if (fp === authorityFingerprint) return (item as any).key
+					const fp = await getKeyFingerprint(item.key)
+					if (fp === authorityFingerprint) return item.key
 				} catch {
 					// ignore
 				}
@@ -69,8 +67,9 @@ export async function resolveAuthorityCryptoKey(
 	// Plain Record/Object lookup
 	if (typeof trustedAuthorities === 'object') {
 		const record = trustedAuthorities as Record<string, CryptoKey>
-		if (record[authorityFingerprint]) {
-			return record[authorityFingerprint]
+		const directMatch = lookupKeyringEntry(record, authorityFingerprint)
+		if (directMatch) {
+			return directMatch
 		}
 		for (const [keyFp, key] of Object.entries(record)) {
 			if (keyFp === authorityFingerprint && key) return key
@@ -218,7 +217,7 @@ export async function verifyAttestation(
 	// Rule 0: Schema version check (strictly version 1)
 	if (att.version !== 1) {
 		throw new Error(
-			`[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Unsupported attestation version "${(att as any).version}". Expected version 1.`
+			`[CKeyManager] ERR_KEY_ATTESTATION_INVALID: Unsupported attestation version "${String((att as { version?: unknown }).version)}". Expected version 1.`
 		)
 	}
 

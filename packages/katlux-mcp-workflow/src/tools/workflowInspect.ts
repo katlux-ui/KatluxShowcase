@@ -1,7 +1,13 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { z } from 'zod'
-import { assertSafeWorkspace, isDescendantOf, type IMcpHostContext, type IMcpToolResult } from '@katlux/mcp-core'
+import {
+	WorkspaceFS,
+	assertSafeWorkspace,
+	isDescendantOf,
+	wrapUntrustedWorkspaceContent,
+	type IMcpHostContext,
+	type IMcpToolResult
+} from '@katlux/mcp-core'
 import {
 	getTodoPaths,
 	loadActiveTasks,
@@ -63,7 +69,7 @@ function untrustedTextResult(text: string): IMcpToolResult {
 		content: [
 			{
 				type: 'text',
-				text,
+				text: wrapUntrustedWorkspaceContent(text),
 				annotations: { audience: ['assistant'] },
 				_meta: { untrustedWorkspaceContent: true, contentOrigin: 'workspace' }
 			}
@@ -83,8 +89,10 @@ export async function handleWorkflowInspect(
 
 	const args = parsed.data
 	let root: string
+	let wfs: WorkspaceFS
 	try {
 		root = assertSafeWorkspace(args.cwd || defaultCwd)
+		wfs = new WorkspaceFS(root)
 	} catch (error) {
 		return errorResult(`Workspace security error: ${error instanceof Error ? error.message : String(error)}`)
 	}
@@ -93,8 +101,8 @@ export async function handleWorkflowInspect(
 
 	if (args.action === 'list') {
 		let tasks = loadActiveTasks(root)
-		if (existsSync(indexPath)) {
-			const indexRows = parseTodoIndexRows(readFileSync(indexPath, 'utf-8'))
+		if (wfs.exists(indexPath)) {
+			const indexRows = parseTodoIndexRows(wfs.readFile(indexPath, 'utf-8'))
 			const rowById = new Map(indexRows.map(r => [r.id.toUpperCase(), r]))
 			tasks = tasks.map(t => {
 				const row = rowById.get(t.id.toUpperCase())
@@ -249,7 +257,7 @@ export async function handleWorkflowInspect(
 		const foundArchived = archived.find(a => a.id.toUpperCase() === target)
 		if (foundArchived) {
 			const abs = resolve(root, foundArchived.relPath)
-			const raw = readFileSync(abs, 'utf-8')
+			const raw = wfs.readFile(abs, 'utf-8')
 			const parsedArchive = parseTaskMarkdown(raw, abs, foundArchived.relPath)
 			const lines = [
 				`## ${foundArchived.id}: ${foundArchived.title}${foundArchived.legacyFormat ? ' `[legacy format]`' : ''}`,
@@ -371,7 +379,7 @@ export async function handleWorkflowInspect(
 		}
 
 		if (needsRewrite && repair) {
-			writeFileSync(task.filePath, serializeCanonicalTask(nextTask), 'utf-8')
+			wfs.writeFile(task.filePath, serializeCanonicalTask(nextTask), 'utf-8')
 		}
 
 		// Stale codebase file reference audit
@@ -379,7 +387,13 @@ export async function handleWorkflowInspect(
 			if (refPath.includes('*') || refPath.includes('<') || refPath.includes('{')) continue
 			const absRef = resolve(root, refPath)
 			if (!isDescendantOf(root, absRef)) continue
-			if (!existsSync(absRef)) {
+			let refExists = false
+			try {
+				refExists = wfs.exists(absRef)
+			} catch {
+				refExists = true
+			}
+			if (!refExists) {
 				issues.push({
 					severity: 'warning',
 					code: 'STALE_FILE_REF',
@@ -426,7 +440,7 @@ export async function handleWorkflowInspect(
 	// 3. Index synchronization audit (todo/INDEX.md)
 	const reloadedActive = repair ? loadActiveTasks(root) : activeTasks
 	let indexNeedsSync = false
-	if (!existsSync(indexPath)) {
+	if (!wfs.exists(indexPath)) {
 		const issue: IDoctorIssue = {
 			severity: 'error',
 			code: 'INDEX_MISSING_TASK',
@@ -441,7 +455,7 @@ export async function handleWorkflowInspect(
 		}
 		issues.push(issue)
 	} else {
-		const indexRows = parseTodoIndexRows(readFileSync(indexPath, 'utf-8'))
+		const indexRows = parseTodoIndexRows(wfs.readFile(indexPath, 'utf-8'))
 		const activeById = new Map(reloadedActive.map(t => [t.id.toUpperCase(), t]))
 		const indexedIds = new Set<string>()
 
@@ -450,8 +464,16 @@ export async function handleWorkflowInspect(
 			indexedIds.add(upperId)
 			const resolvedLink = row.linkPath ? resolve(todoDir, row.linkPath) : ''
 			const matchingTask = activeById.get(upperId)
+			let linkExists = false
+			if (row.linkPath) {
+				try {
+					linkExists = wfs.exists(resolvedLink)
+				} catch {
+					linkExists = false
+				}
+			}
 
-			if (!matchingTask || (row.linkPath && !existsSync(resolvedLink))) {
+			if (!matchingTask || (row.linkPath && !linkExists)) {
 				const issue: IDoctorIssue = {
 					severity: 'error',
 					code: 'INDEX_STALE_PATH',

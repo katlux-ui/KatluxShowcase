@@ -7,7 +7,15 @@
 import { z } from 'zod'
 import { assertInspectableRoot } from '../utils/pathConfinement.js'
 import { getOrSyncWorkspaceIndex } from '../introspection/cache.js'
-import { MAX_TEXT_CHARS, truncateAtLineBoundary } from './inspectProject/formatting.js'
+import {
+	INSPECT_BUDGET_PROFILES,
+	MAX_CODE_TEXT_CHARS,
+	MAX_TEXT_CHARS,
+	getScopeCharBudget,
+	resolveInspectBudgetProfile,
+	truncateAtLineBoundary,
+	wrapUntrustedWorkspaceContent
+} from './inspectProject/formatting.js'
 import { runGit, getGitHistory } from './inspectProject/git.js'
 import { handleOverview, handleStats } from './inspectProject/overviewAndStats.js'
 import { handleComponents } from './inspectProject/componentsProvidersPresets.js'
@@ -18,7 +26,17 @@ import { handleTests } from './inspectProject/testsScope.js'
 import type { IInspectProjectArgs, IMcpToolResult } from '../types/tools.js'
 import type { IActivePluginInfo, IWorkspaceEnricher } from '../plugin/types.js'
 
-export { MAX_TEXT_CHARS, truncateAtLineBoundary, runGit, getGitHistory }
+export {
+	INSPECT_BUDGET_PROFILES,
+	MAX_CODE_TEXT_CHARS,
+	MAX_TEXT_CHARS,
+	getScopeCharBudget,
+	resolveInspectBudgetProfile,
+	truncateAtLineBoundary,
+	wrapUntrustedWorkspaceContent,
+	runGit,
+	getGitHistory
+}
 
 export const CORE_INSPECT_SCOPES = ['overview', 'stats', 'components', 'types', 'sql', 'slice', 'diff', 'tests'] as const
 
@@ -52,7 +70,8 @@ export function buildInspectProjectInputSchema(extraScopes: string[] = []): Reco
 			},
 			limit: {
 				type: 'number',
-				description: 'Max items before truncation (bounded by ~800 tokens cap)'
+				description:
+					'Max items before truncation (bounded by tiered ~900–2400 token cap; configurable via KATLUX_MCP_BUDGET=compact|balanced|max)'
 			},
 			offset: {
 				type: 'number',
@@ -195,19 +214,29 @@ export async function handleInspectProject(
 			}
 		}
 
-		const budget = args.includeCode ? 5000 : MAX_TEXT_CHARS
-		if (format === 'text' && textOutput.length > budget) {
+		const budget = getScopeCharBudget(scope, Boolean(args.includeCode))
+		const wrapperOverhead = '<untrusted-workspace-content>\n\n</untrusted-workspace-content>'.length
+		if (format === 'text' && textOutput.length + wrapperOverhead > budget) {
 			const targetHint = args.target
 				? `a more specific target (current target="${args.target}") or limit`
 				: (args.offset !== undefined ? `pass offset=${offset + limit}` : 'a narrower target')
-			textOutput = truncateAtLineBoundary(textOutput, budget, `narrow with ${targetHint}`)
+			textOutput = truncateAtLineBoundary(
+				textOutput,
+				Math.max(100, budget - wrapperOverhead),
+				`narrow with ${targetHint}`
+			)
 		}
+
+		const finalOutput =
+			format === 'text'
+				? wrapUntrustedWorkspaceContent(textOutput)
+				: textOutput
 
 		return {
 			content: [
 				{
 					type: 'text' as const,
-					text: textOutput,
+					text: finalOutput,
 					annotations: {
 						audience: ['assistant']
 					},

@@ -1,13 +1,19 @@
 import type * as NodeCrypto from 'node:crypto'
-import type { IEncryptedPayload, IEncryptionContext } from './types'
-import { combineCiphertextAndTag } from './encryptionHelpers'
+import type { IEncryptedPayload } from './types'
+import { combineCiphertextAndTag, decodeAndValidateAesGcmIv } from './encryptionHelpers'
+import {
+	assertValidKeyMaterial,
+	isBinaryKeyMaterial,
+	isCryptoKeyLike,
+	toKeyUint8Array
+} from './cryptoUtils'
 
 let cachedNodeCrypto: typeof NodeCrypto | undefined
 
 /** Lazily resolves Node's built-in `node:crypto` module without a static import that triggers Vite browser-externalization warnings. */
 export function getNodeCrypto(): typeof NodeCrypto {
 	if (cachedNodeCrypto) return cachedNodeCrypto
-	const proc = (globalThis as any).process
+	const proc = (globalThis as { process?: { getBuiltinModule?: (id: string) => typeof NodeCrypto | undefined } }).process
 	if (proc && typeof proc.getBuiltinModule === 'function') {
 		const mod = proc.getBuiltinModule('node:crypto')
 		if (mod) {
@@ -19,7 +25,7 @@ export function getNodeCrypto(): typeof NodeCrypto {
 }
 
 const crypto = new Proxy({} as typeof NodeCrypto, {
-	get: (_target, prop) => (getNodeCrypto() as any)[prop]
+	get: (_target, prop) => Reflect.get(getNodeCrypto(), prop)
 })
 
 export interface ICachedNodeKeyEntry {
@@ -39,26 +45,28 @@ export function resolveInfoBuffer(infoRaw?: string | Uint8Array | ArrayBuffer): 
 }
 
 /** Validates and normalizes resolved key material for Node crypto operations. */
-export function validateAndNormalizeNodeRawKey(rawKey: any, syncOnlyLabel: string): string | Buffer {
-	if (
-		!rawKey ||
-		(typeof rawKey === 'string' && rawKey.trim().length === 0) ||
-		(typeof rawKey === 'object' && 'byteLength' in rawKey && (rawKey as any).byteLength === 0)
-	) {
-		throw new Error('[CNodeCryptoEncryptionProvider] Key provider resolved to empty or undefined key.')
-	}
-
-	if (typeof rawKey === 'object') {
-		if (Buffer.isBuffer(rawKey)) return rawKey
-		if (rawKey instanceof ArrayBuffer) return Buffer.from(rawKey)
-		if (rawKey instanceof Uint8Array) return Buffer.from(rawKey.buffer, rawKey.byteOffset, rawKey.byteLength)
+export function validateAndNormalizeNodeRawKey(rawKey: unknown, syncOnlyLabel: string): string | Buffer {
+	if (isCryptoKeyLike(rawKey)) {
 		throw new Error(
 			`[CNodeCryptoEncryptionProvider] CryptoKey objects cannot be used with the ` +
 			`${syncOnlyLabel}provider. Use a string passphrase, Buffer, or ArrayBuffer.`
 		)
 	}
 
-	return rawKey
+	assertValidKeyMaterial(rawKey, {
+		context: 'CNodeCryptoEncryptionProvider',
+		allowFunction: false,
+		allowCryptoKey: false,
+		emptyMessage: '[CNodeCryptoEncryptionProvider] Key provider resolved to empty or undefined key.'
+	})
+
+	if (Buffer.isBuffer(rawKey)) return rawKey
+	if (isBinaryKeyMaterial(rawKey)) {
+		const bytes = toKeyUint8Array(rawKey)
+		return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+	}
+
+	return rawKey as string
 }
 
 /** Encrypts serialized plaintext bytes with AES-256-GCM into an envelope. */
@@ -103,7 +111,8 @@ export function unsealNodeAesGcmRaw(
 	aadBytes: Uint8Array | undefined,
 	createDecipheriv: (algorithm: string, key: NodeCrypto.CipherKey, iv: NodeCrypto.BinaryLike | null, opts?: NodeCrypto.CipherCCMOptions) => NodeCrypto.DecipherGCM
 ): Buffer {
-	const iv = Buffer.from(payload.iv!, 'base64')
+	const ivBytes = decodeAndValidateAesGcmIv(payload.iv, 'CNodeCryptoEncryptionProvider')
+	const iv = Buffer.from(ivBytes.buffer, ivBytes.byteOffset, ivBytes.byteLength)
 	const combined = combineCiphertextAndTag(payload.ciphertext, payload.tag, 16, 'CNodeCryptoEncryptionProvider')
 	if (combined.length < 16) {
 		throw new Error('Ciphertext too short to contain authentication tag')
