@@ -292,14 +292,16 @@ export function prepareAndPrebuild(releasePlan, packageSnapshots, { isDryRun = f
 	}
 }
 
-/** Executes pre-flight monorepo typechecks and test suites prior to release mutations. */
+/** Executes pre-flight package builds, monorepo typechecks, lint, and test suites prior to release mutations. */
 export function runPreflight({ execFn = execSync, skip = skipPreflight } = {}) {
 	if (skip) {
 		console.log(`${c.yellow}⚠️ Skipping pre-flight checks (--skip-preflight).${c.reset}\n`)
 		return
 	}
-	console.log(`${c.bold}🔍 Running pre-flight checks (typecheck, lint & test suite)...${c.reset}`)
+	console.log(`${c.bold}🔍 Running pre-flight checks (build, typecheck, lint & test suite)...${c.reset}`)
 	try {
+		console.log(`   Building workspace packages (npm run build:packages)...`)
+		execFn('npm run build:packages', { stdio: 'inherit' })
 		console.log(`   Running monorepo typechecks (npm run typecheck:all)...`)
 		execFn('npm run typecheck:all', { stdio: 'inherit' })
 		console.log(`   Running monorepo lint (npm run lint)...`)
