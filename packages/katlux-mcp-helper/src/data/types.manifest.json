@@ -488,5 +488,25 @@
     "definition": "export type TBulkActionsPayload<TRow = TDataRow> = TRow[] & {\n\tisAllSelected: boolean\n\tselectedRows: TRow[]\n\tselectedRowKeys: any[]\n\tunselectedRows: TRow[]\n\tunselectedRowKeys: any[]\n\tfilter?: IDataFilter | null\n}",
     "description": "Augmented selection array passed to bulk action callbacks with isAllSelected, selectedRows, selectedRowKeys, unselectedRows, unselectedRowKeys, and filter metadata",
     "relatedTypes": ["KBulkActionsProps", "IKDatatableAction", "TDataRow", "IDataFilter"]
+  },
+  "KProductItemData": {
+    "name": "KProductItemData",
+    "kind": "interface",
+    "package": "@katlux/block-ecommerce",
+    "category": "ecommerce",
+    "importStatement": "import type { KProductItemData } from '@katlux/block-ecommerce/types'",
+    "definition": "export interface KProductItemData {\n\tid: string | number\n\ttitle: string\n\timage?: string\n\tprice?: number\n\tcurrency?: string\n\tdescription?: string\n\t[key: string]: unknown\n}",
+    "description": "Product item shape expected by KProductList and KProductListItem",
+    "relatedTypes": ["KProductRowAction", "KProductListProps", "KProductListItemProps"]
+  },
+  "KProductRowAction": {
+    "name": "KProductRowAction",
+    "kind": "interface",
+    "package": "@katlux/block-ecommerce",
+    "category": "ecommerce",
+    "importStatement": "import type { KProductRowAction } from '@katlux/block-ecommerce/types'",
+    "definition": "export interface KProductRowAction {\n\tlabel: string\n\ticon?: string\n\taction: (item: KProductItemData) => void\n\tcolor?: 'primary' | 'danger' | 'success' | 'warning' | 'info' | 'light' | 'dark' | 'default'\n}",
+    "description": "Action button definition rendered on product cards in KProductList and KProductListItem",
+    "relatedTypes": ["KProductItemData", "KProductListProps"]
   }
 }

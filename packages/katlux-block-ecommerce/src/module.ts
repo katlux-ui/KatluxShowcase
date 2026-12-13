@@ -1,6 +1,14 @@
 import { defineNuxtModule, createResolver, addComponentsDir } from '@nuxt/kit'
+import type { ModuleOptions } from '../types'
 
-export type ModuleOptions = Record<string, unknown>
+export type {
+	ModuleOptions,
+	KProductItemData,
+	KProductRowAction,
+	KProductListProps,
+	KProductListEmits,
+	KProductListItemProps
+} from '../types'
 
 export default defineNuxtModule<ModuleOptions>({
 	meta: {
@@ -11,12 +19,16 @@ export default defineNuxtModule<ModuleOptions>({
 		}
 	},
 	defaults: {},
-	async setup(_options, _nuxt) {
-		const resolver = createResolver(import.meta.url)
+	async setup(_options, nuxt) {
+		const { resolve } = createResolver(import.meta.url)
+
+		nuxt.options.alias['#block-ecommerce'] = resolve('./runtime')
+		nuxt.options.alias['#block-ecommerce/*'] = resolve('./runtime/*')
+		nuxt.options.alias['@katlux/block-ecommerce/types'] = resolve('../types.ts')
 
 		// Add components directory
 		addComponentsDir({
-			path: resolver.resolve('./runtime/components'),
+			path: resolve('./runtime/components'),
 			pathPrefix: false,
 			prefix: '',
 			extensions: ['vue'],

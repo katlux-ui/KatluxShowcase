@@ -22,14 +22,9 @@
 
 <script lang="ts" setup>
 import { ref } from 'vue'
-import type { KProductItemData, KProductRowAction } from '../../types/product'
-import { useKProductListItemLogic } from './KProductListItem.logic'
+import { useKProductListItemLogic, type KProductListItemProps } from './KProductListItem.logic'
 
-const props = defineProps<{
-	item: KProductItemData
-	rowActions?: KProductRowAction[]
-	locale?: string
-}>()
+const props = defineProps<KProductListItemProps>()
 
 const imageFailed = ref(false)
 const handleImageError = () => {

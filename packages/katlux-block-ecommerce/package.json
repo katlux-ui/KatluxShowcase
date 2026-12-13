@@ -35,7 +35,11 @@
 			"require": "./dist/module.mjs"
 		},
 		"./package.json": "./package.json",
-		"./components/*": "./dist/runtime/components/*"
+		"./components/*": "./dist/runtime/components/*",
+		"./types": {
+			"types": "./types.ts",
+			"default": "./types.ts"
+		}
 	},
 	"sideEffects": [
 		"**/*.css",
@@ -50,6 +54,7 @@
 		"sass": "^1.80.0"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"types.ts"
 	]
 }

@@ -206,6 +206,7 @@ KTabs
 <script lang="ts" setup>
 import { ref } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
+import type { KProductItemData, KProductRowAction } from '@katlux/block-ecommerce/types'
 
 const layout = ref<'grid' | 'list'>('grid')
 

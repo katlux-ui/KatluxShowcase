@@ -1,28 +1,9 @@
 import type { ADataProvider } from '@katlux/providers'
-import type { KProductItemData, KProductRowAction } from '../../types/product'
+import type { KProductItemData, KProductRowAction, KProductListProps, KProductListEmits } from '@katlux/block-ecommerce/types'
 import { computed, watch, type PropType } from 'vue'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 
-export interface KProductListProps {
-	dataProvider: ADataProvider
-	layout?: 'grid' | 'list'
-	rowActions?: KProductRowAction[]
-	gridColumns?: number | string
-	gap?: string
-	locale?: string
-	emptyText?: string
-	currentPage?: number
-	pageSize?: number
-	virtualScroll?: boolean
-	itemHeight?: number
-	viewportHeight?: number
-	buffer?: number
-	urlPageParam?: string
-}
-
-export type KProductListEmits = {
-	(e: 'update:currentPage' | 'update:pageSize', value: number): void
-}
+export type { KProductItemData, KProductRowAction, KProductListProps, KProductListEmits } from '@katlux/block-ecommerce/types'
 
 export const KProductListDefaultProps = {
 	dataProvider: {
