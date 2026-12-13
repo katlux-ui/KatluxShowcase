@@ -1346,6 +1346,16 @@
         "description": "Unwraps tenant key into non-extractable CryptoKey"
       },
       {
+        "name": "deriveKey",
+        "signature": "(passphrase: string | Uint8Array | ArrayBuffer, options: IKDFOptions) => Promise<IDerivedKeyResult>",
+        "description": "Derives an AES-GCM CryptoKey via PBKDF2 or HKDF; returns { key, salt, iterations } for PBKDF2 and { key, salt } for HKDF so callers can persist salt and iterations together"
+      },
+      {
+        "name": "deriveAuthAndEncryptionKeys",
+        "signature": "(password: string | Uint8Array | ArrayBuffer, salt?: Uint8Array | ArrayBuffer | string, options?: IDeriveAuthAndEncryptionOptions) => Promise<IDomainDerivedKeys>",
+        "description": "Derives domain-separated authKey and encryptionKey via PBKDF2 + HKDF-Expand, returning { authKey, encryptionKey, salt, iterations }"
+      },
+      {
         "name": "computeBlindIndex",
         "signature": "(value: unknown, hmacKey: CryptoKey, options?: IBlindIndexOptions) => Promise<string>",
         "description": "Computes length-prefixed ('lp1') domain-separated HMAC-SHA256 blind index token (rejects legacy unframed protocols with ERR_BIDX_UNSUPPORTED_FRAMING)"

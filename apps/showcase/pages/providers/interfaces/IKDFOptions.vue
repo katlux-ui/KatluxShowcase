@@ -34,11 +34,11 @@ KTabs
 						// 1. PBKDF2 for human passphrases (Slow, memory-hardened against brute force)
 						const pbkdf2Config: IKDFOptions = {
 						    kdf: 'pbkdf2',
-						    iterations: 310_000, // OWASP 2024 recommended minimum
+						    iterations: 600_000, // OWASP recommended default
 						    hash: 'SHA-256',
 						    keyLength: 256
 						}
-						const pbkdf2Key = await CKeyManager.deriveKey('my-human-password', pbkdf2Config)
+						const { key: pbkdf2Key, salt, iterations } = await CKeyManager.deriveKey('my-human-password', pbkdf2Config)
 
 						// 2. HKDF for machine/database keys (Fast, high-entropy key expansion)
 						const hkdfConfig: IKDFOptions = {
@@ -77,9 +77,9 @@ KTabs
 							td iterations
 							td
 								code number
-							td 310,000
+							td 600,000
 							td
-								| Number of hash rounds (PBKDF2 only). Defaults to #[code 310,000] per OWASP guidelines for browser E2EE.
+								| Number of hash rounds (PBKDF2 only). Defaults to #[code 600,000] per OWASP guidelines for browser E2EE, and the resolved count is returned alongside #[code salt] by #[code CKeyManager.deriveKey] and #[code CKeyManager.deriveAuthAndEncryptionKeys].
 								br
 								strong ⚠️ Edge / Serverless Runtime Limit: 
 								| Cloudflare Workers (#[code workerd]) caps WebCrypto PBKDF2 at #[code 100,000] iterations and throws #[code NotSupportedError] unless #[code iterations: 100_000] (or #[code kdf: 'hkdf'] for high-entropy keys) is configured when deriving keys on the server.

@@ -107,10 +107,18 @@ const derived = await CKeyManager.deriveAuthAndEncryptionKeys(passphrase, salt, 
   hash: 'SHA-256'
 })
 
-// Compromise of authKey reveals zero mathematical information about encryptionKey:
-const authKey = derived.authKey
-const dataKey = derived.encryptionKey
+// Compromise of authKey reveals zero mathematical information about encryptionKey.
+// Persist both derived.salt and derived.iterations for future re-derivation:
+const { authKey, encryptionKey: dataKey, salt: derivedSalt, iterations } = derived
+
+// Single-key PBKDF2 derivation also returns the resolved iterations count alongside salt:
+const { key, salt: kdfSalt, iterations: kdfIterations } = await CKeyManager.deriveKey(passphrase, {
+  kdf: 'pbkdf2'
+})
 ```
+
+> [!NOTE]
+> **Persist `iterations` Alongside `salt`**: Both `CKeyManager.deriveAuthAndEncryptionKeys` (`IDomainDerivedKeys`) and `CKeyManager.deriveKey` (when `kdf: 'pbkdf2'`) return the resolved `iterations` count alongside `salt`. Always persist `{ salt, iterations }` together rather than relying on an implicit default—legacy `310,000`-iteration automatic fallback or migration is not supported.
 
 > [!WARNING]
 > **Cloud / Edge PBKDF2 Ceiling (`100,000` on some cloud systems)**: `deriveKey`, `deriveAuthAndEncryptionKeys`, and `deriveBlindIndexHmacKey` all default to `600,000` PBKDF2 iterations and enforce `[1,000, maxAllowedIterations (1,000,000)]` without silent clamping (throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` below `1,000` or `ERR_EXCESSIVE_KDF_ITERATIONS` above `maxAllowedIterations`). On some cloud/serverless runtimes, WebCrypto `crypto.subtle` caps PBKDF2 at `100,000` iterations and throws `NotSupportedError` above `100,000`. Pass `{ iterations: 100_000 }` / `{ kdfIterations: 100_000 }` when deriving keys on those server environments.

@@ -91,12 +91,33 @@ export interface IVerifyGrantOptions {
 }
 
 /**
+ * Result container for symmetric key derivation (`CKeyManager.deriveKey`).
+ * Includes the resolved `iterations` count when `kdf: 'pbkdf2'` is used.
+ */
+export interface IDerivedKeyResult {
+	key: CryptoKey
+	salt: string
+	iterations?: number
+}
+
+/**
+ * Result container for PBKDF2 symmetric key derivation (`CKeyManager.deriveKey` with `kdf: 'pbkdf2'`).
+ */
+export interface IPbkdf2DerivedKeyResult {
+	key: CryptoKey
+	salt: string
+	iterations: number
+}
+
+/**
  * Result container for domain-separated key derivation.
  */
 export interface IDomainDerivedKeys {
 	authKey: CryptoKey
 	encryptionKey: CryptoKey
 	salt: string
+	/** Resolved PBKDF2 iteration count used during Stage 1 stretching. */
+	iterations: number
 }
 
 /**

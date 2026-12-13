@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
-import { getSubtleCrypto } from '#providers/EncryptionProvider/cryptoUtils'
+import { getSubtleCrypto, DEFAULT_PBKDF2_ITERATIONS } from '#providers/EncryptionProvider/cryptoUtils'
 
 describe('CKeyManager — Rewrapping, Dual Key Derivation & Extractability Hygiene', () => {
 	describe('rewrapAccountKeyForUser (TASK-029-4)', () => {
@@ -169,6 +169,7 @@ describe('CKeyManager — Rewrapping, Dual Key Derivation & Extractability Hygie
 			expect(res.authKey).toBeDefined()
 			expect(res.encryptionKey).toBeDefined()
 			expect(res.salt).toBeDefined()
+			expect(res.iterations).toBe(1000)
 
 			// Generated salt must be valid 16-byte Base64
 			const decodedSalt = CKeyManager.fromBase64(res.salt)
@@ -187,6 +188,7 @@ describe('CKeyManager — Rewrapping, Dual Key Derivation & Extractability Hygie
 				iterations: 1000,
 				extractable: true
 			})
+			expect(res.iterations).toBe(1000)
 
 			const rawAuth = new Uint8Array(await subtle.exportKey('raw', res.authKey))
 			const rawEnc = new Uint8Array(await subtle.exportKey('raw', res.encryptionKey))
@@ -308,6 +310,29 @@ describe('CKeyManager — Rewrapping, Dual Key Derivation & Extractability Hygie
 			} finally {
 				subtle.deriveBits = originalDeriveBits
 			}
+		})
+
+		it('returns default PBKDF2 iterations alongside salt when iterations option is omitted and allows exact re-derivation', async () => {
+			const subtle = getSubtleCrypto()
+			const derived = await CKeyManager.deriveAuthAndEncryptionKeys('standalone-master-pass', undefined, {
+				extractable: true
+			})
+
+			expect(derived.iterations).toBe(DEFAULT_PBKDF2_ITERATIONS)
+			expect(typeof derived.salt).toBe('string')
+
+			const rederived = await CKeyManager.deriveAuthAndEncryptionKeys('standalone-master-pass', derived.salt, {
+				iterations: derived.iterations,
+				extractable: true
+			})
+			expect(rederived.iterations).toBe(DEFAULT_PBKDF2_ITERATIONS)
+
+			const rawAuth1 = new Uint8Array(await subtle.exportKey('raw', derived.authKey))
+			const rawAuth2 = new Uint8Array(await subtle.exportKey('raw', rederived.authKey))
+			const rawEnc1 = new Uint8Array(await subtle.exportKey('raw', derived.encryptionKey))
+			const rawEnc2 = new Uint8Array(await subtle.exportKey('raw', rederived.encryptionKey))
+			expect(rawAuth2).toEqual(rawAuth1)
+			expect(rawEnc2).toEqual(rawEnc1)
 		})
 	})
 
