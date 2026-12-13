@@ -30,20 +30,20 @@ KGrid(direction="column" gap="1.5rem")
 					tr
 						td
 							strong Standard AES-256-GCM Envelope Encryption
-						td Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, rich text payloads (#[code medical_notes], #[code api_secret], #[code cvv])
+						td Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, national IDs / SSNs / tax IDs, phone numbers, rich text payloads (#[code medical_notes], #[code api_secret], #[code cvv], #[code ssn], #[code tax_id], #[code national_id], #[code phone_number])
 						td High or Low
 						td None (direct ciphertext storage only; decrypted in client memory or authorized application layer)
-						td Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis.
+						td Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis and offline enumeration.
 						td #[strong Gold standard for confidential data]. Use whenever fields do not require server-side filtering, searching, or indexing.
 					tr
 						td
 							strong Blind Index Equality Token (HMAC-SHA256)
-						td High-entropy unique / semi-unique identifiers: #[code email], #[code ssn], #[code tax_id], #[code phone_number], #[code national_id], #[code uuid]
+						td Genuinely high-entropy, unguessable unique identifiers: #[code email], random #[code uuid], #[code external_token_id]
 						td
 							strong(style="color: var(--k-color-warning, #d97706);") High Entropy Only
 						td Exact match (#[code ==], #[code !=], #[code IN], #[code NOT IN]) via B-Tree index on #[code *_bidx]
 						td Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable.
-						td #[strong Use strictly for high-entropy unique identifiers]. Always isolate the HMAC key from the DEK. Never apply to low-cardinality fields.
+						td #[strong Use strictly for genuinely high-entropy unique identifiers]. Always isolate the HMAC key from the DEK. Never apply to low-cardinality fields or structured/bounded identifiers (national IDs, SSNs, tax IDs, phone numbers) due to offline enumeration risk.
 					tr
 						td
 							strong Trigram Substring Search
@@ -54,7 +54,7 @@ KGrid(direction="column" gap="1.5rem")
 						td #[strong Use with caution on high-entropy text]. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets.
 					tr
 						td
-							strong Shadow Bucketing / Range Tokens (RFC-001 / TASK-031)
+							strong Shadow Bucketing / Range Tokens
 						td Numeric ranges, dates, monetary amounts, age groups, salaries (#[code salary_bucket], #[code created_date_bucket], #[code credit_score_range])
 						td Low to Medium
 						td Range queries (#[code &gt;], #[code &lt;], #[code &gt;=], #[code &lt;=], #[code BETWEEN]) on discretized bucket values

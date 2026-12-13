@@ -1,6 +1,6 @@
 # [BUG-126] Fix showcase docs classifying national IDs, SSNs, and phone numbers as high-entropy safe for blind indexing
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/showcase` (`apps/showcase/pages/providers/encryption/blind-index-search.vue`, `apps/showcase/pages/components/datatable.vue`)
@@ -8,6 +8,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:26:58.642Z
 - **Updated**: 2026-12-13
+- **Closed At**: 2026-12-13T17:05:32.227Z
 
 ---
 
@@ -36,7 +37,7 @@ Skill files (.agents/skills/katlux-providers/providers/encryption-searchable.md 
 
 ## 4. Acceptance Criteria
 
-- [ ] apps/showcase/pages/providers/encryption/blind-index-search.vue no longer lists ssn, tax_id, national_id, or phone_number as high-entropy or suitable for deterministic blind indexing; instead recommends unindexed AES-256-GCM envelope encryption and explains offline enumeration risk
-- [ ] apps/showcase/pages/components/datatable.vue removes SSN/tax ID from the blind-index high-entropy safe-usage list and aligns its disclosure with encryption-searchable.md and encryption-threat-model.md
-- [ ] All remaining showcase pages, MCP manifests, and .agents/skills/** files are audited so zero docs classify national IDs, SSNs, or phone numbers as high-entropy or safe for deterministic blind indexing
-- [ ] Regression tests verify showcase docs do not recommend SSN, national ID, or phone numbers for blind indexing; npm run ai:test and npm run ai:check pass
+- [x] apps/showcase/pages/providers/encryption/blind-index-search.vue no longer lists ssn, tax_id, national_id, or phone_number as high-entropy or suitable for deterministic blind indexing; instead recommends unindexed AES-256-GCM envelope encryption and explains offline enumeration risk
+- [x] apps/showcase/pages/components/datatable.vue removes SSN/tax ID from the blind-index high-entropy safe-usage list and aligns its disclosure with encryption-searchable.md and encryption-threat-model.md
+- [x] All remaining showcase pages, MCP manifests, and .agents/skills/** files are audited so zero docs classify national IDs, SSNs, or phone numbers as high-entropy or safe for deterministic blind indexing
+- [x] Regression tests verify showcase docs do not recommend SSN, national ID, or phone numbers for blind indexing; npm run ai:test and npm run ai:check pass

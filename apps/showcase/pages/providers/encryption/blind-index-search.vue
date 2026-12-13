@@ -134,19 +134,19 @@ KTabs
 						.strategy-header
 							strong Standard AES-256-GCM Envelope Encryption
 							span.entropy-badge High or Low Entropy
-						p.strategy-desc #[strong Suitable For:] Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, rich text payloads (#[code medical_notes], #[code api_secret], #[code cvv]).
+						p.strategy-desc #[strong Suitable For:] Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, national IDs / SSNs / tax IDs, phone numbers, rich text payloads (#[code medical_notes], #[code api_secret], #[code cvv], #[code ssn], #[code tax_id], #[code national_id], #[code phone_number]).
 						p.strategy-query #[strong Queries:] None (direct ciphertext storage only; decrypted in client memory or authorized application layer).
-						p.strategy-leakage #[strong Information Leakage:] Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis.
+						p.strategy-leakage #[strong Information Leakage:] Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis and offline enumeration.
 						p.strategy-rec #[strong Recommendation:] #[strong Gold standard for confidential data]. Use whenever fields do not require server-side filtering, searching, or indexing.
 
 					.matrix-card
 						.strategy-header
 							strong Blind Index Equality Token (HMAC-SHA256)
 							span.entropy-badge.warning High Entropy Only
-						p.strategy-desc #[strong Suitable For:] High-entropy unique / semi-unique identifiers: #[code email], #[code ssn], #[code tax_id], #[code phone_number], #[code national_id], #[code uuid].
+						p.strategy-desc #[strong Suitable For:] Genuinely high-entropy, unguessable unique identifiers: #[code email], random #[code uuid], #[code external_token_id].
 						p.strategy-query #[strong Queries:] Exact match (#[code ==], #[code !=], #[code IN], #[code NOT IN]) via B-Tree index on #[code *_bidx].
 						p.strategy-leakage #[strong Information Leakage:] Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable.
-						p.strategy-rec #[strong Recommendation:] #[strong Use strictly for high-entropy unique identifiers]. Always isolate the HMAC key from the DEK. Never apply to low-cardinality fields.
+						p.strategy-rec #[strong Recommendation:] #[strong Use strictly for genuinely high-entropy unique identifiers]. Always isolate the HMAC key from the DEK. Never apply to low-cardinality fields or structured/bounded identifiers (national IDs, SSNs, tax IDs, phone numbers), whose predictable formats expose deterministic tokens to offline enumeration attacks.
 
 					.matrix-card
 						.strategy-header
@@ -159,7 +159,7 @@ KTabs
 
 					.matrix-card
 						.strategy-header
-							strong Deterministic Shadow-Bucket Range Index (RFC-001 / TASK-031 / DEBT-042)
+							strong Deterministic Shadow-Bucket Range Index
 							span.entropy-badge Low to Medium Entropy
 						p.strategy-desc #[strong Suitable For:] Coarse dates (#[code created_date_bucket] by year/quarter), non-PII metrics, or broad compliant financial bands.
 						p.strategy-query #[strong Queries:] Range queries (#[code >], #[code <], #[code >=], #[code <=], #[code BETWEEN]) on discretized bucket tokens (#[code ERR_BUCKET_STEP_TOO_NARROW] below width 100).

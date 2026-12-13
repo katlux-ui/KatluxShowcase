@@ -91,6 +91,10 @@ describe('Datatable Component Page (apps/showcase/pages/components/datatable.vue
         expect(pageHtml).not.toContain('Wire Transport: Zero Plaintext Over HTTP')
         expect(pageHtml).toContain('Architecture: Server-Side Blind Indexing Demo')
         expect(pageHtml).toContain('Cryptographic Trust Model &amp; Blind Index Disclosure')
+        expect(pageHtml).not.toMatch(/high-entropy identifiers[^.]*(SSN|tax ID|national ID|phone)/i)
+        expect(pageHtml).toContain('random UUID')
+        expect(pageHtml).toContain('cryptographic token')
+        expect(pageHtml).toContain('offline enumeration')
 
         await flushPromises()
         wrapper.unmount()
