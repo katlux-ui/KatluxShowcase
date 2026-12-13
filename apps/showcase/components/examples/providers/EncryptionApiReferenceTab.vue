@@ -60,12 +60,12 @@ KGrid(direction="column")
 				tr
 					td kdfIterations
 					td number
-					td 310,000
+					td 600,000
 					td
-						| PBKDF2 iteration count for cipher and #[code CSearchIndex] blind-index key derivation (default #[code 310,000] for browser E2EE).
+						| PBKDF2 iteration count for cipher and #[code CSearchIndex] blind-index key derivation (default #[code 600,000] for browser E2EE and standard servers, enforced #[code [1,000, maxAllowedIterations (1,000,000)]]).
 						br
-						strong ⚠️ Cloud/Edge Limit: 
-						| Cloudflare Workers caps WebCrypto PBKDF2 at #[code 100,000] iterations; pass #[code kdfIterations: 100_000] (or #[code kdf: 'hkdf']) for server-side key derivation on edge runtimes.
+						strong 💡 Edge / Serverless Recommendation (No Hardcoded Limit): 
+						| There is no hardcoded edge cap in #[code @katlux/providers]. When targeting capped edge runtimes (such as Cloudflare Workers at #[code 100,000] iterations), we recommend #[code kdf: 'hkdf'] (for high-entropy secrets) or #[code kdfIterations: 100_000]; otherwise use #[code 600,000] or whatever your server/serverless environment supports.
 				tr
 					td algorithm
 					td 'AES-GCM' | string
@@ -108,7 +108,7 @@ KGrid(direction="column")
 					td Human-typed passphrases
 					td
 						NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
-					td AES-GCM-256 + #[code kdf: 'pbkdf2'] (310,000 rounds against brute-force)
+					td AES-GCM-256 + #[code kdf: 'pbkdf2'] (600,000 rounds default against brute-force)
 				tr
 					td Machine / Database UUID keys
 					td

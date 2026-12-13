@@ -1097,7 +1097,7 @@
       {
         "name": "kdfIterations",
         "type": "number",
-        "description": "PBKDF2 iterations (default: 600,000 for cipher providers and blind-index HMAC derivation, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted; set to 100_000 on cloud/edge runtimes capped at 100,000)"
+        "description": "PBKDF2 iterations (default: 600,000 for cipher providers and blind-index HMAC derivation, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted). No hardcoded edge limit: use 600,000 by default for browsers/standard servers, or recommend kdf: hkdf / kdfIterations: 100_000 on constrained edge runtimes (e.g. Cloudflare Workers 100,000 cap) unless the developer specifies requirements for their own server/serverless environment."
       },
       {
         "name": "decryptedCache",
@@ -1226,7 +1226,7 @@
       {
         "name": "options.kdfIterations (arg 2)",
         "type": "number",
-        "description": "PBKDF2 iterations (default: 600,000, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted. Some cloud/edge runtimes cap WebCrypto PBKDF2 at 100,000, requiring kdfIterations: 100_000 or kdf: hkdf on the server)"
+        "description": "PBKDF2 iterations (default: 600,000, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted). No hardcoded edge limit: recommend 600,000 for browsers/standard servers, or kdfIterations: 100_000 / kdf: hkdf on capped edge runtimes (e.g. Cloudflare Workers 100,000 cap) unless the developer specifies their own server/serverless environment requirements."
       }
     ],
     "methods": [

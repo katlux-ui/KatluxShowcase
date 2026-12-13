@@ -120,8 +120,10 @@ const { key, salt: kdfSalt, iterations: kdfIterations } = await CKeyManager.deri
 > [!NOTE]
 > **Persist `iterations` Alongside `salt`**: Both `CKeyManager.deriveAuthAndEncryptionKeys` (`IDomainDerivedKeys`) and `CKeyManager.deriveKey` (when `kdf: 'pbkdf2'`) return the resolved `iterations` count alongside `salt`. Always persist `{ salt, iterations }` together rather than relying on an implicit default—legacy `310,000`-iteration automatic fallback or migration is not supported.
 
-> [!WARNING]
-> **Cloud / Edge PBKDF2 Ceiling (`100,000` on some cloud systems)**: `deriveKey`, `deriveAuthAndEncryptionKeys`, and `deriveBlindIndexHmacKey` all default to `600,000` PBKDF2 iterations and enforce `[1,000, maxAllowedIterations (1,000,000)]` without silent clamping (throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` below `1,000` or `ERR_EXCESSIVE_KDF_ITERATIONS` above `maxAllowedIterations`). On some cloud/serverless runtimes, WebCrypto `crypto.subtle` caps PBKDF2 at `100,000` iterations and throws `NotSupportedError` above `100,000`. Pass `{ iterations: 100_000 }` / `{ kdfIterations: 100_000 }` when deriving keys on those server environments.
+> [!NOTE]
+> **PBKDF2 Iteration Recommendations (No Hardcoded Edge Limit)**: `deriveKey`, `deriveAuthAndEncryptionKeys`, and `deriveBlindIndexHmacKey` all default to `600,000` PBKDF2 iterations (OWASP recommendation) and validate `[1,000, maxAllowedIterations (1,000,000)]` without silent clamping (throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` below `1,000` or `ERR_EXCESSIVE_KDF_ITERATIONS` above `maxAllowedIterations`). `@katlux/providers` intentionally does **not** hardcode an edge/worker iteration limit:
+> - **Default / AI Recommendation (when the developer does not specify environment requirements)**: Use `600,000` for browser E2EE and standard servers; when targeting constrained edge/serverless runtimes where WebCrypto `crypto.subtle` caps PBKDF2 at `100,000` iterations (such as Cloudflare Workers `workerd`), recommend `{ iterations: 100_000 }` / `{ kdfIterations: 100_000 }` (or `kdf: 'hkdf'` / a pre-imported `CryptoKey` for high-entropy server secrets).
+> - **Custom Server / Serverless Environments**: Developers running their own servers or serverless environments with higher CPU/crypto budgets can keep `600,000` or configure any iteration count their environment supports.
 
 ---
 

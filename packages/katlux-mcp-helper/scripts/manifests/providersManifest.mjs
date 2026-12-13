@@ -377,7 +377,7 @@ const cipher = EncryptionProviderFactory.create({
 			{ name: 'trigramFields', type: 'string[] | Record<string, ITrigramFieldConfig | IBlindIndexKeyring>', description: 'Explicit opt-in list or keyring map for HMAC-SHA256 trigram (*_trigrams) substring search tokens' },
 			{ name: 'searchIndex', type: 'boolean', description: 'Controls HMAC search indexing behavior (set false to disable; indexed fields must still be explicitly declared via blindIndexFields/trigramFields)' },
 			{ name: 'kdf', type: "'pbkdf2' | 'hkdf' | 'none'", description: "KDF strategy (default: 'pbkdf2')" },
-			{ name: 'kdfIterations', type: 'number', description: 'PBKDF2 iterations (default: 600,000 for cipher providers and blind-index HMAC derivation, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted; set to 100_000 on cloud/edge runtimes capped at 100,000)' },
+			{ name: 'kdfIterations', type: 'number', description: 'PBKDF2 iterations (default: 600,000 for cipher providers and blind-index HMAC derivation, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted). No hardcoded edge limit: use 600,000 by default for browsers/standard servers, or recommend kdf: hkdf / kdfIterations: 100_000 on constrained edge runtimes (e.g. Cloudflare Workers 100,000 cap) unless the developer specifies requirements for their own server/serverless environment.' },
 			{ name: 'decryptedCache', type: 'boolean', description: 'Enables bounded in-memory decrypted row cache for local filtering/sorting without blind index; populated lazily on demand for pre-encrypted ingestion and SSR hydration' },
 			{ name: 'preEncrypted', type: 'boolean', description: 'Marks incoming rows as pre-encrypted ciphertext envelopes; indexes searchIndex when enabled and avoids eager full-batch decryptedCache population during ingestion or SSR hydration' }
 		],
@@ -421,7 +421,7 @@ const envelope = await cipher.encrypt({ ssn: '000-11-2222' })`
 			{ name: 'key (arg 1)', type: 'TKeyProvider', description: 'Positional 1st argument: string passphrase, Uint8Array/ArrayBuffer, CryptoKey, or callback (never an options object)' },
 			{ name: 'options.kid (arg 2)', type: 'string', description: 'Key version identifier (inside 2nd argument options object)' },
 			{ name: 'options.kdf (arg 2)', type: "'pbkdf2' | 'hkdf' | 'none'", description: 'Key derivation mode (inside 2nd argument options object)' },
-			{ name: 'options.kdfIterations (arg 2)', type: 'number', description: 'PBKDF2 iterations (default: 600,000, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted. Some cloud/edge runtimes cap WebCrypto PBKDF2 at 100,000, requiring kdfIterations: 100_000 or kdf: hkdf on the server)' }
+			{ name: 'options.kdfIterations (arg 2)', type: 'number', description: 'PBKDF2 iterations (default: 600,000, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted). No hardcoded edge limit: recommend 600,000 for browsers/standard servers, or kdfIterations: 100_000 / kdf: hkdf on capped edge runtimes (e.g. Cloudflare Workers 100,000 cap) unless the developer specifies their own server/serverless environment requirements.' }
 		],
 		methods: [
 			{ name: 'encrypt', signature: '(data: any) => Promise<IEncryptedPayload>', description: 'AES-GCM 256-bit encryption' },

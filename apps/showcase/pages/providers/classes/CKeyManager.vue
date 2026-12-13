@@ -191,8 +191,8 @@ KTabs
 							td
 								| Derives a domain-separated HMAC-SHA256 key for #[code CSearchIndex] blind indexing via PBKDF2 (default #[code 600,000] iterations) + HKDF.
 								br
-								strong ⚠️ Edge / Serverless Warning: 
-								| Cloudflare Workers caps WebCrypto PBKDF2 at #[code 100,000] iterations — pass #[code { kdfIterations: 100_000 }] when deriving blind index keys on edge servers.
+								strong 💡 Edge / Serverless Recommendation (No Hardcoded Limit): 
+								| #[code @katlux/providers] does not hardcode an edge limit, so servers and serverless runtimes with higher CPU/crypto budgets can use #[code 600,000]+ iterations. For constrained edge runtimes (such as Cloudflare Workers, which caps WebCrypto PBKDF2 at #[code 100,000]), we recommend passing #[code { kdfIterations: 100_000 }] or a pre-imported #[code CryptoKey].
 
 			KPanel
 				template(#header) Digital Signatures &amp; Access Grants

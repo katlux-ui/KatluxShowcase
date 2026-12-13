@@ -79,10 +79,10 @@ KTabs
 								code number
 							td 600,000
 							td
-								| Number of hash rounds (PBKDF2 only). Defaults to #[code 600,000] per OWASP guidelines for browser E2EE, and the resolved count is returned alongside #[code salt] by #[code CKeyManager.deriveKey] and #[code CKeyManager.deriveAuthAndEncryptionKeys].
+								| Number of hash rounds (PBKDF2 only). Defaults to #[code 600,000] per OWASP guidelines for browser E2EE and standard servers, and the resolved count is returned alongside #[code salt] by #[code CKeyManager.deriveKey] and #[code CKeyManager.deriveAuthAndEncryptionKeys].
 								br
-								strong ⚠️ Edge / Serverless Runtime Limit: 
-								| Cloudflare Workers (#[code workerd]) caps WebCrypto PBKDF2 at #[code 100,000] iterations and throws #[code NotSupportedError] unless #[code iterations: 100_000] (or #[code kdf: 'hkdf'] for high-entropy keys) is configured when deriving keys on the server.
+								strong 💡 Edge / Serverless Recommendation (No Hardcoded Limit): 
+								| No edge iteration limit is hardcoded in #[code @katlux/providers] (validated within #[code [1,000, maxAllowedIterations]]). When targeting constrained edge runtimes such as Cloudflare Workers (#[code workerd], which caps WebCrypto PBKDF2 at #[code 100,000]), we recommend #[code iterations: 100_000] (or #[code kdf: 'hkdf'] / raw 32-byte keys for high-entropy secrets) unless your server or serverless environment supports higher counts.
 						tr
 							td hash
 							td

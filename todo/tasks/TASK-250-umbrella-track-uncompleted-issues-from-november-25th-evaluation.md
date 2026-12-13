@@ -33,7 +33,7 @@ Track completion of BUG-124..BUG-132 and TASK-236..TASK-249 from the November 25
 - [ ] BUG-131: Fix KDatePicker formatted string model losing format context in calendar highlight and input comparison
 - [ ] BUG-132: Route active BUG and DEBT items into their own sections in todo/INDEX.md
 - [ ] TASK-236: Return PBKDF2 iterations from CKeyManager derivations and support legacy 310k blind-index key migration
-- [ ] TASK-237: Add library-level edge/Cloudflare Workers PBKDF2 runtime limit handling and edge KDF constant in @katlux/providers
+- [x] TASK-237: Add library-level edge/Cloudflare Workers PBKDF2 runtime limit handling and edge KDF constant in @katlux/providers
 - [ ] TASK-238: Add opt-in POST JSON-body query transport for encrypted server filters
 - [ ] TASK-239: Optimize client-side CSearchIndex indexing CPU time and memory footprint
 - [ ] TASK-240: Expose fetchAll opt-out prop across all 6 chart components and support reactive fetchAll in useChartData
