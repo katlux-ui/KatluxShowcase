@@ -45,6 +45,7 @@
 | `[TASK-229]` | `[x] CLOSED` | `v0.5.0-opensource` | `@katlux/mcp-core` | Security: Bound regex/parsing CPU time and JSON nesting depth | [TASK-229](tasks/TASK-229-security-bound-regex-parsing-cpu-time-and-json-nesting-depth.md) |
 | `[TASK-230]` | `[x] CLOSED` | `post-opensource` | `@katlux/providers` | Move cleanupExpired() invocation out of ACacheProvider constructor into concrete subclasses | [TASK-230](tasks/TASK-230-move-cleanup-expired-out-of-acacheprovider-constructor.md) |
 | `[TASK-231]` | `[ ] TODO` | `TBD` | — | Optional: Add Nitro GET-only caching and reduce cold-start CPU in showcase API handlers | [TASK-231](tasks/TASK-231-optional-add-nitro-get-only-caching-and-reduce-cold-start-cpu-in.md) |
+| `[TASK-235]` | `[ ] TODO` | `TBD` | Test Runner | Enable parallel workers for Playwright E2E and BDD test suites | [TASK-235](tasks/TASK-235-enable-parallel-workers-for-playwright-e2e-and-bdd-test-suites.md) |
 
 ---
 
