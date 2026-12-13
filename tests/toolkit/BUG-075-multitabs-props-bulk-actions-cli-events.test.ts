@@ -2,19 +2,19 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, ref, nextTick } from 'vue'
 import { EventEmitter } from 'events'
-import MultiTabs from '../../packages/katlux-toolkit/src/runtime/components/KMultiTabs/MultiTabs.global.vue'
-import KMultiTabs from '../../packages/katlux-toolkit/src/runtime/components/KMultiTabs/KMultiTabs.global.vue'
-import { getApplicableRows } from '../../packages/katlux-toolkit/src/runtime/components/KBulkActions/KBulkActions.logic'
+import MultiTabs from '#toolkit/components/KMultiTabs/MultiTabs.global.vue'
+import KMultiTabs from '#toolkit/components/KMultiTabs/KMultiTabs.global.vue'
+import { getApplicableRows } from '#toolkit/components/KBulkActions/KBulkActions.logic'
 import { resolveMcpCommand, runCli } from '../../packages/katlux-toolkit/bin/cli.mjs'
-import KDataIterator from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDataIterator.global.vue'
-import KDatePicker from '../../packages/katlux-toolkit/src/runtime/components/KDatePicker/KDatePicker.global.vue'
-import KTreePicker from '../../packages/katlux-toolkit/src/runtime/components/KTreePicker/KTreePicker.global.vue'
-import KTree from '../../packages/katlux-toolkit/src/runtime/components/KTree/KTree.global.vue'
-import KGantt from '../../packages/katlux-toolkit/src/runtime/components/KGantt/KGantt.global.vue'
-import { clearDeprecationWarnings } from '../../packages/katlux-toolkit/src/runtime/utils/deprecation'
-import { CFlatClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CFlatClientDataProvider'
-import { CTreeClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CTreeClientDataProvider'
-import type { IKDatatableAction } from '../../packages/katlux-providers/services/types'
+import KDataIterator from '#toolkit/components/KDatatable/KDataIterator.global.vue'
+import KDatePicker from '#toolkit/components/KDatePicker/KDatePicker.global.vue'
+import KTreePicker from '#toolkit/components/KTreePicker/KTreePicker.global.vue'
+import KTree from '#toolkit/components/KTree/KTree.global.vue'
+import KGantt from '#toolkit/components/KGantt/KGantt.global.vue'
+import { clearDeprecationWarnings } from '#toolkit/utils/deprecation'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
+import type { IKDatatableAction } from '#providers/types'
 
 describe('BUG-075: MultiTabs Props, KBulkActions Minification, Windows CLI & Event Aliases', () => {
 	beforeEach(() => {
@@ -201,8 +201,8 @@ describe('BUG-075: MultiTabs Props, KBulkActions Minification, Windows CLI & Eve
 		})
 	})
 
-	describe('4. Backward-Compatible Event Aliases & Dev-Mode Deprecation Warnings', () => {
-		it('KDataIterator emits both canonical update:* and legacy update:page, page-change, update:itemsPerPage, search-change', async () => {
+	describe('4. Canonical Event Emission (Legacy Event Aliases Removed)', () => {
+		it('KDataIterator emits only canonical update:* events once without legacy aliases or warnings', async () => {
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => { })
 			const dp = new CFlatClientDataProvider({ pageSize: 2 })
 			await dp.setData([
@@ -213,10 +213,12 @@ describe('BUG-075: MultiTabs Props, KBulkActions Minification, Windows CLI & Eve
 			])
 
 			const pageChangeSpy = vi.fn()
+			const canonicalPageSpy = vi.fn()
 			const wrapper = mount(KDataIterator, {
 				props: {
 					dataProvider: dp,
 					search: '',
+					'onUpdate:currentPage': canonicalPageSpy,
 					'onPage-change': pageChangeSpy
 				},
 				global: {
@@ -225,7 +227,7 @@ describe('BUG-075: MultiTabs Props, KBulkActions Minification, Windows CLI & Eve
 						KGrid: { template: '<div><slot /></div>' },
 						KBulkActions: { template: '<div />' },
 						KPagination: {
-							template: '<button class="next-page" @click="$emit(\'update:currentPage\', 2)" />'
+							template: '<div><button class="next-page" @click="$emit(\'update:currentPage\', 2)" /><button class="resize-page" @click="$emit(\'update:pageSize\', 3)" /></div>'
 						}
 					}
 				}
@@ -235,57 +237,32 @@ describe('BUG-075: MultiTabs Props, KBulkActions Minification, Windows CLI & Eve
 			await wrapper.find('.next-page').trigger('click')
 			await nextTick()
 
-			expect(wrapper.emitted('update:currentPage')?.[0]).toEqual([2])
-			expect(wrapper.emitted('update:page')?.[0]).toEqual([2])
-			expect(wrapper.emitted('page-change')?.[0]).toEqual([2])
-			expect(pageChangeSpy).toHaveBeenCalledWith(2)
-			expect(warnSpy).toHaveBeenCalledWith(
-				expect.stringContaining('<KDataIterator> event "@page-change" is deprecated')
-			)
+			expect(canonicalPageSpy).toHaveBeenCalledTimes(1)
+			expect(canonicalPageSpy).toHaveBeenCalledWith(2)
+			expect(wrapper.emitted('update:currentPage')).toEqual([[2]])
+			expect(wrapper.emitted('update:page')).toBeUndefined()
+			expect(wrapper.emitted('page-change')).toBeUndefined()
+			expect(pageChangeSpy).not.toHaveBeenCalled()
 
-			// Verify search-change and update:itemsPerPage aliases
+			// Verify canonical update:search and update:pageSize without legacy aliases or duplicate emits
 			await wrapper.setProps({ search: 'Item' })
 			await nextTick()
-			expect(wrapper.emitted('update:search')?.[0]).toEqual(['Item'])
-			expect(wrapper.emitted('search-change')?.[0]).toEqual(['Item'])
+			expect(wrapper.emitted('update:search')).toEqual([['Item']])
+			expect(wrapper.emitted('search-change')).toBeUndefined()
+
+			await wrapper.find('.resize-page').trigger('click')
+			await nextTick()
+			expect(wrapper.emitted('update:pageSize')).toEqual([[3]])
+			expect(wrapper.emitted('update:itemsPerPage')).toBeUndefined()
 
 			dp.setPageSize(4)
 			await nextTick()
-			expect(wrapper.emitted('update:pageSize')?.[0]).toEqual([4])
-			expect(wrapper.emitted('update:itemsPerPage')?.[0]).toEqual([4])
-		})
-
-		it('KDataIterator does NOT log deprecation warnings when only canonical update:currentPage listener is used', async () => {
-			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => { })
-			const dp = new CFlatClientDataProvider({ pageSize: 2 })
-			await dp.setData([{ id: 1, name: 'A' }, { id: 2, name: 'B' }, { id: 3, name: 'C' }])
-
-			const canonicalSpy = vi.fn()
-			const wrapper = mount(KDataIterator, {
-				props: {
-					dataProvider: dp,
-					'onUpdate:currentPage': canonicalSpy
-				},
-				global: {
-					stubs: {
-						KLoader: { template: '<div />' },
-						KGrid: { template: '<div><slot /></div>' },
-						KBulkActions: { template: '<div />' },
-						KPagination: {
-							template: '<button class="next-page" @click="$emit(\'update:currentPage\', 2)" />'
-						}
-					}
-				}
-			})
-
-			await wrapper.find('.next-page').trigger('click')
-			await nextTick()
-
-			expect(canonicalSpy).toHaveBeenCalledWith(2)
+			expect(wrapper.emitted('update:pageSize')).toEqual([[3], [4]])
+			expect(wrapper.emitted('update:itemsPerPage')).toBeUndefined()
 			expect(warnSpy).not.toHaveBeenCalled()
 		})
 
-		it('KDatePicker emits both update:modelValue and legacy change with deprecation warning when @change is attached', async () => {
+		it('KDatePicker emits only update:modelValue and update:day without legacy change event or warning', async () => {
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => { })
 			const changeSpy = vi.fn()
 			const selectedDate = new Date(2026, 4, 15)
@@ -310,16 +287,13 @@ describe('BUG-075: MultiTabs Props, KBulkActions Minification, Windows CLI & Eve
 			await wrapper.find('.pick-day').trigger('click')
 			await nextTick()
 
-			expect(wrapper.emitted('update:modelValue')).toBeTruthy()
-			expect(wrapper.emitted('change')).toBeTruthy()
-			expect(changeSpy).toHaveBeenCalledTimes(1)
-			expect(changeSpy.mock.calls[0][0]).toEqual(selectedDate)
-			expect(warnSpy).toHaveBeenCalledWith(
-				expect.stringContaining('<KDatePicker> event "@change" is deprecated')
-			)
+			expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([selectedDate])
+			expect(wrapper.emitted('change')).toBeUndefined()
+			expect(changeSpy).not.toHaveBeenCalled()
+			expect(warnSpy).not.toHaveBeenCalled()
 		})
 
-		it('KTreePicker emits both update:modelValue and legacy change when a node is selected', async () => {
+		it('KTreePicker emits only update:modelValue once without legacy change or scroll-state-change events', async () => {
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => { })
 			const changeSpy = vi.fn()
 			const dp = new CTreeClientDataProvider({
@@ -352,15 +326,14 @@ describe('BUG-075: MultiTabs Props, KBulkActions Minification, Windows CLI & Eve
 			await wrapper.find('.node-label').trigger('click')
 			await nextTick()
 
-			expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([1])
-			expect(wrapper.emitted('change')?.[0]).toEqual([1])
-			expect(changeSpy).toHaveBeenCalledWith(1)
-			expect(warnSpy).toHaveBeenCalledWith(
-				expect.stringContaining('<KTreePicker> event "@change" is deprecated')
-			)
+			expect(wrapper.emitted('update:modelValue')).toEqual([[1]])
+			expect(wrapper.emitted('change')).toBeUndefined()
+			expect(wrapper.emitted('scroll-state-change')).toBeUndefined()
+			expect(changeSpy).not.toHaveBeenCalled()
+			expect(warnSpy).not.toHaveBeenCalled()
 		})
 
-		it('KGantt emits both update:task and legacy task-change with deprecation warning when @task-change is attached', async () => {
+		it('KGantt emits only update:task without legacy task-change event or warning', async () => {
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => { })
 			const taskChangeSpy = vi.fn()
 			const dp = new CFlatClientDataProvider({ pageSize: 10 })
@@ -398,49 +371,10 @@ describe('BUG-075: MultiTabs Props, KBulkActions Minification, Windows CLI & Eve
 			presetComp.vm.$emit('update:task', payload)
 			await nextTick()
 
-			expect(wrapper.emitted('update:task')?.[0]).toEqual([payload])
-			expect(wrapper.emitted('task-change')?.[0]).toEqual([payload])
-			expect(taskChangeSpy).toHaveBeenCalledWith(payload)
-			expect(warnSpy).toHaveBeenCalledWith(
-				expect.stringContaining('<KGantt> event "@task-change" is deprecated')
-			)
-		})
-
-		it('suppresses deprecation warnings in production mode (NODE_ENV === "production")', async () => {
-			const originalEnv = process.env.NODE_ENV
-			process.env.NODE_ENV = 'production'
-			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => { })
-
-			try {
-				const dp = new CFlatClientDataProvider({ pageSize: 2 })
-				await dp.setData([{ id: 1, name: 'A' }, { id: 2, name: 'B' }, { id: 3, name: 'C' }])
-				const pageChangeSpy = vi.fn()
-
-				const wrapper = mount(KDataIterator, {
-					props: {
-						dataProvider: dp,
-						'onPage-change': pageChangeSpy
-					},
-					global: {
-						stubs: {
-							KLoader: { template: '<div />' },
-							KGrid: { template: '<div><slot /></div>' },
-							KBulkActions: { template: '<div />' },
-							KPagination: {
-								template: '<button class="next-page" @click="$emit(\'update:currentPage\', 2)" />'
-							}
-						}
-					}
-				})
-
-				await wrapper.find('.next-page').trigger('click')
-				await nextTick()
-
-				expect(pageChangeSpy).toHaveBeenCalledWith(2)
-				expect(warnSpy).not.toHaveBeenCalled()
-			} finally {
-				process.env.NODE_ENV = originalEnv
-			}
+			expect(wrapper.emitted('update:task')).toEqual([[payload]])
+			expect(wrapper.emitted('task-change')).toBeUndefined()
+			expect(taskChangeSpy).not.toHaveBeenCalled()
+			expect(warnSpy).not.toHaveBeenCalled()
 		})
 	})
 })

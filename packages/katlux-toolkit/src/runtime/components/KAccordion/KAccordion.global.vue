@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import { useKAccordionLogic, KAccordionDefaultProps, type KAccordionProps, type KAccordionEmits } from './KAccordion.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import { computed } from 'vue'
 import KAccordionDefault from '../../presets/default/components/KAccordion/KAccordion.vue'
 
 const props = defineProps(KAccordionDefaultProps)

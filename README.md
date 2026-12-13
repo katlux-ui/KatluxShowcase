@@ -3,25 +3,59 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![Release Channel](https://img.shields.io/badge/channel-alpha-orange.svg)](./CHANGELOG.md)
 
-Katlux is a modern, high-performance UI toolkit, data provider engine, and theming framework for Nuxt 3 / Vue 3 applications.
+**Katlux** is a modern, high-performance UI toolkit, reactive data provider engine, and stacked theming framework for **Nuxt 3 / Vue 3** applications.
 
-🌐 **Website**: [katlux.dev](https://katlux.dev) &nbsp;|&nbsp; 💬 **Community**: [GitHub Discussions](https://github.com/katlux-ui/KatluxShowcase/discussions) &nbsp;|&nbsp; 📋 **Changelog**: [CHANGELOG.md](./CHANGELOG.md)
+🚀 **[Live Demo (katlux.dev)](https://katlux.dev)** &nbsp;|&nbsp; 💬 **[GitHub Discussions](https://github.com/katlux-ui/KatluxShowcase/discussions)** &nbsp;|&nbsp; 📋 **[Changelog](./CHANGELOG.md)**
 
-> ⚠️ **Katlux is currently in alpha.** APIs and features may evolve between releases. Review [CHANGELOG.md](./CHANGELOG.md) for breaking changes and migration guides, and check [CONTRIBUTING.md](./CONTRIBUTING.md) to get involved!
+> [!NOTE]
+> **Katlux is currently in public alpha.** APIs and features may evolve between releases. Review [CHANGELOG.md](./CHANGELOG.md) for breaking changes and migration guides, and check [CONTRIBUTING.md](./CONTRIBUTING.md) to get involved.
+
+## Why Katlux?
+
+- **Stacked Presets & Theming**: Compose and override design presets at runtime (e.g. `['dark', 'modern']` over `default`) with zero-runtime CSS custom properties.
+- **Headless Reactive DataProviders**: Built-in pagination, sorting, filtering, batch ingestion, and client/server caching via `@katlux/providers`.
+- **Optional Searchable Encryption**: Client-side AEAD (`AES-GCM`) and searchable encryption for sensitive tabular datasets out of the box.
+- **AI & MCP-Native Tooling**: Ships modular AI skills (`npx @katlux/toolkit@alpha katlux-ai-init --all`) and MCP servers (`@katlux/mcp-core`, `@katlux/mcp-helper`, `@katlux/mcp-workflow`) for coding assistants.
+
+## Usage Example
+
+```vue
+<script setup lang="ts">
+import { CFlatClientDataProvider } from '@katlux/providers'
+
+const provider = new CFlatClientDataProvider({ pageSize: 5 })
+
+await provider.setData([
+  { id: 1, name: 'Ada Lovelace', role: 'Architect', status: 'Active' },
+  { id: 2, name: 'Alan Turing', role: 'Researcher', status: 'Active' },
+  { id: 3, name: 'Grace Hopper', role: 'Compiler Lead', status: 'Active' },
+])
+</script>
+
+<template>
+  <KDatatable
+    :data-provider="provider"
+    :column-headers="{ id: 'ID', name: 'Name', role: 'Role', status: 'Status' }"
+  />
+</template>
+```
 
 ## Packages
 
 | Package | Version | Description | Install Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.1-alpha.147` | Core UI toolkit, components, presets, and Nuxt module | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.1-alpha.134` | Data providers, client/server caching, AEAD & searchable encryption | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.1-alpha.121` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.1-alpha.52` | Dark mode preset & styling variables | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.1-alpha.121` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.1-alpha.121` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
-| `@katlux/mcp-core` | `0.1.0-alpha.26` | Model Context Protocol (MCP) core server & plugin host | `npm install @katlux/mcp-core@alpha` |
-| `@katlux/mcp-helper` | `0.1.0-alpha.26` | Katlux UI & DataProvider MCP tools plugin | `npm install @katlux/mcp-helper@alpha` |
-| `@katlux/mcp-workflow` | `0.1.0-alpha.26` | Schema-enforced AI task & workflow MCP plugin | `npm install @katlux/mcp-workflow@alpha` |
+| `@katlux/toolkit` | `0.1.1-alpha.149` | Core UI toolkit, components, presets, and Nuxt module | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.1.1-alpha.136` | Data providers, client/server caching, AEAD & searchable encryption | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.1.1-alpha.123` | Modern design preset & styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.1.1-alpha.54` | Dark mode preset & styling variables | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.1.1-alpha.123` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.1.1-alpha.123` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/mcp-core` | `0.1.0-alpha.28` | Model Context Protocol (MCP) core server & plugin host | `npm install @katlux/mcp-core@alpha` |
+| `@katlux/mcp-helper` | `0.1.0-alpha.28` | Katlux UI & DataProvider MCP tools plugin | `npm install @katlux/mcp-helper@alpha` |
+| `@katlux/mcp-workflow` | `0.1.0-alpha.28` | Schema-enforced AI task & workflow MCP plugin | `npm install @katlux/mcp-workflow@alpha` |
+
+> [!IMPORTANT]
+> Katlux packages are published under the `@alpha` dist-tag on npm. Always append `@alpha` when installing or running CLI commands (plain `npm install @katlux/toolkit` or unversioned `npx @katlux/toolkit` resolves to an older unsupported `latest` snapshot).
 
 ## Quick Start
 
@@ -62,7 +96,7 @@ Katlux ships modular AI skill files and an index (`KATLUX_INDEX.md`) that docume
 **Add the AI skills to your project with a single command:**
 
 ```bash
-npx @katlux/toolkit katlux-ai-init --all
+npx @katlux/toolkit@alpha katlux-ai-init --all
 ```
 
 This installs focused skill files and the skill routing index at:
@@ -77,6 +111,7 @@ Re-run the command at any time to pull the latest version of the skills.
 
 - **GitHub Repository**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase)
 - **Contributing Guide**: [CONTRIBUTING.md](./CONTRIBUTING.md)
+- **Security Policy**: [SECURITY.md](./SECURITY.md)
 - **Changelog & Migration Guide**: [CHANGELOG.md](./CHANGELOG.md)
 - **Interactive Showcase**: Run `npm run dev` in this monorepo to view component documentation and live examples.
 

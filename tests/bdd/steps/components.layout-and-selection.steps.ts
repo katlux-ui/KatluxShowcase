@@ -243,10 +243,11 @@ Given('views the {string} showcase section', async ({ page }, arg: string) => {
 
 // From: docs/features/components/selection-controls.feature:31:5
 Given('the combobox is connected to a CFlatClientDataProvider with {int} items and pageSize {int}', async ({ page }, arg: number, arg1: number) => {
-	expect(arg).toBeGreaterThan(0)
-	expect(arg1).toBeGreaterThan(0)
-	const combobox = page.locator('.k-combobox, .KCombobox').first()
-	await expect(combobox).toBeVisible({ timeout: 5000 })
+	const section = page.locator('.showcase-viewer:has-text("Virtual Scrolling & Virtual Pagination")').first()
+	await expect(section).toBeVisible({ timeout: 5000 })
+	await expect(section).toContainText(String(arg))
+	await expect(section).toContainText(new RegExp(`page\\s*size\\s*(?:of\\s*)?${arg1}`, 'i'))
+	await expect(section.locator('.KCombobox').first()).toBeVisible({ timeout: 5000 })
 })
 
 // From: docs/features/components/selection-controls.feature:32:5
@@ -360,9 +361,10 @@ Then('previously selected {string} becomes unselected', async ({ page }, arg: st
 
 // From: docs/features/components/selection-controls.feature:62:5
 When('the user drags the slider thumb from {int} to {int}', async ({ page }, arg: number, arg1: number) => {
-	expect(arg).toBeGreaterThanOrEqual(0)
 	const slider = page.locator('.KSlider input[type="range"]').first()
 	await expect(slider).toBeVisible({ timeout: 5000 })
+	await slider.fill(String(arg))
+	await expect(slider).toHaveValue(String(arg), { timeout: 5000 })
 	await slider.fill(String(arg1))
 })
 

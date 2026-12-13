@@ -4,8 +4,8 @@
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CAPIFlatServerDataProvider`, `CAPITreeServerDataProvider`, Server Middleware
-- **Related RFC**: `[RFC-001]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/RFC-001-encrypted-search-and-filtering.md)
-- **Related Task**: `[TASK-031]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-031-encrypted-range-queries-shadow-bucketing.md)
+- **Related RFC**: [`RFC-001`](./RFC-001-encrypted-search-and-filtering.md)
+- **Related Task**: [`TASK-031`](./TASK-031-encrypted-range-queries-shadow-bucketing.md)
 - **Assignee**: Closed by AI Agent
 
 ---

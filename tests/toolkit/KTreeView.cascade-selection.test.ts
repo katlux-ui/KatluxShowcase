@@ -1,17 +1,17 @@
 import { describe, it, expect } from 'vitest'
 import { ref } from 'vue'
 import { mount } from '@vue/test-utils'
-import { CFlatClientDataProvider, CTreeClientDataProvider } from '../../packages/katlux-providers/services'
-import { useKTreeViewLogic } from '../../packages/katlux-toolkit/src/runtime/components/KTreeView/KTreeView.logic'
-import { useVirtualDataset } from '../../packages/katlux-toolkit/src/runtime/composables/useVirtualDataset'
-import KTreeView from '../../packages/katlux-toolkit/src/runtime/components/KTreeView/KTreeView.global.vue'
-import KDatatable from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDatatable.global.vue'
-import KTreeCell from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KTreeView/KTreeCell.vue'
-import KCheckbox from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KCheckbox/KCheckbox.vue'
-import KDatatableModern from '../../packages/katlux-preset-modern/src/runtime/components/KDatatable/KDatatable.vue'
-import KCheckboxModern from '../../packages/katlux-preset-modern/src/runtime/components/KCheckbox/KCheckbox.vue'
+import { CFlatClientDataProvider, CTreeClientDataProvider } from '@katlux/providers'
+import { useKTreeViewLogic } from '#toolkit/components/KTreeView/KTreeView.logic'
+import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
+import KTreeView from '#toolkit/components/KTreeView/KTreeView.global.vue'
+import KDatatable from '#toolkit/components/KDatatable/KDatatable.global.vue'
+import KTreeCell from '#toolkit/presets/default/components/KTreeView/KTreeCell.vue'
+import KCheckbox from '#toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
+import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
+import KCheckboxModern from '#preset-modern/components/KCheckbox/KCheckbox.vue'
 
-interface SampleNode {
+type SampleNode = {
 	id: number
 	parentId: number | null
 	name: string
@@ -79,7 +79,7 @@ describe('KTreeView & useVirtualDataset descendant cascade selection (BUG-089)',
 		toggleRowSelection(projects)
 
 		// Projects (5) -> WebApp (6) -> (7, 8, 9) + MobileApp (10)
-		expect(selectedRows.value.map(r => r.id).sort((a, b) => a - b)).toEqual([5, 6, 7, 8, 9, 10])
+		expect(selectedRows.value.map(r => Number(r.id)).sort((a, b) => a - b)).toEqual([5, 6, 7, 8, 9, 10])
 
 		// Expanding collapsed parent reveals selected descendants
 		toggleNode(5)
@@ -89,12 +89,12 @@ describe('KTreeView & useVirtualDataset descendant cascade selection (BUG-089)',
 
 		// Unchecking a child removes it and its ancestors (WebApp, Projects) while keeping siblings selected
 		toggleRowSelection(indexHtml)
-		expect(selectedRows.value.map(r => r.id).sort((a, b) => a - b)).toEqual([8, 9, 10])
+		expect(selectedRows.value.map(r => Number(r.id)).sort((a, b) => a - b)).toEqual([8, 9, 10])
 		expect(isRowSelected(projects)).toBe(false)
 
 		// Re-selecting Projects checks the full branch again without duplicates
 		toggleRowSelection(projects)
-		expect(selectedRows.value.map(r => r.id).sort((a, b) => a - b)).toEqual([5, 6, 7, 8, 9, 10])
+		expect(selectedRows.value.map(r => Number(r.id)).sort((a, b) => a - b)).toEqual([5, 6, 7, 8, 9, 10])
 
 		// Unchecking Projects clears the entire branch
 		toggleRowSelection(projects)
@@ -119,7 +119,7 @@ describe('KTreeView & useVirtualDataset descendant cascade selection (BUG-089)',
 
 		// Unchecking WebApp excludes WebApp + (7, 8, 9)
 		toggleRowSelection(webApp)
-		expect(unselectedRows.value.map(r => r.id).sort((a, b) => a - b)).toEqual([6, 7, 8, 9])
+		expect(unselectedRows.value.map(r => Number(r.id)).sort((a, b) => a - b)).toEqual([6, 7, 8, 9])
 		expect(isRowSelected({ id: 7 })).toBe(false)
 		expect(isRowSelected({ id: 1 })).toBe(true)
 
@@ -145,7 +145,7 @@ describe('KTreeView & useVirtualDataset descendant cascade selection (BUG-089)',
 		})
 
 		toggleRowSelection({ id: 1, parentId: 2, name: 'Node A' })
-		expect(selectedRows.value.map(r => r.id).sort((a, b) => a - b)).toEqual([1, 2])
+		expect(selectedRows.value.map(r => Number(r.id)).sort((a, b) => a - b)).toEqual([1, 2])
 	})
 
 	it('wires KTreeView + default KDatatable + KCheckbox DOM checkboxes with header indeterminate state', async () => {

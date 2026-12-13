@@ -1,5 +1,4 @@
-import { ECacheStrategy } from '../types'
-import type { IDataProviderOptions, IProviderEncryptionOptions } from '../types'
+import type { ECacheStrategy, IDataProviderOptions, IProviderEncryptionOptions, TDataRow } from '../types'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
 import {
 	getCipherProvider,
@@ -21,7 +20,7 @@ export {
 	encryptRowsChunked
 }
 
-export abstract class AAPIDataProvider {
+export abstract class AAPIDataProvider<TRow = TDataRow> {
 	apiUrl: string = ""
 	cacheStrategy: ECacheStrategy | null = null
 	cacheLifetime: number = 60 * 1000
@@ -56,7 +55,7 @@ export abstract class AAPIDataProvider {
 	}
 
 	abstract setAPIUrl(url: string): void
-	abstract create(item: any): Promise<void>
-	abstract update(item: any): Promise<void>
-	abstract delete(items: any[]): Promise<void>
+	abstract create(item: TRow): Promise<void>
+	abstract update(item: TRow): Promise<void>
+	abstract delete(items: TRow[]): Promise<void>
 }

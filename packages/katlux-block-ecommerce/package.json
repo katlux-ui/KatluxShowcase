@@ -1,9 +1,24 @@
 {
 	"name": "@katlux/block-ecommerce",
-	"version": "0.1.1-alpha.121",
+	"version": "0.1.1-alpha.123",
 	"description": "Pre-built eCommerce block components for Katlux toolkit",
 	"author": "Katlux",
 	"license": "Apache-2.0",
+	"homepage": "https://katlux.dev",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/katlux-ui/KatluxShowcase.git",
+		"directory": "packages/katlux-block-ecommerce"
+	},
+	"keywords": [
+		"katlux",
+		"ecommerce",
+		"blocks",
+		"nuxt",
+		"vue",
+		"ui",
+		"components"
+	],
 	"publishConfig": {
 		"access": "public"
 	},
@@ -20,7 +35,11 @@
 			"require": "./dist/module.mjs"
 		},
 		"./package.json": "./package.json",
-		"./components/*": "./dist/runtime/components/*"
+		"./components/*": "./dist/runtime/components/*",
+		"./types": {
+			"types": "./types.ts",
+			"default": "./types.ts"
+		}
 	},
 	"sideEffects": [
 		"**/*.css",
@@ -28,13 +47,14 @@
 		"**/*.sass"
 	],
 	"dependencies": {
-		"@katlux/providers": "^0.1.1-alpha.134",
-		"@katlux/toolkit": "^0.1.1-alpha.147",
+		"@katlux/providers": "^0.1.1-alpha.136",
+		"@katlux/toolkit": "^0.1.1-alpha.149",
 		"@nuxt/kit": "^3.12.0",
 		"pug": "^3.0.0",
 		"sass": "^1.80.0"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"types.ts"
 	]
 }

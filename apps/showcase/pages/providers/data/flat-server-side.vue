@@ -96,6 +96,11 @@ KTabs
 							td boolean
 							td true
 							td Enables request deduplication
+						tr
+							td maxCandidateRefillPages
+							td number
+							td 3
+							td Bounded cap on sequential server page fetches per page load or range fill during encrypted candidate verification (hard cap: 20)
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Reactive state and methods for server-side processing.
@@ -117,7 +122,15 @@ KTabs
 						tr
 							td rowCount
 							td Ref&lt;number&gt;
-							td Total record count reported by the handler
+							td Total record count reported by the handler (upper-bound approximation while encrypted candidate verification has unverified server pages remaining)
+						tr
+							td isRowCountApproximate
+							td boolean
+							td True while encrypted candidate verification has unverified server candidate pages remaining; transitions to false once the stream is exhausted
+						tr
+							td rowCountMeta
+							td IRowCountMeta
+							td Structured accuracy metadata (accuracy, verifiedCount, upperBound, hasMore, refillCapped, refillPagesFetched) for encrypted pagination totals
 						tr
 							td loading
 							td Ref&lt;boolean&gt;
@@ -126,6 +139,22 @@ KTabs
 							td pageData
 							td Ref&lt;any[]&gt;
 							td Current page results
+						tr
+							td unpaginatedData
+							td TRow[] | null
+							td Cached unpaginated rows from fetchAll() for the active query signature (null when invalidated)
+						tr
+							td allData
+							td TRow[]
+							td Returns cached unpaginatedData when valid for the current query, otherwise current page rows
+						tr
+							td hasPendingDebounce
+							td boolean
+							td True while a debounced filter or sort load is still pending
+						tr
+							td fetchAll
+							td (opts?: { disableCache?: boolean; signal?: AbortSignal }) => Promise&lt;TRow[]&gt;
+							td Side-channel fetch for the full unpaginated dataset (pageSize: 0) into unpaginatedData/allData without mutating pageData, currentPage, pageSize, or rowCount; discards stale/aborted responses and invalidates on filter, sort, refresh, encryption, or handler changes
 						tr
 							td setPageDataHandler
 							td
@@ -173,6 +202,42 @@ KTabs
 					    ]
 					}
 			p.api-description The #[code id] field name is configurable via the #[code idKey] constructor option.
+		KPanel
+			template(#header) Protected Extension Hooks (Subclassing)
+			p.api-description
+				strong Advanced / Internal Subclassing API: 
+				| The following #[code protected] methods are intended strictly for subclasses extending #[code CFlatServerDataProvider] (such as #[code CAPIFlatServerDataProvider]), not as standard public API.
+			table.api-table
+				thead
+					tr
+						th Method
+						th Signature
+						th Description
+				tbody
+					tr
+						td
+							code protected _invalidateUnpaginatedData
+						td
+							code _invalidateUnpaginatedData(): void
+						td Clears cached #[code fetchAll()] unpaginated results and increments the internal fetch request ID to discard in-flight responses.
+					tr
+						td
+							code protected _invalidateRangeCache
+						td
+							code _invalidateRangeCache(): void
+						td Clears the side-channel virtual scroll page cache (#[code _rangeCache]) and in-flight range page promises.
+					tr
+						td
+							code protected _invalidateVerifiedStream
+						td
+							code _invalidateVerifiedStream(): void
+						td Resets the post-verified candidate stream used for encrypted server-side filtering.
+					tr
+						td
+							code protected onFilterUpdated / onSortUpdated
+						td
+							code onFilterUpdated(): void / onSortUpdated(): void
+						td Overrides #[code ADataProvider] hooks to automatically invalidate unpaginated cache whenever filters or sorts change.
 </template>
 
 <script lang="ts" setup>

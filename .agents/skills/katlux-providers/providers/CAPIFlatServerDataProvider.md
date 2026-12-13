@@ -10,13 +10,14 @@ Handle full API integration with automatic query generation. Pagination, filteri
 | `cacheLifetime` | `number` | Expiration in milliseconds |
 | `refreshOnMutation`| `boolean` | Reload data after `delete`/`update` (Default: true) |
 | `encryption` | `IProviderEncryptionOptions` | Client-side decryption config (`fields: string[]`, `key`, `strict`). Automatically decrypts received page slices on-the-fly via `decryptPageRows()`. |
+| `maxCandidateRefillPages` | `number` | Bounded maximum of sequential server page fetches per page load or range fill during encrypted candidate verification (default: `3`, hard cap: `20`). |
 
 - **Methods**:
 | Method | Params | Description |
 | --- | --- | --- |
 | `refresh(hardRefresh?)`| `boolean` | Manual trigger for reload. Cache will only be overridden if `hardRefresh` parameter is true. |
 | `loadPageData(opts)` | `{ disableCache?: boolean }` | Core logic for data retrieval |
-| `fetchAll(opts?)` | `{ disableCache?: boolean; signal?: AbortSignal }` | Fetches unpaginated dataset (`pageSize: 0`) into `_allData` without altering active `pageSize` |
+| `fetchAll(opts?)` | `{ disableCache?: boolean; signal?: AbortSignal }` | Fetches unpaginated dataset (`pageSize: 0`, `sideChannel: true`) into `unpaginatedData`/`allData` without mutating `pageData`, `currentPage`, `pageSize`, or `rowCount` |
 | `create(item)` | `TRow` | Async POST request to creation endpoint |
 | `update(item)` | `TRow` | Async PUT request to update endpoint |
 | `delete(items)` | `TRow[]` | Async batch deletion via endpoint |
@@ -30,8 +31,10 @@ const provider = new CAPIFlatServerDataProvider({
   cacheStrategy: ECacheStrategy.IndexedDB,
   encryption: {
     enabled: true,
-    // In production, retrieve key dynamically from runtimeConfig or authenticated session callback:
-    key: () => useRuntimeConfig().public.dataEncryptionKey, // or KMS session callback
+    // Never place encryption keys in runtimeConfig.public (exposed to every browser).
+    // Client-side: resolve keys dynamically from an authenticated session / KMS callback.
+    // Server-side: use server-only useRuntimeConfig().dataEncryptionKey or process.env.DATA_KEY.
+    key: async () => await useAuth().getSessionKey(),
     fields: ['name', 'email', 'salary']
   }
 })
@@ -39,7 +42,10 @@ provider.setAPIUrl('/api/encryptedDataList')
 
 // Filtering triggers structured queries to the server;
 // The server matches queries against HMAC blind indices / GIN trigrams and returns encrypted envelopes.
-// CAPIFlatServerDataProvider automatically decrypts the 10 received page rows for KDatatable.
+// CAPIFlatServerDataProvider automatically decrypts and verifies received page rows for KDatatable.
+// For candidate-superset queries (trigrams / range buckets), sequential refills are bounded by
+// maxCandidateRefillPages (default: 3), and provider.isRowCountApproximate / provider.rowCountMeta
+// indicate when rowCount is an upper-bound approximation vs. an exact exhausted total.
 provider.setFilter({
   operator: EDataFilterOperator.In,
   field: { name: 'Elena' },
@@ -49,7 +55,6 @@ provider.setFilter({
 
 #### Chart Visualization Architecture & Full-Dataset Loading
 Server-side data providers (`CAPIFlatServerDataProvider`, `CFlatServerDataProvider`) display `pageData` (the current page) by default. For full unpaginated charting:
-1. Pass `{ fetchAll: true }` to `useChartData(provider, { fetchAll: true })` — this calls `provider.fetchAll()`, which requests `pageSize: 0` without mutating the provider's active paginated `pageSize`.
-2. Or call `await provider.fetchAll()` manually — this loads and decrypts the complete dataset into `_allData` and returns it.
-3. Or enable accumulation via infinite-scroll / `loadMore()` so `_allData` contains all loaded pages.
+1. Pass `{ fetchAll: true }` to `useChartData(provider, { fetchAll: true })` (default for server providers) — this calls `provider.fetchAll()`, which requests `pageSize: 0` with `sideChannel: true` without mutating `pageData`, `currentPage`, `pageSize`, or `rowCount`.
+2. Or call `await provider.fetchAll()` manually — this loads and decrypts the complete dataset into `unpaginatedData` / `allData` and notifies subscribers while leaving paginated `pageData` untouched.
 

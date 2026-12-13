@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { mount, config } from '@vue/test-utils'
+import { nextTick, createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { createSSRApp, h } from 'vue'
 import {
 	CFlatClientDataProvider,
 	CFlatServerDataProvider,
@@ -10,9 +9,10 @@ import {
 	CTreeServerDataProvider,
 	EDataFilterOperator
 } from '@katlux/providers'
-import { useVirtualDataset } from '../../packages/katlux-toolkit/src/runtime/composables/useVirtualDataset'
-import KDatatableDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue'
-import KDatatableModern from '../../packages/katlux-preset-modern/src/runtime/components/KDatatable/KDatatable.vue'
+import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
+import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
+import KPaginationGlobal from '#toolkit/components/KPagination/KPagination.global.vue'
 
 describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Guard & Dynamic itemHeight CSS', () => {
 	const originalFetch = (globalThis as any).$fetch
@@ -79,9 +79,10 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 			await new Promise(r => setTimeout(r, 40))
 
 			expect(requestedPagesHistory).toContain(3)
-			// Page 3 failed -> skeleton placeholders shown, NOT crashed
+			// Page 3 failed -> error placeholders shown (permanent skeleton cleared), NOT crashed
 			expect(displayRows.value.length).toBeGreaterThan(0)
-			expect((displayRows.value[0] as any).__skeleton).toBe(true)
+			expect((displayRows.value[0] as any).__skeleton).toBe(false)
+			expect((displayRows.value[0] as any).__error).toBe(true)
 
 			// Network recovers; user scrolls away to page 5 (indices 40..49)
 			failPage3 = false
@@ -176,7 +177,6 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 				}
 			})
 
-			const loadMoreSpy = vi.spyOn(dp, 'loadMore')
 			expect(fetchedPages).toEqual([1])
 
 			const wrapper = mount(KDatatableModern, {
@@ -204,8 +204,7 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 			await new Promise(r => setTimeout(r, 80))
 			await nextTick()
 
-			// Must NOT sequentially call loadMore or fetch intermediate pages 2..2499
-			expect(loadMoreSpy).not.toHaveBeenCalled()
+			// Must NOT sequentially fetch intermediate pages 2..2499
 			expect(fetchedPages.some(p => p >= 2 && p <= 2498)).toBe(false)
 			// Page ~2500/2501 (row 50,000 is index 49,999 / 50,000 -> pages 2500 & 2501) fetched directly!
 			expect(fetchedPages.some(p => p === 2500 || p === 2501)).toBe(true)
@@ -303,15 +302,14 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 		})
 	})
 
-	describe('3. SSR Guard: No virtual page loading or loadMore fires on server', () => {
-		it('does not invoke loadMore or resolveRangeRows during SSR when window is undefined', async () => {
+	describe('3. SSR Guard: No virtual page loading fires on server', () => {
+		it('does not invoke resolveRangeRows during SSR when window is undefined', async () => {
 			const dp = new CFlatServerDataProvider({ idKey: 'id', pageSize: 10 })
 			const handler = vi.fn().mockResolvedValue({
 				rowCount: 100,
 				rows: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` }))
 			})
 			await dp.setPageDataHandler(handler)
-			const loadMoreSpy = vi.spyOn(dp, 'loadMore')
 			const resolveRangeSpy = vi.spyOn(dp, 'resolveRangeRows')
 
 			// Simulate server environment where window is undefined
@@ -329,10 +327,13 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 					})
 			})
 			app.config.globalProperties.t = (k: string) => k
+			for (const [name, comp] of Object.entries(config.global.components || {})) {
+				app.component(name, comp as any)
+			}
+			app.component('KPagination', KPaginationGlobal)
 
 			const html = await renderToString(app)
 			expect(html).toContain('k-datatable')
-			expect(loadMoreSpy).not.toHaveBeenCalled()
 			expect(resolveRangeSpy).not.toHaveBeenCalled()
 		})
 

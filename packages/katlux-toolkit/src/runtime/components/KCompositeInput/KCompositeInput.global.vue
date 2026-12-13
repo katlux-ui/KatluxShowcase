@@ -1,14 +1,14 @@
 <script lang="ts" setup>
-import { computed, watch, shallowRef, ref, onMounted } from 'vue'
+import { computed } from 'vue'
 import { 
 	useKCompositeInputLogic, 
 	KCompositeInputDefaultProps, 
+	type ICompositeItem,
 	type KCompositeInputProps, 
 	type KCompositeInputEmits 
 } from './KCompositeInput.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import KCompositeInputDefault from '../../presets/default/components/KCompositeInput/KCompositeInput.vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
 
 const props = defineProps(KCompositeInputDefaultProps)
 const emit = defineEmits<KCompositeInputEmits>()
@@ -19,8 +19,6 @@ const emit = defineEmits<KCompositeInputEmits>()
 const {
 	internalSelectionValue,
 	internalInputValue,
-	selectionProps,
-	inputProps,
 	resolvedInputConfig,
 	resolvedValidation,
 	resolvedValidationText,
@@ -43,15 +41,15 @@ const templateProps = computed(() => ({
 	validationText: resolvedValidationText.value,
 }))
 
-function updateSelection(val: any) {
+function updateSelection(val: unknown) {
 	internalSelectionValue.value = val
 }
 
-function updateInput(val: any) {
+function updateInput(val: unknown) {
 	internalInputValue.value = val
 }
 
-function updateModelValue(val: any) {
+function updateModelValue(val: ICompositeItem[]) {
 	emit('update:modelValue', val)
 }
 </script>

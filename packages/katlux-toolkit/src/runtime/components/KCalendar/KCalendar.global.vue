@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { useKCalendarLogic, KCalendarDefaultProps, type KCalendarProps, type KCalendarEmits } from './KCalendar.logic'
+import { useKCalendarLogic, KCalendarDefaultProps } from './KCalendar.logic'
+import type { KCalendarProps, KCalendarEmits } from '@katlux/toolkit/types'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KCalendarDefault from '../../presets/default/components/KCalendar/KCalendar.vue'
@@ -44,7 +45,9 @@ const templateProps = computed(() => ({
 	getExpandedMarkedDays,
 	dayClicked,
 	hoverDate: hoverDate.value,
-	onDayHover
+	onDayHover,
+	min: props.min,
+	max: props.max
 }))
 </script>
 

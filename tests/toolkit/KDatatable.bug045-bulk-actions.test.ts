@@ -1,15 +1,16 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, ref, nextTick } from 'vue'
-import KDatatableGlobal from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDatatable.global.vue'
-import KDatatableDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue'
-import KCheckboxDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KCheckbox/KCheckbox.vue'
-import KBulkActionsGlobal from '../../packages/katlux-toolkit/src/runtime/components/KBulkActions/KBulkActions.global.vue'
-import KTreeViewDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KTreeView/KTreeView.vue'
-import KGanttDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KGantt/KGantt.vue'
-import { CFlatClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CFlatClientDataProvider'
-import { EDataFilterOperator } from '../../packages/katlux-providers/services/types'
-import type { IKDatatableAction } from '../../packages/katlux-providers/services/types'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
+import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KCheckboxDefault from '#toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
+import KBulkActionsGlobal from '#toolkit/components/KBulkActions/KBulkActions.global.vue'
+import KTreeViewGlobal from '#toolkit/components/KTreeView/KTreeView.global.vue'
+import KTreeViewDefault from '#toolkit/presets/default/components/KTreeView/KTreeView.vue'
+import KGanttDefault from '#toolkit/presets/default/components/KGantt/KGantt.vue'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { EDataFilterOperator } from '#providers/types'
+import type { IKDatatableAction } from '#providers/types'
 
 describe('BUG-045: Dataset-Scope Select All & Bulk Actions Contract', () => {
 	const defaultStubs = {
@@ -33,14 +34,12 @@ describe('BUG-045: Dataset-Scope Select All & Bulk Actions Contract', () => {
 
 		let receivedItems: any[] = []
 		let receivedSelectAll: any = null
-		let receivedFilter: any = null
 
 		const bulkAction: IKDatatableAction = {
 			label: 'Bulk Operation',
-			action: (rows: any[], selectAll: boolean, filter: any) => {
+			action: (rows: any[], selectAll: boolean, _filter: any) => {
 				receivedItems = rows
 				receivedSelectAll = selectAll
-				receivedFilter = filter
 			}
 		}
 
@@ -278,7 +277,7 @@ describe('BUG-045: Dataset-Scope Select All & Bulk Actions Contract', () => {
 			global: {
 				components: {
 					KCheckbox: KCheckboxDefault,
-					KTreeView: KTreeViewDefault,
+					KTreeView: KTreeViewGlobal,
 					KDatatable: KDatatableDefault,
 					KBulkActions: KBulkActionsGlobal
 				},
@@ -287,7 +286,7 @@ describe('BUG-045: Dataset-Scope Select All & Bulk Actions Contract', () => {
 		})
 
 		await nextTick()
-		const treeInsideGantt = ganttWrapper.findComponent(KTreeViewDefault)
+		const treeInsideGantt = ganttWrapper.findComponent(KTreeViewGlobal)
 		expect(treeInsideGantt.exists()).toBe(true)
 		expect(treeInsideGantt.props('selectAllScope')).toBe('dataset')
 		expect(treeInsideGantt.props('unselectedRows')).toEqual([{ id: 2 }])

@@ -574,19 +574,6 @@
 							"path": "/providers/interfaces/IEncryptionProvider"
 						}
 					]
-				},
-				{
-					"title": "Product Types",
-					"items": [
-						{
-							"label": "KProductItemData",
-							"path": "/providers/types/KProductItemData"
-						},
-						{
-							"label": "KProductRowAction",
-							"path": "/providers/types/KProductRowAction"
-						}
-					]
 				}
 			]
 		}

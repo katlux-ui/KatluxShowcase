@@ -5,7 +5,7 @@
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/providers` / `RequestQueue`
 - **Assignee**: Antigravity
-- **Discovered in**: `[TASK-025-1]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-025-1-request-queue-encryption.md)
+- **Discovered in**: [`TASK-025-1`](./TASK-025-1-request-queue-encryption.md)
 
 ---
 
@@ -23,7 +23,7 @@ Covered in `RequestQueue.encryption.spec.ts` and `RequestQueue.multipart.spec.ts
 
 ## Resolution Details
 1. **Custom Binary & Multipart Serialization Adapter**:
-   - Implemented `RequestQueue.serializeBody` and `RequestQueue.reconstituteBody` in [`RequestQueue.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/RequestProvider/RequestQueue.ts).
+   - Implemented `RequestQueue.serializeBody` and `RequestQueue.reconstituteBody` in [`RequestQueue.ts`](../../../../packages/katlux-providers/services/RequestProvider/RequestQueue.ts).
    - Supports:
      - `FormData`: converts entries into structured array `[key, string | ISerializedBlob | ISerializedFile]`.
      - `Blob` / `File`: extracts buffer via `.arrayBuffer()` or `FileReader` fallback, converts to Base64 with MIME type, name, and timestamp.
@@ -34,8 +34,8 @@ Covered in `RequestQueue.encryption.spec.ts` and `RequestQueue.multipart.spec.ts
    - In `RequestQueue.executeRequest`, `this.reconstituteBody(options.body)` reconstitutes the serialized data back into live `FormData`, `Blob`, `File`, `ArrayBuffer`, or `URLSearchParams` objects.
    - For `FormData` bodies, automatically removes any static `Content-Type` header so the browser/fetch runtime properly generates the dynamic multipart boundary (`multipart/form-data; boundary=...`).
 3. **Comprehensive Test Coverage**:
-   - Updated existing test in [`RequestQueue.encryption.spec.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/RequestProvider/RequestQueue.encryption.spec.ts).
-   - Added new test suite [`RequestQueue.multipart.spec.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/RequestProvider/RequestQueue.multipart.spec.ts) covering string fields, binary file/blob attachments, direct Blobs/Files, ArrayBuffers, TypedArrays, URLSearchParams, LocalStorage persistence across restarts, and payload size bounds.
+   - Updated existing test in [`RequestQueue.encryption.spec.ts`](../../../../packages/katlux-providers/services/RequestProvider/RequestQueue.encryption.spec.ts).
+   - Added new test suite [`RequestQueue.multipart.spec.ts`](../../../../packages/katlux-providers/services/RequestProvider/RequestQueue.multipart.spec.ts) covering string fields, binary file/blob attachments, direct Blobs/Files, ArrayBuffers, TypedArrays, URLSearchParams, LocalStorage persistence across restarts, and payload size bounds.
 4. **Verification**:
    - All 52 provider test files passed (568/568 tests green).
    - `npm run typecheck` and `npm run typecheck:providers` passed with 0 errors.

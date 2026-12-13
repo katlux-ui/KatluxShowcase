@@ -18,4 +18,6 @@
 | `yAxisTitle` | `string` | `undefined` | Label displayed on Y axis |
 
 > **Server Provider Chart Single-Page Architecture**: By design, server-side data providers draw one page to support future charting features (pagination, zooming/virtual navigation). To fetch the entire dataset or plot aggregated series across all records, configure `pageSize: -1` on the provider or use a client-side provider (`CFlatClientDataProvider`).
+>
+> **Streaming & Progressive Batch Rendering**: When bound to a batching provider (`CAPIFlatClientDataProvider` or `CFlatClientDataProvider` with `batchSize`), `useChartData` snapshots dataset updates so the chart's `shallowRef` updates reactively on every arriving chunk. For live streaming charts, consider `:animated="false"` to avoid restarting entrance animations on each chunk.
 

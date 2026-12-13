@@ -77,9 +77,9 @@ proc.on('close', (code) => {
 [Vite:rollup] ...
   node_modules/@vue/reactivity/dist/reactivity.d.ts:24:12 - error TS2304: ...
   <30 lines of source code snippets with ^^^^ arrows>
-  at Object.compile (/home/cagatay/Desktop/.../node_modules/typescript/lib/tsc.js:98721:14)
-  at Object.createProgram (/home/cagatay/Desktop/.../node_modules/typescript/lib/tsc.js:98700:10)
-  at runCommand (/home/cagatay/Desktop/.../node_modules/typescript/lib/tsc.js:98600:15)
+  at Object.compile (/path/to/.../node_modules/typescript/lib/tsc.js:98721:14)
+  at Object.createProgram (/path/to/.../node_modules/typescript/lib/tsc.js:98700:10)
+  at runCommand (/path/to/.../node_modules/typescript/lib/tsc.js:98600:15)
   ...
 ```
 

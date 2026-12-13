@@ -9,7 +9,7 @@
 
 - **Primary Objective**: Provide robust **End-to-End Encryption (E2EE)** to prevent catastrophic server-side data leaks (database dumps, cloud infrastructure compromises, rogue backend admin access). In multi-tenant, multi-user SaaS architectures, all GDPR-protected and sensitive data is stored and relayed exclusively as ciphertext envelopes (`__encrypted: true`).
 - **Multi-User Role-Based Key Sharing**: Users with appropriate roles (defined in database permissions) can encrypt and decrypt shared tenant data. Roles may contain symmetric keys or wrapped/encrypted keys. Keys may exist in memory or be wrapped for secure transport across the network to client sessions.
-- **Asymmetric Sender Authenticity Boundary**: Hybrid asymmetric ciphers (`CRSAEncryptionProvider`, `CECDHEncryptionProvider`) provide **recipient confidentiality** (only the holder of the recipient private key can decrypt), but do **not** provide sender authenticity on their own—anyone possessing the recipient public key can encrypt envelopes. In multi-user multi-tenant architectures where write authenticity must be strictly enforced, pair asymmetric encryption with digital signatures (ECDSA/Ed25519) or symmetric tenant role keys (AES-GCM).
+- **Asymmetric Sender Authenticity Boundary**: Hybrid asymmetric ciphers (`CRSAEncryptionProvider`, `CECDHEncryptionProvider`) provide **recipient confidentiality** (only the holder of the recipient private key can decrypt), but do **not** provide sender authenticity on their own—anyone possessing the recipient public key can encrypt envelopes. In multi-user multi-tenant architectures where write authenticity must be strictly enforced, pair asymmetric encryption with ECDSA sender signatures (`senderSigningPrivateKey` / `senderVerifyPublicKey` — which fail closed by default whenever `senderVerifyPublicKey` is configured, binding AAD, recipient, and freshness) or symmetric tenant role keys (`AES-GCM`).
 - **Explicit Non-Goals (Client Endpoint Security)**: The encryption system does **not** protect against client-side compromise (OS-level trojans, hardware keyloggers, screen grabbers, or malicious browser extensions). Once data is legitimately decrypted in client DOM/memory for the authorized user to view, local endpoint security is the user's/device owner's responsibility.
 
 ---
@@ -25,13 +25,19 @@ export interface IEncryptedPayload {
   alg: string             // 'AES-GCM' | 'AES-CBC-256+HMAC-SHA-256' | 'RSA-OAEP-4096+AES-GCM-256' | 'ECDH-P-256+AES-GCM-256'
   kid?: string            // Key identifier / version for key rotation tracking
   iv?: string             // Base64 IV
-  salt?: string           // Base64 KDF salt
+  salt?: string           // Base64 KDF salt (required for PBKDF2 / HKDF; saltless envelopes throw ERR_MISSING_KDF_SALT)
   kdf?: string            // 'PBKDF2' | 'HKDF'
-  iter?: number           // PBKDF2 iteration count (default: 310,000, clamped [1,000, 600,000])
+  iter?: number           // PBKDF2 iteration count (default: 600,000; enforced [1,000, maxAllowedIterations (1,000,000)] without clamping)
   tag?: string            // Explicit HMAC tag (AES-CBC)
   wrappedKey?: string     // Base64 RSA-wrapped AES key (RSA hybrid)
   sharedKey?: boolean     // Shared DEK marker for field-level encryption
   epk?: JsonWebKey        // Ephemeral public key (ECDH)
+  aad?: boolean           // True if AEAD additionalData was bound during encryption
+  signature?: string      // Optional Base64 ECDSA sender signature over canonical envelope + AAD + recipient + freshness
+  recipient?: string      // Intended recipient identifier or public-key fingerprint bound into signature
+  signedAt?: number       // Epoch ms timestamp when sender signature was created
+  signatureExpiresAt?: number // Optional epoch ms expiration timestamp for sender signature
+  sigNonce?: string       // Random Base64 freshness nonce bound into sender signature
 }
 ```
 
@@ -56,9 +62,9 @@ export interface IProviderEncryptionOptions {
   keys?: Record<string, TKeyProvider | IKeyPair> // Built-in Keyring dictionary mapping kid to keys
   activeKid?: string          // Active key identifier from keys to use for outbound encryption
   kid?: string                // Key identifier / version (e.g. 'v1', 'tenant-a-key-2026')
-  aad?: string | Uint8Array | ArrayBuffer | ((record: Record<string, unknown>, field: string) => string | Uint8Array | ArrayBuffer) // AEAD Additional Data or dynamic callback
-  aadFields?: string[]        // Sibling record fields to deterministically bind into AAD (e.g. ['contact_id', 'version'])
-  baseAad?: string            // Optional base prefix for AAD context binding
+  aad?: string | Uint8Array | ArrayBuffer | ((record: Record<string, unknown>, field: string) => string | Uint8Array | ArrayBuffer) // Per-operation AEAD Additional Data or dynamic callback (not a cipher constructor option)
+  aadFields?: string[]        // Per-operation sibling record fields to deterministically bind into AAD (e.g. ['contact_id', 'version']; not a cipher constructor option)
+  baseAad?: string            // Per-operation optional base prefix for AAD context binding (not a cipher constructor option)
   bindRequestContextAad?: boolean // default: false. Opt-in request context binding (req:${method}:${normalizedUrl}) into outer transport AEAD AAD
   decryptOnSSR?: boolean      // default: false. Prevents SSR decryption unless explicitly enabled with server secrets
   fields?: string[]           // Field-level encryption: only encrypt listed fields
@@ -69,16 +75,17 @@ export interface IProviderEncryptionOptions {
   searchIndex?: boolean       // Enables HMAC-SHA256 blind index and trigram search index on encrypted fields
   decryptedCache?: boolean    // default: false. Enables in-memory decrypted row cache for local filtering without blind index
   preEncrypted?: boolean      // Set to true if API endpoints return pre-encrypted ciphertext envelopes; enables in-memory index decryption
-  hmacKey?: TKeyProvider      // Optional dedicated HMAC key for search indexing (defaults to encryption key)
+  hmacKey?: TKeyProvider      // Dedicated HMAC key required when searchIndex is enabled (ERR_BIDX_MISSING_HMAC_KEY if omitted; ERR_BIDX_KEY_REUSE_FORBIDDEN if identical to encryption key)
   rangeBuckets?: Record<string, TRangeBucketConfig> // Deterministic shadow-bucket range index config
   allowSensitiveBucket?: boolean // Explicit opt-in required for rangeBuckets on high-sensitivity PII fields
-  algorithm?: 'AES-GCM' | string  // default: 'AES-GCM'
+  rangeBucketPolicy?: IRangeBucketPolicyOverride // Schema/configuration-driven minimum width, bucket count, date granularity, and language-independent fieldPolicies
+  algorithm?: TProviderEncryptionAlgorithm // strict type-safe algorithm (EEncryptionAlgorithm enum or canonical string literal; default: EEncryptionAlgorithm.AES_GCM)
   customProvider?: IEncryptionProvider  // Custom cipher adapter (e.g. CRSA, CECDH, AES-CBC)
   kdf?: 'none' | 'pbkdf2' | 'hkdf'  // Key derivation strategy:
                               // - 'pbkdf2': Recommended for human passphrases/passwords (OWASP recommended rounds)
                               // - 'hkdf': For high-entropy IKM / subkey derivation (warns if used with string passwords)
                               // - 'none': When supplying pre-derived 256-bit raw keys, Buffers, or CryptoKeys
-  kdfIterations?: number      // PBKDF2 rounds (default: 310,000 per OWASP, clamped [1,000, 600,000]; also forwarded to CSearchIndex)
+  kdfIterations?: number      // PBKDF2 rounds (default: 600,000 per OWASP, enforced [1,000, maxAllowedIterations (1,000,000)] — throws ERR_INSUFFICIENT_KDF_ITERATIONS / ERR_EXCESSIVE_KDF_ITERATIONS; also forwarded to CSearchIndex)
   kdfHash?: 'SHA-256' | 'SHA-512' // KDF hash algorithm
   kdfSalt?: string | Uint8Array | ArrayBuffer // Optional static salt (random salt in envelope if omitted)
   publicKey?: CryptoKey       // Optional public key for asymmetric encryption
@@ -87,22 +94,37 @@ export interface IProviderEncryptionOptions {
   recipientPrivateKey?: CryptoKey // Recipient private key for hybrid decryption
   curve?: 'P-256' | 'P-384' | 'P-521' // Curve for ECDH providers
   info?: string               // Optional context/info string for HKDF
+  pinningStore?: IKeyPinningStore // Key-pinning store for TOFU verification (required when pinning options are set; throws ERR_KEY_PINNING_STORE_MISSING otherwise)
+  pinEntityId?: string        // Explicit peer/entity ID required for recipient key pinning (never defaults to kid or 'default')
+  senderPinEntityId?: string  // Optional dedicated entity ID for pinning senderVerifyPublicKey on decrypt (falls back to pinEntityId)
+  pinningOptions?: Partial<Omit<IVerifyAndPinOptions, 'store'>> & { store?: IKeyPinningStore } // Attestation & pin-change options
+  senderSigningPrivateKey?: CryptoKey // ECDSA private key for signing outbound RSA/ECDH envelopes
+  senderVerifyPublicKey?: CryptoKey   // ECDSA public key for verifying inbound RSA/ECDH envelopes (automatically enforces signatures by default)
+  requireSenderSignature?: boolean    // Rejects unsigned/stripped envelopes (defaults to true when senderVerifyPublicKey is set; cannot be disabled in strict mode)
+  recipientId?: string        // Explicit recipient identifier bound into sender signature (defaults to recipient public-key fingerprint)
+  signatureTtlMs?: number     // Optional TTL (ms) stamped as signatureExpiresAt on outbound signed envelopes
+  maxSignatureAgeMs?: number  // Optional max age (ms) enforced on inbound signed envelopes
+  signatureClockSkewMs?: number // Clock skew tolerance (ms) for signature freshness (default: 300,000)
+  signatureNow?: number       // Optional reference epoch timestamp (ms) for signature freshness checks
 }
 ```
 
+> [!NOTE]
+> **Cipher Constructors vs. `DataProvider` / Per-Call Options**: `IProviderEncryptionOptions` is used by `DataProvider` and `RequestProvider`, which forward operation options (`baseAad`, `aadFields`, `aad`, `fields`, `strict`, `bindRequestContextAad`, `onDecryptError`) per call via `IEncryptionContext`. Cipher constructors (`new CWebCryptoEncryptionProvider()`, `new CNodeCryptoEncryptionProvider()`, etc.) and `EncryptionProviderFactory.create()` only consume `IBaseEncryptionProviderOptions` (`key`/`keys`, `kid`, `activeKid`, `hmacKey`, `kdf`, `kdfIterations`, `maxAllowedIterations`, etc.) — pass `baseAad`, `aadFields`, and `aad` per call to `encrypt()` / `decrypt()`, or `recordId` / `fieldName` / `baseAad` / `aadFields` to `encryptField()` / `decryptField()`.
+
 > [!WARNING]
-> **Cloud & Edge Runtime PBKDF2 Limit (`kdfIterations`)**: While `310,000` is the default for browser E2EE, certain serverless/edge runtimes — notably **Cloudflare Workers (`workerd`)** — enforce a hard `100,000`-iteration ceiling on WebCrypto `crypto.subtle` PBKDF2 and throw `NotSupportedError` when deriving keys on the server with `310,000` iterations. When deriving cipher or `CSearchIndex` blind-index keys on edge runtimes, explicitly set `kdfIterations: 100_000` (or use `kdf: 'hkdf'` / pre-imported `CryptoKey` instances for high-entropy server secrets).
+> **Cloud & Edge Runtime PBKDF2 Limit (`kdfIterations`)**: While `600,000` is the default for browser E2EE, some cloud/edge runtimes enforce a hard `100,000`-iteration ceiling on WebCrypto `crypto.subtle` PBKDF2 and throw `NotSupportedError` when deriving keys on the server with `600,000` iterations. When deriving cipher or `CSearchIndex` blind-index keys on such cloud/edge runtimes, explicitly set `kdfIterations: 100_000` (respected even when `kdf` is omitted) or use `kdf: 'hkdf'` / pre-imported `CryptoKey` instances for high-entropy server secrets.
 
 ---
 
 ## 4. Factory & Base Provider Creation
 
 ```ts
-import { createEncryptionProvider } from '@katlux/providers'
+import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-// Automatically selects and configures the appropriate cipher engine:
-const cipher = createEncryptionProvider({
-  algorithm: 'AES-GCM',
+// Type-safe factory automatically selects the cipher engine and infers the concrete provider class:
+const cipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_GCM,
   key: process.env.DATA_KEY,
   kid: 'v1'
 })
@@ -114,6 +136,7 @@ const cipher = createEncryptionProvider({
 
 - **Memory Zeroization**: Intermediate plaintext byte buffers (`Uint8Array`, `Buffer`) are immediately zeroed in memory via `.fill(0)` within `finally` blocks.
 - **Session Cleanup (`clearKeys()` / `dispose()`)**: Calling `clearKeys()` or `dispose()` on any provider clears in-memory CryptoKeys, zeroes cached key buffers, and invalidates derived key caches upon user logout.
+- **KDF Policy & Cache Isolation**: `PBKDF2`/`HKDF` envelopes without a valid non-empty salt are rejected with `ERR_MISSING_KDF_SALT`, PBKDF2 iteration counts outside `[1,000, maxAllowedIterations]` throw `ERR_INSUFFICIENT_KDF_ITERATIONS` or `ERR_EXCESSIVE_KDF_ITERATIONS` without silent clamping, and inbound decryption caches are strictly isolated from outbound encryption caches to prevent iteration downgrade or cache poisoning.
 - **SSR Confidentiality Guard**: With `decryptOnSSR: false` (default zero-trust setting), sensitive payloads remain as encrypted envelopes in server memory and HTML hydration strings.
 
 ---
@@ -158,11 +181,11 @@ In enterprise cryptography, Searchable Symmetric Encryption (SSE) always introdu
   - UI client queries must enforce a minimum query threshold (≥ 3 characters) to avoid generating trivial or overly broad candidate sets.
 - **Deterministic Shadow-Bucket Range Index (Range Query Leakage)**:
   - Deterministic bucket tokens (`2026-Q1`, `50000-74999`) are stored alongside ciphertext. They do **not** provide zero-leakage guarantees: any observer with database read access learns bucket membership frequencies, relative order relations between records in different buckets, and distribution profiles (equivalent to coarse Order-Preserving Encryption / known SSE inference attacks).
-  - **Sensitive-Field Block & Per-Class Floors**: Fields in `SENSITIVE_RANGE_BUCKET_FIELDS` (`salary`, `age`, `birthDate`, `dob`, `creditScore`, `income`, `ssn`, etc.) throw `ERR_RANGE_BUCKET_SENSITIVE_FIELD` by default unless `allowSensitiveBucket: true` is passed. `RANGE_BUCKET_POLICY` enforces per-class minimum floors (`10,000` for financial fields, `1,000,000` for `ssn`, `100` for `creditScore`, `10` for `age`, `'year'`/`'quarter'` for sensitive dates, and `DEFAULT_MIN_BUCKET_STEP = 100` otherwise), throwing `ERR_BUCKET_STEP_TOO_NARROW` when violated.
+  - **Universal Safe Defaults, Schema-Driven Policy & Sensitive-Field Block**: `RANGE_BUCKET_POLICY` enforces universal language-independent defaults across all fields: `DEFAULT_MIN_BUCKET_STEP = 100` (cannot be weakened by `minStep`), `DEFAULT_MAX_BUCKET_COUNT = 200` on bounded numeric domains/tiers, and `DEFAULT_ALLOWED_DATE_GRANULARITIES = ['year', 'quarter', 'month']` (rejecting day-precision exact-value buckets and `'week'` unless `allowNarrowGranularity: true` is opted in on that field). Sensitive fields declared via schema `sensitivity` / `rangeBucketPolicy.fieldPolicies` or matched via token-aware defense-in-depth (`salary`, `base_salary`, `age`, `birthDate`, `birthday`, `dob`, `creditScore`, `income`, `ssn`, etc.) throw `ERR_RANGE_BUCKET_SENSITIVE_FIELD` unless `allowSensitiveBucket: true` is passed and enforce per-class minimum floors (`10,000` financial, `1,000,000` identifier, `100` creditScore, `10` age, `'year'`/`'quarter'` sensitive dates), throwing `ERR_BUCKET_STEP_TOO_NARROW` when violated.
   - **Sound-or-Throw Open-Ended Ranges**: Open-ended stepped/date queries without `knownBuckets` require explicit domain bounds (`min`/`max`, `minDate`/`maxDate`) or throw `ERR_BUCKET_RANGE_UNBOUNDED` instead of silently truncating.
 - **Entropy Separation & Scope Recommendations**:
-  - **Safe & Recommended**: High-entropy, unique or semi-unique identifiers with dedicated, domain-isolated HMAC keys (`email`, `ssn`, `tax_id`, `phone_number`, `uuid`, `account_number`).
-  - **Actively Discouraged / Unsafe**: Low-entropy enum fields, statuses, boolean flags, small categorical datasets, or common dictionary words.
+  - **Safe & Recommended**: High-entropy, unguessable or high-cardinality unique identifiers with dedicated, domain-isolated HMAC keys (`email`, random `uuid`, cryptographic API/account tokens).
+  - **Actively Discouraged / Unsafe**: Low-entropy enum fields, statuses, boolean flags, small categorical datasets, common dictionary words, and **structured/bounded identifiers** such as **national ID numbers (including SSNs) and phone numbers**, whose predictable formatting (area codes, birth-date/region/checksum digits) makes deterministic blind-index tokens vulnerable to offline enumeration/dictionary attacks if an index key or oracle is exposed.
 
 ---
 
@@ -171,8 +194,8 @@ In enterprise cryptography, Searchable Symmetric Encryption (SSE) always introdu
 | Storage / Query Strategy | Suitable Fields / Data Types | Required Entropy | Supported Query Capabilities | Information Leakage & Cryptographic Tradeoffs | Recommended Best Practice |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Plaintext / Unencrypted** | Public IDs, system timestamps, foreign keys, non-sensitive categories (e.g. `id`, `created_at`, `status`, `role`) | Public / Any | Full SQL & AST query expressions (`=`, `!=`, `<`, `>`, `LIKE`, `IN`, Sorting, Grouping) | Zero confidentiality. Visible to storage admins, database dumps, and query logs. | **Use for operational metadata & relations**. Do not encrypt fields required for high-throughput relational joins or non-sensitive filters. |
-| **Standard AES-256-GCM Envelope Encryption** | Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, rich text payloads (e.g. `medical_notes`, `api_secret`, `cvv`) | High or Low | None (direct ciphertext storage only; decrypted in client memory or authorized application layer) | Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis. | **Gold standard for confidential data**. Use whenever fields do not require server-side filtering, searching, or indexing. |
-| **Blind Index Equality Token (HMAC-SHA256)** | High-entropy unique / semi-unique identifiers: `email`, `ssn`, `tax_id`, `phone_number`, `national_id`, `uuid` | **High Entropy Only** | Exact match (`==`, `!=`, `IN`, `NOT IN`) via B-Tree index on `*_bidx` column | Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable. | **Use strictly for exact lookups of high-entropy identifiers**. Always use a dedicated HMAC key separated from the DEK. Never apply to low-cardinality fields. |
+| **Standard AES-256-GCM Envelope Encryption** | Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, national IDs / SSNs, phone numbers, rich text payloads | High or Low | None (direct ciphertext storage only; decrypted in client memory or authorized application layer) | Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis and enumeration. | **Gold standard for confidential data**. Use whenever fields do not require server-side filtering, searching, or indexing. |
+| **Blind Index Equality Token (HMAC-SHA256)** | High-entropy, unguessable identifiers: `email`, random `uuid`, `external_token_id` | **High Entropy Only** | Exact match (`==`, `!=`, `IN`, `NOT IN`) via B-Tree index on `*_bidx` column | Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable. | **Use strictly for exact lookups of high-entropy identifiers**. Always use a dedicated HMAC key separated from the DEK. Never apply to low-cardinality fields or structured/bounded IDs (national IDs, phone numbers). |
 | **Trigram Substring Search** | Long, high-entropy textual strings requiring substring/contains queries: `full_name`, `address_line`, `company_name` | **High to Medium Entropy** | Substring / Contains search via GIN inverted index (`@>` array containment) on `*_trigrams` | Leaks approximate string length and character co-occurrence frequencies. | **Use with caution on high-entropy text**. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets. |
 | **Deterministic Shadow-Bucket Range Index (`RFC-001` / `TASK-031` / `DEBT-042` / `BUG-093`)** | Coarse dates (`created_at` by year/quarter), non-PII quantities, or compliance-approved broad bands | Low to Medium | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket tokens | **Not zero-leakage.** Reveals value frequency distributions, bucket order relations, and distribution profiles across buckets. | **Prohibited by default on high-sensitivity PII** (`ERR_RANGE_BUCKET_SENSITIVE_FIELD` on `salary`, `age`, `birthDate`, `dob`, `creditScore`, `ssn`). Leave sensitive PII unindexed (`AES-256-GCM`) or require `allowSensitiveBucket: true` + per-class floors; supply `knownBuckets` or domain bounds (`ERR_BUCKET_RANGE_UNBOUNDED`). |
 

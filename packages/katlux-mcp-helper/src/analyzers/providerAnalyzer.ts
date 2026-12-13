@@ -7,8 +7,8 @@ import { redactProviderOptions, type IProviderFact, type TConfidence } from '@ka
 /**
  * Parses simple JS/TS object literal into a key-value record for options summary.
  */
-function parseOptionsObject(rawOptions: string): Record<string, any> {
-	const result: Record<string, any> = {}
+function parseOptionsObject(rawOptions: string): Record<string, unknown> {
+	const result: Record<string, unknown> = {}
 	if (!rawOptions || !rawOptions.trim().startsWith('{')) return result
 
 	// Match key: value pairs inside outer braces
@@ -176,7 +176,7 @@ export function analyzeProviders(
 		const lineEnd = codeOnlyContent.slice(0, argsEnd + 1).split('\n').length
 
 		// Parse and redact options
-		let parsedOpts: Record<string, any> | undefined
+		let parsedOpts: Record<string, unknown> | undefined
 		const trimmedArgs = rawArgs.trim()
 		if (trimmedArgs.startsWith('{')) {
 			// Find matching closing brace

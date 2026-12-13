@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { ref } from 'vue'
-import { CFlatClientDataProvider } from '../packages/katlux-providers/services/DataProvider/CFlatClientDataProvider'
-import { CTreeClientDataProvider } from '../packages/katlux-providers/services/DataProvider/CTreeClientDataProvider'
-import { useKComboboxLogic } from '../packages/katlux-toolkit/src/runtime/components/KCombobox/KCombobox.logic'
-import { useKCompositeInputLogic } from '../packages/katlux-toolkit/src/runtime/components/KCompositeInput/KCompositeInput.logic'
-import { useKTreeLogic } from '../packages/katlux-toolkit/src/runtime/components/KTree/KTree.logic'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
+import { useKComboboxLogic } from '#toolkit/components/KCombobox/KCombobox.logic'
+import { useKCompositeInputLogic } from '#toolkit/components/KCompositeInput/KCompositeInput.logic'
+import { useKTreeLogic } from '#toolkit/components/KTree/KTree.logic'
 
 describe('User Reported Bug Fixes Verification', () => {
 	it('Issue 1: Combobox selected item is decrypted and selecting item preserves plaintext label', async () => {
@@ -49,7 +49,7 @@ describe('User Reported Bug Fixes Verification', () => {
 		const initialContent = logic.getSelectedContent()
 		expect(initialContent).toHaveLength(1)
 		expect(initialContent[0].label).toBe('Stripe Secret')
-		expect(initialContent[0].label.__encrypted).toBeUndefined()
+		expect((initialContent[0].label as { __encrypted?: unknown }).__encrypted).toBeUndefined()
 
 		// Select another item (id: 3)
 		const option3 = (provider.pageData as any[]).find(opt => opt.id === 3)
@@ -62,7 +62,7 @@ describe('User Reported Bug Fixes Verification', () => {
 		const updatedContent = logic.getSelectedContent()
 		expect(updatedContent).toHaveLength(1)
 		expect(updatedContent[0].label).toBe('Database Replication Passphrase')
-		expect(updatedContent[0].label.__encrypted).toBeUndefined()
+		expect((updatedContent[0].label as { __encrypted?: unknown }).__encrypted).toBeUndefined()
 	})
 
 	it('Issue 3: Composite input selected value is decrypted', async () => {
@@ -91,11 +91,11 @@ describe('User Reported Bug Fixes Verification', () => {
 			type: 'textbox'
 		} as any, emit)
 
-		const resolved = logic.resolvedSelectionItem.value
+		const resolved = logic.resolvedSelectionItem.value as Record<string, unknown>
 		expect(resolved).toBeDefined()
 		expect(resolved.code).toBe('vault')
 		expect(resolved.label).toBe('Corporate Vault (CH-8921)')
-		expect(resolved.label.__encrypted).toBeUndefined()
+		expect((resolved.label as { __encrypted?: unknown }).__encrypted).toBeUndefined()
 	})
 
 	it('Issue 4: Decrypted data remains decrypted on Collapse/Expand in CTreeClientDataProvider', async () => {
@@ -287,7 +287,7 @@ describe('User Reported Bug Fixes Verification', () => {
 		}))
 
 		const key = 'katlux-client-secret-passphrase-32ch'
-		const { encryptRows } = await import('../packages/katlux-providers/services/DataProvider/encryptionHelpers')
+		const { encryptRows } = await import('#providers/DataProvider/encryptionHelpers')
 		const encryptedItems = await encryptRows(items, { enabled: true, key, fields: ['name', 'secretData'] })
 
 		const mockFetch = vi.fn().mockResolvedValue(encryptedItems)
@@ -300,6 +300,7 @@ describe('User Reported Bug Fixes Verification', () => {
 			encryption: {
 				enabled: true,
 				key,
+				kid: 'test-kid',
 				fields: ['name', 'secretData']
 			}
 		})
@@ -350,7 +351,7 @@ describe('User Reported Bug Fixes Verification', () => {
 		}))
 
 		const key = 'katlux-client-secret-passphrase-32ch'
-		const { encryptRows } = await import('../packages/katlux-providers/services/DataProvider/encryptionHelpers')
+		const { encryptRows } = await import('#providers/DataProvider/encryptionHelpers')
 		const encryptedItems = await encryptRows(treeItems, { enabled: true, key, fields: ['name', 'secretData'] })
 
 		const mockFetch = vi.fn().mockResolvedValue(encryptedItems)
@@ -365,6 +366,7 @@ describe('User Reported Bug Fixes Verification', () => {
 			encryption: {
 				enabled: true,
 				key,
+				kid: 'test-kid',
 				fields: ['name', 'secretData']
 			}
 		})

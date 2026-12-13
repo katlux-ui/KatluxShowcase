@@ -1,93 +1,8 @@
 import { computed, unref, type PropType } from 'vue'
-import type { IKDatatableAction, IDataFilter } from '@katlux/providers'
-import type { ITreeViewColumn } from '../KTreeView/KTreeView.logic'
-import { useDataProvider } from '../../composables/useDataProvider'
+import type { IDataFilter, TDataRow } from '@katlux/providers'
+import type { IGanttMarker, IGanttTask, IGanttTaskMapping, KGanttProps } from '@katlux/toolkit/types'
 
-/**
- * A single task (time block) assigned to a resource.
- * Resources can have multiple tasks displayed as bars on the timeline.
- */
-export interface IGanttTask {
-	id: string | number
-	title: string
-	startDate: Date | string | number
-	endDate: Date | string | number
-	color?: string
-	appearance?: 'filled' | 'bordered' | 'dashed' | 'shaded'
-	[key: string]: any
-}
-
-/**
- * A resource is a row in the Gantt chart (e.g., a person, machine, team).
- * It can optionally have child resources (nested) and has a `tasks` array
- * representing the work assigned to it.
- */
-export interface IGanttResource {
-	[key: string]: any
-}
-
-/**
- * Mapping configuration for where to find task fields in the resource data.
- */
-export interface IGanttTaskMapping {
-	/** Field on the resource that contains the tasks array (default: 'tasks') */
-	tasksField?: string
-	/** Field on each task for start date (default: 'startDate') */
-	startDate?: string
-	/** Field on each task for end date (default: 'endDate') */
-	endDate?: string
-	/** Field on each task for display color (default: 'color') */
-	color?: string
-	/** Field on each task for display title (default: 'title') */
-	title?: string
-	/** Field on each task for its type constraints (default: 'type') */
-	taskTypeField?: string
-	/** Field on each task for its visual appearance (default: 'appearance') */
-	appearanceField?: string
-}
-
-export interface KGanttProps {
-	dataProvider: any
-	columns: ITreeViewColumn[]
-	treeColumnIndex?: number
-	bulkActions?: IKDatatableAction[]
-	rowActions?: IKDatatableAction[]
-
-	// Date range for the visible timeline. If not provided, defaults to ±15/+45 days
-	startDate?: Date | string | number
-	endDate?: Date | string | number
-	/** @deprecated use startingPoint and endingPoint */
-	startingPoint?: Date | string | number
-	endingPoint?: Date | string | number
-
-	// Field mapping for tasks
-	taskMapping?: IGanttTaskMapping
-
-	// Editable props
-	editable?: boolean
-	snapTo?: string
-	resourceTypeField?: string
-	taskTypeField?: string
-
-	/** 'date' (Standard calendar) or 'numeric' (Plain numbers) */
-	mode?: 'date' | 'numeric'
-
-	/** When true in date mode, date-only string end dates span the full day (+24h) and single-day tasks remain visible */
-	inclusiveEndDate?: boolean
-
-	// Virtual scrolling props
-	virtualScroll?: boolean
-	itemHeight?: number | ((row: any, index: number) => number)
-	viewportHeight?: number
-	buffer?: number
-
-	// Selection props
-	selectedRows?: any[]
-	selectAll?: boolean
-	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
-	filter?: IDataFilter | null
-}
+export type { IGanttMarker, IGanttTask, IGanttResource, IGanttTaskMapping, KGanttProps } from '@katlux/toolkit/types'
 
 export const KGanttDefaultProps = {
 	dataProvider: {
@@ -163,11 +78,11 @@ export const KGanttDefaultProps = {
 		default: true,
 	},
 	cellSlots: {
-		type: Object,
+		type: Object as PropType<Record<string, unknown>>,
 		default: () => ({})
 	},
 	headerSlots: {
-		type: Object,
+		type: Object as PropType<Record<string, unknown>>,
 		default: () => ({})
 	},
 	virtualScroll: {
@@ -175,7 +90,7 @@ export const KGanttDefaultProps = {
 		default: false,
 	},
 	itemHeight: {
-		type: [Number, Function] as PropType<number | ((row: any, index: number) => number)>,
+		type: [Number, Function] as PropType<number | ((row: TDataRow, index: number) => number)>,
 		default: 40,
 	},
 	viewportHeight: {
@@ -187,7 +102,7 @@ export const KGanttDefaultProps = {
 		default: 5,
 	},
 	selectedRows: {
-		type: Array as PropType<any[]>,
+		type: Array as PropType<TDataRow[]>,
 		default: () => []
 	},
 	selectAll: {
@@ -199,11 +114,11 @@ export const KGanttDefaultProps = {
 		default: undefined
 	},
 	unselectedRows: {
-		type: Array as PropType<any[]>,
+		type: Array as PropType<TDataRow[]>,
 		default: () => []
 	},
 	filter: {
-		type: null as any,
+		type: Object as PropType<IDataFilter | null>,
 		default: undefined
 	}
 }
@@ -240,17 +155,17 @@ export function useKGanttLogic(props: KGanttProps) {
 		...(props.taskMapping || {})
 	}))
 
-	const getTasksForRow = (row: any): IGanttTask[] => {
+	const getTasksForRow = (row: TDataRow | null | undefined): IGanttTask[] => {
 		if (!row) return []
 		const field = resolvedMapping.value.tasksField || 'tasks'
 		return (row[field] as IGanttTask[]) || []
 	}
 
-	const getTaskStyle = (task: any) => {
+	const getTaskStyle = (task: Partial<IGanttTask>) => {
 		const m = resolvedMapping.value
 		const isDate = props.mode === 'date'
-		const rawStart = task[m.startDate!]
-		const rawEnd = task[m.endDate!]
+		const rawStart = task[m.startDate!] as Date | string | number
+		const rawEnd = task[m.endDate!] as Date | string | number
 		const startMs = isDate ? new Date(rawStart).getTime() : Number(rawStart)
 		let endMs = isDate ? new Date(rawEnd).getTime() : Number(rawEnd)
 
@@ -275,7 +190,7 @@ export function useKGanttLogic(props: KGanttProps) {
 		return {
 			left: `${leftPct}%`,
 			width: `calc(${widthPct}% - 1px)`,
-			'--task-color': task[m.color!] || 'var(--primary-color, #3b82f6)'
+			'--task-color': (task[m.color!] as string) || 'var(--primary-color, #3b82f6)'
 		}
 	}
 
@@ -283,7 +198,7 @@ export function useKGanttLogic(props: KGanttProps) {
 	 * Moves the timeline by a given amount.
 	 * @param delta - Amount to move (ms for date mode, units for numeric)
 	 */
-	const moveTime = (delta: number, startingPoint: any, endingPoint: any) => {
+	const moveTime = (delta: number, startingPoint: Date | string | number | null | undefined, endingPoint: Date | string | number | null | undefined) => {
 		const isDate = props.mode === 'date'
 		const currentStart = (startingPoint !== null && startingPoint !== undefined)
 			? (isDate ? new Date(startingPoint).getTime() : Number(startingPoint))
@@ -306,7 +221,7 @@ export function useKGanttLogic(props: KGanttProps) {
 	/**
 	 * Zooms the timeline by a given factor.
 	 */
-	const zoom = (factor: number, startingPoint: any, endingPoint: any) => {
+	const zoom = (factor: number, startingPoint: Date | string | number | null | undefined, endingPoint: Date | string | number | null | undefined) => {
 		const isDate = props.mode === 'date'
 		const start = (startingPoint !== null && startingPoint !== undefined)
 			? (isDate ? new Date(startingPoint).getTime() : Number(startingPoint))
@@ -369,11 +284,6 @@ export function useKGanttLogic(props: KGanttProps) {
 		selectAllScope,
 		unselectedRows
 	}
-}
-
-export interface IGanttMarker {
-	label: string
-	position: number // percent 0-100
 }
 
 /**
@@ -444,7 +354,6 @@ export function getGanttMarkers(start: number, end: number, mode: 'date' | 'nume
 		const pct = ((d.getTime() - start) / duration) * 100
 		if (pct >= 0 && pct <= 100) {
 			let label = ''
-			const options: Intl.DateTimeFormatOptions = {}
 
 			if (stepUnit === 'second') {
 				label = d.toLocaleTimeString('en', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -505,15 +414,15 @@ export function getSnapMs(snapTo: string): number {
 }
 
 export function isTaskOverlapping(
-	task: any,
-	tasks: any[],
+	task: Partial<IGanttTask>,
+	tasks: Array<Partial<IGanttTask>>,
 	startDateField: string,
 	endDateField: string,
 	inclusiveEndDate: boolean = false
 ): boolean {
-	const isDateOnly = (val: any) => typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val)
-	const getMs = (val: any, isEnd: boolean) => {
-		const ms = new Date(val).getTime()
+	const isDateOnly = (val: unknown): val is string => typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val)
+	const getMs = (val: unknown, isEnd: boolean) => {
+		const ms = new Date(val as Date | string | number).getTime()
 		if (inclusiveEndDate && isEnd && isDateOnly(val)) {
 			return ms + 24 * 60 * 60 * 1000
 		}

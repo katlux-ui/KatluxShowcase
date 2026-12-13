@@ -1,23 +1,9 @@
-import { ref, watch, onMounted, onUnmounted, nextTick, type PropType, inject, computed, type Ref } from 'vue'
+import { ref, watch, onMounted, onUnmounted, getCurrentInstance, nextTick, type PropType, inject, computed, type Ref } from 'vue'
+import type { DomTargetLike, KDropdownDirection, KDropdownAlign, KDropdownProps, KDropdownEmits } from '@katlux/toolkit/types'
 import { KMODAL_PORTAL_ID_KEY } from '../KModal/KModal.logic'
-import { resolveElement, resolveModalTeleportTarget, type DomTargetLike } from '../../utils/dom'
+import { resolveElement, resolveModalTeleportTarget } from '../../utils/dom'
 
-export type KDropdownDirection = 'auto' | 'bottom' | 'top' | 'left' | 'right'
-export type KDropdownAlign = 'left' | 'right' | 'top' | 'bottom'
-
-export interface KDropdownProps {
-	isOpen: boolean
-	fullWidth: boolean
-	anchorEl?: DomTargetLike
-	teleportTo?: string
-	align?: KDropdownAlign
-	direction?: KDropdownDirection
-	maxHeight?: number
-}
-
-export interface KDropdownEmits {
-	(e: 'update:isOpen', value: boolean): void
-}
+export type { KDropdownDirection, KDropdownAlign, KDropdownProps, KDropdownEmits } from '@katlux/toolkit/types'
 
 export const KDropdownDefaultProps = {
 	isOpen: {
@@ -51,7 +37,7 @@ export const KDropdownDefaultProps = {
 }
 
 export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
-	const modalPortalId = inject<Ref<string | null> | null>(KMODAL_PORTAL_ID_KEY, null)
+	const modalPortalId = getCurrentInstance() ? inject<Ref<string | null> | null>(KMODAL_PORTAL_ID_KEY, null) : null
 	const isInModal = computed(() => !!modalPortalId?.value)
 	const isMounted = ref(false)
 	const open = ref(false)
@@ -233,17 +219,19 @@ export function useKDropdownLogic(props: KDropdownProps, emit: KDropdownEmits) {
 		}
 	)
 
-	onMounted(() => {
-		isMounted.value = true
-		// Close or reposition the dropdown on scroll/resize
-		window.addEventListener('scroll', repositionOnScroll, true)
-		window.addEventListener('resize', repositionOnScroll)
-	})
+	if (getCurrentInstance()) {
+		onMounted(() => {
+			isMounted.value = true
+			// Close or reposition the dropdown on scroll/resize
+			window.addEventListener('scroll', repositionOnScroll, true)
+			window.addEventListener('resize', repositionOnScroll)
+		})
 
-	onUnmounted(() => {
-		window.removeEventListener('scroll', repositionOnScroll, true)
-		window.removeEventListener('resize', repositionOnScroll)
-	})
+		onUnmounted(() => {
+			window.removeEventListener('scroll', repositionOnScroll, true)
+			window.removeEventListener('resize', repositionOnScroll)
+		})
+	}
 
 	return {
 		open,

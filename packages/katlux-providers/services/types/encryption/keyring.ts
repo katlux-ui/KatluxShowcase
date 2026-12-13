@@ -1,4 +1,4 @@
-import type { IEncryptedPayload } from './envelope'
+import type { IEncryptedPayload, TRawKey, TKeyProvider } from './envelope'
 import type { TEncryptionAlgorithm, TKdfHash } from './algorithms'
 
 /**
@@ -8,6 +8,22 @@ export interface IKeyPair {
 	publicKey: CryptoKey
 	privateKey: CryptoKey
 }
+
+/**
+ * Pre-derived symmetric key pair container for authenticated AES-CBC + HMAC-SHA-256 providers.
+ */
+export interface ICbcKeyPair {
+	encKey: CryptoKey
+	macKey: CryptoKey
+}
+
+/**
+ * Accepted key provider union for authenticated AES-CBC + HMAC-SHA-256 providers.
+ */
+export type TCbcKeyProvider =
+	| TKeyProvider
+	| ICbcKeyPair
+	| (() => TRawKey | ICbcKeyPair | Promise<TRawKey | ICbcKeyPair>)
 
 /**
  * Represents a key wrapped by a key-encrypting key (KEK) using AES-KW or asymmetric wrapping.
@@ -279,7 +295,7 @@ export interface IVerifyAndPinOptions {
 	/** Current epoch timestamp in ms (defaults to Date.now(), useful for testing) */
 	now?: number
 	/** Audit hook invoked whenever a pin is created or modified */
-	onPinChange?: (event: IKeyPinChangeEvent) => void | Promise<void> | any
+	onPinChange?: (event: IKeyPinChangeEvent) => unknown
 }
 
 /**

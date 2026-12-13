@@ -4,13 +4,13 @@
 
 import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from 'node:child_process'
 import { existsSync, realpathSync } from 'node:fs'
-import { isAbsolute, resolve } from 'node:path'
-import { isDenylistedPath, isDescendantOf } from '../../utils/pathConfinement.js'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { getPinnedServerRoot, isDenylistedPath, isDescendantOf } from '../../utils/pathConfinement.js'
 import type { IGitRunResult, IRunGitOptions, TGitUnavailableReason } from './types.js'
 
 export const EMPTY_TREE_SHA = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 
-export const DEFAULT_GIT_TIMEOUT_MS = 2000
+export const DEFAULT_GIT_TIMEOUT_MS = 10000
 export const DEFAULT_GIT_MAX_BUFFER = 4 * 1024 * 1024
 export const MAX_GIT_BLOB_BYTES = 512 * 1024
 
@@ -36,7 +36,8 @@ export function validateGitRef(ref: string): boolean {
 	if (ref.startsWith('-') || ref.startsWith('.') || ref.startsWith('/')) return false
 	if (ref.endsWith('.') || ref.endsWith('/') || ref.endsWith('.lock')) return false
 	if (ref.includes('..') || ref.includes('//') || ref.includes('@{') || ref.includes('\\')) return false
-	if (/[\s\x00-\x1f\x7f;|&$`<>()\[\]{}*?!'":]/.test(ref)) return false
+	// eslint-disable-next-line no-control-regex -- Reject ASCII control characters in git ref validation
+	if (/[\s\x00-\x1f\x7f;|&$`<>()[\]{}*?!'":]/.test(ref)) return false
 	return /^[A-Za-z0-9][A-Za-z0-9_./~^-]*$/.test(ref)
 }
 
@@ -82,6 +83,7 @@ export function isDangerousTargetInput(target: string): boolean {
 	const trimmed = target.trim()
 	if (trimmed.startsWith('-')) return true
 	if (trimmed.includes('../') || trimmed.includes('..\\') || trimmed === '..') return true
+	// eslint-disable-next-line no-control-regex -- Reject ASCII control characters in git target validation
 	if (/[;|&$`\x00-\x1f\x7f<>()\\]/.test(trimmed)) return true
 	return false
 }
@@ -137,6 +139,105 @@ function classifyGitError(err: unknown): { reason: TGitUnavailableReason; messag
 	return { reason: 'error', message: stderrText.trim() || anyErr?.message || 'git command failed' }
 }
 
+function resolvePinnedGitContext(root: string):
+	| { ok: true; canonicalRoot: string; pinnedRoot: string; pinnedGitDir: string; hasPinnedGit: boolean }
+	| { ok: false; result: IGitRunResult } {
+	const pinnedRoot = getPinnedServerRoot()
+	let canonicalRoot: string
+	try {
+		canonicalRoot = realpathSync(resolve(root))
+	} catch {
+		return {
+			ok: false,
+			result: {
+				ok: false,
+				stdout: '',
+				reason: 'not-a-repo',
+				errorMessage: 'directory is not inside a git repository'
+			}
+		}
+	}
+
+	if (!isDescendantOf(pinnedRoot, canonicalRoot)) {
+		return {
+			ok: false,
+			result: {
+				ok: false,
+				stdout: '',
+				reason: 'error',
+				errorMessage: `Security Error: Git execution root "${root}" is outside the pinned workspace root (${pinnedRoot}).`
+			}
+		}
+	}
+
+	if (canonicalRoot !== pinnedRoot) {
+		let cursor = canonicalRoot
+		while (cursor !== pinnedRoot && cursor.length > pinnedRoot.length) {
+			const nestedGit = join(cursor, '.git')
+			if (existsSync(nestedGit)) {
+				return {
+					ok: false,
+					result: {
+						ok: false,
+						stdout: '',
+						reason: 'error',
+						errorMessage: `Security Error: Nested .git directory at "${nestedGit}" is not allowed; git execution is bound to the pinned workspace root.`
+					}
+				}
+			}
+			const parent = dirname(cursor)
+			if (parent === cursor) break
+			cursor = parent
+		}
+	}
+
+	const pinnedGitPath = join(pinnedRoot, '.git')
+	if (!existsSync(pinnedGitPath)) {
+		return {
+			ok: true,
+			canonicalRoot,
+			pinnedRoot,
+			pinnedGitDir: pinnedGitPath,
+			hasPinnedGit: false
+		}
+	}
+
+	let realPinnedGitPath: string
+	try {
+		realPinnedGitPath = realpathSync(pinnedGitPath)
+	} catch {
+		return {
+			ok: false,
+			result: {
+				ok: false,
+				stdout: '',
+				reason: 'not-a-repo',
+				errorMessage: 'directory is not inside a git repository'
+			}
+		}
+	}
+
+	if (!isDescendantOf(pinnedRoot, realPinnedGitPath)) {
+		return {
+			ok: false,
+			result: {
+				ok: false,
+				stdout: '',
+				reason: 'error',
+				errorMessage: `Security Error: Pinned .git path "${pinnedGitPath}" resolves outside the pinned workspace root.`
+			}
+		}
+	}
+
+	return {
+		ok: true,
+		canonicalRoot,
+		pinnedRoot,
+		pinnedGitDir: realPinnedGitPath,
+		hasPinnedGit: true
+	}
+}
+
 export function runGit(root: string, args: string[], opts: IRunGitOptions = {}): IGitRunResult {
 	if (!root || args.length === 0) {
 		return {
@@ -147,24 +248,70 @@ export function runGit(root: string, args: string[], opts: IRunGitOptions = {}):
 		}
 	}
 
+	const context = resolvePinnedGitContext(root)
+	if ('result' in context) {
+		return context.result
+	}
+
 	const hardenedArgs = buildHardenedArgs(args)
 	const timeout = opts.timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS
 	const maxBuffer = opts.maxBuffer ?? DEFAULT_GIT_MAX_BUFFER
+	const nullDevice = process.platform === 'win32' ? 'NUL' : '/dev/null'
+	const gitEnv: NodeJS.ProcessEnv = {
+		...process.env,
+		...opts.env,
+		GIT_TERMINAL_PROMPT: '0',
+		GIT_OPTIONAL_LOCKS: '0',
+		GIT_CONFIG_NOSYSTEM: '1',
+		GIT_CONFIG_GLOBAL: nullDevice,
+		GIT_DIR: context.pinnedGitDir,
+		GIT_WORK_TREE: context.pinnedRoot,
+		LC_ALL: 'C'
+	}
+	delete gitEnv.GIT_CONFIG
+	delete gitEnv.GIT_CONFIG_PARAMETERS
+	delete gitEnv.GIT_CONFIG_COUNT
 
 	try {
+		if (context.hasPinnedGit) {
+			const configOutput = execFileSync(
+				'git',
+				[...GIT_SAFE_PREFIX_ARGS, 'config', '--local', '--list', '--name-only'],
+				{
+					cwd: context.pinnedRoot,
+					timeout,
+					maxBuffer,
+					encoding: 'utf-8',
+					stdio: ['ignore', 'pipe', 'pipe'],
+					env: gitEnv
+				}
+			)
+
+			const forbiddenKey = configOutput
+				.split(/\r?\n/)
+				.map(line => line.trim())
+				.find(key => {
+					const lower = key.toLowerCase()
+					return lower.startsWith('filter.') || lower.startsWith('gpg.')
+				})
+
+			if (forbiddenKey) {
+				return {
+					ok: false,
+					stdout: '',
+					reason: 'error',
+					errorMessage: `Security Error: Repository git config contains forbidden "${forbiddenKey}" setting (filter.* and gpg.* are rejected).`
+				}
+			}
+		}
+
 		const stdout = gitExecHooks.execFileSync('git', hardenedArgs, {
-			cwd: root,
+			cwd: context.canonicalRoot,
 			timeout,
 			maxBuffer,
 			encoding: 'utf-8',
 			stdio: ['ignore', 'pipe', 'pipe'],
-			env: {
-				...process.env,
-				GIT_TERMINAL_PROMPT: '0',
-				GIT_OPTIONAL_LOCKS: '0',
-				LC_ALL: 'C',
-				...opts.env
-			}
+			env: gitEnv
 		})
 		return { ok: true, stdout }
 	} catch (err: unknown) {

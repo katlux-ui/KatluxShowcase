@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useKTextboxLogic, KTextboxDefaultProps, type KTextboxProps, type KTextboxEmits } from './KTextbox.logic'
+import type { DomTargetLike } from '@katlux/toolkit/types'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, ref } from 'vue'
 import KTextboxDefault from '../../presets/default/components/KTextbox/KTextbox.vue'
@@ -7,7 +8,7 @@ import { focusTarget } from '../../utils/dom'
 
 const props = defineProps(KTextboxDefaultProps)
 const emit = defineEmits<KTextboxEmits>()
-const presetRef = ref<any>(null)
+const presetRef = ref<DomTargetLike>(null)
 
 // Use the logic composable
 const { text, showClear, clear } = useKTextboxLogic(props as KTextboxProps, emit)

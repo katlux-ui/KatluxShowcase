@@ -2,7 +2,7 @@
 
 - **Status**: `[x] COMPLETED`
 - **Priority**: `P1 (High)`
-- **Parent Epic**: `[TASK-026]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-026-toolkit-component-behavior-tests.md)
+- **Parent Epic**: [`TASK-026`](./TASK-026-toolkit-component-behavior-tests.md)
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/toolkit` (`KDatatable`, `KDataIterator`, `KTree`, `useVirtualScroll`), `@katlux/preset-modern`
 - **Assignee**: Antigravity
@@ -17,10 +17,10 @@ To keep execution manageable, atomic, and bounded, this subtask was split into 4
 
 | Subtask | Title | Target Test Suite | Status |
 | :--- | :--- | :--- | :--- |
-| **[TASK-026-1-1](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-026-1-1-scroll-filter-sort-window.md)** | Virtual Window Clamping & Slice Integrity under Scroll, Filter & Sort | `KDatatable.virtual-window.test.ts` | `[x] COMPLETED` |
-| **[TASK-026-1-2](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-026-1-2-row-keys-local-state.md)** | Virtual Mode — Row Keys & Local State Preservation (BUG-005 Verification) | `KDatatable.virtual-keys.test.ts` | `[x] COMPLETED` |
-| **[TASK-026-1-3](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-026-1-3-virtual-selection-indeterminate.md)** | Virtual Mode — Header Select-All, Filtered Selection & Indeterminate State | `KDatatable.virtual-selection.test.ts` | `[x] COMPLETED` |
-| **[TASK-026-1-4](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/completed-tasks/TASK-026-1-4-virtual-resize-keyboard-nav.md)** | Virtual Mode — Dynamic Viewport Resize & In-Window Keyboard Navigation | `KDatatable.virtual-nav.test.ts` | `[x] COMPLETED` |
+| **[TASK-026-1-1](./TASK-026-1-1-scroll-filter-sort-window.md)** | Virtual Window Clamping & Slice Integrity under Scroll, Filter & Sort | `KDatatable.virtual-window.test.ts` | `[x] COMPLETED` |
+| **[TASK-026-1-2](./TASK-026-1-2-row-keys-local-state.md)** | Virtual Mode — Row Keys & Local State Preservation (BUG-005 Verification) | `KDatatable.virtual-keys.test.ts` | `[x] COMPLETED` |
+| **[TASK-026-1-3](./TASK-026-1-3-virtual-selection-indeterminate.md)** | Virtual Mode — Header Select-All, Filtered Selection & Indeterminate State | `KDatatable.virtual-selection.test.ts` | `[x] COMPLETED` |
+| **[TASK-026-1-4](./TASK-026-1-4-virtual-resize-keyboard-nav.md)** | Virtual Mode — Dynamic Viewport Resize & In-Window Keyboard Navigation | `KDatatable.virtual-nav.test.ts` | `[x] COMPLETED` |
 
 ---
 

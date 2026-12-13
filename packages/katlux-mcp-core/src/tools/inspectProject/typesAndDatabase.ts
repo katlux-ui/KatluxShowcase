@@ -12,6 +12,10 @@ import type {
 	IEmbeddedQueryFact
 } from '../../introspection/types.js'
 
+function isNominalTypeDeclaration(kind: ITypeFact['kind']): boolean {
+	return kind === 'interface' || kind === 'type' || kind === 'enum' || kind === 'class'
+}
+
 export function handleTypes(
 	index: IWorkspaceIndex,
 	target: string | undefined,
@@ -27,7 +31,7 @@ export function handleTypes(
 	}> = []
 
 	const hasConnectedTypes = Array.from(index.files.values()).some(
-		r => r.facts.types?.some(t => t.isKatluxConnected)
+		r => r.facts.types?.some(t => isNominalTypeDeclaration(t.kind) && t.isKatluxConnected)
 	)
 
 	const sortedFiles = Array.from(index.files.keys()).sort()
@@ -43,6 +47,7 @@ export function handleTypes(
 					t.name.toLowerCase().includes(targetLower) ||
 					filePath.toLowerCase().includes(targetLower)
 			} else {
+				if (!isNominalTypeDeclaration(t.kind)) continue
 				matched = hasConnectedTypes ? Boolean(t.isKatluxConnected) : true
 			}
 
@@ -64,6 +69,22 @@ export function handleTypes(
 				})
 			}
 		}
+	}
+
+	if (targetLower && results.length > 1) {
+		results.sort((a, b) => {
+			const rank = (item: { filePath: string; type: ITypeFact }): number => {
+				const nameLower = item.type.name.toLowerCase()
+				if (nameLower === targetLower) return isNominalTypeDeclaration(item.type.kind) ? 0 : 1
+				if (nameLower.includes(targetLower)) return isNominalTypeDeclaration(item.type.kind) ? 2 : 3
+				return isNominalTypeDeclaration(item.type.kind) ? 4 : 5
+			}
+			return (
+				rank(a) - rank(b) ||
+				a.filePath.localeCompare(b.filePath) ||
+				(a.type.lineStart ?? 0) - (b.type.lineStart ?? 0)
+			)
+		})
 	}
 
 	let externalTypeResult: IExternalTypeDeclaration | null = null

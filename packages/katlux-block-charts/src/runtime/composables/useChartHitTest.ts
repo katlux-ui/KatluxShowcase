@@ -1,23 +1,24 @@
-import { type Ref } from 'vue'
+import { readChartField } from './chartUtils'
 import { parseValue, type IChartAxesContext } from './useChartAxes'
+import type { TChartRecord } from '../types/chart'
 
 export function useChartHitTest() {
 	/**
 	 * Finds the nearest item based on X-coordinate.
 	 * Optimized for Line and Area charts where points are usually ordered by X.
 	 */
-	const findNearestX = (
-		items: any[],
+	const findNearestX = <T = TChartRecord>(
+		items: T[],
 		mouseX: number,
 		xField: string,
 		axes: IChartAxesContext,
-		xValueGetter?: (item: any, index?: number) => number
-	): { item: any; index: number } | null => {
+		xValueGetter?: (item: T, index?: number) => number
+	): { item: T; index: number } | null => {
 		if (!items.length) return null
 
 		// Convert pixel mouseX to data-space
 		const dataX = axes.fromX(mouseX)
-		const getX = xValueGetter ?? ((item: any, i?: number) => parseValue(item[xField], i))
+		const getX = xValueGetter ?? ((item: T, i?: number) => parseValue(readChartField(item, xField), i))
 
 		let nearestIdx = 0
 		let minDiff = Math.abs(getX(items[0], 0) - dataX)
@@ -39,25 +40,25 @@ export function useChartHitTest() {
 	 * Finds the nearest item based on Euclidean distance.
 	 * Used for Scatter and Bubble charts.
 	 */
-	const findNearestEuclidean = (
-		items: any[],
+	const findNearestEuclidean = <T = TChartRecord>(
+		items: T[],
 		mouseX: number,
 		mouseY: number,
 		axes: IChartAxesContext,
 		xField: string,
 		yField: string,
 		threshold: number = 20,
-		xValueGetter?: (item: any, index: number) => number
-	): { item: any; index: number } | null => {
+		xValueGetter?: (item: T, index: number) => number
+	): { item: T; index: number } | null => {
 		if (!items.length) return null
 
 		let nearestIdx = -1
 		let minDistanceSq = threshold * threshold
 
 		items.forEach((item, i) => {
-			const xVal = xValueGetter ? xValueGetter(item, i) : parseValue(item[xField], i)
+			const xVal = xValueGetter ? xValueGetter(item, i) : parseValue(readChartField(item, xField), i)
 			const px = axes.toX(xVal)
-			const py = axes.toY(parseValue(item[yField]))
+			const py = axes.toY(parseValue(readChartField(item, yField)))
 
 			const dx = mouseX - px
 			const dy = mouseY - py

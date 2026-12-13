@@ -6,6 +6,133 @@
  * and quotes while preserving 100% of types, defaults, and descriptions.
  */
 
+interface IFormattedProp {
+	name?: unknown
+	required?: unknown
+	type?: unknown
+	default?: unknown
+	description?: unknown
+}
+
+interface IFormattedSlot {
+	name: string
+	props?: unknown
+	description?: unknown
+}
+
+interface IFormattedEvent {
+	name: string
+	payload?: unknown
+	description?: unknown
+}
+
+interface IComponentSummaryItem {
+	name?: unknown
+	category?: unknown
+	propsCount?: unknown
+	slotsCount?: unknown
+	eventsCount?: unknown
+	description?: unknown
+}
+
+interface IComponentPayload {
+	components?: unknown[]
+	filter?: unknown
+	component?: unknown
+	name?: unknown
+	category?: unknown
+	description?: unknown
+	props?: IFormattedProp[]
+	slots?: IFormattedSlot[]
+	events?: IFormattedEvent[]
+	example?: string
+	bestPractices?: unknown[]
+}
+
+interface IPropPayload {
+	component?: unknown
+	query?: unknown
+	matchType?: unknown
+	prop?: string
+	type?: unknown
+	default?: unknown
+	description?: unknown
+	partialMatches?: {
+		props?: IFormattedProp[]
+		events?: IFormattedEvent[]
+		slots?: IFormattedSlot[]
+	}
+	definition?: {
+		name?: string
+		description?: unknown
+		payload?: unknown
+		props?: unknown
+		type?: unknown
+		default?: unknown
+	}
+}
+
+interface IProviderPayload {
+	name?: unknown
+	type?: unknown
+	description?: unknown
+	constructorOptions?: Array<{ name?: unknown; type?: unknown; description?: unknown }>
+	methods?: Array<{ name?: unknown; signature?: unknown; description?: unknown }>
+	example?: string
+	bestPractices?: unknown[]
+}
+
+interface ITypeSummaryItem {
+	name?: unknown
+	kind?: unknown
+	package?: unknown
+	description?: unknown
+}
+
+interface ITypePayload {
+	name?: unknown
+	kind?: unknown
+	package?: unknown
+	description?: unknown
+	importStatement?: unknown
+	definition?: string
+	relatedTypes?: unknown[]
+	count?: unknown
+	results?: ITypeSummaryItem[]
+	notFound?: unknown[]
+	ambiguous?: Array<{ query?: unknown; matches?: ITypeSummaryItem[] }>
+	query?: unknown
+	matches?: ITypeSummaryItem[]
+	hint?: unknown
+}
+
+interface ITokenCategoryPayload {
+	category?: unknown
+	description?: unknown
+	tokens?: Array<{ name?: unknown; value?: unknown }>
+	name?: unknown
+	value?: unknown
+}
+
+interface IIconPayload {
+	query?: unknown
+	count?: unknown
+	icons?: unknown[]
+}
+
+interface ICryptoPayload {
+	title?: unknown
+	topic?: unknown
+	description?: unknown
+	algorithm?: unknown
+	availableProviders?: Array<{ name?: unknown; algorithm?: unknown; description?: unknown }>
+	availableIntegrations?: Array<{ title?: unknown; key?: unknown; description?: unknown }>
+	availableInstructions?: Array<{ title?: unknown; key?: unknown }>
+	points?: unknown[]
+	reference?: unknown
+	examples?: unknown
+}
+
 export function formatCompactQuery(domain: string, data: unknown): string {
 	if (data === null || data === undefined) {
 		return `[${domain}] (no result)`
@@ -24,17 +151,17 @@ export function formatCompactQuery(domain: string, data: unknown): string {
 			case 'component':
 				return formatComponent(data)
 			case 'prop':
-				return formatProp(data as Record<string, any>)
+				return formatProp(data as IPropPayload)
 			case 'provider':
-				return formatProvider(data as Record<string, any>)
+				return formatProvider(data as IProviderPayload)
 			case 'type':
-				return formatType(data as Record<string, any>)
+				return formatType(data as ITypePayload)
 			case 'token':
 				return formatToken(data)
 			case 'icon':
-				return formatIcon(data as Record<string, any>)
+				return formatIcon(data as IIconPayload)
 			case 'crypto':
-				return formatCrypto(data as Record<string, any>)
+				return formatCrypto(data as ICryptoPayload)
 			default:
 				return JSON.stringify(data, null, 2)
 		}
@@ -45,8 +172,9 @@ export function formatCompactQuery(domain: string, data: unknown): string {
 
 function formatComponent(raw: unknown): string {
 	if (Array.isArray(raw)) {
-		const lines: string[] = [`[components] ${raw.length} component(s)`]
-		for (const item of raw) {
+		const items = raw as IComponentSummaryItem[]
+		const lines: string[] = [`[components] ${items.length} component(s)`]
+		for (const item of items) {
 			const cat = item.category ? ` (${item.category})` : ''
 			const counts =
 				typeof item.propsCount === 'number'
@@ -58,7 +186,7 @@ function formatComponent(raw: unknown): string {
 		return lines.join('\n')
 	}
 
-	const data = raw as Record<string, any>
+	const data = raw as IComponentPayload
 	if (Array.isArray(data.components)) {
 		return formatComponent(data.components)
 	}
@@ -119,7 +247,7 @@ function formatComponent(raw: unknown): string {
 	return lines.join('\n')
 }
 
-function formatProp(data: Record<string, any>): string {
+function formatProp(data: IPropPayload): string {
 	if (data.partialMatches) {
 		const lines: string[] = [`[prop matches] ${data.component} (query: "${data.query}")`]
 		const { props, events, slots } = data.partialMatches
@@ -173,7 +301,7 @@ function formatProp(data: Record<string, any>): string {
 	return `[prop] ${comp}.${propName}${typeStr}${defStr}${desc}`
 }
 
-function formatProvider(data: Record<string, any>): string {
+function formatProvider(data: IProviderPayload): string {
 	const lines: string[] = []
 	const typeStr = data.type ? ` (${data.type})` : ''
 	const desc = data.description ? ` — ${data.description}` : ''
@@ -212,7 +340,7 @@ function formatProvider(data: Record<string, any>): string {
 	return lines.join('\n')
 }
 
-function formatType(data: Record<string, any>): string {
+function formatType(data: ITypePayload): string {
 	const lines: string[] = []
 
 	// Single type definition
@@ -249,7 +377,7 @@ function formatType(data: Record<string, any>): string {
 		if (Array.isArray(data.ambiguous) && data.ambiguous.length > 0) {
 			lines.push('Ambiguous:')
 			for (const amb of data.ambiguous) {
-				const matches = amb.matches?.map((m: any) => m.name).join(', ')
+				const matches = amb.matches?.map((m: ITypeSummaryItem) => m.name).join(', ')
 				lines.push(`  - ${amb.query} -> [${matches}]`)
 			}
 		}
@@ -275,8 +403,9 @@ function formatType(data: Record<string, any>): string {
 function formatToken(data: unknown): string {
 	// Array of categories
 	if (Array.isArray(data)) {
-		const lines: string[] = [`[tokens] ${data.length} categories`]
-		for (const cat of data) {
+		const categories = data as ITokenCategoryPayload[]
+		const lines: string[] = [`[tokens] ${categories.length} categories`]
+		for (const cat of categories) {
 			const desc = cat.description ? ` — ${cat.description}` : ''
 			lines.push(`Category ${cat.category} (${cat.tokens?.length || 0} tokens)${desc}`)
 			if (Array.isArray(cat.tokens)) {
@@ -289,7 +418,7 @@ function formatToken(data: unknown): string {
 		return lines.join('\n').trimEnd()
 	}
 
-	const record = data as Record<string, any>
+	const record = data as ITokenCategoryPayload
 
 	// Single category
 	if (record.category && Array.isArray(record.tokens)) {
@@ -309,14 +438,14 @@ function formatToken(data: unknown): string {
 	return JSON.stringify(data, null, 2)
 }
 
-function formatIcon(data: Record<string, any>): string {
+function formatIcon(data: IIconPayload): string {
 	const query = data.query || 'all'
 	const count = data.count ?? (Array.isArray(data.icons) ? data.icons.length : 0)
 	const iconsList = Array.isArray(data.icons) ? data.icons.join(', ') : ''
 	return `[icons] query: "${query}" (${count} icons)\n${iconsList}`
 }
 
-function formatCrypto(data: Record<string, any>): string {
+function formatCrypto(data: ICryptoPayload): string {
 	const lines: string[] = []
 
 	// Catalog overview

@@ -1,8 +1,15 @@
-import { execSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { z } from 'zod'
-import { assertSafeWorkspace, isDescendantOf, type IMcpToolResult } from '@katlux/mcp-core'
+import {
+	assertSafeWorkspace,
+	createWorkspaceFS,
+	getPinnedServerRoot,
+	isDescendantOf,
+	safeExec,
+	toCanonical,
+	wrapUntrustedWorkspaceContent,
+	type IMcpToolResult
+} from '@katlux/mcp-core'
 import {
 	allocateNextTaskId,
 	getTodoPaths,
@@ -10,11 +17,11 @@ import {
 	syncArchiveMilestoneIndex,
 	syncTodoIndex
 } from '../indexManager.js'
+import { enforceOneTaskOneConcernGate } from '../concernGate.js'
 import {
 	extractIdParts,
 	formatCanonicalPriority,
 	normalizeTaskStatus,
-	parseTaskMarkdown,
 	serializeCanonicalTask,
 	slugifyTitle
 } from '../parser.js'
@@ -74,6 +81,20 @@ function errorResult(message: string): IMcpToolResult {
 	}
 }
 
+function untrustedErrorResult(message: string): IMcpToolResult {
+	return {
+		isError: true,
+		content: [
+			{
+				type: 'text',
+				text: wrapUntrustedWorkspaceContent(message),
+				annotations: { audience: ['assistant'] },
+				_meta: { untrustedWorkspaceContent: true, contentOrigin: 'workspace' }
+			}
+		]
+	}
+}
+
 function normalizeScope(scope?: string | string[]): string {
 	if (!scope) return ''
 	if (Array.isArray(scope)) {
@@ -95,19 +116,60 @@ function validateCanonicalStatusExact(raw?: string): raw is (typeof CANONICAL_TA
 	return typeof raw === 'string' && (CANONICAL_TASK_STATUSES as readonly string[]).includes(raw.trim())
 }
 
-function runCompletionGates(root: string, runCheck?: boolean, runTest?: boolean): string | null {
-	const gates: Array<{ enabled?: boolean; script: string }> = [
-		{ enabled: runCheck, script: 'ai:check' },
-		{ enabled: runTest, script: 'ai:test' }
+function hasPackageScript(root: string, scriptName: string): boolean {
+	try {
+		const fs = createWorkspaceFS(root)
+		if (!fs.exists('package.json')) return false
+		const pkg = JSON.parse(fs.readFile('package.json')) as { scripts?: Record<string, string> }
+		return Boolean(pkg.scripts && typeof pkg.scripts[scriptName] === 'string')
+	} catch {
+		return false
+	}
+}
+
+function runCompletionGates(
+	requestedRoot: string,
+	runCheck?: boolean,
+	runTest?: boolean
+): { message: string; untrusted: boolean } | null {
+	const pinnedRoot = getPinnedServerRoot()
+	const canonicalRequested = toCanonical(requestedRoot)
+
+	if (
+		canonicalRequested !== pinnedRoot &&
+		(runCheck === true ||
+			runTest === true ||
+			(runCheck !== false && hasPackageScript(requestedRoot, 'ai:check')) ||
+			(runTest !== false && hasPackageScript(requestedRoot, 'ai:test')))
+	) {
+		return {
+			message: `Security Error: Completion gates (runCheck/runTest) are pinned strictly to the workspace root (${pinnedRoot}); subdirectory "${requestedRoot}" cannot target a subdirectory package.json.`,
+			untrusted: false
+		}
+	}
+
+	const gates: Array<{ enabled: boolean; script: 'ai:check' | 'ai:test' }> = [
+		{ enabled: runCheck === true || (runCheck !== false && hasPackageScript(pinnedRoot, 'ai:check')), script: 'ai:check' },
+		{ enabled: runTest === true || (runTest !== false && hasPackageScript(pinnedRoot, 'ai:test')), script: 'ai:test' }
 	]
 	for (const gate of gates) {
 		if (!gate.enabled) continue
-		try {
-			execSync(`npm run ${gate.script}`, { cwd: root, stdio: 'pipe', encoding: 'utf-8' })
-		} catch (error: unknown) {
-			const err = error as { stdout?: string; stderr?: string; message?: string }
-			const details = (err.stderr || err.stdout || err.message || 'Unknown error').trim()
-			return `Completion gate "npm run ${gate.script}" failed:\n${details}`
+		const res = safeExec({
+			command: 'npm',
+			args: ['run', gate.script],
+			cwd: pinnedRoot
+		})
+		if (!res.ok) {
+			if (res.securityBlocked || res.rateLimited) {
+				return {
+					message: res.errorMessage || `Completion gate "npm run ${gate.script}" blocked by SafeExec policy.`,
+					untrusted: false
+				}
+			}
+			return {
+				message: `Completion gate "npm run ${gate.script}" failed:\n${res.errorMessage || 'Unknown error'}`,
+				untrusted: true
+			}
 		}
 	}
 	return null
@@ -126,29 +188,6 @@ function enforceCloseGate(task: IParsedTask, targetStatus: string): string | nul
 	return null
 }
 
-const MAX_CRITERIA_GATE = 6
-const MAX_SCOPE_FILES_GATE = 8
-
-function enforceOneTaskOneConcernGate(task: IParsedTask): string | null {
-	const reasons: string[] = []
-	if (task.acceptanceCriteria.length > MAX_CRITERIA_GATE) {
-		reasons.push(`${task.acceptanceCriteria.length} acceptance criteria (max: ${MAX_CRITERIA_GATE})`)
-	}
-	const fileMatches = new Set<string>()
-	const fileRegex = /`([a-zA-Z0-9_@./-]+\.[a-z0-9]{1,6})`/g
-	for (const source of [task.scope, task.problem]) {
-		let m: RegExpExecArray | null
-		while ((m = fileRegex.exec(source)) !== null) {
-			fileMatches.add(m[1])
-		}
-	}
-	if (fileMatches.size > MAX_SCOPE_FILES_GATE) {
-		reasons.push(`${fileMatches.size} referenced files (max: ${MAX_SCOPE_FILES_GATE})`)
-	}
-	if (reasons.length === 0) return null
-	return `One-task-one-concern gate blocked ${task.id}: This task has ${reasons.join(' and ')}. Explode it into separate main tasks or \`PREFIX-XXX-YY\` subtasks (via \`parentId\`).`
-}
-
 function maybeAutoCompleteParentTask(root: string, completedTask: IParsedTask): string {
 	if (completedTask.status !== '[x] CLOSED') return ''
 	const match = /^([A-Z]+-\d+)-\d+$/i.exec(completedTask.id)
@@ -165,13 +204,17 @@ function maybeAutoCompleteParentTask(root: string, completedTask: IParsedTask): 
 		return ''
 	}
 
+	if (enforceCloseGate(parent, '[x] CLOSED') !== null) {
+		return ''
+	}
+
 	const updatedParent: IParsedTask = {
 		...parent,
 		status: '[x] CLOSED',
 		statusIsCanonical: true,
 		updated: TODAY_ISO()
 	}
-	writeFileSync(updatedParent.filePath, serializeCanonicalTask(updatedParent), 'utf-8')
+	createWorkspaceFS(root).writeFile(updatedParent.filePath, serializeCanonicalTask(updatedParent), 'utf-8')
 	return `\n- Auto-completed parent task **${updatedParent.id}** (all ${subtasks.length} subtask(s) closed)`
 }
 
@@ -216,6 +259,12 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		if (!validateCanonicalStatusExact(status)) {
 			return errorResult(`Invalid status "${status}". Allowed canonical statuses: ${CANONICAL_TASK_STATUSES.map(s => `"${s}"`).join(', ')}.`)
 		}
+		if (status === '[x] CLOSED') {
+			return errorResult('Validation error: Cannot create a task directly with status "[x] CLOSED". Create it as "[ ] TODO" or "[~] IN PROGRESS" and transition it after verification.')
+		}
+		if (args.acceptanceCriteria.some(c => typeof c !== 'string' && Boolean(c.checked))) {
+			return errorResult('Validation error: Acceptance criteria cannot be pre-checked during action="create".')
+		}
 
 		const id = allocateNextTaskId(root, args.prefix || 'TASK', args.parentId)
 		const criteria = normalizeCriteriaList(args.acceptanceCriteria as Array<string | IWorkflowTaskCriterionInput>)
@@ -237,7 +286,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			type: args.type?.trim(),
 			created: TODAY_ISO(),
 			createdAt: new Date().toISOString(),
-			closedAt: status === '[x] CLOSED' ? new Date().toISOString() : undefined,
+			closedAt: undefined,
 			tokensSpent: args.tokensSpent,
 			status,
 			statusIsCanonical: true,
@@ -259,8 +308,9 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		const concernError = enforceOneTaskOneConcernGate(task)
 		if (concernError) return errorResult(concernError)
 
-		mkdirSync(tasksDir, { recursive: true })
-		writeFileSync(absFile, serializeCanonicalTask(task), 'utf-8')
+		const fs = createWorkspaceFS(root)
+		fs.mkdir(tasksDir, { recursive: true })
+		fs.writeFile(absFile, serializeCanonicalTask(task), 'utf-8')
 		syncTodoIndex(root)
 
 		return {
@@ -348,7 +398,9 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			if (closeError) return errorResult(closeError)
 			if (candidateStatus === '[x] CLOSED') {
 				const gateError = runCompletionGates(root, args.runCheck, args.runTest)
-				if (gateError) return errorResult(gateError)
+				if (gateError) {
+					return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
+				}
 				updated.closedAt = new Date().toISOString()
 			}
 			if (args.tokensSpent !== undefined) {
@@ -360,12 +412,13 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			updated.status = normalizeTaskStatus(updated.status) || updated.status
 		}
 
-		if (args.addCriteria?.length || args.scope !== undefined || args.problem !== undefined) {
+		if (args.addCriteria?.length || args.scope !== undefined || args.problem !== undefined || args.component !== undefined || args.title !== undefined) {
 			const concernError = enforceOneTaskOneConcernGate(updated)
 			if (concernError) return errorResult(concernError)
 		}
 
-		writeFileSync(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
+		const fs = createWorkspaceFS(root)
+		fs.writeFile(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
 		const autoCompletedNote = maybeAutoCompleteParentTask(root, updated)
 		syncTodoIndex(root)
 
@@ -394,7 +447,9 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 
 		if (targetStatus === '[x] CLOSED') {
 			const gateError = runCompletionGates(root, args.runCheck, args.runTest)
-			if (gateError) return errorResult(gateError)
+			if (gateError) {
+				return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
+			}
 		}
 
 		const updated: IParsedTask = {
@@ -406,7 +461,8 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			...(args.tokensSpent !== undefined ? { tokensSpent: args.tokensSpent } : {})
 		}
 
-		writeFileSync(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
+		const fs = createWorkspaceFS(root)
+		fs.writeFile(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
 		const autoCompletedNote = maybeAutoCompleteParentTask(root, updated)
 		syncTodoIndex(root)
 
@@ -427,8 +483,12 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 	}
 
 	const currentCanonical = normalizeTaskStatus(existing.status)
-	if (!args.force && currentCanonical !== '[x] CLOSED') {
-		return errorResult(`Archive blocked ${existing.id}: Task status is "${existing.status}" instead of "[x] CLOSED". Transition to "[x] CLOSED" first (or pass force: true).`)
+	if (currentCanonical !== '[x] CLOSED') {
+		return errorResult(`Archive blocked ${existing.id}: Task status is "${existing.status}" instead of "[x] CLOSED". Transition to "[x] CLOSED" first.`)
+	}
+	const archiveCloseError = enforceCloseGate(existing, '[x] CLOSED')
+	if (archiveCloseError) {
+		return errorResult(archiveCloseError)
 	}
 
 	const targetDir = resolve(archiveDir, milestone, 'tasks')
@@ -437,11 +497,12 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		return errorResult(`Security error: Invalid archive destination "${destPath}".`)
 	}
 
-	mkdirSync(targetDir, { recursive: true })
-	const contentToArchive = readFileSync(existing.filePath, 'utf-8')
-	writeFileSync(destPath, contentToArchive, 'utf-8')
-	if (existsSync(existing.filePath) && existing.filePath !== destPath) {
-		unlinkSync(existing.filePath)
+	const fs = createWorkspaceFS(root)
+	fs.mkdir(targetDir, { recursive: true })
+	const contentToArchive = fs.readFile(existing.filePath, 'utf-8')
+	fs.writeFile(destPath, contentToArchive, 'utf-8')
+	if (fs.exists(existing.filePath) && existing.filePath !== destPath) {
+		fs.unlink(existing.filePath)
 	}
 
 	syncArchiveMilestoneIndex(root, milestone)

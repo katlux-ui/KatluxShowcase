@@ -1,5 +1,4 @@
 import { defineEventHandler, getQuery } from 'h3'
-import mongoose from 'mongoose'
 import type { IProductItem } from '~/types/product'
 
 /**
@@ -9,7 +8,6 @@ import type { IProductItem } from '~/types/product'
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
   const rootOnly = query.rootOnly === 'true'
-  const activeOnly = query.activeOnly !== 'false'
 
   // Querying MongoDB collection: products
   // const filter: Record<string, any> = {}

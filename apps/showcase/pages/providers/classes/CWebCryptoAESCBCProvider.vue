@@ -51,7 +51,7 @@ KTabs
 						// 1. With PBKDF2 Key Derivation
 						const secureCipher = new CWebCryptoAESCBCProvider('user-passphrase', {
 						    kdf: 'pbkdf2',
-						    kdfIterations: 310_000,
+						    kdfIterations: 600_000,
 						    kdfHash: 'SHA-512'
 						})
 

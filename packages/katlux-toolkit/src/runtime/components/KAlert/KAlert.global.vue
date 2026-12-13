@@ -2,7 +2,6 @@
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import KAlertDefault from '../../presets/default/components/KAlert/KAlert.vue'
 import type { KAlertProps, KAlertEmits } from './KAlert.logic'
-import { KAlertDefaultProps } from './KAlert.logic'
 
 const props = withDefaults(defineProps<KAlertProps>(), {
 	modelValue: true,

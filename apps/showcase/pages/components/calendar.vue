@@ -97,6 +97,16 @@ KTabs
 								NuxtLink(to="/components/interfaces/IMarkedDay") IMarkedDay[]
 							td []
 							td Array of specific events or highlights attached to dates
+						tr
+							td min
+							td Date | string | null
+							td null
+							td Minimum selectable date (inclusive); earlier days are disabled
+						tr
+							td max
+							td Date | string | null
+							td null
+							td Maximum selectable date (inclusive); later days are disabled
 			KPanel
 				template(#header) Events
 				p.api-description Interactivity hooks for the KCalendar.
@@ -128,7 +138,7 @@ KTabs
 		IMarkedDay,
 		IDefinedDay,
 		IRecurringDate,
-	} from '#toolkit/components/KCalendar/types'
+	} from '@katlux/toolkit/types'
 
 	// DataProvider instance for Calendar events
 	const calendarDataProvider = new CAPIFlatServerDataProvider({
@@ -200,19 +210,19 @@ KTabs
 			description: 'This is my birthday',
 		},
 		{
-			date: formatIsoSlot(0, 9) as any,
+			date: formatIsoSlot(0, 9),
 			type: 'primary',
 			label: 'Team Sync',
 			description: 'Weekly sprint planning',
 		},
 		{
-			date: formatIsoSlot(1, 14) as any,
+			date: formatIsoSlot(1, 14),
 			type: 'success',
 			label: 'Client Demo',
 			description: 'Present Katlux Showcase',
 		},
 		{
-			date: formatIsoSlot(2, 11) as any,
+			date: formatIsoSlot(2, 11),
 			type: 'warning',
 			label: 'Code Review',
 			description: 'PR Walkthrough',

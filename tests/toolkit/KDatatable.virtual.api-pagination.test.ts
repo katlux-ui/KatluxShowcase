@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import KDatatableDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue'
-import { CAPIFlatClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CAPIFlatClientDataProvider'
-import { CFlatServerDataProvider } from '../../packages/katlux-providers/services/DataProvider/CFlatServerDataProvider'
-import { CAPIFlatServerDataProvider } from '../../packages/katlux-providers/services/DataProvider/CAPIFlatServerDataProvider'
+import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
+import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
+import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
 import { VIRTUAL_MINIMAL_STUBS } from './KDatatable.virtual.fixtures'
 
 describe('KDatatable Virtual Scrolling API & Server Pagination (TASK-002 / BUG-021 / BUG-050)', () => {
@@ -89,7 +89,7 @@ describe('KDatatable Virtual Scrolling API & Server Pagination (TASK-002 / BUG-0
 			const rows = allUsers.slice(start, start + pageSize)
 			return Promise.resolve({ rows, rowCount: 30 })
 		})
-		;(globalThis as any).$fetch = mockFetch
+			; (globalThis as any).$fetch = mockFetch
 
 		const dp = new CAPIFlatClientDataProvider({
 			idKey: 'id',
@@ -210,7 +210,7 @@ describe('KDatatable Virtual Scrolling API & Server Pagination (TASK-002 / BUG-0
 			}))
 			return Promise.resolve({ rows, rowCount: 30 })
 		})
-		;(globalThis as any).$fetch = mockFetch
+			; (globalThis as any).$fetch = mockFetch
 
 		const dp = new CAPIFlatServerDataProvider({
 			idKey: 'id',
@@ -256,43 +256,6 @@ describe('KDatatable Virtual Scrolling API & Server Pagination (TASK-002 / BUG-0
 		renderedRows = wrapper.findAll('tbody tr:not(.k-virtual-spacer):not(.empty-row)')
 		const allText = renderedRows.map(r => r.text()).join(' ')
 		expect(allText).toContain('API Server User 11')
-	})
-
-	it('prevents duplicate rows via idKey deduplication when server returns full dataset on subsequent page (BUG-050)', async () => {
-		const fullDataset = Array.from({ length: 30 }, (_, i) => ({
-			id: i + 1,
-			name: `Full Dataset User ${i + 1}`,
-			email: `fulldataset${i + 1}@example.com`
-		}))
-
-		let fetchCount = 0
-		const mockFetch = vi.fn().mockImplementation(() => {
-			fetchCount++
-			if (fetchCount === 1) {
-				// Page 1: only first 10 rows
-				return Promise.resolve({ rows: fullDataset.slice(0, 10), rowCount: 30 })
-			}
-			// Page 2: server returns the FULL dataset (all 30 rows)
-			return Promise.resolve({ rows: fullDataset, rowCount: 30 })
-		})
-		;(globalThis as any).$fetch = mockFetch
-
-		const dp = new CAPIFlatServerDataProvider({
-			idKey: 'id',
-			pageSize: 10
-		})
-
-		await dp.setAPIUrl('/api/full-users')
-		expect(dp.pageData.length).toBe(10)
-
-		// loadMore simulates page 2 fetch returning full dataset
-		await dp.loadMore()
-
-		// Deduplication ensures exactly 30 unique rows in pageData (no duplicate ids 1..10)
-		expect(dp.pageData.length).toBe(30)
-		const ids = dp.pageData.map(r => (r as any).id)
-		const uniqueIds = new Set(ids)
-		expect(uniqueIds.size).toBe(30)
 	})
 })
 

@@ -1,26 +1,24 @@
-import { isRef, type Ref } from 'vue'
+import type { Ref } from 'vue'
+import { unwrapMaybeRef } from '../composables/chartUtils'
 import type { IChartAxesContext } from '../composables/useChartAxes'
+import type { TChartDataProviderInput } from '../types/chart'
 
 export type TXAxisType = 'datetime' | 'category' | 'linear'
 
 /**
  * Resolves combined loading state from composable loading and optional provider flags.
  */
-export function resolveChartLoadingState(dataProvider: any, dataLoading: boolean): boolean {
+export function resolveChartLoadingState(dataProvider: TChartDataProviderInput, dataLoading: boolean): boolean {
 	if (!dataProvider) return dataLoading
-	const rawLoading = dataProvider.loading !== undefined
-		? (isRef(dataProvider.loading) ? dataProvider.loading.value : (dataProvider.loading?.value ?? dataProvider.loading))
-		: false
-	const rawInitial = dataProvider.initialLoad !== undefined
-		? (isRef(dataProvider.initialLoad) ? dataProvider.initialLoad.value : (dataProvider.initialLoad?.value ?? dataProvider.initialLoad))
-		: false
+	const rawLoading = unwrapMaybeRef(dataProvider.loading) ?? false
+	const rawInitial = unwrapMaybeRef(dataProvider.initialLoad) ?? false
 	return Boolean(dataLoading || rawLoading || rawInitial)
 }
 
 /**
  * Resolves loading from a Ref wrapper cleanly inside computed properties.
  */
-export function isChartProviderLoading(dataProvider: any, dataLoadingRef: Ref<boolean>): boolean {
+export function isChartProviderLoading(dataProvider: TChartDataProviderInput, dataLoadingRef: Ref<boolean>): boolean {
 	return resolveChartLoadingState(dataProvider, dataLoadingRef.value)
 }
 

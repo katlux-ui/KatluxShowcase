@@ -29,7 +29,9 @@ KatluxShowcase/
 │   ├── katlux-preset-dark/    # Dark mode preset overrides & tokens
 │   ├── katlux-block-charts/   # Charting blocks (Line, Bar, Pie, etc.)
 │   ├── katlux-block-ecommerce/# eCommerce blocks
-│   └── katlux-mcp/            # Model Context Protocol (MCP) server & introspection
+│   ├── katlux-mcp-core/       # Core MCP server, AST/SFC introspection & validation
+│   ├── katlux-mcp-helper/     # MCP helper utilities & shared runtime
+│   └── katlux-mcp-workflow/   # MCP task & workflow management server
 ├── tests/                     # Integration and Playwright E2E tests
 └── .agents/skills/            # AI skill documentation (KATLUX_INDEX.md, katlux-*)
 ```
@@ -59,7 +61,7 @@ Each component in `@katlux/toolkit` follows a strict three-part architecture:
 
 ### Prerequisites
 
-- **Node.js**: `>= 18.0.0` (LTS recommended)
+- **Node.js**: `>= 20.19.0` (LTS recommended)
 - **npm**: `>= 9.0.0`
 - **Git**
 

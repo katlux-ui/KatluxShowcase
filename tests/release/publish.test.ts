@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { allowExpectedWarnings } from '../setup'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -223,6 +224,7 @@ describe('Release Tooling (publish.mjs)', () => {
 			]
 
 			const formatted = formatSummaryTable(results)
+			// eslint-disable-next-line no-control-regex -- Strip ANSI SGR escape sequences in test assertion
 			const plain = formatted.replace(/\x1b\[[0-9;]*m/g, '')
 
 			expect(plain).toContain('@katlux/providers')
@@ -236,14 +238,28 @@ describe('Release Tooling (publish.mjs)', () => {
 	})
 
 	describe('runPreflight', () => {
-		it('runs typecheck:all, lint, and npm run test', () => {
+		it('runs build:packages, typecheck:all, lint, and npm run test', () => {
 			const execMock = vi.fn()
 			runPreflight({ execFn: execMock as any, skip: false })
 
-			expect(execMock).toHaveBeenCalledTimes(3)
-			expect(execMock).toHaveBeenNthCalledWith(1, 'npm run typecheck:all', { stdio: 'inherit' })
-			expect(execMock).toHaveBeenNthCalledWith(2, 'npm run lint', { stdio: 'inherit' })
-			expect(execMock).toHaveBeenNthCalledWith(3, 'npm run test', { stdio: 'inherit' })
+			expect(execMock).toHaveBeenCalledTimes(4)
+			expect(execMock).toHaveBeenNthCalledWith(1, 'npm run build:packages', { stdio: 'inherit' })
+			expect(execMock).toHaveBeenNthCalledWith(2, 'npm run typecheck:all', { stdio: 'inherit' })
+			expect(execMock).toHaveBeenNthCalledWith(3, 'npm run lint', { stdio: 'inherit' })
+			expect(execMock).toHaveBeenNthCalledWith(4, 'npm run test', { stdio: 'inherit' })
+		})
+
+		it('aborts and does not run later checks if build:packages fails', () => {
+			const execMock = vi.fn().mockImplementation((cmd: string) => {
+				if (cmd === 'npm run build:packages') {
+					throw new Error('Build failed')
+				}
+			})
+
+			allowExpectedWarnings(() => {
+				expect(() => runPreflight({ execFn: execMock as any, skip: false })).toThrow('Build failed')
+			})
+			expect(execMock).toHaveBeenCalledTimes(1)
 		})
 
 		it('aborts and does not run tests if typecheck:all fails', () => {
@@ -253,8 +269,10 @@ describe('Release Tooling (publish.mjs)', () => {
 				}
 			})
 
-			expect(() => runPreflight({ execFn: execMock as any, skip: false })).toThrow('Typecheck failed')
-			expect(execMock).toHaveBeenCalledTimes(1)
+			allowExpectedWarnings(() => {
+				expect(() => runPreflight({ execFn: execMock as any, skip: false })).toThrow('Typecheck failed')
+			})
+			expect(execMock).toHaveBeenCalledTimes(2)
 		})
 
 		it('skips execution when skip flag is true', () => {
@@ -303,9 +321,11 @@ describe('Release Tooling (publish.mjs)', () => {
 				throw new Error('Build syntax error')
 			})
 
-			expect(() => prebuildPackages(plan, { isDryRun: false, execFn: execMock as any })).toThrow(
-				'Build syntax error'
-			)
+			allowExpectedWarnings(() => {
+				expect(() => prebuildPackages(plan, { isDryRun: false, execFn: execMock as any })).toThrow(
+					'Build syntax error'
+				)
+			})
 		})
 	})
 
@@ -323,13 +343,15 @@ describe('Release Tooling (publish.mjs)', () => {
 				return ''
 			})
 
-			const results = await runSyncTags(samplePkgs, {
-				isDryRun: true,
-				atomicTagArg: 'latest',
-				execFn: execMock as any,
-				isYes: true,
-				skipOtpPrompt: true
-			})
+			const results = await allowExpectedWarnings(() =>
+				runSyncTags(samplePkgs, {
+					isDryRun: true,
+					atomicTagArg: 'latest',
+					execFn: execMock as any,
+					isYes: true,
+					skipOtpPrompt: true
+				})
+			)
 
 			expect(results).toHaveLength(2)
 			expect(results[0].status).toBe('simulated')
@@ -375,15 +397,17 @@ describe('Release Tooling (publish.mjs)', () => {
 				return ''
 			})
 
-			const results = await runSyncTags([samplePkgs[0]], {
-				isDryRun: false,
-				atomicTagArg: 'latest',
-				explicitVersionArg: '0.1.1-alpha.145',
-				otpFlag: ' --otp=123456',
-				execFn: execMock as any,
-				isYes: true,
-				skipOtpPrompt: true
-			})
+			const results = await allowExpectedWarnings(() =>
+				runSyncTags([samplePkgs[0]], {
+					isDryRun: false,
+					atomicTagArg: 'latest',
+					explicitVersionArg: '0.1.1-alpha.145',
+					otpFlag: ' --otp=123456',
+					execFn: execMock as any,
+					isYes: true,
+					skipOtpPrompt: true
+				})
+			)
 
 			expect(results).toEqual([])
 			const addCalls = execMock.mock.calls.filter(call => call[0].includes('npm dist-tag add'))
@@ -398,16 +422,18 @@ describe('Release Tooling (publish.mjs)', () => {
 				return ''
 			})
 
-			const results = await runSyncTags([samplePkgs[0]], {
-				isDryRun: false,
-				atomicTagArg: 'latest',
-				explicitVersionArg: '0.1.1-alpha.145',
-				otpFlag: ' --otp=123456',
-				execFn: execMock as any,
-				isYes: true,
-				forceLatest: true,
-				skipOtpPrompt: true
-			})
+			const results = await allowExpectedWarnings(() =>
+				runSyncTags([samplePkgs[0]], {
+					isDryRun: false,
+					atomicTagArg: 'latest',
+					explicitVersionArg: '0.1.1-alpha.145',
+					otpFlag: ' --otp=123456',
+					execFn: execMock as any,
+					isYes: true,
+					forceLatest: true,
+					skipOtpPrompt: true
+				})
+			)
 
 			expect(results).toHaveLength(1)
 			expect(results[0].status).toBe('updated')
@@ -424,27 +450,31 @@ describe('Release Tooling (publish.mjs)', () => {
 			})
 
 			const cancelPrompt = { ask: vi.fn().mockResolvedValue(''), close: vi.fn() }
-			const cancelled = await runSyncTags([samplePkgs[0]], {
-				isDryRun: false,
-				atomicTagArg: 'latest',
-				explicitVersionArg: '0.1.1-rc.2',
-				execFn: execMock as any,
-				prompt: cancelPrompt,
-				skipOtpPrompt: true
-			})
+			const cancelled = await allowExpectedWarnings(() =>
+				runSyncTags([samplePkgs[0]], {
+					isDryRun: false,
+					atomicTagArg: 'latest',
+					explicitVersionArg: '0.1.1-rc.2',
+					execFn: execMock as any,
+					prompt: cancelPrompt,
+					skipOtpPrompt: true
+				})
+			)
 			expect(cancelled).toEqual([])
 			expect(execMock.mock.calls.filter(c => c[0].includes('npm dist-tag add'))).toHaveLength(0)
 
 			const confirmPrompt = { ask: vi.fn().mockResolvedValue('force'), close: vi.fn() }
-			const confirmed = await runSyncTags([samplePkgs[0]], {
-				isDryRun: false,
-				atomicTagArg: 'latest',
-				explicitVersionArg: '0.1.1-rc.2',
-				otpFlag: ' --otp=999999',
-				execFn: execMock as any,
-				prompt: confirmPrompt,
-				skipOtpPrompt: true
-			})
+			const confirmed = await allowExpectedWarnings(() =>
+				runSyncTags([samplePkgs[0]], {
+					isDryRun: false,
+					atomicTagArg: 'latest',
+					explicitVersionArg: '0.1.1-rc.2',
+					otpFlag: ' --otp=999999',
+					execFn: execMock as any,
+					prompt: confirmPrompt,
+					skipOtpPrompt: true
+				})
+			)
 			expect(confirmed).toHaveLength(1)
 			expect(confirmed[0].status).toBe('updated')
 			expect(execMock.mock.calls.filter(c => c[0].includes('npm dist-tag add'))).toHaveLength(1)
@@ -503,13 +533,15 @@ describe('Release Tooling (publish.mjs)', () => {
 					name: item.name, targetVersion: item.targetVersion, targetChannel: item.targetChannel,
 					currentVersion: item.currentVersion, status: 'pending', details: ''
 				}))
-				await executeReleasePlan(plan, snapshots, {
-					isDryRun: false,
-					alreadyPrepared: true,
-					results,
-					execFn: execMock as any,
-					askFn: askMock
-				})
+				await allowExpectedWarnings(() =>
+					executeReleasePlan(plan, snapshots, {
+						isDryRun: false,
+						alreadyPrepared: true,
+						results,
+						execFn: execMock as any,
+						askFn: askMock
+					})
+				)
 
 				expect(results[0].status).toBe('skipped')
 				expect(results[1].status).toBe('reverted')
@@ -553,14 +585,16 @@ describe('Release Tooling (publish.mjs)', () => {
 			const plan = [
 				{ name: '@katlux/toolkit', dir: '/tmp', jsonPath: '/tmp/package.json', currentVersion: '0.1.1-alpha.1', targetVersion: '0.1.1-alpha.2', targetChannel: 'latest' }
 			]
-			await expect(
-				executeReleasePlan(plan, new Map(), {
-					isDryRun: false,
-					alreadyPrepared: true,
-					forceLatest: false,
-					execFn: vi.fn() as any
-				})
-			).rejects.toThrow(/Pre-release version\(s\) cannot be published with 'latest' dist-tag/)
+			await allowExpectedWarnings(async () => {
+				await expect(
+					executeReleasePlan(plan, new Map(), {
+						isDryRun: false,
+						alreadyPrepared: true,
+						forceLatest: false,
+						execFn: vi.fn() as any
+					})
+				).rejects.toThrow(/Pre-release version\(s\) cannot be published with 'latest' dist-tag/)
+			})
 		})
 	})
 })

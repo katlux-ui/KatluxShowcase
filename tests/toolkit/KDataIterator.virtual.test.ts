@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { h } from 'vue'
-import KDataIterator from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDataIterator.global.vue'
-import { CFlatClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CFlatClientDataProvider'
+import KDataIterator from '#toolkit/components/KDatatable/KDataIterator.global.vue'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 
 describe('KDataIterator Virtualization Unit Tests (TASK-002)', () => {
 	const defaultGlobal = {

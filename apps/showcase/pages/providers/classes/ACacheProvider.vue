@@ -11,7 +11,7 @@ KTabs
 					p 
 						| Inherited directly by singletons like 
 						NuxtLink(to="/providers/cache/client-side/cookie") Cookie Cache Provider
-						|  and custom cache drivers. It strictly requires explicit override integration methods managing standard caching lifecycles automatically mapping lifetimes and `nuxtApp` environment bindings safely.
+						|  and custom cache drivers. The base constructor does not call #[code cleanupExpired()]; concrete subclasses run initialization cleanup (e.g. via #[code this.runInitialCleanup()]) after their own fields and options are initialized.
 					p
 						NuxtLink(to="/providers/cache/custom") 📖 View Full Custom Cache Strategy Guide
 			template(#code)

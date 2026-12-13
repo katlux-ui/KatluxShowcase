@@ -350,6 +350,12 @@
         "type": "string",
         "default": "'id'",
         "description": "Unique identifier field for row key extraction"
+      },
+      {
+        "name": "datasetRows",
+        "type": "TDataRow[]",
+        "default": "undefined",
+        "description": "Optional in-memory filtered dataset rows used to resolve applicable items and keys when selectAll is true and selectedRows is empty"
       }
     ],
     "slots": [],
@@ -448,6 +454,18 @@
         "type": "IDefinedDay[]",
         "default": "[]",
         "description": "Styling for specific days"
+      },
+      {
+        "name": "min",
+        "type": "Date | string | null",
+        "default": "null",
+        "description": "Minimum selectable date (inclusive)"
+      },
+      {
+        "name": "max",
+        "type": "Date | string | null",
+        "default": "null",
+        "description": "Maximum selectable date (inclusive)"
       }
     ],
     "slots": [],
@@ -977,16 +995,16 @@
         "description": "Search string with two-way binding"
       },
       {
-        "name": "v-model:currentPage / currentPage",
+        "name": "v-model:currentPage / currentPage / page",
         "type": "number",
         "default": "1",
-        "description": "Current page with two-way binding"
+        "description": "Current active page with two-way binding (page is supported as an alias, including on initial mount)"
       },
       {
-        "name": "v-model:pageSize / pageSize",
+        "name": "v-model:pageSize / pageSize / itemsPerPage",
         "type": "number",
         "default": "10",
-        "description": "Items per page with two-way binding"
+        "description": "Items per page with two-way binding (itemsPerPage is supported as an alias, including on initial mount)"
       },
       {
         "name": "v-model:selectedRows / selectedRows",
@@ -1894,12 +1912,43 @@
   },
   "KIcon": {
     "name": "KIcon",
-    "description": "KIcon component",
-    "category": "form",
-    "props": [],
+    "description": "Inline SVG icon renderer supporting built-in preset icons, custom registered icons (`registerSvgIcon`), and raw inline `<svg>` markup with automatic SSR-safe XSS sanitization.",
+    "category": "feedback",
+    "props": [
+      {
+        "name": "iconname",
+        "type": "string",
+        "default": "''",
+        "description": "Built-in SVG name (without .svg), inline <svg> string, or custom registered icon"
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "default": "undefined",
+        "description": "Optional alias for iconname"
+      },
+      {
+        "name": "width",
+        "type": "number | string",
+        "default": "undefined",
+        "description": "Width of the rendered icon"
+      },
+      {
+        "name": "height",
+        "type": "number | string",
+        "default": "12",
+        "description": "Height of the rendered icon"
+      },
+      {
+        "name": "rotate",
+        "type": "number | string",
+        "default": "0",
+        "description": "Clockwise rotation angle in degrees"
+      }
+    ],
     "slots": [],
     "events": [],
-    "example": "KIcon"
+    "example": "KIcon(iconname=\"check\" :width=\"24\" :height=\"24\" :rotate=\"0\")"
   },
   "KLayout": {
     "name": "KLayout",

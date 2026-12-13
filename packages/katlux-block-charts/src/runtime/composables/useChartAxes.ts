@@ -1,10 +1,11 @@
 import { computed, type Ref, type ComputedRef } from 'vue'
-import { cleanNumber, safeMax, safeMin } from './chartUtils'
+import { cleanNumber, readChartField, safeMax, safeMin } from './chartUtils'
+import type { TChartRecord } from '../types/chart'
 
 export type TScaleMode = 'linear' | 'logarithmic' | 'time'
 
-export interface IChartAxesOptions {
-	items: Ref<any[]>
+export interface IChartAxesOptions<T = TChartRecord> {
+	items: Ref<T[]>
 	xField: Ref<string>
 	yField: Ref<string>
 	width: Ref<number>
@@ -13,7 +14,7 @@ export interface IChartAxesOptions {
 	panOffset: Ref<{ x: number; y: number }>
 	padding?: { top: number; right: number; bottom: number; left: number }
 	scaleMode?: TScaleMode
-	xValueGetter?: (item: any, index: number) => number
+	xValueGetter?: (item: T, index: number) => number
 }
 
 export interface IChartAxesContext {
@@ -35,7 +36,7 @@ export interface IChartAxesContext {
  * Handles numbers, strings with thousands/decimal formatting, ISO dates,
  * and falls back to array index for unparseable category strings.
  */
-export function parseValue(val: any, fallbackIndex?: number): number {
+export function parseValue(val: unknown, fallbackIndex?: number): number {
 	if (val === null || val === undefined) return fallbackIndex ?? 0
 	if (typeof val === 'number') return Number.isFinite(val) ? val : (fallbackIndex ?? 0)
 	if (typeof val === 'string') {
@@ -47,7 +48,7 @@ export function parseValue(val: any, fallbackIndex?: number): number {
 	return fallbackIndex ?? 0
 }
 
-export function useChartAxes(opts: IChartAxesOptions): IChartAxesContext {
+export function useChartAxes<T = TChartRecord>(opts: IChartAxesOptions<T>): IChartAxesContext {
 	const pad = opts.padding ?? { top: 20, right: 20, bottom: 40, left: 55 }
 
 	const plotLeft = pad.left
@@ -56,9 +57,9 @@ export function useChartAxes(opts: IChartAxesOptions): IChartAxesContext {
 	const plotWidth = computed(() => Math.max(0, opts.width.value - pad.left - pad.right))
 	const plotHeight = computed(() => Math.max(0, opts.height.value - pad.top - pad.bottom))
 
-	const getXVal = (r: any, i: number) => {
+	const getXVal = (r: T, i: number) => {
 		if (opts.xValueGetter) return opts.xValueGetter(r, i)
-		return parseValue(r[opts.xField.value], i)
+		return parseValue(readChartField(r, opts.xField.value), i)
 	}
 
 	// Domain extents from data using stack-safe operations
@@ -71,11 +72,11 @@ export function useChartAxes(opts: IChartAxesOptions): IChartAxesContext {
 		return safeMax(vals, 1)
 	})
 	const yMin = computed(() => {
-		const vals = opts.items.value.map((r, i) => parseValue(r[opts.yField.value], i))
+		const vals = opts.items.value.map((r, i) => parseValue(readChartField(r, opts.yField.value), i))
 		return safeMin(vals, 0)
 	})
 	const yMax = computed(() => {
-		const vals = opts.items.value.map((r, i) => parseValue(r[opts.yField.value], i))
+		const vals = opts.items.value.map((r, i) => parseValue(readChartField(r, opts.yField.value), i))
 		return safeMax(vals, 1)
 	})
 

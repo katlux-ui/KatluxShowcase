@@ -102,21 +102,21 @@ const syncTreeViewEncryptionInspector = () => {
 	const inactive = encryptedTreeViewModelProvider.allData?.[2]
 	if (inactive) {
 		sampleEncryptedTreeViewNode.value = JSON.stringify({
-			id: (inactive as any).id,
-			entity: (inactive as any).entity,
-			securityLead: (inactive as any).securityLead,
-			clearanceCode: (inactive as any).clearanceCode,
-			budget: (inactive as any).budget
+			id: inactive.id,
+			entity: inactive.entity,
+			securityLead: inactive.securityLead,
+			clearanceCode: inactive.clearanceCode,
+			budget: inactive.budget
 		}, null, 2)
 	}
-	const active = (encryptedTreeViewModelProvider as any).allVisibleRows?.[0] || encryptedTreeViewModelProvider.pageData?.[0]
+	const active = encryptedTreeViewModelProvider.allVisibleRows?.[0] || encryptedTreeViewModelProvider.pageData?.[0]
 	if (active) {
 		sampleDecryptedTreeViewNode.value = JSON.stringify({
-			id: (active as any).id,
-			entity: (active as any).entity,
-			securityLead: (active as any).securityLead,
-			clearanceCode: (active as any).clearanceCode,
-			budget: (active as any).budget
+			id: active.id,
+			entity: active.entity,
+			securityLead: active.securityLead,
+			clearanceCode: active.clearanceCode,
+			budget: active.budget
 		}, null, 2)
 	}
 }

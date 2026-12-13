@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import KDatatableDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue'
-import { CAPIFlatClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CAPIFlatClientDataProvider'
-import { CWebCryptoEncryptionProvider } from '../../packages/katlux-providers/services/EncryptionProvider/CWebCryptoEncryptionProvider'
+import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
+import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
 
 describe('BUG-036: SSR HTML Plaintext Leak Guard (decryptOnSSR: false)', () => {
 	const secretKey = '01234567890123456789012345678901' // 32 bytes
@@ -53,14 +53,6 @@ describe('BUG-036: SSR HTML Plaintext Leak Guard (decryptOnSSR: false)', () => {
 		const secretDiagnosis = 'CONFIDENTIAL-DIAGNOSIS-ACUTE-CARDIAC-999'
 		const secretPrescription = 'RX-CONTROLLED-SUBSTANCE-ALPHA-42'
 
-		// Prepare row data encrypted at field level
-		const plaintextRow = {
-			id: 'pat-100',
-			patientName: 'Jane Doe',
-			medicalDiagnosis: secretDiagnosis,
-			prescriptionCode: secretPrescription
-		}
-
 		const encryptedMedical = await cipher.encrypt(secretDiagnosis)
 		const encryptedRx = await cipher.encrypt(secretPrescription)
 
@@ -108,8 +100,8 @@ describe('BUG-036: SSR HTML Plaintext Leak Guard (decryptOnSSR: false)', () => {
 
 		// Provider pageData must retain ciphertext envelopes, NOT decrypted plaintext
 		expect(provider.pageData.length).toBe(1)
-		expect(provider.pageData[0].medicalDiagnosis.__encrypted).toBe(true)
-		expect(provider.pageData[0].prescriptionCode.__encrypted).toBe(true)
+		expect((provider.pageData[0].medicalDiagnosis as { __encrypted?: boolean }).__encrypted).toBe(true)
+		expect((provider.pageData[0].prescriptionCode as { __encrypted?: boolean }).__encrypted).toBe(true)
 
 		// 2. Render Vue SSR component to HTML wire string
 		const app = createDatatableSSRApp(provider, ['id', 'patientName', 'medicalDiagnosis', 'prescriptionCode'])

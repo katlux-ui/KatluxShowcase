@@ -45,6 +45,7 @@ export interface IProviderDefinition {
 	type: 'client' | 'server' | 'base' | 'composable' | 'crypto'
 	constructorOptions: Array<{ name: string; type: string; description?: string }>
 	methods: Array<{ name: string; signature: string; description?: string }>
+	protectedMethods?: Array<{ name: string; signature: string; description?: string }>
 	cachingSupported: boolean
 	encryptionSupported: boolean
 	recipe: string

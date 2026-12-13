@@ -19,14 +19,15 @@ import { computed } from 'vue'
 import { useRoute } from '#app'
 import navigation from '~/assets/data/navigation.json'
 import AppSidebarNav from '~/components/AppSidebarNav.vue'
-import { getSectionForPath, getSectionLabel } from '~/utils/navigationTree'
+import { getSectionForPath, getSectionLabel, type IShowcaseMenuItem } from '~/utils/navigationTree'
 
 const route = useRoute()
 
 const currentSection = computed(() => getSectionForPath(route?.path || ''))
 const currentSectionLabel = computed(() => getSectionLabel(currentSection.value))
-const currentMenu = computed(() => {
-	return currentSection.value ? (navigation as any)[currentSection.value] : null
+const navigationMap = navigation as Record<string, IShowcaseMenuItem[]>
+const currentMenu = computed<IShowcaseMenuItem[] | null>(() => {
+	return currentSection.value ? (navigationMap[currentSection.value] ?? null) : null
 })
 </script>
 

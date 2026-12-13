@@ -19,7 +19,7 @@ header.app-header
 				NuxtLink.header-link(to="/community" :class="{ active: isCurrentSection('community') }") Community
 				NuxtLink.header-link(to="/developers" :class="{ active: isCurrentSection('developers') }") Developers
 		.header-right
-			KCombobox.preset-combobox(v-model="activePreset" :dataProvider="presetDP" labelField="name" closeOnSelect)
+			KCombobox.preset-combobox(:modelValue="activePreset" @update:modelValue="onPresetSelect" :dataProvider="presetDP" labelField="name" closeOnSelect :aria-label="t('Select theme preset')")
 
 	Teleport(to="body")
 		Transition(name="fade")
@@ -39,30 +39,43 @@ header.app-header
 </template>
 
 <script lang="ts" setup>
-import { ref, watch } from 'vue'
+import { ref, watch, type Ref } from 'vue'
 import { usePresetResolver } from '#toolkit/utils/PresetResolver'
 import { CFlatClientDataProvider } from '@katlux/providers'
 
-const nuxtApp = typeof useNuxtApp === 'function' ? useNuxtApp() : null
-const t = (key: string) => (nuxtApp as any)?.$t ? (nuxtApp as any).$t(key) : key
+type TPresetOption = {
+	name: string
+	value: string | string[]
+}
 
-const appConfig = useAppConfig() as any
-const presetList = appConfig?.katluxToolkit?.presetList || []
+interface IKatluxAppConfig {
+	katluxToolkit?: {
+		presetList?: TPresetOption[]
+		activePreset?: string | string[]
+	}
+}
+
+const nuxtApp = typeof useNuxtApp === 'function' ? useNuxtApp() : null
+const nuxtTranslator = (nuxtApp as { $t?: (key: string) => string } | null)?.$t
+const t = (key: string) => (typeof nuxtTranslator === 'function' ? nuxtTranslator(key) : key)
+
+const appConfig = useAppConfig() as IKatluxAppConfig
+const presetList: TPresetOption[] = appConfig?.katluxToolkit?.presetList || []
 
 const resolver = usePresetResolver()
-const presetCookie = useCookie('katlux-active-preset', {
+const presetCookie = useCookie<string | null>('katlux-active-preset', {
 	maxAge: 60 * 60 * 24 * 365,
 	path: '/'
 })
 
-let activePresetState: any = null
+let activePresetState: Ref<string | string[]> | null = null
 try {
 	activePresetState = useState<string | string[]>('katlux-active-preset-state')
 } catch {
 	// Outside active Nuxt context
 }
 
-const parseCookieValue = (val: any) => {
+const parseCookieValue = (val: unknown): unknown => {
 	if (!val) return null
 	try {
 		return (typeof val === 'string' && (val.startsWith('[') || val.startsWith('{'))) ? JSON.parse(val) : val
@@ -74,14 +87,20 @@ const parseCookieValue = (val: any) => {
 const cookieVal = parseCookieValue(presetCookie.value)
 const initialPresetVal = activePresetState?.value ?? cookieVal ?? (typeof resolver?.getActivePreset === 'function' ? resolver.getActivePreset() : null) ?? appConfig?.katluxToolkit?.activePreset
 
-const activePreset = ref(
-	presetList.find((item: any) => JSON.stringify(item.value) === JSON.stringify(initialPresetVal)) || presetList[0]
+const activePreset = ref<TPresetOption | undefined>(
+	presetList.find((item: TPresetOption) => JSON.stringify(item.value) === JSON.stringify(initialPresetVal)) || presetList[0]
 )
+
+const onPresetSelect = (val: unknown) => {
+	if (val && typeof val === 'object' && 'value' in val) {
+		activePreset.value = val as TPresetOption
+	}
+}
 
 if (activePresetState) {
 	watch(activePresetState, (newVal) => {
 		if (newVal) {
-			const match = presetList.find((item: any) => JSON.stringify(item.value) === JSON.stringify(newVal))
+			const match = presetList.find((item: TPresetOption) => JSON.stringify(item.value) === JSON.stringify(newVal))
 			if (match && JSON.stringify(activePreset.value?.value) !== JSON.stringify(match.value)) {
 				activePreset.value = match
 			}
@@ -238,7 +257,7 @@ function isCurrentSection(section: string) {
 				}
 
 				&.active {
-					color: var(--primary-500);
+					color: var(--link-color, #1565c0);
 					font-weight: 600;
 				}
 			}

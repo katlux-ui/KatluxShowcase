@@ -82,6 +82,31 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			expect(onDisk.mcpServers).toBeUndefined()
 		})
 
+		it('aligns resolved mcpVersion across @katlux/toolkit, @katlux/mcp-core, @katlux/mcp-helper, and @katlux/mcp-workflow', () => {
+			const toolkitPkg = JSON.parse(readFileSync(resolve(__dirname, '../../packages/katlux-toolkit/package.json'), 'utf-8'))
+			const corePkg = JSON.parse(readFileSync(resolve(__dirname, '../../packages/katlux-mcp-core/package.json'), 'utf-8'))
+			const helperPkg = JSON.parse(readFileSync(resolve(__dirname, '../../packages/katlux-mcp-helper/package.json'), 'utf-8'))
+			const workflowPkg = JSON.parse(readFileSync(resolve(__dirname, '../../packages/katlux-mcp-workflow/package.json'), 'utf-8'))
+
+			const { mcpVersion } = resolvePackageVersions(tempDir)
+			expect(mcpVersion).toBe(corePkg.version)
+			expect(toolkitPkg.katlux?.mcpVersion).toBe(corePkg.version)
+			expect(helperPkg.version).toBe(corePkg.version)
+			expect(workflowPkg.version).toBe(corePkg.version)
+
+			const agentsPath = resolve(tempDir, '.agents/mcp_config.json')
+			const res = updateMcpConfig({
+				filePath: agentsPath,
+				targetType: 'agents',
+				mcpVersion,
+				isMonorepo: false,
+				dryRun: false
+			})
+			expect(res.status).toBe('success')
+			const onDisk = JSON.parse(readFileSync(agentsPath, 'utf-8'))
+			expect(onDisk.mcpServers.katlux.args).toEqual(['-y', `@katlux/mcp-core@${corePkg.version}`])
+		})
+
 		it('correctly configures Cursor & Antigravity MCP using root "mcpServers"', () => {
 			const cursorPath = resolve(tempDir, '.cursor/mcp.json')
 			mkdirSync(resolve(tempDir, '.cursor'), { recursive: true })

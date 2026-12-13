@@ -12,7 +12,8 @@ export const VIRTUAL_FULL_STUBS = {
 export const VIRTUAL_MINIMAL_STUBS = {
 	KGrid: { template: '<div><slot /></div>' },
 	KLoader: true,
-	KCheckbox: true
+	KCheckbox: true,
+	KPagination: true
 }
 
 export const generateVirtualUsers = (count: number) => {

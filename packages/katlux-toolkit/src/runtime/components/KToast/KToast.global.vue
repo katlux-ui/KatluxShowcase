@@ -1,11 +1,11 @@
 <script lang="ts" setup>
-import { useKToastLogic, KToastDefaultProps, type KToastProps } from './KToast.logic'
+import { useKToastLogic, KToastDefaultProps, type KToastProps, type KToastEmits } from './KToast.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KToastDefault from '../../presets/default/components/KToast/KToast.vue'
 
 const props = defineProps(KToastDefaultProps)
-const emit = defineEmits(['update:modelValue', 'close'])
+const emit = defineEmits<KToastEmits>()
 
 const { startTimeout, stopTimeout, pause, resume } = useKToastLogic(props as KToastProps, emit)
 

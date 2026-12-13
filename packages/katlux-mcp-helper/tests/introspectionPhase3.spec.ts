@@ -15,7 +15,7 @@ import { checkPresetContractDrift, katluxEnricher } from '../src/index.js'
 const handleInspectProject = (args: IInspectProjectArgs) =>
 	handleCoreInspectProject(args, { enrichers: [katluxEnricher] })
 
-describe('Katlux Project Introspection Phase 3 (TASK-057-6)', () => {
+describe('Katlux Project Introspection Phase 3', () => {
 	let fixtureDir: string
 
 	beforeEach(() => {
@@ -629,7 +629,7 @@ export interface LegacyOrder {
 			expect(res.isError).toBeFalsy()
 			const text = res.content[0].text
 			expect(text).toContain('Active Preset: modern')
-			expect(text).toContain('Preset Component Overrides')
+			expect(text).toContain('Preset Overrides')
 			expect(text).toContain('contract drift')
 			// Size should be well under 800 tokens (< 3400 chars)
 			expect(text.length).toBeLessThan(3400)

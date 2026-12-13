@@ -8,22 +8,28 @@
       "alg": "'AES-GCM' | 'AES-CBC-256+HMAC-SHA-256' | 'RSA-OAEP-4096+AES-GCM-256' | 'ECDH-P-256+AES-GCM-256'",
       "kid": "Optional key identifier/version (e.g. 'v1', 'tenant-a-key-2026')",
       "iv": "Base64 initialization vector (12 bytes for GCM, 16 bytes for CBC)",
-      "salt": "Base64 KDF salt (PBKDF2 / HKDF)",
+      "salt": "Base64 KDF salt (required for PBKDF2 / HKDF; saltless envelopes throw ERR_MISSING_KDF_SALT)",
       "kdf": "'PBKDF2' | 'HKDF' | undefined",
-      "iter": "PBKDF2 iteration count (default: 310,000, clamped [1,000, 600,000])",
+      "iter": "PBKDF2 iteration count (default: 600,000; enforced [1,000, maxAllowedIterations (1,000,000)] without clamping)",
       "tag": "Explicit HMAC-SHA256 authentication tag (AES-CBC)",
       "wrappedKey": "Base64 RSA-wrapped AES-256 key (RSA hybrid cipher)",
       "epk": "JsonWebKey ephemeral public key (ECDH forward-secure cipher)",
-      "sharedKey": "boolean marker for multi-field shared DEK caching"
+      "sharedKey": "boolean marker for multi-field shared DEK caching",
+      "aad": "boolean marker (true) when AEAD additionalData was bound during encryption",
+      "signature": "Optional Base64 ECDSA sender signature over canonical envelope + AAD value + recipient + freshness",
+      "recipient": "Intended recipient identifier or public-key fingerprint bound into the sender signature",
+      "signedAt": "Epoch ms timestamp when the sender signature was created",
+      "signatureExpiresAt": "Optional epoch ms expiration timestamp for the sender signature",
+      "sigNonce": "Random Base64 freshness nonce bound into the sender signature"
     },
     "threatModel": {
       "primaryObjective": "Provide robust End-to-End Encryption (E2EE) to prevent server-side data leaks (database dumps, cloud infrastructure compromises, rogue backend admin access). In multi-tenant, multi-user SaaS architectures, all GDPR-protected and sensitive data is stored and relayed exclusively as ciphertext envelopes (__encrypted: true).",
       "controlledLeakageArchitecture": "Searchable encryption involves controlled, deliberate trade-offs between query utility and information leakage. All searchable features (blindIndex, trigrams, rangeBuckets, decryptedCache) are opt-in feature toggles. Client-side providers never keep bulk decrypted datasets in memory—data remains encrypted in RAM, filtering operates on ciphertext tags via CSearchIndex, and only the visible page slice is decrypted on the fly with automatic candidate false-positive pruning.",
-      "asymmetricAuthenticityBoundary": "Hybrid asymmetric ciphers (CRSAEncryptionProvider, CECDHEncryptionProvider) provide recipient confidentiality (only holder of recipient private key can decrypt), but do NOT provide sender authenticity on their own. In multi-user multi-tenant architectures where write authenticity must be strictly enforced, pair asymmetric encryption with digital signatures (ECDSA/Ed25519) or symmetric tenant role keys (AES-GCM).",
+      "asymmetricAuthenticityBoundary": "Hybrid asymmetric ciphers (CRSAEncryptionProvider, CECDHEncryptionProvider) provide recipient confidentiality (only holder of recipient private key can decrypt), but do NOT provide sender authenticity on their own. Configure senderSigningPrivateKey and senderVerifyPublicKey for ECDSA sender signatures (which fail closed by default whenever senderVerifyPublicKey is set, binding AAD value, recipient, and freshness), or pair with symmetric tenant role keys (AES-GCM).",
       "nonGoals": "The encryption system does NOT protect against client-side compromise (OS-level trojans, hardware keyloggers, screen grabbers, malicious browser extensions). Once legitimately decrypted in client DOM/memory for the authorized user to view, local endpoint security is the device owner's responsibility."
     },
     "keyDerivation": {
-      "pbkdf2": "Recommended for human passphrases/passwords with OWASP recommended 310,000 rounds of SHA-256 (default for browser E2EE). WARNING: Edge/serverless runtimes such as Cloudflare Workers (workerd) hard-cap WebCrypto PBKDF2 at 100,000 iterations and throw NotSupportedError unless kdfIterations is lowered (e.g. 100_000) or kdf: 'hkdf' is used for server-side key derivation.",
+      "pbkdf2": "Recommended for human passphrases/passwords with OWASP recommended 600,000 rounds of SHA-256 (enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; saltless PBKDF2/HKDF envelopes throw ERR_MISSING_KDF_SALT; inbound decryption caches are strictly isolated from outbound encryption caches). WARNING: Some cloud/edge runtimes hard-cap WebCrypto PBKDF2 at 100,000 iterations and throw NotSupportedError unless kdfIterations is lowered (e.g. 100_000, respected even when kdf is omitted) or kdf: 'hkdf' is used for server-side key derivation.",
       "hkdf": "Recommended for high-entropy secrets, subkey derivation, and Diffie-Hellman shared secret expansion.",
       "none": "Zero overhead when supplying pre-derived 256-bit raw keys, byte arrays, Buffers, or CryptoKey instances."
     }
@@ -36,7 +42,7 @@
       "description": "High-performance symmetric AEAD cipher using native Web Crypto API (crypto.subtle). Built-in tamper resistance, PBKDF2/HKDF key derivation, AAD field/record binding, and binary interoperability with CNodeCrypto.",
       "features": [
         "AES-GCM-256 AEAD authenticated encryption",
-        "PBKDF2 (310,000 rounds) & HKDF key derivation",
+        "PBKDF2 (600,000 rounds default, enforced [1,000, 1,000,000]) & HKDF key derivation with strict inbound/outbound cache isolation",
         "AAD Field & Record Transposition Tamper Resistance",
         "Record-level DEK caching for up to 90% latency reduction across multi-field records",
         "Automatic memory zeroing of plaintext byte buffers",
@@ -54,7 +60,7 @@
         { "name": "onDecryptError", "type": "((info: IDecryptErrorInfo) => unknown) | boolean | string", "description": "Per-field decryption error callback or safe placeholder" },
         { "name": "kid", "type": "string", "description": "Key version or ID (e.g. 'v1', 'tenant-2026')" },
         { "name": "kdf", "type": "'pbkdf2' | 'hkdf' | 'none'", "description": "Key derivation strategy (default: 'pbkdf2' for strings, 'none' for keys/buffers)" },
-        { "name": "kdfIterations", "type": "number", "description": "PBKDF2 iteration rounds (default: 310,000 for browser E2EE). WARNING: Cloudflare Workers and some edge runtimes cap WebCrypto PBKDF2 at 100,000 iterations — pass kdfIterations: 100_000 (or kdf: 'hkdf') when deriving keys on the server." },
+        { "name": "kdfIterations", "type": "number", "description": "PBKDF2 iteration rounds (default: 600,000, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted). WARNING: Some cloud/edge runtimes cap WebCrypto PBKDF2 at 100,000 iterations — pass kdfIterations: 100_000 (or kdf: 'hkdf') when deriving keys on the server." },
         { "name": "kdfHash", "type": "'SHA-256' | 'SHA-512'", "description": "KDF hash algorithm" },
         { "name": "kdfSalt", "type": "string | Uint8Array", "description": "Static salt or random per envelope if omitted" }
       ],
@@ -67,7 +73,7 @@
         { "name": "isEncrypted", "signature": "(payload: unknown) => boolean", "description": "Checks if object has __encrypted: true envelope." },
         { "name": "clearKeys", "signature": "() => void", "description": "Wipes cached keys and zeroes memory buffers." }
       ],
-      "recipe": "import { CWebCryptoEncryptionProvider } from '@katlux/providers'\n\nconst cipher = new CWebCryptoEncryptionProvider({\n  key: 'my-super-secret-passphrase-or-key',\n  kid: 'tenant-key-v1',\n  kdf: 'pbkdf2',\n  kdfIterations: 310000\n})\n\n// Encrypt payload\nconst envelope = await cipher.encrypt({ ssn: '123-45-6789', email: 'user@example.com' })\n\n// Decrypt payload\nconst decrypted = await cipher.decrypt(envelope)\n\n// Session end\ncipher.clearKeys()"
+      "recipe": "import { CWebCryptoEncryptionProvider } from '@katlux/providers'\n\nconst cipher = new CWebCryptoEncryptionProvider('my-super-secret-passphrase-or-key', {\n  kid: 'tenant-key-v1',\n  kdf: 'pbkdf2',\n  kdfIterations: 600000\n})\n\n// Encrypt payload\nconst envelope = await cipher.encrypt({ ssn: '123-45-6789', email: 'user@example.com' })\n\n// Decrypt payload\nconst decrypted = await cipher.decrypt(envelope)\n\n// Session end\ncipher.clearKeys()"
     },
     "CECDHEncryptionProvider": {
       "name": "CECDHEncryptionProvider",
@@ -87,7 +93,11 @@
         { "name": "publicKey", "type": "CryptoKey", "description": "Own public key for key agreement" },
         { "name": "privateKey", "type": "CryptoKey", "description": "Own private key for decryption" },
         { "name": "recipientPublicKey", "type": "CryptoKey", "description": "Target recipient public key for hybrid encryption" },
-        { "name": "info", "type": "string", "description": "HKDF context string" }
+        { "name": "info", "type": "string", "description": "HKDF context string" },
+        { "name": "senderSigningPrivateKey", "type": "CryptoKey", "description": "ECDSA private key for signing outbound envelopes (binds AAD value, recipient, and freshness)" },
+        { "name": "senderVerifyPublicKey", "type": "CryptoKey", "description": "ECDSA public key for verifying inbound envelopes (automatically enforces sender signatures by default)" },
+        { "name": "pinningStore", "type": "IKeyPinningStore", "description": "Key-pinning store for TOFU verification of recipient and sender public keys" },
+        { "name": "pinEntityId", "type": "string", "description": "Explicit non-empty entity ID required when pinningStore is configured (never defaults to kid or 'default')" }
       ],
       "methods": [
         { "name": "encrypt", "signature": "<T = unknown>(data: T, options?: IEncryptionContext) => Promise<IEncryptedPayload>", "description": "Encrypts data using recipient public key and ephemeral ECDH keypair." },
@@ -112,7 +122,11 @@
       "options": [
         { "name": "recipientPublicKey", "type": "CryptoKey", "description": "Recipient RSA public key for encryption" },
         { "name": "privateKey", "type": "CryptoKey", "description": "Recipient RSA private key for decryption" },
-        { "name": "kid", "type": "string", "description": "Key identifier" }
+        { "name": "kid", "type": "string", "description": "Key identifier" },
+        { "name": "senderSigningPrivateKey", "type": "CryptoKey", "description": "ECDSA private key for signing outbound envelopes (binds AAD value, recipient, and freshness)" },
+        { "name": "senderVerifyPublicKey", "type": "CryptoKey", "description": "ECDSA public key for verifying inbound envelopes (automatically enforces sender signatures by default)" },
+        { "name": "pinningStore", "type": "IKeyPinningStore", "description": "Key-pinning store for TOFU verification of recipient and sender public keys" },
+        { "name": "pinEntityId", "type": "string", "description": "Explicit non-empty entity ID required when pinningStore is configured (never defaults to kid or 'default')" }
       ],
       "methods": [
         { "name": "encrypt", "signature": "<T = unknown>(data: T) => Promise<IEncryptedPayload>", "description": "Encrypts data, returning envelope with wrappedKey." },
@@ -203,7 +217,7 @@
         { "name": "rekeyEncryptedPayload", "signature": "(payload: IEncryptedPayload, oldKey: CryptoKey, newKey: CryptoKey, options?: IRekeyPayloadOptions) => Promise<IEncryptedPayload>", "description": "Atomically re-keys an AES-GCM payload with a fresh IV and AAD." },
         { "name": "rekeyUserKeypair", "signature": "(params: IRekeyKeypairParams) => Promise<IRekeyedKeypairResult>", "description": "Zero-knowledge client-side user keypair re-keying pipeline with failure atomicity and self-check." },
         { "name": "deriveAuthAndEncryptionKeys", "signature": "(password: string, salt?: Uint8Array | string, options?: IDeriveKeysOptions) => Promise<IDomainDerivedKeys>", "description": "Derives domain-separated authKey and encryptionKey via PBKDF2 + HKDF-Expand." },
-        { "name": "deriveBlindIndexHmacKey", "signature": "(keyMaterial: TKeyProvider | CryptoKey | undefined, options?: { kdfIterations?: number }) => Promise<CryptoKey>", "description": "Derives a domain-separated HMAC-SHA256 CryptoKey for CSearchIndex blind indexing via PBKDF2 (default: 310,000 iterations) + HKDF. Lower kdfIterations (e.g. 100_000) on Cloudflare Workers or edge runtimes that cap WebCrypto PBKDF2 at 100,000." },
+        { "name": "deriveBlindIndexHmacKey", "signature": "(keyMaterial: TKeyProvider | CryptoKey | undefined, options?: { kdfIterations?: number }) => Promise<CryptoKey>", "description": "Derives a domain-separated HMAC-SHA256 CryptoKey for CSearchIndex blind indexing via PBKDF2 (default: 310,000 iterations) + HKDF. Lower kdfIterations (e.g. 100_000) on cloud/edge runtimes that cap WebCrypto PBKDF2 at 100,000." },
         { "name": "computeMultiBlindIndex", "signature": "(value: unknown, keyring: IBlindIndexKeyring) => Promise<string[]>", "description": "Computes HMAC blind index tokens across all active and search-only keys in the keyring, active key first, de-duplicated." },
         { "name": "computeWriteBlindIndex", "signature": "(value: unknown, keyring: IBlindIndexKeyring) => Promise<string>", "description": "Computes HMAC blind index token strictly using the active key for row insertion or re-indexing." },
         { "name": "validateBlindIndexKeyring", "signature": "(keyring: IBlindIndexKeyring) => void", "description": "Validates blind index keyring invariants, enforcing exactly one active key and HMAC algorithms." },
@@ -239,7 +253,9 @@
         { "name": "decrypt", "signature": "<T = unknown>(payload: IEncryptedPayload | Record<string, unknown>, options?: IEncryptionContext) => Promise<T>", "description": "Abstract decrypt method." },
         { "name": "setKeyring", "signature": "(keys: Record<string, TKeyProvider>, activeKid?: string) => void", "description": "Registers keyring for zero-downtime rotation." },
         { "name": "setActiveKid", "signature": "(kid: string) => void", "description": "Sets active outbound key identifier." },
-        { "name": "isEncrypted", "signature": "(payload: unknown) => boolean", "description": "Envelope discriminator check." }
+        { "name": "isEncrypted", "signature": "(payload: unknown) => boolean", "description": "Envelope discriminator check." },
+        { "name": "clearKeys", "signature": "() => void", "description": "Clears default keys, HMAC blind-index keys, keyrings, and signature keys from memory." },
+        { "name": "normalizeUrl", "signature": "(rawUrl?: string, options?: INormalizeUrlOptions) => string", "description": "Static deterministic URL normalizer for outer transport AAD binding. Preserves all query parameters by default unless options.stripQueryParams is specified." }
       ],
       "recipe": "// Extend AEncryptionProvider to implement custom HSM or KMS cipher adapters:\nimport { AEncryptionProvider, type IEncryptedPayload } from '@katlux/providers'\n\nclass CustomKmsProvider extends AEncryptionProvider {\n  async encrypt<T = unknown>(data: T) { /* custom KMS logic */ }\n  async decrypt(payload: IEncryptedPayload) { /* custom KMS logic */ }\n}"
     }
@@ -252,8 +268,8 @@
     },
     "searchIndex": {
       "title": "Blind Indexing & Trigram Search on Encrypted Fields (CSearchIndex)",
-      "description": "Enables exact matching (==, !=) and substring searching (in) over ciphertext without full dataset decryption or server access to plaintext keys, using HMAC-SHA256 blind tokens and trigram hashes. String hmacKey material defaults to 310,000 PBKDF2 iterations (set kdfIterations: 100_000 on Cloudflare Workers / edge runtimes capped at 100,000 PBKDF2 iterations).",
-      "example": "import { CFlatClientDataProvider } from '@katlux/providers'\n\nconst provider = new CFlatClientDataProvider({\n  encryption: {\n    enabled: true,\n    key: 'tenant-secret-encryption-key-32b',\n    hmacKey: 'dedicated-hmac-index-key-32bytes',\n    fields: ['email', 'phone'],\n    searchIndex: true, // Blind index enabled\n    // kdfIterations: 100_000 // Required on Cloudflare Workers when deriving string keys on the server (default: 310_000)\n  }\n})\n\nawait provider.setData(records)\n\n// Substring search operates directly on ciphertext trigram hashes!\nprovider.setFilter({\n  field: 'email',\n  operator: 'in',\n  value: 'alice@'\n})\nawait provider.loadPageData()"
+      "description": "Enables exact matching (==, !=) and substring searching (in) over ciphertext without full dataset decryption or server access to plaintext keys, using HMAC-SHA256 blind tokens and trigram hashes. String hmacKey material defaults to 310,000 PBKDF2 iterations (set kdfIterations: 100_000 on cloud/edge runtimes capped at 100,000 PBKDF2 iterations).",
+      "example": "import { CFlatClientDataProvider } from '@katlux/providers'\n\nconst provider = new CFlatClientDataProvider({\n  encryption: {\n    enabled: true,\n    key: 'tenant-secret-encryption-key-32b',\n    hmacKey: 'dedicated-hmac-index-key-32bytes',\n    fields: ['email', 'phone'],\n    searchIndex: true, // Blind index enabled\n    // kdfIterations: 100_000 // Required on some cloud/edge runtimes when deriving string keys on the server (default: 310_000)\n  }\n})\n\nawait provider.setData(records)\n\n// Substring search operates directly on ciphertext trigram hashes!\nprovider.setFilter({\n  field: 'email',\n  operator: 'in',\n  value: 'alice@'\n})\nawait provider.loadPageData()"
     },
     "requestProvider": {
       "title": "In-Flight HTTP Request/Response Payload Encryption",
@@ -280,6 +296,7 @@
       "title": "Authenticated Additional Data (AAD) & Tamper Resistance",
       "points": [
         "Transposition Tamper Resistance: Automatically binds aad:${baseAad}|record:${recordId}|field:${fieldName} and configured aadFields into the AES-GCM tag. Moving child rows across parents or modifying plaintext metadata triggers authentication failure.",
+        "Transport vs Field AAD Separation: bindRequestContextAad applies exclusively to outer transport envelopes (req:<METHOD>:<normalizedUrl>) and is never bound into persisted field-level envelopes, so records encrypted via POST/PUT decrypt cleanly on GET. AAD URL normalization preserves all query parameters (including cb, timestamp, _, and _t) by default unless aadStripQueryParams / stripQueryParams is explicitly configured.",
         "Strict Decryption Mode: With strict: true, plain values in encrypted columns trigger an injection violation rather than passing through unauthenticated. Algorithmic whitelisting rejects downgrade attacks.",
         "Atomic Key Re-wrapping: CKeyManager.rewrapAccountKeyForUser safely transfers ADEKs without leaving extractable keys in caller application memory.",
         "Deterministic JSON Signing: RFC 8785 canonical JSON serialization ensures tamper-proof digital signature verification across diverse JS runtimes.",
@@ -294,7 +311,7 @@
       "points": [
         "Built-in Keyring Rotation: Define keys: { 'k2025': key1, 'k2026': key2 } and activeKid: 'k2026' for zero-downtime key rotation. Legacy envelopes decrypt seamlessly under historical keys while outbound writes use the active key.",
         "Domain-Separated Derivation: Use CKeyManager.deriveAuthAndEncryptionKeys to generate cryptographically isolated authentication and encryption keys from a single master secret, preventing cross-protocol key reuse.",
-        "PBKDF2 vs HKDF & Edge Runtime Warning: Use PBKDF2 (default 310,000 OWASP rounds) for browser E2EE on human passphrases/passwords. WARNING: Serverless/edge environments like Cloudflare Workers (workerd) cap WebCrypto PBKDF2 at 100,000 iterations and throw NotSupportedError on the server unless kdfIterations: 100_000 (on CWebCryptoEncryptionProvider, CSearchIndex, CKeyManager.deriveBlindIndexHmacKey, or IProviderEncryptionOptions) or kdf: 'hkdf' is configured. Use kdf: 'none' for pre-derived 256-bit CryptoKeys or Buffers.",
+        "PBKDF2 vs HKDF & Edge Runtime Warning: Use PBKDF2 (default 600,000 OWASP rounds for cipher providers, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; 310,000 for CSearchIndex) on human passphrases/passwords. Saltless PBKDF2/HKDF envelopes are rejected with ERR_MISSING_KDF_SALT, and inbound decryption caches are strictly isolated from outbound encryption caches. WARNING: Some cloud/edge runtimes cap WebCrypto PBKDF2 at 100,000 iterations and throw NotSupportedError on the server unless kdfIterations: 100_000 (respected even when kdf is omitted) or kdf: 'hkdf' is configured. Use kdf: 'none' for pre-derived 256-bit CryptoKeys or Buffers.",
         "Key Whitelisting: allowedKids restricts decryption to approved keys, preventing rogue key injection.",
         "Session Logout Cleanup: Always call provider.clearEncryption() or cipher.clearKeys() upon user logout to wipe cached CryptoKeys, mutable Buffer bytes, and scoped WeakMap entries from memory."
       ]
@@ -310,7 +327,7 @@
         "Key Isolation: Maintain strict domain separation between AES-256-GCM data encryption keys and blind index HMAC keys so persistence storage compromises never expose plaintext.",
         "Client-Side Decryption: API endpoints return ciphertext envelopes (__encrypted: true); CAPIFlatServerDataProvider decrypts only the received page slice via decryptPageRows() on arrival for datatable rendering.",
         "Multi-KID Keyring Resolution: Use IBlindIndexKeyring with 'active', 'search-only', and 'retired' statuses. rewriteEncryptedFilters expands equality and negation into candidate tokens in a pure IDataFilter AST while preserving compound trees without SQL or ORM dependencies, while computeWriteBlindIndex writes strictly under the active key.",
-        "Cloud/Edge Server PBKDF2 Limit: When deriving blind-index HMAC keys or encrypting records inside Cloudflare Workers or similar edge runtimes, set kdfIterations: 100_000 on CSearchIndex / CKeyManager.deriveBlindIndexHmacKey (default is 310_000) and kdf: 'hkdf' / kdfIterations: 100_000 on CWebCryptoEncryptionProvider to avoid NotSupportedError."
+        "Cloud/Edge Server PBKDF2 Limit: When deriving blind-index HMAC keys or encrypting records inside some cloud/edge runtimes, set kdfIterations: 100_000 on CSearchIndex / CKeyManager.deriveBlindIndexHmacKey (default is 310_000) and kdf: 'hkdf' / kdfIterations: 100_000 on CWebCryptoEncryptionProvider to avoid NotSupportedError."
       ]
     },
     "controlledLeakage": {

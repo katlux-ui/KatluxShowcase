@@ -26,6 +26,8 @@
 | `#loading` | `{ loading: boolean }` | Custom loading skeleton state |
 | `#empty` | None | Custom empty results view |
 
+- **TypeScript Types**: Import `KProductItemData`, `KProductRowAction`, `KProductListProps`, `KProductListEmits`, and `KProductListItemProps` from `@katlux/block-ecommerce/types`.
+
 ---
 
 ## 2.8. Chart Block Components (`@katlux/block-charts`)

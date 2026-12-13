@@ -3,10 +3,12 @@ import {
 	deleteCookie,
 	getCookie,
 	parseCookies,
-	getRequestProtocol
+	getRequestProtocol,
+	type H3Event
 } from 'h3'
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry, ICookieCacheOptions } from '../types'
+import { asCacheContext, extractCacheEvent } from './cacheContextHelpers'
 
 export type { ICookieCacheOptions }
 
@@ -42,6 +44,9 @@ export class CCookieCache extends ACacheProvider {
 		if (options) {
 			this.configure(options)
 		}
+		if (this.isClient() && typeof document !== 'undefined') {
+			this.runInitialCleanup('CCookieCache')
+		}
 	}
 
 	public configure(options: ICookieCacheOptions): void {
@@ -59,7 +64,7 @@ export class CCookieCache extends ACacheProvider {
 	 * Resolves the `Secure` flag: an explicit option wins, otherwise follow the
 	 * actual protocol so cookies are not silently dropped by browsers over plain HTTP.
 	 */
-	private resolveSecure(getRequestProtocol?: (event: any) => string, event?: any): boolean {
+	private resolveSecure(getRequestProtocol?: (event: H3Event) => string, event?: H3Event): boolean {
 		if (this.secure !== undefined) return this.secure
 		if (event && getRequestProtocol) {
 			try {
@@ -80,12 +85,19 @@ export class CCookieCache extends ACacheProvider {
 		return null
 	}
 
-	private isClient(context?: any): boolean {
-		const isExplicitServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!context?.event || !!context?.ssrContext || !!context?.node
+	private getClientCookieAttributes(maxAge: number): string {
+		const sameSiteFormatted = this.sameSite.charAt(0).toUpperCase() + this.sameSite.slice(1).toLowerCase()
+		const secureFlag = this.resolveSecure() ? '; Secure' : ''
+		return `Max-Age=${maxAge}; Path=${this.path}; SameSite=${sameSiteFormatted}${secureFlag}`
+	}
+
+	private isClient(context?: unknown): boolean {
+		const ctx = asCacheContext(context)
+		const isExplicitServer = (typeof import.meta !== 'undefined' && import.meta.server) || !!ctx?.event || !!ctx?.ssrContext || !!ctx?.node
 		return (typeof document !== 'undefined' && !isExplicitServer) || (typeof import.meta !== 'undefined' && !!import.meta.client && !isExplicitServer)
 	}
 
-	async getKeyList(context?: any): Promise<Array<string>> {
+	async getKeyList(context?: unknown): Promise<Array<string>> {
 		if (this.isClient(context)) {
 			const cookieStr = typeof document !== 'undefined' ? document.cookie : ''
 			if (!cookieStr) return []
@@ -104,7 +116,7 @@ export class CCookieCache extends ACacheProvider {
 			}
 			return keys
 		} else if (context) {
-			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+			const event = extractCacheEvent(context)
 			if (event) {
 				const { parseCookies } = await getH3()
 				const cookies = parseCookies(event)
@@ -119,7 +131,7 @@ export class CCookieCache extends ACacheProvider {
 		return []
 	}
 
-	async get<T>(key: string, context?: any): Promise<T | null> {
+	async get<T>(key: string, context?: unknown): Promise<T | null> {
 		const cookieKey = this.getCookieKey(key)
 		let rawValue: string | null = null
 
@@ -134,7 +146,7 @@ export class CCookieCache extends ACacheProvider {
 				}
 			}
 		} else if (context) {
-			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+			const event = extractCacheEvent(context)
 			if (event) {
 				try {
 					const { getCookie } = await getH3()
@@ -172,7 +184,7 @@ export class CCookieCache extends ACacheProvider {
 		}
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
+	async set<T>(key: string, data: T, lifetime: number, context?: unknown): Promise<void> {
 		const cookieKey = this.getCookieKey(key)
 		const entry: ICacheEntry<T> = {
 			data,
@@ -190,15 +202,13 @@ export class CCookieCache extends ACacheProvider {
 		}
 
 		const maxAge = Math.floor(lifetime / 1000)
-		const sameSiteFormatted = this.sameSite.charAt(0).toUpperCase() + this.sameSite.slice(1).toLowerCase()
 
 		if (this.isClient(context)) {
 			if (typeof document !== 'undefined') {
-				const secureFlag = this.resolveSecure() ? '; Secure' : ''
-				document.cookie = `${cookieKey}=${cookieValue}; Max-Age=${maxAge}; Path=${this.path}; SameSite=${sameSiteFormatted}${secureFlag}`
+				document.cookie = `${cookieKey}=${cookieValue}; ${this.getClientCookieAttributes(maxAge)}`
 			}
 		} else if (context) {
-			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+			const event = extractCacheEvent(context)
 			if (event) {
 				try {
 					const { setCookie, getRequestProtocol } = await getH3()
@@ -216,17 +226,15 @@ export class CCookieCache extends ACacheProvider {
 		}
 	}
 
-	async remove(key: string, context?: any): Promise<void> {
+	async remove(key: string, context?: unknown): Promise<void> {
 		const cookieKey = this.getCookieKey(key)
-		const sameSiteFormatted = this.sameSite.charAt(0).toUpperCase() + this.sameSite.slice(1).toLowerCase()
 
 		if (this.isClient(context)) {
 			if (typeof document !== 'undefined') {
-				const secureFlag = this.resolveSecure() ? '; Secure' : ''
-				document.cookie = `${cookieKey}=; Max-Age=0; Path=${this.path}; SameSite=${sameSiteFormatted}${secureFlag}`
+				document.cookie = `${cookieKey}=; ${this.getClientCookieAttributes(0)}`
 			}
 		} else if (context) {
-			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+			const event = extractCacheEvent(context)
 			if (event) {
 				try {
 					const { deleteCookie, getRequestProtocol } = await getH3()
@@ -238,7 +246,7 @@ export class CCookieCache extends ACacheProvider {
 		}
 	}
 
-	async removeByPrefix(prefix: string, context?: any): Promise<void> {
+	async removeByPrefix(prefix: string, context?: unknown): Promise<void> {
 		const keys = await this.getKeyList(context)
 		for (const k of keys) {
 			if (k.startsWith(prefix)) {
@@ -247,7 +255,7 @@ export class CCookieCache extends ACacheProvider {
 		}
 	}
 
-	async getRemainingTime(key: string, context?: any): Promise<number | null> {
+	async getRemainingTime(key: string, context?: unknown): Promise<number | null> {
 		const cookieKey = this.getCookieKey(key)
 		let rawValue: string | null = null
 
@@ -262,7 +270,7 @@ export class CCookieCache extends ACacheProvider {
 				}
 			}
 		} else if (context) {
-			const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+			const event = extractCacheEvent(context)
 			if (event) {
 				try {
 					const { getCookie } = await getH3()
@@ -283,7 +291,7 @@ export class CCookieCache extends ACacheProvider {
 				console.warn('[Katlux Cache] CCookieCache failed to decodeURIComponent in getRemainingTime for key: ' + key, err)
 			}
 
-			const val = JSON.parse(decoded) as ICacheEntry<any>
+			const val = JSON.parse(decoded) as ICacheEntry<unknown>
 			if (val && val.timestamp && val.lifetime) {
 				return Math.max(0, (val.timestamp + val.lifetime) - Date.now())
 			}
@@ -297,6 +305,7 @@ export class CCookieCache extends ACacheProvider {
 	async cleanupExpired(): Promise<void> {
 		if (this.isClient() && typeof document !== 'undefined') {
 			const now = Date.now()
+			const deleteAttrs = this.getClientCookieAttributes(0)
 			const cookies = document.cookie.split(';')
 			for (let i = 0; i < cookies.length; i++) {
 				const cookie = cookies[i].trim()
@@ -307,13 +316,13 @@ export class CCookieCache extends ACacheProvider {
 					if (parsedKey) {
 						const rawValue = cookie.substring(eqPos + 1)
 						try {
-							const val: ICacheEntry<any> = JSON.parse(decodeURIComponent(rawValue))
+							const val: ICacheEntry<unknown> = JSON.parse(decodeURIComponent(rawValue))
 							if (now - val.timestamp > val.lifetime) {
-								document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax`
+								document.cookie = `${name}=; ${deleteAttrs}`
 							}
 						} catch (err) {
 							console.warn('[Katlux Cache] CCookieCache error during cleanupExpired parsing: ' + name, err)
-							document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax`
+							document.cookie = `${name}=; ${deleteAttrs}`
 						}
 					}
 				}

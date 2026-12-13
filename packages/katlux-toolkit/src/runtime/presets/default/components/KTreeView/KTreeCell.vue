@@ -17,7 +17,7 @@
 
 <script lang="ts" setup>
 defineProps<{
-	value: any
+	value: unknown
 	depth: number
 	hasChildren: boolean
 	isExpanded: boolean

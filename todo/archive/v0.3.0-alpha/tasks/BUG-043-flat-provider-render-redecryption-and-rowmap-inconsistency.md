@@ -23,6 +23,6 @@ Following architectural evaluation, this issue has been resolved by **documentin
    - For small/medium datasets or export operations, `pageSize <= 0` is valid and supported.
 
 3. **Documentation & MCP Manifests Updated**:
-   - Added explicit `pageSize` and unpaged mode (`pageSize <= 0`) guidelines in [CFlatClientDataProvider.md](file:///home/cagatay/Desktop/projects/KatluxShowcase/.agents/skills/katlux-providers/providers/CFlatClientDataProvider.md).
-   - Added developer sizing advice to constructor options in [ADataProvider.md](file:///home/cagatay/Desktop/projects/KatluxShowcase/.agents/skills/katlux-providers/providers/ADataProvider.md).
-   - Updated `@katlux/mcp` manifest generator [buildManifests.mjs](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/scripts/buildManifests.mjs) and [providers.manifest.json](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/data/providers.manifest.json) to catalog `ADataProvider` and document `pageSize` unpaged mode semantics and sizing discretion for AI agent tooling (`katlux_query`, `katlux_get_provider`).
+   - Added explicit `pageSize` and unpaged mode (`pageSize <= 0`) guidelines in [CFlatClientDataProvider.md](../../../../.agents/skills/katlux-providers/providers/CFlatClientDataProvider.md).
+   - Added developer sizing advice to constructor options in [ADataProvider.md](../../../../.agents/skills/katlux-providers/providers/ADataProvider.md).
+   - Updated `@katlux/mcp` manifest generator [buildManifests.mjs](../../../../packages/katlux-mcp/scripts/buildManifests.mjs) and [providers.manifest.json](../../../../packages/katlux-mcp/src/data/providers.manifest.json) to catalog `ADataProvider` and document `pageSize` unpaged mode semantics and sizing discretion for AI agent tooling (`katlux_query`, `katlux_get_provider`).

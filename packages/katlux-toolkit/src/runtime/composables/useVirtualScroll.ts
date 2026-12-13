@@ -1,45 +1,14 @@
-import { ref, computed, unref, toValue, watch, getCurrentScope, onScopeDispose, type Ref, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+import { ref, computed, unref, toValue, watch, getCurrentScope, onScopeDispose } from 'vue'
+import type {
+	IElementWithVsObserver,
+	IUseVirtualScrollOptions,
+	IUseVirtualScrollReturn
+} from '@katlux/toolkit/types'
 import { resolveElement } from '../utils/dom'
 
-export interface IUseVirtualScrollOptions<T> {
-	/** Reactive array, computed ref, or getter function for items (optional if totalCount is provided) */
-	items?: MaybeRefOrGetter<T[]>
-	/** Total count of items for virtualization (takes precedence over items.length if provided) */
-	totalCount?: MaybeRefOrGetter<number | undefined>
-	/** Optional on-demand item resolver callback for index */
-	getItem?: (index: number) => T
-	/** Height of each item in px (default: 40) or dynamic calculation function */
-	itemHeight?: MaybeRefOrGetter<number | ((item: T, index: number) => number) | undefined>
-	/** Viewport height of the scroll container in px (default: 400) */
-	containerHeight?: MaybeRefOrGetter<number | undefined>
-	/** Number of buffer items above and below the visible window (default: 5) */
-	buffer?: MaybeRefOrGetter<number | undefined>
-	/** Parametric opt-in flag. When false, returns all items with 0 spacers (default: false) */
-	virtualScroll?: MaybeRefOrGetter<boolean | undefined>
-	/** Number of columns for grid virtualization (default: 1) */
-	columns?: MaybeRefOrGetter<number | undefined>
-	/** Distance from bottom in px to trigger infinite/streaming load (default: 100) */
-	scrollThreshold?: MaybeRefOrGetter<number | undefined>
-	/** Callback fired when user scrolls near the bottom */
-	onThresholdReach?: () => void
-}
+export type { IUseVirtualScrollOptions, IUseVirtualScrollReturn } from '@katlux/toolkit/types'
 
-export interface IUseVirtualScrollReturn<T> {
-	startIndex: ComputedRef<number>
-	endIndex: ComputedRef<number>
-	visibleItems: ComputedRef<T[]>
-	topSpacerHeight: ComputedRef<number>
-	bottomSpacerHeight: ComputedRef<number>
-	totalHeight: ComputedRef<number>
-	scrollTop: Ref<number>
-	viewportHeight: Ref<number>
-	containerRef: Ref<HTMLElement | null>
-	onScroll: (e: Event | UIEvent) => void
-	scrollToIndex: (index: number, behavior?: ScrollBehavior, offset?: number) => void
-	containerCssVars: ComputedRef<Record<string, string>>
-}
-
-export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>): IUseVirtualScrollReturn<T> {
+export function useVirtualScroll<T = unknown>(options: IUseVirtualScrollOptions<T>): IUseVirtualScrollReturn<T> {
 	const containerRef = ref<HTMLElement | null>(null)
 	const scrollTop = ref(0)
 
@@ -119,9 +88,9 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 	watch([containerRef, isVirtual], ([el, virtual], [oldEl]) => {
 		if (typeof window === 'undefined' || typeof ResizeObserver === 'undefined') return
 		const prevEl = resolveElement(oldEl) ?? oldEl
-		if (prevEl && (prevEl as any).__vsObserver) {
-			;(prevEl as any).__vsObserver.disconnect()
-			delete (prevEl as any).__vsObserver
+		if (prevEl && (prevEl as IElementWithVsObserver).__vsObserver) {
+			;(prevEl as IElementWithVsObserver).__vsObserver?.disconnect()
+			delete (prevEl as IElementWithVsObserver).__vsObserver
 		}
 		const targetEl = resolveElement(el) ?? el
 		if (targetEl && virtual && typeof Element !== 'undefined' && targetEl instanceof Element) {
@@ -134,16 +103,16 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 				}
 			})
 			ro.observe(targetEl)
-			;(targetEl as any).__vsObserver = ro
+			;(targetEl as IElementWithVsObserver).__vsObserver = ro
 		}
 	})
 
 	if (getCurrentScope()) {
 		onScopeDispose(() => {
 			const targetEl = resolveElement(containerRef.value) ?? containerRef.value
-			if (targetEl && (targetEl as any).__vsObserver) {
-				;(targetEl as any).__vsObserver.disconnect()
-				delete (targetEl as any).__vsObserver
+			if (targetEl && (targetEl as IElementWithVsObserver).__vsObserver) {
+				;(targetEl as IElementWithVsObserver).__vsObserver?.disconnect()
+				delete (targetEl as IElementWithVsObserver).__vsObserver
 			}
 		})
 	}
@@ -159,7 +128,7 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 		offsets[0] = 0
 		let current = 0
 		for (let i = 0; i < count; i++) {
-			const item = items[i] ?? (typeof options.getItem === 'function' ? options.getItem(i) : (undefined as any))
+			const item = items[i] ?? (typeof options.getItem === 'function' ? options.getItem(i) : (undefined as unknown as T))
 			current += getItemHeight(item, i)
 			offsets[i + 1] = current
 		}
@@ -330,7 +299,7 @@ export function useVirtualScroll<T = any>(options: IUseVirtualScrollOptions<T>):
 					top: targetScrollTop,
 					behavior
 				})
-			} catch {}
+			} catch { /* ignore scrollTo errors in jsdom/happy-dom environments */ }
 		}
 	}
 

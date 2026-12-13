@@ -226,6 +226,78 @@ KTabs
 					    { id: 2, name: 'Bob',   role: 'User'  }
 					])
 			p.api-description The #[code id] field name is configurable via the #[code idKey] constructor option.
+		KPanel
+			template(#header) Protected Extension Hooks (Subclassing)
+			p.api-description
+				strong Advanced / Internal Subclassing API: 
+				| The following #[code protected] methods on #[code CFlatClientDataProvider] and its base class #[code AEncryptedClientProvider] are extension hooks for custom subclasses, not standard public API.
+			table.api-table
+				thead
+					tr
+						th Method
+						th Signature
+						th Description
+				tbody
+					tr
+						td
+							code protected _assignAllData
+						td
+							code _assignAllData(data: TRow[], preserveDecryptedCache?: boolean): void
+						td Replaces #[code _allData], marks filter/sort dirty, and optionally preserves the decrypted row cache.
+					tr
+						td
+							code protected _setDataBatched / _setDataEncrypted
+						td
+							code _setDataBatched(data: TRow[]) / _setDataEncrypted(data: TRow[])
+						td Internal ingestion pipelines for progressive batching and eager field encryption.
+					tr
+						td
+							code protected _evictOldestBatchesIfNeeded
+						td
+							code _evictOldestBatchesIfNeeded(activeBatch?: number): void
+						td Evicts oldest loaded batches when #[code maxCachedBatches] is exceeded, clearing their slots in #[code _allData].
+					tr
+						td
+							code protected _executeLoadPageDataSync / _executeLoadPageData
+						td
+							code _executeLoadPageDataSync(): void / _executeLoadPageData(): Promise&lt;void&gt;
+						td Core synchronous and async/encrypted page-computation pipelines invoked by #[code loadPageData()].
+					tr
+						td
+							code protected _computeFilteredOnly / _buildSortedRowMap
+						td
+							code _computeFilteredOnly(): void / _buildSortedRowMap(sortKeyMap?): TRow[]
+						td Evaluates active filters into #[code filteredData] and builds the sorted #[code _rowMap] reference array.
+					tr
+						td
+							code protected _filterEncryptedRowsStreaming
+						td
+							code _filterEncryptedRowsStreaming(rows: TRow[], filter: IDataFilter): Promise&lt;TRow[]&gt;
+						td Streams encrypted rows in bounded chunks, decrypting cache misses on the fly so large datasets never drop matches.
+					tr
+						td
+							code protected _getEncryptionHost
+						td
+							code _getEncryptionHost(): IProviderEncryptionHost&lt;TRow&gt;
+						td Adapts protected encryption and cache hooks for stateless batch helpers without exposing them publicly.
+					tr
+						td
+							code protected encryptRows / encryptRowsChunked
+						td
+							code encryptRows(rows: TRow[]) / encryptRowsChunked(rows: TRow[], options?)
+						td Inherited from #[code AEncryptedClientProvider]. Encrypts rows and populates #[code _searchIndex] if enabled.
+					tr
+						td
+							code protected _decryptRowsOnDemandInChunks / _buildEncryptedSortKeyMap / _resolveDecryptedRowsForSlice
+						td
+							code (internal chunked decryption helpers)
+						td Inherited from #[code AEncryptedClientProvider]. Bounded chunked decryption for filtering, sorting, and large page slices.
+					tr
+						td
+							code protected _initSearchIndex / _getApiUrl / _containsEncryptedPayload
+						td
+							code _initSearchIndex(): void / _getApiUrl(): string | undefined / _containsEncryptedPayload(row): boolean
+						td Inherited from #[code AEncryptedClientProvider]. Initializes #[code CSearchIndex], resolves AAD URL context, and detects encrypted envelopes.
 </template>
 
 <script lang="ts" setup>

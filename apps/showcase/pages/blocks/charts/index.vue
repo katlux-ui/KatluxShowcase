@@ -5,7 +5,7 @@
 
 	.provider-notice
 		strong 💡 DataProvider Integration Architecture:
-		span  Server DataProviders (e.g. <code>CFlatServerDataProvider</code>, <code>CAPIFlatServerDataProvider</code>) intentionally draw one page of records at a time (<code>pageData</code>). This architecture accommodates future developments such as chart pagination, interactive zooming in/out, and virtual scrolling over large datasets. For full unpaginated charting, configure <code>pageSize: -1</code> or use client-side providers (<code>CFlatClientDataProvider</code>).
+		span  Charts automatically fetch the full unpaginated dataset from server DataProviders (e.g. <code>CFlatServerDataProvider</code>, <code>CAPIFlatServerDataProvider</code>, <code>CTreeServerDataProvider</code>, <code>CAPITreeServerDataProvider</code>) via <code>provider.fetchAll()</code> without modifying active table pagination. <code>useChartData</code> coordinates with provider filter/sort debouncing, cancels stale in-flight requests, and exposes <code>loading</code> and <code>error</code> states. For large datasets, developers can also use streaming/chunked data providers (<code>batchSize</code>) with reactive per-chunk rendering (see <nuxt-link to="/blocks/charts/line">Line Chart</nuxt-link>) or pre-grouped series; progressive zoom-in detail loading and dynamic grouping are planned for a future release.
 
 	.chart-grid
 		nuxt-link.chart-card(to="/blocks/charts/line")
@@ -41,7 +41,7 @@
 	margin: 0 auto;
 
 	h1 { margin-bottom: 0.5rem; }
-	p { color: var(--text-color-secondary, #6c757d); margin-bottom: 1.5rem; }
+	p { color: var(--font-color-secondary); margin-bottom: 1.5rem; }
 
 	.provider-notice {
 		background: var(--bg-color-elevated, #f8f9fa);

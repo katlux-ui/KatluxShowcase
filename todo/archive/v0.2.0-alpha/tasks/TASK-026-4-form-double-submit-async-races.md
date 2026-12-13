@@ -2,7 +2,7 @@
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
-- **Parent Epic**: `[TASK-026]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-026-toolkit-component-behavior-tests.md)
+- **Parent Epic**: [`TASK-026`](./TASK-026-toolkit-component-behavior-tests.md)
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/toolkit` (`useKatluxForm`)
 - **Assignee**: Antigravity

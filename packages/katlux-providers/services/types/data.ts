@@ -6,16 +6,16 @@ export type TDataProviderListener<T = unknown> = (provider: T) => void
 export type TUnsubscribe = () => void
 
 export interface IKDatatableAction {
-	action: Function
+	action(...args: unknown[]): unknown
 	label: string
 	icon?: string
 	iconOnly?: boolean
 	type?: 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info' | 'light' | 'dark'
-	visible?: Function
+	visible?(...args: unknown[]): boolean
 }
 
 // DataRow is a map for a data row
-export type TDataRow = { [key: string]: any }
+export type TDataRow = Record<string, unknown>
 
 // DataResult interface for the result
 export interface IDataResult<TRow = TDataRow> {
@@ -38,11 +38,28 @@ export interface IBatchProgress {
 	percent: number
 }
 
-export interface IBatchLoadedEvent<TRow = any> {
+export interface IBatchLoadedEvent<TRow = TDataRow> {
 	pageNumber: number
 	rows: TRow[]
 	totalLoaded: number
 	rowCount: number
+}
+
+export type TRowCountAccuracy = 'exact' | 'approximate'
+
+export interface IRowCountMeta {
+	/** Whether `rowCount` is an exact total or an upper-bound approximation. */
+	accuracy: TRowCountAccuracy
+	/** Lower bound: number of verified matching rows known so far. */
+	verifiedCount: number
+	/** Upper bound: maximum possible matching rows (`verifiedCount` when exact, `serverCandidateCount - discardedCount` when approximate). */
+	upperBound: number
+	/** Whether more unverified server candidate pages remain on the server. */
+	hasMore: boolean
+	/** Whether the most recent candidate-verification fetch stopped early upon hitting `maxCandidateRefillPages`. */
+	refillCapped: boolean
+	/** Number of sequential server page fetches performed during the most recent candidate-verification fill. */
+	refillPagesFetched: number
 }
 
 export interface IDataProviderOptions {
@@ -64,10 +81,17 @@ export interface IDataProviderOptions {
 	filterDebounce?: number // Debounce time in ms for setFilter (defaults to 300)
 	sortDebounce?: number   // Debounce time in ms for setSortList (defaults to 200)
 	encryption?: IProviderEncryptionOptions
+	/**
+	 * Maximum number of sequential server page fetches performed per page load or range fill
+	 * during encrypted candidate verification (default: 3, hard cap: 20).
+	 */
+	maxCandidateRefillPages?: number
 	batchSize?: number | false
 	batchLoad?: 'initially' | 'onDemand'
 	onDemandFilterPolicy?: 'ingestAll' | 'warnOnly'
-	onBatchLoaded?: (batch: IBatchLoadedEvent<any>) => void
+	/** Maximum number of batches to retain in memory; oldest batches are evicted when exceeded. */
+	maxCachedBatches?: number
+	onBatchLoaded?(batch: IBatchLoadedEvent<unknown>): void
 	/** Locale identifier (e.g. 'tr', 'tr-TR', 'de-DE') for locale-aware sorting and string normalization. */
 	locale?: string
 }
@@ -78,6 +102,8 @@ export interface IDataProviderState<TRow = TDataRow> {
 	filter: IDataFilter | null
 	sortList: IDataSort[]
 	rowCount?: number
+	isRowCountApproximate?: boolean
+	rowCountMeta?: IRowCountMeta
 	loading?: boolean
 	initialLoad?: boolean
 	error?: Error | unknown

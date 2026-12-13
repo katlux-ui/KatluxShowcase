@@ -2,10 +2,11 @@
 
 - **Status**: `PAUSED (Feature Freeze)`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.4.0-alpha`
+- **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `apps/showcase` (`apps/showcase/pages/home/getting-started.vue`)
 - **Related Tasks**: `[BUG-087]`, `[TASK-070]`
 - **Assignee**: Unassigned
+- **Updated**: 2026-11-24
 
 ---
 
@@ -30,4 +31,3 @@ Currently, `apps/showcase/pages/home/getting-started.vue` only presents static d
 - [ ] Interactive example(s) render and function cleanly on `/home/getting-started` across supported presets.
 - [ ] `docs/features/home/getting-started.feature` covers the new interactive behavior with strict Playwright-BDD assertions (no silent `isVisible()` guards).
 - [ ] `npm run ai:check` passes cleanly.
-

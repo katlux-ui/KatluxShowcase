@@ -1,23 +1,11 @@
 <script setup lang="ts">
-import { KTreePickerDefaultProps, type KTreePickerProps, useKTreePickerLogic } from './KTreePicker.logic'
+import { KTreePickerDefaultProps, type KTreePickerProps, type KTreePickerEmits, type IKTreePickerPresetRef, useKTreePickerLogic } from './KTreePicker.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { ref, computed, watch } from 'vue'
 import KTreePickerDefault from '../../presets/default/components/KTreePicker/KTreePicker.vue'
-import { createLegacyEventEmitter } from '../../utils/deprecation'
 
 const props = defineProps(KTreePickerDefaultProps)
-const emit = defineEmits<{
-	(e: 'update:modelValue', value: any): void
-	(e: 'change', value: any): void
-	(e: 'update:isOptionsOpen', value: boolean): void
-	(e: 'update:searchtext', value: string): void
-	(e: 'update:expandedNodes', value: any): void
-	(e: 'node-toggle', nodeId: string | number): void
-	(e: 'update:scrollState', value: any): void
-	(e: 'scroll-state-change', value: any): void
-}>()
-
-const emitWithLegacy = createLegacyEventEmitter('KTreePicker', emit)
+const emit = defineEmits<KTreePickerEmits>()
 
 // Use the logic composable
 const {
@@ -38,7 +26,7 @@ watch(isOptionsOpen, (newVal) => {
 	emit('update:isOptionsOpen', newVal)
 })
 
-const presetRef = ref<any>(null)
+const presetRef = ref<IKTreePickerPresetRef | null>(null)
 
 // Dynamically load the preset component
 const presetComponent = usePresetComponent('KTreePicker', KTreePickerDefault)
@@ -80,8 +68,8 @@ const templateProps = computed(() => ({
 	buffer: props.buffer,
 }))
 
-function onUpdateModelValue(val: any) {
-	emitWithLegacy('update:modelValue', ['change'], val)
+function onUpdateModelValue(val: unknown) {
+	emit('update:modelValue', val)
 }
 
 function updateSearchText(val: string) {
@@ -97,7 +85,7 @@ function onNodeToggle(nodeId: string | number) {
 	emit('node-toggle', nodeId)
 }
 
-function onUpdateExpandedNodes(val: any) {
+function onUpdateExpandedNodes(val: Set<string | number> | (string | number)[]) {
 	emit('update:expandedNodes', val)
 }
 

@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
+import { readFileSync, writeFileSync, mkdirSync } from 'fs'
 import { resolve, join } from 'path'
 
 const ROOT_DIR = resolve(process.cwd())
@@ -15,7 +15,7 @@ console.log('Splitting katlux-components and katlux-providers...')
 
 // ── 1. SPLIT KATLUX-COMPONENTS ───────────────────────────────────────────────
 const compRaw = readFileSync(COMP_SKILL_PATH, 'utf-8')
-const compLines = compRaw.split('\n')
+const compLines = compRaw.split(/\r?\n/)
 
 // Extract sections based on ### `K...` or ### MultiTabs etc.
 const componentFiles = {}
@@ -97,7 +97,7 @@ console.log(`\nGenerated ${Object.keys(componentFiles).length} atomic component 
 
 // ── 2. SPLIT KATLUX-PROVIDERS ────────────────────────────────────────────────
 const provRaw = readFileSync(PROV_SKILL_PATH, 'utf-8')
-const provLines = provRaw.split('\n')
+const provLines = provRaw.split(/\r?\n/)
 
 const providerHeaders = [
 	{ match: /^##\s*3\.1\.\s*Core Types/, file: 'types.md' },

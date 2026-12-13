@@ -10,9 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **MCP 3-Package Split**: Split `@katlux/mcp` into three focused packages: `@katlux/mcp-core`, `@katlux/mcp-helper`, and `@katlux/mcp-workflow`.
+- **PBKDF2 Default Iterations (`@katlux/providers`)**: Increased default PBKDF2 key derivation iterations to `600,000`.
+- **Alpha Releases (`alpha.147` / `alpha.148`)**: Published `@katlux/toolkit` `0.1.1-alpha.147` and `0.1.1-alpha.148` (with corresponding workspace package updates).
 - **Release Readiness & Changelog Automation (`publish.mjs`)**: Added `validateChangelog()`, Conventional Commits parser (`parseConventionalCommit()`), and automated changelog section generation (`generateChangelogSection()` / `syncChangelog()`) with snapshot rollback safety prior to npm publication.
-- **Package Documentation & Licensing**: Standardized `README.md` (with version and license badges) and `LICENSE` (`Apache-2.0`) across all seven publishable monorepo packages, including `@katlux/preset-dark`, `@katlux/block-charts`, `@katlux/block-ecommerce`, and `@katlux/mcp`.
+- **Package Documentation & Licensing**: Standardized `README.md` (with version and license badges) and `LICENSE` (`Apache-2.0`) across all nine publishable monorepo packages, including `@katlux/preset-dark`, `@katlux/block-charts`, `@katlux/block-ecommerce`, `@katlux/mcp-core`, `@katlux/mcp-helper`, and `@katlux/mcp-workflow`.
 - **Single-Warn Deprecation Helper (`MultiTabs`)**: Consolidated `<MultiTabs>` component alias warnings onto `warnDeprecatedOnce()` so dev-mode deprecation notices log once per session.
+
+### Removed
+- **Deprecated Legacy Event Compatibility Aliases (`@katlux/toolkit`, `@katlux/block-ecommerce`)**: Removed `createLegacyEventEmitter` and deprecated legacy event aliases (`@page-change`, `@update:page`, `@update:itemsPerPage`, `@search-change` on `KDataIterator`; `@change` on `KDatePicker`, `KCombobox`, and `KTreePicker`; `@scroll-state-change` on `KCombobox` and `KTreePicker`; `@task-change` on `KGantt`) in favor of canonical `update:*` events. (`KProductList` `@page-change` remains supported.)
 
 ---
 
@@ -31,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ⚠ Breaking API Changes & Deprecations
 - **Pure Vue 3 `update:*` Event Standardization**:
-  - **`KProductList` (`@katlux/block-ecommerce`)**: Removed `@page-change` in favor of `@update:currentPage` (also removed duplicate emission loops via microtask deduplication).
+  - **`KProductList` (`@katlux/block-ecommerce`)**: Standardized on `@update:currentPage` (with `@page-change` retained for compatibility; also removed duplicate emission loops via microtask deduplication).
   - **`KDatatable` (`@katlux/toolkit`)**: Removed `@page-change`, `@sort-change`, and `@filter-change` in favor of `@update:currentPage`, `@update:sortList`, and `@update:filter`.
   - **Bridged Deprecation Aliases (Grace Period — Next Major Removal)**: The following legacy events remain bridged via `createLegacyEventEmitter` and emit a single dev-mode `console.warn` when a legacy listener is bound:
     - `KDataIterator`: `@page-change` / `@update:page` → use `@update:currentPage`; `@update:itemsPerPage` → use `@update:pageSize`; `@search-change` → use `@update:search`.
@@ -39,8 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - `KCombobox` & `KTreePicker`: `@scroll-state-change` → use `@update:scrollState`.
     - `KGantt`: `@task-change` → use `@update:task`.
     - `<MultiTabs>` component → use `<KMultiTabs>`.
-- **Provider Selection State Removal**:
-  - Removed `selectedRows` and `selectAll` from `IDataProviderState`; DataProviders are strictly headless data engines. Manage selection via component `v-model:selectedRows` / `v-model:selectAll` / `selectAllScope` or `useVirtualDataset`.
+- **Provider Selection State**:
+  - `selectedRows` and `selectAll` remain available on `IDataProviderState` (alongside component `v-model:selectedRows` / `v-model:selectAll` / `selectAllScope` and `useVirtualDataset`).
 - **Cryptographic Defaults & Searchable Encryption Hardening (`@katlux/providers`)**:
   - `extractable` now defaults to `false` for derived/imported WebCrypto keys.
   - `kdf: 'none'` with raw passphrase strings is rejected when `strict: true` is active.

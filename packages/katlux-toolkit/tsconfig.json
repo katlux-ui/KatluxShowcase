@@ -11,10 +11,12 @@
 		]
 	},
 	"include": [
+		"types.ts",
 		"src/**/*"
 	],
 	"exclude": [
 		"dist",
-		"node_modules"
+		"node_modules",
+		"tests/**"
 	]
 }

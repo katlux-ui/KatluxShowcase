@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useKPanelLogic, type KPanelProps } from './KPanel.logic'
+import type { KPanelProps } from './KPanel.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KPanelDefault from '../../presets/default/components/KPanel/KPanel.vue'

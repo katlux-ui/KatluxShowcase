@@ -4,8 +4,58 @@
 
 import { safeReadFile } from '../../utils/pathConfinement.js'
 import { redactSourceSecrets } from '../../introspection/redact.js'
+import type { IInspectBudgetConfig, TTokenBudgetProfile } from '../../types/tools.js'
 
-export const MAX_TEXT_CHARS = 3400
+export const INSPECT_BUDGET_PROFILES: Record<TTokenBudgetProfile, IInspectBudgetConfig> = {
+	compact: {
+		profile: 'compact',
+		summaryChars: 2800,
+		structuralChars: 3400,
+		codeChars: 5000,
+		maxSnippetLines: 60,
+		narrowSnippetLines: 60
+	},
+	balanced: {
+		profile: 'balanced',
+		summaryChars: 3600,
+		structuralChars: 6000,
+		codeChars: 9500,
+		maxSnippetLines: 60,
+		narrowSnippetLines: 100
+	},
+	max: {
+		profile: 'max',
+		summaryChars: 4800,
+		structuralChars: 8000,
+		codeChars: 11000,
+		maxSnippetLines: 80,
+		narrowSnippetLines: 130
+	}
+}
+
+export const MAX_TEXT_CHARS = INSPECT_BUDGET_PROFILES.balanced.structuralChars
+export const MAX_CODE_TEXT_CHARS = INSPECT_BUDGET_PROFILES.balanced.codeChars
+
+const SUMMARY_SCOPES = new Set(['overview', 'stats', 'sql'])
+
+export function resolveInspectBudgetProfile(
+	rawProfile: string | undefined = process.env.KATLUX_MCP_BUDGET
+): IInspectBudgetConfig {
+	const normalized = rawProfile?.trim().toLowerCase()
+	if (normalized === 'compact') return INSPECT_BUDGET_PROFILES.compact
+	if (normalized === 'max') return INSPECT_BUDGET_PROFILES.max
+	return INSPECT_BUDGET_PROFILES.balanced
+}
+
+export function getScopeCharBudget(
+	scope: string,
+	includeCode: boolean = false,
+	rawProfile?: string
+): number {
+	const cfg = resolveInspectBudgetProfile(rawProfile)
+	if (includeCode) return cfg.codeChars
+	return SUMMARY_SCOPES.has(scope) ? cfg.summaryChars : cfg.structuralChars
+}
 
 export function truncateAtLineBoundary(text: string, maxChars: number, hint?: string): string {
 	if (text.length <= maxChars) {
@@ -30,9 +80,11 @@ export function truncateAtLineBoundary(text: string, maxChars: number, hint?: st
 		truncated += '\n      </untrusted-workspace-content>'
 	}
 
+	const tokenCapLabel =
+		maxChars <= 3400 ? '~800 tokens' : `~${Math.round(maxChars / 400) * 100} tokens`
 	const suffix = hint
-		? `\n… (truncated at ~800 tokens cap) — ${hint}`
-		: '\n… (truncated at ~800 tokens cap)'
+		? `\n… (truncated at ${tokenCapLabel} cap) — ${hint}`
+		: `\n… (truncated at ${tokenCapLabel} cap)`
 
 	return truncated + suffix
 }
@@ -46,12 +98,62 @@ export function formatUntrustedSourceSnippet(
 ): string {
 	const safePath = relPath.replace(/"/g, '&quot;')
 	const lineRange = lineEnd && lineEnd > lineStart ? `L${lineStart}-L${lineEnd}` : `L${lineStart}`
-	const escapedCode = code.replace(/<\/untrusted-workspace-content>/gi, '<\\/untrusted-workspace-content>')
+	const escapedCode = code
+		.replace(/<\/untrusted-workspace-content>/gi, '<\\/untrusted-workspace-content>')
+		.replace(/<untrusted-workspace-content\b/gi, '<\\untrusted-workspace-content')
 	return (
 		`      <untrusted-workspace-content path="${safePath}" lines="${lineRange}">\n` +
 		`      \`\`\`${lang}\n${escapedCode}\n      \`\`\`\n` +
 		`      </untrusted-workspace-content>`
 	)
+}
+
+function sanitizeUntrustedWrapperBoundaries(text: string): string {
+	const tagRegex = /(<untrusted-workspace-content\b[^>]*>|<\/untrusted-workspace-content>)/gi
+	let depth = 0
+	let result = ''
+	let lastIndex = 0
+	let match: RegExpExecArray | null
+
+	while ((match = tagRegex.exec(text)) !== null) {
+		result += text.slice(lastIndex, match.index)
+		const token = match[0]
+		if (/^<untrusted-workspace-content\b/i.test(token)) {
+			depth++
+			result += token
+		} else if (depth > 0) {
+			depth--
+			result += token
+		} else {
+			result += '<\\/untrusted-workspace-content>'
+		}
+		lastIndex = tagRegex.lastIndex
+	}
+
+	result += text.slice(lastIndex)
+	while (depth > 0) {
+		result += '\n</untrusted-workspace-content>'
+		depth--
+	}
+	return result
+}
+
+/**
+ * Wraps workspace-derived tool text output in an inline `<untrusted-workspace-content>`
+ * boundary so prompt-injection markers are present directly in returned text as well as `_meta`.
+ */
+export function wrapUntrustedWorkspaceContent(
+	text: string,
+	attrs: Record<string, string | undefined> = {}
+): string {
+	const entries = Object.entries(attrs).filter(
+		(entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].length > 0
+	)
+	const attrString = entries
+		.map(([k, v]) => ` ${k}="${v.replace(/"/g, '&quot;')}"`)
+		.join('')
+	const safeBody = sanitizeUntrustedWrapperBoundaries(text)
+	return `<untrusted-workspace-content${attrString}>\n${safeBody}\n</untrusted-workspace-content>`
 }
 
 export function extractSourceSnippet(

@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick, h } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
-import KDataIterator from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDataIterator.global.vue'
-import KDataIteratorDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KDataIterator/KDataIterator.vue'
+import KDataIterator from '#toolkit/components/KDatatable/KDataIterator.global.vue'
+import KDataIteratorDefault from '#toolkit/presets/default/components/KDataIterator/KDataIterator.vue'
 
 describe('KDataIterator Layout & Grid Column Toggle (BUG-086)', () => {
 	const defaultStubs = {
@@ -143,6 +143,120 @@ describe('KDataIterator Layout & Grid Column Toggle (BUG-086)', () => {
 		await nextTick()
 		expect(wrapper.find('.k-data-iterator').classes()).toContain('is-grid')
 		expect(wrapper.find('.k-data-iterator-items').classes()).toContain('is-grid')
+	})
+
+	describe('Keyboard Interaction', () => {
+		it('scrolls virtual container on ArrowDown and ArrowUp and clamps at 0', async () => {
+			const dp = new CFlatClientDataProvider({ pageSize: 10 })
+			await dp.setData(createItems(30))
+
+			const wrapper = mount(KDataIterator, {
+				props: {
+					dataProvider: dp,
+					virtualScroll: true,
+					itemHeight: 50,
+					gap: 12,
+					viewportHeight: 300
+				},
+				slots: {
+					row: (p: any) => h('div', { class: 'virtual-card' }, p.row.name)
+				},
+				global: { stubs: defaultStubs }
+			})
+
+			await nextTick()
+
+			const container = wrapper.find('.k-data-iterator-virtual-container')
+			expect(container.exists()).toBe(true)
+			expect(container.attributes('tabindex')).toBe('0')
+			expect(container.attributes('role')).toBe('feed')
+
+			const el = container.element as HTMLElement
+			expect(el.scrollTop).toBe(0)
+
+			await container.trigger('keydown', { key: 'ArrowDown' })
+			expect(el.scrollTop).toBe(62)
+
+			await container.trigger('keydown', { key: 'ArrowDown' })
+			expect(el.scrollTop).toBe(124)
+
+			await container.trigger('keydown', { key: 'ArrowUp' })
+			expect(el.scrollTop).toBe(62)
+
+			await container.trigger('keydown', { key: 'ArrowUp' })
+			expect(el.scrollTop).toBe(0)
+
+			// Clamps at 0 when pressing ArrowUp at top
+			await container.trigger('keydown', { key: 'ArrowUp' })
+			expect(el.scrollTop).toBe(0)
+		})
+
+		it('uses fallback pitch step when itemHeight is a function in virtual mode', async () => {
+			const dp = new CFlatClientDataProvider({ pageSize: 10 })
+			await dp.setData(createItems(20))
+
+			const wrapper = mount(KDataIterator, {
+				props: {
+					dataProvider: dp,
+					virtualScroll: true,
+					itemHeight: (_row: any, idx: number) => (idx % 2 === 0 ? 40 : 80),
+					gap: 8,
+					viewportHeight: 240
+				},
+				slots: {
+					row: (p: any) => h('div', { class: 'virtual-card' }, p.row.name)
+				},
+				global: { stubs: defaultStubs }
+			})
+
+			await nextTick()
+
+			const container = wrapper.find('.k-data-iterator-virtual-container')
+			const el = container.element as HTMLElement
+
+			await container.trigger('keydown', { key: 'ArrowDown' })
+			expect(el.scrollTop).toBe(68)
+
+			await container.trigger('keydown', { key: 'ArrowUp' })
+			expect(el.scrollTop).toBe(0)
+		})
+
+		it('leaves scrollTop unchanged on non-arrow keys and preserves toolbar button keydown forwarding', async () => {
+			const dp = new CFlatClientDataProvider({ pageSize: 10 })
+			await dp.setData(createItems(20))
+
+			const wrapper = mount(KDataIterator, {
+				props: {
+					dataProvider: dp,
+					virtualScroll: true,
+					showLayoutToggle: true,
+					itemHeight: 60,
+					gap: 10,
+					viewportHeight: 300
+				},
+				slots: {
+					row: (p: any) => h('div', { class: 'virtual-card' }, p.row.name)
+				},
+				global: { stubs: defaultStubs }
+			})
+
+			await nextTick()
+
+			const container = wrapper.find('.k-data-iterator-virtual-container')
+			const el = container.element as HTMLElement
+			await container.trigger('keydown', { key: 'ArrowDown' })
+			expect(el.scrollTop).toBe(70)
+
+			for (const key of ['Home', 'End', 'PageUp', 'PageDown', 'Enter', ' ', 'Escape']) {
+				await container.trigger('keydown', { key })
+			}
+			expect(el.scrollTop).toBe(70)
+
+			const gridBtn = wrapper.find('.k-data-iterator-toolbar button[aria-label*="Grid" i]')
+			expect(gridBtn.exists()).toBe(true)
+			await gridBtn.trigger('keydown', { key: 'Enter' })
+			expect(wrapper.emitted('update:layout')).toBeUndefined()
+		})
 	})
 })
 

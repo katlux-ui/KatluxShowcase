@@ -1,6 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, posix, relative, resolve } from 'node:path'
-import { isDescendantOf } from '@katlux/mcp-core'
+import { join, relative, resolve } from 'node:path'
+import { createWorkspaceFS, isDescendantOf, type WorkspaceFS } from '@katlux/mcp-core'
 import { extractIdParts, normalizeTaskStatus, parseTaskMarkdown } from './parser.js'
 import type { IArchiveEntry, IIndexRow, IParsedTask, TTaskPrefix } from './types.js'
 
@@ -9,26 +8,26 @@ function toPosix(p: string): string {
 }
 
 export function getTodoPaths(root: string) {
-	const todoDir = resolve(root, 'todo')
+	const fs = createWorkspaceFS(root)
 	return {
-		todoDir,
-		tasksDir: resolve(todoDir, 'tasks'),
-		archiveDir: resolve(todoDir, 'archive'),
-		indexPath: resolve(todoDir, 'INDEX.md')
+		todoDir: fs.resolveConfined('todo'),
+		tasksDir: fs.resolveConfined('todo/tasks'),
+		archiveDir: fs.resolveConfined('todo/archive'),
+		indexPath: fs.resolveConfined('todo/INDEX.md')
 	}
 }
 
-function collectMarkdownFiles(dir: string, recursive: boolean): string[] {
-	if (!existsSync(dir)) return []
+function collectMarkdownFiles(fs: WorkspaceFS, dir: string, recursive: boolean): string[] {
+	if (!fs.exists(dir)) return []
 	const out: string[] = []
-	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+	for (const entry of fs.readdir(dir)) {
 		const full = join(dir, entry.name)
 		if (entry.isDirectory()) {
-			if (recursive) out.push(...collectMarkdownFiles(full, true))
+			if (recursive) out.push(...collectMarkdownFiles(fs, full, true))
 		} else if (entry.isFile() && entry.name.endsWith('.md')) {
 			const upper = entry.name.toUpperCase()
 			if (upper === 'INDEX.MD' || upper === 'README.MD') continue
-			out.push(full)
+			out.push(fs.resolveConfined(full))
 		}
 	}
 	return out.sort()
@@ -38,10 +37,11 @@ function collectMarkdownFiles(dir: string, recursive: boolean): string[] {
  * Loads all active tasks inside `<root>/todo/tasks/`.
  */
 export function loadActiveTasks(root: string): IParsedTask[] {
+	const fs = createWorkspaceFS(root)
 	const { tasksDir } = getTodoPaths(root)
-	return collectMarkdownFiles(tasksDir, true).map(absPath => {
+	return collectMarkdownFiles(fs, tasksDir, true).map(absPath => {
 		const relPath = toPosix(relative(root, absPath))
-		const content = readFileSync(absPath, 'utf-8')
+		const content = fs.readFile(absPath, 'utf-8')
 		return parseTaskMarkdown(content, absPath, relPath)
 	})
 }
@@ -50,13 +50,14 @@ export function loadActiveTasks(root: string): IParsedTask[] {
  * Indexes all historical tasks inside `<root>/todo/archive/**`, tagging legacy/malformed files cleanly.
  */
 export function loadArchiveEntries(root: string): Array<IArchiveEntry & { numericId: number }> {
+	const fs = createWorkspaceFS(root)
 	const { archiveDir } = getTodoPaths(root)
-	return collectMarkdownFiles(archiveDir, true).map(absPath => {
+	return collectMarkdownFiles(fs, archiveDir, true).map(absPath => {
 		const relPath = toPosix(relative(root, absPath))
 		const relFromArchive = toPosix(relative(archiveDir, absPath))
 		const parts = relFromArchive.split('/')
 		const milestone = parts.length > 1 ? parts[0] : 'unscoped'
-		const content = readFileSync(absPath, 'utf-8')
+		const content = fs.readFile(absPath, 'utf-8')
 		const parsed = parseTaskMarkdown(content, absPath, relPath)
 		const checkedCount = parsed.acceptanceCriteria.filter(c => c.checked).length
 		return {
@@ -127,7 +128,7 @@ export function parseTodoIndexRows(indexContent: string): IIndexRow[] {
 		if (/^\*?\(none\)\*?$/i.test(idCell) || idCell === '—' || idCell === '-') continue
 
 		if (cells.length >= 6) {
-			const cleanId = idCell.replace(/[`*\[\]]/g, '').trim()
+			const cleanId = idCell.replace(/[`*[\]]/g, '').trim()
 			const status = cells[1].replace(/^`+|`+$/g, '').trim()
 			const specMatch = cells[5].match(/^\[([^\]]+)\]\(([^)]+)\)$/)
 			const linkPath = specMatch ? specMatch[2].trim() : ''
@@ -144,7 +145,7 @@ export function parseTodoIndexRows(indexContent: string): IIndexRow[] {
 		}
 
 		if (cells.length === 5) {
-			const cleanId = idCell.replace(/[`*\[\]]/g, '').trim()
+			const cleanId = idCell.replace(/[`*[\]]/g, '').trim()
 			const specMatch = cells[4].match(/^\[([^\]]+)\]\(([^)]+)\)$/)
 			const linkPath = specMatch ? specMatch[2].trim() : ''
 			if (!cleanId) continue
@@ -189,8 +190,9 @@ function formatIndexStatus(status: string): string {
  * preserving surrounding documentation sections such as rules and archive history.
  */
 export function syncTodoIndex(root: string, activeTasks?: IParsedTask[]): void {
+	const fs = createWorkspaceFS(root)
 	const { todoDir, indexPath } = getTodoPaths(root)
-	mkdirSync(todoDir, { recursive: true })
+	fs.mkdir(todoDir, { recursive: true })
 
 	const tasks = [...(activeTasks || loadActiveTasks(root))].sort((a, b) => {
 		if (a.numericId !== b.numericId) return a.numericId - b.numericId
@@ -207,7 +209,7 @@ export function syncTodoIndex(root: string, activeTasks?: IParsedTask[]): void {
 		})
 	]
 
-	if (!existsSync(indexPath)) {
+	if (!fs.exists(indexPath)) {
 		const initial = [
 			'# Katlux Workflow — Master Task Index',
 			'',
@@ -218,11 +220,11 @@ export function syncTodoIndex(root: string, activeTasks?: IParsedTask[]): void {
 			...tableLines,
 			''
 		].join('\n')
-		writeFileSync(indexPath, initial, 'utf-8')
+		fs.writeFile(indexPath, initial, 'utf-8')
 		return
 	}
 
-	const existing = readFileSync(indexPath, 'utf-8')
+	const existing = fs.readFile(indexPath, 'utf-8')
 	const lines = existing.split(/\r?\n/)
 
 	// Check for canonical 6-column table: | ID | Status | Target Milestone | Component / Package | Title | Spec File |
@@ -249,7 +251,7 @@ export function syncTodoIndex(root: string, activeTasks?: IParsedTask[]): void {
 				.slice(1, -1)
 				.map(c => c.trim())
 			if (cells.length >= 6) {
-				const cleanId = cells[0].replace(/[`*\[\]]/g, '').trim().toUpperCase()
+				const cleanId = cells[0].replace(/[`*[\]]/g, '').trim().toUpperCase()
 				if (cleanId) {
 					existingMetaById.set(cleanId, {
 						status: cells[1].replace(/^`+|`+$/g, '').trim(),
@@ -288,7 +290,7 @@ export function syncTodoIndex(root: string, activeTasks?: IParsedTask[]): void {
 			...sixColLines,
 			...lines.slice(sixColEnd)
 		].join('\n')
-		writeFileSync(indexPath, updated.endsWith('\n') ? updated : `${updated}\n`, 'utf-8')
+		fs.writeFile(indexPath, updated.endsWith('\n') ? updated : `${updated}\n`, 'utf-8')
 		return
 	}
 
@@ -312,11 +314,11 @@ export function syncTodoIndex(root: string, activeTasks?: IParsedTask[]): void {
 			...tableLines,
 			...lines.slice(tableEnd)
 		].join('\n')
-		writeFileSync(indexPath, updated.endsWith('\n') ? updated : `${updated}\n`, 'utf-8')
+		fs.writeFile(indexPath, updated.endsWith('\n') ? updated : `${updated}\n`, 'utf-8')
 	} else {
 		const trimmed = existing.trimEnd()
 		const updated = `${trimmed}\n\n## Active Task Queue\n\n${tableLines.join('\n')}\n`
-		writeFileSync(indexPath, updated, 'utf-8')
+		fs.writeFile(indexPath, updated, 'utf-8')
 	}
 }
 
@@ -324,13 +326,14 @@ export function syncTodoIndex(root: string, activeTasks?: IParsedTask[]): void {
  * Appends or updates the milestone index inside `todo/archive/<milestone>/INDEX.md`.
  */
 export function syncArchiveMilestoneIndex(root: string, milestone: string): void {
+	const fs = createWorkspaceFS(root)
 	const { archiveDir } = getTodoPaths(root)
 	const safeMilestone = milestone.replace(/[^a-zA-Z0-9._-]/g, '-').replace(/^-+|-+$/g, '') || 'archive'
-	const milestoneDir = resolve(archiveDir, safeMilestone)
+	const milestoneDir = fs.resolveConfined(resolve(archiveDir, safeMilestone))
 	if (!isDescendantOf(archiveDir, milestoneDir) && milestoneDir !== archiveDir) {
 		throw new Error(`Invalid milestone directory: ${milestone}`)
 	}
-	mkdirSync(milestoneDir, { recursive: true })
+	fs.mkdir(milestoneDir, { recursive: true })
 
 	const entries = loadArchiveEntries(root)
 		.filter(e => e.milestone === safeMilestone)
@@ -350,6 +353,6 @@ export function syncArchiveMilestoneIndex(root: string, milestone: string): void
 		''
 	]
 
-	writeFileSync(resolve(milestoneDir, 'INDEX.md'), lines.join('\n'), 'utf-8')
+	fs.writeFile(resolve(milestoneDir, 'INDEX.md'), lines.join('\n'), 'utf-8')
 }
 

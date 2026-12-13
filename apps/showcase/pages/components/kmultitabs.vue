@@ -13,13 +13,13 @@ KTabs
 						KButton(v-if="groups.length > 1" @click="addTabToLast") Add to Split
 						KButton(v-if="groups.length > 1" @click="closeLastSplit" type="danger") Close Split
 					KMultiTabs.multi-tabs-wrapper(ref="workspaceRef" v-model="groups")
-						template(#tab-1="{ tab }")
+						template(#tab-1)
 							h2 User Profile
 							p Content for user profile goes here...
-						template(#tab-2="{ tab }")
+						template(#tab-2)
 							h2 Settings
 							p Configuration options are displayed here.
-						template(#tab-3="{ tab }")
+						template(#tab-3)
 							h2 Preview
 							p Side by side preview screen content.
 						

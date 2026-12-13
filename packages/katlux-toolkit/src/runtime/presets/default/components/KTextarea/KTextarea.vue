@@ -13,15 +13,23 @@ defineOptions({
 })
 
 // Default template for KTextarea
-const text = defineModel<string>('text')
-
 const props = defineProps<{
+	text?: string
 	label?: string
 	placeholder: string
 	rows: number
 	validation?: 'success' | 'warning' | 'error' | null
 	validationText?: string
 }>()
+
+const emit = defineEmits<{
+	(e: 'update:text', value: string): void
+}>()
+
+const text = computed({
+	get: () => props.text ?? '',
+	set: (val: string) => emit('update:text', val)
+})
 
 const attrs = useAttrs()
 const textareaAttrs = computed(() => {

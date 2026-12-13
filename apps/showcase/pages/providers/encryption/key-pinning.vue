@@ -24,7 +24,7 @@ KTabs
 							| The #[strong @katlux/providers] toolkit ships with three specialized storage adapters:
 						ul.architecture-list
 							li #[strong CMemoryKeyPinningStore]: Fast, ephemeral storage ideal for server runtimes, worker pools, and automated unit testing.
-							li #[strong CLocalStorageKeyPinningStore]: Browser storage namespaced under #[code katlux:pin:&lt;namespace&gt;:&lt;entityId&gt;].
+							li #[strong CLocalStorageKeyPinningStore]: Browser storage namespaced under #[code katlux:pin:&lt;namespace&gt;:&lt;entityId&gt;], hardened with per-key CAS mutex serialization (and #[code navigator.locks] when available), fail-closed corruption guards, and strict read-after-write verification.
 							li #[strong CIndexedDBKeyPinningStore]: High-capacity, transactionally safe browser storage backed by #[code KatluxIndexedDB].
 
 					KPanel
@@ -58,7 +58,7 @@ KTabs
 									.pin-row
 										span.pin-label Pinned Date:
 										span.pin-value {{ new Date(currentPin.pinnedAt).toLocaleString() }}
-									.pin-row
+									.pin-row(v-if="currentPin.publicKeyPem")
 										span.pin-label Public Key (SPKI Preview):
 										pre.pin-pre {{ currentPin.publicKeyPem.slice(0, 120) }}...
 
@@ -92,8 +92,8 @@ KTabs
 						const initialPin = {
 						    entityId,
 						    fingerprint,
-						    publicKeyPem: spkiPem,
-						    pinnedAt: Date.now()
+						    pinnedAt: Date.now(),
+						    attestationSequence: 0
 						}
 						const success = await pinStore.compareAndSet(entityId, null, initialPin)
 
@@ -114,13 +114,14 @@ KTabs
 
 <script lang="ts" setup>
 import { ref, onMounted, watch } from 'vue'
+import type { IKeyPinningStore } from '@katlux/providers'
+import type { IAuditLog, IAuditStatus, IKeyPinRecord } from '~/types'
 
 const apiInterfaceCode = `interface IKeyPin {
     entityId: string
     fingerprint: string
-    publicKeyPem: string
     pinnedAt: number
-    metadata?: Record<string, any>
+    attestationSequence: number
 }
 
 interface IKeyPinningStore {
@@ -133,28 +134,6 @@ interface IKeyPinningStore {
     delete(entityId: string): Promise<void>
     clear(): Promise<void>
 }`
-
-interface IKeyPinRecord {
-	entityId: string
-	fingerprint: string
-	publicKeyPem: string
-	pinnedAt: number
-	metadata?: Record<string, any>
-}
-
-interface IAuditLog {
-	time: string
-	action: string
-	detail: string
-	type: 'info' | 'success' | 'danger'
-}
-
-interface IAuditStatus {
-	status: string
-	message: string
-	timestamp: string
-	type: 'status-success' | 'status-danger' | 'status-warning'
-}
 
 const entityId = ref('tenant-service-01')
 const selectedStoreType = ref('memory')
@@ -171,7 +150,7 @@ const currentPin = ref<IKeyPinRecord | null>(null)
 const auditStatus = ref<IAuditStatus | null>(null)
 const auditLogs = ref<IAuditLog[]>([])
 
-let activeStore: any = null
+let activeStore: IKeyPinningStore | null = null
 const memoryStore = new CMemoryKeyPinningStore()
 
 function getStoreInstance() {
@@ -219,7 +198,8 @@ async function handlePinKey() {
 			entityId: entityId.value,
 			fingerprint,
 			publicKeyPem: pem,
-			pinnedAt: Date.now()
+			pinnedAt: Date.now(),
+			attestationSequence: 0
 		}
 
 		const success = await activeStore.compareAndSet(entityId.value, null, newPin)
@@ -242,8 +222,8 @@ async function handlePinKey() {
 			}
 			addLog('PIN_FAILED', 'compareAndSet rejected because a pin already exists.', 'danger')
 		}
-	} catch (err: any) {
-		addLog('ERROR', err.message || 'Key pinning failed', 'danger')
+	} catch (err: unknown) {
+		addLog('ERROR', err instanceof Error ? err.message : 'Key pinning failed', 'danger')
 	}
 }
 
@@ -286,7 +266,8 @@ async function handleSimulateMitm() {
 			entityId: entityId.value,
 			fingerprint: rogueFingerprint,
 			publicKeyPem: roguePem,
-			pinnedAt: Date.now()
+			pinnedAt: Date.now(),
+			attestationSequence: 1
 		}
 
 		// Attacker tries blind CAS with null or bad fingerprint
@@ -301,8 +282,8 @@ async function handleSimulateMitm() {
 			}
 			addLog('MITM_PREVENTED', `Rejected forged key (${rogueFingerprint.slice(0, 16)}...). Atomic CAS protected entity pin.`, 'danger')
 		}
-	} catch (err: any) {
-		addLog('MITM_SIMULATION_ERROR', err.message, 'danger')
+	} catch (err: unknown) {
+		addLog('MITM_SIMULATION_ERROR', err instanceof Error ? err.message : String(err), 'danger')
 	}
 }
 

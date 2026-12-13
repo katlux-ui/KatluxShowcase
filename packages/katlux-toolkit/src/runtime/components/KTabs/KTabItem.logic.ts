@@ -1,11 +1,7 @@
-import { inject, ref, computed, watch, onUnmounted, type PropType } from 'vue'
+import { inject, ref, computed, watch, onUnmounted, getCurrentInstance, type PropType } from 'vue'
+import type { KTabItemProps, IKTabRegisteredItem } from '@katlux/toolkit/types'
 
-export interface KTabItemProps {
-	title: string
-	isOpen?: boolean
-	name?: string
-	value?: string | number
-}
+export type { KTabItemProps, IKTabRegisteredItem } from '@katlux/toolkit/types'
 
 export const KTabItemDefaultProps = {
 	title: {
@@ -26,12 +22,13 @@ export const KTabItemDefaultProps = {
 }
 
 export function useKTabItemLogic(props: KTabItemProps) {
-	const register = inject<(item: any) => number>('tabRegister')
-	const unregister = inject<(item: any) => void>('tabUnregister')
-	const getIndex = inject<(item: any) => number>('tabGetIndex')
-	const toggle = inject<(index: number) => void>('tabToggle')
-	const isOpenFn = inject<(index: number) => boolean>('tabIsOpen')
-	const isControlled = inject<() => boolean>('tabIsControlled', () => false)
+	const hasInstance = !!getCurrentInstance()
+	const register = hasInstance ? inject<((item: IKTabRegisteredItem) => number) | undefined>('tabRegister', undefined) : undefined
+	const unregister = hasInstance ? inject<((item: IKTabRegisteredItem) => void) | undefined>('tabUnregister', undefined) : undefined
+	const getIndex = hasInstance ? inject<((item: IKTabRegisteredItem) => number) | undefined>('tabGetIndex', undefined) : undefined
+	const toggle = hasInstance ? inject<((index: number) => void) | undefined>('tabToggle', undefined) : undefined
+	const isOpenFn = hasInstance ? inject<((index: number) => boolean) | undefined>('tabIsOpen', undefined) : undefined
+	const isControlled = hasInstance ? inject<() => boolean>('tabIsControlled', () => false) : (() => false)
 	const index = ref<number>(-1)
 
 	if (register) {
@@ -50,11 +47,13 @@ export function useKTabItemLogic(props: KTabItemProps) {
 		}
 	})
 
-	onUnmounted(() => {
-		if (unregister) {
-			unregister(props)
-		}
-	})
+	if (hasInstance) {
+		onUnmounted(() => {
+			if (unregister) {
+				unregister(props)
+			}
+		})
+	}
 
 	const isOpen = computed(() => {
 		const currentIndex = getIndex ? getIndex(props) : index.value

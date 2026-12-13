@@ -209,6 +209,48 @@ KTabs
 						    ]
 						}
 				p.api-description The #[code id] and #[code parentId] field names are configurable via the #[code idKey] and #[code parentKey] constructor options.
+			KPanel
+				template(#header) Protected Extension Hooks (Subclassing)
+				p.api-description
+					strong Advanced / Internal Subclassing API: 
+					| The following #[code protected] methods on #[code CAPITreeClientDataProvider] are extension hooks for custom subclasses, not standard public API.
+				table.api-table
+					thead
+						tr
+							th Method
+							th Signature
+							th Description
+					tbody
+						tr
+							td
+								code protected _getApiUrl
+							td
+								code _getApiUrl(): string | undefined
+							td Returns #[code apiUrl] (or #[code undefined]) for AAD context binding in inherited encryption helpers.
+						tr
+							td
+								code protected _bumpRequestGeneration
+							td
+								code _bumpRequestGeneration(nextUrl?: string): number
+							td Increments request/batch generations, aborts in-flight requests, clears stream timers, and updates #[code _activeUrl].
+						tr
+							td
+								code protected _processIncomingTreeRows
+							td
+								code _processIncomingTreeRows(incomingRows: TRow[], isStale: () => boolean): Promise&lt;TRow[] | null&gt;
+							td Encrypts or indexes incoming tree rows when field encryption is enabled; returns #[code null] if the request became stale.
+						tr
+							td
+								code protected _mergeTreeRows
+							td
+								code _mergeTreeRows(rows: TRow[]): void
+							td Deduplicates incoming tree rows by #[code idKey] and appends them incrementally via #[code _appendUniqueTreeRows].
+						tr
+							td
+								code protected _scheduleStreamRefresh / _clearStreamRefreshTimer
+							td
+								code _scheduleStreamRefresh(reqGen: number): void / _clearStreamRefreshTimer(): void
+							td Coalesces background tree batch streaming page refreshes (16ms timer) and cancels pending timers.
 </template>
 
 <script lang="ts" setup>

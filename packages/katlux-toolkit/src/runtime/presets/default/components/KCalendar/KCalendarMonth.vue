@@ -1,18 +1,19 @@
 <template lang="pug">
 .KCalendarMonth
 	.calendar-header
-		.weekday(v-for="weekday of weekdays") {{weekday}}
+		.weekday(v-for="weekday of weekdays" :key="weekday") {{weekday}}
 	.calendar-days(@mouseleave="onDayHover ? onDayHover('') : null")
 		.day(
 			v-for="(day, index) of calendarDays" 
 			:key="`${year}-${month}-${index}`"
 			:ref="(el) => setDayRef(day, el)"
 			:data-day="day || undefined"
-			:tabindex="day ? 0 : -1"
+			:tabindex="day && !(isDayDisabled && isDayDisabled(day)) ? 0 : -1"
 			:role="day ? 'button' : undefined"
 			:aria-label="day ? `${year}-${month}-${day}` : undefined"
-			:class="[{ marked: isMarked(day), empty: !day, selected: isSelectedDay(day), 'range-start': isRangeStart && isRangeStart(day), 'range-end': isRangeEnd && isRangeEnd(day), 'in-range': isInRange && isInRange(day) }, getMarkedDayClass(day)]"
-			@click="day ? selectDay(day) : null"
+			:aria-disabled="day && isDayDisabled && isDayDisabled(day) ? 'true' : undefined"
+			:class="[{ marked: isMarked(day), empty: !day, disabled: Boolean(day) && isDayDisabled && isDayDisabled(day), selected: isSelectedDay(day), 'range-start': isRangeStart && isRangeStart(day), 'range-end': isRangeEnd && isRangeEnd(day), 'in-range': isInRange && isInRange(day) }, getMarkedDayClass(day)]"
+			@click="day && !(isDayDisabled && isDayDisabled(day)) ? selectDay(day) : null"
 			@keydown="day && onDayKeyDown ? onDayKeyDown($event, day) : null"
 			@mouseenter="day && onDayHover ? onDayHover(day) : null"
 		) 
@@ -30,7 +31,7 @@
 
 <script lang="ts" setup>
 import { watch } from 'vue'
-import type { IMarkedDay } from '#toolkit/components/KCalendar/types'
+import type { IMarkedDay } from '@katlux/toolkit/types'
 
 const props = defineProps<{
 	year: number
@@ -49,6 +50,7 @@ const props = defineProps<{
 	getMarkedDayClass: (day: number) => string
 	selectDay: (day: number) => void
 	getCalendarDaysData: (day: number) => IMarkedDay[]
+	isDayDisabled?: (day: number | string) => boolean
 }>()
 
 const dayRefs = new Map<number, { focus?: () => void }>()

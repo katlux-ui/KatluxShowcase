@@ -11,7 +11,7 @@ import {
 	SUPPORTED_IDES
 } from '../../packages/katlux-toolkit/bin/ai-tokens.mjs'
 
-describe('ai-tokens multi-IDE adapters & --ide CLI flag (TASK-103)', () => {
+describe('ai-tokens multi-IDE adapters & --ide CLI flag', () => {
 	let tempRoot
 
 	beforeEach(() => {
@@ -107,6 +107,9 @@ describe('ai-tokens multi-IDE adapters & --ide CLI flag (TASK-103)', () => {
 		expect(session.sessionTitle).toContain('Fix the login button bug')
 		expect(session.totalSteps).toBe(3)
 		expect(session.totalTokens).toBeGreaterThan(0)
+		expect(preview.estimatedTokens).toBe(session.totalTokens)
+		expect(conversations[0].createdAt.toISOString()).toBe('2026-11-19T10:00:00.000Z')
+		expect(conversations[0].createdAt.getTime()).toBeLessThanOrEqual(conversations[0].lastActive.getTime())
 		expect(session.userPrompts).toHaveLength(1)
 	})
 

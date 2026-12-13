@@ -1,17 +1,18 @@
 import { computed, type Ref } from 'vue'
-import { cleanNumber } from '../composables/chartUtils'
+import { cleanNumber, readChartField } from '../composables/chartUtils'
 import { parseValue, type IChartAxesContext } from '../composables/useChartAxes'
 import type { TXAxisType } from './canvasDrawHelpers'
+import type { TChartRecord } from '../types/chart'
 
-export interface ISortedSeriesPoint {
-	item: any
+export interface ISortedSeriesPoint<T = TChartRecord> {
+	item: T
 	index: number
 	xVal: number
 	yVal: number
 }
 
-export interface IXYSeriesOptions {
-	items: Ref<any[]>
+export interface IXYSeriesOptions<T = TChartRecord> {
+	items: Ref<T[]>
 	xField: Ref<string>
 	yField: Ref<string>
 	seriesField: Ref<string>
@@ -21,12 +22,16 @@ export interface IXYSeriesOptions {
  * Shared reactive XY series classifier, sorter, and coordinate resolver
  * used by KLineChart and KAreaChart.
  */
-export function useXYSeriesData(opts: IXYSeriesOptions) {
+export function useXYSeriesData<T = TChartRecord>(opts: IXYSeriesOptions<T>) {
 	const xAxisType = computed<TXAxisType>(() => {
 		const list = opts.items.value
 		if (!list.length) return 'linear'
 		const field = opts.xField.value
-		const sample = list.find(r => r?.[field] !== undefined && r?.[field] !== null)?.[field]
+		const sampleRow = list.find(r => {
+			const val = readChartField(r, field)
+			return val !== undefined && val !== null
+		})
+		const sample = readChartField(sampleRow, field)
 		if (sample === undefined || sample === null) return 'linear'
 		if (typeof sample === 'number') return 'linear'
 		if (typeof sample === 'string') {
@@ -45,7 +50,7 @@ export function useXYSeriesData(opts: IXYSeriesOptions) {
 		const checkCount = Math.min(list.length, 100)
 		const field = opts.xField.value
 		for (let i = 0; i < checkCount; i++) {
-			const ts = parseValue(list[i][field])
+			const ts = parseValue(readChartField(list[i], field))
 			const d = new Date(ts)
 			if (d.getHours() !== 0 || d.getMinutes() !== 0) return false
 		}
@@ -58,7 +63,7 @@ export function useXYSeriesData(opts: IXYSeriesOptions) {
 		const list: string[] = []
 		const field = opts.xField.value
 		for (const item of opts.items.value) {
-			const val = String(item[field] ?? '')
+			const val = String(readChartField(item, field) ?? '')
 			if (!seen.has(val)) {
 				seen.add(val)
 				list.push(val)
@@ -73,18 +78,18 @@ export function useXYSeriesData(opts: IXYSeriesOptions) {
 		return map
 	})
 
-	const resolveX = (item: any, index = 0): number => {
+	const resolveX = (item: T | null | undefined, index = 0): number => {
 		if (!item) return index
-		const raw = item[opts.xField.value]
+		const raw = readChartField(item, opts.xField.value)
 		if (xAxisType.value === 'category') return categoryIndexMap.value[String(raw)] ?? index
 		return parseValue(raw, index)
 	}
 
 	const seriesMap = computed(() => {
-		const map = new Map<string, any[]>()
+		const map = new Map<string, T[]>()
 		const field = opts.seriesField.value
 		for (const item of opts.items.value) {
-			const key = String(item[field] ?? 'default')
+			const key = String(readChartField(item, field) ?? 'default')
 			if (!map.has(key)) map.set(key, [])
 			map.get(key)!.push(item)
 		}
@@ -92,8 +97,8 @@ export function useXYSeriesData(opts: IXYSeriesOptions) {
 	})
 
 	const sortedSeriesMap = computed(() => {
-		const map = new Map<string, ISortedSeriesPoint[]>()
-		const itemIndexMap = new Map<any, number>()
+		const map = new Map<string, ISortedSeriesPoint<T>[]>()
+		const itemIndexMap = new Map<T, number>()
 		const list = opts.items.value
 		for (let i = 0; i < list.length; i++) {
 			itemIndexMap.set(list[i], i)
@@ -105,7 +110,7 @@ export function useXYSeriesData(opts: IXYSeriesOptions) {
 				item,
 				index: itemIndexMap.get(item) ?? idx,
 				xVal: resolveX(item, idx),
-				yVal: cleanNumber(item[yField])
+				yVal: cleanNumber(readChartField(item, yField))
 			})).sort((a, b) => a.xVal - b.xVal)
 			map.set(key, enriched)
 		}
@@ -123,9 +128,9 @@ export function useXYSeriesData(opts: IXYSeriesOptions) {
 	}
 }
 
-export function drawLineSeries(
+export function drawLineSeries<T = TChartRecord>(
 	c: CanvasRenderingContext2D,
-	data: ISortedSeriesPoint[],
+	data: ISortedSeriesPoint<T>[],
 	axes: IChartAxesContext,
 	yField: string,
 	color: string,
@@ -144,7 +149,7 @@ export function drawLineSeries(
 	for (let i = 0; i < drawCount; i++) {
 		const pt = data[i]
 		const x = axes.toX(pt.xVal)
-		const y = axes.toY(parseValue(pt.item[yField]))
+		const y = axes.toY(parseValue(readChartField(pt.item, yField)))
 		if (i === 0) c.moveTo(x, y)
 		else c.lineTo(x, y)
 	}
@@ -153,7 +158,7 @@ export function drawLineSeries(
 	for (let i = 0; i < drawCount; i++) {
 		const pt = data[i]
 		const x = axes.toX(pt.xVal)
-		const y = axes.toY(parseValue(pt.item[yField]))
+		const y = axes.toY(parseValue(readChartField(pt.item, yField)))
 		const isHovered = currentHoveredIdx !== -1 && pt.index === currentHoveredIdx
 		c.beginPath()
 		c.arc(x, y, isHovered ? 5 : 3, 0, Math.PI * 2)
@@ -166,9 +171,9 @@ export function drawLineSeries(
 	c.restore()
 }
 
-export function drawAreaSeries(
+export function drawAreaSeries<T = TChartRecord>(
 	c: CanvasRenderingContext2D,
-	seriesItems: ISortedSeriesPoint[],
+	seriesItems: ISortedSeriesPoint<T>[],
 	axes: IChartAxesContext,
 	toStackedY: (val: number) => number,
 	color: string,

@@ -4,19 +4,23 @@ import {
 	handleInspectProject as handleCoreInspectProject,
 	truncateAtLineBoundary,
 	MAX_TEXT_CHARS,
+	MAX_CODE_TEXT_CHARS,
+	INSPECT_BUDGET_PROFILES,
+	resolveInspectBudgetProfile,
+	getScopeCharBudget,
 	setTestServerRoot,
 	type IInspectProjectArgs
 } from '@katlux/mcp-core'
 import { katluxEnricher } from '../src/index.js'
-
-const handleInspectProject = (args: IInspectProjectArgs) =>
-	handleCoreInspectProject(args, { enrichers: [katluxEnricher] })
 import {
 	createInspectOrdersFixture,
 	cleanupInspectFixture
 } from './inspectProject.fixtures.js'
 
-describe('TASK-059: Smart Section-Balanced Truncation, Line-Safety & Pagination (offset)', () => {
+const handleInspectProject = (args: IInspectProjectArgs) =>
+	handleCoreInspectProject(args, { enrichers: [katluxEnricher] })
+
+describe('Smart Section-Balanced Truncation, Line-Safety & Pagination (offset)', () => {
 	let fixtureDir: string
 
 	beforeEach(() => {
@@ -167,6 +171,76 @@ describe('TASK-059: Smart Section-Balanced Truncation, Line-Safety & Pagination 
 			const fences = text.match(/```/g)
 			if (fences) {
 				expect(fences.length % 2).toBe(0)
+			}
+		})
+	})
+
+	describe('tiered token budget profiles (KATLUX_MCP_BUDGET)', () => {
+		it('resolves compact, balanced (default), and max profiles across summary, structural, and includeCode tiers', () => {
+			expect(resolveInspectBudgetProfile(undefined)).toEqual(INSPECT_BUDGET_PROFILES.balanced)
+			expect(resolveInspectBudgetProfile('')).toEqual(INSPECT_BUDGET_PROFILES.balanced)
+			expect(resolveInspectBudgetProfile('unknown')).toEqual(INSPECT_BUDGET_PROFILES.balanced)
+			expect(resolveInspectBudgetProfile('  COMPACT ')).toEqual(INSPECT_BUDGET_PROFILES.compact)
+			expect(resolveInspectBudgetProfile('max')).toEqual(INSPECT_BUDGET_PROFILES.max)
+
+			expect(MAX_TEXT_CHARS).toBe(6000)
+			expect(MAX_CODE_TEXT_CHARS).toBe(9500)
+
+			expect(getScopeCharBudget('overview', false, 'balanced')).toBe(3600)
+			expect(getScopeCharBudget('slice', false, 'balanced')).toBe(6000)
+			expect(getScopeCharBudget('slice', true, 'balanced')).toBe(9500)
+
+			expect(getScopeCharBudget('overview', false, 'compact')).toBe(2800)
+			expect(getScopeCharBudget('slice', false, 'compact')).toBe(3400)
+			expect(getScopeCharBudget('slice', true, 'compact')).toBe(5000)
+
+			const truncatedBalanced = truncateAtLineBoundary('a\n'.repeat(4000), 6000, 'narrow target')
+			expect(truncatedBalanced).toContain('… (truncated at ~1500 tokens cap) — narrow target')
+		})
+
+		it('expands focused includeCode snippet lines to 100 in balanced mode while capping at 60 in compact mode', async () => {
+			const prevEnv = process.env.KATLUX_MCP_BUDGET
+			const { mkdtempSync, writeFileSync, mkdirSync, rmSync } = await import('node:fs')
+			const { tmpdir } = await import('node:os')
+			const tempDir = mkdtempSync(join(tmpdir(), 'katlux-budget-tier-'))
+			setTestServerRoot(tempDir)
+			try {
+				writeFileSync(
+					join(tempDir, 'package.json'),
+					JSON.stringify({ name: 'budget-app', dependencies: { vue: '^3.5.0', nuxt: '^3.15.0' } })
+				)
+				mkdirSync(join(tempDir, 'composables'), { recursive: true })
+				const bodyLines = Array.from({ length: 85 }, (_, idx) => `  const step${idx + 1} = ${idx + 1}`)
+				writeFileSync(
+					join(tempDir, 'composables/useLongFlow.ts'),
+					['export function executeLongWorkflow(): number {', ...bodyLines, '  return step85', '}'].join('\n')
+				)
+
+				delete process.env.KATLUX_MCP_BUDGET
+				const balancedRes = await handleInspectProject({
+					scope: 'slice',
+					target: 'executeLongWorkflow',
+					limit: 2,
+					includeCode: true,
+					cwd: tempDir
+				})
+				expect(balancedRes.content[0].text).toContain('return step85')
+
+				process.env.KATLUX_MCP_BUDGET = 'compact'
+				const compactRes = await handleInspectProject({
+					scope: 'slice',
+					target: 'executeLongWorkflow',
+					limit: 2,
+					includeCode: true,
+					cwd: tempDir
+				})
+				expect(compactRes.content[0].text).toContain('const step55 = 55')
+				expect(compactRes.content[0].text).not.toContain('return step85')
+			} finally {
+				if (prevEnv === undefined) delete process.env.KATLUX_MCP_BUDGET
+				else process.env.KATLUX_MCP_BUDGET = prevEnv
+				setTestServerRoot(process.cwd())
+				rmSync(tempDir, { recursive: true, force: true })
 			}
 		})
 	})

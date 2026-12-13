@@ -174,6 +174,18 @@ KTabs
 							td Ref&lt;any[]&gt;
 							td Current slice of already-processed hierarchical records
 						tr
+							td unpaginatedData
+							td TRow[] | null
+							td Cached unpaginated tree rows from fetchAll() for the active query signature (null when invalidated)
+						tr
+							td allData
+							td TRow[]
+							td Returns cached unpaginated tree rows when valid for the current query signature
+						tr
+							td fetchAll
+							td (opts?: { disableCache?: boolean; signal?: AbortSignal }) => Promise&lt;TRow[]&gt;
+							td Side-channel fetch for the full unpaginated tree dataset (pageSize: 0) into unpaginatedData/allData without mutating pageData, currentPage, pageSize, or rowCount
+						tr
 							td setAPIUrl
 							td (url: string) => Promise&lt;void&gt;
 							td Sets URL and initializes server-side pagination handler

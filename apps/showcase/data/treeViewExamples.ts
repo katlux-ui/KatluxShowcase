@@ -62,7 +62,18 @@ export function generate5kHierarchy() {
 	return nodes
 }
 
-export function buildTreeFilter(selected: any, name: string, type: string): IDataFilter {
+interface ITreeSelectionNode {
+	id?: string | number
+}
+
+const isTreeSelectionNode = (item: unknown): item is { id: string | number } =>
+	typeof item === 'object' &&
+	item !== null &&
+	'id' in item &&
+	(item as ITreeSelectionNode).id !== undefined &&
+	(item as ITreeSelectionNode).id !== null
+
+export function buildTreeFilter(selected: unknown, name: string, type: string): IDataFilter {
 	const filters: IDataFilter[] = []
 	if (name) {
 		filters.push({ operator: EDataFilterOperator.In, field: { name }, active: true })
@@ -72,13 +83,15 @@ export function buildTreeFilter(selected: any, name: string, type: string): IDat
 	}
 	if (selected) {
 		if (Array.isArray(selected) && selected.length > 0) {
-			const orFilters = selected.map((item: any) => ({
+			const orFilters = selected.filter(isTreeSelectionNode).map(item => ({
 				operator: EDataFilterOperator.Equal,
 				field: { id: item.id },
 				active: true
 			}))
-			filters.push({ operator: EDataFilterOperator.Or, field: orFilters, active: true })
-		} else if (!Array.isArray(selected) && selected.id) {
+			if (orFilters.length > 0) {
+				filters.push({ operator: EDataFilterOperator.Or, field: orFilters, active: true })
+			}
+		} else if (!Array.isArray(selected) && isTreeSelectionNode(selected)) {
 			filters.push({ operator: EDataFilterOperator.Equal, field: { id: selected.id }, active: true })
 		}
 	}

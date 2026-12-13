@@ -8,9 +8,8 @@ const props = defineProps(KDateTimePickerDefaultProps)
 
 const emit = defineEmits<{
 	(e: 'update:maskedModel', value: string): void
-	(e: 'update:calendarShow', value: boolean): void
+	(e: 'update:calendarShow' | 'update:isOpen', value: boolean): void
 	(e: 'update:modelValue', value: Date | string): void
-	(e: 'update:isOpen', value: boolean): void
 }>()
 
 // Use the logic composable

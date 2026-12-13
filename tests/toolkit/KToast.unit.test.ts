@@ -53,5 +53,68 @@ describe('KToast Component (Toolkit Unit Tests)', () => {
 		await closeBtn.trigger('click')
 		expect(wrapper.emitted('close') || wrapper.emitted('update:modelValue')).toBeDefined()
 	})
+
+	describe('Keyboard Interaction', () => {
+		it('focuses close button when mounted inline or teleported to body', () => {
+			const inlineWrapper = mount(KToast, {
+				props: {
+					modelValue: true,
+					text: 'Inline toast',
+					teleport: false,
+					timeout: 0
+				},
+				attachTo: document.body
+			})
+
+			const inlineCloseBtn = inlineWrapper.find('button.close-btn')
+			expect(inlineCloseBtn.exists()).toBe(true)
+			expect(inlineCloseBtn.attributes('aria-label')).toBe('Close notification')
+			;(inlineCloseBtn.element as HTMLButtonElement).focus()
+			expect(document.activeElement).toBe(inlineCloseBtn.element)
+			inlineWrapper.unmount()
+
+			const teleportedWrapper = mount(KToast, {
+				props: {
+					modelValue: true,
+					text: 'Teleported toast',
+					teleport: true,
+					timeout: 0
+				},
+				attachTo: document.body
+			})
+
+			const teleportedCloseBtn = document.body.querySelector('.KToast button.close-btn') as HTMLButtonElement | null
+			expect(teleportedCloseBtn).not.toBeNull()
+			teleportedCloseBtn!.focus()
+			expect(document.activeElement).toBe(teleportedCloseBtn)
+			teleportedWrapper.unmount()
+		})
+
+		it('does not dismiss on synthetic Enter, Space, or Escape keydown alone and closes on button click', async () => {
+			const wrapper = mount(KToast, {
+				props: {
+					modelValue: true,
+					text: 'Keyboard dismiss check',
+					teleport: false,
+					timeout: 0
+				}
+			})
+
+			const toast = wrapper.find('.KToast')
+			const closeBtn = wrapper.find('button.close-btn')
+			for (const key of ['Enter', ' ', 'Escape']) {
+				await closeBtn.trigger('keydown', { key })
+				await toast.trigger('keydown', { key })
+			}
+
+			expect(wrapper.emitted('close')).toBeUndefined()
+			expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+			expect(wrapper.find('.KToast').exists()).toBe(true)
+
+			await closeBtn.trigger('click')
+			expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([false])
+			expect(wrapper.emitted('close')).toHaveLength(1)
+		})
+	})
 })
 

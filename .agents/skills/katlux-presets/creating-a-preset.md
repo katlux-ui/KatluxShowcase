@@ -20,10 +20,10 @@ Run the `create-preset` command from the root of your project:
 
 ```bash
 # Based on 'modern' preset
-npx @katlux/toolkit create-preset my-brand --base=modern
+npx @katlux/toolkit@alpha create-preset my-brand --base=modern
 
 # Or without a base (falls back directly to 'default')
-npx @katlux/toolkit create-preset my-brand
+npx @katlux/toolkit@alpha create-preset my-brand
 ```
 
 ### Option B: Using the MCP Tool

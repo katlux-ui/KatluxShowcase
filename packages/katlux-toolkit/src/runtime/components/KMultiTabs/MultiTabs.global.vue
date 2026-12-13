@@ -1,23 +1,23 @@
 <script lang="ts" setup>
 import { ref } from 'vue'
 import KMultiTabs from './KMultiTabs.global.vue'
-import { KMultiTabsDefaultProps } from './KMultiTabs.logic'
+import { KMultiTabsDefaultProps, type KMultiTabsTab, type KMultiTabsEmits } from './KMultiTabs.logic'
 import { warnDeprecatedOnce } from '../../utils/deprecation'
 
 defineProps(KMultiTabsDefaultProps)
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<KMultiTabsEmits>()
 
 warnDeprecatedOnce(
 	'MultiTabs:component',
 	'<MultiTabs> is deprecated and will be removed in a future release. Use <KMultiTabs> instead.'
 )
 
-const kMultiTabsRef = ref()
+const kMultiTabsRef = ref<InstanceType<typeof KMultiTabs> | null>(null)
 
 defineExpose({
-	addTab: (...args: any[]) => kMultiTabsRef.value?.addTab?.(...args),
-	splitScreen: (...args: any[]) => kMultiTabsRef.value?.splitScreen?.(...args),
-	closeSplit: (...args: any[]) => kMultiTabsRef.value?.closeSplit?.(...args)
+	addTab: (tab: KMultiTabsTab, groupId?: string) => kMultiTabsRef.value?.addTab?.(tab, groupId),
+	splitScreen: (initialTab?: KMultiTabsTab) => kMultiTabsRef.value?.splitScreen?.(initialTab),
+	closeSplit: (groupId: string) => kMultiTabsRef.value?.closeSplit?.(groupId)
 })
 </script>
 

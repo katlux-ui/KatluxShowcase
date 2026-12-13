@@ -14,7 +14,7 @@ import {
 } from '../src/introspection/index.js'
 import { setTestServerRoot } from '../src/index.js'
 
-describe('Introspection Scanner & RAM Cache (TASK-057-1)', () => {
+describe('Introspection Scanner & RAM Cache', () => {
 	let tempProject: string
 
 	beforeEach(() => {

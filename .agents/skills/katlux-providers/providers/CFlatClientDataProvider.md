@@ -7,7 +7,7 @@ Manages local arrays with client-side logic, extending `AEncryptedClientProvider
 - **`pageData`**: `Ref<TRow[]>` - Active visible page slice (lazily decrypted into plaintext on active page render on-the-fly). Only `pageSize` rows (e.g. 10 or 25) are plaintext in JS memory.
 - **`decryptedCache` & Controlled Information Leakage**:
   - `decryptedCache: false` (Default): Decrypted rows are garbage-collected upon page transition. Client filtering operates on ciphertext tags via `searchIndex` (HMAC blind indexing, trigrams, and shadow bucketing). Candidate false-positive rows from coarse buckets or trigrams are pruned automatically via `verifyDecryptedRows()` on the decrypted page slice.
-  - `decryptedCache: true`: In-memory decrypted cache enabling instant client-side filtering on all fields in RAM without blind indexing. Leaves decrypted plaintext in browser memory until page unmount.
+  - `decryptedCache: true`: Bounded LRU in-memory decrypted cache enabling local client-side filtering and sorting on all fields without blind indexing. Plaintext rows encrypted during `setData()` are cached immediately, whereas pre-encrypted datasets are decrypted and cached lazily on demand (never eagerly decrypted in full during ingestion or SSR hydration). Leaves cached plaintext in browser memory until eviction or unmount.
   - **Security Warning on Searchable Toggles**: Blind indexing (`blindIndex`) leaks frequency distribution and is strictly forbidden on low-cardinality fields. Shadow bucketing (`rangeBuckets`) leaks coarse ranges. Trigram search (`trigrams`) leaks approximate string length.
 - **`rowMap`**: `readonly TRow[]` - Reference map array maintaining the active filtered & sorted row references. When a page is requested, a portion of this array is served directly in $O(1)$ without re-evaluating filters or sorts.
 - **`pageSize` & Unpaged Mode (`pageSize <= 0`)**:
@@ -20,7 +20,17 @@ Manages local arrays with client-side logic, extending `AEncryptedClientProvider
   - `batchSize`: `number | false` (default: `false`) - Size of sequential batches for chunked in-memory loading. When a positive integer, `setData()` ingests batch 1 immediately and streams subsequent batches via `setTimeout(0)`.
   - `batchLoad`: `'initially' | 'onDemand'` (default: `'initially'`) - When `'initially'`, streams all remaining batches sequentially into `allData`. When `'onDemand'`, stops after batch 1 until subsequent batches are explicitly triggered (via `loadBatch`, `ensureRangeLoaded`, or pagination).
   - `onDemandFilterPolicy`: `'ingestAll' | 'warnOnly'` (default: `'ingestAll'`) - Invalidation policy when filtering or sorting with partial on-demand batches.
+  - `maxCachedBatches`: `number | undefined` (default: `undefined`) - Maximum number of batches retained in `allData` at once; when exceeded, the oldest loaded batch(es) are evicted from `loadedBatches` and cleared from `allData` so they can be re-fetched on demand.
   - `loadedBatches`: `Set<number>` - Registry of loaded batch numbers.
   - `onBatchLoaded`: `(event: IBatchLoadedEvent) => void` - Callback executed every time a batch chunk is ingested.
   - `isBatchLoading`: `boolean` - Reactive state property indicating whether background batch streaming is actively in progress.
   - `batchProgress`: `IBatchProgress | undefined` - `{ loaded: number, total: number, percent: number }` representing current streaming completion percentage.
+- **Protected Extension Hooks (Subclassing Only)**:
+  - `protected _assignAllData(data: TRow[], preserveDecryptedCache?: boolean): void`: Replaces `_allData`, marks filter/sort dirty, and optionally preserves the decrypted cache.
+  - `protected _setDataBatched(data: TRow[]): Promise<void>` / `protected _setDataEncrypted(data: TRow[]): Promise<void>`: Internal progressive batching and eager encryption ingestion pipelines.
+  - `protected _evictOldestBatchesIfNeeded(activeBatch?: number): void`: Evicts oldest loaded batches when `maxCachedBatches` is exceeded.
+  - `protected _getEncryptionHost(): IProviderEncryptionHost<TRow>`: Adapts protected encryption/cache hooks for stateless batch helpers.
+  - `protected _executeLoadPageDataSync(): void` / `protected _executeLoadPageData(): Promise<void>`: Core synchronous and async/encrypted page-computation pipelines.
+  - `protected _computeFilteredOnly(): void` / `protected _buildSortedRowMap(sortKeyMap?): TRow[]`: Evaluates active filters into `filteredData` and builds the sorted `_rowMap`.
+  - `protected _filterEncryptedRowsStreaming(rows: TRow[], filter: IDataFilter): Promise<TRow[]>`: Streams encrypted rows in bounded chunks for `decryptedCache` filtering.
+  - Inherited from `AEncryptedClientProvider`: `protected encryptRows(rows)`, `protected encryptRowsChunked(rows, options?)`, `protected _decryptRowsOnDemandInChunks(...)`, `protected _buildEncryptedSortKeyMap(...)`, `protected _resolveDecryptedRowsForSlice(slice)`, `protected _initSearchIndex()`, `protected _getApiUrl()`, `protected _containsEncryptedPayload(row)`.

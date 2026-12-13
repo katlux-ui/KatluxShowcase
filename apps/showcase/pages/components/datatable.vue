@@ -121,7 +121,7 @@ KTabs
 									| Strictly recommended for high-entropy identifiers with dedicated, isolated HMAC keys (e.g., email address, SSN/tax ID, account number). Never index low-entropy enum fields.
 
 					KGrid(align="center")
-						KTextbox(v-model="encryptedServerSearch" placeholder="Search encrypted name, email or role/dept..." showClear style="width: 320px;")
+						KTextbox(v-model="encryptedServerSearch" placeholder="Search encrypted name (3+ chars)..." showClear style="width: 320px;")
 						KButton(@click="serverSideEncryptedDataProvider.refresh(true)") Hard Refresh (Bust Cache)
 						KButton(@click="serverSideEncryptedDataProvider.refresh()") Soft Refresh
 						span.count-badge Filtered: {{ encryptedServerFilteredCount }} / Total: {{ encryptedServerTotalCount }}
@@ -148,8 +148,11 @@ KTabs
 						  encryption: {
 						    enabled: true,
 						    key: () => useAuth().getSessionKey(), // Obtain dynamically per session (never store in runtimeConfig.public)
+						    hmacKey: () => useAuth().getHmacIndexKey(), // Dedicated HMAC key for explicitly opted-in fields only
 						    decryptOnSSR: false,
-						    fields: ['name', 'email', 'salary'],
+						    fields: ['name', 'email', 'salary'], // salary remains pure randomized AEAD ciphertext (unindexed)
+						    blindIndexFields: ['name', 'email'],
+						    trigramFields: ['name', 'email'],
 						    kdf: 'hkdf',
 						    kdfIterations: 100_000 // Edge/Cloudflare Workers cap PBKDF2 at 100,000 iterations
 						  }
@@ -179,6 +182,7 @@ KTabs
 <script lang="ts" setup>
 import { ref, watch, onMounted } from 'vue'
 import { CAPIFlatServerDataProvider, CFlatClientDataProvider, EDataFilterOperator, ECacheStrategy } from '@katlux/providers'
+import type { IDataResult } from '@katlux/providers'
 import { useDemoCrypto } from '~/composables/useDemoCrypto'
 import { generateEncryptedEmployeeRows } from '~/data/datatableExamples'
 import DatatableBasicAndBatchExamples from '~/components/examples/datatable/DatatableBasicAndBatchExamples.vue'
@@ -211,20 +215,20 @@ const syncEncryptionInspector = () => {
 	const inactive = encryptedDataProvider.allData?.[sampleIdx]
 	if (inactive) {
 		sampleEncryptedRow.value = JSON.stringify({
-			id: (inactive as any).id,
-			name: (inactive as any).name,
-			salary: (inactive as any).salary,
-			secretCode: (inactive as any).secretCode
+			id: inactive.id,
+			name: inactive.name,
+			salary: inactive.salary,
+			secretCode: inactive.secretCode
 		}, null, 2)
 	}
 
 	const active = encryptedDataProvider.pageData?.[0]
 	if (active) {
 		sampleDecryptedRow.value = JSON.stringify({
-			id: (active as any).id,
-			name: (active as any).name,
-			salary: (active as any).salary,
-			secretCode: (active as any).secretCode
+			id: active.id,
+			name: active.name,
+			salary: active.salary,
+			secretCode: active.secretCode
 		}, null, 2)
 	}
 }
@@ -234,26 +238,40 @@ encryptedDataProvider.subscribe(() => {
 })
 
 const serverDemoKey = ref('')
-let serverDemoKeyPromise: Promise<string> | null = null
+const serverDemoHmacKey = ref('')
+let serverDemoSessionPromise: Promise<{ key: string; hmacKey: string }> | null = null
 
-const ensureServerDemoKey = async (): Promise<string> => {
-	if (serverDemoKey.value) return serverDemoKey.value
-	if (typeof window === 'undefined' || typeof $fetch !== 'function') return ''
-	if (!serverDemoKeyPromise) {
-		serverDemoKeyPromise = $fetch<{ key: string }>('/api/demoCryptoSession')
+const ensureServerDemoSession = async (): Promise<{ key: string; hmacKey: string }> => {
+	if (serverDemoKey.value && serverDemoHmacKey.value) {
+		return { key: serverDemoKey.value, hmacKey: serverDemoHmacKey.value }
+	}
+	if (typeof window === 'undefined' || typeof $fetch !== 'function') {
+		return { key: '', hmacKey: '' }
+	}
+	if (!serverDemoSessionPromise) {
+		serverDemoSessionPromise = $fetch<{ key: string; hmacKey: string }>('/api/demoCryptoSession')
 			.then((session) => {
 				if (session?.key) {
 					serverDemoKey.value = session.key
 				}
-				return serverDemoKey.value
+				if (session?.hmacKey) {
+					serverDemoHmacKey.value = session.hmacKey
+				}
+				return { key: serverDemoKey.value, hmacKey: serverDemoHmacKey.value }
 			})
-			.catch(() => '')
+			.catch(() => ({ key: '', hmacKey: '' }))
 	}
-	return serverDemoKeyPromise
+	return serverDemoSessionPromise
 }
 
+const ensureServerDemoKey = async (): Promise<string> => (await ensureServerDemoSession()).key
+const ensureServerDemoHmacKey = async (): Promise<string> => (await ensureServerDemoSession()).hmacKey
+
 onMounted(async () => {
-	await ensureServerDemoKey()
+	await ensureServerDemoSession()
+	if (serverSideEncryptedDataProvider.rowCount === undefined) {
+		await serverSideEncryptedDataProvider.refresh(true)
+	}
 	await encryptedDataProvider.setData(encryptedRowsData)
 	syncEncryptionInspector()
 })
@@ -274,15 +292,18 @@ const serverSideEncryptedDataProvider = new CAPIFlatServerDataProvider({
 	encryption: {
 		enabled: true,
 		key: () => ensureServerDemoKey(),
+		hmacKey: () => ensureServerDemoHmacKey(),
 		decryptOnSSR: false,
 		fields: ['name', 'email', 'salary'],
+		blindIndexFields: ['name', 'email'],
+		trigramFields: ['name', 'email'],
 		kdf: 'hkdf',
 		kdfIterations: 100_000
 	}
 })
 serverSideEncryptedDataProvider.setAPIUrl('/api/encryptedDataList')
 
-serverSideEncryptedDataProvider.requestProvider.onDataReceived((data: any) => {
+serverSideEncryptedDataProvider.requestProvider.onDataReceived<IDataResult>((data) => {
 	if (data) {
 		if (data.rowCount !== undefined) {
 			encryptedServerFilteredCount.value = data.rowCount
@@ -304,11 +325,11 @@ serverSideEncryptedDataProvider.subscribe(() => {
 	const firstDec = serverSideEncryptedDataProvider.pageData?.[0]
 	if (firstDec) {
 		sampleServerDecryptedRow.value = JSON.stringify({
-			id: (firstDec as any).id,
-			name: (firstDec as any).name,
-			email: (firstDec as any).email,
-			role: (firstDec as any).role,
-			salary: (firstDec as any).salary
+			id: firstDec.id,
+			name: firstDec.name,
+			email: firstDec.email,
+			role: firstDec.role,
+			salary: firstDec.salary
 		}, null, 2)
 	}
 	if (serverSideEncryptedDataProvider.rowCount !== undefined) {
@@ -318,9 +339,15 @@ serverSideEncryptedDataProvider.subscribe(() => {
 
 watch(encryptedServerSearch, (query) => {
 	const q = query?.trim()
-	serverSideEncryptedDataProvider.setFilter(q
-		? { operator: EDataFilterOperator.In, field: { name: q }, active: true }
-		: null)
+	if (!q) {
+		serverSideEncryptedDataProvider.setFilter(null)
+	} else if (q.length >= 3) {
+		serverSideEncryptedDataProvider.setFilter({
+			operator: EDataFilterOperator.In,
+			field: { name: q },
+			active: true
+		})
+	}
 })
 </script>
 
@@ -363,24 +390,24 @@ watch(encryptedServerSearch, (query) => {
 	font-size: 12px;
 	font-weight: 600;
 	&.badge-encrypted {
-		background: rgba(239, 68, 68, 0.12);
-		color: var(--error-color, #dc2626);
-		border: 1px solid rgba(239, 68, 68, 0.25);
+		background: var(--error-color-light);
+		color: var(--red-900);
+		border: 1px solid var(--red-300);
 	}
 	&.badge-decrypted {
-		background: rgba(16, 185, 129, 0.12);
-		color: var(--success-color, #059669);
-		border: 1px solid rgba(16, 185, 129, 0.25);
+		background: var(--success-color-light);
+		color: var(--green-900);
+		border: 1px solid var(--green-300);
 	}
 	&.badge-info {
-		background: rgba(59, 130, 246, 0.12);
-		color: var(--info-color, #2563eb);
-		border: 1px solid rgba(59, 130, 246, 0.25);
+		background: var(--info-color-light);
+		color: var(--blue-900);
+		border: 1px solid var(--blue-300);
 	}
 	&.badge-cloudflare {
-		background: rgba(249, 115, 22, 0.12);
-		color: #ea580c;
-		border: 1px solid rgba(249, 115, 22, 0.25);
+		background: var(--warning-color-light);
+		color: var(--yellow-900);
+		border: 1px solid var(--yellow-300);
 	}
 }
 .inspector-grid {
@@ -491,7 +518,7 @@ watch(encryptedServerSearch, (query) => {
 		align-items: center;
 		gap: 8px;
 		font-weight: 600;
-		color: var(--info-color, #3b82f6);
+		color: var(--cyan-700);
 		margin-bottom: 8px;
 	}
 

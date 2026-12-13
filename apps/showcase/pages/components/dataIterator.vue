@@ -171,15 +171,15 @@ KTabs
 									td ''
 									td Search string with two-way binding
 								tr
-									td currentPage (v-model:currentPage)
+									td currentPage (v-model:currentPage) / page
 									td number
 									td 1
-									td Current active page with two-way binding
+									td Current active page with two-way binding (page is supported as an alias, including on initial mount)
 								tr
-									td pageSize (v-model:pageSize)
+									td pageSize (v-model:pageSize) / itemsPerPage
 									td number
 									td 10
-									td Number of items to display per page with two-way binding
+									td Number of items to display per page with two-way binding (itemsPerPage is supported as an alias, including on initial mount)
 								tr
 									td selectedRows (v-model:selectedRows)
 									td any[]
@@ -203,7 +203,7 @@ KTabs
 								tr
 									td v-model:filter / filter
 									td 
-										NuxtLink(to="/providers/types/IDataFilter") IDataFilter | null
+										NuxtLink(to="/providers/interfaces/IDataFilter") IDataFilter | null
 									td undefined
 									td Active data provider filter with two-way sync
 								tr
@@ -305,7 +305,7 @@ KTabs
 <script lang="ts" setup>
 import { ref, watch, onMounted } from 'vue'
 import { CAPIFlatServerDataProvider, CFlatClientDataProvider } from '@katlux/providers'
-import { EDataFilterOperator, type IDataFilter, type TDataRow, type IKDatatableAction } from '@katlux/providers'
+import { EDataFilterOperator, type TDataRow, type IKDatatableAction } from '@katlux/providers'
 import { useDemoCrypto } from '~/composables/useDemoCrypto'
 
 const { getClientKey } = useDemoCrypto()
@@ -353,21 +353,21 @@ const syncIteratorEncryptionInspector = () => {
 	const inactive = encryptedIteratorProvider.allData?.[12]
 	if (inactive) {
 		sampleEncryptedIteratorRow.value = JSON.stringify({
-			id: (inactive as any).id,
-			name: (inactive as any).name,
-			diagnosis: (inactive as any).diagnosis,
-			ssn: (inactive as any).ssn,
-			billing: (inactive as any).billing
+			id: inactive.id,
+			name: inactive.name,
+			diagnosis: inactive.diagnosis,
+			ssn: inactive.ssn,
+			billing: inactive.billing
 		}, null, 2)
 	}
 	const active = encryptedIteratorProvider.pageData?.[0]
 	if (active) {
 		sampleDecryptedIteratorRow.value = JSON.stringify({
-			id: (active as any).id,
-			name: (active as any).name,
-			diagnosis: (active as any).diagnosis,
-			ssn: (active as any).ssn,
-			billing: (active as any).billing
+			id: active.id,
+			name: active.name,
+			diagnosis: active.diagnosis,
+			ssn: active.ssn,
+			billing: active.billing
 		}, null, 2)
 	}
 }

@@ -35,8 +35,10 @@
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue'
-import type { IMarkedDay } from '#toolkit/components/KCalendar/types'
+import { DAY_NAMES } from '#toolkit/components/KCalendar/recurringUtils'
+import type { IMarkedDay, TDAY_NAME } from '@katlux/toolkit/types'
 import { parseDateValue } from '#toolkit/components/KDatePicker/KDatePicker.logic'
+import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const timeContainerRef = ref<HTMLElement | null>(null)
 
@@ -49,12 +51,13 @@ function handleScroll(e: Event) {
 
 const props = defineProps<{
 	currentDate?: Date | string
-	selectedDay?: Date | string
+	selectedDay?: Date | string | (Date | string | null)[]
 	markedDays?: IMarkedDay[]
 	dayClicked: (date: Date) => void
 }>()
 
-const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const { t } = useKatluxI18n()
+const weekDays = computed(() => [...DAY_NAMES.slice(1), DAY_NAMES[0]].map((d) => t(d)))
 
 const baseDate = computed(() => {
 	return parseDateValue(props.currentDate) || new Date()
@@ -91,7 +94,8 @@ function isToday(date: Date) {
 
 function isSelected(date: Date) {
 	if (!props.selectedDay) return false
-	const sel = parseDateValue(props.selectedDay)
+	const targetDay = Array.isArray(props.selectedDay) ? props.selectedDay[0] : props.selectedDay
+	const sel = parseDateValue(targetDay)
 	if (!sel) return false
 	return (
 		date.getDate() === sel.getDate() &&
@@ -117,11 +121,11 @@ function getEventsForSlot(date: Date, hour: number): IMarkedDay[] {
 			evtDate = evt.date
 		} else if (typeof evt.date === 'string') {
 			evtDate = parseDateValue(evt.date)
-		} else if ((evt.date as any).startDate) {
-			evtDate = parseDateValue((evt.date as any).startDate)
-		} else if ((evt.date as any).recurringRules) {
+		} else if (evt.date.startDate) {
+			evtDate = parseDateValue(evt.date.startDate)
+		} else if (evt.date.recurringRules) {
 			// Recurring rule support: check if recurring rule lands on this date
-			const rules = (evt.date as any).recurringRules
+			const rules = evt.date.recurringRules
 			for (const r of rules) {
 				if (r.daysOfYear) {
 					for (const doy of r.daysOfYear) {
@@ -131,8 +135,9 @@ function getEventsForSlot(date: Date, hour: number): IMarkedDay[] {
 						}
 					}
 				} else if (r.daysOfWeek) {
-					const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-					if (r.daysOfWeek.includes(dayNames[date.getDay()])) {
+					const dayNames: TDAY_NAME[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+					const dayName = dayNames[date.getDay()]
+					if (dayName && r.daysOfWeek.includes(dayName)) {
 						evtDate = date
 						break
 					}
@@ -150,7 +155,7 @@ function getEventsForSlot(date: Date, hour: number): IMarkedDay[] {
 		if (!sameDay) return false
 
 		// Default to 9 AM slot if no specific hour was assigned to the event
-		const evtHour = (evt as any).hour ?? (evtDate.getHours() !== 0 ? evtDate.getHours() : 9)
+		const evtHour = (evt as IMarkedDay & { hour?: number }).hour ?? (evtDate.getHours() !== 0 ? evtDate.getHours() : 9)
 		return evtHour === hour
 	})
 }

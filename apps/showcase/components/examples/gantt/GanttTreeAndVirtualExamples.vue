@@ -131,7 +131,35 @@ ShowcaseViewer(title="Virtual Scrolling (High-Density 500+ Resources)")
 import { ref, computed, watch, onMounted } from 'vue'
 import { CTreeClientDataProvider, CFlatClientDataProvider } from '@katlux/providers'
 import type { IKDatatableAction } from '@katlux/providers'
+import type { IGanttTask } from '@katlux/toolkit/types'
 import { generateDateData, generateNumericData, generateVirtualGanttData } from '~/data/ganttExamples'
+
+interface IGanttInstanceRef {
+	moveTime: (amount: number) => void
+	zoom: (factor: number) => void
+}
+
+type TGanttPoint = Date | string | number
+
+type TGanttExampleTaskItem = Omit<IGanttTask, 'appearance'> & {
+	appearance?: 'filled' | 'bordered' | 'dashed' | 'shaded' | string
+}
+
+type TGanttResourceRow = {
+	id: number
+	parentId: number | null
+	resource: string
+	type?: string
+	capacity?: string
+	tasks: TGanttExampleTaskItem[]
+	__treeNode?: { id?: number | string }
+}
+
+interface IGanttTaskUpdatePayload {
+	task: TGanttExampleTaskItem
+	sourceRow?: TGanttResourceRow
+	targetRow?: TGanttResourceRow
+}
 
 const modes = [
 	{ id: 'date', label: 'Date' },
@@ -143,13 +171,13 @@ modesProvider.setData(modes)
 const selectedMode = ref(modes[0])
 const mode = computed(() => selectedMode.value.id as 'date' | 'numeric')
 
-const ganttRef = ref<any>(null)
-const startingPoint = ref<any>('2026-03-01')
-const endingPoint = ref<any>('2026-03-10')
+const ganttRef = ref<IGanttInstanceRef | null>(null)
+const startingPoint = ref<TGanttPoint>('2026-03-01')
+const endingPoint = ref<TGanttPoint>('2026-03-10')
 const moveAmount = computed(() => mode.value === 'date' ? 2 : 10)
 
-const dateMockData = generateDateData()
-const numericMockData = generateNumericData()
+const dateMockData: TGanttResourceRow[] = generateDateData()
+const numericMockData: TGanttResourceRow[] = generateNumericData()
 
 const ganttProvider = new CTreeClientDataProvider({
 	idKey: 'id',
@@ -183,9 +211,9 @@ onMounted(() => {
 
 const columns = [{ field: 'resource', header: 'Resource', width: '260px' }]
 
-const rowActions = [
-	{ label: 'Edit', action: (row: any) => alert('Edit ' + row.resource) },
-	{ label: 'Delete', action: (row: any) => alert('Delete ' + row.resource) }
+const rowActions: IKDatatableAction[] = [
+	{ label: 'Edit', action: (row: TGanttResourceRow) => alert('Edit ' + row.resource) },
+	{ label: 'Delete', action: (row: TGanttResourceRow) => alert('Delete ' + row.resource) }
 ]
 
 const bulkActions: IKDatatableAction[] = [
@@ -193,7 +221,7 @@ const bulkActions: IKDatatableAction[] = [
 		label: 'Export Selected',
 		icon: 'download',
 		type: 'primary',
-		action: (rows: any[], selectAll: boolean) => {
+		action: (rows: TGanttResourceRow[], selectAll: boolean) => {
 			console.log('Export selected resources:', rows, selectAll)
 			alert(`Exporting ${rows.length} selected resource(s)`)
 		}
@@ -202,7 +230,7 @@ const bulkActions: IKDatatableAction[] = [
 		label: 'Delete Selected',
 		icon: 'trash',
 		type: 'danger',
-		action: (rows: any[]) => {
+		action: (rows: TGanttResourceRow[]) => {
 			if (!confirm(`Delete ${rows.length} selected resource(s)?`)) return
 			const ids = new Set(rows.map(r => r.id ?? r.__treeNode?.id))
 			if (mode.value === 'date') {
@@ -221,21 +249,22 @@ const bulkActions: IKDatatableAction[] = [
 	}
 ]
 
-const onUpdateTask = ({ task, sourceRow, targetRow }: any) => {
+const onUpdateTask = (payload: unknown) => {
+	const { task, sourceRow, targetRow } = payload as IGanttTaskUpdatePayload
 	const isDateMode = mode.value === 'date'
 	const currentData = isDateMode ? dateMockData : numericMockData
 	const sourceId = sourceRow?.id ?? sourceRow?.__treeNode?.id
 	const targetId = targetRow ? (targetRow?.id ?? targetRow?.__treeNode?.id) : sourceId
-	const originalSource = currentData.find((r: any) => r.id === sourceId)
+	const originalSource = currentData.find(r => r.id === sourceId)
 	if (!originalSource) return
 
-	const updateData = (data: any[]) => {
-		const src = data.find((r: any) => r.id === sourceId)
-		const tgt = targetId !== sourceId ? data.find((r: any) => r.id === targetId) : src
+	const updateData = (data: TGanttResourceRow[]) => {
+		const src = data.find(r => r.id === sourceId)
+		const tgt = targetId !== sourceId ? data.find(r => r.id === targetId) : src
 		if (!src) return
-		src.tasks = src.tasks.filter((t: any) => t.id !== task.id)
+		src.tasks = src.tasks.filter(t => t.id !== task.id)
 		const dest = tgt || src
-		const existingIdx = dest.tasks.findIndex((t: any) => t.id === task.id)
+		const existingIdx = dest.tasks.findIndex(t => t.id === task.id)
 		if (existingIdx > -1) {
 			dest.tasks[existingIdx] = task
 		} else {
@@ -253,13 +282,13 @@ const onUpdateTask = ({ task, sourceRow, targetRow }: any) => {
 	expandAll()
 }
 
-const virtualGanttRef = ref<any>(null)
-const virtualStartingPoint = ref<any>('2026-03-01')
-const virtualEndingPoint = ref<any>('2026-03-10')
+const virtualGanttRef = ref<IGanttInstanceRef | null>(null)
+const virtualStartingPoint = ref<TGanttPoint>('2026-03-01')
+const virtualEndingPoint = ref<TGanttPoint>('2026-03-10')
 const allVirtualExpanded = ref(true)
 const virtualColumns = [{ field: 'resource', header: 'Resource', width: '260px' }]
 
-const virtualMockData = generateVirtualGanttData()
+const virtualMockData: TGanttResourceRow[] = generateVirtualGanttData()
 const virtualGanttProvider = new CTreeClientDataProvider({
 	idKey: 'id',
 	parentKey: 'parentId',
@@ -272,7 +301,7 @@ const virtualBulkActions: IKDatatableAction[] = [
 		label: 'Export Selected',
 		icon: 'download',
 		type: 'primary',
-		action: (rows: any[], selectAll: boolean) => {
+		action: (rows: TGanttResourceRow[], selectAll: boolean) => {
 			console.log('Exporting virtual resources:', rows.length, 'selectAll:', selectAll)
 			alert(`Exporting ${rows.length} virtual resource(s)`)
 		}
@@ -281,7 +310,7 @@ const virtualBulkActions: IKDatatableAction[] = [
 		label: 'Delete Selected',
 		icon: 'trash',
 		type: 'danger',
-		action: (rows: any[]) => {
+		action: (rows: TGanttResourceRow[]) => {
 			if (!confirm(`Delete ${rows.length} selected virtual resource(s)?`)) return
 			const ids = new Set(rows.map(r => r.id ?? r.__treeNode?.id))
 			const next = virtualMockData.filter(r => !ids.has(r.id))

@@ -108,7 +108,7 @@ import { CFlatClientDataProvider } from '@katlux/providers'
 const text1 = ref('')
 const text2 = ref('')
 
-const validState = ref<any>(null)
+const validState = ref<'success' | 'warning' | 'error' | null>(null)
 const validText = ref('This field is required')
 const text3 = ref('')
 

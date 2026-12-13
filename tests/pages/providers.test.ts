@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { allowExpectedWarnings } from '../setup'
 import * as Providers from '@katlux/providers'
 import ProvidersIndexPage from '~/pages/providers/index.vue'
 
@@ -300,6 +301,7 @@ describe('Dataset Migration & Re-encryption Showcase (apps/showcase/pages/provid
   })
 
   it('interactively runs dataset re-encryption, tracks batch telemetry, verifies zero data loss, and resets dataset', async () => {
+    allowExpectedWarnings()
     const MigrationPage = (await import('~/pages/providers/encryption/migration.vue')).default
     const wrapper = mount(MigrationPage, {
       global: { stubs: functionalStubs }

@@ -2,7 +2,7 @@
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High / Security & Foundation)`
-- **Parent Epic**: `[TASK-057]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-057-mcp-project-introspection-epic.md)
+- **Parent Epic**: [`TASK-057`](./TASK-057-mcp-project-introspection-epic.md)
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` (`src/utils/pathConfinement.ts`, new `src/introspection/scanner.ts`, `src/introspection/cache.ts`, `src/introspection/redact.ts`)
 - **Assignee**: Unassigned
@@ -13,7 +13,7 @@
 
 Every introspection scope (TASK-057-3 … 057-6) and the `filePath` mode of `katlux_validate_code` (TASK-057-4) need one shared, safe way to walk and read a consumer project. The current confinement helper is not strict enough for a tool that reads a **whole project tree**:
 
-- [`assertSafeWorkspace`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/utils/pathConfinement.ts#L52-L82) rule 3 accepts **any directory containing a `package.json`** (`isKatluxWorkspace`, L33-L41). For a read-only crawler, that effectively allows reading almost any JS project on the machine.
+- [`assertSafeWorkspace`](../../../../packages/katlux-mcp/src/utils/pathConfinement.ts#L52-L82) rule 3 accepts **any directory containing a `package.json`** (`isKatluxWorkspace`, L33-L41). For a read-only crawler, that effectively allows reading almost any JS project on the machine.
 - It validates only the root `cwd`. It does not check individual files. A symlink inside the project can point outside it (e.g. to `~/.ssh` or another repo).
 - Nothing stops secrets (`.env`, private keys, credential JSON, DB dumps) from being read and echoed into the AI context.
 
@@ -66,7 +66,7 @@ Never read. Not configurable via tool arguments:
        - `Page / Component <-> Styling (<style> block, .scss/.css file, CSS classes, --k-* tokens, Preset overrides)`
        - `Class / Interface / Type <-> Pages, Components, Providers, Services & API Routes`
        - `File / Component <-> todo/ Task IDs (TASK-xxx, BUG-xxx, DEBT-xxx)`
-- **Background pre-warm on IDE start**: In [`startServer()`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/index.ts#L604-L611), after `await server.connect(transport)`, schedule a non-blocking background scan (yielding via `setImmediate` every ~50 files so stdio requests are never blocked) if `process.cwd()` passes `assertInspectableRoot`.
+- **Background pre-warm on IDE start**: In [`startServer()`](../../../../packages/katlux-mcp/src/index.ts#L604-L611), after `await server.connect(transport)`, schedule a non-blocking background scan (yielding via `setImmediate` every ~50 files so stdio requests are never blocked) if `process.cwd()` passes `assertInspectableRoot`.
 - **Fast delta sync on tool call**: On every `katlux_inspect_project` call, walk the workspace and compare `(mtimeMs, size)` against `files.get(relPath)`:
   - **Unchanged**: skip (`0 ms` parse).
   - **Modified or added**: read and re-parse into `files.set(relPath, record)`.

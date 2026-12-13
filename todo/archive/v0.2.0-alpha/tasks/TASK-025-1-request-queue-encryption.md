@@ -2,7 +2,7 @@
 
 - **Status**: `[x] COMPLETED`
 - **Priority**: `P1 (High)`
-- **Parent Epic**: `[TASK-025]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-025-provider-security-integration-tests.md)
+- **Parent Epic**: [`TASK-025`](./TASK-025-provider-security-integration-tests.md)
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/providers` / `RequestProvider`, `RequestQueue`
 - **Assignee**: Antigravity
@@ -14,13 +14,13 @@
 Prove that outbound request payload encryption and offline request queueing work securely together without leaking key material or plaintext data into persistent queue storage, during flush, or in dead-letter queues.
 
 ## Source References
-- [RequestProvider.ts:340-372](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/RequestProvider/RequestProvider.ts#L340-L372) (`encrypt-then-enqueue`)
-- [RequestQueue.ts:74-134](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/RequestProvider/RequestQueue.ts#L74-L134) (`sanitizeOptions`)
-- [RequestQueue.ts:~505](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/RequestProvider/RequestQueue.ts#L505) (`executeRequest`)
-- Existing baseline: [RequestQueue.security.spec.ts:149](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/RequestProvider/RequestQueue.security.spec.ts#L149) (Memory backend only)
+- [RequestProvider.ts:340-372](../../../../packages/katlux-providers/services/RequestProvider/RequestProvider.ts#L340-L372) (`encrypt-then-enqueue`)
+- [RequestQueue.ts:74-134](../../../../packages/katlux-providers/services/RequestProvider/RequestQueue.ts#L74-L134) (`sanitizeOptions`)
+- [RequestQueue.ts:~505](../../../../packages/katlux-providers/services/RequestProvider/RequestQueue.ts#L505) (`executeRequest`)
+- Existing baseline: [RequestQueue.security.spec.ts:149](../../../../packages/katlux-providers/services/RequestProvider/RequestQueue.security.spec.ts#L149) (Memory backend only)
 
 ## Target Test File
-- [RequestQueue.encryption.spec.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/RequestProvider/RequestQueue.encryption.spec.ts)
+- [RequestQueue.encryption.spec.ts](../../../../packages/katlux-providers/services/RequestProvider/RequestQueue.encryption.spec.ts)
 
 ## Test Cases
 - [x] **Key material never persisted.** After enqueue, `JSON.stringify(await adapter.loadQueue())` must not contain the configured `key` string, passphrase, `privateKey` / `recipientPrivateKey` PEM/JWK, or the word `encryption`. (`sanitizeOptions` whitelists `method|headers|query|body`; this test locks that in.)

@@ -9,6 +9,8 @@
 | `day` | `Date \| string`| `new Date()` | Active focus date |
 | `markedDays` | `IMarkedDay[]` | `[]` | Events/Dots config |
 | `definedDays` | `IDefinedDay[]` | `[]` | Styling for specific days |
+| `min` | `Date \| string \| null` | `null` | Minimum selectable date (inclusive) |
+| `max` | `Date \| string \| null` | `null` | Maximum selectable date (inclusive) |
 - **Events**:
 | Event | Payload | Description |
 | --- | --- | --- |

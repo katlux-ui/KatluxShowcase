@@ -1,5 +1,11 @@
 import { en, builtInLocales } from './locales'
 import { useNuxtApp, useAppConfig } from '#app'
+import type {
+	IKatluxI18nAppConfigLike,
+	IKatluxI18nGlobals,
+	IKatluxI18nNuxtAppLike,
+	TKatluxI18nParams
+} from '@katlux/toolkit/types'
 
 export const defaultKatluxTranslations = en
 
@@ -15,30 +21,32 @@ export const defaultKatluxTranslations = en
  * 6. Raw key string
  */
 export function useKatluxI18n() {
-	let nuxtApp: any = null
+	const globals = globalThis as unknown as IKatluxI18nGlobals
+
+	let nuxtApp: IKatluxI18nNuxtAppLike | null = null
 	try {
-		nuxtApp = (typeof (globalThis as any).useNuxtApp === 'function')
-			? (globalThis as any).useNuxtApp()
-			: useNuxtApp()
+		nuxtApp = (typeof globals.useNuxtApp === 'function')
+			? globals.useNuxtApp()
+			: (useNuxtApp() as IKatluxI18nNuxtAppLike)
 	} catch {
 		try {
-			if (typeof (globalThis as any).useNuxtApp === 'function') {
-				nuxtApp = (globalThis as any).useNuxtApp()
+			if (typeof globals.useNuxtApp === 'function') {
+				nuxtApp = globals.useNuxtApp()
 			}
 		} catch {
 			// Outside Nuxt context
 		}
 	}
 
-	let appConfig: any = null
+	let appConfig: IKatluxI18nAppConfigLike | null = null
 	try {
-		appConfig = (typeof (globalThis as any).useAppConfig === 'function')
-			? (globalThis as any).useAppConfig()
-			: useAppConfig()
+		appConfig = (typeof globals.useAppConfig === 'function')
+			? globals.useAppConfig()
+			: (useAppConfig() as IKatluxI18nAppConfigLike)
 	} catch {
 		try {
-			if (typeof (globalThis as any).useAppConfig === 'function') {
-				appConfig = (globalThis as any).useAppConfig()
+			if (typeof globals.useAppConfig === 'function') {
+				appConfig = globals.useAppConfig()
 			}
 		} catch {
 			// Outside Nuxt context
@@ -48,7 +56,7 @@ export function useKatluxI18n() {
 	const toolkitConfig = appConfig?.katluxToolkit || {}
 	const customTranslations = toolkitConfig.translations || {}
 
-	const t = (key: string, params?: Record<string, any>): string => {
+	const t = (key: string, params?: TKatluxI18nParams): string => {
 		// 1. Try consumer app's i18n ($t or $i18n.t)
 		const translateFn = (nuxtApp && typeof nuxtApp.$t === 'function')
 			? nuxtApp.$t
@@ -64,20 +72,24 @@ export function useKatluxI18n() {
 		}
 
 		// Determine current active locale
-		const i18nLocale = nuxtApp?.$i18n?.locale?.value ?? nuxtApp?.$i18n?.locale ?? nuxtApp?.i18n?.locale?.value
+		const rawLocale = nuxtApp?.$i18n?.locale
+		const i18nLocale = typeof rawLocale === 'string'
+			? rawLocale
+			: (rawLocale?.value ?? nuxtApp?.i18n?.locale?.value)
 		const currentLocale = toolkitConfig.locale || i18nLocale || 'en'
 
 		// 2. Check language-specific custom translations: appConfig.katluxToolkit.translations[locale][key]
-		if (customTranslations[currentLocale] && typeof customTranslations[currentLocale] === 'object') {
-			const langDict = customTranslations[currentLocale]
-			if (langDict[key]) {
-				return applyParams(langDict[key], params)
+		const langEntry = customTranslations[currentLocale]
+		if (langEntry && typeof langEntry === 'object') {
+			if (langEntry[key]) {
+				return applyParams(langEntry[key], params)
 			}
 		}
 
 		// 3. Check flat custom translations: appConfig.katluxToolkit.translations[key]
-		if (typeof customTranslations[key] === 'string') {
-			return applyParams(customTranslations[key], params)
+		const flatEntry = customTranslations[key]
+		if (typeof flatEntry === 'string') {
+			return applyParams(flatEntry, params)
 		}
 
 		// 4. Check built-in LTR country language dictionary
@@ -98,7 +110,7 @@ export function useKatluxI18n() {
 	return { t }
 }
 
-function applyParams(text: string, params?: Record<string, any>): string {
+function applyParams(text: string, params?: TKatluxI18nParams): string {
 	if (!params) return text
 	let result = text
 	for (const [pKey, pValue] of Object.entries(params)) {

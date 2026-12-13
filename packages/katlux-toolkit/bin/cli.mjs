@@ -3,14 +3,13 @@
  * @katlux/toolkit CLI Dispatcher
  *
  * Supported commands:
- *   npx @katlux/toolkit create-preset <preset-name> [--base=<base>]
- *   npx @katlux/toolkit katlux-ai-init [options]
- *   npx @katlux/toolkit tokens [--report]
- *   npx @katlux/toolkit mcp [args...]
+ *   npx @katlux/toolkit@alpha create-preset <preset-name> [--base=<base>]
+ *   npx @katlux/toolkit@alpha katlux-ai-init [options]
+ *   npx @katlux/toolkit@alpha tokens [--report]
+ *   npx @katlux/toolkit@alpha mcp [args...]
  */
 
 import { spawn } from 'child_process'
-import { existsSync } from 'fs'
 import { resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { resolvePackageVersions } from './ai-init.mjs'
@@ -21,15 +20,13 @@ const RESET = '\x1b[0m'
 const CYAN = '\x1b[36m'
 const BOLD = '\x1b[1m'
 const RED = '\x1b[31m'
-const YELLOW = '\x1b[33m'
-const DIM = '\x1b[2m'
 
 export function printHelp() {
 	console.log(`
 ${BOLD}Katlux Toolkit CLI${RESET}
 
 ${BOLD}Usage:${RESET}
-  npx @katlux/toolkit <command> [options]
+  npx @katlux/toolkit@alpha <command> [options]
 
 ${BOLD}Commands:${RESET}
   ${CYAN}create-preset <name> [--base=<base>]${RESET}
@@ -48,11 +45,11 @@ ${BOLD}Commands:${RESET}
       Pins @katlux/mcp-core version to match installed @katlux/toolkit.
 
 ${BOLD}Examples:${RESET}
-  npx @katlux/toolkit katlux-ai-init --all
-  npx @katlux/toolkit katlux-ai-init --cursor
-  npx @katlux/toolkit tokens --report
-  npx @katlux/toolkit create-preset cyber-brand --base=modern
-  npx @katlux/toolkit mcp
+  npx @katlux/toolkit@alpha katlux-ai-init --all
+  npx @katlux/toolkit@alpha katlux-ai-init --cursor
+  npx @katlux/toolkit@alpha tokens --report
+  npx @katlux/toolkit@alpha create-preset cyber-brand --base=modern
+  npx @katlux/toolkit@alpha mcp
 `)
 }
 

@@ -4,7 +4,7 @@
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CAPIFlatClientDataProvider`, `CAPITreeClientDataProvider`
-- **Related Task**: `[TASK-054]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-054-clientside-dataproviders-batch-ingestion.md)
+- **Related Task**: [`TASK-054`](../../v0.3.0-alpha/tasks/TASK-054-clientside-dataproviders-batch-ingestion.md)
 - **Assignee**: Unassigned
 
 ---
@@ -13,7 +13,7 @@
 
 Add on-demand batch loading strategy (`batchLoad: 'onDemand'`) for client-side API data providers (`CAPIFlatClientDataProvider` and `CAPITreeClientDataProvider`).
 
-In [TASK-054](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-054-clientside-dataproviders-batch-ingestion.md), `batchLoad: 'initially'` sequentially streams all remaining batches in the background until the full dataset is loaded in memory.
+In [TASK-054](../../v0.3.0-alpha/tasks/TASK-054-clientside-dataproviders-batch-ingestion.md), `batchLoad: 'initially'` sequentially streams all remaining batches in the background until the full dataset is loaded in memory.
 
 While `"initially"` is ideal for small-to-medium datasets (e.g., 500-5,000 records) where full client-side search/sort is needed, very large datasets (10,000+ records) may waste bandwidth and battery if the user only inspects the first few pages.
 

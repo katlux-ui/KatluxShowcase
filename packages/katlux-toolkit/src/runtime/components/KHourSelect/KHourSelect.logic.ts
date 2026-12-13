@@ -1,13 +1,7 @@
 import { ref, computed, watch } from 'vue'
+import type { KHourSelectProps } from '@katlux/toolkit/types'
 
-export interface KHourSelectProps {
-	label?: string
-	step?: number
-	format?: string
-	startHour?: string
-	endHour?: string
-	modelValue?: string
-}
+export type { KHourSelectProps } from '@katlux/toolkit/types'
 
 export const KHourSelectDefaultProps = {
 	label: {

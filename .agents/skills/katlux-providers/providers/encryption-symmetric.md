@@ -19,17 +19,27 @@
 
 Standard native Web Crypto implementation using AES-GCM with a 128-bit authentication tag and a 96-bit random IV.
 
+> [!TIP]
+> **Canonical Factory Pattern (`EncryptionProviderFactory`)**: Prefer `EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.*, ... })` (or named factories `.aesGcm()`, `.aesCbc()`, `.node()`, or class static constructors like `CWebCryptoEncryptionProvider.create(options)`). `algorithm` is strictly typed (`EEncryptionAlgorithm` / `TProviderEncryptionAlgorithm`) and infers the concrete provider class return type. If using `new CWebCryptoEncryptionProvider(key, options)`, always pass `key` as the **first argument**; passing an options object as `key` throws `ERR_INVALID_KEY_TYPE`.
+
 ### Basic Usage
 ```ts
-import { CWebCryptoEncryptionProvider } from '@katlux/providers'
+import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-const cipher = new CWebCryptoEncryptionProvider({
-  // In production, supply credentials dynamically via environment variables, KMS, or runtime config:
-  key: process.env.DATA_KEY, // or useRuntimeConfig().public.dataEncryptionKey, or dynamic callback
+const cipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_GCM,
+  // Server-side: use process.env.DATA_KEY or server-only useRuntimeConfig().dataEncryptionKey (never runtimeConfig.public).
+  // Client-side: use an async session/KMS callback, e.g. async () => await fetchSessionKey()
+  key: () => useRuntimeConfig().dataEncryptionKey, // server-only runtimeConfig, process.env.DATA_KEY, or client session callback
   kid: 'tenant-v1',
   kdf: 'pbkdf2', // 'pbkdf2' or 'hkdf' for derivation (raw 256-bit keys bypass KDF; 'none' is decryption-only with allowInsecureKdf: true)
-  kdfIterations: 310000
+  kdfIterations: 600000
 })
+
+// Shorthand static factory / static constructor / 2-arg constructor equivalents:
+// const cipher = EncryptionProviderFactory.aesGcm({ key: process.env.DATA_KEY, kid: 'tenant-v1', kdf: 'pbkdf2', kdfIterations: 600000 })
+// const cipher = CWebCryptoEncryptionProvider.create({ key: process.env.DATA_KEY, kid: 'tenant-v1', kdf: 'pbkdf2', kdfIterations: 600000 })
+// const cipher = new CWebCryptoEncryptionProvider(process.env.DATA_KEY, { kid: 'tenant-v1', kdf: 'pbkdf2', kdfIterations: 600000 })
 
 // Encrypt arbitrary object, array, or string:
 const envelope = await cipher.encrypt({ ssn: '123-45-6789', salary: 150000 })
@@ -39,25 +49,30 @@ const data = await cipher.decrypt(envelope)
 ```
 
 > [!IMPORTANT]
-> **Production Key Security**: Never hardcode secret passphrases or keys in frontend bundles or source code. Always source credentials dynamically from secure runtime environments (`process.env`), KMS key agreement, authenticated sessions, or interactive user prompts.
+> **Production Key Security**: Never hardcode secret passphrases or keys in frontend bundles, source code, or `useRuntimeConfig().public` (which is sent to every browser). Always source credentials dynamically from server-only runtime config (`useRuntimeConfig().dataEncryptionKey`) / environment variables (`process.env`), KMS key agreement, authenticated sessions, or interactive user prompts.
 
 > [!WARNING]
-> **Edge / Serverless Runtime PBKDF2 Limit (`kdfIterations`)**: `kdfIterations` defaults to `310,000` (OWASP recommendation for browser E2EE). Cloud/edge runtimes such as **Cloudflare Workers (`workerd`)** cap WebCrypto PBKDF2 at `100,000` iterations and fail with `NotSupportedError` on server-side derivation unless `kdfIterations: 100_000` is specified or `kdf: 'hkdf'` is used with high-entropy server secrets.
+> **Edge / Serverless Runtime PBKDF2 Limit (`kdfIterations`)**: `kdfIterations` defaults to `600,000` (OWASP recommendation for browser E2EE) and is enforced within `[1,000, maxAllowedIterations (1,000,000)]` without silent clamping (`ERR_INSUFFICIENT_KDF_ITERATIONS` / `ERR_EXCESSIVE_KDF_ITERATIONS`). Saltless `PBKDF2`/`HKDF` envelopes are rejected with `ERR_MISSING_KDF_SALT`, and inbound decryption caches are strictly isolated from outbound encryption caches. Some cloud/edge runtimes cap WebCrypto PBKDF2 at `100,000` iterations and fail with `NotSupportedError` on server-side derivation unless `kdfIterations: 100_000` is specified (respected even when `kdf` is omitted) or `kdf: 'hkdf'` is used with high-entropy server secrets.
 
 ---
 
 ## 3. `CWebCryptoAESCBCProvider` (AES-CBC-256 + HMAC-SHA-256)
 
-Combines AES-CBC-256 with HMAC-SHA-256 in a secure **Encrypt-then-MAC** construction for legacy environments.
+Combines AES-CBC-256 with HMAC-SHA-256 in a secure **Encrypt-then-MAC** construction for legacy environments. The HMAC tag authenticates canonically length-framed inputs (`domain/version`, `alg`, `iv`, `ciphertext`, explicit `aadPresent` flag, and `aadBytes`) before CBC decryption so AAD stripping, addition, or boundary-shifting attacks always fail MAC verification prior to decryption.
 
 ```ts
-import { CWebCryptoAESCBCProvider } from '@katlux/providers'
+import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-const cbcCipher = new CWebCryptoAESCBCProvider({
+const cbcCipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_CBC,
   key: process.env.LEGACY_CIPHER_KEY,
   kid: 'legacy-v1',
   kdf: 'pbkdf2'
 })
+
+// Shorthand / static constructor equivalents:
+// const cbcCipher = EncryptionProviderFactory.aesCbc({ key: process.env.LEGACY_CIPHER_KEY, kid: 'legacy-v1', kdf: 'pbkdf2' })
+// const cbcCipher = CWebCryptoAESCBCProvider.create({ key: process.env.LEGACY_CIPHER_KEY, kid: 'legacy-v1', kdf: 'pbkdf2' })
 
 const envelope = await cbcCipher.encrypt('sensitive-data')
 const decrypted = await cbcCipher.decrypt(envelope)
@@ -71,23 +86,28 @@ Synchronous, zero-microtask AES-GCM encryption using native `node:crypto`. 100% 
 
 ### Synchronous Server Route Example
 ```ts
-import { CNodeCryptoEncryptionProvider } from '@katlux/providers'
+import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-const nodeCipher = new CNodeCryptoEncryptionProvider({
+// Return type is inferred directly as CNodeCryptoEncryptionProvider (no cast required):
+const nodeCipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.NODE_CRYPTO,
   key: process.env.SERVER_ENCRYPTION_KEY,
-  kid: 'server-v1',
-  strict: true
+  kid: 'server-v1'
 })
+
+// Shorthand / static constructor equivalents:
+// const nodeCipher = EncryptionProviderFactory.node({ key: process.env.SERVER_ENCRYPTION_KEY, kid: 'server-v1' })
+// const nodeCipher = CNodeCryptoEncryptionProvider.create({ key: process.env.SERVER_ENCRYPTION_KEY, kid: 'server-v1' })
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
-  // Zero microtask delay:
-  const encrypted = nodeCipher.encryptSync(body, { recordId: 'REC-123', field: 'taxId' })
+  // Zero microtask delay (pass per-call IEncryptionContext options such as fields / baseAad / aad):
+  const encrypted = nodeCipher.encryptSync(body, { fields: ['taxId'], baseAad: 'tenant:corp' })
   return encrypted
 })
 ```
 
-- **Strict Tag Enforcement**: Strictly enforces a 16-byte (128-bit) GCM tag on all decryption operations, rejecting truncated tags (e.g. 12, 8, or 4 bytes).
+- **Strict IV & Tag Enforcement**: All AES-GCM decryption paths (`CWebCryptoEncryptionProvider`, `CNodeCryptoEncryptionProvider`, `CRSAEncryptionProvider`, and `CECDHEncryptionProvider`) strictly enforce a 12-byte (96-bit) IV (`iv.byteLength === 12`) and a 16-byte (128-bit) GCM authentication tag, rejecting non-12-byte IVs and truncated tags (e.g. 12, 8, or 4 bytes).
 
 ---
 
@@ -96,13 +116,19 @@ export default defineEventHandler(async (event) => {
 Katlux cipher providers natively support multi-key keyrings for zero-downtime rotation.
 
 ```ts
-const cipher = new CWebCryptoEncryptionProvider({
+import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
+
+const cipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_GCM,
   keys: {
     'k2025': oldKey,
     'k2026': newKey
   },
   activeKid: 'k2026' // All outbound encryption uses k2026
 })
+
+// Static constructor equivalent:
+// const cipher = CWebCryptoEncryptionProvider.create({ keys: { k2025: oldKey, k2026: newKey }, activeKid: 'k2026' })
 
 // Outbound encryption automatically tags kid: 'k2026':
 const newEnvelope = await cipher.encrypt(data)
@@ -132,35 +158,59 @@ When `strict: true` is enabled:
 
 ## 7. Dynamic Authenticated Additional Data (AAD)
 
+> [!NOTE]
+> `baseAad`, `aadFields`, and `aad` are **per-call** `IEncryptionContext` options (and `recordId` / `fieldName` are **per-call** `IFieldEncryptionContext` options for `encryptField()` / `decryptField()`), **not** cipher constructor options. On `encrypt(record, options)`, `aadFields` is applied during field-level encryption (`fields` or `valueEncryption: true`).
+
 ```ts
-const cipher = new CWebCryptoEncryptionProvider({
-  key: myKey,
+import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
+
+const cipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_GCM,
+  key: myKey
+})
+
+// Given record = { id: 'REC-42', salary: 150000, org_id: 101, department_id: 'finance' }
+// Automatically binds: aad:tenant%3Acorp|record:REC-42|ctx:department_id=s%3Afinance,org_id=n%3A101|field:salary
+const envelope = await cipher.encrypt(record, {
+  fields: ['salary'],
   baseAad: 'tenant:corp',
   aadFields: ['org_id', 'department_id'] // Binds sibling record fields into AAD
 })
-
-// Automatically binds: aad:tenant:corp|record:REC-42|field:salary|org_id:101|department_id:finance
-const envelope = await cipher.encrypt(record, { recordId: 'REC-42' })
 ```
 
 Transposition (moving the ciphertext to a different record or column) causes GCM tag verification to fail immediately.
 
 ## 8. Request Context AAD Binding (`bindRequestContextAad`)
 
-Outer transport envelopes can optionally bind the HTTP request method and canonical normalized URL into AEAD AAD (`req:${method}:${normalizedUrl}`) to prevent replay attacks and cross-endpoint payload redirection:
+Outer transport envelopes can optionally bind the HTTP request method and canonical normalized URL into AEAD AAD (`req:${method}:${normalizedUrl}`) to prevent replay attacks and cross-endpoint payload redirection. Request-context AAD applies **exclusively** to outer transport envelopes and is never bound into persisted field-level envelopes (`fields`, `valueEncryption: true`, `encryptField`/`decryptField`), ensuring records written over `POST`/`PUT` decrypt cleanly when fetched over `GET`:
 
 ```ts
-const cipher = new CWebCryptoEncryptionProvider({
-  key: myKey,
-  bindRequestContextAad: true // default: false (opt-in)
+import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
+
+const cipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_GCM,
+  key: myKey
 })
 
-// Outbound request bodies bind canonical URL and method:
+// Outbound request bodies bind canonical URL and method (all query params preserved by default):
 const payload = await cipher.encrypt(data, {
+  bindRequestContextAad: true, // default: false (opt-in)
   method: 'POST',
   url: '/api/transfers?b=2&a=1&_t=1730000000'
 })
-// Bound AAD: req:POST:/api/transfers?a=1&b=2 (_t stripped, query keys sorted)
+// Bound AAD: req:POST:/api/transfers?_t=1730000000&a=1&b=2 (query keys sorted; cb, timestamp, _, _t preserved)
+
+// Opt in to stripping specific query parameters during AAD URL normalization:
+const strippedPayload = await cipher.encrypt(data, {
+  bindRequestContextAad: true,
+  aadStripQueryParams: ['_t', 'utm_*'],
+  method: 'POST',
+  url: '/api/transfers?b=2&a=1&_t=1730000000&utm_source=email'
+})
+// Bound AAD: req:POST:/api/transfers?a=1&b=2
+
+// Standalone URL normalization helper (AEncryptionProvider.normalizeUrl / normalizeUrl):
+// normalizeUrl(url, { stripQueryParams: ['_t', 'utm_*'] }) // INormalizeUrlOptions
 ```
 
 > **Decoupling Rule**: Persistent entity and field-level ciphertext envelopes (`fields` / `valueEncryption`) bind entity identity (`record:<id>|field:<name>`), NOT transient transport methods or URLs. This ensures resources encrypted during `POST` remain seamlessly readable when fetched via `GET`.

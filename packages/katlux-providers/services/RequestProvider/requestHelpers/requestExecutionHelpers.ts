@@ -11,15 +11,15 @@ import { buildRequestEncryptionContext, isBinaryOrFormPayload, isPayloadEncrypte
  * Attaches an `AbortSignal` listener to a deduplicated in-flight subscriber, aborting the
  * shared controller only if all subscribers abort.
  */
-export function attachInFlightAbortListener<T>(
+export function attachInFlightAbortListener(
 	signal: AbortSignal | undefined,
 	bridge: InFlightBridge,
 	bridgeMap: Map<string, InFlightBridge>,
-	inFlightMap: Map<string, Promise<any>>,
+	inFlightMap: Map<string, Promise<unknown>>,
 	uniqueKey: string,
 	subId: number,
 	subscriber: InFlightSubscriber,
-	reject: (reason?: any) => void
+	reject: (reason?: unknown) => void
 ): void {
 	if (!signal) return
 	const onAbort = () => {
@@ -39,16 +39,37 @@ export function attachInFlightAbortListener<T>(
 }
 
 /**
+ * Verifies that a payload is genuinely a top-level encrypted envelope (not plaintext or
+ * a partially field-encrypted record) before wrapping/queuing or replaying binary data.
+ */
+export function isEncryptedBinaryEnvelope(provider: IEncryptionProvider, payload: unknown): boolean {
+	if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+		return false
+	}
+	const env = payload as Record<string, unknown>
+	if (env.__encrypted !== true || typeof env.ciphertext !== 'string' || env.ciphertext.length === 0) {
+		return false
+	}
+	if (env.iv !== undefined && (typeof env.iv !== 'string' || env.iv.length === 0)) {
+		return false
+	}
+	if (typeof provider.isEncrypted === 'function') {
+		return provider.isEncrypted(payload)
+	}
+	return true
+}
+
+/**
  * Encrypts an offline-queued mutation body (including optional binary/FormData serialization).
  */
 export async function prepareEncryptedQueuedBody(
 	url: string,
 	method: string,
-	query: any,
-	rawBody: any,
+	query: unknown,
+	rawBody: unknown,
 	encOptions: IProviderEncryptionOptions,
 	getCipherProvider: (opts: IProviderEncryptionOptions) => IEncryptionProvider
-): Promise<any> {
+): Promise<unknown> {
 	if (!encOptions.enabled || rawBody === undefined || rawBody === null) {
 		return rawBody
 	}
@@ -61,10 +82,21 @@ export async function prepareEncryptedQueuedBody(
 			return rawBody
 		}
 		const serialized = await serializeQueueBody(rawBody)
+		const binaryContext: IEncryptionContext = buildRequestEncryptionContext(encOptions, effectiveUrl, method, isServer)
+		delete binaryContext.fields
+		delete binaryContext.unencryptedFields
+		delete binaryContext.aadFields
+		binaryContext.valueEncryption = false
 		const encryptedPayload = await cipherProvider.encrypt(
 			serialized,
-			buildRequestEncryptionContext(encOptions, effectiveUrl, method, isServer)
+			binaryContext
 		)
+		if (!isEncryptedBinaryEnvelope(cipherProvider, encryptedPayload)) {
+			throw new Error(
+				'[RequestProvider] ERR_BINARY_ENCRYPTION_FAILED: encryptBinary requires a valid encrypted envelope ' +
+				'before queuing binary payloads, but the cipher provider returned an unencrypted or invalid payload.'
+			)
+		}
 		const kid = encOptions.kid || encOptions.keyId || encOptions.activeKid
 		let resolvedAad: string | undefined
 		if (typeof encOptions.aad === 'string') {
@@ -73,15 +105,19 @@ export async function prepareEncryptedQueuedBody(
 			resolvedAad = new TextDecoder().decode(encOptions.aad)
 		} else if (typeof encOptions.aad === 'function') {
 			try {
-				const res = (encOptions.aad as any)(undefined, '')
+				const res = encOptions.aad(undefined, '')
 				if (typeof res === 'string') resolvedAad = res
-			} catch {}
+			} catch { /* fall back to baseAad when dynamic aad resolver throws without a request */ }
+		}
+		if (resolvedAad === undefined && encOptions.baseAad) {
+			resolvedAad = encOptions.baseAad
 		}
 		return {
 			__katlux_encrypted_binary_payload: true,
 			payload: encryptedPayload,
 			...(kid ? { kid } : {}),
 			...(encOptions.bindRequestContextAad !== undefined ? { bindRequestContextAad: encOptions.bindRequestContextAad } : {}),
+			...(encOptions.aadStripQueryParams ? { aadStripQueryParams: encOptions.aadStripQueryParams } : {}),
 			...(resolvedAad ? { aad: resolvedAad } : {}),
 			...(encOptions.algorithm ? { algorithm: encOptions.algorithm } : {})
 		}
@@ -96,31 +132,31 @@ export async function prepareEncryptedQueuedBody(
 /**
  * Unwraps outer cache-at-rest and inner transport/field ciphertexts when configured and safe.
  */
-export async function decryptResponsePayloadIfNeeded(
-	data: any,
+export async function decryptResponsePayloadIfNeeded<T = unknown>(
+	data: unknown,
 	encOptions: IProviderEncryptionOptions | undefined,
 	skipDecryption: boolean,
 	url: string,
 	requestMethod: string,
 	isServer: boolean,
-	query: any,
+	query: unknown,
 	getCipherProvider: (opts: IProviderEncryptionOptions) => IEncryptionProvider
-): Promise<any> {
+): Promise<T> {
 	if (!encOptions?.enabled || data === undefined || data === null) {
-		return data
+		return data as T
 	}
 	const decryptOnSSR = encOptions.decryptOnSSR ?? false
 	if (isServer && !decryptOnSSR) {
-		return data
+		return data as T
 	}
 	const cipherProvider = getCipherProvider(encOptions)
-	let result = data
+	let result: unknown = data
 	const effectiveUrl = resolveFullRequestUrl(url, query)
 
+	const record = result && typeof result === 'object' ? (result as Record<string, unknown>) : null
 	const isEnvelope = Boolean(
-		result &&
-		typeof result === 'object' &&
-		(result.__encrypted === true || (typeof cipherProvider.isEncrypted === 'function' && cipherProvider.isEncrypted(result)))
+		record &&
+		(record.__encrypted === true || (typeof cipherProvider.isEncrypted === 'function' && cipherProvider.isEncrypted(result)))
 	)
 
 	if (isEnvelope) {
@@ -131,7 +167,7 @@ export async function decryptResponsePayloadIfNeeded(
 	}
 
 	if (skipDecryption) {
-		return result
+		return result as T
 	}
 
 	if (
@@ -145,7 +181,7 @@ export async function decryptResponsePayloadIfNeeded(
 		)
 	}
 
-	return result
+	return result as T
 }
 
 /**
@@ -158,7 +194,7 @@ export function evaluateCacheEligibility(params: {
 	isGetRequest: boolean
 	disableCache?: boolean
 	isServer: boolean
-	event: any
+	event: unknown
 	encOptions?: IProviderEncryptionOptions
 	serverHeaders: Record<string, string>
 	headers?: IRequestOptions['headers']
@@ -175,11 +211,12 @@ export function evaluateCacheEligibility(params: {
 		serverHeaders,
 		headers
 	} = params
-	const hasCookieOrAuth = !!(serverHeaders as any).cookie ||
-		!!(headers as any)?.cookie ||
-		!!(headers as any)?.Cookie ||
-		!!(headers as any)?.authorization ||
-		!!(headers as any)?.Authorization
+	const headerRecord = headers as Record<string, string | undefined> | undefined
+	const hasCookieOrAuth = !!(serverHeaders as Record<string, string | undefined>).cookie ||
+		!!headerRecord?.cookie ||
+		!!headerRecord?.Cookie ||
+		!!headerRecord?.authorization ||
+		!!headerRecord?.Authorization
 
 	const isAppCache = provider instanceof CApplicationCache ||
 		provider?.constructor?.name === 'CApplicationCache' ||
@@ -191,7 +228,7 @@ export function evaluateCacheEligibility(params: {
 		cacheStrategy === ECacheStrategy.Memory
 	)
 
-	const hasExplicitTenantKeyId = Boolean(encOptions?.keyId || encOptions?.kid || (encOptions as any)?.activeKid)
+	const hasExplicitTenantKeyId = Boolean(encOptions?.keyId || encOptions?.kid || encOptions?.activeKid)
 	const isUncontextualizedServer = isServer && !event && !hasExplicitTenantKeyId
 	const isSharedAuthBlocked = (isAppCache || isServerMemoryCache) && hasCookieOrAuth
 
@@ -205,16 +242,16 @@ export function evaluateCacheEligibility(params: {
  * Encrypts response payloads into full cache-at-rest envelopes before persisting into browser storage.
  */
 export async function prepareDataForCacheWrite(
-	responseData: any,
+	responseData: unknown,
 	encOptions: IProviderEncryptionOptions | undefined,
 	url: string,
-	query: any,
+	query: unknown,
 	requestMethod: string,
 	isServer: boolean,
 	getCipherProvider: (opts: IProviderEncryptionOptions) => IEncryptionProvider
-): Promise<any> {
+): Promise<unknown> {
 	if (!encOptions?.enabled) return responseData
-	const isFullEnvelope = responseData && typeof responseData === 'object' && responseData.__encrypted === true
+	const isFullEnvelope = responseData && typeof responseData === 'object' && (responseData as Record<string, unknown>).__encrypted === true
 	if (isFullEnvelope) return responseData
 	const cipherProvider = getCipherProvider(encOptions)
 	const effectiveUrl = resolveFullRequestUrl(url, query)

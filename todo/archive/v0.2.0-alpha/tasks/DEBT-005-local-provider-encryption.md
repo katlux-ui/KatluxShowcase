@@ -5,7 +5,7 @@
 - **Completed Date**: 2026-10-02
 - **Target Milestone**: `v0.3.0-alpha`
 - **Area**: `@katlux/providers` — `CFlatClientDataProvider`, `CTreeClientDataProvider`
-- **RFC**: [RFC-001: Encrypted Field Filtering and Search Architecture](file:///home/cagatay/Desktop/projects/KatluxShowcase/docs/rfcs/RFC-001-encrypted-search-and-filtering.md)
+- **RFC**: [RFC-001: Encrypted Field Filtering and Search Architecture](../../../../docs/rfcs/RFC-001-encrypted-search-and-filtering.md)
 
 ---
 

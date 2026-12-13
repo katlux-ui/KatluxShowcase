@@ -4,7 +4,26 @@
  * and safely normalizes unparsed or localized number strings.
  */
 
-export function cleanNumber(val: any, fallback = 0): number {
+import { isRef, type Ref } from 'vue'
+import type { TChartRecord } from '../types/chart'
+
+export function unwrapMaybeRef<T>(val: T | Ref<T> | { value?: T } | undefined): T | undefined {
+	if (isRef(val)) return val.value
+	if (val !== null && typeof val === 'object' && 'value' in val) {
+		const inner = (val as { value?: T }).value
+		return inner !== undefined ? inner : (val as T)
+	}
+	return val as T | undefined
+}
+
+export function readChartField(item: unknown, field: string): unknown {
+	if (item !== null && typeof item === 'object') {
+		return (item as TChartRecord)[field]
+	}
+	return undefined
+}
+
+export function cleanNumber(val: unknown, fallback = 0): number {
 	if (val === null || val === undefined) return fallback
 	if (typeof val === 'number') {
 		return Number.isFinite(val) ? val : fallback

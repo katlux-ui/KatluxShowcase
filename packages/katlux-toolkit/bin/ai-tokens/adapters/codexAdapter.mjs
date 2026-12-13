@@ -1,8 +1,18 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
-import { estimateTokens, getWeekKey } from '../formatAndDates.mjs'
-import { analyzeSession } from '../transcriptParser.mjs'
+import {
+	estimateTokens,
+	getWeekKey,
+	normalizePromptTitle,
+	TOPIC_COLUMN_WIDTH,
+	truncateTopic
+} from '../formatAndDates.mjs'
+import {
+	analyzeSession,
+	resolveConversationCreatedAt,
+	resolveStepContent
+} from '../transcriptParser.mjs'
 
 export const getCodexSessionsDir = () =>
 	process.env.CODEX_SESSIONS_DIR || join(homedir(), '.codex', 'sessions')
@@ -38,13 +48,14 @@ export function getConversations(sessionsDir = getCodexSessionsDir()) {
 
 	const results = collectJsonlFiles(sessionsDir).map(filePath => {
 		const stat = statSync(filePath)
+		const lastActive = stat.mtime
 		return {
 			id: basename(filePath, '.jsonl'),
 			path: filePath,
-			createdAt: stat.birthtimeMs ? new Date(stat.birthtimeMs) : stat.mtime,
-			lastActive: stat.mtime,
-			mtime: stat.mtime,
-			weekKey: getWeekKey(stat.mtime)
+			createdAt: resolveConversationCreatedAt(filePath, stat, lastActive),
+			lastActive,
+			mtime: lastActive,
+			weekKey: getWeekKey(lastActive)
 		}
 	})
 
@@ -68,11 +79,23 @@ export function getConversationPreviewFast(filePath, searchQuery = '') {
 
 	const raw = readFileSync(filePath, 'utf8')
 	const rawSize = Buffer.byteLength(raw, 'utf8')
-	const estimatedTokens = estimateTokens(rawSize)
-	const matchesSearch = searchQuery ? raw.toLowerCase().includes(searchQuery.toLowerCase()) : false
+	if (rawSize === 0) {
+		return {
+			title: '(Empty)',
+			fullTitle: '',
+			project: 'Unknown',
+			estimatedTokens: 0,
+			rawSize: 0,
+			matchesSearch: false
+		}
+	}
+
+	const q = searchQuery ? String(searchQuery).toLowerCase() : ''
+	const matchesSearch = q ? raw.toLowerCase().includes(q) : false
 
 	let project = 'Unknown'
 	let fullTitle = ''
+	let totalChars = 0
 
 	for (const line of raw.split('\n')) {
 		if (!line.trim()) continue
@@ -82,18 +105,35 @@ export function getConversationPreviewFast(filePath, searchQuery = '') {
 			if (entry.type === 'session_meta' && payload.cwd) {
 				project = basename(payload.cwd)
 			}
-			if (!fullTitle && entry.type === 'response_item' && payload.role === 'user') {
-				const text = extractText(payload.content).replace(/[\r\n\t]+/g, ' ').trim()
-				if (text) fullTitle = text
+			if (entry.type === 'response_item') {
+				if (payload.role === 'user') {
+					const text = extractText(payload.content)
+					totalChars += text.length
+					if (!fullTitle && text) {
+						fullTitle = normalizePromptTitle(text)
+					}
+				} else if (payload.role === 'assistant') {
+					totalChars += extractText(payload.content).length
+				} else if (payload.type === 'function_call') {
+					const step = {
+						type: 'PLANNER_RESPONSE',
+						content: '',
+						tool_calls: [{ name: payload.name || 'unknown_tool', arguments: payload.arguments || '' }]
+					}
+					totalChars += resolveStepContent(step).length
+				} else if (payload.type === 'function_call_output') {
+					const out = typeof payload.output === 'string' ? payload.output : JSON.stringify(payload.output ?? '')
+					totalChars += out.length
+				}
 			}
-			if (project !== 'Unknown' && fullTitle) break
 		} catch {
 			// Skip malformed lines
 		}
 	}
 
+	const estimatedTokens = estimateTokens(totalChars)
 	const title = fullTitle
-		? (fullTitle.length > 32 ? fullTitle.slice(0, 31) + '…' : fullTitle)
+		? truncateTopic(fullTitle, TOPIC_COLUMN_WIDTH)
 		: '(No user prompt)'
 
 	return {

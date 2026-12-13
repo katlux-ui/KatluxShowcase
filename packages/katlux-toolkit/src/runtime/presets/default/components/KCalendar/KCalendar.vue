@@ -31,22 +31,24 @@
 					:selectedDay="monthSelectedDay"
 					:range="range"
 					:hoverDate="hoverDate"
+					:min="min"
+					:max="max"
 					@dayHover="onDayHover ? onDayHover($event) : null"
 					@dayClicked="dayClicked"
 				)
 </template>
 
 <script lang="ts" setup>
-import type { IMarkedDay, IDefinedDay } from '#toolkit/components/KCalendar/types'
+import type { IMarkedDay, IDefinedDay } from '@katlux/toolkit/types'
 
-const props = defineProps<{
+defineProps<{
 	view: string
 	viewCount: number
 	range?: boolean
-	actualYear: any
-	actualMonth: any
+	actualYear?: number
+	actualMonth?: number
 	activeDate: Date
-	monthSelectedDay: any
+	monthSelectedDay?: Date | string | (Date | string | null)[]
 	rawMarkedDays?: IMarkedDay[]
 	hoverDate?: Date | null
 	onDayHover?: (date: Date | null) => void
@@ -58,6 +60,8 @@ const props = defineProps<{
 	getExpandedDefinedDays: (i: number) => IDefinedDay[]
 	getExpandedMarkedDays: (i: number) => IMarkedDay[]
 	dayClicked: (date: Date) => void
+	min?: Date | string | null
+	max?: Date | string | null
 }>()
 </script>
 

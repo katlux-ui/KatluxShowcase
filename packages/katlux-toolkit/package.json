@@ -1,9 +1,26 @@
 {
 	"name": "@katlux/toolkit",
-	"version": "0.1.1-alpha.147",
+	"version": "0.1.1-alpha.149",
 	"description": "Core UI toolkit and utilities for the Katlux ecosystem",
 	"author": "Katlux",
 	"license": "Apache-2.0",
+	"homepage": "https://katlux.dev",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/katlux-ui/KatluxShowcase.git",
+		"directory": "packages/katlux-toolkit"
+	},
+	"keywords": [
+		"katlux",
+		"nuxt",
+		"nuxt3",
+		"vue",
+		"vue3",
+		"ui",
+		"components",
+		"design-system",
+		"presets"
+	],
 	"publishConfig": {
 		"access": "public"
 	},
@@ -17,7 +34,7 @@
 		"katlux-tokens": "./bin/ai-tokens.mjs"
 	},
 	"scripts": {
-		"build": "nuxt-module-build build && unbuild && node -e \"const fs=require('fs'); fs.mkdirSync('dist/runtime', {recursive:true}); fs.cpSync('src/runtime/presets', 'dist/runtime/presets', {recursive:true}); const clean=(d)=>{if(!fs.existsSync(d))return;for(const f of fs.readdirSync(d,{withFileTypes:true})){const p=d+'/'+f.name;if(f.isDirectory())clean(p);else if(f.name.includes('.spec.'))fs.unlinkSync(p);}};clean('dist'); const sRoot='../../.agents/skills'; if(fs.existsSync(sRoot)){fs.mkdirSync('dist/skills', {recursive:true}); fs.cpSync(sRoot, 'dist/skills', {recursive:true, filter:(s)=>!s.includes('.DS_Store')});}\"",
+		"build": "nuxt-module-build build && unbuild && node -e \"const fs=require('fs'); fs.mkdirSync('dist/runtime', {recursive:true}); fs.cpSync('src/runtime/presets', 'dist/runtime/presets', {recursive:true}); const sRoot='../../.agents/skills'; if(fs.existsSync(sRoot)){fs.mkdirSync('dist/skills', {recursive:true}); fs.cpSync(sRoot, 'dist/skills', {recursive:true, filter:(s)=>!s.includes('.DS_Store')});}\"",
 		"dev": "nuxt-module-build build --stub",
 		"prepare": "nuxi prepare",
 		"prepublishOnly": "npm run build"
@@ -42,6 +59,10 @@
 			"types": "./dist/runtime/utils/*.d.ts",
 			"default": "./dist/compiled/utils/*.mjs"
 		},
+		"./types": {
+			"types": "./types.ts",
+			"default": "./types.ts"
+		},
 		"./presets/*": "./dist/runtime/presets/*",
 		"./dist/runtime/presets/*": "./dist/runtime/presets/*",
 		"./cli": {
@@ -57,17 +78,18 @@
 		"**/*.sass"
 	],
 	"dependencies": {
-		"@katlux/providers": "^0.1.1-alpha.134",
+		"@katlux/providers": "^0.1.1-alpha.136",
 		"@nuxt/kit": "^3.12.0",
 		"@nuxtjs/i18n": "^10.4.0",
 		"pug": "^3.0.0",
 		"sass": "^1.80.0"
 	},
 	"katlux": {
-		"mcpVersion": "0.1.0-alpha.26"
+		"mcpVersion": "0.1.0-alpha.28"
 	},
 	"files": [
 		"dist",
-		"bin"
+		"bin",
+		"types.ts"
 	]
 }

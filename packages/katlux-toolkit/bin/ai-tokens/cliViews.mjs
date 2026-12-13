@@ -4,10 +4,13 @@ import {
 	estimateTokens,
 	formatBytes,
 	formatDateTime,
-	formatTokens
+	formatTokens,
+	padTopicEnd,
+	TOPIC_COLUMN_WIDTH
 } from './formatAndDates.mjs'
 import { getIdeAdapter, SUPPORTED_IDES } from './adapters/index.mjs'
 import { generateWeekReport, listDetectedProjects } from './reportGenerator.mjs'
+import { resolveStepContent } from './transcriptParser.mjs'
 
 const { RESET, BOLD, DIM, CYAN, GREEN, YELLOW, RED, MAGENTA, BLUE } = ANSI
 
@@ -31,8 +34,8 @@ export function renderConversationListView({ filteredConversations, projectFilte
 		return
 	}
 
-	console.log(`  ${'#'.padStart(4)} ${'ID'.padEnd(9)} ${'PROJECT'.padEnd(16)} ${'WEEK'.padEnd(6)} ${'TOPIC / PROMPT'.padEnd(34)} ${'TOKENS'.padStart(8)}  ${'LAST ACTIVE'.padEnd(19)}  STARTED`)
-	console.log(`  ${'─'.repeat(4)} ${'─'.repeat(9)} ${'─'.repeat(16)} ${'─'.repeat(6)} ${'─'.repeat(34)} ${'─'.repeat(8)}  ${'─'.repeat(19)}  ${'─'.repeat(19)}`)
+	console.log(`  ${'#'.padStart(4)} ${'ID'.padEnd(9)} ${'PROJECT'.padEnd(16)} ${'WEEK'.padEnd(6)} ${'TOPIC / PROMPT'.padEnd(TOPIC_COLUMN_WIDTH)} ${'TOKENS'.padStart(8)}  ${'LAST ACTIVE'.padEnd(19)}  STARTED`)
+	console.log(`  ${'─'.repeat(4)} ${'─'.repeat(9)} ${'─'.repeat(16)} ${'─'.repeat(6)} ${'─'.repeat(TOPIC_COLUMN_WIDTH)} ${'─'.repeat(8)}  ${'─'.repeat(19)}  ${'─'.repeat(19)}`)
 
 	pageItems.forEach(conv => {
 		const preview = conv.preview
@@ -42,7 +45,7 @@ export function renderConversationListView({ filteredConversations, projectFilte
 			`${conv.id.slice(0, 8).padEnd(9)} ` +
 			`${YELLOW}${(preview.project || 'Unknown').slice(0, 15).padEnd(16)}${RESET} ` +
 			`${DIM}${conv.weekKey.replace('2026-', '').padEnd(6)}${RESET} ` +
-			`${preview.title.padEnd(34)} ` +
+			`${padTopicEnd(preview.title || '', TOPIC_COLUMN_WIDTH)} ` +
 			`${BOLD}${formatTokens(preview.estimatedTokens).padStart(8)}${RESET}  ` +
 			`${GREEN}${formatDateTime(conv.lastActive).padEnd(19)}${RESET}  ` +
 			`${DIM}${formatDateTime(conv.createdAt)}${RESET}`
@@ -116,9 +119,9 @@ export function renderSingleConversationDetailView(selectedConv, allConversation
 	console.log(`  ${'CATEGORY'.padEnd(25)} ${'CALLS'.padStart(6)} ${'TOKENS'.padStart(10)} ${'PERCENT'.padStart(8)}`)
 	console.log(`  ${'─'.repeat(25)} ${'─'.repeat(6)} ${'─'.repeat(10)} ${'─'.repeat(8)}`)
 	Object.entries(data.categories)
-		.filter(([_, cat]) => cat.count > 0)
+		.filter(([, cat]) => cat.count > 0)
 		.sort((a, b) => b[1].tokens - a[1].tokens)
-		.forEach(([_, cat]) => {
+		.forEach(([, cat]) => {
 			const pct = Math.round((cat.tokens / data.totalTokens) * 100) || 0
 			const color = pct > 40 ? RED : pct > 20 ? YELLOW : CYAN
 			console.log(`  ${cat.label.padEnd(25)} ${String(cat.count).padStart(6)} ${BOLD}${formatTokens(cat.tokens).padStart(10)}${RESET} ${color}${String(pct + '%').padStart(8)}${RESET}`)
@@ -146,13 +149,10 @@ export function renderSingleConversationDetailView(selectedConv, allConversation
 	if (showDetail) {
 		console.log(`\n${BOLD}Full Step Chronology:${RESET}`)
 		steps.forEach(s => {
-			let c = ''
-			if (typeof s.content === 'string') c = s.content
-			else if (s.tool_calls) c = JSON.stringify(s.tool_calls)
-			else if (s.content) c = JSON.stringify(s.content)
+			const c = resolveStepContent(s)
 			const tok = estimateTokens(c)
 			const preview = c.replace(/[\r\n\t]+/g, ' ').slice(0, 60).trim()
-			console.log(`  [#${String(s.step_index).padStart(3)}] ${s.type.padEnd(20)} ${formatTokens(tok).padStart(8)} tokens ${DIM}${preview}${RESET}`)
+			console.log(`  [#${String(s.step_index).padStart(3)}] ${(s.type || 'OTHER').padEnd(20)} ${formatTokens(tok).padStart(8)} tokens ${DIM}${preview}${RESET}`)
 		})
 	} else {
 		console.log(`\n${DIM}Commands:${RESET}`)
@@ -207,9 +207,13 @@ export function runAiTokensCli(args = process.argv.slice(2)) {
 
 	let projectFilter = ''
 	const prjArgIdx = args.findIndex(a => a === '-P' || a === '--project')
-	if (prjArgIdx !== -1 && args[prjArgIdx + 1] && !args[prjArgIdx + 1].startsWith('-')) {
-		projectFilter = args[prjArgIdx + 1]
-		if (projectFilter === 'current' || projectFilter === '.') projectFilter = basename(process.cwd())
+	const rawProjectArg = prjArgIdx !== -1 && args[prjArgIdx + 1] && !args[prjArgIdx + 1].startsWith('-')
+		? args[prjArgIdx + 1]
+		: ''
+	if (rawProjectArg) {
+		projectFilter = rawProjectArg === 'current' || rawProjectArg === '.'
+			? basename(process.cwd())
+			: rawProjectArg
 	}
 
 	if (args.includes('--projects') || (args.includes('-P') && !projectFilter)) {
@@ -231,17 +235,23 @@ export function runAiTokensCli(args = process.argv.slice(2)) {
 		process.exit(0)
 	}
 
+	let rawSearchArg = ''
 	let searchQuery = ''
 	const searchArgIdx = args.findIndex(a => a === '-s' || a === '--search' || a === '-q')
-	if (searchArgIdx !== -1 && args[searchArgIdx + 1]) searchQuery = args[searchArgIdx + 1].toLowerCase()
+	if (searchArgIdx !== -1 && args[searchArgIdx + 1]) {
+		rawSearchArg = args[searchArgIdx + 1]
+		searchQuery = rawSearchArg.toLowerCase()
+	}
 
 	let page = 1
 	const pageArgIdx = args.findIndex(a => a === '-p' || a === '--page')
-	if (pageArgIdx !== -1 && args[pageArgIdx + 1]) page = Math.max(1, parseInt(args[pageArgIdx + 1], 10) || 1)
+	const rawPageArg = pageArgIdx !== -1 && args[pageArgIdx + 1] ? args[pageArgIdx + 1] : ''
+	if (rawPageArg) page = Math.max(1, parseInt(rawPageArg, 10) || 1)
 
 	let limit = 100
 	const limitArgIdx = args.findIndex(a => a === '-l' || a === '--limit')
-	if (limitArgIdx !== -1 && args[limitArgIdx + 1]) limit = Math.max(1, parseInt(args[limitArgIdx + 1], 10) || 100)
+	const rawLimitArg = limitArgIdx !== -1 && args[limitArgIdx + 1] ? args[limitArgIdx + 1] : ''
+	if (rawLimitArg) limit = Math.max(1, parseInt(rawLimitArg, 10) || 100)
 
 	const allConversations = adapter.getConversations()
 	if (allConversations.length === 0) {
@@ -249,32 +259,47 @@ export function runAiTokensCli(args = process.argv.slice(2)) {
 		process.exit(1)
 	}
 
-	const mappedConversations = allConversations.map((c, i) => ({
-		...c,
-		originalIndex: i + 1,
-		preview: adapter.getConversationPreviewFast(c.path, searchQuery)
-	}))
+	const consumedValueIndices = new Set()
+	for (const idx of [prjArgIdx, weekArgIdx, searchArgIdx, pageArgIdx, limitArgIdx]) {
+		if (idx !== -1 && args[idx + 1]) consumedValueIndices.add(idx + 1)
+	}
+	const ideFlagIdx = args.findIndex(a => a === '--ide')
+	if (ideFlagIdx !== -1 && args[ideFlagIdx + 1] && !args[ideFlagIdx + 1].startsWith('-')) {
+		consumedValueIndices.add(ideFlagIdx + 1)
+	}
 
-	const projectFiltered = projectFilter
-		? mappedConversations.filter(c => c.preview.project.toLowerCase().includes(projectFilter.toLowerCase()))
-		: mappedConversations
-
-	const filteredConversations = searchQuery
-		? projectFiltered.filter(c =>
-			c.id.toLowerCase().includes(searchQuery) ||
-			(c.preview.fullTitle && c.preview.fullTitle.toLowerCase().includes(searchQuery)) ||
-			c.preview.matchesSearch
-		)
-		: projectFiltered
-
-	const positionalArgs = args.filter(a =>
-		!a.startsWith('-') && a !== String(page) && a !== String(limit) && a !== searchQuery && a !== weekFilter && a !== projectFilter && a !== ideName
-	)
+	const positionalArgs = args.filter((a, idx) => !a.startsWith('-') && !consumedValueIndices.has(idx))
 	const targetArg = positionalArgs[0]
 	const targetIndex = targetArg && /^\d+$/.test(targetArg) ? parseInt(targetArg, 10) : null
 	const isExplicitList = args.includes('--list') || pageArgIdx !== -1 || searchArgIdx !== -1 || projectFilter !== ''
 
 	if ((isExplicitList && !targetIndex) || (searchQuery && !targetIndex)) {
+		const mappedConversations = allConversations.map((c, i) => {
+			let cachedPreview
+			return {
+				...c,
+				originalIndex: i + 1,
+				get preview() {
+					if (!cachedPreview) {
+						cachedPreview = adapter.getConversationPreviewFast(c.path, searchQuery)
+					}
+					return cachedPreview
+				}
+			}
+		})
+
+		const projectFiltered = projectFilter
+			? mappedConversations.filter(c => c.preview.project.toLowerCase().includes(projectFilter.toLowerCase()))
+			: mappedConversations
+
+		const filteredConversations = searchQuery
+			? projectFiltered.filter(c =>
+				c.id.toLowerCase().includes(searchQuery) ||
+				(c.preview.fullTitle && c.preview.fullTitle.toLowerCase().includes(searchQuery)) ||
+				c.preview.matchesSearch
+			)
+			: projectFiltered
+
 		renderConversationListView({ filteredConversations, projectFilter, searchQuery, page, limit })
 		process.exit(0)
 	}

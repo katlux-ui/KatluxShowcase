@@ -1,11 +1,12 @@
-import { ECacheStrategy, type IRequestOptions, type IQueuedRequest, type InFlightSubscriber, type InFlightBridge } from '../types'
+import type { ECacheStrategy, IRequestOptions, IQueuedRequest, InFlightSubscriber, InFlightBridge } from '../types'
 import { CacheProviderFactory } from '../CacheProvider/CacheProviderFactory'
 import { ACacheProvider } from '../CacheProvider/ACacheProvider'
 import { RequestQueue } from './RequestQueue'
 import { RequestProviderRegistry } from './RequestProviderRegistry'
 import { createEncryptionProvider } from '../EncryptionProvider/encryptionFactory'
+import { isForbiddenKeyringKid, lookupKeyringEntry } from '../EncryptionProvider/cryptoUtils'
 import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../EncryptionProvider/types'
-import { $fetch } from 'ofetch'
+import { $fetch, type FetchOptions } from 'ofetch'
 import { resolveFullRequestUrl } from './requestHelpers/queueSerializationHelpers'
 import {
 	buildRequestEncryptionContext,
@@ -16,7 +17,9 @@ import {
 	isServerContext,
 	resetEphemeralDiscriminators,
 	resolveEffectiveContext,
-	resolveSsrCookieHeader
+	resolveSsrCookieHeader,
+	type IRequestContextLike,
+	type IRequestEventLike
 } from './requestHelpers/requestIdentityHelpers'
 import {
 	attachInFlightAbortListener,
@@ -27,22 +30,75 @@ import {
 } from './requestHelpers/requestExecutionHelpers'
 
 export class RequestProvider {
-	private static _activeProvidersWithEncryption: Set<RequestProvider> = new Set()
+	private static _activeProvidersWithEncryption: Set<WeakRef<RequestProvider>> = new Set()
+	private static _providerWeakRefs: WeakMap<RequestProvider, WeakRef<RequestProvider>> = new WeakMap()
+	private static _providerRegistryCleanup: FinalizationRegistry<WeakRef<RequestProvider>> | null =
+		typeof FinalizationRegistry !== 'undefined'
+			? new FinalizationRegistry<WeakRef<RequestProvider>>((ref) => {
+				RequestProvider._activeProvidersWithEncryption.delete(ref)
+			})
+			: null
+
+	private static unregisterEncryptedProvider(provider: RequestProvider): void {
+		const existingRef = this._providerWeakRefs.get(provider)
+		if (existingRef) {
+			this._activeProvidersWithEncryption.delete(existingRef)
+			this._providerWeakRefs.delete(provider)
+			this._providerRegistryCleanup?.unregister(existingRef)
+		}
+	}
+
+	private static getLiveEncryptedProviders(): RequestProvider[] {
+		const liveProviders: RequestProvider[] = []
+		for (const ref of this._activeProvidersWithEncryption) {
+			const provider = ref.deref()
+			if (!provider || !provider.encryption?.enabled) {
+				this._activeProvidersWithEncryption.delete(ref)
+				this._providerRegistryCleanup?.unregister(ref)
+				if (provider) this._providerWeakRefs.delete(provider)
+				continue
+			}
+			liveProviders.push(provider)
+		}
+		return liveProviders
+	}
 
 	static resolveCipherProvider(kid?: string): IEncryptionProvider | undefined {
-		const providers = [...this._activeProvidersWithEncryption].reverse()
+		const ambientCtx = resolveEffectiveContext(undefined, RequestProvider.contextResolver)
+		if (isServerContext(ambientCtx)) {
+			return undefined
+		}
+
+		const providers = this.getLiveEncryptedProviders().reverse()
 		if (kid) {
+			if (isForbiddenKeyringKid(kid)) {
+				return undefined
+			}
 			for (const p of providers) {
 				const enc = p.encryption
-				if (enc?.enabled && (enc.kid === kid || enc.keyId === kid || enc.activeKid === kid || (enc.keys && enc.keys[kid]))) {
+				if (!enc?.enabled) continue
+				const customProvider = enc.customProvider
+				const matchesCustom = Boolean(
+					customProvider && (
+						(typeof customProvider.getActiveKid === 'function' && customProvider.getActiveKid() === kid) ||
+						(typeof customProvider.getKeyring === 'function' && lookupKeyringEntry(customProvider.getKeyring(), kid) !== undefined)
+					)
+				)
+				if (
+					enc.kid === kid ||
+					enc.keyId === kid ||
+					enc.activeKid === kid ||
+					lookupKeyringEntry(enc.keys, kid) !== undefined ||
+					matchesCustom
+				) {
 					return p.getCipherProvider(enc)
 				}
 			}
+			return undefined
 		}
-		for (const p of providers) {
-			if (p.encryption?.enabled) {
-				return p.getCipherProvider(p.encryption)
-			}
+
+		if (providers.length === 1 && providers[0].encryption?.enabled) {
+			return providers[0].getCipherProvider(providers[0].encryption)
 		}
 		return undefined
 	}
@@ -53,6 +109,13 @@ export class RequestProvider {
 	static resetEphemeralKeyDiscriminators(): void {
 		resetEphemeralDiscriminators()
 		RequestProvider.inFlightBridges.clear()
+		for (const ref of RequestProvider._activeProvidersWithEncryption) {
+			RequestProvider._providerRegistryCleanup?.unregister(ref)
+			const provider = ref.deref()
+			if (provider) {
+				RequestProvider._providerWeakRefs.delete(provider)
+			}
+		}
 		RequestProvider._activeProvidersWithEncryption.clear()
 	}
 
@@ -66,22 +129,21 @@ export class RequestProvider {
 
 	private static requestQueue: IQueuedRequest[] = []
 	private static executing: boolean = false
-	private static requestsInFlight: Map<string, Promise<any>> = new Map()
+	private static requestsInFlight: Map<string, Promise<unknown>> = new Map()
 	private static inFlightBridges: Map<string, InFlightBridge> = new Map()
-	private static contextResolver?: (options?: IRequestOptions) => any
+	private static contextResolver?: (options?: IRequestOptions) => unknown
 
-	public static setContextResolver(resolver: ((options?: IRequestOptions) => any) | undefined): void {
+	public static setContextResolver(resolver: ((options?: IRequestOptions) => unknown) | undefined): void {
 		RequestProvider.contextResolver = resolver
 	}
 
-	public static getContextResolver(): ((options?: IRequestOptions) => any) | undefined {
+	public static getContextResolver(): ((options?: IRequestOptions) => unknown) | undefined {
 		return RequestProvider.contextResolver
 	}
 
-	private _ambientContext?: any
 	private lastUrl?: string
 	private lastOptions?: IRequestOptions
-	private dataReceivedCallback?: (data: any, generation?: number, url?: string) => void
+	private dataReceivedCallback?: (data: unknown, generation?: number, url?: string) => void
 
 	encryption?: IProviderEncryptionOptions
 	private _cachedCipherProvider?: IEncryptionProvider
@@ -89,7 +151,6 @@ export class RequestProvider {
 	private _scopedCipherProviders = new WeakMap<IProviderEncryptionOptions, IEncryptionProvider>()
 
 	constructor(provider?: ACacheProvider | ECacheStrategy, lifetime?: number, deduplicate?: boolean) {
-		this._ambientContext = resolveEffectiveContext(undefined, RequestProvider.contextResolver) || undefined
 		if (provider) this.setCacheProvider(provider)
 		if (lifetime) this.setCacheLifetime(lifetime)
 		if (deduplicate !== undefined) this.setDeduplicate(deduplicate)
@@ -123,10 +184,22 @@ export class RequestProvider {
 	private disposeCipherInstance(provider?: IEncryptionProvider): void {
 		if (!provider) return
 		if (typeof provider.dispose === 'function') {
-			try { provider.dispose() } catch {}
+			try { provider.dispose() } catch { /* ignore best-effort cipher disposal error */ }
 		} else if (typeof provider.clearKeys === 'function') {
-			try { provider.clearKeys() } catch {}
+			try { provider.clearKeys() } catch { /* ignore best-effort key cleanup error */ }
 		}
+	}
+
+	private registerEncryptedProvider(contextOverride?: unknown): void {
+		RequestProvider.unregisterEncryptedProvider(this)
+		if (!this.encryption?.enabled) return
+		const ctx = contextOverride ?? this.resolveContext()
+		if (isServerContext(ctx)) return
+		if (typeof WeakRef === 'undefined') return
+		const ref = new WeakRef(this)
+		RequestProvider._providerWeakRefs.set(this, ref)
+		RequestProvider._activeProvidersWithEncryption.add(ref)
+		RequestProvider._providerRegistryCleanup?.register(this, ref, ref)
 	}
 
 	setEncryption(encryption?: IProviderEncryptionOptions): void {
@@ -141,8 +214,7 @@ export class RequestProvider {
 		this.encryption = encryption
 		this._cachedCipherProvider = undefined
 		this._lastEncryptionConfig = undefined
-		RequestProvider._activeProvidersWithEncryption.delete(this)
-		if (encryption?.enabled) RequestProvider._activeProvidersWithEncryption.add(this)
+		this.registerEncryptedProvider()
 	}
 
 	clearEncryption(): void {
@@ -156,14 +228,26 @@ export class RequestProvider {
 		this.encryption = undefined
 		this._cachedCipherProvider = undefined
 		this._lastEncryptionConfig = undefined
-		RequestProvider._activeProvidersWithEncryption.delete(this)
+		RequestProvider.unregisterEncryptedProvider(this)
 	}
 
-	onDataReceived(callback: (data: any, generation?: number, url?: string) => void): void {
-		this.dataReceivedCallback = callback
+	/**
+	 * Disposes this RequestProvider instance, wiping cached cipher material,
+	 * removing static registry references, and releasing captured context/callbacks.
+	 */
+	dispose(): void {
+		this.clearEncryption()
+		RequestProviderRegistry.unregister(this)
+		this.lastUrl = undefined
+		this.lastOptions = undefined
+		this.dataReceivedCallback = undefined
 	}
 
-	private invokeDataReceivedCallback(data: any, generation?: number, url?: string): void {
+	onDataReceived<T = unknown>(callback: (data: T, generation?: number, url?: string) => void): void {
+		this.dataReceivedCallback = callback as (data: unknown, generation?: number, url?: string) => void
+	}
+
+	private invokeDataReceivedCallback(data: unknown, generation?: number, url?: string): void {
 		if (!this.dataReceivedCallback) return
 		try {
 			this.dataReceivedCallback(data, generation, url)
@@ -172,31 +256,44 @@ export class RequestProvider {
 		}
 	}
 
-	private finalizeResponse(url: string, options: IRequestOptions | undefined, data: any, emitCallback: boolean): void {
+	private finalizeResponse(url: string, options: IRequestOptions | undefined, data: unknown, emitCallback: boolean): void {
 		if (options?.sideChannel) return
-		this.lastUrl = url
-		this.lastOptions = options
+		const requestMethod = (options?.method || 'GET').toUpperCase()
+		if (requestMethod === 'GET') {
+			this.lastUrl = url
+			if (options && isServerContext(options.context)) {
+				const { context: _serverCtx, ...rest } = options
+				this.lastOptions = rest
+			} else {
+				this.lastOptions = options
+			}
+		}
 		if (emitCallback) this.invokeDataReceivedCallback(data, options?._generation, url)
 	}
 
 	hasLastUrl(): boolean { return !!this.lastUrl }
 
-	async refresh(hardRefresh: boolean = false): Promise<any> {
+	async refresh(hardRefresh: boolean = false): Promise<unknown> {
 		if (!this.dataReceivedCallback) return null
 		if (!this.lastUrl) {
 			console.warn('[RequestProvider] refresh called before any request was made.')
 			return null
 		}
 		const options: IRequestOptions = { ...this.lastOptions }
+		delete options.signal
+		if (options.method && options.method.toUpperCase() !== 'GET') {
+			console.warn('[RequestProvider] refresh skipped because last recorded request is not a GET request.')
+			return null
+		}
 		if (hardRefresh) options.disableCache = true
 		return this.request(this.lastUrl, options)
 	}
 
-	private resolveContext(options?: IRequestOptions): any {
+	private resolveContext(options?: IRequestOptions): IRequestContextLike | null {
 		return resolveEffectiveContext(options, RequestProvider.contextResolver)
 	}
 
-	private getInFlightMap(options?: IRequestOptions): Map<string, Promise<any>> {
+	private getInFlightMap(options?: IRequestOptions): Map<string, Promise<unknown>> {
 		return this.getInFlightContainer(options, '__katluxRequestsInFlight', RequestProvider.requestsInFlight)
 	}
 
@@ -204,7 +301,7 @@ export class RequestProvider {
 		return this.getInFlightContainer(options, '__katluxInFlightBridges', RequestProvider.inFlightBridges)
 	}
 
-	private isDataEncrypted(provider: IEncryptionProvider, data: any): boolean {
+	private isDataEncrypted(provider: IEncryptionProvider, data: unknown): boolean {
 		return isPayloadEncrypted(provider, data)
 	}
 
@@ -217,16 +314,16 @@ export class RequestProvider {
 		return buildRequestEncryptionContext(encOptions, url, method, isServer)
 	}
 
-	private async decryptPayloadIfNeeded(
-		data: any,
+	private async decryptPayloadIfNeeded<T = unknown>(
+		data: unknown,
 		encOptions: IProviderEncryptionOptions | undefined,
 		skipDecryption: boolean,
 		url: string,
 		requestMethod: string,
 		isServer: boolean,
-		query?: any
-	): Promise<any> {
-		return decryptResponsePayloadIfNeeded(
+		query?: unknown
+	): Promise<T> {
+		return decryptResponsePayloadIfNeeded<T>(
 			data,
 			encOptions,
 			skipDecryption,
@@ -241,11 +338,11 @@ export class RequestProvider {
 	private getInFlightContainer<TVal>(options: IRequestOptions | undefined, eventKey: '__katluxRequestsInFlight' | '__katluxInFlightBridges', clientMap: Map<string, TVal>): Map<string, TVal> {
 		const ctx = this.resolveContext(options)
 		if (isServerContext(ctx)) {
-			const event = ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)
+			const event = (ctx?.event ?? ctx?.ssrContext?.event ?? (ctx?.node ? ctx : null)) as IRequestEventLike | null
 			if (event) {
 				if (!event.context) event.context = {}
 				if (!event.context[eventKey]) event.context[eventKey] = new Map<string, TVal>()
-				return event.context[eventKey]
+				return event.context[eventKey] as Map<string, TVal>
 			}
 			return new Map<string, TVal>()
 		}
@@ -275,7 +372,7 @@ export class RequestProvider {
 
 	registerRequest<T>(url: string, options?: IRequestOptions): Promise<T> {
 		const effectiveOptions: IRequestOptions = { ...options }
-		const resolvedCtx = resolveEffectiveContext(effectiveOptions, RequestProvider.contextResolver) || this._ambientContext
+		const resolvedCtx = resolveEffectiveContext(effectiveOptions, RequestProvider.contextResolver)
 		if (resolvedCtx && !effectiveOptions.context) {
 			effectiveOptions.context = resolvedCtx
 		}
@@ -293,7 +390,7 @@ export class RequestProvider {
 				const encOptions = effectiveOptions.encryption
 				let effectiveBody = effectiveOptions.body
 				if (encOptions?.enabled && effectiveBody !== undefined && effectiveBody !== null) {
-					RequestProvider._activeProvidersWithEncryption.add(this)
+					this.registerEncryptedProvider(resolvedCtx)
 					effectiveBody = await prepareEncryptedQueuedBody(
 						url, method, effectiveOptions.query, effectiveBody, encOptions,
 						(opts) => this.getCipherProvider(opts)
@@ -328,7 +425,7 @@ export class RequestProvider {
 						signal: options?.signal,
 						resolve: (val) => {
 							this.finalizeResponse(url, options, val, true)
-							resolve(val)
+							resolve(val as T)
 						},
 						reject
 					}
@@ -364,7 +461,7 @@ export class RequestProvider {
 				const leaderSubscriber: InFlightSubscriber = {
 					id: subId,
 					signal: options?.signal,
-					resolve: (val) => resolve(val),
+					resolve: (val) => resolve(val as T),
 					reject
 				}
 				attachInFlightAbortListener(options?.signal, bridge, bridgeMap, inFlightMap, uniqueKey, subId, leaderSubscriber, reject)
@@ -374,12 +471,12 @@ export class RequestProvider {
 					url,
 					options: { ...effectiveOptions, signal: controller.signal },
 					instance: this,
-					resolve: (val: any) => {
+					resolve: (val: unknown) => {
 						const subs = Array.from(bridge.subscribers.values())
 						bridge.subscribers.clear()
 						for (const sub of subs) { sub.cleanup?.(); sub.resolve(val) }
 					},
-					reject: (err: any) => {
+					reject: (err: unknown) => {
 						const subs = Array.from(bridge.subscribers.values())
 						bridge.subscribers.clear()
 						for (const sub of subs) { sub.cleanup?.(); sub.reject(err) }
@@ -442,7 +539,8 @@ export class RequestProvider {
 			if (cookieHeader) serverHeaders = { cookie: cookieHeader }
 		}
 
-		const hasExplicitCookie = Boolean((headers as any)?.cookie || (headers as any)?.Cookie)
+		const headerRecord = headers as Record<string, string | undefined> | undefined
+		const hasExplicitCookie = Boolean(headerRecord?.cookie || headerRecord?.Cookie)
 		if (isServer && !event && isSameOrigin && !hasExplicitCookie && !serverHeaders.cookie) {
 			if (typeof console !== 'undefined' && console.warn) {
 				console.warn(`[RequestProvider] SSR request to '${url}' executed without request event context; Cookie headers cannot be forwarded. Pass context with event or configure RequestProvider.setContextResolver().`)
@@ -454,7 +552,7 @@ export class RequestProvider {
 			: (this.cacheProvider || (this.cacheStrategy ? await CacheProviderFactory.getProvider(this.cacheStrategy) : null))
 		const cacheLifetime = lifetime !== undefined ? lifetime : this.cacheLifetime
 		const requestMethod = method || 'GET'
-		const isGetRequest = requestMethod === 'GET'
+		const isGetRequest = requestMethod.toUpperCase() === 'GET'
 		const encOptions = options?.encryption || this.encryption
 		const skipDecryption = options?.skipDecryption ?? encOptions?.lazy ?? false
 
@@ -466,11 +564,22 @@ export class RequestProvider {
 		if (canReadFromCache) {
 			const cached = await provider!.get<T>(uniqueKey, context)
 			if (cached !== null && cached !== undefined) {
-				const cachedData = await decryptResponsePayloadIfNeeded(
-					cached, encOptions, skipDecryption, url, requestMethod, isServer, query, (o) => this.getCipherProvider(o)
-				)
-				this.finalizeResponse(url, options, cachedData, true)
-				return cachedData
+				try {
+					const cachedData = await decryptResponsePayloadIfNeeded<T>(
+						cached, encOptions, skipDecryption, url, requestMethod, isServer, query, (o) => this.getCipherProvider(o)
+					)
+					this.finalizeResponse(url, options, cachedData, true)
+					return cachedData
+				} catch (err) {
+					if (typeof console !== 'undefined' && console.warn) {
+						console.warn(`[RequestProvider] Failed to decrypt cached entry for '${uniqueKey}'; evicting stale cache entry and re-fetching.`, err)
+					}
+					try {
+						await provider!.remove(uniqueKey, context)
+					} catch {
+						// Ignore cache removal errors so network recovery can proceed cleanly
+					}
+				}
 			}
 		}
 
@@ -484,17 +593,17 @@ export class RequestProvider {
 			)
 		}
 
-		const fetchOptions: any = {
+		const fetchOptions: FetchOptions<'json'> = {
 			method: requestMethod,
-			body: effectiveBody,
+			body: effectiveBody as BodyInit | Record<string, unknown> | null | undefined,
 			headers: { ...serverHeaders, ...headers },
 			query,
 			...(options?.signal ? { signal: options.signal } : {}),
 			...(options?.disableCache ? { cache: 'no-store' } : {})
 		}
 
-		const fetchFn = (globalThis as any).$fetch || $fetch
-		const responseData = await fetchFn(url, fetchOptions)
+		const fetchFn = (globalThis as unknown as { $fetch?: typeof $fetch }).$fetch || $fetch
+		const responseData = await fetchFn<T>(url, fetchOptions)
 
 		if (canWriteToCache && responseData !== undefined && responseData !== null) {
 			const dataToCache = await prepareDataForCacheWrite(
@@ -503,16 +612,27 @@ export class RequestProvider {
 			await provider!.set(uniqueKey, dataToCache, cacheLifetime!, context)
 		}
 
-		let finalData = await decryptResponsePayloadIfNeeded(
+		let finalData = await decryptResponsePayloadIfNeeded<T>(
 			responseData, encOptions, skipDecryption, url, requestMethod, isServer, query, (o) => this.getCipherProvider(o)
 		)
 
 		if ((finalData === undefined || finalData === null) && canReadFromCache) {
 			const cached = await provider!.get<T>(uniqueKey, context)
 			if (cached !== null && cached !== undefined) {
-				finalData = await decryptResponsePayloadIfNeeded(
-					cached, encOptions, skipDecryption, url, requestMethod, isServer, query, (o) => this.getCipherProvider(o)
-				)
+				try {
+					finalData = await decryptResponsePayloadIfNeeded<T>(
+						cached, encOptions, skipDecryption, url, requestMethod, isServer, query, (o) => this.getCipherProvider(o)
+					)
+				} catch (err) {
+					if (typeof console !== 'undefined' && console.warn) {
+						console.warn(`[RequestProvider] Failed to decrypt cached fallback entry for '${uniqueKey}'; evicting stale cache entry.`, err)
+					}
+					try {
+						await provider!.remove(uniqueKey, context)
+					} catch {
+						// Ignore cache removal errors
+					}
+				}
 			}
 		}
 

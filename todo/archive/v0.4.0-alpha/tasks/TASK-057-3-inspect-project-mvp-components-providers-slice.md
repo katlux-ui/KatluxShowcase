@@ -2,7 +2,7 @@
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High / Core Value Delivery)`
-- **Parent Epic**: `[TASK-057]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-057-mcp-project-introspection-epic.md)
+- **Parent Epic**: [`TASK-057`](./TASK-057-mcp-project-introspection-epic.md)
 - **Depends On**: `TASK-057-1` (scanner & security), `TASK-057-2` (fixture & baseline)
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` (`src/index.ts`, new `src/tools/inspectProject.ts`, `src/introspection/analyzers/*`, `src/types/tools.ts`)

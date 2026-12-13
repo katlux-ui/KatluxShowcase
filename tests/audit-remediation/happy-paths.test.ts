@@ -4,7 +4,6 @@ import { ref } from 'vue'
 import {
 	CNodeCryptoEncryptionProvider,
 	CWebCryptoEncryptionProvider,
-	CKeyManager,
 	RequestProvider,
 	RequestQueue,
 	EQueueStorage,
@@ -13,9 +12,9 @@ import {
 	CTreeClientDataProvider,
 	CAPIFlatClientDataProvider
 } from '@katlux/providers'
-import KTree from '../../packages/katlux-toolkit/src/runtime/components/KTree/KTree.global.vue'
-import KTreePicker from '../../packages/katlux-toolkit/src/runtime/components/KTreePicker/KTreePicker.global.vue'
-import KDatatableGlobal from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDatatable.global.vue'
+import KTree from '#toolkit/components/KTree/KTree.global.vue'
+import KTreePicker from '#toolkit/components/KTreePicker/KTreePicker.global.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 
 const defaultGlobal = {
 	components: {
@@ -75,12 +74,19 @@ describe('Audit Remediation — Happy Path Scenarios', () => {
 			const queuedItem = queue[0]
 
 			// 2. The body inside queue storage must be an encrypted envelope, NOT plaintext
-			expect(queuedItem.options.body).toBeDefined()
-			expect(queuedItem.options.body.__encrypted).toBe(true)
-			expect(queuedItem.options.body.ciphertext).toBeDefined()
-			expect(queuedItem.options.body.iv).toBeDefined()
-			expect(queuedItem.options.body.email).toBeUndefined()
-			expect(queuedItem.options.body.userId).toBeUndefined()
+			const queuedBody = queuedItem.options.body as {
+				__encrypted?: boolean
+				ciphertext?: string
+				iv?: string
+				email?: unknown
+				userId?: unknown
+			}
+			expect(queuedBody).toBeDefined()
+			expect(queuedBody.__encrypted).toBe(true)
+			expect(queuedBody.ciphertext).toBeDefined()
+			expect(queuedBody.iv).toBeDefined()
+			expect(queuedBody.email).toBeUndefined()
+			expect(queuedBody.userId).toBeUndefined()
 
 			// 3. Mock global $fetch to verify dispatched payload during queue flush
 			const mockFetch = vi.fn().mockResolvedValue({ success: true })
@@ -287,8 +293,8 @@ describe('Audit Remediation — Happy Path Scenarios', () => {
 		})
 	})
 
-	describe('Scenario 5 (Finding 6): Happy Path API Provider Infinite Scrolling Accumulation', () => {
-		it('accumulates incoming pages into allData when loadMore() is triggered', async () => {
+	describe('Scenario 5 (Finding 6): Happy Path API Provider Pagination', () => {
+		it('advances through pages cleanly via nextPage() and prevPage()', async () => {
 			const mockUsers = [
 				{ id: 1, name: 'Item 1' },
 				{ id: 2, name: 'Item 2' },
@@ -306,19 +312,21 @@ describe('Audit Remediation — Happy Path Scenarios', () => {
 			expect(apiProvider.rowCount).toBe(5)
 			expect(apiProvider.currentPage).toBe(1)
 			expect(apiProvider.pageData.length).toBe(2)
-			expect(apiProvider.hasMore).toBe(true)
 
 			// Next page
 			await apiProvider.nextPage()
 			expect(apiProvider.currentPage).toBe(2)
 			expect(apiProvider.pageData.length).toBe(2)
-			expect(apiProvider.hasMore).toBe(true)
 
-			// Load more accumulates
-			await apiProvider.loadMore()
+			// Final page
+			await apiProvider.nextPage()
 			expect(apiProvider.currentPage).toBe(3)
 			expect(apiProvider.pageData.length).toBe(1)
-			expect(apiProvider.hasMore).toBe(false)
+
+			// Previous page
+			await apiProvider.prevPage()
+			expect(apiProvider.currentPage).toBe(2)
+			expect(apiProvider.pageData.length).toBe(2)
 		})
 	})
 

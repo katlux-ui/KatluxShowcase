@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CFlatServerDataProvider, EDataFilterOperator } from '../../packages/katlux-providers/services'
-import { useKDatatableLogic } from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDatatable.logic'
+import { CFlatServerDataProvider, EDataFilterOperator } from '@katlux/providers'
+import { useKDatatableLogic } from '#toolkit/components/KDatatable/KDatatable.logic'
 
 describe('KDatatable Server Provider Integration Tests (DEBT-005)', () => {
 	it('dispatches server page requests on pagination changes', async () => {

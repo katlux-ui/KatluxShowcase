@@ -44,6 +44,7 @@ export default createKatluxWorkflowPlugin
 export * from './types.js'
 export * from './parser.js'
 export * from './indexManager.js'
+export * from './concernGate.js'
 export { handleWorkflowInit } from './tools/workflowInit.js'
 export { handleWorkflowTask } from './tools/workflowTask.js'
 export { handleWorkflowInspect } from './tools/workflowInspect.js'

@@ -184,11 +184,11 @@ KTabs
 
 <script lang="ts" setup>
 import { ref, computed, shallowRef } from 'vue'
-import { CFlatClientDataProvider, CAPIFlatClientDataProvider } from '@katlux/providers'
+import { CFlatClientDataProvider, CAPIFlatClientDataProvider, type TDataRow } from '@katlux/providers'
 
 const mode = ref<'clustered' | 'stacked' | 'simple'>('clustered')
 const source = ref<'client' | 'server-small' | 'server-large'>('client')
-const chartRef = ref<any>(null)
+const chartRef = ref<{ exportPng: () => void } | null>(null)
 
 const seededRandom = (seed: number) => {
 	const x = Math.sin(seed) * 10000
@@ -213,7 +213,7 @@ const loadServer = async (size: 'small' | 'large') => {
 	serverProvider.value = provider
 }
 
-const onPointClick = (item: any, index: number) => {
+const onPointClick = (item: TDataRow, index: number) => {
 	alert(`Clicked bar ${index}: ${JSON.stringify(item)}`)
 }
 </script>

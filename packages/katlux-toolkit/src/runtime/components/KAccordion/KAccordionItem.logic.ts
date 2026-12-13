@@ -1,9 +1,7 @@
-import { inject, ref, onMounted, computed, watch, nextTick, onUnmounted } from 'vue'
+import { inject, onMounted, computed, watch, nextTick, onUnmounted } from 'vue'
+import type { KAccordionItemProps } from '@katlux/toolkit/types'
 
-export interface KAccordionItemProps {
-	title: string
-	isOpen?: boolean
-}
+export type { KAccordionItemProps } from '@katlux/toolkit/types'
 
 export const KAccordionItemDefaultProps = {
 	title: {
@@ -16,9 +14,9 @@ export const KAccordionItemDefaultProps = {
 }
 
 export function useKAccordionItemLogic(props: KAccordionItemProps) {
-	const register = inject<(id: string, item: any) => () => void>('accordionRegister')
-	const toggle = inject<(id: string) => void>('accordionToggle')
-	const isOpenFn = inject<(id: string) => boolean>('accordionIsOpen')
+	const register = inject<((id: string, item: Record<string, unknown>) => () => void) | undefined>('accordionRegister', undefined)
+	const toggle = inject<((id: string) => void) | undefined>('accordionToggle', undefined)
+	const isOpenFn = inject<((id: string) => boolean) | undefined>('accordionIsOpen', undefined)
 	let unregister: (() => void) | null = null
 
 	onMounted(() => {

@@ -1,11 +1,7 @@
-import { defineProps, computed, type PropType } from 'vue'
+import { computed, type PropType } from 'vue'
+import type { KLoaderProps } from '@katlux/toolkit/types'
 
-export interface KLoaderProps {
-	loading?: boolean
-	overlay?: boolean
-	size?: 'small' | 'medium' | 'large'
-	label?: string
-}
+export type { KLoaderProps } from '@katlux/toolkit/types'
 
 export const KLoaderDefaultProps = {
 	loading: {

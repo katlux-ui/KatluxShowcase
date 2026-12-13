@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { resolve, relative, extname, dirname, basename } from 'node:path'
+import { resolve, relative, dirname } from 'node:path'
 import type {
 	IValidationIssue,
 	IValidationResult,
@@ -17,7 +17,8 @@ import {
 	resolveExternalTypeDeclaration,
 	escapeRegExp,
 	extractI18nCalls,
-	collectWorkspaceLocaleKeysSync
+	collectWorkspaceLocaleKeysSync,
+	wrapUntrustedWorkspaceContent
 } from '@katlux/mcp-core'
 import type { IPresetContract } from './scaffoldPresetComponent.js'
 
@@ -214,7 +215,7 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 	}
 
 	let code = args.code ?? ''
-	let normalizedFilePath = args.filePath ? args.filePath.replace(/\\/g, '/') : 'snippet'
+	const normalizedFilePath = args.filePath ? args.filePath.replace(/\\/g, '/') : 'snippet'
 	let rootDir: string | null = null
 
 	if (hasFile) {
@@ -598,7 +599,6 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 			if (scriptMatch) {
 				const scriptContent = scriptMatch[1]
 				const scriptStartOffset = code.indexOf(scriptMatch[0])
-				const scriptStartLine = code.slice(0, scriptStartOffset).split('\n').length
 
 				const definePropsMatch = scriptContent.match(/defineProps\s*<\s*\{([\s\S]*?)\}\s*>/)
 				if (definePropsMatch) {
@@ -837,7 +837,8 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 		issues: uniqueIssues
 	}
 
-	const untrustedTag = Boolean(args.filePath || rootDir || i18nRoot)
+	const isUntrustedWorkspaceDerived = Boolean(args.filePath || rootDir || i18nRoot)
+	const untrustedTag = isUntrustedWorkspaceDerived
 		? {
 				annotations: { audience: ['assistant'] as Array<'user' | 'assistant'> },
 				_meta: { untrustedWorkspaceContent: true, contentOrigin: 'workspace' }
@@ -845,11 +846,14 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 		: {}
 
 	if (format === 'compact') {
+		const compactText = formatCompactDiagnostics(normalizedFilePath, uniqueIssues)
 		return {
 			content: [
 				{
 					type: 'text' as const,
-					text: formatCompactDiagnostics(normalizedFilePath, uniqueIssues),
+					text: isUntrustedWorkspaceDerived
+						? wrapUntrustedWorkspaceContent(compactText)
+						: compactText,
 					...untrustedTag
 				}
 			]

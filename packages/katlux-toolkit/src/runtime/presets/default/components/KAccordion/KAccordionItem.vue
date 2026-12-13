@@ -18,7 +18,7 @@
 </template>
 
 <script lang="ts" setup>
-const props = defineProps<{
+defineProps<{
 	title: string
 	isOpen: boolean
 	toggleAccordion: () => void
