@@ -218,7 +218,7 @@ const _license = ref('')
 const _postal = ref('')
 const _mixed = ref('')
 
-const validState = ref<any>(null)
+const validState = ref<'success' | 'warning' | 'error' | null>(null)
 const validText = ref('Invalid phone number format')
 const validVal = ref('')
 

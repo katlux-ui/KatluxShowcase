@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import KDatatableDefault from '../../packages/katlux-toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue'
-import { CFlatClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CFlatClientDataProvider'
+import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 import { VIRTUAL_MINIMAL_STUBS } from './KDatatable.virtual.fixtures'
 
 describe('KDatatable Virtual Scrolling Encryption Integration (TASK-002)', () => {

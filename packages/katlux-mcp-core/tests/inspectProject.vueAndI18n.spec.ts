@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { join } from 'node:path'
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import {
 	handleInspectProject,
@@ -17,12 +17,12 @@ import {
 const createdDirs: string[] = []
 
 function makeFixture(): string {
-	const dir = mkdtempSync(join(tmpdir(), 'katlux-task074-core-'))
+	const dir = mkdtempSync(join(tmpdir(), 'katlux-vue-i18n-core-'))
 	setTestServerRoot(dir)
 	createdDirs.push(dir)
 	writeFileSync(
 		join(dir, 'package.json'),
-		JSON.stringify({ name: 'task074-app', dependencies: { vue: '^3.5.0', nuxt: '^3.15.0' } })
+		JSON.stringify({ name: 'vue-i18n-app', dependencies: { vue: '^3.5.0', nuxt: '^3.15.0' } })
 	)
 	return dir
 }
@@ -36,7 +36,7 @@ afterEach(() => {
 	}
 })
 
-describe('TASK-074: Vue Reactive Ranges, Auto-Imports, Provide/Inject & i18n Indexing', () => {
+describe('Vue Reactive Ranges, Auto-Imports, Provide/Inject & i18n Indexing', () => {
 	describe('SFC Block Ranges & Reactive Declarations', () => {
 		it('extracts <template>, <script setup>, and <style> ranges even with nested <template #slot>', () => {
 			const sfc = [
@@ -130,7 +130,21 @@ describe('TASK-074: Vue Reactive Ranges, Auto-Imports, Provide/Inject & i18n Ind
 
 			expect(res.isError).toBeFalsy()
 			const text = res.content[0].text
-			expect(text).toContain('sections: <template L1-L11> <script setup L13-L188> <style L190-L209> <style L211-L282>')
+			const codeBlockLines = readFileSync(
+				join(process.cwd(), 'apps/showcase/components/CodeBlock.vue'),
+				'utf8'
+			).split(/\r?\n/)
+			let lastStyleEndLine = -1
+			for (let i = codeBlockLines.length - 1; i >= 0; i--) {
+				if (codeBlockLines[i].trim() === '</style>') {
+					lastStyleEndLine = i + 1
+					break
+				}
+			}
+			expect(lastStyleEndLine).toBeGreaterThan(211)
+			expect(text).toContain(
+				`sections: <template L1-L11> <script setup L13-L188> <style L190-L209> <style L211-L${lastStyleEndLine}>`
+			)
 			expect(text).toContain('computed highlighted [L115-L139]')
 			expect(text).toContain('computed displayLang [L170-L181]')
 			expect(text).toContain('fn syncCode() [L159-L165]')

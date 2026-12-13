@@ -24,6 +24,9 @@ Please check the options that apply:
 - [ ] `@katlux/preset-dark`
 - [ ] `@katlux/block-charts`
 - [ ] `@katlux/block-ecommerce`
+- [ ] `@katlux/mcp-core`
+- [ ] `@katlux/mcp-helper`
+- [ ] `@katlux/mcp-workflow`
 - [ ] Showcase / Documentation
 
 ## Checklist
@@ -34,4 +37,4 @@ Please check the options that apply:
 - [ ] I have added unit tests (`*.logic.spec.ts`) for any new or modified component logic
 - [ ] All unit tests pass locally (`npm run test:unit`)
 - [ ] My changes generate no new build errors (`npm run build`)
-- [ ] Documentation has been updated (including `KATLUX_AI_REFERENCE.md` if applicable)
+- [ ] Documentation has been updated (including `.agents/skills/` and MCP metadata if applicable)

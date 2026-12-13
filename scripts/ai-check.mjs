@@ -97,14 +97,23 @@ async function main() {
     tasks.push({ name: 'eslint', cmd: 'eslint', args: ['.', '--quiet'] })
   } else if (isToolkitOnly) {
     ensureNuxtPrepared('packages/katlux-toolkit')
-    tasks.push({ name: '@katlux/toolkit', cmd: 'vue-tsc', args: ['--noEmit', '-p', 'packages/katlux-toolkit/tsconfig.json', '--pretty', 'false'] })
+    tasks.push(
+      { name: '@katlux/toolkit', cmd: 'vue-tsc', args: ['--noEmit', '-p', 'packages/katlux-toolkit/tsconfig.json', '--pretty', 'false'] },
+      { name: '@katlux/toolkit:test', cmd: 'vue-tsc', args: ['--noEmit', '-p', 'packages/katlux-toolkit/tsconfig.test.json', '--pretty', 'false'] }
+    )
   } else if (isProvidersOnly) {
-    tasks.push({ name: '@katlux/providers', cmd: 'tsc', args: ['-p', 'packages/katlux-providers/tsconfig.json', '--noEmit', '--pretty', 'false'] })
+    tasks.push(
+      { name: '@katlux/providers', cmd: 'tsc', args: ['-p', 'packages/katlux-providers/tsconfig.json', '--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/providers:test', cmd: 'tsc', args: ['-p', 'packages/katlux-providers/tsconfig.test.json', '--noEmit', '--pretty', 'false'] }
+    )
   } else if (isMcpOnly) {
     tasks.push(
       { name: '@katlux/mcp-core', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-core/tsconfig.json', '--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/mcp-core:test', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-core/tsconfig.test.json', '--noEmit', '--pretty', 'false'] },
       { name: '@katlux/mcp-helper', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-helper/tsconfig.json', '--noEmit', '--pretty', 'false'] },
-      { name: '@katlux/mcp-workflow', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-workflow/tsconfig.json', '--noEmit', '--pretty', 'false'] }
+      { name: '@katlux/mcp-helper:test', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-helper/tsconfig.test.json', '--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/mcp-workflow', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-workflow/tsconfig.json', '--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/mcp-workflow:test', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-workflow/tsconfig.test.json', '--noEmit', '--pretty', 'false'] }
     )
   } else if (isShowcaseOnly) {
     ensureNuxtPrepared('apps/showcase')
@@ -118,10 +127,15 @@ async function main() {
     tasks.push(
       { name: 'root', cmd: 'vue-tsc', args: ['--noEmit', '--pretty', 'false'] },
       { name: '@katlux/toolkit', cmd: 'vue-tsc', args: ['--noEmit', '-p', 'packages/katlux-toolkit/tsconfig.json', '--pretty', 'false'] },
+      { name: '@katlux/toolkit:test', cmd: 'vue-tsc', args: ['--noEmit', '-p', 'packages/katlux-toolkit/tsconfig.test.json', '--pretty', 'false'] },
       { name: '@katlux/providers', cmd: 'tsc', args: ['-p', 'packages/katlux-providers/tsconfig.json', '--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/providers:test', cmd: 'tsc', args: ['-p', 'packages/katlux-providers/tsconfig.test.json', '--noEmit', '--pretty', 'false'] },
       { name: '@katlux/mcp-core', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-core/tsconfig.json', '--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/mcp-core:test', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-core/tsconfig.test.json', '--noEmit', '--pretty', 'false'] },
       { name: '@katlux/mcp-helper', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-helper/tsconfig.json', '--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/mcp-helper:test', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-helper/tsconfig.test.json', '--noEmit', '--pretty', 'false'] },
       { name: '@katlux/mcp-workflow', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-workflow/tsconfig.json', '--noEmit', '--pretty', 'false'] },
+      { name: '@katlux/mcp-workflow:test', cmd: 'tsc', args: ['-p', 'packages/katlux-mcp-workflow/tsconfig.test.json', '--pretty', 'false'] },
       { name: '@katlux/showcase', cmd: 'vue-tsc', args: ['--noEmit', '-p', 'apps/showcase/tsconfig.json', '--pretty', 'false'] },
       { name: 'eslint', cmd: 'eslint', args: ['.', '--quiet'] }
     )

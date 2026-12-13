@@ -40,12 +40,14 @@ Katlux solves privacy-preserving queries through a decoupled, multi-tiered searc
 
 1. **`blindIndex` (`_bidx`) [Toggle 1 - Opt-In]**:
    - **Enables**: Exact match (`==`, `!=`, `in`, `nin`).
+   - **Explicit Field Opt-In (`blindIndexFields`)**: Configure `blindIndexFields` on `IProviderEncryptionOptions` (as a `string[]` backed by `hmacKey` or a per-field keyring map) or `ISearchIndexOptions`. Providing `hmacKey` or `searchIndex: true` alone **never** auto-indexes every field in `encryption.fields` — unindexed encrypted fields remain pure randomized AEAD ciphertext with zero companion search tokens and zero HMAC/trigram derivation overhead.
    - **Controlled Leak**: Deterministic equality preserves frequency distribution.
    - **Security Warning**:
      > [!CAUTION]
-     > **Never blind-index low-cardinality fields.** If applied to status, boolean, gender, or small enums, an attacker can recover plaintexts via frequency analysis without having the HMAC key. Apply strictly to high-entropy unique identifiers (email, SSN, UUID, phone).
+     > **Never blind-index low-cardinality fields or structured/bounded identifiers.** If applied to status, boolean, gender, or small enums, an attacker can recover plaintexts via frequency analysis without having the HMAC key. Similarly, **national ID numbers (including SSNs) and phone numbers** have predictable formats and bounded keyspaces and are **not** high-entropy/safe for blind indexing (vulnerable to offline enumeration). Apply blind indexing strictly to genuinely high-entropy unique identifiers (e.g. `email`, random `uuid`, cryptographic tokens).
 2. **`trigrams` (`_trigrams`) [Toggle 2 - Opt-In]**:
    - **Enables**: Substring search (`contains`, `like`) for terms $\ge 3$ characters.
+   - **Explicit Field Opt-In (`trigramFields`)**: Configure `trigramFields` on `IProviderEncryptionOptions` (as a `string[]` backed by `hmacKey` or a per-field keyring map) or `ISearchIndexOptions`. Fields opted only into `blindIndexFields` never emit trigram tokens, and fields omitted from both lists remain pure randomized AEAD ciphertext.
    - **Controlled Leak**: Substring overlap patterns and approximate string length.
    - **Security Warning**:
      > [!WARNING]
@@ -53,14 +55,16 @@ Katlux solves privacy-preserving queries through a decoupled, multi-tiered searc
 3. **`rangeBuckets` (`_bucket`) [Toggle 3 - Opt-In Deterministic Shadow-Bucket Range Index]**:
    - **Enables**: Range operators (`<`, `<=`, `>`, `>=`, `between`) and coarse bucket sorting.
    - **Controlled Leak**: **Not IND-CPA / Not Zero-Leakage.** Deterministic bucket tokens reveal record value frequency distributions, bucket ordering relations, and distribution profiles (coarse Order-Preserving Encryption equivalence) in companion persistence columns.
-   - **Sensitive-Field Block & Per-Class Policy (`ERR_RANGE_BUCKET_SENSITIVE_FIELD`, `ERR_BUCKET_STEP_TOO_NARROW`)**: Fields in `SENSITIVE_RANGE_BUCKET_FIELDS` (`salary`, `income`, `compensation`, `netWorth`, `creditScore`, `ssn`, `age`, `birthDate`, `dateOfBirth`, `dob`) throw `ERR_RANGE_BUCKET_SENSITIVE_FIELD` by default unless `allowSensitiveBucket: true` is explicitly configured. Even with `allowSensitiveBucket: true`, `RANGE_BUCKET_POLICY` (`rangeBucketPolicy`) enforces per-class minimum floors (`10,000` for financial, `1,000,000` for `ssn`, `100` for `creditScore`, `10` for `age`, `'year'`/`'quarter'` for sensitive dates; `DEFAULT_MIN_BUCKET_STEP = 100` for general numeric fields) unless `allowNarrowStep: true` / `allowNarrowGranularity: true` is passed.
+   - **Universal Safe Defaults, Schema-Driven Policy & Sensitive-Field Block (`ERR_RANGE_BUCKET_SENSITIVE_FIELD`, `ERR_BUCKET_STEP_TOO_NARROW`)**:
+     - **Universal Language-Independent Defaults**: `RANGE_BUCKET_POLICY` (`rangeBucketPolicy`) enforces `DEFAULT_MIN_BUCKET_STEP = 100` (tighten-only; `minStep`/`minBucketWidth` cannot weaken the floor without `allowNarrowStep: true`), `DEFAULT_MAX_BUCKET_COUNT = 200` across bounded numeric domains and tier lists, and `DEFAULT_ALLOWED_DATE_GRANULARITIES = ['year', 'quarter', 'month']` across **all** range-bucketed fields regardless of field naming or locale. Day-precision (`'day'`) and week-precision (`'week'`) date buckets throw `ERR_BUCKET_STEP_TOO_NARROW` universally unless `allowNarrowGranularity: true` is explicitly opted in on that field.
+     - **Schema-Driven Policy (`sensitivity`, `rangeBucketPolicy.fieldPolicies`) & Defense-in-Depth**: Declare `sensitivity` (`'financial' | 'identifier' | 'creditScore' | 'age' | 'sensitiveDate'`) on bucket configs or map arbitrary field names in any language via `rangeBucketPolicy.fieldPolicies`. Sensitive fields (including token-aware compound matches such as `base_salary`, `birthday`, `birthDate`, `dob`, `salary`, `ssn`, etc.) throw `ERR_RANGE_BUCKET_SENSITIVE_FIELD` by default unless `allowSensitiveBucket: true` is explicitly configured, and enforce per-class floors (`10,000` for financial, `1,000,000` for identifier, `100` for creditScore, `10` for age, `'year'`/`'quarter'` for sensitive dates).
    - **Sound-or-Throw Open-Ended Range Contract (`ERR_BUCKET_RANGE_UNBOUNDED`)**: Open-ended range queries (`>`, `>=`, `<`, `<=`) and bucket-universe negations (`!=`, `nin`) on `stepped` or `date` buckets require either `knownBuckets` or explicit domain bounds (`min`/`floor`, `max`/`ceiling`, `minDate`, `maxDate`), throwing `ERR_BUCKET_RANGE_UNBOUNDED` otherwise (no silent truncation).
    - **Security Warning ("Do Not Use" Sensitive Field Guidance)**:
      > [!CAUTION]
      > **DO NOT USE deterministic range buckets on high-sensitivity personal data** (`salary`, `age`, `birthDate`, `dob`, `creditScore`, `income`, `ssn`) unless explicitly authorized by compliance (`allowSensitiveBucket: true`) — distribution profiling and order inference attacks apply. Prefer keeping these columns as unindexed **AES-256-GCM** envelope ciphertext (filtered client-side after decryption), or restrict opt-in usage to broad tier bands (`$25,000+` salary bands) and `'year'`/`'quarter'` date granularity.
 4. **`decryptedCache` [Toggle 4 - Opt-In Client Memory]**:
-   - **Enables**: Re-rendering and navigating back and forth across previously loaded pages without re-running CPU-intensive WebCrypto AES decryption.
-   - **Controlled Leak**: Decrypted rows are retained in client JavaScript memory (`WeakMap`/RAM) until page unmount.
+   - **Enables**: Re-rendering and navigating back and forth across previously loaded pages without re-running CPU-intensive WebCrypto AES decryption, plus local client-side filtering and sorting over encrypted fields. Bounded by a configurable LRU limit (`maxDecryptedCacheSize`, default `5000`); datasets larger than the cache bound automatically stream cache misses via chunked on-the-fly decryption without dropping rows or corrupting sort order.
+   - **Controlled Leak**: Up to `maxDecryptedCacheSize` decrypted rows are retained in client JavaScript memory (`CLruMap`/`WeakMap`) until page unmount or cache invalidation.
    - **Security Notice**: Disabled by default (`false`) to ensure high-security terminals automatically garbage-collect decrypted records upon page transitions.
 
 ---
@@ -81,9 +85,10 @@ A common misconception is that client-side providers decrypt the entire dataset 
 ### 2.2 Server-Side Database Query Limitations
 
 When querying encrypted persistence columns on the server (`CAPIFlatServerDataProvider`, `CAPITreeServerDataProvider`, `batchLoad: "onDemand"`):
-- ❌ **No SQL `ORDER BY` on Encrypted Columns**: AES-256-GCM ciphertext and HMAC digests are cryptographically randomized. You cannot sort alphabetically or numerically in SQL on ciphertext columns. (Sorting must occur on the client, or coarsely by bucket).
+- ❌ **No SQL `ORDER BY` on Unindexed Encrypted Columns (`ERR_ENCRYPTED_SORT_UNSUPPORTED`)**: AES-256-GCM ciphertext and HMAC digests (`_bidx`, `_trigrams`) are cryptographically randomized and cannot be ordered in SQL. `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider` fail closed with `ERR_ENCRYPTED_SORT_UNSUPPORTED` when sorting on unindexed encrypted fields (unless `allowPlaintextServerSort: true` is explicitly configured in non-strict mode), and automatically rewrite sorts on `rangeBuckets`-configured fields to their companion bucket column (`*_bucket`).
 - ❌ **No Database Aggregations**: SQL `SUM(salary)`, `AVG(salary)`, `MIN(salary)` cannot be computed in the database on encrypted columns.
-- ❌ **Substrings $< 3$ Characters**: Substrings with 1 or 2 characters cannot form trigrams and are rejected.
+- ❌ **Substrings $< 3$ Characters (Post-Normalization)**: Substrings whose normalized length (after Unicode NFKC, case/ASCII folding, and custom `normalizer`) is fewer than 3 characters cannot form trigrams and are rejected with `ERR_TRIGRAM_QUERY_TOO_SHORT`. Conversely, inputs shorter than 3 raw characters that expand to $\ge 3$ characters after normalization (e.g. NFKC ligatures like `ﬃ` → `ffi`, or `asciiFold` expanding `ß` → `ss`) are accepted.
+- ⚠️ **Bounded Candidate Refills & Approximate Totals**: When server-side queries return candidate supersets (trigrams, range buckets, or bucketed negations), exact totals across all pages cannot be computed without decrypting every candidate row. `CFlatServerDataProvider` / `CAPIFlatServerDataProvider` (and `CTreeServerDataProvider`) cap sequential refill requests per page fetch via `maxCandidateRefillPages` (default: `3`, hard cap: `20`) and expose upper-bound total semantics through `isRowCountApproximate` and `rowCountMeta` (`accuracy: 'approximate' | 'exact'`, `verifiedCount`, `upperBound`, `hasMore`, `refillCapped`, `refillPagesFetched`) until the candidate stream is exhausted.
 
 ---
 
@@ -94,10 +99,10 @@ Selecting an appropriate cryptographic representation for application fields req
 | Storage / Query Strategy | Suitable Fields / Data Types | Required Entropy | Supported Query Capabilities | Information Leakage & Cryptographic Tradeoffs | Recommended Best Practice |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Plaintext / Unencrypted** | Public IDs, system timestamps, foreign keys, non-sensitive categories (e.g. `id`, `created_at`, `status`, `role`) | Public / Any | Full SQL & AST query expressions (`=`, `!=`, `<`, `>`, `LIKE`, `IN`, Sorting, Grouping) | Zero confidentiality. Visible to storage admins, database dumps, and query logs. | **Use for operational metadata & relations**. Do not encrypt fields required for high-throughput relational joins or non-sensitive filters. |
-| **Standard AES-256-GCM Envelope Encryption** | Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, rich text payloads (e.g. `medical_notes`, `api_secret`, `cvv`) | High or Low | None (direct ciphertext storage only; decrypted in client memory or authorized application layer) | Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis. | **Gold standard for confidential data**. Use whenever fields do not require server-side filtering, searching, or indexing. |
-| **Blind Index Equality Token (HMAC-SHA256)** | High-entropy unique / semi-unique identifiers: `email`, `ssn`, `tax_id`, `phone_number`, `national_id`, `uuid` | **High Entropy Only** | Exact match (`==`, `!=`, `IN`, `NOT IN`) via B-Tree index on `*_bidx` column | Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable. | **Use strictly for exact lookups of high-entropy identifiers**. Always use a dedicated HMAC key separated from the DEK. Never apply to low-cardinality fields. |
+| **Standard AES-256-GCM Envelope Encryption** | Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, national IDs / SSNs, phone numbers, rich text payloads | High or Low | None (direct ciphertext storage only; decrypted in client memory or authorized application layer) | Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis and enumeration. | **Gold standard for confidential data**. Use whenever fields do not require server-side filtering, searching, or indexing. |
+| **Blind Index Equality Token (HMAC-SHA256)** | High-entropy, unguessable identifiers: `email`, random `uuid`, `external_token_id` | **High Entropy Only** | Exact match (`==`, `!=`, `IN`, `NOT IN`) via B-Tree index on `*_bidx` column | Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable. | **Use strictly for exact lookups of high-entropy identifiers**. Always use a dedicated HMAC key separated from the DEK. Never apply to low-cardinality fields or structured/bounded IDs (national IDs, phone numbers). |
 | **Trigram Substring Search** | Long, high-entropy textual strings requiring substring/contains queries: `full_name`, `address_line`, `company_name` | **High to Medium Entropy** | Substring / Contains search via GIN inverted index (`@>` array containment) on `*_trigrams` | Leaks approximate string length and character co-occurrence frequencies. | **Use with caution on high-entropy text**. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets. |
-| **Deterministic Shadow-Bucket Range Index (`RFC-001` / `TASK-031` / `DEBT-042` / `BUG-093`)** | Coarse dates (`created_at` by year/quarter), non-PII amounts/counters, or compliance-approved broad bands | Low to Medium | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket keys | **Not zero-leakage.** Reveals bucket membership frequency, bucket order relations, and value distribution profiles (coarse OPE-equivalent leakage). | **Prohibited by default on high-sensitivity PII** (`ERR_RANGE_BUCKET_SENSITIVE_FIELD` on `salary`, `age`, `birthDate`, `dob`, `creditScore`, `ssn`). Leave sensitive attributes unindexed (`AES-256-GCM`) or require explicit `allowSensitiveBucket: true` + per-class floors; supply `knownBuckets` or domain bounds (`min`/`max`, `minDate`/`maxDate`) for open-ended queries (`ERR_BUCKET_RANGE_UNBOUNDED`). |
+| **Deterministic Shadow-Bucket Range Index** | Coarse dates (`created_at` by year/quarter), non-PII amounts/counters, or compliance-approved broad bands | Low to Medium | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket keys | **Not zero-leakage.** Reveals bucket membership frequency, bucket order relations, and value distribution profiles (coarse OPE-equivalent leakage). | **Prohibited by default on high-sensitivity PII** (`ERR_RANGE_BUCKET_SENSITIVE_FIELD` on `salary`, `age`, `birthDate`, `dob`, `creditScore`, `ssn`). Leave sensitive attributes unindexed (`AES-256-GCM`) or require explicit `allowSensitiveBucket: true` + per-class floors; supply `knownBuckets` or domain bounds (`min`/`max`, `minDate`/`maxDate`) for open-ended queries (`ERR_BUCKET_RANGE_UNBOUNDED`). |
 
 ---
 
@@ -196,14 +201,16 @@ const emailScheme = computeBlindIndexSchemeId(normalizeOpts) // e.g. 'lp1|scope=
 - **Bucket-Only `!=` and `nin` (Scalar & Array)**:
   - Because coarse buckets contain multiple plaintext values, `!=` and `nin` cannot exclude buckets safely. When `knownBuckets`, `tier`, or fully bounded (`min`+`max` / `minDate`+`maxDate`) config is present, `rewriteEncryptedFilters` emits `IN <all buckets>`; when unbounded without `knownBuckets`, it emits a no-op tautology (`{ operator: 'and', field: [], active: true }`) so it never produces `IN []`.
 
-### Safety Guards
+### Safety Guards & Null Filter Semantics
+- **Null Filter Rewriting (`== null`, `!= null`, `in`/`nin` with `null`)**: On blind-indexed (`_bidx`) and range-bucketed (`_bucket`) columns, `== null` and `!= null` rewrite to explicit null equality/inequality (`{ operator: '==', field: { email_bidx: null } }` / `{ operator: '!=', field: { email_bidx: null } }`) instead of empty `IN []` / `NIN []` sets. Mixed sets (e.g. `in ['alice@example.com', null]`, `nin ['alice@example.com', null]`) expand to `OR(IN tokens, == null)` and `AND(NIN tokens, != null)` respectively, and server providers enable post-decryption verification for null predicates.
+- **Server-Side Encrypted Sort Guard (`ERR_ENCRYPTED_SORT_UNSUPPORTED`)**: `prepareOutboundSortList` (used by `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider`) rejects sorts on unindexed, blind-indexed, or trigram-indexed encrypted fields instead of forwarding raw ciphertext sorts to the server, while rewriting `rangeBuckets`/`shadowBuckets` sorts to their companion bucket column.
 - **Keyring Integrity Guard (`ERR_BIDX_KEYRING_INVALID`)**: Validates `blindIndexFields` and `trigramFields` keyrings (`activeKid` presence, single `'active'` key, and valid HMAC `CryptoKey` objects on every `'active'` and `'search-only'` entry) — missing keys never degrade into empty `contains []` queries.
 - **Unsupported Operators Guard (`ERR_BIDX_UNSUPPORTED_OPERATOR`)**: Attempting range operations on a blind index column without shadow bucketing throws `ERR_BIDX_UNSUPPORTED_OPERATOR` to prevent unencrypted plaintext leakage.
 - **Unbounded Range Guard (`ERR_BUCKET_RANGE_UNBOUNDED`)**: Open-ended range queries on `stepped` or `date` buckets without `knownBuckets` and without required domain bounds throw `ERR_BUCKET_RANGE_UNBOUNDED`.
 - **Sensitive-Field & Per-Class Width Guards (`ERR_RANGE_BUCKET_SENSITIVE_FIELD`, `ERR_BUCKET_STEP_TOO_NARROW`)**: Sensitive fields (`salary`, `age`, `birthDate`, `dob`, `ssn`, `creditScore`, etc.) are rejected by default unless `allowSensitiveBucket: true` is passed, and per-class minimum floors (`RANGE_BUCKET_POLICY`) are enforced.
-- **Short Query Guard (`ERR_TRIGRAM_QUERY_TOO_SHORT`)**: Substring queries with fewer than 3 characters throw `ERR_TRIGRAM_QUERY_TOO_SHORT` to enforce vocabulary integrity.
+- **Short Query Guard (`ERR_TRIGRAM_QUERY_TOO_SHORT`)**: Substring queries with fewer than 3 characters **after normalization** (Unicode NFKC, case/ASCII folding, and custom `normalizer`) throw `ERR_TRIGRAM_QUERY_TOO_SHORT` to enforce vocabulary integrity.
 - **Candidate Token Cap (`maxCandidateTokens`)**: Protects against query explosion by limiting generated tokens (default: 500).
-- **Edge / Serverless `kdfIterations` Limit**: `CKeyManager.deriveBlindIndexHmacKey` and `CSearchIndex` default to `310,000` PBKDF2 iterations for browser E2EE. Edge runtimes such as **Cloudflare Workers** cap WebCrypto PBKDF2 at `100,000` iterations (`NotSupportedError`); pass `{ kdfIterations: 100_000 }` (matching between client and server if deriving from the same passphrase) or supply a pre-imported HMAC `CryptoKey`.
+- **Edge / Serverless `kdfIterations` Limit**: `CKeyManager.deriveBlindIndexHmacKey` and `CSearchIndex` default to `600,000` PBKDF2 iterations for browser E2EE (enforcing `[1,000, maxAllowedIterations (1,000,000)]`, throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` / `ERR_EXCESSIVE_KDF_ITERATIONS` outside that range). Edge runtimes such as **Cloudflare Workers** cap WebCrypto PBKDF2 at `100,000` iterations (`NotSupportedError`); pass `{ kdfIterations: 100_000 }` (matching between client and server if deriving from the same passphrase) or supply a pre-imported HMAC `CryptoKey`.
 
 ---
 
@@ -245,16 +252,20 @@ WHERE email_trigrams @> $1::text[]
    OR email_trigrams @> $2::text[];
 ```
 
-### 5.1 Migration Path: Unframed (Pre-DEBT-036), Unscoped & Unversioned Tokens (Lazy Re-Index)
+### 5.1 Migration Path: Unframed, Unscoped & Unversioned Tokens (Lazy Re-Index)
 
-When upgrading existing datasets that contain **pre-DEBT-036 unframed tokens**, **legacy unscoped tokens**, or **unversioned tokens** (or after changing `locale`, `asciiFold`, or `normalizerId`):
+When upgrading existing datasets that contain **legacy unframed tokens**, **legacy unscoped tokens**, or **unversioned tokens** (or after changing `locale`, `asciiFold`, or `normalizerId`):
 
 1. **Zero-Downtime Query Compatibility During Rollout**:
    - **Unscoped tokens**: Set `allowLegacyUnscopedTokens: true` on `CSearchIndex` and/or `IEncryptedFilterRewriteOptions` during migration (keep `false` by default in steady state).
    - **Unversioned / prior-version tokens**: Set `version: 'v2', versionTag: true, previousVersions: ['v1', 'unversioned']` on `rewriteEncryptedFilters` so queries match both migrated (`v2:<hex>`) and legacy (`v1:<hex>` / `<hex>`) rows.
-   - **Pre-DEBT-036 unframed tokens**: Unframed tokens are not query-compatible with length-prefixed (`lp1`) HMAC tokens; re-index them from the AES-GCM ciphertext via `reencryptDataset` (or lazily via `reencryptBatch` on read/login).
-2. **Background or Lazy Re-Index via `reencryptDataset` (No AES Churn Required)**:
-   `reencryptDataset` / `reencryptBatch` automatically detects stale `_version`, missing `versionTag:` prefixes, or drifted `_scheme` values even when `envelope.kid === targetKid` (recomputing only the blind-index columns without re-encrypting AES envelopes):
+   - **Legacy unframed tokens**: Only length-prefixed `'lp1'` framing is supported (`ERR_BIDX_UNSUPPORTED_FRAMING` is thrown for `'legacy-unframed'` or any non-`'lp1'` framing in `computeBlindIndexSchemeId` / `computeBlindIndex`, and `ERR_BIDX_SCHEME_MISMATCH` in `rewriteEncryptedFilters`). Legacy unframed tokens must be re-indexed from the AES-GCM ciphertext via `reencryptDataset` (or lazily via `reencryptBatch` on read/login).
+2. **Mandatory Token Versioning & Format-Change Protection During Re-Indexing**:
+   - **Required `tokenVersion` (`ERR_REINDEX_TOKEN_VERSION_REQUIRED`)**: Whenever blind-index (`blindIndex.fields`) or trigram (`trigramFields` / `blindIndex.trigramFields`) re-indexing is configured on `reencryptBatch` or `reencryptDataset`, an explicit non-empty `tokenVersion` (or `blindIndex.version`) MUST be supplied (cannot be omitted, empty, `'unversioned'`, non-finite, or contain `':'`).
+   - **Version Conflict Guard (`ERR_REINDEX_VERSION_CONFLICT`)**: Conflicting `tokenVersion` vs `blindIndex.version`, invalid `versionTag` strings, or listing the target `tokenVersion` inside `staleTokenVersions` are rejected fail-fast.
+   - **Format-Change Version Bump Guard (`ERR_REINDEX_VERSION_BUMP_REQUIRED`)**: If a row has a persisted `*_scheme` column that differs from the target scheme (e.g., normalization, scope, or `legacy-unframed` -> `lp1` drift) while its `*_version` matches the target `tokenVersion`, re-indexing throws `ERR_REINDEX_VERSION_BUMP_REQUIRED` rather than silently invalidating older tokens. Bump `tokenVersion` (with `previousVersions` on queries during rollout), or pass `allowSameVersionReindex: true` only for intentional in-place repairs.
+3. **Background or Lazy Re-Index via `reencryptDataset` (No AES Churn Required)**:
+   `reencryptDataset` / `reencryptBatch` automatically detects stale `_version`, missing `versionTag:` prefixes, or drifted `_scheme` values (including persisted `'legacy-unframed|...'` schemes) even when `envelope.kid === targetKid` (recomputing only the blind-index columns without re-encrypting AES envelopes):
 
 ```ts
 import { reencryptDataset } from '@katlux/providers'
@@ -285,7 +296,7 @@ For **lazy on-read migration**, pass `[row]` to `reencryptBatch([row], { ...same
 
 ---
 
-## 6. Deterministic Shadow-Bucket Range Index Recipes & Security Disclaimer (`TASK-031` / `DEBT-042` / `BUG-093`)
+## 6. Deterministic Shadow-Bucket Range Index Recipes & Security Disclaimer
 
 > [!CAUTION]
 > **Security Disclaimer & Sensitive Field Policy (`ERR_RANGE_BUCKET_SENSITIVE_FIELD`)**:

@@ -86,14 +86,21 @@ Then('the datatable transitions to page {int}', async ({ page }, arg: number) =>
 	await expect(activePage).toBeVisible({ timeout: 5000 })
 })
 
+let expectedDatatableBulkActions: string[] = []
+
 // From: docs/features/components/data-display.feature:22:5
 Given('the datatable has row actions [{string}, {string}] and bulk actions [{string}, {string}]', async ({ page }, arg: string, arg1: string, arg2: string, arg3: string) => {
-	expect([arg, arg1, arg2, arg3].every(Boolean)).toBe(true)
 	if (!page.url().includes('/components/datatable')) {
 		await page.goto('/components/datatable')
 	}
-	const datatable = page.locator('.k-datatable, table, .KDatatable').first()
+	const viewer = page.locator('.showcase-viewer:has-text("Datatable with client side data provider")').first()
+	const datatable = viewer.locator('.k-datatable').first()
 	await expect(datatable).toBeVisible({ timeout: 10000 })
+	for (const rowAction of [arg, arg1]) {
+		await expect(datatable.locator(`td.rowAction button[aria-label="${rowAction}"], td.rowAction button:has-text("${rowAction}")`).first()).toBeVisible({ timeout: 5000 })
+	}
+	expectedDatatableBulkActions = [arg2, arg3]
+	await expect(datatable.locator(`.k-bulk-actions button[aria-label="${arg2}"], .k-bulk-actions button:has-text("${arg2}")`).first()).toBeVisible({ timeout: 5000 })
 })
 
 // From: docs/features/components/data-display.feature:23:5
@@ -112,6 +119,11 @@ Then('the bulk action toolbar becomes enabled', async ({ page }) => {
 	await expect(bulkToolbar).toBeVisible({ timeout: 5000 })
 	const bulkBtn = bulkToolbar.locator('button:not([disabled])').first()
 	await expect(bulkBtn).toBeEnabled({ timeout: 5000 })
+	for (const bulkAction of expectedDatatableBulkActions) {
+		const actionBtn = bulkToolbar.locator(`button[aria-label="${bulkAction}"], button:has-text("${bulkAction}")`).first()
+		await expect(actionBtn).toBeVisible({ timeout: 5000 })
+		await expect(actionBtn).toBeEnabled({ timeout: 5000 })
+	}
 })
 
 let lastRowActionLog = ''
@@ -145,9 +157,9 @@ Then('a confirmation trigger or handler event is fired with row {int}\'s entity'
 
 // From: docs/features/components/data-display.feature:33:5
 Given('a KDataIterator is bound to a provider with {int} items', async ({ page }, arg: number) => {
-	expect(arg).toBeGreaterThan(0)
 	const iterator = page.locator('.k-data-iterator, .KDataIterator').first()
 	await expect(iterator).toBeVisible({ timeout: 5000 })
+	await expect(iterator.locator('.k-data-item')).toHaveCount(arg, { timeout: 10000 })
 })
 
 // From: docs/features/components/data-display.feature:34:5
@@ -200,10 +212,14 @@ Then('dependency connector lines link parent tasks to dependent child tasks', as
 
 // From: docs/features/components/data-display.feature:46:5
 When('the user switches timeline zoom from {string} to {string}', async ({ page }, arg: string, arg1: string) => {
-	expect(arg).not.toBe(arg1)
-	const zoomBtn = page.locator('button:has-text("Zoom Out")').first()
+	const gantt = page.locator('.KGantt').first()
+	await expect(gantt).toBeVisible({ timeout: 5000 })
+	const rulerBefore = await gantt.locator('.gantt-ruler').first().innerText()
+	const btnLabel = /week/i.test(arg1) && !/week/i.test(arg) ? 'Zoom Out' : 'Zoom In'
+	const zoomBtn = page.locator(`button:has-text("${btnLabel}")`).first()
 	await expect(zoomBtn).toBeVisible({ timeout: 5000 })
 	await zoomBtn.click()
+	await expect.poll(async () => await gantt.locator('.gantt-ruler').first().innerText(), { timeout: 5000 }).not.toBe(rulerBefore)
 })
 
 // From: docs/features/components/data-display.feature:47:5

@@ -10,7 +10,7 @@
 
 ## 1. Summary & Context
 
-[`CKeyManager.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CKeyManager.ts) has grown to **2,483 lines**, making it the single largest source file in the repository. As cryptographic capabilities were incrementally introduced across releases (atomic key wrapping, passphrase re-keying, TOFU key pinning, and multi-KID blind indexing), all static utility functions were appended directly onto the monolithic `CKeyManager` class.
+[`CKeyManager.ts`](../../../../packages/katlux-providers/services/EncryptionProvider/CKeyManager.ts) has grown to **2,483 lines**, making it the single largest source file in the repository. As cryptographic capabilities were incrementally introduced across releases (atomic key wrapping, passphrase re-keying, TOFU key pinning, and multi-KID blind indexing), all static utility functions were appended directly onto the monolithic `CKeyManager` class.
 
 This monolithic layout causes several operational and maintenance drawbacks:
 1. **High Token & Context Consumption**: Even bounded file reads by developers and AI agents require scrolling across 9 completely unrelated cryptographic domains.

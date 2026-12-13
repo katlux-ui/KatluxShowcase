@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import KToastContainer from '../../src/runtime/presets/default/components/KToastContainer/KToastContainer.vue'
-import { useToast } from '../../src/runtime/composables/useToast'
+import KToastContainer from '#toolkit/presets/default/components/KToastContainer/KToastContainer.vue'
+import { useToast } from '#toolkit/composables/useToast'
 
 describe('KToastContainer Component Unit Tests', () => {
 	beforeEach(() => {

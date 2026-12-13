@@ -38,6 +38,10 @@ const props = defineProps<{
 	updatePosition?: () => void
 }>()
 
+defineEmits<{
+	(e: 'update:isOpen', value: boolean): void
+}>()
+
 const isMounted = ref(false)
 const dropdownEl = ref<Element | null>(null)
 let resizeObserver: ResizeObserver | null = null

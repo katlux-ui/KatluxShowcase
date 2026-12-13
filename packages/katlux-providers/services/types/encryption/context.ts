@@ -1,7 +1,13 @@
 import type { IEncryptedPayload, TKeyProvider, IDecryptErrorInfo } from './envelope'
-import type { IKeyPair, IKeyPinningStore, IVerifyAndPinOptions } from './keyring'
-import type { TRangeBucketConfig } from './search'
-import type { TEncryptionAlgorithm, TKdfStrategy, TKdfHash } from './algorithms'
+import type { IKeyPair, TCbcKeyProvider, IKeyPinningStore, IVerifyAndPinOptions } from './keyring'
+import type {
+	TRangeBucketConfig,
+	IRangeBucketPolicyOverride,
+	IBlindIndexFieldConfig,
+	IBlindIndexKeyring,
+	ITrigramFieldConfig
+} from './search'
+import type { TEncryptionAlgorithm, TProviderEncryptionAlgorithm, TKdfStrategy, TKdfHash } from './algorithms'
 
 /**
  * Shared constructor, keyring, KDF, policy, and asymmetric-security options
@@ -21,7 +27,9 @@ export interface IBaseEncryptionProviderOptions {
 	allowedAlgorithms?: TEncryptionAlgorithm[]
 	/**
 	 * Dedicated HMAC key for search indexing and blind index computation.
-	 * Required when searchIndex is enabled. Must never default to or share the AES data encryption key.
+	 * Used only for fields explicitly opted into `blindIndexFields` and/or `trigramFields`
+	 * (unlisted encrypted fields remain pure randomized AEAD ciphertext with zero companion search tokens).
+	 * Must never default to or share the AES data encryption key.
 	 */
 	hmacKey?: TKeyProvider
 	/**
@@ -33,7 +41,7 @@ export interface IBaseEncryptionProviderOptions {
 	kdf?: TKdfStrategy
 	/**
 	 * Number of PBKDF2 iterations for cipher key derivation and CSearchIndex blind-index HMAC derivation
-	 * (default: 310,000 per OWASP recommendation).
+	 * (default: 600,000 per OWASP recommendation; enforced within [1,000, maxAllowedIterations] without clamping).
 	 * Edge/serverless runtimes such as Cloudflare Workers cap WebCrypto PBKDF2 at 100,000 iterations and will throw
 	 * NotSupportedError on the server unless lowered (e.g., `100_000`) or `kdf: 'hkdf'` is used for high-entropy secrets.
 	 */
@@ -54,16 +62,51 @@ export interface IBaseEncryptionProviderOptions {
 	maxSaltDerivations?: number
 	/** Optional key-pinning store for Trust On First Use (TOFU) public key verification in asymmetric providers */
 	pinningStore?: IKeyPinningStore
-	/** Entity / peer identifier used when pinning or verifying recipient public keys (defaults to resolved kid/keyId if omitted) */
+	/** Explicit peer/entity identifier required when pinning or verifying recipient public keys (never defaults to kid or 'default') */
 	pinEntityId?: string
+	/** Optional dedicated peer/entity identifier for pinning senderVerifyPublicKey on decryption (falls back to pinEntityId when omitted) */
+	senderPinEntityId?: string
 	/** Additional options forwarded to CKeyManager.verifyAndPinKey (trustedAuthorities, fetchAttestation, onPinChange, clockSkewMs, etc.) */
 	pinningOptions?: Partial<Omit<IVerifyAndPinOptions, 'store'>> & { store?: IKeyPinningStore }
 	/** Optional ECDSA private key used to sign outbound RSA/ECDH envelopes */
 	senderSigningPrivateKey?: CryptoKey
-	/** Optional ECDSA public key used to verify inbound RSA/ECDH envelope signatures */
+	/** Optional ECDSA public key used to verify inbound RSA/ECDH envelope signatures. Configuring this key automatically enforces mandatory sender signature verification by default. */
 	senderVerifyPublicKey?: CryptoKey
-	/** When true, RSA/ECDH decryption rejects envelopes without a valid sender signature */
+	/** Controls whether RSA/ECDH decryption rejects envelopes without a valid sender signature. Defaults to true whenever senderVerifyPublicKey is configured (and cannot be disabled under strict: true). */
 	requireSenderSignature?: boolean
+	/** Optional explicit recipient identifier bound into outbound sender signatures and enforced on inbound verification (defaults to recipient public-key fingerprint) */
+	recipientId?: string
+	/** Optional TTL (in milliseconds) stamped as signatureExpiresAt = signedAt + signatureTtlMs on outbound signed envelopes */
+	signatureTtlMs?: number
+	/** Optional maximum allowed age (in milliseconds) for inbound signed envelopes (now - signedAt <= maxSignatureAgeMs + signatureClockSkewMs) */
+	maxSignatureAgeMs?: number
+	/** Optional clock skew tolerance (in milliseconds) for signature freshness validation (defaults to 300,000ms / 5 minutes) */
+	signatureClockSkewMs?: number
+	/** Optional reference epoch timestamp (ms) for deterministic signature freshness stamping/validation (defaults to Date.now()) */
+	signatureNow?: number
+}
+
+export type ICWebCryptoAESCBCOptions = IBaseEncryptionProviderOptions
+
+export interface IDerivedCBCKeys {
+	encKey: CryptoKey
+	macKey: CryptoKey
+	salt?: string
+	kdf?: string
+	iter?: number
+	keyId?: string
+}
+
+/**
+ * Options controlling deterministic AAD URL normalization.
+ */
+export interface INormalizeUrlOptions {
+	/**
+	 * Explicit list of query parameter names (case-insensitive) to strip during AAD URL normalization.
+	 * Supports trailing `*` prefix wildcards (e.g. `'utm_*'`).
+	 * By default, all query parameters (including `cb`, `timestamp`, `_`, and `_t`) are preserved.
+	 */
+	stripQueryParams?: readonly string[] | ReadonlySet<string>
 }
 
 /**
@@ -72,13 +115,19 @@ export interface IBaseEncryptionProviderOptions {
  */
 export interface IEncryptionOperationOptions extends IBaseEncryptionProviderOptions {
 	/** Secret key, passphrase, CryptoKey, key pair, or async key provider function */
-	key?: TKeyProvider | IKeyPair
+	key?: TCbcKeyProvider | IKeyPair
 	/**
 	 * Whether to bind the request context (HTTP method and canonical normalized URL as `req:${method}:${normalizedUrl}`) into AEAD Authenticated Additional Data (AAD) on outer transport payloads.
 	 * Defaults to false (opt-in). When enabled (true), mitigates replay and cross-endpoint confusion attacks on outer transport envelopes.
 	 * Decoupled from persistent record/field envelopes to ensure safe GET vs POST/PUT interoperability.
 	 */
 	bindRequestContextAad?: boolean
+	/**
+	 * Explicit list of query parameter names (case-insensitive, supports trailing `*` prefixes such as `'utm_*'`)
+	 * to strip during request-context AAD URL normalization.
+	 * Defaults to undefined (all query parameters including `cb`, `timestamp`, `_`, and `_t` are preserved).
+	 */
+	aadStripQueryParams?: string[]
 	/** Whitelist of specific field names to encrypt/decrypt (e.g. ['name', 'surname']). Any unlisted field remains plaintext. */
 	fields?: string[]
 	/** Whitelist of field names permitted to remain unencrypted in strict mode without triggering security violations (e.g. ['id', '_id']). */
@@ -94,12 +143,12 @@ export interface IEncryptionOperationOptions extends IBaseEncryptionProviderOpti
 	 * Hook invoked whenever decryption fails for an individual field or row.
 	 * Can return a fallback cell value (e.g. sentinel or marker), or string/boolean.
 	 */
-	onDecryptError?: ((info: IDecryptErrorInfo) => any) | boolean | string
+	onDecryptError?: ((info: IDecryptErrorInfo) => unknown) | boolean | string
 	/**
 	 * Authenticated Additional Data (AAD) bound to the ciphertext to prevent field/record swapping.
 	 * Can be static string/buffer or dynamic callback evaluated per record and field.
 	 */
-	aad?: string | Uint8Array | ArrayBuffer | ((record: any, field: string) => string | Uint8Array | ArrayBuffer)
+	aad?: string | Uint8Array | ArrayBuffer | ((record: Record<string, unknown> | undefined, field: string) => string | Uint8Array | ArrayBuffer)
 	/** Sibling record fields to deterministically bind into AEAD additional data (e.g. ['contact_id', 'version']) */
 	aadFields?: string[]
 	/** Optional base AAD prefix when aadFields or dynamic aad is enabled */
@@ -133,22 +182,22 @@ export interface IFieldEncryptionContext extends Omit<IEncryptionContext, 'aadFi
 	/** Target field name being encrypted/decrypted */
 	fieldName?: string
 	/** Sibling record fields (map or array of keys) to deterministically bind into AEAD */
-	aadFields?: Record<string, any> | string[]
+	aadFields?: Record<string, unknown> | string[]
 	/** Optional base AAD prefix */
 	baseAad?: string
 }
 
 export interface IEncryptionProvider {
-	encrypt(data: any, options?: IEncryptionContext): Promise<IEncryptedPayload | any>
-	decrypt(payload: IEncryptedPayload | any, options?: IEncryptionContext): Promise<any>
+	encrypt(data: unknown, options?: IEncryptionContext): Promise<unknown>
+	decrypt(payload: unknown, options?: IEncryptionContext): Promise<unknown>
 	/** Encrypts a single scalar value with contextual AAD binding */
-	encryptField?(value: any, context?: IFieldEncryptionContext): Promise<IEncryptedPayload>
+	encryptField?(value: unknown, context?: IFieldEncryptionContext): Promise<IEncryptedPayload>
 	/** Decrypts a single scalar field envelope with contextual AAD */
-	decryptField?(envelope: IEncryptedPayload, context?: IFieldEncryptionContext): Promise<any>
+	decryptField?(envelope: IEncryptedPayload, context?: IFieldEncryptionContext): Promise<unknown>
 	/** Computes deterministic HMAC-SHA256 blind index hash */
-	computeBlindIndex?(value: any, hmacKey?: CryptoKey | TKeyProvider): Promise<string>
+	computeBlindIndex?(value: unknown, hmacKey?: CryptoKey | TKeyProvider): Promise<string>
 	warmupKey?(options?: IEncryptionContext): Promise<void>
-	isEncrypted?(payload: any): boolean
+	isEncrypted?(payload: unknown): boolean
 	setDefaultKey?(key: TKeyProvider | IKeyPair): void
 	setKeyring?(keys: Record<string, TKeyProvider | IKeyPair>, activeKid?: string): void
 	getKeyring?(): Record<string, TKeyProvider | IKeyPair> | undefined
@@ -176,14 +225,42 @@ export interface IProviderEncryptionOptions extends IEncryptionOperationOptions 
 	 * at rest before persisting into IndexedDB/storage, and decrypts them upon flush.
 	 */
 	encryptBinary?: boolean
-	/** Enable HMAC-SHA256 blind indexing and trigram search index on encrypted fields for local DataProviders */
+	/**
+	 * Controls HMAC-SHA256 search indexing behavior.
+	 * Set to `false` to disable search-index token generation even when `hmacKey` or field lists are present.
+	 * Fields to index must still be explicitly declared via `blindIndexFields` and/or `trigramFields` —
+	 * setting `searchIndex: true` or `hmacKey` alone never auto-indexes every field in `fields`.
+	 */
 	searchIndex?: boolean
+	/**
+	 * Explicit opt-in list or per-field keyring/column map of encrypted fields for deterministic
+	 * HMAC-SHA256 blind-index (`*_bidx`) equality tokens (`==`, `!=`, `in`, `nin`).
+	 * - `string[]`: Derives a keyring from `hmacKey` and builds `${field}_bidx` configs strictly for these fields.
+	 * - `Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring>`: Explicit per-field keyring/column map.
+	 * Unlisted encrypted fields remain pure randomized AEAD ciphertext with zero blind-index tokens.
+	 */
+	blindIndexFields?: string[] | Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring>
+	/**
+	 * Explicit opt-in list or per-field keyring/column map of encrypted fields for HMAC-SHA256
+	 * trigram (`*_trigrams`) substring search tokens (`contains`, `like`).
+	 * - `string[]`: Derives a keyring from `hmacKey` and builds `${field}_trigrams` configs strictly for these fields.
+	 * - `Record<string, ITrigramFieldConfig | IBlindIndexKeyring>`: Explicit per-field keyring/column map.
+	 * Unlisted encrypted fields remain pure randomized AEAD ciphertext with zero trigram tokens.
+	 */
+	trigramFields?: string[] | Record<string, ITrigramFieldConfig | IBlindIndexKeyring>
 	/**
 	 * Explicitly permits sending plaintext filters for encrypted fields in outbound server queries
 	 * when no searchable encryption rewrite configuration is available (in non-strict mode).
 	 * Defaults to false (fail-closed: throws ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK).
 	 */
 	allowPlaintextServerFilter?: boolean
+	/**
+	 * Explicitly permits forwarding server-side sort clauses on unindexed encrypted fields
+	 * (in non-strict mode). Defaults to false (fail-closed: throws ERR_ENCRYPTED_SORT_UNSUPPORTED).
+	 * Encrypted fields configured with `rangeBuckets` / `shadowBuckets` are automatically rewritten
+	 * to their coarse bucket column instead of forwarding raw ciphertext sorts.
+	 */
+	allowPlaintextServerSort?: boolean
 	/**
 	 * Whether to allow matching against unscoped legacy blind index tokens (without field domain separation).
 	 * Defaults to false for security (prevents cross-field and equality-vs-trigram token collisions).
@@ -194,6 +271,12 @@ export interface IProviderEncryptionOptions extends IEncryptionOperationOptions 
 	 * on encrypted fields directly without requiring blind indexing.
 	 */
 	decryptedCache?: boolean
+	/**
+	 * Maximum number of decrypted rows retained in the bounded LRU cache when `decryptedCache` is enabled.
+	 * Defaults to 5000. Datasets exceeding this limit are still filtered, sorted, and paginated accurately
+	 * via on-the-fly chunked decryption without exceeding the cache bound.
+	 */
+	maxDecryptedCacheSize?: number
 	/** Target locale for case conversion (e.g. 'tr', 'az', 'en', etc.) */
 	locale?: string
 	/** When true, folds non-ASCII and accented characters to their standard ASCII equivalents */
@@ -220,6 +303,8 @@ export interface IProviderEncryptionOptions extends IEncryptionOperationOptions 
 	shadowBuckets?: Record<string, TRangeBucketConfig>
 	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
 	allowSensitiveBucket?: boolean
+	/** Schema/configuration-driven range bucket security policy override */
+	rangeBucketPolicy?: IRangeBucketPolicyOverride
 	/**
 	 * Set to true if API endpoints or data sources return pre-encrypted ciphertext envelopes.
 	 * When true, DataProviders decrypt search fields during ingest to populate CSearchIndex.
@@ -227,8 +312,8 @@ export interface IProviderEncryptionOptions extends IEncryptionOperationOptions 
 	preEncrypted?: boolean
 	/** Minimum query length for trigram substring searches (default: 3). Queries shorter than this use fallback verification. */
 	minSearchLength?: number
-	/** Cryptographic algorithm identifier (defaults to 'AES-GCM') */
-	algorithm?: TEncryptionAlgorithm
+	/** Strict cryptographic algorithm identifier (defaults to `EEncryptionAlgorithm.AES_GCM` / `'AES-GCM'`) */
+	algorithm?: TProviderEncryptionAlgorithm
 	/** Custom cipher adapter implementing IEncryptionProvider (e.g. CRSAEncryptionProvider, CECDHEncryptionProvider, CWebCryptoAESCBCProvider) */
 	customProvider?: IEncryptionProvider
 	/** Whether to use synchronous Node.js crypto provider (CNodeCryptoEncryptionProvider) */

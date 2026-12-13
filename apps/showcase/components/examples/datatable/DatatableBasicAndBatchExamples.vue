@@ -129,7 +129,7 @@ ShowcaseViewer(title="Datatable with Custom Cell Slots")
 				.name-cell
 					KIcon(iconname="user" :width="16" :height="16")
 					strong {{ value }}
-			template(#cell-email="{ value, row }")
+			template(#cell-email="{ value }")
 				a.email-link(:href="`mailto:${value}`") {{ value }}
 	template(#code)
 		CodeBlock
@@ -232,7 +232,7 @@ const rowActions: IKDatatableAction[] = [
 		icon: 'trash',
 		type: 'danger',
 		iconOnly: true,
-		visible: (row: TDataRow) => row.id % 2 === 0,
+		visible: (row: TDataRow) => Number(row.id) % 2 === 0,
 		action: (selectedRow: TDataRow) => { console.log('delete', selectedRow) }
 	}
 ]
@@ -243,7 +243,7 @@ const bulkActions: IKDatatableAction[] = [
 		icon: 'trash',
 		type: 'danger',
 		iconOnly: true,
-		visible: (row: TDataRow) => row.id % 2 === 0,
+		visible: (row: TDataRow) => Number(row.id) % 2 === 0,
 		action: (selectedRows: TDataRow[], selectAll: boolean, filter?: IDataFilter | null) => {
 			console.log('delete', selectedRows, selectAll, filter)
 		}
@@ -348,8 +348,8 @@ serverSideDataProvider.setAPIUrl('/api/exampleDataList')
 const filteredCount = ref(0)
 const totalCount = ref(0)
 const updateCounts = () => {
-	filteredCount.value = (clientSideDataProvider as any).filteredData?.length ?? (clientSideDataProvider as any).filteredData?.value?.length ?? clientSideDataProvider.rowCount ?? 0
-	totalCount.value = (clientSideDataProvider as any).allData?.length ?? (clientSideDataProvider as any).allData?.value?.length ?? clientSideDataProvider.rowCount ?? 0
+	filteredCount.value = clientSideDataProvider.filteredData?.length ?? clientSideDataProvider.rowCount ?? 0
+	totalCount.value = clientSideDataProvider.allData?.length ?? clientSideDataProvider.rowCount ?? 0
 }
 clientSideDataProvider.subscribe(updateCounts)
 updateCounts()
@@ -476,24 +476,24 @@ const virtualBulkActions: IKDatatableAction[] = [
 	font-size: 12px;
 	font-weight: 600;
 	&.badge-info {
-		background: rgba(59, 130, 246, 0.12);
-		color: var(--info-color, #2563eb);
-		border: 1px solid rgba(59, 130, 246, 0.25);
+		background: var(--info-color-light);
+		color: var(--blue-900);
+		border: 1px solid var(--blue-300);
 	}
 	&.badge-loading {
-		background: rgba(245, 158, 11, 0.12);
-		color: var(--warning-color, #d97706);
-		border: 1px solid rgba(245, 158, 11, 0.25);
+		background: var(--warning-color-light);
+		color: var(--yellow-900);
+		border: 1px solid var(--yellow-300);
 	}
 	&.badge-completed {
-		background: rgba(16, 185, 129, 0.12);
-		color: var(--success-color, #059669);
-		border: 1px solid rgba(16, 185, 129, 0.25);
+		background: var(--success-color-light);
+		color: var(--green-900);
+		border: 1px solid var(--green-300);
 	}
 	&.badge-batches {
-		background: rgba(139, 92, 246, 0.12);
-		color: #7c3aed;
-		border: 1px solid rgba(139, 92, 246, 0.25);
+		background: var(--primary-100);
+		color: var(--primary-900);
+		border: 1px solid var(--primary-300);
 	}
 }
 .batch-progress-container {

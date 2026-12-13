@@ -1,13 +1,14 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
+import { asCacheContext, extractCacheEvent } from './cacheContextHelpers'
 
 export class CApplicationCache extends ACacheProvider {
 	private static instance: CApplicationCache | null = null
-	private static _storage: Map<string, ICacheEntry<any>> | null = null
+	private static _storage: Map<string, ICacheEntry<unknown>> | null = null
 
-	private static get storage(): Map<string, ICacheEntry<any>> {
+	private static get storage(): Map<string, ICacheEntry<unknown>> {
 		if (!this._storage) {
-			this._storage = new Map<string, ICacheEntry<any>>()
+			this._storage = new Map<string, ICacheEntry<unknown>>()
 		}
 		return this._storage
 	}
@@ -21,7 +22,7 @@ export class CApplicationCache extends ACacheProvider {
 
 	static readonly MAX_ENTRIES = 10000
 
-	public static getSnapshot(): Map<string, ICacheEntry<any>> {
+	public static getSnapshot(): Map<string, ICacheEntry<unknown>> {
 		return this.storage
 	}
 
@@ -48,14 +49,18 @@ export class CApplicationCache extends ACacheProvider {
 
 	private constructor() {
 		super()
+		if (this.isServer()) {
+			this.runInitialCleanup('CApplicationCache')
+		}
 	}
 
-	private isServer(context?: any): boolean {
-		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
-		return (typeof window === 'undefined') || !!event || !!context?.ssrContext || (typeof import.meta !== 'undefined' && !!(import.meta as any).server)
+	private isServer(context?: unknown): boolean {
+		const ctx = asCacheContext(context)
+		const event = extractCacheEvent(context)
+		return (typeof window === 'undefined') || !!event || !!ctx?.ssrContext || (typeof import.meta !== 'undefined' && !!import.meta.server)
 	}
 
-	async getKeyList(context?: any): Promise<Array<string>> {
+	async getKeyList(context?: unknown): Promise<Array<string>> {
 		if (!this.isServer(context)) return []
 		const prefix = 'cache:'
 		const storage = CApplicationCache.storage
@@ -64,7 +69,7 @@ export class CApplicationCache extends ACacheProvider {
 			.map(key => key.substring(prefix.length))
 	}
 
-	async get<T>(key: string, context?: any): Promise<T | null> {
+	async get<T>(key: string, context?: unknown): Promise<T | null> {
 		if (this.isServer(context)) {
 			const prefixedKey = 'cache:' + key
 			const storage = CApplicationCache.storage
@@ -85,7 +90,7 @@ export class CApplicationCache extends ACacheProvider {
 		return null
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
+	async set<T>(key: string, data: T, lifetime: number, context?: unknown): Promise<void> {
 		if (this.isServer(context)) {
 			const storage = CApplicationCache.storage
 			if (storage.size >= CApplicationCache.MAX_ENTRIES) {
@@ -111,14 +116,14 @@ export class CApplicationCache extends ACacheProvider {
 		}
 	}
 
-	async remove(key: string, context?: any): Promise<void> {
+	async remove(key: string, context?: unknown): Promise<void> {
 		if (this.isServer(context)) {
 			const prefixedKey = 'cache:' + key
 			CApplicationCache.storage.delete(prefixedKey)
 		}
 	}
 
-	async removeByPrefix(prefix: string, context?: any): Promise<void> {
+	async removeByPrefix(prefix: string, context?: unknown): Promise<void> {
 		if (this.isServer(context)) {
 			const fullPrefix = 'cache:' + prefix
 			const storage = CApplicationCache.storage
@@ -136,7 +141,7 @@ export class CApplicationCache extends ACacheProvider {
 		}
 	}
 
-	async getRemainingTime(key: string, context?: any): Promise<number | null> {
+	async getRemainingTime(key: string, context?: unknown): Promise<number | null> {
 		if (this.isServer(context)) {
 			const prefixedKey = 'cache:' + key
 			const storage = CApplicationCache.storage
@@ -147,7 +152,7 @@ export class CApplicationCache extends ACacheProvider {
 		return null
 	}
 
-	async cleanupExpired(context?: any): Promise<void> {
+	async cleanupExpired(context?: unknown): Promise<void> {
 		if (this.isServer(context)) {
 			CApplicationCache.purgeExpiredEntries()
 		}

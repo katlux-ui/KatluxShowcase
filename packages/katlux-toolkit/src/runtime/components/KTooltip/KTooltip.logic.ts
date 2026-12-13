@@ -1,11 +1,8 @@
-import { ref, computed, onMounted, onUnmounted, type PropType } from 'vue'
-import { resolveElement, type DomTargetLike } from '../../utils/dom'
+import { ref, computed, onMounted, onUnmounted, getCurrentInstance, type PropType } from 'vue'
+import type { DomTargetLike, KTooltipProps } from '@katlux/toolkit/types'
+import { resolveElement } from '../../utils/dom'
 
-export interface KTooltipProps {
-	text: string
-	position: 'top' | 'bottom' | 'left' | 'right'
-	disabled: boolean
-}
+export type { KTooltipProps } from '@katlux/toolkit/types'
 
 export const KTooltipDefaultProps = {
 	text: {
@@ -59,17 +56,19 @@ export function useKTooltipLogic(props: KTooltipProps) {
 		}
 	}
 
-	onMounted(() => {
-		if (typeof window !== 'undefined') {
-			window.addEventListener('scroll', handleScroll, true)
-		}
-	})
+	if (getCurrentInstance()) {
+		onMounted(() => {
+			if (typeof window !== 'undefined') {
+				window.addEventListener('scroll', handleScroll, true)
+			}
+		})
 
-	onUnmounted(() => {
-		if (typeof window !== 'undefined') {
-			window.removeEventListener('scroll', handleScroll, true)
-		}
-	})
+		onUnmounted(() => {
+			if (typeof window !== 'undefined') {
+				window.removeEventListener('scroll', handleScroll, true)
+			}
+		})
+	}
 
 	const tooltipStyle = computed(() => {
 		const baseStyle: Record<string, string> = {

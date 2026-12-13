@@ -111,16 +111,53 @@ function skipBalancedBlock(content: string, startIdx: number, openChar: string, 
 	return content.length
 }
 
+const MAX_LOCALE_OBJECT_DEPTH = 64
+
+function buildLineStarts(content: string): number[] {
+	const starts = [0]
+	for (let i = 0; i < content.length; i++) {
+		if (content.charCodeAt(i) === 10) {
+			starts.push(i + 1)
+		}
+	}
+	return starts
+}
+
+function lineNumberFromStarts(lineStarts: number[], offset: number): number {
+	let lo = 0
+	let hi = lineStarts.length - 1
+	while (lo <= hi) {
+		const mid = (lo + hi) >>> 1
+		if (lineStarts[mid] <= offset) {
+			lo = mid + 1
+		} else {
+			hi = mid - 1
+		}
+	}
+	return Math.max(1, hi + 1)
+}
+
 function parseObjectEntries(
 	content: string,
 	openBraceIdx: number,
 	locale: string,
 	prefix: string[],
 	isJson: boolean,
-	out: ILocaleKeyFact[]
+	out: ILocaleKeyFact[],
+	lineStarts: number[],
+	depth: number = 0,
+	deadlineMs?: number
 ): number {
+	if (depth >= MAX_LOCALE_OBJECT_DEPTH) {
+		return skipBalancedBlock(content, openBraceIdx, '{', '}')
+	}
+
 	let i = openBraceIdx + 1
+	let iterations = 0
 	while (i < content.length) {
+		if (deadlineMs !== undefined && (++iterations & 255) === 0 && Date.now() >= deadlineMs) {
+			return content.length
+		}
 		i = skipWsAndComments(content, i, isJson)
 		if (i >= content.length) break
 
@@ -152,7 +189,7 @@ function parseObjectEntries(
 			continue
 		}
 
-		const keyLineStart = lineNumberAt(content, keyStart)
+		const keyLineStart = lineNumberFromStarts(lineStarts, keyStart)
 		i = skipWsAndComments(content, i, isJson)
 		if (content[i] !== ':') {
 			while (i < content.length && content[i] !== ',' && content[i] !== '}') i++
@@ -166,24 +203,24 @@ function parseObjectEntries(
 		const valCh = content[i]
 
 		if (valCh === '{') {
-			i = parseObjectEntries(content, i, locale, [...prefix, keyName], isJson, out)
+			i = parseObjectEntries(content, i, locale, [...prefix, keyName], isJson, out, lineStarts, depth + 1, deadlineMs)
 		} else if (valCh === '"' || valCh === "'" || (!isJson && valCh === '`')) {
 			const strRes = readQuotedString(content, i)
-			const lineEnd = lineNumberAt(content, Math.max(keyStart, strRes.endIdx - 1))
+			const lineEnd = lineNumberFromStarts(lineStarts, Math.max(keyStart, strRes.endIdx - 1))
 			if (keyName) {
 				out.push({ key: fullKey, locale, lineStart: keyLineStart, lineEnd })
 			}
 			i = strRes.endIdx
 		} else if (valCh === '[') {
 			const endIdx = skipBalancedBlock(content, i, '[', ']')
-			const lineEnd = lineNumberAt(content, Math.max(keyStart, endIdx - 1))
+			const lineEnd = lineNumberFromStarts(lineStarts, Math.max(keyStart, endIdx - 1))
 			if (keyName) {
 				out.push({ key: fullKey, locale, lineStart: keyLineStart, lineEnd })
 			}
 			i = endIdx
 		} else {
 			while (i < content.length && content[i] !== ',' && content[i] !== '}' && content[i] !== '\n') i++
-			const lineEnd = lineNumberAt(content, Math.max(keyStart, i - 1))
+			const lineEnd = lineNumberFromStarts(lineStarts, Math.max(keyStart, i - 1))
 			if (keyName) {
 				out.push({ key: fullKey, locale, lineStart: keyLineStart, lineEnd })
 			}
@@ -195,15 +232,20 @@ function parseObjectEntries(
 /**
  * Parses a JSON or TS/JS locale dictionary file and returns flattened keys with 1-based line ranges.
  */
-export function analyzeLocaleFile(relPath: string, content: string): { localeKeys: ILocaleKeyFact[] } {
+export function analyzeLocaleFile(
+	relPath: string,
+	content: string,
+	deadlineMs?: number
+): { localeKeys: ILocaleKeyFact[] } {
 	const localeKeys: ILocaleKeyFact[] = []
 	const isJson = relPath.toLowerCase().endsWith('.json')
 	const fallbackLocale = inferLocaleFromPath(relPath)
+	const lineStarts = buildLineStarts(content)
 
 	if (isJson) {
 		const firstBrace = content.indexOf('{')
 		if (firstBrace !== -1) {
-			parseObjectEntries(content, firstBrace, fallbackLocale, [], true, localeKeys)
+			parseObjectEntries(content, firstBrace, fallbackLocale, [], true, localeKeys, lineStarts, 0, deadlineMs)
 		}
 		return { localeKeys }
 	}
@@ -215,20 +257,21 @@ export function analyzeLocaleFile(relPath: string, content: string): { localeKey
 	let matchedNamed = false
 
 	while ((m = namedExportRe.exec(content)) !== null) {
+		if (deadlineMs !== undefined && Date.now() >= deadlineMs) break
 		const braceIdx = content.indexOf('{', m.index + m[0].length - 1)
 		if (braceIdx === -1) continue
 		matchedNamed = true
 		const loc = m[1]
-		const endIdx = parseObjectEntries(content, braceIdx, loc, [], false, localeKeys)
+		const endIdx = parseObjectEntries(content, braceIdx, loc, [], false, localeKeys, lineStarts, 0, deadlineMs)
 		namedExportRe.lastIndex = endIdx
 	}
 
-	if (!matchedNamed) {
+	if (!matchedNamed && (deadlineMs === undefined || Date.now() < deadlineMs)) {
 		const defaultRe = /(?:export\s+default(?:\s+defineI18nLocale\s*\([^)]*=>\s*\(?)?|module\.exports\s*=)\s*\{/m
 		const dm = defaultRe.exec(content)
 		const braceIdx = dm ? content.indexOf('{', dm.index + dm[0].length - 1) : content.indexOf('{')
 		if (braceIdx !== -1) {
-			parseObjectEntries(content, braceIdx, fallbackLocale, [], false, localeKeys)
+			parseObjectEntries(content, braceIdx, fallbackLocale, [], false, localeKeys, lineStarts, 0, deadlineMs)
 		}
 	}
 

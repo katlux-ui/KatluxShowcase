@@ -26,10 +26,13 @@
 | `context` | `Record<string, unknown>` | `undefined` | Framework-agnostic SSR context (React SSR state, Next.js context, or Nuxt app instance) |
 | `nuxtApp` | `unknown` | `undefined` | *(Deprecated, use `context`)* Nuxt app instance for backward compatibility |
 | `refreshOnMutation` | `boolean` | `true` | Reload data after `create`/`update`/`delete` |
+| `maxCandidateRefillPages` | `number` | `3` | Maximum sequential server page fetches per page load or range fill during encrypted candidate verification (hard cap: `20`) |
 
 ### State Properties (Pure native TypeScript properties)
 - **`pageData`**: `T[]` - Current visible slice of data.
-- **`rowCount`**: `number` - Total results (filtered count or server total).
+- **`rowCount`**: `number` - Total results (filtered count or server total; upper-bound approximation when `isRowCountApproximate` is `true`).
+- **`isRowCountApproximate`**: `boolean` - `true` when server-side encrypted candidate verification is active and unverified server candidate pages remain (`rowCount` is an upper bound); transitions to `false` once the candidate stream is exhausted or when post-verification is not active.
+- **`rowCountMeta`**: `IRowCountMeta` - Structured accuracy metadata (`accuracy: 'exact' | 'approximate'`, `verifiedCount`, `upperBound`, `hasMore`, `refillCapped`, `refillPagesFetched`).
 - **`loading`**: `boolean` - Active data operation status.
 - **`error`**: `Error | unknown` - Last error encountered during fetch.
 - **`currentPage`**: `number` - Active page index (1-based).
@@ -37,6 +40,7 @@
 - **`filter`**: `IDataFilter | null` - Active filter configuration.
 - **`sortList`**: `IDataSort[]` - Active multi-column sort array.
 - **`stateVersion`**: `number` - Monotonically increasing version counter incremented on every `notify()` or mutation.
+- **`hasPendingDebounce`**: `boolean` - Readonly indicator that is `true` while a debounced `setFilter` or `setSortList` load has not yet executed (cleared when the debounced load fires or `cancelPending()` is called).
 - **`SSR`**: `boolean` - Server-side rendering flag.
 
 > **Architecture Note (Headless Data Layer & Client/Server Parity)**:
@@ -53,6 +57,7 @@
 - **`batchUpdates<R>(fn: () => R): R`**: Batches multiple state updates or mutations so that `notify()` and subscriber events fire exactly once upon completion rather than on every state change. Supports nested calls and asynchronous handlers.
 - **`loadPageData(options?)`**: (Abstract) Core logic for data retrieval. Supports `{ disableCache: true }` to force a fresh fetch.
 - **`refresh(hardRefresh?: boolean)`**: Re-runs the last request and reloads data. Cache will only be overridden if `hardRefresh` is true.
+- **`cancelPending()`**: Cancels any pending debounced filter/sort loads and clears `hasPendingDebounce`.
 - **`subscribe(listener: (provider) => void): () => void`**: Subscribes a listener to provider state updates. Returns an unsubscribe function.
 - **`notify()`**: Dispatches current state to all active subscribers and increments `stateVersion`.
 - **`onSortChanged(listener: (sortList: IDataSort[]) => void): () => void`**: Subscribes specifically to sort changes.
@@ -63,5 +68,13 @@
 - **`onStateChange(listener: TDataProviderStateChangeListener<T>): () => void`**: Subscribes specifically to state change events, providing an array of changed keys. Returns unsubscribe function.
 - **`serializeState(): string`**: Serializes active pagination, filters, and sorts to a URL query string (e.g. `page=2&pageSize=25`).
 - **`deserializeState(serialized: string, options?: IDataProviderSetStateOptions): void`**: Restores provider state from a URL query string.
+
+### Protected Extension Hooks (Subclassing Only)
+> [!NOTE]
+> The following `protected` methods are internal extension hooks intended strictly for custom subclasses extending `ADataProvider`, not for standard consumer usage.
+- **`protected onFilterUpdated(): void`**: Lifecycle hook invoked whenever `filter` or `locale` changes. Subclasses override this to mark filter/sort caches dirty or invalidate unpaginated caches.
+- **`protected onSortUpdated(): void`**: Lifecycle hook invoked whenever `sortList` or `locale` changes.
+- **`protected _querySignature(): string`**: Returns a deterministic signature of `filter`, `sortList`, and `pageSize` for cache and stale-response validation.
+- **`protected _guardEncryptedSorting(sortList: IDataSort[]): void`**: Emits a warning if sorting is requested on an encrypted field without shadow range buckets or `decryptedCache`.
 
 ---

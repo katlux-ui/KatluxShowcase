@@ -3,7 +3,8 @@
  */
 
 import { join } from 'node:path'
-import { existsSync, readFileSync } from 'node:fs'
+import { WorkspaceFS } from '../../utils/workspaceFs.js'
+import { safeJsonParse } from '../../utils/safeJson.js'
 import { redactCommentMessage } from '../redact.js'
 import type { TFileKind, IPackageVersionGate, IAnnotationFact } from '../types.js'
 
@@ -109,37 +110,49 @@ export function resolveInstalledPackageVersion(
 
 	let resolvedVersion: string | undefined
 
+	let wfs: WorkspaceFS | null = null
 	try {
-		const nmPkgPath = join(root, 'node_modules', packageName, 'package.json')
-		if (existsSync(nmPkgPath)) {
-			const raw = readFileSync(nmPkgPath, 'utf-8')
-			const parsed = JSON.parse(raw)
-			if (parsed.version && typeof parsed.version === 'string') {
-				resolvedVersion = parsed.version.trim()
-			}
-		}
+		wfs = new WorkspaceFS(root, { trustedRoot: true })
 	} catch {
-		// ignore
+		wfs = null
 	}
 
-	if (!resolvedVersion) {
+	if (wfs) {
 		try {
-			const rootPkgPath = join(root, 'package.json')
-			if (existsSync(rootPkgPath)) {
-				const raw = readFileSync(rootPkgPath, 'utf-8')
-				const parsed = JSON.parse(raw)
-				const deps = {
-					...(parsed.dependencies || {}),
-					...(parsed.devDependencies || {}),
-					...(parsed.peerDependencies || {})
-				}
-				const spec = deps[packageName]
-				if (spec && typeof spec === 'string') {
-					resolvedVersion = spec.replace(/^[v^~=><\s]+/, '').trim()
+			const nmPkgRel = join('node_modules', packageName, 'package.json')
+			if (wfs.exists(nmPkgRel)) {
+				const raw = wfs.readFile(nmPkgRel, 'utf-8')
+				const parsed = safeJsonParse<{ version?: unknown }>(raw)
+				if (parsed.version && typeof parsed.version === 'string') {
+					resolvedVersion = parsed.version.trim()
 				}
 			}
 		} catch {
 			// ignore
+		}
+
+		if (!resolvedVersion) {
+			try {
+				if (wfs.exists('package.json')) {
+					const raw = wfs.readFile('package.json', 'utf-8')
+					const parsed = safeJsonParse<{
+						dependencies?: Record<string, unknown>
+						devDependencies?: Record<string, unknown>
+						peerDependencies?: Record<string, unknown>
+					}>(raw)
+					const deps = {
+						...(parsed.dependencies || {}),
+						...(parsed.devDependencies || {}),
+						...(parsed.peerDependencies || {})
+					}
+					const spec = deps[packageName]
+					if (spec && typeof spec === 'string') {
+						resolvedVersion = spec.replace(/^[v^~=><\s]+/, '').trim()
+					}
+				}
+			} catch {
+				// ignore
+			}
 		}
 	}
 
@@ -150,12 +163,15 @@ export function resolveInstalledPackageVersion(
 	return resolvedVersion
 }
 
+const MAX_ANNOTATION_LINE_LENGTH = 4096
+
 export function extractAnnotations(
 	content: string,
 	kind: TFileKind,
 	relPath: string,
 	root?: string,
-	packageCache?: Map<string, string>
+	packageCache?: Map<string, string>,
+	deadlineMs?: number
 ): IAnnotationFact[] {
 	const annotations: IAnnotationFact[] = []
 	const lines = content.split('\n')
@@ -169,7 +185,7 @@ export function extractAnnotations(
 
 	let fileTaskId: string | undefined
 	if (isTaskFile) {
-		const taskMatch = relPath.match(/\b([A-Z][A-Z0-9]{1,9}-\d+(?:-\d+)?)\b/)
+		const taskMatch = relPath.match(/(?<![-A-Za-z0-9[])((?=[A-Z0-9]{2,10}-)[A-Z][A-Z0-9]*[A-Z][A-Z0-9]*-\d+(?:-\d+)?)\b/)
 		if (taskMatch && !NON_ISSUE_STANDARD_KEYS.has(taskMatch[1])) {
 			fileTaskId = taskMatch[1]
 		}
@@ -179,7 +195,11 @@ export function extractAnnotations(
 	const TASK_MD_GATE_REGEX = /-\s*\*\*(?:Wait For Package|Blocked By Package)\*\*:\s*`?([^`\r\n]+)`?/i
 
 	for (let i = 0; i < lines.length; i++) {
-		const line = lines[i]
+		if (deadlineMs !== undefined && (i & 127) === 0 && Date.now() >= deadlineMs) {
+			break
+		}
+		const rawLine = lines[i]
+		const line = rawLine.length > MAX_ANNOTATION_LINE_LENGTH ? rawLine.slice(0, MAX_ANNOTATION_LINE_LENGTH) : rawLine
 		const lineNumber = i + 1
 
 		if (isTaskFile) {
@@ -235,7 +255,7 @@ export function extractAnnotations(
 		}
 
 		let taskId: string | undefined
-		const taskMatch = rest.match(/\[?\b([A-Z][A-Z0-9]{1,9}-\d+(?:-\d+)?)\b\]?/)
+		const taskMatch = rest.match(/\[?(?<![-A-Za-z0-9])((?=[A-Z0-9]{2,10}-)[A-Z][A-Z0-9]*[A-Z][A-Z0-9]*-\d+(?:-\d+)?)\b\]?/)
 		if (taskMatch && !NON_ISSUE_STANDARD_KEYS.has(taskMatch[1])) {
 			taskId = taskMatch[1]
 			rest = rest.replace(taskMatch[0], ' ')

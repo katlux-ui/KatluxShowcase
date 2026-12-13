@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
-import KTree from '../../packages/katlux-toolkit/src/runtime/components/KTree/KTree.global.vue'
-import { CTreeClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CTreeClientDataProvider'
+import KTree from '#toolkit/components/KTree/KTree.global.vue'
+import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
 import {
 	registerPresetComponents,
 	clearPresetComponentCache
-} from '../../packages/katlux-toolkit/src/runtime/composables/usePresetComponent'
+} from '#toolkit/composables/usePresetComponent'
 
 describe('TASK-026-2: KTree Global -> Preset Event Binding & WAI-ARIA Keyboard Accessibility', () => {
 	const defaultGlobal = {

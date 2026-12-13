@@ -1,6 +1,7 @@
-import { resolve, relative, isAbsolute, basename } from 'node:path'
+import { resolve, relative, isAbsolute } from 'node:path'
 import { existsSync, realpathSync, readFileSync, statSync, openSync, readSync, closeSync, readdirSync } from 'node:fs'
-import { tmpdir, homedir } from 'node:os'
+import { homedir } from 'node:os'
+import { safeJsonParse } from './safeJson.js'
 
 /**
  * Options for safeReadFile.
@@ -68,14 +69,45 @@ export const SECRET_DENYLIST_PATTERNS = [
 ] as const
 
 /**
+ * Strips a leading Windows drive letter prefix (e.g. `C:`) before NTFS ADS colon checks.
+ */
+function stripDrivePrefix(p: string): string {
+	const trimmed = p.trim()
+	return /^[a-zA-Z]:/.test(trimmed) ? trimmed.slice(2) : trimmed
+}
+
+/**
+ * Returns true if the input path contains a Windows NTFS Alternate Data Stream suffix
+ * (e.g., `.npmrc::$DATA`, `file:$DATA`, `file:stream`) after any leading drive letter.
+ */
+export function hasNtfsAdsPath(p: string): boolean {
+	if (!p || typeof p !== 'string') return false
+	return stripDrivePrefix(p).includes(':')
+}
+
+/**
+ * Immediately rejects Windows NTFS Alternate Data Stream paths without invoking filesystem calls.
+ */
+export function assertNotNtfsAdsPath(p: string): void {
+	if (hasNtfsAdsPath(p)) {
+		throw new Error('Security Error: NTFS Alternate Data Stream paths are strictly forbidden.')
+	}
+}
+
+/**
  * Checks whether a given relative or absolute path matches any pattern on the secret denylist.
- * Evaluates both the file's basename and path components.
+ * Evaluates both the file's basename and path components, stripping any NTFS ADS stream suffixes.
  */
 export function isDenylistedPath(filePath: string): boolean {
-	const normalized = filePath.replace(/\\/g, '/')
-	const base = basename(normalized).toLowerCase()
+	const normalized = filePath.replace(/\\/g, '/').replace(/^[a-zA-Z]:/, '')
+	const stripAds = (seg: string): string => {
+		const colonIdx = seg.indexOf(':')
+		return colonIdx === -1 ? seg : seg.slice(0, colonIdx)
+	}
 
-	const segments = normalized.split('/').filter(Boolean)
+	const segments = normalized.split('/').filter(Boolean).map(stripAds).filter(Boolean)
+	const base = (segments[segments.length - 1] ?? '').toLowerCase()
+
 	for (const segment of segments) {
 		const segLower = segment.toLowerCase()
 		if (
@@ -370,7 +402,13 @@ export function hasInspectableProjectSignals(dir: string): boolean {
 	const pkgPath = resolve(resolved, 'package.json')
 	if (fsSecurityHooks.existsSync(pkgPath)) {
 		try {
-			const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'))
+			const pkg = safeJsonParse<{
+				name?: unknown
+				dependencies?: Record<string, unknown>
+				devDependencies?: Record<string, unknown>
+				scripts?: Record<string, unknown>
+				workspaces?: unknown
+			}>(readFileSync(pkgPath, 'utf-8'))
 			if (
 				typeof pkg.name === 'string' ||
 				(pkg.dependencies && Object.keys(pkg.dependencies).length > 0) ||
@@ -389,19 +427,61 @@ export function hasInspectableProjectSignals(dir: string): boolean {
 
 let pinnedServerRoot = toCanonical(process.cwd())
 
+function isFilesystemRootPath(rawPath: string, resolvedPath: string): boolean {
+	const trimmed = rawPath.trim()
+	if (trimmed === '/' || trimmed === '\\' || /^[a-zA-Z]:[\\/]?$/.test(trimmed)) {
+		return true
+	}
+	return resolvedPath === resolve('/') || /^[a-zA-Z]:[\\/]?$/.test(resolvedPath)
+}
+
+function getCandidateHomeDirs(): string[] {
+	const candidates = new Set<string>()
+	const osHome = homedir()
+	if (osHome) candidates.add(osHome)
+	if (process.env.HOME && isAbsolute(process.env.HOME)) candidates.add(process.env.HOME)
+	if (process.env.USERPROFILE && isAbsolute(process.env.USERPROFILE)) candidates.add(process.env.USERPROFILE)
+	return Array.from(candidates)
+}
+
+function isUserHomeDirPath(targetPath: string, useCanonical: boolean): boolean {
+	const resolvedTarget = useCanonical ? toCanonical(targetPath) : resolve(targetPath)
+	for (const home of getCandidateHomeDirs()) {
+		const resolvedHome = useCanonical ? toCanonical(home) : resolve(home)
+		if (resolvedTarget === resolvedHome) {
+			return true
+		}
+	}
+	return false
+}
+
 /**
  * Pins the server's active workspace root to the given directory.
  * All subsequent `assertSafeWorkspace` calls will reject paths outside this root.
  */
 export function pinServerRoot(cwd: string): string {
 	assertNotUncPath(cwd)
-	const resolved = resolve(cwd)
-	assertNotUncPath(resolved)
-	const isFilesystemRoot = resolved === resolve('/') || /^[a-zA-Z]:\\?$/.test(resolved)
-	if (isFilesystemRoot) {
+	assertNotNtfsAdsPath(cwd)
+	if (isFilesystemRootPath(cwd, cwd)) {
 		throw new Error(`Security Error: Root filesystem "${cwd}" is not an allowed workspace directory.`)
 	}
-	pinnedServerRoot = toCanonical(resolved)
+	const resolved = resolve(cwd)
+	assertNotUncPath(resolved)
+	assertNotNtfsAdsPath(resolved)
+	if (isFilesystemRootPath(cwd, resolved)) {
+		throw new Error(`Security Error: Root filesystem "${cwd}" is not an allowed workspace directory.`)
+	}
+	if (isUserHomeDirPath(resolved, false)) {
+		throw new Error(`Security Error: User home directory "${cwd}" cannot be used as a workspace root.`)
+	}
+	const canonical = toCanonical(resolved)
+	if (isFilesystemRootPath(canonical, canonical)) {
+		throw new Error(`Security Error: Root filesystem "${cwd}" is not an allowed workspace directory.`)
+	}
+	if (isUserHomeDirPath(canonical, true)) {
+		throw new Error(`Security Error: User home directory "${cwd}" cannot be used as a workspace root.`)
+	}
+	pinnedServerRoot = canonical
 	return pinnedServerRoot
 }
 
@@ -424,44 +504,61 @@ export function setTestServerRoot(cwd: string): string {
  */
 export function assertSafeWorkspace(cwd: string = process.cwd()): string {
 	assertNotUncPath(cwd)
-
-	const resolved = resolve(cwd)
-	assertNotUncPath(resolved)
-
-	const isFilesystemRoot = resolved === resolve('/') || /^[a-zA-Z]:\\?$/.test(resolved)
-	if (isFilesystemRoot) {
+	assertNotNtfsAdsPath(cwd)
+	if (isFilesystemRootPath(cwd, cwd)) {
 		throw new Error(`Security Error: Root filesystem "${cwd}" is not an allowed workspace directory.`)
 	}
 
-	const canonicalTarget = toCanonical(resolved)
+	const resolved = resolve(cwd)
+	assertNotUncPath(resolved)
+	assertNotNtfsAdsPath(resolved)
 
-	if (isDescendantOf(pinnedServerRoot, canonicalTarget)) {
-		return resolved
+	if (isFilesystemRootPath(cwd, resolved)) {
+		throw new Error(`Security Error: Root filesystem "${cwd}" is not an allowed workspace directory.`)
+	}
+	if (isUserHomeDirPath(resolved, false)) {
+		throw new Error(`Security Error: User home directory "${cwd}" cannot be used as a workspace root.`)
 	}
 
-	throw new Error(
-		`Security Error: Directory "${cwd}" is outside the allowed project workspace (${pinnedServerRoot}).`
-	)
+	const canonicalTarget = toCanonical(resolved)
+	if (isFilesystemRootPath(canonicalTarget, canonicalTarget)) {
+		throw new Error(`Security Error: Root filesystem "${cwd}" is not an allowed workspace directory.`)
+	}
+
+	if (!isDescendantOf(pinnedServerRoot, canonicalTarget)) {
+		throw new Error(
+			`Security Error: Directory "${cwd}" is outside the allowed project workspace (${pinnedServerRoot}).`
+		)
+	}
+
+	if (isUserHomeDirPath(canonicalTarget, true)) {
+		throw new Error(`Security Error: User home directory "${cwd}" cannot be used as a workspace root.`)
+	}
+
+	return resolved
 }
 
 /**
  * Stricter inspection root validation for workspace introspection crawlers.
- * Rejects UNC paths, filesystem root, user home directory, and empty/unrecognized directories.
+ * Rejects UNC paths, NTFS ADS paths, filesystem root, user home directory, and empty/unrecognized directories.
  */
 export function assertInspectableRoot(cwd: string = process.cwd()): string {
 	assertNotUncPath(cwd)
+	assertNotNtfsAdsPath(cwd)
+	if (isFilesystemRootPath(cwd, cwd)) {
+		throw new Error(`Security Error: Root filesystem "${cwd}" is not an allowed workspace directory.`)
+	}
 
 	const resolved = resolve(cwd)
 	assertNotUncPath(resolved)
+	assertNotNtfsAdsPath(resolved)
 
-	const isFilesystemRoot = resolved === resolve('/') || /^[a-zA-Z]:\\?$/.test(resolved)
-	if (isFilesystemRoot) {
+	if (isFilesystemRootPath(cwd, resolved)) {
 		throw new Error(`Security Error: Root filesystem "${cwd}" is not an allowed workspace directory.`)
 	}
 
 	const canonicalTarget = toCanonical(resolved)
-	const canonicalHome = toCanonical(homedir())
-	if (canonicalTarget === canonicalHome) {
+	if (isUserHomeDirPath(canonicalTarget, true)) {
 		throw new Error(`Security Error: User home directory "${cwd}" cannot be inspected as a project root.`)
 	}
 
@@ -482,13 +579,16 @@ export function assertInspectableRoot(cwd: string = process.cwd()): string {
 export function safeReadFile(root: string, relPath: string, options?: ISafeReadOptions): string | null {
 	assertNotUncPath(root)
 	assertNotUncPath(relPath)
+	assertNotNtfsAdsPath(root)
 
 	if (isDenylistedPath(relPath)) {
 		throw new Error(`Security Error: File "${relPath}" is on the secret denylist and cannot be read.`)
 	}
+	assertNotNtfsAdsPath(relPath)
 
 	const resolvedRoot = resolve(root)
 	assertNotUncPath(resolvedRoot)
+	assertNotNtfsAdsPath(resolvedRoot)
 
 	const realRoot = fsSecurityHooks.realpathSync(resolvedRoot)
 	const targetPath = resolve(realRoot, relPath)

@@ -1,37 +1,11 @@
 <script lang="ts" setup>
-import { useKDatatableLogic, KDatatableDefaultProps, type KDatatableProps, type KDatatableEmits } from './KDatatable.logic'
+import { useKDatatableLogic, type KDatatableProps, type KDatatableEmits } from './KDatatable.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, useSlots } from 'vue'
 import DatatableDefault from '../../presets/default/components/KDatatable/KDatatable.vue'
-import { ADataProvider } from '@katlux/providers'
-import type { IKDatatableAction, IDataSort, IDataFilter } from '@katlux/providers'
+import type { TDataRow } from '@katlux/providers'
 
-interface Props {
-	dataProvider: ADataProvider
-	visibleFields?: Array<string> | null
-	rowActions?: Array<IKDatatableAction>
-	bulkActions?: Array<IKDatatableAction>
-	cellSlots?: Record<string, any>
-	headerSlots?: Record<string, any>
-	columnHeaders?: Record<string, string>
-	columnWidths?: Record<string, string>
-	emptyStateText?: string
-	emptyFilterStateText?: string
-	currentPage?: number
-	pageSize?: number
-	sortList?: IDataSort[]
-	filter?: IDataFilter | null
-	selectedRows?: any[]
-	selectAll?: boolean
-	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
-	virtualScroll?: boolean
-	itemHeight?: number
-	viewportHeight?: number
-	buffer?: number
-	urlPageParam?: string
-}
-const props = withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<KDatatableProps>(), {
 	visibleFields: null,
 	rowActions: () => [],
 	bulkActions: () => [],
@@ -56,16 +30,7 @@ const props = withDefaults(defineProps<Props>(), {
 	urlPageParam: undefined
 })
 
-const emit = defineEmits<{
-	(e: 'update:currentPage', value: number): void
-	(e: 'update:pageSize', value: number): void
-	(e: 'update:sortList', value: IDataSort[]): void
-	(e: 'update:filter', value: IDataFilter | null): void
-	(e: 'update:selectedRows', value: any[]): void
-	(e: 'update:selectAll', value: boolean): void
-	(e: 'update:unselectedRows', value: any[]): void
-	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
-}>()
+const emit = defineEmits<KDatatableEmits>()
 
 const {
 	selectedRows,
@@ -74,15 +39,9 @@ const {
 	unselectedRows,
 	currentPage,
 	pageSize,
-	sortList,
-	filter,
 	setCurrentPage,
-	setPageSize,
-	setSortList,
-	setFilter,
-	getRowKey,
-	pageData
-} = useKDatatableLogic(props as KDatatableProps, emit)
+	setPageSize
+} = useKDatatableLogic(props, emit)
 
 const presetComponent = usePresetComponent('KDatatable', DatatableDefault)
 
@@ -118,21 +77,17 @@ const templateProps = computed(() => ({
 	urlPageParam: props.urlPageParam
 }))
 
-const updateSelectedRows = (val: any[]) => {
+const updateSelectedRows = (val: TDataRow[]) => {
 	selectedRows.value = val
-	emit('update:selectedRows', val)
 }
 const updateSelectAll = (val: boolean) => {
 	selectAll.value = val
-	emit('update:selectAll', val)
 }
-const updateUnselectedRows = (val: any[]) => {
+const updateUnselectedRows = (val: TDataRow[]) => {
 	unselectedRows.value = val
-	emit('update:unselectedRows', val)
 }
 const updateSelectAllScope = (val: 'page' | 'dataset') => {
 	selectAllScope.value = val
-	emit('update:selectAllScope', val)
 }
 const updateCurrentPage = (val: number) => {
 	setCurrentPage(val)

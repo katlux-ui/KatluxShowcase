@@ -5,17 +5,44 @@
 
 import type { ISSRHydrationAdapter } from './types'
 
+interface IHydrationPayloadContainer {
+	payload?: {
+		data?: Record<string, unknown>
+	}
+	ssrContext?: {
+		payload?: {
+			data?: Record<string, unknown>
+		}
+	}
+}
+
+interface IBrowserHydrationWindow {
+	__KATLUX_DATA__?: Record<string, unknown> & { payload?: { data?: Record<string, unknown> } }
+	__SSR_DATA__?: Record<string, unknown> & { payload?: { data?: Record<string, unknown> } }
+	__INITIAL_DATA__?: Record<string, unknown> & { payload?: { data?: Record<string, unknown> } }
+	__NEXT_DATA__?: { props?: { pageProps?: Record<string, unknown> } }
+}
+
+function asHydrationContext(context: unknown): IHydrationPayloadContainer | null {
+	return context && typeof context === 'object' ? (context as IHydrationPayloadContainer) : null
+}
+
+function getBrowserWindow(): IBrowserHydrationWindow | null {
+	return typeof window !== 'undefined' ? (window as unknown as IBrowserHydrationWindow) : null
+}
+
 export class DefaultHydrationAdapter implements ISSRHydrationAdapter {
-	getSSRData<T>(key: string, context?: any): T | null {
+	getSSRData<T>(key: string, context?: unknown): T | null {
 		// 1. Check explicit SSR context passed via options
-		const contextData = context?.payload?.data?.[key] ?? context?.ssrContext?.payload?.data?.[key]
+		const ctx = asHydrationContext(context)
+		const contextData = ctx?.payload?.data?.[key] ?? ctx?.ssrContext?.payload?.data?.[key]
 		if (contextData !== undefined && contextData !== null) {
 			return contextData as T
 		}
 
 		// 2. Check universal browser hydration payloads (Katlux, Next.js, or generic initial state)
-		if (typeof window !== 'undefined') {
-			const win = window as any
+		const win = getBrowserWindow()
+		if (win) {
 			const clientData =
 				win.__KATLUX_DATA__?.[key] ??
 				win.__SSR_DATA__?.[key] ??
@@ -30,7 +57,7 @@ export class DefaultHydrationAdapter implements ISSRHydrationAdapter {
 		return null
 	}
 
-	async fetchWithSSR<T>(key: string, fetcher: () => Promise<T>, context?: any): Promise<T | null> {
+	async fetchWithSSR<T>(key: string, fetcher: () => Promise<T>, context?: unknown): Promise<T | null> {
 		// 1. If SSR data exists, reuse without re-fetching
 		const cached = this.getSSRData<T>(key, context)
 		if (cached !== null) {
@@ -41,36 +68,39 @@ export class DefaultHydrationAdapter implements ISSRHydrationAdapter {
 		const result = await fetcher()
 
 		// Cache in SSR context if present on server
-		if (context?.payload?.data) {
-			context.payload.data[key] = result
-		} else if (context?.ssrContext?.payload?.data) {
-			context.ssrContext.payload.data[key] = result
+		const ctx = asHydrationContext(context)
+		if (ctx?.payload?.data) {
+			ctx.payload.data[key] = result
+		} else if (ctx?.ssrContext?.payload?.data) {
+			ctx.ssrContext.payload.data[key] = result
 		}
 
 		return result
 	}
 
-	clearSSRData(key: string, context?: any): void {
-		if (context?.payload?.data) {
-			delete context.payload.data[key]
+	clearSSRData(key: string, context?: unknown): void {
+		const ctx = asHydrationContext(context)
+		if (ctx?.payload?.data) {
+			Reflect.deleteProperty(ctx.payload.data, key)
 		}
-		if (context?.ssrContext?.payload?.data) {
-			delete context.ssrContext.payload.data[key]
+		if (ctx?.ssrContext?.payload?.data) {
+			Reflect.deleteProperty(ctx.ssrContext.payload.data, key)
 		}
-		if (typeof window !== 'undefined') {
-			const win = window as any
-			if (win.__KATLUX_DATA__?.payload?.data) delete win.__KATLUX_DATA__.payload.data[key]
-			if (win.__SSR_DATA__?.payload?.data) delete win.__SSR_DATA__.payload.data[key]
-			if (win.__INITIAL_DATA__?.payload?.data) delete win.__INITIAL_DATA__.payload.data[key]
+		const win = getBrowserWindow()
+		if (win) {
+			if (win.__KATLUX_DATA__?.payload?.data) Reflect.deleteProperty(win.__KATLUX_DATA__.payload.data, key)
+			if (win.__SSR_DATA__?.payload?.data) Reflect.deleteProperty(win.__SSR_DATA__.payload.data, key)
+			if (win.__INITIAL_DATA__?.payload?.data) Reflect.deleteProperty(win.__INITIAL_DATA__.payload.data, key)
 		}
 	}
 
-	getSSRPayload(context?: any): Record<string, any> | null {
-		if (context?.payload?.data) return context.payload.data
-		if (context?.ssrContext?.payload?.data) return context.ssrContext.payload.data
+	getSSRPayload(context?: unknown): Record<string, unknown> | null {
+		const ctx = asHydrationContext(context)
+		if (ctx?.payload?.data) return ctx.payload.data
+		if (ctx?.ssrContext?.payload?.data) return ctx.ssrContext.payload.data
 
-		if (typeof window !== 'undefined') {
-			const win = window as any
+		const win = getBrowserWindow()
+		if (win) {
 			return (
 				win.__KATLUX_DATA__?.payload?.data ||
 				win.__KATLUX_DATA__ ||

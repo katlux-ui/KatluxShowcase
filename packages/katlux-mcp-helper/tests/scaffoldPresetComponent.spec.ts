@@ -4,14 +4,13 @@ import { mount } from '@vue/test-utils'
 import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, readFileSync } from 'fs'
 import { join } from 'path'
 import { tmpdir } from 'os'
-import { parse as parseSfc, compileScript, compileTemplate } from '@vue/compiler-sfc'
+import { parse as parseSfc, compileScript } from '@vue/compiler-sfc'
 import { handleBatch as handleCoreBatch, setTestServerRoot } from '@katlux/mcp-core'
 import { handleScaffoldPresetComponent } from '../src/tools/scaffoldPresetComponent.js'
 import { dispatchHelperTool } from '../src/index.js'
 
 const handleBatch: typeof handleCoreBatch = args =>
 	handleCoreBatch(args, (tool, subArgs) => dispatchHelperTool(tool, subArgs) || { isError: true, content: [{ type: 'text', text: `Unknown tool: ${tool}` }] })
-import { scaffoldPresetComponent } from '../src/tools/scaffoldPresetComponent.js'
 
 describe('katlux_scaffold_preset_component Tool & CLI Engine', () => {
 	let tempDir: string
@@ -88,7 +87,7 @@ describe('katlux_scaffold_preset_component Tool & CLI Engine', () => {
 			const code = result.content[0].text
 			expect(code).toContain('isLink: boolean')
 			expect(code).toContain('isDisabled: boolean')
-			expect(code).toContain('buttonClasses: any')
+			expect(code).toContain('buttonClasses: string | Record<string, boolean | undefined> | Array<string | Record<string, boolean | undefined>>')
 			expect(code).toContain('onClick: (e?: MouseEvent) => void')
 			expect(code).toContain('href?: string')
 			expect(code).toContain('loading?: boolean')
@@ -104,7 +103,7 @@ describe('katlux_scaffold_preset_component Tool & CLI Engine', () => {
 			})
 
 			const code = result.content[0].text
-			expect(code).toContain("import type { ADataProvider } from '@katlux/providers'")
+			expect(code).toContain("import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'")
 			expect(code).toContain('dataProvider: ADataProvider')
 			expect(code).toContain('visibleFields?: Array<string> | null')
 			expect(code).toContain("update:selectedRows")

@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { reactive } from 'vue'
-import KPaginationGlobal from '../../packages/katlux-toolkit/src/runtime/components/KPagination/KPagination.global.vue'
-import KDatatableGlobal from '../../packages/katlux-toolkit/src/runtime/components/KDatatable/KDatatable.global.vue'
-import { CFlatClientDataProvider } from '../../packages/katlux-providers/services/DataProvider/CFlatClientDataProvider'
+import KPaginationGlobal from '#toolkit/components/KPagination/KPagination.global.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
+import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 
 // Mock vue-router
 const mockQuery = reactive<Record<string, any>>({})
 const mockReplace = vi.fn().mockImplementation((options: { query: Record<string, any> }) => {
-	Object.keys(mockQuery).forEach(k => delete mockQuery[k])
+	Object.keys(mockQuery).forEach(k => Reflect.deleteProperty(mockQuery, k))
 	Object.assign(mockQuery, options.query)
 	return Promise.resolve()
 })
@@ -38,7 +38,7 @@ const defaultGlobal = {
 describe('KPagination & KDatatable URL Sync Architecture', () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
-		Object.keys(mockQuery).forEach(k => delete mockQuery[k])
+		Object.keys(mockQuery).forEach(k => Reflect.deleteProperty(mockQuery, k))
 	})
 
 	it('reads initial page from URL query when urlPageParam is set on KPagination', async () => {
@@ -243,5 +243,100 @@ describe('KPagination & KDatatable URL Sync Architecture', () => {
 
 		tableWrapper.unmount()
 		paginationWrapper.unmount()
+	})
+
+	describe('Keyboard Interaction', () => {
+		it('exposes focusable pagination buttons with aria-current and handles keydown without spurious page jumps', async () => {
+			const dp = new CFlatClientDataProvider({ pageSize: 10 })
+			dp.setData(Array.from({ length: 100 }, (_, i) => ({ id: i + 1, name: `User ${i + 1}` })))
+
+			const wrapper = mount(KPaginationGlobal, {
+				attachTo: document.body,
+				props: {
+					dataProvider: dp,
+					maxVisiblePages: 5
+				},
+				global: defaultGlobal
+			})
+
+			await wrapper.vm.$nextTick()
+
+			const nav = wrapper.find('nav[aria-label="Pagination Navigation"]')
+			expect(nav.exists()).toBe(true)
+
+			const page1Btn = wrapper.find('button[aria-label="Page 1"]')
+			const page2Btn = wrapper.find('button[aria-label="Page 2"]')
+			const nextBtn = wrapper.find('button[aria-label="Next Page"]')
+			const lastBtn = wrapper.find('button[aria-label="Go to Page 10"]')
+
+			expect(page1Btn.exists()).toBe(true)
+			expect(page1Btn.attributes('aria-current')).toBe('page')
+			expect(page2Btn.attributes('aria-current')).toBeUndefined()
+			expect(nextBtn.exists()).toBe(true)
+			expect(lastBtn.exists()).toBe(true)
+
+			;(page1Btn.element as HTMLElement).focus()
+			expect(document.activeElement).toBe(page1Btn.element)
+
+			// Non-activation navigation keys do not mutate currentPage directly on button elements
+			for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End', 'PageUp', 'PageDown', 'Escape']) {
+				await page1Btn.trigger('keydown', { key })
+			}
+			expect(dp.currentPage).toBe(1)
+
+			// Activating next and last/first buttons transitions pages and updates aria-current
+			await nextBtn.trigger('click')
+			await wrapper.vm.$nextTick()
+			expect(dp.currentPage).toBe(2)
+			expect(wrapper.emitted('update:currentPage')?.at(-1)).toEqual([2])
+			expect(wrapper.emitted('change')?.at(-1)).toEqual([2])
+			expect(wrapper.find('button[aria-label="Page 2"]').attributes('aria-current')).toBe('page')
+
+			await lastBtn.trigger('click')
+			await wrapper.vm.$nextTick()
+			expect(dp.currentPage).toBe(10)
+			expect(wrapper.find('button[aria-label="Go to Page 1"]').exists()).toBe(true)
+			expect(wrapper.find('button[aria-label="Previous Page"]').exists()).toBe(true)
+
+			await wrapper.find('button[aria-label="Go to Page 1"]').trigger('click')
+			await wrapper.vm.$nextTick()
+			expect(dp.currentPage).toBe(1)
+
+			wrapper.unmount()
+		})
+
+		it('forwards keydown events on URL-backed pagination controls without triggering router.replace', async () => {
+			const dp = new CFlatClientDataProvider({ pageSize: 10 })
+			dp.setData(Array.from({ length: 50 }, (_, i) => ({ id: i + 1, name: `User ${i + 1}` })))
+
+			const onKeydown = vi.fn()
+			const wrapper = mount(KPaginationGlobal, {
+				props: {
+					dataProvider: dp,
+					urlPageParam: 'page'
+				},
+				attrs: {
+					onKeydown
+				},
+				global: defaultGlobal
+			})
+
+			await wrapper.vm.$nextTick()
+
+			const page2Control = wrapper.find('[aria-label="Page 2"]')
+			expect(page2Control.exists()).toBe(true)
+
+			const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End', 'Enter', ' ', 'Escape']
+			for (const key of keys) {
+				await page2Control.trigger('keydown', { key })
+			}
+
+			expect(onKeydown).toHaveBeenCalledTimes(keys.length)
+			expect(onKeydown.mock.calls.map(c => c[0].key)).toEqual(keys)
+			expect(dp.currentPage).toBe(1)
+			expect(mockReplace).not.toHaveBeenCalled()
+
+			wrapper.unmount()
+		})
 	})
 })

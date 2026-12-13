@@ -1,19 +1,7 @@
 import { computed, ref, watch } from 'vue'
+import type { KMaskTextboxProps, KMaskTextboxEmits } from '@katlux/toolkit/types'
 
-
-export interface KMaskTextboxProps {
-	label?: string
-	modelValue?: string
-	placeholder?: string
-	showClear?: boolean
-	mask: string
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-}
-
-export interface KMaskTextboxEmits {
-	(e: 'update:modelValue', value: string): void
-}
+export type { KMaskTextboxProps, KMaskTextboxEmits } from '@katlux/toolkit/types'
 
 export const KMaskTextboxDefaultProps = {
 	label: {
@@ -162,14 +150,6 @@ function getMaskPatternDef(mask: string, position: number): MaskPatternDef | nul
  */
 function isMaskPattern(mask: string, position: number): boolean {
 	return getMaskPatternDef(mask, position) !== null
-}
-
-/**
- * Get the length of the pattern at this position
- */
-function getPatternLength(mask: string, position: number): number {
-	const def = getMaskPatternDef(mask, position)
-	return def ? def.length : 1
 }
 
 /**

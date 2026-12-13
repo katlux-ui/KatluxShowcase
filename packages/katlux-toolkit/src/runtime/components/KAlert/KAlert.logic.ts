@@ -1,19 +1,7 @@
 import { ref, computed, watch } from 'vue'
-export type KAlertType = 'info' | 'success' | 'warning' | 'danger'
+import type { KAlertType, KAlertProps, KAlertEmits } from '@katlux/toolkit/types'
 
-export interface KAlertProps {
-	modelValue?: boolean
-	type?: KAlertType
-	title?: string
-	dismissible?: boolean
-	icon?: string
-	hideIcon?: boolean
-}
-
-export interface KAlertEmits {
-	(e: 'update:modelValue', value: boolean): void
-	(e: 'dismiss'): void
-}
+export type { KAlertType, KAlertProps, KAlertEmits } from '@katlux/toolkit/types'
 
 export const KAlertDefaultProps: KAlertProps = {
 	modelValue: true,
@@ -24,7 +12,7 @@ export const KAlertDefaultProps: KAlertProps = {
 
 export function useKAlertLogic(
 	props: KAlertProps,
-	emit: ((event: 'update:modelValue', value: boolean) => void) & ((event: 'dismiss') => void) | ((event: any, ...args: any[]) => void)
+	emit: KAlertEmits
 ) {
 	const visible = ref(props.modelValue ?? true)
 

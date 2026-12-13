@@ -279,7 +279,7 @@ describe('Engineering Error Regression Suite (E1–E6)', () => {
 				options: { method: 'POST' }
 			})
 
-			const id2 = await RequestQueue.enqueue({
+			await RequestQueue.enqueue({
 				url: '/api/2',
 				method: 'POST',
 				tags: ['tag2'],
@@ -287,7 +287,7 @@ describe('Engineering Error Regression Suite (E1–E6)', () => {
 				options: { method: 'POST' }
 			})
 
-			const id3 = await RequestQueue.enqueue({
+			await RequestQueue.enqueue({
 				url: '/api/3',
 				method: 'POST',
 				tags: ['tag3'],

@@ -28,6 +28,8 @@ describe('workflowInspect untrusted workspace tagging', () => {
 	it('attaches untrustedWorkspaceContent _meta and assistant audience on list and get', async () => {
 		const listRes = await handleWorkflowInspect({ cwd: tempDir, action: 'list' })
 		expect(listRes.isError).toBeFalsy()
+		expect(listRes.content[0].text).toContain('<untrusted-workspace-content>')
+		expect(listRes.content[0].text).toContain('</untrusted-workspace-content>')
 		expect(listRes.content[0].annotations).toEqual({ audience: ['assistant'] })
 		expect(listRes.content[0]._meta).toEqual({
 			untrustedWorkspaceContent: true,
@@ -36,6 +38,8 @@ describe('workflowInspect untrusted workspace tagging', () => {
 
 		const getRes = await handleWorkflowInspect({ cwd: tempDir, action: 'get', id: 'TASK-001' })
 		expect(getRes.isError).toBeFalsy()
+		expect(getRes.content[0].text).toContain('<untrusted-workspace-content>')
+		expect(getRes.content[0].text).toContain('</untrusted-workspace-content>')
 		expect(getRes.content[0].annotations).toEqual({ audience: ['assistant'] })
 		expect(getRes.content[0]._meta).toEqual({
 			untrustedWorkspaceContent: true,

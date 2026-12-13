@@ -4,14 +4,14 @@
  * Scaffolds a new Katlux preset in the consumer's Nuxt project.
  *
  * Usage:
- *   npx @katlux/toolkit create-preset <preset-name> [--base=<base-preset>]
+ *   npx @katlux/toolkit@alpha create-preset <preset-name> [--base=<base-preset>]
  *
  * Example:
- *   npx @katlux/toolkit create-preset cyber-brand --base=modern
+ *   npx @katlux/toolkit@alpha create-preset cyber-brand --base=modern
  */
 
 import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'fs'
-import { resolve, join, relative } from 'path'
+import { resolve, relative } from 'path'
 
 const RESET = '\x1b[0m'
 const GREEN = '\x1b[32m'
@@ -34,6 +34,7 @@ function toTitleCase(str) {
 
 /**
  * Core preset scaffolding logic
+ * @param {{ name: string, base?: string | null, cwd?: string }} options
  */
 export function createPreset({ name, base = null, cwd = process.cwd() }) {
 	if (!name || typeof name !== 'string') {
@@ -450,7 +451,7 @@ export function createPreset({ name, base = null, cwd = process.cwd() }) {
 				writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2) + '\n', 'utf-8')
 				injectedAiCheck = true
 			}
-		} catch {}
+		} catch { /* skip optional package.json ai:check injection if unreadable */ }
 	}
 
 	return {
@@ -475,7 +476,7 @@ function runCli() {
 ${BOLD}Katlux Preset Scaffolding Tool${RESET}
 
 ${BOLD}Usage:${RESET}
-  npx @katlux/toolkit create-preset <preset-name> [--base=<base-preset>]
+  npx @katlux/toolkit@alpha create-preset <preset-name> [--base=<base-preset>]
 
 ${BOLD}Arguments:${RESET}
   <preset-name>          Name of your new preset in kebab-case (e.g. "cyber-brand")
@@ -486,8 +487,8 @@ ${BOLD}Options:${RESET}
   -h, --help             Show this help message
 
 ${BOLD}Examples:${RESET}
-  npx @katlux/toolkit create-preset cyber-brand --base=modern
-  npx @katlux/toolkit create-preset my-theme
+  npx @katlux/toolkit@alpha create-preset cyber-brand --base=modern
+  npx @katlux/toolkit@alpha create-preset my-theme
 `)
 		if (args.length === 0) {
 			process.exit(1)

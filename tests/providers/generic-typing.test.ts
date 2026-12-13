@@ -3,9 +3,8 @@ import {
 	CFlatClientDataProvider,
 	CTreeClientDataProvider,
 	CFlatServerDataProvider,
-	ADataProvider,
 	type TDataRow
-} from '../../packages/katlux-providers/services'
+} from '@katlux/providers'
 
 interface IUser {
 	id: number
@@ -76,7 +75,7 @@ describe('Strict TypeScript Generic Typing Tests (DEBT-003)', () => {
 
 	it('supports typed handlers with CFlatServerDataProvider<IUser>', async () => {
 		const serverProvider = new CFlatServerDataProvider<IUser>()
-		serverProvider.setPageDataHandler(async (page, size) => {
+		serverProvider.setPageDataHandler(async (_page, _size) => {
 			return {
 				rowCount: 1,
 				rows: [{ id: 42, name: 'Server Alice', email: 'alice@srv.com', role: 'admin' }]

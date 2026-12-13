@@ -27,7 +27,7 @@
 					ul.features-list
 						li Single polymorphic query via #[code katlux_query]
 						li Self-correction linting via #[code katlux_validate_code]
-						li One-step setup via #[code npx @katlux/toolkit katlux-ai-init --vscode]
+						li One-step setup via #[code npx @katlux/toolkit@alpha katlux-ai-init --vscode]
 
 				KPanel.ai-feature-card(:noGap="false")
 					template(#header)
@@ -36,7 +36,7 @@
 							h3.pillar-title Token-Efficient AI References
 					p.pillar-desc Installable reference files give your AI assistant compact, modular cheatsheets that keep context consumption low and prevent context window exhaustion.
 					ul.features-list
-						li Quick install via #[code npx @katlux/toolkit katlux-ai-init]
+						li Quick install via #[code npx @katlux/toolkit@alpha katlux-ai-init]
 						li Modular reference at #[code .agents/skills/]
 						li Low token overhead per interaction
 

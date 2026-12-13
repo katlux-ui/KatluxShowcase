@@ -2,7 +2,7 @@
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / Completes the Cross-Stack Chain)`
-- **Parent Epic**: `[TASK-057]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-057-mcp-project-introspection-epic.md)
+- **Parent Epic**: [`TASK-057`](./TASK-057-mcp-project-introspection-epic.md)
 - **Depends On**: `TASK-057-3`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` (`src/introspection/analyzers/sql.ts`, `src/tools/inspectProject.ts`)

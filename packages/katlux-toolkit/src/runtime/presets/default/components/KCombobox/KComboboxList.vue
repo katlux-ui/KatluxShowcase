@@ -53,7 +53,7 @@ const props = withDefaults(defineProps<{
 	virtualScroll?: boolean
 	itemHeight?: number
 	buffer?: number
-	filteredOptions: any[]
+	filteredOptions: ComboboxItem[]
 	labelField: string
 	selectItem: (option: ComboboxItem) => void
 	isSelected: (option: ComboboxItem) => boolean
@@ -121,12 +121,16 @@ const bottomSpacerHeight = computed(() => {
 	return Math.max(0, (totalCount.value - endIndex.value) * itemH.value)
 })
 
-function getItemKey(option: any, fallbackIndex: number): any {
+function getItemKey(option: ComboboxItem | null | undefined, fallbackIndex: number): string | number {
 	if (!option) return fallbackIndex
-	if (option.id !== undefined) return option.id
-	if (option.value !== undefined) return option.value
+	if (option.id !== undefined && option.id !== null) {
+		return typeof option.id === 'number' ? option.id : String(option.id)
+	}
+	if (option.value !== undefined && option.value !== null) {
+		return typeof option.value === 'number' ? option.value : String(option.value)
+	}
 	if (props.labelField && option[props.labelField] !== undefined) {
-		return `${option[props.labelField]}-${fallbackIndex}`
+		return `${String(option[props.labelField])}-${fallbackIndex}`
 	}
 	return fallbackIndex
 }

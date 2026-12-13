@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CFlatServerDataProvider, CTreeServerDataProvider } from '@katlux/providers'
+import { CFlatServerDataProvider, CAPIFlatServerDataProvider, CTreeServerDataProvider } from '@katlux/providers'
 import { useChartData } from '../../../packages/katlux-block-charts/src/runtime/composables/useChartData'
 
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -103,5 +103,82 @@ describe('BUG-100: Server provider fetchAll() isolation & useChartData default',
 			}),
 			expect.objectContaining({ sideChannel: true })
 		)
+	})
+
+	it('CFlatServerDataProvider.fetchAll() populates unpaginatedData/allData without mutating pageData, currentPage, pageSize, or rowCount', async () => {
+		const allRows = [
+			{ id: 1, name: 'Row 1' },
+			{ id: 2, name: 'Row 2' },
+			{ id: 3, name: 'Row 3' }
+		]
+		const page1Rows = [allRows[0]]
+		const handlerSpy = vi.fn(async (_page: number, pageSize: number) => ({
+			rows: pageSize === 0 ? allRows : page1Rows,
+			rowCount: allRows.length
+		}))
+
+		const provider = new CFlatServerDataProvider<{ id: number; name: string }>({ pageSize: 1 })
+		await provider.setPageDataHandler(handlerSpy as any)
+
+		expect(provider.pageData).toEqual(page1Rows)
+		expect(provider.currentPage).toBe(1)
+		expect(provider.pageSize).toBe(1)
+		expect(provider.rowCount).toBe(3)
+		expect(provider.unpaginatedData).toBeNull()
+
+		const notified = vi.fn()
+		provider.subscribe(notified)
+
+		const fetched = await provider.fetchAll()
+		expect(fetched).toEqual(allRows)
+		expect(provider.unpaginatedData).toEqual(allRows)
+		expect(provider.allData).toEqual(allRows)
+		expect(notified).toHaveBeenCalled()
+
+		// Paginated state must remain untouched
+		expect(provider.pageData).toEqual(page1Rows)
+		expect(provider.currentPage).toBe(1)
+		expect(provider.pageSize).toBe(1)
+		expect(provider.rowCount).toBe(3)
+		expect((provider as any)._allData).toEqual(page1Rows)
+		expect(handlerSpy).toHaveBeenLastCalledWith(
+			1,
+			0,
+			provider.filter,
+			provider.sortList,
+			expect.objectContaining({ sideChannel: true })
+		)
+
+		// Changing encryption or handler invalidates unpaginatedData
+		provider.setEncryption({ enabled: false, key: 'k', fields: [] })
+		expect(provider.unpaginatedData).toBeNull()
+		expect(provider.allData).toEqual(page1Rows)
+	})
+
+	it('CAPIFlatServerDataProvider.fetchAll() does not mutate pageData, currentPage, pageSize, rowCount, or _requestGeneration', async () => {
+		const allRows = [
+			{ id: 1, name: 'Alpha' },
+			{ id: 2, name: 'Beta' }
+		]
+		const page1Rows = [allRows[0]]
+
+		const provider = new CAPIFlatServerDataProvider<{ id: number; name: string }>({ pageSize: 1 })
+		await provider.setPageDataHandler(async (_page: number, pageSize: number) => ({
+			rows: pageSize === 0 ? allRows : page1Rows,
+			rowCount: allRows.length
+		}))
+		await provider.loadPageData()
+
+		const genBefore = (provider as any)._requestGeneration
+		const fetched = await provider.fetchAll()
+
+		expect(fetched).toEqual(allRows)
+		expect(provider.unpaginatedData).toEqual(allRows)
+		expect(provider.allData).toEqual(allRows)
+		expect(provider.pageData).toEqual(page1Rows)
+		expect(provider.currentPage).toBe(1)
+		expect(provider.pageSize).toBe(1)
+		expect(provider.rowCount).toBe(2)
+		expect((provider as any)._requestGeneration).toBe(genBefore)
 	})
 })

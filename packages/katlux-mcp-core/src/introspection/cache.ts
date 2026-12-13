@@ -54,10 +54,13 @@ function updateMemoryStats(index: IWorkspaceIndex): void {
 	}
 }
 
+export const DEFAULT_PER_FILE_TIMEOUT_MS = 2_000
+
 export interface ISyncOptions {
 	yieldEvery?: number
 	maxFiles?: number
 	timeoutMs?: number
+	perFileTimeoutMs?: number
 	forceCold?: boolean
 	enrichers?: IWorkspaceEnricher[]
 	activePlugins?: IActivePluginInfo[]
@@ -79,6 +82,7 @@ export async function getOrSyncWorkspaceIndex(
 		e => !e.isActiveForWorkspace || e.isActiveForWorkspace(canonicalRoot)
 	)
 	const enricherSig = getEnricherSignature(activeEnrichers)
+	const perFileTimeoutMs = options.perFileTimeoutMs ?? DEFAULT_PER_FILE_TIMEOUT_MS
 	const existingIndex = workspaceIndexes.get(canonicalRoot)
 
 	if (!existingIndex || options.forceCold || (existingIndex.enricherSignature ?? '') !== enricherSig) {
@@ -88,7 +92,7 @@ export async function getOrSyncWorkspaceIndex(
 
 		const walkResult = await walkProjectWorkspace(
 			canonicalRoot,
-			async (relPath, stat) => {
+			async (relPath, stat, walkDeadlineMs) => {
 				const check = isInspectableSourceFile(relPath)
 				if (!check.inspectable) return
 
@@ -100,14 +104,21 @@ export async function getOrSyncWorkspaceIndex(
 				}
 				if (content === null) return
 
-				const extracted = extractBasicFileFacts(
-					relPath,
-					content,
-					check.kind || 'other',
-					canonicalRoot,
-					packageVersions,
-					activeEnrichers
-				)
+				const fileDeadlineMs = Math.min(walkDeadlineMs, Date.now() + perFileTimeoutMs)
+				let extracted: ReturnType<typeof extractBasicFileFacts>
+				try {
+					extracted = extractBasicFileFacts(
+						relPath,
+						content,
+						check.kind || 'other',
+						canonicalRoot,
+						packageVersions,
+						activeEnrichers,
+						{ deadlineMs: fileDeadlineMs }
+					)
+				} catch {
+					return
+				}
 				files.set(relPath, {
 					filePath: relPath,
 					mtimeMs: stat.mtimeMs,
@@ -207,7 +218,7 @@ export async function getOrSyncWorkspaceIndex(
 
 	const walkResult = await walkProjectWorkspace(
 		canonicalRoot,
-		async (relPath, stat) => {
+		async (relPath, stat, walkDeadlineMs) => {
 			currentFiles.add(relPath)
 			const existing = existingIndex.files.get(relPath)
 
@@ -227,14 +238,21 @@ export async function getOrSyncWorkspaceIndex(
 			}
 			if (content === null) return
 
-			const extracted = extractBasicFileFacts(
-				relPath,
-				content,
-				check.kind || 'other',
-				canonicalRoot,
-				existingIndex.packageVersions,
-				activeEnrichers
-			)
+			const fileDeadlineMs = Math.min(walkDeadlineMs, Date.now() + perFileTimeoutMs)
+			let extracted: ReturnType<typeof extractBasicFileFacts>
+			try {
+				extracted = extractBasicFileFacts(
+					relPath,
+					content,
+					check.kind || 'other',
+					canonicalRoot,
+					existingIndex.packageVersions,
+					activeEnrichers,
+					{ deadlineMs: fileDeadlineMs }
+				)
+			} catch {
+				return
+			}
 			existingIndex.files.set(relPath, {
 				filePath: relPath,
 				mtimeMs: stat.mtimeMs,

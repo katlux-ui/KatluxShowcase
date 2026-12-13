@@ -206,6 +206,7 @@ KTabs
 <script lang="ts" setup>
 import { ref } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
+import type { KProductItemData, KProductRowAction } from '@katlux/block-ecommerce/types'
 
 const layout = ref<'grid' | 'list'>('grid')
 
@@ -373,7 +374,7 @@ const products = ref([
 ])
 
 const productDP = new CFlatClientDataProvider({
-	pageSize: 5,
+	pageSize: 6,
 	currentPage: 1
 })
 productDP.setData(products.value)
@@ -395,22 +396,22 @@ const virtualProductsData = Array.from({ length: 1200 }, (_, i) => ({
 const virtualProductDP = new CFlatClientDataProvider()
 virtualProductDP.setData(virtualProductsData)
 
-const rowActions = [
+const rowActions: KProductRowAction[] = [
 	{
 		label: 'View',
 		icon: 'tabler:eye',
 		color: 'light',
-		action: (item: any) => { alert(`Viewing ${item.title}`) }
+		action: (item: KProductItemData) => { alert(`Viewing ${item.title}`) }
 	},
 	{
 		label: 'Add to Cart',
 		icon: 'tabler:shopping-cart-plus',
 		color: 'primary',
-		action: (item: any) => { alert(`Added ${item.title} to cart!`) }
+		action: (item: KProductItemData) => { alert(`Added ${item.title} to cart!`) }
 	}
 ]
 
-const buy = (item: any) => {
+const buy = (item: KProductItemData) => {
 	alert(`Bought ${item.title} via custom template!`)
 }
 </script>

@@ -24,15 +24,16 @@
 
 <script lang="ts" setup>
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import type { IKTabRegisteredItem } from '#toolkit/components/KTabs/KTabs.logic'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const { t } = useKatluxI18n()
 
 const props = defineProps<{
-	items: any[]
+	items: IKTabRegisteredItem[]
 	toggleItem: (index: number) => void
 	isOpen: (index: number) => boolean
-	onTabKeyDown?: (e: KeyboardEvent, index: number) => number | void
+	onTabKeyDown?: (e: KeyboardEvent, index: number) => number | undefined
 }>()
 
 const scrollArea = ref<HTMLElement | null>(null)

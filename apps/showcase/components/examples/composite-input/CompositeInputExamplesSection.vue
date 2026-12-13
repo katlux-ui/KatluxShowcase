@@ -277,7 +277,7 @@ ShowcaseViewer(title="Validation Support")
 			.showcase-validation-controls
 				.control-field.state-selector
 					label State
-					KCombobox(v-model="validState" :dataProvider="validationStatesProvider" labelField="label" valueField="value" placeholder="Select state" closeOnSelect)
+					KCombobox(:modelValue="validState" @update:modelValue="onValidStateChange" :dataProvider="validationStatesProvider" labelField="label" valueField="value" placeholder="Select state" closeOnSelect)
 				.control-field.message-input
 					label message
 					KTextbox(v-model="validText" placeholder="Enter validation message")
@@ -307,12 +307,15 @@ ShowcaseViewer(title="Validation Support")
 
 <script lang="ts" setup>
 import { ref, computed } from 'vue'
+import type { ICompositeItem } from '@katlux/toolkit/types'
 import {
 	COMPOSITE_LANGUAGES,
 	COMPOSITE_REGIONS,
 	COMPOSITE_CONTACT_TYPES,
 	createCompositeShowcaseProviders
 } from '~/data/compositeInputExamples'
+
+type TValidationState = 'success' | 'warning' | 'error' | null
 
 const {
 	languagesProvider,
@@ -330,7 +333,7 @@ const multiLangData = ref([{ selection: COMPOSITE_LANGUAGES[0].code, value: 'Hel
 
 const contactSelection = ref(COMPOSITE_CONTACT_TYPES[0].code)
 const contactInput = ref('')
-const contactData = ref<any[]>([])
+const contactData = ref<ICompositeItem[]>([])
 
 const contactValidation = computed(() => {
 	if (contactSelection.value === 'email' && contactInput.value) {
@@ -351,29 +354,32 @@ const contactValidationText = computed(() => {
 
 const countrySelection = ref(countries[0].code)
 const cityInput = ref(null)
-const cascadeData = ref<any[]>([])
+const cascadeData = ref<ICompositeItem[]>([])
 
 const fruitSelection = ref(null)
 const fruitInput = ref('')
-const fruitData = ref<any[]>([])
+const fruitData = ref<ICompositeItem[]>([])
 
 const rightSelection = ref(COMPOSITE_LANGUAGES[1].code)
 const rightInput = ref('')
-const rightData = ref<any[]>([])
+const rightData = ref<ICompositeItem[]>([])
 
 const areaSelection = ref(COMPOSITE_LANGUAGES[0].code)
 const areaInput = ref('')
-const areaData = ref<any[]>([])
+const areaData = ref<ICompositeItem[]>([])
 
 const dateSelection = ref(COMPOSITE_REGIONS[0].code)
 const dateInput = ref(null)
-const dateData = ref<any[]>([])
+const dateData = ref<ICompositeItem[]>([])
 
-const validState = ref<any>(null)
+const validState = ref<TValidationState>(null)
+const onValidStateChange = (val: unknown) => {
+	validState.value = (val === 'success' || val === 'warning' || val === 'error') ? val : null
+}
 const validText = ref('Input is too short')
 const validSelection = ref(COMPOSITE_LANGUAGES[0].code)
 const validInput = ref('')
-const validData = ref<any[]>([])
+const validData = ref<ICompositeItem[]>([])
 </script>
 
 <style lang="scss" scoped>

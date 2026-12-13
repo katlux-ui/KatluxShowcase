@@ -4,8 +4,8 @@
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/providers` / `CSearchIndex`, `ADataProvider`, `CFlatClientDataProvider`
-- **Related RFC**: `[RFC-001]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/RFC-001-encrypted-search-and-filtering.md)
-- **Related Task**: `[TASK-032]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-032-server-provider-encrypted-query-middleware.md)
+- **Related RFC**: [`RFC-001`](./RFC-001-encrypted-search-and-filtering.md)
+- **Related Task**: [`TASK-032`](./TASK-032-server-provider-encrypted-query-middleware.md)
 - **Assignee**: Closed by AI Agent
 
 ---

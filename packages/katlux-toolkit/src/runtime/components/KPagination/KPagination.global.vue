@@ -1,9 +1,9 @@
 <script lang="ts" setup>
-import { useKPaginationLogic, KPaginationDefaultProps, type KPaginationProps, type KPaginationEmits } from './KPagination.logic'
+import { useKPaginationLogic, type KPaginationProps } from './KPagination.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KPaginationDefault from '../../presets/default/components/KPagination/KPagination.vue'
-import { ADataProvider } from '@katlux/providers'
+import type { ADataProvider } from '@katlux/providers'
 
 interface Props {
 	dataProvider?: ADataProvider
@@ -25,11 +25,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const emit = defineEmits<{
-	(e: 'update:modelValue', value: number): void
-	(e: 'update:currentPage', value: number): void
-	(e: 'update:pageSize', value: number): void
-	(e: 'change', value: number): void
-	(e: 'page-click', value: number): void
+	(e: 'update:modelValue' | 'update:currentPage' | 'update:pageSize' | 'change' | 'page-click', value: number): void
 }>()
 
 const {

@@ -5,6 +5,10 @@ p.api-description Configuration object for the Katlux end-to-end encryption pipe
 p
 	NuxtLink(to="/providers/request/encryption") 📖 Encryption &amp; SSR Security Guide
 	|  · 
+	NuxtLink(to="/providers/classes/EncryptionProviderFactory") 🏭 EncryptionProviderFactory
+	|  · 
+	NuxtLink(to="/providers/types/EEncryptionAlgorithm") 🏷️ EEncryptionAlgorithm
+	|  · 
 	NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") 🔒 CWebCryptoEncryptionProvider
 	|  · 
 	NuxtLink(to="/providers/classes/AEncryptionProvider") 🏛️ AEncryptionProvider
@@ -106,15 +110,16 @@ KTabs
 									  }
 									})
 							KPanel
-								template(#header) 8 · Blind Index Search (CSearchIndex)
+								template(#header) 8 · Selective Blind Index &amp; Trigram Search (CSearchIndex)
 								pre.code-preview.
 									const provider = new CFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
 									    key: () => useAuth().getSessionKey(),
 									    hmacKey: () => useAuth().getHmacIndexKey(),
-									    fields: ['email', 'phone'],
-									    searchIndex: true // Keeps memory encrypted at rest
+									    fields: ['email', 'fullName', 'ssn'], // ssn stays pure randomized AEAD ciphertext
+									    blindIndexFields: ['email'], // exact-match (_bidx) opt-in only
+									    trigramFields: ['fullName'] // substring (_trigrams) opt-in only
 									  }
 									})
 			template(#code)
@@ -206,6 +211,22 @@ KTabs
 							td undefined
 							td Base domain prefix prepended to Authenticated Additional Data context strings.
 						tr
+							td bindRequestContextAad
+							td boolean
+							td false
+							td
+								| When #[code true], binds HTTP method and canonical normalized URL (#[code req:&lt;METHOD&gt;:&lt;normalizedUrl&gt;]) into AEAD AAD on outer transport envelopes to prevent cross-endpoint replay.
+								br
+								| Decoupled from persisted field-level envelopes so records written via #[code POST]/#[code PUT] decrypt cleanly on #[code GET].
+						tr
+							td aadStripQueryParams
+							td string[]
+							td undefined
+							td
+								| Optional case-insensitive list of query parameter names (supports trailing #[code *] prefixes such as #[code 'utm_*']) to strip during request-context AAD URL normalization.
+								br
+								| By default, all query parameters (including #[code cb], #[code timestamp], #[code _], and #[code _t]) are preserved.
+						tr
 							td onDecryptError
 							td ((info: IDecryptErrorInfo) =&gt; unknown) | boolean | string
 							td undefined
@@ -230,22 +251,42 @@ KTabs
 							td
 								| Enables an in-memory decrypted row cache on client-side data providers (#[code CFlatClientDataProvider], #[code CTreeClientDataProvider]).
 								br
-								| Allows instantaneous local filtering across any operator without blind index indexing. Plaintext is kept in memory while data in #[code allData] remains encrypted.
+								| Allows local filtering and sorting across any operator without blind indexing while #[code allData] remains encrypted. Plaintext rows ingested via #[code setData()] or SSR hydration are cached immediately; pre-encrypted datasets are decrypted and cached lazily on demand (for visible pages, expanded tree nodes, filters, and sorts).
 						tr
 							td searchIndex
 							td boolean
-							td false
-							td Enables HMAC-SHA256 blind indexing and trigram substring search over encrypted fields via #[code CSearchIndex]. Recommended for large datasets to keep data encrypted at rest in memory.
+							td undefined
+							td Controls HMAC-SHA256 search indexing behavior. Set to #[code false] to suppress search-token generation even when #[code hmacKey] or field lists are present. Indexed fields must be explicitly declared via #[code blindIndexFields] and/or #[code trigramFields]; configuring #[code hmacKey] or #[code searchIndex: true] alone never auto-indexes every field in #[code fields].
 						tr
 							td hmacKey
 							td string | CryptoKey | (() =&gt; Promise&lt;string | CryptoKey&gt;)
 							td undefined
-							td Dedicated HMAC key used for blind indexing and trigram generation (independent of data encryption key for domain separation).
+							td Dedicated HMAC key used strictly for fields explicitly opted into #[code blindIndexFields] and/or #[code trigramFields] (independent of data encryption key for domain separation). Unlisted encrypted fields remain pure randomized AEAD ciphertext with zero companion search tokens.
+						tr
+							td blindIndexFields
+							td string[] | Record&lt;string, IBlindIndexFieldConfig | IBlindIndexKeyring&gt;
+							td undefined
+							td Explicit opt-in list (derived from #[code hmacKey] into #[code *_bidx] columns) or per-field keyring map for deterministic HMAC-SHA256 equality search tokens (#[code ==], #[code !=], #[code in], #[code nin]). Fields omitted from this list receive zero blind-index tokens.
+						tr
+							td trigramFields
+							td string[] | Record&lt;string, ITrigramFieldConfig | IBlindIndexKeyring&gt;
+							td undefined
+							td Explicit opt-in list (derived from #[code hmacKey] into #[code *_trigrams] columns) or per-field keyring map for HMAC-SHA256 substring trigram search tokens (#[code contains], #[code like]). Fields omitted from this list receive zero trigram tokens.
+						tr
+							td allowPlaintextServerFilter
+							td boolean
+							td false
+							td Explicitly permits sending plaintext filters on encrypted fields in outbound server queries when no searchable encryption rewrite configuration is available (in non-strict mode). Defaults to fail-closed (#[code ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK]).
+						tr
+							td allowPlaintextServerSort
+							td boolean
+							td false
+							td Explicitly permits forwarding server-side sort clauses on unindexed encrypted fields (in non-strict mode). Defaults to fail-closed (#[code ERR_ENCRYPTED_SORT_UNSUPPORTED]); encrypted fields with #[code rangeBuckets] / #[code shadowBuckets] are automatically rewritten to their companion bucket column.
 						tr
 							td preEncrypted
 							td boolean
 							td false
-							td Informs the data provider that records arrive pre-encrypted as ciphertext envelopes; enables in-memory index decryption during ingestion.
+							td Informs the data provider that records arrive pre-encrypted as ciphertext envelopes; indexes #[code searchIndex] if configured and defers row decryption (including #[code decryptedCache] population during batch ingestion and SSR hydration) lazily on demand.
 						tr
 							td algorithm
 							td 'AES-GCM' | string
@@ -266,12 +307,12 @@ KTabs
 						tr
 							td kdfIterations
 							td number
-							td 310,000
+							td 600,000
 							td
-								| Iteration count for PBKDF2 cipher key derivation and #[code CSearchIndex] blind-index HMAC derivation (default: #[code 310,000] per OWASP for browser E2EE).
+								| Iteration count for PBKDF2 cipher key derivation and #[code CSearchIndex] / #[code computeBlindIndex] blind-index HMAC derivation (default: #[code 600,000] per OWASP, enforced #[code [1,000, maxAllowedIterations (1,000,000)]] without silent clamping). Saltless #[code PBKDF2]/#[code HKDF] envelopes throw #[code ERR_MISSING_KDF_SALT].
 								br
 								strong ⚠️ Edge / Serverless Runtime Limit: 
-								| Runtimes such as #[strong Cloudflare Workers] (#[code workerd]) hard-cap WebCrypto PBKDF2 at #[code 100,000] iterations and throw #[code NotSupportedError] on the server unless #[code kdfIterations: 100_000] (or #[code kdf: 'hkdf'] for high-entropy server keys) is set.
+								| Some cloud/edge runtimes hard-cap WebCrypto PBKDF2 at #[code 100,000] iterations and throw #[code NotSupportedError] on the server unless #[code kdfIterations: 100_000] (respected even when #[code kdf] is omitted) or #[code kdf: 'hkdf'] for high-entropy server keys is set.
 						tr
 							td kdfHash
 							td 'SHA-256' | 'SHA-512'
@@ -327,6 +368,93 @@ KTabs
 							td string | Uint8Array
 							td undefined
 							td Context and application specific information string passed to HKDF key expansion.
+						tr
+							td pinningStore
+							td IKeyPinningStore
+							td undefined
+							td Key-pinning store for Trust On First Use (TOFU) public key verification in asymmetric providers. Supplying pinning options without a backing store throws #[code ERR_KEY_PINNING_STORE_MISSING].
+						tr
+							td pinEntityId
+							td string
+							td undefined
+							td Explicit non-empty peer/entity identifier required when #[code pinningStore] is configured (never defaults to #[code kid] or #[code 'default']).
+						tr
+							td senderPinEntityId
+							td string
+							td undefined
+							td Optional dedicated entity identifier for pinning #[code senderVerifyPublicKey] on decryption (falls back to #[code pinEntityId]).
+						tr
+							td pinningOptions
+							td Partial&lt;IVerifyAndPinOptions&gt;
+							td undefined
+							td Additional options forwarded to #[code CKeyManager.verifyAndPinKey] (#[code trustedAuthorities], #[code fetchAttestation], #[code onPinChange], #[code clockSkewMs]).
+						tr
+							td senderSigningPrivateKey
+							td CryptoKey
+							td undefined
+							td Optional ECDSA private key used to sign outbound RSA/ECDH envelopes (binding AAD value, recipient, and freshness metadata).
+						tr
+							td senderVerifyPublicKey
+							td CryptoKey
+							td undefined
+							td Optional ECDSA public key used to verify inbound RSA/ECDH envelopes. Configuring this key automatically enforces mandatory signature verification by default.
+						tr
+							td requireSenderSignature
+							td boolean
+							td true when senderVerifyPublicKey is set
+							td Controls whether RSA/ECDH decryption rejects envelopes without a valid sender signature. Cannot be disabled under #[code strict: true] when #[code senderVerifyPublicKey] is configured.
+						tr
+							td recipientId
+							td string
+							td undefined
+							td Optional explicit recipient identifier bound into outbound sender signatures and enforced on inbound verification (defaults to recipient public-key fingerprint).
+						tr
+							td signatureTtlMs
+							td number
+							td undefined
+							td Optional TTL (ms) stamped as #[code signatureExpiresAt] on outbound signed envelopes.
+						tr
+							td maxSignatureAgeMs
+							td number
+							td undefined
+							td Optional maximum allowed age (ms) for inbound signed envelopes.
+						tr
+							td signatureClockSkewMs
+							td number
+							td 300000
+							td Clock skew tolerance (ms) for signature freshness validation.
+						tr
+							td signatureNow
+							td number
+							td Date.now()
+							td Optional reference epoch timestamp (ms) for deterministic signature freshness checks.
+						tr
+							td rangeBuckets
+							td
+								| Record&lt;string, 
+								NuxtLink(to="/providers/types/TRangeBucketConfig") TRangeBucketConfig
+								| &gt;
+							td undefined
+							td Deterministic shadow-bucket range index configuration across encrypted numeric or date columns.
+						tr
+							td shadowBuckets
+							td
+								| Record&lt;string, 
+								NuxtLink(to="/providers/types/TRangeBucketConfig") TRangeBucketConfig
+								| &gt;
+							td undefined
+							td Alias for #[code rangeBuckets].
+						tr
+							td allowSensitiveBucket
+							td boolean
+							td false
+							td Explicit opt-in required to use range bucketing on high-sensitivity fields (throws #[code ERR_RANGE_BUCKET_SENSITIVE_FIELD] otherwise).
+						tr
+							td rangeBucketPolicy
+							td
+								NuxtLink(to="/providers/interfaces/IRangeBucketPolicyOverride") IRangeBucketPolicyOverride
+							td undefined
+							td Schema/configuration-driven range bucket security policy override (language-independent #[code fieldPolicies], #[code defaultMinStep], #[code defaultMaxBucketCount], #[code defaultAllowedDateGranularities]).
 
 			KPanel
 

@@ -13,7 +13,7 @@ for (const [compName, def] of Object.entries(componentsManifest as Record<string
 	const propsSet = new Set<string>()
 	if (def.props) {
 		for (const p of def.props) {
-			for (const part of p.name.split(/[\/,]/)) {
+			for (const part of p.name.split(/[/,]/)) {
 				propsSet.add(part.trim())
 			}
 		}
@@ -172,7 +172,7 @@ export function enrichKatluxVueFacts(content: string, facts: IFileFacts): void {
 	facts.components = customSet.size > 0 ? Array.from(customSet) : undefined
 
 	// Also extract --k-* tokens occurring anywhere in template/script
-	const globalTokenRegex = /--k-[a-zA-Z0-9_\-]+/g
+	const globalTokenRegex = /--k-[a-zA-Z0-9_-]+/g
 	let gtm: RegExpExecArray | null
 	const tokenSet = new Set<string>(facts.styles?.tokens || [])
 	while ((gtm = globalTokenRegex.exec(content)) !== null) {

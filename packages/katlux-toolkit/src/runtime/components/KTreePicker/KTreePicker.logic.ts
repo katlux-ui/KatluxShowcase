@@ -1,38 +1,9 @@
 import type { ADataProvider } from '@katlux/providers'
-import { type PropType } from 'vue'
+import type { PropType } from 'vue'
+import type { KComboboxEmits, KComboboxProps, KTreePickerProps } from '@katlux/toolkit/types'
+import { useKComboboxLogic } from '../KCombobox/KCombobox.logic'
 
-// Reuse the type if imported from KCombobox or define here.
-// Since KCombobox types are not exported conveniently or might change, redefining for clarity.
-export interface KTreePickerProps {
-	label?: string
-	// KCombobox props
-	modelValue?: any
-	dataProvider: ADataProvider
-	labelField: string
-	valueField?: string
-	placeholder?: string
-	disabled?: boolean
-	closeOnSelect?: boolean
-
-	// KTree specific props
-	idKey?: string
-	parentKey?: string
-	iconField?: string
-	loading?: boolean
-	multiSelect?: boolean
-	searchbox?: boolean
-	searchPlaceholder?: string
-	searchtext?: string
-	expandedNodes?: Set<string | number> | (string | number)[]
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-	isOptionsOpen?: boolean
-	fullWidth?: boolean
-	virtualScroll?: boolean
-	itemHeight?: number
-	viewportHeight?: number
-	buffer?: number
-}
+export type { KTreePickerProps, KTreePickerEmits, IKTreePickerPresetRef } from '@katlux/toolkit/types'
 
 export const KTreePickerDefaultProps = {
 	searchtext: {
@@ -40,7 +11,7 @@ export const KTreePickerDefaultProps = {
 		default: '',
 	},
 	expandedNodes: {
-		type: [Object, Array] as PropType<any>,
+		type: [Object, Array] as PropType<Set<string | number> | (string | number)[]>,
 		default: undefined,
 	},
 	label: {
@@ -48,7 +19,7 @@ export const KTreePickerDefaultProps = {
 		default: '',
 	},
 	modelValue: {
-		type: [Object, Array, Number, String] as PropType<any>,
+		type: [Object, Array, Number, String] as PropType<unknown>,
 		default: null
 	},
 	dataProvider: {
@@ -138,31 +109,18 @@ export const KTreePickerDefaultProps = {
 	}
 }
 
-import { useKComboboxLogic, type KComboboxProps } from '../KCombobox/KCombobox.logic'
-import { createLegacyEventEmitter } from '../../utils/deprecation'
-
-export function useKTreePickerLogic(props: KTreePickerProps, emit: any) {
-	const emitWithLegacy = createLegacyEventEmitter('KTreePicker', emit)
-
+export function useKTreePickerLogic(props: KTreePickerProps, emit: KComboboxEmits) {
 	// Use a Proxy to forward all property accesses to the original reactive props object.
 	// This keeps watchers in useKComboboxLogic live and reactive, while intercepting
 	// 'valueField' to apply the idKey fallback without breaking reactivity.
 	const effectiveProps = new Proxy(props, {
 		get(target, key) {
 			if (key === 'valueField') return target.valueField || target.idKey
-			return (target as any)[key]
+			return Reflect.get(target, key)
 		}
 	})
 
-	const wrappedEmit = (event: string, ...args: any[]) => {
-		if (event === 'update:modelValue') {
-			emitWithLegacy('update:modelValue', ['change'], args[0])
-			return
-		}
-		emit?.(event, ...args)
-	}
-
-	const comboboxLogic = useKComboboxLogic(effectiveProps as unknown as KComboboxProps, wrappedEmit as any)
+	const comboboxLogic = useKComboboxLogic(effectiveProps as unknown as KComboboxProps, emit)
 
 	return {
 		...comboboxLogic

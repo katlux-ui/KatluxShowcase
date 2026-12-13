@@ -167,11 +167,11 @@ import { CFlatClientDataProvider } from '@katlux/providers'
 import type {
 	IDefinedDay,
 	IRecurringDate,
-} from '#toolkit/components/KCalendar/types'
+} from '@katlux/toolkit/types'
 
 const _dateTimeValue = ref('2025-04-11 14:30')
 
-const validState = ref<any>(null)
+const validState = ref<'success' | 'warning' | 'error' | null>(null)
 const validText = ref('Appointment time not available')
 const validDate = ref('')
 

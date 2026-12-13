@@ -7,8 +7,7 @@ import presetContractsManifest from '../data/preset-contracts.manifest.json' wit
 import { ALL_KNOWN_TOKENS } from './katluxComponentEnricher.js'
 import type {
 	IFileRecord,
-	IPresetFact,
-	IPresetOverrideFact
+	IPresetFact
 } from '@katlux/mcp-core'
 
 export interface IContractDriftResult {
@@ -98,6 +97,7 @@ export function analyzePresets(files: Map<string, IFileRecord>): {
 	const presetMap = new Map<string, IPresetFact>()
 
 	for (const [relPath, record] of files.entries()) {
+		if (record.facts.kind === 'test' || record.facts.kind === 'todo') continue
 		// Workspace preset packages: packages/katlux-preset-<name>/...
 		const wsMatch = relPath.match(/^packages\/katlux-preset-([a-zA-Z0-9_-]+)\//)
 		if (wsMatch) {
@@ -129,6 +129,7 @@ export function analyzePresets(files: Map<string, IFileRecord>): {
 
 	// 3. Discover preset component overrides
 	for (const [relPath, record] of files.entries()) {
+		if (record.facts.kind === 'test' || record.facts.kind === 'todo') continue
 		// Check if this file is a preset component override
 		// Matches: presets/<preset>/components/(K*)/... or packages/katlux-preset-<preset>/.../components/(K*)/...
 		let presetName: string | undefined
@@ -185,6 +186,7 @@ export function analyzePresets(files: Map<string, IFileRecord>): {
 	const unknownTokens = new Map<string, string[]>()
 
 	for (const [relPath, record] of files.entries()) {
+		if (record.facts.kind === 'test' || record.facts.kind === 'todo') continue
 		const tokens = record.facts.styles?.tokens || []
 		const isScssVarFile = relPath.includes('variable') || relPath.endsWith('.scss') || relPath.endsWith('.css')
 

@@ -2,7 +2,7 @@
 
 - **Status**: `[x] COMPLETED`
 - **Priority**: `P1 (High)`
-- **Parent Epic**: `[TASK-025]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-025-provider-security-integration-tests.md)
+- **Parent Epic**: [`TASK-025`](./TASK-025-provider-security-integration-tests.md)
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/providers` / `RequestProvider`, `CacheProviders`
 - **Assignee**: Antigravity
@@ -14,11 +14,11 @@
 Prove that response caching adheres to strict confidentiality guarantees when combined with field-level encryption (`fields: [...]`), ensuring that sensitive and unlisted fields never appear as plaintext in raw cache storage across all client and server cache adapters.
 
 ## Source References
-- [RequestProvider.ts:667-685](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/RequestProvider/RequestProvider.ts#L667-L685) (cache-at-rest full envelope, `fields: undefined, valueEncryption: false`)
-- [RequestProvider.ts:548-560](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/RequestProvider/RequestProvider.ts#L548-L560) (read-side unwrap)
+- [RequestProvider.ts:667-685](../../../../packages/katlux-providers/services/RequestProvider/RequestProvider.ts#L667-L685) (cache-at-rest full envelope, `fields: undefined, valueEncryption: false`)
+- [RequestProvider.ts:548-560](../../../../packages/katlux-providers/services/RequestProvider/RequestProvider.ts#L548-L560) (read-side unwrap)
 
 ## Target Test File
-- [RequestProvider.cache-encryption.spec.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/RequestProvider/RequestProvider.cache-encryption.spec.ts)
+- [RequestProvider.cache-encryption.spec.ts](../../../../packages/katlux-providers/services/RequestProvider/RequestProvider.cache-encryption.spec.ts)
 
 ## Test Cases (parametrized over Memory, LocalStorage, BrowserSession, Cookie, Application, ServerSession)
 - [x] **Full envelope at rest.** Response `{ id, name, ssn, meta: { createdBy } }` with `fields: ['ssn']`. Inspect raw storage (`localStorage.getItem`, `document.cookie`, internal cache map):

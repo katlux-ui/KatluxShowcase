@@ -1,4 +1,4 @@
-import { ref, watch, isRef, type Ref } from 'vue'
+import { ref, isRef, type Ref } from 'vue'
 
 export interface IViewportState {
 	scale: Ref<number>

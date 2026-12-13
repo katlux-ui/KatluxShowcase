@@ -7,6 +7,9 @@ export default defineNuxtConfig({
 	compatibilityDate: '2025-05-15',
 	app: {
 		head: {
+			htmlAttrs: {
+				lang: 'en',
+			},
 			title: 'Katlux UI Showcase',
 			meta: [
 				{ name: 'description', content: 'Enterprise UI toolkit for Nuxt 3 tailored for AI-assisted engineering.' },
@@ -50,8 +53,6 @@ export default defineNuxtConfig({
 		'/developers/**': { prerender: true },
 		'/mcp/**': { prerender: true },
 		'/api/charts/**': { cache: { maxAge: 3600, swr: true } },
-		'/api/exampleDataList': { cache: { maxAge: 3600, swr: true } },
-		'/api/treeDataList': { cache: { maxAge: 3600, swr: true } },
 		'/ai-reference/**': { cache: { maxAge: 300, swr: true } },
 		...(process.env.NODE_ENV === 'production' ? {
 			'/api/debug/**': { redirect: { to: '/404', statusCode: 404 } }
@@ -111,7 +112,7 @@ export default defineNuxtConfig({
 	nitro: {
 		prerender: {
 			crawlLinks: true,
-			failOnError: false,
+			failOnError: true,
 		},
 		compressPublicAssets: {
 			gzip: true,

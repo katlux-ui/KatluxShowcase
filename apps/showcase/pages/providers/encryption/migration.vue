@@ -23,6 +23,7 @@ KTabs
 							li #[strong Keyring Multi-KID Resolution]: Seamlessly decrypts records encrypted with retired keys (e.g. #[code k2024], #[code k2025]) using historical key providers, and re-encrypts with the designated #[code targetKid] (e.g. #[code k2026]).
 							li #[strong Cursor-Based Chunking]: Iterates over datasets in manageable batches (default 100 rows) with cooperative cancellation (#[code AbortSignal]) and automatic retry policies.
 							li #[strong Conflict &amp; Hash Guards]: Detects concurrent record modifications during migration to avoid overwriting newer writes.
+							li #[strong Mandatory AAD Envelope Binding]: Authenticates every migrated envelope with canonical field AAD (or custom #[code buildAad]) and #[code aad: true]. Legacy unbound envelopes can only be read in non-strict mode with #[code allowUnboundAadFallback: true] and are automatically upgraded to AAD-bound envelopes instead of regenerating unbound ciphertexts.
 
 					KPanel
 						template(#header) Live Migration Sandbox
@@ -114,6 +115,7 @@ KTabs
 
 <script lang="ts" setup>
 import { ref, reactive, onMounted } from 'vue'
+import type { IMigrationProgress } from '@katlux/providers'
 import { useDemoCrypto } from '~/composables/useDemoCrypto'
 
 const { createEphemeralKey } = useDemoCrypto()
@@ -203,11 +205,6 @@ async function handleRunMigration() {
 			activeKid: targetKid.value
 		})
 
-		const legacyProvider = new CWebCryptoEncryptionProvider(undefined, {
-			keys: keyring,
-			activeKid: sourceKid.value
-		})
-
 		// Use the official reencryptDataset function
 		await reencryptDataset<IMockRow>({
 			keyring,
@@ -215,13 +212,13 @@ async function handleRunMigration() {
 			encryptedFields: ['salaryEnvelope'],
 			buildAad: (row) => `salary:${row.id}`,
 			batchSize: Number(batchSize.value) || 2,
-			fetchBatch: async (cursor: any, limit: number) => {
+			fetchBatch: async (cursor: string | number | undefined, limit: number) => {
 				const startIdx = Number(cursor) || 0
 				const slice = mockRows.value.slice(startIdx, startIdx + limit)
 				const nextCursor = startIdx + limit < mockRows.value.length ? startIdx + limit : undefined
 				return { rows: slice, nextCursor }
 			},
-			updateRow: async (rowId: string | number, patch: Partial<IMockRow>, _expectedVersion: any) => {
+			updateRow: async (rowId: string | number, patch: Partial<IMockRow>, _expectedVersion: unknown) => {
 				// Simulate batch write delay
 				await new Promise(r => setTimeout(r, 60))
 				const found = mockRows.value.find(r => r.id === Number(rowId))
@@ -231,12 +228,12 @@ async function handleRunMigration() {
 					try {
 						const parsed = typeof found.salaryEnvelope === 'string' ? JSON.parse(found.salaryEnvelope) : found.salaryEnvelope
 						found.decryptedSalary = String(await targetProvider.decrypt(parsed, { aad: `salary:${found.id}` }))
-					} catch {}
+					} catch { /* ignore decrypt preview failures for incompatible rows */ }
 					return true
 				}
 				return false
 			},
-			onProgress: (p: any) => {
+			onProgress: (p: IMigrationProgress) => {
 				progress.scannedRows = p.scannedRows
 				progress.migratedRows = p.migratedRows
 				progress.skippedRows = p.skippedRows
@@ -246,7 +243,7 @@ async function handleRunMigration() {
 
 		progress.durationMs = Date.now() - startTime
 		isCompleted.value = true
-	} catch (err: any) {
+	} catch (err: unknown) {
 		console.error('Migration failed:', err)
 	} finally {
 		isMigrating.value = false

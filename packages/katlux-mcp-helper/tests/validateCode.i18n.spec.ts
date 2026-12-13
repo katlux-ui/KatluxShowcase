@@ -14,13 +14,13 @@ import { katluxEnricher } from '../src/index.js'
 const createdDirs: string[] = []
 
 function makeFixture(): string {
-	const dir = mkdtempSync(join(tmpdir(), 'katlux-task074-helper-'))
+	const dir = mkdtempSync(join(tmpdir(), 'katlux-i18n-helper-'))
 	setTestServerRoot(dir)
 	createdDirs.push(dir)
 	writeFileSync(
 		join(dir, 'package.json'),
 		JSON.stringify({
-			name: 'task074-helper-app',
+			name: 'i18n-helper-app',
 			dependencies: { vue: '^3.5.0', nuxt: '^3.15.0', '@katlux/toolkit': '^0.1.0-alpha.24' }
 		})
 	)
@@ -35,7 +35,7 @@ afterEach(() => {
 	}
 })
 
-describe('TASK-074 (Helper): i18n Validation & Known Katlux Auto-Import Graph', () => {
+describe('i18n Validation & Known Katlux Auto-Import Graph', () => {
 	it('warns on missing translation keys and missing secondary locales while ignoring dynamic template keys', () => {
 		const dir = makeFixture()
 		mkdirSync(join(dir, 'locales'), { recursive: true })

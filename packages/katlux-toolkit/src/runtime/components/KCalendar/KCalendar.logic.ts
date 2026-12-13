@@ -1,24 +1,9 @@
-import { watch, ref, computed, onMounted, type PropType } from 'vue'
-import type { IMarkedDay, IDefinedDay } from './types'
+import { watch, ref, onMounted, getCurrentInstance, type PropType } from 'vue'
+import type { IMarkedDay, IDefinedDay, KCalendarProps, KCalendarEmits } from '@katlux/toolkit/types'
 import { expandAllRecurringDaysForRange } from './recurringUtils'
 import { parseDateValue } from '../KDatePicker/KDatePicker.logic'
 
-export interface KCalendarProps {
-	view?: string
-	viewCount?: number
-	definedDays?: IDefinedDay[]
-	markedDays?: IMarkedDay[]
-	day?: Date | String
-	selectedDay?: Date | String | (Date | String | null)[]
-	modelValue?: Date | String | (Date | String | null)[]
-	range?: boolean
-}
-
-export interface KCalendarEmits {
-	(e: 'update:selectedDay', value: Date | String | [Date, Date] | (Date | String | null)[]): void
-	(e: 'update:modelValue', value: Date | String | [Date, Date] | (Date | String | null)[]): void
-	(e: 'dayClicked', date: Date, marked: IMarkedDay[]): void
-}
+export type { KCalendarProps, KCalendarEmits, IMarkedDay, IDefinedDay } from '@katlux/toolkit/types'
 
 export const KCalendarDefaultProps = {
 	view: {
@@ -39,35 +24,40 @@ export const KCalendarDefaultProps = {
 		default: () => [],
 	},
 	day: {
-		type: [Date, String] as PropType<Date | String>,
+		type: [Date, String] as PropType<Date | string>,
 		required: false,
 	},
 	selectedDay: {
-		type: [Date, String, Array] as PropType<Date | String | (Date | String | null)[]>,
+		type: [Date, String, Array] as PropType<Date | string | (Date | string | null)[]>,
 		default: null,
 	},
 	modelValue: {
-		type: [Date, String, Array] as PropType<Date | String | (Date | String | null)[]>,
+		type: [Date, String, Array] as PropType<Date | string | (Date | string | null)[]>,
 		default: undefined,
 	},
 	range: {
 		type: Boolean,
 		default: false,
 	},
+	min: {
+		type: [Date, String] as PropType<Date | string | null>,
+		default: null,
+	},
+	max: {
+		type: [Date, String] as PropType<Date | string | null>,
+		default: null,
+	},
 }
 
 export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 	const initialDay = (props.modelValue !== undefined ? props.modelValue : props.selectedDay) || ''
-	const monthSelectedDay = ref<any>(initialDay)
+	const monthSelectedDay = ref<Date | string | (Date | string | null)[]>(initialDay)
 	const actualMonth = ref()
-	const actualWeek = ref()
 	const actualYear = ref()
-
-	const currentView = computed(() => props.view ?? 'month')
 
 	const activeDate = ref<Date>(new Date())
 
-	function initViewFromDate(dateInput: Date | String | (Date | String)[] | undefined | null) {
+	function initViewFromDate(dateInput: Date | string | (Date | string | null)[] | undefined | null) {
 		if (!dateInput) return false
 		const target = Array.isArray(dateInput) ? dateInput[0] : dateInput
 		if (!target) return false
@@ -108,10 +98,10 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 					initViewFromDate(newValue[0])
 				}
 			} else {
-				monthSelectedDay.value = (newValue as any) ?? ''
+				monthSelectedDay.value = newValue ?? ''
 				// If the calendar view hasn't been set yet (no day prop), sync view to selectedDay / modelValue
 				if (!props.day && actualYear.value === undefined && newValue) {
-					initViewFromDate(newValue as any)
+					initViewFromDate(newValue)
 				}
 			}
 		},
@@ -125,28 +115,30 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 				return
 			}
 			if (newValue !== props.selectedDay)
-				emit('update:selectedDay', newValue as any)
+				emit('update:selectedDay', newValue)
 			if (newValue !== props.modelValue)
-				emit('update:modelValue', newValue as any)
+				emit('update:modelValue', newValue)
 		},
 		{ flush: 'sync' }
 	)
 
-	onMounted(() => {
-		const initVal = props.modelValue !== undefined ? props.modelValue : props.selectedDay
-		if (props.range && Array.isArray(initVal)) {
-			monthSelectedDay.value = initVal
-		} else {
-			monthSelectedDay.value = (initVal as any) || ''
-		}
-		// Final fallback: ensure year/month are always valid
-		if (actualYear.value === undefined) {
-			const now = new Date()
-			actualMonth.value = now.getMonth() + 1
-			actualYear.value = now.getFullYear()
-			activeDate.value = now
-		}
-	})
+	if (getCurrentInstance()) {
+		onMounted(() => {
+			const initVal = props.modelValue !== undefined ? props.modelValue : props.selectedDay
+			if (props.range && Array.isArray(initVal)) {
+				monthSelectedDay.value = initVal
+			} else {
+				monthSelectedDay.value = initVal || ''
+			}
+			// Final fallback: ensure year/month are always valid
+			if (actualYear.value === undefined) {
+				const now = new Date()
+				actualMonth.value = now.getMonth() + 1
+				actualYear.value = now.getFullYear()
+				activeDate.value = now
+			}
+		})
+	}
 
 	const months = [
 		'January', 'February', 'March', 'April', 'May', 'June',
@@ -165,7 +157,7 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 
 	function showingYear(monthIndex: number) {
 		let year = actualYear.value
-		let month = actualMonth.value + (monthIndex - 1)
+		const month = actualMonth.value + (monthIndex - 1)
 
 		if (month > 12) {
 			year += Math.floor((month - 1) / 12)
@@ -236,9 +228,9 @@ export function useKCalendarLogic(props: KCalendarProps, emit: KCalendarEmits) {
 				emit('dayClicked', date, getDayMark(date))
 			} else {
 				// Completing range
-				let start = current[0] as Date
+				let start = parseDateValue(current[0]) || (current[0] as Date)
 				let end = date
-				if (end.getTime() < start.getTime()) {
+				if (start instanceof Date && end.getTime() < start.getTime()) {
 					const tmp = start
 					start = end
 					end = tmp

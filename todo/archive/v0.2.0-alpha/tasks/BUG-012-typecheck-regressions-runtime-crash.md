@@ -15,22 +15,22 @@ CI runs `npm run typecheck` (`vue-tsc --noEmit` with the root `tsconfig.json`) a
 One of these errors is also a **real runtime bug**, not just a typing problem.
 
 ### 1. `textDecoder` is never defined — runtime `ReferenceError` (1 error)
-- File: [AEncryptionProvider.ts:120](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/AEncryptionProvider.ts#L120)
+- File: [AEncryptionProvider.ts:120](../../../../packages/katlux-providers/services/EncryptionProvider/AEncryptionProvider.ts#L120)
 - Code path: `_bindFieldAad()` → `options.aad instanceof Uint8Array || options.aad instanceof ArrayBuffer` → `textDecoder.decode(options.aad)`
-- `textDecoder` is a module-level singleton exported from [cryptoUtils.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/cryptoUtils.ts). It is imported by `CECDHEncryptionProvider.ts` and `CRSAEncryptionProvider.ts`, but **not** by `AEncryptionProvider.ts`.
+- `textDecoder` is a module-level singleton exported from [cryptoUtils.ts](../../../../packages/katlux-providers/services/EncryptionProvider/cryptoUtils.ts). It is imported by `CECDHEncryptionProvider.ts` and `CRSAEncryptionProvider.ts`, but **not** by `AEncryptionProvider.ts`.
 - Impact: any field-level encrypt/decrypt that passes `aad` as `Uint8Array` / `ArrayBuffer` should throw `ReferenceError: textDecoder is not defined`. String AAD (the common case) is not affected, which is why no existing test catches it.
 - Every concrete provider inherits `_bindFieldAad` (WebCrypto GCM, AES-CBC, NodeCrypto, RSA, ECDH), so all of them are affected.
 
 ### 2. `_cachedHash` used but never declared (6 errors)
-- File: [CWebCryptoAESCBCProvider.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CWebCryptoAESCBCProvider.ts#L40-L49)
+- File: [CWebCryptoAESCBCProvider.ts](../../../../packages/katlux-providers/services/EncryptionProvider/CWebCryptoAESCBCProvider.ts#L40-L49)
 - Used at lines 77, 89 (reset to `undefined`), 102, 395 (assigned `options?.kdfHash || this._kdfOptions?.hash || 'SHA-512'`) and 162 (cache-hit comparison `matchesHash`).
 - The private field list (lines 40–49) declares `_cachedEncKey`, `_cachedMacKey`, `_cachedSalt`, `_cachedKdf`, `_cachedIter`, `_cachedKeyId`, `_configuredKid` and `_kdfOptions`, but not `_cachedHash`.
 - At runtime JS adds the property dynamically, so behaviour probably works. However, the cache-key logic that decides whether a derived key can be reused now depends on an untyped field. A mistake here would cause **key reuse across different KDF hash settings**.
 
 ### 3. Showcase layout pulled into root typecheck without Nuxt auto-import types (14 errors)
-- File: [layouts/default.vue:107-241](file:///home/cagatay/Desktop/projects/KatluxShowcase/apps/showcase/layouts/default.vue#L107)
+- File: [layouts/default.vue:107-241](../../../../apps/showcase/layouts/default.vue#L107)
 - Errors: `Cannot find name 'useRoute' | 'ref' | 'computed' | 'watch' | 'nextTick'`
-- Cause: the root `tsconfig.json` excludes `apps/**`, but [layout-mobile-menu.test.ts](file:///home/cagatay/Desktop/projects/KatluxShowcase/tests/pages/layout-mobile-menu.test.ts) imports the layout. That pulls the file into the program, and the root config has no Nuxt auto-import declarations (`.nuxt/types/imports.d.ts`).
+- Cause: the root `tsconfig.json` excludes `apps/**`, but [layout-mobile-menu.test.ts](../../../../tests/pages/layout-mobile-menu.test.ts) imports the layout. That pulls the file into the program, and the root config has no Nuxt auto-import declarations (`.nuxt/types/imports.d.ts`).
 
 ### Reproduction
 ```bash

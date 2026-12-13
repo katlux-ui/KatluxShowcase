@@ -163,7 +163,7 @@ const numberValidationText = computed(() => {
 	return 'Value is within range'
 })
 
-const validState = ref<any>(null)
+const validState = ref<'success' | 'warning' | 'error' | null>(null)
 const validText = ref('This field is required')
 const text3 = ref('')
 

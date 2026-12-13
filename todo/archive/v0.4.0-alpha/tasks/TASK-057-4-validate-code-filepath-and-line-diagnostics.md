@@ -2,7 +2,7 @@
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / Token Efficiency Quick Win)`
-- **Parent Epic**: `[TASK-057]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-057-mcp-project-introspection-epic.md)
+- **Parent Epic**: [`TASK-057`](./TASK-057-mcp-project-introspection-epic.md)
 - **Depends On**: `TASK-057-1` (`assertInspectableRoot`, `safeReadFile`)
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` (`src/tools/validateCode.ts`, `src/index.ts`, `src/types/tools.ts`)
@@ -12,7 +12,7 @@
 
 ## 1. Problem
 
-[`validateCode.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-mcp/src/tools/validateCode.ts#L6-L9) accepts only a raw `code` string. To validate a file that already exists on disk, the AI has to **output the entire file content as tool-call arguments**: hundreds of output tokens, often after already spending input tokens reading it. Diagnostics also don't point to line numbers in the original file, so the AI can't jump straight to the problem.
+[`validateCode.ts`](../../../../packages/katlux-mcp/src/tools/validateCode.ts#L6-L9) accepts only a raw `code` string. To validate a file that already exists on disk, the AI has to **output the entire file content as tool-call arguments**: hundreds of output tokens, often after already spending input tokens reading it. Diagnostics also don't point to line numbers in the original file, so the AI can't jump straight to the problem.
 
 ---
 

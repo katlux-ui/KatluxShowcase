@@ -256,7 +256,7 @@ export function handleGetEncryption(args: IGetEncryptionOptions = {}): IMcpToolR
 		// Is it a provider?
 		if (data.providers[resolvedTopic]) {
 			const prov = data.providers[resolvedTopic]
-			let result: Record<string, unknown> = { provider: prov.name, algorithm: prov.algorithm }
+			const result: Record<string, unknown> = { provider: prov.name, algorithm: prov.algorithm }
 
 			if (section === 'all' || section === 'reference') {
 				result.description = prov.description
@@ -284,7 +284,7 @@ export function handleGetEncryption(args: IGetEncryptionOptions = {}): IMcpToolR
 		// Is it an integration?
 		if (data.integrations[resolvedTopic]) {
 			const intg = data.integrations[resolvedTopic]
-			let result: Record<string, unknown> = { integration: resolvedTopic, title: intg.title }
+			const result: Record<string, unknown> = { integration: resolvedTopic, title: intg.title }
 
 			if (section === 'all' || section === 'reference') {
 				result.description = intg.description

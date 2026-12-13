@@ -1,10 +1,6 @@
-export interface KPanelProps {
-	title?: string
-	noGap?: boolean
-	flexContent?: boolean
-	scrollable?: boolean
-	type?: 'default' | 'primary' | 'danger' | 'success' | 'warning' | 'info'
-}
+import type { KPanelProps } from '@katlux/toolkit/types'
+
+export type { KPanelProps } from '@katlux/toolkit/types'
 
 export const KPanelDefaultProps = {
 	title: {
@@ -29,6 +25,6 @@ export const KPanelDefaultProps = {
 	},
 }
 
-export function useKPanelLogic(props: KPanelProps) {
+export function useKPanelLogic(_props: KPanelProps) {
 	return {}
 }

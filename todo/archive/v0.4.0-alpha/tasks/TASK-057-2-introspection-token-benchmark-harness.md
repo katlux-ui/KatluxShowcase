@@ -2,7 +2,7 @@
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High / Proves the Epic's Value)`
-- **Parent Epic**: `[TASK-057]` (file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/TASK-057-mcp-project-introspection-epic.md)
+- **Parent Epic**: [`TASK-057`](./TASK-057-mcp-project-introspection-epic.md)
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` & `@katlux/toolkit` (`packages/katlux-toolkit/bin/ai-tokens.mjs`, `packages/katlux-mcp/tests/fixtures/consumer-nuxt-app/`, `packages/katlux-mcp/tests/tokenEfficiency.spec.ts`)
 - **Assignee**: Unassigned
@@ -11,7 +11,7 @@
 
 ## 1. Why
 
-The epic is justified by *less token usage, smaller context, fewer hallucinations and fewer loops*. Rather than inventing a brand-new standalone benchmark CLI, we leverage our existing **`npx @katlux/toolkit tokens`** (`npm run ai:tokens` / [`packages/katlux-toolkit/bin/ai-tokens.mjs`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-toolkit/bin/ai-tokens.mjs)) alongside an automated Vitest token-efficiency test suite.
+The epic is justified by *less token usage, smaller context, fewer hallucinations and fewer loops*. Rather than inventing a brand-new standalone benchmark CLI, we leverage our existing **`npx @katlux/toolkit tokens`** (`npm run ai:tokens` / [`packages/katlux-toolkit/bin/ai-tokens.mjs`](../../../../packages/katlux-toolkit/bin/ai-tokens.mjs)) alongside an automated Vitest token-efficiency test suite.
 
 ---
 

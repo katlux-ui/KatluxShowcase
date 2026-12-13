@@ -25,15 +25,18 @@ export function clearCachedCipherProvider(encryption?: IProviderEncryptionOption
 	if (encryption && providerCache.has(encryption)) {
 		const provider = providerCache.get(encryption)
 		if (provider && typeof provider.dispose === 'function') {
-			try { provider.dispose() } catch { }
+			try { provider.dispose() } catch { /* ignore best-effort cipher disposal error */ }
+		} else if (provider && typeof provider.clearKeys === 'function') {
+			try { provider.clearKeys() } catch { /* ignore best-effort key cleanup error */ }
 		}
 		providerCache.delete(encryption)
 	}
 }
 
-export function isDataEncrypted(provider?: IEncryptionProvider, data?: any): boolean {
+export function isDataEncrypted(provider?: IEncryptionProvider, data?: unknown): boolean {
 	if (!data || typeof data !== 'object') return false
-	if (data.__encrypted === true) return true
+	const record = data as Record<string, unknown>
+	if (record.__encrypted === true) return true
 	if (provider && typeof provider.isEncrypted === 'function') {
 		if (provider.isEncrypted(data)) return true
 	} else if (CWebCryptoEncryptionProvider.isEncrypted(data)) {
@@ -55,18 +58,23 @@ export function isDataEncrypted(provider?: IEncryptionProvider, data?: any): boo
 		}
 		return false
 	}
-	if (data.data && typeof data.data === 'object' && isDataEncrypted(provider, data.data)) {
+	if (record.data && typeof record.data === 'object' && isDataEncrypted(provider, record.data)) {
 		return true
 	}
-	if (data.items && typeof data.items === 'object' && isDataEncrypted(provider, data.items)) {
+	if (record.items && typeof record.items === 'object' && isDataEncrypted(provider, record.items)) {
 		return true
 	}
-	if (data.rows && typeof data.rows === 'object' && isDataEncrypted(provider, data.rows)) {
+	if (record.rows && typeof record.rows === 'object' && isDataEncrypted(provider, record.rows)) {
 		return true
 	}
-	for (const key of Object.keys(data)) {
-		const val = data[key]
-		if (val && typeof val === 'object' && (val.__encrypted === true || (provider?.isEncrypted ? provider.isEncrypted(val) : CWebCryptoEncryptionProvider.isEncrypted(val)))) {
+	for (const key of Object.keys(record)) {
+		const val = record[key]
+		if (
+			val &&
+			typeof val === 'object' &&
+			((val as { __encrypted?: unknown }).__encrypted === true ||
+				(provider?.isEncrypted ? provider.isEncrypted(val) : CWebCryptoEncryptionProvider.isEncrypted(val)))
+		) {
 			return true
 		}
 	}
@@ -77,7 +85,7 @@ export function buildEncryptionContext(encryption?: IProviderEncryptionOptions, 
 	return pickEncryptionContext(encryption, { url })
 }
 
-export async function decryptPageRows<T = any>(
+export async function decryptPageRows<T = unknown>(
 	rows: T[],
 	encryption?: IProviderEncryptionOptions,
 	apiUrl?: string,
@@ -96,9 +104,13 @@ export async function decryptPageRows<T = any>(
 	}
 	const hasEncryptedRows = rows.some(row => {
 		if (!row || typeof row !== 'object') return false
-		if ((row as any).__encrypted === true) return true
+		const record = row as Record<string, unknown>
+		if (record.__encrypted === true) return true
 		if (encryption?.fields && encryption.fields.length > 0) {
-			return encryption.fields.some(f => (row as any)[f]?.__encrypted === true)
+			return encryption.fields.some(f => {
+				const fieldVal = record[f]
+				return Boolean(fieldVal && typeof fieldVal === 'object' && (fieldVal as { __encrypted?: unknown }).__encrypted === true)
+			})
 		}
 		return isDataEncrypted(cipherProvider, row)
 	})
@@ -107,11 +119,11 @@ export async function decryptPageRows<T = any>(
 	}
 
 	const ctx = buildEncryptionContext(encryption, apiUrl, idKey)
-	const decryptedRows = await cipherProvider.decrypt(rows, ctx)
+	const decryptedRows = (await cipherProvider.decrypt(rows, ctx)) as T[]
 	return { rows: decryptedRows, decrypted: true }
 }
 
-export async function encryptRows<T = any>(
+export async function encryptRows<T = unknown>(
 	rows: T[],
 	encryption?: IProviderEncryptionOptions,
 	apiUrl?: string,
@@ -128,7 +140,7 @@ export async function encryptRows<T = any>(
 		let allEncrypted = true
 		const fields = encryption.fields
 		for (let i = 0; i < rows.length; i++) {
-			const item = rows[i] as any
+			const item = rows[i] as Record<string, unknown>
 			if (item && typeof item === 'object') {
 				for (let f = 0; f < fields.length; f++) {
 					const val = item[fields[f]]
@@ -149,10 +161,10 @@ export async function encryptRows<T = any>(
 	if (typeof cipherProvider.warmupKey === 'function') {
 		await cipherProvider.warmupKey(ctx)
 	}
-	return await cipherProvider.encrypt(rows, ctx)
+	return (await cipherProvider.encrypt(rows, ctx)) as T[]
 }
 
-export async function encryptRowsChunked<T = any>(
+export async function encryptRowsChunked<T = unknown>(
 	rows: T[],
 	encryption: IProviderEncryptionOptions,
 	options?: ISetDataChunkedOptions,
@@ -174,7 +186,7 @@ export async function encryptRowsChunked<T = any>(
 		let allEncrypted = true
 		const fields = encryption.fields
 		for (let i = 0; i < rows.length; i++) {
-			const item = rows[i] as any
+			const item = rows[i] as Record<string, unknown>
 			if (item && typeof item === 'object') {
 				for (let f = 0; f < fields.length; f++) {
 					const val = item[fields[f]]
@@ -209,7 +221,7 @@ export async function encryptRowsChunked<T = any>(
 
 	for (let i = 0; i < total; i += chunkSize) {
 		const chunk = rows.slice(i, i + chunkSize)
-		const encryptedChunk = await cipherProvider.encrypt(chunk, ctx)
+		const encryptedChunk = (await cipherProvider.encrypt(chunk, ctx)) as T[]
 		if (onChunkEncrypted) {
 			await onChunkEncrypted(chunk, encryptedChunk, i)
 		}

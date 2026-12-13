@@ -1,13 +1,11 @@
-import { defineNuxtModule, addComponent, addComponentsDir, addImports, addImportsDir, addServerImports, addPlugin, addPluginTemplate, addServerHandler, addTypeTemplate, createResolver, resolvePath, resolveModule, hasNuxtModule, installModule } from '@nuxt/kit'
+import { defineNuxtModule, addComponentsDir, addImports, addImportsDir, addServerImports, addPlugin, addPluginTemplate, addServerHandler, addTypeTemplate, createResolver, resolvePath, resolveModule } from '@nuxt/kit'
 import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
+import type { ModuleOptions } from '../types'
 
-export interface ModuleOptions {
-	autoAiReference?: boolean
-	[key: string]: any
-}
+export type { ModuleOptions } from '../types'
 
 export default defineNuxtModule<ModuleOptions>({
 	meta: {
@@ -29,8 +27,12 @@ export default defineNuxtModule<ModuleOptions>({
 		nuxt.options.css.push(finalCssPath)
 
 		// Ensure Vite can access assets from the toolkit's runtime directory (important for linked packages)
-		nuxt.hook('vite:extendConfig', (config: any) => {
-			const server = config.server || (config.server = {})
+		nuxt.hook('vite:extendConfig', (config) => {
+			const mutableConfig = config as {
+				server?: { fs?: { allow?: string[] } }
+				ssr?: { noExternal?: string[] | string | RegExp | Array<string | RegExp> | boolean }
+			}
+			const server = mutableConfig.server || (mutableConfig.server = {})
 			const fs = server.fs || (server.fs = {})
 			const allow = fs.allow || (fs.allow = [])
 			if (!allow.includes(runtimePath)) {
@@ -38,7 +40,7 @@ export default defineNuxtModule<ModuleOptions>({
 			}
 
 			// Configure SSR to include this package for asset processing
-			const ssr = config.ssr || (config.ssr = {})
+			const ssr = mutableConfig.ssr || (mutableConfig.ssr = {})
 			const noExternal = ssr.noExternal || (ssr.noExternal = [])
 			if (Array.isArray(noExternal) && !noExternal.includes('@katlux/toolkit')) {
 				noExternal.push('@katlux/toolkit')
@@ -85,6 +87,7 @@ export default defineNuxtModule<ModuleOptions>({
 			'CLocalStorageKeyPinningStore',
 			'CIndexedDBKeyPinningStore',
 			'isEncrypted',
+			'EncryptionProviderFactory',
 			'createEncryptionProvider',
 			'rewriteEncryptedFilters',
 			'reencryptDataset',
@@ -105,6 +108,7 @@ export default defineNuxtModule<ModuleOptions>({
 			// Runtime Enums
 			'ECacheStrategy',
 			'EDataFilterOperator',
+			'EEncryptionAlgorithm',
 			'EQueueStorage'
 		]
 
@@ -114,7 +118,7 @@ export default defineNuxtModule<ModuleOptions>({
 		} catch {
 			try {
 				providersImportPath = resolveModule('@katlux/providers')
-			} catch {}
+			} catch { /* fall back to bare package specifier */ }
 		}
 
 		addImports(
@@ -161,8 +165,6 @@ import type {
 	TreePaginationMode as _TreePaginationMode,
 	TTreeRow as _TTreeRow,
 	IKDatatableAction as _IKDatatableAction,
-	KProductItemData as _KProductItemData,
-	KProductRowAction as _KProductRowAction,
 	ICacheEntry as _ICacheEntry,
 	ICacheQuotaOptions as _ICacheQuotaOptions,
 	ICookieCacheOptions as _ICookieCacheOptions,
@@ -195,8 +197,6 @@ declare global {
 	type TreePaginationMode = _TreePaginationMode
 	type TTreeRow<TRow = _TDataRow> = _TTreeRow<TRow>
 	type IKDatatableAction = _IKDatatableAction
-	type KProductItemData = _KProductItemData
-	type KProductRowAction = _KProductRowAction
 	type ICacheEntry<T = any> = _ICacheEntry<T>
 	type ICacheQuotaOptions = _ICacheQuotaOptions
 	type ICookieCacheOptions = _ICookieCacheOptions
@@ -230,6 +230,7 @@ export {}
 		// 4. Add aliases for easier internal imports
 		nuxt.options.alias['#toolkit'] = resolve('./runtime')
 		nuxt.options.alias['#toolkit/*'] = resolve('./runtime/*')
+		nuxt.options.alias['@katlux/toolkit/types'] = resolve('../types.ts')
 
 
 
@@ -312,10 +313,10 @@ export default defineNuxtPlugin(() => {
 		nuxt.hook('prepare:types', (options) => {
 			options.tsConfig.compilerOptions = options.tsConfig.compilerOptions || {}
 			options.tsConfig.compilerOptions.allowArbitraryExtensions = true
-			if (!options.references.some((ref: any) => ref?.types === '@katlux/providers/global')) {
+			if (!options.references.some((ref) => 'types' in ref && ref.types === '@katlux/providers/global')) {
 				options.references.push({ types: '@katlux/providers/global' })
 			}
-			if (!options.references.some((ref: any) => ref?.path?.includes('katlux-providers-global.d.ts'))) {
+			if (!options.references.some((ref) => 'path' in ref && typeof ref.path === 'string' && ref.path.includes('katlux-providers-global.d.ts'))) {
 				options.references.push({ path: './types/katlux-providers-global.d.ts' })
 			}
 		})
@@ -363,7 +364,7 @@ export function syncAiReference(rootDir: string, resolve: (...paths: string[]) =
 		if (existsSync(pkgPath)) {
 			packageVersion = JSON.parse(readFileSync(pkgPath, 'utf-8')).version || '0.0.0'
 		}
-	} catch {}
+	} catch { /* fall back to default 0.0.0 version */ }
 
 	const agentsDir = resolve(rootDir, '.agents')
 	const skillsDir = resolve(agentsDir, 'skills')
@@ -374,7 +375,7 @@ export function syncAiReference(rootDir: string, resolve: (...paths: string[]) =
 	if (existsSync(manifestFile)) {
 		try {
 			manifest = JSON.parse(readFileSync(manifestFile, 'utf-8'))
-		} catch {}
+		} catch { /* ignore corrupt manifest and rebuild */ }
 	}
 	if (!manifest.hashes) manifest.hashes = {}
 
@@ -385,7 +386,7 @@ export function syncAiReference(rootDir: string, resolve: (...paths: string[]) =
 			if (recordedVersion === packageVersion) {
 				return
 			}
-		} catch {}
+		} catch { /* ignore unreadable version file and resync */ }
 	}
 
 	if (!existsSync(skillsDir)) mkdirSync(skillsDir, { recursive: true })

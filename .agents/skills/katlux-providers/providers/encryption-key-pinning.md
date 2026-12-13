@@ -44,6 +44,7 @@ All adapters implement `IKeyPinningStore` and are globally auto-imported by `@ka
 1. `CMemoryKeyPinningStore` (or `CKeyPinningStore.Memory`): In-memory `Map` store for tests, ephemeral sessions, and server runtimes.
 2. `CLocalStorageKeyPinningStore` (or `CKeyPinningStore.LocalStorage`): Browser `localStorage` with namespaced keys (`katlux:pin:<namespace>:<entityId>`).
    - *SSR Guard*: Throws a descriptive `ERR_SSR_STORAGE_UNAVAILABLE` error if accessed in environments lacking `localStorage`.
+   - *CAS Serialization & Read-After-Write Hardening*: Serializes per-key mutations via an in-process mutex (and browser Web Locks API `navigator.locks` when available), runs check-write-verify synchronously without async yield between read and write, fails closed on corrupted/malformed stored entries rather than silently resetting TOFU, and performs strict read-after-write verification against a unique CAS version/token to detect concurrent overwrites or silent storage truncation.
    - *Threat Boundary*: Storing pins in `localStorage` provides defense-in-depth against network MITM. However, origin-level script execution (e.g. XSS) or user cache resets (`localStorage.clear()`) wipes pinned state, reverting the store to unpinned TOFU. For multi-tenant or enterprise requirements, combine with signed reset attestations and server-side attestation logs.
 3. `CIndexedDBKeyPinningStore` (or `CKeyPinningStore.IndexedDB`): Browser `IndexedDB` using the shared `KatluxIndexedDB` singleton (`key_pins` store). Executes `compareAndSet` within a single `readwrite` transaction to ensure strict concurrency isolation.
 
@@ -90,11 +91,14 @@ const signedAttestation = await CKeyManager.signKeyResetAttestation(
 
 ### Standalone Attestation Verification: `CKeyManager.verifyAttestation`
 ```ts
-const { authorityKey, attestation } = await CKeyManager.verifyAttestation(signedAttestation, {
-  trustedAuthorities: [authorityPublicKey],
-  clockSkewMs: 60000,
-  maxExpirationWindowMs: 7 * 86400000
-})
+const attestation = await CKeyManager.verifyAttestation(
+  signedAttestation,
+  [authorityPublicKey],
+  {
+    clockSkewMs: 60000,
+    maxExpirationWindowMs: 7 * 86400000
+  }
+)
 ```
 
 ---
@@ -127,3 +131,12 @@ const result = await CKeyManager.verifyAndPinKey('peer-alice', peerPublicKey, {
    6. Time validity: `issuedAt - clockSkewMs <= now <= expiresAt + clockSkewMs` and validity window $\le$ `maxExpirationWindowMs`.
    7. `sequence > currentPin.attestationSequence` (replay/rollback protection).
 5. **Atomic Update**: On success, updates the pin via `compareAndSet` and dispatches `onPinChange` with type `'attested_reset'`.
+
+---
+
+## 5. Provider Integration & Fail-Closed Configuration (`CRSAEncryptionProvider` / `CECDHEncryptionProvider`)
+
+Asymmetric encryption providers automatically run key pinning on both the **encryption path** (recipient public key) and the **decryption path** (`senderVerifyPublicKey` when configured):
+
+- **Explicit `pinEntityId` Required**: When `pinningStore` (or `pinningOptions.store`) is configured, an explicit non-empty `pinEntityId` MUST be provided for recipient key pinning (and `senderPinEntityId`, falling back to `pinEntityId`, for sender verification key pinning). Key pinning **never** defaults to `kid` or `'default'` (throwing `ERR_KEY_PINNING_ENTITY_ID_MISSING`).
+- **Fail-Closed Without Backing Store**: Supplying `pinEntityId`, `senderPinEntityId`, or `pinningOptions` without a backing `pinningStore` (or `pinningOptions.store`) throws an explicit `ERR_KEY_PINNING_STORE_MISSING` configuration error instead of silently disabling key pinning.

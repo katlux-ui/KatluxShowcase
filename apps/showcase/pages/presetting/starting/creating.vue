@@ -12,10 +12,10 @@
 	CodeBlock(lang="bash")
 		pre.
 			# Scaffolding based on an existing preset (e.g. 'modern'):
-			npx @katlux/toolkit create-preset cyber-brand --base=modern
+			npx @katlux/toolkit@alpha create-preset cyber-brand --base=modern
 
 			# Scaffolding without a base preset (falls back directly to 'default'):
-			npx @katlux/toolkit create-preset cyber-brand
+			npx @katlux/toolkit@alpha create-preset cyber-brand
 
 	blockquote.warning
 		strong Zero-Copy Fallback Architecture:

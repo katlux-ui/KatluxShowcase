@@ -1,9 +1,24 @@
 {
 	"name": "@katlux/mcp-helper",
-	"version": "0.1.0-alpha.26",
+	"version": "0.1.0-alpha.28",
 	"description": "Katlux UI Toolkit & Data Providers plugin for @katlux/mcp-core (component/provider/token queries, scaffolding, validation, and Katlux AST enricher)",
 	"author": "Katlux",
 	"license": "Apache-2.0",
+	"homepage": "https://katlux.dev",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/katlux-ui/KatluxShowcase.git",
+		"directory": "packages/katlux-mcp-helper"
+	},
+	"keywords": [
+		"katlux",
+		"mcp",
+		"model-context-protocol",
+		"ai",
+		"nuxt",
+		"vue",
+		"ui"
+	],
 	"publishConfig": {
 		"access": "public"
 	},
@@ -32,7 +47,7 @@
 		}
 	},
 	"dependencies": {
-		"@katlux/mcp-core": "^0.1.0-alpha.26",
+		"@katlux/mcp-core": "^0.1.0-alpha.28",
 		"zod": "^3.24.2"
 	},
 	"devDependencies": {

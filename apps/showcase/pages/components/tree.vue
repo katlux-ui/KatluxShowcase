@@ -306,9 +306,7 @@ KTabs
 </template>
 
 <script lang="ts" setup>
-import { CTreeClientDataProvider } from '@katlux/providers'
-import { CAPITreeServerDataProvider } from '@katlux/providers'
-import { ECacheStrategy } from '@katlux/providers'
+import { CTreeClientDataProvider, CAPITreeServerDataProvider, type TDataRow } from '@katlux/providers'
 import { ref, onMounted } from 'vue'
 import { useDemoCrypto } from '~/composables/useDemoCrypto'
 
@@ -340,15 +338,18 @@ _apiTreeServerProvider.setAPIUrl('/api/treeDataList')
 
 const selectedIds = ref<Set<number>>(new Set())
 
-function isNodeSelected(node: any) {
-	return selectedIds.value.has(node.id)
+function isNodeSelected(node: TDataRow) {
+	return typeof node.id === 'number' && selectedIds.value.has(node.id)
 }
 
-function toggleSelection(node: any) {
-	if (selectedIds.value.has(node.id)) {
-		selectedIds.value.delete(node.id)
+function toggleSelection(node: unknown) {
+	if (!node || typeof node !== 'object' || !('id' in node)) return
+	const id = (node as TDataRow).id
+	if (typeof id !== 'number') return
+	if (selectedIds.value.has(id)) {
+		selectedIds.value.delete(id)
 	} else {
-		selectedIds.value.add(node.id)
+		selectedIds.value.add(id)
 	}
 }
 
@@ -408,19 +409,19 @@ const syncTreeEncryptionInspector = () => {
 	const inactive = encryptedTreeProvider.allData?.[2]
 	if (inactive) {
 		sampleEncryptedTreeNode.value = JSON.stringify({
-			id: (inactive as any).id,
-			parentId: (inactive as any).parentId,
-			name: (inactive as any).name,
-			classification: (inactive as any).classification
+			id: inactive.id,
+			parentId: inactive.parentId,
+			name: inactive.name,
+			classification: inactive.classification
 		}, null, 2)
 	}
-	const active = (encryptedTreeProvider as any).allVisibleRows?.[0] || encryptedTreeProvider.pageData?.[0]
+	const active = encryptedTreeProvider.allVisibleRows?.[0] || encryptedTreeProvider.pageData?.[0]
 	if (active) {
 		sampleDecryptedTreeNode.value = JSON.stringify({
-			id: (active as any).id,
-			parentId: (active as any).parentId,
-			name: (active as any).name,
-			classification: (active as any).classification
+			id: active.id,
+			parentId: active.parentId,
+			name: active.name,
+			classification: active.classification
 		}, null, 2)
 	}
 }
@@ -483,19 +484,19 @@ onMounted(async () => {
 	font-size: 12px;
 	font-weight: 600;
 	&.badge-encrypted {
-		background: rgba(239, 68, 68, 0.12);
-		color: #dc2626;
-		border: 1px solid rgba(239, 68, 68, 0.25);
+		background: var(--error-color-light);
+		color: var(--red-900);
+		border: 1px solid var(--red-300);
 	}
 	&.badge-decrypted {
-		background: rgba(16, 185, 129, 0.12);
-		color: #059669;
-		border: 1px solid rgba(16, 185, 129, 0.25);
+		background: var(--success-color-light);
+		color: var(--green-900);
+		border: 1px solid var(--green-300);
 	}
 	&.badge-info {
-		background: rgba(59, 130, 246, 0.12);
-		color: #2563eb;
-		border: 1px solid rgba(59, 130, 246, 0.25);
+		background: var(--info-color-light);
+		color: var(--blue-900);
+		border: 1px solid var(--blue-300);
 	}
 }
 .inspector-grid {

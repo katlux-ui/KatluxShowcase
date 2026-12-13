@@ -20,40 +20,40 @@
 
 | ID | Priority | Package | Title | Task Specification |
 | :--- | :--- | :--- | :--- | :--- |
-| `[TASK-001]` | `P1` | `@katlux/toolkit` | KTreeView, KTree & KTreePicker Virtualization for Massive Hierarchies | [TASK-001](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-001-ktreeview-ktree-ktreepicker-virtualization-fo.md) |
-| `[TASK-002]` | `P1` | `@katlux/toolkit` | Virtualization of All Paginated Components & Sticky Headers | [TASK-002](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-002-virtualization-of-all-paginated-components-st.md) |
-| `[TASK-003]` | `P1` | `@katlux/toolkit` | WAI-ARIA Keyboard Navigation & Accessibility Pass | [TASK-003](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-003-wai-aria-keyboard-navigation-accessibility-pa.md) |
-| `[TASK-005]` | `P2` | `@katlux/toolkit` | KToast Queue with Configurable Placement & Timers (`useToast`) | [TASK-005](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-005-ktoast-queue-with-configurable-placement-time.md) |
-| `[TASK-007]` | `P2` | `@katlux/providers` | Cache Eviction Strategies & Storage Quota Guard | [TASK-007](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-007-cache-eviction-strategies-storage-quota-guard.md) |
-| `[TASK-009]` | `P1` | Monorepo (`docs/`) | Automated BDD Test Runner for `docs/features/` (`playwright-bdd`) | [TASK-009](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-009-automated-bdd-test-runner-for-docs-features.md) |
-| `[TASK-010]` | `P1` | Monorepo | Comprehensive Edge-Case & Worst-Case Scenario Test Suite Expansion | [TASK-010](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-010-comprehensive-edge-case-worst-case-scenario-t.md) |
-| `[TASK-012]` | `P1` | `@katlux/providers` | Cache Architecture Refactor: `CServerSessionCache` & `CBrowserSessionCache` | [TASK-012](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-012-cache-architecture-refactor-cserversessioncac.md) |
-| `[TASK-014]` | `P2` | `@katlux/providers` | Server-Side Timerless Cache Eviction & Memory Safeguards | [TASK-014](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-014-server-side-timerless-cache-eviction-memory-s.md) |
-| `[TASK-015]` | `P2` | `@katlux/toolkit` | Calendar Prop Standardization (`markedDays` & `definedDays`) | [TASK-015](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-015-calendar-prop-standardization-markeddays-defi.md) |
-| `[TASK-016]` | `P1` | `@katlux/toolkit` | Schema-Based Form Validation Composable (`useKatluxForm`) with Zod Support | [TASK-016](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-016-schema-based-form-validation-composable-useka.md) |
-| `[TASK-017]` | `P1` | `@katlux/toolkit` | Custom Preset Scaffolding CLI (`create-preset`) & Unified Architecture | [TASK-017](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-017-custom-preset-scaffolding-cli-create-preset-u.md) |
-| `[TASK-018]` | `P1` | `@katlux/providers` | Client-Side & In-Flight Payload Encryption with SSR Security Guards | [TASK-018](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-018-client-side-in-flight-payload-encryption-decr.md) |
-| `[TASK-019]` | `P1` | `@katlux/providers` | Encryption Subsystem Hardening & Multi-User Envelope Architecture | [TASK-019](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-019-encryption-subsystem-hardening-multi-user-env.md) |
-| `[TASK-023]` | `P1` | `@katlux/providers` | Session Security & XSS Sanitization Hardening (`CCookieCache`, `sanitizeHtml`) | [TASK-023](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-023-session-security-and-cache-strategies.md) |
-| `[TASK-024]` | `P1` | Monorepo (`docs/`) | Complete Monorepo Documentation Audit | [TASK-024](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-024-check-all-documentation.md) |
-| `[TASK-025]` | `P1` | `@katlux/providers` | Epic: Provider Security & Integration Test Gaps | [TASK-025](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-025-provider-security-integration-tests.md) |
-| ↳ `[TASK-025-1]` | `P1` | `@katlux/providers` | Request Queue × Payload Encryption Integration Tests | [TASK-025-1](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-025-1-request-queue-encryption.md) |
-| ↳ `[TASK-025-2]` | `P1` | `@katlux/providers` | Node GCM Auth Tag Truncation Security Integration Tests | [TASK-025-2](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-025-2-gcm-tag-truncation-node.md) |
-| ↳ `[TASK-025-3]` | `P1` | `@katlux/providers` | Cache Storage × Field Encryption at Rest Tests | [TASK-025-3](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-025-3-cache-field-encryption-rest.md) |
-| ↳ `[TASK-025-4]` | `P1` | `@katlux/providers` | Multi-User Unauthorized Writer & Account Key Isolation | [TASK-025-4](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-025-4-multi-user-unauthorized-writer.md) |
-| ↳ `[TASK-025-5]` | `P1` | `@katlux/providers` | IV & Nonce Uniqueness Stress & Statistical Tests | [TASK-025-5](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-025-5-iv-nonce-uniqueness.md) |
-| ↳ `[TASK-025-6]` | `P1` | `@katlux/providers` | SSR × Payload Encryption & Multi-Tenant Event Isolation | [TASK-025-6](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-025-6-ssr-encryption-path.md) |
-| `[TASK-026]` | `P1` | `@katlux/toolkit` | Epic: Toolkit Component Behaviour Test Gaps | [TASK-026](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-026-toolkit-component-behavior-tests.md) |
-| ↳ `[TASK-026-1]` | `P1` | `@katlux/toolkit` | Epic: Virtual Mode — Window Correctness After State Changes | [TASK-026-1](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-026-1-virtual-window-state-changes.md) |
-| &nbsp;&nbsp;&nbsp;&nbsp;↳ `[TASK-026-1-1]` | `P1` | `@katlux/toolkit` | Virtual Window Clamping & Slice Integrity under Scroll, Filter & Sort | [TASK-026-1-1](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-026-1-1-scroll-filter-sort-window.md) |
-| &nbsp;&nbsp;&nbsp;&nbsp;↳ `[TASK-026-1-2]` | `P1` | `@katlux/toolkit` | Virtual Mode — Row Keys & Local State Preservation (BUG-005) | [TASK-026-1-2](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-026-1-2-row-keys-local-state.md) |
-| &nbsp;&nbsp;&nbsp;&nbsp;↳ `[TASK-026-1-3]` | `P1` | `@katlux/toolkit` | Virtual Mode — Header Select-All, Filtered Selection & Indeterminate State | [TASK-026-1-3](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-026-1-3-virtual-selection-indeterminate.md) |
-| &nbsp;&nbsp;&nbsp;&nbsp;↳ `[TASK-026-1-4]` | `P1` | `@katlux/toolkit` | Virtual Mode — Dynamic Viewport Resize & Keyboard Navigation | [TASK-026-1-4](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-026-1-4-virtual-resize-keyboard-nav.md) |
-| ↳ `[TASK-026-2]` | `P1` | `@katlux/toolkit` | KTree — Global → Preset Event Binding & WAI-ARIA Keyboard Accessibility | [TASK-026-2](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-026-2-ktree-events-keyboard-wai-aria.md) |
-| ↳ `[TASK-026-3]` | `P1` | `@katlux/toolkit` | Form ↔ Real K* Component Integration (KCheckbox, KRadiobox, KCombobox) | [TASK-026-3](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-026-3-form-real-k-components.md) |
-| ↳ `[TASK-026-4]` | `P1` | `@katlux/toolkit` | Form Double Submit & Async Race Condition Tests | [TASK-026-4](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-026-4-form-double-submit-async-races.md) |
-| `[TASK-027]` | `P1` | `@katlux/mcp` | Katlux MCP Server Tools & Architecture | [TASK-027](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-027-mcp-server.md) |
-| `[TASK-028]` | `P1` | `@katlux/toolkit` | Implement KLayout Component and Preset Slot Architecture | [TASK-028](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/TASK-028-implement-klayout-component-and-preset-slot-a.md) |
+| `[TASK-001]` | `P1` | `@katlux/toolkit` | KTreeView, KTree & KTreePicker Virtualization for Massive Hierarchies | [TASK-001](./tasks/TASK-001-ktreeview-ktree-ktreepicker-virtualization-fo.md) |
+| `[TASK-002]` | `P1` | `@katlux/toolkit` | Virtualization of All Paginated Components & Sticky Headers | [TASK-002](./tasks/TASK-002-virtualization-of-all-paginated-components-st.md) |
+| `[TASK-003]` | `P1` | `@katlux/toolkit` | WAI-ARIA Keyboard Navigation & Accessibility Pass | [TASK-003](./tasks/TASK-003-wai-aria-keyboard-navigation-accessibility-pa.md) |
+| `[TASK-005]` | `P2` | `@katlux/toolkit` | KToast Queue with Configurable Placement & Timers (`useToast`) | [TASK-005](./tasks/TASK-005-ktoast-queue-with-configurable-placement-time.md) |
+| `[TASK-007]` | `P2` | `@katlux/providers` | Cache Eviction Strategies & Storage Quota Guard | [TASK-007](./tasks/TASK-007-cache-eviction-strategies-storage-quota-guard.md) |
+| `[TASK-009]` | `P1` | Monorepo (`docs/`) | Automated BDD Test Runner for `docs/features/` (`playwright-bdd`) | [TASK-009](./tasks/TASK-009-automated-bdd-test-runner-for-docs-features.md) |
+| `[TASK-010]` | `P1` | Monorepo | Comprehensive Edge-Case & Worst-Case Scenario Test Suite Expansion | [TASK-010](./tasks/TASK-010-comprehensive-edge-case-worst-case-scenario-t.md) |
+| `[TASK-012]` | `P1` | `@katlux/providers` | Cache Architecture Refactor: `CServerSessionCache` & `CBrowserSessionCache` | [TASK-012](./tasks/TASK-012-cache-architecture-refactor-cserversessioncac.md) |
+| `[TASK-014]` | `P2` | `@katlux/providers` | Server-Side Timerless Cache Eviction & Memory Safeguards | [TASK-014](./tasks/TASK-014-server-side-timerless-cache-eviction-memory-s.md) |
+| `[TASK-015]` | `P2` | `@katlux/toolkit` | Calendar Prop Standardization (`markedDays` & `definedDays`) | [TASK-015](./tasks/TASK-015-calendar-prop-standardization-markeddays-defi.md) |
+| `[TASK-016]` | `P1` | `@katlux/toolkit` | Schema-Based Form Validation Composable (`useKatluxForm`) with Zod Support | [TASK-016](./tasks/TASK-016-schema-based-form-validation-composable-useka.md) |
+| `[TASK-017]` | `P1` | `@katlux/toolkit` | Custom Preset Scaffolding CLI (`create-preset`) & Unified Architecture | [TASK-017](./tasks/TASK-017-custom-preset-scaffolding-cli-create-preset-u.md) |
+| `[TASK-018]` | `P1` | `@katlux/providers` | Client-Side & In-Flight Payload Encryption with SSR Security Guards | [TASK-018](./tasks/TASK-018-client-side-in-flight-payload-encryption-decr.md) |
+| `[TASK-019]` | `P1` | `@katlux/providers` | Encryption Subsystem Hardening & Multi-User Envelope Architecture | [TASK-019](./tasks/TASK-019-encryption-subsystem-hardening-multi-user-env.md) |
+| `[TASK-023]` | `P1` | `@katlux/providers` | Session Security & XSS Sanitization Hardening (`CCookieCache`, `sanitizeHtml`) | [TASK-023](./tasks/TASK-023-session-security-and-cache-strategies.md) |
+| `[TASK-024]` | `P1` | Monorepo (`docs/`) | Complete Monorepo Documentation Audit | [TASK-024](./tasks/TASK-024-check-all-documentation.md) |
+| `[TASK-025]` | `P1` | `@katlux/providers` | Epic: Provider Security & Integration Test Gaps | [TASK-025](./tasks/TASK-025-provider-security-integration-tests.md) |
+| ↳ `[TASK-025-1]` | `P1` | `@katlux/providers` | Request Queue × Payload Encryption Integration Tests | [TASK-025-1](./tasks/TASK-025-1-request-queue-encryption.md) |
+| ↳ `[TASK-025-2]` | `P1` | `@katlux/providers` | Node GCM Auth Tag Truncation Security Integration Tests | [TASK-025-2](./tasks/TASK-025-2-gcm-tag-truncation-node.md) |
+| ↳ `[TASK-025-3]` | `P1` | `@katlux/providers` | Cache Storage × Field Encryption at Rest Tests | [TASK-025-3](./tasks/TASK-025-3-cache-field-encryption-rest.md) |
+| ↳ `[TASK-025-4]` | `P1` | `@katlux/providers` | Multi-User Unauthorized Writer & Account Key Isolation | [TASK-025-4](./tasks/TASK-025-4-multi-user-unauthorized-writer.md) |
+| ↳ `[TASK-025-5]` | `P1` | `@katlux/providers` | IV & Nonce Uniqueness Stress & Statistical Tests | [TASK-025-5](./tasks/TASK-025-5-iv-nonce-uniqueness.md) |
+| ↳ `[TASK-025-6]` | `P1` | `@katlux/providers` | SSR × Payload Encryption & Multi-Tenant Event Isolation | [TASK-025-6](./tasks/TASK-025-6-ssr-encryption-path.md) |
+| `[TASK-026]` | `P1` | `@katlux/toolkit` | Epic: Toolkit Component Behaviour Test Gaps | [TASK-026](./tasks/TASK-026-toolkit-component-behavior-tests.md) |
+| ↳ `[TASK-026-1]` | `P1` | `@katlux/toolkit` | Epic: Virtual Mode — Window Correctness After State Changes | [TASK-026-1](./tasks/TASK-026-1-virtual-window-state-changes.md) |
+| &nbsp;&nbsp;&nbsp;&nbsp;↳ `[TASK-026-1-1]` | `P1` | `@katlux/toolkit` | Virtual Window Clamping & Slice Integrity under Scroll, Filter & Sort | [TASK-026-1-1](./tasks/TASK-026-1-1-scroll-filter-sort-window.md) |
+| &nbsp;&nbsp;&nbsp;&nbsp;↳ `[TASK-026-1-2]` | `P1` | `@katlux/toolkit` | Virtual Mode — Row Keys & Local State Preservation (BUG-005) | [TASK-026-1-2](./tasks/TASK-026-1-2-row-keys-local-state.md) |
+| &nbsp;&nbsp;&nbsp;&nbsp;↳ `[TASK-026-1-3]` | `P1` | `@katlux/toolkit` | Virtual Mode — Header Select-All, Filtered Selection & Indeterminate State | [TASK-026-1-3](./tasks/TASK-026-1-3-virtual-selection-indeterminate.md) |
+| &nbsp;&nbsp;&nbsp;&nbsp;↳ `[TASK-026-1-4]` | `P1` | `@katlux/toolkit` | Virtual Mode — Dynamic Viewport Resize & Keyboard Navigation | [TASK-026-1-4](./tasks/TASK-026-1-4-virtual-resize-keyboard-nav.md) |
+| ↳ `[TASK-026-2]` | `P1` | `@katlux/toolkit` | KTree — Global → Preset Event Binding & WAI-ARIA Keyboard Accessibility | [TASK-026-2](./tasks/TASK-026-2-ktree-events-keyboard-wai-aria.md) |
+| ↳ `[TASK-026-3]` | `P1` | `@katlux/toolkit` | Form ↔ Real K* Component Integration (KCheckbox, KRadiobox, KCombobox) | [TASK-026-3](./tasks/TASK-026-3-form-real-k-components.md) |
+| ↳ `[TASK-026-4]` | `P1` | `@katlux/toolkit` | Form Double Submit & Async Race Condition Tests | [TASK-026-4](./tasks/TASK-026-4-form-double-submit-async-races.md) |
+| `[TASK-027]` | `P1` | `@katlux/mcp` | Katlux MCP Server Tools & Architecture | [TASK-027](./tasks/TASK-027-mcp-server.md) |
+| `[TASK-028]` | `P1` | `@katlux/toolkit` | Implement KLayout Component and Preset Slot Architecture | [TASK-028](./tasks/TASK-028-implement-klayout-component-and-preset-slot-a.md) |
 
 ---
 
@@ -61,22 +61,22 @@
 
 | ID | Priority | Description | Task Specification |
 | :--- | :--- | :--- | :--- |
-| `[BUG-001]` | `P1` | Cross-User Key Confusion on SSR & PBKDF2 Cache DoS | [BUG-001](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-001-cross-user-key-confusion.md) |
-| `[BUG-002]` | `P1` | Extractable WebCrypto Keys & Memory Security Risk | [BUG-002](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-002-extractable-keys.md) |
-| `[BUG-003]` | `P1` | Missing Associated Authenticated Data (AAD) Binding | [BUG-003](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-003-no-aad-binding.md) |
-| `[BUG-004]` | `P1` | Server Session Cache Sweep Memory Leak | [BUG-004](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-004-server-session-cache-sweep.md) |
-| `[BUG-005]` | `P2` | KDatatable Window-Local Index Used as Key (Virtual Row Recycling) | [BUG-005](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-005-datatable-viewport-index-key.md) |
-| `[BUG-006]` | `P2` | Queue Retry Drops Cookie Header | [BUG-006](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-006-queue-cookie-header-drop.md) |
-| `[BUG-007]` | `P2` | Line Chart Hover Trigger Canvas Redraw Loop | [BUG-007](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-007-line-chart-hover-redraw.md) |
-| `[BUG-008]` | `P2` | Dead Letter Queue Silently Drops Overflown Items | [BUG-008](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-008-dead-letter-slice-drop.md) |
-| `[BUG-009]` | `P2` | Test Environment Global Fetch Patch Mock Leaks | [BUG-009](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-009-tests-global-fetch-patch.md) |
-| `[BUG-010]` | `P1` | Request Queue Unhandled Promise Rejection | [BUG-010](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-010-request-queue-unhandled-promise.md) |
-| `[BUG-011]` | `P1` | Web Crypto Fallback Error Parsing Failure | [BUG-011](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-011-crypto-fallback-error-parsing.md) |
-| `[BUG-012]` | `P0` | Typecheck Regressions & textDecoder Runtime Crash | [BUG-012](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-012-typecheck-regressions-runtime-crash.md) |
-| `[BUG-013]` | `P1` | Vacuous & Type-Broken Spec Assertions in @katlux/providers | [BUG-013](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-013-vacuous-and-broken-spec-assertions.md) |
-| `[BUG-014]` | `P1` | Silent Data Loss When Enqueuing FormData / Blob Bodies | [BUG-014](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-014-queue-formdata-silent-data-loss.md) |
-| `[BUG-015]` | `P2` | No AAD Binding for Request Context (URL and Method Replay) | [BUG-015](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-015-no-request-aad-binding.md) |
-| `[BUG-016]` | `P1` | Bulk Actions Active Filter Context Regression & Selection Reset | [BUG-016](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/BUG-016-bulk-actions-active-filter-context.md) |
+| `[BUG-001]` | `P1` | Cross-User Key Confusion on SSR & PBKDF2 Cache DoS | [BUG-001](./tasks/BUG-001-cross-user-key-confusion.md) |
+| `[BUG-002]` | `P1` | Extractable WebCrypto Keys & Memory Security Risk | [BUG-002](./tasks/BUG-002-extractable-keys.md) |
+| `[BUG-003]` | `P1` | Missing Associated Authenticated Data (AAD) Binding | [BUG-003](./tasks/BUG-003-no-aad-binding.md) |
+| `[BUG-004]` | `P1` | Server Session Cache Sweep Memory Leak | [BUG-004](./tasks/BUG-004-server-session-cache-sweep.md) |
+| `[BUG-005]` | `P2` | KDatatable Window-Local Index Used as Key (Virtual Row Recycling) | [BUG-005](./tasks/BUG-005-datatable-viewport-index-key.md) |
+| `[BUG-006]` | `P2` | Queue Retry Drops Cookie Header | [BUG-006](./tasks/BUG-006-queue-cookie-header-drop.md) |
+| `[BUG-007]` | `P2` | Line Chart Hover Trigger Canvas Redraw Loop | [BUG-007](./tasks/BUG-007-line-chart-hover-redraw.md) |
+| `[BUG-008]` | `P2` | Dead Letter Queue Silently Drops Overflown Items | [BUG-008](./tasks/BUG-008-dead-letter-slice-drop.md) |
+| `[BUG-009]` | `P2` | Test Environment Global Fetch Patch Mock Leaks | [BUG-009](./tasks/BUG-009-tests-global-fetch-patch.md) |
+| `[BUG-010]` | `P1` | Request Queue Unhandled Promise Rejection | [BUG-010](./tasks/BUG-010-request-queue-unhandled-promise.md) |
+| `[BUG-011]` | `P1` | Web Crypto Fallback Error Parsing Failure | [BUG-011](./tasks/BUG-011-crypto-fallback-error-parsing.md) |
+| `[BUG-012]` | `P0` | Typecheck Regressions & textDecoder Runtime Crash | [BUG-012](./tasks/BUG-012-typecheck-regressions-runtime-crash.md) |
+| `[BUG-013]` | `P1` | Vacuous & Type-Broken Spec Assertions in @katlux/providers | [BUG-013](./tasks/BUG-013-vacuous-and-broken-spec-assertions.md) |
+| `[BUG-014]` | `P1` | Silent Data Loss When Enqueuing FormData / Blob Bodies | [BUG-014](./tasks/BUG-014-queue-formdata-silent-data-loss.md) |
+| `[BUG-015]` | `P2` | No AAD Binding for Request Context (URL and Method Replay) | [BUG-015](./tasks/BUG-015-no-request-aad-binding.md) |
+| `[BUG-016]` | `P1` | Bulk Actions Active Filter Context Regression & Selection Reset | [BUG-016](./tasks/BUG-016-bulk-actions-active-filter-context.md) |
 
 ---
 
@@ -84,21 +84,21 @@
 
 | ID | Title | Package | Task Specification |
 | :--- | :--- | :--- | :--- |
-| `[DEBT-001]` | Strict Compliance with Workspace Rule 5: Zero Inline Styles | Monorepo | [DEBT-001](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/DEBT-001-strict-compliance-with-workspace-rule-5-zero-.md) |
-| `[DEBT-002]` | Translation Coverage: Comprehensive `useKatluxI18n` Usage | All Packages | [DEBT-002](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/DEBT-002-translation-coverage-comprehensive-usekatluxi.md) |
-| `[DEBT-003]` | Strict TypeScript Typing: Generic DataProvider Rows (`<TRow>`) | `@katlux/providers` | [DEBT-003](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/DEBT-003-strict-typescript-typing-generic-dataprovider.md) |
-| `[DEBT-004]` | Bundle Size Optimization & Tree-Shaking Validation | Monorepo | [DEBT-004](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/DEBT-004-bundle-size-tree-shaking.md) |
-| `[DEBT-005]` | Local Provider Encryption & Blind Indexing Ingest | `@katlux/providers` | [DEBT-005](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/DEBT-005-local-provider-encryption.md) |
-| `[DEBT-006]` | Showcase App Typecheck & Full Typecheck Coverage in CI | Monorepo, CI | [DEBT-006](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/DEBT-006-showcase-typecheck-and-ci-coverage.md) |
-| `[DEBT-007]` | BDD Test Suite Real Implementations & Assertion Integrity | Tests, BDD | [DEBT-007](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/DEBT-007-bdd-test-suite-real-implementations.md) |
-| `[DEBT-008]` | KModal Native Dialog State Exception Guard | `@katlux/toolkit` | [DEBT-008](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/DEBT-008-kmodal-native-dialog-state-exception-guard.md) |
-| `[DEBT-009]` | E-Commerce Block Code Health & i18n | `@katlux/block-ecommerce` | [DEBT-009](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/DEBT-009-e-commerce-block-code-health-i18n.md) |
-| `[DEBT-010]` | CApplicationCache Watermark Memory Eviction (`MAX_ENTRIES`) | `@katlux/providers` | [DEBT-010](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/DEBT-010-capplicationcache-watermark-memory-eviction.md) |
-| `[DEBT-011]` | CAPIFlatClientDataProvider Generic Row Parameter | `@katlux/providers` | [DEBT-011](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/DEBT-011-capiflatclientdataprovider-generic-row-parame.md) |
-| `[DEBT-012]` | Workspace Rules 4 & 5 Compliance: KSlider & KRangeSlider CSS Custom Properties | `@katlux/toolkit` | [DEBT-012](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/DEBT-012-workspace-rules-4-5-compliance-kslider-krange.md) |
-| `[DEBT-013]` | Test Coverage Targets (>90% Core Primitives) | All Packages | [DEBT-013](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/DEBT-013-test-coverage-targets-90-core-primitives.md) |
-| `[DEBT-014]` | Workspace Rule 6 Compliance: Replace Deep Relative Imports | `@katlux/toolkit` | [DEBT-014](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/DEBT-014-workspace-rule-6-compliance-replace-deep-rela.md) |
-| `[DEBT-015]` | Workspace Rules 4 & 5 Compliance: KTree & KTreeCell CSS Custom Properties | `@katlux/toolkit` | [DEBT-015](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/archive/v0.2.0-alpha/tasks/DEBT-015-workspace-rules-4-5-compliance-ktree-ktreecel.md) |
+| `[DEBT-001]` | Strict Compliance with Workspace Rule 5: Zero Inline Styles | Monorepo | [DEBT-001](./tasks/DEBT-001-strict-compliance-with-workspace-rule-5-zero-.md) |
+| `[DEBT-002]` | Translation Coverage: Comprehensive `useKatluxI18n` Usage | All Packages | [DEBT-002](./tasks/DEBT-002-translation-coverage-comprehensive-usekatluxi.md) |
+| `[DEBT-003]` | Strict TypeScript Typing: Generic DataProvider Rows (`<TRow>`) | `@katlux/providers` | [DEBT-003](./tasks/DEBT-003-strict-typescript-typing-generic-dataprovider.md) |
+| `[DEBT-004]` | Bundle Size Optimization & Tree-Shaking Validation | Monorepo | [DEBT-004](./tasks/DEBT-004-bundle-size-tree-shaking.md) |
+| `[DEBT-005]` | Local Provider Encryption & Blind Indexing Ingest | `@katlux/providers` | [DEBT-005](./tasks/DEBT-005-local-provider-encryption.md) |
+| `[DEBT-006]` | Showcase App Typecheck & Full Typecheck Coverage in CI | Monorepo, CI | [DEBT-006](./tasks/DEBT-006-showcase-typecheck-and-ci-coverage.md) |
+| `[DEBT-007]` | BDD Test Suite Real Implementations & Assertion Integrity | Tests, BDD | [DEBT-007](./tasks/DEBT-007-bdd-test-suite-real-implementations.md) |
+| `[DEBT-008]` | KModal Native Dialog State Exception Guard | `@katlux/toolkit` | [DEBT-008](./tasks/DEBT-008-kmodal-native-dialog-state-exception-guard.md) |
+| `[DEBT-009]` | E-Commerce Block Code Health & i18n | `@katlux/block-ecommerce` | [DEBT-009](./tasks/DEBT-009-e-commerce-block-code-health-i18n.md) |
+| `[DEBT-010]` | CApplicationCache Watermark Memory Eviction (`MAX_ENTRIES`) | `@katlux/providers` | [DEBT-010](./tasks/DEBT-010-capplicationcache-watermark-memory-eviction.md) |
+| `[DEBT-011]` | CAPIFlatClientDataProvider Generic Row Parameter | `@katlux/providers` | [DEBT-011](./tasks/DEBT-011-capiflatclientdataprovider-generic-row-parame.md) |
+| `[DEBT-012]` | Workspace Rules 4 & 5 Compliance: KSlider & KRangeSlider CSS Custom Properties | `@katlux/toolkit` | [DEBT-012](./tasks/DEBT-012-workspace-rules-4-5-compliance-kslider-krange.md) |
+| `[DEBT-013]` | Test Coverage Targets (>90% Core Primitives) | All Packages | [DEBT-013](./tasks/DEBT-013-test-coverage-targets-90-core-primitives.md) |
+| `[DEBT-014]` | Workspace Rule 6 Compliance: Replace Deep Relative Imports | `@katlux/toolkit` | [DEBT-014](./tasks/DEBT-014-workspace-rule-6-compliance-replace-deep-rela.md) |
+| `[DEBT-015]` | Workspace Rules 4 & 5 Compliance: KTree & KTreeCell CSS Custom Properties | `@katlux/toolkit` | [DEBT-015](./tasks/DEBT-015-workspace-rules-4-5-compliance-ktree-ktreecel.md) |
 
 ---
 

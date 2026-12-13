@@ -28,7 +28,7 @@ defineOptions({
 // Modern template for KTextbox
 const props = defineProps<{
 	label?: string
-	text: string
+	text: string | number
 	showClear: boolean
 	clear: () => void
 	loading?: boolean
@@ -44,7 +44,7 @@ const emit = defineEmits<{
 
 const text = computed({
 	get: () => props.text,
-	set: (value) => emit('update:text', value)
+	set: (value) => emit('update:text', String(value ?? ''))
 })
 
 const attrs = useAttrs()

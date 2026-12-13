@@ -1,37 +1,9 @@
 import { ref, computed, watch, unref, isRef, type Ref } from 'vue'
-import { ADataProvider, type IDataSort, type IDataFilter } from '@katlux/providers'
+import type { TDataRow } from '@katlux/providers'
+import type { IDataProviderLike, KDatatableProps, KDatatableEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 
-export interface KDatatableProps {
-	dataProvider: ADataProvider
-	visibleFields?: Array<string> | null
-	emptyStateText?: string
-	emptyFilterStateText?: string
-	currentPage?: number
-	pageSize?: number
-	sortList?: IDataSort[]
-	filter?: IDataFilter | null
-	selectedRows?: any[]
-	selectAll?: boolean
-	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: any[]
-	virtualScroll?: boolean
-	itemHeight?: number
-	viewportHeight?: number
-	buffer?: number
-	urlPageParam?: string
-}
-
-export type KDatatableEmits = {
-	(e: 'update:currentPage', page: number): void
-	(e: 'update:pageSize', size: number): void
-	(e: 'update:sortList', sortList: IDataSort[]): void
-	(e: 'update:filter', filter: IDataFilter | null): void
-	(e: 'update:selectedRows', rows: any[]): void
-	(e: 'update:selectAll', selectAll: boolean): void
-	(e: 'update:unselectedRows', rows: any[]): void
-	(e: 'update:selectAllScope', scope: 'page' | 'dataset'): void
-}
+export type { KDatatableProps, KDatatableEmits } from '@katlux/toolkit/types'
 
 export const KDatatableDefaultProps = {
 	visibleFields: null,
@@ -56,8 +28,8 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 		setFilter
 	} = useDataProvider(() => props.dataProvider)
 
-	const selectedRows: Ref<any[]> = isRef(props.selectedRows)
-		? (props.selectedRows as Ref<any[]>)
+	const selectedRows: Ref<TDataRow[]> = isRef(props.selectedRows)
+		? (props.selectedRows as Ref<TDataRow[]>)
 		: ref(props.selectedRows !== undefined ? props.selectedRows : [])
 	const selectAll: Ref<boolean> = isRef(props.selectAll)
 		? (props.selectAll as Ref<boolean>)
@@ -77,27 +49,27 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 		? (props.selectAllScope as Ref<'page' | 'dataset'>)
 		: ref(effectiveInitialScope)
 
-	const unselectedRows: Ref<any[]> = isRef(props.unselectedRows)
-		? (props.unselectedRows as Ref<any[]>)
+	const unselectedRows: Ref<TDataRow[]> = isRef(props.unselectedRows)
+		? (props.unselectedRows as Ref<TDataRow[]>)
 		: ref(props.unselectedRows !== undefined ? props.unselectedRows : [])
 
-	const idKey = computed(() => (props.dataProvider as any)?.idKey || 'id')
-	const getRowId = (row: any) => row?.[idKey.value] ?? row?.id ?? row
+	const idKey = computed(() => (props.dataProvider as unknown as IDataProviderLike)?.idKey || 'id')
+	const getRowId = (row: TDataRow | null | undefined): unknown => row?.[idKey.value] ?? row?.id ?? row
 
-	const pageRows = computed<any[]>((): any[] => {
-		return (pageData.value as any[]) || []
+	const pageRows = computed<TDataRow[]>((): TDataRow[] => {
+		return (pageData.value as TDataRow[]) || []
 	})
 
-	const getRowKey = (row: any, index: number): string | number => {
+	const getRowKey = (row: TDataRow | null | undefined, index: number): string | number => {
 		const key = idKey.value
 		if (row && row[key] !== undefined && row[key] !== null) {
-			return row[key]
+			return row[key] as string | number
 		}
 		if (row && row.id !== undefined && row.id !== null) {
-			return row.id
+			return row.id as string | number
 		}
 		if (row && row._id !== undefined && row._id !== null) {
-			return row._id
+			return row._id as string | number
 		}
 		return index
 	}
@@ -196,18 +168,24 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 
 	let lastSyncedSelectAll: boolean = Boolean(selectAll.value)
 
-	const getTargetRows = (): any[] => {
+	const extractRowsArray = (val: unknown): TDataRow[] | null => {
+		const resolved = isRef(val)
+			? val.value
+			: (val && typeof val === 'object' && 'value' in val ? (val as { value?: unknown }).value : val)
+		return Array.isArray(resolved) ? (resolved as TDataRow[]) : null
+	}
+
+	const getTargetRows = (): TDataRow[] => {
 		if (props.virtualScroll) {
-			const dp = props.dataProvider as any
-			if (Array.isArray(dp?.rowMap)) return dp.rowMap
-			if (Array.isArray(dp?.rowMap?.value)) return dp.rowMap.value
-			if (Array.isArray(dp?.allVisibleRows)) return dp.allVisibleRows
-			if (Array.isArray(dp?.allVisibleRows?.value)) return dp.allVisibleRows.value
-			if (Array.isArray(dp?.filteredData?.value)) return dp.filteredData.value
-			if (Array.isArray(dp?.filteredData)) return dp.filteredData
-			if (Array.isArray(dp?.allData?.value)) return dp.allData.value
-			if (Array.isArray(dp?.allData)) return dp.allData
-			if (Array.isArray(dp?.data)) return dp.data
+			const dp = props.dataProvider as unknown as IDataProviderLike
+			return (
+				extractRowsArray(dp?.rowMap) ||
+				extractRowsArray(dp?.allVisibleRows) ||
+				extractRowsArray(dp?.filteredData) ||
+				extractRowsArray(dp?.allData) ||
+				extractRowsArray(dp?.data) ||
+				pageRows.value
+			)
 		}
 		return pageRows.value
 	}
@@ -223,16 +201,14 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 			const currentRows = getTargetRows()
 			if (newVal === false) {
 				const pageIds = new Set(currentRows.map(getRowId))
-				selectedRows.value = selectedRows.value.filter((r: any) => !pageIds.has(getRowId(r)))
+				selectedRows.value = selectedRows.value.filter((r: TDataRow) => !pageIds.has(getRowId(r)))
 			} else {
 				const currentSelectedIds = new Set(selectedRows.value.map(getRowId))
-				const newSelections = currentRows.filter((r: any) => !currentSelectedIds.has(getRowId(r)))
+				const newSelections = currentRows.filter((r: TDataRow) => !currentSelectedIds.has(getRowId(r)))
 				selectedRows.value = [...selectedRows.value, ...newSelections]
 			}
 		}
-		emit?.('update:selectedRows', selectedRows.value)
 		emit?.('update:selectAll', newVal)
-		emit?.('update:unselectedRows', unselectedRows.value)
 	})
 
 	// When selectedRows change, emit

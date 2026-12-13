@@ -18,7 +18,8 @@ import { redactSourceSecrets } from '../../introspection/redact.js'
 import type { IDiffSymbolChange, ISemanticDiffResult } from '../../introspection/git/types.js'
 import type { IWorkspaceIndex } from '../../introspection/types.js'
 import {
-	MAX_TEXT_CHARS,
+	getScopeCharBudget,
+	resolveInspectBudgetProfile,
 	extractSourceSnippet,
 	formatUntrustedSourceSnippet
 } from './formatting.js'
@@ -152,7 +153,9 @@ function buildCodeSnippetForSymbol(
 	const lang: 'vue' | 'ts' = sym.codeLang || (filePath.endsWith('.vue') ? 'vue' : 'ts')
 
 	if (isWorkingTree && sym.change !== 'removed' && sym.change !== 'removed-export' && sym.lineStart !== undefined) {
-		const end = sym.lineEnd !== undefined ? sym.lineEnd : sym.lineStart
+		const maxLines = resolveInspectBudgetProfile().narrowSnippetLines
+		const rawEnd = sym.lineEnd !== undefined ? sym.lineEnd : sym.lineStart
+		const end = Math.min(rawEnd, sym.lineStart + maxLines - 1)
 		try {
 			const code = extractSourceSnippet(index.root, filePath, sym.lineStart, end)
 			if (code) return formatUntrustedSourceSnippet(filePath, sym.lineStart, end, lang, code)
@@ -359,7 +362,7 @@ export function handleDiff(
 		})
 	}
 
-	const budget = includeCode ? 5000 : MAX_TEXT_CHARS
+	const budget = Math.max(200, getScopeCharBudget('diff', includeCode) - 64)
 	const rendered = renderSliceSections(header, sections, budget, includeCode)
 	return { text: rendered }
 }

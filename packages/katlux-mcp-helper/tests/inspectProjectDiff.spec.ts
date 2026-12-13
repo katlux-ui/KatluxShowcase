@@ -96,7 +96,7 @@ function setupGitOrdersApp(dir: string): void {
 	git(dir, ['commit', '-m', 'chore: initial orders fixture'])
 }
 
-describe('katlux_inspect_project scope="diff" (TASK-071)', () => {
+describe('katlux_inspect_project scope="diff"', () => {
 	let repoDir: string
 
 	beforeEach(() => {

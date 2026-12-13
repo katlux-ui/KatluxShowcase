@@ -1,9 +1,23 @@
 {
 	"name": "@katlux/mcp-core",
-	"version": "0.1.0-alpha.26",
+	"version": "0.1.0-alpha.28",
 	"description": "Katlux-agnostic Model Context Protocol (MCP) server host, plugin loader, and dynamic workspace introspection engine",
 	"author": "Katlux",
 	"license": "Apache-2.0",
+	"homepage": "https://katlux.dev",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/katlux-ui/KatluxShowcase.git",
+		"directory": "packages/katlux-mcp-core"
+	},
+	"keywords": [
+		"katlux",
+		"mcp",
+		"model-context-protocol",
+		"ai",
+		"introspection",
+		"typescript"
+	],
 	"publishConfig": {
 		"access": "public"
 	},

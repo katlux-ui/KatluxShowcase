@@ -1,6 +1,6 @@
 # @katlux/mcp-core
 
-[![npm version](https://img.shields.io/badge/version-0.1.0--alpha.26-orange.svg)](https://www.npmjs.com/package/@katlux/mcp-core)
+[![npm version](https://img.shields.io/badge/version-0.1.0--alpha.28-orange.svg)](https://www.npmjs.com/package/@katlux/mcp-core)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 Katlux-agnostic Model Context Protocol (MCP) server host, plugin auto-discovery engine, and in-memory workspace introspection server for TypeScript, JavaScript, Vue, Nuxt, SQL, and Node projects.
@@ -8,13 +8,20 @@ Katlux-agnostic Model Context Protocol (MCP) server host, plugin auto-discovery 
 ## Features
 
 - **Single Unified MCP Server Host**: Configure `@katlux/mcp-core` once in your IDE (`Cursor`, `VS Code`, `Antigravity`, `Claude Desktop`).
-- **Automatic Plugin Discovery**: Automatically loads installed plugins (`@katlux/mcp-helper`, `@katlux/mcp-workflow`) into the same process with shared RAM index and cross-plugin `katlux_batch`.
-- **Dynamic Workspace Introspection (`katlux_inspect_project`)**: `overview`, `stats`, `components`, `types`, `sql`, `slice` (cross-stack dependency tracing), and `diff` (semantic git diff & change-impact indexing).
+- **Allowlisted & Explicit Plugin Loading**: Loads allowlisted plugins (`@katlux/mcp-helper`, `@katlux/mcp-workflow`) exclusively from the server's own installation, or additional plugins passed explicitly via `--plugin <path|package>` (never auto-scans workspace repositories or working-directory `node_modules`).
+- **Dynamic Workspace Introspection (`katlux_inspect_project`)**: `overview`, `stats`, `components`, `types`, `sql`, `slice` (cross-stack dependency tracing), `diff` (semantic git diff & change-impact indexing), and `tests` (unit + BDD suite mapping).
+- **Intent-Tiered Token Budgets**: Automatically scales output caps across summary (`~900` tokens), structural (`~1500` tokens), and `includeCode: true` (`~2400` tokens) queries; configurable by context window size via `KATLUX_MCP_BUDGET=compact|balanced|max`.
 - **Security Hardened**: Workspace confinement, UNC path rejection, secret denylist, and source redaction.
 
 ## Usage
 
 ```bash
 npx -y @katlux/mcp-core@alpha
+# Or with an explicit plugin:
+npx -y @katlux/mcp-core@alpha --plugin @katlux/mcp-helper
+# Compact budget profile for models with smaller context windows:
+KATLUX_MCP_BUDGET=compact npx -y @katlux/mcp-core@alpha
 ```
+
+> **Note:** Desktop MCP clients (such as Claude Desktop) that spawn commands from `$HOME` or `/` must configure `"cwd": "/path/to/your-project"` so workspace confinement resolves the project root safely.
 

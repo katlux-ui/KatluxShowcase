@@ -1,11 +1,7 @@
 import { computed, type PropType } from 'vue'
-import type { KProductItemData, KProductRowAction } from '../../types/product'
+import type { KProductItemData, KProductRowAction, KProductListItemProps } from '@katlux/block-ecommerce/types'
 
-export interface KProductListItemProps {
-	item: KProductItemData
-	rowActions?: KProductRowAction[]
-	locale?: string
-}
+export type { KProductItemData, KProductRowAction, KProductListItemProps } from '@katlux/block-ecommerce/types'
 
 export const KProductListItemDefaultProps = {
 	item: {

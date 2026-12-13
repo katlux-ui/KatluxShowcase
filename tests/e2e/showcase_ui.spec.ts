@@ -27,6 +27,7 @@ test.describe('KatluxShowcase E2E UI Tests', () => {
 
   test('should render feedback alert banners and dismiss controls interactively', async ({ page }) => {
     await page.goto('/components/alert')
+    await page.waitForLoadState('networkidle')
     const heading = page.locator('h1')
     await expect(heading).toBeVisible()
     await expect(heading).toContainText(/alert/i)
@@ -44,6 +45,7 @@ test.describe('KatluxShowcase E2E UI Tests', () => {
 
   test('should render and switch tabs between Examples and API Reference', async ({ page }) => {
     await page.goto('/components/button')
+    await page.waitForLoadState('networkidle')
     const apiTab = page.getByRole('tab', { name: 'API Reference' }).or(page.locator('text=API Reference')).first()
     await expect(apiTab).toBeVisible()
     await apiTab.click()
@@ -63,29 +65,54 @@ test.describe('KatluxShowcase E2E UI Tests', () => {
     await expect(heading).toBeVisible()
   })
 
-  test('should filter, sort, and paginate on datatable page', async ({ page }) => {
+  test('should filter, verify default sort order, and paginate on datatable page', async ({ page }) => {
     await page.goto('/components/datatable')
     await page.waitForLoadState('networkidle')
     await expect(page.locator('h1')).toContainText(/datatable/i)
 
+    const firstViewer = page.locator('.showcase-viewer').first()
+    const firstTable = firstViewer.locator('table').first()
+    await expect(firstTable).toBeVisible()
+    const rows = firstTable.locator('tbody tr')
+    await expect(rows.first()).toBeVisible()
+
+    const countBadge = firstViewer.locator('span', { hasText: /Filtered:/ }).first()
+    await expect(countBadge).toBeVisible()
+
+    // Verify default ascending sort order on Name column
+    const headers = await firstTable.locator('thead th').allInnerTexts()
+    const nameHeaderIdx = headers.findIndex((h) => /name/i.test(h))
+    expect(nameHeaderIdx).toBeGreaterThanOrEqual(0)
+    const nameCells = firstTable.locator(`tbody tr td:nth-child(${nameHeaderIdx + 1})`)
+    const initialNames = (await nameCells.allInnerTexts()).map((t) => t.trim())
+    expect(initialNames.length).toBeGreaterThan(1)
+    expect(initialNames).toEqual([...initialNames].sort((a, b) => a.localeCompare(b)))
+
     // Filter by name
-    const nameInput = page.getByPlaceholder('Name search...')
+    const nameInput = firstViewer.getByPlaceholder('Name search...')
     await expect(nameInput).toBeVisible()
     await nameInput.fill('a')
-    await page.waitForTimeout(300)
 
-    const firstTable = page.locator('table').first()
-    await expect(firstTable).toBeVisible()
-
-    // Sort by clicking a column header
-    const sortableHeader = firstTable.locator('thead th').nth(2)
-    await sortableHeader.click()
-
-    // Paginate to page 2 if pagination is present
-    const page2Button = page.locator('.KPagination button', { hasText: '2' }).first()
-    if (await page2Button.isVisible()) {
-      await page2Button.click()
+    await expect(rows.first()).toContainText(/a/i)
+    const filteredCount = await rows.count()
+    expect(filteredCount).toBeGreaterThan(0)
+    for (let i = 0; i < filteredCount; i++) {
+      await expect(rows.nth(i)).toContainText(/a/i)
     }
+
+    // Clear filter so multiple pages exist, then paginate to page 2
+    await nameInput.fill('')
+    await expect.poll(async () => {
+      return (await nameCells.allInnerTexts()).map((t) => t.trim())
+    }).toEqual(initialNames)
+
+    const page2Button = firstViewer.locator('[aria-label="Page 2"]').first()
+    await expect(page2Button).toBeVisible()
+    const page1FirstRow = await rows.first().innerText()
+
+    await page2Button.click()
+    await expect(page2Button).toHaveAttribute('aria-current', 'page')
+    await expect(rows.first()).not.toHaveText(page1FirstRow)
   })
 
   test('should select and search options on combobox page', async ({ page }) => {
@@ -96,21 +123,29 @@ test.describe('KatluxShowcase E2E UI Tests', () => {
     // Single select
     const singleCombobox = page.locator('.single-select').first()
     await expect(singleCombobox).toBeVisible()
-    await singleCombobox.click()
+    await singleCombobox.locator('[role="combobox"]').click()
 
-    const firstOption = page.locator('[role="option"], .combobox-option').first()
-    await expect(firstOption).toBeVisible()
-    await firstOption.click()
+    const appleOption = page.locator('.KCombobox__options-list-item[role="option"]:visible', { hasText: 'Apple' }).first()
+    await expect(appleOption).toBeVisible()
+    await appleOption.click()
+    await expect(singleCombobox.locator('.KCombobox__selected-content')).toContainText('Apple')
 
     // Multi select with search
     const multiCombobox = page.locator('.multi-select').first()
     await expect(multiCombobox).toBeVisible()
-    await multiCombobox.click()
+    await multiCombobox.locator('[role="combobox"]').click()
 
-    const searchInput = page.locator('input[placeholder*="Search"], input[type="search"]').first()
-    if (await searchInput.isVisible()) {
-      await searchInput.fill('a')
-    }
+    const searchInput = page.locator('.KCombobox__options-content:visible input[placeholder="Search..."]').first()
+    await expect(searchInput).toBeVisible()
+    await searchInput.fill('Ban')
+
+    const filteredOptions = page.locator('.KCombobox__options-list-item[role="option"]:visible')
+    await expect(filteredOptions).toHaveCount(1)
+    await expect(filteredOptions.first()).toContainText('Banana')
+
+    await filteredOptions.first().click()
+    await expect(filteredOptions.first()).toHaveAttribute('aria-selected', 'true')
+    await expect(multiCombobox.locator('.KCombobox__selected-content')).toContainText('Banana')
   })
 
   test('should open and close modal interactively', async ({ page }) => {
@@ -138,18 +173,24 @@ test.describe('KatluxShowcase E2E UI Tests', () => {
     const firstTree = page.locator('.KTree').first()
     await expect(firstTree).toBeVisible()
 
-    const expandToggle = firstTree.locator('.KTree__toggle, .tree-toggle, button').first()
-    if (await expandToggle.isVisible()) {
-      await expandToggle.click()
-    }
+    const rootNode = firstTree.locator('[role="treeitem"]', { hasText: 'Root Folder' }).first()
+    const expandToggle = rootNode.locator('.tree-toggle').first()
+    await expect(expandToggle).toBeVisible()
+    await expandToggle.click()
+
+    await expect(rootNode).toHaveAttribute('aria-expanded', 'true')
+    await expect(firstTree.locator('[role="treeitem"]', { hasText: 'Documents' }).first()).toBeVisible()
+    await expect(firstTree.locator('[role="treeitem"]', { hasText: 'Images' }).first()).toBeVisible()
 
     const selectableTree = page.locator('.KTree').nth(2)
-    if (await selectableTree.isVisible()) {
-      const checkbox = selectableTree.locator('.KCheckbox, [role="checkbox"]').first()
-      if (await checkbox.isVisible()) {
-        await checkbox.click()
-      }
-    }
+    await expect(selectableTree).toBeVisible()
+    const selectableNode = selectableTree.locator('[role="treeitem"]', { hasText: 'Root Folder' }).first()
+    const checkbox = selectableNode.locator('.KCheckbox').first()
+    await expect(checkbox).toBeVisible()
+    await checkbox.click()
+
+    await expect(selectableNode).toHaveAttribute('aria-selected', 'true')
+    await expect(checkbox).toHaveAttribute('aria-checked', 'true')
   })
 
   test('should open calendar and select a date on datepicker page', async ({ page }) => {
@@ -163,10 +204,13 @@ test.describe('KatluxShowcase E2E UI Tests', () => {
 
     await expect(page.getByText('Calendar Open: true')).toBeVisible()
 
-    const dayCell = page.locator('.KDatePicker__day:not(.is-disabled), .calendar-day:not(.disabled), td button').first()
-    if (await dayCell.isVisible()) {
-      await dayCell.click()
-    }
+    const dayCell = page.locator('.k-datepicker-dropdown-content:visible .KCalendar .day[data-day="15"]').first()
+    await expect(dayCell).toBeVisible()
+    await dayCell.click()
+
+    await expect(page.getByText('Calendar Open: false')).toBeVisible()
+    await expect(page.locator('p', { hasText: 'Selected Date:' }).first()).not.toHaveText(/^Selected Date:\s*$/)
+    await expect(page.locator('.KDatePicker input').first()).toHaveValue(/^\d{2}-15-\d{4}$/)
   })
 
   test('should encrypt and decrypt payload on encryption page', async ({ page }) => {

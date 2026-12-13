@@ -14,9 +14,9 @@ export function resolveDomTheadOffset(container: HTMLElement | null, fallbackOff
 /**
  * Resolves rendered row height in pixels from DOM measurement or static numeric option.
  */
-export function resolveDomItemHeight(
+export function resolveDomItemHeight<T = unknown>(
 	container: HTMLElement | null,
-	optionHeight: number | ((item: any, index: number) => number) | undefined
+	optionHeight: number | ((item: T, index: number) => number) | undefined
 ): number {
 	if (container) {
 		const rowEl = container.querySelector('tbody tr, [role="row"]') as HTMLElement | null

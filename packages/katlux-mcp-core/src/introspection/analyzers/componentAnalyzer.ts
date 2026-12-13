@@ -54,7 +54,7 @@ function parseAttributes(attrString: string, line: number): {
 	const events: IComponentEventUsage[] = []
 	let dataProviderBinding: string | undefined
 
-	const attrRegex = /(?:^|[\s,])(:?@?#?[a-zA-Z_][a-zA-Z0-9_\-:.]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,"'\)}>]+)))?/g
+	const attrRegex = /(?:^|[\s,])(:?@?#?[a-zA-Z_][a-zA-Z0-9_\-:.]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,"'{}()>]+)))?/g
 	let match: RegExpExecArray | null
 
 	while ((match = attrRegex.exec(attrString)) !== null) {
@@ -400,7 +400,7 @@ export function analyzeVueComponent(
 		const blockTokens = new Set<string>()
 		const importedFiles: string[] = []
 
-		const classRegex = /\.([a-zA-Z0-9_\-]+)\s*[\{,:]/g
+		const classRegex = /\.([a-zA-Z0-9_-]+)\s*[{,:]/g
 		let cm: RegExpExecArray | null
 		while ((cm = classRegex.exec(styleBody)) !== null) {
 			blockClasses.add(cm[1])
@@ -408,7 +408,7 @@ export function analyzeVueComponent(
 		}
 
 		// Extract CSS custom property declarations (--var-name: ...)
-		const tokenRegex = /(--[a-zA-Z][a-zA-Z0-9_\-]+)\s*:/g
+		const tokenRegex = /(--[a-zA-Z][a-zA-Z0-9_-]+)\s*:/g
 		let tm: RegExpExecArray | null
 		while ((tm = tokenRegex.exec(styleBody)) !== null) {
 			blockTokens.add(tm[1])

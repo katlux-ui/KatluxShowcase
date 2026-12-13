@@ -43,8 +43,8 @@
 - Stripped `, body`, `, .KPanel` / `, h1` broad fallbacks and removed silent `if (await ...isVisible())` skip guards from `Then` assertions across `tests/bdd/steps/{theming,components,blocks,common,directives,providers}.steps.ts`.
 - Fixed live `apps/showcase/pages/directives/validation/index.vue` (`Full Name` required validation text aligned with its displayed code snippet: `'This field is required'` / `'Name is valid'`) and removed hidden page redirects in `tests/bdd/steps/directives.steps.ts` (`/directives/click-outside` -> `/components/dropdown`, `/directives/validation` -> `/components/textbox`).
 - Logged genuine missing component/showcase capabilities exposed by strict assertions as dedicated bug specs:
-  - [`BUG-085`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-085-kloader-missing-label-prop-and-fetching-records-demo.md) (`KLoader` `"Fetching records..."` label)
-  - [`BUG-086`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-086-kdataiterator-missing-grid-layout-column-toggle.md) (`KDataIterator` grid view / 3-column toggle)
-  - [`BUG-087`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-087-getting-started-missing-interactive-textbox-reset-demo.md) (`/home/getting-started` live `KTextbox` playground demo)
-  - [`BUG-088`](file:///home/cagatay/Desktop/projects/KatluxShowcase/todo/tasks/BUG-088-ktextbox-validation-missing-inline-async-loader-and-conflict-text.md) (`/directives/validation` async `KTextbox` inline loader icon & `"Username is already taken"` text)
+  - [`BUG-085`](./BUG-085-kloader-missing-label-prop-and-fetching-records-demo.md) (`KLoader` `"Fetching records..."` label)
+  - [`BUG-086`](./BUG-086-kdataiterator-missing-grid-layout-column-toggle.md) (`KDataIterator` grid view / 3-column toggle)
+  - [`BUG-087`](./BUG-087-getting-started-missing-interactive-textbox-reset-demo.md) (`/home/getting-started` live `KTextbox` playground demo)
+  - [`BUG-088`](./BUG-088-ktextbox-validation-missing-inline-async-loader-and-conflict-text.md) (`/directives/validation` async `KTextbox` inline loader icon & `"Username is already taken"` text)
 

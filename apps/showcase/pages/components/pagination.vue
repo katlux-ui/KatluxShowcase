@@ -214,21 +214,21 @@ const syncPaginationEncryptionInspector = () => {
 	const inactive = encryptedPaginationProvider.allData?.[sampleIdx]
 	if (inactive) {
 		sampleEncryptedPaginationRow.value = JSON.stringify({
-			id: (inactive as any).id,
-			account: (inactive as any).account,
-			holder: (inactive as any).holder,
-			amount: (inactive as any).amount,
-			secretHash: (inactive as any).secretHash
+			id: inactive.id,
+			account: inactive.account,
+			holder: inactive.holder,
+			amount: inactive.amount,
+			secretHash: inactive.secretHash
 		}, null, 2)
 	}
 	const active = encryptedPaginationProvider.pageData?.[0]
 	if (active) {
 		sampleDecryptedPaginationRow.value = JSON.stringify({
-			id: (active as any).id,
-			account: (active as any).account,
-			holder: (active as any).holder,
-			amount: (active as any).amount,
-			secretHash: (active as any).secretHash
+			id: active.id,
+			account: active.account,
+			holder: active.holder,
+			amount: active.amount,
+			secretHash: active.secretHash
 		}, null, 2)
 	}
 }

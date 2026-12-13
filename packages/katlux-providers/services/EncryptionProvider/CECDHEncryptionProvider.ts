@@ -4,6 +4,7 @@ import type {
 	IEncryptionContext,
 	IEncryptionOperationOptions,
 	IKeyPair,
+	TCbcKeyProvider,
 	TKeyProvider
 } from './types'
 import { AEncryptionProvider, type IDecryptBatchSession, type IEncryptRecordSession } from './AEncryptionProvider'
@@ -12,8 +13,10 @@ import { getSubtleCrypto, resolveInfoBytes, getSafeKeyIdentifier } from './crypt
 import {
 	assertAsymmetricCryptoKey,
 	combineCiphertextAndTag,
+	decodeAndValidateAesGcmIv,
 	resolveAsymmetricPrivateKeyForDecrypt,
-	resolveAsymmetricPublicKeyAndKid
+	resolveAsymmetricPublicKeyAndKid,
+	resolveAsymmetricRecipientFingerprintForDecrypt
 } from './encryptionHelpers'
 
 interface IEcdhKeyMaterial extends IEncryptRecordSession {
@@ -22,6 +25,8 @@ interface IEcdhKeyMaterial extends IEncryptRecordSession {
 	saltBase64: string
 	alg: string
 	kid?: string
+	publicKey: CryptoKey
+	recipientFingerprint?: string
 }
 
 interface IEcdhDecryptBatchSession extends IDecryptBatchSession {
@@ -54,7 +59,7 @@ const CURVE_BIT_LENGTH: Record<TECDHCurve, number> = {
  * SaaS environments requiring sender authenticity, sign payloads with a digital signature (ECDSA/Ed25519)
  * or use authenticated symmetric role keys (AES-GCM) managed via database role permissions.
  */
-export class CECDHEncryptionProvider extends AEncryptionProvider {
+export class CECDHEncryptionProvider extends AEncryptionProvider<IEcdhKeyMaterial, CryptoKey, IEncryptedPayload & { iv: string; epk: JsonWebKey; salt: string }> {
 	protected override _usesAsymmetricEnvelopeSignature = true
 	private recipientPublicKey?: CryptoKey
 	private recipientPrivateKey?: CryptoKey
@@ -64,13 +69,27 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 	}
 	private curve: TECDHCurve
 
-	override setDefaultKey(key: TKeyProvider | IKeyPair | Record<string, any>): void {
+	override setDefaultKey(key: TCbcKeyProvider | IKeyPair | {
+		publicKey?: CryptoKey
+		privateKey?: CryptoKey
+		recipientPublicKey?: CryptoKey
+		recipientPrivateKey?: CryptoKey
+		algorithm?: KeyAlgorithm
+		type?: string
+	}): void {
 		if (key === undefined || key === null) {
 			this.clearKeys()
 			return
 		}
 		if (typeof key === 'object') {
-			const k = key as any
+			const k = key as {
+				publicKey?: CryptoKey
+				privateKey?: CryptoKey
+				recipientPublicKey?: CryptoKey
+				recipientPrivateKey?: CryptoKey
+				algorithm?: KeyAlgorithm
+				type?: string
+			}
 			if ('publicKey' in k || 'privateKey' in k || 'recipientPublicKey' in k || 'recipientPrivateKey' in k) {
 				if (k.recipientPublicKey) this.setRecipientPublicKey(k.recipientPublicKey)
 				if (k.publicKey) this.setRecipientPublicKey(k.publicKey)
@@ -96,6 +115,13 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 		)
 	}
 
+	/** Static options-object constructor for `CECDHEncryptionProvider`. */
+	static create(
+		options: IBaseEncryptionProviderOptions & Pick<IEncryptionOperationOptions, 'publicKey' | 'privateKey' | 'recipientPublicKey' | 'recipientPrivateKey' | 'curve'> = {}
+	): CECDHEncryptionProvider {
+		return new CECDHEncryptionProvider(options)
+	}
+
 	constructor(
 		recipientPublicKeyOrPair?: CryptoKey | IKeyPair | (IBaseEncryptionProviderOptions & Pick<IEncryptionOperationOptions, 'publicKey' | 'privateKey' | 'recipientPublicKey' | 'recipientPrivateKey' | 'curve'>),
 		recipientPrivateKey?: CryptoKey,
@@ -115,7 +141,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 			if (k.publicKey) this.setRecipientPublicKey(k.publicKey)
 			if (k.recipientPrivateKey) this.setRecipientPrivateKey(k.recipientPrivateKey)
 			if (k.privateKey) this.setRecipientPrivateKey(k.privateKey)
-			this.curve = k.curve || curve || (k.recipientPublicKey?.algorithm as any)?.namedCurve || (k.publicKey?.algorithm as any)?.namedCurve || 'P-256'
+			this.curve = k.curve || curve || ((k.recipientPublicKey?.algorithm as Partial<EcKeyAlgorithm> | undefined)?.namedCurve as TECDHCurve | undefined) || ((k.publicKey?.algorithm as Partial<EcKeyAlgorithm> | undefined)?.namedCurve as TECDHCurve | undefined) || 'P-256'
 		} else {
 			if (recipientPublicKeyOrPair) this.setRecipientPublicKey(recipientPublicKeyOrPair as CryptoKey)
 			if (recipientPrivateKey) this.setRecipientPrivateKey(recipientPrivateKey)
@@ -191,12 +217,13 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 		return await CKeyManager.exportPrivateKeyToPEM(key)
 	}
 
-	static override isEncrypted(payload: any): boolean {
+	static override isEncrypted(payload: unknown): boolean {
 		if (!payload || typeof payload !== 'object') return false
-		return payload.__encrypted === true && typeof payload.ciphertext === 'string' && typeof payload.iv === 'string' && !!payload.epk && typeof payload.epk === 'object'
+		const env = payload as Record<string, unknown>
+		return env.__encrypted === true && typeof env.ciphertext === 'string' && typeof env.iv === 'string' && !!env.epk && typeof env.epk === 'object'
 	}
 
-	override isEncrypted(payload: any): boolean {
+	override isEncrypted(payload: unknown): boolean {
 		return CECDHEncryptionProvider.isEncrypted(payload)
 	}
 
@@ -217,7 +244,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 			},
 			options,
 			(pub) => {
-				resolvedCurve = (options?.curve as TECDHCurve) || ((pub.algorithm as any)?.namedCurve as TECDHCurve) || this.curve
+				resolvedCurve = (options?.curve as TECDHCurve) || ((pub.algorithm as Partial<EcKeyAlgorithm> | undefined)?.namedCurve as TECDHCurve | undefined) || this.curve
 				if (!CURVE_BIT_LENGTH[resolvedCurve]) {
 					throw new Error(`[CECDHEncryptionProvider] Unsupported curve: '${resolvedCurve}'. Supported curves are P-256, P-384, P-521.`)
 				}
@@ -301,8 +328,39 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 			epkJwk,
 			saltBase64: CKeyManager.toBase64(saltBytes),
 			alg: `ECDH-${curve}+AES-GCM-256`,
-			kid
+			kid,
+			publicKey: targetPubKey
 		}
+	}
+
+	protected override async _resolveEncryptRecipientFingerprint(keyMaterial: IEcdhKeyMaterial): Promise<string | undefined> {
+		if (!keyMaterial?.publicKey) return undefined
+		if (!keyMaterial.recipientFingerprint) {
+			keyMaterial.recipientFingerprint = await CKeyManager.getKeyFingerprint(keyMaterial.publicKey)
+		}
+		return keyMaterial.recipientFingerprint
+	}
+
+	protected override async _resolveDecryptRecipientFingerprint(
+		payload: IEncryptedPayload,
+		options?: IEncryptionContext
+	): Promise<string | undefined> {
+		return resolveAsymmetricRecipientFingerprintForDecrypt(
+			{
+				providerLabel: 'CECDHEncryptionProvider',
+				algorithmName: 'ECDH',
+				keyRoleLabel: 'recipient public key',
+				noKeyLabel: 'recipient ECDH public key',
+				preferRecipientField: true,
+				instanceKeys: this.keys,
+				instanceActiveKid: this.activeKid,
+				instanceConfiguredKid: this._configuredKid,
+				instancePublicKey: this.recipientPublicKey,
+				instancePrivateKey: this.recipientPrivateKey
+			},
+			payload,
+			options
+		)
 	}
 
 	protected override async _beginEncryptRecordSession(options?: IEncryptionContext): Promise<IEcdhKeyMaterial> {
@@ -421,11 +479,12 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 		if (!payload.epk || typeof payload.epk !== 'object') {
 			throw new Error('[CECDHEncryptionProvider] Decryption rejected: missing or invalid epk in envelope')
 		}
+		decodeAndValidateAesGcmIv(payload.iv, 'CECDHEncryptionProvider')
 		const targetPrivKey = await this._resolvePrivateKeyForDecrypt(payload, options)
 		const ecdhSession = session as IEcdhDecryptBatchSession | undefined
 		if (ecdhSession?.keyCache) {
 			const epk = payload.epk
-			const infoKey = typeof options?.info === 'string' ? options.info : (options?.info ? CKeyManager.toBase64(options.info as any) : '')
+			const infoKey = typeof options?.info === 'string' ? options.info : (options?.info ? CKeyManager.toBase64(options.info) : '')
 			const cacheKey = `${payload.kid || ''}:${getSafeKeyIdentifier(targetPrivKey)}:${epk.crv || ''}:${epk.x || ''}:${epk.y || ''}:${payload.salt || ''}:${infoKey}`
 			let cached = ecdhSession.keyCache.get(cacheKey)
 			if (!cached) {
@@ -446,7 +505,7 @@ export class CECDHEncryptionProvider extends AEncryptionProvider {
 		aadBytes: Uint8Array | undefined
 	): Promise<ArrayBuffer> {
 		const subtle = getSubtleCrypto()
-		const iv = CKeyManager.fromBase64(payload.iv!)
+		const iv = decodeAndValidateAesGcmIv(payload.iv, 'CECDHEncryptionProvider')
 		const ciphertextBytes = combineCiphertextAndTag(payload.ciphertext, payload.tag, 16, 'CECDHEncryptionProvider')
 		const decryptParams: AesGcmParams = {
 			name: 'AES-GCM',

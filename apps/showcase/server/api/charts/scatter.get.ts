@@ -33,11 +33,11 @@ export default defineEventHandler(async (event) => {
 	const query = getQuery(event)
 	const size = query.size === 'large' ? 'large' : 'small'
 	const cacheKey = `/api/charts/scatter?size=${size}`
-	let resultData: IDataResult | null = null
+	let resultData: IDataResult<IScatterRow> | null = null
 
 	try {
 		const cacheProvider = CServerSessionCache.getInstance()
-		if (cacheProvider) resultData = await cacheProvider.get(cacheKey, event) as IDataResult | null
+		if (cacheProvider) resultData = await cacheProvider.get(cacheKey, event) as IDataResult<IScatterRow> | null
 	} catch (e) {
 		console.warn('[API/charts] scatter.get - Cache get error:', e)
 	}

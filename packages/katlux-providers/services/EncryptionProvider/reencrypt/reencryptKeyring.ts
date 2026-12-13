@@ -1,15 +1,30 @@
 import { CKeyManager } from '../CKeyManager'
 import {
-	getSubtleCrypto,
 	textEncoder,
 	extractDefaultRowId,
 	buildCanonicalFieldAad,
 	getSafeKeyIdentifier,
+	getLruCacheEntry,
+	setLruCacheEntry,
 	DEFAULT_PBKDF2_ITERATIONS,
-	DEFAULT_MAX_ALLOWED_ITERATIONS,
+	assertKdfStrategyAllowed,
+	assertValidKdfEnvelopePolicy,
+	resolveAndValidatePbkdf2Iterations,
 	attachSaltDerivationBudget,
-	acquireSaltDerivationSlot
+	runWithSaltDerivationSlot,
+	resolveKeyringEntry,
+	resolveValidatedRawKey,
+	isCryptoKeyLike,
+	isBinaryKeyMaterial,
+	importRawAesGcmKey,
+	deriveLegacySha256AesGcmKey,
+	type ISaltBudgetCarrier
 } from '../cryptoUtils'
+import {
+	aadToBytes,
+	combineCiphertextAndTag,
+	resolveDecryptionAadOrThrow
+} from '../encryptionHelpers'
 import type {
 	IEncryptedPayload,
 	IReencryptBatchOptions
@@ -21,13 +36,13 @@ export { extractDefaultRowId }
  * Builds standard contextual AAD string matching Katlux AEAD convention.
  * Prioritizes explicit `recordId`, then `getRowId(row)`, then standard PK fallbacks (`id`, `_id`, `uuid`, `key`).
  */
-export function buildAadString(
-	row: any,
+export function buildAadString<TRow = unknown>(
+	row: TRow,
 	field: string,
 	baseAad?: string,
 	aadFields?: string[],
 	recordId?: string | number,
-	getRowId?: (row: any) => string | number | undefined
+	getRowId?: (row: TRow) => string | number | undefined
 ): string {
 	return buildCanonicalFieldAad({
 		data: row,
@@ -39,8 +54,62 @@ export function buildAadString(
 	})
 }
 
+export interface IFieldAadResolution {
+	/** AAD bytes to try when decrypting the source envelope (`undefined` only for legacy `aad: false` with fallback enabled). */
+	decryptAad: Uint8Array | undefined
+	/** Non-empty bound AAD bytes that MUST be authenticated when re-encrypting the target envelope. */
+	targetAad: Uint8Array
+	/** Whether non-strict legacy unbound decryption fallback is permitted for this envelope. */
+	allowUnboundFallback: boolean
+}
+
 /**
- * Resolves the encoded AAD bytes for a field envelope using `options.buildAad` or `buildAadString`.
+ * Resolves both inbound decryption AAD policy (delegated to `resolveDecryptionAadOrThrow`)
+ * and mandatory outbound target AAD binding for a migrated field envelope.
+ */
+export function resolveFieldAadBinding<TRow>(
+	row: TRow,
+	field: string,
+	envelope: IEncryptedPayload,
+	rowId: string | number | undefined,
+	getRowId: (r: TRow) => string | number | undefined,
+	options: IReencryptBatchOptions<TRow>
+): IFieldAadResolution {
+	let targetAad: Uint8Array | undefined
+	if (options.buildAad) {
+		const customAad = options.buildAad(row, field)
+		targetAad = aadToBytes(customAad)
+		if (!targetAad) {
+			const code = options.strict ? 'ERR_STRICT_AAD_VIOLATION' : 'ERR_AAD_VIOLATION'
+			throw new Error(
+				`[reencryptBatch] ${code}: Envelope for field '${field}' requires non-empty AAD binding, but buildAad returned empty.`
+			)
+		}
+	} else {
+		const aadStr = buildAadString(row, field, options.baseAad, options.aadFields, rowId, getRowId)
+		targetAad = textEncoder.encode(aadStr)
+	}
+
+	const resolved = resolveDecryptionAadOrThrow(
+		'reencryptBatch',
+		envelope,
+		targetAad,
+		{
+			strict: options.strict,
+			aad: targetAad,
+			allowUnboundAadFallback: options.allowUnboundAadFallback
+		}
+	)
+
+	return {
+		decryptAad: resolved.aadBytes,
+		targetAad,
+		allowUnboundFallback: resolved.canUseUnboundFallback
+	}
+}
+
+/**
+ * Resolves the encoded decryption AAD bytes for a field envelope using `resolveFieldAadBinding`.
  */
 export function resolveFieldAad<TRow>(
 	row: TRow,
@@ -50,54 +119,16 @@ export function resolveFieldAad<TRow>(
 	getRowId: (r: TRow) => string | number | undefined,
 	options: IReencryptBatchOptions<TRow>
 ): Uint8Array | undefined {
-	const allowUnboundFallback = !options.strict && Boolean(options.allowUnboundAadFallback)
-	if (options.buildAad) {
-		const customAad = options.buildAad(row, field)
-		if (customAad) {
-			if (envelope.aad === false && !allowUnboundFallback) {
-				const code = options.strict ? 'ERR_STRICT_AAD_VIOLATION' : 'ERR_AAD_VIOLATION'
-				throw new Error(
-					`[reencryptBatch] ${code}: Envelope for field '${field}' explicitly specifies aad=false while AAD is required.`
-				)
-			}
-			return typeof customAad === 'string'
-				? textEncoder.encode(customAad)
-				: (customAad instanceof Uint8Array ? customAad : new Uint8Array(customAad))
-		}
-		if (envelope.aad === true) {
-			const code = options.strict ? 'ERR_STRICT_AAD_VIOLATION' : 'ERR_AAD_VIOLATION'
-			throw new Error(
-				`[reencryptBatch] ${code}: Envelope for field '${field}' requires AAD (aad=true), but buildAad returned empty.`
-			)
-		}
-		return undefined
-	}
-	if (envelope.aad === false) {
-		if (!allowUnboundFallback) {
-			const code = options.strict ? 'ERR_STRICT_AAD_VIOLATION' : 'ERR_AAD_VIOLATION'
-			throw new Error(
-				`[reencryptBatch] ${code}: Envelope for field '${field}' explicitly specifies aad=false while AAD is enforced.`
-			)
-		}
-		return undefined
-	}
-	const aadStr = buildAadString(row, field, options.baseAad, options.aadFields, rowId, getRowId)
-	return textEncoder.encode(aadStr)
+	return resolveFieldAadBinding(row, field, envelope, rowId, getRowId, options).decryptAad
 }
 
 /**
- * Decodes base64 IV and ciphertext (concatenating detached GCM tag if present) from an envelope.
+ * Decodes base64 IV and ciphertext (concatenating and validating detached 16-byte GCM tag if present)
+ * via the shared `combineCiphertextAndTag` primitive.
  */
 export function decodeEnvelopeBytes(envelope: IEncryptedPayload): { ivBytes: Uint8Array; ciphertextBytes: Uint8Array } {
 	const ivBytes = CKeyManager.fromBase64(envelope.iv!)
-	let ciphertextBytes = CKeyManager.fromBase64(envelope.ciphertext)
-	if (envelope.tag) {
-		const tagBytes = CKeyManager.fromBase64(envelope.tag)
-		const combined = new Uint8Array(ciphertextBytes.length + tagBytes.length)
-		combined.set(ciphertextBytes, 0)
-		combined.set(tagBytes, ciphertextBytes.length)
-		ciphertextBytes = combined
-	}
+	const ciphertextBytes = combineCiphertextAndTag(envelope.ciphertext, envelope.tag, 16, 'reencryptBatch')
 	return { ivBytes, ciphertextBytes }
 }
 
@@ -111,9 +142,9 @@ export interface IResolvedKeyringKey {
 }
 
 /**
- * Resolves a key provider entry from the keyring into a valid Web Crypto CryptoKey.
- * For string passphrases, derives AES-GCM key using PBKDF2 (600,000 iterations) by default,
- * preserving salt and KDF metadata from the source envelope or generating a fresh salt.
+ * Resolves a key provider entry from the keyring into a valid Web Crypto CryptoKey
+ * by delegating key-type validation, binary/legacy key import, and KDF floor/ceiling
+ * enforcement to shared EncryptionProvider primitives.
  */
 export async function resolveKeyringKey(
 	kid: string,
@@ -130,86 +161,91 @@ export async function resolveKeyringKey(
 		maxAllowedIterations?: number
 		strict?: boolean
 		allowInsecureKdf?: boolean
-		saltBudget?: Record<string, any>
+		saltBudget?: ISaltBudgetCarrier
 	}
 ): Promise<IResolvedKeyringKey> {
-	const resolved: any = typeof keyProv === 'function' ? await keyProv() : keyProv
+	const resolved = await resolveValidatedRawKey(keyProv, {
+		context: 'reencryptBatch',
+		allowCryptoKey: true,
+		allowCbcKeyPair: false,
+		paramName: `key '${kid}'`
+	})
 
-	if (resolved && typeof resolved === 'object' && resolved.algorithm) {
-		return { key: resolved as CryptoKey }
+	if (isCryptoKeyLike(resolved)) {
+		return { key: resolved }
 	}
 
-	const subtle = getSubtleCrypto()
-	if (resolved instanceof Uint8Array || resolved instanceof ArrayBuffer) {
-		const key = await subtle.importKey('raw', resolved as BufferSource, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'])
+	if (isBinaryKeyMaterial(resolved)) {
+		const key = await importRawAesGcmKey(resolved, 'reencryptBatch')
 		return { key }
 	}
 
-	if (typeof resolved === 'string') {
-		const rawKdf = kdfContext?.kdf?.toLowerCase() || defaultKdf
-		const kdf = (rawKdf === 'raw' || rawKdf === 'direct' ? 'none' : rawKdf) as 'pbkdf2' | 'hkdf' | 'none'
+	const passphrase = resolved as string
+	const isEncrypt = kdfContext === undefined
+	const rawKdf = (kdfContext?.kdf || defaultKdf).toLowerCase()
+	const kdf = rawKdf === 'raw' || rawKdf === 'direct' ? 'none' : rawKdf
 
-		if (kdf === 'none') {
-			if (options?.strict && !options?.allowInsecureKdf) {
-				const err = new Error(
-					`[reencryptBatch] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.`
-				)
-				;(err as any).code = 'ERR_INSECURE_KDF'
-				throw err
-			}
+	assertKdfStrategyAllowed(kdf, {
+		context: 'reencryptBatch',
+		isEncrypt,
+		allowInsecureKdf: Boolean(options?.allowInsecureKdf),
+		requireAllowInsecureForDecrypt: Boolean(options?.strict),
+		decryptErrorMessage:
+			'[reencryptBatch] ERR_INSECURE_KDF: Envelope with kdf: "none" (or missing kdf) is rejected under strict mode. Set allowInsecureKdf: true to permit insecure raw SHA-256 KDF.'
+	})
 
-			const phraseBytes = textEncoder.encode(resolved)
-			try {
-				const hash = await subtle.digest('SHA-256', phraseBytes)
-				const key = await subtle.importKey('raw', hash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'])
-				return { key }
-			} finally {
-				phraseBytes.fill(0)
-			}
-		}
-
-		const maxAllowed = options?.maxAllowedIterations ?? DEFAULT_MAX_ALLOWED_ITERATIONS
-		const rawIter = kdfContext?.iter
-		if (rawIter !== undefined && rawIter > maxAllowed) {
-			const err = new Error(
-				`[reencryptBatch] ERR_EXCESSIVE_KDF_ITERATIONS: Envelope specifies ${rawIter} iterations, exceeding the maximum allowed ceiling of ${maxAllowed}.`
-			)
-			;(err as any).code = 'ERR_EXCESSIVE_KDF_ITERATIONS'
-			throw err
-		}
-
-		const iterations = rawIter || defaultIterations || DEFAULT_PBKDF2_ITERATIONS
-		const salt = kdfContext?.salt || saltOverride
-
-		const deriveTask = () => CKeyManager.deriveKey(resolved, {
-			kdf,
-			salt,
-			iterations,
-			hash: 'SHA-256'
-		})
-
-		const derived = (kdf === 'pbkdf2' && options?.saltBudget)
-			? await acquireSaltDerivationSlot(
-				options.saltBudget,
-				`${kid}:${getSafeKeyIdentifier(resolved)}:pbkdf2:${iterations}:${salt || ''}`,
-				deriveTask
-			)
-			: await deriveTask()
-
-		return {
-			key: derived.key,
-			kdfMeta: {
-				salt: derived.salt,
-				kdf: kdf === 'pbkdf2' ? 'pbkdf2' : 'hkdf',
-				...(kdf === 'pbkdf2' ? { iter: iterations } : {})
-			}
-		}
+	if (kdf === 'none') {
+		const key = await deriveLegacySha256AesGcmKey(passphrase)
+		return { key }
 	}
 
-	throw new Error(`[reencryptBatch] ERR_REKEY_KEY_INVALID: Key '${kid}' in keyring has an unsupported type.`)
+	if (!isEncrypt) {
+		assertValidKdfEnvelopePolicy({
+			kdf,
+			salt: kdfContext.salt,
+			iterations: kdfContext.iter,
+			requireSalt: true,
+			maxAllowedIterations: options?.maxAllowedIterations,
+			context: '[reencryptBatch]'
+		})
+	}
+
+	const iterations = kdf === 'pbkdf2'
+		? resolveAndValidatePbkdf2Iterations({
+			iterationsOverride: kdfContext?.iter,
+			defaultIterations,
+			optionsMaxAllowed: options?.maxAllowedIterations,
+			context: '[reencryptBatch]'
+		})
+		: undefined
+	const salt = !isEncrypt ? kdfContext.salt : saltOverride
+
+	const deriveTask = () => CKeyManager.deriveKey(passphrase, {
+		kdf,
+		salt,
+		iterations,
+		hash: 'SHA-256',
+		maxAllowedIterations: options?.maxAllowedIterations
+	})
+
+	const derived = await runWithSaltDerivationSlot(
+		kdf === 'pbkdf2' && Boolean(options?.saltBudget),
+		options?.saltBudget,
+		`${kid}:${getSafeKeyIdentifier(passphrase)}:pbkdf2:${iterations}:${salt || ''}`,
+		deriveTask
+	)
+
+	return {
+		key: derived.key,
+		kdfMeta: {
+			salt: derived.salt,
+			kdf: kdf === 'pbkdf2' ? 'pbkdf2' : 'hkdf',
+			...(kdf === 'pbkdf2' ? { iter: iterations } : {})
+		}
+	}
 }
 
-/** Creates a batch-scoped key resolver with per-(kid, salt, kdf, iter) caching. */
+/** Creates a batch-scoped key resolver with bounded LRU per-(kid, salt, kdf, iter) caching. */
 export function createBatchKeyLookup<TRow>(
 	options: IReencryptBatchOptions<TRow>,
 	defaultKdf: 'pbkdf2' | 'hkdf' | 'none',
@@ -222,23 +258,32 @@ export function createBatchKeyLookup<TRow>(
 	)
 	return async (kid: string, envelope?: IEncryptedPayload): Promise<CryptoKey> => {
 		const isLegacyUnsalted = Boolean(envelope && !envelope.kdf && !envelope.salt)
+		if (envelope && !isLegacyUnsalted) {
+			assertValidKdfEnvelopePolicy({
+				kdf: envelope.kdf,
+				salt: envelope.salt,
+				iterations: envelope.iter,
+				requireSalt: true,
+				maxAllowedIterations: options.maxAllowedIterations,
+				context: '[reencryptBatch]'
+			})
+		}
 		const saltKey = envelope?.salt || ''
 		const kdfKey = isLegacyUnsalted ? 'none' : (envelope?.kdf ? envelope.kdf.toLowerCase() : '')
-		const iterKey = envelope?.iter || 0
+		const iterKey = envelope?.iter ?? 0
 		const cacheKey = `${kid}:${saltKey}:${kdfKey}:${iterKey}`
 
-		const cached = keyCache.get(cacheKey)
+		const cached = getLruCacheEntry(keyCache, cacheKey)
 		if (cached) return cached
 
-		let keyProv = options.keyring[kid]
-		if (!keyProv) {
-			if (!envelope?.kid && Object.keys(options.keyring).length === 1) {
-				keyProv = options.keyring[Object.keys(options.keyring)[0]]
-			} else {
-				const missingErr = new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${kid}' was not found in keyring.`)
-				;(missingErr as any).code = 'ERR_REKEY_KEY_MISSING'
-				throw missingErr
-			}
+		const matched = resolveKeyringEntry(options.keyring, kid, {
+			fallbackToSingleKey: true,
+			hasExplicitEnvelopeKid: Boolean(envelope?.kid)
+		})
+		if (!matched) {
+			const missingErr: Error & { code?: string } = new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${kid}' was not found in keyring.`)
+			missingErr.code = 'ERR_REKEY_KEY_MISSING'
+			throw missingErr
 		}
 
 		const kdfContext = envelope
@@ -246,8 +291,8 @@ export function createBatchKeyLookup<TRow>(
 			: undefined
 
 		const resolved = await resolveKeyringKey(
-			kid,
-			keyProv,
+			matched.kid,
+			matched.entry,
 			kdfContext,
 			defaultKdf,
 			defaultIterations,
@@ -259,7 +304,7 @@ export function createBatchKeyLookup<TRow>(
 				saltBudget
 			}
 		)
-		keyCache.set(cacheKey, resolved.key)
+		setLruCacheEntry(keyCache, cacheKey, resolved.key)
 		return resolved.key
 	}
 }

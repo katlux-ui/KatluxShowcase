@@ -1,5 +1,6 @@
-import { getSubtleCrypto, DEFAULT_PBKDF2_ITERATIONS } from '../cryptoUtils'
+import { getSubtleCrypto, DEFAULT_PBKDF2_ITERATIONS, resolveKeyringEntry } from '../cryptoUtils'
 import type { IReencryptBatchOptions, IReencryptBatchResult } from '../types'
+import type { TDataRow } from '../../types'
 import {
 	createBatchKeyLookup,
 	extractDefaultRowId,
@@ -7,15 +8,17 @@ import {
 } from './reencryptKeyring'
 import {
 	processRowFieldReencryption,
+	validateReindexTokenVersioning,
 	type IRowTargetKeyContext
 } from './reencryptField'
 
-function resolveRowVersion(r: any, versionField: string): any {
+function resolveRowVersion(r: unknown, versionField: string): unknown {
 	if (r && typeof r === 'object') {
-		if (r[versionField] !== undefined) return r[versionField]
-		if (r.version !== undefined) return r.version
-		if (r.updatedAt !== undefined) return r.updatedAt
-		if (r._version !== undefined) return r._version
+		const rec = r as Record<string, unknown>
+		if (rec[versionField] !== undefined) return rec[versionField]
+		if (rec.version !== undefined) return rec.version
+		if (rec.updatedAt !== undefined) return rec.updatedAt
+		if (rec._version !== undefined) return rec._version
 	}
 	return undefined
 }
@@ -28,7 +31,7 @@ function resolveRowVersion(r: any, versionField: string): any {
  * @param options - Re-encryption options including targetKid, keyring, and field configs
  * @returns Batch processing result detailing modified rows, patches, and metrics
  */
-export async function reencryptBatch<TRow = any>(
+export async function reencryptBatch<TRow = TDataRow>(
 	rows: TRow[],
 	options: IReencryptBatchOptions<TRow>
 ): Promise<IReencryptBatchResult<TRow>> {
@@ -49,15 +52,20 @@ export async function reencryptBatch<TRow = any>(
 		throw new Error('[reencryptBatch] Keyring dictionary is required.')
 	}
 
+	validateReindexTokenVersioning(options)
+
 	const defaultKdf = options.kdf || 'pbkdf2'
-	const defaultIterations = options.kdfIterations || DEFAULT_PBKDF2_ITERATIONS
+	const defaultIterations = options.kdfIterations ?? DEFAULT_PBKDF2_ITERATIONS
 	const getKey = createBatchKeyLookup(options, defaultKdf, defaultIterations)
 
-	// Pre-resolve target key and KDF metadata (fail-fast if missing)
-	const targetKeyProv = options.keyring[options.targetKid]
-	if (!targetKeyProv) {
-		throw new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${options.targetKid}' was not found in keyring.`)
+	// Pre-resolve target key and KDF metadata (fail-fast if missing or invalid)
+	const targetEntry = resolveKeyringEntry(options.keyring, options.targetKid)
+	if (!targetEntry) {
+		const missingErr: Error & { code?: string } = new Error(`[reencryptBatch] ERR_REKEY_KEY_MISSING: Key '${options.targetKid}' was not found in keyring.`)
+		missingErr.code = 'ERR_REKEY_KEY_MISSING'
+		throw missingErr
 	}
+	const targetKeyProv = targetEntry.entry
 
 	const targetResolved = await resolveKeyringKey(
 		options.targetKid,
@@ -84,7 +92,7 @@ export async function reencryptBatch<TRow = any>(
 	const versionField = options.versionField ?? 'updatedAt'
 
 	const resultRows: IReencryptBatchResult<TRow>['rows'] = []
-	const failedRows: Array<{ id: any; field: string; error: Error | string }> = []
+	const failedRows: Array<{ id: string | number; field: string; error: Error | string }> = []
 	let migratedCount = 0
 	let skippedCount = 0
 	let aborted = false
@@ -121,7 +129,7 @@ export async function reencryptBatch<TRow = any>(
 			)
 		}
 
-		const patch: Record<string, any> = {}
+		const patch: Record<string, unknown> = {}
 		const updatedFields: string[] = []
 		const skippedFields: string[] = []
 
@@ -141,7 +149,7 @@ export async function reencryptBatch<TRow = any>(
 
 		const getRowTargetKey = async (): Promise<IRowTargetKeyContext> => {
 			if (!rowKeyResolved) {
-				if (options.perRowSalt && !options.kdfSalt && typeof targetKeyProv === 'string') {
+				if (options.perRowSalt && !options.kdfSalt && Boolean(targetKdfMeta)) {
 					const perRowResolved = await resolveKeyringKey(
 						options.targetKid,
 						targetKeyProv,

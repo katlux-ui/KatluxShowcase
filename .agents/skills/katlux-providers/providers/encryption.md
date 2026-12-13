@@ -1,6 +1,6 @@
 # Katlux Cryptographic Architecture & Encryption Suite (`@katlux/providers`) Master Index
 
-> **Atomic Architecture**: To minimize prompt context and token consumption, the Katlux encryption architecture is split into 7 focused atomic specifications. Read **only** the atomic document required for your task.
+> **Atomic Architecture**: To minimize prompt context and token consumption, the Katlux encryption architecture is split into 8 focused atomic specifications. Read **only** the atomic document required for your task.
 
 ---
 
@@ -13,7 +13,7 @@
 | **Asymmetric Hybrid Ciphers** | RSA-OAEP-4096 and ECDH ephemeral hybrid encryption, SPKI/PKCS#8 PEM import/export | `CRSAEncryptionProvider`, `CECDHEncryptionProvider`, `importPublicKeyFromPEM` | [encryption-asymmetric.md](encryption-asymmetric.md) |
 | **Key Lifecycle & Derivation** | Tenant key generation, ADEK wrapping/rewrapping, RFC 8785 canonical JSON access grants, domain-separated KDF, master passphrase re-keying | `CKeyManager`, `canonicalizeJson`, `deriveAuthAndEncryptionKeys`, `rekeyUserKeypair` | [encryption-key-management.md](encryption-key-management.md) |
 | **Key Pinning (TOFU) & Attestations** | Trust-On-First-Use key store, signed key-reset attestation protocol, 6 strict verification rules, memory/storage adapters | `IKeyPinningStore`, `CKeyPinningStore`, `CMemoryKeyPinningStore`, `CLocalStorageKeyPinningStore`, `CIndexedDBKeyPinningStore`, `verifyAndPinKey`, `signKeyResetAttestation` | [encryption-key-pinning.md](encryption-key-pinning.md) |
-| **Web Streams Chunked AEAD** | Constant-memory chunked streaming cipher, 16-byte header framing protocol, blob helpers, Node stream interoperability | `CWebCryptoStreamCipher`, `createEncryptionStream`, `createDecryptionStream`, `encryptBlob`, `decryptBlob` | [encryption-streaming.md](encryption-streaming.md) |
+| **Web Streams Chunked AEAD** | Constant-memory chunked streaming cipher, v2 header framing protocol, blob helpers, Node stream interoperability | `CWebCryptoStreamCipher`, `createEncryptionStream`, `createDecryptionStream`, `encryptBlob`, `decryptBlob` | [encryption-streaming.md](encryption-streaming.md) |
 | **Field Encryption & Ingestion** | Row scalar encryption, eager client ingestion, pre-encrypted datasets, blind indexing, trigram substring queries, SQL schema | `encryptField`, `decryptField`, `AEncryptedClientProvider`, `CSearchIndex`, `computeBlindIndex` | [encryption-field-level.md](encryption-field-level.md) |
 | **Searchable Encryption & Threat Model** | HMAC-SHA256 blind indexing, frequency analysis threats, low-cardinality prohibitions, field suitability matrix | `rewriteEncryptedFilters`, `computeMultiBlindIndex`, `IBlindIndexKeyring` | [encryption-searchable.md](encryption-searchable.md) |
 
@@ -50,7 +50,7 @@
 
 - **Never Hardcode Secrets**: Passphrases, symmetric keys, and private keys must never be hardcoded into frontend bundles or repository source files.
 - **Dynamic Key Resolution**:
-  - **Web & SSR**: Use Nuxt `useRuntimeConfig()` or environment variables (`process.env.DATA_KEY`).
+  - **Server & SSR**: Use server-only Nuxt `useRuntimeConfig()` (never `useRuntimeConfig().public`, which is serialized to every visitor's browser) or environment variables (`process.env.DATA_KEY`).
   - **Interactive & Multi-Tenant**: Pass an asynchronous key getter callback `key: async () => await fetchSessionKey()` to dynamically retrieve keys from an authenticated session or secure KMS ceremony.
   - **Showcase & Local Sandbox**: Use centralized demo constants via `apps/showcase/config/demoCrypto.ts` or runtime generated ephemeral keys (`generateEphemeralTenantKey()`).
 

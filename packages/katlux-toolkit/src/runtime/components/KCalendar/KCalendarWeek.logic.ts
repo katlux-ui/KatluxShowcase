@@ -1,3 +1,3 @@
-export interface KCalendarWeekProps { }
+export type { KCalendarWeekProps } from '@katlux/toolkit/types'
 export const KCalendarWeekDefaultProps = {}
 export function useKCalendarWeekLogic() { return {} }

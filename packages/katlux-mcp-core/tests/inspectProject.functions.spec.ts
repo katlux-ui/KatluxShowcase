@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { handleInspectProject, setTestServerRoot } from '../src/index.js'
 import { analyzeTypesAndClasses } from '../src/introspection/analyzers/typeAnalyzer.js'
 
-describe('Function Line-Range Indexing ([Lstart-Lend]) & Surfacing (TASK-061)', () => {
+describe('Function Line-Range Indexing ([Lstart-Lend]) & Surfacing', () => {
 	it('extracts top-level function declarations with exact [Lstart-Lend] and parameter/return signature', () => {
 		const code = [
 			'// Line 1',

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import MultiTabs from '../../packages/katlux-toolkit/src/runtime/components/KMultiTabs/MultiTabs.global.vue'
+import MultiTabs from '#toolkit/components/KMultiTabs/MultiTabs.global.vue'
 
 describe('MultiTabs Component Alias', () => {
 	it('mounts MultiTabs, emits deprecation warning, and renders tabs', () => {

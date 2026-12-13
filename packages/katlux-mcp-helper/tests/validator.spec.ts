@@ -182,7 +182,9 @@ KPanel(title="Orders")
 
 			const res = handleValidateCode({ cwd: testWs, filePath: cleanFilePath })
 			expect(res.isError).toBeFalsy()
-			expect(res.content[0].text).toBe('pages/orders/clean.vue: OK')
+			expect(res.content[0].text).toContain('pages/orders/clean.vue: OK')
+			expect(res.content[0].text).toContain('<untrusted-workspace-content>')
+			expect(res.content[0].text).toContain('</untrusted-workspace-content>')
 		})
 
 		it('validates fixture .vue file (Pug) with correct line numbers and compact format', () => {

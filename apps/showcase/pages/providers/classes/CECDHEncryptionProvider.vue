@@ -103,6 +103,12 @@ KTabs
 							td
 								code 'P-256' | 'P-384' | 'P-521'
 							td NIST elliptic curve identifier (default: #[code 'P-256']).
+						tr
+							td options
+							td
+								code IBaseEncryptionProviderOptions
+								span  (optional)
+							td Alternatively pass an options object (or #[code CECDHEncryptionProvider.create(options)]) with #[code recipientPublicKey], #[code recipientPrivateKey], #[code senderSigningPrivateKey], #[code senderVerifyPublicKey], #[code pinningStore], and #[code pinEntityId]. Configuring #[code senderVerifyPublicKey] enforces sender signatures by default.
 
 			KPanel
 				template(#header) Static Methods

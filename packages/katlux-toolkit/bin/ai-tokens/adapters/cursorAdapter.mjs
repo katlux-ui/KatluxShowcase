@@ -1,8 +1,18 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { estimateTokens, getWeekKey } from '../formatAndDates.mjs'
-import { analyzeSession } from '../transcriptParser.mjs'
+import {
+	estimateTokens,
+	getWeekKey,
+	normalizePromptTitle,
+	TOPIC_COLUMN_WIDTH,
+	truncateTopic
+} from '../formatAndDates.mjs'
+import {
+	analyzeSession,
+	resolveConversationCreatedAt,
+	resolveStepContent
+} from '../transcriptParser.mjs'
 
 export const getCursorProjectsDir = () =>
 	process.env.CURSOR_PROJECTS_DIR || join(homedir(), '.cursor', 'projects')
@@ -63,13 +73,14 @@ export function getConversations(projectsDir = getCursorProjectsDir()) {
 
 		for (const filePath of collectJsonlFiles(transcriptDir)) {
 			const stat = statSync(filePath)
+			const lastActive = stat.mtime
 			results.push({
 				id: basename(filePath, '.jsonl'),
 				path: filePath,
-				createdAt: stat.birthtimeMs ? new Date(stat.birthtimeMs) : stat.mtime,
-				lastActive: stat.mtime,
-				mtime: stat.mtime,
-				weekKey: getWeekKey(stat.mtime),
+				createdAt: resolveConversationCreatedAt(filePath, stat, lastActive),
+				lastActive,
+				mtime: lastActive,
+				weekKey: getWeekKey(lastActive),
 				project: projectFromSlug(pDir.name)
 			})
 		}
@@ -95,8 +106,19 @@ export function getConversationPreviewFast(filePath, searchQuery = '') {
 
 	const raw = readFileSync(filePath, 'utf8')
 	const rawSize = Buffer.byteLength(raw, 'utf8')
-	const estimatedTokens = estimateTokens(rawSize)
-	const matchesSearch = searchQuery ? raw.toLowerCase().includes(searchQuery.toLowerCase()) : false
+	if (rawSize === 0) {
+		return {
+			title: '(Empty)',
+			fullTitle: '',
+			project: 'Unknown',
+			estimatedTokens: 0,
+			rawSize: 0,
+			matchesSearch: false
+		}
+	}
+
+	const q = searchQuery ? String(searchQuery).toLowerCase() : ''
+	const matchesSearch = q ? raw.toLowerCase().includes(q) : false
 
 	const parentName = basename(dirname(filePath))
 	const projectSlug = parentName === 'agent-transcripts'
@@ -104,29 +126,41 @@ export function getConversationPreviewFast(filePath, searchQuery = '') {
 		: parentName
 	let project = projectFromSlug(projectSlug)
 	let fullTitle = ''
+	let totalChars = 0
 
 	for (const line of raw.split('\n')) {
 		if (!line.trim()) continue
 		try {
 			const entry = JSON.parse(line)
 			if (entry.cwd && project === 'Unknown') project = basename(entry.cwd)
-			const role = entry.role || entry.message?.role || entry.type
+			const msg = entry.message || {}
+			const role = entry.role || msg.role || entry.type
+			const content = msg.content ?? entry.content ?? entry.text ?? ''
 			if (role === 'user') {
-				const text = extractText(entry.message?.content ?? entry.content ?? entry.text)
-					.replace(/[\r\n\t]+/g, ' ')
-					.trim()
-				if (text) {
-					fullTitle = text
-					break
+				const text = extractText(content)
+				totalChars += text.length
+				if (!fullTitle && text) {
+					fullTitle = normalizePromptTitle(text)
 				}
+			} else if (role === 'assistant') {
+				const step = {
+					type: 'PLANNER_RESPONSE',
+					content: extractText(content),
+					tool_calls: extractToolCalls(content)
+				}
+				totalChars += resolveStepContent(step).length
+			} else if (role === 'tool' || role === 'tool_result') {
+				const toolContent = typeof content === 'string' ? content : JSON.stringify(content)
+				totalChars += toolContent.length
 			}
 		} catch {
 			// Skip malformed lines
 		}
 	}
 
+	const estimatedTokens = estimateTokens(totalChars)
 	const title = fullTitle
-		? (fullTitle.length > 32 ? fullTitle.slice(0, 31) + '…' : fullTitle)
+		? truncateTopic(fullTitle, TOPIC_COLUMN_WIDTH)
 		: '(No user prompt)'
 
 	return {

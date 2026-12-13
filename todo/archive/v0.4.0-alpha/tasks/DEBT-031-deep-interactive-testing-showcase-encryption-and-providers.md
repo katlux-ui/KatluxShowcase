@@ -13,7 +13,7 @@
 
 In the Katlux architecture, the Showcase pages are **not** solely for visual demoing or documentation; they serve as **realistic, end-to-end integration testing harnesses** where components, crypto services, and data providers run together in a real Vue application context.
 
-An audit of [`tests/pages/providers.test.ts`](file:///home/cagatay/Desktop/projects/KatluxShowcase/tests/pages/providers.test.ts) revealed that tests for the newly added v0.3.0 encryption and request workflow pages are superficial:
+An audit of [`tests/pages/providers.test.ts`](../../../../tests/pages/providers.test.ts) revealed that tests for the newly added v0.3.0 encryption and request workflow pages are superficial:
 - They merely assert that `h1` headings contain the title and `.api-description` has text.
 - Critical interactive elements (`KButton`, `KTextbox`, `KCombobox`) were completely stubbed out with inert wrappers.
 - As a result, **zero cryptographic operations, state transitions, or provider routines are executed during tests**. The tests pass even if the key pinning store fails, re-encryption corrupts data, or blind index queries throw errors.

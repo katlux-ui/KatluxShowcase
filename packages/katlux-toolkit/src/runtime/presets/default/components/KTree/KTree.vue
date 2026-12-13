@@ -1,10 +1,8 @@
 <template lang="pug">
 .KTree(
-	role="tree" 
-	:aria-label="t('Hierarchical Tree')"
 	:class="{ 'is-virtual-scroll': props.virtualScroll }"
 )
-	KLoader(:loading="isLoading" overlay)
+	KLoader(v-if="isLoading" :loading="isLoading" overlay)
 	//- Virtual scrolling mode: flat list with aria-level, aria-setsize, aria-posinset (no double tab stop)
 	.k-tree-virtual-container(
 		v-if="props.virtualScroll"
@@ -13,7 +11,7 @@
 		@scroll.passive="onScroll"
 	)
 		.k-virtual-spacer.is-top(aria-hidden="true")
-		.tree-list
+		.tree-list(role="tree" :aria-label="t('Hierarchical Tree')")
 			.tree-node(
 				v-for="(row, idx) in displayRows"
 				:key="getNodeKey(row, startIndex + idx)"
@@ -35,7 +33,7 @@
 					// Toggle
 					.tree-toggle(
 						v-if="(row.__treeNode?.hasChildren || row.hasChildren)" 
-						@click.stop="toggleNode(getNodeKey(row))"
+						@click.stop="handleToggleNode(getNodeKey(row))"
 						:class="{ expanded: (row.__treeNode?.isExpanded ?? row.isExpanded) }"
 						role="button"
 						:aria-label="t('Toggle node')"
@@ -63,7 +61,7 @@
 		.k-virtual-spacer.is-bottom(aria-hidden="true")
 
 	//- Traditional standard tree list: hierarchical with role="group" wrapping child nodes
-	.tree-list(v-else)
+	.tree-list(v-else role="tree" :aria-label="t('Hierarchical Tree')")
 		KTreeNodeItem(
 			v-for="rootNode in visibleTree"
 			:key="rootNode.key"
@@ -76,7 +74,7 @@
 			:isSelected="isSelected"
 			@focus="onNodeFocus"
 			@click="onNodeClick"
-			@toggle="toggleNode"
+			@toggle="handleToggleNode"
 			@keydown="handleKeyDown"
 		)
 			template(v-for="(_, slot) in $slots" #[slot]="scope")
@@ -85,7 +83,8 @@
 
 <script lang="ts" setup>
 import { ref, computed, watch, nextTick } from 'vue'
-import type { TTreeRow } from '@katlux/providers'
+import type { ADataProvider, ITreeDataProvider, TTreeRow } from '@katlux/providers'
+import type { IDataProviderLike } from '@katlux/toolkit/types'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 import KTreeNodeItem, { type ITreeRenderNode } from './KTreeNodeItem.vue'
@@ -101,16 +100,16 @@ const props = withDefaults(
 		idKey?: string
 		disabled?: boolean
 		multiSelect?: boolean
-		isNodeSelected?: (node: any) => boolean
+		isNodeSelected?: (node: TTreeRow) => boolean
 		toggleNode: (id: string | number) => void
-		selectNode?: (node: any) => void
+		selectNode?: (node: TTreeRow) => void
 		selectable?: boolean
-		dataProvider?: any
+		dataProvider?: (ADataProvider & Partial<ITreeDataProvider>) | IDataProviderLike
 		searchtext?: string
-		modelValue?: any
-		selectedNode?: any
+		modelValue?: unknown
+		selectedNode?: unknown
 		virtualScroll?: boolean
-		itemHeight?: number | ((node: any, index: number) => number)
+		itemHeight?: number | ((node: TTreeRow, index: number) => number)
 		viewportHeight?: number
 		buffer?: number
 		loading?: boolean
@@ -136,7 +135,7 @@ const emit = defineEmits<{
 	(e: 'select', row: TTreeRow): void
 }>()
 
-function toggleNode(id: string | number) {
+function handleToggleNode(id: string | number) {
 	props.toggleNode(id)
 }
 
@@ -155,7 +154,10 @@ const isSelected = (row: TTreeRow): boolean => {
 	const target = props.selectedNode || props.modelValue
 	if (target) {
 		if (target === row || target === node) return true
-		if (typeof target === 'object' && (target.id === id || target[props.idKey] === id)) return true
+		if (typeof target === 'object') {
+			const targetRecord = target as Record<string, unknown>
+			if (targetRecord.id === id || targetRecord[props.idKey] === id) return true
+		}
 		if (target === id) return true
 	}
 	return false
@@ -231,13 +233,19 @@ const visibleTree = computed(() => {
 	return buildVisibleTree(props.visibleRows || [])
 })
 
+const resolveRowKey = (row: TTreeRow): string | number | undefined => {
+	const raw = row[props.idKey] ?? row.id ?? row.__treeNode?.id
+	return typeof raw === 'string' || typeof raw === 'number' ? raw : undefined
+}
+
 // Precalculate sibling setsize and posinset for virtual WAI-ARIA compliance
 const nodeSiblingMeta = computed(() => {
 	const rows = props.virtualScroll ? treeRows.value : (props.visibleRows || [])
 	const groups = new Map<string | number | null, (string | number)[]>()
 	for (const r of rows) {
 		const pid = r.__treeNode?.parentId ?? r.parentId ?? null
-		const id = r[props.idKey] ?? r.id ?? r.__treeNode?.id
+		const id = resolveRowKey(r)
+		if (id === undefined) continue
 		if (!groups.has(pid)) {
 			groups.set(pid, [])
 		}
@@ -255,19 +263,19 @@ const nodeSiblingMeta = computed(() => {
 })
 
 const getNodeSetSize = (row: TTreeRow): number => {
-	const id = row[props.idKey] ?? row.id ?? row.__treeNode?.id
-	return nodeSiblingMeta.value.get(id)?.setSize ?? 1
+	const id = resolveRowKey(row)
+	return id !== undefined ? (nodeSiblingMeta.value.get(id)?.setSize ?? 1) : 1
 }
 
 const getNodePosInSet = (row: TTreeRow): number => {
-	const id = row[props.idKey] ?? row.id ?? row.__treeNode?.id
-	return nodeSiblingMeta.value.get(id)?.posInSet ?? 1
+	const id = resolveRowKey(row)
+	return id !== undefined ? (nodeSiblingMeta.value.get(id)?.posInSet ?? 1) : 1
 }
 
 const focusedNodeId = ref<string | number | null>(null)
 
 const getNodeKey = (row: TTreeRow, idx?: number): string | number => {
-	return row[props.idKey] ?? row.id ?? row.__treeNode?.id ?? (idx !== undefined ? idx : 0)
+	return resolveRowKey(row) ?? (idx !== undefined ? idx : 0)
 }
 
 const getRowStyle = (row: TTreeRow, index: number): Record<string, string | number> => {
@@ -372,7 +380,7 @@ const handleKeyDown = (e: KeyboardEvent, row: TTreeRow) => {
 		const isExpanded = Boolean(currentRow.__treeNode?.isExpanded ?? currentRow.isExpanded)
 		if (hasChildren) {
 			if (!isExpanded) {
-				toggleNode(getNodeKey(currentRow))
+				handleToggleNode(getNodeKey(currentRow))
 			} else if (currentIdx < visibleList.length - 1) {
 				setFocusToNode(visibleList[currentIdx + 1], currentIdx + 1)
 			}
@@ -382,7 +390,7 @@ const handleKeyDown = (e: KeyboardEvent, row: TTreeRow) => {
 		const hasChildren = Boolean(currentRow.__treeNode?.hasChildren ?? currentRow.hasChildren)
 		const isExpanded = Boolean(currentRow.__treeNode?.isExpanded ?? currentRow.isExpanded)
 		if (hasChildren && isExpanded) {
-			toggleNode(getNodeKey(currentRow))
+			handleToggleNode(getNodeKey(currentRow))
 		} else {
 			const parentId = currentRow.__treeNode?.parentId ?? currentRow.parentId
 			if (parentId !== null && parentId !== undefined) {
@@ -412,7 +420,7 @@ const handleKeyDown = (e: KeyboardEvent, row: TTreeRow) => {
 		e.preventDefault()
 		const hasChildren = Boolean(currentRow.__treeNode?.hasChildren ?? currentRow.hasChildren)
 		if (hasChildren) {
-			toggleNode(getNodeKey(currentRow))
+			handleToggleNode(getNodeKey(currentRow))
 		} else {
 			onNodeClick(currentRow)
 		}

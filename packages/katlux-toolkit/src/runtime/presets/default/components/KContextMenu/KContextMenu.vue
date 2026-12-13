@@ -19,6 +19,7 @@
 
 <script lang="ts" setup>
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import type { DomTargetLike } from '@katlux/toolkit/types'
 import KPanel from '../KPanel/KPanel.vue'
 
 defineOptions({
@@ -33,9 +34,13 @@ const props = defineProps<{
 	focusRequestId?: number
 	teleportTarget: string | null
 	isInModal: boolean
+	onContextMenu?: (e: MouseEvent) => void
 }>()
 
-const emit = defineEmits(['update:isOpen', 'registerRef', 'registerSourceRef'])
+const emit = defineEmits<{
+	(e: 'update:isOpen', value: boolean): void
+	(e: 'registerRef' | 'registerSourceRef', el: DomTargetLike): void
+}>()
 
 const closeMenuHandler = () => {
 	;(props.closeMenu ?? props.clickoutside)()

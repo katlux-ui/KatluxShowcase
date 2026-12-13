@@ -8,27 +8,51 @@ import type {
 	IRangeBucketFieldConfig,
 	TRangeBucketConfig,
 	IEncryptedFilterRewriteOptions,
-	IRewrittenEncryptedFilters
+	IRewrittenEncryptedFilters,
+	IResolvedQueryVersionSpec,
+	TFilterAstRecord,
+	TRewrittenFilterNode,
+	IRewritableFieldSpec,
+	TBlindIndexOrTrigramConfig
 } from './types'
 import { CKeyManager } from './CKeyManager'
 import { computeBlindIndexSchemeId } from './keyManager/keySignatures'
-import { extractTrigrams } from './CSearchIndex'
+import { invertFilterOperator, normalizeIndexTerm } from './searchIndex/searchIndexTypes'
 import { resolveBucketsForRangeUnchecked, validateRangeBucketConfig } from './rangeBucketing'
 import type { INormalizeOptions } from '../utils/normalization'
 
-interface IResolvedQueryVersionSpec {
-	normalizeOpts: INormalizeOptions
-	version?: string | number
-	versionTag?: string | boolean
-	allowLegacyUnscoped: boolean
+function isFilterNodeRecord(v: unknown): v is TFilterAstRecord {
+	return Boolean(v && typeof v === 'object' && !Array.isArray(v) && ('operator' in v || 'field' in v || 'not' in v))
 }
 
-function isCompoundOperator(op: any): boolean {
+function isCompoundOperator(op: unknown): op is EDataFilterOperator.And | EDataFilterOperator.Or | EDataFilterOperator.Nand | EDataFilterOperator.Nor {
 	return (
 		op === EDataFilterOperator.And ||
 		op === EDataFilterOperator.Or ||
 		op === EDataFilterOperator.Nand ||
 		op === EDataFilterOperator.Nor
+	)
+}
+
+function isNotOperator(op: unknown): boolean {
+	return typeof op === 'string' && op.toLowerCase().trim() === 'not'
+}
+
+function makeMatchAllFilter(active?: boolean): IDataFilter {
+	return {
+		operator: EDataFilterOperator.And,
+		field: [],
+		active: active !== false
+	}
+}
+
+function isMatchAllFilter(node: unknown): boolean {
+	if (!node || typeof node !== 'object') return false
+	const rec = node as { operator?: unknown; field?: unknown }
+	return (
+		rec.operator === EDataFilterOperator.And &&
+		Array.isArray(rec.field) &&
+		rec.field.length === 0
 	)
 }
 
@@ -68,18 +92,21 @@ export async function rewriteEncryptedFilters(
 		...(options.rangeBuckets ?? {})
 	}
 
-	const rawFields = (options as any).fields
+	const rawFields = options.fields as Record<string, IRewritableFieldSpec> | undefined
 	if (rawFields && typeof rawFields === 'object') {
-		for (const [key, val] of Object.entries<any>(rawFields)) {
+		for (const [key, val] of Object.entries(rawFields)) {
 			if (!val) continue
 			if ((val.blindIndex || val.keyring) && !blindIndexFields[key]) {
-				blindIndexFields[key] = val.blindIndex || val
+				blindIndexFields[key] = val.blindIndex || (val as unknown as IBlindIndexFieldConfig | IBlindIndexKeyring)
 			}
 			if ((val.trigrams || val.trigramKeyring || val.trigramColumn) && !trigramFields[key]) {
-				trigramFields[key] = val.trigrams || { keyring: val.keyring || val.trigramKeyring, column: val.trigramColumn }
+				trigramFields[key] = val.trigrams || {
+					keyring: (val.keyring || val.trigramKeyring)!,
+					column: val.trigramColumn
+				}
 			}
 			if ((val.rangeBucket || val.rangeBuckets) && !rangeBucketFields[key]) {
-				rangeBucketFields[key] = val.rangeBucket || val.rangeBuckets
+				rangeBucketFields[key] = (val.rangeBucket || val.rangeBuckets)!
 			}
 		}
 	}
@@ -94,7 +121,12 @@ export async function rewriteEncryptedFilters(
 			options.allowSensitiveBucket ||
 			(isFieldCfg && (rawEntry as IRangeBucketFieldConfig).allowSensitiveBucket)
 		)
-		validateRangeBucketConfig(cfg, fieldName, { allowSensitiveBucket })
+		const sensitivity = isFieldCfg ? (rawEntry as IRangeBucketFieldConfig).sensitivity : undefined
+		validateRangeBucketConfig(cfg, fieldName, {
+			allowSensitiveBucket,
+			sensitivity,
+			policy: options.rangeBucketPolicy
+		})
 	}
 
 	const normalizeOpts: INormalizeOptions | undefined = options.normalizeOptions ?? (
@@ -119,22 +151,23 @@ export async function rewriteEncryptedFilters(
 		)
 	}
 
-	function resolveFieldVersionSpecs(fieldConfig: any): IResolvedQueryVersionSpec[] {
+	function resolveFieldVersionSpecs(fieldConfig: TBlindIndexOrTrigramConfig): IResolvedQueryVersionSpec[] {
 		const isFieldCfg = Boolean(fieldConfig && typeof fieldConfig === 'object' && 'keyring' in fieldConfig)
+		const cfg = fieldConfig as Partial<IBlindIndexFieldConfig & ITrigramFieldConfig>
 		const baseNorm: INormalizeOptions = {
-			locale: (isFieldCfg ? fieldConfig.locale : undefined) ?? normalizeOpts?.locale,
-			asciiFold: (isFieldCfg ? fieldConfig.asciiFold : undefined) ?? normalizeOpts?.asciiFold,
-			normalizer: (isFieldCfg ? fieldConfig.normalizer : undefined) ?? normalizeOpts?.normalizer,
-			normalizerId: (isFieldCfg ? fieldConfig.normalizerId : undefined) ?? normalizeOpts?.normalizerId
+			locale: (isFieldCfg ? cfg.locale : undefined) ?? normalizeOpts?.locale,
+			asciiFold: (isFieldCfg ? cfg.asciiFold : undefined) ?? normalizeOpts?.asciiFold,
+			normalizer: (isFieldCfg ? cfg.normalizer : undefined) ?? normalizeOpts?.normalizer,
+			normalizerId: (isFieldCfg ? cfg.normalizerId : undefined) ?? normalizeOpts?.normalizerId
 		}
-		const primaryVersion = isFieldCfg && fieldConfig.version !== undefined ? fieldConfig.version : options.version
-		const primaryVersionTag = isFieldCfg && fieldConfig.versionTag !== undefined ? fieldConfig.versionTag : options.versionTag
+		const primaryVersion = isFieldCfg && cfg.version !== undefined ? cfg.version : options.version
+		const primaryVersionTag = isFieldCfg && cfg.versionTag !== undefined ? cfg.versionTag : options.versionTag
 		const primaryAllowLegacyUnscoped = Boolean(
-			(isFieldCfg ? fieldConfig.allowLegacyUnscopedTokens : undefined) ?? options.allowLegacyUnscopedTokens
+			(isFieldCfg ? cfg.allowLegacyUnscopedTokens : undefined) ?? options.allowLegacyUnscopedTokens
 		)
 		const rawPrev: Array<string | number | IBlindIndexVersionConfig> = (
-			isFieldCfg && fieldConfig.previousVersions !== undefined
-				? fieldConfig.previousVersions
+			isFieldCfg && cfg.previousVersions !== undefined
+				? cfg.previousVersions
 				: options.previousVersions
 		) ?? []
 
@@ -184,16 +217,196 @@ export async function rewriteEncryptedFilters(
 
 	let totalCandidatesCount = 0
 
+	function isLeafApproximateEncrypted(fieldName: string, op: unknown, rawValue: unknown): boolean {
+		const bidxConfig = blindIndexFields[fieldName]
+		const bidxWithTrigrams = bidxConfig as (IBlindIndexFieldConfig & { trigrams?: ITrigramFieldConfig | IBlindIndexKeyring }) | undefined
+		const triConfig = trigramFields[fieldName] || (
+			bidxWithTrigrams && (bidxWithTrigrams.trigrams || bidxWithTrigrams.trigramColumn)
+				? bidxConfig
+				: undefined
+		)
+		const bucketConfigEntry = rangeBucketFields[fieldName]
+		const hasBlindIndex = Boolean(bidxConfig)
+		const hasTrigrams = Boolean(triConfig)
+		const hasRangeBucket = Boolean(bucketConfigEntry)
+		if (!hasBlindIndex && !hasTrigrams && !hasRangeBucket) {
+			return false
+		}
+
+		const normOp = typeof op === 'string' ? op.toLowerCase().trim() : op
+		const isBucketOnly = hasRangeBucket && !hasBlindIndex && !hasTrigrams
+
+		const isRangeOp =
+			op === EDataFilterOperator.GreaterThan ||
+			op === EDataFilterOperator.GreaterThanOrEqual ||
+			op === EDataFilterOperator.LessThan ||
+			op === EDataFilterOperator.LessThanOrEqual ||
+			op === EDataFilterOperator.Between ||
+			normOp === 'gt' ||
+			normOp === 'gte' ||
+			normOp === 'lt' ||
+			normOp === 'lte' ||
+			normOp === 'between'
+		if (isRangeOp) {
+			return hasRangeBucket
+		}
+
+		const isScalarInOrNotIn =
+			!isBucketOnly &&
+			(op === EDataFilterOperator.In || op === EDataFilterOperator.NotIn || normOp === 'in' || normOp === 'nin' || normOp === 'notin') &&
+			!(Array.isArray(rawValue) || rawValue instanceof Set)
+
+		const isSubstringOp =
+			op === EDataFilterOperator.Contains ||
+			op === EDataFilterOperator.Like ||
+			normOp === 'contains' ||
+			normOp === 'like' ||
+			isScalarInOrNotIn
+		if (isSubstringOp) {
+			return hasTrigrams
+		}
+
+		if (hasBlindIndex) {
+			return false
+		}
+		return hasRangeBucket
+	}
+
+	function criteriaDictHasApproximateEncrypted(dict: Record<string, unknown>, defaultOp: unknown = EDataFilterOperator.Equal): boolean {
+		for (const [key, val] of Object.entries(dict)) {
+			if (key === 'active') continue
+			if (val && typeof val === 'object' && !Array.isArray(val) && !(val instanceof Date) && !(val instanceof RegExp) && !(val instanceof Set)) {
+				const valRec = val as TFilterAstRecord
+				if (
+					'field' in valRec ||
+					EDataFilterOperator.And in valRec ||
+					EDataFilterOperator.Or in valRec ||
+					EDataFilterOperator.Nand in valRec ||
+					EDataFilterOperator.Nor in valRec ||
+					'not' in valRec
+				) {
+					if (subtreeHasApproximateEncryptedFilter(valRec)) return true
+				} else if ('operator' in valRec && ('value' in valRec || 'target' in valRec || 'val' in valRec)) {
+					const subVal = valRec.value !== undefined ? valRec.value : (valRec.target !== undefined ? valRec.target : valRec.val)
+					if (isLeafApproximateEncrypted(key, valRec.operator, subVal)) return true
+				} else if ('operator' in valRec) {
+					if (subtreeHasApproximateEncryptedFilter(valRec)) return true
+				} else {
+					for (const [subOpKey, subOpVal] of Object.entries(valRec)) {
+						if (isLeafApproximateEncrypted(key, subOpKey, subOpVal)) return true
+					}
+				}
+			} else {
+				const leafOp = (Array.isArray(val) || val instanceof Set) ? EDataFilterOperator.In : defaultOp
+				if (isLeafApproximateEncrypted(key, leafOp, val)) return true
+			}
+		}
+		return false
+	}
+
+	function subtreeHasApproximateEncryptedFilter(node: unknown): boolean {
+		if (!node || typeof node !== 'object') return false
+		if (Array.isArray(node)) {
+			return node.some(child => subtreeHasApproximateEncryptedFilter(child))
+		}
+
+		const nodeRec = node as TFilterAstRecord
+
+		// Shorthand NOT
+		if (nodeRec.operator === undefined && nodeRec.field === undefined && nodeRec.not !== undefined) {
+			return subtreeHasApproximateEncryptedFilter(nodeRec.not)
+		}
+
+		// Shorthand compound
+		const shortCompound =
+			nodeRec[EDataFilterOperator.And] !== undefined ? EDataFilterOperator.And :
+			nodeRec[EDataFilterOperator.Or] !== undefined ? EDataFilterOperator.Or :
+			nodeRec[EDataFilterOperator.Nand] !== undefined ? EDataFilterOperator.Nand :
+			nodeRec[EDataFilterOperator.Nor] !== undefined ? EDataFilterOperator.Nor :
+			undefined
+
+		if (nodeRec.operator === undefined && nodeRec.field === undefined && shortCompound !== undefined) {
+			const rawChildren = nodeRec[shortCompound]
+			if (Array.isArray(rawChildren)) {
+				return rawChildren.some(child => subtreeHasApproximateEncryptedFilter(child))
+			}
+			if (rawChildren && typeof rawChildren === 'object') {
+				const rawRec = rawChildren as Record<string, unknown>
+				const vals = Object.values(rawRec)
+				const isNamedFilterMap = vals.length > 0 && vals.every(isFilterNodeRecord)
+				if (isNamedFilterMap) {
+					return vals.some(sub => subtreeHasApproximateEncryptedFilter(sub))
+				}
+				return criteriaDictHasApproximateEncrypted(rawRec, EDataFilterOperator.Equal)
+			}
+			return false
+		}
+
+		// Shorthand leaf / criteria dict
+		if (nodeRec.operator === undefined && nodeRec.field === undefined) {
+			return criteriaDictHasApproximateEncrypted(nodeRec, EDataFilterOperator.Equal)
+		}
+
+		const op = nodeRec.operator
+		if (isNotOperator(op)) {
+			return subtreeHasApproximateEncryptedFilter(nodeRec.field)
+		}
+
+		if (isCompoundOperator(op)) {
+			if (Array.isArray(nodeRec.field)) {
+				return nodeRec.field.some(child => subtreeHasApproximateEncryptedFilter(child))
+			}
+			if (nodeRec.field && typeof nodeRec.field === 'object') {
+				const fieldRec = nodeRec.field as Record<string, unknown>
+				const vals = Object.values(fieldRec)
+				const isNamedFilterMap = vals.length > 0 && vals.every(isFilterNodeRecord)
+				if (isNamedFilterMap) {
+					return vals.some(sub => subtreeHasApproximateEncryptedFilter(sub))
+				}
+				return criteriaDictHasApproximateEncrypted(fieldRec, EDataFilterOperator.Equal)
+			}
+			return false
+		}
+
+		if (
+			nodeRec.field &&
+			typeof nodeRec.field === 'object' &&
+			(
+				'operator' in nodeRec.field ||
+				EDataFilterOperator.And in nodeRec.field ||
+				EDataFilterOperator.Or in nodeRec.field ||
+				EDataFilterOperator.Nand in nodeRec.field ||
+				EDataFilterOperator.Nor in nodeRec.field ||
+				'not' in nodeRec.field
+			)
+		) {
+			return subtreeHasApproximateEncryptedFilter(nodeRec.field)
+		}
+
+		if (typeof nodeRec.field === 'string') {
+			const val = nodeRec.value !== undefined ? nodeRec.value : (nodeRec.val !== undefined ? nodeRec.val : nodeRec.target)
+			return isLeafApproximateEncrypted(nodeRec.field, op ?? EDataFilterOperator.Equal, val)
+		}
+
+		if (nodeRec.field && typeof nodeRec.field === 'object') {
+			return criteriaDictHasApproximateEncrypted(nodeRec.field as Record<string, unknown>, op ?? EDataFilterOperator.Equal)
+		}
+
+		return false
+	}
+
 	async function rewriteLeaf(
 		fieldName: string,
-		op: any,
-		rawValue: any,
+		op: unknown,
+		rawValue: unknown,
 		active?: boolean,
-		isDirectDescriptor?: boolean
-	): Promise<any> {
+		isDirectDescriptor?: boolean,
+		negated = false
+	): Promise<TRewrittenFilterNode> {
 		const bidxConfig = blindIndexFields[fieldName]
+		const bidxWithTrigrams = bidxConfig as (IBlindIndexFieldConfig & { trigrams?: ITrigramFieldConfig | IBlindIndexKeyring }) | undefined
 		const triConfig = trigramFields[fieldName] || (
-			bidxConfig && ((bidxConfig as any).trigrams || (bidxConfig as any).trigramColumn)
+			bidxWithTrigrams && (bidxWithTrigrams.trigrams || bidxWithTrigrams.trigramColumn)
 				? bidxConfig
 				: undefined
 		)
@@ -203,8 +416,43 @@ export async function rewriteEncryptedFilters(
 		const hasTrigrams = Boolean(triConfig)
 		const hasRangeBucket = Boolean(bucketConfigEntry)
 
-		// Unencrypted field: pass through unchanged
+		// Unencrypted field: pass through unchanged (or invert when under De Morgan negation)
 		if (!hasBlindIndex && !hasTrigrams && !hasRangeBucket) {
+			if (negated) {
+				const inverted = invertFilterOperator(op)
+				if (inverted !== null) {
+					if (isDirectDescriptor) {
+						return {
+							field: fieldName,
+							operator: inverted,
+							value: rawValue,
+							active: active !== false
+						}
+					}
+					return {
+						operator: inverted,
+						field: { [fieldName]: rawValue },
+						active: active !== false
+					}
+				}
+				const positiveLeaf = isDirectDescriptor
+					? {
+						field: fieldName,
+						operator: op,
+						value: rawValue,
+						active: active !== false
+					}
+					: {
+						operator: op,
+						field: { [fieldName]: rawValue },
+						active: active !== false
+					}
+				return {
+					operator: EDataFilterOperator.Nor,
+					field: [positiveLeaf],
+					active: active !== false
+				}
+			}
 			if (isDirectDescriptor) {
 				return {
 					field: fieldName,
@@ -267,6 +515,13 @@ export async function rewriteEncryptedFilters(
 				)
 			}
 
+			if (negated) {
+				// Shadow buckets are a coarse candidate superset (boundary buckets contain both matching and non-matching
+				// values, and null/missing values have no bucket). Negating a bucket filter turns the superset into a
+				// subset and drops valid rows; emit a match-all candidate filter so Stage-2 verification decides accurately.
+				return makeMatchAllFilter(active)
+			}
+
 			const targetColumn = (typeof bucketConfigEntry === 'object' && 'column' in bucketConfigEntry && bucketConfigEntry.column)
 				? bucketConfigEntry.column
 				: `${fieldName}_bucket`
@@ -276,7 +531,7 @@ export async function rewriteEncryptedFilters(
 				: (bucketConfigEntry as TRangeBucketConfig)
 
 			const knownBuckets = options.knownBuckets?.[fieldName]
-			const candidateBuckets = Array.from(resolveBucketsForRangeUnchecked(op, rawValue, bucketConfig, knownBuckets))
+			const candidateBuckets = Array.from(resolveBucketsForRangeUnchecked(String(op ?? ''), rawValue, bucketConfig, knownBuckets))
 
 			totalCandidatesCount += candidateBuckets.length
 			if (totalCandidatesCount > maxCandidateTokens) {
@@ -316,26 +571,36 @@ export async function rewriteEncryptedFilters(
 				)
 			}
 
+			const isScalarNotIn =
+				isScalarInOrNotIn &&
+				(op === EDataFilterOperator.NotIn || normOp === 'nin' || normOp === 'notin')
+			const effectivelyNegated = negated !== isScalarNotIn
+			if (effectivelyNegated) {
+				// Trigram containment is a candidate superset; negating it turns the superset into a subset and
+				// drops valid non-matching rows that happen to share trigrams. Emit a match-all Stage-1 filter
+				// so Stage-2 candidate verification accurately filters decrypted rows without data loss.
+				return makeMatchAllFilter(active)
+			}
+
 			const keyring: IBlindIndexKeyring = typeof triConfig === 'object' && 'keyring' in triConfig
 				? triConfig.keyring
 				: (triConfig as IBlindIndexKeyring)
 
 			const targetColumn = typeof triConfig === 'object' && 'column' in triConfig && triConfig.column
 				? triConfig.column
-				: (typeof triConfig === 'object' && (triConfig as any).trigramColumn
-					? (triConfig as any).trigramColumn
+				: (typeof triConfig === 'object' && (triConfig as IBlindIndexFieldConfig).trigramColumn
+					? (triConfig as IBlindIndexFieldConfig).trigramColumn!
 					: `${fieldName}_trigrams`)
 
-			const queryStr = String(rawValue ?? '').trim()
-			if (queryStr.length < 3) {
+			const versionSpecs = resolveFieldVersionSpecs(triConfig)
+			const primaryNormalized = normalizeIndexTerm(rawValue, versionSpecs[0]?.normalizeOpts)
+			if (primaryNormalized.length < 3) {
 				throw new Error(
-					`[rewriteEncryptedFilters] ERR_TRIGRAM_QUERY_TOO_SHORT: Substring query on '${fieldName}' must be at least 3 characters.`
+					`[rewriteEncryptedFilters] ERR_TRIGRAM_QUERY_TOO_SHORT: Substring query on '${fieldName}' must be at least 3 characters after normalization.`
 				)
 			}
 
 			CKeyManager.validateBlindIndexKeyring(keyring)
-
-			const versionSpecs = resolveFieldVersionSpecs(triConfig)
 
 			// Multi-key / multi-version keyring: group candidate tokens by (kid, versionSpec) to avoid invalid array containment
 			const searchKids = [
@@ -356,7 +621,21 @@ export async function rewriteEncryptedFilters(
 				}
 
 				for (const spec of versionSpecs) {
-					const trigrams = extractTrigrams(queryStr, spec.normalizeOpts)
+					const normalizedQuery = spec === versionSpecs[0]
+						? primaryNormalized
+						: normalizeIndexTerm(rawValue, spec.normalizeOpts)
+					if (normalizedQuery.length < 3) {
+						continue
+					}
+					const trigrams: string[] = []
+					const seenTrigrams = new Set<string>()
+					for (let i = 0; i <= normalizedQuery.length - 3; i++) {
+						const tri = normalizedQuery.slice(i, i + 3)
+						if (!seenTrigrams.has(tri)) {
+							seenTrigrams.add(tri)
+							trigrams.push(tri)
+						}
+					}
 					const tokensForBranch: string[] = []
 					const seen = new Set<string>()
 
@@ -397,7 +676,7 @@ export async function rewriteEncryptedFilters(
 				)
 			}
 
-			const outSubOp = op === EDataFilterOperator.NotIn ? EDataFilterOperator.NotIn : EDataFilterOperator.Contains
+			const outSubOp = EDataFilterOperator.Contains
 
 			if (branches.length <= 1) {
 				const singleTokens = branches[0]
@@ -451,6 +730,35 @@ export async function rewriteEncryptedFilters(
 
 		// ── 3. Exact Match & Set Membership (==, !=, in, nin) ─────────────────
 		if (isEquality || isNegation) {
+			const makeColumnLeaf = (
+				column: string,
+				leafOp: EDataFilterOperator,
+				value: unknown
+			): TRewrittenFilterNode => {
+				if (isDirectDescriptor) {
+					return {
+						field: column,
+						operator: leafOp,
+						value,
+						active: active !== false
+					}
+				}
+				return {
+					operator: leafOp,
+					field: {
+						[column]: value
+					},
+					active: active !== false
+				}
+			}
+
+			const rawValues: unknown[] = Array.isArray(rawValue)
+				? rawValue
+				: (rawValue instanceof Set ? Array.from(rawValue) : [rawValue])
+			const hasNull = rawValues.some(v => v === null || v === undefined)
+			const nonNullValues = rawValues.filter(v => v !== null && v !== undefined)
+			const effectivelyEquality = negated ? isNegation : isEquality
+
 			if (hasBlindIndex && bidxConfig) {
 				const keyring: IBlindIndexKeyring = typeof bidxConfig === 'object' && 'keyring' in bidxConfig
 					? bidxConfig.keyring
@@ -461,7 +769,6 @@ export async function rewriteEncryptedFilters(
 					: `${fieldName}_bidx`
 
 				const versionSpecs = resolveFieldVersionSpecs(bidxConfig)
-				const rawValues: any[] = Array.isArray(rawValue) ? rawValue : (rawValue instanceof Set ? Array.from(rawValue) : [rawValue])
 				const tokenCandidates: string[] = []
 				const seen = new Set<string>()
 
@@ -474,7 +781,7 @@ export async function rewriteEncryptedFilters(
 					}
 				}
 
-				for (const val of rawValues) {
+				for (const val of nonNullValues) {
 					for (const spec of versionSpecs) {
 						const tokens = await CKeyManager.computeMultiBlindIndex(val, keyring, {
 							...spec.normalizeOpts,
@@ -503,28 +810,39 @@ export async function rewriteEncryptedFilters(
 					)
 				}
 
-				const outOp = isEquality ? EDataFilterOperator.In : EDataFilterOperator.NotIn
-
-				if (isDirectDescriptor) {
+				if (hasNull) {
+					if (tokenCandidates.length === 0) {
+						return makeColumnLeaf(
+							targetColumn,
+							effectivelyEquality ? EDataFilterOperator.Equal : EDataFilterOperator.NotEqual,
+							null
+						)
+					}
+					if (effectivelyEquality) {
+						return {
+							operator: EDataFilterOperator.Or,
+							field: [
+								makeColumnLeaf(targetColumn, EDataFilterOperator.In, tokenCandidates),
+								makeColumnLeaf(targetColumn, EDataFilterOperator.Equal, null)
+							],
+							active: active !== false
+						}
+					}
 					return {
-						field: targetColumn,
-						operator: outOp,
-						value: tokenCandidates,
+						operator: EDataFilterOperator.And,
+						field: [
+							makeColumnLeaf(targetColumn, EDataFilterOperator.NotIn, tokenCandidates),
+							makeColumnLeaf(targetColumn, EDataFilterOperator.NotEqual, null)
+						],
 						active: active !== false
 					}
 				}
 
-				return {
-					operator: outOp,
-					field: {
-						[targetColumn]: tokenCandidates
-					},
-					active: active !== false
-				}
+				const outOp = effectivelyEquality ? EDataFilterOperator.In : EDataFilterOperator.NotIn
+				return makeColumnLeaf(targetColumn, outOp, tokenCandidates)
 			}
 
 			if (hasRangeBucket) {
-				// Pure shadow bucket field exact equality / membership / negation
 				const targetColumn = (typeof bucketConfigEntry === 'object' && 'column' in bucketConfigEntry && bucketConfigEntry.column)
 					? bucketConfigEntry.column
 					: `${fieldName}_bucket`
@@ -534,21 +852,65 @@ export async function rewriteEncryptedFilters(
 					: (bucketConfigEntry as TRangeBucketConfig)
 
 				const knownBuckets = options.knownBuckets?.[fieldName]
+
+				if (hasNull) {
+					if (nonNullValues.length === 0) {
+						return makeColumnLeaf(
+							targetColumn,
+							effectivelyEquality ? EDataFilterOperator.Equal : EDataFilterOperator.NotEqual,
+							null
+						)
+					}
+					if (!effectivelyEquality) {
+						// Coarse buckets cannot safely exclude non-null bucket members, but null rows can be excluded.
+						return makeColumnLeaf(targetColumn, EDataFilterOperator.NotEqual, null)
+					}
+					const candidateBuckets = Array.from(
+						resolveBucketsForRangeUnchecked(EDataFilterOperator.In, nonNullValues, bucketConfig, knownBuckets)
+					)
+					totalCandidatesCount += candidateBuckets.length
+					if (totalCandidatesCount > maxCandidateTokens) {
+						throw new Error(
+							`[rewriteEncryptedFilters] ERR_BIDX_TOO_MANY_CANDIDATES: Total candidate tokens (${totalCandidatesCount}) exceeded maximum limit (${maxCandidateTokens}).`
+						)
+					}
+					if (candidateBuckets.length === 0) {
+						return makeColumnLeaf(targetColumn, EDataFilterOperator.Equal, null)
+					}
+					return {
+						operator: EDataFilterOperator.Or,
+						field: [
+							makeColumnLeaf(targetColumn, EDataFilterOperator.In, candidateBuckets),
+							makeColumnLeaf(targetColumn, EDataFilterOperator.Equal, null)
+						],
+						active: active !== false
+					}
+				}
+
+				// Pure shadow bucket field exact equality / membership / negation
+				if (negated && isEquality) {
+					// Negating a coarse bucket equality/in predicate cannot safely exclude values in the same bucket or null values.
+					return makeMatchAllFilter(active)
+				}
+
+				const effectiveBucketOp = negated && isNegation
+					? (op === EDataFilterOperator.NotIn || normOp === 'nin' || normOp === 'notin'
+						? EDataFilterOperator.In
+						: EDataFilterOperator.Equal)
+					: op
+
 				let candidateBuckets: string[]
 				try {
-					candidateBuckets = Array.from(resolveBucketsForRangeUnchecked(op, rawValue, bucketConfig, knownBuckets))
-				} catch (err: any) {
+					candidateBuckets = Array.from(resolveBucketsForRangeUnchecked(String(effectiveBucketOp ?? ''), rawValue, bucketConfig, knownBuckets))
+				} catch (err: unknown) {
 					if (
 						isNegation &&
-						typeof err?.message === 'string' &&
+						!negated &&
+						err instanceof Error &&
 						err.message.includes('ERR_BUCKET_RANGE_UNBOUNDED')
 					) {
 						// Coarse bucket negation on an unbounded domain without knownBuckets matches all rows as Stage-1 candidates
-						return {
-							operator: EDataFilterOperator.And,
-							field: [],
-							active: active !== false
-						}
+						return makeMatchAllFilter(active)
 					}
 					throw err
 				}
@@ -560,24 +922,7 @@ export async function rewriteEncryptedFilters(
 					)
 				}
 
-				const outOp = EDataFilterOperator.In
-
-				if (isDirectDescriptor) {
-					return {
-						field: targetColumn,
-						operator: outOp,
-						value: candidateBuckets,
-						active: active !== false
-					}
-				}
-
-				return {
-					operator: outOp,
-					field: {
-						[targetColumn]: candidateBuckets
-					},
-					active: active !== false
-				}
+				return makeColumnLeaf(targetColumn, EDataFilterOperator.In, candidateBuckets)
 			}
 		}
 
@@ -588,11 +933,12 @@ export async function rewriteEncryptedFilters(
 	}
 
 	async function rewriteCriteriaDictionary(
-		dict: Record<string, any>,
-		defaultOp: any = EDataFilterOperator.Equal,
-		active?: boolean
-	): Promise<any[]> {
-		const rewrittenLeaves: any[] = []
+		dict: Record<string, unknown>,
+		defaultOp: unknown = EDataFilterOperator.Equal,
+		active?: boolean,
+		negated = false
+	): Promise<unknown[]> {
+		const rewrittenLeaves: unknown[] = []
 		for (const [key, val] of Object.entries(dict)) {
 			if (key === 'active') continue
 
@@ -602,35 +948,42 @@ export async function rewriteEncryptedFilters(
 				rangeBucketFields[key]
 			)
 
-			if (isManaged) {
+			if (isManaged || negated) {
 				if (val && typeof val === 'object' && !Array.isArray(val) && !(val instanceof Date) && !(val instanceof RegExp) && !(val instanceof Set)) {
-					if ('operator' in val && ('value' in val || 'target' in val || 'val' in val)) {
-						const subOp = val.operator
-						const subVal = val.value !== undefined ? val.value : (val.target !== undefined ? val.target : val.val)
-						rewrittenLeaves.push(await rewriteLeaf(key, subOp, subVal, val.active !== false && active !== false, false))
+					const valRec = val as TFilterAstRecord
+					if ('operator' in valRec && ('value' in valRec || 'target' in valRec || 'val' in valRec)) {
+						const subOp = valRec.operator
+						const subVal = valRec.value !== undefined ? valRec.value : (valRec.target !== undefined ? valRec.target : valRec.val)
+						rewrittenLeaves.push(await rewriteLeaf(key, subOp, subVal, valRec.active !== false && active !== false, false, negated))
+					} else if (
+						!isManaged &&
+						('operator' in valRec || EDataFilterOperator.And in valRec || EDataFilterOperator.Or in valRec || EDataFilterOperator.Nand in valRec || EDataFilterOperator.Nor in valRec || 'not' in valRec)
+					) {
+						rewrittenLeaves.push(await rewriteFilterNode(valRec, negated))
 					} else {
-						const opEntries = Object.entries(val)
+						const opEntries = Object.entries(valRec)
 						for (const [subOpKey, subOpVal] of opEntries) {
-							rewrittenLeaves.push(await rewriteLeaf(key, subOpKey, subOpVal, active !== false, false))
+							rewrittenLeaves.push(await rewriteLeaf(key, subOpKey, subOpVal, active !== false, false, negated))
 						}
 					}
 				} else {
 					const leafOp = (Array.isArray(val) || val instanceof Set) ? EDataFilterOperator.In : defaultOp
-					rewrittenLeaves.push(await rewriteLeaf(key, leafOp, val, active !== false, false))
+					rewrittenLeaves.push(await rewriteLeaf(key, leafOp, val, active !== false, false, negated))
 				}
 			} else {
-				// Unencrypted field
+				// Unencrypted field in positive context
 				if (val && typeof val === 'object' && !Array.isArray(val) && !(val instanceof Date) && !(val instanceof RegExp) && !(val instanceof Set)) {
-					if ('operator' in val && ('value' in val || 'target' in val || 'val' in val)) {
+					const valRec = val as TFilterAstRecord
+					if ('operator' in valRec && ('value' in valRec || 'target' in valRec || 'val' in valRec)) {
 						rewrittenLeaves.push({
-							operator: val.operator,
-							field: { [key]: val.value !== undefined ? val.value : (val.target !== undefined ? val.target : val.val) },
-							active: val.active !== false && active !== false
+							operator: valRec.operator,
+							field: { [key]: valRec.value !== undefined ? valRec.value : (valRec.target !== undefined ? valRec.target : valRec.val) },
+							active: valRec.active !== false && active !== false
 						})
-					} else if ('operator' in val || EDataFilterOperator.And in val || EDataFilterOperator.Or in val || EDataFilterOperator.Nand in val || EDataFilterOperator.Nor in val) {
-						rewrittenLeaves.push(await rewriteFilterNode(val))
+					} else if ('operator' in valRec || EDataFilterOperator.And in valRec || EDataFilterOperator.Or in valRec || EDataFilterOperator.Nand in valRec || EDataFilterOperator.Nor in valRec || 'not' in valRec) {
+						rewrittenLeaves.push(await rewriteFilterNode(valRec, false))
 					} else {
-						const opEntries = Object.entries(val)
+						const opEntries = Object.entries(valRec)
 						for (const [subOpKey, subOpVal] of opEntries) {
 							rewrittenLeaves.push({
 								operator: subOpKey,
@@ -651,75 +1004,183 @@ export async function rewriteEncryptedFilters(
 		return rewrittenLeaves
 	}
 
-	async function rewriteFilterNode(item: any): Promise<any> {
+	async function rewriteCompoundNode(
+		compoundOp: EDataFilterOperator,
+		rawChildren: unknown,
+		active: boolean,
+		negated: boolean,
+		baseItem: TFilterAstRecord,
+		shorthandKey?: EDataFilterOperator
+	): Promise<TRewrittenFilterNode> {
+		let outOp: EDataFilterOperator = compoundOp
+		let childNegated = false
+		let isDeMorgan = false
+
+		if (negated) {
+			isDeMorgan = true
+			if (compoundOp === EDataFilterOperator.And) {
+				outOp = EDataFilterOperator.Or
+				childNegated = true
+			} else if (compoundOp === EDataFilterOperator.Or) {
+				outOp = EDataFilterOperator.And
+				childNegated = true
+			} else if (compoundOp === EDataFilterOperator.Nand) {
+				outOp = EDataFilterOperator.And
+				childNegated = false
+			} else {
+				// Nor
+				outOp = EDataFilterOperator.Or
+				childNegated = false
+			}
+		} else if (
+			(compoundOp === EDataFilterOperator.Nand || compoundOp === EDataFilterOperator.Nor) &&
+			subtreeHasApproximateEncryptedFilter(rawChildren)
+		) {
+			// Negated compound containing approximate (trigram/range-bucket) encrypted leaves:
+			// apply De Morgan's Law so candidate supersets are never negated into subsets.
+			isDeMorgan = true
+			outOp = compoundOp === EDataFilterOperator.Nor ? EDataFilterOperator.And : EDataFilterOperator.Or
+			childNegated = true
+		}
+
+		const finalizeDeMorgan = (children: unknown[]): TRewrittenFilterNode => {
+			if (outOp === EDataFilterOperator.Or) {
+				if (children.some(isMatchAllFilter)) {
+					return makeMatchAllFilter(active)
+				}
+				return {
+					operator: EDataFilterOperator.Or,
+					field: children,
+					active
+				}
+			}
+			const filtered = children.filter(c => !isMatchAllFilter(c))
+			if (filtered.length === 0) {
+				return makeMatchAllFilter(active)
+			}
+			return {
+				operator: EDataFilterOperator.And,
+				field: filtered,
+				active
+			}
+		}
+
+		if (Array.isArray(rawChildren)) {
+			const rewrittenChildren = await Promise.all(
+				rawChildren.map(child => rewriteFilterNode(child, childNegated))
+			)
+			if (isDeMorgan) {
+				return finalizeDeMorgan(rewrittenChildren)
+			}
+			if (outOp === EDataFilterOperator.Or && rewrittenChildren.some(isMatchAllFilter)) {
+				return makeMatchAllFilter(active)
+			}
+			if (shorthandKey) {
+				return {
+					...baseItem,
+					operator: outOp,
+					field: rewrittenChildren,
+					[shorthandKey]: rewrittenChildren,
+					active
+				}
+			}
+			return {
+				...baseItem,
+				field: rewrittenChildren
+			}
+		}
+
+		if (rawChildren && typeof rawChildren === 'object') {
+			const rawRec = rawChildren as Record<string, unknown>
+			const vals = Object.values(rawRec)
+			const isNamedFilterMap = vals.length > 0 && vals.every(isFilterNodeRecord)
+
+			if (isNamedFilterMap) {
+				if (isDeMorgan) {
+					const rewrittenChildren = await Promise.all(
+						vals.map(sub => rewriteFilterNode(sub, childNegated))
+					)
+					return finalizeDeMorgan(rewrittenChildren)
+				}
+				const rewrittenField: Record<string, unknown> = {}
+				for (const [key, sub] of Object.entries(rawRec)) {
+					rewrittenField[key] = await rewriteFilterNode(sub, childNegated)
+				}
+				if (outOp === EDataFilterOperator.Or && Object.values(rewrittenField).some(isMatchAllFilter)) {
+					return makeMatchAllFilter(active)
+				}
+				if (shorthandKey) {
+					return {
+						...baseItem,
+						operator: outOp,
+						field: rewrittenField,
+						[shorthandKey]: rewrittenField,
+						active
+					}
+				}
+				return {
+					...baseItem,
+					field: rewrittenField
+				}
+			}
+
+			const rewrittenLeaves = await rewriteCriteriaDictionary(rawRec, EDataFilterOperator.Equal, active, childNegated)
+			if (isDeMorgan) {
+				return finalizeDeMorgan(rewrittenLeaves)
+			}
+			if (outOp === EDataFilterOperator.Or && rewrittenLeaves.some(isMatchAllFilter)) {
+				return makeMatchAllFilter(active)
+			}
+			if (shorthandKey) {
+				return {
+					...baseItem,
+					operator: outOp,
+					field: rewrittenLeaves,
+					[shorthandKey]: rewrittenLeaves,
+					active
+				}
+			}
+			return {
+				...baseItem,
+				field: rewrittenLeaves
+			}
+		}
+
+		return baseItem
+	}
+
+	async function rewriteFilterNode(item: unknown, negated = false): Promise<unknown> {
 		if (!item || typeof item !== 'object') {
 			return item
 		}
 
 		if (Array.isArray(item)) {
-			return Promise.all(item.map(child => rewriteFilterNode(child)))
+			return Promise.all(item.map(child => rewriteFilterNode(child, negated)))
+		}
+
+		const itemRec = item as TFilterAstRecord
+		const itemActive = typeof itemRec.active === 'boolean' ? itemRec.active : undefined
+
+		// ── Shorthand NOT Filter ({ not: ... }) ────────────────────────────────
+		if (itemRec.operator === undefined && itemRec.field === undefined && itemRec.not !== undefined) {
+			return rewriteFilterNode(itemRec.not, !negated)
 		}
 
 		// ── Shorthand Compound Filter ({ and: [...] }, { or: [...] }, { nand: [...] }, { nor: [...] }) ──
 		const compoundOp =
-			item[EDataFilterOperator.And] !== undefined ? EDataFilterOperator.And :
-			item[EDataFilterOperator.Or] !== undefined ? EDataFilterOperator.Or :
-			item[EDataFilterOperator.Nand] !== undefined ? EDataFilterOperator.Nand :
-			item[EDataFilterOperator.Nor] !== undefined ? EDataFilterOperator.Nor :
+			itemRec[EDataFilterOperator.And] !== undefined ? EDataFilterOperator.And :
+			itemRec[EDataFilterOperator.Or] !== undefined ? EDataFilterOperator.Or :
+			itemRec[EDataFilterOperator.Nand] !== undefined ? EDataFilterOperator.Nand :
+			itemRec[EDataFilterOperator.Nor] !== undefined ? EDataFilterOperator.Nor :
 			undefined
 
-		if (item.operator === undefined && item.field === undefined && compoundOp !== undefined) {
-			const rawChildren = item[compoundOp]
-			const active = item.active !== false
-
-			if (Array.isArray(rawChildren)) {
-				const rewrittenChildren = await Promise.all(
-					rawChildren.map(child => rewriteFilterNode(child))
-				)
-				return {
-					...item,
-					operator: compoundOp,
-					field: rewrittenChildren,
-					[compoundOp]: rewrittenChildren,
-					active
-				}
-			}
-
-			if (rawChildren && typeof rawChildren === 'object') {
-				const isNamedFilterMap = Object.values(rawChildren).length > 0 && Object.values(rawChildren).every(
-					(v: any) => v && typeof v === 'object' && !Array.isArray(v) && ('operator' in v || 'field' in v)
-				)
-
-				if (isNamedFilterMap) {
-					const rewrittenField: Record<string, any> = {}
-					for (const [key, sub] of Object.entries(rawChildren)) {
-						rewrittenField[key] = await rewriteFilterNode(sub)
-					}
-					return {
-						...item,
-						operator: compoundOp,
-						field: rewrittenField,
-						[compoundOp]: rewrittenField,
-						active
-					}
-				}
-
-				const rewrittenLeaves = await rewriteCriteriaDictionary(rawChildren, EDataFilterOperator.Equal, active)
-				return {
-					...item,
-					operator: compoundOp,
-					field: rewrittenLeaves,
-					[compoundOp]: rewrittenLeaves,
-					active
-				}
-			}
-
-			return item
+		if (itemRec.operator === undefined && itemRec.field === undefined && compoundOp !== undefined) {
+			return rewriteCompoundNode(compoundOp, itemRec[compoundOp], itemRec.active !== false, negated, itemRec, compoundOp)
 		}
 
 		// ── Shorthand Leaf: { email: 'alice@example.com' } ─────────────────────
-		if (item.operator === undefined && item.field === undefined) {
-			const leafKeys = Object.keys(item).filter(k => k !== 'active')
+		if (itemRec.operator === undefined && itemRec.field === undefined) {
+			const leafKeys = Object.keys(itemRec).filter(k => k !== 'active')
 			if (leafKeys.length === 1) {
 				const key = leafKeys[0]
 				const isManaged = Boolean(
@@ -727,117 +1188,105 @@ export async function rewriteEncryptedFilters(
 					trigramFields[key] ||
 					rangeBucketFields[key]
 				)
-				if (!isManaged) {
-					return item
+				if (!isManaged && !negated) {
+					return itemRec
 				}
-				const val = item[key]
+				const val = itemRec[key]
 				if (val && typeof val === 'object' && !Array.isArray(val) && !(val instanceof Date) && !(val instanceof RegExp) && !(val instanceof Set)) {
-					if ('operator' in val && ('value' in val || 'target' in val || 'val' in val)) {
-						const subOp = val.operator
-						const subVal = val.value !== undefined ? val.value : (val.target !== undefined ? val.target : val.val)
-						return rewriteLeaf(key, subOp, subVal, item.active, false)
+					const valRec = val as TFilterAstRecord
+					if ('operator' in valRec && ('value' in valRec || 'target' in valRec || 'val' in valRec)) {
+						const subOp = valRec.operator
+						const subVal = valRec.value !== undefined ? valRec.value : (valRec.target !== undefined ? valRec.target : valRec.val)
+						return rewriteLeaf(key, subOp, subVal, itemActive, false, negated)
 					}
-					const opKeys = Object.keys(val)
+					const opKeys = Object.keys(valRec)
 					if (opKeys.length === 1) {
-						return rewriteLeaf(key, opKeys[0], val[opKeys[0]], item.active, false)
+						return rewriteLeaf(key, opKeys[0], valRec[opKeys[0]], itemActive, false, negated)
 					}
 				}
 				const leafOp = (Array.isArray(val) || val instanceof Set) ? EDataFilterOperator.In : EDataFilterOperator.Equal
-				return rewriteLeaf(key, leafOp, val, item.active, false)
+				return rewriteLeaf(key, leafOp, val, itemActive, false, negated)
 			} else if (leafKeys.length > 1) {
 				const hasEncryptedKey = leafKeys.some(k => Boolean(
 					blindIndexFields[k] ||
 					trigramFields[k] ||
 					rangeBucketFields[k]
 				))
-				if (!hasEncryptedKey) {
-					return item
+				if (!hasEncryptedKey && !negated) {
+					return itemRec
 				}
-				const rewrittenChildren = await rewriteCriteriaDictionary(item, EDataFilterOperator.Equal, item.active)
+				const rewrittenChildren = await rewriteCriteriaDictionary(itemRec, EDataFilterOperator.Equal, itemActive, negated)
+				if (negated) {
+					if (rewrittenChildren.some(isMatchAllFilter)) {
+						return makeMatchAllFilter(itemActive)
+					}
+					return {
+						operator: EDataFilterOperator.Or,
+						field: rewrittenChildren,
+						active: itemRec.active !== false
+					}
+				}
 				return {
 					operator: EDataFilterOperator.And,
 					field: rewrittenChildren,
-					active: item.active !== false
+					active: itemRec.active !== false
 				}
 			}
 		}
 
-		const op = item.operator
+		const op = itemRec.operator
+
+		// ── Explicit NOT Filter ({ operator: 'not', field: ... }) ──────────────
+		if (isNotOperator(op)) {
+			return rewriteFilterNode(itemRec.field, !negated)
+		}
 
 		// ── Logical Compound Filter (and, or, nand, nor) ───────────────────────
 		if (isCompoundOperator(op)) {
-			if (Array.isArray(item.field)) {
-				const rewrittenChildren = await Promise.all(
-					item.field.map((child: any) => rewriteFilterNode(child))
-				)
-				return {
-					...item,
-					field: rewrittenChildren
-				}
-			}
-
-			if (item.field && typeof item.field === 'object') {
-				const isNamedFilterMap = Object.values(item.field).length > 0 && Object.values(item.field).every(
-					(v: any) => v && typeof v === 'object' && !Array.isArray(v) && ('operator' in v || 'field' in v)
-				)
-
-				if (isNamedFilterMap) {
-					const rewrittenField: Record<string, any> = {}
-					for (const [key, sub] of Object.entries(item.field)) {
-						rewrittenField[key] = await rewriteFilterNode(sub)
-					}
-					return {
-						...item,
-						field: rewrittenField
-					}
-				}
-
-				const rewrittenChildren = await rewriteCriteriaDictionary(item.field, EDataFilterOperator.Equal, item.active)
-				return {
-					...item,
-					field: rewrittenChildren
-				}
-			}
-
-			return item
+			return rewriteCompoundNode(op, itemRec.field, itemRec.active !== false, negated, itemRec)
 		}
 
 		// ── Nested Filter Object: { operator: '==', field: { operator: ... } } ──
 		if (
-			item.field &&
-			typeof item.field === 'object' &&
+			itemRec.field &&
+			typeof itemRec.field === 'object' &&
 			(
-				'operator' in item.field ||
-				EDataFilterOperator.And in item.field ||
-				EDataFilterOperator.Or in item.field ||
-				EDataFilterOperator.Nand in item.field ||
-				EDataFilterOperator.Nor in item.field
+				'operator' in itemRec.field ||
+				EDataFilterOperator.And in itemRec.field ||
+				EDataFilterOperator.Or in itemRec.field ||
+				EDataFilterOperator.Nand in itemRec.field ||
+				EDataFilterOperator.Nor in itemRec.field ||
+				'not' in itemRec.field
 			)
 		) {
+			if (negated) {
+				return rewriteFilterNode(itemRec.field, true)
+			}
 			return {
-				...item,
-				field: await rewriteFilterNode(item.field)
+				...itemRec,
+				field: await rewriteFilterNode(itemRec.field, false)
 			}
 		}
 
 		// ── Direct Field Descriptor: { field: 'email', operator: '==', value: ... }
-		if (typeof item.field === 'string') {
+		if (typeof itemRec.field === 'string') {
 			const isManaged = Boolean(
-				blindIndexFields[item.field] ||
-				trigramFields[item.field] ||
-				rangeBucketFields[item.field]
+				blindIndexFields[itemRec.field] ||
+				trigramFields[itemRec.field] ||
+				rangeBucketFields[itemRec.field]
 			)
-			if (!isManaged) {
+			if (!isManaged && !negated) {
 				// Unencrypted field: pass through unchanged
-				return item
+				return itemRec
 			}
-			const val = item.value !== undefined ? item.value : (item.val !== undefined ? item.val : item.target)
-			return rewriteLeaf(item.field, op ?? EDataFilterOperator.Equal, val, item.active, true)
+			const val = itemRec.value !== undefined ? itemRec.value : (itemRec.val !== undefined ? itemRec.val : itemRec.target)
+			return rewriteLeaf(itemRec.field, op ?? EDataFilterOperator.Equal, val, itemActive, true, negated)
 		}
 
 		// ── Standard Katlux Filter: { operator: '==', field: { email: ... } } ───
-		if (item.field && typeof item.field === 'object') {
-			const keys = Object.keys(item.field)
+		if (itemRec.field && typeof itemRec.field === 'object') {
+			const fieldRec = itemRec.field as Record<string, unknown>
+			const keys = Object.keys(fieldRec)
 			if (keys.length === 1) {
 				const key = keys[0]
 				const isManaged = Boolean(
@@ -845,37 +1294,47 @@ export async function rewriteEncryptedFilters(
 					trigramFields[key] ||
 					rangeBucketFields[key]
 				)
-				if (!isManaged) {
+				if (!isManaged && !negated) {
 					// Unencrypted field: pass through unchanged
-					return item
+					return itemRec
 				}
-				return rewriteLeaf(key, op ?? EDataFilterOperator.Equal, item.field[key], item.active, false)
+				return rewriteLeaf(key, op ?? EDataFilterOperator.Equal, fieldRec[key], itemActive, false, negated)
 			} else if (keys.length > 1) {
 				const hasEncryptedKey = keys.some(k => Boolean(
 					blindIndexFields[k] ||
 					trigramFields[k] ||
 					rangeBucketFields[k]
 				))
-				if (!hasEncryptedKey) {
+				if (!hasEncryptedKey && !negated) {
 					// Unencrypted fields: pass through unchanged
-					return item
+					return itemRec
 				}
-				// Expand multi-key fields into an AND compound filter
-				const rewrittenChildren = await rewriteCriteriaDictionary(item.field, op ?? EDataFilterOperator.Equal, item.active)
+				// Expand multi-key fields into an AND (or OR under negation) compound filter
+				const rewrittenChildren = await rewriteCriteriaDictionary(fieldRec, op ?? EDataFilterOperator.Equal, itemActive, negated)
+				if (negated) {
+					if (rewrittenChildren.some(isMatchAllFilter)) {
+						return makeMatchAllFilter(itemActive)
+					}
+					return {
+						operator: EDataFilterOperator.Or,
+						field: rewrittenChildren,
+						active: itemRec.active !== false
+					}
+				}
 				return {
 					operator: EDataFilterOperator.And,
 					field: rewrittenChildren,
-					active: item.active !== false
+					active: itemRec.active !== false
 				}
 			}
 		}
 
-		return item
+		return itemRec
 	}
 
-	const rewritten = Array.isArray(filters)
+	const rewritten = (Array.isArray(filters)
 		? await Promise.all(filters.map(f => rewriteFilterNode(f)))
-		: await rewriteFilterNode(filters)
+		: await rewriteFilterNode(filters)) as IDataFilter | IDataFilter[]
 
 	return {
 		filters: rewritten,

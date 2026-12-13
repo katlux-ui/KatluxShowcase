@@ -12,14 +12,13 @@
 			"@katlux/mcp-helper": ["./src/index.ts"],
 			"@katlux/mcp-helper/*": ["./src/*"]
 		},
-		"types": ["node", "vitest/globals"]
+		"types": ["node"]
 	},
 	"include": [
-		"src/**/*.ts",
-		"tests/**/*.ts"
+		"src/**/*.ts"
 	],
 	"exclude": [
-		"tests/fixtures/**",
+		"tests/**",
 		"dist/**",
 		"node_modules/**"
 	]

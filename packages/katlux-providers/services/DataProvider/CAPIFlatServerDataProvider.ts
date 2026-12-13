@@ -2,9 +2,9 @@ import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, IProvid
 import { CFlatServerDataProvider } from './CFlatServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
-import { prepareOutboundFilter } from './outboundFilter';
+import { prepareOutboundFilter, prepareOutboundSortList } from './outboundFilter';
 
-export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerDataProvider<TRow> implements AAPIDataProvider {
+export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerDataProvider<TRow> implements AAPIDataProvider<TRow> {
 	apiUrl: string = ""
 	requestProvider: RequestProvider = new RequestProvider()
 	cacheStrategy: ECacheStrategy | null = null
@@ -23,7 +23,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 			this.requestProvider.setEncryption(options.encryption)
 		}
 
-		this.requestProvider.onDataReceived((data: any, generation?: number) => {
+		this.requestProvider.onDataReceived((data: unknown, generation?: number) => {
 			// Discard stale responses: if a newer request was fired since this one
 			// started, its generation will be higher. Drop this result silently.
 			if (generation !== undefined && generation !== this._requestGeneration) return
@@ -34,14 +34,12 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 					// to prevent strict-mode decryption violations.
 					return
 				}
-				// Accumulating (loadMore) responses are merged centrally by loadPageData()
-				// so the same chunk is never appended twice (rows without ids would duplicate).
-				if (this._isAccumulating) return
-				let rows = data.rows || data;
+				const record = typeof data === 'object' ? (data as { rows?: TRow[]; rowCount?: number }) : null
+				const rows = (record?.rows ?? data) as TRow[]
 				this._allData = rows
 				this.pageData = rows
-				if (data.rowCount !== undefined) {
-					this.rowCount = data.rowCount;
+				if (record?.rowCount !== undefined) {
+					this.rowCount = record.rowCount
 				}
 			}
 		})
@@ -92,10 +90,10 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 				const isSideChannel = Boolean(options?.sideChannel)
 				// Increment generation for normal paginated requests so any in-flight response
 				// from a previous request will be discarded by the onDataReceived callback.
-				// Side-channel requests (e.g. fetchAll / background loadMore) leave generation unset
+				// Side-channel requests (e.g. fetchAll / resolveRangeRows) leave generation unset
 				// so RequestProvider skips onDataReceived and preserves lastUrl/lastOptions.
 				const generation = isSideChannel ? undefined : ++this._requestGeneration
-				const queryParams: any = {
+				const queryParams: Record<string, unknown> = {
 					pageNumber: currentPage,
 					pageSize: pageSize,
 				}
@@ -105,13 +103,13 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 					queryParams.filter = await prepareOutboundFilter(filter, this.encryption)
 				}
 				if (sortList && sortList.length > 0) {
-					queryParams.sortList = sortList
+					queryParams.sortList = prepareOutboundSortList(sortList, this.encryption)
 				}
 				const shouldSkipDecryption = Boolean(this.encryption?.enabled)
 				const result = await this.requestProvider.registerRequest<IDataResult<TRow>>(this.apiUrl, {
 					query: queryParams,
 					deduplicate: this.deduplicate,
-					context: this.context,
+					context: this.context ?? undefined,
 					disableCache: options?.disableCache,
 					signal: options?.signal,
 					skipDecryption: shouldSkipDecryption,
@@ -136,7 +134,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'DELETE',
 			body: { id: ids },
-			context: this.context
+			context: this.context ?? undefined
 		})
 		this._invalidateUnpaginatedData()
 
@@ -156,7 +154,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'POST',
 			body: item,
-			context: this.context
+			context: this.context ?? undefined
 		})
 		this._invalidateUnpaginatedData()
 		if (this.refreshOnMutation !== false) {
@@ -172,7 +170,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		await this.requestProvider.registerRequest(this.apiUrl, {
 			method: 'PUT',
 			body: item,
-			context: this.context
+			context: this.context ?? undefined
 		})
 		this._invalidateUnpaginatedData()
 		if (this.refreshOnMutation !== false) {

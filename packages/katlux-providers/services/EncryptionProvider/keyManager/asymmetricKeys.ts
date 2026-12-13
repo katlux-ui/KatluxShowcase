@@ -75,25 +75,27 @@ export async function importPublicKey(
 	algorithm?: string | RsaHashedImportParams | EcKeyImportParams
 ): Promise<CryptoKey> {
 	const subtle = getSubtleCrypto()
-	let importAlgorithm: any = algorithm
+	let importAlgorithm: AlgorithmIdentifier | RsaHashedImportParams | EcKeyImportParams
 	let usages: KeyUsage[]
 
 	const isEC = jwk.kty === 'EC' || (typeof algorithm === 'object' && algorithm?.name === 'ECDH') || algorithm === 'ECDH'
 
 	if (isEC) {
 		usages = [] // Web Crypto mandates empty key_ops for ECDH public keys
-		if (!importAlgorithm || importAlgorithm === 'ECDH') {
-			importAlgorithm = { name: 'ECDH', namedCurve: (jwk.crv || 'P-256') as string }
-		}
+		importAlgorithm = !algorithm || algorithm === 'ECDH'
+			? { name: 'ECDH', namedCurve: (jwk.crv || 'P-256') as string }
+			: algorithm
 	} else {
 		usages = ['encrypt', 'wrapKey']
-		if (!importAlgorithm || importAlgorithm === 'RSA-OAEP') {
+		if (!algorithm || algorithm === 'RSA-OAEP') {
 			if (jwk.kty === 'RSA') {
 				const hash = jwk.alg === 'RSA-OAEP-512' ? 'SHA-512' : 'SHA-256'
 				importAlgorithm = { name: 'RSA-OAEP', hash }
 			} else {
 				throw new Error(`[CKeyManager] Unsupported JWK kty: ${jwk.kty}`)
 			}
+		} else {
+			importAlgorithm = algorithm
 		}
 	}
 
@@ -109,25 +111,27 @@ export async function importPrivateKey(
 	extractable: boolean = false
 ): Promise<CryptoKey> {
 	const subtle = getSubtleCrypto()
-	let importAlgorithm: any = algorithm
+	let importAlgorithm: AlgorithmIdentifier | RsaHashedImportParams | EcKeyImportParams
 	let usages: KeyUsage[]
 
 	const isEC = jwk.kty === 'EC' || (typeof algorithm === 'object' && algorithm?.name === 'ECDH') || algorithm === 'ECDH'
 
 	if (isEC) {
 		usages = ['deriveKey', 'deriveBits']
-		if (!importAlgorithm || importAlgorithm === 'ECDH') {
-			importAlgorithm = { name: 'ECDH', namedCurve: (jwk.crv || 'P-256') as string }
-		}
+		importAlgorithm = !algorithm || algorithm === 'ECDH'
+			? { name: 'ECDH', namedCurve: (jwk.crv || 'P-256') as string }
+			: algorithm
 	} else {
 		usages = ['decrypt', 'unwrapKey']
-		if (!importAlgorithm || importAlgorithm === 'RSA-OAEP') {
+		if (!algorithm || algorithm === 'RSA-OAEP') {
 			if (jwk.kty === 'RSA') {
 				const hash = jwk.alg === 'RSA-OAEP-512' ? 'SHA-512' : 'SHA-256'
 				importAlgorithm = { name: 'RSA-OAEP', hash }
 			} else {
 				throw new Error(`[CKeyManager] Unsupported JWK kty: ${jwk.kty}`)
 			}
+		} else {
+			importAlgorithm = algorithm
 		}
 	}
 
@@ -150,7 +154,7 @@ export async function importPublicKeyFromPEM(
 		.replace(/\s+/g, '')
 	const spkiBytes = fromBase64(cleaned)
 
-	let importAlgorithm: any
+	let importAlgorithm: RsaHashedImportParams | EcKeyImportParams
 	let usages: KeyUsage[]
 
 	if (algorithm === 'ECDH') {
@@ -206,7 +210,7 @@ export async function importPrivateKeyFromPEM(
 		.replace(/\s+/g, '')
 	const pkcs8Bytes = fromBase64(cleaned)
 
-	let importAlgorithm: any
+	let importAlgorithm: RsaHashedImportParams | EcKeyImportParams
 	let usages: KeyUsage[]
 
 	if (algorithm === 'ECDH') {

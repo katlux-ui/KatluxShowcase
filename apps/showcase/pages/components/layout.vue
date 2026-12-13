@@ -235,7 +235,7 @@ KTabs
 	align-items: center;
 	justify-content: space-between;
 	padding: 10px 16px;
-	background-color: var(--primary-500, #3b82f6);
+	background-color: var(--button-bg-primary, #1565c0);
 	color: #ffffff;
 	font-size: 0.9rem;
 	font-weight: 500;

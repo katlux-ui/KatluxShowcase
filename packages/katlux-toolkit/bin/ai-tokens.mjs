@@ -15,13 +15,23 @@ export {
 	formatBytes,
 	formatDateTime,
 	getWeekKey,
-	getWeekDateRange
+	getWeekDateRange,
+	TOPIC_COLUMN_WIDTH,
+	getDisplayWidth,
+	truncateTopic,
+	padTopicEnd,
+	normalizePromptTitle
 } from './ai-tokens/formatAndDates.mjs'
 export {
 	getConversationPreviewFast,
 	getConversations,
 	parseTranscript,
-	analyzeSession
+	analyzeSession,
+	resolveStepContent,
+	estimateTranscriptTokens,
+	isInternalArtifactPath,
+	extractTranscriptStartTime,
+	resolveConversationCreatedAt
 } from './ai-tokens/transcriptParser.mjs'
 export {
 	listDetectedProjects,
@@ -35,7 +45,11 @@ export {
 	cursorAdapter,
 	codexAdapter
 } from './ai-tokens/adapters/index.mjs'
-export { parseIdeArg } from './ai-tokens/cliViews.mjs'
+export {
+	parseIdeArg,
+	renderConversationListView,
+	renderSingleConversationDetailView
+} from './ai-tokens/cliViews.mjs'
 
 const isDirectExecution = () => {
 	if (!process.argv[1]) return false

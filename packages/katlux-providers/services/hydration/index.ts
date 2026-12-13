@@ -3,7 +3,7 @@
  * Provides unified, safe methods for SSR hydration, routing, and lifecycle hooks.
  */
 
-import type { ISSRHydrationAdapter } from './types'
+import type { IAppRouter, IPlatformApp, ISSRHydrationAdapter } from './types'
 import { DefaultHydrationAdapter } from './defaultAdapter'
 
 export * from './types'
@@ -25,7 +25,7 @@ export function setHydrationAdapter(adapter: ISSRHydrationAdapter): void {
 /**
  * Retrieve SSR state for a key. Returns null if not found.
  */
-export function getSSRData<T>(key: string, context?: any): T | null {
+export function getSSRData<T>(key: string, context?: unknown): T | null {
 	return getHydrationAdapter().getSSRData<T>(key, context)
 }
 
@@ -35,7 +35,7 @@ export function getSSRData<T>(key: string, context?: any): T | null {
 export async function fetchWithSSR<T>(
 	key: string,
 	fetcher: () => Promise<T>,
-	context?: any
+	context?: unknown
 ): Promise<T | null> {
 	return await getHydrationAdapter().fetchWithSSR<T>(key, fetcher, context)
 }
@@ -43,25 +43,26 @@ export async function fetchWithSSR<T>(
 /**
  * Clear SSR data for a key.
  */
-export function clearSSRData(key: string, context?: any): void {
+export function clearSSRData(key: string, context?: unknown): void {
 	getHydrationAdapter().clearSSRData?.(key, context)
 }
 
 /**
  * Extract SSR payload dictionary for hydration of memory/storage caches.
  */
-export function getSSRPayload(context?: any): Record<string, any> | null {
+export function getSSRPayload(context?: unknown): Record<string, unknown> | null {
 	return getHydrationAdapter().getSSRPayload?.(context) ?? null
 }
 
 /**
  * Safe platform app accessor.
  */
-export function getPlatformApp(): any {
-	if (typeof (globalThis as any).useNuxtApp === 'function') {
+export function getPlatformApp(): IPlatformApp | null {
+	const globalObj = globalThis as unknown as { useNuxtApp?: () => IPlatformApp }
+	if (typeof globalObj.useNuxtApp === 'function') {
 		try {
-			return (globalThis as any).useNuxtApp()
-		} catch {}
+			return globalObj.useNuxtApp()
+		} catch { /* ignore when Nuxt app context is unavailable */ }
 	}
 	return null
 }
@@ -69,10 +70,10 @@ export function getPlatformApp(): any {
 /**
  * Safe route accessor with browser URLSearchParams fallback for React/Vanilla.
  */
-export function getAppRoute(): { query: Record<string, any>; path?: string } | null {
+export function getAppRoute(): { query: Record<string, unknown>; path?: string } | null {
 	if (typeof window !== 'undefined') {
 		const searchParams = new URLSearchParams(window.location.search)
-		const query: Record<string, any> = {}
+		const query: Record<string, unknown> = {}
 		searchParams.forEach((val, key) => {
 			query[key] = val
 		})
@@ -84,10 +85,10 @@ export function getAppRoute(): { query: Record<string, any>; path?: string } | n
 /**
  * Safe router accessor with window.history fallback for React/Vanilla.
  */
-export function getAppRouter(): any {
+export function getAppRouter(): IAppRouter | null {
 	if (typeof window !== 'undefined') {
 		return {
-			replace: (options: { query: Record<string, any> }) => {
+			replace: (options: { query: Record<string, unknown> }) => {
 				const url = new URL(window.location.href)
 				// Clear current query parameters and set new ones
 				url.search = ''

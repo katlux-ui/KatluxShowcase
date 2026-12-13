@@ -1,0 +1,16 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"types": ["node", "vitest/globals"]
+	},
+	"include": [
+		"services/**/*.ts",
+		"tests/**/*.ts"
+	],
+	"exclude": [
+		"tests/fixtures/**",
+		"dist/**",
+		"node_modules/**"
+	]
+}
+

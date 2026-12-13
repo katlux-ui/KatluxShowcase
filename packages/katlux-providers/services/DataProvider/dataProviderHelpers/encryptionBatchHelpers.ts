@@ -1,6 +1,12 @@
-import type { IProviderEncryptionOptions, TDataRow } from '../../types'
+import type { IDataFilter, IProviderEncryptionOptions, TDataRow, TRangeBucketConfig } from '../../types'
 import { isEncryptedPayload } from '../../utils/filterLogic'
 import { buildEncryptionContext, getCipherProvider, isDataEncrypted, type ISetDataChunkedOptions } from '../encryptionHelpers'
+
+export interface ISearchIndexAdapter {
+	getEntry?(row: unknown, field: string): { bucket?: unknown } | undefined
+	verifyDecryptedRow?(row: TDataRow, filter: IDataFilter | Record<string, unknown> | null): boolean
+	indexPreEncryptedRows?: unknown
+}
 
 /**
  * Minimal encryption/cache adapter surface shared across client providers.
@@ -8,27 +14,29 @@ import { buildEncryptionContext, getCipherProvider, isDataEncrypted, type ISetDa
 export interface IProviderEncryptionHost<TRow> {
 	isEncryptionEnabled: boolean
 	encryption?: IProviderEncryptionOptions
-	searchIndex?: any
+	searchIndex?: ISearchIndexAdapter
 	idKey: string
 	encryptRows(rows: TRow[]): Promise<TRow[]>
 	encryptRowsChunked(rows: TRow[], options?: ISetDataChunkedOptions): Promise<TRow[]>
 	indexPreEncryptedRows(rows: TRow[], options?: { chunkSize?: number; isStale?: () => boolean }): Promise<void>
 	populateDecryptedCache(rows: TRow[], options?: { chunkSize?: number; isStale?: () => boolean }): Promise<void>
-	cacheDecryptedRow(encryptedRow: any, decryptedRow: TRow): void
-	getDecryptedRow(rowOrId: any): TRow | undefined
+	cacheDecryptedRow(encryptedRow: unknown, decryptedRow: TRow): void
+	getDecryptedRow(rowOrId: unknown): TRow | undefined
 	decryptRows(rows: TRow[]): Promise<{ rows: TRow[]; decrypted: boolean }>
-	invalidateDecryptedRow(rowOrId: any): void
+	invalidateDecryptedRow(rowOrId: unknown): void
 }
 
-function extractNodeId(row: any, idKey: string): string | number | undefined {
+function extractNodeId(row: unknown, idKey: string): string | number | undefined {
 	if (!row || typeof row !== 'object') return undefined
-	return row[idKey] ?? row.id ?? row._id
+	const rec = row as Record<string, unknown>
+	const id = rec[idKey] ?? rec.id ?? rec._id
+	return typeof id === 'string' || typeof id === 'number' ? id : undefined
 }
 
 function recordDecryptedNodeMap<TRow>(
 	nodeMap: Map<string | number, TRow> | undefined,
 	idKey: string,
-	row: any,
+	row: unknown,
 	decrypted: TRow | undefined
 ): void {
 	if (!nodeMap || !decrypted) return
@@ -61,11 +69,11 @@ export async function prepareIncomingEncryptedRows<TRow>(
 		const fields = host.encryption.fields
 		const sampleLimit = Math.min(rows.length, 64)
 		for (let i = 0; i < sampleLimit; i++) {
-			const r = rows[i] as any
+			const r = rows[i] as Record<string, unknown>
 			if (!r || typeof r !== 'object' || r.__encrypted === true) continue
 			for (let j = 0; j < fields.length; j++) {
 				const v = r[fields[j]]
-				if (v !== undefined && v !== null && (typeof v !== 'object' || v.__encrypted !== true)) {
+				if (v !== undefined && v !== null && (typeof v !== 'object' || (v as { __encrypted?: unknown }).__encrypted !== true)) {
 					isPreEnc = false
 					break
 				}
@@ -77,15 +85,6 @@ export async function prepareIncomingEncryptedRows<TRow>(
 		if (host.searchIndex) {
 			await host.indexPreEncryptedRows(rows, { isStale: options?.isStale })
 			if (options?.isStale?.()) return { rows, preEncrypted: true, stale: true }
-		}
-		if (options?.populateCache && host.encryption?.decryptedCache) {
-			await host.populateDecryptedCache(rows, { isStale: options?.isStale })
-			if (options?.isStale?.()) return { rows, preEncrypted: true, stale: true }
-			if (options?.decryptedNodeMap) {
-				for (let i = 0; i < rows.length; i++) {
-					recordDecryptedNodeMap(options.decryptedNodeMap, host.idKey, rows[i], host.getDecryptedRow(rows[i]))
-				}
-			}
 		}
 		return { rows, preEncrypted: true, stale: Boolean(options?.isStale?.()) }
 	}
@@ -105,14 +104,14 @@ export async function prepareIncomingEncryptedRows<TRow>(
 	if (options?.populateCache && host.encryption?.decryptedCache) {
 		const fields = host.encryption?.fields
 		for (let i = 0; i < encryptedRows.length; i++) {
-			const plainCandidate = rows[i] as any
+			const plainCandidate = rows[i] as Record<string, unknown>
 			const hasEncryptedEnvelope =
 				plainCandidate &&
 				typeof plainCandidate === 'object' &&
 				(plainCandidate.__encrypted === true ||
 					(fields && fields.some(f => {
 						const v = plainCandidate[f]
-						return v !== null && typeof v === 'object' && v.__encrypted === true
+						return v !== null && typeof v === 'object' && (v as { __encrypted?: unknown }).__encrypted === true
 					})))
 			if (!hasEncryptedEnvelope) {
 				host.cacheDecryptedRow(encryptedRows[i], rows[i])
@@ -127,12 +126,12 @@ export async function prepareIncomingEncryptedRows<TRow>(
  * Decrypts SSR hydration payloads when encryption is enabled and client decryption applies.
  */
 export async function decryptSsrPayloadIfNeeded(
-	result: any,
+	result: unknown,
 	encryption: IProviderEncryptionOptions | undefined,
 	apiUrl: string,
 	idKey: string,
 	shouldSkipDecryption: boolean
-): Promise<any> {
+): Promise<unknown> {
 	if (!result) return result
 	const cipherProvider = getCipherProvider(encryption)
 	if (!cipherProvider) return result
@@ -162,7 +161,7 @@ export async function prepareCreatedMutationRow<TRow>(
 		}
 		return item
 	}
-	const plainBeforeEncrypt = { ...(item as any) } as TRow
+	const plainBeforeEncrypt = { ...(item as Record<string, unknown>) } as TRow
 	const encryptedRows = await host.encryptRows([item])
 	const encryptedItem = encryptedRows[0]
 	if (host.encryption?.decryptedCache) {
@@ -179,17 +178,17 @@ export async function prepareUpdatedMutationRow<TRow>(
 	host: IProviderEncryptionHost<TRow>,
 	existingRow: TRow,
 	targetId: string | number | undefined,
-	updatedPlain: any,
+	updatedPlain: TRow | Record<string, unknown>,
 	decryptedNodeMap?: Map<string | number, TRow>
 ): Promise<TRow> {
 	if (!host.isEncryptionEnabled) {
-		return { ...(existingRow as any), ...updatedPlain }
+		return { ...(existingRow as Record<string, unknown>), ...(updatedPlain as Record<string, unknown>) } as TRow
 	}
 	const isPreEnc = host.encryption?.preEncrypted ?? isDataEncrypted(undefined, updatedPlain)
 	if (isPreEnc) {
 		host.invalidateDecryptedRow(existingRow)
 		if (targetId !== undefined) host.invalidateDecryptedRow(targetId)
-		const merged = { ...(existingRow as any), ...updatedPlain } as TRow
+		const merged = { ...(existingRow as Record<string, unknown>), ...(updatedPlain as Record<string, unknown>) } as TRow
 		if (host.searchIndex) {
 			await host.indexPreEncryptedRows([merged])
 		}
@@ -203,7 +202,7 @@ export async function prepareUpdatedMutationRow<TRow>(
 		return merged
 	}
 
-	let existingPlain: any = host.getDecryptedRow(existingRow) ||
+	let existingPlain: TRow | undefined = host.getDecryptedRow(existingRow) ||
 		(decryptedNodeMap && targetId !== undefined ? decryptedNodeMap.get(targetId) : undefined)
 	if (!existingPlain) {
 		existingPlain = existingRow
@@ -212,7 +211,7 @@ export async function prepareUpdatedMutationRow<TRow>(
 			existingPlain = decRows[0]
 		}
 	}
-	const fullPlain = { ...existingPlain, ...updatedPlain } as TRow
+	const fullPlain = { ...(existingPlain as Record<string, unknown>), ...(updatedPlain as Record<string, unknown>) } as TRow
 	const [encryptedUpdated] = await host.encryptRows([fullPlain])
 	host.invalidateDecryptedRow(existingRow)
 	if (targetId !== undefined) host.invalidateDecryptedRow(targetId)
@@ -228,27 +227,30 @@ export async function prepareUpdatedMutationRow<TRow>(
 /**
  * Resolves a field value for sorting, consulting decrypted cache and range buckets when encrypted.
  */
-export function resolveEncryptedSortValue(
-	row: any,
+export function resolveEncryptedSortValue<TRow = TDataRow>(
+	row: TRow | unknown,
 	field: string,
-	rangeBuckets: any,
+	rangeBuckets: Record<string, TRangeBucketConfig> | undefined,
 	encryption: IProviderEncryptionOptions | undefined,
-	getDecryptedRow: (rowOrId: any) => any,
-	searchIndex?: any,
-	decryptedNodeMap?: Map<string | number, any>,
+	getDecryptedRow: (rowOrId: unknown) => TRow | undefined,
+	searchIndex?: ISearchIndexAdapter,
+	decryptedNodeMap?: Map<string | number, TRow>,
 	idKey: string = 'id'
-): any {
+): unknown {
 	if (!row || typeof row !== 'object') return undefined
+	const rec = row as Record<string, unknown>
 	if (encryption?.decryptedCache) {
-		const dec = getDecryptedRow(row) ?? decryptedNodeMap?.get(row?.[idKey] ?? row?.id)
-		if (dec && dec[field] !== undefined) {
-			return dec[field]
+		const rawId = rec[idKey] ?? rec.id
+		const nodeId = typeof rawId === 'string' || typeof rawId === 'number' ? rawId : undefined
+		const dec = getDecryptedRow(row) ?? (nodeId !== undefined ? decryptedNodeMap?.get(nodeId) : undefined)
+		if (dec && typeof dec === 'object' && (dec as Record<string, unknown>)[field] !== undefined) {
+			return (dec as Record<string, unknown>)[field]
 		}
 	}
-	const val = row[field]
+	const val = rec[field]
 	if (isEncryptedPayload(val) && rangeBuckets?.[field]) {
-		if (row[`${field}_bucket`] !== undefined) return row[`${field}_bucket`]
-		const entry = searchIndex?.getEntry(row, field)
+		if (rec[`${field}_bucket`] !== undefined) return rec[`${field}_bucket`]
+		const entry = searchIndex?.getEntry?.(row, field)
 		if (entry?.bucket !== undefined) return entry.bucket
 	}
 	return val
@@ -260,53 +262,80 @@ export function resolveEncryptedSortValue(
 export async function verifyEncryptedFilterCandidates<TRow>(
 	host: IProviderEncryptionHost<TRow>,
 	candidates: TRow[],
-	filter: any,
+	filter: IDataFilter | Record<string, unknown> | null,
 	filterFields: string[],
-	hasEncryptedField: (row: any, filter: any, fields?: string[]) => boolean
+	hasEncryptedField: (row: TRow, filter: IDataFilter | null, fields?: string[]) => boolean
 ): Promise<TRow[]> {
 	if (!candidates || candidates.length === 0) return []
-	let decryptedCandidates: (TRow | undefined)[] = []
-	let decryptionOk = true
-	if (host.encryption?.decryptedCache) {
-		const uncached = candidates.filter(r => r !== undefined && r !== null && !host.getDecryptedRow(r))
-		if (uncached.length > 0) {
-			const { rows: newlyDecrypted, decrypted } = await host.decryptRows(uncached)
-			decryptionOk = decrypted
-			if (decrypted) {
-				for (let i = 0; i < uncached.length; i++) {
-					host.cacheDecryptedRow(uncached[i], newlyDecrypted[i])
-				}
-			}
-		}
-		decryptedCandidates = candidates.map(r => host.getDecryptedRow(r))
-	} else {
-		const { rows, decrypted } = await host.decryptRows(candidates)
-		decryptionOk = decrypted
-		decryptedCandidates = decrypted ? rows : []
-	}
-
+	const cacheLimit = typeof host.encryption?.maxDecryptedCacheSize === 'number' &&
+		Number.isFinite(host.encryption.maxDecryptedCacheSize) &&
+		host.encryption.maxDecryptedCacheSize >= 1
+		? Math.floor(host.encryption.maxDecryptedCacheSize)
+		: 5000
+	const shouldPopulateCache = Boolean(host.encryption?.decryptedCache && candidates.length <= cacheLimit)
+	const chunkSize = 500
 	const matchingCipherRows: TRow[] = []
 	let warnedUncached = false
-	for (let i = 0; i < candidates.length; i++) {
-		const cand = candidates[i]
-		const dec = decryptedCandidates[i]
-		if (!dec) {
-			if (hasEncryptedField(cand, filter, filterFields) || !decryptionOk) {
-				if (!warnedUncached) {
-					warnedUncached = true
-					console.warn(
-						'[Katlux Providers] Encrypted candidate skipped during search verification because decryption was unavailable.'
-					)
+
+	for (let offset = 0; offset < candidates.length; offset += chunkSize) {
+		const chunk = candidates.slice(offset, offset + chunkSize)
+		let decryptedChunk: (TRow | undefined)[] = new Array(chunk.length)
+		let decryptionOk = true
+
+		if (host.encryption?.decryptedCache) {
+			const uncachedIndices: number[] = []
+			const uncachedRows: TRow[] = []
+			for (let i = 0; i < chunk.length; i++) {
+				const cand = chunk[i]
+				if (cand === undefined || cand === null) continue
+				const cached = host.getDecryptedRow(cand)
+				if (cached !== undefined) {
+					decryptedChunk[i] = cached
+				} else {
+					uncachedIndices.push(i)
+					uncachedRows.push(cand)
+				}
+			}
+			if (uncachedRows.length > 0) {
+				const { rows: newlyDecrypted, decrypted } = await host.decryptRows(uncachedRows)
+				decryptionOk = decrypted
+				if (decrypted && newlyDecrypted) {
+					for (let j = 0; j < uncachedRows.length; j++) {
+						const dec = newlyDecrypted[j]
+						decryptedChunk[uncachedIndices[j]] = dec
+						if (shouldPopulateCache && dec !== undefined) {
+							host.cacheDecryptedRow(uncachedRows[j], dec)
+						}
+					}
+				}
+			}
+		} else {
+			const { rows, decrypted } = await host.decryptRows(chunk)
+			decryptionOk = decrypted
+			decryptedChunk = decrypted ? rows : []
+		}
+
+		for (let i = 0; i < chunk.length; i++) {
+			const cand = chunk[i]
+			const dec = decryptedChunk[i]
+			if (!dec) {
+				if (hasEncryptedField(cand, filter as IDataFilter | null, filterFields) || !decryptionOk) {
+					if (!warnedUncached) {
+						warnedUncached = true
+						console.warn(
+							'[Katlux Providers] Encrypted candidate skipped during search verification because decryption was unavailable.'
+						)
+					}
+					continue
+				}
+				if (host.searchIndex?.verifyDecryptedRow?.(cand as TDataRow, filter)) {
+					matchingCipherRows.push(cand)
 				}
 				continue
 			}
-			if (host.searchIndex!.verifyDecryptedRow(cand as TDataRow, filter)) {
+			if (host.searchIndex?.verifyDecryptedRow?.(dec as TDataRow, filter)) {
 				matchingCipherRows.push(cand)
 			}
-			continue
-		}
-		if (host.searchIndex!.verifyDecryptedRow(dec as TDataRow, filter)) {
-			matchingCipherRows.push(cand)
 		}
 	}
 	return matchingCipherRows

@@ -9,14 +9,16 @@
 | `unselectedRows` | `Record<string, unknown>[]` | `[]` | Excluded rows when selectAll is true in dataset scope |
 | `filter` | `IDataFilter \| null` | `undefined` | Active data provider filter to pass to bulk action callbacks |
 | `idKey` | `string` | `'id'` | Unique identifier field for row key extraction |
+| `datasetRows` | `TDataRow[]` | `undefined` | Optional in-memory filtered dataset rows used to resolve applicable items and keys when `selectAll` is true and `selectedRows` is empty |
 
 - **Feature — Interchangeable Row & Bulk Actions & Rich Context**:
-  `IKDatatableAction` definitions are interchangeable between row-level actions and bulk actions (`:rowActions` vs. `:bulkActions` on `KDatatable`). For `visible` predicates inside `KBulkActions`, no extra action props are needed: `(rows, selectAll) => boolean` and array-only checks (`rows.length > 0`, `Array.isArray(rows)`, `rows.some(...)`) evaluate against the whole selection, while predicates accessing row fields (`row.status === 'active'`) filter `selectedRows` per-row via minification-safe `Array` Proxy detection. When invoked via `KBulkActions`, the callback receives `(payload, selectAll, filter)` where `payload` is the array of applicable rows, augmented with context properties `isAllSelected`, `selectedRows`, `selectedRowKeys`, `unselectedRows`, `unselectedRowKeys`, and `filter`.
+  `IKDatatableAction` definitions are interchangeable between row-level actions and bulk actions (`:rowActions` vs. `:bulkActions` on `KDatatable`). Component types (`KBulkActionsProps`, `TBulkActionsPayload`) are exported from `@katlux/toolkit/types` (and re-exported from `KBulkActions.logic`). For `visible` predicates inside `KBulkActions`, no extra action props are needed: `(rows, selectAll) => boolean` and array-only checks (`rows.length > 0`, `Array.isArray(rows)`, `rows.some(...)`) evaluate against the whole selection, while predicates accessing row fields (`row.status === 'active'`) filter `selectedRows` (or resolved `datasetRows` in `selectAll` mode) per-row via minification-safe `Array` Proxy detection. When invoked via `KBulkActions`, the callback receives `(payload, selectAll, filter)` where `payload` (`TBulkActionsPayload`) is the array of applicable rows, augmented with context properties `isAllSelected`, `selectedRows`, `selectedRowKeys`, `unselectedRows`, `unselectedRowKeys`, and `filter`.
 
 - **Architectural Principle — Client/Server Parity & Developer Responsibility**:
-  Katlux components are simple, flexible, and free of arbitrary exceptions. Data providers behave identically whether running on client-side or server-side:
-  - In dataset-scope selection or virtual scrolling mode, `payload` is passed as `[]` because large datasets cannot and should not be enumerated into client memory.
-  - **It is the developer's responsibility** to check `if (isAllSelected)` (or the 2nd `selectAll` argument) and handle query-level mutations using `filter` and `unselectedRows`:
+  Katlux components are simple, flexible, and free of arbitrary exceptions:
+  - In dataset-scope selection (`selectAllScope="dataset"`) or virtual scrolling mode, when full dataset rows are available in memory (e.g., client-side providers or fully loaded datasets passed via `datasetRows`), `KBulkActions` resolves the non-excluded rows and their `selectedRowKeys` (using `idKey`) into `payload` and evaluates per-row `visible` predicates against them.
+  - When operating on unloaded server-side datasets (or when `datasetRows` is not provided), `payload` is passed as `[]` so large datasets are not enumerated into client memory.
+  - **It is always safe and recommended** to check `if (isAllSelected)` (or the 2nd `selectAll` argument) and handle query-level mutations using `filter` and `unselectedRows` / `unselectedRowKeys`:
     ```ts
     const bulkActions: IKDatatableAction[] = [
       {

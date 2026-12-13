@@ -1,18 +1,9 @@
-import { ref, watch, onMounted, onUnmounted, nextTick, type PropType, inject, computed, type Ref } from 'vue'
+import { ref, watch, onMounted, onUnmounted, getCurrentInstance, nextTick, type PropType, inject, computed, type Ref } from 'vue'
+import type { DomTargetLike, KContextMenuProps, KContextMenuEmits } from '@katlux/toolkit/types'
 import { KMODAL_PORTAL_ID_KEY } from '../KModal/KModal.logic'
-import { resolveElement, resolveModalTeleportTarget, type DomTargetLike } from '../../utils/dom'
+import { resolveElement, resolveModalTeleportTarget } from '../../utils/dom'
 
-export interface KContextMenuProps {
-	isOpen: boolean
-	x?: number
-	y?: number
-	teleportTo?: string
-	target?: string | DomTargetLike
-}
-
-export interface KContextMenuEmits {
-	(e: 'update:isOpen', value: boolean): void
-}
+export type { KContextMenuProps, KContextMenuEmits } from '@katlux/toolkit/types'
 
 export const KContextMenuDefaultProps = {
 	isOpen: {
@@ -38,7 +29,7 @@ export const KContextMenuDefaultProps = {
 }
 
 export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMenuEmits) {
-	const modalPortalId = inject<Ref<string | null> | null>(KMODAL_PORTAL_ID_KEY, null)
+	const modalPortalId = getCurrentInstance() ? inject<Ref<string | null> | null>(KMODAL_PORTAL_ID_KEY, null) : null
 	const isInModal = computed(() => !!modalPortalId?.value)
 	const isMounted = ref(false)
 	const open = ref(false)
@@ -149,8 +140,8 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 				boundElement = resolveElement(props.target)
 			}
 		} else if (sourceRef.value) {
-			const rawSource = sourceRef.value as any
-			boundElement = rawSource.parentElement ?? resolveElement(rawSource)?.parentElement ?? null
+			const rawSource = sourceRef.value
+			boundElement = (rawSource as { parentElement?: HTMLElement | null }).parentElement ?? resolveElement(rawSource)?.parentElement ?? null
 		}
 
 		if (boundElement && typeof boundElement.addEventListener === 'function') {
@@ -194,24 +185,26 @@ export function useKContextMenuLogic(props: KContextMenuProps, emit: KContextMen
 		}
 	)
 
-	onMounted(() => {
-		isMounted.value = true
-		if (typeof window !== 'undefined') {
-			window.addEventListener('scroll', repositionOnScroll, true)
-		}
-		nextTick(() => {
-			setupTriggerListener()
+	if (getCurrentInstance()) {
+		onMounted(() => {
+			isMounted.value = true
+			if (typeof window !== 'undefined') {
+				window.addEventListener('scroll', repositionOnScroll, true)
+			}
+			nextTick(() => {
+				setupTriggerListener()
+			})
 		})
-	})
 
-	onUnmounted(() => {
-		if (typeof window !== 'undefined') {
-			window.removeEventListener('scroll', repositionOnScroll, true)
-		}
-		if (boundElement) {
-			boundElement.removeEventListener('contextmenu', onContextMenu)
-		}
-	})
+		onUnmounted(() => {
+			if (typeof window !== 'undefined') {
+				window.removeEventListener('scroll', repositionOnScroll, true)
+			}
+			if (boundElement) {
+				boundElement.removeEventListener('contextmenu', onContextMenu)
+			}
+		})
+	}
 
 	return {
 		open,

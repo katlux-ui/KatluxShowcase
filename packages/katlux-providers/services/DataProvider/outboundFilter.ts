@@ -1,4 +1,4 @@
-import type { IDataFilter, IProviderEncryptionOptions } from '../types'
+import type { IDataFilter, IDataSort, IProviderEncryptionOptions } from '../types'
 import type { IEncryptedFilterRewriteOptions, IBlindIndexFieldConfig, ITrigramFieldConfig } from '../EncryptionProvider/types'
 import { rewriteEncryptedFilters } from '../EncryptionProvider/rewriteEncryptedFilters'
 import { CKeyManager } from '../EncryptionProvider/CKeyManager'
@@ -13,14 +13,26 @@ export const DEFAULT_BLIND_INDEX_KID = 'default'
 export function collectEncryptedFieldNames(encryption?: IProviderEncryptionOptions): Set<string> {
 	const fields = new Set<string>()
 	if (!encryption) return fields
-	const enc = encryption as IProviderEncryptionOptions & Record<string, any>
 	if (Array.isArray(encryption.fields)) {
 		for (const f of encryption.fields) {
 			if (typeof f === 'string' && f) fields.add(f)
 		}
 	}
-	for (const mapName of ['blindIndexFields', 'trigramFields', 'rangeBuckets', 'shadowBuckets'] as const) {
-		const map = enc[mapName]
+	for (const fieldSpec of [encryption.blindIndexFields, encryption.trigramFields] as const) {
+		if (Array.isArray(fieldSpec)) {
+			for (const f of fieldSpec) {
+				if (typeof f === 'string' && f) fields.add(f)
+			}
+		} else if (fieldSpec && typeof fieldSpec === 'object') {
+			for (const f of Object.keys(fieldSpec)) {
+				if (f) fields.add(f)
+			}
+		}
+	}
+	const encWithBuckets = encryption as IProviderEncryptionOptions & {
+		rangeBucketFields?: Record<string, unknown>
+	}
+	for (const map of [encryption.rangeBuckets, encryption.shadowBuckets, encWithBuckets.rangeBucketFields]) {
 		if (map && typeof map === 'object') {
 			for (const f of Object.keys(map)) {
 				if (f) fields.add(f)
@@ -62,7 +74,8 @@ export function filterReferencesFields(node: unknown, fields: ReadonlySet<string
 export async function buildEncryptedFilterRewriteOptions(
 	encryption: IProviderEncryptionOptions
 ): Promise<IEncryptedFilterRewriteOptions | null> {
-	const enc = encryption as IProviderEncryptionOptions & Record<string, any>
+	const enc = encryption as IProviderEncryptionOptions &
+		Partial<Pick<IEncryptedFilterRewriteOptions, 'version' | 'maxCandidateTokens' | 'knownBuckets'>>
 
 	if (encryption.key && encryption.hmacKey && areKeysIdentical(encryption.key, encryption.hmacKey)) {
 		throw new Error('[Katlux Providers] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
@@ -86,51 +99,71 @@ export async function buildEncryptedFilterRewriteOptions(
 	if (enc.allowSensitiveBucket !== undefined) options.allowSensitiveBucket = enc.allowSensitiveBucket
 
 	const rangeBuckets = enc.rangeBuckets || enc.shadowBuckets
-	if (rangeBuckets && typeof rangeBuckets === 'object') {
+	if (rangeBuckets && typeof rangeBuckets === 'object' && Object.keys(rangeBuckets).length > 0) {
 		options.rangeBuckets = rangeBuckets
 		configured = true
 	}
 
-	if (enc.blindIndexFields && typeof enc.blindIndexFields === 'object') {
+	const allowHmacSearch = encryption.searchIndex !== false
+	const blindIndexFieldList = Array.isArray(enc.blindIndexFields)
+		? enc.blindIndexFields.filter((f): f is string => typeof f === 'string' && f.length > 0)
+		: []
+	const trigramFieldList = Array.isArray(enc.trigramFields)
+		? enc.trigramFields.filter((f): f is string => typeof f === 'string' && f.length > 0)
+		: []
+
+	if (allowHmacSearch && !Array.isArray(enc.blindIndexFields) && enc.blindIndexFields && typeof enc.blindIndexFields === 'object' && Object.keys(enc.blindIndexFields).length > 0) {
 		options.blindIndexFields = { ...enc.blindIndexFields }
 		configured = true
 	}
-	if (enc.trigramFields && typeof enc.trigramFields === 'object') {
+	if (allowHmacSearch && !Array.isArray(enc.trigramFields) && enc.trigramFields && typeof enc.trigramFields === 'object' && Object.keys(enc.trigramFields).length > 0) {
 		options.trigramFields = { ...enc.trigramFields }
 		configured = true
+	}
+
+	const activeBlindIndexList = allowHmacSearch ? blindIndexFieldList : []
+	const activeTrigramList = allowHmacSearch ? trigramFieldList : []
+	const needsDerivedHmacKey = activeBlindIndexList.length > 0 || activeTrigramList.length > 0
+
+	if (needsDerivedHmacKey && !encryption.hmacKey) {
+		throw new Error('[Katlux Providers] ERR_BIDX_MISSING_HMAC_KEY: String-array blindIndexFields or trigramFields require a dedicated hmacKey to rewrite outbound encrypted filters.')
 	}
 
 	if (encryption.searchIndex === true && !encryption.hmacKey && !options.blindIndexFields && !options.trigramFields) {
 		throw new Error('[Katlux Providers] ERR_BIDX_MISSING_HMAC_KEY: searchIndex requires a dedicated hmacKey, blindIndexFields, or trigramFields to rewrite outbound encrypted filters.')
 	}
 
-	if (encryption.hmacKey && encryption.searchIndex !== false && Array.isArray(encryption.fields) && encryption.fields.length > 0) {
+	if (needsDerivedHmacKey && encryption.hmacKey) {
 		const hmacKey = await CKeyManager.deriveBlindIndexHmacKey(encryption.hmacKey, {
-			kdfIterations: encryption.kdfIterations
+			kdfIterations: encryption.kdfIterations,
+			maxAllowedIterations: encryption.maxAllowedIterations
 		})
 		const kid = encryption.activeKid || encryption.kid || DEFAULT_BLIND_INDEX_KID
 		const keyring = { activeKid: kid, keys: { [kid]: { key: hmacKey, status: 'active' as const } } }
-		const blindIndexFields: Record<string, IBlindIndexFieldConfig> = options.blindIndexFields
-			? { ...(options.blindIndexFields as Record<string, IBlindIndexFieldConfig>) }
-			: {}
-		const trigramFields: Record<string, ITrigramFieldConfig> = options.trigramFields
-			? { ...(options.trigramFields as Record<string, ITrigramFieldConfig>) }
-			: {}
-		for (const field of encryption.fields) {
-			if (!blindIndexFields[field] && !trigramFields[field]) {
+
+		if (activeBlindIndexList.length > 0) {
+			const blindIndexFields: Record<string, IBlindIndexFieldConfig> = {}
+			for (const field of activeBlindIndexList) {
 				blindIndexFields[field] = {
 					keyring,
 					column: `${field}_bidx`
 				}
+			}
+			options.blindIndexFields = blindIndexFields
+			configured = true
+		}
+
+		if (activeTrigramList.length > 0) {
+			const trigramFields: Record<string, ITrigramFieldConfig> = {}
+			for (const field of activeTrigramList) {
 				trigramFields[field] = {
 					keyring,
 					column: `${field}_trigrams`
 				}
 			}
+			options.trigramFields = trigramFields
+			configured = true
 		}
-		options.blindIndexFields = blindIndexFields
-		options.trigramFields = trigramFields
-		configured = true
 	}
 
 	return configured ? options : null
@@ -165,7 +198,7 @@ export async function prepareOutboundFilter(
 			return filter
 		}
 		throw new Error(
-			'[Katlux Providers] ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK: Refusing to send a filter on encrypted field(s) to the server in plaintext. Configure searchable encryption (searchIndex + hmacKey, blindIndexFields, trigramFields or rangeBuckets) for the filtered field(s), or explicitly opt in with allowPlaintextServerFilter: true.'
+			'[Katlux Providers] ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK: Refusing to send a filter on encrypted field(s) to the server in plaintext. Configure explicit searchable encryption (blindIndexFields, trigramFields, or rangeBuckets) for the filtered field(s), or explicitly opt in with allowPlaintextServerFilter: true.'
 		)
 	}
 
@@ -174,8 +207,76 @@ export async function prepareOutboundFilter(
 
 	if (filterReferencesFields(outbound, encryptedFields)) {
 		throw new Error(
-			'[Katlux Providers] ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK: Refusing to send a filter on encrypted field(s) to the server in plaintext. Configure searchable encryption (searchIndex + hmacKey, blindIndexFields, trigramFields or rangeBuckets) for the filtered field(s).'
+			'[Katlux Providers] ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK: Refusing to send a filter on encrypted field(s) to the server in plaintext. Configure explicit searchable encryption (blindIndexFields, trigramFields, or rangeBuckets) for the filtered field(s).'
 		)
 	}
 	return outbound
+}
+
+/**
+ * Prepares a sort list for transmission to a remote server when field-level encryption is enabled.
+ *
+ * - Plaintext (non-encrypted) fields pass through unchanged.
+ * - Encrypted fields with a `rangeBuckets` / `shadowBuckets` configuration are rewritten to sort
+ *   coarsely by their companion bucket column (`${field}_bucket` or configured `column`).
+ * - Unindexed encrypted fields (including raw AEAD ciphertext, blind-index, and trigram fields,
+ *   which are cryptographically randomized and non-orderable) fail closed with
+ *   `ERR_ENCRYPTED_SORT_UNSUPPORTED`, unless `allowPlaintextServerSort: true` is explicitly
+ *   configured in non-strict mode.
+ */
+export function prepareOutboundSortList(
+	sortList: IDataSort[],
+	encryption?: IProviderEncryptionOptions
+): IDataSort[] {
+	if (!encryption?.enabled || !Array.isArray(sortList) || sortList.length === 0) {
+		return sortList
+	}
+
+	const encryptedFields = collectEncryptedFieldNames(encryption)
+	if (encryptedFields.size === 0) {
+		return sortList
+	}
+
+	const encWithBuckets = encryption as IProviderEncryptionOptions & {
+		rangeBucketFields?: Record<string, unknown>
+	}
+
+	return sortList.map((sortItem) => {
+		const field = sortItem?.field
+		if (typeof field !== 'string' || !field || !encryptedFields.has(field)) {
+			return sortItem
+		}
+
+		const bucketEntry =
+			encryption.rangeBuckets?.[field] ??
+			encryption.shadowBuckets?.[field] ??
+			encWithBuckets.rangeBucketFields?.[field]
+
+		if (bucketEntry) {
+			const bucketColumn =
+				typeof bucketEntry === 'object' &&
+				bucketEntry !== null &&
+				'column' in bucketEntry &&
+				typeof (bucketEntry as { column?: unknown }).column === 'string' &&
+				(bucketEntry as { column: string }).column.length > 0
+					? (bucketEntry as { column: string }).column
+					: `${field}_bucket`
+
+			return {
+				...sortItem,
+				field: bucketColumn
+			}
+		}
+
+		if (encryption.allowPlaintextServerSort === true && !encryption.strict) {
+			console.warn(
+				`[Katlux Providers] Warning: Sorting by encrypted field "${field}" without an orderable range bucket index. Sort is sent as-is because allowPlaintextServerSort is enabled.`
+			)
+			return sortItem
+		}
+
+		throw new Error(
+			`[Katlux Providers] ERR_ENCRYPTED_SORT_UNSUPPORTED: Refusing to forward server-side sort on encrypted field "${field}". Ciphertext and HMAC blind-index/trigram columns are cryptographically randomized and cannot be ordered on the server. Sort on a plaintext column, configure rangeBuckets for coarse bucket sorting, use a client-side provider, or explicitly opt in with allowPlaintextServerSort: true.`
+		)
+	})
 }

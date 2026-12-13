@@ -1,14 +1,32 @@
 import { CKeyManager } from '../CKeyManager'
 import { isEncrypted } from '../index'
 import { extractTrigrams } from '../CSearchIndex'
-import { textDecoder } from '../cryptoUtils'
+import { textDecoder, getKeyringKids } from '../cryptoUtils'
 import { computeBlindIndexSchemeId } from '../keyManager/keySignatures'
 import type { INormalizeOptions } from '../../utils/normalization'
 import type { IBlindIndexOptions, IEncryptedPayload, IReencryptBatchOptions } from '../types'
 import {
 	decodeEnvelopeBytes,
-	resolveFieldAad
+	resolveFieldAadBinding
 } from './reencryptKeyring'
+
+interface ICodedError extends Error {
+	code?: string
+}
+
+function createCodedError(message: string, code: string): ICodedError {
+	const err: ICodedError = new Error(message)
+	err.code = code
+	return err
+}
+
+function toError(err: unknown): Error {
+	return err instanceof Error ? err : new Error(String(err))
+}
+
+function toErrorMessage(err: unknown): string {
+	return err instanceof Error ? err.message : String(err)
+}
 
 export interface IRowTargetKeyContext {
 	targetKey: CryptoKey
@@ -30,7 +48,7 @@ export interface IFieldReencryptContext<TRow> {
 	getRowId: (r: TRow) => string | number
 	getRowTargetKey: () => Promise<IRowTargetKeyContext>
 	handleFieldError: (err: Error, fieldName: string) => boolean
-	patch: Record<string, any>
+	patch: Record<string, unknown>
 	updatedFields: string[]
 	skippedFields: string[]
 }
@@ -68,6 +86,74 @@ async function decryptWithOptionalAadFallback(
 	}
 }
 
+function isValidTokenVersion(version: unknown): version is string | number {
+	if (typeof version === 'number') {
+		return Number.isFinite(version)
+	}
+	if (typeof version === 'string') {
+		const trimmed = version.trim()
+		return trimmed.length > 0 && trimmed.toLowerCase() !== 'unversioned' && !trimmed.includes(':')
+	}
+	return false
+}
+
+/**
+ * Validates that explicit, non-conflicting token versioning is configured whenever
+ * blind-index or trigram re-indexing is enabled on `reencryptBatch` / `reencryptDataset`.
+ *
+ * Throws:
+ * - `ERR_REINDEX_TOKEN_VERSION_REQUIRED` when `tokenVersion` / `blindIndex.version` is missing or invalid.
+ * - `ERR_REINDEX_VERSION_CONFLICT` when `tokenVersion` conflicts with `blindIndex.version`, `staleTokenVersions`, or an invalid `versionTag`.
+ */
+export function validateReindexTokenVersioning<TRow>(options: IReencryptBatchOptions<TRow>): void {
+	const blindKeyring = options.blindIndex?.keyring ?? options.blindIndexKeyring
+	const bidxFields = options.blindIndex?.fields ?? []
+	const triFields = options.trigramFields ?? options.blindIndex?.trigramFields ?? []
+	const hasBlindIndexReindexing = Boolean(blindKeyring) && (bidxFields.length > 0 || triFields.length > 0)
+	if (!hasBlindIndexReindexing) return
+
+	const nestedVersion = options.blindIndex?.version
+	const topVersion = options.tokenVersion
+	if (nestedVersion !== undefined && topVersion !== undefined && String(nestedVersion) !== String(topVersion)) {
+		throw createCodedError(
+			`[reencryptBatch] ERR_REINDEX_VERSION_CONFLICT: Conflicting token versions specified: blindIndex.version ("${nestedVersion}") does not match tokenVersion ("${topVersion}").`,
+			'ERR_REINDEX_VERSION_CONFLICT'
+		)
+	}
+
+	const effectiveVersion = nestedVersion ?? topVersion
+	if (!isValidTokenVersion(effectiveVersion)) {
+		throw createCodedError(
+			'[reencryptBatch] ERR_REINDEX_TOKEN_VERSION_REQUIRED: Explicit non-empty tokenVersion (or blindIndex.version) is required when re-indexing blind-index or trigram fields (cannot be omitted, empty, "unversioned", non-finite, or contain ":").',
+			'ERR_REINDEX_TOKEN_VERSION_REQUIRED'
+		)
+	}
+
+	const rawTag = options.blindIndex?.versionTag ?? options.versionTag
+	if (typeof rawTag === 'string') {
+		const trimmedTag = rawTag.trim()
+		if (!trimmedTag || trimmedTag.toLowerCase() === 'unversioned' || trimmedTag.includes(':')) {
+			throw createCodedError(
+				`[reencryptBatch] ERR_REINDEX_VERSION_CONFLICT: Invalid versionTag "${rawTag}". Must be a non-empty string without ":" and not "unversioned".`,
+				'ERR_REINDEX_VERSION_CONFLICT'
+			)
+		}
+	}
+
+	if (Array.isArray(options.staleTokenVersions)) {
+		const targetNorm = String(effectiveVersion)
+		const collidesWithStale = options.staleTokenVersions.some(
+			v => v !== null && v !== undefined && String(v) === targetNorm
+		)
+		if (collidesWithStale) {
+			throw createCodedError(
+				`[reencryptBatch] ERR_REINDEX_VERSION_CONFLICT: Target tokenVersion "${effectiveVersion}" cannot also appear in staleTokenVersions. Advance to a new tokenVersion to transition stale tokens safely.`,
+				'ERR_REINDEX_VERSION_CONFLICT'
+			)
+		}
+	}
+}
+
 function resolveFieldBlindIndexMeta<TRow>(
 	row: TRow,
 	field: string,
@@ -88,6 +174,9 @@ function resolveFieldBlindIndexMeta<TRow>(
 	const tokenVersion = options.blindIndex?.version ?? options.tokenVersion
 	const versionTag = options.blindIndex?.versionTag ?? options.versionTag
 	const useLegacyUnscoped = Boolean(options.blindIndex?.legacyUnscopedTokens ?? options.legacyUnscopedTokens)
+	const allowSameVersionReindex = Boolean(
+		options.blindIndex?.allowSameVersionReindex ?? options.allowSameVersionReindex
+	)
 	const persistScheme = Boolean(
 		options.blindIndex?.persistScheme ??
 		options.persistTokenScheme ??
@@ -105,7 +194,7 @@ function resolveFieldBlindIndexMeta<TRow>(
 
 	const triCol = options.blindIndex?.columnMap?.[`${field}_trigrams`]
 		?? options.blindIndex?.columnMap?.[`${field}_tri`]
-		?? (row && typeof row === 'object' && `${field}_tri` in (row as any) ? `${field}_tri` : `${field}_trigrams`)
+		?? (row && typeof row === 'object' && `${field}_tri` in row ? `${field}_tri` : `${field}_trigrams`)
 	const triVersionCol = options.blindIndex?.versionColumn
 		?? options.blindIndex?.versionColumnMap?.[`${field}_trigrams`]
 		?? `${triCol}_version`
@@ -134,6 +223,7 @@ function resolveFieldBlindIndexMeta<TRow>(
 		tokenVersion,
 		versionTag,
 		useLegacyUnscoped,
+		allowSameVersionReindex,
 		persistScheme,
 		bidxCol,
 		bidxVersionCol,
@@ -144,6 +234,51 @@ function resolveFieldBlindIndexMeta<TRow>(
 		expectedSchemeId,
 		expectedTriSchemeId,
 		expectedTagPrefix
+	}
+}
+
+function assertFieldVersionBumpOnSchemeChange(
+	rowObj: Record<string, unknown> | undefined,
+	field: string,
+	meta: ReturnType<typeof resolveFieldBlindIndexMeta>
+): void {
+	if (!rowObj || meta.allowSameVersionReindex || meta.tokenVersion === undefined) return
+	const targetVersionStr = String(meta.tokenVersion)
+
+	if (meta.isBidxField) {
+		const persistedScheme = rowObj[meta.bidxSchemeCol]
+		const persistedVersion = rowObj[meta.bidxVersionCol]
+		if (
+			typeof persistedScheme === 'string' &&
+			persistedScheme.length > 0 &&
+			persistedScheme !== meta.expectedSchemeId &&
+			persistedVersion !== undefined &&
+			persistedVersion !== null &&
+			String(persistedVersion) === targetVersionStr
+		) {
+			throw createCodedError(
+				`[reencryptBatch] ERR_REINDEX_VERSION_BUMP_REQUIRED: Blind-index scheme for field "${field}" changed from "${persistedScheme}" to "${meta.expectedSchemeId}" while tokenVersion remained "${meta.tokenVersion}". Bump tokenVersion (and add "${persistedVersion}" to previousVersions during rolling migration) or set allowSameVersionReindex: true for intentional in-place repair.`,
+				'ERR_REINDEX_VERSION_BUMP_REQUIRED'
+			)
+		}
+	}
+
+	if (meta.isTrigramField) {
+		const persistedScheme = rowObj[meta.triSchemeCol]
+		const persistedVersion = rowObj[meta.triVersionCol]
+		if (
+			typeof persistedScheme === 'string' &&
+			persistedScheme.length > 0 &&
+			persistedScheme !== meta.expectedTriSchemeId &&
+			persistedVersion !== undefined &&
+			persistedVersion !== null &&
+			String(persistedVersion) === targetVersionStr
+		) {
+			throw createCodedError(
+				`[reencryptBatch] ERR_REINDEX_VERSION_BUMP_REQUIRED: Trigram scheme for field "${field}" changed from "${persistedScheme}" to "${meta.expectedTriSchemeId}" while tokenVersion remained "${meta.tokenVersion}". Bump tokenVersion (and add "${persistedVersion}" to previousVersions during rolling migration) or set allowSameVersionReindex: true for intentional in-place repair.`,
+				'ERR_REINDEX_VERSION_BUMP_REQUIRED'
+			)
+		}
 	}
 }
 
@@ -160,10 +295,10 @@ export function isFieldBlindIndexStale<TRow>(
 	const meta = resolveFieldBlindIndexMeta(row, field, options)
 	if (!meta.blindKeyring || (!meta.isBidxField && !meta.isTrigramField)) return false
 
-	const rowObj = (row && typeof row === 'object') ? (row as Record<string, any>) : undefined
+	const rowObj = (row && typeof row === 'object') ? (row as Record<string, unknown>) : undefined
 
 	if (Array.isArray(options.staleTokenVersions)) {
-		const matchesStaleVersion = (persistedVal: any): boolean => {
+		const matchesStaleVersion = (persistedVal: unknown): boolean => {
 			const normPersisted = persistedVal === null ? undefined : persistedVal
 			return options.staleTokenVersions!.some(target => {
 				const normTarget = target === null ? undefined : target
@@ -176,31 +311,39 @@ export function isFieldBlindIndexStale<TRow>(
 		return false
 	}
 
+	const persistedBidxScheme = rowObj?.[meta.bidxSchemeCol]
+	const persistedTriScheme = rowObj?.[meta.triSchemeCol]
+	const hasPersistedScheme =
+		(meta.isBidxField && typeof persistedBidxScheme === 'string' && persistedBidxScheme.length > 0) ||
+		(meta.isTrigramField && typeof persistedTriScheme === 'string' && persistedTriScheme.length > 0)
+
 	const hasAutomaticTracking = Boolean(
 		meta.tokenVersion !== undefined ||
 		meta.versionTag !== undefined ||
 		meta.persistScheme ||
+		hasPersistedScheme ||
 		options.reindexStaleTokens === true
 	)
 	if (!hasAutomaticTracking) return false
 
 	if (meta.isBidxField) {
+		const bidxVal = rowObj?.[meta.bidxCol]
 		if (meta.tokenVersion !== undefined && rowObj?.[meta.bidxVersionCol] !== meta.tokenVersion) return true
-		if (meta.expectedTagPrefix && (typeof rowObj?.[meta.bidxCol] !== 'string' || !rowObj[meta.bidxCol].startsWith(meta.expectedTagPrefix))) return true
-		if (meta.persistScheme && rowObj?.[meta.bidxSchemeCol] !== meta.expectedSchemeId) return true
-		if (options.reindexStaleTokens === true && (rowObj?.[meta.bidxCol] === undefined || rowObj?.[meta.bidxCol] === null || rowObj?.[meta.bidxCol] === '')) return true
+		if (meta.expectedTagPrefix && (typeof bidxVal !== 'string' || !bidxVal.startsWith(meta.expectedTagPrefix))) return true
+		if ((meta.persistScheme || typeof persistedBidxScheme === 'string') && persistedBidxScheme !== meta.expectedSchemeId) return true
+		if (options.reindexStaleTokens === true && (bidxVal === undefined || bidxVal === null || bidxVal === '')) return true
 	}
 
 	if (meta.isTrigramField) {
+		const triVal = rowObj?.[meta.triCol]
 		if (meta.tokenVersion !== undefined && rowObj?.[meta.triVersionCol] !== meta.tokenVersion) return true
 		if (meta.expectedTagPrefix) {
-			const triVal = rowObj?.[meta.triCol]
 			if (!Array.isArray(triVal) || (triVal.length > 0 && (typeof triVal[0] !== 'string' || !triVal[0].startsWith(meta.expectedTagPrefix)))) {
 				return true
 			}
 		}
-		if (meta.persistScheme && rowObj?.[meta.triSchemeCol] !== meta.expectedTriSchemeId) return true
-		if (options.reindexStaleTokens === true && (!Array.isArray(rowObj?.[meta.triCol]) || rowObj[meta.triCol].length === 0)) return true
+		if ((meta.persistScheme || typeof persistedTriScheme === 'string') && persistedTriScheme !== meta.expectedTriSchemeId) return true
+		if (options.reindexStaleTokens === true && (!Array.isArray(triVal) || triVal.length === 0)) return true
 	}
 
 	return false
@@ -211,14 +354,17 @@ async function updateFieldBlindIndexes<TRow>(
 	field: string,
 	decryptedBuffer: ArrayBuffer,
 	options: IReencryptBatchOptions<TRow>,
-	patch: Record<string, any>,
+	patch: Record<string, unknown>,
 	updatedFields: string[]
 ): Promise<void> {
 	const meta = resolveFieldBlindIndexMeta(row, field, options)
 	if (!meta.blindKeyring || (!meta.isBidxField && !meta.isTrigramField)) return
 
+	const rowObj = (row && typeof row === 'object') ? (row as Record<string, unknown>) : undefined
+	assertFieldVersionBumpOnSchemeChange(rowObj, field, meta)
+
 	const jsonStr = textDecoder.decode(decryptedBuffer)
-	let plainVal: any
+	let plainVal: unknown
 	try {
 		plainVal = JSON.parse(jsonStr)
 	} catch {
@@ -244,7 +390,7 @@ async function updateFieldBlindIndexes<TRow>(
 			patch[meta.bidxVersionCol] = meta.tokenVersion
 			pushUpdated(meta.bidxVersionCol)
 		}
-		if (meta.persistScheme) {
+		if (meta.persistScheme || typeof rowObj?.[meta.bidxSchemeCol] === 'string') {
 			patch[meta.bidxSchemeCol] = meta.expectedSchemeId
 			pushUpdated(meta.bidxSchemeCol)
 		}
@@ -269,7 +415,7 @@ async function updateFieldBlindIndexes<TRow>(
 			patch[meta.triVersionCol] = meta.tokenVersion
 			pushUpdated(meta.triVersionCol)
 		}
-		if (meta.persistScheme) {
+		if (meta.persistScheme || typeof rowObj?.[meta.triSchemeCol] === 'string') {
 			patch[meta.triSchemeCol] = meta.expectedTriSchemeId
 			pushUpdated(meta.triSchemeCol)
 		}
@@ -286,7 +432,7 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		patch, updatedFields, skippedFields
 	} = ctx
 
-	const val = row && typeof row === 'object' ? (row as any)[field] : undefined
+	const val = row && typeof row === 'object' ? (row as Record<string, unknown>)[field] : undefined
 
 	let envelope: IEncryptedPayload
 	let wasString = false
@@ -312,9 +458,10 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		return
 	}
 
-	const allowUnboundAadFallback = !options.strict && Boolean(options.allowUnboundAadFallback)
 	let decryptedBuffer: ArrayBuffer | undefined
-	let aad: Uint8Array | undefined
+	let decryptAad: Uint8Array | undefined
+	let targetAad!: Uint8Array
+	let allowUnboundAadFallback = false
 	let ivBytes!: Uint8Array
 	let ciphertextBytes!: Uint8Array
 
@@ -323,7 +470,7 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		const reindexStale = isFieldBlindIndexStale(row, field, options)
 		const verifyTargetKid = options.verifyTargetKid !== false
 
-		if (!verifyTargetKid && !options.strict && !reindexStale) {
+		if (!verifyTargetKid && !options.strict && !reindexStale && envelope.aad !== false) {
 			skippedFields.push(field)
 			return
 		}
@@ -331,89 +478,99 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		// Verify envelope integrity / decrypt for stale blind-index re-indexing
 		try {
 			;({ ivBytes, ciphertextBytes } = decodeEnvelopeBytes(envelope))
-			aad = resolveFieldAad(row, field, envelope, rowId, getRowId, options)
-		} catch (err: any) {
-			const decodeErr = new Error(
-				`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Envelope decoding failed for field '${field}' on row '${rowId}': ${err?.message || 'Malformed envelope'}`
+			;({ decryptAad, targetAad, allowUnboundFallback: allowUnboundAadFallback } = resolveFieldAadBinding(
+				row, field, envelope, rowId, getRowId, options
+			))
+		} catch (err: unknown) {
+			const decodeErr = createCodedError(
+				`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Envelope decoding failed for field '${field}' on row '${rowId}': ${toErrorMessage(err) || 'Malformed envelope'}`,
+				'ERR_REKEY_DECRYPT_FAILED'
 			)
-			;(decodeErr as any).code = 'ERR_REKEY_DECRYPT_FAILED'
 			if (handleFieldError(decodeErr, field)) return
 			throw decodeErr
 		}
 
 		let verifyKey = targetKey
-		if (envelope.salt) {
+		if (envelope.salt || envelope.kdf || envelope.iter !== undefined) {
 			try {
 				verifyKey = await getKey(options.targetKid, envelope)
-			} catch (err: any) {
+			} catch (err: unknown) {
 				ivBytes.fill(0)
 				ciphertextBytes.fill(0)
-				if (handleFieldError(err, field)) return
+				if (handleFieldError(toError(err), field)) return
 				throw err
 			}
 		}
 
 		let verifiedBuffer: ArrayBuffer | null = null
+		let verifiedWithBoundAad = false
 		try {
 			const res = await decryptWithOptionalAadFallback(
-				subtle, verifyKey, ivBytes, ciphertextBytes, aad, envelope.aad, allowUnboundAadFallback
+				subtle, verifyKey, ivBytes, ciphertextBytes, decryptAad, envelope.aad, allowUnboundAadFallback
 			)
 			verifiedBuffer = res.buffer
+			verifiedWithBoundAad = Boolean(res.usedAad && res.usedAad.byteLength > 0)
 		} catch {
 			verifiedBuffer = null
 		}
 
 		if (verifiedBuffer) {
-			try {
-				if (reindexStale) {
-					await updateFieldBlindIndexes(row, field, verifiedBuffer, options, patch, updatedFields)
-					if (!updatedFields.includes(field)) {
+			if (verifiedWithBoundAad) {
+				try {
+					if (reindexStale) {
+						await updateFieldBlindIndexes(row, field, verifiedBuffer, options, patch, updatedFields)
+						if (!updatedFields.includes(field)) {
+							skippedFields.push(field)
+						}
+					} else {
 						skippedFields.push(field)
 					}
-				} else {
-					skippedFields.push(field)
+				} catch (err: unknown) {
+					if (handleFieldError(toError(err), field)) return
+					throw err
+				} finally {
+					new Uint8Array(verifiedBuffer).fill(0)
+					ivBytes.fill(0)
+					ciphertextBytes.fill(0)
 				}
-			} catch (err: any) {
-				if (handleFieldError(err, field)) return
-				throw err
-			} finally {
-				new Uint8Array(verifiedBuffer).fill(0)
-				ivBytes.fill(0)
-				ciphertextBytes.fill(0)
+				return
 			}
-			return
+			// Envelope is already on targetKid but unbound (decrypted only via legacy fallback):
+			// upgrade it in-place by re-encrypting with mandatory targetAad binding.
+			decryptedBuffer = verifiedBuffer
 		}
 
 		// Target verification failed: only attempt keyring recovery when explicitly requested
-		let recoveredBuffer: ArrayBuffer | null = null
-		if (options.recoverForgedTargetKid === true) {
-			for (const otherKid of Object.keys(options.keyring)) {
-				if (otherKid === options.targetKid) continue
-				try {
-					const otherKey = await getKey(otherKid, envelope)
-					const res = await decryptWithOptionalAadFallback(
-						subtle, otherKey, ivBytes, ciphertextBytes, aad, envelope.aad, allowUnboundAadFallback
-					)
-					recoveredBuffer = res.buffer
-					aad = res.usedAad
-					break
-				} catch {
-					// continue trying remaining keyring entries
+		if (!decryptedBuffer) {
+			let recoveredBuffer: ArrayBuffer | null = null
+			if (options.recoverForgedTargetKid === true) {
+				for (const otherKid of getKeyringKids(options.keyring)) {
+					if (otherKid === options.targetKid) continue
+					try {
+						const otherKey = await getKey(otherKid, envelope)
+						const res = await decryptWithOptionalAadFallback(
+							subtle, otherKey, ivBytes, ciphertextBytes, decryptAad, envelope.aad, allowUnboundAadFallback
+						)
+						recoveredBuffer = res.buffer
+						break
+					} catch {
+						// continue trying remaining keyring entries
+					}
 				}
 			}
-		}
 
-		if (recoveredBuffer) {
-			decryptedBuffer = recoveredBuffer
-		} else {
-			ivBytes.fill(0)
-			ciphertextBytes.fill(0)
-			const integrityErr = new Error(
-				`[reencryptBatch] ERR_REKEY_INTEGRITY_FAILED: Envelope for field '${field}' on row '${rowId}' claims targetKid '${options.targetKid}', but envelope integrity verification failed.`
-			)
-			;(integrityErr as any).code = 'ERR_REKEY_INTEGRITY_FAILED'
-			if (handleFieldError(integrityErr, field)) return
-			throw integrityErr
+			if (recoveredBuffer) {
+				decryptedBuffer = recoveredBuffer
+			} else {
+				ivBytes.fill(0)
+				ciphertextBytes.fill(0)
+				const integrityErr = createCodedError(
+					`[reencryptBatch] ERR_REKEY_INTEGRITY_FAILED: Envelope for field '${field}' on row '${rowId}' claims targetKid '${options.targetKid}', but envelope integrity verification failed.`,
+					'ERR_REKEY_INTEGRITY_FAILED'
+				)
+				if (handleFieldError(integrityErr, field)) return
+				throw integrityErr
+			}
 		}
 	}
 
@@ -422,34 +579,35 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		let sourceKey: CryptoKey
 		try {
 			sourceKey = await getKey(sourceKid, envelope)
-		} catch (err: any) {
-			if (handleFieldError(err, field)) return
+		} catch (err: unknown) {
+			if (handleFieldError(toError(err), field)) return
 			throw err
 		}
 
 		try {
-			aad = resolveFieldAad(row, field, envelope, rowId, getRowId, options)
+			;({ decryptAad, targetAad, allowUnboundFallback: allowUnboundAadFallback } = resolveFieldAadBinding(
+				row, field, envelope, rowId, getRowId, options
+			))
 			;({ ivBytes, ciphertextBytes } = decodeEnvelopeBytes(envelope))
-		} catch (err: any) {
-			const decodeErr = new Error(
-				`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Envelope decoding failed for field '${field}' on row '${rowId}': ${err?.message || 'Malformed envelope'}`
+		} catch (err: unknown) {
+			const decodeErr = createCodedError(
+				`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Envelope decoding failed for field '${field}' on row '${rowId}': ${toErrorMessage(err) || 'Malformed envelope'}`,
+				'ERR_REKEY_DECRYPT_FAILED'
 			)
-			;(decodeErr as any).code = 'ERR_REKEY_DECRYPT_FAILED'
 			if (handleFieldError(decodeErr, field)) return
 			throw decodeErr
 		}
 
 		try {
 			const res = await decryptWithOptionalAadFallback(
-				subtle, sourceKey, ivBytes, ciphertextBytes, aad, envelope.aad, allowUnboundAadFallback
+				subtle, sourceKey, ivBytes, ciphertextBytes, decryptAad, envelope.aad, allowUnboundAadFallback
 			)
 			decryptedBuffer = res.buffer
-			aad = res.usedAad
-		} catch (err: any) {
-			const decryptErr = new Error(
-				`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Decryption of field '${field}' on row '${rowId}' with key '${sourceKid}' failed: ${err?.message || 'Authentication tag mismatch'}`
+		} catch (err: unknown) {
+			const decryptErr = createCodedError(
+				`[reencryptBatch] ERR_REKEY_DECRYPT_FAILED: Decryption of field '${field}' on row '${rowId}' with key '${sourceKid}' failed: ${toErrorMessage(err) || 'Authentication tag mismatch'}`,
+				'ERR_REKEY_DECRYPT_FAILED'
 			)
-			;(decryptErr as any).code = 'ERR_REKEY_DECRYPT_FAILED'
 			ivBytes.fill(0)
 			ciphertextBytes.fill(0)
 			if (handleFieldError(decryptErr, field)) return
@@ -463,10 +621,8 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 		const newIv = CKeyManager.randomBytes(12)
 		const encryptParams: AesGcmParams = {
 			name: 'AES-GCM',
-			iv: newIv as BufferSource
-		}
-		if (aad && aad.byteLength > 0) {
-			encryptParams.additionalData = aad as BufferSource
+			iv: newIv as BufferSource,
+			additionalData: targetAad as BufferSource
 		}
 
 		const newCiphertextBuffer = await subtle.encrypt(
@@ -486,15 +642,21 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 				kdf: currentTargetKdfMeta.kdf,
 				...(currentTargetKdfMeta.iter ? { iter: currentTargetKdfMeta.iter } : {})
 			} : {}),
-			...(aad && aad.byteLength > 0 ? { aad: true } : {})
+			aad: true
 		}
+
+		const fieldPatch: Record<string, unknown> = {}
+		const fieldUpdated: string[] = []
+		await updateFieldBlindIndexes(row, field, decryptedBuffer, options, fieldPatch, fieldUpdated)
 
 		patch[field] = wasString ? JSON.stringify(newEnvelope) : newEnvelope
 		updatedFields.push(field)
-
-		await updateFieldBlindIndexes(row, field, decryptedBuffer, options, patch, updatedFields)
-	} catch (err: any) {
-		if (handleFieldError(err, field)) return
+		Object.assign(patch, fieldPatch)
+		for (const col of fieldUpdated) {
+			if (!updatedFields.includes(col)) updatedFields.push(col)
+		}
+	} catch (err: unknown) {
+		if (handleFieldError(toError(err), field)) return
 		throw err
 	} finally {
 		if (decryptedBuffer) {

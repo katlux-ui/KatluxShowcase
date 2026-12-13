@@ -134,6 +134,22 @@ KTabs
 							td Ref&lt;any[]&gt;
 							td Array of already-processed hierarchical records for current page
 						tr
+							td unpaginatedData
+							td TRow[] | null
+							td Cached unpaginated tree rows from fetchAll() for the active query signature (null when invalidated)
+						tr
+							td allData
+							td TRow[]
+							td Returns cached unpaginated tree rows when valid for the current query signature, enabling full-dataset consumers such as charts
+						tr
+							td hasPendingDebounce
+							td boolean
+							td True while a debounced filter or sort load is still pending
+						tr
+							td fetchAll
+							td (opts?: { disableCache?: boolean; signal?: AbortSignal }) => Promise&lt;TRow[]&gt;
+							td Side-channel fetch for the full unpaginated tree dataset (pageSize: 0) into unpaginatedData/allData without mutating pageData, currentPage, pageSize, or rowCount; notifies subscribers and invalidates cache on refresh(true), filter/sort/expansion changes, and mutations
+						tr
 							td setPageDataHandler
 							td
 								| (handler: 
@@ -164,6 +180,42 @@ KTabs
 					    ]
 					}
 			p.api-description The #[code id] and #[code parentId] field names are configurable via the #[code idKey] and #[code parentKey] constructor options.
+		KPanel
+			template(#header) Protected Extension Hooks (Subclassing)
+			p.api-description
+				strong Advanced / Internal Subclassing API: 
+				| The following #[code protected] methods are intended strictly for subclasses extending #[code CTreeServerDataProvider] (such as #[code CAPITreeServerDataProvider]), not as standard public API.
+			table.api-table
+				thead
+					tr
+						th Method
+						th Signature
+						th Description
+				tbody
+					tr
+						td
+							code protected _invalidateUnpaginatedData
+						td
+							code _invalidateUnpaginatedData(): void
+						td Clears cached #[code fetchAll()] unpaginated tree results and increments the internal fetch request ID.
+					tr
+						td
+							code protected _invalidateRangeCache
+						td
+							code _invalidateRangeCache(): void
+						td Clears the side-channel virtual scroll page cache (#[code _rangeCache]), in-flight range promises, and unpaginated cache.
+					tr
+						td
+							code protected _invalidateVerifiedStream
+						td
+							code _invalidateVerifiedStream(): void
+						td Resets the post-verified tree candidate stream used for encrypted server-side filtering.
+					tr
+						td
+							code protected onFilterUpdated / onSortUpdated
+						td
+							code onFilterUpdated(): void / onSortUpdated(): void
+						td Overrides #[code ADataProvider] hooks to automatically invalidate unpaginated tree cache whenever filters or sorts change.
 </template>
 
 <script lang="ts" setup>

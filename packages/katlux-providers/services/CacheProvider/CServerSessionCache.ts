@@ -1,6 +1,9 @@
 import { ACacheProvider } from './ACacheProvider'
 import type { ICacheEntry } from '../types'
 import { CCookieCache } from './CCookieCache'
+import { asCacheContext, extractCacheEvent, extractCachePayloadData } from './cacheContextHelpers'
+
+type TSessionStorageMap = Map<string, Map<string, ICacheEntry<unknown>>>
 
 export class CServerSessionCache extends ACacheProvider {
 	private static instance: CServerSessionCache | null = null
@@ -12,16 +15,16 @@ export class CServerSessionCache extends ACacheProvider {
 		return this.instance
 	}
 
-	public static get storage(): Map<string, Map<string, ICacheEntry<any>>> {
+	public static get storage(): TSessionStorageMap {
 		const globalKey = Symbol.for('Katlux_CServerSessionCache_Storage')
-		const _global = globalThis as any
+		const _global = globalThis as typeof globalThis & Record<symbol, TSessionStorageMap | undefined>
 		if (!_global[globalKey]) {
-			_global[globalKey] = new Map<string, Map<string, ICacheEntry<any>>>()
+			_global[globalKey] = new Map<string, Map<string, ICacheEntry<unknown>>>()
 		}
-		return _global[globalKey]
+		return _global[globalKey]!
 	}
 
-	public static getSnapshot(): Map<string, Map<string, ICacheEntry<any>>> {
+	public static getSnapshot(): TSessionStorageMap {
 		return this.storage
 	}
 
@@ -80,6 +83,7 @@ export class CServerSessionCache extends ACacheProvider {
 		super()
 		// Use cookie cache for storing sessionId on client via Singleton
 		this.sessionIdCache = CCookieCache.getInstance()
+		this.runInitialCleanup('CServerSessionCache')
 	}
 
 	/**
@@ -108,14 +112,15 @@ export class CServerSessionCache extends ACacheProvider {
 	 * Get or create sessionId — server-only path.
 	 * Returns '__no_session__' sentinel when no isolatable H3 event context is available.
 	 */
-	private async getSessionId(context?: any): Promise<string> {
+	private async getSessionId(context?: unknown): Promise<string> {
 		if (typeof context === 'string' && context.length > 0) {
 			return context
 		}
-		if (context?.sessionId && typeof context.sessionId === 'string') {
-			return context.sessionId
+		const ctx = asCacheContext(context)
+		if (ctx?.sessionId && typeof ctx.sessionId === 'string') {
+			return ctx.sessionId
 		}
-		const event = context?.event ?? context?.ssrContext?.event ?? (context?.node ? context : null)
+		const event = extractCacheEvent(context)
 
 		// Guard: server path with no event context cannot isolate per-request.
 		// Return a sentinel so callers know to skip any write operations.
@@ -124,15 +129,15 @@ export class CServerSessionCache extends ACacheProvider {
 		}
 
 		// 1. If context already has sessionId (from middleware or previous call in this event)
-		const contextSessionId = event?.context?.sessionId
+		const contextSessionId = event.context?.sessionId as string | undefined
 		if (contextSessionId) {
 			return contextSessionId
 		}
 
 		// 2. Try to get existing sessionId from _session_id cookie directly
 		let existingId: string | null = null
-		const req = event.node?.req || event.req
-		const cookieHeader = req?.headers?.cookie || ''
+		const req = event.node?.req || (event as { req?: { headers?: { cookie?: string } } }).req
+		const cookieHeader = (req?.headers?.cookie as string | undefined) || ''
 		const match = cookieHeader.match(/(?:^|; )_session_id=([^;]*)/)
 		if (match) existingId = decodeURIComponent(match[1])
 
@@ -159,7 +164,7 @@ export class CServerSessionCache extends ACacheProvider {
 		return newId
 	}
 
-	async getKeyList(context?: any): Promise<Array<string>> {
+	async getKeyList(context?: unknown): Promise<Array<string>> {
 		const prefix = 'cache:'
 		const sessionId = await this.getSessionId(context)
 		const sessionData = CServerSessionCache.storage.get(sessionId)
@@ -172,7 +177,7 @@ export class CServerSessionCache extends ACacheProvider {
 			.map(key => key.substring(prefix.length))
 	}
 
-	async get<T>(key: string, context?: any): Promise<T | null> {
+	async get<T>(key: string, context?: unknown): Promise<T | null> {
 		const prefixedKey = 'cache:' + key
 		const sessionId = await this.getSessionId(context)
 		const sessionData = CServerSessionCache.storage.get(sessionId)
@@ -198,7 +203,7 @@ export class CServerSessionCache extends ACacheProvider {
 		}
 	}
 
-	async set<T>(key: string, data: T, lifetime: number, context?: any): Promise<void> {
+	async set<T>(key: string, data: T, lifetime: number, context?: unknown): Promise<void> {
 		const prefixedKey = 'cache:' + key
 		const entry: ICacheEntry<T> = {
 			data,
@@ -233,7 +238,7 @@ export class CServerSessionCache extends ACacheProvider {
 				// Refresh session recency
 				CServerSessionCache.storage.delete(sessionId)
 			} else {
-				sessionData = new Map<string, ICacheEntry<any>>()
+				sessionData = new Map<string, ICacheEntry<unknown>>()
 			}
 			CServerSessionCache.storage.set(sessionId, sessionData)
 
@@ -255,7 +260,7 @@ export class CServerSessionCache extends ACacheProvider {
 		}
 	}
 
-	async remove(key: string, context?: any): Promise<void> {
+	async remove(key: string, context?: unknown): Promise<void> {
 		const prefixedKey = 'cache:' + key
 
 		try {
@@ -267,9 +272,9 @@ export class CServerSessionCache extends ACacheProvider {
 
 			// Payload cleanup (no-op for server session cache, but kept for interface parity)
 			if (context) {
-				const payload = context.payload?.data || context.ssrContext?.payload?.data
+				const payload = extractCachePayloadData(context)
 				if (payload && payload[prefixedKey]) {
-					delete payload[prefixedKey]
+					Reflect.deleteProperty(payload, prefixedKey)
 				}
 			}
 		} catch (e) {
@@ -277,11 +282,12 @@ export class CServerSessionCache extends ACacheProvider {
 		}
 	}
 
-	async removeByPrefix(prefix: string, context?: any): Promise<void> {
+	async removeByPrefix(prefix: string, context?: unknown): Promise<void> {
 		const fullPrefix = 'cache:' + prefix
 
 		try {
-			if (context === true || context?.allSessions === true) {
+			const ctx = asCacheContext(context)
+			if (context === true || ctx?.allSessions === true) {
 				// Explicit global opt-in: Invalidation across all active server sessions
 				for (const sessionData of CServerSessionCache.storage.values()) {
 					const keysToDelete: string[] = []
@@ -318,12 +324,12 @@ export class CServerSessionCache extends ACacheProvider {
 			}
 
 			// Payload cleanup
-			if (context && typeof context === 'object') {
-				const payload = context.payload?.data || context.ssrContext?.payload?.data
+			if (ctx) {
+				const payload = extractCachePayloadData(ctx)
 				if (payload) {
 					for (const key in payload) {
 						if (key.startsWith(fullPrefix)) {
-							delete payload[key]
+							Reflect.deleteProperty(payload, key)
 						}
 					}
 				}
@@ -333,7 +339,7 @@ export class CServerSessionCache extends ACacheProvider {
 		}
 	}
 
-	async getRemainingTime(key: string, context?: any): Promise<number | null> {
+	async getRemainingTime(key: string, context?: unknown): Promise<number | null> {
 		const prefixedKey = 'cache:' + key
 		const sessionId = await this.getSessionId(context)
 		const sessionData = CServerSessionCache.storage.get(sessionId)

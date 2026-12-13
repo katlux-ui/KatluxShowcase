@@ -1,4 +1,34 @@
 {
+  "EEncryptionAlgorithm": {
+    "name": "EEncryptionAlgorithm",
+    "kind": "enum",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import { EEncryptionAlgorithm } from '@katlux/providers'",
+    "definition": "export enum EEncryptionAlgorithm {\n\tAES_GCM = 'AES-GCM',\n\tAES_CBC = 'AES-CBC',\n\tRSA_OAEP_4096_AES_GCM_256 = 'RSA-OAEP-4096+AES-GCM-256',\n\tECDH_P256_AES_GCM_256 = 'ECDH-P-256+AES-GCM-256',\n\tNODE_CRYPTO = 'NODE-CRYPTO'\n}",
+    "description": "Strict runtime enum of built-in cryptographic algorithms accepted by EncryptionProviderFactory",
+    "relatedTypes": ["TProviderEncryptionAlgorithm", "IProviderEncryptionOptions"]
+  },
+  "TProviderEncryptionAlgorithm": {
+    "name": "TProviderEncryptionAlgorithm",
+    "kind": "type",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { TProviderEncryptionAlgorithm } from '@katlux/providers'",
+    "definition": "export type TProviderEncryptionAlgorithm = TSymmetricAlgorithm | TRSAAlgorithm | TECDHAlgorithm | TNodeCryptoAlgorithm",
+    "description": "Strict closed union of supported encryption algorithms for EncryptionProviderFactory and IProviderEncryptionOptions",
+    "relatedTypes": ["EEncryptionAlgorithm", "IProviderEncryptionOptions"]
+  },
+  "ICbcKeyPair": {
+    "name": "ICbcKeyPair",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "providers",
+    "importStatement": "import type { ICbcKeyPair } from '@katlux/providers'",
+    "definition": "export interface ICbcKeyPair {\n\tencKey: CryptoKey\n\tmacKey: CryptoKey\n}",
+    "description": "Pre-derived symmetric key pair container for CWebCryptoAESCBCProvider",
+    "relatedTypes": ["TCbcKeyProvider"]
+  },
   "IDataFilter": {
     "name": "IDataFilter",
     "kind": "interface",
@@ -35,7 +65,7 @@
     "package": "@katlux/providers",
     "category": "providers",
     "importStatement": "import type { TDataRow } from '@katlux/providers'",
-    "definition": "export type TDataRow = { [key: string]: any }",
+    "definition": "export type TDataRow = Record<string, unknown>",
     "description": "Default index signature for DataProvider records",
     "relatedTypes": ["IDataResult"]
   },
@@ -65,7 +95,7 @@
     "package": "@katlux/providers",
     "category": "providers",
     "importStatement": "import type { IDataProviderOptions } from '@katlux/providers'",
-    "definition": "export interface IDataProviderOptions {\n\tapiUrl?: string\n\tidKey?: string\n\tfilter?: IDataFilter\n\tsortList?: IDataSort[]\n\tpageSize?: number\n\tcurrentPage?: number\n\tSSR?: boolean\n\tinitialLoad?: boolean\n\tcacheStrategy?: ECacheStrategy\n\tcacheLifetime?: number\n\tdeduplicate?: boolean\n\tcontext?: Record<string, unknown>\n\tcontextKey?: string\n\trefreshOnMutation?: boolean\n\tfilterDebounce?: number\n\tsortDebounce?: number\n\tencryption?: IProviderEncryptionOptions\n\tbatchSize?: number | false\n\tbatchLoad?: 'initially' | 'onDemand'\n\tonBatchLoaded?: (batch: IBatchLoadedEvent<any>) => void\n}",
+    "definition": "export interface IDataProviderOptions {\n\tapiUrl?: string\n\tidKey?: string\n\tfilter?: IDataFilter\n\tsortList?: IDataSort[]\n\tpageSize?: number\n\tcurrentPage?: number\n\tSSR?: boolean\n\tinitialLoad?: boolean\n\tcacheStrategy?: ECacheStrategy\n\tcacheLifetime?: number\n\tdeduplicate?: boolean\n\tcontext?: Record<string, unknown>\n\tcontextKey?: string\n\trefreshOnMutation?: boolean\n\tfilterDebounce?: number\n\tsortDebounce?: number\n\tencryption?: IProviderEncryptionOptions\n\tbatchSize?: number | false\n\tbatchLoad?: 'initially' | 'onDemand'\n\tonBatchLoaded?(batch: IBatchLoadedEvent<unknown>): void\n}",
     "description": "Constructor options for configuring ADataProvider and its subclasses",
     "relatedTypes": ["IDataFilter", "IDataSort", "ECacheStrategy", "IProviderEncryptionOptions", "IBatchLoadedEvent"]
   },
@@ -95,7 +125,7 @@
     "package": "@katlux/providers",
     "category": "providers",
     "importStatement": "import type { IBatchLoadedEvent } from '@katlux/providers'",
-    "definition": "export interface IBatchLoadedEvent<TRow = any> {\n\tpageNumber: number\n\trows: TRow[]\n\ttotalLoaded: number\n\trowCount: number\n}",
+    "definition": "export interface IBatchLoadedEvent<TRow = TDataRow> {\n\tpageNumber: number\n\trows: TRow[]\n\ttotalLoaded: number\n\trowCount: number\n}",
     "description": "Event emitted whenever a sequential background batch is ingested into provider memory",
     "relatedTypes": ["IBatchProgress", "IDataProviderOptions"]
   },
@@ -205,7 +235,7 @@
     "package": "@katlux/providers",
     "category": "providers",
     "importStatement": "import type { IRequestOptions } from '@katlux/providers'",
-    "definition": "export interface IRequestOptions {\n\tmethod?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'\n\tbody?: any\n\theaders?: Record<string, string>\n\tcacheStrategy?: ECacheStrategy\n\tlifetime?: number\n\tkey?: string\n\tcacheKey?: string\n\tquery?: Record<string, unknown>\n\tdeduplicate?: boolean\n\tcontext?: Record<string, unknown>\n\tdisableCache?: boolean\n\tqueue?: boolean\n\tqueueLabel?: string\n\tlabel?: string\n\ttags?: string[]\n\tsignal?: AbortSignal\n\t_generation?: number\n\tencryption?: IProviderEncryptionOptions\n\tskipDecryption?: boolean\n\tcredentials?: RequestCredentials\n}",
+    "definition": "export interface IRequestOptions {\n\tmethod?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'\n\tbody?: unknown\n\theaders?: Record<string, string>\n\tcacheStrategy?: ECacheStrategy\n\tlifetime?: number\n\tkey?: string\n\tcacheKey?: string\n\tquery?: Record<string, unknown>\n\tdeduplicate?: boolean\n\tcontext?: Record<string, unknown>\n\tdisableCache?: boolean\n\tqueue?: boolean\n\tqueueLabel?: string\n\tlabel?: string\n\ttags?: string[]\n\tsignal?: AbortSignal\n\t_generation?: number\n\tencryption?: IProviderEncryptionOptions\n\tskipDecryption?: boolean\n\tcredentials?: RequestCredentials\n}",
     "description": "Configuration options for RequestProvider HTTP requests and offline mutations",
     "relatedTypes": ["ECacheStrategy", "IProviderEncryptionOptions"]
   },
@@ -235,8 +265,18 @@
     "package": "@katlux/providers",
     "category": "encryption",
     "importStatement": "import type { IEncryptedPayload } from '@katlux/providers'",
-    "definition": "export interface IEncryptedPayload {\n\t__encrypted: true\n\tciphertext: string\n\talg: string\n\tiv?: string\n\tsalt?: string\n\tkdf?: string\n\titer?: number\n\ttag?: string\n\twrappedKey?: string\n\tsharedKey?: boolean\n\tepk?: JsonWebKey\n\tkid?: string\n\taad?: boolean\n}",
+    "definition": "export interface IEncryptedPayload {\n\t__encrypted: true\n\tciphertext: string\n\talg: string\n\tiv?: string\n\tsalt?: string\n\tkdf?: string\n\titer?: number\n\ttag?: string\n\twrappedKey?: string\n\tsharedKey?: boolean\n\tepk?: JsonWebKey\n\tkid?: string\n\taad?: boolean\n\tsignature?: string\n\trecipient?: string\n\tsignedAt?: number\n\tsignatureExpiresAt?: number\n\tsigNonce?: string\n}",
     "description": "Zero-trust tamper-evident envelope for field and dataset encryption",
+    "relatedTypes": ["IEncryptionContext", "IProviderEncryptionOptions"]
+  },
+  "INormalizeUrlOptions": {
+    "name": "INormalizeUrlOptions",
+    "kind": "interface",
+    "package": "@katlux/providers",
+    "category": "encryption",
+    "importStatement": "import type { INormalizeUrlOptions } from '@katlux/providers'",
+    "definition": "export interface INormalizeUrlOptions {\n\tstripQueryParams?: readonly string[] | ReadonlySet<string>\n}",
+    "description": "Options controlling deterministic AAD URL normalization. By default all query parameters (including cb, timestamp, _, and _t) are preserved unless explicitly listed in stripQueryParams.",
     "relatedTypes": ["IEncryptionContext", "IProviderEncryptionOptions"]
   },
   "IEncryptionContext": {
@@ -245,9 +285,9 @@
     "package": "@katlux/providers",
     "category": "encryption",
     "importStatement": "import type { IEncryptionContext } from '@katlux/providers'",
-    "definition": "export interface IEncryptionContext {\n\turl?: string\n\tmethod?: string\n\tisServer?: boolean\n\tbindRequestContextAad?: boolean\n\tfields?: string[]\n\tstrict?: boolean\n\tallowedAlgorithms?: string[]\n\tallowedKids?: string[]\n\tkeys?: Record<string, TKeyProvider | IKeyPair>\n\tactiveKid?: string\n\tonDecryptError?: ((info: IDecryptErrorInfo) => any) | boolean | string\n\tkey?: TKeyProvider | IKeyPair\n\tkid?: string\n\taad?: string | Uint8Array | ArrayBuffer | ((record: any, field: string) => string | Uint8Array | ArrayBuffer)\n\taadFields?: string[]\n\tbaseAad?: string\n\tvalueEncryption?: boolean\n\tpublicKey?: CryptoKey\n\tprivateKey?: CryptoKey\n\tkdf?: 'none' | 'pbkdf2' | 'hkdf'\n\tkdfSalt?: string | Uint8Array | ArrayBuffer\n\tkdfIterations?: number\n\tkdfHash?: 'SHA-256' | 'SHA-512'\n}",
+    "definition": "export interface IEncryptionContext {\n\turl?: string\n\tmethod?: string\n\tisServer?: boolean\n\tbindRequestContextAad?: boolean\n\taadStripQueryParams?: string[]\n\tfields?: string[]\n\tstrict?: boolean\n\tallowedAlgorithms?: string[]\n\tallowedKids?: string[]\n\tkeys?: Record<string, TKeyProvider | IKeyPair>\n\tactiveKid?: string\n\tonDecryptError?: ((info: IDecryptErrorInfo) => unknown) | boolean | string\n\tkey?: TKeyProvider | IKeyPair\n\tkid?: string\n\taad?: string | Uint8Array | ArrayBuffer | ((record: Record<string, unknown> | undefined, field: string) => string | Uint8Array | ArrayBuffer)\n\taadFields?: string[]\n\tbaseAad?: string\n\tvalueEncryption?: boolean\n\tpublicKey?: CryptoKey\n\tprivateKey?: CryptoKey\n\trecipientPublicKey?: CryptoKey\n\trecipientPrivateKey?: CryptoKey\n\tcurve?: 'P-256' | 'P-384' | 'P-521'\n\tkdf?: 'none' | 'pbkdf2' | 'hkdf'\n\tkdfSalt?: string | Uint8Array | ArrayBuffer\n\tkdfIterations?: number\n\tkdfHash?: 'SHA-256' | 'SHA-512'\n\tpinningStore?: IKeyPinningStore\n\tpinEntityId?: string\n\tsenderPinEntityId?: string\n\tpinningOptions?: Partial<Omit<IVerifyAndPinOptions, 'store'>> & { store?: IKeyPinningStore }\n\tsenderSigningPrivateKey?: CryptoKey\n\tsenderVerifyPublicKey?: CryptoKey\n\trequireSenderSignature?: boolean\n\trecipientId?: string\n\tsignatureTtlMs?: number\n\tmaxSignatureAgeMs?: number\n\tsignatureClockSkewMs?: number\n\tsignatureNow?: number\n}",
     "description": "Operational context options for encryption and decryption pipelines",
-    "relatedTypes": ["IEncryptedPayload", "IKeyPair"]
+    "relatedTypes": ["IEncryptedPayload", "IKeyPair", "INormalizeUrlOptions"]
   },
   "IProviderEncryptionOptions": {
     "name": "IProviderEncryptionOptions",
@@ -255,9 +295,9 @@
     "package": "@katlux/providers",
     "category": "encryption",
     "importStatement": "import type { IProviderEncryptionOptions } from '@katlux/providers'",
-    "definition": "export interface IProviderEncryptionOptions {\n\tenabled?: boolean\n\tkey?: TKeyProvider | IKeyPair\n\tkeys?: Record<string, TKeyProvider | IKeyPair>\n\tactiveKid?: string\n\tkid?: string\n\taad?: string | Uint8Array | ArrayBuffer | ((record: any, field: string) => string | Uint8Array | ArrayBuffer)\n\taadFields?: string[]\n\tbaseAad?: string\n\tbindRequestContextAad?: boolean\n\tdecryptOnSSR?: boolean\n\tvalueEncryption?: boolean\n\tlazy?: boolean\n\tfields?: string[]\n\tstrict?: boolean\n\tallowedAlgorithms?: string[]\n\tallowedKids?: string[]\n\tonDecryptError?: ((info: IDecryptErrorInfo) => any) | boolean | string\n\tsearchIndex?: boolean\n\tpreEncrypted?: boolean\n\tdecryptedCache?: boolean\n\thmacKey?: TKeyProvider\n\talgorithm?: 'AES-GCM' | string\n\tkdf?: 'none' | 'pbkdf2' | 'hkdf'\n\tkdfIterations?: number\n\tkdfHash?: 'SHA-256' | 'SHA-512'\n}",
+    "definition": "export interface IProviderEncryptionOptions {\n\tenabled?: boolean\n\tkey?: TKeyProvider | IKeyPair\n\tkeys?: Record<string, TKeyProvider | IKeyPair>\n\tactiveKid?: string\n\tkid?: string\n\taad?: string | Uint8Array | ArrayBuffer | ((record: Record<string, unknown> | undefined, field: string) => string | Uint8Array | ArrayBuffer)\n\taadFields?: string[]\n\tbaseAad?: string\n\tbindRequestContextAad?: boolean\n\taadStripQueryParams?: string[]\n\tdecryptOnSSR?: boolean\n\tvalueEncryption?: boolean\n\tlazy?: boolean\n\tfields?: string[]\n\tstrict?: boolean\n\tallowedAlgorithms?: string[]\n\tallowedKids?: string[]\n\tonDecryptError?: ((info: IDecryptErrorInfo) => unknown) | boolean | string\n\tsearchIndex?: boolean\n\tblindIndexFields?: string[] | Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring>\n\ttrigramFields?: string[] | Record<string, ITrigramFieldConfig | IBlindIndexKeyring>\n\tallowPlaintextServerFilter?: boolean\n\tallowPlaintextServerSort?: boolean\n\tpreEncrypted?: boolean\n\tdecryptedCache?: boolean\n\thmacKey?: TKeyProvider\n\talgorithm?: 'AES-GCM' | string\n\tkdf?: 'none' | 'pbkdf2' | 'hkdf'\n\tkdfIterations?: number\n\tkdfHash?: 'SHA-256' | 'SHA-512'\n\tpinningStore?: IKeyPinningStore\n\tpinEntityId?: string\n\tsenderPinEntityId?: string\n\tpinningOptions?: Partial<Omit<IVerifyAndPinOptions, 'store'>> & { store?: IKeyPinningStore }\n\tsenderSigningPrivateKey?: CryptoKey\n\tsenderVerifyPublicKey?: CryptoKey\n\trequireSenderSignature?: boolean\n\trecipientId?: string\n\tsignatureTtlMs?: number\n\tmaxSignatureAgeMs?: number\n\tsignatureClockSkewMs?: number\n\tsignatureNow?: number\n}",
     "description": "Options for enabling field-level encryption on DataProviders or RequestProvider. kdfIterations defaults to 310,000 (forwarded to CSearchIndex); edge runtimes like Cloudflare Workers cap PBKDF2 at 100,000 and require kdfIterations: 100_000 or kdf: 'hkdf' on the server.",
-    "relatedTypes": ["IEncryptionContext", "IEncryptedPayload", "ISearchIndexOptions"]
+    "relatedTypes": ["IEncryptionContext", "IEncryptedPayload", "ISearchIndexOptions", "INormalizeUrlOptions"]
   },
   "ISearchIndexOptions": {
     "name": "ISearchIndexOptions",
@@ -295,7 +335,7 @@
     "package": "@katlux/providers",
     "category": "encryption",
     "importStatement": "import type { IDecryptErrorInfo } from '@katlux/providers'",
-    "definition": "export interface IDecryptErrorInfo {\n\trecord: any\n\tfield: string\n\tvalue: any\n\terror: Error\n\tindex?: number\n}",
+    "definition": "export interface IDecryptErrorInfo {\n\trecord: unknown\n\tfield: string\n\tvalue: unknown\n\terror: Error\n\tindex?: number\n}",
     "description": "Context delivered to onDecryptError callbacks when envelope decryption fails",
     "relatedTypes": ["IEncryptionContext"]
   },
@@ -398,5 +438,75 @@
     "definition": "export interface IKeyPinningStore {\n\tget(entityId: string): Promise<IKeyPin | null>\n\tcompareAndSet(entityId: string, expectedFingerprint: string | null, next: IKeyPin): Promise<boolean>\n\tdelete(entityId: string): Promise<void>\n\tclear(): Promise<void>\n}",
     "description": "Standard storage adapter contract implemented by CMemoryKeyPinningStore, CLocalStorageKeyPinningStore, and CIndexedDBKeyPinningStore",
     "relatedTypes": ["IKeyPin", "CMemoryKeyPinningStore", "CLocalStorageKeyPinningStore", "CIndexedDBKeyPinningStore"]
+  },
+  "TDatePickerValueMode": {
+    "name": "TDatePickerValueMode",
+    "kind": "type",
+    "package": "@katlux/toolkit",
+    "category": "toolkit",
+    "importStatement": "import type { TDatePickerValueMode } from '@katlux/toolkit/types'",
+    "definition": "export type TDatePickerValueMode = 'date' | 'date-only'",
+    "description": "Model value mode for KDatePicker ('date' for Date objects, 'date-only' for timezone-safe YYYY-MM-DD strings)",
+    "relatedTypes": ["KDatePickerProps", "IDatePickerQuickPreset"]
+  },
+  "IDatePickerQuickPreset": {
+    "name": "IDatePickerQuickPreset",
+    "kind": "interface",
+    "package": "@katlux/toolkit",
+    "category": "toolkit",
+    "importStatement": "import type { IDatePickerQuickPreset } from '@katlux/toolkit/types'",
+    "definition": "export interface IDatePickerQuickPreset {\n\tid: string\n\tlabel: string\n}",
+    "description": "Quick range preset item rendered in KDatePicker range selection mode",
+    "relatedTypes": ["KDatePickerProps"]
+  },
+  "KDatePickerProps": {
+    "name": "KDatePickerProps",
+    "kind": "interface",
+    "package": "@katlux/toolkit",
+    "category": "toolkit",
+    "importStatement": "import type { KDatePickerProps } from '@katlux/toolkit/types'",
+    "definition": "export interface KDatePickerProps {\n\tlabel?: string\n\tformat: string\n\tday?: Date | string | (Date | string | null)[]\n\tmodelValue?: Date | string | (Date | string | null)[]\n\tvalueMode?: TDatePickerValueMode\n\tisOpen?: boolean\n\tshowClear?: boolean\n\tdefinedDays?: IDefinedDay[]\n\tmarkedDays?: IMarkedDay[]\n\tteleportTo?: string\n\tplaceholder?: string\n\tvalidation?: 'success' | 'warning' | 'error' | null\n\tvalidationText?: string\n\talign?: 'left' | 'right'\n\trange?: boolean\n\tviewCount?: number\n}",
+    "description": "Props contract accepted by KDatePicker and useKDatePickerLogic",
+    "relatedTypes": ["TDatePickerValueMode", "IDatePickerQuickPreset", "IDefinedDay", "IMarkedDay"]
+  },
+  "KBulkActionsProps": {
+    "name": "KBulkActionsProps",
+    "kind": "interface",
+    "package": "@katlux/toolkit",
+    "category": "toolkit",
+    "importStatement": "import type { KBulkActionsProps } from '@katlux/toolkit/types'",
+    "definition": "export interface KBulkActionsProps {\n\tbulkActions: IKDatatableAction[]\n\tselectedRows: TDataRow[]\n\tselectAll: boolean\n\tunselectedRows?: TDataRow[]\n\ttotalCount?: number\n\tfilter?: IDataFilter | null\n\tidKey?: string\n\tdatasetRows?: TDataRow[]\n\tdataProvider?: CFlatClientDataProvider\n}",
+    "description": "Props contract accepted by KBulkActions and useKBulkActionsLogic",
+    "relatedTypes": ["TBulkActionsPayload", "IKDatatableAction", "TDataRow", "IDataFilter"]
+  },
+  "TBulkActionsPayload": {
+    "name": "TBulkActionsPayload",
+    "kind": "type",
+    "package": "@katlux/toolkit",
+    "category": "toolkit",
+    "importStatement": "import type { TBulkActionsPayload } from '@katlux/toolkit/types'",
+    "definition": "export type TBulkActionsPayload<TRow = TDataRow> = TRow[] & {\n\tisAllSelected: boolean\n\tselectedRows: TRow[]\n\tselectedRowKeys: any[]\n\tunselectedRows: TRow[]\n\tunselectedRowKeys: any[]\n\tfilter?: IDataFilter | null\n}",
+    "description": "Augmented selection array passed to bulk action callbacks with isAllSelected, selectedRows, selectedRowKeys, unselectedRows, unselectedRowKeys, and filter metadata",
+    "relatedTypes": ["KBulkActionsProps", "IKDatatableAction", "TDataRow", "IDataFilter"]
+  },
+  "KProductItemData": {
+    "name": "KProductItemData",
+    "kind": "interface",
+    "package": "@katlux/block-ecommerce",
+    "category": "ecommerce",
+    "importStatement": "import type { KProductItemData } from '@katlux/block-ecommerce/types'",
+    "definition": "export interface KProductItemData {\n\tid: string | number\n\ttitle: string\n\timage?: string\n\tprice?: number\n\tcurrency?: string\n\tdescription?: string\n\t[key: string]: unknown\n}",
+    "description": "Product item shape expected by KProductList and KProductListItem",
+    "relatedTypes": ["KProductRowAction", "KProductListProps", "KProductListItemProps"]
+  },
+  "KProductRowAction": {
+    "name": "KProductRowAction",
+    "kind": "interface",
+    "package": "@katlux/block-ecommerce",
+    "category": "ecommerce",
+    "importStatement": "import type { KProductRowAction } from '@katlux/block-ecommerce/types'",
+    "definition": "export interface KProductRowAction {\n\tlabel: string\n\ticon?: string\n\taction: (item: KProductItemData) => void\n\tcolor?: 'primary' | 'danger' | 'success' | 'warning' | 'info' | 'light' | 'dark' | 'default'\n}",
+    "description": "Action button definition rendered on product cards in KProductList and KProductListItem",
+    "relatedTypes": ["KProductItemData", "KProductListProps"]
   }
 }

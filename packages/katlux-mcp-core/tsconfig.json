@@ -5,19 +5,19 @@
 		"moduleResolution": "Bundler",
 		"strict": true,
 		"skipLibCheck": true,
+		"noEmit": true,
 		"baseUrl": ".",
 		"paths": {
 			"@katlux/mcp-core": ["./src/index.ts"],
 			"@katlux/mcp-core/*": ["./src/*"]
 		},
-		"types": ["node", "vitest/globals"]
+		"types": ["node"]
 	},
 	"include": [
-		"src/**/*.ts",
-		"tests/**/*.ts"
+		"src/**/*.ts"
 	],
 	"exclude": [
-		"tests/fixtures/**",
+		"tests/**",
 		"dist/**",
 		"node_modules/**"
 	]

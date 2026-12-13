@@ -22,6 +22,8 @@ const binExt = isWindows ? '.cmd' : ''
 const localBin = `./node_modules/.bin/vitest${binExt}`
 const execCmd = existsSync(localBin) ? localBin : 'vitest'
 
+const isChanged = rawArgs.some(arg => arg === '--changed' || arg.startsWith('--changed='))
+
 // Build arguments: ensure --run and --reporter=agent unless caller specified another reporter
 const args = ['run']
 
@@ -62,14 +64,21 @@ proc.on('close', code => {
 	const output = stdout + '\n' + stderr
 
 	if (code === 0) {
-		if (output.includes('No test files found') || output.includes('No tests found')) {
-			console.log('✔ No tests found for specified filter/changes (0 run)')
+		const testsMatch = output.match(/Tests\s+([^\n]+)/i)
+		const hasNoTests = output.includes('No test files found') || output.includes('No tests found')
+		const allSkipped = Boolean(testsMatch && /\bskipped\b/i.test(testsMatch[1]) && !/\bpassed\b/i.test(testsMatch[1]))
+
+		if (hasNoTests || (isChanged && allSkipped)) {
+			if (isChanged) {
+				console.error('⚠ Warning: --changed ran 0 active tests (0 passed). Run a targeted test file or full suite to verify.')
+				process.exit(1)
+			}
+			console.warn('⚠ No tests found for specified filter (0 run)')
 			process.exit(0)
 		}
 
 		// Extract clean summary
 		const filesMatch = output.match(/Test Files\s+([^\n]+)/i)
-		const testsMatch = output.match(/Tests\s+([^\n]+)/i)
 		const durationMatch = output.match(/Duration\s+([^\n]+)/i)
 
 		const files = filesMatch ? filesMatch[1].trim() : 'passed'

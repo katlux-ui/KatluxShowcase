@@ -171,7 +171,7 @@ export function validateChangelog(changelogPath, releasePlan = [], options = {})
 	const hasVersionedSection = releaseHeadingMatches.some(m => m[1].toLowerCase() !== 'unreleased')
 	if (!hasVersionedSection && !willAutoGenerate) throw new Error('CHANGELOG validation failed: no released version entries found in CHANGELOG.md.')
 
-	const unreleasedMatch = content.match(/^##\s+\[Unreleased\]\s*\n([\s\S]*?)(?=^##\s+\[|\Z)/im)
+	const unreleasedMatch = content.match(/^##\s+\[Unreleased\]\s*\n([\s\S]*?)(?=^##\s+\[|(?![\s\S]))/im)
 	const unreleasedBody = unreleasedMatch ? unreleasedMatch[1].trim() : ''
 	if (!/^[-*]\s+\S+/m.test(content) && !willAutoGenerate) {
 		throw new Error('CHANGELOG validation failed: CHANGELOG.md contains no bullet entries describing changes.')

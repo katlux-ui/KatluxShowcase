@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { defineComponent, ref } from 'vue'
+import { defineComponent } from 'vue'
 import { RequestProvider, RequestProviderRegistry, CFlatClientDataProvider } from '@katlux/providers'
 import { useRequestProvider } from '#toolkit/composables/useRequestProvider'
 import { useUnregisterProvider } from '#toolkit/composables/useUnregisterProvider'

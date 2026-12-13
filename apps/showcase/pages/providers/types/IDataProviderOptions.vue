@@ -92,6 +92,11 @@ KTabs
 							td true
 							td Automatically re-fetches after a #[code delete] call.
 						tr
+							td maxCandidateRefillPages
+							td number
+							td 3
+							td (Server-side) Bounded maximum of sequential server page fetches per page load or range fill during encrypted candidate verification (hard cap: 20).
+						tr
 							td locale
 							td string
 							td undefined

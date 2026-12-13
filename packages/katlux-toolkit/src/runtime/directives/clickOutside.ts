@@ -1,23 +1,6 @@
-import { unref, type ObjectDirective, type DirectiveBinding, type ComponentPublicInstance, type Ref } from 'vue'
+import { isRef, type ObjectDirective, type DirectiveBinding } from 'vue'
+import type { IClickOutsideOptions, TExtraInsideTarget, TUnwrappedExtraInsideTarget } from '@katlux/toolkit/types'
 import { resolveElements } from '../utils/dom'
-
-interface ClickOutsideBinding extends DirectiveBinding {
-  value: (event: Event) => void
-}
-
-type ExtraInsideTarget =
-  | string
-  | Node
-  | HTMLElement
-  | Ref<unknown>
-  | ComponentPublicInstance
-  | { $el?: unknown }
-  | ((target: HTMLElement) => boolean);
-
-interface ClickOutsideOptions {
-  handler: (event: Event) => void;
-  extraInside?: ExtraInsideTarget | ExtraInsideTarget[];
-}
 
 function isNodeOrPathMatch(node: Node | null | undefined, target: EventTarget | null, path: EventTarget[]): boolean {
   if (!node) return false;
@@ -27,7 +10,7 @@ function isNodeOrPathMatch(node: Node | null | undefined, target: EventTarget | 
 }
 
 function matchesExtraInside(
-  extraInside: ExtraInsideTarget | ExtraInsideTarget[] | undefined,
+  extraInside: TExtraInsideTarget | TExtraInsideTarget[] | undefined,
   target: HTMLElement,
   path: EventTarget[]
 ): boolean {
@@ -35,7 +18,7 @@ function matchesExtraInside(
   const entries = Array.isArray(extraInside) ? extraInside : [extraInside];
 
   for (const rawEntry of entries) {
-    const entry = unref(rawEntry as any);
+    const entry = (isRef(rawEntry) ? rawEntry.value : rawEntry) as TUnwrappedExtraInsideTarget;
     if (!entry) continue;
     if (typeof entry === 'string') {
       if (typeof document !== 'undefined') {
@@ -85,7 +68,7 @@ export const clickOutside: ObjectDirective = {
 
       // Support for extra 'inside' area(s)
       let handler: (event: Event) => void;
-      let extraInside: ClickOutsideOptions['extraInside'];
+      let extraInside: IClickOutsideOptions['extraInside'];
       const value = currentBinding.value;
       if (typeof value === 'function') {
         handler = value;

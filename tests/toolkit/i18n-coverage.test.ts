@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { builtInLocales, en, tr } from '../../packages/katlux-toolkit/src/runtime/composables/locales'
-import { useKatluxI18n, defaultKatluxTranslations } from '../../packages/katlux-toolkit/src/runtime/composables/useKatluxI18n'
+import { builtInLocales, en, tr } from '#toolkit/composables/locales'
+import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 describe('Katlux i18n Translation & Coverage Tests (DEBT-002)', () => {
 	const originalAppConfig = (globalThis as any).useAppConfig

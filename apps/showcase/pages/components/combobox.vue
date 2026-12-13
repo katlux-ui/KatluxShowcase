@@ -329,7 +329,7 @@ KTabs
 	const selectedItem = ref(items[2])
 	const selectedId = ref('Cherry')
 
-	const validState = ref<any>(null)
+	const validState = ref<'success' | 'warning' | 'error' | null>(null)
 	const validText = ref('Please select an item')
 	const selectedVal = ref(null)
 
@@ -347,7 +347,7 @@ KTabs
 	}))
 	const largePaginatedDataProvider = new CFlatClientDataProvider({ pageSize: 20 })
 	largePaginatedDataProvider.setData(largeItems)
-	const selectedVirtualItem = ref<any>(null)
+	const selectedVirtualItem = ref<number | string | null>(null)
 
 	// Encrypted Combobox DataProvider
 	const encryptedComboboxItems = [
@@ -368,7 +368,7 @@ KTabs
 		}
 	})
 
-	const selectedEncryptedOption = ref<any>(1)
+	const selectedEncryptedOption = ref<number | string | null>(1)
 	const sampleEncryptedComboboxRow = ref('Encrypting in-memory options...')
 	const sampleDecryptedComboboxRow = ref('Decrypting selected option...')
 
@@ -376,19 +376,19 @@ KTabs
 		const inactive = encryptedComboboxProvider.allData?.[1]
 		if (inactive) {
 			sampleEncryptedComboboxRow.value = JSON.stringify({
-				id: (inactive as any).id,
-				label: (inactive as any).label,
-				secretToken: (inactive as any).secretToken,
-				environment: (inactive as any).environment
+				id: inactive.id,
+				label: inactive.label,
+				secretToken: inactive.secretToken,
+				environment: inactive.environment
 			}, null, 2)
 		}
 		const active = encryptedComboboxProvider.pageData?.[0]
 		if (active) {
 			sampleDecryptedComboboxRow.value = JSON.stringify({
-				id: (active as any).id,
-				label: (active as any).label,
-				secretToken: (active as any).secretToken,
-				environment: (active as any).environment
+				id: active.id,
+				label: active.label,
+				secretToken: active.secretToken,
+				environment: active.environment
 			}, null, 2)
 		}
 	}
@@ -438,19 +438,19 @@ KTabs
 		font-size: 12px;
 		font-weight: 600;
 		&.badge-encrypted {
-			background: rgba(239, 68, 68, 0.12);
-			color: #dc2626;
-			border: 1px solid rgba(239, 68, 68, 0.25);
+			background: var(--error-color-light);
+			color: var(--red-900);
+			border: 1px solid var(--red-300);
 		}
 		&.badge-decrypted {
-			background: rgba(16, 185, 129, 0.12);
-			color: #059669;
-			border: 1px solid rgba(16, 185, 129, 0.25);
+			background: var(--success-color-light);
+			color: var(--green-900);
+			border: 1px solid var(--green-300);
 		}
 		&.badge-info {
-			background: rgba(59, 130, 246, 0.12);
-			color: #2563eb;
-			border: 1px solid rgba(59, 130, 246, 0.25);
+			background: var(--info-color-light);
+			color: var(--blue-900);
+			border: 1px solid var(--blue-300);
 		}
 	}
 	.inspector-grid {

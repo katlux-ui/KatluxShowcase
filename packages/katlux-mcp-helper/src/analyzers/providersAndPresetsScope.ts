@@ -2,7 +2,7 @@
  * Handlers for Katlux-specific 'providers' and 'presets' scopes of katlux_inspect_project.
  */
 
-import { MAX_TEXT_CHARS, type IWorkspaceIndex, type IProviderFact } from '@katlux/mcp-core'
+import { getScopeCharBudget, type IWorkspaceIndex, type IProviderFact } from '@katlux/mcp-core'
 import { analyzePresets } from './presetAnalyzer.js'
 
 export function handleProvidersScope(
@@ -73,11 +73,12 @@ export function handleProvidersScope(
 		: `[providers] Matched providers: ${results.length}${showingRange}`
 	outputBlocks.push(header)
 
+	const charBudget = getScopeCharBudget('providers', false)
 	let currentChars = header.length
 	let truncatedCount = 0
 
 	for (let i = 0; i < sliced.length; i++) {
-		if (currentChars >= MAX_TEXT_CHARS) {
+		if (currentChars >= charBudget) {
 			truncatedCount = results.length - (startIdx + i)
 			break
 		}
@@ -188,7 +189,7 @@ export function handlePresetsScope(
 
 	const lines: string[] = [
 		`Active Preset: ${analysis.activePreset} (cascade: ${analysis.cascade.join(' -> ')})`,
-		`Discovered Presets (${analysis.presets.length}):`
+		`Presets (${analysis.presets.length}):`
 	]
 
 	for (const p of analysis.presets) {
@@ -196,7 +197,7 @@ export function handlePresetsScope(
 	}
 
 	const showingOStr = (offset > 0 || overrides.length > limit) ? ` (showing ${startO + 1}–${endO} of ${overrides.length})` : ''
-	lines.push(`\nPreset Component Overrides (${overrides.length}${showingOStr}):`)
+	lines.push(`\nPreset Overrides (${overrides.length}${showingOStr}):`)
 	if (overrides.length === 0) {
 		lines.push(`  None`)
 	} else {
@@ -216,7 +217,7 @@ export function handlePresetsScope(
 	}
 
 	const showingTStr = (offset > 0 || tokens.length > limit) ? ` (showing ${startT + 1}–${endT} of ${tokens.length})` : ''
-	lines.push(`\nCSS Variables & Design Tokens (${tokens.length}${showingTStr}):`)
+	lines.push(`\nDesign Tokens (${tokens.length}${showingTStr}):`)
 	if (tokens.length === 0) {
 		lines.push(`  None`)
 	} else {

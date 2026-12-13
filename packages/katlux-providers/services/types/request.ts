@@ -11,14 +11,14 @@ export type TServerRequestEvent =
 	| H3Event
 	| {
 			headers?: Headers | Record<string, string | string[] | undefined> | { get?(name: string): string | null | undefined }
-			node?: { req?: any; res?: any }
-			context?: Record<string, any>
-			[key: string]: any
+			node?: { req?: unknown; res?: unknown }
+			context?: Record<string, unknown>
+			[key: string]: unknown
 	  }
 
 export interface IRequestOptions {
 	method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
-	body?: any
+	body?: unknown
 	headers?: Record<string, string>
 	cacheStrategy?: ECacheStrategy
 	lifetime?: number // milliseconds
@@ -84,7 +84,7 @@ export interface IQueuedRequest {
 	url: string
 	options?: IRequestOptions
 	instance: RequestProvider
-	context?: any
+	context?: unknown
 	resolve?: (value: unknown) => void
 	reject?: (error: Error) => void
 }
@@ -93,8 +93,8 @@ export interface InFlightSubscriber {
 	id: number
 	signal?: AbortSignal
 	cleanup?: () => void
-	resolve: (val: any) => void
-	reject: (err: any) => void
+	resolve: (val: unknown) => void
+	reject: (err: unknown) => void
 }
 
 export interface InFlightBridge {

@@ -164,3 +164,26 @@ export interface IWorkflowInspectArgs {
 	repair?: boolean
 }
 
+export type TSubsystemRole = 'primary' | 'test-companion' | 'doc-companion'
+
+export interface ISubsystemRef {
+	key: string
+	label: string
+	role: TSubsystemRole
+}
+
+export interface ICriterionCluster {
+	criteriaIndices: number[]
+	subsystems: string[]
+	tokens: string[]
+}
+
+export interface IConcernAnalysisResult {
+	allowed: boolean
+	reasons: string[]
+	referencedFiles: string[]
+	primarySubsystems: ISubsystemRef[]
+	clusters: ICriterionCluster[]
+}
+
+
