@@ -1,6 +1,6 @@
 # [TASK-238] Add opt-in POST JSON-body query transport for encrypted server filters
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/DataProvider/CAPIFlatServerDataProvider.ts`, `CAPITreeServerDataProvider.ts`)

@@ -9,3 +9,4 @@
 | [BUG-128](./tasks/BUG-128-enforce-maxcachedbatches-eviction-during-capiflatclientdataprovi.md) | Enforce maxCachedBatches eviction during CAPIFlatClientDataProvider initial streaming | P2 (Medium) | [x] CLOSED | 4/4 |
 | [TASK-236](./tasks/TASK-236-return-pbkdf2-iterations-from-ckeymanager-derivations-and-suppor.md) | Return PBKDF2 iterations from CKeyManager derivations | P1 (High) | [x] CLOSED | 5/5 |
 | [TASK-237](./tasks/TASK-237-add-library-level-edge-cloudflare-workers-pbkdf2-runtime-limit-h.md) | Document edge/serverless PBKDF2 recommendations in showcase docs, MCP, and skills without a hardcoded limit | P2 (Medium) | [x] CLOSED | 4/4 |
+| [TASK-238](./tasks/TASK-238-add-opt-in-post-json-body-query-transport-for-encrypted-server-f.md) | Add opt-in POST JSON-body query transport for encrypted server filters | P2 (Medium) | [x] CLOSED | 5/5 |

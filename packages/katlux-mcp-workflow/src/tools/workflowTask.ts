@@ -157,7 +157,8 @@ function runCompletionGates(
 		const res = safeExec({
 			command: 'npm',
 			args: ['run', gate.script],
-			cwd: pinnedRoot
+			cwd: pinnedRoot,
+			timeoutMs: process.env.KATLUX_MCP_EXEC_TIMEOUT_MS ? undefined : 300_000
 		})
 		if (!res.ok) {
 			if (res.securityBlocked || res.rateLimited) {
