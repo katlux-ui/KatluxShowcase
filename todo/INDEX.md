@@ -66,6 +66,7 @@
 | `[TASK-248]` | `[ ] TODO` | `v0.5.0-alpha` | Release Pipeline | Enforce coverage thresholds in release preflight (publish.mjs) | [TASK-248](tasks/TASK-248-enforce-coverage-thresholds-in-release-preflight-publish-mjs.md) |
 | `[TASK-249]` | `[ ] TODO` | `v0.5.0-alpha` | `@katlux/showcase` | Fix static hardcoded passphrase and session token in /api/demoCryptoSession | [TASK-249](tasks/TASK-249-fix-static-hardcoded-passphrase-and-session-token-in-api-democry.md) |
 | `[TASK-250]` | `[ ] TODO` | `TBD` | — | Umbrella: Track uncompleted issues from November 25th evaluation | [TASK-250](tasks/TASK-250-umbrella-track-uncompleted-issues-from-november-25th-evaluation.md) |
+| `[TASK-251]` | `[ ] TODO` | `TBD` | `@katlux/mcp-workflow` | Add token-efficient git status and per-file commit diff to workflow MCP | [TASK-251](tasks/TASK-251-add-token-efficient-git-status-and-per-file-commit-diff-to-workf.md) |
 
 ---
 
