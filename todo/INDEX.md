@@ -59,6 +59,13 @@
 | `[TASK-249]` | `[ ] TODO` | `v0.5.0-alpha` | `@katlux/showcase` | Fix static hardcoded passphrase and session token in /api/demoCryptoSession | [TASK-249](tasks/TASK-249-fix-static-hardcoded-passphrase-and-session-token-in-api-democry.md) |
 | `[TASK-250]` | `[ ] TODO` | `TBD` | — | Umbrella: Track uncompleted issues from November 25th evaluation | [TASK-250](tasks/TASK-250-umbrella-track-uncompleted-issues-from-november-25th-evaluation.md) |
 | `[TASK-251]` | `[ ] TODO` | `TBD` | `@katlux/mcp-workflow` | Add token-efficient git status and per-file commit diff to workflow MCP | [TASK-251](tasks/TASK-251-add-token-efficient-git-status-and-per-file-commit-diff-to-workf.md) |
+| `[TASK-252]` | `[ ] TODO` | `TBD` | Repository-wide umbrella | Umbrella: Open-source readiness gate (everything to verify before going public) | [TASK-252](tasks/TASK-252-umbrella-open-source-readiness-gate-everything-to-verify-before.md) |
+| `[TASK-252-01]` | `[ ] TODO` | `TBD` | Root markdown and community files | Open-source readiness: review all markdown docs and add community files | [TASK-252-01](tasks/TASK-252-01-open-source-readiness-review-all-markdown-docs-and-add-community.md) |
+| `[TASK-252-02]` | `[ ] TODO` | `TBD` | Repository history and tracked files | Open-source readiness: secret, history and privacy scans and public-content decisions | [TASK-252-02](tasks/TASK-252-02-open-source-readiness-secret-history-and-privacy-scans-and-publi.md) |
+| `[TASK-252-03]` | `[ ] TODO` | `TBD` | npm packages and GitHub repository settings | Open-source readiness: dependency, licence, npm and GitHub supply-chain checks | [TASK-252-03](tasks/TASK-252-03-open-source-readiness-dependency-licence-npm-and-github-supply-c.md) |
+| `[TASK-252-04]` | `[ ] TODO` | `TBD` | `@katlux/mcp-workflow`, `@katlux/mcp-core`, showcase server | Open-source readiness: land or defer open security tasks and re-run security review | [TASK-252-04](tasks/TASK-252-04-open-source-readiness-land-or-defer-open-security-tasks-and-re-r.md) |
+| `[TASK-252-05]` | `[ ] TODO` | `TBD` | `@katlux/providers` encryption and showcase docs | Open-source readiness: documented and tested encryption migration across Katlux versions | [TASK-252-05](tasks/TASK-252-05-open-source-readiness-documented-and-tested-encryption-migration.md) |
+| `[TASK-252-06]` | `[ ] TODO` | `TBD` | Release pipeline and showcase site | Open-source readiness: clean-clone verification, release dry-run and launch sign-off | [TASK-252-06](tasks/TASK-252-06-open-source-readiness-clean-clone-verification-release-dry-run-a.md) |
 
 ---
 
