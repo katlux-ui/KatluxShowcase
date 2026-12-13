@@ -97,6 +97,26 @@ KTabs
 							td 3
 							td (Server-side) Bounded maximum of sequential server page fetches per page load or range fill during encrypted candidate verification (hard cap: 20).
 						tr
+							td queryMethod
+							td 'GET' | 'POST'
+							td 'GET'
+							td (Server-side API) HTTP method used for query/filter requests. Defaults to 'GET' URL query string; set to 'POST' to transmit query payloads in the JSON request body.
+						tr
+							td queryUrl
+							td string
+							td undefined
+							td (Server-side API) Optional dedicated endpoint URL used when query requests run via POST JSON body, avoiding collisions with POST create() on apiUrl.
+						tr
+							td filterTransport
+							td 'query' | 'body' | 'auto'
+							td 'query'
+							td (Server-side API) Opt-in query/filter transport mode: 'query' (always GET query string), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when the resolved URL exceeds queryLengthThreshold).
+						tr
+							td queryLengthThreshold
+							td number
+							td 2048
+							td (Server-side API) URL character-length threshold used when filterTransport is 'auto'.
+						tr
 							td locale
 							td string
 							td undefined

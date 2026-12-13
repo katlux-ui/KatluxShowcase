@@ -143,7 +143,11 @@ provider.setAPIUrl('/api/users')`
 			{ name: 'pageSize', type: 'number', description: 'Page size requested from server (default: 15). Set <= 0 for unpaged mode.' },
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache strategy (ServerSession, BrowserSession, Memory)' },
 			{ name: 'cacheLifetime', type: 'number', description: 'Cache TTL in ms' },
-			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' }
+			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' },
+			{ name: 'queryMethod', type: "'GET' | 'POST'", description: "Opt-in HTTP method for read queries (default: 'GET'). Set to 'POST' to transmit pagination, sort, and rewritten encrypted filters in the JSON request body." },
+			{ name: 'queryUrl', type: 'string', description: 'Optional dedicated endpoint URL for POST JSON-body query requests so read queries do not collide with POST create() on apiUrl' },
+			{ name: 'filterTransport', type: "'query' | 'body' | 'auto'", description: "Opt-in query transport mode: 'query' (default GET), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when resolved GET URL exceeds queryLengthThreshold)" },
+			{ name: 'queryLengthThreshold', type: 'number', description: "URL character-length threshold for filterTransport: 'auto' (default: 2048)" }
 		],
 		methods: [
 			{ name: 'loadPageData', signature: '() => Promise<void>', description: 'Fetches current page from backend' },
@@ -249,7 +253,11 @@ provider.setAPIUrl('/api/tree-nodes')`
 			{ name: 'pageSize', type: 'number', description: 'Page size requested from server (default: 10). Set <= 0 for unpaged mode.' },
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache strategy (ServerSession, BrowserSession, Memory)' },
 			{ name: 'cacheLifetime', type: 'number', description: 'Cache TTL in ms' },
-			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' }
+			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' },
+			{ name: 'queryMethod', type: "'GET' | 'POST'", description: "Opt-in HTTP method for read queries (default: 'GET'). Set to 'POST' to transmit pagination, sort, and rewritten encrypted filters in the JSON request body." },
+			{ name: 'queryUrl', type: 'string', description: 'Optional dedicated endpoint URL for POST JSON-body query requests so read queries do not collide with POST create() on apiUrl' },
+			{ name: 'filterTransport', type: "'query' | 'body' | 'auto'", description: "Opt-in query transport mode: 'query' (default GET), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when resolved GET URL exceeds queryLengthThreshold)" },
+			{ name: 'queryLengthThreshold', type: 'number', description: "URL character-length threshold for filterTransport: 'auto' (default: 2048)" }
 		],
 		methods: [
 			{ name: 'setPageDataHandler', signature: '(handler: TTreePageDataHandler<TRow>) => void', description: 'Registers custom async handler for hierarchical page data' },
@@ -288,7 +296,11 @@ provider.setPageDataHandler(async (page, size, filter, sort, treeParams) => {
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache strategy (ServerSession, BrowserSession, Memory)' },
 			{ name: 'cacheLifetime', type: 'number', description: 'Cache TTL in ms' },
 			{ name: 'refreshOnMutation', type: 'boolean', description: 'Reload data after mutations (default: true)' },
-			{ name: 'encryption', type: 'IProviderEncryptionOptions', description: 'Optional payload/field encryption configuration' }
+			{ name: 'encryption', type: 'IProviderEncryptionOptions', description: 'Optional payload/field encryption configuration' },
+			{ name: 'queryMethod', type: "'GET' | 'POST'", description: "Opt-in HTTP method for tree read queries (default: 'GET'). Set to 'POST' to transmit tree and encrypted filter payloads in the JSON request body." },
+			{ name: 'queryUrl', type: 'string', description: 'Optional dedicated endpoint URL for POST JSON-body tree queries so read queries do not collide with POST create() on apiUrl' },
+			{ name: 'filterTransport', type: "'query' | 'body' | 'auto'", description: "Opt-in query transport mode: 'query' (default GET), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when resolved GET URL exceeds queryLengthThreshold)" },
+			{ name: 'queryLengthThreshold', type: 'number', description: "URL character-length threshold for filterTransport: 'auto' (default: 2048)" }
 		],
 		methods: [
 			{ name: 'setAPIUrl', signature: '(url: string) => void', description: 'Sets API endpoint URL and triggers initial tree load; rewrites outbound encrypted filters and guards encrypted sort clauses (rewriting range-bucketed fields and rejecting unindexed encrypted sorts with ERR_ENCRYPTED_SORT_UNSUPPORTED)' },
@@ -326,14 +338,14 @@ provider.setAPIUrl('/api/v1/taxonomy')`
 			{ name: 'deduplicate', type: 'boolean', description: 'Toggle in-flight GET request deduplication (default: true)' }
 		],
 		methods: [
-			{ name: 'registerRequest', signature: '<T>(url: string, options?: IRequestOptions) => Promise<T>', description: 'Executes a deduplicated request, enqueues offline mutations, or notifies tagged providers' },
-			{ name: 'request', signature: '<T>(url: string, options?: IRequestOptions) => Promise<T>', description: 'Executes an HTTP request with caching, SSR cookie forwarding, and payload encryption' },
+			{ name: 'registerRequest', signature: '<T>(url: string, options?: IRequestOptions) => Promise<T>', description: 'Executes a deduplicated request (GET or POST with isQuery: true), enqueues offline mutations, or notifies tagged providers' },
+			{ name: 'request', signature: '<T>(url: string, options?: IRequestOptions) => Promise<T>', description: 'Executes an HTTP request with caching (GET or isQuery: true), SSR cookie forwarding, and payload encryption' },
 			{ name: 'setEncryption', signature: '(encryption?: IProviderEncryptionOptions) => void', description: 'Configures payload/field encryption and registers client-only WeakRef cipher lookup' },
 			{ name: 'clearEncryption', signature: '() => void', description: 'Disposes cached ciphers, removes encryption config, and unregisters from client cipher lookup' },
 			{ name: 'dispose', signature: '() => void', description: 'Clears encryption, unregisters from RequestProviderRegistry, and releases cached request state and callbacks' },
 			{ name: 'setContextResolver', signature: '(resolver?: (options?: IRequestOptions) => any) => void', description: 'Static per-request SSR context resolver with isolated fallback to AsyncLocalStorage (never captured at setup time)' },
 			{ name: 'resolveCipherProvider', signature: '(kid?: string) => IEncryptionProvider | undefined', description: 'Static client-only strict cipher lookup by exact kid (returns undefined in SSR, on missing kid, or on ambiguous multi-provider lookup)' },
-			{ name: 'refresh', signature: '(hardRefresh?: boolean) => Promise<any>', description: 'Re-runs the last recorded GET request with optional cache bypass' }
+			{ name: 'refresh', signature: '(hardRefresh?: boolean) => Promise<any>', description: 'Re-runs the last recorded GET or isQuery request with optional cache bypass' }
 		],
 		cachingSupported: true,
 		encryptionSupported: true,

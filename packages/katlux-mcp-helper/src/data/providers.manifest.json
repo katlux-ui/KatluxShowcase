@@ -465,6 +465,26 @@
         "name": "maxCandidateRefillPages",
         "type": "number",
         "description": "Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta"
+      },
+      {
+        "name": "queryMethod",
+        "type": "'GET' | 'POST'",
+        "description": "Opt-in HTTP method for read queries (default: 'GET'). Set to 'POST' to transmit pagination, sort, and rewritten encrypted filters in the JSON request body."
+      },
+      {
+        "name": "queryUrl",
+        "type": "string",
+        "description": "Optional dedicated endpoint URL for POST JSON-body query requests so read queries do not collide with POST create() on apiUrl"
+      },
+      {
+        "name": "filterTransport",
+        "type": "'query' | 'body' | 'auto'",
+        "description": "Opt-in query transport mode: 'query' (default GET), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when resolved GET URL exceeds queryLengthThreshold)"
+      },
+      {
+        "name": "queryLengthThreshold",
+        "type": "number",
+        "description": "URL character-length threshold for filterTransport: 'auto' (default: 2048)"
       }
     ],
     "methods": [
@@ -752,6 +772,26 @@
         "name": "maxCandidateRefillPages",
         "type": "number",
         "description": "Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta"
+      },
+      {
+        "name": "queryMethod",
+        "type": "'GET' | 'POST'",
+        "description": "Opt-in HTTP method for read queries (default: 'GET'). Set to 'POST' to transmit pagination, sort, and rewritten encrypted filters in the JSON request body."
+      },
+      {
+        "name": "queryUrl",
+        "type": "string",
+        "description": "Optional dedicated endpoint URL for POST JSON-body query requests so read queries do not collide with POST create() on apiUrl"
+      },
+      {
+        "name": "filterTransport",
+        "type": "'query' | 'body' | 'auto'",
+        "description": "Opt-in query transport mode: 'query' (default GET), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when resolved GET URL exceeds queryLengthThreshold)"
+      },
+      {
+        "name": "queryLengthThreshold",
+        "type": "number",
+        "description": "URL character-length threshold for filterTransport: 'auto' (default: 2048)"
       }
     ],
     "methods": [
@@ -856,6 +896,26 @@
         "name": "encryption",
         "type": "IProviderEncryptionOptions",
         "description": "Optional payload/field encryption configuration"
+      },
+      {
+        "name": "queryMethod",
+        "type": "'GET' | 'POST'",
+        "description": "Opt-in HTTP method for tree read queries (default: 'GET'). Set to 'POST' to transmit tree and encrypted filter payloads in the JSON request body."
+      },
+      {
+        "name": "queryUrl",
+        "type": "string",
+        "description": "Optional dedicated endpoint URL for POST JSON-body tree queries so read queries do not collide with POST create() on apiUrl"
+      },
+      {
+        "name": "filterTransport",
+        "type": "'query' | 'body' | 'auto'",
+        "description": "Opt-in query transport mode: 'query' (default GET), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when resolved GET URL exceeds queryLengthThreshold)"
+      },
+      {
+        "name": "queryLengthThreshold",
+        "type": "number",
+        "description": "URL character-length threshold for filterTransport: 'auto' (default: 2048)"
       }
     ],
     "methods": [
@@ -961,12 +1021,12 @@
       {
         "name": "registerRequest",
         "signature": "<T>(url: string, options?: IRequestOptions) => Promise<T>",
-        "description": "Executes a deduplicated request, enqueues offline mutations, or notifies tagged providers"
+        "description": "Executes a deduplicated request (GET or POST with isQuery: true), enqueues offline mutations, or notifies tagged providers"
       },
       {
         "name": "request",
         "signature": "<T>(url: string, options?: IRequestOptions) => Promise<T>",
-        "description": "Executes an HTTP request with caching, SSR cookie forwarding, and payload encryption"
+        "description": "Executes an HTTP request with caching (GET or isQuery: true), SSR cookie forwarding, and payload encryption"
       },
       {
         "name": "setEncryption",
@@ -996,7 +1056,7 @@
       {
         "name": "refresh",
         "signature": "(hardRefresh?: boolean) => Promise<any>",
-        "description": "Re-runs the last recorded GET request with optional cache bypass"
+        "description": "Re-runs the last recorded GET or isQuery request with optional cache bypass"
       }
     ],
     "cachingSupported": true,

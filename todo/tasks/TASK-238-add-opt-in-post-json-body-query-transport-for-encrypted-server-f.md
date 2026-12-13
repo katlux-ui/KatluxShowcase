@@ -36,8 +36,8 @@ A mandatory GET-to-POST switch was previously rejected in TASK-213 to preserve R
 
 ## 4. Acceptance Criteria
 
-- [ ] CAPIFlatServerDataProvider and CAPITreeServerDataProvider support an explicit opt-in POST JSON-body query transport option (keeping GET as the default for backward compatibility) so blind-index tokens and range-bucket labels are not forced into URL query strings
-- [ ] Large encrypted filter payloads (e.g. 120+ email tokens producing >8 KB as a query string) transmit reliably via the POST body transport without exceeding URL length limits or embedding tokens in the request URL
-- [ ] Cache keys, request deduplication, and bindRequestContextAad behave deterministically when the POST query transport is active
-- [ ] Unit tests cover flat and tree API server providers in both default GET and opt-in POST query modes
-- [ ] Showcase docs, MCP manifests (npm --workspace=@katlux/mcp-helper run build:manifests), and skill files are updated; npm run ai:test and npm run ai:check pass
+- [x] CAPIFlatServerDataProvider and CAPITreeServerDataProvider support an explicit opt-in POST JSON-body query transport option (keeping GET as the default for backward compatibility) so blind-index tokens and range-bucket labels are not forced into URL query strings
+- [x] Large encrypted filter payloads (e.g. 120+ email tokens producing >8 KB as a query string) transmit reliably via the POST body transport without exceeding URL length limits or embedding tokens in the request URL
+- [x] Cache keys, request deduplication, and bindRequestContextAad behave deterministically when the POST query transport is active
+- [x] Unit tests cover flat and tree API server providers in both default GET and opt-in POST query modes
+- [x] Showcase docs, MCP manifests (npm --workspace=@katlux/mcp-helper run build:manifests), and skill files are updated; npm run ai:test and npm run ai:check pass
