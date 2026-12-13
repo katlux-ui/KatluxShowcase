@@ -2,10 +2,12 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/DataProvider/CAPIFlatServerDataProvider.ts`, `CAPITreeServerDataProvider.ts`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:26:58.297Z
+- **Updated**: 2026-12-13
 
 ---
 
@@ -25,6 +27,8 @@ CAPIFlatServerDataProvider and CAPITreeServerDataProvider always transmit rewrit
 ---
 
 ## 3. Notes
+
+This task is a subtask of TASK-250.
 
 A mandatory GET-to-POST switch was previously rejected in TASK-213 to preserve REST ergonomics. This task adds an opt-in POST JSON-body transport (and/or optional URL-length threshold) without breaking default GET endpoints.
 

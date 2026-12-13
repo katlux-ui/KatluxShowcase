@@ -2,10 +2,12 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/showcase` (`apps/showcase/pages/providers/encryption/blind-index-search.vue`, `apps/showcase/pages/components/datatable.vue`)
 - **Type**: `Documentation`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:26:58.642Z
+- **Updated**: 2026-12-13
 
 ---
 
@@ -25,6 +27,8 @@ Although .agents/skills/katlux-providers/providers/encryption-searchable.md and 
 ---
 
 ## 3. Notes
+
+This task is a subtask of TASK-250.
 
 Skill files (.agents/skills/katlux-providers/providers/encryption-searchable.md and encryption-threat-model.md) were already updated, but public showcase pages were missed. Also clean up internal task/RFC references on blind-index-search.vue:162 while editing that section.
 

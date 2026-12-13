@@ -2,10 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.6.0-alpha`
+- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: `@katlux/toolkit` & `@katlux/preset-modern` (virtual dataset preset templates)
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:42:16.109Z
+- **Updated**: 2026-12-13
 
 ---
 

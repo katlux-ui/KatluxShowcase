@@ -2,10 +2,12 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/CSearchIndex.ts`, `packages/katlux-providers/services/DataProvider/AEncryptedClientProvider.ts`)
 - **Type**: `Performance`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:26:58.465Z
+- **Updated**: 2026-12-13
 
 ---
 
@@ -25,6 +27,8 @@ Client-side searchable indexing in CSearchIndex and AEncryptedClientProvider._in
 ---
 
 ## 3. Notes
+
+This task is a subtask of TASK-250.
 
 Previously noted as deferred in TASK-213. Target benchmark from audit: 2,000 rows x 3 fields (~250,000 tokens) currently takes ~7.2 s and ~26.6 MB.
 

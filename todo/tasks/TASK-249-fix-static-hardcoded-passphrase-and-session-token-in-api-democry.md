@@ -2,11 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.5.0-alpha`
+- **Target Milestone**: `v0.6.0-alpha`
+- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: `@katlux/showcase` (`apps/showcase/server/api/demoCryptoSession.get.ts`, `apps/showcase/server/utils/demoCrypto.ts`, `apps/showcase/server/api/encryptedDataList.get.ts`)
 - **Type**: `Security`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T15:00:46.154Z
+- **Updated**: 2026-12-13
 
 ---
 

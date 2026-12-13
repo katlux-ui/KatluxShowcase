@@ -2,10 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.6.0-alpha`
+- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: `@katlux/block-charts` (`packages/katlux-block-charts/**`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:34:13.969Z
+- **Updated**: 2026-12-13
 
 ---
 

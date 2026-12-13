@@ -2,11 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.5.0-alpha`
+- **Target Milestone**: `v0.6.0-alpha`
+- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: `@katlux/mcp-core` (`packages/katlux-mcp-core/src/index.ts`)
 - **Type**: `Security`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:52:47.694Z
+- **Updated**: 2026-12-13
 
 ---
 

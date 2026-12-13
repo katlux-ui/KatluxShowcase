@@ -2,11 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
+- **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/mcp-helper` (`packages/katlux-mcp-helper/src/data/encryption.manifest.json`), `@katlux/providers` tests
 - **Type**: `Bugfix`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:08:11.591Z
+- **Updated**: 2026-12-13
 
 ---
 
@@ -33,6 +35,8 @@ The existing recipe guard test (`packages/katlux-providers/tests/EncryptionProvi
 ---
 
 ## 3. Notes
+
+This task is a subtask of TASK-250.
 
 Found during verification of the external security review follow-ups. Remaining low-severity sibling observation (not in scope here): `CTreeClientDataProvider._decryptedNodeMap` is hard-coded to `CLruMap(5000)` and ignores `encryption.maxDecryptedCacheSize`; correctness is covered by on-demand decryption but the setting does not fully apply to tree providers — track separately if desired.
 

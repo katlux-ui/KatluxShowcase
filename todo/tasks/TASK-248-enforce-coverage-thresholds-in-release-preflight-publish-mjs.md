@@ -2,11 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `v0.5.0-alpha`
+- **Target Milestone**: `v0.6.0-alpha`
+- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: Release Pipeline (`scripts/publish/versioningAndPlans.mjs`, `tests/release/publish.test.ts`)
 - **Type**: `Release`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T15:00:27.041Z
+- **Updated**: 2026-12-13
 
 ---
 
