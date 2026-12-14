@@ -2,6 +2,7 @@ import { ref, watch, computed, type Ref } from 'vue'
 import type { TDataRow } from '@katlux/providers'
 import type { KDataIteratorLayout, KDataIteratorProps, KDataIteratorEmits } from '../../../../types'
 import { useDataProvider } from '../../composables/useDataProvider'
+import { areRowArraysEqual } from './KDatatable.logic'
 
 export type { KDataIteratorLayout, KDataIteratorProps, KDataIteratorEmits } from '../../../../types'
 
@@ -74,7 +75,7 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 	})
 
 	watch(() => props.selectedRows, (val) => {
-		if (val !== undefined && val !== selectedRows.value) {
+		if (val !== undefined && !areRowArraysEqual(val, selectedRows.value)) {
 			selectedRows.value = val
 		}
 	})
@@ -100,26 +101,45 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 			if (selectAll.value) {
 				selectAll.value = false
 				selectedRows.value = []
-				emit?.('update:selectAll', false)
-				emit?.('update:selectedRows', [])
 			}
 			emit?.('update:filter', newVal)
 		}
 	}, { deep: true })
 
 	let lastSyncedSelectAll: boolean = Boolean(selectAll.value)
+	let hasPresetSelectedRowsUpdate = false
+	let lastEmittedSelectedRows: TDataRow[] | undefined
+
+	const setSelectedRowsFromPreset = (val: TDataRow[]) => {
+		if (val !== selectedRows.value) {
+			hasPresetSelectedRowsUpdate = true
+			selectedRows.value = val
+		}
+	}
 
 	// When selectAll is toggled by user:
 	watch(() => selectAll.value, (newVal) => {
 		if (newVal === lastSyncedSelectAll) return
 		lastSyncedSelectAll = newVal
-		selectedRows.value = []
+		const skipSelectedSync = hasPresetSelectedRowsUpdate
+		hasPresetSelectedRowsUpdate = false
+		if (!skipSelectedSync) {
+			selectedRows.value = []
+		}
 		emit?.('update:selectAll', newVal)
 	})
 
 	// When selectedRows change, emit
 	watch(() => selectedRows.value, (newVal) => {
-		emit?.('update:selectedRows', newVal || [])
+		if (hasPresetSelectedRowsUpdate) {
+			queueMicrotask(() => {
+				hasPresetSelectedRowsUpdate = false
+			})
+		}
+		const normalized = newVal || []
+		if (areRowArraysEqual(normalized, lastEmittedSelectedRows)) return
+		lastEmittedSelectedRows = [...normalized]
+		emit?.('update:selectedRows', normalized)
 	})
 
 	const activeLayout = ref<KDataIteratorLayout>(props.layout === 'grid' ? 'grid' : 'list')
@@ -162,6 +182,7 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 		setCurrentPage,
 		setPageSize,
 		setLayout,
-		setColumns
+		setColumns,
+		setSelectedRowsFromPreset
 	}
 }

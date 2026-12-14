@@ -21,14 +21,20 @@ Track completion of BUG-124..BUG-132 and TASK-236..TASK-249 from the November 25
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+- Subtask `TASK-250-01`: Unify `KDatatable` and `KDataIterator` virtual dataset, selection, and pagination into headless logic layer (`todo/tasks/TASK-250-01-unify-kdatatable-and-kdataiterator-virtual-dataset-selection-and.md`).
+
+---
+
+## 4. Acceptance Criteria
 
 - [x] BUG-124: Fix options-object constructor recipes in encryption MCP manifest and extend recipe guard test
 - [x] BUG-125: Embed PBKDF2 iterations in stream cipher header and restore legacy v1 310k decryption compatibility
 - [x] BUG-126: Fix showcase docs classifying national IDs, SSNs, and phone numbers as high-entropy safe for blind indexing
 - [x] BUG-127: Bound CTreeServerDataProvider._rangeCache with CLruMap to prevent unbounded cache growth
 - [x] BUG-128: Enforce maxCachedBatches eviction during CAPIFlatClientDataProvider initial streaming
-- [ ] BUG-129: Fix duplicate selection and pagination event emissions in KDatatable and KDataIterator
+- [x] BUG-129: Fix duplicate selection and pagination event emissions in KDatatable and KDataIterator
 - [ ] BUG-130: Surface useVirtualDataset window fetch errors in KDatatable, KDataIterator, and KTree presets
 - [ ] BUG-131: Fix KDatePicker formatted string model losing format context in calendar highlight and input comparison
 - [ ] BUG-132: Route active BUG and DEBT items into their own sections in todo/INDEX.md

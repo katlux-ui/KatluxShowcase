@@ -33,7 +33,7 @@ const props = withDefaults(defineProps<KDataIteratorProps>(), {
 
 const emit = defineEmits<KDataIteratorEmits>()
 
-const { selectedRows, selectAll, activeLayout, activeColumns, currentPage, pageSize, setCurrentPage, setPageSize, setLayout, setColumns } = useKDataIteratorLogic(props, emit)
+const { selectedRows, selectAll, activeLayout, activeColumns, currentPage, pageSize, setCurrentPage, setPageSize, setLayout, setColumns, setSelectedRowsFromPreset } = useKDataIteratorLogic(props, emit)
 
 const slots = useSlots()
 const mergedSlots = computed(() => ({
@@ -69,7 +69,7 @@ const templateProps = computed(() => ({
 }))
 
 const updateSelectedRows = (val: TDataRow[]) => {
-	selectedRows.value = val
+	setSelectedRowsFromPreset(val)
 }
 const updateSelectAll = (val: boolean) => {
 	selectAll.value = val

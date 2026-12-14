@@ -15,6 +15,15 @@ export const KDatatableDefaultProps = {
 	buffer: 5,
 }
 
+export function areRowArraysEqual(a: TDataRow[] | undefined, b: TDataRow[] | undefined): boolean {
+	if (a === b) return true
+	if (!a || !b || a.length !== b.length) return false
+	for (let i = 0; i < a.length; i++) {
+		if (a[i] !== b[i]) return false
+	}
+	return true
+}
+
 export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmits) {
 	const {
 		pageData,
@@ -101,7 +110,7 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 
 	if (!isRef(props.selectedRows)) {
 		watch(() => props.selectedRows, (val) => {
-			if (val !== undefined && val !== selectedRows.value) {
+			if (val !== undefined && !areRowArraysEqual(val, selectedRows.value)) {
 				selectedRows.value = val
 			}
 		})
@@ -130,7 +139,7 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 
 	if (!isRef(props.unselectedRows)) {
 		watch(() => props.unselectedRows, (val) => {
-			if (val !== undefined && val !== unselectedRows.value) {
+			if (val !== undefined && !areRowArraysEqual(val, unselectedRows.value)) {
 				unselectedRows.value = val
 			}
 		})
@@ -158,15 +167,30 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 				selectAll.value = false
 				unselectedRows.value = []
 				selectedRows.value = []
-				emit?.('update:selectAll', false)
-				emit?.('update:unselectedRows', [])
-				emit?.('update:selectedRows', [])
 			}
 			emit?.('update:filter', newVal)
 		}
 	}, { deep: true })
 
 	let lastSyncedSelectAll: boolean = Boolean(selectAll.value)
+	let hasPresetSelectedRowsUpdate = false
+	let hasPresetUnselectedRowsUpdate = false
+	let lastEmittedSelectedRows: TDataRow[] | undefined
+	let lastEmittedUnselectedRows: TDataRow[] | undefined
+
+	const setSelectedRowsFromPreset = (val: TDataRow[]) => {
+		if (val !== selectedRows.value) {
+			hasPresetSelectedRowsUpdate = true
+			selectedRows.value = val
+		}
+	}
+
+	const setUnselectedRowsFromPreset = (val: TDataRow[]) => {
+		if (val !== unselectedRows.value) {
+			hasPresetUnselectedRowsUpdate = true
+			unselectedRows.value = val
+		}
+	}
 
 	const extractRowsArray = (val: unknown): TDataRow[] | null => {
 		const resolved = isRef(val)
@@ -194,18 +218,26 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 	watch(() => selectAll.value, (newVal) => {
 		if (newVal === lastSyncedSelectAll) return
 		lastSyncedSelectAll = newVal
-		if (selectAllScope.value === 'dataset') {
+		const skipSelectedSync = hasPresetSelectedRowsUpdate
+		const skipUnselectedSync = hasPresetUnselectedRowsUpdate
+		hasPresetSelectedRowsUpdate = false
+		hasPresetUnselectedRowsUpdate = false
+		if (!skipUnselectedSync && selectAllScope.value === 'dataset') {
 			unselectedRows.value = []
-			selectedRows.value = []
-		} else {
-			const currentRows = getTargetRows()
-			if (newVal === false) {
-				const pageIds = new Set(currentRows.map(getRowId))
-				selectedRows.value = selectedRows.value.filter((r: TDataRow) => !pageIds.has(getRowId(r)))
+		}
+		if (!skipSelectedSync) {
+			if (selectAllScope.value === 'dataset') {
+				selectedRows.value = []
 			} else {
-				const currentSelectedIds = new Set(selectedRows.value.map(getRowId))
-				const newSelections = currentRows.filter((r: TDataRow) => !currentSelectedIds.has(getRowId(r)))
-				selectedRows.value = [...selectedRows.value, ...newSelections]
+				const currentRows = getTargetRows()
+				if (newVal === false) {
+					const pageIds = new Set(currentRows.map(getRowId))
+					selectedRows.value = selectedRows.value.filter((r: TDataRow) => !pageIds.has(getRowId(r)))
+				} else {
+					const currentSelectedIds = new Set(selectedRows.value.map(getRowId))
+					const newSelections = currentRows.filter((r: TDataRow) => !currentSelectedIds.has(getRowId(r)))
+					selectedRows.value = [...selectedRows.value, ...newSelections]
+				}
 			}
 		}
 		emit?.('update:selectAll', newVal)
@@ -213,11 +245,27 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 
 	// When selectedRows change, emit
 	watch(() => selectedRows.value, (newVal) => {
-		emit?.('update:selectedRows', newVal || [])
+		if (hasPresetSelectedRowsUpdate) {
+			queueMicrotask(() => {
+				hasPresetSelectedRowsUpdate = false
+			})
+		}
+		const normalized = newVal || []
+		if (areRowArraysEqual(normalized, lastEmittedSelectedRows)) return
+		lastEmittedSelectedRows = [...normalized]
+		emit?.('update:selectedRows', normalized)
 	})
 
 	watch(() => unselectedRows.value, (newVal) => {
-		emit?.('update:unselectedRows', newVal || [])
+		if (hasPresetUnselectedRowsUpdate) {
+			queueMicrotask(() => {
+				hasPresetUnselectedRowsUpdate = false
+			})
+		}
+		const normalized = newVal || []
+		if (areRowArraysEqual(normalized, lastEmittedUnselectedRows)) return
+		lastEmittedUnselectedRows = [...normalized]
+		emit?.('update:unselectedRows', normalized)
 	})
 
 	watch(() => selectAllScope.value, (newVal) => {
@@ -237,6 +285,8 @@ export function useKDatatableLogic(props: KDatatableProps, emit?: KDatatableEmit
 		setPageSize,
 		setSortList,
 		setFilter,
+		setSelectedRowsFromPreset,
+		setUnselectedRowsFromPreset,
 		getRowKey,
 		pageData: pageRows
 	}

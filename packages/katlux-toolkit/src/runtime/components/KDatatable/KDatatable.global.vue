@@ -40,7 +40,9 @@ const {
 	currentPage,
 	pageSize,
 	setCurrentPage,
-	setPageSize
+	setPageSize,
+	setSelectedRowsFromPreset,
+	setUnselectedRowsFromPreset
 } = useKDatatableLogic(props, emit)
 
 const presetComponent = usePresetComponent('KDatatable', DatatableDefault)
@@ -78,24 +80,25 @@ const templateProps = computed(() => ({
 }))
 
 const updateSelectedRows = (val: TDataRow[]) => {
-	selectedRows.value = val
+	setSelectedRowsFromPreset(val)
 }
 const updateSelectAll = (val: boolean) => {
 	selectAll.value = val
 }
 const updateUnselectedRows = (val: TDataRow[]) => {
-	unselectedRows.value = val
+	setUnselectedRowsFromPreset(val)
 }
 const updateSelectAllScope = (val: 'page' | 'dataset') => {
 	selectAllScope.value = val
 }
 const updateCurrentPage = (val: number) => {
 	setCurrentPage(val)
-	emit('update:currentPage', val)
+	if (props.virtualScroll) {
+		emit('update:currentPage', val)
+	}
 }
 const updatePageSize = (val: number) => {
 	setPageSize(val)
-	emit('update:pageSize', val)
 }
 </script>
 

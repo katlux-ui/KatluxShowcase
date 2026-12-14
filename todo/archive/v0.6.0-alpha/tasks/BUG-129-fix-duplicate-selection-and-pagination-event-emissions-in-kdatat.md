@@ -1,14 +1,14 @@
 # [BUG-129] Fix duplicate selection and pagination event emissions in KDatatable and KDataIterator
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.6.0-alpha`
-- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: `@katlux/toolkit` (`packages/katlux-toolkit/src/runtime/components/KDatatable/**`)
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:42:07.463Z
-- **Updated**: 2026-12-13
+- **Updated**: 2026-12-14
+- **Closed At**: 2026-12-14T12:14:06.221Z
 
 ---
 
@@ -32,7 +32,7 @@ Selection and pagination update events are emitted twice in `KDatatable` and `KD
 
 ## 3. Acceptance Criteria
 
-- [ ] Changing dpFilter while selectAll is true in KDatatable and KDataIterator emits update:selectAll, update:selectedRows, and update:unselectedRows at most once per transition
-- [ ] Toggling selectAll via handleSelectAll in KDatatable and KDataIterator emits update:selectedRows once rather than twice
-- [ ] Changing currentPage or pageSize via KPagination in KDatatable (non-virtual mode) emits update:currentPage and update:pageSize once rather than twice
-- [ ] Regression unit tests assert exact single-emit counts; npm run ai:test and npm run ai:check pass
+- [x] Changing dpFilter while selectAll is true in KDatatable and KDataIterator emits update:selectAll, update:selectedRows, and update:unselectedRows at most once per transition
+- [x] Toggling selectAll via handleSelectAll in KDatatable and KDataIterator emits update:selectedRows once rather than twice
+- [x] Changing currentPage or pageSize via KPagination in KDatatable (non-virtual mode) emits update:currentPage and update:pageSize once rather than twice
+- [x] Regression unit tests assert exact single-emit counts; npm run ai:test and npm run ai:check pass
