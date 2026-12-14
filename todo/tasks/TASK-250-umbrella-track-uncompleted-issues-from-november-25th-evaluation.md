@@ -5,7 +5,7 @@
 - **Type**: `task`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T15:05:46.126Z
-- **Updated**: 2026-12-13
+- **Updated**: 2026-12-14
 
 ---
 
@@ -23,16 +23,16 @@ Track completion of BUG-124..BUG-132 and TASK-236..TASK-249 from the November 25
 
 ## 3. Acceptance Criteria
 
-- [ ] BUG-124: Fix options-object constructor recipes in encryption MCP manifest and extend recipe guard test
-- [ ] BUG-125: Embed PBKDF2 iterations in stream cipher header and restore legacy v1 310k decryption compatibility
-- [ ] BUG-126: Fix showcase docs classifying national IDs, SSNs, and phone numbers as high-entropy safe for blind indexing
-- [ ] BUG-127: Bound CTreeServerDataProvider._rangeCache with CLruMap to prevent unbounded cache growth
-- [ ] BUG-128: Enforce maxCachedBatches eviction during CAPIFlatClientDataProvider initial streaming
+- [x] BUG-124: Fix options-object constructor recipes in encryption MCP manifest and extend recipe guard test
+- [x] BUG-125: Embed PBKDF2 iterations in stream cipher header and restore legacy v1 310k decryption compatibility
+- [x] BUG-126: Fix showcase docs classifying national IDs, SSNs, and phone numbers as high-entropy safe for blind indexing
+- [x] BUG-127: Bound CTreeServerDataProvider._rangeCache with CLruMap to prevent unbounded cache growth
+- [x] BUG-128: Enforce maxCachedBatches eviction during CAPIFlatClientDataProvider initial streaming
 - [ ] BUG-129: Fix duplicate selection and pagination event emissions in KDatatable and KDataIterator
 - [ ] BUG-130: Surface useVirtualDataset window fetch errors in KDatatable, KDataIterator, and KTree presets
 - [ ] BUG-131: Fix KDatePicker formatted string model losing format context in calendar highlight and input comparison
 - [ ] BUG-132: Route active BUG and DEBT items into their own sections in todo/INDEX.md
-- [ ] TASK-236: Return PBKDF2 iterations from CKeyManager derivations and support legacy 310k blind-index key migration
+- [x] TASK-236: Return PBKDF2 iterations from CKeyManager derivations and support legacy 310k blind-index key migration
 - [x] TASK-237: Add library-level edge/Cloudflare Workers PBKDF2 runtime limit handling and edge KDF constant in @katlux/providers
 - [x] TASK-238: Add opt-in POST JSON-body query transport for encrypted server filters
 - [ ] TASK-239: Optimize client-side CSearchIndex indexing CPU time and memory footprint
