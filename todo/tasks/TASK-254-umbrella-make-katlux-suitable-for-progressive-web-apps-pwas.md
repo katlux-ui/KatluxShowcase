@@ -2,12 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.6.0-alpha`
+- **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/providers`
 - **Type**: `Feature`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-14T23:53:04.829Z
+- **Updated**: 2026-12-15
 
 ---
 
