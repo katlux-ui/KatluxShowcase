@@ -52,6 +52,7 @@ import {
 
 export type { IUseVirtualDatasetOptions, IUseVirtualDatasetReturn } from '@katlux/toolkit/types'
 export { getTreeBranchRows, getTreeAncestorIds } from './virtualDataset/treeSelectionHelpers'
+export { formatVirtualErrorMessage } from './virtualDataset/cacheStateHelpers'
 
 /**
  * Centralized composable bridge connecting Katlux DataProviders with virtual scrolling,
@@ -442,6 +443,23 @@ export function useVirtualDataset<T = TDataRow>(
 		}
 
 		if (pendingPages.size > 0) processPageQueue()
+	}
+
+	const retry = async (): Promise<void> => {
+		if (failedPages.value.size > 0) {
+			failedPages.value = new Map()
+		}
+		windowError.value = null
+		if (toValue(options.virtualScroll)) {
+			if (dpBridge.error.value && typeof dpBridge.loadPageData === 'function') {
+				await dpBridge.loadPageData()
+			}
+			ensureVisiblePagesLoaded()
+			return
+		}
+		if (typeof dpBridge.loadPageData === 'function') {
+			await dpBridge.loadPageData()
+		}
 	}
 
 	if (getCurrentScope()) {
@@ -990,7 +1008,7 @@ export function useVirtualDataset<T = TDataRow>(
 		effectivePageSize, dpFields,
 		setCurrentPage: dpBridge.setCurrentPage, setPageSize: dpBridge.setPageSize,
 		setFilter: dpBridge.setFilter, setSortList: dpBridge.setSortList,
-		refresh: dpBridge.refresh, loadPageData: dpBridge.loadPageData,
+		refresh: dpBridge.refresh, loadPageData: dpBridge.loadPageData, retry,
 		getState: dpBridge.getState, setState: dpBridge.setState
 	}
 }

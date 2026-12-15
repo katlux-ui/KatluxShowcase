@@ -44,10 +44,19 @@
 					v-for="(row, index) in displayRows" 
 					:key="getRowKey(row, startIndex + index)"
 					:data-index="startIndex + index"
+					:class="{ 'is-error': Boolean(row?.__error) }"
 					:style="getRowStyle(row, startIndex + index)"
 				)
-					slot(name="row" :row="row" :index="startIndex + index" :rowActions="props.rowActions")
-						slot(:row="row" :index="startIndex + index" :rowActions="props.rowActions")
+					template(v-if="row?.__error")
+						component(v-if="errorSlot" :is="errorSlot" :error="row.error ?? error" :row="row" :retry="retry")
+						slot(v-else name="error" :error="row.error ?? error" :row="row" :retry="retry")
+							.k-virtual-error-state(role="alert")
+								KIcon(iconname="warning" :width="16" :height="16")
+								span.k-virtual-error-message {{ formatVirtualErrorMessage(row.error ?? error, t('Failed to load data')) }}
+								KButton(size="small" type="light" @click="retry") {{ t('Retry') }}
+					template(v-else)
+						slot(name="row" :row="row" :index="startIndex + index" :rowActions="props.rowActions")
+							slot(:row="row" :index="startIndex + index" :rowActions="props.rowActions")
 			.k-virtual-spacer.is-bottom(aria-hidden="true")
 
 		//- Traditional paginated mode
@@ -69,6 +78,13 @@
 				:datasetRows="inMemoryDatasetRows"
 			)
 			KPagination(v-if="!props.virtualScroll" :dataProvider="props.dataProvider" :urlPageParam="props.urlPageParam" @update:currentPage="emit('update:currentPage', $event)" @update:pageSize="emit('update:pageSize', $event)")
+	.k-data-iterator-error(v-if="!isLoading && !hasData && error" role="alert")
+		component(v-if="errorSlot" :is="errorSlot" :error="error" :retry="retry")
+		slot(v-else name="error" :error="error" :retry="retry")
+			.k-virtual-error-state
+				KIcon(iconname="warning" :width="16" :height="16")
+				span.k-virtual-error-message {{ formatVirtualErrorMessage(error, t('Failed to load data')) }}
+				KButton(size="small" type="light" @click="retry") {{ t('Retry') }}
 	span.no-record(v-if="showNoRecord") {{ t('No record') }}
 </template>
 
@@ -76,7 +92,7 @@
 import { computed, ref, watch, type Component, type Slot } from 'vue'
 import type { ADataProvider, IKDatatableAction, IDataFilter, TDataRow } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
-import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
+import { useVirtualDataset, formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'
 import { normalizeIteratorColumns, type KDataIteratorLayout } from '#toolkit/components/KDatatable/KDataIterator.logic'
 
 const { t } = useKatluxI18n()
@@ -198,6 +214,8 @@ const {
 	dpRowCount,
 	dpLoading,
 	dpInitialLoad,
+	error,
+	retry,
 	activeFilter,
 	rowIdKey,
 	getRowKey
@@ -213,6 +231,8 @@ const {
 	unselectedRows,
 	selectAllScope
 })
+
+const errorSlot = computed(() => props.slots?.error)
 
 const onKeyDownDown = () => {
 	if (containerRef.value) {
@@ -231,8 +251,8 @@ const onKeyDownUp = () => {
 }
 
 const isLoading = computed(() => props.loading || dpLoading.value || dpInitialLoad.value || false)
-const hasData = computed(() => (props.virtualScroll ? iteratorItems.value.length > 0 : pageRows.value.length > 0))
-const showNoRecord = computed(() => !isLoading.value && !hasData.value)
+const hasData = computed(() => (props.virtualScroll ? (displayRows.value.length > 0 || iteratorItems.value.length > 0) : pageRows.value.length > 0))
+const showNoRecord = computed(() => !isLoading.value && !hasData.value && !error.value)
 
 const getRowStyle = (row: TDataRow, index: number): Record<string, string> | undefined => {
 	if (typeof props.itemHeight !== 'function') return undefined
@@ -285,6 +305,22 @@ const getRowStyle = (row: TDataRow, index: number): Record<string, string> | und
 		padding: 1rem;
 		text-align: center;
 		color: var(--font-color-secondary, #6b7280);
+	}
+
+	.k-data-iterator-error,
+	.k-data-iterator-item.is-error {
+		.k-virtual-error-state {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: var(--gap-sm, 8px);
+			padding: var(--gap-sm, 8px) var(--gap-md, 16px);
+			border-radius: var(--border-radius-md, 8px);
+			border: 1px solid var(--error-color, #ef4444);
+			background-color: var(--error-color-light, #fef2f2);
+			color: var(--error-color, #ef4444);
+			flex-wrap: wrap;
+		}
 	}
 
 	.k-data-iterator-virtual-container {

@@ -262,6 +262,14 @@ KTabs
 							td #[code (index: number) => void]
 							td Smoothly scrolls container to a specific row index
 						tr
+							td error
+							td #[code Ref&lt;unknown&gt;]
+							td Reactive error from the backing provider or failed virtual window fetches
+						tr
+							td retry
+							td #[code () => Promise&lt;void&gt;]
+							td Clears failed window pages and retries visible or active dataset loads
+						tr
 							td invalidateCache
 							td #[code () => void]
 							td Evicts and resets the row delivery cache

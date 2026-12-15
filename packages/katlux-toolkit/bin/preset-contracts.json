@@ -925,7 +925,7 @@
     "typeImports": [
       "import type { ADataProvider, IKDatatableAction, IDataFilter, TDataRow } from '@katlux/providers'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
-      "import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'",
+      "import { useVirtualDataset, formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'",
       "import { normalizeIteratorColumns, type KDataIteratorLayout } from '#toolkit/components/KDatatable/KDataIterator.logic'"
     ]
   },
@@ -1078,7 +1078,7 @@
     "typeImports": [
       "import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
-      "import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'"
+      "import { useVirtualDataset, formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'"
     ]
   },
   "KDatePicker": {
@@ -2685,7 +2685,7 @@
       "import type { ADataProvider, ITreeDataProvider, TTreeRow } from '@katlux/providers'",
       "import type { IDataProviderLike } from '@katlux/toolkit/types'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
-      "import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'"
+      "import { useVirtualDataset, formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'"
     ]
   },
   "KTreePicker": {

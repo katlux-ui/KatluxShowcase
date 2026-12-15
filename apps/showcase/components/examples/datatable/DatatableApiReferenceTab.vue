@@ -119,6 +119,9 @@ KGrid(direction="column")
 				tr
 					td header-[fieldName]
 					td Custom render slot for a specific column header (Props: field)
+				tr
+					td error
+					td Custom error fallback rendered for failed virtual rows or failed dataset loads (Props: error, row, retry)
 	KPanel
 		template(#header) Events
 		p.api-description Listen to component state changes.

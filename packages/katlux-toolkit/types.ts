@@ -519,6 +519,7 @@ export interface IUseVirtualDatasetReturn<T = TDataRow> {
 	setSortList: (sortList: IDataSort[], immediate?: boolean) => void | Promise<void>
 	refresh: () => Promise<void> | void
 	loadPageData: () => Promise<void> | void
+	retry: () => Promise<void>
 	getState: () => IDataProviderState<T>
 	setState: (partial: Partial<IDataProviderState<T>>) => void
 }

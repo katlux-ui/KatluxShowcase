@@ -243,6 +243,9 @@ KTabs
 						tr
 							td default
 							td Fallback slot for node content (Props: node, data)
+						tr
+							td error
+							td Custom error fallback rendered for failed virtual tree rows or failed tree loads (Props: error, row, retry)
 			KPanel
 				template(#header) Events
 				p.api-description Listen to node interactions.

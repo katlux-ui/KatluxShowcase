@@ -232,3 +232,22 @@ export function classifyVirtualStateChange(params: {
 	return 'invalidate'
 }
 
+/**
+ * Formats an unknown dataset/window fetch error into a displayable message with i18n fallback.
+ */
+export function formatVirtualErrorMessage(err: unknown, fallback: string): string {
+	if (err instanceof Error && err.message.trim().length > 0) {
+		return err.message
+	}
+	if (typeof err === 'string' && err.trim().length > 0) {
+		return err
+	}
+	if (err && typeof err === 'object' && 'message' in err) {
+		const msg = (err as { message?: unknown }).message
+		if (typeof msg === 'string' && msg.trim().length > 0) {
+			return msg
+		}
+	}
+	return fallback
+}
+

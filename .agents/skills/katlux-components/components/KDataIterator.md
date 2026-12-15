@@ -42,6 +42,7 @@
 | Slot | Scope | Description |
 | --- | --- | --- |
 | `#row` | `{ row: Record<string, unknown>, rowActions: IKDatatableAction[] }` | Custom template for each data item |
+| `#error` | `{ error: unknown, row?: Record<string, unknown>, retry: () => Promise<void> }` | Custom error fallback rendered for failed virtual window items or failed dataset loads |
 
 ---
 

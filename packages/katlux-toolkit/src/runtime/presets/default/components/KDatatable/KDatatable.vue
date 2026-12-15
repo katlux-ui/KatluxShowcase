@@ -33,7 +33,14 @@
 						th(v-if="props.rowActions && props.rowActions.length > 0")
 
 				tbody
-					tr.empty-row(v-if="!isLoading && (!datatableItems || datatableItems.length === 0)")
+					tr.error-row(v-if="!isLoading && error && (!datatableItems || datatableItems.length === 0)")
+						td.error-state(:colspan="Math.max(1, totalColspan)" role="alert")
+							component(v-if="errorSlot" :is="errorSlot" :error="error" :retry="retry")
+							.k-virtual-error-inline(v-else)
+								KIcon(iconname="warning" :width="16" :height="16")
+								span.k-virtual-error-message {{ formatVirtualErrorMessage(error, t('Failed to load data')) }}
+								KButton(size="small" type="light" @click="retry") {{ t('Retry') }}
+					tr.empty-row(v-else-if="!isLoading && (!datatableItems || datatableItems.length === 0)")
 						td.empty-state(:colspan="totalColspan")
 							span(v-if="dpFilter?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
 							span(v-else) {{ props.emptyStateText || t('No result') }}
@@ -46,37 +53,44 @@
 					tr(
 						v-for="(row, index) in displayRows"
 						:key="getRowKey(row, index)"
-						:class="{ 'selected': isRowSelected(row), 'active-focus': focusedIndex === (props.virtualScroll ? startIndex + index : index), 'alt-row': (props.virtualScroll ? (startIndex + index) % 2 === 1 : index % 2 === 1) }"
+						:class="{ 'k-error-row': Boolean(row?.__error), 'selected': !row?.__error && isRowSelected(row), 'active-focus': focusedIndex === (props.virtualScroll ? startIndex + index : index), 'alt-row': (props.virtualScroll ? (startIndex + index) % 2 === 1 : index % 2 === 1) }"
 						:style="getRowStyle(row, index)"
 					)
-						td.check(v-if="props.bulkActions && props.bulkActions.length > 0")
-							KCheckbox(:model-value="isRowSelected(row)" :indeterminate="isRowIndeterminate(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
-						td(
-							v-for="visibleField in visibleFields || dpFields"
-							:key="visibleField"
-							:data-field="visibleField"
-							:style="getColumnStyle(visibleField)"
-						)
-							span.cell-skeleton(v-if="row?.__encrypted || isCellEncrypted(row?.[visibleField])" aria-hidden="true")
-							component(v-else-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
-							span(v-else) {{ row[visibleField] }}
-						td.rowAction(v-if="props.rowActions && props.rowActions.length > 0") 
-							template(v-for="rowAction in props.rowActions" :key="rowAction.label")
-								KTooltip(
-									v-if="!rowAction.visible || rowAction.visible(row)"
-									:text="rowAction.label"
-									:disabled="!(rowAction.iconOnly || !!rowAction.icon)"
-								)
-									KButton(
-										size="small" 
-										:type="rowAction.type || 'default'"
-										:iconOnly="rowAction.iconOnly || !!rowAction.icon"
-										:aria-label="rowAction.label"
-										@click="rowAction.action(row)"
+						td.error-state(v-if="row?.__error" :colspan="Math.max(1, totalColspan)" role="alert")
+							component(v-if="errorSlot" :is="errorSlot" :error="row.error ?? error" :row="row" :retry="retry")
+							.k-virtual-error-inline(v-else)
+								KIcon(iconname="warning" :width="16" :height="16")
+								span.k-virtual-error-message {{ formatVirtualErrorMessage(row.error ?? error, t('Failed to load data')) }}
+								KButton(size="small" type="light" @click="retry") {{ t('Retry') }}
+						template(v-else)
+							td.check(v-if="props.bulkActions && props.bulkActions.length > 0")
+								KCheckbox(:model-value="isRowSelected(row)" :indeterminate="isRowIndeterminate(row)" @update:model-value="toggleRow(row)" :idKey="rowIdKey")
+							td(
+								v-for="visibleField in visibleFields || dpFields"
+								:key="visibleField"
+								:data-field="visibleField"
+								:style="getColumnStyle(visibleField)"
+							)
+								span.cell-skeleton(v-if="row?.__encrypted || isCellEncrypted(row?.[visibleField])" aria-hidden="true")
+								component(v-else-if="getCellSlot(visibleField)" :is="getCellSlot(visibleField)" :row="row" :field="visibleField" :value="row[visibleField]")
+								span(v-else) {{ row[visibleField] }}
+							td.rowAction(v-if="props.rowActions && props.rowActions.length > 0") 
+								template(v-for="rowAction in props.rowActions" :key="rowAction.label")
+									KTooltip(
+										v-if="!rowAction.visible || rowAction.visible(row)"
+										:text="rowAction.label"
+										:disabled="!(rowAction.iconOnly || !!rowAction.icon)"
 									)
-										template(#icon v-if="rowAction.icon")
-											KIcon(:iconname="rowAction.icon" :width="16" :height="16")
-										template(#default v-if="!rowAction.iconOnly && !rowAction.icon") {{rowAction.label}} 
+										KButton(
+											size="small" 
+											:type="rowAction.type || 'default'"
+											:iconOnly="rowAction.iconOnly || !!rowAction.icon"
+											:aria-label="rowAction.label"
+											@click="rowAction.action(row)"
+										)
+											template(#icon v-if="rowAction.icon")
+												KIcon(:iconname="rowAction.icon" :width="16" :height="16")
+											template(#default v-if="!rowAction.iconOnly && !rowAction.icon") {{rowAction.label}} 
 					tr.k-virtual-spacer.is-bottom(
 						v-if="props.virtualScroll && bottomSpacerHeight > 0"
 						:style="{ '--spacer-height': bottomSpacerHeight + 'px' }"
@@ -91,10 +105,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, type Component, type Slot } from 'vue'
+import { computed, useSlots, type Component, type Slot } from 'vue'
 import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
-import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
+import { useVirtualDataset, formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'
 
 const { t } = useKatluxI18n()
 
@@ -196,6 +210,8 @@ const {
 	handleKeyDown,
 	effectivePageSize,
 	isLoading,
+	error,
+	retry,
 	dpRowCount,
 	dpFilter,
 	dpFields,
@@ -213,6 +229,9 @@ const {
 	unselectedRows,
 	selectAllScope
 })
+
+const slots = useSlots()
+const errorSlot = computed(() => props.cellSlots?.error || slots.error)
 
 const getCellSlot = (fieldName: string) => {
 	const slotName = 'cell-' + fieldName
@@ -334,6 +353,24 @@ const totalColspan = computed(() => {
 					color: var(--font-color-secondary, #64748b);
 					white-space: normal;
 				}
+				td.error-state {
+					text-align: center;
+					padding: 6px 12px;
+					color: var(--error-color, #ef4444);
+					background-color: var(--error-color-light, #fef2f2);
+					white-space: normal;
+
+					.k-virtual-error-inline {
+						display: inline-flex;
+						align-items: center;
+						justify-content: center;
+						gap: var(--gap-sm, 8px);
+						flex-wrap: wrap;
+					}
+				}
+			}
+			tr.error-row td.error-state {
+				padding: 16px 20px;
 			}
 		}
 	}

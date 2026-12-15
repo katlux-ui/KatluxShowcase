@@ -1059,6 +1059,10 @@
       {
         "name": "#row",
         "description": "Custom template for each data item"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered for failed virtual window items or failed dataset loads"
       }
     ],
     "events": [
@@ -1251,6 +1255,10 @@
       {
         "name": "#header-[field]",
         "description": "Custom header renderer"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered for failed virtual rows or failed dataset loads"
       }
     ],
     "events": [
@@ -3222,6 +3230,10 @@
       {
         "name": "#default",
         "description": "Fallback for #item slot"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered for failed virtual tree rows or failed tree loads"
       }
     ],
     "events": [

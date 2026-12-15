@@ -300,6 +300,10 @@ KTabs
 									td row
 									td { row, index }
 									td Fallback standard row template (alias for default)
+								tr
+									td error
+									td { error, row, retry }
+									td Custom error fallback rendered for failed virtual window items or failed dataset loads
 </template>
 
 <script lang="ts" setup>

@@ -49,7 +49,7 @@
 >   - **Filter Boundary Invariant**: When active filters change on the provider, selection state (`selectAll = false`, `selectedRows = []`, `unselectedRows = []`) automatically resets so selections never leak across different queries.
 >   - **Tree Selection & Symmetric Cascading**: When bound to a tree DataProvider (`CTreeClientDataProvider`, `CTreeServerDataProvider`, etc.), row checkboxes support tri-state `indeterminate` indicators (`isRowIndeterminate`) when only a subset of children are selected, symmetric parent/child cascading (checking all loaded children promotes the parent when no unloaded children remain; unchecking a child unchecks ancestors), and automatic propagation to unloaded server-side children as they expand or page in.
 >
-> - **Virtualization & Preset Architecture**: In both default and modern presets, `KDatatable` delegates viewport calculations, row delivery caching, and selection bridging to the `useVirtualDataset` composable. Custom presets overriding `KDatatable` or `KDataIterator` must consume `useVirtualDataset` from `#toolkit/composables/useVirtualDataset` to maintain zero-copy cascade consistency without duplicating scrolling algorithms.
+> - **Virtualization & Preset Architecture**: In both default and modern presets, `KDatatable` delegates viewport calculations, row delivery caching, and selection bridging to the `useVirtualDataset` composable. When a virtual window fetch or initial load fails, failed rows (`row.__error`) and empty error states render an accessible alert banner with a Retry action (or the `#error` slot) instead of blank rows or empty-dataset messages. Custom presets overriding `KDatatable` or `KDataIterator` must consume `useVirtualDataset` from `#toolkit/composables/useVirtualDataset` to maintain zero-copy cascade consistency without duplicating scrolling algorithms.
 >
 > **Mobile Responsiveness**: The datatable container provides native horizontal scrolling with touch scrolling support (`-webkit-overflow-scrolling: touch`) and `white-space: nowrap` on cells to prevent columns from collapsing awkwardly on small screens. Below `768px`, the table footer automatically stacks vertically to keep bulk actions and pagination cleanly separated.
 
@@ -58,6 +58,7 @@
 | --- | --- | --- |
 | `#cell-[field]` | `{ row: Record<string, unknown>, value: unknown }` | Custom cell renderer |
 | `#header-[field]`| `{ field: string }` | Custom header renderer |
+| `#error` | `{ error: unknown, row?: Record<string, unknown>, retry: () => Promise<void> }` | Custom error fallback rendered for failed virtual rows or failed dataset loads |
 
 ---
 
