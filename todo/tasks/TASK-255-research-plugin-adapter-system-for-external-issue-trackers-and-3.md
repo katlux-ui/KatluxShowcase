@@ -1,33 +1,33 @@
-# [TASK-255] Research: Plugin adapter system for external issue trackers and 3rd-party npm adapters in workflow MCP
+# [TASK-255] Research: Pluggable issue tracker gateway and custom company API plugins in workflow MCP
 
 - **Status**: `[ ] TODO`
-- **Priority**: `P3 (Low)`
+- **Priority**: `P2 (Medium)`
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/mcp-workflow` (`packages/katlux-mcp-workflow/**`)
 - **Type**: `Research`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-15T16:05:08.430Z
-- **Updated**: 2026-12-15
+- **Updated**: 2026-12-16
 
 ---
 
 ## 1. Objective
 
-Currently `@katlux/mcp-workflow` is tightly coupled to local workspace markdown files via `WorkspaceFS`, `parser.ts`, and `indexManager.ts`. Users who manage issues in external tracking systems (e.g., GitHub Issues, Linear, Jira, GitLab) cannot connect workflow MCP tools to those systems, nor can developers author or install custom or 3rd-party npm workflow adapters.
+Currently @katlux/mcp-workflow is coupled to local workspace markdown files via WorkspaceFS, parser.ts, and indexManager.ts. Companies using external or internal issue trackers (Jira, Linear, GitHub Issues, GitLab, Azure DevOps, or custom corporate tracker APIs) cannot connect their issue tracker APIs to AI agents through workflow MCP via a pluggable gateway or custom adapter plugins.
 
-Before designing or implementing an adapter architecture, we must evaluate feasibility and key blockers:
-- Safe loading of 3rd-party npm adapters without executing untrusted workspace `node_modules` code.
-- Semantic mismatches with canonical statuses, sequential IDs, checklists, `archive`/`doctor`, and the concern gate.
-- Prompt injection risks from public remote issues, credential/secret isolation, API rate limits/offline behavior, async refactoring of `handleWorkflowTask`, and `openWorldHint`/`destructiveHint` updates.
+We must design and discuss how to build a pluggable issue-tracker gateway and evaluate its architectural, security, operational, and token-efficiency effects:
+- Pluggable tracker gateway architecture supporting both a zero-code declarative HTTP/webhook company gateway and explicitly pinned adapter plugins without ever scanning or executing workspace node_modules.
+- Schema and capability negotiation across issue trackers (remote IDs, custom workflow statuses, checklists, subtasks, milestones, and local ai:check/ai:test close gates).
+- Effects analysis: context and input token savings compared to multi-dozen-tool raw tracker MCPs, prompt-injection isolation for untrusted remote issue bodies, credential/env isolation, API rate limits/offline fallback, and live tracker mutation governance (openWorldHint/destructiveHint and review-state caps).
 
 ---
 
 ## 2. Scope & Requirements
 
-- Evaluate extracting a storage/tracker adapter contract and capability flags from `packages/katlux-mcp-workflow/src/tools/workflowTask.ts` and `workflowInspect.ts` while keeping local markdown as the built-in default adapter
-- Assess how 3rd-party npm workflow adapters can be configured, registered, and loaded safely under strict anti-workspace-execution plugin boundaries
-- Analyze domain model mapping, credential/secret handling, untrusted remote content tagging, rate limiting, and error/fallback behavior for API-backed issue trackers
+- Design a pluggable IWorkflowTrackerGateway adapter contract and capability flags for packages/katlux-mcp-workflow/src/tools/workflowTask.ts and workflowInspect.ts while preserving local markdown as the default gateway
+- Evaluate declarative HTTP/webhook company gateway configuration vs explicitly pinned CLI adapter plugins under strict zero-workspace-execution boundaries
+- Document architectural, token-saving, security, and workflow governance effects with a phased implementation plan
 
 ---
 
