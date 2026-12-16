@@ -18,7 +18,7 @@
 	KGrid(direction="column" gap="lg")
 		KPanel
 			template(#header) 🔍 Workspace Introspection (#[code katlux_inspect_project])
-			p Indexes Vue, TypeScript, JavaScript, SQL DDL, Drizzle/Prisma/Kysely/Mongoose models, H3/server routes, Git semantic diffs, and task references purely in RAM (never writes cache files to disk).
+			p Indexes Vue, TypeScript, JavaScript, SQL DDL, Drizzle/Prisma/Kysely/Mongoose models, H3/server routes, Git semantic diffs, and task references purely in RAM (never writes cache files to disk), using lazy filesystem watcher dirty-flag invalidation (with automatic mtime delta fallback) and incremental per-file graph patching.
 			ul.scope-list
 				li #[code overview] — Project framework, dependencies, active MCP plugins, and index RAM telemetry
 				li #[code stats] — Index latency, file kind distribution, and token-efficiency diagnostics
@@ -32,7 +32,7 @@
 
 		KPanel
 			template(#header) ⚡ Cross-Plugin Batching (#[code katlux_batch])
-			p Executes heterogeneous calls across Core and every active plugin (#[code @katlux/mcp-helper], #[code @katlux/mcp-workflow]) sequentially in a single tool round-trip (capped at 20 calls per batch, with per-batch rate limits on completion script execution).
+			p Executes heterogeneous calls across Core and every active plugin (#[code @katlux/mcp-helper], #[code @katlux/mcp-workflow]) sequentially in a single tool round-trip with per-batch workspace snapshot coalescing (capped at 20 calls per batch, with per-batch rate limits on completion script execution).
 
 		KPanel
 			template(#header) 🧩 Plugin Extension API (#[code IMcpPlugin])

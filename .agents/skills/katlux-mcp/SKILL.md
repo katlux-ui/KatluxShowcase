@@ -5,7 +5,7 @@ description: Setup, configure, and troubleshoot Katlux MCP servers (@katlux/mcp-
 
 # Katlux MCP Setup & Configuration
 
-Use **one** MCP host entry (`@katlux/mcp-core`) in your editor. At startup, Core builds a single in-memory AST & dependency graph and mounts any co-installed or explicitly passed `@katlux/mcp-*` plugins.
+Use **one** MCP host entry (`@katlux/mcp-core`) in your editor. Core builds an in-memory AST & dependency graph, keeps it fresh with lazy filesystem watcher dirty-flag invalidation (falling back to mtime delta sync when watchers are unavailable) and incremental per-file graph patching, coalesces snapshots inside `katlux_batch`, and mounts any co-installed or explicitly passed `@katlux/mcp-*` plugins.
 
 ---
 

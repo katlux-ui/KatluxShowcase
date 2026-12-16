@@ -3,23 +3,89 @@
  * Never writes to disk.
  */
 
-import { resolve } from 'node:path'
-import { existsSync, statSync } from 'node:fs'
-import { assertInspectableRoot, safeReadFile } from '../utils/pathConfinement.js'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { resolve, dirname } from 'node:path'
+import { existsSync, statSync, watch, type FSWatcher } from 'node:fs'
+import { assertInspectableRoot, isDenylistedPath, safeReadFile } from '../utils/pathConfinement.js'
+import { WorkspaceFS } from '../utils/workspaceFs.js'
+import { GitIgnoreMatcher } from './gitignore.js'
 import {
 	walkProjectWorkspace,
 	extractBasicFileFacts,
 	isInspectableSourceFile,
 	resolveInstalledPackageVersion,
-	evaluatePackageGate
+	evaluatePackageGate,
+	EXCLUDED_DIRS
 } from './scanner.js'
-import { buildProjectGraph } from './graph.js'
+import { buildProjectGraph, patchProjectGraph } from './graph.js'
 import { buildWorkspaceTestSummary } from './analyzers/testAnalyzer.js'
 import { buildWorkspaceI18nSummary } from './analyzers/i18nAnalyzer.js'
 import type { IWorkspaceIndex, IWorkspaceIndexStats, IFileRecord } from './types.js'
 import type { IActivePluginInfo, IWorkspaceEnricher } from '../plugin/types.js'
 
+interface IWorkspaceWatcherState {
+	watcher: FSWatcher | null
+	active: boolean
+	unavailable: boolean
+	dirty: boolean
+	fullRescanNeeded: boolean
+	packageManifestChanged: boolean
+	dirtyPaths: Set<string>
+	idleTimer: ReturnType<typeof setTimeout> | null
+	gitignoreMatcher: GitIgnoreMatcher | null
+}
+
+const MANIFEST_FILES = new Set(['package.json', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb'])
+
+export const MAX_DIRTY_PATHS = 200
+export const WATCHER_IDLE_TTL_MS = 5 * 60 * 1000
+
 const workspaceIndexes = new Map<string, IWorkspaceIndex>()
+const workspaceWatchers = new Map<string, IWorkspaceWatcherState>()
+const inFlightSyncs = new Map<string, Promise<IWorkspaceIndex>>()
+const batchIndexStorage = new AsyncLocalStorage<Map<string, IWorkspaceIndex>>()
+
+export const introspectionCacheHooks = {
+	watch,
+	walkProjectWorkspace
+}
+
+/**
+ * Executes an async or sync callback inside an isolated batch snapshot scope so
+ * repeated `getOrSyncWorkspaceIndex` calls inside a single `katlux_batch` skip walks.
+ */
+export function runWithWorkspaceIndexBatchScope<T>(fn: () => T): T {
+	return batchIndexStorage.run(new Map<string, IWorkspaceIndex>(), fn)
+}
+
+/**
+ * Invalidates the active batch snapshot (e.g. after a mutating tool runs inside a batch).
+ */
+export function invalidateWorkspaceIndexBatchScope(root?: string): void {
+	const store = batchIndexStorage.getStore()
+	if (!store) return
+	if (!root) {
+		store.clear()
+		return
+	}
+	try {
+		const canonical = assertInspectableRoot(root)
+		for (const key of Array.from(store.keys())) {
+			if (key.startsWith(`${canonical}::`)) {
+				store.delete(key)
+			}
+		}
+	} catch {
+		store.clear()
+	}
+}
+
+function refreshProcessMemoryUsage(index: IWorkspaceIndex): void {
+	const mem = process.memoryUsage()
+	index.stats.memory.heapUsed = mem.heapUsed
+	index.stats.memory.heapTotal = mem.heapTotal
+	index.stats.memory.rss = mem.rss
+}
 
 function updateMemoryStats(index: IWorkspaceIndex): void {
 	let filesBytes = 0
@@ -62,12 +128,224 @@ export interface ISyncOptions {
 	timeoutMs?: number
 	perFileTimeoutMs?: number
 	forceCold?: boolean
+	watch?: boolean
+	snapshotTtlMs?: number
 	enrichers?: IWorkspaceEnricher[]
 	activePlugins?: IActivePluginInfo[]
 }
 
 function getEnricherSignature(enrichers: IWorkspaceEnricher[]): string {
 	return enrichers.map(e => e.id).sort().join(',')
+}
+
+function disposeSingleWatcher(canonicalRoot: string): void {
+	const state = workspaceWatchers.get(canonicalRoot)
+	if (!state) return
+	if (state.idleTimer) {
+		clearTimeout(state.idleTimer)
+		state.idleTimer = null
+	}
+	if (state.watcher) {
+		try {
+			state.watcher.close()
+		} catch {
+			// ignore close failures
+		}
+		state.watcher = null
+	}
+	state.active = false
+}
+
+/**
+ * Disposes active filesystem watchers for a workspace root (or all roots).
+ */
+export function disposeWorkspaceWatchers(root?: string): void {
+	if (root) {
+		try {
+			const canonical = assertInspectableRoot(root)
+			disposeSingleWatcher(canonical)
+			workspaceWatchers.delete(canonical)
+		} catch {
+			// ignore
+		}
+		return
+	}
+	for (const canonicalRoot of Array.from(workspaceWatchers.keys())) {
+		disposeSingleWatcher(canonicalRoot)
+	}
+	workspaceWatchers.clear()
+}
+
+function refreshWatcherIdleTimer(canonicalRoot: string, state: IWorkspaceWatcherState): void {
+	if (state.idleTimer) {
+		clearTimeout(state.idleTimer)
+	}
+	const timer = setTimeout(() => {
+		disposeSingleWatcher(canonicalRoot)
+		const cur = workspaceWatchers.get(canonicalRoot)
+		if (cur === state) {
+			workspaceWatchers.delete(canonicalRoot)
+		}
+	}, WATCHER_IDLE_TTL_MS)
+	timer.unref?.()
+	state.idleTimer = timer
+}
+
+function ensureWorkspaceWatcher(canonicalRoot: string): IWorkspaceWatcherState {
+	let state = workspaceWatchers.get(canonicalRoot)
+	if (state) {
+		if (state.active) {
+			refreshWatcherIdleTimer(canonicalRoot, state)
+		}
+		return state
+	}
+
+	state = {
+		watcher: null,
+		active: false,
+		unavailable: false,
+		dirty: false,
+		fullRescanNeeded: false,
+		packageManifestChanged: false,
+		dirtyPaths: new Set<string>(),
+		idleTimer: null,
+		gitignoreMatcher: null
+	}
+	workspaceWatchers.set(canonicalRoot, state)
+
+	try {
+		const watcher = introspectionCacheHooks.watch(
+			canonicalRoot,
+			{ recursive: true },
+			(_eventType, rawFilename) => {
+				if (!workspaceIndexes.has(canonicalRoot)) {
+					disposeSingleWatcher(canonicalRoot)
+					workspaceWatchers.delete(canonicalRoot)
+					return
+				}
+
+				if (!rawFilename) {
+					state!.dirty = true
+					state!.fullRescanNeeded = true
+					return
+				}
+
+				const relPath = String(rawFilename).replace(/\\/g, '/').replace(/^\.\//, '')
+				if (!relPath) {
+					state!.dirty = true
+					state!.fullRescanNeeded = true
+					return
+				}
+
+				const segments = relPath.split('/')
+				if (segments.some(seg => EXCLUDED_DIRS.has(seg))) {
+					return
+				}
+				if (isDenylistedPath(relPath)) {
+					return
+				}
+
+				state!.dirty = true
+				if (relPath === '.gitignore' || relPath.endsWith('/.gitignore')) {
+					state!.fullRescanNeeded = true
+					state!.gitignoreMatcher = null
+					return
+				}
+				if (MANIFEST_FILES.has(relPath)) {
+					state!.packageManifestChanged = true
+					state!.fullRescanNeeded = true
+					return
+				}
+
+				if (!state!.fullRescanNeeded) {
+					state!.dirtyPaths.add(relPath)
+					if (state!.dirtyPaths.size > MAX_DIRTY_PATHS) {
+						state!.dirtyPaths.clear()
+						state!.fullRescanNeeded = true
+					}
+				}
+			}
+		)
+
+		watcher.unref?.()
+		watcher.on('error', () => {
+			state!.unavailable = true
+			state!.fullRescanNeeded = true
+			disposeSingleWatcher(canonicalRoot)
+		})
+
+		state.watcher = watcher
+		state.active = true
+		refreshWatcherIdleTimer(canonicalRoot, state)
+	} catch {
+		state.unavailable = true
+		state.active = false
+		state.fullRescanNeeded = true
+	}
+
+	return state
+}
+
+function yieldForWatcherEvents(): Promise<void> {
+	return new Promise<void>((resolveYield) => {
+		setTimeout(() => setImmediate(resolveYield), 0)
+	})
+}
+
+function getOrLoadGitIgnoreMatcher(canonicalRoot: string, state: IWorkspaceWatcherState): GitIgnoreMatcher {
+	if (state.gitignoreMatcher) return state.gitignoreMatcher
+	const matcher = new GitIgnoreMatcher()
+	const wfs = new WorkspaceFS(canonicalRoot, { trustedRoot: true })
+	try {
+		if (wfs.exists('.gitignore')) {
+			matcher.addGitIgnore(wfs.readFile('.gitignore', 'utf-8'), '')
+		}
+	} catch {
+		// ignore
+	}
+	state.gitignoreMatcher = matcher
+	return matcher
+}
+
+function checkAncestorGitIgnores(wfs: WorkspaceFS, matcher: GitIgnoreMatcher, relPath: string): void {
+	let dir = dirname(relPath)
+	const dirs: string[] = []
+	while (dir && dir !== '.' && dir !== '/') {
+		dirs.push(dir)
+		const parent = dirname(dir)
+		if (parent === dir) break
+		dir = parent
+	}
+	for (let i = dirs.length - 1; i >= 0; i--) {
+		const d = dirs[i]
+		const giPath = `${d}/.gitignore`
+		try {
+			if (wfs.exists(giPath)) {
+				matcher.addGitIgnore(wfs.readFile(giPath, 'utf-8'), d)
+			}
+		} catch {
+			// ignore
+		}
+	}
+}
+
+function finalizeCleanReturn(
+	index: IWorkspaceIndex,
+	startTime: number,
+	mode: 'watcher-clean' | 'batch-coalesced',
+	batchStore: Map<string, IWorkspaceIndex> | undefined,
+	syncKey: string
+): IWorkspaceIndex {
+	index.stats.warmMs = Date.now() - startTime
+	index.stats.lastSyncedAt = Date.now()
+	index.stats.syncCount++
+	index.stats.lastSyncMode = mode
+	index.stats.cached = index.files.size
+	index.stats.reparsed = 0
+	index.stats.deleted = 0
+	refreshProcessMemoryUsage(index)
+	batchStore?.set(syncKey, index)
+	return index
 }
 
 /**
@@ -77,20 +355,71 @@ export async function getOrSyncWorkspaceIndex(
 	root: string = process.cwd(),
 	options: ISyncOptions = {}
 ): Promise<IWorkspaceIndex> {
+	const startTime = Date.now()
 	const canonicalRoot = assertInspectableRoot(root)
 	const activeEnrichers = (options.enrichers || []).filter(
 		e => !e.isActiveForWorkspace || e.isActiveForWorkspace(canonicalRoot)
 	)
 	const enricherSig = getEnricherSignature(activeEnrichers)
+	const syncKey = `${canonicalRoot}::${enricherSig}`
+	const batchStore = batchIndexStorage.getStore()
+
+	if (!options.forceCold && batchStore?.has(syncKey)) {
+		const batchSnap = batchStore.get(syncKey)!
+		if (workspaceIndexes.get(canonicalRoot) === batchSnap) {
+			if (options.activePlugins) {
+				batchSnap.activePlugins = options.activePlugins
+			}
+			return finalizeCleanReturn(batchSnap, startTime, 'batch-coalesced', batchStore, syncKey)
+		}
+	}
+
+	if (!options.forceCold && inFlightSyncs.has(syncKey)) {
+		const shared = await inFlightSyncs.get(syncKey)!
+		batchStore?.set(syncKey, shared)
+		return shared
+	}
+
+	const syncPromise = executeWorkspaceIndexSync(
+		canonicalRoot,
+		activeEnrichers,
+		enricherSig,
+		options,
+		startTime,
+		batchStore,
+		syncKey
+	)
+
+	if (!options.forceCold) {
+		inFlightSyncs.set(syncKey, syncPromise)
+	}
+	try {
+		return await syncPromise
+	} finally {
+		if (inFlightSyncs.get(syncKey) === syncPromise) {
+			inFlightSyncs.delete(syncKey)
+		}
+	}
+}
+
+async function executeWorkspaceIndexSync(
+	canonicalRoot: string,
+	activeEnrichers: IWorkspaceEnricher[],
+	enricherSig: string,
+	options: ISyncOptions,
+	startTime: number,
+	batchStore: Map<string, IWorkspaceIndex> | undefined,
+	syncKey: string
+): Promise<IWorkspaceIndex> {
 	const perFileTimeoutMs = options.perFileTimeoutMs ?? DEFAULT_PER_FILE_TIMEOUT_MS
 	const existingIndex = workspaceIndexes.get(canonicalRoot)
+	const watchEnabled = options.watch !== false
 
 	if (!existingIndex || options.forceCold || (existingIndex.enricherSignature ?? '') !== enricherSig) {
-		const startTime = Date.now()
 		const files = new Map<string, IFileRecord>()
 		const packageVersions = new Map<string, string>()
 
-		const walkResult = await walkProjectWorkspace(
+		const walkResult = await introspectionCacheHooks.walkProjectWorkspace(
 			canonicalRoot,
 			async (relPath, stat, walkDeadlineMs) => {
 				const check = isInspectableSourceFile(relPath)
@@ -146,6 +475,7 @@ export async function getOrSyncWorkspaceIndex(
 			lastSyncedAt: Date.now(),
 			syncCount: 1,
 			mutationVersion: 1,
+			lastSyncMode: 'cold',
 			filesIndexed: files.size,
 			cached: 0,
 			reparsed: files.size,
@@ -179,14 +509,14 @@ export async function getOrSyncWorkspaceIndex(
 
 		updateMemoryStats(index)
 		workspaceIndexes.set(canonicalRoot, index)
+		if (watchEnabled) {
+			disposeSingleWatcher(canonicalRoot)
+			workspaceWatchers.delete(canonicalRoot)
+			ensureWorkspaceWatcher(canonicalRoot)
+		}
+		batchStore?.set(syncKey, index)
 		return index
 	}
-
-	const startTime = Date.now()
-	const currentFiles = new Set<string>()
-	let cached = 0
-	let reparsed = 0
-	let deleted = 0
 
 	if (!existingIndex.packageVersions) {
 		existingIndex.packageVersions = new Map<string, string>()
@@ -195,9 +525,206 @@ export async function getOrSyncWorkspaceIndex(
 		existingIndex.activePlugins = options.activePlugins
 	}
 
+	const watcherState = watchEnabled ? ensureWorkspaceWatcher(canonicalRoot) : undefined
+
+	if (
+		options.snapshotTtlMs &&
+		options.snapshotTtlMs > 0 &&
+		!existingIndex.stats.truncated &&
+		Date.now() - existingIndex.stats.lastSyncedAt < options.snapshotTtlMs &&
+		(!watcherState?.active || !watcherState.dirty)
+	) {
+		return finalizeCleanReturn(existingIndex, startTime, 'watcher-clean', batchStore, syncKey)
+	}
+
+	if (watcherState?.active && !watcherState.unavailable && !existingIndex.stats.truncated) {
+		if (!watcherState.dirty) {
+			await yieldForWatcherEvents()
+		}
+
+		if (
+			watcherState.active &&
+			!watcherState.unavailable &&
+			!watcherState.dirty &&
+			!watcherState.fullRescanNeeded &&
+			watcherState.dirtyPaths.size === 0
+		) {
+			refreshWatcherIdleTimer(canonicalRoot, watcherState)
+			return finalizeCleanReturn(existingIndex, startTime, 'watcher-clean', batchStore, syncKey)
+		}
+
+		if (
+			watcherState.active &&
+			!watcherState.unavailable &&
+			watcherState.dirty &&
+			!watcherState.fullRescanNeeded &&
+			!watcherState.packageManifestChanged &&
+			watcherState.dirtyPaths.size > 0 &&
+			watcherState.dirtyPaths.size <= MAX_DIRTY_PATHS
+		) {
+			const dirtyList = Array.from(watcherState.dirtyPaths)
+			watcherState.dirtyPaths.clear()
+			watcherState.dirty = false
+
+			const wfs = new WorkspaceFS(canonicalRoot, { trustedRoot: true })
+			const matcher = getOrLoadGitIgnoreMatcher(canonicalRoot, watcherState)
+			const changedFiles: string[] = []
+			const deletedFiles: string[] = []
+			let reparsed = 0
+			let deleted = 0
+			let fallbackToWalk = false
+
+			for (const relPath of dirtyList) {
+				let exists = false
+				try {
+					exists = wfs.exists(relPath)
+				} catch {
+					exists = false
+				}
+
+				if (!exists) {
+					const prefix = `${relPath}/`
+					const hasChildFiles = Array.from(existingIndex.files.keys()).some(k => k.startsWith(prefix))
+					if (hasChildFiles) {
+						fallbackToWalk = true
+						break
+					}
+					if (existingIndex.files.has(relPath)) {
+						existingIndex.files.delete(relPath)
+						deletedFiles.push(relPath)
+						deleted++
+					}
+					continue
+				}
+
+				let stat: ReturnType<WorkspaceFS['stat']>
+				try {
+					stat = wfs.stat(relPath)
+				} catch {
+					continue
+				}
+
+				if (stat.isDirectory()) {
+					fallbackToWalk = true
+					break
+				}
+
+				checkAncestorGitIgnores(wfs, matcher, relPath)
+				if (isDenylistedPath(relPath) || matcher.isIgnored(relPath, false)) {
+					if (existingIndex.files.has(relPath)) {
+						existingIndex.files.delete(relPath)
+						deletedFiles.push(relPath)
+						deleted++
+					}
+					continue
+				}
+
+				const check = isInspectableSourceFile(relPath)
+				if (!check.inspectable) {
+					if (existingIndex.files.has(relPath)) {
+						existingIndex.files.delete(relPath)
+						deletedFiles.push(relPath)
+						deleted++
+					}
+					continue
+				}
+
+				let content: string | null = null
+				try {
+					content = safeReadFile(canonicalRoot, relPath)
+				} catch {
+					continue
+				}
+				if (content === null) continue
+
+				const fileDeadlineMs = Date.now() + perFileTimeoutMs
+				let extracted: ReturnType<typeof extractBasicFileFacts>
+				try {
+					extracted = extractBasicFileFacts(
+						relPath,
+						content,
+						check.kind || 'other',
+						canonicalRoot,
+						existingIndex.packageVersions,
+						activeEnrichers,
+						{ deadlineMs: fileDeadlineMs }
+					)
+				} catch {
+					continue
+				}
+
+				existingIndex.files.set(relPath, {
+					filePath: relPath,
+					mtimeMs: stat.mtimeMs,
+					size: stat.size,
+					imports: extracted.imports,
+					exports: extracted.exports,
+					facts: extracted.facts
+				})
+				changedFiles.push(relPath)
+				reparsed++
+			}
+
+			if (!fallbackToWalk) {
+				if (reparsed > 0 || deleted > 0) {
+					const patchRes = patchProjectGraph(
+						existingIndex.graph,
+						existingIndex.files,
+						{ changedFiles, deletedFiles },
+						activeEnrichers,
+						canonicalRoot
+					)
+					existingIndex.graph = patchRes.graph
+					existingIndex.testSummary = buildWorkspaceTestSummary(
+						existingIndex.files,
+						existingIndex.graph,
+						canonicalRoot,
+						existingIndex.packageVersions
+					)
+					existingIndex.i18nSummary = buildWorkspaceI18nSummary(existingIndex.files)
+					existingIndex.stats.mutationVersion = (existingIndex.stats.mutationVersion ?? 0) + 1
+					if (existingIndex.gitCache) {
+						existingIndex.gitCache.workingTree.clear()
+					}
+					updateMemoryStats(existingIndex)
+				} else {
+					refreshProcessMemoryUsage(existingIndex)
+				}
+
+				existingIndex.stats.warmMs = Date.now() - startTime
+				existingIndex.stats.lastSyncedAt = Date.now()
+				existingIndex.stats.syncCount++
+				existingIndex.stats.lastSyncMode = 'watcher-dirty'
+				existingIndex.stats.cached = Math.max(0, existingIndex.files.size - reparsed)
+				existingIndex.stats.reparsed = reparsed
+				existingIndex.stats.deleted = deleted
+				existingIndex.stats.filesIndexed = existingIndex.files.size
+				refreshWatcherIdleTimer(canonicalRoot, watcherState)
+				batchStore?.set(syncKey, existingIndex)
+				return existingIndex
+			}
+
+			// If targeted pass hit a directory or complex change, fall through to full delta walk
+			watcherState.fullRescanNeeded = true
+		}
+	}
+
+	if (watcherState) {
+		watcherState.dirty = false
+		watcherState.fullRescanNeeded = false
+		watcherState.packageManifestChanged = false
+		watcherState.dirtyPaths.clear()
+	}
+
+	const currentFiles = new Set<string>()
+	const changedFiles: string[] = []
+	const deletedFiles: string[] = []
+	let cached = 0
+	let reparsed = 0
+	let deleted = 0
+
 	let packageManifestChanged = false
-	const manifestFiles = ['package.json', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb']
-	for (const mf of manifestFiles) {
+	for (const mf of MANIFEST_FILES) {
 		const p = resolve(canonicalRoot, mf)
 		try {
 			if (existsSync(p)) {
@@ -216,7 +743,7 @@ export async function getOrSyncWorkspaceIndex(
 		existingIndex.packageVersions.clear()
 	}
 
-	const walkResult = await walkProjectWorkspace(
+	const walkResult = await introspectionCacheHooks.walkProjectWorkspace(
 		canonicalRoot,
 		async (relPath, stat, walkDeadlineMs) => {
 			currentFiles.add(relPath)
@@ -261,6 +788,7 @@ export async function getOrSyncWorkspaceIndex(
 				exports: extracted.exports,
 				facts: extracted.facts
 			})
+			changedFiles.push(relPath)
 			reparsed++
 		},
 		{
@@ -288,13 +816,21 @@ export async function getOrSyncWorkspaceIndex(
 		for (const key of Array.from(existingIndex.files.keys())) {
 			if (!currentFiles.has(key)) {
 				existingIndex.files.delete(key)
+				deletedFiles.push(key)
 				deleted++
 			}
 		}
 	}
 
 	if (reparsed > 0 || deleted > 0) {
-		existingIndex.graph = buildProjectGraph(existingIndex.files, activeEnrichers, canonicalRoot)
+		const patchRes = patchProjectGraph(
+			existingIndex.graph,
+			existingIndex.files,
+			{ changedFiles, deletedFiles },
+			activeEnrichers,
+			canonicalRoot
+		)
+		existingIndex.graph = patchRes.graph
 		existingIndex.testSummary = buildWorkspaceTestSummary(
 			existingIndex.files,
 			existingIndex.graph,
@@ -311,6 +847,7 @@ export async function getOrSyncWorkspaceIndex(
 	existingIndex.stats.warmMs = Date.now() - startTime
 	existingIndex.stats.lastSyncedAt = Date.now()
 	existingIndex.stats.syncCount++
+	existingIndex.stats.lastSyncMode = 'mtime-delta'
 	existingIndex.stats.cached = cached
 	existingIndex.stats.reparsed = reparsed
 	existingIndex.stats.deleted = deleted
@@ -320,10 +857,13 @@ export async function getOrSyncWorkspaceIndex(
 	existingIndex.stats.truncationReason = walkResult.truncationReason
 
 	updateMemoryStats(existingIndex)
+	batchStore?.set(syncKey, existingIndex)
 	return existingIndex
 }
 
 export function clearWorkspaceIndexCache(root?: string): void {
+	invalidateWorkspaceIndexBatchScope(root)
+	disposeWorkspaceWatchers(root)
 	if (root) {
 		try {
 			const canonical = assertInspectableRoot(root)

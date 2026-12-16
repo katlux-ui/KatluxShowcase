@@ -445,9 +445,24 @@ export interface IProjectGraph {
 	nodes: Map<string, IGraphNode>
 	addNode(node: IGraphNode): void
 	addEdge(sourceId: string, targetId: string, confidence?: TConfidence): void
+	removeNode?(id: string): void
+	removeEdge?(sourceId: string, targetId: string): void
 	getNode(id: string): IGraphNode | undefined
 	findNodesBySymbol(symbolName: string): IGraphNode[]
 	findNodesByFile(filePath: string): IGraphNode[]
+}
+
+export interface IGraphPatchDelta {
+	changedFiles?: string[]
+	deletedFiles?: string[]
+	renamedFiles?: Array<{ from: string; to: string }>
+}
+
+export interface IGraphPatchResult {
+	mode: 'incremental' | 'full-rebuild'
+	patchedFiles: string[]
+	removedFiles: string[]
+	graph: IProjectGraph
 }
 
 export interface ISkippedExtensionStats {
@@ -483,6 +498,7 @@ export interface IWorkspaceIndexStats {
 	lastSyncedAt: number
 	syncCount: number
 	mutationVersion?: number
+	lastSyncMode?: 'cold' | 'watcher-clean' | 'watcher-dirty' | 'batch-coalesced' | 'mtime-delta'
 	filesIndexed: number
 	cached: number
 	reparsed: number
