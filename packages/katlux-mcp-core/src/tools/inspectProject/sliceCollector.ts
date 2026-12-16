@@ -10,6 +10,7 @@ import {
 	collectRelatedTests
 } from './helpers.js'
 import { flattenTestBlocks } from '../../introspection/analyzers/testAnalyzer.js'
+import { matchApiRoute } from '../../introspection/analyzers/routeAnalyzer.js'
 import { computeWorkingTreeDiff } from '../../introspection/git/semanticDiff.js'
 import type {
 	IWorkspaceIndex,
@@ -94,6 +95,13 @@ export interface ISliceTypeEntry {
 	memberUsedBy?: Record<string, string[]>
 }
 
+export interface ISliceRouteEntry {
+	file: string
+	route: IRouteFact
+	usedBy?: string[]
+	tables?: string[]
+}
+
 export interface ISliceCollection {
 	target: string
 	targetLower: string
@@ -109,7 +117,7 @@ export interface ISliceCollection {
 	finalComponentDefs: ISliceComponentDef[]
 	finalProviders: Array<{ file: string; fact: IProviderFact }>
 	finalComponents: Array<{ file: string; usage: IComponentUsageFact }>
-	finalRoutes: Array<{ file: string; route: IRouteFact }>
+	finalRoutes: ISliceRouteEntry[]
 	finalTypes: ISliceTypeEntry[]
 	finalSchemas: Array<{ file: string; table: IDatabaseTableFact }>
 	finalQueries: Array<{ file: string; query: IEmbeddedQueryFact }>
@@ -119,6 +127,56 @@ export interface ISliceCollection {
 	finalLocaleKeys: ISliceLocaleDefinition[]
 }
 
+function collectNodeUsedBy(
+	index: IWorkspaceIndex,
+	nodeId: string,
+	ownerFile: string,
+	isBlockedWorkspacePkg: (filePath: string) => boolean,
+	includeImportOnlyRefs: boolean = false,
+	preserveSymbolInFallback: boolean = false
+): string[] {
+	const node = index.graph.getNode(nodeId)
+	if (!node) return []
+
+	const entries: string[] = []
+	const callSiteFiles = new Set<string>()
+	const seenEntries = new Set<string>()
+	const callers = node.metadata?.callers || []
+
+	for (const c of callers) {
+		const callerFile = c.sourceId.split('#')[0]
+		if (c.sourceId === nodeId || isBlockedWorkspacePkg(callerFile)) continue
+		const callerRec = index.files.get(callerFile)
+		if (callerRec && (callerRec.facts.kind === 'test' || callerRec.facts.kind === 'todo')) continue
+		callSiteFiles.add(callerFile)
+		const entry = `${c.sourceId} [L${c.lineStart}-L${c.lineEnd}]`
+		if (!seenEntries.has(entry)) {
+			seenEntries.add(entry)
+			entries.push(entry)
+		}
+	}
+
+	if (includeImportOnlyRefs) {
+		for (const callerId of Array.from(node.usedBy).sort()) {
+			const callerFile = callerId.split('#')[0]
+			if (!callerFile || callerFile === ownerFile) continue
+			if (callerId.startsWith('type#') || callerId.startsWith('todo#') || callerId.startsWith('db#')) continue
+			if (isBlockedWorkspacePkg(callerFile)) continue
+			const callerRec = index.files.get(callerFile)
+			if (!callerRec || callerRec.facts.kind === 'test' || callerRec.facts.kind === 'todo') continue
+			if (callSiteFiles.has(callerFile)) continue
+			callSiteFiles.add(callerFile)
+			const entry = preserveSymbolInFallback && callerId.includes('#') ? callerId : callerFile
+			if (!seenEntries.has(entry)) {
+				seenEntries.add(entry)
+				entries.push(entry)
+			}
+		}
+	}
+
+	return entries
+}
+
 function collectSymbolUsedBy(
 	index: IWorkspaceIndex,
 	file: string,
@@ -126,37 +184,20 @@ function collectSymbolUsedBy(
 	isBlockedWorkspacePkg: (filePath: string) => boolean,
 	includeImportOnlyRefs: boolean = false
 ): string[] {
-	const node = index.graph.getNode(`${file}#${symbolName}`)
+	return collectNodeUsedBy(index, `${file}#${symbolName}`, file, isBlockedWorkspacePkg, includeImportOnlyRefs)
+}
+
+function collectRouteTables(index: IWorkspaceIndex, file: string, route: IRouteFact): string[] {
+	const routeId = `${file}#route:${route.method || 'ALL'}:${route.path}`
+	const node = index.graph.getNode(routeId)
 	if (!node) return []
-
-	const entries: string[] = []
-	const callSiteFiles = new Set<string>()
-	const callers = node.metadata?.callers || []
-
-	for (const c of callers) {
-		const callerFile = c.sourceId.split('#')[0]
-		if (isBlockedWorkspacePkg(callerFile)) continue
-		const callerRec = index.files.get(callerFile)
-		if (callerRec && (callerRec.facts.kind === 'test' || callerRec.facts.kind === 'todo')) continue
-		callSiteFiles.add(callerFile)
-		entries.push(`${c.sourceId} [L${c.lineStart}-L${c.lineEnd}]`)
-	}
-
-	if (includeImportOnlyRefs) {
-		for (const callerId of Array.from(node.usedBy).sort()) {
-			const callerFile = callerId.split('#')[0]
-			if (!callerFile || callerFile === file) continue
-			if (callerFile.startsWith('type#') || callerFile.startsWith('todo#')) continue
-			if (isBlockedWorkspacePkg(callerFile)) continue
-			const callerRec = index.files.get(callerFile)
-			if (!callerRec || callerRec.facts.kind === 'test' || callerRec.facts.kind === 'todo') continue
-			if (callSiteFiles.has(callerFile)) continue
-			callSiteFiles.add(callerFile)
-			entries.push(callerFile)
+	const tables: string[] = []
+	for (const depId of node.uses) {
+		if (depId.startsWith('db#')) {
+			tables.push(depId.slice(3))
 		}
 	}
-
-	return entries
+	return Array.from(new Set(tables)).sort()
 }
 
 export function collectSliceData(index: IWorkspaceIndex, target: string): ISliceCollection | null {
@@ -189,11 +230,11 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 				: false
 			const bddMatch = tf?.feature
 				? tf.feature.title.toLowerCase().includes(targetLower) ||
-					tf.feature.scenarios.some(
-						sc =>
-							sc.title.toLowerCase().includes(targetLower) ||
-							sc.steps.some(st => st.text.toLowerCase().includes(targetLower))
-					)
+				tf.feature.scenarios.some(
+					sc =>
+						sc.title.toLowerCase().includes(targetLower) ||
+						sc.steps.some(st => st.text.toLowerCase().includes(targetLower))
+				)
 				: false
 			const stepDefMatch = tf?.stepDefinitions?.some(
 				d =>
@@ -244,7 +285,12 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 
 		if (record.facts.routes) {
 			for (const r of record.facts.routes) {
-				if (fileMatches || r.path.toLowerCase().includes(targetLower)) {
+				const pathMatch = r.path.toLowerCase().includes(targetLower)
+				const paramRouteMatch =
+					!pathMatch &&
+					target.trim().startsWith('/') &&
+					Boolean(matchApiRoute(target.trim(), [{ path: r.path, method: r.method, filePath: relPath }]).matched)
+				if (fileMatches || pathMatch || paramRouteMatch) {
 					matchedRoutes.push({ file: relPath, route: r })
 					matchedFiles.add(relPath)
 				}
@@ -430,6 +476,7 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 			nodeId.toLowerCase() === `type#${targetLower}` ||
 			nodeId.toLowerCase() === `token#${targetLower}` ||
 			nodeId.toLowerCase() === `class#${targetLower}` ||
+			(node.kind === 'server-route' && matchedRoutes.some(mr => mr.file === filePath && mr.route.path === node.metadata?.path && mr.route.method === node.metadata?.method)) ||
 			(node.metadata?.columns && node.metadata.columns.some((c) => c.name.toLowerCase().includes(targetLower))) ||
 			(node.metadata?.alterations && node.metadata.alterations.some((a) => (a.columnName && a.columnName.toLowerCase().includes(targetLower)) || a.statement.toLowerCase().includes(targetLower)))
 		) {
@@ -578,7 +625,7 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 	const finalComponentDefs: ISliceComponentDef[] = []
 	const finalProviders: Array<{ file: string; fact: IProviderFact }> = []
 	const finalComponents: Array<{ file: string; usage: IComponentUsageFact }> = []
-	const finalRoutes: Array<{ file: string; route: IRouteFact }> = []
+	const finalRoutes: ISliceRouteEntry[] = []
 	const finalTypes: ISliceTypeEntry[] = []
 	const finalSchemas: Array<{ file: string; table: IDatabaseTableFact }> = []
 	const finalQueries: Array<{ file: string; query: IEmbeddedQueryFact }> = []
@@ -625,11 +672,11 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 					declaredSlots: rec.facts.declaredSlots,
 					...(isExactFileTarget && hasSections
 						? {
-								templateRange: rec.facts.templateRange,
-								scriptRange: rec.facts.scriptRange,
-								scriptIsSetup: rec.facts.scriptIsSetup,
-								styleRanges: rec.facts.styleRanges
-							}
+							templateRange: rec.facts.templateRange,
+							scriptRange: rec.facts.scriptRange,
+							scriptIsSetup: rec.facts.scriptIsSetup,
+							styleRanges: rec.facts.styleRanges
+						}
 						: {}),
 					usedBy: allAppCallers.length > 0 ? allAppCallers : undefined
 				})
@@ -643,7 +690,28 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 			for (const u of rec.facts.componentUsages) finalComponents.push({ file: f, usage: u })
 		}
 		if (rec.facts.routes) {
-			for (const r of rec.facts.routes) finalRoutes.push({ file: f, route: r })
+			const fileMatched = directFileMatches.has(f) || f.toLowerCase().includes(targetLower)
+			const routesToShow =
+				!fileMatched && rec.facts.routes.length > 1
+					? rec.facts.routes.filter(
+							r =>
+								r.path.toLowerCase().includes(targetLower) ||
+								(target.trim().startsWith('/') &&
+									Boolean(matchApiRoute(target.trim(), [{ path: r.path, method: r.method, filePath: f }]).matched))
+						)
+					: rec.facts.routes
+			const effectiveRoutes = routesToShow.length > 0 ? routesToShow : rec.facts.routes
+			for (const r of effectiveRoutes) {
+				const routeId = `${f}#route:${r.method || 'ALL'}:${r.path}`
+				const usedBy = collectNodeUsedBy(index, routeId, f, isBlockedWorkspacePkg, true, true)
+				const tables = collectRouteTables(index, f, r)
+				finalRoutes.push({
+					file: f,
+					route: r,
+					...(usedBy.length > 0 ? { usedBy } : {}),
+					...(tables.length > 0 ? { tables } : {})
+				})
+			}
 		}
 		if (rec.facts.types) {
 			const fileStem = basename(f).replace(/\.[^.]+$/, '').toLowerCase()
@@ -761,12 +829,12 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 					line: st.line,
 					...(st.matchedDefinition
 						? {
-								matchedDefinition: {
-									filePath: st.matchedDefinition.filePath,
-									lineStart: st.matchedDefinition.lineStart,
-									lineEnd: st.matchedDefinition.lineEnd
-								}
+							matchedDefinition: {
+								filePath: st.matchedDefinition.filePath,
+								lineStart: st.matchedDefinition.lineStart,
+								lineEnd: st.matchedDefinition.lineEnd
 							}
+						}
 						: {})
 				}))
 			}))

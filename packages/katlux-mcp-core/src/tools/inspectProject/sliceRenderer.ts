@@ -15,8 +15,26 @@ import type { ISliceCollection } from './sliceCollector.js'
 import type {
 	IWorkspaceIndex,
 	IComponentUsageFact,
-	IProviderFact
+	IProviderFact,
+	IRouteContract
 } from '../../introspection/types.js'
+
+function formatRouteContractLine(c: IRouteContract): string {
+	const parts: string[] = []
+	if (c.bodyType && c.bodyFields?.length) parts.push(`body: ${c.bodyType} { ${c.bodyFields.join(', ')} }`)
+	else if (c.bodyType) parts.push(`body: ${c.bodyType}`)
+	else if (c.bodyFields?.length) parts.push(`body: { ${c.bodyFields.join(', ')} }`)
+
+	if (c.queryType && c.queryParams?.length) parts.push(`query: ${c.queryType} { ${c.queryParams.join(', ')} }`)
+	else if (c.queryType) parts.push(`query: ${c.queryType}`)
+	else if (c.queryParams?.length) parts.push(`query: { ${c.queryParams.join(', ')} }`)
+
+	if (c.pathParams?.length) parts.push(`params: ${c.pathParams.join(', ')}`)
+	if (c.zodSchemas?.length) parts.push(`schemas: ${c.zodSchemas.join(', ')}`)
+	if (c.responseType) parts.push(`response: ${c.responseType}`)
+	if (c.statusCodes?.length) parts.push(`status: ${c.statusCodes.join(', ')}`)
+	return parts.join(' | ')
+}
 
 export interface ISliceItem {
 	leadLines: string[]
@@ -321,12 +339,64 @@ export function renderSliceOutput(
 
 	const routeItems: ISliceItem[] = []
 	if (finalRoutes.length > 0) {
-		for (const { file, route: r } of finalRoutes) {
-			let line = `  ${file} -> ${r.method || 'ALL'} ${r.path}`
+		const providerRouteCallerIds = new Set<string>()
+		for (const p of finalProviders) {
+			if (p.fact.apiUrl?.routeFilePath) {
+				providerRouteCallerIds.add(`${p.file}#${p.fact.name}`)
+			}
+		}
+
+		for (const { file, route: r, usedBy, tables } of finalRoutes) {
+			const rangeSuffix =
+				r.lineStart && r.lineEnd && r.framework && r.framework !== 'nuxt'
+					? ` [L${r.lineStart}-L${r.lineEnd}]`
+					: ''
+			const fwSuffix = r.framework && r.framework !== 'nuxt' ? ` (${r.framework})` : ''
+			const contractLine = r.contract ? formatRouteContractLine(r.contract) : ''
+			const inlineContract = contractLine && contractLine.length <= 56 ? ` [${contractLine}]` : ''
+			let line = `  ${file}${rangeSuffix} -> ${r.method || 'ALL'} ${r.path}${fwSuffix}${inlineContract}`
 			if (r.usesDataFilter) {
 				line += ` (uses Katlux IDataFilter / pagination server utilities)`
 			}
-			routeItems.push({ leadLines: [line] })
+			const leadLines: string[] = [line]
+			const detailLines: string[] = []
+			const isPrimaryRoute = seedFiles.has(file) || r.path.toLowerCase().includes(targetLower)
+
+			const filteredUsedBy = usedBy?.filter(u => !providerRouteCallerIds.has(u))
+			if (filteredUsedBy && filteredUsedBy.length > 0) {
+				const usedByLine =
+					filteredUsedBy.length > 8
+						? `    usedBy: ${filteredUsedBy.length} callers (top 5: ${filteredUsedBy.slice(0, 5).join(', ')})`
+						: `    usedBy: ${filteredUsedBy.join(', ')}`
+				if (isPrimaryRoute) leadLines.push(usedByLine)
+				else detailLines.push(usedByLine)
+			}
+
+			if (contractLine && !inlineContract) {
+				if (isPrimaryRoute) leadLines.push(`    contract: ${contractLine}`)
+				else detailLines.push(`    contract: ${contractLine}`)
+			}
+
+			if (tables && tables.length > 0) {
+				const tablesLine = `    tables: ${tables.join(', ')}`
+				if (isPrimaryRoute) leadLines.push(tablesLine)
+				else detailLines.push(tablesLine)
+			}
+
+			let codeSnippet: string | undefined
+			if (includeCode && r.lineStart && r.lineEnd) {
+				const maxSnippetLines =
+					effectiveLimit <= 3 ? budgetCfg.narrowSnippetLines : budgetCfg.maxSnippetLines
+				const boundedEnd = Math.min(r.lineEnd, r.lineStart + maxSnippetLines - 1)
+				const code = extractSourceSnippet(index.root, file, r.lineStart, boundedEnd)
+				if (code) codeSnippet = formatUntrustedSourceSnippet(file, r.lineStart, boundedEnd, 'ts', code)
+			}
+
+			routeItems.push({
+				leadLines,
+				detailLines: detailLines.length > 0 ? detailLines : undefined,
+				codeSnippet
+			})
 		}
 		structuredSections.push({ title: 'Server API Routes:', items: routeItems })
 	}

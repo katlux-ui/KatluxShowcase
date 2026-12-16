@@ -3,6 +3,11 @@
  */
 
 import type { IRouteFact } from '../types.js'
+import { extractRouteContract } from './routeAnalyzer/contractExtractor.js'
+import { extractClientHttpCalls } from './routeAnalyzer/httpCallExtractor.js'
+import { extractFrameworkRoutes } from './routeAnalyzer/frameworkRoutes.js'
+
+export { extractRouteContract, extractClientHttpCalls, extractFrameworkRoutes }
 
 const HTTP_METHODS = new Set(['get', 'post', 'put', 'delete', 'patch', 'head', 'options'])
 
@@ -64,8 +69,40 @@ export function parseServerRoute(relPath: string): IRouteFact | undefined {
 	return {
 		path: fullPath || '/',
 		method,
+		framework: 'nuxt',
 		isCatchAll
 	}
+}
+
+/**
+ * Extracts Nuxt file-based routes (with request/response contracts) as well as
+ * Hono, Express, and Fastify router handler definitions.
+ */
+export function analyzeServerRoutes(
+	relPath: string,
+	content: string,
+	options?: { deadlineMs?: number }
+): IRouteFact[] {
+	if (isServerRouteFile(relPath)) {
+		const parsed = parseServerRoute(relPath)
+		if (!parsed) return []
+		parsed.lineStart = 1
+		parsed.lineEnd = content ? content.split('\n').length : 1
+		parsed.framework = 'nuxt'
+		const contract = extractRouteContract(content, parsed.path)
+		if (contract) {
+			parsed.contract = contract
+		}
+		if (parsed.isCatchAll) {
+			const subRoutes = extractFrameworkRoutes(relPath, content, options)
+			if (subRoutes.length > 0) {
+				return [parsed, ...subRoutes]
+			}
+		}
+		return [parsed]
+	}
+
+	return extractFrameworkRoutes(relPath, content, options)
 }
 
 function getMethodRank(method?: string): number {
@@ -78,9 +115,37 @@ function getMethodRank(method?: string): number {
 	return 5
 }
 
+function selectMethodMatches<T extends { path: string; method?: string; filePath: string; lineStart?: number; lineEnd?: number }>(
+	matches: T[],
+	method?: string
+): {
+	matched?: T
+	allMatched?: T[]
+	candidates?: string[]
+} {
+	if (!method) {
+		return {
+			matched: matches[0],
+			allMatched: matches
+		}
+	}
+	const upper = method.toUpperCase()
+	const filtered = matches.filter(r => !r.method || r.method.toUpperCase() === upper)
+	if (filtered.length > 0) {
+		return {
+			matched: filtered[0],
+			allMatched: filtered
+		}
+	}
+	return {
+		candidates: Array.from(new Set(matches.map(m => m.filePath)))
+	}
+}
+
 export function matchApiRoute(
 	targetUrl: string,
-	routes: Array<{ path: string; method?: string; filePath: string; lineStart?: number; lineEnd?: number }>
+	routes: Array<{ path: string; method?: string; filePath: string; lineStart?: number; lineEnd?: number }>,
+	method?: string
 ): {
 	matched?: { path: string; method?: string; filePath: string; lineStart?: number; lineEnd?: number }
 	allMatched?: Array<{ path: string; method?: string; filePath: string; lineStart?: number; lineEnd?: number }>
@@ -88,16 +153,14 @@ export function matchApiRoute(
 } {
 	if (!targetUrl) return {}
 
-	const cleanTarget = targetUrl.split('?')[0].trim()
+	const rawPath = targetUrl.split('?')[0].trim()
+	const cleanTarget = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath
 
 	const exactMatches = routes
 		.filter(r => r.path === cleanTarget)
 		.sort((a, b) => getMethodRank(a.method) - getMethodRank(b.method))
 	if (exactMatches.length > 0) {
-		return {
-			matched: exactMatches[0],
-			allMatched: exactMatches
-		}
+		return selectMethodMatches(exactMatches, method)
 	}
 
 	const paramMatches = routes
@@ -110,10 +173,7 @@ export function matchApiRoute(
 		})
 		.sort((a, b) => getMethodRank(a.method) - getMethodRank(b.method))
 	if (paramMatches.length > 0) {
-		return {
-			matched: paramMatches[0],
-			allMatched: paramMatches
-		}
+		return selectMethodMatches(paramMatches, method)
 	}
 
 	let prefix = cleanTarget

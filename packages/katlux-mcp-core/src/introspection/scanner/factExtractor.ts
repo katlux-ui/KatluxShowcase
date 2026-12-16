@@ -6,7 +6,7 @@
 
 import { dirname } from 'node:path'
 import { analyzeVueComponent } from '../analyzers/componentAnalyzer.js'
-import { parseServerRoute } from '../analyzers/routeAnalyzer.js'
+import { analyzeServerRoutes, extractClientHttpCalls } from '../analyzers/routeAnalyzer.js'
 import { analyzeOrmAndDatabase } from '../analyzers/ormAnalyzer.js'
 import { analyzeSqlFile, analyzeEmbeddedQueries } from '../analyzers/sql.js'
 import { analyzeTypesAndClasses } from '../analyzers/typeAnalyzer.js'
@@ -20,7 +20,7 @@ import {
 	resolveImportSourceWithoutRoot,
 	type IWorkspaceImportResolver
 } from './importResolver.js'
-import type { ICallSiteFact, IComponentUsageFact, IFileImport, IFileFacts, ILocaleKeyFact, II18nCallFact, IProvideInjectFact, IRouteFact, IStyleFact, ITypeFact, TFileKind } from '../types.js'
+import type { ICallSiteFact, IComponentUsageFact, IFileImport, IFileFacts, IHttpCallFact, ILocaleKeyFact, II18nCallFact, IProvideInjectFact, IRouteFact, IStyleFact, ITypeFact, TFileKind } from '../types.js'
 import type { IWorkspaceEnricher } from '../../plugin/types.js'
 
 const ISSUE_KEY_PATTERN = /(?<![-A-Za-z0-9[])((?=[A-Z0-9]{2,10}-)[A-Z][A-Z0-9]*[A-Z][A-Z0-9]*-\d+(?:-\d+)?)\b(?![-A-Za-z0-9])/g
@@ -262,11 +262,17 @@ export function extractBasicFileFacts(
 		styleRanges = vueAnalysis.styleRanges
 		styles = vueAnalysis.styles
 	} else if (kind === 'server-route') {
-		const parsedRoute = parseServerRoute(relPath)
-		if (parsedRoute) {
-			parsedRoute.lineStart = 1
-			parsedRoute.lineEnd = content.split('\n').length
-			routes = [parsedRoute]
+		const analyzedRoutes = analyzeServerRoutes(relPath, content, { deadlineMs })
+		if (analyzedRoutes.length > 0) {
+			routes = analyzedRoutes
+		}
+	} else if (
+		(kind === 'other' || kind === 'composable' || kind === 'provider') &&
+		/\.(?:ts|js|mjs)$/i.test(relPath)
+	) {
+		const analyzedRoutes = analyzeServerRoutes(relPath, content, { deadlineMs })
+		if (analyzedRoutes.length > 0) {
+			routes = analyzedRoutes
 		}
 	} else if (kind !== 'test' && kind !== 'todo' && (relPath.endsWith('.css') || relPath.endsWith('.scss'))) {
 		const tokensSet = new Set<string>()
@@ -360,6 +366,7 @@ export function extractBasicFileFacts(
 	let i18nCalls: II18nCallFact[] | undefined
 	let callSites: ICallSiteFact[] | undefined
 	let receiverTypes: Record<string, string> | undefined
+	let httpCalls: IHttpCallFact[] | undefined
 
 	const isScriptOrVueSource =
 		kind === 'vue-page' ||
@@ -395,6 +402,11 @@ export function extractBasicFileFacts(
 		}
 
 		if (!isTimedOut()) {
+			const extractedHttp = extractClientHttpCalls(relPath, content, typesList ?? [], { deadlineMs })
+			if (extractedHttp.length > 0) httpCalls = extractedHttp
+		}
+
+		if (!isTimedOut()) {
 			const extractedI18n = extractI18nCalls(relPath, content)
 			if (extractedI18n.length > 0) {
 				i18nCalls = extractedI18n
@@ -414,6 +426,7 @@ export function extractBasicFileFacts(
 		scriptIsSetup,
 		styleRanges,
 		routes,
+		httpCalls,
 		styles,
 		styleBlocks,
 		database,

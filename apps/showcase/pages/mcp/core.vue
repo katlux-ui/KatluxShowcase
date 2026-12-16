@@ -18,14 +18,14 @@
 	KGrid(direction="column" gap="lg")
 		KPanel
 			template(#header) 🔍 Workspace Introspection (#[code katlux_inspect_project])
-			p Indexes Vue, TypeScript, JavaScript, SQL DDL, Drizzle/Prisma/Kysely/Mongoose models, H3/server routes, Git semantic diffs, and task references purely in RAM (never writes cache files to disk), using lazy filesystem watcher dirty-flag invalidation (with automatic mtime delta fallback) and incremental per-file graph patching.
+			p Indexes Vue, TypeScript, JavaScript, SQL DDL, Drizzle/Prisma/Kysely/Mongoose models, Nuxt H3 and Hono/Express/Fastify server routes (with request/response contracts and client HTTP caller edges), Git semantic diffs, and task references purely in RAM (never writes cache files to disk), using lazy filesystem watcher dirty-flag invalidation (with automatic mtime delta fallback) and incremental per-file graph patching.
 			ul.scope-list
 				li #[code overview] — Project framework, dependencies, active MCP plugins, and index RAM telemetry
 				li #[code stats] — Index latency, file kind distribution, and token-efficiency diagnostics
 				li #[code components] — Generic Vue SFC definitions (declared props, emits, slots, template bindings)
 				li #[code types] — Exported interfaces, types, classes, enums, and function signatures
 				li #[code sql] — SQL DDL tables/views/alterations, ORMs, and embedded NoSQL/SQL query mapping
-				li #[code slice] — Bidirectional dependency graph trace for any symbol, route, or DB table across workspace aliases, auto-imported composables/stores/utils, and #[code [Lstart-Lend]] function/method call-site #[code usedBy] edges
+				li #[code slice] — Bidirectional dependency graph trace for any symbol, route, or DB table across workspace aliases, auto-imported composables/stores/utils, client HTTP calls (#[code $fetch], #[code useFetch], #[code useAsyncData], #[code fetch], #[code axios]), route contracts, and #[code [Lstart-Lend]] #[code usedBy] edges
 				li #[code diff] — Semantic symbol &amp; UI prop diff across working tree or commit ranges
 				li #[code tests] — Unit, E2E, and BDD #[code .feature] / step-definition mapping with untested-symbol warnings
 			p Output budgets scale automatically by query intent (#[code ~900] tokens for summary scopes, #[code ~1500] tokens for structural graphs, #[code ~2400] tokens with #[code includeCode: true]) and can be tuned by context size via #[code KATLUX_MCP_BUDGET=compact|balanced|max].

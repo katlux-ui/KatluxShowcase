@@ -18,6 +18,7 @@ import type {
 } from './types.js'
 import type { IWorkspaceEnricher } from '../plugin/types.js'
 import { linkTestAndBddEdges, linkTestAndBddEdgesForFiles } from './analyzers/testAnalyzer.js'
+import { matchApiRoute } from './analyzers/routeAnalyzer.js'
 
 export class ProjectGraph implements IProjectGraph {
 	public nodes = new Map<string, IGraphNode>()
@@ -439,7 +440,14 @@ function emitFileNodes(graph: ProjectGraph, relPath: string, record: IFileRecord
 			const dbId = `db#${q.target}`
 			graph.addEdge(relPath, dbId, q.confidence)
 			if (record.facts.routes) {
-				for (const r of record.facts.routes) {
+				const matchingRoutes =
+					record.facts.routes.length > 1 && q.line
+						? record.facts.routes.filter(
+								r => r.lineStart !== undefined && r.lineEnd !== undefined && q.line >= r.lineStart && q.line <= r.lineEnd
+							)
+						: record.facts.routes
+				const targetRoutes = matchingRoutes.length > 0 ? matchingRoutes : record.facts.routes
+				for (const r of targetRoutes) {
 					const routeId = `${relPath}#route:${r.method || 'ALL'}:${r.path}`
 					graph.addEdge(routeId, dbId, q.confidence)
 				}
@@ -460,10 +468,12 @@ function emitFileNodes(graph: ProjectGraph, relPath: string, record: IFileRecord
 				metadata: {
 					path: r.path,
 					method: r.method,
+					framework: r.framework,
 					lineStart: r.lineStart,
 					lineEnd: r.lineEnd,
 					usesDataFilter: r.usesDataFilter,
-					filterImports: r.filterImports
+					filterImports: r.filterImports,
+					contract: r.contract
 				}
 			})
 			graph.addEdge(relPath, routeId, 'resolved')
@@ -600,12 +610,42 @@ function recordCallSiteEdge(
 	}
 }
 
+interface IIndexedRouteRef {
+	path: string
+	method?: string
+	filePath: string
+	lineStart?: number
+	lineEnd?: number
+	scopeRoot: string
+}
+
+function buildRoutesList(files: Map<string, IFileRecord>): IIndexedRouteRef[] {
+	const allRoutes: IIndexedRouteRef[] = []
+	for (const [filePath, rec] of files.entries()) {
+		if (rec.facts.kind === 'test' || rec.facts.kind === 'todo') continue
+		if (!rec.facts.routes || rec.facts.routes.length === 0) continue
+		const scopeRoot = getScopeRoot(filePath.replace(/\\/g, '/'))
+		for (const r of rec.facts.routes) {
+			allRoutes.push({
+				path: r.path,
+				method: r.method,
+				filePath,
+				lineStart: r.lineStart,
+				lineEnd: r.lineEnd,
+				scopeRoot
+			})
+		}
+	}
+	return allRoutes
+}
+
 function emitFileEdges(
 	graph: ProjectGraph,
 	relPath: string,
 	record: IFileRecord,
 	files: Map<string, IFileRecord>,
-	autoImportMap: Map<string, IAutoImportEntry[]>
+	autoImportMap: Map<string, IAutoImportEntry[]>,
+	allRoutes: IIndexedRouteRef[]
 ): void {
 	const importedByLocal = new Map<string, { targetPath: string; imported: string }>()
 	const namespaceByLocal = new Map<string, string>()
@@ -631,14 +671,8 @@ function emitFileEdges(
 		for (const r of record.facts.routes) {
 			const routeId = `${relPath}#route:${r.method || 'ALL'}:${r.path}`
 			for (const imp of record.imports) {
-				let targetPath = imp.resolvedPath
+				const targetPath = imp.resolvedPath ? resolveTargetFilePath(imp.resolvedPath, files) : undefined
 				if (targetPath) {
-					for (const ext of ['', '.ts', '.js', '.mjs']) {
-						if (files.has(`${targetPath}${ext}`)) {
-							targetPath = `${targetPath}${ext}`
-							break
-						}
-					}
 					const targetRec = files.get(targetPath)
 					if (targetRec?.facts.database?.schemas) {
 						for (const s of targetRec.facts.database.schemas) {
@@ -666,6 +700,50 @@ function emitFileEdges(
 							graph.addEdge(routeId, `class#${spec.imported}`, 'resolved')
 						}
 					}
+				}
+			}
+		}
+	}
+
+	if (
+		record.facts.httpCalls &&
+		record.facts.httpCalls.length > 0 &&
+		record.facts.kind !== 'test' &&
+		record.facts.kind !== 'todo' &&
+		allRoutes.length > 0
+	) {
+		const callerScopeRoot = getScopeRoot(relPath.replace(/\\/g, '/'))
+		const scopedRoutes = callerScopeRoot ? allRoutes.filter(r => r.scopeRoot === callerScopeRoot) : allRoutes
+
+		for (const hc of record.facts.httpCalls) {
+			let routeMatch =
+				scopedRoutes.length > 0 ? matchApiRoute(hc.url, scopedRoutes, hc.method) : {}
+			if (!routeMatch.matched && (!routeMatch.candidates || routeMatch.candidates.length === 0)) {
+				routeMatch = matchApiRoute(hc.url, allRoutes, hc.method)
+			}
+
+			const candidateCallerId = hc.callerName ? `${relPath}#${hc.callerName}` : relPath
+			const callerId = graph.getNode(candidateCallerId) ? candidateCallerId : relPath
+			const confidence: TConfidence = hc.isDynamic ? 'inferred' : 'resolved'
+
+			if (routeMatch.matched) {
+				const allMatched = routeMatch.allMatched || [routeMatch.matched]
+				let targetsToLink = allMatched
+				if (!hc.method) {
+					const defaultGetTargets = allMatched.filter(m => !m.method || m.method.toUpperCase() === 'GET')
+					targetsToLink = defaultGetTargets.length > 0 ? defaultGetTargets : [routeMatch.matched]
+				}
+				for (const m of targetsToLink) {
+					const routeId = `${m.filePath}#route:${m.method || 'ALL'}:${m.path}`
+					recordCallSiteEdge(graph, callerId, routeId, hc.lineStart, hc.lineEnd, confidence)
+				}
+			} else if (hc.isDynamic && routeMatch.candidates && routeMatch.candidates.length > 0 && routeMatch.candidates.length <= 5) {
+				const candSet = new Set(routeMatch.candidates)
+				for (const r of allRoutes) {
+					if (!candSet.has(r.filePath)) continue
+					if (hc.method && r.method && r.method.toUpperCase() !== hc.method.toUpperCase()) continue
+					const routeId = `${r.filePath}#route:${r.method || 'ALL'}:${r.path}`
+					recordCallSiteEdge(graph, callerId, routeId, hc.lineStart, hc.lineEnd, 'dynamic')
 				}
 			}
 		}
@@ -954,13 +1032,14 @@ export function buildProjectGraph(
 ): IProjectGraph {
 	const graph = new ProjectGraph()
 	const autoImportMap = buildAutoImportMap(files)
+	const allRoutes = buildRoutesList(files)
 
 	for (const [relPath, record] of files.entries()) {
 		emitFileNodes(graph, relPath, record)
 	}
 
 	for (const [relPath, record] of files.entries()) {
-		emitFileEdges(graph, relPath, record, files, autoImportMap)
+		emitFileEdges(graph, relPath, record, files, autoImportMap, allRoutes)
 	}
 
 	linkTestAndBddEdges(files, graph)
@@ -1230,6 +1309,10 @@ export function patchProjectGraph(
 			}
 		}
 
+		if (!matched && signals.hasRouteSeed && candRec.facts.httpCalls && candRec.facts.httpCalls.length > 0) {
+			matched = true
+		}
+
 		if (!matched && enrichers.length > 0) {
 			if (candRec.facts.providers) {
 				for (const p of candRec.facts.providers) {
@@ -1312,6 +1395,7 @@ export function patchProjectGraph(
 	// 5. Re-emit affected surviving files in deterministic `files` Map order
 	const reemitFiles = Array.from(files.keys()).filter(f => affected.has(f))
 	const autoImportMap = buildAutoImportMap(files)
+	const allRoutes = buildRoutesList(files)
 
 	for (const relPath of reemitFiles) {
 		const rec = files.get(relPath)
@@ -1320,7 +1404,7 @@ export function patchProjectGraph(
 
 	for (const relPath of reemitFiles) {
 		const rec = files.get(relPath)
-		if (rec) emitFileEdges(graph, relPath, rec, files, autoImportMap)
+		if (rec) emitFileEdges(graph, relPath, rec, files, autoImportMap, allRoutes)
 	}
 
 	linkTestAndBddEdgesForFiles(new Set(reemitFiles), files, graph)

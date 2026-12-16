@@ -92,14 +92,37 @@ export interface IProviderFact {
 	deprecated?: string | boolean
 }
 
+export interface IRouteContract {
+	bodyType?: string
+	bodyFields?: string[]
+	queryType?: string
+	queryParams?: string[]
+	pathParams?: string[]
+	zodSchemas?: string[]
+	responseType?: string
+	statusCodes?: number[]
+}
+
 export interface IRouteFact {
 	path: string
 	method?: string
+	framework?: 'nuxt' | 'hono' | 'express' | 'fastify'
 	lineStart?: number
 	lineEnd?: number
 	isCatchAll?: boolean
 	usesDataFilter?: boolean
 	filterImports?: string[]
+	contract?: IRouteContract
+}
+
+export interface IHttpCallFact {
+	callee: '$fetch' | 'useFetch' | 'useLazyFetch' | 'useAsyncData' | 'useLazyAsyncData' | 'fetch' | 'axios'
+	url: string
+	method?: string
+	callerName?: string
+	lineStart: number
+	lineEnd: number
+	isDynamic?: boolean
 }
 
 export interface IDatabaseColumn {
@@ -372,6 +395,7 @@ export interface IFileFacts {
 	styleRanges?: Array<[number, number]>
 	providers?: IProviderFact[]
 	routes?: IRouteFact[]
+	httpCalls?: IHttpCallFact[]
 	styles?: IStyleFact
 	styleBlocks?: IStyleFact[]
 	database?: {
@@ -448,8 +472,10 @@ export interface IGraphNodeMetadata {
 	seedInsertsCount?: number
 	path?: string
 	method?: string
+	framework?: IRouteFact['framework']
 	usesDataFilter?: boolean
 	filterImports?: string[]
+	contract?: IRouteContract
 	callSites?: IGraphCallSiteRef[]
 	callers?: IGraphCallerRef[]
 	[key: string]: unknown

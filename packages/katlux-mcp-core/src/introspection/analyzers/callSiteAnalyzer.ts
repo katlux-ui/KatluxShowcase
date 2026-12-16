@@ -210,7 +210,7 @@ interface ICallerScope {
 	span: number
 }
 
-function buildLineStarts(text: string): number[] {
+export function buildLineStarts(text: string): number[] {
 	const starts = [0]
 	for (let i = 0; i < text.length; i++) {
 		if (text.charCodeAt(i) === 10) starts.push(i + 1)
@@ -218,7 +218,7 @@ function buildLineStarts(text: string): number[] {
 	return starts
 }
 
-function offsetToLine(lineStarts: number[], offset: number): number {
+export function offsetToLine(lineStarts: number[], offset: number): number {
 	let low = 0
 	let high = lineStarts.length - 1
 	while (low <= high) {
@@ -229,7 +229,7 @@ function offsetToLine(lineStarts: number[], offset: number): number {
 	return high + 1
 }
 
-function skipGenericArgsSingleLine(masked: string, angleStart: number): number {
+export function skipGenericArgsSingleLine(masked: string, angleStart: number): number {
 	if (masked[angleStart] !== '<') return -1
 	let depth = 1
 	let i = angleStart + 1
