@@ -143,6 +143,129 @@ export interface IDatabaseAlteration {
 	tableName?: string
 	columnName?: string
 	columnType?: string
+	newColumnName?: string
+	direction?: 'up' | 'down'
+	isNullable?: boolean
+	isUnique?: boolean
+	references?: string
+}
+
+export type TMigrationRunner = 'sql' | 'drizzle' | 'knex' | 'supabase' | 'typeorm'
+
+export interface IDatabaseIndexFact {
+	name: string
+	tableName: string
+	columns: string[]
+	unique?: boolean
+	method?: string
+	isPartial?: boolean
+	filePath: string
+	line: number
+}
+
+export interface IDatabaseEnumFact {
+	name: string
+	values: string[]
+	filePath: string
+	lineStart: number
+	lineEnd?: number
+}
+
+export interface IDatabaseTriggerFact {
+	name: string
+	tableName: string
+	timing?: string
+	events?: string[]
+	functionName?: string
+	filePath: string
+	line: number
+}
+
+export interface IDatabaseRlsPolicyFact {
+	name: string
+	tableName: string
+	command?: string
+	roles?: string[]
+	permissive?: boolean
+	filePath: string
+	line: number
+}
+
+export interface IMigrationLineageStep {
+	direction: 'up' | 'down'
+	filePath: string
+	lineStart?: number
+	lineEnd?: number
+	runner: TMigrationRunner
+	operations: string[]
+}
+
+export interface IMigrationFact {
+	id: string
+	numericPrefix?: string
+	name: string
+	filePath: string
+	runner: TMigrationRunner
+	direction: 'up' | 'down' | 'both'
+	up?: IMigrationLineageStep
+	down?: IMigrationLineageStep
+	tablesCreated?: string[]
+	tablesAltered?: string[]
+	tablesDropped?: string[]
+}
+
+export interface IMigrationTimelineEntry {
+	order: number
+	id: string
+	numericPrefix?: string
+	name: string
+	runner: TMigrationRunner
+	filePath: string
+	up?: IMigrationLineageStep
+	down?: IMigrationLineageStep
+	tablesCreated: string[]
+	tablesAltered: string[]
+	tablesDropped: string[]
+}
+
+export interface IEffectiveTableSchema extends IDatabaseTableFact {
+	filePath: string
+	appliedMigrations: string[]
+	droppedIn?: string
+	rlsEnabled?: boolean
+	indexFacts?: IDatabaseIndexFact[]
+	triggers?: IDatabaseTriggerFact[]
+	policies?: IDatabaseRlsPolicyFact[]
+}
+
+export type TDatabaseDriftKind =
+	| 'missing-in-migrations'
+	| 'missing-in-orm'
+	| 'missing-column-in-sql'
+	| 'missing-column-in-orm'
+	| 'type-mismatch'
+	| 'nullability-mismatch'
+
+export interface IDatabaseDriftWarning {
+	kind: TDatabaseDriftKind
+	tableName: string
+	columnName?: string
+	ormSource?: IDatabaseTableFact['source']
+	ormFilePath?: string
+	sqlFilePath?: string
+	ormType?: string
+	sqlType?: string
+	message: string
+}
+
+export interface IWorkspaceDatabaseSummary {
+	migrations: IMigrationTimelineEntry[]
+	effectiveTables: IEffectiveTableSchema[]
+	indexes: IDatabaseIndexFact[]
+	enums: IDatabaseEnumFact[]
+	triggers: IDatabaseTriggerFact[]
+	policies: IDatabaseRlsPolicyFact[]
+	driftWarnings: IDatabaseDriftWarning[]
 }
 
 export interface IEmbeddedQueryFact {
@@ -159,7 +282,7 @@ export interface IEmbeddedQueryFact {
 export interface IDatabaseTableFact {
 	name: string
 	kind: 'table' | 'collection' | 'view'
-	source: 'drizzle' | 'prisma' | 'kysely' | 'typeorm' | 'sequelize' | 'mongoose' | 'sql' | 'firestore' | 'supabase' | 'dynamodb' | 'redis'
+	source: 'drizzle' | 'prisma' | 'kysely' | 'typeorm' | 'sequelize' | 'mongoose' | 'sql' | 'knex' | 'firestore' | 'supabase' | 'dynamodb' | 'redis'
 	lineStart?: number
 	lineEnd?: number
 	columns: IDatabaseColumn[]
@@ -406,6 +529,11 @@ export interface IFileFacts {
 		alterations?: IDatabaseAlteration[]
 		queries?: IEmbeddedQueryFact[]
 		seedInserts?: Record<string, number>
+		indexes?: IDatabaseIndexFact[]
+		enums?: IDatabaseEnumFact[]
+		triggers?: IDatabaseTriggerFact[]
+		policies?: IDatabaseRlsPolicyFact[]
+		migration?: IMigrationFact
 	}
 	types?: ITypeFact[]
 	callSites?: ICallSiteFact[]
@@ -570,6 +698,7 @@ export interface IWorkspaceIndex {
 	gitCache?: IWorkspaceGitCache
 	testSummary?: IWorkspaceTestSummary
 	i18nSummary?: IWorkspaceI18nSummary
+	databaseSummary?: IWorkspaceDatabaseSummary
 	activePlugins?: IActivePluginInfo[]
 	enrichers?: IWorkspaceEnricher[]
 	enricherSignature?: string

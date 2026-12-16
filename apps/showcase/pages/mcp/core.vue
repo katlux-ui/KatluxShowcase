@@ -24,7 +24,7 @@
 				li #[code stats] — Index latency, file kind distribution, and token-efficiency diagnostics
 				li #[code components] — Generic Vue SFC definitions (declared props, emits, slots, template bindings)
 				li #[code types] — Exported interfaces, types, classes, enums, and function signatures
-				li #[code sql] — SQL DDL tables/views/alterations, ORMs, and embedded NoSQL/SQL query mapping
+				li #[code sql] — Chronological SQL &amp; JS/TS migration timeline ordering (Drizzle, Knex, Supabase, TypeORM), effective post-migration schemas, indexes/enums/triggers/RLS policies, ORM-vs-migration drift warnings, and embedded NoSQL/SQL query mapping
 				li #[code slice] — Bidirectional dependency graph trace for any symbol, route, or DB table across workspace aliases, auto-imported composables/stores/utils, client HTTP calls (#[code $fetch], #[code useFetch], #[code useAsyncData], #[code fetch], #[code axios]), route contracts, and #[code [Lstart-Lend]] #[code usedBy] edges
 				li #[code diff] — Semantic symbol &amp; UI prop diff across working tree or commit ranges
 				li #[code tests] — Unit, E2E, and BDD #[code .feature] / step-definition mapping with untested-symbol warnings

@@ -22,6 +22,7 @@ import {
 import { buildProjectGraph, patchProjectGraph } from './graph.js'
 import { buildWorkspaceTestSummary } from './analyzers/testAnalyzer.js'
 import { buildWorkspaceI18nSummary } from './analyzers/i18nAnalyzer.js'
+import { buildWorkspaceDatabaseSummary } from './analyzers/ormAnalyzer.js'
 import type { IWorkspaceIndex, IWorkspaceIndexStats, IFileRecord } from './types.js'
 import type { IActivePluginInfo, IWorkspaceEnricher } from '../plugin/types.js'
 
@@ -471,6 +472,7 @@ async function executeWorkspaceIndexSync(
 		const graph = buildProjectGraph(files, activeEnrichers, canonicalRoot)
 		const testSummary = buildWorkspaceTestSummary(files, graph, canonicalRoot, packageVersions)
 		const i18nSummary = buildWorkspaceI18nSummary(files)
+		const databaseSummary = buildWorkspaceDatabaseSummary(files)
 		const coldMs = Date.now() - startTime
 
 		const stats: IWorkspaceIndexStats = {
@@ -506,6 +508,7 @@ async function executeWorkspaceIndexSync(
 			packageVersions,
 			testSummary,
 			i18nSummary,
+			databaseSummary,
 			activePlugins: options.activePlugins,
 			enrichers: activeEnrichers,
 			enricherSignature: enricherSig
@@ -687,6 +690,7 @@ async function executeWorkspaceIndexSync(
 						existingIndex.packageVersions
 					)
 					existingIndex.i18nSummary = buildWorkspaceI18nSummary(existingIndex.files)
+					existingIndex.databaseSummary = buildWorkspaceDatabaseSummary(existingIndex.files)
 					existingIndex.stats.mutationVersion = (existingIndex.stats.mutationVersion ?? 0) + 1
 					if (existingIndex.gitCache) {
 						existingIndex.gitCache.workingTree.clear()

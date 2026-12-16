@@ -408,7 +408,7 @@ function emitFileNodes(graph: ProjectGraph, relPath: string, record: IFileRecord
 
 	if (record.facts.database?.alterations) {
 		for (const alt of record.facts.database.alterations) {
-			if (alt.tableName) {
+			if (alt.tableName && alt.direction !== 'down') {
 				const dbId = `db#${alt.tableName}`
 				graph.addEdge(relPath, dbId, 'resolved')
 				graph.addEdge(dbId, relPath, 'resolved')

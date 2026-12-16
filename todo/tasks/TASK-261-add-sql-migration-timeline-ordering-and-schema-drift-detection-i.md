@@ -1,12 +1,14 @@
 # [TASK-261] Add SQL migration timeline ordering and schema drift detection in @katlux/mcp-core
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/mcp-core` (`packages/katlux-mcp-core/src/introspection/analyzers/**`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-16T20:39:03.959Z
+- **Updated**: 2026-12-16
+- **Closed At**: 2026-12-16T23:15:04.750Z
 
 ---
 
@@ -25,7 +27,7 @@ Currently packages/katlux-mcp-core/src/introspection/analyzers/sql.ts and ormAna
 
 ## 3. Acceptance Criteria
 
-- [ ] SQL migration files are ordered deterministically by numeric/timestamp prefix to compute effective post-migration table schemas while recording per-migration up/down lineage.
-- [ ] JS/TS migration files (Drizzle, Knex, Supabase, TypeORM up/down migration runners) are indexed alongside raw .sql migration files.
-- [ ] SQL DDL extraction in packages/katlux-mcp-core/src/introspection/analyzers/sql.ts captures CREATE INDEX, enums (CREATE TYPE), triggers, and RLS policies.
-- [ ] katlux_inspect_project scope="sql" surfaces migration order, effective columns, and drift warnings when ORM model schemas diverge from SQL migrations, verified by unit tests.
+- [x] SQL migration files are ordered deterministically by numeric/timestamp prefix to compute effective post-migration table schemas while recording per-migration up/down lineage.
+- [x] JS/TS migration files (Drizzle, Knex, Supabase, TypeORM up/down migration runners) are indexed alongside raw .sql migration files.
+- [x] SQL DDL extraction in packages/katlux-mcp-core/src/introspection/analyzers/sql.ts captures CREATE INDEX, enums (CREATE TYPE), triggers, and RLS policies.
+- [x] katlux_inspect_project scope="sql" surfaces migration order, effective columns, and drift warnings when ORM model schemas diverge from SQL migrations, verified by unit tests.

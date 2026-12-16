@@ -296,27 +296,45 @@ export function extractBasicFileFacts(
 			tables: [...tables, ...views],
 			schemas: sqlRes.tables,
 			alterations: sqlRes.alterations.length > 0 ? sqlRes.alterations : undefined,
-			seedInserts: Object.keys(sqlRes.seedInserts).length > 0 ? sqlRes.seedInserts : undefined
+			seedInserts: Object.keys(sqlRes.seedInserts).length > 0 ? sqlRes.seedInserts : undefined,
+			indexes: sqlRes.indexes.length > 0 ? sqlRes.indexes : undefined,
+			enums: sqlRes.enums.length > 0 ? sqlRes.enums : undefined,
+			triggers: sqlRes.triggers.length > 0 ? sqlRes.triggers : undefined,
+			policies: sqlRes.policies.length > 0 ? sqlRes.policies : undefined,
+			migration: sqlRes.migration
 		}
 	}
 
 	if (
 		!isTimedOut() &&
 		(kind === 'prisma' ||
-			kind === 'sql' ||
 			kind === 'server-route' ||
 			kind === 'composable' ||
 			kind === 'provider' ||
 			kind === 'other')
 	) {
 		const ormRes = analyzeOrmAndDatabase(relPath, content)
-		if (ormRes.tables.length > 0) {
+		if (
+			ormRes.tables.length > 0 ||
+			ormRes.alterations.length > 0 ||
+			ormRes.indexes.length > 0 ||
+			ormRes.enums.length > 0 ||
+			ormRes.triggers.length > 0 ||
+			ormRes.policies.length > 0 ||
+			ormRes.migration
+		) {
 			const tables = ormRes.tables.filter(t => t.kind === 'table').map(t => t.name)
 			const collections = ormRes.tables.filter(t => t.kind === 'collection').map(t => t.name)
 			if (!database) database = {}
-			database.tables = Array.from(new Set([...(database.tables || []), ...tables]))
-			database.collections = Array.from(new Set([...(database.collections || []), ...collections]))
-			database.schemas = [...(database.schemas || []), ...ormRes.tables]
+			if (tables.length > 0) database.tables = Array.from(new Set([...(database.tables || []), ...tables]))
+			if (collections.length > 0) database.collections = Array.from(new Set([...(database.collections || []), ...collections]))
+			if (ormRes.tables.length > 0) database.schemas = [...(database.schemas || []), ...ormRes.tables]
+			if (ormRes.alterations.length > 0) database.alterations = [...(database.alterations || []), ...ormRes.alterations]
+			if (ormRes.indexes.length > 0) database.indexes = [...(database.indexes || []), ...ormRes.indexes]
+			if (ormRes.enums.length > 0) database.enums = [...(database.enums || []), ...ormRes.enums]
+			if (ormRes.triggers.length > 0) database.triggers = [...(database.triggers || []), ...ormRes.triggers]
+			if (ormRes.policies.length > 0) database.policies = [...(database.policies || []), ...ormRes.policies]
+			if (ormRes.migration) database.migration = ormRes.migration
 		}
 	}
 
