@@ -14,7 +14,6 @@ import {
 	assertInspectableRoot,
 	isDescendantOf,
 	safeReadFile,
-	resolveExternalTypeDeclaration,
 	escapeRegExp,
 	extractI18nCalls,
 	collectWorkspaceLocaleKeysSync,
@@ -751,18 +750,14 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 						}
 						break
 					}
-				} else {
-					// External package declaration check
-					const decl = resolveExternalTypeDeclaration(rootDir, importSource, sym)
-					if (decl && decl.deprecated) {
-						const replacement = typeof decl.deprecated === 'string' ? decl.deprecated : ''
-						issues.push({
-							severity: 'warning',
-							line: impLine,
-							message: `[deprecated] symbol "${sym}" is deprecated${replacement ? ` — ${replacement}` : ''}`,
-							suggestion: replacement
-						})
-					}
+				} else if (importSource.startsWith('@katlux/') && DEPRECATED_KATLUX_COMPONENTS[sym]) {
+					const replacement = DEPRECATED_KATLUX_COMPONENTS[sym]
+					issues.push({
+						severity: 'warning',
+						line: impLine,
+						message: `[deprecated] symbol "${sym}" is deprecated — ${replacement}`,
+						suggestion: replacement
+					})
 				}
 			}
 		}

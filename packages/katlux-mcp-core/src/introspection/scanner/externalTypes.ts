@@ -37,79 +37,16 @@ function isUnsafeSpecifierOrPath(value: string): boolean {
 }
 
 export function resolveExternalTypeDeclaration(
-	root: string,
+	_root: string,
 	packageName: string,
-	symbolName: string
+	_symbolName: string
 ): IExternalTypeDeclaration | null {
 	if (isUnsafeSpecifierOrPath(packageName)) {
 		return null
 	}
 
-	let wfs: WorkspaceFS
-	try {
-		wfs = new WorkspaceFS(root, { trustedRoot: true })
-	} catch {
-		return null
-	}
-
-	let pkgDir: string | null = null
-
-	if (packageName === '@prisma/client') {
-		const prismaCandidate = resolve(root, 'node_modules/.prisma/client/index.d.ts')
-		if (isDescendantOf(root, prismaCandidate) && existsConfined(wfs, prismaCandidate)) {
-			const content = safeReadFile(root, relative(root, prismaCandidate), { maxSize: 1024 * 1024 })
-			if (content) {
-				return parseTypeDeclarationFromDts(packageName, symbolName, relative(root, prismaCandidate), content)
-			}
-		}
-	}
-
-	let checkDir = root
-	while (true) {
-		const candidate = resolve(checkDir, 'node_modules', packageName)
-		if (isDescendantOf(root, candidate) && existsConfined(wfs, candidate)) {
-			pkgDir = candidate
-			break
-		}
-		const parent = dirname(checkDir)
-		if (parent === checkDir || !isDescendantOf(root, parent)) {
-			break
-		}
-		checkDir = parent
-	}
-
-	if (!pkgDir) return null
-
-	const pkgJsonPath = resolve(pkgDir, 'package.json')
-	if (!isDescendantOf(root, pkgJsonPath) || !existsConfined(wfs, pkgJsonPath)) return null
-
-	let typesPath: string | null = null
-	try {
-		const pkg = JSON.parse(wfs.readFile(pkgJsonPath, 'utf-8'))
-		const typesField = pkg.types || pkg.typings || pkg.exports?.['.']?.types
-		if (typeof typesField === 'string' && typesField.length > 0) {
-			if (isUnsafeSpecifierOrPath(typesField)) return null
-			typesPath = resolve(pkgDir, typesField)
-		} else {
-			const indexDts = resolve(pkgDir, 'index.d.ts')
-			if (isDescendantOf(root, indexDts) && existsConfined(wfs, indexDts)) typesPath = indexDts
-		}
-	} catch {
-		return null
-	}
-
-	if (!typesPath || !isDescendantOf(root, typesPath) || !existsConfined(wfs, typesPath)) return null
-
-	const relDts = relative(root, typesPath)
-	let content: string | null = null
-	try {
-		content = safeReadFile(root, relDts, { maxSize: 1024 * 1024 })
-	} catch {
-		return null
-	}
-
-	if (!content) return null
-	return parseTypeDeclarationFromDts(packageName, symbolName, relDts, content)
+	// Reading workspace node_modules is strictly prohibited by MCP path confinement.
+	return null
 }
 
 export function parseTypeDeclarationFromDts(

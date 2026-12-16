@@ -402,5 +402,14 @@ import { ([a-zA-Z]+)*$, $specialLegacyHelper } from '../../services/normalExport
 			// Adjacent positive: $specialLegacyHelper still detected as deprecated
 			expect(res.content[0].text).toContain('[deprecated] symbol "$specialLegacyHelper" is deprecated — Use modernHelper instead')
 		})
+
+		it('rejects filePath targets inside node_modules', () => {
+			mkdirSync(join(testWs, 'node_modules/some-pkg'), { recursive: true })
+			writeFileSync(join(testWs, 'node_modules/some-pkg/index.vue'), '<template><div /></template>\n')
+
+			const res = handleValidateCode({ cwd: testWs, filePath: 'node_modules/some-pkg/index.vue' })
+			expect(res.isError).toBe(true)
+			expect(res.content[0].text).toMatch(/Security Error/)
+		})
 	})
 })

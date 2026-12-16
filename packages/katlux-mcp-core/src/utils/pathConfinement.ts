@@ -118,7 +118,8 @@ export function isDenylistedPath(filePath: string): boolean {
 			segLower === '.ssh' ||
 			segLower === '.kube' ||
 			segLower === '.aws' ||
-			segLower === '.gcloud'
+			segLower === '.gcloud' ||
+			segLower === 'node_modules'
 		) {
 			return true
 		}
