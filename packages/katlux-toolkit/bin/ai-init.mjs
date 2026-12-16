@@ -9,8 +9,8 @@
  *   1. Installs/updates Katlux AI skills in .agents/skills/katlux-* with content-hash protection
  *   2. Scaffolds AGENTS.md and .agents/rules/rules.md (if missing)
  *   3. Configures Katlux MCP server in .agents/mcp_config.json (always)
- *   4. Optionally configures Cursor (.cursor/mcp.json) with --cursor or --all
- *   5. Optionally configures VS Code (.vscode/mcp.json) with --vscode or --all
+ *   4. Optionally configures Cursor (.cursor/mcp.json & .cursorignore) with --cursor or --all
+ *   5. Optionally configures VS Code (.vscode/mcp.json & .vscode/settings.json) with --vscode or --all
  *   6. Optionally adds "ai:check" script to package.json with --scripts
  *
  * Usage:
@@ -60,6 +60,76 @@ export function stripJsonComments(jsonString) {
 		.replace(/,(\s*[}\]])/g, '$1')
 }
 
+const CONCRETE_SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
+
+function isConcreteSemver(value) {
+	return typeof value === 'string' && CONCRETE_SEMVER_RE.test(value.trim())
+}
+
+/**
+ * Resolves declared or locked @katlux/mcp-core version from consumer package.json/lockfiles
+ * without ever reading inside node_modules.
+ */
+function resolveConsumerMcpVersion(projectRoot) {
+	if (!projectRoot) return null
+
+	// 1. npm package-lock.json (read JSON metadata only; never read node_modules on disk)
+	const packageLockPath = resolve(projectRoot, 'package-lock.json')
+	if (existsSync(packageLockPath)) {
+		try {
+			const lock = JSON.parse(readFileSync(packageLockPath, 'utf-8'))
+			const lockPkgKey = ['node_modules', '@katlux', 'mcp-core'].join('/')
+			const v2Version = lock?.packages?.[lockPkgKey]?.version
+			if (isConcreteSemver(v2Version)) return v2Version.trim()
+			const v1Version = lock?.dependencies?.['@katlux/mcp-core']?.version
+			if (isConcreteSemver(v1Version)) return v1Version.trim()
+		} catch { /* ignore unreadable package-lock.json */ }
+	}
+
+	// 2. pnpm-lock.yaml
+	const pnpmLockPath = resolve(projectRoot, 'pnpm-lock.yaml')
+	if (existsSync(pnpmLockPath)) {
+		try {
+			const yaml = readFileSync(pnpmLockPath, 'utf-8')
+			const pkgMatch = yaml.match(/['"]?\/?@katlux\/mcp-core@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)['"]?\s*:/)
+			if (pkgMatch?.[1] && isConcreteSemver(pkgMatch[1])) return pkgMatch[1]
+			const depMatch = yaml.match(/['"]?@katlux\/mcp-core['"]?\s*:\s*\r?\n(?:[ \t]+[^\r\n]*\r?\n)*?[ \t]+version\s*:\s*['"]?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)['"]?/)
+			if (depMatch?.[1] && isConcreteSemver(depMatch[1])) return depMatch[1]
+		} catch { /* ignore unreadable pnpm-lock.yaml */ }
+	}
+
+	// 3. yarn.lock
+	const yarnLockPath = resolve(projectRoot, 'yarn.lock')
+	if (existsSync(yarnLockPath)) {
+		try {
+			const yarnLock = readFileSync(yarnLockPath, 'utf-8')
+			const yarnMatch = yarnLock.match(/(?:^|\r?\n)"?@katlux\/mcp-core@[^"\r\n:]+"?:\s*\r?\n[ \t]+version(?:\s*:\s*|\s+)"?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)"?/)
+			if (yarnMatch?.[1] && isConcreteSemver(yarnMatch[1])) return yarnMatch[1]
+		} catch { /* ignore unreadable yarn.lock */ }
+	}
+
+	// 4. consumer package.json declared dependency or katlux.mcpVersion
+	const consumerPkgPath = resolve(projectRoot, 'package.json')
+	if (existsSync(consumerPkgPath)) {
+		try {
+			const consumerPkg = JSON.parse(readFileSync(consumerPkgPath, 'utf-8'))
+			if (isConcreteSemver(consumerPkg?.katlux?.mcpVersion)) {
+				return consumerPkg.katlux.mcpVersion.trim()
+			}
+			const rawSpec = consumerPkg?.dependencies?.['@katlux/mcp-core']
+				|| consumerPkg?.devDependencies?.['@katlux/mcp-core']
+				|| consumerPkg?.peerDependencies?.['@katlux/mcp-core']
+				|| consumerPkg?.optionalDependencies?.['@katlux/mcp-core']
+			if (typeof rawSpec === 'string') {
+				const cleaned = rawSpec.replace(/^[v^~=><\s]+/, '').trim()
+				if (isConcreteSemver(cleaned)) return cleaned
+			}
+		} catch { /* ignore unreadable consumer package.json */ }
+	}
+
+	return null
+}
+
 /**
  * Determines current Katlux package version and compatible MCP version.
  */
@@ -84,14 +154,9 @@ export function resolvePackageVersions(projectRoot) {
 		}
 	} catch { /* fall back to default MCP version */ }
 
-	if (projectRoot) {
-		try {
-			const consumerMcpPkg = resolve(projectRoot, 'node_modules/@katlux/mcp-core/package.json')
-			if (existsSync(consumerMcpPkg)) {
-				const mcpPkg = JSON.parse(readFileSync(consumerMcpPkg, 'utf-8'))
-				if (mcpPkg.version) mcpVersion = mcpPkg.version
-			}
-		} catch { /* ignore unreadable consumer package.json */ }
+	const consumerMcpVersion = resolveConsumerMcpVersion(projectRoot)
+	if (consumerMcpVersion) {
+		mcpVersion = consumerMcpVersion
 	}
 
 	return { toolkitVersion, mcpVersion }
@@ -197,6 +262,17 @@ export function updateVsCodeSettings({ filePath, dryRun = false }) {
 	config['chat.mcp.autostart'] = 'newAndOutdated'
 	config['chat.mcp.discovery.enabled'] = true
 
+	for (const [settingKey, pattern] of [
+		['search.exclude', '**/node_modules'],
+		['files.exclude', '**/node_modules'],
+		['files.watcherExclude', '**/node_modules/**']
+	]) {
+		if (!config[settingKey] || typeof config[settingKey] !== 'object' || Array.isArray(config[settingKey])) {
+			config[settingKey] = {}
+		}
+		config[settingKey][pattern] = true
+	}
+
 	if (!dryRun) {
 		if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
 		writeFileSync(filePath, JSON.stringify(config, null, 2) + '\n', 'utf-8')
@@ -206,6 +282,54 @@ export function updateVsCodeSettings({ filePath, dryRun = false }) {
 		status: 'success',
 		filePath,
 		config
+	}
+}
+
+/**
+ * Creates or non-destructively updates .cursorignore to exclude node_modules
+ * from Cursor AI context indexing.
+ */
+export function updateCursorIgnore({ filePath, dryRun = false }) {
+	const dir = dirname(filePath)
+	const existingContent = existsSync(filePath) ? readFileSync(filePath, 'utf-8') : ''
+	const lines = existingContent
+		.split(/\r?\n/)
+		.map((line) => line.trim())
+		.filter((line) => line.length > 0 && !line.startsWith('#'))
+
+	const hasRootNodeModules = lines.some((line) =>
+		line === 'node_modules' || line === 'node_modules/' || line === 'node_modules/**'
+	)
+	const hasNestedNodeModules = lines.some((line) =>
+		line === '**/node_modules' || line === '**/node_modules/' || line === '**/node_modules/**'
+	)
+
+	const added = []
+	if (!hasRootNodeModules) added.push('node_modules/')
+	if (!hasNestedNodeModules) added.push('**/node_modules/')
+
+	let nextContent = existingContent
+	if (added.length > 0) {
+		const block = `# Katlux AI exclusions (keep node_modules out of AI context indexing)\n${added.join('\n')}\n`
+		if (!existingContent) {
+			nextContent = block
+		} else {
+			const separator = existingContent.endsWith('\n') ? '\n' : '\n\n'
+			nextContent = `${existingContent}${separator}${block}`
+		}
+
+		if (!dryRun) {
+			if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+			writeFileSync(filePath, nextContent, 'utf-8')
+		}
+	}
+
+	return {
+		status: 'success',
+		filePath,
+		changed: added.length > 0,
+		added,
+		content: nextContent
 	}
 }
 
@@ -225,6 +349,10 @@ This file serves as the main entry point for AI agents to understand the workspa
 
 - [Project Rules](.agents/rules/rules.md)
 - [Katlux Skills Index](.agents/skills/KATLUX_INDEX.md)
+
+## Mandatory \`node_modules\` Prohibition
+
+- **NEVER read, list, search, or inspect \`node_modules\` (\`node_modules/**\`) via any file or command tool** (\`read_file\`, \`list_dir\`, \`find_by_name\`, \`grep_search\`, \`run_command\`, \`ls\`, \`cat\`, \`find\`, \`grep\`, \`rg\`, etc.). Resolve package versions, types, and Katlux APIs exclusively from workspace \`package.json\`/lockfiles or Katlux MCP tools (\`katlux_query\`, \`katlux_inspect_project\`).
 `, 'utf-8')
 		}
 		created.push('AGENTS.md')
@@ -255,10 +383,11 @@ This file serves as the main entry point for AI agents to understand the workspa
 
 ## Katlux AI Pairing & Token Efficiency Standards
 
-1. **MCP Tools First**: Always call Katlux MCP tools (\`katlux_inspect_project\`, \`katlux_query\`, \`katlux_scaffold\`, \`katlux_validate_code\`) for exact component APIs, slots, props, and provider options (~200 tokens) instead of searching or reading deep package source files.
-2. **Surgical File Reads**: When inspecting code, use targeted line ranges (30–50 lines maximum). Pinpoint lines with symbol searches or grep before reading.
-3. **Compact Test Execution**: When running tests during AI pairing, use compact flags (e.g. \`--changed\`, \`--reporter=summary\`, or \`--reporter=agent\`) to prevent verbose logs from consuming context tokens.
-4. **Focused Sessions**: Complete one feature or bug per conversation session. Start a fresh session when moving to an unrelated task to keep the AI context lean and token-efficient.
+1. **Strict \`node_modules\` Prohibition**: NEVER read, list, search, or inspect any file or directory inside \`node_modules\` (\`node_modules/**\`) via any file or command tool (\`read_file\`, \`list_dir\`, \`grep\`, \`rg\`, \`find\`, \`ls\`, \`cat\`, etc.). Resolve package versions and APIs exclusively from workspace \`package.json\`/lockfiles or Katlux MCP tools (\`katlux_query\`, \`katlux_inspect_project\`).
+2. **MCP Tools First**: Always call Katlux MCP tools (\`katlux_inspect_project\`, \`katlux_query\`, \`katlux_scaffold\`, \`katlux_validate_code\`) for exact component APIs, slots, props, and provider options (~200 tokens) instead of searching or reading deep package source files.
+3. **Surgical File Reads**: When inspecting code, use targeted line ranges (30–50 lines maximum). Pinpoint lines with symbol searches or grep before reading.
+4. **Compact Test Execution**: When running tests during AI pairing, use compact flags (e.g. \`--changed\`, \`--reporter=summary\`, or \`--reporter=agent\`) to prevent verbose logs from consuming context tokens.
+5. **Focused Sessions**: Complete one feature or bug per conversation session. Start a fresh session when moving to an unrelated task to keep the AI context lean and token-efficient.
 `, 'utf-8')
 		}
 		created.push('.agents/rules/rules.md')
@@ -410,8 +539,8 @@ ${BOLD}Usage:${RESET}
   npx @katlux/toolkit@alpha katlux-ai-init [options]
 
 ${BOLD}Options:${RESET}
-  ${CYAN}--cursor${RESET}     Configure Cursor MCP (.cursor/mcp.json)
-  ${CYAN}--vscode${RESET}     Configure VS Code Copilot MCP (.vscode/mcp.json)
+  ${CYAN}--cursor${RESET}     Configure Cursor MCP (.cursor/mcp.json) and .cursorignore
+  ${CYAN}--vscode${RESET}     Configure VS Code Copilot MCP (.vscode/mcp.json & .vscode/settings.json)
   ${CYAN}--all${RESET}        Configure all IDEs (.agents, .cursor, .vscode)
   ${CYAN}--scripts${RESET}    Inject token-efficient "ai:check" script into package.json
   ${CYAN}--dry-run${RESET}    Preview all changes without writing to disk
@@ -501,8 +630,19 @@ ${BOLD}Options:${RESET}
 		} else {
 			log(YELLOW, '  warning', `Failed to parse .cursor/mcp.json: ${cursorMcp.error}. File was left untouched.`)
 		}
+
+		const cursorIgnorePath = resolve(projectRoot, '.cursorignore')
+		const cursorIgnore = updateCursorIgnore({
+			filePath: cursorIgnorePath,
+			dryRun
+		})
+		if (cursorIgnore.changed) {
+			log(GREEN, '  configured', `.cursorignore ${DIM}(node_modules excluded from AI context indexing)${RESET}`)
+		} else {
+			log(DIM, '  skipped', `.cursorignore (node_modules already excluded)`)
+		}
 	} else {
-		log(DIM, '  info', `Run with --cursor to configure Cursor (.cursor/mcp.json)`)
+		log(DIM, '  info', `Run with --cursor to configure Cursor (.cursor/mcp.json & .cursorignore)`)
 	}
 
 	// 5. Configure VS Code if requested
@@ -527,7 +667,7 @@ ${BOLD}Options:${RESET}
 			dryRun
 		})
 		if (vscodeSettings.status === 'success') {
-			log(GREEN, '  configured', `.vscode/settings.json ${DIM}(chat.mcp.autostart & discovery enabled)${RESET}`)
+			log(GREEN, '  configured', `.vscode/settings.json ${DIM}(chat.mcp.autostart, discovery & node_modules exclusions enabled)${RESET}`)
 		} else {
 			log(YELLOW, '  warning', `Failed to parse .vscode/settings.json: ${vscodeSettings.error}. File was left untouched.`)
 		}

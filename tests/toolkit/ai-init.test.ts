@@ -5,10 +5,12 @@ import {
 	stripJsonComments,
 	updateMcpConfig,
 	updateVsCodeSettings,
+	updateCursorIgnore,
 	scaffoldAgentFiles,
 	injectPackageScript,
 	syncSkills,
-	resolvePackageVersions
+	resolvePackageVersions,
+	runAiInit
 } from '../../packages/katlux-toolkit/bin/ai-init.mjs'
 import { resolveMcpCommand } from '../../packages/katlux-toolkit/bin/cli.mjs'
 import katluxToolkitModule, { syncAiReference } from '../../packages/katlux-toolkit/src/module'
@@ -135,11 +137,17 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			expect(onDisk.servers).toBeUndefined()
 		})
 
-		it('correctly configures VS Code settings (.vscode/settings.json) for MCP autostart and discovery', () => {
+		it('correctly configures VS Code settings (.vscode/settings.json) for MCP autostart, discovery, and node_modules exclusions', () => {
 			const settingsPath = resolve(tempDir, '.vscode/settings.json')
 			mkdirSync(resolve(tempDir, '.vscode'), { recursive: true })
 			writeFileSync(settingsPath, JSON.stringify({
-				'editor.tabSize': 2
+				'editor.tabSize': 2,
+				'search.exclude': {
+					'**/dist': true
+				},
+				'files.exclude': {
+					'**/.git': true
+				}
 			}, null, 2))
 
 			const res = updateVsCodeSettings({
@@ -152,6 +160,46 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			expect(onDisk['editor.tabSize']).toBe(2)
 			expect(onDisk['chat.mcp.autostart']).toBe('newAndOutdated')
 			expect(onDisk['chat.mcp.discovery.enabled']).toBe(true)
+			expect(onDisk['search.exclude']).toEqual({
+				'**/dist': true,
+				'**/node_modules': true
+			})
+			expect(onDisk['files.exclude']).toEqual({
+				'**/.git': true,
+				'**/node_modules': true
+			})
+			expect(onDisk['files.watcherExclude']).toEqual({
+				'**/node_modules/**': true
+			})
+		})
+
+		it('creates and non-destructively updates .cursorignore excluding node_modules', () => {
+			const cursorIgnorePath = resolve(tempDir, '.cursorignore')
+
+			// 1. Dry run does not write
+			const dryRes = updateCursorIgnore({ filePath: cursorIgnorePath, dryRun: true })
+			expect(dryRes.status).toBe('success')
+			expect(dryRes.changed).toBe(true)
+			expect(existsSync(cursorIgnorePath)).toBe(false)
+
+			// 2. Preserves existing entries when appending
+			writeFileSync(cursorIgnorePath, '.env\ndist/\n', 'utf-8')
+			const res = updateCursorIgnore({ filePath: cursorIgnorePath, dryRun: false })
+			expect(res.status).toBe('success')
+			expect(res.changed).toBe(true)
+			expect(res.added).toEqual(['node_modules/', '**/node_modules/'])
+
+			const content = readFileSync(cursorIgnorePath, 'utf-8')
+			expect(content).toContain('.env')
+			expect(content).toContain('dist/')
+			expect(content).toContain('node_modules/')
+			expect(content).toContain('**/node_modules/')
+
+			// 3. Idempotent when already present
+			const res2 = updateCursorIgnore({ filePath: cursorIgnorePath, dryRun: false })
+			expect(res2.changed).toBe(false)
+			expect(res2.added).toEqual([])
+			expect(readFileSync(cursorIgnorePath, 'utf-8')).toBe(content)
 		})
 
 		it('safely merges with JSONC files containing comments without data loss', () => {
@@ -213,15 +261,43 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 	})
 
 	describe('scaffoldAgentFiles & injectPackageScript', () => {
-		it('creates AGENTS.md and rules.md only when missing', () => {
+		it('creates AGENTS.md and rules.md with explicit node_modules prohibition only when missing', () => {
 			const res1 = scaffoldAgentFiles({ projectRoot: tempDir, dryRun: false })
 			expect(res1.created).toContain('AGENTS.md')
 			expect(res1.created).toContain('.agents/rules/rules.md')
+
+			const agentsMd = readFileSync(resolve(tempDir, 'AGENTS.md'), 'utf-8')
+			expect(agentsMd).toContain('node_modules')
+			expect(agentsMd).toMatch(/NEVER read, list, search, or inspect/i)
+
+			const rulesMd = readFileSync(resolve(tempDir, '.agents/rules/rules.md'), 'utf-8')
+			expect(rulesMd).toContain('node_modules')
+			expect(rulesMd).toMatch(/NEVER read, list, search, or inspect/i)
 
 			const res2 = scaffoldAgentFiles({ projectRoot: tempDir, dryRun: false })
 			expect(res2.skipped).toContain('AGENTS.md')
 			expect(res2.skipped).toContain('.agents/rules/rules.md')
 			expect(res2.created.length).toBe(0)
+		})
+
+		it('scaffolds node_modules prohibition rules and IDE AI exclusions end-to-end with --all', async () => {
+			const exitCode = await runAiInit({
+				projectRoot: tempDir,
+				args: ['--all']
+			})
+			expect(exitCode).toBe(0)
+
+			expect(readFileSync(resolve(tempDir, 'AGENTS.md'), 'utf-8')).toContain('node_modules')
+			expect(readFileSync(resolve(tempDir, '.agents/rules/rules.md'), 'utf-8')).toContain('node_modules')
+
+			const cursorIgnore = readFileSync(resolve(tempDir, '.cursorignore'), 'utf-8')
+			expect(cursorIgnore).toContain('node_modules/')
+			expect(cursorIgnore).toContain('**/node_modules/')
+
+			const vscodeSettings = JSON.parse(readFileSync(resolve(tempDir, '.vscode/settings.json'), 'utf-8'))
+			expect(vscodeSettings['search.exclude']?.['**/node_modules']).toBe(true)
+			expect(vscodeSettings['files.exclude']?.['**/node_modules']).toBe(true)
+			expect(vscodeSettings['files.watcherExclude']?.['**/node_modules/**']).toBe(true)
 		})
 
 		it('injects ai:check script into package.json preserving formatting', () => {
@@ -378,19 +454,58 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			expect(mcpCmd.args[3]).toBe('--json')
 		})
 
-		it('reads companion mcpVersion from consumer node_modules when present', () => {
+		it('ignores consumer node_modules and resolves mcpVersion from consumer package.json and lockfiles instead', () => {
+			const corePkg = JSON.parse(readFileSync(resolve(__dirname, '../../packages/katlux-mcp-core/package.json'), 'utf-8'))
 			const consumerMcpDir = resolve(tempDir, 'node_modules/@katlux/mcp-core')
 			mkdirSync(consumerMcpDir, { recursive: true })
 			writeFileSync(resolve(consumerMcpDir, 'package.json'), JSON.stringify({
 				name: '@katlux/mcp-core',
-				version: '0.2.0-custom.9'
+				version: '0.9.9-forbidden'
 			}))
 
-			const { mcpVersion } = resolvePackageVersions(tempDir)
-			expect(mcpVersion).toBe('0.2.0-custom.9')
+			// Without consumer package.json/lockfile, node_modules must NOT be read
+			const fallbackVersions = resolvePackageVersions(tempDir)
+			expect(fallbackVersions.mcpVersion).toBe(corePkg.version)
+			expect(fallbackVersions.mcpVersion).not.toBe('0.9.9-forbidden')
 
-			const mcpCmd = resolveMcpCommand(tempDir)
-			expect(mcpCmd.args[1]).toBe('@katlux/mcp-core@0.2.0-custom.9')
+			// Resolves from consumer package.json when declared
+			writeFileSync(resolve(tempDir, 'package.json'), JSON.stringify({
+				name: 'consumer-app',
+				devDependencies: {
+					'@katlux/mcp-core': '^0.2.0-declared.1'
+				}
+			}))
+			expect(resolvePackageVersions(tempDir).mcpVersion).toBe('0.2.0-declared.1')
+			expect(resolveMcpCommand(tempDir).args[1]).toBe('@katlux/mcp-core@0.2.0-declared.1')
+
+			// Lockfile exact version takes precedence over package.json range and never reads node_modules
+			writeFileSync(resolve(tempDir, 'package-lock.json'), JSON.stringify({
+				name: 'consumer-app',
+				lockfileVersion: 3,
+				packages: {
+					'node_modules/@katlux/mcp-core': {
+						version: '0.2.0-locked.2'
+					}
+				}
+			}))
+			expect(resolvePackageVersions(tempDir).mcpVersion).toBe('0.2.0-locked.2')
+			expect(resolveMcpCommand(tempDir).args[1]).toBe('@katlux/mcp-core@0.2.0-locked.2')
+		})
+
+		it('resolves mcpVersion from pnpm-lock.yaml and yarn.lock without reading node_modules', () => {
+			writeFileSync(resolve(tempDir, 'pnpm-lock.yaml'), `lockfileVersion: '9.0'
+packages:
+  '@katlux/mcp-core@0.3.0-pnpm.1':
+    resolution: {integrity: sha512-test}
+`)
+			expect(resolvePackageVersions(tempDir).mcpVersion).toBe('0.3.0-pnpm.1')
+			rmSync(resolve(tempDir, 'pnpm-lock.yaml'))
+
+			writeFileSync(resolve(tempDir, 'yarn.lock'), `# yarn lockfile v1
+"@katlux/mcp-core@^0.3.0-yarn.1":
+  version "0.3.0-yarn.1"
+`)
+			expect(resolvePackageVersions(tempDir).mcpVersion).toBe('0.3.0-yarn.1')
 		})
 	})
 })

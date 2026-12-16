@@ -1,12 +1,14 @@
 # [TASK-257] Enforce node_modules prohibition in workspace agent rules and katlux-ai-init scaffolds
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/toolkit` (`packages/katlux-toolkit/bin/ai-init.mjs`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-16T20:39:03.181Z
+- **Updated**: 2026-12-16
+- **Closed At**: 2026-12-16T21:28:30.449Z
 
 ---
 
@@ -25,7 +27,7 @@ Neither root AGENTS.md, .agents/rules/rules.md, nor the consumer agent templates
 
 ## 3. Acceptance Criteria
 
-- [ ] Root AGENTS.md and .agents/rules/rules.md explicitly forbid AI agents from reading, listing, or searching node_modules via any file or command tool.
-- [ ] scaffoldAgentFiles in packages/katlux-toolkit/bin/ai-init.mjs includes the explicit node_modules prohibition in generated AGENTS.md and .agents/rules/rules.md templates.
-- [ ] katlux-ai-init generates or updates non-destructive IDE AI exclusion configs (.cursorignore and VS Code settings exclusions) excluding node_modules from AI context indexing, and resolvePackageVersions avoids reading consumer node_modules.
-- [ ] Unit tests verify katlux-ai-init scaffolds node_modules prohibition rules and IDE exclusions without reading consumer node_modules.
+- [x] Root AGENTS.md and .agents/rules/rules.md explicitly forbid AI agents from reading, listing, or searching node_modules via any file or command tool.
+- [x] scaffoldAgentFiles in packages/katlux-toolkit/bin/ai-init.mjs includes the explicit node_modules prohibition in generated AGENTS.md and .agents/rules/rules.md templates.
+- [x] katlux-ai-init generates or updates non-destructive IDE AI exclusion configs (.cursorignore and VS Code settings exclusions) excluding node_modules from AI context indexing, and resolvePackageVersions avoids reading consumer node_modules.
+- [x] Unit tests verify katlux-ai-init scaffolds node_modules prohibition rules and IDE exclusions without reading consumer node_modules.

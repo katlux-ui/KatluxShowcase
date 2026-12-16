@@ -24,7 +24,7 @@ Use **one** MCP host entry (`@katlux/mcp-core`) in your editor. At startup, Core
 Inside projects using `@katlux/toolkit`, run `katlux-ai-init` instead of hand-editing config files:
 
 ```bash
-# Sync .agents/skills/, AGENTS.md, .agents/mcp_config.json, Cursor, and VS Code
+# Sync .agents/skills/, AGENTS.md (with node_modules prohibition), .agents/mcp_config.json, Cursor (.cursor/mcp.json & .cursorignore), and VS Code (.vscode/mcp.json & .vscode/settings.json)
 npx @katlux/toolkit@alpha katlux-ai-init --all
 
 # Target a single editor or inject package.json "ai:check"
@@ -66,12 +66,21 @@ VS Code requires `"servers"` at the root and `"type": "stdio"`:
 }
 ```
 
-Enable discovery in `.vscode/settings.json`:
+Enable discovery and `node_modules` exclusions in `.vscode/settings.json`:
 
 ```json
 {
   "chat.mcp.autostart": "newAndOutdated",
-  "chat.mcp.discovery.enabled": true
+  "chat.mcp.discovery.enabled": true,
+  "search.exclude": {
+    "**/node_modules": true
+  },
+  "files.exclude": {
+    "**/node_modules": true
+  },
+  "files.watcherExclude": {
+    "**/node_modules/**": true
+  }
 }
 ```
 

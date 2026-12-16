@@ -67,6 +67,7 @@
     3. **Affected E2E / BDD Suites**: Run affected Playwright E2E/BDD specs (`npm run ai:test:e2e`, `npm run ai:test:bdd`) whenever UI components, showcase pages, or user-visible flows are modified.
     4. **True Error Counts**: Never rely on truncated diagnostics. Investigate the full error count reported by `npm run ai:check`.
 - **Mandatory Tool Gatekeeper & MCP-First Discipline**:
+  - **🛑 STRICT `node_modules` PROHIBITION**: NEVER read, list, search, or inspect any file or directory inside `node_modules` (`node_modules/**`) via any file tool (`read_file`, `list_dir`, `find_by_name`, `grep_search`) or command tool (`run_command`, `ls`, `cat`, `find`, `grep`, `rg`, etc.). Resolve package versions, types, and APIs exclusively from workspace `package.json`/lockfiles or Katlux MCP tools (`katlux_query`, `katlux_inspect_project`).
   - **🛑 STRICT PROHIBITION**: NEVER execute shell commands containing `grep`, `egrep`, `rg`, `find`, or `git grep` via `run_command` for codebase search or symbol exploration. Emitting a raw grep or find command for codebase investigation is a strict rule violation.
   - **Pre-Tool Thinking Checkpoint**: In your reasoning before initiating any codebase lookup, you must explicitly verify:
     ```

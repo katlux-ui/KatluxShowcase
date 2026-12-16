@@ -7,7 +7,7 @@
 	KGrid(direction="column" gap="lg")
 		KPanel
 			template(#header) ⚡ Automatic CLI Setup (Katlux Nuxt Projects)
-			p Inside any project using #[code @katlux/toolkit], run #[code katlux-ai-init] to configure IDE configs and sync AI skills:
+			p Inside any project using #[code @katlux/toolkit], run #[code katlux-ai-init] to sync AI skills, scaffold #[code AGENTS.md] / #[code .agents/rules/rules.md] (including the #[code node_modules] prohibition), and configure IDE MCP &amp; AI exclusions (#[code .cursorignore], VS Code #[code search.exclude] / #[code files.exclude]):
 			CodeBlock(lang="bash")
 				pre.
 					npx @katlux/toolkit@alpha katlux-ai-init --all
