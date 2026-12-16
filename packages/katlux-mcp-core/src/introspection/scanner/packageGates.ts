@@ -2,7 +2,6 @@
  * Semver parsing, package version gate evaluation, and inline code annotation extraction.
  */
 
-import { join } from 'node:path'
 import { WorkspaceFS } from '../../utils/workspaceFs.js'
 import { safeJsonParse } from '../../utils/safeJson.js'
 import { redactCommentMessage } from '../redact.js'

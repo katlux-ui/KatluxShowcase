@@ -2,18 +2,7 @@
  * Lazy external TypeScript declaration (.d.ts) resolver and parser.
  */
 
-import { resolve, relative, dirname } from 'node:path'
-import { safeReadFile, isDescendantOf } from '../../utils/pathConfinement.js'
-import { WorkspaceFS } from '../../utils/workspaceFs.js'
 import type { IExternalTypeDeclaration, IExternalField, IExternalMethod } from '../types.js'
-
-function existsConfined(wfs: WorkspaceFS, targetPath: string): boolean {
-	try {
-		return wfs.exists(targetPath)
-	} catch {
-		return false
-	}
-}
 
 export function escapeRegExp(str: string): string {
 	return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
