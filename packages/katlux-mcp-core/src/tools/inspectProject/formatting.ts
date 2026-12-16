@@ -93,7 +93,7 @@ export function formatUntrustedSourceSnippet(
 	relPath: string,
 	lineStart: number,
 	lineEnd: number | undefined,
-	lang: 'vue' | 'ts',
+	lang: 'vue' | 'ts' | 'css' | 'scss',
 	code: string
 ): string {
 	const safePath = relPath.replace(/"/g, '&quot;')

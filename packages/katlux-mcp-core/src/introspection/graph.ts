@@ -3,7 +3,7 @@
  * Keyed by unique symbol keys (${filePath}#${symbolName}) with automatic bidirectional edges (uses <-> usedBy).
  */
 
-import { basename, dirname } from 'node:path'
+import { basename, dirname, posix } from 'node:path'
 import type {
 	IGraphNode,
 	IGraphCallSiteRef,
@@ -11,6 +11,8 @@ import type {
 	IProjectGraph,
 	IFileRecord,
 	IProvideInjectFact,
+	IStyleDiagnostic,
+	IStyleRefLocation,
 	IWorkspaceIndex,
 	IGraphPatchDelta,
 	IGraphPatchResult,
@@ -105,6 +107,7 @@ export class ProjectGraph implements IProjectGraph {
 			if (target) {
 				target.usedBy.delete(id)
 				pruneCallRefList(target, 'callers', id)
+				pruneStyleRefList(target, id)
 			}
 		}
 		for (const sourceId of node.usedBy) {
@@ -112,6 +115,7 @@ export class ProjectGraph implements IProjectGraph {
 			if (source) {
 				source.uses.delete(id)
 				pruneCallRefList(source, 'callSites', id)
+				pruneStyleRefList(source, id)
 			}
 		}
 		this.nodes.delete(id)
@@ -207,6 +211,187 @@ function pruneCallRefList(node: IGraphNode, field: 'callers' | 'callSites', idTo
 	}
 	if (Object.keys(node.metadata).length === 0) {
 		node.metadata = undefined
+	}
+}
+
+function pruneStyleRefList(node: IGraphNode, fileIdToRemove: string): void {
+	if (!node.metadata || !node.metadata.styleKind) return
+	if (node.metadata.styleDefinedIn) {
+		node.metadata.styleDefinedIn = node.metadata.styleDefinedIn.filter(
+			ref => ref.filePath !== fileIdToRemove
+		)
+	}
+	if (node.metadata.styleUsedIn) {
+		node.metadata.styleUsedIn = node.metadata.styleUsedIn.filter(
+			ref => ref.filePath !== fileIdToRemove
+		)
+	}
+}
+
+function ensureStyleHubNode(
+	graph: ProjectGraph,
+	hubId: string,
+	symbolName: string,
+	styleKind: 'token' | 'class' | 'scss-var' | 'scss-mixin'
+): IGraphNode {
+	let node = graph.getNode(hubId)
+	if (!node) {
+		const nodeKind =
+			styleKind === 'token'
+				? 'css-token'
+				: styleKind === 'class'
+					? 'css-class'
+					: styleKind
+		graph.addNode({
+			id: hubId,
+			filePath: hubId,
+			symbolName,
+			kind: nodeKind,
+			confidence: 'resolved',
+			uses: new Set(),
+			usedBy: new Set(),
+			metadata: {
+				key: symbolName,
+				styleKind,
+				styleDefinedIn: [],
+				styleUsedIn: []
+			}
+		})
+		node = graph.getNode(hubId)!
+	} else {
+		const meta = (node.metadata ??= {})
+		if (!meta.styleKind) meta.styleKind = styleKind
+		if (!meta.key) meta.key = symbolName
+		if (!meta.styleDefinedIn) meta.styleDefinedIn = []
+		if (!meta.styleUsedIn) meta.styleUsedIn = []
+	}
+	return node
+}
+
+function pushStyleRef(list: IStyleRefLocation[], item: IStyleRefLocation): void {
+	const exists = list.some(
+		x =>
+			x.filePath === item.filePath &&
+			x.line === item.line &&
+			Boolean(x.scoped) === Boolean(item.scoped) &&
+			Boolean(x.isDeepOrGlobal) === Boolean(item.isDeepOrGlobal)
+	)
+	if (exists) return
+	list.push(item)
+	list.sort((a, b) => a.filePath.localeCompare(b.filePath) || a.line - b.line)
+}
+
+function resolveStyleImportPath(
+	fromFile: string,
+	source: string,
+	files: Map<string, IFileRecord>
+): string | undefined {
+	if (!source || source.startsWith('http://') || source.startsWith('https://') || source.startsWith('data:')) {
+		return undefined
+	}
+	const normFrom = fromFile.replace(/\\/g, '/')
+	const fromDir = posix.dirname(normFrom)
+	const cleanSource = source.replace(/\\/g, '/')
+
+	const baseCandidates: string[] = []
+	if (cleanSource.startsWith('~/') || cleanSource.startsWith('@/')) {
+		const stripped = cleanSource.slice(2)
+		baseCandidates.push(stripped, `app/${stripped}`, `src/${stripped}`, `assets/${stripped}`)
+	} else {
+		const joined = fromDir === '.' ? cleanSource : posix.normalize(posix.join(fromDir, cleanSource))
+		baseCandidates.push(joined)
+	}
+
+	for (const base of baseCandidates) {
+		const dir = posix.dirname(base)
+		const name = posix.basename(base)
+		const partialName = name.startsWith('_') ? name : `_${name}`
+		const partialBase = dir === '.' ? partialName : `${dir}/${partialName}`
+		const variants = [
+			base,
+			`${base}.scss`,
+			`${base}.css`,
+			partialBase,
+			`${partialBase}.scss`,
+			`${partialBase}.css`,
+			`${base}/index.scss`,
+			`${base}/_index.scss`,
+			`${base}/index.css`
+		]
+		for (const v of variants) {
+			if (files.has(v)) return v
+		}
+	}
+	return undefined
+}
+
+function computeStyleDiagnostics(graph: ProjectGraph): void {
+	for (const node of graph.nodes.values()) {
+		const meta = node.metadata
+		if (!meta?.styleKind) continue
+		const name = meta.key || node.symbolName || node.id
+		const defined = meta.styleDefinedIn || []
+		const used = meta.styleUsedIn || []
+		const diagnostics: IStyleDiagnostic[] = []
+
+		if (meta.styleKind === 'token') {
+			if (defined.length === 0) {
+				for (const u of used) {
+					if (u.line < 1) continue
+					diagnostics.push({
+						kind: 'undefined-token',
+						name,
+						filePath: u.filePath,
+						line: u.line,
+						message: `Undefined CSS token "${name}" consumed via var() at ${u.filePath}:L${u.line}`
+					})
+				}
+			}
+		} else if (meta.styleKind === 'class') {
+			const usedByFiles = new Set(used.map(u => u.filePath))
+			for (const d of defined) {
+				if (d.scoped === true && !d.isDeepOrGlobal && !usedByFiles.has(d.filePath)) {
+					diagnostics.push({
+						kind: 'unused-scoped-class',
+						name,
+						filePath: d.filePath,
+						line: d.line,
+						message: `Unused scoped CSS class ".${name}" defined at ${d.filePath}:L${d.line} with no template or @extend usage`
+					})
+				}
+			}
+		} else if (meta.styleKind === 'scss-var') {
+			if (defined.length === 0) {
+				for (const u of used) {
+					diagnostics.push({
+						kind: 'undefined-scss-var',
+						name,
+						filePath: u.filePath,
+						line: u.line,
+						message: `Undefined SCSS variable "${name}" referenced at ${u.filePath}:L${u.line}`
+					})
+				}
+			}
+		} else if (meta.styleKind === 'scss-mixin') {
+			if (defined.length === 0) {
+				for (const u of used) {
+					diagnostics.push({
+						kind: 'undefined-mixin',
+						name,
+						filePath: u.filePath,
+						line: u.line,
+						message: `Undefined SCSS mixin "@mixin ${name}" included at ${u.filePath}:L${u.line}`
+					})
+				}
+			}
+		}
+
+		if (diagnostics.length > 0) {
+			diagnostics.sort((a, b) => a.filePath.localeCompare(b.filePath) || a.line - b.line)
+			meta.styleDiagnostics = diagnostics
+		} else {
+			delete meta.styleDiagnostics
+		}
 	}
 }
 
@@ -782,15 +967,115 @@ function emitFileEdges(
 		}
 	}
 
-	if (record.facts.styles?.classes) {
-		for (const cls of record.facts.styles.classes) {
-			graph.addEdge(relPath, `class#${cls}`, 'resolved')
+	const styleFact = record.facts.styles
+	if (styleFact) {
+		const styleImports = new Set<string>(styleFact.importedFiles || [])
+		if (record.facts.styleBlocks) {
+			for (const sb of record.facts.styleBlocks) {
+				for (const imp of sb.importedFiles || []) styleImports.add(imp)
+			}
 		}
-	}
+		for (const impSource of styleImports) {
+			const targetStylePath = resolveStyleImportPath(relPath, impSource, files)
+			if (targetStylePath && targetStylePath !== relPath) {
+				graph.addEdge(relPath, targetStylePath, 'resolved')
+			}
+		}
 
-	if (record.facts.styles?.tokens) {
-		for (const token of record.facts.styles.tokens) {
-			graph.addEdge(relPath, `token#${token}`, 'resolved')
+		const coveredClasses = new Set<string>()
+		if (styleFact.definedClasses) {
+			for (const loc of styleFact.definedClasses) {
+				coveredClasses.add(loc.name)
+				const hubId = `class#${loc.name}`
+				const hub = ensureStyleHubNode(graph, hubId, loc.name, 'class')
+				pushStyleRef(hub.metadata!.styleDefinedIn!, {
+					filePath: relPath,
+					line: loc.line,
+					...(loc.scoped !== undefined ? { scoped: loc.scoped } : {}),
+					...(loc.isDeepOrGlobal ? { isDeepOrGlobal: loc.isDeepOrGlobal } : {})
+				})
+				graph.addEdge(hubId, relPath, 'resolved')
+			}
+		}
+		if (styleFact.usedClasses) {
+			for (const loc of styleFact.usedClasses) {
+				coveredClasses.add(loc.name)
+				const hubId = `class#${loc.name}`
+				const hub = ensureStyleHubNode(graph, hubId, loc.name, 'class')
+				pushStyleRef(hub.metadata!.styleUsedIn!, { filePath: relPath, line: loc.line })
+				graph.addEdge(relPath, hubId, 'resolved')
+			}
+		}
+		if (styleFact.classes) {
+			for (const cls of styleFact.classes) {
+				if (coveredClasses.has(cls)) continue
+				const hubId = `class#${cls}`
+				ensureStyleHubNode(graph, hubId, cls, 'class')
+				graph.addEdge(relPath, hubId, 'resolved')
+			}
+		}
+
+		const coveredTokens = new Set<string>()
+		if (styleFact.definedTokens) {
+			for (const loc of styleFact.definedTokens) {
+				coveredTokens.add(loc.name)
+				const hubId = `token#${loc.name}`
+				const hub = ensureStyleHubNode(graph, hubId, loc.name, 'token')
+				pushStyleRef(hub.metadata!.styleDefinedIn!, { filePath: relPath, line: loc.line })
+				graph.addEdge(hubId, relPath, 'resolved')
+			}
+		}
+		if (styleFact.usedTokens) {
+			for (const loc of styleFact.usedTokens) {
+				coveredTokens.add(loc.name)
+				const hubId = `token#${loc.name}`
+				const hub = ensureStyleHubNode(graph, hubId, loc.name, 'token')
+				pushStyleRef(hub.metadata!.styleUsedIn!, { filePath: relPath, line: loc.line })
+				graph.addEdge(relPath, hubId, 'resolved')
+			}
+		}
+		if (styleFact.tokens) {
+			for (const token of styleFact.tokens) {
+				if (coveredTokens.has(token)) continue
+				const hubId = `token#${token}`
+				const hub = ensureStyleHubNode(graph, hubId, token, 'token')
+				pushStyleRef(hub.metadata!.styleUsedIn!, { filePath: relPath, line: 0 })
+				graph.addEdge(relPath, hubId, 'resolved')
+			}
+		}
+
+		if (styleFact.definedScssVars) {
+			for (const loc of styleFact.definedScssVars) {
+				const hubId = `scss-var#${loc.name}`
+				const hub = ensureStyleHubNode(graph, hubId, loc.name, 'scss-var')
+				pushStyleRef(hub.metadata!.styleDefinedIn!, { filePath: relPath, line: loc.line })
+				graph.addEdge(hubId, relPath, 'resolved')
+			}
+		}
+		if (styleFact.usedScssVars) {
+			for (const loc of styleFact.usedScssVars) {
+				const hubId = `scss-var#${loc.name}`
+				const hub = ensureStyleHubNode(graph, hubId, loc.name, 'scss-var')
+				pushStyleRef(hub.metadata!.styleUsedIn!, { filePath: relPath, line: loc.line })
+				graph.addEdge(relPath, hubId, 'resolved')
+			}
+		}
+
+		if (styleFact.definedMixins) {
+			for (const loc of styleFact.definedMixins) {
+				const hubId = `scss-mixin#${loc.name}`
+				const hub = ensureStyleHubNode(graph, hubId, loc.name, 'scss-mixin')
+				pushStyleRef(hub.metadata!.styleDefinedIn!, { filePath: relPath, line: loc.line })
+				graph.addEdge(hubId, relPath, 'resolved')
+			}
+		}
+		if (styleFact.usedMixins) {
+			for (const loc of styleFact.usedMixins) {
+				const hubId = `scss-mixin#${loc.name}`
+				const hub = ensureStyleHubNode(graph, hubId, loc.name, 'scss-mixin')
+				pushStyleRef(hub.metadata!.styleUsedIn!, { filePath: relPath, line: loc.line })
+				graph.addEdge(relPath, hubId, 'resolved')
+			}
 		}
 	}
 
@@ -1043,6 +1328,7 @@ export function buildProjectGraph(
 	}
 
 	linkTestAndBddEdges(files, graph)
+	computeStyleDiagnostics(graph)
 	runGraphEnrichers(graph, files, enrichers, root)
 
 	return graph
@@ -1076,6 +1362,7 @@ function collectSeedSignals(
 	hasStepDefSeed: boolean
 	hasRouteSeed: boolean
 	hasTypeSeed: boolean
+	hasStyleSeed: boolean
 	providerFileStems: Set<string>
 } {
 	const importVariants = new Set<string>()
@@ -1086,10 +1373,14 @@ function collectSeedSignals(
 	let hasStepDefSeed = false
 	let hasRouteSeed = false
 	let hasTypeSeed = false
+	let hasStyleSeed = false
 
 	for (const f of seedFiles) {
 		addImportResolutionVariants(f, importVariants)
 		const norm = f.replace(/\\/g, '/')
+		if (norm.endsWith('.css') || norm.endsWith('.scss')) {
+			hasStyleSeed = true
+		}
 		if (norm.endsWith('.vue')) {
 			vueStems.add(basename(norm, '.vue'))
 		}
@@ -1146,6 +1437,7 @@ function collectSeedSignals(
 		hasStepDefSeed,
 		hasRouteSeed,
 		hasTypeSeed,
+		hasStyleSeed,
 		providerFileStems
 	}
 }
@@ -1313,6 +1605,20 @@ export function patchProjectGraph(
 			matched = true
 		}
 
+		if (!matched && signals.hasStyleSeed && candRec.facts.styles) {
+			const styleImps = [
+				...(candRec.facts.styles.importedFiles || []),
+				...(candRec.facts.styleBlocks?.flatMap(b => b.importedFiles || []) || [])
+			]
+			for (const imp of styleImps) {
+				const resolved = resolveStyleImportPath(candPath, imp, files)
+				if (resolved && seedFiles.has(resolved)) {
+					matched = true
+					break
+				}
+			}
+		}
+
 		if (!matched && enrichers.length > 0) {
 			if (candRec.facts.providers) {
 				for (const p of candRec.facts.providers) {
@@ -1408,6 +1714,7 @@ export function patchProjectGraph(
 	}
 
 	linkTestAndBddEdgesForFiles(new Set(reemitFiles), files, graph)
+	computeStyleDiagnostics(graph)
 	runGraphEnrichers(graph, files, enrichers, root)
 
 	return {

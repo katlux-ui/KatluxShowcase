@@ -6,6 +6,7 @@
 
 import { dirname } from 'node:path'
 import { analyzeVueComponent } from '../analyzers/componentAnalyzer.js'
+import { analyzeStyleContent } from '../analyzers/styleAnalyzer.js'
 import { analyzeServerRoutes, extractClientHttpCalls } from '../analyzers/routeAnalyzer.js'
 import { analyzeOrmAndDatabase } from '../analyzers/ormAnalyzer.js'
 import { analyzeSqlFile, analyzeEmbeddedQueries } from '../analyzers/sql.js'
@@ -275,13 +276,22 @@ export function extractBasicFileFacts(
 			routes = analyzedRoutes
 		}
 	} else if (kind !== 'test' && kind !== 'todo' && (relPath.endsWith('.css') || relPath.endsWith('.scss'))) {
-		const tokensSet = new Set<string>()
-		const tokenRegex = /(--[a-zA-Z][a-zA-Z0-9-_]+)\s*:/g
-		while ((match = tokenRegex.exec(content)) !== null) {
-			tokensSet.add(match[1])
-		}
-		if (tokensSet.size > 0) {
-			styles = { tokens: Array.from(tokensSet) }
+		const isScss = relPath.endsWith('.scss')
+		const analyzed = analyzeStyleContent(content, {
+			startLineOffset: 1,
+			lang: isScss ? 'scss' : 'css',
+			isScss
+		})
+		if (
+			(analyzed.classes && analyzed.classes.length > 0) ||
+			(analyzed.tokens && analyzed.tokens.length > 0) ||
+			(analyzed.definedScssVars && analyzed.definedScssVars.length > 0) ||
+			(analyzed.usedScssVars && analyzed.usedScssVars.length > 0) ||
+			(analyzed.definedMixins && analyzed.definedMixins.length > 0) ||
+			(analyzed.usedMixins && analyzed.usedMixins.length > 0) ||
+			(analyzed.importedFiles && analyzed.importedFiles.length > 0)
+		) {
+			styles = analyzed
 		}
 	}
 

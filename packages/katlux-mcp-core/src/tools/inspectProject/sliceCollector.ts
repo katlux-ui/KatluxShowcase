@@ -21,9 +21,19 @@ import type {
 	IEmbeddedQueryFact,
 	ITypeFact,
 	IWorkspaceI18nLocation,
+	IStyleRefLocation,
+	IStyleDiagnostic,
 	TTestKind,
 	TTestRunner
 } from '../../introspection/types.js'
+
+export interface ISliceStyleEntry {
+	kind: 'token' | 'class' | 'scss-var' | 'scss-mixin'
+	name: string
+	definedIn: IStyleRefLocation[]
+	usedIn: IStyleRefLocation[]
+	diagnostics?: IStyleDiagnostic[]
+}
 
 export interface ISliceComponentDef {
 	file: string
@@ -125,6 +135,7 @@ export interface ISliceCollection {
 	finalProvideInjects: ISliceProvideInject[]
 	finalI18nCalls: ISliceI18nEntry[]
 	finalLocaleKeys: ISliceLocaleDefinition[]
+	finalStyleEntries: ISliceStyleEntry[]
 }
 
 function collectNodeUsedBy(
@@ -202,6 +213,18 @@ function collectRouteTables(index: IWorkspaceIndex, file: string, route: IRouteF
 
 export function collectSliceData(index: IWorkspaceIndex, target: string): ISliceCollection | null {
 	const targetLower = target.trim().toLowerCase()
+	const classTargetLower = targetLower.startsWith('.') ? targetLower.slice(1) : targetLower
+	const mixinTargetLower = targetLower.startsWith('@mixin ')
+		? targetLower.slice(7).trim()
+		: targetLower.startsWith('@include ')
+			? targetLower.slice(9).trim()
+			: targetLower
+	const isStyleSymbolQuery =
+		targetLower.startsWith('--') ||
+		targetLower.startsWith('.') ||
+		targetLower.startsWith('$') ||
+		targetLower.startsWith('@mixin ') ||
+		targetLower.startsWith('@include ')
 	const matchedFiles = new Set<string>()
 	const directFileMatches = new Set<string>()
 	const usageOnlyFiles = new Set<string>()
@@ -298,18 +321,79 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		}
 
 		if (record.facts.styles) {
-			if (record.facts.styles.tokens) {
-				for (const tok of record.facts.styles.tokens) {
+			const st = record.facts.styles
+			if (st.tokens) {
+				for (const tok of st.tokens) {
 					if (tok.toLowerCase().includes(targetLower)) {
 						matchedTokens.add(tok)
 						matchedFiles.add(relPath)
 					}
 				}
 			}
-			if (record.facts.styles.classes) {
-				for (const cls of record.facts.styles.classes) {
-					if (cls.toLowerCase().includes(targetLower)) {
+			if (st.definedTokens) {
+				for (const tok of st.definedTokens) {
+					if (tok.name.toLowerCase().includes(targetLower)) {
+						matchedTokens.add(tok.name)
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (st.usedTokens) {
+				for (const tok of st.usedTokens) {
+					if (tok.name.toLowerCase().includes(targetLower)) {
+						matchedTokens.add(tok.name)
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (classTargetLower.length > 0 && st.classes) {
+				for (const cls of st.classes) {
+					if (cls.toLowerCase().includes(classTargetLower)) {
 						matchedClasses.add(cls)
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (classTargetLower.length > 0 && st.definedClasses) {
+				for (const cls of st.definedClasses) {
+					if (cls.name.toLowerCase().includes(classTargetLower)) {
+						matchedClasses.add(cls.name)
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (classTargetLower.length > 0 && st.usedClasses) {
+				for (const cls of st.usedClasses) {
+					if (cls.name.toLowerCase().includes(classTargetLower)) {
+						matchedClasses.add(cls.name)
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (st.definedScssVars) {
+				for (const v of st.definedScssVars) {
+					if (v.name.toLowerCase().includes(targetLower)) {
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (st.usedScssVars) {
+				for (const v of st.usedScssVars) {
+					if (v.name.toLowerCase().includes(targetLower)) {
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (mixinTargetLower.length > 0 && st.definedMixins) {
+				for (const m of st.definedMixins) {
+					if (m.name.toLowerCase().includes(mixinTargetLower)) {
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (mixinTargetLower.length > 0 && st.usedMixins) {
+				for (const m of st.usedMixins) {
+					if (m.name.toLowerCase().includes(mixinTargetLower)) {
 						matchedFiles.add(relPath)
 					}
 				}
@@ -468,14 +552,29 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		if (fileRec && (fileRec.facts.kind === 'todo' || fileRec.facts.kind === 'test')) continue
 		if (isBlockedWorkspacePkg(filePath)) continue
 
+		const styleMeta = node.metadata?.styleKind ? node.metadata : undefined
+		const styleKeyLower = styleMeta?.key?.toLowerCase() || ''
+		const matchesStyleSeed = Boolean(
+			styleMeta &&
+			(
+				nodeId.toLowerCase() === `token#${targetLower}` ||
+				(classTargetLower.length > 0 && nodeId.toLowerCase() === `class#${classTargetLower}`) ||
+				nodeId.toLowerCase() === `scss-var#${targetLower}` ||
+				(mixinTargetLower.length > 0 && nodeId.toLowerCase() === `scss-mixin#${mixinTargetLower}`) ||
+				(styleMeta.styleKind === 'token' && targetLower.length >= 2 && styleKeyLower.includes(targetLower)) ||
+				(styleMeta.styleKind === 'class' && classTargetLower.length >= 2 && styleKeyLower.includes(classTargetLower)) ||
+				(styleMeta.styleKind === 'scss-var' && targetLower.length >= 2 && styleKeyLower.includes(targetLower)) ||
+				(styleMeta.styleKind === 'scss-mixin' && mixinTargetLower.length >= 2 && styleKeyLower.includes(mixinTargetLower))
+			)
+		)
+
 		if (
 			matchedFiles.has(filePath) ||
 			(symbolName && symbolName.toLowerCase().includes(targetLower)) ||
 			nodeId.toLowerCase().includes(targetLower) ||
 			nodeId.toLowerCase() === `db#${targetLower}` ||
 			nodeId.toLowerCase() === `type#${targetLower}` ||
-			nodeId.toLowerCase() === `token#${targetLower}` ||
-			nodeId.toLowerCase() === `class#${targetLower}` ||
+			matchesStyleSeed ||
 			(node.kind === 'server-route' && matchedRoutes.some(mr => mr.file === filePath && mr.route.path === node.metadata?.path && mr.route.method === node.metadata?.method)) ||
 			(node.metadata?.columns && node.metadata.columns.some((c) => c.name.toLowerCase().includes(targetLower))) ||
 			(node.metadata?.alterations && node.metadata.alterations.some((a) => (a.columnName && a.columnName.toLowerCase().includes(targetLower)) || a.statement.toLowerCase().includes(targetLower)))
@@ -497,10 +596,22 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		const [currentFile] = currentId.split('#')
 		if (currentFile && isBarrelFile(currentFile) && !directFileMatches.has(currentFile)) continue
 
+		const isSharedPrimitive =
+			currentId.startsWith('katlux#') ||
+			currentId.startsWith('token#') ||
+			currentId.startsWith('class#') ||
+			currentId.startsWith('scss-var#') ||
+			currentId.startsWith('scss-mixin#')
+		const matchesSharedTarget =
+			currentId.toLowerCase().includes(targetLower) ||
+			(currentId.startsWith('class#') && classTargetLower.length > 0 && currentId.toLowerCase().includes(classTargetLower)) ||
+			(currentId.startsWith('scss-mixin#') && mixinTargetLower.length > 0 && currentId.toLowerCase().includes(mixinTargetLower))
+
 		const allowDownward =
-			dir === 'seed' ||
-			dir === 'down' ||
-			(dir === 'up' && node.kind !== 'vue-page' && node.kind !== 'vue-component')
+			(!isSharedPrimitive || matchesSharedTarget) &&
+			(dir === 'seed' ||
+				dir === 'down' ||
+				(dir === 'up' && node.kind !== 'vue-page' && node.kind !== 'vue-component'))
 
 		if (allowDownward) {
 			for (const targetId of node.uses) {
@@ -546,11 +657,7 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 				cappedHighFanoutCallers.set(currentId, appCallerFiles)
 			}
 
-			const isSharedPrimitive =
-				currentId.startsWith('katlux#') ||
-				currentId.startsWith('token#') ||
-				currentId.startsWith('class#')
-			const shouldTraverseUpward = !isHighFanout && (!isSharedPrimitive || currentId.toLowerCase().includes(targetLower))
+			const shouldTraverseUpward = !isHighFanout && (!isSharedPrimitive || matchesSharedTarget)
 
 			if (shouldTraverseUpward) {
 				for (const callerId of appCallerIds) {
@@ -997,6 +1104,89 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		finalLocaleKeys.sort((a, b) => a.key.localeCompare(b.key))
 	}
 
+	const finalStyleEntries: ISliceStyleEntry[] = []
+	const scopeStyleFiles = new Set<string>([...seedFiles, ...directFileMatches])
+	const hasDirectStylesheetTarget = Array.from(directFileMatches).some(
+		f => f.endsWith('.css') || f.endsWith('.scss')
+	)
+	for (const node of index.graph.nodes.values()) {
+		const styleKind = node.metadata?.styleKind
+		if (!styleKind || !node.metadata) continue
+		const name = node.metadata.key || node.symbolName || node.id
+		const nameLower = name.toLowerCase()
+		const definedIn = node.metadata.styleDefinedIn || []
+		const rawUsedIn = node.metadata.styleUsedIn || []
+		const usedIn = isStyleSymbolQuery
+			? rawUsedIn
+			: rawUsedIn.filter(u => !isBlockedWorkspacePkg(u.filePath))
+
+		const nameMatches =
+			(styleKind === 'token' && targetLower.length >= 2 && nameLower.includes(targetLower)) ||
+			(styleKind === 'scss-var' && targetLower.length >= 2 && nameLower.includes(targetLower)) ||
+			(styleKind === 'class' && classTargetLower.length >= 2 && nameLower.includes(classTargetLower)) ||
+			(styleKind === 'scss-mixin' && mixinTargetLower.length >= 2 && nameLower.includes(mixinTargetLower))
+
+		const fileInScope =
+			definedIn.some(d => scopeStyleFiles.has(d.filePath)) ||
+			usedIn.some(u => scopeStyleFiles.has(u.filePath))
+
+		if (!nameMatches && !fileInScope) continue
+
+		const diagnostics = node.metadata.styleDiagnostics?.filter(
+			d => isStyleSymbolQuery || !isBlockedWorkspacePkg(d.filePath)
+		)
+
+		// In non-style architectural slices (e.g. "orders"), avoid flooding with normal class selectors
+		// unless they match the target, belong to a directly sliced stylesheet, or carry a diagnostic warning.
+		if (
+			styleKind === 'class' &&
+			!isStyleSymbolQuery &&
+			!hasDirectStylesheetTarget &&
+			!nameMatches &&
+			(!diagnostics || diagnostics.length === 0)
+		) {
+			continue
+		}
+
+		finalStyleEntries.push({
+			kind: styleKind,
+			name,
+			definedIn,
+			usedIn,
+			...(diagnostics && diagnostics.length > 0 ? { diagnostics } : {})
+		})
+	}
+
+	const styleKindRank: Record<ISliceStyleEntry['kind'], number> = {
+		token: 0,
+		'scss-var': 1,
+		'scss-mixin': 2,
+		class: 3
+	}
+	const isExactStyleMatch = (e: ISliceStyleEntry): boolean => {
+		const n = e.name.toLowerCase()
+		if (e.kind === 'class') return n === classTargetLower
+		if (e.kind === 'scss-mixin') return n === mixinTargetLower
+		return n === targetLower
+	}
+	const isSubStyleMatch = (e: ISliceStyleEntry): boolean => {
+		const n = e.name.toLowerCase()
+		if (e.kind === 'class') return classTargetLower.length >= 2 && n.includes(classTargetLower)
+		if (e.kind === 'scss-mixin') return mixinTargetLower.length >= 2 && n.includes(mixinTargetLower)
+		return targetLower.length >= 2 && n.includes(targetLower)
+	}
+	finalStyleEntries.sort((a, b) => {
+		const exactDiff = (isExactStyleMatch(a) ? 0 : 1) - (isExactStyleMatch(b) ? 0 : 1)
+		if (exactDiff !== 0) return exactDiff
+		const subDiff = (isSubStyleMatch(a) ? 0 : 1) - (isSubStyleMatch(b) ? 0 : 1)
+		if (subDiff !== 0) return subDiff
+		const diagDiff = ((a.diagnostics?.length || 0) > 0 ? 0 : 1) - ((b.diagnostics?.length || 0) > 0 ? 0 : 1)
+		if (diagDiff !== 0) return diagDiff
+		const kindDiff = styleKindRank[a.kind] - styleKindRank[b.kind]
+		if (kindDiff !== 0) return kindDiff
+		return a.name.localeCompare(b.name)
+	})
+
 	return {
 		target,
 		targetLower,
@@ -1019,7 +1209,8 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		finalAutoImports,
 		finalProvideInjects,
 		finalI18nCalls,
-		finalLocaleKeys
+		finalLocaleKeys,
+		finalStyleEntries
 	}
 }
 

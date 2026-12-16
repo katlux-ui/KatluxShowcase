@@ -64,6 +64,35 @@ export interface IComponentUsageFact {
 	warnings?: string[]
 }
 
+export interface IStyleSymbolLocation {
+	name: string
+	line: number
+	scoped?: boolean
+	isDeepOrGlobal?: boolean
+}
+
+export interface IStyleRefLocation {
+	filePath: string
+	line: number
+	scoped?: boolean
+	isDeepOrGlobal?: boolean
+}
+
+export interface IStyleDiagnostic {
+	kind: 'undefined-token' | 'unused-scoped-class' | 'undefined-scss-var' | 'undefined-mixin'
+	name: string
+	filePath: string
+	line: number
+	message: string
+}
+
+export interface IStyleAnalysisOptions {
+	startLineOffset?: number
+	scoped?: boolean
+	lang?: string
+	isScss?: boolean
+}
+
 export interface IStyleFact {
 	lineStart?: number
 	lineEnd?: number
@@ -72,6 +101,14 @@ export interface IStyleFact {
 	classes?: string[]
 	tokens?: string[]
 	importedFiles?: string[]
+	definedClasses?: IStyleSymbolLocation[]
+	usedClasses?: IStyleSymbolLocation[]
+	definedTokens?: IStyleSymbolLocation[]
+	usedTokens?: IStyleSymbolLocation[]
+	definedScssVars?: IStyleSymbolLocation[]
+	usedScssVars?: IStyleSymbolLocation[]
+	definedMixins?: IStyleSymbolLocation[]
+	usedMixins?: IStyleSymbolLocation[]
 }
 
 export interface IProviderFact {
@@ -606,6 +643,10 @@ export interface IGraphNodeMetadata {
 	contract?: IRouteContract
 	callSites?: IGraphCallSiteRef[]
 	callers?: IGraphCallerRef[]
+	styleKind?: 'token' | 'class' | 'scss-var' | 'scss-mixin'
+	styleDefinedIn?: IStyleRefLocation[]
+	styleUsedIn?: IStyleRefLocation[]
+	styleDiagnostics?: IStyleDiagnostic[]
 	[key: string]: unknown
 }
 

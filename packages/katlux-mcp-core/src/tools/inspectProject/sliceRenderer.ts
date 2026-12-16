@@ -11,13 +11,54 @@ import {
 } from './formatting.js'
 import { getGitHistory } from './git.js'
 import { getTableAlterations, getTableSeedCount } from './helpers.js'
-import type { ISliceCollection } from './sliceCollector.js'
+import type { ISliceCollection, ISliceStyleEntry } from './sliceCollector.js'
 import type {
 	IWorkspaceIndex,
 	IComponentUsageFact,
 	IProviderFact,
-	IRouteContract
+	IRouteContract,
+	IStyleRefLocation
 } from '../../introspection/types.js'
+
+function formatStyleRefList(refs: IStyleRefLocation[], maxShown: number): string {
+	if (refs.length === 0) return 'none'
+	const shown = refs.slice(0, maxShown).map(r => {
+		const lineSuffix = r.line > 0 ? `:L${r.line}` : ''
+		const scopedSuffix = r.scoped ? ' [scoped]' : ''
+		return `${r.filePath}${lineSuffix}${scopedSuffix}`
+	})
+	const extra = refs.length > maxShown ? `, +${refs.length - maxShown} more` : ''
+	return `${shown.join(', ')}${extra}`
+}
+
+function formatStyleEntryLabel(entry: ISliceStyleEntry): string {
+	switch (entry.kind) {
+		case 'token':
+			return `token: ${entry.name}`
+		case 'class':
+			return `class: .${entry.name}`
+		case 'scss-var':
+			return `scss-var: ${entry.name}`
+		case 'scss-mixin':
+			return `scss-mixin: @mixin ${entry.name}`
+	}
+}
+
+function formatStyleWarningSuffix(entry: ISliceStyleEntry): string {
+	if (!entry.diagnostics || entry.diagnostics.length === 0) return ''
+	const first = entry.diagnostics[0]
+	if (first.kind === 'undefined-token') {
+		return ' [warning: undefined token — consumed via var() with no definition]'
+	}
+	if (first.kind === 'unused-scoped-class') {
+		const locs = entry.diagnostics.slice(0, 3).map(d => `${d.filePath}:L${d.line}`).join(', ')
+		return ` [warning: unused scoped class at ${locs}]`
+	}
+	if (first.kind === 'undefined-scss-var') {
+		return ' [warning: undefined SCSS variable]'
+	}
+	return ' [warning: undefined SCSS mixin]'
+}
 
 function formatRouteContractLine(c: IRouteContract): string {
 	const parts: string[] = []
@@ -143,7 +184,8 @@ export function renderSliceOutput(
 		finalAutoImports,
 		finalProvideInjects,
 		finalI18nCalls,
-		finalLocaleKeys
+		finalLocaleKeys,
+		finalStyleEntries
 	} = collected
 
 	if (format === 'json') {
@@ -164,6 +206,7 @@ export function renderSliceOutput(
 				i18nCalls: finalI18nCalls.length > 0 ? finalI18nCalls : undefined,
 				localeKeys: finalLocaleKeys.length > 0 ? finalLocaleKeys : undefined,
 				tokens: allMatchedTokens,
+				styles: finalStyleEntries.length > 0 ? finalStyleEntries : undefined,
 				relatedTests: sortedRelatedTests.length > 0 ? sortedRelatedTests : undefined,
 				relatedTestDetails: relatedTestDetails.length > 0 ? relatedTestDetails : undefined,
 				untestedModifiedSymbols: untestedModifiedSymbols.length > 0 ? untestedModifiedSymbols : undefined,
@@ -526,7 +569,109 @@ export function renderSliceOutput(
 	}
 
 	const styleItems: ISliceItem[] = []
-	if (allMatchedTokens.length > 0 || matchedClasses.size > 0) {
+	const styleFooters: string[] = []
+	if (finalStyleEntries.length > 0) {
+		const isStyleSymbolQuery =
+			targetLower.startsWith('--') ||
+			targetLower.startsWith('.') ||
+			targetLower.startsWith('$') ||
+			targetLower.startsWith('@mixin ') ||
+			targetLower.startsWith('@include ')
+		const isStylesheetSlice = targetLower.endsWith('.css') || targetLower.endsWith('.scss')
+		const classTargetLower = targetLower.startsWith('.') ? targetLower.slice(1) : targetLower
+		const mixinTargetLower = targetLower.startsWith('@mixin ')
+			? targetLower.slice(7).trim()
+			: targetLower.startsWith('@include ')
+				? targetLower.slice(9).trim()
+				: targetLower
+
+		const isExactEntryMatch = (e: ISliceStyleEntry): boolean => {
+			const n = e.name.toLowerCase()
+			if (e.kind === 'class') return classTargetLower.length >= 2 && n === classTargetLower
+			if (e.kind === 'scss-mixin') return mixinTargetLower.length >= 2 && n === mixinTargetLower
+			return targetLower.length >= 2 && n === targetLower
+		}
+		const isSubEntryMatch = (e: ISliceStyleEntry): boolean => {
+			const n = e.name.toLowerCase()
+			if (e.kind === 'class') return classTargetLower.length >= 2 && n.includes(classTargetLower)
+			if (e.kind === 'scss-mixin') return mixinTargetLower.length >= 2 && n.includes(mixinTargetLower)
+			return targetLower.length >= 2 && n.includes(targetLower)
+		}
+
+		const hasAnyDirectStyleMatch =
+			isStyleSymbolQuery ||
+			isStylesheetSlice ||
+			finalStyleEntries.some(e => isExactEntryMatch(e))
+		const maxStyleItems = hasAnyDirectStyleMatch
+			? Math.max(10, Math.min(20, effectiveLimit * 2))
+			: 3
+
+		const coveredTokens = new Set<string>()
+		const coveredClasses = new Set<string>()
+
+		for (const entry of finalStyleEntries.slice(0, maxStyleItems)) {
+			if (entry.kind === 'token') coveredTokens.add(entry.name)
+			if (entry.kind === 'class') coveredClasses.add(entry.name)
+
+			const label = formatStyleEntryLabel(entry)
+			const warnSuffix = formatStyleWarningSuffix(entry)
+			const defLine = `    definedIn: ${formatStyleRefList(entry.definedIn, 5)}`
+			const useLine = `    usedIn: ${formatStyleRefList(entry.usedIn, 6)}`
+
+			const isDirectMatch =
+				isStylesheetSlice ||
+				isExactEntryMatch(entry) ||
+				(isStyleSymbolQuery && isSubEntryMatch(entry))
+			const hasWarnings = Boolean(entry.diagnostics && entry.diagnostics.length > 0)
+
+			const leadLines = isDirectMatch
+				? [`  - ${label}${warnSuffix}`, defLine, useLine]
+				: [`  - ${label}`]
+			const detailLines: string[] = []
+
+			let codeSnippet: string | undefined
+			if (includeCode && (isDirectMatch || hasWarnings)) {
+				const snippetRef = entry.definedIn[0] || entry.usedIn.find(u => u.line > 0)
+				if (snippetRef && snippetRef.line > 0) {
+					const sStart = Math.max(1, snippetRef.line - 2)
+					const sEnd = snippetRef.line + 2
+					const code = extractSourceSnippet(index.root, snippetRef.filePath, sStart, sEnd)
+					if (code) {
+						const lang = snippetRef.filePath.endsWith('.vue')
+							? 'vue'
+							: snippetRef.filePath.endsWith('.scss')
+								? 'scss'
+								: 'css'
+						codeSnippet = formatUntrustedSourceSnippet(snippetRef.filePath, sStart, sEnd, lang, code)
+					}
+				}
+			}
+
+			styleItems.push({
+				leadLines,
+				detailLines: detailLines.length > 0 ? detailLines : undefined,
+				codeSnippet
+			})
+		}
+
+		if (hasAnyDirectStyleMatch || isStylesheetSlice) {
+			for (const tok of allMatchedTokens.slice(0, 8)) {
+				if (!coveredTokens.has(tok)) styleItems.push({ leadLines: [`  - token: ${tok}`] })
+			}
+			for (const cls of Array.from(matchedClasses).slice(0, 8)) {
+				if (!coveredClasses.has(cls)) styleItems.push({ leadLines: [`  - class: .${cls}`] })
+			}
+		}
+
+		if (hasAnyDirectStyleMatch && finalStyleEntries.length > maxStyleItems) {
+			styleFooters.push(`  … and ${finalStyleEntries.length - maxStyleItems} more style symbols`)
+		}
+		structuredSections.push({
+			title: 'Stylings & Design Tokens:',
+			items: styleItems,
+			footerLines: styleFooters.length > 0 ? styleFooters : undefined
+		})
+	} else if (allMatchedTokens.length > 0 || matchedClasses.size > 0) {
 		const lines: string[] = []
 		for (const tok of allMatchedTokens.slice(0, 8)) lines.push(`  - token: ${tok}`)
 		for (const cls of Array.from(matchedClasses).slice(0, 8)) lines.push(`  - class: .${cls}`)

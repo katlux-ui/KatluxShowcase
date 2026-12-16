@@ -1,12 +1,14 @@
 # [TASK-262] Index CSS/SCSS class selectors, token consumption, and style usage edges in @katlux/mcp-core
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/mcp-core` (`packages/katlux-mcp-core/src/introspection/**`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-16T20:39:04.150Z
+- **Updated**: 2026-12-16
+- **Closed At**: 2026-12-16T23:56:55.539Z
 
 ---
 
@@ -25,7 +27,7 @@ Standalone .css and .scss analysis in packages/katlux-mcp-core/src/introspection
 
 ## 3. Acceptance Criteria
 
-- [ ] Standalone .css and .scss files extract class selectors, var(--token) references, and SCSS $variables/@mixins alongside --token: declarations.
-- [ ] Vue SFC and stylesheet facts distinguish CSS token definitions (--token:) from token consumptions (var(--token)) with line numbers in ProjectGraph.
-- [ ] katlux_inspect_project slice on a CSS class or --token reports both where it is defined and all components/stylesheets consuming it, flagging undefined tokens or unused scoped classes.
-- [ ] Unit tests cover standalone SCSS/CSS files, Vue SFC scoped styles, dynamic :class bindings, and undefined token warnings.
+- [x] Standalone .css and .scss files extract class selectors, var(--token) references, and SCSS $variables/@mixins alongside --token: declarations.
+- [x] Vue SFC and stylesheet facts distinguish CSS token definitions (--token:) from token consumptions (var(--token)) with line numbers in ProjectGraph.
+- [x] katlux_inspect_project slice on a CSS class or --token reports both where it is defined and all components/stylesheets consuming it, flagging undefined tokens or unused scoped classes.
+- [x] Unit tests cover standalone SCSS/CSS files, Vue SFC scoped styles, dynamic :class bindings, and undefined token warnings.
