@@ -87,6 +87,13 @@ export interface IUntestedModifiedSymbol {
 	lineEnd?: number
 }
 
+export interface ISliceTypeEntry {
+	file: string
+	type: ITypeFact
+	usedBy?: string[]
+	memberUsedBy?: Record<string, string[]>
+}
+
 export interface ISliceCollection {
 	target: string
 	targetLower: string
@@ -103,13 +110,53 @@ export interface ISliceCollection {
 	finalProviders: Array<{ file: string; fact: IProviderFact }>
 	finalComponents: Array<{ file: string; usage: IComponentUsageFact }>
 	finalRoutes: Array<{ file: string; route: IRouteFact }>
-	finalTypes: Array<{ file: string; type: ITypeFact }>
+	finalTypes: ISliceTypeEntry[]
 	finalSchemas: Array<{ file: string; table: IDatabaseTableFact }>
 	finalQueries: Array<{ file: string; query: IEmbeddedQueryFact }>
 	finalAutoImports: Array<{ file: string; calls: string[] }>
 	finalProvideInjects: ISliceProvideInject[]
 	finalI18nCalls: ISliceI18nEntry[]
 	finalLocaleKeys: ISliceLocaleDefinition[]
+}
+
+function collectSymbolUsedBy(
+	index: IWorkspaceIndex,
+	file: string,
+	symbolName: string,
+	isBlockedWorkspacePkg: (filePath: string) => boolean,
+	includeImportOnlyRefs: boolean = false
+): string[] {
+	const node = index.graph.getNode(`${file}#${symbolName}`)
+	if (!node) return []
+
+	const entries: string[] = []
+	const callSiteFiles = new Set<string>()
+	const callers = node.metadata?.callers || []
+
+	for (const c of callers) {
+		const callerFile = c.sourceId.split('#')[0]
+		if (isBlockedWorkspacePkg(callerFile)) continue
+		const callerRec = index.files.get(callerFile)
+		if (callerRec && (callerRec.facts.kind === 'test' || callerRec.facts.kind === 'todo')) continue
+		callSiteFiles.add(callerFile)
+		entries.push(`${c.sourceId} [L${c.lineStart}-L${c.lineEnd}]`)
+	}
+
+	if (includeImportOnlyRefs) {
+		for (const callerId of Array.from(node.usedBy).sort()) {
+			const callerFile = callerId.split('#')[0]
+			if (!callerFile || callerFile === file) continue
+			if (callerFile.startsWith('type#') || callerFile.startsWith('todo#')) continue
+			if (isBlockedWorkspacePkg(callerFile)) continue
+			const callerRec = index.files.get(callerFile)
+			if (!callerRec || callerRec.facts.kind === 'test' || callerRec.facts.kind === 'todo') continue
+			if (callSiteFiles.has(callerFile)) continue
+			callSiteFiles.add(callerFile)
+			entries.push(callerFile)
+		}
+	}
+
+	return entries
 }
 
 export function collectSliceData(index: IWorkspaceIndex, target: string): ISliceCollection | null {
@@ -532,7 +579,7 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 	const finalProviders: Array<{ file: string; fact: IProviderFact }> = []
 	const finalComponents: Array<{ file: string; usage: IComponentUsageFact }> = []
 	const finalRoutes: Array<{ file: string; route: IRouteFact }> = []
-	const finalTypes: Array<{ file: string; type: ITypeFact }> = []
+	const finalTypes: ISliceTypeEntry[] = []
 	const finalSchemas: Array<{ file: string; table: IDatabaseTableFact }> = []
 	const finalQueries: Array<{ file: string; query: IEmbeddedQueryFact }> = []
 	const finalTokens = new Set<string>()
@@ -608,7 +655,27 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 				const nameMatches = t.name.toLowerCase().includes(targetLower)
 				const isLocalVueReactive = t.kind === 'function' || t.kind === 'computed' || t.kind === 'watch'
 				if (!isLocalVueReactive || nameMatches || isExactFileTarget || !f.endsWith('.vue')) {
-					finalTypes.push({ file: f, type: t })
+					const isCallableKind = t.kind === 'function' || t.kind === 'class' || t.kind === 'computed'
+					const usedBy = isCallableKind
+						? collectSymbolUsedBy(index, f, t.name, isBlockedWorkspacePkg, nameMatches)
+						: []
+					let memberUsedBy: Record<string, string[]> | undefined
+					if (t.kind === 'class' && t.members) {
+						for (const m of t.members) {
+							if (!m.signature) continue
+							const mUsedBy = collectSymbolUsedBy(index, f, `${t.name}.${m.name}`, isBlockedWorkspacePkg, false)
+							if (mUsedBy.length > 0) {
+								if (!memberUsedBy) memberUsedBy = {}
+								memberUsedBy[m.name] = mUsedBy
+							}
+						}
+					}
+					finalTypes.push({
+						file: f,
+						type: t,
+						...(usedBy.length > 0 ? { usedBy } : {}),
+						...(memberUsedBy ? { memberUsedBy } : {})
+					})
 				}
 			}
 		}
@@ -761,15 +828,34 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		const rec = index.files.get(f)
 		if (!rec || rec.facts.kind === 'test' || rec.facts.kind === 'todo') continue
 
-		if ((seedFiles.has(f) || directFileMatches.has(f)) && rec.facts.autoImportedCalls?.length) {
+		if (seedFiles.has(f) || directFileMatches.has(f)) {
 			const fileNode = index.graph.getNode(f)
-			const resolvedCalls = rec.facts.autoImportedCalls.filter(callName =>
-				fileNode
-					? Array.from(fileNode.uses).some(u => u.endsWith(`#${callName}`) || u === `katlux#${callName}`)
-					: false
-			)
-			if (resolvedCalls.length > 0) {
-				finalAutoImports.push({ file: f, calls: resolvedCalls })
+			const candidateNames = new Set<string>(rec.facts.autoImportedCalls || [])
+			if (rec.facts.callSites) {
+				const importedOrDeclared = new Set<string>(rec.exports)
+				for (const imp of rec.imports) {
+					for (const spec of imp.specifiers) importedOrDeclared.add(spec.local)
+				}
+				if (rec.facts.types) {
+					for (const t of rec.facts.types) importedOrDeclared.add(t.name)
+				}
+				for (const cs of rec.facts.callSites) {
+					if (!cs.receiver && !importedOrDeclared.has(cs.callee)) {
+						candidateNames.add(cs.callee)
+					}
+				}
+			}
+			if (candidateNames.size > 0) {
+				const usedNodes = new Set<string>(fileNode ? Array.from(fileNode.uses) : [])
+				for (const n of index.graph.findNodesByFile(f)) {
+					for (const u of n.uses) usedNodes.add(u)
+				}
+				const resolvedCalls = Array.from(candidateNames).filter(callName =>
+					Array.from(usedNodes).some(u => u.endsWith(`#${callName}`) || u === `katlux#${callName}`)
+				)
+				if (resolvedCalls.length > 0) {
+					finalAutoImports.push({ file: f, calls: resolvedCalls })
+				}
 			}
 		}
 

@@ -25,7 +25,7 @@
 				li #[code components] — Generic Vue SFC definitions (declared props, emits, slots, template bindings)
 				li #[code types] — Exported interfaces, types, classes, enums, and function signatures
 				li #[code sql] — SQL DDL tables/views/alterations, ORMs, and embedded NoSQL/SQL query mapping
-				li #[code slice] — Bidirectional dependency graph trace for any symbol, route, or DB table
+				li #[code slice] — Bidirectional dependency graph trace for any symbol, route, or DB table across workspace aliases, auto-imported composables/stores/utils, and #[code [Lstart-Lend]] function/method call-site #[code usedBy] edges
 				li #[code diff] — Semantic symbol &amp; UI prop diff across working tree or commit ranges
 				li #[code tests] — Unit, E2E, and BDD #[code .feature] / step-definition mapping with untested-symbol warnings
 			p Output budgets scale automatically by query intent (#[code ~900] tokens for summary scopes, #[code ~1500] tokens for structural graphs, #[code ~2400] tokens with #[code includeCode: true]) and can be tuned by context size via #[code KATLUX_MCP_BUDGET=compact|balanced|max].

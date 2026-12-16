@@ -15,6 +15,8 @@ import {
 	isInspectableSourceFile,
 	resolveInstalledPackageVersion,
 	evaluatePackageGate,
+	getWorkspaceImportResolver,
+	clearImportResolverCache,
 	EXCLUDED_DIRS
 } from './scanner.js'
 import { buildProjectGraph, patchProjectGraph } from './graph.js'
@@ -416,6 +418,8 @@ async function executeWorkspaceIndexSync(
 	const watchEnabled = options.watch !== false
 
 	if (!existingIndex || options.forceCold || (existingIndex.enricherSignature ?? '') !== enricherSig) {
+		clearImportResolverCache(canonicalRoot)
+		const importResolver = getWorkspaceImportResolver(canonicalRoot)
 		const files = new Map<string, IFileRecord>()
 		const packageVersions = new Map<string, string>()
 
@@ -443,7 +447,7 @@ async function executeWorkspaceIndexSync(
 						canonicalRoot,
 						packageVersions,
 						activeEnrichers,
-						{ deadlineMs: fileDeadlineMs }
+						{ deadlineMs: fileDeadlineMs, importResolver }
 					)
 				} catch {
 					return
@@ -568,6 +572,7 @@ async function executeWorkspaceIndexSync(
 
 			const wfs = new WorkspaceFS(canonicalRoot, { trustedRoot: true })
 			const matcher = getOrLoadGitIgnoreMatcher(canonicalRoot, watcherState)
+			const dirtyImportResolver = getWorkspaceImportResolver(canonicalRoot)
 			const changedFiles: string[] = []
 			const deletedFiles: string[] = []
 			let reparsed = 0
@@ -647,7 +652,7 @@ async function executeWorkspaceIndexSync(
 						canonicalRoot,
 						existingIndex.packageVersions,
 						activeEnrichers,
-						{ deadlineMs: fileDeadlineMs }
+						{ deadlineMs: fileDeadlineMs, importResolver: dirtyImportResolver }
 					)
 				} catch {
 					continue
@@ -741,7 +746,9 @@ async function executeWorkspaceIndexSync(
 
 	if (packageManifestChanged) {
 		existingIndex.packageVersions.clear()
+		clearImportResolverCache(canonicalRoot)
 	}
+	const importResolver = getWorkspaceImportResolver(canonicalRoot)
 
 	const walkResult = await introspectionCacheHooks.walkProjectWorkspace(
 		canonicalRoot,
@@ -775,7 +782,7 @@ async function executeWorkspaceIndexSync(
 					canonicalRoot,
 					existingIndex.packageVersions,
 					activeEnrichers,
-					{ deadlineMs: fileDeadlineMs }
+					{ deadlineMs: fileDeadlineMs, importResolver }
 				)
 			} catch {
 				return
@@ -864,6 +871,7 @@ async function executeWorkspaceIndexSync(
 export function clearWorkspaceIndexCache(root?: string): void {
 	invalidateWorkspaceIndexBatchScope(root)
 	disposeWorkspaceWatchers(root)
+	clearImportResolverCache(root)
 	if (root) {
 		try {
 			const canonical = assertInspectableRoot(root)

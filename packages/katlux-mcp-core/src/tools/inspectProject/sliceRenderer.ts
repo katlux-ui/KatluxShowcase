@@ -335,7 +335,7 @@ export function renderSliceOutput(
 	const typeFooters: string[] = []
 	if (finalTypes.length > 0) {
 		const limitedTypes = finalTypes.slice(0, effectiveLimit)
-		for (const { file, type: t } of limitedTypes) {
+		for (const { file, type: t, usedBy, memberUsedBy } of limitedTypes) {
 			const dep = t.deprecated ? ` [deprecated: ${t.deprecated}]` : ''
 			let leadLine: string
 			if (t.kind === 'function') {
@@ -350,11 +350,36 @@ export function renderSliceOutput(
 			}
 			const leadLines = [leadLine]
 			const detailLines: string[] = []
+			const formatUsedBy = (list: string[], indent: string): string =>
+				list.length > 8
+					? `${indent}usedBy: ${list.length} callers (top 5: ${list.slice(0, 5).join(', ')})`
+					: `${indent}usedBy: ${list.join(', ')}`
+
+			if (usedBy && usedBy.length > 0) {
+				const usedByLine = formatUsedBy(usedBy, '    ')
+				if (seedFiles.has(file) || t.name.toLowerCase().includes(targetLower)) {
+					leadLines.push(usedByLine)
+				} else {
+					detailLines.push(usedByLine)
+				}
+			}
+
 			if (t.members && t.members.length > 0) {
-				for (const m of t.members.slice(0, 5)) {
+				const prioritizedMembers = t.members.length > 5
+					? [...t.members].sort((a, b) => {
+							const aMatch = a.name.toLowerCase().includes(targetLower) ? 2 : (memberUsedBy?.[a.name] ? 1 : 0)
+							const bMatch = b.name.toLowerCase().includes(targetLower) ? 2 : (memberUsedBy?.[b.name] ? 1 : 0)
+							return bMatch - aMatch
+						})
+					: t.members
+				for (const m of prioritizedMembers.slice(0, 5)) {
 					const rangeStr = (m.lineStart && m.lineEnd) ? ` [L${m.lineStart}-L${m.lineEnd}]` : ''
 					if (m.signature) detailLines.push(`    ${m.name}${m.signature}${rangeStr}`)
 					else if (m.type) detailLines.push(`    ${m.name}: ${m.type}${rangeStr}`)
+					const mUsedBy = memberUsedBy?.[m.name]
+					if (mUsedBy && mUsedBy.length > 0) {
+						detailLines.push(formatUsedBy(mUsedBy, '      '))
+					}
 				}
 			}
 			let codeSnippet: string | undefined

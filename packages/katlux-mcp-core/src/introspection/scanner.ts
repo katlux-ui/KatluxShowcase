@@ -22,7 +22,13 @@ export {
 	extractAnnotations
 } from './scanner/packageGates.js'
 
-export { extractBasicFileFacts } from './scanner/factExtractor.js'
+export { extractBasicFileFacts, resolveImportSource } from './scanner/factExtractor.js'
+export {
+	getWorkspaceImportResolver,
+	clearImportResolverCache,
+	stripJsonCommentsAndTrailingCommas,
+	type IWorkspaceImportResolver
+} from './scanner/importResolver.js'
 
 export {
 	resolveExternalTypeDeclaration,

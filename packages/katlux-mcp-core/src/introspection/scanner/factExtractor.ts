@@ -4,7 +4,7 @@
  * server routes, SQL/ORM schemas, and TypeScript types, then invokes registered plugin enrichers.
  */
 
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
 import { analyzeVueComponent } from '../analyzers/componentAnalyzer.js'
 import { parseServerRoute } from '../analyzers/routeAnalyzer.js'
 import { analyzeOrmAndDatabase } from '../analyzers/ormAnalyzer.js'
@@ -13,8 +13,14 @@ import { analyzeTypesAndClasses } from '../analyzers/typeAnalyzer.js'
 import { analyzeTestFile } from '../analyzers/testAnalyzer.js'
 import { analyzeLocaleFile, extractI18nCalls } from '../analyzers/i18nAnalyzer.js'
 import { analyzeVueCompositionCalls } from '../analyzers/vueCompositionAnalyzer.js'
+import { analyzeCallSites } from '../analyzers/callSiteAnalyzer.js'
 import { extractAnnotations, NON_ISSUE_STANDARD_KEYS } from './packageGates.js'
-import type { IComponentUsageFact, IFileImport, IFileFacts, ILocaleKeyFact, II18nCallFact, IProvideInjectFact, IRouteFact, IStyleFact, ITypeFact, TFileKind } from '../types.js'
+import {
+	getWorkspaceImportResolver,
+	resolveImportSourceWithoutRoot,
+	type IWorkspaceImportResolver
+} from './importResolver.js'
+import type { ICallSiteFact, IComponentUsageFact, IFileImport, IFileFacts, ILocaleKeyFact, II18nCallFact, IProvideInjectFact, IRouteFact, IStyleFact, ITypeFact, TFileKind } from '../types.js'
 import type { IWorkspaceEnricher } from '../../plugin/types.js'
 
 const ISSUE_KEY_PATTERN = /(?<![-A-Za-z0-9[])((?=[A-Z0-9]{2,10}-)[A-Z][A-Z0-9]*[A-Z][A-Z0-9]*-\d+(?:-\d+)?)\b(?![-A-Za-z0-9])/g
@@ -29,15 +35,19 @@ function extractCommentsText(content: string): string {
 	return matches.join('\n')
 }
 
-function resolveImportSource(fileDir: string, source: string): string | undefined {
-	if (source.startsWith('.')) {
-		const joined = join(fileDir, source).replace(/\\/g, '/')
-		return joined.startsWith('./') ? joined.slice(2) : joined
+export function resolveImportSource(
+	fileDir: string,
+	source: string,
+	root?: string,
+	resolver?: IWorkspaceImportResolver
+): string | undefined {
+	if (resolver) {
+		return resolver.resolve(fileDir, source)
 	}
-	if (source.startsWith('~/') || source.startsWith('@/')) {
-		return source.slice(2)
+	if (root) {
+		return getWorkspaceImportResolver(root).resolve(fileDir, source)
 	}
-	return undefined
+	return resolveImportSourceWithoutRoot(fileDir, source)
 }
 
 function parseNamedSpecifiers(namedBlock: string): Array<{ imported: string; local: string }> {
@@ -61,6 +71,7 @@ export const DEFAULT_MAX_ANALYZABLE_LINE_LENGTH = 32_768
 export interface IExtractFileFactsOptions {
 	deadlineMs?: number
 	maxLineLength?: number
+	importResolver?: IWorkspaceImportResolver
 }
 
 function hasOversizedLine(content: string, maxLineLength: number): boolean {
@@ -100,6 +111,7 @@ export function extractBasicFileFacts(
 	const fileDir = dirname(relPath)
 	const deadlineMs = options?.deadlineMs
 	const maxLineLength = options?.maxLineLength ?? DEFAULT_MAX_ANALYZABLE_LINE_LENGTH
+	const importResolver = options?.importResolver ?? (root ? getWorkspaceImportResolver(root) : undefined)
 	const isTimedOut = (): boolean => deadlineMs !== undefined && Date.now() >= deadlineMs
 
 	if (isTimedOut()) {
@@ -136,7 +148,7 @@ export function extractBasicFileFacts(
 
 		imports.push({
 			source,
-			resolvedPath: resolveImportSource(fileDir, source),
+			resolvedPath: resolveImportSource(fileDir, source, root, importResolver),
 			specifiers,
 			isTypeOnly: match[0].includes('import type')
 		})
@@ -168,7 +180,7 @@ export function extractBasicFileFacts(
 
 		imports.push({
 			source,
-			resolvedPath: resolveImportSource(fileDir, source),
+			resolvedPath: resolveImportSource(fileDir, source, root, importResolver),
 			specifiers,
 			isTypeOnly: /^export\s+type\b/.test(match[0])
 		})
@@ -346,6 +358,8 @@ export function extractBasicFileFacts(
 	let provides: IProvideInjectFact[] | undefined
 	let injects: IProvideInjectFact[] | undefined
 	let i18nCalls: II18nCallFact[] | undefined
+	let callSites: ICallSiteFact[] | undefined
+	let receiverTypes: Record<string, string> | undefined
 
 	const isScriptOrVueSource =
 		kind === 'vue-page' ||
@@ -375,6 +389,12 @@ export function extractBasicFileFacts(
 		if (compRes.injects.length > 0) injects = compRes.injects
 
 		if (!isTimedOut()) {
+			const callRes = analyzeCallSites(relPath, content, typesList ?? [], { deadlineMs })
+			if (callRes.callSites.length > 0) callSites = callRes.callSites
+			if (callRes.receiverTypes) receiverTypes = callRes.receiverTypes
+		}
+
+		if (!isTimedOut()) {
 			const extractedI18n = extractI18nCalls(relPath, content)
 			if (extractedI18n.length > 0) {
 				i18nCalls = extractedI18n
@@ -398,6 +418,8 @@ export function extractBasicFileFacts(
 		styleBlocks,
 		database,
 		types: typesList,
+		callSites,
+		receiverTypes,
 		autoImportedCalls,
 		provides,
 		injects,

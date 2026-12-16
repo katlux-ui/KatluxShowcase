@@ -6,6 +6,8 @@
 import { basename, dirname } from 'node:path'
 import type {
 	IGraphNode,
+	IGraphCallSiteRef,
+	IGraphCallerRef,
 	IProjectGraph,
 	IFileRecord,
 	IProvideInjectFact,
@@ -99,20 +101,32 @@ export class ProjectGraph implements IProjectGraph {
 		if (!node) return
 		for (const targetId of node.uses) {
 			const target = this.nodes.get(targetId)
-			if (target) target.usedBy.delete(id)
+			if (target) {
+				target.usedBy.delete(id)
+				pruneCallRefList(target, 'callers', id)
+			}
 		}
 		for (const sourceId of node.usedBy) {
 			const source = this.nodes.get(sourceId)
-			if (source) source.uses.delete(id)
+			if (source) {
+				source.uses.delete(id)
+				pruneCallRefList(source, 'callSites', id)
+			}
 		}
 		this.nodes.delete(id)
 	}
 
 	public removeEdge(sourceId: string, targetId: string): void {
 		const source = this.nodes.get(sourceId)
-		if (source) source.uses.delete(targetId)
+		if (source) {
+			source.uses.delete(targetId)
+			pruneCallRefList(source, 'callSites', targetId)
+		}
 		const target = this.nodes.get(targetId)
-		if (target) target.usedBy.delete(sourceId)
+		if (target) {
+			target.usedBy.delete(sourceId)
+			pruneCallRefList(target, 'callers', sourceId)
+		}
 	}
 
 	public getNode(id: string): IGraphNode | undefined {
@@ -173,37 +187,121 @@ function ensureProvideHubNode(graph: ProjectGraph, hubId: string, key: string, i
 	return node
 }
 
-function buildAutoImportMap(files: Map<string, IFileRecord>): Map<string, string[]> {
-	const autoImportMap = new Map<string, string[]>()
+function pruneCallRefList(node: IGraphNode, field: 'callers' | 'callSites', idToRemove: string): void {
+	if (!node.metadata) return
+	if (field === 'callers' && node.metadata.callers) {
+		const next = node.metadata.callers.filter(c => c.sourceId !== idToRemove)
+		if (next.length > 0) {
+			node.metadata.callers = next
+		} else {
+			delete node.metadata.callers
+		}
+	} else if (field === 'callSites' && node.metadata.callSites) {
+		const next = node.metadata.callSites.filter(cs => cs.targetId !== idToRemove)
+		if (next.length > 0) {
+			node.metadata.callSites = next
+		} else {
+			delete node.metadata.callSites
+		}
+	}
+	if (Object.keys(node.metadata).length === 0) {
+		node.metadata = undefined
+	}
+}
+
+interface IAutoImportEntry {
+	filePath: string
+	scopeRoot: string
+	isServerOnly: boolean
+}
+
+function getScopeRoot(normPath: string): string {
+	const m = normPath.match(/^(apps\/[^/]+\/|packages\/[^/]+\/)/)
+	return m ? m[1] : ''
+}
+
+function extractAutoImportSymbols(candPath: string, candRec: IFileRecord): {
+	symbols: string[]
+	scopeRoot: string
+	isServerOnly: boolean
+} | null {
+	if (
+		candRec.facts.kind === 'test' ||
+		candRec.facts.kind === 'todo' ||
+		candRec.facts.kind === 'type-declaration' ||
+		candRec.facts.kind === 'locale'
+	) {
+		return null
+	}
+	const norm = candPath.replace(/\\/g, '/')
+	const isComposableOrStore = /(?:^|\/)(?:composables|stores)\//.test(norm)
+	const isUtils = /(?:^|\/)utils\//.test(norm)
+	if (!isComposableOrStore && !isUtils) return null
+
+	const typeOnlyNames = new Set<string>()
+	const runtimeDeclNames = new Set<string>()
+	if (candRec.facts.types) {
+		for (const t of candRec.facts.types) {
+			if (t.kind === 'interface' || t.kind === 'type') typeOnlyNames.add(t.name)
+			else runtimeDeclNames.add(t.name)
+		}
+	}
+
+	const symbols: string[] = []
+	const register = (name: string) => {
+		if (!name || name === 'default') return
+		if (isComposableOrStore && !isUtils && !/^use[A-Z]/.test(name)) return
+		if (!/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(name)) return
+		if (typeOnlyNames.has(name) && !runtimeDeclNames.has(name)) return
+		if (!symbols.includes(name)) symbols.push(name)
+	}
+
+	for (const exp of candRec.exports) {
+		register(exp)
+	}
+	if (candRec.exports.includes('default')) {
+		const stem = basename(norm).replace(/\.(ts|mts|js|mjs)$/i, '')
+		if (stem && stem !== 'index') {
+			register(stem)
+		}
+	}
+
+	if (symbols.length === 0) return null
+	return {
+		symbols,
+		scopeRoot: getScopeRoot(norm),
+		isServerOnly: /(?:^|\/)server\/utils\//.test(norm)
+	}
+}
+
+function doesAutoImportMatchCaller(entry: IAutoImportEntry, callerRelPath: string): boolean {
+	if (entry.filePath === callerRelPath) return false
+	const callerNorm = callerRelPath.replace(/\\/g, '/')
+	const callerScopeRoot = getScopeRoot(callerNorm)
+	if (entry.scopeRoot !== callerScopeRoot) return false
+	if (entry.isServerOnly && !/(?:^|\/)server\//.test(callerNorm)) return false
+	return true
+}
+
+function buildAutoImportMap(files: Map<string, IFileRecord>): Map<string, IAutoImportEntry[]> {
+	const autoImportMap = new Map<string, IAutoImportEntry[]>()
 
 	for (const [candPath, candRec] of files.entries()) {
-		if (
-			candRec.facts.kind === 'test' ||
-			candRec.facts.kind === 'todo' ||
-			candRec.facts.kind === 'type-declaration' ||
-			candRec.facts.kind === 'locale'
-		) {
-			continue
-		}
-		const norm = candPath.replace(/\\/g, '/')
-		if (!/(?:^|\/)(?:composables|stores)\//.test(norm)) continue
-
-		const registerAutoImport = (name: string) => {
-			if (!/^use[A-Z]/.test(name)) return
+		const info = extractAutoImportSymbols(candPath, candRec)
+		if (!info) continue
+		for (const name of info.symbols) {
 			let list = autoImportMap.get(name)
 			if (!list) {
 				list = []
 				autoImportMap.set(name, list)
 			}
-			if (!list.includes(candPath)) list.push(candPath)
-		}
-
-		for (const exp of candRec.exports) {
-			registerAutoImport(exp)
-		}
-		if (candRec.exports.includes('default')) {
-			const stem = basename(norm).replace(/\.(ts|js|mjs)$/i, '')
-			registerAutoImport(stem)
+			if (!list.some(e => e.filePath === candPath)) {
+				list.push({
+					filePath: candPath,
+					scopeRoot: info.scopeRoot,
+					isServerOnly: info.isServerOnly
+				})
+			}
 		}
 	}
 
@@ -256,6 +354,29 @@ function emitFileNodes(graph: ProjectGraph, relPath: string, record: IFileRecord
 			})
 			graph.addEdge(relPath, typeId, 'resolved')
 			graph.addEdge(`type#${t.name}`, typeId, 'resolved')
+
+			if (t.kind === 'class' && t.members) {
+				for (const m of t.members) {
+					if (!m.signature || !m.lineStart || !m.lineEnd) continue
+					const methodId = `${relPath}#${t.name}.${m.name}`
+					graph.addNode({
+						id: methodId,
+						filePath: relPath,
+						symbolName: `${t.name}.${m.name}`,
+						kind: 'method',
+						confidence: 'resolved',
+						uses: new Set(),
+						usedBy: new Set(),
+						metadata: {
+							lineStart: m.lineStart,
+							lineEnd: m.lineEnd,
+							signature: m.signature,
+							deprecated: m.deprecated
+						}
+					})
+					graph.addEdge(typeId, methodId, 'resolved')
+				}
+			}
 		}
 	}
 
@@ -350,36 +471,157 @@ function emitFileNodes(graph: ProjectGraph, relPath: string, record: IFileRecord
 	}
 }
 
+function resolveTargetFilePath(resolvedPath: string, files: Map<string, IFileRecord>): string | undefined {
+	if (!resolvedPath) return undefined
+	if (files.has(resolvedPath)) return resolvedPath
+	if (resolvedPath.endsWith('.js') && files.has(`${resolvedPath.slice(0, -3)}.ts`)) {
+		return `${resolvedPath.slice(0, -3)}.ts`
+	}
+	if (resolvedPath.endsWith('.mjs') && files.has(`${resolvedPath.slice(0, -4)}.mts`)) {
+		return `${resolvedPath.slice(0, -4)}.mts`
+	}
+	for (const ext of ['.ts', '.mts', '.js', '.mjs', '.vue', '/index.ts', '/index.mts', '/index.js', '/index.vue']) {
+		if (files.has(`${resolvedPath}${ext}`)) {
+			return `${resolvedPath}${ext}`
+		}
+	}
+	return undefined
+}
+
+function resolveCanonicalSymbolTarget(
+	targetPath: string,
+	symbolName: string,
+	files: Map<string, IFileRecord>,
+	visited: Set<string> = new Set()
+): { filePath: string; symbolName: string } {
+	const visitKey = `${targetPath}#${symbolName}`
+	if (visited.has(visitKey) || visited.size >= 5) {
+		return { filePath: targetPath, symbolName }
+	}
+	visited.add(visitKey)
+
+	const targetRec = files.get(targetPath)
+	if (!targetRec) return { filePath: targetPath, symbolName }
+
+	let resolvedSym = symbolName
+	if (resolvedSym === 'default') {
+		const hasDefault = targetRec.facts.types?.some(t => t.name === 'default')
+		if (!hasDefault && targetRec.facts.types) {
+			const runtimeDecls = targetRec.facts.types.filter(t => t.kind === 'function' || t.kind === 'class')
+			if (runtimeDecls.length === 1) {
+				resolvedSym = runtimeDecls[0].name
+			} else {
+				const stem = basename(targetPath).replace(/\.(ts|mts|js|mjs|vue)$/i, '')
+				const stemMatch = runtimeDecls.find(t => t.name === stem)
+				if (stemMatch) resolvedSym = stemMatch.name
+			}
+		}
+	}
+
+	const definesLocally = Boolean(
+		targetRec.facts.types?.some(t => t.name === resolvedSym) ||
+		targetRec.facts.providers?.some(p => p.name === resolvedSym)
+	)
+	if (definesLocally) {
+		return { filePath: targetPath, symbolName: resolvedSym }
+	}
+
+	// Follow named or wildcard re-exports through barrel facades
+	for (const imp of targetRec.imports) {
+		if (!imp.resolvedPath) continue
+		const nextFile = resolveTargetFilePath(imp.resolvedPath, files)
+		if (!nextFile) continue
+
+		const namedSpec = imp.specifiers.find(s => s.local === resolvedSym)
+		if (namedSpec && targetRec.exports.includes(resolvedSym)) {
+			return resolveCanonicalSymbolTarget(nextFile, namedSpec.imported, files, visited)
+		}
+
+		const starSpec = imp.specifiers.find(s => s.imported === '*' && s.local === '*')
+		if (starSpec) {
+			const nextRec = files.get(nextFile)
+			if (
+				nextRec &&
+				(nextRec.exports.includes(resolvedSym) || nextRec.facts.types?.some(t => t.name === resolvedSym))
+			) {
+				return resolveCanonicalSymbolTarget(nextFile, resolvedSym, files, visited)
+			}
+		}
+	}
+
+	return { filePath: targetPath, symbolName: resolvedSym }
+}
+
+function pushSortedCallSite(list: IGraphCallSiteRef[], item: IGraphCallSiteRef): void {
+	if (list.some(x => x.targetId === item.targetId && x.lineStart === item.lineStart && x.lineEnd === item.lineEnd)) {
+		return
+	}
+	list.push(item)
+	list.sort((a, b) => a.targetId.localeCompare(b.targetId) || a.lineStart - b.lineStart || a.lineEnd - b.lineEnd)
+}
+
+function pushSortedCaller(list: IGraphCallerRef[], item: IGraphCallerRef): void {
+	if (list.some(x => x.sourceId === item.sourceId && x.lineStart === item.lineStart && x.lineEnd === item.lineEnd)) {
+		return
+	}
+	list.push(item)
+	list.sort((a, b) => a.sourceId.localeCompare(b.sourceId) || a.lineStart - b.lineStart || a.lineEnd - b.lineEnd)
+}
+
+function recordCallSiteEdge(
+	graph: ProjectGraph,
+	sourceId: string,
+	targetId: string,
+	lineStart: number,
+	lineEnd: number,
+	confidence: TConfidence
+): void {
+	if (!sourceId || !targetId || sourceId === targetId) return
+	graph.addEdge(sourceId, targetId, confidence)
+
+	const sourceNode = graph.getNode(sourceId)
+	if (sourceNode) {
+		const meta = (sourceNode.metadata ??= {})
+		const callSites = (meta.callSites ??= [])
+		pushSortedCallSite(callSites, { targetId, lineStart, lineEnd })
+	}
+
+	const targetNode = graph.getNode(targetId)
+	if (targetNode) {
+		const meta = (targetNode.metadata ??= {})
+		const callers = (meta.callers ??= [])
+		pushSortedCaller(callers, { sourceId, lineStart, lineEnd })
+	}
+
+	const sourceFile = extractOwnerFile(sourceId)
+	const targetFile = extractOwnerFile(targetId)
+	if (sourceFile && targetFile && sourceFile !== targetFile) {
+		graph.addEdge(sourceFile, targetFile, confidence)
+	}
+}
+
 function emitFileEdges(
 	graph: ProjectGraph,
 	relPath: string,
 	record: IFileRecord,
 	files: Map<string, IFileRecord>,
-	autoImportMap: Map<string, string[]>
+	autoImportMap: Map<string, IAutoImportEntry[]>
 ): void {
+	const importedByLocal = new Map<string, { targetPath: string; imported: string }>()
+	const namespaceByLocal = new Map<string, string>()
+
 	for (const imp of record.imports) {
-		let targetPath = imp.resolvedPath
-		if (targetPath) {
-			if (!files.has(targetPath)) {
-				if (targetPath.endsWith('.js') && files.has(`${targetPath.slice(0, -3)}.ts`)) {
-					targetPath = `${targetPath.slice(0, -3)}.ts`
-				} else if (targetPath.endsWith('.mjs') && files.has(`${targetPath.slice(0, -4)}.mts`)) {
-					targetPath = `${targetPath.slice(0, -4)}.mts`
-				} else {
-					for (const ext of ['.ts', '.js', '.mjs', '.vue', '/index.ts', '/index.js', '/index.vue']) {
-						if (files.has(`${targetPath}${ext}`)) {
-							targetPath = `${targetPath}${ext}`
-							break
-						}
-					}
-				}
-			}
-			if (files.has(targetPath)) {
-				graph.addEdge(relPath, targetPath, 'resolved')
-				for (const spec of imp.specifiers) {
-					const sourceSymbolId = `${relPath}#${spec.local}`
-					const targetSymbolId = `${targetPath}#${spec.imported}`
-					graph.addEdge(sourceSymbolId, targetSymbolId, 'resolved')
+		const targetPath = imp.resolvedPath ? resolveTargetFilePath(imp.resolvedPath, files) : undefined
+		if (targetPath && files.has(targetPath)) {
+			graph.addEdge(relPath, targetPath, 'resolved')
+			for (const spec of imp.specifiers) {
+				const sourceSymbolId = `${relPath}#${spec.local}`
+				const targetSymbolId = `${targetPath}#${spec.imported}`
+				graph.addEdge(sourceSymbolId, targetSymbolId, 'resolved')
+				if (spec.imported === '*' && spec.local !== '*') {
+					namespaceByLocal.set(spec.local, targetPath)
+				} else if (spec.local !== '*') {
+					importedByLocal.set(spec.local, { targetPath, imported: spec.imported })
 				}
 			}
 		}
@@ -497,10 +739,145 @@ function emitFileEdges(
 		for (const callName of record.facts.autoImportedCalls) {
 			const targets = autoImportMap.get(callName)
 			if (!targets || targets.length === 0) continue
-			for (const targetFile of targets) {
-				if (targetFile === relPath) continue
-				graph.addEdge(relPath, targetFile, 'inferred')
-				graph.addEdge(relPath, `${targetFile}#${callName}`, 'inferred')
+			for (const entry of targets) {
+				if (!doesAutoImportMatchCaller(entry, relPath)) continue
+				graph.addEdge(relPath, entry.filePath, 'inferred')
+				graph.addEdge(relPath, `${entry.filePath}#${callName}`, 'inferred')
+			}
+		}
+	}
+
+	if (record.facts.callSites && record.facts.callSites.length > 0) {
+		const declaredLocalNames = new Set<string>(record.exports)
+		const localCallableNames = new Set<string>()
+		const localClassMap = new Map<string, Set<string>>()
+		if (record.facts.types) {
+			for (const t of record.facts.types) {
+				declaredLocalNames.add(t.name)
+				if (t.kind === 'function' || t.kind === 'class' || t.kind === 'computed') {
+					localCallableNames.add(t.name)
+				}
+				if (t.kind === 'class') {
+					const methodNames = new Set<string>()
+					for (const m of t.members || []) {
+						if (m.signature) methodNames.add(m.name)
+					}
+					localClassMap.set(t.name, methodNames)
+				}
+			}
+		}
+
+		for (const cs of record.facts.callSites) {
+			const callerId = cs.callerName ? `${relPath}#${cs.callerName}` : relPath
+
+			if (!cs.receiver) {
+				const impTarget = importedByLocal.get(cs.callee)
+				if (impTarget) {
+					const canon = resolveCanonicalSymbolTarget(impTarget.targetPath, impTarget.imported, files)
+					recordCallSiteEdge(
+						graph,
+						callerId,
+						`${canon.filePath}#${canon.symbolName}`,
+						cs.lineStart,
+						cs.lineEnd,
+						'resolved'
+					)
+					continue
+				}
+
+				if (localCallableNames.has(cs.callee)) {
+					recordCallSiteEdge(
+						graph,
+						callerId,
+						`${relPath}#${cs.callee}`,
+						cs.lineStart,
+						cs.lineEnd,
+						'resolved'
+					)
+					continue
+				}
+
+				if (!declaredLocalNames.has(cs.callee) && !namespaceByLocal.has(cs.callee)) {
+					const autoTargets = autoImportMap.get(cs.callee)
+					if (autoTargets) {
+						for (const entry of autoTargets) {
+							if (!doesAutoImportMatchCaller(entry, relPath)) continue
+							recordCallSiteEdge(
+								graph,
+								callerId,
+								`${entry.filePath}#${cs.callee}`,
+								cs.lineStart,
+								cs.lineEnd,
+								'inferred'
+							)
+						}
+					}
+				}
+				continue
+			}
+
+			// Member call site: receiver.callee(...)
+			if (cs.receiver === 'this') {
+				if (cs.callerClass && localClassMap.get(cs.callerClass)?.has(cs.callee)) {
+					recordCallSiteEdge(
+						graph,
+						callerId,
+						`${relPath}#${cs.callerClass}.${cs.callee}`,
+						cs.lineStart,
+						cs.lineEnd,
+						'resolved'
+					)
+				}
+				continue
+			}
+
+			const nsTargetPath = namespaceByLocal.get(cs.receiver)
+			if (nsTargetPath) {
+				const canon = resolveCanonicalSymbolTarget(nsTargetPath, cs.callee, files)
+				recordCallSiteEdge(
+					graph,
+					callerId,
+					`${canon.filePath}#${canon.symbolName}`,
+					cs.lineStart,
+					cs.lineEnd,
+					'resolved'
+				)
+				continue
+			}
+
+			const className = cs.receiver.startsWith('new:')
+				? cs.receiver.slice(4)
+				: (record.facts.receiverTypes?.[cs.receiver] ?? cs.receiver)
+
+			if (localClassMap.get(className)?.has(cs.callee)) {
+				recordCallSiteEdge(
+					graph,
+					callerId,
+					`${relPath}#${className}.${cs.callee}`,
+					cs.lineStart,
+					cs.lineEnd,
+					'resolved'
+				)
+				continue
+			}
+
+			const impClass = importedByLocal.get(className)
+			if (impClass) {
+				const canon = resolveCanonicalSymbolTarget(impClass.targetPath, impClass.imported, files)
+				const canonRec = files.get(canon.filePath)
+				const targetClassFact = canonRec?.facts.types?.find(
+					t => t.kind === 'class' && t.name === canon.symbolName
+				)
+				if (targetClassFact?.members?.some(m => m.signature && m.name === cs.callee)) {
+					recordCallSiteEdge(
+						graph,
+						callerId,
+						`${canon.filePath}#${canon.symbolName}.${cs.callee}`,
+						cs.lineStart,
+						cs.lineEnd,
+						'resolved'
+					)
+				}
 			}
 		}
 	}
@@ -646,14 +1023,9 @@ function collectSeedSignals(
 
 		const rec = files.get(f)
 		if (rec) {
-			if (/(?:^|\/)(?:composables|stores)\//.test(norm)) {
-				for (const exp of rec.exports) {
-					if (/^use[A-Z]/.test(exp)) autoImportNames.add(exp)
-				}
-				if (rec.exports.includes('default')) {
-					const stem = basename(norm).replace(/\.(ts|js|mjs)$/i, '')
-					if (/^use[A-Z]/.test(stem)) autoImportNames.add(stem)
-				}
+			const autoInfo = extractAutoImportSymbols(f, rec)
+			if (autoInfo) {
+				for (const sym of autoInfo.symbols) autoImportNames.add(sym)
 			}
 			if (rec.facts.kind === 'vue-page') {
 				const pagePath = norm
@@ -809,12 +1181,13 @@ export function patchProjectGraph(
 			}
 		}
 
-		if (!matched && signals.autoImportNames.size > 0 && candRec.facts.autoImportedCalls) {
-			for (const call of candRec.facts.autoImportedCalls) {
-				if (signals.autoImportNames.has(call)) {
-					matched = true
-					break
-				}
+		if (!matched && signals.autoImportNames.size > 0) {
+			if (candRec.facts.autoImportedCalls?.some(call => signals.autoImportNames.has(call))) {
+				matched = true
+			} else if (
+				candRec.facts.callSites?.some(cs => !cs.receiver && signals.autoImportNames.has(cs.callee))
+			) {
+				matched = true
 			}
 		}
 

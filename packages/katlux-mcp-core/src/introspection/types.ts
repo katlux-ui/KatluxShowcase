@@ -337,6 +337,27 @@ export interface IWorkspaceI18nSummary {
 	keys: Map<string, IWorkspaceI18nLocation[]>
 }
 
+export interface ICallSiteFact {
+	callee: string
+	receiver?: string
+	callerName?: string
+	callerClass?: string
+	lineStart: number
+	lineEnd: number
+}
+
+export interface IGraphCallSiteRef {
+	targetId: string
+	lineStart: number
+	lineEnd: number
+}
+
+export interface IGraphCallerRef {
+	sourceId: string
+	lineStart: number
+	lineEnd: number
+}
+
 export interface IFileFacts {
 	kind: TFileKind
 	components?: string[]
@@ -363,6 +384,8 @@ export interface IFileFacts {
 		seedInserts?: Record<string, number>
 	}
 	types?: ITypeFact[]
+	callSites?: ICallSiteFact[]
+	receiverTypes?: Record<string, string>
 	autoImportedCalls?: string[]
 	provides?: IProvideInjectFact[]
 	injects?: IProvideInjectFact[]
@@ -427,6 +450,8 @@ export interface IGraphNodeMetadata {
 	method?: string
 	usesDataFilter?: boolean
 	filterImports?: string[]
+	callSites?: IGraphCallSiteRef[]
+	callers?: IGraphCallerRef[]
 	[key: string]: unknown
 }
 
