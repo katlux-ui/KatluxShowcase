@@ -35,7 +35,7 @@ Track completion of BUG-124..BUG-132 and TASK-236..TASK-249 from the November 25
 - [x] BUG-127: Bound CTreeServerDataProvider._rangeCache with CLruMap to prevent unbounded cache growth
 - [x] BUG-128: Enforce maxCachedBatches eviction during CAPIFlatClientDataProvider initial streaming
 - [x] BUG-129: Fix duplicate selection and pagination event emissions in KDatatable and KDataIterator
-- [ ] BUG-130: Surface useVirtualDataset window fetch errors in KDatatable, KDataIterator, and KTree presets
+- [x] BUG-130: Surface useVirtualDataset window fetch errors in KDatatable, KDataIterator, and KTree presets
 - [ ] BUG-131: Fix KDatePicker formatted string model losing format context in calendar highlight and input comparison
 - [ ] BUG-132: Route active BUG and DEBT items into their own sections in todo/INDEX.md
 - [x] TASK-236: Return PBKDF2 iterations from CKeyManager derivations and support legacy 310k blind-index key migration
