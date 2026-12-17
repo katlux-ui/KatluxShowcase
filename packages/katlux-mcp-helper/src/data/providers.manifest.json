@@ -2649,7 +2649,7 @@
   },
   "CSearchIndex": {
     "name": "CSearchIndex",
-    "description": "In-memory searchable encryption index evaluating HMAC-SHA256 blind-index tokens, trigram substring tokens, and deterministic shadow range buckets over encrypted rows.",
+    "description": "In-memory searchable encryption index evaluating HMAC-SHA256 blind-index tokens, trigram substring tokens, and deterministic shadow range buckets over encrypted rows using bounded HMAC memoization, compact interned Uint32Array token IDs, and chunked non-blocking indexing.",
     "type": "client",
     "constructorOptions": [
       {
@@ -2676,23 +2676,28 @@
         "name": "options.rangeBuckets (arg 3)",
         "type": "Record<string, TRangeBucketConfig>",
         "description": "Shadow bucket configs for range operators (<, <=, >, >=, between)"
+      },
+      {
+        "name": "options.maxTokenCacheSize (arg 3)",
+        "type": "number",
+        "description": "Bounded LRU cache size per token cache (trigram and term caches; default: 16384; 0 disables)"
       }
     ],
     "methods": [
       {
         "name": "indexRow",
-        "signature": "(row: TDataRow) => Promise<void>",
-        "description": "Computes HMAC search tokens and range buckets for one row"
+        "signature": "(row: TDataRow, plaintextFields?: Record<string, unknown>) => Promise<void>",
+        "description": "Computes memoized HMAC search tokens and range buckets for one row"
       },
       {
         "name": "indexRows",
-        "signature": "(rows: TDataRow[]) => Promise<void>",
-        "description": "Batch-indexes an array of rows"
+        "signature": "(rows: TDataRow[], plaintextMap?: Map<TDataRow, Record<string, unknown>>, options?: { chunkSize?: number; yieldStrategy?: \"microtask\" | \"timeout\" }) => Promise<void>",
+        "description": "Batch-indexes rows in bounded concurrent chunks with event-loop yields"
       },
       {
-        "name": "evaluateFilter",
-        "signature": "(row: TDataRow, filter: IDataFilter) => Promise<boolean>",
-        "description": "Evaluates filter AST against indexed ciphertext tokens without decrypting row"
+        "name": "createFilterEvaluator",
+        "signature": "(filter: IDataFilter | unknown) => Promise<((row: unknown) => boolean) | null>",
+        "description": "Compiles a synchronous row evaluator over interned ciphertext tokens without decrypting rows"
       },
       {
         "name": "requiresPostVerification",
@@ -2705,9 +2710,14 @@
         "description": "Replaces indexed field list and resets explicit selection"
       },
       {
-        "name": "clear",
+        "name": "clearKeys",
         "signature": "() => void",
-        "description": "Clears indexed buckets and key caches"
+        "description": "Purges HMAC key material and all memoized plaintext-to-token caches"
+      },
+      {
+        "name": "dispose",
+        "signature": "() => void",
+        "description": "Purges key material, token caches, intern tables, and all in-memory index structures"
       }
     ],
     "cachingSupported": false,

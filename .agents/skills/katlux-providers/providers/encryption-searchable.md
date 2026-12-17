@@ -73,12 +73,16 @@ Katlux solves privacy-preserving queries through a decoupled, multi-tiered searc
 
 A common misconception is that client-side providers decrypt the entire dataset into memory. **They do not**:
 1. **Bulk Ciphertext Storage**: The entire ingested dataset (`allData` / `_data`) remains 100% encrypted in browser memory (`__encrypted_payload__`).
-2. **Ciphertext Index Evaluation (Stage 1)**: When a user filters or searches, [`CSearchIndex`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CSearchIndex.ts) evaluates queries against the in-memory HMAC tokens and bucket tags—without decrypting unneeded rows.
-3. **Stage-2 Verification Dispatch (`requiresPostVerification`)**:
+2. **Bounded Chunked Indexing, HMAC Memoization & Compact Interning**:
+   - `AEncryptedClientProvider` and `CSearchIndex.indexRows(...)` process row indexing in bounded chunks (default `100` rows per chunk with event-loop yields) rather than firing unbounded `Promise.all` across thousands of rows simultaneously.
+   - `CSearchIndex` deduplicates repeated `(field, trigram)` and `(field, term)` HMAC-SHA256 derivations (including in-flight concurrent coalescing) via bounded LRU caches (`ISearchIndexOptions.maxTokenCacheSize`, default `16,384` per cache; `0` disables) and stores compact interned integer token IDs / sorted `Uint32Array` trigram IDs inside a row-keyed `WeakMap` instead of duplicating 64-character hex strings per row.
+   - Calling `clearKeys()` immediately clears HMAC key material and purges all plaintext-keyed token memoization caches (blocking stale in-flight writes); `dispose()` additionally purges intern tables, range buckets, and index entries.
+3. **Ciphertext Index Evaluation (Stage 1)**: When a user filters or searches, [`CSearchIndex`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CSearchIndex.ts) evaluates queries against the interned HMAC tokens and bucket tags—without decrypting unneeded rows.
+4. **Stage-2 Verification Dispatch (`requiresPostVerification`)**:
    - **Exact Matches (`==`, `!=`, discrete array `in`)**: HMAC-SHA256 has zero false positives. Only the active `pageSize` page slice (`_rowMap.slice(startIndex, endIndex)`) is lazily decrypted.
    - **Fuzzy / Trigram Queries, Range Buckets, and Short Queries ($< 3$ chars)**: Candidate rows identified in stage 1 are decrypted and verified using `verifyDecryptedRows(candidates, filter)` (or `verifyDecryptedRow` in `CTreeClientDataProvider`) to compute the exact `rowCount` and prevent under-filled or empty pages before pagination slicing.
-4. **Tree Provider Verification**: In [`CTreeClientDataProvider`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/DataProvider/CTreeClientDataProvider.ts), candidate matching nodes are decrypted, verified with `verifyDecryptedRow`, and the visible ancestor and descendant tree hierarchy is built strictly from verified nodes.
-5. **Memory Cleanup**: Decrypted rows are rendered to `pageData`. Navigating away allows the browser to garbage-collect the previous page slice unless `decryptedCache: true` is explicitly opted into.
+5. **Tree Provider Verification**: In [`CTreeClientDataProvider`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/DataProvider/CTreeClientDataProvider.ts), candidate matching nodes are decrypted, verified with `verifyDecryptedRow`, and the visible ancestor and descendant tree hierarchy is built strictly from verified nodes.
+6. **Memory Cleanup**: Decrypted rows are rendered to `pageData`. Navigating away allows the browser to garbage-collect the previous page slice unless `decryptedCache: true` is explicitly opted into.
 
 ---
 

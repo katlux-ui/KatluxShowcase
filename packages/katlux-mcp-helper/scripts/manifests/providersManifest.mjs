@@ -1000,22 +1000,24 @@ const envelope = await rsaCipher.encrypt({ doc: 'confidential' })`
 	},
 	CSearchIndex: {
 		name: 'CSearchIndex',
-		description: 'In-memory searchable encryption index evaluating HMAC-SHA256 blind-index tokens, trigram substring tokens, and deterministic shadow range buckets over encrypted rows.',
+		description: 'In-memory searchable encryption index evaluating HMAC-SHA256 blind-index tokens, trigram substring tokens, and deterministic shadow range buckets over encrypted rows using bounded HMAC memoization, compact interned Uint32Array token IDs, and chunked non-blocking indexing.',
 		type: 'client',
 		constructorOptions: [
 			{ name: 'keyMaterial (arg 1)', type: 'TKeyProvider', description: 'Dedicated HMAC key material (never share with DEK)' },
 			{ name: 'fields (arg 2)', type: 'string[]', description: 'Default indexed field names' },
 			{ name: 'options.blindIndexFields (arg 3)', type: 'string[]', description: 'Explicit opt-in fields for exact-match blind-index tokens' },
 			{ name: 'options.trigramFields (arg 3)', type: 'string[]', description: 'Explicit opt-in fields for trigram substring tokens' },
-			{ name: 'options.rangeBuckets (arg 3)', type: 'Record<string, TRangeBucketConfig>', description: 'Shadow bucket configs for range operators (<, <=, >, >=, between)' }
+			{ name: 'options.rangeBuckets (arg 3)', type: 'Record<string, TRangeBucketConfig>', description: 'Shadow bucket configs for range operators (<, <=, >, >=, between)' },
+			{ name: 'options.maxTokenCacheSize (arg 3)', type: 'number', description: 'Bounded LRU cache size per token cache (trigram and term caches; default: 16384; 0 disables)' }
 		],
 		methods: [
-			{ name: 'indexRow', signature: '(row: TDataRow) => Promise<void>', description: 'Computes HMAC search tokens and range buckets for one row' },
-			{ name: 'indexRows', signature: '(rows: TDataRow[]) => Promise<void>', description: 'Batch-indexes an array of rows' },
-			{ name: 'evaluateFilter', signature: '(row: TDataRow, filter: IDataFilter) => Promise<boolean>', description: 'Evaluates filter AST against indexed ciphertext tokens without decrypting row' },
+			{ name: 'indexRow', signature: '(row: TDataRow, plaintextFields?: Record<string, unknown>) => Promise<void>', description: 'Computes memoized HMAC search tokens and range buckets for one row' },
+			{ name: 'indexRows', signature: '(rows: TDataRow[], plaintextMap?: Map<TDataRow, Record<string, unknown>>, options?: { chunkSize?: number; yieldStrategy?: "microtask" | "timeout" }) => Promise<void>', description: 'Batch-indexes rows in bounded concurrent chunks with event-loop yields' },
+			{ name: 'createFilterEvaluator', signature: '(filter: IDataFilter | unknown) => Promise<((row: unknown) => boolean) | null>', description: 'Compiles a synchronous row evaluator over interned ciphertext tokens without decrypting rows' },
 			{ name: 'requiresPostVerification', signature: '(filter: IDataFilter) => boolean', description: 'Returns true when candidate matches require Stage-2 decryption verification (trigrams, range buckets)' },
 			{ name: 'setFields', signature: '(fields: string[]) => void', description: 'Replaces indexed field list and resets explicit selection' },
-			{ name: 'clear', signature: '() => void', description: 'Clears indexed buckets and key caches' }
+			{ name: 'clearKeys', signature: '() => void', description: 'Purges HMAC key material and all memoized plaintext-to-token caches' },
+			{ name: 'dispose', signature: '() => void', description: 'Purges key material, token caches, intern tables, and all in-memory index structures' }
 		],
 		cachingSupported: false,
 		encryptionSupported: true,

@@ -212,7 +212,8 @@ KTabs
 				p
 					| Client-side data providers (#[code CFlatClientDataProvider], #[code CTreeClientDataProvider]) #[strong never hold bulk decrypted data in memory]:
 				ul
-					li #[strong Encrypted Ingest]: The entire dataset remains AES-256 ciphertext in #[code allData] in browser RAM.
+					li #[strong Encrypted Ingest]: The entire dataset remains AES-256 ciphertext in #[code allData] in browser RAM, with client-side #[code CSearchIndex] indexing chunked across event-loop ticks to avoid UI stalls.
+					li #[strong Compact Token Interning &amp; Bounded Memoization]: #[code CSearchIndex] deduplicates repeated #[code (field, trigram)] and #[code (field, term)] HMAC-SHA256 derivations via bounded LRU caches (#[code maxTokenCacheSize], default #[code 16384], purged on #[code clearKeys()]/#[code dispose()]) and stores compact interned #[code Uint32Array] token IDs inside a #[code WeakMap] instead of duplicating 64-char hex strings per row.
 					li #[strong Ciphertext Filtering]: Filtering operates on cryptographic HMAC tokens and bucket tags via #[code CSearchIndex].
 					li #[strong On-The-Fly Decryption]: Only the requested visible page slice (e.g. 20 rows) is decrypted during #[code loadPageData()].
 					li #[strong False-Positive Pruning]: Decrypted page rows are immediately pruned via #[code verifyDecryptedRows()] to eliminate candidate bucket overflows.

@@ -1,6 +1,7 @@
 import type {
 	ISearchIndexOptions,
 	ISearchIndexRowEntry,
+	ISearchIndexCompactEntry,
 	ISearchIndexEvalContext,
 	ISearchFilterNotNode,
 	ISearchFilterCompoundNode,
@@ -14,6 +15,7 @@ export {
 	SEARCH_FILTER_NOT_OPERATOR,
 	type ISearchIndexOptions,
 	type ISearchIndexRowEntry,
+	type ISearchIndexCompactEntry,
 	type ISearchIndexEvalContext,
 	type ISearchFilterNotNode,
 	type ISearchFilterCompoundNode,
@@ -216,6 +218,84 @@ export function trigramsMatchEntry(
 		}
 	}
 	return true
+}
+
+/** Pre-compiled sorted uint32 trigram token ID list for zero-allocation row matching. */
+export interface ICompiledTrigramIdMatcher {
+	ids: Uint32Array
+	hasUnseen: boolean
+}
+
+/** Resolves a Set of hex trigram tokens into a sorted Uint32Array of interned token IDs. */
+export function compileTrigramIdMatcher(
+	tokens: Set<string>,
+	getTokenId: (token: string) => number
+): ICompiledTrigramIdMatcher {
+	if (tokens.size === 0) {
+		return { ids: new Uint32Array(0), hasUnseen: false }
+	}
+	const raw = new Uint32Array(tokens.size)
+	let i = 0
+	for (const tok of tokens) {
+		const id = getTokenId(tok)
+		if (id <= 0) {
+			return { ids: new Uint32Array(0), hasUnseen: true }
+		}
+		raw[i++] = id
+	}
+	raw.sort()
+	let write = 1
+	for (let j = 1; j < raw.length; j++) {
+		if (raw[j] !== raw[write - 1]) {
+			raw[write++] = raw[j]
+		}
+	}
+	return {
+		ids: write === raw.length ? raw : raw.slice(0, write),
+		hasUnseen: false
+	}
+}
+
+function containsAllSortedUint32(haystack: Uint32Array | undefined, needles: Uint32Array): boolean {
+	const nLen = needles.length
+	if (nLen === 0) return true
+	if (!haystack || haystack.length < nLen) return false
+	const hLen = haystack.length
+	let lo = 0
+	for (let i = 0; i < nLen; i++) {
+		const target = needles[i]
+		if (hLen - lo < nLen - i) return false
+		let hi = hLen - 1
+		let found = false
+		while (lo <= hi) {
+			const mid = (lo + hi) >>> 1
+			const v = haystack[mid]
+			if (v === target) {
+				lo = mid + 1
+				found = true
+				break
+			}
+			if (v < target) lo = mid + 1
+			else hi = mid - 1
+		}
+		if (!found) return false
+	}
+	return true
+}
+
+/** Check whether all compiled trigram IDs exist in a compact sorted Uint32Array entry (with optional legacy fallback). */
+export function compactTrigramsMatchEntry(
+	entryTrigramIds: Uint32Array | undefined,
+	primary: ICompiledTrigramIdMatcher,
+	legacy?: ICompiledTrigramIdMatcher
+): boolean {
+	if (!primary.hasUnseen && containsAllSortedUint32(entryTrigramIds, primary.ids)) {
+		return true
+	}
+	if (!legacy || legacy.hasUnseen) {
+		return false
+	}
+	return containsAllSortedUint32(entryTrigramIds, legacy.ids)
 }
 
 /**

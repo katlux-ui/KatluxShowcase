@@ -1,13 +1,14 @@
 # [TASK-239] Optimize client-side CSearchIndex indexing CPU time and memory footprint
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/CSearchIndex.ts`, `packages/katlux-providers/services/DataProvider/AEncryptedClientProvider.ts`)
 - **Type**: `Performance`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:26:58.465Z
-- **Updated**: 2026-12-13
+- **Updated**: 2026-12-17
+- **Closed At**: 2026-12-17T23:17:17.947Z
 
 ---
 
@@ -36,8 +37,8 @@ Previously noted as deferred in TASK-213. Target benchmark from audit: 2,000 row
 
 ## 4. Acceptance Criteria
 
-- [ ] CSearchIndex deduplicates/memoizes repeated (field, trigram) and (field, term) HMAC derivations across rows, materially reducing WebCrypto sign calls and indexing latency on multi-thousand-row datasets
-- [ ] In-memory index storage avoids duplicating full 64-character hex strings per row/field (using interned token IDs, compact structures, or inverted posting lists) while preserving GC behavior and clearKeys()/dispose() memory hygiene
-- [ ] AEncryptedClientProvider._indexEncryptedRows bounds indexing concurrency in chunks instead of issuing an unbounded Promise.all across all rows simultaneously
-- [ ] Unit and regression tests verify 100% query parity (equality, trigram, negation, multi-field, range-bucket), HMAC call deduplication, cache purge on clearKeys()/dispose(), and measurable performance/memory improvement
-- [ ] Affected showcase docs, MCP manifests (npm --workspace=@katlux/mcp-helper run build:manifests), and skill files are updated; npm run ai:test and npm run ai:check pass
+- [x] CSearchIndex deduplicates/memoizes repeated (field, trigram) and (field, term) HMAC derivations across rows, materially reducing WebCrypto sign calls and indexing latency on multi-thousand-row datasets
+- [x] In-memory index storage avoids duplicating full 64-character hex strings per row/field (using interned token IDs, compact structures, or inverted posting lists) while preserving GC behavior and clearKeys()/dispose() memory hygiene
+- [x] AEncryptedClientProvider._indexEncryptedRows bounds indexing concurrency in chunks instead of issuing an unbounded Promise.all across all rows simultaneously
+- [x] Unit and regression tests verify 100% query parity (equality, trigram, negation, multi-field, range-bucket), HMAC call deduplication, cache purge on clearKeys()/dispose(), and measurable performance/memory improvement
+- [x] Affected showcase docs, MCP manifests (npm --workspace=@katlux/mcp-helper run build:manifests), and skill files are updated; npm run ai:test and npm run ai:check pass
