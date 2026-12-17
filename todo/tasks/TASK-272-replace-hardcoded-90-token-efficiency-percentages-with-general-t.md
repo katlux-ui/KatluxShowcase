@@ -1,12 +1,13 @@
 # [TASK-272] Replace hardcoded 90% token-efficiency percentages with general token savings wording in docs
 
-- **Status**: `[ ] TODO`
+- **Status**: `[~] IN PROGRESS`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/showcase` (`apps/showcase/pages/**`)
 - **Type**: `Documentation`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-16T20:40:04.439Z
+- **Updated**: 2026-12-17
 
 ---
 

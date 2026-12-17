@@ -49,7 +49,7 @@ export default defineEventHandler(async (event) => {
 
 ## Katlux MCP Server (Recommended for AI Agents)
 
-When the **Katlux MCP Server** (\`katlux\` / \`@katlux/mcp\`) is configured in your agent environment, **always call MCP tools first** instead of loading full \`SKILL.md\` reference files. MCP tools return exact, atomic schemas on demand, saving up to ~93% context tokens and preventing hallucinations.
+When the **Katlux MCP Server** (\`katlux\` / \`@katlux/mcp\`) is configured in your agent environment, **always call MCP tools first** instead of loading full \`SKILL.md\` reference files. MCP tools return exact, atomic schemas on demand, saving significant context tokens and preventing hallucinations.
 
 | MCP Tool | Purpose & Usage | Token Advantage |
 | --- | --- | --- |

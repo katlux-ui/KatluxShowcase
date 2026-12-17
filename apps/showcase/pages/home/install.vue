@@ -130,7 +130,7 @@
 	KPanel.section-panel
 		template(#header) 🤖 AI Assistant Integration & MCP Server (Optional)
 		p If you use AI coding assistants (Cursor, Antigravity, Claude Desktop, Copilot, Windsurf), Katlux provides a modular 3-package #[strong Model Context Protocol (MCP)] suite hosted inside one process via #[code @katlux/mcp-core].
-		p When you register #[code @katlux/mcp-core], it auto-discovers installed workspace plugins (#[code @katlux/mcp-helper] for UI/providers/tokens and opt-in #[code @katlux/mcp-workflow] for #[code todo/] task management) over one shared RAM index — saving 90%+ tokens per query. See the full #[NuxtLink(to="/mcp") MCP Documentation] for package details.
+		p When you register #[code @katlux/mcp-core], it auto-discovers installed workspace plugins (#[code @katlux/mcp-helper] for UI/providers/tokens and opt-in #[code @katlux/mcp-workflow] for #[code todo/] task management) over one shared RAM index — delivering substantial token savings per query. See the full #[NuxtLink(to="/mcp") MCP Documentation] for package details.
 
 		.info-banner.sub-section
 			p #[strong Safe Two-Tier AI Architecture:]

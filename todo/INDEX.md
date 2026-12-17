@@ -91,7 +91,7 @@
 | `[TASK-269]` | `[x] CLOSED` | `v0.6.0-alpha` | `@katlux/toolkit` | Add VS Code local AI rules and compact Katlux cheat card to katlux-ai-init | [TASK-269](tasks/TASK-269-add-vs-code-local-ai-rules-and-compact-katlux-cheat-card-to-katl.md) |
 | `[TASK-270]` | `[x] CLOSED` | `v0.6.0-alpha` | `@katlux/mcp-core` | Add KATLUX_MCP_MODE=local flat tool schemas for local small-context AI models | [TASK-270](tasks/TASK-270-add-katlux-mcp-mode-local-flat-tool-schemas-for-local-small-cont.md) |
 | `[TASK-271]` | `[x] CLOSED` | `v0.6.0-alpha` | `@katlux/toolkit` | Add reasoning-token breakdown and With-vs-Without Katlux benchmark comparison to ai:tokens | [TASK-271](tasks/TASK-271-add-reasoning-token-breakdown-and-with-vs-without-katlux-benchma.md) |
-| `[TASK-272]` | `[ ] TODO` | `v0.6.0-alpha` | `@katlux/showcase` | Replace hardcoded 90% token-efficiency percentages with general token savings wording in docs | [TASK-272](tasks/TASK-272-replace-hardcoded-90-token-efficiency-percentages-with-general-t.md) |
+| `[TASK-272]` | `[~] IN PROGRESS` | `v0.6.0-alpha` | `@katlux/showcase` | Replace hardcoded 90% token-efficiency percentages with general token savings wording in docs | [TASK-272](tasks/TASK-272-replace-hardcoded-90-token-efficiency-percentages-with-general-t.md) |
 
 ---
 
