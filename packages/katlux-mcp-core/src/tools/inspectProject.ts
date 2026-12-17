@@ -23,6 +23,7 @@ import { handleTypes, handleDatabase } from './inspectProject/typesAndDatabase.j
 import { handleSlice } from './inspectProject/sliceScope.js'
 import { handleDiff } from './inspectProject/diffScope.js'
 import { handleTests } from './inspectProject/testsScope.js'
+import { handleFiles } from './inspectProject/filesScope.js'
 import type { IInspectProjectArgs, IMcpToolResult } from '../types/tools.js'
 import type { IActivePluginInfo, IWorkspaceEnricher } from '../plugin/types.js'
 
@@ -38,7 +39,7 @@ export {
 	getGitHistory
 }
 
-export const CORE_INSPECT_SCOPES = ['overview', 'stats', 'components', 'types', 'sql', 'slice', 'diff', 'tests'] as const
+export const CORE_INSPECT_SCOPES = ['overview', 'stats', 'components', 'types', 'sql', 'slice', 'diff', 'tests', 'files'] as const
 
 export function buildInspectProjectInputSchema(extraScopes: string[] = []): Record<string, unknown> {
 	const allScopes = Array.from(new Set([...CORE_INSPECT_SCOPES, ...extraScopes]))
@@ -54,7 +55,7 @@ export function buildInspectProjectInputSchema(extraScopes: string[] = []): Reco
 			target: {
 				type: 'string',
 				description:
-					'Target keyword, entity, page, component, npm package, "package.json", "scripts", "circular", CSS class/token, route, relative path, git ref/range ("staged", "HEAD~1", "main..HEAD", "log:5", or symbol/file filter) for "diff", or test filter ("bdd", "steps", "steps:<kw>", "unmatched-steps", "untested", "failing", or symbol/scenario) for "tests". Required for "slice".'
+					'Target keyword, entity, page, component, npm package, "package.json", "scripts", "circular", CSS class/token, route, relative path, glob/literal text query ("bin/*.mjs", "*.md", "text:<literal>", "path:<glob>", "kind:doc") for "files", git ref/range ("staged", "HEAD~1", "main..HEAD", "log:5", or symbol/file filter) for "diff", or test filter ("bdd", "steps", "steps:<kw>", "unmatched-steps", "untested", "failing", or symbol/scenario) for "tests". Required for "slice".'
 			},
 			includeCode: {
 				type: 'boolean',
@@ -97,7 +98,7 @@ export const inspectProjectSchema = {
 		.string()
 		.optional()
 		.default('overview')
-		.describe('Inspection scope ("overview", "stats", "components", "types", "sql", "slice", "diff", "tests", or plugin-contributed scopes)'),
+		.describe('Inspection scope ("overview", "stats", "components", "types", "sql", "slice", "diff", "tests", "files", or plugin-contributed scopes)'),
 	target: z.string().optional(),
 	includeCode: z.boolean().optional().default(false),
 	includeGit: z.boolean().optional().default(false),
@@ -195,6 +196,16 @@ export async function handleInspectProject(
 					format
 				)
 				break
+			case 'files':
+				textOutput = handleFiles(
+					index,
+					args.target,
+					Boolean(args.includeCode),
+					limit,
+					offset,
+					format
+				)
+				break
 			default: {
 				let handledByPlugin: string | undefined
 				for (const enricher of index.enrichers || []) {
@@ -243,7 +254,7 @@ export async function handleInspectProject(
 					_meta: {
 						untrustedWorkspaceContent: true,
 						contentOrigin: 'workspace',
-						includesSourceCode: Boolean(args.includeCode) && (scope === 'slice' || scope === 'diff' || scope === 'tests')
+						includesSourceCode: Boolean(args.includeCode) && (scope === 'slice' || scope === 'diff' || scope === 'tests' || scope === 'files')
 					}
 				}
 			]

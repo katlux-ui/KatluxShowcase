@@ -87,7 +87,8 @@ describe('3-Package Single-Process MCP Plugin Architecture & Isolation', () => {
 			'sql',
 			'slice',
 			'diff',
-			'tests'
+			'tests',
+			'files'
 		])
 
 		const diffRes = await handleInspectProject({ cwd: dir, scope: 'diff' })

@@ -121,11 +121,27 @@ export function extractBasicFileFacts(
 	}
 
 	const isPackageJson = kind === 'config' && basename(relPath) === 'package.json'
+	const isNonScriptConfigOrDoc =
+		kind === 'doc' ||
+		(kind === 'config' && !isPackageJson && !/\.(?:ts|js|mjs|cjs)$/i.test(relPath))
 
 	// Guard against huge minified or hostile single-line files locking up multi-pass regex analyzers.
 	// Locale JSON and package.json manifests are handled by bounded iterative / safeJsonParse parsers.
-	if (kind !== 'locale' && !isPackageJson && hasOversizedLine(content, maxLineLength)) {
+	if (kind !== 'locale' && !isPackageJson && !isNonScriptConfigOrDoc && hasOversizedLine(content, maxLineLength)) {
 		return { imports, exports: [], facts: { kind } }
+	}
+
+	if (isNonScriptConfigOrDoc) {
+		const facts: IFileFacts = { kind }
+		for (const enricher of enrichers) {
+			if (isTimedOut()) break
+			enricher.enrichFileFacts?.(relPath, content, facts, { root: root || '', packageCache })
+		}
+		return {
+			imports,
+			exports: [],
+			facts
+		}
 	}
 
 	if (isPackageJson) {

@@ -7,13 +7,14 @@ export type CoreInspectScope =
 	| 'slice'
 	| 'diff'
 	| 'tests'
+	| 'files'
 
 export type InspectProjectScope = CoreInspectScope | 'providers' | 'presets' | (string & {})
 
 export interface IInspectProjectArgs {
-	/** Inspection scope ('overview' | 'stats' | 'components' | 'types' | 'sql' | 'slice' | 'diff' | 'tests', plus plugin scopes such as 'providers' | 'presets'). Default 'overview'. */
+	/** Inspection scope ('overview' | 'stats' | 'components' | 'types' | 'sql' | 'slice' | 'diff' | 'tests' | 'files', plus plugin scopes such as 'providers' | 'presets'). Default 'overview'. */
 	scope?: InspectProjectScope
-	/** Keyword, entity, page, component, CSS class/token, DB table, relative path, or git ref/range/target for 'diff'. Required for 'slice'. */
+	/** Keyword, entity, page, component, CSS class/token, DB table, relative path, glob/literal query for 'files', or git ref/range/target for 'diff'. Required for 'slice'. */
 	target?: string
 	/** If true (with target), includes exact source snippet with line numbers (via safeReadFile + redaction). Default: false. */
 	includeCode?: boolean

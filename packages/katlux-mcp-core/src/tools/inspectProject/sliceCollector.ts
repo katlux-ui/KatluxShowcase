@@ -909,10 +909,11 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 			const skipNonSeedCompDef =
 				onlyNonVueDirectFiles && rec.facts.kind === 'vue-component' && !seedFiles.has(f)
 			const fileStem = basename(f).replace(/\.[^.]+$/, '').toLowerCase()
-			const isExactFileTarget =
+			const isExplicitVueTarget =
 				f.toLowerCase() === targetLower ||
 				basename(f).toLowerCase() === targetLower ||
-				(rec.facts.kind === 'vue-component' && fileStem === targetLower)
+				(target.includes('/') && f.toLowerCase().includes(targetLower)) ||
+				(rec.facts.kind === 'vue-component' && (fileStem === targetLower || directFileMatches.has(f)))
 			const hasDefs = Boolean(
 				rec.facts.declaredProps?.length ||
 				rec.facts.declaredEmits?.length ||
@@ -927,7 +928,7 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 			const allAppCallers = cappedCallers || (rec.facts.kind === 'vue-component' ? getAppCallers(index, f) : [])
 			if (
 				!skipNonSeedCompDef &&
-				(hasDefs || (seedFiles.has(f) && (rec.facts.kind === 'vue-component' || (isExactFileTarget && hasSections))) || allAppCallers.length > 15)
+				(hasDefs || (seedFiles.has(f) && (rec.facts.kind === 'vue-component' || (isExplicitVueTarget && hasSections))) || allAppCallers.length > 15)
 			) {
 				finalComponentDefs.push({
 					file: f,
@@ -935,7 +936,7 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 					declaredProps: rec.facts.declaredProps,
 					declaredEmits: rec.facts.declaredEmits,
 					declaredSlots: rec.facts.declaredSlots,
-					...(isExactFileTarget && hasSections
+					...(isExplicitVueTarget && hasSections
 						? {
 							templateRange: rec.facts.templateRange,
 							scriptRange: rec.facts.scriptRange,

@@ -93,7 +93,7 @@ export function formatUntrustedSourceSnippet(
 	relPath: string,
 	lineStart: number,
 	lineEnd: number | undefined,
-	lang: 'vue' | 'ts' | 'css' | 'scss',
+	lang: string,
 	code: string
 ): string {
 	const safePath = relPath.replace(/"/g, '&quot;')
@@ -190,5 +190,27 @@ export function formatComponentDefinitionLine(
 		parts.push(`slots: [ ${declaredSlots.map(s => `#${s}`).join(', ')} ]`)
 	}
 	return parts.length > 0 ? parts.join(' | ') : null
+}
+
+export function formatSfcSectionsLine(
+	templateRange?: [number, number],
+	scriptRange?: [number, number],
+	scriptIsSetup?: boolean,
+	styleRanges?: Array<[number, number]>
+): string | null {
+	const sectionParts: string[] = []
+	if (templateRange) {
+		sectionParts.push(`<template L${templateRange[0]}-L${templateRange[1]}>`)
+	}
+	if (scriptRange) {
+		const scriptLabel = scriptIsSetup ? 'script setup' : 'script'
+		sectionParts.push(`<${scriptLabel} L${scriptRange[0]}-L${scriptRange[1]}>`)
+	}
+	if (styleRanges && styleRanges.length > 0) {
+		for (const sr of styleRanges) {
+			sectionParts.push(`<style L${sr[0]}-L${sr[1]}>`)
+		}
+	}
+	return sectionParts.length > 0 ? sectionParts.join(' ') : null
 }
 

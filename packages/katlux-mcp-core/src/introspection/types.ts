@@ -16,6 +16,7 @@ export type TFileKind =
 	| 'type-declaration'
 	| 'locale'
 	| 'config'
+	| 'doc'
 	| 'test'
 	| 'todo'
 	| 'other'
@@ -662,6 +663,7 @@ export interface IFileRecord {
 	filePath: string
 	mtimeMs: number
 	size: number
+	lineCount?: number
 	imports: IFileImport[]
 	exports: string[]
 	facts: IFileFacts
@@ -810,6 +812,7 @@ export interface IWorkspaceIndex {
 	root: string
 	stats: IWorkspaceIndexStats
 	files: Map<string, IFileRecord>
+	textIndex?: Map<string, string>
 	graph: IProjectGraph
 	externalTypes: Map<string, IExternalTypeDeclaration>
 	packageVersions: Map<string, string>

@@ -54,6 +54,7 @@ describe('katlux_inspect_project', () => {
 				'slice',
 				'diff',
 				'tests',
+				'files',
 				'providers',
 				'presets'
 			])

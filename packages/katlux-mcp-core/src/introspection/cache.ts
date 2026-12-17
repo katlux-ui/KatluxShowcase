@@ -8,6 +8,7 @@ import { resolve, dirname } from 'node:path'
 import { existsSync, statSync, watch, type FSWatcher } from 'node:fs'
 import { assertInspectableRoot, isDenylistedPath, safeReadFile } from '../utils/pathConfinement.js'
 import { WorkspaceFS } from '../utils/workspaceFs.js'
+import { redactSourceSecrets } from './redact.js'
 import { GitIgnoreMatcher } from './gitignore.js'
 import {
 	walkProjectWorkspace,
@@ -91,6 +92,15 @@ function refreshProcessMemoryUsage(index: IWorkspaceIndex): void {
 	index.stats.memory.rss = mem.rss
 }
 
+function countTextLines(content: string): number {
+	if (!content) return 0
+	let lines = 1
+	for (let i = 0; i < content.length; i++) {
+		if (content.charCodeAt(i) === 10) lines++
+	}
+	return lines
+}
+
 function updateMemoryStats(index: IWorkspaceIndex): void {
 	let filesBytes = 0
 	for (const [path, record] of index.files.entries()) {
@@ -98,6 +108,11 @@ function updateMemoryStats(index: IWorkspaceIndex): void {
 		filesBytes += JSON.stringify(record.facts).length * 2
 		filesBytes += JSON.stringify(record.imports).length * 2
 		filesBytes += record.exports.reduce((acc, e) => acc + e.length * 2, 0)
+	}
+	if (index.textIndex) {
+		for (const [path, text] of index.textIndex.entries()) {
+			filesBytes += path.length * 2 + text.length * 2 + 64
+		}
 	}
 
 	let graphBytes = 0
@@ -423,6 +438,7 @@ async function executeWorkspaceIndexSync(
 		clearImportResolverCache(canonicalRoot)
 		const importResolver = getWorkspaceImportResolver(canonicalRoot)
 		const files = new Map<string, IFileRecord>()
+		const textIndex = new Map<string, string>()
 		const packageVersions = new Map<string, string>()
 
 		const walkResult = await introspectionCacheHooks.walkProjectWorkspace(
@@ -454,10 +470,13 @@ async function executeWorkspaceIndexSync(
 				} catch {
 					return
 				}
+				const redactedText = redactSourceSecrets(content)
+				textIndex.set(relPath, redactedText)
 				files.set(relPath, {
 					filePath: relPath,
 					mtimeMs: stat.mtimeMs,
 					size: stat.size,
+					lineCount: countTextLines(redactedText),
 					imports: extracted.imports,
 					exports: extracted.exports,
 					facts: extracted.facts
@@ -505,6 +524,7 @@ async function executeWorkspaceIndexSync(
 			root: canonicalRoot,
 			stats,
 			files,
+			textIndex,
 			graph,
 			externalTypes: new Map(),
 			packageVersions,
@@ -531,6 +551,7 @@ async function executeWorkspaceIndexSync(
 	if (!existingIndex.packageVersions) {
 		existingIndex.packageVersions = new Map<string, string>()
 	}
+	const existingTextIndex = existingIndex.textIndex ?? (existingIndex.textIndex = new Map<string, string>())
 	if (options.activePlugins) {
 		existingIndex.activePlugins = options.activePlugins
 	}
@@ -602,6 +623,7 @@ async function executeWorkspaceIndexSync(
 					}
 					if (existingIndex.files.has(relPath)) {
 						existingIndex.files.delete(relPath)
+						existingTextIndex.delete(relPath)
 						deletedFiles.push(relPath)
 						deleted++
 					}
@@ -624,6 +646,7 @@ async function executeWorkspaceIndexSync(
 				if (isDenylistedPath(relPath) || matcher.isIgnored(relPath, false)) {
 					if (existingIndex.files.has(relPath)) {
 						existingIndex.files.delete(relPath)
+						existingTextIndex.delete(relPath)
 						deletedFiles.push(relPath)
 						deleted++
 					}
@@ -634,6 +657,7 @@ async function executeWorkspaceIndexSync(
 				if (!check.inspectable) {
 					if (existingIndex.files.has(relPath)) {
 						existingIndex.files.delete(relPath)
+						existingTextIndex.delete(relPath)
 						deletedFiles.push(relPath)
 						deleted++
 					}
@@ -664,10 +688,13 @@ async function executeWorkspaceIndexSync(
 					continue
 				}
 
+				const redactedText = redactSourceSecrets(content)
+				existingTextIndex.set(relPath, redactedText)
 				existingIndex.files.set(relPath, {
 					filePath: relPath,
 					mtimeMs: stat.mtimeMs,
 					size: stat.size,
+					lineCount: countTextLines(redactedText),
 					imports: extracted.imports,
 					exports: extracted.exports,
 					facts: extracted.facts
@@ -801,10 +828,13 @@ async function executeWorkspaceIndexSync(
 			} catch {
 				return
 			}
+			const redactedText = redactSourceSecrets(content)
+			existingTextIndex.set(relPath, redactedText)
 			existingIndex.files.set(relPath, {
 				filePath: relPath,
 				mtimeMs: stat.mtimeMs,
 				size: stat.size,
+				lineCount: countTextLines(redactedText),
 				imports: extracted.imports,
 				exports: extracted.exports,
 				facts: extracted.facts
@@ -837,6 +867,7 @@ async function executeWorkspaceIndexSync(
 		for (const key of Array.from(existingIndex.files.keys())) {
 			if (!currentFiles.has(key)) {
 				existingIndex.files.delete(key)
+				existingTextIndex.delete(key)
 				deletedFiles.push(key)
 				deleted++
 			}

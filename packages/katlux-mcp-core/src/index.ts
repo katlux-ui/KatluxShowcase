@@ -191,7 +191,7 @@ export function createServer(options: ICreateServerOptions = {}) {
 				{
 					name: 'katlux_inspect_project',
 					description:
-						`Project introspection and cross-stack architectural inspection tool. Active plugins: [${activePluginSummary}]. Call before running grep or reading multiple files. Scopes: 'overview', 'stats', 'components', 'types', 'sql', 'slice', 'diff', 'tests'${contributedScopes.length > 0 ? ', ' + contributedScopes.map(s => `'${s}'`).join(', ') : ''}.`,
+						`Project introspection and cross-stack architectural inspection tool. Active plugins: [${activePluginSummary}]. Call before running grep or reading multiple files. Scopes: 'overview', 'stats', 'components', 'types', 'sql', 'slice', 'diff', 'tests', 'files'${contributedScopes.length > 0 ? ', ' + contributedScopes.map(s => `'${s}'`).join(', ') : ''}.`,
 					inputSchema: buildInspectProjectInputSchema(contributedScopes),
 					annotations: {
 						title: 'Inspect Project Architecture',

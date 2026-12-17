@@ -5,7 +5,7 @@ description: Setup, configure, and troubleshoot Katlux MCP servers (@katlux/mcp-
 
 # Katlux MCP Setup & Configuration
 
-Use **one** MCP host entry (`@katlux/mcp-core`) in your editor. Core builds an in-memory AST & dependency graph (including `package.json` dependency & script manifests, external package usage edges, missing/unused dependency diagnostics, circular file import detection, CSS/SCSS class selectors, `--token:` definitions vs `var(--token)` consumptions, SCSS `$variables`/`@mixins`, undefined token / unused scoped class diagnostics, chronological SQL & JS/TS migration timelines, effective table schemas, indexes/enums/triggers/RLS policies, and ORM-vs-migration schema drift detection), keeps it fresh with lazy filesystem watcher dirty-flag invalidation (falling back to mtime delta sync when watchers are unavailable) and incremental per-file graph patching, coalesces snapshots inside `katlux_batch`, and mounts any co-installed or explicitly passed `@katlux/mcp-*` plugins.
+Use **one** MCP host entry (`@katlux/mcp-core`) in your editor. Core builds an in-memory AST, dependency graph, and redacted workspace text index (covering `.md` docs, `bin/*.mjs` CLI scripts, config files, `package.json` dependency & script manifests, external package usage edges, missing/unused dependency diagnostics, circular file import detection, Vue SFC `<template>`/`<script>`/`<style>` `[Lstart-Lend]` section ranges, CSS/SCSS class selectors, `--token:` definitions vs `var(--token)` consumptions, SCSS `$variables`/`@mixins`, undefined token / unused scoped class diagnostics, chronological SQL & JS/TS migration timelines, effective table schemas, indexes/enums/triggers/RLS policies, and ORM-vs-migration schema drift detection, while strictly blocking `node_modules` and secret-denylisted paths), keeps it fresh with lazy filesystem watcher dirty-flag invalidation (falling back to mtime delta sync when watchers are unavailable) and incremental per-file graph patching, coalesces snapshots inside `katlux_batch`, and mounts any co-installed or explicitly passed `@katlux/mcp-*` plugins.
 
 ---
 
@@ -127,7 +127,7 @@ For security, Core never auto-executes workspace `packages/` directories — it 
 
 Set `KATLUX_MCP_BUDGET` in the server `env` block to match your model's context window:
 
-| Profile | Summary (`overview`, `stats`, `sql`) | Structural (`slice`, `diff`, `tests`, `components`, `types`) | With Code (`includeCode: true`) | Best For |
+| Profile | Summary (`overview`, `stats`, `sql`) | Structural (`slice`, `diff`, `tests`, `files`, `components`, `types`) | With Code (`includeCode: true`) | Best For |
 | :--- | :--- | :--- | :--- | :--- |
 | `compact` | `2,800` chars (~700 tok) | `3,400` chars (~850 tok) | `5,000` chars (~1,250 tok, 60 lines/fn) | Tight context windows |
 | `balanced` *(default)* | `3,600` chars (~900 tok) | `6,000` chars (~1,500 tok) | `9,500` chars (~2,400 tok, up to 100 lines/fn) | Standard multi-turn workflows |

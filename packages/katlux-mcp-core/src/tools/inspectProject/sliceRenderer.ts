@@ -6,6 +6,7 @@ import {
 	getScopeCharBudget,
 	resolveInspectBudgetProfile,
 	formatComponentDefinitionLine,
+	formatSfcSectionsLine,
 	formatUntrustedSourceSnippet,
 	extractSourceSnippet
 } from './formatting.js'
@@ -247,21 +248,9 @@ export function renderSliceOutput(
 		const leadLines: string[] = [`  ${def.file} (${def.kind})`]
 		const defLine = formatComponentDefinitionLine(def.declaredProps, def.declaredEmits, def.declaredSlots)
 		if (defLine) leadLines.push(`    definition: ${defLine}`)
-		const sectionParts: string[] = []
-		if (def.templateRange) {
-			sectionParts.push(`<template L${def.templateRange[0]}-L${def.templateRange[1]}>`)
-		}
-		if (def.scriptRange) {
-			const scriptLabel = def.scriptIsSetup ? 'script setup' : 'script'
-			sectionParts.push(`<${scriptLabel} L${def.scriptRange[0]}-L${def.scriptRange[1]}>`)
-		}
-		if (def.styleRanges && def.styleRanges.length > 0) {
-			for (const sr of def.styleRanges) {
-				sectionParts.push(`<style L${sr[0]}-L${sr[1]}>`)
-			}
-		}
-		if (sectionParts.length > 0) {
-			leadLines.push(`    sections: ${sectionParts.join(' ')}`)
+		const sectionsLine = formatSfcSectionsLine(def.templateRange, def.scriptRange, def.scriptIsSetup, def.styleRanges)
+		if (sectionsLine) {
+			leadLines.push(`    sections: ${sectionsLine}`)
 		}
 		if (def.usedBy && def.usedBy.length > 15) {
 			leadLines.push(`    usedBy: ${def.usedBy.length} files (top 5: ${def.usedBy.slice(0, 5).join(', ')})`)
@@ -940,6 +929,38 @@ export function renderSliceOutput(
 		if (gitItems.length > 0) {
 			structuredSections.push({ title: 'Recent Git Commits:', items: gitItems })
 		}
+	}
+
+	if (structuredSections.length === 0 && orderedMatchedFiles.length > 0) {
+		const fileItems: ISliceItem[] = []
+		const shownFiles = orderedMatchedFiles.slice(0, effectiveLimit)
+		for (const f of shownFiles) {
+			const rec = index.files.get(f)
+			const kindLabel = rec?.facts.kind || 'other'
+			const linesLabel = rec?.lineCount !== undefined ? `, ${rec.lineCount} lines` : ''
+			let codeSnippet: string | undefined
+			if (includeCode) {
+				const maxLines = effectiveLimit <= 3 ? budgetCfg.narrowSnippetLines : budgetCfg.maxSnippetLines
+				const code = extractSourceSnippet(index.root, f, 1, maxLines)
+				if (code) {
+					const lang = f.endsWith('.md') ? 'md' : f.endsWith('.json') ? 'json' : f.endsWith('.vue') ? 'vue' : 'ts'
+					codeSnippet = formatUntrustedSourceSnippet(f, 1, maxLines, lang, code)
+				}
+			}
+			fileItems.push({
+				leadLines: [`  ${f} (${kindLabel}${linesLabel})`],
+				codeSnippet
+			})
+		}
+		const fileFooters =
+			orderedMatchedFiles.length > shownFiles.length
+				? [`  … and ${orderedMatchedFiles.length - shownFiles.length} more matched file(s)`]
+				: undefined
+		structuredSections.push({
+			title: 'Matched Files:',
+			items: fileItems,
+			footerLines: fileFooters
+		})
 	}
 
 	const sliceCharBudget = Math.max(200, getScopeCharBudget('slice', includeCode) - 64)
