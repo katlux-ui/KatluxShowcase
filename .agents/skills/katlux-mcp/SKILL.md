@@ -172,3 +172,8 @@ For local 7B–32B coding models (such as Qwen-Coder running under Ollama or lla
    - Reload/restart MCP servers in the IDE after editing config files.
 3. **`Security Error: User home directory ... cannot be used as a workspace root`**:
    - Add `"cwd": "/abs/path/to/your-project"` to the server entry.
+4. **Measure & benchmark token savings With vs Without Katlux**:
+   ```bash
+   npx @katlux/toolkit@alpha katlux-tokens --compare <baseline> <katlux> --md
+   ```
+   See `docs/benchmarks/with-vs-without-katlux.md` for the standardized 5-task A/B benchmark prompt suite across Antigravity, Claude Code, Cursor, and Codex.

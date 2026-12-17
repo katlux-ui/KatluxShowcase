@@ -72,6 +72,18 @@
 					CodeBlock(lang="bash")
 						pre.
 							npm install -D @katlux/mcp-core@alpha @katlux/mcp-workflow@alpha
+
+		KPanel
+			template(#header) 📊 Token Analysis &amp; With-vs-Without Katlux Benchmarking
+			p Measure session efficiency across Antigravity, Claude Code, Cursor, and Codex transcripts with separated reasoning tokens, cumulative multi-turn API-billed input context accounting, and side-by-side A/B benchmark comparisons (see #[code docs/benchmarks/with-vs-without-katlux.md] for the standardized 5-task prompt suite):
+			CodeBlock(lang="bash")
+				pre.
+					# Inspect single session (cumulative input, output, reasoning tokens, turns, touched LOC)
+					npx @katlux/toolkit@alpha katlux-tokens 1
+
+					# Compare Baseline (Without Katlux) vs With Katlux (+ MCP) side-by-side
+					npx @katlux/toolkit@alpha katlux-tokens --compare &lt;baseline&gt; &lt;katlux&gt;
+					npx @katlux/toolkit@alpha katlux-tokens --compare ./baseline.jsonl ./katlux.jsonl --md --save
 </template>
 
 <script lang="ts" setup>

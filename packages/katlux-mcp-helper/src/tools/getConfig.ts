@@ -259,7 +259,8 @@ const customersProvider = new CAPIFlatServerDataProvider({ apiUrl: '/api/custome
 			'npx @katlux/toolkit@alpha katlux-ai-init --cline        # Configure .clinerules for Cline/Roo',
 			'npx @katlux/toolkit@alpha katlux-ai-init --scripts      # Inject token-efficient "ai:check" script in package.json',
 			'npx @katlux/toolkit@alpha katlux-ai-init --dry-run      # Preview without writing files',
-			'npx @katlux/toolkit@alpha katlux-ai-init --force        # Overwrite locally modified skill and rule files'
+			'npx @katlux/toolkit@alpha katlux-ai-init --force        # Overwrite locally modified skill and rule files',
+			'npx @katlux/toolkit@alpha katlux-tokens --compare <baseline> <katlux>  # Side-by-side A/B token & LOC delta report'
 		],
 		files: [
 			{ path: '.agents/skills/katlux-*', description: 'Modular Katlux skill references with hash protection' },

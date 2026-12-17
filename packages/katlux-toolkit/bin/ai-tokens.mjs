@@ -28,6 +28,7 @@ export {
 	parseTranscript,
 	analyzeSession,
 	resolveStepContent,
+	resolveStepContentParts,
 	estimateTranscriptTokens,
 	isInternalArtifactPath,
 	extractTranscriptStartTime,
@@ -35,7 +36,9 @@ export {
 } from './ai-tokens/transcriptParser.mjs'
 export {
 	listDetectedProjects,
-	generateWeekReport
+	generateWeekReport,
+	buildComparisonMetrics,
+	generateComparisonReport
 } from './ai-tokens/reportGenerator.mjs'
 export {
 	getIdeAdapter,
@@ -47,6 +50,9 @@ export {
 } from './ai-tokens/adapters/index.mjs'
 export {
 	parseIdeArg,
+	parseCompareArgs,
+	resolveSessionForCompare,
+	renderComparisonView,
 	renderConversationListView,
 	renderSingleConversationDetailView
 } from './ai-tokens/cliViews.mjs'
