@@ -1,6 +1,6 @@
 # [TASK-264] Add RAM-indexed workspace file and text lookup scope to katlux_inspect_project
 
-- **Status**: `[~] IN PROGRESS`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/mcp-core` (`packages/katlux-mcp-core/src/tools/**`)
@@ -9,6 +9,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-16T20:40:02.801Z
 - **Updated**: 2026-12-17
+- **Closed At**: 2026-12-17T13:16:29.487Z
 
 ---
 
