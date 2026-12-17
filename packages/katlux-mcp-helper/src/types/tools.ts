@@ -102,6 +102,7 @@ export type EncryptionTopic =
 	| 'threatModel'
 	| 'securityGuarantees'
 	| 'keyManagement'
+	| 'migration'
 	| string
 
 export interface IGetEncryptionOptions {
@@ -170,6 +171,11 @@ export interface IGetPresetArgs {
 export interface IGetConfigArgs {
 	target: string
 	domain?: 'config' | 'init'
+	filter?: string
+}
+
+export interface IGetMigrationArgs {
+	target: string
 	filter?: string
 }
 

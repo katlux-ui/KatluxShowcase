@@ -4,7 +4,9 @@
 
 import componentsManifest from '../data/components.manifest.json' with { type: 'json' }
 import tokensManifest from '../data/tokens.manifest.json' with { type: 'json' }
+import migrationsManifest from '../data/migrations.manifest.json' with { type: 'json' }
 import type { IFileFacts } from '@katlux/mcp-core'
+import type { IMigrationsManifest } from '../types/index.js'
 
 const KATLUX_COMPONENT_NAMES = new Set<string>(Object.keys(componentsManifest))
 
@@ -33,21 +35,18 @@ for (const cat of tokensManifest as Array<{ tokens: Array<{ name: string }> }>) 
 	}
 }
 
-export const DEPRECATED_KATLUX_COMPONENTS: Record<string, string> = {
-	KOldTable: 'use "KDatatable" instead',
-	KLegacyAlert: 'use "KAlert" instead'
-}
+const validatorRules = (migrationsManifest as unknown as IMigrationsManifest).code.validatorRules
 
-export const DEPRECATED_KATLUX_PROPS: Record<string, Record<string, string>> = {
-	KDatatable: {
-		legacySort: 'use "sortBy" instead',
-		allowLegacyPagination: 'use "pageSize" instead'
-	},
-	KGantt: {
-		startDate: 'use "startingPoint" instead',
-		endDate: 'use "endingPoint" instead'
-	}
-}
+export const DEPRECATED_KATLUX_COMPONENTS: Record<string, string> = Object.fromEntries(
+	Object.entries(validatorRules.components).map(([comp, rule]) => [comp, rule.suggestion])
+)
+
+export const DEPRECATED_KATLUX_PROPS: Record<string, Record<string, string>> = Object.fromEntries(
+	Object.entries(validatorRules.props).map(([comp, propMap]) => [
+		comp,
+		Object.fromEntries(Object.entries(propMap).map(([prop, rule]) => [prop, rule.suggestion]))
+	])
+)
 
 const VUE_BUILTIN_PROPS = new Set([
 	'class',
@@ -108,7 +107,7 @@ function findClosestCandidate(target: string, candidates: string[], maxDist: num
 }
 
 export function isKatluxComponentName(name: string): boolean {
-	if (KATLUX_COMPONENT_NAMES.has(name)) return true
+	if (KATLUX_COMPONENT_NAMES.has(name) || Boolean(DEPRECATED_KATLUX_COMPONENTS[name])) return true
 	if (name.startsWith('K') && name.length > 1 && name[1] === name[1].toUpperCase()) return true
 	return false
 }

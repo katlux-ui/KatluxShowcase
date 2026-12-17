@@ -16,6 +16,7 @@ import { buildComponentsManifest } from './manifests/componentsManifest.mjs'
 import { buildProvidersManifest } from './manifests/providersManifest.mjs'
 import { buildPresetContractsManifest } from './manifests/presetContractsManifest.mjs'
 import { buildComposablesManifest } from './manifests/composablesManifest.mjs'
+import { buildMigrationsManifest } from './manifests/migrationsManifest.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const PACKAGE_DIR = resolve(__dirname, '..')
@@ -41,5 +42,6 @@ if (existsSync(typesPath)) {
 }
 
 buildPresetContractsManifest(ROOT_DIR, DATA_DIR)
+buildMigrationsManifest(ROOT_DIR, DATA_DIR)
 
 console.log('[buildManifests] All manifests generated successfully.')

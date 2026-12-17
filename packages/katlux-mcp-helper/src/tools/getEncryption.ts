@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { IGetEncryptionOptions, IMcpToolResult } from '../types.js'
 import encryptionData from '../data/encryption.manifest.json' with { type: 'json' }
+import { getEncryptionMigrationPayload } from './getMigration.js'
 
 export const getEncryptionSchema = {
 	topic: z
@@ -134,7 +135,17 @@ const TOPIC_ALIASES: Record<string, string> = {
 	ckeypinningstore: 'CKeyManager',
 	cmemorykeypinningstore: 'CKeyManager',
 	clocalstoragekeypinningstore: 'CKeyManager',
-	cindexeddbkeypinningstore: 'CKeyManager'
+	cindexeddbkeypinningstore: 'CKeyManager',
+
+	migration: 'migration',
+	migrations: 'migration',
+	migrate: 'migration',
+	reencrypt: 'migration',
+	reencryptdataset: 'migration',
+	reencryptbatch: 'migration',
+	batchmigration: 'migration',
+	keyrotation: 'migration',
+	'key-rotation': 'migration'
 }
 
 interface IEncryptionProviderManifest {
@@ -252,6 +263,10 @@ export function handleGetEncryption(args: IGetEncryptionOptions = {}): IMcpToolR
 	}
 
 	// 3. Topic specific view
+	if (resolvedTopic === 'migration') {
+		return getEncryptionMigrationPayload(section)
+	}
+
 	if (resolvedTopic) {
 		// Is it a provider?
 		if (data.providers[resolvedTopic]) {

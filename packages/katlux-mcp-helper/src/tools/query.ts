@@ -17,6 +17,7 @@ import { handleListIcons } from './listIcons.js'
 import { handleGetEncryption } from './getEncryption.js'
 import { handleGetConfig, handleGetInit } from './getConfig.js'
 import { handleGetPreset } from './getPreset.js'
+import { handleGetMigration } from './getMigration.js'
 import { formatCompactQuery } from './formatters/compactQueryFormatter.js'
 
 export const querySchema = {
@@ -24,13 +25,13 @@ export const querySchema = {
 		.string()
 		.min(1)
 		.describe(
-			"Domain-prefixed query string or keyword to look up. Prefixes: 'type:<Name>', 'component:<Name>', 'prop:<Comp>.<Prop>', 'provider:<Name|all>', 'composable:<Name|all>', 'helper:<Name|all>', 'preset:<Target|Component>', 'init:<Topic>', 'config:<Section>', 'token:<Category>', 'icon:<Name>', 'crypto:<Topic>'. Plain queries without prefix (e.g. 'IDataFilter', 'KDatatable', 'CAPIFlatServerDataProvider', 'useDataProvider', 'preset', 'init', 'nuxt.config.ts', 'app.config.ts') are automatically resolved by smart domain matching."
+			"Domain-prefixed query string or keyword to look up. Prefixes: 'type:<Name>', 'component:<Name>', 'prop:<Comp>.<Prop>', 'provider:<Name|all>', 'composable:<Name|all>', 'helper:<Name|all>', 'preset:<Target|Component>', 'init:<Topic>', 'config:<Section>', 'migration:<code|encryption>', 'token:<Category>', 'icon:<Name>', 'crypto:<Topic>'. Plain queries without prefix (e.g. 'IDataFilter', 'KDatatable', 'CAPIFlatServerDataProvider', 'useDataProvider', 'preset', 'init', 'migration', 'nuxt.config.ts', 'app.config.ts') are automatically resolved by smart domain matching."
 		),
 	filter: z
 		.string()
 		.optional()
 		.describe(
-			"Optional filter or sub-section to narrow down results: for components (filters props/slots/events), for preset:contracts or preset:<Component> (filters contracts/props/emits/slots/imports), for provider:all/composable:all/helper:all (filters by type/package/keyword), for encryption ('reference', 'examples', 'instructions'), or for types (category filter)."
+			"Optional filter or sub-section to narrow down results: for components (filters props/slots/events), for preset:contracts or preset:<Component> (filters contracts/props/emits/slots/imports), for provider:all/composable:all/helper:all (filters by type/package/keyword), for migration:code/encryption (filters by version, kind, symbol, or step), for encryption ('reference', 'examples', 'instructions'), or for types (category filter)."
 		),
 	format: z
 		.enum(['text', 'json'])
@@ -54,6 +55,7 @@ type QueryDomain =
 	| 'token'
 	| 'icon'
 	| 'crypto'
+	| 'migration'
 
 const PREFIX_MAP: Record<string, QueryDomain> = {
 	type: 'type',
@@ -88,7 +90,11 @@ const PREFIX_MAP: Record<string, QueryDomain> = {
 	icon: 'icon',
 	icons: 'icon',
 	crypto: 'crypto',
-	encryption: 'crypto'
+	encryption: 'crypto',
+	migration: 'migration',
+	migrations: 'migration',
+	migrate: 'migration',
+	upgrade: 'migration'
 }
 
 const PRESET_KEYWORDS: Record<string, string> = {
@@ -274,6 +280,9 @@ function detectDomain(rawQuery: string): DomainResolution | null {
 	if (CONFIG_KEYWORDS[trimmedLower]) {
 		return { domain: 'config', value: CONFIG_KEYWORDS[trimmedLower] }
 	}
+	if (trimmedLower === 'migration' || trimmedLower === 'migrations') {
+		return { domain: 'migration', value: 'overview' }
+	}
 
 	// 10. Fallback substring matching
 	const typeCandidate = Object.keys(typesManifest).find(k => k.toLowerCase().includes(trimmed.toLowerCase()))
@@ -312,7 +321,7 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 			content: [
 				{
 					type: 'text' as const,
-					text: "Query parameter is required. Examples: 'type:IDataFilter', 'component:KDatatable', 'prop:KDatatable.virtualScroll', 'provider:CAPIFlatServerDataProvider', 'composable:useDataProvider', 'helper:sanitizeHtml', 'preset:overview', 'preset:KButton', 'init:overview', 'config:app.config.ts', 'token:color', 'icon:arrow', 'crypto:overview'."
+					text: "Query parameter is required. Examples: 'type:IDataFilter', 'component:KDatatable', 'prop:KDatatable.virtualScroll', 'provider:CAPIFlatServerDataProvider', 'composable:useDataProvider', 'helper:sanitizeHtml', 'preset:overview', 'preset:KButton', 'init:overview', 'config:app.config.ts', 'migration:code', 'migration:encryption', 'token:color', 'icon:arrow', 'crypto:overview'."
 				}
 			]
 		}
@@ -325,7 +334,7 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 			content: [
 				{
 					type: 'text' as const,
-					text: `Could not resolve query "${args.query}" to any Katlux domain. Use a prefix like 'type:', 'component:', 'prop:', 'provider:', 'composable:', 'helper:', 'preset:', 'init:', 'config:', 'token:', 'icon:', or 'crypto:'.`
+					text: `Could not resolve query "${args.query}" to any Katlux domain. Use a prefix like 'type:', 'component:', 'prop:', 'provider:', 'composable:', 'helper:', 'preset:', 'init:', 'config:', 'migration:', 'token:', 'icon:', or 'crypto:'.`
 				}
 			]
 		}
@@ -423,6 +432,9 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 			})
 			break
 		}
+		case 'migration':
+			subResult = handleGetMigration({ target: value, filter: args.filter })
+			break
 	}
 
 	if (subResult.isError) {

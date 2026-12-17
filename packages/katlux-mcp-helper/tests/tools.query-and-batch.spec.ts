@@ -631,6 +631,7 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 			expect(props.query.description).toContain('preset:')
 			expect(props.query.description).toContain('init:')
 			expect(props.query.description).toContain('config:')
+			expect(props.query.description).toContain('migration:')
 		})
 
 		it('rejects removed legacy tools with Unknown tool while dispatching canonical tools in CallToolRequestSchema', async () => {

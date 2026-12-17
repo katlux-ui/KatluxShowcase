@@ -80,7 +80,8 @@ dynProvider.setAPIUrl(\`/api/\${entity}\`)
 		join(fixtureDir, 'pages/orders.vue'),
 		`<template lang="pug">
 .orders-page
-  k-datatable(:dataProvider="ordersProvider" pagesize="25" :legacySort="true")
+  k-datatable(:dataProvider="ordersProvider" pagesize="25")
+  KDatePicker(:calendarDefinedDays="[]")
     template(#cell-status)
       span Status Cell
   LazyKButton(type="primary" @click="handleClick") Submit
@@ -109,7 +110,7 @@ const isOpen = ref(false)
 		`<template>
   <div class="html-page">
     <KDatatable :dataProvider="htmlOrdersProvider" />
-    <KOldTable />
+    <MultiTabs />
   </div>
 </template>
 

@@ -4,19 +4,19 @@ export const KATLUX_HELPER_TOOLS: IMcpPluginTool[] = [
 	{
 		name: 'katlux_query',
 		description:
-			"Polymorphic inspection tool for Katlux UI toolkit. Consolidates type, component, prop, provider, composable, helper utility, preset architecture/contracts, project initialization, config, design token, SVG icon, and encryption lookups into a single high-efficiency query. Supports prefixes: 'type:<Name>', 'component:<Name>', 'prop:<Comp>.<Prop>', 'provider:<Name|all>', 'composable:<Name|all>', 'helper:<Name|all>', 'preset:<Target|Component>', 'init:<Topic>', 'config:<Section>', 'token:<Category>', 'icon:<Name>', 'crypto:<Topic>'. Plain queries without prefix are auto-resolved.",
+			"Polymorphic inspection tool for Katlux UI toolkit. Consolidates type, component, prop, provider, composable, helper utility, preset architecture/contracts, project initialization, config, code/encryption migration guides, design token, SVG icon, and encryption lookups into a single high-efficiency query. Supports prefixes: 'type:<Name>', 'component:<Name>', 'prop:<Comp>.<Prop>', 'provider:<Name|all>', 'composable:<Name|all>', 'helper:<Name|all>', 'preset:<Target|Component>', 'init:<Topic>', 'config:<Section>', 'migration:<code|encryption>', 'token:<Category>', 'icon:<Name>', 'crypto:<Topic>'. Plain queries without prefix are auto-resolved.",
 		inputSchema: {
 			type: 'object',
 			properties: {
 				query: {
 					type: 'string',
 					description:
-						"Domain-prefixed query string or keyword to inspect. Supported prefixes: 'type:<Name>', 'component:<Name>', 'prop:<Comp>.<Prop>', 'provider:<Name|all>', 'composable:<Name|all>', 'helper:<Name|all>', 'preset:<Target|Component>', 'init:<Topic>', 'config:<Section>', 'token:<Category>', 'icon:<Name>', 'crypto:<Topic>'."
+						"Domain-prefixed query string or keyword to inspect. Supported prefixes: 'type:<Name>', 'component:<Name>', 'prop:<Comp>.<Prop>', 'provider:<Name|all>', 'composable:<Name|all>', 'helper:<Name|all>', 'preset:<Target|Component>', 'init:<Topic>', 'config:<Section>', 'migration:<code|encryption>', 'token:<Category>', 'icon:<Name>', 'crypto:<Topic>'."
 				},
 				filter: {
 					type: 'string',
 					description:
-						"Optional filter or sub-section to narrow down results: for components (filters props, slots, or events), for preset:contracts or preset:<Component> (filters contracts, props, emits, slots, or imports), for provider:all/composable:all/helper:all (filters by type, package, or keyword), for encryption ('reference', 'examples', 'instructions'), or for types (category filter)."
+						"Optional filter or sub-section to narrow down results: for components (filters props, slots, or events), for preset:contracts or preset:<Component> (filters contracts, props, emits, slots, or imports), for provider:all/composable:all/helper:all (filters by type, package, or keyword), for migration:code/encryption (filters by version, kind, symbol, or step), for encryption ('reference', 'examples', 'instructions'), or for types (category filter)."
 				},
 				format: {
 					type: 'string',

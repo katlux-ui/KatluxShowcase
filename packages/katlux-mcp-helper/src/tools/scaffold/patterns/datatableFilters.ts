@@ -30,14 +30,14 @@ export function renderDatatableWithFilters(
             labelField="label"
             valueField="value"
             :dataProvider="categoryProvider"
-            @change="applyFilters"
+            @update:modelValue="applyFilters"
           />
           <KDatePicker
             v-model="dateFilter"
             placeholder="Created date"
             format="####-##-##"
             :showClear="true"
-            @change="applyFilters"
+            @update:modelValue="applyFilters"
           />
           <KButton size="small" type="secondary" @click="resetFilters">Reset</KButton>
         </KGrid>
@@ -128,14 +128,14 @@ KPanel(title="${entityPlural} Management")
           labelField="label"
           valueField="value"
           :dataProvider="categoryProvider"
-          @change="applyFilters"
+          @update:modelValue="applyFilters"
         )
         KDatePicker(
           v-model="dateFilter"
           placeholder="Created date"
           format="####-##-##"
           :showClear="true"
-          @change="applyFilters"
+          @update:modelValue="applyFilters"
         )
         KButton(size="small" type="secondary" @click="resetFilters") Reset
 
@@ -226,14 +226,14 @@ function resetFilters(): void {
             labelField="label"
             valueField="value"
             :dataProvider="categoryProvider"
-            @change="applyFilters"
+            @update:modelValue="applyFilters"
           />
           <KDatePicker
             v-model="dateFilter"
             placeholder="Created date"
             format="####-##-##"
             :showClear="true"
-            @change="applyFilters"
+            @update:modelValue="applyFilters"
           />
           <KButton size="small" type="secondary" @click="resetFilters">Reset</KButton>
         </KGrid>
@@ -342,14 +342,14 @@ KPanel(title="${entityPlural} Management")
           labelField="label"
           valueField="value"
           :dataProvider="categoryProvider"
-          @change="applyFilters"
+          @update:modelValue="applyFilters"
         )
         KDatePicker(
           v-model="dateFilter"
           placeholder="Created date"
           format="####-##-##"
           :showClear="true"
-          @change="applyFilters"
+          @update:modelValue="applyFilters"
         )
         KButton(size="small" type="secondary" @click="resetFilters") Reset
 

@@ -1,6 +1,8 @@
 import type {
 	IBuiltinPresetSpec,
+	ICodeMigrationVersionSection,
 	IConfigSectionSpec,
+	IEncryptionMigrationStep,
 	IPresetContractEmit,
 	IPresetContractProp,
 	ITopicGuideSpec
@@ -217,6 +219,8 @@ export function formatCompactQuery(domain: string, data: unknown): string {
 			case 'config':
 			case 'init':
 				return formatConfigOrInit(domain, data as Record<string, unknown>)
+			case 'migration':
+				return formatMigration(data as Record<string, unknown>)
 			default:
 				return JSON.stringify(data, null, 2)
 		}
@@ -574,6 +578,11 @@ function formatIcon(data: IIconPayload): string {
 }
 
 function formatCrypto(data: ICryptoPayload): string {
+	const record = data as unknown as Record<string, unknown>
+	if (record.migrationDomain === 'encryption' || Array.isArray(record.steps)) {
+		return formatMigration(record)
+	}
+
 	const lines: string[] = []
 
 	// Catalog overview
@@ -890,6 +899,98 @@ function formatConfigOrInit(domain: 'config' | 'init', data: Record<string, unkn
 		if (Array.isArray(guide.notes) && guide.notes.length > 0) {
 			lines.push('Notes:')
 			for (const n of guide.notes) lines.push(`  - ${n}`)
+		}
+		return lines.join('\n')
+	}
+
+	return JSON.stringify(data, null, 2)
+}
+
+function formatMigration(data: Record<string, unknown>): string {
+	const lines: string[] = []
+	const migrationDomain = String(data.migrationDomain || data.topic || 'migration')
+
+	if (migrationDomain === 'overview') {
+		lines.push(`[migration] ${data.title} — ${data.summary}`)
+		const codeVersions = data.codeVersions as Array<{ version: string; releaseDate?: string; upgradePath: string; entryCount: number; summary: string }> | undefined
+		if (Array.isArray(codeVersions) && codeVersions.length > 0) {
+			lines.push('Code Migrations:')
+			for (const v of codeVersions) {
+				const dateStr = v.releaseDate ? ` (${v.releaseDate})` : ''
+				lines.push(`  - ${v.version}${dateStr} [${v.upgradePath}] (${v.entryCount} entries) — ${v.summary}`)
+			}
+		}
+		const encSteps = data.encryptionSteps as Array<{ step: number; id: string; title: string; apis: string[] }> | undefined
+		if (Array.isArray(encSteps) && encSteps.length > 0) {
+			lines.push('Encrypted Data Migration Steps:')
+			for (const s of encSteps) {
+				lines.push(`  - ${s.title} (${s.id}) [${s.apis.join(', ')}]`)
+			}
+		}
+		const queries = data.availableQueries as string[] | undefined
+		if (Array.isArray(queries) && queries.length > 0) {
+			lines.push(`Queries: ${queries.join(' | ')}`)
+		}
+		return lines.join('\n')
+	}
+
+	if (migrationDomain === 'encryption' || Array.isArray(data.steps)) {
+		const filterStr = data.filter ? ` (filter: "${data.filter}")` : ''
+		const sectionStr = data.section ? ` [${data.section}]` : ''
+		lines.push(`[migration:encryption] ${data.title}${filterStr}${sectionStr} — ${data.summary}`)
+
+		const policy = data.policy as string[] | undefined
+		if (Array.isArray(policy) && policy.length > 0) {
+			lines.push('Policy:')
+			for (const p of policy) lines.push(`  - ${p}`)
+		}
+
+		const steps = data.steps as IEncryptionMigrationStep[] | undefined
+		if (Array.isArray(steps)) {
+			for (const s of steps) {
+				lines.push(`${s.title} (${s.id})`)
+				if (s.summary) lines.push(`  ${s.summary}`)
+				if (Array.isArray(s.apis) && s.apis.length > 0) {
+					lines.push(`  APIs: ${s.apis.join(', ')}`)
+				}
+				if (Array.isArray(s.checks) && s.checks.length > 0) {
+					for (const c of s.checks) lines.push(`  * ${c}`)
+				}
+				if (s.codeExample) {
+					lines.push(`  Example:\n${s.codeExample}`)
+				}
+			}
+		}
+
+		const conv = data.changelogConvention as string[] | undefined
+		if (Array.isArray(conv) && conv.length > 0) {
+			lines.push('Changelog Convention:')
+			for (const c of conv) lines.push(`  - ${c}`)
+		}
+		const refs = data.references as string[] | undefined
+		if (Array.isArray(refs) && refs.length > 0) {
+			lines.push(`Showcase Docs: ${refs.join(', ')}`)
+		}
+		return lines.join('\n')
+	}
+
+	if (migrationDomain === 'code' || Array.isArray(data.versions)) {
+		const filterStr = data.filter ? ` (filter: "${data.filter}")` : ''
+		lines.push(`[migration:code] ${data.title}${filterStr} (${data.totalEntries} entries) — ${data.summary}`)
+		const versions = data.versions as ICodeMigrationVersionSection[] | undefined
+		if (Array.isArray(versions)) {
+			for (const ver of versions) {
+				const dateStr = ver.releaseDate ? ` (${ver.releaseDate})` : ''
+				lines.push(`Version ${ver.version}${dateStr} [${ver.upgradePath}]: ${ver.summary}`)
+				for (const e of ver.entries) {
+					lines.push(`  - [${e.kind}/${e.status}] ${e.symbol} (${e.package}): ${e.from} -> ${e.to}`)
+					lines.push(`    Action: ${e.suggestion}`)
+					if (e.before && e.after) {
+						lines.push(`    Before: ${e.before}`)
+						lines.push(`    After:  ${e.after}`)
+					}
+				}
+			}
 		}
 		return lines.join('\n')
 	}

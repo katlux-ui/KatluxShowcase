@@ -5,11 +5,13 @@ import type {
 	IValidationResult,
 	IComponentDefinition,
 	IMcpToolResult,
-	IValidateCodeArgs
+	IValidateCodeArgs,
+	IMigrationsManifest
 } from '../types/index.js'
 import componentsData from '../data/components.manifest.json' with { type: 'json' }
 import presetContractsData from '../data/preset-contracts.manifest.json' with { type: 'json' }
 import tokensData from '../data/tokens.manifest.json' with { type: 'json' }
+import migrationsData from '../data/migrations.manifest.json' with { type: 'json' }
 import {
 	assertInspectableRoot,
 	isDescendantOf,
@@ -29,28 +31,28 @@ export const validateCodeSchema = {
 }
 
 /**
- * Known deprecated Katlux props, tokens, components, and replacements.
+ * Known deprecated/removed Katlux components, props, events, slots, types, and tokens
+ * loaded directly from the shared code-migrations manifest.
  */
-const DEPRECATED_KATLUX_PROPS: Record<string, Record<string, string>> = {
-	KDatatable: {
-		legacySort: 'use "sortBy" instead',
-		allowLegacyPagination: 'use "pageSize" instead'
-	},
-	KGantt: {
-		startDate: 'use "startingPoint" instead',
-		endDate: 'use "endingPoint" instead'
-	}
-}
+const migrationRules = (migrationsData as unknown as IMigrationsManifest).code.validatorRules
+const DEPRECATED_KATLUX_COMPONENTS = migrationRules.components
+const DEPRECATED_KATLUX_PROPS = migrationRules.props
+const DEPRECATED_KATLUX_EVENTS = migrationRules.events
+const DEPRECATED_KATLUX_SLOTS = migrationRules.slots
+const DEPRECATED_KATLUX_TYPES = migrationRules.types
+const DEPRECATED_KATLUX_TOKENS = migrationRules.tokens
 
-const DEPRECATED_KATLUX_TOKENS: Record<string, string> = {
-	'--k-legacy-primary': 'use "--primary-500" instead',
-	'--k-legacy-bg': 'use "--background-color" instead'
+const DEPRECATED_COMP_PATTERN = Object.keys(DEPRECATED_KATLUX_COMPONENTS).map(escapeRegExp).join('|')
+const DEPRECATED_KEBAB_MAP = new Map<string, string>()
+for (const name of Object.keys(DEPRECATED_KATLUX_COMPONENTS)) {
+	const kebab = name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
+	DEPRECATED_KEBAB_MAP.set(kebab, name)
 }
-
-const DEPRECATED_KATLUX_COMPONENTS: Record<string, string> = {
-	KOldTable: 'use "KDatatable" instead',
-	KLegacyAlert: 'use "KAlert" instead'
-}
+const DEPRECATED_KEBAB_PATTERN = Array.from(DEPRECATED_KEBAB_MAP.keys()).map(escapeRegExp).join('|')
+const PUG_TAG_REGEX = new RegExp(
+	`^(?:[\\w-]+\\s*=\\s*)?((?:K[A-Z][a-zA-Z0-9]+)${DEPRECATED_COMP_PATTERN ? `|(?:${DEPRECATED_COMP_PATTERN})` : ''})\\b(?:\\((.*)\\))?`
+)
+const HTML_TAG_REGEX_SOURCE = `<((?:K[A-Z][a-zA-Z0-9]+)|(?:k-[a-z0-9-]+)${DEPRECATED_COMP_PATTERN ? `|(?:${DEPRECATED_COMP_PATTERN})` : ''}${DEPRECATED_KEBAB_PATTERN ? `|(?:${DEPRECATED_KEBAB_PATTERN})` : ''})\\b([^>]*)>`
 
 /**
  * Pre-index all known tokens from tokens.manifest.json.
@@ -377,24 +379,39 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 			const knownProps = new Set([...candidateNames, ...VUE_BUILTIN_PROPS])
 
 			const strippedProps = propsString.replace(/(["'])(?:\\.|(?!\1).)*\1/g, '""')
-			const propTokens = strippedProps.match(/(?:[:@v-]?[a-zA-Z0-9_-]+)(?=\s*=|[\s,)]|$)/g) || []
+			const propTokens =
+				strippedProps.match(
+					/(?:@(?:[a-zA-Z0-9_:-]+)|v-on:(?:[a-zA-Z0-9_:-]+)|[:v-]?[a-zA-Z0-9_-]+)(?=\s*=|[\s,)]|$)/g
+				) || []
 			for (const rawToken of propTokens) {
-				if (rawToken.startsWith('@')) continue
+				if (rawToken.startsWith('@') || rawToken.startsWith('v-on:')) {
+					const eventName = rawToken.replace(/^@/, '').replace(/^v-on:/, '')
+					const eventRule = DEPRECATED_KATLUX_EVENTS[compName]?.[eventName]
+					if (eventRule) {
+						issues.push({
+							severity: eventRule.severity,
+							line: propLineNum,
+							message: `[deprecated] event "@${eventName}" on <${compName}> is deprecated — ${eventRule.suggestion}`,
+							suggestion: eventRule.suggestion
+						})
+					}
+					continue
+				}
 				const cleanProp = rawToken.replace(/^[:]/, '').replace(/^v-bind:/, '')
 				if (cleanProp.startsWith('aria-') || cleanProp.startsWith('data-')) continue
 
 				const camelProp = cleanProp.replace(/-([a-z])/g, (_, g) => g.toUpperCase())
 
 				// Deprecated prop check
-				const depMsg =
+				const depRule =
 					DEPRECATED_KATLUX_PROPS[compName]?.[cleanProp] ||
 					DEPRECATED_KATLUX_PROPS[compName]?.[camelProp]
-				if (depMsg) {
+				if (depRule) {
 					issues.push({
-						severity: 'warning',
+						severity: depRule.severity,
 						line: propLineNum,
-						message: `[deprecated] prop "${cleanProp}" is deprecated — ${depMsg}`,
-						suggestion: depMsg
+						message: `[deprecated] prop "${cleanProp}" is deprecated — ${depRule.suggestion}`,
+						suggestion: depRule.suggestion
 					})
 					continue
 				}
@@ -436,18 +453,19 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 				validatePugProps(activePugComp, trimmed, lineNum)
 			}
 		} else {
-			const pugTagMatch = trimmed.match(/^(?:[\w-]+\s*=\s*)?(K[A-Z][a-zA-Z0-9]+)\b(?:\((.*)\))?/)
+			const pugTagMatch = trimmed.match(PUG_TAG_REGEX)
 			if (pugTagMatch) {
 				const compName = pugTagMatch[1]
 				const propsString = pugTagMatch[2]
 
 				// Check deprecated component
-				if (DEPRECATED_KATLUX_COMPONENTS[compName]) {
+				const compRule = DEPRECATED_KATLUX_COMPONENTS[compName]
+				if (compRule) {
 					issues.push({
-						severity: 'warning',
+						severity: compRule.severity,
 						line: lineNum,
-						message: `[deprecated] component <${compName}> is deprecated — ${DEPRECATED_KATLUX_COMPONENTS[compName]}`,
-						suggestion: DEPRECATED_KATLUX_COMPONENTS[compName]
+						message: `[deprecated] component <${compName}> is deprecated — ${compRule.suggestion}`,
+						suggestion: compRule.suggestion
 					})
 				}
 
@@ -464,23 +482,24 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 			}
 		}
 
-		// Rule E2: CSS Custom Properties (--k-*) validation
-		const tokenMatches = trimmed.match(/--k-[a-zA-Z0-9-_]+/g)
+		// Rule E2: CSS Custom Properties (--k-* and deprecated tokens) validation
+		const tokenMatches = trimmed.match(/--[a-zA-Z0-9-_]+/g)
 		if (tokenMatches) {
 			for (const token of tokenMatches) {
 				// Deprecated token check
-				if (DEPRECATED_KATLUX_TOKENS[token]) {
+				const tokenRule = DEPRECATED_KATLUX_TOKENS[token]
+				if (tokenRule) {
 					issues.push({
-						severity: 'warning',
+						severity: tokenRule.severity,
 						line: lineNum,
-						message: `[deprecated] token "${token}" is deprecated — ${DEPRECATED_KATLUX_TOKENS[token]}`,
-						suggestion: DEPRECATED_KATLUX_TOKENS[token]
+						message: `[deprecated] token "${token}" is deprecated — ${tokenRule.suggestion}`,
+						suggestion: tokenRule.suggestion
 					})
 					continue
 				}
 
 				// Validate against tokens.manifest.json in stylesheets or scoped styles
-				if ((isPresetStyle || isVueFile) && !allKnownTokens.has(token)) {
+				if (token.startsWith('--k-') && (isPresetStyle || isVueFile) && !allKnownTokens.has(token)) {
 					const closest = findClosestCandidate(token, Array.from(allKnownTokens), 3)
 					if (closest) {
 						issues.push({
@@ -503,7 +522,7 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 
 	// 3. HTML Template parsing (for .vue or HTML files)
 	if (isVueFile) {
-		const htmlTagRegex = /<((?:K[A-Z][a-zA-Z0-9]+)|(?:k-[a-z0-9-]+))\b([^>]*)>/g
+		const htmlTagRegex = new RegExp(HTML_TAG_REGEX_SOURCE, 'g')
 		let match: RegExpExecArray | null
 		while ((match = htmlTagRegex.exec(code)) !== null) {
 			const rawCompName = match[1]
@@ -511,16 +530,18 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 			const tagOffset = match.index
 			const tagLine = code.slice(0, tagOffset).split('\n').length
 
-			const compName = rawCompName.startsWith('k-')
-				? 'K' + rawCompName.slice(2).replace(/-([a-z0-9])/g, (_, g) => g.toUpperCase())
-				: rawCompName
+			const compName = DEPRECATED_KEBAB_MAP.get(rawCompName)
+				?? (rawCompName.startsWith('k-')
+					? 'K' + rawCompName.slice(2).replace(/-([a-z0-9])/g, (_, g) => g.toUpperCase())
+					: rawCompName)
 
-			if (DEPRECATED_KATLUX_COMPONENTS[compName]) {
+			const compRule = DEPRECATED_KATLUX_COMPONENTS[compName]
+			if (compRule) {
 				issues.push({
-					severity: 'warning',
+					severity: compRule.severity,
 					line: tagLine,
-					message: `[deprecated] component <${compName}> is deprecated — ${DEPRECATED_KATLUX_COMPONENTS[compName]}`,
-					suggestion: DEPRECATED_KATLUX_COMPONENTS[compName]
+					message: `[deprecated] component <${compName}> is deprecated — ${compRule.suggestion}`,
+					suggestion: compRule.suggestion
 				})
 			}
 
@@ -532,11 +553,26 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 					...VUE_BUILTIN_PROPS
 				])
 
-				const attrRegex = /([:@v-]?[a-zA-Z0-9_-]+)(?:=(?:"[^"]*"|'[^']*'|{[^}]*}|[^\s>]+))?/g
+				const attrRegex = /(?:@(?:[a-zA-Z0-9_:-]+)|v-on:(?:[a-zA-Z0-9_:-]+)|[:v-]?[a-zA-Z0-9_-]+)(?:=(?:"[^"]*"|'[^']*'|{[^}]*}|[^\s>]+))?/g
 				let attrMatch: RegExpExecArray | null
 				while ((attrMatch = attrRegex.exec(attributesStr)) !== null) {
-					const rawToken = attrMatch[1]
-					if (rawToken.startsWith('@')) continue
+					const fullAttr = attrMatch[0]
+					const rawToken = fullAttr.split('=')[0]
+					if (rawToken.startsWith('@') || rawToken.startsWith('v-on:')) {
+						const eventName = rawToken.replace(/^@/, '').replace(/^v-on:/, '')
+						const eventRule = DEPRECATED_KATLUX_EVENTS[compName]?.[eventName]
+						if (eventRule) {
+							const attrOffset = tagOffset + match[0].indexOf(rawToken)
+							const attrLine = code.slice(0, attrOffset).split('\n').length
+							issues.push({
+								severity: eventRule.severity,
+								line: attrLine,
+								message: `[deprecated] event "@${eventName}" on <${compName}> is deprecated — ${eventRule.suggestion}`,
+								suggestion: eventRule.suggestion
+							})
+						}
+						continue
+					}
 					const cleanProp = rawToken.replace(/^[:]/, '').replace(/^v-bind:/, '')
 					if (cleanProp.startsWith('aria-') || cleanProp.startsWith('data-')) continue
 
@@ -547,15 +583,15 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 					const attrLine = code.slice(0, attrOffset).split('\n').length
 
 					// Check deprecation
-					const depMsg =
+					const depRule =
 						DEPRECATED_KATLUX_PROPS[compName]?.[cleanProp] ||
 						DEPRECATED_KATLUX_PROPS[compName]?.[camelProp]
-					if (depMsg) {
+					if (depRule) {
 						issues.push({
-							severity: 'warning',
+							severity: depRule.severity,
 							line: attrLine,
-							message: `[deprecated] prop "${cleanProp}" is deprecated — ${depMsg}`,
-							suggestion: depMsg
+							message: `[deprecated] prop "${cleanProp}" is deprecated — ${depRule.suggestion}`,
+							suggestion: depRule.suggestion
 						})
 						continue
 					}
@@ -680,86 +716,132 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 		}
 	}
 
-	// 5. Check @deprecated imports (from project or node_modules .d.ts)
-	if (rootDir && hasFile) {
-		const importRegex = /import\s+(?:type\s+)?(?:\{([^}]+)\}|([a-zA-Z0-9_$]+))\s+from\s+['"]([^'"]+)['"]/g
-		let impMatch: RegExpExecArray | null
-		while ((impMatch = importRegex.exec(code)) !== null) {
-			const namedImports = impMatch[1]
-			const defaultImport = impMatch[2]
-			const importSource = impMatch[3]
-			const impOffset = impMatch.index
-			const impLine = code.slice(0, impOffset).split('\n').length
+	// 5. Check @deprecated / migrated imports & types (both @katlux/* and local files)
+	const deprecatedImportLines = new Set<number>()
+	const importRegex = /import\s+(?:type\s+)?(?:\{([^}]+)\}|([a-zA-Z0-9_$]+))\s+from\s+['"]([^'"]+)['"]/g
+	let impMatch: RegExpExecArray | null
+	while ((impMatch = importRegex.exec(code)) !== null) {
+		const namedImports = impMatch[1]
+		const defaultImport = impMatch[2]
+		const importSource = impMatch[3]
+		const impOffset = impMatch.index
+		const impLine = code.slice(0, impOffset).split('\n').length
 
-			const symbols: string[] = []
-			if (defaultImport) symbols.push(defaultImport.trim())
-			if (namedImports) {
-				for (const part of namedImports.split(',')) {
-					const trimmedPart = part.trim()
-					if (!trimmedPart) continue
-					const sym = trimmedPart.includes(' as ') ? trimmedPart.split(/\s+as\s+/)[0].trim() : trimmedPart
-					symbols.push(sym)
-				}
+		const symbols: string[] = []
+		if (defaultImport) symbols.push(defaultImport.trim())
+		if (namedImports) {
+			for (const part of namedImports.split(',')) {
+				const trimmedPart = part.trim()
+				if (!trimmedPart) continue
+				const sym = trimmedPart.includes(' as ') ? trimmedPart.split(/\s+as\s+/)[0].trim() : trimmedPart
+				symbols.push(sym)
 			}
+		}
 
-			for (const sym of symbols) {
-				if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(sym)) continue
+		for (const sym of symbols) {
+			if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(sym)) continue
 
-				// Local relative file import check
-				if (importSource.startsWith('.')) {
-					const fileDir = dirname(resolve(rootDir, args.filePath!))
-					const candidates = [
-						resolve(fileDir, importSource),
-						resolve(fileDir, importSource + '.ts'),
-						resolve(fileDir, importSource + '.d.ts'),
-						resolve(fileDir, importSource + '/index.ts'),
-						resolve(fileDir, importSource + '/index.d.ts')
-					]
-					for (const cand of candidates) {
-						if (!isDescendantOf(rootDir, cand)) continue
-						let targetContent: string | null = null
-						try {
-							targetContent = safeReadFile(rootDir, relative(rootDir, cand))
-						} catch {
-							continue
-						}
-						if (targetContent === null) continue
+			// Local relative file import check (requires workspace rootDir)
+			if (rootDir && hasFile && importSource.startsWith('.')) {
+				const fileDir = dirname(resolve(rootDir, args.filePath!))
+				const candidates = [
+					resolve(fileDir, importSource),
+					resolve(fileDir, importSource + '.ts'),
+					resolve(fileDir, importSource + '.d.ts'),
+					resolve(fileDir, importSource + '/index.ts'),
+					resolve(fileDir, importSource + '/index.d.ts')
+				]
+				for (const cand of candidates) {
+					if (!isDescendantOf(rootDir, cand)) continue
+					let targetContent: string | null = null
+					try {
+						targetContent = safeReadFile(rootDir, relative(rootDir, cand))
+					} catch {
+						continue
+					}
+					if (targetContent === null) continue
 
-						const symRegex = new RegExp(
-							`(?:export\\s+)?(?:interface|type|class|enum|const|function)\\s+${escapeRegExp(sym)}(?![a-zA-Z0-9_$])`
-						)
-						const sm = symRegex.exec(targetContent)
-						if (sm) {
-							const before = targetContent.slice(0, sm.index).trimEnd()
-							if (before.endsWith('*/')) {
-								const jsdocStart = before.lastIndexOf('/**')
-								if (jsdocStart !== -1 && before.indexOf('*/', jsdocStart + 3) === before.length - 2) {
-									const jsdoc = before.slice(jsdocStart)
-									const depMatch = jsdoc.match(/@deprecated(?:\s+([^\r\n*]+))?/)
-									if (depMatch) {
-										const replacement = depMatch[1]?.trim() || ''
-										issues.push({
-											severity: 'warning',
-											line: impLine,
-											message: `[deprecated] symbol "${sym}" is deprecated${replacement ? ` — ${replacement}` : ''}`,
-											suggestion: replacement
-										})
-									}
+					const symRegex = new RegExp(
+						`(?:export\\s+)?(?:interface|type|class|enum|const|function)\\s+${escapeRegExp(sym)}(?![a-zA-Z0-9_$])`
+					)
+					const sm = symRegex.exec(targetContent)
+					if (sm) {
+						const before = targetContent.slice(0, sm.index).trimEnd()
+						if (before.endsWith('*/')) {
+							const jsdocStart = before.lastIndexOf('/**')
+							if (jsdocStart !== -1 && before.indexOf('*/', jsdocStart + 3) === before.length - 2) {
+								const jsdoc = before.slice(jsdocStart)
+								const depMatch = jsdoc.match(/@deprecated(?:\s+([^\r\n*]+))?/)
+								if (depMatch) {
+									const replacement = depMatch[1]?.trim() || ''
+									issues.push({
+										severity: 'warning',
+										line: impLine,
+										message: `[deprecated] symbol "${sym}" is deprecated${replacement ? ` — ${replacement}` : ''}`,
+										suggestion: replacement
+									})
 								}
 							}
 						}
-						break
 					}
-				} else if (importSource.startsWith('@katlux/') && DEPRECATED_KATLUX_COMPONENTS[sym]) {
-					const replacement = DEPRECATED_KATLUX_COMPONENTS[sym]
+					break
+				}
+			} else if (importSource.startsWith('@katlux/')) {
+				const depRule = DEPRECATED_KATLUX_COMPONENTS[sym] || DEPRECATED_KATLUX_TYPES[sym]
+				if (depRule) {
+					deprecatedImportLines.add(impLine)
 					issues.push({
-						severity: 'warning',
+						severity: depRule.severity,
 						line: impLine,
-						message: `[deprecated] symbol "${sym}" is deprecated — ${replacement}`,
-						suggestion: replacement
+						message: `[deprecated] symbol "${sym}" is deprecated — ${depRule.suggestion}`,
+						suggestion: depRule.suggestion
 					})
 				}
 			}
+		}
+	}
+
+	// 5a. Flag global/unimported deprecated Katlux types/APIs in script or TS files
+	const deprecatedTypeEntries = Object.entries(DEPRECATED_KATLUX_TYPES)
+	if (deprecatedTypeEntries.length > 0 && (isVueFile || /\.(ts|tsx|js|mjs)$/i.test(normalizedFilePath))) {
+		const deprecatedTypeRegex = new RegExp(`\\b(${deprecatedTypeEntries.map(([name]) => escapeRegExp(name)).join('|')})\\b`, 'g')
+		lines.forEach((line, index) => {
+			const lineNum = index + 1
+			if (deprecatedImportLines.has(lineNum)) return
+			const trimmed = line.trim()
+			if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) return
+			let tm: RegExpExecArray | null
+			deprecatedTypeRegex.lastIndex = 0
+			while ((tm = deprecatedTypeRegex.exec(line)) !== null) {
+				const sym = tm[1]
+				const rule = DEPRECATED_KATLUX_TYPES[sym]
+				if (rule) {
+					issues.push({
+						severity: rule.severity,
+						line: lineNum,
+						message: `[deprecated] type/API "${sym}" is deprecated — ${rule.suggestion}`,
+						suggestion: rule.suggestion
+					})
+				}
+			}
+		})
+	}
+
+	// 5c. Check deprecated slots configured in migrations manifest
+	for (const [compName, slotMap] of Object.entries(DEPRECATED_KATLUX_SLOTS)) {
+		if (!code.includes(compName)) continue
+		for (const [slotName, slotRule] of Object.entries(slotMap)) {
+			const slotPattern = new RegExp(`(?:#|v-slot:|slot=["'])${escapeRegExp(slotName)}(?=[\\s="'():>])`)
+			lines.forEach((line, idx) => {
+				if (slotPattern.test(line)) {
+					issues.push({
+						severity: slotRule.severity,
+						line: idx + 1,
+						message: `[deprecated] slot "#${slotName}" on <${compName}> is deprecated — ${slotRule.suggestion}`,
+						suggestion: slotRule.suggestion
+					})
+				}
+			})
 		}
 	}
 
