@@ -74,7 +74,7 @@
 | `[TASK-254-02]` | `[ ] TODO` | `v0.6.0-alpha` | `@katlux/providers` | Add PWA persistent storage, quota resilience, and cold-start E2EE cache handling in CacheProvider | [TASK-254-02](tasks/TASK-254-02-add-pwa-persistent-storage-quota-resilience-and-cold-start-e2ee.md) |
 | `[TASK-254-03]` | `[ ] TODO` | `v0.6.0-alpha` | `@katlux/providers` | Add Service Worker Background Sync bridge and multi-tab queue sync in RequestQueue | [TASK-254-03](tasks/TASK-254-03-add-service-worker-background-sync-bridge-and-multi-tab-queue-sy.md) |
 | `[TASK-255]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Research: Pluggable issue tracker gateway and custom company API plugins in workflow MCP | [TASK-255](tasks/TASK-255-research-plugin-adapter-system-for-external-issue-trackers-and-3.md) |
-| `[TASK-272]` | `[~] IN PROGRESS` | `v0.6.0-alpha` | `@katlux/showcase` | Replace hardcoded 90% token-efficiency percentages with general token savings wording in docs | [TASK-272](tasks/TASK-272-replace-hardcoded-90-token-efficiency-percentages-with-general-t.md) |
+| `[TASK-272]` | `[x] CLOSED` | `v0.6.0-alpha` | `@katlux/showcase` | Replace hardcoded 90% token-efficiency percentages with general token savings wording in docs | [TASK-272](tasks/TASK-272-replace-hardcoded-90-token-efficiency-percentages-with-general-t.md) |
 
 ---
 
