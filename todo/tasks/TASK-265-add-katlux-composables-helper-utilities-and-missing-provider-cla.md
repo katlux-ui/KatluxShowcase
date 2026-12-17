@@ -1,12 +1,14 @@
 # [TASK-265] Add Katlux composables, helper utilities, and missing provider classes to katlux_query
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/mcp-helper` (`packages/katlux-mcp-helper/**`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-16T20:40:02.989Z
+- **Updated**: 2026-12-17
+- **Closed At**: 2026-12-17T12:58:43.937Z
 
 ---
 
@@ -25,7 +27,7 @@ katlux_query in packages/katlux-mcp-helper/src/tools/query.ts fails on all Katlu
 
 ## 3. Acceptance Criteria
 
-- [ ] katlux_query supports composable:<Name> and helper:<Name> (plus prefixless auto-detection for use* composables) backed by a generated composables/helpers manifest covering toolkit and provider composables and utilities.
-- [ ] providers.manifest.json includes all missing provider, cache, queue, IndexedDB, search-index, and cipher classes and supports provider:all / provider:list summary queries.
-- [ ] components.manifest.json replaces single-word stub examples on block components (charts and ecommerce) with complete working Pug + DataProvider usage snippets.
-- [ ] Manifest build script (build:manifests) and unit tests verify composable, helper, provider:all, and block component queries without touching node_modules.
+- [x] katlux_query supports composable:<Name> and helper:<Name> (plus prefixless auto-detection for use* composables) backed by a generated composables/helpers manifest covering toolkit and provider composables and utilities.
+- [x] providers.manifest.json includes all missing provider, cache, queue, IndexedDB, search-index, and cipher classes and supports provider:all / provider:list summary queries.
+- [x] components.manifest.json replaces single-word stub examples on block components (charts and ecommerce) with complete working Pug + DataProvider usage snippets.
+- [x] Manifest build script (build:manifests) and unit tests verify composable, helper, provider:all, and block component queries without touching node_modules.

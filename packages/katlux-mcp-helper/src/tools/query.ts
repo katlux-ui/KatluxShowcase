@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { ComponentCategory, IGetTypeOptions, IKatluxQueryArgs, IMcpToolResult } from '../types/index.js'
 import componentsData from '../data/components.manifest.json' with { type: 'json' }
 import providersData from '../data/providers.manifest.json' with { type: 'json' }
+import composablesData from '../data/composables.manifest.json' with { type: 'json' }
 import typesData from '../data/types.manifest.json' with { type: 'json' }
 import iconsData from '../data/icons.manifest.json' with { type: 'json' }
 
@@ -10,6 +11,7 @@ import { handleGetComponent } from './getComponent.js'
 import { handleListComponents } from './listComponents.js'
 import { handleLookupProp } from './lookupProp.js'
 import { handleGetProvider } from './getProvider.js'
+import { handleGetComposable } from './getComposable.js'
 import { handleGetTokens } from './getTokens.js'
 import { handleListIcons } from './listIcons.js'
 import { handleGetEncryption } from './getEncryption.js'
@@ -21,13 +23,13 @@ export const querySchema = {
 		.string()
 		.min(1)
 		.describe(
-			"Domain-prefixed query string or keyword to look up. Prefixes: 'type:<Name>', 'component:<Name>', 'prop:<Comp>.<Prop>', 'provider:<Name>', 'token:<Category>', 'icon:<Name>', 'crypto:<Topic>'. Plain queries without prefix (e.g. 'IDataFilter', 'KDatatable', 'CAPIFlatServerDataProvider') are automatically resolved by smart domain matching."
+			"Domain-prefixed query string or keyword to look up. Prefixes: 'type:<Name>', 'component:<Name>', 'prop:<Comp>.<Prop>', 'provider:<Name>', 'composable:<Name>', 'helper:<Name>', 'token:<Category>', 'icon:<Name>', 'crypto:<Topic>', 'config:<Section>'. Plain queries without prefix (e.g. 'IDataFilter', 'KDatatable', 'CAPIFlatServerDataProvider', 'useDataProvider') are automatically resolved by smart domain matching."
 		),
 	filter: z
 		.string()
 		.optional()
 		.describe(
-			"Optional filter or sub-section to narrow down results: for components (filters props/slots/events), for encryption ('reference', 'examples', 'instructions'), or for types (category filter)."
+			"Optional filter or sub-section to narrow down results: for components (filters props/slots/events), for provider:all/composable:all/helper:all (filters by type/package/keyword), for encryption ('reference', 'examples', 'instructions'), or for types (category filter)."
 		),
 	format: z
 		.enum(['text', 'json'])
@@ -38,7 +40,9 @@ export const querySchema = {
 		)
 }
 
-const PREFIX_MAP: Record<string, 'type' | 'component' | 'prop' | 'provider' | 'token' | 'icon' | 'crypto' | 'config'> = {
+type QueryDomain = 'type' | 'component' | 'prop' | 'provider' | 'composable' | 'helper' | 'token' | 'icon' | 'crypto' | 'config'
+
+const PREFIX_MAP: Record<string, QueryDomain> = {
 	type: 'type',
 	types: 'type',
 	component: 'component',
@@ -50,6 +54,16 @@ const PREFIX_MAP: Record<string, 'type' | 'component' | 'prop' | 'provider' | 't
 	properties: 'prop',
 	provider: 'provider',
 	providers: 'provider',
+	composable: 'composable',
+	composables: 'composable',
+	hook: 'composable',
+	hooks: 'composable',
+	helper: 'helper',
+	helpers: 'helper',
+	util: 'helper',
+	utils: 'helper',
+	utility: 'helper',
+	utilities: 'helper',
 	token: 'token',
 	tokens: 'token',
 	icon: 'icon',
@@ -62,7 +76,7 @@ const PREFIX_MAP: Record<string, 'type' | 'component' | 'prop' | 'provider' | 't
 const COMPONENT_CATEGORIES = new Set(['form', 'data', 'layout', 'navigation', 'feedback', 'charts', 'ecommerce'])
 
 interface DomainResolution {
-	domain: 'type' | 'component' | 'prop' | 'provider' | 'token' | 'icon' | 'crypto' | 'config'
+	domain: QueryDomain
 	value: string
 }
 
@@ -94,10 +108,23 @@ function detectDomain(rawQuery: string): DomainResolution | null {
 		return { domain: 'component', value: trimmed }
 	}
 
-	// 4. Data / Encryption Providers: starts with C followed by uppercase, A followed by uppercase, or Request*
-	// (e.g. CAPIFlatServerDataProvider, CFlatClientDataProvider, ADataProvider, RequestProvider, CWebCryptoEncryptionProvider)
-	if (/^C[A-Z]/.test(trimmed) || /^A[A-Z]/.test(trimmed) || /^Request[A-Z]/.test(trimmed)) {
+	// 4. Data / Encryption Providers: starts with C followed by uppercase, A followed by uppercase, Request*, CacheProvider, or KatluxIndexedDB
+	if (
+		/^C[A-Z]/.test(trimmed) ||
+		/^A[A-Z]/.test(trimmed) ||
+		/^Request[A-Z]/.test(trimmed) ||
+		/^CacheProvider/.test(trimmed) ||
+		trimmed === 'KatluxIndexedDB' ||
+		trimmed === 'QueueStorageFactory' ||
+		trimmed === 'EncryptionProviderFactory' ||
+		trimmed === 'EncryptionProvider'
+	) {
 		return { domain: 'provider', value: trimmed }
+	}
+
+	// 4b. Composables: prefixless auto-detection for use* composables (e.g. useDataProvider, useKatluxForm)
+	if (/^use[A-Z]/.test(trimmed)) {
+		return { domain: 'composable', value: trimmed }
 	}
 
 	// 5. Types / Enums: starts with I, E, or T followed by uppercase letter (e.g. IDataFilter, ECacheStrategy, TDataRow)
@@ -105,30 +132,47 @@ function detectDomain(rawQuery: string): DomainResolution | null {
 		return { domain: 'type', value: trimmed }
 	}
 
-	// 5b. Component list / category queries (e.g. 'components', 'form', 'data', 'charts')
-	if (trimmed.toLowerCase() === 'components' || COMPONENT_CATEGORIES.has(trimmed.toLowerCase())) {
+	// 5b. List / category queries (e.g. 'components', 'providers', 'composables', 'helpers', 'form', 'data', 'charts')
+	const trimmedLower = trimmed.toLowerCase()
+	if (trimmedLower === 'components' || COMPONENT_CATEGORIES.has(trimmedLower)) {
 		return { domain: 'component', value: trimmed }
+	}
+	if (trimmedLower === 'providers') {
+		return { domain: 'provider', value: 'all' }
+	}
+	if (trimmedLower === 'composables') {
+		return { domain: 'composable', value: 'all' }
+	}
+	if (trimmedLower === 'helpers' || trimmedLower === 'utilities') {
+		return { domain: 'helper', value: 'all' }
 	}
 
 	// 6. Check exact matches in manifests
 	const typesManifest = typesData as Record<string, unknown>
-	const exactTypeKey = Object.keys(typesManifest).find(k => k.toLowerCase() === trimmed.toLowerCase())
+	const exactTypeKey = Object.keys(typesManifest).find(k => k.toLowerCase() === trimmedLower)
 	if (exactTypeKey) {
 		return { domain: 'type', value: exactTypeKey }
 	}
 
 	const compManifest = componentsData as Record<string, unknown>
 	const exactCompKey = Object.keys(compManifest).find(
-		k => k.toLowerCase() === trimmed.toLowerCase() || k.toLowerCase() === `k${trimmed.toLowerCase()}`
+		k => k.toLowerCase() === trimmedLower || k.toLowerCase() === `k${trimmedLower}`
 	)
 	if (exactCompKey) {
 		return { domain: 'component', value: exactCompKey }
 	}
 
 	const provManifest = providersData as Record<string, unknown>
-	const exactProvKey = Object.keys(provManifest).find(k => k.toLowerCase() === trimmed.toLowerCase())
+	const exactProvKey = Object.keys(provManifest).find(k => k.toLowerCase() === trimmedLower)
 	if (exactProvKey) {
 		return { domain: 'provider', value: exactProvKey }
+	}
+
+	const composablesManifest = composablesData as Record<string, { kind?: 'composable' | 'helper' }>
+	const exactComposableKey = Object.keys(composablesManifest).find(k => k.toLowerCase() === trimmedLower)
+	if (exactComposableKey) {
+		const entry = composablesManifest[exactComposableKey]
+		return { domain: entry?.kind === 'helper' ? 'helper' : 'composable', value: exactComposableKey }
 	}
 
 	// 7. Tokens: category keywords or CSS variable starting with --
@@ -175,12 +219,18 @@ function detectDomain(rawQuery: string): DomainResolution | null {
 		return { domain: 'component', value: trimmed }
 	}
 
-	const provCandidate = Object.keys(provManifest).find(k => k.toLowerCase().includes(trimmed.toLowerCase()))
+	const provCandidate = Object.keys(provManifest).find(k => k.toLowerCase().includes(trimmedLower))
 	if (provCandidate) {
 		return { domain: 'provider', value: trimmed }
 	}
 
-	const iconCandidate = iconsList.find(i => i.toLowerCase().includes(trimmed.toLowerCase()))
+	const composableCandidate = Object.keys(composablesManifest).find(k => k.toLowerCase().includes(trimmedLower))
+	if (composableCandidate) {
+		const entry = composablesManifest[composableCandidate]
+		return { domain: entry?.kind === 'helper' ? 'helper' : 'composable', value: trimmed }
+	}
+
+	const iconCandidate = iconsList.find(i => i.toLowerCase().includes(trimmedLower))
 	if (iconCandidate) {
 		return { domain: 'icon', value: trimmed }
 	}
@@ -195,7 +245,7 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 			content: [
 				{
 					type: 'text' as const,
-					text: "Query parameter is required. Examples: 'type:IDataFilter', 'component:KDatatable', 'prop:KDatatable.virtualScroll', 'provider:CAPIFlatServerDataProvider', 'token:color', 'icon:arrow', 'crypto:overview'."
+					text: "Query parameter is required. Examples: 'type:IDataFilter', 'component:KDatatable', 'prop:KDatatable.virtualScroll', 'provider:CAPIFlatServerDataProvider', 'composable:useDataProvider', 'helper:sanitizeHtml', 'token:color', 'icon:arrow', 'crypto:overview'."
 				}
 			]
 		}
@@ -208,7 +258,7 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 			content: [
 				{
 					type: 'text' as const,
-					text: `Could not resolve query "${args.query}" to any Katlux domain. Use a prefix like 'type:', 'component:', 'prop:', 'provider:', 'token:', 'icon:', or 'crypto:'.`
+					text: `Could not resolve query "${args.query}" to any Katlux domain. Use a prefix like 'type:', 'component:', 'prop:', 'provider:', 'composable:', 'helper:', 'token:', 'icon:', or 'crypto:'.`
 				}
 			]
 		}
@@ -271,7 +321,13 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 			break
 		}
 		case 'provider':
-			subResult = handleGetProvider({ name: value })
+			subResult = handleGetProvider({ name: value, filter: args.filter })
+			break
+		case 'composable':
+			subResult = handleGetComposable({ name: value, kind: 'composable', filter: args.filter })
+			break
+		case 'helper':
+			subResult = handleGetComposable({ name: value, kind: 'helper', filter: args.filter })
 			break
 		case 'config':
 			return handleGetConfig(value, args.format)

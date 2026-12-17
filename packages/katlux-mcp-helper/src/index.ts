@@ -44,7 +44,7 @@ export function createKatluxHelperPlugin(): IMcpPlugin {
 			isActiveForWorkspace: (root: string) => hasKatluxPackages(root)
 		},
 		getGuidance: () => [
-			'Use `katlux_query` for K* components, props, C*DataProvider recipes, `--k-*` tokens, icons, and encryption; use `katlux_scaffold` to generate boilerplate and `katlux_validate_code` before finishing.'
+			'Use `katlux_query` for K* components, props, C*/A* DataProvider & cache/queue/cipher classes (`provider:all`), `use*` composables (`composable:*`), helper utilities (`helper:*`), `--k-*` tokens, icons, and encryption; use `katlux_scaffold` to generate boilerplate and `katlux_validate_code` before finishing.'
 		]
 	}
 }

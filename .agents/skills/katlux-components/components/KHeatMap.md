@@ -15,16 +15,29 @@
 | `xAxisTitle` | `string` | `undefined` | Label on horizontal axis |
 | `yAxisTitle` | `string` | `undefined` | Label on vertical axis |
 
-- **Example Chart Usage (Pug)**:
-```pug
-KLineChart(
-  :dataProvider="salesProvider"
-  xField="date"
-  yField="revenue"
-  seriesField="channel"
-  :animated="true"
-  :zoomable="true"
+- **Example Usage (Pug + DataProvider)**:
+```vue
+<template lang="pug">
+KHeatMap(
+  :dataProvider="activityProvider"
+  rowField="day"
+  columnField="hour"
+  valueField="commits"
+  :showLegend="true"
+  xAxisTitle="Hour of Day"
+  yAxisTitle="Day of Week"
 )
+</template>
+
+<script setup lang="ts">
+const activityProvider = new CFlatClientDataProvider({ pageSize: -1 })
+activityProvider.setData([
+  { day: 'Mon', hour: '09:00', commits: 14 },
+  { day: 'Mon', hour: '14:00', commits: 27 },
+  { day: 'Tue', hour: '09:00', commits: 19 },
+  { day: 'Tue', hour: '14:00', commits: 31 }
+])
+</script>
 ```
 
 ---

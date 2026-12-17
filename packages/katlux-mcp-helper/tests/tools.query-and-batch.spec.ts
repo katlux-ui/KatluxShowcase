@@ -274,6 +274,139 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 			expect(payload.successful).toBe(1)
 			expect(payload.results[0].data).toContain('[type] IDataFilter')
 		})
+
+		it('resolves composable:<Name> and prefixless use* composables across toolkit, providers, and charts', () => {
+			const requiredComposables = [
+				'useDataProvider',
+				'useVirtualDataset',
+				'useKatluxForm',
+				'useKatluxI18n',
+				'useFilterLogic',
+				'useSortLogic',
+				'useDebounce',
+				'useRequestProvider',
+				'useRequestQueue',
+				'useChartData'
+			]
+
+			for (const name of requiredComposables) {
+				const prefixed = handleQuery({ query: `composable:${name}` })
+				expect(prefixed.isError).toBeUndefined()
+				expect(prefixed.content[0].text).toContain(`[composable] ${name}`)
+				expect(prefixed.content[0].text).toContain('Signature:')
+
+				const unprefixed = handleQuery({ query: name, format: 'json' })
+				expect(unprefixed.isError).toBeUndefined()
+				const parsed = JSON.parse(unprefixed.content[0].text)
+				expect(parsed.domain).toBe('composable')
+				expect(parsed.result.name).toBe(name)
+			}
+
+			const allComposables = handleQuery({ query: 'composable:all' })
+			expect(allComposables.isError).toBeUndefined()
+			expect(allComposables.content[0].text).toContain('[composables]')
+			expect(allComposables.content[0].text).toContain('useDataProvider')
+		})
+
+		it('resolves helper:<Name>, prefixless helpers, and returns error for unknown composable/helper', () => {
+			for (const name of ['sanitizeHtml', 'PresetResolver', 'evaluateFilter', 'sortData', 'rewriteEncryptedFilters']) {
+				const res = handleQuery({ query: `helper:${name}` })
+				expect(res.isError).toBeUndefined()
+				expect(res.content[0].text).toContain(`[helper] ${name}`)
+				expect(res.content[0].text).toContain('Signature:')
+
+				const plainRes = handleQuery({ query: name, format: 'json' })
+				expect(plainRes.isError).toBeUndefined()
+				const parsed = JSON.parse(plainRes.content[0].text)
+				expect(parsed.domain).toBe('helper')
+				expect(parsed.result.name).toBe(name)
+			}
+
+			const allHelpers = handleQuery({ query: 'helper:all' })
+			expect(allHelpers.isError).toBeUndefined()
+			expect(allHelpers.content[0].text).toContain('[helpers]')
+			expect(allHelpers.content[0].text).toContain('sanitizeHtml')
+
+			const missingComposable = handleQuery({ query: 'composable:useNonExistentComposable999' })
+			expect(missingComposable.isError).toBe(true)
+			expect(missingComposable.content[0].text).toContain('not found')
+
+			const missingHelper = handleQuery({ query: 'helper:nonExistentHelper999' })
+			expect(missingHelper.isError).toBe(true)
+			expect(missingHelper.content[0].text).toContain('not found')
+		})
+
+		it('resolves all core provider, cache, queue, IndexedDB, search-index, and cipher classes and provider:all', () => {
+			const missingPreviously = [
+				'CFlatServerDataProvider',
+				'AEncryptedClientProvider',
+				'AAPIDataProvider',
+				'RequestQueue',
+				'RequestProviderRegistry',
+				'QueueStorageFactory',
+				'KatluxIndexedDB',
+				'ACacheProvider',
+				'CacheProviderFactory',
+				'CApplicationCache',
+				'CServerSessionCache',
+				'CBrowserSessionCache',
+				'CMemoryCache',
+				'CLocalStorageCache',
+				'CIndexedDBCache',
+				'CCookieCache',
+				'CSearchIndex',
+				'CRSAEncryptionProvider',
+				'CWebCryptoAESCBCProvider',
+				'AEncryptionProvider',
+				'CWebCryptoStreamCipher'
+			]
+
+			for (const cls of missingPreviously) {
+				const res = handleQuery({ query: `provider:${cls}`, format: 'json' })
+				expect(res.isError).toBeUndefined()
+				const parsed = JSON.parse(res.content[0].text)
+				expect(parsed.domain).toBe('provider')
+				expect(parsed.result.name).toBe(cls)
+				expect(parsed.result.methods.length).toBeGreaterThan(0)
+			}
+
+			const allProviders = handleQuery({ query: 'provider:all' })
+			expect(allProviders.isError).toBeUndefined()
+			expect(allProviders.content[0].text).toContain('[providers]')
+			expect(allProviders.content[0].text).toContain('CFlatServerDataProvider')
+			expect(allProviders.content[0].text).toContain('RequestQueue')
+			expect(allProviders.content[0].text).toContain('KatluxIndexedDB')
+
+			const listProviders = handleQuery({ query: 'provider:list', filter: 'server', format: 'json' })
+			expect(listProviders.isError).toBeUndefined()
+			const listPayload = JSON.parse(listProviders.content[0].text)
+			expect(listPayload.result.providers.length).toBeGreaterThan(0)
+			expect(listPayload.result.providers.every((p: { type: string }) => p.type === 'server')).toBe(true)
+		})
+
+		it('returns complete working Pug + DataProvider examples for chart and ecommerce block components', () => {
+			const blockComponents = [
+				'KLineChart',
+				'KAreaChart',
+				'KBarChart',
+				'KPieChart',
+				'KScatterChart',
+				'KHeatMap',
+				'KProductList',
+				'KBulkActions'
+			]
+
+			for (const comp of blockComponents) {
+				const res = handleQuery({ query: `component:${comp}`, format: 'json' })
+				expect(res.isError).toBeUndefined()
+				const parsed = JSON.parse(res.content[0].text)
+				const example: string = parsed.result.example
+				expect(example).not.toBe(comp)
+				expect(example).toContain(`${comp}(`)
+				expect(example).toContain('DataProvider')
+				expect(example).toContain('<template lang="pug">')
+			}
+		})
 	})
 
 	describe('MCP Server Tool Consolidation & Schema Deduplication', () => {

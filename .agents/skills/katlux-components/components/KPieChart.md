@@ -12,3 +12,26 @@
 | `backgroundColor` | `string` | `undefined` | Canvas background |
 | `showLegend` | `boolean` | `true` | Displays legend |
 | `title` | `string` | `undefined` | Chart title |
+
+- **Example Usage (Pug + DataProvider)**:
+```vue
+<template lang="pug">
+KPieChart(
+  :dataProvider="shareProvider"
+  labelField="segment"
+  valueField="amount"
+  :donut="true"
+  :showLegend="true"
+  title="Revenue Share"
+)
+</template>
+
+<script setup lang="ts">
+const shareProvider = new CFlatClientDataProvider({ pageSize: -1 })
+shareProvider.setData([
+  { segment: 'Enterprise', amount: 54000 },
+  { segment: 'Mid-Market', amount: 31000 },
+  { segment: 'Self-Serve', amount: 15000 }
+])
+</script>
+```

@@ -42,13 +42,32 @@ export interface IComponentDefinition {
 export interface IProviderDefinition {
 	name: string
 	description: string
-	type: 'client' | 'server' | 'base' | 'composable' | 'crypto'
+	type: 'client' | 'server' | 'base' | 'composable' | 'crypto' | 'hybrid'
 	constructorOptions: Array<{ name: string; type: string; description?: string }>
 	methods: Array<{ name: string; signature: string; description?: string }>
 	protectedMethods?: Array<{ name: string; signature: string; description?: string }>
 	cachingSupported: boolean
 	encryptionSupported: boolean
 	recipe: string
+}
+
+export interface IComposableParameter {
+	name: string
+	type: string
+	description?: string
+}
+
+export interface IComposableDefinition {
+	name: string
+	kind: 'composable' | 'helper'
+	package: string
+	importPath: string
+	autoImported: boolean
+	signature: string
+	description: string
+	parameters: IComposableParameter[]
+	returns?: string
+	example: string
 }
 
 export interface ITokenCategory {

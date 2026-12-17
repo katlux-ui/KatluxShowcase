@@ -72,7 +72,15 @@ interface IPropPayload {
 	}
 }
 
+interface IProviderSummaryItem {
+	name?: unknown
+	type?: unknown
+	description?: unknown
+}
+
 interface IProviderPayload {
+	count?: unknown
+	providers?: IProviderSummaryItem[]
 	name?: unknown
 	type?: unknown
 	description?: unknown
@@ -80,6 +88,37 @@ interface IProviderPayload {
 	methods?: Array<{ name?: unknown; signature?: unknown; description?: unknown }>
 	example?: string
 	bestPractices?: unknown[]
+}
+
+interface IComposablePayload {
+	name?: unknown
+	kind?: unknown
+	package?: unknown
+	importPath?: unknown
+	autoImported?: boolean
+	signature?: unknown
+	description?: unknown
+	parameters?: Array<{ name?: unknown; type?: unknown; description?: unknown }>
+	returns?: unknown
+	example?: string
+	count?: unknown
+	items?: Array<{
+		name?: unknown
+		kind?: unknown
+		package?: unknown
+		autoImported?: boolean
+		signature?: unknown
+		description?: unknown
+	}>
+	query?: unknown
+	matches?: Array<{
+		name?: unknown
+		kind?: unknown
+		package?: unknown
+		signature?: unknown
+		description?: unknown
+	}>
+	hint?: unknown
 }
 
 interface ITypeSummaryItem {
@@ -154,6 +193,9 @@ export function formatCompactQuery(domain: string, data: unknown): string {
 				return formatProp(data as IPropPayload)
 			case 'provider':
 				return formatProvider(data as IProviderPayload)
+			case 'composable':
+			case 'helper':
+				return formatComposable(domain, data as IComposablePayload)
 			case 'type':
 				return formatType(data as ITypePayload)
 			case 'token':
@@ -302,6 +344,16 @@ function formatProp(data: IPropPayload): string {
 }
 
 function formatProvider(data: IProviderPayload): string {
+	if (Array.isArray(data.providers)) {
+		const lines: string[] = [`[providers] ${data.count ?? data.providers.length} provider(s)`]
+		for (const p of data.providers) {
+			const pType = p.type ? ` (${p.type})` : ''
+			const pDesc = p.description ? ` — ${p.description}` : ''
+			lines.push(`  - ${p.name}${pType}${pDesc}`)
+		}
+		return lines.join('\n')
+	}
+
 	const lines: string[] = []
 	const typeStr = data.type ? ` (${data.type})` : ''
 	const desc = data.description ? ` — ${data.description}` : ''
@@ -335,6 +387,69 @@ function formatProvider(data: IProviderPayload): string {
 		for (const bp of data.bestPractices) {
 			lines.push(`  - ${bp}`)
 		}
+	}
+
+	return lines.join('\n')
+}
+
+function formatComposable(domain: 'composable' | 'helper', data: IComposablePayload): string {
+	if (Array.isArray(data.items)) {
+		const lines: string[] = [`[${domain}s] ${data.count ?? data.items.length} ${domain}(s)`]
+		for (const item of data.items) {
+			const auto = item.autoImported ? ', auto-imported' : ''
+			const sig = item.signature ? `: ${item.signature}` : ''
+			const desc = item.description ? ` — ${item.description}` : ''
+			lines.push(`  - ${item.name} (${item.package}${auto})${sig}${desc}`)
+		}
+		return lines.join('\n')
+	}
+
+	if (Array.isArray(data.matches)) {
+		const lines: string[] = [`[${domain} matches] "${data.query}" matched ${data.matches.length} items:`]
+		for (const m of data.matches) {
+			const desc = m.description ? ` — ${m.description}` : ''
+			lines.push(`  - ${m.name} (${m.kind}, ${m.package})${desc}`)
+		}
+		if (data.hint) {
+			lines.push(`Hint: ${data.hint}`)
+		}
+		return lines.join('\n')
+	}
+
+	const lines: string[] = []
+	const kindLabel = data.kind || domain
+	const importNote = data.autoImported ? 'auto-imported' : `import from '${data.importPath}'`
+	const desc = data.description ? ` — ${data.description}` : ''
+	lines.push(`[${kindLabel}] ${data.name} (${data.package}, ${importNote})${desc}`)
+
+	if (data.importPath) {
+		lines.push(
+			data.autoImported
+				? `Import: // Auto-imported by @katlux/toolkit (or import { ${data.name} } from '${data.importPath}')`
+				: `Import: import { ${data.name} } from '${data.importPath}'`
+		)
+	}
+
+	if (data.signature) {
+		lines.push(`Signature: ${data.signature}`)
+	}
+
+	if (Array.isArray(data.parameters) && data.parameters.length > 0) {
+		lines.push('Parameters:')
+		for (const p of data.parameters) {
+			const pType = p.type ? `: ${p.type}` : ''
+			const pDesc = p.description ? ` — ${p.description}` : ''
+			lines.push(`  ${p.name}${pType}${pDesc}`)
+		}
+	}
+
+	if (data.returns) {
+		lines.push(`Returns: ${data.returns}`)
+	}
+
+	if (data.example) {
+		lines.push('Example:')
+		lines.push(data.example)
 	}
 
 	return lines.join('\n')

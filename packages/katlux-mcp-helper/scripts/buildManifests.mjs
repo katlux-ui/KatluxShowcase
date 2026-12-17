@@ -15,6 +15,7 @@ import { buildIconsManifest, buildTokensManifest } from './manifests/iconsAndTok
 import { buildComponentsManifest } from './manifests/componentsManifest.mjs'
 import { buildProvidersManifest } from './manifests/providersManifest.mjs'
 import { buildPresetContractsManifest } from './manifests/presetContractsManifest.mjs'
+import { buildComposablesManifest } from './manifests/composablesManifest.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const PACKAGE_DIR = resolve(__dirname, '..')
@@ -31,6 +32,7 @@ buildIconsManifest(ROOT_DIR, DATA_DIR)
 buildTokensManifest(ROOT_DIR, DATA_DIR)
 buildComponentsManifest(ROOT_DIR, DATA_DIR)
 buildProvidersManifest(DATA_DIR)
+buildComposablesManifest(ROOT_DIR, DATA_DIR)
 
 const typesPath = join(DATA_DIR, 'types.manifest.json')
 if (existsSync(typesPath)) {

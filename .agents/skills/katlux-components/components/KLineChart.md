@@ -21,3 +21,29 @@
 >
 > **Streaming & Progressive Batch Rendering**: When bound to a batching provider (`CAPIFlatClientDataProvider` or `CFlatClientDataProvider` with `batchSize`), `useChartData` snapshots dataset updates so the chart's `shallowRef` updates reactively on every arriving chunk. For live streaming charts, consider `:animated="false"` to avoid restarting entrance animations on each chunk.
 
+- **Example Usage (Pug + DataProvider)**:
+```vue
+<template lang="pug">
+KLineChart(
+  :dataProvider="revenueProvider"
+  xField="month"
+  yField="revenue"
+  seriesField="region"
+  :animated="true"
+  :zoomable="true"
+  xAxisTitle="Month"
+  yAxisTitle="Revenue ($)"
+)
+</template>
+
+<script setup lang="ts">
+const revenueProvider = new CFlatClientDataProvider({ pageSize: -1 })
+revenueProvider.setData([
+  { month: 'Jan', revenue: 12400, region: 'EMEA' },
+  { month: 'Feb', revenue: 15800, region: 'EMEA' },
+  { month: 'Jan', revenue: 18200, region: 'NA' },
+  { month: 'Feb', revenue: 21500, region: 'NA' }
+])
+</script>
+```
+

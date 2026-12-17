@@ -122,6 +122,13 @@ export interface IListComponentsArgs {
 
 export interface IGetProviderArgs {
 	name: string
+	filter?: string
+}
+
+export interface IGetComposableArgs {
+	name: string
+	kind?: 'composable' | 'helper'
+	filter?: string
 }
 
 export interface IListIconsArgs {

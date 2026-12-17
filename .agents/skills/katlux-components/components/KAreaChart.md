@@ -17,3 +17,29 @@
 | `showLegend` | `boolean` | `true` | Displays legend |
 | `xAxisTitle` | `string` | `undefined` | Label displayed on X axis |
 | `yAxisTitle` | `string` | `undefined` | Label displayed on Y axis |
+
+- **Example Usage (Pug + DataProvider)**:
+```vue
+<template lang="pug">
+KAreaChart(
+  :dataProvider="trafficProvider"
+  xField="day"
+  yField="sessions"
+  seriesField="source"
+  :stacked="true"
+  :zoomable="true"
+  xAxisTitle="Date"
+  yAxisTitle="Sessions"
+)
+</template>
+
+<script setup lang="ts">
+const trafficProvider = new CFlatClientDataProvider({ pageSize: -1 })
+trafficProvider.setData([
+  { day: 'Mon', sessions: 420, source: 'Organic' },
+  { day: 'Tue', sessions: 560, source: 'Organic' },
+  { day: 'Mon', sessions: 210, source: 'Direct' },
+  { day: 'Tue', sessions: 290, source: 'Direct' }
+])
+</script>
+```
