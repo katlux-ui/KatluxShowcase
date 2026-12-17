@@ -24,6 +24,11 @@ export {
 
 export { extractBasicFileFacts, resolveImportSource } from './scanner/factExtractor.js'
 export {
+	extractExternalPackageName,
+	isWorkspaceManifestPath,
+	parsePackageManifest
+} from './scanner/packageManifest.js'
+export {
 	getWorkspaceImportResolver,
 	clearImportResolverCache,
 	stripJsonCommentsAndTrailingCommas,

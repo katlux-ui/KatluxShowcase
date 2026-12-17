@@ -54,7 +54,7 @@ export function buildInspectProjectInputSchema(extraScopes: string[] = []): Reco
 			target: {
 				type: 'string',
 				description:
-					'Target keyword, entity, page, component, CSS class/token, route, relative path, git ref/range ("staged", "HEAD~1", "main..HEAD", "log:5", or symbol/file filter) for "diff", or test filter ("bdd", "steps", "steps:<kw>", "unmatched-steps", "untested", "failing", or symbol/scenario) for "tests". Required for "slice".'
+					'Target keyword, entity, page, component, npm package, "package.json", "scripts", "circular", CSS class/token, route, relative path, git ref/range ("staged", "HEAD~1", "main..HEAD", "log:5", or symbol/file filter) for "diff", or test filter ("bdd", "steps", "steps:<kw>", "unmatched-steps", "untested", "failing", or symbol/scenario) for "tests". Required for "slice".'
 			},
 			includeCode: {
 				type: 'boolean',

@@ -4,7 +4,7 @@
  * server routes, SQL/ORM schemas, and TypeScript types, then invokes registered plugin enrichers.
  */
 
-import { dirname } from 'node:path'
+import { basename, dirname } from 'node:path'
 import { analyzeVueComponent } from '../analyzers/componentAnalyzer.js'
 import { analyzeStyleContent } from '../analyzers/styleAnalyzer.js'
 import { analyzeServerRoutes, extractClientHttpCalls } from '../analyzers/routeAnalyzer.js'
@@ -16,6 +16,7 @@ import { analyzeLocaleFile, extractI18nCalls } from '../analyzers/i18nAnalyzer.j
 import { analyzeVueCompositionCalls } from '../analyzers/vueCompositionAnalyzer.js'
 import { analyzeCallSites } from '../analyzers/callSiteAnalyzer.js'
 import { extractAnnotations, NON_ISSUE_STANDARD_KEYS } from './packageGates.js'
+import { parsePackageManifest } from './packageManifest.js'
 import {
 	getWorkspaceImportResolver,
 	resolveImportSourceWithoutRoot,
@@ -119,10 +120,29 @@ export function extractBasicFileFacts(
 		return { imports, exports: [], facts: { kind } }
 	}
 
+	const isPackageJson = kind === 'config' && basename(relPath) === 'package.json'
+
 	// Guard against huge minified or hostile single-line files locking up multi-pass regex analyzers.
-	// Locale JSON files may legitimately be minified on one line and are handled by the bounded iterative parser.
-	if (kind !== 'locale' && hasOversizedLine(content, maxLineLength)) {
+	// Locale JSON and package.json manifests are handled by bounded iterative / safeJsonParse parsers.
+	if (kind !== 'locale' && !isPackageJson && hasOversizedLine(content, maxLineLength)) {
 		return { imports, exports: [], facts: { kind } }
+	}
+
+	if (isPackageJson) {
+		const packageManifest = parsePackageManifest(content)
+		const facts: IFileFacts = {
+			kind,
+			...(packageManifest ? { packageManifest } : {})
+		}
+		for (const enricher of enrichers) {
+			if (isTimedOut()) break
+			enricher.enrichFileFacts?.(relPath, content, facts, { root: root || '', packageCache })
+		}
+		return {
+			imports,
+			exports: [],
+			facts
+		}
 	}
 
 	const importRegex = /import\s+(?:type\s+)?(?:(\*\s+as\s+\w+)|(?:\{([^}]+)\})|(\w+))?\s*(?:from\s+)?['"]([^'"]+)['"]/g

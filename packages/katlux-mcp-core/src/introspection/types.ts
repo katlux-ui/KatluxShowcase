@@ -541,6 +541,77 @@ export interface IGraphCallerRef {
 	lineEnd: number
 }
 
+export type TPackageDependencyKind = 'dependencies' | 'devDependencies' | 'peerDependencies'
+
+export interface IPackageDependencyFact {
+	name: string
+	versionRange: string
+	kind: TPackageDependencyKind
+	line?: number
+}
+
+export interface IPackageScriptFact {
+	name: string
+	command: string
+	line?: number
+}
+
+export interface IPackageManifestFact {
+	name?: string
+	version?: string
+	private?: boolean
+	workspaces?: string[]
+	dependencies: IPackageDependencyFact[]
+	devDependencies: IPackageDependencyFact[]
+	peerDependencies: IPackageDependencyFact[]
+	scripts: IPackageScriptFact[]
+}
+
+export interface IPackageDeclarationLocation {
+	manifestPath: string
+	packageName?: string
+	kind: TPackageDependencyKind
+	versionRange: string
+	line?: number
+}
+
+export interface IPackageUsageLocation {
+	filePath: string
+	specifiers: string[]
+	isTypeOnly?: boolean
+}
+
+export interface IPackageDiagnostic {
+	kind: 'missing-dependency' | 'unused-dependency'
+	packageName: string
+	manifestPath?: string
+	filePath?: string
+	line?: number
+	depKind?: TPackageDependencyKind
+	message: string
+}
+
+export interface ICircularImportChain {
+	files: string[]
+	message: string
+}
+
+export interface IWorkspacePackageManifestSummary {
+	manifestPath: string
+	name?: string
+	version?: string
+	scripts: IPackageScriptFact[]
+	dependencyCount: number
+}
+
+export interface IWorkspacePackageSummary {
+	manifests: IWorkspacePackageManifestSummary[]
+	scripts: Array<IPackageScriptFact & { manifestPath: string }>
+	missingDependencies: IPackageDiagnostic[]
+	unusedDependencies: IPackageDiagnostic[]
+	circularImports: ICircularImportChain[]
+}
+
 export interface IFileFacts {
 	kind: TFileKind
 	components?: string[]
@@ -583,6 +654,7 @@ export interface IFileFacts {
 	todoTasks?: string[]
 	referencedFiles?: string[]
 	annotations?: IAnnotationFact[]
+	packageManifest?: IPackageManifestFact
 	test?: ITestFileFact
 }
 
@@ -647,6 +719,11 @@ export interface IGraphNodeMetadata {
 	styleDefinedIn?: IStyleRefLocation[]
 	styleUsedIn?: IStyleRefLocation[]
 	styleDiagnostics?: IStyleDiagnostic[]
+	packageName?: string
+	packageDeclarations?: IPackageDeclarationLocation[]
+	packageUsedIn?: IPackageUsageLocation[]
+	packageDiagnostics?: IPackageDiagnostic[]
+	circularImportChains?: ICircularImportChain[]
 	[key: string]: unknown
 }
 
@@ -740,6 +817,7 @@ export interface IWorkspaceIndex {
 	testSummary?: IWorkspaceTestSummary
 	i18nSummary?: IWorkspaceI18nSummary
 	databaseSummary?: IWorkspaceDatabaseSummary
+	packageSummary?: IWorkspacePackageSummary
 	activePlugins?: IActivePluginInfo[]
 	enrichers?: IWorkspaceEnricher[]
 	enricherSignature?: string

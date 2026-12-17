@@ -20,6 +20,7 @@ import {
 	EXCLUDED_DIRS
 } from './scanner.js'
 import { buildProjectGraph, patchProjectGraph } from './graph.js'
+import { buildWorkspacePackageSummary } from './packageAndCycleAnalysis.js'
 import { buildWorkspaceTestSummary } from './analyzers/testAnalyzer.js'
 import { buildWorkspaceI18nSummary } from './analyzers/i18nAnalyzer.js'
 import { buildWorkspaceDatabaseSummary } from './analyzers/ormAnalyzer.js'
@@ -473,6 +474,7 @@ async function executeWorkspaceIndexSync(
 		const testSummary = buildWorkspaceTestSummary(files, graph, canonicalRoot, packageVersions)
 		const i18nSummary = buildWorkspaceI18nSummary(files)
 		const databaseSummary = buildWorkspaceDatabaseSummary(files)
+		const packageSummary = buildWorkspacePackageSummary(files, graph)
 		const coldMs = Date.now() - startTime
 
 		const stats: IWorkspaceIndexStats = {
@@ -509,6 +511,7 @@ async function executeWorkspaceIndexSync(
 			testSummary,
 			i18nSummary,
 			databaseSummary,
+			packageSummary,
 			activePlugins: options.activePlugins,
 			enrichers: activeEnrichers,
 			enricherSignature: enricherSig
@@ -675,6 +678,12 @@ async function executeWorkspaceIndexSync(
 
 			if (!fallbackToWalk) {
 				if (reparsed > 0 || deleted > 0) {
+					if (
+						changedFiles.some(f => f === 'package.json' || f.endsWith('/package.json')) ||
+						deletedFiles.some(f => f === 'package.json' || f.endsWith('/package.json'))
+					) {
+						clearImportResolverCache(canonicalRoot)
+					}
 					const patchRes = patchProjectGraph(
 						existingIndex.graph,
 						existingIndex.files,
@@ -691,6 +700,7 @@ async function executeWorkspaceIndexSync(
 					)
 					existingIndex.i18nSummary = buildWorkspaceI18nSummary(existingIndex.files)
 					existingIndex.databaseSummary = buildWorkspaceDatabaseSummary(existingIndex.files)
+					existingIndex.packageSummary = buildWorkspacePackageSummary(existingIndex.files, existingIndex.graph)
 					existingIndex.stats.mutationVersion = (existingIndex.stats.mutationVersion ?? 0) + 1
 					if (existingIndex.gitCache) {
 						existingIndex.gitCache.workingTree.clear()
@@ -834,6 +844,12 @@ async function executeWorkspaceIndexSync(
 	}
 
 	if (reparsed > 0 || deleted > 0) {
+		if (
+			changedFiles.some(f => f === 'package.json' || f.endsWith('/package.json')) ||
+			deletedFiles.some(f => f === 'package.json' || f.endsWith('/package.json'))
+		) {
+			clearImportResolverCache(canonicalRoot)
+		}
 		const patchRes = patchProjectGraph(
 			existingIndex.graph,
 			existingIndex.files,
@@ -849,6 +865,8 @@ async function executeWorkspaceIndexSync(
 			existingIndex.packageVersions
 		)
 		existingIndex.i18nSummary = buildWorkspaceI18nSummary(existingIndex.files)
+		existingIndex.databaseSummary = buildWorkspaceDatabaseSummary(existingIndex.files)
+		existingIndex.packageSummary = buildWorkspacePackageSummary(existingIndex.files, existingIndex.graph)
 		existingIndex.stats.mutationVersion = (existingIndex.stats.mutationVersion ?? 0) + 1
 		if (existingIndex.gitCache) {
 			existingIndex.gitCache.workingTree.clear()

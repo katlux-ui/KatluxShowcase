@@ -21,6 +21,16 @@ import type {
 import type { IWorkspaceEnricher } from '../plugin/types.js'
 import { linkTestAndBddEdges, linkTestAndBddEdgesForFiles } from './analyzers/testAnalyzer.js'
 import { matchApiRoute } from './analyzers/routeAnalyzer.js'
+import { extractExternalPackageName, isWorkspaceManifestPath } from './scanner/packageManifest.js'
+import {
+	collectDeclaredAndNamedPackages,
+	computePackageDiagnosticsAndCircularImports,
+	ensurePackageHubNode,
+	prunePackageRefList,
+	pushPackageDeclaration,
+	pushPackageUsage,
+	resolveTargetFilePath
+} from './packageAndCycleAnalysis.js'
 
 export class ProjectGraph implements IProjectGraph {
 	public nodes = new Map<string, IGraphNode>()
@@ -108,6 +118,7 @@ export class ProjectGraph implements IProjectGraph {
 				target.usedBy.delete(id)
 				pruneCallRefList(target, 'callers', id)
 				pruneStyleRefList(target, id)
+				prunePackageRefList(target, id)
 			}
 		}
 		for (const sourceId of node.usedBy) {
@@ -116,6 +127,7 @@ export class ProjectGraph implements IProjectGraph {
 				source.uses.delete(id)
 				pruneCallRefList(source, 'callSites', id)
 				pruneStyleRefList(source, id)
+				prunePackageRefList(source, id)
 			}
 		}
 		this.nodes.delete(id)
@@ -504,6 +516,22 @@ function emitFileNodes(graph: ProjectGraph, relPath: string, record: IFileRecord
 		usedBy: new Set()
 	})
 
+	if (isWorkspaceManifestPath(relPath) && record.facts.packageManifest) {
+		const m = record.facts.packageManifest
+		const allDeps = [...m.dependencies, ...m.devDependencies, ...m.peerDependencies]
+		for (const dep of allDeps) {
+			const hub = ensurePackageHubNode(graph, dep.name)
+			pushPackageDeclaration(hub.metadata!.packageDeclarations!, {
+				manifestPath: relPath,
+				...(m.name ? { packageName: m.name } : {}),
+				kind: dep.kind,
+				versionRange: dep.versionRange,
+				...(dep.line !== undefined ? { line: dep.line } : {})
+			})
+			graph.addEdge(hub.id, relPath, 'resolved')
+		}
+	}
+
 	for (const exp of record.exports) {
 		const symbolId = `${relPath}#${exp}`
 		graph.addNode({
@@ -666,23 +694,6 @@ function emitFileNodes(graph: ProjectGraph, relPath: string, record: IFileRecord
 	}
 }
 
-function resolveTargetFilePath(resolvedPath: string, files: Map<string, IFileRecord>): string | undefined {
-	if (!resolvedPath) return undefined
-	if (files.has(resolvedPath)) return resolvedPath
-	if (resolvedPath.endsWith('.js') && files.has(`${resolvedPath.slice(0, -3)}.ts`)) {
-		return `${resolvedPath.slice(0, -3)}.ts`
-	}
-	if (resolvedPath.endsWith('.mjs') && files.has(`${resolvedPath.slice(0, -4)}.mts`)) {
-		return `${resolvedPath.slice(0, -4)}.mts`
-	}
-	for (const ext of ['.ts', '.mts', '.js', '.mjs', '.vue', '/index.ts', '/index.mts', '/index.js', '/index.vue']) {
-		if (files.has(`${resolvedPath}${ext}`)) {
-			return `${resolvedPath}${ext}`
-		}
-	}
-	return undefined
-}
-
 function resolveCanonicalSymbolTarget(
 	targetPath: string,
 	symbolName: string,
@@ -830,7 +841,8 @@ function emitFileEdges(
 	record: IFileRecord,
 	files: Map<string, IFileRecord>,
 	autoImportMap: Map<string, IAutoImportEntry[]>,
-	allRoutes: IIndexedRouteRef[]
+	allRoutes: IIndexedRouteRef[],
+	workspaceDeclaredPackages: Set<string> = new Set()
 ): void {
 	const importedByLocal = new Map<string, { targetPath: string; imported: string }>()
 	const namespaceByLocal = new Map<string, string>()
@@ -848,6 +860,16 @@ function emitFileEdges(
 				} else if (spec.local !== '*') {
 					importedByLocal.set(spec.local, { targetPath, imported: spec.imported })
 				}
+			}
+		}
+
+		if (record.facts.kind !== 'todo' && !isWorkspaceManifestPath(relPath)) {
+			const pkgName = extractExternalPackageName(imp.source)
+			if (pkgName && (!targetPath || workspaceDeclaredPackages.has(pkgName))) {
+				const hub = ensurePackageHubNode(graph, pkgName)
+				const specNames = imp.specifiers.map(s => s.imported || s.local)
+				pushPackageUsage(hub.metadata!.packageUsedIn!, relPath, specNames, imp.isTypeOnly)
+				graph.addEdge(relPath, hub.id, 'resolved')
 			}
 		}
 	}
@@ -1318,17 +1340,19 @@ export function buildProjectGraph(
 	const graph = new ProjectGraph()
 	const autoImportMap = buildAutoImportMap(files)
 	const allRoutes = buildRoutesList(files)
+	const workspaceDeclaredPackages = collectDeclaredAndNamedPackages(files)
 
 	for (const [relPath, record] of files.entries()) {
 		emitFileNodes(graph, relPath, record)
 	}
 
 	for (const [relPath, record] of files.entries()) {
-		emitFileEdges(graph, relPath, record, files, autoImportMap, allRoutes)
+		emitFileEdges(graph, relPath, record, files, autoImportMap, allRoutes, workspaceDeclaredPackages)
 	}
 
 	linkTestAndBddEdges(files, graph)
 	computeStyleDiagnostics(graph)
+	computePackageDiagnosticsAndCircularImports(graph, files)
 	runGraphEnrichers(graph, files, enrichers, root)
 
 	return graph
@@ -1702,6 +1726,7 @@ export function patchProjectGraph(
 	const reemitFiles = Array.from(files.keys()).filter(f => affected.has(f))
 	const autoImportMap = buildAutoImportMap(files)
 	const allRoutes = buildRoutesList(files)
+	const workspaceDeclaredPackages = collectDeclaredAndNamedPackages(files)
 
 	for (const relPath of reemitFiles) {
 		const rec = files.get(relPath)
@@ -1710,11 +1735,12 @@ export function patchProjectGraph(
 
 	for (const relPath of reemitFiles) {
 		const rec = files.get(relPath)
-		if (rec) emitFileEdges(graph, relPath, rec, files, autoImportMap, allRoutes)
+		if (rec) emitFileEdges(graph, relPath, rec, files, autoImportMap, allRoutes, workspaceDeclaredPackages)
 	}
 
 	linkTestAndBddEdgesForFiles(new Set(reemitFiles), files, graph)
 	computeStyleDiagnostics(graph)
+	computePackageDiagnosticsAndCircularImports(graph, files)
 	runGraphEnrichers(graph, files, enrichers, root)
 
 	return {

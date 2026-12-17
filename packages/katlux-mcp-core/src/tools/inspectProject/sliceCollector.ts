@@ -12,6 +12,7 @@ import {
 import { flattenTestBlocks } from '../../introspection/analyzers/testAnalyzer.js'
 import { matchApiRoute } from '../../introspection/analyzers/routeAnalyzer.js'
 import { computeWorkingTreeDiff } from '../../introspection/git/semanticDiff.js'
+import { isWorkspaceManifestPath } from '../../introspection/scanner/packageManifest.js'
 import type {
 	IWorkspaceIndex,
 	IComponentUsageFact,
@@ -23,6 +24,12 @@ import type {
 	IWorkspaceI18nLocation,
 	IStyleRefLocation,
 	IStyleDiagnostic,
+	ICircularImportChain,
+	IPackageDeclarationLocation,
+	IPackageDependencyFact,
+	IPackageDiagnostic,
+	IPackageScriptFact,
+	IPackageUsageLocation,
 	TTestKind,
 	TTestRunner
 } from '../../introspection/types.js'
@@ -112,6 +119,23 @@ export interface ISliceRouteEntry {
 	tables?: string[]
 }
 
+export interface ISlicePackageManifestEntry {
+	manifestPath: string
+	name?: string
+	version?: string
+	scripts: IPackageScriptFact[]
+	dependencies: IPackageDependencyFact[]
+	devDependencies: IPackageDependencyFact[]
+	peerDependencies: IPackageDependencyFact[]
+}
+
+export interface ISlicePackageDepEntry {
+	packageName: string
+	declarations: IPackageDeclarationLocation[]
+	usedIn: IPackageUsageLocation[]
+	diagnostics?: IPackageDiagnostic[]
+}
+
 export interface ISliceCollection {
 	target: string
 	targetLower: string
@@ -136,6 +160,9 @@ export interface ISliceCollection {
 	finalI18nCalls: ISliceI18nEntry[]
 	finalLocaleKeys: ISliceLocaleDefinition[]
 	finalStyleEntries: ISliceStyleEntry[]
+	finalPackageManifests: ISlicePackageManifestEntry[]
+	finalPackageDeps: ISlicePackageDepEntry[]
+	finalCircularImports: ICircularImportChain[]
 }
 
 function collectNodeUsedBy(
@@ -225,6 +252,25 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		targetLower.startsWith('$') ||
 		targetLower.startsWith('@mixin ') ||
 		targetLower.startsWith('@include ')
+	const isCircularQuery =
+		targetLower === 'circular' ||
+		targetLower === 'circular-imports' ||
+		targetLower === 'cycles' ||
+		targetLower === 'cycle'
+	const isUnusedQuery =
+		targetLower === 'unused' ||
+		targetLower === 'unused-dependencies' ||
+		targetLower === 'unused-deps'
+	const isMissingQuery =
+		targetLower === 'missing' ||
+		targetLower === 'missing-dependencies' ||
+		targetLower === 'missing-deps'
+	const isAllDepsQuery =
+		targetLower === 'dependencies' ||
+		targetLower === 'package.json' ||
+		targetLower.endsWith('/package.json')
+	const isScriptsQuery = targetLower === 'scripts' || targetLower === 'npm-scripts'
+	const finalPackageManifests: ISlicePackageManifestEntry[] = []
 	const matchedFiles = new Set<string>()
 	const directFileMatches = new Set<string>()
 	const usageOnlyFiles = new Set<string>()
@@ -274,6 +320,29 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		if (fileMatches) {
 			matchedFiles.add(relPath)
 			directFileMatches.add(relPath)
+		}
+
+		if (isWorkspaceManifestPath(relPath) && record.facts.packageManifest) {
+			const pm = record.facts.packageManifest
+			const scriptMatch =
+				(isScriptsQuery && pm.scripts.length > 0) ||
+				pm.scripts.some(
+					s => s.name.toLowerCase().includes(targetLower) || s.command.toLowerCase().includes(targetLower)
+				)
+			const nameMatch = Boolean(pm.name && pm.name.toLowerCase().includes(targetLower))
+			if (fileMatches || scriptMatch || nameMatch) {
+				matchedFiles.add(relPath)
+				directFileMatches.add(relPath)
+				finalPackageManifests.push({
+					manifestPath: relPath,
+					...(pm.name ? { name: pm.name } : {}),
+					...(pm.version ? { version: pm.version } : {}),
+					scripts: pm.scripts,
+					dependencies: pm.dependencies,
+					devDependencies: pm.devDependencies,
+					peerDependencies: pm.peerDependencies
+				})
+			}
 		}
 
 		if (record.facts.componentUsages) {
@@ -601,7 +670,8 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 			currentId.startsWith('token#') ||
 			currentId.startsWith('class#') ||
 			currentId.startsWith('scss-var#') ||
-			currentId.startsWith('scss-mixin#')
+			currentId.startsWith('scss-mixin#') ||
+			currentId.startsWith('pkg#')
 		const matchesSharedTarget =
 			currentId.toLowerCase().includes(targetLower) ||
 			(currentId.startsWith('class#') && classTargetLower.length > 0 && currentId.toLowerCase().includes(classTargetLower)) ||
@@ -698,7 +768,95 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		}
 	}
 
-	if (matchedFiles.size === 0 && matchedTasks.size === 0 && matchedTests.size === 0) {
+	const finalPackageDeps: ISlicePackageDepEntry[] = []
+	for (const node of index.graph.nodes.values()) {
+		if (node.kind !== 'npm-package' || !node.metadata) continue
+		const packageName = node.metadata.packageName || node.symbolName || node.id.replace(/^pkg#/, '')
+		const pkgLower = packageName.toLowerCase()
+		const declarations = node.metadata.packageDeclarations || []
+		const usedIn = node.metadata.packageUsedIn || []
+		const diagnostics = node.metadata.packageDiagnostics
+
+		const nameMatch = targetLower.length >= 2 && pkgLower.includes(targetLower)
+		const unusedMatch = isUnusedQuery && Boolean(diagnostics?.some(d => d.kind === 'unused-dependency'))
+		const missingMatch = isMissingQuery && Boolean(diagnostics?.some(d => d.kind === 'missing-dependency'))
+		const manifestMatch =
+			isAllDepsQuery &&
+			(targetLower === 'package.json' ||
+				targetLower === 'dependencies' ||
+				declarations.some(
+					d =>
+						d.manifestPath.toLowerCase() === targetLower ||
+						d.manifestPath.toLowerCase().endsWith(`/${targetLower}`)
+				))
+
+		if (!nameMatch && !unusedMatch && !missingMatch && !manifestMatch) continue
+
+		finalPackageDeps.push({
+			packageName,
+			declarations,
+			usedIn,
+			...(diagnostics && diagnostics.length > 0 ? { diagnostics } : {})
+		})
+		for (const decl of declarations) {
+			matchedFiles.add(decl.manifestPath)
+		}
+		for (const u of usedIn) {
+			const uRec = index.files.get(u.filePath)
+			if (uRec?.facts.kind === 'test') {
+				matchedTests.add(u.filePath)
+			} else {
+				matchedFiles.add(u.filePath)
+			}
+		}
+	}
+
+	finalPackageManifests.sort((a, b) => a.manifestPath.localeCompare(b.manifestPath))
+	finalPackageDeps.sort((a, b) => {
+		const aExact = a.packageName.toLowerCase() === targetLower ? 0 : 1
+		const bExact = b.packageName.toLowerCase() === targetLower ? 0 : 1
+		if (aExact !== bExact) return aExact - bExact
+		const aDiag = (a.diagnostics?.length || 0) > 0 ? 0 : 1
+		const bDiag = (b.diagnostics?.length || 0) > 0 ? 0 : 1
+		if (aDiag !== bDiag) return aDiag - bDiag
+		return a.packageName.localeCompare(b.packageName)
+	})
+
+	const circularMap = new Map<string, ICircularImportChain>()
+	for (const node of index.graph.nodes.values()) {
+		if (!node.metadata?.circularImportChains) continue
+		for (const chain of node.metadata.circularImportChains) {
+			circularMap.set(chain.files.join(' -> '), chain)
+		}
+	}
+	if (index.packageSummary?.circularImports) {
+		for (const chain of index.packageSummary.circularImports) {
+			circularMap.set(chain.files.join(' -> '), chain)
+		}
+	}
+
+	const finalCircularImports: ICircularImportChain[] = []
+	for (const chain of circularMap.values()) {
+		if (
+			isCircularQuery ||
+			chain.files.some(f => matchedFiles.has(f) || f.toLowerCase().includes(targetLower))
+		) {
+			finalCircularImports.push(chain)
+			if (isCircularQuery) {
+				for (const f of chain.files) matchedFiles.add(f)
+			}
+		}
+	}
+	finalCircularImports.sort((a, b) => a.files.join(' -> ').localeCompare(b.files.join(' -> ')))
+
+	if (
+		matchedFiles.size === 0 &&
+		matchedTasks.size === 0 &&
+		matchedTests.size === 0 &&
+		finalPackageManifests.length === 0 &&
+		finalPackageDeps.length === 0 &&
+		finalCircularImports.length === 0
+	) {
 		return null
 	}
 
@@ -801,11 +959,11 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 			const routesToShow =
 				!fileMatched && rec.facts.routes.length > 1
 					? rec.facts.routes.filter(
-							r =>
-								r.path.toLowerCase().includes(targetLower) ||
-								(target.trim().startsWith('/') &&
-									Boolean(matchApiRoute(target.trim(), [{ path: r.path, method: r.method, filePath: f }]).matched))
-						)
+						r =>
+							r.path.toLowerCase().includes(targetLower) ||
+							(target.trim().startsWith('/') &&
+								Boolean(matchApiRoute(target.trim(), [{ path: r.path, method: r.method, filePath: f }]).matched))
+					)
 					: rec.facts.routes
 			const effectiveRoutes = routesToShow.length > 0 ? routesToShow : rec.facts.routes
 			for (const r of effectiveRoutes) {
@@ -1210,7 +1368,10 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		finalProvideInjects,
 		finalI18nCalls,
 		finalLocaleKeys,
-		finalStyleEntries
+		finalStyleEntries,
+		finalPackageManifests,
+		finalPackageDeps,
+		finalCircularImports
 	}
 }
 

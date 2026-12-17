@@ -185,7 +185,10 @@ export function renderSliceOutput(
 		finalProvideInjects,
 		finalI18nCalls,
 		finalLocaleKeys,
-		finalStyleEntries
+		finalStyleEntries,
+		finalPackageManifests,
+		finalPackageDeps,
+		finalCircularImports
 	} = collected
 
 	if (format === 'json') {
@@ -207,6 +210,9 @@ export function renderSliceOutput(
 				localeKeys: finalLocaleKeys.length > 0 ? finalLocaleKeys : undefined,
 				tokens: allMatchedTokens,
 				styles: finalStyleEntries.length > 0 ? finalStyleEntries : undefined,
+				packageManifests: finalPackageManifests.length > 0 ? finalPackageManifests : undefined,
+				packageDependencies: finalPackageDeps.length > 0 ? finalPackageDeps : undefined,
+				circularImports: finalCircularImports.length > 0 ? finalCircularImports : undefined,
 				relatedTests: sortedRelatedTests.length > 0 ? sortedRelatedTests : undefined,
 				relatedTestDetails: relatedTestDetails.length > 0 ? relatedTestDetails : undefined,
 				untestedModifiedSymbols: untestedModifiedSymbols.length > 0 ? untestedModifiedSymbols : undefined,
@@ -790,6 +796,105 @@ export function renderSliceOutput(
 				? [`  … and ${sortedRelatedTests.length - maxTestsShown} more test file(s)`]
 				: undefined
 		structuredSections.push({ title: 'Related Tests:', items: testItems, footerLines: testFooters })
+	}
+
+	if (finalPackageManifests.length > 0) {
+		const manifestItems: ISliceItem[] = []
+		const isScriptsFilter = targetLower === 'scripts' || targetLower === 'npm-scripts'
+		for (const m of finalPackageManifests.slice(0, Math.max(5, effectiveLimit))) {
+			const headerLabel = m.name
+				? `  ${m.manifestPath} (${m.name}${m.version ? `@${m.version}` : ''})`
+				: `  ${m.manifestPath}`
+			const leadLines = [headerLabel]
+			const detailLines: string[] = []
+
+			const matchingScripts = !isScriptsFilter && !m.manifestPath.toLowerCase().includes(targetLower) && !(m.name && m.name.toLowerCase().includes(targetLower))
+				? m.scripts.filter(
+						s => s.name.toLowerCase().includes(targetLower) || s.command.toLowerCase().includes(targetLower)
+					)
+				: m.scripts
+			const scriptsToShow = (matchingScripts.length > 0 ? matchingScripts : m.scripts).slice(0, Math.max(12, effectiveLimit))
+			for (const s of scriptsToShow) {
+				const lineStr = s.line ? ` [L${s.line}]` : ''
+				leadLines.push(`    script ${s.name}: ${s.command}${lineStr}`)
+			}
+			if (m.scripts.length > scriptsToShow.length) {
+				detailLines.push(`    … and ${m.scripts.length - scriptsToShow.length} more script(s)`)
+			}
+			detailLines.push(
+				`    dependencies: ${m.dependencies.length} runtime, ${m.devDependencies.length} dev, ${m.peerDependencies.length} peer`
+			)
+			manifestItems.push({
+				leadLines,
+				detailLines: detailLines.length > 0 ? detailLines : undefined
+			})
+		}
+		structuredSections.push({ title: 'Package Manifests & Scripts:', items: manifestItems })
+	}
+
+	if (finalPackageDeps.length > 0) {
+		const depItems: ISliceItem[] = []
+		const depFooters: string[] = []
+		const maxDeps = Math.max(12, effectiveLimit * 2)
+		const maxConsumersPerPkg = Math.max(25, effectiveLimit * 2)
+		for (const dep of finalPackageDeps.slice(0, maxDeps)) {
+			const declStr =
+				dep.declarations.length > 0
+					? dep.declarations
+							.map(d => `${d.manifestPath} (${d.kind}@${d.versionRange})${d.line ? `:L${d.line}` : ''}`)
+							.join(', ')
+					: 'none [warning: missing from package.json]'
+			const usedShown = dep.usedIn.slice(0, maxConsumersPerPkg)
+			const usedStr =
+				usedShown.length > 0
+					? usedShown
+							.map(u => {
+								if (u.specifiers.length === 0) return u.filePath
+								const specs = u.specifiers.slice(0, 4).join(', ')
+								const moreSpecs = u.specifiers.length > 4 ? ', …' : ''
+								return `${u.filePath} (${specs}${moreSpecs})`
+							})
+							.join(', ') + (dep.usedIn.length > usedShown.length ? ` (+${dep.usedIn.length - usedShown.length} more)` : '')
+					: 'none'
+			const leadLines = [
+				`  - ${dep.packageName}`,
+				`    declaredIn: ${declStr}`,
+				`    usedIn (${dep.usedIn.length}): ${usedStr}`
+			]
+			const detailLines: string[] = []
+			if (dep.diagnostics) {
+				for (const d of dep.diagnostics) {
+					detailLines.push(`    [warning] ${d.message}`)
+				}
+			}
+			depItems.push({
+				leadLines,
+				detailLines: detailLines.length > 0 ? detailLines : undefined
+			})
+		}
+		if (finalPackageDeps.length > maxDeps) {
+			depFooters.push(`  … and ${finalPackageDeps.length - maxDeps} more package dependency entries`)
+		}
+		structuredSections.push({
+			title: 'Package Dependencies:',
+			items: depItems,
+			footerLines: depFooters.length > 0 ? depFooters : undefined
+		})
+	}
+
+	if (finalCircularImports.length > 0) {
+		const cycleItems: ISliceItem[] = finalCircularImports.slice(0, Math.max(10, effectiveLimit)).map(c => ({
+			leadLines: [`  - [warning] ${c.files.join(' -> ')}`]
+		}))
+		const cycleFooters =
+			finalCircularImports.length > Math.max(10, effectiveLimit)
+				? [`  … and ${finalCircularImports.length - Math.max(10, effectiveLimit)} more circular import chain(s)`]
+				: undefined
+		structuredSections.push({
+			title: 'Circular Imports:',
+			items: cycleItems,
+			footerLines: cycleFooters
+		})
 	}
 
 	const taskItems: ISliceItem[] = []
