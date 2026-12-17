@@ -493,7 +493,7 @@ export async function handleWorkflowInspect(
 
 			const cleanRowStatus = normalizeTaskStatus(row.status.replace(/\*\*/g, ''))
 			const cleanTaskStatus = normalizeTaskStatus(matchingTask.status)
-			if (cleanRowStatus !== cleanTaskStatus || (row.priority && row.priority !== matchingTask.priority)) {
+			if ((row.status && cleanRowStatus !== cleanTaskStatus) || (row.priority && row.priority !== matchingTask.priority)) {
 				const issue: IDoctorIssue = {
 					severity: 'warning',
 					code: 'INDEX_METADATA_MISMATCH',

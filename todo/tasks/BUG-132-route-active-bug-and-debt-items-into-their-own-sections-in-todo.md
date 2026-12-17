@@ -1,14 +1,14 @@
 # [BUG-132] Route active BUG and DEBT items into their own sections in todo/INDEX.md
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.6.0-alpha`
-- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: `@katlux/mcp-workflow` (`packages/katlux-mcp-workflow/src/indexManager.ts`)
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T15:00:34.608Z
-- **Updated**: 2026-12-13
+- **Updated**: 2026-12-17
+- **Closed At**: 2026-12-17T22:57:24.771Z
 
 ---
 
@@ -28,7 +28,7 @@
 
 ## 3. Acceptance Criteria
 
-- [ ] Update syncTodoIndex() in packages/katlux-mcp-workflow/src/indexManager.ts to partition active items by prefix into Section 1 (Feature Backlog: TASK/RFC), Section 2 (Active Bugs & Defects: BUG), and Section 3 (Active Technical Debt: DEBT), rendering `*(None)*` only when a section is genuinely empty
-- [ ] Add unit tests in packages/katlux-mcp-workflow/tests/ covering multi-section todo/INDEX.md sync with mixed active TASK, BUG, and DEBT items as well as empty-section fallbacks
-- [ ] Regenerate todo/INDEX.md via katlux_workflow_inspect doctor/sync so active BUG-* items appear under Active Bugs & Defects instead of Feature Backlog
-- [ ] Run `npm run ai:check` and `npm run ai:test` with zero errors
+- [x] Update syncTodoIndex() in packages/katlux-mcp-workflow/src/indexManager.ts to partition active items by prefix into Section 1 (Feature Backlog: TASK/RFC), Section 2 (Active Bugs & Defects: BUG), and Section 3 (Active Technical Debt: DEBT), rendering `*(None)*` only when a section is genuinely empty
+- [x] Add unit tests in packages/katlux-mcp-workflow/tests/ covering multi-section todo/INDEX.md sync with mixed active TASK, BUG, and DEBT items as well as empty-section fallbacks
+- [x] Regenerate todo/INDEX.md via katlux_workflow_inspect doctor/sync so active BUG-* items appear under Active Bugs & Defects instead of Feature Backlog
+- [x] Run `npm run ai:check` and `npm run ai:test` with zero errors
