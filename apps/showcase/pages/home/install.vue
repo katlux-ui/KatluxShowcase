@@ -146,6 +146,9 @@
 				# Or configure specific assistants:
 				npx @katlux/toolkit@alpha katlux-ai-init --cursor
 				npx @katlux/toolkit@alpha katlux-ai-init --vscode
+				npx @katlux/toolkit@alpha katlux-ai-init --local
+				npx @katlux/toolkit@alpha katlux-ai-init --continue
+				npx @katlux/toolkit@alpha katlux-ai-init --cline
 
 		KTabs.sub-tabs
 			KTabItem(title="Cursor" :isOpen="true")
@@ -162,7 +165,7 @@
 						}
 
 			KTabItem(title="VS Code / GitHub Copilot")
-				p Automatically configured via #[code npx @katlux/toolkit@alpha katlux-ai-init --vscode] (writes #[code .vscode/mcp.json] and enables autostart in #[code .vscode/settings.json]). Or manually:
+				p Automatically configured via #[code npx @katlux/toolkit@alpha katlux-ai-init --vscode] (writes #[code .vscode/mcp.json], enables autostart in #[code .vscode/settings.json], and scaffolds local AI rules in #[code .continuerules], #[code .continue/mcpServers/katlux.yaml], #[code .clinerules], and #[code .github/copilot-instructions.md]). Or manually:
 				CodeBlock(lang="json")
 					pre.
 						// .vscode/mcp.json

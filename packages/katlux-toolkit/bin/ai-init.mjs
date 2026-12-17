@@ -10,19 +10,23 @@
  *   2. Scaffolds AGENTS.md and .agents/rules/rules.md (if missing)
  *   3. Configures Katlux MCP server in .agents/mcp_config.json (always)
  *   4. Optionally configures Cursor (.cursor/mcp.json & .cursorignore) with --cursor or --all
- *   5. Optionally configures VS Code (.vscode/mcp.json & .vscode/settings.json) with --vscode or --all
- *   6. Optionally adds "ai:check" script to package.json with --scripts
+ *   5. Optionally configures VS Code (.vscode/mcp.json & .vscode/settings.json) and local AI rules with --vscode or --all
+ *   6. Optionally configures local VS Code AI rules (.continuerules, .continue/mcpServers/katlux.yaml, .clinerules, .github/copilot-instructions.md) with --local, --continue, or --cline
+ *   7. Optionally adds "ai:check" script to package.json with --scripts
  *
  * Usage:
  *   npx @katlux/toolkit@alpha katlux-ai-init [options]
  *
  * Options:
  *   --cursor     Configure Cursor MCP (.cursor/mcp.json)
- *   --vscode     Configure VS Code Copilot MCP (.vscode/mcp.json)
- *   --all        Configure all IDEs (.agents, .cursor, .vscode)
+ *   --vscode     Configure VS Code Copilot MCP (.vscode/mcp.json) and local AI rules
+ *   --continue   Configure Continue local AI rules (.continuerules & .continue/mcpServers/katlux.yaml)
+ *   --cline      Configure Cline/Roo local AI rules (.clinerules)
+ *   --local      Configure all VS Code local AI rules (Continue, Cline, Copilot instructions)
+ *   --all        Configure all IDEs (.agents, .cursor, .vscode, and local AI rules)
  *   --scripts    Add token-efficient "ai:check" typechecker script to package.json
  *   --dry-run    Display changes without modifying any files
- *   --force      Overwrite local files even if locally modified
+ *   --force      Overwrite local skill and rule files even if locally modified
  *   --help, -h   Show this help message
  */
 
@@ -399,6 +403,114 @@ This file serves as the main entry point for AI agents to understand the workspa
 }
 
 /**
+ * Builds the compact (~350-token) Katlux Local AI Cheat Card for small 7B-32B models
+ * in Continue, Cline/Roo, and GitHub Copilot BYOK/Ollama.
+ */
+export function buildKatluxLocalCheatCard() {
+	return `# Katlux Local AI Cheat Card
+Use **Katlux** (@katlux/toolkit, @katlux/providers), not raw HTML.
+
+## Zero-Import & Standards
+- **Zero-Import:** K*, C*, E*, use* are auto-imported. NEVER import in .vue; NEVER emit raw <table>, <button>, <input>, <dialog>.
+- **Pug/Tokens:** <template lang="pug"> + Tabs + t('...'). <style lang="scss" scoped> with var(--primary-500), var(--border-radius-md); no style="..."; [data-preset~="name"].
+- **Ban:** NEVER read, list, search, or grep node_modules/**.
+
+## Core Symbols
+- **Layout:** KLayout, KPanel, KGrid, KTabs, KTabItem, KAccordion, KDropdown
+- **Form:** KButton, KTextbox, KTextarea, KCombobox, KCheckbox, KRadiobox, KDatePicker
+- **Data/UI:** KDatatable, KDataIterator, KTree, KGantt, KPagination, KModal, KAlert, KToast, KIcon, KLineChart, KBarChart, KPieChart
+- **Providers (:dataProvider="p", never :rows/:items):** CFlatClientDataProvider, CAPIFlatClientDataProvider, CAPIFlatServerDataProvider, CFlatServerDataProvider, CTreeClientDataProvider, CAPITreeServerDataProvider
+
+## MCP First
+- katlux_query({ query: "component:KDatatable" }) | provider:CAPIFlatServerDataProvider | token:color
+- katlux_inspect_project({ scope: "slice", target: "<symbol>", limit: 5, includeCode: true })
+- katlux_scaffold | katlux_validate_code({ code })
+`
+}
+
+/**
+ * Builds Continue workspace MCP server YAML (.continue/mcpServers/katlux.yaml).
+ */
+export function buildContinueMcpYaml({ mcpVersion, isMonorepo = false }) {
+	const command = isMonorepo ? 'node' : 'npx'
+	const argsLines = isMonorepo
+		? ['      - packages/katlux-mcp-core/bin/katlux-mcp-core.mjs']
+		: ['      - -y', `      - "@katlux/mcp-core@${mcpVersion}"`]
+
+	return [
+		'name: Katlux MCP',
+		'version: 0.0.1',
+		'schema: v1',
+		'mcpServers:',
+		'  - name: katlux',
+		`    command: ${command}`,
+		'    args:',
+		...argsLines,
+		''
+	].join('\n')
+}
+
+/**
+ * Scaffolds VS Code local AI rule files and Continue MCP YAML non-destructively
+ * unless force is true.
+ */
+export function scaffoldLocalAiRules({
+	projectRoot,
+	withContinue = false,
+	withCline = false,
+	withCopilot = false,
+	mcpVersion,
+	isMonorepo = false,
+	force = false,
+	dryRun = false
+}) {
+	const cheatCard = buildKatluxLocalCheatCard()
+	const targets = []
+
+	if (withContinue) {
+		targets.push({ relPath: '.continuerules', content: cheatCard })
+		targets.push({
+			relPath: '.continue/mcpServers/katlux.yaml',
+			content: buildContinueMcpYaml({ mcpVersion, isMonorepo })
+		})
+	}
+	if (withCline) {
+		targets.push({ relPath: '.clinerules', content: cheatCard })
+	}
+	if (withCopilot) {
+		targets.push({ relPath: '.github/copilot-instructions.md', content: cheatCard })
+	}
+
+	const created = []
+	const overwritten = []
+	const preserved = []
+
+	for (const { relPath, content } of targets) {
+		const absPath = resolve(projectRoot, relPath)
+		const existed = existsSync(absPath)
+
+		if (existed && !force) {
+			preserved.push(relPath)
+			continue
+		}
+
+		if (!dryRun) {
+			const parentDir = dirname(absPath)
+			if (!existsSync(parentDir)) mkdirSync(parentDir, { recursive: true })
+			writeFileSync(absPath, content, 'utf-8')
+		}
+
+		if (existed) {
+			overwritten.push(relPath)
+		} else {
+			created.push(relPath)
+		}
+	}
+
+	return { created, overwritten, preserved }
+}
+
+/**
  * Injects token-efficient typechecker into package.json preserving formatting.
  */
 export function injectPackageScript({ projectRoot, dryRun = false }) {
@@ -540,11 +652,14 @@ ${BOLD}Usage:${RESET}
 
 ${BOLD}Options:${RESET}
   ${CYAN}--cursor${RESET}     Configure Cursor MCP (.cursor/mcp.json) and .cursorignore
-  ${CYAN}--vscode${RESET}     Configure VS Code Copilot MCP (.vscode/mcp.json & .vscode/settings.json)
-  ${CYAN}--all${RESET}        Configure all IDEs (.agents, .cursor, .vscode)
+  ${CYAN}--vscode${RESET}     Configure VS Code Copilot MCP (.vscode/mcp.json, .vscode/settings.json) and local AI rules
+  ${CYAN}--continue${RESET}   Configure Continue local AI rules (.continuerules & .continue/mcpServers/katlux.yaml)
+  ${CYAN}--cline${RESET}      Configure Cline/Roo local AI rules (.clinerules)
+  ${CYAN}--local${RESET}      Configure all VS Code local AI rules (Continue, Cline, Copilot instructions)
+  ${CYAN}--all${RESET}        Configure all IDEs (.agents, .cursor, .vscode, and local AI rules)
   ${CYAN}--scripts${RESET}    Inject token-efficient "ai:check" script into package.json
   ${CYAN}--dry-run${RESET}    Preview all changes without writing to disk
-  ${CYAN}--force${RESET}      Overwrite skill files even if locally modified
+  ${CYAN}--force${RESET}      Overwrite skill and rule files even if locally modified
   ${CYAN}--help, -h${RESET}   Show this help screen
 `)
 		return 0
@@ -552,8 +667,13 @@ ${BOLD}Options:${RESET}
 
 	const dryRun = args.includes('--dry-run') || options.dryRun || false
 	const force = args.includes('--force') || options.force || false
-	const withCursor = args.includes('--cursor') || args.includes('--all') || options.cursor || false
-	const withVsCode = args.includes('--vscode') || args.includes('--all') || options.vscode || false
+	const withAll = args.includes('--all') || options.all || false
+	const withCursor = args.includes('--cursor') || withAll || options.cursor || false
+	const withVsCode = args.includes('--vscode') || withAll || options.vscode || false
+	const withLocal = args.includes('--local') || withAll || withVsCode || options.local || false
+	const withContinue = args.includes('--continue') || withLocal || options.continue || false
+	const withCline = args.includes('--cline') || withLocal || options.cline || false
+	const withCopilot = withLocal || options.copilot || false
 	const withScripts = args.includes('--scripts') || options.scripts || false
 
 	const localMcpPath = resolve(projectRoot, 'packages/katlux-mcp-core/bin/katlux-mcp-core.mjs')
@@ -673,6 +793,31 @@ ${BOLD}Options:${RESET}
 		}
 	} else {
 		log(DIM, '  info', `Run with --vscode to configure VS Code (.vscode/mcp.json & .vscode/settings.json)`)
+	}
+
+	// 5b. Configure VS Code local AI rules (Continue, Cline/Roo, Copilot BYOK/Ollama)
+	if (withContinue || withCline || withCopilot) {
+		const localRules = scaffoldLocalAiRules({
+			projectRoot,
+			withContinue,
+			withCline,
+			withCopilot,
+			mcpVersion,
+			isMonorepo,
+			force,
+			dryRun
+		})
+		for (const file of localRules.created) {
+			log(GREEN, '  created', `${file} ${DIM}(Katlux Local AI Cheat Card / MCP config)${RESET}`)
+		}
+		for (const file of localRules.overwritten) {
+			log(YELLOW, '  overwritten', `${file} ${DIM}(--force)${RESET}`)
+		}
+		for (const file of localRules.preserved) {
+			log(DIM, '  preserved', `${file} (already exists; use --force to overwrite)`)
+		}
+	} else {
+		log(DIM, '  info', `Run with --local (or --continue / --cline / --vscode) for local AI rules (.continuerules, .clinerules, .github/copilot-instructions.md)`)
 	}
 
 	// 6. Scripts injection if requested

@@ -7,10 +7,12 @@
 	KGrid(direction="column" gap="lg")
 		KPanel
 			template(#header) ⚡ Automatic CLI Setup (Katlux Nuxt Projects)
-			p Inside any project using #[code @katlux/toolkit], run #[code katlux-ai-init] to sync AI skills, scaffold #[code AGENTS.md] / #[code .agents/rules/rules.md] (including the #[code node_modules] prohibition), and configure IDE MCP &amp; AI exclusions (#[code .cursorignore], VS Code #[code search.exclude] / #[code files.exclude]):
+			p Inside any project using #[code @katlux/toolkit], run #[code katlux-ai-init] to sync AI skills, scaffold #[code AGENTS.md] / #[code .agents/rules/rules.md] (including the #[code node_modules] prohibition), and configure IDE MCP, local AI rules (#[code .continuerules], #[code .clinerules], #[code .github/copilot-instructions.md]), &amp; AI exclusions (#[code .cursorignore], VS Code #[code search.exclude] / #[code files.exclude]):
 			CodeBlock(lang="bash")
 				pre.
 					npx @katlux/toolkit@alpha katlux-ai-init --all
+					# Or target local VS Code AI assistants (Continue, Cline/Roo, Copilot BYOK/Ollama):
+					npx @katlux/toolkit@alpha katlux-ai-init --local
 
 		KPanel
 			template(#header) 🔧 Manual IDE Configuration
@@ -38,6 +40,19 @@
 							    }
 							  }
 							}
+				KTabItem(title="Continue / Cline / Local AI")
+					p Generate the compact Katlux Local AI Cheat Card (#[code .continuerules], #[code .clinerules], #[code .github/copilot-instructions.md]) and Continue MCP YAML (#[code .continue/mcpServers/katlux.yaml]) with #[code --local] (or individually via #[code --continue] / #[code --cline], also included in #[code --vscode] / #[code --all]):
+					CodeBlock(lang="yaml")
+						pre.
+							name: Katlux MCP
+							version: 0.0.1
+							schema: v1
+							mcpServers:
+							  - name: katlux
+							    command: npx
+							    args:
+							      - -y
+							      - "@katlux/mcp-core@alpha"
 				KTabItem(title="Context Size & Budget")
 					p Tune #[code KATLUX_MCP_BUDGET] to match your model's context window (#[code compact] ~850 tokens for tighter context windows, #[code balanced] default ~900–2400 tokens, #[code max] ~1200–2750 tokens). If your IDE spawns MCP servers from #[code $HOME] or #[code /], also set #[code cwd] to your project root:
 					CodeBlock(lang="json")

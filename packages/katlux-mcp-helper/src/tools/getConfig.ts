@@ -251,19 +251,26 @@ const customersProvider = new CAPIFlatServerDataProvider({ apiUrl: '/api/custome
 		summary:
 			'Bootstrap AI skills, AGENTS.md, and IDE MCP configurations (Cursor, VS Code Copilot, Antigravity) using `katlux-ai-init`.',
 		commands: [
-			'npx @katlux/toolkit@alpha katlux-ai-init --all          # Sync .agents/, Cursor, and VS Code configs',
+			'npx @katlux/toolkit@alpha katlux-ai-init --all          # Sync .agents/, Cursor, VS Code, and local AI configs',
 			'npx @katlux/toolkit@alpha katlux-ai-init --cursor       # Configure .cursor/mcp.json and .cursorignore',
-			'npx @katlux/toolkit@alpha katlux-ai-init --vscode       # Configure .vscode/mcp.json and .vscode/settings.json',
+			'npx @katlux/toolkit@alpha katlux-ai-init --vscode       # Configure .vscode/mcp.json, .vscode/settings.json, and local AI rules',
+			'npx @katlux/toolkit@alpha katlux-ai-init --local        # Configure Continue, Cline/Roo, and Copilot instructions with compact cheat card',
+			'npx @katlux/toolkit@alpha katlux-ai-init --continue     # Configure .continuerules and .continue/mcpServers/katlux.yaml',
+			'npx @katlux/toolkit@alpha katlux-ai-init --cline        # Configure .clinerules for Cline/Roo',
 			'npx @katlux/toolkit@alpha katlux-ai-init --scripts      # Inject token-efficient "ai:check" script in package.json',
 			'npx @katlux/toolkit@alpha katlux-ai-init --dry-run      # Preview without writing files',
-			'npx @katlux/toolkit@alpha katlux-ai-init --force        # Overwrite locally modified skill files'
+			'npx @katlux/toolkit@alpha katlux-ai-init --force        # Overwrite locally modified skill and rule files'
 		],
 		files: [
 			{ path: '.agents/skills/katlux-*', description: 'Modular Katlux skill references with hash protection' },
 			{ path: 'AGENTS.md', description: 'Primary AI agent entry point and node_modules prohibition rules' },
 			{ path: '.agents/rules/rules.md', description: 'Project development and verification standards' },
 			{ path: '.cursor/mcp.json', description: 'Cursor MCP server entry pointing to @katlux/mcp-core@alpha' },
-			{ path: '.vscode/mcp.json', description: 'VS Code Copilot stdio server entry ("servers" schema)' }
+			{ path: '.vscode/mcp.json', description: 'VS Code Copilot stdio server entry ("servers" schema)' },
+			{ path: '.continuerules', description: 'Always-on compact Katlux Local AI Cheat Card for Continue' },
+			{ path: '.continue/mcpServers/katlux.yaml', description: 'Continue workspace MCP server YAML entry' },
+			{ path: '.clinerules', description: 'Always-on compact Katlux Local AI Cheat Card for Cline/Roo' },
+			{ path: '.github/copilot-instructions.md', description: 'Always-on compact Katlux Local AI Cheat Card for Copilot BYOK/Ollama' }
 		],
 		notes: [
 			'Register only ONE MCP host entry (@katlux/mcp-core@alpha); it auto-discovers @katlux/mcp-helper and @katlux/mcp-workflow.',

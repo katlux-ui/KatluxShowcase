@@ -24,12 +24,15 @@ Use **one** MCP host entry (`@katlux/mcp-core`) in your editor. Core builds an i
 Inside projects using `@katlux/toolkit`, run `katlux-ai-init` instead of hand-editing config files:
 
 ```bash
-# Sync .agents/skills/, AGENTS.md (with node_modules prohibition), .agents/mcp_config.json, Cursor (.cursor/mcp.json & .cursorignore), and VS Code (.vscode/mcp.json & .vscode/settings.json)
+# Sync .agents/skills/, AGENTS.md (with node_modules prohibition), .agents/mcp_config.json, Cursor, VS Code, and local AI rules
 npx @katlux/toolkit@alpha katlux-ai-init --all
 
-# Target a single editor or inject package.json "ai:check"
+# Target specific editors/assistants or inject package.json "ai:check"
 npx @katlux/toolkit@alpha katlux-ai-init --cursor
 npx @katlux/toolkit@alpha katlux-ai-init --vscode --scripts
+npx @katlux/toolkit@alpha katlux-ai-init --local
+npx @katlux/toolkit@alpha katlux-ai-init --continue
+npx @katlux/toolkit@alpha katlux-ai-init --cline
 npx @katlux/toolkit@alpha katlux-ai-init --dry-run
 ```
 
