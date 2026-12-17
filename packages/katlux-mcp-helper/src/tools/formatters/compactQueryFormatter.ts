@@ -5,8 +5,98 @@ import type {
 	IEncryptionMigrationStep,
 	IPresetContractEmit,
 	IPresetContractProp,
-	ITopicGuideSpec
+	ITopicGuideSpec,
+	ITypeDefinition
 } from '../../types/index.js'
+import typesData from '../../data/types.manifest.json' with { type: 'json' }
+
+const COMPONENT_RULES_HEADER =
+	'Rules: Zero-Import (no K*/C*/E*/use* value imports in Vue SFCs) | Bind :dataProvider (never :rows/:items) | Template: <template lang="pug"> + Tabs'
+const PROVIDER_RULES_HEADER =
+	'Rules: Zero-Import in Vue SFCs (TS import from @katlux/providers) | Bind via :dataProvider="provider" | Template: <template lang="pug"> + Tabs'
+const MAX_LINKED_TYPES = 5
+const MAX_LINKED_FIELDS = 8
+
+function collapseTypeDefinition(def: ITypeDefinition): string {
+	const raw = (def.definition || '').trim()
+	if (!raw) return def.name
+
+	if (def.kind === 'interface') {
+		const braceStart = raw.indexOf('{')
+		const braceEnd = raw.lastIndexOf('}')
+		if (braceStart !== -1 && braceEnd > braceStart) {
+			const innerLines = raw
+				.slice(braceStart + 1, braceEnd)
+				.split('\n')
+				.map(l => l.trim().replace(/;$/, ''))
+				.filter(Boolean)
+			const shown = innerLines.slice(0, MAX_LINKED_FIELDS)
+			const extra = innerLines.length - shown.length
+			const suffix = extra > 0 ? `; ... (+${extra} more; query type:${def.name})` : ''
+			return `{ ${shown.join('; ')}${suffix} }`
+		}
+	}
+
+	if (def.kind === 'enum') {
+		const braceStart = raw.indexOf('{')
+		const braceEnd = raw.lastIndexOf('}')
+		if (braceStart !== -1 && braceEnd > braceStart) {
+			const entries = raw
+				.slice(braceStart + 1, braceEnd)
+				.split('\n')
+				.map(l => l.trim().replace(/,$/, '').replace(/\s*=\s*/g, '='))
+				.filter(Boolean)
+			const shown = entries.slice(0, MAX_LINKED_FIELDS)
+			const extra = entries.length - shown.length
+			const suffix = extra > 0 ? `, ... (+${extra} more)` : ''
+			return `enum { ${shown.join(', ')}${suffix} }`
+		}
+	}
+
+	const collapsed = raw
+		.replace(/^export\s+(?:type|interface|enum|class)\s+[A-Za-z0-9_<>,=\s]+?=\s*/, '')
+		.replace(/\s+/g, ' ')
+		.trim()
+	return collapsed.length > 180 ? `${collapsed.slice(0, 177)}... (query type:${def.name})` : collapsed
+}
+
+function formatLinkedTypeLines(typeSources: unknown[]): string[] {
+	const manifest = typesData as unknown as Record<string, ITypeDefinition>
+	const orderedNames: string[] = []
+	const seen = new Set<string>()
+	let mentionsDataProvider = false
+
+	for (const src of typeSources) {
+		if (!src) continue
+		const text = typeof src === 'string' ? src : String(src)
+		if (/\bADataProvider\b/.test(text)) {
+			mentionsDataProvider = true
+		}
+		const matches = text.match(/\b[A-Z][A-Za-z0-9_]+\b/g)
+		if (!matches) continue
+		for (const sym of matches) {
+			if (!seen.has(sym) && manifest[sym]) {
+				seen.add(sym)
+				orderedNames.push(sym)
+			}
+		}
+	}
+
+	const lines: string[] = []
+	if (mentionsDataProvider) {
+		lines.push(
+			'  ADataProvider (@katlux/providers): CFlatClientDataProvider | CAPIFlatServerDataProvider | CTreeClientDataProvider | CAPITreeServerDataProvider'
+		)
+	}
+
+	const remainingSlots = Math.max(0, MAX_LINKED_TYPES - lines.length)
+	for (const name of orderedNames.slice(0, remainingSlots)) {
+		const def = manifest[name]
+		lines.push(`  ${name} (${def.package}): ${collapseTypeDefinition(def)}`)
+	}
+
+	return lines
+}
 
 /**
  * Lossless compact text formatter for katlux_query responses.
@@ -259,6 +349,7 @@ function formatComponent(raw: unknown): string {
 		const desc = data.description ? ` — ${data.description}` : ''
 		lines.push(`[component] ${data.name || data.component}${cat}${desc}`)
 	}
+	lines.push(COMPONENT_RULES_HEADER)
 
 	if (Array.isArray(data.props) && data.props.length > 0) {
 		lines.push('Props:')
@@ -301,6 +392,16 @@ function formatComponent(raw: unknown): string {
 		for (const bp of data.bestPractices) {
 			lines.push(`  - ${bp}`)
 		}
+	}
+
+	const linkedTypes = formatLinkedTypeLines([
+		...(Array.isArray(data.props) ? data.props.map(p => p.type) : []),
+		...(Array.isArray(data.events) ? data.events.map(e => e.payload) : []),
+		...(Array.isArray(data.slots) ? data.slots.map(s => s.props) : [])
+	])
+	if (linkedTypes.length > 0) {
+		lines.push('Linked Types:')
+		lines.push(...linkedTypes)
 	}
 
 	return lines.join('\n')
@@ -375,6 +476,7 @@ function formatProvider(data: IProviderPayload): string {
 	const typeStr = data.type ? ` (${data.type})` : ''
 	const desc = data.description ? ` — ${data.description}` : ''
 	lines.push(`[provider] ${data.name}${typeStr}${desc}`)
+	lines.push(PROVIDER_RULES_HEADER)
 
 	if (Array.isArray(data.constructorOptions) && data.constructorOptions.length > 0) {
 		lines.push('Constructor Options:')
@@ -404,6 +506,15 @@ function formatProvider(data: IProviderPayload): string {
 		for (const bp of data.bestPractices) {
 			lines.push(`  - ${bp}`)
 		}
+	}
+
+	const linkedTypes = formatLinkedTypeLines([
+		...(Array.isArray(data.constructorOptions) ? data.constructorOptions.map(o => o.type) : []),
+		...(Array.isArray(data.methods) ? data.methods.map(m => m.signature) : [])
+	])
+	if (linkedTypes.length > 0) {
+		lines.push('Linked Types:')
+		lines.push(...linkedTypes)
 	}
 
 	return lines.join('\n')

@@ -31,7 +31,7 @@ export function renderTreeMasterDetail(
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { CTreeClientDataProvider, type ITreeNode } from '@katlux/providers'
+import type { ITreeNode } from '@katlux/providers'
 
 interface ${entity}Node extends ITreeNode {
   name: string
@@ -82,7 +82,7 @@ KPanel(title="${entity} Hierarchy")
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { CTreeClientDataProvider, type ITreeNode } from '@katlux/providers'
+import type { ITreeNode } from '@katlux/providers'
 
 interface ${entity}Node extends ITreeNode {
   name: string

@@ -13,7 +13,7 @@ Use **one** MCP host entry (`@katlux/mcp-core`) in your editor. Core builds an i
 
 | Project Type | Packages to Install | What Activates |
 | :--- | :--- | :--- |
-| **Katlux UI / Nuxt App** | `npm install -D @katlux/mcp-helper@alpha` | Installs `@katlux/mcp-core` automatically + adds `katlux_query`, `katlux_scaffold`, `katlux_validate_code`, and `providers` / `presets` inspection scopes |
+| **Katlux UI / Nuxt App** | `npm install -D @katlux/mcp-helper@alpha` | Installs `@katlux/mcp-core` automatically + adds `katlux_query` (with constraint headers, linked type signatures, and fuzzy/synonym resolution), `katlux_scaffold`, `katlux_validate_code` (with drop-in replacement fix hints), and `providers` / `presets` inspection scopes |
 | **Non-Katlux TS / JS / Vue / SQL Repo** | `npm install -D @katlux/mcp-core@alpha` | Core only (`katlux_inspect_project`, `katlux_batch`) — zero Katlux UI noise |
 | **Opt-In Task Management** | `npm install -D @katlux/mcp-workflow@alpha` | Adds `katlux_workflow_init`, `katlux_workflow_task`, and `katlux_workflow_inspect` |
 

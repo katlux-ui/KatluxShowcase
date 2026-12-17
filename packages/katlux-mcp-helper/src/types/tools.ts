@@ -239,3 +239,9 @@ export interface ITopicGuideSpec {
 	notes?: string[]
 }
 
+export interface IFuzzyMatchOptions {
+	maxDist?: number
+	maxRatio?: number
+	normalize?: boolean
+}
+

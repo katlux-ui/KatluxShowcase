@@ -106,7 +106,7 @@ export const KATLUX_HELPER_TOOLS: IMcpPluginTool[] = [
 	{
 		name: 'katlux_validate_code',
 		description:
-			'Self-correction linter. Validates Pug/Vue snippets or workspace files against Katlux component APIs, checking for wrong props, missing data providers, hardcoded hex colors, inline styles, preset contracts, and deprecated symbols.',
+			'Self-correction linter. Validates Pug/Vue snippets or workspace files against Katlux component APIs and emits drop-in replacement fix hints for top-level Katlux imports, :rows/:items on DataProvider components, raw HTML template tags, hardcoded hex colors, wrong props, inline styles, preset contracts, and deprecated symbols.',
 		inputSchema: {
 			type: 'object',
 			properties: {

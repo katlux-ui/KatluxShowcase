@@ -2,14 +2,20 @@ import { describe, expect, it } from 'vitest'
 import { handleScaffold } from '../src/tools/scaffold/index.js'
 import { handleValidateCode } from '../src/tools/validateCode.js'
 
-function assertValidScaffold(code: string, label: string, filePath?: string) {
-	const res = handleValidateCode(
-		filePath ? { code: undefined, filePath } : { code }
-	)
+function assertValidScaffold(code: string, label: string, format: 'pug' | 'html' = 'pug') {
+	const res = handleValidateCode({ code })
 	const parsed = JSON.parse(res.content[0].text)
-	expect(parsed.issues, `${label} had issues: ${JSON.stringify(parsed.issues)}`).toEqual([])
-	expect(parsed.issueCount, `${label} issueCount`).toBe(0)
 	expect(parsed.valid, `${label} valid`).toBe(true)
+	if (format === 'pug') {
+		expect(parsed.issues, `${label} had issues: ${JSON.stringify(parsed.issues)}`).toEqual([])
+		expect(parsed.issueCount, `${label} issueCount`).toBe(0)
+	} else {
+		const unexpected = parsed.issues.filter(
+			(i: { severity: string; message: string }) =>
+				!(i.severity === 'warning' && i.message.includes('<template lang="pug">'))
+		)
+		expect(unexpected, `${label} had unexpected issues: ${JSON.stringify(unexpected)}`).toEqual([])
+	}
 }
 
 describe('katlux_scaffold -> katlux_validate_code round-trip compliance', () => {
@@ -40,7 +46,7 @@ describe('katlux_scaffold -> katlux_validate_code round-trip compliance', () => 
 						density
 					})
 					expect(res.isError).toBeUndefined()
-					assertValidScaffold(res.content[0].text, `page:${template}:${format}:${density}`)
+					assertValidScaffold(res.content[0].text, `page:${template}:${format}:${density}`, format)
 				})
 			}
 		}
@@ -70,7 +76,7 @@ describe('katlux_scaffold -> katlux_validate_code round-trip compliance', () => 
 						density
 					})
 					expect(res.isError).toBeUndefined()
-					assertValidScaffold(res.content[0].text, `component:${component}:${format}:${density}`)
+					assertValidScaffold(res.content[0].text, `component:${component}:${format}:${density}`, format)
 				})
 			}
 		}
@@ -91,7 +97,8 @@ describe('katlux_scaffold -> katlux_validate_code round-trip compliance', () => 
 					expect(res.isError).toBeUndefined()
 					assertValidScaffold(
 						res.content[0].text,
-						`preset-component:${component}:${format}:${density}`
+						`preset-component:${component}:${format}:${density}`,
+						format
 					)
 				})
 			}

@@ -81,6 +81,7 @@ export interface IValidationIssue {
 	line?: number
 	message: string
 	suggestion?: string
+	replacement?: string
 }
 
 export interface IValidationResult {

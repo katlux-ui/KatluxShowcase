@@ -53,7 +53,7 @@ export function renderDatatableWithFilters(
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy, ' : ''}CFlatClientDataProvider, type IDataFilter, EDataFilterOperator } from '@katlux/providers'
+import type { IDataFilter } from '@katlux/providers'
 
 const searchQuery = ref<string>('')
 const selectedCategory = ref<string>('')
@@ -147,7 +147,7 @@ KPanel(title="${entityPlural} Management")
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy, ' : ''}CFlatClientDataProvider, type IDataFilter, EDataFilterOperator } from '@katlux/providers'
+import type { IDataFilter } from '@katlux/providers'
 
 const searchQuery = ref<string>('')
 const selectedCategory = ref<string>('')
@@ -251,7 +251,7 @@ function resetFilters(): void {
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy, ' : ''}CFlatClientDataProvider, type IDataFilter, EDataFilterOperator, type IKDatatableAction } from '@katlux/providers'
+import type { IDataFilter, IKDatatableAction } from '@katlux/providers'
 
 const searchQuery = ref<string>('')
 const selectedCategory = ref<string>('')
@@ -363,7 +363,7 @@ KPanel(title="${entityPlural} Management")
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy, ' : ''}CFlatClientDataProvider, type IDataFilter, EDataFilterOperator, type IKDatatableAction } from '@katlux/providers'
+import type { IDataFilter, IKDatatableAction } from '@katlux/providers'
 
 const searchQuery = ref<string>('')
 const selectedCategory = ref<string>('')
