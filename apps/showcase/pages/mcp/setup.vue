@@ -54,7 +54,7 @@
 							      - -y
 							      - "@katlux/mcp-core@alpha"
 				KTabItem(title="Context Size & Budget")
-					p Tune #[code KATLUX_MCP_BUDGET] to match your model's context window (#[code compact] ~850 tokens for tighter context windows, #[code balanced] default ~900–2400 tokens, #[code max] ~1200–2750 tokens). If your IDE spawns MCP servers from #[code $HOME] or #[code /], also set #[code cwd] to your project root:
+					p Tune #[code KATLUX_MCP_BUDGET] to match your model's context window (#[code compact] ~850 tokens for tighter context windows, #[code balanced] default ~900–2400 tokens, #[code max] ~1200–2750 tokens). For local 7B–32B coding models on Ollama or llama.cpp, set #[code KATLUX_MCP_MODE=local] to flatten tool JSON schemas (zero #[code oneOf]/#[code anyOf] or nested batch arrays), emit ultra-short instructions, and activate #[code compact] output automatically. If your IDE spawns MCP servers from #[code $HOME] or #[code /], also set #[code cwd] to your project root:
 					CodeBlock(lang="json")
 						pre.
 							{
@@ -63,7 +63,7 @@
 							      "command": "npx",
 							      "cwd": "/path/to/your-project",
 							      "args": ["-y", "@katlux/mcp-core@alpha"],
-							      "env": { "KATLUX_MCP_BUDGET": "compact" }
+							      "env": { "KATLUX_MCP_MODE": "local" }
 							    }
 							  }
 							}

@@ -5,7 +5,7 @@ import { handleScaffold } from './tools/scaffold.js'
 import { handleValidateCode } from './tools/validateCode.js'
 import { handleQuery } from './tools/query.js'
 import { katluxEnricher } from './analyzers/katluxEnricher.js'
-import { KATLUX_HELPER_TOOLS } from './toolDefinitions.js'
+import { getHelperTools } from './toolDefinitions.js'
 import type {
 	IUnifiedScaffoldOptions,
 	IValidateCodeArgs,
@@ -37,7 +37,7 @@ export function createKatluxHelperPlugin(): IMcpPlugin {
 		version: pkg.version,
 		description: 'Katlux UI Toolkit & Data Providers MCP Plugin',
 		isActiveForWorkspace: (root: string) => hasKatluxPackages(root),
-		getTools: () => KATLUX_HELPER_TOOLS,
+		getTools: (ctx) => getHelperTools(ctx?.mode),
 		handleTool: (name, args, hostCtx) => dispatchHelperTool(name, args, hostCtx),
 		enricher: {
 			...katluxEnricher,

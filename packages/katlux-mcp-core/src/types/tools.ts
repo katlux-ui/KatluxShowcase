@@ -58,6 +58,8 @@ export interface IMcpToolResult {
 	[key: string]: unknown
 }
 
+export type TMcpMode = 'standard' | 'local'
+
 export type TTokenBudgetProfile = 'compact' | 'balanced' | 'max'
 
 export interface IInspectBudgetConfig {

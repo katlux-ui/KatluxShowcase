@@ -24,7 +24,7 @@ import { handleSlice } from './inspectProject/sliceScope.js'
 import { handleDiff } from './inspectProject/diffScope.js'
 import { handleTests } from './inspectProject/testsScope.js'
 import { handleFiles } from './inspectProject/filesScope.js'
-import type { IInspectProjectArgs, IMcpToolResult } from '../types/tools.js'
+import type { IInspectProjectArgs, IMcpToolResult, TMcpMode } from '../types/tools.js'
 import type { IActivePluginInfo, IWorkspaceEnricher } from '../plugin/types.js'
 
 export {
@@ -41,8 +41,35 @@ export {
 
 export const CORE_INSPECT_SCOPES = ['overview', 'stats', 'components', 'types', 'sql', 'slice', 'diff', 'tests', 'files'] as const
 
-export function buildInspectProjectInputSchema(extraScopes: string[] = []): Record<string, unknown> {
+export function buildInspectProjectInputSchema(
+	extraScopes: string[] = [],
+	mode: TMcpMode = 'standard'
+): Record<string, unknown> {
 	const allScopes = Array.from(new Set([...CORE_INSPECT_SCOPES, ...extraScopes]))
+	if (mode === 'local') {
+		return {
+			type: 'object',
+			properties: {
+				scope: {
+					type: 'string',
+					enum: allScopes,
+					description: `Scope (${allScopes.join('|')})`
+				},
+				target: {
+					type: 'string',
+					description: 'Symbol, path, text:<query>, or git ref'
+				},
+				includeCode: {
+					type: 'boolean',
+					description: 'Include source snippet'
+				},
+				limit: {
+					type: 'number',
+					description: 'Max items'
+				}
+			}
+		}
+	}
 	return {
 		type: 'object',
 		properties: {

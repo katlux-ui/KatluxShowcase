@@ -4,6 +4,7 @@
 
 import { safeReadFile } from '../../utils/pathConfinement.js'
 import { redactSourceSecrets } from '../../introspection/redact.js'
+import { getActiveMcpMode } from '../../mode.js'
 import type { IInspectBudgetConfig, TTokenBudgetProfile } from '../../types/tools.js'
 
 export const INSPECT_BUDGET_PROFILES: Record<TTokenBudgetProfile, IInspectBudgetConfig> = {
@@ -39,20 +40,24 @@ export const MAX_CODE_TEXT_CHARS = INSPECT_BUDGET_PROFILES.balanced.codeChars
 const SUMMARY_SCOPES = new Set(['overview', 'stats', 'sql'])
 
 export function resolveInspectBudgetProfile(
-	rawProfile: string | undefined = process.env.KATLUX_MCP_BUDGET
+	rawProfile: string | undefined = process.env.KATLUX_MCP_BUDGET,
+	rawMode: string | undefined = getActiveMcpMode() ?? process.env.KATLUX_MCP_MODE
 ): IInspectBudgetConfig {
 	const normalized = rawProfile?.trim().toLowerCase()
 	if (normalized === 'compact') return INSPECT_BUDGET_PROFILES.compact
 	if (normalized === 'max') return INSPECT_BUDGET_PROFILES.max
+	if (normalized === 'balanced') return INSPECT_BUDGET_PROFILES.balanced
+	if (rawMode?.trim().toLowerCase() === 'local') return INSPECT_BUDGET_PROFILES.compact
 	return INSPECT_BUDGET_PROFILES.balanced
 }
 
 export function getScopeCharBudget(
 	scope: string,
 	includeCode: boolean = false,
-	rawProfile?: string
+	rawProfile?: string,
+	rawMode?: string
 ): number {
-	const cfg = resolveInspectBudgetProfile(rawProfile)
+	const cfg = resolveInspectBudgetProfile(rawProfile, rawMode)
 	if (includeCode) return cfg.codeChars
 	return SUMMARY_SCOPES.has(scope) ? cfg.summaryChars : cfg.structuralChars
 }

@@ -1,4 +1,4 @@
-import type { IMcpPluginTool } from '@katlux/mcp-core'
+import { resolveMcpMode, type IMcpPluginTool, type TMcpMode } from '@katlux/mcp-core'
 
 export const KATLUX_HELPER_TOOLS: IMcpPluginTool[] = [
 	{
@@ -125,4 +125,106 @@ export const KATLUX_HELPER_TOOLS: IMcpPluginTool[] = [
 		}
 	}
 ]
+
+export const KATLUX_HELPER_LOCAL_TOOLS: IMcpPluginTool[] = [
+	{
+		name: 'katlux_query',
+		description: 'Query Katlux components, props, types, providers, composables, tokens, icons, or presets.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				query: {
+					type: 'string',
+					description: 'Query e.g. component:KButton, type:IDataFilter, provider:all, token:color'
+				},
+				filter: {
+					type: 'string',
+					description: 'Filter props, slots, events, or category'
+				}
+			},
+			required: ['query']
+		},
+		annotations: {
+			title: 'Query Katlux Knowledge Base',
+			readOnlyHint: true,
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: false
+		}
+	},
+	{
+		name: 'katlux_scaffold',
+		description: 'Generate Katlux component, provider, page, or preset code.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				kind: {
+					type: 'string',
+					enum: ['component', 'provider', 'page', 'preset', 'preset-component'],
+					description: 'Scaffold target'
+				},
+				component: {
+					type: 'string',
+					description: 'Component name (e.g. KDatatable)'
+				},
+				provider: {
+					type: 'string',
+					description: 'Provider class (e.g. CAPIFlatServerDataProvider)'
+				},
+				template: {
+					type: 'string',
+					enum: [
+						'datatable-page',
+						'form-with-validation',
+						'tree-explorer',
+						'chart-dashboard',
+						'empty-page',
+						'datatable-with-filters',
+						'datatable-bulk-actions',
+						'modal-crud-form',
+						'tree-master-detail'
+					],
+					description: 'Page template'
+				},
+				entityName: { type: 'string', description: 'Entity name (e.g. Customer)' },
+				features: {
+					type: 'string',
+					description: 'Comma-separated features (caching,encryption,pagination)'
+				},
+				name: { type: 'string', description: 'Preset name (kebab-case)' },
+				format: { type: 'string', enum: ['pug', 'html'], description: 'Template syntax' },
+				density: { type: 'string', enum: ['minimal', 'full'], description: 'Output density' }
+			}
+		},
+		annotations: {
+			title: 'Scaffold Katlux Code & Presets',
+			readOnlyHint: false,
+			destructiveHint: false,
+			idempotentHint: false,
+			openWorldHint: false
+		}
+	},
+	{
+		name: 'katlux_validate_code',
+		description: 'Validate Pug or Vue code against Katlux APIs.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				code: { type: 'string', description: 'Pug or Vue code to validate' },
+				filePath: { type: 'string', description: 'Relative file path to validate' }
+			}
+		},
+		annotations: {
+			title: 'Validate Katlux Code',
+			readOnlyHint: true,
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: false
+		}
+	}
+]
+
+export function getHelperTools(mode: TMcpMode = resolveMcpMode()): IMcpPluginTool[] {
+	return mode === 'local' ? KATLUX_HELPER_LOCAL_TOOLS : KATLUX_HELPER_TOOLS
+}
 

@@ -142,6 +142,21 @@ Set `KATLUX_MCP_BUDGET` in the server `env` block to match your model's context 
 }
 ```
 
+### Local Small-Context Mode (`KATLUX_MCP_MODE=local`)
+
+For local 7B–32B coding models (such as Qwen-Coder running under Ollama or llama.cpp GBNF grammar decoders) with 8k–16k context windows, set `KATLUX_MCP_MODE=local`:
+
+- Automatically activates `KATLUX_MCP_BUDGET=compact` (unless overridden explicitly by `KATLUX_MCP_BUDGET`).
+- Flattens all `ListTools` input schemas to flat primitive/string properties with zero `oneOf`/`anyOf`/`allOf` unions or nested object/array schemas and trimmed optional parameters.
+- Omits `katlux_batch` from `ListTools` to eliminate nested polymorphic batch arrays and reduce tool-schema token footprint (while keeping `CallTool` dispatch compatible).
+- Emits ultra-short imperative server instructions tailored for 7B–32B coding models.
+
+```json
+"env": {
+  "KATLUX_MCP_MODE": "local"
+}
+```
+
 ---
 
 ## 5. Verification & Troubleshooting

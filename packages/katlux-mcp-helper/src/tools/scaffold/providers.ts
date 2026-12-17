@@ -27,7 +27,13 @@ export function handleScaffoldProvider(args: IScaffoldProviderOptions): IMcpTool
 	const entityLower = entity.toLowerCase()
 	const entityPlural = entity.endsWith('s') ? entity : `${entity}s`
 	const entityPluralLower = entityPlural.toLowerCase()
-	const features = new Set<ProviderFeature>(args.features || [])
+	const rawFeaturesInput = args.features as unknown
+	const normalizedFeatures = Array.isArray(rawFeaturesInput)
+		? rawFeaturesInput
+		: typeof rawFeaturesInput === 'string'
+			? rawFeaturesInput.split(',').map(s => s.trim()).filter(Boolean)
+			: []
+	const features = new Set<ProviderFeature>(normalizedFeatures as ProviderFeature[])
 	const density = args.density || 'minimal'
 
 	let snippet = ''

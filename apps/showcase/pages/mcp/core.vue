@@ -29,7 +29,7 @@
 				li #[code diff] — Semantic symbol &amp; UI prop diff across working tree or commit ranges
 				li #[code tests] — Unit, E2E, and BDD #[code .feature] / step-definition mapping with untested-symbol warnings
 				li #[code files] — RAM-indexed workspace file discovery and bounded literal/text lookup across #[code .md] docs, #[code bin/*.mjs] CLI scripts, config files, and source code (with glob/prefix filters #[code path:], #[code text:], #[code kind:], secret redaction, and #[code KATLUX_MCP_BUDGET] caps)
-			p Output budgets scale automatically by query intent (#[code ~900] tokens for summary scopes, #[code ~1500] tokens for structural graphs, #[code ~2400] tokens with #[code includeCode: true]) and can be tuned by context size via #[code KATLUX_MCP_BUDGET=compact|balanced|max].
+			p Output budgets scale automatically by query intent (#[code ~900] tokens for summary scopes, #[code ~1500] tokens for structural graphs, #[code ~2400] tokens with #[code includeCode: true]) and can be tuned by context size via #[code KATLUX_MCP_BUDGET=compact|balanced|max]. For 7B–32B local models (Ollama, llama.cpp), set #[code KATLUX_MCP_MODE=local] to activate flat primitive tool schemas (zero #[code oneOf]/#[code anyOf] unions, omitted #[code katlux_batch]), ultra-short server instructions, and the #[code compact] output budget automatically.
 
 		KPanel
 			template(#header) ⚡ Cross-Plugin Batching (#[code katlux_batch])

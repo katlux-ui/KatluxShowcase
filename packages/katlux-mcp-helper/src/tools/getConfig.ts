@@ -275,7 +275,7 @@ const customersProvider = new CAPIFlatServerDataProvider({ apiUrl: '/api/custome
 		notes: [
 			'Register only ONE MCP host entry (@katlux/mcp-core@alpha); it auto-discovers @katlux/mcp-helper and @katlux/mcp-workflow.',
 			'Global desktop MCP hosts spawned from $HOME or / must include "cwd": "/abs/path/to/project".',
-			'Tune output size via env KATLUX_MCP_BUDGET=compact|balanced|max (default: balanced).'
+			'Tune output size via env KATLUX_MCP_BUDGET=compact|balanced|max (default: balanced), or set KATLUX_MCP_MODE=local for flat tool schemas + compact output tailored to 7B-32B local models.'
 		]
 	}
 }
