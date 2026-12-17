@@ -1,14 +1,14 @@
 # [BUG-131] Fix KDatePicker formatted string model losing format context in calendar highlight and input comparison
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.6.0-alpha`
-- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: `@katlux/toolkit` (`packages/katlux-toolkit/src/runtime/components/KDatePicker/**`)
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:42:24.862Z
-- **Updated**: 2026-12-13
+- **Updated**: 2026-12-17
+- **Closed At**: 2026-12-17T22:39:47.487Z
 
 ---
 
@@ -30,7 +30,7 @@ This causes two bugs:
 
 ## 3. Acceptance Criteria
 
-- [ ] Passing a formatted string `modelValue` matching `props.format` (e.g. `"25-12-2026"` with `format="DD-MM-YYYY"`) in default `valueMode="date"` highlights the corresponding day in the KCalendar popup
-- [ ] Typed-input comparison in `KDatePicker.logic.ts` passes `props.format` (or compares against parsed Date) so equivalent dates do not re-emit spuriously or fail equality checks
-- [ ] Unit tests cover non-ISO formatted string `modelValue` highlighting in KCalendar and typed-input reconciliation in KDatePicker
-- [ ] `npm run ai:test` and `npm run ai:check` pass
+- [x] Passing a formatted string `modelValue` matching `props.format` (e.g. `"25-12-2026"` with `format="DD-MM-YYYY"`) in default `valueMode="date"` highlights the corresponding day in the KCalendar popup
+- [x] Typed-input comparison in `KDatePicker.logic.ts` passes `props.format` (or compares against parsed Date) so equivalent dates do not re-emit spuriously or fail equality checks
+- [x] Unit tests cover non-ISO formatted string `modelValue` highlighting in KCalendar and typed-input reconciliation in KDatePicker
+- [x] `npm run ai:test` and `npm run ai:check` pass

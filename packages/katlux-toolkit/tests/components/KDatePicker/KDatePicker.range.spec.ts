@@ -76,7 +76,7 @@ describe('BUG-108: KDatePicker Range Mode Half-Finished Range Reconciliation', (
 			modelValue: '25.03.2026',
 		} as any)
 		expect(formatted.maskedModel.value).toBe('25.03.2026')
-		expect(formatted._date.value).toBe('25.03.2026')
+		expect(formatted._date.value).toEqual(new Date(2026, 2, 25))
 
 		const overflow = useKDatePickerLogic({
 			format: 'MM-DD-YYYY',

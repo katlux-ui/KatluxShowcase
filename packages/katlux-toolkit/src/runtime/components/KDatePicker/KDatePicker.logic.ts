@@ -315,7 +315,7 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 					if (d1 && d2) {
 						const start = d1.getTime() <= d2.getTime() ? d1 : d2
 						const end = d1.getTime() <= d2.getTime() ? d2 : d1
-						if (!areDateValuesEqual(_date.value, [start, end])) {
+						if (!areDateValuesEqual(_date.value, [start, end], props.valueMode, props.format)) {
 							_date.value = [start, end]
 						}
 					}
@@ -335,7 +335,7 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 
 		const d = parseSingleDate(newVal, props.format)
 		if (d) {
-			const oldParsed = parseDateValue(_date.value)
+			const oldParsed = parseDateValue(_date.value, props.format)
 			const oldTime = oldParsed ? oldParsed.getTime() : NaN
 			if (d.getTime() !== oldTime) {
 				_date.value = d
@@ -507,7 +507,7 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 
 		const d = parseDateValue(val, props.format)
 		if (d) {
-			_date.value = val
+			_date.value = d
 			maskedModel.value = formatDate(d)
 		} else {
 			_date.value = ''
@@ -627,9 +627,12 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 			const candidate = Array.isArray(val) ? val[0] : val
 			if (candidate) {
 				if (isDateOnly()) {
-					return toDateOnlyString(candidate, props.format) || candidate
+					const parsed = toDateOnlyString(candidate, props.format)
+					if (parsed) return parsed
+				} else {
+					const parsed = parseDateValue(candidate, props.format)
+					if (parsed) return parsed
 				}
-				return parseDateValue(candidate, props.format) || candidate
 			}
 		}
 		if (Array.isArray(_date.value) && _date.value[0]) {
