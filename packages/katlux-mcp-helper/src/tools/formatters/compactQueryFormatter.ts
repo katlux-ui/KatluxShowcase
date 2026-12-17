@@ -1,3 +1,11 @@
+import type {
+	IBuiltinPresetSpec,
+	IConfigSectionSpec,
+	IPresetContractEmit,
+	IPresetContractProp,
+	ITopicGuideSpec
+} from '../../types/index.js'
+
 /**
  * Lossless compact text formatter for katlux_query responses.
  *
@@ -204,6 +212,11 @@ export function formatCompactQuery(domain: string, data: unknown): string {
 				return formatIcon(data as IIconPayload)
 			case 'crypto':
 				return formatCrypto(data as ICryptoPayload)
+			case 'preset':
+				return formatPreset(data as Record<string, unknown>)
+			case 'config':
+			case 'init':
+				return formatConfigOrInit(domain, data as Record<string, unknown>)
 			default:
 				return JSON.stringify(data, null, 2)
 		}
@@ -634,6 +647,250 @@ function formatCrypto(data: ICryptoPayload): string {
 			}
 		}
 
+		return lines.join('\n')
+	}
+
+	return JSON.stringify(data, null, 2)
+}
+
+function formatPreset(data: Record<string, unknown>): string {
+	const topic = String(data.topic || '')
+	const lines: string[] = []
+
+	if (topic === 'overview') {
+		lines.push(`[preset] ${data.title} — ${data.summary}`)
+		const rules = data.architectureRules as string[] | undefined
+		if (Array.isArray(rules) && rules.length > 0) {
+			lines.push('Architecture Rules:')
+			for (const r of rules) lines.push(`  - ${r}`)
+		}
+		const builtins = data.builtinPresets as Array<Partial<IBuiltinPresetSpec>> | undefined
+		if (Array.isArray(builtins) && builtins.length > 0) {
+			lines.push('Built-in Presets:')
+			for (const b of builtins) {
+				const install = b.installCommand ? ` (${b.installCommand})` : ' (built-in)'
+				lines.push(`  - ${b.name} [${b.package}]${install} — ${b.description}`)
+			}
+		}
+		const cascade = data.cascadeExample as { resolutionOrder?: string[]; 'app.config.ts'?: unknown } | undefined
+		if (cascade) {
+			if (Array.isArray(cascade.resolutionOrder)) {
+				lines.push(`Cascade Order: ${cascade.resolutionOrder.join(' -> ')}`)
+			}
+			if (cascade['app.config.ts']) {
+				lines.push(`app.config.ts:\n${JSON.stringify(cascade['app.config.ts'], null, 2)}`)
+			}
+		}
+		const workflow = data.quickWorkflow as string[] | undefined
+		if (Array.isArray(workflow) && workflow.length > 0) {
+			lines.push('Workflow:')
+			for (const step of workflow) lines.push(`  ${step}`)
+		}
+		if (typeof data.contractsCount === 'number') {
+			lines.push(`Override Contracts: ${data.contractsCount} components (query preset:contracts or preset:<ComponentName>)`)
+		}
+		const topics = data.availableTopics as string[] | undefined
+		if (Array.isArray(topics) && topics.length > 0) {
+			lines.push(`Topics: ${topics.join(', ')}`)
+		}
+		return lines.join('\n')
+	}
+
+	if (topic === 'builtin') {
+		const presets = data.presets as IBuiltinPresetSpec[] | undefined
+		lines.push(`[preset] ${data.title}`)
+		if (Array.isArray(presets)) {
+			for (const p of presets) {
+				const install = p.installCommand ? ` — ${p.installCommand}` : ' — built-in'
+				lines.push(`  - ${p.name} (${p.package}, ${p.kind})${install}: ${p.description}`)
+			}
+		}
+		return lines.join('\n')
+	}
+
+	if (topic === 'builtin-preset') {
+		const install = data.installCommand ? ` | Install: ${data.installCommand}` : ' | built-in'
+		lines.push(`[preset] ${data.name} (${data.package}, ${data.kind}${install}) — ${data.description}`)
+		if (data.cascadeNote) lines.push(`Cascade: ${data.cascadeNote}`)
+		if (data.exampleConfig) lines.push(`app.config.ts:\n${JSON.stringify(data.exampleConfig, null, 2)}`)
+		return lines.join('\n')
+	}
+
+	if (topic === 'cascade' || topic === 'create') {
+		lines.push(`[preset] ${data.title} — ${data.summary}`)
+		const rules = data.rules as string[] | undefined
+		if (Array.isArray(rules) && rules.length > 0) {
+			lines.push('Rules:')
+			for (const r of rules) lines.push(`  - ${r}`)
+		}
+		const commands = data.commands as string[] | undefined
+		if (Array.isArray(commands) && commands.length > 0) {
+			lines.push('CLI Commands:')
+			for (const c of commands) lines.push(`  ${c}`)
+		}
+		const mcpTools = data.mcpTools as string[] | undefined
+		if (Array.isArray(mcpTools) && mcpTools.length > 0) {
+			lines.push('MCP Workflow:')
+			for (const t of mcpTools) lines.push(`  ${t}`)
+		}
+		const folder = data.folderStructure as string[] | undefined
+		if (Array.isArray(folder) && folder.length > 0) {
+			lines.push('Folder Structure:')
+			for (const f of folder) lines.push(`  ${f}`)
+		}
+		const examples = data.examples as Record<string, string> | undefined
+		if (examples) {
+			lines.push('Examples:')
+			for (const [k, v] of Object.entries(examples)) {
+				lines.push(`// ${k}\n${v}`)
+			}
+		}
+		return lines.join('\n')
+	}
+
+	if (topic === 'contracts') {
+		const contracts = data.contracts as Array<{
+			name: string
+			rootTag: string
+			rootClass: string
+			propsCount: number
+			emitsCount: number
+			slotsCount: number
+			slots: string[]
+		}>
+		const filterStr = data.filter ? ` (filter: "${data.filter}")` : ''
+		lines.push(`[preset contracts] ${data.count} component(s)${filterStr}`)
+		for (const c of contracts) {
+			const slotInfo = c.slots.length > 0 ? ` slots=[${c.slots.join(', ')}]` : ''
+			lines.push(`  - ${c.name} <${c.rootTag}.${c.rootClass}> [${c.propsCount}p/${c.emitsCount}e/${c.slotsCount}s]${slotInfo}`)
+		}
+		if (data.hint) lines.push(`Hint: ${data.hint}`)
+		return lines.join('\n')
+	}
+
+	if (topic === 'contract-matches') {
+		const matches = data.matches as Array<{ name: string; rootTag: string; propsCount: number; emitsCount: number; slotsCount: number }>
+		lines.push(`[preset matches] "${data.query}" matched ${matches.length} contracts:`)
+		for (const m of matches) {
+			lines.push(`  - ${m.name} <${m.rootTag}> [${m.propsCount}p/${m.emitsCount}e/${m.slotsCount}s]`)
+		}
+		if (data.hint) lines.push(`Hint: ${data.hint}`)
+		return lines.join('\n')
+	}
+
+	if (topic === 'contract') {
+		const filterStr = data.filter ? ` (filter: "${data.filter}")` : ''
+		lines.push(`[preset contract] ${data.component}${filterStr} <${data.rootTag}.${data.rootClass}> -> ${data.targetPath}`)
+		const defaults = (data.defaults || {}) as Record<string, string>
+		const props = data.props as IPresetContractProp[] | undefined
+		if (Array.isArray(props) && props.length > 0) {
+			lines.push('Props:')
+			for (const p of props) {
+				const req = p.required ? ' (required)' : ''
+				const def = defaults[p.name] !== undefined ? ` = ${defaults[p.name]}` : ''
+				lines.push(`  ${p.name}${req}: ${p.type}${def}`)
+			}
+		}
+		const emits = data.emits as IPresetContractEmit[] | undefined
+		if (Array.isArray(emits) && emits.length > 0) {
+			lines.push('Emits:')
+			for (const e of emits) {
+				lines.push(`  @${e.name}: ${e.signature}`)
+			}
+		}
+		const slots = data.slots as string[] | undefined
+		if (Array.isArray(slots) && slots.length > 0) {
+			lines.push(`Slots: ${slots.map(s => `#${s}`).join(', ')}`)
+		}
+		const imports = data.typeImports as string[] | undefined
+		if (Array.isArray(imports) && imports.length > 0) {
+			lines.push('Type Imports:')
+			for (const imp of imports) lines.push(`  ${imp}`)
+		}
+		const notes = data.integrationNotes as string[] | undefined
+		if (Array.isArray(notes) && notes.length > 0) {
+			lines.push('Integration Notes:')
+			for (const n of notes) lines.push(`  - ${n}`)
+		}
+		if (data.scaffoldHint) {
+			lines.push(`Scaffold: ${data.scaffoldHint}`)
+		}
+		return lines.join('\n')
+	}
+
+	return JSON.stringify(data, null, 2)
+}
+
+function formatConfigOrInit(domain: 'config' | 'init', data: Record<string, unknown>): string {
+	const lines: string[] = []
+
+	if (data.section && data.appConfigKey) {
+		const spec = data as unknown as IConfigSectionSpec & { section?: string; registeredIn?: string }
+		lines.push(`[${domain}] ${spec.section} (registered in ${spec.registeredIn || 'app.config.ts'} -> ${spec.appConfigKey})`)
+		lines.push(spec.description)
+		lines.push('Fields:')
+		for (const [k, v] of Object.entries(spec.fields || {})) {
+			lines.push(`  - ${k}: ${v}`)
+		}
+		lines.push(`Example:\n${JSON.stringify({ [spec.appConfigKey]: spec.example }, null, 2)}`)
+		return lines.join('\n')
+	}
+
+	if (data.projectConfiguration) {
+		lines.push(`[${domain}] ${data.title} — ${data.summary}`)
+		const sections = data.registeredSections as string[] | undefined
+		if (Array.isArray(sections)) {
+			lines.push(`Registered app.config.ts sections: ${sections.join(', ')}`)
+		}
+		lines.push(`Configuration:\n${JSON.stringify(data.projectConfiguration, null, 2)}`)
+		if (data.zeroImportSummary) lines.push(`Zero-Import Standard: ${data.zeroImportSummary}`)
+		if (data.aiSetupCommand) lines.push(`AI Init CLI: ${data.aiSetupCommand}`)
+		const topics = data.availableTopics as string[] | undefined
+		if (Array.isArray(topics)) lines.push(`Topics: ${topics.join(', ')}`)
+		return lines.join('\n')
+	}
+
+	if (Array.isArray(data.steps)) {
+		lines.push(`[${domain}] ${data.title} — ${data.summary}`)
+		lines.push('Steps:')
+		for (const s of data.steps as Array<{ step: string; detail: string }>) {
+			lines.push(`  ${s.step}: ${s.detail}`)
+		}
+		if (data.nuxtConfigSnippet) lines.push(`nuxt.config.ts:\n${data.nuxtConfigSnippet}`)
+		if (data.appConfigSnippet) lines.push(`app.config.ts:\n${data.appConfigSnippet}`)
+		const topics = data.availableTopics as string[] | undefined
+		if (Array.isArray(topics)) lines.push(`Topics: ${topics.join(', ')}`)
+		return lines.join('\n')
+	}
+
+	const guide = data as unknown as ITopicGuideSpec
+	if (guide.title && guide.summary) {
+		lines.push(`[${domain}] ${guide.title} — ${guide.summary}`)
+		if (Array.isArray(guide.packages) && guide.packages.length > 0) {
+			lines.push('Packages:')
+			for (const pkg of guide.packages) {
+				lines.push(`  - ${pkg.name}@${pkg.version}: ${pkg.installCommand} — ${pkg.description}`)
+			}
+		}
+		if (Array.isArray(guide.rules) && guide.rules.length > 0) {
+			lines.push('Rules:')
+			for (const r of guide.rules) lines.push(`  - ${r}`)
+		}
+		if (Array.isArray(guide.commands) && guide.commands.length > 0) {
+			lines.push('Commands:')
+			for (const c of guide.commands) lines.push(`  ${c}`)
+		}
+		if (Array.isArray(guide.files) && guide.files.length > 0) {
+			lines.push('Generated Files:')
+			for (const f of guide.files) lines.push(`  - ${f.path} — ${f.description}`)
+		}
+		if (guide.codeExample) {
+			lines.push(`Example (${guide.codeExample.filename}):\n${guide.codeExample.code}`)
+		}
+		if (Array.isArray(guide.notes) && guide.notes.length > 0) {
+			lines.push('Notes:')
+			for (const n of guide.notes) lines.push(`  - ${n}`)
+		}
 		return lines.join('\n')
 	}
 

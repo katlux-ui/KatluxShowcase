@@ -12,7 +12,7 @@ When the **Katlux MCP Server** (`katlux` / `@katlux/mcp-core` host auto-discover
 | --- | --- | --- | --- |
 | `katlux_inspect_project` | `@katlux/mcp-core` (+ enriches from active plugins) | Fast read-only project introspection and bidirectional cross-stack map. Core scopes: `overview`, `stats`, `components`, `types`, `sql`, `slice`, `diff`, `tests`. Helper plugin adds `providers` and `presets` when `@katlux/*` is detected | ~200-500 tokens vs 20k+ reading multiple project files |
 | `katlux_batch` | `@katlux/mcp-core` | Executes multiple MCP tool calls across Core and active plugins in one round-trip | Eliminates redundant turns |
-| `katlux_query` | `@katlux/mcp-helper` | Unified compact lookup (`component:Name`, `component:all`, `prop:Comp.prop`, `provider:Name`, `type:Name`, `token:cat`, `icon:kw`, `crypto:topic`) | ~40-400 tokens vs 28k in skill docs |
+| `katlux_query` | `@katlux/mcp-helper` | Unified compact lookup (`component:Name`, `prop:Comp.prop`, `provider:Name`, `composable:Name`, `helper:Name`, `preset:Target`, `init:Topic`, `config:Section`, `type:Name`, `token:cat`, `icon:kw`, `crypto:topic`) | ~40-400 tokens vs 28k in skill docs |
 | `katlux_scaffold` | `@katlux/mcp-helper` | Generates clean Pug components, providers, pages, presets, or preset-component overrides | Clean boilerplate with zero prompt bloat |
 | `katlux_validate_code` | `@katlux/mcp-helper` | Self-correction linter checking snippets or workspace files against component APIs, preset contracts, tokens, and deprecated symbols | Catches errors before user sees them |
 | `katlux_workflow_init` | `@katlux/mcp-workflow` (opt-in) | Idempotently bootstraps `todo/tasks/`, `todo/archive/`, and `todo/INDEX.md` | Schema-safe workspace setup |
@@ -35,7 +35,7 @@ If the Katlux MCP server is unavailable in the environment, or when deep archite
 ## How to Work Efficiently
 
 1. **Project Introspection First**: Call `katlux_inspect_project` (`scope: 'slice'`, `'overview'`, `'stats'`, `'components'`, `'types'`, `'sql'`, `'diff'`, `'tests'`, `'providers'`, or `'presets'`) **before** running `grep` or reading multiple workspace files to understand how pages, components, providers, server API routes, database models, and types are wired in the consumer app.
-2. **MCP Tools First**: Query `katlux_query` (`component:Name`, `provider:Name`, `prop:Comp.Prop`, `type:Name`) to verify prop types, slots, and events before writing or editing code.
+2. **MCP Tools First**: Query `katlux_query` (`component:Name`, `provider:Name`, `prop:Comp.Prop`, `preset:Target`, `init:Topic`, `config:Section`, `type:Name`) to verify prop types, slots, events, preset override contracts, and project configuration before writing or editing code.
 3. **Icon & Token Lookup**: Use `katlux_query` (`icon:Name`, `token:Category`) to verify icon names and theme variables instead of guessing or hardcoding styles.
 4. **Self-Validation**: Run `katlux_validate_code` (via `code` snippet or workspace `filePath`) on newly generated or modified Vue/Pug templates, preset components, and stylesheets to self-correct issues with line-numbered diagnostics before delivering code.
 5. **Atomic Skills**: Component and Provider skills are divided into atomic, per-component and per-provider markdown files under `components/` and `providers/`. Read only the specific atomic spec required for your task to preserve tokens.

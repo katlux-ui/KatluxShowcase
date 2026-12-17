@@ -162,3 +162,74 @@ export interface IKatluxQueryArgs {
 	format?: 'text' | 'json'
 }
 
+export interface IGetPresetArgs {
+	target: string
+	filter?: string
+}
+
+export interface IGetConfigArgs {
+	target: string
+	domain?: 'config' | 'init'
+	filter?: string
+}
+
+export interface IPresetContractProp {
+	name: string
+	type: string
+	required: boolean
+}
+
+export interface IPresetContractEmit {
+	name: string
+	signature: string
+}
+
+export interface IPresetContractManifestEntry {
+	name: string
+	rootTag: string
+	rootClass: string
+	props: IPresetContractProp[]
+	defaults: Record<string, string>
+	emits: IPresetContractEmit[]
+	slots: string[]
+	typeImports: string[]
+}
+
+export interface IBuiltinPresetSpec {
+	name: string
+	package: string
+	installCommand: string | null
+	kind: 'built-in-fallback' | 'token-and-template' | 'token-only'
+	description: string
+	exampleConfig: Record<string, unknown>
+}
+
+export interface IConfigSectionSpec {
+	id: 'presets' | 'providers'
+	appConfigKey: string
+	description: string
+	fields: Record<string, string>
+	example: Record<string, unknown>
+}
+
+export interface ITopicGuideSpec {
+	topic: string
+	title: string
+	summary: string
+	rules?: string[]
+	commands?: string[]
+	files?: Array<{ path: string; description: string }>
+	packages?: Array<{
+		name: string
+		version: string
+		description: string
+		installCommand: string
+	}>
+	codeExample?: {
+		filename: string
+		language: string
+		code: string
+	}
+	notes?: string[]
+}
+

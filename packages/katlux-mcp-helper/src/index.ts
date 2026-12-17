@@ -44,7 +44,7 @@ export function createKatluxHelperPlugin(): IMcpPlugin {
 			isActiveForWorkspace: (root: string) => hasKatluxPackages(root)
 		},
 		getGuidance: () => [
-			'Use `katlux_query` for K* components, props, C*/A* DataProvider & cache/queue/cipher classes (`provider:all`), `use*` composables (`composable:*`), helper utilities (`helper:*`), `--k-*` tokens, icons, and encryption; use `katlux_scaffold` to generate boilerplate and `katlux_validate_code` before finishing.'
+			'Use `katlux_query` for K* components, props, C*/A* DataProvider & cache/queue/cipher classes (`provider:all`), `use*` composables (`composable:*`), helper utilities (`helper:*`), preset architecture & override contracts (`preset:*`), project initialization & config (`init:*`, `config:*`), `--k-*` tokens, icons, and encryption; use `katlux_scaffold` to generate boilerplate and `katlux_validate_code` before finishing.'
 		]
 	}
 }
@@ -70,6 +70,8 @@ export { handleCreatePreset } from './tools/createPreset.js'
 export { handleLookupProp } from './tools/lookupProp.js'
 export { handleGetEncryption } from './tools/getEncryption.js'
 export { handleGetType } from './tools/getType.js'
+export { handleGetPreset } from './tools/getPreset.js'
+export { handleGetConfig, handleGetInit } from './tools/getConfig.js'
 export { handleQuery } from './tools/query.js'
 export { detectScaffoldKind } from './tools/scaffold/index.js'
 export { formatCompactQuery } from './tools/formatters/compactQueryFormatter.js'

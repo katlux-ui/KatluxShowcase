@@ -15,7 +15,8 @@ import { handleGetComposable } from './getComposable.js'
 import { handleGetTokens } from './getTokens.js'
 import { handleListIcons } from './listIcons.js'
 import { handleGetEncryption } from './getEncryption.js'
-import { handleGetConfig } from './getConfig.js'
+import { handleGetConfig, handleGetInit } from './getConfig.js'
+import { handleGetPreset } from './getPreset.js'
 import { formatCompactQuery } from './formatters/compactQueryFormatter.js'
 
 export const querySchema = {
@@ -23,13 +24,13 @@ export const querySchema = {
 		.string()
 		.min(1)
 		.describe(
-			"Domain-prefixed query string or keyword to look up. Prefixes: 'type:<Name>', 'component:<Name>', 'prop:<Comp>.<Prop>', 'provider:<Name>', 'composable:<Name>', 'helper:<Name>', 'token:<Category>', 'icon:<Name>', 'crypto:<Topic>', 'config:<Section>'. Plain queries without prefix (e.g. 'IDataFilter', 'KDatatable', 'CAPIFlatServerDataProvider', 'useDataProvider') are automatically resolved by smart domain matching."
+			"Domain-prefixed query string or keyword to look up. Prefixes: 'type:<Name>', 'component:<Name>', 'prop:<Comp>.<Prop>', 'provider:<Name|all>', 'composable:<Name|all>', 'helper:<Name|all>', 'preset:<Target|Component>', 'init:<Topic>', 'config:<Section>', 'token:<Category>', 'icon:<Name>', 'crypto:<Topic>'. Plain queries without prefix (e.g. 'IDataFilter', 'KDatatable', 'CAPIFlatServerDataProvider', 'useDataProvider', 'preset', 'init', 'nuxt.config.ts', 'app.config.ts') are automatically resolved by smart domain matching."
 		),
 	filter: z
 		.string()
 		.optional()
 		.describe(
-			"Optional filter or sub-section to narrow down results: for components (filters props/slots/events), for provider:all/composable:all/helper:all (filters by type/package/keyword), for encryption ('reference', 'examples', 'instructions'), or for types (category filter)."
+			"Optional filter or sub-section to narrow down results: for components (filters props/slots/events), for preset:contracts or preset:<Component> (filters contracts/props/emits/slots/imports), for provider:all/composable:all/helper:all (filters by type/package/keyword), for encryption ('reference', 'examples', 'instructions'), or for types (category filter)."
 		),
 	format: z
 		.enum(['text', 'json'])
@@ -40,7 +41,19 @@ export const querySchema = {
 		)
 }
 
-type QueryDomain = 'type' | 'component' | 'prop' | 'provider' | 'composable' | 'helper' | 'token' | 'icon' | 'crypto' | 'config'
+type QueryDomain =
+	| 'type'
+	| 'component'
+	| 'prop'
+	| 'provider'
+	| 'composable'
+	| 'helper'
+	| 'preset'
+	| 'init'
+	| 'config'
+	| 'token'
+	| 'icon'
+	| 'crypto'
 
 const PREFIX_MAP: Record<string, QueryDomain> = {
 	type: 'type',
@@ -64,13 +77,56 @@ const PREFIX_MAP: Record<string, QueryDomain> = {
 	utils: 'helper',
 	utility: 'helper',
 	utilities: 'helper',
+	preset: 'preset',
+	presets: 'preset',
+	init: 'init',
+	setup: 'init',
+	config: 'config',
+	configs: 'config',
 	token: 'token',
 	tokens: 'token',
 	icon: 'icon',
 	icons: 'icon',
 	crypto: 'crypto',
-	encryption: 'crypto',
-	config: 'config'
+	encryption: 'crypto'
+}
+
+const PRESET_KEYWORDS: Record<string, string> = {
+	preset: 'overview',
+	presets: 'overview',
+	'create-preset': 'create',
+	activepreset: 'cascade',
+	presetlist: 'cascade'
+}
+
+const INIT_KEYWORDS: Record<string, string> = {
+	init: 'overview',
+	setup: 'overview',
+	packages: 'packages',
+	install: 'packages',
+	'katlux-ai-init': 'ai',
+	'ai-init': 'ai',
+	'zero-import': 'zero-import',
+	'zero-imports': 'zero-import',
+	zeroimport: 'zero-import',
+	'auto-import': 'zero-import',
+	'auto-imports': 'zero-import',
+	i18n: 'i18n',
+	'@nuxtjs/i18n': 'i18n',
+	pug: 'conventions',
+	scss: 'conventions',
+	conventions: 'conventions'
+}
+
+const CONFIG_KEYWORDS: Record<string, string> = {
+	config: 'overview',
+	configs: 'overview',
+	'nuxt.config': 'nuxt',
+	'nuxt.config.ts': 'nuxt',
+	'app.config': 'app',
+	'app.config.ts': 'app',
+	katluxtoolkit: 'presets',
+	katluxproviders: 'providers'
 }
 
 const COMPONENT_CATEGORIES = new Set(['form', 'data', 'layout', 'navigation', 'feedback', 'charts', 'ecommerce'])
@@ -204,8 +260,19 @@ function detectDomain(rawQuery: string): DomainResolution | null {
 
 	// 9. Icons: exact match in icons manifest
 	const iconsList = iconsData as string[]
-	if (iconsList.includes(trimmed.toLowerCase())) {
+	if (iconsList.includes(trimmedLower)) {
 		return { domain: 'icon', value: trimmed }
+	}
+
+	// 9b. Preset, Init, and Config domain keywords (before fallback substring matching)
+	if (PRESET_KEYWORDS[trimmedLower]) {
+		return { domain: 'preset', value: PRESET_KEYWORDS[trimmedLower] }
+	}
+	if (INIT_KEYWORDS[trimmedLower]) {
+		return { domain: 'init', value: INIT_KEYWORDS[trimmedLower] }
+	}
+	if (CONFIG_KEYWORDS[trimmedLower]) {
+		return { domain: 'config', value: CONFIG_KEYWORDS[trimmedLower] }
 	}
 
 	// 10. Fallback substring matching
@@ -245,7 +312,7 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 			content: [
 				{
 					type: 'text' as const,
-					text: "Query parameter is required. Examples: 'type:IDataFilter', 'component:KDatatable', 'prop:KDatatable.virtualScroll', 'provider:CAPIFlatServerDataProvider', 'composable:useDataProvider', 'helper:sanitizeHtml', 'token:color', 'icon:arrow', 'crypto:overview'."
+					text: "Query parameter is required. Examples: 'type:IDataFilter', 'component:KDatatable', 'prop:KDatatable.virtualScroll', 'provider:CAPIFlatServerDataProvider', 'composable:useDataProvider', 'helper:sanitizeHtml', 'preset:overview', 'preset:KButton', 'init:overview', 'config:app.config.ts', 'token:color', 'icon:arrow', 'crypto:overview'."
 				}
 			]
 		}
@@ -258,7 +325,7 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 			content: [
 				{
 					type: 'text' as const,
-					text: `Could not resolve query "${args.query}" to any Katlux domain. Use a prefix like 'type:', 'component:', 'prop:', 'provider:', 'composable:', 'helper:', 'token:', 'icon:', or 'crypto:'.`
+					text: `Could not resolve query "${args.query}" to any Katlux domain. Use a prefix like 'type:', 'component:', 'prop:', 'provider:', 'composable:', 'helper:', 'preset:', 'init:', 'config:', 'token:', 'icon:', or 'crypto:'.`
 				}
 			]
 		}
@@ -329,8 +396,15 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 		case 'helper':
 			subResult = handleGetComposable({ name: value, kind: 'helper', filter: args.filter })
 			break
+		case 'preset':
+			subResult = handleGetPreset({ target: value, filter: args.filter })
+			break
+		case 'init':
+			subResult = handleGetInit(value, args.filter)
+			break
 		case 'config':
-			return handleGetConfig(value, args.format)
+			subResult = handleGetConfig(value, args.filter)
+			break
 		case 'token':
 			subResult = handleGetTokens({ category: value === 'all' || !value ? (args.filter || undefined) : value })
 			break
