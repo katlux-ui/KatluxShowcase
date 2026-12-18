@@ -2410,6 +2410,12 @@
         "type": "number",
         "default": "10",
         "description": "Maximum numeric page buttons shown"
+      },
+      {
+        "name": "urlPageParam",
+        "type": "string",
+        "default": "undefined",
+        "description": "Optional URL query parameter name to synchronize the active page with the router (emits update:currentPage, update:modelValue, and change on URL navigation in controlled mode)"
       }
     ],
     "slots": [],

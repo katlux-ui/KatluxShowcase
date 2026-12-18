@@ -5,10 +5,10 @@
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/toolkit`, `@katlux/preset-modern`
 - **Type**: `Architecture`
-- **Related Tasks**: TASK-250, BUG-129
+- **Related Tasks**: TASK-250-02, TASK-250-03, TASK-250-04
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-14T12:37:35.252Z
-- **Updated**: 2026-12-14
+- **Updated**: 2026-12-18
 
 ---
 
@@ -31,7 +31,13 @@
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Split into single-concern subtasks: TASK-250-02 (KPagination controlled urlPageParam emission), TASK-250-03 (KDatatable headless unification), and TASK-250-04 (KDataIterator headless unification).
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] useKDatatableLogic and useKDataIteratorLogic own the single useVirtualDataset (and useDataProvider) instance per component for both virtualScroll: false and virtualScroll: true; built-in presets (default and modern) are purely presentational and no longer instantiate useVirtualDataset directly
 - [ ] Selection (handleSelectAll, toggleRow, filter-change reset) and pagination (setCurrentPage, setPageSize) use command-driven single-emit handlers while prop watchers only sync external props silently; workaround guard flags (setSelectedRowsFromPreset, hasPresetSelectedRowsUpdate, hasPresetUnselectedRowsUpdate, lastSyncedSelectAll, lastEmittedSelectedRows, lastEmittedUnselectedRows) are removed
