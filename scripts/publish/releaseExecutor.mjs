@@ -33,7 +33,9 @@ export async function runSyncTags(pkgs, options = {}) {
 	for (const pkg of pkgs) {
 		try {
 			const raw = execFn(`npm view ${pkg.name} dist-tags --json`, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'ignore'] })
-			tagSummary.push({ name: pkg.name, localVersion: pkg.version, tags: JSON.parse(raw) || {} })
+			const parsed = JSON.parse(raw)
+			const tags = (Array.isArray(parsed) ? parsed[0] : parsed) || {}
+			tagSummary.push({ name: pkg.name, localVersion: pkg.version, tags })
 		} catch {
 			tagSummary.push({ name: pkg.name, localVersion: pkg.version, tags: {} })
 		}

@@ -501,6 +501,36 @@ describe('Release Tooling (publish.mjs)', () => {
 			expect(results).toHaveLength(1)
 			expect(results[0].status).toBe('updated')
 		})
+
+		it('unwraps array-formatted npm view dist-tags --json output in the summary table', async () => {
+			const execMock = vi.fn().mockImplementation((cmd: string) => {
+				if (cmd.startsWith('npm view')) {
+					return JSON.stringify([{ latest: '0.1.0-alpha.26', alpha: '0.1.0-alpha.28' }])
+				}
+				return ''
+			})
+			const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+			try {
+				const results = await allowExpectedWarnings(() =>
+					runSyncTags([{ name: '@katlux/mcp-core', version: '0.1.0-alpha.28' }], {
+						isDryRun: true,
+						atomicTagArg: 'latest',
+						execFn: execMock as any,
+						isYes: true,
+						skipOtpPrompt: true
+					})
+				)
+
+				expect(results).toHaveLength(1)
+				expect(results[0].status).toBe('simulated')
+				const tableOutput = logSpy.mock.calls.map(c => String(c[0])).join('\n')
+				expect(tableOutput).toContain('0.1.0-alpha.26')
+				expect(tableOutput).toContain('0.1.0-alpha.28')
+			} finally {
+				logSpy.mockRestore()
+			}
+		})
 	})
 
 	describe('BUG-114: Release Pipeline Hardening', () => {

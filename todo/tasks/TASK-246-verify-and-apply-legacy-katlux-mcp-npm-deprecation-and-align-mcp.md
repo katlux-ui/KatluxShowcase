@@ -1,14 +1,14 @@
 # [TASK-246] Verify and apply legacy @katlux/mcp npm deprecation and align MCP package dist-tags
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.6.0-alpha`
-- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: Release Pipeline (`scripts/deprecate-legacy-mcp.mjs`, `scripts/publish/releaseExecutor.mjs`)
 - **Type**: `Release`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:53:05.699Z
-- **Updated**: 2026-12-13
+- **Updated**: 2026-12-18
+- **Closed At**: 2026-12-18T13:46:56.374Z
 
 ---
 
@@ -27,5 +27,5 @@ The deprecation helper `scripts/deprecate-legacy-mcp.mjs` and dist-tag sync logi
 
 ## 3. Acceptance Criteria
 
-- [ ] Legacy @katlux/mcp package is verified as deprecated on the live npm registry (executing scripts/deprecate-legacy-mcp.mjs with npm 2FA OTP if not yet applied).
-- [ ] Live npm dist-tags (latest and alpha) across the split MCP packages are verified and aligned with the published release so latest does not lag on alpha.26.
+- [x] Legacy @katlux/mcp package is verified as deprecated on the live npm registry (executing scripts/deprecate-legacy-mcp.mjs with npm 2FA OTP if not yet applied).
+- [x] Live npm dist-tags (latest and alpha) across the split MCP packages are verified and aligned with the published release so latest does not lag on alpha.26.
