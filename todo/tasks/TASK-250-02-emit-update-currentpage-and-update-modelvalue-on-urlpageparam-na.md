@@ -1,6 +1,6 @@
 # [TASK-250-02] Emit update:currentPage and update:modelValue on urlPageParam navigation in controlled KPagination
 
-- **Status**: `[~] IN PROGRESS`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: @katlux/toolkit
@@ -9,6 +9,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-18T14:38:06.635Z
 - **Updated**: 2026-12-18
+- **Closed At**: 2026-12-18T15:09:33.961Z
 
 ---
 
@@ -31,4 +32,4 @@ When KPagination runs in controlled mode (bound via :currentPage or :modelValue 
 - [x] KPagination in controlled mode (without :dataProvider) emits update:currentPage, update:modelValue, and change when urlPageParam initializes currentPage from URL query or updates via route query changes (browser back/forward)
 - [x] Controlled KPagination does not emit duplicate update:currentPage events when updateUrlQuery updates the URL for an already-current page or prop change
 - [x] Standalone KPagination with :dataProvider remains unchanged (mutates dp.setCurrentPage without breaking existing behavior)
-- [ ] Unit tests in KPagination.logic.spec.ts cover controlled urlPageParam initialization, query navigation, and standalone non-regression; npm run ai:check and npm run ai:test pass
+- [x] Unit tests in KPagination.logic.spec.ts cover controlled urlPageParam initialization, query navigation, and standalone non-regression; npm run ai:check and npm run ai:test pass
