@@ -238,7 +238,7 @@ describe('Release Tooling (publish.mjs)', () => {
 	})
 
 	describe('runPreflight', () => {
-		it('runs build:packages, typecheck:all, lint, and npm run test', () => {
+		it('runs build:packages, typecheck:all, lint, and npm run test:coverage', () => {
 			const execMock = vi.fn()
 			runPreflight({ execFn: execMock as any, skip: false })
 
@@ -246,7 +246,7 @@ describe('Release Tooling (publish.mjs)', () => {
 			expect(execMock).toHaveBeenNthCalledWith(1, 'npm run build:packages', { stdio: 'inherit' })
 			expect(execMock).toHaveBeenNthCalledWith(2, 'npm run typecheck:all', { stdio: 'inherit' })
 			expect(execMock).toHaveBeenNthCalledWith(3, 'npm run lint', { stdio: 'inherit' })
-			expect(execMock).toHaveBeenNthCalledWith(4, 'npm run test', { stdio: 'inherit' })
+			expect(execMock).toHaveBeenNthCalledWith(4, 'npm run test:coverage', { stdio: 'inherit' })
 		})
 
 		it('aborts and does not run later checks if build:packages fails', () => {
@@ -273,6 +273,20 @@ describe('Release Tooling (publish.mjs)', () => {
 				expect(() => runPreflight({ execFn: execMock as any, skip: false })).toThrow('Typecheck failed')
 			})
 			expect(execMock).toHaveBeenCalledTimes(2)
+		})
+
+		it('aborts publication when test:coverage fails', () => {
+			const execMock = vi.fn().mockImplementation((cmd: string) => {
+				if (cmd === 'npm run test:coverage') {
+					throw new Error('Coverage threshold not met')
+				}
+			})
+
+			allowExpectedWarnings(() => {
+				expect(() => runPreflight({ execFn: execMock as any, skip: false })).toThrow('Coverage threshold not met')
+			})
+			expect(execMock).toHaveBeenCalledTimes(4)
+			expect(execMock).toHaveBeenNthCalledWith(4, 'npm run test:coverage', { stdio: 'inherit' })
 		})
 
 		it('skips execution when skip flag is true', () => {

@@ -292,13 +292,13 @@ export function prepareAndPrebuild(releasePlan, packageSnapshots, { isDryRun = f
 	}
 }
 
-/** Executes pre-flight package builds, monorepo typechecks, lint, and test suites prior to release mutations. */
+/** Executes pre-flight package builds, monorepo typechecks, lint, and test coverage suites prior to release mutations. */
 export function runPreflight({ execFn = execSync, skip = skipPreflight } = {}) {
 	if (skip) {
 		console.log(`${c.yellow}⚠️ Skipping pre-flight checks (--skip-preflight).${c.reset}\n`)
 		return
 	}
-	console.log(`${c.bold}🔍 Running pre-flight checks (build, typecheck, lint & test suite)...${c.reset}`)
+	console.log(`${c.bold}🔍 Running pre-flight checks (build, typecheck, lint & test coverage)...${c.reset}`)
 	try {
 		console.log(`   Building workspace packages (npm run build:packages)...`)
 		execFn('npm run build:packages', { stdio: 'inherit' })
@@ -306,8 +306,8 @@ export function runPreflight({ execFn = execSync, skip = skipPreflight } = {}) {
 		execFn('npm run typecheck:all', { stdio: 'inherit' })
 		console.log(`   Running monorepo lint (npm run lint)...`)
 		execFn('npm run lint', { stdio: 'inherit' })
-		console.log(`   Running vitest test suite (npm run test)...`)
-		execFn('npm run test', { stdio: 'inherit' })
+		console.log(`   Running vitest test suite with coverage (npm run test:coverage)...`)
+		execFn('npm run test:coverage', { stdio: 'inherit' })
 		console.log(`${c.green}✅ Pre-flight checks passed successfully!${c.reset}\n`)
 	} catch (e) {
 		console.error(`${c.red}❌ Pre-flight checks failed. Release aborted.${c.reset}`)

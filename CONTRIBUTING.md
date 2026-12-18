@@ -202,7 +202,7 @@ docs(reference): update KCompositeInput props table
 
 Packages are published to npm using the unified monorepo release CLI (`publish.mjs`):
 
-- `npm run release`: Interactive release runner (validates `CHANGELOG.md`, runs `typecheck:all` + `npm run test`, bumps versions/dependencies in topological order, pre-builds all packages, and publishes to npm with 2FA OTP retry and atomic rollback).
+- `npm run release`: Interactive release runner (validates `CHANGELOG.md`, runs `build:packages` + `typecheck:all` + `lint` + `npm run test:coverage`, bumps versions/dependencies in topological order, pre-builds all packages, and publishes to npm with 2FA OTP retry and atomic rollback).
 - `npm run release:dry`: Simulates the full release plan without modifying files or publishing (`node publish.mjs --dry-run`).
 - `npm run release:tags`: Synchronizes npm `dist-tags` (`alpha`, `beta`, `rc`, `latest`) across workspace packages (`node publish.mjs --sync-tags`) with pre-release `latest` protection.
 - `node publish.mjs --update-changelog`: Auto-generates a new `CHANGELOG.md` entry from Conventional Commits since the last git tag prior to release.
