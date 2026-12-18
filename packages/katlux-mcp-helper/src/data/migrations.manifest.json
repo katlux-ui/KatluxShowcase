@@ -114,9 +114,9 @@
             "from": "@katlux/mcp (monolithic package & single-purpose katlux_get_*/katlux_scaffold_* tools)",
             "to": "@katlux/mcp-core + @katlux/mcp-helper (+ opt-in @katlux/mcp-workflow) with katlux_query, katlux_scaffold, katlux_validate_code",
             "severity": "warning",
-            "suggestion": "install @katlux/mcp-helper@alpha and configure @katlux/mcp-core@alpha in your IDE MCP config",
+            "suggestion": "run katlux-ai-init or pin @katlux/mcp-core, @katlux/mcp-helper, and @katlux/mcp-workflow together via npx -p and --plugin in your IDE MCP config",
             "before": "npx -y @katlux/mcp@alpha",
-            "after": "npx -y @katlux/mcp-core@alpha",
+            "after": "npx -y -p @katlux/mcp-core@<version> -p @katlux/mcp-helper@<version> -p @katlux/mcp-workflow@<version> katlux-mcp-core --plugin @katlux/mcp-helper --plugin @katlux/mcp-workflow",
             "version": "unreleased",
             "fromVersion": "v0.3.0-alpha",
             "toVersion": "next"

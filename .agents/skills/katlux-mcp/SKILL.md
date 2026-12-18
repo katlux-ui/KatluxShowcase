@@ -38,7 +38,9 @@ npx @katlux/toolkit@alpha katlux-ai-init --dry-run
 
 ---
 
-## 3. Manual Client Configurations
+## 3. Manual Client Configurations (Exact Version Pinning)
+
+Because `npx` executes inside an isolated temporary cache and Core never scans workspace `cwd/node_modules`, manual `npx` configs must co-install and pin exact matching versions via `-p` and pass `--plugin` flags (replace `<version>` with the exact matching version from your `package.json` / lockfile, or run `katlux-ai-init` to resolve and pin it automatically).
 
 ### Cursor / Antigravity / `.mcp.json` (`mcpServers` schema)
 
@@ -47,7 +49,15 @@ npx @katlux/toolkit@alpha katlux-ai-init --dry-run
   "mcpServers": {
     "katlux": {
       "command": "npx",
-      "args": ["-y", "@katlux/mcp-core@alpha"]
+      "args": [
+        "-y",
+        "-p", "@katlux/mcp-core@<version>",
+        "-p", "@katlux/mcp-helper@<version>",
+        "-p", "@katlux/mcp-workflow@<version>",
+        "katlux-mcp-core",
+        "--plugin", "@katlux/mcp-helper",
+        "--plugin", "@katlux/mcp-workflow"
+      ]
     }
   }
 }
@@ -63,7 +73,15 @@ VS Code requires `"servers"` at the root and `"type": "stdio"`:
     "katlux": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@katlux/mcp-core@alpha"]
+      "args": [
+        "-y",
+        "-p", "@katlux/mcp-core@<version>",
+        "-p", "@katlux/mcp-helper@<version>",
+        "-p", "@katlux/mcp-workflow@<version>",
+        "katlux-mcp-core",
+        "--plugin", "@katlux/mcp-helper",
+        "--plugin", "@katlux/mcp-workflow"
+      ]
     }
   }
 }
@@ -97,7 +115,15 @@ Core rejects `$HOME` and `/` as workspace roots for security. Any global host th
     "katlux": {
       "command": "npx",
       "cwd": "/abs/path/to/your-project",
-      "args": ["-y", "@katlux/mcp-core@alpha"]
+      "args": [
+        "-y",
+        "-p", "@katlux/mcp-core@<version>",
+        "-p", "@katlux/mcp-helper@<version>",
+        "-p", "@katlux/mcp-workflow@<version>",
+        "katlux-mcp-core",
+        "--plugin", "@katlux/mcp-helper",
+        "--plugin", "@katlux/mcp-workflow"
+      ]
     }
   }
 }

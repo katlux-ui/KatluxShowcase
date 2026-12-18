@@ -65,27 +65,33 @@ export function stripJsonComments(jsonString) {
 }
 
 const CONCRETE_SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
+export const OFFICIAL_MCP_PLUGINS = ['@katlux/mcp-helper', '@katlux/mcp-workflow']
 
 function isConcreteSemver(value) {
 	return typeof value === 'string' && CONCRETE_SEMVER_RE.test(value.trim())
 }
 
+function escapeRegExp(value) {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 /**
- * Resolves declared or locked @katlux/mcp-core version from consumer package.json/lockfiles
- * without ever reading inside node_modules.
+ * Resolves declared or locked version for a Katlux MCP package from consumer
+ * package.json/lockfiles without ever reading inside node_modules.
  */
-function resolveConsumerMcpVersion(projectRoot) {
-	if (!projectRoot) return null
+function resolveConsumerPackageVersion(projectRoot, packageName) {
+	if (!projectRoot || !packageName) return null
+	const escapedPkg = escapeRegExp(packageName)
 
 	// 1. npm package-lock.json (read JSON metadata only; never read node_modules on disk)
 	const packageLockPath = resolve(projectRoot, 'package-lock.json')
 	if (existsSync(packageLockPath)) {
 		try {
 			const lock = JSON.parse(readFileSync(packageLockPath, 'utf-8'))
-			const lockPkgKey = ['node_modules', '@katlux', 'mcp-core'].join('/')
+			const lockPkgKey = ['node_modules', ...packageName.split('/')].join('/')
 			const v2Version = lock?.packages?.[lockPkgKey]?.version
 			if (isConcreteSemver(v2Version)) return v2Version.trim()
-			const v1Version = lock?.dependencies?.['@katlux/mcp-core']?.version
+			const v1Version = lock?.dependencies?.[packageName]?.version
 			if (isConcreteSemver(v1Version)) return v1Version.trim()
 		} catch { /* ignore unreadable package-lock.json */ }
 	}
@@ -95,9 +101,9 @@ function resolveConsumerMcpVersion(projectRoot) {
 	if (existsSync(pnpmLockPath)) {
 		try {
 			const yaml = readFileSync(pnpmLockPath, 'utf-8')
-			const pkgMatch = yaml.match(/['"]?\/?@katlux\/mcp-core@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)['"]?\s*:/)
+			const pkgMatch = yaml.match(new RegExp(`['"]?\\/?${escapedPkg}@(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)['"]?\\s*:`))
 			if (pkgMatch?.[1] && isConcreteSemver(pkgMatch[1])) return pkgMatch[1]
-			const depMatch = yaml.match(/['"]?@katlux\/mcp-core['"]?\s*:\s*\r?\n(?:[ \t]+[^\r\n]*\r?\n)*?[ \t]+version\s*:\s*['"]?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)['"]?/)
+			const depMatch = yaml.match(new RegExp(`['"]?${escapedPkg}['"]?\\s*:\\s*\\r?\\n(?:[ \\t]+[^\\r\\n]*\\r?\\n)*?[ \\t]+version\\s*:\\s*['"]?(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)['"]?`))
 			if (depMatch?.[1] && isConcreteSemver(depMatch[1])) return depMatch[1]
 		} catch { /* ignore unreadable pnpm-lock.yaml */ }
 	}
@@ -107,7 +113,7 @@ function resolveConsumerMcpVersion(projectRoot) {
 	if (existsSync(yarnLockPath)) {
 		try {
 			const yarnLock = readFileSync(yarnLockPath, 'utf-8')
-			const yarnMatch = yarnLock.match(/(?:^|\r?\n)"?@katlux\/mcp-core@[^"\r\n:]+"?:\s*\r?\n[ \t]+version(?:\s*:\s*|\s+)"?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)"?/)
+			const yarnMatch = yarnLock.match(new RegExp(`(?:^|\\r?\\n)"?${escapedPkg}@[^"\\r\\n:]+"?:\\s*\\r?\\n[ \\t]+version(?:\\s*:\\s*|\\s+)"?(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)"?`))
 			if (yarnMatch?.[1] && isConcreteSemver(yarnMatch[1])) return yarnMatch[1]
 		} catch { /* ignore unreadable yarn.lock */ }
 	}
@@ -117,13 +123,13 @@ function resolveConsumerMcpVersion(projectRoot) {
 	if (existsSync(consumerPkgPath)) {
 		try {
 			const consumerPkg = JSON.parse(readFileSync(consumerPkgPath, 'utf-8'))
-			if (isConcreteSemver(consumerPkg?.katlux?.mcpVersion)) {
+			if (packageName === '@katlux/mcp-core' && isConcreteSemver(consumerPkg?.katlux?.mcpVersion)) {
 				return consumerPkg.katlux.mcpVersion.trim()
 			}
-			const rawSpec = consumerPkg?.dependencies?.['@katlux/mcp-core']
-				|| consumerPkg?.devDependencies?.['@katlux/mcp-core']
-				|| consumerPkg?.peerDependencies?.['@katlux/mcp-core']
-				|| consumerPkg?.optionalDependencies?.['@katlux/mcp-core']
+			const rawSpec = consumerPkg?.dependencies?.[packageName]
+				|| consumerPkg?.devDependencies?.[packageName]
+				|| consumerPkg?.peerDependencies?.[packageName]
+				|| consumerPkg?.optionalDependencies?.[packageName]
 			if (typeof rawSpec === 'string') {
 				const cleaned = rawSpec.replace(/^[v^~=><\s]+/, '').trim()
 				if (isConcreteSemver(cleaned)) return cleaned
@@ -135,7 +141,7 @@ function resolveConsumerMcpVersion(projectRoot) {
 }
 
 /**
- * Determines current Katlux package version and compatible MCP version.
+ * Determines current Katlux package version and compatible pinned MCP core and plugin versions.
  */
 export function resolvePackageVersions(projectRoot) {
 	let toolkitVersion = '0.1.1-alpha.149'
@@ -150,20 +156,76 @@ export function resolvePackageVersions(projectRoot) {
 		}
 	} catch { /* fall back to default versions when package.json is unreadable */ }
 
-	try {
-		const mcpPkgPath = resolve(__dirname, '../../katlux-mcp-core/package.json')
-		if (existsSync(mcpPkgPath)) {
-			const mcpPkg = JSON.parse(readFileSync(mcpPkgPath, 'utf-8'))
-			if (mcpPkg.version) mcpVersion = mcpPkg.version
-		}
-	} catch { /* fall back to default MCP version */ }
+	let mcpHelperVersion = mcpVersion
+	let mcpWorkflowVersion = mcpVersion
 
-	const consumerMcpVersion = resolveConsumerMcpVersion(projectRoot)
-	if (consumerMcpVersion) {
-		mcpVersion = consumerMcpVersion
+	for (const [dirName, setter] of [
+		['katlux-mcp-core', (v) => { mcpVersion = v; mcpHelperVersion = v; mcpWorkflowVersion = v }],
+		['katlux-mcp-helper', (v) => { mcpHelperVersion = v }],
+		['katlux-mcp-workflow', (v) => { mcpWorkflowVersion = v }]
+	]) {
+		try {
+			const mcpPkgPath = resolve(__dirname, `../../${dirName}/package.json`)
+			if (existsSync(mcpPkgPath)) {
+				const mcpPkg = JSON.parse(readFileSync(mcpPkgPath, 'utf-8'))
+				if (isConcreteSemver(mcpPkg.version)) setter(mcpPkg.version.trim())
+			}
+		} catch { /* fall back to default MCP version */ }
 	}
 
-	return { toolkitVersion, mcpVersion }
+	const consumerCoreVersion = resolveConsumerPackageVersion(projectRoot, '@katlux/mcp-core')
+	const consumerHelperVersion = resolveConsumerPackageVersion(projectRoot, '@katlux/mcp-helper')
+	const consumerWorkflowVersion = resolveConsumerPackageVersion(projectRoot, '@katlux/mcp-workflow')
+	const baseConsumerVersion = consumerCoreVersion || consumerHelperVersion || consumerWorkflowVersion
+
+	if (baseConsumerVersion) {
+		mcpVersion = consumerCoreVersion || baseConsumerVersion
+		mcpHelperVersion = consumerHelperVersion || mcpVersion
+		mcpWorkflowVersion = consumerWorkflowVersion || mcpVersion
+	}
+
+	return {
+		toolkitVersion,
+		mcpVersion,
+		mcpHelperVersion,
+		mcpWorkflowVersion
+	}
+}
+
+/**
+ * Builds the CLI arguments for spawning @katlux/mcp-core with co-installed and
+ * explicitly wired official companion plugins (@katlux/mcp-helper, @katlux/mcp-workflow).
+ */
+export function buildMcpArgs({
+	mcpVersion,
+	mcpHelperVersion = mcpVersion,
+	mcpWorkflowVersion = mcpVersion,
+	isMonorepo = false
+}) {
+	if (isMonorepo) {
+		return [
+			'packages/katlux-mcp-core/bin/katlux-mcp-core.mjs',
+			'--plugin',
+			'./packages/katlux-mcp-helper',
+			'--plugin',
+			'./packages/katlux-mcp-workflow'
+		]
+	}
+
+	return [
+		'-y',
+		'-p',
+		`@katlux/mcp-core@${mcpVersion}`,
+		'-p',
+		`@katlux/mcp-helper@${mcpHelperVersion}`,
+		'-p',
+		`@katlux/mcp-workflow@${mcpWorkflowVersion}`,
+		'katlux-mcp-core',
+		'--plugin',
+		'@katlux/mcp-helper',
+		'--plugin',
+		'@katlux/mcp-workflow'
+	]
 }
 
 /**
@@ -174,6 +236,8 @@ export function updateMcpConfig({
 	filePath,
 	targetType,
 	mcpVersion,
+	mcpHelperVersion = mcpVersion,
+	mcpWorkflowVersion = mcpVersion,
 	isMonorepo = false,
 	dryRun = false
 }) {
@@ -199,6 +263,14 @@ export function updateMcpConfig({
 		config = {}
 	}
 
+	const command = isMonorepo ? 'node' : 'npx'
+	const args = buildMcpArgs({
+		mcpVersion,
+		mcpHelperVersion,
+		mcpWorkflowVersion,
+		isMonorepo
+	})
+
 	if (targetType === 'vscode') {
 		// VS Code native format uses root "servers" and requires "type": "stdio"
 		if (!config.servers || typeof config.servers !== 'object' || Array.isArray(config.servers)) {
@@ -206,10 +278,8 @@ export function updateMcpConfig({
 		}
 		config.servers.katlux = {
 			type: 'stdio',
-			command: isMonorepo ? 'node' : 'npx',
-			args: isMonorepo
-				? ['packages/katlux-mcp-core/bin/katlux-mcp-core.mjs']
-				: ['-y', `@katlux/mcp-core@${mcpVersion}`]
+			command,
+			args
 		}
 	} else {
 		// Cursor & Antigravity/Agents format uses root "mcpServers"
@@ -217,10 +287,8 @@ export function updateMcpConfig({
 			config.mcpServers = {}
 		}
 		config.mcpServers.katlux = {
-			command: isMonorepo ? 'node' : 'npx',
-			args: isMonorepo
-				? ['packages/katlux-mcp-core/bin/katlux-mcp-core.mjs']
-				: ['-y', `@katlux/mcp-core@${mcpVersion}`]
+			command,
+			args
 		}
 	}
 
@@ -431,11 +499,19 @@ Use **Katlux** (@katlux/toolkit, @katlux/providers), not raw HTML.
 /**
  * Builds Continue workspace MCP server YAML (.continue/mcpServers/katlux.yaml).
  */
-export function buildContinueMcpYaml({ mcpVersion, isMonorepo = false }) {
+export function buildContinueMcpYaml({
+	mcpVersion,
+	mcpHelperVersion = mcpVersion,
+	mcpWorkflowVersion = mcpVersion,
+	isMonorepo = false
+}) {
 	const command = isMonorepo ? 'node' : 'npx'
-	const argsLines = isMonorepo
-		? ['      - packages/katlux-mcp-core/bin/katlux-mcp-core.mjs']
-		: ['      - -y', `      - "@katlux/mcp-core@${mcpVersion}"`]
+	const argsLines = buildMcpArgs({
+		mcpVersion,
+		mcpHelperVersion,
+		mcpWorkflowVersion,
+		isMonorepo
+	}).map(arg => (arg.includes('@') ? `      - "${arg}"` : `      - ${arg}`))
 
 	return [
 		'name: Katlux MCP',
@@ -460,6 +536,8 @@ export function scaffoldLocalAiRules({
 	withCline = false,
 	withCopilot = false,
 	mcpVersion,
+	mcpHelperVersion = mcpVersion,
+	mcpWorkflowVersion = mcpVersion,
 	isMonorepo = false,
 	force = false,
 	dryRun = false
@@ -471,7 +549,7 @@ export function scaffoldLocalAiRules({
 		targets.push({ relPath: '.continuerules', content: cheatCard })
 		targets.push({
 			relPath: '.continue/mcpServers/katlux.yaml',
-			content: buildContinueMcpYaml({ mcpVersion, isMonorepo })
+			content: buildContinueMcpYaml({ mcpVersion, mcpHelperVersion, mcpWorkflowVersion, isMonorepo })
 		})
 	}
 	if (withCline) {
@@ -679,7 +757,7 @@ ${BOLD}Options:${RESET}
 	const localMcpPath = resolve(projectRoot, 'packages/katlux-mcp-core/bin/katlux-mcp-core.mjs')
 	const isMonorepo = existsSync(localMcpPath)
 
-	const { mcpVersion } = resolvePackageVersions(projectRoot)
+	const { mcpVersion, mcpHelperVersion, mcpWorkflowVersion } = resolvePackageVersions(projectRoot)
 
 	console.log()
 	log(CYAN, '[katlux-ai-init]', `Initializing Katlux AI assistant context & tools...${dryRun ? ` ${YELLOW}(dry-run)${RESET}` : ''}`)
@@ -726,11 +804,13 @@ ${BOLD}Options:${RESET}
 		filePath: agentsMcpPath,
 		targetType: 'agents',
 		mcpVersion,
+		mcpHelperVersion,
+		mcpWorkflowVersion,
 		isMonorepo,
 		dryRun
 	})
 	if (agentsMcp.status === 'success') {
-		log(GREEN, '  configured', `.agents/mcp_config.json ${DIM}(@katlux/mcp-core@${mcpVersion})${RESET}`)
+		log(GREEN, '  configured', `.agents/mcp_config.json ${DIM}(@katlux/mcp-core@${mcpVersion}, helper@${mcpHelperVersion}, workflow@${mcpWorkflowVersion})${RESET}`)
 	} else {
 		log(YELLOW, '  warning', `Failed to parse .agents/mcp_config.json: ${agentsMcp.error}. File was left untouched.`)
 	}
@@ -742,6 +822,8 @@ ${BOLD}Options:${RESET}
 			filePath: cursorMcpPath,
 			targetType: 'cursor',
 			mcpVersion,
+			mcpHelperVersion,
+			mcpWorkflowVersion,
 			isMonorepo,
 			dryRun
 		})
@@ -772,6 +854,8 @@ ${BOLD}Options:${RESET}
 			filePath: vscodeMcpPath,
 			targetType: 'vscode',
 			mcpVersion,
+			mcpHelperVersion,
+			mcpWorkflowVersion,
 			isMonorepo,
 			dryRun
 		})
@@ -803,6 +887,8 @@ ${BOLD}Options:${RESET}
 			withCline,
 			withCopilot,
 			mcpVersion,
+			mcpHelperVersion,
+			mcpWorkflowVersion,
 			isMonorepo,
 			force,
 			dryRun
@@ -837,7 +923,7 @@ ${BOLD}Options:${RESET}
 	console.log(`  ${CYAN}Index:${RESET}      .agents/skills/KATLUX_INDEX.md`)
 	console.log(`  ${CYAN}Context:${RESET}    AGENTS.md`)
 	console.log(`  ${CYAN}Rules:${RESET}      .agents/rules/rules.md`)
-	console.log(`  ${CYAN}MCP Server:${RESET} @katlux/mcp-core@${mcpVersion}`)
+	console.log(`  ${CYAN}MCP Server:${RESET} @katlux/mcp-core@${mcpVersion} (+ helper@${mcpHelperVersion}, workflow@${mcpWorkflowVersion})`)
 	if (withVsCode) {
 		console.log()
 		console.log(`  ${DIM}💡 VS Code Notice:${RESET} Ensure ${CYAN}Workspace Trust${RESET} is granted and Copilot is in ${CYAN}Agent Mode${RESET}.`)

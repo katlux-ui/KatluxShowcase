@@ -2,7 +2,7 @@
 .page-mcp-core
 	.header-section
 		h1 @katlux/mcp-core
-		p.lead Katlux-agnostic MCP server host, workspace plugin auto-discovery loader, cross-plugin batch dispatcher, and deep workspace introspection engine.
+		p.lead Katlux-agnostic MCP server host, server-scoped plugin loader, cross-plugin batch dispatcher, and deep workspace introspection engine.
 
 	.package-banner
 		.banner-item
@@ -37,7 +37,7 @@
 
 		KPanel
 			template(#header) 🧩 Plugin Extension API (#[code IMcpPlugin])
-			p Workspace plugins export #[code createPlugin] implementing #[code IMcpPlugin] (#[code getTools], #[code handleTool], #[code enricher], and #[code isActiveForWorkspace]). Core auto-discovers installed packages matching #[code @katlux/mcp-*] inside #[code node_modules].
+			p Official plugins export #[code createPlugin] implementing #[code IMcpPlugin] (#[code getTools], #[code handleTool], #[code enricher], and #[code isActiveForWorkspace]). Core discovers allowlisted #[code @katlux/mcp-*] packages co-installed inside its own server installation or passed explicitly via #[code --plugin] (never scanning untrusted workspace #[code cwd/node_modules]).
 			CodeBlock(lang="bash")
 				pre.
 					# Standalone inspection stats:

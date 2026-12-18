@@ -266,15 +266,15 @@ const customersProvider = new CAPIFlatServerDataProvider({ apiUrl: '/api/custome
 			{ path: '.agents/skills/katlux-*', description: 'Modular Katlux skill references with hash protection' },
 			{ path: 'AGENTS.md', description: 'Primary AI agent entry point and node_modules prohibition rules' },
 			{ path: '.agents/rules/rules.md', description: 'Project development and verification standards' },
-			{ path: '.cursor/mcp.json', description: 'Cursor MCP server entry pointing to @katlux/mcp-core@alpha' },
-			{ path: '.vscode/mcp.json', description: 'VS Code Copilot stdio server entry ("servers" schema)' },
+			{ path: '.cursor/mcp.json', description: 'Cursor MCP server entry pinning @katlux/mcp-core and companion plugins via npx -p + --plugin' },
+			{ path: '.vscode/mcp.json', description: 'VS Code Copilot stdio server entry ("servers" schema) with pinned companion plugins' },
 			{ path: '.continuerules', description: 'Always-on compact Katlux Local AI Cheat Card for Continue' },
 			{ path: '.continue/mcpServers/katlux.yaml', description: 'Continue workspace MCP server YAML entry' },
 			{ path: '.clinerules', description: 'Always-on compact Katlux Local AI Cheat Card for Cline/Roo' },
 			{ path: '.github/copilot-instructions.md', description: 'Always-on compact Katlux Local AI Cheat Card for Copilot BYOK/Ollama' }
 		],
 		notes: [
-			'Register only ONE MCP host entry (@katlux/mcp-core@alpha); it auto-discovers @katlux/mcp-helper and @katlux/mcp-workflow.',
+			'Register ONE MCP host entry (katlux-mcp-core) co-installed and pinned via npx -p with @katlux/mcp-helper and @katlux/mcp-workflow and wired with --plugin flags; Core never scans workspace cwd/node_modules.',
 			'Global desktop MCP hosts spawned from $HOME or / must include "cwd": "/abs/path/to/project".',
 			'Tune output size via env KATLUX_MCP_BUDGET=compact|balanced|max (default: balanced), or set KATLUX_MCP_MODE=local for flat tool schemas + compact output tailored to 7B-32B local models.'
 		]

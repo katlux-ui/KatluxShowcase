@@ -208,7 +208,7 @@ Instead of manually inspecting canonical source code, AI agents scaffold compile
 }
 ```
 *Features:*
-- **Self-contained**: Bundled inside `@katlux/mcp` with zero dependency on `node_modules` or monorepo files.
+- **Self-contained**: Bundled inside `@katlux/mcp-helper` with zero dependency on `node_modules` or monorepo files.
 - **In-Memory or Disk Writes**: Set `writeToDisk: false` to return the code directly to chat for design customization, or `writeToDisk: true` to scaffold to `presets/<preset>/components/<Component>/<Component>.vue`.
 - **Non-destructive collision guard**: Skips writing if target file already exists on disk.
 - **Contract accuracy**: Guaranteed prop and event contracts matching Katlux's two-tier architecture.
