@@ -1,14 +1,14 @@
 # [TASK-247] Security: Close git config [include] bypass for filter.* and gpg.* rejection in runGit
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.6.0-alpha`
-- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: `@katlux/mcp-core` (`packages/katlux-mcp-core/src/introspection/git/runGit.ts`)
 - **Type**: `Security`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:53:15.503Z
-- **Updated**: 2026-12-13
+- **Updated**: 2026-12-18
+- **Closed At**: 2026-12-18T14:01:02.352Z
 
 ---
 
@@ -27,5 +27,5 @@ In `packages/katlux-mcp-core/src/introspection/git/runGit.ts:277-296`, local git
 
 ## 3. Acceptance Criteria
 
-- [ ] runGit.ts inspects local git config with --includes and rejects repositories configuring include.* or includeIf.* directives in addition to filter.* and gpg.*.
-- [ ] Unit tests in packages/katlux-mcp-core/tests/runGit.spec.ts verify that a repo hiding filter.*.clean or gpg.* behind [include] / [includeIf] in .git/config is rejected before running git commands.
+- [x] runGit.ts inspects local git config with --includes and rejects repositories configuring include.* or includeIf.* directives in addition to filter.* and gpg.*.
+- [x] Unit tests in packages/katlux-mcp-core/tests/runGit.spec.ts verify that a repo hiding filter.*.clean or gpg.* behind [include] / [includeIf] in .git/config is rejected before running git commands.
