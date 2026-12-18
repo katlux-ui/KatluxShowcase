@@ -65,7 +65,7 @@
 			&lt;/style&gt;
 
 	h3 Advanced Component Example: KDatatable (Presentational Preset Contract)
-	p In Katlux, #[code KDatatable] delegates virtual windowing, row delivery caching, selection, and controlled pagination to #[code useKDatatableLogic] in the headless wrapper, passing state and command handlers via #[code templateProps]. Preset overrides stay purely presentational with zero duplicated virtualization math (for standalone custom lists or #[code KDataIterator], use #[NuxtLink(to="/providers/composables/useVirtualDataset") useVirtualDataset]):
+	p In Katlux, #[code KDatatable] and #[code KDataIterator] delegate virtual windowing, row delivery caching, selection, and controlled pagination to #[code useKDatatableLogic] and #[code useKDataIteratorLogic] in their headless wrappers, passing state and command handlers via #[code templateProps]. Preset overrides stay purely presentational with zero duplicated virtualization math (for standalone custom lists or grids, use #[NuxtLink(to="/providers/composables/useVirtualDataset") useVirtualDataset]):
 	p In `presets/my-brand/components/KDatatable/KDatatable.vue`:
 	CodeBlock(lang="vue")
 		pre(v-pre).

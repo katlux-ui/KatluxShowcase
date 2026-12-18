@@ -161,7 +161,7 @@ withDefaults(defineProps<ButtonProps>(), {
 ```
 
 ### Overriding Data Components (`KDatatable`, `KDataIterator`)
-When overriding `KDatatable` in your preset, **never copy-paste virtual scroll math, page slice queuing, or row caching**. `useKDatatableLogic` provides all windowing, selection, and controlled pagination state/commands via `templateProps`, so your preset stays purely presentational (and for `KDataIterator` or custom virtual views, consume `useVirtualDataset` from `#toolkit/composables/useVirtualDataset`):
+When overriding `KDatatable` or `KDataIterator` in your preset, **never copy-paste virtual scroll math, page slice queuing, or row caching**. `useKDatatableLogic` and `useKDataIteratorLogic` provide all windowing, selection, and controlled pagination state/commands via `templateProps`, so your preset stays purely presentational (and for standalone custom virtual views, consume `useVirtualDataset` from `#toolkit/composables/useVirtualDataset`):
 
 ```vue
 <!-- presets/my-brand/components/KDatatable/KDatatable.vue -->

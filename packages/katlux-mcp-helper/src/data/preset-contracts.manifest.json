@@ -799,11 +799,16 @@
       },
       {
         "name": "filter",
-        "type": "IDataFilter | null",
+        "type": "KDatatablePresetFilter | null",
         "required": false
       },
       {
         "name": "loading",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "isLoading",
         "type": "boolean",
         "required": false
       },
@@ -818,13 +823,18 @@
         "required": false
       },
       {
+        "name": "effectivePageSize",
+        "type": "number",
+        "required": false
+      },
+      {
         "name": "currentPage",
         "type": "number",
         "required": false
       },
       {
         "name": "slots",
-        "type": "Record<string, Slot | Component | undefined>",
+        "type": "Record<string, KDatatableSlot>",
         "required": false
       },
       {
@@ -871,14 +881,158 @@
         "name": "showLayoutToggle",
         "type": "boolean",
         "required": false
+      },
+      {
+        "name": "iteratorItems",
+        "type": "TDataRow[]",
+        "required": false
+      },
+      {
+        "name": "inMemoryDatasetRows",
+        "type": "TDataRow[]",
+        "required": false
+      },
+      {
+        "name": "displayRows",
+        "type": "TDataRow[]",
+        "required": false
+      },
+      {
+        "name": "pageRows",
+        "type": "TDataRow[]",
+        "required": false
+      },
+      {
+        "name": "startIndex",
+        "type": "number",
+        "required": false
+      },
+      {
+        "name": "topSpacerHeight",
+        "type": "number",
+        "required": false
+      },
+      {
+        "name": "bottomSpacerHeight",
+        "type": "number",
+        "required": false
+      },
+      {
+        "name": "containerCssVars",
+        "type": "Record<string, string>",
+        "required": false
+      },
+      {
+        "name": "rowIdKey",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "getRowKey",
+        "type": "(row: TDataRow | object | string | number | null | undefined, index: number) => string | number",
+        "required": false
+      },
+      {
+        "name": "isRowSelected",
+        "type": "(row: TDataRow | object | string | number) => boolean",
+        "required": false
+      },
+      {
+        "name": "isRowIndeterminate",
+        "type": "(row: TDataRow | object | string | number) => boolean",
+        "required": false
+      },
+      {
+        "name": "isAllSelected",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "isIndeterminate",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "handleSelectAll",
+        "type": "() => void",
+        "required": false
+      },
+      {
+        "name": "toggleRow",
+        "type": "(row: TDataRow | object | string | number) => void",
+        "required": false
+      },
+      {
+        "name": "bindContainerRef",
+        "type": "(el: unknown) => void",
+        "required": false
+      },
+      {
+        "name": "onScroll",
+        "type": "(e: Event | UIEvent) => void",
+        "required": false
+      },
+      {
+        "name": "onKeyDownDown",
+        "type": "() => void",
+        "required": false
+      },
+      {
+        "name": "onKeyDownUp",
+        "type": "() => void",
+        "required": false
+      },
+      {
+        "name": "error",
+        "type": "unknown",
+        "required": false
+      },
+      {
+        "name": "retry",
+        "type": "() => Promise<void> | void",
+        "required": false
+      },
+      {
+        "name": "dpRowCount",
+        "type": "number",
+        "required": false
+      },
+      {
+        "name": "activeFilter",
+        "type": "KDatatablePresetFilter | null",
+        "required": false
+      },
+      {
+        "name": "setCurrentPage",
+        "type": "(page: number) => void",
+        "required": false
+      },
+      {
+        "name": "setPageSize",
+        "type": "(size: number) => void",
+        "required": false
+      },
+      {
+        "name": "setLayout",
+        "type": "(layout: KDataIteratorLayout) => void",
+        "required": false
       }
     ],
     "defaults": {
+      "visibleFields": "null",
+      "rowActions": "() => []",
+      "bulkActions": "() => []",
       "selectedRows": "() => []",
       "selectAll": "false",
       "selectAllScope": "undefined",
       "unselectedRows": "() => []",
       "filter": "undefined",
+      "loading": "false",
+      "isLoading": "false",
+      "search": "''",
+      "pageSize": "undefined",
+      "effectivePageSize": "10",
+      "currentPage": "1",
       "virtualScroll": "false",
       "itemHeight": "60",
       "gap": "10",
@@ -887,7 +1041,34 @@
       "urlPageParam": "undefined",
       "layout": "'list'",
       "columns": "3",
-      "showLayoutToggle": "false"
+      "showLayoutToggle": "false",
+      "iteratorItems": "() => []",
+      "inMemoryDatasetRows": "undefined",
+      "displayRows": "() => []",
+      "pageRows": "() => []",
+      "startIndex": "0",
+      "topSpacerHeight": "0",
+      "bottomSpacerHeight": "0",
+      "containerCssVars": "() => ({})",
+      "rowIdKey": "'id'",
+      "getRowKey": "(_row: TDataRow | object | string | number | null | undefined, index: number) => index",
+      "isRowSelected": "() => false",
+      "isRowIndeterminate": "() => false",
+      "isAllSelected": "false",
+      "isIndeterminate": "false",
+      "handleSelectAll": "() => {}",
+      "toggleRow": "() => {}",
+      "bindContainerRef": "() => {}",
+      "onScroll": "() => {}",
+      "onKeyDownDown": "() => {}",
+      "onKeyDownUp": "() => {}",
+      "error": "undefined",
+      "retry": "() => {}",
+      "dpRowCount": "0",
+      "activeFilter": "null",
+      "setCurrentPage": "undefined",
+      "setPageSize": "undefined",
+      "setLayout": "undefined"
     },
     "emits": [
       {
@@ -912,7 +1093,7 @@
       },
       {
         "name": "update:filter",
-        "signature": "(e: 'update:filter', value: IDataFilter | null): void"
+        "signature": "(e: 'update:filter', value: KDatatablePresetFilter | null): void"
       },
       {
         "name": "update:layout",
@@ -923,9 +1104,10 @@
       "default"
     ],
     "typeImports": [
-      "import type { ADataProvider, IKDatatableAction, IDataFilter, TDataRow } from '@katlux/providers'",
+      "import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'",
+      "import type { KDatatablePresetFilter, KDatatableSlot } from '@katlux/toolkit/types'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
-      "import { useVirtualDataset, formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'",
+      "import { formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'",
       "import { normalizeIteratorColumns, type KDataIteratorLayout } from '#toolkit/components/KDatatable/KDataIterator.logic'"
     ]
   },

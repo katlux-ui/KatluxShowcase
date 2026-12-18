@@ -222,8 +222,8 @@ Instead of manually inspecting canonical source code, AI agents scaffold compile
 > **Data Component Architecture Rule for AI Agents & Developers**:
 > When creating or overriding data-driven components in a preset (`KDatatable`, `KDataIterator`, or custom virtual tables/grids):
 > 1. **Never copy-paste raw virtual scrolling math, row caches, or slice queue algorithms** into the preset component.
-> 2. **For `KDatatable`**, the global wrapper (`useKDatatableLogic`) owns the single `useVirtualDataset` instance and passes all windowing, selection, and controlled pagination state/commands via `templateProps` (`displayRows`, `bindContainerRef`, `onScroll`, `topSpacerHeight`, `bottomSpacerHeight`, `isRowSelected`, `toggleRow`, `handleSelectAll`, `setCurrentPage`, `setPageSize`). Preset components stay purely presentational (DOM markup, CSS variables, slots, ARIA) and bind embedded `KPagination` in controlled mode without `:dataProvider`.
-> 3. **For `KDataIterator` or standalone virtual lists/grids**, consume `useVirtualDataset` from `#toolkit/composables/useVirtualDataset`.
+> 2. **For `KDatatable` and `KDataIterator`**, their global wrappers (`useKDatatableLogic` and `useKDataIteratorLogic`) own the single `useVirtualDataset` instance and pass all windowing, selection, and controlled pagination state/commands via `templateProps` (`displayRows`, `bindContainerRef`, `onScroll`, `topSpacerHeight`, `bottomSpacerHeight`, `isRowSelected`, `toggleRow`, `handleSelectAll`, `setCurrentPage`, `setPageSize`). Preset components stay purely presentational (DOM markup, CSS variables, slots, ARIA) and bind embedded `KPagination` in controlled mode without `:dataProvider`.
+> 3. **For standalone custom virtual lists/grids**, consume `useVirtualDataset` from `#toolkit/composables/useVirtualDataset`.
 
 #### Canonical Presentational Preset Recipe (`KDatatable.vue` in a Preset)
 

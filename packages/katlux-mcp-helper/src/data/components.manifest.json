@@ -1070,7 +1070,7 @@
         "name": "v-model:currentPage / currentPage / page",
         "type": "number",
         "default": "1",
-        "description": "Current active page with two-way binding (page is supported as an alias, including on initial mount)"
+        "description": "Current active page with two-way sync to provider in paged mode, or derived virtual window page with scrollToIndex seeking when virtualScroll: true (page is supported as an alias, including on initial mount)"
       },
       {
         "name": "v-model:pageSize / pageSize / itemsPerPage",
@@ -1100,13 +1100,49 @@
         "name": "selectAllScope",
         "type": "'page' | 'dataset'",
         "default": "'page'",
-        "description": "Scope for select-all toggle. Defaults to 'dataset' when virtualScroll: true"
+        "description": "Scope for select-all toggle. Automatically defaults/overrides to 'dataset' when virtualScroll: true"
       },
       {
         "name": "v-model:filter / filter",
         "type": "IDataFilter | null",
         "default": "undefined",
         "description": "Active data provider filter with two-way sync"
+      },
+      {
+        "name": "virtualScroll",
+        "type": "boolean",
+        "default": "false",
+        "description": "Enables virtual DOM windowing for large collections"
+      },
+      {
+        "name": "itemHeight",
+        "type": "number | ((row: TDataRow, index: number) => number)",
+        "default": "60",
+        "description": "Fixed or per-item dynamic height in pixels for virtual window calculations"
+      },
+      {
+        "name": "gap",
+        "type": "number",
+        "default": "10",
+        "description": "Gap between items in pixels (combined with itemHeight into virtual pitch height)"
+      },
+      {
+        "name": "viewportHeight",
+        "type": "number",
+        "default": "500",
+        "description": "Viewport container height in pixels for virtual scroll window"
+      },
+      {
+        "name": "buffer",
+        "type": "number",
+        "default": "5",
+        "description": "Extra items rendered above and below the visible viewport"
+      },
+      {
+        "name": "urlPageParam",
+        "type": "string",
+        "default": "undefined",
+        "description": "Optional URL query parameter name for syncing controlled pagination with the browser URL"
       },
       {
         "name": "v-model:layout / layout",

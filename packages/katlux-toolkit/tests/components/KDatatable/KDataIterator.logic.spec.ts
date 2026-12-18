@@ -50,20 +50,20 @@ describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
 			currentPage: 1
 		})
 
-		const { selectedRows, selectAll } = useKDataIteratorLogic(props as any)
+		const { selectedRows, selectAll, setSelectAll } = useKDataIteratorLogic(props as any)
 
 		expect(selectedRows.value.length).toBe(0)
 		expect(selectAll.value).toBe(false)
 
 		// Toggle selectAll to true
-		selectAll.value = true
+		setSelectAll(true)
 		await nextTick()
 
 		expect(selectAll.value).toBe(true)
 		expect(selectedRows.value.length).toBe(0)
 
 		// Toggle selectAll to false
-		selectAll.value = false
+		setSelectAll(false)
 		await nextTick()
 
 		expect(selectAll.value).toBe(false)
@@ -157,25 +157,114 @@ describe('useKDataIteratorLogic Edge Case Unit Tests', () => {
 		provider.setData(Array.from({ length: 30 }, (_, i) => ({ id: i + 1, name: `Item ${i + 1}` })))
 		const emitFn = vi.fn()
 
-		const { currentPage, pageSize, selectAll, selectedRows } = useKDataIteratorLogic({
+		const { currentPage, pageSize, setSelectedRows, handleSelectAll } = useKDataIteratorLogic({
 			dataProvider: provider,
 			page: 3,
 			itemsPerPage: 5,
+			selectAllScope: 'dataset'
 		} as any, emitFn as any)
 
 		expect(pageSize.value).toBe(5)
 		expect(currentPage.value).toBe(3)
 
-		selectedRows.value = [{ id: 1, name: 'Item 1' }]
+		setSelectedRows([{ id: 1, name: 'Item 1' }])
 		await nextTick()
 		const rowCalls = emitFn.mock.calls.filter(([event]) => event === 'update:selectedRows')
 		expect(rowCalls).toHaveLength(1)
 
 		emitFn.mockClear()
-		selectAll.value = true
+		handleSelectAll()
 		await nextTick()
 		const selectAllRowCalls = emitFn.mock.calls.filter(([event]) => event === 'update:selectedRows')
 		expect(selectAllRowCalls).toHaveLength(1)
+	})
+
+	it('derives virtual currentPage for list/grid layouts and seeks via setCurrentPage / :currentPage without mutating dp.currentPage or invalidating cache', async () => {
+		const rows = Array.from({ length: 60 }, (_, i) => ({ id: i + 1, name: `Card ${i + 1}` }))
+		const dp = new CFlatClientDataProvider({ pageSize: 12 })
+		await dp.setData(rows)
+
+		const emit = vi.fn()
+		const props = reactive({
+			dataProvider: dp,
+			virtualScroll: true,
+			itemHeight: 60,
+			gap: 10,
+			viewportHeight: 350,
+			buffer: 2,
+			layout: 'grid' as 'list' | 'grid',
+			columns: 3,
+			currentPage: 1
+		})
+
+		const logic = useKDataIteratorLogic(props as any, emit as any)
+		await nextTick()
+
+		expect(logic.currentPage.value).toBe(1)
+		expect(dp.currentPage).toBe(1)
+		const initialCachedItem1 = logic.deliveredRowsCache.value.get(1)
+		expect(initialCachedItem1).toBeDefined()
+
+		// Grid with 3 columns, pitch = 70px, pageSize = 12 (4 grid rows per page -> 280px per page)
+		// Scrolling to 280px lands on row 4 (index 12) -> derived page 2
+		logic.onScroll({ target: { scrollTop: 280, clientHeight: 350, scrollHeight: 1400 } } as any)
+		await nextTick()
+		expect(logic.currentPage.value).toBe(2)
+		expect(emit).not.toHaveBeenCalledWith('update:currentPage', expect.anything())
+		expect(dp.currentPage).toBe(1)
+
+		emit.mockClear()
+
+		// Command seek via setCurrentPage(4) -> index 36 (row 12), scrollTop = 840
+		logic.setCurrentPage(4)
+		await nextTick()
+		expect(logic.currentPage.value).toBe(4)
+		expect(emit).toHaveBeenCalledWith('update:currentPage', 4)
+		expect(dp.currentPage).toBe(1)
+		expect(logic.displayRows.value.some((r: any) => r.id === 37)).toBe(true)
+		expect(logic.deliveredRowsCache.value.get(1)).toBe(initialCachedItem1)
+
+		emit.mockClear()
+
+		// Silent external :currentPage prop seek
+		props.currentPage = 3
+		await nextTick()
+		expect(logic.currentPage.value).toBe(3)
+		expect(dp.currentPage).toBe(1)
+		expect(emit).not.toHaveBeenCalledWith('update:currentPage', expect.anything())
+	})
+
+	it('syncs external selectedRows, selectAll, unselectedRows silently and overrides selectAllScope="page" in virtualScroll mode', async () => {
+		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+		const dp = new CFlatClientDataProvider({ pageSize: 5 })
+		await dp.setData([{ id: 1, name: 'A' }, { id: 2, name: 'B' }])
+
+		const emit = vi.fn()
+		const props = reactive({
+			dataProvider: dp,
+			virtualScroll: true,
+			selectAllScope: 'page' as 'page' | 'dataset',
+			selectedRows: [] as any[],
+			selectAll: false,
+			unselectedRows: [] as any[]
+		})
+
+		const logic = useKDataIteratorLogic(props as any, emit as any)
+		expect(warnSpy).toHaveBeenCalledWith(
+			expect.stringContaining('virtualScroll is enabled with selectAllScope="page"')
+		)
+		expect(logic.selectAllScope.value).toBe('dataset')
+
+		props.selectAll = true
+		props.selectedRows = [{ id: 1, name: 'A' }]
+		props.unselectedRows = [{ id: 2, name: 'B' }]
+		await nextTick()
+
+		expect(logic.selectAll.value).toBe(true)
+		expect(logic.selectedRows.value).toEqual([{ id: 1, name: 'A' }])
+		expect(logic.unselectedRows.value).toEqual([{ id: 2, name: 'B' }])
+		expect(emit).not.toHaveBeenCalled()
+		warnSpy.mockRestore()
 	})
 })
 

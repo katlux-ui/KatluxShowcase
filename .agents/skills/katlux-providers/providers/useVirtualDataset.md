@@ -2,7 +2,7 @@
 
 The `useVirtualDataset` composable is the unified high-performance virtualization bridge in `@katlux/toolkit`. It unites headless Katlux data providers (`ADataProvider`), DOM viewport windowing (`useVirtualScroll`), row delivery caching, and off-screen encryption retention into a single compile-safe composable.
 
-Preset components (`KDatatable`, `KDataIterator`, or custom list/grid components) consume `useVirtualDataset` to render tens of thousands of records at 60 FPS without duplicating viewport or caching logic.
+Headless component wrappers (`useKDatatableLogic`, `useKDataIteratorLogic`) and custom virtual list/grid components consume `useVirtualDataset` to render tens of thousands of records at 60 FPS without duplicating viewport or caching logic.
 
 ---
 

@@ -437,4 +437,138 @@ describe('KDatatable and KDataIterator single-emit event behavior', () => {
 			wrapper.unmount()
 		})
 	})
+
+	describe('KDataIterator controlled pagination and custom preset single-emit behavior', () => {
+		it('binds KPagination in controlled mode without :dataProvider and emits update:currentPage and update:pageSize once', async () => {
+			const dp = new CFlatClientDataProvider({ pageSize: 5 })
+			await dp.setData(createSampleRows(15))
+
+			const wrapper = mount(KDataIteratorGlobal, {
+				props: {
+					dataProvider: dp
+				},
+				slots: {
+					row: (p: any) => h('div', { class: 'iter-row' }, p.row.name)
+				},
+				global: {
+					components: {
+						KPagination: KPaginationGlobal
+					},
+					stubs: defaultStubs
+				}
+			})
+
+			await nextTick()
+			await nextTick()
+
+			const pagination = wrapper.findComponent(KPaginationGlobal)
+			expect(pagination.exists()).toBe(true)
+			expect(pagination.props('dataProvider')).toBeUndefined()
+			expect(pagination.props('currentPage')).toBe(1)
+			expect(pagination.props('pageSize')).toBe(5)
+			expect(pagination.props('totalItems')).toBe(15)
+
+			const page2Button = wrapper.find('button[aria-label="Page 2"]')
+			expect(page2Button.exists()).toBe(true)
+			await page2Button.trigger('click')
+			await nextTick()
+			await nextTick()
+
+			expect(wrapper.emitted('update:currentPage')).toEqual([[2]])
+			expect(dp.currentPage).toBe(2)
+
+			pagination.vm.$emit('update:pageSize', 10)
+			await nextTick()
+			await nextTick()
+
+			expect(wrapper.emitted('update:pageSize')).toEqual([[10]])
+			expect(dp.pageSize).toBe(10)
+
+			wrapper.unmount()
+		})
+
+		it('emits update:currentPage once in KDataIterator virtualScroll mode without mutating dp.currentPage', async () => {
+			const dp = new CFlatClientDataProvider({ pageSize: 5 })
+			await dp.setData(createSampleRows(15))
+
+			const wrapper = mount(KDataIteratorGlobal, {
+				props: {
+					dataProvider: dp,
+					virtualScroll: true,
+					itemHeight: 60,
+					gap: 10,
+					viewportHeight: 280
+				},
+				slots: {
+					row: (p: any) => h('div', { class: 'iter-row' }, p.row.name)
+				},
+				global: {
+					components: {
+						KPagination: KPaginationGlobal
+					},
+					stubs: defaultStubs
+				}
+			})
+
+			await nextTick()
+			const preset = wrapper.findComponent(KDataIteratorDefault)
+			preset.vm.$emit('update:currentPage', 3)
+			await nextTick()
+
+			expect(wrapper.emitted('update:currentPage')).toEqual([[3]])
+			expect(dp.currentPage).toBe(1)
+
+			// Re-emitting the same page does not emit duplicate update:currentPage
+			preset.vm.$emit('update:currentPage', 3)
+			await nextTick()
+			expect(wrapper.emitted('update:currentPage')).toHaveLength(1)
+
+			wrapper.unmount()
+		})
+
+		it('supports custom 3rd-party KDataIterator presets emitting update:selectedRows, update:selectAll, and update:currentPage with single-emit guarantees', async () => {
+			const rows = createSampleRows(10)
+			const dp = new CFlatClientDataProvider({ pageSize: 5 })
+			await dp.setData(rows)
+
+			const CustomDataIterator = defineComponent({
+				name: 'CustomDataIterator',
+				props: ['selectedRows', 'selectAll', 'currentPage'],
+				emits: ['update:selectedRows', 'update:selectAll', 'update:currentPage'],
+				render() {
+					return h('div', { class: 'custom-preset-iterator' })
+				}
+			})
+
+			registerPresetComponents('custom-iter-test', {
+				'./components/KDataIterator/KDataIterator.vue': CustomDataIterator
+			})
+			;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: 'custom-iter-test' } })
+
+			const wrapper = mount(KDataIteratorGlobal, {
+				props: {
+					dataProvider: dp
+				}
+			})
+
+			await nextTick()
+			const custom = wrapper.findComponent(CustomDataIterator)
+			expect(custom.exists()).toBe(true)
+
+			custom.vm.$emit('update:selectedRows', [rows[0]])
+			custom.vm.$emit('update:selectedRows', [rows[0]])
+			custom.vm.$emit('update:selectAll', true)
+			custom.vm.$emit('update:selectAll', true)
+			custom.vm.$emit('update:currentPage', 2)
+			custom.vm.$emit('update:currentPage', 2)
+			await nextTick()
+
+			expect(wrapper.emitted('update:selectedRows')).toEqual([[[rows[0]]]])
+			expect(wrapper.emitted('update:selectAll')).toEqual([[true]])
+			expect(wrapper.emitted('update:currentPage')).toEqual([[2]])
+			expect(dp.currentPage).toBe(2)
+
+			wrapper.unmount()
+		})
+	})
 })

@@ -5,7 +5,7 @@ import KBulkActions from '#toolkit/components/KBulkActions/KBulkActions.global.v
 import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
 import { registerPresetComponents, clearPresetComponentCache } from '#toolkit/composables/usePresetComponent'
-import KDataIteratorDefault from '#toolkit/presets/default/components/KDataIterator/KDataIterator.vue'
+import KDataIteratorGlobal from '#toolkit/components/KDatatable/KDataIterator.global.vue'
 import KCheckboxDefault from '#toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
@@ -190,7 +190,7 @@ describe('KBulkActions Component (Toolkit Unit Tests)', () => {
 
 		// Positive: KDataIterator with dataset-scoped selectAll
 		const iteratorAction = vi.fn()
-		const iterator = mount(KDataIteratorDefault, {
+		const iterator = mount(KDataIteratorGlobal, {
 			props: {
 				dataProvider: clientDp,
 				bulkActions: [{ label: 'Export', action: iteratorAction }],

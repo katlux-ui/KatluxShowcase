@@ -3,7 +3,6 @@ import { useKDataIteratorLogic, type KDataIteratorProps, type KDataIteratorEmits
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed, useSlots } from 'vue'
 import KDataIteratorDefault from '../../presets/default/components/KDataIterator/KDataIterator.vue'
-import type { TDataRow } from '@katlux/providers'
 
 const props = withDefaults(defineProps<KDataIteratorProps>(), {
 	visibleFields: null,
@@ -33,7 +32,51 @@ const props = withDefaults(defineProps<KDataIteratorProps>(), {
 
 const emit = defineEmits<KDataIteratorEmits>()
 
-const { selectedRows, selectAll, activeLayout, activeColumns, currentPage, pageSize, setCurrentPage, setPageSize, setLayout, setColumns, setSelectedRowsFromPreset } = useKDataIteratorLogic(props, emit)
+const {
+	selectedRows,
+	selectAll,
+	selectAllScope,
+	unselectedRows,
+	activeLayout,
+	activeColumns,
+	currentPage,
+	pageSize,
+	effectivePageSize,
+	pageRows,
+	iteratorItems,
+	inMemoryDatasetRows,
+	displayRows,
+	startIndex,
+	topSpacerHeight,
+	bottomSpacerHeight,
+	containerCssVars,
+	rowIdKey,
+	getRowKey,
+	isRowSelected,
+	isRowIndeterminate,
+	isAllSelected,
+	isIndeterminate,
+	handleSelectAll,
+	toggleRow,
+	bindContainerRef,
+	onScroll,
+	onKeyDownDown,
+	onKeyDownUp,
+	isLoading,
+	error,
+	retry,
+	dpRowCount,
+	activeFilter,
+	setCurrentPage,
+	setPageSize,
+	setFilter,
+	setLayout,
+	setColumns,
+	setSelectedRows,
+	setSelectAll,
+	setUnselectedRows,
+	setSelectAllScope
+} = useKDataIteratorLogic(props, emit)
 
 const slots = useSlots()
 const mergedSlots = computed(() => ({
@@ -49,11 +92,13 @@ const templateProps = computed(() => ({
 	bulkActions: props.bulkActions,
 	selectedRows: selectedRows.value,
 	selectAll: selectAll.value,
-	selectAllScope: props.selectAllScope,
-	unselectedRows: props.unselectedRows,
+	selectAllScope: selectAllScope.value,
+	unselectedRows: unselectedRows.value,
 	loading: props.loading,
+	isLoading: isLoading.value,
 	search: props.search,
 	pageSize: pageSize.value,
+	effectivePageSize: effectivePageSize.value,
 	currentPage: currentPage.value,
 	slots: mergedSlots.value,
 	virtualScroll: props.virtualScroll,
@@ -65,24 +110,36 @@ const templateProps = computed(() => ({
 	urlPageParam: props.urlPageParam,
 	layout: activeLayout.value,
 	columns: activeColumns.value,
-	showLayoutToggle: props.showLayoutToggle
+	showLayoutToggle: props.showLayoutToggle,
+	iteratorItems: iteratorItems.value,
+	inMemoryDatasetRows: inMemoryDatasetRows.value,
+	displayRows: displayRows.value,
+	pageRows: pageRows.value,
+	startIndex: startIndex.value,
+	topSpacerHeight: topSpacerHeight.value,
+	bottomSpacerHeight: bottomSpacerHeight.value,
+	containerCssVars: containerCssVars.value,
+	rowIdKey: rowIdKey.value,
+	getRowKey,
+	isRowSelected,
+	isRowIndeterminate,
+	isAllSelected: isAllSelected.value,
+	isIndeterminate: isIndeterminate.value,
+	handleSelectAll,
+	toggleRow,
+	bindContainerRef,
+	onScroll,
+	onKeyDownDown,
+	onKeyDownUp,
+	error: error.value,
+	retry,
+	dpRowCount: dpRowCount.value,
+	activeFilter: activeFilter.value,
+	setCurrentPage,
+	setPageSize,
+	setLayout
 }))
 
-const updateSelectedRows = (val: TDataRow[]) => {
-	setSelectedRowsFromPreset(val)
-}
-const updateSelectAll = (val: boolean) => {
-	selectAll.value = val
-}
-const updateCurrentPage = (val: number) => {
-	setCurrentPage(val)
-	if (props.virtualScroll) {
-		emit('update:currentPage', val)
-	}
-}
-const updatePageSize = (val: number) => {
-	setPageSize(val)
-}
 const updateSearch = (val: string) => {
 	emit('update:search', val)
 }
@@ -92,14 +149,14 @@ const updateSearch = (val: string) => {
 component(
 	:is="presetComponent" 
 	v-bind="templateProps"
-	@update:selectedRows="updateSelectedRows"
-	@update:selectAll="updateSelectAll"
-	@update:selectAllScope="emit('update:selectAllScope', $event)"
-	@update:unselectedRows="emit('update:unselectedRows', $event)"
-	@update:currentPage="updateCurrentPage"
-	@update:pageSize="updatePageSize"
+	@update:selectedRows="setSelectedRows"
+	@update:selectAll="setSelectAll"
+	@update:selectAllScope="setSelectAllScope"
+	@update:unselectedRows="setUnselectedRows"
+	@update:currentPage="setCurrentPage"
+	@update:pageSize="setPageSize"
 	@update:search="updateSearch"
-	@update:filter="emit('update:filter', $event)"
+	@update:filter="setFilter"
 	@update:layout="setLayout"
 	@update:columns="setColumns"
 )

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick, h } from 'vue'
 import { CFlatServerDataProvider } from '@katlux/providers'
-import KDataIteratorDefault from '#toolkit/presets/default/components/KDataIterator/KDataIterator.vue'
+import KDataIteratorGlobal from '#toolkit/components/KDatatable/KDataIterator.global.vue'
 
 describe('KDataIterator', () => {
 	afterEach(() => {
@@ -37,7 +37,7 @@ describe('KDataIterator', () => {
 		})
 
 		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-		const wrapper = mount(KDataIteratorDefault, {
+		const wrapper = mount(KDataIteratorGlobal, {
 			props: {
 				dataProvider: dp,
 				virtualScroll: true,
@@ -102,7 +102,7 @@ describe('KDataIterator', () => {
 			}
 		})
 
-		const scrollWrapper = mount(KDataIteratorDefault, {
+		const scrollWrapper = mount(KDataIteratorGlobal, {
 			props: {
 				dataProvider: pagedDp,
 				virtualScroll: true,
@@ -156,7 +156,7 @@ describe('KDataIterator', () => {
 			return { rowCount: 0, rows: [] }
 		})
 
-		const wrapper = mount(KDataIteratorDefault, {
+		const wrapper = mount(KDataIteratorGlobal, {
 			props: {
 				dataProvider: dp,
 				virtualScroll: true,

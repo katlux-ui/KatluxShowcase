@@ -73,7 +73,7 @@ const COMPONENT_INTEGRATION_NOTES: Record<string, string[]> = {
 		'Never copy-paste virtual scrolling math or slice queues. useKDatatableLogic owns useVirtualDataset and passes windowing, selection, and controlled pagination state/command handlers via templateProps (bindContainerRef, onScroll, displayRows, topSpacerHeight, bottomSpacerHeight, isRowSelected, toggleRow, handleSelectAll, setCurrentPage, setPageSize). Bind embedded KPagination in controlled mode (:currentPage, :pageSize, :totalItems, :urlPageParam) without :dataProvider; custom presets may also emit @update:* events.'
 	],
 	KDataIterator: [
-		'Never duplicate virtual windowing or selection caches. Consume useVirtualDataset from #toolkit/composables/useVirtualDataset inside custom KDataIterator preset templates.'
+		'Never duplicate virtual windowing or selection caches. useKDataIteratorLogic owns useVirtualDataset (including itemHeight + gap pitch and grid columns) and passes windowing, selection, and controlled pagination state/command handlers via templateProps (bindContainerRef, onScroll, onKeyDownDown, onKeyDownUp, displayRows, pageRows, iteratorItems, setCurrentPage, setPageSize, setLayout). Bind embedded KPagination in controlled mode (:currentPage, :pageSize, :totalItems, :urlPageParam) without :dataProvider; custom presets may also emit @update:* events.'
 	],
 	KLayout: [
 		'KLayout.global.vue forwards all consumer slots dynamically (v-for="(_, slot) in $slots"). Custom presets can introduce arbitrary named slots (e.g. #toolbar, #statusbar, #banner, #right-drawer) without modifying @katlux/toolkit.'

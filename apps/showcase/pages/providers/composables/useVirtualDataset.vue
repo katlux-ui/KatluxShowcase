@@ -56,7 +56,7 @@ KTabs
 		KGrid(direction="column" gap="lg")
 			KPanel
 				template(#header) Using useVirtualDataset in Custom Presets
-				p In Katlux preset development, preset components (such as #[code KDatatable] or #[code KDataIterator]) must focus purely on DOM markup, CSS variables, and slot customization. All data plumbing and scrolling math are delegated to #[code useVirtualDataset]:
+				p In Katlux preset development, preset components (such as #[code KDatatable] or #[code KDataIterator]) focus purely on DOM markup, CSS variables, and slot customization while their headless wrappers (or standalone custom views) delegate all data plumbing and scrolling math to #[code useVirtualDataset]:
 				CodeBlock(lang="vue")
 					pre(v-pre).
 						&lt;!-- presets/my-brand/components/KDatatable/KDatatable.vue --&gt;
