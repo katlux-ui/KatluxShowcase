@@ -2,11 +2,16 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick, h } from 'vue'
 import { CFlatServerDataProvider } from '@katlux/providers'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
+import { registerPresetComponents, clearPresetComponentCache } from '#toolkit/composables/usePresetComponent'
 
 describe('KDatatable', () => {
+	const origUseAppConfig = (globalThis as any).useAppConfig
+
 	afterEach(() => {
+		;(globalThis as any).useAppConfig = origUseAppConfig
+		clearPresetComponentCache()
 		vi.restoreAllMocks()
 	})
 
@@ -22,11 +27,21 @@ describe('KDatatable', () => {
 	}
 
 	const presets = [
-		{ name: 'default', component: KDatatableDefault, scrollSelector: '.datatable-container' },
-		{ name: 'modern', component: KDatatableModern, scrollSelector: '.k-datatable-wrapper' }
+		{ name: 'default', preset: 'default', scrollSelector: '.datatable-container' },
+		{ name: 'modern', preset: 'modern', scrollSelector: '.k-datatable-wrapper' }
 	] as const
 
-	it.each(presets)('surfaces virtual window fetch errors on $name preset and recovers on Retry click', async ({ component, scrollSelector }) => {
+	const setupPreset = (preset: 'default' | 'modern') => {
+		if (preset === 'modern') {
+			registerPresetComponents('modern', {
+				'./components/KDatatable/KDatatable.vue': KDatatableModern
+			})
+		}
+		;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: preset } })
+	}
+
+	it.each(presets)('surfaces virtual window fetch errors on $name preset and recovers on Retry click', async ({ preset, scrollSelector }) => {
+		setupPreset(preset)
 		let failPage3 = true
 		const dp = new CFlatServerDataProvider({ idKey: 'id', pageSize: 10 })
 
@@ -45,7 +60,7 @@ describe('KDatatable', () => {
 		})
 
 		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-		const wrapper = mount(component as any, {
+		const wrapper = mount(KDatatableGlobal as any, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'name'],
@@ -92,7 +107,8 @@ describe('KDatatable', () => {
 		warnSpy.mockRestore()
 	})
 
-	it.each(presets)('recovers on $name preset when scrolling away from failed page and back', async ({ component, scrollSelector }) => {
+	it.each(presets)('recovers on $name preset when scrolling away from failed page and back', async ({ preset, scrollSelector }) => {
+		setupPreset(preset)
 		let failPage3 = true
 		const dp = new CFlatServerDataProvider({ idKey: 'id', pageSize: 10 })
 
@@ -111,7 +127,7 @@ describe('KDatatable', () => {
 		})
 
 		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-		const wrapper = mount(component as any, {
+		const wrapper = mount(KDatatableGlobal as any, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'name'],
@@ -153,7 +169,8 @@ describe('KDatatable', () => {
 		warnSpy.mockRestore()
 	})
 
-	it.each(presets)('distinguishes failed initial load from genuine empty records on $name preset and supports custom #error slot', async ({ component }) => {
+	it.each(presets)('distinguishes failed initial load from genuine empty records on $name preset and supports custom #error slot', async ({ preset }) => {
+		setupPreset(preset)
 		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 		let mode: 'fail' | 'empty' = 'fail'
 		const dp = new CFlatServerDataProvider({ idKey: 'id', pageSize: 10 })
@@ -165,7 +182,7 @@ describe('KDatatable', () => {
 			return { rowCount: 0, rows: [] }
 		})
 
-		const wrapper = mount(component as any, {
+		const wrapper = mount(KDatatableGlobal as any, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'name'],

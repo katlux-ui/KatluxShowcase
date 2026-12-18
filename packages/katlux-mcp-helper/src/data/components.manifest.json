@@ -1250,7 +1250,7 @@
         "name": "v-model:currentPage / currentPage",
         "type": "number",
         "default": "undefined",
-        "description": "Current page number with two-way sync to provider"
+        "description": "Current page number with two-way sync to provider in paged mode, or derived virtual window page with scrollToIndex seeking when virtualScroll: true"
       },
       {
         "name": "v-model:pageSize / pageSize",
@@ -1302,9 +1302,9 @@
       },
       {
         "name": "itemHeight",
-        "type": "number",
-        "default": "40",
-        "description": "Row height in pixels for virtual scroll window calculations"
+        "type": "number | ((row: TDataRow, index: number) => number)",
+        "default": "40 (default) / 50 (modern)",
+        "description": "Row height in pixels (or dynamic per-row callback) for virtual scroll window calculations"
       },
       {
         "name": "viewportHeight",

@@ -70,7 +70,7 @@ const COMPONENT_INTEGRATION_NOTES: Record<string, string[]> = {
 		'Render an element with :id="modalId" inside your custom KModal template so nested overlays (KDropdown, KContextMenu) teleport inside the modal top-layer <dialog> stacking context. Omitting it falls back safely to "body".'
 	],
 	KDatatable: [
-		'Never copy-paste virtual scrolling math or slice queues. Consume useVirtualDataset from #toolkit/composables/useVirtualDataset; keep the preset template focused on DOM markup, CSS variables, slots, and ARIA attributes.'
+		'Never copy-paste virtual scrolling math or slice queues. useKDatatableLogic owns useVirtualDataset and passes windowing, selection, and controlled pagination state/command handlers via templateProps (bindContainerRef, onScroll, displayRows, topSpacerHeight, bottomSpacerHeight, isRowSelected, toggleRow, handleSelectAll, setCurrentPage, setPageSize). Bind embedded KPagination in controlled mode (:currentPage, :pageSize, :totalItems, :urlPageParam) without :dataProvider; custom presets may also emit @update:* events.'
 	],
 	KDataIterator: [
 		'Never duplicate virtual windowing or selection caches. Consume useVirtualDataset from #toolkit/composables/useVirtualDataset inside custom KDataIterator preset templates.'

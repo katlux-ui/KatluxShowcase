@@ -1,6 +1,6 @@
 # [TASK-250-03] Unify KDatatable virtual dataset, selection, and controlled pagination into headless logic layer
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: @katlux/toolkit, @katlux/preset-modern
@@ -8,6 +8,8 @@
 - **Related Tasks**: TASK-250-02
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-18T14:38:06.815Z
+- **Updated**: 2026-12-18
+- **Closed At**: 2026-12-18T16:28:11.971Z
 
 ---
 
@@ -27,8 +29,8 @@ KDatatable splits dataset, selection, and pagination ownership between useKDatat
 
 ## 3. Acceptance Criteria
 
-- [ ] useKDatatableLogic owns the single useVirtualDataset (and useDataProvider) instance for both virtualScroll: false and virtualScroll: true; built-in default and modern KDatatable presets are purely presentational and no longer instantiate useVirtualDataset directly
-- [ ] Selection (handleSelectAll, toggleRow, filter-change reset) and pagination (setCurrentPage, setPageSize) use command-driven single-emit handlers while prop watchers only sync external props silently; workaround guard flags (setSelectedRowsFromPreset, hasPresetSelectedRowsUpdate, hasPresetUnselectedRowsUpdate, lastSyncedSelectAll, lastEmittedSelectedRows, lastEmittedUnselectedRows) are removed
-- [ ] Embedded KPagination inside default and modern KDatatable presets binds in controlled mode (:currentPage, :pageSize, :totalItems, :urlPageParam) without passing :dataProvider
-- [ ] Virtual mode (virtualScroll: true) derives currentPage from the active virtual window and supports seeking via setCurrentPage / :currentPage (scrollToIndex) without mutating dp.currentPage or invalidating virtual window caches
-- [ ] Custom 3rd-party presets emitting @update:selectedRows, @update:selectAll, or @update:currentPage remain supported via command handlers with single-emit guarantees; unit/integration tests cover unified paged/virtual behavior, docs/MCP/skills are synced, and npm run ai:check and npm run ai:test pass
+- [x] useKDatatableLogic owns the single useVirtualDataset (and useDataProvider) instance for both virtualScroll: false and virtualScroll: true; built-in default and modern KDatatable presets are purely presentational and no longer instantiate useVirtualDataset directly
+- [x] Selection (handleSelectAll, toggleRow, filter-change reset) and pagination (setCurrentPage, setPageSize) use command-driven single-emit handlers while prop watchers only sync external props silently; workaround guard flags (setSelectedRowsFromPreset, hasPresetSelectedRowsUpdate, hasPresetUnselectedRowsUpdate, lastSyncedSelectAll, lastEmittedSelectedRows, lastEmittedUnselectedRows) are removed
+- [x] Embedded KPagination inside default and modern KDatatable presets binds in controlled mode (:currentPage, :pageSize, :totalItems, :urlPageParam) without passing :dataProvider
+- [x] Virtual mode (virtualScroll: true) derives currentPage from the active virtual window and supports seeking via setCurrentPage / :currentPage (scrollToIndex) without mutating dp.currentPage or invalidating virtual window caches
+- [x] Custom 3rd-party presets emitting @update:selectedRows, @update:selectAll, or @update:currentPage remain supported via command handlers with single-emit guarantees; unit/integration tests cover unified paged/virtual behavior, docs/MCP/skills are synced, and npm run ai:check and npm run ai:test pass

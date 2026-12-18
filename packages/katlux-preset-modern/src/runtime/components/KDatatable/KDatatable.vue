@@ -5,14 +5,14 @@
 	role="region"
 	:aria-label="t('Data Table')"
 )
-	.header(v-if="props.bulkActions && props.bulkActions.length > 0 && (selectedRows.length > 0 || selectAll)")
+	.header(v-if="props.bulkActions && props.bulkActions.length > 0 && (props.selectedRows.length > 0 || props.selectAll)")
 		.selected-count {{ selectedInfoText }}
-		KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="selectedRows" :selectAll="selectAll" :unselectedRows="unselectedRows" :totalCount="dpRowCount" :filter="dpFilter" :idKey="rowIdKey" :datasetRows="inMemoryDatasetRows")
+		KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="props.selectedRows" :selectAll="props.selectAll" :unselectedRows="props.unselectedRows" :totalCount="props.dpRowCount" :filter="props.activeFilter ?? props.dpFilter" :idKey="props.rowIdKey" :datasetRows="props.inMemoryDatasetRows")
 	
 	.k-datatable-wrapper(
-		ref="containerRef"
-		@scroll="props.virtualScroll ? onScroll($event) : undefined"
-		@keydown="handleKeyDown"
+		:ref="props.bindContainerRef"
+		@scroll="props.virtualScroll ? props.onScroll($event) : undefined"
+		@keydown="props.handleKeyDown"
 		:tabindex="props.virtualScroll ? 0 : undefined"
 	)
 		.loading-overlay(v-if="isLoading")
@@ -94,16 +94,22 @@
 					td(:colspan="totalColspan")
 
 	.footer(v-if="!props.virtualScroll")
-		KPagination.pagination(:dataProvider="props.dataProvider" :urlPageParam="props.urlPageParam" @update:currentPage="emit('update:currentPage', $event)" @update:pageSize="emit('update:pageSize', $event)")
+		KPagination.pagination(
+			:currentPage="props.currentPage"
+			:pageSize="props.effectivePageSize"
+			:totalItems="props.dpRowCount"
+			:urlPageParam="props.urlPageParam"
+			@update:currentPage="onUpdateCurrentPage"
+			@update:pageSize="onUpdatePageSize"
+		)
 </template>
 
 <script setup lang="ts">
-import { computed, useSlots, type Component, type Slot } from 'vue'
+import { computed, useSlots } from 'vue'
 import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'
+import type { KDatatablePresetFilter, KDatatableSlot } from '@katlux/toolkit/types'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
-import { useVirtualDataset, formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'
-
-type TDatatableSlot = Slot | Component | undefined
+import { formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'
 
 const { t } = useKatluxI18n()
 
@@ -118,8 +124,9 @@ const props = withDefaults(defineProps<{
 	unselectedRows?: TDataRow[]
 	currentPage?: number
 	pageSize?: number
-	cellSlots?: Record<string, TDatatableSlot>
-	headerSlots?: Record<string, TDatatableSlot>
+	effectivePageSize?: number
+	cellSlots?: Record<string, KDatatableSlot>
+	headerSlots?: Record<string, KDatatableSlot>
 	columnHeaders?: Record<string, string>
 	columnWidths?: Record<string, string>
 	emptyStateText?: string
@@ -129,6 +136,35 @@ const props = withDefaults(defineProps<{
 	viewportHeight?: number
 	buffer?: number
 	urlPageParam?: string
+	datatableItems?: TDataRow[]
+	inMemoryDatasetRows?: TDataRow[]
+	displayRows?: TDataRow[]
+	startIndex?: number
+	topSpacerHeight?: number
+	bottomSpacerHeight?: number
+	containerCssVars?: Record<string, string>
+	rowIdKey?: string
+	getRowKey?: (row: TDataRow | object | string | number | null | undefined, index: number) => string | number
+	isRowSelected?: (row: TDataRow | object | string | number) => boolean
+	isRowIndeterminate?: (row: TDataRow | object | string | number) => boolean
+	isAllSelected?: boolean
+	isIndeterminate?: boolean
+	handleSelectAll?: () => void
+	toggleRow?: (row: TDataRow | object | string | number) => void
+	focusedIndex?: number
+	handleKeyDown?: (e: KeyboardEvent) => void
+	bindContainerRef?: (el: unknown) => void
+	onScroll?: (e: Event | UIEvent) => void
+	isLoading?: boolean
+	error?: unknown
+	retry?: () => Promise<void> | void
+	dpRowCount?: number
+	dpFilter?: KDatatablePresetFilter | null
+	dpFields?: string[]
+	activeFilter?: KDatatablePresetFilter | null
+	isCellEncrypted?: (val: unknown) => boolean
+	setCurrentPage?: (page: number) => void
+	setPageSize?: (size: number) => void
 }>(), {
 	visibleFields: null,
 	rowActions: () => [],
@@ -137,6 +173,9 @@ const props = withDefaults(defineProps<{
 	selectAll: false,
 	selectAllScope: undefined,
 	unselectedRows: () => [],
+	currentPage: 1,
+	pageSize: undefined,
+	effectivePageSize: 10,
 	cellSlots: undefined,
 	headerSlots: undefined,
 	columnHeaders: undefined,
@@ -148,6 +187,35 @@ const props = withDefaults(defineProps<{
 	viewportHeight: 500,
 	buffer: 5,
 	urlPageParam: undefined,
+	datatableItems: () => [],
+	inMemoryDatasetRows: undefined,
+	displayRows: () => [],
+	startIndex: 0,
+	topSpacerHeight: 0,
+	bottomSpacerHeight: 0,
+	containerCssVars: () => ({}),
+	rowIdKey: 'id',
+	getRowKey: (_row: TDataRow | object | string | number | null | undefined, index: number) => index,
+	isRowSelected: () => false,
+	isRowIndeterminate: () => false,
+	isAllSelected: false,
+	isIndeterminate: false,
+	handleSelectAll: () => {},
+	toggleRow: () => {},
+	focusedIndex: -1,
+	handleKeyDown: () => {},
+	bindContainerRef: () => {},
+	onScroll: () => {},
+	isLoading: false,
+	error: undefined,
+	retry: () => {},
+	dpRowCount: 0,
+	dpFilter: null,
+	dpFields: () => [],
+	activeFilter: null,
+	isCellEncrypted: () => false,
+	setCurrentPage: undefined,
+	setPageSize: undefined
 })
 
 const emit = defineEmits<{
@@ -157,89 +225,30 @@ const emit = defineEmits<{
 	(e: 'update:currentPage' | 'update:pageSize', value: number): void
 }>()
 
-// Bi-directional binding helpers
-const selectedRows = computed({
-	get: () => props.selectedRows || [],
-	set: (val) => emit('update:selectedRows', val)
-})
-
-const selectAll = computed({
-	get: () => props.selectAll || false,
-	set: (val) => emit('update:selectAll', val)
-})
-
-const unselectedRows = computed({
-	get: () => props.unselectedRows || [],
-	set: (val) => emit('update:unselectedRows', val)
-})
-
-const selectAllScope = computed({
-	get: () => props.selectAllScope,
-	set: (val) => {
-		if (val !== undefined) {
-			emit('update:selectAllScope', val)
-		}
+const onUpdateCurrentPage = (page: number) => {
+	if (props.setCurrentPage) {
+		props.setCurrentPage(page)
+	} else {
+		emit('update:currentPage', page)
 	}
-})
+}
 
-const pageSize = computed({
-	get: () => props.pageSize,
-	set: (val) => {
-		if (val !== undefined) {
-			emit('update:pageSize', val)
-		}
+const onUpdatePageSize = (size: number) => {
+	if (props.setPageSize) {
+		props.setPageSize(size)
+	} else {
+		emit('update:pageSize', size)
 	}
-})
-
-const {
-	datatableItems,
-	inMemoryDatasetRows,
-	displayRows,
-	startIndex,
-	topSpacerHeight,
-	bottomSpacerHeight,
-	containerRef,
-	onScroll,
-	containerCssVars,
-	rowIdKey,
-	getRowKey,
-	isRowSelected,
-	isRowIndeterminate,
-	isAllSelected,
-	isIndeterminate,
-	handleSelectAll,
-	toggleRow,
-	focusedIndex,
-	handleKeyDown,
-	effectivePageSize,
-	isLoading,
-	error,
-	retry,
-	dpRowCount,
-	dpFilter,
-	dpFields,
-	isCellEncrypted
-} = useVirtualDataset({
-	dataProvider: () => props.dataProvider,
-	virtualScroll: computed(() => props.virtualScroll),
-	itemHeight: computed(() => props.itemHeight || 50),
-	viewportHeight: computed(() => props.viewportHeight || 500),
-	buffer: computed(() => props.buffer ?? 5),
-	pageSize,
-	selectedRows,
-	selectAll,
-	unselectedRows,
-	selectAllScope
-})
+}
 
 const slots = useSlots()
 const errorSlot = computed(() => props.cellSlots?.error || slots.error)
 
 const selectedInfoText = computed(() => {
-	const excluded = unselectedRows.value?.length || 0
-	if (selectAll.value) {
-		if (dpRowCount?.value !== undefined) {
-			const count = Math.max(0, dpRowCount.value - excluded)
+	const excluded = props.unselectedRows?.length || 0
+	if (props.selectAll) {
+		if (props.dpRowCount !== undefined) {
+			const count = Math.max(0, props.dpRowCount - excluded)
 			if (excluded > 0) {
 				return t('{count} items selected ({excluded} excluded)', { count, excluded })
 			}
@@ -250,7 +259,7 @@ const selectedInfoText = computed(() => {
 		}
 		return t('All items selected')
 	}
-	return t('{count} items selected', { count: selectedRows.value?.length || 0 })
+	return t('{count} items selected', { count: props.selectedRows?.length || 0 })
 })
 
 const getCellSlot = (fieldName: string) => {
@@ -271,7 +280,7 @@ const getColumnStyle = (field: string) => {
 
 const getRowStyle = (row: TDataRow, index: number) => {
 	if (typeof props.itemHeight !== 'function') return undefined
-	const absIndex = props.virtualScroll ? startIndex.value + index : index
+	const absIndex = props.virtualScroll ? props.startIndex + index : index
 	const h = props.itemHeight(row, absIndex)
 	if (typeof h === 'number' && Number.isFinite(h) && h > 0) {
 		return {
@@ -289,19 +298,19 @@ const rootStyle = computed(() => {
 	}
 	if (props.virtualScroll) {
 		return {
-			...containerCssVars.value,
+			...props.containerCssVars,
 			'--k-datatable-viewport-height': `${props.viewportHeight || 500}px`,
 			...styles
 		}
 	}
 	return {
-		'--page-size': String(effectivePageSize.value),
+		'--page-size': String(props.effectivePageSize),
 		...styles
 	}
 })
 
 const totalColspan = computed(() => {
-	const fieldsCount = (props.visibleFields || dpFields.value || []).length
+	const fieldsCount = (props.visibleFields || props.dpFields || []).length
 	const checkCount = props.bulkActions && props.bulkActions.length > 0 ? 1 : 0
 	const actionCount = props.rowActions && props.rowActions.length > 0 ? 1 : 0
 	return fieldsCount + checkCount + actionCount

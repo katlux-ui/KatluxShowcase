@@ -129,7 +129,7 @@ describe('useKDatatableLogic', () => {
   		])
 
   		const emitFn = vi.fn()
-  		const { selectAllScope, unselectedRows } = useKDatatableLogic({
+  		const { selectAllScope, unselectedRows, setUnselectedRows } = useKDatatableLogic({
   			dataProvider: provider,
   			selectAllScope: 'dataset',
   		}, emitFn as any)
@@ -137,8 +137,8 @@ describe('useKDatatableLogic', () => {
   		expect(selectAllScope.value).toBe('dataset')
   		expect(unselectedRows.value).toEqual([])
 
-  		unselectedRows.value = [{ id: 1, name: 'A' }]
-  		await new Promise(r => setTimeout(r, 10))
+  		setUnselectedRows([{ id: 1, name: 'A' }])
+  		await nextTick()
 
   		expect(emitFn).toHaveBeenCalledWith('update:unselectedRows', [{ id: 1, name: 'A' }])
   		expect(unselectedRows.value).toEqual([{ id: 1, name: 'A' }])
@@ -225,7 +225,7 @@ describe('useKDatatableLogic', () => {
   			pageSize: 10
   		})
   		const emit = vi.fn()
-  		const { selectAll, selectedRows, selectAllScope } = useKDatatableLogic(
+  		const { selectAll, selectedRows, handleSelectAll, setSelectAllScope } = useKDatatableLogic(
   			{ dataProvider: dp, selectAllScope: 'page' },
   			emit as any
   		)
@@ -236,22 +236,27 @@ describe('useKDatatableLogic', () => {
   		await dp.loadPageData()
   		await nextTick()
 
-  		selectAll.value = true
+  		handleSelectAll()
   		await nextTick()
   		expect(selectedRows.value).toHaveLength(2)
+  		expect(emit).toHaveBeenCalledWith('update:selectedRows', expect.arrayContaining([
+  			expect.objectContaining({ id: 1 }),
+  			expect.objectContaining({ id: 2 })
+  		]))
 
-  		selectAll.value = false
+  		handleSelectAll()
   		await nextTick()
   		expect(selectedRows.value).toHaveLength(0)
 
-  		selectAllScope.value = 'dataset'
+  		setSelectAllScope('dataset')
   		await nextTick()
-  		selectAll.value = true
+  		handleSelectAll()
   		await nextTick()
+  		expect(selectAll.value).toBe(true)
   		expect(selectedRows.value).toEqual([])
   	})
 
-  	it('syncs external props to provider and resets selectAll on filter change', async () => {
+  	it('syncs external props silently to provider and resets selectAll on filter change', async () => {
   		const dp = new CFlatClientDataProvider({
   			pageSize: 1
   		})
@@ -269,15 +274,22 @@ describe('useKDatatableLogic', () => {
   			sortList: [] as any[],
   			filter: null as any
   		})
-  		const { selectAll, setFilter } = useKDatatableLogic(props as any, emit as any)
+  		const { currentPage, selectAll, setSelectAll, setFilter } = useKDatatableLogic(props as any, emit as any)
 
   		props.currentPage = 2
+  		await nextTick()
+  		expect(currentPage.value).toBe(2)
+
   		props.pageSize = 2
   		props.sortList = [{ field: 'name', order: 'asc' as any }]
   		await nextTick()
 
-  		selectAll.value = true
+  		expect(emit).not.toHaveBeenCalledWith('update:currentPage', 2)
+  		expect(emit).not.toHaveBeenCalledWith('update:pageSize', 2)
+
+  		setSelectAll(true)
   		await nextTick()
+  		expect(selectAll.value).toBe(true)
 
   		await setFilter({ operator: EDataFilterOperator.Equal, field: { name: 'Alice' }, active: true })
   		await nextTick()
@@ -318,11 +330,11 @@ describe('useKDatatableLogic', () => {
   		const emit = vi.fn()
   		const logic = useKDatatableLogic({ dataProvider: dp, selectAllScope: 'page' }, emit)
 
-  		logic.selectAll.value = true
+  		logic.setSelectAll(true)
   		await nextTick()
   		expect(emit).toHaveBeenCalledWith('update:selectAll', true)
 
-  		logic.selectAll.value = false
+  		logic.setSelectAll(false)
   		await nextTick()
   		expect(emit).toHaveBeenCalledWith('update:selectAll', false)
   	})
@@ -334,8 +346,9 @@ describe('useKDatatableLogic', () => {
   		const emit = vi.fn()
   		const logic = useKDatatableLogic({ dataProvider: dp, selectAllScope: 'dataset' }, emit)
 
-  		logic.selectAll.value = true
+  		logic.handleSelectAll()
   		await nextTick()
+  		expect(logic.selectAll.value).toBe(true)
   		expect(logic.selectedRows.value).toEqual([])
   		expect(logic.unselectedRows.value).toEqual([])
 
@@ -358,9 +371,87 @@ describe('useKDatatableLogic', () => {
   		)
   		expect(logic.selectedRows.value).toEqual([{ id: 1 }])
   		expect(logic.selectAll.value).toBe(true)
-  		selectAllScope.value = 'dataset'
+  		logic.setSelectAllScope('dataset')
   		await nextTick()
   		expect(emit).toHaveBeenCalledWith('update:selectAllScope', 'dataset')
+  	})
+
+  	it('derives currentPage from active virtual window and seeks via setCurrentPage / :currentPage without mutating dp.currentPage', async () => {
+  		const rows = Array.from({ length: 50 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` }))
+  		const dp = new CFlatClientDataProvider({ pageSize: 10 })
+  		await dp.setData(rows)
+
+  		const emit = vi.fn()
+  		const props = reactive({
+  			dataProvider: dp,
+  			virtualScroll: true,
+  			itemHeight: 40,
+  			viewportHeight: 400,
+  			buffer: 2,
+  			currentPage: 1
+  		})
+
+  		const logic = useKDatatableLogic(props as any, emit as any)
+  		await nextTick()
+
+  		expect(logic.currentPage.value).toBe(1)
+  		expect(dp.currentPage).toBe(1)
+
+  		const initialCachedRow1 = logic.deliveredRowsCache.value.get(1)
+  		expect(initialCachedRow1).toBeDefined()
+
+  		// Scroll to row 10 (scrollTop = 400) -> page 2 derived without emitting update:currentPage or mutating dp.currentPage
+  		logic.onScroll({ target: { scrollTop: 400, clientHeight: 400, scrollHeight: 2000 } } as any)
+  		await nextTick()
+  		expect(logic.currentPage.value).toBe(2)
+  		expect(emit).not.toHaveBeenCalledWith('update:currentPage', expect.anything())
+  		expect(dp.currentPage).toBe(1)
+
+  		emit.mockClear()
+
+  		// Seek via command setCurrentPage(4) -> row index 30, scrollTop = 1200, dp.currentPage untouched
+  		logic.setCurrentPage(4)
+  		await nextTick()
+  		expect(logic.currentPage.value).toBe(4)
+  		expect(emit).toHaveBeenCalledWith('update:currentPage', 4)
+  		expect(dp.currentPage).toBe(1)
+  		expect(logic.displayRows.value.some((r: any) => r.id === 31)).toBe(true)
+  		expect(logic.deliveredRowsCache.value.get(1)).toBe(initialCachedRow1)
+
+  		emit.mockClear()
+
+  		// Silent external prop sync :currentPage -> seeks without emitting update:currentPage or mutating dp.currentPage
+  		props.currentPage = 3
+  		await nextTick()
+  		expect(logic.currentPage.value).toBe(3)
+  		expect(dp.currentPage).toBe(1)
+  		expect(emit).not.toHaveBeenCalledWith('update:currentPage', expect.anything())
+  	})
+
+  	it('syncs external selectedRows/selectAll/unselectedRows silently without re-emitting', async () => {
+  		const dp = new CFlatClientDataProvider({ pageSize: 5 })
+  		await dp.setData([{ id: 1, name: 'A' }, { id: 2, name: 'B' }])
+
+  		const emit = vi.fn()
+  		const props = reactive({
+  			dataProvider: dp,
+  			selectedRows: [] as any[],
+  			selectAll: false,
+  			unselectedRows: [] as any[],
+  			selectAllScope: 'dataset' as 'page' | 'dataset'
+  		})
+  		const logic = useKDatatableLogic(props as any, emit as any)
+  		await nextTick()
+
+  		props.selectAll = true
+  		props.selectedRows = [{ id: 1, name: 'A' }]
+  		props.unselectedRows = [{ id: 2, name: 'B' }]
+  		await nextTick()
+
+  		expect(logic.selectAll.value).toBe(true)
+  		expect(logic.selectedRows.value).toEqual([{ id: 1, name: 'A' }])
+  		expect(logic.unselectedRows.value).toEqual([{ id: 2, name: 'B' }])
+  		expect(emit).not.toHaveBeenCalled()
   	})
   })
 })

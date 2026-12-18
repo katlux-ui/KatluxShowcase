@@ -5,7 +5,7 @@ import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 import { useKGanttLogic } from '#toolkit/components/KGantt/KGantt.logic'
 import KDataIteratorDefault from '#toolkit/presets/default/components/KDataIterator/KDataIterator.vue'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
 import { EDataFilterOperator } from '#providers/types'
@@ -61,7 +61,7 @@ describe('BUG-061: Toolkit Virtual Scroll Dynamic itemHeight, gap, thead offset 
 			expect(vd.totalHeight.value).toBe(1200)
 
 			// Mount KDatatable with itemHeight function
-			const wrapper = mount(KDatatableDefault, {
+			const wrapper = mount(KDatatableGlobal, {
 				props: {
 					dataProvider: dp,
 					virtualScroll: true,

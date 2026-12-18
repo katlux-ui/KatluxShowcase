@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick } from 'vue'
 import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
@@ -9,6 +9,7 @@ import KPaginationGlobal from '#toolkit/components/KPagination/KPagination.globa
 import KCheckboxDefault from '#toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
 import { useKDatatableLogic } from '#toolkit/components/KDatatable/KDatatable.logic'
 import { useKDataIteratorLogic, type KDataIteratorProps } from '#toolkit/components/KDatatable/KDataIterator.logic'
+import { registerPresetComponents, clearPresetComponentCache } from '#toolkit/composables/usePresetComponent'
 import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
 
 const defaultStubs = {
@@ -30,6 +31,13 @@ const createSampleRows = (count = 15) =>
 	}))
 
 describe('KDatatable and KDataIterator single-emit event behavior', () => {
+	const origUseAppConfig = (globalThis as any).useAppConfig
+
+	afterEach(() => {
+		;(globalThis as any).useAppConfig = origUseAppConfig
+		clearPresetComponentCache()
+	})
+
 	describe('dpFilter transition while selectAll is true', () => {
 		it('KDatatable emits update:selectAll, update:selectedRows, and update:unselectedRows at most once per filter transition', async () => {
 			const dp = new CFlatClientDataProvider({ pageSize: 5 })
@@ -42,9 +50,9 @@ describe('KDatatable and KDataIterator single-emit event behavior', () => {
 				emit as any
 			)
 
-			logic.selectAll.value = true
-			await nextTick()
-			logic.unselectedRows.value = [{ id: 2, name: 'Bob 2' }]
+			logic.handleSelectAll()
+			logic.setSelectAll(true)
+			logic.setUnselectedRows([{ id: 2, name: 'Bob 2' }])
 			await nextTick()
 			emit.mockClear()
 
@@ -373,6 +381,58 @@ describe('KDatatable and KDataIterator single-emit event behavior', () => {
 			await nextTick()
 
 			expect(wrapper.emitted('update:currentPage')).toEqual([[3]])
+			expect(dp.currentPage).toBe(1)
+
+			// Re-emitting the same page does not emit duplicate update:currentPage
+			preset.vm.$emit('update:currentPage', 3)
+			await nextTick()
+			expect(wrapper.emitted('update:currentPage')).toHaveLength(1)
+
+			wrapper.unmount()
+		})
+
+		it('supports custom 3rd-party presets emitting update:selectedRows, update:selectAll, and update:currentPage with single-emit guarantees', async () => {
+			const rows = createSampleRows(10)
+			const dp = new CFlatClientDataProvider({ pageSize: 5 })
+			await dp.setData(rows)
+
+			const CustomDatatable = defineComponent({
+				name: 'CustomDatatable',
+				props: ['selectedRows', 'selectAll', 'currentPage'],
+				emits: ['update:selectedRows', 'update:selectAll', 'update:currentPage'],
+				render() {
+					return h('div', { class: 'custom-preset-datatable' })
+				}
+			})
+
+			registerPresetComponents('custom-dt-test', {
+				'./components/KDatatable/KDatatable.vue': CustomDatatable
+			})
+			;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: 'custom-dt-test' } })
+
+			const wrapper = mount(KDatatableGlobal, {
+				props: {
+					dataProvider: dp,
+					visibleFields: ['id', 'name']
+				}
+			})
+
+			await nextTick()
+			const custom = wrapper.findComponent(CustomDatatable)
+			expect(custom.exists()).toBe(true)
+
+			custom.vm.$emit('update:selectedRows', [rows[0]])
+			custom.vm.$emit('update:selectedRows', [rows[0]])
+			custom.vm.$emit('update:selectAll', true)
+			custom.vm.$emit('update:selectAll', true)
+			custom.vm.$emit('update:currentPage', 2)
+			custom.vm.$emit('update:currentPage', 2)
+			await nextTick()
+
+			expect(wrapper.emitted('update:selectedRows')).toEqual([[[rows[0]]]])
+			expect(wrapper.emitted('update:selectAll')).toEqual([[true]])
+			expect(wrapper.emitted('update:currentPage')).toEqual([[2]])
+			expect(dp.currentPage).toBe(2)
 
 			wrapper.unmount()
 		})

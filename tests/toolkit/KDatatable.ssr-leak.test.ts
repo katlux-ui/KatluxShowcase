@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
 import { CWebCryptoEncryptionProvider } from '#providers/EncryptionProvider/CWebCryptoEncryptionProvider'
 
@@ -24,7 +24,7 @@ describe('BUG-036: SSR HTML Plaintext Leak Guard (decryptOnSSR: false)', () => {
 	function createDatatableSSRApp(provider: CAPIFlatClientDataProvider, visibleFields: string[]) {
 		const app = createSSRApp({
 			render() {
-				return h(KDatatableDefault, {
+				return h(KDatatableGlobal, {
 					dataProvider: provider,
 					visibleFields,
 					rowActions: [],

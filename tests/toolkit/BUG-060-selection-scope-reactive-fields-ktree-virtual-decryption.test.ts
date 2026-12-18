@@ -1,8 +1,9 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, ref, nextTick } from 'vue'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
+import { registerPresetComponents, clearPresetComponentCache } from '#toolkit/composables/usePresetComponent'
 import KCheckboxDefault from '#toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
 import KBulkActionsGlobal from '#toolkit/components/KBulkActions/KBulkActions.global.vue'
 import KTree from '#toolkit/components/KTree/KTree.global.vue'
@@ -11,6 +12,12 @@ import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientData
 import type { IKDatatableAction } from '#providers/types'
 
 describe('BUG-060: Toolkit Selection Scope, Reactive Fields & KTree Virtual Decryption', () => {
+	const origUseAppConfig = (globalThis as any).useAppConfig
+
+	afterEach(() => {
+		;(globalThis as any).useAppConfig = origUseAppConfig
+		clearPresetComponentCache()
+	})
 	const defaultStubs = {
 		KGrid: { template: '<div class="k-grid"><slot /></div>' },
 		KLoader: { template: '<div class="k-loader" />' },
@@ -44,7 +51,7 @@ describe('BUG-060: Toolkit Selection Scope, Reactive Fields & KTree Virtual Decr
 
 			const Harness = defineComponent({
 				components: {
-					KDatatable: KDatatableDefault,
+					KDatatable: KDatatableGlobal,
 					KCheckbox: KCheckboxDefault,
 					KBulkActions: KBulkActionsGlobal
 				},
@@ -126,7 +133,7 @@ describe('BUG-060: Toolkit Selection Scope, Reactive Fields & KTree Virtual Decr
 		it('reactively renders columns when dataProvider.fields populates on default preset', async () => {
 			const dp = new CFlatClientDataProvider({ pageSize: 10 })
 
-			const wrapper = mount(KDatatableDefault, {
+			const wrapper = mount(KDatatableGlobal, {
 				props: {
 					dataProvider: dp,
 					virtualScroll: false
@@ -162,7 +169,12 @@ describe('BUG-060: Toolkit Selection Scope, Reactive Fields & KTree Virtual Decr
 		it('reactively renders columns when dataProvider.fields populates on modern preset', async () => {
 			const dp = new CFlatClientDataProvider({ pageSize: 10 })
 
-			const wrapper = mount(KDatatableModern, {
+			registerPresetComponents('modern', {
+				'./components/KDatatable/KDatatable.vue': KDatatableModern
+			})
+			;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: 'modern' } })
+
+			const wrapper = mount(KDatatableGlobal, {
 				props: {
 					dataProvider: dp,
 					virtualScroll: true

@@ -161,69 +161,102 @@ withDefaults(defineProps<ButtonProps>(), {
 ```
 
 ### Overriding Data Components (`KDatatable`, `KDataIterator`)
-When overriding a data-intensive component like `KDatatable` in your preset, **never copy-paste virtual scroll math, page slice queuing, or row caching**. Use the `@katlux/toolkit` composable `useVirtualDataset`:
+When overriding `KDatatable` in your preset, **never copy-paste virtual scroll math, page slice queuing, or row caching**. `useKDatatableLogic` provides all windowing, selection, and controlled pagination state/commands via `templateProps`, so your preset stays purely presentational (and for `KDataIterator` or custom virtual views, consume `useVirtualDataset` from `#toolkit/composables/useVirtualDataset`):
 
 ```vue
 <!-- presets/my-brand/components/KDatatable/KDatatable.vue -->
 <template lang="pug">
-.KDatatable.my-brand-datatable(:ref="containerRef" @scroll="virtual.onScroll" :style="{ maxHeight: `${viewportHeight}px`, overflowY: 'auto' }")
+.KDatatable.my-brand-datatable(:ref="props.bindContainerRef" @scroll="props.virtualScroll ? props.onScroll($event) : undefined" :style="props.virtualScroll ? { ...props.containerCssVars, maxHeight: `${props.viewportHeight}px`, overflowY: 'auto' } : undefined")
   table
     thead
       tr
-        th(v-if="multiSelect")
-          KCheckbox(:modelValue="virtual.selectAll.value" @update:modelValue="virtual.toggleSelectAll")
-        th(v-for="field in activeFields" :key="field")
-          slot(:name="`header-${field}`" :field="field") {{ columnHeaders?.[field] || field }}
+        th(v-if="props.bulkActions?.length")
+          KCheckbox(:modelValue="props.isAllSelected" :indeterminate="props.isIndeterminate" @update:modelValue="props.handleSelectAll")
+        th(v-for="field in props.visibleFields || props.dpFields" :key="field")
+          slot(:name="`header-${field}`" :field="field") {{ props.columnHeaders?.[field] || field }}
     tbody
-      tr.spacer-top(v-if="virtualScroll && virtual.topSpacerHeight.value > 0")
-        td(:colspan="colSpan" :style="{ height: `${virtual.topSpacerHeight.value}px`, padding: 0 }")
+      tr.spacer-top(v-if="props.virtualScroll && props.topSpacerHeight > 0")
+        td(:colspan="colSpan" :style="{ height: `${props.topSpacerHeight}px`, padding: 0 }")
       tr(
-        v-for="(row, idx) in virtual.visibleRows.value"
-        :key="row[idKey] || (virtual.startIndex.value + idx)"
-        :class="{ 'is-selected': virtual.isRowSelected(row) }"
+        v-for="(row, idx) in props.displayRows"
+        :key="props.getRowKey(row, idx)"
+        :class="{ 'is-selected': props.isRowSelected(row) }"
       )
-        td(v-if="multiSelect")
-          KCheckbox(:modelValue="virtual.isRowSelected(row)" @update:modelValue="virtual.toggleSelection(row)")
-        td(v-for="field in activeFields" :key="field")
+        td(v-if="props.bulkActions?.length")
+          KCheckbox(:modelValue="props.isRowSelected(row)" :indeterminate="props.isRowIndeterminate(row)" @update:modelValue="props.toggleRow(row)")
+        td(v-for="field in props.visibleFields || props.dpFields" :key="field")
           slot(:name="`cell-${field}`" :row="row" :value="row[field]") {{ row[field] }}
-      tr.spacer-bottom(v-if="virtualScroll && virtual.bottomSpacerHeight.value > 0")
-        td(:colspan="colSpan" :style="{ height: `${virtual.bottomSpacerHeight.value}px`, padding: 0 }")
+      tr.spacer-bottom(v-if="props.virtualScroll && props.bottomSpacerHeight > 0")
+        td(:colspan="colSpan" :style="{ height: `${props.bottomSpacerHeight}px`, padding: 0 }")
+  KPagination(
+    v-if="!props.virtualScroll"
+    :currentPage="props.currentPage"
+    :pageSize="props.effectivePageSize"
+    :totalItems="props.dpRowCount"
+    :urlPageParam="props.urlPageParam"
+    @update:currentPage="props.setCurrentPage"
+    @update:pageSize="props.setPageSize"
+  )
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
+import { computed } from 'vue'
+import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'
 
 const props = withDefaults(defineProps<{
-  dataProvider?: any
-  items?: any[]
+  dataProvider: ADataProvider
   visibleFields?: string[] | null
+  bulkActions?: IKDatatableAction[]
   columnHeaders?: Record<string, string>
   virtualScroll?: boolean
-  itemHeight?: number
   viewportHeight?: number
-  multiSelect?: boolean
-  idKey?: string
+  urlPageParam?: string
+  currentPage?: number
+  effectivePageSize?: number
+  dpRowCount?: number
+  dpFields?: string[]
+  displayRows?: TDataRow[]
+  topSpacerHeight?: number
+  bottomSpacerHeight?: number
+  containerCssVars?: Record<string, string>
+  getRowKey?: (row: TDataRow | object | string | number, index: number) => string | number
+  isRowSelected?: (row: TDataRow | object | string | number) => boolean
+  isRowIndeterminate?: (row: TDataRow | object | string | number) => boolean
+  isAllSelected?: boolean
+  isIndeterminate?: boolean
+  handleSelectAll?: () => void
+  toggleRow?: (row: TDataRow | object | string | number) => void
+  bindContainerRef?: (el: unknown) => void
+  onScroll?: (e: Event | UIEvent) => void
+  setCurrentPage?: (page: number) => void
+  setPageSize?: (size: number) => void
 }>(), {
-  virtualScroll: true,
-  itemHeight: 40,
+  visibleFields: null,
+  bulkActions: () => [],
+  virtualScroll: false,
   viewportHeight: 500,
-  multiSelect: false,
-  idKey: 'id'
+  currentPage: 1,
+  effectivePageSize: 10,
+  dpRowCount: 0,
+  dpFields: () => [],
+  displayRows: () => [],
+  topSpacerHeight: 0,
+  bottomSpacerHeight: 0,
+  containerCssVars: () => ({}),
+  getRowKey: (_row: TDataRow | object | string | number, index: number) => index,
+  isRowSelected: () => false,
+  isRowIndeterminate: () => false,
+  isAllSelected: false,
+  isIndeterminate: false,
+  handleSelectAll: () => {},
+  toggleRow: () => {},
+  bindContainerRef: () => {},
+  onScroll: () => {},
+  setCurrentPage: () => {},
+  setPageSize: () => {}
 })
 
-const containerRef = ref<HTMLElement | null>(null)
-const virtual = useVirtualDataset({
-  provider: () => props.dataProvider,
-  items: () => props.items,
-  itemHeight: () => props.itemHeight,
-  viewportHeight: () => props.viewportHeight,
-  virtualScroll: () => props.virtualScroll,
-  scrollContainerRef: containerRef,
-  idKey: props.idKey
-})
-
-const colSpan = computed(() => (props.visibleFields?.length || 1) + (props.multiSelect ? 1 : 0))
+const colSpan = computed(() => (props.visibleFields || props.dpFields || []).length + (props.bulkActions?.length ? 1 : 0))
 </script>
 ```
 

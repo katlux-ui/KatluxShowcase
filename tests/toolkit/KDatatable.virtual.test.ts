@@ -1,7 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
 import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 import { EDataFilterOperator } from '#providers/types'
@@ -23,7 +22,7 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		const dp = new CFlatClientDataProvider({ pageSize: 10 })
 		dp.setData(items)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'name', 'email', 'role'],
@@ -51,7 +50,7 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		const dp = new CFlatClientDataProvider({ pageSize: 10000 })
 		dp.setData(items)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'name', 'email', 'role'],
@@ -94,7 +93,7 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		expect(dp.pageData.length).toBe(10)
 		expect(dp.allData.length).toBe(10000)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'name', 'email', 'role'],
@@ -130,7 +129,7 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		const dp = new CFlatClientDataProvider({ pageSize: 100 })
 		dp.setData(items)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'name'],
@@ -165,7 +164,7 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		const dp = new CFlatClientDataProvider({ pageSize: 100 })
 		dp.setData(items)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'name', 'role'],
@@ -230,17 +229,27 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'name'],
+				bulkActions: [{ label: 'Action', action: () => {} }],
 				virtualScroll: true,
 				selectedRows: selectedRows.value,
 				selectAll: selectAll.value,
-				'onUpdate:selectedRows': (val: any[]) => { selectedRows.value = val },
-				'onUpdate:selectAll': (val: boolean) => { selectAll.value = val }
+				'onUpdate:selectedRows': (val: any[]) => {
+					selectedRows.value = val
+					wrapper.setProps({ selectedRows: val })
+				},
+				'onUpdate:selectAll': (val: boolean) => {
+					selectAll.value = val
+					wrapper.setProps({ selectAll: val })
+				}
 			},
 			global: {
 				stubs: {
-					KGrid: true,
+					KGrid: { template: '<div class="k-grid"><slot /></div>' },
 					KLoader: true,
-					KCheckbox: true,
+					KCheckbox: {
+						props: ['modelValue'],
+						template: '<input type="checkbox" :checked="modelValue" @change="$emit(\'update:modelValue\', $event.target.checked)" />'
+					},
 					KBulkActions: true,
 					KPagination: true
 				}
@@ -249,8 +258,9 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 
 		await wrapper.vm.$nextTick()
 
-		// Toggle selectAll to true
-		await wrapper.setProps({ selectAll: true })
+		// Toggle selectAll via header checkbox
+		const headerCheckbox = wrapper.find('thead th.check input[type="checkbox"]')
+		await headerCheckbox.trigger('change')
 		await wrapper.vm.$nextTick()
 		await wrapper.vm.$nextTick()
 
@@ -289,7 +299,7 @@ describe('KDatatable Virtual Scrolling & Sticky Headers Unit Tests (TASK-002)', 
 		const dp = new CFlatClientDataProvider({ pageSize: 10 })
 		dp.setData(items)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'name', 'email'],

@@ -58,7 +58,7 @@ KGrid(direction="column")
 					td currentPage (v-model:currentPage)
 					td number
 					td undefined
-					td Current page number with two-way sync to provider
+					td Current page number with two-way sync to provider in paged mode, or derived virtual window page with scrollToIndex seeking when virtualScroll is true
 				tr
 					td pageSize (v-model:pageSize)
 					td number
@@ -91,9 +91,9 @@ KGrid(direction="column")
 					td Enable virtual windowing to render large datasets with sticky headers
 				tr
 					td itemHeight
-					td number
-					td 40
-					td Height of each row in pixels for virtualization calculations
+					td number | ((row: TDataRow, index: number) =&gt; number)
+					td 40 (default) / 50 (modern)
+					td Fixed or per-row dynamic height in pixels for virtualization calculations
 				tr
 					td viewportHeight
 					td number
