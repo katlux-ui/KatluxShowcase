@@ -1,14 +1,14 @@
 # [TASK-249] Fix static hardcoded passphrase and session token in /api/demoCryptoSession
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.6.0-alpha`
-- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: `@katlux/showcase` (`apps/showcase/server/api/demoCryptoSession.get.ts`, `apps/showcase/server/utils/demoCrypto.ts`, `apps/showcase/server/api/encryptedDataList.get.ts`)
 - **Type**: `Security`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T15:00:46.154Z
-- **Updated**: 2026-12-13
+- **Updated**: 2026-12-18
+- **Closed At**: 2026-12-18T14:33:28.428Z
 
 ---
 
@@ -28,7 +28,7 @@ Although the demo passphrase was removed from public runtimeConfig and client bu
 
 ## 3. Acceptance Criteria
 
-- [ ] Replace static session cookie token (`DEMO_SESSION_TOKEN`) and misleading "ephemeral session key" behavior in apps/showcase/server/api/demoCryptoSession.get.ts and apps/showcase/server/utils/demoCrypto.ts with either genuine per-session/runtime-ephemeral cryptographic session tokens & key handling or explicit, accurately documented public sandbox demo key generation that does not impersonate authenticated ephemeral key exchange
-- [ ] Ensure apps/showcase/server/api/encryptedDataList.get.ts validates the updated session mechanism without leaking row counts or plaintext to unauthenticated callers
-- [ ] Remove internal task/bug identifier comments from public showcase files (demoCryptoSession.get.ts and demoCrypto.ts)
-- [ ] Update showcase server API tests (apps/showcase/server/api/encryptedDataList.spec.ts and tests/pages/BUG-079-demo-crypto-and-ssr-hydration.test.ts) to cover both valid and rejected session states, and verify `npm run ai:check` and `npm run ai:test` pass
+- [x] Replace static session cookie token (`DEMO_SESSION_TOKEN`) and misleading "ephemeral session key" behavior in apps/showcase/server/api/demoCryptoSession.get.ts and apps/showcase/server/utils/demoCrypto.ts with either genuine per-session/runtime-ephemeral cryptographic session tokens & key handling or explicit, accurately documented public sandbox demo key generation that does not impersonate authenticated ephemeral key exchange
+- [x] Ensure apps/showcase/server/api/encryptedDataList.get.ts validates the updated session mechanism without leaking row counts or plaintext to unauthenticated callers
+- [x] Remove internal task/bug identifier comments from public showcase files (demoCryptoSession.get.ts and demoCrypto.ts)
+- [x] Update showcase server API tests (apps/showcase/server/api/encryptedDataList.spec.ts and tests/pages/BUG-079-demo-crypto-and-ssr-hydration.test.ts) to cover both valid and rejected session states, and verify `npm run ai:check` and `npm run ai:test` pass

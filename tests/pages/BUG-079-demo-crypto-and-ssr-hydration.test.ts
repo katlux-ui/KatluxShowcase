@@ -8,6 +8,13 @@ import { CFlatClientDataProvider } from '@katlux/providers'
 import { useDemoCrypto } from '~/composables/useDemoCrypto'
 import DemoCryptoNotice from '~/components/DemoCryptoNotice.vue'
 import RequestEncryptionPage from '~/pages/providers/request/encryption.vue'
+import {
+	DEMO_SESSION_COOKIE_NAME,
+	issueDemoSessionToken,
+	verifyDemoSessionToken
+} from '~/server/utils/demoCrypto'
+import demoCryptoSessionHandler from '~/server/api/demoCryptoSession.get'
+import encryptedDataListHandler from '~/server/api/encryptedDataList.get'
 
 const SHOWCASE_ROOT = resolve(__dirname, '../../apps/showcase')
 
@@ -253,6 +260,69 @@ describe('BUG-079: Showcase Demo Secrets, Public RuntimeConfig Isolation & SSR H
 				const content = readFileSync(resolve(skillProvidersDir, fileName), 'utf8')
 				expect(content, `${fileName} should document server-only useRuntimeConfig().dataEncryptionKey`).toContain('useRuntimeConfig().dataEncryptionKey')
 				expect(content, `${fileName} should document a secure session/KMS key-provisioning callback`).toMatch(/getSessionKey\(\)|fetchSessionKey\(\)/)
+			}
+		})
+	})
+
+	describe('5. Server demoCryptoSession & runtime-ephemeral session token hygiene', () => {
+		it('removes static session tokens, misleading ephemeral handshake claims, and internal task comments from server demo crypto files', () => {
+			const serverUtilsSrc = readFileSync(resolve(SHOWCASE_ROOT, 'server/utils/demoCrypto.ts'), 'utf8')
+			const sessionEndpointSrc = readFileSync(resolve(SHOWCASE_ROOT, 'server/api/demoCryptoSession.get.ts'), 'utf8')
+
+			for (const forbidden of [
+				'DEMO_SESSION_TOKEN',
+				'katlux-demo-session-v1',
+				'Ephemeral session key handshake',
+				'BUG-115',
+				'TASK-151',
+			]) {
+				expect(serverUtilsSrc).not.toContain(forbidden)
+				expect(sessionEndpointSrc).not.toContain(forbidden)
+			}
+		})
+
+		it('issues unique per-session tokens in demoCryptoSession.get and enforces cryptographic verification in encryptedDataList.get', async () => {
+			const createEvent = (headers?: Record<string, string>) => {
+				const resHeaders: Record<string, string | string[]> = {}
+				return {
+					node: {
+						req: { url: '/api/encryptedDataList?pageNumber=1&pageSize=5', headers },
+						res: {
+							getHeader: (name: string) => resHeaders[name.toLowerCase()],
+							setHeader: (name: string, val: string | string[]) => {
+								resHeaders[name.toLowerCase()] = val
+							}
+						}
+					}
+				}
+			}
+
+			const sessionEvent = createEvent()
+			const sessionPayload = await demoCryptoSessionHandler(sessionEvent as unknown as Parameters<typeof demoCryptoSessionHandler>[0]) as Record<string, unknown>
+			expect(sessionPayload.mode).toBe('public-sandbox-fixture')
+			expect(sessionPayload.ephemeral).toBe(false)
+			expect(sessionPayload.sessionToken).toBeUndefined()
+
+			const rawSetCookie = sessionEvent.node.res.getHeader('set-cookie')
+			const cookieStr = Array.isArray(rawSetCookie) ? rawSetCookie[0] : String(rawSetCookie ?? '')
+			const issuedToken = cookieStr.split(';')[0].slice(`${DEMO_SESSION_COOKIE_NAME}=`.length)
+			expect(await verifyDemoSessionToken(issuedToken)).toBe(true)
+
+			// Valid session receives rowCount
+			const validRes = await encryptedDataListHandler(
+				createEvent({ cookie: `${DEMO_SESSION_COOKIE_NAME}=${issuedToken}` }) as unknown as Parameters<typeof encryptedDataListHandler>[0]
+			) as { rowCount?: number; rows: unknown[] }
+			expect(validRes.rowCount).toBe(100)
+			expect(validRes.rows).toHaveLength(5)
+
+			// Static/tampered/expired session tokens are rejected without leaking rowCount
+			const expiredToken = await issueDemoSessionToken(-500)
+			for (const rejected of ['katlux-demo-session-v1', `${issuedToken}tamper`, expiredToken]) {
+				const rejectedRes = await encryptedDataListHandler(
+					createEvent({ cookie: `${DEMO_SESSION_COOKIE_NAME}=${rejected}` }) as unknown as Parameters<typeof encryptedDataListHandler>[0]
+				) as { rowCount?: number; rows: unknown[] }
+				expect(rejectedRes.rowCount).toBeUndefined()
+				expect(rejectedRes.rows).toHaveLength(5)
 			}
 		})
 	})

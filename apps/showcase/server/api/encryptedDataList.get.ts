@@ -10,7 +10,7 @@ import {
 } from '@katlux/providers'
 import { defineEventHandler, getCookie, getQuery, setResponseHeader } from 'h3'
 import { generateETag } from '../utils/hash'
-import { DEMO_SESSION_COOKIE_NAME, DEMO_SESSION_TOKEN } from '../utils/demoCrypto'
+import { DEMO_SESSION_COOKIE_NAME, verifyDemoSessionToken } from '../utils/demoCrypto'
 import { getStaticEncryptedRows } from '../utils/encryptedDatatableFixture'
 
 const { filterData } = useFilterLogic()
@@ -18,26 +18,50 @@ const { sortData } = useSortLogic()
 
 const ENCRYPTED_COLUMNS = new Set(['name', 'email', 'salary'])
 
-function isAuthenticatedDemoSession(event: unknown): boolean {
+function extractCookieFromHeader(cookieHeader: string, cookieName: string): string | null {
+	const prefix = `${cookieName}=`
+	for (const part of cookieHeader.split(';')) {
+		const trimmed = part.trim()
+		if (trimmed.startsWith(prefix)) {
+			const raw = trimmed.slice(prefix.length)
+			try {
+				return decodeURIComponent(raw)
+			} catch {
+				return raw
+			}
+		}
+	}
+	return null
+}
+
+async function isAuthenticatedDemoSession(event: unknown): Promise<boolean> {
 	const ev = event as {
 		node?: { req?: { headers?: Record<string, string | string[] | undefined> } }
 	}
 	if (typeof getCookie === 'function') {
 		try {
-			if (getCookie(event as Parameters<typeof getCookie>[0], DEMO_SESSION_COOKIE_NAME) === DEMO_SESSION_TOKEN) {
-				return true
+			const cookieToken = getCookie(event as Parameters<typeof getCookie>[0], DEMO_SESSION_COOKIE_NAME)
+			if (typeof cookieToken === 'string' && cookieToken.length > 0) {
+				if (await verifyDemoSessionToken(cookieToken)) {
+					return true
+				}
 			}
 		} catch { /* ignore cookie read failure when event is not an HTTP request */ }
 	}
 	const headers = ev?.node?.req?.headers
 	if (headers) {
 		const sessionHeader = headers['x-demo-session']
-		if (sessionHeader === DEMO_SESSION_TOKEN) {
-			return true
+		if (typeof sessionHeader === 'string' && sessionHeader.length > 0) {
+			if (await verifyDemoSessionToken(sessionHeader)) {
+				return true
+			}
 		}
 		const cookieHeader = typeof headers.cookie === 'string' ? headers.cookie : ''
-		if (cookieHeader.split(';').some(part => part.trim() === `${DEMO_SESSION_COOKIE_NAME}=${DEMO_SESSION_TOKEN}`)) {
-			return true
+		if (cookieHeader) {
+			const parsedCookie = extractCookieFromHeader(cookieHeader, DEMO_SESSION_COOKIE_NAME)
+			if (parsedCookie && await verifyDemoSessionToken(parsedCookie)) {
+				return true
+			}
 		}
 	}
 	return false
@@ -133,7 +157,7 @@ function evaluateBlindIndexFilter(row: TDataRow, filter: IDataFilter): boolean {
 }
 
 /**
- * --- Zero-Plaintext Blind Index Endpoint (TASK-151) ---
+ * --- Zero-Plaintext Blind Index Endpoint ---
  * This endpoint stores ONLY precomputed AES-256-GCM encrypted rows and HMAC-SHA256 blind-index/trigram
  * tokens (`encryptedDatatableFixture.ts`). It holds zero plaintext records and zero HMAC keys.
  *
@@ -154,7 +178,7 @@ export default defineEventHandler(async (event) => {
 		})
 		query = parsedQuery
 	}
-	const isAuthenticated = isAuthenticatedDemoSession(event)
+	const isAuthenticated = await isAuthenticatedDemoSession(event)
 	const cacheKey = `/api/encryptedDataList:${isAuthenticated ? 'auth' : 'anon'}:${JSON.stringify(query)}`
 
 	let resultData: IDataResult | null = null
