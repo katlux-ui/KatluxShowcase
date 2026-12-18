@@ -1,14 +1,14 @@
 # [TASK-242] Forward min/max bounds in KDatePicker and guard typed/preset dates against disabled bounds
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.6.0-alpha`
-- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: `@katlux/toolkit` (`packages/katlux-toolkit/src/runtime/components/KDatePicker/**`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:42:39.504Z
-- **Updated**: 2026-12-13
+- **Updated**: 2026-12-18
+- **Closed At**: 2026-12-18T01:21:47.690Z
 
 ---
 
@@ -30,7 +30,7 @@
 
 ## 3. Acceptance Criteria
 
-- [ ] `KDatePicker` accepts `min` and `max` props (`Date | string | null`) in its props/types and forwards them to `<KCalendar>` in the default preset
-- [ ] Typing a date (single or range) or invoking `applyQuickPreset` / `dateSelected` rejects dates outside `[min, max]` or marked `dayStyle.isDisabled` in `definedDays`
-- [ ] Unit tests verify `KDatePicker` forwards `min`/`max` to `KCalendar` and blocks out-of-bounds or disabled dates via both typing and programmatic/preset selection
-- [ ] Affected showcase docs (`apps/showcase/pages/components/datepicker.vue`), MCP manifests (`npm --workspace=@katlux/mcp-helper run build:manifests`), and `.agents/skills/katlux-components/**` are updated; `npm run ai:test` and `npm run ai:check` pass
+- [x] `KDatePicker` accepts `min` and `max` props (`Date | string | null`) in its props/types and forwards them to `<KCalendar>` in the default preset
+- [x] Typing a date (single or range) or invoking `applyQuickPreset` / `dateSelected` rejects dates outside `[min, max]` or marked `dayStyle.isDisabled` in `definedDays`
+- [x] Unit tests verify `KDatePicker` forwards `min`/`max` to `KCalendar` and blocks out-of-bounds or disabled dates via both typing and programmatic/preset selection
+- [x] Affected showcase docs (`apps/showcase/pages/components/datepicker.vue`), MCP manifests (`npm --workspace=@katlux/mcp-helper run build:manifests`), and `.agents/skills/katlux-components/**` are updated; `npm run ai:test` and `npm run ai:check` pass

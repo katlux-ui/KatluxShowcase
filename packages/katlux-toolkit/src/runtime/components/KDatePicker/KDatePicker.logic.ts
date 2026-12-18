@@ -1,11 +1,19 @@
 import { ref, watch, onMounted, getCurrentInstance, computed, type PropType } from 'vue'
 import { useKatluxI18n } from '../../composables/useKatluxI18n'
+import { expandAllRecurringDaysForRange } from '../KCalendar/recurringUtils'
+import {
+	isValidCalendarDate,
+	parseSingleDate,
+	parseSingleDateOnly,
+	toDateOnlyString,
+	parseDateValue,
+	areDateValuesEqual,
+} from './dateParsing'
 import type {
 	IMarkedDay,
 	IDefinedDay,
 	IDatePickerQuickPreset,
 	TDatePickerValueMode,
-	IDateParts,
 	KDatePickerProps,
 } from '@katlux/toolkit/types'
 
@@ -15,6 +23,16 @@ export type {
 	IDateParts,
 	KDatePickerProps,
 } from '@katlux/toolkit/types'
+
+export {
+	isValidCalendarDate,
+	formatCalendarDateOnly,
+	parseSingleDate,
+	parseSingleDateOnly,
+	toDateOnlyString,
+	parseDateValue,
+	areDateValuesEqual,
+} from './dateParsing'
 
 export const defaultQuickPresets: IDatePickerQuickPreset[] = [
 	{ id: 'today', label: 'Today' },
@@ -62,6 +80,14 @@ export const KDatePickerDefaultProps = {
 		type: Array as PropType<IMarkedDay[]>,
 		default: () => [],
 	},
+	min: {
+		type: [Date, String] as PropType<Date | string | null>,
+		default: null,
+	},
+	max: {
+		type: [Date, String] as PropType<Date | string | null>,
+		default: null,
+	},
 	teleportTo: {
 		type: String as PropType<string>,
 		default: undefined,
@@ -93,149 +119,6 @@ export const KDatePickerDefaultProps = {
 	}
 }
 
-export function isValidCalendarDate(year: number, month: number, day: number): boolean {
-	if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false
-	if (year < 0 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) return false
-	const utc = new Date(Date.UTC(year, month - 1, day))
-	utc.setUTCFullYear(year)
-	return utc.getUTCFullYear() === year && utc.getUTCMonth() === month - 1 && utc.getUTCDate() === day
-}
-
-export function formatCalendarDateOnly(year: number, month: number, day: number): string {
-	const y = year.toString().padStart(4, '0')
-	const m = month.toString().padStart(2, '0')
-	const d = day.toString().padStart(2, '0')
-	return `${y}-${m}-${d}`
-}
-
-function parseSingleDateParts(str: string, format: string): IDateParts | null {
-	if (!str || !format) return null
-	const trimmed = str.trim()
-	if (trimmed.length !== format.length) return null
-
-	let day = '', month = '', year = ''
-
-	for (let i = 0; i < format.length; i++) {
-		const char = format[i]
-		if (char === 'M') {
-			month += trimmed[i] || ''
-		} else if (char === 'D') {
-			day += trimmed[i] || ''
-		} else if (char === 'Y') {
-			year += trimmed[i] || ''
-		} else if (trimmed[i] !== char) {
-			return null
-		}
-	}
-
-	if (/^\d{2}$/.test(month) && /^\d{2}$/.test(day) && /^\d{4}$/.test(year)) {
-		const y = parseInt(year, 10)
-		const m = parseInt(month, 10)
-		const d = parseInt(day, 10)
-		if (isValidCalendarDate(y, m, d)) {
-			return { year: y, month: m, day: d }
-		}
-	}
-	return null
-}
-
-export function parseSingleDate(str: string, format: string): Date | null {
-	const parts = parseSingleDateParts(str, format)
-	if (!parts) return null
-	const d = new Date(parts.year, parts.month - 1, parts.day)
-	if (parts.year < 100) d.setFullYear(parts.year)
-	return isNaN(d.getTime()) ? null : d
-}
-
-export function parseSingleDateOnly(str: string, format: string): string | null {
-	const parts = parseSingleDateParts(str, format)
-	if (!parts) return null
-	return formatCalendarDateOnly(parts.year, parts.month, parts.day)
-}
-
-export function toDateOnlyString(val: unknown, format?: string): string | null {
-	if (!val) return null
-	if (val instanceof Date) {
-		if (isNaN(val.getTime())) return null
-		return formatCalendarDateOnly(val.getFullYear(), val.getMonth() + 1, val.getDate())
-	}
-	if (typeof val === 'string' || val instanceof String) {
-		const str = val.toString().trim()
-		if (format) {
-			const formatted = parseSingleDateOnly(str, format)
-			if (formatted) return formatted
-		}
-		const isoPrefixMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/)
-		if (isoPrefixMatch) {
-			const y = parseInt(isoPrefixMatch[1], 10)
-			const m = parseInt(isoPrefixMatch[2], 10)
-			const d = parseInt(isoPrefixMatch[3], 10)
-			return isValidCalendarDate(y, m, d) ? formatCalendarDateOnly(y, m, d) : null
-		}
-		if (/^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}$/.test(str)) {
-			return null
-		}
-		const d = new Date(str)
-		if (!isNaN(d.getTime())) {
-			return formatCalendarDateOnly(d.getFullYear(), d.getMonth() + 1, d.getDate())
-		}
-		return null
-	}
-	return null
-}
-
-export function parseDateValue(val: unknown, format?: string): Date | null {
-	if (!val) return null
-	if (val instanceof Date) return isNaN(val.getTime()) ? null : val
-	if (typeof val === 'string' || val instanceof String) {
-		const str = val.toString().trim()
-		if (format) {
-			const formatted = parseSingleDate(str, format)
-			if (formatted) return formatted
-		}
-		const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-		if (isoMatch) {
-			const y = parseInt(isoMatch[1], 10)
-			const m = parseInt(isoMatch[2], 10)
-			const dNum = parseInt(isoMatch[3], 10)
-			if (!isValidCalendarDate(y, m, dNum)) return null
-			const d = new Date(y, m - 1, dNum)
-			if (y < 100) d.setFullYear(y)
-			return isNaN(d.getTime()) ? null : d
-		}
-		const isoPrefixMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})[T\s].*$/)
-		if (isoPrefixMatch) {
-			const y = parseInt(isoPrefixMatch[1], 10)
-			const m = parseInt(isoPrefixMatch[2], 10)
-			const dNum = parseInt(isoPrefixMatch[3], 10)
-			if (!isValidCalendarDate(y, m, dNum)) return null
-		}
-		if (/^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}$/.test(str)) {
-			return null
-		}
-	}
-	const d = new Date(val as string | number)
-	return isNaN(d.getTime()) ? null : d
-}
-
-export function areDateValuesEqual(a: unknown, b: unknown, valueMode: TDatePickerValueMode = 'date', format?: string): boolean {
-	if (Array.isArray(a) && Array.isArray(b)) {
-		if (a.length !== b.length) return false
-		return a.every((item, i) => areDateValuesEqual(item, b[i], valueMode, format))
-	}
-	if (!a && !b) return true
-	if (!a || !b) return false
-	if (valueMode === 'date-only') {
-		const s1 = toDateOnlyString(a, format)
-		const s2 = toDateOnlyString(b, format)
-		return Boolean(s1 && s2 && s1 === s2)
-	}
-	const d1 = parseDateValue(a, format)
-	const d2 = parseDateValue(b, format)
-	if (d1 && d2) return d1.getTime() === d2.getTime()
-	return false
-}
-
 export function useKDatePickerLogic(props: KDatePickerProps) {
 	const { t } = useKatluxI18n()
 	const _date = ref<Date | string | (Date | string | null)[]>(props.range ? [] : '')
@@ -246,6 +129,66 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 		...preset,
 		label: t(preset.label),
 	}))
+
+	const resolveBoundDate = (val: Date | string | null | undefined): Date | null => {
+		if (val === undefined || val === null || val === '') return null
+		return parseDateValue(val) ?? parseDateValue(val, props.format)
+	}
+
+	const isDateDisabled = (dateOrStr: Date | string): boolean => {
+		const date = dateOrStr instanceof Date ? dateOrStr : resolveBoundDate(dateOrStr)
+		if (!date || isNaN(date.getTime())) return true
+
+		const y = date.getFullYear()
+		const m = date.getMonth()
+		const dNum = date.getDate()
+		const curTime = new Date(y, m, dNum).getTime()
+
+		const minParsed = resolveBoundDate(props.min)
+		if (minParsed) {
+			const minTime = new Date(minParsed.getFullYear(), minParsed.getMonth(), minParsed.getDate()).getTime()
+			if (curTime < minTime) return true
+		}
+
+		const maxParsed = resolveBoundDate(props.max)
+		if (maxParsed) {
+			const maxTime = new Date(maxParsed.getFullYear(), maxParsed.getMonth(), maxParsed.getDate()).getTime()
+			if (curTime > maxTime) return true
+		}
+
+		const disabledEntries = [...(props.definedDays || []), ...(props.markedDays || [])].filter(
+			(entry) => Boolean(entry.dayStyle?.isDisabled)
+		)
+		if (disabledEntries.length > 0) {
+			const monthStart = new Date(y, m, 1)
+			const monthEnd = new Date(y, m + 1, 0, 23, 59, 59, 999)
+			const recurringEntries: (IDefinedDay | IMarkedDay)[] = []
+
+			for (const entry of disabledEntries) {
+				const dateVal = entry.date
+				if (dateVal && typeof dateVal === 'object' && 'recurringRules' in dateVal) {
+					recurringEntries.push(entry)
+				} else {
+					const parsed = resolveBoundDate(dateVal as Date | string)
+					if (parsed && parsed.getFullYear() === y && parsed.getMonth() === m && parsed.getDate() === dNum) {
+						return true
+					}
+				}
+			}
+
+			if (recurringEntries.length > 0) {
+				const expanded = expandAllRecurringDaysForRange(monthStart, monthEnd, recurringEntries)
+				if (expanded.some((item) => {
+					const parsed = item.date instanceof Date ? item.date : resolveBoundDate(item.date as string)
+					return Boolean(parsed && parsed.getFullYear() === y && parsed.getMonth() === m && parsed.getDate() === dNum)
+				})) {
+					return true
+				}
+			}
+		}
+
+		return false
+	}
 
 	const effectiveMask = computed(() => {
 		return props.range ? `${props.format} - ${props.format}` : props.format
@@ -305,6 +248,7 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 					if (s1 && s2) {
 						const start = s1 <= s2 ? s1 : s2
 						const end = s1 <= s2 ? s2 : s1
+						if (isDateDisabled(start) || isDateDisabled(end)) return
 						if (!areDateValuesEqual(_date.value, [start, end], 'date-only')) {
 							_date.value = [start, end]
 						}
@@ -315,6 +259,7 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 					if (d1 && d2) {
 						const start = d1.getTime() <= d2.getTime() ? d1 : d2
 						const end = d1.getTime() <= d2.getTime() ? d2 : d1
+						if (isDateDisabled(start) || isDateDisabled(end)) return
 						if (!areDateValuesEqual(_date.value, [start, end], props.valueMode, props.format)) {
 							_date.value = [start, end]
 						}
@@ -327,14 +272,14 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 		// Single mode parsing
 		if (isDateOnly()) {
 			const s = parseSingleDateOnly(newVal, props.format)
-			if (s && _date.value !== s) {
+			if (s && !isDateDisabled(s) && _date.value !== s) {
 				_date.value = s
 			}
 			return
 		}
 
 		const d = parseSingleDate(newVal, props.format)
-		if (d) {
+		if (d && !isDateDisabled(d)) {
 			const oldParsed = parseDateValue(_date.value, props.format)
 			const oldTime = oldParsed ? oldParsed.getTime() : NaN
 			if (d.getTime() !== oldTime) {
@@ -348,6 +293,7 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 	}
 
 	const dateSelected = (date: Date) => {
+		if (isDateDisabled(date)) return
 		if (isDateOnly()) {
 			const ymd = toDateOnlyString(date)
 			if (!ymd) return
@@ -444,6 +390,10 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 			}
 			default:
 				return
+		}
+
+		if (isDateDisabled(start) || isDateDisabled(end)) {
+			return
 		}
 
 		if (isDateOnly()) {
@@ -656,6 +606,7 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 		textboxClicked,
 		dateSelected,
 		reconcileIncompleteRange,
-		formatDate
+		formatDate,
+		isDateDisabled
 	}
 }

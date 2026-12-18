@@ -88,6 +88,32 @@ KTabs
 							format="MM-DD-YYYY"
 							showClear
 						)
+
+		ShowcaseViewer(title="Min & Max Date Bounds")
+			template(#showcase)
+				KGrid(direction="column" gap="1rem")
+					p Use #[code min] and #[code max] to restrict selectable, typed, and quick-preset dates to an inclusive calendar range.
+					KGrid(align="center" gap="1rem")
+						KDatePicker(
+							label="Bounded Date"
+							v-model="boundedDate"
+							min="2026-06-05"
+							max="2026-06-25"
+							format="YYYY-MM-DD"
+							showClear
+						)
+					p Bounded Date: {{ boundedDate }}
+			template(#code)
+				CodeBlock
+					pre.
+						KDatePicker(
+							label="Bounded Date"
+							v-model="boundedDate"
+							min="2026-06-05"
+							max="2026-06-25"
+							format="YYYY-MM-DD"
+							showClear
+						)
 	KTabItem(title="API Reference")
 		KGrid(direction="column")
 					KPanel
@@ -143,6 +169,16 @@ KTabs
 										NuxtLink(to="/components/interfaces/IDefinedDay") IDefinedDay[]
 									td []
 									td Array of defined days with custom styles or behaviors
+								tr
+									td min
+									td Date | string | null
+									td null
+									td Minimum selectable date (inclusive); earlier dates are disabled and rejected
+								tr
+									td max
+									td Date | string | null
+									td null
+									td Maximum selectable date (inclusive); later dates are disabled and rejected
 								tr
 									td validation
 									td 'success' | 'warning' | 'error' | null
@@ -221,6 +257,7 @@ KTabs
 	const alignLeftDate = ref('')
 	const alignRightDate = ref('')
 	const dateOnlyValue = ref('2025-04-11')
+	const boundedDate = ref('2026-06-15')
 
 	const validationStatesProvider = new CFlatClientDataProvider()
 	validationStatesProvider.setData([

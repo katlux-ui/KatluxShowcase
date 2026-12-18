@@ -1095,6 +1095,8 @@ export interface KDatePickerProps {
 	showClear?: boolean
 	definedDays?: IDefinedDay[]
 	markedDays?: IMarkedDay[]
+	min?: Date | string | null
+	max?: Date | string | null
 	teleportTo?: string
 	placeholder?: string
 	validation?: 'success' | 'warning' | 'error' | null

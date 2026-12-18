@@ -1137,6 +1137,16 @@
         "required": false
       },
       {
+        "name": "min",
+        "type": "Date | string | null",
+        "required": false
+      },
+      {
+        "name": "max",
+        "type": "Date | string | null",
+        "required": false
+      },
+      {
         "name": "textboxClicked",
         "type": "() => void",
         "required": true

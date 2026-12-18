@@ -51,6 +51,8 @@ const templateProps = computed(() => ({
 	showClear: props.showClear,
 	definedDays: props.definedDays,
 	markedDays: props.markedDays,
+	min: props.min,
+	max: props.max,
 	textboxClicked,
 	onClear: handleClear,
 	dateSelected: handleDateSelected,
