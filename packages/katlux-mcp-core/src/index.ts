@@ -19,9 +19,25 @@ import {
 	runWithMcpMode
 } from './mode.js'
 import { pinServerRoot } from './utils/pathConfinement.js'
+import { parseBooleanCliFlag, resolveBooleanEnvFlag } from './utils/cliFlags.js'
 import { parseAllowExecCliFlag, resolveAllowExecEnv } from './utils/safeExec.js'
 import type { IActivePluginInfo, IMcpHostContext, IMcpPlugin, IMcpPluginTool } from './plugin/types.js'
 import type { IInspectProjectArgs, IMcpBatchArgs, IMcpToolResult, TMcpMode } from './types/tools.js'
+
+/**
+ * Resolves the opt-in startup workspace prewarm flag from `KATLUX_MCP_PREWARM` (default: `false`).
+ */
+export function resolvePrewarmEnv(rawValue: string | undefined = process.env.KATLUX_MCP_PREWARM): boolean {
+	return resolveBooleanEnvFlag(rawValue)
+}
+
+/**
+ * Parses `--prewarm` / `--prewarm=<bool>` from CLI arguments (stopping at `--`).
+ * Returns `undefined` when the flag is not explicitly provided.
+ */
+export function parsePrewarmCliFlag(argv: readonly string[]): boolean | undefined {
+	return parseBooleanCliFlag(argv, 'prewarm')
+}
 
 export interface ICreateServerOptions {
 	cwd?: string
@@ -33,6 +49,8 @@ export interface ICreateServerOptions {
 	instructions?: string
 	mode?: TMcpMode
 	allowExec?: boolean
+	prewarm?: boolean
+	transport?: Parameters<Server['connect']>[0]
 }
 
 function buildServerInstructions(state?: IResolvedPluginsState, mode: TMcpMode = 'standard'): string {
@@ -302,6 +320,10 @@ export async function startServer(options: ICreateServerOptions = {}) {
 		options.allowExec ??
 		parseAllowExecCliFlag(cliArgv) ??
 		resolveAllowExecEnv(process.env.KATLUX_MCP_ALLOW_EXEC)
+	const effectivePrewarm =
+		options.prewarm ??
+		parsePrewarmCliFlag(cliArgv) ??
+		resolvePrewarmEnv(process.env.KATLUX_MCP_PREWARM)
 	const state = resolvePluginStates(plugins, cwd, activeInfos =>
 		createHostContext(cwd, activeInfos, [], effectiveMode, effectiveAllowExec)
 	)
@@ -326,15 +348,21 @@ export async function startServer(options: ICreateServerOptions = {}) {
 		pluginSpecifiers: undefined,
 		instructions: options.instructions ?? buildServerInstructions(state, effectiveMode)
 	})
-	const transport = new StdioServerTransport()
+	const transport = options.transport ?? new StdioServerTransport()
 	await server.connect(transport)
 	const pluginNames = ['core', ...state.activePlugins.map(p => p.id)].join(', ')
-	console.error(`[katlux-mcp-core] MCP Server running on stdio (mode: ${effectiveMode}, allowExec: ${effectiveAllowExec}, active plugins: ${pluginNames})`)
+	console.error(
+		`[katlux-mcp-core] MCP Server running on stdio (mode: ${effectiveMode}, allowExec: ${effectiveAllowExec}, prewarm: ${effectivePrewarm}, active plugins: ${pluginNames})`
+	)
 
-	schedulePrewarm(cwd, {
-		enrichers: state.activeEnrichers,
-		activePlugins: state.pluginInfos
-	})
+	if (effectivePrewarm) {
+		schedulePrewarm(cwd, {
+			enrichers: state.activeEnrichers,
+			activePlugins: state.pluginInfos
+		})
+	}
+
+	return server
 }
 
 export * from './types/index.js'

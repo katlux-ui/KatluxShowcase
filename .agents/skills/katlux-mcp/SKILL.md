@@ -167,6 +167,16 @@ For security, `katlux_workflow_task` refuses `runCheck` (`npm run ai:check`) and
 }
 ```
 
+### Opt-In Startup Workspace Prewarm (`--prewarm` / `KATLUX_MCP_PREWARM`)
+
+By default, `@katlux/mcp-core` defers workspace indexing until the first inspection tool call so server startup performs no eager filesystem crawling. To opt into background pre-warming right after startup, pass `--prewarm` or set `KATLUX_MCP_PREWARM=1`:
+
+```json
+"env": {
+  "KATLUX_MCP_PREWARM": "1"
+}
+```
+
 ---
 
 ## 5. Verification & Troubleshooting

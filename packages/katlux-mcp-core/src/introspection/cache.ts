@@ -921,6 +921,19 @@ async function executeWorkspaceIndexSync(
 	return existingIndex
 }
 
+/**
+ * Returns true if the workspace index for `root` is already cached in memory
+ * without triggering a filesystem walk or index sync.
+ */
+export function hasCachedWorkspaceIndex(root: string): boolean {
+	try {
+		const canonical = assertInspectableRoot(root)
+		return workspaceIndexes.has(canonical)
+	} catch {
+		return false
+	}
+}
+
 export function clearWorkspaceIndexCache(root?: string): void {
 	invalidateWorkspaceIndexBatchScope(root)
 	disposeWorkspaceWatchers(root)

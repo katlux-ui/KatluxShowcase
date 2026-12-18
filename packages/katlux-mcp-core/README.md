@@ -11,7 +11,7 @@ Katlux-agnostic Model Context Protocol (MCP) server host, plugin auto-discovery 
 - **Allowlisted & Explicit Plugin Loading**: Loads allowlisted plugins (`@katlux/mcp-helper`, `@katlux/mcp-workflow`) exclusively from the server's own installation, or additional plugins passed explicitly via `--plugin <path|package>` (never auto-scans workspace repositories or working-directory `node_modules`).
 - **Dynamic Workspace Introspection (`katlux_inspect_project`)**: `overview`, `stats`, `components`, `types`, `sql`, `slice` (cross-stack dependency tracing), `diff` (semantic git diff & change-impact indexing), and `tests` (unit + BDD suite mapping).
 - **Intent-Tiered Token Budgets & Local Mode**: Automatically scales output caps across summary (`~900` tokens), structural (`~1500` tokens), and `includeCode: true` (`~2400` tokens) queries; configurable via `KATLUX_MCP_BUDGET=compact|balanced|max` or `KATLUX_MCP_MODE=local` (flat GBNF-safe primitive schemas, omitted `katlux_batch` in `ListTools`, ultra-short instructions, and automatic `compact` budget for 7B–32B local models).
-- **Security Hardened**: Workspace confinement, UNC path rejection, secret denylist, source redaction, and default-off completion script execution (opt in via `--allow-exec` or `KATLUX_MCP_ALLOW_EXEC=1`).
+- **Security Hardened**: Workspace confinement, UNC path rejection, secret denylist, source redaction, lazy workspace indexing (deferred until the first inspection tool call by default; opt into startup background prewarm via `--prewarm` or `KATLUX_MCP_PREWARM=1`), and default-off completion script execution (opt in via `--allow-exec` or `KATLUX_MCP_ALLOW_EXEC=1`).
 
 ## Usage
 
