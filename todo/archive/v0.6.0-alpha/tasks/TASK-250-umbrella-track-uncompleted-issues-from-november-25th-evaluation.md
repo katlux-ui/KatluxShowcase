@@ -1,6 +1,6 @@
 # [TASK-250] Umbrella: Track uncompleted issues from November 25th evaluation
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Type**: `task`
 - **Assignee**: Unassigned
@@ -36,19 +36,19 @@ Track completion of BUG-124..BUG-132 and TASK-236..TASK-249 from the November 25
 - [x] BUG-128: Enforce maxCachedBatches eviction during CAPIFlatClientDataProvider initial streaming
 - [x] BUG-129: Fix duplicate selection and pagination event emissions in KDatatable and KDataIterator
 - [x] BUG-130: Surface useVirtualDataset window fetch errors in KDatatable, KDataIterator, and KTree presets
-- [ ] BUG-131: Fix KDatePicker formatted string model losing format context in calendar highlight and input comparison
-- [ ] BUG-132: Route active BUG and DEBT items into their own sections in todo/INDEX.md
+- [x] BUG-131: Fix KDatePicker formatted string model losing format context in calendar highlight and input comparison
+- [x] BUG-132: Route active BUG and DEBT items into their own sections in todo/INDEX.md
 - [x] TASK-236: Return PBKDF2 iterations from CKeyManager derivations and support legacy 310k blind-index key migration
 - [x] TASK-237: Add library-level edge/Cloudflare Workers PBKDF2 runtime limit handling and edge KDF constant in @katlux/providers
 - [x] TASK-238: Add opt-in POST JSON-body query transport for encrypted server filters
-- [ ] TASK-239: Optimize client-side CSearchIndex indexing CPU time and memory footprint
+- [x] TASK-239: Optimize client-side CSearchIndex indexing CPU time and memory footprint
 - [x] TASK-240: Expose fetchAll opt-out prop across all 6 chart components and support reactive fetchAll in useChartData
 - [x] TASK-241: Surface useChartData error state across all 6 chart components
-- [ ] TASK-242: Forward min/max bounds in KDatePicker and guard typed/preset dates against disabled bounds
+- [x] TASK-242: Forward min/max bounds in KDatePicker and guard typed/preset dates against disabled bounds
 - [x] TASK-243: Security: Gate workflow_task execution behind startup flag and set destructiveHint true
-- [ ] TASK-244: Security: Defer workspace indexing off MCP server startup and guard remaining JSON parses
-- [ ] TASK-245: Pin companion MCP plugins in katlux-ai-init generated configs and align setup docs
-- [ ] TASK-246: Verify and apply legacy @katlux/mcp npm deprecation and align MCP package dist-tags
-- [ ] TASK-247: Security: Close git config [include] bypass for filter.* and gpg.* rejection in runGit
-- [ ] TASK-248: Enforce coverage thresholds in release preflight (publish.mjs)
-- [ ] TASK-249: Fix static hardcoded passphrase and session token in /api/demoCryptoSession
+- [x] TASK-244: Security: Defer workspace indexing off MCP server startup and guard remaining JSON parses
+- [x] TASK-245: Pin companion MCP plugins in katlux-ai-init generated configs and align setup docs
+- [x] TASK-246: Verify and apply legacy @katlux/mcp npm deprecation and align MCP package dist-tags
+- [x] TASK-247: Security: Close git config [include] bypass for filter.* and gpg.* rejection in runGit
+- [x] TASK-248: Enforce coverage thresholds in release preflight (publish.mjs)
+- [x] TASK-249: Fix static hardcoded passphrase and session token in /api/demoCryptoSession

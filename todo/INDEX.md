@@ -42,22 +42,8 @@
 | `[TASK-228]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Standardize package-level types.ts at root of @katlux/mcp-workflow | [TASK-228](tasks/TASK-228-standardize-package-level-types-ts-at-root-of-katlux-mcp-workflow.md) |
 | `[TASK-231]` | `[ ] TODO` | `TBD` | — | Optional: Add Nitro GET-only caching and reduce cold-start CPU in showcase API handlers | [TASK-231](tasks/TASK-231-optional-add-nitro-get-only-caching-and-reduce-cold-start-cpu-in.md) |
 | `[TASK-235]` | `[ ] TODO` | `TBD` | Test Runner | Enable parallel workers for Playwright E2E and BDD test suites | [TASK-235](tasks/TASK-235-enable-parallel-workers-for-playwright-e2e-and-bdd-test-suites.md) |
-| `[TASK-239]` | `[x] CLOSED` | `v0.6.0-alpha` | `@katlux/providers` | Optimize client-side CSearchIndex indexing CPU time and memory footprint | [TASK-239](tasks/TASK-239-optimize-client-side-csearchindex-indexing-cpu-time-and-memory-f.md) |
 | `[TASK-240]` | `[~] IN PROGRESS` | `v0.6.0-alpha` | `@katlux/block-charts` | Expose fetchAll opt-out prop across all 6 chart components and support reactive fetchAll in useChartData | [TASK-240](tasks/TASK-240-expose-fetchall-opt-out-prop-across-all-6-chart-components-and-s.md) |
 | `[TASK-241]` | `[~] IN PROGRESS` | `v0.6.0-alpha` | `@katlux/block-charts` | Surface useChartData error state across all 6 chart components | [TASK-241](tasks/TASK-241-surface-usechartdata-error-state-across-all-6-chart-components.md) |
-| `[TASK-242]` | `[x] CLOSED` | `v0.6.0-alpha` | `@katlux/toolkit` | Forward min/max bounds in KDatePicker and guard typed/preset dates against disabled bounds | [TASK-242](tasks/TASK-242-forward-min-max-bounds-in-kdatepicker-and-guard-typed-preset-dat.md) |
-| `[TASK-243]` | `[x] CLOSED` | `v0.5.0-alpha` | `@katlux/mcp-workflow` | Security: Gate workflow_task execution behind startup flag and set destructiveHint true | [TASK-243](tasks/TASK-243-security-gate-workflow-task-execution-behind-startup-flag-and-se.md) |
-| `[TASK-244]` | `[x] CLOSED` | `v0.5.0-alpha` | `@katlux/mcp-core` | Security: Defer workspace indexing off MCP server startup and guard remaining JSON parses | [TASK-244](tasks/TASK-244-security-defer-workspace-indexing-off-mcp-server-startup-and-gua.md) |
-| `[TASK-245]` | `[x] CLOSED` | `v0.5.0-alpha` | `@katlux/toolkit` | Pin companion MCP plugins in katlux-ai-init generated configs and align setup docs | [TASK-245](tasks/TASK-245-pin-companion-mcp-plugins-in-katlux-ai-init-generated-configs-an.md) |
-| `[TASK-246]` | `[x] CLOSED` | `v0.5.0-alpha` | Release Pipeline | Verify and apply legacy @katlux/mcp npm deprecation and align MCP package dist-tags | [TASK-246](tasks/TASK-246-verify-and-apply-legacy-katlux-mcp-npm-deprecation-and-align-mcp.md) |
-| `[TASK-247]` | `[x] CLOSED` | `v0.5.0-alpha` | `@katlux/mcp-core` | Security: Close git config [include] bypass for filter.* and gpg.* rejection in runGit | [TASK-247](tasks/TASK-247-security-close-git-config-include-bypass-for-filter-and-gpg-reje.md) |
-| `[TASK-248]` | `[x] CLOSED` | `v0.5.0-alpha` | Release Pipeline | Enforce coverage thresholds in release preflight (publish.mjs) | [TASK-248](tasks/TASK-248-enforce-coverage-thresholds-in-release-preflight-publish-mjs.md) |
-| `[TASK-249]` | `[x] CLOSED` | `v0.5.0-alpha` | `@katlux/showcase` | Fix static hardcoded passphrase and session token in /api/demoCryptoSession | [TASK-249](tasks/TASK-249-fix-static-hardcoded-passphrase-and-session-token-in-api-democry.md) |
-| `[TASK-250]` | `[ ] TODO` | `TBD` | — | Umbrella: Track uncompleted issues from November 25th evaluation | [TASK-250](tasks/TASK-250-umbrella-track-uncompleted-issues-from-november-25th-evaluation.md) |
-| `[TASK-250-01]` | `[ ] TODO` | `v0.6.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | Unify KDatatable and KDataIterator virtual dataset, selection, and pagination into headless logic layer | [TASK-250-01](tasks/TASK-250-01-unify-kdatatable-and-kdataiterator-virtual-dataset-selection-and.md) |
-| `[TASK-250-02]` | `[x] CLOSED` | `v0.6.0-alpha` | @katlux/toolkit | Emit update:currentPage and update:modelValue on urlPageParam navigation in controlled KPagination | [TASK-250-02](tasks/TASK-250-02-emit-update-currentpage-and-update-modelvalue-on-urlpageparam-na.md) |
-| `[TASK-250-03]` | `[x] CLOSED` | `v0.6.0-alpha` | @katlux/toolkit, @katlux/preset-modern | Unify KDatatable virtual dataset, selection, and controlled pagination into headless logic layer | [TASK-250-03](tasks/TASK-250-03-unify-kdatatable-virtual-dataset-selection-and-controlled-pagina.md) |
-| `[TASK-250-04]` | `[x] CLOSED` | `v0.6.0-alpha` | @katlux/toolkit | Unify KDataIterator virtual dataset, selection, and controlled pagination into headless logic layer | [TASK-250-04](tasks/TASK-250-04-unify-kdataiterator-virtual-dataset-selection-and-controlled-pag.md) |
 | `[TASK-251]` | `[ ] TODO` | `TBD` | `@katlux/mcp-workflow` | Add token-efficient git status and per-file commit diff to workflow MCP | [TASK-251](tasks/TASK-251-add-token-efficient-git-status-and-per-file-commit-diff-to-workf.md) |
 | `[TASK-252]` | `[ ] TODO` | `TBD` | Repository-wide umbrella | Umbrella: Open-source readiness gate (everything to verify before going public) | [TASK-252](tasks/TASK-252-umbrella-open-source-readiness-gate-everything-to-verify-before.md) |
 | `[TASK-252-01]` | `[ ] TODO` | `TBD` | Root markdown and community files | Open-source readiness: review all markdown docs and add community files | [TASK-252-01](tasks/TASK-252-01-open-source-readiness-review-all-markdown-docs-and-add-community.md) |
@@ -75,7 +61,6 @@
 | `[TASK-254-02]` | `[ ] TODO` | `v0.6.0-alpha` | `@katlux/providers` | Add PWA persistent storage, quota resilience, and cold-start E2EE cache handling in CacheProvider | [TASK-254-02](tasks/TASK-254-02-add-pwa-persistent-storage-quota-resilience-and-cold-start-e2ee.md) |
 | `[TASK-254-03]` | `[ ] TODO` | `v0.6.0-alpha` | `@katlux/providers` | Add Service Worker Background Sync bridge and multi-tab queue sync in RequestQueue | [TASK-254-03](tasks/TASK-254-03-add-service-worker-background-sync-bridge-and-multi-tab-queue-sy.md) |
 | `[TASK-255]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Research: Pluggable issue tracker gateway and custom company API plugins in workflow MCP | [TASK-255](tasks/TASK-255-research-plugin-adapter-system-for-external-issue-trackers-and-3.md) |
-| `[TASK-272]` | `[x] CLOSED` | `v0.6.0-alpha` | `@katlux/showcase` | Replace hardcoded 90% token-efficiency percentages with general token savings wording in docs | [TASK-272](tasks/TASK-272-replace-hardcoded-90-token-efficiency-percentages-with-general-t.md) |
 
 ---
 
@@ -83,8 +68,7 @@
 
 | ID | Priority | Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- |
-| `[BUG-131]` | P2 (Medium) | `@katlux/toolkit` | Fix KDatePicker formatted string model losing format context in calendar highlight and input comparison | [BUG-131](tasks/BUG-131-fix-kdatepicker-formatted-string-model-losing-format-context-in.md) |
-| `[BUG-132]` | P2 (Medium) | `@katlux/mcp-workflow` | Route active BUG and DEBT items into their own sections in todo/INDEX.md | [BUG-132](tasks/BUG-132-route-active-bug-and-debt-items-into-their-own-sections-in-todo.md) |
+| *(None)* | — | — | — | — |
 
 ---
 
