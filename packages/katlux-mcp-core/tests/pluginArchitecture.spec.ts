@@ -78,7 +78,10 @@ describe('3-Package Single-Process MCP Plugin Architecture & Isolation', () => {
 		const toolNames = listed.tools.map((t: any) => t.name)
 
 		expect(toolNames).toEqual(['katlux_batch', 'katlux_inspect_project'])
+		const batchTool = listed.tools.find((t: any) => t.name === 'katlux_batch')
+		expect(batchTool.annotations?.destructiveHint).toBe(true)
 		const inspectTool = listed.tools.find((t: any) => t.name === 'katlux_inspect_project')
+		expect(inspectTool.annotations?.destructiveHint).toBe(false)
 		expect(inspectTool.inputSchema.properties.scope.enum).toEqual([
 			'overview',
 			'stats',

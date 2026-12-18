@@ -107,17 +107,13 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 					type: 'string',
 					description: 'Target component or package for the task (e.g. "`@katlux/mcp-core` (`packages/katlux-mcp-core/**`)")'
 				},
-				force: {
-					type: 'boolean',
-					description: 'Allow archiving even if status is not [x] CLOSED'
-				},
 				runCheck: {
 					type: 'boolean',
-					description: 'Run `npm run ai:check` at the pinned workspace root via SafeExec (strict timeout & rate cap) before closing a task'
+					description: 'Run `npm run ai:check` at the pinned workspace root via SafeExec (requires server startup opt-in via --allow-exec or KATLUX_MCP_ALLOW_EXEC=1) before closing a task'
 				},
 				runTest: {
 					type: 'boolean',
-					description: 'Run `npm run ai:test` at the pinned workspace root via SafeExec (strict timeout & rate cap) before closing a task'
+					description: 'Run `npm run ai:test` at the pinned workspace root via SafeExec (requires server startup opt-in via --allow-exec or KATLUX_MCP_ALLOW_EXEC=1) before closing a task'
 				},
 				tokensSpent: {
 					type: 'number',
@@ -129,7 +125,7 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 		annotations: {
 			title: 'Manage Workflow Tasks',
 			readOnlyHint: false,
-			destructiveHint: false,
+			destructiveHint: true,
 			idempotentHint: false,
 			openWorldHint: false
 		}
@@ -271,7 +267,7 @@ export const WORKFLOW_LOCAL_TOOLS: IMcpPluginTool[] = [
 		annotations: {
 			title: 'Manage Workflow Tasks',
 			readOnlyHint: false,
-			destructiveHint: false,
+			destructiveHint: true,
 			idempotentHint: false,
 			openWorldHint: false
 		}

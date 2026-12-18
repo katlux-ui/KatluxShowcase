@@ -5,6 +5,7 @@ import {
 	createWorkspaceFS,
 	getPinnedServerRoot,
 	isDescendantOf,
+	resolveAllowExecEnv,
 	safeExec,
 	toCanonical,
 	wrapUntrustedWorkspaceContent,
@@ -30,7 +31,8 @@ import {
 	type IParsedTask,
 	type ITaskCriterion,
 	type IWorkflowTaskArgs,
-	type IWorkflowTaskCriterionInput
+	type IWorkflowTaskCriterionInput,
+	type IWorkflowTaskOptions
 } from '../types.js'
 
 const TODAY_ISO = () => new Date().toISOString().slice(0, 10)
@@ -49,7 +51,7 @@ const CriterionUpdateSchema = z.object({
 	checked: z.boolean()
 })
 
-const WorkflowTaskSchema = z.object({
+export const WorkflowTaskSchema = z.object({
 	cwd: z.string().optional(),
 	action: z.enum(['create', 'update', 'transition', 'archive']),
 	id: z.string().optional(),
@@ -68,7 +70,6 @@ const WorkflowTaskSchema = z.object({
 	status: z.string().optional(),
 	milestone: z.string().optional(),
 	component: z.string().optional(),
-	force: z.boolean().optional(),
 	runCheck: z.boolean().optional(),
 	runTest: z.boolean().optional(),
 	tokensSpent: z.number().min(0).optional()
@@ -189,8 +190,20 @@ function hasPackageScript(root: string, scriptName: string): boolean {
 function runCompletionGates(
 	requestedRoot: string,
 	runCheck?: boolean,
-	runTest?: boolean
+	runTest?: boolean,
+	allowExec: boolean = false
 ): { message: string; untrusted: boolean } | null {
+	if (!allowExec) {
+		if (runCheck === true || runTest === true) {
+			return {
+				message:
+					'Security Error: Completion gate execution (runCheck/runTest) is disabled by default. Start the MCP server with --allow-exec or set KATLUX_MCP_ALLOW_EXEC=1 to enable executing "npm run ai:check" / "npm run ai:test".',
+				untrusted: false
+			}
+		}
+		return null
+	}
+
 	const pinnedRoot = getPinnedServerRoot()
 	const canonicalRequested = toCanonical(requestedRoot)
 
@@ -285,7 +298,12 @@ function findActiveTaskById(root: string, idInput?: string): IParsedTask | null 
 	return active.find(t => t.id.toUpperCase() === target) || null
 }
 
-export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: string): IMcpToolResult {
+export function handleWorkflowTask(
+	rawArgs: IWorkflowTaskArgs,
+	defaultCwd?: string,
+	options?: IWorkflowTaskOptions
+): IMcpToolResult {
+	const allowExec = options?.allowExec ?? resolveAllowExecEnv(process.env.KATLUX_MCP_ALLOW_EXEC)
 	const parsedArgs = WorkflowTaskSchema.safeParse(rawArgs)
 	if (!parsedArgs.success) {
 		return errorResult(`Schema validation error: ${parsedArgs.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ')}`)
@@ -460,7 +478,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			const closeError = enforceCloseGate(updated, candidateStatus)
 			if (closeError) return errorResult(closeError)
 			if (candidateStatus === '[x] CLOSED') {
-				const gateError = runCompletionGates(root, args.runCheck, args.runTest)
+				const gateError = runCompletionGates(root, args.runCheck, args.runTest, allowExec)
 				if (gateError) {
 					return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
 				}
@@ -509,7 +527,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		if (closeError) return errorResult(closeError)
 
 		if (targetStatus === '[x] CLOSED') {
-			const gateError = runCompletionGates(root, args.runCheck, args.runTest)
+			const gateError = runCompletionGates(root, args.runCheck, args.runTest, allowExec)
 			if (gateError) {
 				return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
 			}

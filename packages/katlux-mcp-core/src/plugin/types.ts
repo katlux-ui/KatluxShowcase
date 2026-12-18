@@ -28,6 +28,7 @@ export interface IMcpPluginTool {
 export interface IMcpHostContext {
 	cwd: string
 	mode?: TMcpMode
+	allowExec?: boolean
 	activePlugins: IActivePluginInfo[]
 	getWorkspaceIndex: (root?: string) => Promise<IWorkspaceIndex>
 	clearWorkspaceIndexCache: (root?: string) => void

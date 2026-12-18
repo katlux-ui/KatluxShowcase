@@ -15,7 +15,7 @@ export async function dispatchWorkflowTool(
 		case 'katlux_workflow_init':
 			return handleWorkflowInit(args as unknown as IWorkflowInitArgs, ctx?.cwd)
 		case 'katlux_workflow_task':
-			return handleWorkflowTask(args as unknown as IWorkflowTaskArgs, ctx?.cwd)
+			return handleWorkflowTask(args as unknown as IWorkflowTaskArgs, ctx?.cwd, { allowExec: ctx?.allowExec })
 		case 'katlux_workflow_inspect':
 			return await handleWorkflowInspect(args as unknown as IWorkflowInspectArgs, ctx?.cwd, ctx)
 		default:
@@ -46,7 +46,7 @@ export * from './parser.js'
 export * from './indexManager.js'
 export * from './concernGate.js'
 export { handleWorkflowInit } from './tools/workflowInit.js'
-export { handleWorkflowTask } from './tools/workflowTask.js'
+export { handleWorkflowTask, WorkflowTaskSchema } from './tools/workflowTask.js'
 export { handleWorkflowInspect } from './tools/workflowInspect.js'
 export { WORKFLOW_PLUGIN_TOOLS, WORKFLOW_LOCAL_TOOLS, getWorkflowTools } from './toolDefinitions.js'
 

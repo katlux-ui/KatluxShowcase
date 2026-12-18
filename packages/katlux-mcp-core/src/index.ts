@@ -19,6 +19,7 @@ import {
 	runWithMcpMode
 } from './mode.js'
 import { pinServerRoot } from './utils/pathConfinement.js'
+import { parseAllowExecCliFlag, resolveAllowExecEnv } from './utils/safeExec.js'
 import type { IActivePluginInfo, IMcpHostContext, IMcpPlugin, IMcpPluginTool } from './plugin/types.js'
 import type { IInspectProjectArgs, IMcpBatchArgs, IMcpToolResult, TMcpMode } from './types/tools.js'
 
@@ -31,6 +32,7 @@ export interface ICreateServerOptions {
 	disableAutoDiscovery?: boolean
 	instructions?: string
 	mode?: TMcpMode
+	allowExec?: boolean
 }
 
 function buildServerInstructions(state?: IResolvedPluginsState, mode: TMcpMode = 'standard'): string {
@@ -57,11 +59,13 @@ function createHostContext(
 	rootCwd: string,
 	activeInfos: IActivePluginInfo[],
 	activeEnrichers: IResolvedPluginsState['activeEnrichers'],
-	mode: TMcpMode = 'standard'
+	mode: TMcpMode = 'standard',
+	allowExec: boolean = false
 ): IMcpHostContext {
 	return {
 		cwd: rootCwd,
 		mode,
+		allowExec,
 		activePlugins: activeInfos,
 		getWorkspaceIndex: (targetRoot?: string) =>
 			getOrSyncWorkspaceIndex(targetRoot || rootCwd, {
@@ -76,10 +80,14 @@ export function createServer(options: ICreateServerOptions = {}) {
 	const rootCwd = options.cwd || process.cwd()
 	pinServerRoot(rootCwd)
 	const getEffectiveMode = (): TMcpMode => options.mode ?? resolveMcpMode(process.env.KATLUX_MCP_MODE)
+	const getEffectiveAllowExec = (): boolean =>
+		options.allowExec ??
+		parseAllowExecCliFlag(options.argv ?? []) ??
+		resolveAllowExecEnv(process.env.KATLUX_MCP_ALLOW_EXEC)
 	const initialMode = getEffectiveMode()
 
 	const buildHostContext = (activeInfos: IActivePluginInfo[], activeEnrichers: IResolvedPluginsState['activeEnrichers']): IMcpHostContext =>
-		createHostContext(rootCwd, activeInfos, activeEnrichers, getEffectiveMode())
+		createHostContext(rootCwd, activeInfos, activeEnrichers, getEffectiveMode(), getEffectiveAllowExec())
 
 	let resolvedPromise: Promise<IResolvedPluginsState> | null = null
 
@@ -229,7 +237,7 @@ export function createServer(options: ICreateServerOptions = {}) {
 					annotations: {
 						title: 'Batch MCP Tool Calls',
 						readOnlyHint: false,
-						destructiveHint: false,
+						destructiveHint: true,
 						idempotentHint: false,
 						openWorldHint: false
 					}
@@ -290,8 +298,12 @@ export async function startServer(options: ICreateServerOptions = {}) {
 	}
 
 	const effectiveMode = options.mode ?? resolveMcpMode(process.env.KATLUX_MCP_MODE)
+	const effectiveAllowExec =
+		options.allowExec ??
+		parseAllowExecCliFlag(cliArgv) ??
+		resolveAllowExecEnv(process.env.KATLUX_MCP_ALLOW_EXEC)
 	const state = resolvePluginStates(plugins, cwd, activeInfos =>
-		createHostContext(cwd, activeInfos, [], effectiveMode)
+		createHostContext(cwd, activeInfos, [], effectiveMode, effectiveAllowExec)
 	)
 
 	if (cliArgv.includes('--stats')) {
@@ -308,6 +320,7 @@ export async function startServer(options: ICreateServerOptions = {}) {
 	const server = createServer({
 		...options,
 		mode: effectiveMode,
+		allowExec: effectiveAllowExec,
 		cwd,
 		plugins,
 		pluginSpecifiers: undefined,
@@ -316,7 +329,7 @@ export async function startServer(options: ICreateServerOptions = {}) {
 	const transport = new StdioServerTransport()
 	await server.connect(transport)
 	const pluginNames = ['core', ...state.activePlugins.map(p => p.id)].join(', ')
-	console.error(`[katlux-mcp-core] MCP Server running on stdio (mode: ${effectiveMode}, active plugins: ${pluginNames})`)
+	console.error(`[katlux-mcp-core] MCP Server running on stdio (mode: ${effectiveMode}, allowExec: ${effectiveAllowExec}, active plugins: ${pluginNames})`)
 
 	schedulePrewarm(cwd, {
 		enrichers: state.activeEnrichers,
@@ -358,6 +371,8 @@ export {
 export { WorkspaceFS, createWorkspaceFS } from './utils/workspaceFs.js'
 export {
 	safeExec,
+	resolveAllowExecEnv,
+	parseAllowExecCliFlag,
 	runWithSafeExecBatchScope,
 	resetSafeExecRateLimiter,
 	DEFAULT_SAFE_EXEC_TIMEOUT_MS,

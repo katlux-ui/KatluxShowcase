@@ -1,14 +1,14 @@
 # [TASK-243] Security: Gate workflow_task execution behind startup flag and set destructiveHint true
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.6.0-alpha`
-- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: `@katlux/mcp-workflow` (`packages/katlux-mcp-workflow/src/tools/workflowTask.ts`)
 - **Type**: `Security`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:52:40.870Z
-- **Updated**: 2026-12-13
+- **Updated**: 2026-12-18
+- **Closed At**: 2026-12-18T11:00:27.072Z
 
 ---
 
@@ -29,7 +29,7 @@ In `katlux_workflow_task`, workspace `ai:check` and `ai:test` execution is not g
 
 ## 3. Acceptance Criteria
 
-- [ ] Server startup opt-in flag or env var (e.g. --allow-exec / KATLUX_MCP_ALLOW_EXEC) is required before katlux_workflow_task executes npm run ai:check or ai:test; execution is refused by default when disabled.
-- [ ] katlux_workflow_task in toolDefinitions.ts and katlux_batch in packages/katlux-mcp-core/src/index.ts declare destructiveHint: true.
-- [ ] Obsolete force archive-bypass parameter is removed from WorkflowTaskSchema and WORKFLOW_PLUGIN_TOOLS in katlux-mcp-workflow.
-- [ ] Unit tests cover default-off startup flag gating, opt-in execution, destructiveHint annotations, and schema cleanup.
+- [x] Server startup opt-in flag or env var (e.g. --allow-exec / KATLUX_MCP_ALLOW_EXEC) is required before katlux_workflow_task executes npm run ai:check or ai:test; execution is refused by default when disabled.
+- [x] katlux_workflow_task in toolDefinitions.ts and katlux_batch in packages/katlux-mcp-core/src/index.ts declare destructiveHint: true.
+- [x] Obsolete force archive-bypass parameter is removed from WorkflowTaskSchema and WORKFLOW_PLUGIN_TOOLS in katlux-mcp-workflow.
+- [x] Unit tests cover default-off startup flag gating, opt-in execution, destructiveHint annotations, and schema cleanup.

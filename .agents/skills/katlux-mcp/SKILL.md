@@ -157,6 +157,16 @@ For local 7B–32B coding models (such as Qwen-Coder running under Ollama or lla
 }
 ```
 
+### Running Completion Gates (`--allow-exec` / `KATLUX_MCP_ALLOW_EXEC`)
+
+For security, `katlux_workflow_task` refuses `runCheck` (`npm run ai:check`) and `runTest` (`npm run ai:test`) execution by default and does not auto-run workspace scripts on task close. To opt in explicitly at server startup, pass `--allow-exec` or set `KATLUX_MCP_ALLOW_EXEC=1`:
+
+```json
+"env": {
+  "KATLUX_MCP_ALLOW_EXEC": "1"
+}
+```
+
 ---
 
 ## 5. Verification & Troubleshooting

@@ -23,6 +23,32 @@ export const DEFAULT_ALLOWED_NPM_SCRIPTS = ['ai:check', 'ai:test'] as const
 const ALLOWED_SAFE_EXEC_COMMANDS = new Set<string>(['npm'])
 const SAFE_SCRIPT_NAME_RE = /^[a-zA-Z0-9:._-]+$/
 
+/**
+ * Resolves the opt-in execution flag from `KATLUX_MCP_ALLOW_EXEC` (default: `false`).
+ */
+export function resolveAllowExecEnv(rawValue: string | undefined = process.env.KATLUX_MCP_ALLOW_EXEC): boolean {
+	if (!rawValue) return false
+	const normalized = rawValue.trim().toLowerCase()
+	return normalized === '1' || normalized === 'true' || normalized === 'yes'
+}
+
+/**
+ * Parses `--allow-exec` / `--allow-exec=<bool>` from CLI arguments (stopping at `--`).
+ * Returns `undefined` when the flag is not explicitly provided.
+ */
+export function parseAllowExecCliFlag(argv: readonly string[]): boolean | undefined {
+	let result: boolean | undefined
+	for (const arg of argv) {
+		if (arg === '--') break
+		if (arg === '--allow-exec') {
+			result = true
+		} else if (arg.startsWith('--allow-exec=')) {
+			result = resolveAllowExecEnv(arg.slice('--allow-exec='.length))
+		}
+	}
+	return result
+}
+
 const batchStorage = new AsyncLocalStorage<ISafeExecBatchState>()
 const execTimestamps: number[] = []
 
