@@ -4,6 +4,7 @@
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `dataProvider` | `ADataProvider \| Record<string, unknown>[]` | `undefined` | Data source |
+| `fetchAll` | `boolean` | `true` | Automatically fetches full unpaginated dataset from server providers via `fetchAll()`; set to `false` to opt out and use paginated data only |
 | `rowField` | `string` | `'row'` | Vertical matrix row key |
 | `columnField` | `string` | `'column'` | Horizontal matrix column key |
 | `valueField` | `string` | `'value'` | Numeric matrix cell value key |
@@ -14,6 +15,19 @@
 | `showLegend` | `boolean` | `true` | Gradient legend bar |
 | `xAxisTitle` | `string` | `undefined` | Label on horizontal axis |
 | `yAxisTitle` | `string` | `undefined` | Label on vertical axis |
+
+- **Events**:
+| Event | Payload | Description |
+| --- | --- | --- |
+| `@click-point` | `(item: TChartRecord, index: number)` | Triggered when a heatmap cell is clicked |
+| `@hover-point` | `(item: TChartRecord, index: number)` | Triggered when hovering over a heatmap cell |
+| `@error` | `(error: string \| null)` | Emitted when data fetching fails or clears on reload |
+
+- **Slots**:
+| Slot | Scope | Description |
+| --- | --- | --- |
+| `#tooltip` | `{ item: TChartRecord, index: number }` | Custom tooltip content for hovered cells |
+| `#error` | `{ error: string, reload: () => Promise<void> }` | Custom error fallback rendered when data loading fails |
 
 - **Example Usage (Pug + DataProvider)**:
 ```vue

@@ -1,14 +1,13 @@
 # [TASK-241] Surface useChartData error state across all 6 chart components
 
-- **Status**: `[ ] TODO`
+- **Status**: `[~] IN PROGRESS`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.6.0-alpha`
-- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: `@katlux/block-charts` (`packages/katlux-block-charts/**`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:34:14.166Z
-- **Updated**: 2026-12-13
+- **Updated**: 2026-12-17
 
 ---
 
@@ -28,7 +27,7 @@
 
 ## 3. Acceptance Criteria
 
-- [ ] All 6 chart components (`KAreaChart`, `KBarChart`, `KHeatMap`, `KLineChart`, `KPieChart`, `KScatterChart`) consume `error` (and `reload`) from `useChartData` instead of discarding it
-- [ ] Each chart component surfaces fetch/provider errors consistently (e.g. emits an `error` event and/or provides an `#error` slot with a sensible default fallback state so failures are not silently hidden behind an empty canvas)
-- [ ] Unit tests verify that `useChartData` errors propagate to the chart component UI/emits and clear cleanly on successful reload
-- [ ] Affected showcase docs, MCP manifests (`npm --workspace=@katlux/mcp-helper run build:manifests`), and `.agents/skills/katlux-components/**` are updated; `npm run ai:test` and `npm run ai:check` pass
+- [x] All 6 chart components (`KAreaChart`, `KBarChart`, `KHeatMap`, `KLineChart`, `KPieChart`, `KScatterChart`) consume `error` (and `reload`) from `useChartData` instead of discarding it
+- [x] Each chart component surfaces fetch/provider errors consistently (e.g. emits an `error` event and/or provides an `#error` slot with a sensible default fallback state so failures are not silently hidden behind an empty canvas)
+- [x] Unit tests verify that `useChartData` errors propagate to the chart component UI/emits and clear cleanly on successful reload
+- [x] Affected showcase docs, MCP manifests (`npm --workspace=@katlux/mcp-helper run build:manifests`), and `.agents/skills/katlux-components/**` are updated; `npm run ai:test` and `npm run ai:check` pass

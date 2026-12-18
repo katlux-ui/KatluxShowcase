@@ -1,14 +1,13 @@
 # [TASK-240] Expose fetchAll opt-out prop across all 6 chart components and support reactive fetchAll in useChartData
 
-- **Status**: `[ ] TODO`
+- **Status**: `[~] IN PROGRESS`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.6.0-alpha`
-- **Parent Task**: `TASK-250` (This task is a subtask of TASK-250.)
 - **Component / Package**: `@katlux/block-charts` (`packages/katlux-block-charts/**`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:34:13.969Z
-- **Updated**: 2026-12-13
+- **Updated**: 2026-12-17
 
 ---
 
@@ -29,7 +28,7 @@
 
 ## 3. Acceptance Criteria
 
-- [ ] All 6 chart components (`KAreaChart`, `KBarChart`, `KHeatMap`, `KLineChart`, `KPieChart`, `KScatterChart`) expose a `fetchAll?: boolean` prop (default `true` for backward compatibility) and forward it to `useChartData`
-- [ ] `useChartData` accepts a reactive `fetchAll` option (`boolean | Ref<boolean> | (() => boolean)`) so toggling `fetchAll` at runtime cancels/skips `fetchAll()` when `false` and triggers it when re-enabled
-- [ ] Unit tests cover `fetchAll: false` opt-out on chart components and reactive toggling in `useChartData`
-- [ ] Affected showcase docs, MCP manifests (`npm --workspace=@katlux/mcp-helper run build:manifests`), and `.agents/skills/katlux-components/**` are updated; `npm run ai:test` and `npm run ai:check` pass
+- [x] All 6 chart components (`KAreaChart`, `KBarChart`, `KHeatMap`, `KLineChart`, `KPieChart`, `KScatterChart`) expose a `fetchAll?: boolean` prop (default `true` for backward compatibility) and forward it to `useChartData`
+- [x] `useChartData` accepts a reactive `fetchAll` option (`boolean | Ref<boolean> | (() => boolean)`) so toggling `fetchAll` at runtime cancels/skips `fetchAll()` when `false` and triggers it when re-enabled
+- [x] Unit tests cover `fetchAll: false` opt-out on chart components and reactive toggling in `useChartData`
+- [x] Affected showcase docs, MCP manifests (`npm --workspace=@katlux/mcp-helper run build:manifests`), and `.agents/skills/katlux-components/**` are updated; `npm run ai:test` and `npm run ai:check` pass

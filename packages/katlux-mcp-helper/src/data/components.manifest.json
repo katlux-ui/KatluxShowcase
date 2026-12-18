@@ -128,6 +128,12 @@
         "description": "Data provider or raw data array"
       },
       {
+        "name": "fetchAll",
+        "type": "boolean",
+        "default": "true",
+        "description": "Automatically fetches full unpaginated dataset from server providers via fetchAll(); set to false to opt out and use paginated data only"
+      },
+      {
         "name": "xField",
         "type": "string",
         "default": "'x'",
@@ -206,8 +212,38 @@
         "description": "Label displayed on Y axis"
       }
     ],
-    "slots": [],
-    "events": [],
+    "slots": [
+      {
+        "name": "#tooltip",
+        "description": "Custom tooltip content for hovered points"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered when data loading fails"
+      }
+    ],
+    "events": [
+      {
+        "name": "click-point",
+        "description": "Triggered when a data point is clicked"
+      },
+      {
+        "name": "hover-point",
+        "description": "Triggered when hovering over a data point"
+      },
+      {
+        "name": "zoom-change",
+        "description": "Emitted on chart zoom"
+      },
+      {
+        "name": "pan-change",
+        "description": "Emitted on chart pan"
+      },
+      {
+        "name": "error",
+        "description": "Emitted when data fetching fails or clears on reload"
+      }
+    ],
     "example": "<template lang=\"pug\">\nKAreaChart(\n  :dataProvider=\"trafficProvider\"\n  xField=\"day\"\n  yField=\"sessions\"\n  seriesField=\"source\"\n  :stacked=\"true\"\n  :zoomable=\"true\"\n  xAxisTitle=\"Date\"\n  yAxisTitle=\"Sessions\"\n)\n</template>\n\n<script setup lang=\"ts\">\nconst trafficProvider = new CFlatClientDataProvider({ pageSize: -1 })\ntrafficProvider.setData([\n  { day: 'Mon', sessions: 420, source: 'Organic' },\n  { day: 'Tue', sessions: 560, source: 'Organic' },\n  { day: 'Mon', sessions: 210, source: 'Direct' },\n  { day: 'Tue', sessions: 290, source: 'Direct' }\n])\n</script>"
   },
   "KBarChart": {
@@ -220,6 +256,12 @@
         "type": "ADataProvider | Record<string, unknown>[]",
         "default": "undefined",
         "description": "Data source"
+      },
+      {
+        "name": "fetchAll",
+        "type": "boolean",
+        "default": "true",
+        "description": "Automatically fetches full unpaginated dataset from server providers via fetchAll(); set to false to opt out and use paginated data only"
       },
       {
         "name": "categoryField",
@@ -306,8 +348,38 @@
         "description": "Label on Y axis"
       }
     ],
-    "slots": [],
-    "events": [],
+    "slots": [
+      {
+        "name": "#tooltip",
+        "description": "Custom tooltip content for hovered bars"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered when data loading fails"
+      }
+    ],
+    "events": [
+      {
+        "name": "click-point",
+        "description": "Triggered when a bar is clicked"
+      },
+      {
+        "name": "hover-point",
+        "description": "Triggered when hovering over a bar"
+      },
+      {
+        "name": "zoom-change",
+        "description": "Emitted on chart zoom"
+      },
+      {
+        "name": "pan-change",
+        "description": "Emitted on chart pan"
+      },
+      {
+        "name": "error",
+        "description": "Emitted when data fetching fails or clears on reload"
+      }
+    ],
     "example": "<template lang=\"pug\">\nKBarChart(\n  :dataProvider=\"salesProvider\"\n  categoryField=\"quarter\"\n  valueField=\"total\"\n  groupField=\"channel\"\n  orientation=\"vertical\"\n  mode=\"clustered\"\n  :zoomable=\"true\"\n  xAxisTitle=\"Quarter\"\n  yAxisTitle=\"Sales ($)\"\n)\n</template>\n\n<script setup lang=\"ts\">\nconst salesProvider = new CFlatClientDataProvider({ pageSize: -1 })\nsalesProvider.setData([\n  { quarter: 'Q1', total: 42000, channel: 'Online' },\n  { quarter: 'Q2', total: 51000, channel: 'Online' },\n  { quarter: 'Q1', total: 28000, channel: 'Retail' },\n  { quarter: 'Q2', total: 33000, channel: 'Retail' }\n])\n</script>"
   },
   "KBulkActions": {
@@ -1808,6 +1880,12 @@
         "description": "Data source"
       },
       {
+        "name": "fetchAll",
+        "type": "boolean",
+        "default": "true",
+        "description": "Automatically fetches full unpaginated dataset from server providers via fetchAll(); set to false to opt out and use paginated data only"
+      },
+      {
         "name": "rowField",
         "type": "string",
         "default": "'row'",
@@ -1868,8 +1946,30 @@
         "description": "Label on vertical axis"
       }
     ],
-    "slots": [],
-    "events": [],
+    "slots": [
+      {
+        "name": "#tooltip",
+        "description": "Custom tooltip content for hovered cells"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered when data loading fails"
+      }
+    ],
+    "events": [
+      {
+        "name": "click-point",
+        "description": "Triggered when a heatmap cell is clicked"
+      },
+      {
+        "name": "hover-point",
+        "description": "Triggered when hovering over a heatmap cell"
+      },
+      {
+        "name": "error",
+        "description": "Emitted when data fetching fails or clears on reload"
+      }
+    ],
     "example": "<template lang=\"pug\">\nKHeatMap(\n  :dataProvider=\"activityProvider\"\n  rowField=\"day\"\n  columnField=\"hour\"\n  valueField=\"commits\"\n  :showLegend=\"true\"\n  xAxisTitle=\"Hour of Day\"\n  yAxisTitle=\"Day of Week\"\n)\n</template>\n\n<script setup lang=\"ts\">\nconst activityProvider = new CFlatClientDataProvider({ pageSize: -1 })\nactivityProvider.setData([\n  { day: 'Mon', hour: '09:00', commits: 14 },\n  { day: 'Mon', hour: '14:00', commits: 27 },\n  { day: 'Tue', hour: '09:00', commits: 19 },\n  { day: 'Tue', hour: '14:00', commits: 31 }\n])\n</script>"
   },
   "KHourSelect": {
@@ -2007,6 +2107,12 @@
         "description": "Data provider or raw array of data points"
       },
       {
+        "name": "fetchAll",
+        "type": "boolean",
+        "default": "true",
+        "description": "Automatically fetches full unpaginated dataset from server providers via fetchAll(); set to false to opt out and use paginated data only"
+      },
+      {
         "name": "xField",
         "type": "string",
         "default": "'x'",
@@ -2079,8 +2185,38 @@
         "description": "Label displayed on Y axis"
       }
     ],
-    "slots": [],
-    "events": [],
+    "slots": [
+      {
+        "name": "#tooltip",
+        "description": "Custom tooltip content for hovered points"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered when data loading fails"
+      }
+    ],
+    "events": [
+      {
+        "name": "click-point",
+        "description": "Triggered when a data point is clicked"
+      },
+      {
+        "name": "hover-point",
+        "description": "Triggered when hovering over a data point"
+      },
+      {
+        "name": "zoom-change",
+        "description": "Emitted on chart zoom"
+      },
+      {
+        "name": "pan-change",
+        "description": "Emitted on chart pan"
+      },
+      {
+        "name": "error",
+        "description": "Emitted when data fetching fails or clears on reload"
+      }
+    ],
     "example": "<template lang=\"pug\">\nKLineChart(\n  :dataProvider=\"revenueProvider\"\n  xField=\"month\"\n  yField=\"revenue\"\n  seriesField=\"region\"\n  :animated=\"true\"\n  :zoomable=\"true\"\n  xAxisTitle=\"Month\"\n  yAxisTitle=\"Revenue ($)\"\n)\n</template>\n\n<script setup lang=\"ts\">\nconst revenueProvider = new CFlatClientDataProvider({ pageSize: -1 })\nrevenueProvider.setData([\n  { month: 'Jan', revenue: 12400, region: 'EMEA' },\n  { month: 'Feb', revenue: 15800, region: 'EMEA' },\n  { month: 'Jan', revenue: 18200, region: 'NA' },\n  { month: 'Feb', revenue: 21500, region: 'NA' }\n])\n</script>"
   },
   "KLoader": {
@@ -2374,6 +2510,12 @@
         "description": "Data source"
       },
       {
+        "name": "fetchAll",
+        "type": "boolean",
+        "default": "true",
+        "description": "Automatically fetches full unpaginated dataset from server providers via fetchAll(); set to false to opt out and use paginated data only"
+      },
+      {
         "name": "labelField",
         "type": "string",
         "default": "'label'",
@@ -2422,8 +2564,30 @@
         "description": "Chart title"
       }
     ],
-    "slots": [],
-    "events": [],
+    "slots": [
+      {
+        "name": "#tooltip",
+        "description": "Custom tooltip content for hovered slices"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered when data loading fails"
+      }
+    ],
+    "events": [
+      {
+        "name": "click-point",
+        "description": "Triggered when a slice is clicked"
+      },
+      {
+        "name": "hover-point",
+        "description": "Triggered when hovering over a slice"
+      },
+      {
+        "name": "error",
+        "description": "Emitted when data fetching fails or clears on reload"
+      }
+    ],
     "example": "<template lang=\"pug\">\nKPieChart(\n  :dataProvider=\"shareProvider\"\n  labelField=\"segment\"\n  valueField=\"amount\"\n  :donut=\"true\"\n  :showLegend=\"true\"\n  title=\"Revenue Share\"\n)\n</template>\n\n<script setup lang=\"ts\">\nconst shareProvider = new CFlatClientDataProvider({ pageSize: -1 })\nshareProvider.setData([\n  { segment: 'Enterprise', amount: 54000 },\n  { segment: 'Mid-Market', amount: 31000 },\n  { segment: 'Self-Serve', amount: 15000 }\n])\n</script>"
   },
   "KProductList": {
@@ -2524,6 +2688,12 @@
         "description": "Data source"
       },
       {
+        "name": "fetchAll",
+        "type": "boolean",
+        "default": "true",
+        "description": "Automatically fetches full unpaginated dataset from server providers via fetchAll(); set to false to opt out and use paginated data only"
+      },
+      {
         "name": "xField",
         "type": "string",
         "default": "'x'",
@@ -2608,8 +2778,38 @@
         "description": "Label on Y axis"
       }
     ],
-    "slots": [],
-    "events": [],
+    "slots": [
+      {
+        "name": "#tooltip",
+        "description": "Custom tooltip content for hovered points"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered when data loading fails"
+      }
+    ],
+    "events": [
+      {
+        "name": "click-point",
+        "description": "Triggered when a data point is clicked"
+      },
+      {
+        "name": "hover-point",
+        "description": "Triggered when hovering over a data point"
+      },
+      {
+        "name": "zoom-change",
+        "description": "Emitted on chart zoom"
+      },
+      {
+        "name": "pan-change",
+        "description": "Emitted on chart pan"
+      },
+      {
+        "name": "error",
+        "description": "Emitted when data fetching fails or clears on reload"
+      }
+    ],
     "example": "<template lang=\"pug\">\nKScatterChart(\n  :dataProvider=\"metricsProvider\"\n  xField=\"latencyMs\"\n  yField=\"throughput\"\n  seriesField=\"tier\"\n  sizeField=\"requests\"\n  labelField=\"service\"\n  :zoomable=\"true\"\n  xAxisTitle=\"Latency (ms)\"\n  yAxisTitle=\"Throughput (req/s)\"\n)\n</template>\n\n<script setup lang=\"ts\">\nconst metricsProvider = new CFlatClientDataProvider({ pageSize: -1 })\nmetricsProvider.setData([\n  { latencyMs: 18, throughput: 1200, tier: 'Edge', requests: 8500, service: 'auth-edge' },\n  { latencyMs: 42, throughput: 840, tier: 'Core', requests: 5200, service: 'orders-api' }\n])\n</script>"
   },
   "KSlider": {

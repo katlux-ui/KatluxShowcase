@@ -164,8 +164,8 @@ const debouncedSearch = useDebounce((q: string) => provider.setFilter(buildFilte
 		package: '@katlux/block-charts',
 		importPath: '@katlux/block-charts/runtime/composables/useChartData',
 		autoImported: false,
-		description: 'Bridges ADataProvider or raw array datasets into reactive chart items, loading, and error states, coordinating fetchAll() for server providers with AbortController cancellation.',
-		example: `const { items, isLoading, error } = useChartData(() => props.dataProvider, { fetchAll: () => props.fetchAll })`
+		description: 'Bridges ADataProvider or raw array datasets into reactive chart items, loading, error, and reload states, coordinating reactive fetchAll() for server providers with AbortController cancellation.',
+		example: `const { items, loading, error, reload } = useChartData(computed(() => props.dataProvider), { fetchAll: () => props.fetchAll, onError: (err) => emit('error', err) })`
 	},
 	sanitizeHtml: {
 		kind: 'helper',

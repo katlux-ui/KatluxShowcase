@@ -5,7 +5,7 @@
 - **Type**: `task`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T15:05:46.126Z
-- **Updated**: 2026-12-14
+- **Updated**: 2026-12-17
 
 ---
 
@@ -42,8 +42,8 @@ Track completion of BUG-124..BUG-132 and TASK-236..TASK-249 from the November 25
 - [x] TASK-237: Add library-level edge/Cloudflare Workers PBKDF2 runtime limit handling and edge KDF constant in @katlux/providers
 - [x] TASK-238: Add opt-in POST JSON-body query transport for encrypted server filters
 - [ ] TASK-239: Optimize client-side CSearchIndex indexing CPU time and memory footprint
-- [ ] TASK-240: Expose fetchAll opt-out prop across all 6 chart components and support reactive fetchAll in useChartData
-- [ ] TASK-241: Surface useChartData error state across all 6 chart components
+- [x] TASK-240: Expose fetchAll opt-out prop across all 6 chart components and support reactive fetchAll in useChartData
+- [x] TASK-241: Surface useChartData error state across all 6 chart components
 - [ ] TASK-242: Forward min/max bounds in KDatePicker and guard typed/preset dates against disabled bounds
 - [ ] TASK-243: Security: Gate workflow_task execution behind startup flag and set destructiveHint true
 - [ ] TASK-244: Security: Defer workspace indexing off MCP server startup and guard remaining JSON parses

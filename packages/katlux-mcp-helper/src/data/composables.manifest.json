@@ -712,7 +712,7 @@
     "importPath": "@katlux/block-charts/runtime/composables/useChartData",
     "autoImported": false,
     "signature": "(dataProvider: Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | ADataProvider<T> | IChartDataProvider<T> | null | undefined, options?: IUseChartDataOptions) => IChartDataContext<T>",
-    "description": "Bridges ADataProvider or raw array datasets into reactive chart items, loading, and error states, coordinating fetchAll() for server providers with AbortController cancellation.",
+    "description": "Bridges ADataProvider or raw array datasets into reactive chart items, loading, error, and reload states, coordinating reactive fetchAll() for server providers with AbortController cancellation.",
     "parameters": [
       {
         "name": "dataProvider",
@@ -724,7 +724,7 @@
       }
     ],
     "returns": "IChartDataContext<T>",
-    "example": "const { items, isLoading, error } = useChartData(() => props.dataProvider, { fetchAll: () => props.fetchAll })"
+    "example": "const { items, loading, error, reload } = useChartData(computed(() => props.dataProvider), { fetchAll: () => props.fetchAll, onError: (err) => emit('error', err) })"
   },
   "useChartExport": {
     "name": "useChartExport",
