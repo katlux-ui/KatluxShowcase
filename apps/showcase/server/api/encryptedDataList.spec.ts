@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
 import handler from '~/server/api/encryptedDataList.get'
 import sessionHandler from '~/server/api/demoCryptoSession.get'
 import {
@@ -86,16 +86,20 @@ const allowExpectedWarnings = <T>(fn: () => T): T =>
 describe('encryptedDataList.get API endpoint', () => {
 	let authHeaders: Record<string, string>
 
+	beforeAll(async () => {
+		await fixture.getStaticEncryptedRows()
+	})
+
 	beforeEach(async () => {
 		authHeaders = { 'x-demo-session': await issueDemoSessionToken() }
 	})
 
-	it('TASK-151: fixture does not export plaintext records or raw HMAC key bytes', () => {
+	it('TASK-151: fixture does not export plaintext records or raw HMAC key bytes', async () => {
 		expect((fixture as Record<string, unknown>).ENCRYPTED_DATATABLE_PLAIN_RECORDS).toBeUndefined()
 		expect((fixture as Record<string, unknown>).ENCRYPTED_DATATABLE_PLAIN_MAP).toBeUndefined()
 		expect((fixture as Record<string, unknown>).DEMO_PRECOMPUTED_HMAC_KEY_BYTES).toBeUndefined()
 		expect((fixture as Record<string, unknown>).getStaticEncryptedSearchIndex).toBeUndefined()
-		expect(fixture.getStaticEncryptedRows()).toHaveLength(100)
+		expect(await fixture.getStaticEncryptedRows()).toHaveLength(100)
 	})
 
 	it('demoCryptoSession.get issues unique per-session HttpOnly signed cookies without impersonating ephemeral key exchange', async () => {

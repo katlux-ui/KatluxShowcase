@@ -157,8 +157,8 @@ function evaluateBlindIndexFilter(row: TDataRow, filter: IDataFilter): boolean {
 }
 
 /**
- * --- Zero-Plaintext Blind Index Endpoint ---
- * This endpoint stores ONLY precomputed AES-256-GCM encrypted rows and HMAC-SHA256 blind-index/trigram
+ * --- Zero-Plaintext Blind Index Demo Endpoint ---
+ * This showcase demo endpoint stores ONLY AES-256-GCM encrypted rows and HMAC-SHA256 blind-index/trigram
  * tokens (`encryptedDatatableFixture.ts`). It holds zero plaintext records and zero HMAC keys.
  *
  * The client (`CAPIFlatServerDataProvider`) holds the HMAC key and rewrites filters locally via
@@ -197,7 +197,7 @@ export default defineEventHandler(async (event) => {
 	}
 
 	if (!resultData) {
-		const allRows = getStaticEncryptedRows()
+		const allRows = await getStaticEncryptedRows()
 
 		// Parse pagination parameters
 		const pageNumber = query.pageNumber ? parseInt(query.pageNumber as string, 10) : 1

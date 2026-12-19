@@ -13,7 +13,7 @@ import {
  * - Issues a unique, per-session HMAC-SHA256 signed `HttpOnly` session cookie (`katlux_demo_session`)
  *   backed by a runtime-ephemeral 256-bit secret so `/api/encryptedDataList` does not expose `rowCount`
  *   to unauthenticated or forged requests.
- * - Returns the public sandbox fixture keys matching the static precomputed dataset in
+ * - Returns the public sandbox fixture keys matching the cached runtime-encrypted sandbox dataset in
  *   `encryptedDatatableFixture.ts`, keeping those literals out of client JS bundles and SSR HTML.
  * - This is an unauthenticated public showcase demo endpoint — NOT an authenticated ephemeral
  *   key exchange. Production apps must authenticate users and provision keys via KMS or key agreement.
