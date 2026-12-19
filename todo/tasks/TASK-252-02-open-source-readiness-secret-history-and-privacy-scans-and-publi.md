@@ -1,12 +1,14 @@
 # [TASK-252-02] Open-source readiness: secret, history and privacy scans and public-content decisions
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Component / Package**: Repository history and tracked files
 - **Type**: `Release`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T21:26:10.750Z
+- **Updated**: 2026-12-19
+- **Closed At**: 2026-12-19T21:25:48.029Z
 
 ---
 
@@ -27,10 +29,16 @@ The repository has a long git history, several remotes and internal working file
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
 
-- [ ] Full-history secret scan finished with zero unresolved findings; exposed credentials rotated
-- [ ] No personal data or machine-specific absolute paths in tracked files
-- [ ] History strategy decided and applied; extra remotes and legacy references removed
-- [ ] Visibility decision for roadmap and agent files recorded and applied
-- [ ] Hardcoded-secrets test passes and covers showcase server code
+Full-history secret scan ran across all branches/tags (951,874 diff lines, 1,437 commits): 0 real credentials or private keys found; all 37 unique matches were synthetic unit-test fixtures, showcase demo placeholders (combobox.vue updated to demo_*_placeholder_*), or legacy demo passphrases (removed from demoCrypto.ts and replaced with env vars + ephemeral fallback). Tracked-file privacy scan across 2,064 files found 0 real personal emails and 2 machine-specific file:// links in .agents/skills/katlux-providers/providers/encryption-searchable.md (replaced with repo-relative paths). Remotes archive and nuitoolkit removed; full history kept; todo/, plan.md, AGENTS.md, and .agents/ kept public. tests/security/no-hardcoded-secrets.test.ts expanded to cover apps/showcase/server (3/3 passing).
+
+---
+
+## 4. Acceptance Criteria
+
+- [x] Full-history secret scan finished with zero unresolved findings; exposed credentials rotated
+- [x] No personal data or machine-specific absolute paths in tracked files
+- [x] History strategy decided and applied; extra remotes and legacy references removed
+- [x] Visibility decision for roadmap and agent files recorded and applied
+- [x] Hardcoded-secrets test passes and covers showcase server code

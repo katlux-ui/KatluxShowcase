@@ -5,14 +5,22 @@
  * into the Nitro server runtime and NEVER into client JS bundles or SSR HTML payloads.
  *
  * Security boundary:
- * - `DEMO_SERVER_PASSPHRASE` and `DEMO_HMAC_KEY` are static public sandbox keys corresponding to
- *   the precomputed static fixture dataset in `encryptedDatatableFixture.ts`. They are strictly
- *   for interactive showcase demonstration and MUST NEVER be used in production.
+ * - `DEMO_SERVER_PASSPHRASE` and `DEMO_HMAC_KEY` are read from environment variables
+ *   (`KATLUX_DEMO_PASSPHRASE` and `KATLUX_DEMO_HMAC_KEY`). When unset, runtime-ephemeral
+ *   random hex values are generated per process so no static secret is committed in source.
  * - Session tokens (`katlux_demo_session`) are generated per session with random 128-bit IDs,
  *   expiration timestamps, and HMAC-SHA256 signatures backed by a runtime-ephemeral 256-bit secret.
  */
-export const DEMO_SERVER_PASSPHRASE = 'katlux-demo-aes-256-secret-passphrase'
-export const DEMO_HMAC_KEY = 'katlux-demo-hmac-blind-index-key-32ch'
+function generateEphemeralHex(byteLength: number): string {
+	const bytes = new Uint8Array(byteLength)
+	globalThis.crypto.getRandomValues(bytes)
+	return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+}
+
+export const DEMO_SERVER_PASSPHRASE =
+	process.env.KATLUX_DEMO_PASSPHRASE || generateEphemeralHex(24)
+export const DEMO_HMAC_KEY =
+	process.env.KATLUX_DEMO_HMAC_KEY || generateEphemeralHex(24)
 export const DEMO_SESSION_COOKIE_NAME = 'katlux_demo_session'
 export const DEMO_SESSION_TTL_MS = 60 * 60 * 1000
 
