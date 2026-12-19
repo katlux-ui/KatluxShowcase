@@ -119,10 +119,10 @@ Re-run the command at any time to pull the latest version of the skills.
 - **Interactive Showcase**: Run `npm run dev` in this monorepo to view component documentation and live examples.
 
 ### Local Development & Fresh Clone Setup
-When cloning this repository fresh, initialize package stubs and Nuxt type definitions before running the full test suite:
+When cloning this repository fresh, build the workspace packages before running the full test suite:
 ```bash
 npm install
-npm run dev:packages   # Prepares stubbed package builds and .nuxt types
+npm run build:packages # Builds workspace packages and .nuxt types
 npm run ai:check       # Runs fast monorepo typechecks & lint checks
 npm run ai:test        # Runs full unit/page suite (error-only output)
 ```

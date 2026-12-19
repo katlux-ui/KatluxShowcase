@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import {
 	handleInspectProject as handleCoreInspectProject,
@@ -411,7 +411,7 @@ describe('katlux_inspect_project', () => {
 			expect(res.isError).toBeFalsy()
 			const text = res.content[0].text
 			expect(text).toContain('[overview]')
-			expect(text).toContain('KatluxShowcase')
+			expect(text).toContain(basename(process.cwd()))
 		})
 
 		it('introspects datatable page in apps/showcase via slice', async () => {

@@ -73,10 +73,10 @@ Each component in `@katlux/toolkit` follows a strict three-part architecture:
    cd KatluxShowcase
    ```
 
-2. Install dependencies and prepare workspace package stubs/types:
+2. Install dependencies and build workspace packages:
    ```bash
    npm install
-   npm run dev:packages
+   npm run build:packages
    ```
 
 3. Verify your local environment (optional):
