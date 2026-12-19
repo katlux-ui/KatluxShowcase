@@ -21,7 +21,7 @@ export const batchSchema = {
 		.array(
 			z.object({
 				tool: z.string().min(1),
-				args: z.record(z.unknown())
+				args: z.record(z.string(), z.unknown())
 			})
 		)
 		.min(1)

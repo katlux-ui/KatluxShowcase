@@ -63,7 +63,7 @@
 		"@vitest/coverage-v8": "^4.1.11",
 		"@vue/test-utils": "^2.5.0",
 		"fake-indexeddb": "^6.2.5",
-		"happy-dom": "^20.11.2",
+		"happy-dom": "^21.0.4",
 		"playwright-bdd": "^9.2.1",
 		"sass": "^1.80.0",
 		"unbuild": "^3.3.1",
