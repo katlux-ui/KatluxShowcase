@@ -64,6 +64,7 @@
 | `[TASK-273]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Reject falsy invalid key overrides and keyring entries instead of falling back to defaultKey | [TASK-273](tasks/TASK-273-reject-falsy-invalid-key-overrides-and-keyring-entries-instead-o.md) |
 | `[TASK-274]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Validate keys/hmacKey eagerly and tighten computeBlindIndex options detection in AEncryptionProvider | [TASK-274](tasks/TASK-274-validate-keys-hmackey-eagerly-and-tighten-computeblindindex-opti.md) |
 | `[TASK-275]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Replace greedy GCM/CBC substring matching with strict allow-list in EncryptionProviderFactory | [TASK-275](tasks/TASK-275-replace-greedy-gcm-cbc-substring-matching-with-strict-allow-list.md) |
+| `[TASK-276]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Fail closed when senderPinEntityId is configured without senderVerifyPublicKey | [TASK-276](tasks/TASK-276-fail-closed-when-senderpinentityid-is-configured-without-senderv.md) |
 
 ---
 
