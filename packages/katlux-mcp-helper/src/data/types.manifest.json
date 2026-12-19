@@ -265,7 +265,7 @@
     "package": "@katlux/providers",
     "category": "encryption",
     "importStatement": "import type { IEncryptedPayload } from '@katlux/providers'",
-    "definition": "export interface IEncryptedPayload {\n\t__encrypted: true\n\tciphertext: string\n\talg: string\n\tiv?: string\n\tsalt?: string\n\tkdf?: string\n\titer?: number\n\ttag?: string\n\twrappedKey?: string\n\tsharedKey?: boolean\n\tepk?: JsonWebKey\n\tkid?: string\n\taad?: boolean\n\tsignature?: string\n\trecipient?: string\n\tsignedAt?: number\n\tsignatureExpiresAt?: number\n\tsigNonce?: string\n}",
+    "definition": "export interface IEncryptedPayload {\n\t__encrypted: true\n\tciphertext: string\n\talg: string\n\tiv?: string\n\tsalt?: string\n\tkdf?: string\n\titer?: number\n\ttag?: string\n\twrappedKey?: string\n\tsharedKey?: boolean\n\tepk?: JsonWebKey\n\tkid?: string\n\taad?: boolean\n\taadScheme?: TAadScheme | (string & {})\n\tsignature?: string\n\trecipient?: string\n\tsignedAt?: number\n\tsignatureExpiresAt?: number\n\tsigNonce?: string\n}",
     "description": "Zero-trust tamper-evident envelope for field and dataset encryption",
     "relatedTypes": ["IEncryptionContext", "IProviderEncryptionOptions"]
   },

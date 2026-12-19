@@ -81,14 +81,28 @@ KGrid(direction="column")
 
 	KPanel
 		template(#header) Encrypted Envelope Format
-		p.api-description Standard JSON envelope structure exchanged across APIs:
+		p.api-description Standard JSON envelope structure exchanged across APIs (retains metadata required for cross-version decryption and migration):
 		pre.code-preview.
 			interface IEncryptedPayload {
 			    __encrypted: true
 			    ciphertext: string // Base64 ciphertext
-			    iv: string         // Base64 96-bit initialization vector
-			    alg: 'AES-GCM'
+			    iv?: string        // Base64 initialization vector (12 bytes for AES-GCM)
+			    alg: 'AES-GCM' | 'AES-CBC-256+HMAC-SHA-256' | 'RSA-OAEP-4096+AES-GCM-256' | 'ECDH-P-256+AES-GCM-256'
+			    kid?: string       // Key identifier for multi-key rotation
+			    kdf?: 'PBKDF2' | 'HKDF'
+			    iter?: number      // PBKDF2 iteration count (default: 600,000)
+			    salt?: string      // Base64 KDF salt
+			    aad?: boolean      // True when AEAD Additional Data is bound
+			    aadScheme?: 'canonical-field-v1' | 'request-context-v1' | 'explicit'
 			}
+
+	KPanel
+		template(#header) Alpha Format Evolution &amp; Migration Policy
+		p
+			| Katlux encryption formats are #[strong not frozen during @alpha] and may evolve across alpha releases.
+			| Releases that change envelope fields, KDF defaults, AAD binding, or blind-index framing are flagged with #[code [Encryption Format]] in #[code CHANGELOG.md] and ship with a documented, tested migration path via #[code reencryptDataset] / #[code reencryptBatch].
+		p
+			NuxtLink(to="/providers/encryption/migration") 📖 Read the Migrating Encrypted Data Between Katlux Versions Guide →
 
 	KPanel
 		template(#header) Algorithm Selection Guide

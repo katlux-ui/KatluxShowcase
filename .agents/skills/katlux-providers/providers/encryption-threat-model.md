@@ -33,6 +33,7 @@ export interface IEncryptedPayload {
   sharedKey?: boolean     // Shared DEK marker for field-level encryption
   epk?: JsonWebKey        // Ephemeral public key (ECDH)
   aad?: boolean           // True if AEAD additionalData was bound during encryption
+  aadScheme?: TAadScheme | (string & {}) // AAD construction scheme ('canonical-field-v1' | 'request-context-v1' | 'explicit')
   signature?: string      // Optional Base64 ECDSA sender signature over canonical envelope + AAD + recipient + freshness
   recipient?: string      // Intended recipient identifier or public-key fingerprint bound into signature
   signedAt?: number       // Epoch ms timestamp when sender signature was created
@@ -40,6 +41,9 @@ export interface IEncryptedPayload {
   sigNonce?: string       // Random Base64 freshness nonce bound into sender signature
 }
 ```
+
+> [!NOTE]
+> **Alpha Format Evolution & Migration Policy**: During `@alpha`, the encrypted envelope, KDF defaults, AAD binding scheme, and blind-index token formats are not frozen and may evolve across releases. Releases that alter the encrypted format are tagged `[Encryption Format]` in `CHANGELOG.md`, retain self-describing envelope/index metadata (`alg`, `kid`, `kdf`, `iter`, `salt`, `aad`, `aadScheme`, `*_bidx_version`, `*_bidx_scheme`), and provide a tested migration path via `reencryptDataset` / `reencryptBatch` (see [encryption-key-management.md](encryption-key-management.md)).
 
 ### Polymorphic Verification
 ```ts

@@ -1,12 +1,14 @@
 # [TASK-252-05] Open-source readiness: documented and tested encryption migration across Katlux versions
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Component / Package**: `@katlux/providers` encryption and showcase docs
 - **Type**: `Feature`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T21:26:11.393Z
+- **Updated**: 2026-12-19
+- **Closed At**: 2026-12-19T22:46:59.758Z
 
 ---
 
@@ -28,8 +30,8 @@ The encryption format is not frozen and may change between alpha releases. Users
 
 ## 3. Acceptance Criteria
 
-- [ ] Migration policy documented in SECURITY.md, providers README and showcase
-- [ ] Envelope metadata sufficient to decrypt and migrate older data, verified by tests
-- [ ] Migration tests with previous-alpha fixtures pass, including blind-index re-tokenization
-- [ ] Migration guide published and changelog convention documented
-- [ ] MCP manifests and skills synced
+- [x] Migration policy documented in SECURITY.md, providers README and showcase
+- [x] Envelope metadata sufficient to decrypt and migrate older data, verified by tests
+- [x] Migration tests with previous-alpha fixtures pass, including blind-index re-tokenization
+- [x] Migration guide published and changelog convention documented
+- [x] MCP manifests and skills synced

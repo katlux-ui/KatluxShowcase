@@ -704,9 +704,9 @@
     "title": "Encrypted Data Migration Recipe (@katlux/providers)",
     "summary": "Step-by-step zero-downtime guide for migrating Katlux encrypted envelopes, rotating keys with CKeyManager, re-encrypting datasets via cursor-resumable reencryptDataset / reencryptBatch (with dryRun), re-tokenizing CSearchIndex blind indexes, and migrating encrypted IndexedDB/cache stores.",
     "policy": [
-      "Alpha Format Evolution: Katlux encryption formats may evolve between @alpha releases; every format or default change retains envelope metadata and provides a supported migration path.",
+      "Alpha Format Evolution: Katlux encryption formats are not frozen during @alpha and may change between alpha releases; every format or default change retains envelope metadata and provides a supported, tested migration path.",
       "Zero-Downtime Rolling Compatibility: Keep legacy decryption keys in your keyring alongside activeKid / targetKid until all persisted records, blind indexes, and offline queues finish migrating.",
-      "Strict Upgrade Guarantee: Re-encrypted envelopes always upgrade to AES-GCM with explicit AAD binding (aad: true) and current KDF metadata."
+      "Strict Upgrade Guarantee: Re-encrypted envelopes always upgrade to AES-GCM with explicit AAD binding (aad: true, aadScheme) and current KDF metadata."
     ],
     "steps": [
       {
@@ -716,17 +716,17 @@
         "summary": "Read stored IEncryptedPayload envelopes and companion blind-index metadata columns before starting migration so the keyring, KDF bounds, and AAD fallback flags match historical records.",
         "apis": [
           "isEncrypted(payload)",
-          "IEncryptedPayload (alg, kid, kdf, iter, salt, aad, sharedKey, signature)",
+          "IEncryptedPayload (alg, kid, kdf, iter, salt, aad, aadScheme, sharedKey, signature)",
           "isFieldBlindIndexStale(row, field, options)"
         ],
         "checks": [
           "Verify __encrypted === true and inspect alg (AES-GCM, AES-CBC-256+HMAC-SHA-256, RSA-OAEP-4096+AES-GCM-256, ECDH-P-256+AES-GCM-256).",
-          "Check kid (legacy key era such as k2025 vs targetKid k2026) and confirm every historical kid is present in keyring.",
+          "Check kid (legacy key era such as k2025 vs targetKid k2026) and confirm every historical kid is present in keyring (omitted kid resolves to \"default\").",
           "Inspect kdf (PBKDF2 | HKDF | undefined), iter (default 600,000; enforced [1,000, maxAllowedIterations]), and salt (saltless PBKDF2/HKDF throws ERR_MISSING_KDF_SALT).",
-          "Check aad boolean: legacy unbound envelopes (aad !== true) require allowUnboundAadFallback: true in non-strict mode during migration and are automatically upgraded to aad: true.",
+          "Check aad boolean and aadScheme (\"canonical-field-v1\" | \"request-context-v1\" | \"explicit\"): legacy unbound envelopes (aad !== true) require allowUnboundAadFallback: true in non-strict mode during migration and are automatically upgraded to aad: true with aadScheme.",
           "Inspect blind-index / trigram metadata columns (*_bidx_version, *_bidx_scheme, *_trigrams_version, *_trigrams_scheme) via isFieldBlindIndexStale()."
         ],
-        "codeExample": "import { isEncrypted, isFieldBlindIndexStale, type IEncryptedPayload } from '@katlux/providers'\n\nfunction inspectRowMetadata(row: Record<string, unknown>, field: string) {\n  const raw = row[field]\n  const envelope: IEncryptedPayload | null = isEncrypted(raw)\n    ? (raw as IEncryptedPayload)\n    : (typeof raw === 'string' && raw.includes('__encrypted') ? JSON.parse(raw) : null)\n\n  return {\n    hasEnvelope: Boolean(envelope?.__encrypted),\n    alg: envelope?.alg,\n    kid: envelope?.kid ?? 'unversioned',\n    kdf: envelope?.kdf ?? 'none',\n    iter: envelope?.iter,\n    hasSalt: Boolean(envelope?.salt),\n    hasAadBinding: envelope?.aad === true,\n    bidxVersion: row[`${field}_bidx_version`],\n    bidxScheme: row[`${field}_bidx_scheme`]\n  }\n}"
+        "codeExample": "import { isEncrypted, isFieldBlindIndexStale, type IEncryptedPayload } from '@katlux/providers'\n\nfunction inspectRowMetadata(row: Record<string, unknown>, field: string) {\n  const raw = row[field]\n  const envelope: IEncryptedPayload | null = isEncrypted(raw)\n    ? (raw as IEncryptedPayload)\n    : (typeof raw === 'string' && raw.includes('__encrypted') ? JSON.parse(raw) : null)\n\n  return {\n    hasEnvelope: Boolean(envelope?.__encrypted),\n    alg: envelope?.alg,\n    kid: envelope?.kid ?? 'unversioned',\n    kdf: envelope?.kdf ?? 'none',\n    iter: envelope?.iter,\n    hasSalt: Boolean(envelope?.salt),\n    hasAadBinding: envelope?.aad === true,\n    aadScheme: envelope?.aadScheme ?? 'legacy-unspecified',\n    bidxVersion: row[`${field}_bidx_version`],\n    bidxScheme: row[`${field}_bidx_scheme`]\n  }\n}"
       },
       {
         "step": 2,
@@ -816,8 +816,8 @@
       }
     ],
     "changelogConvention": [
-      "Releases that alter the encrypted envelope shape, KDF defaults, AAD binding, or blind-index token format MUST document the change under `### ⚠ Breaking API Changes` or `### Added` in CHANGELOG.md and include a migration recipe step.",
-      "Always record envelope metadata (`alg`, `kid`, `kdf`, `iter`, `salt`, `aad`) and blind-index scheme metadata (`tokenVersion`, `computeBlindIndexSchemeId`) alongside stored records so future migrations remain deterministic."
+      "Releases that alter the encrypted envelope shape, KDF defaults, AAD binding scheme, streaming header, or blind-index token format MUST flag the entry with `[Encryption Format]` in CHANGELOG.md and include a migration recipe step.",
+      "Always record envelope metadata (`alg`, `kid`, `kdf`, `iter`, `salt`, `aad`, `aadScheme`) and blind-index scheme metadata (`*_bidx_version`, `*_bidx_scheme`, `computeBlindIndexSchemeId`) alongside stored records so future migrations remain deterministic."
     ],
     "references": [
       "/providers/encryption/migration",

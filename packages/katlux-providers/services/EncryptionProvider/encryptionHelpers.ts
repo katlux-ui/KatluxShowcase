@@ -8,6 +8,7 @@ import type {
 	IKeyPinningStore,
 	INormalizeUrlOptions,
 	IProviderEncryptionOptions,
+	TAadScheme,
 	TKeyProvider,
 	TEncryptionAlgorithm
 } from './types'
@@ -367,6 +368,25 @@ export function resolveEffectiveAad(options?: IEncryptionContext): string | Uint
 	return undefined
 }
 
+/** Internal symbol tagging contexts produced by canonical field AAD construction. */
+const AAD_SCHEME_SYMBOL = Symbol('katlux.aadScheme')
+
+/** Resolves the canonical AAD scheme identifier for newly sealed envelopes when AAD bytes are present. */
+export function resolveAadScheme(
+	options: IEncryptionContext | undefined,
+	aadBytes: Uint8Array | undefined
+): TAadScheme | undefined {
+	if (!aadBytes || aadBytes.byteLength === 0) return undefined
+	const taggedScheme = (options as Record<symbol, unknown> | undefined)?.[AAD_SCHEME_SYMBOL]
+	if (taggedScheme === 'canonical-field-v1') {
+		return 'canonical-field-v1'
+	}
+	if (options?.bindRequestContextAad === true && (options.url || options.method)) {
+		return 'request-context-v1'
+	}
+	return 'explicit'
+}
+
 /**
  * Deterministically binds record ID, contextual sibling fields, and field name into persistent field AAD.
  * Intentionally decouples HTTP request context (`bindRequestContextAad: false`) so persisted field-level
@@ -386,7 +406,7 @@ export function bindFieldAad(data: unknown, field: string, options?: IEncryption
 		}
 	}
 
-	return {
+	const bound = {
 		...options,
 		bindRequestContextAad: false,
 		aad: buildCanonicalFieldAad({
@@ -396,7 +416,9 @@ export function bindFieldAad(data: unknown, field: string, options?: IEncryption
 			explicitAad,
 			aadFields: options?.aadFields
 		})
-	}
+	} as IEncryptionContext & Record<symbol, unknown>
+	bound[AAD_SCHEME_SYMBOL] = 'canonical-field-v1'
+	return bound
 }
 
 /** Builds bound AAD options for single-scalar `encryptField`/`decryptField` calls. */
@@ -817,7 +839,7 @@ function buildSignableEnvelope(
 		alg: payload.alg
 	}
 	const optionalKeys: (keyof IEncryptedPayload)[] = [
-		'iv', 'salt', 'kdf', 'iter', 'tag', 'wrappedKey', 'sharedKey', 'epk', 'kid', 'aad',
+		'iv', 'salt', 'kdf', 'iter', 'tag', 'wrappedKey', 'sharedKey', 'epk', 'kid', 'aad', 'aadScheme',
 		'recipient', 'signedAt', 'signatureExpiresAt', 'sigNonce'
 	]
 	for (const k of optionalKeys) {

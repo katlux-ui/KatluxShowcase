@@ -16,6 +16,7 @@
       "epk": "JsonWebKey ephemeral public key (ECDH forward-secure cipher)",
       "sharedKey": "boolean marker for multi-field shared DEK caching",
       "aad": "boolean marker (true) when AEAD additionalData was bound during encryption",
+      "aadScheme": "AAD construction scheme identifier ('canonical-field-v1' | 'request-context-v1' | 'explicit')",
       "signature": "Optional Base64 ECDSA sender signature over canonical envelope + AAD value + recipient + freshness",
       "recipient": "Intended recipient identifier or public-key fingerprint bound into the sender signature",
       "signedAt": "Epoch ms timestamp when the sender signature was created",

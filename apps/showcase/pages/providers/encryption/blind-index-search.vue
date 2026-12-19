@@ -26,6 +26,7 @@ KTabs
 							li #[strong Zero Database Plaintext]: Searches operate strictly on one-way cryptographic tokens.
 							li #[strong Query Filter Rewriting]: Transforms standard #[code { field: { email: 'alice@securesuite.io' } }] into candidate token sets using #[code EDataFilterOperator.In] across all keyring KIDs.
 							li #[strong Turkish &amp; Unicode Normalization]: Normalizes accents and locale rules (dotted/dotless 'i', case folding) before token hashing.
+							li #[strong Versioned Token &amp; Scheme Tracking]: Persists #[code *_bidx_version] and #[code *_bidx_scheme] metadata so #[code reencryptDataset] can detect and re-tokenize stale or legacy-unframed blind indexes across Katlux alpha releases (see the #[NuxtLink(to="/providers/encryption/migration") Version Migration Guide]).
 							li #[strong High-Entropy Only (Threat Model)]: Blind indexing leaks frequency distributions. Never apply to low-cardinality columns (gender, status, booleans). See the #[strong Field Suitability] tab for full matrix.
 
 					KPanel

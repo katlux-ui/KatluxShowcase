@@ -5,13 +5,16 @@ All notable changes to the Katlux monorepo packages and showcase application wil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+> **Encryption Format Convention (`[Encryption Format]`):** During `@alpha`, the encrypted payload envelope, KDF defaults, AAD scheme, streaming header, and blind-index token format are not frozen and may change between alpha releases. Any release that alters the encrypted data format **must** flag the entry with **`[Encryption Format]`**, preserve envelope/index metadata for older records (`alg`, `kid`, `kdf`, `iter`, `salt`, `aad`, `aadScheme`, `*_bidx_version`), and provide a tested migration path (`reencryptDataset` / `reencryptBatch` / `CKeyManager`) in the **Migrating Encrypted Data Between Katlux Versions** guide (`/providers/encryption/migration`).
+
 ---
 
 ## [Unreleased]
 
 ### Added
 - **MCP 3-Package Split**: Split `@katlux/mcp` into three focused packages: `@katlux/mcp-core`, `@katlux/mcp-helper`, and `@katlux/mcp-workflow`.
-- **PBKDF2 Default Iterations (`@katlux/providers`)**: Increased default PBKDF2 key derivation iterations to `600,000`.
+- **`[Encryption Format]` PBKDF2 Default Iterations (`@katlux/providers`)**: Increased default PBKDF2 key derivation iterations from `310,000` to `600,000`. Existing envelopes carrying `iter: 310000` remain decryptable and upgrade automatically to `600,000` rounds via `reencryptDataset` / `reencryptBatch`.
+- **`[Encryption Format]` Envelope AAD Scheme Metadata & Version Migration Guide (`@katlux/providers`)**: Added `aadScheme` (`'canonical-field-v1'`, `'request-context-v1'`, `'explicit'`) to `IEncryptedPayload` envelopes, documented the alpha encryption migration policy across `SECURITY.md`, `@katlux/providers` README, and the showcase **Migrating Encrypted Data Between Katlux Versions** guide (`/providers/encryption/migration`), and added regression tests against previous-alpha ciphertext fixtures.
 - **Alpha Releases (`alpha.147`–`alpha.149`)**: Published `@katlux/toolkit` `0.1.1-alpha.147`, `0.1.1-alpha.148`, and `0.1.1-alpha.149` (with corresponding workspace package updates).
 - **Release Readiness & Changelog Automation (`publish.mjs`)**: Added `validateChangelog()`, Conventional Commits parser (`parseConventionalCommit()`), and automated changelog section generation (`generateChangelogSection()` / `syncChangelog()`) with snapshot rollback safety prior to npm publication.
 - **Package Documentation & Licensing**: Standardized `README.md` (with version and license badges) and `LICENSE` (`Apache-2.0`) across all nine publishable monorepo packages, including `@katlux/preset-dark`, `@katlux/block-charts`, `@katlux/block-ecommerce`, `@katlux/mcp-core`, `@katlux/mcp-helper`, and `@katlux/mcp-workflow`.
@@ -47,7 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - `<MultiTabs>` component → use `<KMultiTabs>`.
 - **Provider Selection State**:
   - `selectedRows` and `selectAll` remain available on `IDataProviderState` (alongside component `v-model:selectedRows` / `v-model:selectAll` / `selectAllScope` and `useVirtualDataset`).
-- **Cryptographic Defaults & Searchable Encryption Hardening (`@katlux/providers`)**:
+- **`[Encryption Format]` Cryptographic Defaults & Searchable Encryption Hardening (`@katlux/providers`)**:
   - `extractable` now defaults to `false` for derived/imported WebCrypto keys.
   - `kdf: 'none'` with raw passphrase strings is rejected when `strict: true` is active.
   - Removed the legacy in-house SQL string generator from `rewriteEncryptedFilters`; unsupported operators on blind-indexed fields now throw explicitly instead of falling back to plaintext or leaking queries.

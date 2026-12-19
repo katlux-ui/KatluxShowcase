@@ -1,5 +1,5 @@
 import type * as NodeCrypto from 'node:crypto'
-import type { IEncryptedPayload } from './types'
+import type { IEncryptedPayload, TAadScheme } from './types'
 import { combineCiphertextAndTag, decodeAndValidateAesGcmIv } from './encryptionHelpers'
 import {
 	assertValidKeyMaterial,
@@ -75,7 +75,8 @@ export function sealNodeAesGcmEnvelope(
 	derived: ICachedNodeKeyEntry,
 	aadBytes: Uint8Array | undefined,
 	kid: string | undefined,
-	randomBytes: (len: number) => Buffer
+	randomBytes: (len: number) => Buffer,
+	aadScheme?: TAadScheme
 ): IEncryptedPayload {
 	const iv = randomBytes(12)
 	const cipher = crypto.createCipheriv('aes-256-gcm', derived.key, iv)
@@ -100,7 +101,7 @@ export function sealNodeAesGcmEnvelope(
 		...(derived.kdf && derived.kdf !== 'none' && derived.kdf !== 'raw' ? { kdf: derived.kdf } : {}),
 		...(derived.iter ? { iter: derived.iter } : {}),
 		...(kid ? { kid } : {}),
-		...(aadBytes && aadBytes.byteLength > 0 ? { aad: true } : {})
+		...(aadBytes && aadBytes.byteLength > 0 ? { aad: true, ...(aadScheme ? { aadScheme } : {}) } : {})
 	}
 }
 
