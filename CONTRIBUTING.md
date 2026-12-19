@@ -73,12 +73,19 @@ Each component in `@katlux/toolkit` follows a strict three-part architecture:
    cd KatluxShowcase
    ```
 
-2. Install dependencies:
+2. Install dependencies and prepare workspace package stubs/types:
    ```bash
    npm install
+   npm run dev:packages
    ```
 
-3. Start the showcase app in development mode:
+3. Verify your local environment (optional):
+   ```bash
+   npm run ai:check
+   npm run ai:test
+   ```
+
+4. Start the showcase app in development mode:
    ```bash
    npm run dev
    ```
@@ -114,7 +121,7 @@ npx vitest
 
 To run a specific test file:
 ```bash
-npx vitest packages/katlux-toolkit/src/runtime/components/KButton/KButton.logic.spec.ts
+npx vitest packages/katlux-toolkit/tests/components/KButton/KButton.logic.spec.ts
 ```
 
 ### Rules for Unit Tests
@@ -188,13 +195,22 @@ docs(reference): update KCompositeInput props table
    ```
 2. **Verify locally**:
    ```bash
-   npm run build
+   npm run build:packages
+   npm run lint
+   npm run typecheck:all
+   npm run build:showcase
    npm run test:unit
    ```
-   Ensure all builds succeed and all tests pass.
+   *(Or run `npm run verify` to execute the full package build, lint, typecheck, showcase build, and compact test suite.)*
 3. **Commit & Push**: Push your branch and open a Pull Request against the `dev` branch.
 4. **Fill in the PR template**: Clearly describe what was changed, motivation, and how it was tested.
-5. **CI checks**: GitHub Actions will automatically verify that the build succeeds and unit tests pass.
+5. **CI checks**: GitHub Actions will automatically verify builds, linting, typechecking, unit tests with coverage, and E2E/BDD suites.
+
+---
+
+## Licensing & Contributor Agreement (CLA / DCO)
+
+Katlux uses an **inbound = outbound** policy under the [Apache License, Version 2.0](./LICENSE) (Section 5, *Submission of Contributions*). You do **not** need to sign a separate CLA or DCO to contribute: by submitting a pull request or other contribution to this repository, you agree that your contribution is licensed under the Apache License, Version 2.0.
 
 ---
 

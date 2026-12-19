@@ -1,12 +1,13 @@
 # [TASK-252-01] Open-source readiness: review all markdown docs and add community files
 
-- **Status**: `[ ] TODO`
+- **Status**: `[~] IN PROGRESS`
 - **Priority**: `P1 (High)`
 - **Component / Package**: Root markdown and community files
 - **Type**: `Documentation`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T21:26:10.549Z
+- **Updated**: 2026-12-19
 
 ---
 
@@ -28,9 +29,15 @@ Before going public, every markdown file a visitor will read must be accurate, c
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
 
-- [ ] Root README, LICENSE, SECURITY, CONTRIBUTING, CODE_OF_CONDUCT and CHANGELOG reviewed and corrected, with all links valid
-- [ ] All nine package READMEs and LICENSE files reviewed and consistent
-- [ ] Issue templates, PR template, support info and CODEOWNERS added
+Reviewed all root markdown docs, synced all 9 package LICENSE files byte-for-byte with root LICENSE (fixing truncated packages/katlux-mcp-workflow/LICENSE and trailing newline in packages/katlux-mcp-core/LICENSE), updated all 9 package READMEs (alpha disclaimer, badges, install/usage, docs/license links), added .github/SUPPORT.md, .github/CODEOWNERS, and .github/ISSUE_TEMPLATE/config.yml, and updated issue/PR templates. Verified 18 markdown files with 0 broken links and 0 internal IDs. Remaining: clean-clone verification of CONTRIBUTING setup steps and confirming @katlux-ui/maintainers team exists in GitHub for CODEOWNERS.
+
+---
+
+## 4. Acceptance Criteria
+
+- [x] Root README, LICENSE, SECURITY, CONTRIBUTING, CODE_OF_CONDUCT and CHANGELOG reviewed and corrected, with all links valid
+- [x] All nine package READMEs and LICENSE files reviewed and consistent
+- [x] Issue templates, PR template, support info and CODEOWNERS added
 - [ ] CONTRIBUTING setup steps verified on a clean clone

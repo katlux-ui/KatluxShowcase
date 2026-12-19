@@ -35,6 +35,7 @@ Please check the options that apply:
 - [ ] I have performed a self-review of my own code
 - [ ] I have commented my code, particularly in hard-to-understand areas
 - [ ] I have added unit tests (`*.logic.spec.ts`) for any new or modified component logic
+- [ ] Lint and typechecks pass locally (`npm run lint` and `npm run typecheck:all`, or `npm run ai:check`)
 - [ ] All unit tests pass locally (`npm run test:unit`)
 - [ ] My changes generate no new build errors (`npm run build`)
 - [ ] Documentation has been updated (including `.agents/skills/` and MCP metadata if applicable)

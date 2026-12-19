@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **MCP 3-Package Split**: Split `@katlux/mcp` into three focused packages: `@katlux/mcp-core`, `@katlux/mcp-helper`, and `@katlux/mcp-workflow`.
 - **PBKDF2 Default Iterations (`@katlux/providers`)**: Increased default PBKDF2 key derivation iterations to `600,000`.
-- **Alpha Releases (`alpha.147` / `alpha.148`)**: Published `@katlux/toolkit` `0.1.1-alpha.147` and `0.1.1-alpha.148` (with corresponding workspace package updates).
+- **Alpha Releases (`alpha.147`–`alpha.149`)**: Published `@katlux/toolkit` `0.1.1-alpha.147`, `0.1.1-alpha.148`, and `0.1.1-alpha.149` (with corresponding workspace package updates).
 - **Release Readiness & Changelog Automation (`publish.mjs`)**: Added `validateChangelog()`, Conventional Commits parser (`parseConventionalCommit()`), and automated changelog section generation (`generateChangelogSection()` / `syncChangelog()`) with snapshot rollback safety prior to npm publication.
 - **Package Documentation & Licensing**: Standardized `README.md` (with version and license badges) and `LICENSE` (`Apache-2.0`) across all nine publishable monorepo packages, including `@katlux/preset-dark`, `@katlux/block-charts`, `@katlux/block-ecommerce`, `@katlux/mcp-core`, `@katlux/mcp-helper`, and `@katlux/mcp-workflow`.
 - **Single-Warn Deprecation Helper (`MultiTabs`)**: Consolidated `<MultiTabs>` component alias warnings onto `warnDeprecatedOnce()` so dev-mode deprecation notices log once per session.
@@ -53,13 +53,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Removed the legacy in-house SQL string generator from `rewriteEncryptedFilters`; unsupported operators on blind-indexed fields now throw explicitly instead of falling back to plaintext or leaking queries.
   - Range bucketing (`encryptRange` / shadow bucketing) enforces minimum bucket width guards (`minBucketWidth`) and restricts sensitive field patterns unless explicitly opted in, with documented leakage boundaries.
 - **Nuxt Module `autoAiReference` Opt-In (`@katlux/toolkit`)**:
-  - `autoAiReference` now defaults to `false` so `nuxt dev` never modifies consumer repositories unexpectedly. Opt in via `nuxt.config.ts` or run `npx @katlux/toolkit katlux-ai-init --all`.
+  - `autoAiReference` now defaults to `false` so `nuxt dev` never modifies consumer repositories unexpectedly. Opt in via `nuxt.config.ts` or run `npx @katlux/toolkit@alpha katlux-ai-init --all`.
 
 ### Added
 - **Rogue-Admin Cryptographic Defenses (`@katlux/providers`)**: Context-bound AEAD with dynamic AAD (`aadFields`, `aad` callback), strict decryption mode with algorithm whitelisting (`allowedKids`), multi-key keyring rotation (`CKeyManager`), atomic account key re-wrapping, canonical JSON (JCS) grant signing, and domain-separated key derivation (`deriveAuthAndEncryptionKeys`).
 - **Streaming AEAD & Key Lifecycle (`@katlux/providers`)**: Web Streams chunked AEAD encryption for large payloads, TOFU key pinning & reset attestations, multi-KID blind index resolution, and pluggable batch re-encryption (`reencryptDataset` / `reencryptBatch`).
 - **MCP Workspace Intelligence (`@katlux/mcp`)**: Added `katlux_inspect_project` (AST/SFC cross-stack slice inspection, SQL/ORM detection, workaround indexing, line-range indexing), `katlux_query` consolidated lookup tool, `katlux_validate_code`, and scaffolding tools.
-- **On-Demand Batch Ingestion & Virtualization (`@katlux/providers`, `@katlux/toolkit`)**: Added `batchLoad: "onDemand"` and sequential `batchSize` streaming; unified `KTree` and `KDatatable` virtualization onto `useVirtualDataset` with side-channel windowing (`BUG-049`) and reactive prop access.
+- **On-Demand Batch Ingestion & Virtualization (`@katlux/providers`, `@katlux/toolkit`)**: Added `batchLoad: "onDemand"` and sequential `batchSize` streaming; unified `KTree` and `KDatatable` virtualization onto `useVirtualDataset` with side-channel windowing and reactive prop access.
 - **Component & CI Enhancements**: Added `KDatePicker` range mode (`range`, `viewCount`, `quickPresets`), `KDataIterator` grid/list layout toggle, `KLoader` status `label` prop, `KTreeView` cascade selection with indeterminate state, `npm run ai:check`, `npm run ai:test`, and real Vitest coverage thresholds (`npm run test:coverage`).
 
 ### Fixed & Hardened
@@ -204,4 +204,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Pass explicit `kdf: 'pbkdf2'` (default) instead of `kdf: 'none'` when using passphrase strings in strict mode.
   - When configuring range bucketing (`encryptRange`), supply an explicit `minBucketWidth` above the minimum guard and avoid bucketing restricted PII fields without explicit opt-in.
 - **Nuxt Dev AI Reference Sync (`@katlux/toolkit`)**:
-  - `autoAiReference` now defaults to `false`. Run `npx @katlux/toolkit katlux-ai-init --all` once or opt in via `katluxToolkit: { autoAiReference: true }` in `nuxt.config.ts`.
+  - `autoAiReference` now defaults to `false`. Run `npx @katlux/toolkit@alpha katlux-ai-init --all` once or opt in via `katluxToolkit: { autoAiReference: true }` in `nuxt.config.ts`.

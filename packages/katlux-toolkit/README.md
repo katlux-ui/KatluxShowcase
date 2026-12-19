@@ -5,6 +5,8 @@
 
 Core UI toolkit, WAI-ARIA accessible components, preset system, and Nuxt 3 module for the Katlux framework.
 
+> **Alpha Software:** This package is currently in public alpha (`@alpha` dist-tag). APIs and features may evolve between releases. Always install using `@alpha`.
+
 ## Installation
 
 ### Option 1: Nuxt CLI (Recommended)

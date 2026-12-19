@@ -5,6 +5,8 @@
 
 Katlux-agnostic Model Context Protocol (MCP) server host, plugin auto-discovery engine, and in-memory workspace introspection server for TypeScript, JavaScript, Vue, Nuxt, SQL, and Node projects.
 
+> **Alpha Software:** This package is currently in public alpha (`@alpha` dist-tag). APIs and tool schemas may evolve between releases. Always install using `@alpha`.
+
 ## Features
 
 - **Single Unified MCP Server Host**: Configure `@katlux/mcp-core` once in your IDE (`Cursor`, `VS Code`, `Antigravity`, `Claude Desktop`).
@@ -26,4 +28,16 @@ KATLUX_MCP_MODE=local npx -y @katlux/mcp-core@alpha
 ```
 
 > **Note:** Desktop MCP clients (such as Claude Desktop) that spawn commands from `$HOME` or `/` must configure `"cwd": "/path/to/your-project"` so workspace confinement resolves the project root safely.
+
+## Documentation & Changelog
+
+- **Monorepo Repository**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase)
+- **Changelog & Migration Guide**: [CHANGELOG.md](https://github.com/katlux-ui/KatluxShowcase/blob/dev/CHANGELOG.md)
+
+## License & Trademark Policy
+
+The code in this repository is completely free and open-source under the **Apache 2.0 License** (see [LICENSE](./LICENSE)).
+However, **Katlux™** and the Katlux logo are unregistered trademarks of the Katlux project.
+
+To protect our users from fraud, you may not use the "Katlux" name or logo to brand your own modified forks, derivative works, or malicious distributions without explicit permission. You are, however, completely free to state "Built with Katlux" in your projects!
 

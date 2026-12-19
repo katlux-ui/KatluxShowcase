@@ -5,10 +5,25 @@
 
 Framework-agnostic data providers, multi-tier caching strategies, AEAD field/payload encryption, and searchable encryption primitives for the Katlux ecosystem.
 
+> **Alpha Software:** This package is currently in public alpha (`@alpha` dist-tag). APIs and cryptographic formats may evolve between releases — see [SECURITY.md](https://github.com/katlux-ui/KatluxShowcase/blob/dev/SECURITY.md) for the cryptographic notice and audit status. Always install using `@alpha`.
+
 ## Installation
 
 ```bash
 npm install @katlux/providers@alpha
+```
+
+## Quick Usage
+
+```ts
+import { CFlatClientDataProvider } from '@katlux/providers'
+
+const provider = new CFlatClientDataProvider({ pageSize: 10 })
+
+await provider.setData([
+  { id: 1, name: 'Ada Lovelace', role: 'Architect' },
+  { id: 2, name: 'Alan Turing', role: 'Researcher' },
+])
 ```
 
 ## Architecture Highlights
