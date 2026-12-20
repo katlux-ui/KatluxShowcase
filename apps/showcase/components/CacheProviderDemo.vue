@@ -34,7 +34,7 @@ KPanel.cache-demo-panel
 			span.status-badge(:class="`status-${cacheStatus}`") {{ statusBadgeLabel }}
 			span.status-text {{ statusMessage }}
 		p.result-error(v-if="errorMessage") {{ errorMessage }}
-		CodeBlock(v-if="cachedPayload" lang="json")
+		CodeBlock.result-payload(v-if="cachedPayload" lang="json")
 			pre {{ JSON.stringify(cachedPayload, null, 2) }}
 </template>
 

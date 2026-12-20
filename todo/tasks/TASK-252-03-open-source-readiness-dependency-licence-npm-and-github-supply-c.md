@@ -1,6 +1,6 @@
 # [TASK-252-03] Open-source readiness: dependency, licence, npm and GitHub supply-chain checks
 
-- **Status**: `[~] IN PROGRESS`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Component / Package**: npm packages and GitHub repository settings
 - **Type**: `Release`
@@ -61,5 +61,5 @@ Before going public, dependencies, licences, published package contents, npm dis
 - [x] `npm audit` shows no unaddressed high/critical findings
 - [x] Dependency and asset licence audit completed and recorded
 - [x] `npm pack --dry-run` verified for all nine packages with complete metadata
-- [ ] npm dist-tags correct and legacy MCP package deprecated
-- [ ] GitHub repository settings checklist completed
+- [x] npm dist-tags correct and legacy MCP package deprecated
+- [x] GitHub repository settings checklist completed

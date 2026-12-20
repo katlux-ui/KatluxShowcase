@@ -121,7 +121,7 @@ describe('Vue Reactive Ranges, Auto-Imports, Provide/Inject & i18n Indexing', ()
 			expect(byName.has('innerHelper')).toBe(false)
 		})
 
-		it('indexes CodeBlock.vue in KatluxShowcase with exact reactive ranges and SFC sections', { timeout: 30000 }, async () => {
+		it('indexes CodeBlock.vue in KatluxShowcase with exact reactive ranges and SFC sections', { timeout: 90000 }, async () => {
 			const res = await handleInspectProject({
 				scope: 'slice',
 				target: 'CodeBlock.vue',

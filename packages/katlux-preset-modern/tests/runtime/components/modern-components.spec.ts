@@ -8,6 +8,9 @@ import KCheckbox from '#preset-modern/components/KCheckbox/KCheckbox.vue'
 import KRadiobox from '#preset-modern/components/KRadiobox/KRadiobox.vue'
 import KTextbox from '#preset-modern/components/KTextbox/KTextbox.vue'
 import KBulkActions from '#preset-modern/components/KBulkActions/KBulkActions.vue'
+import KSlider from '#preset-modern/components/KSlider/KSlider.vue'
+import KRangeSlider from '#preset-modern/components/KRangeSlider/KRangeSlider.vue'
+import KMaskTextbox from '#preset-modern/components/KMaskTextbox/KMaskTextbox.vue'
 
 describe('Modern Preset Components Suite (packages/katlux-preset-modern)', () => {
 	describe('KPagination', () => {
@@ -325,6 +328,87 @@ describe('Modern Preset Components Suite (packages/katlux-preset-modern)', () =>
 			})
 
 			console.log('MODERN BULK ACTIONS REAL HTML:\n', wrapper.html())
+		})
+	})
+
+	describe('KSlider', () => {
+		it('clamps and emits updated numeric values on input change', async () => {
+			const wrapper = mount(KSlider, {
+				props: {
+					label: 'Volume',
+					rangeMin: 0,
+					rangeMax: 100,
+					rangeStep: 5,
+					isDisabled: false,
+					currentValue: 40,
+					valuePercent: 40
+				}
+			})
+
+			const input = wrapper.find('input.slider-input')
+			expect((input.element as HTMLInputElement).value).toBe('40')
+
+			await input.setValue('75')
+			await input.setValue('150')
+
+			expect(wrapper.emitted('update:value')).toEqual([[75], [100]])
+		})
+	})
+
+	describe('KRangeSlider', () => {
+		it('validates and emits min and max range updates without crossing', async () => {
+			const wrapper = mount(KRangeSlider, {
+				props: {
+					label: 'Price Range',
+					rangeMin: 0,
+					rangeMax: 100,
+					rangeStep: 1,
+					isDisabled: false,
+					currentMinValue: 20,
+					currentMaxValue: 80,
+					minPercent: 20,
+					maxPercent: 80
+				}
+			})
+
+			const minInput = wrapper.find('input.slider-min')
+			const maxInput = wrapper.find('input.slider-max')
+
+			await minInput.setValue('30')
+			await minInput.setValue('90') // ignored because > currentMaxValue
+			await maxInput.setValue('65')
+			await maxInput.setValue('10') // ignored because < currentMinValue
+
+			expect(wrapper.emitted('update:minValue')).toEqual([[30]])
+			expect(wrapper.emitted('update:maxValue')).toEqual([[65]])
+		})
+	})
+
+	describe('KMaskTextbox', () => {
+		it('forwards masked value updates and clear events from KTextbox', async () => {
+			const wrapper = mount(KMaskTextbox, {
+				props: {
+					label: 'Phone',
+					maskedValue: '(555) ',
+					placeholder: '(000) 000-0000',
+					showClear: true,
+					mask: '(000) 000-0000'
+				},
+				global: {
+					stubs: {
+						KTextbox: {
+							props: ['modelValue', 'clear'],
+							template: '<div class="k-textbox-stub"><input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /><button class="clear-btn" @click="clear()">Clear</button></div>'
+						}
+					}
+				}
+			})
+
+			await wrapper.find('input').setValue('(555) 123-4567')
+			await wrapper.find('button.clear-btn').trigger('click')
+
+			expect(wrapper.emitted('update:maskedValue')).toEqual([['(555) 123-4567']])
+			expect(wrapper.emitted('clear')).toHaveLength(1)
 		})
 	})
 })

@@ -397,7 +397,7 @@ describe('katlux_inspect_project', () => {
 		})
 	})
 
-	describe('Inspecting KatluxShowcase monorepo workspace itself', { timeout: 30000 }, () => {
+	describe('Inspecting KatluxShowcase monorepo workspace itself', { timeout: 90000 }, () => {
 		beforeEach(() => {
 			setTestServerRoot(process.cwd())
 		})

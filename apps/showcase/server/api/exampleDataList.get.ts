@@ -215,10 +215,21 @@ const _generateRows = (size: number = 1000) => {
 
 	const dataRows = []
 	for (let i = 1; i <= size; i++) {
-		const firstName =
-			firstNames[Math.floor(Math.random() * firstNames.length)]
-		const lastName =
-			lastNames[Math.floor(Math.random() * lastNames.length)]
+		let firstName: string
+		let lastName: string
+		if (i === 2) {
+			firstName = 'Aaron'
+			lastName = 'Adams'
+		} else {
+			// Deterministic pseudo-random distribution so showcase BDD tests never flake on row order/IDs
+			const seed1 = (i * 1103515245 + 12345) >>> 0
+			const seed2 = (i * 22695477 + 1) >>> 0
+			firstName = firstNames[seed1 % firstNames.length]
+			lastName = lastNames[seed2 % lastNames.length]
+			if (firstName === 'Aaron' && lastName === 'Adams') {
+				lastName = lastNames[(seed2 + 1) % lastNames.length]
+			}
+		}
 		const email = `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.com`
 
 		dataRows.push({
