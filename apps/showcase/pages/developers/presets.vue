@@ -106,8 +106,8 @@
 							})
 
 				KPanel
-					template(#header) 4. Overriding Data-Driven Components (useVirtualDataset)
-					p When overriding complex data components (like #[code KDatatable] or #[code KDataIterator]) in a custom preset, never copy-paste virtual scroll math or caching algorithms. Use the #[NuxtLink(to="/providers/composables/useVirtualDataset") useVirtualDataset] composable from #[code #toolkit/composables/useVirtualDataset].
+					template(#header) 4. Overriding Data-Driven Components (Headless Logic &amp; useVirtualDataset)
+					p When overriding complex data components (like #[code KDatatable] or #[code KDataIterator]) in a custom preset, never copy-paste virtual scroll math or caching algorithms. The headless wrappers (#[code useKDatatableLogic] and #[code useKDataIteratorLogic]) already own #[NuxtLink(to="/providers/composables/useVirtualDataset") useVirtualDataset] and forward presentational state and command handlers via #[code templateProps] (and for standalone custom virtual components, consume #[code useVirtualDataset] from #[code #toolkit/composables/useVirtualDataset]).
 					p It provides seamless DOM viewport windowing, row delivery caching, selection bridging, and keyboard navigation directly inside your preset component.
 					.info-banner
 						p For full code recipes and prop contracts, see the #[NuxtLink(to="/presetting/starting/components") Adding Components to a Preset] documentation and the #[NuxtLink(to="/providers/composables/useVirtualDataset") useVirtualDataset Documentation].

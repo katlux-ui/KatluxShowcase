@@ -2,7 +2,7 @@
 .page-mcp-index
 	.hero-banner
 		h1 Katlux MCP Ecosystem
-		p.lead Modular, single-server Model Context Protocol (MCP) architecture: one Core host auto-discovering workspace plugins over a shared RAM index.
+		p.lead Modular, single-server Model Context Protocol (MCP) architecture: one Core host loading co-installed or explicitly passed official plugins over a shared RAM index.
 
 	.architecture-banner
 		.banner-item
@@ -18,7 +18,7 @@
 	KGrid(direction="column" gap="lg")
 		KPanel
 			template(#header) 🔌 How the Single-Server Plugin Model Works
-			p You only register #[strong one] MCP server in your IDE (#[code @katlux/mcp-core]). At startup, Core inspects #[code node_modules/@katlux/mcp-*] (or monorepo #[code packages/katlux-mcp-*]) inside your project root and dynamically mounts active plugins into one shared process:
+			p You only register #[strong one] MCP server in your IDE (#[code @katlux/mcp-core]), co-installed with pinned companion plugins (#[code @katlux/mcp-helper], #[code @katlux/mcp-workflow]) via #[code npx -p] or passed explicitly with #[code --plugin]. For security, Core never scans workspace #[code cwd/node_modules] or #[code packages/]; it mounts only server-installed or explicit allowlisted plugins into one shared process:
 			ul.feature-list
 				li #[strong Shared In-Memory Graph:] Core builds one RAM-only AST &amp; dependency index (#[code IWorkspaceIndex]) that enrichers extend in real time without redundant disk walks.
 				li #[strong Cross-Plugin Batching:] #[code katlux_batch] executes Core inspection, Helper UI queries, and Workflow task operations in one round-trip.
@@ -27,7 +27,7 @@
 		KGrid(cols="1" gap="md")
 			KPanel
 				template(#header) 🧠 @katlux/mcp-core (Universal Host &amp; Introspection)
-				p.pkg-desc Katlux-agnostic MCP server host, workspace plugin auto-discovery loader, cross-plugin #[code katlux_batch], and cross-stack AST/Git/SQL introspection (#[code katlux_inspect_project]).
+				p.pkg-desc Katlux-agnostic MCP server host, server-scoped plugin loader, cross-plugin #[code katlux_batch], and cross-stack AST/Git/SQL introspection (#[code katlux_inspect_project]).
 				.pkg-meta
 					span.badge Package: #[code @katlux/mcp-core]
 					span.badge Tools: #[code katlux_inspect_project], #[code katlux_batch]

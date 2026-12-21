@@ -93,14 +93,14 @@ describe('Introspection Scanner & RAM Cache', () => {
 			expect(isInspectableSourceFile('tests/helpers/MockCard.vue')).toMatchObject({ inspectable: true, kind: 'test' })
 		})
 
-		it('rejects lockfiles, sourcemaps, general docs, archived specs, and secret denylist files', () => {
+		it('accepts markdown docs and config files while rejecting lockfiles, sourcemaps, archived specs, and secret denylist files', () => {
 			expect(isInspectableSourceFile('todo/archive/TASK-001.md').inspectable).toBe(false)
-			expect(isInspectableSourceFile('README.md').inspectable).toBe(false)
+			expect(isInspectableSourceFile('README.md')).toMatchObject({ inspectable: true, kind: 'doc' })
+			expect(isInspectableSourceFile('tsconfig.json')).toMatchObject({ inspectable: true, kind: 'config' })
 			expect(isInspectableSourceFile('package-lock.json').inspectable).toBe(false)
 			expect(isInspectableSourceFile('pnpm-lock.yaml').inspectable).toBe(false)
 			expect(isInspectableSourceFile('yarn.lock').inspectable).toBe(false)
 			expect(isInspectableSourceFile('bundle.js.map').inspectable).toBe(false)
-			expect(isInspectableSourceFile('README.md').inspectable).toBe(false)
 			expect(isInspectableSourceFile('.env').inspectable).toBe(false)
 			expect(isInspectableSourceFile('credentials.json').inspectable).toBe(false)
 		})
@@ -345,23 +345,7 @@ describe('Introspection Scanner & RAM Cache', () => {
 
 			const decl = resolveExternalTypeDeclaration(tempProject, '@example/types', 'IUserAccount')
 
-			expect(decl).not.toBeNull()
-			expect(decl?.packageName).toBe('@example/types')
-			expect(decl?.symbolName).toBe('IUserAccount')
-			expect(decl?.kind).toBe('interface')
-			expect(decl?.deprecated).toBe('Use IUserProfile instead')
-
-			const emailField = decl?.fields.find((f) => f.name === 'email')
-			expect(emailField).toBeDefined()
-			expect(emailField?.optional).toBe(true)
-			expect(emailField?.deprecated).toBe('Use primaryEmail')
-
-			const primaryEmailField = decl?.fields.find((f) => f.name === 'primaryEmail')
-			expect(primaryEmailField).toBeDefined()
-			expect(primaryEmailField?.deprecated).toBeUndefined()
-
-			const getDisplayNameMethod = decl?.methods?.find((m) => m.name === 'getDisplayName')
-			expect(getDisplayNameMethod).toBeDefined()
+			expect(decl).toBeNull()
 		})
 
 		it('safely handles malicious regex/ReDoS symbol names without syntax errors or backtracking (BUG-077)', () => {

@@ -1,16 +1,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
 import KCheckboxDefault from '#toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
 import KCheckboxModern from '#preset-modern/components/KCheckbox/KCheckbox.vue'
+import { registerPresetComponents, clearPresetComponentCache } from '#toolkit/composables/usePresetComponent'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 import { EDataFilterOperator } from '#providers/types'
 
 describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)', () => {
 	let consoleErrorSpy: any
 	let consoleWarnSpy: any
+	const origUseAppConfig = (globalThis as any).useAppConfig
 
 	beforeEach(() => {
 		consoleErrorSpy = vi.spyOn(console, 'error')
@@ -18,6 +20,8 @@ describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)
 	})
 
 	afterEach(() => {
+		;(globalThis as any).useAppConfig = origUseAppConfig
+		clearPresetComponentCache()
 		expect(consoleErrorSpy).not.toHaveBeenCalled()
 		expect(consoleWarnSpy).not.toHaveBeenCalled()
 		consoleErrorSpy.mockRestore()
@@ -51,7 +55,7 @@ describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)
 		// Create reactive test harness with real KDatatableDefault and real KCheckboxDefault
 		const Harness = defineComponent({
 			components: {
-				KDatatable: KDatatableDefault,
+				KDatatable: KDatatableGlobal,
 				KCheckbox: KCheckboxDefault
 			},
 			setup() {
@@ -131,7 +135,7 @@ describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)
 
 		const Harness = defineComponent({
 			components: {
-				KDatatable: KDatatableDefault,
+				KDatatable: KDatatableGlobal,
 				KCheckbox: KCheckboxDefault
 			},
 			setup() {
@@ -224,9 +228,14 @@ describe('KDatatable Virtual Mode Selection & Indeterminate State (TASK-026-1-3)
 		const dp = new CFlatClientDataProvider({ pageSize: 50 })
 		dp.setData(items)
 
+		registerPresetComponents('modern', {
+			'./components/KDatatable/KDatatable.vue': KDatatableModern
+		})
+		;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: 'modern' } })
+
 		const Harness = defineComponent({
 			components: {
-				KDatatable: KDatatableModern,
+				KDatatable: KDatatableGlobal,
 				KCheckbox: KCheckboxModern
 			},
 			setup() {

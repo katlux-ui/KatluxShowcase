@@ -185,13 +185,14 @@ export async function decryptResponsePayloadIfNeeded<T = unknown>(
 }
 
 /**
- * Determines cache eligibility for GET requests based on auth cookies and SSR isolation guarantees.
+ * Determines cache eligibility for GET and idempotent POST query requests based on auth cookies and SSR isolation guarantees.
  */
 export function evaluateCacheEligibility(params: {
 	provider: ACacheProvider | null
 	cacheStrategy?: ECacheStrategy
 	cacheLifetime: number | null
 	isGetRequest: boolean
+	isQuery?: boolean
 	disableCache?: boolean
 	isServer: boolean
 	event: unknown
@@ -204,6 +205,7 @@ export function evaluateCacheEligibility(params: {
 		cacheStrategy,
 		cacheLifetime,
 		isGetRequest,
+		isQuery,
 		disableCache,
 		isServer,
 		event,
@@ -211,6 +213,7 @@ export function evaluateCacheEligibility(params: {
 		serverHeaders,
 		headers
 	} = params
+	const isCacheableMethod = isGetRequest || Boolean(isQuery)
 	const headerRecord = headers as Record<string, string | undefined> | undefined
 	const hasCookieOrAuth = !!(serverHeaders as Record<string, string | undefined>).cookie ||
 		!!headerRecord?.cookie ||
@@ -233,8 +236,8 @@ export function evaluateCacheEligibility(params: {
 	const isSharedAuthBlocked = (isAppCache || isServerMemoryCache) && hasCookieOrAuth
 
 	return {
-		canReadFromCache: Boolean(provider && isGetRequest && !disableCache && !isUncontextualizedServer && !isSharedAuthBlocked),
-		canWriteToCache: Boolean(provider && cacheLifetime && isGetRequest && !isUncontextualizedServer && !isSharedAuthBlocked)
+		canReadFromCache: Boolean(provider && isCacheableMethod && !disableCache && !isUncontextualizedServer && !isSharedAuthBlocked),
+		canWriteToCache: Boolean(provider && cacheLifetime && isCacheableMethod && !isUncontextualizedServer && !isSharedAuthBlocked)
 	}
 }
 

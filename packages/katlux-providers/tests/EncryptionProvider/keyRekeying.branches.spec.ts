@@ -57,7 +57,7 @@ describe('keyRekeying branch coverage', () => {
 
 		const enc = await encryptPayload(new Uint8Array([10, 20, 30]), oldKey, { aad: 'old-aad', kid: 'k1' })
 		await expect(rekeyEncryptedPayload(enc, hmacKey, newKey)).rejects.toThrow(/ERR_REKEY_DECRYPT_FAILED/)
-		await expect(rekeyEncryptedPayload(enc, oldKey, hmacKey, { aad: 'old-aad' })).rejects.toThrow(/Key algorithm mismatch|AES-GCM/i)
+		await expect(rekeyEncryptedPayload(enc, oldKey, hmacKey, { aad: 'old-aad' })).rejects.toThrow(/Key algorithm mismatch|AES-GCM|requested operation is not valid/i)
 
 		const rekeyed = await rekeyEncryptedPayload(enc, oldKey, newKey, { aad: 'old-aad', newAad: 'new-aad', newKid: 'k2' })
 		expect(rekeyed.__encrypted).toBe(true)

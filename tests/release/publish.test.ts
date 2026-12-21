@@ -238,7 +238,7 @@ describe('Release Tooling (publish.mjs)', () => {
 	})
 
 	describe('runPreflight', () => {
-		it('runs build:packages, typecheck:all, lint, and npm run test', () => {
+		it('runs build:packages, typecheck:all, lint, and npm run test:coverage', () => {
 			const execMock = vi.fn()
 			runPreflight({ execFn: execMock as any, skip: false })
 
@@ -246,7 +246,7 @@ describe('Release Tooling (publish.mjs)', () => {
 			expect(execMock).toHaveBeenNthCalledWith(1, 'npm run build:packages', { stdio: 'inherit' })
 			expect(execMock).toHaveBeenNthCalledWith(2, 'npm run typecheck:all', { stdio: 'inherit' })
 			expect(execMock).toHaveBeenNthCalledWith(3, 'npm run lint', { stdio: 'inherit' })
-			expect(execMock).toHaveBeenNthCalledWith(4, 'npm run test', { stdio: 'inherit' })
+			expect(execMock).toHaveBeenNthCalledWith(4, 'npm run test:coverage', { stdio: 'inherit' })
 		})
 
 		it('aborts and does not run later checks if build:packages fails', () => {
@@ -273,6 +273,20 @@ describe('Release Tooling (publish.mjs)', () => {
 				expect(() => runPreflight({ execFn: execMock as any, skip: false })).toThrow('Typecheck failed')
 			})
 			expect(execMock).toHaveBeenCalledTimes(2)
+		})
+
+		it('aborts publication when test:coverage fails', () => {
+			const execMock = vi.fn().mockImplementation((cmd: string) => {
+				if (cmd === 'npm run test:coverage') {
+					throw new Error('Coverage threshold not met')
+				}
+			})
+
+			allowExpectedWarnings(() => {
+				expect(() => runPreflight({ execFn: execMock as any, skip: false })).toThrow('Coverage threshold not met')
+			})
+			expect(execMock).toHaveBeenCalledTimes(4)
+			expect(execMock).toHaveBeenNthCalledWith(4, 'npm run test:coverage', { stdio: 'inherit' })
 		})
 
 		it('skips execution when skip flag is true', () => {
@@ -500,6 +514,36 @@ describe('Release Tooling (publish.mjs)', () => {
 
 			expect(results).toHaveLength(1)
 			expect(results[0].status).toBe('updated')
+		})
+
+		it('unwraps array-formatted npm view dist-tags --json output in the summary table', async () => {
+			const execMock = vi.fn().mockImplementation((cmd: string) => {
+				if (cmd.startsWith('npm view')) {
+					return JSON.stringify([{ latest: '0.1.0-alpha.26', alpha: '0.1.0-alpha.28' }])
+				}
+				return ''
+			})
+			const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+			try {
+				const results = await allowExpectedWarnings(() =>
+					runSyncTags([{ name: '@katlux/mcp-core', version: '0.1.0-alpha.28' }], {
+						isDryRun: true,
+						atomicTagArg: 'latest',
+						execFn: execMock as any,
+						isYes: true,
+						skipOtpPrompt: true
+					})
+				)
+
+				expect(results).toHaveLength(1)
+				expect(results[0].status).toBe('simulated')
+				const tableOutput = logSpy.mock.calls.map(c => String(c[0])).join('\n')
+				expect(tableOutput).toContain('0.1.0-alpha.26')
+				expect(tableOutput).toContain('0.1.0-alpha.28')
+			} finally {
+				logSpy.mockRestore()
+			}
 		})
 	})
 

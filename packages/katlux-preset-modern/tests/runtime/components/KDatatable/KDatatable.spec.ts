@@ -1,10 +1,25 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { h } from 'vue'
 import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import KModernDatatable from '#preset-modern/components/KDatatable/KDatatable.vue'
+import { registerPresetComponents, clearPresetComponentCache } from '#toolkit/composables/usePresetComponent'
 
 describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', () => {
+	const origUseAppConfig = (globalThis as any).useAppConfig
+
+	beforeEach(() => {
+		registerPresetComponents('modern', {
+			'./components/KDatatable/KDatatable.vue': KModernDatatable
+		})
+		;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: 'modern' } })
+	})
+
+	afterEach(() => {
+		;(globalThis as any).useAppConfig = origUseAppConfig
+		clearPresetComponentCache()
+	})
 	const defaultStubs = {
 		KCheckbox: {
 			props: ['modelValue', 'value'],
@@ -39,7 +54,7 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
 		dataProvider.setData(sampleData)
 
-		const wrapper = mount(KModernDatatable, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider,
 				visibleFields: ['id', 'name', 'email']
@@ -63,7 +78,7 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		dataProvider.loading = true
 		dataProvider.notify()
 
-		const wrapper = mount(KModernDatatable, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider,
 				visibleFields: ['id', 'name']
@@ -112,7 +127,7 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 			}
 		]
 
-		const wrapper = mount(KModernDatatable, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider,
 				visibleFields: ['id', 'name'],
@@ -151,7 +166,7 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		// Pass a copy of the object (different reference, same ID)
 		const selectedRows = [{ id: 10, name: 'Selected Row Copy' }]
 
-		const wrapper = mount(KModernDatatable, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider,
 				visibleFields: ['id', 'name'],
@@ -175,7 +190,7 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
 		dataProvider.setData(sampleData)
 
-		const wrapper = mount(KModernDatatable, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider,
 				visibleFields: ['id', 'name'],
@@ -205,7 +220,7 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
 		dataProvider.setData([])
 
-		const wrapper = mount(KModernDatatable, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider,
 				visibleFields: ['id', 'name'],
@@ -244,7 +259,7 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 			{ label: 'Delete Selected', action: vi.fn() }
 		]
 
-		const wrapper = mount(KModernDatatable, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider,
 				visibleFields: ['id', 'name'],
@@ -275,7 +290,7 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		const dataProvider = new CFlatClientDataProvider({ pageSize: 500 })
 		dataProvider.setData(sampleData)
 
-		const wrapper = mount(KModernDatatable, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider,
 				visibleFields: ['id', 'name'],
@@ -309,7 +324,7 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		expect(dataProvider.pageData.length).toBe(10)
 		expect(dataProvider.allData.length).toBe(10000)
 
-		const wrapper = mount(KModernDatatable, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider,
 				visibleFields: ['id', 'name'],
@@ -341,7 +356,7 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		const dataProvider = new CFlatClientDataProvider({ pageSize: 500 })
 		dataProvider.setData(sampleData)
 
-		const wrapper = mount(KModernDatatable, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider,
 				visibleFields: ['id', 'name'],
@@ -390,7 +405,7 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
 		dataProvider.setData(sampleData)
 
-		const wrapper = mount(KModernDatatable, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider,
 				visibleFields: ['id', 'name', 'email']
@@ -431,12 +446,15 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 
 		const bulkActions = [{ action: vi.fn(), label: 'Delete' }]
 
-		const wrapper = mount(KModernDatatable, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider,
 				visibleFields: ['id', 'name', 'email'],
 				bulkActions,
-				selectAll: true
+				selectAll: true,
+				'onUpdate:selectAll': (val: boolean) => {
+					wrapper.setProps({ selectAll: val })
+				}
 			},
 			global: {
 				stubs: defaultStubs
@@ -448,15 +466,20 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		// When unfiltered with selectAll, header says "3 items selected"
 		expect(wrapper.find('.selected-count').text()).toBe('3 items selected')
 
-		// Mutate filter on provider directly
+		// Mutate filter on provider directly -> resets selectAll per filter boundary invariant and filters rows immediately
 		dataProvider.setFilter({
 			operator: EDataFilterOperator.Equal,
 			field: { name: 'Alpha' },
 			active: true
 		}, true)
 		await wrapper.vm.$nextTick()
+		await wrapper.vm.$nextTick()
 
-		// Header dynamically updates to filtered count without UI interaction
+		expect(wrapper.find('.header').exists()).toBe(false)
+
+		// Re-enabling selectAll after filter reflects the filtered count (1 item)
+		await wrapper.setProps({ selectAll: true })
+		await wrapper.vm.$nextTick()
 		expect(wrapper.find('.selected-count').text()).toBe('1 items selected')
 
 		// Rows are immediately filtered
@@ -474,7 +497,7 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 
 		const emptyState = wrapper.find('tr.empty-row td.empty-state')
 		expect(emptyState.exists()).toBe(true)
-		expect(emptyState.text()).toBe('No result found for filter')
+		expect(emptyState.text().toLowerCase()).toBe('no result found for filter')
 	})
 
 	it('renders KBulkActions in top header when rows are selected', async () => {
@@ -486,7 +509,7 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 			{ label: 'Bulk Delete', action: vi.fn() }
 		]
 
-		const wrapper = mount(KModernDatatable, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider,
 				bulkActions,
@@ -505,12 +528,12 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 		expect(bulkActionsStub.exists()).toBe(true)
 	})
 
-	it('emits update:currentPage and update:pageSize when pagination triggers update', async () => {
+	it('emits update:currentPage and update:pageSize when pagination triggers update and binds KPagination in controlled mode', async () => {
 		const sampleData = [{ id: 1, name: 'Item 1' }]
 		const dataProvider = new CFlatClientDataProvider({ pageSize: 10 })
 		dataProvider.setData(sampleData)
 
-		const wrapper = mount(KModernDatatable, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider,
 				virtualScroll: false
@@ -519,8 +542,9 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 				stubs: {
 					...defaultStubs,
 					KPagination: {
+						props: ['currentPage', 'pageSize', 'totalItems', 'dataProvider'],
 						emits: ['update:currentPage', 'update:pageSize'],
-						template: '<div class="k-pagination-stub" @click="$emit(\'update:currentPage\', 2); $emit(\'update:pageSize\', 25)"></div>'
+						template: '<div class="k-pagination-stub" :data-has-dp="String(Boolean(dataProvider))" :data-page="currentPage" :data-size="pageSize" :data-total="totalItems" @click="$emit(\'update:currentPage\', 2); $emit(\'update:pageSize\', 25)"></div>'
 					}
 				}
 			}
@@ -530,6 +554,10 @@ describe('Modern Preset KDatatable Component (packages/katlux-preset-modern)', (
 
 		const pagination = wrapper.find('.k-pagination-stub')
 		expect(pagination.exists()).toBe(true)
+		expect(pagination.attributes('data-has-dp')).toBe('false')
+		expect(pagination.attributes('data-page')).toBe('1')
+		expect(pagination.attributes('data-size')).toBe('10')
+		expect(pagination.attributes('data-total')).toBe('1')
 		await pagination.trigger('click')
 
 		expect(wrapper.emitted('update:currentPage')).toBeTruthy()

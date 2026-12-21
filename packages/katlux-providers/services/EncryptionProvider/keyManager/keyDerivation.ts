@@ -1,5 +1,7 @@
 import type {
 	IKDFOptions,
+	IDerivedKeyResult,
+	IPbkdf2DerivedKeyResult,
 	IHKDFFromSecretOptions,
 	IDomainDerivedKeys,
 	IDeriveAuthAndEncryptionOptions
@@ -16,12 +18,24 @@ import { resolveSalt, toBase64, randomBytes } from './encodingUtils'
 
 /**
  * Derives a symmetric AES-GCM CryptoKey from a passphrase using PBKDF2 or HKDF.
- * Returns the derived CryptoKey and the base64-encoded salt.
+ * Returns the derived CryptoKey, base64-encoded salt, and (for PBKDF2) the resolved iteration count.
  */
 export async function deriveKey(
 	passphrase: string | Uint8Array | ArrayBuffer,
+	options: IKDFOptions & { kdf: 'pbkdf2' }
+): Promise<IPbkdf2DerivedKeyResult>
+export async function deriveKey(
+	passphrase: string | Uint8Array | ArrayBuffer,
+	options: IKDFOptions & { kdf: 'hkdf' }
+): Promise<{ key: CryptoKey; salt: string }>
+export async function deriveKey(
+	passphrase: string | Uint8Array | ArrayBuffer,
 	options: IKDFOptions
-): Promise<{ key: CryptoKey; salt: string }> {
+): Promise<IDerivedKeyResult>
+export async function deriveKey(
+	passphrase: string | Uint8Array | ArrayBuffer,
+	options: IKDFOptions
+): Promise<IDerivedKeyResult> {
 	assertValidKeyMaterial(passphrase, {
 		context: 'CKeyManager',
 		allowFunction: false,
@@ -74,7 +88,8 @@ export async function deriveKey(
 
 			return {
 				key: derivedKey,
-				salt: toBase64(saltBytes)
+				salt: toBase64(saltBytes),
+				iterations
 			}
 		}
 
@@ -280,7 +295,8 @@ export async function deriveAuthAndEncryptionKeys(
 		return {
 			authKey,
 			encryptionKey,
-			salt: saltBase64
+			salt: saltBase64,
+			iterations
 		}
 	} finally {
 		if (typeof password === 'string') {

@@ -40,6 +40,7 @@ import {
 	normalizeDecryptError,
 	parseDecryptedJsonSafely,
 	prepareRecordForDecrypt,
+	resolveAadScheme,
 	resolveDecryptionAadOrThrow,
 	resolveRecordKeysToEncrypt,
 	serializePlaintextToBytes
@@ -709,7 +710,8 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider<ICachedNo
 			const kid = resolvedOptions?.kid || resolvedOptions?.keyId || this.activeKid || this._configuredKid
 			const plaintextBytes = serializePlaintextToBytes(data)
 			const aadBytes = aadToBytes(this._resolveEffectiveAad(resolvedOptions, false))
-			return sealNodeAesGcmEnvelope(plaintextBytes, derived, aadBytes, kid, CNodeCryptoEncryptionProvider.randomBytes)
+			const aadScheme = resolveAadScheme(resolvedOptions, aadBytes)
+			return sealNodeAesGcmEnvelope(plaintextBytes, derived, aadBytes, kid, CNodeCryptoEncryptionProvider.randomBytes, aadScheme)
 		} finally {
 			if (!this.isKeyRetained(derived.key)) derived.key.fill(0)
 		}
@@ -968,7 +970,8 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider<ICachedNo
 		options?: IEncryptionContext
 	): Promise<IEncryptedPayload> {
 		const kid = options?.kid || options?.keyId || this.activeKid || this._configuredKid
-		return sealNodeAesGcmEnvelope(plaintextBytes, derived, aadBytes, kid, CNodeCryptoEncryptionProvider.randomBytes)
+		const aadScheme = resolveAadScheme(options, aadBytes)
+		return sealNodeAesGcmEnvelope(plaintextBytes, derived, aadBytes, kid, CNodeCryptoEncryptionProvider.randomBytes, aadScheme)
 	}
 
 	protected override _beginDecryptBatchSession(): INodeDecryptBatchSession {

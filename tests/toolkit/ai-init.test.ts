@@ -5,11 +5,18 @@ import {
 	stripJsonComments,
 	updateMcpConfig,
 	updateVsCodeSettings,
+	updateCursorIgnore,
 	scaffoldAgentFiles,
+	buildKatluxLocalCheatCard,
+	buildContinueMcpYaml,
+	buildMcpArgs,
+	scaffoldLocalAiRules,
 	injectPackageScript,
 	syncSkills,
-	resolvePackageVersions
+	resolvePackageVersions,
+	runAiInit
 } from '../../packages/katlux-toolkit/bin/ai-init.mjs'
+import { estimateTokens } from '../../packages/katlux-toolkit/bin/ai-tokens/formatAndDates.mjs'
 import { resolveMcpCommand } from '../../packages/katlux-toolkit/bin/cli.mjs'
 import katluxToolkitModule, { syncAiReference } from '../../packages/katlux-toolkit/src/module'
 
@@ -77,7 +84,15 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			expect(onDisk.servers.katlux).toEqual({
 				type: 'stdio',
 				command: 'npx',
-				args: ['-y', '@katlux/mcp-core@0.1.0-alpha.24']
+				args: [
+					'-y',
+					'-p', '@katlux/mcp-core@0.1.0-alpha.24',
+					'-p', '@katlux/mcp-helper@0.1.0-alpha.24',
+					'-p', '@katlux/mcp-workflow@0.1.0-alpha.24',
+					'katlux-mcp-core',
+					'--plugin', '@katlux/mcp-helper',
+					'--plugin', '@katlux/mcp-workflow'
+				]
 			})
 			expect(onDisk.mcpServers).toBeUndefined()
 		})
@@ -88,8 +103,10 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			const helperPkg = JSON.parse(readFileSync(resolve(__dirname, '../../packages/katlux-mcp-helper/package.json'), 'utf-8'))
 			const workflowPkg = JSON.parse(readFileSync(resolve(__dirname, '../../packages/katlux-mcp-workflow/package.json'), 'utf-8'))
 
-			const { mcpVersion } = resolvePackageVersions(tempDir)
+			const { mcpVersion, mcpHelperVersion, mcpWorkflowVersion } = resolvePackageVersions(tempDir)
 			expect(mcpVersion).toBe(corePkg.version)
+			expect(mcpHelperVersion).toBe(helperPkg.version)
+			expect(mcpWorkflowVersion).toBe(workflowPkg.version)
 			expect(toolkitPkg.katlux?.mcpVersion).toBe(corePkg.version)
 			expect(helperPkg.version).toBe(corePkg.version)
 			expect(workflowPkg.version).toBe(corePkg.version)
@@ -99,12 +116,22 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 				filePath: agentsPath,
 				targetType: 'agents',
 				mcpVersion,
+				mcpHelperVersion,
+				mcpWorkflowVersion,
 				isMonorepo: false,
 				dryRun: false
 			})
 			expect(res.status).toBe('success')
 			const onDisk = JSON.parse(readFileSync(agentsPath, 'utf-8'))
-			expect(onDisk.mcpServers.katlux.args).toEqual(['-y', `@katlux/mcp-core@${corePkg.version}`])
+			expect(onDisk.mcpServers.katlux.args).toEqual([
+				'-y',
+				'-p', `@katlux/mcp-core@${corePkg.version}`,
+				'-p', `@katlux/mcp-helper@${helperPkg.version}`,
+				'-p', `@katlux/mcp-workflow@${workflowPkg.version}`,
+				'katlux-mcp-core',
+				'--plugin', '@katlux/mcp-helper',
+				'--plugin', '@katlux/mcp-workflow'
+			])
 		})
 
 		it('correctly configures Cursor & Antigravity MCP using root "mcpServers"', () => {
@@ -130,16 +157,58 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			expect(onDisk.mcpServers.github).toBeDefined()
 			expect(onDisk.mcpServers.katlux).toEqual({
 				command: 'npx',
-				args: ['-y', '@katlux/mcp-core@0.1.0-alpha.24']
+				args: [
+					'-y',
+					'-p', '@katlux/mcp-core@0.1.0-alpha.24',
+					'-p', '@katlux/mcp-helper@0.1.0-alpha.24',
+					'-p', '@katlux/mcp-workflow@0.1.0-alpha.24',
+					'katlux-mcp-core',
+					'--plugin', '@katlux/mcp-helper',
+					'--plugin', '@katlux/mcp-workflow'
+				]
 			})
 			expect(onDisk.servers).toBeUndefined()
 		})
 
-		it('correctly configures VS Code settings (.vscode/settings.json) for MCP autostart and discovery', () => {
+		it('wires explicit monorepo plugin paths when isMonorepo is true and never leaves npx plugins unpinned', () => {
+			const monorepoAgentsPath = resolve(tempDir, '.agents/mcp_config.json')
+			const monorepoRes = updateMcpConfig({
+				filePath: monorepoAgentsPath,
+				targetType: 'agents',
+				mcpVersion: '0.1.0-alpha.28',
+				isMonorepo: true,
+				dryRun: false
+			})
+			expect(monorepoRes.status).toBe('success')
+			const monorepoOnDisk = JSON.parse(readFileSync(monorepoAgentsPath, 'utf-8'))
+			expect(monorepoOnDisk.mcpServers.katlux).toEqual({
+				command: 'node',
+				args: [
+					'packages/katlux-mcp-core/bin/katlux-mcp-core.mjs',
+					'--plugin', './packages/katlux-mcp-helper',
+					'--plugin', './packages/katlux-mcp-workflow'
+				]
+			})
+
+			const npmArgs = buildMcpArgs({ mcpVersion: '0.4.0-rc.1', isMonorepo: false })
+			expect(npmArgs).toContain(`@katlux/mcp-core@0.4.0-rc.1`)
+			expect(npmArgs).toContain(`@katlux/mcp-helper@0.4.0-rc.1`)
+			expect(npmArgs).toContain(`@katlux/mcp-workflow@0.4.0-rc.1`)
+			expect(npmArgs.join(' ')).not.toContain('@alpha')
+			expect(npmArgs.join(' ')).not.toContain('@latest')
+		})
+
+		it('correctly configures VS Code settings (.vscode/settings.json) for MCP autostart, discovery, and node_modules exclusions', () => {
 			const settingsPath = resolve(tempDir, '.vscode/settings.json')
 			mkdirSync(resolve(tempDir, '.vscode'), { recursive: true })
 			writeFileSync(settingsPath, JSON.stringify({
-				'editor.tabSize': 2
+				'editor.tabSize': 2,
+				'search.exclude': {
+					'**/dist': true
+				},
+				'files.exclude': {
+					'**/.git': true
+				}
 			}, null, 2))
 
 			const res = updateVsCodeSettings({
@@ -152,6 +221,46 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			expect(onDisk['editor.tabSize']).toBe(2)
 			expect(onDisk['chat.mcp.autostart']).toBe('newAndOutdated')
 			expect(onDisk['chat.mcp.discovery.enabled']).toBe(true)
+			expect(onDisk['search.exclude']).toEqual({
+				'**/dist': true,
+				'**/node_modules': true
+			})
+			expect(onDisk['files.exclude']).toEqual({
+				'**/.git': true,
+				'**/node_modules': true
+			})
+			expect(onDisk['files.watcherExclude']).toEqual({
+				'**/node_modules/**': true
+			})
+		})
+
+		it('creates and non-destructively updates .cursorignore excluding node_modules', () => {
+			const cursorIgnorePath = resolve(tempDir, '.cursorignore')
+
+			// 1. Dry run does not write
+			const dryRes = updateCursorIgnore({ filePath: cursorIgnorePath, dryRun: true })
+			expect(dryRes.status).toBe('success')
+			expect(dryRes.changed).toBe(true)
+			expect(existsSync(cursorIgnorePath)).toBe(false)
+
+			// 2. Preserves existing entries when appending
+			writeFileSync(cursorIgnorePath, '.env\ndist/\n', 'utf-8')
+			const res = updateCursorIgnore({ filePath: cursorIgnorePath, dryRun: false })
+			expect(res.status).toBe('success')
+			expect(res.changed).toBe(true)
+			expect(res.added).toEqual(['node_modules/', '**/node_modules/'])
+
+			const content = readFileSync(cursorIgnorePath, 'utf-8')
+			expect(content).toContain('.env')
+			expect(content).toContain('dist/')
+			expect(content).toContain('node_modules/')
+			expect(content).toContain('**/node_modules/')
+
+			// 3. Idempotent when already present
+			const res2 = updateCursorIgnore({ filePath: cursorIgnorePath, dryRun: false })
+			expect(res2.changed).toBe(false)
+			expect(res2.added).toEqual([])
+			expect(readFileSync(cursorIgnorePath, 'utf-8')).toBe(content)
 		})
 
 		it('safely merges with JSONC files containing comments without data loss', () => {
@@ -213,15 +322,47 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 	})
 
 	describe('scaffoldAgentFiles & injectPackageScript', () => {
-		it('creates AGENTS.md and rules.md only when missing', () => {
+		it('creates AGENTS.md and rules.md with explicit node_modules prohibition only when missing', () => {
 			const res1 = scaffoldAgentFiles({ projectRoot: tempDir, dryRun: false })
 			expect(res1.created).toContain('AGENTS.md')
 			expect(res1.created).toContain('.agents/rules/rules.md')
+
+			const agentsMd = readFileSync(resolve(tempDir, 'AGENTS.md'), 'utf-8')
+			expect(agentsMd).toContain('node_modules')
+			expect(agentsMd).toMatch(/NEVER read, list, search, or inspect/i)
+
+			const rulesMd = readFileSync(resolve(tempDir, '.agents/rules/rules.md'), 'utf-8')
+			expect(rulesMd).toContain('node_modules')
+			expect(rulesMd).toMatch(/NEVER read, list, search, or inspect/i)
 
 			const res2 = scaffoldAgentFiles({ projectRoot: tempDir, dryRun: false })
 			expect(res2.skipped).toContain('AGENTS.md')
 			expect(res2.skipped).toContain('.agents/rules/rules.md')
 			expect(res2.created.length).toBe(0)
+		})
+
+		it('scaffolds node_modules prohibition rules and IDE AI exclusions end-to-end with --all', async () => {
+			const exitCode = await runAiInit({
+				projectRoot: tempDir,
+				args: ['--all']
+			})
+			expect(exitCode).toBe(0)
+
+			expect(readFileSync(resolve(tempDir, 'AGENTS.md'), 'utf-8')).toContain('node_modules')
+			expect(readFileSync(resolve(tempDir, '.agents/rules/rules.md'), 'utf-8')).toContain('node_modules')
+
+			const cursorIgnore = readFileSync(resolve(tempDir, '.cursorignore'), 'utf-8')
+			expect(cursorIgnore).toContain('node_modules/')
+			expect(cursorIgnore).toContain('**/node_modules/')
+
+			const vscodeSettings = JSON.parse(readFileSync(resolve(tempDir, '.vscode/settings.json'), 'utf-8'))
+			expect(vscodeSettings['search.exclude']?.['**/node_modules']).toBe(true)
+			expect(vscodeSettings['files.exclude']?.['**/node_modules']).toBe(true)
+			expect(vscodeSettings['files.watcherExclude']?.['**/node_modules/**']).toBe(true)
+			expect(existsSync(resolve(tempDir, '.continuerules'))).toBe(true)
+			expect(existsSync(resolve(tempDir, '.continue/mcpServers/katlux.yaml'))).toBe(true)
+			expect(existsSync(resolve(tempDir, '.clinerules'))).toBe(true)
+			expect(existsSync(resolve(tempDir, '.github/copilot-instructions.md'))).toBe(true)
 		})
 
 		it('injects ai:check script into package.json preserving formatting', () => {
@@ -378,19 +519,257 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			expect(mcpCmd.args[3]).toBe('--json')
 		})
 
-		it('reads companion mcpVersion from consumer node_modules when present', () => {
+		it('ignores consumer node_modules and resolves mcpVersion from consumer package.json and lockfiles instead', () => {
+			const corePkg = JSON.parse(readFileSync(resolve(__dirname, '../../packages/katlux-mcp-core/package.json'), 'utf-8'))
 			const consumerMcpDir = resolve(tempDir, 'node_modules/@katlux/mcp-core')
 			mkdirSync(consumerMcpDir, { recursive: true })
 			writeFileSync(resolve(consumerMcpDir, 'package.json'), JSON.stringify({
 				name: '@katlux/mcp-core',
-				version: '0.2.0-custom.9'
+				version: '0.9.9-forbidden'
 			}))
 
-			const { mcpVersion } = resolvePackageVersions(tempDir)
-			expect(mcpVersion).toBe('0.2.0-custom.9')
+			// Without consumer package.json/lockfile, node_modules must NOT be read
+			const fallbackVersions = resolvePackageVersions(tempDir)
+			expect(fallbackVersions.mcpVersion).toBe(corePkg.version)
+			expect(fallbackVersions.mcpVersion).not.toBe('0.9.9-forbidden')
 
-			const mcpCmd = resolveMcpCommand(tempDir)
-			expect(mcpCmd.args[1]).toBe('@katlux/mcp-core@0.2.0-custom.9')
+			// Resolves from consumer package.json when declared
+			writeFileSync(resolve(tempDir, 'package.json'), JSON.stringify({
+				name: 'consumer-app',
+				devDependencies: {
+					'@katlux/mcp-core': '^0.2.0-declared.1'
+				}
+			}))
+			expect(resolvePackageVersions(tempDir).mcpVersion).toBe('0.2.0-declared.1')
+			expect(resolveMcpCommand(tempDir).args[1]).toBe('@katlux/mcp-core@0.2.0-declared.1')
+
+			// Lockfile exact version takes precedence over package.json range and never reads node_modules
+			writeFileSync(resolve(tempDir, 'package-lock.json'), JSON.stringify({
+				name: 'consumer-app',
+				lockfileVersion: 3,
+				packages: {
+					'node_modules/@katlux/mcp-core': {
+						version: '0.2.0-locked.2'
+					}
+				}
+			}))
+			expect(resolvePackageVersions(tempDir).mcpVersion).toBe('0.2.0-locked.2')
+			expect(resolveMcpCommand(tempDir).args[1]).toBe('@katlux/mcp-core@0.2.0-locked.2')
+		})
+
+		it('resolves mcpVersion from pnpm-lock.yaml and yarn.lock without reading node_modules', () => {
+			writeFileSync(resolve(tempDir, 'pnpm-lock.yaml'), `lockfileVersion: '9.0'
+packages:
+  '@katlux/mcp-core@0.3.0-pnpm.1':
+    resolution: {integrity: sha512-test}
+`)
+			expect(resolvePackageVersions(tempDir).mcpVersion).toBe('0.3.0-pnpm.1')
+			rmSync(resolve(tempDir, 'pnpm-lock.yaml'))
+
+			writeFileSync(resolve(tempDir, 'yarn.lock'), `# yarn lockfile v1
+"@katlux/mcp-core@^0.3.0-yarn.1":
+  version "0.3.0-yarn.1"
+`)
+			expect(resolvePackageVersions(tempDir).mcpVersion).toBe('0.3.0-yarn.1')
+			expect(resolvePackageVersions(tempDir).mcpHelperVersion).toBe('0.3.0-yarn.1')
+			expect(resolvePackageVersions(tempDir).mcpWorkflowVersion).toBe('0.3.0-yarn.1')
+		})
+
+		it('propagates consumer pinned versions consistently across all IDE configs generated by runAiInit --all', async () => {
+			writeFileSync(resolve(tempDir, 'package.json'), JSON.stringify({
+				name: 'consumer-nuxt-app',
+				devDependencies: {
+					'@katlux/mcp-helper': '^0.5.0-alpha.2'
+				}
+			}))
+			writeFileSync(resolve(tempDir, 'package-lock.json'), JSON.stringify({
+				name: 'consumer-nuxt-app',
+				lockfileVersion: 3,
+				packages: {
+					'node_modules/@katlux/mcp-core': { version: '0.5.0-locked.9' },
+					'node_modules/@katlux/mcp-helper': { version: '0.5.0-locked.9' },
+					'node_modules/@katlux/mcp-workflow': { version: '0.5.0-locked.9' }
+				}
+			}))
+
+			const exitCode = await runAiInit({ projectRoot: tempDir, args: ['--all'] })
+			expect(exitCode).toBe(0)
+
+			const expectedArgs = [
+				'-y',
+				'-p', '@katlux/mcp-core@0.5.0-locked.9',
+				'-p', '@katlux/mcp-helper@0.5.0-locked.9',
+				'-p', '@katlux/mcp-workflow@0.5.0-locked.9',
+				'katlux-mcp-core',
+				'--plugin', '@katlux/mcp-helper',
+				'--plugin', '@katlux/mcp-workflow'
+			]
+
+			const agentsCfg = JSON.parse(readFileSync(resolve(tempDir, '.agents/mcp_config.json'), 'utf-8'))
+			const cursorCfg = JSON.parse(readFileSync(resolve(tempDir, '.cursor/mcp.json'), 'utf-8'))
+			const vscodeCfg = JSON.parse(readFileSync(resolve(tempDir, '.vscode/mcp.json'), 'utf-8'))
+			const continueYaml = readFileSync(resolve(tempDir, '.continue/mcpServers/katlux.yaml'), 'utf-8')
+
+			expect(agentsCfg.mcpServers.katlux.args).toEqual(expectedArgs)
+			expect(cursorCfg.mcpServers.katlux.args).toEqual(expectedArgs)
+			expect(vscodeCfg.servers.katlux.args).toEqual(expectedArgs)
+			expect(continueYaml).toContain('"@katlux/mcp-core@0.5.0-locked.9"')
+			expect(continueYaml).toContain('"@katlux/mcp-helper@0.5.0-locked.9"')
+			expect(continueYaml).toContain('"@katlux/mcp-workflow@0.5.0-locked.9"')
+			expect(continueYaml).toContain('- katlux-mcp-core')
+			expect(continueYaml).toContain('- --plugin')
+		})
+	})
+
+	describe('Local AI Cheat Card & VS Code Local AI Rules (Continue, Cline/Roo, Copilot)', () => {
+		it('enforces the ~350-token budget and includes all required Katlux rules and MCP triggers', () => {
+			const cheatCard = buildKatluxLocalCheatCard()
+			const estimatedAt375 = estimateTokens(cheatCard)
+			const estimatedAt400 = Math.ceil(cheatCard.length / 4)
+
+			expect(estimatedAt375).toBeLessThanOrEqual(350)
+			expect(estimatedAt400).toBeLessThanOrEqual(350)
+			expect(estimatedAt375).toBeGreaterThanOrEqual(200)
+
+			// Zero-Import, Pug + CSS variable standards, node_modules ban
+			expect(cheatCard).toContain('Zero-Import')
+			expect(cheatCard).toContain('auto-imported')
+			expect(cheatCard).toContain('NEVER import in .vue')
+			expect(cheatCard).toContain('<template lang="pug">')
+			expect(cheatCard).toContain('var(--primary-500)')
+			expect(cheatCard).toContain('var(--border-radius-md)')
+			expect(cheatCard).toContain('[data-preset~="name"]')
+			expect(cheatCard).toContain('node_modules/**')
+
+			// Core K* components & C*DataProvider classes
+			expect(cheatCard).toContain('KDatatable')
+			expect(cheatCard).toContain('KModal')
+			expect(cheatCard).toContain('KButton')
+			expect(cheatCard).toContain('CFlatClientDataProvider')
+			expect(cheatCard).toContain('CAPIFlatClientDataProvider')
+			expect(cheatCard).toContain('CAPIFlatServerDataProvider')
+			expect(cheatCard).toContain('CTreeClientDataProvider')
+			expect(cheatCard).toContain('CAPITreeServerDataProvider')
+			expect(cheatCard).toContain(':dataProvider="p"')
+
+			// Direct MCP tool call examples
+			expect(cheatCard).toContain('katlux_query')
+			expect(cheatCard).toContain('katlux_inspect_project')
+			expect(cheatCard).toContain('katlux_scaffold')
+			expect(cheatCard).toContain('katlux_validate_code')
+		})
+
+		it('generates Continue (.continuerules + .continue/mcpServers/katlux.yaml) when --continue is passed', async () => {
+			const { mcpVersion } = resolvePackageVersions(tempDir)
+			const exitCode = await runAiInit({ projectRoot: tempDir, args: ['--continue'] })
+			expect(exitCode).toBe(0)
+
+			const expectedCard = buildKatluxLocalCheatCard()
+			expect(readFileSync(resolve(tempDir, '.continuerules'), 'utf-8')).toBe(expectedCard)
+
+			const yaml = readFileSync(resolve(tempDir, '.continue/mcpServers/katlux.yaml'), 'utf-8')
+			expect(yaml).toContain('schema: v1')
+			expect(yaml).toContain('mcpServers:')
+			expect(yaml).toContain('- name: katlux')
+			expect(yaml).toContain(`"@katlux/mcp-core@${mcpVersion}"`)
+			expect(yaml).toContain(`"@katlux/mcp-helper@${mcpVersion}"`)
+			expect(yaml).toContain(`"@katlux/mcp-workflow@${mcpVersion}"`)
+			expect(yaml).toContain('- katlux-mcp-core')
+			expect(yaml).toContain('- --plugin')
+
+			expect(existsSync(resolve(tempDir, '.clinerules'))).toBe(false)
+			expect(existsSync(resolve(tempDir, '.github/copilot-instructions.md'))).toBe(false)
+			expect(existsSync(resolve(tempDir, '.vscode'))).toBe(false)
+		})
+
+		it('generates .clinerules when --cline is passed', async () => {
+			const exitCode = await runAiInit({ projectRoot: tempDir, args: ['--cline'] })
+			expect(exitCode).toBe(0)
+
+			expect(readFileSync(resolve(tempDir, '.clinerules'), 'utf-8')).toBe(buildKatluxLocalCheatCard())
+			expect(existsSync(resolve(tempDir, '.continuerules'))).toBe(false)
+			expect(existsSync(resolve(tempDir, '.continue/mcpServers/katlux.yaml'))).toBe(false)
+			expect(existsSync(resolve(tempDir, '.github/copilot-instructions.md'))).toBe(false)
+		})
+
+		it('generates all local AI targets with --local and integrates cleanly with --vscode', async () => {
+			const localExit = await runAiInit({ projectRoot: tempDir, args: ['--local'] })
+			expect(localExit).toBe(0)
+
+			const expectedCard = buildKatluxLocalCheatCard()
+			expect(readFileSync(resolve(tempDir, '.continuerules'), 'utf-8')).toBe(expectedCard)
+			expect(readFileSync(resolve(tempDir, '.clinerules'), 'utf-8')).toBe(expectedCard)
+			expect(readFileSync(resolve(tempDir, '.github/copilot-instructions.md'), 'utf-8')).toBe(expectedCard)
+			expect(existsSync(resolve(tempDir, '.continue/mcpServers/katlux.yaml'))).toBe(true)
+			expect(existsSync(resolve(tempDir, '.vscode/mcp.json'))).toBe(false)
+
+			const vscodeDir = resolve(tempDir, 'vscode-proj')
+			mkdirSync(vscodeDir, { recursive: true })
+			const vscodeExit = await runAiInit({ projectRoot: vscodeDir, args: ['--vscode'] })
+			expect(vscodeExit).toBe(0)
+			expect(existsSync(resolve(vscodeDir, '.vscode/mcp.json'))).toBe(true)
+			expect(existsSync(resolve(vscodeDir, '.vscode/settings.json'))).toBe(true)
+			expect(readFileSync(resolve(vscodeDir, '.continuerules'), 'utf-8')).toBe(expectedCard)
+			expect(readFileSync(resolve(vscodeDir, '.clinerules'), 'utf-8')).toBe(expectedCard)
+			expect(readFileSync(resolve(vscodeDir, '.github/copilot-instructions.md'), 'utf-8')).toBe(expectedCard)
+			expect(existsSync(resolve(vscodeDir, '.continue/mcpServers/katlux.yaml'))).toBe(true)
+		})
+
+		it('preserves existing user-customized rule files non-destructively unless --force is passed and respects --dry-run', async () => {
+			// Dry-run does not create files
+			const dryExit = await runAiInit({ projectRoot: tempDir, args: ['--local', '--dry-run'] })
+			expect(dryExit).toBe(0)
+			expect(existsSync(resolve(tempDir, '.continuerules'))).toBe(false)
+			expect(existsSync(resolve(tempDir, '.continue/mcpServers/katlux.yaml'))).toBe(false)
+			expect(existsSync(resolve(tempDir, '.clinerules'))).toBe(false)
+			expect(existsSync(resolve(tempDir, '.github/copilot-instructions.md'))).toBe(false)
+
+			// Seed custom rule files
+			mkdirSync(resolve(tempDir, '.continue/mcpServers'), { recursive: true })
+			mkdirSync(resolve(tempDir, '.github'), { recursive: true })
+			const customContinue = '# Custom Continue Rules\nUse custom store.\n'
+			const customYaml = 'name: Custom Katlux\nversion: 0.0.1\nschema: v1\n'
+			const customCline = '# Custom Cline Rules\n'
+			const customCopilot = '# Custom Copilot Instructions\n'
+
+			writeFileSync(resolve(tempDir, '.continuerules'), customContinue, 'utf-8')
+			writeFileSync(resolve(tempDir, '.continue/mcpServers/katlux.yaml'), customYaml, 'utf-8')
+			writeFileSync(resolve(tempDir, '.clinerules'), customCline, 'utf-8')
+			writeFileSync(resolve(tempDir, '.github/copilot-instructions.md'), customCopilot, 'utf-8')
+
+			// Without --force, all customized files are preserved
+			const resPreserve = scaffoldLocalAiRules({
+				projectRoot: tempDir,
+				withContinue: true,
+				withCline: true,
+				withCopilot: true,
+				mcpVersion: '0.1.0-alpha.28',
+				force: false,
+				dryRun: false
+			})
+			expect(resPreserve.created).toEqual([])
+			expect(resPreserve.overwritten).toEqual([])
+			expect(resPreserve.preserved).toEqual([
+				'.continuerules',
+				'.continue/mcpServers/katlux.yaml',
+				'.clinerules',
+				'.github/copilot-instructions.md'
+			])
+			expect(readFileSync(resolve(tempDir, '.continuerules'), 'utf-8')).toBe(customContinue)
+			expect(readFileSync(resolve(tempDir, '.continue/mcpServers/katlux.yaml'), 'utf-8')).toBe(customYaml)
+			expect(readFileSync(resolve(tempDir, '.clinerules'), 'utf-8')).toBe(customCline)
+			expect(readFileSync(resolve(tempDir, '.github/copilot-instructions.md'), 'utf-8')).toBe(customCopilot)
+
+			// With --force, files are overwritten
+			const forceExit = await runAiInit({ projectRoot: tempDir, args: ['--local', '--force'] })
+			expect(forceExit).toBe(0)
+			const expectedCard = buildKatluxLocalCheatCard()
+			expect(readFileSync(resolve(tempDir, '.continuerules'), 'utf-8')).toBe(expectedCard)
+			expect(readFileSync(resolve(tempDir, '.clinerules'), 'utf-8')).toBe(expectedCard)
+			expect(readFileSync(resolve(tempDir, '.github/copilot-instructions.md'), 'utf-8')).toBe(expectedCard)
+			expect(readFileSync(resolve(tempDir, '.continue/mcpServers/katlux.yaml'), 'utf-8')).toBe(
+				buildContinueMcpYaml({ mcpVersion: resolvePackageVersions(tempDir).mcpVersion, isMonorepo: false })
+			)
 		})
 	})
 })

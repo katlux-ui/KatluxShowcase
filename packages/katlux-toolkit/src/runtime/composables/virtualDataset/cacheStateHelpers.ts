@@ -232,3 +232,80 @@ export function classifyVirtualStateChange(params: {
 	return 'invalidate'
 }
 
+/**
+ * Formats an unknown dataset/window fetch error into a displayable message with i18n fallback.
+ */
+export function formatVirtualErrorMessage(err: unknown, fallback: string): string {
+	if (err instanceof Error && err.message.trim().length > 0) {
+		return err.message
+	}
+	if (typeof err === 'string' && err.trim().length > 0) {
+		return err
+	}
+	if (err && typeof err === 'object' && 'message' in err) {
+		const msg = (err as { message?: unknown }).message
+		if (typeof msg === 'string' && msg.trim().length > 0) {
+			return msg
+		}
+	}
+	return fallback
+}
+
+/**
+ * Derives the 1-based page number corresponding to the top-most visible item in a virtual viewport.
+ */
+export function deriveVirtualCurrentPage<T>(params: {
+	scrollTop: number
+	totalCount: number
+	pageSize: number
+	itemHeight: number | ((item: T, index: number) => number) | undefined
+	getItem?: (index: number) => T | undefined
+	columns?: number
+}): number {
+	const { scrollTop, totalCount, pageSize, itemHeight, getItem, columns } = params
+	if (totalCount <= 0 || pageSize <= 0 || scrollTop <= 0) {
+		return 1
+	}
+
+	const colCount = typeof columns === 'number' && Number.isFinite(columns) && columns > 1 ? Math.floor(columns) : 1
+	let firstVisibleIndex = 0
+
+	if (typeof itemHeight === 'function' && colCount <= 1) {
+		let acc = 0
+		for (let i = 0; i < totalCount; i++) {
+			const rawH = itemHeight(getItem?.(i) as T, i)
+			const h = typeof rawH === 'number' && Number.isFinite(rawH) && rawH > 0 ? rawH : 40
+			acc += h
+			if (acc > scrollTop) {
+				firstVisibleIndex = i
+				break
+			}
+			firstVisibleIndex = i
+		}
+	} else {
+		const h = typeof itemHeight === 'number' && Number.isFinite(itemHeight) && itemHeight > 0 ? itemHeight : 40
+		const firstRow = Math.max(0, Math.floor(scrollTop / h))
+		firstVisibleIndex = Math.min(totalCount - 1, firstRow * colCount)
+	}
+
+	return Math.floor(firstVisibleIndex / pageSize) + 1
+}
+
+/**
+ * Resolves clamped page number and target item index when seeking a virtual viewport by page.
+ */
+export function resolveVirtualSeekTarget(
+	page: number,
+	pageSize: number,
+	totalCount: number
+): { clampedPage: number; targetIndex: number } {
+	const safePage = Number.isFinite(page) && page >= 1 ? Math.floor(page) : 1
+	const safeSize = Number.isFinite(pageSize) && pageSize > 0 ? pageSize : 10
+	const maxPage = totalCount > 0 ? Math.max(1, Math.ceil(totalCount / safeSize)) : safePage
+	const clampedPage = Math.min(safePage, maxPage)
+	return {
+		clampedPage,
+		targetIndex: (clampedPage - 1) * safeSize
+	}
+}
+

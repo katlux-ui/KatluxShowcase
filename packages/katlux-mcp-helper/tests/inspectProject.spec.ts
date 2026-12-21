@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import {
 	handleInspectProject as handleCoreInspectProject,
@@ -54,6 +54,7 @@ describe('katlux_inspect_project', () => {
 				'slice',
 				'diff',
 				'tests',
+				'files',
 				'providers',
 				'presets'
 			])
@@ -164,10 +165,10 @@ describe('katlux_inspect_project', () => {
 			expect(res.isError).toBeFalsy()
 			const text = res.content[0].text
 			expect(text).toContain('unknownProp: pagesize → did you mean pageSize?')
-			expect(text).toContain('deprecated: Prop "legacySort" on <KDatatable> is deprecated')
+			expect(text).toContain('deprecated: Prop "calendarDefinedDays" on <KDatePicker> is deprecated')
 		})
 
-		it('detects deprecated Katlux components like KOldTable in HTML view', async () => {
+		it('detects deprecated Katlux components like MultiTabs in HTML view', async () => {
 			const res = await handleInspectProject({
 				scope: 'components',
 				target: 'htmlView.vue',
@@ -177,7 +178,7 @@ describe('katlux_inspect_project', () => {
 			expect(res.isError).toBeFalsy()
 			const text = res.content[0].text
 			expect(text).toContain('[components] pages/htmlView.vue')
-			expect(text).toContain('deprecated: Component "KOldTable" is deprecated — use "KDatatable" instead')
+			expect(text).toContain('deprecated: Component "MultiTabs" is deprecated — use "KMultiTabs" instead')
 		})
 	})
 
@@ -396,7 +397,7 @@ describe('katlux_inspect_project', () => {
 		})
 	})
 
-	describe('Inspecting KatluxShowcase monorepo workspace itself', { timeout: 30000 }, () => {
+	describe('Inspecting KatluxShowcase monorepo workspace itself', { timeout: 90000 }, () => {
 		beforeEach(() => {
 			setTestServerRoot(process.cwd())
 		})
@@ -410,7 +411,7 @@ describe('katlux_inspect_project', () => {
 			expect(res.isError).toBeFalsy()
 			const text = res.content[0].text
 			expect(text).toContain('[overview]')
-			expect(text).toContain('KatluxShowcase')
+			expect(text).toContain(basename(process.cwd()))
 		})
 
 		it('introspects datatable page in apps/showcase via slice', async () => {

@@ -62,8 +62,33 @@ export interface IRowCountMeta {
 	refillPagesFetched: number
 }
 
+export type TQueryTransportMethod = 'GET' | 'POST'
+export type TFilterTransportMode = 'query' | 'body' | 'auto'
+
 export interface IDataProviderOptions {
 	apiUrl?: string
+	/**
+	 * Optional dedicated endpoint URL used when remote server providers transmit read queries via `POST` JSON body
+	 * (`queryMethod: 'POST'`, `filterTransport: 'body'`, or `filterTransport: 'auto'` above `queryLengthThreshold`),
+	 * avoiding REST `POST` collisions with `create()` on `apiUrl`. Defaults to `apiUrl` when omitted.
+	 */
+	queryUrl?: string
+	/**
+	 * HTTP method used by `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider` for paginated/filtered query requests.
+	 * Defaults to `'GET'` (URL query string). Set to `'POST'` (or configure `filterTransport`) to send query payloads in the JSON body.
+	 */
+	queryMethod?: TQueryTransportMethod
+	/**
+	 * Opt-in query/filter transport mode for `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider`:
+	 * - `'query'` (default): send parameters in the `GET` URL query string.
+	 * - `'body'`: send parameters in the `POST` JSON request body (`{ pageNumber, pageSize, filter, sortList, ... }`).
+	 * - `'auto'`: send via `GET` unless the resolved URL exceeds `queryLengthThreshold` characters, then switch to `POST` JSON body.
+	 */
+	filterTransport?: TFilterTransportMode
+	/**
+	 * Character-length threshold used when `filterTransport` is `'auto'` (defaults to `2048` characters).
+	 */
+	queryLengthThreshold?: number
 	idKey?: string
 	fields?: string[]
 	filter?: IDataFilter

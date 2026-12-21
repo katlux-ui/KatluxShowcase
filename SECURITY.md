@@ -50,3 +50,13 @@ If you discover a security vulnerability in any `@katlux/*` package or in this r
 - **Blind Indexing & Searchable Encryption**: Blind indexes and searchable encryption tokens intentionally trade off strict indistinguishability for queryability. A compromised or honest-but-curious server may observe equality patterns, frequency distributions, or query access patterns on indexed fields.
 - **Transport & Runtime**: Client-side encryption does not replace TLS, authentication, authorization, or standard web application security controls (such as XSS and CSRF protections).
 
+### Alpha Encryption Format & Migration Policy
+
+The Katlux encrypted envelope (`IEncryptedPayload`), KDF defaults, AAD binding scheme, streaming header format, and blind-index token format are **not frozen** during the `@alpha` phase and may change between alpha releases.
+
+Whenever a release modifies the encrypted data format:
+1. **Self-Describing Envelope Metadata**: Stored envelopes retain the metadata required to decrypt and upgrade historical records—algorithm (`alg`), key identifier (`kid`), KDF parameters (`kdf`, `iter`, `salt`), AAD binding & scheme (`aad`, `aadScheme`), and blind-index / trigram version & scheme columns (`*_bidx_version`, `*_bidx_scheme`, `*_trigrams_version`, `*_trigrams_scheme`).
+2. **Supported & Tested Migration Path**: Every format change ships with a documented, regression-tested upgrade path using `reencryptDataset` / `reencryptBatch`, `CKeyManager` key rotation, and blind-index re-tokenization (supporting dry-run validation, cursor resumption, and optimistic concurrency conflict handling).
+3. **Changelog Flagging**: Releases that alter the encrypted data format are explicitly tagged with `[Encryption Format]` in [CHANGELOG.md](./CHANGELOG.md), alongside upgrade instructions in the [Migrating Encrypted Data Between Katlux Versions](./apps/showcase/pages/providers/encryption/migration.vue) guide.
+
+

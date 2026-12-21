@@ -23,7 +23,7 @@
 						.pillar-header
 							.pillar-icon.theme-bg-ai-mcp 🤖
 							h3.pillar-title Model Context Protocol (MCP)
-					p.pillar-desc Instead of pasting entire files into prompt context, #[code @katlux/mcp] lets your AI assistant fetch exact component schemas, design tokens, and project slice introspection on-demand.
+					p.pillar-desc Instead of pasting entire files into prompt context, #[code @katlux/mcp-core] + #[code @katlux/mcp-helper] let your AI assistant fetch exact component schemas, design tokens, and project slice introspection on-demand.
 					ul.features-list
 						li Single polymorphic query via #[code katlux_query]
 						li Self-correction linting via #[code katlux_validate_code]
@@ -165,19 +165,20 @@
 								})
 
 					KAccordionItem(title="🤖 Tooling for AI Assistants & MCP")
-						p Katlux provides surgical tooling for AI assistants (GitHub Copilot in VS Code, Cursor, Antigravity, Claude Desktop). Through the official #[code @katlux/mcp] server, your AI assistant directly queries component props, design tokens, and project slices without polluting conversation context.
+						p Katlux provides surgical tooling for AI assistants (GitHub Copilot in VS Code, Cursor, Antigravity, Claude Desktop). Through the modular #[code @katlux/mcp-core] host with its companion #[code @katlux/mcp-helper] and #[code @katlux/mcp-workflow] plugins, your AI assistant directly queries component props, design tokens, and project slices without polluting conversation context.
 
 						h4 Automated IDE Setup
-						p Run the CLI command in your project root to automatically generate and link the MCP configuration and enable automatic startup settings for your IDE:
+						p Run the CLI command in your project root to automatically generate pinned IDE MCP configurations and enable automatic startup settings for your IDE:
 						CodeBlock(lang="bash")
 							pre(v-pre).
 								# Configure VS Code (creates .vscode/mcp.json & enables autostart in .vscode/settings.json)
-								npx @katlux/toolkit katlux-ai-init --vscode
+								npx @katlux/toolkit@alpha katlux-ai-init --vscode
 
 								# Or configure all IDEs (.vscode, .cursor, .agents)
-								npx @katlux/toolkit katlux-ai-init --all
+								npx @katlux/toolkit@alpha katlux-ai-init --all
 
-						h4 Manual Configuration
+						h4 Manual Configuration (Pinned Companion Plugins)
+						p Replace #[code &lt;version&gt;] with the exact matching version from your #[code package.json] or lockfile (or run #[code katlux-ai-init] above to pin it automatically):
 						KTabs
 							KTabItem(title="VS Code / GitHub Copilot" :isOpen="true")
 								p 1. Create or update #[code .vscode/mcp.json]:
@@ -188,7 +189,15 @@
 										    "katlux": {
 										      "type": "stdio",
 										      "command": "npx",
-										      "args": ["-y", "@katlux/mcp@alpha"]
+										      "args": [
+										        "-y",
+										        "-p", "@katlux/mcp-core@&lt;version&gt;",
+										        "-p", "@katlux/mcp-helper@&lt;version&gt;",
+										        "-p", "@katlux/mcp-workflow@&lt;version&gt;",
+										        "katlux-mcp-core",
+										        "--plugin", "@katlux/mcp-helper",
+										        "--plugin", "@katlux/mcp-workflow"
+										      ]
 										    }
 										  }
 										}
@@ -208,19 +217,36 @@
 										  "mcpServers": {
 										    "katlux": {
 										      "command": "npx",
-										      "args": ["-y", "@katlux/mcp@alpha"]
+										      "args": [
+										        "-y",
+										        "-p", "@katlux/mcp-core@&lt;version&gt;",
+										        "-p", "@katlux/mcp-helper@&lt;version&gt;",
+										        "-p", "@katlux/mcp-workflow@&lt;version&gt;",
+										        "katlux-mcp-core",
+										        "--plugin", "@katlux/mcp-helper",
+										        "--plugin", "@katlux/mcp-workflow"
+										      ]
 										    }
 										  }
 										}
 							KTabItem(title="Claude Desktop")
-								p Add to your #[code claude_desktop_config.json]:
+								p Add to your #[code claude_desktop_config.json] (include #[code cwd] when launching from #[code $HOME] or #[code /]):
 								CodeBlock(lang="json")
 									pre(v-pre).
 										{
 										  "mcpServers": {
 										    "katlux": {
 										      "command": "npx",
-										      "args": ["-y", "@katlux/mcp@alpha"]
+										      "cwd": "/path/to/your-project",
+										      "args": [
+										        "-y",
+										        "-p", "@katlux/mcp-core@&lt;version&gt;",
+										        "-p", "@katlux/mcp-helper@&lt;version&gt;",
+										        "-p", "@katlux/mcp-workflow@&lt;version&gt;",
+										        "katlux-mcp-core",
+										        "--plugin", "@katlux/mcp-helper",
+										        "--plugin", "@katlux/mcp-workflow"
+										      ]
 										    }
 										  }
 										}

@@ -2,6 +2,7 @@
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![Release Channel](https://img.shields.io/badge/channel-alpha-orange.svg)](./CHANGELOG.md)
+[![CI](https://github.com/katlux-ui/KatluxShowcase/actions/workflows/ci.yml/badge.svg)](https://github.com/katlux-ui/KatluxShowcase/actions/workflows/ci.yml)
 
 **Katlux** is a modern, high-performance UI toolkit, reactive data provider engine, and stacked theming framework for **Nuxt 3 / Vue 3** applications.
 
@@ -111,15 +112,17 @@ Re-run the command at any time to pull the latest version of the skills.
 
 - **GitHub Repository**: [https://github.com/katlux-ui/KatluxShowcase](https://github.com/katlux-ui/KatluxShowcase)
 - **Contributing Guide**: [CONTRIBUTING.md](./CONTRIBUTING.md)
+- **Code of Conduct**: [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)
 - **Security Policy**: [SECURITY.md](./SECURITY.md)
+- **Support**: [.github/SUPPORT.md](./.github/SUPPORT.md)
 - **Changelog & Migration Guide**: [CHANGELOG.md](./CHANGELOG.md)
 - **Interactive Showcase**: Run `npm run dev` in this monorepo to view component documentation and live examples.
 
 ### Local Development & Fresh Clone Setup
-When cloning this repository fresh, initialize package stubs and Nuxt type definitions before running the full test suite:
+When cloning this repository fresh, build the workspace packages before running the full test suite:
 ```bash
 npm install
-npm run dev:packages   # Prepares stubbed package builds and .nuxt types
+npm run build:packages # Builds workspace packages and .nuxt types
 npm run ai:check       # Runs fast monorepo typechecks & lint checks
 npm run ai:test        # Runs full unit/page suite (error-only output)
 ```
@@ -165,11 +168,11 @@ npm run ai:test        # Runs full unit/page suite (error-only output)
 | `npm run build:packages` | Builds all workspace packages |
 | `npm run build:showcase` | Builds `@katlux/showcase` |
 | `npm run lint` | Prepares Nuxt types and runs ESLint (`--quiet`) |
-| `npm run typecheck:all` | Runs `vue-tsc` / `tsc` across root, providers, MCP packages, and showcase |
-| `npm run verify` | Builds packages & showcase, runs `typecheck:all`, and runs `ai:test` |
-| `npm run verify:full` | Full build, `typecheck:all`, `npm test`, `test:e2e`, and `test:bdd` |
+| `npm run typecheck:all` | Runs `vue-tsc` / `tsc` across root, toolkit, providers, MCP packages, and showcase |
+| `npm run verify` | Builds packages & showcase, runs `lint`, `typecheck:all`, and `ai:test` |
+| `npm run verify:full` | Full build, `lint`, `typecheck:all`, `npm test`, `test:e2e`, and `test:bdd` |
 
 ## License & Trademark Policy
 
-The code in this repository is completely free and open-source under the **Apache 2.0 License**.
+The code in this repository is completely free and open-source under the [Apache 2.0 License](./LICENSE).
 However, **Katlux™** and the Katlux logo are unregistered trademarks of the Katlux project.

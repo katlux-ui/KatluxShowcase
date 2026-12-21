@@ -42,6 +42,12 @@ export interface IRequestOptions {
 	encryption?: IProviderEncryptionOptions
 	/** If true, returns raw response without decrypting, useful for DataProvider lazy page-level decryption */
 	skipDecryption?: boolean
+	/**
+	 * Marks a non-GET request (such as a `POST` JSON-body search query) as an idempotent read query.
+	 * Enables caching, in-flight deduplication, `lastUrl`/`lastOptions` tracking for `refresh()`,
+	 * `onDataReceived` emission, and bypasses mutation queue/notification and outer request-body wrapping.
+	 */
+	isQuery?: boolean
 	credentials?: RequestCredentials
 }
 
@@ -95,6 +101,56 @@ export interface InFlightSubscriber {
 	cleanup?: () => void
 	resolve: (val: unknown) => void
 	reject: (err: unknown) => void
+}
+
+export interface IRequestHeaderBag {
+	get?: (name: string) => string | null | undefined
+	cookie?: string
+	Cookie?: string
+	host?: string
+	Host?: string
+}
+
+export interface IRequestEventLike {
+	headers?: IRequestHeaderBag
+	node?: { req?: { headers?: Record<string, string | string[] | undefined> }; res?: unknown }
+	req?: { headers?: Record<string, string | string[] | undefined> }
+	context?: Record<string, unknown> & {
+		user?: unknown
+		auth?: unknown
+		tenant?: unknown
+		tenantId?: unknown
+	}
+}
+
+export interface IRequestContextLike {
+	event?: IRequestEventLike | TServerRequestEvent
+	ssrContext?: { event?: IRequestEventLike | TServerRequestEvent; payload?: { data?: Record<string, unknown> } }
+	payload?: { data?: Record<string, unknown> }
+	node?: { req?: { headers?: Record<string, string | string[] | undefined> }; res?: unknown }
+	req?: { headers?: Record<string, string | string[] | undefined> }
+	headers?: IRequestHeaderBag
+	isServer?: boolean
+	ssr?: boolean
+	user?: unknown
+	auth?: unknown
+	tenant?: unknown
+	tenantId?: unknown
+	[key: string]: unknown
+}
+
+export interface INodeCryptoLike {
+	createHash?: (alg: string) => { update: (str: string) => { digest: (enc: 'hex') => string } }
+}
+
+export type TAmbientGlobals = typeof globalThis & {
+	__non_webpack_require__?: (id: string) => INodeCryptoLike | undefined
+	useRequestHeaders?: (fields: string[]) => Record<string, string> | undefined
+	useRequestEvent?: () => IRequestEventLike | TServerRequestEvent | undefined
+	useNuxtApp?: () => { ssrContext?: { event?: IRequestEventLike | TServerRequestEvent } } | undefined
+	__katlux_event?: IRequestEventLike | TServerRequestEvent
+	__h3_event?: IRequestEventLike | TServerRequestEvent
+	__katlux_get_event?: () => IRequestEventLike | TServerRequestEvent | undefined
 }
 
 export interface InFlightBridge {

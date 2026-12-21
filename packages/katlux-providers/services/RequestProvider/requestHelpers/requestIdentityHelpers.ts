@@ -1,58 +1,14 @@
 import { getRequestHeader, type H3Event } from 'h3'
-import type { IRequestOptions, TServerRequestEvent } from '../../types'
+import type {
+	IRequestOptions,
+	IRequestEventLike,
+	IRequestContextLike,
+	INodeCryptoLike,
+	TAmbientGlobals
+} from '../../types'
 import type { IProviderEncryptionOptions, IEncryptionProvider, IEncryptionContext } from '../../EncryptionProvider/types'
 import { getSafeKeyIdentifier, getLruCacheEntry, setLruCacheEntry } from '../../EncryptionProvider/cryptoUtils'
 import { pickEncryptionContext } from '../../EncryptionProvider/encryptionHelpers'
-
-export interface IRequestHeaderBag {
-	get?: (name: string) => string | null | undefined
-	cookie?: string
-	Cookie?: string
-	host?: string
-	Host?: string
-}
-
-export interface IRequestEventLike {
-	headers?: IRequestHeaderBag
-	node?: { req?: { headers?: Record<string, string | string[] | undefined> }; res?: unknown }
-	req?: { headers?: Record<string, string | string[] | undefined> }
-	context?: Record<string, unknown> & {
-		user?: unknown
-		auth?: unknown
-		tenant?: unknown
-		tenantId?: unknown
-	}
-}
-
-export interface IRequestContextLike {
-	event?: IRequestEventLike | TServerRequestEvent
-	ssrContext?: { event?: IRequestEventLike | TServerRequestEvent; payload?: { data?: Record<string, unknown> } }
-	payload?: { data?: Record<string, unknown> }
-	node?: { req?: { headers?: Record<string, string | string[] | undefined> }; res?: unknown }
-	req?: { headers?: Record<string, string | string[] | undefined> }
-	headers?: IRequestHeaderBag
-	isServer?: boolean
-	ssr?: boolean
-	user?: unknown
-	auth?: unknown
-	tenant?: unknown
-	tenantId?: unknown
-	[key: string]: unknown
-}
-
-interface INodeCryptoLike {
-	createHash?: (alg: string) => { update: (str: string) => { digest: (enc: 'hex') => string } }
-}
-
-type TAmbientGlobals = typeof globalThis & {
-	__non_webpack_require__?: (id: string) => INodeCryptoLike | undefined
-	useRequestHeaders?: (fields: string[]) => Record<string, string> | undefined
-	useRequestEvent?: () => IRequestEventLike | TServerRequestEvent | undefined
-	useNuxtApp?: () => { ssrContext?: { event?: IRequestEventLike | TServerRequestEvent } } | undefined
-	__katlux_event?: IRequestEventLike | TServerRequestEvent
-	__h3_event?: IRequestEventLike | TServerRequestEvent
-	__katlux_get_event?: () => IRequestEventLike | TServerRequestEvent | undefined
-}
 
 function asRequestContext(ctx: unknown): IRequestContextLike | null {
 	return ctx && typeof ctx === 'object' ? (ctx as IRequestContextLike) : null
@@ -339,7 +295,32 @@ export function computeRequestUniqueKey(
 ): string {
 	const namespace = options?.cacheKey || defaultCacheKey
 	const { query, body, headers, method } = options || {}
-	const stableStringify = (val: unknown) => JSON.stringify(val === undefined ? null : val)
+	const stableStringify = (val: unknown, seen = new WeakSet<object>()): string => {
+		if (val === undefined || val === null) return 'null'
+		if (typeof val !== 'object') return JSON.stringify(val)
+		if (seen.has(val)) return '"[Circular]"'
+		if (Array.isArray(val)) {
+			seen.add(val)
+			const res = `[${val.map(v => (v === undefined ? 'null' : stableStringify(v, seen))).join(',')}]`
+			seen.delete(val)
+			return res
+		}
+		const proto = Object.getPrototypeOf(val)
+		if (proto !== Object.prototype && proto !== null) {
+			return JSON.stringify(val)
+		}
+		seen.add(val)
+		const keys = Object.keys(val as Record<string, unknown>).sort()
+		const entries: string[] = []
+		for (const k of keys) {
+			const v = (val as Record<string, unknown>)[k]
+			if (v !== undefined) {
+				entries.push(`${JSON.stringify(k)}:${stableStringify(v, seen)}`)
+			}
+		}
+		seen.delete(val)
+		return `{${entries.join(',')}}`
+	}
 
 	let authTenantIdentity = ''
 	const isServer = isServerContext(ctx)
@@ -418,7 +399,7 @@ export function computeRequestUniqueKey(
 		stableStringify(query || {}),
 		stableStringify(body || null),
 		stableStringify(headersForCache),
-		method || 'GET'
+		(method || 'GET').toUpperCase()
 	]
 	if (authTenantIdentity) {
 		parts.push(hashIdentity(authTenantIdentity))

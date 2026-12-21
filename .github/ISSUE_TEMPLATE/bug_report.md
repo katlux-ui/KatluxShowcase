@@ -17,6 +17,9 @@ Select all that apply:
 - [ ] `@katlux/preset-dark`
 - [ ] `@katlux/block-charts`
 - [ ] `@katlux/block-ecommerce`
+- [ ] `@katlux/mcp-core`
+- [ ] `@katlux/mcp-helper`
+- [ ] `@katlux/mcp-workflow`
 - [ ] Showcase app / Documentation
 
 **To Reproduce**
@@ -41,9 +44,9 @@ A clear and concise description of what you expected to happen.
 
 **Environment Info:**
  - OS: [e.g. Ubuntu 22.04, macOS Sonoma, Windows 11]
- - Node.js version: [e.g. 18.20.0, 20.12.0]
+ - Node.js version: [e.g. 20.19.0, 22.14.0]
  - Nuxt version: [e.g. 3.12.0]
- - Katlux package version: [e.g. 0.1.1-alpha.100]
+ - Katlux package version: [e.g. 0.1.1-alpha.149]
  - Browser: [e.g. Chrome, Firefox, Safari]
 
 **Additional context**

@@ -7,7 +7,9 @@ import {
 	handleBatch,
 	MAX_BATCH_CALLS,
 	MAX_SAFE_EXEC_PER_BATCH,
+	parseAllowExecCliFlag,
 	resetSafeExecRateLimiter,
+	resolveAllowExecEnv,
 	safeExec,
 	setTestServerRoot
 } from '../src/index.js'
@@ -205,5 +207,28 @@ describe('safeExec', () => {
 		expect(parsed.results[0].error).toContain('<untrusted-workspace-content>')
 		expect(parsed.results[0].error).toContain('Raw script failure output')
 		expect(parsed.results[0].error).toContain('</untrusted-workspace-content>')
+	})
+
+	it('parses --allow-exec CLI flag and KATLUX_MCP_ALLOW_EXEC env var with default off', () => {
+		const prev = process.env.KATLUX_MCP_ALLOW_EXEC
+		try {
+			delete process.env.KATLUX_MCP_ALLOW_EXEC
+			expect(resolveAllowExecEnv()).toBe(false)
+			expect(resolveAllowExecEnv('0')).toBe(false)
+			expect(resolveAllowExecEnv('false')).toBe(false)
+			expect(resolveAllowExecEnv('1')).toBe(true)
+			expect(resolveAllowExecEnv(' true ')).toBe(true)
+			expect(resolveAllowExecEnv('YES')).toBe(true)
+
+			expect(parseAllowExecCliFlag([])).toBeUndefined()
+			expect(parseAllowExecCliFlag(['--stats'])).toBeUndefined()
+			expect(parseAllowExecCliFlag(['--allow-exec'])).toBe(true)
+			expect(parseAllowExecCliFlag(['--allow-exec=true'])).toBe(true)
+			expect(parseAllowExecCliFlag(['--allow-exec=false'])).toBe(false)
+			expect(parseAllowExecCliFlag(['--', '--allow-exec'])).toBeUndefined()
+		} finally {
+			if (prev === undefined) delete process.env.KATLUX_MCP_ALLOW_EXEC
+			else process.env.KATLUX_MCP_ALLOW_EXEC = prev
+		}
 	})
 })

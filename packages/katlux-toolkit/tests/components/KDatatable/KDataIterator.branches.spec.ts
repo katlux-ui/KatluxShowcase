@@ -86,7 +86,6 @@ describe('KDataIterator.logic branch coverage', () => {
 
 		await wrapper.setProps({ selectAll: true })
 		expect(wrapper.vm.selectAll).toBe(true)
-		expect(wrapper.vm.selectedRows).toEqual([])
 
 		// Filter change resets selectAll & selectedRows and emits updates
 		await dp.setFilter({ name: 'A' } as any)
@@ -97,12 +96,16 @@ describe('KDataIterator.logic branch coverage', () => {
 		expect(emit).toHaveBeenCalledWith('update:selectedRows', [])
 		expect(emit).toHaveBeenCalledWith('update:filter', { name: 'A' })
 
-		// Direct selectAll toggle clears selectedRows and emits update:selectAll
-		wrapper.vm.selectedRows = [{ id: 1 }]
-		wrapper.vm.selectAll = true
+		// Command-driven dataset selectAll clears selectedRows and emits update:selectAll
+		wrapper.vm.setSelectAllScope('dataset')
+		wrapper.vm.setSelectedRows([{ id: 1 }])
+		emit.mockClear()
+		wrapper.vm.handleSelectAll()
 		await wrapper.vm.$nextTick()
+		expect(wrapper.vm.selectAll).toBe(true)
 		expect(wrapper.vm.selectedRows).toEqual([])
 		expect(emit).toHaveBeenCalledWith('update:selectAll', true)
+		expect(emit).toHaveBeenCalledWith('update:selectedRows', [])
 
 		wrapper.vm.setLayout('grid')
 		expect(wrapper.vm.activeLayout).toBe('grid')

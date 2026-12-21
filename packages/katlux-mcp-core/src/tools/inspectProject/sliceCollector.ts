@@ -10,7 +10,9 @@ import {
 	collectRelatedTests
 } from './helpers.js'
 import { flattenTestBlocks } from '../../introspection/analyzers/testAnalyzer.js'
+import { matchApiRoute } from '../../introspection/analyzers/routeAnalyzer.js'
 import { computeWorkingTreeDiff } from '../../introspection/git/semanticDiff.js'
+import { isWorkspaceManifestPath } from '../../introspection/scanner/packageManifest.js'
 import type {
 	IWorkspaceIndex,
 	IComponentUsageFact,
@@ -20,9 +22,25 @@ import type {
 	IEmbeddedQueryFact,
 	ITypeFact,
 	IWorkspaceI18nLocation,
+	IStyleRefLocation,
+	IStyleDiagnostic,
+	ICircularImportChain,
+	IPackageDeclarationLocation,
+	IPackageDependencyFact,
+	IPackageDiagnostic,
+	IPackageScriptFact,
+	IPackageUsageLocation,
 	TTestKind,
 	TTestRunner
 } from '../../introspection/types.js'
+
+export interface ISliceStyleEntry {
+	kind: 'token' | 'class' | 'scss-var' | 'scss-mixin'
+	name: string
+	definedIn: IStyleRefLocation[]
+	usedIn: IStyleRefLocation[]
+	diagnostics?: IStyleDiagnostic[]
+}
 
 export interface ISliceComponentDef {
 	file: string
@@ -87,6 +105,37 @@ export interface IUntestedModifiedSymbol {
 	lineEnd?: number
 }
 
+export interface ISliceTypeEntry {
+	file: string
+	type: ITypeFact
+	usedBy?: string[]
+	memberUsedBy?: Record<string, string[]>
+}
+
+export interface ISliceRouteEntry {
+	file: string
+	route: IRouteFact
+	usedBy?: string[]
+	tables?: string[]
+}
+
+export interface ISlicePackageManifestEntry {
+	manifestPath: string
+	name?: string
+	version?: string
+	scripts: IPackageScriptFact[]
+	dependencies: IPackageDependencyFact[]
+	devDependencies: IPackageDependencyFact[]
+	peerDependencies: IPackageDependencyFact[]
+}
+
+export interface ISlicePackageDepEntry {
+	packageName: string
+	declarations: IPackageDeclarationLocation[]
+	usedIn: IPackageUsageLocation[]
+	diagnostics?: IPackageDiagnostic[]
+}
+
 export interface ISliceCollection {
 	target: string
 	targetLower: string
@@ -102,18 +151,126 @@ export interface ISliceCollection {
 	finalComponentDefs: ISliceComponentDef[]
 	finalProviders: Array<{ file: string; fact: IProviderFact }>
 	finalComponents: Array<{ file: string; usage: IComponentUsageFact }>
-	finalRoutes: Array<{ file: string; route: IRouteFact }>
-	finalTypes: Array<{ file: string; type: ITypeFact }>
+	finalRoutes: ISliceRouteEntry[]
+	finalTypes: ISliceTypeEntry[]
 	finalSchemas: Array<{ file: string; table: IDatabaseTableFact }>
 	finalQueries: Array<{ file: string; query: IEmbeddedQueryFact }>
 	finalAutoImports: Array<{ file: string; calls: string[] }>
 	finalProvideInjects: ISliceProvideInject[]
 	finalI18nCalls: ISliceI18nEntry[]
 	finalLocaleKeys: ISliceLocaleDefinition[]
+	finalStyleEntries: ISliceStyleEntry[]
+	finalPackageManifests: ISlicePackageManifestEntry[]
+	finalPackageDeps: ISlicePackageDepEntry[]
+	finalCircularImports: ICircularImportChain[]
+}
+
+function collectNodeUsedBy(
+	index: IWorkspaceIndex,
+	nodeId: string,
+	ownerFile: string,
+	isBlockedWorkspacePkg: (filePath: string) => boolean,
+	includeImportOnlyRefs: boolean = false,
+	preserveSymbolInFallback: boolean = false
+): string[] {
+	const node = index.graph.getNode(nodeId)
+	if (!node) return []
+
+	const entries: string[] = []
+	const callSiteFiles = new Set<string>()
+	const seenEntries = new Set<string>()
+	const callers = node.metadata?.callers || []
+
+	for (const c of callers) {
+		const callerFile = c.sourceId.split('#')[0]
+		if (c.sourceId === nodeId || isBlockedWorkspacePkg(callerFile)) continue
+		const callerRec = index.files.get(callerFile)
+		if (callerRec && (callerRec.facts.kind === 'test' || callerRec.facts.kind === 'todo')) continue
+		callSiteFiles.add(callerFile)
+		const entry = `${c.sourceId} [L${c.lineStart}-L${c.lineEnd}]`
+		if (!seenEntries.has(entry)) {
+			seenEntries.add(entry)
+			entries.push(entry)
+		}
+	}
+
+	if (includeImportOnlyRefs) {
+		for (const callerId of Array.from(node.usedBy).sort()) {
+			const callerFile = callerId.split('#')[0]
+			if (!callerFile || callerFile === ownerFile) continue
+			if (callerId.startsWith('type#') || callerId.startsWith('todo#') || callerId.startsWith('db#')) continue
+			if (isBlockedWorkspacePkg(callerFile)) continue
+			const callerRec = index.files.get(callerFile)
+			if (!callerRec || callerRec.facts.kind === 'test' || callerRec.facts.kind === 'todo') continue
+			if (callSiteFiles.has(callerFile)) continue
+			callSiteFiles.add(callerFile)
+			const entry = preserveSymbolInFallback && callerId.includes('#') ? callerId : callerFile
+			if (!seenEntries.has(entry)) {
+				seenEntries.add(entry)
+				entries.push(entry)
+			}
+		}
+	}
+
+	return entries
+}
+
+function collectSymbolUsedBy(
+	index: IWorkspaceIndex,
+	file: string,
+	symbolName: string,
+	isBlockedWorkspacePkg: (filePath: string) => boolean,
+	includeImportOnlyRefs: boolean = false
+): string[] {
+	return collectNodeUsedBy(index, `${file}#${symbolName}`, file, isBlockedWorkspacePkg, includeImportOnlyRefs)
+}
+
+function collectRouteTables(index: IWorkspaceIndex, file: string, route: IRouteFact): string[] {
+	const routeId = `${file}#route:${route.method || 'ALL'}:${route.path}`
+	const node = index.graph.getNode(routeId)
+	if (!node) return []
+	const tables: string[] = []
+	for (const depId of node.uses) {
+		if (depId.startsWith('db#')) {
+			tables.push(depId.slice(3))
+		}
+	}
+	return Array.from(new Set(tables)).sort()
 }
 
 export function collectSliceData(index: IWorkspaceIndex, target: string): ISliceCollection | null {
 	const targetLower = target.trim().toLowerCase()
+	const classTargetLower = targetLower.startsWith('.') ? targetLower.slice(1) : targetLower
+	const mixinTargetLower = targetLower.startsWith('@mixin ')
+		? targetLower.slice(7).trim()
+		: targetLower.startsWith('@include ')
+			? targetLower.slice(9).trim()
+			: targetLower
+	const isStyleSymbolQuery =
+		targetLower.startsWith('--') ||
+		targetLower.startsWith('.') ||
+		targetLower.startsWith('$') ||
+		targetLower.startsWith('@mixin ') ||
+		targetLower.startsWith('@include ')
+	const isCircularQuery =
+		targetLower === 'circular' ||
+		targetLower === 'circular-imports' ||
+		targetLower === 'cycles' ||
+		targetLower === 'cycle'
+	const isUnusedQuery =
+		targetLower === 'unused' ||
+		targetLower === 'unused-dependencies' ||
+		targetLower === 'unused-deps'
+	const isMissingQuery =
+		targetLower === 'missing' ||
+		targetLower === 'missing-dependencies' ||
+		targetLower === 'missing-deps'
+	const isAllDepsQuery =
+		targetLower === 'dependencies' ||
+		targetLower === 'package.json' ||
+		targetLower.endsWith('/package.json')
+	const isScriptsQuery = targetLower === 'scripts' || targetLower === 'npm-scripts'
+	const finalPackageManifests: ISlicePackageManifestEntry[] = []
 	const matchedFiles = new Set<string>()
 	const directFileMatches = new Set<string>()
 	const usageOnlyFiles = new Set<string>()
@@ -142,11 +299,11 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 				: false
 			const bddMatch = tf?.feature
 				? tf.feature.title.toLowerCase().includes(targetLower) ||
-					tf.feature.scenarios.some(
-						sc =>
-							sc.title.toLowerCase().includes(targetLower) ||
-							sc.steps.some(st => st.text.toLowerCase().includes(targetLower))
-					)
+				tf.feature.scenarios.some(
+					sc =>
+						sc.title.toLowerCase().includes(targetLower) ||
+						sc.steps.some(st => st.text.toLowerCase().includes(targetLower))
+				)
 				: false
 			const stepDefMatch = tf?.stepDefinitions?.some(
 				d =>
@@ -163,6 +320,29 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		if (fileMatches) {
 			matchedFiles.add(relPath)
 			directFileMatches.add(relPath)
+		}
+
+		if (isWorkspaceManifestPath(relPath) && record.facts.packageManifest) {
+			const pm = record.facts.packageManifest
+			const scriptMatch =
+				(isScriptsQuery && pm.scripts.length > 0) ||
+				pm.scripts.some(
+					s => s.name.toLowerCase().includes(targetLower) || s.command.toLowerCase().includes(targetLower)
+				)
+			const nameMatch = Boolean(pm.name && pm.name.toLowerCase().includes(targetLower))
+			if (fileMatches || scriptMatch || nameMatch) {
+				matchedFiles.add(relPath)
+				directFileMatches.add(relPath)
+				finalPackageManifests.push({
+					manifestPath: relPath,
+					...(pm.name ? { name: pm.name } : {}),
+					...(pm.version ? { version: pm.version } : {}),
+					scripts: pm.scripts,
+					dependencies: pm.dependencies,
+					devDependencies: pm.devDependencies,
+					peerDependencies: pm.peerDependencies
+				})
+			}
 		}
 
 		if (record.facts.componentUsages) {
@@ -197,7 +377,12 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 
 		if (record.facts.routes) {
 			for (const r of record.facts.routes) {
-				if (fileMatches || r.path.toLowerCase().includes(targetLower)) {
+				const pathMatch = r.path.toLowerCase().includes(targetLower)
+				const paramRouteMatch =
+					!pathMatch &&
+					target.trim().startsWith('/') &&
+					Boolean(matchApiRoute(target.trim(), [{ path: r.path, method: r.method, filePath: relPath }]).matched)
+				if (fileMatches || pathMatch || paramRouteMatch) {
 					matchedRoutes.push({ file: relPath, route: r })
 					matchedFiles.add(relPath)
 				}
@@ -205,18 +390,79 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		}
 
 		if (record.facts.styles) {
-			if (record.facts.styles.tokens) {
-				for (const tok of record.facts.styles.tokens) {
+			const st = record.facts.styles
+			if (st.tokens) {
+				for (const tok of st.tokens) {
 					if (tok.toLowerCase().includes(targetLower)) {
 						matchedTokens.add(tok)
 						matchedFiles.add(relPath)
 					}
 				}
 			}
-			if (record.facts.styles.classes) {
-				for (const cls of record.facts.styles.classes) {
-					if (cls.toLowerCase().includes(targetLower)) {
+			if (st.definedTokens) {
+				for (const tok of st.definedTokens) {
+					if (tok.name.toLowerCase().includes(targetLower)) {
+						matchedTokens.add(tok.name)
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (st.usedTokens) {
+				for (const tok of st.usedTokens) {
+					if (tok.name.toLowerCase().includes(targetLower)) {
+						matchedTokens.add(tok.name)
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (classTargetLower.length > 0 && st.classes) {
+				for (const cls of st.classes) {
+					if (cls.toLowerCase().includes(classTargetLower)) {
 						matchedClasses.add(cls)
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (classTargetLower.length > 0 && st.definedClasses) {
+				for (const cls of st.definedClasses) {
+					if (cls.name.toLowerCase().includes(classTargetLower)) {
+						matchedClasses.add(cls.name)
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (classTargetLower.length > 0 && st.usedClasses) {
+				for (const cls of st.usedClasses) {
+					if (cls.name.toLowerCase().includes(classTargetLower)) {
+						matchedClasses.add(cls.name)
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (st.definedScssVars) {
+				for (const v of st.definedScssVars) {
+					if (v.name.toLowerCase().includes(targetLower)) {
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (st.usedScssVars) {
+				for (const v of st.usedScssVars) {
+					if (v.name.toLowerCase().includes(targetLower)) {
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (mixinTargetLower.length > 0 && st.definedMixins) {
+				for (const m of st.definedMixins) {
+					if (m.name.toLowerCase().includes(mixinTargetLower)) {
+						matchedFiles.add(relPath)
+					}
+				}
+			}
+			if (mixinTargetLower.length > 0 && st.usedMixins) {
+				for (const m of st.usedMixins) {
+					if (m.name.toLowerCase().includes(mixinTargetLower)) {
 						matchedFiles.add(relPath)
 					}
 				}
@@ -375,14 +621,30 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		if (fileRec && (fileRec.facts.kind === 'todo' || fileRec.facts.kind === 'test')) continue
 		if (isBlockedWorkspacePkg(filePath)) continue
 
+		const styleMeta = node.metadata?.styleKind ? node.metadata : undefined
+		const styleKeyLower = styleMeta?.key?.toLowerCase() || ''
+		const matchesStyleSeed = Boolean(
+			styleMeta &&
+			(
+				nodeId.toLowerCase() === `token#${targetLower}` ||
+				(classTargetLower.length > 0 && nodeId.toLowerCase() === `class#${classTargetLower}`) ||
+				nodeId.toLowerCase() === `scss-var#${targetLower}` ||
+				(mixinTargetLower.length > 0 && nodeId.toLowerCase() === `scss-mixin#${mixinTargetLower}`) ||
+				(styleMeta.styleKind === 'token' && targetLower.length >= 2 && styleKeyLower.includes(targetLower)) ||
+				(styleMeta.styleKind === 'class' && classTargetLower.length >= 2 && styleKeyLower.includes(classTargetLower)) ||
+				(styleMeta.styleKind === 'scss-var' && targetLower.length >= 2 && styleKeyLower.includes(targetLower)) ||
+				(styleMeta.styleKind === 'scss-mixin' && mixinTargetLower.length >= 2 && styleKeyLower.includes(mixinTargetLower))
+			)
+		)
+
 		if (
 			matchedFiles.has(filePath) ||
 			(symbolName && symbolName.toLowerCase().includes(targetLower)) ||
 			nodeId.toLowerCase().includes(targetLower) ||
 			nodeId.toLowerCase() === `db#${targetLower}` ||
 			nodeId.toLowerCase() === `type#${targetLower}` ||
-			nodeId.toLowerCase() === `token#${targetLower}` ||
-			nodeId.toLowerCase() === `class#${targetLower}` ||
+			matchesStyleSeed ||
+			(node.kind === 'server-route' && matchedRoutes.some(mr => mr.file === filePath && mr.route.path === node.metadata?.path && mr.route.method === node.metadata?.method)) ||
 			(node.metadata?.columns && node.metadata.columns.some((c) => c.name.toLowerCase().includes(targetLower))) ||
 			(node.metadata?.alterations && node.metadata.alterations.some((a) => (a.columnName && a.columnName.toLowerCase().includes(targetLower)) || a.statement.toLowerCase().includes(targetLower)))
 		) {
@@ -403,10 +665,23 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		const [currentFile] = currentId.split('#')
 		if (currentFile && isBarrelFile(currentFile) && !directFileMatches.has(currentFile)) continue
 
+		const isSharedPrimitive =
+			currentId.startsWith('katlux#') ||
+			currentId.startsWith('token#') ||
+			currentId.startsWith('class#') ||
+			currentId.startsWith('scss-var#') ||
+			currentId.startsWith('scss-mixin#') ||
+			currentId.startsWith('pkg#')
+		const matchesSharedTarget =
+			currentId.toLowerCase().includes(targetLower) ||
+			(currentId.startsWith('class#') && classTargetLower.length > 0 && currentId.toLowerCase().includes(classTargetLower)) ||
+			(currentId.startsWith('scss-mixin#') && mixinTargetLower.length > 0 && currentId.toLowerCase().includes(mixinTargetLower))
+
 		const allowDownward =
-			dir === 'seed' ||
-			dir === 'down' ||
-			(dir === 'up' && node.kind !== 'vue-page' && node.kind !== 'vue-component')
+			(!isSharedPrimitive || matchesSharedTarget) &&
+			(dir === 'seed' ||
+				dir === 'down' ||
+				(dir === 'up' && node.kind !== 'vue-page' && node.kind !== 'vue-component'))
 
 		if (allowDownward) {
 			for (const targetId of node.uses) {
@@ -452,11 +727,7 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 				cappedHighFanoutCallers.set(currentId, appCallerFiles)
 			}
 
-			const isSharedPrimitive =
-				currentId.startsWith('katlux#') ||
-				currentId.startsWith('token#') ||
-				currentId.startsWith('class#')
-			const shouldTraverseUpward = !isHighFanout && (!isSharedPrimitive || currentId.toLowerCase().includes(targetLower))
+			const shouldTraverseUpward = !isHighFanout && (!isSharedPrimitive || matchesSharedTarget)
 
 			if (shouldTraverseUpward) {
 				for (const callerId of appCallerIds) {
@@ -497,7 +768,95 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		}
 	}
 
-	if (matchedFiles.size === 0 && matchedTasks.size === 0 && matchedTests.size === 0) {
+	const finalPackageDeps: ISlicePackageDepEntry[] = []
+	for (const node of index.graph.nodes.values()) {
+		if (node.kind !== 'npm-package' || !node.metadata) continue
+		const packageName = node.metadata.packageName || node.symbolName || node.id.replace(/^pkg#/, '')
+		const pkgLower = packageName.toLowerCase()
+		const declarations = node.metadata.packageDeclarations || []
+		const usedIn = node.metadata.packageUsedIn || []
+		const diagnostics = node.metadata.packageDiagnostics
+
+		const nameMatch = targetLower.length >= 2 && pkgLower.includes(targetLower)
+		const unusedMatch = isUnusedQuery && Boolean(diagnostics?.some(d => d.kind === 'unused-dependency'))
+		const missingMatch = isMissingQuery && Boolean(diagnostics?.some(d => d.kind === 'missing-dependency'))
+		const manifestMatch =
+			isAllDepsQuery &&
+			(targetLower === 'package.json' ||
+				targetLower === 'dependencies' ||
+				declarations.some(
+					d =>
+						d.manifestPath.toLowerCase() === targetLower ||
+						d.manifestPath.toLowerCase().endsWith(`/${targetLower}`)
+				))
+
+		if (!nameMatch && !unusedMatch && !missingMatch && !manifestMatch) continue
+
+		finalPackageDeps.push({
+			packageName,
+			declarations,
+			usedIn,
+			...(diagnostics && diagnostics.length > 0 ? { diagnostics } : {})
+		})
+		for (const decl of declarations) {
+			matchedFiles.add(decl.manifestPath)
+		}
+		for (const u of usedIn) {
+			const uRec = index.files.get(u.filePath)
+			if (uRec?.facts.kind === 'test') {
+				matchedTests.add(u.filePath)
+			} else {
+				matchedFiles.add(u.filePath)
+			}
+		}
+	}
+
+	finalPackageManifests.sort((a, b) => a.manifestPath.localeCompare(b.manifestPath))
+	finalPackageDeps.sort((a, b) => {
+		const aExact = a.packageName.toLowerCase() === targetLower ? 0 : 1
+		const bExact = b.packageName.toLowerCase() === targetLower ? 0 : 1
+		if (aExact !== bExact) return aExact - bExact
+		const aDiag = (a.diagnostics?.length || 0) > 0 ? 0 : 1
+		const bDiag = (b.diagnostics?.length || 0) > 0 ? 0 : 1
+		if (aDiag !== bDiag) return aDiag - bDiag
+		return a.packageName.localeCompare(b.packageName)
+	})
+
+	const circularMap = new Map<string, ICircularImportChain>()
+	for (const node of index.graph.nodes.values()) {
+		if (!node.metadata?.circularImportChains) continue
+		for (const chain of node.metadata.circularImportChains) {
+			circularMap.set(chain.files.join(' -> '), chain)
+		}
+	}
+	if (index.packageSummary?.circularImports) {
+		for (const chain of index.packageSummary.circularImports) {
+			circularMap.set(chain.files.join(' -> '), chain)
+		}
+	}
+
+	const finalCircularImports: ICircularImportChain[] = []
+	for (const chain of circularMap.values()) {
+		if (
+			isCircularQuery ||
+			chain.files.some(f => matchedFiles.has(f) || f.toLowerCase().includes(targetLower))
+		) {
+			finalCircularImports.push(chain)
+			if (isCircularQuery) {
+				for (const f of chain.files) matchedFiles.add(f)
+			}
+		}
+	}
+	finalCircularImports.sort((a, b) => a.files.join(' -> ').localeCompare(b.files.join(' -> ')))
+
+	if (
+		matchedFiles.size === 0 &&
+		matchedTasks.size === 0 &&
+		matchedTests.size === 0 &&
+		finalPackageManifests.length === 0 &&
+		finalPackageDeps.length === 0 &&
+		finalCircularImports.length === 0
+	) {
 		return null
 	}
 
@@ -531,8 +890,8 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 	const finalComponentDefs: ISliceComponentDef[] = []
 	const finalProviders: Array<{ file: string; fact: IProviderFact }> = []
 	const finalComponents: Array<{ file: string; usage: IComponentUsageFact }> = []
-	const finalRoutes: Array<{ file: string; route: IRouteFact }> = []
-	const finalTypes: Array<{ file: string; type: ITypeFact }> = []
+	const finalRoutes: ISliceRouteEntry[] = []
+	const finalTypes: ISliceTypeEntry[] = []
 	const finalSchemas: Array<{ file: string; table: IDatabaseTableFact }> = []
 	const finalQueries: Array<{ file: string; query: IEmbeddedQueryFact }> = []
 	const finalTokens = new Set<string>()
@@ -550,10 +909,11 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 			const skipNonSeedCompDef =
 				onlyNonVueDirectFiles && rec.facts.kind === 'vue-component' && !seedFiles.has(f)
 			const fileStem = basename(f).replace(/\.[^.]+$/, '').toLowerCase()
-			const isExactFileTarget =
+			const isExplicitVueTarget =
 				f.toLowerCase() === targetLower ||
 				basename(f).toLowerCase() === targetLower ||
-				(rec.facts.kind === 'vue-component' && fileStem === targetLower)
+				(target.includes('/') && f.toLowerCase().includes(targetLower)) ||
+				(rec.facts.kind === 'vue-component' && (fileStem === targetLower || directFileMatches.has(f)))
 			const hasDefs = Boolean(
 				rec.facts.declaredProps?.length ||
 				rec.facts.declaredEmits?.length ||
@@ -568,7 +928,7 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 			const allAppCallers = cappedCallers || (rec.facts.kind === 'vue-component' ? getAppCallers(index, f) : [])
 			if (
 				!skipNonSeedCompDef &&
-				(hasDefs || (seedFiles.has(f) && (rec.facts.kind === 'vue-component' || (isExactFileTarget && hasSections))) || allAppCallers.length > 15)
+				(hasDefs || (seedFiles.has(f) && (rec.facts.kind === 'vue-component' || (isExplicitVueTarget && hasSections))) || allAppCallers.length > 15)
 			) {
 				finalComponentDefs.push({
 					file: f,
@@ -576,13 +936,13 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 					declaredProps: rec.facts.declaredProps,
 					declaredEmits: rec.facts.declaredEmits,
 					declaredSlots: rec.facts.declaredSlots,
-					...(isExactFileTarget && hasSections
+					...(isExplicitVueTarget && hasSections
 						? {
-								templateRange: rec.facts.templateRange,
-								scriptRange: rec.facts.scriptRange,
-								scriptIsSetup: rec.facts.scriptIsSetup,
-								styleRanges: rec.facts.styleRanges
-							}
+							templateRange: rec.facts.templateRange,
+							scriptRange: rec.facts.scriptRange,
+							scriptIsSetup: rec.facts.scriptIsSetup,
+							styleRanges: rec.facts.styleRanges
+						}
 						: {}),
 					usedBy: allAppCallers.length > 0 ? allAppCallers : undefined
 				})
@@ -596,7 +956,28 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 			for (const u of rec.facts.componentUsages) finalComponents.push({ file: f, usage: u })
 		}
 		if (rec.facts.routes) {
-			for (const r of rec.facts.routes) finalRoutes.push({ file: f, route: r })
+			const fileMatched = directFileMatches.has(f) || f.toLowerCase().includes(targetLower)
+			const routesToShow =
+				!fileMatched && rec.facts.routes.length > 1
+					? rec.facts.routes.filter(
+						r =>
+							r.path.toLowerCase().includes(targetLower) ||
+							(target.trim().startsWith('/') &&
+								Boolean(matchApiRoute(target.trim(), [{ path: r.path, method: r.method, filePath: f }]).matched))
+					)
+					: rec.facts.routes
+			const effectiveRoutes = routesToShow.length > 0 ? routesToShow : rec.facts.routes
+			for (const r of effectiveRoutes) {
+				const routeId = `${f}#route:${r.method || 'ALL'}:${r.path}`
+				const usedBy = collectNodeUsedBy(index, routeId, f, isBlockedWorkspacePkg, true, true)
+				const tables = collectRouteTables(index, f, r)
+				finalRoutes.push({
+					file: f,
+					route: r,
+					...(usedBy.length > 0 ? { usedBy } : {}),
+					...(tables.length > 0 ? { tables } : {})
+				})
+			}
 		}
 		if (rec.facts.types) {
 			const fileStem = basename(f).replace(/\.[^.]+$/, '').toLowerCase()
@@ -608,7 +989,27 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 				const nameMatches = t.name.toLowerCase().includes(targetLower)
 				const isLocalVueReactive = t.kind === 'function' || t.kind === 'computed' || t.kind === 'watch'
 				if (!isLocalVueReactive || nameMatches || isExactFileTarget || !f.endsWith('.vue')) {
-					finalTypes.push({ file: f, type: t })
+					const isCallableKind = t.kind === 'function' || t.kind === 'class' || t.kind === 'computed'
+					const usedBy = isCallableKind
+						? collectSymbolUsedBy(index, f, t.name, isBlockedWorkspacePkg, nameMatches)
+						: []
+					let memberUsedBy: Record<string, string[]> | undefined
+					if (t.kind === 'class' && t.members) {
+						for (const m of t.members) {
+							if (!m.signature) continue
+							const mUsedBy = collectSymbolUsedBy(index, f, `${t.name}.${m.name}`, isBlockedWorkspacePkg, false)
+							if (mUsedBy.length > 0) {
+								if (!memberUsedBy) memberUsedBy = {}
+								memberUsedBy[m.name] = mUsedBy
+							}
+						}
+					}
+					finalTypes.push({
+						file: f,
+						type: t,
+						...(usedBy.length > 0 ? { usedBy } : {}),
+						...(memberUsedBy ? { memberUsedBy } : {})
+					})
 				}
 			}
 		}
@@ -694,12 +1095,12 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 					line: st.line,
 					...(st.matchedDefinition
 						? {
-								matchedDefinition: {
-									filePath: st.matchedDefinition.filePath,
-									lineStart: st.matchedDefinition.lineStart,
-									lineEnd: st.matchedDefinition.lineEnd
-								}
+							matchedDefinition: {
+								filePath: st.matchedDefinition.filePath,
+								lineStart: st.matchedDefinition.lineStart,
+								lineEnd: st.matchedDefinition.lineEnd
 							}
+						}
 						: {})
 				}))
 			}))
@@ -761,15 +1162,34 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		const rec = index.files.get(f)
 		if (!rec || rec.facts.kind === 'test' || rec.facts.kind === 'todo') continue
 
-		if ((seedFiles.has(f) || directFileMatches.has(f)) && rec.facts.autoImportedCalls?.length) {
+		if (seedFiles.has(f) || directFileMatches.has(f)) {
 			const fileNode = index.graph.getNode(f)
-			const resolvedCalls = rec.facts.autoImportedCalls.filter(callName =>
-				fileNode
-					? Array.from(fileNode.uses).some(u => u.endsWith(`#${callName}`) || u === `katlux#${callName}`)
-					: false
-			)
-			if (resolvedCalls.length > 0) {
-				finalAutoImports.push({ file: f, calls: resolvedCalls })
+			const candidateNames = new Set<string>(rec.facts.autoImportedCalls || [])
+			if (rec.facts.callSites) {
+				const importedOrDeclared = new Set<string>(rec.exports)
+				for (const imp of rec.imports) {
+					for (const spec of imp.specifiers) importedOrDeclared.add(spec.local)
+				}
+				if (rec.facts.types) {
+					for (const t of rec.facts.types) importedOrDeclared.add(t.name)
+				}
+				for (const cs of rec.facts.callSites) {
+					if (!cs.receiver && !importedOrDeclared.has(cs.callee)) {
+						candidateNames.add(cs.callee)
+					}
+				}
+			}
+			if (candidateNames.size > 0) {
+				const usedNodes = new Set<string>(fileNode ? Array.from(fileNode.uses) : [])
+				for (const n of index.graph.findNodesByFile(f)) {
+					for (const u of n.uses) usedNodes.add(u)
+				}
+				const resolvedCalls = Array.from(candidateNames).filter(callName =>
+					Array.from(usedNodes).some(u => u.endsWith(`#${callName}`) || u === `katlux#${callName}`)
+				)
+				if (resolvedCalls.length > 0) {
+					finalAutoImports.push({ file: f, calls: resolvedCalls })
+				}
 			}
 		}
 
@@ -843,6 +1263,89 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		finalLocaleKeys.sort((a, b) => a.key.localeCompare(b.key))
 	}
 
+	const finalStyleEntries: ISliceStyleEntry[] = []
+	const scopeStyleFiles = new Set<string>([...seedFiles, ...directFileMatches])
+	const hasDirectStylesheetTarget = Array.from(directFileMatches).some(
+		f => f.endsWith('.css') || f.endsWith('.scss')
+	)
+	for (const node of index.graph.nodes.values()) {
+		const styleKind = node.metadata?.styleKind
+		if (!styleKind || !node.metadata) continue
+		const name = node.metadata.key || node.symbolName || node.id
+		const nameLower = name.toLowerCase()
+		const definedIn = node.metadata.styleDefinedIn || []
+		const rawUsedIn = node.metadata.styleUsedIn || []
+		const usedIn = isStyleSymbolQuery
+			? rawUsedIn
+			: rawUsedIn.filter(u => !isBlockedWorkspacePkg(u.filePath))
+
+		const nameMatches =
+			(styleKind === 'token' && targetLower.length >= 2 && nameLower.includes(targetLower)) ||
+			(styleKind === 'scss-var' && targetLower.length >= 2 && nameLower.includes(targetLower)) ||
+			(styleKind === 'class' && classTargetLower.length >= 2 && nameLower.includes(classTargetLower)) ||
+			(styleKind === 'scss-mixin' && mixinTargetLower.length >= 2 && nameLower.includes(mixinTargetLower))
+
+		const fileInScope =
+			definedIn.some(d => scopeStyleFiles.has(d.filePath)) ||
+			usedIn.some(u => scopeStyleFiles.has(u.filePath))
+
+		if (!nameMatches && !fileInScope) continue
+
+		const diagnostics = node.metadata.styleDiagnostics?.filter(
+			d => isStyleSymbolQuery || !isBlockedWorkspacePkg(d.filePath)
+		)
+
+		// In non-style architectural slices (e.g. "orders"), avoid flooding with normal class selectors
+		// unless they match the target, belong to a directly sliced stylesheet, or carry a diagnostic warning.
+		if (
+			styleKind === 'class' &&
+			!isStyleSymbolQuery &&
+			!hasDirectStylesheetTarget &&
+			!nameMatches &&
+			(!diagnostics || diagnostics.length === 0)
+		) {
+			continue
+		}
+
+		finalStyleEntries.push({
+			kind: styleKind,
+			name,
+			definedIn,
+			usedIn,
+			...(diagnostics && diagnostics.length > 0 ? { diagnostics } : {})
+		})
+	}
+
+	const styleKindRank: Record<ISliceStyleEntry['kind'], number> = {
+		token: 0,
+		'scss-var': 1,
+		'scss-mixin': 2,
+		class: 3
+	}
+	const isExactStyleMatch = (e: ISliceStyleEntry): boolean => {
+		const n = e.name.toLowerCase()
+		if (e.kind === 'class') return n === classTargetLower
+		if (e.kind === 'scss-mixin') return n === mixinTargetLower
+		return n === targetLower
+	}
+	const isSubStyleMatch = (e: ISliceStyleEntry): boolean => {
+		const n = e.name.toLowerCase()
+		if (e.kind === 'class') return classTargetLower.length >= 2 && n.includes(classTargetLower)
+		if (e.kind === 'scss-mixin') return mixinTargetLower.length >= 2 && n.includes(mixinTargetLower)
+		return targetLower.length >= 2 && n.includes(targetLower)
+	}
+	finalStyleEntries.sort((a, b) => {
+		const exactDiff = (isExactStyleMatch(a) ? 0 : 1) - (isExactStyleMatch(b) ? 0 : 1)
+		if (exactDiff !== 0) return exactDiff
+		const subDiff = (isSubStyleMatch(a) ? 0 : 1) - (isSubStyleMatch(b) ? 0 : 1)
+		if (subDiff !== 0) return subDiff
+		const diagDiff = ((a.diagnostics?.length || 0) > 0 ? 0 : 1) - ((b.diagnostics?.length || 0) > 0 ? 0 : 1)
+		if (diagDiff !== 0) return diagDiff
+		const kindDiff = styleKindRank[a.kind] - styleKindRank[b.kind]
+		if (kindDiff !== 0) return kindDiff
+		return a.name.localeCompare(b.name)
+	})
+
 	return {
 		target,
 		targetLower,
@@ -865,7 +1368,11 @@ export function collectSliceData(index: IWorkspaceIndex, target: string): ISlice
 		finalAutoImports,
 		finalProvideInjects,
 		finalI18nCalls,
-		finalLocaleKeys
+		finalLocaleKeys,
+		finalStyleEntries,
+		finalPackageManifests,
+		finalPackageDeps,
+		finalCircularImports
 	}
 }
 

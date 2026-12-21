@@ -1,4 +1,4 @@
-import type { IDataFilter, IDataSort, IProviderEncryptionOptions } from '../types'
+import type { IDataFilter, IDataSort, IProviderEncryptionOptions, TFilterTransportMode, TQueryTransportMethod } from '../types'
 import type { IEncryptedFilterRewriteOptions, IBlindIndexFieldConfig, ITrigramFieldConfig } from '../EncryptionProvider/types'
 import { rewriteEncryptedFilters } from '../EncryptionProvider/rewriteEncryptedFilters'
 import { CKeyManager } from '../EncryptionProvider/CKeyManager'
@@ -279,4 +279,122 @@ export function prepareOutboundSortList(
 			`[Katlux Providers] ERR_ENCRYPTED_SORT_UNSUPPORTED: Refusing to forward server-side sort on encrypted field "${field}". Ciphertext and HMAC blind-index/trigram columns are cryptographically randomized and cannot be ordered on the server. Sort on a plaintext column, configure rangeBuckets for coarse bucket sorting, use a client-side provider, or explicitly opt in with allowPlaintextServerSort: true.`
 		)
 	})
+}
+
+/** Default URL character-length threshold for `filterTransport: 'auto'` before switching from GET to POST JSON body. */
+export const DEFAULT_QUERY_LENGTH_THRESHOLD = 2048
+
+function serializeOutboundQueryValue(value: unknown): string | undefined {
+	if (value === undefined || value === null) return undefined
+	if (value instanceof Date) {
+		return Number.isNaN(value.getTime()) ? undefined : value.toISOString()
+	}
+	if (typeof value === 'object') {
+		return JSON.stringify(value)
+	}
+	return String(value)
+}
+
+/**
+ * Computes the serialized GET URL length for server query parameters (`filter`, `sortList`, etc.).
+ */
+export function estimateQueryUrlLength(apiUrl: string, queryParams: Record<string, unknown>): number {
+	const searchParams = new URLSearchParams()
+	for (const [k, v] of Object.entries(queryParams)) {
+		const serialized = serializeOutboundQueryValue(v)
+		if (serialized !== undefined) {
+			searchParams.append(k, serialized)
+		}
+	}
+	const qStr = searchParams.toString()
+	if (!qStr) return apiUrl.length
+	const separator = apiUrl.includes('?') ? '&' : '?'
+	return apiUrl.length + separator.length + qStr.length
+}
+
+export interface IOutboundQueryTarget {
+	url: string
+	requestOptions: {
+		method?: 'POST'
+		query?: Record<string, unknown>
+		body?: Record<string, unknown>
+		isQuery?: boolean
+	}
+}
+
+/**
+ * Resolves the outbound HTTP target and RequestProvider options for server-side query requests.
+ * Preserves GET URL query strings by default; switches to POST JSON body when opted in via
+ * `queryMethod: 'POST'`, `filterTransport: 'body'`, or `filterTransport: 'auto'` above threshold.
+ */
+export function resolveOutboundQueryRequest(params: {
+	apiUrl: string
+	queryUrl?: string
+	queryParams: Record<string, unknown>
+	postBodyParams?: Record<string, unknown>
+	queryMethod?: TQueryTransportMethod
+	filterTransport?: TFilterTransportMode
+	queryLengthThreshold?: number
+}): IOutboundQueryTarget {
+	const {
+		apiUrl,
+		queryUrl,
+		queryParams,
+		postBodyParams,
+		queryMethod,
+		filterTransport,
+		queryLengthThreshold
+	} = params
+
+	let usePost = false
+	if (queryMethod === 'POST') {
+		usePost = true
+	} else if (queryMethod === 'GET') {
+		usePost = false
+	} else if (filterTransport === 'body') {
+		usePost = true
+	} else if (filterTransport === 'auto') {
+		const threshold =
+			typeof queryLengthThreshold === 'number' && Number.isFinite(queryLengthThreshold) && queryLengthThreshold > 0
+				? Math.floor(queryLengthThreshold)
+				: DEFAULT_QUERY_LENGTH_THRESHOLD
+		usePost = estimateQueryUrlLength(apiUrl, queryParams) > threshold
+	}
+
+	if (usePost) {
+		return {
+			url: queryUrl || apiUrl,
+			requestOptions: {
+				method: 'POST',
+				body: postBodyParams ?? queryParams,
+				isQuery: true
+			}
+		}
+	}
+
+	return {
+		url: apiUrl,
+		requestOptions: {
+			query: queryParams
+		}
+	}
+}
+
+/**
+ * Invalidates cache entries for both `apiUrl` and optional `queryUrl` prefixes.
+ */
+export async function clearQueryCachePrefixes(
+	requestProvider: { cacheProvider?: { removeByPrefix(prefix: string, context?: unknown): Promise<void> } | null },
+	apiUrl: string,
+	queryUrl?: string,
+	context?: unknown
+): Promise<void> {
+	const cache = requestProvider.cacheProvider
+	if (!cache) return
+	if (apiUrl) {
+		await cache.removeByPrefix(apiUrl, context)
+	}
+	if (queryUrl && queryUrl !== apiUrl) {
+		await cache.removeByPrefix(queryUrl, context)
+	}
 }

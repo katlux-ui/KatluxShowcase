@@ -5,12 +5,20 @@
  */
 
 import { extractSfcSections } from './sfcSections.js'
+import {
+	analyzeStyleContent,
+	buildStyleLineStarts,
+	extractDynamicClassNames,
+	extractVarTokenUsages,
+	styleLineAtOffset
+} from './styleAnalyzer.js'
 import type {
 	IComponentUsageFact,
 	IComponentPropUsage,
 	IComponentSlotUsage,
 	IComponentEventUsage,
-	IStyleFact
+	IStyleFact,
+	IStyleSymbolLocation
 } from '../types.js'
 
 const STANDARD_HTML_TAGS = new Set([
@@ -141,16 +149,30 @@ function extractBalancedPugParens(
 	return { attrString: chunks.join('\n'), endIdx, trailingText }
 }
 
+function dedupeStyleLocations(locs: IStyleSymbolLocation[]): IStyleSymbolLocation[] {
+	const seen = new Set<string>()
+	const out: IStyleSymbolLocation[] = []
+	for (const loc of locs) {
+		const key = `${loc.name}:${loc.line}:${loc.scoped ? '1' : '0'}:${loc.isDeepOrGlobal ? '1' : '0'}`
+		if (seen.has(key)) continue
+		seen.add(key)
+		out.push(loc)
+	}
+	return out
+}
+
 function parsePugTemplate(
 	templateLines: string[],
 	startLineOffset: number
 ): {
 	componentUsages: IComponentUsageFact[]
 	templateClasses: Set<string>
+	templateClassLocations: IStyleSymbolLocation[]
 	declaredSlots: Set<string>
 } {
 	const componentUsages: IComponentUsageFact[] = []
 	const templateClasses = new Set<string>()
+	const templateClassLocations: IStyleSymbolLocation[] = []
 	const declaredSlots = new Set<string>()
 	const parentStack: Array<{ indent: number; usage: IComponentUsageFact }> = []
 	let blockTextIndent: number | null = null
@@ -199,7 +221,11 @@ function parsePugTemplate(
 
 		const classMatches = classIdChain.match(/\.([a-zA-Z0-9_-]+)/g)
 		if (classMatches) {
-			for (const cm of classMatches) templateClasses.add(cm.slice(1))
+			for (const cm of classMatches) {
+				const cls = cm.slice(1)
+				templateClasses.add(cls)
+				templateClassLocations.push({ name: cls, line: currentLineNum })
+			}
 		}
 
 		let attrString = ''
@@ -219,10 +245,25 @@ function parsePugTemplate(
 			blockTextIndent = indent
 		}
 
-		const attrClassMatch = attrString.match(/(?:^|\s)class=["']([^"']+)["']/)
-		if (attrClassMatch) {
-			for (const cls of attrClassMatch[1].split(/\s+/)) {
-				if (cls.trim()) templateClasses.add(cls.trim())
+		const staticClassRe = /(?:^|[\s,])class=(?:"([^"]*)"|'([^']*)')/g
+		let scm: RegExpExecArray | null
+		while ((scm = staticClassRe.exec(attrString)) !== null) {
+			const val = scm[1] ?? scm[2] ?? ''
+			for (const cls of val.split(/\s+/)) {
+				const trimmedCls = cls.trim()
+				if (trimmedCls) {
+					templateClasses.add(trimmedCls)
+					templateClassLocations.push({ name: trimmedCls, line: currentLineNum })
+				}
+			}
+		}
+		const dynamicClassRe = /(?:^|[\s,])(?::class|v-bind:class)=(?:"([^"]*)"|'([^']*)')/g
+		let dcm: RegExpExecArray | null
+		while ((dcm = dynamicClassRe.exec(attrString)) !== null) {
+			const expr = dcm[1] ?? dcm[2] ?? ''
+			for (const cls of extractDynamicClassNames(expr)) {
+				templateClasses.add(cls)
+				templateClassLocations.push({ name: cls, line: currentLineNum })
 			}
 		}
 
@@ -268,7 +309,7 @@ function parsePugTemplate(
 		}
 	}
 
-	return { componentUsages, templateClasses, declaredSlots }
+	return { componentUsages, templateClasses, templateClassLocations, declaredSlots }
 }
 
 function parseHtmlTemplate(
@@ -277,19 +318,44 @@ function parseHtmlTemplate(
 ): {
 	componentUsages: IComponentUsageFact[]
 	templateClasses: Set<string>
+	templateClassLocations: IStyleSymbolLocation[]
+	templateTokenUsages: IStyleSymbolLocation[]
 	declaredSlots: Set<string>
 } {
 	const componentUsages: IComponentUsageFact[] = []
 	const templateClasses = new Set<string>()
+	const templateClassLocations: IStyleSymbolLocation[] = []
 	const declaredSlots = new Set<string>()
 
-	const classRegex = /(?:^|\s):?class=["']([^"']+)["']/g
+	const cleanTemplate = templateContent.replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, ' '))
+	const lineStarts = buildStyleLineStarts(cleanTemplate)
+
+	const staticClassRegex = /(?:^|\s)class=(?:"([^"]*)"|'([^']*)')/g
 	let classMatch: RegExpExecArray | null
-	while ((classMatch = classRegex.exec(templateContent)) !== null) {
-		for (const cls of classMatch[1].split(/\s+/)) {
-			if (cls.trim()) templateClasses.add(cls.trim())
+	while ((classMatch = staticClassRegex.exec(cleanTemplate)) !== null) {
+		const val = classMatch[1] ?? classMatch[2] ?? ''
+		const line = startLineOffset + styleLineAtOffset(lineStarts, classMatch.index) - 1
+		for (const cls of val.split(/\s+/)) {
+			const trimmedCls = cls.trim()
+			if (trimmedCls) {
+				templateClasses.add(trimmedCls)
+				templateClassLocations.push({ name: trimmedCls, line })
+			}
 		}
 	}
+
+	const dynamicClassRegex = /(?:^|\s)(?::class|v-bind:class)=(?:"([^"]*)"|'([^']*)')/g
+	let dynMatch: RegExpExecArray | null
+	while ((dynMatch = dynamicClassRegex.exec(cleanTemplate)) !== null) {
+		const expr = dynMatch[1] ?? dynMatch[2] ?? ''
+		const line = startLineOffset + styleLineAtOffset(lineStarts, dynMatch.index) - 1
+		for (const cls of extractDynamicClassNames(expr)) {
+			templateClasses.add(cls)
+			templateClassLocations.push({ name: cls, line })
+		}
+	}
+
+	const templateTokenUsages = extractVarTokenUsages(cleanTemplate, startLineOffset)
 
 	const tagRegex = /<([a-zA-Z0-9_-]+)((?:[^>"']|"[^"]*"|'[^']*')*)>/g
 	let match: RegExpExecArray | null
@@ -335,7 +401,7 @@ function parseHtmlTemplate(
 		}
 	}
 
-	return { componentUsages, templateClasses, declaredSlots }
+	return { componentUsages, templateClasses, templateClassLocations, templateTokenUsages, declaredSlots }
 }
 
 /**
@@ -362,6 +428,15 @@ export function analyzeVueComponent(
 	const declaredSlotsSet = new Set<string>()
 	const allClasses = new Set<string>()
 	const allTokens = new Set<string>()
+	const allDefinedClasses: IStyleSymbolLocation[] = []
+	const allUsedClasses: IStyleSymbolLocation[] = []
+	const allDefinedTokens: IStyleSymbolLocation[] = []
+	const allUsedTokens: IStyleSymbolLocation[] = []
+	const allDefinedScssVars: IStyleSymbolLocation[] = []
+	const allUsedScssVars: IStyleSymbolLocation[] = []
+	const allDefinedMixins: IStyleSymbolLocation[] = []
+	const allUsedMixins: IStyleSymbolLocation[] = []
+	const allImportedFiles = new Set<string>()
 	const styleBlocks: IStyleFact[] = []
 
 	const sections = extractSfcSections(content)
@@ -377,12 +452,32 @@ export function analyzeVueComponent(
 			const pugResult = parsePugTemplate(templateBody.split('\n'), startLine)
 			allComponentUsages.push(...pugResult.componentUsages)
 			for (const c of pugResult.templateClasses) allClasses.add(c)
+			allUsedClasses.push(...pugResult.templateClassLocations)
 			for (const s of pugResult.declaredSlots) declaredSlotsSet.add(s)
+			const pugTokenUsages = extractVarTokenUsages(templateBody, startLine)
+			for (const t of pugTokenUsages) {
+				allTokens.add(t.name)
+				allUsedTokens.push(t)
+			}
 		} else {
 			const htmlResult = parseHtmlTemplate(templateBody, startLine)
 			allComponentUsages.push(...htmlResult.componentUsages)
 			for (const c of htmlResult.templateClasses) allClasses.add(c)
+			allUsedClasses.push(...htmlResult.templateClassLocations)
+			for (const t of htmlResult.templateTokenUsages) {
+				allTokens.add(t.name)
+				allUsedTokens.push(t)
+			}
 			for (const s of htmlResult.declaredSlots) declaredSlotsSet.add(s)
+		}
+	}
+
+	if (sections.primaryScript) {
+		const scriptStartLine = content.slice(0, sections.primaryScript.bodyStartOffset).split('\n').length
+		const scriptTokenUsages = extractVarTokenUsages(sections.primaryScript.body, scriptStartLine)
+		for (const t of scriptTokenUsages) {
+			allTokens.add(t.name)
+			allUsedTokens.push(t)
 		}
 	}
 
@@ -392,43 +487,35 @@ export function analyzeVueComponent(
 		const isScoped = /scoped/.test(styleAttrs)
 		const langMatch = styleAttrs.match(/lang=["']([^"']+)["']/)
 		const lang = langMatch ? langMatch[1] : 'css'
+		const bodyStartLine = content.slice(0, sb.bodyStartOffset).split('\n').length
 
-		const lineStart = sb.lineStart
-		const lineEnd = sb.lineEnd
+		const analyzedBlock = analyzeStyleContent(styleBody, {
+			startLineOffset: bodyStartLine,
+			scoped: isScoped,
+			lang,
+			isScss: lang === 'scss' || lang === 'sass'
+		})
 
-		const blockClasses = new Set<string>()
-		const blockTokens = new Set<string>()
-		const importedFiles: string[] = []
-
-		const classRegex = /\.([a-zA-Z0-9_-]+)\s*[{,:]/g
-		let cm: RegExpExecArray | null
-		while ((cm = classRegex.exec(styleBody)) !== null) {
-			blockClasses.add(cm[1])
-			allClasses.add(cm[1])
-		}
-
-		// Extract CSS custom property declarations (--var-name: ...)
-		const tokenRegex = /(--[a-zA-Z][a-zA-Z0-9_-]+)\s*:/g
-		let tm: RegExpExecArray | null
-		while ((tm = tokenRegex.exec(styleBody)) !== null) {
-			blockTokens.add(tm[1])
-			allTokens.add(tm[1])
-		}
-
-		const importRegex = /@(?:import|use)\s+['"]([^'"]+)['"]/g
-		let im: RegExpExecArray | null
-		while ((im = importRegex.exec(styleBody)) !== null) {
-			importedFiles.push(im[1])
+		for (const c of analyzedBlock.classes || []) allClasses.add(c)
+		for (const t of analyzedBlock.tokens || []) allTokens.add(t)
+		if (analyzedBlock.definedClasses) allDefinedClasses.push(...analyzedBlock.definedClasses)
+		if (analyzedBlock.usedClasses) allUsedClasses.push(...analyzedBlock.usedClasses)
+		if (analyzedBlock.definedTokens) allDefinedTokens.push(...analyzedBlock.definedTokens)
+		if (analyzedBlock.usedTokens) allUsedTokens.push(...analyzedBlock.usedTokens)
+		if (analyzedBlock.definedScssVars) allDefinedScssVars.push(...analyzedBlock.definedScssVars)
+		if (analyzedBlock.usedScssVars) allUsedScssVars.push(...analyzedBlock.usedScssVars)
+		if (analyzedBlock.definedMixins) allDefinedMixins.push(...analyzedBlock.definedMixins)
+		if (analyzedBlock.usedMixins) allUsedMixins.push(...analyzedBlock.usedMixins)
+		if (analyzedBlock.importedFiles) {
+			for (const imp of analyzedBlock.importedFiles) allImportedFiles.add(imp)
 		}
 
 		styleBlocks.push({
-			lineStart,
-			lineEnd,
+			...analyzedBlock,
+			lineStart: sb.lineStart,
+			lineEnd: sb.lineEnd,
 			scoped: isScoped,
-			lang,
-			classes: Array.from(blockClasses),
-			tokens: Array.from(blockTokens),
-			importedFiles: importedFiles.length > 0 ? importedFiles : undefined
+			lang
 		})
 	}
 
@@ -501,7 +588,16 @@ export function analyzeVueComponent(
 		styleRanges: sections.styleRanges,
 		styles: {
 			classes: Array.from(allClasses),
-			tokens: Array.from(allTokens)
+			tokens: Array.from(allTokens),
+			...(allImportedFiles.size > 0 ? { importedFiles: Array.from(allImportedFiles) } : {}),
+			...(allDefinedClasses.length > 0 ? { definedClasses: dedupeStyleLocations(allDefinedClasses) } : {}),
+			...(allUsedClasses.length > 0 ? { usedClasses: dedupeStyleLocations(allUsedClasses) } : {}),
+			...(allDefinedTokens.length > 0 ? { definedTokens: dedupeStyleLocations(allDefinedTokens) } : {}),
+			...(allUsedTokens.length > 0 ? { usedTokens: dedupeStyleLocations(allUsedTokens) } : {}),
+			...(allDefinedScssVars.length > 0 ? { definedScssVars: dedupeStyleLocations(allDefinedScssVars) } : {}),
+			...(allUsedScssVars.length > 0 ? { usedScssVars: dedupeStyleLocations(allUsedScssVars) } : {}),
+			...(allDefinedMixins.length > 0 ? { definedMixins: dedupeStyleLocations(allDefinedMixins) } : {}),
+			...(allUsedMixins.length > 0 ? { usedMixins: dedupeStyleLocations(allUsedMixins) } : {})
 		},
 		styleBlocks
 	}

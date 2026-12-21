@@ -17,22 +17,50 @@ const EXACT_PARSE_MAX_BYTES = 524_288
 const SAMPLE_WINDOW_BYTES = 65_536
 const GIANT_LINE_CONTENT_RATIO = 0.86
 
+/** Resolves separated output/reasoning/full text parts for a parsed step. */
+export function resolveStepContentParts(step) {
+	if (!step) return { fullText: '', responseText: '', thinkingText: '' }
+	const type = step.type || 'OTHER'
+	if (type === 'REASONING') {
+		const thinkingText = typeof step.thinking === 'string' && step.thinking
+			? step.thinking
+			: (typeof step.reasoning === 'string' && step.reasoning
+				? step.reasoning
+				: (typeof step.content === 'string' ? step.content : ''))
+		return { fullText: thinkingText, responseText: '', thinkingText }
+	}
+	if (type === 'PLANNER_RESPONSE') {
+		const responseParts = []
+		if (typeof step.content === 'string' && step.content) responseParts.push(step.content)
+		else if (step.content && typeof step.content !== 'string') responseParts.push(JSON.stringify(step.content))
+		const thinkingText = typeof step.thinking === 'string' && step.thinking
+			? step.thinking
+			: (typeof step.reasoning === 'string' && step.reasoning ? step.reasoning : '')
+		const toolText = step.tool_calls ? JSON.stringify(step.tool_calls) : ''
+		if (toolText) responseParts.push(toolText)
+
+		const fullParts = []
+		if (typeof step.content === 'string' && step.content) fullParts.push(step.content)
+		else if (step.content && typeof step.content !== 'string') fullParts.push(JSON.stringify(step.content))
+		if (thinkingText) fullParts.push(thinkingText)
+		if (toolText) fullParts.push(toolText)
+
+		return {
+			fullText: fullParts.join('\n'),
+			responseText: responseParts.join('\n'),
+			thinkingText
+		}
+	}
+	let text = ''
+	if (typeof step.content === 'string') text = step.content
+	else if (step.tool_calls) text = JSON.stringify(step.tool_calls)
+	else if (step.content) text = JSON.stringify(step.content)
+	return { fullText: text, responseText: text, thinkingText: '' }
+}
+
 /** Resolves normalized text payload for a parsed step to estimate BPE tokens consistently. */
 export function resolveStepContent(step) {
-	if (!step) return ''
-	const type = step.type || 'OTHER'
-	if (type === 'PLANNER_RESPONSE') {
-		const parts = []
-		if (typeof step.content === 'string' && step.content) parts.push(step.content)
-		else if (step.content && typeof step.content !== 'string') parts.push(JSON.stringify(step.content))
-		if (step.thinking && typeof step.thinking === 'string') parts.push(step.thinking)
-		if (step.tool_calls) parts.push(JSON.stringify(step.tool_calls))
-		return parts.join('\n')
-	}
-	if (typeof step.content === 'string') return step.content
-	if (step.tool_calls) return JSON.stringify(step.tool_calls)
-	if (step.content) return JSON.stringify(step.content)
-	return ''
+	return resolveStepContentParts(step).fullText
 }
 
 /** Returns true when a file path points to internal brain or `.system_generated` spill artifacts. */
@@ -483,28 +511,143 @@ export function parseTranscript(conversationDir) {
 }
 
 function mapGenericToolCategory(toolName) {
-	if (toolName === 'read_file' || toolName === 'view_file') return 'VIEW_FILE'
-	if (toolName === 'run_command' || toolName === 'manage_task') return 'RUN_COMMAND'
-	if (['edit_file', 'write_file', 'replace_file_content', 'multi_replace_file_content', 'write_to_file'].includes(toolName)) {
+	const name = String(toolName || '')
+	if (name === 'read_file' || name === 'view_file' || name === 'Read') return 'VIEW_FILE'
+	if (name === 'run_command' || name === 'manage_task' || name === 'Bash') return 'RUN_COMMAND'
+	if ([
+		'edit_file', 'write_file', 'replace_file_content', 'multi_replace_file_content', 'write_to_file',
+		'Edit', 'Write', 'MultiEdit', 'apply_patch', 'str_replace_editor', 'create_file'
+	].includes(name)) {
 		return 'CODE_ACTION'
 	}
-	if (toolName === 'call_mcp_tool' || toolName.startsWith('mcp_') || toolName.startsWith('katlux_')) return 'MCP_TOOL'
-	if (toolName === 'grep_search') return 'GREP_SEARCH'
-	if (toolName === 'list_dir' || toolName === 'find_by_name') return 'LIST_DIRECTORY'
+	if (name === 'call_mcp_tool' || name.startsWith('mcp_') || name.startsWith('katlux_')) return 'MCP_TOOL'
+	if (name === 'grep_search' || name === 'Grep') return 'GREP_SEARCH'
+	if (name === 'list_dir' || name === 'find_by_name' || name === 'Glob' || name === 'LS') return 'LIST_DIRECTORY'
 	return 'OTHER'
 }
 
+const READ_TOOL_NAMES = new Set(['view_file', 'read_file', 'Read'])
+const WRITE_TOOL_NAMES = new Set([
+	'replace_file_content', 'multi_replace_file_content', 'write_to_file',
+	'edit_file', 'write_file', 'Edit', 'Write', 'MultiEdit',
+	'apply_patch', 'str_replace_editor', 'create_file'
+])
+
+function countTextLines(value) {
+	if (typeof value !== 'string' || value.length === 0) return 0
+	return value.split(/\r?\n/).length
+}
+
+function estimateToolTouchedLoc(toolName, args) {
+	if (!args || typeof args !== 'object') return 0
+	if (toolName === 'apply_patch') {
+		const patchText = args.patch || args.input || args.raw || ''
+		if (typeof patchText !== 'string' || !patchText) return 0
+		let lines = 0
+		for (const line of patchText.split(/\r?\n/)) {
+			if (line.startsWith('+') && !line.startsWith('+++')) lines++
+		}
+		return lines
+	}
+	if (Array.isArray(args.Edits)) {
+		return args.Edits.reduce((sum, edit) => {
+			if (!edit || typeof edit !== 'object') return sum
+			const rep = countTextLines(edit.Replacement ?? edit.new_string ?? '')
+			const tgt = countTextLines(edit.Target ?? edit.old_string ?? '')
+			return sum + (rep > 0 ? rep : tgt)
+		}, 0)
+	}
+	if (Array.isArray(args.ReplacementChunks)) {
+		return args.ReplacementChunks.reduce((sum, chunk) => {
+			if (!chunk || typeof chunk !== 'object') return sum
+			const rep = countTextLines(chunk.ReplacementContent ?? '')
+			const tgt = countTextLines(chunk.TargetContent ?? '')
+			return sum + (rep > 0 ? rep : tgt)
+		}, 0)
+	}
+	const createdText = args.CodeContent ?? args.Content ?? args.content ?? args.file_text
+	if (typeof createdText === 'string' && (toolName === 'write_file' || toolName === 'write_to_file' || toolName === 'Write' || toolName === 'create_file')) {
+		return countTextLines(createdText)
+	}
+	const repText = args.Replacement ?? args.ReplacementContent ?? args.new_string ?? args.new_str ?? ''
+	const tgtText = args.Target ?? args.TargetContent ?? args.old_string ?? args.old_str ?? ''
+	const repLines = countTextLines(repText)
+	return repLines > 0 ? repLines : countTextLines(tgtText)
+}
+
+function extractStepNativeUsage(step) {
+	const u = step?.usage && typeof step.usage === 'object' ? step.usage : step
+	if (!u || typeof u !== 'object') return null
+
+	const rawInput = u.input_tokens ?? u.inputTokens ?? u.prompt_tokens ?? u.promptTokens
+	const cacheRead = u.cache_read_tokens ?? u.cache_read_input_tokens ?? u.cached_input_tokens ?? u.input_tokens_details?.cached_tokens ?? 0
+	const cacheCreate = u.cache_creation_tokens ?? u.cache_creation_input_tokens ?? 0
+	const rawOutput = u.output_tokens ?? u.outputTokens ?? u.completion_tokens ?? u.completionTokens
+	const rawReasoning = u.thinking_tokens ?? u.reasoning_tokens ?? u.reasoning_output_tokens ?? u.thoughts_token_count ?? u.output_tokens_details?.reasoning_tokens
+
+	const hasInput = typeof rawInput === 'number' && Number.isFinite(rawInput)
+	const hasOutput = typeof rawOutput === 'number' && Number.isFinite(rawOutput)
+	const hasReasoning = typeof rawReasoning === 'number' && Number.isFinite(rawReasoning)
+	if (!hasInput && !hasOutput && !hasReasoning) return null
+
+	const isOpenAiShape = step.usageKind === 'openai' || u.cached_input_tokens !== undefined || u.input_tokens_details !== undefined || u.reasoning_output_tokens !== undefined
+	const inputVal = hasInput ? rawInput : 0
+	const cachedVal = Number.isFinite(cacheRead) ? cacheRead : 0
+	const cacheCreateVal = Number.isFinite(cacheCreate) ? cacheCreate : 0
+
+	const totalInput = isOpenAiShape
+		? inputVal
+		: inputVal + cachedVal + cacheCreateVal
+	const uncachedInput = isOpenAiShape
+		? Math.max(0, inputVal - cachedVal)
+		: inputVal
+
+	return {
+		hasInput,
+		hasOutput,
+		hasReasoning,
+		totalInput,
+		uncachedInput,
+		cachedInput: cachedVal,
+		cacheCreation: cacheCreateVal,
+		output: hasOutput ? rawOutput : 0,
+		reasoning: hasReasoning ? rawReasoning : 0,
+		isOpenAiShape
+	}
+}
+
 /**
- * Analyzes parsed session steps to compute token totals, category splits, MCP usage, and spikes.
+ * Analyzes parsed session steps to compute token totals, reasoning breakdown,
+ * cumulative multi-turn API-billed input context, category splits, MCP usage, touched LOC, and spikes.
  */
 export function analyzeSession(steps, conversationId, mtime = new Date(), previewProject = 'Unknown') {
 	let totalChars = 0
 	let inputChars = 0
 	let outputChars = 0
+	let reasoningChars = 0
+
+	let runningContextChars = 0
+	let hybridRunningContextTokens = 0
+	let estimatedCumulativeInputTokens = 0
+	let hybridCumulativeInputTokens = 0
+	let modelTurns = 0
+	let touchedLoc = 0
+
+	const nativeUsage = {
+		hasNativeUsage: false,
+		inputTokens: 0,
+		uncachedInputTokens: 0,
+		cachedInputTokens: 0,
+		cacheCreationTokens: 0,
+		outputTokens: 0,
+		reasoningTokens: 0,
+		reportedCalls: 0
+	}
 
 	const categories = {
 		USER_INPUT: { count: 0, chars: 0, tokens: 0, label: 'User Prompts' },
 		PLANNER_RESPONSE: { count: 0, chars: 0, tokens: 0, label: 'Assistant / Model' },
+		REASONING: { count: 0, chars: 0, tokens: 0, label: 'Reasoning / Thinking' },
 		VIEW_FILE: { count: 0, chars: 0, tokens: 0, label: 'view_file / read_file' },
 		MCP_TOOL: { count: 0, chars: 0, tokens: 0, label: 'MCP Tools' },
 		CODE_ACTION: { count: 0, chars: 0, tokens: 0, label: 'Code Edit / Write' },
@@ -527,7 +670,7 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 
 	steps.forEach(step => {
 		const type = step.type || 'OTHER'
-		const content = resolveStepContent(step)
+		const { fullText: content, responseText, thinkingText } = resolveStepContentParts(step)
 
 		if (detectedProject === 'Unknown' && content) {
 			const m1 = content.match(/\[URI\] -> \[CorpusName\]:\s*\n([^\s\n\r]+)\s*->/)
@@ -557,15 +700,16 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 				}
 				args = args || {}
 
-				let toolName = tc.name
-				if (tc.name === 'call_mcp_tool') toolName = cleanString(args.ToolName)
-				if (toolName === 'katlux_inspect_project') {
+				let toolName = tc.name || ''
+				if (toolName === 'call_mcp_tool') toolName = cleanString(args.ToolName)
+				const normalizedMcpName = toolName.replace(/^mcp__[^_]+__/, '')
+				if (normalizedMcpName === 'katlux_inspect_project') {
 					mcpCalls.inspectProject++
 					mcpCalls.total++
-				} else if (toolName === 'katlux_validate_code') {
+				} else if (normalizedMcpName === 'katlux_validate_code') {
 					mcpCalls.validateCode++
 					mcpCalls.total++
-				} else if (tc.name === 'call_mcp_tool' || (toolName && toolName.startsWith('katlux_'))) {
+				} else if (tc.name === 'call_mcp_tool' || normalizedMcpName.startsWith('katlux_') || toolName.startsWith('mcp_')) {
 					mcpCalls.otherMcp++
 					mcpCalls.total++
 				}
@@ -573,16 +717,19 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 				const readPath = args.AbsolutePath || args.Path || args.path || args.file_path
 				const writePath = args.TargetFile || args.Path || args.path || args.file_path
 
-				if ((tc.name === 'view_file' || tc.name === 'read_file') && readPath && !isInternalArtifactPath(readPath)) {
+				if (READ_TOOL_NAMES.has(tc.name) && readPath && !isInternalArtifactPath(readPath)) {
 					const fn = basename(cleanString(readPath))
 					if (fn) filesViewed.set(fn, (filesViewed.get(fn) || 0) + 1)
-				} else if (
-					['replace_file_content', 'multi_replace_file_content', 'write_to_file', 'edit_file', 'write_file'].includes(tc.name) &&
-					writePath &&
-					!isInternalArtifactPath(writePath)
-				) {
-					const fn = basename(cleanString(writePath))
-					if (fn) filesModified.set(fn, (filesModified.get(fn) || 0) + 1)
+				} else if (WRITE_TOOL_NAMES.has(tc.name)) {
+					const patchPath = tc.name === 'apply_patch' ? 'apply_patch' : ''
+					const effectiveWritePath = writePath || patchPath
+					if (effectiveWritePath && !isInternalArtifactPath(effectiveWritePath)) {
+						if (writePath) {
+							const fn = basename(cleanString(writePath))
+							if (fn) filesModified.set(fn, (filesModified.get(fn) || 0) + 1)
+						}
+						touchedLoc += estimateToolTouchedLoc(tc.name, args)
+					}
 				}
 			})
 		}
@@ -590,30 +737,120 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 		const chars = content.length
 		const tokens = estimateTokens(chars)
 		totalChars += chars
-		if (type === 'PLANNER_RESPONSE') outputChars += chars
-		else inputChars += chars
 
-		let catType = type
-		if (type === 'READ_FILE') catType = 'VIEW_FILE'
-		if (type === 'MCP_TOOL' || type === 'CALL_MCP_TOOL') catType = 'MCP_TOOL'
-		if (type === 'GENERIC') {
-			const correspondingTool = pendingToolCalls.shift()
-			catType = correspondingTool ? mapGenericToolCategory(correspondingTool.name || '') : 'OTHER'
+		const stepNative = extractStepNativeUsage(step)
+		if (stepNative) {
+			nativeUsage.hasNativeUsage = true
+			nativeUsage.reportedCalls++
+			nativeUsage.inputTokens += stepNative.totalInput
+			nativeUsage.uncachedInputTokens += stepNative.uncachedInput
+			nativeUsage.cachedInputTokens += stepNative.cachedInput
+			nativeUsage.cacheCreationTokens += stepNative.cacheCreation
+			nativeUsage.outputTokens += stepNative.output
+			nativeUsage.reasoningTokens += stepNative.reasoning
 		}
 
-		const cat = categories[catType] || categories.OTHER
-		cat.count++
-		cat.chars += chars
-		cat.tokens += tokens
+		let spikeType = type
+		if (type === 'PLANNER_RESPONSE') {
+			modelTurns++
+			const turnEstimatedInput = estimateTokens(runningContextChars)
+			estimatedCumulativeInputTokens += turnEstimatedInput
+
+			if (stepNative?.hasInput) {
+				hybridCumulativeInputTokens += stepNative.totalInput
+				hybridRunningContextTokens = stepNative.totalInput
+			} else {
+				hybridCumulativeInputTokens += hybridRunningContextTokens
+			}
+
+			const stepOutputChars = responseText.length
+			const stepThinkingChars = thinkingText.length
+			outputChars += stepOutputChars
+			reasoningChars += stepThinkingChars
+
+			const stepOutputTokens = estimateTokens(stepOutputChars)
+			runningContextChars += stepOutputChars
+			hybridRunningContextTokens += stepNative?.hasOutput ? stepNative.output : stepOutputTokens
+
+			categories.PLANNER_RESPONSE.count++
+			categories.PLANNER_RESPONSE.chars += stepOutputChars
+			categories.PLANNER_RESPONSE.tokens += stepOutputTokens
+
+			if (stepThinkingChars > 0 || stepNative?.hasReasoning) {
+				const stepReasoningTokens = stepThinkingChars > 0 ? estimateTokens(stepThinkingChars) : stepNative.reasoning
+				categories.REASONING.count++
+				categories.REASONING.chars += stepThinkingChars
+				categories.REASONING.tokens += stepReasoningTokens
+			}
+		} else if (type === 'REASONING') {
+			const stepThinkingChars = thinkingText.length
+			reasoningChars += stepThinkingChars
+			const stepReasoningTokens = stepThinkingChars > 0 ? estimateTokens(stepThinkingChars) : (stepNative?.reasoning || 0)
+			categories.REASONING.count++
+			categories.REASONING.chars += stepThinkingChars
+			categories.REASONING.tokens += stepReasoningTokens
+		} else {
+			inputChars += chars
+			runningContextChars += chars
+			hybridRunningContextTokens += tokens
+
+			let catType = type
+			if (type === 'READ_FILE') catType = 'VIEW_FILE'
+			if (type === 'MCP_TOOL' || type === 'CALL_MCP_TOOL') catType = 'MCP_TOOL'
+			if (type === 'GENERIC') {
+				const correspondingTool = pendingToolCalls.shift()
+				catType = correspondingTool ? mapGenericToolCategory(correspondingTool.name || '') : 'OTHER'
+				if (catType !== 'OTHER') spikeType = `${type} (${catType})`
+			}
+
+			const cat = categories[catType] || categories.OTHER
+			cat.count++
+			cat.chars += chars
+			cat.tokens += tokens
+		}
 
 		spikes.push({
 			step_index: step.step_index,
-			type: type === 'GENERIC' && catType !== 'OTHER' ? `${type} (${catType})` : type,
+			type: spikeType,
 			tokens,
 			chars,
 			preview: content.replace(/[\r\n\t]+/g, ' ').slice(0, 80).trim()
 		})
 	})
+
+	// Check Codex session-level cumulative usage attachment when per-step usage wasn't complete
+	const codexTotal = steps?._codexTotalUsage
+	if (codexTotal && typeof codexTotal === 'object') {
+		nativeUsage.hasNativeUsage = true
+		nativeUsage.inputTokens = codexTotal.input_tokens || nativeUsage.inputTokens
+		nativeUsage.cachedInputTokens = codexTotal.cached_input_tokens || nativeUsage.cachedInputTokens
+		nativeUsage.uncachedInputTokens = Math.max(0, nativeUsage.inputTokens - nativeUsage.cachedInputTokens)
+		nativeUsage.outputTokens = codexTotal.output_tokens || nativeUsage.outputTokens
+		nativeUsage.reasoningTokens = codexTotal.reasoning_output_tokens || nativeUsage.reasoningTokens
+		if (nativeUsage.reportedCalls === 0) nativeUsage.reportedCalls = Math.max(1, modelTurns)
+	}
+
+	const inputTokens = estimateTokens(inputChars)
+	if (modelTurns === 0) {
+		estimatedCumulativeInputTokens = inputTokens
+		hybridCumulativeInputTokens = inputTokens
+	}
+
+	const outputTokens = estimateTokens(outputChars)
+	const reasoningTokens = reasoningChars > 0
+		? estimateTokens(reasoningChars)
+		: nativeUsage.reasoningTokens
+
+	const cumulativeInputTokens = codexTotal && typeof codexTotal.input_tokens === 'number'
+		? codexTotal.input_tokens
+		: (nativeUsage.hasNativeUsage && nativeUsage.inputTokens > 0
+			? hybridCumulativeInputTokens
+			: estimatedCumulativeInputTokens)
+
+	const contextAmplification = inputTokens > 0
+		? Number((cumulativeInputTokens / inputTokens).toFixed(2))
+		: 1
+	const turnCount = modelTurns > 0 ? modelTurns : userPrompts.length
 
 	spikes.sort((a, b) => b.tokens - a.tokens)
 	return {
@@ -623,10 +860,19 @@ export function analyzeSession(steps, conversationId, mtime = new Date(), previe
 		mtime,
 		weekKey: getWeekKey(mtime),
 		totalSteps: steps.length,
+		turnCount,
+		modelTurns,
+		userTurns: userPrompts.length,
 		totalChars,
 		totalTokens: estimateTokens(totalChars),
-		inputTokens: estimateTokens(inputChars),
-		outputTokens: estimateTokens(outputChars),
+		inputTokens,
+		outputTokens,
+		reasoningTokens,
+		cumulativeInputTokens,
+		estimatedCumulativeInputTokens,
+		contextAmplification,
+		nativeUsage,
+		touchedLoc,
 		categories,
 		mcpCalls,
 		spikes: spikes.slice(0, 5),

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { getSectionForPath, getSectionLabel } from '~/utils/navigationTree'
 import navigation from '~/assets/data/navigation.json'
+import HomeIndexPage from '~/pages/index.vue'
 import InstallPage from '~/pages/home/install.vue'
 import DevelopersIndexPage from '~/pages/developers/index.vue'
 import McpIndexPage from '~/pages/mcp/index.vue'
@@ -54,13 +55,32 @@ describe('Showcase /mcp Navigation, Pages & Install Docs (TASK-075 + TASK-072)',
 		const wrapper = mount(InstallPage, { global: { stubs: globalStubs } })
 		const text = wrapper.text()
 		expect(text).toContain('@katlux/mcp-helper@alpha')
-		expect(text).toContain('@katlux/mcp-core@alpha')
+		expect(text).toContain('@katlux/mcp-core@<version>')
+		expect(text).toContain('@katlux/mcp-helper@<version>')
+		expect(text).toContain('@katlux/mcp-workflow@<version>')
 		expect(text).toContain('@katlux/mcp-workflow@alpha')
 		expect(text).not.toContain('@katlux/mcp@0.1.0-alpha.24')
+		expect(text).not.toContain('auto-discovers installed workspace plugins')
 
 		const devWrapper = mount(DevelopersIndexPage, { global: { stubs: globalStubs } })
 		expect(devWrapper.text()).toContain('@katlux/mcp-core')
 		expect(devWrapper.text()).toContain('@katlux/mcp-helper')
 		expect(devWrapper.text()).toContain('@katlux/mcp-workflow')
+	})
+
+	it('documents exact pinned companion MCP plugin configs on /mcp/setup and / without stale workspace auto-discovery or legacy @katlux/mcp@alpha', () => {
+		const setupText = mount(McpSetupPage, { global: { stubs: globalStubs } }).text()
+		expect(setupText).not.toContain('automatically discovers and mounts any @katlux/mcp-* plugins installed in your project')
+		expect(setupText).not.toContain('@katlux/mcp-core@alpha')
+		expect(setupText).toContain('@katlux/mcp-core@<version>')
+		expect(setupText).toContain('@katlux/mcp-helper@<version>')
+		expect(setupText).toContain('@katlux/mcp-workflow@<version>')
+		expect(setupText).toContain('--plugin')
+
+		const homeText = mount(HomeIndexPage, { global: { stubs: globalStubs } }).text()
+		expect(homeText).not.toContain('@katlux/mcp@alpha')
+		expect(homeText).toContain('@katlux/mcp-core@<version>')
+		expect(homeText).toContain('@katlux/mcp-helper@<version>')
+		expect(homeText).toContain('@katlux/mcp-workflow@<version>')
 	})
 })

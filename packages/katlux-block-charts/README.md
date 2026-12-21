@@ -5,6 +5,8 @@
 
 Pre-built, responsive charting block components for the Katlux UI toolkit, powered by `@katlux/providers`.
 
+> **Alpha Software:** This package is currently in public alpha (`@alpha` dist-tag). APIs and components may evolve between releases. Always install using `@alpha`.
+
 ## Installation
 
 ```bash

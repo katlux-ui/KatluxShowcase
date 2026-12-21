@@ -14,7 +14,9 @@ import {
 	type TSearchFilterNode,
 	normalizeIndexTerm,
 	negateFilterNode,
-	trigramsMatchEntry
+	trigramsMatchEntry,
+	compileTrigramIdMatcher,
+	compactTrigramsMatchEntry
 } from './searchIndexTypes'
 
 /**
@@ -208,8 +210,9 @@ export async function evaluateSearchField(
 	filterValue: unknown
 ): Promise<boolean | null> {
 	const normOp = normalizeOperator(operator)
-	const entry = ctx.getEntry(row, field)
-	if (!entry) return null
+	const compact = ctx.getCompactEntry ? ctx.getCompactEntry(row, field) : undefined
+	const entry = compact ? undefined : (ctx.getCompactEntry ? undefined : ctx.getEntry(row, field))
+	if (!compact && !entry) return null
 
 	const rawVal = ctx.getRowFieldValue(row, field)
 	const hasPlaintext = rawVal !== undefined && !isEncryptedPayload(rawVal)
@@ -221,7 +224,8 @@ export async function evaluateSearchField(
 			return applyOperator(normOp, rawVal, filterValue, ctx.options)
 		}
 		const eligible = ctx.resolveBucketsForRange(normOp, filterValue, bucketConfig, ctx.getBucketsForField(field), field)
-		if (entry.bucket !== undefined) return eligible.has(entry.bucket)
+		const bucket = compact ? compact.bucket : entry!.bucket
+		if (bucket !== undefined) return eligible.has(bucket)
 		const precomputed = row[`${field}_bucket`] ?? row[`${field}_bkt`]
 		if (precomputed !== undefined) return eligible.has(String(precomputed))
 		return true
@@ -232,16 +236,29 @@ export async function evaluateSearchField(
 			return applyOperator(normOp, rawVal, filterValue, ctx.options)
 		}
 		const expectEqual = normOp === EDataFilterOperator.Equal
+		const hasEntryToken = compact ? compact.tokenId > 0 : Boolean(entry!.token)
 		if (filterValue === null || filterValue === undefined) {
-			if (entry.token) return !expectEqual
+			if (hasEntryToken) return !expectEqual
 			return true
 		}
 		const queryToken = await ctx.computeToken(filterValue, field)
-		if (!entry.token || !queryToken) return true
-		if (entry.token === queryToken) return expectEqual
+		if (!hasEntryToken || !queryToken) return true
+		if (compact && ctx.getTokenId) {
+			const queryTokenId = ctx.getTokenId(queryToken)
+			if (queryTokenId > 0 && compact.tokenId === queryTokenId) return expectEqual
+			if (ctx.options.allowLegacyUnscopedTokens) {
+				const legacyToken = await ctx.computeToken(filterValue)
+				const legacyTokenId = legacyToken ? ctx.getTokenId(legacyToken) : 0
+				const isMatch = legacyTokenId > 0 && compact.tokenId === legacyTokenId
+				return expectEqual ? isMatch : !isMatch
+			}
+			return !expectEqual
+		}
+		const entryToken = entry!.token
+		if (entryToken === queryToken) return expectEqual
 		if (ctx.options.allowLegacyUnscopedTokens) {
 			const legacyToken = await ctx.computeToken(filterValue)
-			return expectEqual ? entry.token === legacyToken : entry.token !== legacyToken
+			return expectEqual ? entryToken === legacyToken : entryToken !== legacyToken
 		}
 		return !expectEqual
 	}
@@ -251,15 +268,34 @@ export async function evaluateSearchField(
 			return applyOperator(normOp, rawVal, filterValue, ctx.options)
 		}
 		const isIn = normOp === EDataFilterOperator.In
+		const hasEntryToken = compact ? compact.tokenId > 0 : Boolean(entry!.token)
 		if (Array.isArray(filterValue) || filterValue instanceof Set) {
-			if (!entry.token) return true
+			if (!hasEntryToken) return true
 			const values = Array.isArray(filterValue) ? filterValue : Array.from(filterValue)
+			if (compact && ctx.getTokenId) {
+				for (const val of values) {
+					const queryToken = await ctx.computeToken(val, field)
+					if (queryToken) {
+						const queryTokenId = ctx.getTokenId(queryToken)
+						if (queryTokenId > 0 && compact.tokenId === queryTokenId) return isIn
+					}
+					if (ctx.options.allowLegacyUnscopedTokens) {
+						const legacyToken = await ctx.computeToken(val)
+						if (legacyToken) {
+							const legacyTokenId = ctx.getTokenId(legacyToken)
+							if (legacyTokenId > 0 && compact.tokenId === legacyTokenId) return isIn
+						}
+					}
+				}
+				return !isIn
+			}
+			const entryToken = entry!.token
 			for (const val of values) {
 				const queryToken = await ctx.computeToken(val, field)
-				if (queryToken && entry.token === queryToken) return isIn
+				if (queryToken && entryToken === queryToken) return isIn
 				if (ctx.options.allowLegacyUnscopedTokens) {
 					const legacyToken = await ctx.computeToken(val)
-					if (legacyToken && entry.token === legacyToken) return isIn
+					if (legacyToken && entryToken === legacyToken) return isIn
 				}
 			}
 			return !isIn
@@ -282,11 +318,20 @@ export async function evaluateSearchField(
 
 		const queryTrigramTokens = await ctx.computeTrigramTokens(filterValue, field)
 		if (queryTrigramTokens.size === 0) return true
-		if (entry.trigrams.size === 0 && !entry.token && entry.bucket !== undefined) return true
+		const hasTrigrams = compact ? Boolean(compact.trigramIds && compact.trigramIds.length > 0) : entry!.trigrams.size > 0
+		const entryBucket = compact ? compact.bucket : entry!.bucket
+		if (!hasTrigrams && !hasEntryToken && entryBucket !== undefined) return true
 		const legacyTrigrams = ctx.options.allowLegacyUnscopedTokens
 			? await ctx.computeTrigramTokens(filterValue)
 			: undefined
-		if (!trigramsMatchEntry(entry.trigrams, queryTrigramTokens, legacyTrigrams)) {
+		const matched = (compact && ctx.getTokenId)
+			? compactTrigramsMatchEntry(
+				compact.trigramIds,
+				compileTrigramIdMatcher(queryTrigramTokens, ctx.getTokenId),
+				legacyTrigrams ? compileTrigramIdMatcher(legacyTrigrams, ctx.getTokenId) : undefined
+			)
+			: trigramsMatchEntry(entry!.trigrams, queryTrigramTokens, legacyTrigrams)
+		if (!matched) {
 			return !isIn
 		}
 		// Trigrams are a candidate superset: undecrypted matches must stay candidates for both `in` and `nin`.
@@ -307,11 +352,21 @@ export async function evaluateSearchField(
 
 		const queryTrigramTokens = await ctx.computeTrigramTokens(filterValue, field)
 		if (queryTrigramTokens.size === 0) return true
-		if (entry.trigrams.size === 0 && !entry.token && entry.bucket !== undefined) return true
+		const hasEntryToken = compact ? compact.tokenId > 0 : Boolean(entry!.token)
+		const hasTrigrams = compact ? Boolean(compact.trigramIds && compact.trigramIds.length > 0) : entry!.trigrams.size > 0
+		const entryBucket = compact ? compact.bucket : entry!.bucket
+		if (!hasTrigrams && !hasEntryToken && entryBucket !== undefined) return true
 		const legacyTrigrams = ctx.options.allowLegacyUnscopedTokens
 			? await ctx.computeTrigramTokens(filterValue)
 			: undefined
-		return trigramsMatchEntry(entry.trigrams, queryTrigramTokens, legacyTrigrams)
+		if (compact && ctx.getTokenId) {
+			return compactTrigramsMatchEntry(
+				compact.trigramIds,
+				compileTrigramIdMatcher(queryTrigramTokens, ctx.getTokenId),
+				legacyTrigrams ? compileTrigramIdMatcher(legacyTrigrams, ctx.getTokenId) : undefined
+			)
+		}
+		return trigramsMatchEntry(entry!.trigrams, queryTrigramTokens, legacyTrigrams)
 	}
 
 	return null
@@ -333,7 +388,7 @@ function evaluatePlaintextOrMissing(
 	if (isEncryptedPayload(rawVal) || isEncryptedPayload(rawField)) {
 		return undefined
 	}
-	const entry = ctx.getEntry(row, key)
+	const entry = ctx.getCompactEntry ? ctx.getCompactEntry(row, key) : ctx.getEntry(row, key)
 	if (!entry) {
 		return applyOperator(op, undefined, filterValue, ctx.options)
 	}
@@ -363,6 +418,26 @@ async function buildSingleContainsCheck(
 		? await ctx.computeTrigramTokens(itemValue)
 		: undefined
 
+	if (ctx.getCompactEntry && ctx.getTokenId) {
+		const primaryCompiled = compileTrigramIdMatcher(queryTrigrams, ctx.getTokenId)
+		const legacyCompiled = legacyTrigrams ? compileTrigramIdMatcher(legacyTrigrams, ctx.getTokenId) : undefined
+		const getCompactEntry = ctx.getCompactEntry
+		return (row: TDataRow) => {
+			const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, itemValue)
+			if (resolved !== undefined) return resolved
+
+			const compact = getCompactEntry(row, key)
+			if (!compact || queryTrigrams.size === 0) return 'maybe'
+			if ((!compact.trigramIds || compact.trigramIds.length === 0) && compact.tokenId === 0 && compact.bucket !== undefined) {
+				return 'maybe'
+			}
+			if (!compactTrigramsMatchEntry(compact.trigramIds, primaryCompiled, legacyCompiled)) {
+				return false
+			}
+			return 'maybe'
+		}
+	}
+
 	return (row: TDataRow) => {
 		const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, itemValue)
 		if (resolved !== undefined) return resolved
@@ -386,6 +461,19 @@ async function buildBlindIndexCheck(
 	if (op === EDataFilterOperator.Equal || op === EDataFilterOperator.NotEqual) {
 		const expectEqual = op === EDataFilterOperator.Equal
 		if (filterValue === null || filterValue === undefined) {
+			if (ctx.getCompactEntry) {
+				const getCompactEntry = ctx.getCompactEntry
+				return (row: TDataRow) => {
+					const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
+					if (resolved !== undefined) return resolved
+
+					const compact = getCompactEntry(row, key)
+					if (compact && compact.tokenId > 0) {
+						return !expectEqual
+					}
+					return 'maybe'
+				}
+			}
 			return (row: TDataRow) => {
 				const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
 				if (resolved !== undefined) return resolved
@@ -401,6 +489,28 @@ async function buildBlindIndexCheck(
 		const legacyToken = ctx.options.allowLegacyUnscopedTokens
 			? await ctx.computeToken(filterValue)
 			: undefined
+
+		if (ctx.getCompactEntry && ctx.getTokenId) {
+			const queryTokenId = queryToken ? ctx.getTokenId(queryToken) : 0
+			const legacyTokenId = legacyToken !== undefined ? ctx.getTokenId(legacyToken) : undefined
+			const getCompactEntry = ctx.getCompactEntry
+			return (row: TDataRow) => {
+				const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
+				if (resolved !== undefined) return resolved
+
+				const compact = getCompactEntry(row, key)
+				if (!compact || !queryToken) {
+					return 'maybe'
+				}
+				if (compact.tokenId === 0) {
+					if (compact.bucket !== undefined) return 'maybe'
+					return !expectEqual
+				}
+				const isMatch = (queryTokenId > 0 && compact.tokenId === queryTokenId) ||
+					(legacyTokenId !== undefined && legacyTokenId > 0 && compact.tokenId === legacyTokenId)
+				return expectEqual ? isMatch : !isMatch
+			}
+		}
 
 		return (row: TDataRow) => {
 			const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
@@ -431,6 +541,38 @@ async function buildBlindIndexCheck(
 			const hasEmptyNormalizedTarget = values.some(
 				v => v === null || v === undefined || normalizeIndexTerm(v, ctx.options) === ''
 			)
+
+			if (ctx.getCompactEntry && ctx.getTokenId) {
+				const tokenIdSet = new Set<number>()
+				for (const tok of tokens) {
+					if (tok) {
+						const id = ctx.getTokenId(tok)
+						if (id > 0) tokenIdSet.add(id)
+					}
+				}
+				for (const tok of legacyTokens) {
+					if (tok) {
+						const id = ctx.getTokenId(tok)
+						if (id > 0) tokenIdSet.add(id)
+					}
+				}
+				const getCompactEntry = ctx.getCompactEntry
+				return (row: TDataRow) => {
+					const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
+					if (resolved !== undefined) return resolved
+
+					const compact = getCompactEntry(row, key)
+					if (!compact) return 'maybe'
+					if (compact.tokenId === 0) {
+						if (values.length === 0) return !isIn
+						if (compact.bucket !== undefined || hasEmptyNormalizedTarget) return 'maybe'
+						return !isIn
+					}
+					const has = tokenIdSet.has(compact.tokenId)
+					return isIn ? has : !has
+				}
+			}
+
 			const tokenSet = new Set([...tokens, ...legacyTokens].filter(Boolean))
 
 			return (row: TDataRow) => {
@@ -474,6 +616,26 @@ async function buildBlindIndexCheck(
 		const legacyTrigrams = ctx.options.allowLegacyUnscopedTokens
 			? await ctx.computeTrigramTokens(filterValue)
 			: undefined
+
+		if (ctx.getCompactEntry && ctx.getTokenId) {
+			const primaryCompiled = compileTrigramIdMatcher(queryTrigrams, ctx.getTokenId)
+			const legacyCompiled = legacyTrigrams ? compileTrigramIdMatcher(legacyTrigrams, ctx.getTokenId) : undefined
+			const getCompactEntry = ctx.getCompactEntry
+			return (row: TDataRow) => {
+				const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
+				if (resolved !== undefined) return resolved
+
+				const compact = getCompactEntry(row, key)
+				if (!compact || queryTrigrams.size === 0) return 'maybe'
+				if ((!compact.trigramIds || compact.trigramIds.length === 0) && compact.tokenId === 0 && compact.bucket !== undefined) {
+					return 'maybe'
+				}
+				if (!compactTrigramsMatchEntry(compact.trigramIds, primaryCompiled, legacyCompiled)) {
+					return !isIn
+				}
+				return 'maybe'
+			}
+		}
 
 		return (row: TDataRow) => {
 			const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
@@ -530,16 +692,18 @@ function buildRangeBucketCheck(
 			return applyOperator(op, rawVal, filterValue, ctx.options)
 		}
 
-		const entry = ctx.getEntry(row, key)
-		if (tokenFallbackCheck && entry?.token) {
+		const compact = ctx.getCompactEntry ? ctx.getCompactEntry(row, key) : undefined
+		const entry = compact ? undefined : (ctx.getCompactEntry ? undefined : ctx.getEntry(row, key))
+		const hasToken = compact ? compact.tokenId > 0 : Boolean(entry?.token)
+		if (tokenFallbackCheck && hasToken) {
 			return tokenFallbackCheck(row)
 		}
 
-		const bucketKey = entry?.bucket ?? row[`${key}_bucket`] ?? row[`${key}_bkt`]
+		const bucketKey = (compact ? compact.bucket : entry?.bucket) ?? row[`${key}_bucket`] ?? row[`${key}_bkt`]
 		if (bucketKey === undefined) {
 			const rowData = row?.data && typeof row.data === 'object' ? (row.data as Record<string, unknown>) : undefined
 			const rawField = row?.[key] !== undefined ? row[key] : rowData?.[key]
-			if (!entry && !isEncryptedPayload(rawVal) && !isEncryptedPayload(rawField)) {
+			if (!compact && !entry && !isEncryptedPayload(rawVal) && !isEncryptedPayload(rawField)) {
 				return applyOperator(op, undefined, filterValue, ctx.options)
 			}
 			return 'maybe'

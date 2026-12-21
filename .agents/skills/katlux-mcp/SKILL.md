@@ -5,7 +5,7 @@ description: Setup, configure, and troubleshoot Katlux MCP servers (@katlux/mcp-
 
 # Katlux MCP Setup & Configuration
 
-Use **one** MCP host entry (`@katlux/mcp-core`) in your editor. At startup, Core builds a single in-memory AST & dependency graph and mounts any co-installed or explicitly passed `@katlux/mcp-*` plugins.
+Use **one** MCP host entry (`@katlux/mcp-core`) in your editor. Core builds an in-memory AST, dependency graph, and redacted workspace text index (covering `.md` docs, `bin/*.mjs` CLI scripts, config files, `package.json` dependency & script manifests, external package usage edges, missing/unused dependency diagnostics, circular file import detection, Vue SFC `<template>`/`<script>`/`<style>` `[Lstart-Lend]` section ranges, CSS/SCSS class selectors, `--token:` definitions vs `var(--token)` consumptions, SCSS `$variables`/`@mixins`, undefined token / unused scoped class diagnostics, chronological SQL & JS/TS migration timelines, effective table schemas, indexes/enums/triggers/RLS policies, and ORM-vs-migration schema drift detection, while strictly blocking `node_modules` and secret-denylisted paths), keeps it fresh with lazy filesystem watcher dirty-flag invalidation (falling back to mtime delta sync when watchers are unavailable) and incremental per-file graph patching, coalesces snapshots inside `katlux_batch`, and mounts any co-installed or explicitly passed `@katlux/mcp-*` plugins.
 
 ---
 
@@ -13,7 +13,7 @@ Use **one** MCP host entry (`@katlux/mcp-core`) in your editor. At startup, Core
 
 | Project Type | Packages to Install | What Activates |
 | :--- | :--- | :--- |
-| **Katlux UI / Nuxt App** | `npm install -D @katlux/mcp-helper@alpha` | Installs `@katlux/mcp-core` automatically + adds `katlux_query`, `katlux_scaffold`, `katlux_validate_code`, and `providers` / `presets` inspection scopes |
+| **Katlux UI / Nuxt App** | `npm install -D @katlux/mcp-helper@alpha` | Installs `@katlux/mcp-core` automatically + adds `katlux_query` (with constraint headers, linked type signatures, and fuzzy/synonym resolution), `katlux_scaffold`, `katlux_validate_code` (with drop-in replacement fix hints), and `providers` / `presets` inspection scopes |
 | **Non-Katlux TS / JS / Vue / SQL Repo** | `npm install -D @katlux/mcp-core@alpha` | Core only (`katlux_inspect_project`, `katlux_batch`) — zero Katlux UI noise |
 | **Opt-In Task Management** | `npm install -D @katlux/mcp-workflow@alpha` | Adds `katlux_workflow_init`, `katlux_workflow_task`, and `katlux_workflow_inspect` |
 
@@ -24,18 +24,23 @@ Use **one** MCP host entry (`@katlux/mcp-core`) in your editor. At startup, Core
 Inside projects using `@katlux/toolkit`, run `katlux-ai-init` instead of hand-editing config files:
 
 ```bash
-# Sync .agents/skills/, AGENTS.md, .agents/mcp_config.json, Cursor, and VS Code
+# Sync .agents/skills/, AGENTS.md (with node_modules prohibition), .agents/mcp_config.json, Cursor, VS Code, and local AI rules
 npx @katlux/toolkit@alpha katlux-ai-init --all
 
-# Target a single editor or inject package.json "ai:check"
+# Target specific editors/assistants or inject package.json "ai:check"
 npx @katlux/toolkit@alpha katlux-ai-init --cursor
 npx @katlux/toolkit@alpha katlux-ai-init --vscode --scripts
+npx @katlux/toolkit@alpha katlux-ai-init --local
+npx @katlux/toolkit@alpha katlux-ai-init --continue
+npx @katlux/toolkit@alpha katlux-ai-init --cline
 npx @katlux/toolkit@alpha katlux-ai-init --dry-run
 ```
 
 ---
 
-## 3. Manual Client Configurations
+## 3. Manual Client Configurations (Exact Version Pinning)
+
+Because `npx` executes inside an isolated temporary cache and Core never scans workspace `cwd/node_modules`, manual `npx` configs must co-install and pin exact matching versions via `-p` and pass `--plugin` flags (replace `<version>` with the exact matching version from your `package.json` / lockfile, or run `katlux-ai-init` to resolve and pin it automatically).
 
 ### Cursor / Antigravity / `.mcp.json` (`mcpServers` schema)
 
@@ -44,7 +49,15 @@ npx @katlux/toolkit@alpha katlux-ai-init --dry-run
   "mcpServers": {
     "katlux": {
       "command": "npx",
-      "args": ["-y", "@katlux/mcp-core@alpha"]
+      "args": [
+        "-y",
+        "-p", "@katlux/mcp-core@<version>",
+        "-p", "@katlux/mcp-helper@<version>",
+        "-p", "@katlux/mcp-workflow@<version>",
+        "katlux-mcp-core",
+        "--plugin", "@katlux/mcp-helper",
+        "--plugin", "@katlux/mcp-workflow"
+      ]
     }
   }
 }
@@ -60,18 +73,35 @@ VS Code requires `"servers"` at the root and `"type": "stdio"`:
     "katlux": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@katlux/mcp-core@alpha"]
+      "args": [
+        "-y",
+        "-p", "@katlux/mcp-core@<version>",
+        "-p", "@katlux/mcp-helper@<version>",
+        "-p", "@katlux/mcp-workflow@<version>",
+        "katlux-mcp-core",
+        "--plugin", "@katlux/mcp-helper",
+        "--plugin", "@katlux/mcp-workflow"
+      ]
     }
   }
 }
 ```
 
-Enable discovery in `.vscode/settings.json`:
+Enable discovery and `node_modules` exclusions in `.vscode/settings.json`:
 
 ```json
 {
   "chat.mcp.autostart": "newAndOutdated",
-  "chat.mcp.discovery.enabled": true
+  "chat.mcp.discovery.enabled": true,
+  "search.exclude": {
+    "**/node_modules": true
+  },
+  "files.exclude": {
+    "**/node_modules": true
+  },
+  "files.watcherExclude": {
+    "**/node_modules/**": true
+  }
 }
 ```
 
@@ -85,7 +115,15 @@ Core rejects `$HOME` and `/` as workspace roots for security. Any global host th
     "katlux": {
       "command": "npx",
       "cwd": "/abs/path/to/your-project",
-      "args": ["-y", "@katlux/mcp-core@alpha"]
+      "args": [
+        "-y",
+        "-p", "@katlux/mcp-core@<version>",
+        "-p", "@katlux/mcp-helper@<version>",
+        "-p", "@katlux/mcp-workflow@<version>",
+        "katlux-mcp-core",
+        "--plugin", "@katlux/mcp-helper",
+        "--plugin", "@katlux/mcp-workflow"
+      ]
     }
   }
 }
@@ -118,7 +156,7 @@ For security, Core never auto-executes workspace `packages/` directories — it 
 
 Set `KATLUX_MCP_BUDGET` in the server `env` block to match your model's context window:
 
-| Profile | Summary (`overview`, `stats`, `sql`) | Structural (`slice`, `diff`, `tests`, `components`, `types`) | With Code (`includeCode: true`) | Best For |
+| Profile | Summary (`overview`, `stats`, `sql`) | Structural (`slice`, `diff`, `tests`, `files`, `components`, `types`) | With Code (`includeCode: true`) | Best For |
 | :--- | :--- | :--- | :--- | :--- |
 | `compact` | `2,800` chars (~700 tok) | `3,400` chars (~850 tok) | `5,000` chars (~1,250 tok, 60 lines/fn) | Tight context windows |
 | `balanced` *(default)* | `3,600` chars (~900 tok) | `6,000` chars (~1,500 tok) | `9,500` chars (~2,400 tok, up to 100 lines/fn) | Standard multi-turn workflows |
@@ -127,6 +165,41 @@ Set `KATLUX_MCP_BUDGET` in the server `env` block to match your model's context 
 ```json
 "env": {
   "KATLUX_MCP_BUDGET": "compact"
+}
+```
+
+### Local Small-Context Mode (`KATLUX_MCP_MODE=local`)
+
+For local 7B–32B coding models (such as Qwen-Coder running under Ollama or llama.cpp GBNF grammar decoders) with 8k–16k context windows, set `KATLUX_MCP_MODE=local`:
+
+- Automatically activates `KATLUX_MCP_BUDGET=compact` (unless overridden explicitly by `KATLUX_MCP_BUDGET`).
+- Flattens all `ListTools` input schemas to flat primitive/string properties with zero `oneOf`/`anyOf`/`allOf` unions or nested object/array schemas and trimmed optional parameters.
+- Omits `katlux_batch` from `ListTools` to eliminate nested polymorphic batch arrays and reduce tool-schema token footprint (while keeping `CallTool` dispatch compatible).
+- Emits ultra-short imperative server instructions tailored for 7B–32B coding models.
+
+```json
+"env": {
+  "KATLUX_MCP_MODE": "local"
+}
+```
+
+### Running Completion Gates (`--allow-exec` / `KATLUX_MCP_ALLOW_EXEC`)
+
+For security, `katlux_workflow_task` refuses `runCheck` (`npm run ai:check`) and `runTest` (`npm run ai:test`) execution by default and does not auto-run workspace scripts on task close. To opt in explicitly at server startup, pass `--allow-exec` or set `KATLUX_MCP_ALLOW_EXEC=1`:
+
+```json
+"env": {
+  "KATLUX_MCP_ALLOW_EXEC": "1"
+}
+```
+
+### Opt-In Startup Workspace Prewarm (`--prewarm` / `KATLUX_MCP_PREWARM`)
+
+By default, `@katlux/mcp-core` defers workspace indexing until the first inspection tool call so server startup performs no eager filesystem crawling. To opt into background pre-warming right after startup, pass `--prewarm` or set `KATLUX_MCP_PREWARM=1`:
+
+```json
+"env": {
+  "KATLUX_MCP_PREWARM": "1"
 }
 ```
 
@@ -145,3 +218,8 @@ Set `KATLUX_MCP_BUDGET` in the server `env` block to match your model's context 
    - Reload/restart MCP servers in the IDE after editing config files.
 3. **`Security Error: User home directory ... cannot be used as a workspace root`**:
    - Add `"cwd": "/abs/path/to/your-project"` to the server entry.
+4. **Measure & benchmark token savings With vs Without Katlux**:
+   ```bash
+   npx @katlux/toolkit@alpha katlux-tokens --compare <baseline> <katlux> --md
+   ```
+   See `docs/benchmarks/with-vs-without-katlux.md` for the standardized 5-task A/B benchmark prompt suite across Antigravity, Claude Code, Cursor, and Codex.

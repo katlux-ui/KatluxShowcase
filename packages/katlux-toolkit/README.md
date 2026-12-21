@@ -5,6 +5,8 @@
 
 Core UI toolkit, WAI-ARIA accessible components, preset system, and Nuxt 3 module for the Katlux framework.
 
+> **Alpha Software:** This package is currently in public alpha (`@alpha` dist-tag). APIs and features may evolve between releases. Always install using `@alpha`.
+
 ## Installation
 
 ### Option 1: Nuxt CLI (Recommended)
@@ -42,10 +44,13 @@ npx @katlux/toolkit@alpha katlux-ai-init --all
 # Scaffold a custom visual preset
 npx @katlux/toolkit@alpha create-preset my-preset
 
-# Inspect AI coding session token usage & weekly reports (Antigravity, Claude Code, Cursor, Codex)
+# Inspect AI coding session token usage (with reasoning/cumulative context breakdown) & A/B benchmarks
 npx @katlux/toolkit@alpha katlux-tokens -p 1
 npx @katlux/toolkit@alpha katlux-tokens --report
+npx @katlux/toolkit@alpha katlux-tokens --compare <baseline> <katlux> --md
 ```
+
+See the [With vs Without Katlux Benchmark Suite](https://github.com/katlux-ui/KatluxShowcase/blob/dev/docs/benchmarks/with-vs-without-katlux.md) for the standardized A/B prompt suite and `--compare` protocol across Antigravity, Claude Code, Cursor, and Codex.
 
 ## Documentation & Changelog
 

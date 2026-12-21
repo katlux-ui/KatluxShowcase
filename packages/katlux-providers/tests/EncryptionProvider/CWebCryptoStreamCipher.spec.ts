@@ -490,5 +490,109 @@ describe('CWebCryptoStreamCipher (TASK-036)', () => {
 				runStream([encrypted], createDecryptionStream({ key: passphrase, kdfIterations: 250_000, maxAllowedIterations: 200_000 }))
 			).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
 		})
+
+		it('embeds PBKDF2 iterations in v3 headers for self-describing decryption without options.kdfIterations', async () => {
+			const passphrase = 'SelfDescribingStreamPassphrase!'
+			const input = new TextEncoder().encode('Self-describing v3 stream payload')
+
+			for (const customIterations of [1_000, 100_000]) {
+				const encrypted = await runStream(
+					[input],
+					createEncryptionStream({ key: passphrase, kdfIterations: customIterations })
+				)
+
+				// Header version byte (offset 8) must be 3 and uint32 BE kdfIterations at offset 37..40
+				expect(encrypted[8]).toBe(3)
+				const headerView = new DataView(encrypted.buffer, encrypted.byteOffset, encrypted.byteLength)
+				expect(headerView.getUint32(37, false)).toBe(customIterations)
+
+				// Decrypt without passing kdfIterations — header value is used automatically
+				const decrypted = await runStream([encrypted], createDecryptionStream({ key: passphrase }))
+				expect(new TextDecoder().decode(decrypted)).toBe('Self-describing v3 stream payload')
+
+				// Explicit options.kdfIterations continues to take precedence with zero silent fallback
+				await expect(
+					runStream([encrypted], createDecryptionStream({ key: passphrase, kdfIterations: customIterations + 1_000 }))
+				).rejects.toThrow('ERR_STREAM_AUTH_FAILED')
+			}
+
+			// Blob helpers also round-trip self-describing non-default kdfIterations when omitted on decrypt
+			const blob = new Blob(['Self-describing v3 blob payload'], { type: 'text/plain' })
+			const encBlob = await encryptBlob(blob, { key: passphrase, kdfIterations: 100_000 })
+			const decBlob = await decryptBlob(encBlob, { key: passphrase }, 'text/plain')
+			expect(await decBlob.text()).toBe('Self-describing v3 blob payload')
+		})
+
+		it('validates header-embedded PBKDF2 iterations against floor and ceiling without silent clamping', async () => {
+			const passphrase = 'HeaderBoundsPassphrase!'
+			const input = new TextEncoder().encode('Header bounds check')
+
+			const encrypted = await runStream(
+				[input],
+				createEncryptionStream({ key: passphrase, kdfIterations: 100_000 })
+			)
+
+			// Below-minimum tampered header iterations (0, 500, 999) throw ERR_INSUFFICIENT_KDF_ITERATIONS
+			for (const low of [0, 500, 999]) {
+				const tampered = new Uint8Array(encrypted)
+				new DataView(tampered.buffer, tampered.byteOffset, tampered.byteLength).setUint32(37, low, false)
+				await expect(
+					runStream([tampered], createDecryptionStream({ key: passphrase }))
+				).rejects.toThrow(/ERR_INSUFFICIENT_KDF_ITERATIONS/)
+			}
+
+			// Above-ceiling tampered header iterations throw ERR_EXCESSIVE_KDF_ITERATIONS
+			for (const high of [1_000_001, 2_000_000]) {
+				const tampered = new Uint8Array(encrypted)
+				new DataView(tampered.buffer, tampered.byteOffset, tampered.byteLength).setUint32(37, high, false)
+				await expect(
+					runStream([tampered], createDecryptionStream({ key: passphrase }))
+				).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+			}
+
+			// Custom maxAllowedIterations ceiling is enforced against header-embedded iterations
+			await expect(
+				runStream([encrypted], createDecryptionStream({ key: passphrase, maxAllowedIterations: 50_000 }))
+			).rejects.toThrow(/ERR_EXCESSIVE_KDF_ITERATIONS/)
+		})
+
+		it('maintains v2 header backwards compatibility for raw keys and passphrases', async () => {
+			// Helper to downgrade a v3 stream to a valid v2 stream (strip 4-byte kdfIterations at 37..40 and re-encrypt chunks)
+			const rawKey = await CKeyManager.generateAESKey(256, 'AES-KW', true)
+			const dek = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt'])
+			const wrappedDekB64 = await CKeyManager.wrapKey(dek, rawKey)
+			const wrappedDek = CKeyManager.fromBase64(wrappedDekB64)
+			const noncePrefix = crypto.getRandomValues(new Uint8Array(7))
+			const salt = crypto.getRandomValues(new Uint8Array(16))
+
+			// Construct v2 header: 8 magic + 1 ver(2) + 1 alg(1) + 4 chunkSize + 7 noncePrefix + 16 salt + 1 kidLen(0) + 2 wrappedDekLen + wrappedDek
+			const v2Header = new Uint8Array(40 + wrappedDek.length)
+			const view = new DataView(v2Header.buffer)
+			v2Header.set(new TextEncoder().encode('KTLXSTRM'), 0)
+			view.setUint8(8, 2)
+			view.setUint8(9, 1)
+			view.setUint32(10, 4096, false)
+			v2Header.set(noncePrefix, 14)
+			v2Header.set(salt, 21)
+			view.setUint8(37, 0)
+			view.setUint16(38, wrappedDek.length, false)
+			v2Header.set(wrappedDek, 40)
+
+			const nonce = new Uint8Array(12)
+			nonce.set(noncePrefix, 0)
+			new DataView(nonce.buffer).setUint32(7, 0, false)
+			nonce[11] = 0x01
+			const plaintext = new TextEncoder().encode('Legacy v2 stream payload')
+			const ciphertext = new Uint8Array(
+				await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, additionalData: v2Header }, dek, plaintext)
+			)
+
+			const v2Stream = new Uint8Array(v2Header.length + ciphertext.length)
+			v2Stream.set(v2Header, 0)
+			v2Stream.set(ciphertext, v2Header.length)
+
+			const decrypted = await runStream([v2Stream], createDecryptionStream({ key: rawKey }))
+			expect(new TextDecoder().decode(decrypted)).toBe('Legacy v2 stream payload')
+		})
 	})
 })

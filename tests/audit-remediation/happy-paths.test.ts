@@ -392,19 +392,27 @@ describe('Audit Remediation — Happy Path Scenarios', () => {
 				props: {
 					dataProvider: dp,
 					visibleFields: ['id', 'title'],
+					bulkActions: [{ label: 'Action', action: () => {} }],
 					virtualScroll: true,
 					selectedRows: selectedRows.value,
 					selectAll: selectAll.value,
-					'onUpdate:selectedRows': (val: any[]) => { selectedRows.value = val },
-					'onUpdate:selectAll': (val: boolean) => { selectAll.value = val }
+					'onUpdate:selectedRows': (val: any[]) => {
+						selectedRows.value = val
+						wrapper.setProps({ selectedRows: val })
+					},
+					'onUpdate:selectAll': (val: boolean) => {
+						selectAll.value = val
+						wrapper.setProps({ selectAll: val })
+					}
 				},
 				global: defaultGlobal
 			})
 
 			await wrapper.vm.$nextTick()
 
-			// Trigger Select All by setting prop
-			await wrapper.setProps({ selectAll: true })
+			// Trigger Select All via header checkbox
+			const headerCheckbox = wrapper.find('thead th.check input[type="checkbox"]')
+			await headerCheckbox.trigger('change')
 			await wrapper.vm.$nextTick()
 			await wrapper.vm.$nextTick()
 
@@ -413,7 +421,7 @@ describe('Audit Remediation — Happy Path Scenarios', () => {
 			expect(selectedRows.value).toHaveLength(0)
 
 			// Toggle again -> deselects all
-			await wrapper.setProps({ selectAll: false })
+			await headerCheckbox.trigger('change')
 			await wrapper.vm.$nextTick()
 			await wrapper.vm.$nextTick()
 

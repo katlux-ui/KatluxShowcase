@@ -4,7 +4,7 @@
  */
 
 import { basename } from 'node:path'
-import { getScopeCharBudget, formatComponentDefinitionLine } from './formatting.js'
+import { getScopeCharBudget, formatComponentDefinitionLine, formatSfcSectionsLine } from './formatting.js'
 import { getAppCallers } from './helpers.js'
 import type { IWorkspaceIndex, IComponentUsageFact, IStyleFact } from '../../introspection/types.js'
 
@@ -21,9 +21,14 @@ export function handleComponents(
 		declaredProps?: string[]
 		declaredEmits?: string[]
 		declaredSlots?: string[]
+		templateRange?: [number, number]
+		scriptRange?: [number, number]
+		scriptIsSetup?: boolean
+		styleRanges?: Array<[number, number]>
 		styles?: IStyleFact
 		usedBy?: string[]
 		isDefiningMatch?: boolean
+		isExplicitFileTarget?: boolean
 	}> = []
 
 	const targetLower = target?.toLowerCase()
@@ -66,6 +71,16 @@ export function handleComponents(
 				isVueFile &&
 				(relPath.toLowerCase().includes(targetLower) || fileStem === targetLower)
 			)
+			const isExplicitFileTarget = Boolean(
+				targetLower &&
+				isVueFile &&
+				(
+					relPath.toLowerCase() === targetLower ||
+					basename(relPath).toLowerCase() === targetLower ||
+					fileStem === targetLower ||
+					(targetLower.includes('/') && relPath.toLowerCase().includes(targetLower))
+				)
+			)
 
 			results.push({
 				filePath: relPath,
@@ -73,9 +88,13 @@ export function handleComponents(
 				declaredProps: declaredProps && declaredProps.length > 0 ? declaredProps : undefined,
 				declaredEmits: declaredEmits && declaredEmits.length > 0 ? declaredEmits : undefined,
 				declaredSlots: declaredSlots && declaredSlots.length > 0 ? declaredSlots : undefined,
+				...(record.facts.templateRange ? { templateRange: record.facts.templateRange } : {}),
+				...(record.facts.scriptRange ? { scriptRange: record.facts.scriptRange, scriptIsSetup: record.facts.scriptIsSetup } : {}),
+				...(record.facts.styleRanges && record.facts.styleRanges.length > 0 ? { styleRanges: record.facts.styleRanges } : {}),
 				styles: record.facts.styles,
 				usedBy: usedBy.length > 0 ? usedBy : undefined,
-				isDefiningMatch
+				isDefiningMatch,
+				isExplicitFileTarget
 			})
 		}
 	}
@@ -100,7 +119,7 @@ export function handleComponents(
 				total: results.length,
 				offset,
 				limit,
-				components: sliced.map(({ isDefiningMatch: _flag, ...rest }) => rest)
+				components: sliced.map(({ isDefiningMatch: _flag, isExplicitFileTarget: _exp, ...rest }) => rest)
 			},
 			null,
 			2
@@ -132,6 +151,12 @@ export function handleComponents(
 		const defLine = formatComponentDefinitionLine(item.declaredProps, item.declaredEmits, item.declaredSlots)
 		if (defLine) {
 			blockLines.push(`  definition: ${defLine}`)
+		}
+		if (item.isExplicitFileTarget) {
+			const sectionsLine = formatSfcSectionsLine(item.templateRange, item.scriptRange, item.scriptIsSetup, item.styleRanges)
+			if (sectionsLine) {
+				blockLines.push(`  sections: ${sectionsLine}`)
+			}
 		}
 
 		const maxUsagesShown = targetLower ? item.usages.length : 6

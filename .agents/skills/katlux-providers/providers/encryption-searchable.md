@@ -73,12 +73,16 @@ Katlux solves privacy-preserving queries through a decoupled, multi-tiered searc
 
 A common misconception is that client-side providers decrypt the entire dataset into memory. **They do not**:
 1. **Bulk Ciphertext Storage**: The entire ingested dataset (`allData` / `_data`) remains 100% encrypted in browser memory (`__encrypted_payload__`).
-2. **Ciphertext Index Evaluation (Stage 1)**: When a user filters or searches, [`CSearchIndex`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/EncryptionProvider/CSearchIndex.ts) evaluates queries against the in-memory HMAC tokens and bucket tags—without decrypting unneeded rows.
-3. **Stage-2 Verification Dispatch (`requiresPostVerification`)**:
+2. **Bounded Chunked Indexing, HMAC Memoization & Compact Interning**:
+   - `AEncryptedClientProvider` and `CSearchIndex.indexRows(...)` process row indexing in bounded chunks (default `100` rows per chunk with event-loop yields) rather than firing unbounded `Promise.all` across thousands of rows simultaneously.
+   - `CSearchIndex` deduplicates repeated `(field, trigram)` and `(field, term)` HMAC-SHA256 derivations (including in-flight concurrent coalescing) via bounded LRU caches (`ISearchIndexOptions.maxTokenCacheSize`, default `16,384` per cache; `0` disables) and stores compact interned integer token IDs / sorted `Uint32Array` trigram IDs inside a row-keyed `WeakMap` instead of duplicating 64-character hex strings per row.
+   - Calling `clearKeys()` immediately clears HMAC key material and purges all plaintext-keyed token memoization caches (blocking stale in-flight writes); `dispose()` additionally purges intern tables, range buckets, and index entries.
+3. **Ciphertext Index Evaluation (Stage 1)**: When a user filters or searches, `CSearchIndex` (`packages/katlux-providers/services/EncryptionProvider/CSearchIndex.ts`) evaluates queries against the interned HMAC tokens and bucket tags—without decrypting unneeded rows.
+4. **Stage-2 Verification Dispatch (`requiresPostVerification`)**:
    - **Exact Matches (`==`, `!=`, discrete array `in`)**: HMAC-SHA256 has zero false positives. Only the active `pageSize` page slice (`_rowMap.slice(startIndex, endIndex)`) is lazily decrypted.
    - **Fuzzy / Trigram Queries, Range Buckets, and Short Queries ($< 3$ chars)**: Candidate rows identified in stage 1 are decrypted and verified using `verifyDecryptedRows(candidates, filter)` (or `verifyDecryptedRow` in `CTreeClientDataProvider`) to compute the exact `rowCount` and prevent under-filled or empty pages before pagination slicing.
-4. **Tree Provider Verification**: In [`CTreeClientDataProvider`](file:///home/cagatay/Desktop/projects/KatluxShowcase/packages/katlux-providers/services/DataProvider/CTreeClientDataProvider.ts), candidate matching nodes are decrypted, verified with `verifyDecryptedRow`, and the visible ancestor and descendant tree hierarchy is built strictly from verified nodes.
-5. **Memory Cleanup**: Decrypted rows are rendered to `pageData`. Navigating away allows the browser to garbage-collect the previous page slice unless `decryptedCache: true` is explicitly opted into.
+5. **Tree Provider Verification**: In `CTreeClientDataProvider` (`packages/katlux-providers/services/DataProvider/CTreeClientDataProvider.ts`), candidate matching nodes are decrypted, verified with `verifyDecryptedRow`, and the visible ancestor and descendant tree hierarchy is built strictly from verified nodes.
+6. **Memory Cleanup**: Decrypted rows are rendered to `pageData`. Navigating away allows the browser to garbage-collect the previous page slice unless `decryptedCache: true` is explicitly opted into.
 
 ---
 
@@ -89,6 +93,7 @@ When querying encrypted persistence columns on the server (`CAPIFlatServerDataPr
 - ❌ **No Database Aggregations**: SQL `SUM(salary)`, `AVG(salary)`, `MIN(salary)` cannot be computed in the database on encrypted columns.
 - ❌ **Substrings $< 3$ Characters (Post-Normalization)**: Substrings whose normalized length (after Unicode NFKC, case/ASCII folding, and custom `normalizer`) is fewer than 3 characters cannot form trigrams and are rejected with `ERR_TRIGRAM_QUERY_TOO_SHORT`. Conversely, inputs shorter than 3 raw characters that expand to $\ge 3$ characters after normalization (e.g. NFKC ligatures like `ﬃ` → `ffi`, or `asciiFold` expanding `ß` → `ss`) are accepted.
 - ⚠️ **Bounded Candidate Refills & Approximate Totals**: When server-side queries return candidate supersets (trigrams, range buckets, or bucketed negations), exact totals across all pages cannot be computed without decrypting every candidate row. `CFlatServerDataProvider` / `CAPIFlatServerDataProvider` (and `CTreeServerDataProvider`) cap sequential refill requests per page fetch via `maxCandidateRefillPages` (default: `3`, hard cap: `20`) and expose upper-bound total semantics through `isRowCountApproximate` and `rowCountMeta` (`accuracy: 'approximate' | 'exact'`, `verifiedCount`, `upperBound`, `hasMore`, `refillCapped`, `refillPagesFetched`) until the candidate stream is exhausted.
+- 🔒 **Large or Sensitive Filter Payloads (`POST` JSON-Body Transport)**: By default, `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider` transmit rewritten filters in the `GET` URL query string. Large `in` queries (e.g., 120+ blind-index tokens producing >8 KB URLs) risk `HTTP 414 URI Too Long` failures and expose search tokens/bucket labels in HTTP access logs, proxy logs, and `Referer` headers. Opt in to `queryMethod: 'POST'` (or `filterTransport: 'body'`, or `filterTransport: 'auto'` with `queryLengthThreshold`) and optionally `queryUrl` (to avoid `POST` `create()` collisions on `apiUrl`) so rewritten tokens travel cleanly in the `POST` JSON request body (`isQuery: true`) with deterministic cache keys, deduplication, and `bindRequestContextAad` support.
 
 ---
 
@@ -314,7 +319,7 @@ const provider = new CFlatClientDataProvider({
   pageSize: 10,
   encryption: {
     enabled: true,
-    key: 'master-encryption-secret',
+    key: async () => await useAuth().getSessionKey(),
     fields: ['orderTotal', 'createdAt'],
     rangeBuckets: {
       // Broad tier bands for commercial order amounts

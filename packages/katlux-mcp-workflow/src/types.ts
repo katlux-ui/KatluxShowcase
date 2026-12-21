@@ -137,10 +137,13 @@ export interface IWorkflowTaskArgs {
 	status?: TCanonicalTaskStatus | string
 	milestone?: string
 	component?: string
-	force?: boolean
 	runCheck?: boolean
 	runTest?: boolean
 	tokensSpent?: number
+}
+
+export interface IWorkflowTaskOptions {
+	allowExec?: boolean
 }
 
 export interface IWorkflowInspectArgs {

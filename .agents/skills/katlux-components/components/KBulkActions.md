@@ -39,6 +39,42 @@
   - Components do **not** invent artificial DOM "visible rows" slices in virtual mode: "visible" rows are merely temporary viewport DOM nodes that shift upon scrolling.
   - **Filter Boundary Invariant**: When active filters change on the provider, selection state (`selectAll = false`, `selectedRows = []`, `unselectedRows = []`) automatically resets so selections never leak between different queries.
 
+- **Example Usage (Pug + DataProvider)**:
+```vue
+<template lang="pug">
+KBulkActions(
+  :bulkActions="bulkActions"
+  :selectedRows="selectedRows"
+  :selectAll="selectAll"
+  :unselectedRows="unselectedRows"
+  :filter="activeFilter"
+  :datasetRows="ordersProvider.allData"
+  idKey="id"
+)
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const ordersProvider = new CFlatClientDataProvider({ pageSize: 20 })
+const selectedRows = ref<Record<string, unknown>[]>([])
+const unselectedRows = ref<Record<string, unknown>[]>([])
+const selectAll = ref(false)
+const activeFilter = ref<IDataFilter | null>(null)
+
+const bulkActions: IKDatatableAction[] = [
+  {
+    label: 'Archive Selected',
+    type: 'danger',
+    action: (rows, isAllSelected, filter) => {
+      if (isAllSelected) console.log('Archive matching filter', filter, rows.unselectedRowKeys)
+      else console.log('Archive keys', rows.selectedRowKeys)
+    }
+  }
+]
+</script>
+```
+
 ---
 
 ## 2.6. Customizing with Scoped Slots (Pug Examples)

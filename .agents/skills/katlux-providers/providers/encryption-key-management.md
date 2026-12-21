@@ -107,13 +107,23 @@ const derived = await CKeyManager.deriveAuthAndEncryptionKeys(passphrase, salt, 
   hash: 'SHA-256'
 })
 
-// Compromise of authKey reveals zero mathematical information about encryptionKey:
-const authKey = derived.authKey
-const dataKey = derived.encryptionKey
+// Compromise of authKey reveals zero mathematical information about encryptionKey.
+// Persist both derived.salt and derived.iterations for future re-derivation:
+const { authKey, encryptionKey: dataKey, salt: derivedSalt, iterations } = derived
+
+// Single-key PBKDF2 derivation also returns the resolved iterations count alongside salt:
+const { key, salt: kdfSalt, iterations: kdfIterations } = await CKeyManager.deriveKey(passphrase, {
+  kdf: 'pbkdf2'
+})
 ```
 
-> [!WARNING]
-> **Cloud / Edge PBKDF2 Ceiling (`100,000` on some cloud systems)**: `deriveKey`, `deriveAuthAndEncryptionKeys`, and `deriveBlindIndexHmacKey` all default to `600,000` PBKDF2 iterations and enforce `[1,000, maxAllowedIterations (1,000,000)]` without silent clamping (throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` below `1,000` or `ERR_EXCESSIVE_KDF_ITERATIONS` above `maxAllowedIterations`). On some cloud/serverless runtimes, WebCrypto `crypto.subtle` caps PBKDF2 at `100,000` iterations and throws `NotSupportedError` above `100,000`. Pass `{ iterations: 100_000 }` / `{ kdfIterations: 100_000 }` when deriving keys on those server environments.
+> [!NOTE]
+> **Persist `iterations` Alongside `salt`**: Both `CKeyManager.deriveAuthAndEncryptionKeys` (`IDomainDerivedKeys`) and `CKeyManager.deriveKey` (when `kdf: 'pbkdf2'`) return the resolved `iterations` count alongside `salt`. Always persist `{ salt, iterations }` together rather than relying on an implicit default—legacy `310,000`-iteration automatic fallback or migration is not supported.
+
+> [!NOTE]
+> **PBKDF2 Iteration Recommendations (No Hardcoded Edge Limit)**: `deriveKey`, `deriveAuthAndEncryptionKeys`, and `deriveBlindIndexHmacKey` all default to `600,000` PBKDF2 iterations (OWASP recommendation) and validate `[1,000, maxAllowedIterations (1,000,000)]` without silent clamping (throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` below `1,000` or `ERR_EXCESSIVE_KDF_ITERATIONS` above `maxAllowedIterations`). `@katlux/providers` intentionally does **not** hardcode an edge/worker iteration limit:
+> - **Default / AI Recommendation (when the developer does not specify environment requirements)**: Use `600,000` for browser E2EE and standard servers; when targeting constrained edge/serverless runtimes where WebCrypto `crypto.subtle` caps PBKDF2 at `100,000` iterations (such as Cloudflare Workers `workerd`), recommend `{ iterations: 100_000 }` / `{ kdfIterations: 100_000 }` (or `kdf: 'hkdf'` / a pre-imported `CryptoKey` for high-entropy server secrets).
+> - **Custom Server / Serverless Environments**: Developers running their own servers or serverless environments with higher CPU/crypto budgets can keep `600,000` or configure any iteration count their environment supports.
 
 ---
 
@@ -211,7 +221,8 @@ const summary = await reencryptDataset({
 - **Bounded Memory & Resumability**: Cursor pagination guarantees flat memory footprint even over millions of rows. Supports `AbortSignal` for graceful pause and resume from `lastProcessedCursor`.
 - **Dry-Run Mode (`dryRun: true`)**: Validates key availability, decodes headers, and simulates re-encryption without invoking `updateRow`.
 - **Resilient Error Strategies (`onRowError` / `abortOnError`)**: `reencryptDataset` defaults `onRowError` to `'record'` so corrupted rows are logged and collected into `failedRows` / `failedRowIds` without halting batch processing (pass `abortOnError: true` or `onRowError: 'abort'` for fail-fast semantics; `reencryptBatch` defaults to `'abort'` unless `onRowError` or `abortOnError: false` is set).
-- **Native Provider AAD Protocol Alignment & Mandatory Binding**: Automatically reconstructs Katlux provider field envelopes (`aad:<base>|record:<id>|ctx:<fields>|field:<name>`) using `getRowId` or standard primary key fallbacks (`id`, `_id`, `uuid`, `key`) with lexicographically sorted `aadFields`, allowing migration without manual `buildAad` callback glue. Legacy unbound envelopes (`aad: false` or omitted AAD) are rejected by default and may only be decrypted in non-strict mode when `allowUnboundAadFallback: true` is explicitly set; migrated envelopes are **always** re-encrypted with bound AAD (`aad: true`) — including unbound envelopes already on `targetKid` — rather than regenerating unbound envelopes. Keyring lookup, key-type validation (`ERR_INVALID_KEY_TYPE`), and KDF policy/floor enforcement are delegated directly to shared `EncryptionProvider` primitives.
+- **Native Provider AAD Protocol Alignment & Mandatory Binding**: Automatically reconstructs Katlux provider field envelopes (`aad:<base>|record:<id>|ctx:<fields>|field:<name>`) using `getRowId` or standard primary key fallbacks (`id`, `_id`, `uuid`, `key`) with lexicographically sorted `aadFields`, allowing migration without manual `buildAad` callback glue. Legacy unbound envelopes (`aad: false` or omitted AAD) are rejected by default and may only be decrypted in non-strict mode when `allowUnboundAadFallback: true` is explicitly set; migrated envelopes are **always** re-encrypted with bound AAD (`aad: true`, `aadScheme: 'canonical-field-v1'` or `'explicit'`) — including unbound envelopes already on `targetKid` — rather than regenerating unbound envelopes. Keyring lookup, key-type validation (`ERR_INVALID_KEY_TYPE`), and KDF policy/floor enforcement are delegated directly to shared `EncryptionProvider` primitives.
+- **Alpha Format Evolution Policy & Changelog Convention**: Katlux encryption formats are not frozen during `@alpha` and may evolve across alpha releases. Any release altering the envelope, KDF defaults, AAD scheme, or blind-index token format is flagged with `[Encryption Format]` in `CHANGELOG.md`, retains self-describing envelope and index metadata (`alg`, `kid`, `kdf`, `iter`, `salt`, `aad`, `aadScheme`, `*_bidx_version`, `*_bidx_scheme`), and ships with a tested `reencryptDataset` / `reencryptBatch` migration path.
 - **Blind Index & Trigram Synchronization**: Simultaneously generates fresh blind index tokens (`computeWriteBlindIndex`) and trigram substring search token arrays (`trigramFields?: string[]`, `<field>_trigrams`) from the active HMAC key in `blindIndexKeyring`.
 - **Standard PBKDF2 / HKDF Derivation for Passphrases**: When string passphrases are provided in the keyring, keys are derived using PBKDF2 (`600,000` iterations by default with cryptographic salt) matching provider standards, and newly re-encrypted envelopes retain valid KDF metadata (`kdf: 'pbkdf2'`, `iter: 600000`, `salt`). Legacy unsalted envelopes (`kdf: 'none'`) are smoothly decrypted (in non-strict mode or with `allowInsecureKdf: true`) and upgraded.
 - **KDF DoS & Iteration Guards**: Enforces `maxAllowedIterations` (default `1,000,000` ceiling, throwing `ERR_EXCESSIVE_KDF_ITERATIONS` above it) and `MIN_PBKDF2_ITERATIONS` (`1,000` floor, throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` below it) to prevent iteration amplification and downgrade attacks from modified envelopes.

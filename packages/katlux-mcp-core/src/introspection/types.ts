@@ -16,6 +16,7 @@ export type TFileKind =
 	| 'type-declaration'
 	| 'locale'
 	| 'config'
+	| 'doc'
 	| 'test'
 	| 'todo'
 	| 'other'
@@ -64,6 +65,35 @@ export interface IComponentUsageFact {
 	warnings?: string[]
 }
 
+export interface IStyleSymbolLocation {
+	name: string
+	line: number
+	scoped?: boolean
+	isDeepOrGlobal?: boolean
+}
+
+export interface IStyleRefLocation {
+	filePath: string
+	line: number
+	scoped?: boolean
+	isDeepOrGlobal?: boolean
+}
+
+export interface IStyleDiagnostic {
+	kind: 'undefined-token' | 'unused-scoped-class' | 'undefined-scss-var' | 'undefined-mixin'
+	name: string
+	filePath: string
+	line: number
+	message: string
+}
+
+export interface IStyleAnalysisOptions {
+	startLineOffset?: number
+	scoped?: boolean
+	lang?: string
+	isScss?: boolean
+}
+
 export interface IStyleFact {
 	lineStart?: number
 	lineEnd?: number
@@ -72,6 +102,14 @@ export interface IStyleFact {
 	classes?: string[]
 	tokens?: string[]
 	importedFiles?: string[]
+	definedClasses?: IStyleSymbolLocation[]
+	usedClasses?: IStyleSymbolLocation[]
+	definedTokens?: IStyleSymbolLocation[]
+	usedTokens?: IStyleSymbolLocation[]
+	definedScssVars?: IStyleSymbolLocation[]
+	usedScssVars?: IStyleSymbolLocation[]
+	definedMixins?: IStyleSymbolLocation[]
+	usedMixins?: IStyleSymbolLocation[]
 }
 
 export interface IProviderFact {
@@ -92,14 +130,37 @@ export interface IProviderFact {
 	deprecated?: string | boolean
 }
 
+export interface IRouteContract {
+	bodyType?: string
+	bodyFields?: string[]
+	queryType?: string
+	queryParams?: string[]
+	pathParams?: string[]
+	zodSchemas?: string[]
+	responseType?: string
+	statusCodes?: number[]
+}
+
 export interface IRouteFact {
 	path: string
 	method?: string
+	framework?: 'nuxt' | 'hono' | 'express' | 'fastify'
 	lineStart?: number
 	lineEnd?: number
 	isCatchAll?: boolean
 	usesDataFilter?: boolean
 	filterImports?: string[]
+	contract?: IRouteContract
+}
+
+export interface IHttpCallFact {
+	callee: '$fetch' | 'useFetch' | 'useLazyFetch' | 'useAsyncData' | 'useLazyAsyncData' | 'fetch' | 'axios'
+	url: string
+	method?: string
+	callerName?: string
+	lineStart: number
+	lineEnd: number
+	isDynamic?: boolean
 }
 
 export interface IDatabaseColumn {
@@ -120,6 +181,129 @@ export interface IDatabaseAlteration {
 	tableName?: string
 	columnName?: string
 	columnType?: string
+	newColumnName?: string
+	direction?: 'up' | 'down'
+	isNullable?: boolean
+	isUnique?: boolean
+	references?: string
+}
+
+export type TMigrationRunner = 'sql' | 'drizzle' | 'knex' | 'supabase' | 'typeorm'
+
+export interface IDatabaseIndexFact {
+	name: string
+	tableName: string
+	columns: string[]
+	unique?: boolean
+	method?: string
+	isPartial?: boolean
+	filePath: string
+	line: number
+}
+
+export interface IDatabaseEnumFact {
+	name: string
+	values: string[]
+	filePath: string
+	lineStart: number
+	lineEnd?: number
+}
+
+export interface IDatabaseTriggerFact {
+	name: string
+	tableName: string
+	timing?: string
+	events?: string[]
+	functionName?: string
+	filePath: string
+	line: number
+}
+
+export interface IDatabaseRlsPolicyFact {
+	name: string
+	tableName: string
+	command?: string
+	roles?: string[]
+	permissive?: boolean
+	filePath: string
+	line: number
+}
+
+export interface IMigrationLineageStep {
+	direction: 'up' | 'down'
+	filePath: string
+	lineStart?: number
+	lineEnd?: number
+	runner: TMigrationRunner
+	operations: string[]
+}
+
+export interface IMigrationFact {
+	id: string
+	numericPrefix?: string
+	name: string
+	filePath: string
+	runner: TMigrationRunner
+	direction: 'up' | 'down' | 'both'
+	up?: IMigrationLineageStep
+	down?: IMigrationLineageStep
+	tablesCreated?: string[]
+	tablesAltered?: string[]
+	tablesDropped?: string[]
+}
+
+export interface IMigrationTimelineEntry {
+	order: number
+	id: string
+	numericPrefix?: string
+	name: string
+	runner: TMigrationRunner
+	filePath: string
+	up?: IMigrationLineageStep
+	down?: IMigrationLineageStep
+	tablesCreated: string[]
+	tablesAltered: string[]
+	tablesDropped: string[]
+}
+
+export interface IEffectiveTableSchema extends IDatabaseTableFact {
+	filePath: string
+	appliedMigrations: string[]
+	droppedIn?: string
+	rlsEnabled?: boolean
+	indexFacts?: IDatabaseIndexFact[]
+	triggers?: IDatabaseTriggerFact[]
+	policies?: IDatabaseRlsPolicyFact[]
+}
+
+export type TDatabaseDriftKind =
+	| 'missing-in-migrations'
+	| 'missing-in-orm'
+	| 'missing-column-in-sql'
+	| 'missing-column-in-orm'
+	| 'type-mismatch'
+	| 'nullability-mismatch'
+
+export interface IDatabaseDriftWarning {
+	kind: TDatabaseDriftKind
+	tableName: string
+	columnName?: string
+	ormSource?: IDatabaseTableFact['source']
+	ormFilePath?: string
+	sqlFilePath?: string
+	ormType?: string
+	sqlType?: string
+	message: string
+}
+
+export interface IWorkspaceDatabaseSummary {
+	migrations: IMigrationTimelineEntry[]
+	effectiveTables: IEffectiveTableSchema[]
+	indexes: IDatabaseIndexFact[]
+	enums: IDatabaseEnumFact[]
+	triggers: IDatabaseTriggerFact[]
+	policies: IDatabaseRlsPolicyFact[]
+	driftWarnings: IDatabaseDriftWarning[]
 }
 
 export interface IEmbeddedQueryFact {
@@ -136,7 +320,7 @@ export interface IEmbeddedQueryFact {
 export interface IDatabaseTableFact {
 	name: string
 	kind: 'table' | 'collection' | 'view'
-	source: 'drizzle' | 'prisma' | 'kysely' | 'typeorm' | 'sequelize' | 'mongoose' | 'sql' | 'firestore' | 'supabase' | 'dynamodb' | 'redis'
+	source: 'drizzle' | 'prisma' | 'kysely' | 'typeorm' | 'sequelize' | 'mongoose' | 'sql' | 'knex' | 'firestore' | 'supabase' | 'dynamodb' | 'redis'
 	lineStart?: number
 	lineEnd?: number
 	columns: IDatabaseColumn[]
@@ -337,6 +521,98 @@ export interface IWorkspaceI18nSummary {
 	keys: Map<string, IWorkspaceI18nLocation[]>
 }
 
+export interface ICallSiteFact {
+	callee: string
+	receiver?: string
+	callerName?: string
+	callerClass?: string
+	lineStart: number
+	lineEnd: number
+}
+
+export interface IGraphCallSiteRef {
+	targetId: string
+	lineStart: number
+	lineEnd: number
+}
+
+export interface IGraphCallerRef {
+	sourceId: string
+	lineStart: number
+	lineEnd: number
+}
+
+export type TPackageDependencyKind = 'dependencies' | 'devDependencies' | 'peerDependencies'
+
+export interface IPackageDependencyFact {
+	name: string
+	versionRange: string
+	kind: TPackageDependencyKind
+	line?: number
+}
+
+export interface IPackageScriptFact {
+	name: string
+	command: string
+	line?: number
+}
+
+export interface IPackageManifestFact {
+	name?: string
+	version?: string
+	private?: boolean
+	workspaces?: string[]
+	dependencies: IPackageDependencyFact[]
+	devDependencies: IPackageDependencyFact[]
+	peerDependencies: IPackageDependencyFact[]
+	scripts: IPackageScriptFact[]
+}
+
+export interface IPackageDeclarationLocation {
+	manifestPath: string
+	packageName?: string
+	kind: TPackageDependencyKind
+	versionRange: string
+	line?: number
+}
+
+export interface IPackageUsageLocation {
+	filePath: string
+	specifiers: string[]
+	isTypeOnly?: boolean
+}
+
+export interface IPackageDiagnostic {
+	kind: 'missing-dependency' | 'unused-dependency'
+	packageName: string
+	manifestPath?: string
+	filePath?: string
+	line?: number
+	depKind?: TPackageDependencyKind
+	message: string
+}
+
+export interface ICircularImportChain {
+	files: string[]
+	message: string
+}
+
+export interface IWorkspacePackageManifestSummary {
+	manifestPath: string
+	name?: string
+	version?: string
+	scripts: IPackageScriptFact[]
+	dependencyCount: number
+}
+
+export interface IWorkspacePackageSummary {
+	manifests: IWorkspacePackageManifestSummary[]
+	scripts: Array<IPackageScriptFact & { manifestPath: string }>
+	missingDependencies: IPackageDiagnostic[]
+	unusedDependencies: IPackageDiagnostic[]
+	circularImports: ICircularImportChain[]
+}
+
 export interface IFileFacts {
 	kind: TFileKind
 	components?: string[]
@@ -351,6 +627,7 @@ export interface IFileFacts {
 	styleRanges?: Array<[number, number]>
 	providers?: IProviderFact[]
 	routes?: IRouteFact[]
+	httpCalls?: IHttpCallFact[]
 	styles?: IStyleFact
 	styleBlocks?: IStyleFact[]
 	database?: {
@@ -361,8 +638,15 @@ export interface IFileFacts {
 		alterations?: IDatabaseAlteration[]
 		queries?: IEmbeddedQueryFact[]
 		seedInserts?: Record<string, number>
+		indexes?: IDatabaseIndexFact[]
+		enums?: IDatabaseEnumFact[]
+		triggers?: IDatabaseTriggerFact[]
+		policies?: IDatabaseRlsPolicyFact[]
+		migration?: IMigrationFact
 	}
 	types?: ITypeFact[]
+	callSites?: ICallSiteFact[]
+	receiverTypes?: Record<string, string>
 	autoImportedCalls?: string[]
 	provides?: IProvideInjectFact[]
 	injects?: IProvideInjectFact[]
@@ -371,6 +655,7 @@ export interface IFileFacts {
 	todoTasks?: string[]
 	referencedFiles?: string[]
 	annotations?: IAnnotationFact[]
+	packageManifest?: IPackageManifestFact
 	test?: ITestFileFact
 }
 
@@ -378,6 +663,7 @@ export interface IFileRecord {
 	filePath: string
 	mtimeMs: number
 	size: number
+	lineCount?: number
 	imports: IFileImport[]
 	exports: string[]
 	facts: IFileFacts
@@ -425,8 +711,21 @@ export interface IGraphNodeMetadata {
 	seedInsertsCount?: number
 	path?: string
 	method?: string
+	framework?: IRouteFact['framework']
 	usesDataFilter?: boolean
 	filterImports?: string[]
+	contract?: IRouteContract
+	callSites?: IGraphCallSiteRef[]
+	callers?: IGraphCallerRef[]
+	styleKind?: 'token' | 'class' | 'scss-var' | 'scss-mixin'
+	styleDefinedIn?: IStyleRefLocation[]
+	styleUsedIn?: IStyleRefLocation[]
+	styleDiagnostics?: IStyleDiagnostic[]
+	packageName?: string
+	packageDeclarations?: IPackageDeclarationLocation[]
+	packageUsedIn?: IPackageUsageLocation[]
+	packageDiagnostics?: IPackageDiagnostic[]
+	circularImportChains?: ICircularImportChain[]
 	[key: string]: unknown
 }
 
@@ -445,9 +744,24 @@ export interface IProjectGraph {
 	nodes: Map<string, IGraphNode>
 	addNode(node: IGraphNode): void
 	addEdge(sourceId: string, targetId: string, confidence?: TConfidence): void
+	removeNode?(id: string): void
+	removeEdge?(sourceId: string, targetId: string): void
 	getNode(id: string): IGraphNode | undefined
 	findNodesBySymbol(symbolName: string): IGraphNode[]
 	findNodesByFile(filePath: string): IGraphNode[]
+}
+
+export interface IGraphPatchDelta {
+	changedFiles?: string[]
+	deletedFiles?: string[]
+	renamedFiles?: Array<{ from: string; to: string }>
+}
+
+export interface IGraphPatchResult {
+	mode: 'incremental' | 'full-rebuild'
+	patchedFiles: string[]
+	removedFiles: string[]
+	graph: IProjectGraph
 }
 
 export interface ISkippedExtensionStats {
@@ -483,6 +797,7 @@ export interface IWorkspaceIndexStats {
 	lastSyncedAt: number
 	syncCount: number
 	mutationVersion?: number
+	lastSyncMode?: 'cold' | 'watcher-clean' | 'watcher-dirty' | 'batch-coalesced' | 'mtime-delta'
 	filesIndexed: number
 	cached: number
 	reparsed: number
@@ -497,12 +812,15 @@ export interface IWorkspaceIndex {
 	root: string
 	stats: IWorkspaceIndexStats
 	files: Map<string, IFileRecord>
+	textIndex?: Map<string, string>
 	graph: IProjectGraph
 	externalTypes: Map<string, IExternalTypeDeclaration>
 	packageVersions: Map<string, string>
 	gitCache?: IWorkspaceGitCache
 	testSummary?: IWorkspaceTestSummary
 	i18nSummary?: IWorkspaceI18nSummary
+	databaseSummary?: IWorkspaceDatabaseSummary
+	packageSummary?: IWorkspacePackageSummary
 	activePlugins?: IActivePluginInfo[]
 	enrichers?: IWorkspaceEnricher[]
 	enricherSignature?: string

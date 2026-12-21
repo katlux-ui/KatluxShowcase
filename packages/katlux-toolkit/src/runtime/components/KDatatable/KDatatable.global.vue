@@ -1,9 +1,9 @@
 <script lang="ts" setup>
 import { useKDatatableLogic, type KDatatableProps, type KDatatableEmits } from './KDatatable.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import { computed, useSlots } from 'vue'
+import { computed, useSlots, type Ref } from 'vue'
+import { useAppConfig, useState } from '#app'
 import DatatableDefault from '../../presets/default/components/KDatatable/KDatatable.vue'
-import type { TDataRow } from '@katlux/providers'
 
 const props = withDefaults(defineProps<KDatatableProps>(), {
 	visibleFields: null,
@@ -32,6 +32,30 @@ const props = withDefaults(defineProps<KDatatableProps>(), {
 
 const emit = defineEmits<KDatatableEmits>()
 
+let activePresetState: Ref<string | string[]> | null = null
+try {
+	activePresetState = useState<string | string[]>('katlux-active-preset-state')
+} catch {
+	// Outside Nuxt or isolated unit test context
+}
+
+let appConfig: ReturnType<typeof useAppConfig> | null = null
+try {
+	appConfig = useAppConfig()
+} catch {
+	// Outside Nuxt or isolated unit test context
+}
+
+const defaultItemHeight = computed<number>(() => {
+	const raw = activePresetState?.value ?? appConfig?.katluxToolkit?.activePreset
+	const list = Array.isArray(raw) ? raw : (raw ? [raw] : [])
+	for (const preset of list) {
+		if (preset === 'modern') return 50
+		if (preset === 'default') return 40
+	}
+	return 40
+})
+
 const {
 	selectedRows,
 	selectAll,
@@ -39,9 +63,42 @@ const {
 	unselectedRows,
 	currentPage,
 	pageSize,
+	effectivePageSize,
+	datatableItems,
+	inMemoryDatasetRows,
+	displayRows,
+	startIndex,
+	topSpacerHeight,
+	bottomSpacerHeight,
+	containerCssVars,
+	rowIdKey,
+	getRowKey,
+	isRowSelected,
+	isRowIndeterminate,
+	isAllSelected,
+	isIndeterminate,
+	handleSelectAll,
+	toggleRow,
+	focusedIndex,
+	handleKeyDown,
+	bindContainerRef,
+	onScroll,
+	isLoading,
+	error,
+	retry,
+	dpRowCount,
+	dpFilter,
+	dpFields,
+	activeFilter,
+	isCellEncrypted,
+	resolvedItemHeight,
 	setCurrentPage,
-	setPageSize
-} = useKDatatableLogic(props, emit)
+	setPageSize,
+	setSelectedRows,
+	setSelectAll,
+	setUnselectedRows,
+	setSelectAllScope
+} = useKDatatableLogic(props, emit, { defaultItemHeight })
 
 const presetComponent = usePresetComponent('KDatatable', DatatableDefault)
 
@@ -64,6 +121,7 @@ const templateProps = computed(() => ({
 	unselectedRows: unselectedRows.value,
 	currentPage: currentPage.value,
 	pageSize: pageSize.value,
+	effectivePageSize: effectivePageSize.value,
 	cellSlots: mergedCellSlots.value,
 	headerSlots: props.headerSlots,
 	columnHeaders: props.columnHeaders,
@@ -71,43 +129,51 @@ const templateProps = computed(() => ({
 	emptyStateText: props.emptyStateText,
 	emptyFilterStateText: props.emptyFilterStateText,
 	virtualScroll: props.virtualScroll,
-	itemHeight: props.itemHeight,
+	itemHeight: resolvedItemHeight.value,
 	viewportHeight: props.viewportHeight,
 	buffer: props.buffer,
-	urlPageParam: props.urlPageParam
+	urlPageParam: props.urlPageParam,
+	datatableItems: datatableItems.value,
+	inMemoryDatasetRows: inMemoryDatasetRows.value,
+	displayRows: displayRows.value,
+	startIndex: startIndex.value,
+	topSpacerHeight: topSpacerHeight.value,
+	bottomSpacerHeight: bottomSpacerHeight.value,
+	containerCssVars: containerCssVars.value,
+	rowIdKey: rowIdKey.value,
+	getRowKey,
+	isRowSelected,
+	isRowIndeterminate,
+	isAllSelected: isAllSelected.value,
+	isIndeterminate: isIndeterminate.value,
+	handleSelectAll,
+	toggleRow,
+	focusedIndex: focusedIndex.value,
+	handleKeyDown,
+	bindContainerRef,
+	onScroll,
+	isLoading: isLoading.value,
+	error: error.value,
+	retry,
+	dpRowCount: dpRowCount.value,
+	dpFilter: dpFilter.value,
+	dpFields: dpFields.value,
+	activeFilter: activeFilter.value,
+	isCellEncrypted,
+	setCurrentPage,
+	setPageSize
 }))
-
-const updateSelectedRows = (val: TDataRow[]) => {
-	selectedRows.value = val
-}
-const updateSelectAll = (val: boolean) => {
-	selectAll.value = val
-}
-const updateUnselectedRows = (val: TDataRow[]) => {
-	unselectedRows.value = val
-}
-const updateSelectAllScope = (val: 'page' | 'dataset') => {
-	selectAllScope.value = val
-}
-const updateCurrentPage = (val: number) => {
-	setCurrentPage(val)
-	emit('update:currentPage', val)
-}
-const updatePageSize = (val: number) => {
-	setPageSize(val)
-	emit('update:pageSize', val)
-}
 </script>
 
 <template lang="pug">
 component(
 	:is="presetComponent"
 	v-bind="templateProps"
-	@update:selectedRows="updateSelectedRows"
-	@update:selectAll="updateSelectAll"
-	@update:unselectedRows="updateUnselectedRows"
-	@update:selectAllScope="updateSelectAllScope"
-	@update:currentPage="updateCurrentPage"
-	@update:pageSize="updatePageSize"
+	@update:selectedRows="setSelectedRows"
+	@update:selectAll="setSelectAll"
+	@update:unselectedRows="setUnselectedRows"
+	@update:selectAllScope="setSelectAllScope"
+	@update:currentPage="setCurrentPage"
+	@update:pageSize="setPageSize"
 )
 </template>

@@ -32,7 +32,7 @@ export function renderDatatableBulkActions(
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ${useServer ? 'CAPIFlatServerDataProvider' : 'CFlatClientDataProvider'}, type IKDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 
 interface ${entity}Record {
   id: string | number
@@ -111,7 +111,7 @@ KPanel(title="${entityPlural} Operations")
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ${useServer ? 'CAPIFlatServerDataProvider' : 'CFlatClientDataProvider'}, type IKDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 
 interface ${entity}Record {
   id: string | number

@@ -14,6 +14,8 @@ p
 	NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") 📋 IProviderEncryptionOptions
 	|  · 
 	NuxtLink(to="/providers/interfaces/IEncryptionProvider") 🔌 IEncryptionProvider
+	|  · 
+	NuxtLink(to="/providers/encryption/migration") 🚀 Version Migration Guide
 
 KTabs
 	KTabItem(title="Interactive Demo" :isOpen="true")

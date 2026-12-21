@@ -130,7 +130,7 @@
 	KPanel.section-panel
 		template(#header) 🤖 AI Assistant Integration & MCP Server (Optional)
 		p If you use AI coding assistants (Cursor, Antigravity, Claude Desktop, Copilot, Windsurf), Katlux provides a modular 3-package #[strong Model Context Protocol (MCP)] suite hosted inside one process via #[code @katlux/mcp-core].
-		p When you register #[code @katlux/mcp-core], it auto-discovers installed workspace plugins (#[code @katlux/mcp-helper] for UI/providers/tokens and opt-in #[code @katlux/mcp-workflow] for #[code todo/] task management) over one shared RAM index — saving 90%+ tokens per query. See the full #[NuxtLink(to="/mcp") MCP Documentation] for package details.
+		p When you register #[code @katlux/mcp-core], #[code katlux-ai-init] co-installs and pins matching companion plugins (#[code @katlux/mcp-helper] for UI/providers/tokens and #[code @katlux/mcp-workflow] for #[code todo/] task management) over one shared RAM index — delivering substantial token savings per query without scanning workspace #[code node_modules]. See the full #[NuxtLink(to="/mcp") MCP Documentation] for package details.
 
 		.info-banner.sub-section
 			p #[strong Safe Two-Tier AI Architecture:]
@@ -146,6 +146,9 @@
 				# Or configure specific assistants:
 				npx @katlux/toolkit@alpha katlux-ai-init --cursor
 				npx @katlux/toolkit@alpha katlux-ai-init --vscode
+				npx @katlux/toolkit@alpha katlux-ai-init --local
+				npx @katlux/toolkit@alpha katlux-ai-init --continue
+				npx @katlux/toolkit@alpha katlux-ai-init --cline
 
 		KTabs.sub-tabs
 			KTabItem(title="Cursor" :isOpen="true")
@@ -156,13 +159,21 @@
 						  "mcpServers": {
 						    "katlux": {
 						      "command": "npx",
-						      "args": ["-y", "@katlux/mcp-core@alpha"]
+						      "args": [
+						        "-y",
+						        "-p", "@katlux/mcp-core@&lt;version&gt;",
+						        "-p", "@katlux/mcp-helper@&lt;version&gt;",
+						        "-p", "@katlux/mcp-workflow@&lt;version&gt;",
+						        "katlux-mcp-core",
+						        "--plugin", "@katlux/mcp-helper",
+						        "--plugin", "@katlux/mcp-workflow"
+						      ]
 						    }
 						  }
 						}
 
 			KTabItem(title="VS Code / GitHub Copilot")
-				p Automatically configured via #[code npx @katlux/toolkit@alpha katlux-ai-init --vscode] (writes #[code .vscode/mcp.json] and enables autostart in #[code .vscode/settings.json]). Or manually:
+				p Automatically configured via #[code npx @katlux/toolkit@alpha katlux-ai-init --vscode] (writes #[code .vscode/mcp.json], enables autostart in #[code .vscode/settings.json], and scaffolds local AI rules in #[code .continuerules], #[code .continue/mcpServers/katlux.yaml], #[code .clinerules], and #[code .github/copilot-instructions.md]). Or manually:
 				CodeBlock(lang="json")
 					pre.
 						// .vscode/mcp.json
@@ -171,7 +182,15 @@
 						    "katlux": {
 						      "type": "stdio",
 						      "command": "npx",
-						      "args": ["-y", "@katlux/mcp-core@alpha"]
+						      "args": [
+						        "-y",
+						        "-p", "@katlux/mcp-core@&lt;version&gt;",
+						        "-p", "@katlux/mcp-helper@&lt;version&gt;",
+						        "-p", "@katlux/mcp-workflow@&lt;version&gt;",
+						        "katlux-mcp-core",
+						        "--plugin", "@katlux/mcp-helper",
+						        "--plugin", "@katlux/mcp-workflow"
+						      ]
 						    }
 						  }
 						}
@@ -195,14 +214,23 @@
 						&lt;/RULE[AGENTS.md]&gt;
 
 			KTabItem(title="Claude Desktop")
-				p Add the Katlux MCP Core host to your #[code claude_desktop_config.json]:
+				p Add the Katlux MCP Core host and pinned companion plugins to your #[code claude_desktop_config.json] (include #[code cwd] when launching from #[code $HOME] or #[code /]):
 				CodeBlock(lang="json")
 					pre.
 						{
 						  "mcpServers": {
 						    "katlux": {
 						      "command": "npx",
-						      "args": ["-y", "@katlux/mcp-core@alpha"]
+						      "cwd": "/path/to/your-project",
+						      "args": [
+						        "-y",
+						        "-p", "@katlux/mcp-core@&lt;version&gt;",
+						        "-p", "@katlux/mcp-helper@&lt;version&gt;",
+						        "-p", "@katlux/mcp-workflow@&lt;version&gt;",
+						        "katlux-mcp-core",
+						        "--plugin", "@katlux/mcp-helper",
+						        "--plugin", "@katlux/mcp-workflow"
+						      ]
 						    }
 						  }
 						}

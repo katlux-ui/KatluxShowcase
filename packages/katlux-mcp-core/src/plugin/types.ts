@@ -1,5 +1,5 @@
 import type { IFileFacts, IWorkspaceIndex } from '../introspection/types.js'
-import type { IInspectProjectArgs, IMcpToolResult } from '../types/tools.js'
+import type { IInspectProjectArgs, IMcpToolResult, TMcpMode } from '../types/tools.js'
 
 export interface IActivePluginInfo {
 	id: string
@@ -27,6 +27,8 @@ export interface IMcpPluginTool {
 
 export interface IMcpHostContext {
 	cwd: string
+	mode?: TMcpMode
+	allowExec?: boolean
 	activePlugins: IActivePluginInfo[]
 	getWorkspaceIndex: (root?: string) => Promise<IWorkspaceIndex>
 	clearWorkspaceIndexCache: (root?: string) => void

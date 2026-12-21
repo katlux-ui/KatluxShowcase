@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { IComponentDefinition, IComponentProp, IMcpToolResult } from '../types.js'
 import componentsData from '../data/components.manifest.json' with { type: 'json' }
+import { findBestFuzzyMatch } from '../utils/fuzzy.js'
 
 export const lookupPropSchema = {
 	component: z.string().describe("Exact or partial component name (e.g. 'KDatatable', 'KButton', 'KCalendar')"),
@@ -104,7 +105,60 @@ export function handleLookupProp(args: { component: string; prop: string }): IMc
 		}
 	}
 
-	// 5. Not found - return suggestions of available props
+	// 5. Levenshtein fuzzy match on prop/event/slot names
+	const propCandidateNames = compDef.props.flatMap(p =>
+		p.name.split('/').map(s => s.trim().replace(/^v-model:/, ''))
+	)
+	const fuzzyProp = findBestFuzzyMatch(args.prop, propCandidateNames, { maxDist: 2, maxRatio: 0.3 })
+	if (fuzzyProp) {
+		const matchedFuzzyProp = compDef.props.find(p => isPropMatch(p, fuzzyProp.toLowerCase()))
+		if (matchedFuzzyProp) {
+			return {
+				content: [
+					{
+						type: 'text' as const,
+						text: JSON.stringify(
+							{
+								component: compDef.name,
+								matchType: 'prop',
+								definition: matchedFuzzyProp
+							},
+							null,
+							2
+						)
+					}
+				]
+			}
+		}
+	}
+
+	const fuzzyEvent = findBestFuzzyMatch(args.prop.replace(/^@/, ''), compDef.events.map(e => e.name), {
+		maxDist: 2,
+		maxRatio: 0.3
+	})
+	if (fuzzyEvent) {
+		const matchedFuzzyEvent = compDef.events.find(e => e.name === fuzzyEvent)
+		if (matchedFuzzyEvent) {
+			return {
+				content: [
+					{
+						type: 'text' as const,
+						text: JSON.stringify(
+							{
+								component: compDef.name,
+								matchType: 'event',
+								definition: matchedFuzzyEvent
+							},
+							null,
+							2
+						)
+					}
+				]
+			}
+		}
+	}
+
+	// 6. Not found - return suggestions of available props
 	const availablePropNames = compDef.props.map(p => p.name).slice(0, 10)
 	return {
 		isError: true,

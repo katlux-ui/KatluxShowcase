@@ -190,18 +190,20 @@ KPanel(title="Orders")
 		it('validates fixture .vue file (Pug) with correct line numbers and compact format', () => {
 			const pugFilePath = 'pages/orders/index.vue'
 			// L1: <template lang="pug">
-			// L2: KDatatable(:dataProvider="provider" pagesize="25" legacySort="desc")
-			// L3: </template>
-			// L4: 
-			// L5: <style lang="scss" scoped>
-			// L6: .header {
-			// L7:   color: #ff0000;
-			// L8: }
-			// L9: </style>
+			// L2: KDatatable(:dataProvider="provider" pagesize="25")
+			// L3: KDatePicker(:calendarDefinedDays="[]")
+			// L4: </template>
+			// L5: 
+			// L6: <style lang="scss" scoped>
+			// L7: .header {
+			// L8:   color: #ff0000;
+			// L9: }
+			// L10: </style>
 			writeFileSync(
 				join(testWs, pugFilePath),
 				`<template lang="pug">
-KDatatable(:dataProvider="provider" pagesize="25" legacySort="desc")
+KDatatable(:dataProvider="provider" pagesize="25")
+KDatePicker(:calendarDefinedDays="[]")
 </template>
 
 <style lang="scss" scoped>
@@ -216,17 +218,11 @@ KDatatable(:dataProvider="provider" pagesize="25" legacySort="desc")
 			expect(res.isError).toBeFalsy()
 			const text = res.content[0].text
 
-			// Check exact compact formatting:
-			// pages/orders/index.vue
-			//   L2 error   KDatatable unknown prop "pagesize" (did you mean "pageSize"?)
-			//   L2 warning [deprecated] prop "legacySort" is deprecated — use "sortBy" instead
-			//   L7 warning hardcoded color "#ff0000" — use a --k-* token
-			// 3 issues (1 error, 2 warnings)
 			expect(text).toContain('pages/orders/index.vue')
 			expect(text).toContain('L2 error   KDatatable unknown prop "pagesize" (did you mean "pageSize"?)')
-			expect(text).toContain('L2 warning [deprecated] prop "legacySort" is deprecated — use "sortBy" instead')
-			expect(text).toContain('L7 warning hardcoded color "#ff0000" — use a --k-* token')
-			expect(text).toContain('3 issues (1 error, 2 warnings)')
+			expect(text).toContain('L3 error   [deprecated] prop "calendarDefinedDays" is deprecated — use "definedDays" instead')
+			expect(text).toContain('L8 warning hardcoded color "#ff0000" — use a --k-* token')
+			expect(text).toContain('3 issues (2 errors, 1 warning)')
 		})
 
 		it('validates fixture .vue file (HTML template) with multiline attributes and line mapping', () => {
@@ -238,7 +234,7 @@ KDatatable(:dataProvider="provider" pagesize="25" legacySort="desc")
     <KDatatable
       :dataProvider="provider"
       pagesize="25"
-      legacySort="desc"
+      @page-change="onPage"
     />
     <KButton :loading="isSaving">Save</KButton>
   </div>
@@ -253,8 +249,8 @@ KDatatable(:dataProvider="provider" pagesize="25" legacySort="desc")
 			expect(text).toContain('pages/orders/html-test.vue')
 			// Line 5 has pagesize="25"
 			expect(text).toContain('L5 error   KDatatable unknown prop "pagesize" (did you mean "pageSize"?)')
-			// Line 6 has legacySort="desc"
-			expect(text).toContain('L6 warning [deprecated] prop "legacySort" is deprecated — use "sortBy" instead')
+			// Line 6 has @page-change="onPage"
+			expect(text).toContain('L6 error   [deprecated] event "@page-change" on <KDatatable> is deprecated — use "@update:currentPage"')
 			// Line 8 has :loading="isSaving" which is valid on KButton
 			expect(text).not.toContain('KButton does not have a ":loading" prop')
 		})
@@ -312,7 +308,7 @@ const emit = defineEmits<{
   --k-datatable-row-heigt: 50px;
 
   // Deprecated token
-  --k-legacy-primary: #8b5cf6;
+  --k-color-primary: #8b5cf6;
 
   // Unknown token with no close match
   --k-totally-random-unknown-token: 10px;
@@ -327,7 +323,7 @@ const emit = defineEmits<{
 			// Typo suggestion
 			expect(text).toContain('Unknown design token "--k-datatable-row-heigt" (did you mean "--k-datatable-row-height"?)')
 			// Deprecated token
-			expect(text).toContain('[deprecated] token "--k-legacy-primary" is deprecated')
+			expect(text).toContain('[deprecated] token "--k-color-primary" is deprecated — use "--primary-500" instead')
 			// Unknown token
 			expect(text).toContain('Unknown design token "--k-totally-random-unknown-token". Not found in Katlux design tokens manifest.')
 			// Ensure valid hex colors in css-variables.scss are NOT flagged as warnings
@@ -401,6 +397,15 @@ import { ([a-zA-Z]+)*$, $specialLegacyHelper } from '../../services/normalExport
 			expect(elapsed).toBeLessThan(200)
 			// Adjacent positive: $specialLegacyHelper still detected as deprecated
 			expect(res.content[0].text).toContain('[deprecated] symbol "$specialLegacyHelper" is deprecated — Use modernHelper instead')
+		})
+
+		it('rejects filePath targets inside node_modules', () => {
+			mkdirSync(join(testWs, 'node_modules/some-pkg'), { recursive: true })
+			writeFileSync(join(testWs, 'node_modules/some-pkg/index.vue'), '<template><div /></template>\n')
+
+			const res = handleValidateCode({ cwd: testWs, filePath: 'node_modules/some-pkg/index.vue' })
+			expect(res.isError).toBe(true)
+			expect(res.content[0].text).toMatch(/Security Error/)
 		})
 	})
 })

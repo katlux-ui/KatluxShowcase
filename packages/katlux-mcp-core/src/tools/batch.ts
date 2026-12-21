@@ -2,6 +2,17 @@ import { z } from 'zod'
 import type { IMcpBatchArgs, IMcpBatchCall, IInspectProjectArgs, IMcpToolResult } from '../types/tools.js'
 import { handleInspectProject, wrapUntrustedWorkspaceContent } from './inspectProject.js'
 import { runWithSafeExecBatchScope } from '../utils/safeExec.js'
+import {
+	runWithWorkspaceIndexBatchScope,
+	invalidateWorkspaceIndexBatchScope
+} from '../introspection/cache.js'
+
+const READ_ONLY_BATCH_TOOLS = new Set([
+	'katlux_inspect_project',
+	'katlux_query',
+	'katlux_validate_code',
+	'katlux_workflow_inspect'
+])
 
 export const MAX_BATCH_CALLS = 20
 
@@ -10,7 +21,7 @@ export const batchSchema = {
 		.array(
 			z.object({
 				tool: z.string().min(1),
-				args: z.record(z.unknown())
+				args: z.record(z.string(), z.unknown())
 			})
 		)
 		.min(1)
@@ -76,29 +87,35 @@ export async function executeBatchCalls(
 		}
 	}
 
-	return await runWithSafeExecBatchScope(async () => {
-		const results: IBatchCallResult[] = []
-		let hasUntrustedWorkspaceContent = false
+	return await runWithSafeExecBatchScope(() =>
+		runWithWorkspaceIndexBatchScope(async () => {
+			const results: IBatchCallResult[] = []
+			let hasUntrustedWorkspaceContent = false
 
-		for (const call of calls) {
-			const tool = call.tool
-			const toolArgs = call.args || {}
+			for (const call of calls) {
+				const tool = call.tool
+				const toolArgs = call.args || {}
 
-			try {
-				let response: IMcpToolResult | null = null
+				try {
+					let response: IMcpToolResult | null = null
 
-				if (dispatcher) {
-					response = await dispatcher(tool, toolArgs)
-				} else if (tool === 'katlux_inspect_project') {
-					response = await handleInspectProject(toolArgs as unknown as IInspectProjectArgs)
-				} else {
-					throw new Error(`Unsupported tool in batch: "${tool}"`)
-				}
+					if (dispatcher) {
+						response = await dispatcher(tool, toolArgs)
+					} else if (tool === 'katlux_inspect_project') {
+						response = await handleInspectProject(toolArgs as unknown as IInspectProjectArgs)
+					} else {
+						throw new Error(`Unsupported tool in batch: "${tool}"`)
+					}
 
-				const isUntrustedSubCall = Boolean(response.content?.some(c => c._meta?.untrustedWorkspaceContent === true))
-				if (isUntrustedSubCall) {
-					hasUntrustedWorkspaceContent = true
-				}
+					const isUntrustedSubCall = Boolean(response.content?.some(c => c._meta?.untrustedWorkspaceContent === true))
+					if (isUntrustedSubCall) {
+						hasUntrustedWorkspaceContent = true
+					}
+
+					if (!response.isError && !READ_ONLY_BATCH_TOOLS.has(tool)) {
+						const cwdArg = typeof toolArgs.cwd === 'string' ? toolArgs.cwd : undefined
+						invalidateWorkspaceIndexBatchScope(cwdArg)
+					}
 
 				const textPayload = response.content?.[0]?.text || ''
 				if (response.isError) {
@@ -160,7 +177,8 @@ export async function executeBatchCalls(
 				}
 			]
 		}
-	})
+		})
+	)
 }
 
 export async function handleBatch(

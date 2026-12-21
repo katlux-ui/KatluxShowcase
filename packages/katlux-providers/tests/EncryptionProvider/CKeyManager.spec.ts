@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
-import { getSubtleCrypto, getRandomValues, getSafeKeyIdentifier } from '#providers/EncryptionProvider/cryptoUtils'
+import { getSubtleCrypto, getRandomValues, getSafeKeyIdentifier, DEFAULT_PBKDF2_ITERATIONS } from '#providers/EncryptionProvider/cryptoUtils'
 import { clearBlindIndexKeyCache, _bidxHmacKeyCache } from '#providers/EncryptionProvider/keyManager/keySignatures'
 
 describe('CKeyManager — Core Key Ops, Wrapping & KDF', () => {
@@ -115,6 +115,27 @@ describe('CKeyManager — Core Key Ops, Wrapping & KDF', () => {
 
 		expect(exp1).toBe(exp2)
 		expect(exp1).not.toBe(exp3)
+		expect(d1.iterations).toBe(5000)
+		expect(d2.iterations).toBe(5000)
+		expect(d3.iterations).toBe(5000)
+	})
+
+	it('returns resolved default PBKDF2 iterations on deriveKey and enables exact re-derivation without HKDF iteration leakage', async () => {
+		const pbkdf2Default = await CKeyManager.deriveKey('default-iter-pass', { kdf: 'pbkdf2', extractable: true })
+		expect(pbkdf2Default.iterations).toBe(DEFAULT_PBKDF2_ITERATIONS)
+		expect(typeof pbkdf2Default.salt).toBe('string')
+
+		const pbkdf2Rederived = await CKeyManager.deriveKey('default-iter-pass', {
+			kdf: 'pbkdf2',
+			salt: pbkdf2Default.salt,
+			iterations: pbkdf2Default.iterations,
+			extractable: true
+		})
+		expect(await CKeyManager.exportAESKey(pbkdf2Rederived.key)).toBe(await CKeyManager.exportAESKey(pbkdf2Default.key))
+
+		const hkdfResult = await CKeyManager.deriveKey('hkdf-secret-material', { kdf: 'hkdf' })
+		expect('iterations' in hkdfResult).toBe(false)
+		expect((hkdfResult as { iterations?: number }).iterations).toBeUndefined()
 	})
 
 	it('derives consistent keys with HKDF when given identical salt, and unique keys with different salts', async () => {

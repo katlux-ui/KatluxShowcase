@@ -1,18 +1,20 @@
 ## 3.8. API Communication Protocol (Server-Side)
-When using `CAPIFlatServerDataProvider` or `CAPITreeServerDataProvider`, the requested URL will include the following query string parameters.
+By default, `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider` transmit the following parameters in the HTTP `GET` URL query string.
+
+When opted into **POST JSON-body query transport** (`queryMethod: 'POST'`, `filterTransport: 'body'`, or `filterTransport: 'auto'` exceeding `queryLengthThreshold`), the same fields are sent directly in the `POST` JSON request body to `queryUrl || apiUrl` (`isQuery: true`), keeping blind-index tokens, trigram arrays, and range-bucket lists out of URLs and HTTP access logs and avoiding HTTP `414 URI Too Long` limits.
 
 ### Standard Parameters (Flat & Tree)
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `pageNumber` | `number` | Current 1-based page index |
 | `pageSize` | `number` | Items per page (0 = no pagination) |
-| `filter` | `JSON` | Serialized `IDataFilter` object |
-| `sortList` | `JSON` | Serialized `IDataSort[]` array |
+| `filter` | `JSON` (`IDataFilter` in POST body) | Serialized `IDataFilter` object |
+| `sortList` | `JSON` (`IDataSort[]` in POST body) | Serialized `IDataSort[]` array |
 
 ### Tree-Specific Parameters
 | Parameter | Type | Description |
 | --- | --- | --- |
-| `expandedNodes` | `JSON` | Stringified array of expanded node IDs |
+| `expandedNodes` | `JSON` string in `GET`; `(string \| number)[]` in `POST` body | Expanded node IDs |
 | `parentKey` | `string` | Field key for ancestor reference |
 | `idKey` | `string` | Field key for unique identifier |
 | `paginateBy` | `string` | `'all'` or `'root'` |

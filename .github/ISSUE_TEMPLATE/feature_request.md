@@ -32,6 +32,9 @@ A clear and concise description of any alternative solutions or workarounds you'
 - [ ] `@katlux/preset-dark`
 - [ ] `@katlux/block-charts`
 - [ ] `@katlux/block-ecommerce`
+- [ ] `@katlux/mcp-core`
+- [ ] `@katlux/mcp-helper`
+- [ ] `@katlux/mcp-workflow`
 - [ ] Documentation / Showcase
 
 **Additional context**

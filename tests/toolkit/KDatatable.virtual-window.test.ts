@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
 import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 import { EDataFilterOperator } from '#providers/types'
@@ -63,7 +62,7 @@ describe('KDatatable Virtual Window State Changes (TASK-026-1-1)', () => {
 		const dp = new CFlatClientDataProvider({ pageSize: 10000 })
 		dp.setData(items)
 
-		const wrapper = mount(KDatatableDefault, baseMountOptions(dp))
+		const wrapper = mount(KDatatableGlobal, baseMountOptions(dp))
 		await wrapper.vm.$nextTick()
 
 		const container = wrapper.find('.datatable-container')
@@ -124,7 +123,7 @@ describe('KDatatable Virtual Window State Changes (TASK-026-1-1)', () => {
 		const dp = new CFlatClientDataProvider({ pageSize: 10000 })
 		dp.setData(items)
 
-		const wrapper = mount(KDatatableDefault, baseMountOptions(dp))
+		const wrapper = mount(KDatatableGlobal, baseMountOptions(dp))
 		await wrapper.vm.$nextTick()
 
 		const container = wrapper.find('.datatable-container')
@@ -164,7 +163,7 @@ describe('KDatatable Virtual Window State Changes (TASK-026-1-1)', () => {
 		const dp = new CFlatClientDataProvider({ pageSize: 10000 })
 		dp.setData(items)
 
-		const wrapper = mount(KDatatableDefault, baseMountOptions(dp))
+		const wrapper = mount(KDatatableGlobal, baseMountOptions(dp))
 		await wrapper.vm.$nextTick()
 
 		const container = wrapper.find('.datatable-container')

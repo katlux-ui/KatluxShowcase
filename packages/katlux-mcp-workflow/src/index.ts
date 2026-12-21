@@ -3,7 +3,7 @@ import pkg from '../package.json' with { type: 'json' }
 import { handleWorkflowInit } from './tools/workflowInit.js'
 import { handleWorkflowTask } from './tools/workflowTask.js'
 import { handleWorkflowInspect } from './tools/workflowInspect.js'
-import { WORKFLOW_PLUGIN_TOOLS } from './toolDefinitions.js'
+import { getWorkflowTools } from './toolDefinitions.js'
 import type { IWorkflowInitArgs, IWorkflowInspectArgs, IWorkflowTaskArgs } from './types.js'
 
 export async function dispatchWorkflowTool(
@@ -15,7 +15,7 @@ export async function dispatchWorkflowTool(
 		case 'katlux_workflow_init':
 			return handleWorkflowInit(args as unknown as IWorkflowInitArgs, ctx?.cwd)
 		case 'katlux_workflow_task':
-			return handleWorkflowTask(args as unknown as IWorkflowTaskArgs, ctx?.cwd)
+			return handleWorkflowTask(args as unknown as IWorkflowTaskArgs, ctx?.cwd, { allowExec: ctx?.allowExec })
 		case 'katlux_workflow_inspect':
 			return await handleWorkflowInspect(args as unknown as IWorkflowInspectArgs, ctx?.cwd, ctx)
 		default:
@@ -30,7 +30,7 @@ export function createKatluxWorkflowPlugin(): IMcpPlugin {
 		version: pkg.version,
 		description: 'Katlux-agnostic schema-enforced AI task & workflow plugin',
 		isActiveForWorkspace: () => true,
-		getTools: () => WORKFLOW_PLUGIN_TOOLS,
+		getTools: (ctx) => getWorkflowTools(ctx?.mode),
 		handleTool: (name, args, ctx) => dispatchWorkflowTool(name, args, ctx),
 		getGuidance: () => [
 			'Task & Workflow Management (@katlux/mcp-workflow active): Never read/write/edit todo/** directly. Use katlux_workflow_inspect(action="list", status/priority/milestone/relatedTask/component, sortBy="priority"|"id") for a compact ID+Title list, katlux_workflow_inspect(action="get", id="<ID>") for full single-task details, and katlux_workflow_task for create/update/transition/archive.'
@@ -46,7 +46,7 @@ export * from './parser.js'
 export * from './indexManager.js'
 export * from './concernGate.js'
 export { handleWorkflowInit } from './tools/workflowInit.js'
-export { handleWorkflowTask } from './tools/workflowTask.js'
+export { handleWorkflowTask, WorkflowTaskSchema } from './tools/workflowTask.js'
 export { handleWorkflowInspect } from './tools/workflowInspect.js'
-export { WORKFLOW_PLUGIN_TOOLS } from './toolDefinitions.js'
+export { WORKFLOW_PLUGIN_TOOLS, WORKFLOW_LOCAL_TOOLS, getWorkflowTools } from './toolDefinitions.js'
 

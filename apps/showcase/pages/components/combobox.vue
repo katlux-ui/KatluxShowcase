@@ -351,9 +351,9 @@ KTabs
 
 	// Encrypted Combobox DataProvider
 	const encryptedComboboxItems = [
-		{ id: 1, label: 'Stripe Production Secret Key', secretToken: 'sk_live_9481948194a8f902', environment: 'Production' },
-		{ id: 2, label: 'AWS KMS Master Encryption Key', secretToken: 'arn:aws:kms:us-east-1:012345678901:key/prod-vault', environment: 'Cloud Vault' },
-		{ id: 3, label: 'GitHub Organization Deployment Token', secretToken: 'ghp_7x90KLPqwerTYUIOP1234567890abcdef', environment: 'CI/CD Pipeline' },
+		{ id: 1, label: 'Stripe Production Secret Key', secretToken: 'demo_stripe_placeholder_9481948194a8f902', environment: 'Production' },
+		{ id: 2, label: 'AWS KMS Master Encryption Key', secretToken: 'arn:aws:kms:us-east-1:012345678901:key/demo-vault', environment: 'Cloud Vault' },
+		{ id: 3, label: 'GitHub Organization Deployment Token', secretToken: 'demo_gh_placeholder_7x90KLPqwerTYUIOP', environment: 'CI/CD Pipeline' },
 		{ id: 4, label: 'Database Replication Passphrase', secretToken: 'pg_sec_cluster_991823_prod_ro', environment: 'Database Tier' },
 		{ id: 5, label: 'OAuth2 Client Secret (Single Sign-On)', secretToken: 'sec_oauth_client_48123984028', environment: 'Identity & Access' }
 	]

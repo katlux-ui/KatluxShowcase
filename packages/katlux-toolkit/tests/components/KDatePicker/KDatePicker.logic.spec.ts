@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { defineComponent, nextTick, ref } from 'vue'
+import { defineComponent, nextTick, reactive, ref } from 'vue'
 import { useKDatePickerLogic, parseDateValue, areDateValuesEqual } from '#toolkit/components/KDatePicker/KDatePicker.logic'
 import KDatePicker from '#toolkit/components/KDatePicker/KDatePicker.global.vue'
+import KDatePickerDefault from '#toolkit/presets/default/components/KDatePicker/KDatePicker.vue'
 import KMaskTextbox from '#toolkit/components/KMaskTextbox/KMaskTextbox.global.vue'
 import KDropdown from '#toolkit/components/KDropdown/KDropdown.global.vue'
 import KCalendar from '#toolkit/components/KCalendar/KCalendar.global.vue'
@@ -332,6 +333,146 @@ describe('useKDatePickerLogic Unit Tests & Edge Cases', () => {
 			expect(emitted!).toHaveLength(1)
 			expect(emitted![0][0]).toHaveLength(2)
 			wrapper.unmount()
+		})
+	})
+
+	describe('Formatted String Model in Default Date Mode', () => {
+		it('highlights the selected day in KCalendar when modelValue is a non-ISO formatted string matching props.format', async () => {
+			const globalComponents = { KDatePicker, KMaskTextbox, KDropdown, KCalendar, KCalendarMonth, KIcon, KPanel }
+			const wrapper = mount(KDatePicker, {
+				props: {
+					format: 'DD-MM-YYYY',
+					modelValue: '25-12-2026',
+					isOpen: true,
+				},
+				global: {
+					components: globalComponents,
+					stubs: { Teleport: { template: '<div><slot /></div>' } },
+				},
+			})
+
+			await nextTick()
+			await nextTick()
+			await nextTick()
+
+			expect((wrapper.find('input').element as HTMLInputElement).value).toBe('25-12-2026')
+			const monthComp = wrapper.findComponent(KCalendarMonth)
+			expect(monthComp.exists()).toBe(true)
+
+			const selectedDays = monthComp.findAll('.day.selected')
+			expect(selectedDays).toHaveLength(1)
+			expect(selectedDays[0].attributes('data-day')).toBe('25')
+			expect(monthComp.props('year')).toBe(2026)
+			expect(monthComp.props('month')).toBe(12)
+
+			wrapper.unmount()
+		})
+
+		it('does not highlight any day and clears internal state for invalid or mismatched formatted string models', async () => {
+			const globalComponents = { KDatePicker, KMaskTextbox, KDropdown, KCalendar, KCalendarMonth, KIcon, KPanel }
+			const wrapper = mount(KDatePicker, {
+				props: {
+					format: 'DD-MM-YYYY',
+					modelValue: '31-02-2026',
+					isOpen: true,
+				},
+				global: {
+					components: globalComponents,
+					stubs: { Teleport: { template: '<div><slot /></div>' } },
+				},
+			})
+
+			await nextTick()
+			await nextTick()
+			await nextTick()
+
+			expect((wrapper.find('input').element as HTMLInputElement).value).toBe('')
+			const monthComp = wrapper.findComponent(KCalendarMonth)
+			expect(monthComp.exists()).toBe(true)
+			expect(monthComp.findAll('.day.selected')).toHaveLength(0)
+
+			wrapper.unmount()
+		})
+
+		it('compares typed input against formatted string model without spurious emits and emits on actual date change', async () => {
+			const globalComponents = { KDatePicker, KMaskTextbox, KDropdown, KCalendar, KCalendarMonth, KIcon, KPanel }
+			const model = ref<string | Date>('25-12-2026')
+			const emittedUpdates: Array<string | Date> = []
+
+			const Host = defineComponent({
+				components: globalComponents,
+				setup() {
+					const onUpdate = (val: any) => {
+						emittedUpdates.push(val)
+						model.value = val
+					}
+					return { model, onUpdate }
+				},
+				template: `<KDatePicker format="DD-MM-YYYY" :modelValue="model" @update:modelValue="onUpdate" />`,
+			})
+
+			const wrapper = mount(Host, {
+				global: { components: globalComponents },
+			})
+			await nextTick()
+
+			const input = wrapper.find('input')
+			expect((input.element as HTMLInputElement).value).toBe('25-12-2026')
+
+			const presetComp = wrapper.findComponent(KDatePickerDefault)
+			expect(presetComp.exists()).toBe(true)
+
+			// Re-entering equivalent date string must not spuriously emit update:modelValue
+			presetComp.vm.$emit('update:maskedModel', '25-12-202')
+			await nextTick()
+			presetComp.vm.$emit('update:maskedModel', '25-12-2026')
+			await nextTick()
+			await nextTick()
+			expect(emittedUpdates).toHaveLength(0)
+
+			// Typing a different valid formatted date emits the parsed Date once
+			presetComp.vm.$emit('update:maskedModel', '26-12-2026')
+			await nextTick()
+			await nextTick()
+			expect(emittedUpdates).toHaveLength(1)
+			expect(emittedUpdates[0]).toEqual(new Date(2026, 11, 26))
+
+			wrapper.unmount()
+		})
+
+		it('preserves parsed Date in _date when format changes dynamically after formatted string initialization', async () => {
+			const props = reactive({
+				format: 'DD-MM-YYYY',
+				modelValue: '25-12-2026',
+				definedDays: [],
+				markedDays: [],
+			})
+			const logic = useKDatePickerLogic(props)
+			expect(logic._date.value).toEqual(new Date(2026, 11, 25))
+			expect(logic.maskedModel.value).toBe('25-12-2026')
+
+			// Equivalent typed input does not replace _date reference spuriously
+			const prevRef = logic._date.value
+			logic.maskedModel.value = '25-12-2026'
+			await nextTick()
+			expect(logic._date.value).toBe(prevRef)
+
+			// Changing format dynamically re-formats maskedModel from the stored Date
+			props.format = 'YYYY/MM/DD'
+			await nextTick()
+			expect(logic.maskedModel.value).toBe('2026/12/25')
+		})
+
+		it('supports formatted string via day prop alias in default date mode', () => {
+			const logic = useKDatePickerLogic({
+				format: 'DD-MM-YYYY',
+				day: '25-12-2026',
+				definedDays: [],
+				markedDays: [],
+			})
+			expect(logic._date.value).toEqual(new Date(2026, 11, 25))
+			expect(logic.maskedModel.value).toBe('25-12-2026')
+			expect(logic.calendarDay.value).toEqual(new Date(2026, 11, 25))
 		})
 	})
 })

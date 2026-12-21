@@ -591,14 +591,32 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		return plainFields
 	}
 
-	private async _indexEncryptedRows(encryptedRows: TRow[], plainRows: unknown[]): Promise<void> {
-		if (!this._searchIndex) return
+	private async _indexEncryptedRows(
+		encryptedRows: TRow[],
+		plainRows: unknown[],
+		options?: { chunkSize?: number; yieldStrategy?: 'microtask' | 'timeout' }
+	): Promise<void> {
+		if (!this._searchIndex || !encryptedRows || encryptedRows.length === 0) return
 		const indexedFields = Array.from(this._searchIndex.indexedFields)
 		if (indexedFields.length === 0) return
-		await Promise.all(encryptedRows.map((encRow, idx) => {
-			const plainFields = this._extractPlainFields(plainRows[idx], indexedFields)
-			return this._searchIndex!.indexRow(encRow, plainFields)
-		}))
+
+		const chunkSize = options?.chunkSize && options.chunkSize > 0 ? Math.floor(options.chunkSize) : 100
+		const yieldFn = options?.yieldStrategy === 'microtask'
+			? () => new Promise<void>(resolve => queueMicrotask(resolve))
+			: () => new Promise<void>(resolve => setTimeout(resolve, 0))
+
+		for (let offset = 0; offset < encryptedRows.length; offset += chunkSize) {
+			const end = Math.min(offset + chunkSize, encryptedRows.length)
+			const batch: Promise<void>[] = new Array(end - offset)
+			for (let i = offset; i < end; i++) {
+				const plainFields = this._extractPlainFields(plainRows[i], indexedFields)
+				batch[i - offset] = this._searchIndex.indexRow(encryptedRows[i], plainFields)
+			}
+			await Promise.all(batch)
+			if (end < encryptedRows.length) {
+				await yieldFn()
+			}
+		}
 	}
 
 	protected async encryptRows(rows: TRow[]): Promise<TRow[]> {
@@ -625,7 +643,10 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 
 		const indexChunk = this._searchIndex
 			? async (chunkPlain: TRow[], chunkEncrypted: TRow[]) => {
-				await this._indexEncryptedRows(chunkEncrypted, chunkPlain)
+				await this._indexEncryptedRows(chunkEncrypted, chunkPlain, {
+					chunkSize: options?.chunkSize ? Math.min(options.chunkSize, 100) : 100,
+					yieldStrategy: options?.yieldStrategy
+				})
 			}
 			: undefined
 

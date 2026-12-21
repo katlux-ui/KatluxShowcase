@@ -160,21 +160,28 @@ describe('KDF Iteration Policy', () => {
 			expect(indexToken).toBe(expectedToken)
 		})
 
-		it('supports explicit valid kdfIterations (100_000) in CWebCryptoStreamCipher streams and blobs', async () => {
+		it('supports explicit valid kdfIterations (100_000) and self-describing v3 header decryption in CWebCryptoStreamCipher streams and blobs', async () => {
 			const payload = new TextEncoder().encode('edge-compatible-stream-payload')
 			const encrypted = await runStream(
 				[payload],
 				createEncryptionStream({ key: secret, kdfIterations: 100_000 })
 			)
-			const decrypted = await runStream(
+			const decryptedExplicit = await runStream(
 				[encrypted],
 				createDecryptionStream({ key: secret, kdfIterations: 100_000 })
 			)
-			expect(new TextDecoder().decode(decrypted)).toBe('edge-compatible-stream-payload')
+			expect(new TextDecoder().decode(decryptedExplicit)).toBe('edge-compatible-stream-payload')
+
+			// Self-describing v3 header allows omitting kdfIterations on decrypt
+			const decryptedSelfDescribing = await runStream(
+				[encrypted],
+				createDecryptionStream({ key: secret })
+			)
+			expect(new TextDecoder().decode(decryptedSelfDescribing)).toBe('edge-compatible-stream-payload')
 
 			const blob = new Blob(['edge-blob-payload'], { type: 'text/plain' })
 			const encryptedBlob = await encryptBlob(blob, { key: secret, kdfIterations: 100_000 })
-			const decryptedBlob = await decryptBlob(encryptedBlob, { key: secret, kdfIterations: 100_000 }, 'text/plain')
+			const decryptedBlob = await decryptBlob(encryptedBlob, { key: secret }, 'text/plain')
 			expect(await decryptedBlob.text()).toBe('edge-blob-payload')
 		})
 	})

@@ -6,8 +6,10 @@ Specialized versions that fetch a dataset **once** from an API and then manage i
   - When `batchSize: number` (e.g. `50`), fetches data using standard server-side pagination query parameters (`pageNumber: 1, 2, ...`, `pageSize: batchSize`), expecting standard `IDataResult<TRow>` (`{ rowCount: number, rows: TRow[] }`).
   - **Fast UI Readiness**: Batch 1 is displayed immediately (`loading` turns `false`), allowing immediate user interaction.
   - **Batch Loading Strategies (`batchLoad`)**:
-    - `'initially'` (default): Sequentially streams remaining batches in the background while `isBatchLoading` is `true`. Each batch appends into a fresh `allData` array reference (ensuring `shallowRef` consumers like charts re-render per chunk), updates `batchProgress`, and triggers `onBatchLoaded(event)`.
+    - `'initially'` (default): Sequentially streams remaining batches in the background while `isBatchLoading` is `true`. Each batch appends into a fresh `allData` array reference (ensuring `shallowRef` consumers like charts re-render per chunk), enforces `maxCachedBatches` eviction when configured, updates cumulative `batchProgress`, and triggers `onBatchLoaded(event)`.
     - `'onDemand'`: Loads only Batch 1 on initial fetch, setting `rowCount` from `result.rowCount` and registering batch 1 in `loadedBatches`. Defers subsequent batch requests until user interaction requires records outside loaded memory (pagination navigation, virtual scroll viewport shifts, or explicit calls to `loadBatch` / `ensureRangeLoaded`).
+  - **Bounded Cache Eviction (`maxCachedBatches`)**:
+    - When `maxCachedBatches` is a positive integer, both `'initially'` streaming and `'onDemand'` loading evict the oldest batches from `loadedBatches` and clear their slots in `allData` whenever `loadedBatches.size > maxCachedBatches`. During `'initially'` streaming, loop termination and `batchProgress` track cumulative fetched records rather than solely retained rows in `allData`.
   - **On-Demand Buffer Management**:
     - `loadedBatches: Set<number>`: Registry tracking all currently ingested batch indices.
     - Splicing: On-demand batches are spliced directly into `allData` at `(batchNumber - 1) * batchSize`, maintaining an efficient sparse data buffer.
@@ -47,7 +49,7 @@ Available on `CTreeClientDataProvider` and `CAPITreeClientDataProvider`:
 | `isExpanded(id)` | `string\|number` | Returns current expansion state |
 
 #### Protected Extension Hooks (Subclassing Only)
-- **`CAPIFlatClientDataProvider`**: `protected _getApiUrl()`, `protected _assignAllData(data, preserveDecryptedCache?)`, `protected _extractRowId(row)`, `protected _resetIndexTrackers(rows?)`, `protected _bumpRequestGeneration(nextUrl?)`, `protected _processIncomingRows(incomingRows, isStale)`, `protected _placeBatchRowsAt(processed, targetIndex)`, `protected _scheduleStreamRefresh(reqGen)`, `protected _clearStreamRefreshTimer()`.
+- **`CAPIFlatClientDataProvider`**: `protected _getApiUrl()`, `protected _assignAllData(data, preserveDecryptedCache?)`, `protected _extractRowId(row)`, `protected _resetIndexTrackers(rows?)`, `protected _evictOldestBatchesIfNeeded(activeBatch?)`, `protected _bumpRequestGeneration(nextUrl?)`, `protected _processIncomingRows(incomingRows, isStale)`, `protected _placeBatchRowsAt(processed, targetIndex)`, `protected _scheduleStreamRefresh(reqGen)`, `protected _clearStreamRefreshTimer()`.
 - **`CAPITreeClientDataProvider`**: `protected _getApiUrl()`, `protected _bumpRequestGeneration(nextUrl?)`, `protected _processIncomingTreeRows(incomingRows, isStale)`, `protected _mergeTreeRows(rows)`, `protected _scheduleStreamRefresh(reqGen)`, `protected _clearStreamRefreshTimer()`.
 
 ---

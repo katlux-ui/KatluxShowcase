@@ -949,15 +949,31 @@ function findColocatedSiblingFiles(files: Map<string, IFileRecord>, testPath: st
 }
 
 /**
- * Wires test ↔ step ↔ source edges in ProjectGraph and resolves BDD scenario steps
- * against all indexed step definitions.
+ * Wires test ↔ step ↔ source edges in ProjectGraph for a bounded set of files
+ * and resolves BDD scenario steps against all indexed step definitions.
  */
-export function linkTestAndBddEdges(files: Map<string, IFileRecord>, graph: IProjectGraph): void {
+export function linkTestAndBddEdgesForFiles(
+	targetFiles: Set<string>,
+	files: Map<string, IFileRecord>,
+	graph: IProjectGraph
+): void {
 	const allStepDefs: Array<IBddStepDefinitionFact & { filePath: string }> = []
+	let hasTargetFeature = false
 
 	for (const [relPath, rec] of files.entries()) {
 		if (rec.facts.kind !== 'test' || !rec.facts.test) continue
 		const testFact = rec.facts.test
+
+		if (testFact.stepDefinitions) {
+			for (const def of testFact.stepDefinitions) {
+				allStepDefs.push({ ...def, filePath: relPath })
+			}
+		}
+		if (targetFiles.has(relPath) && testFact.feature) {
+			hasTargetFeature = true
+		}
+
+		if (!targetFiles.has(relPath)) continue
 
 		if (testFact.testKind === 'unit' || testFact.testKind === 'e2e') {
 			for (const sibling of findColocatedSiblingFiles(files, relPath)) {
@@ -1010,15 +1026,16 @@ export function linkTestAndBddEdges(files: Map<string, IFileRecord>, graph: IPro
 						graph.addEdge(relPath, routeFile, 'inferred')
 					}
 				}
-
-				allStepDefs.push({ ...def, filePath: relPath })
 			}
 		}
 	}
 
-	// Second pass: match all .feature scenario steps against registered step definitions
-	for (const [relPath, rec] of files.entries()) {
-		if (rec.facts.kind !== 'test' || !rec.facts.test?.feature) continue
+	if (!hasTargetFeature) return
+
+	// Second pass: match target .feature scenario steps against all registered step definitions
+	for (const relPath of targetFiles) {
+		const rec = files.get(relPath)
+		if (!rec || rec.facts.kind !== 'test' || !rec.facts.test?.feature) continue
 
 		for (const scenario of rec.facts.test.feature.scenarios) {
 			const scenarioNodeId = `${relPath}#scenario:${scenario.lineStart}`
@@ -1061,6 +1078,14 @@ export function linkTestAndBddEdges(files: Map<string, IFileRecord>, graph: IPro
 			}
 		}
 	}
+}
+
+/**
+ * Wires test ↔ step ↔ source edges in ProjectGraph and resolves BDD scenario steps
+ * against all indexed step definitions.
+ */
+export function linkTestAndBddEdges(files: Map<string, IFileRecord>, graph: IProjectGraph): void {
+	linkTestAndBddEdgesForFiles(new Set(files.keys()), files, graph)
 }
 
 export function flattenTestBlocks(blocks: ITestBlockFact[] = []): ITestBlockFact[] {

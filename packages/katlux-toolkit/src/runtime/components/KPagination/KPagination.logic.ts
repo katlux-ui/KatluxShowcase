@@ -87,21 +87,36 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 
 	const urlParamKey = computed(() => props.urlPageParam)
 
+	const applyUrlNavigatedPage = (target: number) => {
+		localCurrentPage.value = target
+		const dp = props.dataProvider as unknown as IDataProviderLike | undefined
+		if (dp) {
+			if (typeof dp.setCurrentPage === 'function') {
+				dp.setCurrentPage(target)
+			}
+			return
+		}
+		emit?.('update:modelValue', target)
+		emit?.('update:currentPage', target)
+		emit?.('change', target)
+	}
+
 	// Read initial page from URL if present
 	if (urlParamKey.value && route?.query?.[urlParamKey.value]) {
 		const parsed = parseInt(String(route.query[urlParamKey.value]), 10)
 		if (!isNaN(parsed) && parsed > 0 && parsed !== currentPage.value) {
-			localCurrentPage.value = parsed
-			const dp = props.dataProvider as unknown as IDataProviderLike | undefined
-			if (dp && typeof dp.setCurrentPage === 'function') {
-				dp.setCurrentPage(parsed)
-			}
+			applyUrlNavigatedPage(parsed)
 		}
 	}
 
 	const updateUrlQuery = (page: number) => {
 		const param = urlParamKey.value
 		if (!param || !router || !route) return
+		const currentParam = route.query?.[param]
+		const normalizedCurrent = Array.isArray(currentParam) ? currentParam[0] : currentParam
+		if (page === 1 ? (normalizedCurrent === undefined || normalizedCurrent === null) : String(normalizedCurrent) === String(page)) {
+			return
+		}
 		const currentQuery = { ...(route.query || {}) }
 		if (page === 1) {
 			Reflect.deleteProperty(currentQuery, param)
@@ -125,18 +140,10 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 			const parsed = parseInt(String(val), 10)
 			const target = !isNaN(parsed) && parsed > 0 ? parsed : 1
 			if (target !== currentPage.value) {
-				localCurrentPage.value = target
-				const dp = props.dataProvider as unknown as IDataProviderLike | undefined
-				if (dp && typeof dp.setCurrentPage === 'function') {
-					dp.setCurrentPage(target)
-				}
+				applyUrlNavigatedPage(target)
 			}
 		} else if (currentPage.value !== 1) {
-			localCurrentPage.value = 1
-			const dp = props.dataProvider as unknown as IDataProviderLike | undefined
-			if (dp && typeof dp.setCurrentPage === 'function') {
-				dp.setCurrentPage(1)
-			}
+			applyUrlNavigatedPage(1)
 		}
 	})
 

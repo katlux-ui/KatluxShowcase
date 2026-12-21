@@ -96,7 +96,7 @@ description: Complete Katlux UI component API index. Links to atomic component d
 | `KScatterChart` | 2D coordinate plot | Point clusters, custom coordinate scaling | [KScatterChart.md](components/KScatterChart.md) |
 | `KHeatMap` | Activity & matrix heatmap | Color intensity scaling, day-of-week matrices | [KHeatMap.md](components/KHeatMap.md) |
 
-> **Server Provider Chart Data Architecture**: Charts automatically fetch the full unpaginated dataset from server-side DataProviders (`CFlatServerDataProvider`, `CAPIFlatServerDataProvider`, `CTreeServerDataProvider`, `CAPITreeServerDataProvider`) via `provider.fetchAll()` without modifying active pagination. `useChartData` coordinates with `provider.hasPendingDebounce`, cancels stale in-flight requests via `AbortController`, and exposes reactive `loading` and `error` states. Progressive zoom-in detail fetching and dynamic grouping are planned for a future release.
+> **Server Provider Chart Data Architecture**: Charts automatically fetch the full unpaginated dataset from server-side DataProviders (`CFlatServerDataProvider`, `CAPIFlatServerDataProvider`, `CTreeServerDataProvider`, `CAPITreeServerDataProvider`) via `provider.fetchAll()` without modifying active pagination; pass `:fetchAll="false"` on any chart component to opt out and render paginated data only. `useChartData` accepts a reactive `fetchAll` option, coordinates with `provider.hasPendingDebounce`, cancels stale in-flight requests via `AbortController`, and surfaces `loading`, `error`, and `reload` (with a built-in retryable error alert, `#error` slot, and `@error` emit across all 6 chart components). Progressive zoom-in detail fetching and dynamic grouping are planned for a future release.
 
 ---
 
