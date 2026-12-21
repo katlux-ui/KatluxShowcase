@@ -1,6 +1,6 @@
 # @katlux/preset-dark
 
-[![npm version](https://img.shields.io/badge/version-0.1.1--alpha.54-orange.svg)](https://www.npmjs.com/package/@katlux/preset-dark)
+[![npm version](https://img.shields.io/badge/version-0.1.1--alpha.56-orange.svg)](https://www.npmjs.com/package/@katlux/preset-dark)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 
 Dark mode design preset and CSS variable overrides for `@katlux/toolkit` components.
