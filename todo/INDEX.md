@@ -77,6 +77,8 @@
 | `[TASK-282-01]` | `[ ] TODO` | `post-opensource` | MCP manifests | Add key and cache safety guidance to MCP manifests | [TASK-282-01](tasks/TASK-282-01-add-key-and-cache-safety-guidance-to-mcp-manifests.md) |
 | `[TASK-282-02]` | `[ ] TODO` | `post-opensource` | Skill files | Add key and cache safety guidance to skill files | [TASK-282-02](tasks/TASK-282-02-add-key-and-cache-safety-guidance-to-skill-files.md) |
 | `[TASK-282-03]` | `[ ] TODO` | `post-opensource` | Showcase documentation pages | Add key and cache safety guide to showcase documentation pages | [TASK-282-03](tasks/TASK-282-03-add-key-and-cache-safety-guide-to-showcase-documentation-pages.md) |
+| `[TASK-283]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Resolve locale ambiguity of single-separator numbers (1.234 vs 1,234) in shared numeric parser | [TASK-283](tasks/TASK-283-resolve-locale-ambiguity-of-single-separator-numbers-1-234-vs-1.md) |
+| `[TASK-284]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Add permanent regression tests for bucketing and verification numeric parsing parity | [TASK-284](tasks/TASK-284-add-permanent-regression-tests-for-bucketing-and-verification-nu.md) |
 
 ---
 
