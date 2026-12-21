@@ -1,16 +1,23 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import KBulkActions from '#toolkit/components/KBulkActions/KBulkActions.global.vue'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
-import KDataIteratorDefault from '#toolkit/presets/default/components/KDataIterator/KDataIterator.vue'
+import { registerPresetComponents, clearPresetComponentCache } from '#toolkit/composables/usePresetComponent'
+import KDataIteratorGlobal from '#toolkit/components/KDatatable/KDataIterator.global.vue'
 import KCheckboxDefault from '#toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
 import type { IKDatatableAction } from '@katlux/providers'
 
 describe('KBulkActions Component (Toolkit Unit Tests)', () => {
+	const origUseAppConfig = (globalThis as any).useAppConfig
+
+	afterEach(() => {
+		;(globalThis as any).useAppConfig = origUseAppConfig
+		clearPresetComponentCache()
+	})
 	it('mounts and renders action buttons when 3 or fewer actions are provided', () => {
 		const actions: IKDatatableAction[] = [
 			{ label: 'Export', action: vi.fn() },
@@ -124,7 +131,7 @@ describe('KBulkActions Component (Toolkit Unit Tests)', () => {
 		])
 
 		const defaultAction = vi.fn()
-		const defaultTable = mount(KDatatableDefault, {
+		const defaultTable = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: clientDp,
 				visibleFields: ['customId', 'name'],
@@ -148,8 +155,13 @@ describe('KBulkActions Component (Toolkit Unit Tests)', () => {
 		expect(defaultPayload.selectedRowKeys).toEqual(['c-1', 'c-3'])
 		expect(defaultPayload.unselectedRowKeys).toEqual(['c-2'])
 
+		registerPresetComponents('modern', {
+			'./components/KDatatable/KDatatable.vue': KDatatableModern
+		})
+		;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: 'modern' } })
+
 		const modernAction = vi.fn()
-		const modernTable = mount(KDatatableModern, {
+		const modernTable = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: clientDp,
 				visibleFields: ['customId', 'name'],
@@ -173,9 +185,12 @@ describe('KBulkActions Component (Toolkit Unit Tests)', () => {
 		expect(modernPayload.selectedRowKeys).toEqual(['c-2', 'c-3'])
 		expect(modernPayload.unselectedRowKeys).toEqual(['c-1'])
 
+		;(globalThis as any).useAppConfig = origUseAppConfig
+		clearPresetComponentCache()
+
 		// Positive: KDataIterator with dataset-scoped selectAll
 		const iteratorAction = vi.fn()
-		const iterator = mount(KDataIteratorDefault, {
+		const iterator = mount(KDataIteratorGlobal, {
 			props: {
 				dataProvider: clientDp,
 				bulkActions: [{ label: 'Export', action: iteratorAction }],
@@ -206,7 +221,7 @@ describe('KBulkActions Component (Toolkit Unit Tests)', () => {
 		await serverDp.loadPageData()
 
 		const serverAction = vi.fn()
-		const serverTable = mount(KDatatableDefault, {
+		const serverTable = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: serverDp,
 				visibleFields: ['srvId', 'name'],

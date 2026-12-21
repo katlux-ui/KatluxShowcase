@@ -4,17 +4,25 @@
  * server routes, SQL/ORM schemas, and TypeScript types, then invokes registered plugin enrichers.
  */
 
-import { dirname, join } from 'node:path'
+import { basename, dirname } from 'node:path'
 import { analyzeVueComponent } from '../analyzers/componentAnalyzer.js'
-import { parseServerRoute } from '../analyzers/routeAnalyzer.js'
+import { analyzeStyleContent } from '../analyzers/styleAnalyzer.js'
+import { analyzeServerRoutes, extractClientHttpCalls } from '../analyzers/routeAnalyzer.js'
 import { analyzeOrmAndDatabase } from '../analyzers/ormAnalyzer.js'
 import { analyzeSqlFile, analyzeEmbeddedQueries } from '../analyzers/sql.js'
 import { analyzeTypesAndClasses } from '../analyzers/typeAnalyzer.js'
 import { analyzeTestFile } from '../analyzers/testAnalyzer.js'
 import { analyzeLocaleFile, extractI18nCalls } from '../analyzers/i18nAnalyzer.js'
 import { analyzeVueCompositionCalls } from '../analyzers/vueCompositionAnalyzer.js'
+import { analyzeCallSites } from '../analyzers/callSiteAnalyzer.js'
 import { extractAnnotations, NON_ISSUE_STANDARD_KEYS } from './packageGates.js'
-import type { IComponentUsageFact, IFileImport, IFileFacts, ILocaleKeyFact, II18nCallFact, IProvideInjectFact, IRouteFact, IStyleFact, ITypeFact, TFileKind } from '../types.js'
+import { parsePackageManifest } from './packageManifest.js'
+import {
+	getWorkspaceImportResolver,
+	resolveImportSourceWithoutRoot,
+	type IWorkspaceImportResolver
+} from './importResolver.js'
+import type { ICallSiteFact, IComponentUsageFact, IFileImport, IFileFacts, IHttpCallFact, ILocaleKeyFact, II18nCallFact, IProvideInjectFact, IRouteFact, IStyleFact, ITypeFact, TFileKind } from '../types.js'
 import type { IWorkspaceEnricher } from '../../plugin/types.js'
 
 const ISSUE_KEY_PATTERN = /(?<![-A-Za-z0-9[])((?=[A-Z0-9]{2,10}-)[A-Z][A-Z0-9]*[A-Z][A-Z0-9]*-\d+(?:-\d+)?)\b(?![-A-Za-z0-9])/g
@@ -29,15 +37,19 @@ function extractCommentsText(content: string): string {
 	return matches.join('\n')
 }
 
-function resolveImportSource(fileDir: string, source: string): string | undefined {
-	if (source.startsWith('.')) {
-		const joined = join(fileDir, source).replace(/\\/g, '/')
-		return joined.startsWith('./') ? joined.slice(2) : joined
+export function resolveImportSource(
+	fileDir: string,
+	source: string,
+	root?: string,
+	resolver?: IWorkspaceImportResolver
+): string | undefined {
+	if (resolver) {
+		return resolver.resolve(fileDir, source)
 	}
-	if (source.startsWith('~/') || source.startsWith('@/')) {
-		return source.slice(2)
+	if (root) {
+		return getWorkspaceImportResolver(root).resolve(fileDir, source)
 	}
-	return undefined
+	return resolveImportSourceWithoutRoot(fileDir, source)
 }
 
 function parseNamedSpecifiers(namedBlock: string): Array<{ imported: string; local: string }> {
@@ -61,6 +73,7 @@ export const DEFAULT_MAX_ANALYZABLE_LINE_LENGTH = 32_768
 export interface IExtractFileFactsOptions {
 	deadlineMs?: number
 	maxLineLength?: number
+	importResolver?: IWorkspaceImportResolver
 }
 
 function hasOversizedLine(content: string, maxLineLength: number): boolean {
@@ -100,16 +113,52 @@ export function extractBasicFileFacts(
 	const fileDir = dirname(relPath)
 	const deadlineMs = options?.deadlineMs
 	const maxLineLength = options?.maxLineLength ?? DEFAULT_MAX_ANALYZABLE_LINE_LENGTH
+	const importResolver = options?.importResolver ?? (root ? getWorkspaceImportResolver(root) : undefined)
 	const isTimedOut = (): boolean => deadlineMs !== undefined && Date.now() >= deadlineMs
 
 	if (isTimedOut()) {
 		return { imports, exports: [], facts: { kind } }
 	}
 
+	const isPackageJson = kind === 'config' && basename(relPath) === 'package.json'
+	const isNonScriptConfigOrDoc =
+		kind === 'doc' ||
+		(kind === 'config' && !isPackageJson && !/\.(?:ts|js|mjs|cjs)$/i.test(relPath))
+
 	// Guard against huge minified or hostile single-line files locking up multi-pass regex analyzers.
-	// Locale JSON files may legitimately be minified on one line and are handled by the bounded iterative parser.
-	if (kind !== 'locale' && hasOversizedLine(content, maxLineLength)) {
+	// Locale JSON and package.json manifests are handled by bounded iterative / safeJsonParse parsers.
+	if (kind !== 'locale' && !isPackageJson && !isNonScriptConfigOrDoc && hasOversizedLine(content, maxLineLength)) {
 		return { imports, exports: [], facts: { kind } }
+	}
+
+	if (isNonScriptConfigOrDoc) {
+		const facts: IFileFacts = { kind }
+		for (const enricher of enrichers) {
+			if (isTimedOut()) break
+			enricher.enrichFileFacts?.(relPath, content, facts, { root: root || '', packageCache })
+		}
+		return {
+			imports,
+			exports: [],
+			facts
+		}
+	}
+
+	if (isPackageJson) {
+		const packageManifest = parsePackageManifest(content)
+		const facts: IFileFacts = {
+			kind,
+			...(packageManifest ? { packageManifest } : {})
+		}
+		for (const enricher of enrichers) {
+			if (isTimedOut()) break
+			enricher.enrichFileFacts?.(relPath, content, facts, { root: root || '', packageCache })
+		}
+		return {
+			imports,
+			exports: [],
+			facts
+		}
 	}
 
 	const importRegex = /import\s+(?:type\s+)?(?:(\*\s+as\s+\w+)|(?:\{([^}]+)\})|(\w+))?\s*(?:from\s+)?['"]([^'"]+)['"]/g
@@ -136,7 +185,7 @@ export function extractBasicFileFacts(
 
 		imports.push({
 			source,
-			resolvedPath: resolveImportSource(fileDir, source),
+			resolvedPath: resolveImportSource(fileDir, source, root, importResolver),
 			specifiers,
 			isTypeOnly: match[0].includes('import type')
 		})
@@ -168,7 +217,7 @@ export function extractBasicFileFacts(
 
 		imports.push({
 			source,
-			resolvedPath: resolveImportSource(fileDir, source),
+			resolvedPath: resolveImportSource(fileDir, source, root, importResolver),
 			specifiers,
 			isTypeOnly: /^export\s+type\b/.test(match[0])
 		})
@@ -250,20 +299,35 @@ export function extractBasicFileFacts(
 		styleRanges = vueAnalysis.styleRanges
 		styles = vueAnalysis.styles
 	} else if (kind === 'server-route') {
-		const parsedRoute = parseServerRoute(relPath)
-		if (parsedRoute) {
-			parsedRoute.lineStart = 1
-			parsedRoute.lineEnd = content.split('\n').length
-			routes = [parsedRoute]
+		const analyzedRoutes = analyzeServerRoutes(relPath, content, { deadlineMs })
+		if (analyzedRoutes.length > 0) {
+			routes = analyzedRoutes
+		}
+	} else if (
+		(kind === 'other' || kind === 'composable' || kind === 'provider') &&
+		/\.(?:ts|js|mjs)$/i.test(relPath)
+	) {
+		const analyzedRoutes = analyzeServerRoutes(relPath, content, { deadlineMs })
+		if (analyzedRoutes.length > 0) {
+			routes = analyzedRoutes
 		}
 	} else if (kind !== 'test' && kind !== 'todo' && (relPath.endsWith('.css') || relPath.endsWith('.scss'))) {
-		const tokensSet = new Set<string>()
-		const tokenRegex = /(--[a-zA-Z][a-zA-Z0-9-_]+)\s*:/g
-		while ((match = tokenRegex.exec(content)) !== null) {
-			tokensSet.add(match[1])
-		}
-		if (tokensSet.size > 0) {
-			styles = { tokens: Array.from(tokensSet) }
+		const isScss = relPath.endsWith('.scss')
+		const analyzed = analyzeStyleContent(content, {
+			startLineOffset: 1,
+			lang: isScss ? 'scss' : 'css',
+			isScss
+		})
+		if (
+			(analyzed.classes && analyzed.classes.length > 0) ||
+			(analyzed.tokens && analyzed.tokens.length > 0) ||
+			(analyzed.definedScssVars && analyzed.definedScssVars.length > 0) ||
+			(analyzed.usedScssVars && analyzed.usedScssVars.length > 0) ||
+			(analyzed.definedMixins && analyzed.definedMixins.length > 0) ||
+			(analyzed.usedMixins && analyzed.usedMixins.length > 0) ||
+			(analyzed.importedFiles && analyzed.importedFiles.length > 0)
+		) {
+			styles = analyzed
 		}
 	}
 
@@ -278,27 +342,45 @@ export function extractBasicFileFacts(
 			tables: [...tables, ...views],
 			schemas: sqlRes.tables,
 			alterations: sqlRes.alterations.length > 0 ? sqlRes.alterations : undefined,
-			seedInserts: Object.keys(sqlRes.seedInserts).length > 0 ? sqlRes.seedInserts : undefined
+			seedInserts: Object.keys(sqlRes.seedInserts).length > 0 ? sqlRes.seedInserts : undefined,
+			indexes: sqlRes.indexes.length > 0 ? sqlRes.indexes : undefined,
+			enums: sqlRes.enums.length > 0 ? sqlRes.enums : undefined,
+			triggers: sqlRes.triggers.length > 0 ? sqlRes.triggers : undefined,
+			policies: sqlRes.policies.length > 0 ? sqlRes.policies : undefined,
+			migration: sqlRes.migration
 		}
 	}
 
 	if (
 		!isTimedOut() &&
 		(kind === 'prisma' ||
-			kind === 'sql' ||
 			kind === 'server-route' ||
 			kind === 'composable' ||
 			kind === 'provider' ||
 			kind === 'other')
 	) {
 		const ormRes = analyzeOrmAndDatabase(relPath, content)
-		if (ormRes.tables.length > 0) {
+		if (
+			ormRes.tables.length > 0 ||
+			ormRes.alterations.length > 0 ||
+			ormRes.indexes.length > 0 ||
+			ormRes.enums.length > 0 ||
+			ormRes.triggers.length > 0 ||
+			ormRes.policies.length > 0 ||
+			ormRes.migration
+		) {
 			const tables = ormRes.tables.filter(t => t.kind === 'table').map(t => t.name)
 			const collections = ormRes.tables.filter(t => t.kind === 'collection').map(t => t.name)
 			if (!database) database = {}
-			database.tables = Array.from(new Set([...(database.tables || []), ...tables]))
-			database.collections = Array.from(new Set([...(database.collections || []), ...collections]))
-			database.schemas = [...(database.schemas || []), ...ormRes.tables]
+			if (tables.length > 0) database.tables = Array.from(new Set([...(database.tables || []), ...tables]))
+			if (collections.length > 0) database.collections = Array.from(new Set([...(database.collections || []), ...collections]))
+			if (ormRes.tables.length > 0) database.schemas = [...(database.schemas || []), ...ormRes.tables]
+			if (ormRes.alterations.length > 0) database.alterations = [...(database.alterations || []), ...ormRes.alterations]
+			if (ormRes.indexes.length > 0) database.indexes = [...(database.indexes || []), ...ormRes.indexes]
+			if (ormRes.enums.length > 0) database.enums = [...(database.enums || []), ...ormRes.enums]
+			if (ormRes.triggers.length > 0) database.triggers = [...(database.triggers || []), ...ormRes.triggers]
+			if (ormRes.policies.length > 0) database.policies = [...(database.policies || []), ...ormRes.policies]
+			if (ormRes.migration) database.migration = ormRes.migration
 		}
 	}
 
@@ -346,6 +428,9 @@ export function extractBasicFileFacts(
 	let provides: IProvideInjectFact[] | undefined
 	let injects: IProvideInjectFact[] | undefined
 	let i18nCalls: II18nCallFact[] | undefined
+	let callSites: ICallSiteFact[] | undefined
+	let receiverTypes: Record<string, string> | undefined
+	let httpCalls: IHttpCallFact[] | undefined
 
 	const isScriptOrVueSource =
 		kind === 'vue-page' ||
@@ -375,6 +460,17 @@ export function extractBasicFileFacts(
 		if (compRes.injects.length > 0) injects = compRes.injects
 
 		if (!isTimedOut()) {
+			const callRes = analyzeCallSites(relPath, content, typesList ?? [], { deadlineMs })
+			if (callRes.callSites.length > 0) callSites = callRes.callSites
+			if (callRes.receiverTypes) receiverTypes = callRes.receiverTypes
+		}
+
+		if (!isTimedOut()) {
+			const extractedHttp = extractClientHttpCalls(relPath, content, typesList ?? [], { deadlineMs })
+			if (extractedHttp.length > 0) httpCalls = extractedHttp
+		}
+
+		if (!isTimedOut()) {
 			const extractedI18n = extractI18nCalls(relPath, content)
 			if (extractedI18n.length > 0) {
 				i18nCalls = extractedI18n
@@ -394,10 +490,13 @@ export function extractBasicFileFacts(
 		scriptIsSetup,
 		styleRanges,
 		routes,
+		httpCalls,
 		styles,
 		styleBlocks,
 		database,
 		types: typesList,
+		callSites,
+		receiverTypes,
 		autoImportedCalls,
 		provides,
 		injects,

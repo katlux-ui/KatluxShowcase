@@ -105,8 +105,8 @@ KTabs
 							td
 								| Options for KDF and keyring: #[code kdf: 'none' | 'pbkdf2' | 'hkdf'], #[code kdfIterations] (default #[code 600,000], enforced #[code [1,000, maxAllowedIterations]]), #[code keys] (keyring dictionary), #[code activeKid], #[code allowedKids], #[code allowedAlgorithms], #[code strict], #[code aadFields], #[code baseAad], and #[code onDecryptError]. Saltless #[code PBKDF2]/#[code HKDF] envelopes are rejected (#[code ERR_MISSING_KDF_SALT]) and inbound decryption caches are strictly isolated from outbound encryption caches.
 								br
-								strong ⚠️ Edge / Serverless Runtime Warning: 
-								| While #[code 600,000] is the default for browser E2EE, some cloud/edge runtimes cap WebCrypto PBKDF2 at #[code 100,000] iterations and fail with #[code NotSupportedError] unless #[code kdfIterations: 100_000] (respected even when #[code kdf] is omitted) or #[code kdf: 'hkdf'] is set on server endpoints.
+								strong 💡 Edge / Serverless Recommendation (No Hardcoded Limit): 
+								| #[code 600,000] is the recommended default for browser E2EE and standard servers, with no hardcoded edge cap in #[code @katlux/providers]. On constrained edge runtimes that cap WebCrypto PBKDF2 (e.g. Cloudflare Workers at #[code 100,000]), we recommend #[code kdf: 'hkdf'] (for high-entropy secrets), a raw 32-byte key / #[code CryptoKey], or #[code kdfIterations: 100_000] (respected even when #[code kdf] is omitted) — or configure whatever count your server/serverless environment supports.
 
 			KPanel
 				template(#header) Instance Methods

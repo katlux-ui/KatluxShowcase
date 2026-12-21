@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, ref, nextTick } from 'vue'
 import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
 import KCheckboxDefault from '#toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
 import KBulkActionsGlobal from '#toolkit/components/KBulkActions/KBulkActions.global.vue'
 import KTreeViewGlobal from '#toolkit/components/KTreeView/KTreeView.global.vue'
@@ -45,7 +44,7 @@ describe('BUG-045: Dataset-Scope Select All & Bulk Actions Contract', () => {
 
 		const Harness = defineComponent({
 			components: {
-				KDatatable: KDatatableDefault,
+				KDatatable: KDatatableGlobal,
 				KCheckbox: KCheckboxDefault,
 				KBulkActions: KBulkActionsGlobal
 			},
@@ -245,7 +244,7 @@ describe('BUG-045: Dataset-Scope Select All & Bulk Actions Contract', () => {
 			global: {
 				components: {
 					KCheckbox: KCheckboxDefault,
-					KDatatable: KDatatableDefault,
+					KDatatable: KDatatableGlobal,
 					KBulkActions: KBulkActionsGlobal
 				},
 				stubs: defaultStubs
@@ -253,7 +252,7 @@ describe('BUG-045: Dataset-Scope Select All & Bulk Actions Contract', () => {
 		})
 
 		await nextTick()
-		const datatableInsideTree = treeWrapper.findComponent(KDatatableDefault)
+		const datatableInsideTree = treeWrapper.findComponent(KDatatableGlobal)
 		expect(datatableInsideTree.exists()).toBe(true)
 		expect(datatableInsideTree.props('selectAllScope')).toBe('dataset')
 		expect(datatableInsideTree.props('unselectedRows')).toEqual([{ id: 1 }])
@@ -278,7 +277,7 @@ describe('BUG-045: Dataset-Scope Select All & Bulk Actions Contract', () => {
 				components: {
 					KCheckbox: KCheckboxDefault,
 					KTreeView: KTreeViewGlobal,
-					KDatatable: KDatatableDefault,
+					KDatatable: KDatatableGlobal,
 					KBulkActions: KBulkActionsGlobal
 				},
 				stubs: defaultStubs

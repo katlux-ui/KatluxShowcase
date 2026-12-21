@@ -1,5 +1,5 @@
 import type { IMarkedDay, IDefinedDay, IRecurringDate, IRecurringRule, TDAY_NAME, TDayOfYear, TDayWithRecurring } from '@katlux/toolkit/types'
-import { parseDateValue } from '../KDatePicker/KDatePicker.logic'
+import { parseDateValue } from '../KDatePicker/dateParsing'
 
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 

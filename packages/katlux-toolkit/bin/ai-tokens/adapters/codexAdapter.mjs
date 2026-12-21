@@ -40,6 +40,22 @@ function extractText(content) {
 		.join('\n')
 }
 
+function extractReasoningText(payload) {
+	if (!payload || typeof payload !== 'object') return ''
+	if (Array.isArray(payload.summary)) {
+		const summaryText = payload.summary
+			.map(item => (typeof item === 'string' ? item : (item?.text || item?.summary_text || '')))
+			.filter(Boolean)
+			.join('\n')
+		if (summaryText) return summaryText
+	} else if (typeof payload.summary === 'string' && payload.summary) {
+		return payload.summary
+	}
+	const contentText = extractText(payload.content)
+	if (contentText) return contentText
+	return typeof payload.text === 'string' ? payload.text : ''
+}
+
 /**
  * Discovers OpenAI Codex CLI `.jsonl` session transcripts under `CODEX_SESSIONS_DIR`.
  */
@@ -114,6 +130,8 @@ export function getConversationPreviewFast(filePath, searchQuery = '') {
 					}
 				} else if (payload.role === 'assistant') {
 					totalChars += extractText(payload.content).length
+				} else if (payload.type === 'reasoning') {
+					totalChars += extractReasoningText(payload).length
 				} else if (payload.type === 'function_call') {
 					const step = {
 						type: 'PLANNER_RESPONSE',
@@ -171,18 +189,30 @@ export function parseTranscript(filePath) {
 						created_at: createdAt
 					})
 				} else if (payload.role === 'assistant') {
+					const usage = entry.usage || payload.usage || undefined
 					steps.push({
 						step_index: idx + 1,
 						type: 'PLANNER_RESPONSE',
 						content: extractText(payload.content),
+						...(usage ? { usage, usageKind: 'openai' } : {}),
+						created_at: createdAt
+					})
+				} else if (payload.type === 'reasoning') {
+					steps.push({
+						step_index: idx + 1,
+						type: 'REASONING',
+						thinking: extractReasoningText(payload),
+						content: '',
 						created_at: createdAt
 					})
 				} else if (payload.type === 'function_call') {
+					const usage = entry.usage || payload.usage || undefined
 					steps.push({
 						step_index: idx + 1,
 						type: 'PLANNER_RESPONSE',
 						content: '',
 						tool_calls: [{ name: payload.name || 'unknown_tool', arguments: payload.arguments || '' }],
+						...(usage ? { usage, usageKind: 'openai' } : {}),
 						created_at: createdAt
 					})
 				} else if (payload.type === 'function_call_output') {
@@ -191,6 +221,23 @@ export function parseTranscript(filePath) {
 						type: 'TOOL_RESULT',
 						content: typeof payload.output === 'string' ? payload.output : JSON.stringify(payload.output ?? ''),
 						created_at: createdAt
+					})
+				}
+			} else if (entry.type === 'event_msg' && payload.type === 'token_count' && payload.info) {
+				if (payload.info.last_token_usage) {
+					for (let sIdx = steps.length - 1; sIdx >= 0; sIdx--) {
+						if (steps[sIdx].type === 'PLANNER_RESPONSE' && !steps[sIdx].usage) {
+							steps[sIdx].usage = payload.info.last_token_usage
+							steps[sIdx].usageKind = 'openai'
+							break
+						}
+					}
+				}
+				if (payload.info.total_token_usage) {
+					Object.defineProperty(steps, '_codexTotalUsage', {
+						value: payload.info.total_token_usage,
+						configurable: true,
+						writable: true
 					})
 				}
 			}

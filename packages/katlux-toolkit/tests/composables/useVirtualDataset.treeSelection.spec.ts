@@ -7,8 +7,9 @@ import {
 	CTreeServerDataProvider
 } from '@katlux/providers'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
+import { registerPresetComponents, clearPresetComponentCache } from '#toolkit/composables/usePresetComponent'
 import KCheckboxDefault from '#toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
 import KCheckboxModern from '#preset-modern/components/KCheckbox/KCheckbox.vue'
 
@@ -358,9 +359,17 @@ describe('useVirtualDataset', () => {
 		})
 
 		it.each([
-			{ name: 'default KDatatable', Component: KDatatableDefault, Checkbox: KCheckboxDefault },
-			{ name: 'modern KDatatable', Component: KDatatableModern, Checkbox: KCheckboxModern },
-		])('wires row indeterminate state into $name DOM checkboxes', async ({ Component, Checkbox }) => {
+			{ name: 'default KDatatable', preset: 'default' as const, Checkbox: KCheckboxDefault },
+			{ name: 'modern KDatatable', preset: 'modern' as const, Checkbox: KCheckboxModern },
+		])('wires row indeterminate state into $name DOM checkboxes', async ({ preset, Checkbox }) => {
+			const origUseAppConfig = (globalThis as any).useAppConfig
+			if (preset === 'modern') {
+				registerPresetComponents('modern', {
+					'./components/KDatatable/KDatatable.vue': KDatatableModern
+				})
+			}
+			;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: preset } })
+			try {
 			const dp = new CTreeClientDataProvider({
 				idKey: 'id',
 				parentKey: 'parentId',
@@ -377,7 +386,7 @@ describe('useVirtualDataset', () => {
 			const selectAll = ref(false)
 			const unselectedRows = ref<any[]>([])
 
-			const wrapper = mount(Component as any, {
+			const wrapper = mount(KDatatableGlobal as any, {
 				props: {
 					dataProvider: dp,
 					visibleFields: ['name'],
@@ -429,6 +438,10 @@ describe('useVirtualDataset', () => {
 			await rowCheckboxFor('CoverLetter.docx').find('input[type="checkbox"]').trigger('change')
 			await nextTick()
 			expect(rowCheckboxFor('Documents').attributes('aria-checked')).toBe('true')
+			} finally {
+				;(globalThis as any).useAppConfig = origUseAppConfig
+				clearPresetComponentCache()
+			}
 		})
 	})
 })

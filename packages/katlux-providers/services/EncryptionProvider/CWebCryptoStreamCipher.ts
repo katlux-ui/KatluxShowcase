@@ -34,7 +34,7 @@ import type {
 export class CWebCryptoStreamCipher {
 	/** Header magic identifier: ASCII 'KTLXSTRM' */
 	private static readonly _STREAM_MAGIC = 'KTLXSTRM'
-	private static readonly _STREAM_VERSION = 2
+	private static readonly _STREAM_VERSION = 3
 	private static readonly _STREAM_ALGORITHM = 1 // AES-256-GCM
 	private static readonly _DEFAULT_CHUNK_SIZE = 65536 // 64 KiB
 	private static readonly _MIN_CHUNK_SIZE = 4096 // 4 KiB
@@ -56,7 +56,7 @@ export class CWebCryptoStreamCipher {
 		salt?: Uint8Array,
 		kdfIterations?: number,
 		maxAllowedIterations?: number
-	): Promise<CryptoKey> {
+	): Promise<{ key: CryptoKey; kdfIterations?: number }> {
 		assertValidKeyMaterial(keyProvider, {
 			context: 'CWebCryptoStreamCipher',
 			allowFunction: true,
@@ -73,7 +73,7 @@ export class CWebCryptoStreamCipher {
 			emptyMessage: `[CWebCryptoStreamCipher] ${name} is required.`
 		})
 		if (isCryptoKeyLike(resolved)) {
-			return resolved
+			return { key: resolved }
 		}
 		if (typeof resolved === 'string') {
 			// Always derive string keys via PBKDF2-SHA-256; raw keys must be supplied as explicit binary or CryptoKey types
@@ -95,7 +95,7 @@ export class CWebCryptoStreamCipher {
 				phraseBytes.fill(0)
 			}
 			const effectiveSalt = salt || getRandomValues(new Uint8Array(16))
-			return await subtle.deriveKey(
+			const derivedKey = await subtle.deriveKey(
 				{
 					name: 'PBKDF2',
 					salt: effectiveSalt as BufferSource,
@@ -107,6 +107,7 @@ export class CWebCryptoStreamCipher {
 				false,
 				['wrapKey', 'unwrapKey']
 			)
+			return { key: derivedKey, kdfIterations: iterations }
 		}
 		if (isBinaryKeyMaterial(resolved)) {
 			const keyBytes = toKeyUint8Array(resolved)
@@ -116,7 +117,8 @@ export class CWebCryptoStreamCipher {
 				)
 			}
 			const subtle = getSubtleCrypto()
-			return await subtle.importKey('raw', keyBytes as BufferSource, { name: 'AES-KW' }, false, ['wrapKey', 'unwrapKey'])
+			const importedKey = await subtle.importKey('raw', keyBytes as BufferSource, { name: 'AES-KW' }, false, ['wrapKey', 'unwrapKey'])
+			return { key: importedKey }
 		}
 		throw new Error(
 			`[CWebCryptoStreamCipher] ERR_INVALID_KEY_TYPE: Unsupported ${name} type. Expected CryptoKey, Uint8Array/ArrayBuffer, string, or keyProvider.`
@@ -124,14 +126,15 @@ export class CWebCryptoStreamCipher {
 	}
 
 	/**
-	 * Serializes the stream header into binary bytes.
+	 * Serializes the stream header into binary bytes (v3 self-describing format).
 	 */
 	private static _serializeHeader(
 		chunkSize: number,
 		noncePrefix: Uint8Array,
 		kid: string | undefined,
 		wrappedDek: Uint8Array,
-		salt: Uint8Array
+		salt: Uint8Array,
+		kdfIterations?: number
 	): Uint8Array {
 		const magicBytes = textEncoder.encode(CWebCryptoStreamCipher._STREAM_MAGIC)
 		const kidBytes = kid ? textEncoder.encode(kid) : new Uint8Array(0)
@@ -145,7 +148,7 @@ export class CWebCryptoStreamCipher {
 			throw new Error('[CWebCryptoStreamCipher] Wrapped DEK exceeds maximum length of 65535 bytes.')
 		}
 
-		const totalLength = 8 + 1 + 1 + 4 + 7 + 16 + 1 + kidLength + 2 + wrappedDekLength
+		const totalLength = 8 + 1 + 1 + 4 + 7 + 16 + 4 + 1 + kidLength + 2 + wrappedDekLength
 		const header = new Uint8Array(totalLength)
 		const view = new DataView(header.buffer, header.byteOffset, header.byteLength)
 
@@ -155,11 +158,12 @@ export class CWebCryptoStreamCipher {
 		view.setUint32(10, chunkSize, false)
 		header.set(noncePrefix, 14)
 		header.set(salt, 21)
-		view.setUint8(37, kidLength)
+		view.setUint32(37, kdfIterations ?? 0, false)
+		view.setUint8(41, kidLength)
 		if (kidLength > 0) {
-			header.set(kidBytes, 38)
+			header.set(kidBytes, 42)
 		}
-		const offsetAfterKid = 38 + kidLength
+		const offsetAfterKid = 42 + kidLength
 		view.setUint16(offsetAfterKid, wrappedDekLength, false)
 		header.set(wrappedDek, offsetAfterKid + 2)
 
@@ -179,7 +183,7 @@ export class CWebCryptoStreamCipher {
 		}
 		const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength)
 		const version = view.getUint8(8)
-		if (version !== 1 && version !== 2) {
+		if (version !== 1 && version !== 2 && version !== 3) {
 			throw new Error('ERR_STREAM_UNSUPPORTED')
 		}
 		const algorithm = view.getUint8(9)
@@ -191,6 +195,38 @@ export class CWebCryptoStreamCipher {
 			throw new Error('ERR_STREAM_UNSUPPORTED')
 		}
 		const noncePrefix = buffer.slice(14, 21)
+
+		if (version === 3) {
+			if (buffer.length < 42) return null
+			const salt = buffer.slice(21, 37)
+			const kdfIterations = view.getUint32(37, false)
+			const kidLength = buffer[41]
+			if (buffer.length < 42 + kidLength + 2) return null
+			const wrappedDekLength = view.getUint16(42 + kidLength, false)
+			const totalHeaderLength = 42 + kidLength + 2 + wrappedDekLength
+			if (buffer.length < totalHeaderLength) return null
+
+			let kid: string | undefined
+			if (kidLength > 0) {
+				kid = textDecoder.decode(buffer.slice(42, 42 + kidLength))
+			}
+			const offsetAfterKid = 42 + kidLength
+			const wrappedDek = buffer.slice(offsetAfterKid + 2, offsetAfterKid + 2 + wrappedDekLength)
+			const headerBytes = buffer.slice(0, totalHeaderLength)
+
+			return {
+				headerBytes,
+				headerLength: totalHeaderLength,
+				version,
+				algorithm,
+				chunkSize,
+				noncePrefix,
+				kid,
+				wrappedDek,
+				salt,
+				kdfIterations
+			}
+		}
 
 		if (version === 2) {
 			if (buffer.length < 38) return null
@@ -302,7 +338,7 @@ export class CWebCryptoStreamCipher {
 		const initialize = async () => {
 			if (headerBytes) return
 			const salt = getRandomValues(new Uint8Array(16))
-			const wrappingKey = await CWebCryptoStreamCipher._resolveWrappingKey(
+			const { key: wrappingKey, kdfIterations } = await CWebCryptoStreamCipher._resolveWrappingKey(
 				options.key,
 				'options.key',
 				salt,
@@ -321,7 +357,14 @@ export class CWebCryptoStreamCipher {
 			noncePrefix = getRandomValues(new Uint8Array(7))
 
 			// 4. Serialize header
-			headerBytes = CWebCryptoStreamCipher._serializeHeader(chunkSize, noncePrefix, options.kid, wrappedDekBytes, salt)
+			headerBytes = CWebCryptoStreamCipher._serializeHeader(
+				chunkSize,
+				noncePrefix,
+				options.kid,
+				wrappedDekBytes,
+				salt,
+				kdfIterations
+			)
 		}
 
 		/**
@@ -465,32 +508,40 @@ export class CWebCryptoStreamCipher {
 			return res
 		}
 
-		const resolveUnwrappingKey = async (kid?: string, salt?: Uint8Array): Promise<CryptoKey> => {
+		const resolveUnwrappingKey = async (
+			kid?: string,
+			salt?: Uint8Array,
+			headerKdfIterations?: number
+		): Promise<CryptoKey> => {
 			const keyring = options.keyring || options.keys
+			// Explicit caller kdfIterations always takes precedence over header-embedded value
+			const effectiveKdfIterations = options.kdfIterations ?? headerKdfIterations
 			if (kid !== undefined && kid !== '' && isForbiddenKeyringKid(kid)) {
 				throw new Error('ERR_STREAM_UNSUPPORTED')
 			}
 			if (keyring && kid) {
 				if (hasKeyringEntry(keyring, kid)) {
 					const candidate = lookupKeyringEntry(keyring, kid)
-					return await CWebCryptoStreamCipher._resolveWrappingKey(
+					const resolved = await CWebCryptoStreamCipher._resolveWrappingKey(
 						candidate as CryptoKey | TKeyProvider,
 						`keyring[${kid}]`,
 						salt,
-						options.kdfIterations,
+						effectiveKdfIterations,
 						options.maxAllowedIterations
 					)
+					return resolved.key
 				}
 				throw new Error('ERR_STREAM_UNSUPPORTED')
 			}
 			if (options.key !== undefined) {
-				return await CWebCryptoStreamCipher._resolveWrappingKey(
+				const resolved = await CWebCryptoStreamCipher._resolveWrappingKey(
 					options.key,
 					'options.key',
 					salt,
-					options.kdfIterations,
+					effectiveKdfIterations,
 					options.maxAllowedIterations
 				)
+				return resolved.key
 			}
 			throw new Error('ERR_STREAM_UNSUPPORTED')
 		}
@@ -535,7 +586,11 @@ export class CWebCryptoStreamCipher {
 					// Unwrap DEK
 					let unwrappingKey: CryptoKey
 					try {
-						unwrappingKey = await resolveUnwrappingKey(headerInfo.kid, headerInfo.salt)
+						unwrappingKey = await resolveUnwrappingKey(
+							headerInfo.kid,
+							headerInfo.salt,
+							headerInfo.kdfIterations
+						)
 					} catch (err: unknown) {
 						const errObj = (err && typeof err === 'object') ? (err as { message?: unknown; code?: unknown }) : undefined
 						if (

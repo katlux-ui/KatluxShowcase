@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { allowExpectedWarnings } from '../setup'
 import * as Providers from '@katlux/providers'
 import ProvidersIndexPage from '~/pages/providers/index.vue'
@@ -431,5 +433,92 @@ describe('Multi-KID Blind Index Search Showcase (apps/showcase/pages/providers/e
     expect(wrapper.findAll('tbody tr')).toHaveLength(4)
     expect(wrapper.findAll('.token-item')).toHaveLength(0)
     expect(wrapper.text()).not.toContain('Rewritten Filter AST')
+  })
+
+  it('classifies national IDs, SSNs, tax IDs, and phone numbers under AES-256-GCM rather than blind indexing', async () => {
+    const BlindIndexPage = (await import('~/pages/providers/encryption/blind-index-search.vue')).default
+    const wrapper = mount(BlindIndexPage, {
+      global: { stubs: functionalStubs }
+    })
+    await flushPromises()
+
+    const cards = wrapper.findAll('.matrix-card')
+    const envelopeCard = cards.find(c => c.text().includes('Standard AES-256-GCM Envelope Encryption'))
+    const blindIndexCard = cards.find(c => c.text().includes('Blind Index Equality Token'))
+
+    expect(envelopeCard).toBeDefined()
+    expect(blindIndexCard).toBeDefined()
+
+    const envelopeText = envelopeCard!.text()
+    expect(envelopeText).toContain('ssn')
+    expect(envelopeText).toContain('tax_id')
+    expect(envelopeText).toContain('national_id')
+    expect(envelopeText).toContain('phone_number')
+    expect(envelopeText).toContain('offline enumeration')
+
+    const blindIndexText = blindIndexCard!.text()
+    const suitableLine = blindIndexText.split('Queries:')[0]
+    expect(suitableLine).not.toContain('ssn')
+    expect(suitableLine).not.toContain('tax_id')
+    expect(suitableLine).not.toContain('national_id')
+    expect(suitableLine).not.toContain('phone_number')
+    expect(suitableLine).toContain('email')
+    expect(suitableLine).toContain('uuid')
+    expect(blindIndexText).toContain('offline enumeration')
+
+    // Public showcase copy must not leak internal ticket or design doc IDs
+    expect(wrapper.text()).not.toMatch(/\b(?:RFC|TASK|DEBT|BUG)-\d+\b/)
+  })
+})
+
+describe('Encryption Showcase Guidance Hygiene', () => {
+  beforeAll(() => {
+    Object.assign(globalThis, Providers)
+  })
+
+  it('keeps EncryptionSuitabilityTab and EncryptionLocalProvidersTab free of blind-index recommendations for SSNs, national IDs, and phone numbers', async () => {
+    const EncryptionSuitabilityTab = (await import('~/components/examples/providers/EncryptionSuitabilityTab.vue')).default
+    const suitabilityWrapper = mount(EncryptionSuitabilityTab, {
+      global: { stubs: functionalStubs }
+    })
+
+    const rows = suitabilityWrapper.findAll('tbody tr')
+    const envelopeRow = rows.find(r => r.text().includes('Standard AES-256-GCM Envelope Encryption'))
+    const blindIndexRow = rows.find(r => r.text().includes('Blind Index Equality Token'))
+
+    expect(envelopeRow).toBeDefined()
+    expect(blindIndexRow).toBeDefined()
+    expect(envelopeRow!.text()).toContain('national_id')
+    expect(envelopeRow!.text()).toContain('phone_number')
+    expect(envelopeRow!.text()).toContain('offline enumeration')
+
+    const suitableCell = blindIndexRow!.findAll('td')[1].text()
+    expect(suitableCell).not.toContain('ssn')
+    expect(suitableCell).not.toContain('tax_id')
+    expect(suitableCell).not.toContain('national_id')
+    expect(suitableCell).not.toContain('phone_number')
+    expect(blindIndexRow!.text()).toContain('offline enumeration')
+    expect(suitabilityWrapper.text()).not.toMatch(/\b(?:RFC|TASK|DEBT|BUG)-\d+\b/)
+
+    const EncryptionLocalProvidersTab = (await import('~/components/examples/providers/EncryptionLocalProvidersTab.vue')).default
+    const localWrapper = mount(EncryptionLocalProvidersTab, {
+      global: { stubs: functionalStubs }
+    })
+    const localText = localWrapper.text()
+    expect(localText).not.toMatch(/apply blind indexing to[^.]*(SSNs|tax IDs|national IDs|phone numbers)/i)
+    expect(localText).toContain('offline enumeration')
+    expect(localText).not.toMatch(/\b(?:RFC|TASK|DEBT|BUG)-\d+\b/)
+  })
+
+  it('keeps encryption MCP manifest controlledLeakage guidance aligned against blind-indexing SSNs and phone numbers', () => {
+    const manifestPath = resolve(__dirname, '../../packages/katlux-mcp-helper/src/data/encryption.manifest.json')
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const togglePoint: string = manifest.instructions.controlledLeakage.points.find((p: string) =>
+      p.includes('Toggle 1 (blindIndex)')
+    )
+    expect(togglePoint).toBeDefined()
+    expect(togglePoint).not.toMatch(/Safe only for[^.]*(SSN|phone|national)/i)
+    expect(togglePoint).toContain('offline enumeration')
+    expect(manifest.integrations.searchIndex.example).not.toContain("'phone'")
   })
 })

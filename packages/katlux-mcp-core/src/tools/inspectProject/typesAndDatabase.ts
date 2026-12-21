@@ -3,12 +3,14 @@
  */
 
 import { resolveExternalTypeDeclaration } from '../../introspection/scanner.js'
+import { buildWorkspaceDatabaseSummary } from '../../introspection/analyzers/ormAnalyzer.js'
 import { getTableAlterations, getTableSeedCount } from './helpers.js'
 import type {
 	IWorkspaceIndex,
 	ITypeFact,
 	IExternalTypeDeclaration,
 	IDatabaseTableFact,
+	IEffectiveTableSchema,
 	IEmbeddedQueryFact
 } from '../../introspection/types.js'
 
@@ -223,22 +225,50 @@ export function handleDatabase(
 	format: 'text' | 'json' = 'text'
 ): string {
 	const targetLower = target?.toLowerCase()
+	const summary = index.databaseSummary ?? buildWorkspaceDatabaseSummary(index.files)
 	const results: Array<{
 		filePath: string
 		table: IDatabaseTableFact
+		effective?: IEffectiveTableSchema
 	}> = []
 	const embeddedQueries: Array<{
 		filePath: string
 		query: IEmbeddedQueryFact
 	}> = []
 
+	for (const eff of summary.effectiveTables) {
+		const alts = getTableAlterations(index, eff.name)
+		let matched = false
+		if (targetLower) {
+			matched =
+				eff.name.toLowerCase().includes(targetLower) ||
+				eff.filePath.toLowerCase().includes(targetLower) ||
+				eff.columns.some(c => c.name.toLowerCase().includes(targetLower)) ||
+				eff.appliedMigrations.some(m => m.toLowerCase().includes(targetLower)) ||
+				Boolean(eff.indexFacts?.some(i => i.name.toLowerCase().includes(targetLower))) ||
+				Boolean(eff.triggers?.some(tr => tr.name.toLowerCase().includes(targetLower))) ||
+				Boolean(eff.policies?.some(p => p.name.toLowerCase().includes(targetLower))) ||
+				alts.some(a =>
+					a.filePath.toLowerCase().includes(targetLower) ||
+					(a.columnName && a.columnName.toLowerCase().includes(targetLower)) ||
+					a.statement.toLowerCase().includes(targetLower)
+				)
+		} else {
+			matched = true
+		}
+		if (matched) {
+			results.push({ filePath: eff.filePath, table: eff, effective: eff })
+		}
+	}
+
 	const sortedFiles = Array.from(index.files.keys()).sort()
 	for (const filePath of sortedFiles) {
 		const rec = index.files.get(filePath)!
 		if (rec.facts.kind === 'test' || rec.facts.kind === 'todo') continue
 
-		if (rec.facts.database?.schemas && rec.facts.database.schemas.length > 0) {
+		if (rec.facts.database?.schemas && rec.facts.database.schemas.length > 0 && !rec.facts.database.migration) {
 			for (const s of rec.facts.database.schemas) {
+				if (s.source === 'sql') continue
 				let matched = false
 				if (targetLower) {
 					matched =
@@ -249,34 +279,6 @@ export function handleDatabase(
 					matched = true
 				}
 				if (matched) results.push({ filePath, table: s })
-			}
-		}
-
-		if (rec.facts.database?.alterations) {
-			for (const alt of rec.facts.database.alterations) {
-				if (
-					targetLower &&
-					((alt.tableName && alt.tableName.toLowerCase().includes(targetLower)) ||
-					(alt.columnName && alt.columnName.toLowerCase().includes(targetLower)) ||
-					alt.statement.toLowerCase().includes(targetLower))
-				) {
-					if (alt.tableName && !results.some(r => r.table.name === alt.tableName)) {
-						const dbNode = index.graph.getNode(`db#${alt.tableName}`)
-						if (dbNode && dbNode.metadata?.columns) {
-							results.push({
-								filePath: dbNode.filePath,
-								table: {
-									name: alt.tableName,
-									kind: dbNode.kind === 'database-collection' ? 'collection' : dbNode.kind === 'database-view' ? 'view' : 'table',
-									source: dbNode.metadata.source || 'sql',
-									lineStart: dbNode.metadata.lineStart,
-									lineEnd: dbNode.metadata.lineEnd,
-									columns: dbNode.metadata.columns
-								}
-							})
-						}
-					}
-				}
 			}
 		}
 
@@ -296,6 +298,64 @@ export function handleDatabase(
 		}
 	}
 
+	const filteredMigrations = targetLower
+		? summary.migrations.filter(m =>
+				m.id.toLowerCase().includes(targetLower) ||
+				m.name.toLowerCase().includes(targetLower) ||
+				m.filePath.toLowerCase().includes(targetLower) ||
+				m.runner.toLowerCase().includes(targetLower) ||
+				m.tablesCreated.some(t => t.toLowerCase().includes(targetLower)) ||
+				m.tablesAltered.some(t => t.toLowerCase().includes(targetLower)) ||
+				m.tablesDropped.some(t => t.toLowerCase().includes(targetLower)) ||
+				Boolean(m.up?.operations.some(op => op.toLowerCase().includes(targetLower))) ||
+				Boolean(m.down?.operations.some(op => op.toLowerCase().includes(targetLower)))
+			)
+		: summary.migrations
+
+	const filteredEnums = targetLower
+		? summary.enums.filter(e =>
+				e.name.toLowerCase().includes(targetLower) ||
+				e.filePath.toLowerCase().includes(targetLower) ||
+				e.values.some(v => v.toLowerCase().includes(targetLower))
+			)
+		: summary.enums
+
+	const filteredIndexes = targetLower
+		? summary.indexes.filter(i =>
+				i.name.toLowerCase().includes(targetLower) ||
+				i.tableName.toLowerCase().includes(targetLower) ||
+				i.columns.some(c => c.toLowerCase().includes(targetLower)) ||
+				i.filePath.toLowerCase().includes(targetLower)
+			)
+		: summary.indexes
+
+	const filteredTriggers = targetLower
+		? summary.triggers.filter(tr =>
+				tr.name.toLowerCase().includes(targetLower) ||
+				tr.tableName.toLowerCase().includes(targetLower) ||
+				tr.filePath.toLowerCase().includes(targetLower)
+			)
+		: summary.triggers
+
+	const filteredPolicies = targetLower
+		? summary.policies.filter(p =>
+				p.name.toLowerCase().includes(targetLower) ||
+				p.tableName.toLowerCase().includes(targetLower) ||
+				p.filePath.toLowerCase().includes(targetLower)
+			)
+		: summary.policies
+
+	const filteredDrift = targetLower
+		? summary.driftWarnings.filter(w =>
+				w.tableName.toLowerCase().includes(targetLower) ||
+				(w.columnName && w.columnName.toLowerCase().includes(targetLower)) ||
+				w.kind.toLowerCase().includes(targetLower) ||
+				w.message.toLowerCase().includes(targetLower) ||
+				(w.ormFilePath && w.ormFilePath.toLowerCase().includes(targetLower)) ||
+				(w.sqlFilePath && w.sqlFilePath.toLowerCase().includes(targetLower))
+			)
+		: summary.driftWarnings
+
 	const startIdx = Math.min(offset, results.length)
 	const endIdx = Math.min(offset + limit, results.length)
 	const startQ = Math.min(offset, embeddedQueries.length)
@@ -306,9 +366,18 @@ export function handleDatabase(
 			{
 				totalTables: results.length,
 				totalQueries: embeddedQueries.length,
+				totalMigrations: filteredMigrations.length,
+				totalDriftWarnings: filteredDrift.length,
 				offset,
 				limit,
-				tables: results.slice(startIdx, endIdx),
+				tables: results.slice(startIdx, endIdx).map(r => ({ filePath: r.filePath, table: r.table })),
+				effectiveTables: summary.effectiveTables.filter(e => !targetLower || results.some(r => r.effective?.name === e.name)),
+				migrations: filteredMigrations,
+				indexes: filteredIndexes,
+				enums: filteredEnums,
+				triggers: filteredTriggers,
+				policies: filteredPolicies,
+				driftWarnings: filteredDrift,
 				embeddedQueries: embeddedQueries.slice(startQ, endQ)
 			},
 			null,
@@ -323,7 +392,13 @@ export function handleDatabase(
 	const header = `[database] Database Schemas, Tables & Collections (${results.length}${showingStr}):`
 	outputBlocks.push(header)
 
-	if (results.length === 0 && embeddedQueries.length === 0) {
+	if (
+		results.length === 0 &&
+		embeddedQueries.length === 0 &&
+		filteredMigrations.length === 0 &&
+		filteredEnums.length === 0 &&
+		filteredDrift.length === 0
+	) {
 		outputBlocks.push(
 			target
 				? `  No tables, collections, or embedded queries matched target "${target}".`
@@ -333,8 +408,13 @@ export function handleDatabase(
 
 	for (const item of results.slice(startIdx, endIdx)) {
 		const t = item.table
+		const eff = item.effective
+		const effSuffix = eff && eff.appliedMigrations.length > 0
+			? ` [effective after ${eff.appliedMigrations.length} migration(s)]`
+			: ''
+		const droppedSuffix = eff?.droppedIn ? ` [dropped in ${eff.droppedIn}]` : ''
 		const blockLines = [
-			`[database] ${item.filePath} (${t.source})`,
+			`[database] ${item.filePath} (${t.source})${effSuffix}${droppedSuffix}`,
 			`  ${t.kind} ${t.name} (${t.columns.length} columns/fields) L${t.lineStart ?? 1}-L${t.lineEnd ?? 1}`
 		]
 
@@ -347,6 +427,32 @@ export function handleDatabase(
 
 			const tagStr = tags.length > 0 ? ` [${tags.join(', ')}]` : ''
 			blockLines.push(`    ${col.name}: ${col.type}${tagStr}`)
+		}
+
+		if (eff?.indexFacts) {
+			for (const idx of eff.indexFacts) {
+				const flags = [idx.unique ? 'unique' : '', idx.method || '', idx.isPartial ? 'partial' : ''].filter(Boolean)
+				const flagStr = flags.length > 0 ? ` [${flags.join(', ')}]` : ''
+				blockLines.push(`    + index ${idx.name} (${idx.columns.join(', ')})${flagStr}`)
+			}
+		}
+
+		if (eff?.triggers) {
+			for (const tr of eff.triggers) {
+				const evStr = [tr.timing, tr.events?.join('/')].filter(Boolean).join(' ')
+				const fnStr = tr.functionName ? ` -> ${tr.functionName}` : ''
+				blockLines.push(`    + trigger ${tr.name} (${evStr}${fnStr})`)
+			}
+		}
+
+		if (eff?.rlsEnabled) {
+			blockLines.push(`    + rls: enabled`)
+		}
+		if (eff?.policies) {
+			for (const pol of eff.policies) {
+				const roleStr = pol.roles && pol.roles.length > 0 ? ` -> ${pol.roles.join(', ')}` : ''
+				blockLines.push(`    + policy ${pol.name} (${pol.command || 'ALL'}${roleStr})`)
+			}
 		}
 
 		const alts = getTableAlterations(index, t.name)
@@ -364,6 +470,42 @@ export function handleDatabase(
 
 	if (endIdx < results.length) {
 		outputBlocks.push(`… ${results.length - endIdx} more tables (truncated) — pass offset=${endIdx}`)
+	}
+
+	if (filteredMigrations.length > 0) {
+		const migLines = [`[database-migrations] Migration Timeline (${filteredMigrations.length}):`]
+		for (const m of filteredMigrations) {
+			const prefixTag = m.numericPrefix ? ` [${m.numericPrefix}]` : ''
+			const parts: string[] = []
+			if (m.up) {
+				const ops = m.up.operations.slice(0, 4).join(', ') || 'none'
+				const pathNote = m.up.filePath !== m.filePath ? ` (${m.up.filePath})` : ''
+				parts.push(`up: ${ops}${pathNote}`)
+			}
+			if (m.down) {
+				const ops = m.down.operations.slice(0, 4).join(', ') || 'none'
+				const pathNote = m.down.filePath !== m.filePath ? ` (${m.down.filePath})` : ''
+				parts.push(`down: ${ops}${pathNote}`)
+			}
+			migLines.push(`  #${m.order}${prefixTag} ${m.filePath} (${m.runner})${parts.length > 0 ? ` ${parts.join(' | ')}` : ''}`)
+		}
+		outputBlocks.push(migLines.join('\n'))
+	}
+
+	if (filteredEnums.length > 0) {
+		const enumLines = [`[database-enums] Enum Types (${filteredEnums.length}):`]
+		for (const e of filteredEnums) {
+			enumLines.push(`  ${e.name}: ${e.values.join(', ')} (${e.filePath}:L${e.lineStart})`)
+		}
+		outputBlocks.push(enumLines.join('\n'))
+	}
+
+	if (filteredDrift.length > 0) {
+		const driftLines = [`[database-drift] ORM vs Migration Schema Drift Warnings (${filteredDrift.length}):`]
+		for (const w of filteredDrift) {
+			driftLines.push(`  [!] ${w.tableName}${w.columnName ? `.${w.columnName}` : ''}: ${w.kind} — ${w.message}`)
+		}
+		outputBlocks.push(driftLines.join('\n'))
 	}
 
 	if (embeddedQueries.length > 0) {

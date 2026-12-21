@@ -5,6 +5,7 @@ import {
 	createWorkspaceFS,
 	getPinnedServerRoot,
 	isDescendantOf,
+	resolveAllowExecEnv,
 	safeExec,
 	toCanonical,
 	wrapUntrustedWorkspaceContent,
@@ -30,7 +31,8 @@ import {
 	type IParsedTask,
 	type ITaskCriterion,
 	type IWorkflowTaskArgs,
-	type IWorkflowTaskCriterionInput
+	type IWorkflowTaskCriterionInput,
+	type IWorkflowTaskOptions
 } from '../types.js'
 
 const TODAY_ISO = () => new Date().toISOString().slice(0, 10)
@@ -49,7 +51,7 @@ const CriterionUpdateSchema = z.object({
 	checked: z.boolean()
 })
 
-const WorkflowTaskSchema = z.object({
+export const WorkflowTaskSchema = z.object({
 	cwd: z.string().optional(),
 	action: z.enum(['create', 'update', 'transition', 'archive']),
 	id: z.string().optional(),
@@ -62,13 +64,12 @@ const WorkflowTaskSchema = z.object({
 	problem: z.string().optional(),
 	scope: z.union([z.string(), z.array(z.string())]).optional(),
 	notes: z.string().optional(),
-	acceptanceCriteria: z.array(CriterionInputSchema).optional(),
-	addCriteria: z.array(CriterionInputSchema).optional(),
-	criteriaUpdates: z.array(CriterionUpdateSchema).optional(),
+	acceptanceCriteria: z.union([z.string(), z.array(CriterionInputSchema)]).optional(),
+	addCriteria: z.union([z.string(), z.array(CriterionInputSchema)]).optional(),
+	criteriaUpdates: z.union([z.string(), z.array(CriterionUpdateSchema)]).optional(),
 	status: z.string().optional(),
 	milestone: z.string().optional(),
 	component: z.string().optional(),
-	force: z.boolean().optional(),
 	runCheck: z.boolean().optional(),
 	runTest: z.boolean().optional(),
 	tokensSpent: z.number().min(0).optional()
@@ -103,6 +104,65 @@ function normalizeScope(scope?: string | string[]): string {
 	return scope.trim()
 }
 
+function normalizeCriteriaInputArg(
+	input?: string | Array<string | { text?: string; checked?: boolean }>
+): Array<string | IWorkflowTaskCriterionInput> {
+	if (!input) return []
+	if (Array.isArray(input)) {
+		return input
+			.map(item =>
+				typeof item === 'string'
+					? item
+					: item.text
+						? { text: item.text, checked: item.checked }
+						: ''
+			)
+			.filter(item => (typeof item === 'string' ? item.length > 0 : item.text.length > 0))
+	}
+	const trimmed = input.trim()
+	if (!trimmed) return []
+	if (trimmed.startsWith('[')) {
+		try {
+			const parsed = JSON.parse(trimmed)
+			if (Array.isArray(parsed)) return parsed as Array<string | IWorkflowTaskCriterionInput>
+		} catch {
+			// Fall back to line/semicolon split
+		}
+	}
+	return trimmed
+		.split(/[\n;]+/)
+		.map(s => s.replace(/^\s*[-*]\s*(?:\[[ xX]\]\s*)?/, '').trim())
+		.filter(Boolean)
+}
+
+function normalizeCriteriaUpdatesArg(
+	input?: string | Array<{ index?: number; match?: string; checked?: boolean }>
+): Array<{ index?: number; match?: string; checked: boolean }> {
+	if (!input) return []
+	if (Array.isArray(input)) {
+		return input.map(cu => ({
+			index: cu.index,
+			match: cu.match,
+			checked: Boolean(cu.checked)
+		}))
+	}
+	const trimmed = input.trim()
+	if (!trimmed) return []
+	if (trimmed.startsWith('[')) {
+		try {
+			const parsed = JSON.parse(trimmed)
+			if (Array.isArray(parsed)) return parsed as Array<{ index?: number; match?: string; checked: boolean }>
+		} catch {
+			// Fall back to delimiter split
+		}
+	}
+	return trimmed
+		.split(/[,;\n]+/)
+		.map(s => s.trim())
+		.filter(Boolean)
+		.map(token => (/^\d+$/.test(token) ? { index: Number(token), checked: true } : { match: token, checked: true }))
+}
+
 function normalizeCriteriaList(items: Array<string | IWorkflowTaskCriterionInput>): ITaskCriterion[] {
 	return items.map((item, idx) => {
 		if (typeof item === 'string') {
@@ -130,8 +190,20 @@ function hasPackageScript(root: string, scriptName: string): boolean {
 function runCompletionGates(
 	requestedRoot: string,
 	runCheck?: boolean,
-	runTest?: boolean
+	runTest?: boolean,
+	allowExec: boolean = false
 ): { message: string; untrusted: boolean } | null {
+	if (!allowExec) {
+		if (runCheck === true || runTest === true) {
+			return {
+				message:
+					'Security Error: Completion gate execution (runCheck/runTest) is disabled by default. Start the MCP server with --allow-exec or set KATLUX_MCP_ALLOW_EXEC=1 to enable executing "npm run ai:check" / "npm run ai:test".',
+				untrusted: false
+			}
+		}
+		return null
+	}
+
 	const pinnedRoot = getPinnedServerRoot()
 	const canonicalRequested = toCanonical(requestedRoot)
 
@@ -157,7 +229,8 @@ function runCompletionGates(
 		const res = safeExec({
 			command: 'npm',
 			args: ['run', gate.script],
-			cwd: pinnedRoot
+			cwd: pinnedRoot,
+			timeoutMs: process.env.KATLUX_MCP_EXEC_TIMEOUT_MS ? undefined : 300_000
 		})
 		if (!res.ok) {
 			if (res.securityBlocked || res.rateLimited) {
@@ -225,7 +298,12 @@ function findActiveTaskById(root: string, idInput?: string): IParsedTask | null 
 	return active.find(t => t.id.toUpperCase() === target) || null
 }
 
-export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: string): IMcpToolResult {
+export function handleWorkflowTask(
+	rawArgs: IWorkflowTaskArgs,
+	defaultCwd?: string,
+	options?: IWorkflowTaskOptions
+): IMcpToolResult {
+	const allowExec = options?.allowExec ?? resolveAllowExecEnv(process.env.KATLUX_MCP_ALLOW_EXEC)
 	const parsedArgs = WorkflowTaskSchema.safeParse(rawArgs)
 	if (!parsedArgs.success) {
 		return errorResult(`Schema validation error: ${parsedArgs.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ')}`)
@@ -251,7 +329,8 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		if (!args.problem?.trim()) return errorResult('Validation error: "problem" is required for action="create".')
 		const scopeText = normalizeScope(args.scope)
 		if (!scopeText) return errorResult('Validation error: "scope" is required for action="create".')
-		if (!args.acceptanceCriteria || args.acceptanceCriteria.length === 0) {
+		const rawCriteria = normalizeCriteriaInputArg(args.acceptanceCriteria)
+		if (rawCriteria.length === 0) {
 			return errorResult('Validation error: At least one entry in "acceptanceCriteria" is required for action="create".')
 		}
 
@@ -262,12 +341,12 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		if (status === '[x] CLOSED') {
 			return errorResult('Validation error: Cannot create a task directly with status "[x] CLOSED". Create it as "[ ] TODO" or "[~] IN PROGRESS" and transition it after verification.')
 		}
-		if (args.acceptanceCriteria.some(c => typeof c !== 'string' && Boolean(c.checked))) {
+		if (rawCriteria.some(c => typeof c !== 'string' && Boolean(c.checked))) {
 			return errorResult('Validation error: Acceptance criteria cannot be pre-checked during action="create".')
 		}
 
 		const id = allocateNextTaskId(root, args.prefix || 'TASK', args.parentId)
-		const criteria = normalizeCriteriaList(args.acceptanceCriteria as Array<string | IWorkflowTaskCriterionInput>)
+		const criteria = normalizeCriteriaList(rawCriteria)
 		const { prefix, numericId } = extractIdParts(id)
 		const fileName = `${id}-${slugifyTitle(args.title)}.md`
 		const absFile = resolve(tasksDir, fileName)
@@ -357,8 +436,9 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			}
 		}
 
-		if (args.addCriteria && args.addCriteria.length > 0) {
-			for (const item of args.addCriteria) {
+		const addCriteriaList = normalizeCriteriaInputArg(args.addCriteria)
+		if (addCriteriaList.length > 0) {
+			for (const item of addCriteriaList) {
 				const normalized = typeof item === 'string'
 					? { text: item.trim(), checked: false }
 					: { text: item.text.trim(), checked: Boolean(item.checked) }
@@ -370,8 +450,9 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			}
 		}
 
-		if (args.criteriaUpdates && args.criteriaUpdates.length > 0) {
-			for (const cu of args.criteriaUpdates) {
+		const criteriaUpdatesList = normalizeCriteriaUpdatesArg(args.criteriaUpdates)
+		if (criteriaUpdatesList.length > 0) {
+			for (const cu of criteriaUpdatesList) {
 				if (cu.index !== undefined) {
 					const target = updated.acceptanceCriteria[cu.index]
 					if (!target) {
@@ -397,7 +478,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 			const closeError = enforceCloseGate(updated, candidateStatus)
 			if (closeError) return errorResult(closeError)
 			if (candidateStatus === '[x] CLOSED') {
-				const gateError = runCompletionGates(root, args.runCheck, args.runTest)
+				const gateError = runCompletionGates(root, args.runCheck, args.runTest, allowExec)
 				if (gateError) {
 					return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
 				}
@@ -446,7 +527,7 @@ export function handleWorkflowTask(rawArgs: IWorkflowTaskArgs, defaultCwd?: stri
 		if (closeError) return errorResult(closeError)
 
 		if (targetStatus === '[x] CLOSED') {
-			const gateError = runCompletionGates(root, args.runCheck, args.runTest)
+			const gateError = runCompletionGates(root, args.runCheck, args.runTest, allowExec)
 			if (gateError) {
 				return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
 			}

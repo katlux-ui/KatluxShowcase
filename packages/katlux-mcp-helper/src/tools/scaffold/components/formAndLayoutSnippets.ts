@@ -47,7 +47,6 @@ const comboboxProvider = new CAPIFlatServerDataProvider({
   closeOnSelect
 />`,
 				script: `import { ref } from 'vue'
-import { CAPIFlatServerDataProvider } from '@katlux/providers'
 
 const selectedItem = ref<Record<string, unknown> | null>(null)
 
@@ -75,7 +74,6 @@ const comboboxProvider = new CAPIFlatServerDataProvider({
   :dataProvider="comboboxProvider"
 />`,
 				script: `import { ref } from 'vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
 
 const selectedValue = ref('')
 
@@ -106,7 +104,6 @@ const comboboxProvider = new CFlatClientDataProvider({
   :dataProvider="comboboxProvider"
 />`,
 			script: `import { ref } from 'vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
 
 interface SelectOption {
   label: string

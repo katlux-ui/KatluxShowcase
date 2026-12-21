@@ -35,7 +35,7 @@ ${BOLD}Commands:${RESET}
 
   ${CYAN}katlux-ai-init [options]${RESET}
       Initialize Katlux AI skills, context (AGENTS.md), and configure MCP server.
-      Flags: --cursor, --vscode, --all, --scripts, --dry-run, --force.
+      Flags: --cursor, --vscode, --continue, --cline, --local, --all, --scripts, --dry-run, --force.
 
   ${CYAN}tokens [--report] [-w <week>] [-p <page>]${RESET}
       Analyze AI conversation token usage, week-by-week trends, and session logs.

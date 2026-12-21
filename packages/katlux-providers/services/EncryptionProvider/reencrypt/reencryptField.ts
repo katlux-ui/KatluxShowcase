@@ -642,7 +642,8 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 				kdf: currentTargetKdfMeta.kdf,
 				...(currentTargetKdfMeta.iter ? { iter: currentTargetKdfMeta.iter } : {})
 			} : {}),
-			aad: true
+			aad: true,
+			aadScheme: options.buildAad ? 'explicit' : 'canonical-field-v1'
 		}
 
 		const fieldPatch: Record<string, unknown> = {}

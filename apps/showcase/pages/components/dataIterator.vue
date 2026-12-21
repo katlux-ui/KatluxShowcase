@@ -174,7 +174,7 @@ KTabs
 									td currentPage (v-model:currentPage) / page
 									td number
 									td 1
-									td Current active page with two-way binding (page is supported as an alias, including on initial mount)
+									td Current active page with two-way sync to provider in paged mode, or derived virtual window page with scrollToIndex seeking when virtualScroll is true
 								tr
 									td pageSize (v-model:pageSize) / itemsPerPage
 									td number
@@ -190,6 +190,16 @@ KTabs
 									td boolean
 									td false
 									td Header select-all boolean state with two-way binding
+								tr
+									td unselectedRows (v-model:unselectedRows)
+									td any[]
+									td []
+									td Excluded row objects when selectAll is true in dataset scope
+								tr
+									td selectAllScope
+									td 'page' | 'dataset'
+									td 'page'
+									td Scope for select-all toggle. Automatically defaults/overrides to 'dataset' when virtualScroll is true
 								tr
 									td loading
 									td boolean
@@ -213,9 +223,14 @@ KTabs
 									td Enable virtual windowing to render large collections efficiently
 								tr
 									td itemHeight
-									td number
+									td number | ((row: TDataRow, index: number) =&gt; number)
 									td 60
-									td Height of each item in pixels for virtual calculations
+									td Fixed or per-item dynamic height in pixels for virtual calculations
+								tr
+									td gap
+									td number
+									td 10
+									td Gap between items in pixels (combined with itemHeight into virtual pitch height)
 								tr
 									td viewportHeight
 									td number
@@ -226,6 +241,11 @@ KTabs
 									td number
 									td 5
 									td Extra items rendered before and after the visible viewport
+								tr
+									td urlPageParam
+									td string
+									td undefined
+									td Optional URL query parameter name for syncing controlled pagination with the browser URL
 								tr
 									td layout (v-model:layout)
 									td 'list' | 'grid'
@@ -272,6 +292,14 @@ KTabs
 									td boolean
 									td Emitted when selectAll toggles
 								tr
+									td update:selectAllScope
+									td 'page' | 'dataset'
+									td Emitted when selectAllScope changes
+								tr
+									td update:unselectedRows
+									td any[]
+									td Emitted when unselected rows change in dataset select-all mode
+								tr
 									td update:filter
 									td IDataFilter | null
 									td Emitted when filter changes
@@ -300,6 +328,10 @@ KTabs
 									td row
 									td { row, index }
 									td Fallback standard row template (alias for default)
+								tr
+									td error
+									td { error, row, retry }
+									td Custom error fallback rendered for failed virtual window items or failed dataset loads
 </template>
 
 <script lang="ts" setup>

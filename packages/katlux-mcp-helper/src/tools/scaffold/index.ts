@@ -350,7 +350,7 @@ const visibleFields: string[] = ['id', 'name', 'status']
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { CAPIFlatServerDataProvider, ECacheStrategy, type IKDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 
 const dataProvider = new CAPIFlatServerDataProvider({
   url: '/api/${entityPluralLower}',
@@ -410,7 +410,7 @@ KPanel(title="${entityPlural} Management")
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { CAPIFlatServerDataProvider, ECacheStrategy, type IKDatatableAction } from '@katlux/providers'
+import type { IKDatatableAction } from '@katlux/providers'
 
 const dataProvider = new CAPIFlatServerDataProvider({
   url: '/api/${entityPluralLower}',
@@ -525,7 +525,6 @@ onMounted(async () => {
 
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
 
 const dataProvider = new CFlatClientDataProvider({
   pageSize: 20
@@ -571,7 +570,6 @@ KPanel(title="${entityPlural} Overview")
 
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
 
 const dataProvider = new CFlatClientDataProvider({
   pageSize: 20

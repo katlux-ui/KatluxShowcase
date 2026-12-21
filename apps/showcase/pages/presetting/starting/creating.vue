@@ -128,7 +128,7 @@
 			&lt;/style&gt;
 
 	h3 Advanced Example: KDatatable (Virtual Dataset Bridge)
-	p When overriding data-intensive components in a preset (such as #[code KDatatable] and #[code KDataIterator]), never copy-paste raw virtual scrolling math or slice caching logic. Use the #[NuxtLink(to="/providers/composables/useVirtualDataset") useVirtualDataset] composable from #[code #toolkit/composables/useVirtualDataset]. It provides automatic DOM viewport windowing, row delivery caching, selection state, and observer reactivity in under 50 lines:
+	p When overriding data-intensive components in a preset (such as #[code KDatatable] and #[code KDataIterator]), never copy-paste raw virtual scrolling math or slice caching logic. #[code KDatatable] and #[code KDataIterator] delegate #[NuxtLink(to="/providers/composables/useVirtualDataset") useVirtualDataset] to their headless wrappers via #[code templateProps], while custom standalone virtual views consume #[code useVirtualDataset] from #[code #toolkit/composables/useVirtualDataset]. It provides automatic DOM viewport windowing, row delivery caching, selection state, and observer reactivity in under 50 lines:
 
 	CodeBlock(lang="vue")
 		pre(v-pre).

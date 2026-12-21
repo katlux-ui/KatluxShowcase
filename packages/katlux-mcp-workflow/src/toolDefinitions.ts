@@ -1,4 +1,4 @@
-import type { IMcpPluginTool } from '@katlux/mcp-core'
+import { resolveMcpMode, type IMcpPluginTool, type TMcpMode } from '@katlux/mcp-core'
 import { CANONICAL_TASK_STATUSES, TASK_PRIORITIES } from './types.js'
 
 export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
@@ -107,17 +107,13 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 					type: 'string',
 					description: 'Target component or package for the task (e.g. "`@katlux/mcp-core` (`packages/katlux-mcp-core/**`)")'
 				},
-				force: {
-					type: 'boolean',
-					description: 'Allow archiving even if status is not [x] CLOSED'
-				},
 				runCheck: {
 					type: 'boolean',
-					description: 'Run `npm run ai:check` at the pinned workspace root via SafeExec (strict timeout & rate cap) before closing a task'
+					description: 'Run `npm run ai:check` at the pinned workspace root via SafeExec (requires server startup opt-in via --allow-exec or KATLUX_MCP_ALLOW_EXEC=1) before closing a task'
 				},
 				runTest: {
 					type: 'boolean',
-					description: 'Run `npm run ai:test` at the pinned workspace root via SafeExec (strict timeout & rate cap) before closing a task'
+					description: 'Run `npm run ai:test` at the pinned workspace root via SafeExec (requires server startup opt-in via --allow-exec or KATLUX_MCP_ALLOW_EXEC=1) before closing a task'
 				},
 				tokensSpent: {
 					type: 'number',
@@ -129,7 +125,7 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 		annotations: {
 			title: 'Manage Workflow Tasks',
 			readOnlyHint: false,
-			destructiveHint: false,
+			destructiveHint: true,
 			idempotentHint: false,
 			openWorldHint: false
 		}
@@ -215,4 +211,101 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 		}
 	}
 ]
+
+export const WORKFLOW_LOCAL_TOOLS: IMcpPluginTool[] = [
+	{
+		name: 'katlux_workflow_init',
+		description: 'Initialize todo/ directory and todo/INDEX.md.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				projectName: { type: 'string', description: 'Optional project name' }
+			}
+		},
+		annotations: {
+			title: 'Initialize Workflow Workspace',
+			readOnlyHint: false,
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: false
+		}
+	},
+	{
+		name: 'katlux_workflow_task',
+		description: 'Create, update, transition, or archive tasks in todo/.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				action: {
+					type: 'string',
+					enum: ['create', 'update', 'transition', 'archive'],
+					description: 'Task operation'
+				},
+				id: { type: 'string', description: 'Task ID (update/transition/archive)' },
+				title: { type: 'string', description: 'Task title (create)' },
+				priority: { type: 'string', enum: [...TASK_PRIORITIES], description: 'Priority' },
+				problem: { type: 'string', description: 'Problem statement (create)' },
+				scope: { type: 'string', description: 'Implementation scope (create)' },
+				acceptanceCriteria: {
+					type: 'string',
+					description: 'Semicolon or newline separated criteria (create)'
+				},
+				criteriaUpdates: {
+					type: 'string',
+					description: 'Comma-separated criterion indices or text to check'
+				},
+				status: {
+					type: 'string',
+					enum: [...CANONICAL_TASK_STATUSES],
+					description: 'Target status'
+				},
+				milestone: { type: 'string', description: 'Milestone (e.g. v0.6.0-alpha)' },
+				component: { type: 'string', description: 'Target package or component' }
+			},
+			required: ['action']
+		},
+		annotations: {
+			title: 'Manage Workflow Tasks',
+			readOnlyHint: false,
+			destructiveHint: true,
+			idempotentHint: false,
+			openWorldHint: false
+		}
+	},
+	{
+		name: 'katlux_workflow_inspect',
+		description: 'List, read, or audit tasks in todo/.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				action: {
+					type: 'string',
+					enum: ['list', 'get', 'archive', 'doctor'],
+					description: 'Inspect mode'
+				},
+				id: { type: 'string', description: 'Task ID for action=get' },
+				status: { type: 'string', description: 'Filter by status' },
+				priority: { type: 'string', description: 'Filter by priority' },
+				sortBy: {
+					type: 'string',
+					enum: ['id', 'priority', 'status', 'milestone'],
+					description: 'Sort field'
+				},
+				limit: { type: 'number', description: 'Max entries' }
+			},
+			required: ['action']
+		},
+		annotations: {
+			title: 'Inspect & Audit Workflow Tasks',
+			readOnlyHint: false,
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: false
+		}
+	}
+]
+
+export function getWorkflowTools(mode: TMcpMode = resolveMcpMode()): IMcpPluginTool[] {
+	return mode === 'local' ? WORKFLOW_LOCAL_TOOLS : WORKFLOW_PLUGIN_TOOLS
+}
 

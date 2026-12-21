@@ -8,6 +8,10 @@ const manifestModuleUrl = pathToFileURL(
 	resolve(__dirname, '../scripts/manifests/componentsManifest.mjs')
 ).href
 const { buildComponentsManifest } = await import(/* @vite-ignore */ manifestModuleUrl)
+const composablesManifestModuleUrl = pathToFileURL(
+	resolve(__dirname, '../scripts/manifests/composablesManifest.mjs')
+).href
+const { buildComposablesManifest } = await import(/* @vite-ignore */ composablesManifestModuleUrl)
 
 describe('Component manifest builder CRLF handling', () => {
 	const tempDirs: string[] = []
@@ -131,5 +135,59 @@ describe('Component manifest builder CRLF handling', () => {
 		expect(manifest.KAlert.props).toHaveLength(1)
 		expect(manifest.KButton.description).toBe('Action trigger button.')
 		expect(manifest.KAlert.description).toBe('Inline feedback alert.')
+	})
+
+	it('populates Pug + DataProvider examples for block components even when markdown has no fenced code', () => {
+		const { rootDir, dataDir } = createTempDirs()
+		const compDir = join(rootDir, '.agents/skills/katlux-components/components')
+		mkdirSync(compDir, { recursive: true })
+
+		writeFileSync(
+			join(compDir, 'KLineChart.md'),
+			['### `KLineChart`', '**Purpose**: Multi-series line chart.', '- **Props**:', '| Prop | Type | Default | Description |', '| --- | --- | --- | --- |', '| `dataProvider` | `ADataProvider` | `undefined` | Data source |', ''].join('\r\n'),
+			'utf-8'
+		)
+		writeFileSync(
+			join(compDir, 'KProductList.md'),
+			['### `KProductList`', '**Purpose**: Product catalog grid.', '- **Props**:', '| Prop | Type | Default | Description |', '| --- | --- | --- | --- |', '| `dataProvider` | `ADataProvider` | **Required** | Product provider |', ''].join('\r\n'),
+			'utf-8'
+		)
+
+		buildComponentsManifest(rootDir, dataDir)
+		const manifest = JSON.parse(readFileSync(join(dataDir, 'components.manifest.json'), 'utf-8'))
+		expect(manifest.KLineChart.example).toContain('KLineChart(')
+		expect(manifest.KLineChart.example).toContain('CFlatClientDataProvider')
+		expect(manifest.KProductList.example).toContain('KProductList(')
+		expect(manifest.KProductList.example).toContain('CAPIFlatServerDataProvider')
+	})
+
+	it('builds composables.manifest.json from CRLF TypeScript composable and helper files', () => {
+		const { rootDir, dataDir } = createTempDirs()
+		const composablesDir = join(rootDir, 'packages/katlux-toolkit/src/runtime/composables')
+		const utilsDir = join(rootDir, 'packages/katlux-toolkit/src/runtime/utils')
+		mkdirSync(composablesDir, { recursive: true })
+		mkdirSync(utilsDir, { recursive: true })
+
+		writeFileSync(
+			join(composablesDir, 'useDataProvider.ts'),
+			['/**', ' * Reactive provider bridge.', ' */', 'export function useDataProvider(provider: unknown): { loading: boolean } {', '  return { loading: false }', '}', ''].join('\r\n'),
+			'utf-8'
+		)
+		writeFileSync(
+			join(utilsDir, 'sanitize.ts'),
+			['/**', ' * Strict HTML sanitizer.', ' */', 'export function sanitizeHtml(input: string): string {', '  return input', '}', ''].join('\r\n'),
+			'utf-8'
+		)
+
+		buildComposablesManifest(rootDir, dataDir)
+		const raw = readFileSync(join(dataDir, 'composables.manifest.json'), 'utf-8')
+		expect(raw).not.toContain('\r')
+		const manifest = JSON.parse(raw)
+		expect(manifest.useDataProvider.kind).toBe('composable')
+		expect(manifest.useDataProvider.autoImported).toBe(true)
+		expect(manifest.useDataProvider.signature).toContain('(provider: unknown)')
+		expect(manifest.sanitizeHtml.kind).toBe('helper')
+		expect(manifest.sanitizeHtml.autoImported).toBe(false)
+		expect(manifest.sanitizeHtml.signature).toBe('(input: string) => string')
 	})
 })

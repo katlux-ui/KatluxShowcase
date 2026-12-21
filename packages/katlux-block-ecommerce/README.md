@@ -5,6 +5,8 @@
 
 Pre-built eCommerce UI block components for the Katlux UI toolkit, integrated with `@katlux/providers`.
 
+> **Alpha Software:** This package is currently in public alpha (`@alpha` dist-tag). APIs and components may evolve between releases. Always install using `@alpha`.
+
 ## Installation
 
 ```bash

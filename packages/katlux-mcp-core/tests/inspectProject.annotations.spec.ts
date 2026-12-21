@@ -88,15 +88,12 @@ describe('Inline @workaround / TODO indexing & package version trigger', () => {
 			}
 		})
 
-		it('resolves version directly from node_modules/<pkg>/package.json in < 1 ms', () => {
+		it('does not read node_modules/<pkg>/package.json and returns undefined when not in root package.json', () => {
 			const cache = new Map<string, string>()
-			const start = performance.now()
 			const version = resolveInstalledPackageVersion(testRoot, 'pinia', cache)
-			const elapsed = performance.now() - start
 
-			expect(version).toBe('2.3.1')
-			expect(cache.get('pinia')).toBe('2.3.1')
-			expect(elapsed).toBeLessThan(50)
+			expect(version).toBeUndefined()
+			expect(cache.get('pinia')).toBe('')
 		})
 
 		it('falls back to root package.json if node_modules package is not installed', () => {
@@ -240,7 +237,9 @@ describe('Inline @workaround / TODO indexing & package version trigger', () => {
 					dependencies: {
 						vue: '^3.5.0',
 						nuxt: '^3.15.0',
-						'@katlux/toolkit': '^0.1.0-alpha.24'
+						'@katlux/toolkit': '^0.1.0-alpha.24',
+						pinia: '^2.3.1',
+						'vue-router': '^4.2.0'
 					}
 				})
 			)
@@ -316,8 +315,17 @@ const orders = ref([])
 
 		it('emits zero extra lines in scope: overview when no workarounds are ready', async () => {
 			writeFileSync(
-				join(e2eDir, 'node_modules/pinia/package.json'),
-				JSON.stringify({ name: 'pinia', version: '2.2.4' })
+				join(e2eDir, 'package.json'),
+				JSON.stringify({
+					name: 'e2e-app',
+					dependencies: {
+						vue: '^3.5.0',
+						nuxt: '^3.15.0',
+						'@katlux/toolkit': '^0.1.0-alpha.24',
+						pinia: '^2.2.4',
+						'vue-router': '^4.2.0'
+					}
+				})
 			)
 			clearWorkspaceIndexCache()
 

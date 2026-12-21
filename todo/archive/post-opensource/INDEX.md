@@ -40,6 +40,7 @@
 | [TASK-193-28](./tasks/TASK-193-28-eliminate-no-explicit-any-in-katlux-showcase-component-documenta.md) | Eliminate no-explicit-any in @katlux/showcase component documentation pages | P3 (Low) | [x] CLOSED | 2/2 |
 | [TASK-193-29](./tasks/TASK-193-29-eliminate-no-explicit-any-in-katlux-showcase-blocks-providers-an.md) | Eliminate no-explicit-any in @katlux/showcase blocks, providers, and presetting pages | P3 (Low) | [x] CLOSED | 4/4 |
 | [TASK-209](./tasks/TASK-209-move-124-orphaned-package-unit-tests-from-src-into-tests.md) | Move 124 orphaned package unit tests from src/ into tests/ | P1 (High) | [x] CLOSED | 3/3 |
+| [TASK-230](./tasks/TASK-230-move-cleanup-expired-out-of-acacheprovider-constructor.md) | Move cleanupExpired() invocation out of ACacheProvider constructor into concrete subclasses | P2 (Medium) | [x] CLOSED | 4/4 |
 | [TASK-232](./tasks/TASK-232-expand-zero-warnings-test-hook-in-tests-setup-ts-to-all-unit-tes.md) | Expand zero-warnings test hook in tests/setup.ts to all unit test files | P2 (Medium) | [x] CLOSED | 3/3 |
 | [TASK-233-01](./tasks/TASK-233-01-add-keyboard-navigation-tests-for-form-and-input-toolkit-compone.md) | Add keyboard navigation tests for form and input toolkit components | P2 (Medium) | [x] CLOSED | 3/3 |
 | [TASK-233-02](./tasks/TASK-233-02-add-keyboard-navigation-tests-for-date-and-time-toolkit-componen.md) | Add keyboard navigation tests for date and time toolkit components | P2 (Medium) | [x] CLOSED | 3/3 |

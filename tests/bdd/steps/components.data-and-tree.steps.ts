@@ -139,7 +139,7 @@ When('the user clicks the {string} row action on row {int}', async ({ page }, ar
 		}
 	}
 	page.on('console', onConsole)
-	const rowAction = page.locator(`.k-datatable tbody tr:nth-child(${arg1}) td.actions-cell button, .k-datatable tbody tr:nth-child(${arg1}) td.rowAction button`).first()
+	const rowAction = page.locator(`.k-datatable tbody tr:nth-child(${arg1}) td.actions-cell button[aria-label="${arg}"], .k-datatable tbody tr:nth-child(${arg1}) td.actions-cell button:has-text("${arg}"), .k-datatable tbody tr:nth-child(${arg1}) td.rowAction button[aria-label="${arg}"], .k-datatable tbody tr:nth-child(${arg1}) td.rowAction button:has-text("${arg}")`).first()
 	await expect(rowAction).toBeVisible({ timeout: 5000 })
 	await rowAction.click()
 	await page.waitForTimeout(150)

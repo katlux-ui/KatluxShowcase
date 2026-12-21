@@ -136,6 +136,16 @@ KTabs
 							td —
 							td Human-readable label displayed in the offline queue manager UI (e.g. "Saving Invoice #1024").
 						tr
+							td skipDecryption
+							td boolean
+							td false
+							td If #[code true], returns the raw response without decrypting field-level ciphertexts (used for lazy page-level decryption).
+						tr
+							td isQuery
+							td boolean
+							td false
+							td Marks a non-GET request (such as a #[code POST] JSON-body search query) as an idempotent read query: enables caching, in-flight deduplication, #[code refresh()] tracking, and bypasses offline mutation queuing and mutation notifications.
+						tr
 							td credentials
 							td RequestCredentials
 							td 'include'

@@ -67,7 +67,7 @@ describe('resolveExternalTypeDeclaration security & confinement', () => {
 		expect(readFileSyncSpy).not.toHaveBeenCalled()
 	})
 
-	it('resolves valid external type declarations within workspace node_modules', () => {
+	it('prohibits reading external type declarations from workspace node_modules', () => {
 		const pkgDir = join(tempRoot, 'node_modules', 'safe-pkg')
 		mkdirSync(pkgDir, { recursive: true })
 		writeFileSync(
@@ -82,8 +82,6 @@ describe('resolveExternalTypeDeclaration security & confinement', () => {
 		)
 
 		const result = resolveExternalTypeDeclaration(tempRoot, 'safe-pkg', 'SafeConfig')
-		expect(result).not.toBeNull()
-		expect(result?.packageName).toBe('safe-pkg')
-		expect(result?.symbolName).toBe('SafeConfig')
+		expect(result).toBeNull()
 	})
 })

@@ -10,17 +10,21 @@ import {
 	EDataFilterOperator
 } from '@katlux/providers'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
 import KPaginationGlobal from '#toolkit/components/KPagination/KPagination.global.vue'
+import { registerPresetComponents, clearPresetComponentCache } from '#toolkit/composables/usePresetComponent'
 
 describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Guard & Dynamic itemHeight CSS', () => {
 	const originalFetch = (globalThis as any).$fetch
+	const origUseAppConfig = (globalThis as any).useAppConfig
 
 	afterEach(() => {
 		vi.unstubAllGlobals()
 		vi.restoreAllMocks()
 		;(globalThis as any).$fetch = originalFetch
+		;(globalThis as any).useAppConfig = origUseAppConfig
+		clearPresetComponentCache()
 	})
 
 	const defaultStubs = {
@@ -179,7 +183,12 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 
 			expect(fetchedPages).toEqual([1])
 
-			const wrapper = mount(KDatatableModern, {
+			registerPresetComponents('modern', {
+				'./components/KDatatable/KDatatable.vue': KDatatableModern
+			})
+			;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: 'modern' } })
+
+			const wrapper = mount(KDatatableGlobal, {
 				props: {
 					dataProvider: dp,
 					visibleFields: ['id', 'name'],
@@ -317,7 +326,7 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 
 			const app = createSSRApp({
 				render: () =>
-					h(KDatatableDefault, {
+					h(KDatatableGlobal, {
 						dataProvider: dp,
 						visibleFields: ['id', 'name'],
 						virtualScroll: true,
@@ -367,7 +376,12 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 
 			const dynamicHeight = (_item: any, index: number) => (index % 2 === 0 ? 60 : 40)
 
-			const wrapper = mount(KDatatableModern, {
+			registerPresetComponents('modern', {
+				'./components/KDatatable/KDatatable.vue': KDatatableModern
+			})
+			;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: 'modern' } })
+
+			const wrapper = mount(KDatatableGlobal, {
 				props: {
 					dataProvider: dp,
 					visibleFields: ['id', 'name'],
@@ -412,7 +426,8 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 			const dp = new CFlatClientDataProvider({ pageSize: 10 })
 			await dp.setData(items)
 
-			const dynamicWrapper = mount(KDatatableDefault, {
+			;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: 'default' } })
+			const dynamicWrapper = mount(KDatatableGlobal, {
 				props: {
 					dataProvider: dp,
 					visibleFields: ['id', 'name'],
@@ -435,7 +450,11 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 			expect(dynRows[1].attributes('style')).toContain('height: 40px')
 
 			// Positive dual case: numeric itemHeight sets --k-datatable-row-height and --virtual-item-height cleanly
-			const numericModernWrapper = mount(KDatatableModern, {
+			registerPresetComponents('modern', {
+				'./components/KDatatable/KDatatable.vue': KDatatableModern
+			})
+			;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: 'modern' } })
+			const numericModernWrapper = mount(KDatatableGlobal, {
 				props: {
 					dataProvider: dp,
 					visibleFields: ['id', 'name'],

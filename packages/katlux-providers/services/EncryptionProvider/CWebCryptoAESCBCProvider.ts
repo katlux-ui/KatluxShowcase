@@ -11,6 +11,7 @@ import type {
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
+import { resolveAadScheme } from './encryptionHelpers'
 import {
 	getSubtleCrypto,
 	resolveInfoBytes,
@@ -707,6 +708,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider<IDerivedCBCKey
 		const macPayload = CWebCryptoAESCBCProvider.buildMacPayload(iv, ciphertextBytes, aadBytes, alg)
 		const tagBuffer = await subtle.sign('HMAC', keyMaterial.macKey, macPayload as BufferSource)
 		const kid = options?.kid || options?.keyId || options?.activeKid || this._configuredKid || this.activeKid
+		const aadScheme = resolveAadScheme(options, aadBytes)
 
 		return {
 			__encrypted: true,
@@ -718,7 +720,7 @@ export class CWebCryptoAESCBCProvider extends AEncryptionProvider<IDerivedCBCKey
 			...(keyMaterial.kdf && keyMaterial.kdf !== 'none' && keyMaterial.kdf !== 'raw' && keyMaterial.kdf !== 'hkdf-direct' && keyMaterial.kdf !== 'direct-pair' ? { kdf: keyMaterial.kdf } : {}),
 			...(keyMaterial.iter ? { iter: keyMaterial.iter } : {}),
 			...(kid ? { kid } : {}),
-			...(aadBytes ? { aad: true } : {})
+			...(aadBytes ? { aad: true, ...(aadScheme ? { aadScheme } : {}) } : {})
 		}
 	}
 

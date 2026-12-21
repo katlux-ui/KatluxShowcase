@@ -4,7 +4,10 @@
 
 import componentsManifest from '../data/components.manifest.json' with { type: 'json' }
 import tokensManifest from '../data/tokens.manifest.json' with { type: 'json' }
+import migrationsManifest from '../data/migrations.manifest.json' with { type: 'json' }
 import type { IFileFacts } from '@katlux/mcp-core'
+import type { IMigrationsManifest } from '../types/index.js'
+import { findClosestCandidate } from '../utils/fuzzy.js'
 
 const KATLUX_COMPONENT_NAMES = new Set<string>(Object.keys(componentsManifest))
 
@@ -33,21 +36,18 @@ for (const cat of tokensManifest as Array<{ tokens: Array<{ name: string }> }>) 
 	}
 }
 
-export const DEPRECATED_KATLUX_COMPONENTS: Record<string, string> = {
-	KOldTable: 'use "KDatatable" instead',
-	KLegacyAlert: 'use "KAlert" instead'
-}
+const validatorRules = (migrationsManifest as unknown as IMigrationsManifest).code.validatorRules
 
-export const DEPRECATED_KATLUX_PROPS: Record<string, Record<string, string>> = {
-	KDatatable: {
-		legacySort: 'use "sortBy" instead',
-		allowLegacyPagination: 'use "pageSize" instead'
-	},
-	KGantt: {
-		startDate: 'use "startingPoint" instead',
-		endDate: 'use "endingPoint" instead'
-	}
-}
+export const DEPRECATED_KATLUX_COMPONENTS: Record<string, string> = Object.fromEntries(
+	Object.entries(validatorRules.components).map(([comp, rule]) => [comp, rule.suggestion])
+)
+
+export const DEPRECATED_KATLUX_PROPS: Record<string, Record<string, string>> = Object.fromEntries(
+	Object.entries(validatorRules.props).map(([comp, propMap]) => [
+		comp,
+		Object.fromEntries(Object.entries(propMap).map(([prop, rule]) => [prop, rule.suggestion]))
+	])
+)
 
 const VUE_BUILTIN_PROPS = new Set([
 	'class',
@@ -67,48 +67,8 @@ const VUE_BUILTIN_PROPS = new Set([
 	'v-on'
 ])
 
-function levenshtein(a: string, b: string): number {
-	const an = a.length
-	const bn = b.length
-	if (an === 0) return bn
-	if (bn === 0) return an
-	const matrix: number[][] = []
-	for (let i = 0; i <= bn; i++) matrix[i] = [i]
-	for (let j = 0; j <= an; j++) matrix[0][j] = j
-	for (let i = 1; i <= bn; i++) {
-		for (let j = 1; j <= an; j++) {
-			if (b.charAt(i - 1) === a.charAt(j - 1)) {
-				matrix[i][j] = matrix[i - 1][j - 1]
-			} else {
-				matrix[i][j] = Math.min(
-					matrix[i - 1][j - 1] + 1,
-					matrix[i][j - 1] + 1,
-					matrix[i - 1][j] + 1
-				)
-			}
-		}
-	}
-	return matrix[bn][an]
-}
-
-function findClosestCandidate(target: string, candidates: string[], maxDist: number = 2): string | null {
-	let closest: string | null = null
-	let minDist = Infinity
-	const targetLower = target.toLowerCase()
-
-	for (const candidate of candidates) {
-		if (candidate.toLowerCase() === targetLower) return candidate
-		const dist = levenshtein(target, candidate)
-		if (dist < minDist && dist <= maxDist) {
-			minDist = dist
-			closest = candidate
-		}
-	}
-	return closest
-}
-
 export function isKatluxComponentName(name: string): boolean {
-	if (KATLUX_COMPONENT_NAMES.has(name)) return true
+	if (KATLUX_COMPONENT_NAMES.has(name) || Boolean(DEPRECATED_KATLUX_COMPONENTS[name])) return true
 	if (name.startsWith('K') && name.length > 1 && name[1] === name[1].toUpperCase()) return true
 	return false
 }

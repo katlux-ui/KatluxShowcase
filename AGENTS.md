@@ -7,24 +7,25 @@ This file serves as the main entry point for AI agents to understand the workspa
 
 ## 🛑 MANDATORY TOOL GATEKEEPER
 Before running any codebase inspection or exploration:
-1. **NEVER run `grep`, `egrep`, `rg`, `find`, or `git grep` via `run_command`** for codebase or symbol exploration. Emitting raw grep/find commands is a strict rule violation.
-2. **For component, prop, slot, provider, type, or token lookup**:
+1. **NEVER read, list, search, or inspect `node_modules` (`node_modules/**`) via any file or command tool** (`read_file`, `list_dir`, `find_by_name`, `grep_search`, `run_command`, `ls`, `cat`, `find`, `grep`, `rg`, etc.). Resolve package versions, types, and APIs exclusively from workspace `package.json`/lockfiles or Katlux MCP tools (`katlux_query`, `katlux_inspect_project`).
+2. **NEVER run `grep`, `egrep`, `rg`, `find`, or `git grep` via `run_command`** for codebase or symbol exploration. Emitting raw grep/find commands is a strict rule violation.
+3. **For component, prop, slot, provider, type, or token lookup**:
    -> Call `call_mcp_tool(katlux, katlux_query, { query: "<prefix>:<Name>" })`
-3. **For usage sites, line ranges [Lstart-Lend], or routes**:
+4. **For usage sites, line ranges [Lstart-Lend], or routes**:
    -> Call `call_mcp_tool(katlux, katlux_inspect_project, { scope: "slice", target: "<symbol>", limit: 5, includeCode: true })` (always pass a tight `limit` to avoid barrel-import noise, and use `includeCode: true` to avoid extra `read_file` calls).
-4. **For task browsing, filtering, sorting, or lifecycle management (`todo/**`)**:
+5. **For task browsing, filtering, sorting, or lifecycle management (`todo/**`)**:
    - **List / Filter / Sort Tasks (Compact ID + Title only)**: Call `call_mcp_tool(katlux, katlux_workflow_inspect, { action: "list", status, priority, milestone, relatedTask, component, sortBy: "priority" | "id" })`.
    - **Full Single-Task Details**: Call `call_mcp_tool(katlux, katlux_workflow_inspect, { action: "get", id: "<TASK-ID>" })` to inspect a specific task's problem, scope, and acceptance criteria.
    - **Mutate / Archive Tasks**: Call `call_mcp_tool(katlux, katlux_workflow_task, { action: "create" | "update" | "transition" | "archive", ... })`.
-5. **Surgical `read_file` & Exact Cited Line Numbers ONLY (`StartLine` & `EndLine` Mandatory)**:
+6. **Surgical `read_file` & Exact Cited Line Numbers ONLY (`StartLine` & `EndLine` Mandatory)**:
    - When a task spec, compiler diagnostic, or test stack trace already provides line numbers (e.g. `file.ts:358-429`), read **ONLY those exact line numbers (`±20–25` lines)** — NEVER sweep the surrounding file in 120–200 line chunks.
    - Otherwise, use `[Lstart-Lend]` from `katlux_inspect_project` to read the target block (`30–120 lines`) in **one bounded call**. NEVER call `read_file` without `StartLine` and `EndLine`.
    - NEVER re-read a file after editing it to verify changes — use `edit_file` return output or `git diff <file>` if needed.
-6. **Consolidated `edit_file` Calls (Max 1–2 per File)**:
+7. **Consolidated `edit_file` Calls (Max 1–2 per File)**:
    - Plan all changes for a file before editing and combine adjacent hunks into **1–2 contiguous `edit_file` calls per file**. NEVER make 5–10 separate micro-edits on the same file.
-7. **`run_command` is reserved strictly for**: `npm run ai:test`, `npm run ai:check`, build scripts, and git operations.
-8. **Mandatory Post-Update Docs, MCP & Skills Sync**: After any code, API, or behavior update (before closing a task), always check and update:
+8. **`run_command` is reserved strictly for**: `npm run ai:test`, `npm run ai:check`, build scripts, and git operations.
+9. **Mandatory Post-Update Docs, MCP & Skills Sync**: After any code, API, or behavior update (before closing a task), always check and update:
    - Affected showcase documentation pages (`apps/showcase/pages/**`)
    - Affected MCP manifests (`packages/katlux-mcp-helper/scripts/manifests/**`) and rebuild generated MCP data (`npm --workspace=@katlux/mcp-helper run build:manifests`)
    - Affected skill files (`.agents/skills/**`)
-9. **No Internal Todo/Task IDs in Public Artifacts**: NEVER mention internal `todo/` paths or task/bug/debt/RFC IDs (e.g., `TASK-XXX`, `BUG-XXX`, `DEBT-XXX`, `RFC-XXX`) in showcase documentation pages (`apps/showcase/pages/**`), MCP manifests/tools (`packages/katlux-mcp-helper/**`), skill files (`.agents/skills/**`), test files (descriptions/comments), or test filenames. Describe the feature, contract, or behavior directly instead.
+10. **No Internal Todo/Task IDs in Public Artifacts**: NEVER mention internal `todo/` paths or task/bug/debt/RFC IDs (e.g., `TASK-XXX`, `BUG-XXX`, `DEBT-XXX`, `RFC-XXX`) in showcase documentation pages (`apps/showcase/pages/**`), MCP manifests/tools (`packages/katlux-mcp-helper/**`), skill files (`.agents/skills/**`), test files (descriptions/comments), or test filenames. Describe the feature, contract, or behavior directly instead.

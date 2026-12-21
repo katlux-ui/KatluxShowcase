@@ -1,11 +1,15 @@
-import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy, TDataRow } from '../types'
+import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy, TDataRow, TQueryTransportMethod, TFilterTransportMode } from '../types'
 import { CFlatServerDataProvider } from './CFlatServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
-import { prepareOutboundFilter, prepareOutboundSortList } from './outboundFilter';
+import { prepareOutboundFilter, prepareOutboundSortList, resolveOutboundQueryRequest, clearQueryCachePrefixes } from './outboundFilter';
 
 export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerDataProvider<TRow> implements AAPIDataProvider<TRow> {
 	apiUrl: string = ""
+	queryUrl?: string
+	queryMethod?: TQueryTransportMethod
+	filterTransport?: TFilterTransportMode
+	queryLengthThreshold?: number
 	requestProvider: RequestProvider = new RequestProvider()
 	cacheStrategy: ECacheStrategy | null = null
 	cacheLifetime: number = 0
@@ -18,6 +22,10 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		if (options?.cacheStrategy) this.cacheStrategy = options.cacheStrategy
 		if (options?.cacheLifetime) this.cacheLifetime = options.cacheLifetime
 		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation = options.refreshOnMutation
+		if (options?.queryUrl) this.queryUrl = options.queryUrl
+		if (options?.queryMethod) this.queryMethod = options.queryMethod
+		if (options?.filterTransport) this.filterTransport = options.filterTransport
+		if (options?.queryLengthThreshold !== undefined) this.queryLengthThreshold = options.queryLengthThreshold
 		if (options?.encryption) {
 			this.encryption = options.encryption
 			this.requestProvider.setEncryption(options.encryption)
@@ -56,8 +64,8 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 	}
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {
-		if (hardRefresh && this.requestProvider.cacheProvider) {
-			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
+		if (hardRefresh) {
+			await clearQueryCachePrefixes(this.requestProvider, this.apiUrl, this.queryUrl, this.context)
 		}
 		this._currentPage = 1
 		this._invalidateRangeCache()
@@ -106,8 +114,16 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 					queryParams.sortList = prepareOutboundSortList(sortList, this.encryption)
 				}
 				const shouldSkipDecryption = Boolean(this.encryption?.enabled)
-				const result = await this.requestProvider.registerRequest<IDataResult<TRow>>(this.apiUrl, {
-					query: queryParams,
+				const target = resolveOutboundQueryRequest({
+					apiUrl: this.apiUrl,
+					queryUrl: this.queryUrl,
+					queryParams,
+					queryMethod: this.queryMethod,
+					filterTransport: this.filterTransport,
+					queryLengthThreshold: this.queryLengthThreshold
+				})
+				const result = await this.requestProvider.registerRequest<IDataResult<TRow>>(target.url, {
+					...target.requestOptions,
 					deduplicate: this.deduplicate,
 					context: this.context ?? undefined,
 					disableCache: options?.disableCache,
@@ -141,9 +157,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		// Refresh data (refetch from server)
 		if (this.refreshOnMutation !== false) {
 			// Clear client-side cache for this resource
-			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
-			}
+			await clearQueryCachePrefixes(this.requestProvider, this.apiUrl, this.queryUrl, this.context)
 
 			await this.refresh(true)
 		}
@@ -158,9 +172,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		})
 		this._invalidateUnpaginatedData()
 		if (this.refreshOnMutation !== false) {
-			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
-			}
+			await clearQueryCachePrefixes(this.requestProvider, this.apiUrl, this.queryUrl, this.context)
 			await this.refresh(true)
 		}
 	}
@@ -174,9 +186,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 		})
 		this._invalidateUnpaginatedData()
 		if (this.refreshOnMutation !== false) {
-			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
-			}
+			await clearQueryCachePrefixes(this.requestProvider, this.apiUrl, this.queryUrl, this.context)
 			await this.refresh(true)
 		}
 	}

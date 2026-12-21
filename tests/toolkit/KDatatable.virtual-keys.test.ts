@@ -1,14 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, ref, h, markRaw } from 'vue'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
 import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
 import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
+import { registerPresetComponents, clearPresetComponentCache } from '#toolkit/composables/usePresetComponent'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 
 describe('KDatatable Virtual Mode Row Keys & Local State (TASK-026-1-2 / BUG-005)', () => {
 	let consoleErrorSpy: any
 	let consoleWarnSpy: any
+	const origUseAppConfig = (globalThis as any).useAppConfig
 
 	beforeEach(() => {
 		consoleErrorSpy = vi.spyOn(console, 'error')
@@ -16,6 +17,8 @@ describe('KDatatable Virtual Mode Row Keys & Local State (TASK-026-1-2 / BUG-005
 	})
 
 	afterEach(() => {
+		;(globalThis as any).useAppConfig = origUseAppConfig
+		clearPresetComponentCache()
 		expect(consoleErrorSpy).not.toHaveBeenCalled()
 		expect(consoleWarnSpy).not.toHaveBeenCalled()
 		consoleErrorSpy.mockRestore()
@@ -83,7 +86,7 @@ describe('KDatatable Virtual Mode Row Keys & Local State (TASK-026-1-2 / BUG-005
 		const dp = new CFlatClientDataProvider({ pageSize: 10 })
 		dp.setData(items)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: baseProps(dp),
 			global: { stubs: defaultStubs }
 		})
@@ -114,7 +117,7 @@ describe('KDatatable Virtual Mode Row Keys & Local State (TASK-026-1-2 / BUG-005
 		const dp = new CFlatClientDataProvider({ pageSize: 10, idKey: 'uuid' } as any)
 		dp.setData(items)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: baseProps(dp, { visibleFields: ['name'] }),
 			global: { stubs: defaultStubs }
 		})
@@ -132,7 +135,7 @@ describe('KDatatable Virtual Mode Row Keys & Local State (TASK-026-1-2 / BUG-005
 		const dp = new CFlatClientDataProvider({ pageSize: 100 })
 		dp.setData(items)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: baseProps(dp, { visibleFields: ['name'], buffer: 2 }),
 			global: { stubs: defaultStubs }
 		})
@@ -168,7 +171,7 @@ describe('KDatatable Virtual Mode Row Keys & Local State (TASK-026-1-2 / BUG-005
 		const dp = new CFlatClientDataProvider({ pageSize: 10 })
 		dp.setData(items)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: baseProps(dp, {
 				cellSlots: {
 					'cell-name': StatefulCell
@@ -230,7 +233,12 @@ describe('KDatatable Virtual Mode Row Keys & Local State (TASK-026-1-2 / BUG-005
 		const dp = new CFlatClientDataProvider({ pageSize: 50 })
 		dp.setData(items)
 
-		const wrapper = mount(KDatatableModern, {
+		registerPresetComponents('modern', {
+			'./components/KDatatable/KDatatable.vue': KDatatableModern
+		})
+		;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: 'modern' } })
+
+		const wrapper = mount(KDatatableGlobal, {
 			props: baseProps(dp, {
 				visibleFields: ['name'],
 				itemHeight: 50,

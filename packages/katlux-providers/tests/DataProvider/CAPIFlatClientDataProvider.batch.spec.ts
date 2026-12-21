@@ -242,4 +242,152 @@ describe('CAPIFlatClientDataProvider Batch Ingestion Suite (TASK-054)', () => {
 		expect(uniqueRefs.size).toBe(4)
 		expect(arrayRefsDuringStream.map(arr => arr.length)).toEqual([5, 10, 15, 20])
 	})
+
+	it('evicts oldest batches during initial streaming when maxCachedBatches is configured and terminates cleanly', async () => {
+		const totalRows = 100
+		const batchSize = 20
+		const allMockRows = Array.from({ length: totalRows }, (_, i) => ({
+			id: i + 1,
+			title: `Item #${i + 1}`
+		}))
+
+		const batchSnapshots: Array<{
+			pageNumber: number
+			totalLoaded: number
+			loadedBatchSize: number
+			definedRowCount: number
+		}> = []
+		const progressHistory: Array<{ loaded: number; total: number; percent: number }> = []
+
+		const provider: CAPIFlatClientDataProvider<{ id: number; title: string }> = new CAPIFlatClientDataProvider<{ id: number; title: string }>({
+			apiUrl: API_URL,
+			batchSize,
+			batchLoad: 'initially',
+			maxCachedBatches: 2,
+			pageSize: 10,
+			onBatchLoaded: (event) => {
+				batchSnapshots.push({
+					pageNumber: event.pageNumber,
+					totalLoaded: event.totalLoaded,
+					loadedBatchSize: provider.loadedBatches.size,
+					definedRowCount: provider.allData.filter(r => r !== undefined).length
+				})
+			}
+		})
+
+		provider.subscribe(() => {
+			if (provider.batchProgress) {
+				const last = progressHistory[progressHistory.length - 1]
+				if (!last || last.loaded !== provider.batchProgress.loaded || last.percent !== provider.batchProgress.percent) {
+					progressHistory.push({ ...provider.batchProgress })
+				}
+			}
+		})
+
+		const queryHistory: any[] = []
+		vi.spyOn(provider.requestProvider, 'registerRequest').mockImplementation(async (_url, options) => {
+			queryHistory.push(options?.query)
+			const pageNumber = Number(options?.query?.pageNumber) || 1
+			const size = Number(options?.query?.pageSize) || batchSize
+			const startIndex = (pageNumber - 1) * size
+			const rows = allMockRows.slice(startIndex, startIndex + size)
+			const res: IDataResult = {
+				rowCount: totalRows,
+				rows
+			}
+			;(provider.requestProvider as any).invokeDataReceivedCallback(res)
+			return res
+		})
+
+		await provider.refreshData()
+
+		expect(queryHistory).toEqual([
+			{ pageNumber: 1, pageSize: 20 },
+			{ pageNumber: 2, pageSize: 20 },
+			{ pageNumber: 3, pageSize: 20 },
+			{ pageNumber: 4, pageSize: 20 },
+			{ pageNumber: 5, pageSize: 20 }
+		])
+		expect(provider.loadedBatches.size).toBe(2)
+		expect(Array.from(provider.loadedBatches)).toEqual([4, 5])
+		expect(provider.allData.slice(0, 60).every(r => r === undefined)).toBe(true)
+		expect(provider.allData.filter(r => r !== undefined).map(r => r.id)).toEqual(
+			Array.from({ length: 40 }, (_, i) => i + 61)
+		)
+		expect(provider.rowCount).toBe(totalRows)
+		expect(provider.isBatchLoading).toBe(false)
+		expect(provider.batchProgress).toEqual({ loaded: 100, total: 100, percent: 100 })
+
+		expect(batchSnapshots.every(s => s.loadedBatchSize <= 2 && s.definedRowCount <= 40)).toBe(true)
+		expect(progressHistory.map(p => p.percent)).toEqual([20, 40, 60, 80, 100])
+	})
+
+	it('evicts oldest batches with maxCachedBatches: 1 across partial final batch and empty over-reported pages', async () => {
+		const rowsPage1 = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, title: `Row ${i + 1}` }))
+		const rowsPage2 = Array.from({ length: 20 }, (_, i) => ({ id: i + 21, title: `Row ${i + 21}` }))
+		const rowsPage3 = Array.from({ length: 5 }, (_, i) => ({ id: i + 41, title: `Row ${i + 41}` }))
+
+		const provider = new CAPIFlatClientDataProvider<{ id: number; title: string }>({
+			apiUrl: API_URL,
+			batchSize: 20,
+			batchLoad: 'initially',
+			maxCachedBatches: 1,
+			pageSize: 10
+		})
+
+		const queryHistory: any[] = []
+		vi.spyOn(provider.requestProvider, 'registerRequest').mockImplementation(async (_url, options) => {
+			queryHistory.push(options?.query)
+			const pageNumber = Number(options?.query?.pageNumber) || 1
+			const pageRows = pageNumber === 1 ? rowsPage1 : pageNumber === 2 ? rowsPage2 : rowsPage3
+			const res: IDataResult = { rowCount: 45, rows: pageRows }
+			;(provider.requestProvider as any).invokeDataReceivedCallback(res)
+			return res
+		})
+
+		await provider.refreshData()
+
+		expect(queryHistory).toEqual([
+			{ pageNumber: 1, pageSize: 20 },
+			{ pageNumber: 2, pageSize: 20 },
+			{ pageNumber: 3, pageSize: 20 }
+		])
+		expect(Array.from(provider.loadedBatches)).toEqual([3])
+		expect(provider.allData.slice(0, 40).every(r => r === undefined)).toBe(true)
+		expect(provider.allData.filter(r => r !== undefined).map(r => r.id)).toEqual([41, 42, 43, 44, 45])
+		expect(provider.batchProgress).toEqual({ loaded: 45, total: 45, percent: 100 })
+		expect(provider.isBatchLoading).toBe(false)
+
+		// Also verify empty trailing page when server over-reports rowCount does not evict the last populated batch
+		const overReportedProvider = new CAPIFlatClientDataProvider<{ id: number; title: string }>({
+			apiUrl: API_URL,
+			batchSize: 20,
+			batchLoad: 'initially',
+			maxCachedBatches: 1,
+			pageSize: 10
+		})
+
+		const overQueryHistory: any[] = []
+		vi.spyOn(overReportedProvider.requestProvider, 'registerRequest').mockImplementation(async (_url, options) => {
+			overQueryHistory.push(options?.query)
+			const pageNumber = Number(options?.query?.pageNumber) || 1
+			const pageRows = pageNumber === 1 ? rowsPage1 : pageNumber === 2 ? rowsPage2 : []
+			const res: IDataResult = { rowCount: 60, rows: pageRows }
+			;(overReportedProvider.requestProvider as any).invokeDataReceivedCallback(res)
+			return res
+		})
+
+		await overReportedProvider.refreshData()
+
+		expect(overQueryHistory).toEqual([
+			{ pageNumber: 1, pageSize: 20 },
+			{ pageNumber: 2, pageSize: 20 },
+			{ pageNumber: 3, pageSize: 20 }
+		])
+		expect(Array.from(overReportedProvider.loadedBatches)).toEqual([2])
+		expect(overReportedProvider.allData.filter(r => r !== undefined).map(r => r.id)).toEqual(
+			rowsPage2.map(r => r.id)
+		)
+		expect(overReportedProvider.isBatchLoading).toBe(false)
+	})
 })

@@ -30,14 +30,14 @@ export function renderDatatableWithFilters(
             labelField="label"
             valueField="value"
             :dataProvider="categoryProvider"
-            @change="applyFilters"
+            @update:modelValue="applyFilters"
           />
           <KDatePicker
             v-model="dateFilter"
             placeholder="Created date"
             format="####-##-##"
             :showClear="true"
-            @change="applyFilters"
+            @update:modelValue="applyFilters"
           />
           <KButton size="small" type="secondary" @click="resetFilters">Reset</KButton>
         </KGrid>
@@ -53,7 +53,7 @@ export function renderDatatableWithFilters(
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy, ' : ''}CFlatClientDataProvider, type IDataFilter, EDataFilterOperator } from '@katlux/providers'
+import type { IDataFilter } from '@katlux/providers'
 
 const searchQuery = ref<string>('')
 const selectedCategory = ref<string>('')
@@ -128,14 +128,14 @@ KPanel(title="${entityPlural} Management")
           labelField="label"
           valueField="value"
           :dataProvider="categoryProvider"
-          @change="applyFilters"
+          @update:modelValue="applyFilters"
         )
         KDatePicker(
           v-model="dateFilter"
           placeholder="Created date"
           format="####-##-##"
           :showClear="true"
-          @change="applyFilters"
+          @update:modelValue="applyFilters"
         )
         KButton(size="small" type="secondary" @click="resetFilters") Reset
 
@@ -147,7 +147,7 @@ KPanel(title="${entityPlural} Management")
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy, ' : ''}CFlatClientDataProvider, type IDataFilter, EDataFilterOperator } from '@katlux/providers'
+import type { IDataFilter } from '@katlux/providers'
 
 const searchQuery = ref<string>('')
 const selectedCategory = ref<string>('')
@@ -226,14 +226,14 @@ function resetFilters(): void {
             labelField="label"
             valueField="value"
             :dataProvider="categoryProvider"
-            @change="applyFilters"
+            @update:modelValue="applyFilters"
           />
           <KDatePicker
             v-model="dateFilter"
             placeholder="Created date"
             format="####-##-##"
             :showClear="true"
-            @change="applyFilters"
+            @update:modelValue="applyFilters"
           />
           <KButton size="small" type="secondary" @click="resetFilters">Reset</KButton>
         </KGrid>
@@ -251,7 +251,7 @@ function resetFilters(): void {
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy, ' : ''}CFlatClientDataProvider, type IDataFilter, EDataFilterOperator, type IKDatatableAction } from '@katlux/providers'
+import type { IDataFilter, IKDatatableAction } from '@katlux/providers'
 
 const searchQuery = ref<string>('')
 const selectedCategory = ref<string>('')
@@ -342,14 +342,14 @@ KPanel(title="${entityPlural} Management")
           labelField="label"
           valueField="value"
           :dataProvider="categoryProvider"
-          @change="applyFilters"
+          @update:modelValue="applyFilters"
         )
         KDatePicker(
           v-model="dateFilter"
           placeholder="Created date"
           format="####-##-##"
           :showClear="true"
-          @change="applyFilters"
+          @update:modelValue="applyFilters"
         )
         KButton(size="small" type="secondary" @click="resetFilters") Reset
 
@@ -363,7 +363,7 @@ KPanel(title="${entityPlural} Management")
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ${useServer ? 'CAPIFlatServerDataProvider, ECacheStrategy, ' : ''}CFlatClientDataProvider, type IDataFilter, EDataFilterOperator, type IKDatatableAction } from '@katlux/providers'
+import type { IDataFilter, IKDatatableAction } from '@katlux/providers'
 
 const searchQuery = ref<string>('')
 const selectedCategory = ref<string>('')

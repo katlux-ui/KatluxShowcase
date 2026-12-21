@@ -3,7 +3,7 @@ ShowcaseViewer
 	template(#showcase)
 		KGrid(direction="column")
 			KPanel
-				template(#header) Non-API (Local) Provider Encryption Architecture (DEBT-005)
+				template(#header) Non-API (Local) Provider Encryption Architecture
 				p
 					| Both #[NuxtLink(to="/providers/data/flat-client-side") CFlatClientDataProvider] and #[NuxtLink(to="/providers/data/tree-client-side") CTreeClientDataProvider] support native AES-GCM encryption for datasets loaded from non-HTTP sources (such as WebSockets, Web Workers, IndexedDB, or local files).
 				ul
@@ -52,8 +52,8 @@ ShowcaseViewer
 						strong Trigram / Substring Tokens: 
 						| Substring searching via trigrams leaks approximate string length and character co-occurrence patterns.
 					li
-						strong Production Best Practice &amp; Low-Cardinality Prohibition: 
-						| Only apply blind indexing to high-entropy, unique or semi-unique identifiers (e.g., email addresses, tax IDs, SSNs, phone numbers, account numbers) using a dedicated HMAC key (#[code hmacKey]) completely separated from the data encryption key (DEK). #[strong Strictly avoid blind indexing on low-cardinality enumerations, boolean flags, or predictable dictionary fields] ($&lt; 1,000$ values), which can be trivially cracked by comparing token frequencies to public population baselines. See the #[strong Field Suitability &amp; Threat Model] tab for full matrix guidance.
+						strong Production Best Practice &amp; Low-Cardinality / Enumeration Prohibition: 
+						| Only apply blind indexing to genuinely high-entropy, unguessable identifiers (e.g., email addresses, random UUIDs, cryptographic tokens) using a dedicated HMAC key (#[code hmacKey]) completely separated from the data encryption key (DEK). #[strong Strictly avoid blind indexing on low-cardinality enumerations, boolean flags, predictable dictionary fields] ($&lt; 1,000$ values), #[strong or structured/bounded identifiers (national IDs, SSNs, tax IDs, phone numbers)], whose predictable formats expose deterministic tokens to offline enumeration and demographic correlation attacks. See the #[strong Field Suitability &amp; Threat Model] tab for full matrix guidance.
 
 	template(#code)
 		p.code-note Local provider encryption and chunked ingestion usage:
@@ -69,8 +69,11 @@ ShowcaseViewer
 				        enabled: true,
 				        // In production, resolve tenant key from authenticated session callback or KMS:
 				        key: async () => await fetchSessionTenantKey(),
-				        fields: ['name', 'ssn'],
-				        searchIndex: true // Enables search/filter on encrypted fields
+				        hmacKey: async () => await fetchSessionHmacKey(),
+				        fields: ['name', 'email', 'ssn'], // ssn stays unindexed randomized AEAD ciphertext
+				        blindIndexFields: ['email'],
+				        trigramFields: ['name'],
+				        searchIndex: true // Enables search/filter on explicitly opted-in encrypted fields
 				    }
 				})
 

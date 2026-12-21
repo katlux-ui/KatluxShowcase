@@ -77,6 +77,12 @@ export const katluxEnricher: IWorkspaceEnricher = {
 		const allRoutes: Array<{ path: string; method?: string; filePath: string; lineStart?: number; lineEnd?: number }> = []
 
 		for (const [relPath, record] of files.entries()) {
+			if (record.facts.types) {
+				for (const t of record.facts.types) {
+					t.isKatluxConnected = undefined
+					t.connectedReasons = undefined
+				}
+			}
 			if (record.facts.providers) {
 				for (const p of record.facts.providers) {
 					const providerId = `${relPath}#${p.name}`
@@ -119,6 +125,8 @@ export const katluxEnricher: IWorkspaceEnricher = {
 							p.apiUrl.routeLineEnd = routeMatch.matched.lineEnd
 							if (routeMatch.allMatched && routeMatch.allMatched.length > 1) {
 								p.apiUrl.candidates = routeMatch.allMatched.map(m => m.filePath)
+							} else {
+								p.apiUrl.candidates = undefined
 							}
 							for (const m of routeMatch.allMatched || [routeMatch.matched]) {
 								const routeId = `${m.filePath}#route:${m.method || 'ALL'}:${m.path}`
@@ -128,6 +136,14 @@ export const katluxEnricher: IWorkspaceEnricher = {
 						} else if (routeMatch.candidates && routeMatch.candidates.length > 0) {
 							p.apiUrl.confidence = 'dynamic'
 							p.apiUrl.candidates = routeMatch.candidates
+							p.apiUrl.routeFilePath = undefined
+							p.apiUrl.routeLineStart = undefined
+							p.apiUrl.routeLineEnd = undefined
+						} else {
+							p.apiUrl.routeFilePath = undefined
+							p.apiUrl.routeLineStart = undefined
+							p.apiUrl.routeLineEnd = undefined
+							p.apiUrl.candidates = undefined
 						}
 					}
 

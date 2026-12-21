@@ -2,13 +2,13 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick, h } from 'vue'
 import { CFlatClientDataProvider, CFlatServerDataProvider } from '@katlux/providers'
-import KDataIteratorDefault from '#toolkit/presets/default/components/KDataIterator/KDataIterator.vue'
+import KDataIteratorGlobal from '#toolkit/components/KDatatable/KDataIterator.global.vue'
 
 describe('KDataIterator Component Integration Tests', () => {
 	it('renders items and removes loader when CFlatClientDataProvider loads data', async () => {
 		const provider = new CFlatClientDataProvider({ pageSize: 5 })
 		
-		const wrapper = mount(KDataIteratorDefault, {
+		const wrapper = mount(KDataIteratorGlobal, {
 			props: {
 				dataProvider: provider,
 				visibleFields: null,
@@ -63,7 +63,7 @@ describe('KDataIterator Component Integration Tests', () => {
 			}
 		})
 
-		const wrapper = mount(KDataIteratorDefault, {
+		const wrapper = mount(KDataIteratorGlobal, {
 			props: {
 				dataProvider: serverProvider,
 				visibleFields: null,
@@ -101,7 +101,7 @@ describe('KDataIterator Component Integration Tests', () => {
 			{ id: 1, name: 'Test Default Slot' }
 		])
 
-		const wrapper = mount(KDataIteratorDefault, {
+		const wrapper = mount(KDataIteratorGlobal, {
 			props: {
 				dataProvider: provider,
 				visibleFields: null,

@@ -32,6 +32,24 @@ function extractText(content) {
 		.join('\n')
 }
 
+function extractThinking(content, entry, msg) {
+	const parts = []
+	if (Array.isArray(content)) {
+		for (const b of content) {
+			if (!b) continue
+			if ((b.type === 'thinking' || b.type === 'reasoning') && typeof (b.thinking ?? b.text) === 'string') {
+				const txt = b.thinking ?? b.text
+				if (txt) parts.push(txt)
+			}
+		}
+	}
+	const fallback = msg?.thinking || entry?.thinking || msg?.reasoning || entry?.reasoning
+	if (parts.length === 0 && typeof fallback === 'string' && fallback) {
+		parts.push(fallback)
+	}
+	return parts.join('\n')
+}
+
 function extractToolCalls(content) {
 	if (!Array.isArray(content)) return undefined
 	const calls = content
@@ -143,9 +161,11 @@ export function getConversationPreviewFast(filePath, searchQuery = '') {
 					fullTitle = normalizePromptTitle(text)
 				}
 			} else if (role === 'assistant') {
+				const thinking = extractThinking(content, entry, msg)
 				const step = {
 					type: 'PLANNER_RESPONSE',
 					content: extractText(content),
+					...(thinking ? { thinking } : {}),
 					tool_calls: extractToolCalls(content)
 				}
 				totalChars += resolveStepContent(step).length
@@ -199,11 +219,15 @@ export function parseTranscript(filePath) {
 					created_at: createdAt
 				})
 			} else if (role === 'assistant') {
+				const thinking = extractThinking(content, entry, msg)
+				const usage = msg.usage || entry.usage || undefined
 				steps.push({
 					step_index: idx + 1,
 					type: 'PLANNER_RESPONSE',
 					content: extractText(content),
+					...(thinking ? { thinking } : {}),
 					tool_calls: extractToolCalls(content),
+					...(usage ? { usage } : {}),
 					created_at: createdAt
 				})
 			} else if (role === 'tool' || role === 'tool_result') {

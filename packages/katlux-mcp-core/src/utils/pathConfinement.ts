@@ -1,7 +1,7 @@
 import { resolve, relative, isAbsolute } from 'node:path'
 import { existsSync, realpathSync, readFileSync, statSync, openSync, readSync, closeSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { safeJsonParse } from './safeJson.js'
+import { DEFAULT_MAX_JSON_BYTES, safeJsonParse } from './safeJson.js'
 
 /**
  * Options for safeReadFile.
@@ -118,7 +118,8 @@ export function isDenylistedPath(filePath: string): boolean {
 			segLower === '.ssh' ||
 			segLower === '.kube' ||
 			segLower === '.aws' ||
-			segLower === '.gcloud'
+			segLower === '.gcloud' ||
+			segLower === 'node_modules'
 		) {
 			return true
 		}
@@ -259,52 +260,72 @@ export function toCanonical(p: string): string {
  */
 export const INITIAL_SERVER_ROOT: string = toCanonical(process.cwd())
 
+function readPackageManifestObject(pkgPath: string): Record<string, unknown> | null {
+	if (!fsSecurityHooks.existsSync(pkgPath)) return null
+	try {
+		const stat = fsSecurityHooks.statSync(pkgPath)
+		if (!stat.isFile() || stat.size > DEFAULT_MAX_JSON_BYTES) return null
+		const raw = fsSecurityHooks.readFileSync(pkgPath, 'utf-8') as string
+		const parsed = safeJsonParse<unknown>(raw)
+		return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+			? (parsed as Record<string, unknown>)
+			: null
+	} catch {
+		return null
+	}
+}
+
+function addManifestDependencyKeys(depKeys: Set<string>, pkg: Record<string, unknown>): void {
+	for (const section of ['dependencies', 'devDependencies', 'peerDependencies'] as const) {
+		const deps = pkg[section]
+		if (deps && typeof deps === 'object' && !Array.isArray(deps)) {
+			for (const k of Object.keys(deps)) {
+				depKeys.add(k)
+			}
+		}
+	}
+}
+
 function collectWorkspaceDepKeys(resolved: string): Set<string> {
 	const depKeys = new Set<string>()
 	const pkgPath = resolve(resolved, 'package.json')
-	if (!fsSecurityHooks.existsSync(pkgPath)) return depKeys
-	try {
-		const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'))
-		for (const k of Object.keys({
-			...(pkg.dependencies || {}),
-			...(pkg.devDependencies || {}),
-			...(pkg.peerDependencies || {})
-		})) {
-			depKeys.add(k)
-		}
-		if (pkg.workspaces) {
-			const patterns: string[] = Array.isArray(pkg.workspaces)
-				? pkg.workspaces
-				: Array.isArray(pkg.workspaces.packages)
-					? pkg.workspaces.packages
-					: []
-			for (const pat of patterns) {
-				const cleanPat = pat.replace(/\/\*$/, '')
-				const targetFolder = resolve(resolved, cleanPat)
-				if (!fsSecurityHooks.existsSync(targetFolder)) continue
-				try {
-					const subdirs = readdirSync(targetFolder, { withFileTypes: true })
-					for (const sub of subdirs) {
-						if (!sub.isDirectory()) continue
-						const wsPkgPath = resolve(targetFolder, sub.name, 'package.json')
-						if (!fsSecurityHooks.existsSync(wsPkgPath)) continue
-						const wsPkg = JSON.parse(readFileSync(wsPkgPath, 'utf-8'))
-						if (wsPkg.name) depKeys.add(String(wsPkg.name))
-						for (const k of Object.keys({
-							...(wsPkg.dependencies || {}),
-							...(wsPkg.devDependencies || {}),
-							...(wsPkg.peerDependencies || {})
-						})) {
-							depKeys.add(k)
-						}
+	const pkg = readPackageManifestObject(pkgPath)
+	if (!pkg) return depKeys
+
+	addManifestDependencyKeys(depKeys, pkg)
+
+	if (pkg.workspaces) {
+		const workspacesObj =
+			typeof pkg.workspaces === 'object' && !Array.isArray(pkg.workspaces)
+				? (pkg.workspaces as Record<string, unknown>)
+				: null
+		const patterns: unknown[] = Array.isArray(pkg.workspaces)
+			? pkg.workspaces
+			: workspacesObj && Array.isArray(workspacesObj.packages)
+				? workspacesObj.packages
+				: []
+		for (const pat of patterns) {
+			if (typeof pat !== 'string') continue
+			const cleanPat = pat.replace(/\/\*$/, '')
+			const targetFolder = resolve(resolved, cleanPat)
+			if (!isDescendantOf(resolved, targetFolder)) continue
+			if (!fsSecurityHooks.existsSync(targetFolder)) continue
+			try {
+				const subdirs = readdirSync(targetFolder, { withFileTypes: true })
+				for (const sub of subdirs) {
+					if (!sub.isDirectory()) continue
+					const wsPkgPath = resolve(targetFolder, sub.name, 'package.json')
+					const wsPkg = readPackageManifestObject(wsPkgPath)
+					if (!wsPkg) continue
+					if (typeof wsPkg.name === 'string' && wsPkg.name) {
+						depKeys.add(wsPkg.name)
 					}
-				} catch {
-					// ignore
+					addManifestDependencyKeys(depKeys, wsPkg)
 				}
+			} catch {
+				// ignore
 			}
 		}
-	} catch {
-		// ignore
 	}
 	return depKeys
 }
@@ -400,26 +421,16 @@ export function hasInspectableProjectSignals(dir: string): boolean {
 		return true
 	}
 	const pkgPath = resolve(resolved, 'package.json')
-	if (fsSecurityHooks.existsSync(pkgPath)) {
-		try {
-			const pkg = safeJsonParse<{
-				name?: unknown
-				dependencies?: Record<string, unknown>
-				devDependencies?: Record<string, unknown>
-				scripts?: Record<string, unknown>
-				workspaces?: unknown
-			}>(readFileSync(pkgPath, 'utf-8'))
-			if (
-				typeof pkg.name === 'string' ||
-				(pkg.dependencies && Object.keys(pkg.dependencies).length > 0) ||
-				(pkg.devDependencies && Object.keys(pkg.devDependencies).length > 0) ||
-				(pkg.scripts && Object.keys(pkg.scripts).length > 0) ||
-				pkg.workspaces
-			) {
-				return true
-			}
-		} catch {
-			// ignore invalid JSON
+	const pkg = readPackageManifestObject(pkgPath)
+	if (pkg) {
+		if (
+			typeof pkg.name === 'string' ||
+			(pkg.dependencies && typeof pkg.dependencies === 'object' && Object.keys(pkg.dependencies).length > 0) ||
+			(pkg.devDependencies && typeof pkg.devDependencies === 'object' && Object.keys(pkg.devDependencies).length > 0) ||
+			(pkg.scripts && typeof pkg.scripts === 'object' && Object.keys(pkg.scripts).length > 0) ||
+			pkg.workspaces
+		) {
+			return true
 		}
 	}
 	return false

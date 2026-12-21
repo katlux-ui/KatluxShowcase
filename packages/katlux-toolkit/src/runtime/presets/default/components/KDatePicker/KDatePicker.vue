@@ -32,6 +32,8 @@
 					@dayClicked="dateSelected" 
 					:definedDays="definedDays" 
 					:markedDays="markedDays"
+					:min="min"
+					:max="max"
 				)
 </template>
 
@@ -58,6 +60,8 @@ const props = defineProps<{
 	showClear: boolean
 	definedDays?: IDefinedDay[]
 	markedDays?: IMarkedDay[]
+	min?: Date | string | null
+	max?: Date | string | null
 	textboxClicked: () => void
 	onClear?: () => void
 	dateSelected: (date: Date) => void

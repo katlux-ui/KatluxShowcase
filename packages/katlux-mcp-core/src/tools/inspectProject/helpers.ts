@@ -4,6 +4,7 @@
 
 import { basename, dirname } from 'node:path'
 import { WorkspaceFS } from '../../utils/workspaceFs.js'
+import { parseMigrationPrefix, compareMigrationInfos } from '../../introspection/analyzers/sql.js'
 import type {
 	IWorkspaceIndex,
 	IFileRecord,
@@ -184,12 +185,20 @@ export function getTableAlterations(index: IWorkspaceIndex, tableName: string): 
 	for (const rec of index.files.values()) {
 		if (rec.facts.database?.alterations) {
 			for (const a of rec.facts.database.alterations) {
-				if (a.tableName === tableName) {
+				if (a.tableName === tableName && a.direction !== 'down') {
 					alts.push(a)
 				}
 			}
 		}
 	}
+	alts.sort((a, b) => {
+		const pa = parseMigrationPrefix(a.filePath)
+		const pb = parseMigrationPrefix(b.filePath)
+		if (pa.isMigration !== pb.isMigration) return pa.isMigration ? 1 : -1
+		const cmp = compareMigrationInfos(pa, pb)
+		if (cmp !== 0) return cmp
+		return a.line - b.line
+	})
 	return alts
 }
 

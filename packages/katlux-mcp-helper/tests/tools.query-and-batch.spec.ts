@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createServer as createCoreServer, handleBatch as handleCoreBatch } from '@katlux/mcp-core'
 import { createKatluxHelperPlugin, dispatchHelperTool } from '../src/index.js'
-import { handleQuery } from '../src/tools/query.js'
+import { handleQuery, querySchema } from '../src/tools/query.js'
 
 const createServer = () => createCoreServer({ plugins: [createKatluxHelperPlugin()] })
 const handleBatch: typeof handleCoreBatch = args =>
@@ -274,6 +274,281 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 			expect(payload.successful).toBe(1)
 			expect(payload.results[0].data).toContain('[type] IDataFilter')
 		})
+
+		it('resolves composable:<Name> and prefixless use* composables across toolkit, providers, and charts', () => {
+			const requiredComposables = [
+				'useDataProvider',
+				'useVirtualDataset',
+				'useKatluxForm',
+				'useKatluxI18n',
+				'useFilterLogic',
+				'useSortLogic',
+				'useDebounce',
+				'useRequestProvider',
+				'useRequestQueue',
+				'useChartData'
+			]
+
+			for (const name of requiredComposables) {
+				const prefixed = handleQuery({ query: `composable:${name}` })
+				expect(prefixed.isError).toBeUndefined()
+				expect(prefixed.content[0].text).toContain(`[composable] ${name}`)
+				expect(prefixed.content[0].text).toContain('Signature:')
+
+				const unprefixed = handleQuery({ query: name, format: 'json' })
+				expect(unprefixed.isError).toBeUndefined()
+				const parsed = JSON.parse(unprefixed.content[0].text)
+				expect(parsed.domain).toBe('composable')
+				expect(parsed.result.name).toBe(name)
+			}
+
+			const allComposables = handleQuery({ query: 'composable:all' })
+			expect(allComposables.isError).toBeUndefined()
+			expect(allComposables.content[0].text).toContain('[composables]')
+			expect(allComposables.content[0].text).toContain('useDataProvider')
+		})
+
+		it('resolves helper:<Name>, prefixless helpers, and returns error for unknown composable/helper', () => {
+			for (const name of ['sanitizeHtml', 'PresetResolver', 'evaluateFilter', 'sortData', 'rewriteEncryptedFilters']) {
+				const res = handleQuery({ query: `helper:${name}` })
+				expect(res.isError).toBeUndefined()
+				expect(res.content[0].text).toContain(`[helper] ${name}`)
+				expect(res.content[0].text).toContain('Signature:')
+
+				const plainRes = handleQuery({ query: name, format: 'json' })
+				expect(plainRes.isError).toBeUndefined()
+				const parsed = JSON.parse(plainRes.content[0].text)
+				expect(parsed.domain).toBe('helper')
+				expect(parsed.result.name).toBe(name)
+			}
+
+			const allHelpers = handleQuery({ query: 'helper:all' })
+			expect(allHelpers.isError).toBeUndefined()
+			expect(allHelpers.content[0].text).toContain('[helpers]')
+			expect(allHelpers.content[0].text).toContain('sanitizeHtml')
+
+			const missingComposable = handleQuery({ query: 'composable:useNonExistentComposable999' })
+			expect(missingComposable.isError).toBe(true)
+			expect(missingComposable.content[0].text).toContain('not found')
+
+			const missingHelper = handleQuery({ query: 'helper:nonExistentHelper999' })
+			expect(missingHelper.isError).toBe(true)
+			expect(missingHelper.content[0].text).toContain('not found')
+		})
+
+		it('resolves all core provider, cache, queue, IndexedDB, search-index, and cipher classes and provider:all', () => {
+			const missingPreviously = [
+				'CFlatServerDataProvider',
+				'AEncryptedClientProvider',
+				'AAPIDataProvider',
+				'RequestQueue',
+				'RequestProviderRegistry',
+				'QueueStorageFactory',
+				'KatluxIndexedDB',
+				'ACacheProvider',
+				'CacheProviderFactory',
+				'CApplicationCache',
+				'CServerSessionCache',
+				'CBrowserSessionCache',
+				'CMemoryCache',
+				'CLocalStorageCache',
+				'CIndexedDBCache',
+				'CCookieCache',
+				'CSearchIndex',
+				'CRSAEncryptionProvider',
+				'CWebCryptoAESCBCProvider',
+				'AEncryptionProvider',
+				'CWebCryptoStreamCipher'
+			]
+
+			for (const cls of missingPreviously) {
+				const res = handleQuery({ query: `provider:${cls}`, format: 'json' })
+				expect(res.isError).toBeUndefined()
+				const parsed = JSON.parse(res.content[0].text)
+				expect(parsed.domain).toBe('provider')
+				expect(parsed.result.name).toBe(cls)
+				expect(parsed.result.methods.length).toBeGreaterThan(0)
+			}
+
+			const allProviders = handleQuery({ query: 'provider:all' })
+			expect(allProviders.isError).toBeUndefined()
+			expect(allProviders.content[0].text).toContain('[providers]')
+			expect(allProviders.content[0].text).toContain('CFlatServerDataProvider')
+			expect(allProviders.content[0].text).toContain('RequestQueue')
+			expect(allProviders.content[0].text).toContain('KatluxIndexedDB')
+
+			const listProviders = handleQuery({ query: 'provider:list', filter: 'server', format: 'json' })
+			expect(listProviders.isError).toBeUndefined()
+			const listPayload = JSON.parse(listProviders.content[0].text)
+			expect(listPayload.result.providers.length).toBeGreaterThan(0)
+			expect(listPayload.result.providers.every((p: { type: string }) => p.type === 'server')).toBe(true)
+		})
+
+		it('returns complete working Pug + DataProvider examples for chart and ecommerce block components', () => {
+			const blockComponents = [
+				'KLineChart',
+				'KAreaChart',
+				'KBarChart',
+				'KPieChart',
+				'KScatterChart',
+				'KHeatMap',
+				'KProductList',
+				'KBulkActions'
+			]
+
+			for (const comp of blockComponents) {
+				const res = handleQuery({ query: `component:${comp}`, format: 'json' })
+				expect(res.isError).toBeUndefined()
+				const parsed = JSON.parse(res.content[0].text)
+				const example: string = parsed.result.example
+				expect(example).not.toBe(comp)
+				expect(example).toContain(`${comp}(`)
+				expect(example).toContain('DataProvider')
+				expect(example).toContain('<template lang="pug">')
+			}
+		})
+
+		it('resolves preset:<target> queries for overview, built-ins, cascade, zero-copy create, and component contracts in compact and JSON formats', () => {
+			const overviewCompact = handleQuery({ query: 'preset:overview' })
+			expect(overviewCompact.isError).toBeUndefined()
+			expect(overviewCompact.content[0].text).toContain('[preset] Katlux Unified Preset Architecture')
+			expect(overviewCompact.content[0].text).toContain('@katlux/preset-modern')
+			expect(overviewCompact.content[0].text).toContain('@katlux/preset-dark')
+
+			const plainPreset = handleQuery({ query: 'presets', format: 'json' })
+			expect(plainPreset.isError).toBeUndefined()
+			const plainPayload = JSON.parse(plainPreset.content[0].text)
+			expect(plainPayload.domain).toBe('preset')
+			expect(plainPayload.result.topic).toBe('overview')
+			expect(plainPayload.result.contractsCount).toBeGreaterThan(10)
+
+			for (const builtin of ['default', 'modern', 'dark']) {
+				const res = handleQuery({ query: `preset:${builtin}` })
+				expect(res.isError).toBeUndefined()
+				expect(res.content[0].text).toContain(`[preset] ${builtin}`)
+			}
+
+			const cascadeRes = handleQuery({ query: 'preset:cascade' })
+			expect(cascadeRes.isError).toBeUndefined()
+			expect(cascadeRes.content[0].text).toContain('Leftmost Wins')
+			expect(cascadeRes.content[0].text).toContain('[data-preset~="<name>"]')
+			expect(cascadeRes.content[0].text).toContain('registerPresetComponents')
+
+			const createRes = handleQuery({ query: 'preset:create' })
+			expect(createRes.isError).toBeUndefined()
+			expect(createRes.content[0].text).toContain('Zero-Copy Rule')
+			expect(createRes.content[0].text).toContain('--base=modern')
+
+			const contractsRes = handleQuery({ query: 'preset:contracts', filter: 'modal', format: 'json' })
+			expect(contractsRes.isError).toBeUndefined()
+			const contractsPayload = JSON.parse(contractsRes.content[0].text)
+			expect(contractsPayload.domain).toBe('preset')
+			expect(contractsPayload.result.contracts.some((c: { name: string }) => c.name === 'KModal')).toBe(true)
+
+			const kButtonCompact = handleQuery({ query: 'preset:KButton' })
+			expect(kButtonCompact.isError).toBeUndefined()
+			expect(kButtonCompact.content[0].text).toContain('[preset contract] KButton')
+			expect(kButtonCompact.content[0].text).toContain('Props:')
+
+			const kModalJson = handleQuery({ query: 'preset:KModal', format: 'json' })
+			expect(kModalJson.isError).toBeUndefined()
+			const kModalPayload = JSON.parse(kModalJson.content[0].text)
+			expect(kModalPayload.domain).toBe('preset')
+			expect(kModalPayload.result.component).toBe('KModal')
+			expect(kModalPayload.result.integrationNotes[0]).toContain('modalId')
+
+			const kDatatableFiltered = handleQuery({ query: 'preset:KDatatable', filter: 'slots' })
+			expect(kDatatableFiltered.isError).toBeUndefined()
+			expect(kDatatableFiltered.content[0].text).toContain('[preset contract] KDatatable (filter: "slots")')
+			expect(kDatatableFiltered.content[0].text).toContain('useVirtualDataset')
+
+			const missingPreset = handleQuery({ query: 'preset:NonExistentComponent999' })
+			expect(missingPreset.isError).toBe(true)
+			expect(missingPreset.content[0].text).toContain('not found')
+		})
+
+		it('resolves init:<topic> and config:<topic> queries (prefixed and auto-resolved) in compact and JSON formats', () => {
+			const initOverview = handleQuery({ query: 'init:overview' })
+			expect(initOverview.isError).toBeUndefined()
+			expect(initOverview.content[0].text).toContain('[init] Katlux Project Initialization Checklist')
+			expect(initOverview.content[0].text).toContain('katlux-ai-init')
+
+			const plainInit = handleQuery({ query: 'init', format: 'json' })
+			expect(plainInit.isError).toBeUndefined()
+			expect(JSON.parse(plainInit.content[0].text).domain).toBe('init')
+
+			const packagesRes = handleQuery({ query: 'init:packages' })
+			expect(packagesRes.isError).toBeUndefined()
+			expect(packagesRes.content[0].text).toContain('@katlux/toolkit')
+			expect(packagesRes.content[0].text).toContain('@katlux/providers')
+
+			const i18nRes = handleQuery({ query: 'init:i18n' })
+			expect(i18nRes.isError).toBeUndefined()
+			expect(i18nRes.content[0].text).toContain("'@nuxtjs/i18n'")
+			expect(i18nRes.content[0].text).toContain("BEFORE '@katlux/toolkit'")
+
+			const zeroImportRes = handleQuery({ query: 'zero-import' })
+			expect(zeroImportRes.isError).toBeUndefined()
+			expect(zeroImportRes.content[0].text).toContain('[init] Zero-Import Standard')
+
+			const conventionsRes = handleQuery({ query: 'init:conventions' })
+			expect(conventionsRes.isError).toBeUndefined()
+			expect(conventionsRes.content[0].text).toContain('<template lang="pug">')
+			expect(conventionsRes.content[0].text).toContain('<style lang="scss" scoped>')
+
+			const aiInitRes = handleQuery({ query: 'katlux-ai-init', format: 'json' })
+			expect(aiInitRes.isError).toBeUndefined()
+			const aiPayload = JSON.parse(aiInitRes.content[0].text)
+			expect(aiPayload.domain).toBe('init')
+			expect(aiPayload.result.topic).toBe('ai')
+
+			const configOverview = handleQuery({ query: 'config:overview' })
+			expect(configOverview.isError).toBeUndefined()
+			expect(configOverview.content[0].text).toContain('[config] Katlux Project Configuration')
+			expect(configOverview.content[0].text).toContain('nuxt.config.ts')
+			expect(configOverview.content[0].text).toContain('app.config.ts')
+
+			const configPresets = handleQuery({ query: 'config:presets', format: 'json' })
+			expect(configPresets.isError).toBeUndefined()
+			const configPresetsPayload = JSON.parse(configPresets.content[0].text)
+			expect(configPresetsPayload.domain).toBe('config')
+			expect(configPresetsPayload.result.appConfigKey).toBe('katluxToolkit')
+
+			const nuxtPlain = handleQuery({ query: 'nuxt.config.ts', format: 'json' })
+			expect(nuxtPlain.isError).toBeUndefined()
+			expect(JSON.parse(nuxtPlain.content[0].text).domain).toBe('config')
+
+			const appPlain = handleQuery({ query: 'app.config.ts' })
+			expect(appPlain.isError).toBeUndefined()
+			expect(appPlain.content[0].text).toContain('[config] app.config.ts Configuration')
+
+			const missingInit = handleQuery({ query: 'init:bogusUnknownTopic999' })
+			expect(missingInit.isError).toBe(true)
+			expect(missingInit.content[0].text).toContain('Available topics')
+
+			const missingConfig = handleQuery({ query: 'config:bogusUnknownSection999' })
+			expect(missingConfig.isError).toBe(true)
+			expect(missingConfig.content[0].text).toContain('Available topics')
+		})
+
+		it('exposes preset:, init:, and config: prefixes in querySchema descriptions and domain error hints', () => {
+			const queryDesc = querySchema.query.description || ''
+			expect(queryDesc).toContain('preset:')
+			expect(queryDesc).toContain('init:')
+			expect(queryDesc).toContain('config:')
+
+			const emptyErr = handleQuery({ query: '   ' })
+			expect(emptyErr.isError).toBe(true)
+			expect(emptyErr.content[0].text).toContain('preset:')
+			expect(emptyErr.content[0].text).toContain('init:')
+			expect(emptyErr.content[0].text).toContain('config:')
+
+			const unknownErr = handleQuery({ query: 'TotallyUnknownQuery999' })
+			expect(unknownErr.isError).toBe(true)
+			expect(unknownErr.content[0].text).toContain('preset:')
+			expect(unknownErr.content[0].text).toContain('init:')
+			expect(unknownErr.content[0].text).toContain('config:')
+		})
 	})
 
 	describe('MCP Server Tool Consolidation & Schema Deduplication', () => {
@@ -353,6 +628,10 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 			expect(props.format).toBeDefined()
 			expect(props.format.enum).toEqual(['text', 'json'])
 			expect(props.format.default).toBe('text')
+			expect(props.query.description).toContain('preset:')
+			expect(props.query.description).toContain('init:')
+			expect(props.query.description).toContain('config:')
+			expect(props.query.description).toContain('migration:')
 		})
 
 		it('rejects removed legacy tools with Unknown tool while dispatching canonical tools in CallToolRequestSchema', async () => {

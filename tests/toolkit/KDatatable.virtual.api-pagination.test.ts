@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import { CAPIFlatClientDataProvider } from '#providers/DataProvider/CAPIFlatClientDataProvider'
 import { CFlatServerDataProvider } from '#providers/DataProvider/CFlatServerDataProvider'
 import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
@@ -34,7 +34,7 @@ describe('KDatatable Virtual Scrolling API & Server Pagination (TASK-002 / BUG-0
 		expect(dp.rowCount).toBe(30)
 		expect(dp.allData.length).toBe(30)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'name', 'email'],
@@ -104,7 +104,7 @@ describe('KDatatable Virtual Scrolling API & Server Pagination (TASK-002 / BUG-0
 		expect(dp.rowCount).toBe(30)
 		expect(dp.allData.length).toBeGreaterThanOrEqual(10)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'name', 'email'],
@@ -162,7 +162,7 @@ describe('KDatatable Virtual Scrolling API & Server Pagination (TASK-002 / BUG-0
 		expect(dp.rowCount).toBe(30)
 		expect(dp.allData.length).toBeGreaterThanOrEqual(10)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'name', 'email'],
@@ -223,7 +223,7 @@ describe('KDatatable Virtual Scrolling API & Server Pagination (TASK-002 / BUG-0
 		expect(dp.rowCount).toBe(30)
 		expect(dp.allData.length).toBeGreaterThanOrEqual(10)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'name', 'email'],

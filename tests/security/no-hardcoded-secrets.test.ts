@@ -104,4 +104,12 @@ describe('Packages hardcoded secret scan (source and built dist/)', () => {
 
 		expect(scanFilesForSecrets(distFiles)).toEqual([])
 	})
+
+	it('contains no hardcoded demo passphrases or secret credentials in showcase server code', () => {
+		const showcaseServerDir = join(REPO_ROOT, 'apps', 'showcase', 'server')
+		const files = collectFiles(showcaseServerDir, true)
+
+		expect(files.length).toBeGreaterThan(0)
+		expect(scanFilesForSecrets(files)).toEqual([])
+	})
 })

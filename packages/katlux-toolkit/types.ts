@@ -1,4 +1,4 @@
-import type { Component, ComponentPublicInstance, ComputedRef, MaybeRefOrGetter, Ref, ShallowRef, WritableComputedRef } from 'vue'
+import type { Component, ComponentPublicInstance, ComputedRef, MaybeRefOrGetter, Ref, ShallowRef, Slot, WritableComputedRef } from 'vue'
 import type {
 	ADataProvider,
 	CFlatClientDataProvider,
@@ -442,6 +442,9 @@ export interface IUseVirtualDatasetOptions<T = TDataRow> {
 
 	/** Selection scope ('page' or 'dataset'). Note: virtual mode automatically enforces 'dataset' */
 	selectAllScope?: MaybeRefOrGetter<'page' | 'dataset' | undefined>
+
+	/** Optional callback invoked when lazy tree selection propagation updates selection arrays */
+	onTreeSelectionSync?: (changes: { selectedRows?: NoInfer<T>[]; unselectedRows?: NoInfer<T>[] }) => void
 }
 
 export interface IUseVirtualDatasetReturn<T = TDataRow> {
@@ -468,7 +471,7 @@ export interface IUseVirtualDatasetReturn<T = TDataRow> {
 	isCellEncrypted: (val: unknown) => boolean
 
 	rowIdKey: ComputedRef<string>
-	getRowKey: (row: T | object | string | number, index: number) => string | number
+	getRowKey: (row: T | object | string | number | null | undefined, index: number) => string | number
 	selectedRows: Ref<T[]>
 	selectAll: Ref<boolean>
 	unselectedRows: Ref<T[]>
@@ -519,6 +522,8 @@ export interface IUseVirtualDatasetReturn<T = TDataRow> {
 	setSortList: (sortList: IDataSort[], immediate?: boolean) => void | Promise<void>
 	refresh: () => Promise<void> | void
 	loadPageData: () => Promise<void> | void
+	retry: () => Promise<void>
+	virtualTotalCount: ComputedRef<number>
 	getState: () => IDataProviderState<T>
 	setState: (partial: Partial<IDataProviderState<T>>) => void
 }
@@ -1056,11 +1061,18 @@ export interface KDatatableProps {
 	selectAllScope?: 'page' | 'dataset'
 	unselectedRows?: TDataRow[]
 	virtualScroll?: boolean
-	itemHeight?: number
+	itemHeight?: number | ((row: TDataRow, index: number) => number)
 	viewportHeight?: number
 	buffer?: number
 	urlPageParam?: string
 }
+
+export interface IKDatatableLogicOptions {
+	defaultItemHeight?: MaybeRefOrGetter<number | undefined>
+}
+
+export type KDatatableSlot = Slot | Component | undefined
+export type KDatatablePresetFilter = IDataFilter
 
 export type KDatatableEmits = {
 	(e: 'update:currentPage' | 'update:pageSize', value: number): void
@@ -1094,6 +1106,8 @@ export interface KDatePickerProps {
 	showClear?: boolean
 	definedDays?: IDefinedDay[]
 	markedDays?: IMarkedDay[]
+	min?: Date | string | null
+	max?: Date | string | null
 	teleportTo?: string
 	placeholder?: string
 	validation?: 'success' | 'warning' | 'error' | null

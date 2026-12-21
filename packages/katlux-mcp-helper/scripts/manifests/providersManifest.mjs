@@ -47,6 +47,7 @@ const PROVIDERS_MANIFEST = {
 			{ name: 'pageSize', type: 'number', description: 'Items per page (default: 10). Set <= 0 for unpaged mode.' },
 			{ name: 'batchSize', type: 'number | false', description: 'Batch ingestion size (default: false). When set, yields to event loop between chunks.' },
 			{ name: 'batchLoad', type: "'initially' | 'onDemand'", description: "Batch loading strategy (default: 'initially')" },
+			{ name: 'maxCachedBatches', type: 'number', description: 'Maximum number of batches to retain in allData; oldest loaded batches are evicted when exceeded' },
 			{ name: 'onBatchLoaded', type: '(event: IBatchLoadedEvent) => void', description: 'Telemetry callback fired when each sequential batch is ingested' },
 			{ name: 'encryption', type: 'IProviderEncryptionOptions', description: 'AES-GCM / Web Crypto client-side encryption options' },
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Client persistence (Memory, LocalStorage, IndexedDB)' },
@@ -96,6 +97,7 @@ await provider.setData(items)`
 			{ name: 'batchSize', type: 'number | false', description: 'When number, renders Batch 1 immediately and streams remaining batches sequentially in the background, replacing allData with a new array reference on each chunk so shallowRef consumers (e.g. charts) re-render reactively' },
 			{ name: 'batchLoad', type: "'initially' | 'onDemand'", description: "Batch loading strategy ('initially' streams immediately, 'onDemand' defers until accessed)" },
 			{ name: 'onDemandFilterPolicy', type: "'ingestAll' | 'warnOnly'", description: "Filter & sort invalidation policy for on-demand batches (default: 'ingestAll')" },
+			{ name: 'maxCachedBatches', type: 'number', description: 'Maximum number of batches to retain in allData; oldest loaded batches are evicted during initial streaming and on-demand loading when exceeded' },
 			{ name: 'onBatchLoaded', type: '(event: IBatchLoadedEvent) => void', description: 'Callback triggered whenever a sequential background batch arrives' },
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache engine (Memory, LocalStorage, IndexedDB)' },
 			{ name: 'cacheLifetime', type: 'number', description: 'Cache expiration in ms' }
@@ -116,6 +118,7 @@ await provider.setData(items)`
 			{ name: '_assignAllData', signature: 'protected (data: TRow[], preserveDecryptedCache?: boolean) => void', description: 'Updates allData and resets internal row ID and sparse-buffer trackers' },
 			{ name: '_extractRowId', signature: 'protected (row: any) => string | number | undefined', description: 'Extracts row identifier using idKey' },
 			{ name: '_resetIndexTrackers', signature: 'protected (rows?: TRow[]) => void', description: 'Rebuilds _knownIds and _loadedRowCount trackers' },
+			{ name: '_evictOldestBatchesIfNeeded', signature: 'protected (activeBatch?: number) => void', description: 'Evicts oldest loaded batches when maxCachedBatches is exceeded and refreshes index trackers' },
 			{ name: '_bumpRequestGeneration', signature: 'protected (nextUrl?: string) => number', description: 'Increments request/batch generations, aborts in-flight requests, and clears stream timers' },
 			{ name: '_processIncomingRows', signature: 'protected (incomingRows: TRow[], isStale: () => boolean) => Promise<TRow[] | null>', description: 'Encrypts or indexes incoming API rows; returns null if stale' },
 			{ name: '_placeBatchRowsAt', signature: 'protected (processed: TRow[], targetIndex: number) => void', description: 'Splices batch rows into allData at targetIndex preserving sparse holes' },
@@ -140,7 +143,11 @@ provider.setAPIUrl('/api/users')`
 			{ name: 'pageSize', type: 'number', description: 'Page size requested from server (default: 15). Set <= 0 for unpaged mode.' },
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache strategy (ServerSession, BrowserSession, Memory)' },
 			{ name: 'cacheLifetime', type: 'number', description: 'Cache TTL in ms' },
-			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' }
+			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' },
+			{ name: 'queryMethod', type: "'GET' | 'POST'", description: "Opt-in HTTP method for read queries (default: 'GET'). Set to 'POST' to transmit pagination, sort, and rewritten encrypted filters in the JSON request body." },
+			{ name: 'queryUrl', type: 'string', description: 'Optional dedicated endpoint URL for POST JSON-body query requests so read queries do not collide with POST create() on apiUrl' },
+			{ name: 'filterTransport', type: "'query' | 'body' | 'auto'", description: "Opt-in query transport mode: 'query' (default GET), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when resolved GET URL exceeds queryLengthThreshold)" },
+			{ name: 'queryLengthThreshold', type: 'number', description: "URL character-length threshold for filterTransport: 'auto' (default: 2048)" }
 		],
 		methods: [
 			{ name: 'loadPageData', signature: '() => Promise<void>', description: 'Fetches current page from backend' },
@@ -246,7 +253,11 @@ provider.setAPIUrl('/api/tree-nodes')`
 			{ name: 'pageSize', type: 'number', description: 'Page size requested from server (default: 10). Set <= 0 for unpaged mode.' },
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache strategy (ServerSession, BrowserSession, Memory)' },
 			{ name: 'cacheLifetime', type: 'number', description: 'Cache TTL in ms' },
-			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' }
+			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' },
+			{ name: 'queryMethod', type: "'GET' | 'POST'", description: "Opt-in HTTP method for read queries (default: 'GET'). Set to 'POST' to transmit pagination, sort, and rewritten encrypted filters in the JSON request body." },
+			{ name: 'queryUrl', type: 'string', description: 'Optional dedicated endpoint URL for POST JSON-body query requests so read queries do not collide with POST create() on apiUrl' },
+			{ name: 'filterTransport', type: "'query' | 'body' | 'auto'", description: "Opt-in query transport mode: 'query' (default GET), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when resolved GET URL exceeds queryLengthThreshold)" },
+			{ name: 'queryLengthThreshold', type: 'number', description: "URL character-length threshold for filterTransport: 'auto' (default: 2048)" }
 		],
 		methods: [
 			{ name: 'setPageDataHandler', signature: '(handler: TTreePageDataHandler<TRow>) => void', description: 'Registers custom async handler for hierarchical page data' },
@@ -285,7 +296,11 @@ provider.setPageDataHandler(async (page, size, filter, sort, treeParams) => {
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache strategy (ServerSession, BrowserSession, Memory)' },
 			{ name: 'cacheLifetime', type: 'number', description: 'Cache TTL in ms' },
 			{ name: 'refreshOnMutation', type: 'boolean', description: 'Reload data after mutations (default: true)' },
-			{ name: 'encryption', type: 'IProviderEncryptionOptions', description: 'Optional payload/field encryption configuration' }
+			{ name: 'encryption', type: 'IProviderEncryptionOptions', description: 'Optional payload/field encryption configuration' },
+			{ name: 'queryMethod', type: "'GET' | 'POST'", description: "Opt-in HTTP method for tree read queries (default: 'GET'). Set to 'POST' to transmit tree and encrypted filter payloads in the JSON request body." },
+			{ name: 'queryUrl', type: 'string', description: 'Optional dedicated endpoint URL for POST JSON-body tree queries so read queries do not collide with POST create() on apiUrl' },
+			{ name: 'filterTransport', type: "'query' | 'body' | 'auto'", description: "Opt-in query transport mode: 'query' (default GET), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when resolved GET URL exceeds queryLengthThreshold)" },
+			{ name: 'queryLengthThreshold', type: 'number', description: "URL character-length threshold for filterTransport: 'auto' (default: 2048)" }
 		],
 		methods: [
 			{ name: 'setAPIUrl', signature: '(url: string) => void', description: 'Sets API endpoint URL and triggers initial tree load; rewrites outbound encrypted filters and guards encrypted sort clauses (rewriting range-bucketed fields and rejecting unindexed encrypted sorts with ERR_ENCRYPTED_SORT_UNSUPPORTED)' },
@@ -323,14 +338,14 @@ provider.setAPIUrl('/api/v1/taxonomy')`
 			{ name: 'deduplicate', type: 'boolean', description: 'Toggle in-flight GET request deduplication (default: true)' }
 		],
 		methods: [
-			{ name: 'registerRequest', signature: '<T>(url: string, options?: IRequestOptions) => Promise<T>', description: 'Executes a deduplicated request, enqueues offline mutations, or notifies tagged providers' },
-			{ name: 'request', signature: '<T>(url: string, options?: IRequestOptions) => Promise<T>', description: 'Executes an HTTP request with caching, SSR cookie forwarding, and payload encryption' },
+			{ name: 'registerRequest', signature: '<T>(url: string, options?: IRequestOptions) => Promise<T>', description: 'Executes a deduplicated request (GET or POST with isQuery: true), enqueues offline mutations, or notifies tagged providers' },
+			{ name: 'request', signature: '<T>(url: string, options?: IRequestOptions) => Promise<T>', description: 'Executes an HTTP request with caching (GET or isQuery: true), SSR cookie forwarding, and payload encryption' },
 			{ name: 'setEncryption', signature: '(encryption?: IProviderEncryptionOptions) => void', description: 'Configures payload/field encryption and registers client-only WeakRef cipher lookup' },
 			{ name: 'clearEncryption', signature: '() => void', description: 'Disposes cached ciphers, removes encryption config, and unregisters from client cipher lookup' },
 			{ name: 'dispose', signature: '() => void', description: 'Clears encryption, unregisters from RequestProviderRegistry, and releases cached request state and callbacks' },
 			{ name: 'setContextResolver', signature: '(resolver?: (options?: IRequestOptions) => any) => void', description: 'Static per-request SSR context resolver with isolated fallback to AsyncLocalStorage (never captured at setup time)' },
 			{ name: 'resolveCipherProvider', signature: '(kid?: string) => IEncryptionProvider | undefined', description: 'Static client-only strict cipher lookup by exact kid (returns undefined in SSR, on missing kid, or on ambiguous multi-provider lookup)' },
-			{ name: 'refresh', signature: '(hardRefresh?: boolean) => Promise<any>', description: 'Re-runs the last recorded GET request with optional cache bypass' }
+			{ name: 'refresh', signature: '(hardRefresh?: boolean) => Promise<any>', description: 'Re-runs the last recorded GET or isQuery request with optional cache bypass' }
 		],
 		cachingSupported: true,
 		encryptionSupported: true,
@@ -374,7 +389,7 @@ const cipher = EncryptionProviderFactory.create({
 			{ name: 'trigramFields', type: 'string[] | Record<string, ITrigramFieldConfig | IBlindIndexKeyring>', description: 'Explicit opt-in list or keyring map for HMAC-SHA256 trigram (*_trigrams) substring search tokens' },
 			{ name: 'searchIndex', type: 'boolean', description: 'Controls HMAC search indexing behavior (set false to disable; indexed fields must still be explicitly declared via blindIndexFields/trigramFields)' },
 			{ name: 'kdf', type: "'pbkdf2' | 'hkdf' | 'none'", description: "KDF strategy (default: 'pbkdf2')" },
-			{ name: 'kdfIterations', type: 'number', description: 'PBKDF2 iterations (default: 600,000 for cipher providers and blind-index HMAC derivation, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted; set to 100_000 on cloud/edge runtimes capped at 100,000)' },
+			{ name: 'kdfIterations', type: 'number', description: 'PBKDF2 iterations (default: 600,000 for cipher providers and blind-index HMAC derivation, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted). No hardcoded edge limit: use 600,000 by default for browsers/standard servers, or recommend kdf: hkdf / kdfIterations: 100_000 on constrained edge runtimes (e.g. Cloudflare Workers 100,000 cap) unless the developer specifies requirements for their own server/serverless environment.' },
 			{ name: 'decryptedCache', type: 'boolean', description: 'Enables bounded in-memory decrypted row cache for local filtering/sorting without blind index; populated lazily on demand for pre-encrypted ingestion and SSR hydration' },
 			{ name: 'preEncrypted', type: 'boolean', description: 'Marks incoming rows as pre-encrypted ciphertext envelopes; indexes searchIndex when enabled and avoids eager full-batch decryptedCache population during ingestion or SSR hydration' }
 		],
@@ -418,7 +433,7 @@ const envelope = await cipher.encrypt({ ssn: '000-11-2222' })`
 			{ name: 'key (arg 1)', type: 'TKeyProvider', description: 'Positional 1st argument: string passphrase, Uint8Array/ArrayBuffer, CryptoKey, or callback (never an options object)' },
 			{ name: 'options.kid (arg 2)', type: 'string', description: 'Key version identifier (inside 2nd argument options object)' },
 			{ name: 'options.kdf (arg 2)', type: "'pbkdf2' | 'hkdf' | 'none'", description: 'Key derivation mode (inside 2nd argument options object)' },
-			{ name: 'options.kdfIterations (arg 2)', type: 'number', description: 'PBKDF2 iterations (default: 600,000, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted. Some cloud/edge runtimes cap WebCrypto PBKDF2 at 100,000, requiring kdfIterations: 100_000 or kdf: hkdf on the server)' }
+			{ name: 'options.kdfIterations (arg 2)', type: 'number', description: 'PBKDF2 iterations (default: 600,000, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted). No hardcoded edge limit: recommend 600,000 for browsers/standard servers, or kdfIterations: 100_000 / kdf: hkdf on capped edge runtimes (e.g. Cloudflare Workers 100,000 cap) unless the developer specifies their own server/serverless environment requirements.' }
 		],
 		methods: [
 			{ name: 'encrypt', signature: '(data: any) => Promise<IEncryptedPayload>', description: 'AES-GCM 256-bit encryption' },
@@ -484,6 +499,8 @@ const envelope = nodeCipher.encryptSync(payload)`
 			{ name: 'generateAccountDataKey', signature: '() => Promise<CryptoKey>', description: 'Generates 256-bit AES-GCM tenant key' },
 			{ name: 'wrapAccountKeyForUser', signature: '(key: CryptoKey, pub: CryptoKey) => Promise<IEncryptedPayload>', description: 'Wraps tenant key with user public key' },
 			{ name: 'unwrapAccountKeyForUser', signature: '(env: IEncryptedPayload, priv: CryptoKey) => Promise<CryptoKey>', description: 'Unwraps tenant key into non-extractable CryptoKey' },
+			{ name: 'deriveKey', signature: '(passphrase: string | Uint8Array | ArrayBuffer, options: IKDFOptions) => Promise<IDerivedKeyResult>', description: 'Derives an AES-GCM CryptoKey via PBKDF2 or HKDF; returns { key, salt, iterations } for PBKDF2 and { key, salt } for HKDF so callers can persist salt and iterations together' },
+			{ name: 'deriveAuthAndEncryptionKeys', signature: '(password: string | Uint8Array | ArrayBuffer, salt?: Uint8Array | ArrayBuffer | string, options?: IDeriveAuthAndEncryptionOptions) => Promise<IDomainDerivedKeys>', description: 'Derives domain-separated authKey and encryptionKey via PBKDF2 + HKDF-Expand, returning { authKey, encryptionKey, salt, iterations }' },
 			{ name: 'computeBlindIndex', signature: '(value: unknown, hmacKey: CryptoKey, options?: IBlindIndexOptions) => Promise<string>', description: "Computes length-prefixed ('lp1') domain-separated HMAC-SHA256 blind index token (rejects legacy unframed protocols with ERR_BIDX_UNSUPPORTED_FRAMING)" },
 			{ name: 'computeWriteBlindIndex', signature: '(value: unknown, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions) => Promise<string>', description: 'Computes write-time blind index token using the active keyring entry' },
 			{ name: 'computeMultiBlindIndex', signature: '(value: unknown, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions) => Promise<string[]>', description: 'Computes candidate query tokens across active and search-only keyring entries' },
@@ -558,6 +575,474 @@ await store.compareAndSet('tenant-01', null, keyPinRecord)`
 		encryptionSupported: true,
 		recipe: `const store = new CIndexedDBKeyPinningStore('app_pins')
 await store.compareAndSet('peer-server', null, keyPinRecord)`
+	},
+	CFlatServerDataProvider: {
+		name: 'CFlatServerDataProvider',
+		description: 'Handler-based server-side flat data provider delegating pagination, filtering, and sorting to a custom async handler function (GraphQL, gRPC, RPC, or custom endpoints).',
+		type: 'server',
+		constructorOptions: [
+			{ name: 'pageSize', type: 'number', description: 'Items per page (default: 10). Set <= 0 for unpaged mode.' },
+			{ name: 'currentPage', type: 'number', description: 'Initial 1-based page number (default: 1)' },
+			{ name: 'filter', type: 'IDataFilter | null', description: 'Initial filter AST' },
+			{ name: 'sortList', type: 'IDataSort[]', description: 'Initial sort configuration' },
+			{ name: 'SSR', type: 'boolean', description: 'Enable Nuxt SSR hydration via getAsyncData (default: false)' },
+			{ name: 'deduplicate', type: 'boolean', description: 'Prevent duplicate concurrent fetches (default: true)' },
+			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on sequential server candidate-verification refill requests per page load (default: 3, hard cap: 20)' }
+		],
+		methods: [
+			{ name: 'setContextKey', signature: '(key: string) => void', description: 'Sets stable unique key for Nuxt SSR hydration caching' },
+			{ name: 'setPageDataHandler', signature: '(handler: TPageDataHandler<TRow>) => Promise<void>', description: 'Registers async page data fetcher and triggers initial load' },
+			{ name: 'loadPageData', signature: '(options?: { disableCache?: boolean; page?: number }) => Promise<void>', description: 'Invokes the registered handler for the current or requested page' },
+			{ name: 'fetchAll', signature: '(options?: { disableCache?: boolean; signal?: AbortSignal }) => Promise<TRow[]>', description: 'Fetches unpaginated dataset (pageSize: 0, sideChannel: true) into unpaginatedData/allData without mutating pageData, currentPage, pageSize, or rowCount' },
+			{ name: 'refresh', signature: '(hardRefresh?: boolean) => Promise<void>', description: 'Re-runs the handler and invalidates cached unpaginated/range state' },
+			{ name: 'setFilter', signature: '(filter: IDataFilter | null) => Promise<void>', description: 'Updates active filter criteria and resets to page 1' },
+			{ name: 'setSortList', signature: '(sortList: IDataSort[]) => Promise<void>', description: 'Updates sort order and resets to page 1' },
+			{ name: 'resolveRangeRows', signature: '(startIndex: number, endIndex: number) => Promise<TRow[]>', description: 'Fetches and caches side-channel virtual scroll window slices' },
+			{ name: 'batchUpdates', signature: '<R>(fn: () => R) => R', description: 'Batches multiple mutations so notify() fires once' }
+		],
+		protectedMethods: [
+			{ name: '_invalidateUnpaginatedData', signature: 'protected () => void', description: 'Clears cached fetchAll() results and increments fetch request ID' },
+			{ name: '_invalidateRangeCache', signature: 'protected () => void', description: 'Clears side-channel virtual scroll range cache' },
+			{ name: '_invalidateVerifiedStream', signature: 'protected () => void', description: 'Resets post-verified candidate stream for encrypted server filtering' },
+			{ name: 'onFilterUpdated', signature: 'protected () => void', description: 'Invalidates unpaginated cache on filter change' },
+			{ name: 'onSortUpdated', signature: 'protected () => void', description: 'Invalidates unpaginated cache on sort change' }
+		],
+		cachingSupported: true,
+		encryptionSupported: true,
+		recipe: `const provider = new CFlatServerDataProvider({ pageSize: 15, SSR: true })
+provider.setContextKey('users-list')
+await provider.setPageDataHandler(async (page, pageSize, filter, sortList) => {
+  return await $fetch('/api/users', { params: { page, pageSize, filter, sortList } })
+})`
+	},
+	AEncryptedClientProvider: {
+		name: 'AEncryptedClientProvider',
+		description: 'Abstract base class extending ADataProvider for client-side data providers with field-level encryption, CSearchIndex blind/trigram indexing, and bounded LRU decrypted row caching.',
+		type: 'base',
+		constructorOptions: [
+			{ name: 'encryption', type: 'IProviderEncryptionOptions', description: 'Client-side cipher, fields, blindIndexFields, trigramFields, rangeBuckets, and maxDecryptedCacheSize options' }
+		],
+		methods: [
+			{ name: 'getDecryptedRow', signature: '(rowOrId: unknown) => TRow | undefined', description: 'Returns cached decrypted row by object reference or ID if present' },
+			{ name: 'cacheDecryptedRow', signature: '(encryptedRow: unknown, decryptedRow: TRow) => void', description: 'Stores decrypted row in bounded LRU and WeakRef caches' },
+			{ name: 'invalidateDecryptedRow', signature: '(rowOrId: unknown) => void', description: 'Evicts decrypted row entries on mutation' },
+			{ name: 'clearDecryptedCache', signature: '() => void', description: 'Clears all decrypted row caches' },
+			{ name: 'setEncryption', signature: '(encryption?: IProviderEncryptionOptions) => void | Promise<void>', description: 'Updates encryption settings and re-initializes search index' }
+		],
+		protectedMethods: [
+			{ name: 'encryptRows', signature: 'protected (rows: TRow[]) => Promise<TRow[]>', description: 'Encrypts plaintext rows and updates CSearchIndex' },
+			{ name: '_decryptRowsOnDemandInChunks', signature: 'protected (items, extractRow, onChunk, options?) => Promise<void>', description: 'Bounded chunked decryption for filtering/sorting' },
+			{ name: '_resolveDecryptedRowsForSlice', signature: 'protected (slice: TRow[]) => Promise<TRow[]>', description: 'Resolves decrypted rows for the active page slice' }
+		],
+		cachingSupported: true,
+		encryptionSupported: true,
+		recipe: `// Abstract base class extended by CFlatClientDataProvider, CAPIFlatClientDataProvider, CTreeClientDataProvider, CAPITreeClientDataProvider`
+	},
+	AAPIDataProvider: {
+		name: 'AAPIDataProvider',
+		description: 'Abstract API provider base contract managing apiUrl, cacheStrategy, cacheLifetime, RequestProvider instance, refreshOnMutation, and encryption lifecycle.',
+		type: 'base',
+		constructorOptions: [
+			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Persistence strategy for API responses' },
+			{ name: 'cacheLifetime', type: 'number', description: 'Cache expiration in ms (default: 60000)' },
+			{ name: 'refreshOnMutation', type: 'boolean', description: 'Reload data after create/update/delete mutations' },
+			{ name: 'encryption', type: 'IProviderEncryptionOptions', description: 'Optional payload/field encryption options' }
+		],
+		methods: [
+			{ name: 'setAPIUrl', signature: '(url: string) => void', description: 'Sets remote API endpoint URL and triggers fetch' },
+			{ name: 'create', signature: '(item: TRow) => Promise<void>', description: 'Creates a record via POST' },
+			{ name: 'update', signature: '(item: TRow) => Promise<void>', description: 'Updates a record via PUT' },
+			{ name: 'delete', signature: '(items: TRow[]) => Promise<void>', description: 'Deletes records via DELETE' },
+			{ name: 'setEncryption', signature: '(encryption?: IProviderEncryptionOptions) => void', description: 'Configures encryption on provider and underlying RequestProvider' },
+			{ name: 'clearEncryption', signature: '() => void', description: 'Clears cached ciphers and RequestProvider encryption' }
+		],
+		cachingSupported: true,
+		encryptionSupported: true,
+		recipe: `// Abstract contract implemented by API-backed providers such as CAPIFlatServerDataProvider and CAPITreeServerDataProvider`
+	},
+	RequestQueue: {
+		name: 'RequestQueue',
+		description: 'Static persistent offline PWA mutation queue manager supporting IndexedDB/LocalStorage/Memory backends, FIFO flushing, dead-letter queue handling, and tag-based cache invalidation.',
+		type: 'client',
+		constructorOptions: [],
+		methods: [
+			{ name: 'init', signature: 'static () => Promise<void>', description: 'Initializes queue storage backend, scrubs legacy keys, and loads persisted queue/dead-letter state' },
+			{ name: 'setStorageBackend', signature: 'static (type: EQueueStorage) => void', description: 'Switches queue persistence backend (IndexedDB, LocalStorage, Memory)' },
+			{ name: 'enqueue', signature: 'static (item: IQueuedOperationInput) => Promise<string>', description: 'Enqueues an offline HTTP mutation and returns its operation ID' },
+			{ name: 'flushAll', signature: 'static (options?: IFlushOptions) => Promise<void>', description: 'Flushes queued operations in FIFO order (halts on network error; moves 4xx/5xx to dead-letter)' },
+			{ name: 'flushOne', signature: 'static (id: string) => Promise<void>', description: 'Dispatches a specific queued operation by ID' },
+			{ name: 'retryOne', signature: 'static (id: string) => Promise<void>', description: 'Moves a dead-letter item back to the front of the pending queue' },
+			{ name: 'discard', signature: 'static (id: string) => Promise<void>', description: 'Removes an item permanently from queue or deadLetterQueue' },
+			{ name: 'reorder', signature: 'static (ids: string[]) => Promise<void>', description: 'Reorders pending operations by ID array' },
+			{ name: 'subscribe', signature: 'static (listener: () => void) => () => void', description: 'Subscribes to queue, deadLetterQueue, and isFlushing changes' },
+			{ name: 'onDeadLetter', signature: 'static (cb: (item: IDeadLetterItem, err: unknown) => void) => () => void', description: 'Registers dead-letter callback' },
+			{ name: 'onFlushComplete', signature: 'static (cb: (succeededTags: string[]) => void) => () => void', description: 'Registers flush completion callback' },
+			{ name: 'onNetworkError', signature: 'static (cb: (err: unknown) => void) => () => void', description: 'Registers offline network error callback' }
+		],
+		cachingSupported: true,
+		encryptionSupported: true,
+		recipe: `await RequestQueue.init()
+await RequestQueue.enqueue({ url: '/api/orders', method: 'POST', body: { itemId: 42 }, tags: ['orders'] })
+await RequestQueue.flushAll()`
+	},
+	RequestProviderRegistry: {
+		name: 'RequestProviderRegistry',
+		description: 'Static singleton registry mapping RequestProvider instances to string tags so mutations automatically trigger refresh(true) on matching tagged providers.',
+		type: 'client',
+		constructorOptions: [],
+		methods: [
+			{ name: 'register', signature: 'static (provider: RequestProvider, tags: string[]) => void', description: 'Registers a RequestProvider with invalidation tags (client-only; skipped in SSR)' },
+			{ name: 'unregister', signature: 'static (provider: RequestProvider) => void', description: 'Removes a provider from the registry' },
+			{ name: 'refreshByTag', signature: 'static (tag: string, hardRefresh?: boolean) => Promise<void>', description: 'Manually refreshes all providers registered with the specified tag' },
+			{ name: 'notifyMutation', signature: 'static (succeededTags: string[]) => Promise<void>', description: 'Refreshes all deduplicated providers sharing any succeeded tag' },
+			{ name: 'getEntries', signature: 'static () => IRegistryEntry[]', description: 'Returns a shallow copy of all registry entries' }
+		],
+		cachingSupported: true,
+		encryptionSupported: false,
+		recipe: `RequestProviderRegistry.register(ordersProvider, ['orders', 'dashboard'])
+await RequestProviderRegistry.refreshByTag('orders', true)`
+	},
+	QueueStorageFactory: {
+		name: 'QueueStorageFactory',
+		description: 'Storage adapter factory for RequestQueue resolving IndexedDB, LocalStorage, or Memory queue adapters with automatic graceful fallback.',
+		type: 'client',
+		constructorOptions: [],
+		methods: [
+			{ name: 'getAdapter', signature: 'static (backend: EQueueStorage) => IQueueStorageAdapter', description: 'Returns adapter for requested EQueueStorage backend with IndexedDB -> LocalStorage -> Memory fallback' },
+			{ name: '_reset', signature: 'static () => void', description: 'Resets cached adapter instances (for testing)' }
+		],
+		cachingSupported: true,
+		encryptionSupported: false,
+		recipe: `const adapter = QueueStorageFactory.getAdapter(EQueueStorage.IndexedDB)
+const queued = await adapter.loadQueue()`
+	},
+	KatluxIndexedDB: {
+		name: 'KatluxIndexedDB',
+		description: 'Centralized IndexedDB singleton (DB_NAME = "KatluxDB", DB_VERSION = 3) managing shared object stores (cache, queue, dead_letter) without version conflicts.',
+		type: 'client',
+		constructorOptions: [],
+		methods: [
+			{ name: 'open', signature: 'static () => Promise<IDBDatabase>', description: 'Opens or retrieves the shared KatluxDB IndexedDB connection' },
+			{ name: 'getStore', signature: "static (storeName: 'cache' | 'queue' | 'dead_letter', mode?: IDBTransactionMode) => Promise<IDBObjectStore>", description: 'Opens a transaction and returns the requested object store' },
+			{ name: 'clearStore', signature: "static (storeName: 'cache' | 'queue' | 'dead_letter') => Promise<void>", description: 'Clears all entries in the specified object store' },
+			{ name: 'close', signature: 'static () => void', description: 'Closes the open IndexedDB connection' }
+		],
+		cachingSupported: true,
+		encryptionSupported: false,
+		recipe: `const store = await KatluxIndexedDB.getStore('cache', 'readonly')
+await KatluxIndexedDB.clearStore('cache')`
+	},
+	ACacheProvider: {
+		name: 'ACacheProvider',
+		description: 'Abstract base class for all Katlux cache persistence tiers (Memory, LocalStorage, BrowserSession, IndexedDB, Cookie, ServerSession, Application). All methods return Promises.',
+		type: 'base',
+		constructorOptions: [],
+		methods: [
+			{ name: 'get', signature: '<T>(key: string, context?: unknown) => Promise<T | null>', description: 'Retrieves cached entry if present and unexpired' },
+			{ name: 'set', signature: '<T>(key: string, data: T, lifetime: number, context?: unknown) => Promise<void>', description: 'Persists entry with TTL in milliseconds' },
+			{ name: 'remove', signature: '(key: string, context?: unknown) => Promise<void>', description: 'Evicts a single cache key' },
+			{ name: 'removeByPrefix', signature: '(prefix: string, context?: unknown) => Promise<void>', description: 'Bulk-evicts all keys matching prefix' },
+			{ name: 'getRemainingTime', signature: '(key: string, context?: unknown) => Promise<number | null>', description: 'Returns remaining TTL in milliseconds or null' },
+			{ name: 'cleanupExpired', signature: '(context?: unknown) => Promise<void>', description: 'Purges expired entries' },
+			{ name: 'getKeyList', signature: '(context?: unknown) => string[] | Promise<string[]>', description: 'Lists active cache keys' }
+		],
+		cachingSupported: true,
+		encryptionSupported: false,
+		recipe: `// Subclass ACacheProvider and register via CacheProviderFactory.registerDriver('Custom', CMyCache)`
+	},
+	CacheProviderFactory: {
+		name: 'CacheProviderFactory',
+		description: 'Lazy-loading singleton factory for all Katlux ACacheProvider tiers (Memory, BrowserSession, LocalStorage, IndexedDB, Cookie, ServerSession, Application) and custom cache drivers.',
+		type: 'hybrid',
+		constructorOptions: [],
+		methods: [
+			{ name: 'getProvider', signature: 'static (strategy: ECacheStrategy | string) => Promise<ACacheProvider | null>', description: 'Dynamically loads and returns the singleton ACacheProvider for strategy' },
+			{ name: 'getProviderSync', signature: 'static (strategy: ECacheStrategy | string) => ACacheProvider | undefined', description: 'Synchronously returns an already-loaded cache singleton' },
+			{ name: 'registerDriver', signature: 'static (strategy: string, loaderOrClass: CacheDriverLoader | { getInstance: () => ACacheProvider }) => void', description: 'Registers a custom cache backend driver' },
+			{ name: 'clearInstances', signature: 'static () => void', description: 'Clears cached singleton instances' }
+		],
+		cachingSupported: true,
+		encryptionSupported: false,
+		recipe: `const cache = await CacheProviderFactory.getProvider(ECacheStrategy.IndexedDB)
+await cache?.set('users:page1', rows, 60000)`
+	},
+	CApplicationCache: {
+		name: 'CApplicationCache',
+		description: 'Global server-level in-memory cache tier shared across all visitors on stateful Node.js servers (never hydrated to client; not for stateless edge workers).',
+		type: 'server',
+		constructorOptions: [],
+		methods: [
+			{ name: 'getInstance', signature: 'static () => CApplicationCache', description: 'Returns singleton CApplicationCache instance' },
+			{ name: 'get', signature: '<T>(key: string, context?: unknown) => Promise<T | null>', description: 'Reads global server cache entry' },
+			{ name: 'set', signature: '<T>(key: string, data: T, lifetime: number, context?: unknown) => Promise<void>', description: 'Writes global server cache entry with TTL' },
+			{ name: 'remove', signature: '(key: string, context?: unknown) => Promise<void>', description: 'Evicts key from server cache' },
+			{ name: 'removeByPrefix', signature: '(prefix: string, context?: unknown) => Promise<void>', description: 'Evicts keys matching prefix' },
+			{ name: 'getRemainingTime', signature: '(key: string, context?: unknown) => Promise<number | null>', description: 'Returns remaining TTL in ms' },
+			{ name: 'cleanupExpired', signature: '() => Promise<void>', description: 'Purges expired server cache entries' },
+			{ name: 'getKeyList', signature: '() => Promise<string[]>', description: 'Lists active server cache keys' }
+		],
+		cachingSupported: true,
+		encryptionSupported: false,
+		recipe: `const cache = CApplicationCache.getInstance()
+await cache.set('catalog:featured', items, 300000, event)`
+	},
+	CServerSessionCache: {
+		name: 'CServerSessionCache',
+		description: 'Per-session server-side in-memory cache tier with lazy TTL eviction and bounded LRU capacity (MAX_SERVER_SESSIONS = 5000). Strictly server-only.',
+		type: 'server',
+		constructorOptions: [],
+		methods: [
+			{ name: 'getInstance', signature: 'static () => CServerSessionCache', description: 'Returns singleton CServerSessionCache instance' },
+			{ name: 'get', signature: '<T>(key: string, context?: unknown) => Promise<T | null>', description: 'Reads session-scoped entry using H3 event session ID' },
+			{ name: 'set', signature: '<T>(key: string, data: T, lifetime: number, context?: unknown) => Promise<void>', description: 'Writes session-scoped entry with TTL' },
+			{ name: 'remove', signature: '(key: string, context?: unknown) => Promise<void>', description: 'Evicts key for current session' },
+			{ name: 'removeByPrefix', signature: '(prefix: string, context?: unknown) => Promise<void>', description: 'Evicts prefixed keys for current session' },
+			{ name: 'getRemainingTime', signature: '(key: string, context?: unknown) => Promise<number | null>', description: 'Returns remaining TTL in ms' },
+			{ name: 'cleanupExpired', signature: '() => Promise<void>', description: 'Purges expired session entries' },
+			{ name: 'getKeyList', signature: '(context?: unknown) => Promise<string[]>', description: 'Lists keys in the active session' }
+		],
+		cachingSupported: true,
+		encryptionSupported: false,
+		recipe: `const sessionCache = CServerSessionCache.getInstance()
+await sessionCache.removeByPrefix('/api/orders', event)`
+	},
+	CBrowserSessionCache: {
+		name: 'CBrowserSessionCache',
+		description: 'Tab-lifetime browser sessionStorage cache tier ("bscache:" prefix) with SSR payload write and client hydration promotion.',
+		type: 'client',
+		constructorOptions: [],
+		methods: [
+			{ name: 'getInstance', signature: 'static () => CBrowserSessionCache', description: 'Returns singleton CBrowserSessionCache instance' },
+			{ name: 'get', signature: '<T>(key: string, context?: unknown) => Promise<T | null>', description: 'Reads from sessionStorage or promotes SSR hydration payload' },
+			{ name: 'set', signature: '<T>(key: string, data: T, lifetime: number, context?: unknown) => Promise<void>', description: 'Writes to sessionStorage (or SSR hydration payload on server)' },
+			{ name: 'remove', signature: '(key: string, context?: unknown) => Promise<void>', description: 'Evicts key from sessionStorage' },
+			{ name: 'removeByPrefix', signature: '(prefix: string, context?: unknown) => Promise<void>', description: 'Evicts prefixed keys from sessionStorage' },
+			{ name: 'getRemainingTime', signature: '(key: string, context?: unknown) => Promise<number | null>', description: 'Returns remaining TTL in ms' },
+			{ name: 'cleanupExpired', signature: '() => Promise<void>', description: 'Purges expired sessionStorage keys' },
+			{ name: 'getKeyList', signature: '() => Promise<string[]>', description: 'Lists active sessionStorage cache keys' }
+		],
+		cachingSupported: true,
+		encryptionSupported: false,
+		recipe: `const cache = CBrowserSessionCache.getInstance()
+await cache.set('filters:orders', currentFilter, 120000)`
+	},
+	CMemoryCache: {
+		name: 'CMemoryCache',
+		description: 'In-memory cache tier cleared on page reload on client, and strictly scoped to per-request SSR payload hydration on server.',
+		type: 'hybrid',
+		constructorOptions: [],
+		methods: [
+			{ name: 'getInstance', signature: 'static () => CMemoryCache', description: 'Returns singleton CMemoryCache instance' },
+			{ name: 'get', signature: '<T>(key: string, context?: unknown) => Promise<T | null>', description: 'Reads from client memory or SSR hydration payload' },
+			{ name: 'set', signature: '<T>(key: string, data: T, lifetime: number, context?: unknown) => Promise<void>', description: 'Stores entry in memory or per-request SSR payload' },
+			{ name: 'remove', signature: '(key: string, context?: unknown) => Promise<void>', description: 'Evicts entry' },
+			{ name: 'removeByPrefix', signature: '(prefix: string, context?: unknown) => Promise<void>', description: 'Evicts entries matching prefix' },
+			{ name: 'getRemainingTime', signature: '(key: string, context?: unknown) => Promise<number | null>', description: 'Returns remaining TTL in ms' },
+			{ name: 'cleanupExpired', signature: '() => Promise<void>', description: 'Purges expired entries' },
+			{ name: 'getKeyList', signature: '() => Promise<string[]>', description: 'Lists active memory cache keys' }
+		],
+		cachingSupported: true,
+		encryptionSupported: false,
+		recipe: `const cache = CMemoryCache.getInstance()
+await cache.set('stats:summary', summary, 60000)`
+	},
+	CLocalStorageCache: {
+		name: 'CLocalStorageCache',
+		description: 'Persistent browser localStorage cache tier surviving tab closes and browser restarts.',
+		type: 'client',
+		constructorOptions: [],
+		methods: [
+			{ name: 'getInstance', signature: 'static () => CLocalStorageCache', description: 'Returns singleton CLocalStorageCache instance' },
+			{ name: 'get', signature: '<T>(key: string, context?: unknown) => Promise<T | null>', description: 'Reads entry from localStorage if unexpired' },
+			{ name: 'set', signature: '<T>(key: string, data: T, lifetime: number, context?: unknown) => Promise<void>', description: 'Writes JSON entry with TTL to localStorage' },
+			{ name: 'remove', signature: '(key: string, context?: unknown) => Promise<void>', description: 'Removes key from localStorage' },
+			{ name: 'removeByPrefix', signature: '(prefix: string, context?: unknown) => Promise<void>', description: 'Removes all localStorage keys matching prefix' },
+			{ name: 'getRemainingTime', signature: '(key: string, context?: unknown) => Promise<number | null>', description: 'Returns remaining TTL in ms' },
+			{ name: 'cleanupExpired', signature: '() => Promise<void>', description: 'Purges expired localStorage cache entries' },
+			{ name: 'getKeyList', signature: '() => Promise<string[]>', description: 'Lists active localStorage cache keys' }
+		],
+		cachingSupported: true,
+		encryptionSupported: false,
+		recipe: `const cache = CLocalStorageCache.getInstance()
+await cache.set('prefs:columns', visibleCols, 86400000)`
+	},
+	CIndexedDBCache: {
+		name: 'CIndexedDBCache',
+		description: 'High-capacity persistent browser IndexedDB cache tier backed by the shared KatluxIndexedDB singleton.',
+		type: 'client',
+		constructorOptions: [],
+		methods: [
+			{ name: 'getInstance', signature: 'static () => CIndexedDBCache', description: 'Returns singleton CIndexedDBCache instance' },
+			{ name: 'get', signature: '<T>(key: string, context?: unknown) => Promise<T | null>', description: 'Reads cached entry from KatluxIndexedDB cache store' },
+			{ name: 'set', signature: '<T>(key: string, data: T, lifetime: number, context?: unknown) => Promise<void>', description: 'Stores large dataset entry in IndexedDB with TTL' },
+			{ name: 'remove', signature: '(key: string, context?: unknown) => Promise<void>', description: 'Evicts key from IndexedDB cache store' },
+			{ name: 'removeByPrefix', signature: '(prefix: string, context?: unknown) => Promise<void>', description: 'Evicts all keys matching prefix from IndexedDB' },
+			{ name: 'getRemainingTime', signature: '(key: string, context?: unknown) => Promise<number | null>', description: 'Returns remaining TTL in ms' },
+			{ name: 'cleanupExpired', signature: '() => Promise<void>', description: 'Purges expired IndexedDB cache entries' },
+			{ name: 'getKeyList', signature: '() => Promise<string[]>', description: 'Lists active keys in IndexedDB cache store' }
+		],
+		cachingSupported: true,
+		encryptionSupported: false,
+		recipe: `const cache = CIndexedDBCache.getInstance()
+await cache.set('dataset:customers', largeRows, 3600000)`
+	},
+	CCookieCache: {
+		name: 'CCookieCache',
+		description: 'Cookie-backed cache tier supporting browser document.cookie and server h3 cookies with configurable sameSite, secure, httpOnly, and path flags (~4 KB limit).',
+		type: 'hybrid',
+		constructorOptions: [
+			{ name: 'sameSite', type: "'strict' | 'lax' | 'none'", description: "CSRF SameSite cookie attribute (default: 'lax')" },
+			{ name: 'secure', type: 'boolean', description: 'Force Secure flag (defaults to auto-detect HTTPS/x-forwarded-proto)' },
+			{ name: 'httpOnly', type: 'boolean', description: 'HttpOnly flag for server-written h3 cookies (default: true)' },
+			{ name: 'path', type: 'string', description: "Cookie path scope (default: '/')" }
+		],
+		methods: [
+			{ name: 'getInstance', signature: 'static () => CCookieCache', description: 'Returns default singleton CCookieCache instance' },
+			{ name: 'get', signature: '<T>(key: string, context?: unknown) => Promise<T | null>', description: 'Reads cookie cache entry on client or via h3 event on server' },
+			{ name: 'set', signature: '<T>(key: string, data: T, lifetime: number, context?: unknown) => Promise<void>', description: 'Writes cookie cache entry with TTL (skips oversized >4 KB payloads)' },
+			{ name: 'remove', signature: '(key: string, context?: unknown) => Promise<void>', description: 'Deletes cookie entry' },
+			{ name: 'removeByPrefix', signature: '(prefix: string, context?: unknown) => Promise<void>', description: 'Deletes cookies matching prefix' },
+			{ name: 'getRemainingTime', signature: '(key: string, context?: unknown) => Promise<number | null>', description: 'Returns remaining TTL in ms' },
+			{ name: 'cleanupExpired', signature: '(context?: unknown) => Promise<void>', description: 'Purges expired cookie entries' },
+			{ name: 'getKeyList', signature: '(context?: unknown) => Promise<string[]>', description: 'Lists active cookie cache keys' }
+		],
+		cachingSupported: true,
+		encryptionSupported: false,
+		recipe: `const cache = new CCookieCache({ sameSite: 'strict', path: '/app' })
+await cache.set('theme:mode', 'dark', 86400000)`
+	},
+	AEncryptionProvider: {
+		name: 'AEncryptionProvider',
+		description: 'Abstract base class for all Katlux cryptographic providers, enforcing envelope validation, KDF policy, AAD context binding, keyring rotation, and key memory hygiene.',
+		type: 'base',
+		constructorOptions: [
+			{ name: 'key', type: 'TCbcKeyProvider | IKeyPair', description: 'Default key material or key callback' },
+			{ name: 'kid', type: 'string', description: 'Active key identifier' },
+			{ name: 'keys', type: 'Record<string, TKeyProvider>', description: 'Multi-era keyring map for key rotation' },
+			{ name: 'activeKid', type: 'string', description: 'Active outbound key ID inside keys' },
+			{ name: 'allowedKids', type: 'string[]', description: 'Explicit decryption kid allow-list' },
+			{ name: 'strict', type: 'boolean', description: 'Fail-closed decryption and strict policy enforcement (default: true)' },
+			{ name: 'fields', type: 'string[]', description: 'Field names targeted for record-level encryption' },
+			{ name: 'aad', type: 'string | Uint8Array | ArrayBuffer', description: 'Additional Authenticated Data bound to ciphertext' }
+		],
+		methods: [
+			{ name: 'encrypt', signature: '(data: any, options?: IEncryptionContext) => Promise<IEncryptedPayload>', description: 'Encrypts payload or selected fields into an authenticated Katlux envelope' },
+			{ name: 'decrypt', signature: '(payload: any, options?: IEncryptionContext) => Promise<any>', description: 'Verifies metadata/AAD/tag and decrypts envelope back to original value' },
+			{ name: 'setDefaultKey', signature: '(key: TCbcKeyProvider | IKeyPair) => void', description: 'Replaces default key material and clears derived caches' },
+			{ name: 'setKeyring', signature: '(keys: Record<string, TKeyProvider>, activeKid?: string) => void', description: 'Updates multi-era keyring and active key identifier' },
+			{ name: 'warmupKey', signature: '(options?: IWarmableEncryptionContext) => Promise<void>', description: 'Pre-derives KDF key material for zero-latency first encryption' },
+			{ name: 'clearKeys', signature: '() => void', description: 'Wipes cached keys and zeroes buffers' },
+			{ name: 'isEncrypted', signature: 'static (payload: unknown) => boolean', description: 'Checks whether a value is a Katlux encrypted envelope' }
+		],
+		protectedMethods: [
+			{ name: '_assertSupportedEnvelopeAlgorithm', signature: 'protected abstract (alg?: string) => void', description: 'Validates envelope algorithm before decryption' },
+			{ name: '_resolveEncryptKeyMaterial', signature: 'protected abstract (options?: IEncryptionContext, session?: IEncryptRecordSession) => Promise<any>', description: 'Resolves sealing key material' },
+			{ name: '_sealPayload', signature: 'protected abstract (plaintextBytes, keyMaterial, aadBytes, options?) => Promise<IEncryptedPayload>', description: 'Seals plaintext bytes into authenticated envelope' },
+			{ name: '_resolveDecryptKeyMaterial', signature: 'protected abstract (payload, options?, session?) => Promise<any>', description: 'Resolves unsealing key material' },
+			{ name: '_unsealPayload', signature: 'protected abstract (payload, keyMaterial, aadBytes, options?) => Promise<ArrayBuffer | Uint8Array>', description: 'Unseals and authenticates ciphertext bytes' }
+		],
+		cachingSupported: false,
+		encryptionSupported: true,
+		recipe: `// Extend AEncryptionProvider to implement custom cipher backends, or use EncryptionProviderFactory.create(...)`
+	},
+	CWebCryptoAESCBCProvider: {
+		name: 'CWebCryptoAESCBCProvider',
+		description: 'Native Web Crypto AES-CBC-256 + HMAC-SHA-256 Encrypt-then-MAC provider with canonical length-framed MAC authentication over domain, algorithm, IV, ciphertext, and AAD.',
+		type: 'client',
+		constructorOptions: [
+			{ name: 'key (arg 1)', type: 'TCbcKeyProvider', description: 'Positional 1st argument: passphrase string, raw bytes, { encKey, macKey } pair, or callback' },
+			{ name: 'options.kid (arg 2)', type: 'string', description: 'Key version identifier' },
+			{ name: 'options.kdf (arg 2)', type: "'pbkdf2' | 'hkdf' | 'none'", description: "KDF strategy (default: 'pbkdf2')" },
+			{ name: 'options.kdfIterations (arg 2)', type: 'number', description: 'PBKDF2 iterations (default: 600,000, range [1,000, 1,000,000])' }
+		],
+		methods: [
+			{ name: 'create', signature: 'static (options?: ICWebCryptoAESCBCOptions & { key?: TCbcKeyProvider }) => CWebCryptoAESCBCProvider', description: 'Options-object factory constructor' },
+			{ name: 'encrypt', signature: '(data: any, options?: IEncryptionContext) => Promise<IEncryptedPayload>', description: 'Encrypts payload with AES-CBC-256 and authenticates with HMAC-SHA-256' },
+			{ name: 'decrypt', signature: '(payload: any, options?: IEncryptionContext) => Promise<any>', description: 'Verifies HMAC tag in constant time before decrypting AES-CBC ciphertext' },
+			{ name: 'clearKeys', signature: '() => void', description: 'Wipes derived encryption and MAC key caches' },
+			{ name: 'buildMacPayload', signature: 'static (iv, ciphertext, aadBytes?, alg?) => Uint8Array', description: 'Constructs length-prefixed canonical MAC input' }
+		],
+		cachingSupported: false,
+		encryptionSupported: true,
+		recipe: `const cbcCipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.AES_CBC,
+  key: process.env.LEGACY_CIPHER_KEY!,
+  kid: 'legacy-v1'
+})
+const envelope = await cbcCipher.encrypt({ token: 'secret' })`
+	},
+	CRSAEncryptionProvider: {
+		name: 'CRSAEncryptionProvider',
+		description: 'Hybrid RSA-OAEP (4096/2048) + AES-GCM-256 encryption provider with SPKI/PKCS#8 PEM support and optional fail-closed ECDSA sender signature verification.',
+		type: 'hybrid',
+		constructorOptions: [
+			{ name: 'publicKey / recipientPublicKey', type: 'CryptoKey', description: 'Recipient RSA-OAEP public key for encryption' },
+			{ name: 'privateKey / recipientPrivateKey', type: 'CryptoKey', description: 'Recipient RSA-OAEP private key for decryption' },
+			{ name: 'senderSigningPrivateKey', type: 'CryptoKey', description: 'Optional ECDSA private key to sign outbound envelopes' },
+			{ name: 'senderVerifyPublicKey', type: 'CryptoKey', description: 'Optional ECDSA public key to enforce fail-closed sender verification' }
+		],
+		methods: [
+			{ name: 'create', signature: 'static (options?: IRSAProviderCreateOptions) => CRSAEncryptionProvider', description: 'Options-object factory constructor' },
+			{ name: 'encrypt', signature: '(data: any, options?: IEncryptionContext) => Promise<IEncryptedPayload>', description: 'Wraps random 256-bit DEK with RSA-OAEP and encrypts payload with AES-GCM' },
+			{ name: 'decrypt', signature: '(payload: any, options?: IEncryptionContext) => Promise<any>', description: 'Unwraps DEK using recipientPrivateKey and verifies sender signature if configured' },
+			{ name: 'setPublicKey', signature: '(key?: CryptoKey) => void', description: 'Sets recipient RSA public key' },
+			{ name: 'setPrivateKey', signature: '(key?: CryptoKey) => void', description: 'Sets recipient RSA private key' },
+			{ name: 'clearKeys', signature: '() => void', description: 'Clears public/private keys and batch key caches' }
+		],
+		cachingSupported: false,
+		encryptionSupported: true,
+		recipe: `const rsaCipher = EncryptionProviderFactory.create({
+  algorithm: EEncryptionAlgorithm.RSA_OAEP_4096_AES_GCM_256,
+  recipientPublicKey: keypair.publicKey,
+  recipientPrivateKey: keypair.privateKey
+})
+const envelope = await rsaCipher.encrypt({ doc: 'confidential' })`
+	},
+	CSearchIndex: {
+		name: 'CSearchIndex',
+		description: 'In-memory searchable encryption index evaluating HMAC-SHA256 blind-index tokens, trigram substring tokens, and deterministic shadow range buckets over encrypted rows using bounded HMAC memoization, compact interned Uint32Array token IDs, and chunked non-blocking indexing.',
+		type: 'client',
+		constructorOptions: [
+			{ name: 'keyMaterial (arg 1)', type: 'TKeyProvider', description: 'Dedicated HMAC key material (never share with DEK)' },
+			{ name: 'fields (arg 2)', type: 'string[]', description: 'Default indexed field names' },
+			{ name: 'options.blindIndexFields (arg 3)', type: 'string[]', description: 'Explicit opt-in fields for exact-match blind-index tokens' },
+			{ name: 'options.trigramFields (arg 3)', type: 'string[]', description: 'Explicit opt-in fields for trigram substring tokens' },
+			{ name: 'options.rangeBuckets (arg 3)', type: 'Record<string, TRangeBucketConfig>', description: 'Shadow bucket configs for range operators (<, <=, >, >=, between)' },
+			{ name: 'options.maxTokenCacheSize (arg 3)', type: 'number', description: 'Bounded LRU cache size per token cache (trigram and term caches; default: 16384; 0 disables)' }
+		],
+		methods: [
+			{ name: 'indexRow', signature: '(row: TDataRow, plaintextFields?: Record<string, unknown>) => Promise<void>', description: 'Computes memoized HMAC search tokens and range buckets for one row' },
+			{ name: 'indexRows', signature: '(rows: TDataRow[], plaintextMap?: Map<TDataRow, Record<string, unknown>>, options?: { chunkSize?: number; yieldStrategy?: "microtask" | "timeout" }) => Promise<void>', description: 'Batch-indexes rows in bounded concurrent chunks with event-loop yields' },
+			{ name: 'createFilterEvaluator', signature: '(filter: IDataFilter | unknown) => Promise<((row: unknown) => boolean) | null>', description: 'Compiles a synchronous row evaluator over interned ciphertext tokens without decrypting rows' },
+			{ name: 'requiresPostVerification', signature: '(filter: IDataFilter) => boolean', description: 'Returns true when candidate matches require Stage-2 decryption verification (trigrams, range buckets)' },
+			{ name: 'setFields', signature: '(fields: string[]) => void', description: 'Replaces indexed field list and resets explicit selection' },
+			{ name: 'clearKeys', signature: '() => void', description: 'Purges HMAC key material and all memoized plaintext-to-token caches' },
+			{ name: 'dispose', signature: '() => void', description: 'Purges key material, token caches, intern tables, and all in-memory index structures' }
+		],
+		cachingSupported: false,
+		encryptionSupported: true,
+		recipe: `const searchIndex = new CSearchIndex(hmacKey, [], {
+  blindIndexFields: ['email'],
+  trigramFields: ['fullName']
+})
+await searchIndex.indexRows(encryptedRows)`
+	},
+	CWebCryptoStreamCipher: {
+		name: 'CWebCryptoStreamCipher',
+		description: 'Web Streams chunked AEAD cipher (KTLXSTRM v3) using AES-256-GCM, per-stream wrapped DEKs, deterministic 96-bit chunk nonces, and header AAD binding with constant memory.',
+		type: 'hybrid',
+		constructorOptions: [],
+		methods: [
+			{ name: 'createEncryptionStream', signature: 'static (options: IStreamEncryptionOptions) => IStreamWithBufferMetric<Uint8Array, Uint8Array>', description: 'Returns TransformStream encrypting chunks under KTLXSTRM v3 header' },
+			{ name: 'createDecryptionStream', signature: 'static (options: IStreamDecryptionOptions) => IStreamWithBufferMetric<Uint8Array, Uint8Array>', description: 'Returns TransformStream authenticating and decrypting KTLXSTRM v1-v3 streams' },
+			{ name: 'encryptBlob', signature: 'static (blob: Blob, options: IStreamEncryptionOptions) => Promise<Blob>', description: 'Encrypts a Blob/File using chunked streaming AEAD' },
+			{ name: 'decryptBlob', signature: 'static (blob: Blob, options: IStreamDecryptionOptions, mimeType?: string) => Promise<Blob>', description: 'Decrypts an encrypted Blob back into plaintext Blob' }
+		],
+		cachingSupported: false,
+		encryptionSupported: true,
+		recipe: `const encryptedStream = file.stream().pipeThrough(
+  CWebCryptoStreamCipher.createEncryptionStream({ key: wrappingKey, kid: 'v1', chunkSize: 65536 })
+)`
 	}
 }
 

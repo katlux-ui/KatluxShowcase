@@ -4,10 +4,12 @@ import type {
 	TKeyProvider,
 	ISearchIndexOptions,
 	ISearchIndexRowEntry,
+	ISearchIndexCompactEntry,
 	ISearchIndexEvalContext
 } from '../types'
 import type { IBlindIndexOptions, TRangeBucketConfig } from './types'
 import { CKeyManager } from './CKeyManager'
+import { getLruCacheEntry, setLruCacheEntry } from './cryptoUtils'
 import { normalizeFilter, evaluateFilter } from '../utils/filterLogic'
 import {
 	computeRangeBucket,
@@ -37,8 +39,12 @@ export {
 	type TSearchFilterNode,
 	type ISearchIndexOptions,
 	type ISearchIndexRowEntry,
+	type ISearchIndexCompactEntry,
 	type ISearchIndexEvalContext
 } from './searchIndex/searchIndexTypes'
+
+export const DEFAULT_SEARCH_INDEX_TOKEN_CACHE_MAX_SIZE = 16_384
+export const DEFAULT_SEARCH_INDEX_CHUNK_SIZE = 100
 
 /**
  * CSearchIndex provides deterministic blind indexing (HMAC-SHA256) and trigram token sets
@@ -47,7 +53,14 @@ export {
 export class CSearchIndex {
 	private _hmacKey?: CryptoKey
 	private _rawKeyMaterial?: TKeyProvider
-	private _index = new WeakMap<object, Map<string, ISearchIndexRowEntry>>()
+	private _index = new WeakMap<object, Record<string, ISearchIndexCompactEntry>>()
+	private _tokenToId = new Map<string, number>()
+	private _idToToken: string[] = ['']
+	private _trigramTokenCache = new Map<string, string>()
+	private _termTokenCache = new Map<string, string>()
+	private _inflightTokenCache = new Map<string, Promise<string>>()
+	private _keyEpoch = 0
+	private _maxTokenCacheSize: number = DEFAULT_SEARCH_INDEX_TOKEN_CACHE_MAX_SIZE
 	private _indexedFields: Set<string>
 	private _baseFields: Set<string>
 	private _blindIndexFields?: Set<string>
@@ -67,6 +80,9 @@ export class CSearchIndex {
 		this._baseFields = new Set(fields)
 		this._indexedFields = new Set(fields)
 		this.options = options || {}
+		if (typeof options?.maxTokenCacheSize === 'number' && Number.isFinite(options.maxTokenCacheSize) && options.maxTokenCacheSize >= 0) {
+			this._maxTokenCacheSize = Math.floor(options.maxTokenCacheSize)
+		}
 		if (options?.blindIndexFields !== undefined || options?.trigramFields !== undefined) {
 			this._explicitTokenFieldSelection = true
 			this._blindIndexFields = new Set((options.blindIndexFields ?? []).filter((f): f is string => typeof f === 'string' && f.length > 0))
@@ -261,6 +277,10 @@ export class CSearchIndex {
 	clearKeys(): void {
 		this._hmacKey = undefined
 		this._rawKeyMaterial = undefined
+		this._keyEpoch++
+		this._trigramTokenCache.clear()
+		this._termTokenCache.clear()
+		this._inflightTokenCache.clear()
 		CKeyManager.clearBlindIndexKeyCache()
 	}
 
@@ -268,6 +288,8 @@ export class CSearchIndex {
 	dispose(): void {
 		this.clearKeys()
 		this._index = new WeakMap()
+		this._tokenToId.clear()
+		this._idToToken = ['']
 		this._fieldBuckets.clear()
 		this._bucketToRows.clear()
 		this._decryptedRowResolver = undefined
@@ -277,6 +299,106 @@ export class CSearchIndex {
 		this.dispose()
 	}
 
+	private _internToken(token: string): number {
+		if (!token) return 0
+		let id = this._tokenToId.get(token)
+		if (id === undefined) {
+			id = this._idToToken.length
+			this._idToToken.push(token)
+			this._tokenToId.set(token, id)
+		}
+		return id
+	}
+
+	private _internTrigramIds(tokens: readonly string[]): Uint32Array | undefined {
+		if (tokens.length === 0) return undefined
+		const raw = new Uint32Array(tokens.length)
+		let count = 0
+		for (let i = 0; i < tokens.length; i++) {
+			const tok = tokens[i]
+			if (tok) {
+				raw[count++] = this._internToken(tok)
+			}
+		}
+		if (count === 0) return undefined
+		const slice = count === raw.length ? raw : raw.subarray(0, count)
+		slice.sort()
+		let write = 1
+		for (let i = 1; i < count; i++) {
+			if (slice[i] !== slice[write - 1]) {
+				slice[write++] = slice[i]
+			}
+		}
+		if (write === count && count === raw.length) {
+			return raw
+		}
+		return slice.slice(0, write)
+	}
+
+	private _buildTokenCacheKey(input: string, opts: IBlindIndexOptions): string | null {
+		if (this._maxTokenCacheSize <= 0) return null
+		if (typeof opts.normalizer === 'function' && opts.normalizer !== this.options.normalizer) {
+			return null
+		}
+		const type = opts.type ?? 'eq'
+		const field = opts.field ?? ''
+		const kid = opts.kid ?? ''
+		const locale = opts.locale ?? ''
+		const asciiFold = opts.asciiFold ? '1' : '0'
+		const version = opts.version ?? ''
+		const versionTag = opts.versionTag === true ? '1' : (typeof opts.versionTag === 'string' ? opts.versionTag : '')
+		const framing = (opts as { framing?: unknown }).framing ?? ''
+		if (!kid && !locale && asciiFold === '0' && version === '' && !versionTag && !framing) {
+			return `${type}\0${field}\0${input}`
+		}
+		return `${type}\0${field}\0${kid}\0${locale}\0${asciiFold}\0${version}\0${versionTag}\0${String(framing)}\0${input}`
+	}
+
+	private _computeBlindIndexMemoized(
+		input: string,
+		key: CryptoKey,
+		opts: IBlindIndexOptions,
+		cache: Map<string, string>
+	): Promise<string> | string {
+		const cacheKey = this._buildTokenCacheKey(input, opts)
+		if (cacheKey !== null) {
+			const cached = getLruCacheEntry(cache, cacheKey)
+			if (cached !== undefined) {
+				return cached
+			}
+			const inflight = this._inflightTokenCache.get(cacheKey)
+			if (inflight) {
+				return inflight
+			}
+		}
+
+		const epoch = this._keyEpoch
+		const promise = CKeyManager.computeBlindIndex(input, key, opts).then(
+			(tok) => {
+				if (cacheKey !== null) {
+					if (this._inflightTokenCache.get(cacheKey) === promise) {
+						this._inflightTokenCache.delete(cacheKey)
+					}
+					if (this._keyEpoch === epoch) {
+						setLruCacheEntry(cache, cacheKey, tok, this._maxTokenCacheSize)
+					}
+				}
+				return tok
+			},
+			(err) => {
+				if (cacheKey !== null && this._inflightTokenCache.get(cacheKey) === promise) {
+					this._inflightTokenCache.delete(cacheKey)
+				}
+				throw err
+			}
+		)
+
+		if (cacheKey !== null) {
+			this._inflightTokenCache.set(cacheKey, promise)
+		}
+		return promise
+	}
+
 	/**
 	 * Computes a deterministic HMAC-SHA256 token for a term.
 	 * Supports domain separation via field name or full IBlindIndexOptions.
@@ -284,11 +406,11 @@ export class CSearchIndex {
 	async computeToken(term: unknown, fieldOrOptions?: string | IBlindIndexOptions): Promise<string> {
 		const normalized = normalizeIndexTerm(term, this.options)
 		if (!normalized) return ''
-		const key = await this._getHmacKey()
-		const opts: IBlindIndexOptions | undefined = typeof fieldOrOptions === 'string'
+		const key = this._hmacKey ?? await this._getHmacKey()
+		const opts: IBlindIndexOptions = typeof fieldOrOptions === 'string'
 			? { ...this.options, field: fieldOrOptions, type: 'eq' }
 			: (fieldOrOptions ? { ...this.options, ...fieldOrOptions } : this.options)
-		return CKeyManager.computeBlindIndex(normalized, key, opts)
+		return await this._computeBlindIndexMemoized(normalized, key, opts, this._termTokenCache)
 	}
 
 	/**
@@ -299,19 +421,51 @@ export class CSearchIndex {
 		return this.computeToken(term, fieldOrOptions)
 	}
 
+	private async _computeTrigramTokenList(term: unknown, fieldOrOptions?: string | IBlindIndexOptions): Promise<string[]> {
+		const trigrams = extractTrigrams(term, this.options)
+		const key = this._hmacKey ?? await this._getHmacKey()
+		if (trigrams.length === 0) return []
+		const opts: IBlindIndexOptions = typeof fieldOrOptions === 'string'
+			? { ...this.options, field: fieldOrOptions, type: 'tri' }
+			: { ...this.options, type: 'tri', ...fieldOrOptions }
+
+		const results: string[] = new Array(trigrams.length)
+		let pendingIndices: number[] | undefined
+		let pendingPromises: Promise<string>[] | undefined
+
+		for (let i = 0; i < trigrams.length; i++) {
+			const res = this._computeBlindIndexMemoized(trigrams[i], key, opts, this._trigramTokenCache)
+			if (typeof res === 'string') {
+				results[i] = res
+			} else {
+				if (!pendingIndices) {
+					pendingIndices = []
+					pendingPromises = []
+				}
+				pendingIndices.push(i)
+				pendingPromises!.push(res)
+			}
+		}
+
+		if (pendingPromises && pendingIndices) {
+			const resolved = await Promise.all(pendingPromises)
+			for (let j = 0; j < pendingIndices.length; j++) {
+				results[pendingIndices[j]] = resolved[j]
+			}
+		}
+
+		return results
+	}
+
 	/**
 	 * Computes HMAC-SHA256 tokens for all trigrams of a term.
 	 * Supports domain separation via field name or full IBlindIndexOptions.
 	 */
 	async computeTrigramTokens(term: unknown, fieldOrOptions?: string | IBlindIndexOptions): Promise<Set<string>> {
-		const trigrams = extractTrigrams(term, this.options)
-		const key = await this._getHmacKey()
-		const opts: IBlindIndexOptions = typeof fieldOrOptions === 'string'
-			? { ...this.options, field: fieldOrOptions, type: 'tri' }
-			: { ...this.options, type: 'tri', ...fieldOrOptions }
-		const tokenList = await Promise.all(trigrams.map(tri => CKeyManager.computeBlindIndex(tri, key, opts)))
+		const tokenList = await this._computeTrigramTokenList(term, fieldOrOptions)
 		const tokens = new Set<string>()
-		for (const tok of tokenList) {
+		for (let i = 0; i < tokenList.length; i++) {
+			const tok = tokenList[i]
 			if (tok) tokens.add(tok)
 		}
 		return tokens
@@ -326,36 +480,42 @@ export class CSearchIndex {
 
 		let fieldMap = this._index.get(rowObj)
 		if (!fieldMap) {
-			fieldMap = new Map()
+			fieldMap = Object.create(null) as Record<string, ISearchIndexCompactEntry>
 			this._index.set(rowObj, fieldMap)
 		}
 
-		const fieldsToProcess = this._explicitTokenFieldSelection
-			? Array.from(this._indexedFields)
-			: (this._indexedFields.size > 0
-				? Array.from(this._indexedFields)
-				: Object.keys(plaintextFields || rowObj))
+		const fieldsToProcess: Iterable<string> = this._indexedFields.size > 0
+			? this._indexedFields
+			: Object.keys(plaintextFields || rowObj)
+		const rangeBuckets = this.options.rangeBuckets || this.options.shadowBuckets
 
 		for (const field of fieldsToProcess) {
 			const rawVal = plaintextFields && plaintextFields[field] !== undefined
 				? plaintextFields[field]
 				: rowObj[field]
 
-			const rangeBuckets = this.options.rangeBuckets || this.options.shadowBuckets
 			const bucketConfig = rangeBuckets?.[field]
 			const shouldBlindIndex = this.isFieldBlindIndexed(field)
 			const shouldTrigrams = this.isFieldTrigramIndexed(field)
 
 			if (rawVal !== undefined && rawVal !== null && !this._isEncryptedEnvelope(rawVal)) {
-				let token = ''
-				let trigrams = new Set<string>()
+				let tokenId = 0
+				let trigramIds: Uint32Array | undefined
 				if (shouldBlindIndex || shouldTrigrams) {
 					try {
-						if (shouldBlindIndex) {
-							token = await this.computeToken(rawVal, field)
-						}
-						if (shouldTrigrams) {
-							trigrams = await this.computeTrigramTokens(rawVal, field)
+						if (shouldBlindIndex && shouldTrigrams) {
+							const [tok, triList] = await Promise.all([
+								this.computeToken(rawVal, field),
+								this._computeTrigramTokenList(rawVal, field)
+							])
+							tokenId = tok ? this._internToken(tok) : 0
+							trigramIds = this._internTrigramIds(triList)
+						} else if (shouldBlindIndex) {
+							const tok = await this.computeToken(rawVal, field)
+							tokenId = tok ? this._internToken(tok) : 0
+						} else if (shouldTrigrams) {
+							const triList = await this._computeTrigramTokenList(rawVal, field)
+							trigramIds = this._internTrigramIds(triList)
 						}
 					} catch {
 						// Fallback when only rangeBuckets is active or rawKeyMaterial is a placeholder
@@ -371,26 +531,27 @@ export class CSearchIndex {
 				}
 
 				if (shouldBlindIndex || shouldTrigrams || bucket !== undefined) {
-					fieldMap.set(field, { token, trigrams, bucket })
+					fieldMap[field] = { tokenId, trigramIds, bucket }
 				}
 			} else if (this._isEncryptedEnvelope(rawVal)) {
 				const precomputedToken = shouldBlindIndex ? (rowObj[`${field}_bidx`] || rowObj[`${field}_token`]) : undefined
 				const precomputedTri = shouldTrigrams ? (rowObj[`${field}_trigrams`] || rowObj[`${field}_tri`]) : undefined
 				const precomputedBucket = rowObj[`${field}_bucket`] ?? rowObj[`${field}_bkt`]
 
-				const trigramsSet = new Set<string>()
+				const validTrigrams: string[] = []
 				if (Array.isArray(precomputedTri)) {
 					for (const t of precomputedTri) {
 						if (typeof t === 'string' && /^(?:[A-Za-z0-9._-]+:)?[a-f0-9]{64}$/.test(t)) {
-							trigramsSet.add(t)
+							validTrigrams.push(t)
 						}
 					}
 				}
+				const trigramIds = this._internTrigramIds(validTrigrams)
 
-				let validToken = ''
+				let tokenId = 0
 				if (typeof precomputedToken === 'string' && precomputedToken) {
 					if (/^(?:[A-Za-z0-9._-]+:)?[a-f0-9]{64}$/.test(precomputedToken)) {
-						validToken = precomputedToken
+						tokenId = this._internToken(precomputedToken)
 					} else {
 						console.warn(`[Katlux Providers] CSearchIndex: Ingested precomputed token for field "${field}" does not match valid 64-character lowercase hex format. Skipping.`)
 					}
@@ -402,8 +563,8 @@ export class CSearchIndex {
 					this._addBucketRow(field, bucket, rowObj)
 				}
 
-				if (validToken || trigramsSet.size > 0 || bucket !== undefined) {
-					fieldMap.set(field, { token: validToken, trigrams: trigramsSet, bucket })
+				if (tokenId > 0 || (trigramIds && trigramIds.length > 0) || bucket !== undefined) {
+					fieldMap[field] = { tokenId, trigramIds, bucket }
 				}
 			}
 		}
@@ -418,33 +579,76 @@ export class CSearchIndex {
 	}
 
 	/**
-	 * Indexes an array of rows.
+	 * Indexes an array of rows in bounded concurrent chunks with event-loop yields.
 	 */
-	async indexRows<TRow = TDataRow>(rows: TRow[], plaintextMap?: Map<TRow, Record<string, unknown>>): Promise<void> {
+	async indexRows<TRow = TDataRow>(
+		rows: TRow[],
+		plaintextMap?: Map<TRow, Record<string, unknown>>,
+		options?: { chunkSize?: number; yieldStrategy?: 'microtask' | 'timeout' }
+	): Promise<void> {
 		if (!rows || rows.length === 0) return
-		const results = await Promise.allSettled(rows.map(row => {
-			const plain = plaintextMap?.get(row)
-			return this.indexRow(row, plain)
-		}))
-		for (const res of results) {
-			if (res.status === 'rejected') {
-				console.warn('[Katlux Providers] CSearchIndex failed to index row:', res.reason)
+		const chunkSize = options?.chunkSize && options.chunkSize > 0
+			? Math.floor(options.chunkSize)
+			: DEFAULT_SEARCH_INDEX_CHUNK_SIZE
+		const yieldFn = options?.yieldStrategy === 'microtask'
+			? () => new Promise<void>(resolve => queueMicrotask(resolve))
+			: () => new Promise<void>(resolve => setTimeout(resolve, 0))
+
+		for (let offset = 0; offset < rows.length; offset += chunkSize) {
+			const end = Math.min(offset + chunkSize, rows.length)
+			const batch: Promise<void>[] = new Array(end - offset)
+			for (let i = offset; i < end; i++) {
+				const row = rows[i]
+				const plain = plaintextMap?.get(row)
+				batch[i - offset] = this.indexRow(row, plain)
+			}
+			const results = await Promise.allSettled(batch)
+			for (const res of results) {
+				if (res.status === 'rejected') {
+					console.warn('[Katlux Providers] CSearchIndex failed to index row:', res.reason)
+				}
+			}
+			if (end < rows.length) {
+				await yieldFn()
 			}
 		}
+	}
+
+	private _getCompactEntry(row: unknown, field: string): ISearchIndexCompactEntry | undefined {
+		if (!row || typeof row !== 'object') return undefined
+		const rowObj = row as TDataRow
+		const directMap = this._index.get(rowObj)
+		if (directMap && Object.hasOwn(directMap, field)) {
+			return directMap[field]
+		}
+		if (rowObj.data && typeof rowObj.data === 'object') {
+			const dataMap = this._index.get(rowObj.data)
+			if (dataMap && Object.hasOwn(dataMap, field)) {
+				return dataMap[field]
+			}
+		}
+		return undefined
 	}
 
 	/**
 	 * Returns the index entry for a given row and field.
 	 */
 	getEntry(row: unknown, field: string): ISearchIndexRowEntry | undefined {
-		if (!row || typeof row !== 'object') return undefined
-		const rowObj = row as TDataRow
-		const direct = this._index.get(rowObj)?.get(field)
-		if (direct) return direct
-		if (rowObj.data && typeof rowObj.data === 'object') {
-			return this._index.get(rowObj.data)?.get(field)
+		const compact = this._getCompactEntry(row, field)
+		if (!compact) return undefined
+		const token = compact.tokenId > 0 ? (this._idToToken[compact.tokenId] ?? '') : ''
+		const trigrams = new Set<string>()
+		if (compact.trigramIds) {
+			for (let i = 0; i < compact.trigramIds.length; i++) {
+				const tok = this._idToToken[compact.trigramIds[i]]
+				if (tok) trigrams.add(tok)
+			}
 		}
-		return undefined
+		return {
+			token,
+			trigrams,
+			bucket: compact.bucket
+		}
 	}
 
 	/**
@@ -509,6 +713,8 @@ export class CSearchIndex {
 			minSearchLength: this.minSearchLength,
 			indexedFields: this._indexedFields,
 			getEntry: (row, field) => this.getEntry(row, field),
+			getCompactEntry: (row, field) => this._getCompactEntry(row, field),
+			getTokenId: (token) => this._tokenToId.get(token) ?? 0,
 			getRowFieldValue: (row, key) => this._getRowFieldValue(row, key),
 			isFieldBlindIndexed: (field) => this.isFieldBlindIndexed(field),
 			isFieldTrigramIndexed: (field) => this.isFieldTrigramIndexed(field),

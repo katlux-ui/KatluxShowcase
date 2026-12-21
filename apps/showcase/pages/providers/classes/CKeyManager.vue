@@ -29,12 +29,13 @@ KTabs
 						const aesKey = await CKeyManager.generateAESKey(256, 'AES-GCM')
 						const base64Key = await CKeyManager.exportAESKey(aesKey)
 
-						// 2. Derive key from human passphrase using PBKDF2 (310,000 rounds)
-						const { key, salt } = await CKeyManager.deriveKey('user-passphrase', {
+						// 2. Derive key from human passphrase using PBKDF2 (600,000 rounds default)
+						const { key, salt, iterations } = await CKeyManager.deriveKey('user-passphrase', {
 						    kdf: 'pbkdf2',
-						    iterations: 310_000,
+						    iterations: 600_000,
 						    hash: 'SHA-256'
 						})
+						// Persist `salt` and `iterations` together for deterministic re-derivation
 
 						// 3. Wrap an Account Symmetric Key with AES-KW
 						const kek = await CKeyManager.generateAESKey(256, 'AES-KW')
@@ -171,8 +172,8 @@ KTabs
 						tr
 							td deriveKey
 							td
-								code deriveKey(passphrase: string, options: IKDFOptions): Promise&lt;{ key: CryptoKey; salt: string }&gt;
-							td Derives an AES-GCM key from a passphrase using PBKDF2 or HKDF.
+								code deriveKey(passphrase: string | Uint8Array | ArrayBuffer, options: IKDFOptions): Promise&lt;IDerivedKeyResult&gt;
+							td Derives an AES-GCM key from a passphrase using PBKDF2 or HKDF. Returns #[code { key, salt, iterations }] for #[code kdf: 'pbkdf2'] (or #[code { key, salt }] for #[code kdf: 'hkdf']) so callers can persist #[code salt] and #[code iterations] together.
 						tr
 							td deriveKeyFromSecret
 							td
@@ -181,17 +182,17 @@ KTabs
 						tr
 							td deriveAuthAndEncryptionKeys
 							td
-								code deriveAuthAndEncryptionKeys(password: string, salt?: Uint8Array | string, options?: IDerivationOptions): Promise&lt;IDomainDerivedKeys&gt;
-							td Two-stage domain-separated key derivation pipeline. PBKDF2 stretches password, then HKDF-Expand produces two mathematically isolated keys: #[code authKey] for authentication challenges and #[code encryptionKey] for AES-GCM data encryption.
+								code deriveAuthAndEncryptionKeys(password: string, salt?: Uint8Array | string, options?: IDeriveAuthAndEncryptionOptions): Promise&lt;IDomainDerivedKeys&gt;
+							td Two-stage domain-separated key derivation pipeline. PBKDF2 stretches password, then HKDF-Expand produces two mathematically isolated keys (#[code authKey] for authentication challenges and #[code encryptionKey] for AES-GCM data encryption) alongside #[code salt] and the resolved #[code iterations] count.
 						tr
 							td deriveBlindIndexHmacKey
 							td
 								code deriveBlindIndexHmacKey(keyMaterial: TKeyProvider | CryptoKey, options?: { kdfIterations?: number }): Promise&lt;CryptoKey&gt;
 							td
-								| Derives a domain-separated HMAC-SHA256 key for #[code CSearchIndex] blind indexing via PBKDF2 (default #[code 310,000] iterations) + HKDF.
+								| Derives a domain-separated HMAC-SHA256 key for #[code CSearchIndex] blind indexing via PBKDF2 (default #[code 600,000] iterations) + HKDF.
 								br
-								strong ⚠️ Edge / Serverless Warning: 
-								| Cloudflare Workers caps WebCrypto PBKDF2 at #[code 100,000] iterations — pass #[code { kdfIterations: 100_000 }] when deriving blind index keys on edge servers.
+								strong 💡 Edge / Serverless Recommendation (No Hardcoded Limit): 
+								| #[code @katlux/providers] does not hardcode an edge limit, so servers and serverless runtimes with higher CPU/crypto budgets can use #[code 600,000]+ iterations. For constrained edge runtimes (such as Cloudflare Workers, which caps WebCrypto PBKDF2 at #[code 100,000]), we recommend passing #[code { kdfIterations: 100_000 }] or a pre-imported #[code CryptoKey].
 
 			KPanel
 				template(#header) Digital Signatures &amp; Access Grants

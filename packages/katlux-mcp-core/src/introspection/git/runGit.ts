@@ -276,7 +276,7 @@ export function runGit(root: string, args: string[], opts: IRunGitOptions = {}):
 		if (context.hasPinnedGit) {
 			const configOutput = execFileSync(
 				'git',
-				[...GIT_SAFE_PREFIX_ARGS, 'config', '--local', '--list', '--name-only'],
+				[...GIT_SAFE_PREFIX_ARGS, 'config', '--local', '--list', '--name-only', '--includes'],
 				{
 					cwd: context.pinnedRoot,
 					timeout,
@@ -292,7 +292,12 @@ export function runGit(root: string, args: string[], opts: IRunGitOptions = {}):
 				.map(line => line.trim())
 				.find(key => {
 					const lower = key.toLowerCase()
-					return lower.startsWith('filter.') || lower.startsWith('gpg.')
+					return (
+						lower.startsWith('filter.') ||
+						lower.startsWith('gpg.') ||
+						lower.startsWith('include.') ||
+						lower.startsWith('includeif.')
+					)
 				})
 
 			if (forbiddenKey) {
@@ -300,7 +305,7 @@ export function runGit(root: string, args: string[], opts: IRunGitOptions = {}):
 					ok: false,
 					stdout: '',
 					reason: 'error',
-					errorMessage: `Security Error: Repository git config contains forbidden "${forbiddenKey}" setting (filter.* and gpg.* are rejected).`
+					errorMessage: `Security Error: Repository git config contains forbidden "${forbiddenKey}" setting (filter.*, gpg.*, include.*, and includeIf.* are rejected).`
 				}
 			}
 		}

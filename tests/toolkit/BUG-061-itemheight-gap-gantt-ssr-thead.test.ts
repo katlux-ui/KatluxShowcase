@@ -4,8 +4,8 @@ import { computed, ref, nextTick } from 'vue'
 import { useVirtualScroll } from '#toolkit/composables/useVirtualScroll'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
 import { useKGanttLogic } from '#toolkit/components/KGantt/KGantt.logic'
-import KDataIteratorDefault from '#toolkit/presets/default/components/KDataIterator/KDataIterator.vue'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDataIteratorGlobal from '#toolkit/components/KDatatable/KDataIterator.global.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 import { CTreeClientDataProvider } from '#providers/DataProvider/CTreeClientDataProvider'
 import { EDataFilterOperator } from '#providers/types'
@@ -61,7 +61,7 @@ describe('BUG-061: Toolkit Virtual Scroll Dynamic itemHeight, gap, thead offset 
 			expect(vd.totalHeight.value).toBe(1200)
 
 			// Mount KDatatable with itemHeight function
-			const wrapper = mount(KDatatableDefault, {
+			const wrapper = mount(KDatatableGlobal, {
 				props: {
 					dataProvider: dp,
 					virtualScroll: true,
@@ -82,7 +82,7 @@ describe('BUG-061: Toolkit Virtual Scroll Dynamic itemHeight, gap, thead offset 
 			const dp = new CFlatClientDataProvider({ pageSize: 10 })
 			await dp.setData(items)
 
-			const wrapper = mount(KDataIteratorDefault, {
+			const wrapper = mount(KDataIteratorGlobal, {
 				props: {
 					dataProvider: dp,
 					virtualScroll: true,
@@ -106,7 +106,7 @@ describe('BUG-061: Toolkit Virtual Scroll Dynamic itemHeight, gap, thead offset 
 			const dp = new CFlatClientDataProvider({ pageSize: 5 })
 			await dp.setData(items)
 
-			const wrapper = mount(KDataIteratorDefault, {
+			const wrapper = mount(KDataIteratorGlobal, {
 				props: {
 					dataProvider: dp,
 					virtualScroll: true,
@@ -134,7 +134,7 @@ describe('BUG-061: Toolkit Virtual Scroll Dynamic itemHeight, gap, thead offset 
 			// Pitches: 65, 45, 65, 45, 65, 45 -> sum = 330
 			const dynamicFn = (row: any, idx: number) => (idx % 2 === 0 ? 50 : 30)
 
-			const wrapper = mount(KDataIteratorDefault, {
+			const wrapper = mount(KDataIteratorGlobal, {
 				props: {
 					dataProvider: dp,
 					virtualScroll: true,

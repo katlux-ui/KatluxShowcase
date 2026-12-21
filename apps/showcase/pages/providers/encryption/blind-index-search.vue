@@ -26,6 +26,7 @@ KTabs
 							li #[strong Zero Database Plaintext]: Searches operate strictly on one-way cryptographic tokens.
 							li #[strong Query Filter Rewriting]: Transforms standard #[code { field: { email: 'alice@securesuite.io' } }] into candidate token sets using #[code EDataFilterOperator.In] across all keyring KIDs.
 							li #[strong Turkish &amp; Unicode Normalization]: Normalizes accents and locale rules (dotted/dotless 'i', case folding) before token hashing.
+							li #[strong Versioned Token &amp; Scheme Tracking]: Persists #[code *_bidx_version] and #[code *_bidx_scheme] metadata so #[code reencryptDataset] can detect and re-tokenize stale or legacy-unframed blind indexes across Katlux alpha releases (see the #[NuxtLink(to="/providers/encryption/migration") Version Migration Guide]).
 							li #[strong High-Entropy Only (Threat Model)]: Blind indexing leaks frequency distributions. Never apply to low-cardinality columns (gender, status, booleans). See the #[strong Field Suitability] tab for full matrix.
 
 					KPanel
@@ -134,19 +135,19 @@ KTabs
 						.strategy-header
 							strong Standard AES-256-GCM Envelope Encryption
 							span.entropy-badge High or Low Entropy
-						p.strategy-desc #[strong Suitable For:] Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, rich text payloads (#[code medical_notes], #[code api_secret], #[code cvv]).
+						p.strategy-desc #[strong Suitable For:] Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, national IDs / SSNs / tax IDs, phone numbers, rich text payloads (#[code medical_notes], #[code api_secret], #[code cvv], #[code ssn], #[code tax_id], #[code national_id], #[code phone_number]).
 						p.strategy-query #[strong Queries:] None (direct ciphertext storage only; decrypted in client memory or authorized application layer).
-						p.strategy-leakage #[strong Information Leakage:] Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis.
+						p.strategy-leakage #[strong Information Leakage:] Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis and offline enumeration.
 						p.strategy-rec #[strong Recommendation:] #[strong Gold standard for confidential data]. Use whenever fields do not require server-side filtering, searching, or indexing.
 
 					.matrix-card
 						.strategy-header
 							strong Blind Index Equality Token (HMAC-SHA256)
 							span.entropy-badge.warning High Entropy Only
-						p.strategy-desc #[strong Suitable For:] High-entropy unique / semi-unique identifiers: #[code email], #[code ssn], #[code tax_id], #[code phone_number], #[code national_id], #[code uuid].
+						p.strategy-desc #[strong Suitable For:] Genuinely high-entropy, unguessable unique identifiers: #[code email], random #[code uuid], #[code external_token_id].
 						p.strategy-query #[strong Queries:] Exact match (#[code ==], #[code !=], #[code IN], #[code NOT IN]) via B-Tree index on #[code *_bidx].
 						p.strategy-leakage #[strong Information Leakage:] Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable.
-						p.strategy-rec #[strong Recommendation:] #[strong Use strictly for high-entropy unique identifiers]. Always isolate the HMAC key from the DEK. Never apply to low-cardinality fields.
+						p.strategy-rec #[strong Recommendation:] #[strong Use strictly for genuinely high-entropy unique identifiers]. Always isolate the HMAC key from the DEK. Never apply to low-cardinality fields or structured/bounded identifiers (national IDs, SSNs, tax IDs, phone numbers), whose predictable formats expose deterministic tokens to offline enumeration attacks.
 
 					.matrix-card
 						.strategy-header
@@ -159,7 +160,7 @@ KTabs
 
 					.matrix-card
 						.strategy-header
-							strong Deterministic Shadow-Bucket Range Index (RFC-001 / TASK-031 / DEBT-042)
+							strong Deterministic Shadow-Bucket Range Index
 							span.entropy-badge Low to Medium Entropy
 						p.strategy-desc #[strong Suitable For:] Coarse dates (#[code created_date_bucket] by year/quarter), non-PII metrics, or broad compliant financial bands.
 						p.strategy-query #[strong Queries:] Range queries (#[code >], #[code <], #[code >=], #[code <=], #[code BETWEEN]) on discretized bucket tokens (#[code ERR_BUCKET_STEP_TOO_NARROW] below width 100).
@@ -212,7 +213,8 @@ KTabs
 				p
 					| Client-side data providers (#[code CFlatClientDataProvider], #[code CTreeClientDataProvider]) #[strong never hold bulk decrypted data in memory]:
 				ul
-					li #[strong Encrypted Ingest]: The entire dataset remains AES-256 ciphertext in #[code allData] in browser RAM.
+					li #[strong Encrypted Ingest]: The entire dataset remains AES-256 ciphertext in #[code allData] in browser RAM, with client-side #[code CSearchIndex] indexing chunked across event-loop ticks to avoid UI stalls.
+					li #[strong Compact Token Interning &amp; Bounded Memoization]: #[code CSearchIndex] deduplicates repeated #[code (field, trigram)] and #[code (field, term)] HMAC-SHA256 derivations via bounded LRU caches (#[code maxTokenCacheSize], default #[code 16384], purged on #[code clearKeys()]/#[code dispose()]) and stores compact interned #[code Uint32Array] token IDs inside a #[code WeakMap] instead of duplicating 64-char hex strings per row.
 					li #[strong Ciphertext Filtering]: Filtering operates on cryptographic HMAC tokens and bucket tags via #[code CSearchIndex].
 					li #[strong On-The-Fly Decryption]: Only the requested visible page slice (e.g. 20 rows) is decrypted during #[code loadPageData()].
 					li #[strong False-Positive Pruning]: Decrypted page rows are immediately pruned via #[code verifyDecryptedRows()] to eliminate candidate bucket overflows.

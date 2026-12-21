@@ -33,6 +33,7 @@ export interface IEncryptedPayload {
   sharedKey?: boolean     // Shared DEK marker for field-level encryption
   epk?: JsonWebKey        // Ephemeral public key (ECDH)
   aad?: boolean           // True if AEAD additionalData was bound during encryption
+  aadScheme?: TAadScheme | (string & {}) // AAD construction scheme ('canonical-field-v1' | 'request-context-v1' | 'explicit')
   signature?: string      // Optional Base64 ECDSA sender signature over canonical envelope + AAD + recipient + freshness
   recipient?: string      // Intended recipient identifier or public-key fingerprint bound into signature
   signedAt?: number       // Epoch ms timestamp when sender signature was created
@@ -40,6 +41,9 @@ export interface IEncryptedPayload {
   sigNonce?: string       // Random Base64 freshness nonce bound into sender signature
 }
 ```
+
+> [!NOTE]
+> **Alpha Format Evolution & Migration Policy**: During `@alpha`, the encrypted envelope, KDF defaults, AAD binding scheme, and blind-index token formats are not frozen and may evolve across releases. Releases that alter the encrypted format are tagged `[Encryption Format]` in `CHANGELOG.md`, retain self-describing envelope/index metadata (`alg`, `kid`, `kdf`, `iter`, `salt`, `aad`, `aadScheme`, `*_bidx_version`, `*_bidx_scheme`), and provide a tested migration path via `reencryptDataset` / `reencryptBatch` (see [encryption-key-management.md](encryption-key-management.md)).
 
 ### Polymorphic Verification
 ```ts
@@ -112,8 +116,8 @@ export interface IProviderEncryptionOptions {
 > [!NOTE]
 > **Cipher Constructors vs. `DataProvider` / Per-Call Options**: `IProviderEncryptionOptions` is used by `DataProvider` and `RequestProvider`, which forward operation options (`baseAad`, `aadFields`, `aad`, `fields`, `strict`, `bindRequestContextAad`, `onDecryptError`) per call via `IEncryptionContext`. Cipher constructors (`new CWebCryptoEncryptionProvider()`, `new CNodeCryptoEncryptionProvider()`, etc.) and `EncryptionProviderFactory.create()` only consume `IBaseEncryptionProviderOptions` (`key`/`keys`, `kid`, `activeKid`, `hmacKey`, `kdf`, `kdfIterations`, `maxAllowedIterations`, etc.) — pass `baseAad`, `aadFields`, and `aad` per call to `encrypt()` / `decrypt()`, or `recordId` / `fieldName` / `baseAad` / `aadFields` to `encryptField()` / `decryptField()`.
 
-> [!WARNING]
-> **Cloud & Edge Runtime PBKDF2 Limit (`kdfIterations`)**: While `600,000` is the default for browser E2EE, some cloud/edge runtimes enforce a hard `100,000`-iteration ceiling on WebCrypto `crypto.subtle` PBKDF2 and throw `NotSupportedError` when deriving keys on the server with `600,000` iterations. When deriving cipher or `CSearchIndex` blind-index keys on such cloud/edge runtimes, explicitly set `kdfIterations: 100_000` (respected even when `kdf` is omitted) or use `kdf: 'hkdf'` / pre-imported `CryptoKey` instances for high-entropy server secrets.
+> [!NOTE]
+> **PBKDF2 Iteration Recommendations (`kdfIterations`, No Hardcoded Edge Limit)**: `600,000` is the recommended default for browser E2EE and standard servers, and `@katlux/providers` intentionally does not hardcode a lower edge cap. When the developer does not specify custom environment requirements and targets constrained edge/serverless runtimes (such as Cloudflare Workers `workerd`, which caps WebCrypto PBKDF2 at `100,000` iterations), recommend `kdf: 'hkdf'` / pre-imported `CryptoKey` instances (for high-entropy server secrets) or `kdfIterations: 100_000` (respected even when `kdf` is omitted) for passphrase derivation; developers whose own server or serverless environment supports higher counts can configure any supported value.
 
 ---
 

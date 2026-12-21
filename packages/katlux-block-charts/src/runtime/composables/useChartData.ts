@@ -14,9 +14,14 @@ export interface IUseChartDataOptions {
 	/**
 	 * When true (default for server providers with `fetchAll()`), automatically requests
 	 * the full unpaginated dataset from server providers (e.g. by invoking `provider.fetchAll()`).
+	 * Accepts a static boolean, Ref<boolean>, or getter `() => boolean`.
 	 * Set to `false` to opt out and use paginated data only.
 	 */
-	fetchAll?: boolean
+	fetchAll?: boolean | Ref<boolean> | (() => boolean)
+	/**
+	 * Optional callback invoked when the resolved error state changes (or starts non-null).
+	 */
+	onError?: (error: string | null) => void
 }
 
 /**
@@ -222,8 +227,15 @@ export function useChartData<T = TChartRecord>(
 		}
 	}
 
+	const resolveFetchAll = (): boolean => {
+		const raw = options?.fetchAll
+		if (typeof raw === 'function') return raw() !== false
+		if (isRef(raw)) return raw.value !== false
+		return raw !== false
+	}
+
 	const shouldFetchAll = (provider: TProviderValue): boolean => {
-		return options?.fetchAll !== false && Boolean(provider && typeof provider.fetchAll === 'function')
+		return resolveFetchAll() && Boolean(provider && typeof provider.fetchAll === 'function')
 	}
 
 	const triggerFetchAll = (provider: TProviderValue, fetchOptions?: { disableCache?: boolean }): Promise<void> => {
@@ -322,6 +334,30 @@ export function useChartData<T = TChartRecord>(
 		watch(dataProvider, setupSubscription, { immediate: true })
 	} else {
 		setupSubscription()
+	}
+
+	if (isRef(options?.fetchAll) || typeof options?.fetchAll === 'function') {
+		watch(resolveFetchAll, (enabled, prevEnabled) => {
+			if (enabled === prevEnabled) return
+			const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
+			if (!enabled) {
+				cancelInFlightFetchAll()
+				fetchAllError = null
+				updateItems()
+			} else if (provider) {
+				lastQuerySignature = getQuerySignature(provider)
+				triggerFetchAll(provider)
+				updateItems()
+			}
+		})
+	}
+
+	if (options?.onError) {
+		watch(error, (err, prev) => {
+			if (err !== prev && (err !== null || prev !== undefined)) {
+				options.onError!(err)
+			}
+		}, { immediate: true })
 	}
 
 	if (getCurrentInstance()) {

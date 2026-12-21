@@ -6,17 +6,77 @@ import {
 	getScopeCharBudget,
 	resolveInspectBudgetProfile,
 	formatComponentDefinitionLine,
+	formatSfcSectionsLine,
 	formatUntrustedSourceSnippet,
 	extractSourceSnippet
 } from './formatting.js'
 import { getGitHistory } from './git.js'
 import { getTableAlterations, getTableSeedCount } from './helpers.js'
-import type { ISliceCollection } from './sliceCollector.js'
+import type { ISliceCollection, ISliceStyleEntry } from './sliceCollector.js'
 import type {
 	IWorkspaceIndex,
 	IComponentUsageFact,
-	IProviderFact
+	IProviderFact,
+	IRouteContract,
+	IStyleRefLocation
 } from '../../introspection/types.js'
+
+function formatStyleRefList(refs: IStyleRefLocation[], maxShown: number): string {
+	if (refs.length === 0) return 'none'
+	const shown = refs.slice(0, maxShown).map(r => {
+		const lineSuffix = r.line > 0 ? `:L${r.line}` : ''
+		const scopedSuffix = r.scoped ? ' [scoped]' : ''
+		return `${r.filePath}${lineSuffix}${scopedSuffix}`
+	})
+	const extra = refs.length > maxShown ? `, +${refs.length - maxShown} more` : ''
+	return `${shown.join(', ')}${extra}`
+}
+
+function formatStyleEntryLabel(entry: ISliceStyleEntry): string {
+	switch (entry.kind) {
+		case 'token':
+			return `token: ${entry.name}`
+		case 'class':
+			return `class: .${entry.name}`
+		case 'scss-var':
+			return `scss-var: ${entry.name}`
+		case 'scss-mixin':
+			return `scss-mixin: @mixin ${entry.name}`
+	}
+}
+
+function formatStyleWarningSuffix(entry: ISliceStyleEntry): string {
+	if (!entry.diagnostics || entry.diagnostics.length === 0) return ''
+	const first = entry.diagnostics[0]
+	if (first.kind === 'undefined-token') {
+		return ' [warning: undefined token — consumed via var() with no definition]'
+	}
+	if (first.kind === 'unused-scoped-class') {
+		const locs = entry.diagnostics.slice(0, 3).map(d => `${d.filePath}:L${d.line}`).join(', ')
+		return ` [warning: unused scoped class at ${locs}]`
+	}
+	if (first.kind === 'undefined-scss-var') {
+		return ' [warning: undefined SCSS variable]'
+	}
+	return ' [warning: undefined SCSS mixin]'
+}
+
+function formatRouteContractLine(c: IRouteContract): string {
+	const parts: string[] = []
+	if (c.bodyType && c.bodyFields?.length) parts.push(`body: ${c.bodyType} { ${c.bodyFields.join(', ')} }`)
+	else if (c.bodyType) parts.push(`body: ${c.bodyType}`)
+	else if (c.bodyFields?.length) parts.push(`body: { ${c.bodyFields.join(', ')} }`)
+
+	if (c.queryType && c.queryParams?.length) parts.push(`query: ${c.queryType} { ${c.queryParams.join(', ')} }`)
+	else if (c.queryType) parts.push(`query: ${c.queryType}`)
+	else if (c.queryParams?.length) parts.push(`query: { ${c.queryParams.join(', ')} }`)
+
+	if (c.pathParams?.length) parts.push(`params: ${c.pathParams.join(', ')}`)
+	if (c.zodSchemas?.length) parts.push(`schemas: ${c.zodSchemas.join(', ')}`)
+	if (c.responseType) parts.push(`response: ${c.responseType}`)
+	if (c.statusCodes?.length) parts.push(`status: ${c.statusCodes.join(', ')}`)
+	return parts.join(' | ')
+}
 
 export interface ISliceItem {
 	leadLines: string[]
@@ -125,7 +185,11 @@ export function renderSliceOutput(
 		finalAutoImports,
 		finalProvideInjects,
 		finalI18nCalls,
-		finalLocaleKeys
+		finalLocaleKeys,
+		finalStyleEntries,
+		finalPackageManifests,
+		finalPackageDeps,
+		finalCircularImports
 	} = collected
 
 	if (format === 'json') {
@@ -146,6 +210,10 @@ export function renderSliceOutput(
 				i18nCalls: finalI18nCalls.length > 0 ? finalI18nCalls : undefined,
 				localeKeys: finalLocaleKeys.length > 0 ? finalLocaleKeys : undefined,
 				tokens: allMatchedTokens,
+				styles: finalStyleEntries.length > 0 ? finalStyleEntries : undefined,
+				packageManifests: finalPackageManifests.length > 0 ? finalPackageManifests : undefined,
+				packageDependencies: finalPackageDeps.length > 0 ? finalPackageDeps : undefined,
+				circularImports: finalCircularImports.length > 0 ? finalCircularImports : undefined,
 				relatedTests: sortedRelatedTests.length > 0 ? sortedRelatedTests : undefined,
 				relatedTestDetails: relatedTestDetails.length > 0 ? relatedTestDetails : undefined,
 				untestedModifiedSymbols: untestedModifiedSymbols.length > 0 ? untestedModifiedSymbols : undefined,
@@ -180,21 +248,9 @@ export function renderSliceOutput(
 		const leadLines: string[] = [`  ${def.file} (${def.kind})`]
 		const defLine = formatComponentDefinitionLine(def.declaredProps, def.declaredEmits, def.declaredSlots)
 		if (defLine) leadLines.push(`    definition: ${defLine}`)
-		const sectionParts: string[] = []
-		if (def.templateRange) {
-			sectionParts.push(`<template L${def.templateRange[0]}-L${def.templateRange[1]}>`)
-		}
-		if (def.scriptRange) {
-			const scriptLabel = def.scriptIsSetup ? 'script setup' : 'script'
-			sectionParts.push(`<${scriptLabel} L${def.scriptRange[0]}-L${def.scriptRange[1]}>`)
-		}
-		if (def.styleRanges && def.styleRanges.length > 0) {
-			for (const sr of def.styleRanges) {
-				sectionParts.push(`<style L${sr[0]}-L${sr[1]}>`)
-			}
-		}
-		if (sectionParts.length > 0) {
-			leadLines.push(`    sections: ${sectionParts.join(' ')}`)
+		const sectionsLine = formatSfcSectionsLine(def.templateRange, def.scriptRange, def.scriptIsSetup, def.styleRanges)
+		if (sectionsLine) {
+			leadLines.push(`    sections: ${sectionsLine}`)
 		}
 		if (def.usedBy && def.usedBy.length > 15) {
 			leadLines.push(`    usedBy: ${def.usedBy.length} files (top 5: ${def.usedBy.slice(0, 5).join(', ')})`)
@@ -321,12 +377,64 @@ export function renderSliceOutput(
 
 	const routeItems: ISliceItem[] = []
 	if (finalRoutes.length > 0) {
-		for (const { file, route: r } of finalRoutes) {
-			let line = `  ${file} -> ${r.method || 'ALL'} ${r.path}`
+		const providerRouteCallerIds = new Set<string>()
+		for (const p of finalProviders) {
+			if (p.fact.apiUrl?.routeFilePath) {
+				providerRouteCallerIds.add(`${p.file}#${p.fact.name}`)
+			}
+		}
+
+		for (const { file, route: r, usedBy, tables } of finalRoutes) {
+			const rangeSuffix =
+				r.lineStart && r.lineEnd && r.framework && r.framework !== 'nuxt'
+					? ` [L${r.lineStart}-L${r.lineEnd}]`
+					: ''
+			const fwSuffix = r.framework && r.framework !== 'nuxt' ? ` (${r.framework})` : ''
+			const contractLine = r.contract ? formatRouteContractLine(r.contract) : ''
+			const inlineContract = contractLine && contractLine.length <= 56 ? ` [${contractLine}]` : ''
+			let line = `  ${file}${rangeSuffix} -> ${r.method || 'ALL'} ${r.path}${fwSuffix}${inlineContract}`
 			if (r.usesDataFilter) {
 				line += ` (uses Katlux IDataFilter / pagination server utilities)`
 			}
-			routeItems.push({ leadLines: [line] })
+			const leadLines: string[] = [line]
+			const detailLines: string[] = []
+			const isPrimaryRoute = seedFiles.has(file) || r.path.toLowerCase().includes(targetLower)
+
+			const filteredUsedBy = usedBy?.filter(u => !providerRouteCallerIds.has(u))
+			if (filteredUsedBy && filteredUsedBy.length > 0) {
+				const usedByLine =
+					filteredUsedBy.length > 8
+						? `    usedBy: ${filteredUsedBy.length} callers (top 5: ${filteredUsedBy.slice(0, 5).join(', ')})`
+						: `    usedBy: ${filteredUsedBy.join(', ')}`
+				if (isPrimaryRoute) leadLines.push(usedByLine)
+				else detailLines.push(usedByLine)
+			}
+
+			if (contractLine && !inlineContract) {
+				if (isPrimaryRoute) leadLines.push(`    contract: ${contractLine}`)
+				else detailLines.push(`    contract: ${contractLine}`)
+			}
+
+			if (tables && tables.length > 0) {
+				const tablesLine = `    tables: ${tables.join(', ')}`
+				if (isPrimaryRoute) leadLines.push(tablesLine)
+				else detailLines.push(tablesLine)
+			}
+
+			let codeSnippet: string | undefined
+			if (includeCode && r.lineStart && r.lineEnd) {
+				const maxSnippetLines =
+					effectiveLimit <= 3 ? budgetCfg.narrowSnippetLines : budgetCfg.maxSnippetLines
+				const boundedEnd = Math.min(r.lineEnd, r.lineStart + maxSnippetLines - 1)
+				const code = extractSourceSnippet(index.root, file, r.lineStart, boundedEnd)
+				if (code) codeSnippet = formatUntrustedSourceSnippet(file, r.lineStart, boundedEnd, 'ts', code)
+			}
+
+			routeItems.push({
+				leadLines,
+				detailLines: detailLines.length > 0 ? detailLines : undefined,
+				codeSnippet
+			})
 		}
 		structuredSections.push({ title: 'Server API Routes:', items: routeItems })
 	}
@@ -335,7 +443,7 @@ export function renderSliceOutput(
 	const typeFooters: string[] = []
 	if (finalTypes.length > 0) {
 		const limitedTypes = finalTypes.slice(0, effectiveLimit)
-		for (const { file, type: t } of limitedTypes) {
+		for (const { file, type: t, usedBy, memberUsedBy } of limitedTypes) {
 			const dep = t.deprecated ? ` [deprecated: ${t.deprecated}]` : ''
 			let leadLine: string
 			if (t.kind === 'function') {
@@ -350,11 +458,36 @@ export function renderSliceOutput(
 			}
 			const leadLines = [leadLine]
 			const detailLines: string[] = []
+			const formatUsedBy = (list: string[], indent: string): string =>
+				list.length > 8
+					? `${indent}usedBy: ${list.length} callers (top 5: ${list.slice(0, 5).join(', ')})`
+					: `${indent}usedBy: ${list.join(', ')}`
+
+			if (usedBy && usedBy.length > 0) {
+				const usedByLine = formatUsedBy(usedBy, '    ')
+				if (seedFiles.has(file) || t.name.toLowerCase().includes(targetLower)) {
+					leadLines.push(usedByLine)
+				} else {
+					detailLines.push(usedByLine)
+				}
+			}
+
 			if (t.members && t.members.length > 0) {
-				for (const m of t.members.slice(0, 5)) {
+				const prioritizedMembers = t.members.length > 5
+					? [...t.members].sort((a, b) => {
+							const aMatch = a.name.toLowerCase().includes(targetLower) ? 2 : (memberUsedBy?.[a.name] ? 1 : 0)
+							const bMatch = b.name.toLowerCase().includes(targetLower) ? 2 : (memberUsedBy?.[b.name] ? 1 : 0)
+							return bMatch - aMatch
+						})
+					: t.members
+				for (const m of prioritizedMembers.slice(0, 5)) {
 					const rangeStr = (m.lineStart && m.lineEnd) ? ` [L${m.lineStart}-L${m.lineEnd}]` : ''
 					if (m.signature) detailLines.push(`    ${m.name}${m.signature}${rangeStr}`)
 					else if (m.type) detailLines.push(`    ${m.name}: ${m.type}${rangeStr}`)
+					const mUsedBy = memberUsedBy?.[m.name]
+					if (mUsedBy && mUsedBy.length > 0) {
+						detailLines.push(formatUsedBy(mUsedBy, '      '))
+					}
 				}
 			}
 			let codeSnippet: string | undefined
@@ -431,7 +564,109 @@ export function renderSliceOutput(
 	}
 
 	const styleItems: ISliceItem[] = []
-	if (allMatchedTokens.length > 0 || matchedClasses.size > 0) {
+	const styleFooters: string[] = []
+	if (finalStyleEntries.length > 0) {
+		const isStyleSymbolQuery =
+			targetLower.startsWith('--') ||
+			targetLower.startsWith('.') ||
+			targetLower.startsWith('$') ||
+			targetLower.startsWith('@mixin ') ||
+			targetLower.startsWith('@include ')
+		const isStylesheetSlice = targetLower.endsWith('.css') || targetLower.endsWith('.scss')
+		const classTargetLower = targetLower.startsWith('.') ? targetLower.slice(1) : targetLower
+		const mixinTargetLower = targetLower.startsWith('@mixin ')
+			? targetLower.slice(7).trim()
+			: targetLower.startsWith('@include ')
+				? targetLower.slice(9).trim()
+				: targetLower
+
+		const isExactEntryMatch = (e: ISliceStyleEntry): boolean => {
+			const n = e.name.toLowerCase()
+			if (e.kind === 'class') return classTargetLower.length >= 2 && n === classTargetLower
+			if (e.kind === 'scss-mixin') return mixinTargetLower.length >= 2 && n === mixinTargetLower
+			return targetLower.length >= 2 && n === targetLower
+		}
+		const isSubEntryMatch = (e: ISliceStyleEntry): boolean => {
+			const n = e.name.toLowerCase()
+			if (e.kind === 'class') return classTargetLower.length >= 2 && n.includes(classTargetLower)
+			if (e.kind === 'scss-mixin') return mixinTargetLower.length >= 2 && n.includes(mixinTargetLower)
+			return targetLower.length >= 2 && n.includes(targetLower)
+		}
+
+		const hasAnyDirectStyleMatch =
+			isStyleSymbolQuery ||
+			isStylesheetSlice ||
+			finalStyleEntries.some(e => isExactEntryMatch(e))
+		const maxStyleItems = hasAnyDirectStyleMatch
+			? Math.max(10, Math.min(20, effectiveLimit * 2))
+			: 3
+
+		const coveredTokens = new Set<string>()
+		const coveredClasses = new Set<string>()
+
+		for (const entry of finalStyleEntries.slice(0, maxStyleItems)) {
+			if (entry.kind === 'token') coveredTokens.add(entry.name)
+			if (entry.kind === 'class') coveredClasses.add(entry.name)
+
+			const label = formatStyleEntryLabel(entry)
+			const warnSuffix = formatStyleWarningSuffix(entry)
+			const defLine = `    definedIn: ${formatStyleRefList(entry.definedIn, 5)}`
+			const useLine = `    usedIn: ${formatStyleRefList(entry.usedIn, 6)}`
+
+			const isDirectMatch =
+				isStylesheetSlice ||
+				isExactEntryMatch(entry) ||
+				(isStyleSymbolQuery && isSubEntryMatch(entry))
+			const hasWarnings = Boolean(entry.diagnostics && entry.diagnostics.length > 0)
+
+			const leadLines = isDirectMatch
+				? [`  - ${label}${warnSuffix}`, defLine, useLine]
+				: [`  - ${label}`]
+			const detailLines: string[] = []
+
+			let codeSnippet: string | undefined
+			if (includeCode && (isDirectMatch || hasWarnings)) {
+				const snippetRef = entry.definedIn[0] || entry.usedIn.find(u => u.line > 0)
+				if (snippetRef && snippetRef.line > 0) {
+					const sStart = Math.max(1, snippetRef.line - 2)
+					const sEnd = snippetRef.line + 2
+					const code = extractSourceSnippet(index.root, snippetRef.filePath, sStart, sEnd)
+					if (code) {
+						const lang = snippetRef.filePath.endsWith('.vue')
+							? 'vue'
+							: snippetRef.filePath.endsWith('.scss')
+								? 'scss'
+								: 'css'
+						codeSnippet = formatUntrustedSourceSnippet(snippetRef.filePath, sStart, sEnd, lang, code)
+					}
+				}
+			}
+
+			styleItems.push({
+				leadLines,
+				detailLines: detailLines.length > 0 ? detailLines : undefined,
+				codeSnippet
+			})
+		}
+
+		if (hasAnyDirectStyleMatch || isStylesheetSlice) {
+			for (const tok of allMatchedTokens.slice(0, 8)) {
+				if (!coveredTokens.has(tok)) styleItems.push({ leadLines: [`  - token: ${tok}`] })
+			}
+			for (const cls of Array.from(matchedClasses).slice(0, 8)) {
+				if (!coveredClasses.has(cls)) styleItems.push({ leadLines: [`  - class: .${cls}`] })
+			}
+		}
+
+		if (hasAnyDirectStyleMatch && finalStyleEntries.length > maxStyleItems) {
+			styleFooters.push(`  … and ${finalStyleEntries.length - maxStyleItems} more style symbols`)
+		}
+		structuredSections.push({
+			title: 'Stylings & Design Tokens:',
+			items: styleItems,
+			footerLines: styleFooters.length > 0 ? styleFooters : undefined
+		})
+	} else if (allMatchedTokens.length > 0 || matchedClasses.size > 0) {
 		const lines: string[] = []
 		for (const tok of allMatchedTokens.slice(0, 8)) lines.push(`  - token: ${tok}`)
 		for (const cls of Array.from(matchedClasses).slice(0, 8)) lines.push(`  - class: .${cls}`)
@@ -552,6 +787,105 @@ export function renderSliceOutput(
 		structuredSections.push({ title: 'Related Tests:', items: testItems, footerLines: testFooters })
 	}
 
+	if (finalPackageManifests.length > 0) {
+		const manifestItems: ISliceItem[] = []
+		const isScriptsFilter = targetLower === 'scripts' || targetLower === 'npm-scripts'
+		for (const m of finalPackageManifests.slice(0, Math.max(5, effectiveLimit))) {
+			const headerLabel = m.name
+				? `  ${m.manifestPath} (${m.name}${m.version ? `@${m.version}` : ''})`
+				: `  ${m.manifestPath}`
+			const leadLines = [headerLabel]
+			const detailLines: string[] = []
+
+			const matchingScripts = !isScriptsFilter && !m.manifestPath.toLowerCase().includes(targetLower) && !(m.name && m.name.toLowerCase().includes(targetLower))
+				? m.scripts.filter(
+						s => s.name.toLowerCase().includes(targetLower) || s.command.toLowerCase().includes(targetLower)
+					)
+				: m.scripts
+			const scriptsToShow = (matchingScripts.length > 0 ? matchingScripts : m.scripts).slice(0, Math.max(12, effectiveLimit))
+			for (const s of scriptsToShow) {
+				const lineStr = s.line ? ` [L${s.line}]` : ''
+				leadLines.push(`    script ${s.name}: ${s.command}${lineStr}`)
+			}
+			if (m.scripts.length > scriptsToShow.length) {
+				detailLines.push(`    … and ${m.scripts.length - scriptsToShow.length} more script(s)`)
+			}
+			detailLines.push(
+				`    dependencies: ${m.dependencies.length} runtime, ${m.devDependencies.length} dev, ${m.peerDependencies.length} peer`
+			)
+			manifestItems.push({
+				leadLines,
+				detailLines: detailLines.length > 0 ? detailLines : undefined
+			})
+		}
+		structuredSections.push({ title: 'Package Manifests & Scripts:', items: manifestItems })
+	}
+
+	if (finalPackageDeps.length > 0) {
+		const depItems: ISliceItem[] = []
+		const depFooters: string[] = []
+		const maxDeps = Math.max(12, effectiveLimit * 2)
+		const maxConsumersPerPkg = Math.max(25, effectiveLimit * 2)
+		for (const dep of finalPackageDeps.slice(0, maxDeps)) {
+			const declStr =
+				dep.declarations.length > 0
+					? dep.declarations
+							.map(d => `${d.manifestPath} (${d.kind}@${d.versionRange})${d.line ? `:L${d.line}` : ''}`)
+							.join(', ')
+					: 'none [warning: missing from package.json]'
+			const usedShown = dep.usedIn.slice(0, maxConsumersPerPkg)
+			const usedStr =
+				usedShown.length > 0
+					? usedShown
+							.map(u => {
+								if (u.specifiers.length === 0) return u.filePath
+								const specs = u.specifiers.slice(0, 4).join(', ')
+								const moreSpecs = u.specifiers.length > 4 ? ', …' : ''
+								return `${u.filePath} (${specs}${moreSpecs})`
+							})
+							.join(', ') + (dep.usedIn.length > usedShown.length ? ` (+${dep.usedIn.length - usedShown.length} more)` : '')
+					: 'none'
+			const leadLines = [
+				`  - ${dep.packageName}`,
+				`    declaredIn: ${declStr}`,
+				`    usedIn (${dep.usedIn.length}): ${usedStr}`
+			]
+			const detailLines: string[] = []
+			if (dep.diagnostics) {
+				for (const d of dep.diagnostics) {
+					detailLines.push(`    [warning] ${d.message}`)
+				}
+			}
+			depItems.push({
+				leadLines,
+				detailLines: detailLines.length > 0 ? detailLines : undefined
+			})
+		}
+		if (finalPackageDeps.length > maxDeps) {
+			depFooters.push(`  … and ${finalPackageDeps.length - maxDeps} more package dependency entries`)
+		}
+		structuredSections.push({
+			title: 'Package Dependencies:',
+			items: depItems,
+			footerLines: depFooters.length > 0 ? depFooters : undefined
+		})
+	}
+
+	if (finalCircularImports.length > 0) {
+		const cycleItems: ISliceItem[] = finalCircularImports.slice(0, Math.max(10, effectiveLimit)).map(c => ({
+			leadLines: [`  - [warning] ${c.files.join(' -> ')}`]
+		}))
+		const cycleFooters =
+			finalCircularImports.length > Math.max(10, effectiveLimit)
+				? [`  … and ${finalCircularImports.length - Math.max(10, effectiveLimit)} more circular import chain(s)`]
+				: undefined
+		structuredSections.push({
+			title: 'Circular Imports:',
+			items: cycleItems,
+			footerLines: cycleFooters
+		})
+	}
+
 	const taskItems: ISliceItem[] = []
 	const annotationLines: string[] = []
 
@@ -595,6 +929,38 @@ export function renderSliceOutput(
 		if (gitItems.length > 0) {
 			structuredSections.push({ title: 'Recent Git Commits:', items: gitItems })
 		}
+	}
+
+	if (structuredSections.length === 0 && orderedMatchedFiles.length > 0) {
+		const fileItems: ISliceItem[] = []
+		const shownFiles = orderedMatchedFiles.slice(0, effectiveLimit)
+		for (const f of shownFiles) {
+			const rec = index.files.get(f)
+			const kindLabel = rec?.facts.kind || 'other'
+			const linesLabel = rec?.lineCount !== undefined ? `, ${rec.lineCount} lines` : ''
+			let codeSnippet: string | undefined
+			if (includeCode) {
+				const maxLines = effectiveLimit <= 3 ? budgetCfg.narrowSnippetLines : budgetCfg.maxSnippetLines
+				const code = extractSourceSnippet(index.root, f, 1, maxLines)
+				if (code) {
+					const lang = f.endsWith('.md') ? 'md' : f.endsWith('.json') ? 'json' : f.endsWith('.vue') ? 'vue' : 'ts'
+					codeSnippet = formatUntrustedSourceSnippet(f, 1, maxLines, lang, code)
+				}
+			}
+			fileItems.push({
+				leadLines: [`  ${f} (${kindLabel}${linesLabel})`],
+				codeSnippet
+			})
+		}
+		const fileFooters =
+			orderedMatchedFiles.length > shownFiles.length
+				? [`  … and ${orderedMatchedFiles.length - shownFiles.length} more matched file(s)`]
+				: undefined
+		structuredSections.push({
+			title: 'Matched Files:',
+			items: fileItems,
+			footerLines: fileFooters
+		})
 	}
 
 	const sliceCharBudget = Math.max(200, getScopeCharBudget('slice', includeCode) - 64)

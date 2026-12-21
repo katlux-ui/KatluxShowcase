@@ -128,6 +128,12 @@
         "description": "Data provider or raw data array"
       },
       {
+        "name": "fetchAll",
+        "type": "boolean",
+        "default": "true",
+        "description": "Automatically fetches full unpaginated dataset from server providers via fetchAll(); set to false to opt out and use paginated data only"
+      },
+      {
         "name": "xField",
         "type": "string",
         "default": "'x'",
@@ -206,9 +212,39 @@
         "description": "Label displayed on Y axis"
       }
     ],
-    "slots": [],
-    "events": [],
-    "example": "KAreaChart"
+    "slots": [
+      {
+        "name": "#tooltip",
+        "description": "Custom tooltip content for hovered points"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered when data loading fails"
+      }
+    ],
+    "events": [
+      {
+        "name": "click-point",
+        "description": "Triggered when a data point is clicked"
+      },
+      {
+        "name": "hover-point",
+        "description": "Triggered when hovering over a data point"
+      },
+      {
+        "name": "zoom-change",
+        "description": "Emitted on chart zoom"
+      },
+      {
+        "name": "pan-change",
+        "description": "Emitted on chart pan"
+      },
+      {
+        "name": "error",
+        "description": "Emitted when data fetching fails or clears on reload"
+      }
+    ],
+    "example": "<template lang=\"pug\">\nKAreaChart(\n  :dataProvider=\"trafficProvider\"\n  xField=\"day\"\n  yField=\"sessions\"\n  seriesField=\"source\"\n  :stacked=\"true\"\n  :zoomable=\"true\"\n  xAxisTitle=\"Date\"\n  yAxisTitle=\"Sessions\"\n)\n</template>\n\n<script setup lang=\"ts\">\nconst trafficProvider = new CFlatClientDataProvider({ pageSize: -1 })\ntrafficProvider.setData([\n  { day: 'Mon', sessions: 420, source: 'Organic' },\n  { day: 'Tue', sessions: 560, source: 'Organic' },\n  { day: 'Mon', sessions: 210, source: 'Direct' },\n  { day: 'Tue', sessions: 290, source: 'Direct' }\n])\n</script>"
   },
   "KBarChart": {
     "name": "KBarChart",
@@ -220,6 +256,12 @@
         "type": "ADataProvider | Record<string, unknown>[]",
         "default": "undefined",
         "description": "Data source"
+      },
+      {
+        "name": "fetchAll",
+        "type": "boolean",
+        "default": "true",
+        "description": "Automatically fetches full unpaginated dataset from server providers via fetchAll(); set to false to opt out and use paginated data only"
       },
       {
         "name": "categoryField",
@@ -306,9 +348,39 @@
         "description": "Label on Y axis"
       }
     ],
-    "slots": [],
-    "events": [],
-    "example": "KBarChart"
+    "slots": [
+      {
+        "name": "#tooltip",
+        "description": "Custom tooltip content for hovered bars"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered when data loading fails"
+      }
+    ],
+    "events": [
+      {
+        "name": "click-point",
+        "description": "Triggered when a bar is clicked"
+      },
+      {
+        "name": "hover-point",
+        "description": "Triggered when hovering over a bar"
+      },
+      {
+        "name": "zoom-change",
+        "description": "Emitted on chart zoom"
+      },
+      {
+        "name": "pan-change",
+        "description": "Emitted on chart pan"
+      },
+      {
+        "name": "error",
+        "description": "Emitted when data fetching fails or clears on reload"
+      }
+    ],
+    "example": "<template lang=\"pug\">\nKBarChart(\n  :dataProvider=\"salesProvider\"\n  categoryField=\"quarter\"\n  valueField=\"total\"\n  groupField=\"channel\"\n  orientation=\"vertical\"\n  mode=\"clustered\"\n  :zoomable=\"true\"\n  xAxisTitle=\"Quarter\"\n  yAxisTitle=\"Sales ($)\"\n)\n</template>\n\n<script setup lang=\"ts\">\nconst salesProvider = new CFlatClientDataProvider({ pageSize: -1 })\nsalesProvider.setData([\n  { quarter: 'Q1', total: 42000, channel: 'Online' },\n  { quarter: 'Q2', total: 51000, channel: 'Online' },\n  { quarter: 'Q1', total: 28000, channel: 'Retail' },\n  { quarter: 'Q2', total: 33000, channel: 'Retail' }\n])\n</script>"
   },
   "KBulkActions": {
     "name": "KBulkActions",
@@ -360,7 +432,7 @@
     ],
     "slots": [],
     "events": [],
-    "example": "KBulkActions"
+    "example": "<template lang=\"pug\">\nKBulkActions(\n  :bulkActions=\"bulkActions\"\n  :selectedRows=\"selectedRows\"\n  :selectAll=\"selectAll\"\n  :unselectedRows=\"unselectedRows\"\n  :filter=\"activeFilter\"\n  :datasetRows=\"ordersProvider.allData\"\n  idKey=\"id\"\n)\n</template>\n\n<script setup lang=\"ts\">\nimport { ref } from 'vue'\n\nconst ordersProvider = new CFlatClientDataProvider({ pageSize: 20 })\nconst selectedRows = ref<Record<string, unknown>[]>([])\nconst unselectedRows = ref<Record<string, unknown>[]>([])\nconst selectAll = ref(false)\nconst activeFilter = ref<IDataFilter | null>(null)\n\nconst bulkActions: IKDatatableAction[] = [\n  {\n    label: 'Archive Selected',\n    type: 'danger',\n    action: (rows, isAllSelected, filter) => {\n      if (isAllSelected) console.log('Archive matching filter', filter, rows.unselectedRowKeys)\n      else console.log('Archive keys', rows.selectedRowKeys)\n    }\n  }\n]\n</script>"
   },
   "KButton": {
     "name": "KButton",
@@ -998,7 +1070,7 @@
         "name": "v-model:currentPage / currentPage / page",
         "type": "number",
         "default": "1",
-        "description": "Current active page with two-way binding (page is supported as an alias, including on initial mount)"
+        "description": "Current active page with two-way sync to provider in paged mode, or derived virtual window page with scrollToIndex seeking when virtualScroll: true (page is supported as an alias, including on initial mount)"
       },
       {
         "name": "v-model:pageSize / pageSize / itemsPerPage",
@@ -1028,13 +1100,49 @@
         "name": "selectAllScope",
         "type": "'page' | 'dataset'",
         "default": "'page'",
-        "description": "Scope for select-all toggle. Defaults to 'dataset' when virtualScroll: true"
+        "description": "Scope for select-all toggle. Automatically defaults/overrides to 'dataset' when virtualScroll: true"
       },
       {
         "name": "v-model:filter / filter",
         "type": "IDataFilter | null",
         "default": "undefined",
         "description": "Active data provider filter with two-way sync"
+      },
+      {
+        "name": "virtualScroll",
+        "type": "boolean",
+        "default": "false",
+        "description": "Enables virtual DOM windowing for large collections"
+      },
+      {
+        "name": "itemHeight",
+        "type": "number | ((row: TDataRow, index: number) => number)",
+        "default": "60",
+        "description": "Fixed or per-item dynamic height in pixels for virtual window calculations"
+      },
+      {
+        "name": "gap",
+        "type": "number",
+        "default": "10",
+        "description": "Gap between items in pixels (combined with itemHeight into virtual pitch height)"
+      },
+      {
+        "name": "viewportHeight",
+        "type": "number",
+        "default": "500",
+        "description": "Viewport container height in pixels for virtual scroll window"
+      },
+      {
+        "name": "buffer",
+        "type": "number",
+        "default": "5",
+        "description": "Extra items rendered above and below the visible viewport"
+      },
+      {
+        "name": "urlPageParam",
+        "type": "string",
+        "default": "undefined",
+        "description": "Optional URL query parameter name for syncing controlled pagination with the browser URL"
       },
       {
         "name": "v-model:layout / layout",
@@ -1059,6 +1167,10 @@
       {
         "name": "#row",
         "description": "Custom template for each data item"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered for failed virtual window items or failed dataset loads"
       }
     ],
     "events": [
@@ -1174,7 +1286,7 @@
         "name": "v-model:currentPage / currentPage",
         "type": "number",
         "default": "undefined",
-        "description": "Current page number with two-way sync to provider"
+        "description": "Current page number with two-way sync to provider in paged mode, or derived virtual window page with scrollToIndex seeking when virtualScroll: true"
       },
       {
         "name": "v-model:pageSize / pageSize",
@@ -1226,9 +1338,9 @@
       },
       {
         "name": "itemHeight",
-        "type": "number",
-        "default": "40",
-        "description": "Row height in pixels for virtual scroll window calculations"
+        "type": "number | ((row: TDataRow, index: number) => number)",
+        "default": "40 (default) / 50 (modern)",
+        "description": "Row height in pixels (or dynamic per-row callback) for virtual scroll window calculations"
       },
       {
         "name": "viewportHeight",
@@ -1251,6 +1363,10 @@
       {
         "name": "#header-[field]",
         "description": "Custom header renderer"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered for failed virtual rows or failed dataset loads"
       }
     ],
     "events": [
@@ -1287,7 +1403,7 @@
         "description": "Emitted when selectAllScope changes"
       }
     ],
-    "example": "KDatatable"
+    "example": "<template lang=\"pug\">\n.batch-status-panel(v-if=\"provider.isBatchLoading\")\n  span.badge Loading batches in background...\n  span.progress {{ provider.batchProgress?.loaded }} / {{ provider.batchProgress?.total }} rows ({{ provider.batchProgress?.percent }}%)\n\nKDatatable(\n  :dataProvider=\"provider\"\n  :visibleFields=\"['id', 'name', 'email', 'role', 'city']\"\n  :columnHeaders=\"{ id: 'ID', name: 'Full Name', email: 'Email', role: 'Role', city: 'City' }\"\n)\n</template>\n\n<script setup lang=\"ts\">\nimport { CAPIFlatClientDataProvider, ECacheStrategy } from '@katlux/providers'\n\n// Client-side provider with sequential batch streaming\nconst provider = new CAPIFlatClientDataProvider({\n  pageSize: 10,\n  batchSize: 50, // Fetches ?pageNumber=1&pageSize=50 immediately, then streams remaining batches\n  cacheStrategy: ECacheStrategy.ServerSession,\n  onBatchLoaded: (event) => {\n    console.log(`Batch ${event.pageNumber} ingested: ${event.totalLoaded}/${event.rowCount} rows`)\n  }\n})\nprovider.setAPIUrl('/api/exampleDataList')\n</script>"
   },
   "KDatePicker": {
     "name": "KDatePicker",
@@ -1800,6 +1916,12 @@
         "description": "Data source"
       },
       {
+        "name": "fetchAll",
+        "type": "boolean",
+        "default": "true",
+        "description": "Automatically fetches full unpaginated dataset from server providers via fetchAll(); set to false to opt out and use paginated data only"
+      },
+      {
         "name": "rowField",
         "type": "string",
         "default": "'row'",
@@ -1860,9 +1982,31 @@
         "description": "Label on vertical axis"
       }
     ],
-    "slots": [],
-    "events": [],
-    "example": "KLineChart(\n  :dataProvider=\"salesProvider\"\n  xField=\"date\"\n  yField=\"revenue\"\n  seriesField=\"channel\"\n  :animated=\"true\"\n  :zoomable=\"true\"\n)"
+    "slots": [
+      {
+        "name": "#tooltip",
+        "description": "Custom tooltip content for hovered cells"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered when data loading fails"
+      }
+    ],
+    "events": [
+      {
+        "name": "click-point",
+        "description": "Triggered when a heatmap cell is clicked"
+      },
+      {
+        "name": "hover-point",
+        "description": "Triggered when hovering over a heatmap cell"
+      },
+      {
+        "name": "error",
+        "description": "Emitted when data fetching fails or clears on reload"
+      }
+    ],
+    "example": "<template lang=\"pug\">\nKHeatMap(\n  :dataProvider=\"activityProvider\"\n  rowField=\"day\"\n  columnField=\"hour\"\n  valueField=\"commits\"\n  :showLegend=\"true\"\n  xAxisTitle=\"Hour of Day\"\n  yAxisTitle=\"Day of Week\"\n)\n</template>\n\n<script setup lang=\"ts\">\nconst activityProvider = new CFlatClientDataProvider({ pageSize: -1 })\nactivityProvider.setData([\n  { day: 'Mon', hour: '09:00', commits: 14 },\n  { day: 'Mon', hour: '14:00', commits: 27 },\n  { day: 'Tue', hour: '09:00', commits: 19 },\n  { day: 'Tue', hour: '14:00', commits: 31 }\n])\n</script>"
   },
   "KHourSelect": {
     "name": "KHourSelect",
@@ -1999,6 +2143,12 @@
         "description": "Data provider or raw array of data points"
       },
       {
+        "name": "fetchAll",
+        "type": "boolean",
+        "default": "true",
+        "description": "Automatically fetches full unpaginated dataset from server providers via fetchAll(); set to false to opt out and use paginated data only"
+      },
+      {
         "name": "xField",
         "type": "string",
         "default": "'x'",
@@ -2071,9 +2221,39 @@
         "description": "Label displayed on Y axis"
       }
     ],
-    "slots": [],
-    "events": [],
-    "example": "KLineChart"
+    "slots": [
+      {
+        "name": "#tooltip",
+        "description": "Custom tooltip content for hovered points"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered when data loading fails"
+      }
+    ],
+    "events": [
+      {
+        "name": "click-point",
+        "description": "Triggered when a data point is clicked"
+      },
+      {
+        "name": "hover-point",
+        "description": "Triggered when hovering over a data point"
+      },
+      {
+        "name": "zoom-change",
+        "description": "Emitted on chart zoom"
+      },
+      {
+        "name": "pan-change",
+        "description": "Emitted on chart pan"
+      },
+      {
+        "name": "error",
+        "description": "Emitted when data fetching fails or clears on reload"
+      }
+    ],
+    "example": "<template lang=\"pug\">\nKLineChart(\n  :dataProvider=\"revenueProvider\"\n  xField=\"month\"\n  yField=\"revenue\"\n  seriesField=\"region\"\n  :animated=\"true\"\n  :zoomable=\"true\"\n  xAxisTitle=\"Month\"\n  yAxisTitle=\"Revenue ($)\"\n)\n</template>\n\n<script setup lang=\"ts\">\nconst revenueProvider = new CFlatClientDataProvider({ pageSize: -1 })\nrevenueProvider.setData([\n  { month: 'Jan', revenue: 12400, region: 'EMEA' },\n  { month: 'Feb', revenue: 15800, region: 'EMEA' },\n  { month: 'Jan', revenue: 18200, region: 'NA' },\n  { month: 'Feb', revenue: 21500, region: 'NA' }\n])\n</script>"
   },
   "KLoader": {
     "name": "KLoader",
@@ -2266,6 +2446,12 @@
         "type": "number",
         "default": "10",
         "description": "Maximum numeric page buttons shown"
+      },
+      {
+        "name": "urlPageParam",
+        "type": "string",
+        "default": "undefined",
+        "description": "Optional URL query parameter name to synchronize the active page with the router (emits update:currentPage, update:modelValue, and change on URL navigation in controlled mode)"
       }
     ],
     "slots": [],
@@ -2366,6 +2552,12 @@
         "description": "Data source"
       },
       {
+        "name": "fetchAll",
+        "type": "boolean",
+        "default": "true",
+        "description": "Automatically fetches full unpaginated dataset from server providers via fetchAll(); set to false to opt out and use paginated data only"
+      },
+      {
         "name": "labelField",
         "type": "string",
         "default": "'label'",
@@ -2414,9 +2606,31 @@
         "description": "Chart title"
       }
     ],
-    "slots": [],
-    "events": [],
-    "example": "KPieChart"
+    "slots": [
+      {
+        "name": "#tooltip",
+        "description": "Custom tooltip content for hovered slices"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered when data loading fails"
+      }
+    ],
+    "events": [
+      {
+        "name": "click-point",
+        "description": "Triggered when a slice is clicked"
+      },
+      {
+        "name": "hover-point",
+        "description": "Triggered when hovering over a slice"
+      },
+      {
+        "name": "error",
+        "description": "Emitted when data fetching fails or clears on reload"
+      }
+    ],
+    "example": "<template lang=\"pug\">\nKPieChart(\n  :dataProvider=\"shareProvider\"\n  labelField=\"segment\"\n  valueField=\"amount\"\n  :donut=\"true\"\n  :showLegend=\"true\"\n  title=\"Revenue Share\"\n)\n</template>\n\n<script setup lang=\"ts\">\nconst shareProvider = new CFlatClientDataProvider({ pageSize: -1 })\nshareProvider.setData([\n  { segment: 'Enterprise', amount: 54000 },\n  { segment: 'Mid-Market', amount: 31000 },\n  { segment: 'Self-Serve', amount: 15000 }\n])\n</script>"
   },
   "KProductList": {
     "name": "KProductList",
@@ -2502,7 +2716,7 @@
         "description": "Emitted when page size changes"
       }
     ],
-    "example": "KProductList"
+    "example": "<template lang=\"pug\">\nKProductList(\n  :dataProvider=\"catalogProvider\"\n  layout=\"grid\"\n  :gridColumns=\"4\"\n  :rowActions=\"productActions\"\n  v-model:currentPage=\"page\"\n  v-model:pageSize=\"pageSize\"\n)\n</template>\n\n<script setup lang=\"ts\">\nimport { ref } from 'vue'\nimport type { KProductRowAction } from '@katlux/block-ecommerce/types'\n\nconst page = ref(1)\nconst pageSize = ref(12)\nconst catalogProvider = new CAPIFlatServerDataProvider({ url: '/api/products', pageSize: 12 })\nconst productActions: KProductRowAction[] = [\n  { label: 'Add to Cart', type: 'primary', action: (item) => console.log('Add', item.id) }\n]\n</script>"
   },
   "KScatterChart": {
     "name": "KScatterChart",
@@ -2514,6 +2728,12 @@
         "type": "ADataProvider | Record<string, unknown>[]",
         "default": "undefined",
         "description": "Data source"
+      },
+      {
+        "name": "fetchAll",
+        "type": "boolean",
+        "default": "true",
+        "description": "Automatically fetches full unpaginated dataset from server providers via fetchAll(); set to false to opt out and use paginated data only"
       },
       {
         "name": "xField",
@@ -2600,9 +2820,39 @@
         "description": "Label on Y axis"
       }
     ],
-    "slots": [],
-    "events": [],
-    "example": "KScatterChart"
+    "slots": [
+      {
+        "name": "#tooltip",
+        "description": "Custom tooltip content for hovered points"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered when data loading fails"
+      }
+    ],
+    "events": [
+      {
+        "name": "click-point",
+        "description": "Triggered when a data point is clicked"
+      },
+      {
+        "name": "hover-point",
+        "description": "Triggered when hovering over a data point"
+      },
+      {
+        "name": "zoom-change",
+        "description": "Emitted on chart zoom"
+      },
+      {
+        "name": "pan-change",
+        "description": "Emitted on chart pan"
+      },
+      {
+        "name": "error",
+        "description": "Emitted when data fetching fails or clears on reload"
+      }
+    ],
+    "example": "<template lang=\"pug\">\nKScatterChart(\n  :dataProvider=\"metricsProvider\"\n  xField=\"latencyMs\"\n  yField=\"throughput\"\n  seriesField=\"tier\"\n  sizeField=\"requests\"\n  labelField=\"service\"\n  :zoomable=\"true\"\n  xAxisTitle=\"Latency (ms)\"\n  yAxisTitle=\"Throughput (req/s)\"\n)\n</template>\n\n<script setup lang=\"ts\">\nconst metricsProvider = new CFlatClientDataProvider({ pageSize: -1 })\nmetricsProvider.setData([\n  { latencyMs: 18, throughput: 1200, tier: 'Edge', requests: 8500, service: 'auth-edge' },\n  { latencyMs: 42, throughput: 840, tier: 'Core', requests: 5200, service: 'orders-api' }\n])\n</script>"
   },
   "KSlider": {
     "name": "KSlider",
@@ -3222,6 +3472,10 @@
       {
         "name": "#default",
         "description": "Fallback for #item slot"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback rendered for failed virtual tree rows or failed tree loads"
       }
     ],
     "events": [

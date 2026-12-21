@@ -62,7 +62,6 @@ export function renderModalCrudForm(
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
 
 const isModalOpen = ref<boolean>(false)
 const isSubmitting = ref<boolean>(false)
@@ -163,7 +162,6 @@ div
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
 
 const isModalOpen = ref<boolean>(false)
 const isSubmitting = ref<boolean>(false)

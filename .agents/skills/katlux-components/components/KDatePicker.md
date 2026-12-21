@@ -21,6 +21,8 @@
 | `KDatePicker` | `range` | `boolean` | `false` | Enable date range selection mode emitting [startDate, endDate] |
 | `KDatePicker` | `valueMode` | `'date' \| 'date-only'` | `'date'` | Bind `Date` objects (`'date'`) or timezone-safe `'YYYY-MM-DD'` strings (`'date-only'`) |
 | `KDatePicker` | `viewCount` | `number` | `1` | Number of calendar months displayed |
+| `KDatePicker` | `min` | `Date \| string \| null` | `null` | Minimum selectable date (inclusive); earlier dates are disabled and rejected |
+| `KDatePicker` | `max` | `Date \| string \| null` | `null` | Maximum selectable date (inclusive); later dates are disabled and rejected |
 | `KDatePicker` | `v-model:day` | `string \| Date \| number \| [Date, Date] \| null` | `undefined` | Alias for `v-model` |
 | `KHourPicker` | `step` | `number` | `30` | Minute selection interval |
 | `KHourPicker` | `startHour` | `string` | `'00:00'` | Earliest selectable time |

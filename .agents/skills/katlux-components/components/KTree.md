@@ -33,6 +33,7 @@
 | `#node` | `{ node: ITreeNode, data: Record<string, unknown> }` | Top-priority slot for custom node content |
 | `#item` | `{ node: ITreeNode, data: Record<string, unknown> }` | Custom content for node (falls back to `#node`) |
 | `#default` | `{ node: ITreeNode, data: Record<string, unknown> }` | Fallback for `#item` slot |
+| `#error` | `{ error: unknown, row?: Record<string, unknown>, retry: () => Promise<void> }` | Custom error fallback rendered for failed virtual tree rows or failed tree loads |
 - **WAI-ARIA Tree View Keyboard Accessibility**:
   - `ArrowRight`: On a closed parent, expands the node without moving focus. On an open parent, moves focus to the first child. On a leaf node, does nothing.
   - `ArrowLeft`: On an open parent, collapses the node without moving focus. On a child node or closed node, moves focus to its parent node.

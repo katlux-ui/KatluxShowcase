@@ -1,0 +1,1092 @@
+{
+  "clearDeprecationWarnings": {
+    "name": "clearDeprecationWarnings",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/utils/deprecation",
+    "autoImported": false,
+    "signature": "() => void",
+    "description": "Clears recorded deprecation warnings (for deterministic unit testing).",
+    "parameters": [],
+    "returns": "void",
+    "example": "import { clearDeprecationWarnings } from '#toolkit/utils/deprecation'"
+  },
+  "clearPresetComponentCache": {
+    "name": "clearPresetComponentCache",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/usePresetComponent",
+    "autoImported": true,
+    "signature": "() => unknown",
+    "description": "Reset caches (useful for testing or hot reloading)",
+    "parameters": [],
+    "example": "const result = clearPresetComponentCache()"
+  },
+  "clearSSRData": {
+    "name": "clearSSRData",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(key: string, context?: unknown) => void",
+    "description": "Clear SSR data for a key.",
+    "parameters": [
+      {
+        "name": "key",
+        "type": "string"
+      },
+      {
+        "name": "context",
+        "type": "unknown"
+      }
+    ],
+    "returns": "void",
+    "example": "import { clearSSRData } from '@katlux/providers'"
+  },
+  "createDecryptionStream": {
+    "name": "createDecryptionStream",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(options: IStreamDecryptionOptions) => IStreamWithBufferMetric<Uint8Array, Uint8Array>",
+    "description": "Creates a Web Streams TransformStream decrypting and authenticating KTLXSTRM v1–v3 encrypted streams with truncation and reorder detection.",
+    "parameters": [
+      {
+        "name": "options",
+        "type": "IStreamDecryptionOptions"
+      }
+    ],
+    "returns": "IStreamWithBufferMetric<Uint8Array, Uint8Array>",
+    "example": "import { createDecryptionStream } from '@katlux/providers'\n\nconst decrypted = encryptedStream.pipeThrough(createDecryptionStream({ key: wrappingKey }))"
+  },
+  "createEncryptionProvider": {
+    "name": "createEncryptionProvider",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(options: TCustomFactoryOptions<T>) => T",
+    "description": "Convenience factory function delegating to EncryptionProviderFactory.create(options) for AES-GCM, AES-CBC, RSA-OAEP, ECDH, or NodeSync ciphers.",
+    "parameters": [
+      {
+        "name": "options",
+        "type": "TCustomFactoryOptions<T>"
+      }
+    ],
+    "returns": "T",
+    "example": "import { createEncryptionProvider, EEncryptionAlgorithm } from '@katlux/providers'\n\nconst cipher = createEncryptionProvider({ algorithm: EEncryptionAlgorithm.AES_GCM, key: process.env.DATA_KEY! })"
+  },
+  "createEncryptionStream": {
+    "name": "createEncryptionStream",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(options: IStreamEncryptionOptions) => IStreamWithBufferMetric<Uint8Array, Uint8Array>",
+    "description": "Creates a Web Streams TransformStream implementing KTLXSTRM v3 chunked AES-256-GCM AEAD encryption with constant memory ceiling.",
+    "parameters": [
+      {
+        "name": "options",
+        "type": "IStreamEncryptionOptions"
+      }
+    ],
+    "returns": "IStreamWithBufferMetric<Uint8Array, Uint8Array>",
+    "example": "import { createEncryptionStream } from '@katlux/providers'\n\nconst encrypted = file.stream().pipeThrough(createEncryptionStream({ key: wrappingKey, kid: 'v1' }))"
+  },
+  "decryptBlob": {
+    "name": "decryptBlob",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(blob: Blob, options: IStreamDecryptionOptions, mimeType?: string) => Promise<Blob>",
+    "description": "Decrypts a KTLXSTRM encrypted Blob back into a Blob with optional MIME type.",
+    "parameters": [
+      {
+        "name": "blob",
+        "type": "Blob"
+      },
+      {
+        "name": "options",
+        "type": "IStreamDecryptionOptions"
+      },
+      {
+        "name": "mimeType",
+        "type": "string"
+      }
+    ],
+    "returns": "Promise<Blob>",
+    "example": "import { decryptBlob } from '@katlux/providers'\n\nconst decryptedBlob = await decryptBlob(encryptedBlob, { key: wrappingKey }, 'application/pdf')"
+  },
+  "easeOut": {
+    "name": "easeOut",
+    "kind": "helper",
+    "package": "@katlux/block-charts",
+    "importPath": "@katlux/block-charts/runtime/composables/useChartAnimation",
+    "autoImported": false,
+    "signature": "(t: number) => number",
+    "description": "Easing function: ease-out cubic",
+    "parameters": [
+      {
+        "name": "t",
+        "type": "number"
+      }
+    ],
+    "returns": "number",
+    "example": "import { easeOut } from '@katlux/block-charts/runtime/composables/useChartAnimation'"
+  },
+  "encryptBlob": {
+    "name": "encryptBlob",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(blob: Blob, options: IStreamEncryptionOptions) => Promise<Blob>",
+    "description": "Encrypts a browser Blob/File via CWebCryptoStreamCipher into an authenticated KTLXSTRM v3 Blob.",
+    "parameters": [
+      {
+        "name": "blob",
+        "type": "Blob"
+      },
+      {
+        "name": "options",
+        "type": "IStreamEncryptionOptions"
+      }
+    ],
+    "returns": "Promise<Blob>",
+    "example": "import { encryptBlob } from '@katlux/providers'\n\nconst encryptedBlob = await encryptBlob(fileBlob, { key: wrappingKey, kid: 'v1' })"
+  },
+  "evaluateFilter": {
+    "name": "evaluateFilter",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(filter: unknown, row: TRow, options?: INormalizeOptions) => boolean",
+    "description": "Evaluates an IDataFilter AST (and/or/not/leaf operators) against a single data row with optional locale/ASCII-fold normalization.",
+    "parameters": [
+      {
+        "name": "filter",
+        "type": "unknown"
+      },
+      {
+        "name": "row",
+        "type": "TRow"
+      },
+      {
+        "name": "options",
+        "type": "INormalizeOptions"
+      }
+    ],
+    "returns": "boolean",
+    "example": "import { evaluateFilter } from '@katlux/providers'\n\nconst matches = evaluateFilter(filterAst, row, { asciiFold: true })"
+  },
+  "extractProviderItems": {
+    "name": "extractProviderItems",
+    "kind": "helper",
+    "package": "@katlux/block-charts",
+    "importPath": "@katlux/block-charts/runtime/composables/useChartData",
+    "autoImported": false,
+    "signature": "(provider?: ADataProvider<T> | IChartDataProvider<T> | Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | null) => T[]",
+    "description": "Extracts item rows from a Katlux DataProvider instance. Prioritizes complete unpaginated datasets (filteredData or allData) so charts display all data points instead of being truncated to pageData (e.g. pageSize: 10).",
+    "parameters": [
+      {
+        "name": "provider",
+        "type": "ADataProvider<T> | IChartDataProvider<T> | Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | null"
+      }
+    ],
+    "returns": "T[]",
+    "example": "import { extractProviderItems } from '@katlux/block-charts/runtime/composables/useChartData'"
+  },
+  "fetchWithSSR": {
+    "name": "fetchWithSSR",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(key: string, fetcher: () => Promise<T>, context?: unknown) => Promise<T | null>",
+    "description": "Execute fetcher with SSR caching/serialization or fallback directly.",
+    "parameters": [
+      {
+        "name": "key",
+        "type": "string"
+      },
+      {
+        "name": "fetcher",
+        "type": "() => Promise<T>"
+      },
+      {
+        "name": "context",
+        "type": "unknown"
+      }
+    ],
+    "returns": "Promise<T | null>",
+    "example": "import { fetchWithSSR } from '@katlux/providers'"
+  },
+  "filterData": {
+    "name": "filterData",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(data: TRow[], filter: IDataFilter, options?: { treeOptions?: { idKey: string parentKey: string } rowEvaluator?: (row: TRow) => boolean normalizeOptions?: INormalizeOptions }) => { results: TRow[]; expandedNodes?: Set<string | number> }",
+    "description": "Filters a flat or hierarchical array using an IDataFilter AST and optional tree ancestor/descendant expansion.",
+    "parameters": [
+      {
+        "name": "data",
+        "type": "TRow[]"
+      },
+      {
+        "name": "filter",
+        "type": "IDataFilter"
+      },
+      {
+        "name": "options",
+        "type": "{ treeOptions?: { idKey: string parentKey: string } rowEvaluator?: (row: TRow) => boolean normalizeOptions?: INormalizeOptions }"
+      }
+    ],
+    "returns": "{ results: TRow[]; expandedNodes?: Set<string | number> }",
+    "example": "import { filterData } from '@katlux/providers'\n\nconst { results } = filterData(rows, filterAst)"
+  },
+  "filterTreeData": {
+    "name": "filterTreeData",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(nodes: TRow[], filter: IDataFilter, options: { idKey: string parentKey: string normalizeOptions?: INormalizeOptions }) => { visibleNodes: TRow[]; expandedNodes: Set<string | number> }",
+    "description": "filterTreeData helper from @katlux/providers.",
+    "parameters": [
+      {
+        "name": "nodes",
+        "type": "TRow[]"
+      },
+      {
+        "name": "filter",
+        "type": "IDataFilter"
+      },
+      {
+        "name": "options",
+        "type": "{ idKey: string parentKey: string normalizeOptions?: INormalizeOptions }"
+      }
+    ],
+    "returns": "{ visibleNodes: TRow[]; expandedNodes: Set<string | number> }",
+    "example": "import { filterTreeData } from '@katlux/providers'"
+  },
+  "focusTarget": {
+    "name": "focusTarget",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/utils/dom",
+    "autoImported": false,
+    "signature": "(target: unknown) => boolean",
+    "description": "Focuses a component instance (via exposed `focus()` contract) or a DOM element (including multi-root fragment components), returning `true` when a target was focused.",
+    "parameters": [
+      {
+        "name": "target",
+        "type": "unknown"
+      }
+    ],
+    "returns": "boolean",
+    "example": "import { focusTarget } from '#toolkit/utils/dom'"
+  },
+  "foldAscii": {
+    "name": "foldAscii",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(value: string) => string",
+    "description": "Folds extended Latin, accented diacritics, Turkish/German/Nordic/Polish ligatures, and Greek final sigma into deterministic lowercase ASCII equivalents.",
+    "parameters": [
+      {
+        "name": "value",
+        "type": "string"
+      }
+    ],
+    "returns": "string",
+    "example": "import { foldAscii } from '@katlux/providers'\n\nconst folded = foldAscii('Straße Łódź') // 'strasse lodz'"
+  },
+  "getGlobalDataProviderConfig": {
+    "name": "getGlobalDataProviderConfig",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "() => IDataProviderGlobalConfig",
+    "description": "Returns the currently active global DataProvider configuration object.",
+    "parameters": [],
+    "returns": "IDataProviderGlobalConfig",
+    "example": "import { getGlobalDataProviderConfig } from '@katlux/providers'\n\nconst cfg = getGlobalDataProviderConfig()"
+  },
+  "getHydrationAdapter": {
+    "name": "getHydrationAdapter",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "() => ISSRHydrationAdapter",
+    "description": "getHydrationAdapter helper from @katlux/providers.",
+    "parameters": [],
+    "returns": "ISSRHydrationAdapter",
+    "example": "import { getHydrationAdapter } from '@katlux/providers'"
+  },
+  "getSSRData": {
+    "name": "getSSRData",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(key: string, context?: unknown) => T | null",
+    "description": "Retrieve SSR state for a key. Returns null if not found.",
+    "parameters": [
+      {
+        "name": "key",
+        "type": "string"
+      },
+      {
+        "name": "context",
+        "type": "unknown"
+      }
+    ],
+    "returns": "T | null",
+    "example": "import { getSSRData } from '@katlux/providers'"
+  },
+  "getSSRPayload": {
+    "name": "getSSRPayload",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(context?: unknown) => Record<string, unknown> | null",
+    "description": "Extract SSR payload dictionary for hydration of memory/storage caches.",
+    "parameters": [
+      {
+        "name": "context",
+        "type": "unknown"
+      }
+    ],
+    "returns": "Record<string, unknown> | null",
+    "example": "import { getSSRPayload } from '@katlux/providers'"
+  },
+  "isEncrypted": {
+    "name": "isEncrypted",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(payload: unknown) => boolean",
+    "description": "Checks whether an unknown payload or value is a Katlux encrypted envelope (__encrypted: true).",
+    "parameters": [
+      {
+        "name": "payload",
+        "type": "unknown"
+      }
+    ],
+    "returns": "boolean",
+    "example": "import { isEncrypted } from '@katlux/providers'\n\nif (isEncrypted(record.ssn)) {\n  record.ssn = await cipher.decrypt(record.ssn)\n}"
+  },
+  "normalizeFilterValue": {
+    "name": "normalizeFilterValue",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(value: unknown, options?: INormalizeOptions) => string",
+    "description": "Canonical string normalizer (NFKC, trim, case-folding, optional locale or ASCII folding) shared across filterLogic, CSearchIndex, CKeyManager, and rewriteEncryptedFilters.",
+    "parameters": [
+      {
+        "name": "value",
+        "type": "unknown"
+      },
+      {
+        "name": "options",
+        "type": "INormalizeOptions"
+      }
+    ],
+    "returns": "string",
+    "example": "import { normalizeFilterValue } from '@katlux/providers'\n\nconst normalized = normalizeFilterValue('İstanbul', { asciiFold: true }) // 'istanbul'"
+  },
+  "parseNumericValue": {
+    "name": "parseNumericValue",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(val: unknown) => number | null",
+    "description": "Safely parses a finite number from a primitive number or formatted numeric string (supporting currency symbols/codes, US/European/Indian/space/apostrophe separators, accounting negatives with currency, and scientific notation).",
+    "parameters": [
+      {
+        "name": "val",
+        "type": "unknown"
+      }
+    ],
+    "returns": "number | null",
+    "example": "import { parseNumericValue } from '@katlux/providers'"
+  },
+  "parseValue": {
+    "name": "parseValue",
+    "kind": "helper",
+    "package": "@katlux/block-charts",
+    "importPath": "@katlux/block-charts/runtime/composables/useChartAxes",
+    "autoImported": false,
+    "signature": "(val: unknown, fallbackIndex?: number) => number",
+    "description": "Robustly parses a value into a number. Handles numbers, strings with thousands/decimal formatting, ISO dates, and falls back to array index for unparseable category strings.",
+    "parameters": [
+      {
+        "name": "val",
+        "type": "unknown"
+      },
+      {
+        "name": "fallbackIndex",
+        "type": "number"
+      }
+    ],
+    "returns": "number",
+    "example": "import { parseValue } from '@katlux/block-charts/runtime/composables/useChartAxes'"
+  },
+  "PresetResolver": {
+    "name": "PresetResolver",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/utils/PresetResolver",
+    "autoImported": false,
+    "signature": "class PresetResolver { resolvePreset(componentName: string) => PresetMetadata; getActivePreset() => string | string[]; setActivePreset(presetName: string | string[]) => void; clearCache() => void; getCachedPresets() => PresetCache; hasCustomPreset(componentName: string) => boolean }",
+    "description": "Manages active preset stack resolution, custom preset discovery, fallback ordering, and resolution caching for Katlux components.",
+    "parameters": [],
+    "returns": "PresetResolver",
+    "example": "import { usePresetResolver } from '#toolkit/utils/PresetResolver'\n\nconst resolver = usePresetResolver()\nresolver.setActivePreset(['modern', 'dark'])"
+  },
+  "reencryptDataset": {
+    "name": "reencryptDataset",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(options: IReencryptDatasetOptions<TRow>) => Promise<IMigrationSummary>",
+    "description": "Streams or batches encrypted records from an old cipher/key version to a new cipher/key version with optional blind-index/trigram re-indexing.",
+    "parameters": [
+      {
+        "name": "options",
+        "type": "IReencryptDatasetOptions<TRow>"
+      }
+    ],
+    "returns": "Promise<IMigrationSummary>",
+    "example": "import { reencryptDataset } from '@katlux/providers'\n\nconst migrated = await reencryptDataset(rows, { fromCipher: oldCipher, toCipher: newCipher, fields: ['email', 'ssn'] })"
+  },
+  "registerPresetComponents": {
+    "name": "registerPresetComponents",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/usePresetComponent",
+    "autoImported": true,
+    "signature": "(presetName: string, loaders: Record<string, PresetComponentEntry>) => unknown",
+    "description": "API for Nuxt preset plugins or tenant configurations to register their component loaders or components.",
+    "parameters": [
+      {
+        "name": "presetName",
+        "type": "string"
+      },
+      {
+        "name": "loaders",
+        "type": "Record<string, PresetComponentEntry>"
+      }
+    ],
+    "example": "const result = registerPresetComponents()"
+  },
+  "resolveElement": {
+    "name": "resolveElement",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/utils/dom",
+    "autoImported": false,
+    "signature": "(target: unknown) => T | null",
+    "description": "Resolves a single DOM `Element` (or test mock exposing DOM measurement/event methods) from a ref, `ComponentPublicInstance` (single-root or fragment), or element.",
+    "parameters": [
+      {
+        "name": "target",
+        "type": "unknown"
+      }
+    ],
+    "returns": "T | null",
+    "example": "import { resolveElement } from '#toolkit/utils/dom'"
+  },
+  "resolveElements": {
+    "name": "resolveElements",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/utils/dom",
+    "autoImported": false,
+    "signature": "(target: unknown) => Element[]",
+    "description": "Resolves one or more rendered DOM `Element` nodes from a Vue template ref, `ComponentPublicInstance` (including multi-root fragment components), or raw `Node`/`Element`.",
+    "parameters": [
+      {
+        "name": "target",
+        "type": "unknown"
+      }
+    ],
+    "returns": "Element[]",
+    "example": "import { resolveElements } from '#toolkit/utils/dom'"
+  },
+  "resolveModalTeleportTarget": {
+    "name": "resolveModalTeleportTarget",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/utils/dom",
+    "autoImported": false,
+    "signature": "(explicitTeleportTo: string | undefined, modalPortalId: unknown) => string",
+    "description": "Resolves the `<Teleport>` target for floating overlays (`KDropdown`, `KContextMenu`) when rendered inside a `KModal`, falling back safely to `'body'` if a custom modal preset does not mount a portal host element with `modalPortalId`.",
+    "parameters": [
+      {
+        "name": "explicitTeleportTo",
+        "type": "string | undefined"
+      },
+      {
+        "name": "modalPortalId",
+        "type": "unknown"
+      }
+    ],
+    "returns": "string",
+    "example": "import { resolveModalTeleportTarget } from '#toolkit/utils/dom'"
+  },
+  "rewriteEncryptedFilters": {
+    "name": "rewriteEncryptedFilters",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(filters: IDataFilter | IDataFilter[], options: IEncryptedFilterRewriteOptions) => Promise<IRewrittenEncryptedFilters>",
+    "description": "Pure AST transformer that rewrites plaintext IDataFilter nodes into HMAC blind-index (*_bidx), trigram (*_trigrams), and shadow range-bucket (*_bucket) queries across key rotation eras.",
+    "parameters": [
+      {
+        "name": "filters",
+        "type": "IDataFilter | IDataFilter[]"
+      },
+      {
+        "name": "options",
+        "type": "IEncryptedFilterRewriteOptions"
+      }
+    ],
+    "returns": "Promise<IRewrittenEncryptedFilters>",
+    "example": "import { rewriteEncryptedFilters } from '@katlux/providers'\n\nconst rewritten = await rewriteEncryptedFilters(filters, {\n  blindIndexFields: { email: { column: 'email_bidx', keyring } }\n})"
+  },
+  "sanitizeHtml": {
+    "name": "sanitizeHtml",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/utils/sanitize",
+    "autoImported": false,
+    "signature": "(input: string | null | undefined) => string",
+    "description": "Zero-DOM, SSR-safe HTML and SVG sanitizer using a strict tag/attribute/URI allowlist tokenizer that strips scripts, event handlers, and dangerous schemes identically in browser, Node SSR, and edge workers.",
+    "parameters": [
+      {
+        "name": "input",
+        "type": "string | null | undefined"
+      }
+    ],
+    "returns": "string",
+    "example": "import { sanitizeHtml } from '#toolkit/utils/sanitize'\n\nconst safeMarkup = sanitizeHtml(untrustedHtml)"
+  },
+  "setGlobalDataProviderConfig": {
+    "name": "setGlobalDataProviderConfig",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(config: IDataProviderGlobalConfig) => void",
+    "description": "Sets global defaults (such as locale) for all ADataProvider instances when instance-level options omit them.",
+    "parameters": [
+      {
+        "name": "config",
+        "type": "IDataProviderGlobalConfig"
+      }
+    ],
+    "returns": "void",
+    "example": "import { setGlobalDataProviderConfig } from '@katlux/providers'\n\nsetGlobalDataProviderConfig({ locale: 'en-US' })"
+  },
+  "setHydrationAdapter": {
+    "name": "setHydrationAdapter",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(adapter: ISSRHydrationAdapter) => void",
+    "description": "setHydrationAdapter helper from @katlux/providers.",
+    "parameters": [
+      {
+        "name": "adapter",
+        "type": "ISSRHydrationAdapter"
+      }
+    ],
+    "returns": "void",
+    "example": "import { setHydrationAdapter } from '@katlux/providers'"
+  },
+  "sortData": {
+    "name": "sortData",
+    "kind": "helper",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(sortList: IDataSort[], rows: TRow[], options?: ISortDataOptions<TRow>) => TRow[]",
+    "description": "Stably sorts rows according to IDataSort[] descriptors with locale-aware string collation and null/date/numeric handling.",
+    "parameters": [
+      {
+        "name": "sortList",
+        "type": "IDataSort[]"
+      },
+      {
+        "name": "rows",
+        "type": "TRow[]"
+      },
+      {
+        "name": "options",
+        "type": "ISortDataOptions<TRow>"
+      }
+    ],
+    "returns": "TRow[]",
+    "example": "import { sortData } from '@katlux/providers'\n\nconst sorted = sortData([{ field: 'createdAt', direction: 'desc' }], rows)"
+  },
+  "TemplateResolver": {
+    "name": "TemplateResolver",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/utils/TemplateResolver",
+    "autoImported": false,
+    "signature": "class TemplateResolver { resolveTemplate(componentName: string) => TemplateMetadata; setActiveTemplate(templateName: string | string[]) => void }",
+    "description": "Compatibility wrapper around PresetResolver for resolving component templates and active template stacks.",
+    "parameters": [],
+    "returns": "TemplateResolver",
+    "example": "import { useTemplateResolver } from '#toolkit/utils/TemplateResolver'\n\nconst templateResolver = useTemplateResolver()\nconst meta = templateResolver.resolveTemplate('KButton')"
+  },
+  "useChartAnimation": {
+    "name": "useChartAnimation",
+    "kind": "composable",
+    "package": "@katlux/block-charts",
+    "importPath": "@katlux/block-charts/runtime/composables/useChartAnimation",
+    "autoImported": false,
+    "signature": "(duration) => IChartAnimationContext",
+    "description": "useChartAnimation composable from @katlux/block-charts.",
+    "parameters": [
+      {
+        "name": "duration",
+        "type": "unknown"
+      }
+    ],
+    "returns": "IChartAnimationContext",
+    "example": "import { useChartAnimation } from '@katlux/block-charts/runtime/composables/useChartAnimation'"
+  },
+  "useChartAxes": {
+    "name": "useChartAxes",
+    "kind": "composable",
+    "package": "@katlux/block-charts",
+    "importPath": "@katlux/block-charts/runtime/composables/useChartAxes",
+    "autoImported": false,
+    "signature": "(opts: IChartAxesOptions<T>) => IChartAxesContext",
+    "description": "useChartAxes composable from @katlux/block-charts.",
+    "parameters": [
+      {
+        "name": "opts",
+        "type": "IChartAxesOptions<T>"
+      }
+    ],
+    "returns": "IChartAxesContext",
+    "example": "import { useChartAxes } from '@katlux/block-charts/runtime/composables/useChartAxes'"
+  },
+  "useChartCanvas": {
+    "name": "useChartCanvas",
+    "kind": "composable",
+    "package": "@katlux/block-charts",
+    "importPath": "@katlux/block-charts/runtime/composables/useChartCanvas",
+    "autoImported": false,
+    "signature": "() => IChartCanvasContext",
+    "description": "useChartCanvas composable from @katlux/block-charts.",
+    "parameters": [],
+    "returns": "IChartCanvasContext",
+    "example": "import { useChartCanvas } from '@katlux/block-charts/runtime/composables/useChartCanvas'"
+  },
+  "useChartData": {
+    "name": "useChartData",
+    "kind": "composable",
+    "package": "@katlux/block-charts",
+    "importPath": "@katlux/block-charts/runtime/composables/useChartData",
+    "autoImported": false,
+    "signature": "(dataProvider: Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | ADataProvider<T> | IChartDataProvider<T> | null | undefined, options?: IUseChartDataOptions) => IChartDataContext<T>",
+    "description": "Bridges ADataProvider or raw array datasets into reactive chart items, loading, error, and reload states, coordinating reactive fetchAll() for server providers with AbortController cancellation.",
+    "parameters": [
+      {
+        "name": "dataProvider",
+        "type": "Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | ADataProvider<T> | IChartDataProvider<T> | null | undefined"
+      },
+      {
+        "name": "options",
+        "type": "IUseChartDataOptions"
+      }
+    ],
+    "returns": "IChartDataContext<T>",
+    "example": "const { items, loading, error, reload } = useChartData(computed(() => props.dataProvider), { fetchAll: () => props.fetchAll, onError: (err) => emit('error', err) })"
+  },
+  "useChartExport": {
+    "name": "useChartExport",
+    "kind": "composable",
+    "package": "@katlux/block-charts",
+    "importPath": "@katlux/block-charts/runtime/composables/useChartExport",
+    "autoImported": false,
+    "signature": "() => IChartExportContext",
+    "description": "useChartExport composable from @katlux/block-charts.",
+    "parameters": [],
+    "returns": "IChartExportContext",
+    "example": "import { useChartExport } from '@katlux/block-charts/runtime/composables/useChartExport'"
+  },
+  "useChartHitTest": {
+    "name": "useChartHitTest",
+    "kind": "composable",
+    "package": "@katlux/block-charts",
+    "importPath": "@katlux/block-charts/runtime/composables/useChartHitTest",
+    "autoImported": false,
+    "signature": "() => unknown",
+    "description": "useChartHitTest composable from @katlux/block-charts.",
+    "parameters": [],
+    "example": "import { useChartHitTest } from '@katlux/block-charts/runtime/composables/useChartHitTest'"
+  },
+  "useChartSvg": {
+    "name": "useChartSvg",
+    "kind": "composable",
+    "package": "@katlux/block-charts",
+    "importPath": "@katlux/block-charts/runtime/composables/useChartSvg",
+    "autoImported": false,
+    "signature": "() => IChartSvgContext<T>",
+    "description": "useChartSvg composable from @katlux/block-charts.",
+    "parameters": [],
+    "returns": "IChartSvgContext<T>",
+    "example": "import { useChartSvg } from '@katlux/block-charts/runtime/composables/useChartSvg'"
+  },
+  "useChartViewport": {
+    "name": "useChartViewport",
+    "kind": "composable",
+    "package": "@katlux/block-charts",
+    "importPath": "@katlux/block-charts/runtime/composables/useChartViewport",
+    "autoImported": false,
+    "signature": "(options: { maxZoom?: Ref<number> plotWidth: Ref<number> plotLeft?: Ref<number> zoomable?: Ref<boolean> | boolean wheelNavigation?: Ref<boolean> | boolean }) => IChartViewportContext",
+    "description": "useChartViewport composable from @katlux/block-charts.",
+    "parameters": [
+      {
+        "name": "options",
+        "type": "{ maxZoom?: Ref<number> plotWidth: Ref<number> plotLeft?: Ref<number> zoomable?: Ref<boolean> | boolean wheelNavigation?: Ref<boolean> | boolean }"
+      }
+    ],
+    "returns": "IChartViewportContext",
+    "example": "import { useChartViewport } from '@katlux/block-charts/runtime/composables/useChartViewport'"
+  },
+  "useDataProvider": {
+    "name": "useDataProvider",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useDataProvider",
+    "autoImported": true,
+    "signature": "(provider: MaybeRefOrGetter<IDataProviderLike | null | undefined>, options?: IUseDataProviderOptions<T>) => IUseDataProviderReturn<T>",
+    "description": "Reactive Vue 3 bridge connecting any ADataProvider instance to Vue refs (pageData, rowCount, loading, error, currentPage, pageSize, filter, sortList) with optional Pinia store bidirectional sync and automatic onScopeDispose cleanup.",
+    "parameters": [
+      {
+        "name": "provider",
+        "type": "MaybeRefOrGetter<IDataProviderLike | null | undefined>"
+      },
+      {
+        "name": "options",
+        "type": "IUseDataProviderOptions<T>"
+      }
+    ],
+    "returns": "IUseDataProviderReturn<T>",
+    "example": "const provider = new CAPIFlatServerDataProvider({ url: '/api/users', pageSize: 20 })\nconst { pageData, loading, rowCount, currentPage, setFilter, refresh } = useDataProvider(provider)"
+  },
+  "useDebounce": {
+    "name": "useDebounce",
+    "kind": "composable",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(callback: T, delay: number) => IDebouncedFunction<T>",
+    "description": "Debounces a callback by delay milliseconds and exposes .cancel() to abort pending invocations.",
+    "parameters": [
+      {
+        "name": "callback",
+        "type": "T"
+      },
+      {
+        "name": "delay",
+        "type": "number"
+      }
+    ],
+    "returns": "IDebouncedFunction<T>",
+    "example": "import { useDebounce } from '@katlux/providers'\n\nconst debouncedSearch = useDebounce((q: string) => provider.setFilter(buildFilter(q)), 300)"
+  },
+  "useFilterLogic": {
+    "name": "useFilterLogic",
+    "kind": "composable",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "(defaultOptions?: INormalizeOptions) => unknown",
+    "description": "Framework-agnostic filter engine composable returning evaluateFilter, filterData, and filterTreeData for IDataFilter AST evaluation in browser or Nitro server routes.",
+    "parameters": [
+      {
+        "name": "defaultOptions",
+        "type": "INormalizeOptions"
+      }
+    ],
+    "example": "import { useFilterLogic } from '@katlux/providers'\n\nconst { evaluateFilter, filterData } = useFilterLogic({ locale: 'en', asciiFold: true })\nconst { results } = filterData(rows, activeFilter)"
+  },
+  "useKatluxContext": {
+    "name": "useKatluxContext",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "() => { event: unknown } | null",
+    "description": "Returns the request-scoped H3 event context ({ event }) during SSR or null in client environments, isolating per-request deduplication and cookie forwarding across concurrent SSR requests.",
+    "parameters": [],
+    "returns": "{ event: unknown } | null",
+    "example": "const context = useKatluxContext()\nconst provider = new CAPIFlatServerDataProvider({ url: '/api/orders', context })"
+  },
+  "useKatluxForm": {
+    "name": "useKatluxForm",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxForm",
+    "autoImported": true,
+    "signature": "(options: UseKatluxFormOptions<TValues, TOutput>) => unknown",
+    "description": "Schema-based form state and validation composable supporting Standard Schema, Zod, or custom validators with zero-boilerplate v-bind=\"register('field')\" bindings for Katlux inputs.",
+    "parameters": [
+      {
+        "name": "options",
+        "type": "UseKatluxFormOptions<TValues, TOutput>"
+      }
+    ],
+    "example": "const { register, errors, isSubmitting, handleSubmit, reset } = useKatluxForm({\n  initialValues: { email: '', role: 'viewer' },\n  schema: userZodSchema\n})\nconst onSubmit = handleSubmit(async (values) => { await saveUser(values) })"
+  },
+  "useKatluxI18n": {
+    "name": "useKatluxI18n",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxI18n",
+    "autoImported": true,
+    "signature": "() => unknown",
+    "description": "Multi-tier internationalization composable providing t(key, params) with fallback through nuxtApp.$t/$i18n, appConfig.katluxToolkit.translations, 23+ built-in locales, English defaults, and raw key.",
+    "parameters": [],
+    "example": "const { t } = useKatluxI18n()\nconst label = t('Welcome back, {name}!', { name: 'Alex' })"
+  },
+  "usePresetComponent": {
+    "name": "usePresetComponent",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/usePresetComponent",
+    "autoImported": true,
+    "signature": "(componentBaseName: string, defaultComponent: Component) => unknown",
+    "description": "Resolves the active preset Vue component implementation across the preset cascade with module-level async component caching and zero-overhead default fast-path.",
+    "parameters": [
+      {
+        "name": "componentBaseName",
+        "type": "string"
+      },
+      {
+        "name": "defaultComponent",
+        "type": "Component"
+      }
+    ],
+    "example": "const ActiveButton = usePresetComponent('KButton', DefaultKButton)"
+  },
+  "usePresetResolver": {
+    "name": "usePresetResolver",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/utils/PresetResolver",
+    "autoImported": false,
+    "signature": "() => PresetResolver",
+    "description": "Returns the shared PresetResolver singleton instance stored on NuxtApp for reading or switching active presets.",
+    "parameters": [],
+    "returns": "PresetResolver",
+    "example": "import { usePresetResolver } from '#toolkit/utils/PresetResolver'\n\nconst resolver = usePresetResolver()\nconst active = resolver.getActivePreset()"
+  },
+  "useRemainingTime": {
+    "name": "useRemainingTime",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useRemainingTime",
+    "autoImported": true,
+    "signature": "() => unknown",
+    "description": "useRemainingTime composable from @katlux/toolkit.",
+    "parameters": [],
+    "example": "const result = useRemainingTime()"
+  },
+  "useRequestProvider": {
+    "name": "useRequestProvider",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useRequestProvider",
+    "autoImported": true,
+    "signature": "(provider: T, tags: string[]) => T",
+    "description": "Registers a RequestProvider instance with RequestProviderRegistry under string tags for automatic mutation-driven cache invalidation and unregisters automatically on component unmount.",
+    "parameters": [
+      {
+        "name": "provider",
+        "type": "T"
+      },
+      {
+        "name": "tags",
+        "type": "string[]"
+      }
+    ],
+    "returns": "T",
+    "example": "const invoiceApi = useRequestProvider(new RequestProvider(ECacheStrategy.Memory, 60000), ['invoices'])"
+  },
+  "useRequestQueue": {
+    "name": "useRequestQueue",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useRequestQueue",
+    "autoImported": true,
+    "signature": "() => unknown",
+    "description": "Vue 3 reactive interface for the offline PWA mutation RequestQueue exposing queue, deadLetterQueue, isFlushing, enqueue, flushAll, flushOne, retryOne, discard, and storage backend selection.",
+    "parameters": [],
+    "example": "const { queue, deadLetterQueue, isFlushing, enqueue, flushAll, retryOne } = useRequestQueue()\nawait enqueue({ url: '/api/orders', method: 'POST', body: orderPayload, tags: ['orders'] })"
+  },
+  "useSortLogic": {
+    "name": "useSortLogic",
+    "kind": "composable",
+    "package": "@katlux/providers",
+    "importPath": "@katlux/providers",
+    "autoImported": false,
+    "signature": "() => unknown",
+    "description": "Framework-agnostic stable merge-sort engine composable returning sortData for IDataSort[] multi-column sorting with Intl.Collator locale support.",
+    "parameters": [],
+    "example": "import { useSortLogic } from '@katlux/providers'\n\nconst { sortData } = useSortLogic()\nconst sorted = sortData([{ field: 'name', direction: 'asc' }], rows, { locale: 'en-US' })"
+  },
+  "useTemplate": {
+    "name": "useTemplate",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useTemplate",
+    "autoImported": true,
+    "signature": "(options: UseTemplateOptions) => UseTemplateReturn",
+    "description": "Reactive template resolution composable returning metadata, isCustomTemplate, templateName, and refreshTemplate for custom preset templates.",
+    "parameters": [
+      {
+        "name": "options",
+        "type": "UseTemplateOptions"
+      }
+    ],
+    "returns": "UseTemplateReturn",
+    "example": "const { metadata, isCustomTemplate, templateName, refreshTemplate } = useTemplate({\n  componentName: 'KButton',\n  fallbackToDefault: true\n})"
+  },
+  "useTemplateResolver": {
+    "name": "useTemplateResolver",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/utils/TemplateResolver",
+    "autoImported": false,
+    "signature": "() => TemplateResolver",
+    "description": "Returns the TemplateResolver helper instance backed by usePresetResolver().",
+    "parameters": [],
+    "returns": "TemplateResolver",
+    "example": "import { useTemplateResolver } from '#toolkit/utils/TemplateResolver'\n\nconst resolver = useTemplateResolver()"
+  },
+  "useTemplateStyles": {
+    "name": "useTemplateStyles",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useTemplate",
+    "autoImported": true,
+    "signature": "(componentName: string) => unknown",
+    "description": "useTemplateStyles - Composable for loading custom template styles",
+    "parameters": [
+      {
+        "name": "componentName",
+        "type": "string"
+      }
+    ],
+    "example": "const result = useTemplateStyles()"
+  },
+  "useToast": {
+    "name": "useToast",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useToast",
+    "autoImported": true,
+    "signature": "() => unknown",
+    "description": "Global imperative toast notification queue composable providing success, error, warning, info, primary, show, dismiss, and clear methods without extra boilerplate.",
+    "parameters": [],
+    "example": "const toast = useToast()\ntoast.success('Record saved!')\ntoast.show('Sync complete', { title: 'Offline Queue', position: 'bottom-right', duration: 4000 })"
+  },
+  "useUnregisterProvider": {
+    "name": "useUnregisterProvider",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useUnregisterProvider",
+    "autoImported": true,
+    "signature": "(provider: RequestProvider) => void",
+    "description": "Explicitly unregisters a RequestProvider instance from RequestProviderRegistry (useful in <keep-alive> onDeactivated hooks).",
+    "parameters": [
+      {
+        "name": "provider",
+        "type": "RequestProvider"
+      }
+    ],
+    "returns": "void",
+    "example": "onDeactivated(() => useUnregisterProvider(invoiceApi))"
+  },
+  "useVirtualDataset": {
+    "name": "useVirtualDataset",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useVirtualDataset",
+    "autoImported": true,
+    "signature": "(options: IUseVirtualDatasetOptions<T>) => IUseVirtualDatasetReturn<T>",
+    "description": "Unified virtualization bridge combining useDataProvider, DOM viewport windowing (useVirtualScroll), row delivery caching, multi-page/dataset selection with tree cascading, and off-screen encryption retention.",
+    "parameters": [
+      {
+        "name": "options",
+        "type": "IUseVirtualDatasetOptions<T>"
+      }
+    ],
+    "returns": "IUseVirtualDatasetReturn<T>",
+    "example": "const virtual = useVirtualDataset({\n  provider: () => props.dataProvider,\n  itemHeight: 44,\n  viewportHeight: 500,\n  scrollContainerRef: containerRef,\n  idKey: 'id'\n})"
+  },
+  "useVirtualScroll": {
+    "name": "useVirtualScroll",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useVirtualScroll",
+    "autoImported": true,
+    "signature": "(options: IUseVirtualScrollOptions<T>) => IUseVirtualScrollReturn<T>",
+    "description": "Low-level viewport windowing composable computing visible slice indices, top/bottom spacer heights, and scroll-to-index navigation for fixed or dynamic row heights.",
+    "parameters": [
+      {
+        "name": "options",
+        "type": "IUseVirtualScrollOptions<T>"
+      }
+    ],
+    "returns": "IUseVirtualScrollReturn<T>",
+    "example": "const { visibleItems, startIndex, endIndex, topSpacerHeight, bottomSpacerHeight, onScroll } = useVirtualScroll({\n  items: rowsRef,\n  itemHeight: 40,\n  viewportHeight: 480,\n  scrollContainerRef\n})"
+  },
+  "warnDeprecatedOnce": {
+    "name": "warnDeprecatedOnce",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/utils/deprecation",
+    "autoImported": false,
+    "signature": "(key: string, message: string) => void",
+    "description": "Logs a one-time deprecation warning in non-production environments.",
+    "parameters": [
+      {
+        "name": "key",
+        "type": "string"
+      },
+      {
+        "name": "message",
+        "type": "string"
+      }
+    ],
+    "returns": "void",
+    "example": "import { warnDeprecatedOnce } from '#toolkit/utils/deprecation'"
+  }
+}
