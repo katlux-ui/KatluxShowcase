@@ -82,6 +82,8 @@
 | `[TASK-285]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Fail closed on unclassified range-bucketed fields (explicit sensitivity required) | [TASK-285](tasks/TASK-285-fail-closed-on-unclassified-range-bucketed-fields-explicit-sensi.md) |
 | `[TASK-286]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Cap bucket count for open-ended stepped ranges and tidy bucket validation edge cases | [TASK-286](tasks/TASK-286-cap-bucket-count-for-open-ended-stepped-ranges-and-tidy-bucket-v.md) |
 | `[TASK-287]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Index-time k-anonymity check for shadow buckets (minimum bucket occupancy) | [TASK-287](tasks/TASK-287-index-time-k-anonymity-check-for-shadow-buckets-minimum-bucket-o.md) |
+| `[TASK-288]` | `[ ] TODO` | `post opensource` | `@katlux/providers` | Fail loudly on legacy or untagged blind-index tokens at query time | [TASK-288](tasks/TASK-288-fail-loudly-on-legacy-or-untagged-blind-index-tokens-at-query-ti.md) |
+| `[TASK-289]` | `[ ] TODO` | `post opensource` | `@katlux/providers` | Introduce shared coded error class for EncryptionProvider | [TASK-289](tasks/TASK-289-introduce-shared-coded-error-class-for-encryptionprovider.md) |
 
 ---
 
@@ -97,7 +99,8 @@
 
 | ID | Priority | Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- |
-| *(None)* | — | — | — | — |
+| `[DEBT-063]` | P2 (Medium) | `@katlux/providers` | Break CKeyManager and keyRekeying circular import | [DEBT-063](tasks/DEBT-063-break-ckeymanager-and-keyrekeying-circular-import.md) |
+| `[DEBT-064]` | P2 (Medium) | `@katlux/providers` | Break reencrypt modules circular import via barrel index | [DEBT-064](tasks/DEBT-064-break-reencrypt-modules-circular-import-via-barrel-index.md) |
 
 ---
 
