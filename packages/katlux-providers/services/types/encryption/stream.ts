@@ -41,7 +41,9 @@ export interface IStreamDecryptionOptions {
 	 */
 	keys?: Record<string, TKeyProvider | IKeyPair>
 	/**
-	 * PBKDF2 iteration count when `key` or keyring entry is a human passphrase. Default: DEFAULT_PBKDF2_ITERATIONS (600,000).
+	 * PBKDF2 iteration count when `key` or keyring entry is a human passphrase.
+	 * When omitted on decryption, v3 stream headers use the header-embedded iteration count;
+	 * v1/v2 streams default to DEFAULT_PBKDF2_ITERATIONS (600,000).
 	 */
 	kdfIterations?: number
 	/**
@@ -67,5 +69,9 @@ export interface IParsedStreamHeader {
 	kid?: string
 	wrappedDek: Uint8Array
 	salt: Uint8Array
+	/**
+	 * PBKDF2 iteration count embedded in v3+ headers (0 when non-PBKDF2 key wrapping was used; undefined for v1/v2).
+	 */
+	kdfIterations?: number
 }
 

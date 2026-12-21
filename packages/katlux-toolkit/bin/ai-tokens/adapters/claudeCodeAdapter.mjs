@@ -41,6 +41,29 @@ function extractTextFromContent(content) {
 }
 
 /**
+ * Extracts thinking/reasoning text from Claude Code content blocks or message fields.
+ */
+function extractThinkingFromContent(content, entry, msg) {
+	const parts = []
+	if (Array.isArray(content)) {
+		for (const block of content) {
+			if (!block) continue
+			if (block.type === 'thinking' && typeof block.thinking === 'string' && block.thinking) {
+				parts.push(block.thinking)
+			} else if (block.type === 'reasoning' && typeof (block.thinking ?? block.text) === 'string') {
+				const txt = block.thinking ?? block.text
+				if (txt) parts.push(txt)
+			}
+		}
+	}
+	const fallback = msg?.thinking || entry?.thinking
+	if (parts.length === 0 && typeof fallback === 'string' && fallback) {
+		parts.push(fallback)
+	}
+	return parts.join('\n')
+}
+
+/**
  * Extracts tool_use blocks from a Claude Code assistant message content array.
  */
 function extractToolCalls(content) {
@@ -141,9 +164,11 @@ export function getConversationPreviewFast(filePath, searchQuery = '') {
 					fullTitle = normalizePromptTitle(text)
 				}
 			} else if (role === 'assistant' || entry.type === 'assistant') {
+				const rawContent = msg.content ?? entry.content
 				const step = {
 					type: 'PLANNER_RESPONSE',
-					content: extractTextFromContent(msg.content ?? entry.content),
+					content: extractTextFromContent(rawContent),
+					thinking: extractThinkingFromContent(rawContent, entry, msg) || undefined,
 					tool_calls: extractToolCalls(msg.content)
 				}
 				totalChars += resolveStepContent(step).length
@@ -195,13 +220,18 @@ export function parseTranscript(filePath) {
 					created_at: createdAt
 				})
 			} else if (role === 'assistant' || entry.type === 'assistant') {
-				const text = extractTextFromContent(msg.content ?? entry.content)
+				const rawContent = msg.content ?? entry.content
+				const text = extractTextFromContent(rawContent)
+				const thinking = extractThinkingFromContent(rawContent, entry, msg)
 				const toolCalls = extractToolCalls(msg.content)
+				const usage = msg.usage || entry.usage || undefined
 				steps.push({
 					step_index: idx + 1,
 					type: 'PLANNER_RESPONSE',
 					content: text,
+					...(thinking ? { thinking } : {}),
 					tool_calls: toolCalls,
+					...(usage ? { usage } : {}),
 					created_at: createdAt
 				})
 			}

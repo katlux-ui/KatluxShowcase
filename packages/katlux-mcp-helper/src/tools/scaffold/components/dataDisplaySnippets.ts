@@ -42,9 +42,7 @@ export const dataDisplaySnippets: Record<string, SnippetBuilder> = {
   :itemHeight="40"
   :viewportHeight="500"
 />`,
-				script: `import { CAPIFlatServerDataProvider } from '@katlux/providers'
-
-const dataProvider = new CAPIFlatServerDataProvider({
+				script: `const dataProvider = new CAPIFlatServerDataProvider({
   url: '/api/items',
   pageSize: 50
 })
@@ -107,7 +105,7 @@ const columnHeaders: Record<string, string> = {
     <KButton size="small" type="primary" @click="handleEdit(row)">Edit</KButton>
   </template>
 </KDatatable>`,
-				script: `import { CAPIFlatServerDataProvider, type IKDatatableAction } from '@katlux/providers'
+				script: `import type { IKDatatableAction } from '@katlux/providers'
 
 interface ItemRecord {
   id: string | number
@@ -167,7 +165,7 @@ function handleEdit(row: ItemRecord): void {
   :columnHeaders="columnHeaders"
   :rowActions="rowActions"
 />`,
-			script: `import { CAPIFlatServerDataProvider, type IKDatatableAction } from '@katlux/providers'
+			script: `import type { IKDatatableAction } from '@katlux/providers'
 
 const dataProvider = new CAPIFlatServerDataProvider({
   url: '/api/items',
@@ -227,7 +225,7 @@ const columns = [
   @task-click="handleTaskClick"
 />`,
 			script: `import { ref } from 'vue'
-import { CTreeClientDataProvider, type ITreeNode } from '@katlux/providers'
+import type { ITreeNode } from '@katlux/providers'
 
 const ganttMode = ref<'day' | 'week' | 'month'>('month')
 
@@ -280,7 +278,7 @@ function handleTaskClick(event: { task: Record<string, unknown>; row: ITreeNode 
   :virtualScroll="${isVirtual}"
   @select="handleSelect"
 />`,
-			script: `import { CTreeClientDataProvider, type ITreeNode } from '@katlux/providers'
+			script: `import type { ITreeNode } from '@katlux/providers'
 
 const treeProvider = new CTreeClientDataProvider({
   idKey: 'id',

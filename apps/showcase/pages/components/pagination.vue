@@ -135,6 +135,11 @@ KTabs
 							td #[code number]
 							td #[code 10]
 							td Maximum number of visible numeric page buttons shown.
+						tr
+							td urlPageParam
+							td #[code string]
+							td #[code undefined]
+							td Optional URL query parameter name to synchronize the active page with the router (emits page updates on URL navigation in controlled mode).
 
 			KPanel
 				template(#header) Events

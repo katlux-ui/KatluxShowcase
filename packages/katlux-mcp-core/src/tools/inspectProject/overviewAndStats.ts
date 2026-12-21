@@ -4,6 +4,7 @@
 
 import { basename } from 'node:path'
 import { getProjectPackageInfo } from './helpers.js'
+import { buildWorkspacePackageSummary } from '../../introspection/packageAndCycleAnalysis.js'
 import type { IWorkspaceIndex } from '../../introspection/types.js'
 
 export function handleOverview(index: IWorkspaceIndex, format: 'text' | 'json'): string {
@@ -73,6 +74,7 @@ export function handleOverview(index: IWorkspaceIndex, format: 'text' | 'json'):
 		.filter((x): x is NonNullable<typeof x> => Boolean(x))
 
 	const hasHelperEnricher = activeEnrichers.some(e => e.id === 'helper')
+	const pkgSummary = index.packageSummary ?? buildWorkspacePackageSummary(index.files, index.graph)
 
 	if (format === 'json') {
 		const result: Record<string, unknown> = {
@@ -100,6 +102,24 @@ export function handleOverview(index: IWorkspaceIndex, format: 'text' | 'json'):
 				ramMb: Number(totalRamMb),
 				coldMs: index.stats.coldMs,
 				warmMs: index.stats.warmMs
+			}
+		}
+		if (pkgSummary.scripts.length > 0) {
+			result.scripts = pkgSummary.scripts.map(s => ({
+				manifestPath: s.manifestPath,
+				name: s.name,
+				command: s.command
+			}))
+		}
+		if (
+			pkgSummary.missingDependencies.length > 0 ||
+			pkgSummary.unusedDependencies.length > 0 ||
+			pkgSummary.circularImports.length > 0
+		) {
+			result.packageDiagnostics = {
+				missingDependencies: pkgSummary.missingDependencies.length,
+				unusedDependencies: pkgSummary.unusedDependencies.length,
+				circularImports: pkgSummary.circularImports.length
 			}
 		}
 		if (readyWorkarounds.length > 0) {
@@ -136,6 +156,20 @@ export function handleOverview(index: IWorkspaceIndex, format: 'text' | 'json'):
 	}
 
 	lines.push(`  Index: ${index.files.size} files, ${totalRamMb} MB RAM, cold ${index.stats.coldMs}ms / warm ${index.stats.warmMs}ms`)
+	if (pkgSummary.scripts.length > 0) {
+		const scriptNames = pkgSummary.scripts.slice(0, 8).map(s => (s.manifestPath === 'package.json' ? s.name : `${s.manifestPath}:${s.name}`))
+		const moreScripts = pkgSummary.scripts.length > 8 ? `, +${pkgSummary.scripts.length - 8} more` : ''
+		lines.push(`  Scripts (${pkgSummary.scripts.length}): ${scriptNames.join(', ')}${moreScripts}`)
+	}
+	if (
+		pkgSummary.missingDependencies.length > 0 ||
+		pkgSummary.unusedDependencies.length > 0 ||
+		pkgSummary.circularImports.length > 0
+	) {
+		lines.push(
+			`  Package & Import Diagnostics: ${pkgSummary.missingDependencies.length} missing dep(s), ${pkgSummary.unusedDependencies.length} unused dep(s), ${pkgSummary.circularImports.length} circular import(s)`
+		)
+	}
 	lines.push(`  Hint: Use scope:'slice' target:'<entity>' for a cross-stack view, or scope:'stats' for memory & index diagnostics.`)
 
 	for (const p of activePlugins) {
@@ -209,6 +243,13 @@ export function handleStats(index: IWorkspaceIndex, format: 'text' | 'json'): st
 		totalEdges += node.uses.size
 	}
 
+	const pkgSummary = index.packageSummary ?? buildWorkspacePackageSummary(index.files, index.graph)
+	const packageWarningsCount =
+		pkgSummary.missingDependencies.length +
+		pkgSummary.unusedDependencies.length +
+		pkgSummary.circularImports.length
+	warningsCount += packageWarningsCount
+
 	if (format === 'json') {
 		return JSON.stringify(
 			{
@@ -241,7 +282,11 @@ export function handleStats(index: IWorkspaceIndex, format: 'text' | 'json'): st
 					customComponentsCount,
 					providerInstancesCount,
 					serverRoutesCount,
-					warningsCount
+					warningsCount,
+					scriptsCount: pkgSummary.scripts.length,
+					missingDependenciesCount: pkgSummary.missingDependencies.length,
+					unusedDependenciesCount: pkgSummary.unusedDependencies.length,
+					circularImportsCount: pkgSummary.circularImports.length
 				}
 			},
 			null,
@@ -268,6 +313,7 @@ export function handleStats(index: IWorkspaceIndex, format: 'text' | 'json'): st
 		`   Graph Nodes: ${index.graph.nodes.size} | Cross-stack Edges: ${totalEdges}`,
 		`   Katlux Component Usages: ${totalKatluxUsages} | Custom Components: ${customComponentsCount}`,
 		`   Provider Instances: ${providerInstancesCount} | Server Routes: ${serverRoutesCount}`,
+		`   Package Scripts: ${pkgSummary.scripts.length} | Missing Deps: ${pkgSummary.missingDependencies.length} | Unused Deps: ${pkgSummary.unusedDependencies.length} | Circular Imports: ${pkgSummary.circularImports.length}`,
 		`   Flagged Warnings: ${warningsCount}`
 	]
 

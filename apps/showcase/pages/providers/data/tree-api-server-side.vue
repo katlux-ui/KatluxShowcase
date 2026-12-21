@@ -143,6 +143,26 @@ KTabs
 							td boolean
 							td true
 							td Prevents duplicate recursive API calls
+						tr
+							td queryMethod
+							td 'GET' | 'POST'
+							td 'GET'
+							td HTTP method for read queries. Defaults to 'GET'; set to 'POST' to transmit tree and filter payloads in the JSON request body.
+						tr
+							td queryUrl
+							td string
+							td undefined
+							td Optional dedicated endpoint URL for POST JSON-body queries (prevents collision with POST create() on apiUrl).
+						tr
+							td filterTransport
+							td 'query' | 'body' | 'auto'
+							td 'query'
+							td Opt-in query transport mode: 'query' (GET), 'body' (POST JSON body), or 'auto' (switches to POST when URL exceeds queryLengthThreshold).
+						tr
+							td queryLengthThreshold
+							td number
+							td 2048
+							td URL character-length threshold for filterTransport: 'auto'.
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description State and methods for controlling server-side tree expansion.
@@ -210,11 +230,15 @@ KTabs
 							td Sends a DELETE request and invalidates the tree cache on success
 			KPanel
 				template(#header) Expected API Parameters
-				p.api-description The provider automatically appends these parameters to every GET request. The first four are shared with flat providers; the remaining five are tree-specific and control server-side hierarchy expansion.
+				p.api-description By default, the provider appends these parameters to every GET request. When opted into POST JSON-body transport (#[code queryMethod: 'POST'], #[code filterTransport: 'body'], or #[code filterTransport: 'auto'] above #[code queryLengthThreshold]), they are sent in the JSON body to #[code queryUrl || apiUrl] (with #[code expandedNodes] passed as a native JSON array).
 				CodeBlock(lang="typescript")
 					pre.
-						// Full URL example:
+						// Default GET URL example:
 						// GET /api/v1/taxonomy?pageNumber=1&pageSize=10&sortList=[...]&filter={...}&expandedNodes=[1,4]&parentKey=parentId&idKey=id&paginateBy=all&expandedByDefault=false
+
+						// Opt-in POST JSON body example:
+						// POST /api/v1/taxonomy/search
+						// { "pageNumber": 1, "pageSize": 10, "sortList": [...], "filter": {...}, "expandedNodes": [1, 4], "parentKey": "parentId", "idKey": "id", "paginateBy": "all", "expandedByDefault": false }
 				table.api-table
 					thead
 						tr

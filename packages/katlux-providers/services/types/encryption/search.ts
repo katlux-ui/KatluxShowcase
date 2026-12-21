@@ -533,6 +533,11 @@ export interface ISearchIndexOptions extends INormalizeOptions {
 	version?: string | number
 	/** Optional version tag prefix for generated blind-index tokens */
 	versionTag?: string | boolean
+	/**
+	 * Maximum number of memoized HMAC tokens retained per cache (trigram and term caches are
+	 * each bounded to this size; default: 16384; set to 0 to disable memoization).
+	 */
+	maxTokenCacheSize?: number
 }
 
 /**
@@ -545,6 +550,16 @@ export interface ISearchIndexRowEntry {
 }
 
 /**
+ * Compact interned per-field search index entry storing integer token IDs instead of duplicated
+ * 64-character hex token strings and per-row Set allocations.
+ */
+export interface ISearchIndexCompactEntry {
+	tokenId: number
+	trigramIds?: Uint32Array
+	bucket?: string
+}
+
+/**
  * Evaluation context passed by CSearchIndex to searchIndexEvaluator helpers.
  */
 export interface ISearchIndexEvalContext {
@@ -552,6 +567,8 @@ export interface ISearchIndexEvalContext {
 	minSearchLength: number
 	indexedFields: Set<string>
 	getEntry(row: TDataRow, field: string): ISearchIndexRowEntry | undefined
+	getCompactEntry?: (row: TDataRow, field: string) => ISearchIndexCompactEntry | undefined
+	getTokenId?: (token: string) => number
 	getRowFieldValue(row: TDataRow, key: string): unknown
 	isFieldBlindIndexed?: (field: string) => boolean
 	isFieldTrigramIndexed?: (field: string) => boolean

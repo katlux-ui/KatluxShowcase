@@ -11,6 +11,10 @@ Handle full API integration with automatic query generation. Pagination, filteri
 | `refreshOnMutation`| `boolean` | Reload data after `delete`/`update` (Default: true) |
 | `encryption` | `IProviderEncryptionOptions` | Client-side decryption config (`fields: string[]`, `key`, `strict`). Automatically decrypts received page slices on-the-fly via `decryptPageRows()`. |
 | `maxCandidateRefillPages` | `number` | Bounded maximum of sequential server page fetches per page load or range fill during encrypted candidate verification (default: `3`, hard cap: `20`). |
+| `queryMethod` | `'GET' \| 'POST'` | Opt-in HTTP method for read queries (default: `'GET'`). Set to `'POST'` to transmit pagination, sorting, and rewritten encrypted filters in the JSON request body. |
+| `queryUrl` | `string` | Optional dedicated endpoint URL for `POST` JSON-body queries (prevents REST `POST` collisions with `create()` on `apiUrl`). |
+| `filterTransport` | `'query' \| 'body' \| 'auto'` | Opt-in query/filter transport mode: `'query'` (always `GET`), `'body'` (always `POST` JSON body), or `'auto'` (switches to `POST` JSON body when resolved URL exceeds `queryLengthThreshold`). |
+| `queryLengthThreshold` | `number` | URL character-length threshold for `filterTransport: 'auto'` (default: `2048`). |
 
 - **Methods**:
 | Method | Params | Description |
@@ -29,6 +33,9 @@ When querying backend persistence endpoints (e.g. server-side datatable backends
 const provider = new CAPIFlatServerDataProvider({
   pageSize: 10,
   cacheStrategy: ECacheStrategy.IndexedDB,
+  // Recommended for large encrypted IN filters (100+ tokens) or log-sensitive queries:
+  filterTransport: 'auto', // or queryMethod: 'POST'
+  queryUrl: '/api/encryptedDataList/search',
   encryption: {
     enabled: true,
     // Never place encryption keys in runtimeConfig.public (exposed to every browser).

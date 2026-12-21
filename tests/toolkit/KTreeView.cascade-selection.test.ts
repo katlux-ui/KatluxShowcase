@@ -10,6 +10,7 @@ import KTreeCell from '#toolkit/presets/default/components/KTreeView/KTreeCell.v
 import KCheckbox from '#toolkit/presets/default/components/KCheckbox/KCheckbox.vue'
 import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
 import KCheckboxModern from '#preset-modern/components/KCheckbox/KCheckbox.vue'
+import { registerPresetComponents, clearPresetComponentCache } from '#toolkit/composables/usePresetComponent'
 
 type SampleNode = {
 	id: number
@@ -196,12 +197,18 @@ describe('KTreeView & useVirtualDataset descendant cascade selection (BUG-089)',
 	})
 
 	it('wires @katlux/preset-modern KDatatable cascade selection natively', async () => {
+		const origUseAppConfig = (globalThis as any).useAppConfig
+		registerPresetComponents('modern', {
+			'./components/KDatatable/KDatatable.vue': KDatatableModern
+		})
+		;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: 'modern' } })
+		try {
 		const dp = createProvider(true)
 		const selectedRows = ref<any[]>([])
 		const selectAll = ref(false)
 		const unselectedRows = ref<any[]>([])
 
-		const wrapper = mount(KDatatableModern, {
+		const wrapper = mount(KDatatable, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['name'],
@@ -251,5 +258,9 @@ describe('KTreeView & useVirtualDataset descendant cascade selection (BUG-089)',
 		expect(rowCheckboxFor('Documents').attributes('aria-checked')).toBe('true')
 		expect(rowCheckboxFor('Resume.pdf').attributes('aria-checked')).toBe('true')
 		expect(wrapper.find('thead .KCheckbox').attributes('aria-checked')).toBe('mixed')
+		} finally {
+			;(globalThis as any).useAppConfig = origUseAppConfig
+			clearPresetComponentCache()
+		}
 	})
 })

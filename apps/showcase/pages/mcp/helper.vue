@@ -26,9 +26,9 @@
 		KPanel
 			template(#header) 🛠️ Contributed Tools &amp; AST Enrichers
 			ul.tool-list
-				li #[code katlux_query] — Unified lookup for #[code component:*], #[code prop:*], #[code provider:*], #[code type:*], #[code tokens:*], #[code icon:*], and #[code encryption:*]
+				li #[code katlux_query] — Decision-complete lookup with inline constraint headers, linked type signatures, and fuzzy/synonym resolution across #[code component:*], #[code prop:*], #[code provider:*] (including #[code provider:all]), #[code composable:*], #[code helper:*], #[code preset:*], #[code init:*], #[code config:*], #[code migration:code], #[code migration:encryption] (#[code crypto:migration]), #[code type:*], #[code token:*], #[code icon:*], and #[code crypto:*]
 				li #[code katlux_scaffold] — Scaffolds Pug components, #[code C*DataProvider] recipes, CRUD pages, presets, and preset component overrides
-				li #[code katlux_validate_code] — Pre-flight validation catching raw #[code &lt;template&gt;] tags, unknown props, inline styles, and invalid CSS tokens
+				li #[code katlux_validate_code] — Pre-flight validation with exact drop-in replacement fix hints for top-level Katlux imports, #[code :rows]/#[code :items] on DataProvider components, raw #[code &lt;template&gt;] tags, hardcoded hex colors, unknown props, inline styles, invalid CSS tokens, and deprecated/renamed symbols from the code-migrations manifest
 				li #[strong AST &amp; Graph Enricher:] Adds #[code providers] and #[code presets] scopes to #[code katlux_inspect_project], extracts #[code C*DataProvider] bindings, validates preset contract drift, and links #[code IDataFilter] server routes
 
 		KPanel

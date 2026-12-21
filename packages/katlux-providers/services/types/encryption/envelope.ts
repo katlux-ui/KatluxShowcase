@@ -1,5 +1,10 @@
 import type { TEncryptionAlgorithm, TKdfStrategy } from './algorithms'
 
+export type TAadScheme =
+	| 'canonical-field-v1'
+	| 'request-context-v1'
+	| 'explicit'
+
 export interface IEncryptedPayload {
 	__encrypted: true
 	ciphertext: string
@@ -16,6 +21,8 @@ export interface IEncryptedPayload {
 	kid?: string
 	/** True if AEAD additionalData was bound during encryption */
 	aad?: boolean
+	/** Identifies the AAD construction scheme used when `aad` is true */
+	aadScheme?: TAadScheme | (string & {})
 	/** Optional Base64-encoded ECDSA sender signature over the canonical envelope */
 	signature?: string
 	/** Intended recipient identifier or public-key fingerprint bound into the sender signature */

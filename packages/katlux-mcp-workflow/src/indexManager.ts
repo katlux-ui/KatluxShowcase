@@ -119,7 +119,7 @@ export function parseTodoIndexRows(indexContent: string): IIndexRow[] {
 		if (/^\|\s*ID\s*\|/i.test(line)) continue
 
 		const cells = line
-			.split('|')
+			.split(/(?<!\\)\|/)
 			.slice(1, -1)
 			.map(c => c.trim())
 		if (cells.length < 4) continue
@@ -243,53 +243,143 @@ export function syncTodoIndex(root: string, activeTasks?: IParsedTask[]): void {
 	}
 
 	if (sixColStart >= 0) {
-		const existingMetaById = new Map<string, { status: string; milestone: string; pkg: string }>()
-		for (let i = sixColStart + 2; i < sixColEnd; i++) {
-			const cells = lines[i]
-				.trim()
-				.split('|')
-				.slice(1, -1)
-				.map(c => c.trim())
-			if (cells.length >= 6) {
-				const cleanId = cells[0].replace(/[`*[\]]/g, '').trim().toUpperCase()
-				if (cleanId) {
-					existingMetaById.set(cleanId, {
-						status: cells[1].replace(/^`+|`+$/g, '').trim(),
-						milestone: cells[2],
-						pkg: cells[3]
-					})
+		const findSectionTableBounds = (headingPattern: RegExp, headerPattern: RegExp): { start: number; end: number } | null => {
+			let headingIdx = -1
+			for (let i = 0; i < lines.length; i++) {
+				if (headingPattern.test(lines[i])) {
+					headingIdx = i
+					break
 				}
+			}
+			if (headingIdx < 0) return null
+
+			for (let i = headingIdx + 1; i < lines.length; i++) {
+				if (/^##\s+/.test(lines[i])) break
+				if (headerPattern.test(lines[i])) {
+					let j = i + 1
+					while (j < lines.length && lines[j].trim().startsWith('|')) {
+						j++
+					}
+					return { start: i, end: j }
+				}
+			}
+			return null
+		}
+
+		const fiveColHeaderPattern = /^\|\s*ID\s*\|\s*Priority\s*\|\s*Package\s*\|\s*Title\s*\|\s*Spec File\s*\|/i
+		const bugsTableBounds = findSectionTableBounds(/^##\s+2\.\s+Active Bugs/i, fiveColHeaderPattern)
+		const debtTableBounds = findSectionTableBounds(/^##\s+3\.\s+Active Technical Debt/i, fiveColHeaderPattern)
+
+		const existingMetaById = new Map<string, { status: string; milestone: string; pkg: string }>()
+		const collectExistingMeta = (start: number, end: number, isSixCol: boolean) => {
+			for (let i = start + 2; i < end; i++) {
+				const cells = lines[i]
+					.trim()
+					.split(/(?<!\\)\|/)
+					.slice(1, -1)
+					.map(c => c.trim())
+				if (isSixCol && cells.length >= 6) {
+					const cleanId = cells[0].replace(/[`*[\]]/g, '').trim().toUpperCase()
+					if (cleanId && !/^\*?\(none\)\*?$/i.test(cleanId)) {
+						existingMetaById.set(cleanId, {
+							status: cells[1].replace(/^`+|`+$/g, '').trim(),
+							milestone: cells[2],
+							pkg: cells[3]
+						})
+					}
+				} else if (!isSixCol && cells.length >= 5) {
+					const cleanId = cells[0].replace(/[`*[\]]/g, '').trim().toUpperCase()
+					if (cleanId && !/^\*?\(none\)\*?$/i.test(cleanId)) {
+						existingMetaById.set(cleanId, {
+							status: '',
+							milestone: '',
+							pkg: cells[2]
+						})
+					}
+				}
+			}
+		}
+
+		collectExistingMeta(sixColStart, sixColEnd, true)
+		if (bugsTableBounds) collectExistingMeta(bugsTableBounds.start, bugsTableBounds.end, false)
+		if (debtTableBounds) collectExistingMeta(debtTableBounds.start, debtTableBounds.end, false)
+
+		const resolvePkg = (t: IParsedTask, meta?: { pkg: string }): string => {
+			const existingPkg = meta?.pkg && meta.pkg !== '—' && meta.pkg !== '-' ? meta.pkg : undefined
+			const shortComponent = t.component ? t.component.replace(/\s*\([^)]*\)\s*$/, '').trim() : undefined
+			return existingPkg || shortComponent || '—'
+		}
+
+		const featureTasks: IParsedTask[] = []
+		const bugTasks: IParsedTask[] = []
+		const debtTasks: IParsedTask[] = []
+
+		for (const t of tasks) {
+			const { prefix } = extractIdParts(t.id, t.relPath)
+			if (prefix === 'BUG' && bugsTableBounds) {
+				bugTasks.push(t)
+			} else if (prefix === 'DEBT' && debtTableBounds) {
+				debtTasks.push(t)
+			} else {
+				featureTasks.push(t)
 			}
 		}
 
 		const sixColLines: string[] = [
 			'| ID | Status | Target Milestone | Component / Package | Title | Spec File |',
 			'| :--- | :--- | :--- | :--- | :--- | :--- |',
-			...tasks.map(t => {
-				const relFromTodo = toPosix(relative(todoDir, t.filePath))
-				const safeTitle = t.title.replace(/\|/g, '\\|')
-				const meta = existingMetaById.get(t.id.toUpperCase())
-				const existingMilestone =
-					meta?.milestone && meta.milestone !== '`TBD`' && meta.milestone !== 'TBD' ? meta.milestone : undefined
-				const milestone =
-					existingMilestone || (t.milestone ? `\`${t.milestone.replace(/^`+|`+$/g, '')}\`` : '`TBD`')
-				const existingPkg = meta?.pkg && meta.pkg !== '—' && meta.pkg !== '-' ? meta.pkg : undefined
-				const shortComponent = t.component ? t.component.replace(/\s*\([^)]*\)\s*$/, '').trim() : undefined
-				const pkg = existingPkg || shortComponent || '—'
-				const fileStatusNorm = normalizeTaskStatus(t.status) || t.status
-				const statusNorm =
-					fileStatusNorm === '[ ] TODO' && meta?.status === 'PAUSED (Feature Freeze)'
-						? 'PAUSED (Feature Freeze)'
-						: fileStatusNorm
-				return `| \`[${t.id}]\` | \`${statusNorm}\` | ${milestone} | ${pkg} | ${safeTitle} | [${t.id}](${relFromTodo}) |`
-			})
+			...(featureTasks.length > 0
+				? featureTasks.map(t => {
+						const relFromTodo = toPosix(relative(todoDir, t.filePath))
+						const safeTitle = t.title.replace(/\|/g, '\\|')
+						const meta = existingMetaById.get(t.id.toUpperCase())
+						const existingMilestone =
+							meta?.milestone && meta.milestone !== '`TBD`' && meta.milestone !== 'TBD' ? meta.milestone : undefined
+						const milestone =
+							existingMilestone || (t.milestone ? `\`${t.milestone.replace(/^`+|`+$/g, '')}\`` : '`TBD`')
+						const pkg = resolvePkg(t, meta)
+						const fileStatusNorm = normalizeTaskStatus(t.status) || t.status
+						const statusNorm =
+							fileStatusNorm === '[ ] TODO' && meta?.status === 'PAUSED (Feature Freeze)'
+								? 'PAUSED (Feature Freeze)'
+								: fileStatusNorm
+						return `| \`[${t.id}]\` | \`${statusNorm}\` | ${milestone} | ${pkg} | ${safeTitle} | [${t.id}](${relFromTodo}) |`
+					})
+				: ['| *(None)* | — | — | — | — | — |'])
 		]
 
-		const updated = [
-			...lines.slice(0, sixColStart),
-			...sixColLines,
-			...lines.slice(sixColEnd)
-		].join('\n')
+		const buildFiveColLines = (sectionTasks: IParsedTask[]): string[] => [
+			'| ID | Priority | Package | Title | Spec File |',
+			'| :--- | :--- | :--- | :--- | :--- |',
+			...(sectionTasks.length > 0
+				? sectionTasks.map(t => {
+						const relFromTodo = toPosix(relative(todoDir, t.filePath))
+						const safeTitle = t.title.replace(/\|/g, '\\|')
+						const meta = existingMetaById.get(t.id.toUpperCase())
+						const pkg = resolvePkg(t, meta)
+						return `| \`[${t.id}]\` | ${t.priority} | ${pkg} | ${safeTitle} | [${t.id}](${relFromTodo}) |`
+					})
+				: ['| *(None)* | — | — | — | — |'])
+		]
+
+		const replacements: Array<{ start: number; end: number; lines: string[] }> = [
+			{ start: sixColStart, end: sixColEnd, lines: sixColLines }
+		]
+		if (bugsTableBounds) {
+			replacements.push({ start: bugsTableBounds.start, end: bugsTableBounds.end, lines: buildFiveColLines(bugTasks) })
+		}
+		if (debtTableBounds) {
+			replacements.push({ start: debtTableBounds.start, end: debtTableBounds.end, lines: buildFiveColLines(debtTasks) })
+		}
+
+		// Apply replacements from bottom to top so earlier line indices remain valid.
+		replacements.sort((a, b) => b.start - a.start)
+		const resultLines = [...lines]
+		for (const rep of replacements) {
+			resultLines.splice(rep.start, rep.end - rep.start, ...rep.lines)
+		}
+
+		const updated = resultLines.join('\n')
 		fs.writeFile(indexPath, updated.endsWith('\n') ? updated : `${updated}\n`, 'utf-8')
 		return
 	}

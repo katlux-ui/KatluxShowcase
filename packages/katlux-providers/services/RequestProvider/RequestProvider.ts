@@ -1,4 +1,4 @@
-import type { ECacheStrategy, IRequestOptions, IQueuedRequest, InFlightSubscriber, InFlightBridge } from '../types'
+import type { ECacheStrategy, IRequestOptions, IQueuedRequest, InFlightSubscriber, InFlightBridge, IRequestContextLike, IRequestEventLike } from '../types'
 import { CacheProviderFactory } from '../CacheProvider/CacheProviderFactory'
 import { ACacheProvider } from '../CacheProvider/ACacheProvider'
 import { RequestQueue } from './RequestQueue'
@@ -17,9 +17,7 @@ import {
 	isServerContext,
 	resetEphemeralDiscriminators,
 	resolveEffectiveContext,
-	resolveSsrCookieHeader,
-	type IRequestContextLike,
-	type IRequestEventLike
+	resolveSsrCookieHeader
 } from './requestHelpers/requestIdentityHelpers'
 import {
 	attachInFlightAbortListener,
@@ -259,7 +257,7 @@ export class RequestProvider {
 	private finalizeResponse(url: string, options: IRequestOptions | undefined, data: unknown, emitCallback: boolean): void {
 		if (options?.sideChannel) return
 		const requestMethod = (options?.method || 'GET').toUpperCase()
-		if (requestMethod === 'GET') {
+		if (requestMethod === 'GET' || options?.isQuery) {
 			this.lastUrl = url
 			if (options && isServerContext(options.context)) {
 				const { context: _serverCtx, ...rest } = options
@@ -281,8 +279,8 @@ export class RequestProvider {
 		}
 		const options: IRequestOptions = { ...this.lastOptions }
 		delete options.signal
-		if (options.method && options.method.toUpperCase() !== 'GET') {
-			console.warn('[RequestProvider] refresh skipped because last recorded request is not a GET request.')
+		if (options.method && options.method.toUpperCase() !== 'GET' && !options.isQuery) {
+			console.warn('[RequestProvider] refresh skipped because last recorded request is not a GET or query request.')
 			return null
 		}
 		if (hardRefresh) options.disableCache = true
@@ -381,11 +379,12 @@ export class RequestProvider {
 		}
 
 		const method = effectiveOptions.method || 'GET'
+		const isQueryRequest = method.toUpperCase() === 'GET' || Boolean(effectiveOptions.isQuery)
 		const shouldQueue = effectiveOptions.queue ?? this.queue
 		const tags = effectiveOptions.tags || this.tags
 		const label = effectiveOptions.label || effectiveOptions.queueLabel
 
-		if (shouldQueue && method !== 'GET') {
+		if (shouldQueue && !isQueryRequest) {
 			return (async () => {
 				const encOptions = effectiveOptions.encryption
 				let effectiveBody = effectiveOptions.body
@@ -410,7 +409,7 @@ export class RequestProvider {
 		const inFlightMap = this.getInFlightContainer(effectiveOptions, '__katluxRequestsInFlight', RequestProvider.requestsInFlight)
 		const bridgeMap = this.getInFlightContainer(effectiveOptions, '__katluxInFlightBridges', RequestProvider.inFlightBridges)
 		const uniqueKey = this.getUniqueKey(url, effectiveOptions)
-		const shouldDeduplicate = (options?.deduplicate ?? this.deduplicate) && method === 'GET'
+		const shouldDeduplicate = (options?.deduplicate ?? this.deduplicate) && isQueryRequest
 
 		if (shouldDeduplicate && inFlightMap.has(uniqueKey)) {
 			if (bridgeMap.has(uniqueKey)) {
@@ -436,7 +435,7 @@ export class RequestProvider {
 
 			const inflightPromise = inFlightMap.get(uniqueKey) as Promise<T>
 			return inflightPromise.then((result) => {
-				this.finalizeResponse(url, options, result, method === 'GET')
+				this.finalizeResponse(url, options, result, isQueryRequest)
 				return result
 			}).catch((err) => {
 				const ownSignal = options?.signal
@@ -551,13 +550,14 @@ export class RequestProvider {
 			? await CacheProviderFactory.getProvider(cacheStrategy)
 			: (this.cacheProvider || (this.cacheStrategy ? await CacheProviderFactory.getProvider(this.cacheStrategy) : null))
 		const cacheLifetime = lifetime !== undefined ? lifetime : this.cacheLifetime
-		const requestMethod = method || 'GET'
-		const isGetRequest = requestMethod.toUpperCase() === 'GET'
+		const requestMethod = (method || 'GET').toUpperCase()
+		const isGetRequest = requestMethod === 'GET'
+		const isQueryRequest = isGetRequest || Boolean(options?.isQuery)
 		const encOptions = options?.encryption || this.encryption
 		const skipDecryption = options?.skipDecryption ?? encOptions?.lazy ?? false
 
 		const { canReadFromCache, canWriteToCache } = evaluateCacheEligibility({
-			provider, cacheStrategy, cacheLifetime, isGetRequest,
+			provider, cacheStrategy, cacheLifetime, isGetRequest, isQuery: Boolean(options?.isQuery),
 			disableCache: options?.disableCache, isServer, event, encOptions, serverHeaders, headers
 		})
 
@@ -584,7 +584,7 @@ export class RequestProvider {
 		}
 
 		let effectiveBody = body
-		if (encOptions?.enabled && effectiveBody !== undefined && effectiveBody !== null && !isGetRequest && !isBinaryOrFormPayload(effectiveBody)) {
+		if (encOptions?.enabled && effectiveBody !== undefined && effectiveBody !== null && !isGetRequest && !options?.isQuery && !isBinaryOrFormPayload(effectiveBody)) {
 			const cipherProvider = this.getCipherProvider(encOptions)
 			const effectiveUrl = resolveFullRequestUrl(url, query)
 			effectiveBody = await cipherProvider.encrypt(
@@ -636,10 +636,10 @@ export class RequestProvider {
 			}
 		}
 
-		this.finalizeResponse(url, options, finalData, isGetRequest && finalData !== undefined && finalData !== null)
+		this.finalizeResponse(url, options, finalData, isQueryRequest && finalData !== undefined && finalData !== null)
 
 		const requestTags = options?.tags || this.tags
-		if (requestTags.length > 0 && requestMethod !== 'GET') {
+		if (requestTags.length > 0 && !isQueryRequest) {
 			try {
 				await RequestProviderRegistry.notifyMutation(requestTags)
 			} catch (err) {

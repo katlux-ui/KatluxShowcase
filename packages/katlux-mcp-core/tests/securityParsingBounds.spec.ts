@@ -11,6 +11,11 @@ import { redactCommentMessage, redactSourceSecrets } from '../src/introspection/
 import { analyzeLocaleFile } from '../src/introspection/analyzers/i18nAnalyzer.js'
 import { extractBasicFileFacts } from '../src/introspection/scanner/factExtractor.js'
 import { getOrSyncWorkspaceIndex, clearWorkspaceIndexCache } from '../src/introspection/cache.js'
+import {
+	hasInspectableProjectSignals,
+	hasKatluxPackages,
+	hasProjectSignals
+} from '../src/utils/pathConfinement.js'
 import { exceedsJsonDepth, safeJsonParse } from '../src/utils/safeJson.js'
 
 const tempDirs: string[] = []
@@ -221,6 +226,38 @@ describe('Bounded regex, parsing CPU time, and JSON nesting depth security', () 
 			const index = await getOrSyncWorkspaceIndex(root, { forceCold: true, timeoutMs: 5_000 })
 			expect(Date.now() - start).toBeLessThan(2_000)
 			expect(index.files.has('src/good.ts')).toBe(true)
+		})
+
+		it('safely rejects deeply nested workspace manifests in pathConfinement helpers without stack overflow', () => {
+			const root = makeTempWorkspace()
+			const deepJson = `${'{"a":'.repeat(15_000)}1${'}'.repeat(15_000)}`
+			writeFileSync(join(root, 'package.json'), deepJson, 'utf-8')
+
+			expect(() => hasKatluxPackages(root)).not.toThrow()
+			expect(hasKatluxPackages(root)).toBe(false)
+			expect(() => hasProjectSignals(root)).not.toThrow()
+			expect(hasProjectSignals(root)).toBe(false)
+			expect(() => hasInspectableProjectSignals(root)).not.toThrow()
+			expect(hasInspectableProjectSignals(root)).toBe(false)
+
+			const monorepoRoot = makeTempWorkspace()
+			mkdirSync(join(monorepoRoot, 'packages', 'aaa-hostile'), { recursive: true })
+			mkdirSync(join(monorepoRoot, 'packages', 'zzz-valid'), { recursive: true })
+			writeFileSync(
+				join(monorepoRoot, 'package.json'),
+				JSON.stringify({ name: 'mono', private: true, workspaces: ['packages/*'] }),
+				'utf-8'
+			)
+			writeFileSync(join(monorepoRoot, 'packages', 'aaa-hostile', 'package.json'), deepJson, 'utf-8')
+			writeFileSync(
+				join(monorepoRoot, 'packages', 'zzz-valid', 'package.json'),
+				JSON.stringify({ name: 'valid-app', dependencies: { '@katlux/toolkit': '^0.1.0' } }),
+				'utf-8'
+			)
+
+			expect(() => hasKatluxPackages(monorepoRoot)).not.toThrow()
+			expect(hasKatluxPackages(monorepoRoot)).toBe(true)
+			expect(hasProjectSignals(monorepoRoot)).toBe(true)
 		})
 	})
 })

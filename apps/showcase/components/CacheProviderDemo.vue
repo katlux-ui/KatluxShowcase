@@ -34,7 +34,8 @@ KPanel.cache-demo-panel
 			span.status-badge(:class="`status-${cacheStatus}`") {{ statusBadgeLabel }}
 			span.status-text {{ statusMessage }}
 		p.result-error(v-if="errorMessage") {{ errorMessage }}
-		pre.result-payload(v-if="cachedPayload") {{ JSON.stringify(cachedPayload, null, 2) }}
+		CodeBlock.result-payload(v-if="cachedPayload" lang="json")
+			pre {{ JSON.stringify(cachedPayload, null, 2) }}
 </template>
 
 <script lang="ts" setup>
@@ -386,13 +387,6 @@ onUnmounted(() => {
 	margin: 0.5rem 0;
 }
 
-.result-payload {
-	margin: 0.5rem 0 0;
-	padding: var(--gap-sm, 0.75rem);
-	border-radius: var(--border-radius-sm, 6px);
-	background-color: var(--background-color-medium, rgba(0, 0, 0, 0.04));
-	font-size: 0.8rem;
-	overflow-x: auto;
-}
+
 </style>
 

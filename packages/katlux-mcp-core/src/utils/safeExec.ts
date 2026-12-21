@@ -9,6 +9,7 @@ import {
 	toCanonical
 } from './pathConfinement.js'
 import { createWorkspaceFS } from './workspaceFs.js'
+import { parseBooleanCliFlag, resolveBooleanEnvFlag } from './cliFlags.js'
 
 export const DEFAULT_SAFE_EXEC_TIMEOUT_MS = 60_000
 export const MAX_SAFE_EXEC_TIMEOUT_MS = 120_000
@@ -22,6 +23,21 @@ export const DEFAULT_ALLOWED_NPM_SCRIPTS = ['ai:check', 'ai:test'] as const
 
 const ALLOWED_SAFE_EXEC_COMMANDS = new Set<string>(['npm'])
 const SAFE_SCRIPT_NAME_RE = /^[a-zA-Z0-9:._-]+$/
+
+/**
+ * Resolves the opt-in execution flag from `KATLUX_MCP_ALLOW_EXEC` (default: `false`).
+ */
+export function resolveAllowExecEnv(rawValue: string | undefined = process.env.KATLUX_MCP_ALLOW_EXEC): boolean {
+	return resolveBooleanEnvFlag(rawValue)
+}
+
+/**
+ * Parses `--allow-exec` / `--allow-exec=<bool>` from CLI arguments (stopping at `--`).
+ * Returns `undefined` when the flag is not explicitly provided.
+ */
+export function parseAllowExecCliFlag(argv: readonly string[]): boolean | undefined {
+	return parseBooleanCliFlag(argv, 'allow-exec')
+}
 
 const batchStorage = new AsyncLocalStorage<ISafeExecBatchState>()
 const execTimestamps: number[] = []

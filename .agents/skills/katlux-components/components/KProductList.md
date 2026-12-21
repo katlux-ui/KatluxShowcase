@@ -28,6 +28,32 @@
 
 - **TypeScript Types**: Import `KProductItemData`, `KProductRowAction`, `KProductListProps`, `KProductListEmits`, and `KProductListItemProps` from `@katlux/block-ecommerce/types`.
 
+- **Example Usage (Pug + DataProvider)**:
+```vue
+<template lang="pug">
+KProductList(
+  :dataProvider="catalogProvider"
+  layout="grid"
+  :gridColumns="4"
+  :rowActions="productActions"
+  v-model:currentPage="page"
+  v-model:pageSize="pageSize"
+)
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { KProductRowAction } from '@katlux/block-ecommerce/types'
+
+const page = ref(1)
+const pageSize = ref(12)
+const catalogProvider = new CAPIFlatServerDataProvider({ url: '/api/products', pageSize: 12 })
+const productActions: KProductRowAction[] = [
+  { label: 'Add to Cart', type: 'primary', action: (item) => console.log('Add', item.id) }
+]
+</script>
+```
+
 ---
 
 ## 2.8. Chart Block Components (`@katlux/block-charts`)

@@ -103,13 +103,19 @@ export function isInspectableSourceFile(relPath: string): { inspectable: boolean
 
 	if (
 		base === 'package.json' ||
-		/^nuxt\.config\.(ts|js|mjs)$/.test(base) ||
-		/^app\.config\.(ts|js|mjs)$/.test(base)
+		base === 'tsconfig.json' ||
+		/^tsconfig\..+\.json$/i.test(base) ||
+		/^(?:nuxt|app|vitest|vite|playwright|eslint|prettier|tailwind|postcss|drizzle)\.config\.(?:ts|js|mjs|cjs)$/i.test(base) ||
+		/^\.(?:eslintrc|prettierrc|stylelintrc)(?:\.(?:json|js|cjs|mjs|yaml|yml))?$/i.test(base)
 	) {
-		if (isTestPath && ext !== '.json') {
+		if (isTestPath && ext !== '.json' && ext !== '.yaml' && ext !== '.yml') {
 			return { inspectable: true, kind: 'test', extGroup: 'tsJs' }
 		}
-		return { inspectable: true, kind: 'config', extGroup: 'tsJs' }
+		return {
+			inspectable: true,
+			kind: 'config',
+			extGroup: ext === '.json' || ext === '.yaml' || ext === '.yml' ? 'other' : 'tsJs'
+		}
 	}
 
 	if (isLocaleFilePath(normalized)) {
@@ -122,8 +128,15 @@ export function isInspectableSourceFile(relPath: string): { inspectable: boolean
 		normalized.includes('/todo/') ||
 		normalized.startsWith('tasks/') ||
 		normalized.includes('/tasks/')
+	if (isTaskMdDir && isArchivePath && ext === '.md') {
+		return { inspectable: false, extGroup: 'todoMd' }
+	}
 	if (!isTestPath && !isArchivePath && isTaskMdDir && ext === '.md') {
 		return { inspectable: true, kind: 'todo', extGroup: 'todoMd' }
+	}
+
+	if (!isArchivePath && (ext === '.md' || ext === '.mdx')) {
+		return { inspectable: true, kind: 'doc', extGroup: 'other' }
 	}
 
 	if (ext === '.vue') {
@@ -138,12 +151,15 @@ export function isInspectableSourceFile(relPath: string): { inspectable: boolean
 		}
 	}
 
-	if (ext === '.ts' || ext === '.js' || ext === '.mjs') {
+	if (ext === '.ts' || ext === '.js' || ext === '.mjs' || ext === '.cjs') {
 		if (isTestPath) {
 			return { inspectable: true, kind: 'test', extGroup: 'tsJs' }
 		}
 		if (normalized.endsWith('.d.ts')) {
 			return { inspectable: true, kind: 'type-declaration', extGroup: 'tsJs' }
+		}
+		if (/\.config\.(?:ts|js|mjs|cjs)$/i.test(base)) {
+			return { inspectable: true, kind: 'config', extGroup: 'tsJs' }
 		}
 		if (
 			normalized.includes('/server/api/') ||
@@ -180,6 +196,10 @@ export function isInspectableSourceFile(relPath: string): { inspectable: boolean
 
 	if (ext === '.prisma') {
 		return { inspectable: true, kind: isTestPath ? 'test' : 'prisma', extGroup: 'sqlPrisma' }
+	}
+
+	if (!isTestPath && (ext === '.json' || ext === '.yaml' || ext === '.yml' || ext === '.toml')) {
+		return { inspectable: true, kind: 'config', extGroup: 'other' }
 	}
 
 	return { inspectable: false, extGroup: 'other' }

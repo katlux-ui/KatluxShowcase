@@ -2,7 +2,6 @@
  * Semver parsing, package version gate evaluation, and inline code annotation extraction.
  */
 
-import { join } from 'node:path'
 import { WorkspaceFS } from '../../utils/workspaceFs.js'
 import { safeJsonParse } from '../../utils/safeJson.js'
 import { redactCommentMessage } from '../redact.js'
@@ -119,40 +118,25 @@ export function resolveInstalledPackageVersion(
 
 	if (wfs) {
 		try {
-			const nmPkgRel = join('node_modules', packageName, 'package.json')
-			if (wfs.exists(nmPkgRel)) {
-				const raw = wfs.readFile(nmPkgRel, 'utf-8')
-				const parsed = safeJsonParse<{ version?: unknown }>(raw)
-				if (parsed.version && typeof parsed.version === 'string') {
-					resolvedVersion = parsed.version.trim()
+			if (wfs.exists('package.json')) {
+				const raw = wfs.readFile('package.json', 'utf-8')
+				const parsed = safeJsonParse<{
+					dependencies?: Record<string, unknown>
+					devDependencies?: Record<string, unknown>
+					peerDependencies?: Record<string, unknown>
+				}>(raw)
+				const deps = {
+					...(parsed.dependencies || {}),
+					...(parsed.devDependencies || {}),
+					...(parsed.peerDependencies || {})
+				}
+				const spec = deps[packageName]
+				if (spec && typeof spec === 'string') {
+					resolvedVersion = spec.replace(/^[v^~=><\s]+/, '').trim()
 				}
 			}
 		} catch {
 			// ignore
-		}
-
-		if (!resolvedVersion) {
-			try {
-				if (wfs.exists('package.json')) {
-					const raw = wfs.readFile('package.json', 'utf-8')
-					const parsed = safeJsonParse<{
-						dependencies?: Record<string, unknown>
-						devDependencies?: Record<string, unknown>
-						peerDependencies?: Record<string, unknown>
-					}>(raw)
-					const deps = {
-						...(parsed.dependencies || {}),
-						...(parsed.devDependencies || {}),
-						...(parsed.peerDependencies || {})
-					}
-					const spec = deps[packageName]
-					if (spec && typeof spec === 'string') {
-						resolvedVersion = spec.replace(/^[v^~=><\s]+/, '').trim()
-					}
-				}
-			} catch {
-				// ignore
-			}
 		}
 	}
 

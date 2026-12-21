@@ -12,7 +12,7 @@
 | `headerSlots` | `Record<string, Slot | Component | Function>` | `undefined` | Custom header slots map (alternative to template slots) |
 | `emptyStateText` | `string` | `'no result'` | Message when dataset is empty |
 | `emptyFilterStateText`| `string` | `'no result found for filter'` | Message when filtered dataset is empty |
-| `v-model:currentPage` / `currentPage` | `number` | `undefined` | Current page number with two-way sync to provider |
+| `v-model:currentPage` / `currentPage` | `number` | `undefined` | Current page number with two-way sync to provider in paged mode, or derived virtual window page with `scrollToIndex` seeking when `virtualScroll: true` |
 | `v-model:pageSize` / `pageSize` | `number` | `undefined` | Page size number with two-way sync to provider |
 | `v-model:filter` / `filter` | `IDataFilter \| null` | `undefined` | Active filter object with two-way sync |
 | `v-model:sortList` / `sortList` | `IDataSort[]` | `undefined` | Active sort definitions with two-way sync |
@@ -21,7 +21,7 @@
 | `v-model:unselectedRows` / `unselectedRows` | `Record<string, unknown>[]` | `[]` | Excluded row objects when `selectAll: true` in dataset scope |
 | `selectAllScope` | `'page' \| 'dataset'` | `'page'` | Scope for header select-all toggle. Automatically defaults/overrides to `'dataset'` when `virtualScroll: true` |
 | `virtualScroll` | `boolean` | `false` | Enables virtual DOM windowing and sticky headers for large datasets |
-| `itemHeight` | `number` | `40` | Row height in pixels for virtual scroll window calculations |
+| `itemHeight` | `number \| ((row: TDataRow, index: number) => number)` | `40` (default) / `50` (modern) | Row height in pixels (or dynamic per-row callback) for virtual scroll window calculations |
 | `viewportHeight` | `number` | `500` | Viewport container height in pixels for virtual scroll window |
 | `buffer` | `number` | `5` | Buffer rows rendered above and below the viewport |
 
@@ -49,7 +49,7 @@
 >   - **Filter Boundary Invariant**: When active filters change on the provider, selection state (`selectAll = false`, `selectedRows = []`, `unselectedRows = []`) automatically resets so selections never leak across different queries.
 >   - **Tree Selection & Symmetric Cascading**: When bound to a tree DataProvider (`CTreeClientDataProvider`, `CTreeServerDataProvider`, etc.), row checkboxes support tri-state `indeterminate` indicators (`isRowIndeterminate`) when only a subset of children are selected, symmetric parent/child cascading (checking all loaded children promotes the parent when no unloaded children remain; unchecking a child unchecks ancestors), and automatic propagation to unloaded server-side children as they expand or page in.
 >
-> - **Virtualization & Preset Architecture**: In both default and modern presets, `KDatatable` delegates viewport calculations, row delivery caching, and selection bridging to the `useVirtualDataset` composable. Custom presets overriding `KDatatable` or `KDataIterator` must consume `useVirtualDataset` from `#toolkit/composables/useVirtualDataset` to maintain zero-copy cascade consistency without duplicating scrolling algorithms.
+> - **Virtualization & Preset Architecture**: `useKDatatableLogic` (via `KDatatable.global.vue`) owns the single `useVirtualDataset` instance for both paged (`virtualScroll: false`) and virtual (`virtualScroll: true`) modes, passing presentational state and command handlers via `templateProps` to the active preset (`default` or `modern`). Embedded `KPagination` binds in controlled mode (`:currentPage`, `:pageSize`, `:totalItems`, `:urlPageParam`) without `:dataProvider`. In virtual mode, `currentPage` is derived from the active virtual window and seeking via `setCurrentPage` / `:currentPage` invokes `scrollToIndex` without mutating `dp.currentPage` or invalidating virtual window caches. When a virtual window fetch or initial load fails, failed rows (`row.__error`) and empty error states render an accessible alert banner with a Retry action (or the `#error` slot). Custom 3rd-party presets overriding `KDatatable` can consume `templateProps` directly or emit `@update:selectedRows`, `@update:selectAll`, `@update:unselectedRows`, `@update:selectAllScope`, `@update:currentPage`, and `@update:pageSize` to the global wrapper.
 >
 > **Mobile Responsiveness**: The datatable container provides native horizontal scrolling with touch scrolling support (`-webkit-overflow-scrolling: touch`) and `white-space: nowrap` on cells to prevent columns from collapsing awkwardly on small screens. Below `768px`, the table footer automatically stacks vertically to keep bulk actions and pagination cleanly separated.
 
@@ -58,6 +58,7 @@
 | --- | --- | --- |
 | `#cell-[field]` | `{ row: Record<string, unknown>, value: unknown }` | Custom cell renderer |
 | `#header-[field]`| `{ field: string }` | Custom header renderer |
+| `#error` | `{ error: unknown, row?: Record<string, unknown>, retry: () => Promise<void> }` | Custom error fallback rendered for failed virtual rows or failed dataset loads |
 
 ---
 

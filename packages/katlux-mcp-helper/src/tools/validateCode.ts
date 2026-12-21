@@ -5,21 +5,26 @@ import type {
 	IValidationResult,
 	IComponentDefinition,
 	IMcpToolResult,
-	IValidateCodeArgs
+	IValidateCodeArgs,
+	IMigrationsManifest
 } from '../types/index.js'
 import componentsData from '../data/components.manifest.json' with { type: 'json' }
 import presetContractsData from '../data/preset-contracts.manifest.json' with { type: 'json' }
 import tokensData from '../data/tokens.manifest.json' with { type: 'json' }
+import migrationsData from '../data/migrations.manifest.json' with { type: 'json' }
+import providersData from '../data/providers.manifest.json' with { type: 'json' }
+import composablesData from '../data/composables.manifest.json' with { type: 'json' }
+import typesData from '../data/types.manifest.json' with { type: 'json' }
 import {
 	assertInspectableRoot,
 	isDescendantOf,
 	safeReadFile,
-	resolveExternalTypeDeclaration,
 	escapeRegExp,
 	extractI18nCalls,
 	collectWorkspaceLocaleKeysSync,
 	wrapUntrustedWorkspaceContent
 } from '@katlux/mcp-core'
+import { findClosestCandidate } from '../utils/fuzzy.js'
 import type { IPresetContract } from './scaffoldPresetComponent.js'
 
 export const validateCodeSchema = {
@@ -30,35 +35,51 @@ export const validateCodeSchema = {
 }
 
 /**
- * Known deprecated Katlux props, tokens, components, and replacements.
+ * Known deprecated/removed Katlux components, props, events, slots, types, and tokens
+ * loaded directly from the shared code-migrations manifest.
  */
-const DEPRECATED_KATLUX_PROPS: Record<string, Record<string, string>> = {
-	KDatatable: {
-		legacySort: 'use "sortBy" instead',
-		allowLegacyPagination: 'use "pageSize" instead'
-	},
-	KGantt: {
-		startDate: 'use "startingPoint" instead',
-		endDate: 'use "endingPoint" instead'
-	}
-}
+const migrationRules = (migrationsData as unknown as IMigrationsManifest).code.validatorRules
+const DEPRECATED_KATLUX_COMPONENTS = migrationRules.components
+const DEPRECATED_KATLUX_PROPS = migrationRules.props
+const DEPRECATED_KATLUX_EVENTS = migrationRules.events
+const DEPRECATED_KATLUX_SLOTS = migrationRules.slots
+const DEPRECATED_KATLUX_TYPES = migrationRules.types
+const DEPRECATED_KATLUX_TOKENS = migrationRules.tokens
 
-const DEPRECATED_KATLUX_TOKENS: Record<string, string> = {
-	'--k-legacy-primary': 'use "--primary-500" instead',
-	'--k-legacy-bg': 'use "--background-color" instead'
+const DEPRECATED_COMP_PATTERN = Object.keys(DEPRECATED_KATLUX_COMPONENTS).map(escapeRegExp).join('|')
+const DEPRECATED_KEBAB_MAP = new Map<string, string>()
+for (const name of Object.keys(DEPRECATED_KATLUX_COMPONENTS)) {
+	const kebab = name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
+	DEPRECATED_KEBAB_MAP.set(kebab, name)
 }
-
-const DEPRECATED_KATLUX_COMPONENTS: Record<string, string> = {
-	KOldTable: 'use "KDatatable" instead',
-	KLegacyAlert: 'use "KAlert" instead'
-}
+const DEPRECATED_KEBAB_PATTERN = Array.from(DEPRECATED_KEBAB_MAP.keys()).map(escapeRegExp).join('|')
+const PUG_TAG_REGEX = new RegExp(
+	`^(?:[\\w-]+\\s*=\\s*)?((?:K[A-Z][a-zA-Z0-9]+)${DEPRECATED_COMP_PATTERN ? `|(?:${DEPRECATED_COMP_PATTERN})` : ''})\\b(?:\\((.*)\\))?`
+)
+const HTML_TAG_REGEX_SOURCE = `<((?:K[A-Z][a-zA-Z0-9]+)|(?:k-[a-z0-9-]+)${DEPRECATED_COMP_PATTERN ? `|(?:${DEPRECATED_COMP_PATTERN})` : ''}${DEPRECATED_KEBAB_PATTERN ? `|(?:${DEPRECATED_KEBAB_PATTERN})` : ''})\\b([^>]*)>`
 
 /**
- * Pre-index all known tokens from tokens.manifest.json.
+ * Pre-index all known tokens and hex color palette from tokens.manifest.json.
  * Supports both --k-* and --* canonical forms.
  */
 const allKnownTokens = new Set<string>()
-for (const cat of tokensData as Array<{ tokens: Array<{ name: string }> }>) {
+const hexColorTokens: Array<{ name: string; hex: string; rgb: [number, number, number] }> = []
+
+function parseHexToRgb(hex: string): [number, number, number] | null {
+	const clean = hex.replace(/^#/, '')
+	const full =
+		clean.length === 3
+			? `${clean[0]}${clean[0]}${clean[1]}${clean[1]}${clean[2]}${clean[2]}`
+			: clean
+	if (full.length !== 6 || !/^[0-9a-fA-F]{6}$/.test(full)) return null
+	return [
+		parseInt(full.slice(0, 2), 16),
+		parseInt(full.slice(2, 4), 16),
+		parseInt(full.slice(4, 6), 16)
+	]
+}
+
+for (const cat of tokensData as Array<{ category?: string; tokens: Array<{ name: string; value: string }> }>) {
 	for (const token of cat.tokens) {
 		allKnownTokens.add(token.name)
 		if (token.name.startsWith('--k-')) {
@@ -66,56 +87,115 @@ for (const cat of tokensData as Array<{ tokens: Array<{ name: string }> }>) {
 		} else {
 			allKnownTokens.add('--k-' + token.name.slice(2))
 		}
-	}
-}
-
-/**
- * Standard Levenshtein distance for typo detection / "did you mean" suggestions.
- */
-function levenshtein(a: string, b: string): number {
-	const an = a.length
-	const bn = b.length
-	if (an === 0) return bn
-	if (bn === 0) return an
-	const matrix: number[][] = []
-	for (let i = 0; i <= bn; i++) {
-		matrix[i] = [i]
-	}
-	for (let j = 0; j <= an; j++) {
-		matrix[0][j] = j
-	}
-	for (let i = 1; i <= bn; i++) {
-		for (let j = 1; j <= an; j++) {
-			if (b.charAt(i - 1) === a.charAt(j - 1)) {
-				matrix[i][j] = matrix[i - 1][j - 1]
-			} else {
-				matrix[i][j] = Math.min(
-					matrix[i - 1][j - 1] + 1,
-					matrix[i][j - 1] + 1,
-					matrix[i - 1][j] + 1
-				)
+		if (
+			cat.category === 'color' &&
+			!/^--(?:button|input|table)-/.test(token.name) &&
+			typeof token.value === 'string' &&
+			/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(token.value.trim())
+		) {
+			const rgb = parseHexToRgb(token.value.trim())
+			if (rgb) {
+				hexColorTokens.push({ name: token.name, hex: token.value.trim().toLowerCase(), rgb })
 			}
 		}
 	}
-	return matrix[bn][an]
 }
 
-function findClosestCandidate(target: string, candidates: string[], maxDist: number = 2): string | null {
-	let closest: string | null = null
-	let minDist = Infinity
-	const targetLower = target.toLowerCase()
+function findClosestColorToken(hex: string, contextLine: string): string {
+	const rgb = parseHexToRgb(hex)
+	if (!rgb || hexColorTokens.length === 0) return '--primary-500'
 
-	for (const candidate of candidates) {
-		if (candidate.toLowerCase() === targetLower) {
-			return candidate
+	const normalizedHex =
+		hex.length === 4
+			? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`.toLowerCase()
+			: hex.toLowerCase()
+
+	if (normalizedHex === '#ffffff') {
+		return /\b(?:background|bg)\b/i.test(contextLine) ? '--background-color' : '--font-color-light'
+	}
+
+	let bestToken = '--primary-500'
+	let bestDist = Infinity
+	for (const candidate of hexColorTokens) {
+		if (candidate.hex === normalizedHex) {
+			return candidate.name
 		}
-		const dist = levenshtein(target, candidate)
-		if (dist < minDist && dist <= maxDist) {
-			minDist = dist
-			closest = candidate
+		const dr = rgb[0] - candidate.rgb[0]
+		const dg = rgb[1] - candidate.rgb[1]
+		const db = rgb[2] - candidate.rgb[2]
+		const dist = dr * dr + dg * dg + db * db
+		if (dist < bestDist) {
+			bestDist = dist
+			bestToken = candidate.name
 		}
 	}
-	return closest
+	return bestToken
+}
+
+const DATA_PROVIDER_COMPONENTS = new Set<string>()
+const componentsManifestObj = componentsData as Record<string, IComponentDefinition>
+for (const [compName, def] of Object.entries(componentsManifestObj)) {
+	if (def.props?.some(p => p.name === 'dataProvider')) {
+		DATA_PROVIDER_COMPONENTS.add(compName)
+	}
+}
+const TREE_PROVIDER_COMPONENTS = new Set(['KTree', 'KTreeView', 'KTreePicker', 'KGantt'])
+const DATA_BINDING_HALLUCINATIONS = new Set(['rows', 'items', 'data', 'options', 'dataSource'])
+
+const AUTO_IMPORTED_PROVIDERS = new Set(Object.keys(providersData))
+const AUTO_IMPORTED_ENUMS = new Set(
+	Object.entries(typesData as Record<string, { kind?: string }>)
+		.filter(([, def]) => def?.kind === 'enum')
+		.map(([name]) => name)
+)
+const AUTO_IMPORTED_COMPOSABLES = new Set(
+	Object.entries(composablesData as Record<string, { autoImported?: boolean }>)
+		.filter(([, def]) => def?.autoImported)
+		.map(([name]) => name)
+)
+const TYPES_MANIFEST_MAP = typesData as Record<string, unknown>
+
+function isAutoImportedKatluxComponentSymbol(sym: string): boolean {
+	if (componentsManifestObj[sym] || DEPRECATED_KATLUX_COMPONENTS[sym]) return true
+	return /^K[A-Z]/.test(sym) && !TYPES_MANIFEST_MAP[sym] && !/(?:Props|Options|Emits|ItemData|RowAction)$/.test(sym)
+}
+
+function isAutoImportedKatluxSymbol(sym: string, isVueFile: boolean): boolean {
+	if (isAutoImportedKatluxComponentSymbol(sym)) return true
+	if (!isVueFile) return false
+	return AUTO_IMPORTED_PROVIDERS.has(sym) || AUTO_IMPORTED_ENUMS.has(sym) || AUTO_IMPORTED_COMPOSABLES.has(sym)
+}
+
+function convertHtmlKatluxTagToPug(tagName: string, attrs: string, innerText?: string): string {
+	const cleanAttrs = attrs.trim().replace(/\/$/, '').trim().replace(/\s+/g, ' ')
+	const head = cleanAttrs ? `${tagName}(${cleanAttrs})` : tagName
+	const text = innerText?.trim()
+	return text && !text.startsWith('<') ? `${head} ${text}` : head
+}
+
+function buildRawTemplateReplacement(lines: string[], startIdx: number): string {
+	const previewLines: string[] = ['<template lang="pug">']
+	const htmlTagRe = /<(K[A-Z][a-zA-Z0-9]+|k-[a-z0-9-]+)\b([^>]*?)(?:\s*\/>|>([^<]*)<\/\1>|>)/
+	let captured = 0
+	for (let i = startIdx + 1; i < Math.min(lines.length, startIdx + 15); i++) {
+		const l = lines[i].trim()
+		if (l === '</template>') break
+		const m = l.match(htmlTagRe)
+		if (m) {
+			const rawTag = m[1]
+			const pascalTag = rawTag.startsWith('k-')
+				? 'K' + rawTag.slice(2).replace(/-([a-z0-9])/g, (_, g) => g.toUpperCase())
+				: rawTag
+			previewLines.push(`\t${convertHtmlKatluxTagToPug(pascalTag, m[2], m[3])}`)
+			captured++
+			if (captured >= 3) break
+		}
+	}
+	if (captured === 0) {
+		previewLines.push('\t//- Use Pug syntax with tab indentation')
+	}
+	previewLines.push('</template>')
+	return previewLines.join('\n')
 }
 
 const VUE_BUILTIN_PROPS = new Set([
@@ -178,6 +258,13 @@ function formatCompactDiagnostics(filePath: string, issues: IValidationIssue[]):
 			}
 		}
 		lines.push(`  ${lineStr} ${sevStr} ${msg}`)
+		if (issue.replacement) {
+			const fixLines = issue.replacement.split('\n')
+			lines.push(`    Fix: ${fixLines[0]}`)
+			for (let i = 1; i < fixLines.length; i++) {
+				lines.push(`         ${fixLines[i]}`)
+			}
+		}
 	}
 
 	const errorCount = issues.filter((i) => i.severity === 'error').length
@@ -268,9 +355,68 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 
 	// 2. Line-by-line checks
 	let activePugComp: string | null = null
+	let inScriptOrStyle = false
+	const hasTemplateTag = /<template\b/.test(code)
+
+	const buildDataProviderBindingIssue = (
+		compName: string,
+		rawAttrName: string,
+		boundExpr: string,
+		issueLine: number
+	): IValidationIssue => {
+		const providerClass = TREE_PROVIDER_COMPONENTS.has(compName)
+			? 'CTreeClientDataProvider'
+			: 'CFlatClientDataProvider'
+		const expr = boundExpr.trim() || 'items'
+		const replacement = `:dataProvider="dataProvider" // const dataProvider = new ${providerClass}({ dataset: ${expr} })`
+		return {
+			severity: 'error',
+			line: issueLine,
+			message: `${compName} does not accept "${rawAttrName}". DataProvider components require ":dataProvider".`,
+			suggestion: `Replace "${rawAttrName}" with ":dataProvider=\\"dataProvider\\"" and initialize ${providerClass}.`,
+			replacement
+		}
+	}
+
 	lines.forEach((line, index) => {
 		const lineNum = index + 1
 		const trimmed = line.trim()
+
+		if (/^<(?:script|style)\b/.test(trimmed)) {
+			inScriptOrStyle = true
+		} else if (/^<\/(?:script|style)>/.test(trimmed)) {
+			inScriptOrStyle = false
+		}
+
+		// Rule F: Flag raw HTML <template> tags (without lang="pug") and raw HTML Katlux tags in snippets
+		if (!inScriptOrStyle && /^<template(?:\s[^>]*)?>$/.test(trimmed)) {
+			const isSlotTemplate = /\s(?:#|v-slot:|slot=)/.test(trimmed)
+			const isPugTemplate = /\blang\s*=\s*["']pug["']/.test(trimmed)
+			if (!isSlotTemplate && !isPugTemplate) {
+				issues.push({
+					severity: 'warning',
+					line: lineNum,
+					message: 'Raw HTML <template> tag detected. Katlux SFCs use <template lang="pug"> with tab indentation.',
+					suggestion: 'Replace <template> with <template lang="pug"> and convert tags to Pug syntax.',
+					replacement: buildRawTemplateReplacement(lines, index)
+				})
+			}
+		} else if (!inScriptOrStyle && !hasTemplateTag) {
+			const rawHtmlTag = trimmed.match(/<(K[A-Z][a-zA-Z0-9]+|k-[a-z0-9-]+)\b([^>]*?)(?:\s*\/>|>([^<]*)<\/\1>|>)/)
+			if (rawHtmlTag) {
+				const rawTag = rawHtmlTag[1]
+				const pascalTag = rawTag.startsWith('k-')
+					? 'K' + rawTag.slice(2).replace(/-([a-z0-9])/g, (_, g) => g.toUpperCase())
+					: rawTag
+				issues.push({
+					severity: 'warning',
+					line: lineNum,
+					message: `Raw HTML tag <${rawTag}> detected. Katlux templates use Pug syntax.`,
+					suggestion: `Convert <${rawTag}> to Pug syntax.`,
+					replacement: convertHtmlKatluxTagToPug(pascalTag, rawHtmlTag[2], rawHtmlTag[3])
+				})
+			}
+		}
 
 		// Rule A: Prohibit inline styling (style="...")
 		if (/style\s*=\s*["']/.test(trimmed)) {
@@ -283,16 +429,18 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 			})
 		}
 
-		// Rule B: Prohibit hardcoded hex colors (skip in css-variables.scss where tokens are defined)
-		if (!isCssVariablesFile) {
+		// Rule B: Prohibit hardcoded hex colors (skip in css-variables.scss and Pug slot #names)
+		if (!isCssVariablesFile && !/(?:template\(|v-slot:)#/.test(trimmed)) {
 			const hexMatch = trimmed.match(/#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b/)
 			if (hexMatch && !trimmed.startsWith('//') && !trimmed.startsWith('/*')) {
+				const tokenName = findClosestColorToken(hexMatch[0], trimmed)
+				const replacementLine = trimmed.replace(hexMatch[0], `var(${tokenName})`)
 				issues.push({
 					severity: 'warning',
 					line: lineNum,
 					message: `Hardcoded hex color "${hexMatch[0]}" detected. Katlux components must use design tokens.`,
-					suggestion:
-						'Replace with CSS variable, e.g. "var(--primary-500)", "var(--surface-ground)", or "var(--text-color)".'
+					suggestion: `Replace "${hexMatch[0]}" with "var(${tokenName})": ${replacementLine}`,
+					replacement: replacementLine
 				})
 			}
 		}
@@ -345,7 +493,8 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 					severity: 'error',
 					line: lineNum,
 					message: 'KDatatable is missing required prop ":dataProvider".',
-					suggestion: 'Bind an ADataProvider instance using ":dataProvider="myProvider"".'
+					suggestion: 'Bind an ADataProvider instance using ":dataProvider="myProvider"".',
+					replacement: 'KDatatable(:dataProvider="dataProvider") // const dataProvider = new CFlatClientDataProvider({ dataset: rows })'
 				})
 			}
 		}
@@ -359,12 +508,13 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 			!trimmed.includes('KTreePicker')
 		) {
 			const block = lines.slice(Math.max(0, index - 2), Math.min(lines.length, index + 8)).join('\n')
-			if (!block.includes(':dataProvider') && !block.includes(':data')) {
+			if (!block.includes(':dataProvider')) {
 				issues.push({
 					severity: 'error',
 					line: lineNum,
 					message: 'KTree is missing required prop ":dataProvider".',
-					suggestion: 'Bind a CTreeClientDataProvider instance using ":dataProvider="treeProvider"".'
+					suggestion: 'Bind a CTreeClientDataProvider instance using ":dataProvider="treeProvider"".',
+					replacement: 'KTree(:dataProvider="treeProvider") // const treeProvider = new CTreeClientDataProvider({ idKey: \'id\', parentIdKey: \'parentId\' })'
 				})
 			}
 		}
@@ -378,29 +528,53 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 			const knownProps = new Set([...candidateNames, ...VUE_BUILTIN_PROPS])
 
 			const strippedProps = propsString.replace(/(["'])(?:\\.|(?!\1).)*\1/g, '""')
-			const propTokens = strippedProps.match(/(?:[:@v-]?[a-zA-Z0-9_-]+)(?=\s*=|[\s,)]|$)/g) || []
+			const propTokens =
+				strippedProps.match(
+					/(?:@(?:[a-zA-Z0-9_:-]+)|v-on:(?:[a-zA-Z0-9_:-]+)|[:v-]?[a-zA-Z0-9_-]+)(?=\s*=|[\s,)]|$)/g
+				) || []
 			for (const rawToken of propTokens) {
-				if (rawToken.startsWith('@')) continue
+				if (rawToken.startsWith('@') || rawToken.startsWith('v-on:')) {
+					const eventName = rawToken.replace(/^@/, '').replace(/^v-on:/, '')
+					const eventRule = DEPRECATED_KATLUX_EVENTS[compName]?.[eventName]
+					if (eventRule) {
+						issues.push({
+							severity: eventRule.severity,
+							line: propLineNum,
+							message: `[deprecated] event "@${eventName}" on <${compName}> is deprecated — ${eventRule.suggestion}`,
+							suggestion: eventRule.suggestion
+						})
+					}
+					continue
+				}
 				const cleanProp = rawToken.replace(/^[:]/, '').replace(/^v-bind:/, '')
 				if (cleanProp.startsWith('aria-') || cleanProp.startsWith('data-')) continue
 
 				const camelProp = cleanProp.replace(/-([a-z])/g, (_, g) => g.toUpperCase())
 
 				// Deprecated prop check
-				const depMsg =
+				const depRule =
 					DEPRECATED_KATLUX_PROPS[compName]?.[cleanProp] ||
 					DEPRECATED_KATLUX_PROPS[compName]?.[camelProp]
-				if (depMsg) {
+				if (depRule) {
 					issues.push({
-						severity: 'warning',
+						severity: depRule.severity,
 						line: propLineNum,
-						message: `[deprecated] prop "${cleanProp}" is deprecated — ${depMsg}`,
-						suggestion: depMsg
+						message: `[deprecated] prop "${cleanProp}" is deprecated — ${depRule.suggestion}`,
+						suggestion: depRule.suggestion
 					})
 					continue
 				}
 
 				const isKnown = knownProps.has(cleanProp) || knownProps.has(camelProp)
+				if (!isKnown && DATA_PROVIDER_COMPONENTS.has(compName) && DATA_BINDING_HALLUCINATIONS.has(camelProp)) {
+					const valMatch = propsString.match(
+						new RegExp(`${escapeRegExp(rawToken)}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`)
+					)
+					const boundExpr = valMatch?.[1] || valMatch?.[2] || 'items'
+					issues.push(buildDataProviderBindingIssue(compName, rawToken, boundExpr, propLineNum))
+					continue
+				}
+
 				if (!isKnown && candidateNames.length > 0) {
 					const closest =
 						findClosestCandidate(cleanProp, candidateNames, 2) ||
@@ -437,18 +611,19 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 				validatePugProps(activePugComp, trimmed, lineNum)
 			}
 		} else {
-			const pugTagMatch = trimmed.match(/^(?:[\w-]+\s*=\s*)?(K[A-Z][a-zA-Z0-9]+)\b(?:\((.*)\))?/)
+			const pugTagMatch = trimmed.match(PUG_TAG_REGEX)
 			if (pugTagMatch) {
 				const compName = pugTagMatch[1]
 				const propsString = pugTagMatch[2]
 
 				// Check deprecated component
-				if (DEPRECATED_KATLUX_COMPONENTS[compName]) {
+				const compRule = DEPRECATED_KATLUX_COMPONENTS[compName]
+				if (compRule) {
 					issues.push({
-						severity: 'warning',
+						severity: compRule.severity,
 						line: lineNum,
-						message: `[deprecated] component <${compName}> is deprecated — ${DEPRECATED_KATLUX_COMPONENTS[compName]}`,
-						suggestion: DEPRECATED_KATLUX_COMPONENTS[compName]
+						message: `[deprecated] component <${compName}> is deprecated — ${compRule.suggestion}`,
+						suggestion: compRule.suggestion
 					})
 				}
 
@@ -465,23 +640,24 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 			}
 		}
 
-		// Rule E2: CSS Custom Properties (--k-*) validation
-		const tokenMatches = trimmed.match(/--k-[a-zA-Z0-9-_]+/g)
+		// Rule E2: CSS Custom Properties (--k-* and deprecated tokens) validation
+		const tokenMatches = trimmed.match(/--[a-zA-Z0-9-_]+/g)
 		if (tokenMatches) {
 			for (const token of tokenMatches) {
 				// Deprecated token check
-				if (DEPRECATED_KATLUX_TOKENS[token]) {
+				const tokenRule = DEPRECATED_KATLUX_TOKENS[token]
+				if (tokenRule) {
 					issues.push({
-						severity: 'warning',
+						severity: tokenRule.severity,
 						line: lineNum,
-						message: `[deprecated] token "${token}" is deprecated — ${DEPRECATED_KATLUX_TOKENS[token]}`,
-						suggestion: DEPRECATED_KATLUX_TOKENS[token]
+						message: `[deprecated] token "${token}" is deprecated — ${tokenRule.suggestion}`,
+						suggestion: tokenRule.suggestion
 					})
 					continue
 				}
 
 				// Validate against tokens.manifest.json in stylesheets or scoped styles
-				if ((isPresetStyle || isVueFile) && !allKnownTokens.has(token)) {
+				if (token.startsWith('--k-') && (isPresetStyle || isVueFile) && !allKnownTokens.has(token)) {
 					const closest = findClosestCandidate(token, Array.from(allKnownTokens), 3)
 					if (closest) {
 						issues.push({
@@ -504,7 +680,7 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 
 	// 3. HTML Template parsing (for .vue or HTML files)
 	if (isVueFile) {
-		const htmlTagRegex = /<((?:K[A-Z][a-zA-Z0-9]+)|(?:k-[a-z0-9-]+))\b([^>]*)>/g
+		const htmlTagRegex = new RegExp(HTML_TAG_REGEX_SOURCE, 'g')
 		let match: RegExpExecArray | null
 		while ((match = htmlTagRegex.exec(code)) !== null) {
 			const rawCompName = match[1]
@@ -512,16 +688,18 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 			const tagOffset = match.index
 			const tagLine = code.slice(0, tagOffset).split('\n').length
 
-			const compName = rawCompName.startsWith('k-')
-				? 'K' + rawCompName.slice(2).replace(/-([a-z0-9])/g, (_, g) => g.toUpperCase())
-				: rawCompName
+			const compName = DEPRECATED_KEBAB_MAP.get(rawCompName)
+				?? (rawCompName.startsWith('k-')
+					? 'K' + rawCompName.slice(2).replace(/-([a-z0-9])/g, (_, g) => g.toUpperCase())
+					: rawCompName)
 
-			if (DEPRECATED_KATLUX_COMPONENTS[compName]) {
+			const compRule = DEPRECATED_KATLUX_COMPONENTS[compName]
+			if (compRule) {
 				issues.push({
-					severity: 'warning',
+					severity: compRule.severity,
 					line: tagLine,
-					message: `[deprecated] component <${compName}> is deprecated — ${DEPRECATED_KATLUX_COMPONENTS[compName]}`,
-					suggestion: DEPRECATED_KATLUX_COMPONENTS[compName]
+					message: `[deprecated] component <${compName}> is deprecated — ${compRule.suggestion}`,
+					suggestion: compRule.suggestion
 				})
 			}
 
@@ -533,11 +711,26 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 					...VUE_BUILTIN_PROPS
 				])
 
-				const attrRegex = /([:@v-]?[a-zA-Z0-9_-]+)(?:=(?:"[^"]*"|'[^']*'|{[^}]*}|[^\s>]+))?/g
+				const attrRegex = /(?:@(?:[a-zA-Z0-9_:-]+)|v-on:(?:[a-zA-Z0-9_:-]+)|[:v-]?[a-zA-Z0-9_-]+)(?:=(?:"[^"]*"|'[^']*'|{[^}]*}|[^\s>]+))?/g
 				let attrMatch: RegExpExecArray | null
 				while ((attrMatch = attrRegex.exec(attributesStr)) !== null) {
-					const rawToken = attrMatch[1]
-					if (rawToken.startsWith('@')) continue
+					const fullAttr = attrMatch[0]
+					const rawToken = fullAttr.split('=')[0]
+					if (rawToken.startsWith('@') || rawToken.startsWith('v-on:')) {
+						const eventName = rawToken.replace(/^@/, '').replace(/^v-on:/, '')
+						const eventRule = DEPRECATED_KATLUX_EVENTS[compName]?.[eventName]
+						if (eventRule) {
+							const attrOffset = tagOffset + match[0].indexOf(rawToken)
+							const attrLine = code.slice(0, attrOffset).split('\n').length
+							issues.push({
+								severity: eventRule.severity,
+								line: attrLine,
+								message: `[deprecated] event "@${eventName}" on <${compName}> is deprecated — ${eventRule.suggestion}`,
+								suggestion: eventRule.suggestion
+							})
+						}
+						continue
+					}
 					const cleanProp = rawToken.replace(/^[:]/, '').replace(/^v-bind:/, '')
 					if (cleanProp.startsWith('aria-') || cleanProp.startsWith('data-')) continue
 
@@ -548,20 +741,27 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 					const attrLine = code.slice(0, attrOffset).split('\n').length
 
 					// Check deprecation
-					const depMsg =
+					const depRule =
 						DEPRECATED_KATLUX_PROPS[compName]?.[cleanProp] ||
 						DEPRECATED_KATLUX_PROPS[compName]?.[camelProp]
-					if (depMsg) {
+					if (depRule) {
 						issues.push({
-							severity: 'warning',
+							severity: depRule.severity,
 							line: attrLine,
-							message: `[deprecated] prop "${cleanProp}" is deprecated — ${depMsg}`,
-							suggestion: depMsg
+							message: `[deprecated] prop "${cleanProp}" is deprecated — ${depRule.suggestion}`,
+							suggestion: depRule.suggestion
 						})
 						continue
 					}
 
 					const isKnown = knownProps.has(cleanProp) || knownProps.has(camelProp)
+					if (!isKnown && DATA_PROVIDER_COMPONENTS.has(compName) && DATA_BINDING_HALLUCINATIONS.has(camelProp)) {
+						const eqIdx = fullAttr.indexOf('=')
+						const rawVal = eqIdx !== -1 ? fullAttr.slice(eqIdx + 1).replace(/^["']|["']$/g, '') : 'items'
+						issues.push(buildDataProviderBindingIssue(compName, rawToken, rawVal, attrLine))
+						continue
+					}
+
 					if (!isKnown && candidateNames.length > 0) {
 						const closest =
 							findClosestCandidate(cleanProp, candidateNames, 2) ||
@@ -681,90 +881,169 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 		}
 	}
 
-	// 5. Check @deprecated imports (from project or node_modules .d.ts)
-	if (rootDir && hasFile) {
-		const importRegex = /import\s+(?:type\s+)?(?:\{([^}]+)\}|([a-zA-Z0-9_$]+))\s+from\s+['"]([^'"]+)['"]/g
-		let impMatch: RegExpExecArray | null
-		while ((impMatch = importRegex.exec(code)) !== null) {
-			const namedImports = impMatch[1]
-			const defaultImport = impMatch[2]
-			const importSource = impMatch[3]
-			const impOffset = impMatch.index
-			const impLine = code.slice(0, impOffset).split('\n').length
+	// 5. Check @deprecated / migrated imports & Zero-Import Katlux violations
+	const deprecatedImportLines = new Set<number>()
+	const importRegex = /import\s+(type\s+)?(?:\{([^}]+)\}|([a-zA-Z0-9_$]+))\s+from\s+['"]([^'"]+)['"]/g
+	let impMatch: RegExpExecArray | null
+	while ((impMatch = importRegex.exec(code)) !== null) {
+		const isStatementTypeOnly = Boolean(impMatch[1])
+		const namedImports = impMatch[2]
+		const defaultImport = impMatch[3]
+		const importSource = impMatch[4]
+		const impOffset = impMatch.index
+		const impLine = code.slice(0, impOffset).split('\n').length
 
-			const symbols: string[] = []
-			if (defaultImport) symbols.push(defaultImport.trim())
-			if (namedImports) {
-				for (const part of namedImports.split(',')) {
-					const trimmedPart = part.trim()
-					if (!trimmedPart) continue
-					const sym = trimmedPart.includes(' as ') ? trimmedPart.split(/\s+as\s+/)[0].trim() : trimmedPart
-					symbols.push(sym)
-				}
+		const specifiers: Array<{ sym: string; rawPart: string; isTypeSpec: boolean }> = []
+		if (defaultImport) {
+			specifiers.push({ sym: defaultImport.trim(), rawPart: defaultImport.trim(), isTypeSpec: isStatementTypeOnly })
+		}
+		if (namedImports) {
+			for (const part of namedImports.split(',')) {
+				const trimmedPart = part.trim()
+				if (!trimmedPart) continue
+				const isInlineType = /^type\s+/.test(trimmedPart)
+				const cleanSpec = trimmedPart.replace(/^type\s+/, '')
+				const sym = cleanSpec.includes(' as ') ? cleanSpec.split(/\s+as\s+/)[0].trim() : cleanSpec
+				specifiers.push({ sym, rawPart: trimmedPart, isTypeSpec: isStatementTypeOnly || isInlineType })
 			}
+		}
 
-			for (const sym of symbols) {
-				if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(sym)) continue
+		const autoImportedValueSyms: string[] = []
+		const keptNamedParts: string[] = []
 
-				// Local relative file import check
-				if (importSource.startsWith('.')) {
-					const fileDir = dirname(resolve(rootDir, args.filePath!))
-					const candidates = [
-						resolve(fileDir, importSource),
-						resolve(fileDir, importSource + '.ts'),
-						resolve(fileDir, importSource + '.d.ts'),
-						resolve(fileDir, importSource + '/index.ts'),
-						resolve(fileDir, importSource + '/index.d.ts')
-					]
-					for (const cand of candidates) {
-						if (!isDescendantOf(rootDir, cand)) continue
-						let targetContent: string | null = null
-						try {
-							targetContent = safeReadFile(rootDir, relative(rootDir, cand))
-						} catch {
-							continue
-						}
-						if (targetContent === null) continue
+		for (const { sym, rawPart, isTypeSpec } of specifiers) {
+			if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(sym)) continue
 
-						const symRegex = new RegExp(
-							`(?:export\\s+)?(?:interface|type|class|enum|const|function)\\s+${escapeRegExp(sym)}(?![a-zA-Z0-9_$])`
-						)
-						const sm = symRegex.exec(targetContent)
-						if (sm) {
-							const before = targetContent.slice(0, sm.index).trimEnd()
-							if (before.endsWith('*/')) {
-								const jsdocStart = before.lastIndexOf('/**')
-								if (jsdocStart !== -1 && before.indexOf('*/', jsdocStart + 3) === before.length - 2) {
-									const jsdoc = before.slice(jsdocStart)
-									const depMatch = jsdoc.match(/@deprecated(?:\s+([^\r\n*]+))?/)
-									if (depMatch) {
-										const replacement = depMatch[1]?.trim() || ''
-										issues.push({
-											severity: 'warning',
-											line: impLine,
-											message: `[deprecated] symbol "${sym}" is deprecated${replacement ? ` — ${replacement}` : ''}`,
-											suggestion: replacement
-										})
-									}
+			// Local relative file import check (requires workspace rootDir)
+			if (rootDir && hasFile && importSource.startsWith('.')) {
+				const fileDir = dirname(resolve(rootDir, args.filePath!))
+				const candidates = [
+					resolve(fileDir, importSource),
+					resolve(fileDir, importSource + '.ts'),
+					resolve(fileDir, importSource + '.d.ts'),
+					resolve(fileDir, importSource + '/index.ts'),
+					resolve(fileDir, importSource + '/index.d.ts')
+				]
+				for (const cand of candidates) {
+					if (!isDescendantOf(rootDir, cand)) continue
+					let targetContent: string | null = null
+					try {
+						targetContent = safeReadFile(rootDir, relative(rootDir, cand))
+					} catch {
+						continue
+					}
+					if (targetContent === null) continue
+
+					const symRegex = new RegExp(
+						`(?:export\\s+)?(?:interface|type|class|enum|const|function)\\s+${escapeRegExp(sym)}(?![a-zA-Z0-9_$])`
+					)
+					const sm = symRegex.exec(targetContent)
+					if (sm) {
+						const before = targetContent.slice(0, sm.index).trimEnd()
+						if (before.endsWith('*/')) {
+							const jsdocStart = before.lastIndexOf('/**')
+							if (jsdocStart !== -1 && before.indexOf('*/', jsdocStart + 3) === before.length - 2) {
+								const jsdoc = before.slice(jsdocStart)
+								const depMatch = jsdoc.match(/@deprecated(?:\s+([^\r\n*]+))?/)
+								if (depMatch) {
+									const replacement = depMatch[1]?.trim() || ''
+									issues.push({
+										severity: 'warning',
+										line: impLine,
+										message: `[deprecated] symbol "${sym}" is deprecated${replacement ? ` — ${replacement}` : ''}`,
+										suggestion: replacement
+									})
 								}
 							}
 						}
-						break
 					}
-				} else {
-					// External package declaration check
-					const decl = resolveExternalTypeDeclaration(rootDir, importSource, sym)
-					if (decl && decl.deprecated) {
-						const replacement = typeof decl.deprecated === 'string' ? decl.deprecated : ''
-						issues.push({
-							severity: 'warning',
-							line: impLine,
-							message: `[deprecated] symbol "${sym}" is deprecated${replacement ? ` — ${replacement}` : ''}`,
-							suggestion: replacement
-						})
-					}
+					break
+				}
+			} else if (importSource.startsWith('@katlux/')) {
+				const depRule = DEPRECATED_KATLUX_COMPONENTS[sym] || DEPRECATED_KATLUX_TYPES[sym]
+				if (depRule) {
+					deprecatedImportLines.add(impLine)
+					issues.push({
+						severity: depRule.severity,
+						line: impLine,
+						message: `[deprecated] symbol "${sym}" is deprecated — ${depRule.suggestion}`,
+						suggestion: depRule.suggestion
+					})
+				} else if (!isTypeSpec && isAutoImportedKatluxSymbol(sym, isVueFile)) {
+					autoImportedValueSyms.push(sym)
+					continue
+				}
+				if (namedImports) {
+					keptNamedParts.push(rawPart)
 				}
 			}
+		}
+
+		if (autoImportedValueSyms.length > 0 && importSource.startsWith('@katlux/')) {
+			let replacement: string
+			if (keptNamedParts.length > 0) {
+				const allKeptAreType = keptNamedParts.every(p => /^type\s+/.test(p))
+				const cleanedKept = keptNamedParts.map(p => p.replace(/^type\s+/, ''))
+				replacement = allKeptAreType
+					? `import type { ${cleanedKept.join(', ')} } from '${importSource}'`
+					: `import { ${keptNamedParts.join(', ')} } from '${importSource}'`
+			} else {
+				replacement = `// Remove auto-imported Katlux import (${autoImportedValueSyms.join(', ')} are globally available via Zero-Import)`
+			}
+			issues.push({
+				severity: 'error',
+				line: impLine,
+				message: `Top-level Katlux import for auto-imported symbol(s) "${autoImportedValueSyms.join(', ')}" violates Zero-Import.`,
+				suggestion:
+					keptNamedParts.length > 0
+						? `Keep only non-auto-imported/type specifiers: ${replacement}`
+						: `Remove the import statement; ${autoImportedValueSyms.join(', ')} are auto-imported globally.`,
+				replacement
+			})
+		}
+	}
+
+	// 5a. Flag global/unimported deprecated Katlux types/APIs in script or TS files
+	const deprecatedTypeEntries = Object.entries(DEPRECATED_KATLUX_TYPES)
+	if (deprecatedTypeEntries.length > 0 && (isVueFile || /\.(ts|tsx|js|mjs)$/i.test(normalizedFilePath))) {
+		const deprecatedTypeRegex = new RegExp(`\\b(${deprecatedTypeEntries.map(([name]) => escapeRegExp(name)).join('|')})\\b`, 'g')
+		lines.forEach((line, index) => {
+			const lineNum = index + 1
+			if (deprecatedImportLines.has(lineNum)) return
+			const trimmed = line.trim()
+			if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) return
+			let tm: RegExpExecArray | null
+			deprecatedTypeRegex.lastIndex = 0
+			while ((tm = deprecatedTypeRegex.exec(line)) !== null) {
+				const sym = tm[1]
+				const rule = DEPRECATED_KATLUX_TYPES[sym]
+				if (rule) {
+					issues.push({
+						severity: rule.severity,
+						line: lineNum,
+						message: `[deprecated] type/API "${sym}" is deprecated — ${rule.suggestion}`,
+						suggestion: rule.suggestion
+					})
+				}
+			}
+		})
+	}
+
+	// 5c. Check deprecated slots configured in migrations manifest
+	for (const [compName, slotMap] of Object.entries(DEPRECATED_KATLUX_SLOTS)) {
+		if (!code.includes(compName)) continue
+		for (const [slotName, slotRule] of Object.entries(slotMap)) {
+			const slotPattern = new RegExp(`(?:#|v-slot:|slot=["'])${escapeRegExp(slotName)}(?=[\\s="'():>])`)
+			lines.forEach((line, idx) => {
+				if (slotPattern.test(line)) {
+					issues.push({
+						severity: slotRule.severity,
+						line: idx + 1,
+						message: `[deprecated] slot "#${slotName}" on <${compName}> is deprecated — ${slotRule.suggestion}`,
+						suggestion: slotRule.suggestion
+					})
+				}
+			})
 		}
 	}
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { resolve, join } from 'node:path'
-import { mkdtempSync, rmSync, writeFileSync, symlinkSync, realpathSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, symlinkSync, realpathSync } from 'node:fs'
 import { tmpdir, homedir } from 'node:os'
 import {
 	INITIAL_SERVER_ROOT,
@@ -561,6 +561,28 @@ describe('pathConfinement utility', () => {
 
 				const res = safeReadFile(temp, 'binary.bin')
 				expect(res).toBeNull()
+			} finally {
+				rmSync(temp, { recursive: true, force: true })
+			}
+		})
+
+		it('blocks direct node_modules paths and symlinks resolving into node_modules', () => {
+			expect(isDenylistedPath('node_modules/pkg/index.js')).toBe(true)
+			expect(isDenylistedPath('packages/app/node_modules/pkg/index.js')).toBe(true)
+
+			const temp = mkdtempSync(join(tmpdir(), 'katlux-nm-'))
+			try {
+				mkdirSync(join(temp, 'node_modules/secret-pkg'), { recursive: true })
+				writeFileSync(join(temp, 'node_modules/secret-pkg/index.js'), 'export const x = 1\n')
+				writeFileSync(join(temp, 'src.ts'), 'export const ok = 1\n')
+				symlinkSync(join(temp, 'node_modules/secret-pkg/index.js'), join(temp, 'alias.js'))
+
+				expect(() => safeReadFile(temp, 'node_modules/secret-pkg/index.js')).toThrow(/Security Error/)
+				expect(() => safeReadFile(temp, 'alias.js')).toThrow(/Security Error/)
+				const wfs = new WorkspaceFS(temp, { trustedRoot: true })
+				expect(() => wfs.readFile('node_modules/secret-pkg/index.js', 'utf-8')).toThrow(/Security Error/)
+				expect(() => wfs.readFile('alias.js', 'utf-8')).toThrow(/Security Error/)
+				expect(safeReadFile(temp, 'src.ts')).toBe('export const ok = 1\n')
 			} finally {
 				rmSync(temp, { recursive: true, force: true })
 			}

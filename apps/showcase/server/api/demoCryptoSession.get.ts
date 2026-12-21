@@ -1,31 +1,40 @@
-import { defineEventHandler, setCookie } from 'h3'
+import { defineEventHandler, setCookie, setResponseHeader } from 'h3'
 import {
-	DEMO_HMAC_KEY,
-	DEMO_SERVER_PASSPHRASE,
 	DEMO_SESSION_COOKIE_NAME,
-	DEMO_SESSION_TOKEN
+	DEMO_SESSION_TTL_MS,
+	getSandboxDemoKeyBundle,
+	issueDemoSessionToken
 } from '../utils/demoCrypto'
 
 /**
- * Ephemeral session key handshake endpoint for the `/api/encryptedDataList` showcase demo.
+ * Public sandbox fixture key-delivery and session-cookie endpoint for `/api/encryptedDataList`.
  *
- * (BUG-115 / TASK-151) Keeps `DEMO_SERVER_PASSPHRASE` and `DEMO_HMAC_KEY` out of client-side JS bundles
- * and SSR HTML payloads, and establishes an HttpOnly demo session cookie so `/api/encryptedDataList`
- * does not leak row counts to unauthenticated requests.
+ * Security boundary:
+ * - Issues a unique, per-session HMAC-SHA256 signed `HttpOnly` session cookie (`katlux_demo_session`)
+ *   backed by a runtime-ephemeral 256-bit secret so `/api/encryptedDataList` does not expose `rowCount`
+ *   to unauthenticated or forged requests.
+ * - Returns the public sandbox fixture keys matching the cached runtime-encrypted sandbox dataset in
+ *   `encryptedDatatableFixture.ts`, keeping those literals out of client JS bundles and SSR HTML.
+ * - This is an unauthenticated public showcase demo endpoint — NOT an authenticated ephemeral
+ *   key exchange. Production apps must authenticate users and provision keys via KMS or key agreement.
  */
-export default defineEventHandler((event) => {
+export default defineEventHandler(async (event) => {
+	const sessionToken = await issueDemoSessionToken()
 	if (typeof setCookie === 'function') {
 		try {
-			setCookie(event, DEMO_SESSION_COOKIE_NAME, DEMO_SESSION_TOKEN, {
+			setCookie(event, DEMO_SESSION_COOKIE_NAME, sessionToken, {
 				path: '/',
 				sameSite: 'lax',
-				httpOnly: true
+				httpOnly: true,
+				maxAge: Math.floor(DEMO_SESSION_TTL_MS / 1000)
 			})
 		} catch { /* ignore cookie write failure in non-HTTP test contexts */ }
 	}
-	return {
-		key: DEMO_SERVER_PASSPHRASE,
-		hmacKey: DEMO_HMAC_KEY,
+	if (typeof setResponseHeader === 'function') {
+		try {
+			setResponseHeader(event, 'Cache-Control', 'no-store')
+		} catch { /* ignore header write failure in non-HTTP test contexts */ }
 	}
+	return getSandboxDemoKeyBundle()
 })
 

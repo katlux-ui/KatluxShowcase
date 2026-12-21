@@ -5,6 +5,8 @@
 
 Modern design preset and CSS custom property overrides for `@katlux/toolkit` components.
 
+> **Alpha Software:** This package is currently in public alpha (`@alpha` dist-tag). APIs and styling tokens may evolve between releases. Always install using `@alpha`.
+
 ## Installation
 
 ### Option 1: Using Nuxt CLI (Recommended)

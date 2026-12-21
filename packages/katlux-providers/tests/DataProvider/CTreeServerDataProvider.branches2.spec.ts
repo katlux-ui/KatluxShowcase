@@ -134,4 +134,66 @@ describe('CTreeServerDataProvider extra branch coverage', () => {
 		expect(handler).toHaveBeenCalledTimes(1)
 		expect((handler.mock.calls[0] as any[])?.[5]?.disableCache).toBeUndefined()
 	})
+
+	it('bounds _rangeCache with LRU eviction at 50 pages and clears on refresh or query-signature change', async () => {
+		const pageSize = 2
+		const totalRows = 150
+		const handler = vi.fn(async (page: number, size: number) => {
+			const start = (page - 1) * size
+			const rows = Array.from({ length: size }, (_, i) => ({
+				id: start + i + 1,
+				parentId: null,
+				name: `Node ${start + i + 1}`
+			}))
+			return { rows, rowCount: totalRows }
+		})
+
+		const dp = new CTreeServerDataProvider({ pageSize })
+		await dp.setPageDataHandler(handler)
+		handler.mockClear()
+
+		// Populate _rangeCache with pages 1..50 (filling the 50-page LRU cap)
+		for (let page = 1; page <= 50; page++) {
+			const start = (page - 1) * pageSize
+			const rows = await dp.resolveRangeRows(start, start + pageSize)
+			expect(rows.map((r: any) => r.id)).toEqual([start + 1, start + 2])
+		}
+		expect((dp as any)._rangeCache.size).toBe(50)
+
+		// Touch page 1 so it becomes most-recently-used and page 2 becomes least-recently-used
+		handler.mockClear()
+		const cachedPage1 = await dp.resolveRangeRows(0, pageSize)
+		expect(cachedPage1.map((r: any) => r.id)).toEqual([1, 2])
+		expect(handler).not.toHaveBeenCalled()
+
+		// Fetching page 51 should evict page 2 while keeping page 1 and maintaining the 50-page cap
+		const page51Rows = await dp.resolveRangeRows(50 * pageSize, 51 * pageSize)
+		expect(page51Rows.map((r: any) => r.id)).toEqual([101, 102])
+		expect(handler).toHaveBeenCalledTimes(1)
+		expect(handler).toHaveBeenLastCalledWith(51, pageSize, null, [], expect.anything(), { sideChannel: true })
+		expect((dp as any)._rangeCache.size).toBe(50)
+
+		// Page 1 must still be a cache hit
+		handler.mockClear()
+		await dp.resolveRangeRows(0, pageSize)
+		expect(handler).not.toHaveBeenCalled()
+
+		// Page 2 must have been evicted and require a new fetch
+		const refetchedPage2 = await dp.resolveRangeRows(pageSize, pageSize * 2)
+		expect(refetchedPage2.map((r: any) => r.id)).toEqual([3, 4])
+		expect(handler).toHaveBeenCalledTimes(1)
+		expect(handler).toHaveBeenLastCalledWith(2, pageSize, null, [], expect.anything(), { sideChannel: true })
+
+		// Query-signature change invalidates previous _rangeCache entries on next range resolution
+		await dp.setFilter({ name: 'Node' } as any, true)
+		handler.mockClear()
+		await dp.resolveRangeRows(pageSize * 2, pageSize * 3)
+		expect(handler).toHaveBeenCalledTimes(1)
+		expect(handler).toHaveBeenLastCalledWith(3, pageSize, { name: 'Node' }, [], expect.anything(), { sideChannel: true })
+		expect((dp as any)._rangeCache.size).toBe(1)
+
+		// refresh() explicitly clears _rangeCache via _invalidateRangeCache()
+		await dp.refresh()
+		expect((dp as any)._rangeCache.size).toBe(0)
+	})
 })

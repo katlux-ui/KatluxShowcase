@@ -1,7 +1,26 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { mount } from '@vue/test-utils'
 import { useKPaginationLogic } from '#toolkit/components/KPagination/KPagination.logic'
-import { reactive, nextTick } from 'vue'
+import KPaginationGlobal from '#toolkit/components/KPagination/KPagination.global.vue'
+import { defineComponent, h, reactive, ref, nextTick } from 'vue'
 import { CFlatClientDataProvider } from '@katlux/providers'
+
+const mockQuery = reactive<Record<string, any>>({})
+const mockReplace = vi.fn().mockImplementation((options: { query: Record<string, any> }) => {
+	Object.keys(mockQuery).forEach(k => Reflect.deleteProperty(mockQuery, k))
+	Object.assign(mockQuery, options.query)
+	return Promise.resolve()
+})
+
+vi.mock('vue-router', () => ({
+	useRoute: () => ({
+		query: mockQuery,
+		path: '/items'
+	}),
+	useRouter: () => ({
+		replace: mockReplace
+	})
+}))
 
 describe('useKPaginationLogic', () => {
   describe('useKPaginationLogic Unit Tests & Edge Cases', () => {
@@ -127,6 +146,161 @@ describe('useKPaginationLogic', () => {
   		props.currentPage = 3
   		await nextTick()
   		expect(dp.currentPage).toBe(3)
+  	})
+  })
+
+  describe('controlled urlPageParam synchronization', () => {
+  	beforeEach(() => {
+  		mockReplace.mockClear()
+  		Object.keys(mockQuery).forEach(k => Reflect.deleteProperty(mockQuery, k))
+  	})
+
+  	it('emits update:currentPage, update:modelValue, and change on initial URL query hydration and route query changes in controlled mode', async () => {
+  		mockQuery.page = '3'
+  		const emitSpy = vi.fn()
+  		const controlledPage = ref(1)
+
+  		const Harness = defineComponent({
+  			setup() {
+  				const logic = useKPaginationLogic(
+  					reactive({
+  						get currentPage() { return controlledPage.value },
+  						pageSize: 10,
+  						totalItems: 50,
+  						urlPageParam: 'page'
+  					}) as any,
+  					((event: string, val: number) => {
+  						emitSpy(event, val)
+  						if (event === 'update:currentPage') {
+  							controlledPage.value = val
+  						}
+  					}) as any
+  				)
+  				return { logic }
+  			},
+  			render() {
+  				return h('div')
+  			}
+  		})
+
+  		const wrapper = mount(Harness)
+  		await nextTick()
+
+  		expect(controlledPage.value).toBe(3)
+  		expect(emitSpy.mock.calls.filter(([e]) => e === 'update:currentPage')).toEqual([['update:currentPage', 3]])
+  		expect(emitSpy.mock.calls.filter(([e]) => e === 'update:modelValue')).toEqual([['update:modelValue', 3]])
+  		expect(emitSpy.mock.calls.filter(([e]) => e === 'change')).toEqual([['change', 3]])
+  		expect(mockReplace).not.toHaveBeenCalled()
+
+  		emitSpy.mockClear()
+
+  		// Browser forward navigation via route query change
+  		mockQuery.page = '4'
+  		await nextTick()
+  		await nextTick()
+
+  		expect(controlledPage.value).toBe(4)
+  		expect(emitSpy.mock.calls.filter(([e]) => e === 'update:currentPage')).toEqual([['update:currentPage', 4]])
+  		expect(emitSpy.mock.calls.filter(([e]) => e === 'update:modelValue')).toEqual([['update:modelValue', 4]])
+  		expect(emitSpy.mock.calls.filter(([e]) => e === 'change')).toEqual([['change', 4]])
+  		expect(mockReplace).not.toHaveBeenCalled()
+
+  		emitSpy.mockClear()
+
+  		// Browser back navigation clearing query param back to page 1
+  		Reflect.deleteProperty(mockQuery, 'page')
+  		await nextTick()
+  		await nextTick()
+
+  		expect(controlledPage.value).toBe(1)
+  		expect(emitSpy.mock.calls.filter(([e]) => e === 'update:currentPage')).toEqual([['update:currentPage', 1]])
+  		expect(emitSpy.mock.calls.filter(([e]) => e === 'update:modelValue')).toEqual([['update:modelValue', 1]])
+  		expect(emitSpy.mock.calls.filter(([e]) => e === 'change')).toEqual([['change', 1]])
+  		expect(mockReplace).not.toHaveBeenCalled()
+
+  		wrapper.unmount()
+  	})
+
+  	it('does not re-emit update:currentPage when updateUrlQuery updates the URL on user click or prop change in controlled mode', async () => {
+  		const controlledPage = ref(1)
+  		const updateEvents: number[] = []
+
+  		const Harness = defineComponent({
+  			components: { KPaginationGlobal },
+  			setup() {
+  				return {
+  					controlledPage,
+  					onUpdateCurrentPage: (val: number) => {
+  						updateEvents.push(val)
+  						controlledPage.value = val
+  					}
+  				}
+  			},
+  			template: `
+  				<KPaginationGlobal
+  					:currentPage="controlledPage"
+  					:pageSize="10"
+  					:totalItems="50"
+  					urlPageParam="page"
+  					@update:currentPage="onUpdateCurrentPage"
+  				/>
+  			`
+  		})
+
+  		const wrapper = mount(Harness)
+  		await nextTick()
+
+  		const page2Btn = wrapper.find('[aria-label="Page 2"]')
+  		expect(page2Btn.exists()).toBe(true)
+  		await page2Btn.trigger('click')
+  		await nextTick()
+  		await nextTick()
+
+  		expect(controlledPage.value).toBe(2)
+  		expect(updateEvents).toEqual([2])
+  		expect(mockReplace).toHaveBeenCalledTimes(1)
+  		expect(mockQuery.page).toBe('2')
+
+  		// External controlled prop change syncs URL without emitting update:currentPage
+  		updateEvents.length = 0
+  		mockReplace.mockClear()
+  		controlledPage.value = 5
+  		await nextTick()
+  		await nextTick()
+
+  		expect(mockReplace).toHaveBeenCalledTimes(1)
+  		expect(mockQuery.page).toBe('5')
+  		expect(updateEvents).toEqual([])
+
+  		wrapper.unmount()
+  	})
+
+  	it('preserves standalone dataProvider urlPageParam behavior without emitting update:currentPage on URL navigation', async () => {
+  		mockQuery.page = '3'
+  		const dp = new CFlatClientDataProvider({ pageSize: 10 })
+  		dp.setData(Array.from({ length: 50 }, (_, i) => ({ id: i + 1 })))
+
+  		const wrapper = mount(KPaginationGlobal, {
+  			props: {
+  				dataProvider: dp,
+  				urlPageParam: 'page'
+  			}
+  		})
+  		await nextTick()
+
+  		expect(dp.currentPage).toBe(3)
+  		expect(wrapper.emitted('update:currentPage')).toBeUndefined()
+  		expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  		expect(wrapper.emitted('change')).toBeUndefined()
+
+  		mockQuery.page = '2'
+  		await nextTick()
+  		await nextTick()
+
+  		expect(dp.currentPage).toBe(2)
+  		expect(wrapper.emitted('update:currentPage')).toBeUndefined()
+
+  		wrapper.unmount()
   	})
   })
 })

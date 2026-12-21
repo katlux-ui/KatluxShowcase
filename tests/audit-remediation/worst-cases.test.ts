@@ -444,19 +444,27 @@ describe('Audit Remediation — Worst Case & Adversarial Scenarios', () => {
 				props: {
 					dataProvider: dp,
 					visibleFields: ['id', 'department'],
+					bulkActions: [{ label: 'Action', action: () => {} }],
 					selectedRows: selectedRows.value,
 					selectAll: selectAll.value,
 					virtualScroll: true,
-					'onUpdate:selectedRows': (val: any[]) => { selectedRows.value = val },
-					'onUpdate:selectAll': (val: boolean) => { selectAll.value = val }
+					'onUpdate:selectedRows': (val: any[]) => {
+						selectedRows.value = val
+						wrapper.setProps({ selectedRows: val })
+					},
+					'onUpdate:selectAll': (val: boolean) => {
+						selectAll.value = val
+						wrapper.setProps({ selectAll: val })
+					}
 				},
 				global: defaultGlobal
 			})
 
 			await wrapper.vm.$nextTick()
 
-			// Trigger Select All on filtered dataset
-			await wrapper.setProps({ selectAll: true })
+			// Trigger Select All on filtered dataset via header checkbox
+			const headerCheckbox = wrapper.find('thead th.check input[type="checkbox"]')
+			await headerCheckbox.trigger('change')
 			await wrapper.vm.$nextTick()
 			await wrapper.vm.$nextTick()
 

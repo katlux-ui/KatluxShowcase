@@ -250,7 +250,7 @@ describe('TASK-026-3: useKatluxForm ↔ Real K* Components Integration', () => {
 		it('date selection writes Date instance to form.values and passes Zod z.date() schema validation', async () => {
 			const schema = z.object({
 				eventDate: z.date({
-					invalid_type_error: 'Event date must be a valid Date object'
+					error: 'Event date must be a valid Date object'
 				})
 			})
 

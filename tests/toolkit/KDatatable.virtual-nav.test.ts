@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import KDatatableModern from '#preset-modern/components/KDatatable/KDatatable.vue'
+import { registerPresetComponents, clearPresetComponentCache } from '#toolkit/composables/usePresetComponent'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 
 describe('KDatatable Virtual Mode — Viewport Resize & Keyboard Nav (TASK-026-1-4)', () => {
 	let consoleErrorSpy: any
 	let consoleWarnSpy: any
+	const origUseAppConfig = (globalThis as any).useAppConfig
 
 	beforeEach(() => {
 		consoleErrorSpy = vi.spyOn(console, 'error')
@@ -14,6 +16,8 @@ describe('KDatatable Virtual Mode — Viewport Resize & Keyboard Nav (TASK-026-1
 	})
 
 	afterEach(() => {
+		;(globalThis as any).useAppConfig = origUseAppConfig
+		clearPresetComponentCache()
 		expect(consoleErrorSpy).not.toHaveBeenCalled()
 		expect(consoleWarnSpy).not.toHaveBeenCalled()
 		consoleErrorSpy.mockRestore()
@@ -63,7 +67,7 @@ describe('KDatatable Virtual Mode — Viewport Resize & Keyboard Nav (TASK-026-1
 			const dp = new CFlatClientDataProvider({ pageSize: 10000 })
 			dp.setData(items)
 
-			const wrapper = mount(KDatatableDefault, baseMountOptions(dp, {
+			const wrapper = mount(KDatatableGlobal, baseMountOptions(dp, {
 				itemHeight: 40,
 				viewportHeight: 400,
 				buffer: 5
@@ -95,7 +99,12 @@ describe('KDatatable Virtual Mode — Viewport Resize & Keyboard Nav (TASK-026-1
 			const dp = new CFlatClientDataProvider({ pageSize: 10000 })
 			dp.setData(items)
 
-			const wrapper = mount(KDatatableModern, baseMountOptions(dp, {
+			registerPresetComponents('modern', {
+				'./components/KDatatable/KDatatable.vue': KDatatableModern
+			})
+			;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: 'modern' } })
+
+			const wrapper = mount(KDatatableGlobal, baseMountOptions(dp, {
 				itemHeight: 50,
 				viewportHeight: 400,
 				buffer: 5
@@ -121,7 +130,7 @@ describe('KDatatable Virtual Mode — Viewport Resize & Keyboard Nav (TASK-026-1
 			const dp = new CFlatClientDataProvider({ pageSize: 10000 })
 			dp.setData(items)
 
-			const wrapper = mount(KDatatableDefault, baseMountOptions(dp, {
+			const wrapper = mount(KDatatableGlobal, baseMountOptions(dp, {
 				itemHeight: 40,
 				viewportHeight: 400,
 				buffer: 5
@@ -201,7 +210,12 @@ describe('KDatatable Virtual Mode — Viewport Resize & Keyboard Nav (TASK-026-1
 			const dp = new CFlatClientDataProvider({ pageSize: 10000 })
 			dp.setData(items)
 
-			const wrapper = mount(KDatatableModern, baseMountOptions(dp, {
+			registerPresetComponents('modern', {
+				'./components/KDatatable/KDatatable.vue': KDatatableModern
+			})
+			;(globalThis as any).useAppConfig = () => ({ katluxToolkit: { activePreset: 'modern' } })
+
+			const wrapper = mount(KDatatableGlobal, baseMountOptions(dp, {
 				itemHeight: 50,
 				viewportHeight: 500,
 				buffer: 5

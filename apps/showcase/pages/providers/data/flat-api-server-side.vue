@@ -153,6 +153,26 @@ KTabs
 							td number
 							td 3
 							td Bounded maximum of sequential server page fetches per page load during encrypted candidate verification (hard cap: 20)
+						tr
+							td queryMethod
+							td 'GET' | 'POST'
+							td 'GET'
+							td HTTP method for read queries. Defaults to 'GET'; set to 'POST' to send pagination, sorting, and filters as a JSON body.
+						tr
+							td queryUrl
+							td string
+							td undefined
+							td Optional dedicated endpoint URL for POST JSON-body queries (prevents collision with POST create() on apiUrl).
+						tr
+							td filterTransport
+							td 'query' | 'body' | 'auto'
+							td 'query'
+							td Opt-in query transport mode: 'query' (GET), 'body' (POST JSON body), or 'auto' (switches to POST when URL exceeds queryLengthThreshold).
+						tr
+							td queryLengthThreshold
+							td number
+							td 2048
+							td URL character-length threshold for filterTransport: 'auto'.
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Reactive state and methods for controlling the server-side data flow.
@@ -236,11 +256,15 @@ KTabs
 							td Updates sorting and resets to page 1
 			KPanel
 				template(#header) Expected API Parameters
-				p.api-description The provider automatically appends these four query parameters to every GET request it makes to your API endpoint. All values are serialized as URL query strings.
+				p.api-description By default, the provider appends these four query parameters to every GET request. When opted into POST JSON-body transport (#[code queryMethod: 'POST'], #[code filterTransport: 'body'], or #[code filterTransport: 'auto'] above #[code queryLengthThreshold]), the same fields are sent directly in the JSON request body to #[code queryUrl || apiUrl] with no filter tokens in the URL.
 				CodeBlock(lang="typescript")
 					pre.
-						// Full URL example:
+						// Default GET URL example:
 						// GET /api/v1/users/search?pageNumber=2&pageSize=10&sortList=[...]&filter={...}
+
+						// Opt-in POST JSON body example (recommended for large encrypted IN filters):
+						// POST /api/v1/users/search
+						// { "pageNumber": 2, "pageSize": 10, "sortList": [...], "filter": { ... } }
 				table.api-table
 					thead
 						tr

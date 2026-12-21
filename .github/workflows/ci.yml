@@ -40,6 +40,8 @@ jobs:
         run: npm run typecheck:all
 
       - name: Build Project
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: npm run build:showcase
 
       - name: Run Tests with Coverage
@@ -65,6 +67,8 @@ jobs:
         run: npm run build:packages
 
       - name: Build Project
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: npm run build:showcase
 
       - name: Install Playwright Browsers

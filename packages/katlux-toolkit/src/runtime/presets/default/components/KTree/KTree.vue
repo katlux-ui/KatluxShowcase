@@ -17,19 +17,25 @@
 				:key="getNodeKey(row, startIndex + idx)"
 				:ref="(el) => setVirtualNodeRef(getNodeKey(row, startIndex + idx), el)"
 				:data-node-id="getNodeKey(row, startIndex + idx)"
-				:class="{ 'has-children': (row.__treeNode?.hasChildren || row.hasChildren), 'is-selected': isSelected(row) }"
+				:class="{ 'is-error': Boolean(row?.__error), 'has-children': !row?.__error && (row.__treeNode?.hasChildren || row.hasChildren), 'is-selected': !row?.__error && isSelected(row) }"
 				:style="getRowStyle(row, startIndex + idx)"
 				role="treeitem"
-				:aria-expanded="(row.__treeNode?.hasChildren || row.hasChildren) ? (row.__treeNode?.isExpanded ?? row.isExpanded) : undefined"
-				:aria-level="((row.__treeNode?.depth ?? row.depth ?? 0) + 1)"
-				:aria-setsize="getNodeSetSize(row)"
-				:aria-posinset="getNodePosInSet(row)"
-				:aria-selected="isSelected(row)"
+				:aria-expanded="row?.__error ? undefined : ((row.__treeNode?.hasChildren || row.hasChildren) ? (row.__treeNode?.isExpanded ?? row.isExpanded) : undefined)"
+				:aria-level="row?.__error ? 1 : ((row.__treeNode?.depth ?? row.depth ?? 0) + 1)"
+				:aria-setsize="row?.__error ? undefined : getNodeSetSize(row)"
+				:aria-posinset="row?.__error ? undefined : getNodePosInSet(row)"
+				:aria-selected="row?.__error ? undefined : isSelected(row)"
 				:tabindex="isNodeFocused(row, startIndex + idx) ? 0 : -1"
 				@focus="onNodeFocus(row, getNodeKey(row, startIndex + idx))"
 				@keydown="handleKeyDown($event, row)"
 			)
-				.node-content
+				.node-content.is-error(v-if="row?.__error" role="alert")
+					slot(name="error" :error="row.error ?? error" :row="row" :retry="retry")
+						.k-virtual-error-inline
+							KIcon(iconname="warning" :width="14" :height="14")
+							span.k-virtual-error-message {{ formatVirtualErrorMessage(row.error ?? error, t('Failed to load data')) }}
+							KButton(size="small" type="light" @click.stop="retry") {{ t('Retry') }}
+				.node-content(v-else)
 					// Toggle
 					.tree-toggle(
 						v-if="(row.__treeNode?.hasChildren || row.hasChildren)" 
@@ -79,6 +85,12 @@
 		)
 			template(v-for="(_, slot) in $slots" #[slot]="scope")
 				slot(:name="slot" v-bind="scope")
+	.k-tree-error(v-if="!isLoading && error && (props.virtualScroll ? displayRows.length === 0 : visibleTree.length === 0)" role="alert")
+		slot(name="error" :error="error" :retry="retry")
+			.k-virtual-error-inline
+				KIcon(iconname="warning" :width="14" :height="14")
+				span.k-virtual-error-message {{ formatVirtualErrorMessage(error, t('Failed to load data')) }}
+				KButton(size="small" type="light" @click="retry") {{ t('Retry') }}
 </template>
 
 <script lang="ts" setup>
@@ -86,7 +98,7 @@ import { ref, computed, watch, nextTick } from 'vue'
 import type { ADataProvider, ITreeDataProvider, TTreeRow } from '@katlux/providers'
 import type { IDataProviderLike } from '@katlux/toolkit/types'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
-import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
+import { useVirtualDataset, formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'
 import KTreeNodeItem, { type ITreeRenderNode } from './KTreeNodeItem.vue'
 
 const { t } = useKatluxI18n()
@@ -140,12 +152,15 @@ function handleToggleNode(id: string | number) {
 }
 
 function onNodeClick(row: TTreeRow) {
-	if (!props.disabled) {
+	if (!props.disabled && !row?.__error && !row?.__skeleton) {
 		emit('select', row)
 	}
 }
 
 const isSelected = (row: TTreeRow): boolean => {
+	if (row?.__error || row?.__skeleton) {
+		return false
+	}
 	if (typeof props.isNodeSelected === 'function' && props.isNodeSelected(row)) {
 		return true
 	}
@@ -171,7 +186,9 @@ const {
 	onScroll,
 	scrollToIndex,
 	containerCssVars,
-	isLoading: datasetIsLoading
+	isLoading: datasetIsLoading,
+	error,
+	retry
 } = useVirtualDataset<TTreeRow>({
 	dataProvider: () => props.dataProvider,
 	virtualScroll: () => !!props.virtualScroll,
@@ -243,6 +260,7 @@ const nodeSiblingMeta = computed(() => {
 	const rows = props.virtualScroll ? treeRows.value : (props.visibleRows || [])
 	const groups = new Map<string | number | null, (string | number)[]>()
 	for (const r of rows) {
+		if (r?.__error || r?.__skeleton) continue
 		const pid = r.__treeNode?.parentId ?? r.parentId ?? null
 		const id = resolveRowKey(r)
 		if (id === undefined) continue
@@ -275,6 +293,9 @@ const getNodePosInSet = (row: TTreeRow): number => {
 const focusedNodeId = ref<string | number | null>(null)
 
 const getNodeKey = (row: TTreeRow, idx?: number): string | number => {
+	if (row?.__error || row?.__skeleton) {
+		return `__placeholder_${idx ?? 0}`
+	}
 	return resolveRowKey(row) ?? (idx !== undefined ? idx : 0)
 }
 
@@ -534,6 +555,21 @@ watch(() => props.searchtext, () => {
 			display: flex;
 			align-items: center;
 			gap: 6px;
+		}
+	}
+
+	.node-content.is-error,
+	.k-tree-error {
+		.k-virtual-error-inline {
+			display: flex;
+			align-items: center;
+			gap: var(--gap-sm, 8px);
+			padding: 4px 8px;
+			border-radius: var(--border-radius-sm, 4px);
+			background-color: var(--error-color-light, #fef2f2);
+			color: var(--error-color, #ef4444);
+			width: 100%;
+			flex-wrap: wrap;
 		}
 	}
 }

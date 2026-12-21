@@ -80,6 +80,11 @@ KTabs
 										td -
 										td Required. Provides chart dataset
 									tr
+										td fetchAll
+										td boolean
+										td true
+										td Automatically fetches the full unpaginated dataset from server DataProviders via fetchAll(); set to false to opt out and use paginated data only
+									tr
 										td xField
 										td string
 										td 'x'
@@ -165,6 +170,10 @@ KTabs
 										td pan-change
 										td (offset: { x: number, y: number })
 										td Emitted on chart pan
+									tr
+										td error
+										td (error: string | null)
+										td Emitted when data fetching fails or clears on reload
 		
 						KPanel
 							template(#header) Slots
@@ -179,6 +188,10 @@ KTabs
 										td tooltip
 										td { item, index }
 										td Custom template for the data point tooltip
+									tr
+										td error
+										td { error, reload }
+										td Custom error fallback rendered when data loading fails
 </template>
 
 <script lang="ts" setup>

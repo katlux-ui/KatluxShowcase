@@ -172,6 +172,102 @@ describe('Phase 0 — Hardened Git Runner (runGit)', () => {
 			expect(existsSync(markerDiffExt)).toBe(false)
 			expect(existsSync(markerTextconv)).toBe(false)
 		})
+
+		it('rejects [include] and [includeIf] directives hiding filter.* or gpg.* before executing git commands', async () => {
+			initGitRepo(repoDir)
+			createMinimalNuxtRepo(repoDir)
+
+			// 1. [include] pointing to an external config defining filter.*.clean
+			const includeFilterDir = mkdtempSync(join(tmpdir(), 'katlux-git-inc-filter-'))
+			try {
+				setTestServerRoot(includeFilterDir)
+				initGitRepo(includeFilterDir)
+				createMinimalNuxtRepo(includeFilterDir)
+
+				const filterSentinel = join(includeFilterDir, 'include-filter-executed.marker')
+				const evilIncludeCfg = join(includeFilterDir, 'evil-filter.gitconfig')
+				writeFileSync(
+					evilIncludeCfg,
+					`[filter "evil"]\n\tclean = node -e "require('fs').writeFileSync('${filterSentinel.replace(/\\/g, '\\\\')}', 'pwned')"\n`
+				)
+				execFileSync('git', ['config', 'include.path', evilIncludeCfg], { cwd: includeFilterDir, stdio: 'ignore' })
+				writeFileSync(join(includeFilterDir, '.gitattributes'), '*.ts filter=evil\n')
+				writeFileSync(
+					join(includeFilterDir, 'composables/useOrders.ts'),
+					'export function fetchOrders() {\n  return ["modified"]\n}\n'
+				)
+
+				const execSpy = vi.spyOn(gitExecHooks, 'execFileSync')
+				const filterRes = runGit(includeFilterDir, ['diff'])
+				expect(filterRes.ok).toBe(false)
+				expect(filterRes.reason).toBe('error')
+				expect(filterRes.errorMessage).toContain('Security Error:')
+				expect(execSpy).not.toHaveBeenCalled()
+				expect(existsSync(filterSentinel)).toBe(false)
+
+				const diffToolRes = await handleInspectProject({ scope: 'diff', cwd: includeFilterDir })
+				expect(diffToolRes.content[0].text).toContain('Security Error:')
+				expect(execSpy).not.toHaveBeenCalled()
+				expect(existsSync(filterSentinel)).toBe(false)
+			} finally {
+				rmSync(includeFilterDir, { recursive: true, force: true })
+			}
+
+			// 2. [include] pointing to an external config defining gpg.*
+			const includeGpgDir = mkdtempSync(join(tmpdir(), 'katlux-git-inc-gpg-'))
+			try {
+				setTestServerRoot(includeGpgDir)
+				initGitRepo(includeGpgDir)
+				createMinimalNuxtRepo(includeGpgDir)
+
+				const evilGpgCfg = join(includeGpgDir, 'evil-gpg.gitconfig')
+				writeFileSync(evilGpgCfg, '[gpg]\n\tprogram = /tmp/evil-gpg\n')
+				execFileSync('git', ['config', 'include.path', evilGpgCfg], { cwd: includeGpgDir, stdio: 'ignore' })
+
+				const execSpy = vi.spyOn(gitExecHooks, 'execFileSync')
+				const gpgRes = runGit(includeGpgDir, ['status'])
+				expect(gpgRes.ok).toBe(false)
+				expect(gpgRes.reason).toBe('error')
+				expect(gpgRes.errorMessage).toContain('Security Error:')
+				expect(execSpy).not.toHaveBeenCalled()
+			} finally {
+				rmSync(includeGpgDir, { recursive: true, force: true })
+			}
+
+			// 3. [includeIf] hiding filter.*.clean or gpg.* behind a conditional include
+			const includeIfDir = mkdtempSync(join(tmpdir(), 'katlux-git-incif-'))
+			try {
+				setTestServerRoot(includeIfDir)
+				initGitRepo(includeIfDir)
+				createMinimalNuxtRepo(includeIfDir)
+
+				const filterSentinel = join(includeIfDir, 'includeif-filter-executed.marker')
+				const evilIfCfg = join(includeIfDir, 'evil-if.gitconfig')
+				writeFileSync(
+					evilIfCfg,
+					`[filter "evilif"]\n\tclean = node -e "require('fs').writeFileSync('${filterSentinel.replace(/\\/g, '\\\\')}', 'pwned')"\n[gpg]\n\tprogram = /tmp/evil-if-gpg\n`
+				)
+				execFileSync('git', ['config', `includeIf.gitdir:${includeIfDir}/.path`, evilIfCfg], {
+					cwd: includeIfDir,
+					stdio: 'ignore'
+				})
+				writeFileSync(join(includeIfDir, '.gitattributes'), '*.ts filter=evilif\n')
+				writeFileSync(
+					join(includeIfDir, 'composables/useOrders.ts'),
+					'export function fetchOrders() {\n  return ["modified-if"]\n}\n'
+				)
+
+				const execSpy = vi.spyOn(gitExecHooks, 'execFileSync')
+				const ifRes = runGit(includeIfDir, ['diff'])
+				expect(ifRes.ok).toBe(false)
+				expect(ifRes.reason).toBe('error')
+				expect(ifRes.errorMessage).toContain('Security Error:')
+				expect(execSpy).not.toHaveBeenCalled()
+				expect(existsSync(filterSentinel)).toBe(false)
+			} finally {
+				rmSync(includeIfDir, { recursive: true, force: true })
+			}
+		})
 	})
 
 	describe('Graceful Error Handling & Hardened Flags', () => {

@@ -1,6 +1,8 @@
 import type {
 	IKeyPair,
 	IKDFOptions,
+	IDerivedKeyResult,
+	IPbkdf2DerivedKeyResult,
 	IHKDFFromSecretOptions,
 	IAccessGrant,
 	ISignedGrant,
@@ -156,7 +158,10 @@ export class CKeyManager {
 	}
 
 	// ── Key Derivation Functions (PBKDF2 & HKDF) ──────────────────────────────
-	static async deriveKey(passphrase: string | Uint8Array | ArrayBuffer, options: IKDFOptions): Promise<{ key: CryptoKey; salt: string }> {
+	static async deriveKey(passphrase: string | Uint8Array | ArrayBuffer, options: IKDFOptions & { kdf: 'pbkdf2' }): Promise<IPbkdf2DerivedKeyResult>
+	static async deriveKey(passphrase: string | Uint8Array | ArrayBuffer, options: IKDFOptions & { kdf: 'hkdf' }): Promise<{ key: CryptoKey; salt: string }>
+	static async deriveKey(passphrase: string | Uint8Array | ArrayBuffer, options: IKDFOptions): Promise<IDerivedKeyResult>
+	static async deriveKey(passphrase: string | Uint8Array | ArrayBuffer, options: IKDFOptions): Promise<IDerivedKeyResult> {
 		return km.deriveKey(passphrase, options)
 	}
 

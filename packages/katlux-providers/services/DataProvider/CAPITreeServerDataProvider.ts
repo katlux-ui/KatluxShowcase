@@ -1,6 +1,6 @@
-import type { IDataResult, IDataFilter, IDataSort, ITreeDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy, TreePaginationMode, TDataRow } from '../types'
+import type { IDataResult, IDataFilter, IDataSort, ITreeDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy, TreePaginationMode, TDataRow, TQueryTransportMethod, TFilterTransportMode } from '../types'
 import { CTreeServerDataProvider } from './CTreeServerDataProvider'
-import { prepareOutboundFilter, prepareOutboundSortList } from './outboundFilter'
+import { prepareOutboundFilter, prepareOutboundSortList, resolveOutboundQueryRequest, clearQueryCachePrefixes } from './outboundFilter'
 import type { AAPIDataProvider } from './AAPIDataProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
 
@@ -15,6 +15,10 @@ import { RequestProvider } from '../RequestProvider/RequestProvider'
 export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerDataProvider<TRow> implements AAPIDataProvider<TRow> {
 
 	apiUrl: string = ""
+	queryUrl?: string
+	queryMethod?: TQueryTransportMethod
+	filterTransport?: TFilterTransportMode
+	queryLengthThreshold?: number
 	requestProvider: RequestProvider = new RequestProvider()
 	cacheStrategy: ECacheStrategy | null = null
 	cacheLifetime: number = 0
@@ -27,6 +31,10 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		if (options?.cacheStrategy) this.cacheStrategy = options.cacheStrategy
 		if (options?.cacheLifetime) this.cacheLifetime = options.cacheLifetime
 		if (options?.refreshOnMutation !== undefined) this.refreshOnMutation = options.refreshOnMutation
+		if (options?.queryUrl) this.queryUrl = options.queryUrl
+		if (options?.queryMethod) this.queryMethod = options.queryMethod
+		if (options?.filterTransport) this.filterTransport = options.filterTransport
+		if (options?.queryLengthThreshold !== undefined) this.queryLengthThreshold = options.queryLengthThreshold
 		if (options?.encryption) {
 			this.encryption = options.encryption
 			this.requestProvider.setEncryption(options.encryption)
@@ -63,8 +71,8 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 	}
 
 	override async refresh(hardRefresh: boolean = false): Promise<void> {
-		if (hardRefresh && this.requestProvider.cacheProvider) {
-			await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
+		if (hardRefresh) {
+			await clearQueryCachePrefixes(this.requestProvider, this.apiUrl, this.queryUrl, this.context)
 		}
 		this._invalidateRangeCache()
 		this._invalidateVerifiedStream()
@@ -108,13 +116,14 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 				const outboundSortList = sortList && sortList.length > 0
 					? prepareOutboundSortList(sortList, this.encryption)
 					: sortList
+				const expandedNodesList = Array.from(treeParams.expandedNodes)
 				// Send all parameters to server for server-side tree pagination
 				const queryParams: Record<string, unknown> = {
 					pageNumber: currentPage,
 					pageSize: pageSize,
 					sortList: outboundSortList,
 					// Tree-specific params for server-side processing
-					expandedNodes: JSON.stringify(Array.from(treeParams.expandedNodes)),
+					expandedNodes: JSON.stringify(expandedNodesList),
 					parentKey: treeParams.parentKey,
 					idKey: treeParams.idKey,
 					paginateBy: treeParams.paginateBy,
@@ -123,8 +132,20 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 				if (outboundFilter !== undefined) {
 					queryParams.filter = outboundFilter
 				}
-				const result = await this.requestProvider.registerRequest<IDataResult<TRow>>(this.apiUrl, {
-					query: queryParams,
+				const target = resolveOutboundQueryRequest({
+					apiUrl: this.apiUrl,
+					queryUrl: this.queryUrl,
+					queryParams,
+					postBodyParams: {
+						...queryParams,
+						expandedNodes: expandedNodesList
+					},
+					queryMethod: this.queryMethod,
+					filterTransport: this.filterTransport,
+					queryLengthThreshold: this.queryLengthThreshold
+				})
+				const result = await this.requestProvider.registerRequest<IDataResult<TRow>>(target.url, {
+					...target.requestOptions,
 					deduplicate: this.deduplicate,
 					context: this.context ?? undefined,
 					disableCache: options?.disableCache,
@@ -157,9 +178,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 
 		if (this.refreshOnMutation !== false) {
 			// Clear client-side cache for this resource to ensure consistency (e.g. other pages/filters)
-			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
-			}
+			await clearQueryCachePrefixes(this.requestProvider, this.apiUrl, this.queryUrl, this.context)
 
 			// Trigger reload which calls the setPageDataHandler defined above
 			// Disable cache to ensure fresh data
@@ -176,9 +195,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		})
 		this._invalidateUnpaginatedData()
 		if (this.refreshOnMutation !== false) {
-			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
-			}
+			await clearQueryCachePrefixes(this.requestProvider, this.apiUrl, this.queryUrl, this.context)
 			await this.refresh(true)
 		}
 	}
@@ -192,9 +209,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 		})
 		this._invalidateUnpaginatedData()
 		if (this.refreshOnMutation !== false) {
-			if (this.requestProvider.cacheProvider) {
-				await this.requestProvider.cacheProvider.removeByPrefix(this.apiUrl, this.context)
-			}
+			await clearQueryCachePrefixes(this.requestProvider, this.apiUrl, this.queryUrl, this.context)
 			await this.refresh(true)
 		}
 	}

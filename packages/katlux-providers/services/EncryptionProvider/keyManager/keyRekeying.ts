@@ -68,7 +68,7 @@ export async function encryptPayload(
 		iv: CKeyManager?.toBase64 ? CKeyManager.toBase64(iv) : toBase64(iv),
 		alg: 'AES-GCM',
 		...(options?.kid ? { kid: options.kid } : {}),
-		...(hasAad ? { aad: true } : {})
+		...(hasAad ? { aad: true, aadScheme: 'explicit' } : {})
 	}
 }
 
@@ -236,7 +236,7 @@ export async function rekeyEncryptedPayload(
 			iv: CKeyManager?.toBase64 ? CKeyManager.toBase64(newIv) : toBase64(newIv),
 			alg: 'AES-GCM',
 			...(kid ? { kid } : {}),
-			...(hasNewAad ? { aad: true } : {})
+			...(hasNewAad ? { aad: true, aadScheme: 'explicit' } : {})
 		}
 	} finally {
 		// Best-effort memory zeroization of allocated buffers

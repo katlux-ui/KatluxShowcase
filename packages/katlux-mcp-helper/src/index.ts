@@ -5,7 +5,7 @@ import { handleScaffold } from './tools/scaffold.js'
 import { handleValidateCode } from './tools/validateCode.js'
 import { handleQuery } from './tools/query.js'
 import { katluxEnricher } from './analyzers/katluxEnricher.js'
-import { KATLUX_HELPER_TOOLS } from './toolDefinitions.js'
+import { getHelperTools } from './toolDefinitions.js'
 import type {
 	IUnifiedScaffoldOptions,
 	IValidateCodeArgs,
@@ -37,14 +37,14 @@ export function createKatluxHelperPlugin(): IMcpPlugin {
 		version: pkg.version,
 		description: 'Katlux UI Toolkit & Data Providers MCP Plugin',
 		isActiveForWorkspace: (root: string) => hasKatluxPackages(root),
-		getTools: () => KATLUX_HELPER_TOOLS,
+		getTools: (ctx) => getHelperTools(ctx?.mode),
 		handleTool: (name, args, hostCtx) => dispatchHelperTool(name, args, hostCtx),
 		enricher: {
 			...katluxEnricher,
 			isActiveForWorkspace: (root: string) => hasKatluxPackages(root)
 		},
 		getGuidance: () => [
-			'Use `katlux_query` for K* components, props, C*DataProvider recipes, `--k-*` tokens, icons, and encryption; use `katlux_scaffold` to generate boilerplate and `katlux_validate_code` before finishing.'
+			'Use `katlux_query` for K* components, props, C*/A* DataProvider & cache/queue/cipher classes (`provider:all`), `use*` composables (`composable:*`), helper utilities (`helper:*`), preset architecture & override contracts (`preset:*`), project initialization & config (`init:*`, `config:*`), code & encrypted data migrations (`migration:code`, `migration:encryption`, `crypto:migration`), `--k-*` tokens, icons, and encryption; use `katlux_scaffold` to generate boilerplate and `katlux_validate_code` before finishing.'
 		]
 	}
 }
@@ -70,6 +70,9 @@ export { handleCreatePreset } from './tools/createPreset.js'
 export { handleLookupProp } from './tools/lookupProp.js'
 export { handleGetEncryption } from './tools/getEncryption.js'
 export { handleGetType } from './tools/getType.js'
+export { handleGetPreset } from './tools/getPreset.js'
+export { handleGetConfig, handleGetInit } from './tools/getConfig.js'
+export { handleGetMigration } from './tools/getMigration.js'
 export { handleQuery } from './tools/query.js'
 export { detectScaffoldKind } from './tools/scaffold/index.js'
 export { formatCompactQuery } from './tools/formatters/compactQueryFormatter.js'

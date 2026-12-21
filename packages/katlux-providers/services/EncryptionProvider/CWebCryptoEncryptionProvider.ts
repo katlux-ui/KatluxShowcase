@@ -10,7 +10,7 @@ import type {
 } from './types'
 import { AEncryptionProvider } from './AEncryptionProvider'
 import { CKeyManager } from './CKeyManager'
-import { combineCiphertextAndTag, decodeAndValidateAesGcmIv } from './encryptionHelpers'
+import { combineCiphertextAndTag, decodeAndValidateAesGcmIv, resolveAadScheme } from './encryptionHelpers'
 import {
 	getSubtleCrypto,
 	getSafeKeyIdentifier,
@@ -556,6 +556,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider<IResolvedW
 		)
 
 		const kid = options?.kid || options?.keyId || this.activeKid || this._configuredKid
+		const aadScheme = resolveAadScheme(options, aadBytes)
 
 		return {
 			__encrypted: true,
@@ -566,7 +567,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider<IResolvedW
 			...(keyMaterial.kdf && keyMaterial.kdf !== 'none' && keyMaterial.kdf !== 'raw' && keyMaterial.kdf !== 'direct' ? { kdf: keyMaterial.kdf } : {}),
 			...(keyMaterial.iter ? { iter: keyMaterial.iter } : {}),
 			...(kid ? { kid } : {}),
-			...(aadBytes ? { aad: true } : {})
+			...(aadBytes ? { aad: true, ...(aadScheme ? { aadScheme } : {}) } : {})
 		}
 	}
 

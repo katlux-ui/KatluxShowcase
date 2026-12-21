@@ -42,7 +42,7 @@ KTabs
 						tr
 							td loaded
 							td number
-							td Total number of records accumulated in #[code allData] so far.
+							td Cumulative number of records fetched or ingested so far (continues tracking cumulative progress even when #[code maxCachedBatches] evicts older batches from #[code allData]).
 						tr
 							td total
 							td number

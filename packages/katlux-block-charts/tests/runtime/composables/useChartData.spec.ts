@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { watch, nextTick } from 'vue'
+import { ref, watch, nextTick } from 'vue'
 import { extractProviderItems, useChartData } from '#block-charts/composables/useChartData'
 import { CFlatServerDataProvider, CTreeServerDataProvider, CAPIFlatClientDataProvider, CFlatClientDataProvider } from '@katlux/providers'
 
@@ -515,6 +515,123 @@ describe('useChartData', () => {
 			sparse[10] = { id: 11, value: 110 }
 			listener?.()
 			expect(items.value.map(i => i.id)).toEqual([1, 11, 20])
+		})
+	})
+
+	describe('reactive fetchAll option and onError callback', () => {
+		it('reacts to Ref<boolean> fetchAll toggling from false to true and cancels in-flight fetchAll on true to false', async () => {
+			const signals: AbortSignal[] = []
+			let resolveSecond!: (rows: any[]) => void
+			const allDataset = [{ id: 1, value: 10 }, { id: 2, value: 20 }]
+			const pageDataset = [{ id: 1, value: 10 }]
+			let listener: (() => void) | null = null
+
+			const mockProvider: any = {
+				pageData: pageDataset,
+				_allData: [],
+				loading: false,
+				initialLoad: false,
+				subscribe: (cb: () => void) => {
+					listener = cb
+					return () => { listener = null }
+				},
+				fetchAll: vi.fn().mockImplementation((opts?: { signal?: AbortSignal }) => {
+					if (opts?.signal) signals.push(opts.signal)
+					if (signals.length === 1) {
+						mockProvider._allData = allDataset
+						listener?.()
+						return Promise.resolve(allDataset)
+					}
+					return new Promise((resolve, reject) => {
+						resolveSecond = resolve
+						opts?.signal?.addEventListener('abort', () => {
+							reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }))
+						})
+					})
+				})
+			}
+
+			const fetchAllRef = ref(false)
+			const { items, loading, error } = useChartData(mockProvider, { fetchAll: fetchAllRef })
+			expect(mockProvider.fetchAll).not.toHaveBeenCalled()
+			expect(items.value).toEqual(pageDataset)
+
+			// Enable fetchAll -> triggers fetchAll immediately
+			fetchAllRef.value = true
+			await nextTick()
+			await Promise.resolve()
+			expect(mockProvider.fetchAll).toHaveBeenCalledTimes(1)
+			expect(items.value).toEqual(allDataset)
+
+			// Trigger a second in-flight fetchAll via filter change, then disable fetchAll mid-flight
+			mockProvider.filter = { status: 'open' }
+			listener?.()
+			expect(mockProvider.fetchAll).toHaveBeenCalledTimes(2)
+			expect(loading.value).toBe(true)
+
+			fetchAllRef.value = false
+			await nextTick()
+			await Promise.resolve()
+
+			expect(signals[1]?.aborted).toBe(true)
+			expect(loading.value).toBe(false)
+			expect(error.value).toBeNull()
+			// Resolving late promise after abort must remain ignored
+			resolveSecond([{ id: 99, value: 999 }])
+			await Promise.resolve()
+			expect(items.value).toEqual(allDataset)
+		})
+
+		it('supports getter () => boolean for fetchAll and invokes onError on error/recovery transitions', async () => {
+			let shouldFail = true
+			const onError = vi.fn()
+			const mockProvider: any = {
+				pageData: [{ id: 1, value: 10 }],
+				_allData: [],
+				loading: false,
+				initialLoad: false,
+				subscribe: () => () => {},
+				fetchAll: vi.fn().mockImplementation(async () => {
+					if (shouldFail) throw new Error('Backend unavailable')
+					mockProvider._allData = [{ id: 1, value: 10 }, { id: 2, value: 20 }]
+					return mockProvider._allData
+				})
+			}
+
+			const enabled = ref(false)
+			const { reload, error } = useChartData(mockProvider, {
+				fetchAll: () => enabled.value,
+				onError
+			})
+
+			// Initially fetchAll=false and no error -> onError not called spuriously with null
+			expect(onError).not.toHaveBeenCalled()
+
+			enabled.value = true
+			await nextTick()
+			await Promise.resolve()
+			await Promise.resolve()
+
+			expect(error.value).toBe('Backend unavailable')
+			expect(onError).toHaveBeenCalledWith('Backend unavailable')
+
+			shouldFail = false
+			await reload()
+			expect(error.value).toBeNull()
+			expect(onError).toHaveBeenLastCalledWith(null)
+		})
+
+		it('invokes onError immediately when provider already has an initial error', () => {
+			const onError = vi.fn()
+			const mockProvider: any = {
+				pageData: [],
+				error: 'Initial provider failure'
+			}
+
+			const { error } = useChartData(mockProvider, { fetchAll: false, onError })
+			expect(error.value).toBe('Initial provider failure')
+			expect(onError).toHaveBeenCalledTimes(1)
+			expect(onError).toHaveBeenCalledWith('Initial provider failure')
 		})
 	})
 })

@@ -14,6 +14,7 @@ import {
 	assertAsymmetricCryptoKey,
 	combineCiphertextAndTag,
 	decodeAndValidateAesGcmIv,
+	resolveAadScheme,
 	resolveAsymmetricPrivateKeyForDecrypt,
 	resolveAsymmetricPublicKeyAndKid,
 	resolveAsymmetricRecipientFingerprintForDecrypt
@@ -325,7 +326,8 @@ export class CRSAEncryptionProvider extends AEncryptionProvider<IRsaKeyMaterial,
 	protected override async _sealPayload(
 		plaintextBytes: Uint8Array,
 		keyMaterial: IRsaKeyMaterial,
-		aadBytes: Uint8Array | undefined
+		aadBytes: Uint8Array | undefined,
+		options?: IEncryptionContext
 	): Promise<IEncryptedPayload> {
 		const subtle = getSubtleCrypto()
 		const iv = CKeyManager.randomBytes(12)
@@ -343,6 +345,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider<IRsaKeyMaterial,
 			plaintextBytes as BufferSource
 		)
 
+		const aadScheme = resolveAadScheme(options, aadBytes)
 		return {
 			__encrypted: true,
 			ciphertext: CKeyManager.toBase64(ciphertextBuffer),
@@ -351,7 +354,7 @@ export class CRSAEncryptionProvider extends AEncryptionProvider<IRsaKeyMaterial,
 			...(keyMaterial.sharedKey ? { sharedKey: true } : {}),
 			alg: keyMaterial.alg,
 			...(keyMaterial.kid ? { kid: keyMaterial.kid } : {}),
-			...(aadBytes ? { aad: true } : {})
+			...(aadBytes ? { aad: true, ...(aadScheme ? { aadScheme } : {}) } : {})
 		}
 	}
 

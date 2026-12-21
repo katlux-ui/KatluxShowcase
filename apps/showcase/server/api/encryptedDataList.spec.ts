@@ -1,9 +1,13 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
 import handler from '~/server/api/encryptedDataList.get'
+import sessionHandler from '~/server/api/demoCryptoSession.get'
 import {
 	DEMO_HMAC_KEY,
 	DEMO_SERVER_PASSPHRASE as DEMO_ENCRYPTION_KEY,
-	DEMO_SESSION_TOKEN
+	DEMO_SESSION_COOKIE_NAME,
+	issueDemoSessionToken,
+	resetRuntimeDemoSessionSecret,
+	verifyDemoSessionToken
 } from '~/server/utils/demoCrypto'
 import * as fixture from '~/server/utils/encryptedDatatableFixture'
 import {
@@ -48,11 +52,29 @@ async function rewriteClientFilter(filter: IDataFilter): Promise<IDataFilter> {
 interface IMockH3Event {
 	node: {
 		req: { url: string; headers?: Record<string, string> }
-		res: { setHeader: (name?: string, val?: string) => void }
+		res: {
+			getHeader: (name: string) => string | string[] | undefined
+			setHeader: (name: string, val: string | string[]) => void
+			headers: Record<string, string | string[]>
+		}
 	}
 }
 
-const AUTH_HEADERS = { 'x-demo-session': DEMO_SESSION_TOKEN }
+function createMockH3Event(url: string, headers?: Record<string, string>): IMockH3Event {
+	const resHeaders: Record<string, string | string[]> = {}
+	return {
+		node: {
+			req: { url, headers },
+			res: {
+				headers: resHeaders,
+				getHeader: (name: string) => resHeaders[name.toLowerCase()],
+				setHeader: (name: string, val: string | string[]) => {
+					resHeaders[name.toLowerCase()] = val
+				}
+			}
+		}
+	}
+}
 
 type TGlobalWithWarnings = typeof globalThis & {
 	allowExpectedWarnings: <T>(fn: () => T) => T
@@ -62,21 +84,70 @@ const allowExpectedWarnings = <T>(fn: () => T): T =>
 	(globalThis as TGlobalWithWarnings).allowExpectedWarnings(fn)
 
 describe('encryptedDataList.get API endpoint', () => {
-	it('TASK-151: fixture does not export plaintext records or raw HMAC key bytes', () => {
+	let authHeaders: Record<string, string>
+
+	beforeAll(async () => {
+		await fixture.getStaticEncryptedRows()
+	})
+
+	beforeEach(async () => {
+		authHeaders = { 'x-demo-session': await issueDemoSessionToken() }
+	})
+
+	it('TASK-151: fixture does not export plaintext records or raw HMAC key bytes', async () => {
 		expect((fixture as Record<string, unknown>).ENCRYPTED_DATATABLE_PLAIN_RECORDS).toBeUndefined()
 		expect((fixture as Record<string, unknown>).ENCRYPTED_DATATABLE_PLAIN_MAP).toBeUndefined()
 		expect((fixture as Record<string, unknown>).DEMO_PRECOMPUTED_HMAC_KEY_BYTES).toBeUndefined()
 		expect((fixture as Record<string, unknown>).getStaticEncryptedSearchIndex).toBeUndefined()
-		expect(fixture.getStaticEncryptedRows()).toHaveLength(100)
+		expect(await fixture.getStaticEncryptedRows()).toHaveLength(100)
+	})
+
+	it('demoCryptoSession.get issues unique per-session HttpOnly signed cookies without impersonating ephemeral key exchange', async () => {
+		const event1 = createMockH3Event('/api/demoCryptoSession')
+		const event2 = createMockH3Event('/api/demoCryptoSession')
+
+		const body1 = await sessionHandler(event1 as unknown as Parameters<typeof sessionHandler>[0]) as Record<string, unknown>
+		const body2 = await sessionHandler(event2 as unknown as Parameters<typeof sessionHandler>[0]) as Record<string, unknown>
+
+		expect(body1).toEqual({
+			key: DEMO_ENCRYPTION_KEY,
+			hmacKey: DEMO_HMAC_KEY,
+			mode: 'public-sandbox-fixture',
+			ephemeral: false,
+		})
+		expect(body2).toEqual(body1)
+		expect(body1.sessionToken).toBeUndefined()
+		expect(body1.token).toBeUndefined()
+
+		expect(event1.node.res.getHeader('cache-control')).toBe('no-store')
+
+		const setCookie1 = event1.node.res.getHeader('set-cookie')
+		const setCookie2 = event2.node.res.getHeader('set-cookie')
+		const rawCookie1 = Array.isArray(setCookie1) ? setCookie1[0] : String(setCookie1 ?? '')
+		const rawCookie2 = Array.isArray(setCookie2) ? setCookie2[0] : String(setCookie2 ?? '')
+
+		expect(rawCookie1).toContain(`${DEMO_SESSION_COOKIE_NAME}=`)
+		expect(rawCookie1).toContain('HttpOnly')
+		expect(rawCookie1).not.toContain('katlux-demo-session-v1')
+		expect(rawCookie2).toContain(`${DEMO_SESSION_COOKIE_NAME}=`)
+
+		const token1 = rawCookie1.split(';')[0].slice(`${DEMO_SESSION_COOKIE_NAME}=`.length)
+		const token2 = rawCookie2.split(';')[0].slice(`${DEMO_SESSION_COOKIE_NAME}=`.length)
+		expect(token1).not.toBe(token2)
+		expect(await verifyDemoSessionToken(token1)).toBe(true)
+		expect(await verifyDemoSessionToken(token2)).toBe(true)
+
+		// Cookie issued by demoCryptoSession.get authenticates /api/encryptedDataList
+		const apiEvent = createMockH3Event('/api/encryptedDataList?pageNumber=1&pageSize=10', {
+			cookie: `${DEMO_SESSION_COOKIE_NAME}=${token1}`
+		})
+		const apiResult = (await handler(apiEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
+		expect(apiResult.rowCount).toBe(100)
+		expect(apiResult.rows).toHaveLength(10)
 	})
 
 	it('generates 100 records and returns encrypted envelopes over the wire for authenticated sessions', async () => {
-		const mockEvent: IMockH3Event = {
-			node: {
-				req: { url: '/api/encryptedDataList?pageNumber=1&pageSize=10', headers: AUTH_HEADERS },
-				res: { setHeader: () => {} }
-			}
-		}
+		const mockEvent = createMockH3Event('/api/encryptedDataList?pageNumber=1&pageSize=10', authHeaders)
 
 		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
 		expect(result).toBeDefined()
@@ -108,17 +179,58 @@ describe('encryptedDataList.get API endpoint', () => {
 	})
 
 	it('TASK-151: does not leak rowCount to unauthenticated requests', async () => {
-		const mockEvent: IMockH3Event = {
-			node: {
-				req: { url: '/api/encryptedDataList?pageNumber=1&pageSize=10' },
-				res: { setHeader: () => {} }
-			}
-		}
+		const mockEvent = createMockH3Event('/api/encryptedDataList?pageNumber=1&pageSize=10')
 
 		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
 		expect(result).toBeDefined()
 		expect(result.rows).toHaveLength(10)
 		expect(result.rowCount).toBeUndefined()
+	})
+
+	it('rejects legacy static, tampered, malformed, expired, and rotated session tokens without leaking rowCount or plaintext', async () => {
+		const validToken = await issueDemoSessionToken()
+		const parts = validToken.split('.')
+		const tamperedPayloadToken = `${parts[0]}.${Number(parts[1]) + 1000}.${parts[2]}`
+		const tamperedSigToken = `${parts[0]}.${parts[1]}.${'0'.repeat(64)}`
+		const expiredToken = await issueDemoSessionToken(-1000)
+
+		const invalidTokens = [
+			'katlux-demo-session-v1',
+			tamperedPayloadToken,
+			tamperedSigToken,
+			expiredToken,
+			'malformed.token',
+			'',
+		]
+
+		for (const badToken of invalidTokens) {
+			expect(await verifyDemoSessionToken(badToken)).toBe(false)
+
+			const headerEvent = createMockH3Event('/api/encryptedDataList?pageNumber=1&pageSize=5', {
+				'x-demo-session': badToken
+			})
+			const headerResult = (await handler(headerEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
+			expect(headerResult.rowCount).toBeUndefined()
+			expect(headerResult.rows).toHaveLength(5)
+			expect(headerResult.rows[0].name.__encrypted).toBe(true)
+
+			const cookieEvent = createMockH3Event('/api/encryptedDataList?pageNumber=1&pageSize=5', {
+				cookie: `${DEMO_SESSION_COOKIE_NAME}=${badToken}`
+			})
+			const cookieResult = (await handler(cookieEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
+			expect(cookieResult.rowCount).toBeUndefined()
+			expect(cookieResult.rows).toHaveLength(5)
+			expect(cookieResult.rows[0].name.__encrypted).toBe(true)
+		}
+
+		// Rotating the runtime-ephemeral signing secret invalidates previously issued tokens
+		resetRuntimeDemoSessionSecret()
+		expect(await verifyDemoSessionToken(validToken)).toBe(false)
+		const rotatedEvent = createMockH3Event('/api/encryptedDataList?pageNumber=1&pageSize=5', {
+			cookie: `${DEMO_SESSION_COOKIE_NAME}=${validToken}`
+		})
+		const rotatedResult = (await handler(rotatedEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
+		expect(rotatedResult.rowCount).toBeUndefined()
 	})
 
 	it('filters encrypted names using client-rewritten trigram tokens without server plaintext access', async () => {
@@ -129,15 +241,10 @@ describe('encryptedDataList.get API endpoint', () => {
 		}
 		const rewrittenFilter = await rewriteClientFilter(rawFilter)
 
-		const mockEvent: IMockH3Event = {
-			node: {
-				req: {
-					url: `/api/encryptedDataList?filter=${encodeURIComponent(JSON.stringify(rewrittenFilter))}`,
-					headers: AUTH_HEADERS
-				},
-				res: { setHeader: () => {} }
-			}
-		}
+		const mockEvent = createMockH3Event(
+			`/api/encryptedDataList?filter=${encodeURIComponent(JSON.stringify(rewrittenFilter))}`,
+			authHeaders
+		)
 
 		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
 		expect(result.rowCount).toBeGreaterThan(0)
@@ -160,15 +267,10 @@ describe('encryptedDataList.get API endpoint', () => {
 		}
 		const rewrittenFilter = await rewriteClientFilter(rawFilter)
 
-		const mockEvent: IMockH3Event = {
-			node: {
-				req: {
-					url: `/api/encryptedDataList?filter=${encodeURIComponent(JSON.stringify(rewrittenFilter))}`,
-					headers: AUTH_HEADERS
-				},
-				res: { setHeader: () => {} }
-			}
-		}
+		const mockEvent = createMockH3Event(
+			`/api/encryptedDataList?filter=${encodeURIComponent(JSON.stringify(rewrittenFilter))}`,
+			authHeaders
+		)
 
 		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
 		expect(result.rowCount).toBe(1)
@@ -190,15 +292,10 @@ describe('encryptedDataList.get API endpoint', () => {
 			active: true
 		})
 
-		const mockEvent: IMockH3Event = {
-			node: {
-				req: {
-					url: `/api/encryptedDataList?filter=${encodeURIComponent(plaintextFilter)}`,
-					headers: AUTH_HEADERS
-				},
-				res: { setHeader: () => {} }
-			}
-		}
+		const mockEvent = createMockH3Event(
+			`/api/encryptedDataList?filter=${encodeURIComponent(plaintextFilter)}`,
+			authHeaders
+		)
 
 		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
 		expect(result.rowCount).toBe(0)
@@ -206,12 +303,7 @@ describe('encryptedDataList.get API endpoint', () => {
 	})
 
 	it('integrates with decryptPageRows to seamlessly decrypt page data', async () => {
-		const mockEvent: IMockH3Event = {
-			node: {
-				req: { url: '/api/encryptedDataList?pageNumber=1&pageSize=5', headers: AUTH_HEADERS },
-				res: { setHeader: () => {} }
-			}
-		}
+		const mockEvent = createMockH3Event('/api/encryptedDataList?pageNumber=1&pageSize=5', authHeaders)
 
 		const apiResponse = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
 		expect(apiResponse.rows).toHaveLength(5)
@@ -234,12 +326,7 @@ describe('encryptedDataList.get API endpoint', () => {
 
 	it('TASK-124: serves paginated and searched rows from precomputed static fixture without request-time encryption or leaking blind-index tokens', async () => {
 		const start = performance.now()
-		const pageEvent: IMockH3Event = {
-			node: {
-				req: { url: '/api/encryptedDataList?pageNumber=2&pageSize=10', headers: AUTH_HEADERS },
-				res: { setHeader: () => {} }
-			}
-		}
+		const pageEvent = createMockH3Event('/api/encryptedDataList?pageNumber=2&pageSize=10', authHeaders)
 
 		const pageResult = (await handler(pageEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
 		const elapsedMs = performance.now() - start
@@ -259,12 +346,7 @@ describe('encryptedDataList.get API endpoint', () => {
 		}
 
 		// Negative search check: non-existent query returns 0 rows cleanly
-		const emptySearchEvent: IMockH3Event = {
-			node: {
-				req: { url: '/api/encryptedDataList?search=zzzz_nonexistent_token_999', headers: AUTH_HEADERS },
-				res: { setHeader: () => {} }
-			}
-		}
+		const emptySearchEvent = createMockH3Event('/api/encryptedDataList?search=zzzz_nonexistent_token_999', authHeaders)
 		const emptyResult = (await handler(emptySearchEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
 		expect(emptyResult.rowCount).toBe(0)
 		expect(emptyResult.rows).toHaveLength(0)

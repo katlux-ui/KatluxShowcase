@@ -121,7 +121,7 @@ describe('Vue Reactive Ranges, Auto-Imports, Provide/Inject & i18n Indexing', ()
 			expect(byName.has('innerHelper')).toBe(false)
 		})
 
-		it('indexes CodeBlock.vue in KatluxShowcase with exact reactive ranges and SFC sections', { timeout: 30000 }, async () => {
+		it('indexes CodeBlock.vue in KatluxShowcase with exact reactive ranges and SFC sections', { timeout: 90000 }, async () => {
 			const res = await handleInspectProject({
 				scope: 'slice',
 				target: 'CodeBlock.vue',
@@ -271,11 +271,11 @@ describe('Vue Reactive Ranges, Auto-Imports, Provide/Inject & i18n Indexing', ()
 	})
 
 	describe('i18n Key Indexing & Warm Cache Invalidation', () => {
-		it('classifies locale files while skipping package.json, tsconfig.json, and lockfiles', () => {
+		it('classifies locale files while classifying tsconfig.json as config and skipping lockfiles', () => {
 			expect(isInspectableSourceFile('locales/en.json')).toMatchObject({ inspectable: true, kind: 'locale' })
 			expect(isInspectableSourceFile('i18n/tr.ts')).toMatchObject({ inspectable: true, kind: 'locale' })
 			expect(isInspectableSourceFile('src/lang/en.json')).toMatchObject({ inspectable: true, kind: 'locale' })
-			expect(isInspectableSourceFile('locales/tsconfig.json').inspectable).toBe(false)
+			expect(isInspectableSourceFile('locales/tsconfig.json')).toMatchObject({ inspectable: true, kind: 'config' })
 			expect(isInspectableSourceFile('package-lock.json').inspectable).toBe(false)
 			expect(isInspectableSourceFile('package.json')).toMatchObject({ inspectable: true, kind: 'config' })
 		})

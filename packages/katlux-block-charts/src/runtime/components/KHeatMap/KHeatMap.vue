@@ -6,9 +6,15 @@
 		@mouseleave="onMouseLeave"
 	)
 		KLoader(:loading="isLoading" overlay)
-		canvas(ref="canvasRef" v-show="!isLoading")
+		.k-chart-error(v-if="!isLoading && dataError" role="alert")
+			slot(name="error" :error="dataError" :reload="reload")
+				.k-chart-error-state
+					KIcon(iconname="warning" :width="18" :height="18")
+					span.k-chart-error-message {{ dataError }}
+					KButton(size="small" type="light" @click="reload") {{ t('Retry') }}
+		canvas(ref="canvasRef" v-show="!isLoading && !dataError")
 		svg.k-chart-svg(
-			v-show="!isLoading"
+			v-show="!isLoading && !dataError"
 			ref="svgRef"
 			:width="width"
 			:height="height"
@@ -36,13 +42,14 @@
 				)
 			
 			// Labels remain in SVG for sharpness and easy styling
-		.k-chart-tooltip(v-if="tooltipState.visible && !isLoading" :style="tooltipStyle")
+		.k-chart-tooltip(v-if="tooltipState.visible && !isLoading && !dataError" :style="tooltipStyle")
 			slot(name="tooltip" :item="tooltipState.item" :index="tooltipState.index")
 				span {{ tooltipState.content }}
 </template>
 
 <script lang="ts" setup>
 import { ref, watch, computed, onMounted, nextTick } from 'vue'
+import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { useChartSvg } from '../../composables/useChartSvg'
 import { useChartData } from '../../composables/useChartData'
 import { useChartCanvas } from '../../composables/useChartCanvas'
@@ -53,6 +60,7 @@ import type { TChartDataProviderInput, TChartRecord } from '../../types/chart'
 
 const props = withDefaults(defineProps<{
 	dataProvider?: TChartDataProviderInput
+	fetchAll?: boolean
 	rowField?: string
 	columnField?: string
 	valueField?: string
@@ -64,6 +72,7 @@ const props = withDefaults(defineProps<{
 	xAxisTitle?: string
 	yAxisTitle?: string
 }>(), {
+	fetchAll: true,
 	rowField: 'row',
 	columnField: 'column',
 	valueField: 'value',
@@ -79,7 +88,10 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
 	'click-point': [item: TChartRecord, index: number]
 	'hover-point': [item: TChartRecord, index: number]
+	'error': [error: string | null]
 }>()
+
+const { t } = useKatluxI18n()
 
 const containerRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -89,7 +101,10 @@ const { ctx, width, height, resizeTick, clear, setupCanvas } = useChartCanvas()
 
 const { hoveredIndex, tooltipState, showTooltip, hideTooltip, setHovered } = useChartSvg()
 const dataRef = computed(() => props.dataProvider)
-const { items, loading: dataLoading } = useChartData(dataRef)
+const { items, loading: dataLoading, error: dataError, reload } = useChartData(dataRef, {
+	fetchAll: () => props.fetchAll,
+	onError: (err) => emit('error', err)
+})
 const { exportPng, exportSvg: exportSvgFile } = useChartExport()
 
 const isLoading = computed(() => isChartProviderLoading(props.dataProvider, dataLoading))
@@ -303,6 +318,7 @@ const onMouseLeave = () => {
 }
 
 defineExpose({
+	reload,
 	exportPng: () => canvasRef.value && exportPng(canvasRef.value, 'heatmap.png'),
 	exportSvg: () => svgRef.value && exportSvgFile(svgRef.value, 'heatmap.svg', canvasRef.value)
 })
@@ -335,6 +351,35 @@ defineExpose({
 				pointer-events: all;
 				cursor: pointer;
 			}
+		}
+	}
+
+	.k-chart-error {
+		position: absolute;
+		inset: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: var(--gap-md, 16px);
+		z-index: 15;
+
+		.k-chart-error-state {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: var(--gap-sm, 8px);
+			padding: var(--gap-sm, 8px) var(--gap-md, 16px);
+			border-radius: var(--border-radius-md, 8px);
+			border: 1px solid var(--error-color, #ef4444);
+			background-color: var(--error-color-light, #fef2f2);
+			color: var(--error-color, #ef4444);
+			flex-wrap: wrap;
+			max-width: 100%;
+		}
+
+		.k-chart-error-message {
+			font-size: var(--font-size-sm, 0.875rem);
+			word-break: break-word;
 		}
 	}
 

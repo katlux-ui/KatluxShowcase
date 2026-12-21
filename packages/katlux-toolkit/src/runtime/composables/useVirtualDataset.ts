@@ -52,6 +52,11 @@ import {
 
 export type { IUseVirtualDatasetOptions, IUseVirtualDatasetReturn } from '@katlux/toolkit/types'
 export { getTreeBranchRows, getTreeAncestorIds } from './virtualDataset/treeSelectionHelpers'
+export {
+	formatVirtualErrorMessage,
+	deriveVirtualCurrentPage,
+	resolveVirtualSeekTarget
+} from './virtualDataset/cacheStateHelpers'
 
 /**
  * Centralized composable bridge connecting Katlux DataProviders with virtual scrolling,
@@ -444,6 +449,23 @@ export function useVirtualDataset<T = TDataRow>(
 		if (pendingPages.size > 0) processPageQueue()
 	}
 
+	const retry = async (): Promise<void> => {
+		if (failedPages.value.size > 0) {
+			failedPages.value = new Map()
+		}
+		windowError.value = null
+		if (toValue(options.virtualScroll)) {
+			if (dpBridge.error.value && typeof dpBridge.loadPageData === 'function') {
+				await dpBridge.loadPageData()
+			}
+			ensureVisiblePagesLoaded()
+			return
+		}
+		if (typeof dpBridge.loadPageData === 'function') {
+			await dpBridge.loadPageData()
+		}
+	}
+
 	if (getCurrentScope()) {
 		onScopeDispose(() => {
 			pendingPages.clear()
@@ -606,7 +628,7 @@ export function useVirtualDataset<T = TDataRow>(
 		return toValue(options.selectAllScope) || 'page'
 	})
 
-	const getRowKey = (row: T | object | string | number, index: number): string | number => {
+	const getRowKey = (row: T | object | string | number | null | undefined, index: number): string | number => {
 		const idKey = rowIdKey.value
 		const r = row && typeof row === 'object' ? (row as IVirtualTreeRow) : undefined
 		const keyVal = r?.[idKey]
@@ -694,6 +716,7 @@ export function useVirtualDataset<T = TDataRow>(
 				isPropagatingTreeSelection = true
 				try {
 					unselectedRows.value = [...(unselectedRows.value || []), ...toExclude]
+					options.onTreeSelectionSync?.({ unselectedRows: unselectedRows.value })
 				} finally {
 					isPropagatingTreeSelection = false
 				}
@@ -718,6 +741,7 @@ export function useVirtualDataset<T = TDataRow>(
 				isPropagatingTreeSelection = true
 				try {
 					selectedRows.value = [...(selectedRows.value || []), ...toSelect]
+					options.onTreeSelectionSync?.({ selectedRows: selectedRows.value })
 				} finally {
 					isPropagatingTreeSelection = false
 				}
@@ -990,7 +1014,8 @@ export function useVirtualDataset<T = TDataRow>(
 		effectivePageSize, dpFields,
 		setCurrentPage: dpBridge.setCurrentPage, setPageSize: dpBridge.setPageSize,
 		setFilter: dpBridge.setFilter, setSortList: dpBridge.setSortList,
-		refresh: dpBridge.refresh, loadPageData: dpBridge.loadPageData,
+		refresh: dpBridge.refresh, loadPageData: dpBridge.loadPageData, retry,
+		virtualTotalCount,
 		getState: dpBridge.getState, setState: dpBridge.setState
 	}
 }

@@ -9,6 +9,7 @@
 | `v-model:pageSize` / `pageSize` | `number` | `10` | Items per page (standalone or override) |
 | `totalItems` | `number` | `undefined` | Total record count (required for standalone mode without `dataProvider`) |
 | `maxVisiblePages` | `number` | `10` | Maximum numeric page buttons shown |
+| `urlPageParam` | `string` | `undefined` | Optional URL query parameter name to synchronize the active page with the router (emits `update:currentPage`, `update:modelValue`, and `change` on URL navigation in controlled mode) |
 
 > [!NOTE]
 > **Mobile Pagination**: On viewports `<= 640px`, pagination controls automatically center. On viewports `<= 480px`, distant page numbers and ellipses are hidden, keeping only the active window and navigation arrows to avoid multi-line button wrapping.

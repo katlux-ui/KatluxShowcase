@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import KDatatableDefault from '#toolkit/presets/default/components/KDatatable/KDatatable.vue'
+import KDatatableGlobal from '#toolkit/components/KDatatable/KDatatable.global.vue'
 import { CFlatClientDataProvider } from '#providers/DataProvider/CFlatClientDataProvider'
 import { VIRTUAL_MINIMAL_STUBS } from './KDatatable.virtual.fixtures'
 
@@ -35,7 +35,7 @@ describe('KDatatable Virtual Scrolling Encryption Integration (TASK-002)', () =>
 		// Provider's pageData has plaintext decrypted by the encryption provider
 		expect((dp.pageData[0] as any).description).toBe('Top Secret Payload 1')
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'title', 'description'],
@@ -85,7 +85,7 @@ describe('KDatatable Virtual Scrolling Encryption Integration (TASK-002)', () =>
 		expect(dp.allData.length).toBe(60)
 		expect((dp.allData[25] as any).secretData.__encrypted).toBe(true)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'title', 'secretData'],
@@ -139,7 +139,7 @@ describe('KDatatable Virtual Scrolling Encryption Integration (TASK-002)', () =>
 		expect(dp.pageData.length).toBe(10)
 		expect(dp.pageData[0].secretData).toBe('Secret Info 1')
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: dp,
 				visibleFields: ['id', 'title', 'secretData'],
@@ -200,7 +200,7 @@ describe('KDatatable Virtual Scrolling Encryption Integration (TASK-002)', () =>
 
 		await dp.setData(rawTasks)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: dp as any,
 				visibleFields: ['id', 'title', 'secretData'],
@@ -260,7 +260,7 @@ describe('KDatatable Virtual Scrolling Encryption Integration (TASK-002)', () =>
 
 		await dp.setData(rawTasks)
 
-		const wrapper = mount(KDatatableDefault, {
+		const wrapper = mount(KDatatableGlobal, {
 			props: {
 				dataProvider: dp as any,
 				visibleFields: ['id', 'title', 'secretData'],

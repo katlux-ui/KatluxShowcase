@@ -12,6 +12,7 @@ import type {
 import { getSSRData, fetchWithSSR } from '../hydration'
 import { normalizeDataResult } from '../utils/dataHelper'
 import { clearCachedCipherProvider, decryptPageRows } from './encryptionHelpers'
+import { CLruMap } from './dataProviderHelpers/CLruMap'
 import {
 	DEFAULT_MAX_CANDIDATE_REFILL_PAGES,
 	getTreeRootsAndSlice,
@@ -21,6 +22,8 @@ import {
 	shouldPostVerifyServerFilter,
 	verifyServerCandidateRows
 } from './candidateVerification'
+
+const DEFAULT_RANGE_CACHE_MAX_PAGES = 50
 
 /**
  * Server-side Tree Data Provider
@@ -108,7 +111,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	private latestRequestId = 0
 	private abortController: AbortController | null = null
-	private _rangeCache = new Map<number, TRow[]>()
+	private _rangeCache = new CLruMap<number, TRow[]>(DEFAULT_RANGE_CACHE_MAX_PAGES)
 	private _rangeCacheSignature: string | null = null
 	private _inFlightRangePages = new Map<number, Promise<TRow[]>>()
 	private _verifiedTreeStream: {
