@@ -174,30 +174,34 @@ describe('BUG-079: Showcase Demo Secrets, Public RuntimeConfig Isolation & SSR H
 				}
 			})
 
-			await wrapper.vm.$nextTick()
-			const keyInput = wrapper.find('input[data-label="Secret Key / Passphrase"]')
-			const initialKey = (keyInput.element as HTMLInputElement).value
-			expect(initialKey).toMatch(/^[0-9a-f]{32}$/)
+			try {
+				await wrapper.vm.$nextTick()
+				const keyInput = wrapper.find('input[data-label="Secret Key / Passphrase"]')
+				const initialKey = (keyInput.element as HTMLInputElement).value
+				expect(initialKey).toMatch(/^[0-9a-f]{32}$/)
 
-			// Encrypt and decrypt round-trip
-			const buttons = wrapper.findAll('button')
-			await buttons[0].trigger('click')
-			await vi.waitFor(() => {
-				expect(wrapper.text()).toContain('Encrypted Envelope')
-				expect((buttons[1].element as HTMLButtonElement).disabled).toBe(false)
-			}, { timeout: 5000 })
+				// Encrypt and decrypt round-trip
+				const buttons = wrapper.findAll('button')
+				await buttons[0].trigger('click')
+				await vi.waitFor(() => {
+					expect(wrapper.text()).toContain('Encrypted Envelope')
+					expect((buttons[1].element as HTMLButtonElement).disabled).toBe(false)
+				}, { timeout: 5000 })
 
-			await buttons[1].trigger('click')
-			await vi.waitFor(() => {
-				expect(wrapper.text()).toContain('Global Logistics Corp')
-			}, { timeout: 5000 })
+				await buttons[1].trigger('click')
+				await vi.waitFor(() => {
+					expect(wrapper.text()).toContain('Global Logistics Corp')
+				}, { timeout: 5000 })
 
-			// Regenerating key produces a distinct 32-char hex key
-			await buttons[2].trigger('click')
-			await wrapper.vm.$nextTick()
-			const regeneratedKey = (keyInput.element as HTMLInputElement).value
-			expect(regeneratedKey).toMatch(/^[0-9a-f]{32}$/)
-			expect(regeneratedKey).not.toBe(initialKey)
+				// Regenerating key produces a distinct 32-char hex key
+				await buttons[2].trigger('click')
+				await wrapper.vm.$nextTick()
+				const regeneratedKey = (keyInput.element as HTMLInputElement).value
+				expect(regeneratedKey).toMatch(/^[0-9a-f]{32}$/)
+				expect(regeneratedKey).not.toBe(initialKey)
+			} finally {
+				wrapper.unmount()
+			}
 		})
 	})
 
