@@ -1,0 +1,31 @@
+# [TASK-282] Document key creation, protection, usage and cache safety
+
+- **Status**: `[ ] TODO`
+- **Priority**: `P2 (Medium)`
+- **Target Milestone**: `post-opensource`
+- **Component / Package**: Documentation
+- **Type**: `Documentation`
+- **Assignee**: Unassigned
+- **Created At**: 2026-12-21T22:44:58.371Z
+
+---
+
+## 1. Objective
+
+Developers and AI agents need clear guidance on how to create, protect and use encryption keys, and how to cache safely. Gaps seen in the encrypted datatable demo: demo keys are served publicly, per-process random keys and signing secrets break across stateless Cloudflare Worker isolates, and cached responses must be keyed by auth state. Nothing documents these rules, so readers could copy demo patterns into production. Documentation only; no implementation. Subtasks deliver the guidance per surface.
+
+---
+
+## 2. Scope & Requirements
+
+- Key lifecycle: generation, sourcing (env/secret bindings, KMS, client-side derivation), rotation, never serving keys to anonymous callers in production.
+- Key protection: separate encryption and HMAC keys, never bundle keys into client JS or SSR HTML, demo-only status of public sandbox keys.
+- Stateless runtimes (Cloudflare Workers): why random per-process keys and signing secrets fail across isolates and how to pin them.
+- Cache guidance: key by auth state and query, sensible TTLs, never share sensitive responses across users.
+- Searchable-encryption leakage trade-offs: equality, frequency and substring leakage.
+
+---
+
+## 3. Acceptance Criteria
+
+- [ ] All subtasks closed.

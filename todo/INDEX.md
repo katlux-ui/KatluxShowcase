@@ -73,6 +73,10 @@
 | `[TASK-279]` | `[ ] TODO` | `post-opensource` | docs | Document negated-search performance characteristics on encrypted fields (MCP, showcase pages, skills) | [TASK-279](tasks/TASK-279-document-negated-search-performance-characteristics-on-encrypted.md) |
 | `[TASK-280]` | `[ ] TODO` | `post-opensource` | Showcase docs | Add live example for approximate row counts and candidate verification on server-side provider docs | [TASK-280](tasks/TASK-280-add-live-example-for-approximate-row-counts-and-candidate-verifi.md) |
 | `[TASK-281]` | `[ ] TODO` | `post-opensource` | `@katlux/toolkit` | Make KPagination and KDatatable honor approximate row counts from server providers | [TASK-281](tasks/TASK-281-make-kpagination-and-kdatatable-honor-approximate-row-counts-fro.md) |
+| `[TASK-282]` | `[ ] TODO` | `post-opensource` | Documentation | Document key creation, protection, usage and cache safety | [TASK-282](tasks/TASK-282-document-key-creation-protection-usage-and-cache-safety.md) |
+| `[TASK-282-01]` | `[ ] TODO` | `post-opensource` | MCP manifests | Add key and cache safety guidance to MCP manifests | [TASK-282-01](tasks/TASK-282-01-add-key-and-cache-safety-guidance-to-mcp-manifests.md) |
+| `[TASK-282-02]` | `[ ] TODO` | `post-opensource` | Skill files | Add key and cache safety guidance to skill files | [TASK-282-02](tasks/TASK-282-02-add-key-and-cache-safety-guidance-to-skill-files.md) |
+| `[TASK-282-03]` | `[ ] TODO` | `post-opensource` | Showcase documentation pages | Add key and cache safety guide to showcase documentation pages | [TASK-282-03](tasks/TASK-282-03-add-key-and-cache-safety-guide-to-showcase-documentation-pages.md) |
 
 ---
 
@@ -80,7 +84,7 @@
 
 | ID | Priority | Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- |
-| *(None)* | — | — | — | — |
+| `[BUG-133]` | P2 (Medium) | `apps/showcase` encrypted datatable demo | Correct misleading zero-plaintext / zero-HMAC-key wording in encrypted datatable demo | [BUG-133](tasks/BUG-133-correct-misleading-zero-plaintext-zero-hmac-key-wording-in-encry.md) |
 
 ---
 
