@@ -93,6 +93,7 @@
 | `[TASK-295-01]` | `[ ] TODO` | `post opensource` | MCP helper manifests | Sweep MCP manifests for stale high-entropy wording and rebuild generated data | [TASK-295-01](tasks/TASK-295-01-sweep-mcp-manifests-for-stale-high-entropy-wording-and-rebuild-g.md) |
 | `[TASK-295-02]` | `[ ] TODO` | `post opensource` | Skill files | Sweep skill files for stale high-entropy wording | [TASK-295-02](tasks/TASK-295-02-sweep-skill-files-for-stale-high-entropy-wording.md) |
 | `[TASK-295-03]` | `[ ] TODO` | `post opensource` | Showcase documentation pages | Sweep showcase pages and examples for stale high-entropy wording | [TASK-295-03](tasks/TASK-295-03-sweep-showcase-pages-and-examples-for-stale-high-entropy-wording.md) |
+| `[TASK-296]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Provider cleanups after loadMore/hasMore removal: stale test name and unused page option | [TASK-296](tasks/TASK-296-provider-cleanups-after-loadmore-hasmore-removal-stale-test-name.md) |
 
 ---
 
