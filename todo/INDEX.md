@@ -84,6 +84,15 @@
 | `[TASK-287]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Index-time k-anonymity check for shadow buckets (minimum bucket occupancy) | [TASK-287](tasks/TASK-287-index-time-k-anonymity-check-for-shadow-buckets-minimum-bucket-o.md) |
 | `[TASK-288]` | `[ ] TODO` | `post opensource` | `@katlux/providers` | Fail loudly on legacy or untagged blind-index tokens at query time | [TASK-288](tasks/TASK-288-fail-loudly-on-legacy-or-untagged-blind-index-tokens-at-query-ti.md) |
 | `[TASK-289]` | `[ ] TODO` | `post opensource` | `@katlux/providers` | Introduce shared coded error class for EncryptionProvider | [TASK-289](tasks/TASK-289-introduce-shared-coded-error-class-for-encryptionprovider.md) |
+| `[TASK-290]` | `[ ] TODO` | `post opensource` | `@katlux/providers` | Default to POST/auto query transport when an encrypted filter is present | [TASK-290](tasks/TASK-290-default-to-post-auto-query-transport-when-an-encrypted-filter-is.md) |
+| `[TASK-291]` | `[ ] TODO` | `post opensource` | `@katlux/providers` | Verify minSearchLength is enforced after normalization on both index and query paths | [TASK-291](tasks/TASK-291-verify-minsearchlength-is-enforced-after-normalization-on-both-i.md) |
+| `[TASK-292]` | `[ ] TODO` | `post opensource` | `@katlux/providers` | Audit null filter rewriting (== null, != null, in/nin with null) in rewriteEncryptedFilters | [TASK-292](tasks/TASK-292-audit-null-filter-rewriting-null-null-in-nin-with-null-in-rewrit.md) |
+| `[TASK-293]` | `[ ] TODO` | `post opensource` | showcase server | Review null semantics in the showcase encrypted data endpoint filter evaluator | [TASK-293](tasks/TASK-293-review-null-semantics-in-the-showcase-encrypted-data-endpoint-fi.md) |
+| `[TASK-294]` | `[ ] TODO` | `post opensource` | `@katlux/providers` | Add permanent search-index performance regression test (time, tokens, memory) and run providers test and check gate | [TASK-294](tasks/TASK-294-add-permanent-search-index-performance-regression-test-time-toke.md) |
+| `[TASK-295]` | `[ ] TODO` | `post opensource` | Documentation | Umbrella: Sweep stale 'high-entropy / safe' wording for national ID and phone fields | [TASK-295](tasks/TASK-295-umbrella-sweep-stale-high-entropy-safe-wording-for-national-id-a.md) |
+| `[TASK-295-01]` | `[ ] TODO` | `post opensource` | MCP helper manifests | Sweep MCP manifests for stale high-entropy wording and rebuild generated data | [TASK-295-01](tasks/TASK-295-01-sweep-mcp-manifests-for-stale-high-entropy-wording-and-rebuild-g.md) |
+| `[TASK-295-02]` | `[ ] TODO` | `post opensource` | Skill files | Sweep skill files for stale high-entropy wording | [TASK-295-02](tasks/TASK-295-02-sweep-skill-files-for-stale-high-entropy-wording.md) |
+| `[TASK-295-03]` | `[ ] TODO` | `post opensource` | Showcase documentation pages | Sweep showcase pages and examples for stale high-entropy wording | [TASK-295-03](tasks/TASK-295-03-sweep-showcase-pages-and-examples-for-stale-high-entropy-wording.md) |
 
 ---
 
