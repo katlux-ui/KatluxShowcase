@@ -1,13 +1,14 @@
 # [TASK-240] Expose fetchAll opt-out prop across all 6 chart components and support reactive fetchAll in useChartData
 
-- **Status**: `[~] IN PROGRESS`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/block-charts` (`packages/katlux-block-charts/**`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:34:13.969Z
-- **Updated**: 2026-12-17
+- **Updated**: 2026-12-22
+- **Closed At**: 2026-12-22T22:35:39.884Z
 
 ---
 
