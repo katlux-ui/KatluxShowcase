@@ -2,12 +2,13 @@
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
+- **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/mcp-workflow`, `@katlux/mcp-core`, showcase server
 - **Type**: `Security`
 - **Related Tasks**: TASK-243, TASK-244, TASK-245, TASK-247, TASK-249
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T21:26:11.139Z
-- **Updated**: 2026-12-19
+- **Updated**: 2026-12-22
 - **Closed At**: 2026-12-19T22:30:12.757Z
 
 ---

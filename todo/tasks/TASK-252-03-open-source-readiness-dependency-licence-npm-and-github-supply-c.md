@@ -2,12 +2,13 @@
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
+- **Target Milestone**: `pre-opensource`
 - **Component / Package**: npm packages and GitHub repository settings
 - **Type**: `Release`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T21:26:10.960Z
-- **Updated**: 2026-12-19
+- **Updated**: 2026-12-22
 
 ---
 

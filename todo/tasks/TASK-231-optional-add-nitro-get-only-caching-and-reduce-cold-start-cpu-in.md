@@ -2,9 +2,11 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P3 (Low)`
+- **Target Milestone**: `v0.6.0-alpha`
 - **Type**: `task`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-02T10:23:16.274Z
+- **Updated**: 2026-12-22
 
 ---
 

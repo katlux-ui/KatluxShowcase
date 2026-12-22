@@ -2,12 +2,13 @@
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
+- **Target Milestone**: `pre-opensource`
 - **Component / Package**: Root markdown and community files
 - **Type**: `Documentation`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T21:26:10.549Z
-- **Updated**: 2026-12-19
+- **Updated**: 2026-12-22
 - **Closed At**: 2026-12-19T20:45:13.486Z
 
 ---

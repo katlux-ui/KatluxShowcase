@@ -2,10 +2,12 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
+- **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `apps/showcase` encrypted datatable demo (`apps/showcase/pages/components/datatable.vue`, `apps/showcase/server/api/encryptedDataList.get.ts`)
 - **Type**: `Bugfix`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T22:41:44.496Z
+- **Updated**: 2026-12-22
 
 ---
 

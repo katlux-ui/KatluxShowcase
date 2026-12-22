@@ -2,11 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
+- **Target Milestone**: `pre-opensource`
 - **Component / Package**: Repository-wide umbrella
 - **Type**: `Release`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T21:25:48.128Z
+- **Updated**: 2026-12-22
 
 ---
 
