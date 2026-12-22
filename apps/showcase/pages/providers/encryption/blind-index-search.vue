@@ -23,7 +23,7 @@ KTabs
 							| When keys rotate across lifecycle eras (e.g. historical records indexed with #[code k2025] while new records use #[code k2026]),
 							| the #[strong rewriteEncryptedFilters] utility expands high-level equality and negation filters across all active and search-only keys in the keyring.
 						ul.architecture-list
-							li #[strong Zero Database Plaintext]: Searches operate strictly on one-way cryptographic tokens.
+							li #[strong No Database Plaintext (At Rest)]: Searches operate strictly on one-way cryptographic tokens stored in the database. The live demos use public sandbox keys, not a production key-management pattern.
 							li #[strong Query Filter Rewriting]: Transforms standard #[code { field: { email: 'alice@securesuite.io' } }] into candidate token sets using #[code EDataFilterOperator.In] across all keyring KIDs.
 							li #[strong Turkish &amp; Unicode Normalization]: Normalizes accents and locale rules (dotted/dotless 'i', case folding) before token hashing.
 							li #[strong Versioned Token &amp; Scheme Tracking]: Persists #[code *_bidx_version] and #[code *_bidx_scheme] metadata so #[code reencryptDataset] can detect and re-tokenize stale or legacy-unframed blind indexes across Katlux alpha releases (see the #[NuxtLink(to="/providers/encryption/migration") Version Migration Guide]).

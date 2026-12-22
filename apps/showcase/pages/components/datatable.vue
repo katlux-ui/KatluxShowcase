@@ -108,6 +108,9 @@ KTabs
 								strong Trust Model Architecture: 
 								| This demonstration showcases server-side blind indexing where the server evaluates HMAC-SHA256 blind indices and trigrams over encrypted records. In a true end-to-end zero-plaintext deployment, the client calculates HMAC search tokens locally using a client-held HMAC key and transmits only token hashes to the server (#[code rewriteEncryptedFilters]), ensuring the server never observes plaintext search terms over the wire.
 							p
+								strong Demo Keys Are Public: 
+								| Plaintext is absent only at rest (the fixture stores ciphertext and blind-index tokens). This sandbox is not zero-knowledge: the server keeps the demo HMAC key and passphrase in memory and serves them to any visitor via #[code /api/demoCryptoSession]. They are public sandbox keys, not a production key-management pattern; use a KMS or authenticated key agreement in real apps.
+							p
 								strong Security Disclosures on Blind Index Leakage:
 							ul
 								li

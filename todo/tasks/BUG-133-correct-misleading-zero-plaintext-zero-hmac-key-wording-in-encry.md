@@ -1,6 +1,6 @@
 # [BUG-133] Correct misleading zero-plaintext / zero-HMAC-key wording in encrypted datatable demo
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `apps/showcase` encrypted datatable demo (`apps/showcase/pages/components/datatable.vue`, `apps/showcase/server/api/encryptedDataList.get.ts`)
@@ -8,6 +8,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T22:41:44.496Z
 - **Updated**: 2026-12-22
+- **Closed At**: 2026-12-22T22:24:04.060Z
 
 ---
 
@@ -27,6 +28,6 @@ The comment above the handler in `encryptedDataList.get.ts` claims the endpoint 
 
 ## 3. Acceptance Criteria
 
-- [ ] No comment or page text claims the server holds zero HMAC keys or is zero-knowledge.
-- [ ] Page copy clearly says plaintext is absent at rest and that demo keys are publicly served.
-- [ ] Affected showcase pages, MCP manifests (rebuilt) and skills are synced; tests pass.
+- [x] No comment or page text claims the server holds zero HMAC keys or is zero-knowledge.
+- [x] Page copy clearly says plaintext is absent at rest and that demo keys are publicly served.
+- [x] Affected showcase pages, MCP manifests (rebuilt) and skills are synced; tests pass.

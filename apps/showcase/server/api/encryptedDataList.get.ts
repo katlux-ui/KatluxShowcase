@@ -157,13 +157,17 @@ function evaluateBlindIndexFilter(row: TDataRow, filter: IDataFilter): boolean {
 }
 
 /**
- * --- Zero-Plaintext Blind Index Demo Endpoint ---
- * This showcase demo endpoint stores ONLY AES-256-GCM encrypted rows and HMAC-SHA256 blind-index/trigram
- * tokens (`encryptedDatatableFixture.ts`). It holds zero plaintext records and zero HMAC keys.
+ * --- Blind Index Demo Endpoint (plaintext-free at rest) ---
+ * This showcase demo endpoint serves ONLY AES-256-GCM encrypted rows and HMAC-SHA256 blind-index/trigram
+ * tokens (`encryptedDatatableFixture.ts`), so no plaintext records are persisted or served.
  *
- * The client (`CAPIFlatServerDataProvider`) holds the HMAC key and rewrites filters locally via
+ * This demo is NOT zero-knowledge: the server process keeps the public sandbox HMAC key and passphrase in
+ * memory (to build the fixture's blind indices and ciphertexts), and `/api/demoCryptoSession` hands both
+ * to any caller. Production apps must provision keys via KMS or key agreement instead.
+ *
+ * The client (`CAPIFlatServerDataProvider`) receives the HMAC key and rewrites filters locally via
  * `rewriteEncryptedFilters` into `*_bidx`, `*_trigrams`, or `*_bucket` token queries before sending
- * them over HTTP. The server evaluates those opaque token filters without ever observing plaintext.
+ * them over HTTP. The server evaluates those opaque token filters against the stored tokens.
  * Unauthenticated requests do not receive `rowCount` to prevent cardinality/existence leakage.
  */
 export default defineEventHandler(async (event) => {
