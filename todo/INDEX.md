@@ -43,7 +43,7 @@
 | `[TASK-231]` | `[ ] TODO` | `v0.5.0-alpha` | — | Optional: Add Nitro GET-only caching and reduce cold-start CPU in showcase API handlers | [TASK-231](tasks/TASK-231-optional-add-nitro-get-only-caching-and-reduce-cold-start-cpu-in.md) |
 | `[TASK-235]` | `[ ] TODO` | `post-opensource` | Test Runner | Enable parallel workers for Playwright E2E and BDD test suites | [TASK-235](tasks/TASK-235-enable-parallel-workers-for-playwright-e2e-and-bdd-test-suites.md) |
 | `[TASK-240]` | `[x] CLOSED` | `v0.6.0-alpha` | `@katlux/block-charts` | Expose fetchAll opt-out prop across all 6 chart components and support reactive fetchAll in useChartData | [TASK-240](tasks/TASK-240-expose-fetchall-opt-out-prop-across-all-6-chart-components-and-s.md) |
-| `[TASK-241]` | `[~] IN PROGRESS` | `v0.6.0-alpha` | `@katlux/block-charts` | Surface useChartData error state across all 6 chart components | [TASK-241](tasks/TASK-241-surface-usechartdata-error-state-across-all-6-chart-components.md) |
+| `[TASK-241]` | `[x] CLOSED` | `v0.6.0-alpha` | `@katlux/block-charts` | Surface useChartData error state across all 6 chart components | [TASK-241](tasks/TASK-241-surface-usechartdata-error-state-across-all-6-chart-components.md) |
 | `[TASK-251]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Add token-efficient git status and per-file commit diff to workflow MCP | [TASK-251](tasks/TASK-251-add-token-efficient-git-status-and-per-file-commit-diff-to-workf.md) |
 | `[TASK-252]` | `[ ] TODO` | `pre-opensource` | Repository-wide umbrella | Umbrella: Open-source readiness gate (everything to verify before going public) | [TASK-252](tasks/TASK-252-umbrella-open-source-readiness-gate-everything-to-verify-before.md) |
 | `[TASK-252-01]` | `[x] CLOSED` | `pre-opensource` | Root markdown and community files | Open-source readiness: review all markdown docs and add community files | [TASK-252-01](tasks/TASK-252-01-open-source-readiness-review-all-markdown-docs-and-add-community.md) |
@@ -94,6 +94,11 @@
 | `[TASK-295-02]` | `[ ] TODO` | `post opensource` | Skill files | Sweep skill files for stale high-entropy wording | [TASK-295-02](tasks/TASK-295-02-sweep-skill-files-for-stale-high-entropy-wording.md) |
 | `[TASK-295-03]` | `[ ] TODO` | `post opensource` | Showcase documentation pages | Sweep showcase pages and examples for stale high-entropy wording | [TASK-295-03](tasks/TASK-295-03-sweep-showcase-pages-and-examples-for-stale-high-entropy-wording.md) |
 | `[TASK-296]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Provider cleanups after loadMore/hasMore removal: stale test name and unused page option | [TASK-296](tasks/TASK-296-provider-cleanups-after-loadmore-hasmore-removal-stale-test-name.md) |
+| `[TASK-297]` | `[ ] TODO` | `post-opensource` | `@katlux/block-charts` | Umbrella: Chart error-state follow-ups and doc parity | [TASK-297](tasks/TASK-297-umbrella-chart-error-state-follow-ups-and-doc-parity.md) |
+| `[TASK-297-01]` | `[ ] TODO` | `post-opensource` | `@katlux/block-charts` | Early-return in chart onMouseMove handlers when dataError is set | [TASK-297-01](tasks/TASK-297-01-early-return-in-chart-onmousemove-handlers-when-dataerror-is-set.md) |
+| `[TASK-297-02]` | `[ ] TODO` | `post-opensource` | `@katlux/block-charts` | Add non-fetchAll provider.error integration tests for all 6 chart components | [TASK-297-02](tasks/TASK-297-02-add-non-fetchall-provider-error-integration-tests-for-all-6-char.md) |
+| `[TASK-297-03]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-helper`, `apps/showcase`, `.agents/skills/katlux-components` | Align KBarChart and KScatterChart maxZoom defaults in manifests and docs | [TASK-297-03](tasks/TASK-297-03-align-kbarchart-and-kscatterchart-maxzoom-defaults-in-manifests.md) |
+| `[TASK-297-04]` | `[ ] TODO` | `post-opensource` | `.agents/skills/katlux-components` | Add Server Provider Full-Dataset & Opt-Out callout to remaining 4 chart skill docs | [TASK-297-04](tasks/TASK-297-04-add-server-provider-full-dataset-opt-out-callout-to-remaining-4.md) |
 
 ---
 

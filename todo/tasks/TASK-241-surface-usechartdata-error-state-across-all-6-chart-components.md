@@ -1,13 +1,14 @@
 # [TASK-241] Surface useChartData error state across all 6 chart components
 
-- **Status**: `[~] IN PROGRESS`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/block-charts` (`packages/katlux-block-charts/**`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T14:34:14.166Z
-- **Updated**: 2026-12-17
+- **Updated**: 2026-12-22
+- **Closed At**: 2026-12-22T22:45:22.766Z
 
 ---
 
