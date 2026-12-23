@@ -1,6 +1,6 @@
 # [TASK-252] Umbrella: Open-source readiness gate (everything to verify before going public)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: Repository-wide umbrella
@@ -8,7 +8,8 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T21:25:48.128Z
-- **Updated**: 2026-12-22
+- **Updated**: 2026-12-23
+- **Closed At**: 2026-12-23T22:10:11.797Z
 
 ---
 
@@ -35,9 +36,9 @@ Long-running gate task. Keep it open and tick criteria as subtasks close. Do not
 
 ## 4. Acceptance Criteria
 
-- [ ] Documentation and community files subtask complete
-- [ ] Secret, history and privacy scans subtask complete
-- [ ] Dependency, licence, npm and GitHub supply-chain subtask complete
-- [ ] Pre-launch security fixes subtask complete
-- [ ] Encryption migration support subtask complete
-- [ ] Build, release verification and launch sign-off subtask complete
+- [x] Documentation and community files subtask complete
+- [x] Secret, history and privacy scans subtask complete
+- [x] Dependency, licence, npm and GitHub supply-chain subtask complete
+- [x] Pre-launch security fixes subtask complete
+- [x] Encryption migration support subtask complete
+- [x] Build, release verification and launch sign-off subtask complete
