@@ -1,4 +1,5 @@
 import { globalStorage } from "../utils/memoryStorage";
+import { invalidateNitroApiCache } from "../utils/nitroCache";
 import { CServerSessionCache, CApplicationCache } from '@katlux/providers';
 
 // Defines a handler for POST requests to /api/register-user
@@ -27,6 +28,7 @@ export default defineEventHandler(async (event) => {
 		try {
 			await CServerSessionCache.getInstance().removeByPrefix('/api/exampleDataList', event)
 			await CApplicationCache.getInstance().removeByPrefix('/api/exampleDataList', event)
+			await invalidateNitroApiCache('exampleDataList')
 		} catch {
 			// Ignore cache invalidation error
 		}

@@ -1,6 +1,7 @@
 import { type IDataResult, type TDataRow, CServerSessionCache, useFilterLogic, type IDataFilter } from '@katlux/providers'
 import { globalStorage } from '../utils/memoryStorage';
 import { generateETag } from '../utils/hash'
+import { createGetOnlyCacheOptions, hasBustQueryParam } from '../utils/nitroCache'
 
 // Hierarchical file system tree data
 const _generateTreeData = () => [
@@ -61,9 +62,6 @@ const _generateTreeData = () => [
 	{ id: 40, parentId: null, name: 'Backup', size: '-', type: 'folder', modified: '2026-01-30' },
 	{ id: 41, parentId: 40, name: 'backup_2026.tar.gz', size: '2 GB', type: 'archive', modified: '2026-01-30' },
 ]
-
-// Initialize tree data in global storage
-globalStorage.treeData = _generateTreeData()
 
 // Tree node structure for server-side processing
 interface ITreeNodeServer {
@@ -215,7 +213,7 @@ function paginateTreeNodes(
 	}
 }
 
-export default defineEventHandler(async (event) => {
+export default defineCachedEventHandler(async (event) => {
 	const query = getQuery(event)
 	const cacheKey = '/api/treeDataList' + JSON.stringify(query)
 
@@ -349,7 +347,7 @@ export default defineEventHandler(async (event) => {
 	setResponseHeader(
 		event,
 		'Cache-Control',
-		query.bust ? 'no-store' : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
+		hasBustQueryParam(event) ? 'no-store' : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
 	)
 
 	const ifNoneMatch = getRequestHeader(event, 'if-none-match')
@@ -360,4 +358,4 @@ export default defineEventHandler(async (event) => {
 	}
 
 	return resultData
-})
+}, createGetOnlyCacheOptions('treeDataList'))
