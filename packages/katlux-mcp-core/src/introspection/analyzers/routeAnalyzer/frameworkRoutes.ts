@@ -6,7 +6,7 @@ import { buildLineStarts, offsetToLine } from '../callSiteAnalyzer.js'
 import { findBalancedClose, maskCommentsAndLiterals } from '../typeAnalyzer/masking.js'
 import { extractRouteContract } from './contractExtractor.js'
 import { skipGenericTypeArgs, splitTopLevelArgs } from './shared.js'
-import type { IRouteFact } from '../../types.js'
+import type { IRouteFact } from '@katlux/mcp-core/types'
 
 const FRAMEWORK_SIGNAL_RE = /(?:from\s+['"](?:hono(?:\/[^'"]*)?|express|fastify)['"]|require\s*\(\s*['"](?:hono|express|fastify)['"]\s*\)|\bnew\s+Hono\b|\bexpress\s*\(|\bexpress\.Router\s*\(|\bFastify\s*\(|\bfastify\s*\(|\bFastifyInstance\b|\bFastifyRequest\b|\bFastifyReply\b)/
 const NON_ROUTER_RECEIVERS = new Set([

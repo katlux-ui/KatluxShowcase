@@ -23,7 +23,7 @@ import type {
 	IWorkspaceTestSummary,
 	TTestKind,
 	TTestRunner
-} from '../types.js'
+} from '@katlux/mcp-core/types'
 
 const RUNNER_PACKAGES: Array<{ pkg: string; runner: TTestRunner }> = [
 	{ pkg: 'playwright-bdd', runner: 'playwright-bdd' },

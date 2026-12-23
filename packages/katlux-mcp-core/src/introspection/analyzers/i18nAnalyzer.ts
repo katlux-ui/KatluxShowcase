@@ -14,7 +14,7 @@ import type {
 	ILocaleKeyFact,
 	IWorkspaceI18nLocation,
 	IWorkspaceI18nSummary
-} from '../types.js'
+} from '@katlux/mcp-core/types'
 
 const LOCALE_CODE_RE = /^[a-z]{2}(?:-[a-z]{2}|_[a-z]{2})?$/i
 

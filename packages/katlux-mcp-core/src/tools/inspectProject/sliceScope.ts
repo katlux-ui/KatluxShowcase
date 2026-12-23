@@ -6,7 +6,7 @@ import { extname } from 'node:path'
 import { collectSliceData } from './sliceCollector.js'
 import { renderSliceOutput } from './sliceRenderer.js'
 import { extractSourceSnippet, formatUntrustedSourceSnippet } from './formatting.js'
-import type { IWorkspaceIndex } from '../../introspection/types.js'
+import type { IWorkspaceIndex } from '@katlux/mcp-core/types'
 
 interface IFileLineTarget {
 	filePathQuery: string

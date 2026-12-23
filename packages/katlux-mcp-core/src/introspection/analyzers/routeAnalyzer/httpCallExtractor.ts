@@ -7,7 +7,7 @@ import { blankNonScriptSfcBlocks, extractSfcSections } from '../sfcSections.js'
 import { buildLineStarts, offsetToLine } from '../callSiteAnalyzer.js'
 import { findBalancedClose, maskCommentsAndLiterals } from '../typeAnalyzer/masking.js'
 import { skipGenericTypeArgs, splitTopLevelArgs } from './shared.js'
-import type { IHttpCallFact, ITypeFact } from '../../types.js'
+import type { IHttpCallFact, ITypeFact } from '@katlux/mcp-core/types'
 
 const HTTP_CALL_SIGNAL_RE = /(?:\$fetch|use(?:Lazy)?Fetch|use(?:Lazy)?AsyncData|\bfetch\b|\baxios\b)/
 const VALID_HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])

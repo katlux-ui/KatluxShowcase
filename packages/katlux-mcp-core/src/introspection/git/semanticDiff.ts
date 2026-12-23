@@ -6,8 +6,19 @@ import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { safeReadFile } from '../../utils/pathConfinement.js'
 import { extractBasicFileFacts, isInspectableSourceFile } from '../scanner.js'
-import type { IFileRecord, IWorkspaceIndex } from '../types.js'
-import type { IWorkspaceEnricher } from '../../plugin/types.js'
+import type {
+	IDiffCommitSummary,
+	IDiffFileEntry,
+	IDiffFileResult,
+	IDiffHunk,
+	IDiffImpactEntry,
+	IDiffSymbolChange,
+	IFileRecord,
+	ISemanticDiffResult,
+	IWorkspaceEnricher,
+	IWorkspaceGitCache,
+	IWorkspaceIndex
+} from '@katlux/mcp-core/types'
 import {
 	mergeDiffFileEntries,
 	parseNameStatusZ,
@@ -30,16 +41,6 @@ import {
 	isExternalCallerId,
 	type IExtractedFileFacts
 } from './symbolDiff.js'
-import type {
-	IDiffCommitSummary,
-	IDiffFileEntry,
-	IDiffFileResult,
-	IDiffHunk,
-	IDiffImpactEntry,
-	IDiffSymbolChange,
-	ISemanticDiffResult,
-	IWorkspaceGitCache
-} from './types.js'
 
 export const MAX_DIFF_FILES = 200
 export const MAX_COMMIT_DIFF_CACHE = 50

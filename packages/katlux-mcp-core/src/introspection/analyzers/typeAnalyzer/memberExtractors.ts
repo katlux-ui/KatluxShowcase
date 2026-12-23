@@ -1,4 +1,4 @@
-import type { IProjectMember } from '../../types.js'
+import type { IProjectMember } from '@katlux/mcp-core/types'
 import {
 	extractLeadingJsDoc,
 	findBalancedClose,

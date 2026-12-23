@@ -19,7 +19,7 @@ import type {
 	IComponentEventUsage,
 	IStyleFact,
 	IStyleSymbolLocation
-} from '../types.js'
+} from '@katlux/mcp-core/types'
 
 const STANDARD_HTML_TAGS = new Set([
 	'div', 'span', 'p', 'a', 'b', 'i', 'strong', 'em', 'small', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',

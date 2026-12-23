@@ -12,7 +12,7 @@ import type {
 	IDatabaseTableFact,
 	IEffectiveTableSchema,
 	IEmbeddedQueryFact
-} from '../../introspection/types.js'
+} from '@katlux/mcp-core/types'
 
 function isNominalTypeDeclaration(kind: ITypeFact['kind']): boolean {
 	return kind === 'interface' || kind === 'type' || kind === 'enum' || kind === 'class'

@@ -6,7 +6,7 @@ import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from 'node:c
 import { existsSync, realpathSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { getPinnedServerRoot, isDenylistedPath, isDescendantOf } from '../../utils/pathConfinement.js'
-import type { IGitRunResult, IRunGitOptions, TGitUnavailableReason } from './types.js'
+import type { IGitRunResult, IRunGitOptions, TGitUnavailableReason } from '@katlux/mcp-core/types'
 
 export const EMPTY_TREE_SHA = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 

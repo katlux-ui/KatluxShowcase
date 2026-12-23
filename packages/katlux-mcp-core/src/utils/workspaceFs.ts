@@ -21,7 +21,7 @@ import {
 	isDescendantOf,
 	toCanonical
 } from './pathConfinement.js'
-import type { IWorkspaceFSOptions } from '../types/tools.js'
+import type { IWorkspaceFSOptions } from '@katlux/mcp-core/types'
 
 export type { Dirent, Stats } from 'node:fs'
 

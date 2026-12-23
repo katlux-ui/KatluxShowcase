@@ -1,9 +1,359 @@
-/**
- * Core type declarations for MCP project introspection & in-memory graph.
- */
+// ============================================================================
+// Tool, Execution & Server Mode Types
+// ============================================================================
 
-import type { IWorkspaceGitCache } from './git/types.js'
-import type { IActivePluginInfo, IWorkspaceEnricher } from '../plugin/types.js'
+export type CoreInspectScope =
+	| 'overview'
+	| 'stats'
+	| 'components'
+	| 'types'
+	| 'sql'
+	| 'slice'
+	| 'diff'
+	| 'tests'
+	| 'files'
+
+export type InspectProjectScope = CoreInspectScope | 'providers' | 'presets' | (string & {})
+
+export interface IInspectProjectArgs {
+	/** Inspection scope ('overview' | 'stats' | 'components' | 'types' | 'sql' | 'slice' | 'diff' | 'tests' | 'files', plus plugin scopes such as 'providers' | 'presets'). Default 'overview'. */
+	scope?: InspectProjectScope
+	/** Keyword, entity, page, component, CSS class/token, DB table, relative path, glob/literal query for 'files', or git ref/range/target for 'diff'. Required for 'slice'. */
+	target?: string
+	/** If true (with target), includes exact source snippet with line numbers (via safeReadFile + redaction). Default: false. */
+	includeCode?: boolean
+	/** If true (with target), runs on-demand git log for matched files and lists linked tasks. Default: false. */
+	includeGit?: boolean
+	/** Max items before truncation (bounded by tiered ~900–2400 token cap; configurable via KATLUX_MCP_BUDGET). */
+	limit?: number
+	/** Pagination offset index for list scopes (default: 0). */
+	offset?: number
+	/** 'text' (default, compact) | 'json' (programmatic) */
+	format?: 'text' | 'json'
+	/** Project root; validated by assertInspectableRoot. */
+	cwd?: string
+}
+
+export interface IMcpBatchCall {
+	tool: string
+	args: Record<string, unknown>
+}
+
+export interface IMcpBatchArgs {
+	calls: IMcpBatchCall[]
+}
+
+export interface IMcpToolContentAnnotations {
+	audience?: Array<'user' | 'assistant'>
+	priority?: number
+	lastModified?: string
+}
+
+export interface IMcpToolTextContent {
+	type: 'text'
+	text: string
+	annotations?: IMcpToolContentAnnotations
+	_meta?: Record<string, unknown>
+}
+
+export interface IMcpToolResult {
+	content: IMcpToolTextContent[]
+	isError?: boolean
+	[key: string]: unknown
+}
+
+export type TMcpMode = 'standard' | 'local'
+
+export type TTokenBudgetProfile = 'compact' | 'balanced' | 'max'
+
+export interface IInspectBudgetConfig {
+	profile: TTokenBudgetProfile
+	/** Summary/map scopes ('overview', 'stats', 'sql') character cap (~900 tokens in balanced). */
+	summaryChars: number
+	/** Structural/graph scopes ('slice', 'diff', 'tests', 'components', 'providers', 'presets', 'types') without code (~1500 tokens in balanced). */
+	structuralChars: number
+	/** Code-carrying queries (includeCode: true) character cap (~2400 tokens in balanced, below IDE spill ceiling). */
+	codeChars: number
+	/** Default max lines extracted per symbol snippet when includeCode: true. */
+	maxSnippetLines: number
+	/** Max lines extracted per symbol snippet when limit <= 3 (focused lookup). */
+	narrowSnippetLines: number
+}
+
+export interface ICollectRelatedTestsOptions {
+	directFileMatches?: Set<string>
+	targetLower?: string
+}
+
+export interface IWorkspaceFSOptions {
+	/**
+	 * When true, skips the top-level `assertSafeWorkspace` project-signal / pinned-root gate
+	 * (for internal scanner modules whose caller already validated `root`, or unit-test fixtures)
+	 * while still enforcing full `resolveConfined` symlink, traversal, ADS, UNC, and denylist confinement.
+	 */
+	trustedRoot?: boolean
+}
+
+export interface ISafeExecOptions {
+	/** Allowlisted executable name ('npm'). */
+	command: 'npm'
+	/** Argument vector passed directly via execFileSync without a shell. */
+	args: string[]
+	/** Target directory; must canonicalize strictly to the pinned workspace root. */
+	cwd?: string
+	/** Strict execution timeout in ms (clamped to MAX_SAFE_EXEC_TIMEOUT_MS). */
+	timeoutMs?: number
+	/** Max stdio buffer in bytes (clamped to MAX_SAFE_EXEC_BUFFER). */
+	maxBuffer?: number
+	/** Allowed npm script names (defaults to ['ai:check', 'ai:test']). */
+	allowedScripts?: readonly string[]
+	/** Optional sliding-window rate limit override (clamped to DEFAULT_SAFE_EXEC_RATE_LIMIT). */
+	maxCallsInWindow?: number
+	/** Optional sliding-window duration in ms (clamped to DEFAULT_SAFE_EXEC_RATE_WINDOW_MS). */
+	rateWindowMs?: number
+}
+
+export interface ISafeExecBatchState {
+	count: number
+}
+
+export interface ISafeExecResult {
+	ok: boolean
+	stdout: string
+	stderr: string
+	timedOut?: boolean
+	rateLimited?: boolean
+	securityBlocked?: boolean
+	errorMessage?: string
+}
+
+// ============================================================================
+// Plugin & Host Types
+// ============================================================================
+
+export interface IActivePluginInfo {
+	id: string
+	packageName: string
+	version: string
+	active: boolean
+	statusReason?: string
+	tools: string[]
+	scopes?: string[]
+	guidance?: string[]
+}
+
+export interface IMcpPluginTool {
+	name: string
+	description: string
+	inputSchema: Record<string, unknown>
+	annotations?: {
+		title?: string
+		readOnlyHint?: boolean
+		destructiveHint?: boolean
+		idempotentHint?: boolean
+		openWorldHint?: boolean
+	}
+}
+
+export interface IMcpHostContext {
+	cwd: string
+	mode?: TMcpMode
+	allowExec?: boolean
+	activePlugins: IActivePluginInfo[]
+	getWorkspaceIndex: (root?: string) => Promise<IWorkspaceIndex>
+	clearWorkspaceIndexCache: (root?: string) => void
+}
+
+export interface IWorkspaceEnricher {
+	id: string
+	/** Optional predicate allowing a plugin to disable itself for non-matching workspaces (e.g. non-Katlux repos). */
+	isActiveForWorkspace?: (root: string) => boolean
+	/** Enriches Layer 1 file facts during workspace scanning without Core containing domain-specific manifests. */
+	enrichFileFacts?: (
+		relPath: string,
+		content: string,
+		facts: IFileFacts,
+		ctx: { root: string; packageCache?: Map<string, string> }
+	) => void
+	/** Enriches Layer 2 ProjectGraph with plugin-specific nodes and edges. */
+	enrichGraph?: (index: IWorkspaceIndex) => void
+	/** Optional extra fields/lines surfaced in `scope: 'overview'`. */
+	getOverviewExtras?: (index: IWorkspaceIndex) => {
+		packages?: Record<string, string>
+		counts?: Record<string, number>
+		summaryLines?: string[]
+	} | undefined
+	/** Optional custom `katlux_inspect_project` scope handler (e.g. 'providers', 'presets'). */
+	inspectScope?: (
+		scope: string,
+		index: IWorkspaceIndex,
+		args: IInspectProjectArgs
+	) => string | undefined
+	/** Scope names contributed by this enricher to `katlux_inspect_project`. */
+	contributedScopes?: string[]
+}
+
+export interface IMcpPlugin {
+	id: string
+	name: string
+	version: string
+	description?: string
+	/** Optional predicate allowing a plugin to disable itself for non-matching workspaces. */
+	isActiveForWorkspace?: (root: string) => boolean
+	/** Returns MCP tool definitions exposed by this plugin for the active workspace. */
+	getTools?: (ctx: IMcpHostContext) => IMcpPluginTool[]
+	/** Handles tool invocation for tools owned by this plugin. Returns null if not handled. */
+	handleTool?: (
+		name: string,
+		args: Record<string, unknown>,
+		ctx: IMcpHostContext
+	) => Promise<IMcpToolResult | null> | IMcpToolResult | null
+	/** Optional workspace AST/graph enricher attached to Core's scanner and inspector. */
+	enricher?: IWorkspaceEnricher
+	/** Concise guidance bullets surfaced by Core to direct AI assistants on when to call this plugin's tools. */
+	getGuidance?: (root: string) => string[]
+}
+
+export type TMcpPluginFactory = () => IMcpPlugin
+
+// ============================================================================
+// Git Execution, Semantic Diff & Cache Types
+// ============================================================================
+
+export type TGitUnavailableReason =
+	| 'not-a-repo'
+	| 'git-missing'
+	| 'timeout'
+	| 'invalid-ref'
+	| 'ref-not-found'
+	| 'error'
+
+export interface IRunGitOptions {
+	timeoutMs?: number
+	maxBuffer?: number
+	env?: Record<string, string | undefined>
+}
+
+export interface IGitRunResult {
+	ok: boolean
+	stdout: string
+	stderr?: string
+	reason?: TGitUnavailableReason
+	errorMessage?: string
+}
+
+export interface IDiffHunk {
+	oldStart: number
+	oldCount: number
+	newStart: number
+	newCount: number
+	lines: string[]
+}
+
+export type TDiffFileStatus = 'added' | 'modified' | 'deleted' | 'renamed' | 'untracked'
+
+export interface IDiffFileEntry {
+	path: string
+	oldPath?: string
+	status: TDiffFileStatus
+	added: number
+	removed: number
+	isBinary?: boolean
+}
+
+export type TDiffChangeKind =
+	| 'added'
+	| 'added-export'
+	| 'removed'
+	| 'removed-export'
+	| 'renamed'
+	| 'body'
+	| 'signature'
+	| 'members'
+	| 'options'
+	| 'apiUrl'
+	| 'props'
+	| 'slots'
+	| 'events'
+	| 'binding'
+	| 'columns'
+	| 'route'
+
+export interface IDiffSymbolChange {
+	id: string
+	name: string
+	kind: string
+	change: TDiffChangeKind
+	lineStart?: number
+	lineEnd?: number
+	added?: number
+	removed?: number
+	signatureBefore?: string
+	signatureAfter?: string
+	detail?: string
+	stillImportedBy?: string[]
+	hunkSnippet?: string
+	codeLang?: 'vue' | 'ts'
+}
+
+export interface IDiffFileResult {
+	path: string
+	oldPath?: string
+	status: TDiffFileStatus
+	added: number
+	removed: number
+	symbols: IDiffSymbolChange[]
+}
+
+export interface IDiffImpactEntry {
+	id: string
+	usedBy: string[]
+	uses: string[]
+	sinceRemoved?: boolean
+}
+
+export interface IDiffCommitSummary {
+	sha: string
+	shortSha: string
+	subject: string
+	linkedTasks: string[]
+	filesCount: number
+}
+
+export interface ISemanticDiffResult {
+	ref: string
+	available: boolean
+	reason?: TGitUnavailableReason
+	unavailableMessage?: string
+	files: IDiffFileResult[]
+	impact: IDiffImpactEntry[]
+	linkedTasks: string[]
+	commits?: IDiffCommitSummary[]
+	skipped: {
+		denylisted: number
+		binary: number
+		oversized: number
+	}
+	truncated: boolean
+}
+
+export interface IWorkingTreeDiffCacheEntry {
+	headSha: string | null
+	indexMtimeMs: number
+	indexSize: number
+	lastSyncedAt: number
+	mutationVersion: number
+	result: ISemanticDiffResult
+}
+
+export interface IWorkspaceGitCache {
+	workingTree: Map<'working' | 'staged', IWorkingTreeDiffCacheEntry>
+	commitDiffs: Map<string, ISemanticDiffResult>
+}
+
+// ============================================================================
+// Project Introspection & Graph Types
+// ============================================================================
 
 export type TFileKind =
 	| 'vue-page'

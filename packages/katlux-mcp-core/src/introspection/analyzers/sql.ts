@@ -18,7 +18,7 @@ import type {
 	IEffectiveTableSchema,
 	IEmbeddedQueryFact,
 	IFileRecord
-} from '../types.js'
+} from '@katlux/mcp-core/types'
 
 export interface IMigrationPathInfo {
 	isMigration: boolean

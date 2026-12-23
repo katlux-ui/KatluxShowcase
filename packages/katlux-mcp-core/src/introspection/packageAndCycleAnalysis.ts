@@ -16,7 +16,7 @@ import type {
 	IProjectGraph,
 	IWorkspacePackageManifestSummary,
 	IWorkspacePackageSummary
-} from './types.js'
+} from '@katlux/mcp-core/types'
 
 const MAX_CIRCULAR_CHAINS = 50
 const MAX_SCC_NODES_FOR_ENUM = 200

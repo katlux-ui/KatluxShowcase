@@ -6,7 +6,7 @@
 
 import { blankNonScriptSfcBlocks, extractSfcSections } from './sfcSections.js'
 import { findBalancedClose } from './typeAnalyzer/masking.js'
-import type { ICallSiteFact, ITypeFact } from '../types.js'
+import type { ICallSiteFact, ITypeFact } from '@katlux/mcp-core/types'
 
 const REGEX_PRECEDERS = new Set([
 	'(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '^', '~', '+', '-', '*', '%', '<', '>'

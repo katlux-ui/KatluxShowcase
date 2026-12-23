@@ -18,7 +18,7 @@ import type {
 	IWorkspaceDatabaseSummary,
 	TMigrationRunner,
 	IFileRecord
-} from '../types.js'
+} from '@katlux/mcp-core/types'
 import {
 	analyzeSqlFile,
 	parseMigrationPrefix,

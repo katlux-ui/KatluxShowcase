@@ -5,7 +5,7 @@
 import { safeReadFile } from '../../utils/pathConfinement.js'
 import { redactSourceSecrets } from '../../introspection/redact.js'
 import { getActiveMcpMode } from '../../mode.js'
-import type { IInspectBudgetConfig, TTokenBudgetProfile } from '../../types/tools.js'
+import type { IInspectBudgetConfig, TTokenBudgetProfile } from '@katlux/mcp-core/types'
 
 export const INSPECT_BUDGET_PROFILES: Record<TTokenBudgetProfile, IInspectBudgetConfig> = {
 	compact: {

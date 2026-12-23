@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { assertNotUncPath, isDescendantOf, isUncPath, toCanonical } from '../utils/pathConfinement.js'
-import type { IActivePluginInfo, IMcpHostContext, IMcpPlugin, IWorkspaceEnricher } from './types.js'
+import type { IActivePluginInfo, IMcpHostContext, IMcpPlugin, IWorkspaceEnricher } from '@katlux/mcp-core/types'
 
 const KNOWN_PLUGIN_PACKAGES = ['@katlux/mcp-helper', '@katlux/mcp-workflow'] as const
 const SERVER_PACKAGE_NAME = '@katlux/mcp-core'

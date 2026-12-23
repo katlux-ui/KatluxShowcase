@@ -15,8 +15,7 @@ import {
 	filterDiffBySymbolOrFile
 } from '../../introspection/git/semanticDiff.js'
 import { redactSourceSecrets } from '../../introspection/redact.js'
-import type { IDiffSymbolChange, ISemanticDiffResult } from '../../introspection/git/types.js'
-import type { IWorkspaceIndex } from '../../introspection/types.js'
+import type { IDiffSymbolChange, ISemanticDiffResult, IWorkspaceIndex } from '@katlux/mcp-core/types'
 import {
 	getScopeCharBudget,
 	resolveInspectBudgetProfile,

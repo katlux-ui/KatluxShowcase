@@ -3,7 +3,7 @@
  * interfaces, classes, enums, members, and JSDoc @deprecated annotations.
  */
 
-import type { ITypeFact, IProjectMember } from '../types.js'
+import type { ITypeFact, IProjectMember } from '@katlux/mcp-core/types'
 import { blankNonScriptSfcBlocks } from './sfcSections.js'
 import {
 	extractLeadingJsDoc,

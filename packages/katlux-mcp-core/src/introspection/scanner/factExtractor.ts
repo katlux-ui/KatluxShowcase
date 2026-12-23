@@ -22,8 +22,7 @@ import {
 	resolveImportSourceWithoutRoot,
 	type IWorkspaceImportResolver
 } from './importResolver.js'
-import type { ICallSiteFact, IComponentUsageFact, IFileImport, IFileFacts, IHttpCallFact, ILocaleKeyFact, II18nCallFact, IProvideInjectFact, IRouteFact, IStyleFact, ITypeFact, TFileKind } from '../types.js'
-import type { IWorkspaceEnricher } from '../../plugin/types.js'
+import type { ICallSiteFact, IComponentUsageFact, IFileImport, IFileFacts, IHttpCallFact, ILocaleKeyFact, II18nCallFact, IProvideInjectFact, IRouteFact, IStyleFact, ITypeFact, IWorkspaceEnricher, TFileKind } from '@katlux/mcp-core/types'
 
 const ISSUE_KEY_PATTERN = /(?<![-A-Za-z0-9[])((?=[A-Z0-9]{2,10}-)[A-Z][A-Z0-9]*[A-Z][A-Z0-9]*-\d+(?:-\d+)?)\b(?![-A-Za-z0-9])/g
 

@@ -25,8 +25,7 @@ import { buildWorkspacePackageSummary } from './packageAndCycleAnalysis.js'
 import { buildWorkspaceTestSummary } from './analyzers/testAnalyzer.js'
 import { buildWorkspaceI18nSummary } from './analyzers/i18nAnalyzer.js'
 import { buildWorkspaceDatabaseSummary } from './analyzers/ormAnalyzer.js'
-import type { IWorkspaceIndex, IWorkspaceIndexStats, IFileRecord } from './types.js'
-import type { IActivePluginInfo, IWorkspaceEnricher } from '../plugin/types.js'
+import type { IActivePluginInfo, IFileRecord, IWorkspaceEnricher, IWorkspaceIndex, IWorkspaceIndexStats } from '@katlux/mcp-core/types'
 
 interface IWorkspaceWatcherState {
 	watcher: FSWatcher | null

@@ -4,7 +4,7 @@
  * consumptions (var(--token), @extend .class, $var, @include) with exact 1-based line numbers.
  */
 
-import type { IStyleAnalysisOptions, IStyleFact, IStyleSymbolLocation } from '../types.js'
+import type { IStyleAnalysisOptions, IStyleFact, IStyleSymbolLocation } from '@katlux/mcp-core/types'
 
 const VALID_CLASS_NAME_RE = /^[a-zA-Z_-][a-zA-Z0-9_-]*$/
 

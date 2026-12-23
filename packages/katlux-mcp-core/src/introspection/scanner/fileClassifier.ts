@@ -6,7 +6,7 @@ import { basename, extname } from 'node:path'
 import { isDenylistedPath } from '../../utils/pathConfinement.js'
 import { WorkspaceFS, type Dirent } from '../../utils/workspaceFs.js'
 import { GitIgnoreMatcher } from '../gitignore.js'
-import type { TFileKind, ISkippedStats } from '../types.js'
+import type { TFileKind, ISkippedStats } from '@katlux/mcp-core/types'
 
 export const EXCLUDED_DIRS = new Set([
 	'node_modules',

@@ -2,7 +2,7 @@
  * Server route analyzer and API route matcher.
  */
 
-import type { IRouteFact } from '../types.js'
+import type { IRouteFact } from '@katlux/mcp-core/types'
 import { extractRouteContract } from './routeAnalyzer/contractExtractor.js'
 import { extractClientHttpCalls } from './routeAnalyzer/httpCallExtractor.js'
 import { extractFrameworkRoutes } from './routeAnalyzer/frameworkRoutes.js'

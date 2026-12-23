@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
-import type { ISafeExecBatchState, ISafeExecOptions, ISafeExecResult } from '../types/tools.js'
+import type { ISafeExecBatchState, ISafeExecOptions, ISafeExecResult } from '@katlux/mcp-core/types'
 import {
 	assertNotNtfsAdsPath,
 	assertNotUncPath,

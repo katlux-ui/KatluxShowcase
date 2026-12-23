@@ -27,6 +27,7 @@
       "#providers/*": ["./packages/katlux-providers/services/*"],
       "@katlux/providers": ["./packages/katlux-providers/services/index.ts"],
       "@katlux/providers/*": ["./packages/katlux-providers/services/*"],
+      "@katlux/mcp-core/types": ["./packages/katlux-mcp-core/types.ts"],
       "@katlux/mcp-core": ["./packages/katlux-mcp-core/src/index.ts"],
       "@katlux/mcp-core/*": ["./packages/katlux-mcp-core/src/*"],
       "@katlux/mcp-helper": ["./packages/katlux-mcp-helper/src/index.ts"],

@@ -19,7 +19,7 @@ import type {
 	IProviderFact,
 	IRouteContract,
 	IStyleRefLocation
-} from '../../introspection/types.js'
+} from '@katlux/mcp-core/types'
 
 function formatStyleRefList(refs: IStyleRefLocation[], maxShown: number): string {
 	if (refs.length === 0) return 'none'

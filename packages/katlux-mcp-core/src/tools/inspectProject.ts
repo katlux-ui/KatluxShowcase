@@ -24,8 +24,7 @@ import { handleSlice } from './inspectProject/sliceScope.js'
 import { handleDiff } from './inspectProject/diffScope.js'
 import { handleTests } from './inspectProject/testsScope.js'
 import { handleFiles } from './inspectProject/filesScope.js'
-import type { IInspectProjectArgs, IMcpToolResult, TMcpMode } from '../types/tools.js'
-import type { IActivePluginInfo, IWorkspaceEnricher } from '../plugin/types.js'
+import type { IActivePluginInfo, IInspectProjectArgs, IMcpToolResult, IWorkspaceEnricher, TMcpMode } from '@katlux/mcp-core/types'
 
 export {
 	INSPECT_BUDGET_PROFILES,
