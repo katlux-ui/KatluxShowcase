@@ -26,7 +26,8 @@
 	"main": "./dist/index.mjs",
 	"types": "./dist/index.d.ts",
 	"bin": {
-		"katlux-mcp-workflow": "./bin/katlux-mcp-workflow.mjs"
+		"katlux-mcp-workflow": "./bin/katlux-mcp-workflow.mjs",
+		"katlux-tasks": "./bin/katlux-tasks.mjs"
 	},
 	"files": [
 		"dist",

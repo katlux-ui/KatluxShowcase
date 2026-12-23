@@ -133,20 +133,20 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 	{
 		name: 'katlux_workflow_inspect',
 		description:
-			'Read, filter, sort, audit, and repair todo/tasks/, todo/archive/, and todo/INDEX.md. action="list" returns a compact, token-efficient summary (ID + Title only); use action="get" with id="<ID>" to fetch full task details, metadata, problem statement, scope, and acceptance criteria. Supports filtering by status, priority, milestone, relatedTask, component, type, and sorting via sortBy="priority" | "id" | "status" | "milestone".',
+			'Read, filter, sort, audit, and repair todo/tasks/, todo/archive/, and todo/INDEX.md. action="list" returns a compact, token-efficient summary (ID + Title only); action="milestones" summarizes active and archived task counts per milestone; use action="get" with id="<ID>" to fetch full task details, metadata, problem statement, scope, and acceptance criteria. Supports filtering by status, priority, milestone, relatedTask, component, type, and sorting via sortBy="priority" | "id" | "status" | "milestone".',
 		inputSchema: {
 			type: 'object',
 			properties: {
 				cwd: { type: 'string', description: 'Optional workspace root path' },
 				action: {
 					type: 'string',
-					enum: ['list', 'get', 'archive', 'doctor'],
-					description: 'Inspection or repair mode ("list" returns compact ID + Title; "get" returns full single-task spec)'
+					enum: ['list', 'get', 'archive', 'doctor', 'milestones'],
+					description: 'Inspection or repair mode ("list" returns compact ID + Title; "milestones" summarizes milestone counts; "get" returns full single-task spec)'
 				},
-				id: { type: 'string', description: 'Task ID for action="get" (e.g. "TASK-067")' },
+				id: { type: 'string', description: 'Task ID for action="get"' },
 				status: {
 					type: 'string',
-					description: 'Filter by status ("open", "active", or canonical status: "[ ] TODO", "[~] IN PROGRESS", "PAUSED (Feature Freeze)", "[x] CLOSED")'
+					description: 'Filter by status (comma-separated allowed: "todo", "in-progress", "paused", "closed", "open", "active", "default", "all", or canonical status: "[ ] TODO", "[~] IN PROGRESS", "PAUSED (Feature Freeze)", "[x] CLOSED")'
 				},
 				priority: {
 					type: 'string',
@@ -274,18 +274,19 @@ export const WORKFLOW_LOCAL_TOOLS: IMcpPluginTool[] = [
 	},
 	{
 		name: 'katlux_workflow_inspect',
-		description: 'List, read, or audit tasks in todo/.',
+		description: 'List, read, summarize milestones, or audit tasks in todo/.',
 		inputSchema: {
 			type: 'object',
 			properties: {
 				action: {
 					type: 'string',
-					enum: ['list', 'get', 'archive', 'doctor'],
+					enum: ['list', 'get', 'archive', 'doctor', 'milestones'],
 					description: 'Inspect mode'
 				},
 				id: { type: 'string', description: 'Task ID for action=get' },
-				status: { type: 'string', description: 'Filter by status' },
+				status: { type: 'string', description: 'Filter by status (todo, in-progress, paused, closed, open, all)' },
 				priority: { type: 'string', description: 'Filter by priority' },
+				milestone: { type: 'string', description: 'Filter by milestone' },
 				sortBy: {
 					type: 'string',
 					enum: ['id', 'priority', 'status', 'milestone'],

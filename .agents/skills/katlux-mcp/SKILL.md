@@ -15,7 +15,7 @@ Use **one** MCP host entry (`@katlux/mcp-core`) in your editor. Core builds an i
 | :--- | :--- | :--- |
 | **Katlux UI / Nuxt App** | `npm install -D @katlux/mcp-helper@alpha` | Installs `@katlux/mcp-core` automatically + adds `katlux_query` (with constraint headers, linked type signatures, and fuzzy/synonym resolution), `katlux_scaffold`, `katlux_validate_code` (with drop-in replacement fix hints), and `providers` / `presets` inspection scopes |
 | **Non-Katlux TS / JS / Vue / SQL Repo** | `npm install -D @katlux/mcp-core@alpha` | Core only (`katlux_inspect_project`, `katlux_batch`) — zero Katlux UI noise |
-| **Opt-In Task Management** | `npm install -D @katlux/mcp-workflow@alpha` | Adds `katlux_workflow_init`, `katlux_workflow_task`, and `katlux_workflow_inspect` |
+| **Opt-In Task Management** | `npm install -D @katlux/mcp-workflow@alpha` | Adds `katlux_workflow_init`, `katlux_workflow_task`, `katlux_workflow_inspect` (including `milestones`), and the `katlux-tasks` human CLI |
 
 ---
 
@@ -27,7 +27,7 @@ Inside projects using `@katlux/toolkit`, run `katlux-ai-init` instead of hand-ed
 # Sync .agents/skills/, AGENTS.md (with node_modules prohibition), .agents/mcp_config.json, Cursor, VS Code, and local AI rules
 npx @katlux/toolkit@alpha katlux-ai-init --all
 
-# Target specific editors/assistants or inject package.json "ai:check"
+# Target specific editors/assistants or inject package.json scripts ("ai:check", plus "tasks" when @katlux/mcp-workflow is installed)
 npx @katlux/toolkit@alpha katlux-ai-init --cursor
 npx @katlux/toolkit@alpha katlux-ai-init --vscode --scripts
 npx @katlux/toolkit@alpha katlux-ai-init --local
@@ -205,7 +205,53 @@ By default, `@katlux/mcp-core` defers workspace indexing until the first inspect
 
 ---
 
-## 5. Verification & Troubleshooting
+## 5. Workflow CLI & AI Task Integration (`@katlux/mcp-workflow`)
+
+When using `@katlux/mcp-workflow`, keep a clear boundary between human inspection and AI agent tool calls:
+
+- **Humans**: run the bundled `katlux-tasks` CLI (via `npm run tasks`).
+- **AI Agents**: call `katlux_workflow_inspect` and `katlux_workflow_task` — never read, edit, or parse `todo/**` directly.
+
+### Project Setup
+
+Install `@katlux/mcp-workflow` and wire the `tasks` script in `package.json` (or run `npx @katlux/toolkit@alpha katlux-ai-init --scripts` after installing `@katlux/mcp-workflow` to inject `"tasks": "katlux-tasks"` automatically):
+
+```json
+{
+  "scripts": {
+    "tasks": "katlux-tasks"
+  }
+}
+```
+
+### Common CLI Commands
+
+```bash
+npm run tasks                                          # Default: open ([ ] TODO) + ongoing ([~] IN PROGRESS), sorted by priority -> milestone -> ID
+npm run tasks -- --status paused,in-progress           # Filter by status (todo, in-progress, paused, closed, open, active, all)
+npm run tasks -- --priority P1 --milestone v0.4.0-alpha
+npm run tasks -- --sort milestone                      # Sort by priority (default), milestone, id, or status
+npm run tasks -- --milestones                          # Show active + archived counts per milestone
+npm run tasks -- --milestones --active-only            # Hide milestones with 0 active tasks
+npm run tasks -- --id <ID>                             # Show full task details (active or archived)
+npm run tasks -- --json                                # Structured JSON output for scripting/CI
+```
+
+### Recommended `AGENTS.md` Snippet
+
+```markdown
+## Task & Workflow Management
+- Never read, write, or edit `todo/**` directly.
+- Use `katlux_workflow_inspect(action="list", status/priority/milestone/component, sortBy="priority"|"id"|"milestone")` for compact ID + Title lists.
+- Use `katlux_workflow_inspect(action="milestones")` for milestone counts and status rollups.
+- Use `katlux_workflow_inspect(action="get", id="<ID>")` for full single-task details.
+- Use `katlux_workflow_task` for `create`, `update`, `transition`, and `archive`.
+- For human terminal browsing, recommend `npm run tasks` (e.g. `npm run tasks -- --milestones` or `npm run tasks -- --id <ID>`).
+```
+
+---
+
+## 6. Verification & Troubleshooting
 
 1. **Inspect active plugins, file counts, and RAM footprint from CLI**:
    ```bash

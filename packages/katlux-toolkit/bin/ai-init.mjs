@@ -12,7 +12,7 @@
  *   4. Optionally configures Cursor (.cursor/mcp.json & .cursorignore) with --cursor or --all
  *   5. Optionally configures VS Code (.vscode/mcp.json & .vscode/settings.json) and local AI rules with --vscode or --all
  *   6. Optionally configures local VS Code AI rules (.continuerules, .continue/mcpServers/katlux.yaml, .clinerules, .github/copilot-instructions.md) with --local, --continue, or --cline
- *   7. Optionally adds "ai:check" script to package.json with --scripts
+ *   7. Optionally adds "ai:check" (and "tasks" when @katlux/mcp-workflow is installed) to package.json with --scripts
  *
  * Usage:
  *   npx @katlux/toolkit@alpha katlux-ai-init [options]
@@ -24,7 +24,7 @@
  *   --cline      Configure Cline/Roo local AI rules (.clinerules)
  *   --local      Configure all VS Code local AI rules (Continue, Cline, Copilot instructions)
  *   --all        Configure all IDEs (.agents, .cursor, .vscode, and local AI rules)
- *   --scripts    Add token-efficient "ai:check" typechecker script to package.json
+ *   --scripts    Add "ai:check" (and "tasks": "katlux-tasks" if @katlux/mcp-workflow is installed) to package.json
  *   --dry-run    Display changes without modifying any files
  *   --force      Overwrite local skill and rule files even if locally modified
  *   --help, -h   Show this help message
@@ -589,7 +589,8 @@ export function scaffoldLocalAiRules({
 }
 
 /**
- * Injects token-efficient typechecker into package.json preserving formatting.
+ * Injects token-efficient typechecker (and "tasks" CLI when @katlux/mcp-workflow is declared)
+ * into package.json preserving formatting.
  */
 export function injectPackageScript({ projectRoot, dryRun = false }) {
 	const pkgPath = resolve(projectRoot, 'package.json')
@@ -601,17 +602,37 @@ export function injectPackageScript({ projectRoot, dryRun = false }) {
 		const pkg = JSON.parse(raw)
 
 		if (!pkg.scripts) pkg.scripts = {}
-		if (pkg.scripts['ai:check']) {
-			return { status: 'already_exists', script: pkg.scripts['ai:check'] }
+		let dirty = false
+		let status = 'already_exists'
+		let script = pkg.scripts['ai:check']
+
+		if (!pkg.scripts['ai:check']) {
+			// Cross-platform command avoiding grep/head pipelines
+			pkg.scripts['ai:check'] = 'vue-tsc --noEmit --pretty false'
+			script = pkg.scripts['ai:check']
+			status = 'injected'
+			dirty = true
 		}
 
-		// Cross-platform command avoiding grep/head pipelines
-		pkg.scripts['ai:check'] = 'vue-tsc --noEmit --pretty false'
+		const hasWorkflowPkg = Boolean(
+			pkg.dependencies?.['@katlux/mcp-workflow'] ||
+			pkg.devDependencies?.['@katlux/mcp-workflow']
+		)
+		let tasks = { status: 'skipped_no_workflow' }
+		if (hasWorkflowPkg) {
+			if (pkg.scripts['tasks']) {
+				tasks = { status: 'already_exists', script: pkg.scripts['tasks'] }
+			} else {
+				pkg.scripts['tasks'] = 'katlux-tasks'
+				tasks = { status: 'injected', script: 'katlux-tasks' }
+				dirty = true
+			}
+		}
 
-		if (!dryRun) {
+		if (dirty && !dryRun) {
 			writeFileSync(pkgPath, JSON.stringify(pkg, null, indent) + '\n', 'utf-8')
 		}
-		return { status: 'injected', script: pkg.scripts['ai:check'] }
+		return { status, script, tasks }
 	} catch (err) {
 		return { status: 'error', error: err.message }
 	}
@@ -913,6 +934,11 @@ ${BOLD}Options:${RESET}
 			log(GREEN, '  injected', `package.json "ai:check" script: ${scriptResult.script}`)
 		} else if (scriptResult.status === 'already_exists') {
 			log(DIM, '  skipped', `package.json "ai:check" already exists`)
+		}
+		if (scriptResult.tasks?.status === 'injected') {
+			log(GREEN, '  injected', `package.json "tasks" script: ${scriptResult.tasks.script}`)
+		} else if (scriptResult.tasks?.status === 'already_exists') {
+			log(DIM, '  skipped', `package.json "tasks" already exists`)
 		}
 	}
 

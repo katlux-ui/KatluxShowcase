@@ -257,7 +257,9 @@ const customersProvider = new CAPIFlatServerDataProvider({ apiUrl: '/api/custome
 			'npx @katlux/toolkit@alpha katlux-ai-init --local        # Configure Continue, Cline/Roo, and Copilot instructions with compact cheat card',
 			'npx @katlux/toolkit@alpha katlux-ai-init --continue     # Configure .continuerules and .continue/mcpServers/katlux.yaml',
 			'npx @katlux/toolkit@alpha katlux-ai-init --cline        # Configure .clinerules for Cline/Roo',
-			'npx @katlux/toolkit@alpha katlux-ai-init --scripts      # Inject token-efficient "ai:check" script in package.json',
+			'npx @katlux/toolkit@alpha katlux-ai-init --scripts      # Inject "ai:check" (and "tasks": "katlux-tasks" when @katlux/mcp-workflow is installed)',
+			'npx katlux-tasks                                         # List open + in-progress tasks sorted by priority, milestone, ID',
+			'npx katlux-tasks --milestones                            # Summarize active & archived task counts per milestone',
 			'npx @katlux/toolkit@alpha katlux-ai-init --dry-run      # Preview without writing files',
 			'npx @katlux/toolkit@alpha katlux-ai-init --force        # Overwrite locally modified skill and rule files',
 			'npx @katlux/toolkit@alpha katlux-tokens --compare <baseline> <katlux>  # Side-by-side A/B token & LOC delta report'
@@ -276,7 +278,8 @@ const customersProvider = new CAPIFlatServerDataProvider({ apiUrl: '/api/custome
 		notes: [
 			'Register ONE MCP host entry (katlux-mcp-core) co-installed and pinned via npx -p with @katlux/mcp-helper and @katlux/mcp-workflow and wired with --plugin flags; Core never scans workspace cwd/node_modules.',
 			'Global desktop MCP hosts spawned from $HOME or / must include "cwd": "/abs/path/to/project".',
-			'Tune output size via env KATLUX_MCP_BUDGET=compact|balanced|max (default: balanced), or set KATLUX_MCP_MODE=local for flat tool schemas + compact output tailored to 7B-32B local models.'
+			'Tune output size via env KATLUX_MCP_BUDGET=compact|balanced|max (default: balanced), or set KATLUX_MCP_MODE=local for flat tool schemas + compact output tailored to 7B-32B local models.',
+			'When using @katlux/mcp-workflow, add "tasks": "katlux-tasks" to package.json for human CLI inspection; keep AI agents on katlux_workflow_inspect (list, get, milestones, archive, doctor) instead of reading todo/** directly.'
 		]
 	}
 }

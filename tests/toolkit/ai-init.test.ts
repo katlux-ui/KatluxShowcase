@@ -377,6 +377,34 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 
 			const res2 = injectPackageScript({ projectRoot: tempDir, dryRun: false })
 			expect(res2.status).toBe('already_exists')
+			expect(pkg.scripts['tasks']).toBeUndefined()
+		})
+
+		it('injects tasks script when @katlux/mcp-workflow is declared without overwriting existing tasks script', () => {
+			const pkgPath = resolve(tempDir, 'package.json')
+			writeFileSync(
+				pkgPath,
+				JSON.stringify({
+					name: 'workflow-app',
+					scripts: { dev: 'nuxt dev' },
+					devDependencies: { '@katlux/mcp-workflow': '^0.1.0-alpha.30' }
+				}, null, 2)
+			)
+
+			const res = injectPackageScript({ projectRoot: tempDir, dryRun: false })
+			expect(res.status).toBe('injected')
+			expect(res.tasks?.status).toBe('injected')
+
+			const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'))
+			expect(pkg.scripts['ai:check']).toBe('vue-tsc --noEmit --pretty false')
+			expect(pkg.scripts['tasks']).toBe('katlux-tasks')
+
+			pkg.scripts['tasks'] = 'custom-tasks'
+			writeFileSync(pkgPath, JSON.stringify(pkg, null, 2))
+
+			const res2 = injectPackageScript({ projectRoot: tempDir, dryRun: false })
+			expect(res2.tasks?.status).toBe('already_exists')
+			expect(JSON.parse(readFileSync(pkgPath, 'utf-8')).scripts['tasks']).toBe('custom-tasks')
 		})
 	})
 

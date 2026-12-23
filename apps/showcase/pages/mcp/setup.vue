@@ -109,6 +109,8 @@
 							npm install -D @katlux/mcp-core@&lt;version&gt; @katlux/mcp-workflow@&lt;version&gt;
 							# Or spawn directly with pinned co-installation:
 							npx -y -p @katlux/mcp-core@&lt;version&gt; -p @katlux/mcp-workflow@&lt;version&gt; katlux-mcp-core --plugin @katlux/mcp-workflow
+							# Optional human task viewer CLI (or add "tasks": "katlux-tasks" to package.json):
+							npx katlux-tasks --milestones
 
 		KPanel
 			template(#header) 📊 Token Analysis &amp; With-vs-Without Katlux Benchmarking

@@ -43,6 +43,7 @@
 		"ai:test:e2e": "node scripts/ai-e2e.mjs",
 		"ai:test:bdd": "node scripts/ai-bdd.mjs",
 		"ai:test:all": "npm run ai:test && npm run ai:test:e2e && npm run ai:test:bdd",
+		"tasks": "node packages/katlux-mcp-workflow/bin/katlux-tasks.mjs",
 		"todo:archive": "node scripts/archive-closed-tasks.mjs",
 		"audit:coverage": "node scripts/audit-test-coverage.mjs",
 		"audit:coverage:check": "node scripts/audit-test-coverage.mjs --v8 --fail-under=75 --fail-on-empty",

@@ -33,7 +33,7 @@ export function createKatluxWorkflowPlugin(): IMcpPlugin {
 		getTools: (ctx) => getWorkflowTools(ctx?.mode),
 		handleTool: (name, args, ctx) => dispatchWorkflowTool(name, args, ctx),
 		getGuidance: () => [
-			'Task & Workflow Management (@katlux/mcp-workflow active): Never read/write/edit todo/** directly. Use katlux_workflow_inspect(action="list", status/priority/milestone/relatedTask/component, sortBy="priority"|"id") for a compact ID+Title list, katlux_workflow_inspect(action="get", id="<ID>") for full single-task details, and katlux_workflow_task for create/update/transition/archive.'
+			'Task & Workflow Management (@katlux/mcp-workflow active): Never read/write/edit todo/** directly. Use katlux_workflow_inspect(action="list", status/priority/milestone/relatedTask/component, sortBy="priority"|"id"|"milestone") for a compact ID+Title list, action="milestones" for milestone counts, action="get" with id="<ID>" for full single-task details, and katlux_workflow_task for create/update/transition/archive. Humans can view tasks via the katlux-tasks CLI (e.g. npm run tasks).'
 		]
 	}
 }
@@ -47,6 +47,14 @@ export * from './indexManager.js'
 export * from './concernGate.js'
 export { handleWorkflowInit } from './tools/workflowInit.js'
 export { handleWorkflowTask, WorkflowTaskSchema } from './tools/workflowTask.js'
-export { handleWorkflowInspect } from './tools/workflowInspect.js'
+export {
+	handleWorkflowInspect,
+	getPriorityRank,
+	matchesPriorityFilter,
+	matchesStatusFilter,
+	loadNormalizedActiveTasks,
+	summarizeMilestones,
+	type IMilestoneSummary
+} from './tools/workflowInspect.js'
 export { WORKFLOW_PLUGIN_TOOLS, WORKFLOW_LOCAL_TOOLS, getWorkflowTools } from './toolDefinitions.js'
 

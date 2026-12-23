@@ -28,7 +28,13 @@ export function handleWorkflowInit(args: IWorkflowInitArgs = {}, defaultCwd?: st
 			`- **Active Tasks**: ${activeTasks.length}`,
 			`- **Archived Tasks**: ${archiveEntries.length}`,
 			'',
-			'Use `katlux_workflow_task` (`create`, `update`, `transition`, `archive`) and `katlux_workflow_inspect` (`list`, `get`, `archive`, `doctor`) to manage tasks via schema-enforced operations.'
+			'Use `katlux_workflow_task` (`create`, `update`, `transition`, `archive`) and `katlux_workflow_inspect` (`list`, `get`, `milestones`, `archive`, `doctor`) to manage tasks via schema-enforced operations.',
+			'',
+			'Optional human CLI script (`package.json`):',
+			'```json',
+			'{ "scripts": { "tasks": "katlux-tasks" } }',
+			'```',
+			'Then run `npm run tasks`, `npm run tasks -- --milestones`, or `npm run tasks -- --id <ID>`.'
 		]
 
 		return {

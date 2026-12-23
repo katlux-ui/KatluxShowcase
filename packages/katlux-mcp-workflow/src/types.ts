@@ -148,7 +148,7 @@ export interface IWorkflowTaskOptions {
 
 export interface IWorkflowInspectArgs {
 	cwd?: string
-	action: 'list' | 'get' | 'archive' | 'doctor'
+	action: 'list' | 'get' | 'archive' | 'doctor' | 'milestones'
 	id?: string
 	status?: string
 	priority?: string
