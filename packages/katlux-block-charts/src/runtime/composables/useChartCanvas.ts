@@ -1,15 +1,5 @@
-import { ref, onUnmounted, getCurrentInstance, type Ref } from 'vue'
-
-export interface IChartCanvasContext {
-	canvas: Ref<HTMLCanvasElement | null>
-	ctx: Ref<CanvasRenderingContext2D | null>
-	width: Ref<number>
-	height: Ref<number>
-	dpr: Ref<number>
-	resizeTick: Ref<number>
-	clear: (color?: string) => void
-	setupCanvas: (el: HTMLCanvasElement) => void
-}
+import { ref, onUnmounted, getCurrentInstance } from 'vue'
+import type { IChartCanvasContext } from '../../../types'
 
 export function useChartCanvas(): IChartCanvasContext {
 	const canvas = ref<HTMLCanvasElement | null>(null)

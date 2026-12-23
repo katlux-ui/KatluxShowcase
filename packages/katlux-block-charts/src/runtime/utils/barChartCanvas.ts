@@ -1,38 +1,6 @@
 import { cleanNumber, readChartField } from '../composables/chartUtils'
 import { drawAxisBorderLines, drawAxisTitles, drawChartLegend } from './canvasDrawHelpers'
-import type { TChartRecord } from '../types/chart'
-
-export interface IBarRect<T = TChartRecord> {
-	x: number
-	y: number
-	w: number
-	h: number
-	item: T
-	label: string
-}
-
-export interface IBarChartDrawParams<T = TChartRecord> {
-	ctx: CanvasRenderingContext2D
-	plotLeft: number
-	plotTop: number
-	plotWidth: number
-	plotHeight: number
-	progress: number
-	orientation: 'vertical' | 'horizontal'
-	mode: 'simple' | 'stacked' | 'clustered'
-	visibleCategories: string[]
-	groups: string[]
-	categoryMap: Map<string, T[]>
-	groupField: string
-	valueField: string
-	minValue: number
-	valueRange: number
-	colors: string[]
-	hoveredIndex: number
-	showLegend: boolean
-	xAxisTitle?: string
-	yAxisTitle?: string
-}
+import type { IBarChartDrawParams, IBarRect, TChartRecord } from '../../../types'
 
 function paintBar(
 	c: CanvasRenderingContext2D,

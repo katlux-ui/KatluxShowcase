@@ -121,6 +121,7 @@ export default defineConfig({
       '@katlux/toolkit/utils': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime/utils'),
       '@katlux/toolkit/components': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime/components'),
       '@katlux/toolkit': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime'),
+      '@katlux/block-charts/types': path.resolve(__dirname, './packages/katlux-block-charts/types.ts'),
       '@katlux/block-charts': path.resolve(__dirname, './packages/katlux-block-charts/src/runtime'),
       '@katlux/block-ecommerce/types': path.resolve(__dirname, './packages/katlux-block-ecommerce/types.ts'),
       '@katlux/block-ecommerce': path.resolve(__dirname, './packages/katlux-block-ecommerce/src/runtime'),

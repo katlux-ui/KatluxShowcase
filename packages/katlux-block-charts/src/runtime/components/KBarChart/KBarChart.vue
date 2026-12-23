@@ -73,8 +73,8 @@ import { useChartAnimation, easeOut } from '../../composables/useChartAnimation'
 import { useChartExport } from '../../composables/useChartExport'
 import { cleanNumber, safeMax, safeMin } from '../../composables/chartUtils'
 import { isChartProviderLoading } from '../../utils/canvasDrawHelpers'
-import { drawBarChartScene, type IBarRect } from '../../utils/barChartCanvas'
-import type { TChartDataProviderInput, TChartRecord } from '../../types/chart'
+import { drawBarChartScene } from '../../utils/barChartCanvas'
+import type { IBarRect, TChartDataProviderInput, TChartRecord } from '../../../../types'
 
 const clipId = useId()
 

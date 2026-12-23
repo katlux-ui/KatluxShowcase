@@ -71,7 +71,7 @@ import { useChartExport } from '../../composables/useChartExport'
 import { useChartHitTest } from '../../composables/useChartHitTest'
 import { cleanNumber, safeMax } from '../../composables/chartUtils'
 import { isChartProviderLoading } from '../../utils/canvasDrawHelpers'
-import type { TChartDataProviderInput, TChartRecord } from '../../types/chart'
+import type { TChartDataProviderInput, TChartRecord } from '../../../../types'
 
 const clipId = useId()
 

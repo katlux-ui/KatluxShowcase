@@ -56,7 +56,7 @@ import { useChartCanvas } from '../../composables/useChartCanvas'
 import { useChartExport } from '../../composables/useChartExport'
 import { cleanNumber, safeMax, safeMin } from '../../composables/chartUtils'
 import { isChartProviderLoading } from '../../utils/canvasDrawHelpers'
-import type { TChartDataProviderInput, TChartRecord } from '../../types/chart'
+import type { TChartDataProviderInput, TChartRecord } from '../../../../types'
 
 const props = withDefaults(defineProps<{
 	dataProvider?: TChartDataProviderInput

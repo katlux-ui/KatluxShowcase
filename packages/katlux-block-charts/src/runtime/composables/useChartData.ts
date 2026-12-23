@@ -1,28 +1,7 @@
-import { shallowRef, ref, watch, onMounted, onUnmounted, onScopeDispose, getCurrentScope, getCurrentInstance, isRef, type Ref, type ShallowRef } from 'vue'
+import { shallowRef, ref, watch, onMounted, onUnmounted, onScopeDispose, getCurrentScope, getCurrentInstance, isRef, type Ref } from 'vue'
 import type { ADataProvider } from '@katlux/providers'
 import { unwrapMaybeRef } from './chartUtils'
-import type { IChartDataProvider, IChartProviderInternal, TChartRecord } from '../types/chart'
-
-export interface IChartDataContext<T = TChartRecord> {
-	items: ShallowRef<T[]>
-	loading: Ref<boolean>
-	error: Ref<string | null>
-	reload: () => Promise<void>
-}
-
-export interface IUseChartDataOptions {
-	/**
-	 * When true (default for server providers with `fetchAll()`), automatically requests
-	 * the full unpaginated dataset from server providers (e.g. by invoking `provider.fetchAll()`).
-	 * Accepts a static boolean, Ref<boolean>, or getter `() => boolean`.
-	 * Set to `false` to opt out and use paginated data only.
-	 */
-	fetchAll?: boolean | Ref<boolean> | (() => boolean)
-	/**
-	 * Optional callback invoked when the resolved error state changes (or starts non-null).
-	 */
-	onError?: (error: string | null) => void
-}
+import type { IChartDataContext, IChartDataProvider, IChartProviderInternal, IUseChartDataOptions, TChartRecord } from '../../../types'
 
 /**
  * Strips `undefined`/`null` holes from sparse arrays (e.g. on-demand batch buffers)

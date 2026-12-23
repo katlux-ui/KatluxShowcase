@@ -12,6 +12,7 @@
       "#preset-dark/*": ["./packages/katlux-preset-dark/src/runtime/*"],
       "#block-charts/*": ["./packages/katlux-block-charts/src/runtime/*"],
       "#block-ecommerce/*": ["./packages/katlux-block-ecommerce/src/runtime/*"],
+      "@katlux/block-charts/types": ["./packages/katlux-block-charts/types.ts"],
       "@katlux/block-charts/*": ["./packages/katlux-block-charts/src/runtime/*"],
       "@katlux/block-ecommerce/types": ["./packages/katlux-block-ecommerce/types.ts"],
       "@katlux/block-ecommerce/*": ["./packages/katlux-block-ecommerce/src/runtime/*"],

@@ -46,7 +46,7 @@ import { useChartAnimation, easeOut } from '../../composables/useChartAnimation'
 import { useChartExport } from '../../composables/useChartExport'
 import { cleanNumber } from '../../composables/chartUtils'
 import { isChartProviderLoading } from '../../utils/canvasDrawHelpers'
-import type { TChartDataProviderInput, TChartRecord } from '../../types/chart'
+import type { TChartDataProviderInput, TChartRecord } from '../../../../types'
 
 const props = withDefaults(defineProps<{
 	dataProvider?: TChartDataProviderInput

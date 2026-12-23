@@ -89,7 +89,7 @@ import {
 	drawXYSeriesAxes
 } from '../../utils/canvasDrawHelpers'
 import { useXYSeriesData, drawAreaSeries } from '../../utils/xySeriesHelpers'
-import type { IChartHoveredSeriesPoint, TChartDataProviderInput, TChartRecord } from '../../types/chart'
+import type { IChartHoveredSeriesPoint, TChartDataProviderInput, TChartRecord } from '../../../../types'
 
 const clipId = useId()
 

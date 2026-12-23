@@ -1,22 +1,7 @@
-import { computed, type Ref } from 'vue'
+import { computed } from 'vue'
 import { cleanNumber, readChartField } from '../composables/chartUtils'
-import { parseValue, type IChartAxesContext } from '../composables/useChartAxes'
-import type { TXAxisType } from './canvasDrawHelpers'
-import type { TChartRecord } from '../types/chart'
-
-export interface ISortedSeriesPoint<T = TChartRecord> {
-	item: T
-	index: number
-	xVal: number
-	yVal: number
-}
-
-export interface IXYSeriesOptions<T = TChartRecord> {
-	items: Ref<T[]>
-	xField: Ref<string>
-	yField: Ref<string>
-	seriesField: Ref<string>
-}
+import { parseValue } from '../composables/useChartAxes'
+import type { IChartAxesContext, ISortedSeriesPoint, IXYSeriesOptions, TChartRecord, TXAxisType } from '../../../types'
 
 /**
  * Shared reactive XY series classifier, sorter, and coordinate resolver
