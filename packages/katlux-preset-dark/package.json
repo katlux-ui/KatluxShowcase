@@ -33,7 +33,11 @@
 		".": {
 			"import": "./dist/module.mjs"
 		},
-		"./dist/runtime/assets/*": "./dist/runtime/assets/*"
+		"./dist/runtime/assets/*": "./dist/runtime/assets/*",
+		"./types": {
+			"types": "./types.ts",
+			"default": "./types.ts"
+		}
 	},
 	"sideEffects": [
 		"**/*.vue",
@@ -46,6 +50,7 @@
 		"@nuxt/kit": "^3.12.0"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"types.ts"
 	]
 }

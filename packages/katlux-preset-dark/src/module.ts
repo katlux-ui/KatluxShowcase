@@ -1,8 +1,11 @@
 import { defineNuxtModule, addComponentsDir, createResolver, installModule, addPlugin } from '@nuxt/kit'
 import { createRequire } from 'node:module'
 import { existsSync } from 'node:fs'
+import type { ModuleOptions } from '../types'
 
-export default defineNuxtModule({
+export type { ModuleOptions }
+
+export default defineNuxtModule<ModuleOptions>({
 	meta: {
 		name: '@katlux/preset-dark',
 		configKey: 'katluxTemplateDark'

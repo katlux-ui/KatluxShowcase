@@ -17,6 +17,7 @@
       "@katlux/block-ecommerce/types": ["./packages/katlux-block-ecommerce/types.ts"],
       "@katlux/block-ecommerce/*": ["./packages/katlux-block-ecommerce/src/runtime/*"],
       "@katlux/preset-modern/*": ["./packages/katlux-preset-modern/src/runtime/*"],
+      "@katlux/preset-dark/types": ["./packages/katlux-preset-dark/types.ts"],
       "@katlux/preset-dark/*": ["./packages/katlux-preset-dark/src/runtime/*"],
       "@katlux/toolkit/cli": ["./packages/katlux-toolkit/bin/create-preset.mjs"],
       "@katlux/toolkit/types": ["./packages/katlux-toolkit/types.ts"],
