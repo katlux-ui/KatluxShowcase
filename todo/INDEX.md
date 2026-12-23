@@ -99,6 +99,8 @@
 | `[TASK-297-02]` | `[ ] TODO` | `post-opensource` | `@katlux/block-charts` | Add non-fetchAll provider.error integration tests for all 6 chart components | [TASK-297-02](tasks/TASK-297-02-add-non-fetchall-provider-error-integration-tests-for-all-6-char.md) |
 | `[TASK-297-03]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-helper`, `apps/showcase`, `.agents/skills/katlux-components` | Align KBarChart and KScatterChart maxZoom defaults in manifests and docs | [TASK-297-03](tasks/TASK-297-03-align-kbarchart-and-kscatterchart-maxzoom-defaults-in-manifests.md) |
 | `[TASK-297-04]` | `[ ] TODO` | `post-opensource` | `.agents/skills/katlux-components` | Add Server Provider Full-Dataset & Opt-Out callout to remaining 4 chart skill docs | [TASK-297-04](tasks/TASK-297-04-add-server-provider-full-dataset-opt-out-callout-to-remaining-4.md) |
+| `[TASK-298]` | `[ ] TODO` | `post-opensource` | `@katlux/showcase` | Investigate and reduce oversized client chunks in showcase build | [TASK-298](tasks/TASK-298-investigate-and-reduce-oversized-client-chunks-in-showcase-build.md) |
+| `[TASK-299]` | `[ ] TODO` | `post-opensource` | `@katlux/showcase` | Clean up unconfigured google-fonts module warning in showcase | [TASK-299](tasks/TASK-299-clean-up-unconfigured-google-fonts-module-warning-in-showcase.md) |
 
 ---
 
@@ -107,6 +109,7 @@
 | ID | Priority | Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- |
 | `[BUG-133]` | P2 (Medium) | `apps/showcase` encrypted datatable demo | Correct misleading zero-plaintext / zero-HMAC-key wording in encrypted datatable demo | [BUG-133](tasks/BUG-133-correct-misleading-zero-plaintext-zero-hmac-key-wording-in-encry.md) |
+| `[BUG-134]` | P3 (Low) | `scripts/ai-build.mjs` | Fix box-drawing line filtering in ai-build.mjs warning extractor | [BUG-134](tasks/BUG-134-fix-box-drawing-line-filtering-in-ai-build-mjs-warning-extractor.md) |
 
 ---
 
@@ -116,6 +119,8 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `[DEBT-063]` | P2 (Medium) | `@katlux/providers` | Break CKeyManager and keyRekeying circular import | [DEBT-063](tasks/DEBT-063-break-ckeymanager-and-keyrekeying-circular-import.md) |
 | `[DEBT-064]` | P2 (Medium) | `@katlux/providers` | Break reencrypt modules circular import via barrel index | [DEBT-064](tasks/DEBT-064-break-reencrypt-modules-circular-import-via-barrel-index.md) |
+| `[DEBT-065]` | P2 (Medium) | `@katlux/toolkit` | Resolve preset contract cross-check warnings for v-model emits and KRadiobox model prop | [DEBT-065](tasks/DEBT-065-resolve-preset-contract-cross-check-warnings-for-v-model-emits-a.md) |
+| `[DEBT-066]` | P3 (Low) | Workspace package build configs | Resolve mixed named and default export Rollup warnings in unbuild bundles | [DEBT-066](tasks/DEBT-066-resolve-mixed-named-and-default-export-rollup-warnings-in-unbuil.md) |
 
 ---
 
