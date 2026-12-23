@@ -1,4 +1,4 @@
-export * from './types'
+export * from '../types'
 export * from './DataProvider/CFlatClientDataProvider'
 export * from './DataProvider/CAPIFlatClientDataProvider'
 export * from './DataProvider/CAPIFlatServerDataProvider'

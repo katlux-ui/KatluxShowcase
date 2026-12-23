@@ -94,4 +94,5 @@
 | [TASK-217](./tasks/TASK-217-open-source-release-readiness-umbrella-tracker.md) | Open-Source Release Readiness (Umbrella Tracker) | P0 (Critical) | [x] CLOSED | 6/6 |
 | [TASK-218](./tasks/TASK-218-fix-scoped-css-ssr-input-assertion-in-bug-079-demo-crypto-test.md) | Fix scoped-CSS SSR input assertion in BUG-079 demo crypto test | P2 (Medium) | [x] CLOSED | 2/2 |
 | [TASK-219](./tasks/TASK-219-fix-stale-hardcoded-codeblock-vue-style-end-line-in-inspectproje.md) | Fix stale hardcoded CodeBlock.vue style end line in inspectProject Vue test | P2 (Medium) | [x] CLOSED | 2/2 |
+| [TASK-221](./tasks/TASK-221-standardize-package-level-types-ts-at-root-of-katlux-providers.md) | Standardize package-level types.ts at root of @katlux/providers | P2 (Medium) | [x] CLOSED | 2/2 |
 | [TASK-229](./tasks/TASK-229-security-bound-regex-parsing-cpu-time-and-json-nesting-depth.md) | Security: Bound regex/parsing CPU time and JSON nesting depth | P1 (High) | [x] CLOSED | 4/4 |

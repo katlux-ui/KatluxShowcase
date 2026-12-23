@@ -1,11 +1,12 @@
 # [TASK-221] Standardize package-level types.ts at root of @katlux/providers
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-28T08:52:00.000Z
-- **Updated**: 2026-11-28
+- **Updated**: 2026-12-23
+- **Closed At**: 2026-12-23T22:26:53.442Z
 
 ---
 
@@ -24,6 +25,5 @@ Standardize package-level type placement by exposing and consolidating `@katlux/
 
 ## 3. Acceptance Criteria
 
-- [ ] `packages/katlux-providers/types.ts` exists at package root and is exported/included cleanly.
-- [ ] All internal imports, docs, MCP manifests, and skills are updated and `npm run ai:check` + `npm run ai:test` pass.
-
+- [x] `packages/katlux-providers/types.ts` exists at package root and is exported/included cleanly.
+- [x] All internal imports, docs, MCP manifests, and skills are updated and `npm run ai:check` + `npm run ai:test` pass.

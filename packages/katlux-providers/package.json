@@ -37,6 +37,10 @@
 		},
 		"./global": {
 			"types": "./global.d.ts"
+		},
+		"./types": {
+			"types": "./types.ts",
+			"default": "./types.ts"
 		}
 	},
 	"sideEffects": false,
@@ -46,6 +50,7 @@
 	},
 	"files": [
 		"dist",
-		"global.d.ts"
+		"global.d.ts",
+		"types.ts"
 	]
 }
