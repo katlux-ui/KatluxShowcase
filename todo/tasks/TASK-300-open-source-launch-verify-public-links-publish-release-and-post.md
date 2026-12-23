@@ -1,4 +1,4 @@
-# [TASK-252-07] Open-source launch: verify public links, publish release, and post announcements
+# [TASK-300] Open-source launch: verify public links, publish release, and post announcements
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
@@ -7,7 +7,7 @@
 - **Type**: `Release`
 - **Related Tasks**: TASK-252-06
 - **Assignee**: Unassigned
-- **Created At**: 2026-12-23T21:55:56.046Z
+- **Created At**: 2026-12-23T22:05:27.824Z
 
 ---
 

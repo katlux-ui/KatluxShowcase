@@ -52,7 +52,6 @@
 | `[TASK-252-04]` | `[x] CLOSED` | `pre-opensource` | `@katlux/mcp-workflow`, `@katlux/mcp-core`, showcase server | Open-source readiness: land or defer open security tasks and re-run security review | [TASK-252-04](tasks/TASK-252-04-open-source-readiness-land-or-defer-open-security-tasks-and-re-r.md) |
 | `[TASK-252-05]` | `[x] CLOSED` | `pre-opensource` | `@katlux/providers` encryption and showcase docs | Open-source readiness: documented and tested encryption migration across Katlux versions | [TASK-252-05](tasks/TASK-252-05-open-source-readiness-documented-and-tested-encryption-migration.md) |
 | `[TASK-252-06]` | `[x] CLOSED` | `pre-opensource` | Release pipeline and showcase site | Open-source readiness: clean-clone verification, release dry-run and launch sign-off | [TASK-252-06](tasks/TASK-252-06-open-source-readiness-clean-clone-verification-release-dry-run-a.md) |
-| `[TASK-252-07]` | `[ ] TODO` | `opensource-announcements` | Release pipeline and showcase site | Open-source launch: verify public links, publish release, and post announcements | [TASK-252-07](tasks/TASK-252-07-open-source-launch-verify-public-links-publish-release-and-post.md) |
 | `[TASK-253]` | `[ ] TODO` | `v0.6.0-alpha` | `@katlux/providers`, `@katlux/toolkit` | Umbrella: Parametric automatic offline sync, online reconciliation, and conflict resolution | [TASK-253](tasks/TASK-253-umbrella-parametric-automatic-offline-sync-online-reconciliation.md) |
 | `[TASK-253-01]` | `[ ] TODO` | `v0.6.0-alpha` | `@katlux/providers` | Add parametric auto-flush orchestrator and WebSocket reconnect reconciliation in RequestProvider/RequestQueue | [TASK-253-01](tasks/TASK-253-01-add-parametric-auto-flush-orchestrator-and-websocket-reconnect-r.md) |
 | `[TASK-253-02]` | `[ ] TODO` | `v0.6.0-alpha` | `@katlux/providers` | Implement two-way offline-first IndexedDB sync and parametric conflict resolution in DataProviders | [TASK-253-02](tasks/TASK-253-02-implement-two-way-offline-first-indexeddb-sync-and-parametric-co.md) |
@@ -102,6 +101,7 @@
 | `[TASK-297-04]` | `[ ] TODO` | `post-opensource` | `.agents/skills/katlux-components` | Add Server Provider Full-Dataset & Opt-Out callout to remaining 4 chart skill docs | [TASK-297-04](tasks/TASK-297-04-add-server-provider-full-dataset-opt-out-callout-to-remaining-4.md) |
 | `[TASK-298]` | `[ ] TODO` | `post-opensource` | `@katlux/showcase` | Investigate and reduce oversized client chunks in showcase build | [TASK-298](tasks/TASK-298-investigate-and-reduce-oversized-client-chunks-in-showcase-build.md) |
 | `[TASK-299]` | `[ ] TODO` | `post-opensource` | `@katlux/showcase` | Clean up unconfigured google-fonts module warning in showcase | [TASK-299](tasks/TASK-299-clean-up-unconfigured-google-fonts-module-warning-in-showcase.md) |
+| `[TASK-300]` | `[ ] TODO` | `opensource-announcements` | Release pipeline and showcase site | Open-source launch: verify public links, publish release, and post announcements | [TASK-300](tasks/TASK-300-open-source-launch-verify-public-links-publish-release-and-post.md) |
 
 ---
 
