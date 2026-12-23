@@ -25,6 +25,7 @@ if (PACKAGES_ONLY && SHOWCASE_ONLY) {
 	process.exit(1)
 }
 
+// eslint-disable-next-line no-control-regex -- Strip ANSI escape sequences from build output
 const ANSI_RE = /\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g
 const WARNING_RE = /\b(?:WARN(?:ING)?|\[warn\])\b|⚠/i
 const ERROR_RE = /\b(?:ERROR|FAIL(?:ED)?|ERR!|SyntaxError|TypeError|ReferenceError|RollupError|Build failed)\b|✖|■/i

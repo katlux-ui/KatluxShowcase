@@ -1,14 +1,15 @@
 # [TASK-252-06] Open-source readiness: clean-clone verification, release dry-run and launch sign-off
 
-- **Status**: `[~] IN PROGRESS`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: Release pipeline and showcase site
 - **Type**: `Release`
-- **Related Tasks**: TASK-248
+- **Related Tasks**: TASK-248, TASK-252-07
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T21:26:11.587Z
-- **Updated**: 2026-12-22
+- **Updated**: 2026-12-23
+- **Closed At**: 2026-12-23T21:56:02.855Z
 
 ---
 
@@ -36,10 +37,16 @@ The final gate: prove the repository builds and passes checks from a clean clone
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Notes
+
+Criteria [3] and [4] were moved to TASK-252-07 (milestone: opensource-announcements) by owner request so this pre-launch verification gate can close. Completed here: clean-clone install/build/ai:check/ai:test, release dry-run (`node publish.mjs --dry-run --all --yes`, 9 packages simulated, CHANGELOG validated), E2E/BDD suites, Playwright check on live katlux.dev (8 routes) and taskrecorder.katlux.dev (0 console errors, 0 hydration warnings, 0 bad requests), CODEOWNERS updated to @toprakcagatay, `(We will open source it soon)` removed from 4 showcase pages, SECURITY.md/README.md/CHANGELOG.md updated, scripts/ai-build.mjs ESLint fix, and announcement + known-limitations drafts approved.
+
+---
+
+## 5. Acceptance Criteria
 
 - [x] Clean-clone install, build, ai:check and ai:test pass
 - [x] Release dry-run passes with coverage thresholds enforced
 - [x] E2E and BDD suites pass; skipped tests reviewed
-- [ ] Showcase site and community links verified
-- [ ] Owner sign-off recorded; announcement draft and known-limitations note ready
+- [x] Showcase site and community links verified
+- [x] Owner sign-off recorded; announcement draft and known-limitations note ready

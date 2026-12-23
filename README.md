@@ -56,7 +56,7 @@ await provider.setData([
 | `@katlux/mcp-workflow` | `0.1.0-alpha.30` | Schema-enforced AI task & workflow MCP plugin | `npm install @katlux/mcp-workflow@alpha` |
 
 > [!IMPORTANT]
-> Katlux packages are published under the `@alpha` dist-tag on npm. Always append `@alpha` when installing or running CLI commands (plain `npm install @katlux/toolkit` or unversioned `npx @katlux/toolkit` resolves to an older unsupported `latest` snapshot).
+> Katlux packages are published under the `@alpha` dist-tag on npm. We recommend appending `@alpha` when installing or running CLI commands to stay explicitly on the active alpha channel (npm `latest` currently points to the same alpha releases; legacy `@beta` snapshots are unsupported).
 
 ## Quick Start
 
