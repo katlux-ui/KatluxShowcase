@@ -419,6 +419,8 @@ export {
 	MAX_SAFE_EXEC_PER_BATCH,
 	DEFAULT_SAFE_EXEC_RATE_LIMIT,
 	DEFAULT_SAFE_EXEC_RATE_WINDOW_MS,
+	DEFAULT_CHECK_SCRIPTS,
+	DEFAULT_TEST_SCRIPTS,
 	DEFAULT_ALLOWED_NPM_SCRIPTS
 } from './utils/safeExec.js'
 export { handleBatch, executeBatchCalls, batchSchema, buildBatchInputSchema, MAX_BATCH_CALLS } from './tools/batch.js'

@@ -431,7 +431,12 @@ This file serves as the main entry point for AI agents to understand the workspa
 - **No Standalone Status Turns**: Never open a turn solely for a status/progress update or commentary; batch it in parallel with a real tool call, or omit it when entering closeout.
 - **Combined & Parallel Closeout**: Send final \`criteriaUpdates\`, \`notes\`, \`tokensSpent\`, and \`status: "[x] CLOSED"\` in **one** \`katlux_workflow_task\` call (\`action: "update"\` or \`"transition"\`), and run \`git status -s\` in parallel in that same turn instead of serial follow-up turns.
 - **No Redundant Closeout Re-Reads**: Rely on the initial task read and the compact MCP response summary (\`ID\`, \`Status\`, \`Criteria: X/Y checked\`) instead of re-reading task files or MCP schemas.
-- **No Polling on Background Builds**: Wait synchronously for \`ai:test\` / \`ai:check\` when supported; if a command moves to the background, wait for its completion notification instead of polling in a loop.
+- **No Polling on Background Builds**: Wait synchronously for verification, typecheck, and test commands when supported; if a command moves to the background, wait for its completion notification instead of polling in a loop.
+
+## Mandatory Verification Before Closing Tasks
+
+- Before closing any task, inspect \`package.json\` \`scripts\` and run the project's **typecheck/lint** and **test** scripts, recording the exact commands and pass/fail results in the closing verification notes.
+- **Never skip verification because a script name differs.** If a project has no check or test script configured, report that explicitly to the user instead of closing silently.
 `, 'utf-8')
 		}
 		created.push('AGENTS.md')
@@ -475,7 +480,7 @@ This file serves as the main entry point for AI agents to understand the workspa
 1. **Strict \`node_modules\` Prohibition**: NEVER read, list, search, or inspect any file or directory inside \`node_modules\` (\`node_modules/**\`) via any file or command tool (\`read_file\`, \`list_dir\`, \`grep\`, \`rg\`, \`find\`, \`ls\`, \`cat\`, etc.). Resolve package versions and APIs exclusively from workspace \`package.json\`/lockfiles or Katlux MCP tools (\`katlux_query\`, \`katlux_inspect_project\`).
 2. **MCP Tools First**: Always call Katlux MCP tools (\`katlux_inspect_project\`, \`katlux_query\`, \`katlux_scaffold\`, \`katlux_validate_code\`) for exact component APIs, slots, props, and provider options (~200 tokens) instead of searching or reading deep package source files.
 3. **Surgical File Reads**: When inspecting code, use targeted line ranges (30–50 lines maximum). Pinpoint lines with symbol searches or grep before reading.
-4. **Compact Test Execution**: When running tests during AI pairing, use compact flags (e.g. \`--changed\`, \`--reporter=summary\`, or \`--reporter=agent\`) to prevent verbose logs from consuming context tokens.
+4. **Compact Verification & Test Execution**: Before closing any task, inspect \`package.json\` \`scripts\` and run the project's check/typecheck/lint and test scripts (using compact flags such as \`--changed\`, \`--reporter=summary\`, or \`--reporter=agent\` when supported) and record the commands and results in the closing notes. Never skip verification if a script name differs; report missing check/test scripts explicitly instead of closing silently.
 5. **Focused Sessions**: Complete one feature or bug per conversation session. Start a fresh session when moving to an unrelated task to keep the AI context lean and token-efficient.
 6. **Turn & Prompt-Cache Optimization**: Never open a standalone turn solely for status/progress commentary. Combine final \`criteriaUpdates\`, \`notes\`, \`tokensSpent\`, and \`status: "[x] CLOSED"\` into one \`katlux_workflow_task\` call (\`action: "update"\` or \`"transition"\`) in parallel with \`git status -s\`, skip redundant closeout re-reads, and wait for background build completion notifications instead of polling.
 `, 'utf-8')
@@ -607,9 +612,17 @@ export function scaffoldLocalAiRules({
 	return { created, overwritten, preserved }
 }
 
+const STANDARD_CHECK_SCRIPTS = ['ai:check', 'check', 'typecheck', 'lint']
+const STANDARD_TEST_SCRIPTS = ['ai:test', 'test:unit', 'test']
+
+function isPlaceholderTestScript(command) {
+	return typeof command === 'string' && /echo\s+["']?Error:\s*no test specified/i.test(command)
+}
+
 /**
  * Injects token-efficient typechecker (and "tasks" CLI when @katlux/mcp-workflow is declared)
- * into package.json preserving formatting.
+ * into package.json preserving formatting. Skips injecting "ai:check" when the project
+ * already defines a standard check/typecheck/lint script.
  */
 export function injectPackageScript({ projectRoot, dryRun = false }) {
 	const pkgPath = resolve(projectRoot, 'package.json')
@@ -624,12 +637,23 @@ export function injectPackageScript({ projectRoot, dryRun = false }) {
 		let dirty = false
 		let status = 'already_exists'
 		let script = pkg.scripts['ai:check']
+		const detectedCheckScripts = STANDARD_CHECK_SCRIPTS.filter(name => typeof pkg.scripts[name] === 'string')
+		const detectedTestScripts = STANDARD_TEST_SCRIPTS.filter(
+			name => typeof pkg.scripts[name] === 'string' && (name !== 'test' || !isPlaceholderTestScript(pkg.scripts[name]))
+		)
 
-		if (!pkg.scripts['ai:check']) {
+		if (pkg.scripts['ai:check']) {
+			status = 'already_exists'
+			script = pkg.scripts['ai:check']
+		} else if (detectedCheckScripts.length > 0) {
+			status = 'covered_by_existing'
+			script = pkg.scripts[detectedCheckScripts[0]]
+		} else {
 			// Cross-platform command avoiding grep/head pipelines
 			pkg.scripts['ai:check'] = 'vue-tsc --noEmit --pretty false'
 			script = pkg.scripts['ai:check']
 			status = 'injected'
+			detectedCheckScripts.push('ai:check')
 			dirty = true
 		}
 
@@ -651,7 +675,7 @@ export function injectPackageScript({ projectRoot, dryRun = false }) {
 		if (dirty && !dryRun) {
 			writeFileSync(pkgPath, JSON.stringify(pkg, null, indent) + '\n', 'utf-8')
 		}
-		return { status, script, tasks }
+		return { status, script, tasks, detectedCheckScripts, detectedTestScripts }
 	} catch (err) {
 		return { status: 'error', error: err.message }
 	}
@@ -951,6 +975,8 @@ ${BOLD}Options:${RESET}
 		const scriptResult = injectPackageScript({ projectRoot, dryRun })
 		if (scriptResult.status === 'injected') {
 			log(GREEN, '  injected', `package.json "ai:check" script: ${scriptResult.script}`)
+		} else if (scriptResult.status === 'covered_by_existing') {
+			log(DIM, '  skipped', `package.json already defines check script(s): ${scriptResult.detectedCheckScripts.join(', ')}`)
 		} else if (scriptResult.status === 'already_exists') {
 			log(DIM, '  skipped', `package.json "ai:check" already exists`)
 		}
@@ -958,6 +984,25 @@ ${BOLD}Options:${RESET}
 			log(GREEN, '  injected', `package.json "tasks" script: ${scriptResult.tasks.script}`)
 		} else if (scriptResult.tasks?.status === 'already_exists') {
 			log(DIM, '  skipped', `package.json "tasks" already exists`)
+		}
+		if (Array.isArray(scriptResult.detectedTestScripts) && scriptResult.detectedTestScripts.length === 0) {
+			log(YELLOW, '  notice', `No test script detected in package.json (expected one of: ${STANDARD_TEST_SCRIPTS.join(', ')}).`)
+		}
+	} else {
+		const pkgPath = resolve(projectRoot, 'package.json')
+		if (existsSync(pkgPath)) {
+			try {
+				const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'))
+				const scripts = pkg.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : {}
+				const hasCheck = STANDARD_CHECK_SCRIPTS.some(name => typeof scripts[name] === 'string')
+				const hasTest = STANDARD_TEST_SCRIPTS.some(
+					name => typeof scripts[name] === 'string' && (name !== 'test' || !isPlaceholderTestScript(scripts[name]))
+				)
+				if (!hasCheck || !hasTest) {
+					const missing = [...(!hasCheck ? ['check'] : []), ...(!hasTest ? ['test'] : [])].join(' and ')
+					log(YELLOW, '  notice', `No standard ${missing} script detected in package.json (check: ${STANDARD_CHECK_SCRIPTS.join('/')}; test: ${STANDARD_TEST_SCRIPTS.join('/')}).`)
+				}
+			} catch { /* ignore unreadable package.json */ }
 		}
 	}
 

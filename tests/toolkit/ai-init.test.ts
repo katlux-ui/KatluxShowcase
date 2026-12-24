@@ -332,6 +332,9 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			expect(agentsMd).toContain('node_modules')
 			expect(agentsMd).toMatch(/NEVER read, list, search, or inspect/i)
 			expect(agentsMd).toContain('Turn & Prompt-Cache Optimization')
+			expect(agentsMd).toContain('Mandatory Verification Before Closing Tasks')
+			expect(agentsMd).not.toContain('ai:check')
+			expect(agentsMd).not.toContain('ai:test')
 
 			const claudeMd = readFileSync(resolve(tempDir, 'CLAUDE.md'), 'utf-8')
 			expect(claudeMd.trim()).toBe('@AGENTS.md')
@@ -340,6 +343,8 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			expect(rulesMd).toContain('node_modules')
 			expect(rulesMd).toMatch(/NEVER read, list, search, or inspect/i)
 			expect(rulesMd).toContain('Turn & Prompt-Cache Optimization')
+			expect(rulesMd).not.toContain('ai:check')
+			expect(rulesMd).not.toContain('ai:test')
 
 			const res2 = scaffoldAgentFiles({ projectRoot: tempDir, dryRun: false })
 			expect(res2.skipped).toContain('AGENTS.md')
@@ -385,6 +390,29 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 			const res2 = injectPackageScript({ projectRoot: tempDir, dryRun: false })
 			expect(res2.status).toBe('already_exists')
 			expect(pkg.scripts['tasks']).toBeUndefined()
+		})
+
+		it('skips injecting ai:check when a standard check script already exists and ignores placeholder test script', () => {
+			const pkgPath = resolve(tempDir, 'package.json')
+			writeFileSync(
+				pkgPath,
+				JSON.stringify({
+					name: 'existing-scripts-app',
+					scripts: {
+						dev: 'nuxt dev',
+						typecheck: 'vue-tsc --noEmit',
+						test: 'echo "Error: no test specified" && exit 1'
+					}
+				}, null, 2)
+			)
+
+			const res = injectPackageScript({ projectRoot: tempDir, dryRun: false })
+			expect(res.status).toBe('covered_by_existing')
+			expect(res.detectedCheckScripts).toEqual(['typecheck'])
+			expect(res.detectedTestScripts).toEqual([])
+
+			const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'))
+			expect(pkg.scripts['ai:check']).toBeUndefined()
 		})
 
 		it('injects tasks script when @katlux/mcp-workflow is declared without overwriting existing tasks script', () => {

@@ -152,11 +152,21 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 		})
 		expect(checkedUpdate.isError).toBeFalsy()
 
-		const closed = handleWorkflowTask({
+		const blockedWithoutNotes = handleWorkflowTask({
 			cwd: root,
 			action: 'transition',
 			id: 'TASK-001',
 			status: '[x] CLOSED'
+		})
+		expect(blockedWithoutNotes.isError).toBe(true)
+		expect(blockedWithoutNotes.content[0].text).toContain('verification notes')
+
+		const closed = handleWorkflowTask({
+			cwd: root,
+			action: 'transition',
+			id: 'TASK-001',
+			status: '[x] CLOSED',
+			notes: 'Verified: typecheck and unit tests passed.'
 		})
 		expect(closed.isError).toBeFalsy()
 		expect(readFileSync(join(root, 'todo/INDEX.md'), 'utf-8')).toContain('**[x] CLOSED**')
@@ -191,6 +201,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			action: 'update',
 			id: 'TASK-001',
 			criteriaUpdates: [{ index: 0, checked: true }],
+			notes: 'Verified: checks and tests passed.',
 			status: '[x] CLOSED'
 		})
 		const archived = handleWorkflowTask({
@@ -545,6 +556,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			action: 'update',
 			id: 'TASK-001-01',
 			criteriaUpdates: [{ index: 0, checked: true }],
+			notes: 'Verified subtask 1.',
 			status: '[x] CLOSED'
 		})
 		expect(closeFirst.isError).toBeFalsy()
@@ -558,6 +570,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			action: 'update',
 			id: 'TASK-001-02',
 			criteriaUpdates: [{ index: 0, checked: true }],
+			notes: 'Verified subtask 2.',
 			status: '[x] CLOSED'
 		})
 		expect(closeSecond.isError).toBeFalsy()
@@ -590,6 +603,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			action: 'update',
 			id: 'TASK-001',
 			criteriaUpdates: [{ index: 0, checked: true }],
+			notes: 'Verified: checks and tests passed.',
 			status: '[x] CLOSED',
 			tokensSpent: 1500
 		})
@@ -962,6 +976,7 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			action: 'update',
 			id: 'TASK-001-01',
 			criteriaUpdates: [{ index: 0, checked: true }],
+			notes: 'Verified subtask.',
 			status: '[x] CLOSED'
 		})
 		expect(closeSub.isError).toBeFalsy()
@@ -1051,12 +1066,18 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			expect(existsSync(markerCheck)).toBe(false)
 			expect(existsSync(markerTest)).toBe(false)
 
-			// 4. Default-off server: closing WITHOUT runCheck/runTest succeeds WITHOUT auto-running scripts
+			// 4. Default-off server: closing WITHOUT runCheck/runTest succeeds with verification notes WITHOUT auto-running scripts
 			const closedWithoutExec = await callDefault({
 				method: 'tools/call',
 				params: {
 					name: 'katlux_workflow_task',
-					arguments: { cwd: root, action: 'transition', id: 'TASK-001', status: '[x] CLOSED' }
+					arguments: {
+						cwd: root,
+						action: 'transition',
+						id: 'TASK-001',
+						status: '[x] CLOSED',
+						notes: 'Verified locally: checks and tests passed.'
+					}
 				}
 			})
 			expect(closedWithoutExec.isError).toBeFalsy()
@@ -1153,6 +1174,97 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 		expect(taskMarkdown).toContain('1500')
 		expect(taskMarkdown).toContain('[x] Second check')
 		expect(taskMarkdown).toContain('[x] CLOSED')
+	})
+
+	it('auto-detects standard check/test scripts, ignores placeholder test scripts, and fails loudly when missing under allowExec', () => {
+		const prevAllowExec = process.env.KATLUX_MCP_ALLOW_EXEC
+		process.env.KATLUX_MCP_ALLOW_EXEC = '1'
+		try {
+			handleWorkflowInit({ cwd: root })
+			handleWorkflowTask({
+				cwd: root,
+				action: 'create',
+				title: 'Standard script detection',
+				problem: 'Consumers use standard script names instead of ai:check/ai:test.',
+				scope: '`src/app.ts`',
+				acceptanceCriteria: ['Verified']
+			})
+			handleWorkflowTask({
+				cwd: root,
+				action: 'update',
+				id: 'TASK-001',
+				criteriaUpdates: [{ index: 0, checked: true }]
+			})
+
+			// Placeholder npm init test script must be treated as missing (fail loudly)
+			writeFileSync(
+				join(root, 'package.json'),
+				JSON.stringify({
+					name: 'placeholder-test-ws',
+					scripts: {
+						typecheck: 'node -e "require(\'node:fs\').writeFileSync(\'ran-typecheck.txt\', \'1\')"',
+						test: 'echo "Error: no test specified" && exit 1'
+					}
+				}),
+				'utf-8'
+			)
+			const missingTestRes = handleWorkflowTask({
+				cwd: root,
+				action: 'transition',
+				id: 'TASK-001',
+				status: '[x] CLOSED'
+			})
+			expect(missingTestRes.isError).toBe(true)
+			expect(missingTestRes.content[0].text).toContain('No test script found')
+			expect(existsSync(join(root, 'ran-typecheck.txt'))).toBe(false)
+
+			// Missing check script must also fail loudly
+			writeFileSync(
+				join(root, 'package.json'),
+				JSON.stringify({
+					name: 'missing-check-ws',
+					scripts: {
+						test: 'node -e "process.exit(0)"'
+					}
+				}),
+				'utf-8'
+			)
+			const missingCheckRes = handleWorkflowTask({
+				cwd: root,
+				action: 'transition',
+				id: 'TASK-001',
+				status: '[x] CLOSED'
+			})
+			expect(missingCheckRes.isError).toBe(true)
+			expect(missingCheckRes.content[0].text).toContain('No check script found')
+
+			// Runs typecheck + lint + test:unit automatically without any Katlux-specific script names
+			writeFileSync(
+				join(root, 'package.json'),
+				JSON.stringify({
+					name: 'standard-scripts-ws',
+					scripts: {
+						typecheck: 'node -e "require(\'node:fs\').writeFileSync(\'ran-typecheck.txt\', \'1\')"',
+						lint: 'node -e "require(\'node:fs\').writeFileSync(\'ran-lint.txt\', \'1\')"',
+						'test:unit': 'node -e "require(\'node:fs\').writeFileSync(\'ran-test-unit.txt\', \'1\')"'
+					}
+				}),
+				'utf-8'
+			)
+			const autoDetectedClose = handleWorkflowTask({
+				cwd: root,
+				action: 'transition',
+				id: 'TASK-001',
+				status: '[x] CLOSED'
+			})
+			expect(autoDetectedClose.isError).toBeFalsy()
+			expect(existsSync(join(root, 'ran-typecheck.txt'))).toBe(true)
+			expect(existsSync(join(root, 'ran-lint.txt'))).toBe(true)
+			expect(existsSync(join(root, 'ran-test-unit.txt'))).toBe(true)
+		} finally {
+			if (prevAllowExec === undefined) delete process.env.KATLUX_MCP_ALLOW_EXEC
+			else process.env.KATLUX_MCP_ALLOW_EXEC = prevAllowExec
+		}
 	})
 })
 

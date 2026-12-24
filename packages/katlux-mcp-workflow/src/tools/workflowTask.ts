@@ -3,6 +3,8 @@ import { z } from 'zod'
 import {
 	assertSafeWorkspace,
 	createWorkspaceFS,
+	DEFAULT_CHECK_SCRIPTS,
+	DEFAULT_TEST_SCRIPTS,
 	getPinnedServerRoot,
 	isDescendantOf,
 	resolveAllowExecEnv,
@@ -176,15 +178,56 @@ function validateCanonicalStatusExact(raw?: string): raw is (typeof CANONICAL_TA
 	return typeof raw === 'string' && (CANONICAL_TASK_STATUSES as readonly string[]).includes(raw.trim())
 }
 
-function hasPackageScript(root: string, scriptName: string): boolean {
+function readRootPackageScripts(root: string): Record<string, string> {
 	try {
 		const fs = createWorkspaceFS(root)
-		if (!fs.exists('package.json')) return false
-		const pkg = JSON.parse(fs.readFile('package.json')) as { scripts?: Record<string, string> }
-		return Boolean(pkg.scripts && typeof pkg.scripts[scriptName] === 'string')
+		if (!fs.exists('package.json')) return {}
+		const pkg = JSON.parse(fs.readFile('package.json')) as { scripts?: Record<string, unknown> }
+		if (!pkg.scripts || typeof pkg.scripts !== 'object') return {}
+		const result: Record<string, string> = {}
+		for (const [key, value] of Object.entries(pkg.scripts)) {
+			if (typeof value === 'string') result[key] = value
+		}
+		return result
 	} catch {
-		return false
+		return {}
 	}
+}
+
+function isPlaceholderTestScript(command: string): boolean {
+	return /echo\s+["']?Error:\s*no test specified/i.test(command)
+}
+
+function resolveSlotScripts(
+	scripts: Record<string, string>,
+	slot: 'check' | 'test'
+): string[] {
+	if (slot === 'check') {
+		if (typeof scripts['ai:check'] === 'string') return ['ai:check']
+		if (typeof scripts['check'] === 'string') return ['check']
+		return ['typecheck', 'lint'].filter(name => typeof scripts[name] === 'string')
+	}
+	if (typeof scripts['ai:test'] === 'string') return ['ai:test']
+	if (typeof scripts['test:unit'] === 'string') return ['test:unit']
+	if (typeof scripts['test'] === 'string' && !isPlaceholderTestScript(scripts['test'])) return ['test']
+	return []
+}
+
+function hasVerificationNote(task: IParsedTask): boolean {
+	const note = task.extraSections.find(s => s.heading.toLowerCase() === 'notes')
+	return Boolean(note && note.body.trim().length > 0)
+}
+
+function enforceVerificationNoteGate(
+	task: IParsedTask,
+	targetStatus: string,
+	allowExec: boolean
+): string | null {
+	if (targetStatus !== '[x] CLOSED' || allowExec) return null
+	if (!hasVerificationNote(task)) {
+		return `Close gate blocked ${task.id}: Cannot transition to "[x] CLOSED" without recording verification notes (commands run and pass/fail results, or an explicit waiver when none are configured). Pass "notes", or enable --allow-exec to run package.json check and test scripts automatically.`
+	}
+	return null
 }
 
 function runCompletionGates(
@@ -197,7 +240,7 @@ function runCompletionGates(
 		if (runCheck === true || runTest === true) {
 			return {
 				message:
-					'Security Error: Completion gate execution (runCheck/runTest) is disabled by default. Start the MCP server with --allow-exec or set KATLUX_MCP_ALLOW_EXEC=1 to enable executing "npm run ai:check" / "npm run ai:test".',
+					'Security Error: Completion gate execution (runCheck/runTest) is disabled by default. Start the MCP server with --allow-exec or set KATLUX_MCP_ALLOW_EXEC=1 to enable executing package.json check/test scripts.',
 				untrusted: false
 			}
 		}
@@ -206,13 +249,16 @@ function runCompletionGates(
 
 	const pinnedRoot = getPinnedServerRoot()
 	const canonicalRequested = toCanonical(requestedRoot)
+	const requestedScripts = canonicalRequested !== pinnedRoot ? readRootPackageScripts(requestedRoot) : {}
+	const hasSubdirCheck = resolveSlotScripts(requestedScripts, 'check').length > 0
+	const hasSubdirTest = resolveSlotScripts(requestedScripts, 'test').length > 0
 
 	if (
 		canonicalRequested !== pinnedRoot &&
 		(runCheck === true ||
 			runTest === true ||
-			(runCheck !== false && hasPackageScript(requestedRoot, 'ai:check')) ||
-			(runTest !== false && hasPackageScript(requestedRoot, 'ai:test')))
+			(runCheck !== false && hasSubdirCheck) ||
+			(runTest !== false && hasSubdirTest))
 	) {
 		return {
 			message: `Security Error: Completion gates (runCheck/runTest) are pinned strictly to the workspace root (${pinnedRoot}); subdirectory "${requestedRoot}" cannot target a subdirectory package.json.`,
@@ -220,27 +266,44 @@ function runCompletionGates(
 		}
 	}
 
-	const gates: Array<{ enabled: boolean; script: 'ai:check' | 'ai:test' }> = [
-		{ enabled: runCheck === true || (runCheck !== false && hasPackageScript(pinnedRoot, 'ai:check')), script: 'ai:check' },
-		{ enabled: runTest === true || (runTest !== false && hasPackageScript(pinnedRoot, 'ai:test')), script: 'ai:test' }
+	const rootScripts = readRootPackageScripts(pinnedRoot)
+	const checkScripts = resolveSlotScripts(rootScripts, 'check')
+	const testScripts = resolveSlotScripts(rootScripts, 'test')
+
+	if (runCheck !== false && checkScripts.length === 0) {
+		return {
+			message: `Completion gate failed: No check script found in root package.json (checked: ${DEFAULT_CHECK_SCRIPTS.join(', ')}). Add a check script, or pass runCheck: false with an explicit verification waiver in notes.`,
+			untrusted: false
+		}
+	}
+	if (runTest !== false && testScripts.length === 0) {
+		return {
+			message: `Completion gate failed: No test script found in root package.json (checked: ${DEFAULT_TEST_SCRIPTS.join(', ')}). Add a test script, or pass runTest: false with an explicit verification waiver in notes.`,
+			untrusted: false
+		}
+	}
+
+	const scriptsToRun: string[] = [
+		...(runCheck !== false ? checkScripts : []),
+		...(runTest !== false ? testScripts : [])
 	]
-	for (const gate of gates) {
-		if (!gate.enabled) continue
+
+	for (const script of scriptsToRun) {
 		const res = safeExec({
 			command: 'npm',
-			args: ['run', gate.script],
+			args: ['run', script],
 			cwd: pinnedRoot,
 			timeoutMs: process.env.KATLUX_MCP_EXEC_TIMEOUT_MS ? undefined : 300_000
 		})
 		if (!res.ok) {
 			if (res.securityBlocked || res.rateLimited) {
 				return {
-					message: res.errorMessage || `Completion gate "npm run ${gate.script}" blocked by SafeExec policy.`,
+					message: res.errorMessage || `Completion gate "npm run ${script}" blocked by SafeExec policy.`,
 					untrusted: false
 				}
 			}
 			return {
-				message: `Completion gate "npm run ${gate.script}" failed:\n${res.errorMessage || 'Unknown error'}`,
+				message: `Completion gate "npm run ${script}" failed:\n${res.errorMessage || 'Unknown error'}`,
 				untrusted: true
 			}
 		}
@@ -501,6 +564,8 @@ export function handleWorkflowTask(
 				if (gateError) {
 					return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
 				}
+				const noteError = enforceVerificationNoteGate(updated, candidateStatus, allowExec)
+				if (noteError) return errorResult(noteError)
 				updated.closedAt = new Date().toISOString()
 			}
 			updated.status = candidateStatus
@@ -562,6 +627,8 @@ export function handleWorkflowTask(
 			if (gateError) {
 				return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
 			}
+			const noteError = enforceVerificationNoteGate(updated, targetStatus, allowExec)
+			if (noteError) return errorResult(noteError)
 			updated.closedAt = new Date().toISOString()
 		}
 

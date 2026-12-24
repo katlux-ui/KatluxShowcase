@@ -27,7 +27,7 @@ Inside projects using `@katlux/toolkit`, run `katlux-ai-init` instead of hand-ed
 # Sync .agents/skills/, AGENTS.md (with node_modules prohibition), .agents/mcp_config.json, Cursor, VS Code, and local AI rules
 npx @katlux/toolkit@alpha katlux-ai-init --all
 
-# Target specific editors/assistants or inject package.json scripts ("ai:check", plus "tasks" when @katlux/mcp-workflow is installed)
+# Target specific editors/assistants or inject package.json scripts ("ai:check" only if no check/typecheck/lint script exists, plus "tasks" when @katlux/mcp-workflow is installed)
 npx @katlux/toolkit@alpha katlux-ai-init --cursor
 npx @katlux/toolkit@alpha katlux-ai-init --vscode --scripts
 npx @katlux/toolkit@alpha katlux-ai-init --local
@@ -185,7 +185,7 @@ For local 7B–32B coding models (such as Qwen-Coder running under Ollama or lla
 
 ### Running Completion Gates (`--allow-exec` / `KATLUX_MCP_ALLOW_EXEC`)
 
-For security, `katlux_workflow_task` refuses `runCheck` (`npm run ai:check`) and `runTest` (`npm run ai:test`) execution by default and does not auto-run workspace scripts on task close. To opt in explicitly at server startup, pass `--allow-exec` or set `KATLUX_MCP_ALLOW_EXEC=1`:
+For security, `katlux_workflow_task` refuses `runCheck` and `runTest` execution by default and does not auto-run workspace scripts on task close — instead, closing a task (`[x] CLOSED`) requires non-empty verification `notes` recording the check/test commands and results (or an explicit waiver when none exist). To opt into automated script execution at server startup, pass `--allow-exec` or set `KATLUX_MCP_ALLOW_EXEC=1`. When enabled, `katlux_workflow_task` auto-detects standard scripts from root `package.json` (`ai:check` → `check` → `typecheck`/`lint` for checks; `ai:test` → `test:unit` → `test` for tests, ignoring npm's placeholder `"no test specified"` script) and fails loudly if a requested slot is missing:
 
 ```json
 "env": {

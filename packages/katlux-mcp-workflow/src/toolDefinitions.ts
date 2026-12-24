@@ -52,7 +52,7 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 					oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
 					description: 'Implementation scope markdown or bullet list (required on create)'
 				},
-				notes: { type: 'string', description: 'Optional notes section' },
+				notes: { type: 'string', description: 'Optional notes section (required when closing a task with --allow-exec disabled to record verification commands and results or an explicit waiver)' },
 				acceptanceCriteria: {
 					type: 'array',
 					description: 'Checklist items required on create',
@@ -109,11 +109,11 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 				},
 				runCheck: {
 					type: 'boolean',
-					description: 'Run `npm run ai:check` at the pinned workspace root via SafeExec (requires server startup opt-in via --allow-exec or KATLUX_MCP_ALLOW_EXEC=1) before closing a task'
+					description: 'Auto-detect and run the project check script(s) from root package.json (ai:check, check, or typecheck/lint) via SafeExec (requires --allow-exec or KATLUX_MCP_ALLOW_EXEC=1) before closing a task'
 				},
 				runTest: {
 					type: 'boolean',
-					description: 'Run `npm run ai:test` at the pinned workspace root via SafeExec (requires server startup opt-in via --allow-exec or KATLUX_MCP_ALLOW_EXEC=1) before closing a task'
+					description: 'Auto-detect and run the project test script from root package.json (ai:test, test:unit, or test) via SafeExec (requires --allow-exec or KATLUX_MCP_ALLOW_EXEC=1) before closing a task'
 				},
 				tokensSpent: {
 					type: 'number',

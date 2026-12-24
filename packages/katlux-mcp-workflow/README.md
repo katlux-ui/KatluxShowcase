@@ -26,7 +26,7 @@ When installed alongside `@katlux/mcp-core`, it auto-registers three workflow to
 | Tool | Role |
 | :--- | :--- |
 | `katlux_workflow_init` | Bootstraps `todo/tasks/`, `todo/archive/`, and `todo/INDEX.md` idempotently |
-| `katlux_workflow_task` | Schema-enforced `create`, `update`, `transition` (with close gate and opt-in `runCheck`/`runTest` via `--allow-exec` or `KATLUX_MCP_ALLOW_EXEC=1`), and `archive` |
+| `katlux_workflow_task` | Schema-enforced `create`, `update`, `transition` (with close gate, verification-note requirement when `--allow-exec` is off, and opt-in `runCheck`/`runTest` auto-detecting standard `package.json` check/test scripts via `--allow-exec` or `KATLUX_MCP_ALLOW_EXEC=1`), and `archive` |
 | `katlux_workflow_inspect` | Structured `list`, `get`, `milestones`, `archive` history indexing, and `doctor` (with `repair: true`) |
 
 ## Human CLI (`katlux-tasks`)
