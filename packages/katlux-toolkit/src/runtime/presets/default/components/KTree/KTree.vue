@@ -29,7 +29,7 @@
 				@focus="onNodeFocus(row, getNodeKey(row, startIndex + idx))"
 				@keydown="handleKeyDown($event, row)"
 			)
-				.node-content.is-error(v-if="row?.__error" role="alert")
+				.node-content.is-error(v-if="row?.__error" :role="(idx === 0 || !displayRows[idx - 1]?.__error) ? 'alert' : undefined")
 					slot(name="error" :error="row.error ?? error" :row="row" :retry="retry")
 						.k-virtual-error-inline
 							KIcon(iconname="warning" :width="14" :height="14")

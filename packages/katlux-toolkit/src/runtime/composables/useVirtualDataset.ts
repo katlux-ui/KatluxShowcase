@@ -399,8 +399,8 @@ export function useVirtualDataset<T = TDataRow>(
 					const nextFailed = new Map(failedPages.value)
 					nextFailed.delete(nextPage)
 					failedPages.value = nextFailed
-				}
-				if (failedPages.value.size === 0) {
+					windowError.value = nextFailed.size === 0 ? null : nextFailed.values().next().value
+				} else if (failedPages.value.size === 0) {
 					windowError.value = null
 				}
 			}
@@ -443,7 +443,7 @@ export function useVirtualDataset<T = TDataRow>(
 			}
 			if (changed) {
 				failedPages.value = nextFailed
-				if (nextFailed.size === 0) windowError.value = null
+				windowError.value = nextFailed.size === 0 ? null : nextFailed.values().next().value
 			}
 		}
 
@@ -584,9 +584,11 @@ export function useVirtualDataset<T = TDataRow>(
 		const hasRefDecrypt = dp && typeof dp.getDecryptedRow === 'function'
 		const idKey = rowIdKey.value
 
+		const ps = effectivePageSize.value
 		const result = new Array<T>(count)
 		for (let i = 0; i < count; i++) {
 			const absIdx = start + i
+			const rowPage = ps > 0 ? Math.floor(absIdx / ps) + 1 : 1
 			const item = absIdx < rawAll.length ? rawAll[absIdx] : (i < items.length ? items[i] : undefined)
 			if (item !== undefined && item !== null) {
 				const id = extractVirtualRowId(item, idKey)
@@ -601,6 +603,10 @@ export function useVirtualDataset<T = TDataRow>(
 						continue
 					}
 				}
+				if (failedPages.value.has(rowPage)) {
+					result[i] = { __error: true, __skeleton: false, error: failedPages.value.get(rowPage) } as unknown as T
+					continue
+				}
 				result[i] = item
 				continue
 			}
@@ -608,8 +614,6 @@ export function useVirtualDataset<T = TDataRow>(
 				result[i] = indexCache.get(absIdx)!
 				continue
 			}
-			const ps = effectivePageSize.value
-			const rowPage = ps > 0 ? Math.floor(absIdx / ps) + 1 : 1
 			if (failedPages.value.has(rowPage)) {
 				result[i] = { __error: true, __skeleton: false, error: failedPages.value.get(rowPage) } as unknown as T
 				continue

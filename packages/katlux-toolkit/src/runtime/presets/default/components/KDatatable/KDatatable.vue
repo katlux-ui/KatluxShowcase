@@ -56,7 +56,7 @@
 						:class="{ 'k-error-row': Boolean(row?.__error), 'selected': !row?.__error && isRowSelected(row), 'active-focus': focusedIndex === (props.virtualScroll ? startIndex + index : index), 'alt-row': (props.virtualScroll ? (startIndex + index) % 2 === 1 : index % 2 === 1) }"
 						:style="getRowStyle(row, index)"
 					)
-						td.error-state(v-if="row?.__error" :colspan="Math.max(1, totalColspan)" role="alert")
+						td.error-state(v-if="row?.__error" :colspan="Math.max(1, totalColspan)" :role="(index === 0 || !displayRows[index - 1]?.__error) ? 'alert' : undefined")
 							component(v-if="errorSlot" :is="errorSlot" :error="row.error ?? error" :row="row" :retry="retry")
 							.k-virtual-error-inline(v-else)
 								KIcon(iconname="warning" :width="16" :height="16")

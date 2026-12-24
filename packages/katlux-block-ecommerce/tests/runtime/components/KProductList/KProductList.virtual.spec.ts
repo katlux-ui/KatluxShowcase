@@ -1,13 +1,19 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
+import { CFlatClientDataProvider, CFlatServerDataProvider } from '@katlux/providers'
 import KProductList from '#block-ecommerce/components/KProductList/KProductList.vue'
 
 describe('KProductList Virtualization Unit Tests (TASK-002)', () => {
+	afterEach(() => {
+		vi.restoreAllMocks()
+	})
+
 	const defaultGlobal = {
 		stubs: {
 			KPagination: { template: '<div class="k-pagination-stub" />' },
+			KIcon: { template: '<i class="k-icon-stub" />' },
+			KButton: { template: '<button type="button" class="k-btn-stub" @click="$emit(\'click\', $event)"><slot /></button>' },
 			KProductListItem: { 
 				props: ['item'],
 				template: '<div class="k-product-list-item-stub">{{ item.title }}</div>' 
@@ -101,5 +107,66 @@ describe('KProductList Virtualization Unit Tests (TASK-002)', () => {
 
 		await virtualContainer.trigger('keydown', { key: 'ArrowDown' })
 		await virtualContainer.trigger('keydown', { key: 'ArrowUp' })
+	})
+
+	it('surfaces virtual window fetch errors and recovers on Retry', async () => {
+		const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+		let failPage2 = true
+		const provider = new CFlatServerDataProvider({ idKey: 'id', pageSize: 12 })
+		await provider.setPageDataHandler(async (page, size) => {
+			if (page === 2 && failPage2) {
+				throw new Error('Catalog page 2 failed')
+			}
+			const start = (page - 1) * size
+			return {
+				rowCount: 48,
+				rows: Array.from({ length: size }, (_, i) => ({
+					id: start + i + 1,
+					title: `Product ${start + i + 1}`,
+					price: 10 + i
+				}))
+			}
+		})
+
+		const wrapper = mount(KProductList, {
+			props: {
+				dataProvider: provider,
+				virtualScroll: true,
+				gridColumns: 4,
+				itemHeight: 200,
+				viewportHeight: 600,
+				buffer: 0,
+				pageSize: 12
+			},
+			global: defaultGlobal
+		})
+
+		await nextTick()
+		await new Promise(r => setTimeout(r, 30))
+		await nextTick()
+
+		const virtualContainer = wrapper.find('.k-product-virtual-container')
+		// Row 3 starts at scrollTop 600 (items 13..24 -> page 2)
+		virtualContainer.element.scrollTop = 600
+		await virtualContainer.trigger('scroll')
+		await nextTick()
+		await new Promise(r => setTimeout(r, 40))
+		await nextTick()
+
+		const errorItems = wrapper.findAll('.k-product-error-item')
+		expect(errorItems.length).toBeGreaterThan(0)
+		expect(errorItems[0].attributes('role')).toBe('alert')
+		expect(wrapper.findAll('.k-product-error-item[role="alert"]').length).toBe(1)
+		expect(wrapper.text()).toContain('Catalog page 2 failed')
+
+		failPage2 = false
+		await errorItems[0].find('button').trigger('click')
+		await nextTick()
+		await new Promise(r => setTimeout(r, 40))
+		await nextTick()
+
+		expect(wrapper.findAll('.k-product-error-item').length).toBe(0)
+		expect(wrapper.text()).toContain('Product 13')
+		warnSpy.mockRestore()
 	})
 })

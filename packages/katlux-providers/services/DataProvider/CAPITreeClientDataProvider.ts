@@ -537,6 +537,7 @@ export class CAPITreeClientDataProvider<TRow = TDataRow> extends CTreeClientData
 				const totalExpected = this._expectedRowCount ?? this.rowCount
 				emitBatchLoaded(this.onBatchLoaded, { pageNumber: batchNumber, rows: rawRows, totalLoaded: this.allData.length, rowCount: totalExpected })
 				this.batchProgress = computeBatchProgress(this.allData.length, totalExpected)
+				this.error = null
 				this.notify()
 			} catch (err) {
 				if (!isStale()) {
