@@ -5,6 +5,7 @@
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/providers` (`services/CacheProvider/**`)
 - **Type**: `Feature`
+- **Parent Task**: `TASK-254`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-14T23:53:17.447Z

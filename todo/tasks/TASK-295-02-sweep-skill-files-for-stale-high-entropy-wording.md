@@ -5,6 +5,7 @@
 - **Target Milestone**: `post opensource`
 - **Component / Package**: Skill files (`.agents/skills/**`)
 - **Type**: `Documentation`
+- **Parent Task**: `TASK-295`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-22T11:26:17.192Z

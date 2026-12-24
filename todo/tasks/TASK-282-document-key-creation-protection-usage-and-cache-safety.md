@@ -26,6 +26,14 @@ Developers and AI agents need clear guidance on how to create, protect and use e
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Subtasks
+
+- [ ] **TASK-282-01**: Add key and cache safety guidance to MCP manifests (`[ ] TODO`)
+- [ ] **TASK-282-02**: Add key and cache safety guidance to skill files (`[ ] TODO`)
+- [ ] **TASK-282-03**: Add key and cache safety guide to showcase documentation pages (`[ ] TODO`)
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] All subtasks closed.

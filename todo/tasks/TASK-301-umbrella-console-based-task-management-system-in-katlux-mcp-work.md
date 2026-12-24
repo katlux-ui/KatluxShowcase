@@ -7,6 +7,7 @@
 - **Type**: `Feature`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-24T13:47:07.357Z
+- **Updated**: 2026-12-24
 
 ---
 
@@ -22,7 +23,16 @@ Turn @katlux/mcp-workflow and its katlux-tasks CLI into a git-native console tas
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Subtasks
+
+- [x] **TASK-301-01**: Add parent/subtask sync and criteria-to-status state machine in @katlux/mcp-workflow (`[x] CLOSED`)
+- [x] **TASK-301-02**: Extend katlux-tasks CLI with hierarchy view and task mutation commands (`[x] CLOSED`)
+- [x] **TASK-301-03**: Add idempotent migration command and backfill existing active tasks (`[x] CLOSED`)
+- [ ] **TASK-301-04**: Update @katlux/mcp-workflow docs, skills, and CLI help for console task management (`[ ] TODO`)
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Core schema & state machine supports parentId, ## Subtasks section sync, and strict criteria-to-status transitions with auto-close
 - [ ] katlux-tasks CLI displays parent/subtask hierarchy and exposes archive, milestone move, criteria toggle, status update, and opt-in check/test flags

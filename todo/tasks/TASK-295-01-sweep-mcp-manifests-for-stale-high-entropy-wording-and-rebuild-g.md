@@ -5,6 +5,7 @@
 - **Target Milestone**: `post opensource`
 - **Component / Package**: MCP helper manifests (`packages/katlux-mcp-helper/scripts/manifests/**`)
 - **Type**: `Documentation`
+- **Parent Task**: `TASK-295`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-22T11:26:17.007Z

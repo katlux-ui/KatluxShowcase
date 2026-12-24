@@ -201,3 +201,24 @@ export interface IConcernAnalysisResult {
 	primarySubsystems: ISubsystemRef[]
 	clusters: ICriterionCluster[]
 }
+
+export interface IMigrationChange {
+	id: string
+	filePath: string
+	relPath: string
+	addedParentId?: string
+	updatedSubtasks?: boolean
+	subtaskCount?: number
+}
+
+export interface IMigrationOptions {
+	dryRun?: boolean
+}
+
+export interface IMigrationResult {
+	cwd: string
+	dryRun: boolean
+	scanned: number
+	updated: number
+	changes: IMigrationChange[]
+}

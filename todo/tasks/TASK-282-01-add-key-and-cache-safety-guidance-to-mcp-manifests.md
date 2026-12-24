@@ -5,6 +5,7 @@
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: MCP manifests
 - **Type**: `Documentation`
+- **Parent Task**: `TASK-282`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T22:45:05.192Z
 

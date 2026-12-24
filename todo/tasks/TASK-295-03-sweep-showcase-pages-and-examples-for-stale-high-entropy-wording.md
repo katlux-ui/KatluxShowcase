@@ -5,6 +5,7 @@
 - **Target Milestone**: `post opensource`
 - **Component / Package**: Showcase documentation pages (`apps/showcase/pages/**`)
 - **Type**: `Documentation`
+- **Parent Task**: `TASK-295`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-22T11:26:21.950Z

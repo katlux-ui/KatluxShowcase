@@ -5,6 +5,7 @@
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/toolkit` (`composables/**`)
 - **Type**: `Feature`
+- **Parent Task**: `TASK-254`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-14T23:53:11.660Z

@@ -24,7 +24,16 @@ Track minor non-blocking follow-up observations identified while verifying chart
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Subtasks
+
+- [ ] **TASK-297-01**: Early-return in chart onMouseMove handlers when dataError is set (`[ ] TODO`)
+- [ ] **TASK-297-02**: Add non-fetchAll provider.error integration tests for all 6 chart components (`[ ] TODO`)
+- [ ] **TASK-297-03**: Align KBarChart and KScatterChart maxZoom defaults in manifests and docs (`[ ] TODO`)
+- [ ] **TASK-297-04**: Add Server Provider Full-Dataset & Opt-Out callout to remaining 4 chart skill docs (`[ ] TODO`)
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Chart `onMouseMove` error-state guards and non-`fetchAll` `provider.error` integration tests are implemented and passing
 - [ ] `KBarChart` (`maxZoom = 8`) and `KScatterChart` (`maxZoom = 20`) defaults and the server provider full-dataset & opt-out callout are consistent across MCP manifests, showcase docs, and chart skill docs

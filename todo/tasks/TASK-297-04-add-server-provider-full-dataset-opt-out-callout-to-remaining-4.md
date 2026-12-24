@@ -5,6 +5,7 @@
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: `.agents/skills/katlux-components`
 - **Type**: `Cleanup`
+- **Parent Task**: `TASK-297`
 - **Related Tasks**: TASK-241
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-22T23:14:44.700Z

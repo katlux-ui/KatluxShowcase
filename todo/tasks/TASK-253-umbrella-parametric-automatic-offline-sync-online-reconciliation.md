@@ -31,7 +31,15 @@ Umbrella tracker for parametric automatic offline sync. Related to TASK-006 (Web
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Subtasks
+
+- [ ] **TASK-253-01**: Add parametric auto-flush orchestrator and WebSocket reconnect reconciliation in RequestProvider/RequestQueue (`[ ] TODO`)
+- [ ] **TASK-253-02**: Implement two-way offline-first IndexedDB sync and parametric conflict resolution in DataProviders (`[ ] TODO`)
+- [ ] **TASK-253-03**: Expose useOfflineSync composable in @katlux/toolkit and sync docs, MCP, and skills (`[ ] TODO`)
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] Parametric auto-sync configuration (`IOfflineSyncOptions`) allowing opt-in triggers (`onOnline`, `onReconnect`, `onVisibilityChange`, `intervalMs`, backoff) while preserving manual `flushAll()` as the default
 - [ ] Two-way offline-first local IndexedDB synchronization and parametric conflict resolution (`server-wins`, `client-wins`, `last-write-wins`, custom resolver) preserving E2EE zero-trust invariants

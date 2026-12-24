@@ -25,6 +25,14 @@ Only the blind-index showcase page was checked. It now classifies SSN, tax ID, n
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Subtasks
+
+- [ ] **TASK-295-01**: Sweep MCP manifests for stale high-entropy wording and rebuild generated data (`[ ] TODO`)
+- [ ] **TASK-295-02**: Sweep skill files for stale high-entropy wording (`[ ] TODO`)
+- [ ] **TASK-295-03**: Sweep showcase pages and examples for stale high-entropy wording (`[ ] TODO`)
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] All subtasks closed.

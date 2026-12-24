@@ -5,6 +5,7 @@
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: @katlux/mcp-workflow
 - **Type**: `Documentation`
+- **Parent Task**: `TASK-301`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-24T13:47:14.309Z
 

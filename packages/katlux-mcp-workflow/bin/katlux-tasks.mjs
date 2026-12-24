@@ -75,6 +75,8 @@ export function formatHelpText() {
 		'  --sort <field>           Sort by: priority (default), milestone, id, status',
 		'  --milestones             List milestones with task counts by status',
 		'  --active-only            With --milestones, hide milestones with 0 active tasks',
+		'  --migrate                Backfill Parent Task fields and ## Subtasks sections (idempotent)',
+		'  --dry-run                With --migrate, preview changes without writing files',
 		'  --id, -i <ID>            Show full task details (active or archived)',
 		'  --limit <n>              Limit number of rows shown',
 		'  --cwd <path>             Workspace root directory (default: current directory)',
@@ -113,6 +115,8 @@ export function parseCliArgs(argv) {
 		sort: 'priority',
 		milestones: false,
 		activeOnly: false,
+		migrate: false,
+		dryRun: false,
 		id: undefined,
 		limit: undefined,
 		cwd: undefined,
@@ -154,6 +158,14 @@ export function parseCliArgs(argv) {
 		}
 		if (token === '--active-only') {
 			args.activeOnly = true
+			continue
+		}
+		if (token === '--migrate') {
+			args.migrate = true
+			continue
+		}
+		if (token === '--dry-run') {
+			args.dryRun = true
 			continue
 		}
 		if (token === '--json') {
@@ -506,8 +518,29 @@ export async function runTasksCli(argv, options = {}) {
 		extractIdParts,
 		parseTaskMarkdown,
 		normalizeTaskStatus,
+		migrateActiveTasks,
 		handleWorkflowTask
 	} = mod
+
+	// 0a. Idempotent migration / doctor mode
+	if (args.migrate) {
+		const result = migrateActiveTasks(root, { dryRun: args.dryRun })
+		if (args.json) {
+			writeOut(JSON.stringify(result, null, 2))
+		} else if (result.changes.length === 0) {
+			writeOut(`All ${result.scanned} active task(s) are already up to date.`)
+		} else {
+			const prefix = result.dryRun ? '[dry-run] Would update' : 'Updated'
+			writeOut(`${prefix} ${result.updated} of ${result.scanned} active task(s):`)
+			for (const c of result.changes) {
+				const parts = []
+				if (c.addedParentId) parts.push(`parentId -> ${c.addedParentId}`)
+				if (c.updatedSubtasks) parts.push(`## Subtasks (${c.subtaskCount})`)
+				writeOut(`  - ${c.id}: ${parts.join(', ')}`)
+			}
+		}
+		return 0
+	}
 
 	const hasMutation =
 		args.archive ||
