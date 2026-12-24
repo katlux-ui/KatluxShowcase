@@ -1,12 +1,14 @@
 # [TASK-277-03] Fix remaining divergences in encryption skill docs
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: `.agents/skills/katlux-providers/providers/`
 - **Type**: `Documentation`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-19T15:56:18.617Z
+- **Updated**: 2026-12-24
+- **Closed At**: 2026-12-24T02:33:57.128Z
 
 ---
 
@@ -30,10 +32,16 @@ Five divergences remain inside `.agents/skills/katlux-providers/providers/`:
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
 
-- [ ] encryption-asymmetric.md notes that info is a per-call option on CECDHEncryptionProvider encrypt/decrypt rather than a constructor/factory option
-- [ ] encryption-key-management.md reencryptDataset example includes tokenVersion / blindIndex.version so validateReindexTokenVersioning does not throw ERR_REINDEX_TOKEN_VERSION_REQUIRED
-- [ ] encryption.md says 7 strict verification rules and v3 header framing protocol to match the pinning and streaming specs
-- [ ] encryption-field-level.md CFlatClientDataProvider example declares explicit blindIndexFields / trigramFields alongside hmacKey and searchIndex: true
-- [ ] No internal todo/task IDs added to public skill docs
+Updated the four encryption skill markdown docs under .agents/skills/katlux-providers/providers/ to match current source contracts (CECDHEncryptionProvider.ts per-call options?.info, validateReindexTokenVersioning in reencryptField.ts, CWebCryptoStreamCipher.ts v3 header framing, encryption-key-pinning.md 7 verification rules, and AEncryptedClientProvider._initSearchIndex explicit blindIndexFields/trigramFields). Verified via git diff; no internal task IDs added. Explicit waiver for npm run ai:check and npm run ai:test as this task only modified .agents/skills/ markdown files (no source, config, showcase, or test files changed).
+
+---
+
+## 4. Acceptance Criteria
+
+- [x] encryption-asymmetric.md notes that info is a per-call option on CECDHEncryptionProvider encrypt/decrypt rather than a constructor/factory option
+- [x] encryption-key-management.md reencryptDataset example includes tokenVersion / blindIndex.version so validateReindexTokenVersioning does not throw ERR_REINDEX_TOKEN_VERSION_REQUIRED
+- [x] encryption.md says 7 strict verification rules and v3 header framing protocol to match the pinning and streaming specs
+- [x] encryption-field-level.md CFlatClientDataProvider example declares explicit blindIndexFields / trigramFields alongside hmacKey and searchIndex: true
+- [x] No internal todo/task IDs added to public skill docs

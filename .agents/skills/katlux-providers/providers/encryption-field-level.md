@@ -58,7 +58,9 @@ const customerProvider = new CFlatClientDataProvider({
     hmacKey: async () => await useAuth().getHmacIndexKey(), // required for searchIndex; must differ from key
     kid: 'tenant-key-v1',
     fields: ['ssn', 'salary', 'creditCard'],
-    searchIndex: true // Enables search/filter on encrypted fields via CSearchIndex
+    searchIndex: true, // Enables search/filter on encrypted fields via CSearchIndex (requires explicit blindIndexFields, trigramFields, or rangeBuckets)
+    blindIndexFields: ['ssn'],
+    trigramFields: ['creditCard']
   }
 })
 
