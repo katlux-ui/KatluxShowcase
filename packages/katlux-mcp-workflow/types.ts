@@ -19,6 +19,12 @@ export interface ITaskExtraSection {
 	body: string
 }
 
+export interface ISubtaskEntry {
+	id: string
+	status: TCanonicalTaskStatus | string
+	title: string
+}
+
 export interface IParsedTask {
 	id: string
 	prefix: string
@@ -39,6 +45,8 @@ export interface IParsedTask {
 	milestone?: string
 	component?: string
 	assignee?: string
+	parentId?: string
+	subtasks?: ISubtaskEntry[]
 	problem: string
 	scope: string
 	acceptanceCriteria: ITaskCriterion[]
