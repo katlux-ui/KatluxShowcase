@@ -239,4 +239,57 @@ describe.each(CHART_COMPONENTS)('$name — DataProvider fetchAll & error surfaci
 		expect(wrapper.find('.custom-chart-error').exists()).toBe(false)
 		expect(wrapper.emitted('error')?.at(-1)).toEqual([null])
 	})
+
+	it('propagates non-fetchAll provider.error updates (alert UI, emit, hidden canvas) and recovers on Retry', async () => {
+		let listener: (() => void) | null = null
+		const mockProvider: any = {
+			pageData: SAMPLE_PAGE_ROWS,
+			loading: false,
+			initialLoad: false,
+			error: null,
+			subscribe: (cb: () => void) => {
+				listener = cb
+				return () => { listener = null }
+			},
+			refresh: vi.fn().mockImplementation(async () => {
+				mockProvider.error = null
+				mockProvider.pageData = SAMPLE_ALL_ROWS
+				listener?.()
+			})
+		}
+
+		const wrapper = mount(component, {
+			props: { ...props, dataProvider: mockProvider }
+		})
+		wrappers.push(wrapper)
+		await flushPromises()
+
+		expect(wrapper.find('.k-chart-error').exists()).toBe(false)
+		expect((wrapper.find('canvas').element as HTMLElement).style.display).not.toBe('none')
+
+		// Simulate reactive provider.error mutation without fetchAll
+		mockProvider.error = new Error('Provider load failed')
+		listener?.()
+		await flushPromises()
+
+		expect(wrapper.emitted('error')).toEqual([['Provider load failed']])
+		const errorBox = wrapper.find('.k-chart-error[role="alert"]')
+		expect(errorBox.exists()).toBe(true)
+		expect(errorBox.text()).toContain('Provider load failed')
+		expect((wrapper.find('canvas').element as HTMLElement).style.display).toBe('none')
+
+		// Pointer move during error fallback must not emit hover-point or show tooltip
+		await wrapper.trigger('mousemove', { clientX: 50, clientY: 50 })
+		expect(wrapper.emitted('hover-point')).toBeUndefined()
+		expect(wrapper.find('.k-chart-tooltip').exists()).toBe(false)
+
+		// Click Retry button -> calls refresh(), clears provider.error, and restores canvas
+		await errorBox.find('button').trigger('click')
+		await flushPromises()
+
+		expect(mockProvider.refresh).toHaveBeenCalledTimes(1)
+		expect(wrapper.emitted('error')).toEqual([['Provider load failed'], [null]])
+		expect(wrapper.find('.k-chart-error').exists()).toBe(false)
+		expect((wrapper.find('canvas').element as HTMLElement).style.display).not.toBe('none')
+	})
 })
