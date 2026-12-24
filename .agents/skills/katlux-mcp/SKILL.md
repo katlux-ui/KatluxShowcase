@@ -235,7 +235,22 @@ npm run tasks -- --milestones                          # Show active + archived 
 npm run tasks -- --milestones --active-only            # Hide milestones with 0 active tasks
 npm run tasks -- --id <ID>                             # Show full task details (active or archived)
 npm run tasks -- --json                                # Structured JSON output for scripting/CI
+
+# Console task mutations & migration
+npm run tasks -- <ID> --set-status in-progress         # Set status (todo, in-progress, paused, closed)
+npm run tasks -- <ID> --check-criterion 0 --notes "OK" # Check/uncheck criteria by index or text match
+npm run tasks -- <ID> --check-all --set-status closed --archive
+npm run tasks -- <ID> --set-milestone v1.0.0           # Move task to target milestone
+npm run tasks -- --migrate --dry-run                   # Preview Parent Task / ## Subtasks backfill
+npm run tasks -- --migrate                             # Apply idempotent Parent Task / ## Subtasks backfill
 ```
+
+Opt-in `--run-check` and `--run-test` flags execute project check/test commands during CLI mutations (off by default).
+
+### Parent/Subtask Sync & Criteria-to-Status Rules
+
+- Subtasks store `- **Parent Task**: \`<PARENT-ID>\`` and parent tasks keep a synchronized `## 3. Subtasks` checklist; creating or updating a subtask syncs its parent automatically.
+- Acceptance criteria and status stay synchronized: closing (`[x] CLOSED`) requires all criteria checked plus verification notes (or passing `--run-check`/`--run-test`).
 
 ### Recommended `AGENTS.md` Snippet
 

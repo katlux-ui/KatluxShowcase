@@ -84,7 +84,7 @@
 | `[TASK-301-01]` | `[x] CLOSED` | `pre-opensource` | @katlux/mcp-workflow | Add parent/subtask sync and criteria-to-status state machine in @katlux/mcp-workflow | [TASK-301-01](tasks/TASK-301-01-add-parent-subtask-sync-and-criteria-to-status-state-machine-in.md) |
 | `[TASK-301-02]` | `[x] CLOSED` | `pre-opensource` | @katlux/mcp-workflow | Extend katlux-tasks CLI with hierarchy view and task mutation commands | [TASK-301-02](tasks/TASK-301-02-extend-katlux-tasks-cli-with-hierarchy-view-and-task-mutation-co.md) |
 | `[TASK-301-03]` | `[x] CLOSED` | `pre-opensource` | @katlux/mcp-workflow | Add idempotent migration command and backfill existing active tasks | [TASK-301-03](tasks/TASK-301-03-add-idempotent-migration-command-and-backfill-existing-active-ta.md) |
-| `[TASK-301-04]` | `[ ] TODO` | `pre-opensource` | @katlux/mcp-workflow | Update @katlux/mcp-workflow docs, skills, and CLI help for console task management | [TASK-301-04](tasks/TASK-301-04-update-katlux-mcp-workflow-docs-skills-and-cli-help-for-console.md) |
+| `[TASK-301-04]` | `[x] CLOSED` | `pre-opensource` | @katlux/mcp-workflow | Update @katlux/mcp-workflow docs, skills, and CLI help for console task management | [TASK-301-04](tasks/TASK-301-04-update-katlux-mcp-workflow-docs-skills-and-cli-help-for-console.md) |
 
 ---
 

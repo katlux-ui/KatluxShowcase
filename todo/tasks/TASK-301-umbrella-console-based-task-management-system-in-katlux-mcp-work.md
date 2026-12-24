@@ -28,7 +28,7 @@ Turn @katlux/mcp-workflow and its katlux-tasks CLI into a git-native console tas
 - [x] **TASK-301-01**: Add parent/subtask sync and criteria-to-status state machine in @katlux/mcp-workflow (`[x] CLOSED`)
 - [x] **TASK-301-02**: Extend katlux-tasks CLI with hierarchy view and task mutation commands (`[x] CLOSED`)
 - [x] **TASK-301-03**: Add idempotent migration command and backfill existing active tasks (`[x] CLOSED`)
-- [ ] **TASK-301-04**: Update @katlux/mcp-workflow docs, skills, and CLI help for console task management (`[ ] TODO`)
+- [x] **TASK-301-04**: Update @katlux/mcp-workflow docs, skills, and CLI help for console task management (`[x] CLOSED`)
 
 ---
 

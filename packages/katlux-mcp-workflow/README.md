@@ -70,9 +70,28 @@ npx katlux-tasks <ID>
 
 # Output structured JSON for scripts or CI
 npm run tasks -- --json
+
+# Mutate task status, criteria, milestone, notes, or archive
+npm run tasks -- <ID> --set-status in-progress
+npm run tasks -- <ID> --check-criterion 0 --notes "Verified unit tests"
+npm run tasks -- <ID> --check-all --set-status closed --archive
+npm run tasks -- <ID> --set-milestone v1.0.0
+
+# Opt-in check/test execution during mutation (off by default)
+npm run tasks -- <ID> --check-all --set-status closed --run-check --run-test
+
+# Backfill Parent Task fields and ## Subtasks sections (idempotent)
+npm run tasks -- --migrate --dry-run
+npm run tasks -- --migrate
 ```
 
 Run `npx katlux-tasks --help` for all flags.
+
+### Parent/Subtask Sync & Criteria-to-Status Rules
+
+- **Parent/subtask linking**: Subtasks carry a `- **Parent Task**: \`<PARENT-ID>\`` metadata field, and parent tasks maintain a synchronized `## 3. Subtasks` checklist (`- [x] **<CHILD-ID>**: <title> (\`<status>\`)`). Creating or updating a subtask automatically updates its parent's `## 3. Subtasks` section.
+- **Criteria-to-status state machine**: Checking acceptance criteria on a `[ ] TODO` task advances it cleanly as work progresses; closing a task (`[x] CLOSED`) requires all acceptance criteria to be checked and verification notes (or an explicit opt-in `--run-check`/`--run-test` pass). Reopening or unchecking criteria keeps status consistent with remaining work.
+- **Idempotent migration**: Use `katlux-tasks --migrate` (preview with `--dry-run`) to backfill `Parent Task` fields and `## Subtasks` sections on existing task files.
 
 ## AI Agent Integration
 
