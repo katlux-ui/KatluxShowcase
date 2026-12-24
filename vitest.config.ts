@@ -125,6 +125,7 @@ export default defineConfig({
       '@katlux/block-charts': path.resolve(__dirname, './packages/katlux-block-charts/src/runtime'),
       '@katlux/block-ecommerce/types': path.resolve(__dirname, './packages/katlux-block-ecommerce/types.ts'),
       '@katlux/block-ecommerce': path.resolve(__dirname, './packages/katlux-block-ecommerce/src/runtime'),
+      '@katlux/preset-modern/types': path.resolve(__dirname, './packages/katlux-preset-modern/types.ts'),
       '@katlux/preset-modern': path.resolve(__dirname, './packages/katlux-preset-modern/src/runtime'),
       '@katlux/preset-dark/types': path.resolve(__dirname, './packages/katlux-preset-dark/types.ts'),
       '@katlux/preset-dark': path.resolve(__dirname, './packages/katlux-preset-dark/src/runtime'),

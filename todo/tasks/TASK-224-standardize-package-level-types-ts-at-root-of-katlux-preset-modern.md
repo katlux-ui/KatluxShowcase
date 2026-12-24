@@ -1,11 +1,12 @@
 # [TASK-224] Standardize package-level types.ts at root of @katlux/preset-modern
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-28T08:52:00.000Z
-- **Updated**: 2026-11-28
+- **Updated**: 2026-12-24
+- **Closed At**: 2026-12-24T00:31:32.573Z
 
 ---
 
@@ -22,8 +23,13 @@ Standardize package-level type placement by creating `packages/katlux-preset-mod
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
 
-- [ ] `packages/katlux-preset-modern/types.ts` exists at package root and is wired cleanly.
-- [ ] Docs, MCP manifests, and skills are updated if needed and `npm run ai:check` + `npm run ai:test` pass.
+Created packages/katlux-preset-modern/types.ts with ModuleOptions and all 11 component Props/Emits contracts, plus shared TButtonClassItem and TValidationState aliases. Wired package.json exports["./types"] and files, src/module.ts defineNuxtModule<ModuleOptions>, tsconfig.json, and vitest.config.ts. Updated all 11 preset-modern Vue components to import types from @katlux/preset-modern/types (removing unused IKDatatableAction import from KBulkActions.vue). Updated .agents/skills/katlux-presets/SKILL.md and apps/showcase/pages/developers/presets.vue. Verified with preset-modern build, npm run ai:check (13/13 targets, 0 errors), and npm run ai:test (523 files, 3838 tests passed).
 
+---
+
+## 4. Acceptance Criteria
+
+- [x] `packages/katlux-preset-modern/types.ts` exists at package root and is wired cleanly.
+- [x] Docs, MCP manifests, and skills are updated if needed and `npm run ai:check` + `npm run ai:test` pass.

@@ -42,7 +42,8 @@
 							│   └── index.ts             # Preset module registration
 							├── dist/                    # Compiled CSS runtime output
 							├── package.json
-							└── tsconfig.json
+							├── tsconfig.json
+							└── types.ts                 # ModuleOptions & component prop/emit contracts
 
 		KTabItem(title="Custom Presets & Scaffolding")
 			KGrid(direction="column" gap="lg")

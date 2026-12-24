@@ -106,66 +106,14 @@
 
 <script setup lang="ts">
 import { computed, useSlots } from 'vue'
-import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'
-import type { KDatatablePresetFilter, KDatatableSlot } from '@katlux/toolkit/types'
+import type { TDataRow } from '@katlux/providers'
+import type { KDatatableProps, KDatatableEmits } from '@katlux/preset-modern/types'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'
 
 const { t } = useKatluxI18n()
 
-const props = withDefaults(defineProps<{
-	dataProvider: ADataProvider
-	visibleFields?: Array<string> | null
-	rowActions?: Array<IKDatatableAction>
-	bulkActions?: Array<IKDatatableAction>
-	selectedRows?: TDataRow[]
-	selectAll?: boolean
-	selectAllScope?: 'page' | 'dataset'
-	unselectedRows?: TDataRow[]
-	currentPage?: number
-	pageSize?: number
-	effectivePageSize?: number
-	cellSlots?: Record<string, KDatatableSlot>
-	headerSlots?: Record<string, KDatatableSlot>
-	columnHeaders?: Record<string, string>
-	columnWidths?: Record<string, string>
-	emptyStateText?: string
-	emptyFilterStateText?: string
-	virtualScroll?: boolean
-	itemHeight?: number | ((row: TDataRow, index: number) => number)
-	viewportHeight?: number
-	buffer?: number
-	urlPageParam?: string
-	datatableItems?: TDataRow[]
-	inMemoryDatasetRows?: TDataRow[]
-	displayRows?: TDataRow[]
-	startIndex?: number
-	topSpacerHeight?: number
-	bottomSpacerHeight?: number
-	containerCssVars?: Record<string, string>
-	rowIdKey?: string
-	getRowKey?: (row: TDataRow | object | string | number | null | undefined, index: number) => string | number
-	isRowSelected?: (row: TDataRow | object | string | number) => boolean
-	isRowIndeterminate?: (row: TDataRow | object | string | number) => boolean
-	isAllSelected?: boolean
-	isIndeterminate?: boolean
-	handleSelectAll?: () => void
-	toggleRow?: (row: TDataRow | object | string | number) => void
-	focusedIndex?: number
-	handleKeyDown?: (e: KeyboardEvent) => void
-	bindContainerRef?: (el: unknown) => void
-	onScroll?: (e: Event | UIEvent) => void
-	isLoading?: boolean
-	error?: unknown
-	retry?: () => Promise<void> | void
-	dpRowCount?: number
-	dpFilter?: KDatatablePresetFilter | null
-	dpFields?: string[]
-	activeFilter?: KDatatablePresetFilter | null
-	isCellEncrypted?: (val: unknown) => boolean
-	setCurrentPage?: (page: number) => void
-	setPageSize?: (size: number) => void
-}>(), {
+const props = withDefaults(defineProps<KDatatableProps>(), {
 	visibleFields: null,
 	rowActions: () => [],
 	bulkActions: () => [],
@@ -218,12 +166,7 @@ const props = withDefaults(defineProps<{
 	setPageSize: undefined
 })
 
-const emit = defineEmits<{
-	(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void
-	(e: 'update:selectAll', value: boolean): void
-	(e: 'update:selectAllScope', value: 'page' | 'dataset'): void
-	(e: 'update:currentPage' | 'update:pageSize', value: number): void
-}>()
+const emit = defineEmits<KDatatableEmits>()
 
 const onUpdateCurrentPage = (page: number) => {
 	if (props.setCurrentPage) {

@@ -57,27 +57,12 @@ nav.k-pagination-modern(v-if="totalPages > 1" :aria-label="t('Pagination Navigat
 </template>
 
 <script setup lang="ts">
-import type { ADataProvider } from '@katlux/providers'
+import type { KPaginationProps } from '@katlux/preset-modern/types'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const { t } = useKatluxI18n()
 
-defineProps<{
-	dp?: ADataProvider
-	currentPage: number
-	totalPages: number
-	getPageHref: (page: number) => string | undefined
-	visiblePages: number[]
-	showPrevButton: boolean
-	showNextButton: boolean
-	showFirstEllipsis: boolean
-	showLastEllipsis: boolean
-	pageClicked: (item: number) => void
-	goToPrev: () => void
-	goToNext: () => void
-	goToFirst: () => void
-	goToLast: () => void
-}>()
+defineProps<KPaginationProps>()
 </script>
 
 <style lang="scss" scoped>

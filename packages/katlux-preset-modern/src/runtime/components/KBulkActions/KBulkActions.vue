@@ -39,23 +39,14 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { CFlatClientDataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'
+import type { KBulkActionsProps, KBulkActionsEmits } from '@katlux/preset-modern/types'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const { t } = useKatluxI18n()
 
-const props = defineProps<{
-	bulkActions: IKDatatableAction[]
-	selectedRows: TDataRow[]
-	selectAll: boolean
-	selected?: IKDatatableAction | null
-	dp: CFlatClientDataProvider
-	doAction: (action: IKDatatableAction | null | undefined) => void
-}>()
+const props = defineProps<KBulkActionsProps>()
 
-const emit = defineEmits<{
-	(e: 'update:selected', value: IKDatatableAction | null | undefined): void
-}>()
+const emit = defineEmits<KBulkActionsEmits>()
 
 const internalSelected = computed({
 	get: () => props.selected,
