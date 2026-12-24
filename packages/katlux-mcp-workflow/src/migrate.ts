@@ -1,7 +1,7 @@
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { createWorkspaceFS } from '@katlux/mcp-core'
-import { loadActiveTasks, syncTodoIndex } from './indexManager.js'
-import { extractIdParts, normalizeTaskStatus, serializeCanonicalTask } from './parser.js'
+import { getTodoPaths, loadActiveTasks, syncTodoIndex } from './indexManager.js'
+import { extractIdParts, normalizeTaskStatus, parseTaskMarkdown, serializeCanonicalTask } from './parser.js'
 import type {
 	IMigrationChange,
 	IMigrationOptions,
@@ -9,6 +9,32 @@ import type {
 	IParsedTask,
 	ISubtaskEntry
 } from '@katlux/mcp-workflow/types'
+
+function loadArchivedTasks(root: string): IParsedTask[] {
+	const fs = createWorkspaceFS(root)
+	const { archiveDir } = getTodoPaths(root)
+	if (!fs.exists(archiveDir)) return []
+
+	const results: IParsedTask[] = []
+	const walk = (dir: string) => {
+		for (const entry of fs.readdir(dir)) {
+			const full = join(dir, entry.name)
+			if (entry.isDirectory()) {
+				walk(full)
+			} else if (
+				entry.isFile() &&
+				entry.name.endsWith('.md') &&
+				entry.name.toUpperCase() !== 'README.MD' &&
+				entry.name.toUpperCase() !== 'INDEX.MD'
+			) {
+				const raw = fs.readFile(full, 'utf-8')
+				results.push(parseTaskMarkdown(raw, full, root))
+			}
+		}
+	}
+	walk(archiveDir)
+	return results
+}
 
 /**
  * Infers the canonical parent ID for a subtask ID (e.g. `TASK-277-01` -> `TASK-277`).
@@ -33,7 +59,7 @@ function subtasksEqual(a: ISubtaskEntry[] | undefined, b: ISubtaskEntry[]): bool
 }
 
 /**
- * Idempotently migrates active tasks in `todo/tasks/`:
+ * Idempotently migrates active and archived tasks in `todo/tasks/` and `todo/archive/`:
  * 1. Detects subtasks by ID pattern (e.g. `TASK-277-01` -> `TASK-277`) and populates `Parent Task` (`parentId`).
  * 2. Populates or updates the `## Subtasks` section with current statuses on all parent/umbrella tasks.
  */
@@ -41,7 +67,9 @@ export function migrateActiveTasks(cwd?: string, options: IMigrationOptions = {}
 	const root = resolve(cwd || process.cwd())
 	const dryRun = Boolean(options.dryRun)
 	const fs = createWorkspaceFS(root)
-	const tasks = loadActiveTasks(root)
+	const activeTasks = loadActiveTasks(root)
+	const archivedTasks = loadArchivedTasks(root)
+	const tasks = [...activeTasks, ...archivedTasks]
 
 	const taskById = new Map<string, IParsedTask>()
 	for (const task of tasks) {

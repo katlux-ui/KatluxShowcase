@@ -5,6 +5,7 @@
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: npm packages and GitHub repository settings
 - **Type**: `Release`
+- **Parent Task**: `TASK-252`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T21:26:10.960Z

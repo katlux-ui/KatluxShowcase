@@ -34,7 +34,18 @@ Long-running gate task. Keep it open and tick criteria as subtasks close. Do not
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Subtasks
+
+- [x] **TASK-252-01**: Open-source readiness: review all markdown docs and add community files (`[x] CLOSED`)
+- [x] **TASK-252-02**: Open-source readiness: secret, history and privacy scans and public-content decisions (`[x] CLOSED`)
+- [x] **TASK-252-03**: Open-source readiness: dependency, licence, npm and GitHub supply-chain checks (`[x] CLOSED`)
+- [x] **TASK-252-04**: Open-source readiness: land or defer open security tasks and re-run security review (`[x] CLOSED`)
+- [x] **TASK-252-05**: Open-source readiness: documented and tested encryption migration across Katlux versions (`[x] CLOSED`)
+- [x] **TASK-252-06**: Open-source readiness: clean-clone verification, release dry-run and launch sign-off (`[x] CLOSED`)
+
+---
+
+## 5. Acceptance Criteria
 
 - [x] Documentation and community files subtask complete
 - [x] Secret, history and privacy scans subtask complete

@@ -5,6 +5,7 @@
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: eslint
 - **Type**: `Refactor`
+- **Parent Task**: `TASK-193`
 - **Related Tasks**: TASK-193-02
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-09T20:52:03.863Z

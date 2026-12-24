@@ -5,6 +5,7 @@
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: `.agents/skills/katlux-providers/providers/`
 - **Type**: `Documentation`
+- **Parent Task**: `TASK-277`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-19T15:56:18.617Z
 - **Updated**: 2026-12-24

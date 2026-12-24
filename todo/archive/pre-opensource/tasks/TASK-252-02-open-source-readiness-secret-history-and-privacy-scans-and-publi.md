@@ -5,6 +5,7 @@
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: Repository history and tracked files
 - **Type**: `Release`
+- **Parent Task**: `TASK-252`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T21:26:10.750Z

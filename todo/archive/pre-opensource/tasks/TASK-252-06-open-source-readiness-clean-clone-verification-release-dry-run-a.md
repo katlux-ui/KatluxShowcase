@@ -5,6 +5,7 @@
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: Release pipeline and showcase site
 - **Type**: `Release`
+- **Parent Task**: `TASK-252`
 - **Related Tasks**: TASK-248, TASK-300
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T21:26:11.587Z

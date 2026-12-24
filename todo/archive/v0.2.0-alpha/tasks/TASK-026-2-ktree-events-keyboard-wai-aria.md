@@ -1,24 +1,37 @@
-# [TASK-026-2] KTree — Global → Preset Event Binding & WAI-ARIA Keyboard Accessibility
+# [TASK-026-02] KTree — Global → Preset Event Binding & WAI-ARIA Keyboard Accessibility
 
-- **Status**: `[x] COMPLETED`
+- **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Parent Epic**: [`TASK-026`](./TASK-026-toolkit-component-behavior-tests.md)
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/toolkit` (`KTree`, `KTree.logic.ts`), `@katlux/preset-modern`
+- **Parent Task**: `TASK-026`
+- **Related Tasks**: `[BUG-012]`, `[BUG-013]`
 - **Assignee**: Antigravity
-- **Depends on**: `[BUG-012]`, `[BUG-013]`
 
 ---
 
-## Description
+## 1. Objective
+
 Validate end-to-end event propagation between `KTree.global.vue` and its preset implementations (`KTree.vue`), and ensure full keyboard navigation compliance with the WAI-ARIA Tree View pattern.
 
 Mount `KTree.global.vue` with the real default preset and a real `CTreeClientDataProvider`.
 
-## Target Test Files
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Target Test Files
+
 - `tests/toolkit/KTree.events.test.ts` (14 passing tests)
 
-## Test Cases
+---
+
+## 4. Test Cases
+
 ### 1. Event Propagation
 - [x] Clicking a node makes the consumer receive, **exactly once each and in order**: `update:modelValue`, `update:selectedNode`, `select`, `node-click`, each with the node payload.
 - [x] Clicking the toggle chevron makes the consumer receive `node-toggle` **exactly once** and `update:expandedNodes` with a `Set` or array containing the id.
@@ -37,12 +50,10 @@ Mount `KTree.global.vue` with the real default preset and a real `CTreeClientDat
 - [x] No double tab stops from inner `role="region"` with `tabindex="0"`.
 - [x] Focus stays visible in virtual mode (e.g. `End` on 5,000-node tree scrolls to last node and sets `document.activeElement`).
 
-## Acceptance Criteria
-- [x] Concrete tests passing without flaky assertions or tautologies (`14/14` passed in `tests/toolkit/KTree.events.test.ts`).
-- [x] Keyboard handlers for `ArrowRight`, `ArrowLeft`, `ArrowDown`, `ArrowUp`, `Home`, `End`, `Enter`, and `Space` verified with `@keydown.stop` and roving tabindex.
-- [x] Documented keyboard additions in showcase docs (`apps/showcase/pages/components/tree.vue`) and `katlux-components` skill (`.agents/skills/katlux-components/SKILL.md`).
+---
 
-## Resolution Summary
+## 5. Resolution Summary
+
 1. **Event Emission & Forwarding Pipeline**:
    - In `packages/katlux-toolkit/src/runtime/components/KTree/KTree.logic.ts`, synchronized `props.expandedNodes` bidirectionally with `props.dataProvider.expandedNodes` (invalidating visible caches and triggering `updatePageData()` and `notify()`).
    - Standardized `selectNode` to emit in strict order: `update:modelValue` -> `update:selectedNode` -> `select` -> `node-click`.
@@ -61,3 +72,11 @@ Mount `KTree.global.vue` with the real default preset and a real `CTreeClientDat
 4. **Documentation**:
    - Updated `.agents/skills/katlux-components/SKILL.md` with complete KTree props, events, slots, and WAI-ARIA keyboard navigation table.
    - Updated showcase documentation in `apps/showcase/pages/components/tree.vue` with `#node` slot and dedicated WAI-ARIA Keyboard Navigation table.
+
+---
+
+## 6. Acceptance Criteria
+
+- [x] Concrete tests passing without flaky assertions or tautologies (`14/14` passed in `tests/toolkit/KTree.events.test.ts`).
+- [x] Keyboard handlers for `ArrowRight`, `ArrowLeft`, `ArrowDown`, `ArrowUp`, `Home`, `End`, `Enter`, and `Space` verified with `@keydown.stop` and roving tabindex.
+- [x] Documented keyboard additions in showcase docs (`apps/showcase/pages/components/tree.vue`) and `katlux-components` skill (`.agents/skills/katlux-components/SKILL.md`).

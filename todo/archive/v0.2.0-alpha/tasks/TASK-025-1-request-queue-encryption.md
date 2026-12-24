@@ -1,28 +1,44 @@
-# [TASK-025-1] Request Queue × Encryption Integration Tests
+# [TASK-025-01] Request Queue × Encryption Integration Tests
 
-- **Status**: `[x] COMPLETED`
+- **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Parent Epic**: [`TASK-025`](./TASK-025-provider-security-integration-tests.md)
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/providers` / `RequestProvider`, `RequestQueue`
+- **Parent Task**: `TASK-025`
+- **Related Tasks**: [BUG-012]
 - **Assignee**: Antigravity
-- **Depends on**: `[BUG-012]`
 
 ---
 
-## Description
+## 1. Objective
+
 Prove that outbound request payload encryption and offline request queueing work securely together without leaking key material or plaintext data into persistent queue storage, during flush, or in dead-letter queues.
 
-## Source References
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Source References
+
 - [RequestProvider.ts:340-372](../../../../packages/katlux-providers/services/RequestProvider/RequestProvider.ts#L340-L372) (`encrypt-then-enqueue`)
 - [RequestQueue.ts:74-134](../../../../packages/katlux-providers/services/RequestProvider/RequestQueue.ts#L74-L134) (`sanitizeOptions`)
 - [RequestQueue.ts:~505](../../../../packages/katlux-providers/services/RequestProvider/RequestQueue.ts#L505) (`executeRequest`)
 - Existing baseline: [RequestQueue.security.spec.ts:149](../../../../packages/katlux-providers/services/RequestProvider/RequestQueue.security.spec.ts#L149) (Memory backend only)
 
-## Target Test File
+---
+
+## 4. Target Test File
+
 - [RequestQueue.encryption.spec.ts](../../../../packages/katlux-providers/services/RequestProvider/RequestQueue.encryption.spec.ts)
 
-## Test Cases
+---
+
+## 5. Test Cases
+
 - [x] **Key material never persisted.** After enqueue, `JSON.stringify(await adapter.loadQueue())` must not contain the configured `key` string, passphrase, `privateKey` / `recipientPrivateKey` PEM/JWK, or the word `encryption`. (`sanitizeOptions` whitelists `method|headers|query|body`; this test locks that in.)
 - [x] **All storage backends.** Parametrize the PII-absence assertion over `EQueueStorage.Memory`, `LocalStorage` (inspect `localStorage` raw values) and `IndexedDB` (use `fake-indexeddb`, then read the object store directly).
 - [x] **Round-trip decrypt at the receiver.** Capture the flushed body from the `$fetch` mock and decrypt it with a provider configured with the same key and context (`url`, `method`). Plaintext must be restored.
@@ -33,12 +49,10 @@ Prove that outbound request payload encryption and offline request queueing work
 - [x] **Binary / FormData bodies.** Assert queue behavior when body is `FormData` / `Blob` (documented as `[BUG-014]` silent data loss due to `JSON.stringify` serialization).
 - [x] **Header regeneration + encryption together.** `setHeaderProvider` injects `Authorization` at flush time, and the body remains original ciphertext (no double encryption).
 
-## Acceptance Criteria
-- [x] All 12 test cases in `RequestQueue.encryption.spec.ts` pass without flaky behavior.
-- [x] Mutation check recorded: Temporarily changed line 351 in `RequestProvider.ts` to `if (false && ...)`; 9 out of 12 tests went RED immediately.
-- [x] No conditional assertions or `expect(true).toBe(true)`.
+---
 
-## Resolution & Mutation Check
+## 6. Resolution & Mutation Check
+
 - **Tests Added**: 12 comprehensive integration tests in `RequestQueue.encryption.spec.ts`.
 - **Bugs Discovered & Filed**:
   - `[BUG-014]`: Silent data loss when enqueuing `FormData` / `Blob` bodies.
@@ -46,3 +60,11 @@ Prove that outbound request payload encryption and offline request queueing work
 - **Code Fix**:
   - `RequestProvider.ts`: Updated `buildEncryptionContext` to forward `aad: encOptions.aad`.
 - **Mutation Tested**: Line 351 of `RequestProvider.ts` (`if (encOptions?.enabled && ...)`). Mutating this condition to `false` caused 9 test failures across PII, round-trip, AAD, fields, and dead-letter checks.
+
+---
+
+## 7. Acceptance Criteria
+
+- [x] All 12 test cases in `RequestQueue.encryption.spec.ts` pass without flaky behavior.
+- [x] Mutation check recorded: Temporarily changed line 351 in `RequestProvider.ts` to `if (false && ...)`; 9 out of 12 tests went RED immediately.
+- [x] No conditional assertions or `expect(true).toBe(true)`.

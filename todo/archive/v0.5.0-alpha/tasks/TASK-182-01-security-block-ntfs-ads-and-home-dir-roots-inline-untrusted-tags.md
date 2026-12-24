@@ -5,6 +5,7 @@
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/mcp-core
 - **Type**: `Security`
+- **Parent Task**: `TASK-182`
 - **Related Tasks**: TASK-180
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T13:59:12.714Z

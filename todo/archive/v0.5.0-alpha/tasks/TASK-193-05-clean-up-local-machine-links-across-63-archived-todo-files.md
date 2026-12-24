@@ -5,6 +5,7 @@
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: todo/archive
 - **Type**: `Maintenance`
+- **Parent Task**: `TASK-193`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-09T18:37:48.385Z

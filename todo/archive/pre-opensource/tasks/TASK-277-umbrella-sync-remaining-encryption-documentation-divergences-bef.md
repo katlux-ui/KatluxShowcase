@@ -30,7 +30,15 @@ All three subtasks completed and committed: TASK-277-01 (202e6021), TASK-277-02 
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Subtasks
+
+- [x] **TASK-277-01**: Sync encryption APIs, signatures, and PBKDF2 defaults in MCP manifests (`[x] CLOSED`)
+- [x] **TASK-277-02**: Update stale PBKDF2 defaults and CKeyManager signatures in JSDocs and showcase pages (`[x] CLOSED`)
+- [x] **TASK-277-03**: Fix remaining divergences in encryption skill docs (`[x] CLOSED`)
+
+---
+
+## 5. Acceptance Criteria
 
 - [x] All remaining encryption skill doc divergences are fixed
 - [x] Stale PBKDF2 default references in provider JSDocs and showcase docs are updated to 600,000 and CKeyManager showcase signatures match implementation

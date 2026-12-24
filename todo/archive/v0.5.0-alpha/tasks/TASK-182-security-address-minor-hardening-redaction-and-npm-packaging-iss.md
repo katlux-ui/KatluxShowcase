@@ -1,6 +1,6 @@
 # [TASK-182] Security: Address minor hardening, redaction, and npm packaging issues
 
-- **Status**: `[x] DONE`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/mcp-core` & `@katlux/mcp-*`
@@ -40,7 +40,14 @@ Split into single-concern `v0.5.0-opensource` subtasks per `rules.md`:\n- `TASK-
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Subtasks
+
+- [x] **TASK-182-01**: Security: Block NTFS ADS and home-dir roots, inline untrusted tags, and expand redaction (`[x] CLOSED`)
+- [x] **TASK-182-02**: Deprecate legacy @katlux/mcp on npm and align katlux-ai-init version pinning (`[x] CLOSED`)
+
+---
+
+## 5. Acceptance Criteria
 
 - [x] Windows NTFS Alternate Data Streams (`::$DATA`, e.g. `.npmrc::$DATA`) are blocked by the path blacklist.
 - [x] Untrusted content markers are included inline in the text rather than only in an out-of-band field.

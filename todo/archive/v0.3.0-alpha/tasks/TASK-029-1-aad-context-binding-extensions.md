@@ -1,16 +1,27 @@
-# [TASK-029-1] Context-Bound AEAD & Dynamic AAD Extensions (`aadFields`, `aad` callback)
+# [TASK-029-01] Context-Bound AEAD & Dynamic AAD Extensions (`aadFields`, `aad` callback)
 
-- **Status**: `[x] COMPLETED`
+- **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Parent Epic**: [`TASK-029`](./TASK-029-rogue-admin-crypto-hardening-epic.md)
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` (`AEncryptionProvider`, `types.ts`, `DataProvider`)
+- **Parent Task**: `TASK-029`
 - **Assignee**: Antigravity
-- **Source Reference**: Security Review Item K1
 
 ---
 
-## Rogue-Admin Threat Model & Gaps Closed
+## 1. Objective
+
+_No objective provided._
+
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Rogue-Admin Threat Model & Gaps Closed
 
 In current Katlux providers, Authenticated Additional Data (AAD) for encrypted fields binds only:
 `aad:${baseAad}|record:${recordId}|req:${method}:${url}|field:${field}`
@@ -22,7 +33,7 @@ Because the AAD does not incorporate surrounding record context or foreign keys,
 
 ---
 
-## Technical Specification & API Changes
+## 4. Technical Specification & API Changes
 
 ### 1. Type Definitions (`types.ts`)
 Extend `IProviderEncryptionOptions` and `IEncryptionContext`:
@@ -62,20 +73,18 @@ Update `_bindFieldAad(data: any, field: string, options?: IEncryptionContext)`:
 
 ---
 
-## Acceptance Criteria
+## 5. Verification
+
+- Test file: `packages/katlux-providers/services/EncryptionProvider/aad-context-binding.spec.ts`
+- Command: `npx vitest run packages/katlux-providers/services/EncryptionProvider/aad-context-binding.spec.ts`
+
+---
+
+## 6. Acceptance Criteria
+
 - [x] `aadFields: string[]` binds specified record properties deterministically into AES-GCM AAD.
 - [x] Modifying any bound sibling field in `data` (e.g. changing `contact_id: 1` to `contact_id: 2`) causes AES-GCM tag verification failure on decryption.
 - [x] Modifying a bound `version` column causes decryption rejection (tamper detection against stale version injection).
 - [x] Dynamic callback `aad: (record, field) => string` is evaluated per record and bound into the cipher operation.
 - [x] Backward compatibility: when neither `aadFields` nor dynamic `aad` callback is configured, default AAD behavior is preserved.
 - [x] Unit & integration tests in `packages/katlux-providers/services/EncryptionProvider/` asserting:
-  - Successful roundtrip with `aadFields`.
-  - Decryption failure when sibling foreign key is modified.
-  - Decryption failure when bound version is rolled back.
-  - Correct execution across array batches and single-object records.
-
----
-
-## Verification
-- Test file: `packages/katlux-providers/services/EncryptionProvider/aad-context-binding.spec.ts`
-- Command: `npx vitest run packages/katlux-providers/services/EncryptionProvider/aad-context-binding.spec.ts`

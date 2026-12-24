@@ -5,6 +5,7 @@
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/mcp-helper` (`packages/katlux-mcp-helper/**`)
 - **Type**: `Documentation`
+- **Parent Task**: `TASK-277`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-19T15:56:13.460Z
 - **Updated**: 2026-12-24

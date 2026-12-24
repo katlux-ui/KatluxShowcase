@@ -1,22 +1,34 @@
-# [TASK-057-5] Phase 2: SQL DDL, Embedded SQL, NoSQL Collections & Route-to-Database Linking (`scope: 'sql'`)
+# [TASK-057-05] Phase 2: SQL DDL, Embedded SQL, NoSQL Collections & Route-to-Database Linking (`scope: 'sql'`)
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / Completes the Cross-Stack Chain)`
-- **Parent Epic**: [`TASK-057`](./TASK-057-mcp-project-introspection-epic.md)
-- **Depends On**: `TASK-057-3`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` (`src/introspection/analyzers/sql.ts`, `src/tools/inspectProject.ts`)
+- **Parent Task**: `TASK-057`
+- **Related Tasks**: TASK-057-3
 - **Assignee**: Unassigned
 
 ---
 
-## 1. Goal
+## 1. Objective
+
+_No objective provided._
+
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Goal
 
 Extend the slice chain to **UI → Provider → API → Database (SQL Tables & NoSQL Collections)**, so the AI uses real table, column, and collection/document field names instead of guessing them.
 
 ---
 
-## 2. Deliverables
+## 4. Deliverables
 
 ### 2.1 `.sql` schema extraction
 - Lightweight tokenizer/regex (no full SQL parser dependency). Comments and string literals are stripped first via `identifiersOnly` (TASK-057-1).
@@ -43,20 +55,20 @@ Extend the slice chain to **UI → Provider → API → Database (SQL Tables & N
 
 ---
 
-## 3. Security Rules (Non-Negotiable)
+## 5. Security Rules (Non-Negotiable)
 
 - Output contains **identifiers only**: table, collection, column, field, index, view names and types. Never string literals, numeric values from `VALUES`, document seed payloads, comments, or full query strings.
 - Denylisted dump files (`*dump*.sql`, `*.dump`, `*.bak`, `*.sqlite`, `*.db`) are never read (TASK-057-1).
 
 ---
 
-## 4. Non-Goals
+## 6. Non-Goals
 
 - Full SQL execution-plan analysis or connecting to a live database.
 
 ---
 
-## 5. Acceptance Criteria
+## 7. Acceptance Criteria
 
 - [x] Fixture tests with PostgreSQL, MySQL and SQLite DDL samples (`CREATE TABLE` + `ALTER TABLE` annotations).
 - [x] Fixture tests with NoSQL operations (`db.collection('...')`, Firestore `.collection('...')`, Redis key prefixes).
@@ -64,4 +76,3 @@ Extend the slice chain to **UI → Provider → API → Database (SQL Tables & N
 - [x] Embedded SQL and NoSQL detection with correct `file:line` and table/collection names.
 - [x] Route → DB edges appear in `slice` output for scenarios S2 and S3.
 - [x] `npm run ai:check` 0 errors; `npm run ai:test` passes.
-

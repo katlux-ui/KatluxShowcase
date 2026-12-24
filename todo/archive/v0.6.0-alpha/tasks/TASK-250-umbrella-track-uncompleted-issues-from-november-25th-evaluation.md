@@ -27,7 +27,16 @@ Track completion of BUG-124..BUG-132 and TASK-236..TASK-249 from the November 25
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Subtasks
+
+- [x] **TASK-250-01**: Unify KDatatable and KDataIterator virtual dataset, selection, and pagination into headless logic layer (`[x] CLOSED`)
+- [x] **TASK-250-02**: Emit update:currentPage and update:modelValue on urlPageParam navigation in controlled KPagination (`[x] CLOSED`)
+- [x] **TASK-250-03**: Unify KDatatable virtual dataset, selection, and controlled pagination into headless logic layer (`[x] CLOSED`)
+- [x] **TASK-250-04**: Unify KDataIterator virtual dataset, selection, and controlled pagination into headless logic layer (`[x] CLOSED`)
+
+---
+
+## 5. Acceptance Criteria
 
 - [x] BUG-124: Fix options-object constructor recipes in encryption MCP manifest and extend recipe guard test
 - [x] BUG-125: Embed PBKDF2 iterations in stream cipher header and restore legacy v1 310k decryption compatibility

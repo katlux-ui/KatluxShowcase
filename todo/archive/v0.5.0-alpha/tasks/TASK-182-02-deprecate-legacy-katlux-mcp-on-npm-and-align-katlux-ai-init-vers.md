@@ -1,10 +1,11 @@
 # [TASK-182-02] Deprecate legacy @katlux/mcp on npm and align katlux-ai-init version pinning
 
-- **Status**: `[x] DONE`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/toolkit & @katlux/mcp-*
 - **Type**: `Bugfix`
+- **Parent Task**: `TASK-182`
 - **Related Tasks**: TASK-187
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T13:59:12.818Z

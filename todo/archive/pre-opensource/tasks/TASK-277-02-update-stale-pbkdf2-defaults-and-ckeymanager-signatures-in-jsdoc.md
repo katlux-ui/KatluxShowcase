@@ -5,6 +5,7 @@
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/providers` JSDocs & `apps/showcase` pages
 - **Type**: `Documentation`
+- **Parent Task**: `TASK-277`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-19T15:56:13.638Z
 - **Updated**: 2026-12-24

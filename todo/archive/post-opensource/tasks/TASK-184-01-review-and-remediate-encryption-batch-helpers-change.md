@@ -5,6 +5,7 @@
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/**`)
 - **Type**: `Bugfix / Audit`
+- **Parent Task**: `TASK-184`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-29T01:40:00.000Z
 - **Updated**: 2026-11-29
