@@ -92,8 +92,8 @@ KTabs
 						tr
 							td generateAccountDataKey
 							td
-								code generateAccountDataKey(extractable?: boolean): Promise&lt;CryptoKey&gt;
-							td Generates a 256-bit AES-GCM Account Data Encryption Key (ADEK) for multi-user tenant storage. Defaults to non-extractable (extractable: false) for defense against exfiltration.
+								code generateAccountDataKey(length?: 128 | 192 | 256, extractable?: boolean): Promise&lt;CryptoKey&gt;
+							td Generates a 128-, 192-, or 256-bit (default 256-bit) AES-GCM Account Data Encryption Key (ADEK) for multi-user tenant storage. Defaults to non-extractable (extractable: false) for defense against exfiltration.
 						tr
 							td exportAESKey
 							td
@@ -167,7 +167,7 @@ KTabs
 						tr
 							td rewrapAccountKeyForUser
 							td
-								code rewrapAccountKeyForUser(wrappedKeyBase64: string, myPrivateKey: CryptoKey, recipientPublicKey: CryptoKey, algorithm?: RsaHashedImportParams | AlgorithmIdentifier): Promise&lt;string&gt;
+								code rewrapAccountKeyForUser(wrappedKeyBase64: string, myPrivateKey: CryptoKey, recipientPublicKey: CryptoKey): Promise&lt;string&gt;
 							td Atomically decrypts and re-wraps an Account Data Encryption Key (ADEK) for a new user without ever exposing the raw extractable symmetric key to caller application memory. Guarantees memory zeroization via #[code finally].
 						tr
 							td deriveKey
@@ -236,7 +236,7 @@ KTabs
 						tr
 							td verifyGrant
 							td
-								code verifyGrant(signedGrant: ISignedGrant, granterPublicKey: CryptoKey, options?: { expectedGranteeId?: string }): Promise&lt;boolean&gt;
+								code verifyGrant(signedGrant: ISignedGrant, granterPublicKey: CryptoKey, options?: IVerifyGrantOptions): Promise&lt;boolean&gt;
 							td Verifies authenticity, integrity, and granter key fingerprint of an access grant, defeating key-substitution attacks.
 
 			KPanel

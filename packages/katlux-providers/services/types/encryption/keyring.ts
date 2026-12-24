@@ -163,7 +163,7 @@ export interface IRekeyKeypairParams {
 	newPassphrase: string
 	/** Current salt used for PBKDF2 stretching */
 	currentSalt: string | Uint8Array
-	/** KDF options for stretching current passphrase (defaults to 310,000 iterations, SHA-256) */
+	/** KDF options for stretching current passphrase (defaults to 600,000 iterations, SHA-256) */
 	kdfOptions?: IDeriveAuthAndEncryptionOptions
 	/** Optional upgraded KDF options for stretching new passphrase (e.g. higher iteration count) */
 	newKdfOptions?: IDeriveAuthAndEncryptionOptions

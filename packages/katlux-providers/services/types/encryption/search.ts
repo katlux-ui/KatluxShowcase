@@ -389,7 +389,7 @@ export interface IReencryptBatchOptions<TRow = TDataRow> extends INormalizeOptio
 	abortOnError?: boolean
 	/** Key derivation algorithm for string passphrases (default: 'pbkdf2') */
 	kdf?: 'pbkdf2' | 'hkdf' | 'none'
-	/** PBKDF2 iterations for string passphrases (default: 310,000) */
+	/** PBKDF2 iterations for string passphrases (default: 600,000) */
 	kdfIterations?: number
 	/** Optional salt for string passphrases (default: random 16 bytes per target key) */
 	kdfSalt?: string | Uint8Array
