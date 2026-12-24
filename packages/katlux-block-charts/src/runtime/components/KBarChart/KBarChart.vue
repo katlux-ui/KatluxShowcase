@@ -287,6 +287,11 @@ onMounted(async () => {
 })
 
 const onMouseMove = (e: MouseEvent) => {
+	if (dataError.value) {
+		setHovered(-1)
+		hideTooltip()
+		return
+	}
 	onViewportMouseMove(e)
 	if (isDragging.value) {
 		setHovered(-1)

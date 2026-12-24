@@ -8,6 +8,7 @@
 - **Related Tasks**: TASK-241
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-22T23:14:22.307Z
+- **Updated**: 2026-12-24
 
 ---
 
@@ -26,7 +27,7 @@ Track minor non-blocking follow-up observations identified while verifying chart
 
 ## 3. Subtasks
 
-- [ ] **TASK-297-01**: Early-return in chart onMouseMove handlers when dataError is set (`[ ] TODO`)
+- [x] **TASK-297-01**: Early-return in chart onMouseMove handlers when dataError is set (`[x] CLOSED`)
 - [ ] **TASK-297-02**: Add non-fetchAll provider.error integration tests for all 6 chart components (`[ ] TODO`)
 - [ ] **TASK-297-03**: Align KBarChart and KScatterChart maxZoom defaults in manifests and docs (`[ ] TODO`)
 - [ ] **TASK-297-04**: Add Server Provider Full-Dataset & Opt-Out callout to remaining 4 chart skill docs (`[ ] TODO`)

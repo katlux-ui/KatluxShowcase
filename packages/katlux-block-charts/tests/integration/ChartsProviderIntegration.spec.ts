@@ -187,6 +187,11 @@ describe.each(CHART_COMPONENTS)('$name — DataProvider fetchAll & error surfaci
 		expect(errorBox.text()).toContain('Chart query failed')
 		expect((wrapper.find('canvas').element as HTMLElement).style.display).toBe('none')
 
+		// Pointer move during error fallback must not emit hover-point or show tooltip
+		await wrapper.trigger('mousemove', { clientX: 50, clientY: 50 })
+		expect(wrapper.emitted('hover-point')).toBeUndefined()
+		expect(wrapper.find('.k-chart-tooltip').exists()).toBe(false)
+
 		// Click Retry button -> calls reload(), clears error, and renders canvas again
 		shouldFail = false
 		await errorBox.find('button').trigger('click')

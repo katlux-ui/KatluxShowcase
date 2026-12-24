@@ -306,6 +306,11 @@ const hoveredPoints = computed(() => {
 })
 
 const onMouseMove = (e: MouseEvent) => {
+	if (dataError.value) {
+		setHovered(-1)
+		hideTooltip()
+		return
+	}
 	onViewportMouseMove(e)
 	
 	if (isDragging.value) {

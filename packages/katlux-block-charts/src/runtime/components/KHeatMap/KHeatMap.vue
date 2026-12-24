@@ -291,6 +291,11 @@ onMounted(async () => {
 })
 
 const onMouseMove = (e: MouseEvent) => {
+	if (dataError.value) {
+		setHovered(-1)
+		hideTooltip()
+		return
+	}
 	const rect = containerRef.value?.getBoundingClientRect()
 	if (!rect) return
 	const mx = e.clientX - rect.left
