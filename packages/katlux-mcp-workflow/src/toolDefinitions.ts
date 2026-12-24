@@ -30,7 +30,7 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 	{
 		name: 'katlux_workflow_task',
 		description:
-			'Schema-enforced CRUD and lifecycle manager for todo/tasks/ and todo/INDEX.md. Enforces canonical statuses and close-gate checks instead of raw markdown edits.',
+			'Schema-enforced CRUD and lifecycle manager for todo/tasks/ and todo/INDEX.md. Enforces canonical statuses and close-gate checks instead of raw markdown edits. To apply criteriaUpdates/notes/tokensSpent and change status in one atomic call, pass them together with action="update" or action="transition" (no separate update + transition calls needed).',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -38,7 +38,7 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 				action: {
 					type: 'string',
 					enum: ['create', 'update', 'transition', 'archive'],
-					description: 'Operation to perform on a task'
+					description: 'Operation to perform on a task ("update" and "transition" both accept criteriaUpdates, notes, tokensSpent, and status for single-call closeout)'
 				},
 				id: { type: 'string', description: 'Task ID (e.g. "TASK-072" or "TASK-072-01") for existing tasks. Forbidden on action="create" (auto-generated); required for update/transition/archive.' },
 				parentId: { type: 'string', description: 'Optional parent task ID (e.g. "TASK-072") on action="create" to allocate a subtask ID like "TASK-072-01".' },
@@ -232,14 +232,14 @@ export const WORKFLOW_LOCAL_TOOLS: IMcpPluginTool[] = [
 	},
 	{
 		name: 'katlux_workflow_task',
-		description: 'Create, update, transition, or archive tasks in todo/.',
+		description: 'Create, update, transition, or archive tasks in todo/. Pass criteriaUpdates and status together in action="update" or "transition" for single-call closeout.',
 		inputSchema: {
 			type: 'object',
 			properties: {
 				action: {
 					type: 'string',
 					enum: ['create', 'update', 'transition', 'archive'],
-					description: 'Task operation'
+					description: 'Task operation ("update" and "transition" both accept criteriaUpdates and status)'
 				},
 				id: { type: 'string', description: 'Task ID (update/transition/archive)' },
 				title: { type: 'string', description: 'Task title (create)' },

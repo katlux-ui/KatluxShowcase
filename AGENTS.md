@@ -17,7 +17,7 @@ Before running any codebase inspection or exploration:
 5. **For task browsing, filtering, sorting, or lifecycle management (`todo/**`)**:
    - **List / Filter / Sort Tasks (Compact ID + Title only)**: Call `call_mcp_tool(katlux, katlux_workflow_inspect, { action: "list", status, priority, milestone, relatedTask, component, sortBy: "priority" | "id" })`.
    - **Full Single-Task Details**: Call `call_mcp_tool(katlux, katlux_workflow_inspect, { action: "get", id: "<TASK-ID>" })` to inspect a specific task's problem, scope, and acceptance criteria.
-   - **Mutate / Archive Tasks**: Call `call_mcp_tool(katlux, katlux_workflow_task, { action: "create" | "update" | "transition" | "archive", ... })`.
+   - **Mutate / Archive Tasks**: Call `call_mcp_tool(katlux, katlux_workflow_task, { action: "create" | "update" | "transition" | "archive", ... })`. Both `"update"` and `"transition"` accept `criteriaUpdates`, `notes`, `tokensSpent`, and `status` together for single-call closeout.
 6. **Surgical `read_file` & Exact Cited Line Numbers ONLY (`StartLine` & `EndLine` Mandatory)**:
    - When a task spec, compiler diagnostic, or test stack trace already provides line numbers (e.g. `file.ts:358-429`), read **ONLY those exact line numbers (`±20–25` lines)** — NEVER sweep the surrounding file in 120–200 line chunks.
    - Otherwise, use `[Lstart-Lend]` from `katlux_inspect_project` to read the target block (`30–120 lines`) in **one bounded call**. NEVER call `read_file` without `StartLine` and `EndLine`.
@@ -32,3 +32,8 @@ Before running any codebase inspection or exploration:
    - Affected skill files (`.agents/skills/**`)
 10. **No Internal Todo/Task IDs in Public Artifacts**: NEVER mention internal `todo/` paths or task/bug/debt/RFC IDs (e.g., `TASK-XXX`, `BUG-XXX`, `DEBT-XXX`, `RFC-XXX`) in showcase documentation pages (`apps/showcase/pages/**`), MCP manifests/tools (`packages/katlux-mcp-helper/**`), skill files (`.agents/skills/**`), test files (descriptions/comments), or test filenames. Describe the feature, contract, or behavior directly instead.
 11. **Project Rules & Path Aliases**: Read [Project Rules](.agents/rules/rules.md) before making code changes. Never use deep relative imports (`../../..`); import centralized package types via `@katlux/<pkg>/types` (and use `export type *` in `unbuild`-bundled barrels).
+12. **Turn & Prompt-Cache Optimization**:
+    - **No Standalone `update_focus` Turns**: Emit `update_focus` only in parallel with another tool call; never open a turn solely for `update_focus` (especially when entering closeout).
+    - **Combined & Parallel Closeout**: Send final `criteriaUpdates`, `notes`, `tokensSpent`, and `status: "[x] CLOSED"` in **one** `katlux_workflow_task` call (`action: "update"` or `"transition"`), and run `git status -s` in parallel in that same turn instead of serial follow-up turns.
+    - **No Redundant Closeout Re-Reads**: Do not re-read the task file or MCP tool schema at closeout; rely on the initial task read and the compact MCP response summary (`ID`, `Status`, `Criteria: X/Y checked`).
+    - **No Polling on Background Builds**: Pass `WaitMsBeforeAsync: 10000` for `npm run ai:test` / `npm run ai:check`. If a command backgrounds, **do not** call `manage_task` to poll it — end the turn and wait for the single completion notification to avoid extra wakeups and cache-TTL drift.

@@ -1102,5 +1102,57 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			else process.env.KATLUX_MCP_ALLOW_EXEC = prevAllowExec
 		}
 	})
+
+	it('applies criteriaUpdates, notes, and tokensSpent atomically with transition and update', async () => {
+		handleWorkflowInit({}, root)
+
+		const created = handleWorkflowTask(
+			{
+				cwd: root,
+				action: 'create',
+				title: 'Single-call closeout test',
+				problem: 'Verify combined update and transition.',
+				scope: 'packages/katlux-mcp-workflow/src/tools/workflowTask.ts',
+				acceptanceCriteria: ['First check', 'Second check']
+			},
+			root
+		)
+		expect(created.isError).toBeFalsy()
+
+		const updatedTokens = handleWorkflowTask(
+			{
+				cwd: root,
+				action: 'update',
+				id: 'TASK-001',
+				criteriaUpdates: [{ index: 0, checked: true }],
+				tokensSpent: 1200
+			},
+			root
+		)
+		expect(updatedTokens.isError).toBeFalsy()
+		expect(updatedTokens.content[0].text).toContain('Criteria: 1/2 checked')
+
+		const closed = handleWorkflowTask(
+			{
+				cwd: root,
+				action: 'transition',
+				id: 'TASK-001',
+				status: '[x] CLOSED',
+				criteriaUpdates: [{ index: 1, checked: true }],
+				notes: 'Completed in one atomic transition call.',
+				tokensSpent: 1500
+			},
+			root
+		)
+		expect(closed.isError).toBeFalsy()
+		expect(closed.content[0].text).toContain('Transitioned **TASK-001** to `[x] CLOSED`')
+		expect(closed.content[0].text).toContain('Criteria: 2/2 checked')
+
+		const taskMarkdown = readFileSync(join(root, 'todo/tasks/TASK-001-single-call-closeout-test.md'), 'utf-8')
+		expect(taskMarkdown).toContain('Completed in one atomic transition call.')
+		expect(taskMarkdown).toContain('1500')
+		expect(taskMarkdown).toContain('[x] Second check')
+		expect(taskMarkdown).toContain('[x] CLOSED')
+	})
 })
 

@@ -291,6 +291,65 @@ function maybeAutoCompleteParentTask(root: string, completedTask: IParsedTask): 
 	return `\n- Auto-completed parent task **${updatedParent.id}** (all ${subtasks.length} subtask(s) closed)`
 }
 
+function applyCriteriaAndNotesMutations(
+	task: IParsedTask,
+	args: {
+		notes?: string
+		addCriteria?: string | Array<string | { text?: string; checked?: boolean }>
+		criteriaUpdates?: string | Array<{ index?: number; match?: string; checked?: boolean }>
+		tokensSpent?: number
+	}
+): string | null {
+	if (args.notes !== undefined) {
+		const noteIdx = task.extraSections.findIndex(s => s.heading.toLowerCase() === 'notes')
+		if (noteIdx >= 0) {
+			task.extraSections[noteIdx].body = args.notes.trim()
+		} else if (args.notes.trim()) {
+			task.extraSections.push({ heading: 'Notes', body: args.notes.trim() })
+		}
+	}
+
+	const addCriteriaList = normalizeCriteriaInputArg(args.addCriteria)
+	if (addCriteriaList.length > 0) {
+		for (const item of addCriteriaList) {
+			const normalized = typeof item === 'string'
+				? { text: item.trim(), checked: false }
+				: { text: item.text.trim(), checked: Boolean(item.checked) }
+			task.acceptanceCriteria.push({
+				index: task.acceptanceCriteria.length,
+				checked: normalized.checked,
+				text: normalized.text
+			})
+		}
+	}
+
+	const criteriaUpdatesList = normalizeCriteriaUpdatesArg(args.criteriaUpdates)
+	if (criteriaUpdatesList.length > 0) {
+		for (const cu of criteriaUpdatesList) {
+			if (cu.index !== undefined) {
+				const target = task.acceptanceCriteria[cu.index]
+				if (!target) {
+					return `Criterion index ${cu.index} out of bounds for ${task.id} (0..${task.acceptanceCriteria.length - 1}).`
+				}
+				target.checked = cu.checked
+			} else if (cu.match) {
+				const needle = cu.match.toLowerCase()
+				const matches = task.acceptanceCriteria.filter(c => c.text.toLowerCase().includes(needle))
+				if (matches.length === 0) {
+					return `No acceptance criterion matched substring "${cu.match}" on ${task.id}.`
+				}
+				for (const m of matches) m.checked = cu.checked
+			}
+		}
+	}
+
+	if (args.tokensSpent !== undefined) {
+		task.tokensSpent = args.tokensSpent
+	}
+
+	return null
+}
+
 function findActiveTaskById(root: string, idInput?: string): IParsedTask | null {
 	if (!idInput) return null
 	const target = extractIdParts(idInput).id.toUpperCase()
@@ -427,48 +486,8 @@ export function handleWorkflowTask(
 			extraSections: existing.extraSections.map(s => ({ ...s }))
 		}
 
-		if (args.notes !== undefined) {
-			const noteIdx = updated.extraSections.findIndex(s => s.heading.toLowerCase() === 'notes')
-			if (noteIdx >= 0) {
-				updated.extraSections[noteIdx].body = args.notes.trim()
-			} else if (args.notes.trim()) {
-				updated.extraSections.push({ heading: 'Notes', body: args.notes.trim() })
-			}
-		}
-
-		const addCriteriaList = normalizeCriteriaInputArg(args.addCriteria)
-		if (addCriteriaList.length > 0) {
-			for (const item of addCriteriaList) {
-				const normalized = typeof item === 'string'
-					? { text: item.trim(), checked: false }
-					: { text: item.text.trim(), checked: Boolean(item.checked) }
-				updated.acceptanceCriteria.push({
-					index: updated.acceptanceCriteria.length,
-					checked: normalized.checked,
-					text: normalized.text
-				})
-			}
-		}
-
-		const criteriaUpdatesList = normalizeCriteriaUpdatesArg(args.criteriaUpdates)
-		if (criteriaUpdatesList.length > 0) {
-			for (const cu of criteriaUpdatesList) {
-				if (cu.index !== undefined) {
-					const target = updated.acceptanceCriteria[cu.index]
-					if (!target) {
-						return errorResult(`Criterion index ${cu.index} out of bounds for ${updated.id} (0..${updated.acceptanceCriteria.length - 1}).`)
-					}
-					target.checked = cu.checked
-				} else if (cu.match) {
-					const needle = cu.match.toLowerCase()
-					const matches = updated.acceptanceCriteria.filter(c => c.text.toLowerCase().includes(needle))
-					if (matches.length === 0) {
-						return errorResult(`No acceptance criterion matched substring "${cu.match}" on ${updated.id}.`)
-					}
-					for (const m of matches) m.checked = cu.checked
-				}
-			}
-		}
+		const mutationError = applyCriteriaAndNotesMutations(updated, args)
+		if (mutationError) return errorResult(mutationError)
 
 		if (args.status !== undefined) {
 			const candidateStatus = args.status.trim()
@@ -483,9 +502,6 @@ export function handleWorkflowTask(
 					return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
 				}
 				updated.closedAt = new Date().toISOString()
-			}
-			if (args.tokensSpent !== undefined) {
-				updated.tokensSpent = args.tokensSpent
 			}
 			updated.status = candidateStatus
 			updated.statusIsCanonical = true
@@ -523,35 +539,46 @@ export function handleWorkflowTask(
 			return errorResult(`Invalid status "${args.status}". Allowed canonical statuses: ${CANONICAL_TASK_STATUSES.map(s => `"${s}"`).join(', ')}.`)
 		}
 
-		const closeError = enforceCloseGate(existing, targetStatus)
+		const updated: IParsedTask = {
+			...existing,
+			updated: TODAY_ISO(),
+			acceptanceCriteria: existing.acceptanceCriteria.map(c => ({ ...c })),
+			extraSections: existing.extraSections.map(s => ({ ...s }))
+		}
+
+		const mutationError = applyCriteriaAndNotesMutations(updated, args)
+		if (mutationError) return errorResult(mutationError)
+
+		const closeError = enforceCloseGate(updated, targetStatus)
 		if (closeError) return errorResult(closeError)
+
+		if (args.addCriteria?.length) {
+			const concernError = enforceOneTaskOneConcernGate(updated)
+			if (concernError) return errorResult(concernError)
+		}
 
 		if (targetStatus === '[x] CLOSED') {
 			const gateError = runCompletionGates(root, args.runCheck, args.runTest, allowExec)
 			if (gateError) {
 				return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
 			}
+			updated.closedAt = new Date().toISOString()
 		}
 
-		const updated: IParsedTask = {
-			...existing,
-			status: targetStatus,
-			statusIsCanonical: true,
-			updated: TODAY_ISO(),
-			...(targetStatus === '[x] CLOSED' ? { closedAt: new Date().toISOString() } : {}),
-			...(args.tokensSpent !== undefined ? { tokensSpent: args.tokensSpent } : {})
-		}
+		updated.status = targetStatus
+		updated.statusIsCanonical = true
 
 		const fs = createWorkspaceFS(root)
 		fs.writeFile(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
 		const autoCompletedNote = maybeAutoCompleteParentTask(root, updated)
 		syncTodoIndex(root)
 
+		const checkedCount = updated.acceptanceCriteria.filter(c => c.checked).length
 		return {
 			content: [
 				{
 					type: 'text',
-					text: `Transitioned **${updated.id}** to \`${updated.status}\`\n- File: \`${updated.relPath}\`\n- Updated \`todo/INDEX.md\`${autoCompletedNote}`
+					text: `Transitioned **${updated.id}** to \`${updated.status}\`\n- File: \`${updated.relPath}\`\n- Criteria: ${checkedCount}/${updated.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\`${autoCompletedNote}`
 				}
 			]
 		}
