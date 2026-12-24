@@ -96,3 +96,4 @@
 | [TASK-219](./tasks/TASK-219-fix-stale-hardcoded-codeblock-vue-style-end-line-in-inspectproje.md) | Fix stale hardcoded CodeBlock.vue style end line in inspectProject Vue test | P2 (Medium) | [x] CLOSED | 2/2 |
 | [TASK-221](./tasks/TASK-221-standardize-package-level-types-ts-at-root-of-katlux-providers.md) | Standardize package-level types.ts at root of @katlux/providers | P2 (Medium) | [x] CLOSED | 2/2 |
 | [TASK-229](./tasks/TASK-229-security-bound-regex-parsing-cpu-time-and-json-nesting-depth.md) | Security: Bound regex/parsing CPU time and JSON nesting depth | P1 (High) | [x] CLOSED | 4/4 |
+| [TASK-231](./tasks/TASK-231-optional-add-nitro-get-only-caching-and-reduce-cold-start-cpu-in.md) | Optional: Add Nitro GET-only caching and reduce cold-start CPU in showcase API handlers | P3 (Low) | [x] CLOSED | 3/3 |

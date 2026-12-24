@@ -32,25 +32,8 @@
 | `[TASK-220-01]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Add windowed range and progressive granularity/grouping query support to DataProviders | [TASK-220-01](tasks/TASK-220-01-add-windowed-range-and-progressive-granularity-grouping-query-su.md) |
 | `[TASK-220-02]` | `[ ] TODO` | `post-opensource` | `block-charts` | Integrate progressive zoom-in detail loading and dynamic grouping into block-charts | [TASK-220-02](tasks/TASK-220-02-integrate-progressive-zoom-in-detail-loading-and-dynamic-groupin.md) |
 | `[TASK-220-03]` | `[ ] TODO` | `post-opensource` | `block-gantt` | Add progressive time-scale zooming and grouping detail loading to Gantt | [TASK-220-03](tasks/TASK-220-03-add-progressive-time-scale-zooming-and-grouping-detail-loading-t.md) |
-| `[TASK-222]` | `[x] CLOSED` | `post-opensource` | `@katlux/block-charts` | Standardize package-level types.ts at root of @katlux/block-charts | [TASK-222](tasks/TASK-222-standardize-package-level-types-ts-at-root-of-katlux-block-charts.md) |
-| `[TASK-223]` | `[x] CLOSED` | `post-opensource` | `@katlux/block-ecommerce` | Standardize package-level types.ts at root of @katlux/block-ecommerce | [TASK-223](tasks/TASK-223-standardize-package-level-types-ts-at-root-of-katlux-block-ecommerce.md) |
-| `[TASK-224]` | `[x] CLOSED` | `post-opensource` | `@katlux/preset-modern` | Standardize package-level types.ts at root of @katlux/preset-modern | [TASK-224](tasks/TASK-224-standardize-package-level-types-ts-at-root-of-katlux-preset-modern.md) |
-| `[TASK-225]` | `[x] CLOSED` | `post-opensource` | `@katlux/preset-dark` | Standardize package-level types.ts at root of @katlux/preset-dark | [TASK-225](tasks/TASK-225-standardize-package-level-types-ts-at-root-of-katlux-preset-dark.md) |
-| `[TASK-226]` | `[x] CLOSED` | `post-opensource` | `@katlux/mcp-core` | Standardize package-level types.ts at root of @katlux/mcp-core | [TASK-226](tasks/TASK-226-standardize-package-level-types-ts-at-root-of-katlux-mcp-core.md) |
-| `[TASK-227]` | `[x] CLOSED` | `post-opensource` | `@katlux/mcp-helper` | Standardize package-level types.ts at root of @katlux/mcp-helper | [TASK-227](tasks/TASK-227-standardize-package-level-types-ts-at-root-of-katlux-mcp-helper.md) |
-| `[TASK-228]` | `[x] CLOSED` | `post-opensource` | `@katlux/mcp-workflow` | Standardize package-level types.ts at root of @katlux/mcp-workflow | [TASK-228](tasks/TASK-228-standardize-package-level-types-ts-at-root-of-katlux-mcp-workflow.md) |
-| `[TASK-231]` | `[x] CLOSED` | `v0.5.0-alpha` | — | Optional: Add Nitro GET-only caching and reduce cold-start CPU in showcase API handlers | [TASK-231](tasks/TASK-231-optional-add-nitro-get-only-caching-and-reduce-cold-start-cpu-in.md) |
 | `[TASK-235]` | `[ ] TODO` | `post-opensource` | Test Runner | Enable parallel workers for Playwright E2E and BDD test suites | [TASK-235](tasks/TASK-235-enable-parallel-workers-for-playwright-e2e-and-bdd-test-suites.md) |
-| `[TASK-240]` | `[x] CLOSED` | `v0.6.0-alpha` | `@katlux/block-charts` | Expose fetchAll opt-out prop across all 6 chart components and support reactive fetchAll in useChartData | [TASK-240](tasks/TASK-240-expose-fetchall-opt-out-prop-across-all-6-chart-components-and-s.md) |
-| `[TASK-241]` | `[x] CLOSED` | `v0.6.0-alpha` | `@katlux/block-charts` | Surface useChartData error state across all 6 chart components | [TASK-241](tasks/TASK-241-surface-usechartdata-error-state-across-all-6-chart-components.md) |
 | `[TASK-251]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Add token-efficient git status and per-file commit diff to workflow MCP | [TASK-251](tasks/TASK-251-add-token-efficient-git-status-and-per-file-commit-diff-to-workf.md) |
-| `[TASK-252]` | `[x] CLOSED` | `pre-opensource` | Repository-wide umbrella | Umbrella: Open-source readiness gate (everything to verify before going public) | [TASK-252](tasks/TASK-252-umbrella-open-source-readiness-gate-everything-to-verify-before.md) |
-| `[TASK-252-01]` | `[x] CLOSED` | `pre-opensource` | Root markdown and community files | Open-source readiness: review all markdown docs and add community files | [TASK-252-01](tasks/TASK-252-01-open-source-readiness-review-all-markdown-docs-and-add-community.md) |
-| `[TASK-252-02]` | `[x] CLOSED` | `pre-opensource` | Repository history and tracked files | Open-source readiness: secret, history and privacy scans and public-content decisions | [TASK-252-02](tasks/TASK-252-02-open-source-readiness-secret-history-and-privacy-scans-and-publi.md) |
-| `[TASK-252-03]` | `[x] CLOSED` | `pre-opensource` | npm packages and GitHub repository settings | Open-source readiness: dependency, licence, npm and GitHub supply-chain checks | [TASK-252-03](tasks/TASK-252-03-open-source-readiness-dependency-licence-npm-and-github-supply-c.md) |
-| `[TASK-252-04]` | `[x] CLOSED` | `pre-opensource` | `@katlux/mcp-workflow`, `@katlux/mcp-core`, showcase server | Open-source readiness: land or defer open security tasks and re-run security review | [TASK-252-04](tasks/TASK-252-04-open-source-readiness-land-or-defer-open-security-tasks-and-re-r.md) |
-| `[TASK-252-05]` | `[x] CLOSED` | `pre-opensource` | `@katlux/providers` encryption and showcase docs | Open-source readiness: documented and tested encryption migration across Katlux versions | [TASK-252-05](tasks/TASK-252-05-open-source-readiness-documented-and-tested-encryption-migration.md) |
-| `[TASK-252-06]` | `[x] CLOSED` | `pre-opensource` | Release pipeline and showcase site | Open-source readiness: clean-clone verification, release dry-run and launch sign-off | [TASK-252-06](tasks/TASK-252-06-open-source-readiness-clean-clone-verification-release-dry-run-a.md) |
 | `[TASK-253]` | `[ ] TODO` | `v0.6.0-alpha` | `@katlux/providers`, `@katlux/toolkit` | Umbrella: Parametric automatic offline sync, online reconciliation, and conflict resolution | [TASK-253](tasks/TASK-253-umbrella-parametric-automatic-offline-sync-online-reconciliation.md) |
 | `[TASK-253-01]` | `[ ] TODO` | `v0.6.0-alpha` | `@katlux/providers` | Add parametric auto-flush orchestrator and WebSocket reconnect reconciliation in RequestProvider/RequestQueue | [TASK-253-01](tasks/TASK-253-01-add-parametric-auto-flush-orchestrator-and-websocket-reconnect-r.md) |
 | `[TASK-253-02]` | `[ ] TODO` | `v0.6.0-alpha` | `@katlux/providers` | Implement two-way offline-first IndexedDB sync and parametric conflict resolution in DataProviders | [TASK-253-02](tasks/TASK-253-02-implement-two-way-offline-first-indexeddb-sync-and-parametric-co.md) |
@@ -97,6 +80,11 @@
 | `[TASK-298]` | `[ ] TODO` | `post-opensource` | `@katlux/showcase` | Investigate and reduce oversized client chunks in showcase build | [TASK-298](tasks/TASK-298-investigate-and-reduce-oversized-client-chunks-in-showcase-build.md) |
 | `[TASK-299]` | `[ ] TODO` | `post-opensource` | `@katlux/showcase` | Clean up unconfigured google-fonts module warning in showcase | [TASK-299](tasks/TASK-299-clean-up-unconfigured-google-fonts-module-warning-in-showcase.md) |
 | `[TASK-300]` | `[ ] TODO` | `opensource-announcements` | Release pipeline and showcase site | Open-source launch: verify public links, publish release, and post announcements | [TASK-300](tasks/TASK-300-open-source-launch-verify-public-links-publish-release-and-post.md) |
+| `[TASK-301]` | `[ ] TODO` | `pre-opensource` | @katlux/mcp-workflow | Umbrella: Console-based task management system in @katlux/mcp-workflow | [TASK-301](tasks/TASK-301-umbrella-console-based-task-management-system-in-katlux-mcp-work.md) |
+| `[TASK-301-01]` | `[ ] TODO` | `pre-opensource` | @katlux/mcp-workflow | Add parent/subtask sync and criteria-to-status state machine in @katlux/mcp-workflow | [TASK-301-01](tasks/TASK-301-01-add-parent-subtask-sync-and-criteria-to-status-state-machine-in.md) |
+| `[TASK-301-02]` | `[ ] TODO` | `pre-opensource` | @katlux/mcp-workflow | Extend katlux-tasks CLI with hierarchy view and task mutation commands | [TASK-301-02](tasks/TASK-301-02-extend-katlux-tasks-cli-with-hierarchy-view-and-task-mutation-co.md) |
+| `[TASK-301-03]` | `[ ] TODO` | `pre-opensource` | @katlux/mcp-workflow | Add idempotent migration command and backfill existing active tasks | [TASK-301-03](tasks/TASK-301-03-add-idempotent-migration-command-and-backfill-existing-active-ta.md) |
+| `[TASK-301-04]` | `[ ] TODO` | `pre-opensource` | @katlux/mcp-workflow | Update @katlux/mcp-workflow docs, skills, and CLI help for console task management | [TASK-301-04](tasks/TASK-301-04-update-katlux-mcp-workflow-docs-skills-and-cli-help-for-console.md) |
 
 ---
 
@@ -104,7 +92,6 @@
 
 | ID | Priority | Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- |
-| `[BUG-133]` | P2 (Medium) | `apps/showcase` encrypted datatable demo | Correct misleading zero-plaintext / zero-HMAC-key wording in encrypted datatable demo | [BUG-133](tasks/BUG-133-correct-misleading-zero-plaintext-zero-hmac-key-wording-in-encry.md) |
 | `[BUG-134]` | P3 (Low) | `scripts/ai-build.mjs` | Fix box-drawing line filtering in ai-build.mjs warning extractor | [BUG-134](tasks/BUG-134-fix-box-drawing-line-filtering-in-ai-build-mjs-warning-extractor.md) |
 
 ---
