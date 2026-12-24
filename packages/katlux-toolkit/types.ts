@@ -279,9 +279,9 @@ export interface IDataProviderLike {
 		isEncrypted?(val: unknown): boolean
 	}
 	getDecryptedRow?(row: unknown): unknown
-	resolveRangeRows?(start: number, end: number): Promise<unknown[]> | unknown[]
-	getWindowRows?(start: number, end: number): Promise<unknown[]> | unknown[]
-	loadRange?(start: number, end: number): Promise<void> | void
+	resolveRangeRows?(start: number, end: number, options?: { signal?: AbortSignal }): Promise<unknown[]> | unknown[]
+	getWindowRows?(start: number, end: number, options?: { signal?: AbortSignal }): Promise<unknown[]> | unknown[]
+	loadRange?(start: number, end: number, options?: { signal?: AbortSignal }): Promise<void> | void
 	ensureRangeLoaded?(start: number, end: number): void
 	fetchAll?(options?: { disableCache?: boolean; signal?: AbortSignal }): Promise<unknown[]> | unknown[]
 	toggleNode?(nodeId: string | number): void | Promise<void>

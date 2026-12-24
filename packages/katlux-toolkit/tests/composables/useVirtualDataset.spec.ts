@@ -860,17 +860,21 @@ describe('useVirtualDataset', () => {
   })
 
   describe('window fetch queue deduplication and stale out-of-view pruning', () => {
-  	it('drops stale out-of-view queued fetches during fast scroll so the currently visible window loads immediately', async () => {
+  	it('aborts stale out-of-view fetches, releases the slot immediately, skips ensureRangeLoaded bypass, and caches only the visible window', async () => {
   		const fetchedRanges: Array<[number, number]> = []
+  		const signals: Array<AbortSignal | undefined> = []
   		const resolvers: Array<() => void> = []
+  		const ensureRangeLoadedSpy = vi.fn()
 
   		const customDp: any = {
   			idKey: 'id',
   			pageSize: 10,
   			rowCount: 1500,
   			pageData: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` })),
-  			resolveRangeRows: (start: number, end: number) => {
+  			ensureRangeLoaded: ensureRangeLoadedSpy,
+  			resolveRangeRows: (start: number, end: number, opts?: { signal?: AbortSignal }) => {
   				fetchedRanges.push([start, end])
+  				signals.push(opts?.signal)
   				return new Promise(resolve => {
   					resolvers.push(() => {
   						resolve(
@@ -896,34 +900,29 @@ describe('useVirtualDataset', () => {
   		await nextTick()
   		// Page 1 is already loaded from pageData
   		expect(fetchedRanges).toEqual([])
+  		expect(ensureRangeLoadedSpy).not.toHaveBeenCalled()
 
   		// Scroll to page 2 (index 10..19) -> starts in-flight fetch for [10, 20]
   		onScroll({ target: { scrollTop: 10 * 40, clientHeight: 360 } } as any)
   		await nextTick()
   		expect(fetchedRanges).toEqual([[10, 20]])
-  		expect(resolvers.length).toBe(1)
+  		expect(signals[0]?.aborted).toBe(false)
 
-  		// Rapidly drag scrollbar across 120 intermediate pages while page 2 is still in-flight
-  		for (let page = 3; page <= 122; page++) {
-  			const targetIndex = (page - 1) * 10
-  			onScroll({ target: { scrollTop: targetIndex * 40, clientHeight: 360 } } as any)
-  			await nextTick()
-  		}
+  		// Jump immediately to page 122 while page 2 is still in-flight (unresolved)
+  		onScroll({ target: { scrollTop: 121 * 10 * 40, clientHeight: 360 } } as any)
+  		await nextTick()
 
-  		// Still only 1 in-flight request; intermediate pages must not have been dispatched
-  		expect(fetchedRanges).toEqual([[10, 20]])
+  		// Stale page 2 must be aborted immediately and page 122 must start WITHOUT waiting for page 2 to resolve
+  		expect(signals[0]?.aborted).toBe(true)
+  		expect(fetchedRanges).toEqual([[10, 20], [1210, 1220]])
+  		expect(signals[1]?.aborted).toBe(false)
+  		expect(ensureRangeLoadedSpy).not.toHaveBeenCalled()
 
-  		// Resolve the stale in-flight page 2 fetch
+  		// Resolve the stale aborted page 2 fetch; it must be dropped (not cached)
   		resolvers[0]()
   		await nextTick()
   		await new Promise(resolve => setTimeout(resolve, 10))
   		await nextTick()
-
-  		// The very next fetch must be the currently visible page 122 ([1210, 1220]), skipping all 119 stale pages
-  		expect(fetchedRanges).toEqual([[10, 20], [1210, 1220]])
-  		expect(resolvers.length).toBe(2)
-
-  		// Stale out-of-view page 2 result must have been dropped (not cached)
   		expect(deliveredRowsCache.value.has(11)).toBe(false)
 
   		// Resolve the currently visible page 122 fetch
@@ -935,7 +934,7 @@ describe('useVirtualDataset', () => {
   		expect(displayRows.value[0]?.id).toBe(1211)
   		expect(deliveredRowsCache.value.get(1211)?.name).toBe('Row 1211')
 
-  		// Scrolling back to a previously dropped page (page 50) must still fetch it cleanly
+  		// Scrolling back to a previously skipped page (page 50) must still fetch it cleanly
   		onScroll({ target: { scrollTop: 49 * 10 * 40, clientHeight: 360 } } as any)
   		await nextTick()
   		expect(fetchedRanges).toEqual([[10, 20], [1210, 1220], [490, 500]])
@@ -944,6 +943,77 @@ describe('useVirtualDataset', () => {
   		await new Promise(resolve => setTimeout(resolve, 10))
   		await nextTick()
   		expect(displayRows.value[0]?.id).toBe(491)
+  	})
+
+  	it('re-fetches immediately instead of leaving permanent skeletons when scrolling away and back before an aborted fetch settles', async () => {
+  		const fetchedRanges: Array<[number, number]> = []
+  		const signals: Array<AbortSignal | undefined> = []
+  		const resolvers: Array<() => void> = []
+
+  		const customDp: any = {
+  			idKey: 'id',
+  			pageSize: 10,
+  			rowCount: 1000,
+  			pageData: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` })),
+  			resolveRangeRows: (start: number, end: number, opts?: { signal?: AbortSignal }) => {
+  				fetchedRanges.push([start, end])
+  				signals.push(opts?.signal)
+  				return new Promise(resolve => {
+  					resolvers.push(() => {
+  						resolve(
+  							Array.from({ length: end - start }, (_, i) => ({
+  								id: start + i + 1,
+  								name: `Row ${start + i + 1}`
+  							}))
+  						)
+  					})
+  				})
+  			}
+  		}
+
+  		const { onScroll, displayRows } = useVirtualDataset({
+  			dataProvider: customDp,
+  			virtualScroll: true,
+  			itemHeight: 40,
+  			viewportHeight: 360,
+  			buffer: 0,
+  			pageSize: 10
+  		})
+
+  		await nextTick()
+
+  		// 1. Scroll to page 2
+  		onScroll({ target: { scrollTop: 10 * 40, clientHeight: 360 } } as any)
+  		await nextTick()
+  		expect(fetchedRanges).toEqual([[10, 20]])
+
+  		// 2. Scroll away to page 50 before page 2 resolves -> aborts page 2 fetch, starts page 50
+  		onScroll({ target: { scrollTop: 49 * 10 * 40, clientHeight: 360 } } as any)
+  		await nextTick()
+  		expect(signals[0]?.aborted).toBe(true)
+  		expect(fetchedRanges).toEqual([[10, 20], [490, 500]])
+
+  		// 3. Scroll back to page 2 BEFORE the first page 2 promise settles -> aborts page 50, starts a fresh page 2 fetch
+  		onScroll({ target: { scrollTop: 10 * 40, clientHeight: 360 } } as any)
+  		await nextTick()
+  		expect(signals[1]?.aborted).toBe(true)
+  		expect(fetchedRanges).toEqual([[10, 20], [490, 500], [10, 20]])
+  		expect(signals[2]?.aborted).toBe(false)
+
+  		// 4. First (aborted) page 2 and page 50 settle -> ignored
+  		resolvers[0]()
+  		resolvers[1]()
+  		await nextTick()
+  		await new Promise(resolve => setTimeout(resolve, 10))
+  		await nextTick()
+
+  		// 5. Fresh page 2 resolves -> renders page 2 cleanly (no permanent skeleton)
+  		resolvers[2]()
+  		await nextTick()
+  		await new Promise(resolve => setTimeout(resolve, 10))
+  		await nextTick()
+  		expect(displayRows.value[0]?.id).toBe(11)
+  		expect((displayRows.value[0] as any).__skeleton).toBeUndefined()
   	})
 
   	it('deduplicates repeated requests for the same visible window while a fetch is pending or in-flight', async () => {

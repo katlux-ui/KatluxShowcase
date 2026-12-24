@@ -315,6 +315,15 @@ export function useVirtualDataset<T = TDataRow>(
 		}
 	}
 
+	const abortActiveFetch = () => {
+		if (!activeFetchController && !isFetchingPage && inFlightPage === null) return
+		const controller = activeFetchController
+		activeFetchController = null
+		inFlightPage = null
+		isFetchingPage = false
+		controller?.abort()
+	}
+
 	const processPageQueue = async () => {
 		if (isFetchingPage || pendingPages.size === 0) return
 
@@ -345,13 +354,14 @@ export function useVirtualDataset<T = TDataRow>(
 			const ps = effectivePageSize.value
 			const pageStart = (nextPage - 1) * ps
 			const pageEnd = pageStart + ps
+			const fetchOptions = controller ? { signal: controller.signal } : undefined
 			let resolvedRows: T[] | undefined
 			if (typeof dp.resolveRangeRows === 'function') {
-				resolvedRows = await dp.resolveRangeRows(pageStart, pageEnd) as T[]
+				resolvedRows = await dp.resolveRangeRows(pageStart, pageEnd, fetchOptions) as T[]
 			} else if (typeof dp.getWindowRows === 'function') {
-				resolvedRows = await dp.getWindowRows(pageStart, pageEnd) as T[]
+				resolvedRows = await dp.getWindowRows(pageStart, pageEnd, fetchOptions) as T[]
 			} else if (typeof dp.loadRange === 'function') {
-				await dp.loadRange(pageStart, pageEnd)
+				await dp.loadRange(pageStart, pageEnd, fetchOptions)
 				const rowMap = unwrapRefLike(dp.rowMap)
 				if (Array.isArray(rowMap)) resolvedRows = rowMap.slice(pageStart, pageEnd) as T[]
 			}
@@ -412,10 +422,8 @@ export function useVirtualDataset<T = TDataRow>(
 
 	const ensureVisiblePagesLoaded = () => {
 		if (typeof window === 'undefined' || !toValue(options.virtualScroll)) return
-		const start = startIndex.value
-		const end = endIndex.value
 		const dp = dpBridge.rawProvider
-		if (dp && typeof dp.ensureRangeLoaded === 'function') dp.ensureRangeLoaded(start, end)
+		if (!dp) return
 
 		const range = getVisiblePageRange()
 		if (!range) return
@@ -441,9 +449,9 @@ export function useVirtualDataset<T = TDataRow>(
 
 		for (let p = range.startPage; p <= range.endPage; p++) queuePage(p)
 
-		// Cancel stale out-of-view in-flight fetch result if the viewport moved away
+		// Cancel stale out-of-view in-flight fetch and release the slot immediately so the visible window does not wait
 		if (isFetchingPage && inFlightPage !== null && !isPageInVisibleRange(inFlightPage, range)) {
-			activeFetchController?.abort()
+			abortActiveFetch()
 		}
 
 		if (pendingPages.size > 0) processPageQueue()
@@ -469,7 +477,7 @@ export function useVirtualDataset<T = TDataRow>(
 	if (getCurrentScope()) {
 		onScopeDispose(() => {
 			pendingPages.clear()
-			activeFetchController?.abort()
+			abortActiveFetch()
 		})
 	}
 
@@ -509,7 +517,7 @@ export function useVirtualDataset<T = TDataRow>(
 		pendingPages.clear()
 		if (failedPages.value.size > 0) failedPages.value = new Map()
 		windowError.value = null
-		activeFetchController?.abort()
+		abortActiveFetch()
 		const dp = dpBridge.rawProvider
 		const nextExpandedSig = getExpandedSignature(dp)
 		if (nextExpandedSig === lastExpandedSig) {
@@ -538,7 +546,7 @@ export function useVirtualDataset<T = TDataRow>(
 			pendingPages.clear()
 			if (failedPages.value.size > 0) failedPages.value = new Map()
 			windowError.value = null
-			activeFetchController?.abort()
+			abortActiveFetch()
 			if (Array.isArray(pageRows.value) && pageRows.value.length > 0) {
 				const curPage = dpBridge.currentPage.value || unwrapRefLike(dp?.currentPage) || 1
 				const ps = effectivePageSize.value

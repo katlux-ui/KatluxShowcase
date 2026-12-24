@@ -708,10 +708,12 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 		return this.ensureRangeLoaded(startIndex, endIndex)
 	}
 
-	override async resolveRangeRows(startIndex: number, endIndex: number): Promise<TRow[]> {
-		if (endIndex <= startIndex || startIndex < 0) return []
+	override async resolveRangeRows(startIndex: number, endIndex: number, options?: { signal?: AbortSignal }): Promise<TRow[]> {
+		if (endIndex <= startIndex || startIndex < 0 || options?.signal?.aborted) return []
 		if (typeof this.ensureRangeLoaded === 'function') await this.ensureRangeLoaded(startIndex, endIndex)
+		if (options?.signal?.aborted) return []
 		if (this._filterDirty || this._sortDirty) await this.loadPageData()
+		if (options?.signal?.aborted) return []
 
 		const rawSlice = this._rowMap.slice(startIndex, endIndex)
 		const slice = this._isSparse ? rawSlice.filter(r => r !== undefined) : rawSlice
@@ -731,8 +733,8 @@ export class CFlatClientDataProvider<TRow = TDataRow> extends AEncryptedClientPr
 			: (decrypted ? rows : slice)
 	}
 
-	override getWindowRows(startIndex: number, endIndex: number): Promise<TRow[]> {
-		return this.resolveRangeRows(startIndex, endIndex)
+	override getWindowRows(startIndex: number, endIndex: number, options?: { signal?: AbortSignal }): Promise<TRow[]> {
+		return this.resolveRangeRows(startIndex, endIndex, options)
 	}
 
 	hasMissingBatches(): boolean {

@@ -569,6 +569,13 @@ export class CAPITreeClientDataProvider<TRow = TDataRow> extends CTreeClientData
 		return this.ensureRangeLoaded(startIndex, endIndex)
 	}
 
+	override async resolveRangeRows(startIndex: number, endIndex: number, options?: { signal?: AbortSignal }): Promise<TRow[]> {
+		if (endIndex <= startIndex || startIndex < 0 || options?.signal?.aborted) return []
+		await this.ensureRangeLoaded(startIndex, endIndex)
+		if (options?.signal?.aborted) return []
+		return super.resolveRangeRows(startIndex, endIndex, options)
+	}
+
 	override async setCurrentPage(currentPage: number): Promise<void> {
 		this._currentPage = currentPage
 		this._pendingChangedKeys.add('currentPage')
