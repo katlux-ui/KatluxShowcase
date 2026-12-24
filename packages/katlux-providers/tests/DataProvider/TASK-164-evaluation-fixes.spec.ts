@@ -195,6 +195,40 @@ describe('TASK-164: Evaluation fixes', () => {
 			expect(observedRowCounts).not.toContain(20)
 			expect(provider.rowCount).toBe(2)
 		})
+
+		it('does not overwrite rowCount with unfiltered server total during filtered tree onDemand batch-1 fallback', async () => {
+			vi.spyOn(console, 'warn').mockImplementation(() => {})
+			const provider = new CAPITreeClientDataProvider<{ id: number; parentId: number | null; tag: string }>({
+				pageSize: 10,
+				batchSize: 2,
+				batchLoad: 'onDemand',
+				onDemandFilterPolicy: 'warnOnly',
+				initialLoad: false,
+				filter: {
+					active: true,
+					field: { tag: 'match' },
+					operator: EDataFilterOperator.Equal
+				}
+			})
+
+			const observedRowCounts: number[] = []
+			provider.subscribe(() => {
+				observedRowCounts.push(provider.rowCount)
+			})
+
+			const payload = {
+				rows: [{ id: 1, parentId: null, tag: 'match' }, { id: 2, parentId: null, tag: 'skip' }],
+				rowCount: 20
+			}
+			// Do not invoke dataReceivedCallback so _fetchBatchedTree takes the onDemand fallback path
+			vi.spyOn(provider.requestProvider, 'registerRequest').mockResolvedValue(payload)
+
+			provider.setAPIUrl('/api/tree-filtered-ondemand')
+			await provider.refresh()
+
+			expect(observedRowCounts).not.toContain(20)
+			expect(provider.rowCount).toBe(1)
+		})
 	})
 
 	describe('4. 16 ms stream refresh throttle (no starvation on fast chunks)', () => {
@@ -293,6 +327,15 @@ describe('TASK-164: Evaluation fixes', () => {
 			const explicitDefault = rp.getUniqueKey('/api/items', { key: 'custom-k', encryption: enc })
 			const explicitSkip = rp.getUniqueKey('/api/items', { key: 'custom-k', encryption: enc, skipDecryption: true })
 			expect(explicitSkip).not.toBe(explicitDefault)
+
+			// When encryption.lazy is true, omitting skipDecryption resolves to true and must differ from explicit false
+			const lazyEnc = { enabled: true, key: 'test-secret', keyId: 'k1', lazy: true }
+			const lazyOmitted = rp.getUniqueKey('/api/items', { encryption: lazyEnc })
+			const lazyExplicitTrue = rp.getUniqueKey('/api/items', { encryption: lazyEnc, skipDecryption: true })
+			const lazyExplicitFalse = rp.getUniqueKey('/api/items', { encryption: lazyEnc, skipDecryption: false })
+
+			expect(lazyOmitted).toBe(lazyExplicitTrue)
+			expect(lazyOmitted).not.toBe(lazyExplicitFalse)
 		})
 	})
 
