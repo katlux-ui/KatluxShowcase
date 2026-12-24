@@ -7,7 +7,7 @@ import type {
 	IPresetContractProp,
 	ITopicGuideSpec,
 	ITypeDefinition
-} from '../../types/index.js'
+} from '@katlux/mcp-helper/types'
 import typesData from '../../data/types.manifest.json' with { type: 'json' }
 
 const COMPONENT_RULES_HEADER =

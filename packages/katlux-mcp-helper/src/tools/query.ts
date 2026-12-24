@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ComponentCategory, IGetTypeOptions, IKatluxQueryArgs, IMcpToolResult } from '../types/index.js'
+import type { ComponentCategory, IGetTypeOptions, IKatluxQueryArgs, IMcpToolResult } from '@katlux/mcp-helper/types'
 import componentsData from '../data/components.manifest.json' with { type: 'json' }
 import providersData from '../data/providers.manifest.json' with { type: 'json' }
 import composablesData from '../data/composables.manifest.json' with { type: 'json' }

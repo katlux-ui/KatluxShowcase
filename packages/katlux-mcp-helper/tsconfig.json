@@ -7,14 +7,17 @@
 		"skipLibCheck": true,
 		"baseUrl": ".",
 		"paths": {
+			"@katlux/mcp-core/types": ["../katlux-mcp-core/types.ts"],
 			"@katlux/mcp-core": ["../katlux-mcp-core/src/index.ts"],
 			"@katlux/mcp-core/*": ["../katlux-mcp-core/src/*"],
+			"@katlux/mcp-helper/types": ["./types.ts"],
 			"@katlux/mcp-helper": ["./src/index.ts"],
 			"@katlux/mcp-helper/*": ["./src/*"]
 		},
 		"types": ["node"]
 	},
 	"include": [
+		"types.ts",
 		"src/**/*.ts"
 	],
 	"exclude": [

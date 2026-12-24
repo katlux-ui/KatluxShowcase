@@ -6,7 +6,7 @@ import type {
 	IGetMigrationArgs,
 	IMcpToolResult,
 	IMigrationsManifest
-} from '../types/index.js'
+} from '@katlux/mcp-helper/types'
 
 const KIND_ALIASES: Record<string, string> = {
 	component: 'component',

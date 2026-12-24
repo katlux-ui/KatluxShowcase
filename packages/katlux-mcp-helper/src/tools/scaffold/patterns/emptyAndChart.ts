@@ -1,4 +1,4 @@
-import type { ScaffoldDensity } from '../../../types.js'
+import type { ScaffoldDensity } from '@katlux/mcp-helper/types'
 
 /** Render an empty-page SFC scaffold for the requested entity. */
 export function renderEmptyPage(

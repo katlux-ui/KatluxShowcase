@@ -1,4 +1,4 @@
-import type { IConfigSectionSpec, IGetConfigArgs, IMcpToolResult, ITopicGuideSpec } from '../types/index.js'
+import type { IConfigSectionSpec, IGetConfigArgs, IMcpToolResult, ITopicGuideSpec } from '@katlux/mcp-helper/types'
 
 /**
  * Individual section configs registered into the global `app.config.ts` schema

@@ -1,4 +1,4 @@
-import type { SnippetBuilder } from './types.js'
+import type { SnippetBuilder } from '@katlux/mcp-helper/types'
 
 /** Scaffold snippet builders for data-display and tree/schedule components. */
 export const dataDisplaySnippets: Record<string, SnippetBuilder> = {

@@ -1,4 +1,4 @@
-import type { IFuzzyMatchOptions } from '../types/index.js'
+import type { IFuzzyMatchOptions } from '@katlux/mcp-helper/types'
 
 /**
  * Standard Levenshtein edit distance for typo tolerance and fuzzy matching.

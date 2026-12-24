@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IGetEncryptionOptions, IMcpToolResult } from '../types.js'
+import type { IGetEncryptionOptions, IMcpToolResult } from '@katlux/mcp-helper/types'
 import encryptionData from '../data/encryption.manifest.json' with { type: 'json' }
 import { getEncryptionMigrationPayload } from './getMigration.js'
 

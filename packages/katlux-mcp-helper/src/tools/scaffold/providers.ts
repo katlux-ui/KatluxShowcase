@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IScaffoldProviderOptions, ProviderFeature, IMcpToolResult } from '../../types.js'
+import type { IScaffoldProviderOptions, ProviderFeature, IMcpToolResult } from '@katlux/mcp-helper/types'
 
 export const scaffoldProviderSchema = {
 	provider: z

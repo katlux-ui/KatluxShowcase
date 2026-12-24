@@ -7,7 +7,7 @@ import type {
 	IScaffoldPresetComponentOptions,
 	IMcpToolResult,
 	ScaffoldKind
-} from '../../types.js'
+} from '@katlux/mcp-helper/types'
 import {
 	renderEmptyPage,
 	renderDatatableWithFilters,

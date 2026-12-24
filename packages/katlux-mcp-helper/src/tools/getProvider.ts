@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IProviderDefinition, IMcpToolResult } from '../types.js'
+import type { IProviderDefinition, IMcpToolResult } from '@katlux/mcp-helper/types'
 import providersData from '../data/providers.manifest.json' with { type: 'json' }
 
 export const getProviderSchema = {

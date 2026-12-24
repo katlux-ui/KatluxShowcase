@@ -31,7 +31,8 @@
 	},
 	"files": [
 		"dist",
-		"bin"
+		"bin",
+		"types.ts"
 	],
 	"scripts": {
 		"build:manifests": "node scripts/buildManifests.mjs",
@@ -44,6 +45,10 @@
 			"types": "./dist/index.d.ts",
 			"import": "./dist/index.mjs",
 			"require": "./dist/index.cjs"
+		},
+		"./types": {
+			"types": "./types.ts",
+			"default": "./types.ts"
 		}
 	},
 	"dependencies": {

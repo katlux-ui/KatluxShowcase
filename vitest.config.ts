@@ -131,6 +131,7 @@ export default defineConfig({
       '@katlux/preset-dark': path.resolve(__dirname, './packages/katlux-preset-dark/src/runtime'),
       '@katlux/mcp-core/types': path.resolve(__dirname, './packages/katlux-mcp-core/types.ts'),
       '@katlux/mcp-core': path.resolve(__dirname, './packages/katlux-mcp-core/src/index.ts'),
+      '@katlux/mcp-helper/types': path.resolve(__dirname, './packages/katlux-mcp-helper/types.ts'),
       '@katlux/mcp-helper': path.resolve(__dirname, './packages/katlux-mcp-helper/src/index.ts'),
       '@katlux/mcp-workflow': path.resolve(__dirname, './packages/katlux-mcp-workflow/src/index.ts')
     }

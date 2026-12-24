@@ -7,7 +7,7 @@ import type {
 	IMcpToolResult,
 	IValidateCodeArgs,
 	IMigrationsManifest
-} from '../types/index.js'
+} from '@katlux/mcp-helper/types'
 import componentsData from '../data/components.manifest.json' with { type: 'json' }
 import presetContractsData from '../data/preset-contracts.manifest.json' with { type: 'json' }
 import tokensData from '../data/tokens.manifest.json' with { type: 'json' }
