@@ -188,12 +188,16 @@
     "package": "@katlux/block-charts",
     "importPath": "@katlux/block-charts/runtime/composables/useChartData",
     "autoImported": false,
-    "signature": "(provider?: ADataProvider<T> | IChartDataProvider<T> | Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | null) => T[]",
+    "signature": "(provider?: ADataProvider<T> | IChartDataProvider<T> | Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | null, options?: { fetchAll?: boolean }) => T[]",
     "description": "Extracts item rows from a Katlux DataProvider instance. Prioritizes complete unpaginated datasets (filteredData or allData) so charts display all data points instead of being truncated to pageData (e.g. pageSize: 10).",
     "parameters": [
       {
         "name": "provider",
         "type": "ADataProvider<T> | IChartDataProvider<T> | Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | null"
+      },
+      {
+        "name": "options",
+        "type": "{ fetchAll?: boolean }"
       }
     ],
     "returns": "T[]",

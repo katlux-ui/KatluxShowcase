@@ -1,6 +1,6 @@
 # [TASK-297-03] Align KBarChart and KScatterChart maxZoom defaults in manifests and docs
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low)`
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/mcp-helper`, `apps/showcase`, `.agents/skills/katlux-components`
@@ -9,6 +9,8 @@
 - **Related Tasks**: TASK-241
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-22T23:14:40.719Z
+- **Updated**: 2026-12-24
+- **Closed At**: 2026-12-24T22:46:54.082Z
 
 ---
 
@@ -28,7 +30,13 @@ Pre-existing drift: `maxZoom` defaults in `KBarChart` (`8`) and `KScatterChart` 
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
 
-- [ ] `KBarChart` (`maxZoom = 8`) and `KScatterChart` (`maxZoom = 20`) MCP manifests, showcase docs, and skill docs match source defaults
-- [ ] `npm --workspace=@katlux/mcp-helper run build:manifests` and `npm run ai:check` pass
+Updated maxZoom defaults in .agents/skills/katlux-components/components/KBarChart.md (10 -> 8) and KScatterChart.md (10 -> 20). Verified apps/showcase/pages/blocks/charts/bar.vue (td 8) and scatter.vue (td 20) already match source defaults (KBarChart.vue:108, KScatterChart.vue:105). Rebuilt MCP manifests via `npm --workspace=@katlux/mcp-helper run build:manifests` (45 components parsed into components.manifest.json) and verified `npm run ai:check` passed across all 13 monorepo targets (0 errors).
+
+---
+
+## 4. Acceptance Criteria
+
+- [x] `KBarChart` (`maxZoom = 8`) and `KScatterChart` (`maxZoom = 20`) MCP manifests, showcase docs, and skill docs match source defaults
+- [x] `npm --workspace=@katlux/mcp-helper run build:manifests` and `npm run ai:check` pass

@@ -13,7 +13,7 @@
 | `animated` | `boolean` | `true` | Bar height growth animation |
 | `zoomable` | `boolean` | `true` | Interactive zoom support |
 | `wheelNavigation` | `boolean` | `true` | Wheel zoom/pan support |
-| `maxZoom` | `number` | `10` | Max zoom factor |
+| `maxZoom` | `number` | `8` | Max zoom factor |
 | `colors` | `string[]` | `undefined` | Color palette array |
 | `backgroundColor` | `string` | `undefined` | Canvas background |
 | `showLegend` | `boolean` | `true` | Displays legend |
