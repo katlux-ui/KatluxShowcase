@@ -1,17 +1,12 @@
-export const CANONICAL_TASK_STATUSES = [
-	'[ ] TODO',
-	'[~] IN PROGRESS',
-	'PAUSED (Feature Freeze)',
-	'[x] CLOSED'
-] as const
+export type TCanonicalTaskStatus =
+	| '[ ] TODO'
+	| '[~] IN PROGRESS'
+	| 'PAUSED (Feature Freeze)'
+	| '[x] CLOSED'
 
-export type TCanonicalTaskStatus = (typeof CANONICAL_TASK_STATUSES)[number]
+export type TTaskPriority = 'Critical' | 'High' | 'Medium' | 'Low'
 
-export const TASK_PRIORITIES = ['Critical', 'High', 'Medium', 'Low'] as const
-export type TTaskPriority = (typeof TASK_PRIORITIES)[number]
-
-export const TASK_PREFIXES = ['TASK', 'BUG', 'DEBT', 'RFC'] as const
-export type TTaskPrefix = (typeof TASK_PREFIXES)[number]
+export type TTaskPrefix = 'TASK' | 'BUG' | 'DEBT' | 'RFC'
 
 export interface ITaskCriterion {
 	index: number
@@ -167,6 +162,16 @@ export interface IWorkflowInspectArgs {
 	repair?: boolean
 }
 
+export interface IMilestoneSummary {
+	milestone: string
+	totalActive: number
+	todo: number
+	inProgress: number
+	paused: number
+	closed: number
+	archived: number
+}
+
 export type TSubsystemRole = 'primary' | 'test-companion' | 'doc-companion'
 
 export interface ISubsystemRef {
@@ -188,5 +193,3 @@ export interface IConcernAnalysisResult {
 	primarySubsystems: ISubsystemRef[]
 	clusters: ICriterionCluster[]
 }
-
-

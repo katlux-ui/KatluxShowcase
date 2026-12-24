@@ -4,7 +4,7 @@ import { handleWorkflowInit } from './tools/workflowInit.js'
 import { handleWorkflowTask } from './tools/workflowTask.js'
 import { handleWorkflowInspect } from './tools/workflowInspect.js'
 import { getWorkflowTools } from './toolDefinitions.js'
-import type { IWorkflowInitArgs, IWorkflowInspectArgs, IWorkflowTaskArgs } from './types.js'
+import type { IWorkflowInitArgs, IWorkflowInspectArgs, IWorkflowTaskArgs } from '@katlux/mcp-workflow/types'
 
 export async function dispatchWorkflowTool(
 	name: string,
@@ -41,7 +41,8 @@ export function createKatluxWorkflowPlugin(): IMcpPlugin {
 export const createPlugin = createKatluxWorkflowPlugin
 export default createKatluxWorkflowPlugin
 
-export * from './types.js'
+export type * from '@katlux/mcp-workflow/types'
+export * from './constants.js'
 export * from './parser.js'
 export * from './indexManager.js'
 export * from './concernGate.js'
@@ -53,8 +54,7 @@ export {
 	matchesPriorityFilter,
 	matchesStatusFilter,
 	loadNormalizedActiveTasks,
-	summarizeMilestones,
-	type IMilestoneSummary
+	summarizeMilestones
 } from './tools/workflowInspect.js'
 export { WORKFLOW_PLUGIN_TOOLS, WORKFLOW_LOCAL_TOOLS, getWorkflowTools } from './toolDefinitions.js'
 

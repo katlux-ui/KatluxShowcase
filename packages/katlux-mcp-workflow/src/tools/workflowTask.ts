@@ -28,14 +28,14 @@ import {
 	serializeCanonicalTask,
 	slugifyTitle
 } from '../parser.js'
-import {
-	CANONICAL_TASK_STATUSES,
-	type IParsedTask,
-	type ITaskCriterion,
-	type IWorkflowTaskArgs,
-	type IWorkflowTaskCriterionInput,
-	type IWorkflowTaskOptions
-} from '../types.js'
+import { CANONICAL_TASK_STATUSES } from '../constants.js'
+import type {
+	IParsedTask,
+	ITaskCriterion,
+	IWorkflowTaskArgs,
+	IWorkflowTaskCriterionInput,
+	IWorkflowTaskOptions
+} from '@katlux/mcp-workflow/types'
 
 const TODAY_ISO = () => new Date().toISOString().slice(0, 10)
 

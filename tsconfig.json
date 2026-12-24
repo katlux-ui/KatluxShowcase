@@ -34,6 +34,7 @@
       "@katlux/mcp-helper/types": ["./packages/katlux-mcp-helper/types.ts"],
       "@katlux/mcp-helper": ["./packages/katlux-mcp-helper/src/index.ts"],
       "@katlux/mcp-helper/*": ["./packages/katlux-mcp-helper/src/*"],
+      "@katlux/mcp-workflow/types": ["./packages/katlux-mcp-workflow/types.ts"],
       "@katlux/mcp-workflow": ["./packages/katlux-mcp-workflow/src/index.ts"],
       "@katlux/mcp-workflow/*": ["./packages/katlux-mcp-workflow/src/*"],
       "#app": ["./tests/mocks/app.ts"]

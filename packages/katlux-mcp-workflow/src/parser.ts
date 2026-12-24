@@ -1,10 +1,10 @@
-import {
-	CANONICAL_TASK_STATUSES,
-	type IParsedTask,
-	type ITaskCriterion,
-	type ITaskExtraSection,
-	type TCanonicalTaskStatus
-} from './types.js'
+import { CANONICAL_TASK_STATUSES } from './constants.js'
+import type {
+	IParsedTask,
+	ITaskCriterion,
+	ITaskExtraSection,
+	TCanonicalTaskStatus
+} from '@katlux/mcp-workflow/types'
 
 const TODAY_ISO = () => new Date().toISOString().slice(0, 10)
 

@@ -1,6 +1,6 @@
 import { WorkspaceFS, assertSafeWorkspace, type IMcpToolResult } from '@katlux/mcp-core'
 import { getTodoPaths, loadActiveTasks, loadArchiveEntries, syncTodoIndex } from '../indexManager.js'
-import type { IWorkflowInitArgs } from '../types.js'
+import type { IWorkflowInitArgs } from '@katlux/mcp-workflow/types'
 
 export function handleWorkflowInit(args: IWorkflowInitArgs = {}, defaultCwd?: string): IMcpToolResult {
 	try {

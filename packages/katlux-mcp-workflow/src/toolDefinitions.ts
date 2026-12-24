@@ -1,5 +1,5 @@
 import { resolveMcpMode, type IMcpPluginTool, type TMcpMode } from '@katlux/mcp-core'
-import { CANONICAL_TASK_STATUSES, TASK_PRIORITIES } from './types.js'
+import { CANONICAL_TASK_STATUSES, TASK_PRIORITIES } from './constants.js'
 
 export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 	{

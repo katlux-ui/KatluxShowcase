@@ -14,6 +14,9 @@
 			"@katlux/mcp-core/*": [
 				"../katlux-mcp-core/src/*"
 			],
+			"@katlux/mcp-workflow/types": [
+				"./types.ts"
+			],
 			"@katlux/mcp-workflow": [
 				"./src/index.ts"
 			],
@@ -26,6 +29,7 @@
 		]
 	},
 	"include": [
+		"types.ts",
 		"src/**/*.ts"
 	],
 	"exclude": [

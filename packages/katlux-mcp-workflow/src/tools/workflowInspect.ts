@@ -16,17 +16,13 @@ import {
 	syncTodoIndex
 } from '../indexManager.js'
 import { extractIdParts, normalizeTaskStatus, parseTaskMarkdown, serializeCanonicalTask } from '../parser.js'
-import type { IDoctorIssue, IDoctorReport, IParsedTask, IWorkflowInspectArgs } from '../types.js'
-
-export interface IMilestoneSummary {
-	milestone: string
-	totalActive: number
-	todo: number
-	inProgress: number
-	paused: number
-	closed: number
-	archived: number
-}
+import type {
+	IDoctorIssue,
+	IDoctorReport,
+	IMilestoneSummary,
+	IParsedTask,
+	IWorkflowInspectArgs
+} from '@katlux/mcp-workflow/types'
 
 const WorkflowInspectSchema = z.object({
 	cwd: z.string().optional(),
