@@ -303,5 +303,101 @@ describe('KDatePicker', () => {
 
 			wrapper.unmount()
 		})
+
+		it('normalizes custom-formatted min and max strings so KCalendarMonth visually disables out-of-range days', async () => {
+			const wrapper = mount(KDatePicker, {
+				props: {
+					format: 'DD-MM-YYYY',
+					modelValue: '15-06-2026',
+					min: '05-06-2026',
+					max: '25-06-2026',
+					isOpen: true,
+				},
+				global: {
+					components: globalComponents,
+					stubs: { Teleport: { template: '<div><slot /></div>' } },
+				},
+			})
+
+			await nextTick()
+			await nextTick()
+			await nextTick()
+
+			const monthComp = wrapper.findComponent(KCalendarMonth)
+			expect(monthComp.exists()).toBe(true)
+			expect(monthComp.props('min')).toEqual(new Date(2026, 5, 5))
+			expect(monthComp.props('max')).toEqual(new Date(2026, 5, 25))
+
+			const beforeMin = monthComp.find('.day[data-day="4"]')
+			const atMin = monthComp.find('.day[data-day="5"]')
+			const afterMax = monthComp.find('.day[data-day="26"]')
+
+			expect(beforeMin.attributes('aria-disabled')).toBe('true')
+			expect(afterMax.attributes('aria-disabled')).toBe('true')
+			expect(atMin.attributes('aria-disabled')).toBeUndefined()
+
+			await beforeMin.trigger('click')
+			await afterMax.trigger('click')
+			expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+			wrapper.unmount()
+		})
+
+		it('emits empty update only once when clicking clear button in uncontrolled single and range modes', async () => {
+			// Single mode
+			const singleWrapper = mount(KDatePicker, {
+				props: {
+					format: 'YYYY-MM-DD',
+					showClear: true,
+				},
+				global: {
+					components: globalComponents,
+					stubs: { Teleport: { template: '<div><slot /></div>' } },
+				},
+			})
+			await nextTick()
+
+			const singlePreset = singleWrapper.findComponent(KDatePickerDefault)
+			singlePreset.vm.$emit('update:maskedModel', '2026-06-15')
+			await nextTick()
+			await nextTick()
+			expect(singleWrapper.emitted('update:modelValue')).toHaveLength(1)
+
+			singlePreset.props('onClear')?.()
+			await nextTick()
+			await nextTick()
+			const singleEmits = singleWrapper.emitted('update:modelValue') || []
+			expect(singleEmits).toHaveLength(2)
+			expect(singleEmits[1]).toEqual([''])
+			singleWrapper.unmount()
+
+			// Range mode
+			const rangeWrapper = mount(KDatePicker, {
+				props: {
+					format: 'YYYY-MM-DD',
+					range: true,
+					showClear: true,
+				},
+				global: {
+					components: globalComponents,
+					stubs: { Teleport: { template: '<div><slot /></div>' } },
+				},
+			})
+			await nextTick()
+
+			const rangePreset = rangeWrapper.findComponent(KDatePickerDefault)
+			rangePreset.vm.$emit('update:maskedModel', '2026-06-10 - 2026-06-20')
+			await nextTick()
+			await nextTick()
+			expect(rangeWrapper.emitted('update:modelValue')).toHaveLength(1)
+
+			rangePreset.props('onClear')?.()
+			await nextTick()
+			await nextTick()
+			const rangeEmits = rangeWrapper.emitted('update:modelValue') || []
+			expect(rangeEmits).toHaveLength(2)
+			expect(rangeEmits[1]).toEqual([[]])
+			rangeWrapper.unmount()
+		})
 	})
 })

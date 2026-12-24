@@ -11,6 +11,8 @@
 			:currentDate="activeDate"
 			:selectedDay="monthSelectedDay"
 			:markedDays="rawMarkedDays && rawMarkedDays.length > 0 ? rawMarkedDays : getExpandedMarkedDays(1)"
+			:min="min"
+			:max="max"
 			:dayClicked="dayClicked"
 		)
 	.month-view(v-else)
