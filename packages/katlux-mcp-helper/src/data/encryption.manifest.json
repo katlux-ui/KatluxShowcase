@@ -55,15 +55,17 @@
         { "name": "activeKid", "type": "string", "description": "Active key identifier used for outbound encryption" },
         { "name": "allowedKids", "type": "string[]", "description": "Whitelist of permitted key identifiers" },
         { "name": "allowedAlgorithms", "type": "string[]", "description": "Whitelist of permitted decryption algorithms (e.g. ['AES-GCM'])" },
-        { "name": "strict", "type": "boolean", "description": "Enforces strict decryption against unencrypted plaintext injection" },
-        { "name": "aadFields", "type": "string[]", "description": "Sibling record fields bound into AAD context" },
-        { "name": "baseAad", "type": "string", "description": "Base domain prefix for AAD" },
-        { "name": "onDecryptError", "type": "((info: IDecryptErrorInfo) => unknown) | boolean | string", "description": "Per-field decryption error callback or safe placeholder" },
         { "name": "kid", "type": "string", "description": "Key version or ID (e.g. 'v1', 'tenant-2026')" },
         { "name": "kdf", "type": "'pbkdf2' | 'hkdf' | 'none'", "description": "Key derivation strategy (default: 'pbkdf2' for strings, 'none' for keys/buffers)" },
         { "name": "kdfIterations", "type": "number", "description": "PBKDF2 iteration rounds (default: 600,000, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted). RECOMMENDATION (No Hardcoded Edge Limit): If the developer does not specify otherwise, use 600,000 for browsers/standard servers, or kdfIterations: 100_000 / kdf: 'hkdf' on constrained edge runtimes (e.g. Cloudflare Workers 100,000 cap); developers with their own server or serverless environment can configure any supported count." },
         { "name": "kdfHash", "type": "'SHA-256' | 'SHA-512'", "description": "KDF hash algorithm" },
         { "name": "kdfSalt", "type": "string | Uint8Array", "description": "Static salt or random per envelope if omitted" }
+      ],
+      "perCallOptions": [
+        { "name": "strict", "type": "boolean", "description": "Per-call/DataProvider option: enforces strict decryption against unencrypted plaintext injection" },
+        { "name": "aadFields", "type": "string[]", "description": "Per-call/DataProvider option: sibling record fields bound into AAD context" },
+        { "name": "baseAad", "type": "string", "description": "Per-call/DataProvider option: base domain prefix for AAD" },
+        { "name": "onDecryptError", "type": "((info: IDecryptErrorInfo) => unknown) | boolean | string", "description": "Per-call/DataProvider option: per-field decryption error callback or safe placeholder" }
       ],
       "methods": [
         { "name": "encrypt", "signature": "<T = unknown>(data: T, options?: IEncryptionContext) => Promise<IEncryptedPayload>", "description": "Encrypts data into standard envelope. Idempotent." },
@@ -94,20 +96,22 @@
         { "name": "publicKey", "type": "CryptoKey", "description": "Own public key for key agreement" },
         { "name": "privateKey", "type": "CryptoKey", "description": "Own private key for decryption" },
         { "name": "recipientPublicKey", "type": "CryptoKey", "description": "Target recipient public key for hybrid encryption" },
-        { "name": "info", "type": "string", "description": "HKDF context string" },
         { "name": "senderSigningPrivateKey", "type": "CryptoKey", "description": "ECDSA private key for signing outbound envelopes (binds AAD value, recipient, and freshness)" },
         { "name": "senderVerifyPublicKey", "type": "CryptoKey", "description": "ECDSA public key for verifying inbound envelopes (automatically enforces sender signatures by default)" },
         { "name": "pinningStore", "type": "IKeyPinningStore", "description": "Key-pinning store for TOFU verification of recipient and sender public keys" },
         { "name": "pinEntityId", "type": "string", "description": "Explicit non-empty entity ID required when pinningStore is configured (never defaults to kid or 'default')" }
       ],
+      "perCallOptions": [
+        { "name": "info", "type": "string | Uint8Array | ArrayBuffer", "description": "Per-call encrypt/decrypt HKDF context string (default: 'katlux-ecdh-aes-gcm')" }
+      ],
       "methods": [
         { "name": "encrypt", "signature": "<T = unknown>(data: T, options?: IEncryptionContext) => Promise<IEncryptedPayload>", "description": "Encrypts data using recipient public key and ephemeral ECDH keypair." },
         { "name": "decrypt", "signature": "<T = unknown>(payload: IEncryptedPayload | Record<string, unknown>, options?: IEncryptionContext) => Promise<T>", "description": "Decrypts envelope using private key and epk from envelope." },
-        { "name": "generateKeyPair", "signature": "(curve?: string) => Promise<IKeyPair>", "description": "Generates ECDH public/private keypair." },
+        { "name": "generateKeyPair", "signature": "(curve?: TECDHCurve, extractable?: boolean) => Promise<IKeyPair>", "description": "Generates ECDH public/private keypair." },
         { "name": "exportPublicKeyToPEM", "signature": "(key: CryptoKey) => Promise<string>", "description": "Exports public key to SPKI PEM string." },
         { "name": "importPublicKeyFromPEM", "signature": "(pem: string) => Promise<CryptoKey>", "description": "Imports SPKI PEM string to CryptoKey." }
       ],
-      "recipe": "import { CECDHEncryptionProvider, CKeyManager } from '@katlux/providers'\n\n// 1. Recipient generates keypair\nconst recipientKeys = await CKeyManager.generateKeyPair({ algorithm: 'ECDH', curve: 'P-256' })\n\n// 2. Sender encrypts data for recipient\nconst senderCipher = new CECDHEncryptionProvider({\n  recipientPublicKey: recipientKeys.publicKey\n})\nconst envelope = await senderCipher.encrypt({ accountSymmetricKey: 'raw-aes-256-key' })\n\n// 3. Recipient decrypts with private key\nconst recipientCipher = new CECDHEncryptionProvider({\n  privateKey: recipientKeys.privateKey\n})\nconst data = await recipientCipher.decrypt(envelope)"
+      "recipe": "import { CECDHEncryptionProvider, CKeyManager } from '@katlux/providers'\n\n// 1. Recipient generates keypair\nconst recipientKeys = await CKeyManager.generateECDHKeyPair('P-256')\n\n// 2. Sender encrypts data for recipient\nconst senderCipher = new CECDHEncryptionProvider({\n  recipientPublicKey: recipientKeys.publicKey\n})\nconst envelope = await senderCipher.encrypt({ accountSymmetricKey: 'raw-aes-256-key' })\n\n// 3. Recipient decrypts with private key\nconst recipientCipher = new CECDHEncryptionProvider({\n  privateKey: recipientKeys.privateKey\n})\nconst data = await recipientCipher.decrypt(envelope)"
     },
     "CRSAEncryptionProvider": {
       "name": "CRSAEncryptionProvider",
@@ -133,7 +137,7 @@
         { "name": "encrypt", "signature": "<T = unknown>(data: T) => Promise<IEncryptedPayload>", "description": "Encrypts data, returning envelope with wrappedKey." },
         { "name": "decrypt", "signature": "<T = unknown>(payload: IEncryptedPayload | Record<string, unknown>) => Promise<T>", "description": "Unwraps AES key with RSA private key and decrypts ciphertext." }
       ],
-      "recipe": "import { CRSAEncryptionProvider, CKeyManager } from '@katlux/providers'\n\nconst keyPair = await CKeyManager.generateKeyPair({ algorithm: 'RSA-OAEP', modulusLength: 4096 })\n\nconst rsaCipher = new CRSAEncryptionProvider({\n  recipientPublicKey: keyPair.publicKey,\n  privateKey: keyPair.privateKey\n})\n\nconst envelope = await rsaCipher.encrypt({ contractId: 'CTR-998', confidentialNotes: '...' })\nconst original = await rsaCipher.decrypt(envelope)"
+      "recipe": "import { CRSAEncryptionProvider, CKeyManager } from '@katlux/providers'\n\nconst keyPair = await CKeyManager.generateRSAKeyPair(4096)\n\nconst rsaCipher = new CRSAEncryptionProvider({\n  recipientPublicKey: keyPair.publicKey,\n  privateKey: keyPair.privateKey\n})\n\nconst envelope = await rsaCipher.encrypt({ contractId: 'CTR-998', confidentialNotes: '...' })\nconst original = await rsaCipher.decrypt(envelope)"
     },
     "CWebCryptoAESCBCProvider": {
       "name": "CWebCryptoAESCBCProvider",
@@ -148,7 +152,7 @@
       ],
       "options": [
         { "name": "key", "type": "TKeyProvider", "description": "Encryption passphrase or key" },
-        { "name": "hmacKey", "type": "TKeyProvider", "description": "Dedicated HMAC key (defaults to encryption key)" }
+        { "name": "hmacKey", "type": "TKeyProvider", "description": "Dedicated HMAC key for blind indexing (must never reuse or default to the encryption key; throws ERR_BIDX_KEY_REUSE_FORBIDDEN if identical)" }
       ],
       "methods": [
         { "name": "encrypt", "signature": "<T = unknown>(data: T) => Promise<IEncryptedPayload>", "description": "Encrypts data, attaching IV and explicit HMAC tag." },
@@ -174,12 +178,14 @@
         { "name": "activeKid", "type": "string", "description": "Active key identifier used for outbound encryption" },
         { "name": "allowedKids", "type": "string[]", "description": "Whitelist of permitted key identifiers" },
         { "name": "allowedAlgorithms", "type": "string[]", "description": "Whitelist of permitted decryption algorithms" },
-        { "name": "strict", "type": "boolean", "description": "Enforces strict decryption against plaintext injection" },
-        { "name": "aadFields", "type": "string[]", "description": "Sibling record fields bound into AAD context" },
-        { "name": "baseAad", "type": "string", "description": "Base domain prefix for AAD" },
-        { "name": "onDecryptError", "type": "((info: IDecryptErrorInfo) => unknown) | boolean | string", "description": "Per-field decryption error callback or placeholder" },
         { "name": "kid", "type": "string", "description": "Key version identifier" },
         { "name": "kdf", "type": "'pbkdf2' | 'hkdf' | 'none'", "description": "KDF strategy (default: 'none' for 32-byte Buffers)" }
+      ],
+      "perCallOptions": [
+        { "name": "strict", "type": "boolean", "description": "Per-call/DataProvider option: enforces strict decryption against plaintext injection" },
+        { "name": "aadFields", "type": "string[]", "description": "Per-call/DataProvider option: sibling record fields bound into AAD context" },
+        { "name": "baseAad", "type": "string", "description": "Per-call/DataProvider option: base domain prefix for AAD" },
+        { "name": "onDecryptError", "type": "((info: IDecryptErrorInfo) => unknown) | boolean | string", "description": "Per-call/DataProvider option: per-field decryption error callback or placeholder" }
       ],
       "methods": [
         { "name": "encryptSync", "signature": "<T = unknown>(data: T, options?: IEncryptionContext) => IEncryptedPayload", "description": "Synchronous payload encryption." },
@@ -211,7 +217,7 @@
       ],
       "options": [],
       "methods": [
-        { "name": "generateAccountDataKey", "signature": "(options?: { extractable?: boolean }) => Promise<CryptoKey>", "description": "Generates 256-bit AES-GCM tenant account key." },
+        { "name": "generateAccountDataKey", "signature": "(length?: 128 | 192 | 256, extractable?: boolean) => Promise<CryptoKey>", "description": "Generates AES-GCM tenant account key (default: 256-bit, extractable: false). Pass extractable: true when wrapping with wrapAccountKeyForUser." },
         { "name": "wrapAccountKeyForUser", "signature": "(accountKey: CryptoKey, userPublicKey: CryptoKey) => Promise<string>", "description": "Wraps tenant symmetric key with user RSA-OAEP public key." },
         { "name": "unwrapAccountKeyForUser", "signature": "(wrappedKeyBase64: string, userPrivateKey: CryptoKey, algorithm?: AlgorithmIdentifier | RsaHashedImportParams | AesKeyGenParams, extractable?: boolean) => Promise<CryptoKey>", "description": "Unwraps tenant key into non-extractable CryptoKey." },
         { "name": "rewrapAccountKeyForUser", "signature": "(wrappedKeyBase64: string, myPrivateKey: CryptoKey, recipientPublicKey: CryptoKey) => Promise<string>", "description": "Atomically re-wraps ADEK for recipient without exposing raw extractable key to caller memory." },
@@ -230,11 +236,12 @@
         { "name": "getKeyFingerprint", "signature": "(publicKey: CryptoKey) => Promise<string>", "description": "Calculates SHA256:<base64url> public key fingerprint." },
         { "name": "signGrant", "signature": "(grant: IAccessGrant, granterPrivateKey: CryptoKey, granterPublicKey?: CryptoKey) => Promise<ISignedGrant>", "description": "Signs access grant with embedded signature and key fingerprint." },
         { "name": "verifyGrant", "signature": "(signedGrant: ISignedGrant, granterPublicKey: CryptoKey, options?: IVerifyGrantOptions) => Promise<boolean>", "description": "Verifies signature and granter key fingerprint of an access grant." },
-        { "name": "generateKeyPair", "signature": "(options: { algorithm: 'ECDH' | 'RSA-OAEP', curve?: string, modulusLength?: number }) => Promise<IKeyPair>", "description": "Generates ECDH or RSA keypair." },
+        { "name": "generateRSAKeyPair", "signature": "(bits?: 2048 | 4096, hash?: 'SHA-256' | 'SHA-512', extractable?: boolean) => Promise<IKeyPair>", "description": "Generates RSA-OAEP keypair (default: 4096-bit, SHA-256, extractable: false)." },
+        { "name": "generateECDHKeyPair", "signature": "(curve?: 'P-256' | 'P-384' | 'P-521', extractable?: boolean) => Promise<IKeyPair>", "description": "Generates ECDH keypair (default: P-256, extractable: false)." },
         { "name": "exportPublicKeyToPEM", "signature": "(key: CryptoKey) => Promise<string>", "description": "Exports public key to SPKI PEM." },
         { "name": "importPublicKeyFromPEM", "signature": "(pem: string, algorithm: string) => Promise<CryptoKey>", "description": "Imports SPKI PEM to CryptoKey." }
       ],
-      "recipe": "import { CKeyManager } from '@katlux/providers'\n\n// 1. Admin generates tenant symmetric key\nconst tenantKey = await CKeyManager.generateAccountDataKey({ extractable: false })\n\n// 2. Admin wraps tenant key for employee using employee's public key\nconst wrappedKey = await CKeyManager.wrapAccountKeyForUser(tenantKey, employeePublicKey)\n\n// 3. Employee atomically re-wraps for colleague without exposing raw key bytes\nconst colleagueWrapped = await CKeyManager.rewrapAccountKeyForUser(wrappedKey, employeePrivateKey, colleaguePublicKey)"
+      "recipe": "import { CKeyManager } from '@katlux/providers'\n\n// 1. Admin generates extractable tenant symmetric key so it can be wrapped for team members\nconst tenantKey = await CKeyManager.generateAccountDataKey(256, true)\n\n// 2. Admin wraps tenant key for employee using employee's RSA-OAEP public key\nconst wrappedKey = await CKeyManager.wrapAccountKeyForUser(tenantKey, employeePublicKey)\n\n// 3. Employee atomically re-wraps for colleague without exposing raw key bytes\nconst colleagueWrapped = await CKeyManager.rewrapAccountKeyForUser(wrappedKey, employeePrivateKey, colleaguePublicKey)"
     },
     "AEncryptionProvider": {
       "name": "AEncryptionProvider",
@@ -266,7 +273,7 @@
     "dataprovider": {
       "title": "Local & Server DataProvider Field-Level Encryption",
       "description": "Zero-bulk decrypted data in memory: The entire dataset remains ciphertext in allData / _data in JS memory. When filtering, CSearchIndex evaluates queries against ciphertext HMAC tokens and bucket tags. Slicing isolates only the requested page slice (e.g. 20 rows) for on-the-fly decryption in loadPageData(), followed by candidate false-positive pruning via verifyDecryptedRows(). When pagination changes, old page rows are garbage-collected unless decryptedCache: true is explicitly enabled.",
-      "example": "import { CFlatClientDataProvider } from '@katlux/providers'\n\nconst customerProvider = new CFlatClientDataProvider({\n  pageSize: 20,\n  encryption: {\n    enabled: true,\n    keys: { 'k2025': oldKey, 'k2026': newKey },\n    activeKid: 'k2026',\n    fields: ['ssn', 'salary', 'creditCard'],\n    aadFields: ['tenant_id', 'contact_id'],\n    strict: true,\n    searchIndex: true\n  }\n})\n\n// Eagerly encrypts sensitive fields with dynamic AAD binding\nawait customerProvider.setData(rawEmployees)\n\n// Dynamic key rotation without recreating provider:\ncustomerProvider.setEncryption({ enabled: true, keys: { ...newKeys }, activeKid: 'k2027', fields: ['ssn', 'salary'] })\n\n// Session end / logout:\ncustomerProvider.clearEncryption()"
+      "example": "import { CFlatClientDataProvider } from '@katlux/providers'\n\nconst customerProvider = new CFlatClientDataProvider({\n  pageSize: 20,\n  encryption: {\n    enabled: true,\n    keys: { 'k2025': oldKey, 'k2026': newKey },\n    activeKid: 'k2026',\n    hmacKey: async () => await useAuth().getHmacIndexKey(),\n    fields: ['ssn', 'salary', 'creditCard', 'email'],\n    blindIndexFields: ['email'],\n    aadFields: ['tenant_id', 'contact_id'],\n    strict: true,\n    searchIndex: true\n  }\n})\n\n// Eagerly encrypts sensitive fields with dynamic AAD binding\nawait customerProvider.setData(rawEmployees)\n\n// Dynamic key rotation without recreating provider:\ncustomerProvider.setEncryption({ enabled: true, keys: { ...newKeys }, activeKid: 'k2027', fields: ['ssn', 'salary'] })\n\n// Session end / logout:\ncustomerProvider.clearEncryption()"
     },
     "searchIndex": {
       "title": "Blind Indexing & Trigram Search on Encrypted Fields (CSearchIndex)",
@@ -281,7 +288,7 @@
     "batchMigration": {
       "title": "Pluggable Batch Re-Encryption & Key Migration Orchestrator (reencryptDataset)",
       "description": "Storage-agnostic, memory-bounded batch re-encryption orchestrator with optimistic concurrency protection, selective field migration, blind index synchronization, cursor resumption, and dry-run mode.",
-      "example": "import { reencryptDataset } from '@katlux/providers'\n\nconst summary = await reencryptDataset({\n  targetKid: 'v2',\n  keyring: { v1: oldKey, v2: newKey },\n  encryptedFields: ['ssn', 'email'],\n  blindIndex: { fields: ['email'], keyring: blindKeyring },\n  fetchBatch: async (cursor, limit) => ({ rows, nextCursor }),\n  updateRow: async (id, patch, expectedVersion) => true\n})"
+      "example": "import { reencryptDataset } from '@katlux/providers'\n\nconst summary = await reencryptDataset({\n  targetKid: 'v2',\n  keyring: { v1: oldKey, v2: newKey },\n  encryptedFields: ['ssn', 'email'],\n  tokenVersion: 'v2',\n  blindIndex: { fields: ['email'], keyring: blindKeyring, version: 'v2' },\n  fetchBatch: async (cursor, limit) => ({ rows, nextCursor }),\n  updateRow: async (id, patch, expectedVersion) => true\n})"
     }
   },
   "instructions": {

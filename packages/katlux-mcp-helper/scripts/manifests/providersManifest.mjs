@@ -496,9 +496,9 @@ const envelope = nodeCipher.encryptSync(payload)`
 		type: 'client',
 		constructorOptions: [],
 		methods: [
-			{ name: 'generateAccountDataKey', signature: '() => Promise<CryptoKey>', description: 'Generates 256-bit AES-GCM tenant key' },
-			{ name: 'wrapAccountKeyForUser', signature: '(key: CryptoKey, pub: CryptoKey) => Promise<IEncryptedPayload>', description: 'Wraps tenant key with user public key' },
-			{ name: 'unwrapAccountKeyForUser', signature: '(env: IEncryptedPayload, priv: CryptoKey) => Promise<CryptoKey>', description: 'Unwraps tenant key into non-extractable CryptoKey' },
+			{ name: 'generateAccountDataKey', signature: '(length?: 128 | 192 | 256, extractable?: boolean) => Promise<CryptoKey>', description: 'Generates AES-GCM tenant key (default: 256-bit, extractable: false; pass extractable: true for wrapAccountKeyForUser)' },
+			{ name: 'wrapAccountKeyForUser', signature: '(adek: CryptoKey, userPublicKey: CryptoKey) => Promise<string>', description: 'Wraps extractable tenant key with user RSA-OAEP public key, returning Base64 string' },
+			{ name: 'unwrapAccountKeyForUser', signature: '(wrappedKeyBase64: string, userPrivateKey: CryptoKey, unwrappedKeyAlgorithm?: AlgorithmIdentifier | RsaHashedImportParams | AesKeyGenParams, extractable?: boolean) => Promise<CryptoKey>', description: 'Unwraps tenant key into non-extractable CryptoKey by default' },
 			{ name: 'deriveKey', signature: '(passphrase: string | Uint8Array | ArrayBuffer, options: IKDFOptions) => Promise<IDerivedKeyResult>', description: 'Derives an AES-GCM CryptoKey via PBKDF2 or HKDF; returns { key, salt, iterations } for PBKDF2 and { key, salt } for HKDF so callers can persist salt and iterations together' },
 			{ name: 'deriveAuthAndEncryptionKeys', signature: '(password: string | Uint8Array | ArrayBuffer, salt?: Uint8Array | ArrayBuffer | string, options?: IDeriveAuthAndEncryptionOptions) => Promise<IDomainDerivedKeys>', description: 'Derives domain-separated authKey and encryptionKey via PBKDF2 + HKDF-Expand, returning { authKey, encryptionKey, salt, iterations }' },
 			{ name: 'computeBlindIndex', signature: '(value: unknown, hmacKey: CryptoKey, options?: IBlindIndexOptions) => Promise<string>', description: "Computes length-prefixed ('lp1') domain-separated HMAC-SHA256 blind index token (rejects legacy unframed protocols with ERR_BIDX_UNSUPPORTED_FRAMING)" },
@@ -508,7 +508,7 @@ const envelope = nodeCipher.encryptSync(payload)`
 		],
 		cachingSupported: true,
 		encryptionSupported: true,
-		recipe: `const tenantKey = await CKeyManager.generateAccountDataKey()
+		recipe: `const tenantKey = await CKeyManager.generateAccountDataKey(256, true) // extractable: true required for wrapAccountKeyForUser
 const wrapped = await CKeyManager.wrapAccountKeyForUser(tenantKey, userPublicKey)`
 	},
 	CKeyPinningStore: {

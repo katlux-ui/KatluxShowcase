@@ -1392,18 +1392,18 @@
     "methods": [
       {
         "name": "generateAccountDataKey",
-        "signature": "() => Promise<CryptoKey>",
-        "description": "Generates 256-bit AES-GCM tenant key"
+        "signature": "(length?: 128 | 192 | 256, extractable?: boolean) => Promise<CryptoKey>",
+        "description": "Generates AES-GCM tenant key (default: 256-bit, extractable: false; pass extractable: true for wrapAccountKeyForUser)"
       },
       {
         "name": "wrapAccountKeyForUser",
-        "signature": "(key: CryptoKey, pub: CryptoKey) => Promise<IEncryptedPayload>",
-        "description": "Wraps tenant key with user public key"
+        "signature": "(adek: CryptoKey, userPublicKey: CryptoKey) => Promise<string>",
+        "description": "Wraps extractable tenant key with user RSA-OAEP public key, returning Base64 string"
       },
       {
         "name": "unwrapAccountKeyForUser",
-        "signature": "(env: IEncryptedPayload, priv: CryptoKey) => Promise<CryptoKey>",
-        "description": "Unwraps tenant key into non-extractable CryptoKey"
+        "signature": "(wrappedKeyBase64: string, userPrivateKey: CryptoKey, unwrappedKeyAlgorithm?: AlgorithmIdentifier | RsaHashedImportParams | AesKeyGenParams, extractable?: boolean) => Promise<CryptoKey>",
+        "description": "Unwraps tenant key into non-extractable CryptoKey by default"
       },
       {
         "name": "deriveKey",
@@ -1438,7 +1438,7 @@
     ],
     "cachingSupported": true,
     "encryptionSupported": true,
-    "recipe": "const tenantKey = await CKeyManager.generateAccountDataKey()\nconst wrapped = await CKeyManager.wrapAccountKeyForUser(tenantKey, userPublicKey)"
+    "recipe": "const tenantKey = await CKeyManager.generateAccountDataKey(256, true) // extractable: true required for wrapAccountKeyForUser\nconst wrapped = await CKeyManager.wrapAccountKeyForUser(tenantKey, userPublicKey)"
   },
   "CKeyPinningStore": {
     "name": "CKeyPinningStore",
