@@ -55,3 +55,5 @@
 | [TASK-233-04](./tasks/TASK-233-04-add-keyboard-navigation-tests-for-feedback-overlay-and-multi-tab.md) | Add keyboard navigation tests for feedback, overlay, and multi-tab toolkit components | P2 (Medium) | [x] CLOSED | 3/3 |
 | [TASK-233](./tasks/TASK-233-expand-keyboard-navigation-test-coverage-across-toolkit-componen.md) | Expand keyboard navigation test coverage across toolkit components | P2 (Medium) | [x] CLOSED | 3/3 |
 | [TASK-234](./tasks/TASK-234-update-coverage-audit-script-to-measure-real-coverage-and-assert.md) | Update coverage audit script to measure real coverage and assertions and wire threshold script | P2 (Medium) | [x] CLOSED | 4/4 |
+| [TASK-296](./tasks/TASK-296-provider-cleanups-after-loadmore-hasmore-removal-stale-test-name.md) | Provider cleanups after loadMore/hasMore removal: stale test name and unused page option | P3 (Low) | [x] CLOSED | 3/3 |
+| [TASK-297](./tasks/TASK-297-umbrella-chart-error-state-follow-ups-and-doc-parity.md) | Umbrella: Chart error-state follow-ups and doc parity | P3 (Low) | [x] CLOSED | 2/2 |

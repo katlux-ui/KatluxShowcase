@@ -122,10 +122,9 @@ export function extractProviderItems<T = TChartRecord>(
  * Uses provider.subscribe() instead of Vue watch() so it works with __v_skip providers.
  *
  * For server providers (CFlatServerDataProvider, CAPIFlatServerDataProvider):
- * - By default, uses available full datasets (`allData`, `filteredData`, or accumulated `_allData`).
- * - If bound to a paginated server provider without accumulation, pass `{ fetchAll: true }`
- *   to trigger `provider.fetchAll()` (which requests `pageSize: 0` without overwriting table pagination),
- *   or enable accumulation on the provider via `provider.setAccumulating(true)`.
+ * - By default (`fetchAll: true`), uses available full datasets (`allData`, `filteredData`, or `unpaginatedData`),
+ *   and automatically calls `provider.fetchAll()` (which requests `pageSize: 0` without overwriting table pagination)
+ *   on server providers that implement it. Pass `{ fetchAll: false }` to opt out and use paginated data only.
  */
 export function useChartData<T = TChartRecord>(
 	dataProvider: Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | ADataProvider<T> | IChartDataProvider<T> | null | undefined,
