@@ -325,18 +325,25 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 		it('creates AGENTS.md and rules.md with explicit node_modules prohibition only when missing', () => {
 			const res1 = scaffoldAgentFiles({ projectRoot: tempDir, dryRun: false })
 			expect(res1.created).toContain('AGENTS.md')
+			expect(res1.created).toContain('CLAUDE.md')
 			expect(res1.created).toContain('.agents/rules/rules.md')
 
 			const agentsMd = readFileSync(resolve(tempDir, 'AGENTS.md'), 'utf-8')
 			expect(agentsMd).toContain('node_modules')
 			expect(agentsMd).toMatch(/NEVER read, list, search, or inspect/i)
+			expect(agentsMd).toContain('Turn & Prompt-Cache Optimization')
+
+			const claudeMd = readFileSync(resolve(tempDir, 'CLAUDE.md'), 'utf-8')
+			expect(claudeMd.trim()).toBe('@AGENTS.md')
 
 			const rulesMd = readFileSync(resolve(tempDir, '.agents/rules/rules.md'), 'utf-8')
 			expect(rulesMd).toContain('node_modules')
 			expect(rulesMd).toMatch(/NEVER read, list, search, or inspect/i)
+			expect(rulesMd).toContain('Turn & Prompt-Cache Optimization')
 
 			const res2 = scaffoldAgentFiles({ projectRoot: tempDir, dryRun: false })
 			expect(res2.skipped).toContain('AGENTS.md')
+			expect(res2.skipped).toContain('CLAUDE.md')
 			expect(res2.skipped).toContain('.agents/rules/rules.md')
 			expect(res2.created.length).toBe(0)
 		})
@@ -685,6 +692,7 @@ packages:
 			expect(cheatCard).toContain('katlux_inspect_project')
 			expect(cheatCard).toContain('katlux_scaffold')
 			expect(cheatCard).toContain('katlux_validate_code')
+			expect(cheatCard).toContain('katlux_workflow_task')
 		})
 
 		it('generates Continue (.continuerules + .continue/mcpServers/katlux.yaml) when --continue is passed', async () => {

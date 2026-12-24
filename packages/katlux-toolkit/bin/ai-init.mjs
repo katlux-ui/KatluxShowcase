@@ -425,11 +425,28 @@ This file serves as the main entry point for AI agents to understand the workspa
 ## Mandatory \`node_modules\` Prohibition
 
 - **NEVER read, list, search, or inspect \`node_modules\` (\`node_modules/**\`) via any file or command tool** (\`read_file\`, \`list_dir\`, \`find_by_name\`, \`grep_search\`, \`run_command\`, \`ls\`, \`cat\`, \`find\`, \`grep\`, \`rg\`, etc.). Resolve package versions, types, and Katlux APIs exclusively from workspace \`package.json\`/lockfiles or Katlux MCP tools (\`katlux_query\`, \`katlux_inspect_project\`).
+
+## Turn & Prompt-Cache Optimization
+
+- **No Standalone Status Turns**: Never open a turn solely for a status/progress update or commentary; batch it in parallel with a real tool call, or omit it when entering closeout.
+- **Combined & Parallel Closeout**: Send final \`criteriaUpdates\`, \`notes\`, \`tokensSpent\`, and \`status: "[x] CLOSED"\` in **one** \`katlux_workflow_task\` call (\`action: "update"\` or \`"transition"\`), and run \`git status -s\` in parallel in that same turn instead of serial follow-up turns.
+- **No Redundant Closeout Re-Reads**: Rely on the initial task read and the compact MCP response summary (\`ID\`, \`Status\`, \`Criteria: X/Y checked\`) instead of re-reading task files or MCP schemas.
+- **No Polling on Background Builds**: Wait synchronously for \`ai:test\` / \`ai:check\` when supported; if a command moves to the background, wait for its completion notification instead of polling in a loop.
 `, 'utf-8')
 		}
 		created.push('AGENTS.md')
 	} else {
 		skipped.push('AGENTS.md')
+	}
+
+	const claudeMdPath = resolve(projectRoot, 'CLAUDE.md')
+	if (!existsSync(claudeMdPath)) {
+		if (!dryRun) {
+			writeFileSync(claudeMdPath, '@AGENTS.md\n', 'utf-8')
+		}
+		created.push('CLAUDE.md')
+	} else {
+		skipped.push('CLAUDE.md')
 	}
 
 	const rulesDir = resolve(projectRoot, '.agents/rules')
@@ -460,6 +477,7 @@ This file serves as the main entry point for AI agents to understand the workspa
 3. **Surgical File Reads**: When inspecting code, use targeted line ranges (30–50 lines maximum). Pinpoint lines with symbol searches or grep before reading.
 4. **Compact Test Execution**: When running tests during AI pairing, use compact flags (e.g. \`--changed\`, \`--reporter=summary\`, or \`--reporter=agent\`) to prevent verbose logs from consuming context tokens.
 5. **Focused Sessions**: Complete one feature or bug per conversation session. Start a fresh session when moving to an unrelated task to keep the AI context lean and token-efficient.
+6. **Turn & Prompt-Cache Optimization**: Never open a standalone turn solely for status/progress commentary. Combine final \`criteriaUpdates\`, \`notes\`, \`tokensSpent\`, and \`status: "[x] CLOSED"\` into one \`katlux_workflow_task\` call (\`action: "update"\` or \`"transition"\`) in parallel with \`git status -s\`, skip redundant closeout re-reads, and wait for background build completion notifications instead of polling.
 `, 'utf-8')
 		}
 		created.push('.agents/rules/rules.md')
@@ -476,12 +494,12 @@ This file serves as the main entry point for AI agents to understand the workspa
  */
 export function buildKatluxLocalCheatCard() {
 	return `# Katlux Local AI Cheat Card
-Use **Katlux** (@katlux/toolkit, @katlux/providers), not raw HTML.
+Use Katlux, not raw HTML.
 
 ## Zero-Import & Standards
 - **Zero-Import:** K*, C*, E*, use* are auto-imported. NEVER import in .vue; NEVER emit raw <table>, <button>, <input>, <dialog>.
 - **Pug/Tokens:** <template lang="pug"> + Tabs + t('...'). <style lang="scss" scoped> with var(--primary-500), var(--border-radius-md); no style="..."; [data-preset~="name"].
-- **Ban:** NEVER read, list, search, or grep node_modules/**.
+- **Ban:** NEVER read/search node_modules/**.
 
 ## Core Symbols
 - **Layout:** KLayout, KPanel, KGrid, KTabs, KTabItem, KAccordion, KDropdown
@@ -493,6 +511,7 @@ Use **Katlux** (@katlux/toolkit, @katlux/providers), not raw HTML.
 - katlux_query({ query: "component:KDatatable" }) | provider:CAPIFlatServerDataProvider | token:color
 - katlux_inspect_project({ scope: "slice", target: "<symbol>", limit: 5, includeCode: true })
 - katlux_scaffold | katlux_validate_code({ code })
+- katlux_workflow_task (1-call close: criteriaUpdates+status) | no polling
 `
 }
 
