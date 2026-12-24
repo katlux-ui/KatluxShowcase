@@ -1,12 +1,14 @@
 # [TASK-277] Umbrella: Sync remaining encryption documentation divergences before open source
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: docs (umbrella)
 - **Type**: `Documentation`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-19T15:56:03.996Z
+- **Updated**: 2026-12-24
+- **Closed At**: 2026-12-24T02:36:08.665Z
 
 ---
 
@@ -22,8 +24,14 @@ Follow-up umbrella to align the remaining encryption documentation divergences a
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
 
-- [ ] All remaining encryption skill doc divergences are fixed
-- [ ] Stale PBKDF2 default references in provider JSDocs and showcase docs are updated to 600,000 and CKeyManager showcase signatures match implementation
-- [ ] MCP helper manifests match actual encryption/CKeyManager APIs and are rebuilt cleanly
+All three subtasks completed and committed: TASK-277-01 (202e6021), TASK-277-02 (a8de8ed4), and TASK-277-03 (fbdb3b2b). Closing umbrella task.
+
+---
+
+## 4. Acceptance Criteria
+
+- [x] All remaining encryption skill doc divergences are fixed
+- [x] Stale PBKDF2 default references in provider JSDocs and showcase docs are updated to 600,000 and CKeyManager showcase signatures match implementation
+- [x] MCP helper manifests match actual encryption/CKeyManager APIs and are rebuilt cleanly
