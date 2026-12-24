@@ -362,6 +362,73 @@ describe('useChartData', () => {
 			expect(items.value).toEqual(allRows)
 			expect(provider.pageData).toEqual(page1Rows)
 		})
+
+		it('keeps full dataset on CTreeServerDataProvider page navigation and re-fetches on refresh(true)', async () => {
+			let version = 1
+			let fetchAllCalls = 0
+			const provider = new CTreeServerDataProvider({ pageSize: 1 })
+			await provider.setPageDataHandler(async (page: number, pageSize: number) => {
+				if (pageSize === 0) {
+					fetchAllCalls++
+					return {
+						rows: [
+							{ id: 1, parentId: null, name: `Root 1 v${version}`, value: 10 * version },
+							{ id: 2, parentId: null, name: `Root 2 v${version}`, value: 20 * version }
+						],
+						rowCount: 2
+					}
+				}
+				return {
+					rows: [{ id: page, parentId: null, name: `Root ${page} v${version}`, value: page * 10 * version }],
+					rowCount: 2
+				}
+			})
+
+			const { items } = useChartData(provider)
+			await Promise.resolve()
+			await Promise.resolve()
+			expect(fetchAllCalls).toBe(1)
+			expect(items.value.length).toBe(2)
+
+			// Navigating pages must keep the full unpaginated dataset without re-fetching
+			await provider.setCurrentPage(2)
+			await Promise.resolve()
+			await Promise.resolve()
+			expect(fetchAllCalls).toBe(1)
+			expect(items.value.length).toBe(2)
+			expect(provider.pageData).toHaveLength(1)
+
+			// refresh(true) invalidates unpaginated cache -> live chart must re-fetch updated full dataset
+			version = 2
+			await provider.refresh(true)
+			await Promise.resolve()
+			await Promise.resolve()
+			expect(fetchAllCalls).toBe(2)
+			expect(items.value).toEqual([
+				{ id: 1, parentId: null, name: 'Root 1 v2', value: 20 },
+				{ id: 2, parentId: null, name: 'Root 2 v2', value: 40 }
+			])
+		})
+
+		it('returns pageData instead of pre-populated unpaginatedData when fetchAll is false on a shared server provider', async () => {
+			const page1Rows = [{ id: 1, label: 'A', value: 10 }]
+			const allRows = [
+				{ id: 1, label: 'A', value: 10 },
+				{ id: 2, label: 'B', value: 20 }
+			]
+			const provider = new CFlatServerDataProvider({ pageSize: 1 })
+			await provider.setPageDataHandler(async (_page: number, pageSize: number) => ({
+				rows: pageSize === 0 ? allRows : page1Rows,
+				rowCount: allRows.length
+			}))
+
+			await provider.fetchAll()
+			expect(provider.unpaginatedData).toEqual(allRows)
+
+			expect(extractProviderItems(provider, { fetchAll: false })).toEqual(page1Rows)
+			const { items } = useChartData(provider, { fetchAll: false })
+			expect(items.value).toEqual(page1Rows)
+		})
 	})
 
 	describe('streaming chunk reactivity with shallowRef', () => {

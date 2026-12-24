@@ -77,6 +77,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this.encryption = encryption
 		this._invalidateRangeCache()
 		this._invalidateVerifiedStream()
+		this._invalidateUnpaginatedData()
 	}
 
 	clearEncryption(): void {
@@ -86,6 +87,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this.encryption = undefined
 		this._invalidateRangeCache()
 		this._invalidateVerifiedStream()
+		this._invalidateUnpaginatedData()
 	}
 
 	setContextKey(key: string) {
@@ -97,6 +99,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this.pageDataHandler = handler
 		this._invalidateRangeCache()
 		this._invalidateVerifiedStream()
+		this._invalidateUnpaginatedData()
 		await this.loadPageData()
 	}
 
@@ -131,7 +134,6 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	} | null = null
 	private _preserveVerifiedStreamOnNextLoad: boolean = false
 	private _fetchAllRequestId = 0
-	private _unpaginatedData: TRow[] | null = null
 
 	get unpaginatedData(): TRow[] | null {
 		if (this._unpaginatedCache && this._unpaginatedCache.sig === this._querySignature()) {
@@ -149,7 +151,6 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 
 	protected _invalidateUnpaginatedData(): void {
 		this._fetchAllRequestId++
-		this._unpaginatedData = null
 		this._unpaginatedCache = null
 	}
 
@@ -167,7 +168,6 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this._rangeCache.clear()
 		this._inFlightRangePages.clear()
 		this._rangeCacheSignature = null
-		this._invalidateUnpaginatedData()
 	}
 
 	protected _invalidateVerifiedStream(): void {
@@ -657,6 +657,7 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		this.cancelPending()
 		this._invalidateRangeCache()
 		this._invalidateVerifiedStream()
+		this._invalidateUnpaginatedData()
 		await this.loadPageData(hardRefresh ? { disableCache: true } : undefined)
 	}
 
@@ -822,7 +823,6 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			}
 			const rows = stream.visibleNodes.slice()
 			this._unpaginatedCache = { sig, rows }
-			this._unpaginatedData = rows
 			this.notify()
 			return rows
 		}
@@ -850,7 +850,6 @@ export class CTreeServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			return []
 		}
 		this._unpaginatedCache = { sig, rows }
-		this._unpaginatedData = rows
 		this.notify()
 		return rows
 	}

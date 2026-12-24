@@ -209,7 +209,7 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 		})
 	})
 
-	describe('2. CFlatServerDataProvider Pagination Refill, loadMore, fetchAll & Virtual Scroll', () => {
+	describe('2. CFlatServerDataProvider Pagination Refill, nextPage, fetchAll & Virtual Scroll', () => {
 		it('refills under-filled pages across multiple server pages and updates rowCount accurately', async () => {
 			const cipher = new CWebCryptoEncryptionProvider(AES_KEY)
 

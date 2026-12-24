@@ -29,13 +29,15 @@ function compactSparseRows<T>(rows: T[]): T[] {
  * so charts display all data points instead of being truncated to pageData (e.g. pageSize: 10).
  */
 export function extractProviderItems<T = TChartRecord>(
-	provider?: ADataProvider<T> | IChartDataProvider<T> | Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | null
+	provider?: ADataProvider<T> | IChartDataProvider<T> | Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | null,
+	options?: { fetchAll?: boolean }
 ): T[] {
 	if (!provider) return []
 
 	const rawInstance = isRef(provider) ? provider.value : provider
 	if (!rawInstance) return []
 	const instance = rawInstance as IChartProviderInternal<T>
+	const skipUnpaginated = options?.fetchAll === false && typeof instance.fetchAll === 'function'
 
 	const hasActiveFilter = Boolean(
 		instance.filter && (
@@ -76,13 +78,13 @@ export function extractProviderItems<T = TChartRecord>(
 
 	// 2b. Check unpaginatedData (authoritative full-dataset cache from server fetchAll())
 	const unpaginated = isRef(instance.unpaginatedData) ? instance.unpaginatedData.value : instance.unpaginatedData
-	if (Array.isArray(unpaginated)) {
+	if (!skipUnpaginated && Array.isArray(unpaginated)) {
 		return compactSparseRows(unpaginated as T[])
 	}
 
 	// 3. Check allData (unpaginated full dataset)
 	const all = isRef(instance.allData) ? instance.allData.value : instance.allData
-	if (Array.isArray(all) && all.length > 0) {
+	if (Array.isArray(all) && all.length > 0 && !(skipUnpaginated && Array.isArray(unpaginated) && all === unpaginated)) {
 		// If there is an active filter and filtered was empty, do not fall back to allData
 		if (hasActiveFilter && Array.isArray(filtered)) {
 			return []
@@ -142,6 +144,12 @@ export function useChartData<T = TChartRecord>(
 	let activeAbortController: AbortController | null = null
 	let fetchAllPending = false
 	let fetchAllError: string | null = null
+	let lastUnpaginatedPresent = false
+
+	const hasUnpaginatedData = (provider: TProviderValue): boolean => {
+		if (!provider) return false
+		return Array.isArray(unwrapMaybeRef((provider as IChartProviderInternal<T>).unpaginatedData))
+	}
 
 	const isAbortError = (err: unknown): boolean => {
 		if (typeof err !== 'object' || err === null) return false
@@ -165,12 +173,16 @@ export function useChartData<T = TChartRecord>(
 	const updateItems = () => {
 		const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
 		if (provider) {
-			const nextItems = extractProviderItems<T>(provider)
+			const fetchAllEnabled = resolveFetchAll()
+			const nextItems = extractProviderItems<T>(provider, { fetchAll: fetchAllEnabled })
 			if (nextItems !== lastSourceRef || nextItems.length !== lastSourceLength) {
 				lastSourceRef = nextItems
 				lastSourceLength = nextItems.length
 				// Snapshot into a new array reference so shallowRef always triggers when rows append
 				items.value = nextItems.slice()
+			}
+			if (fetchAllEnabled && hasUnpaginatedData(provider)) {
+				lastUnpaginatedPresent = true
 			}
 			const rawLoading = unwrapMaybeRef(provider.loading) ?? false
 			const rawInitial = unwrapMaybeRef(provider.initialLoad) ?? false
@@ -181,6 +193,7 @@ export function useChartData<T = TChartRecord>(
 		} else {
 			lastSourceRef = null
 			lastSourceLength = -1
+			lastUnpaginatedPresent = false
 			items.value = []
 			loading.value = false
 			error.value = null
@@ -234,6 +247,7 @@ export function useChartData<T = TChartRecord>(
 		activeAbortController = controller
 		const expectedSignature = getQuerySignature(provider)
 		lastQuerySignature = expectedSignature
+		lastUnpaginatedPresent = false
 
 		fetchAllPending = true
 		fetchAllError = null
@@ -279,6 +293,7 @@ export function useChartData<T = TChartRecord>(
 	const setupSubscription = () => {
 		cancelInFlightFetchAll()
 		fetchAllError = null
+		lastUnpaginatedPresent = false
 		if (unsubscribe) {
 			unsubscribe()
 			unsubscribe = null
@@ -293,7 +308,8 @@ export function useChartData<T = TChartRecord>(
 			// Skip on SSR to prevent leaking subscriptions across server requests.
 			unsubscribe = provider.subscribe(() => {
 				const currentSignature = getQuerySignature(provider)
-				if (shouldFetchAll(provider) && currentSignature !== lastQuerySignature) {
+				const unpaginatedInvalidated = shouldFetchAll(provider) && lastUnpaginatedPresent && !hasUnpaginatedData(provider)
+				if (shouldFetchAll(provider) && (currentSignature !== lastQuerySignature || unpaginatedInvalidated)) {
 					if (provider.hasPendingDebounce) {
 						// Filter/sort is still debouncing on the provider: abort any stale
 						// in-flight fetchAll and defer refetching until the debounce settles.
