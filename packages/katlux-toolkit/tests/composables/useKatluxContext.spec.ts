@@ -67,4 +67,26 @@ describe('useKatluxContext Composable', () => {
 			delete (globalThis as any).useNuxtApp
 		}
 	})
+
+	it('falls back to useNuxtApp and AsyncLocalStorage when useRequestEvent throws', () => {
+		const alsEvent = { id: 'als-event-123' }
+		;(globalThis as any).useRequestEvent = () => {
+			throw new Error('Nuxt instance unavailable')
+		}
+		;(globalThis as any).useNuxtApp = () => {
+			throw new Error('Nuxt instance unavailable')
+		}
+		;(globalThis as any).__katlux_get_event = () => alsEvent
+
+		const win = (globalThis as any).window
+		delete (globalThis as any).window
+		try {
+			const ctx = useKatluxContext()
+			expect(ctx).toEqual({ event: alsEvent })
+		} finally {
+			;(globalThis as any).window = win
+			delete (globalThis as any).useNuxtApp
+			delete (globalThis as any).__katlux_get_event
+		}
+	})
 })

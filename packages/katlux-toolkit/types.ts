@@ -90,6 +90,9 @@ export interface IKatluxAppConfigCompat {
 export interface IKatluxContextGlobals {
 	useRequestEvent?: () => unknown
 	useNuxtApp?: () => { ssrContext?: { event?: unknown } }
+	__katlux_event?: unknown
+	__h3_event?: unknown
+	__katlux_get_event?: () => unknown
 }
 
 export interface IVNodeLike {

@@ -4,7 +4,7 @@ import { RequestProvider } from '#providers/RequestProvider/RequestProvider'
 import { resolveAmbientContext } from '#providers/RequestProvider/requestHelpers/requestIdentityHelpers'
 import { CAPIFlatServerDataProvider } from '#providers/DataProvider/CAPIFlatServerDataProvider'
 
-describe('SSR context resolution & cross-request isolation (TASK-160)', () => {
+describe('SSR context resolution & cross-request isolation', () => {
 	const origUseRequestEvent = (globalThis as any).useRequestEvent
 	const origUseNuxtApp = (globalThis as any).useNuxtApp
 	const origUseRequestHeaders = (globalThis as any).useRequestHeaders
@@ -232,5 +232,26 @@ describe('SSR context resolution & cross-request isolation (TASK-160)', () => {
 		})
 
 		expect(provider.context).toEqual({ event: explicitEvent })
+	})
+
+	it('strips options.event from lastOptions on SSR so refresh() does not leak User A cookie', async () => {
+		const userAEvent = {
+			node: { req: { headers: { cookie: 'session=userA_refresh', host: 'localhost:3000' } } },
+			headers: new Headers({ cookie: 'session=userA_refresh', host: 'localhost:3000' }),
+			context: {}
+		}
+
+		const fetchSpy = vi.fn().mockResolvedValue({ ok: true })
+		;(globalThis as any).$fetch = fetchSpy
+
+		const singletonRp = new RequestProvider()
+		singletonRp.onDataReceived(() => {})
+
+		await singletonRp.registerRequest('/api/profile', { event: userAEvent as any })
+		await singletonRp.refresh()
+
+		expect(fetchSpy).toHaveBeenCalledTimes(2)
+		expect(fetchSpy.mock.calls[0][1]?.headers?.cookie).toContain('session=userA_refresh')
+		expect(fetchSpy.mock.calls[1][1]?.headers?.cookie).toBeUndefined()
 	})
 })
