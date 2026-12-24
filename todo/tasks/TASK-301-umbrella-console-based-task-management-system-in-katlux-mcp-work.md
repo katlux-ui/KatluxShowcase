@@ -1,6 +1,6 @@
 # [TASK-301] Umbrella: Console-based task management system in @katlux/mcp-workflow
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: @katlux/mcp-workflow
@@ -8,6 +8,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-24T13:47:07.357Z
 - **Updated**: 2026-12-24
+- **Closed At**: 2026-12-24T21:55:50.159Z
 
 ---
 
@@ -23,7 +24,13 @@ Turn @katlux/mcp-workflow and its katlux-tasks CLI into a git-native console tas
 
 ---
 
-## 3. Subtasks
+## 3. Notes
+
+All four subtasks (TASK-301-01, TASK-301-02, TASK-301-03, TASK-301-04) are completed and closed with all acceptance criteria verified. Umbrella task closed.
+
+---
+
+## 4. Subtasks
 
 - [x] **TASK-301-01**: Add parent/subtask sync and criteria-to-status state machine in @katlux/mcp-workflow (`[x] CLOSED`)
 - [x] **TASK-301-02**: Extend katlux-tasks CLI with hierarchy view and task mutation commands (`[x] CLOSED`)
@@ -32,9 +39,9 @@ Turn @katlux/mcp-workflow and its katlux-tasks CLI into a git-native console tas
 
 ---
 
-## 4. Acceptance Criteria
+## 5. Acceptance Criteria
 
-- [ ] Core schema & state machine supports parentId, ## Subtasks section sync, and strict criteria-to-status transitions with auto-close
-- [ ] katlux-tasks CLI displays parent/subtask hierarchy and exposes archive, milestone move, criteria toggle, status update, and opt-in check/test flags
-- [ ] Idempotent migration/doctor command backfills parentId and ## Subtasks sections on existing active tasks
-- [ ] Unit tests, package docs/README, and skill files updated and passing
+- [x] Core schema & state machine supports parentId, ## Subtasks section sync, and strict criteria-to-status transitions with auto-close
+- [x] katlux-tasks CLI displays parent/subtask hierarchy and exposes archive, milestone move, criteria toggle, status update, and opt-in check/test flags
+- [x] Idempotent migration/doctor command backfills parentId and ## Subtasks sections on existing active tasks
+- [x] Unit tests, package docs/README, and skill files updated and passing
