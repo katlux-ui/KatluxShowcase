@@ -238,4 +238,97 @@ describe('katlux-tasks CLI and workflowInspect milestones', () => {
 		expect(badFlagRes.code).toBe(1)
 		expect(badFlagRes.stderr).toContain('Invalid --sort value')
 	})
+
+	it('displays parent/subtask hierarchy in list and detail views', () => {
+		writeFileSync(
+			join(tempDir, 'todo', 'tasks', 'TASK-010-parent.md'),
+			[
+				'# TASK-010: Parent feature',
+				'',
+				'- **Status**: `[~] IN PROGRESS`',
+				'- **Priority**: P1 (High)',
+				'- **Target Milestone**: `v0.2.0`',
+				'',
+				'## Problem Statement',
+				'Parent epic.',
+				'',
+				'## Implementation Scope',
+				'- Split into subtasks',
+				'',
+				'## Acceptance Criteria',
+				'- [ ] Subtasks done',
+				'',
+				'## Subtasks',
+				'- [x] TASK-010-01: First step (`[x] CLOSED`)',
+				'- [ ] TASK-010-02: Second step (`[ ] TODO`)'
+			].join('\n'),
+			'utf-8'
+		)
+
+		writeFileSync(
+			join(tempDir, 'todo', 'tasks', 'TASK-010-02-child.md'),
+			[
+				'# TASK-010-02: Second step',
+				'',
+				'- **Status**: `[ ] TODO`',
+				'- **Priority**: P1 (High)',
+				'- **Target Milestone**: `v0.2.0`',
+				'- **Parent Task**: `TASK-010`',
+				'',
+				'## Problem Statement',
+				'Child work.',
+				'',
+				'## Implementation Scope',
+				'- Implement second step',
+				'',
+				'## Acceptance Criteria',
+				'- [ ] Step done'
+			].join('\n'),
+			'utf-8'
+		)
+
+		const listRes = execCli([], tempDir)
+		expect(listRes.code).toBe(0)
+		expect(listRes.stdout).toContain('[1/2 subtasks]')
+		expect(listRes.stdout).toContain('↳ TASK-010-02')
+		expect(listRes.stdout).toContain('(parent: TASK-010)')
+
+		const parentDetail = execCli(['TASK-010'], tempDir)
+		expect(parentDetail.code).toBe(0)
+		expect(parentDetail.stdout).toContain('Subtasks (1/2)')
+		expect(parentDetail.stdout).toContain('TASK-010-01')
+
+		const childDetail = execCli(['TASK-010-02'], tempDir)
+		expect(childDetail.code).toBe(0)
+		expect(childDetail.stdout).toContain('Parent:     TASK-010')
+	})
+
+	it('supports mutation flags via handleWorkflowTask and requires a task ID', () => {
+		const noIdRes = execCli(['--archive'], tempDir)
+		expect(noIdRes.code).toBe(1)
+		expect(noIdRes.stderr).toContain('require a task ID')
+
+		const milestoneRes = execCli(['TASK-001', '--set-milestone', 'v0.3.0', '--set-status', 'in-progress'], tempDir)
+		expect(milestoneRes.code).toBe(0)
+		const afterMove = execCli(['--id', 'TASK-001', '--json'], tempDir)
+		const moved = JSON.parse(afterMove.stdout)
+		expect(moved.milestone).toBe('v0.3.0')
+		expect(moved.status).toBe('[~] IN PROGRESS')
+
+		const checkRes = execCli(['TASK-001', '--check-criterion', '1'], tempDir)
+		expect(checkRes.code).toBe(0)
+		const afterCheck = execCli(['--id', 'TASK-001', '--json'], tempDir)
+		expect(JSON.parse(afterCheck.stdout).acceptanceCriteria.every((c: { checked: boolean }) => c.checked)).toBe(true)
+
+		const uncheckRes = execCli(['TASK-001', '--uncheck-criterion', '0'], tempDir)
+		expect(uncheckRes.code).toBe(0)
+		const afterUncheck = execCli(['--id', 'TASK-001', '--json'], tempDir)
+		expect(JSON.parse(afterUncheck.stdout).acceptanceCriteria[0].checked).toBe(false)
+
+		const checkAllRes = execCli(['TASK-001', '--check-all', '--set-status', 'closed', '--notes', 'Verified manually', '--archive'], tempDir)
+		expect(checkAllRes.code).toBe(0)
+		const archivedDetail = execCli(['--id', 'TASK-001', '--json'], tempDir)
+		expect(archivedDetail.code).toBe(0)
+		expect(JSON.parse(archivedDetail.stdout).location).toBe('archived')
+	})
 })

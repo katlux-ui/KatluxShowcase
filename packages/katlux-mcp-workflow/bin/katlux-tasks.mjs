@@ -81,13 +81,26 @@ export function formatHelpText() {
 		'  --json                   Output structured JSON',
 		'  --help, -h               Show this help message',
 		'',
+		'Mutation options (require --id <ID> or positional <ID>):',
+		'  --set-status <status>    Set task status (todo, in-progress, paused, closed)',
+		'  --set-milestone <name>   Move task to target milestone',
+		'  --notes <text>           Record verification/closeout notes',
+		'  --check-criterion <ref>  Check criterion by 0-based index or text match (repeatable)',
+		'  --uncheck-criterion <ref> Uncheck criterion by 0-based index or text match (repeatable)',
+		'  --check-all              Check all acceptance criteria on the task',
+		'  --archive                Archive a completed task to todo/archive/',
+		'  --run-check              Opt-in: run project check command during mutation (default: off)',
+		'  --run-test               Opt-in: run project test command during mutation (default: off)',
+		'',
 		'Examples:',
 		'  npm run tasks',
 		'  npm run tasks -- --priority P1 --milestone v0.4.0-alpha',
 		'  npm run tasks -- --status all --sort milestone',
 		'  npm run tasks -- --milestones',
 		'  npm run tasks -- --milestones --active-only',
-		'  npm run tasks -- --id <ID>'
+		'  npm run tasks -- --id <ID>',
+		'  npm run tasks -- <ID> --set-status in-progress',
+		'  npm run tasks -- <ID> --check-all --set-status closed --archive'
 	].join('\n')
 }
 
@@ -104,7 +117,16 @@ export function parseCliArgs(argv) {
 		limit: undefined,
 		cwd: undefined,
 		json: false,
-		help: false
+		help: false,
+		archive: false,
+		setMilestone: undefined,
+		setStatus: undefined,
+		notes: undefined,
+		checkCriterion: [],
+		uncheckCriterion: [],
+		checkAll: false,
+		runCheck: false,
+		runTest: false
 	}
 	const errors = []
 	const validSorts = new Set(['priority', 'milestone', 'id', 'status'])
@@ -136,6 +158,22 @@ export function parseCliArgs(argv) {
 		}
 		if (token === '--json') {
 			args.json = true
+			continue
+		}
+		if (token === '--archive') {
+			args.archive = true
+			continue
+		}
+		if (token === '--check-all') {
+			args.checkAll = true
+			continue
+		}
+		if (token === '--run-check') {
+			args.runCheck = true
+			continue
+		}
+		if (token === '--run-test') {
+			args.runTest = true
 			continue
 		}
 
@@ -208,6 +246,31 @@ export function parseCliArgs(argv) {
 			case '--cwd': {
 				const v = readFlagVal()
 				if (v !== undefined) args.cwd = v
+				break
+			}
+			case '--set-milestone': {
+				const v = readFlagVal()
+				if (v !== undefined) args.setMilestone = v
+				break
+			}
+			case '--set-status': {
+				const v = readFlagVal()
+				if (v !== undefined) args.setStatus = v
+				break
+			}
+			case '--notes': {
+				const v = readFlagVal()
+				if (v !== undefined) args.notes = v
+				break
+			}
+			case '--check-criterion': {
+				const v = readFlagVal()
+				if (v !== undefined) args.checkCriterion.push(v)
+				break
+			}
+			case '--uncheck-criterion': {
+				const v = readFlagVal()
+				if (v !== undefined) args.uncheckCriterion.push(v)
 				break
 			}
 			default: {
@@ -285,13 +348,19 @@ function renderTaskList(tasks, args, mod, color) {
 		return lines.join('\n')
 	}
 
-	const rows = tasks.map(t => ({
-		id: t.id,
-		priority: t.priority || '-',
-		status: shortStatus(t.status, normalizeTaskStatus),
-		milestone: t.milestone?.trim() || 'unscoped',
-		title: t.title
-	}))
+	const rows = tasks.map(t => {
+		const subtasks = Array.isArray(t.subtasks) ? t.subtasks : []
+		const doneSub = subtasks.filter(s => normalizeTaskStatus(s.status) === '[x] CLOSED').length
+		const subSuffix = subtasks.length > 0 ? ` [${doneSub}/${subtasks.length} subtasks]` : ''
+		const parentSuffix = t.parentId ? ` (parent: ${t.parentId})` : ''
+		return {
+			id: t.parentId ? `↳ ${t.id}` : t.id,
+			priority: t.priority || '-',
+			status: shortStatus(t.status, normalizeTaskStatus),
+			milestone: t.milestone?.trim() || 'unscoped',
+			title: `${t.title}${subSuffix}${parentSuffix}`
+		}
+	})
 
 	const idW = Math.max(2, ...rows.map(r => r.id.length))
 	const prW = Math.max(8, ...rows.map(r => r.priority.length))
@@ -357,6 +426,7 @@ function renderTaskDetails(task, location, archivedMeta, color) {
 		...(task.type ? [`  Type:       ${task.type}`] : []),
 		`  Milestone:  ${task.milestone?.trim() || archivedMeta?.milestone || 'unscoped'}`,
 		...(task.component ? [`  Component:  ${task.component}`] : []),
+		...(task.parentId ? [`  Parent:     ${task.parentId}`] : []),
 		...(task.created ? [`  Created:    ${task.created}`] : []),
 		...(task.updated ? [`  Updated:    ${task.updated}`] : []),
 		...(task.dependencies ? [`  Related:    ${task.dependencies}`] : []),
@@ -378,11 +448,32 @@ function renderTaskDetails(task, location, archivedMeta, color) {
 		}
 	}
 
+	if (task.subtasks && task.subtasks.length > 0) {
+		const doneSub = task.subtasks.filter(s => s.status === '[x] CLOSED' || String(s.status).includes('CLOSED')).length
+		lines.push('', colorize(`Subtasks (${doneSub}/${task.subtasks.length})`, '1', color))
+		for (const s of task.subtasks) {
+			lines.push(`  - [${s.id}] ${s.status} — ${s.title}`)
+		}
+	}
+
 	if (task.notes) {
 		lines.push('', colorize('Notes', '1', color), task.notes)
 	}
 
 	return lines.join('\n')
+}
+
+function parseCriterionRef(raw, checked) {
+	const trimmed = String(raw).trim()
+	if (/^\d+$/.test(trimmed)) {
+		return { index: Number.parseInt(trimmed, 10), checked }
+	}
+	return { match: trimmed, checked }
+}
+
+function extractResultText(result) {
+	if (!result || !Array.isArray(result.content)) return ''
+	return result.content.map(c => c?.text || '').filter(Boolean).join('\n')
 }
 
 export async function runTasksCli(argv, options = {}) {
@@ -414,8 +505,123 @@ export async function runTasksCli(argv, options = {}) {
 		getPriorityRank,
 		extractIdParts,
 		parseTaskMarkdown,
-		normalizeTaskStatus
+		normalizeTaskStatus,
+		handleWorkflowTask
 	} = mod
+
+	const hasMutation =
+		args.archive ||
+		args.setMilestone !== undefined ||
+		args.setStatus !== undefined ||
+		args.notes !== undefined ||
+		args.checkCriterion.length > 0 ||
+		args.uncheckCriterion.length > 0 ||
+		args.checkAll
+
+	// 0. Task mutation commands (delegated directly to handleWorkflowTask)
+	if (hasMutation) {
+		if (!args.id) {
+			writeErr('Error: Mutation flags require a task ID (--id <ID> or positional <ID>).')
+			return 1
+		}
+		if (typeof handleWorkflowTask !== 'function') {
+			writeErr('Error: handleWorkflowTask is not exported from @katlux/mcp-workflow.')
+			return 1
+		}
+
+		const criteriaUpdates = [
+			...args.checkCriterion.map(ref => parseCriterionRef(ref, true)),
+			...args.uncheckCriterion.map(ref => parseCriterionRef(ref, false))
+		]
+
+		if (args.checkAll) {
+			const target = extractIdParts(args.id).id.toUpperCase()
+			const activeTasks = loadNormalizedActiveTasks(root)
+			const found = activeTasks.find(t => t.id.toUpperCase() === target)
+			if (!found) {
+				writeErr(`Task "${args.id}" was not found in todo/tasks/.`)
+				return 1
+			}
+			for (const c of found.acceptanceCriteria) {
+				if (!c.checked) {
+					criteriaUpdates.push({ index: c.index, checked: true })
+				}
+			}
+		}
+
+		const hasUpdate =
+			args.setMilestone !== undefined ||
+			args.setStatus !== undefined ||
+			args.notes !== undefined ||
+			criteriaUpdates.length > 0
+
+		const execOpts = { allowExec: Boolean(args.runCheck || args.runTest || options.allowExec) }
+		const outputs = []
+
+		if (hasUpdate) {
+			const statusAlias = args.setStatus !== undefined
+				? args.setStatus.trim().replace(/^in[-_]progress$/i, 'in progress')
+				: undefined
+			const normalizedStatus = statusAlias !== undefined
+				? (normalizeTaskStatus(statusAlias) || args.setStatus)
+				: undefined
+			const res = await handleWorkflowTask(
+				{
+					action: 'update',
+					id: args.id,
+					...(args.setMilestone !== undefined ? { milestone: args.setMilestone } : {}),
+					...(normalizedStatus !== undefined ? { status: normalizedStatus } : {}),
+					...(args.notes !== undefined ? { notes: args.notes } : {}),
+					...(criteriaUpdates.length > 0 ? { criteriaUpdates } : {}),
+					...(args.runCheck ? { runCheck: true } : {}),
+					...(args.runTest ? { runTest: true } : {})
+				},
+				root,
+				execOpts
+			)
+			const text = extractResultText(res)
+			if (res.isError) {
+				writeErr(text || 'Task update failed.')
+				return 1
+			}
+			outputs.push({ action: 'update', text })
+		}
+
+		if (args.archive) {
+			let archiveMilestone = args.setMilestone || args.milestone
+			if (!archiveMilestone) {
+				const target = extractIdParts(args.id).id.toUpperCase()
+				const activeTasks = loadNormalizedActiveTasks(root)
+				archiveMilestone = activeTasks.find(t => t.id.toUpperCase() === target)?.milestone?.trim()
+			}
+			const res = await handleWorkflowTask(
+				{
+					action: 'archive',
+					id: args.id,
+					...(archiveMilestone ? { milestone: archiveMilestone } : {}),
+					...(args.runCheck ? { runCheck: true } : {}),
+					...(args.runTest ? { runTest: true } : {})
+				},
+				root,
+				execOpts
+			)
+			const text = extractResultText(res)
+			if (res.isError) {
+				writeErr(text || 'Task archive failed.')
+				return 1
+			}
+			outputs.push({ action: 'archive', text })
+		}
+
+		if (args.json) {
+			writeOut(JSON.stringify({ id: args.id, ok: true, results: outputs }, null, 2))
+		} else {
+			for (const o of outputs) {
+				writeOut(o.text)
+			}
+		}
+		return 0
+	}
 
 	// 1. Task detail view
 	if (args.id) {
@@ -535,6 +741,8 @@ export async function runTasksCli(argv, options = {}) {
 						priority: t.priority,
 						milestone: t.milestone?.trim() || 'unscoped',
 						component: t.component || null,
+						parentId: t.parentId || null,
+						subtasks: t.subtasks || [],
 						relPath: t.relPath
 					}))
 				},
