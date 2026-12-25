@@ -433,7 +433,12 @@ function applyCriteriaStatusStateMachine(
 	return { status: currentStatus, autoClosed: false, reopened: false }
 }
 
-function syncSubtaskToParent(root: string, subtask: IParsedTask, allowExec: boolean = false): string {
+function syncSubtaskToParent(
+	root: string,
+	subtask: IParsedTask,
+	allowExec: boolean = false,
+	completionGatesPassed: boolean = false
+): string {
 	const parentId = resolveParentId(subtask)
 	if (!parentId) return ''
 
@@ -485,17 +490,19 @@ function syncSubtaskToParent(root: string, subtask: IParsedTask, allowExec: bool
 		) &&
 		existingList.every(s => normalizeTaskStatus(s.status) === '[x] CLOSED')
 
-	if (
-		allSubtasksClosed &&
-		normalizeTaskStatus(parent.status) !== '[x] CLOSED' &&
-		enforceCloseGate(parent, '[x] CLOSED') === null &&
-		enforceVerificationNoteGate(parent, '[x] CLOSED', allowExec) === null
-	) {
-		updatedParent.status = '[x] CLOSED'
-		updatedParent.statusIsCanonical = true
-		updatedParent.closedAt = new Date().toISOString()
-		changed = true
-		parentNote = `\n- Auto-completed parent task **${updatedParent.id}** (all ${existingList.length} subtask(s) closed)`
+	if (allSubtasksClosed && normalizeTaskStatus(parent.status) !== '[x] CLOSED') {
+		const closeError = enforceCloseGate(parent, '[x] CLOSED')
+		const noteError = closeError ? null : enforceVerificationNoteGate(parent, '[x] CLOSED', allowExec && completionGatesPassed)
+		if (!closeError && !noteError) {
+			updatedParent.status = '[x] CLOSED'
+			updatedParent.statusIsCanonical = true
+			updatedParent.closedAt = new Date().toISOString()
+			changed = true
+			parentNote = `\n- Auto-completed parent task **${updatedParent.id}** (all ${existingList.length} subtask(s) closed)`
+		} else {
+			const reason = closeError ? 'unchecked or missing acceptance criteria' : 'missing verification notes'
+			parentNote = `\n- Parent task **${updatedParent.id}** kept open (close gate blocked: ${reason})`
+		}
 	} else if (changed) {
 		parentNote = `\n- Synced subtask **${subtask.id}** status (\`${canonicalSubStatus}\`) in parent **${updatedParent.id}**`
 	}
@@ -719,12 +726,14 @@ export function handleWorkflowTask(
 		if (stateResult.error) return errorResult(stateResult.error)
 
 		let autoCloseDeferredNote = ''
+		let updateGatesPassed = false
 		if (stateResult.status === '[x] CLOSED' && (explicitStatus === '[x] CLOSED' || stateResult.autoClosed)) {
 			if (explicitStatus === '[x] CLOSED') {
 				const gateError = runCompletionGates(root, args.runCheck, args.runTest, allowExec)
 				if (gateError) {
 					return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
 				}
+				updateGatesPassed = allowExec && args.runCheck !== false && args.runTest !== false
 				const noteError = enforceVerificationNoteGate(updated, stateResult.status, allowExec)
 				if (noteError) return errorResult(noteError)
 				updated.closedAt = new Date().toISOString()
@@ -737,6 +746,7 @@ export function handleWorkflowTask(
 					stateResult.autoClosed = false
 					autoCloseDeferredNote = '\n- Auto-close deferred: status kept at `[~] IN PROGRESS` until close gates pass.'
 				} else {
+					updateGatesPassed = allowExec && args.runCheck !== false && args.runTest !== false
 					updated.closedAt = new Date().toISOString()
 				}
 			}
@@ -753,7 +763,7 @@ export function handleWorkflowTask(
 
 		const fs = createWorkspaceFS(root)
 		fs.writeFile(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
-		const autoCompletedNote = syncSubtaskToParent(root, updated, allowExec)
+		const autoCompletedNote = syncSubtaskToParent(root, updated, allowExec, updateGatesPassed)
 		syncTodoIndex(root)
 
 		const checkedCount = updated.acceptanceCriteria.filter(c => c.checked).length
@@ -794,11 +804,13 @@ export function handleWorkflowTask(
 			if (concernError) return errorResult(concernError)
 		}
 
+		let transitionGatesPassed = false
 		if (targetStatus === '[x] CLOSED') {
 			const gateError = runCompletionGates(root, args.runCheck, args.runTest, allowExec)
 			if (gateError) {
 				return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
 			}
+			transitionGatesPassed = allowExec && args.runCheck !== false && args.runTest !== false
 			const noteError = enforceVerificationNoteGate(updated, targetStatus, allowExec)
 			if (noteError) return errorResult(noteError)
 			updated.closedAt = new Date().toISOString()
@@ -811,7 +823,7 @@ export function handleWorkflowTask(
 
 		const fs = createWorkspaceFS(root)
 		fs.writeFile(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
-		const autoCompletedNote = syncSubtaskToParent(root, updated, allowExec)
+		const autoCompletedNote = syncSubtaskToParent(root, updated, allowExec, transitionGatesPassed)
 		syncTodoIndex(root)
 
 		const checkedCount = updated.acceptanceCriteria.filter(c => c.checked).length
@@ -838,6 +850,14 @@ export function handleWorkflowTask(
 	const archiveCloseError = enforceCloseGate(existing, '[x] CLOSED')
 	if (archiveCloseError) {
 		return errorResult(archiveCloseError)
+	}
+	const archiveOpenSubtasks = findOpenSubtasks(root, existing)
+	if (archiveOpenSubtasks.length > 0) {
+		return errorResult(`Archive blocked ${existing.id}: Open subtask(s) remain: ${archiveOpenSubtasks.join(', ')}.`)
+	}
+	const archiveNoteError = enforceVerificationNoteGate(existing, '[x] CLOSED', allowExec)
+	if (archiveNoteError) {
+		return errorResult(archiveNoteError)
 	}
 
 	const targetDir = resolve(archiveDir, milestone, 'tasks')

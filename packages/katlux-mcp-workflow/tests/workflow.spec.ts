@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import {
 	createServer,
 	clearWorkspaceIndexCache,
@@ -1392,6 +1393,179 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 		expect(res.content[0].text).toContain('`[x] CLOSED`')
 		expect(existsSync(join(root, 'autoclose-check.txt'))).toBe(true)
 		expect(existsSync(join(root, 'autoclose-test.txt'))).toBe(true)
+	})
+
+	it('requires full completion gates or verification notes before auto-closing parent under allowExec', () => {
+		writeFileSync(
+			join(root, 'package.json'),
+			JSON.stringify({
+				name: 'parent-autoclose-exec-ws',
+				scripts: {
+					'ai:check': 'node -e "process.exit(0)"',
+					'ai:test': 'node -e "process.exit(0)"'
+				}
+			}),
+			'utf-8'
+		)
+		handleWorkflowInit({ cwd: root })
+		handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Parent exec gate',
+			problem: 'Parent must not auto-close on partial gate without notes.',
+			scope: '`src/p.ts`',
+			acceptanceCriteria: ['Parent criterion']
+		})
+		handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			parentId: 'TASK-001',
+			title: 'Child exec gate',
+			problem: 'Child triggers parent sync.',
+			scope: '`src/c.ts`',
+			acceptanceCriteria: ['Child criterion']
+		})
+		handleWorkflowTask({
+			cwd: root,
+			action: 'update',
+			id: 'TASK-001',
+			criteriaUpdates: [{ index: 0, checked: true }],
+			notes: ''
+		})
+
+		// Partial gate (runCheck: false) must keep parent open when parent has no notes
+		const partialClose = handleWorkflowTask(
+			{
+				cwd: root,
+				action: 'update',
+				id: 'TASK-001-01',
+				criteriaUpdates: [{ index: 0, checked: true }],
+				runCheck: false,
+				status: '[x] CLOSED'
+			},
+			root,
+			{ allowExec: true }
+		)
+		expect(partialClose.isError).toBeFalsy()
+		expect(partialClose.content[0].text).toContain('Parent task **TASK-001** kept open')
+		expect(partialClose.content[0].text).toContain('missing verification notes')
+		expect(readFileSync(join(root, 'todo/tasks/TASK-001-parent-exec-gate.md'), 'utf-8')).toContain('- **Status**: `[ ] TODO`')
+
+		// Re-open child and close with both gates enabled -> parent auto-closes cleanly
+		handleWorkflowTask({
+			cwd: root,
+			action: 'update',
+			id: 'TASK-001-01',
+			criteriaUpdates: [{ index: 0, checked: false }],
+			status: '[ ] TODO'
+		})
+		const fullClose = handleWorkflowTask(
+			{
+				cwd: root,
+				action: 'update',
+				id: 'TASK-001-01',
+				criteriaUpdates: [{ index: 0, checked: true }],
+				status: '[x] CLOSED'
+			},
+			root,
+			{ allowExec: true }
+		)
+		expect(fullClose.isError).toBeFalsy()
+		expect(fullClose.content[0].text).toContain('Auto-completed parent task **TASK-001**')
+		expect(readFileSync(join(root, 'todo/tasks/TASK-001-parent-exec-gate.md'), 'utf-8')).toContain('- **Status**: `[x] CLOSED`')
+	})
+
+	it('blocks archive action when a manually closed task has open subtasks or missing verification notes', () => {
+		handleWorkflowInit({ cwd: root })
+		handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Manual close parent',
+			problem: 'Guard archive action against bypassed close state.',
+			scope: '`src/a.ts`',
+			acceptanceCriteria: ['Done']
+		})
+		handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			parentId: 'TASK-001',
+			title: 'Open child',
+			problem: 'Still open.',
+			scope: '`src/b.ts`',
+			acceptanceCriteria: ['Child done']
+		})
+
+		const parentFile = join(root, 'todo/tasks/TASK-001-manual-close-parent.md')
+		writeFileSync(
+			parentFile,
+			readFileSync(parentFile, 'utf-8')
+				.replace('`[ ] TODO`', '`[x] CLOSED`')
+				.replace('- [ ] Done', '- [x] Done'),
+			'utf-8'
+		)
+
+		const blockedSubtasks = handleWorkflowTask({
+			cwd: root,
+			action: 'archive',
+			id: 'TASK-001',
+			milestone: 'v1.0.0'
+		})
+		expect(blockedSubtasks.isError).toBe(true)
+		expect(blockedSubtasks.content[0].text).toContain('Open subtask(s) remain: TASK-001-01')
+
+		// Close subtask so only missing verification notes block archiving
+		handleWorkflowTask({
+			cwd: root,
+			action: 'update',
+			id: 'TASK-001-01',
+			criteriaUpdates: [{ index: 0, checked: true }],
+			notes: 'Verified child.',
+			status: '[x] CLOSED'
+		})
+		const blockedNotes = handleWorkflowTask({
+			cwd: root,
+			action: 'archive',
+			id: 'TASK-001',
+			milestone: 'v1.0.0'
+		})
+		expect(blockedNotes.isError).toBe(true)
+		expect(blockedNotes.content[0].text).toContain('without recording verification notes')
+	})
+
+	it('archive-closed-tasks script skips unchecked criteria, missing criteria, open subtasks, and missing notes', () => {
+		const scriptPath = resolve(process.cwd(), 'scripts/archive-closed-tasks.mjs')
+		const tasksDir = join(root, 'todo/tasks')
+		mkdirSync(tasksDir, { recursive: true })
+
+		writeFileSync(
+			join(tasksDir, 'TASK-001-unchecked.md'),
+			'# [TASK-001] Unchecked\n\n- **Status**: `[x] CLOSED`\n- **Target Milestone**: `v1.0.0`\n\n## Notes\n\nVerified.\n\n## Acceptance Criteria\n\n- [ ] Not done\n'
+		)
+		writeFileSync(
+			join(tasksDir, 'TASK-002-no-criteria.md'),
+			'# [TASK-002] No criteria\n\n- **Status**: `[x] CLOSED`\n- **Target Milestone**: `v1.0.0`\n\n## Notes\n\nVerified.\n'
+		)
+		writeFileSync(
+			join(tasksDir, 'TASK-003-open-subtask.md'),
+			'# [TASK-003] Open subtask\n\n- **Status**: `[x] CLOSED`\n- **Target Milestone**: `v1.0.0`\n\n## Notes\n\nVerified.\n\n## Subtasks\n\n- [x] **TASK-003-01**: Still active (`[~] IN PROGRESS`)\n\n## Acceptance Criteria\n\n- [x] Done\n'
+		)
+		writeFileSync(
+			join(tasksDir, 'TASK-004-no-notes.md'),
+			'# [TASK-004] No notes\n\n- **Status**: `[x] CLOSED`\n- **Target Milestone**: `v1.0.0`\n\n## Acceptance Criteria\n\n- [x] Done\n'
+		)
+		writeFileSync(
+			join(tasksDir, 'TASK-005-valid.md'),
+			'# [TASK-005] Valid\n\n- **Status**: `[x] CLOSED`\n- **Target Milestone**: `v1.0.0`\n\n## Notes\n\nVerified: all checks passed.\n\n## Subtasks\n\n- [x] **TASK-005-01**: Done (`[x] CLOSED`)\n\n## Acceptance Criteria\n\n- [x] Done\n'
+		)
+
+		execFileSync(process.execPath, [scriptPath], { cwd: root, encoding: 'utf-8' })
+
+		expect(existsSync(join(tasksDir, 'TASK-001-unchecked.md'))).toBe(true)
+		expect(existsSync(join(tasksDir, 'TASK-002-no-criteria.md'))).toBe(true)
+		expect(existsSync(join(tasksDir, 'TASK-003-open-subtask.md'))).toBe(true)
+		expect(existsSync(join(tasksDir, 'TASK-004-no-notes.md'))).toBe(true)
+		expect(existsSync(join(tasksDir, 'TASK-005-valid.md'))).toBe(false)
+		expect(existsSync(join(root, 'todo/archive/v1.0.0/tasks/TASK-005-valid.md'))).toBe(true)
 	})
 })
 

@@ -35,23 +35,44 @@ function extractMilestone(content) {
 	return null;
 }
 
-function getAcceptanceCriteriaLines(content) {
-	const headingMatch = /^##\s+(?:\d+\.\s*)?Acceptance Criteria[^\r\n]*\r?\n/im.exec(content);
-	if (!headingMatch) return [];
+function getSectionBody(content, headingRegex) {
+	const headingMatch = headingRegex.exec(content);
+	if (!headingMatch) return null;
 	const afterHeading = content.slice(headingMatch.index + headingMatch[0].length);
 	const nextHeading = /^##\s+/m.exec(afterHeading);
-	const section = nextHeading ? afterHeading.slice(0, nextHeading.index) : afterHeading;
+	return nextHeading ? afterHeading.slice(0, nextHeading.index) : afterHeading;
+}
+
+function getCheckboxLines(section) {
+	if (!section) return [];
 	return section
 		.split(/\r?\n/)
 		.filter(line => /^\s*-\s+\[[ xX]\]\s+/.test(line));
 }
 
 function getCloseGateIssue(content) {
-	const criteriaLines = getAcceptanceCriteriaLines(content);
+	const criteriaSection = getSectionBody(content, /^##\s+(?:\d+\.\s*)?Acceptance Criteria[^\r\n]*\r?\n/im);
+	const criteriaLines = getCheckboxLines(criteriaSection);
 	if (criteriaLines.length === 0) return 'No acceptance criteria defined';
 	if (criteriaLines.some(line => /^\s*-\s+\[\s\]\s+/.test(line))) {
 		return 'Unchecked acceptance criteria';
 	}
+
+	const subtasksSection = getSectionBody(content, /^##\s+(?:\d+\.\s*)?Subtasks[^\r\n]*\r?\n/im);
+	const subtaskLines = getCheckboxLines(subtasksSection);
+	if (subtaskLines.some(line => /^\s*-\s+\[\s\]\s+/.test(line))) {
+		return 'Open subtasks remain';
+	}
+	if (subtaskLines.some(line => /\(`(?:\[ \] TODO|\[~\] IN PROGRESS|PAUSED \(Feature Freeze\))`\)/i.test(line))) {
+		return 'Open subtasks remain';
+	}
+
+	const notesSection = getSectionBody(content, /^##\s+(?:\d+\.\s*)?Notes[^\r\n]*\r?\n/im);
+	const cleanedNotes = notesSection ? notesSection.replace(/^\s*---\s*$/gm, '').trim() : '';
+	if (!cleanedNotes) {
+		return 'Missing verification notes';
+	}
+
 	return null;
 }
 
