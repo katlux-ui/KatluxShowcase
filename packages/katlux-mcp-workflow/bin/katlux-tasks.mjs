@@ -400,7 +400,16 @@ function renderTaskList(tasks, args, mod, color) {
 		lines.push(`${pad(r.id, idW)}  ${prioStr}  ${stStr}  ${pad(r.milestone, msW)}  ${truncate(r.title, 100)}`)
 	}
 
-	lines.push('', colorize('Tip: Run `npm run tasks -- --id <ID>` for details or `--milestones` for milestone counts.', '2', color))
+	lines.push(
+		'',
+		colorize('Navigation & Actions:', '1', color),
+		`  • Inspect task:    ${colorize('npm run tasks -- --id <ID>', '36', color)}`,
+		`  • Milestones:      ${colorize('npm run tasks -- --milestones', '36', color)}`,
+		`  • Filter tasks:    ${colorize('npm run tasks -- --status all --priority P1 --milestone <name>', '36', color)}`,
+		`  • Archive one:     ${colorize('npm run tasks -- --id <ID> --archive', '36', color)}`,
+		`  • Archive closed:  ${colorize('npm run tasks:archive', '36', color)} ${colorize('(preview: -- --dry-run)', '2', color)}`,
+		`  • Full help:       ${colorize('npm run tasks -- --help', '36', color)}`
+	)
 	return lines.join('\n')
 }
 
