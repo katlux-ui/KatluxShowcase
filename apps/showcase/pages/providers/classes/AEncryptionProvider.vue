@@ -164,7 +164,17 @@ KTabs
 							td setKeyring
 							td
 								code setKeyring(keys: Record&lt;string, TKeyProvider | IKeyPair&gt;, activeKid?: string): void
-							td Registers or updates the multi-key dictionary for zero-downtime key rotation, automatically setting #[code allowedKids] to the provided key identifiers.
+							td Registers or updates the multi-key dictionary for zero-downtime key rotation, eagerly validating every key entry with #[code ERR_INVALID_KEY_TYPE] (respecting #[code _allowsCbcKeyPair()] and #[code _allowsAsymmetricKeyPair()]).
+						tr
+							td setHmacKey
+							td
+								code setHmacKey(key: TKeyProvider): void
+							td Configures the dedicated blind-index HMAC key, eagerly validating key material with #[code ERR_INVALID_KEY_TYPE] and rejecting reuse of the active data encryption key (#[code ERR_BIDX_KEY_REUSE_FORBIDDEN]).
+						tr
+							td computeBlindIndex
+							td
+								code computeBlindIndex(value: unknown, hmacKeyOrOptions?: CryptoKey | TKeyProvider | IBlindIndexOptions, options?: IBlindIndexOptions): Promise&lt;string&gt;
+							td Computes a deterministic HMAC-SHA256 blind-index token. Only plain objects containing strictly valid #[code IBlindIndexOptions] keys are treated as options; encryption options bags (e.g. #[code { key, kid }]) and invalid key types fail closed with #[code ERR_INVALID_KEY_TYPE] instead of falling back to #[code _hmacKey].
 						tr
 							td setActiveKid
 							td
@@ -234,6 +244,12 @@ KTabs
 							td
 								code _allowsCbcKeyPair(): boolean
 							td Returns #[code true] if the subclass accepts separate encryption + MAC key pairs (overridden by AES-CBC).
+						tr
+							td
+								code protected _allowsAsymmetricKeyPair
+							td
+								code _allowsAsymmetricKeyPair(): boolean
+							td Returns #[code true] if the subclass accepts asymmetric key pair containers (#[code { publicKey, privateKey }] / #[code { recipientPublicKey, recipientPrivateKey }]) in keyrings (overridden by RSA-OAEP and ECDH).
 						tr
 							td
 								code protected _assertKdfAllowed

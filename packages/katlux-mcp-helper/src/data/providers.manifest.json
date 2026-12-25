@@ -1219,6 +1219,11 @@
         "description": "Returns true if subclass accepts separate encryption + MAC key pairs"
       },
       {
+        "name": "_allowsAsymmetricKeyPair",
+        "signature": "protected () => boolean",
+        "description": "Returns true if subclass accepts asymmetric key pair containers ({ publicKey, privateKey }) in keyrings"
+      },
+      {
         "name": "_assertKdfAllowed",
         "signature": "protected (kdf: string, isEncrypt: boolean, options?: IEncryptionContext) => void",
         "description": "Enforces KDF strategy allow-list and rejects kdf: none on encryption"
@@ -2451,8 +2456,13 @@
       },
       {
         "name": "keys",
-        "type": "Record<string, TKeyProvider>",
-        "description": "Multi-era keyring map for key rotation"
+        "type": "Record<string, TKeyProvider | IKeyPair>",
+        "description": "Multi-era keyring map for key rotation; every entry is eagerly validated at construction with ERR_INVALID_KEY_TYPE"
+      },
+      {
+        "name": "hmacKey",
+        "type": "TKeyProvider",
+        "description": "Dedicated HMAC key for blind indexing; eagerly validated at construction with ERR_INVALID_KEY_TYPE and checked against data key reuse"
       },
       {
         "name": "activeKid",
@@ -2498,8 +2508,18 @@
       },
       {
         "name": "setKeyring",
-        "signature": "(keys: Record<string, TKeyProvider>, activeKid?: string) => void",
-        "description": "Updates multi-era keyring and active key identifier"
+        "signature": "(keys: Record<string, TKeyProvider | IKeyPair>, activeKid?: string) => void",
+        "description": "Updates multi-era keyring and active key identifier; eagerly validates every entry with ERR_INVALID_KEY_TYPE"
+      },
+      {
+        "name": "setHmacKey",
+        "signature": "(key: TKeyProvider) => void",
+        "description": "Updates dedicated blind-index HMAC key; eagerly validates key material with ERR_INVALID_KEY_TYPE and rejects data key reuse"
+      },
+      {
+        "name": "computeBlindIndex",
+        "signature": "(value: unknown, hmacKeyOrOptions?: CryptoKey | TKeyProvider | IBlindIndexOptions, options?: IBlindIndexOptions) => Promise<string>",
+        "description": "Computes deterministic HMAC-SHA256 blind-index token; only pure IBlindIndexOptions objects are treated as options, while options bags like { key, kid } or invalid keys reject with ERR_INVALID_KEY_TYPE"
       },
       {
         "name": "warmupKey",
@@ -2542,6 +2562,16 @@
         "name": "_unsealPayload",
         "signature": "protected abstract (payload, keyMaterial, aadBytes, options?) => Promise<ArrayBuffer | Uint8Array>",
         "description": "Unseals and authenticates ciphertext bytes"
+      },
+      {
+        "name": "_allowsCbcKeyPair",
+        "signature": "protected () => boolean",
+        "description": "Returns true if subclass accepts separate encryption + MAC key pairs"
+      },
+      {
+        "name": "_allowsAsymmetricKeyPair",
+        "signature": "protected () => boolean",
+        "description": "Returns true if subclass accepts asymmetric key pair containers in keyrings"
       }
     ],
     "cachingSupported": false,

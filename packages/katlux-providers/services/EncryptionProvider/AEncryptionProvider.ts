@@ -21,6 +21,8 @@ import {
 	areKeysIdentical,
 	attachSaltDerivationBudget,
 	assertValidKeyMaterial,
+	isBinaryKeyMaterial,
+	isCryptoKeyLike,
 	resolveValidatedRawKey,
 	assertKdfStrategyAllowed,
 	lookupKeyringEntry,
@@ -87,6 +89,20 @@ interface IWarmableEncryptionContext extends IEncryptionContext {
 	_warmed?: boolean
 }
 
+const BLIND_INDEX_OPTION_KEYS = new Set([
+	'field',
+	'type',
+	'locale',
+	'asciiFold',
+	'kdfIterations',
+	'kid',
+	'version',
+	'versionTag',
+	'normalizer',
+	'normalizerId',
+	'framing'
+])
+
 /**
  * Foundational abstract base class for all Katlux encryption provider implementations.
  * Provides key storage, lifecycle management, reusable value-level traversal,
@@ -129,6 +145,60 @@ export abstract class AEncryptionProvider<
 		return false
 	}
 
+	protected _allowsAsymmetricKeyPair(): boolean {
+		return false
+	}
+
+	private _validateKeyring(keys: unknown): void {
+		if (!keys || typeof keys !== 'object' || Array.isArray(keys)) {
+			throw new Error(
+				`[${this.constructor.name}] ERR_INVALID_KEY_TYPE: Expected keys keyring to be a record or Map of key entries.`
+			)
+		}
+		const kids = getKeyringKids(keys as Record<string, unknown> | Map<string, unknown>)
+		for (const kid of kids) {
+			const entry = lookupKeyringEntry(keys as Record<string, unknown> | Map<string, unknown>, kid)
+			assertValidKeyMaterial(entry, {
+				context: this.constructor.name,
+				allowFunction: true,
+				allowCryptoKey: true,
+				allowCbcKeyPair: this._allowsCbcKeyPair(),
+				allowAsymmetricKeyPair: this._allowsAsymmetricKeyPair(),
+				allowEmpty: true,
+				paramName: `keys['${kid}']`
+			})
+		}
+	}
+
+	private _validateHmacKey(key: unknown): void {
+		assertValidKeyMaterial(key, {
+			context: this.constructor.name,
+			allowFunction: true,
+			allowCryptoKey: true,
+			allowCbcKeyPair: false,
+			allowAsymmetricKeyPair: false,
+			allowEmpty: true,
+			paramName: 'hmacKey'
+		})
+	}
+
+	private _isBlindIndexOptions(value: unknown): value is IBlindIndexOptions {
+		if (
+			!value ||
+			typeof value !== 'object' ||
+			Array.isArray(value) ||
+			isBinaryKeyMaterial(value) ||
+			isCryptoKeyLike(value)
+		) {
+			return false
+		}
+		const proto = Object.getPrototypeOf(value)
+		if (proto !== null && proto !== Object.prototype) return false
+		const ownKeys = Object.keys(value as Record<string, unknown>)
+		if (ownKeys.length === 0) return false
+		return ownKeys.every(k => BLIND_INDEX_OPTION_KEYS.has(k))
+	}
+
 	constructor(
 		key?: TCbcKeyProvider | IKeyPair,
 		options?: IBaseEncryptionProviderOptions
@@ -144,16 +214,22 @@ export abstract class AEncryptionProvider<
 			this.defaultKey = key
 		}
 		if (options?.kid || options?.keyId) this._configuredKid = options.kid || options.keyId
-		if (options?.keys) this.keys = options.keys
+		if (options?.keys !== undefined) {
+			this._validateKeyring(options.keys)
+			this.keys = options.keys
+		}
 		if (options?.activeKid) this.activeKid = options.activeKid
 		if (options?.allowedKids) this.allowedKids = options.allowedKids
 		if (options?.allowedAlgorithms) this.allowedAlgorithms = options.allowedAlgorithms
-		if (options?.hmacKey) {
-			const activeDataKey = lookupKeyringEntry(this.keys, this.activeKid) ?? this.defaultKey
-			if (activeDataKey && areKeysIdentical(activeDataKey, options.hmacKey)) {
-				throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
+		if (options?.hmacKey !== undefined) {
+			this._validateHmacKey(options.hmacKey)
+			if (options.hmacKey) {
+				const activeDataKey = lookupKeyringEntry(this.keys, this.activeKid) ?? this.defaultKey
+				if (activeDataKey && areKeysIdentical(activeDataKey, options.hmacKey)) {
+					throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
+				}
+				this._hmacKey = options.hmacKey
 			}
-			this._hmacKey = options.hmacKey
 		}
 		if (options?.allowInsecureKdf !== undefined) this.allowInsecureKdf = options.allowInsecureKdf
 		if (options?.allowUnboundAadFallback !== undefined) this.allowUnboundAadFallback = options.allowUnboundAadFallback
@@ -224,6 +300,7 @@ export abstract class AEncryptionProvider<
 	}
 
 	setKeyring(keys: Record<string, TKeyProvider | IKeyPair>, activeKid?: string): void {
+		this._validateKeyring(keys)
 		this.keys = keys
 		if (activeKid !== undefined) this.activeKid = activeKid
 	}
@@ -241,7 +318,10 @@ export abstract class AEncryptionProvider<
 	}
 
 	setHmacKey(key: TKeyProvider): void {
-		const activeDataKey = lookupKeyringEntry(this.keys, this.activeKid) || this.defaultKey
+		if (key !== undefined && key !== null) {
+			this._validateHmacKey(key)
+		}
+		const activeDataKey = lookupKeyringEntry(this.keys, this.activeKid) ?? this.defaultKey
 		if (key && activeDataKey && areKeysIdentical(activeDataKey, key)) {
 			throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
 		}
@@ -264,31 +344,29 @@ export abstract class AEncryptionProvider<
 
 		let actualHmacKey: CryptoKey | TKeyProvider | undefined
 		let actualOptions: IBlindIndexOptions | undefined
+		let hasExplicitHmacKey = false
 
-		if (
-			hmacKeyOrOptions &&
-			typeof hmacKeyOrOptions === 'object' &&
-			!('algorithm' in hmacKeyOrOptions) &&
-			!(hmacKeyOrOptions instanceof Uint8Array) &&
-			typeof hmacKeyOrOptions !== 'function' &&
-			('field' in hmacKeyOrOptions ||
-				'type' in hmacKeyOrOptions ||
-				'locale' in hmacKeyOrOptions ||
-				'asciiFold' in hmacKeyOrOptions ||
-				'kdfIterations' in hmacKeyOrOptions ||
-				'kid' in hmacKeyOrOptions ||
-				'version' in hmacKeyOrOptions ||
-				'versionTag' in hmacKeyOrOptions ||
-				'normalizer' in hmacKeyOrOptions ||
-				'normalizerId' in hmacKeyOrOptions)
-		) {
-			actualOptions = hmacKeyOrOptions as IBlindIndexOptions
+		if (options === undefined && this._isBlindIndexOptions(hmacKeyOrOptions)) {
+			actualOptions = hmacKeyOrOptions
 		} else {
-			actualHmacKey = hmacKeyOrOptions as CryptoKey | TKeyProvider | undefined
+			if (hmacKeyOrOptions !== undefined && hmacKeyOrOptions !== null) {
+				hasExplicitHmacKey = true
+				assertValidKeyMaterial(hmacKeyOrOptions, {
+					context: this.constructor.name,
+					allowFunction: true,
+					allowCryptoKey: true,
+					allowCbcKeyPair: false,
+					allowAsymmetricKeyPair: false,
+					allowEmpty: false,
+					emptyMessage: '[AEncryptionProvider] ERR_BIDX_MISSING_HMAC_KEY: computeBlindIndex requires a dedicated HMAC key. Configure hmacKey or pass a key directly.',
+					paramName: 'hmacKey'
+				})
+				actualHmacKey = hmacKeyOrOptions as CryptoKey | TKeyProvider
+			}
 			actualOptions = options
 		}
 
-		const keyMaterial = actualHmacKey || this._hmacKey
+		const keyMaterial = hasExplicitHmacKey ? actualHmacKey : this._hmacKey
 		if (!keyMaterial) {
 			throw new Error('[AEncryptionProvider] ERR_BIDX_MISSING_HMAC_KEY: computeBlindIndex requires a dedicated HMAC key. Configure hmacKey or pass a key directly.')
 		}

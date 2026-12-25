@@ -69,13 +69,12 @@ describe('AEncryptionProvider', () => {
 			await expect(provider.callResolveRawKey('')).rejects.toThrow(EMPTY_STRING_PATTERN)
 		})
 
-		it('rejects falsy invalid active keyring entries instead of falling back to defaultKey', async () => {
+		it('rejects falsy invalid active keyring entries eagerly at construction and fails closed on per-call or empty keyring entries', async () => {
 			for (const sample of FALSY_INVALID_TYPE_KEYS) {
-				const provider = new CTestEncryptionProvider(DEFAULT_SECRET, {
+				expect(() => new CTestEncryptionProvider(DEFAULT_SECRET, {
 					keys: { v1: sample.value as any },
 					activeKid: 'v1'
-				})
-				await expect(provider.callResolveRawKey(), `keyring ${sample.label}`).rejects.toThrow(sample.pattern)
+				}), `constructor keyring ${sample.label}`).toThrow(sample.pattern)
 			}
 
 			const emptyKeyringProvider = new CTestEncryptionProvider(DEFAULT_SECRET, {
@@ -85,7 +84,7 @@ describe('AEncryptionProvider', () => {
 			await expect(emptyKeyringProvider.callResolveRawKey()).rejects.toThrow(EMPTY_STRING_PATTERN)
 		})
 
-		it('preserves falsy invalid options.key and keyring entries in _resolveOutboundKeyringOptions and _resolveDecryptionKeyForEnvelope', () => {
+		it('preserves falsy invalid options.key and per-call keyring entries in _resolveOutboundKeyringOptions and _resolveDecryptionKeyForEnvelope', () => {
 			const provider = new CTestEncryptionProvider(DEFAULT_SECRET, {
 				keys: { v1: KEYRING_SECRET },
 				activeKid: 'v1'
@@ -106,15 +105,15 @@ describe('AEncryptionProvider', () => {
 			}
 
 			for (const sample of [...FALSY_INVALID_TYPE_KEYS, { label: 'empty string', value: '', pattern: EMPTY_STRING_PATTERN }]) {
-				const badKeyringProvider = new CTestEncryptionProvider(DEFAULT_SECRET, {
+				const outbound = defaultOnlyProvider.callResolveOutboundKeyringOptions({
 					keys: { bad: sample.value as any },
 					activeKid: 'bad'
 				})
-				const outbound = badKeyringProvider.callResolveOutboundKeyringOptions()
 				expect(Object.is(outbound.key, sample.value), `bad keyring outbound ${sample.label}`).toBe(true)
 
-				const decryptKey = badKeyringProvider.callResolveDecryptionKeyForEnvelope(
-					{ __encrypted: true, ciphertext: 'x', iv: 'y', kid: 'bad' }
+				const decryptKey = defaultOnlyProvider.callResolveDecryptionKeyForEnvelope(
+					{ __encrypted: true, ciphertext: 'x', iv: 'y', kid: 'bad' },
+					{ keys: { bad: sample.value as any } }
 				)
 				expect(Object.is(decryptKey, sample.value), `bad keyring decrypt ${sample.label}`).toBe(true)
 			}
@@ -154,22 +153,28 @@ describe('AEncryptionProvider', () => {
 			await expect(provider.decrypt(encrypted, { key: '' })).rejects.toThrow(EMPTY_STRING_PATTERN)
 		})
 
-		it('rejects falsy invalid keyring entries during encrypt and decrypt instead of falling back to defaultKey', async () => {
+		it('rejects falsy invalid keyring entries eagerly at construction and on per-call overrides instead of falling back to defaultKey', async () => {
 			const validProvider = new CWebCryptoEncryptionProvider(DEFAULT_SECRET, {
 				...FAST_KDF,
 				keys: { v1: KEYRING_SECRET },
 				activeKid: 'v1'
 			})
 			const encrypted = await validProvider.encrypt('keyring-gcm-value')
+			const defaultOnlyProvider = new CWebCryptoEncryptionProvider(DEFAULT_SECRET, FAST_KDF)
 
 			for (const sample of FALSY_INVALID_TYPE_KEYS) {
-				const badProvider = new CWebCryptoEncryptionProvider(DEFAULT_SECRET, {
+				expect(() => new CWebCryptoEncryptionProvider(DEFAULT_SECRET, {
 					...FAST_KDF,
 					keys: { v1: sample.value as any },
 					activeKid: 'v1'
-				})
-				await expect(badProvider.encrypt('keyring-gcm-value'), `encrypt keyring ${sample.label}`).rejects.toThrow(sample.pattern)
-				await expect(badProvider.decrypt(encrypted), `decrypt keyring ${sample.label}`).rejects.toThrow(sample.pattern)
+				}), `constructor keyring ${sample.label}`).toThrow(sample.pattern)
+				await expect(defaultOnlyProvider.encrypt('keyring-gcm-value', {
+					keys: { v1: sample.value as any },
+					activeKid: 'v1'
+				}), `encrypt per-call keyring ${sample.label}`).rejects.toThrow(sample.pattern)
+				await expect(defaultOnlyProvider.decrypt(encrypted, {
+					keys: { v1: sample.value as any }
+				}), `decrypt per-call keyring ${sample.label}`).rejects.toThrow(sample.pattern)
 			}
 
 			const emptyProvider = new CWebCryptoEncryptionProvider(DEFAULT_SECRET, {
@@ -208,22 +213,28 @@ describe('AEncryptionProvider', () => {
 			await expect(provider.decrypt(encrypted, { key: '' })).rejects.toThrow(EMPTY_STRING_PATTERN)
 		})
 
-		it('rejects falsy invalid keyring entries during encrypt and decrypt instead of falling back to defaultKey', async () => {
+		it('rejects falsy invalid keyring entries eagerly at construction and on per-call overrides instead of falling back to defaultKey', async () => {
 			const validProvider = new CWebCryptoAESCBCProvider(DEFAULT_SECRET, {
 				...FAST_KDF,
 				keys: { v1: KEYRING_SECRET },
 				activeKid: 'v1'
 			})
 			const encrypted = await validProvider.encrypt('keyring-cbc-value')
+			const defaultOnlyProvider = new CWebCryptoAESCBCProvider(DEFAULT_SECRET, FAST_KDF)
 
 			for (const sample of FALSY_INVALID_TYPE_KEYS) {
-				const badProvider = new CWebCryptoAESCBCProvider(DEFAULT_SECRET, {
+				expect(() => new CWebCryptoAESCBCProvider(DEFAULT_SECRET, {
 					...FAST_KDF,
 					keys: { v1: sample.value as any },
 					activeKid: 'v1'
-				})
-				await expect(badProvider.encrypt('keyring-cbc-value'), `encrypt keyring ${sample.label}`).rejects.toThrow(sample.pattern)
-				await expect(badProvider.decrypt(encrypted), `decrypt keyring ${sample.label}`).rejects.toThrow(sample.pattern)
+				}), `constructor keyring ${sample.label}`).toThrow(sample.pattern)
+				await expect(defaultOnlyProvider.encrypt('keyring-cbc-value', {
+					keys: { v1: sample.value as any },
+					activeKid: 'v1'
+				}), `encrypt per-call keyring ${sample.label}`).rejects.toThrow(sample.pattern)
+				await expect(defaultOnlyProvider.decrypt(encrypted, {
+					keys: { v1: sample.value as any }
+				}), `decrypt per-call keyring ${sample.label}`).rejects.toThrow(sample.pattern)
 			}
 
 			const emptyProvider = new CWebCryptoAESCBCProvider(DEFAULT_SECRET, {
@@ -268,24 +279,35 @@ describe('AEncryptionProvider', () => {
 			await expect(provider.decrypt(encryptedAsync, { key: '' })).rejects.toThrow(EMPTY_STRING_PATTERN)
 		})
 
-		it('rejects falsy invalid keyring entries in sync and async encrypt/decrypt instead of falling back to defaultKey', async () => {
+		it('rejects falsy invalid keyring entries eagerly at construction and on per-call overrides in sync and async encrypt/decrypt', async () => {
 			const validProvider = new CNodeCryptoEncryptionProvider(DEFAULT_SECRET, {
 				...FAST_KDF,
 				keys: { v1: KEYRING_SECRET },
 				activeKid: 'v1'
 			})
 			const encrypted = validProvider.encryptSync('keyring-node-value')
+			const defaultOnlyProvider = new CNodeCryptoEncryptionProvider(DEFAULT_SECRET, FAST_KDF)
 
 			for (const sample of FALSY_INVALID_TYPE_KEYS) {
-				const badProvider = new CNodeCryptoEncryptionProvider(DEFAULT_SECRET, {
+				expect(() => new CNodeCryptoEncryptionProvider(DEFAULT_SECRET, {
 					...FAST_KDF,
 					keys: { v1: sample.value as any },
 					activeKid: 'v1'
-				})
-				expect(() => badProvider.encryptSync('keyring-node-value'), `encryptSync keyring ${sample.label}`).toThrow(sample.pattern)
-				expect(() => badProvider.decryptSync(encrypted), `decryptSync keyring ${sample.label}`).toThrow(sample.pattern)
-				await expect(badProvider.encrypt('keyring-node-value'), `encrypt keyring ${sample.label}`).rejects.toThrow(sample.pattern)
-				await expect(badProvider.decrypt(encrypted), `decrypt keyring ${sample.label}`).rejects.toThrow(sample.pattern)
+				}), `constructor keyring ${sample.label}`).toThrow(sample.pattern)
+				expect(() => defaultOnlyProvider.encryptSync('keyring-node-value', {
+					keys: { v1: sample.value as any },
+					activeKid: 'v1'
+				}), `encryptSync per-call keyring ${sample.label}`).toThrow(sample.pattern)
+				expect(() => defaultOnlyProvider.decryptSync(encrypted, {
+					keys: { v1: sample.value as any }
+				}), `decryptSync per-call keyring ${sample.label}`).toThrow(sample.pattern)
+				await expect(defaultOnlyProvider.encrypt('keyring-node-value', {
+					keys: { v1: sample.value as any },
+					activeKid: 'v1'
+				}), `encrypt per-call keyring ${sample.label}`).rejects.toThrow(sample.pattern)
+				await expect(defaultOnlyProvider.decrypt(encrypted, {
+					keys: { v1: sample.value as any }
+				}), `decrypt per-call keyring ${sample.label}`).rejects.toThrow(sample.pattern)
 			}
 
 			const emptyProvider = new CNodeCryptoEncryptionProvider(DEFAULT_SECRET, {

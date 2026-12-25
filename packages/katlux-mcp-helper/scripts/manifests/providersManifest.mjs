@@ -405,6 +405,7 @@ const cipher = EncryptionProviderFactory.create({
 			{ name: '_resolveDecryptKeyMaterial', signature: 'protected abstract (payload: IEncryptedPayload, options?: IEncryptionContext, session?: IDecryptBatchSession) => Promise<any>', description: 'AEncryptionProvider subclass contract: resolves key material for unsealing' },
 			{ name: '_unsealPayload', signature: 'protected abstract (payload: IEncryptedPayload, keyMaterial: any, aadBytes: Uint8Array | undefined, options?: IEncryptionContext) => Promise<ArrayBuffer | Uint8Array>', description: 'AEncryptionProvider subclass contract: low-level authenticated decryption' },
 			{ name: '_allowsCbcKeyPair', signature: 'protected () => boolean', description: 'Returns true if subclass accepts separate encryption + MAC key pairs' },
+			{ name: '_allowsAsymmetricKeyPair', signature: 'protected () => boolean', description: 'Returns true if subclass accepts asymmetric key pair containers ({ publicKey, privateKey }) in keyrings' },
 			{ name: '_assertKdfAllowed', signature: 'protected (kdf: string, isEncrypt: boolean, options?: IEncryptionContext) => void', description: 'Enforces KDF strategy allow-list and rejects kdf: none on encryption' },
 			{ name: 'resolveRawKey', signature: 'protected (keyProvider?: TCbcKeyProvider | IKeyPair) => Promise<TRawKey>', description: 'Evaluates key callbacks/keyring/defaultKey via nullish-only fallback (undefined/null) and rejects falsy invalid values (0, false, NaN, empty string) with ERR_INVALID_KEY_TYPE or an empty-key error' },
 			{ name: '_resolveEffectiveAad', signature: 'protected (options?: IEncryptionContext, isDecrypt?: boolean) => string | Uint8Array | ArrayBuffer | undefined', description: 'Resolves effective Additional Authenticated Data (AAD)' },
@@ -922,7 +923,8 @@ await cache.set('theme:mode', 'dark', 86400000)`
 		constructorOptions: [
 			{ name: 'key', type: 'TCbcKeyProvider | IKeyPair', description: 'Default key material or key callback' },
 			{ name: 'kid', type: 'string', description: 'Active key identifier' },
-			{ name: 'keys', type: 'Record<string, TKeyProvider>', description: 'Multi-era keyring map for key rotation' },
+			{ name: 'keys', type: 'Record<string, TKeyProvider | IKeyPair>', description: 'Multi-era keyring map for key rotation; every entry is eagerly validated at construction with ERR_INVALID_KEY_TYPE' },
+			{ name: 'hmacKey', type: 'TKeyProvider', description: 'Dedicated HMAC key for blind indexing; eagerly validated at construction with ERR_INVALID_KEY_TYPE and checked against data key reuse' },
 			{ name: 'activeKid', type: 'string', description: 'Active outbound key ID inside keys' },
 			{ name: 'allowedKids', type: 'string[]', description: 'Explicit decryption kid allow-list' },
 			{ name: 'strict', type: 'boolean', description: 'Fail-closed decryption and strict policy enforcement (default: true)' },
@@ -933,7 +935,9 @@ await cache.set('theme:mode', 'dark', 86400000)`
 			{ name: 'encrypt', signature: '(data: any, options?: IEncryptionContext) => Promise<IEncryptedPayload>', description: 'Encrypts payload or selected fields into an authenticated Katlux envelope' },
 			{ name: 'decrypt', signature: '(payload: any, options?: IEncryptionContext) => Promise<any>', description: 'Verifies metadata/AAD/tag and decrypts envelope back to original value' },
 			{ name: 'setDefaultKey', signature: '(key: TCbcKeyProvider | IKeyPair) => void', description: 'Replaces default key material and clears derived caches' },
-			{ name: 'setKeyring', signature: '(keys: Record<string, TKeyProvider>, activeKid?: string) => void', description: 'Updates multi-era keyring and active key identifier' },
+			{ name: 'setKeyring', signature: '(keys: Record<string, TKeyProvider | IKeyPair>, activeKid?: string) => void', description: 'Updates multi-era keyring and active key identifier; eagerly validates every entry with ERR_INVALID_KEY_TYPE' },
+			{ name: 'setHmacKey', signature: '(key: TKeyProvider) => void', description: 'Updates dedicated blind-index HMAC key; eagerly validates key material with ERR_INVALID_KEY_TYPE and rejects data key reuse' },
+			{ name: 'computeBlindIndex', signature: '(value: unknown, hmacKeyOrOptions?: CryptoKey | TKeyProvider | IBlindIndexOptions, options?: IBlindIndexOptions) => Promise<string>', description: 'Computes deterministic HMAC-SHA256 blind-index token; only pure IBlindIndexOptions objects are treated as options, while options bags like { key, kid } or invalid keys reject with ERR_INVALID_KEY_TYPE' },
 			{ name: 'warmupKey', signature: '(options?: IWarmableEncryptionContext) => Promise<void>', description: 'Pre-derives KDF key material for zero-latency first encryption' },
 			{ name: 'clearKeys', signature: '() => void', description: 'Wipes cached keys and zeroes buffers' },
 			{ name: 'isEncrypted', signature: 'static (payload: unknown) => boolean', description: 'Checks whether a value is a Katlux encrypted envelope' }
@@ -943,7 +947,9 @@ await cache.set('theme:mode', 'dark', 86400000)`
 			{ name: '_resolveEncryptKeyMaterial', signature: 'protected abstract (options?: IEncryptionContext, session?: IEncryptRecordSession) => Promise<any>', description: 'Resolves sealing key material' },
 			{ name: '_sealPayload', signature: 'protected abstract (plaintextBytes, keyMaterial, aadBytes, options?) => Promise<IEncryptedPayload>', description: 'Seals plaintext bytes into authenticated envelope' },
 			{ name: '_resolveDecryptKeyMaterial', signature: 'protected abstract (payload, options?, session?) => Promise<any>', description: 'Resolves unsealing key material' },
-			{ name: '_unsealPayload', signature: 'protected abstract (payload, keyMaterial, aadBytes, options?) => Promise<ArrayBuffer | Uint8Array>', description: 'Unseals and authenticates ciphertext bytes' }
+			{ name: '_unsealPayload', signature: 'protected abstract (payload, keyMaterial, aadBytes, options?) => Promise<ArrayBuffer | Uint8Array>', description: 'Unseals and authenticates ciphertext bytes' },
+			{ name: '_allowsCbcKeyPair', signature: 'protected () => boolean', description: 'Returns true if subclass accepts separate encryption + MAC key pairs' },
+			{ name: '_allowsAsymmetricKeyPair', signature: 'protected () => boolean', description: 'Returns true if subclass accepts asymmetric key pair containers in keyrings' }
 		],
 		cachingSupported: false,
 		encryptionSupported: true,
