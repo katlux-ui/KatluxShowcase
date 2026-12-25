@@ -21,10 +21,10 @@ test.describe('Katlux Accessibility (WAI-ARIA & WCAG 2.1 AA) Audits', () => {
 
   for (const pageInfo of corePages) {
     test(`should have zero critical or serious accessibility violations on ${pageInfo.name}`, async ({ page }) => {
-      await page.goto(pageInfo.path)
-      await page.waitForLoadState('domcontentloaded')
+      await page.goto(pageInfo.path, { waitUntil: 'networkidle' })
 
       const scanResults = await new AxeBuilder({ page })
+        .exclude('nuxt-devtools-frame')
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze()
 

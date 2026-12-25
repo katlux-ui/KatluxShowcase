@@ -93,12 +93,12 @@ KTabs
 								.inspector-title
 									span Inactive Option Memory (from #[code allData])
 									span.status-tag.tag-encrypted AES-GCM Ciphertext
-								pre.inspector-code {{ sampleEncryptedComboboxRow }}
+								pre.inspector-code(tabindex="0") {{ sampleEncryptedComboboxRow }}
 							.inspector-box
 								.inspector-title
 									span Active Option (Decrypted by Provider for #[code KCombobox])
 									span.status-tag.tag-decrypted Decrypted Plaintext
-								pre.inspector-code {{ sampleDecryptedComboboxRow }}
+								pre.inspector-code(tabindex="0") {{ sampleDecryptedComboboxRow }}
 					KCombobox.single-select(
 						label="Select Sensitive API Credential"
 						:dataProvider="encryptedComboboxProvider"

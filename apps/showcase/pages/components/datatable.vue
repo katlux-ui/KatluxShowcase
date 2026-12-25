@@ -24,12 +24,12 @@ KTabs
 								.inspector-title
 									span Storage Memory (Row \#{{ inactiveSampleIndex + 1 }} from #[code allData])
 									span.status-tag.tag-encrypted AES-GCM Ciphertext
-								pre.inspector-code {{ sampleEncryptedRow }}
+								pre.inspector-code(tabindex="0") {{ sampleEncryptedRow }}
 							.inspector-box
 								.inspector-title
 									span Viewport Data (Row \#1 from #[code pageData])
 									span.status-tag.tag-decrypted Decrypted Plaintext
-								pre.inspector-code {{ sampleDecryptedRow }}
+								pre.inspector-code(tabindex="0") {{ sampleDecryptedRow }}
 					ClientOnly
 						KDatatable(
 							:dataProvider="encryptedDataProvider"
@@ -92,12 +92,12 @@ KTabs
 								.inspector-title
 									span Wire Payload (HTTP Response from #[code /api/encryptedDataList])
 									span.status-tag.tag-encrypted AES-GCM Ciphertext
-								pre.inspector-code {{ sampleServerWireRow }}
+								pre.inspector-code(tabindex="0") {{ sampleServerWireRow }}
 							.inspector-box
 								.inspector-title
 									span Client Viewport (Rendered #[code pageData[0]] in Datatable)
 									span.status-tag.tag-decrypted Decrypted Plaintext
-								pre.inspector-code {{ sampleServerDecryptedRow }}
+								pre.inspector-code(tabindex="0") {{ sampleServerDecryptedRow }}
 
 					.disclosure-card
 						.disclosure-header
@@ -471,7 +471,7 @@ watch(encryptedServerSearch, (query) => {
 	word-break: break-all;
 }
 .salary-cell {
-	color: var(--success-color, #10b981);
+	color: var(--green-800, #166534);
 	font-weight: 600;
 }
 .key-cell {
