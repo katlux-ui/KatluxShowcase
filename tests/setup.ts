@@ -53,7 +53,7 @@ vi.mock('vue-i18n', () => ({
     t: (key: string) => key,
     locale: ref('en')
   })
-}))
+}));
 
 // Shim Nuxt auto-imported useI18n globally for tests
 ;(globalThis as any).useI18n = () => ({
