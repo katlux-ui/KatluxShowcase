@@ -50,7 +50,7 @@ Before going public, dependencies, licences, published package contents, npm dis
 ### Remaining Owner Actions (Blocked on External Auth / Settings)
 1. **npm `dist-tags` & 2FA/Provenance**:
    - `@katlux/mcp` is already deprecated on npm.
-   - `latest` currently points to legacy `0.1.0-beta.0` on `@katlux/providers`, `@katlux/preset-modern`, `@katlux/block-ecommerce`, `@katlux/block-charts`, to `0.1.0-beta.2` on `@katlux/preset-dark`, and to `0.1.1-alpha.148` (behind `alpha: 0.1.1-alpha.149`) on `@katlux/toolkit`. Run `npm run release:tags -- --tag=latest --force-latest` (with 2FA OTP) or update `dist-tags` per package.
+   - `latest` dist-tags were subsequently synced across all 9 packages to match `@alpha` (verified via `npm run release:tags -- --dry-run`: `local === latest === alpha` on every package; legacy `0.1.0-beta.*` tags remain only under `@beta`).
    - Enable 2FA (`Auth + Writes`) in npmjs.com account/package settings and configure CI provenance/Trusted Publishing if publishing from GitHub Actions.
 2. **GitHub Settings** (`.github/dependabot.yml` added in repo; `gh` CLI not authenticated):
    - Branch protection on `master` and `dev` with required checks (`build_and_test`, `e2e_and_bdd` from `.github/workflows/ci.yml`).

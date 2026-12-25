@@ -58,10 +58,10 @@
 					CodeBlock(lang="bash")
 						pre.
 							# Scaffolding based on an existing preset (e.g. 'modern'):
-							npx @katlux/toolkit create-preset cyber-brand --base=modern
+							npx @katlux/toolkit@alpha create-preset cyber-brand --base=modern
 
 							# Scaffolding without a base preset (falls back directly to 'default'):
-							npx @katlux/toolkit create-preset cyber-brand
+							npx @katlux/toolkit@alpha create-preset cyber-brand
 					.info-banner
 						p #[strong Zero-Copy Fallback Architecture:] When inheriting from a base preset via #[code --base], #[strong do not copy any files or components from the base preset]. Inheritance is handled dynamically via the multi-preset priority cascade in #[code app.config.ts].
 

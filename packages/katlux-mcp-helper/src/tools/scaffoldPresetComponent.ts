@@ -380,7 +380,7 @@ export function scaffoldPresetComponent({
 
 	if (!wfs.exists(targetPresetDir)) {
 		throw new Error(
-			`Preset directory does not exist at "${targetPresetDir}". Please create the preset first using "npx @katlux/toolkit create-preset ${trimmedPreset}" or "katlux_create_preset".`
+			`Preset directory does not exist at "${targetPresetDir}". Please create the preset first using "npx @katlux/toolkit@alpha create-preset ${trimmedPreset}" or "katlux_create_preset".`
 		)
 	}
 
