@@ -14,7 +14,7 @@
  *   node scripts/audit-test-coverage.mjs --min-assertions=1 --fail-on-empty
  */
 
-import { readdirSync, statSync, readFileSync, existsSync } from 'node:fs'
+import { readdirSync, statSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import { basename, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -151,12 +151,13 @@ function walkDirForTests(rootDir, currentDir, suffixFilter, outFiles) {
  */
 export function discoverUnitTestFiles(rootDir) {
 	const discovered = new Set()
-	const isUnitTestFile = (relPath) => relPath.endsWith('.test.ts') || relPath.endsWith('.spec.ts')
+	const isTestTs = (relPath) => relPath.endsWith('.test.ts')
+	const isSpecTs = (relPath) => relPath.endsWith('.spec.ts')
 
-	// 1. tests/**/*.test.ts (and *.spec.ts outside e2e/bdd/fixtures)
+	// 1. tests/**/*.test.ts (outside e2e/bdd/fixtures)
 	const testsRoot = resolve(rootDir, 'tests')
 	const rootTests = []
-	walkDirForTests(rootDir, testsRoot, isUnitTestFile, rootTests)
+	walkDirForTests(rootDir, testsRoot, isTestTs, rootTests)
 	for (const f of rootTests) discovered.add(f)
 
 	// 2. packages/*/tests/**/*.spec.ts
@@ -166,7 +167,7 @@ export function discoverUnitTestFiles(rootDir) {
 			const pkgTestsDir = resolve(packagesRoot, pkg, 'tests')
 			if (!existsSync(pkgTestsDir) || !statSync(pkgTestsDir).isDirectory()) continue
 			const pkgTests = []
-			walkDirForTests(rootDir, pkgTestsDir, isUnitTestFile, pkgTests)
+			walkDirForTests(rootDir, pkgTestsDir, isSpecTs, pkgTests)
 			for (const f of pkgTests) discovered.add(f)
 		}
 	}
@@ -175,7 +176,7 @@ export function discoverUnitTestFiles(rootDir) {
 	const appsRoot = resolve(rootDir, 'apps')
 	if (existsSync(appsRoot)) {
 		const appTests = []
-		walkDirForTests(rootDir, appsRoot, isUnitTestFile, appTests)
+		walkDirForTests(rootDir, appsRoot, isSpecTs, appTests)
 		for (const f of appTests) discovered.add(f)
 	}
 
@@ -507,22 +508,35 @@ export function runCoverageAudit(options = {}) {
 export function evaluateAuditThresholds(report, options = {}) {
 	const failures = []
 	const minThreshold = options.minThreshold ?? 0
+	const metricThresholds = options.metricThresholds || {}
 	const minAssertions = options.minAssertions ?? 0
 	const failOnEmpty = Boolean(options.failOnEmpty)
+	const v8RunFailed = Boolean(options.v8RunFailed)
 
-	if (minThreshold > 0) {
+	if (v8RunFailed) {
+		failures.push('`npm run test:coverage` exited with a non-zero status.')
+	}
+
+	const hasMetricThresholds = Object.values(metricThresholds).some(v => typeof v === 'number' && v > 0)
+	if (minThreshold > 0 || hasMetricThresholds) {
 		if (!report.v8Coverage) {
 			failures.push(
-				`Cannot evaluate --fail-under=${minThreshold}%: coverage/coverage-summary.json not found. Run with --v8 or \`npm run test:coverage\` first.`
+				`Cannot evaluate coverage threshold(s): coverage/coverage-summary.json not found. Run with --v8 or \`npm run test:coverage\` first.`
 			)
 		} else {
 			const failingMetrics = Object.entries(report.v8Coverage)
-				.filter(([, pct]) => pct === null || pct < minThreshold)
-				.map(([metric, pct]) => `${metric}: ${pct ?? 'N/A'}%`)
+				.filter(([metric, pct]) => {
+					const required = Math.max(minThreshold, metricThresholds[metric] ?? 0)
+					return required > 0 && (pct === null || pct < required)
+				})
+				.map(([metric, pct]) => {
+					const required = Math.max(minThreshold, metricThresholds[metric] ?? 0)
+					return `${metric}: ${pct ?? 'N/A'}% < ${required}%`
+				})
 
 			if (failingMetrics.length > 0) {
 				failures.push(
-					`V8 execution coverage is below minimum threshold of ${minThreshold}% (${failingMetrics.join(', ')})`
+					`V8 execution coverage is below minimum threshold (${failingMetrics.join(', ')})`
 				)
 			}
 		}
@@ -639,19 +653,32 @@ function main() {
 	const isJson = process.argv.includes('--json')
 	const runV8 = process.argv.includes('--v8') || process.argv.includes('--run-coverage')
 	const failOnEmpty = process.argv.includes('--fail-on-empty')
-	const failUnderArg = process.argv.find(arg => arg.startsWith('--fail-under='))
-	const minThreshold = failUnderArg ? parseFloat(failUnderArg.split('=')[1]) : 0
-	const minAssertionsArg = process.argv.find(arg => arg.startsWith('--min-assertions='))
-	const minAssertions = minAssertionsArg ? parseInt(minAssertionsArg.split('=')[1], 10) : 0
+	const parseNumArg = (prefix) => {
+		const arg = process.argv.find(a => a.startsWith(prefix))
+		if (!arg) return 0
+		const val = parseFloat(arg.slice(prefix.length))
+		return Number.isFinite(val) ? val : 0
+	}
+	const minThreshold = parseNumArg('--fail-under=')
+	const metricThresholds = {
+		statements: parseNumArg('--fail-under-statements='),
+		branches: parseNumArg('--fail-under-branches='),
+		functions: parseNumArg('--fail-under-functions='),
+		lines: parseNumArg('--fail-under-lines=')
+	}
+	const minAssertions = Math.trunc(parseNumArg('--min-assertions='))
 
+	let v8RunFailed = false
 	if (runV8) {
+		// Remove any previous summary so a failed coverage run cannot be evaluated against stale data
+		rmSync(resolve(rootDir, 'coverage/coverage-summary.json'), { force: true })
 		try {
 			execSync('npm run test:coverage', {
 				cwd: rootDir,
 				stdio: isJson ? 'ignore' : 'inherit'
 			})
 		} catch {
-			// Coverage report file may still be written even if thresholds fail
+			v8RunFailed = true
 		}
 	}
 
@@ -664,8 +691,10 @@ function main() {
 
 	const evaluation = evaluateAuditThresholds(report, {
 		minThreshold,
+		metricThresholds,
 		minAssertions,
-		failOnEmpty
+		failOnEmpty,
+		v8RunFailed
 	})
 
 	if (!evaluation.ok) {

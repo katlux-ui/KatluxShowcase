@@ -46,7 +46,7 @@
 		"tasks": "node packages/katlux-mcp-workflow/bin/katlux-tasks.mjs",
 		"todo:archive": "node scripts/archive-closed-tasks.mjs",
 		"audit:coverage": "node scripts/audit-test-coverage.mjs",
-		"audit:coverage:check": "node scripts/audit-test-coverage.mjs --v8 --fail-under=75 --fail-on-empty",
+		"audit:coverage:check": "node scripts/audit-test-coverage.mjs --v8 --fail-under-statements=80 --fail-under-branches=75 --fail-under-functions=80 --fail-under-lines=80 --fail-on-empty",
 		"ai:mcp:stats": "node packages/katlux-mcp-core/bin/katlux-mcp-core.mjs --plugin ./packages/katlux-mcp-helper --plugin ./packages/katlux-mcp-workflow --stats",
 		"ai:tokens": "node packages/katlux-toolkit/bin/ai-tokens.mjs",
 		"ai:tokens:report": "node packages/katlux-toolkit/bin/ai-tokens.mjs --report",
