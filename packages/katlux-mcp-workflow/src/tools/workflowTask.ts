@@ -216,8 +216,12 @@ function resolveSlotScripts(
 	return []
 }
 
+function isNotesSectionHeading(heading: string): boolean {
+	return heading.replace(/^\d+\.\s*/, '').trim().toLowerCase() === 'notes'
+}
+
 function hasVerificationNote(task: IParsedTask): boolean {
-	const note = task.extraSections.find(s => s.heading.toLowerCase() === 'notes')
+	const note = task.extraSections.find(s => isNotesSectionHeading(s.heading))
 	return Boolean(note && note.body.trim().length > 0)
 }
 
@@ -429,7 +433,7 @@ function applyCriteriaStatusStateMachine(
 	return { status: currentStatus, autoClosed: false, reopened: false }
 }
 
-function syncSubtaskToParent(root: string, subtask: IParsedTask): string {
+function syncSubtaskToParent(root: string, subtask: IParsedTask, allowExec: boolean = false): string {
 	const parentId = resolveParentId(subtask)
 	if (!parentId) return ''
 
@@ -484,10 +488,12 @@ function syncSubtaskToParent(root: string, subtask: IParsedTask): string {
 	if (
 		allSubtasksClosed &&
 		normalizeTaskStatus(parent.status) !== '[x] CLOSED' &&
-		enforceCloseGate(parent, '[x] CLOSED') === null
+		enforceCloseGate(parent, '[x] CLOSED') === null &&
+		enforceVerificationNoteGate(parent, '[x] CLOSED', allowExec) === null
 	) {
 		updatedParent.status = '[x] CLOSED'
 		updatedParent.statusIsCanonical = true
+		updatedParent.closedAt = new Date().toISOString()
 		changed = true
 		parentNote = `\n- Auto-completed parent task **${updatedParent.id}** (all ${existingList.length} subtask(s) closed)`
 	} else if (changed) {
@@ -510,7 +516,7 @@ function applyCriteriaAndNotesMutations(
 	}
 ): string | null {
 	if (args.notes !== undefined) {
-		const noteIdx = task.extraSections.findIndex(s => s.heading.toLowerCase() === 'notes')
+		const noteIdx = task.extraSections.findIndex(s => isNotesSectionHeading(s.heading))
 		if (noteIdx >= 0) {
 			task.extraSections[noteIdx].body = args.notes.trim()
 		} else if (args.notes.trim()) {
@@ -520,14 +526,15 @@ function applyCriteriaAndNotesMutations(
 
 	const addCriteriaList = normalizeCriteriaInputArg(args.addCriteria)
 	if (addCriteriaList.length > 0) {
+		if (addCriteriaList.some(item => typeof item !== 'string' && Boolean(item.checked))) {
+			return 'Validation error: Added acceptance criteria cannot be pre-checked via "addCriteria". Add them unchecked and verify them separately.'
+		}
 		for (const item of addCriteriaList) {
-			const normalized = typeof item === 'string'
-				? { text: item.trim(), checked: false }
-				: { text: item.text.trim(), checked: Boolean(item.checked) }
+			const text = typeof item === 'string' ? item.trim() : item.text.trim()
 			task.acceptanceCriteria.push({
 				index: task.acceptanceCriteria.length,
-				checked: normalized.checked,
-				text: normalized.text
+				checked: false,
+				text
 			})
 		}
 	}
@@ -659,7 +666,7 @@ export function handleWorkflowTask(
 		const fs = createWorkspaceFS(root)
 		fs.mkdir(tasksDir, { recursive: true })
 		fs.writeFile(absFile, serializeCanonicalTask(task), 'utf-8')
-		const parentSyncNote = syncSubtaskToParent(root, task)
+		const parentSyncNote = syncSubtaskToParent(root, task, allowExec)
 		syncTodoIndex(root)
 
 		return {
@@ -711,6 +718,7 @@ export function handleWorkflowTask(
 		const stateResult = applyCriteriaStatusStateMachine(root, updated, explicitStatus)
 		if (stateResult.error) return errorResult(stateResult.error)
 
+		let autoCloseDeferredNote = ''
 		if (stateResult.status === '[x] CLOSED' && (explicitStatus === '[x] CLOSED' || stateResult.autoClosed)) {
 			if (explicitStatus === '[x] CLOSED') {
 				const gateError = runCompletionGates(root, args.runCheck, args.runTest, allowExec)
@@ -719,8 +727,19 @@ export function handleWorkflowTask(
 				}
 				const noteError = enforceVerificationNoteGate(updated, stateResult.status, allowExec)
 				if (noteError) return errorResult(noteError)
+				updated.closedAt = new Date().toISOString()
+			} else {
+				// Implicit auto-close: only close when all gates pass; otherwise save criteria as IN PROGRESS.
+				const gateError = runCompletionGates(root, args.runCheck, args.runTest, allowExec)
+				const noteError = gateError ? null : enforceVerificationNoteGate(updated, stateResult.status, allowExec)
+				if (gateError || noteError) {
+					stateResult.status = '[~] IN PROGRESS'
+					stateResult.autoClosed = false
+					autoCloseDeferredNote = '\n- Auto-close deferred: status kept at `[~] IN PROGRESS` until close gates pass.'
+				} else {
+					updated.closedAt = new Date().toISOString()
+				}
 			}
-			updated.closedAt = new Date().toISOString()
 		} else if (stateResult.reopened) {
 			updated.closedAt = undefined
 		}
@@ -734,7 +753,7 @@ export function handleWorkflowTask(
 
 		const fs = createWorkspaceFS(root)
 		fs.writeFile(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
-		const autoCompletedNote = syncSubtaskToParent(root, updated)
+		const autoCompletedNote = syncSubtaskToParent(root, updated, allowExec)
 		syncTodoIndex(root)
 
 		const checkedCount = updated.acceptanceCriteria.filter(c => c.checked).length
@@ -742,7 +761,7 @@ export function handleWorkflowTask(
 			content: [
 				{
 					type: 'text',
-					text: `Updated task **${updated.id}**: ${updated.title}\n- File: \`${updated.relPath}\`\n- Status: \`${updated.status}\`\n- Criteria: ${checkedCount}/${updated.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\`${autoCompletedNote}`
+					text: `Updated task **${updated.id}**: ${updated.title}\n- File: \`${updated.relPath}\`\n- Status: \`${updated.status}\`\n- Criteria: ${checkedCount}/${updated.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\`${autoCloseDeferredNote}${autoCompletedNote}`
 				}
 			]
 		}
@@ -792,7 +811,7 @@ export function handleWorkflowTask(
 
 		const fs = createWorkspaceFS(root)
 		fs.writeFile(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
-		const autoCompletedNote = syncSubtaskToParent(root, updated)
+		const autoCompletedNote = syncSubtaskToParent(root, updated, allowExec)
 		syncTodoIndex(root)
 
 		const checkedCount = updated.acceptanceCriteria.filter(c => c.checked).length

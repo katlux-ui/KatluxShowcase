@@ -126,13 +126,14 @@ describe('parentSubtaskAndStateMachine', () => {
 		parentRaw = readFileSync(parentPath, 'utf-8')
 		expect(parentRaw).toContain('**TASK-001-01**: Child Step (`[~] IN PROGRESS`)')
 
-		// Checking final criterion auto-closes subtask and syncs parent
+		// Checking final criterion auto-closes subtask and syncs parent (requires verification notes when allowExec is false)
 		const completeUpdate = handleWorkflowTask(
 			{
 				cwd: workspaceDir,
 				action: 'update',
 				id: 'TASK-001-01',
-				criteriaUpdates: [{ index: 1, checked: true }]
+				criteriaUpdates: [{ index: 1, checked: true }],
+				notes: 'Verified subtask step and tests.'
 			},
 			workspaceDir,
 			{ allowExec: false }
@@ -197,13 +198,29 @@ describe('parentSubtaskAndStateMachine', () => {
 		)
 		expect(paused.isError).toBeFalsy()
 
-		// Check 2nd criterion -> all checked auto-closes
-		const autoClosed = handleWorkflowTask(
+		// Check 2nd criterion without notes -> auto-close deferred, stays IN PROGRESS when allowExec is false
+		const deferredAutoCloseNoNotes = handleWorkflowTask(
 			{
 				cwd: workspaceDir,
 				action: 'update',
 				id: 'TASK-001',
 				criteriaUpdates: [{ index: 1, checked: true }]
+			},
+			workspaceDir,
+			{ allowExec: false }
+		)
+		expect(deferredAutoCloseNoNotes.isError).toBeFalsy()
+		expect(deferredAutoCloseNoNotes.content[0].text).toContain('`[~] IN PROGRESS`')
+		expect(deferredAutoCloseNoNotes.content[0].text).toContain('Auto-close deferred')
+
+		// Check 2nd criterion with verification notes -> all checked auto-closes
+		const autoClosed = handleWorkflowTask(
+			{
+				cwd: workspaceDir,
+				action: 'update',
+				id: 'TASK-001',
+				criteriaUpdates: [{ index: 1, checked: true }],
+				notes: 'Verified both criteria.'
 			},
 			workspaceDir,
 			{ allowExec: false }

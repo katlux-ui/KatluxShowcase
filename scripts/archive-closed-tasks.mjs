@@ -35,8 +35,24 @@ function extractMilestone(content) {
 	return null;
 }
 
-function hasUncheckedCriteria(content) {
-	return /^\s*-\s+\[\s\]\s+/m.test(content);
+function getAcceptanceCriteriaLines(content) {
+	const headingMatch = /^##\s+(?:\d+\.\s*)?Acceptance Criteria[^\r\n]*\r?\n/im.exec(content);
+	if (!headingMatch) return [];
+	const afterHeading = content.slice(headingMatch.index + headingMatch[0].length);
+	const nextHeading = /^##\s+/m.exec(afterHeading);
+	const section = nextHeading ? afterHeading.slice(0, nextHeading.index) : afterHeading;
+	return section
+		.split(/\r?\n/)
+		.filter(line => /^\s*-\s+\[[ xX]\]\s+/.test(line));
+}
+
+function getCloseGateIssue(content) {
+	const criteriaLines = getAcceptanceCriteriaLines(content);
+	if (criteriaLines.length === 0) return 'No acceptance criteria defined';
+	if (criteriaLines.some(line => /^\s*-\s+\[\s\]\s+/.test(line))) {
+		return 'Unchecked acceptance criteria';
+	}
+	return null;
 }
 
 function main() {
@@ -55,8 +71,9 @@ function main() {
 
 			if (!status || !CLOSED_STATUSES.has(status)) continue;
 
-			if (hasUncheckedCriteria(content)) {
-				console.warn(`[skip] Unchecked acceptance criteria in ${path.relative(ROOT, srcPath)}`);
+			const gateIssue = getCloseGateIssue(content);
+			if (gateIssue) {
+				console.warn(`[skip] ${gateIssue} in ${path.relative(ROOT, srcPath)}`);
 				continue;
 			}
 

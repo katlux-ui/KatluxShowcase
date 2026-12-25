@@ -548,7 +548,8 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			cwd: root,
 			action: 'update',
 			id: 'TASK-001',
-			criteriaUpdates: [{ index: 0, checked: true }]
+			criteriaUpdates: [{ index: 0, checked: true }],
+			notes: 'Verified parent task criteria.'
 		})
 
 		const closeFirst = handleWorkflowTask({
@@ -870,7 +871,9 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 				cwd: root,
 				action: 'update',
 				id: 'TASK-002',
-				criteriaUpdates: [{ index: 0, checked: true }]
+				criteriaUpdates: [{ index: 0, checked: true }],
+				runCheck: false,
+				runTest: false
 			})
 			handleWorkflowTask({
 				cwd: root,
@@ -884,7 +887,9 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 				cwd: root,
 				action: 'update',
 				id: 'TASK-003',
-				criteriaUpdates: [{ index: 0, checked: true }]
+				criteriaUpdates: [{ index: 0, checked: true }],
+				runCheck: false,
+				runTest: false
 			})
 
 			const batchRes = await executeBatchCalls(
@@ -1265,6 +1270,128 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 			if (prevAllowExec === undefined) delete process.env.KATLUX_MCP_ALLOW_EXEC
 			else process.env.KATLUX_MCP_ALLOW_EXEC = prevAllowExec
 		}
+	})
+
+	it('blocks pre-checked addCriteria, enforces gates on update auto-close, and requires notes/closedAt on parent auto-close', () => {
+		const prevAllowExec = process.env.KATLUX_MCP_ALLOW_EXEC
+		delete process.env.KATLUX_MCP_ALLOW_EXEC
+		try {
+			handleWorkflowInit({ cwd: root })
+			handleWorkflowTask({
+				cwd: root,
+				action: 'create',
+				title: 'Parent with gate check',
+				problem: 'Ensure auto-close paths cannot bypass close gates.',
+				scope: '`src/parent.ts`',
+				acceptanceCriteria: ['Parent criterion']
+			})
+			handleWorkflowTask({
+				cwd: root,
+				action: 'create',
+				parentId: 'TASK-001',
+				title: 'Child with gate check',
+				problem: 'Ensure child addCriteria and auto-close respect gates.',
+				scope: '`src/child.ts`',
+				acceptanceCriteria: ['Child criterion']
+			})
+
+			// 1. Pre-checked addCriteria is rejected
+			const preCheckedAdd = handleWorkflowTask({
+				cwd: root,
+				action: 'update',
+				id: 'TASK-001-01',
+				addCriteria: [{ text: 'Sneaky pre-checked criterion', checked: true }]
+			})
+			expect(preCheckedAdd.isError).toBe(true)
+			expect(preCheckedAdd.content[0].text).toContain('cannot be pre-checked via "addCriteria"')
+
+			// 2. Checking all criteria on update WITHOUT status or notes defers auto-close (keeps IN PROGRESS)
+			const deferredAutoClose = handleWorkflowTask({
+				cwd: root,
+				action: 'update',
+				id: 'TASK-001-01',
+				criteriaUpdates: [{ index: 0, checked: true }]
+			})
+			expect(deferredAutoClose.isError).toBeFalsy()
+			expect(deferredAutoClose.content[0].text).toContain('`[~] IN PROGRESS`')
+			expect(deferredAutoClose.content[0].text).toContain('Auto-close deferred')
+			const childAfterDeferred = readFileSync(join(root, 'todo/tasks/TASK-001-01-child-with-gate-check.md'), 'utf-8')
+			expect(childAfterDeferred).not.toContain('**Closed At**:')
+
+			// 3. Auto-closing subtask WITH notes succeeds, but does NOT auto-close parent lacking notes
+			handleWorkflowTask({
+				cwd: root,
+				action: 'update',
+				id: 'TASK-001',
+				criteriaUpdates: [{ index: 0, checked: true }],
+				notes: ''
+			})
+			const closedSub = handleWorkflowTask({
+				cwd: root,
+				action: 'update',
+				id: 'TASK-001-01',
+				criteriaUpdates: [{ index: 0, checked: true }],
+				notes: 'Verified child.'
+			})
+			expect(closedSub.isError).toBeFalsy()
+			expect(closedSub.content[0].text).not.toContain('Auto-completed parent task')
+			const parentBefore = readFileSync(join(root, 'todo/tasks/TASK-001-parent-with-gate-check.md'), 'utf-8')
+			expect(parentBefore).toContain('[ ] TODO')
+
+			// 4. Adding verification notes to parent allows parent to satisfy close gate and auto-close with closedAt
+			const parentWithNotes = handleWorkflowTask({
+				cwd: root,
+				action: 'update',
+				id: 'TASK-001',
+				criteriaUpdates: [{ index: 0, checked: true }],
+				notes: 'Verified parent.'
+			})
+			expect(parentWithNotes.isError).toBeFalsy()
+			expect(parentWithNotes.content[0].text).toContain('`[x] CLOSED`')
+			const parentAfter = readFileSync(join(root, 'todo/tasks/TASK-001-parent-with-gate-check.md'), 'utf-8')
+			expect(parentAfter).toContain('**Closed At**:')
+		} finally {
+			if (prevAllowExec === undefined) delete process.env.KATLUX_MCP_ALLOW_EXEC
+			else process.env.KATLUX_MCP_ALLOW_EXEC = prevAllowExec
+		}
+	})
+
+	it('runs completion gates on update auto-close when allowExec is enabled', () => {
+		writeFileSync(
+			join(root, 'package.json'),
+			JSON.stringify({
+				name: 'autoclose-exec-ws',
+				scripts: {
+					'ai:check': 'node -e "require(\'node:fs\').writeFileSync(\'autoclose-check.txt\', \'1\')"',
+					'ai:test': 'node -e "require(\'node:fs\').writeFileSync(\'autoclose-test.txt\', \'1\')"'
+				}
+			}),
+			'utf-8'
+		)
+		handleWorkflowInit({ cwd: root })
+		handleWorkflowTask({
+			cwd: root,
+			action: 'create',
+			title: 'Auto-close runs scripts',
+			problem: 'Omitting status must still execute completion scripts.',
+			scope: '`src/a.ts`',
+			acceptanceCriteria: ['Verified behavior']
+		})
+
+		const res = handleWorkflowTask(
+			{
+				cwd: root,
+				action: 'update',
+				id: 'TASK-001',
+				criteriaUpdates: [{ index: 0, checked: true }]
+			},
+			root,
+			{ allowExec: true }
+		)
+		expect(res.isError).toBeFalsy()
+		expect(res.content[0].text).toContain('`[x] CLOSED`')
+		expect(existsSync(join(root, 'autoclose-check.txt'))).toBe(true)
+		expect(existsSync(join(root, 'autoclose-test.txt'))).toBe(true)
 	})
 })
 
