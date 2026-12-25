@@ -56,7 +56,8 @@
 		"typecheck:showcase": "npx nuxi prepare apps/showcase && vue-tsc --noEmit -p apps/showcase/tsconfig.json",
 		"typecheck:all": "npm run typecheck && npm run typecheck:toolkit && npm run typecheck:providers && npm run typecheck:mcp && npm run typecheck:showcase",
 		"verify": "npm run build:packages && npm run lint && npm run typecheck:all && npm run build:showcase && npm run ai:test",
-		"verify:full": "npm run build:packages && npm run lint && npm run typecheck:all && npm run build:showcase && npm test && npm run test:e2e && npm run test:bdd"
+		"verify:full": "npm run build:packages && npm run lint && npm run typecheck:all && npm run build:showcase && npm test && npm run test:e2e && npm run test:bdd",
+		"verify:all": "npm ci --dry-run && npm ls --depth=0 && npm run build:packages && npm run lint && npm run typecheck:all && NODE_OPTIONS=--max-old-space-size=4096 npm run build:showcase && npm run test:coverage && npm run test:e2e && node scripts/audit-bdd-steps.mjs && npm run test:bdd"
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.13.0",
