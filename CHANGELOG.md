@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Single-Warn Deprecation Helper (`MultiTabs`)**: Consolidated `<MultiTabs>` component alias warnings onto `warnDeprecatedOnce()` so dev-mode deprecation notices log once per session.
 
 ### Removed
-- **Deprecated Legacy Event Compatibility Aliases (`@katlux/toolkit`, `@katlux/block-ecommerce`)**: Removed `createLegacyEventEmitter` and deprecated legacy event aliases (`@page-change`, `@update:page`, `@update:itemsPerPage`, `@search-change` on `KDataIterator`; `@change` on `KDatePicker`, `KCombobox`, and `KTreePicker`; `@scroll-state-change` on `KCombobox` and `KTreePicker`; `@task-change` on `KGantt`) in favor of canonical `update:*` events. (`KProductList` `@page-change` remains supported.)
+- **Deprecated Legacy Event Compatibility Aliases (`@katlux/toolkit`, `@katlux/block-ecommerce`)**: Removed `createLegacyEventEmitter` and deprecated legacy event aliases (`@page-change`, `@update:page`, `@update:itemsPerPage`, `@search-change` on `KDataIterator`; `@change` on `KDatePicker`, `KCombobox`, and `KTreePicker`; `@scroll-state-change` on `KCombobox` and `KTreePicker`; `@task-change` on `KGantt`; `@page-change` on `KProductList`) in favor of canonical `update:*` events.
 
 ---
 

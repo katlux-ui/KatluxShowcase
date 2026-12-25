@@ -36,7 +36,7 @@ const CODE_VERSIONS = [
 				suggestion: 'replace legacy KDataIterator events with canonical @update:currentPage, @update:pageSize, and @update:search',
 				before: 'KDataIterator(:dataProvider="dp" @page-change="onPage" @update:itemsPerPage="onSize" @search-change="onSearch")',
 				after: 'KDataIterator(:dataProvider="dp" @update:currentPage="onPage" @update:pageSize="onSize" @update:search="onSearch")',
-				notes: 'createLegacyEventEmitter and bridged event aliases were removed; KProductList @page-change remains a deprecated compatibility alias.'
+				notes: 'createLegacyEventEmitter and bridged event aliases (including KProductList @page-change) were removed.'
 			},
 			{
 				id: 'unreleased-picker-change-event-removed',

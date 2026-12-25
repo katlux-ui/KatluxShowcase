@@ -2704,6 +2704,10 @@
       {
         "name": "#empty",
         "description": "Custom empty results view"
+      },
+      {
+        "name": "#error",
+        "description": "Custom error fallback for initial load failures and failed virtual window items"
       }
     ],
     "events": [
