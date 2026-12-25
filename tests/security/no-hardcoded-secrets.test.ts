@@ -102,6 +102,7 @@ describe('Packages hardcoded secret scan (source and built dist/)', () => {
 			collectFiles(join(pkgDir, 'dist'), false)
 		)
 
+		expect(distFiles.length, 'Expected built package dist/ artifacts to be present before scanning').toBeGreaterThan(0)
 		expect(scanFilesForSecrets(distFiles)).toEqual([])
 	})
 
