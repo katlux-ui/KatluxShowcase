@@ -291,8 +291,14 @@ export interface IProviderEncryptionOptions extends IEncryptionOperationOptions 
 	versionTag?: string | boolean
 	/** Historical token versions/configs to also emit when rewriting encrypted filters */
 	previousVersions?: Array<string | number | import('./search').IBlindIndexVersionConfig>
-	/** Expected persisted token scheme identifier; throws ERR_BIDX_SCHEME_MISMATCH on divergence */
-	expectedTokenScheme?: string
+	/** Expected persisted token scheme identifier; throws ERR_BIDX_SCHEME_MISSING or ERR_BIDX_SCHEME_MISMATCH on absence/divergence */
+	expectedTokenScheme?: string | null
+	/** Persisted token scheme identifier read from storage (e.g. `*_bidx_scheme`); validated fail-closed on outbound queries */
+	persistedTokenScheme?: string | null
+	/** When true, requires an explicit `expectedTokenScheme` or `persistedTokenScheme` on outbound encrypted filter rewrites */
+	requireTokenScheme?: boolean
+	/** Explicit migration opt-out permitting precomputed encrypted rows without `*_scheme` metadata in `CSearchIndex` (default: false -> throws ERR_BIDX_SCHEME_MISSING at query time) */
+	allowUntaggedLegacyTokens?: boolean
 	/**
 	 * Deterministic Shadow-Bucket Range Index configuration across encrypted numeric or date columns.
 	 * Security note: reveals bucket frequency distributions and order relations (not IND-CPA / not zero-leakage).

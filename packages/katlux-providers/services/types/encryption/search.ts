@@ -194,6 +194,79 @@ export interface IBlindIndexKeyring {
 }
 
 /**
+ * Coded error identifiers for blind-index scheme and framing verification failures.
+ */
+export type TBlindIndexSchemeErrorCode =
+	| 'ERR_BIDX_SCHEME_MISSING'
+	| 'ERR_BIDX_SCHEME_UNKNOWN'
+	| 'ERR_BIDX_SCHEME_MISMATCH'
+	| 'ERR_BIDX_UNSUPPORTED_FRAMING'
+
+/**
+ * Parsed components of a canonical blind-index scheme identifier produced by `computeBlindIndexSchemeId`.
+ */
+export interface IParsedBlindIndexScheme {
+	/** Framing protocol identifier (e.g. `'lp1'`) */
+	framing: string
+	/** Domain-separation scope (`'field-type'`, `'field-type+kid'`, `'unscoped'`, or `'unscoped+kid'`) */
+	scope: 'field-type' | 'field-type+kid' | 'unscoped' | 'unscoped+kid'
+	/** Whether `kid` is framed into the HMAC input */
+	includeKidInHmac: boolean
+	/** Whether tokens omit field+type domain separation */
+	legacyUnscopedTokens: boolean
+	/** Decoded locale identifier (`'default'` when omitted) */
+	locale: string
+	/** Whether ASCII folding is enabled */
+	asciiFold: boolean
+	/** Decoded normalizer identifier (`'none'`, `'custom'`, or `normalizerId`) */
+	norm: string
+}
+
+/**
+ * Diagnostic context options for `assertValidBlindIndexSchemeId`.
+ */
+export interface IAssertBlindIndexSchemeOptions {
+	/** Optional logical field name for error diagnostics */
+	field?: string
+	/** Optional persistence column name (e.g. `'email_bidx_scheme'`) for error diagnostics */
+	column?: string
+	/** Optional caller identifier prefix for error messages (default: `'CKeyManager'`) */
+	caller?: string
+	/** Additional compatible scheme identifiers permitted during rolling migrations */
+	allowedSchemes?: readonly string[]
+}
+
+/**
+ * Options for query-time verification of a row's persisted blind-index and trigram scheme metadata.
+ */
+export interface IVerifyRowBlindIndexSchemeOptions extends INormalizeOptions {
+	/** Expected canonical scheme identifier (computed automatically from normalization/scope options when omitted) */
+	expectedSchemeId?: string
+	/** Additional compatible scheme identifiers permitted during rolling migrations */
+	allowedSchemes?: readonly string[]
+	/** Allow legacy unscoped tokens (`scope=unscoped`) in addition to `scope=field-type` */
+	allowLegacyUnscopedTokens?: boolean
+	/** Explicit migration opt-out to accept rows without a `*_scheme` column (default: false — fail closed with ERR_BIDX_SCHEME_MISSING) */
+	allowUntaggedLegacyTokens?: boolean
+	/** Expected token version identifier (used when `versionTag` is `true`) */
+	version?: string | number
+	/** Expected inline token version tag prefix (`false`/undefined = untagged hex, `true` = `${version}:`, string = `${versionTag}:`) */
+	versionTag?: string | boolean
+	/** Additional allowed inline token version tag prefixes during rolling migrations (e.g. `['v1', 'unversioned']`) */
+	allowedVersionTags?: ReadonlyArray<string | number>
+	/** Custom blind-index token column name (defaults to `${field}_bidx` or `${field}_token`) */
+	column?: string
+	/** Custom blind-index scheme column name (defaults to `${column}_scheme`) */
+	schemeColumn?: string
+	/** Custom trigram token column name (defaults to `${field}_trigrams` or `${field}_tri`) */
+	trigramColumn?: string
+	/** Custom trigram scheme column name (defaults to `${trigramColumn}_scheme`) */
+	trigramSchemeColumn?: string
+	/** Optional caller identifier prefix for error messages */
+	caller?: string
+}
+
+/**
  * Historical or alternate version configuration for multi-version blind-index query expansion.
  */
 export interface IBlindIndexVersionConfig extends INormalizeOptions {
@@ -205,6 +278,8 @@ export interface IBlindIndexVersionConfig extends INormalizeOptions {
 	allowLegacyUnscopedTokens?: boolean
 	/** Alias for allowLegacyUnscopedTokens */
 	legacyUnscopedTokens?: boolean
+	/** Framing protocol version (only `'lp1'` is supported) */
+	framing?: 'lp1'
 }
 
 /**
@@ -225,6 +300,12 @@ export interface IBlindIndexFieldConfig extends INormalizeOptions {
 	previousVersions?: Array<string | number | IBlindIndexVersionConfig>
 	/** Allow matching legacy unscoped tokens alongside domain-separated tokens during migration */
 	allowLegacyUnscopedTokens?: boolean
+	/** Expected persisted token scheme identifier for this field; throws ERR_BIDX_SCHEME_MISSING or ERR_BIDX_SCHEME_MISMATCH on absence/divergence */
+	expectedTokenScheme?: string | null
+	/** Persisted token scheme tag read from storage for this field; throws ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH */
+	persistedTokenScheme?: string | null
+	/** Framing protocol version (only `'lp1'` is supported) */
+	framing?: 'lp1'
 }
 
 /**
@@ -243,6 +324,12 @@ export interface ITrigramFieldConfig extends INormalizeOptions {
 	previousVersions?: Array<string | number | IBlindIndexVersionConfig>
 	/** Allow matching legacy unscoped tokens alongside domain-separated tokens during migration */
 	allowLegacyUnscopedTokens?: boolean
+	/** Expected persisted token scheme identifier for this field; throws ERR_BIDX_SCHEME_MISSING or ERR_BIDX_SCHEME_MISMATCH on absence/divergence */
+	expectedTokenScheme?: string | null
+	/** Persisted token scheme tag read from storage for this field; throws ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH */
+	persistedTokenScheme?: string | null
+	/** Framing protocol version (only `'lp1'` is supported) */
+	framing?: 'lp1'
 }
 
 /**
@@ -317,8 +404,14 @@ export interface IEncryptedFilterRewriteOptions extends INormalizeOptions {
 	previousVersions?: Array<string | number | IBlindIndexVersionConfig>
 	/** When true, also emits legacy unscoped equality tokens alongside field+type scoped tokens (default: false) */
 	allowLegacyUnscopedTokens?: boolean
-	/** Expected persisted token scheme identifier (from computeBlindIndexSchemeId); throws ERR_BIDX_SCHEME_MISMATCH if options diverge */
-	expectedTokenScheme?: string
+	/** Expected persisted token scheme identifier (from computeBlindIndexSchemeId); throws ERR_BIDX_SCHEME_MISSING if empty/null or ERR_BIDX_SCHEME_MISMATCH if options diverge */
+	expectedTokenScheme?: string | null
+	/** Persisted token scheme tag read from storage (e.g. `*_bidx_scheme`); throws ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH */
+	persistedTokenScheme?: string | null
+	/** When true, requires an explicit `expectedTokenScheme` or `persistedTokenScheme` (top-level or per-field) and fails closed with ERR_BIDX_SCHEME_MISSING if absent */
+	requireTokenScheme?: boolean
+	/** Framing protocol version (only `'lp1'` is supported) */
+	framing?: 'lp1'
 }
 
 /**
@@ -383,7 +476,7 @@ export interface IReencryptBatchOptions<TRow = TDataRow> extends INormalizeOptio
 		versionColumn?: string
 		/** Optional mapping from field name to version column name */
 		versionColumnMap?: Record<string, string>
-		/** Persist token scheme identifier (`computeBlindIndexSchemeId`) into `${col}_scheme` (or `schemeColumn`) */
+		/** Persist token scheme identifier (`computeBlindIndexSchemeId`) into `${col}_scheme` (or `schemeColumn`). Defaults to `true` when blind-index or trigram re-indexing is enabled; set `false` explicitly only to omit scheme metadata. */
 		persistScheme?: boolean
 		/** Optional column name for persisted token scheme identifier (defaults to `${bidxCol}_scheme`) */
 		schemeColumn?: string
@@ -400,7 +493,7 @@ export interface IReencryptBatchOptions<TRow = TDataRow> extends INormalizeOptio
 	tokenVersion?: string | number
 	/** Optional version tag prefix for regenerated blind index tokens */
 	versionTag?: string | boolean
-	/** Persist token scheme identifier (`computeBlindIndexSchemeId`) alongside regenerated tokens */
+	/** Persist token scheme identifier (`computeBlindIndexSchemeId`) alongside regenerated tokens (defaults to `true`; set `false` explicitly only to omit scheme metadata) */
 	persistTokenScheme?: boolean
 	/** Explicitly allow re-indexing rows whose persisted scheme changed without bumping `tokenVersion` (default: false -> throws ERR_REINDEX_VERSION_BUMP_REQUIRED) */
 	allowSameVersionReindex?: boolean
@@ -574,6 +667,16 @@ export interface ISearchIndexOptions extends INormalizeOptions {
 	version?: string | number
 	/** Optional version tag prefix for generated blind-index tokens */
 	versionTag?: string | boolean
+	/** Expected persisted token scheme identifier; validated against active normalization/scope options */
+	expectedTokenScheme?: string | null
+	/** Persisted token scheme identifier read from storage; validated fail-closed with ERR_BIDX_SCHEME_MISSING / ERR_BIDX_SCHEME_UNKNOWN / ERR_BIDX_SCHEME_MISMATCH */
+	persistedTokenScheme?: string | null
+	/**
+	 * Explicit migration opt-out allowing precomputed blind-index/trigram tokens on encrypted rows
+	 * that lack a `*_scheme` metadata column. Defaults to `false` (fail closed at query time with
+	 * `ERR_BIDX_SCHEME_MISSING` pointing to `reencryptDataset` instead of silently returning empty results).
+	 */
+	allowUntaggedLegacyTokens?: boolean
 	/**
 	 * Maximum number of memoized HMAC tokens retained per cache (trigram and term caches are
 	 * each bounded to this size; default: 16384; set to 0 to disable memoization).
@@ -598,6 +701,10 @@ export interface ISearchIndexCompactEntry {
 	tokenId: number
 	trigramIds?: Uint32Array
 	bucket?: string
+	/** Deferred coded error thrown at query time when a precomputed equality token has a missing, unknown, or mismatched scheme/version tag */
+	bidxSchemeError?: Error
+	/** Deferred coded error thrown at query time when precomputed trigram tokens have a missing, unknown, or mismatched scheme/version tag */
+	trigramSchemeError?: Error
 }
 
 /**

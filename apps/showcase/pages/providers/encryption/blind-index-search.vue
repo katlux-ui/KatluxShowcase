@@ -26,7 +26,7 @@ KTabs
 							li #[strong No Database Plaintext (At Rest)]: Searches operate strictly on one-way cryptographic tokens stored in the database. The live demos use public sandbox keys, not a production key-management pattern.
 							li #[strong Query Filter Rewriting]: Transforms standard #[code { field: { email: 'alice@securesuite.io' } }] into candidate token sets using #[code EDataFilterOperator.In] across all keyring KIDs.
 							li #[strong Turkish &amp; Unicode Normalization]: Normalizes accents and locale rules (dotted/dotless 'i', case folding) before token hashing.
-							li #[strong Versioned Token &amp; Scheme Tracking]: Persists #[code *_bidx_version] and #[code *_bidx_scheme] metadata so #[code reencryptDataset] can detect and re-tokenize stale or legacy-unframed blind indexes across Katlux alpha releases (see the #[NuxtLink(to="/providers/encryption/migration") Version Migration Guide]).
+							li #[strong Versioned Token &amp; Fail-Closed Scheme Verification]: Persists #[code *_bidx_version] and #[code *_bidx_scheme] metadata by default during #[code reencryptDataset] / #[code reencryptBatch]. Query-time readers (#[code CSearchIndex], #[code rewriteEncryptedFilters], #[code verifyRowBlindIndexScheme]) fail loudly with coded errors (#[code ERR_BIDX_SCHEME_MISSING], #[code ERR_BIDX_SCHEME_UNKNOWN], #[code ERR_BIDX_SCHEME_MISMATCH]) pointing to #[code reencryptDataset] whenever legacy untagged, legacy-unframed, or drifted tokens are queried (see the #[NuxtLink(to="/providers/encryption/migration") Version Migration Guide]).
 							li #[strong High-Entropy Only (Threat Model)]: Blind indexing leaks frequency distributions. Never apply to low-cardinality columns (gender, status, booleans). See the #[strong Field Suitability] tab for full matrix.
 
 					KPanel
@@ -260,6 +260,12 @@ interface IEncryptedFilterRewriteOptions {
     rangeBucketPolicy?: IRangeBucketPolicyOverride
     /** Maximum candidate tokens permitted (defaults to 500) */
     maxCandidateTokens?: number
+    /** Expected persisted token scheme identifier (throws ERR_BIDX_SCHEME_MISSING if empty/null or ERR_BIDX_SCHEME_MISMATCH on drift) */
+    expectedTokenScheme?: string | null
+    /** Persisted token scheme tag read from storage (throws ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH) */
+    persistedTokenScheme?: string | null
+    /** Require an explicit top-level or per-field token scheme tag (fail closed with ERR_BIDX_SCHEME_MISSING) */
+    requireTokenScheme?: boolean
 }`
 
 interface IEncryptedRecord {

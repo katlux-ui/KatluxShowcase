@@ -504,7 +504,11 @@ const envelope = nodeCipher.encryptSync(payload)`
 			{ name: 'computeBlindIndex', signature: '(value: unknown, hmacKey: CryptoKey, options?: IBlindIndexOptions) => Promise<string>', description: "Computes length-prefixed ('lp1') domain-separated HMAC-SHA256 blind index token (rejects legacy unframed protocols with ERR_BIDX_UNSUPPORTED_FRAMING)" },
 			{ name: 'computeWriteBlindIndex', signature: '(value: unknown, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions) => Promise<string>', description: 'Computes write-time blind index token using the active keyring entry' },
 			{ name: 'computeMultiBlindIndex', signature: '(value: unknown, keyring: IBlindIndexKeyring, options?: IBlindIndexOptions) => Promise<string[]>', description: 'Computes candidate query tokens across active and search-only keyring entries' },
-			{ name: 'computeBlindIndexSchemeId', signature: '(options?: IBlindIndexSchemeOptions) => string', description: "Computes canonical scheme identifier covering 'lp1' framing, domain scope, and normalization options" }
+			{ name: 'computeBlindIndexSchemeId', signature: '(options?: IBlindIndexSchemeOptions) => string', description: "Computes canonical scheme identifier covering 'lp1' framing, domain scope, and normalization options" },
+			{ name: 'assertSupportedBlindIndexFraming', signature: '(framing: unknown) => void', description: "Validates that blind-index framing is undefined or 'lp1', throwing ERR_BIDX_UNSUPPORTED_FRAMING otherwise" },
+			{ name: 'parseBlindIndexSchemeId', signature: '(schemeId: unknown) => IParsedBlindIndexScheme | null', description: 'Parses canonical computeBlindIndexSchemeId string into framing, scope, locale, asciiFold, and norm components' },
+			{ name: 'assertValidBlindIndexSchemeId', signature: '(schemeId: unknown, expectedSchemeId?: string, context?: IAssertBlindIndexSchemeOptions) => IParsedBlindIndexScheme', description: 'Verifies persisted blind-index scheme tag at query time, throwing coded ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH pointing to reencryptDataset' },
+			{ name: 'verifyRowBlindIndexScheme', signature: '(row: unknown, field: string, options?: IVerifyRowBlindIndexSchemeOptions) => void', description: 'Verifies a persisted row *_bidx_scheme / *_trigrams_scheme metadata and inline version tags at query time, throwing coded errors pointing to reencryptDataset instead of returning silent empty results' }
 		],
 		cachingSupported: true,
 		encryptionSupported: true,
@@ -1009,6 +1013,9 @@ const envelope = await rsaCipher.encrypt({ doc: 'confidential' })`
 			{ name: 'options.trigramFields (arg 3)', type: 'string[]', description: 'Explicit opt-in fields for trigram substring tokens' },
 			{ name: 'options.rangeBuckets (arg 3)', type: 'Record<string, TRangeBucketConfig>', description: 'Shadow bucket configs for range operators (<, <=, >, >=, between); each field requires explicit sensitivity ("standard" or sensitive class) via config or rangeBucketPolicy.fieldPolicies' },
 			{ name: 'options.rangeBucketPolicy (arg 3)', type: 'IRangeBucketPolicyOverride', description: 'Schema-driven range bucket policy (requireClassification defaults to true; fieldPolicies, defaultMinStep, defaultMaxBucketCount, defaultAllowedDateGranularities)' },
+			{ name: 'options.expectedTokenScheme (arg 3)', type: 'string | null', description: 'Expected canonical blind-index scheme identifier; validated fail-closed on construction' },
+			{ name: 'options.persistedTokenScheme (arg 3)', type: 'string | null', description: 'Persisted blind-index scheme tag read from storage; throws ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH' },
+			{ name: 'options.allowUntaggedLegacyTokens (arg 3)', type: 'boolean', description: 'Explicit migration opt-out permitting precomputed encrypted rows without *_scheme metadata (default: false -> throws ERR_BIDX_SCHEME_MISSING at query time pointing to reencryptDataset)' },
 			{ name: 'options.maxTokenCacheSize (arg 3)', type: 'number', description: 'Bounded LRU cache size per token cache (trigram and term caches; default: 16384; 0 disables)' }
 		],
 		methods: [

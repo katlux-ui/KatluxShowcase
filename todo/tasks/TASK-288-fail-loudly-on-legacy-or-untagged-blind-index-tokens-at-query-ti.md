@@ -1,6 +1,6 @@
 # [TASK-288] Fail loudly on legacy or untagged blind-index tokens at query time
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
@@ -9,6 +9,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T23:02:15.770Z
 - **Updated**: 2026-12-25
+- **Closed At**: 2026-12-25T13:46:11.666Z
 
 ---
 
@@ -29,13 +30,20 @@ After the blind-index framing change to length-prefixed `lp1`, tokens stored in 
 
 ## 3. Notes
 
-Re-milestoned to pre-opensource (Batch B — Fail-Closed Transport, Token & Range Guardrails; normalized from 'post opensource').
+Implemented fail-closed blind-index scheme and version-tag verification at query time across CSearchIndex, rewriteEncryptedFilters, CKeyManager, outboundFilter, and reencryptField:
+- Added coded scheme validation primitives (`parseBlindIndexSchemeId`, `assertValidBlindIndexSchemeId`, `verifyRowBlindIndexScheme`, `extractBlindIndexTokenTag`) emitting `ERR_BIDX_SCHEME_MISSING`, `ERR_BIDX_SCHEME_UNKNOWN`, and `ERR_BIDX_SCHEME_MISMATCH` with explicit `reencryptDataset` / `reencryptBatch` re-index guidance.
+- Made `persistScheme` default to `true` in `reencryptField` so re-indexed rows automatically persist `*_bidx_scheme` / `*_trigrams_scheme` and `isFieldBlindIndexStale` flags legacy untagged rows.
+- Updated `CSearchIndex` + `searchIndexEvaluator` to validate precomputed encrypted rows' scheme columns and inline version tags and throw coded errors at query time instead of returning silent empty results (with explicit `allowUntaggedLegacyTokens: true` migration opt-out for missing scheme tags only; unknown/mismatched schemes always fail closed).
+- Hardened `rewriteEncryptedFilters` (top-level and per-field `expectedTokenScheme`, `persistedTokenScheme`, `requireTokenScheme`, and `framing` validation) and forwarded new options in `buildEncryptedFilterRewriteOptions` and `AEncryptedClientProvider`.
+- Documented the framing evolution policy (once a second framing exists beyond `'lp1'`, `framing` must become required or written directly into every stored token prefix alongside mandatory query-time verification).
+- Synced showcase docs, MCP manifests (rebuilt via `npm --workspace=@katlux/mcp-helper run build:manifests`), and skill files.
+- Verified: `npm --workspace=@katlux/mcp-helper run build:manifests` (pass), `npm run ai:check` (0 errors across 13 targets), `npm run ai:test` (527/527 test files, 3897/3897 tests passed).
 
 ---
 
 ## 4. Acceptance Criteria
 
-- [ ] Test: legacy tokens without a scheme tag produce an explicit coded error, not an empty result.
-- [ ] Test: a token with an unknown or mismatched scheme tag produces an explicit coded error.
-- [ ] Error message points to the re-index path.
-- [ ] Docs, MCP manifests and skill files are updated for the new behavior.
+- [x] Test: legacy tokens without a scheme tag produce an explicit coded error, not an empty result.
+- [x] Test: a token with an unknown or mismatched scheme tag produces an explicit coded error.
+- [x] Error message points to the re-index path.
+- [x] Docs, MCP manifests and skill files are updated for the new behavior.

@@ -16,7 +16,13 @@ import type {
 	TBlindIndexOrTrigramConfig
 } from './types'
 import { CKeyManager } from './CKeyManager'
-import { computeBlindIndexSchemeId } from './keyManager/keySignatures'
+import {
+	BLIND_INDEX_FRAMING_VERSION,
+	assertSupportedBlindIndexFraming,
+	assertValidBlindIndexSchemeId,
+	computeBlindIndexSchemeId,
+	parseBlindIndexSchemeId
+} from './keyManager/keySignatures'
 import { invertFilterOperator, normalizeIndexTerm } from './searchIndex/searchIndexTypes'
 import { resolveBucketsForRangeUnchecked, validateRangeBucketConfig } from './rangeBucketing'
 import type { INormalizeOptions } from '../utils/normalization'
@@ -129,6 +135,14 @@ export async function rewriteEncryptedFilters(
 		})
 	}
 
+	assertSupportedBlindIndexFraming((options as { framing?: unknown }).framing)
+
+	const createCodedSchemeError = (code: string, message: string): Error & { code: string } => {
+		const err = new Error(message) as Error & { code: string }
+		err.code = code
+		return err
+	}
+
 	const normalizeOpts: INormalizeOptions | undefined = options.normalizeOptions ?? (
 		options.locale || options.asciiFold || options.normalizer || options.normalizerId
 			? {
@@ -145,9 +159,162 @@ export async function rewriteEncryptedFilters(
 		legacyUnscopedTokens: false
 	})
 
-	if (options.expectedTokenScheme && options.expectedTokenScheme !== tokenSchemeId) {
-		throw new Error(
-			`[rewriteEncryptedFilters] ERR_BIDX_SCHEME_MISMATCH: Configured blind-index scheme "${tokenSchemeId}" does not match expectedTokenScheme "${options.expectedTokenScheme}". Re-index persisted tokens with reencryptDataset before querying with updated normalization or scope options.`
+	const topLevelAllowedSchemes: string[] = [tokenSchemeId]
+	if (options.allowLegacyUnscopedTokens) {
+		topLevelAllowedSchemes.push(computeBlindIndexSchemeId({
+			...normalizeOpts,
+			legacyUnscopedTokens: true
+		}))
+	}
+	if (Array.isArray(options.previousVersions)) {
+		for (const prev of options.previousVersions) {
+			if (prev && typeof prev === 'object') {
+				assertSupportedBlindIndexFraming((prev as { framing?: unknown }).framing)
+				const prevScheme = computeBlindIndexSchemeId({
+					locale: prev.locale ?? normalizeOpts?.locale,
+					asciiFold: prev.asciiFold ?? normalizeOpts?.asciiFold,
+					normalizer: prev.normalizer ?? normalizeOpts?.normalizer,
+					normalizerId: prev.normalizerId ?? normalizeOpts?.normalizerId,
+					legacyUnscopedTokens: Boolean(prev.allowLegacyUnscopedTokens ?? prev.legacyUnscopedTokens)
+				})
+				if (!topLevelAllowedSchemes.includes(prevScheme)) topLevelAllowedSchemes.push(prevScheme)
+			}
+		}
+	}
+
+	const validateExpectedSchemeProp = (
+		expectedScheme: unknown,
+		activeScheme: string,
+		fieldLabel?: string
+	): void => {
+		const suffix = fieldLabel ? ` for field "${fieldLabel}"` : ''
+		if (expectedScheme === undefined || expectedScheme === null || (typeof expectedScheme === 'string' && expectedScheme.trim() === '')) {
+			throw createCodedSchemeError(
+				'ERR_BIDX_SCHEME_MISSING',
+				`[rewriteEncryptedFilters] ERR_BIDX_SCHEME_MISSING: Persisted blind-index scheme tag${suffix} is missing or empty. Legacy untagged tokens cannot be safely queried against "${activeScheme}". Re-index persisted tokens from AES-GCM ciphertext via reencryptDataset before querying.`
+			)
+		}
+		if (typeof expectedScheme !== 'string') {
+			throw createCodedSchemeError(
+				'ERR_BIDX_SCHEME_UNKNOWN',
+				`[rewriteEncryptedFilters] ERR_BIDX_SCHEME_UNKNOWN: Invalid blind-index scheme tag${suffix}. Expected canonical "${BLIND_INDEX_FRAMING_VERSION}" scheme string. Re-index persisted tokens via reencryptDataset.`
+			)
+		}
+		if (expectedScheme !== activeScheme) {
+			const parsed = parseBlindIndexSchemeId(expectedScheme)
+			const detail = !parsed
+				? ' (unrecognized scheme format)'
+				: (parsed.framing !== BLIND_INDEX_FRAMING_VERSION
+					? ` (unsupported/legacy framing "${parsed.framing}"; only "${BLIND_INDEX_FRAMING_VERSION}" is supported)`
+					: '')
+			throw createCodedSchemeError(
+				'ERR_BIDX_SCHEME_MISMATCH',
+				`[rewriteEncryptedFilters] ERR_BIDX_SCHEME_MISMATCH: Configured blind-index scheme "${activeScheme}"${suffix} does not match expectedTokenScheme "${expectedScheme}"${detail}. Re-index persisted tokens with reencryptDataset before querying with updated normalization, framing, or scope options.`
+			)
+		}
+	}
+
+	const hasTopExpectedScheme = Object.prototype.hasOwnProperty.call(options, 'expectedTokenScheme')
+	const hasTopPersistedScheme = Object.prototype.hasOwnProperty.call(options, 'persistedTokenScheme')
+
+	if (hasTopPersistedScheme) {
+		assertValidBlindIndexSchemeId(options.persistedTokenScheme, tokenSchemeId, {
+			caller: 'rewriteEncryptedFilters',
+			allowedSchemes: topLevelAllowedSchemes
+		})
+	}
+
+	if (hasTopExpectedScheme) {
+		validateExpectedSchemeProp(options.expectedTokenScheme, tokenSchemeId)
+	}
+
+	const validateFieldSchemes = (
+		entries: Record<string, IBlindIndexFieldConfig | ITrigramFieldConfig | IBlindIndexKeyring>
+	): void => {
+		for (const [fieldName, rawEntry] of Object.entries(entries)) {
+			if (!rawEntry || typeof rawEntry !== 'object') continue
+			const isFieldCfg = 'keyring' in rawEntry
+			const cfg = isFieldCfg ? (rawEntry as Partial<IBlindIndexFieldConfig & ITrigramFieldConfig>) : undefined
+			if (cfg) {
+				assertSupportedBlindIndexFraming((cfg as { framing?: unknown }).framing)
+				if (Array.isArray(cfg.previousVersions)) {
+					for (const prev of cfg.previousVersions) {
+						if (prev && typeof prev === 'object') {
+							assertSupportedBlindIndexFraming((prev as { framing?: unknown }).framing)
+						}
+					}
+				}
+			}
+
+			const hasFieldExpected = Boolean(cfg && Object.prototype.hasOwnProperty.call(cfg, 'expectedTokenScheme'))
+			const hasFieldPersisted = Boolean(cfg && Object.prototype.hasOwnProperty.call(cfg, 'persistedTokenScheme'))
+
+			if (hasFieldExpected || hasFieldPersisted || options.requireTokenScheme) {
+				const fieldNorm: INormalizeOptions = {
+					locale: cfg?.locale ?? normalizeOpts?.locale,
+					asciiFold: cfg?.asciiFold ?? normalizeOpts?.asciiFold,
+					normalizer: cfg?.normalizer ?? normalizeOpts?.normalizer,
+					normalizerId: cfg?.normalizerId ?? normalizeOpts?.normalizerId
+				}
+				const fieldSchemeId = computeBlindIndexSchemeId({
+					...fieldNorm,
+					legacyUnscopedTokens: false
+				})
+				const fieldAllowedSchemes: string[] = [fieldSchemeId]
+				const fieldAllowUnscoped = Boolean(cfg?.allowLegacyUnscopedTokens ?? options.allowLegacyUnscopedTokens)
+				if (fieldAllowUnscoped) {
+					fieldAllowedSchemes.push(computeBlindIndexSchemeId({
+						...fieldNorm,
+						legacyUnscopedTokens: true
+					}))
+				}
+				const fieldPrevList = cfg?.previousVersions ?? options.previousVersions ?? []
+				for (const prev of fieldPrevList) {
+					if (prev && typeof prev === 'object') {
+						const prevScheme = computeBlindIndexSchemeId({
+							locale: prev.locale ?? fieldNorm.locale,
+							asciiFold: prev.asciiFold ?? fieldNorm.asciiFold,
+							normalizer: prev.normalizer ?? fieldNorm.normalizer,
+							normalizerId: prev.normalizerId ?? fieldNorm.normalizerId,
+							legacyUnscopedTokens: Boolean(prev.allowLegacyUnscopedTokens ?? prev.legacyUnscopedTokens)
+						})
+						if (!fieldAllowedSchemes.includes(prevScheme)) fieldAllowedSchemes.push(prevScheme)
+					}
+				}
+
+				if (hasFieldPersisted && cfg) {
+					assertValidBlindIndexSchemeId(cfg.persistedTokenScheme, fieldSchemeId, {
+						field: fieldName,
+						caller: 'rewriteEncryptedFilters',
+						allowedSchemes: fieldAllowedSchemes
+					})
+				}
+				if (hasFieldExpected && cfg) {
+					validateExpectedSchemeProp(cfg.expectedTokenScheme, fieldSchemeId, fieldName)
+				}
+				if (options.requireTokenScheme && !hasTopExpectedScheme && !hasTopPersistedScheme && !hasFieldExpected && !hasFieldPersisted) {
+					throw createCodedSchemeError(
+						'ERR_BIDX_SCHEME_MISSING',
+						`[rewriteEncryptedFilters] ERR_BIDX_SCHEME_MISSING: Token scheme verification is required (requireTokenScheme: true), but no expectedTokenScheme or persistedTokenScheme was provided for field "${fieldName}". Persist *_bidx_scheme / *_trigrams_scheme via reencryptDataset and pass the stored scheme when querying.`
+					)
+				}
+			}
+		}
+	}
+
+	validateFieldSchemes(blindIndexFields)
+	validateFieldSchemes(trigramFields)
+
+	if (
+		options.requireTokenScheme &&
+		!hasTopExpectedScheme &&
+		!hasTopPersistedScheme &&
+		Object.keys(blindIndexFields).length === 0 &&
+		Object.keys(trigramFields).length === 0
+	) {
+		throw createCodedSchemeError(
+			'ERR_BIDX_SCHEME_MISSING',
+			`[rewriteEncryptedFilters] ERR_BIDX_SCHEME_MISSING: Token scheme verification is required (requireTokenScheme: true), but no expectedTokenScheme or persistedTokenScheme was provided. Re-index persisted tokens via reencryptDataset and supply the stored scheme.`
 		)
 	}
 

@@ -803,11 +803,15 @@ const summary = await reencryptDataset({
 				'CKeyManager.computeWriteBlindIndex(value, keyring, options)',
 				'CKeyManager.computeMultiBlindIndex(value, keyring, options)',
 				'CKeyManager.computeBlindIndexSchemeId(options)',
+				'CKeyManager.assertValidBlindIndexSchemeId(schemeId, expectedSchemeId, context)',
+				'CKeyManager.verifyRowBlindIndexScheme(row, field, options)',
 				'rewriteEncryptedFilters(filters, config)',
 				'provider.setEncryption(options)'
 			],
 			checks: [
 				'Always supply an explicit non-empty tokenVersion (or blindIndex.version); omitting it throws ERR_REINDEX_TOKEN_VERSION_REQUIRED.',
+				'persistScheme defaults to true during reencryptBatch / reencryptDataset so every re-indexed row stamps *_bidx_scheme / *_trigrams_scheme (and isFieldBlindIndexStale detects legacy untagged rows automatically).',
+				'At query time, CSearchIndex, verifyRowBlindIndexScheme, and rewriteEncryptedFilters (via persistedTokenScheme / expectedTokenScheme / requireTokenScheme) fail loudly with ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH pointing to reencryptDataset instead of returning silent empty results.',
 				'Never reuse a tokenVersion across different normalization/scoping schemes (throws ERR_REINDEX_VERSION_BUMP_REQUIRED unless allowSameVersionReindex: true).',
 				'Keep previous HMAC keys as status: "search-only" in IBlindIndexKeyring so rewriteEncryptedFilters and computeMultiBlindIndex match both eras during rollout.',
 				'For in-memory client providers (CFlatClientDataProvider / CTreeClientDataProvider), call provider.setEncryption(newConfig) to rebuild CSearchIndex and invalidate _decryptedCache.',

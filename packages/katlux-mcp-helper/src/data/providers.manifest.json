@@ -1434,6 +1434,26 @@
         "name": "computeBlindIndexSchemeId",
         "signature": "(options?: IBlindIndexSchemeOptions) => string",
         "description": "Computes canonical scheme identifier covering 'lp1' framing, domain scope, and normalization options"
+      },
+      {
+        "name": "assertSupportedBlindIndexFraming",
+        "signature": "(framing: unknown) => void",
+        "description": "Validates that blind-index framing is undefined or 'lp1', throwing ERR_BIDX_UNSUPPORTED_FRAMING otherwise"
+      },
+      {
+        "name": "parseBlindIndexSchemeId",
+        "signature": "(schemeId: unknown) => IParsedBlindIndexScheme | null",
+        "description": "Parses canonical computeBlindIndexSchemeId string into framing, scope, locale, asciiFold, and norm components"
+      },
+      {
+        "name": "assertValidBlindIndexSchemeId",
+        "signature": "(schemeId: unknown, expectedSchemeId?: string, context?: IAssertBlindIndexSchemeOptions) => IParsedBlindIndexScheme",
+        "description": "Verifies persisted blind-index scheme tag at query time, throwing coded ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH pointing to reencryptDataset"
+      },
+      {
+        "name": "verifyRowBlindIndexScheme",
+        "signature": "(row: unknown, field: string, options?: IVerifyRowBlindIndexSchemeOptions) => void",
+        "description": "Verifies a persisted row *_bidx_scheme / *_trigrams_scheme metadata and inline version tags at query time, throwing coded errors pointing to reencryptDataset instead of returning silent empty results"
       }
     ],
     "cachingSupported": true,
@@ -2681,6 +2701,21 @@
         "name": "options.rangeBucketPolicy (arg 3)",
         "type": "IRangeBucketPolicyOverride",
         "description": "Schema-driven range bucket policy (requireClassification defaults to true; fieldPolicies, defaultMinStep, defaultMaxBucketCount, defaultAllowedDateGranularities)"
+      },
+      {
+        "name": "options.expectedTokenScheme (arg 3)",
+        "type": "string | null",
+        "description": "Expected canonical blind-index scheme identifier; validated fail-closed on construction"
+      },
+      {
+        "name": "options.persistedTokenScheme (arg 3)",
+        "type": "string | null",
+        "description": "Persisted blind-index scheme tag read from storage; throws ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH"
+      },
+      {
+        "name": "options.allowUntaggedLegacyTokens (arg 3)",
+        "type": "boolean",
+        "description": "Explicit migration opt-out permitting precomputed encrypted rows without *_scheme metadata (default: false -> throws ERR_BIDX_SCHEME_MISSING at query time pointing to reencryptDataset)"
       },
       {
         "name": "options.maxTokenCacheSize (arg 3)",

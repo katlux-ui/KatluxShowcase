@@ -307,7 +307,9 @@ describe('CSearchIndex Indexing Optimization, Memoization & Compact Storage', ()
 				tag: { __encrypted: true, ciphertext: 'x', iv: 'y' },
 				note: { __encrypted: true, ciphertext: 'z', iv: 'w' },
 				tag_bidx: legacyTok,
-				note_trigrams: [legacyTri]
+				tag_bidx_scheme: 'lp1|scope=unscoped|locale=default|asciiFold=0|norm=none',
+				note_trigrams: [legacyTri],
+				note_trigrams_scheme: 'lp1|scope=unscoped|locale=default|asciiFold=0|norm=none'
 			}
 		}
 		await legacyIdx.indexRow(wrappedNode.data)

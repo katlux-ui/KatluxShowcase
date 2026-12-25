@@ -177,12 +177,10 @@ function resolveFieldBlindIndexMeta<TRow>(
 	const allowSameVersionReindex = Boolean(
 		options.blindIndex?.allowSameVersionReindex ?? options.allowSameVersionReindex
 	)
-	const persistScheme = Boolean(
-		options.blindIndex?.persistScheme ??
-		options.persistTokenScheme ??
-		options.blindIndex?.schemeColumn ??
-		options.blindIndex?.schemeColumnMap
-	)
+	const explicitPersistScheme = options.blindIndex?.persistScheme ?? options.persistTokenScheme
+	const persistScheme = explicitPersistScheme !== undefined
+		? Boolean(explicitPersistScheme)
+		: true
 
 	const bidxCol = options.blindIndex?.columnMap?.[field] ?? `${field}_bidx`
 	const bidxVersionCol = options.blindIndex?.versionColumn

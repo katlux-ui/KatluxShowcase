@@ -9,6 +9,11 @@ import type {
 } from '../types'
 import type { IBlindIndexOptions, TRangeBucketConfig, IRangeBucketValidationOptions } from './types'
 import { CKeyManager } from './CKeyManager'
+import {
+	assertValidBlindIndexSchemeId,
+	computeBlindIndexSchemeId,
+	validateStoredBlindIndexTokenMetadata
+} from './keyManager/keySignatures'
 import { getLruCacheEntry, setLruCacheEntry } from './cryptoUtils'
 import { normalizeFilter, evaluateFilter } from '../utils/filterLogic'
 import {
@@ -96,6 +101,22 @@ export class CSearchIndex {
 		}
 		if (options?.minSearchLength !== undefined) {
 			this.minSearchLength = options.minSearchLength
+		}
+		if (options) {
+			const expectedScheme = this._getExpectedSchemeId(false)
+			const allowedSchemes = this._getAllowedSchemes()
+			if (Object.prototype.hasOwnProperty.call(options, 'persistedTokenScheme')) {
+				assertValidBlindIndexSchemeId(options.persistedTokenScheme, expectedScheme, {
+					caller: 'CSearchIndex',
+					allowedSchemes
+				})
+			}
+			if (Object.prototype.hasOwnProperty.call(options, 'expectedTokenScheme')) {
+				assertValidBlindIndexSchemeId(options.expectedTokenScheme, expectedScheme, {
+					caller: 'CSearchIndex',
+					allowedSchemes
+				})
+			}
 		}
 		const rangeBuckets: Record<string, TRangeBucketConfig> | undefined =
 			options?.rangeBuckets || options?.shadowBuckets
@@ -471,6 +492,55 @@ export class CSearchIndex {
 		return tokens
 	}
 
+	private _getExpectedSchemeId(legacyUnscoped = false): string {
+		return computeBlindIndexSchemeId({
+			locale: this.options.locale,
+			asciiFold: this.options.asciiFold,
+			normalizer: this.options.normalizer,
+			normalizerId: this.options.normalizerId,
+			legacyUnscopedTokens: legacyUnscoped
+		})
+	}
+
+	private _getAllowedSchemes(): string[] {
+		const schemes = [this._getExpectedSchemeId(false)]
+		if (this.options.allowLegacyUnscopedTokens) {
+			schemes.push(this._getExpectedSchemeId(true))
+		}
+		return schemes
+	}
+
+	private _getExpectedTagPrefix(): string | undefined {
+		if (!this.options.versionTag) return undefined
+		return typeof this.options.versionTag === 'string'
+			? this.options.versionTag
+			: (this.options.version !== undefined && this.options.version !== '' ? String(this.options.version) : 'v1')
+	}
+
+	private _validatePrecomputedScheme(
+		field: string,
+		tokens: readonly string[],
+		persistedScheme: unknown,
+		schemeColumn: string
+	): Error | undefined {
+		try {
+			validateStoredBlindIndexTokenMetadata({
+				tokens,
+				persistedScheme,
+				expectedSchemeId: this._getExpectedSchemeId(false),
+				allowedSchemes: this._getAllowedSchemes(),
+				expectedTag: this._getExpectedTagPrefix(),
+				allowUntaggedLegacyTokens: this.options.allowUntaggedLegacyTokens === true,
+				field,
+				schemeColumn,
+				caller: 'CSearchIndex'
+			})
+			return undefined
+		} catch (err) {
+			return err instanceof Error ? err : new Error(String(err))
+		}
+	}
+
 	/**
 	 * Indexes a single row before its fields are encrypted.
 	 */
@@ -534,8 +604,10 @@ export class CSearchIndex {
 					fieldMap[field] = { tokenId, trigramIds, bucket }
 				}
 			} else if (this._isEncryptedEnvelope(rawVal)) {
-				const precomputedToken = shouldBlindIndex ? (rowObj[`${field}_bidx`] || rowObj[`${field}_token`]) : undefined
-				const precomputedTri = shouldTrigrams ? (rowObj[`${field}_trigrams`] || rowObj[`${field}_tri`]) : undefined
+				const bidxCol = Object.prototype.hasOwnProperty.call(rowObj, `${field}_bidx`) ? `${field}_bidx` : `${field}_token`
+				const triCol = Object.prototype.hasOwnProperty.call(rowObj, `${field}_trigrams`) ? `${field}_trigrams` : `${field}_tri`
+				const precomputedToken = shouldBlindIndex ? rowObj[bidxCol] : undefined
+				const precomputedTri = shouldTrigrams ? rowObj[triCol] : undefined
 				const precomputedBucket = rowObj[`${field}_bucket`] ?? rowObj[`${field}_bkt`]
 
 				const validTrigrams: string[] = []
@@ -549,12 +621,37 @@ export class CSearchIndex {
 				const trigramIds = this._internTrigramIds(validTrigrams)
 
 				let tokenId = 0
+				let bidxSchemeError: Error | undefined
 				if (typeof precomputedToken === 'string' && precomputedToken) {
 					if (/^(?:[A-Za-z0-9._-]+:)?[a-f0-9]{64}$/.test(precomputedToken)) {
 						tokenId = this._internToken(precomputedToken)
+						const bidxSchemeCol = `${bidxCol}_scheme`
+						const persistedBidxScheme = Object.prototype.hasOwnProperty.call(rowObj, bidxSchemeCol)
+							? rowObj[bidxSchemeCol]
+							: rowObj[`${field}_bidx_scheme`]
+						bidxSchemeError = this._validatePrecomputedScheme(
+							field,
+							[precomputedToken],
+							persistedBidxScheme,
+							bidxSchemeCol
+						)
 					} else {
 						console.warn(`[Katlux Providers] CSearchIndex: Ingested precomputed token for field "${field}" does not match valid 64-character lowercase hex format. Skipping.`)
 					}
+				}
+
+				let trigramSchemeError: Error | undefined
+				if (validTrigrams.length > 0) {
+					const triSchemeCol = `${triCol}_scheme`
+					const persistedTriScheme = Object.prototype.hasOwnProperty.call(rowObj, triSchemeCol)
+						? rowObj[triSchemeCol]
+						: rowObj[`${field}_trigrams_scheme`]
+					trigramSchemeError = this._validatePrecomputedScheme(
+						field,
+						validTrigrams,
+						persistedTriScheme,
+						triSchemeCol
+					)
 				}
 
 				let bucket: string | undefined
@@ -563,8 +660,20 @@ export class CSearchIndex {
 					this._addBucketRow(field, bucket, rowObj)
 				}
 
-				if (tokenId > 0 || (trigramIds && trigramIds.length > 0) || bucket !== undefined) {
-					fieldMap[field] = { tokenId, trigramIds, bucket }
+				if (
+					tokenId > 0 ||
+					(trigramIds && trigramIds.length > 0) ||
+					bucket !== undefined ||
+					bidxSchemeError !== undefined ||
+					trigramSchemeError !== undefined
+				) {
+					fieldMap[field] = {
+						tokenId,
+						trigramIds,
+						bucket,
+						...(bidxSchemeError ? { bidxSchemeError } : {}),
+						...(trigramSchemeError ? { trigramSchemeError } : {})
+					}
 				}
 			}
 		}

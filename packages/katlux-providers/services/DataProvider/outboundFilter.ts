@@ -93,7 +93,13 @@ export async function buildEncryptedFilterRewriteOptions(
 	if (enc.versionTag !== undefined) options.versionTag = enc.versionTag
 	if (enc.previousVersions !== undefined) options.previousVersions = enc.previousVersions
 	if (enc.allowLegacyUnscopedTokens !== undefined) options.allowLegacyUnscopedTokens = enc.allowLegacyUnscopedTokens
-	if (enc.expectedTokenScheme !== undefined) options.expectedTokenScheme = enc.expectedTokenScheme
+	if (Object.prototype.hasOwnProperty.call(enc, 'expectedTokenScheme') && enc.expectedTokenScheme !== undefined) {
+		options.expectedTokenScheme = enc.expectedTokenScheme
+	}
+	if (Object.prototype.hasOwnProperty.call(enc, 'persistedTokenScheme') && enc.persistedTokenScheme !== undefined) {
+		options.persistedTokenScheme = enc.persistedTokenScheme
+	}
+	if (enc.requireTokenScheme !== undefined) options.requireTokenScheme = enc.requireTokenScheme
 	if (enc.maxCandidateTokens !== undefined) options.maxCandidateTokens = enc.maxCandidateTokens
 	if (enc.knownBuckets) options.knownBuckets = enc.knownBuckets
 	if (enc.allowSensitiveBucket !== undefined) options.allowSensitiveBucket = enc.allowSensitiveBucket

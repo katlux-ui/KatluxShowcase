@@ -235,6 +235,9 @@ export async function evaluateSearchField(
 		if (hasPlaintext) {
 			return applyOperator(normOp, rawVal, filterValue, ctx.options)
 		}
+		if (compact?.bidxSchemeError) {
+			throw compact.bidxSchemeError
+		}
 		const expectEqual = normOp === EDataFilterOperator.Equal
 		const hasEntryToken = compact ? compact.tokenId > 0 : Boolean(entry!.token)
 		if (filterValue === null || filterValue === undefined) {
@@ -270,6 +273,9 @@ export async function evaluateSearchField(
 		const isIn = normOp === EDataFilterOperator.In
 		const hasEntryToken = compact ? compact.tokenId > 0 : Boolean(entry!.token)
 		if (Array.isArray(filterValue) || filterValue instanceof Set) {
+			if (compact?.bidxSchemeError) {
+				throw compact.bidxSchemeError
+			}
 			if (!hasEntryToken) return true
 			const values = Array.isArray(filterValue) ? filterValue : Array.from(filterValue)
 			if (compact && ctx.getTokenId) {
@@ -313,7 +319,14 @@ export async function evaluateSearchField(
 
 		const normQuery = normalizeIndexTerm(filterValue, ctx.options)
 		if (!normQuery || normQuery.length < ctx.minSearchLength) {
+			if (compact?.trigramSchemeError) {
+				throw compact.trigramSchemeError
+			}
 			return true
+		}
+
+		if (compact?.trigramSchemeError) {
+			throw compact.trigramSchemeError
 		}
 
 		const queryTrigramTokens = await ctx.computeTrigramTokens(filterValue, field)
@@ -341,6 +354,9 @@ export async function evaluateSearchField(
 	if (isContainsLikeOperator(normOp)) {
 		if (hasPlaintext) {
 			return applyOperator(normOp, rawVal, filterValue, ctx.options)
+		}
+		if (compact?.trigramSchemeError) {
+			throw compact.trigramSchemeError
 		}
 		if (filterValue === null || filterValue === undefined || filterValue === '') {
 			return true
@@ -427,6 +443,7 @@ async function buildSingleContainsCheck(
 			if (resolved !== undefined) return resolved
 
 			const compact = getCompactEntry(row, key)
+			if (compact?.trigramSchemeError) throw compact.trigramSchemeError
 			if (!compact || queryTrigrams.size === 0) return 'maybe'
 			if ((!compact.trigramIds || compact.trigramIds.length === 0) && compact.tokenId === 0 && compact.bucket !== undefined) {
 				return 'maybe'
@@ -468,6 +485,7 @@ async function buildBlindIndexCheck(
 					if (resolved !== undefined) return resolved
 
 					const compact = getCompactEntry(row, key)
+					if (compact?.bidxSchemeError) throw compact.bidxSchemeError
 					if (compact && compact.tokenId > 0) {
 						return !expectEqual
 					}
@@ -499,6 +517,7 @@ async function buildBlindIndexCheck(
 				if (resolved !== undefined) return resolved
 
 				const compact = getCompactEntry(row, key)
+				if (compact?.bidxSchemeError) throw compact.bidxSchemeError
 				if (!compact || !queryToken) {
 					return 'maybe'
 				}
@@ -562,6 +581,7 @@ async function buildBlindIndexCheck(
 					if (resolved !== undefined) return resolved
 
 					const compact = getCompactEntry(row, key)
+					if (compact?.bidxSchemeError) throw compact.bidxSchemeError
 					if (!compact) return 'maybe'
 					if (compact.tokenId === 0) {
 						if (values.length === 0) return !isIn
@@ -626,6 +646,7 @@ async function buildBlindIndexCheck(
 				if (resolved !== undefined) return resolved
 
 				const compact = getCompactEntry(row, key)
+				if (compact?.trigramSchemeError) throw compact.trigramSchemeError
 				if (!compact || queryTrigrams.size === 0) return 'maybe'
 				if ((!compact.trigramIds || compact.trigramIds.length === 0) && compact.tokenId === 0 && compact.bucket !== undefined) {
 					return 'maybe'

@@ -532,9 +532,19 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 							rangeBuckets,
 							idKey: this.idKey,
 							allowLegacyUnscopedTokens: this.encryption.allowLegacyUnscopedTokens ?? false,
+							allowUntaggedLegacyTokens: this.encryption.allowUntaggedLegacyTokens ?? false,
 							locale: this.encryption.locale,
 							asciiFold: this.encryption.asciiFold,
 							normalizer: this.encryption.normalizer,
+							normalizerId: this.encryption.normalizerId,
+							version: this.encryption.tokenVersion,
+							versionTag: this.encryption.versionTag,
+							...(Object.prototype.hasOwnProperty.call(this.encryption, 'expectedTokenScheme') && this.encryption.expectedTokenScheme !== undefined
+								? { expectedTokenScheme: this.encryption.expectedTokenScheme }
+								: {}),
+							...(Object.prototype.hasOwnProperty.call(this.encryption, 'persistedTokenScheme') && this.encryption.persistedTokenScheme !== undefined
+								? { persistedTokenScheme: this.encryption.persistedTokenScheme }
+								: {}),
 							kdfIterations: this.encryption.kdfIterations,
 							maxAllowedIterations: this.encryption.maxAllowedIterations,
 							allowSensitiveBucket: this.encryption.allowSensitiveBucket,

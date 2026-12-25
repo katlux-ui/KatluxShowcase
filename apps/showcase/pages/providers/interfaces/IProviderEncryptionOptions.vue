@@ -455,6 +455,26 @@ KTabs
 								NuxtLink(to="/providers/interfaces/IRangeBucketPolicyOverride") IRangeBucketPolicyOverride
 							td undefined
 							td Schema/configuration-driven range bucket security policy override (#[code requireClassification] default #[code true], language-independent #[code fieldPolicies], #[code defaultMinStep], #[code defaultMaxBucketCount], #[code defaultAllowedDateGranularities]).
+						tr
+							td expectedTokenScheme
+							td string | null
+							td undefined
+							td Expected canonical blind-index scheme identifier (#[code computeBlindIndexSchemeId]); throws #[code ERR_BIDX_SCHEME_MISSING] if empty/null or #[code ERR_BIDX_SCHEME_MISMATCH] on divergence.
+						tr
+							td persistedTokenScheme
+							td string | null
+							td undefined
+							td Persisted blind-index scheme tag read from storage (#[code *_bidx_scheme]); validated fail-closed with #[code ERR_BIDX_SCHEME_MISSING], #[code ERR_BIDX_SCHEME_UNKNOWN], or #[code ERR_BIDX_SCHEME_MISMATCH] pointing to #[code reencryptDataset].
+						tr
+							td requireTokenScheme
+							td boolean
+							td false
+							td When #[code true], requires an explicit #[code expectedTokenScheme] or #[code persistedTokenScheme] on outbound encrypted filter rewrites (throws #[code ERR_BIDX_SCHEME_MISSING] if absent).
+						tr
+							td allowUntaggedLegacyTokens
+							td boolean
+							td false
+							td Explicit migration opt-out allowing precomputed encrypted rows without #[code *_scheme] metadata in #[code CSearchIndex] (default #[code false]: fails loudly at query time with #[code ERR_BIDX_SCHEME_MISSING] pointing to #[code reencryptDataset]).
 
 			KPanel
 

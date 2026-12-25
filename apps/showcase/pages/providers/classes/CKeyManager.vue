@@ -273,6 +273,21 @@ KTabs
 							td
 								code assertSupportedBlindIndexFraming(framing: unknown): void
 							td Validates that blind-index framing is #[code undefined] or #[code 'lp1'], throwing #[code ERR_BIDX_UNSUPPORTED_FRAMING] otherwise.
+						tr
+							td parseBlindIndexSchemeId
+							td
+								code parseBlindIndexSchemeId(schemeId: unknown): IParsedBlindIndexScheme | null
+							td Parses a canonical #[code computeBlindIndexSchemeId] string into framing, scope, locale, ASCII folding, and normalizer components (returns #[code null] when malformed).
+						tr
+							td assertValidBlindIndexSchemeId
+							td
+								code assertValidBlindIndexSchemeId(schemeId: unknown, expectedSchemeId?: string, context?: IAssertBlindIndexSchemeOptions): IParsedBlindIndexScheme
+							td Verifies a persisted blind-index scheme tag at query time, failing closed with coded errors (#[code ERR_BIDX_SCHEME_MISSING], #[code ERR_BIDX_SCHEME_UNKNOWN], #[code ERR_BIDX_SCHEME_MISMATCH]) pointing to #[code reencryptDataset].
+						tr
+							td verifyRowBlindIndexScheme
+							td
+								code verifyRowBlindIndexScheme(row: unknown, field: string, options?: IVerifyRowBlindIndexSchemeOptions): void
+							td Validates a persisted row's #[code *_bidx_scheme] / #[code *_trigrams_scheme] columns and inline version tags at query time, throwing coded errors pointing to #[code reencryptDataset] instead of returning silent empty results.
 </template>
 
 <script lang="ts" setup>
