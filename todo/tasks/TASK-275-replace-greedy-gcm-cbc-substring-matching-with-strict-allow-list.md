@@ -1,6 +1,6 @@
 # [TASK-275] Replace greedy GCM/CBC substring matching with strict allow-list in EncryptionProviderFactory
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/encryptionFactory.ts`)
@@ -8,6 +8,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-18T19:29:45.569Z
 - **Updated**: 2026-12-25
+- **Closed At**: 2026-12-25T15:52:51.524Z
 
 ---
 
@@ -27,13 +28,13 @@ In `encryptionFactory.ts` (L127-L140), `EncryptionProviderFactory.create` uses g
 
 ## 3. Notes
 
-Re-milestoned to pre-opensource (Batch A — Key, Provider & Crypto Validation Hardening).
+Replaced greedy substring (`includes('CBC')`, `includes('GCM')`) and prefix (`startsWith`) matching in `packages/katlux-providers/services/EncryptionProvider/encryptionFactory.ts` with compile-time-verified `ReadonlySet<string>` allow-lists (`AES_GCM_ALGORITHMS`, `AES_CBC_ALGORITHMS`, `NODE_CRYPTO_ALGORITHMS`, `RSA_ALGORITHMS`, `ECDH_ALGORITHMS`) mirroring `packages/katlux-providers/services/types/encryption/algorithms.ts`. Added dual-case unit tests in `packages/katlux-providers/tests/EncryptionProvider/encryptionFactory.spec.ts` and synced showcase docs (`EncryptionProviderFactory.vue`), MCP manifests (`providersManifest.mjs` + `build:manifests`), and provider skill docs (`encryption-threat-model.md`). Verification: `npm --workspace=@katlux/mcp-helper run build:manifests` succeeded; `npm run ai:test` passed (528 files / 3917 tests); `npm run ai:check` passed across all 13 monorepo targets (0 errors).
 
 ---
 
 ## 4. Acceptance Criteria
 
-- [ ] Non-canonical hybrid/asymmetric algorithm strings containing 'GCM' or 'CBC' (e.g. 'ECDH-ES+AES-GCM', 'ECDH-P256+AES-GCM', 'RSA+AES-GCM', 'X25519+AES-GCM') are never silently routed to symmetric AES-GCM/AES-CBC
-- [ ] Strict allow-list matching routes only recognized AES-GCM/AES-CBC identifiers to symmetric providers and throws Unsupported algorithm for unrecognized strings
-- [ ] Dual-case unit tests added to encryptionFactory.spec.ts covering all canonical algorithms and rejecting non-canonical hybrid strings
-- [ ] npm run ai:test and npm run ai:check pass cleanly
+- [x] Non-canonical hybrid/asymmetric algorithm strings containing 'GCM' or 'CBC' (e.g. 'ECDH-ES+AES-GCM', 'ECDH-P256+AES-GCM', 'RSA+AES-GCM', 'X25519+AES-GCM') are never silently routed to symmetric AES-GCM/AES-CBC
+- [x] Strict allow-list matching routes only recognized AES-GCM/AES-CBC identifiers to symmetric providers and throws Unsupported algorithm for unrecognized strings
+- [x] Dual-case unit tests added to encryptionFactory.spec.ts covering all canonical algorithms and rejecting non-canonical hybrid strings
+- [x] npm run ai:test and npm run ai:check pass cleanly

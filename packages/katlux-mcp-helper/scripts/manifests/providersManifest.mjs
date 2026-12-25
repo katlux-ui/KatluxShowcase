@@ -358,7 +358,7 @@ const data = await request.registerRequest('/api/stats', { method: 'GET' })`
 		type: 'hybrid',
 		constructorOptions: [],
 		methods: [
-			{ name: 'create', signature: '(options?: IProviderEncryptionOptions) => CWebCryptoEncryptionProvider | CWebCryptoAESCBCProvider | CNodeCryptoEncryptionProvider | CRSAEncryptionProvider | CECDHEncryptionProvider', description: 'Creates and infers the concrete encryption provider for the given EEncryptionAlgorithm' },
+			{ name: 'create', signature: '(options?: IProviderEncryptionOptions) => CWebCryptoEncryptionProvider | CWebCryptoAESCBCProvider | CNodeCryptoEncryptionProvider | CRSAEncryptionProvider | CECDHEncryptionProvider', description: 'Creates and infers the concrete encryption provider for the given canonical EEncryptionAlgorithm / TProviderEncryptionAlgorithm identifier using strict runtime allow-list matching (fails closed with Unsupported algorithm on unrecognized or non-canonical strings)' },
 			{ name: 'aesGcm', signature: '(options?: IAesGcmProviderCreateOptions) => CWebCryptoEncryptionProvider', description: 'Creates a CWebCryptoEncryptionProvider' },
 			{ name: 'aesCbc', signature: '(options?: IAesCbcProviderCreateOptions) => CWebCryptoAESCBCProvider', description: 'Creates a CWebCryptoAESCBCProvider' },
 			{ name: 'node', signature: '(options?: INodeCryptoProviderCreateOptions) => CNodeCryptoEncryptionProvider', description: 'Creates a CNodeCryptoEncryptionProvider' },

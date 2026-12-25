@@ -1072,7 +1072,7 @@
       {
         "name": "create",
         "signature": "(options?: IProviderEncryptionOptions) => CWebCryptoEncryptionProvider | CWebCryptoAESCBCProvider | CNodeCryptoEncryptionProvider | CRSAEncryptionProvider | CECDHEncryptionProvider",
-        "description": "Creates and infers the concrete encryption provider for the given EEncryptionAlgorithm"
+        "description": "Creates and infers the concrete encryption provider for the given canonical EEncryptionAlgorithm / TProviderEncryptionAlgorithm identifier using strict runtime allow-list matching (fails closed with Unsupported algorithm on unrecognized or non-canonical strings)"
       },
       {
         "name": "aesGcm",

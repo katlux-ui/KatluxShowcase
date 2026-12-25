@@ -20,6 +20,60 @@ import { CECDHEncryptionProvider, type TECDHCurve } from './CECDHEncryptionProvi
 import { CNodeCryptoEncryptionProvider, type ICNodeCryptoOptions } from './CNodeCryptoEncryptionProvider'
 import { pickProviderOptions } from './encryptionHelpers'
 
+const AES_GCM_ALGORITHMS: ReadonlySet<string> = new Set<string>(
+	Object.keys({
+		'AES-GCM': true,
+		'AES-GCM-128': true,
+		'AES-GCM-256': true,
+		'AES-256-GCM': true,
+		'AES': true,
+		'AES-256': true
+	} satisfies Record<TAesGcmAlgorithm, true>)
+)
+
+const AES_CBC_ALGORITHMS: ReadonlySet<string> = new Set<string>(
+	Object.keys({
+		'AES-CBC': true,
+		'AES-CBC-128': true,
+		'AES-CBC-256': true,
+		'AES-CBC-128+HMAC-SHA256': true,
+		'AES-CBC-256+HMAC-SHA256': true,
+		'AES-CBC-128+HMAC-SHA-256': true,
+		'AES-CBC-256+HMAC-SHA-256': true
+	} satisfies Record<TAesCbcAlgorithm, true>)
+)
+
+const NODE_CRYPTO_ALGORITHMS: ReadonlySet<string> = new Set<string>(
+	Object.keys({
+		'NODE-CRYPTO': true,
+		'NODE': true
+	} satisfies Record<TNodeCryptoAlgorithm, true>)
+)
+
+const RSA_ALGORITHMS: ReadonlySet<string> = new Set<string>(
+	Object.keys({
+		'RSA-OAEP': true,
+		'RSA-OAEP-2048': true,
+		'RSA-OAEP-4096': true,
+		'RSA-OAEP+AES-GCM': true,
+		'RSA-OAEP-2048+AES-GCM-256': true,
+		'RSA-OAEP-4096+AES-GCM-256': true
+	} satisfies Record<TRSAAlgorithm, true>)
+)
+
+const ECDH_ALGORITHMS: ReadonlySet<string> = new Set<string>(
+	Object.keys({
+		'ECDH': true,
+		'ECDH-P-256': true,
+		'ECDH-P-384': true,
+		'ECDH-P-521': true,
+		'ECDH+AES-GCM': true,
+		'ECDH-P-256+AES-GCM-256': true,
+		'ECDH-P-384+AES-GCM-256': true,
+		'ECDH-P-521+AES-GCM-256': true
+	} satisfies Record<TECDHAlgorithm, true>)
+)
+
 interface IAsymmetricKeyObject {
 	publicKey?: CryptoKey
 	privateKey?: CryptoKey
@@ -124,19 +178,25 @@ export class EncryptionProviderFactory {
 			return options.customProvider
 		}
 
-		const rawAlg = (options.algorithm || 'AES-GCM').toUpperCase().replace(/\s+/g, '')
-		let alg = rawAlg
-		// Match asymmetric/hybrid algorithms first before symmetric substring checks (e.g. 'RSA-OAEP+AES-GCM', 'ECDH-P-256+AES-GCM-256')
-		if (alg === 'RSA' || alg === 'RSA-OAEP' || alg.startsWith('RSA-OAEP')) {
+		const rawAlg = String(options.algorithm ?? 'AES-GCM').toUpperCase().replace(/\s+/g, '')
+		let alg: 'RSA-OAEP' | 'ECDH' | 'NODE-CRYPTO' | 'AES-CBC' | 'AES-GCM' | undefined
+		if (RSA_ALGORITHMS.has(rawAlg)) {
 			alg = 'RSA-OAEP'
-		} else if (alg === 'ECDH' || alg.startsWith('ECDH-P-') || alg.startsWith('ECDH+')) {
+		} else if (ECDH_ALGORITHMS.has(rawAlg)) {
 			alg = 'ECDH'
-		} else if (alg === 'NODE-CRYPTO' || alg === 'NODE') {
+		} else if (NODE_CRYPTO_ALGORITHMS.has(rawAlg)) {
 			alg = 'NODE-CRYPTO'
-		} else if (alg.includes('CBC')) {
+		} else if (AES_CBC_ALGORITHMS.has(rawAlg)) {
 			alg = 'AES-CBC'
-		} else if (alg.includes('GCM') || alg === 'AES' || alg === 'AES-256' || alg === 'AES256') {
+		} else if (AES_GCM_ALGORITHMS.has(rawAlg)) {
 			alg = 'AES-GCM'
+		}
+
+		if (!alg) {
+			throw new Error(
+				`[createEncryptionProvider] Unsupported algorithm: '${options.algorithm}'. ` +
+				`Supported algorithms: 'AES-GCM', 'AES-CBC', 'RSA-OAEP', 'ECDH', 'NODE-CRYPTO'.`
+			)
 		}
 
 		const constructorOptions = pickProviderOptions(options)
@@ -183,14 +243,7 @@ export class EncryptionProviderFactory {
 			})
 		}
 
-		if (alg === 'AES-GCM') {
-			return new CWebCryptoEncryptionProvider(options.key as TKeyProvider | undefined, constructorOptions)
-		}
-
-		throw new Error(
-			`[createEncryptionProvider] Unsupported algorithm: '${options.algorithm}'. ` +
-			`Supported algorithms: 'AES-GCM', 'AES-CBC', 'RSA-OAEP', 'ECDH', 'NODE-CRYPTO'.`
-		)
+		return new CWebCryptoEncryptionProvider(options.key as TKeyProvider | undefined, constructorOptions)
 	}
 
 	/** Creates a native Web Crypto AES-256-GCM provider (`CWebCryptoEncryptionProvider`). */

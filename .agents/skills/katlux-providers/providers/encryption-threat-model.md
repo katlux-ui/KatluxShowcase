@@ -126,13 +126,17 @@ export interface IProviderEncryptionOptions {
 ```ts
 import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-// Type-safe factory automatically selects the cipher engine and infers the concrete provider class:
+// Type-safe factory enforces strict canonical algorithm allow-list matching (fail-closed on unrecognized/non-canonical strings)
+// and automatically infers the concrete provider class:
 const cipher = EncryptionProviderFactory.create({
   algorithm: EEncryptionAlgorithm.AES_GCM,
   key: process.env.DATA_KEY,
   kid: 'v1'
 })
 ```
+
+> [!NOTE]
+> **Strict Algorithm Allow-List Dispatch**: `EncryptionProviderFactory.create()` and `createEncryptionProvider()` normalize case/whitespace and match `options.algorithm` strictly against explicit canonical allow-lists derived from `TProviderEncryptionAlgorithm` (`TAesGcmAlgorithm`, `TAesCbcAlgorithm`, `TNodeCryptoAlgorithm`, `TRSAAlgorithm`, `TECDHAlgorithm`). Unrecognized or non-canonical hybrid/asymmetric strings (such as `'ECDH-ES+AES-GCM'`, `'ECDH-P256+AES-GCM'`, `'RSA+AES-GCM'`, or `'X25519+AES-GCM'`) fail closed with `[createEncryptionProvider] Unsupported algorithm` rather than falling back to symmetric AES-GCM/AES-CBC providers.
 
 ---
 
