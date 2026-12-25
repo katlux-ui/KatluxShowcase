@@ -245,7 +245,7 @@ KTabs
 								code protected resolveRawKey
 							td
 								code resolveRawKey(keyProvider?: TCbcKeyProvider | IKeyPair): Promise&lt;TRawKey&gt;
-							td Evaluates key callbacks, keyring entries, or #[code defaultKey] and validates non-empty key material.
+							td Evaluates key callbacks, keyring entries, or #[code defaultKey] using nullish-only fallback (#[code undefined]/#[code null]) and fails closed with #[code ERR_INVALID_KEY_TYPE] or an empty-key error on explicit falsy invalid values (#[code 0], #[code false], #[code NaN], #[code '']).
 						tr
 							td
 								code protected _resolveEffectiveAad / _bindFieldAad

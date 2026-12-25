@@ -149,7 +149,7 @@ export abstract class AEncryptionProvider<
 		if (options?.allowedKids) this.allowedKids = options.allowedKids
 		if (options?.allowedAlgorithms) this.allowedAlgorithms = options.allowedAlgorithms
 		if (options?.hmacKey) {
-			const activeDataKey = lookupKeyringEntry(this.keys, this.activeKid) || this.defaultKey
+			const activeDataKey = lookupKeyringEntry(this.keys, this.activeKid) ?? this.defaultKey
 			if (activeDataKey && areKeysIdentical(activeDataKey, options.hmacKey)) {
 				throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
 			}
@@ -293,7 +293,7 @@ export abstract class AEncryptionProvider<
 			throw new Error('[AEncryptionProvider] ERR_BIDX_MISSING_HMAC_KEY: computeBlindIndex requires a dedicated HMAC key. Configure hmacKey or pass a key directly.')
 		}
 
-		const activeDataKey = lookupKeyringEntry(this.keys, this.activeKid) || this.defaultKey
+		const activeDataKey = lookupKeyringEntry(this.keys, this.activeKid) ?? this.defaultKey
 		if (activeDataKey && areKeysIdentical(activeDataKey, keyMaterial)) {
 			throw new Error('[AEncryptionProvider] ERR_BIDX_KEY_REUSE_FORBIDDEN: Blind index hmacKey must not be identical to data encryption key.')
 		}
@@ -311,8 +311,8 @@ export abstract class AEncryptionProvider<
 	}
 
 	protected async resolveRawKey(keyProvider?: TCbcKeyProvider | IKeyPair): Promise<TRawKey> {
-		const target = keyProvider || lookupKeyringEntry(this.keys, this.activeKid) || this.defaultKey
-		if (!target) {
+		const target = keyProvider ?? lookupKeyringEntry(this.keys, this.activeKid) ?? this.defaultKey
+		if (target === undefined || target === null) {
 			throw new Error(
 				`[${this.constructor.name}] No encryption key or keyProvider was supplied. Key cannot be empty or undefined. ` +
 				`A valid key must be supplied from your authentication or secret management system.`
@@ -377,7 +377,7 @@ export abstract class AEncryptionProvider<
 	}
 
 	protected _validateEnvelopeMetadata(payload: unknown, options?: IEncryptionContext): Error | undefined {
-		const activeKey = this._resolveDecryptionKeyForEnvelope(payload, options) || this._getActiveDecryptionKey()
+		const activeKey = this._resolveDecryptionKeyForEnvelope(payload, options) ?? this._getActiveDecryptionKey()
 		return validateEnvelopeMetadata(payload, options, {
 			defaultAllowedAlgorithms: this.defaultAllowedAlgorithms,
 			allowedAlgorithms: this.allowedAlgorithms,
@@ -414,18 +414,19 @@ export abstract class AEncryptionProvider<
 	protected _resolveOutboundKeyringOptions(options?: IEncryptionContext): IEncryptionContext {
 		const effectiveKeys = options?.keys || this.keys
 		const effectiveActiveKid = options?.activeKid || (options?.kid ? options.kid : this.activeKid)
+		const hasExplicitKey = options?.key !== undefined && options?.key !== null
 		let effectiveKey = options?.key
 		let effectiveKid = options?.kid || effectiveActiveKid
 
 		if (effectiveKeys && effectiveActiveKid) {
 			const activeKeyEntry = lookupKeyringEntry(effectiveKeys, effectiveActiveKid)
-			if (activeKeyEntry) {
-				effectiveKey = options?.key || activeKeyEntry
+			if (activeKeyEntry !== undefined) {
+				effectiveKey = options?.key ?? activeKeyEntry
 				effectiveKid = effectiveActiveKid
-			} else if (!options?.key && !options?.publicKey && !options?.recipientPublicKey) {
+			} else if (!hasExplicitKey && !options?.publicKey && !options?.recipientPublicKey) {
 				throw new Error(`[${this.constructor.name}] Active kid '${effectiveActiveKid}' not found in keyring keys.`)
 			}
-		} else if (effectiveKeys && !effectiveKey) {
+		} else if (effectiveKeys && !hasExplicitKey) {
 			const kids = getKeyringKids(effectiveKeys)
 			if (kids.length > 0) {
 				effectiveKid = kids[0]
@@ -478,7 +479,7 @@ export abstract class AEncryptionProvider<
 				return activeKey
 			}
 		}
-		return options?.key || this._getDefaultFallbackKey() || this.defaultKey
+		return options?.key ?? this._getDefaultFallbackKey() ?? this.defaultKey
 	}
 
 	protected _handleDecryptError(

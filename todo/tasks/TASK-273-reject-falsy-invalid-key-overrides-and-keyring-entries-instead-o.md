@@ -1,6 +1,6 @@
 # [TASK-273] Reject falsy invalid key overrides and keyring entries instead of falling back to defaultKey
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
@@ -8,6 +8,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-18T19:29:45.156Z
 - **Updated**: 2026-12-25
+- **Closed At**: 2026-12-25T15:39:42.109Z
 
 ---
 
@@ -27,13 +28,13 @@ In `AEncryptionProvider.ts` (`resolveRawKey` at L314, `_resolveDecryptionKeyForE
 
 ## 3. Notes
 
-Re-milestoned to pre-opensource (Batch A — Key, Provider & Crypto Validation Hardening).
+Replaced falsy `||` fallback chains with nullish coalescing (`??`) and explicit `=== undefined || === null` guards across `AEncryptionProvider` (`resolveRawKey`, `_resolveOutboundKeyringOptions`, `_resolveDecryptionKeyForEnvelope`, `_validateEnvelopeMetadata`, and active-key reuse checks), `CNodeCryptoEncryptionProvider` (`resolveRawKeySync`, `resolveRawKeyAsync`), and `CWebCryptoEncryptionProvider` (`warmupKey`). Added dual-case unit tests in `packages/katlux-providers/tests/EncryptionProvider/AEncryptionProvider.falsy-key-validation.spec.ts` covering `AEncryptionProvider`, `CWebCryptoEncryptionProvider`, `CWebCryptoAESCBCProvider`, and `CNodeCryptoEncryptionProvider` (sync & async). Synced showcase docs, MCP manifests, and provider skill docs. Verified with `npm --workspace=@katlux/mcp-helper run build:manifests`, `npm run ai:test` (528 test files, 3915 tests passed), and `npm run ai:check` (0 errors across all 13 monorepo targets).
 
 ---
 
 ## 4. Acceptance Criteria
 
-- [ ] Explicit falsy invalid key overrides (0, false, NaN, '') passed via per-call options.key or keyring entries reject with ERR_INVALID_KEY_TYPE / empty-key error instead of falling back to defaultKey
-- [ ] Legitimate undefined/null omission still resolves from the active keyring entry or defaultKey as before
-- [ ] Dual-case unit tests added for AEncryptionProvider, WebCrypto GCM/CBC, and CNodeCryptoEncryptionProvider (sync and async)
-- [ ] npm run ai:test and npm run ai:check pass cleanly
+- [x] Explicit falsy invalid key overrides (0, false, NaN, '') passed via per-call options.key or keyring entries reject with ERR_INVALID_KEY_TYPE / empty-key error instead of falling back to defaultKey
+- [x] Legitimate undefined/null omission still resolves from the active keyring entry or defaultKey as before
+- [x] Dual-case unit tests added for AEncryptionProvider, WebCrypto GCM/CBC, and CNodeCryptoEncryptionProvider (sync and async)
+- [x] npm run ai:test and npm run ai:check pass cleanly

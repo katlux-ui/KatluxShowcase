@@ -1226,7 +1226,7 @@
       {
         "name": "resolveRawKey",
         "signature": "protected (keyProvider?: TCbcKeyProvider | IKeyPair) => Promise<TRawKey>",
-        "description": "Evaluates key callbacks/keyring and validates non-empty key material"
+        "description": "Evaluates key callbacks/keyring/defaultKey via nullish-only fallback (undefined/null) and rejects falsy invalid values (0, false, NaN, empty string) with ERR_INVALID_KEY_TYPE or an empty-key error"
       },
       {
         "name": "_resolveEffectiveAad",
