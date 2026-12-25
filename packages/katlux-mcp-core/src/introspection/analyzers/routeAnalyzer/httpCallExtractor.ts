@@ -176,7 +176,7 @@ function scanHttpCallsInto(
 		if (args.length === 0) continue
 
 		const firstArgRaw = args[0].raw.trim()
-		let extracted: { url: string; isDynamic: boolean } | null = null
+		let extracted: { url: string; isDynamic: boolean } | null
 
 		if (callee === 'axios' && firstArgRaw.startsWith('{')) {
 			extracted = extractObjectPropertyUrl(firstArgRaw)

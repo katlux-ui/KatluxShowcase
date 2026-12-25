@@ -99,7 +99,7 @@ export function parseDecryptedJsonSafely(
 		return JSON.parse(jsonString)
 	} catch (err: unknown) {
 		if (err instanceof SyntaxError) {
-			throw new SyntaxError(`[${providerLabel}] Decryption failed: Malformed JSON payload.`)
+			throw new SyntaxError(`[${providerLabel}] Decryption failed: Malformed JSON payload.`, { cause: err })
 		}
 		throw err
 	}

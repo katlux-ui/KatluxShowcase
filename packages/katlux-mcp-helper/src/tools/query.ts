@@ -860,8 +860,8 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 			break
 		}
 		case 'prop': {
-			let comp = ''
-			let prop = ''
+			let comp: string
+			let prop: string
 			if (value.includes('.')) {
 				const dotIdx = value.indexOf('.')
 				comp = value.slice(0, dotIdx).trim()

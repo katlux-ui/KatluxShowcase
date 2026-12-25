@@ -137,7 +137,7 @@ export function parseMigrationPrefix(relPath: string): IMigrationPathInfo {
 	const parentDir = parts.length > 1 ? parts[parts.length - 2] : ''
 
 	let directionHint: 'up' | 'down' | 'both' = 'both'
-	let logicalStem = fileName
+	let logicalStem: string
 	if (/^(up|down)\.(?:sql|ts|js|mjs)$/i.test(fileName)) {
 		directionHint = fileName.toLowerCase().startsWith('down') ? 'down' : 'up'
 		logicalStem = parentDir || fileName
@@ -165,7 +165,7 @@ export function parseMigrationPrefix(relPath: string): IMigrationPathInfo {
 		directionHint !== 'both'
 	)
 
-	let logicalId = normalized
+	let logicalId: string
 	if (/^(?:up|down|migration)\.(?:sql|ts|js|mjs)$/i.test(fileName) && parts.length > 1) {
 		logicalId = parts.slice(0, -1).join('/')
 	} else {

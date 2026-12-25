@@ -242,7 +242,7 @@ export function handleScaffold(args: IUnifiedScaffoldOptions): IMcpToolResult {
 			const format = args.format || 'pug'
 			const density = args.density || 'minimal'
 
-			let code = ''
+			let code: string
 
 	switch (rawTemplate) {
 		case 'empty-page': {

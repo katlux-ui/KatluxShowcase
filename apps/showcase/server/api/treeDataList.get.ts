@@ -293,7 +293,7 @@ export default defineCachedEventHandler(async (event) => {
 			const nodeMap = new Map(treeNodes.map(n => [n.id, n]))
 
 			// Filter Logic
-			let visibleNodes: ITreeNodeServer[] = []
+			let visibleNodes: ITreeNodeServer[]
 
 
 

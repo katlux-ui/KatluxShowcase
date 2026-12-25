@@ -485,7 +485,7 @@ export async function handleWorkflowInspect(
 			if (refPath.includes('*') || refPath.includes('<') || refPath.includes('{')) continue
 			const absRef = resolve(root, refPath)
 			if (!isDescendantOf(root, absRef)) continue
-			let refExists = false
+			let refExists: boolean
 			try {
 				refExists = wfs.exists(absRef)
 			} catch {

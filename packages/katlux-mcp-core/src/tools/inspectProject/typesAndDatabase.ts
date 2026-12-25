@@ -43,7 +43,7 @@ export function handleTypes(
 		if (!rec.facts.types || rec.facts.types.length === 0) continue
 
 		for (const t of rec.facts.types) {
-			let matched = false
+			let matched: boolean
 			if (targetLower) {
 				matched =
 					t.name.toLowerCase().includes(targetLower) ||
@@ -238,7 +238,7 @@ export function handleDatabase(
 
 	for (const eff of summary.effectiveTables) {
 		const alts = getTableAlterations(index, eff.name)
-		let matched = false
+		let matched: boolean
 		if (targetLower) {
 			matched =
 				eff.name.toLowerCase().includes(targetLower) ||
@@ -269,7 +269,7 @@ export function handleDatabase(
 		if (rec.facts.database?.schemas && rec.facts.database.schemas.length > 0 && !rec.facts.database.migration) {
 			for (const s of rec.facts.database.schemas) {
 				if (s.source === 'sql') continue
-				let matched = false
+				let matched: boolean
 				if (targetLower) {
 					matched =
 						s.name.toLowerCase().includes(targetLower) ||
@@ -284,7 +284,7 @@ export function handleDatabase(
 
 		if (rec.facts.database?.queries) {
 			for (const q of rec.facts.database.queries) {
-				let matched = false
+				let matched: boolean
 				if (targetLower) {
 					matched =
 						q.target.toLowerCase().includes(targetLower) ||

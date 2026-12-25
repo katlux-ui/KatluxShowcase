@@ -446,7 +446,7 @@ async function executeWorkspaceIndexSync(
 				const check = isInspectableSourceFile(relPath)
 				if (!check.inspectable) return
 
-				let content: string | null = null
+				let content: string | null
 				try {
 					content = safeReadFile(canonicalRoot, relPath)
 				} catch {
@@ -606,7 +606,7 @@ async function executeWorkspaceIndexSync(
 			let fallbackToWalk = false
 
 			for (const relPath of dirtyList) {
-				let exists = false
+				let exists: boolean
 				try {
 					exists = wfs.exists(relPath)
 				} catch {
@@ -663,7 +663,7 @@ async function executeWorkspaceIndexSync(
 					continue
 				}
 
-				let content: string | null = null
+				let content: string | null
 				try {
 					content = safeReadFile(canonicalRoot, relPath)
 				} catch {
@@ -804,7 +804,7 @@ async function executeWorkspaceIndexSync(
 			const check = isInspectableSourceFile(relPath)
 			if (!check.inspectable) return
 
-			let content: string | null = null
+			let content: string | null
 			try {
 				content = safeReadFile(canonicalRoot, relPath)
 			} catch {

@@ -386,7 +386,7 @@ export function resolveOutboundQueryRequest(params: {
 		hasEncryptedQuery = false
 	} = params
 
-	let usePost = false
+	let usePost: boolean
 	if (queryMethod === 'POST') {
 		usePost = true
 	} else if (queryMethod === 'GET') {

@@ -87,7 +87,7 @@ function drawHorizontalBarChart<T = TChartRecord>(p: IBarChartDrawParams<T>, bar
 				if (!item) return
 				const rawVal = cleanNumber(readChartField(item, valueField))
 				const bw = (Math.abs(rawVal) * progress / valueRange) * plotWidth
-				let bx = xZero
+				let bx: number
 				if (rawVal >= 0) {
 					bx = xZero + (xOffsetPos * progress / valueRange) * plotWidth
 					xOffsetPos += rawVal
@@ -204,7 +204,7 @@ function drawVerticalBarChart<T = TChartRecord>(p: IBarChartDrawParams<T>, bars:
 				const rawVal = cleanNumber(readChartField(item, valueField))
 				const bh = (Math.abs(rawVal) * progress / valueRange) * plotHeight
 				const bx = catX + (catWidth - barWidth) / 2
-				let by = yZero
+				let by: number
 				if (rawVal >= 0) {
 					yOffsetPos += rawVal
 					by = yZero - (yOffsetPos * progress / valueRange) * plotHeight

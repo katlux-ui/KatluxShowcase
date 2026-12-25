@@ -113,7 +113,7 @@ function isInNodeModulesKatluxScope(pkgRoot: string): boolean {
  * Never inspects the user's working directory (`cwd`) or workspace `packages/`.
  */
 function collectServerInstalledPluginDirs(serverPackageRoot?: string): Array<{ packageName: string; dir: string }> {
-	let pkgRoot: string | null = null
+	let pkgRoot: string | null
 	if (serverPackageRoot) {
 		try {
 			assertNotUncPath(serverPackageRoot)
@@ -270,7 +270,7 @@ function isExplicitFilesystemPath(specifier: string): boolean {
 }
 
 function resolvePackageFromServerInstall(specifier: string, serverPackageRoot?: string): string | null {
-	let pkgRoot: string | null = null
+	let pkgRoot: string | null
 	if (serverPackageRoot) {
 		try {
 			assertNotUncPath(serverPackageRoot)

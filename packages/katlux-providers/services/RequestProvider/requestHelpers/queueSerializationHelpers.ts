@@ -457,10 +457,8 @@ export function sanitizeLegacyQueueRecord<T extends { options?: IRequestOptions 
 	}
 
 	const nextOptions: Record<string, unknown> = { ...options }
-	let nextBody = body
-
 	if (isEncryptedBinaryWrapper && body) {
-		nextBody = { ...body }
+		const nextBody = { ...body }
 		if ('encryption' in nextOptions) {
 			migrateNonSecretEncryptionMetadata(nextBody, nextOptions.encryption)
 		}
@@ -502,7 +500,7 @@ export async function sanitizeQueuedOptions(
 			sanitized.query = JSON.parse(JSON.stringify(opts.query))
 		} catch (err: unknown) {
 			const message = err instanceof Error ? err.message : undefined
-			throw new Error(`[RequestQueue] Failed to serialize request query parameters: ${message || 'circular structure'}`)
+			throw new Error(`[RequestQueue] Failed to serialize request query parameters: ${message || 'circular structure'}`, { cause: err })
 		}
 	}
 
@@ -522,7 +520,7 @@ export async function sanitizeQueuedOptions(
 		} catch (err: unknown) {
 			const message = err instanceof Error ? err.message : undefined
 			if (message?.includes('exceeds maximum allowed size')) throw err
-			throw new Error(`[RequestQueue] Failed to serialize request body: ${message || 'circular structure'}`)
+			throw new Error(`[RequestQueue] Failed to serialize request body: ${message || 'circular structure'}`, { cause: err })
 		}
 	}
 

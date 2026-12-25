@@ -109,7 +109,7 @@ export function resolveInstalledPackageVersion(
 
 	let resolvedVersion: string | undefined
 
-	let wfs: WorkspaceFS | null = null
+	let wfs: WorkspaceFS | null
 	try {
 		wfs = new WorkspaceFS(root, { trustedRoot: true })
 	} catch {

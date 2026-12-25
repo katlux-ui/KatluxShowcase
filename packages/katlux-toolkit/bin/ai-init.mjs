@@ -242,12 +242,11 @@ export function updateMcpConfig({
 	dryRun = false
 }) {
 	const dir = dirname(filePath)
-	let rawContent = ''
 	let config = {}
 
 	if (existsSync(filePath)) {
 		try {
-			rawContent = readFileSync(filePath, 'utf-8')
+			const rawContent = readFileSync(filePath, 'utf-8')
 			const cleanJson = stripJsonComments(rawContent)
 			config = JSON.parse(cleanJson)
 		} catch (err) {
@@ -310,12 +309,11 @@ export function updateMcpConfig({
  */
 export function updateVsCodeSettings({ filePath, dryRun = false }) {
 	const dir = dirname(filePath)
-	let rawContent = ''
 	let config = {}
 
 	if (existsSync(filePath)) {
 		try {
-			rawContent = readFileSync(filePath, 'utf-8')
+			const rawContent = readFileSync(filePath, 'utf-8')
 			const cleanJson = stripJsonComments(rawContent)
 			config = JSON.parse(cleanJson)
 		} catch (err) {

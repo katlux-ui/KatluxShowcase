@@ -361,7 +361,7 @@ export function runCoverageAudit(options = {}) {
 	const zeroAssertionFiles = []
 
 	for (const relPath of testFiles) {
-		let content = ''
+		let content
 		try {
 			content = readFileSync(resolve(rootDir, relPath), 'utf-8')
 		} catch {

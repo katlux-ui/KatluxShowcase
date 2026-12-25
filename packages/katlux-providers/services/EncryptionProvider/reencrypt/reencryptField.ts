@@ -459,7 +459,7 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 	let decryptedBuffer: ArrayBuffer | undefined
 	let decryptAad: Uint8Array | undefined
 	let targetAad!: Uint8Array
-	let allowUnboundAadFallback = false
+	let allowUnboundAadFallback: boolean
 	let ivBytes!: Uint8Array
 	let ciphertextBytes!: Uint8Array
 
@@ -500,7 +500,7 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 			}
 		}
 
-		let verifiedBuffer: ArrayBuffer | null = null
+		let verifiedBuffer: ArrayBuffer | null
 		let verifiedWithBoundAad = false
 		try {
 			const res = await decryptWithOptionalAadFallback(

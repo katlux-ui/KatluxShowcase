@@ -264,7 +264,7 @@ export async function walkProjectWorkspace(
 	async function walkDir(relDir: string): Promise<void> {
 		if (checkBounds()) return
 
-		let entries: Dirent[] = []
+		let entries: Dirent[]
 		try {
 			entries = wfs.readdir(relDir || '.')
 		} catch {

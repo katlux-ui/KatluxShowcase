@@ -411,9 +411,9 @@ export function analyzeTypesAndClasses(
 		const leadingSpace = rest.length - trimmedRest.length
 		const candidateIndex = afterEqIndex + leadingSpace
 
-		let args = ''
+		let args: string
 		let returnType: string | undefined
-		let bodyStartIndex = -1
+		let bodyStartIndex: number
 		let isConciseArrow = false
 
 		if (trimmedRest.startsWith('function')) {
@@ -459,7 +459,7 @@ export function analyzeTypesAndClasses(
 
 		if (bodyStartIndex === -1) continue
 
-		let braceEnd = -1
+		let braceEnd: number
 		if (!isConciseArrow) {
 			braceEnd = findBalancedClose(maskedContent, bodyStartIndex, '{', '}')
 		} else {

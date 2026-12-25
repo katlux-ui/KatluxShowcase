@@ -961,7 +961,7 @@ export function useVirtualDataset<T = TDataRow>(
 		const vpH = resolveDomViewportHeight(containerRef.value, viewportHeight.value, toValue(options.viewportHeight) ?? toValue(options.containerHeight))
 		let firstInView = 0
 		let lastInView = total - 1
-		let pageStep = 1
+		let pageStep: number
 		if (typeof itemHeightOpt === 'function') {
 			let acc = 0
 			let foundFirst = false

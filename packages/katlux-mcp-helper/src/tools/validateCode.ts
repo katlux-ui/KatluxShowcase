@@ -926,7 +926,7 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 				]
 				for (const cand of candidates) {
 					if (!isDescendantOf(rootDir, cand)) continue
-					let targetContent: string | null = null
+					let targetContent: string | null
 					try {
 						targetContent = safeReadFile(rootDir, relative(rootDir, cand))
 					} catch {

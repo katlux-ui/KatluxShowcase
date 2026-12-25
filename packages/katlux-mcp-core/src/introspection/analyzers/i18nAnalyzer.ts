@@ -175,7 +175,7 @@ function parseObjectEntries(
 			continue
 		}
 
-		let keyName = ''
+		let keyName: string
 		const keyStart = i
 		if (content[i] === '"' || content[i] === "'" || (!isJson && content[i] === '`')) {
 			const parsed = readQuotedString(content, i)

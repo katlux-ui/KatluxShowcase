@@ -36,7 +36,7 @@ export function handleScaffoldProvider(args: IScaffoldProviderOptions): IMcpTool
 	const features = new Set<ProviderFeature>(normalizedFeatures as ProviderFeature[])
 	const density = args.density || 'minimal'
 
-	let snippet = ''
+	let snippet: string
 
 	switch (providerName) {
 		case 'CAPIFlatServerDataProvider': {
