@@ -238,13 +238,16 @@ describe('Encrypted Search Edge Cases', () => {
 			).rejects.toThrow(/ERR_ENCRYPTED_SORT_UNSUPPORTED/)
 			expect(treeSpy).not.toHaveBeenCalled()
 
-			// Range-bucketed field rewritten to bucket column; plaintext field preserved
+			// Range-bucketed field rewritten to bucket column and sent via POST JSON body; plaintext field preserved
 			await (flatProvider as any).pageDataHandler(1, 10, null, [
 				{ field: 'createdAt', direction: 'desc' },
 				{ field: 'id', direction: 'asc' }
 			])
 			expect(flatSpy).toHaveBeenCalledTimes(1)
-			expect((flatSpy.mock.calls[0] as any)[1].query.sortList).toEqual([
+			const flatSortOpts = (flatSpy.mock.calls[0] as any)[1]
+			expect(flatSortOpts.method).toBe('POST')
+			expect(flatSortOpts.query).toBeUndefined()
+			expect(flatSortOpts.body.sortList).toEqual([
 				{ field: 'createdAt_bucket', direction: 'desc' },
 				{ field: 'id', direction: 'asc' }
 			])
@@ -257,7 +260,10 @@ describe('Encrypted Search Edge Cases', () => {
 				treeParams
 			)
 			expect(treeSpy).toHaveBeenCalledTimes(1)
-			expect((treeSpy.mock.calls[0] as any)[1].query.sortList).toEqual([
+			const treeSortOpts = (treeSpy.mock.calls[0] as any)[1]
+			expect(treeSortOpts.method).toBe('POST')
+			expect(treeSortOpts.query).toBeUndefined()
+			expect(treeSortOpts.body.sortList).toEqual([
 				{ field: 'createdAt_bucket', direction: 'asc' }
 			])
 		})

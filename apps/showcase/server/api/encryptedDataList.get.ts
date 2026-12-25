@@ -172,7 +172,8 @@ function evaluateBlindIndexFilter(row: TDataRow, filter: IDataFilter): boolean {
  */
 export default defineEventHandler(async (event) => {
 	const eventWithQuery = event as { query?: Record<string, unknown>, node?: { req?: { url?: string } } }
-	let query = (typeof getQuery === 'function' ? getQuery(event) : null) || eventWithQuery.query || {}
+	const parsedGetQuery = typeof getQuery === 'function' ? getQuery(event) : null
+	let query = (parsedGetQuery && Object.keys(parsedGetQuery).length > 0 ? parsedGetQuery : null) || eventWithQuery.query || {}
 	if ((!query || Object.keys(query).length === 0) && eventWithQuery.node?.req?.url?.includes('?')) {
 		const urlStr = eventWithQuery.node.req.url
 		const searchParams = new URLSearchParams(urlStr.slice(urlStr.indexOf('?')))
@@ -207,9 +208,11 @@ export default defineEventHandler(async (event) => {
 		const pageNumber = query.pageNumber ? parseInt(query.pageNumber as string, 10) : 1
 		const pageSize = query.pageSize ? parseInt(query.pageSize as string, 10) : 10
 
-		// Parse optional filter
+		// Parse optional filter (supports both JSON string in GET query and native object in POST body)
 		let filter: IDataFilter | undefined = undefined
-		if (query.filter && typeof query.filter === 'string' && query.filter.trim() !== '' && query.filter !== 'null' && query.filter !== 'undefined') {
+		if (query.filter && typeof query.filter === 'object' && 'operator' in query.filter) {
+			filter = query.filter as IDataFilter
+		} else if (query.filter && typeof query.filter === 'string' && query.filter.trim() !== '' && query.filter !== 'null' && query.filter !== 'undefined') {
 			try {
 				const parsed = JSON.parse(query.filter)
 				if (parsed && typeof parsed === 'object' && parsed.operator) {

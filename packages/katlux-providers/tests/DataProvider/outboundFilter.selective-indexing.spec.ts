@@ -193,7 +193,7 @@ describe('outboundFilter', () => {
 		})
 		await flatProvider.setAPIUrl('/api/flat-selective')
 		vi.spyOn((flatProvider as any).requestProvider, 'registerRequest').mockImplementation(async (_u: any, opts: any) => {
-			capturedFlat.push(opts?.query?.filter)
+			capturedFlat.push(opts)
 			return { rows: [], rowCount: 0 }
 		})
 
@@ -203,17 +203,19 @@ describe('outboundFilter', () => {
 		})
 		await treeProvider.setAPIUrl('/api/tree-selective')
 		vi.spyOn((treeProvider as any).requestProvider, 'registerRequest').mockImplementation(async (_u: any, opts: any) => {
-			capturedTree.push(opts?.query?.filter)
+			capturedTree.push(opts)
 			return { rows: [], rowCount: 0 }
 		})
 
-		// Opted-in field rewrites cleanly on both flat and tree server providers
+		// Opted-in field rewrites cleanly on both flat and tree server providers (sent via POST JSON body by default)
 		await (flatProvider as any).pageDataHandler(1, 10, {
 			operator: EDataFilterOperator.Equal,
 			field: { email: 'alice@example.com' },
 			active: true
 		}, [])
-		expect(capturedFlat[0]?.field).toHaveProperty('email_bidx')
+		expect(capturedFlat[0]?.method).toBe('POST')
+		expect(capturedFlat[0]?.query).toBeUndefined()
+		expect(capturedFlat[0]?.body?.filter?.field).toHaveProperty('email_bidx')
 
 		await (treeProvider as any).pageDataHandler(1, 10, {
 			operator: EDataFilterOperator.Equal,
@@ -226,7 +228,9 @@ describe('outboundFilter', () => {
 			paginateBy: 'flat' as any,
 			expandedByDefault: false
 		})
-		expect(capturedTree[0]?.field).toHaveProperty('email_bidx')
+		expect(capturedTree[0]?.method).toBe('POST')
+		expect(capturedTree[0]?.query).toBeUndefined()
+		expect(capturedTree[0]?.body?.filter?.field).toHaveProperty('email_bidx')
 
 		// Unindexed field fails closed on both flat and tree server providers
 		await expect(

@@ -1,5 +1,8 @@
+import { Readable } from 'node:stream'
+import { createEvent } from 'h3'
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
 import handler from '~/server/api/encryptedDataList.get'
+import postHandler from '~/server/api/encryptedDataList.post'
 import sessionHandler from '~/server/api/demoCryptoSession.get'
 import {
 	DEMO_HMAC_KEY,
@@ -350,5 +353,42 @@ describe('encryptedDataList.get API endpoint', () => {
 		const emptyResult = (await handler(emptySearchEvent as unknown as Parameters<typeof handler>[0])) as IDataResult
 		expect(emptyResult.rowCount).toBe(0)
 		expect(emptyResult.rows).toHaveLength(0)
+	})
+
+	it('accepts POST JSON-body queries on /api/encryptedDataList with structured blind-index filters', async () => {
+		const rewrittenFilter = await rewriteClientFilter({
+			operator: EDataFilterOperator.Contains,
+			field: { name: 'Elena' },
+			active: true
+		})
+		const postBody = JSON.stringify({
+			pageNumber: 1,
+			pageSize: 5,
+			filter: rewrittenFilter
+		})
+		const req = Object.assign(Readable.from([Buffer.from(postBody)]), {
+			url: '/api/encryptedDataList',
+			method: 'POST',
+			headers: {
+				...authHeaders,
+				'content-type': 'application/json',
+				'content-length': String(Buffer.byteLength(postBody))
+			}
+		})
+		const resHeaders: Record<string, string | string[]> = {}
+		const res = {
+			headers: resHeaders,
+			getHeader: (name: string) => resHeaders[name.toLowerCase()],
+			setHeader: (name: string, val: string | string[]) => {
+				resHeaders[name.toLowerCase()] = val
+			}
+		}
+		const postEvent = createEvent(req as unknown as Parameters<typeof createEvent>[0], res as unknown as Parameters<typeof createEvent>[1])
+
+		const result = (await postHandler(postEvent)) as IDataResult
+		expect(result.rows.length).toBeGreaterThan(0)
+		expect(result.rows.length).toBeLessThanOrEqual(5)
+		expect(result.rowCount).toBeGreaterThan(0)
+		expect(result.rowCount).toBeLessThan(100)
 	})
 })

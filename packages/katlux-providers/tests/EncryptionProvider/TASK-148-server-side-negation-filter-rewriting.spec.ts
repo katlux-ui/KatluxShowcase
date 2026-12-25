@@ -328,7 +328,7 @@ describe('TASK-148: Server-Side Negation Over Candidate Supersets in rewriteEncr
 			await provider.setAPIUrl('/api/records')
 			vi.spyOn((provider as any).requestProvider, 'registerRequest').mockImplementation(
 				async (_url: any, opts: any) => {
-					const { pageNumber = 1, pageSize = 1000, filter } = opts?.query || {}
+					const { pageNumber = 1, pageSize = 1000, filter } = opts?.body ?? opts?.query ?? {}
 					capturedOutboundFilter = filter
 					const matched = serverRows.filter(r => evaluateServerIndexedFilter(filter, r))
 					const start = (pageNumber - 1) * pageSize

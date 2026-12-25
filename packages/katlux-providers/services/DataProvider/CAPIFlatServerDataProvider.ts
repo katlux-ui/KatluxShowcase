@@ -2,7 +2,7 @@ import type { IDataResult, IDataFilter, IDataSort, IDataProviderOptions, IProvid
 import { CFlatServerDataProvider } from './CFlatServerDataProvider';
 import type { AAPIDataProvider } from './AAPIDataProvider';
 import { RequestProvider } from '../RequestProvider/RequestProvider';
-import { prepareOutboundFilter, prepareOutboundSortList, resolveOutboundQueryRequest, clearQueryCachePrefixes } from './outboundFilter';
+import { prepareOutboundFilter, prepareOutboundSortList, hasEncryptedOutboundQuery, resolveOutboundQueryRequest, clearQueryCachePrefixes } from './outboundFilter';
 
 export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerDataProvider<TRow> implements AAPIDataProvider<TRow> {
 	apiUrl: string = ""
@@ -105,6 +105,7 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 					pageNumber: currentPage,
 					pageSize: pageSize,
 				}
+				const hasEncryptedQuery = hasEncryptedOutboundQuery(filter, sortList, this.encryption)
 				if (filter && filter.active !== false) {
 					// Encrypted fields must never leave the client in plaintext: rewrite them into
 					// blind-index / trigram / range-bucket tokens (fails closed if not possible).
@@ -120,7 +121,8 @@ export class CAPIFlatServerDataProvider<TRow = TDataRow> extends CFlatServerData
 					queryParams,
 					queryMethod: this.queryMethod,
 					filterTransport: this.filterTransport,
-					queryLengthThreshold: this.queryLengthThreshold
+					queryLengthThreshold: this.queryLengthThreshold,
+					hasEncryptedQuery
 				})
 				const result = await this.requestProvider.registerRequest<IDataResult<TRow>>(target.url, {
 					...target.requestOptions,

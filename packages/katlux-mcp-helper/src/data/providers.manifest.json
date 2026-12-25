@@ -469,7 +469,7 @@
       {
         "name": "queryMethod",
         "type": "'GET' | 'POST'",
-        "description": "Opt-in HTTP method for read queries (default: 'GET'). Set to 'POST' to transmit pagination, sort, and rewritten encrypted filters in the JSON request body."
+        "description": "Explicit HTTP method override for read queries. When omitted, encrypted-field filters and sorts default to 'POST' JSON body while non-encrypted queries keep 'GET'. Set 'POST' for all queries or 'GET' to opt out for legacy GET-only servers."
       },
       {
         "name": "queryUrl",
@@ -479,12 +479,12 @@
       {
         "name": "filterTransport",
         "type": "'query' | 'body' | 'auto'",
-        "description": "Opt-in query transport mode: 'query' (default GET), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when resolved GET URL exceeds queryLengthThreshold)"
+        "description": "Query transport mode. Default (omitted): POST JSON body when an active filter or sort list references encrypted fields, GET otherwise. 'query' forces GET (opt-out for legacy GET-only servers), 'body' always uses POST JSON body, 'auto' uses POST for encrypted queries or when resolved GET URL exceeds queryLengthThreshold."
       },
       {
         "name": "queryLengthThreshold",
         "type": "number",
-        "description": "URL character-length threshold for filterTransport: 'auto' (default: 2048)"
+        "description": "URL character-length threshold for non-encrypted queries under filterTransport: 'auto' (default: 2048)"
       }
     ],
     "methods": [
@@ -776,7 +776,7 @@
       {
         "name": "queryMethod",
         "type": "'GET' | 'POST'",
-        "description": "Opt-in HTTP method for read queries (default: 'GET'). Set to 'POST' to transmit pagination, sort, and rewritten encrypted filters in the JSON request body."
+        "description": "Explicit HTTP method override for read queries. When omitted, encrypted-field filters and sorts default to 'POST' JSON body while non-encrypted queries keep 'GET'. Set 'POST' for all queries or 'GET' to opt out for legacy GET-only servers."
       },
       {
         "name": "queryUrl",
@@ -786,12 +786,12 @@
       {
         "name": "filterTransport",
         "type": "'query' | 'body' | 'auto'",
-        "description": "Opt-in query transport mode: 'query' (default GET), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when resolved GET URL exceeds queryLengthThreshold)"
+        "description": "Query transport mode. Default (omitted): POST JSON body when an active filter or sort list references encrypted fields, GET otherwise. 'query' forces GET (opt-out for legacy GET-only servers), 'body' always uses POST JSON body, 'auto' uses POST for encrypted queries or when resolved GET URL exceeds queryLengthThreshold."
       },
       {
         "name": "queryLengthThreshold",
         "type": "number",
-        "description": "URL character-length threshold for filterTransport: 'auto' (default: 2048)"
+        "description": "URL character-length threshold for non-encrypted queries under filterTransport: 'auto' (default: 2048)"
       }
     ],
     "methods": [
@@ -900,7 +900,7 @@
       {
         "name": "queryMethod",
         "type": "'GET' | 'POST'",
-        "description": "Opt-in HTTP method for tree read queries (default: 'GET'). Set to 'POST' to transmit tree and encrypted filter payloads in the JSON request body."
+        "description": "Explicit HTTP method override for tree read queries. When omitted, encrypted-field filters and sorts default to 'POST' JSON body while non-encrypted queries keep 'GET'. Set 'POST' for all queries or 'GET' to opt out for legacy GET-only servers."
       },
       {
         "name": "queryUrl",
@@ -910,12 +910,12 @@
       {
         "name": "filterTransport",
         "type": "'query' | 'body' | 'auto'",
-        "description": "Opt-in query transport mode: 'query' (default GET), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when resolved GET URL exceeds queryLengthThreshold)"
+        "description": "Query transport mode. Default (omitted): POST JSON body when an active filter or sort list references encrypted fields, GET otherwise. 'query' forces GET (opt-out for legacy GET-only servers), 'body' always uses POST JSON body, 'auto' uses POST for encrypted queries or when resolved GET URL exceeds queryLengthThreshold."
       },
       {
         "name": "queryLengthThreshold",
         "type": "number",
-        "description": "URL character-length threshold for filterTransport: 'auto' (default: 2048)"
+        "description": "URL character-length threshold for non-encrypted queries under filterTransport: 'auto' (default: 2048)"
       }
     ],
     "methods": [

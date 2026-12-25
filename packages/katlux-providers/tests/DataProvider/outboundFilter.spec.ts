@@ -135,10 +135,12 @@ describe('ServerDataProvider outbound filter security (BUG-104)', () => {
 
 		await (flatProvider as any).pageDataHandler(1, 10, filterWithOmittedActive as any, [])
 		expect(flatRegisterSpy).toHaveBeenCalledTimes(1)
-		const flatQuery = (flatRegisterSpy.mock.calls[0] as any)[1].query
-		expect(flatQuery.filter).toBeDefined()
-		expect(flatQuery.filter.field).toHaveProperty('ssn_bidx')
-		expect(JSON.stringify(flatQuery.filter)).not.toContain('123-45-6789')
+		const flatOpts = (flatRegisterSpy.mock.calls[0] as any)[1]
+		expect(flatOpts.method).toBe('POST')
+		expect(flatOpts.query).toBeUndefined()
+		expect(flatOpts.body.filter).toBeDefined()
+		expect(flatOpts.body.filter.field).toHaveProperty('ssn_bidx')
+		expect(JSON.stringify(flatOpts.body.filter)).not.toContain('123-45-6789')
 
 		await (treeProvider as any).pageDataHandler(
 			1,
@@ -154,10 +156,12 @@ describe('ServerDataProvider outbound filter security (BUG-104)', () => {
 			}
 		)
 		expect(treeRegisterSpy).toHaveBeenCalledTimes(1)
-		const treeQuery = (treeRegisterSpy.mock.calls[0] as any)[1].query
-		expect(treeQuery.filter).toBeDefined()
-		expect(treeQuery.filter.field).toHaveProperty('ssn_bidx')
-		expect(JSON.stringify(treeQuery.filter)).not.toContain('123-45-6789')
+		const treeOpts = (treeRegisterSpy.mock.calls[0] as any)[1]
+		expect(treeOpts.method).toBe('POST')
+		expect(treeOpts.query).toBeUndefined()
+		expect(treeOpts.body.filter).toBeDefined()
+		expect(treeOpts.body.filter.field).toHaveProperty('ssn_bidx')
+		expect(JSON.stringify(treeOpts.body.filter)).not.toContain('123-45-6789')
 	})
 
 	it('refuses to send plaintext filters on encrypted fields in non-strict mode when searchable encryption is not configured', async () => {

@@ -1,6 +1,6 @@
 import type { IDataResult, IDataFilter, IDataSort, ITreeDataProviderOptions, IProviderEncryptionOptions, ECacheStrategy, TreePaginationMode, TDataRow, TQueryTransportMethod, TFilterTransportMode } from '../types'
 import { CTreeServerDataProvider } from './CTreeServerDataProvider'
-import { prepareOutboundFilter, prepareOutboundSortList, resolveOutboundQueryRequest, clearQueryCachePrefixes } from './outboundFilter'
+import { prepareOutboundFilter, prepareOutboundSortList, hasEncryptedOutboundQuery, resolveOutboundQueryRequest, clearQueryCachePrefixes } from './outboundFilter'
 import type { AAPIDataProvider } from './AAPIDataProvider'
 import { RequestProvider } from '../RequestProvider/RequestProvider'
 
@@ -110,6 +110,7 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 			): Promise<IDataResult<TRow>> => {
 				const isSideChannel = Boolean(options?.sideChannel)
 				const generation = isSideChannel ? undefined : ++this._requestGeneration
+				const hasEncryptedQuery = hasEncryptedOutboundQuery(filter, sortList, this.encryption)
 				const outboundFilter = filter && filter.active !== false
 					? await prepareOutboundFilter(filter, this.encryption)
 					: undefined
@@ -142,7 +143,8 @@ export class CAPITreeServerDataProvider<TRow = TDataRow> extends CTreeServerData
 					},
 					queryMethod: this.queryMethod,
 					filterTransport: this.filterTransport,
-					queryLengthThreshold: this.queryLengthThreshold
+					queryLengthThreshold: this.queryLengthThreshold,
+					hasEncryptedQuery
 				})
 				const result = await this.requestProvider.registerRequest<IDataResult<TRow>>(target.url, {
 					...target.requestOptions,
