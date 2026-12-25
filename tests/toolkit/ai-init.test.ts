@@ -565,21 +565,31 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 	})
 
 	describe('Supply Chain & Repo Hygiene: CLI MCP Version Pinning (BUG-051)', () => {
-		it('pins @katlux/mcp-core@<version> when resolving MCP spawn command and never leaves it unpinned', () => {
+		it('pins @katlux/mcp-core, @katlux/mcp-helper, and @katlux/mcp-workflow when resolving MCP spawn command', () => {
 			const mcpCmd = resolveMcpCommand(tempDir)
 			expect(mcpCmd.command).toBe(process.platform === 'win32' ? 'npx.cmd' : 'npx')
 			expect(mcpCmd.args[0]).toBe('-y')
-			expect(mcpCmd.args[1]).toMatch(/^@katlux\/mcp-core@\d+\.\d+\.\d+/)
-			expect(mcpCmd.args[1]).not.toBe('@katlux/mcp-core')
-			expect(mcpCmd.args[1]).not.toBe('@katlux/mcp-core@latest')
+			expect(mcpCmd.args[1]).toBe('-p')
+			expect(mcpCmd.args[2]).toMatch(/^@katlux\/mcp-core@\d+\.\d+\.\d+/)
+			expect(mcpCmd.args[3]).toBe('-p')
+			expect(mcpCmd.args[4]).toMatch(/^@katlux\/mcp-helper@\d+\.\d+\.\d+/)
+			expect(mcpCmd.args[5]).toBe('-p')
+			expect(mcpCmd.args[6]).toMatch(/^@katlux\/mcp-workflow@\d+\.\d+\.\d+/)
+			expect(mcpCmd.args.slice(7)).toEqual([
+				'katlux-mcp-core',
+				'--plugin',
+				'@katlux/mcp-helper',
+				'--plugin',
+				'@katlux/mcp-workflow'
+			])
 		})
 
-		it('forwards CLI arguments after the pinned package specifier', () => {
+		it('forwards CLI arguments after the pinned package specifiers and plugin flags', () => {
 			const mcpCmd = resolveMcpCommand(tempDir, ['--stats', '--json'])
 			expect(mcpCmd.args[0]).toBe('-y')
-			expect(mcpCmd.args[1]).toMatch(/^@katlux\/mcp-core@/)
-			expect(mcpCmd.args[2]).toBe('--stats')
-			expect(mcpCmd.args[3]).toBe('--json')
+			expect(mcpCmd.args[1]).toBe('-p')
+			expect(mcpCmd.args[2]).toMatch(/^@katlux\/mcp-core@/)
+			expect(mcpCmd.args.slice(-2)).toEqual(['--stats', '--json'])
 		})
 
 		it('ignores consumer node_modules and resolves mcpVersion from consumer package.json and lockfiles instead', () => {
@@ -604,7 +614,15 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 				}
 			}))
 			expect(resolvePackageVersions(tempDir).mcpVersion).toBe('0.2.0-declared.1')
-			expect(resolveMcpCommand(tempDir).args[1]).toBe('@katlux/mcp-core@0.2.0-declared.1')
+			expect(resolveMcpCommand(tempDir).args.slice(0, 7)).toEqual([
+				'-y',
+				'-p',
+				'@katlux/mcp-core@0.2.0-declared.1',
+				'-p',
+				'@katlux/mcp-helper@0.2.0-declared.1',
+				'-p',
+				'@katlux/mcp-workflow@0.2.0-declared.1'
+			])
 
 			// Lockfile exact version takes precedence over package.json range and never reads node_modules
 			writeFileSync(resolve(tempDir, 'package-lock.json'), JSON.stringify({
@@ -617,7 +635,15 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 				}
 			}))
 			expect(resolvePackageVersions(tempDir).mcpVersion).toBe('0.2.0-locked.2')
-			expect(resolveMcpCommand(tempDir).args[1]).toBe('@katlux/mcp-core@0.2.0-locked.2')
+			expect(resolveMcpCommand(tempDir).args.slice(0, 7)).toEqual([
+				'-y',
+				'-p',
+				'@katlux/mcp-core@0.2.0-locked.2',
+				'-p',
+				'@katlux/mcp-helper@0.2.0-locked.2',
+				'-p',
+				'@katlux/mcp-workflow@0.2.0-locked.2'
+			])
 		})
 
 		it('resolves mcpVersion from pnpm-lock.yaml and yarn.lock without reading node_modules', () => {
