@@ -2,12 +2,12 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `post-opensource`
+- **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/AEncryptionProvider.ts`)
 - **Type**: `Security`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-18T19:29:45.385Z
-- **Updated**: 2026-12-18
+- **Updated**: 2026-12-25
 
 ---
 
@@ -26,7 +26,13 @@ In `AEncryptionProvider.ts`, `options.keys` / `setKeyring()` (L147-L157, L226-L2
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Re-milestoned to pre-opensource (Batch A — Key, Provider & Crypto Validation Hardening).
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Invalid keys in options.keys, setKeyring(), options.hmacKey, and setHmacKey() are rejected eagerly with ERR_INVALID_KEY_TYPE at construction/setter time
 - [ ] computeBlindIndex(value, { key, kid }) rejects an options-like object as invalid key material instead of silently misclassifying it as IBlindIndexOptions and falling back to this._hmacKey

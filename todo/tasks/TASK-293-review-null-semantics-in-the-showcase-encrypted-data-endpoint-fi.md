@@ -2,12 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P3 (Low)`
-- **Target Milestone**: `post opensource`
+- **Target Milestone**: `post-opensource`
 - **Component / Package**: showcase server (`apps/showcase/server/api/encryptedDataList.get.ts`)
 - **Type**: `Verification`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-22T11:25:58.506Z
+- **Updated**: 2026-12-25
 
 ---
 
@@ -25,7 +26,13 @@ The showcase server's `evaluateBlindIndexLeaf` / `evaluateBlindIndexFilter` were
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Wave 2 (post-opensource): target before the main Jan 5–7 public announcement, after soft launch. Normalized milestone from 'post opensource'.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Server filter evaluation returns the same rows as plaintext null semantics for ==, !=, in, nin with null.
 - [ ] Tests cover each null case.

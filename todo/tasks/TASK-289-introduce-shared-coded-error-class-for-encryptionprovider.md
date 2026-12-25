@@ -2,13 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `post opensource`
+- **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
 - **Type**: `Refactor`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T23:02:15.943Z
-- **Updated**: 2026-12-21
+- **Updated**: 2026-12-25
 
 ---
 
@@ -26,7 +26,13 @@ Coded errors are built ad hoc as `Error` objects with a `.code` property added. 
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Deferred in post-opensource (normalized milestone from 'post opensource').
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] No duplicated coded-error helpers remain in EncryptionProvider.
 - [ ] Existing error codes and messages are unchanged and all existing tests pass unmodified.

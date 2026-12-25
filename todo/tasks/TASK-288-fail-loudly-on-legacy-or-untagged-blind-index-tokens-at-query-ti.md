@@ -2,13 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `post opensource`
+- **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
 - **Type**: `Bugfix`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T23:02:15.770Z
-- **Updated**: 2026-12-21
+- **Updated**: 2026-12-25
 
 ---
 
@@ -27,7 +27,13 @@ After the blind-index framing change to length-prefixed `lp1`, tokens stored in 
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Re-milestoned to pre-opensource (Batch B — Fail-Closed Transport, Token & Range Guardrails; normalized from 'post opensource').
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Test: legacy tokens without a scheme tag produce an explicit coded error, not an empty result.
 - [ ] Test: a token with an unknown or mismatched scheme tag produces an explicit coded error.

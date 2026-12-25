@@ -8,6 +8,7 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T22:21:24.636Z
+- **Updated**: 2026-12-25
 
 ---
 
@@ -34,7 +35,7 @@ Negated substring (trigram) and range-bucket filters on encrypted fields (`not`,
 
 ## 3. Notes
 
-Optional follow-up (separate task if wanted): a dev-mode console warning when a negated encrypted filter forces a match-all scan, and an opt-in faster negation mode that discloses additional leakage.
+Wave 2 (post-opensource): target before the main Jan 5–7 public announcement, after soft launch.
 
 ---
 

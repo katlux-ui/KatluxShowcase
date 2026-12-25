@@ -2,13 +2,14 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `post opensource`
+- **Target Milestone**: `pre-opensource`
 - **Component / Package**: Showcase documentation pages (`apps/showcase/pages/**`)
 - **Type**: `Documentation`
 - **Parent Task**: `TASK-295`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-22T11:26:21.950Z
+- **Updated**: 2026-12-25
 
 ---
 
@@ -25,7 +26,13 @@ Showcase pages other than the blind-index page were not checked for stale guidan
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Re-milestoned to pre-opensource (Batch C — Stale High-Entropy Wording Sweep; normalized from 'post opensource').
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] No showcase page, example or demo fixture describes national ID, document number or phone as high-entropy/safe or blind-indexes them.
 - [ ] Pages match the MCP manifests and skill files.

@@ -2,12 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `post opensource`
+- **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/DataProvider/**`)
 - **Type**: `Security Hardening`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-22T11:25:38.916Z
+- **Updated**: 2026-12-25
 
 ---
 
@@ -27,7 +28,13 @@ Server data providers keep GET query-string transport by default. When a filter 
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Re-milestoned to pre-opensource (Batch B — Fail-Closed Transport, Token & Range Guardrails; normalized from 'post opensource').
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Decision recorded: default transport for encrypted filters (POST/auto vs GET) with rationale.
 - [ ] Test: an encrypted-field filter is sent in the request body by default, never in the URL.

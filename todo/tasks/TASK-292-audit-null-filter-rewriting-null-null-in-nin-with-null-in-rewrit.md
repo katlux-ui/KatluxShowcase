@@ -2,12 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `post opensource`
+- **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
 - **Type**: `Verification`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-22T11:25:58.329Z
+- **Updated**: 2026-12-25
 
 ---
 
@@ -26,7 +27,13 @@ Tests indicate `== null` and `!= null` on blind-indexed fields are rewritten to 
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Wave 2 (post-opensource): target before the main Jan 5–7 public announcement, after soft launch. Normalized milestone from 'post opensource'.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Implementation audited and findings recorded in the task notes.
 - [ ] Tests cover null handling for blind-index, trigram and range-bucket fields, including negation and compound filters.

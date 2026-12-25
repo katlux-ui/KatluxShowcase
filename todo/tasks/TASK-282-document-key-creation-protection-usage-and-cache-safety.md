@@ -7,6 +7,7 @@
 - **Type**: `Documentation`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T22:44:58.371Z
+- **Updated**: 2026-12-25
 
 ---
 
@@ -26,7 +27,13 @@ Developers and AI agents need clear guidance on how to create, protect and use e
 
 ---
 
-## 3. Subtasks
+## 3. Notes
+
+Wave 2 (post-opensource): target before the main Jan 5–7 public announcement, after soft launch.
+
+---
+
+## 4. Subtasks
 
 - [ ] **TASK-282-01**: Add key and cache safety guidance to MCP manifests (`[ ] TODO`)
 - [ ] **TASK-282-02**: Add key and cache safety guidance to skill files (`[ ] TODO`)
@@ -34,6 +41,6 @@ Developers and AI agents need clear guidance on how to create, protect and use e
 
 ---
 
-## 4. Acceptance Criteria
+## 5. Acceptance Criteria
 
 - [ ] All subtasks closed.

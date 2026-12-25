@@ -8,6 +8,7 @@
 - **Parent Task**: `TASK-282`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T22:45:05.192Z
+- **Updated**: 2026-12-25
 
 ---
 
@@ -23,6 +24,12 @@ AI agents querying MCP need guidance on key creation, protection, usage and cach
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Wave 2 (post-opensource): target before the main Jan 5–7 public announcement, after soft launch.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Manifests cover key lifecycle, protection, stateless-runtime pitfalls, cache rules and leakage trade-offs; build:manifests run.

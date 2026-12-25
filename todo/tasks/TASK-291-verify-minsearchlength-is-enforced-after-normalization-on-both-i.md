@@ -2,12 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `post opensource`
+- **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
 - **Type**: `Verification`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-22T11:25:39.287Z
+- **Updated**: 2026-12-25
 
 ---
 
@@ -26,7 +27,13 @@
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Re-milestoned to pre-opensource (Batch B — Fail-Closed Transport, Token & Range Guardrails; normalized from 'post opensource').
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] All enforcement points confirmed to use the normalized term, or fixed.
 - [ ] Tests cover whitespace, Unicode expansion/contraction and ASCII-fold edge cases.

@@ -2,12 +2,12 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `post-opensource`
+- **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/encryptionFactory.ts`)
 - **Type**: `Security`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-18T19:29:45.569Z
-- **Updated**: 2026-12-18
+- **Updated**: 2026-12-25
 
 ---
 
@@ -25,7 +25,13 @@ In `encryptionFactory.ts` (L127-L140), `EncryptionProviderFactory.create` uses g
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Re-milestoned to pre-opensource (Batch A — Key, Provider & Crypto Validation Hardening).
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Non-canonical hybrid/asymmetric algorithm strings containing 'GCM' or 'CBC' (e.g. 'ECDH-ES+AES-GCM', 'ECDH-P256+AES-GCM', 'RSA+AES-GCM', 'X25519+AES-GCM') are never silently routed to symmetric AES-GCM/AES-CBC
 - [ ] Strict allow-list matching routes only recognized AES-GCM/AES-CBC identifiers to symmetric providers and throws Unsupported algorithm for unrecognized strings

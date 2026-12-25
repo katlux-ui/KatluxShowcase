@@ -2,12 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `post-opensource`
+- **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/rangeBucketing.ts`)
 - **Type**: `Security Hardening`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T22:58:31.740Z
+- **Updated**: 2026-12-25
 
 ---
 
@@ -26,7 +27,13 @@ Range-bucket sensitivity opt-in and per-class floors only trigger when the field
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Re-milestoned to pre-opensource (Batch B — Fail-Closed Transport, Token & Range Guardrails).
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Unclassified range-bucketed fields (e.g. `tckn`, `maas`, `dogum_tarihi`) are rejected or require explicit `sensitivity` declaration, regardless of language.
 - [ ] Explicit `sensitivity: 'standard'` remains supported and documented as a conscious choice.

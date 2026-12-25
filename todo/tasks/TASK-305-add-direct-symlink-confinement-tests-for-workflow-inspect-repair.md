@@ -2,11 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P3 (Low)`
+- **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/mcp-workflow` (`packages/katlux-mcp-workflow/tests/workspaceFsConfinement.spec.ts`)
 - **Type**: `Testing`
 - **Related Tasks**: TASK-180
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-25T00:56:23.414Z
+- **Updated**: 2026-12-25
 
 ---
 
@@ -24,7 +26,7 @@
 
 ## 3. Notes
 
-Follow-up from security audit of derived-path and symlink/junction confinement. Production code already enforces WorkspaceFS across all workflow tools.
+Wave 2 (post-opensource): target before the main Jan 5–7 public announcement, after soft launch.
 
 ---
 

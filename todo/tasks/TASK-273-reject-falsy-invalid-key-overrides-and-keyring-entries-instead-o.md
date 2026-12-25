@@ -2,12 +2,12 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `post-opensource`
+- **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
 - **Type**: `Security`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-18T19:29:45.156Z
-- **Updated**: 2026-12-18
+- **Updated**: 2026-12-25
 
 ---
 
@@ -25,7 +25,13 @@ In `AEncryptionProvider.ts` (`resolveRawKey` at L314, `_resolveDecryptionKeyForE
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Re-milestoned to pre-opensource (Batch A — Key, Provider & Crypto Validation Hardening).
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Explicit falsy invalid key overrides (0, false, NaN, '') passed via per-call options.key or keyring entries reject with ERR_INVALID_KEY_TYPE / empty-key error instead of falling back to defaultKey
 - [ ] Legitimate undefined/null omission still resolves from the active keyring entry or defaultKey as before

@@ -2,13 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `post opensource`
+- **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
 - **Type**: `Refactor`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T23:02:23.777Z
-- **Updated**: 2026-12-21
+- **Updated**: 2026-12-25
 
 ---
 
@@ -25,7 +25,13 @@ A circular import is reported: `CKeyManager.ts` -> `keyManager/index.ts` -> `key
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Deferred in post-opensource (normalized milestone from 'post opensource').
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] `katlux_inspect_project` reports no circular import warning for CKeyManager, keyManager/index and keyRekeying.
 - [ ] All existing tests pass unmodified.

@@ -8,6 +8,7 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T22:58:38.070Z
+- **Updated**: 2026-12-25
 
 ---
 
@@ -24,7 +25,13 @@ The bucket-width floor is an absolute number (100) that ignores units and data d
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Deferred in post-opensource. Document as a known limitation in README.md / SECURITY.md before launch instead of forcing an index-time check now.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Optional `minBucketOccupancy` policy option is implemented and validated.
 - [ ] Buckets below the threshold trigger a warning or `ERR_BUCKET_OCCUPANCY_TOO_LOW` at index build time, configurable.

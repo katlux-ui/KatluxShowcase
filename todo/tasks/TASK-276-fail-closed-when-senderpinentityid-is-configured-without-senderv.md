@@ -2,11 +2,12 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P3 (Low)`
-- **Target Milestone**: `post-opensource`
+- **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/encryptionHelpers.ts`)
 - **Type**: `Security`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-19T09:28:00.569Z
+- **Updated**: 2026-12-25
 
 ---
 
@@ -23,7 +24,13 @@ In `packages/katlux-providers/services/EncryptionProvider/encryptionHelpers.ts` 
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Re-milestoned to pre-opensource (Batch A — Key, Provider & Crypto Validation Hardening).
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] When senderPinEntityId is configured on decrypt without senderVerifyPublicKey (and without requireSenderSignature: true), verifyAsymmetricEnvelopeSignature fails closed with an explicit configuration error instead of returning early
 - [ ] Existing behavior when senderPinEntityId is not configured (or when senderVerifyPublicKey is present) remains unchanged

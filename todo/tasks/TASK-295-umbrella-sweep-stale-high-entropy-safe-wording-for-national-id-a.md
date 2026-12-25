@@ -2,12 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Target Milestone**: `post opensource`
+- **Target Milestone**: `pre-opensource`
 - **Component / Package**: Documentation
 - **Type**: `Documentation`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-22T11:26:08.159Z
+- **Updated**: 2026-12-25
 
 ---
 
@@ -25,7 +26,13 @@ Only the blind-index showcase page was checked. It now classifies SSN, tax ID, n
 
 ---
 
-## 3. Subtasks
+## 3. Notes
+
+Re-milestoned to pre-opensource (Batch C — Stale High-Entropy Wording Sweep; normalized from 'post opensource').
+
+---
+
+## 4. Subtasks
 
 - [ ] **TASK-295-01**: Sweep MCP manifests for stale high-entropy wording and rebuild generated data (`[ ] TODO`)
 - [ ] **TASK-295-02**: Sweep skill files for stale high-entropy wording (`[ ] TODO`)
@@ -33,6 +40,6 @@ Only the blind-index showcase page was checked. It now classifies SSN, tax ID, n
 
 ---
 
-## 4. Acceptance Criteria
+## 5. Acceptance Criteria
 
 - [ ] All subtasks closed.

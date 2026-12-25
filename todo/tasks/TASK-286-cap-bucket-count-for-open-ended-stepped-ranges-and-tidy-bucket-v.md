@@ -2,12 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P3 (Low)`
-- **Target Milestone**: `post-opensource`
+- **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/rangeBucketing.ts`)
 - **Type**: `Bugfix`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T22:58:32.090Z
+- **Updated**: 2026-12-25
 
 ---
 
@@ -26,7 +27,13 @@ In `validateRangeBucketConfig` the maximum-bucket-count cap only applies when bo
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Re-milestoned to pre-opensource (Batch B — Fail-Closed Transport, Token & Range Guardrails).
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] Open-ended stepped configs cannot produce unbounded bucket counts without explicit `allowNarrowStep`.
 - [ ] Tier configs with `NaN`/`Infinity` thresholds throw a clear validation error.

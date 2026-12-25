@@ -7,7 +7,7 @@
 - **Type**: `Testing`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T22:53:02.838Z
-- **Updated**: 2026-12-21
+- **Updated**: 2026-12-25
 
 ---
 
@@ -26,7 +26,13 @@ Range bucketing and post-decryption candidate verification now share one numeric
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
+
+Wave 2 (post-opensource): target before the main Jan 5–7 public announcement, after soft launch.
+
+---
+
+## 4. Acceptance Criteria
 
 - [ ] End-to-end spec covers bucket then verify for the formatted fixtures and passes
 - [ ] Parser rejection table is pinned in a spec
