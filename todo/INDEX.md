@@ -88,6 +88,7 @@
 | `[TASK-303-01]` | `[ ] TODO` | `post-opensource` | `@katlux/toolkit` | Implement subtree-level unselectedRows exclusions in treeSelectionHelpers and useVirtualDataset | [TASK-303-01](tasks/TASK-303-01-implement-subtree-level-unselectedrows-exclusions-in-treeselecti.md) |
 | `[TASK-303-02]` | `[ ] TODO` | `post-opensource` | `@katlux/toolkit` & `@katlux/preset-modern` | Update KDatatable and KBulkActions presets for subtree-level unselectedRows | [TASK-303-02](tasks/TASK-303-02-update-kdatatable-and-kbulkactions-presets-for-subtree-level-uns.md) |
 | `[TASK-303-03]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-helper` & showcase docs/skills | Document subtree-level unselectedRows exclusions in showcase docs, MCP manifests, and skills | [TASK-303-03](tasks/TASK-303-03-document-subtree-level-unselectedrows-exclusions-in-showcase-doc.md) |
+| `[TASK-304]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-core` | Add end-to-end UNC import scan regression test and normalize TASK-179 archive status | [TASK-304](tasks/TASK-304-add-end-to-end-unc-import-scan-regression-test-and-normalize-tas.md) |
 
 ---
 
