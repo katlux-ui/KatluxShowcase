@@ -382,7 +382,7 @@ KTabs
 							td senderPinEntityId
 							td string
 							td undefined
-							td Optional dedicated entity identifier for pinning #[code senderVerifyPublicKey] on decryption (falls back to #[code pinEntityId]).
+							td Optional dedicated entity identifier for pinning #[code senderVerifyPublicKey] on decryption (falls back to #[code pinEntityId]). Configuring #[code senderPinEntityId] without #[code senderVerifyPublicKey] fails closed with #[code ERR_SENDER_SIGNATURE_KEY_MISSING].
 						tr
 							td pinningOptions
 							td Partial&lt;IVerifyAndPinOptions&gt;

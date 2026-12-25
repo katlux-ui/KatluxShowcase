@@ -989,7 +989,8 @@ const envelope = await cbcCipher.encrypt({ token: 'secret' })`
 			{ name: 'publicKey / recipientPublicKey', type: 'CryptoKey', description: 'Recipient RSA-OAEP public key for encryption' },
 			{ name: 'privateKey / recipientPrivateKey', type: 'CryptoKey', description: 'Recipient RSA-OAEP private key for decryption' },
 			{ name: 'senderSigningPrivateKey', type: 'CryptoKey', description: 'Optional ECDSA private key to sign outbound envelopes' },
-			{ name: 'senderVerifyPublicKey', type: 'CryptoKey', description: 'Optional ECDSA public key to enforce fail-closed sender verification' }
+			{ name: 'senderVerifyPublicKey', type: 'CryptoKey', description: 'Optional ECDSA public key to enforce fail-closed sender verification' },
+			{ name: 'senderPinEntityId', type: 'string', description: 'Optional dedicated entity ID for pinning senderVerifyPublicKey on decrypt (fails closed with ERR_SENDER_SIGNATURE_KEY_MISSING when senderVerifyPublicKey is omitted)' }
 		],
 		methods: [
 			{ name: 'create', signature: 'static (options?: IRSAProviderCreateOptions) => CRSAEncryptionProvider', description: 'Options-object factory constructor' },

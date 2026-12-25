@@ -100,7 +100,7 @@ export interface IProviderEncryptionOptions {
   info?: string               // Optional context/info string for HKDF
   pinningStore?: IKeyPinningStore // Key-pinning store for TOFU verification (required when pinning options are set; throws ERR_KEY_PINNING_STORE_MISSING otherwise)
   pinEntityId?: string        // Explicit peer/entity ID required for recipient key pinning (never defaults to kid or 'default')
-  senderPinEntityId?: string  // Optional dedicated entity ID for pinning senderVerifyPublicKey on decrypt (falls back to pinEntityId)
+  senderPinEntityId?: string  // Optional dedicated entity ID for pinning senderVerifyPublicKey on decrypt (falls back to pinEntityId; fails closed with ERR_SENDER_SIGNATURE_KEY_MISSING if senderVerifyPublicKey is missing)
   pinningOptions?: Partial<Omit<IVerifyAndPinOptions, 'store'>> & { store?: IKeyPinningStore } // Attestation & pin-change options
   senderSigningPrivateKey?: CryptoKey // ECDSA private key for signing outbound RSA/ECDH envelopes
   senderVerifyPublicKey?: CryptoKey   // ECDSA public key for verifying inbound RSA/ECDH envelopes (automatically enforces signatures by default)

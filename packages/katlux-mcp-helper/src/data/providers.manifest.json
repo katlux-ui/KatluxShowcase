@@ -2659,6 +2659,11 @@
         "name": "senderVerifyPublicKey",
         "type": "CryptoKey",
         "description": "Optional ECDSA public key to enforce fail-closed sender verification"
+      },
+      {
+        "name": "senderPinEntityId",
+        "type": "string",
+        "description": "Optional dedicated entity ID for pinning senderVerifyPublicKey on decrypt (fails closed with ERR_SENDER_SIGNATURE_KEY_MISSING when senderVerifyPublicKey is omitted)"
       }
     ],
     "methods": [

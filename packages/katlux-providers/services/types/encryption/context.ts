@@ -64,7 +64,7 @@ export interface IBaseEncryptionProviderOptions {
 	pinningStore?: IKeyPinningStore
 	/** Explicit peer/entity identifier required when pinning or verifying recipient public keys (never defaults to kid or 'default') */
 	pinEntityId?: string
-	/** Optional dedicated peer/entity identifier for pinning senderVerifyPublicKey on decryption (falls back to pinEntityId when omitted) */
+	/** Optional dedicated peer/entity identifier for pinning senderVerifyPublicKey on decryption (falls back to pinEntityId when omitted). Configuring senderPinEntityId without senderVerifyPublicKey fails closed with ERR_SENDER_SIGNATURE_KEY_MISSING. */
 	senderPinEntityId?: string
 	/** Additional options forwarded to CKeyManager.verifyAndPinKey (trustedAuthorities, fetchAttestation, onPinChange, clockSkewMs, etc.) */
 	pinningOptions?: Partial<Omit<IVerifyAndPinOptions, 'store'>> & { store?: IKeyPinningStore }

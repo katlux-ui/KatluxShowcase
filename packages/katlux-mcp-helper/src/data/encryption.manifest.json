@@ -99,7 +99,8 @@
         { "name": "senderSigningPrivateKey", "type": "CryptoKey", "description": "ECDSA private key for signing outbound envelopes (binds AAD value, recipient, and freshness)" },
         { "name": "senderVerifyPublicKey", "type": "CryptoKey", "description": "ECDSA public key for verifying inbound envelopes (automatically enforces sender signatures by default)" },
         { "name": "pinningStore", "type": "IKeyPinningStore", "description": "Key-pinning store for TOFU verification of recipient and sender public keys" },
-        { "name": "pinEntityId", "type": "string", "description": "Explicit non-empty entity ID required when pinningStore is configured (never defaults to kid or 'default')" }
+        { "name": "pinEntityId", "type": "string", "description": "Explicit non-empty entity ID required when pinningStore is configured (never defaults to kid or 'default')" },
+        { "name": "senderPinEntityId", "type": "string", "description": "Optional dedicated entity ID for pinning senderVerifyPublicKey on decrypt (fails closed with ERR_SENDER_SIGNATURE_KEY_MISSING when senderVerifyPublicKey is omitted)" }
       ],
       "perCallOptions": [
         { "name": "info", "type": "string | Uint8Array | ArrayBuffer", "description": "Per-call encrypt/decrypt HKDF context string (default: 'katlux-ecdh-aes-gcm')" }
@@ -131,7 +132,8 @@
         { "name": "senderSigningPrivateKey", "type": "CryptoKey", "description": "ECDSA private key for signing outbound envelopes (binds AAD value, recipient, and freshness)" },
         { "name": "senderVerifyPublicKey", "type": "CryptoKey", "description": "ECDSA public key for verifying inbound envelopes (automatically enforces sender signatures by default)" },
         { "name": "pinningStore", "type": "IKeyPinningStore", "description": "Key-pinning store for TOFU verification of recipient and sender public keys" },
-        { "name": "pinEntityId", "type": "string", "description": "Explicit non-empty entity ID required when pinningStore is configured (never defaults to kid or 'default')" }
+        { "name": "pinEntityId", "type": "string", "description": "Explicit non-empty entity ID required when pinningStore is configured (never defaults to kid or 'default')" },
+        { "name": "senderPinEntityId", "type": "string", "description": "Optional dedicated entity ID for pinning senderVerifyPublicKey on decrypt (fails closed with ERR_SENDER_SIGNATURE_KEY_MISSING when senderVerifyPublicKey is omitted)" }
       ],
       "methods": [
         { "name": "encrypt", "signature": "<T = unknown>(data: T) => Promise<IEncryptedPayload>", "description": "Encrypts data, returning envelope with wrappedKey." },

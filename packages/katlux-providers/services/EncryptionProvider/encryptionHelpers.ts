@@ -977,7 +977,7 @@ export async function signAsymmetricEnvelope(
 	return { ...stampedEnvelope, signature }
 }
 
-/** Verifies an inbound RSA/ECDH envelope's ECDSA sender signature (fail-closed when senderVerifyPublicKey is configured). */
+/** Verifies an inbound RSA/ECDH envelope's ECDSA sender signature (fail-closed when senderVerifyPublicKey or senderPinEntityId is configured). */
 export async function verifyAsymmetricEnvelopeSignature(
 	providerLabel: string,
 	payload: IEncryptedPayload,
@@ -989,6 +989,16 @@ export async function verifyAsymmetricEnvelopeSignature(
 	const pinningStore = resolvePinningStoreOrThrow(providerLabel, options, defaults)
 
 	const verifyKey = options?.senderVerifyPublicKey ?? defaults?.senderVerifyPublicKey
+	const hasSenderPinEntityId =
+		options?.senderPinEntityId !== undefined ||
+		defaults?.senderPinEntityId !== undefined
+
+	if (hasSenderPinEntityId && !verifyKey) {
+		throw new Error(
+			`[${providerLabel}] ERR_SENDER_SIGNATURE_KEY_MISSING: senderVerifyPublicKey is required when senderPinEntityId is configured.`
+		)
+	}
+
 	const explicitRequire = options?.requireSenderSignature ?? defaults?.requireSenderSignature
 	// Fail closed by default: configuring senderVerifyPublicKey automatically enforces
 	// mandatory signature verification without requiring requireSenderSignature: true.
