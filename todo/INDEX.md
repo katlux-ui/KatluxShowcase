@@ -84,6 +84,10 @@
 | `[TASK-301-03]` | `[x] CLOSED` | `pre-opensource` | @katlux/mcp-workflow | Add idempotent migration command and backfill existing active tasks | [TASK-301-03](tasks/TASK-301-03-add-idempotent-migration-command-and-backfill-existing-active-ta.md) |
 | `[TASK-301-04]` | `[x] CLOSED` | `pre-opensource` | @katlux/mcp-workflow | Update @katlux/mcp-workflow docs, skills, and CLI help for console task management | [TASK-301-04](tasks/TASK-301-04-update-katlux-mcp-workflow-docs-skills-and-cli-help-for-console.md) |
 | `[TASK-302]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Align CFlatClientDataProvider batchProgress with cumulative fetched count and evaluate sparse array copying under maxCachedBatches eviction | [TASK-302](tasks/TASK-302-align-cflatclientdataprovider-batchprogress-with-cumulative-fetc.md) |
+| `[TASK-303]` | `[ ] TODO` | `post-opensource` | `@katlux/toolkit` | Umbrella: Support subtree-level unselectedRows exclusions for large tree parent selections | [TASK-303](tasks/TASK-303-umbrella-support-subtree-level-unselectedrows-exclusions-for-lar.md) |
+| `[TASK-303-01]` | `[ ] TODO` | `post-opensource` | `@katlux/toolkit` | Implement subtree-level unselectedRows exclusions in treeSelectionHelpers and useVirtualDataset | [TASK-303-01](tasks/TASK-303-01-implement-subtree-level-unselectedrows-exclusions-in-treeselecti.md) |
+| `[TASK-303-02]` | `[ ] TODO` | `post-opensource` | `@katlux/toolkit` & `@katlux/preset-modern` | Update KDatatable and KBulkActions presets for subtree-level unselectedRows | [TASK-303-02](tasks/TASK-303-02-update-kdatatable-and-kbulkactions-presets-for-subtree-level-uns.md) |
+| `[TASK-303-03]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-helper` & showcase docs/skills | Document subtree-level unselectedRows exclusions in showcase docs, MCP manifests, and skills | [TASK-303-03](tasks/TASK-303-03-document-subtree-level-unselectedrows-exclusions-in-showcase-doc.md) |
 
 ---
 

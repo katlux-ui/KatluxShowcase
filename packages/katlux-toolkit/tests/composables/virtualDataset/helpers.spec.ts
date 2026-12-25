@@ -136,6 +136,16 @@ describe('virtualDataset helpers branch coverage', () => {
 			})
 			expect(evalFn(cyclicRows[0])).toEqual({ selected: true, indeterminate: false })
 			expect(evalFn(cyclicRows[1])).toEqual({ selected: false, indeterminate: true })
+
+			// Partially loaded parent with directSelected and an unselected loaded child reports indeterminate
+			const partialEval = createTreeSelectionEvaluator({
+				graph: partialGraph,
+				dp: serverDp,
+				selectAllActive: false,
+				selectedRowIds: new Set([10]),
+				unselectedRowIds: new Set(),
+			})
+			expect(partialEval(partialRows[0])).toEqual({ selected: false, indeterminate: true })
 		})
 	})
 
