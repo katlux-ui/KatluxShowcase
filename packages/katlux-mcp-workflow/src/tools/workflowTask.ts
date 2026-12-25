@@ -7,6 +7,7 @@ import {
 	DEFAULT_TEST_SCRIPTS,
 	getPinnedServerRoot,
 	isDescendantOf,
+	MAX_SAFE_EXEC_TIMEOUT_MS,
 	resolveAllowExecEnv,
 	safeExec,
 	toCanonical,
@@ -295,7 +296,7 @@ function runCompletionGates(
 			command: 'npm',
 			args: ['run', script],
 			cwd: pinnedRoot,
-			timeoutMs: process.env.KATLUX_MCP_EXEC_TIMEOUT_MS ? undefined : 300_000
+			timeoutMs: process.env.KATLUX_MCP_EXEC_TIMEOUT_MS ? undefined : MAX_SAFE_EXEC_TIMEOUT_MS
 		})
 		if (!res.ok) {
 			if (res.securityBlocked || res.rateLimited) {
