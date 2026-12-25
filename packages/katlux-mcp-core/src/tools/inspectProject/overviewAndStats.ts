@@ -5,7 +5,7 @@
 import { basename } from 'node:path'
 import { getProjectPackageInfo } from './helpers.js'
 import { buildWorkspacePackageSummary } from '../../introspection/packageAndCycleAnalysis.js'
-import type { IWorkspaceIndex } from '../../introspection/types.js'
+import type { IWorkspaceIndex } from '@katlux/mcp-core/types'
 
 export function handleOverview(index: IWorkspaceIndex, format: 'text' | 'json'): string {
 	const { frameworks, katluxPackages } = getProjectPackageInfo(index.root)

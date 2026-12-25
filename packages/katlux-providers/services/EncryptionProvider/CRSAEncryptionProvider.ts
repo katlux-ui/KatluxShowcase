@@ -56,6 +56,10 @@ export class CRSAEncryptionProvider extends AEncryptionProvider<IRsaKeyMaterial,
 	private publicKey?: CryptoKey
 	private privateKey?: CryptoKey
 
+	protected override _allowsAsymmetricKeyPair(): boolean {
+		return true
+	}
+
 	protected override _getDefaultFallbackKey(): TKeyProvider | IKeyPair | undefined {
 		return this.privateKey
 	}

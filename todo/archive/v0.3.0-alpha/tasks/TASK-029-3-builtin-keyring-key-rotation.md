@@ -1,16 +1,27 @@
-# [TASK-029-3] Built-in Keyring & Multi-Key Rotation Manager (`keys`, `activeKid`, `allowedKids`)
+# [TASK-029-03] Built-in Keyring & Multi-Key Rotation Manager (`keys`, `activeKid`, `allowedKids`)
 
-- **Status**: `[x] COMPLETED`
+- **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium / Recommended)`
-- **Parent Epic**: [`TASK-029`](./TASK-029-rogue-admin-crypto-hardening-epic.md)
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` (`EncryptionProvider`, `AEncryptionProvider`, `types.ts`)
+- **Parent Task**: `TASK-029`
 - **Assignee**: Unassigned
-- **Source Reference**: Security Review Item K3
 
 ---
 
-## Rogue-Admin Threat Model & Gaps Closed
+## 1. Objective
+
+_No objective provided._
+
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Rogue-Admin Threat Model & Gaps Closed
 
 In database systems supporting long-term encryption, cryptographic keys must rotate periodically (e.g. annual key rotation or re-keying after team membership changes).
 - Currently, `IProviderEncryptionOptions` only accepts a single `key` or dynamic function. Supporting multiple active/legacy keys required consumer applications to write complex custom provider wrappers.
@@ -21,7 +32,7 @@ In database systems supporting long-term encryption, cryptographic keys must rot
 
 ---
 
-## Technical Specification & API Changes
+## 4. Technical Specification & API Changes
 
 ### 1. Type Definitions (`types.ts`)
 Extend `IProviderEncryptionOptions` and `IEncryptionContext`:
@@ -70,16 +81,18 @@ export interface IProviderEncryptionOptions {
 
 ---
 
-## Acceptance Criteria
+## 5. Verification
+
+- Test file: `packages/katlux-providers/services/EncryptionProvider/builtin-keyring.spec.ts`
+- Command: `npx vitest run packages/katlux-providers/services/EncryptionProvider/builtin-keyring.spec.ts`
+
+---
+
+## 6. Acceptance Criteria
+
 - [x] Specifying `keys: { [kid]: key }` and `activeKid` automatically tags outbound encrypted envelopes with `kid: activeKid`.
 - [x] Payloads encrypted with legacy `kid` (e.g. `kid: 'v1'`) decrypt successfully using the corresponding key from `keys`.
 - [x] Envelopes carrying an unknown or unregistered `kid` are rejected with a clear security error.
 - [x] Multi-key warmup resolves all keys concurrently without race conditions.
 - [x] Works identically across `CWebCryptoEncryptionProvider` and `CNodeCryptoEncryptionProvider`.
 - [x] Unit & integration tests in `packages/katlux-providers/services/EncryptionProvider/builtin-keyring.spec.ts`.
-
----
-
-## Verification
-- Test file: `packages/katlux-providers/services/EncryptionProvider/builtin-keyring.spec.ts`
-- Command: `npx vitest run packages/katlux-providers/services/EncryptionProvider/builtin-keyring.spec.ts`

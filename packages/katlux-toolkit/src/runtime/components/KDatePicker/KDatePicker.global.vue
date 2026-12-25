@@ -27,6 +27,8 @@ const {
 	maskedModel,
 	calendarShow,
 	calendarDay,
+	calendarMin,
+	calendarMax,
 	effectiveMask,
 	effectivePlaceholder,
 	quickPresets,
@@ -51,8 +53,8 @@ const templateProps = computed(() => ({
 	showClear: props.showClear,
 	definedDays: props.definedDays,
 	markedDays: props.markedDays,
-	min: props.min,
-	max: props.max,
+	min: calendarMin.value,
+	max: calendarMax.value,
 	textboxClicked,
 	onClear: handleClear,
 	dateSelected: handleDateSelected,
@@ -67,9 +69,17 @@ const templateProps = computed(() => ({
 	applyQuickPreset,
 }))
 
+let suppressNextEmptyEmit = false
+
 const handleClear = () => {
 	const clearedVal = props.range ? [] : ''
-	_date.value = clearedVal
+	const willChange = props.range
+		? !Array.isArray(_date.value) || _date.value.length > 0
+		: _date.value !== ''
+	if (willChange) {
+		suppressNextEmptyEmit = true
+		_date.value = clearedVal
+	}
 	maskedModel.value = ''
 	emitDateValueUpdate(clearedVal)
 }
@@ -98,6 +108,10 @@ const isEmptyDateValue = (val: unknown): boolean => {
 watch(_date, (newDate, oldDate) => {
 	if (Array.isArray(newDate)) {
 		if (isEmptyDateValue(newDate)) {
+			if (suppressNextEmptyEmit) {
+				suppressNextEmptyEmit = false
+				return
+			}
 			const hadPropValue = !isEmptyDateValue(props.modelValue) || !isEmptyDateValue(props.day)
 			const hadUncontrolledValue = props.modelValue === undefined && props.day === undefined && !isEmptyDateValue(oldDate)
 			if (hadPropValue || hadUncontrolledValue) {
@@ -113,6 +127,10 @@ watch(_date, (newDate, oldDate) => {
 		}
 	} else {
 		if (isEmptyDateValue(newDate)) {
+			if (suppressNextEmptyEmit) {
+				suppressNextEmptyEmit = false
+				return
+			}
 			const hadPropValue = !isEmptyDateValue(props.modelValue) || !isEmptyDateValue(props.day)
 			const hadUncontrolledValue = props.modelValue === undefined && props.day === undefined && !isEmptyDateValue(oldDate)
 			if (hadPropValue || hadUncontrolledValue) {

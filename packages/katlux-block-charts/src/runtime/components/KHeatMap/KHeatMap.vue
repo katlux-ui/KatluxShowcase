@@ -56,7 +56,7 @@ import { useChartCanvas } from '../../composables/useChartCanvas'
 import { useChartExport } from '../../composables/useChartExport'
 import { cleanNumber, safeMax, safeMin } from '../../composables/chartUtils'
 import { isChartProviderLoading } from '../../utils/canvasDrawHelpers'
-import type { TChartDataProviderInput, TChartRecord } from '../../types/chart'
+import type { TChartDataProviderInput, TChartRecord } from '../../../../types'
 
 const props = withDefaults(defineProps<{
 	dataProvider?: TChartDataProviderInput
@@ -291,6 +291,11 @@ onMounted(async () => {
 })
 
 const onMouseMove = (e: MouseEvent) => {
+	if (dataError.value) {
+		setHovered(-1)
+		hideTooltip()
+		return
+	}
 	const rect = containerRef.value?.getBoundingClientRect()
 	if (!rect) return
 	const mx = e.clientX - rect.left

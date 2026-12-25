@@ -6,6 +6,5 @@
  * - `./types/cache`: ECacheStrategy, ICacheEntry, ICacheQuotaOptions, ICookieCacheOptions
  * - `./types/request`: IRequestOptions, EQueueStorage, IQueuedOperation, etc.
  * - `./types/tree`: ITreeNode, ITreeDataProvider, TTreePageDataHandler, etc.
- * - `./types/product`: KProductItemData, KProductRowAction
  */
 export * from './types/index'

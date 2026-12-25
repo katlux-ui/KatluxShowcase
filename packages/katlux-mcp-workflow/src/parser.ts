@@ -1,10 +1,11 @@
-import {
-	CANONICAL_TASK_STATUSES,
-	type IParsedTask,
-	type ITaskCriterion,
-	type ITaskExtraSection,
-	type TCanonicalTaskStatus
-} from './types.js'
+import { CANONICAL_TASK_STATUSES } from './constants.js'
+import type {
+	IParsedTask,
+	ISubtaskEntry,
+	ITaskCriterion,
+	ITaskExtraSection,
+	TCanonicalTaskStatus
+} from '@katlux/mcp-workflow/types'
 
 const TODAY_ISO = () => new Date().toISOString().slice(0, 10)
 
@@ -158,6 +159,35 @@ function extractBacktickFilePaths(content: string): string[] {
 	return Array.from(found)
 }
 
+function parseSubtaskItems(lines: string[]): ISubtaskEntry[] {
+	const items: ISubtaskEntry[] = []
+	for (const line of lines) {
+		const m = line.match(
+			/^\s*[-*]\s+\[([ xX~])\]\s+(?:\*\*|`)?((?:TASK|DEBT|BUG|FEAT|RFC)-\d+(?:-\d+)?)(?:\*\*|`)?\s*(?:[:\-–—]\s*|\s+)(.+?)(?:\s+\(`([^`]+)`\))?\s*$/i
+		)
+		if (m) {
+			const marker = m[1].toLowerCase()
+			const rawStatus = m[4]
+			const normalized = normalizeTaskStatus(rawStatus)
+			const fallbackStatus: TCanonicalTaskStatus =
+				marker === 'x' ? '[x] CLOSED' : marker === '~' ? '[~] IN PROGRESS' : '[ ] TODO'
+			items.push({
+				id: m[2].toUpperCase(),
+				title: m[3].trim(),
+				status: normalized || fallbackStatus
+			})
+		}
+	}
+	return items
+}
+
+function subtaskStatusCheckbox(status: string): string {
+	const normalized = normalizeTaskStatus(status)
+	if (normalized === '[x] CLOSED') return 'x'
+	if (normalized === '[~] IN PROGRESS') return '~'
+	return ' '
+}
+
 function parseChecklistItems(lines: string[]): ITaskCriterion[] {
 	const items: ITaskCriterion[] = []
 	for (const line of lines) {
@@ -282,6 +312,8 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 	const milestone = extractMeta(['Target Milestone', 'Milestone'])
 	const component = extractMeta(['Component / Package', 'Component', 'Package'], false)
 	const assignee = extractMeta(['Assignee'])
+	const rawParentId = extractMeta(['Parent Task', 'Parent', 'parentId'])
+	const parentId = rawParentId ? extractIdParts(rawParentId).id.toUpperCase() : undefined
 	const rawStatus = extractMeta(['Status'])
 
 	if (!rawStatus) {
@@ -303,6 +335,7 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 	let problem = ''
 	let scope = ''
 	let acceptanceCriteria: ITaskCriterion[] = []
+	let subtasks: ISubtaskEntry[] | undefined
 	const extraSections: ITaskExtraSection[] = []
 
 	let hasProblemSection = false
@@ -359,6 +392,11 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 		} else if (!hasAcceptanceSection && normalizedHeading === 'acceptance criteria') {
 			acceptanceCriteria = parseChecklistItems(cleanedContent.split(/\r?\n/))
 			hasAcceptanceSection = true
+		} else if (normalizedHeading === 'subtasks') {
+			const parsedSubtasks = parseSubtaskItems(cleanedContent.split(/\r?\n/))
+			if (parsedSubtasks.length > 0) {
+				subtasks = parsedSubtasks
+			}
 		} else {
 			extraSections.push({ heading: sec.heading, body: cleanedContent })
 		}
@@ -402,6 +440,8 @@ export function parseTaskMarkdown(rawContent: string, filePath: string, relPath:
 		milestone,
 		component,
 		assignee,
+		...(parentId ? { parentId } : {}),
+		...(subtasks ? { subtasks } : {}),
 		problem,
 		scope,
 		acceptanceCriteria,
@@ -427,6 +467,7 @@ export function serializeCanonicalTask(task: IParsedTask): string {
 	if (task.milestone) metaLines.push(`- **Target Milestone**: \`${task.milestone.replace(/^`+|`+$/g, '')}\``)
 	if (task.component) metaLines.push(`- **Component / Package**: ${task.component}`)
 	if (task.type) metaLines.push(`- **Type**: \`${task.type}\``)
+	if (task.parentId) metaLines.push(`- **Parent Task**: \`${task.parentId}\``)
 	if (task.dependencies) metaLines.push(`- **Related Tasks**: ${task.dependencies}`)
 	metaLines.push(`- **Assignee**: ${task.assignee || 'Unassigned'}`)
 	if (task.createdAt) metaLines.push(`- **Created At**: ${task.createdAt}`)
@@ -454,6 +495,15 @@ export function serializeCanonicalTask(task: IParsedTask): string {
 	for (const sec of task.extraSections || []) {
 		const cleanHeading = sec.heading.replace(/^\d+\.\s*/, '').trim()
 		blocks.push('', '---', '', `## ${sectionNum}. ${cleanHeading}`, '', sec.body.trim())
+		sectionNum++
+	}
+
+	if (task.subtasks && task.subtasks.length > 0) {
+		blocks.push('', '---', '', `## ${sectionNum}. Subtasks`, '')
+		for (const sub of task.subtasks) {
+			const canonicalSubStatus = normalizeTaskStatus(sub.status) || '[ ] TODO'
+			blocks.push(`- [${subtaskStatusCheckbox(canonicalSubStatus)}] **${sub.id}**: ${sub.title} (\`${canonicalSubStatus}\`)`)
+		}
 		sectionNum++
 	}
 

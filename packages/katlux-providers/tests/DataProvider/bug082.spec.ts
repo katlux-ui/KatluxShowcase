@@ -85,7 +85,7 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 
 			const capturedFilters: any[] = []
 			const mockFetch = vi.fn().mockImplementation(async (_url: string, opts: any) => {
-				const query = opts?.query ?? {}
+				const query = opts?.body ?? opts?.query ?? {}
 				capturedFilters.push(query.filter)
 				const pageNumber = Number(query.pageNumber ?? 1)
 				const pageSize = Number(query.pageSize ?? 10)
@@ -168,7 +168,7 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 					return { ok: true }
 				}
 				const db = await buildDb()
-				const sentTrigrams: string[] | undefined = opts?.query?.filter?.field?.name_trigrams
+				const sentTrigrams: string[] | undefined = (opts?.body ?? opts?.query)?.filter?.field?.name_trigrams
 				const matching = Array.isArray(sentTrigrams)
 					? db.filter(e => serverMatchesTrigramFilter(e.trigrams, sentTrigrams))
 					: db
@@ -209,7 +209,7 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 		})
 	})
 
-	describe('2. CFlatServerDataProvider Pagination Refill, loadMore, fetchAll & Virtual Scroll', () => {
+	describe('2. CFlatServerDataProvider Pagination Refill, nextPage, fetchAll & Virtual Scroll', () => {
 		it('refills under-filled pages across multiple server pages and updates rowCount accurately', async () => {
 			const cipher = new CWebCryptoEncryptionProvider(AES_KEY)
 
@@ -362,8 +362,9 @@ describe('BUG-082: Server Data Providers Post-Decryption Verification for Trigra
 
 			const capturedQueries: any[] = []
 			const mockFetch = vi.fn().mockImplementation(async (_url: string, opts: any) => {
-				capturedQueries.push(opts?.query)
-				const sentTrigrams: string[] | undefined = opts?.query?.filter?.field?.name_trigrams
+				const payload = opts?.body ?? opts?.query
+				capturedQueries.push(payload)
+				const sentTrigrams: string[] | undefined = payload?.filter?.field?.name_trigrams
 				if (!Array.isArray(sentTrigrams)) {
 					return { rows: encryptedNodes.map(e => e.row), rowCount: encryptedNodes.length }
 				}

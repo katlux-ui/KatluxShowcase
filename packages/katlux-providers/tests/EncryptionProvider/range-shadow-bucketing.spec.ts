@@ -24,9 +24,9 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 		const sampleTimestampSec = Math.floor(sampleTimestampMs / 1000)
 
 		it('computes year granularity bucket keys from ISO strings and timestamps', () => {
-			expect(computeDateBucket(sampleIso, 'year')).toBe('2026')
-			expect(computeDateBucket(sampleTimestampMs, 'year')).toBe('2026')
-			expect(computeDateBucket(sampleTimestampSec, 'year')).toBe('2026')
+			expect(computeDateBucket(sampleIso, 'year', { sensitivity: 'standard' })).toBe('2026')
+			expect(computeDateBucket(sampleTimestampMs, 'year', { sensitivity: 'standard' })).toBe('2026')
+			expect(computeDateBucket(sampleTimestampSec, 'year', { sensitivity: 'standard' })).toBe('2026')
 
 			const range = getDateBucketRange('2026', 'year')
 			expect(range).not.toBeNull()
@@ -35,11 +35,11 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 		})
 
 		it('computes quarter granularity bucket keys (Q1..Q4)', () => {
-			expect(computeDateBucket('2026-01-10', 'quarter')).toBe('2026-Q1')
-			expect(computeDateBucket('2026-03-31', 'quarter')).toBe('2026-Q1')
-			expect(computeDateBucket('2026-04-01', 'quarter')).toBe('2026-Q2')
-			expect(computeDateBucket('2026-07-15', 'quarter')).toBe('2026-Q3')
-			expect(computeDateBucket('2026-12-25', 'quarter')).toBe('2026-Q4')
+			expect(computeDateBucket('2026-01-10', 'quarter', { sensitivity: 'standard' })).toBe('2026-Q1')
+			expect(computeDateBucket('2026-03-31', 'quarter', { sensitivity: 'standard' })).toBe('2026-Q1')
+			expect(computeDateBucket('2026-04-01', 'quarter', { sensitivity: 'standard' })).toBe('2026-Q2')
+			expect(computeDateBucket('2026-07-15', 'quarter', { sensitivity: 'standard' })).toBe('2026-Q3')
+			expect(computeDateBucket('2026-12-25', 'quarter', { sensitivity: 'standard' })).toBe('2026-Q4')
 
 			const q1Range = getDateBucketRange('2026-Q1', 'quarter')
 			expect(q1Range!.min).toBe(Date.UTC(2026, 0, 1, 0, 0, 0, 0))
@@ -47,7 +47,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 		})
 
 		it('computes month granularity bucket keys', () => {
-			expect(computeDateBucket(sampleIso, 'month')).toBe('2026-03')
+			expect(computeDateBucket(sampleIso, 'month', { sensitivity: 'standard' })).toBe('2026-03')
 			const monthRange = getDateBucketRange('2026-03', 'month')
 			expect(monthRange!.min).toBe(Date.UTC(2026, 2, 1, 0, 0, 0, 0))
 			expect(monthRange!.max).toBe(Date.UTC(2026, 3, 1, 0, 0, 0, 0) - 1)
@@ -55,7 +55,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 
 		it('computes ISO week granularity bucket keys when explicitly opted in', () => {
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-			const weekKey = computeDateBucket(sampleIso, 'week', { allowNarrowGranularity: true })
+			const weekKey = computeDateBucket(sampleIso, 'week', { sensitivity: 'standard', allowNarrowGranularity: true })
 			expect(weekKey).toMatch(/^2026-W\d{2}$/)
 			const weekRange = getDateBucketRange(weekKey!, 'week')
 			expect(weekRange).not.toBeNull()
@@ -65,7 +65,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 
 		it('computes day granularity bucket keys when explicitly opted in', () => {
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-			expect(computeDateBucket(sampleIso, 'day', { allowNarrowGranularity: true })).toBe('2026-03-15')
+			expect(computeDateBucket(sampleIso, 'day', { sensitivity: 'standard', allowNarrowGranularity: true })).toBe('2026-03-15')
 			const dayRange = getDateBucketRange('2026-03-15', 'day')
 			expect(dayRange!.min).toBe(Date.UTC(2026, 2, 15, 0, 0, 0, 0))
 			expect(dayRange!.max).toBe(Date.UTC(2026, 2, 15, 23, 59, 59, 999))
@@ -73,7 +73,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 		})
 
 		it('resolves date bucket candidates across operators', () => {
-			const config = { type: 'date' as const, granularity: 'quarter' as const }
+			const config = { type: 'date' as const, granularity: 'quarter' as const, sensitivity: 'standard' as const }
 			const known = ['2026-Q1', '2026-Q2', '2026-Q3', '2026-Q4', '2027-Q1']
 
 			const greaterThanMarch = resolveBucketsForRange('>', '2026-03-15', config, known)
@@ -97,16 +97,16 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 
 	describe('2. Numeric Stepped Bucketing', () => {
 		it('computes deterministic stepped bucket keys with fixed intervals', () => {
-			expect(computeSteppedBucket(82500, 25000)).toBe('75000-99999')
-			expect(computeSteppedBucket(0, 10000)).toBe('0-9999')
-			expect(computeSteppedBucket(9999, 10000)).toBe('0-9999')
-			expect(computeSteppedBucket(10000, 10000)).toBe('10000-19999')
-			expect(computeSteppedBucket(24500, 10000)).toBe('20000-29999')
+			expect(computeSteppedBucket(82500, 25000, 0, { sensitivity: 'standard' })).toBe('75000-99999')
+			expect(computeSteppedBucket(0, 10000, 0, { sensitivity: 'standard' })).toBe('0-9999')
+			expect(computeSteppedBucket(9999, 10000, 0, { sensitivity: 'standard' })).toBe('0-9999')
+			expect(computeSteppedBucket(10000, 10000, 0, { sensitivity: 'standard' })).toBe('10000-19999')
+			expect(computeSteppedBucket(24500, 10000, 0, { sensitivity: 'standard' })).toBe('20000-29999')
 		})
 
 		it('supports custom base minimum threshold', () => {
-			expect(computeSteppedBucket(55000, 25000, 50000)).toBe('50000-74999')
-			expect(computeSteppedBucket(78000, 25000, 50000)).toBe('75000-99999')
+			expect(computeSteppedBucket(55000, 25000, 50000, { sensitivity: 'standard' })).toBe('50000-74999')
+			expect(computeSteppedBucket(78000, 25000, 50000, { sensitivity: 'standard' })).toBe('75000-99999')
 		})
 
 		it('resolves interval ranges correctly', () => {
@@ -115,7 +115,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 		})
 
 		it('resolves eligible buckets for range queries on stepped bucketing', () => {
-			const config = { type: 'stepped' as const, step: 25000 }
+			const config = { type: 'stepped' as const, step: 25000, sensitivity: 'standard' as const }
 			const known = ['0-24999', '25000-49999', '50000-74999', '75000-99999', '100000-124999']
 
 			const gt82k = resolveBucketsForRange('>', 82000, config, known)
@@ -142,14 +142,14 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 		const thresholds = [0, 25000, 50000, 100000, 250000, 500000]
 
 		it('maps values into discrete threshold ranges', () => {
-			expect(computeTierBucket(-100, thresholds)).toBe('<0')
-			expect(computeTierBucket(0, thresholds)).toBe('0-24999')
-			expect(computeTierBucket(15000, thresholds)).toBe('0-24999')
-			expect(computeTierBucket(35000, thresholds)).toBe('25000-49999')
-			expect(computeTierBucket(75000, thresholds)).toBe('50000-99999')
-			expect(computeTierBucket(120000, thresholds)).toBe('100000-249999')
-			expect(computeTierBucket(300000, thresholds)).toBe('250000-499999')
-			expect(computeTierBucket(600000, thresholds)).toBe('>=500000')
+			expect(computeTierBucket(-100, thresholds, { sensitivity: 'standard' })).toBe('<0')
+			expect(computeTierBucket(0, thresholds, { sensitivity: 'standard' })).toBe('0-24999')
+			expect(computeTierBucket(15000, thresholds, { sensitivity: 'standard' })).toBe('0-24999')
+			expect(computeTierBucket(35000, thresholds, { sensitivity: 'standard' })).toBe('25000-49999')
+			expect(computeTierBucket(75000, thresholds, { sensitivity: 'standard' })).toBe('50000-99999')
+			expect(computeTierBucket(120000, thresholds, { sensitivity: 'standard' })).toBe('100000-249999')
+			expect(computeTierBucket(300000, thresholds, { sensitivity: 'standard' })).toBe('250000-499999')
+			expect(computeTierBucket(600000, thresholds, { sensitivity: 'standard' })).toBe('>=500000')
 		})
 
 		it('resolves tier ranges correctly', () => {
@@ -159,7 +159,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 		})
 
 		it('resolves eligible tier buckets for range queries without knownBuckets parameter', () => {
-			const config = { type: 'tier' as const, thresholds }
+			const config = { type: 'tier' as const, thresholds, sensitivity: 'standard' as const }
 			const gt80k = resolveBucketsForRange('>', 80000, config)
 			expect(gt80k.has('0-24999')).toBe(false)
 			expect(gt80k.has('25000-49999')).toBe(false)
@@ -173,8 +173,8 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 		it('indexes rows into shadow buckets and intersects candidate record IDs', async () => {
 			const index = new CSearchIndex('test-hmac-key', ['salary', 'birthDate'], {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true },
-					birthDate: { type: 'date', granularity: 'year', allowSensitiveBucket: true }
+					salary: { type: 'stepped', step: 25000, sensitivity: 'financial', allowSensitiveBucket: true },
+					birthDate: { type: 'date', granularity: 'year', sensitivity: 'sensitiveDate', allowSensitiveBucket: true }
 				}
 			})
 
@@ -216,7 +216,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 		it('supports pre-computed bucket columns on encrypted envelope rows', async () => {
 			const index = new CSearchIndex('test-hmac-key', ['salary'], {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true }
+					salary: { type: 'stepped', step: 25000, sensitivity: 'financial', allowSensitiveBucket: true }
 				}
 			})
 
@@ -258,7 +258,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 					hmacKey,
 					fields: ['name', 'salary'],
 					rangeBuckets: {
-						salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true }
+						salary: { type: 'stepped', step: 25000, sensitivity: 'financial', allowSensitiveBucket: true }
 					}
 				}
 			})
@@ -311,7 +311,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 					hmacKey,
 					fields: ['salary'],
 					rangeBuckets: {
-						salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true }
+						salary: { type: 'stepped', step: 25000, sensitivity: 'financial', allowSensitiveBucket: true }
 					}
 				}
 			})
@@ -344,7 +344,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 					key: passphrase,
 					fields: ['salary'],
 					rangeBuckets: {
-						salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true }
+						salary: { type: 'stepped', step: 25000, sensitivity: 'financial', allowSensitiveBucket: true }
 					}
 				}
 			})
@@ -364,37 +364,37 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 		})
 
 		it('rejects narrow stepped bucket widths (<= 1, < DEFAULT_MIN_BUCKET_STEP, invalid <= 0 / NaN)', () => {
-			expect(() => computeSteppedBucket(50000, 1)).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
-			expect(() => computeSteppedBucket(50000, 10)).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
-			expect(() => computeSteppedBucket(50000, 0)).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
-			expect(() => computeSteppedBucket(50000, -50)).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
-			expect(() => computeSteppedBucket(50000, Number.NaN)).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
-			expect(() => computeRangeBucket(50000, { type: 'stepped', step: 5 }, 'score')).toThrow(
+			expect(() => computeSteppedBucket(50000, 1, 0, { sensitivity: 'standard' })).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+			expect(() => computeSteppedBucket(50000, 10, 0, { sensitivity: 'standard' })).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+			expect(() => computeSteppedBucket(50000, 0, 0, { sensitivity: 'standard' })).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+			expect(() => computeSteppedBucket(50000, -50, 0, { sensitivity: 'standard' })).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+			expect(() => computeSteppedBucket(50000, Number.NaN, 0, { sensitivity: 'standard' })).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+			expect(() => computeRangeBucket(50000, { type: 'stepped', step: 5, sensitivity: 'standard' }, 'score')).toThrow(
 				/ERR_BUCKET_STEP_TOO_NARROW/
 			)
 			expect(() =>
-				resolveBucketsForRange(EDataFilterOperator.GreaterThan, 100, { type: 'stepped', step: 10 }, undefined, 'score')
+				resolveBucketsForRange(EDataFilterOperator.GreaterThan, 100, { type: 'stepped', step: 10, sensitivity: 'standard' }, undefined, 'score')
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 		})
 
 		it('rejects stepped widths below custom minStep or minBucketWidth', () => {
 			expect(() =>
-				computeRangeBucket(1000, { type: 'stepped', step: 200, minBucketWidth: 500 }, 'amount')
+				computeRangeBucket(1000, { type: 'stepped', step: 200, minBucketWidth: 500, sensitivity: 'standard' }, 'amount')
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 
 			expect(() =>
-				validateRangeBucketConfig({ type: 'stepped', step: 50, minStep: 100 }, 'amount')
+				validateRangeBucketConfig({ type: 'stepped', step: 50, minStep: 100, sensitivity: 'standard' }, 'amount')
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 		})
 
 		it('rejects narrow tier threshold gaps unless allowNarrowStep or custom minStep is provided', () => {
-			expect(() => computeTierBucket(15, [0, 10, 20])).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+			expect(() => computeTierBucket(15, [0, 10, 20], { sensitivity: 'standard' })).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 			expect(() =>
-				computeRangeBucket(15, { type: 'tier', thresholds: [0, 10, 20] }, 'rank')
+				computeRangeBucket(15, { type: 'tier', thresholds: [0, 10, 20], sensitivity: 'standard' }, 'rank')
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 
 			// Positive: broad tier bands succeed cleanly
-			expect(computeTierBucket(35000, [0, 25000, 50000])).toBe('25000-49999')
+			expect(computeTierBucket(35000, [0, 25000, 50000], { sensitivity: 'standard' })).toBe('25000-49999')
 		})
 
 		it('rejects narrow range bucket configs in CSearchIndex, rewriteEncryptedFilters, and CFlatClientDataProvider', async () => {
@@ -411,7 +411,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 				() =>
 					new CSearchIndex('debt042-hmac-key', ['salary'], {
 						rangeBuckets: {
-							salary: { type: 'stepped', step: 1, allowSensitiveBucket: true }
+							salary: { type: 'stepped', step: 1, sensitivity: 'financial', allowSensitiveBucket: true }
 						}
 					})
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
@@ -419,7 +419,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 			const idx = new CSearchIndex('debt042-hmac-key', [])
 			expect(() =>
 				idx.setRangeBuckets({
-					amount: { type: 'stepped', step: 10 }
+					amount: { type: 'stepped', step: 10, sensitivity: 'standard' }
 				})
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 
@@ -428,7 +428,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 					{ field: { amount: 50000 }, operator: EDataFilterOperator.GreaterThan, active: true },
 					{
 						rangeBuckets: {
-							amount: { type: 'stepped', step: 10 }
+							amount: { type: 'stepped', step: 10, sensitivity: 'standard' }
 						}
 					}
 				)
@@ -444,7 +444,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 							hmacKey: 'debt042-hmac-key',
 							fields: ['amount'],
 							rangeBuckets: {
-								amount: { type: 'stepped', step: 1 }
+								amount: { type: 'stepped', step: 1, sensitivity: 'standard' }
 							}
 						}
 					})
@@ -454,13 +454,13 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 		it('allows valid widths >= DEFAULT_MIN_BUCKET_STEP and sensitive opt-in within policy floors cleanly without warning', () => {
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-			expect(computeSteppedBucket(250, 100)).toBe('200-299')
-			expect(computeRangeBucket(27, { type: 'stepped', step: 10, minStep: 10, allowSensitiveBucket: true }, 'age')).toBe('20-29')
+			expect(computeSteppedBucket(250, 100, 0, { sensitivity: 'standard' })).toBe('200-299')
+			expect(computeRangeBucket(27, { type: 'stepped', step: 10, minStep: 10, sensitivity: 'age', allowSensitiveBucket: true }, 'age')).toBe('20-29')
 			expect(
-				computeRangeBucket(75000, { type: 'tier', thresholds: [0, 25000, 50000, 100000], allowSensitiveBucket: true }, 'salary')
+				computeRangeBucket(75000, { type: 'tier', thresholds: [0, 25000, 50000, 100000], sensitivity: 'financial', allowSensitiveBucket: true }, 'salary')
 			).toBe('50000-99999')
 			expect(
-				computeRangeBucket('1990-05-12', { type: 'date', granularity: 'year', allowSensitiveBucket: true }, 'birthDate')
+				computeRangeBucket('1990-05-12', { type: 'date', granularity: 'year', sensitivity: 'sensitiveDate', allowSensitiveBucket: true }, 'birthDate')
 			).toBe('1990')
 
 			expect(warnSpy).not.toHaveBeenCalled()
@@ -472,17 +472,17 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 
 			// Narrow financial bucket (500 < 10000 class floor) throws without allowNarrowStep
 			expect(() =>
-				computeRangeBucket(50500, { type: 'stepped', step: 500, allowSensitiveBucket: true }, 'salary')
+				computeRangeBucket(50500, { type: 'stepped', step: 500, sensitivity: 'financial', allowSensitiveBucket: true }, 'salary')
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 
 			// Narrow date granularity ('month' / 'day') on sensitive date throws without allowNarrowGranularity
 			expect(() =>
-				computeRangeBucket('1990-05-12', { type: 'date', granularity: 'month', allowSensitiveBucket: true }, 'dob')
+				computeRangeBucket('1990-05-12', { type: 'date', granularity: 'month', sensitivity: 'sensitiveDate', allowSensitiveBucket: true }, 'dob')
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 
 			// Explicit opt-in with allowNarrowStep warns and computes
 			expect(
-				computeRangeBucket(50500, { type: 'stepped', step: 10, allowNarrowStep: true, allowSensitiveBucket: true }, 'salary')
+				computeRangeBucket(50500, { type: 'stepped', step: 10, sensitivity: 'financial', allowNarrowStep: true, allowSensitiveBucket: true }, 'salary')
 			).toBe('50500-50509')
 			expect(warnSpy).toHaveBeenCalledTimes(1)
 			expect(warnSpy.mock.calls[0][0]).toMatch(/Narrow shadow bucket width/)
@@ -492,7 +492,7 @@ describe('Encrypted Range Queries & Filtering via Plaintext Shadow Bucketing', (
 			expect(
 				computeRangeBucket(
 					'1990-05-12',
-					{ type: 'date', granularity: 'day', allowNarrowGranularity: true, allowSensitiveBucket: true },
+					{ type: 'date', granularity: 'day', sensitivity: 'sensitiveDate', allowNarrowGranularity: true, allowSensitiveBucket: true },
 					'birthDate'
 				)
 			).toBe('1990-05-12')

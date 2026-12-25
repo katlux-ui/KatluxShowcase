@@ -1,4 +1,5 @@
 import { globalStorage } from "../utils/memoryStorage";
+import { invalidateNitroApiCache } from "../utils/nitroCache";
 import { EDataFilterOperator, type IDataFilter, type TDataRow, CServerSessionCache, CApplicationCache, useFilterLogic } from '@katlux/providers'
 
 const { evaluateFilter } = useFilterLogic()
@@ -54,6 +55,7 @@ export default defineEventHandler(async (event) => {
 		try {
 			await CServerSessionCache.getInstance().removeByPrefix('/api/treeDataList', event)
 			await CApplicationCache.getInstance().removeByPrefix('/api/treeDataList', event)
+			await invalidateNitroApiCache('treeDataList')
 		} catch {
 			// Ignore cache invalidation error
 		}

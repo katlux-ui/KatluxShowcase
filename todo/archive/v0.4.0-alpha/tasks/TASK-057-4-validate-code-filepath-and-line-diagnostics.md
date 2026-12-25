@@ -1,22 +1,28 @@
-# [TASK-057-4] `katlux_validate_code`: `filePath` Input & Line-Numbered Diagnostics
+# [TASK-057-04] `katlux_validate_code`: `filePath` Input & Line-Numbered Diagnostics
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium / Token Efficiency Quick Win)`
-- **Parent Epic**: [`TASK-057`](./TASK-057-mcp-project-introspection-epic.md)
-- **Depends On**: `TASK-057-1` (`assertInspectableRoot`, `safeReadFile`)
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` (`src/tools/validateCode.ts`, `src/index.ts`, `src/types/tools.ts`)
+- **Parent Task**: `TASK-057`
+- **Related Tasks**: `TASK-057-1` (`assertInspectableRoot`, `safeReadFile`)
 - **Assignee**: Unassigned
 
 ---
 
-## 1. Problem
+## 1. Objective
 
 [`validateCode.ts`](../../../../packages/katlux-mcp/src/tools/validateCode.ts#L6-L9) accepts only a raw `code` string. To validate a file that already exists on disk, the AI has to **output the entire file content as tool-call arguments**: hundreds of output tokens, often after already spending input tokens reading it. Diagnostics also don't point to line numbers in the original file, so the AI can't jump straight to the problem.
 
 ---
 
-## 2. Deliverables
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Deliverables
 
 - Add `filePath?: string` (relative to `cwd`) and `cwd?: string`. **Exactly one** of `code` / `filePath` is required (enforced with `zod` refinement).
 - `filePath` is read via `safeReadFile` (TASK-057-1): read confinement, symlink protection and the secret denylist all apply.
@@ -38,7 +44,7 @@
 
 ---
 
-## 3. Acceptance Criteria
+## 4. Acceptance Criteria
 
 - [x] `code` mode behaves exactly as before (existing tests unchanged and passing).
 - [x] `filePath` mode validates fixture `.vue` files (Pug and HTML) with correct original line numbers.
@@ -46,4 +52,3 @@
 - [x] Denylisted paths and symlink escapes are rejected (reuses TASK-057-1 tests' probes).
 - [x] Clean file output is a single line.
 - [x] `npm run ai:check` 0 errors; `npm run ai:test` passes.
-

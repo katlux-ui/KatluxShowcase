@@ -10,6 +10,14 @@
 						.skeleton-line.skeleton-title
 						.skeleton-line.skeleton-price
 
+	//- Error state
+	.error-container(v-else-if="error && isEmpty" role="alert")
+		slot(name="error" :error="error" :retry="retry")
+			.k-product-error-state
+				KIcon(iconname="warning" :width="16" :height="16")
+				span.k-product-error-message {{ formatVirtualErrorMessage(error, t('Failed to load data')) }}
+				KButton(size="small" type="light" @click="retry") {{ t('Retry') }}
+
 	//- Empty state
 	.empty-container(v-else-if="isEmpty")
 		slot(name="empty")
@@ -30,12 +38,21 @@
 	)
 		.k-virtual-spacer.is-top(aria-hidden="true")
 		.list-container
-			template(v-if="$slots.default")
-				slot(v-for="(item, index) in displayProducts" :item="item" :index="startIndex + index")
-			template(v-else)
+			template(v-for="(item, index) in displayProducts")
+				.k-product-error-item(
+					v-if="item?.__error"
+					:key="`err-${startIndex + index}`"
+					:role="isFirstErrorInRun(index) ? 'alert' : undefined"
+				)
+					slot(name="error" :error="item.error ?? error" :item="item" :retry="retry")
+						.k-product-error-state
+							KIcon(iconname="warning" :width="16" :height="16")
+							span.k-product-error-message {{ formatVirtualErrorMessage(item.error ?? error, t('Failed to load data')) }}
+							KButton(size="small" type="light" @click="retry") {{ t('Retry') }}
+				slot(v-else-if="$slots.default" :item="item" :index="startIndex + index")
 				KProductListItem(
-					v-for="(item, index) in displayProducts"
-					:key="item.id || (startIndex + index)"
+					v-else
+					:key="item?.id ?? (startIndex + index)"
 					:item="item"
 					:row-actions="rowActions"
 					:locale="props.locale"
@@ -71,6 +88,7 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
+import { formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'
 import { useKProductListLogic, type KProductListProps, type KProductListEmits } from './KProductList.logic'
 
 const { t } = useKatluxI18n()
@@ -104,6 +122,8 @@ const {
 	containerCssVars,
 	effectiveItemHeight,
 	loading,
+	error,
+	retry,
 	emitPageUpdate
 } = useKProductListLogic(props, emit)
 
@@ -120,6 +140,12 @@ const isEmpty = computed(() => {
 	}
 	return pageRows.value.length === 0
 })
+
+const isFirstErrorInRun = (index: number): boolean => {
+	if (index <= 0) return true
+	const prev = displayProducts.value[index - 1] as { __error?: boolean } | undefined
+	return !prev?.__error
+}
 
 const onKeyDownDown = () => {
 	if (containerRef.value) {
@@ -186,6 +212,20 @@ const onKeyDownUp = () => {
 		padding: 3rem 1rem;
 		color: var(--text-color-muted, #6c757d);
 		font-size: 1rem;
+	}
+
+	.k-product-error-item {
+		grid-column: 1 / -1;
+	}
+
+	.k-product-error-state {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		padding: 1rem;
+		color: var(--danger-color, #dc2626);
+		font-size: 0.9375rem;
 	}
 
 	.k-product-skeleton-card {

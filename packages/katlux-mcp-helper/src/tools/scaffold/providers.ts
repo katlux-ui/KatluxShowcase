@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IScaffoldProviderOptions, ProviderFeature, IMcpToolResult } from '../../types.js'
+import type { IScaffoldProviderOptions, ProviderFeature, IMcpToolResult } from '@katlux/mcp-helper/types'
 
 export const scaffoldProviderSchema = {
 	provider: z
@@ -36,7 +36,7 @@ export function handleScaffoldProvider(args: IScaffoldProviderOptions): IMcpTool
 	const features = new Set<ProviderFeature>(normalizedFeatures as ProviderFeature[])
 	const density = args.density || 'minimal'
 
-	let snippet = ''
+	let snippet: string
 
 	switch (providerName) {
 		case 'CAPIFlatServerDataProvider': {

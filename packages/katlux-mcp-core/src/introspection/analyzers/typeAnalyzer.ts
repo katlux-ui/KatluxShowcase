@@ -3,7 +3,7 @@
  * interfaces, classes, enums, members, and JSDoc @deprecated annotations.
  */
 
-import type { ITypeFact, IProjectMember } from '../types.js'
+import type { ITypeFact, IProjectMember } from '@katlux/mcp-core/types'
 import { blankNonScriptSfcBlocks } from './sfcSections.js'
 import {
 	extractLeadingJsDoc,
@@ -110,9 +110,16 @@ function createTopLevelChecker(maskedContent: string): (offset: number) => boole
 
 export function analyzeTypesAndClasses(
 	relPath: string,
-	content: string
+	content: string,
+	options?: { deadlineMs?: number }
 ): { types: ITypeFact[] } {
+	const deadlineMs = options?.deadlineMs
+	const isTimedOut = (): boolean => deadlineMs !== undefined && Date.now() >= deadlineMs
 	const types: ITypeFact[] = []
+
+	if (isTimedOut()) {
+		return { types }
+	}
 
 	const cleanContent = relPath.endsWith('.vue') ? blankNonScriptSfcBlocks(content) : content
 
@@ -138,6 +145,7 @@ export function analyzeTypesAndClasses(
 	let im: RegExpExecArray | null
 
 	while ((im = interfaceRegex.exec(maskedContent)) !== null) {
+		if (isTimedOut()) return { types }
 		if (isInsideOccupied(im.index)) continue
 
 		const name = im[1]
@@ -166,6 +174,7 @@ export function analyzeTypesAndClasses(
 	let cm: RegExpExecArray | null
 
 	while ((cm = classRegex.exec(maskedContent)) !== null) {
+		if (isTimedOut()) return { types }
 		if (isInsideOccupied(cm.index)) continue
 
 		const name = cm[1]
@@ -402,9 +411,9 @@ export function analyzeTypesAndClasses(
 		const leadingSpace = rest.length - trimmedRest.length
 		const candidateIndex = afterEqIndex + leadingSpace
 
-		let args = ''
+		let args: string
 		let returnType: string | undefined
-		let bodyStartIndex = -1
+		let bodyStartIndex: number
 		let isConciseArrow = false
 
 		if (trimmedRest.startsWith('function')) {
@@ -450,7 +459,7 @@ export function analyzeTypesAndClasses(
 
 		if (bodyStartIndex === -1) continue
 
-		let braceEnd = -1
+		let braceEnd: number
 		if (!isConciseArrow) {
 			braceEnd = findBalancedClose(maskedContent, bodyStartIndex, '{', '}')
 		} else {

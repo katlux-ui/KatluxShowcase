@@ -29,15 +29,11 @@
 
 Reframed replacement for draft TASK-177. Keeps runCheck usable for workflow close gates (instead of breaking ergonomics by disabling by default), while fixing root pinning, timeouts, and untrusted output marking.
 
----
-
-## 4. Notes
-
 Elevated from `post-opensource` to `v0.5.0-opensource` (Wave 2 — MCP `SafeExec` Confinement) to prevent subdirectory `package.json` command hijacking and hung shell processes.
 
 ---
 
-## 5. Acceptance Criteria
+## 4. Acceptance Criteria
 
 - [x] Pin runCheck and runTest execution strictly to the workspace root so cwd cannot target a subdirectory package.json
 - [x] Enforce a strict shell execution timeout and cap batch execution

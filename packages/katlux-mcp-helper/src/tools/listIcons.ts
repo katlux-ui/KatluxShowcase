@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IMcpToolResult } from '../types.js'
+import type { IMcpToolResult } from '@katlux/mcp-helper/types'
 import iconsData from '../data/icons.manifest.json' with { type: 'json' }
 
 export const listIconsSchema = {

@@ -1,4 +1,4 @@
-import type { ScaffoldDensity } from '../../../types.js'
+import type { ScaffoldDensity } from '@katlux/mcp-helper/types'
 
 /** Render a modal CRUD form scaffold for creating an entity. */
 export function renderModalCrudForm(

@@ -38,6 +38,14 @@ Split into single-concern `v0.5.0-opensource` subtasks per `rules.md` and Priori
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Subtasks
+
+- [x] **TASK-147-01**: SECURITY: Fix AES-CBC HMAC framing ambiguity and stream cipher raw-key heuristic (`[x] CLOSED`)
+- [x] **TASK-147-02**: SECURITY: Clear index and signing keys on logout and handle cache decrypt failures (`[x] CLOSED`)
+- [x] **TASK-147-03**: Fix request-context AAD field binding on POST-to-GET and harden AAD URL & pinning store (`[x] CLOSED`)
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] Fix all 8 minor issues listed in the problem description with appropriate unit tests for each.

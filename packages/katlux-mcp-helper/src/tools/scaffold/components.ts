@@ -1,11 +1,10 @@
 import { z } from 'zod'
-import type { IScaffoldComponentOptions, IMcpToolResult } from '../../types.js'
+import type { IScaffoldComponentOptions, IMcpToolResult, SnippetBuilder } from '@katlux/mcp-helper/types'
 import componentsData from '../../data/components.manifest.json' with { type: 'json' }
-import type { SnippetBuilder } from './components/types.js'
 import { dataDisplaySnippets } from './components/dataDisplaySnippets.js'
 import { formAndLayoutSnippets } from './components/formAndLayoutSnippets.js'
 
-export type { ComponentSnippetDef, SnippetBuilder } from './components/types.js'
+export type { ComponentSnippetDef, SnippetBuilder } from '@katlux/mcp-helper/types'
 
 export const scaffoldComponentSchema = {
 	component: z

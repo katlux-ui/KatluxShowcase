@@ -4,7 +4,11 @@ import type {
 	ISignedGrant,
 	IVerifyGrantOptions,
 	IBlindIndexOptions,
-	TKeyProvider
+	TKeyProvider,
+	TBlindIndexSchemeErrorCode,
+	IParsedBlindIndexScheme,
+	IAssertBlindIndexSchemeOptions,
+	IVerifyRowBlindIndexSchemeOptions
 } from '../types'
 import {
 	getSubtleCrypto,
@@ -21,11 +25,34 @@ import {
 import { fromBase64, toBase64 } from './encodingUtils'
 import { normalizeFilterValue, type INormalizeOptions } from '../../utils/normalization'
 
-/** Current blind-index HMAC framing protocol identifier (length-prefixed framing). */
+/**
+ * Current blind-index HMAC framing protocol identifier (length-prefixed framing).
+ *
+ * Framing evolution policy:
+ * - While `'lp1'` is the sole supported framing, `options.framing` may be omitted (defaults to `'lp1'`)
+ *   and every persisted blind-index/trigram column is accompanied by its `*_scheme` metadata column
+ *   (`persistScheme` defaults to `true` in `reencryptBatch` / `reencryptDataset`) without altering
+ *   fixed-width 64-char hex token columns.
+ * - Once a second framing protocol (e.g. `'lp2'`) is introduced, `framing` MUST become required
+ *   (no silent default fallback) or be written directly into every stored token prefix alongside
+ *   mandatory query-time verification, so a framing transition can never silently yield empty results.
+ */
 export const BLIND_INDEX_FRAMING_VERSION = 'lp1' as const
 
 /** Supported blind-index HMAC framing protocol versions. */
 export type TBlindIndexFraming = typeof BLIND_INDEX_FRAMING_VERSION
+
+const VALID_BLIND_INDEX_SCOPES = new Set(['field-type', 'field-type+kid', 'unscoped', 'unscoped+kid'])
+const TAGGED_BLIND_INDEX_TOKEN_RE = /^(?:([A-Za-z0-9._-]+):)?([a-f0-9]{64})$/
+
+function createBlindIndexSchemeError(
+	code: TBlindIndexSchemeErrorCode,
+	message: string
+): Error & { code: TBlindIndexSchemeErrorCode } {
+	const err = new Error(message) as Error & { code: TBlindIndexSchemeErrorCode }
+	err.code = code
+	return err
+}
 
 /**
  * Validates that a blind-index framing identifier is supported.
@@ -34,11 +61,293 @@ export type TBlindIndexFraming = typeof BLIND_INDEX_FRAMING_VERSION
  */
 export function assertSupportedBlindIndexFraming(framing: unknown): void {
 	if (framing !== undefined && framing !== BLIND_INDEX_FRAMING_VERSION) {
-		const err: Error & { code?: string } = new Error(
+		throw createBlindIndexSchemeError(
+			'ERR_BIDX_UNSUPPORTED_FRAMING',
 			`[CKeyManager] ERR_BIDX_UNSUPPORTED_FRAMING: Unsupported blind-index framing "${String(framing)}". Only length-prefixed "${BLIND_INDEX_FRAMING_VERSION}" framing is supported; legacy unframed tokens must be re-indexed from AES-GCM ciphertext via reencryptDataset.`
 		)
-		err.code = 'ERR_BIDX_UNSUPPORTED_FRAMING'
-		throw err
+	}
+}
+
+/**
+ * Extracts the inline version/scheme tag prefix from a stored blind-index token
+ * (`"<tag>:<64-hex>"` -> `"<tag>"`, untagged `"<64-hex>"` -> `null`).
+ */
+export function extractBlindIndexTokenTag(token: string): string | null {
+	const match = TAGGED_BLIND_INDEX_TOKEN_RE.exec(token)
+	if (!match) return null
+	return match[1] ?? null
+}
+
+/**
+ * Parses a canonical blind-index scheme identifier produced by `computeBlindIndexSchemeId`.
+ * Returns `null` when the value is not a valid canonical scheme string.
+ */
+export function parseBlindIndexSchemeId(schemeId: unknown): IParsedBlindIndexScheme | null {
+	if (typeof schemeId !== 'string') return null
+	const trimmed = schemeId.trim()
+	if (!trimmed) return null
+
+	const parts = trimmed.split('|')
+	if (parts.length !== 5) return null
+	const [framing, scopePart, localePart, asciiFoldPart, normPart] = parts
+	if (!framing || !scopePart.startsWith('scope=') || !localePart.startsWith('locale=') || !asciiFoldPart.startsWith('asciiFold=') || !normPart.startsWith('norm=')) {
+		return null
+	}
+
+	const scope = scopePart.slice('scope='.length)
+	if (!VALID_BLIND_INDEX_SCOPES.has(scope)) return null
+
+	const asciiFoldRaw = asciiFoldPart.slice('asciiFold='.length)
+	if (asciiFoldRaw !== '0' && asciiFoldRaw !== '1') return null
+
+	const localeRaw = localePart.slice('locale='.length)
+	const normRaw = normPart.slice('norm='.length)
+	if (!localeRaw || !normRaw) return null
+
+	let locale: string
+	let norm: string
+	try {
+		locale = decodeURIComponent(localeRaw)
+		norm = decodeURIComponent(normRaw)
+	} catch {
+		return null
+	}
+
+	return {
+		framing,
+		scope: scope as IParsedBlindIndexScheme['scope'],
+		includeKidInHmac: scope.endsWith('+kid'),
+		legacyUnscopedTokens: scope.startsWith('unscoped'),
+		locale,
+		asciiFold: asciiFoldRaw === '1',
+		norm
+	}
+}
+
+/**
+ * Verifies a persisted blind-index scheme identifier at query time, failing loudly with a coded error
+ * pointing to `reencryptDataset` instead of allowing legacy or drifted tokens to silently return empty results.
+ *
+ * Throws:
+ * - `ERR_BIDX_SCHEME_MISSING` when `schemeId` is missing, `null`, `undefined`, or empty.
+ * - `ERR_BIDX_SCHEME_UNKNOWN` when `schemeId` is malformed or uses an unknown/legacy framing (e.g. `'legacy-unframed'`, `'lp2'`).
+ * - `ERR_BIDX_SCHEME_MISMATCH` when `schemeId` is valid `'lp1'` framing but diverges from `expectedSchemeId` (and `allowedSchemes`).
+ */
+export function assertValidBlindIndexSchemeId(
+	schemeId: unknown,
+	expectedSchemeId?: string,
+	context?: IAssertBlindIndexSchemeOptions
+): IParsedBlindIndexScheme {
+	const caller = context?.caller ?? 'CKeyManager'
+	const targetDesc = [
+		context?.field ? `field "${context.field}"` : '',
+		context?.column ? `column "${context.column}"` : ''
+	].filter(Boolean).join(' ')
+	const scopeLabel = targetDesc ? ` for ${targetDesc}` : ''
+
+	if (schemeId === undefined || schemeId === null || (typeof schemeId === 'string' && schemeId.trim() === '')) {
+		throw createBlindIndexSchemeError(
+			'ERR_BIDX_SCHEME_MISSING',
+			`[${caller}] ERR_BIDX_SCHEME_MISSING: Missing blind-index scheme tag${scopeLabel}. Legacy or untagged blind-index tokens cannot be safely queried${expectedSchemeId ? ` against "${expectedSchemeId}"` : ''}. Re-index persisted tokens from AES-GCM ciphertext via reencryptDataset (or reencryptBatch).`
+		)
+	}
+
+	const parsed = parseBlindIndexSchemeId(schemeId)
+	if (!parsed) {
+		throw createBlindIndexSchemeError(
+			'ERR_BIDX_SCHEME_UNKNOWN',
+			`[${caller}] ERR_BIDX_SCHEME_UNKNOWN: Unrecognized blind-index scheme tag "${String(schemeId)}"${scopeLabel}. Only canonical "${BLIND_INDEX_FRAMING_VERSION}|scope=...|locale=...|asciiFold=...|norm=..." schemes are supported. Re-index persisted tokens from AES-GCM ciphertext via reencryptDataset (or reencryptBatch).`
+		)
+	}
+
+	if (parsed.framing !== BLIND_INDEX_FRAMING_VERSION) {
+		throw createBlindIndexSchemeError(
+			'ERR_BIDX_SCHEME_UNKNOWN',
+			`[${caller}] ERR_BIDX_SCHEME_UNKNOWN: Unsupported blind-index framing "${parsed.framing}" in scheme tag "${schemeId}"${scopeLabel}. Only length-prefixed "${BLIND_INDEX_FRAMING_VERSION}" framing is supported. Re-index persisted tokens from AES-GCM ciphertext via reencryptDataset (or reencryptBatch).`
+		)
+	}
+
+	if (expectedSchemeId !== undefined) {
+		const isAllowed = schemeId === expectedSchemeId || Boolean(context?.allowedSchemes?.includes(schemeId as string))
+		if (!isAllowed) {
+			throw createBlindIndexSchemeError(
+				'ERR_BIDX_SCHEME_MISMATCH',
+				`[${caller}] ERR_BIDX_SCHEME_MISMATCH: Persisted blind-index scheme "${schemeId}"${scopeLabel} does not match active query scheme "${expectedSchemeId}". Re-index persisted tokens via reencryptDataset (or reencryptBatch) before querying.`
+			)
+		}
+	}
+
+	return parsed
+}
+
+/**
+ * Shared validator for stored blind-index/trigram token values and their persisted scheme metadata.
+ */
+export function validateStoredBlindIndexTokenMetadata(params: {
+	tokens: readonly string[]
+	persistedScheme: unknown
+	expectedSchemeId: string
+	allowedSchemes?: readonly string[]
+	expectedTag?: string
+	allowedVersionTags?: ReadonlyArray<string | number>
+	allowUntaggedLegacyTokens?: boolean
+	field: string
+	schemeColumn: string
+	caller?: string
+}): void {
+	const caller = params.caller ?? 'CKeyManager'
+	const hasSchemeValue =
+		params.persistedScheme !== undefined &&
+		params.persistedScheme !== null &&
+		!(typeof params.persistedScheme === 'string' && params.persistedScheme.trim() === '')
+
+	if (hasSchemeValue) {
+		assertValidBlindIndexSchemeId(params.persistedScheme, params.expectedSchemeId, {
+			field: params.field,
+			column: params.schemeColumn,
+			caller,
+			allowedSchemes: params.allowedSchemes
+		})
+	} else if (!params.allowUntaggedLegacyTokens) {
+		assertValidBlindIndexSchemeId(params.persistedScheme, params.expectedSchemeId, {
+			field: params.field,
+			column: params.schemeColumn,
+			caller,
+			allowedSchemes: params.allowedSchemes
+		})
+	}
+
+	if (params.tokens.length === 0) return
+
+	const allowedTagSet = new Set<string>()
+	if (params.expectedTag !== undefined) {
+		allowedTagSet.add(params.expectedTag)
+	}
+	if (params.allowedVersionTags) {
+		for (const rawAllowed of params.allowedVersionTags) {
+			const norm = String(rawAllowed).trim()
+			if (norm === '' || norm.toLowerCase() === 'unversioned') {
+				allowedTagSet.add('')
+			} else {
+				allowedTagSet.add(norm)
+			}
+		}
+	}
+
+	for (const tok of params.tokens) {
+		const tokenTag = extractBlindIndexTokenTag(tok)
+		if (params.expectedTag !== undefined) {
+			if (tokenTag === null) {
+				if (!allowedTagSet.has('')) {
+					throw createBlindIndexSchemeError(
+						'ERR_BIDX_SCHEME_MISSING',
+						`[${caller}] ERR_BIDX_SCHEME_MISSING: Stored blind-index token for field "${params.field}" is missing required version tag prefix "${params.expectedTag}:". Re-index legacy tokens from AES-GCM ciphertext via reencryptDataset (or reencryptBatch).`
+					)
+				}
+			} else if (!allowedTagSet.has(tokenTag)) {
+				throw createBlindIndexSchemeError(
+					'ERR_BIDX_SCHEME_MISMATCH',
+					`[${caller}] ERR_BIDX_SCHEME_MISMATCH: Stored blind-index token version tag "${tokenTag}:" for field "${params.field}" does not match expected tag "${params.expectedTag}:". Re-index persisted tokens via reencryptDataset (or reencryptBatch).`
+				)
+			}
+		} else if (tokenTag !== null && !allowedTagSet.has(tokenTag)) {
+			throw createBlindIndexSchemeError(
+				'ERR_BIDX_SCHEME_MISMATCH',
+				`[${caller}] ERR_BIDX_SCHEME_MISMATCH: Stored blind-index token for field "${params.field}" carries version tag "${tokenTag}:", but active query is configured for untagged tokens. Configure matching version/versionTag or re-index persisted tokens via reencryptDataset (or reencryptBatch).`
+			)
+		}
+	}
+}
+
+/**
+ * Verifies at query time that a persisted row's blind-index (`*_bidx`) and trigram (`*_trigrams`)
+ * columns carry a valid, compatible `'lp1'` scheme tag (`*_scheme`) and matching inline version tag.
+ *
+ * Fails loudly with `ERR_BIDX_SCHEME_MISSING`, `ERR_BIDX_SCHEME_UNKNOWN`, or `ERR_BIDX_SCHEME_MISMATCH`
+ * (pointing to `reencryptDataset`) instead of allowing stale/legacy rows to silently return empty results.
+ */
+export function verifyRowBlindIndexScheme(
+	row: unknown,
+	field: string,
+	options?: IVerifyRowBlindIndexSchemeOptions
+): void {
+	if (!row || typeof row !== 'object') return
+	const rowObj = row as Record<string, unknown>
+	const caller = options?.caller ?? 'CKeyManager'
+
+	const expectedSchemeId = options?.expectedSchemeId ?? computeBlindIndexSchemeId({
+		locale: options?.locale,
+		asciiFold: options?.asciiFold,
+		normalizer: options?.normalizer,
+		normalizerId: options?.normalizerId,
+		legacyUnscopedTokens: false
+	})
+
+	const allowedSchemes: string[] = [expectedSchemeId]
+	if (options?.allowLegacyUnscopedTokens) {
+		allowedSchemes.push(computeBlindIndexSchemeId({
+			locale: options?.locale,
+			asciiFold: options?.asciiFold,
+			normalizer: options?.normalizer,
+			normalizerId: options?.normalizerId,
+			legacyUnscopedTokens: true
+		}))
+	}
+	if (options?.allowedSchemes) {
+		for (const s of options.allowedSchemes) {
+			if (!allowedSchemes.includes(s)) allowedSchemes.push(s)
+		}
+	}
+
+	const expectedTag = options?.versionTag
+		? (typeof options.versionTag === 'string'
+			? options.versionTag
+			: (options.version !== undefined && options.version !== '' ? String(options.version) : 'v1'))
+		: undefined
+
+	const bidxCol = options?.column ?? (Object.prototype.hasOwnProperty.call(rowObj, `${field}_bidx`) ? `${field}_bidx` : `${field}_token`)
+	const bidxSchemeCol = options?.schemeColumn ?? `${bidxCol}_scheme`
+	const bidxVal = rowObj[bidxCol]
+	if (typeof bidxVal === 'string' && bidxVal.length > 0) {
+		const persistedScheme = Object.prototype.hasOwnProperty.call(rowObj, bidxSchemeCol)
+			? rowObj[bidxSchemeCol]
+			: rowObj[`${field}_bidx_scheme`]
+		validateStoredBlindIndexTokenMetadata({
+			tokens: [bidxVal],
+			persistedScheme,
+			expectedSchemeId,
+			allowedSchemes,
+			expectedTag,
+			allowedVersionTags: options?.allowedVersionTags,
+			allowUntaggedLegacyTokens: options?.allowUntaggedLegacyTokens,
+			field,
+			schemeColumn: bidxSchemeCol,
+			caller
+		})
+	}
+
+	const triCol = options?.trigramColumn ?? (Object.prototype.hasOwnProperty.call(rowObj, `${field}_trigrams`) ? `${field}_trigrams` : `${field}_tri`)
+	const triSchemeCol = options?.trigramSchemeColumn ?? `${triCol}_scheme`
+	const triVal = rowObj[triCol]
+	if (Array.isArray(triVal) && triVal.length > 0) {
+		const triTokens = triVal.filter((t): t is string => typeof t === 'string' && t.length > 0)
+		if (triTokens.length > 0) {
+			const persistedTriScheme = Object.prototype.hasOwnProperty.call(rowObj, triSchemeCol)
+				? rowObj[triSchemeCol]
+				: rowObj[`${field}_trigrams_scheme`]
+			validateStoredBlindIndexTokenMetadata({
+				tokens: triTokens,
+				persistedScheme: persistedTriScheme,
+				expectedSchemeId,
+				allowedSchemes,
+				expectedTag,
+				allowedVersionTags: options?.allowedVersionTags,
+				allowUntaggedLegacyTokens: options?.allowUntaggedLegacyTokens,
+				field,
+				schemeColumn: triSchemeCol,
+				caller
+			})
+		}
 	}
 }
 

@@ -73,23 +73,22 @@ const keypair = await CKeyManager.generateECDHKeyPair('P-256')
 const senderCipher = EncryptionProviderFactory.create({
   algorithm: EEncryptionAlgorithm.ECDH_P256_AES_GCM_256,
   recipientPublicKey: keypair.publicKey,
-  curve: 'P-256',
-  info: 'tenant-sharing-v1'
+  curve: 'P-256'
 })
 // Shorthand static factory / static constructor equivalents:
-// const senderCipher = EncryptionProviderFactory.ecdh({ recipientPublicKey: keypair.publicKey, curve: 'P-256', info: 'tenant-sharing-v1' })
-// const senderCipher = CECDHEncryptionProvider.create({ recipientPublicKey: keypair.publicKey, curve: 'P-256', info: 'tenant-sharing-v1' })
-const envelope = await senderCipher.encrypt({ tenantKey: 'wrapped-bytes' })
+// const senderCipher = EncryptionProviderFactory.ecdh({ recipientPublicKey: keypair.publicKey, curve: 'P-256' })
+// const senderCipher = CECDHEncryptionProvider.create({ recipientPublicKey: keypair.publicKey, curve: 'P-256' })
+// Note: `info` is a per-call encrypt/decrypt option (defaults to 'katlux-ecdh-aes-gcm'), not a constructor/factory option.
+const envelope = await senderCipher.encrypt({ tenantKey: 'wrapped-bytes' }, { info: 'tenant-sharing-v1' })
 // Envelope contains `epk` (ephemeral public key in JWK format)
 
 // 3. Recipient derives matching shared secret and decrypts:
 const recipientCipher = EncryptionProviderFactory.create({
   algorithm: EEncryptionAlgorithm.ECDH_P256_AES_GCM_256,
   recipientPrivateKey: keypair.privateKey,
-  curve: 'P-256',
-  info: 'tenant-sharing-v1'
+  curve: 'P-256'
 })
-const decrypted = await recipientCipher.decrypt(envelope)
+const decrypted = await recipientCipher.decrypt(envelope, { info: 'tenant-sharing-v1' })
 ```
 
 ---

@@ -107,12 +107,12 @@ KTabs
 								.inspector-title
 									span Inactive In-Memory Node (from #[code allData])
 									span.status-tag.tag-encrypted AES-GCM Ciphertext
-								pre.inspector-code {{ sampleEncryptedPickerNode }}
+								pre.inspector-code(tabindex="0") {{ sampleEncryptedPickerNode }}
 							.inspector-box
 								.inspector-title
 									span Active Picked Node (Decrypted for #[code KTreePicker])
 									span.status-tag.tag-decrypted Decrypted Plaintext
-								pre.inspector-code {{ sampleDecryptedPickerNode }}
+								pre.inspector-code(tabindex="0") {{ sampleDecryptedPickerNode }}
 					KTreePicker(
 						label="Select Classified Security Department"
 						v-model="selectedEncryptedNode"

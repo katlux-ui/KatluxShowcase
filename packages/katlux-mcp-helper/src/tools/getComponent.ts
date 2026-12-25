@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IComponentDefinition, IMcpToolResult } from '../types.js'
+import type { IComponentDefinition, IMcpToolResult } from '@katlux/mcp-helper/types'
 import componentsData from '../data/components.manifest.json' with { type: 'json' }
 
 export const getComponentSchema = {

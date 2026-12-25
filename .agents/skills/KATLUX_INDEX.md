@@ -1,7 +1,7 @@
 # Katlux Toolkit: Skills Index
 
 > [!NOTE]
-> This file is **auto-generated** by `npx @katlux/toolkit@alpha katlux-add-ref`.
+> This file is **auto-generated** by `npx @katlux/toolkit@alpha katlux-ai-init`.
 > Do not edit manually — re-run the command to update.
 
 ## Katlux MCP Server (Recommended for AI Agents)

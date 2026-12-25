@@ -135,6 +135,17 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 		return parseDateValue(val) ?? parseDateValue(val, props.format)
 	}
 
+	const normalizeBoundForCalendar = (val: Date | string | null | undefined): Date | string | null | undefined => {
+		if (val === undefined || val === null || val === '') return val
+		if (typeof val === 'string' && !parseDateValue(val)) {
+			return parseDateValue(val, props.format) ?? val
+		}
+		return val
+	}
+
+	const calendarMin = computed(() => normalizeBoundForCalendar(props.min))
+	const calendarMax = computed(() => normalizeBoundForCalendar(props.max))
+
 	const isDateDisabled = (dateOrStr: Date | string): boolean => {
 		const date = dateOrStr instanceof Date ? dateOrStr : resolveBoundDate(dateOrStr)
 		if (!date || isNaN(date.getTime())) return true
@@ -599,6 +610,8 @@ export function useKDatePickerLogic(props: KDatePickerProps) {
 		maskedModel,
 		calendarShow,
 		calendarDay,
+		calendarMin,
+		calendarMax,
 		effectiveMask,
 		effectivePlaceholder,
 		quickPresets,

@@ -50,7 +50,7 @@
 					template(v-if="row?.__error")
 						component(v-if="errorSlot" :is="errorSlot" :error="row.error ?? props.error" :row="row" :retry="props.retry")
 						slot(v-else name="error" :error="row.error ?? props.error" :row="row" :retry="props.retry")
-							.k-virtual-error-state(role="alert")
+							.k-virtual-error-state(:role="(index === 0 || !props.displayRows[index - 1]?.__error) ? 'alert' : undefined")
 								KIcon(iconname="warning" :width="16" :height="16")
 								span.k-virtual-error-message {{ formatVirtualErrorMessage(row.error ?? props.error, t('Failed to load data')) }}
 								KButton(size="small" type="light" @click="props.retry") {{ t('Retry') }}

@@ -302,8 +302,8 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider<ICachedNo
 	}
 
 	private resolveRawKeySync(keyProvider?: TCbcKeyProvider | IKeyPair): string | Buffer {
-		const target = keyProvider || lookupKeyringEntry(this.keys, this.activeKid) || this.defaultKey
-		if (!target) throw new Error('[CNodeCryptoEncryptionProvider] No encryption key or keyProvider was supplied.')
+		const target = keyProvider ?? lookupKeyringEntry(this.keys, this.activeKid) ?? this.defaultKey
+		if (target === undefined || target === null) throw new Error('[CNodeCryptoEncryptionProvider] No encryption key or keyProvider was supplied.')
 		const rawKey = typeof target === 'function' ? target() : target
 		if (rawKey instanceof Promise) {
 			throw new Error('[CNodeCryptoEncryptionProvider] Async keyProvider functions cannot be used with synchronous methods. Use a string, Buffer, or pre-resolved key.')
@@ -312,8 +312,8 @@ export class CNodeCryptoEncryptionProvider extends AEncryptionProvider<ICachedNo
 	}
 
 	private async resolveRawKeyAsync(keyProvider?: TCbcKeyProvider | IKeyPair): Promise<string | Buffer> {
-		const target = keyProvider || lookupKeyringEntry(this.keys, this.activeKid) || this.defaultKey
-		if (!target) throw new Error('[CNodeCryptoEncryptionProvider] No encryption key or keyProvider was supplied.')
+		const target = keyProvider ?? lookupKeyringEntry(this.keys, this.activeKid) ?? this.defaultKey
+		if (target === undefined || target === null) throw new Error('[CNodeCryptoEncryptionProvider] No encryption key or keyProvider was supplied.')
 		const rawKey = typeof target === 'function' ? await target() : target
 		return validateAndNormalizeNodeRawKey(rawKey, 'Node.js ')
 	}

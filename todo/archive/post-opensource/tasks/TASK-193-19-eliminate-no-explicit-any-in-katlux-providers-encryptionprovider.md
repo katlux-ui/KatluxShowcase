@@ -5,6 +5,7 @@
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/providers
 - **Type**: `Refactor`
+- **Parent Task**: `TASK-193`
 - **Related Tasks**: TASK-193-12, TASK-193-17
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-10T00:47:23.114Z

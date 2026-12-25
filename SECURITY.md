@@ -4,12 +4,12 @@
 
 Katlux is currently in **alpha** (`@alpha` release channel). Security fixes are applied only to the latest published alpha release of each `@katlux/*` package.
 
-Always install and run packages using the `@alpha` tag (for example `npm install @katlux/toolkit@alpha` and `npx @katlux/toolkit@alpha katlux-ai-init --all`). Unversioned `npm install @katlux/toolkit` or `npx @katlux/toolkit` commands resolve to the npm `latest` dist-tag (`0.1.0-beta.0`), which is an unsupported legacy snapshot.
+Always install and run packages using the `@alpha` tag (for example `npm install @katlux/toolkit@alpha` and `npx @katlux/toolkit@alpha katlux-ai-init --all`) to ensure you receive the latest alpha fixes and stay aligned with the active release channel. Currently, the npm `latest` dist-tag also points to the latest published `@alpha` version of each `@katlux/*` package; older `0.1.0-beta.*` snapshots and earlier alpha releases are unsupported.
 
 | Release Channel | Version | Supported |
 | --- | --- | --- |
-| `alpha` (`@alpha`) | Latest `0.1.x-alpha` | :white_check_mark: Yes |
-| Legacy `latest` / older snapshots | `0.1.0-beta.0` / `< latest alpha` | :x: No |
+| `alpha` (`@alpha` / current `latest`) | Latest `0.1.x-alpha` | :white_check_mark: Yes |
+| Legacy `@beta` / older snapshots | `0.1.0-beta.*` / `< latest alpha` | :x: No |
 
 ---
 

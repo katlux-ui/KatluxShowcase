@@ -18,7 +18,7 @@ import type {
 	IEffectiveTableSchema,
 	IEmbeddedQueryFact,
 	IFileRecord
-} from '../types.js'
+} from '@katlux/mcp-core/types'
 
 export interface IMigrationPathInfo {
 	isMigration: boolean
@@ -137,7 +137,7 @@ export function parseMigrationPrefix(relPath: string): IMigrationPathInfo {
 	const parentDir = parts.length > 1 ? parts[parts.length - 2] : ''
 
 	let directionHint: 'up' | 'down' | 'both' = 'both'
-	let logicalStem = fileName
+	let logicalStem: string
 	if (/^(up|down)\.(?:sql|ts|js|mjs)$/i.test(fileName)) {
 		directionHint = fileName.toLowerCase().startsWith('down') ? 'down' : 'up'
 		logicalStem = parentDir || fileName
@@ -165,7 +165,7 @@ export function parseMigrationPrefix(relPath: string): IMigrationPathInfo {
 		directionHint !== 'both'
 	)
 
-	let logicalId = normalized
+	let logicalId: string
 	if (/^(?:up|down|migration)\.(?:sql|ts|js|mjs)$/i.test(fileName) && parts.length > 1) {
 		logicalId = parts.slice(0, -1).join('/')
 	} else {
@@ -411,8 +411,11 @@ function parseAlterAction(
  */
 export function analyzeSqlFile(
 	relPath: string,
-	content: string
+	content: string,
+	options?: { deadlineMs?: number }
 ): ISqlAnalysisResult {
+	const deadlineMs = options?.deadlineMs
+	const isTimedOut = (): boolean => deadlineMs !== undefined && Date.now() >= deadlineMs
 	const tables: IDatabaseTableFact[] = []
 	const alterations: IDatabaseAlteration[] = []
 	const seedInserts: Record<string, number> = {}
@@ -421,7 +424,7 @@ export function analyzeSqlFile(
 	const triggers: IDatabaseTriggerFact[] = []
 	const policies: IDatabaseRlsPolicyFact[] = []
 
-	if (!content || !content.trim()) {
+	if (!content || !content.trim() || isTimedOut()) {
 		return { tables, alterations, seedInserts, indexes, enums, triggers, policies }
 	}
 
@@ -436,6 +439,7 @@ export function analyzeSqlFile(
 		let ctm: RegExpExecArray | null
 
 		while ((ctm = createTableRegex.exec(sanitized)) !== null) {
+			if (isTimedOut()) break
 			const tableName = cleanIdentifier(ctm[1])
 			const startIndex = ctm.index
 			const bodyStartIndex = startIndex + ctm[0].length - 1

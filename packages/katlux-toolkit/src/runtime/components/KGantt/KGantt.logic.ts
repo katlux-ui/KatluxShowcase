@@ -326,7 +326,7 @@ export function getGanttMarkers(start: number, end: number, mode: 'date' | 'nume
 	const durationMinutes = duration / (1000 * 60)
 
 	const d = new Date(start)
-	let stepUnit: 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' = 'month'
+	let stepUnit: 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month'
 
 	if (durationMinutes <= 2) {
 		stepUnit = 'second'
@@ -353,7 +353,7 @@ export function getGanttMarkers(start: number, end: number, mode: 'date' | 'nume
 	while (d.getTime() < end) {
 		const pct = ((d.getTime() - start) / duration) * 100
 		if (pct >= 0 && pct <= 100) {
-			let label = ''
+			let label: string
 
 			if (stepUnit === 'second') {
 				label = d.toLocaleTimeString('en', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })

@@ -1,6 +1,6 @@
 <template lang="pug">
 h1 IDateRangeBucketConfig Interface
-p.api-description Configuration for date/timestamp shadow range bucketing. Coarse granularities (#[code 'year'], #[code 'quarter'], #[code 'month']) are allowed by default; fine granularities (#[code 'week'], #[code 'day']) throw #[code ERR_BUCKET_STEP_TOO_NARROW] unless #[code allowNarrowGranularity: true] is set.
+p.api-description Configuration for date/timestamp shadow range bucketing. Enforces fail-closed explicit sensitivity classification (#[code sensitivity: 'standard'] or #[code 'sensitiveDate']; #[code ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD] otherwise). Coarse granularities (#[code 'year'], #[code 'quarter'], #[code 'month']) are allowed by default; fine granularities (#[code 'week'], #[code 'day']) throw #[code ERR_BUCKET_STEP_TOO_NARROW] unless #[code allowNarrowGranularity: true] is set.
 
 p
 	NuxtLink(to="/providers/types/TRangeBucketConfig") 📦 TRangeBucketConfig
@@ -35,7 +35,7 @@ KPanel
 				td sensitivity
 				td
 					NuxtLink(to="/providers/types/TRangeBucketSensitivity") TRangeBucketSensitivity
-				td Language-independent sensitivity classification for this field.
+				td Required by default (#[code ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD] if omitted unless classified via #[code rangeBucketPolicy.fieldPolicies] or migrated with #[code requireClassification: false]). Use #[code 'standard'] as a conscious choice for non-sensitive dates, or #[code 'sensitiveDate'].
 			tr
 				td allowedGranularities
 				td

@@ -1,6 +1,6 @@
 # [TASK-176] Security: Bind git to pinned root .git and reject filter.*/gpg.* configs
 
-- **Status**: `[x] DONE`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: `@katlux/mcp-core` (`packages/katlux-mcp-core/src/introspection/git/runGit.ts`)

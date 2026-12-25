@@ -5,6 +5,7 @@
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/toolkit (packages/katlux-toolkit/**)
 - **Type**: `Testing`
+- **Parent Task**: `TASK-233`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-03T18:10:33.111Z

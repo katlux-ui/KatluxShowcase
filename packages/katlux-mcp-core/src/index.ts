@@ -21,8 +21,16 @@ import {
 import { pinServerRoot } from './utils/pathConfinement.js'
 import { parseBooleanCliFlag, resolveBooleanEnvFlag } from './utils/cliFlags.js'
 import { parseAllowExecCliFlag, resolveAllowExecEnv } from './utils/safeExec.js'
-import type { IActivePluginInfo, IMcpHostContext, IMcpPlugin, IMcpPluginTool } from './plugin/types.js'
-import type { IInspectProjectArgs, IMcpBatchArgs, IMcpToolResult, TMcpMode } from './types/tools.js'
+import type {
+	IActivePluginInfo,
+	IInspectProjectArgs,
+	IMcpBatchArgs,
+	IMcpHostContext,
+	IMcpPlugin,
+	IMcpPluginTool,
+	IMcpToolResult,
+	TMcpMode
+} from '@katlux/mcp-core/types'
 
 /**
  * Resolves the opt-in startup workspace prewarm flag from `KATLUX_MCP_PREWARM` (default: `false`).
@@ -365,7 +373,7 @@ export async function startServer(options: ICreateServerOptions = {}) {
 	return server
 }
 
-export * from './types/index.js'
+export type * from '@katlux/mcp-core/types'
 export * from './introspection/index.js'
 export * from './plugin/loader.js'
 export {
@@ -411,6 +419,8 @@ export {
 	MAX_SAFE_EXEC_PER_BATCH,
 	DEFAULT_SAFE_EXEC_RATE_LIMIT,
 	DEFAULT_SAFE_EXEC_RATE_WINDOW_MS,
+	DEFAULT_CHECK_SCRIPTS,
+	DEFAULT_TEST_SCRIPTS,
 	DEFAULT_ALLOWED_NPM_SCRIPTS
 } from './utils/safeExec.js'
 export { handleBatch, executeBatchCalls, batchSchema, buildBatchInputSchema, MAX_BATCH_CALLS } from './tools/batch.js'

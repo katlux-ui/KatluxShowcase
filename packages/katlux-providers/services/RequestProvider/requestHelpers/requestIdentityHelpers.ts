@@ -61,7 +61,7 @@ const ephemeralObjectDiscriminators = new WeakMap<object, string>()
 let warnedMissingKid = false
 
 function randomEphemId(): string {
-	let randomHex = ''
+	let randomHex: string
 	if (typeof globalThis.crypto?.getRandomValues === 'function') {
 		const buf = new Uint8Array(8)
 		globalThis.crypto.getRandomValues(buf)
@@ -386,7 +386,8 @@ export function computeRequestUniqueKey(
 		}
 	}
 	const encSuffix = encOptions?.enabled ? `|enc_${encDiscriminator}` : ''
-	const skipDecSuffix = options?.skipDecryption ? '|skipDec' : ''
+	const effectiveSkipDecryption = options?.skipDecryption ?? encOptions?.lazy ?? false
+	const skipDecSuffix = effectiveSkipDecryption ? '|skipDec' : ''
 
 	if (options?.key) {
 		const authSuffix = authTenantIdentity ? `|${hashIdentity(authTenantIdentity)}` : ''

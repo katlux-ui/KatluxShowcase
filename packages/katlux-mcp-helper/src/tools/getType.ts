@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IGetTypeOptions, ITypeDefinition, IMcpToolResult } from '../types/index.js'
+import type { IGetTypeOptions, ITypeDefinition, IMcpToolResult } from '@katlux/mcp-helper/types'
 import typesData from '../data/types.manifest.json' with { type: 'json' }
 
 export const getTypeSchema = {

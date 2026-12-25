@@ -1,5 +1,5 @@
 import { resolveMcpMode, type IMcpPluginTool, type TMcpMode } from '@katlux/mcp-core'
-import { CANONICAL_TASK_STATUSES, TASK_PRIORITIES } from './types.js'
+import { CANONICAL_TASK_STATUSES, TASK_PRIORITIES } from './constants.js'
 
 export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 	{
@@ -30,7 +30,7 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 	{
 		name: 'katlux_workflow_task',
 		description:
-			'Schema-enforced CRUD and lifecycle manager for todo/tasks/ and todo/INDEX.md. Enforces canonical statuses and close-gate checks instead of raw markdown edits.',
+			'Schema-enforced CRUD and lifecycle manager for todo/tasks/ and todo/INDEX.md. Enforces canonical statuses and close-gate checks instead of raw markdown edits. To apply criteriaUpdates/notes/tokensSpent and change status in one atomic call, pass them together with action="update" or action="transition" (no separate update + transition calls needed).',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -38,7 +38,7 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 				action: {
 					type: 'string',
 					enum: ['create', 'update', 'transition', 'archive'],
-					description: 'Operation to perform on a task'
+					description: 'Operation to perform on a task ("update" and "transition" both accept criteriaUpdates, notes, tokensSpent, and status for single-call closeout)'
 				},
 				id: { type: 'string', description: 'Task ID (e.g. "TASK-072" or "TASK-072-01") for existing tasks. Forbidden on action="create" (auto-generated); required for update/transition/archive.' },
 				parentId: { type: 'string', description: 'Optional parent task ID (e.g. "TASK-072") on action="create" to allocate a subtask ID like "TASK-072-01".' },
@@ -52,7 +52,7 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 					oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
 					description: 'Implementation scope markdown or bullet list (required on create)'
 				},
-				notes: { type: 'string', description: 'Optional notes section' },
+				notes: { type: 'string', description: 'Optional notes section (required when closing a task with --allow-exec disabled to record verification commands and results or an explicit waiver)' },
 				acceptanceCriteria: {
 					type: 'array',
 					description: 'Checklist items required on create',
@@ -109,11 +109,11 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 				},
 				runCheck: {
 					type: 'boolean',
-					description: 'Run `npm run ai:check` at the pinned workspace root via SafeExec (requires server startup opt-in via --allow-exec or KATLUX_MCP_ALLOW_EXEC=1) before closing a task'
+					description: 'Auto-detect and run the project check script(s) from root package.json (ai:check, check, or typecheck/lint) via SafeExec (requires --allow-exec or KATLUX_MCP_ALLOW_EXEC=1) before closing a task'
 				},
 				runTest: {
 					type: 'boolean',
-					description: 'Run `npm run ai:test` at the pinned workspace root via SafeExec (requires server startup opt-in via --allow-exec or KATLUX_MCP_ALLOW_EXEC=1) before closing a task'
+					description: 'Auto-detect and run the project test script from root package.json (ai:test, test:unit, or test) via SafeExec (requires --allow-exec or KATLUX_MCP_ALLOW_EXEC=1) before closing a task'
 				},
 				tokensSpent: {
 					type: 'number',
@@ -133,20 +133,20 @@ export const WORKFLOW_PLUGIN_TOOLS: IMcpPluginTool[] = [
 	{
 		name: 'katlux_workflow_inspect',
 		description:
-			'Read, filter, sort, audit, and repair todo/tasks/, todo/archive/, and todo/INDEX.md. action="list" returns a compact, token-efficient summary (ID + Title only); use action="get" with id="<ID>" to fetch full task details, metadata, problem statement, scope, and acceptance criteria. Supports filtering by status, priority, milestone, relatedTask, component, type, and sorting via sortBy="priority" | "id" | "status" | "milestone".',
+			'Read, filter, sort, audit, and repair todo/tasks/, todo/archive/, and todo/INDEX.md. action="list" returns a compact, token-efficient summary (ID + Title only); action="milestones" summarizes active and archived task counts per milestone; use action="get" with id="<ID>" to fetch full task details, metadata, problem statement, scope, and acceptance criteria. Supports filtering by status, priority, milestone, relatedTask, component, type, and sorting via sortBy="priority" | "id" | "status" | "milestone".',
 		inputSchema: {
 			type: 'object',
 			properties: {
 				cwd: { type: 'string', description: 'Optional workspace root path' },
 				action: {
 					type: 'string',
-					enum: ['list', 'get', 'archive', 'doctor'],
-					description: 'Inspection or repair mode ("list" returns compact ID + Title; "get" returns full single-task spec)'
+					enum: ['list', 'get', 'archive', 'doctor', 'milestones'],
+					description: 'Inspection or repair mode ("list" returns compact ID + Title; "milestones" summarizes milestone counts; "get" returns full single-task spec)'
 				},
-				id: { type: 'string', description: 'Task ID for action="get" (e.g. "TASK-067")' },
+				id: { type: 'string', description: 'Task ID for action="get"' },
 				status: {
 					type: 'string',
-					description: 'Filter by status ("open", "active", or canonical status: "[ ] TODO", "[~] IN PROGRESS", "PAUSED (Feature Freeze)", "[x] CLOSED")'
+					description: 'Filter by status (comma-separated allowed: "todo", "in-progress", "paused", "closed", "open", "active", "default", "all", or canonical status: "[ ] TODO", "[~] IN PROGRESS", "PAUSED (Feature Freeze)", "[x] CLOSED")'
 				},
 				priority: {
 					type: 'string',
@@ -232,14 +232,14 @@ export const WORKFLOW_LOCAL_TOOLS: IMcpPluginTool[] = [
 	},
 	{
 		name: 'katlux_workflow_task',
-		description: 'Create, update, transition, or archive tasks in todo/.',
+		description: 'Create, update, transition, or archive tasks in todo/. Pass criteriaUpdates and status together in action="update" or "transition" for single-call closeout.',
 		inputSchema: {
 			type: 'object',
 			properties: {
 				action: {
 					type: 'string',
 					enum: ['create', 'update', 'transition', 'archive'],
-					description: 'Task operation'
+					description: 'Task operation ("update" and "transition" both accept criteriaUpdates and status)'
 				},
 				id: { type: 'string', description: 'Task ID (update/transition/archive)' },
 				title: { type: 'string', description: 'Task title (create)' },
@@ -274,18 +274,19 @@ export const WORKFLOW_LOCAL_TOOLS: IMcpPluginTool[] = [
 	},
 	{
 		name: 'katlux_workflow_inspect',
-		description: 'List, read, or audit tasks in todo/.',
+		description: 'List, read, summarize milestones, or audit tasks in todo/.',
 		inputSchema: {
 			type: 'object',
 			properties: {
 				action: {
 					type: 'string',
-					enum: ['list', 'get', 'archive', 'doctor'],
+					enum: ['list', 'get', 'archive', 'doctor', 'milestones'],
 					description: 'Inspect mode'
 				},
 				id: { type: 'string', description: 'Task ID for action=get' },
-				status: { type: 'string', description: 'Filter by status' },
+				status: { type: 'string', description: 'Filter by status (todo, in-progress, paused, closed, open, all)' },
 				priority: { type: 'string', description: 'Filter by priority' },
+				milestone: { type: 'string', description: 'Filter by milestone' },
 				sortBy: {
 					type: 'string',
 					enum: ['id', 'priority', 'status', 'milestone'],

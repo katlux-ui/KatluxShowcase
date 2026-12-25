@@ -328,7 +328,7 @@ describe('TASK-148: Server-Side Negation Over Candidate Supersets in rewriteEncr
 			await provider.setAPIUrl('/api/records')
 			vi.spyOn((provider as any).requestProvider, 'registerRequest').mockImplementation(
 				async (_url: any, opts: any) => {
-					const { pageNumber = 1, pageSize = 1000, filter } = opts?.query || {}
+					const { pageNumber = 1, pageSize = 1000, filter } = opts?.body ?? opts?.query ?? {}
 					capturedOutboundFilter = filter
 					const matched = serverRows.filter(r => evaluateServerIndexedFilter(filter, r))
 					const start = (pageNumber - 1) * pageSize
@@ -371,7 +371,7 @@ describe('TASK-148: Server-Side Negation Over Candidate Supersets in rewriteEncr
 
 	describe('3. Negated Range-Bucket Queries & Randomized Server-Path Equivalence', () => {
 		it('does not drop boundary-bucket or null rows under nor/not/nand on range-bucket fields', async () => {
-			const bucketConfig = { type: 'stepped' as const, step: 25000, min: 0, max: 150000, allowSensitiveBucket: true }
+			const bucketConfig = { type: 'stepped' as const, step: 25000, min: 0, max: 150000, sensitivity: 'financial' as const, allowSensitiveBucket: true }
 			const norRange: IDataFilter = {
 				operator: EDataFilterOperator.Nor,
 				field: [
@@ -414,7 +414,7 @@ describe('TASK-148: Server-Side Negation Over Candidate Supersets in rewriteEncr
 		})
 
 		it('proves Stage-1 (rewriteEncryptedFilters) + Stage-2 (verifyServerCandidateRows) === plaintext evaluateFilter across 150 random trees', async () => {
-			const bucketConfig = { type: 'stepped' as const, step: 25000, min: 0, max: 150000, allowSensitiveBucket: true }
+			const bucketConfig = { type: 'stepped' as const, step: 25000, min: 0, max: 150000, sensitivity: 'financial' as const, allowSensitiveBucket: true }
 			const plainRows = [
 				{ id: 1, name: 'Alice', dept: 'eng', salary: 24000, age: 25, active: true },
 				{ id: 2, name: 'Eliza', dept: 'sales', salary: 50000, age: 30, active: false },

@@ -214,4 +214,104 @@ describe('createEncryptionProvider (encryptionFactory)', () => {
 			return EncryptionProviderFactory.create({ algorithm: 'RSA-TYPO-INVALID' })
 		}).toThrow(/Unsupported algorithm/)
 	})
+
+	it('routes every canonical algorithm identifier via strict allow-list matching', () => {
+		const canonicalAesGcm = [
+			'AES-GCM',
+			'AES-GCM-128',
+			'AES-GCM-256',
+			'AES-256-GCM',
+			'AES',
+			'AES-256',
+			'aes-gcm-256',
+			'  AES-GCM  '
+		] as const
+		for (const alg of canonicalAesGcm) {
+			expect(createEncryptionProvider({ algorithm: alg as any, key: secret })).toBeInstanceOf(CWebCryptoEncryptionProvider)
+		}
+
+		const canonicalAesCbc = [
+			'AES-CBC',
+			'AES-CBC-128',
+			'AES-CBC-256',
+			'AES-CBC-128+HMAC-SHA256',
+			'AES-CBC-256+HMAC-SHA256',
+			'AES-CBC-128+HMAC-SHA-256',
+			'AES-CBC-256+HMAC-SHA-256',
+			'aes-cbc-256+hmac-sha-256'
+		] as const
+		for (const alg of canonicalAesCbc) {
+			expect(createEncryptionProvider({ algorithm: alg as any, key: secret })).toBeInstanceOf(CWebCryptoAESCBCProvider)
+		}
+
+		for (const alg of ['NODE-CRYPTO', 'NODE', 'node-crypto'] as const) {
+			expect(createEncryptionProvider({ algorithm: alg as any, key: secret })).toBeInstanceOf(CNodeCryptoEncryptionProvider)
+		}
+
+		const canonicalRsa = [
+			'RSA-OAEP',
+			'RSA-OAEP-2048',
+			'RSA-OAEP-4096',
+			'RSA-OAEP+AES-GCM',
+			'RSA-OAEP-2048+AES-GCM-256',
+			'RSA-OAEP-4096+AES-GCM-256'
+		] as const
+		for (const alg of canonicalRsa) {
+			expect(createEncryptionProvider({ algorithm: alg })).toBeInstanceOf(CRSAEncryptionProvider)
+		}
+
+		const canonicalEcdh = [
+			'ECDH',
+			'ECDH-P-256',
+			'ECDH-P-384',
+			'ECDH-P-521',
+			'ECDH+AES-GCM',
+			'ECDH-P-256+AES-GCM-256',
+			'ECDH-P-384+AES-GCM-256',
+			'ECDH-P-521+AES-GCM-256'
+		] as const
+		for (const alg of canonicalEcdh) {
+			expect(createEncryptionProvider({ algorithm: alg })).toBeInstanceOf(CECDHEncryptionProvider)
+		}
+	})
+
+	it('rejects non-canonical hybrid/asymmetric and unrecognized strings containing GCM or CBC instead of routing to symmetric ciphers', () => {
+		const rejectedAlgorithms = [
+			'ECDH-ES+AES-GCM',
+			'ECDH-P256+AES-GCM',
+			'ECDH-P256+AES-GCM-256',
+			'RSA+AES-GCM',
+			'RSA-PKCS1+AES-GCM',
+			'X25519+AES-GCM',
+			'X25519+AES-CBC',
+			'RSA+AES-CBC',
+			'ECDH-ES+AES-CBC',
+			'CUSTOM-GCM',
+			'CUSTOM-CBC',
+			'AES-192-GCM',
+			'AES-256-CBC',
+			'RSA-OAEP-512',
+			'RSA-OAEP+CHACHA20',
+			'ECDH-P-192',
+			'ECDH+CHACHA20',
+			'AES256',
+			'RSA',
+			'',
+			'   '
+		]
+
+		for (const alg of rejectedAlgorithms) {
+			expect(() => createEncryptionProvider({ algorithm: alg as any, key: secret })).toThrow(
+				`[createEncryptionProvider] Unsupported algorithm: '${alg}'.`
+			)
+			expect(() => EncryptionProviderFactory.create({ algorithm: alg as any, key: secret })).toThrow(
+				`[createEncryptionProvider] Unsupported algorithm: '${alg}'.`
+			)
+		}
+
+		// Unrecognized hybrid string with sync: true must fail closed as unsupported rather than routing to Node AES-GCM
+		expect(() => createEncryptionProvider({ algorithm: 'ECDH-ES+AES-GCM' as any, key: secret, sync: true })).toThrow(
+			/\[createEncryptionProvider\] Unsupported algorithm: 'ECDH-ES\+AES-GCM'/
+		)
+	})
 })

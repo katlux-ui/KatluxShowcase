@@ -17,9 +17,10 @@ export function useKatluxContext(): { event: unknown } | null {
 		return null
 	}
 
+	const globals = globalThis as unknown as IKatluxContextGlobals
+
+	// 1. Try global useRequestEvent (bridged by nuxtCompatPlugin)
 	try {
-		const globals = globalThis as unknown as IKatluxContextGlobals
-		// 1. Try global useRequestEvent (bridged by nuxtCompatPlugin)
 		const getReqEvent = globals.useRequestEvent
 		if (typeof getReqEvent === 'function') {
 			const evt = getReqEvent()
@@ -27,8 +28,10 @@ export function useKatluxContext(): { event: unknown } | null {
 				return { event: evt }
 			}
 		}
+	} catch { /* ignore when ambient useRequestEvent is unavailable */ }
 
-		// 2. Try useNuxtApp ssrContext
+	// 2. Try useNuxtApp ssrContext
+	try {
 		const getNuxtApp = globals.useNuxtApp
 		if (typeof getNuxtApp === 'function') {
 			const app = getNuxtApp()
@@ -36,9 +39,26 @@ export function useKatluxContext(): { event: unknown } | null {
 				return { event: app.ssrContext.event }
 			}
 		}
-	} catch {
-		// Non-fatal if called outside of Nuxt / H3 context
-	}
+	} catch { /* ignore when ambient useNuxtApp is unavailable */ }
+
+	// 3. Try global Nitro / H3 event
+	try {
+		const nitroEvent = globals.__katlux_event || globals.__h3_event
+		if (nitroEvent) {
+			return { event: nitroEvent }
+		}
+	} catch { /* ignore when global Nitro/H3 event is unavailable */ }
+
+	// 4. Try AsyncLocalStorage event getter
+	try {
+		const getAlsEvent = globals.__katlux_get_event
+		if (typeof getAlsEvent === 'function') {
+			const alsEvent = getAlsEvent()
+			if (alsEvent) {
+				return { event: alsEvent }
+			}
+		}
+	} catch { /* ignore when ALS event getter is unavailable */ }
 
 	return null
 }

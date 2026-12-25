@@ -1,16 +1,28 @@
-# [TASK-057-6] Phase 3: ORM & NoSQL Schemas, Presets & Tokens, Katlux-Related Types (`scope: 'presets' | 'types'`)
+# [TASK-057-06] Phase 3: ORM & NoSQL Schemas, Presets & Tokens, Katlux-Related Types (`scope: 'presets' | 'types'`)
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P3 (Low / Coverage Extension)`
-- **Parent Epic**: [`TASK-057`](./TASK-057-mcp-project-introspection-epic.md)
-- **Depends On**: `TASK-057-5`
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` (`src/introspection/analyzers/orm.ts`, `presets.ts`, `types.ts`, `src/tools/inspectProject.ts`)
+- **Parent Task**: `TASK-057`
+- **Related Tasks**: TASK-057-5
 - **Assignee**: Unassigned
 
 ---
 
-## 1. ORM & NoSQL Model Schemas (extends `scope: 'sql'`)
+## 1. Objective
+
+_No objective provided._
+
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. ORM & NoSQL Model Schemas (extends `scope: 'sql'`)
 
 Many Nuxt/Vue projects define their database schemas in code (SQL ORMs or NoSQL ODM/document schemas) rather than `.sql` files. Extract tables, collections, and fields into the **same output format** as TASK-057-5, with the source labelled:
 - **Drizzle**: `pgTable` / `mysqlTable` / `sqliteTable('name', { … })` column builders.
@@ -22,7 +34,7 @@ Default/seed values are never output (same security rules as TASK-057-5).
 
 ---
 
-## 2. Presets, Stylings & Tokens (`scope: 'presets'`) — Bidirectional
+## 4. Presets, Stylings & Tokens (`scope: 'presets'`) — Bidirectional
 
 - Active preset and inheritance chain from `nuxt.config` / `app.config` (supporting both local `presets/<name>/` and workspace `packages/katlux-preset-*/` in `KatluxShowcase`).
 - Local preset component overrides: `presets/<name>/components/K*/K*.vue` (and `packages/katlux-preset-*/src/runtime/components/K*/K*.vue`) → list with `file:line`, and a cross-check against `preset-contracts.manifest.json` (TASK-056) to flag contract drift (missing/extra props or emits).
@@ -32,7 +44,7 @@ Default/seed values are never output (same security rules as TASK-057-5).
 
 ---
 
-## 3. Classes, Interfaces & Katlux-Related Types (`scope: 'types'`) — Bidirectional + Lazy `.d.ts` Lookup
+## 5. Classes, Interfaces & Katlux-Related Types (`scope: 'types'`) — Bidirectional + Lazy `.d.ts` Lookup
 
 - **Bidirectional Class / Interface / Type ↔ Page / Component / Provider / Route / DB Linking**:
   - Row types/interfaces/classes connected to Katlux usage: provider generics (`new CAPIFlatServerDataProvider<IOrderRow>()`), column definitions, `bulkActions` / `rowActions` row parameters, and service/repository classes used by API handlers.
@@ -48,11 +60,10 @@ Default/seed values are never output (same security rules as TASK-057-5).
 
 ---
 
-## 4. Acceptance Criteria
+## 6. Acceptance Criteria
 
 - [x] Fixture tests for Drizzle, Prisma, Kysely, and Mongoose (NoSQL) schema samples producing the shared table/collection format.
 - [x] Preset scope lists overrides (including `KatluxShowcase` workspace presets), flags contract drift against `preset-contracts.manifest.json`, and flags unknown `--k-*` tokens.
 - [x] Types scope returns only Katlux-connected types; unrelated project types are excluded unless matched via `target`.
 - [x] Scenario S5 (preset question) answered from a single `scope: 'presets'` call; `tokenEfficiency.spec.ts` passes across all phases.
 - [x] `npm run ai:check` 0 errors; `npm run ai:test` passes.
-

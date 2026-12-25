@@ -5,7 +5,7 @@
  */
 
 import { isRef, type Ref } from 'vue'
-import type { TChartRecord } from '../types/chart'
+import type { TChartRecord } from '../../../types'
 
 export function unwrapMaybeRef<T>(val: T | Ref<T> | { value?: T } | undefined): T | undefined {
 	if (isRef(val)) return val.value

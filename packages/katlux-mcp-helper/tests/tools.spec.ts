@@ -341,5 +341,22 @@ describe('Katlux MCP Tools — Lookup & Registry', () => {
 			expect(data.ambiguous[0].query).toBe('Filter')
 			expect(data.ambiguous[0].matches.length).toBeGreaterThan(1)
 		})
+
+		it('warns against blind-indexing structured/bounded identifiers across encryption, provider, and type manifests', () => {
+			const surfaces = [
+				handleGetEncryption({ topic: 'controlledLeakage' }).content[0].text,
+				handleGetEncryption({ topic: 'searchIndex' }).content[0].text,
+				handleGetProvider({ name: 'EncryptionProvider' }).content[0].text,
+				handleGetProvider({ name: 'CSearchIndex' }).content[0].text,
+				handleGetType({ name: 'IBlindIndexOptions' }).content[0].text
+			]
+
+			for (const text of surfaces) {
+				expect(text).toContain('national IDs')
+				expect(text).toContain('document numbers')
+				expect(text).toContain('phone numbers')
+				expect(text).not.toMatch(/high-entropy[^.]*(national ID|document number|SSN|tax ID|phone)/i)
+			}
+		})
 	})
 })

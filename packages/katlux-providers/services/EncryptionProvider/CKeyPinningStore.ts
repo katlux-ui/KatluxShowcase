@@ -72,7 +72,7 @@ export class CLocalStorageKeyPinningStore implements IKeyPinningStore {
 
 	private static generateCasToken(): string {
 		const seq = ++CLocalStorageKeyPinningStore._casCounter
-		let rand = ''
+		let rand: string
 		if (typeof globalThis !== 'undefined' && globalThis.crypto?.getRandomValues) {
 			const buf = new Uint8Array(8)
 			globalThis.crypto.getRandomValues(buf)

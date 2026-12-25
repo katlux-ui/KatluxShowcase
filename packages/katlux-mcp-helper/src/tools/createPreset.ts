@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { z } from 'zod'
-import type { ICreatePresetOptions, IMcpToolResult } from '../types.js'
+import type { ICreatePresetOptions, IMcpToolResult } from '@katlux/mcp-helper/types'
 import { WorkspaceFS, assertNotUncPath, assertSafeWorkspace, isDescendantOf } from '@katlux/mcp-core'
 
 export const createPresetSchema = {

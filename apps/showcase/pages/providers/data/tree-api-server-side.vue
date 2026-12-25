@@ -146,8 +146,8 @@ KTabs
 						tr
 							td queryMethod
 							td 'GET' | 'POST'
-							td 'GET'
-							td HTTP method for read queries. Defaults to 'GET'; set to 'POST' to transmit tree and filter payloads in the JSON request body.
+							td undefined
+							td Explicit HTTP method override for read queries. When omitted, encrypted-field filters and sorts default to 'POST' JSON body while non-encrypted queries use 'GET'. Set 'POST' for all queries, or 'GET' to opt out for legacy GET-only servers.
 						tr
 							td queryUrl
 							td string
@@ -156,13 +156,13 @@ KTabs
 						tr
 							td filterTransport
 							td 'query' | 'body' | 'auto'
-							td 'query'
-							td Opt-in query transport mode: 'query' (GET), 'body' (POST JSON body), or 'auto' (switches to POST when URL exceeds queryLengthThreshold).
+							td undefined
+							td Query transport mode. Default (omitted): POST JSON body whenever an active filter or sort list references encrypted fields, GET otherwise. 'query' forces GET (opt-out for legacy GET-only servers), 'body' always uses POST JSON body, and 'auto' uses POST for encrypted queries or when the GET URL exceeds queryLengthThreshold.
 						tr
 							td queryLengthThreshold
 							td number
 							td 2048
-							td URL character-length threshold for filterTransport: 'auto'.
+							td URL character-length threshold for non-encrypted queries when filterTransport is 'auto'.
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description State and methods for controlling server-side tree expansion.
@@ -230,15 +230,18 @@ KTabs
 							td Sends a DELETE request and invalidates the tree cache on success
 			KPanel
 				template(#header) Expected API Parameters
-				p.api-description By default, the provider appends these parameters to every GET request. When opted into POST JSON-body transport (#[code queryMethod: 'POST'], #[code filterTransport: 'body'], or #[code filterTransport: 'auto'] above #[code queryLengthThreshold]), they are sent in the JSON body to #[code queryUrl || apiUrl] (with #[code expandedNodes] passed as a native JSON array).
+				p.api-description For non-encrypted queries, the provider appends these parameters to the GET URL query string by default. Whenever an active filter or sort list references an encrypted field — or when configured with POST JSON-body transport (#[code queryMethod: 'POST'], #[code filterTransport: 'body'], or #[code filterTransport: 'auto'] above #[code queryLengthThreshold]) — the entire payload is sent in the POST JSON body to #[code queryUrl || apiUrl] (with #[code expandedNodes] passed as a native JSON array and no search tokens in the URL). Existing GET-only servers can migrate by exposing a POST query route at #[code queryUrl] (or temporarily opt out with #[code filterTransport: 'query'] or #[code queryMethod: 'GET']).
 				CodeBlock(lang="typescript")
 					pre.
-						// Default GET URL example:
+						// Default GET URL example (non-encrypted queries):
 						// GET /api/v1/taxonomy?pageNumber=1&pageSize=10&sortList=[...]&filter={...}&expandedNodes=[1,4]&parentKey=parentId&idKey=id&paginateBy=all&expandedByDefault=false
 
-						// Opt-in POST JSON body example:
-						// POST /api/v1/taxonomy/search
+						// Automatic POST JSON body example (encrypted-field filters/sorts, or explicit POST/body/auto):
+						// POST /api/v1/taxonomy/search  (uses queryUrl || apiUrl)
 						// { "pageNumber": 1, "pageSize": 10, "sortList": [...], "filter": {...}, "expandedNodes": [1, 4], "parentKey": "parentId", "idKey": "id", "paginateBy": "all", "expandedByDefault": false }
+
+						// Legacy GET-only server opt-out:
+						// new CAPITreeServerDataProvider({ filterTransport: 'query', encryption: { ... } })
 				table.api-table
 					thead
 						tr

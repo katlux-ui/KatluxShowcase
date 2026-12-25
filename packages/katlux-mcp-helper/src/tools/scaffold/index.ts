@@ -7,7 +7,7 @@ import type {
 	IScaffoldPresetComponentOptions,
 	IMcpToolResult,
 	ScaffoldKind
-} from '../../types.js'
+} from '@katlux/mcp-helper/types'
 import {
 	renderEmptyPage,
 	renderDatatableWithFilters,
@@ -242,7 +242,7 @@ export function handleScaffold(args: IUnifiedScaffoldOptions): IMcpToolResult {
 			const format = args.format || 'pug'
 			const density = args.density || 'minimal'
 
-			let code = ''
+			let code: string
 
 	switch (rawTemplate) {
 		case 'empty-page': {

@@ -259,8 +259,8 @@ export class RequestProvider {
 		const requestMethod = (options?.method || 'GET').toUpperCase()
 		if (requestMethod === 'GET' || options?.isQuery) {
 			this.lastUrl = url
-			if (options && isServerContext(options.context)) {
-				const { context: _serverCtx, ...rest } = options
+			if (options && (isServerContext(options.context) || options.event)) {
+				const { context: _serverCtx, event: _serverEvt, ...rest } = options
 				this.lastOptions = rest
 			} else {
 				this.lastOptions = options

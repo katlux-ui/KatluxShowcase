@@ -445,7 +445,7 @@ const virtualBulkActions: IKDatatableAction[] = [
 	gap: 8px;
 }
 .email-link {
-	color: #007bff;
+	color: #0056b3;
 	text-decoration: none;
 	&:hover { text-decoration: underline; }
 }

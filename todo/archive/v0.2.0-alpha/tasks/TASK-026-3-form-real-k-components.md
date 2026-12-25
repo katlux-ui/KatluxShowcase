@@ -1,22 +1,35 @@
-# [TASK-026-3] Form ↔ Real K* Component Integration (`useKatluxForm`)
+# [TASK-026-03] Form ↔ Real K* Component Integration (`useKatluxForm`)
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
-- **Parent Epic**: [`TASK-026`](./TASK-026-toolkit-component-behavior-tests.md)
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/toolkit` (`useKatluxForm`, `KTextbox`, `KCombobox`, etc.)
+- **Parent Task**: `TASK-026`
+- **Related Tasks**: `[BUG-012]`, `[BUG-013]`
 - **Assignee**: Antigravity
-- **Depends on**: `[BUG-012]`, `[BUG-013]`
 
 ---
 
-## Description
+## 1. Objective
+
 Prove that `useKatluxForm` works seamlessly with real K* UI components using `v-bind="form.register('field')"`, checking value updates, validation triggers, errors, focus-on-error, and form reset.
 
-## Target Test Files
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Target Test Files
+
 - `tests/toolkit/useKatluxForm.integration.test.ts`
 
-## Test Cases
+---
+
+## 4. Test Cases
+
 - [x] `KTextbox`: Typing updates `form.values.field`; `onBlur` shows error on blur; error message renders in component; `aria-invalid="true"` set.
 - [x] `KTextarea`, `KMaskTextbox`: Masked vs raw value behavior in `values`.
 - [x] `KCombobox` / `KDropdown`: Selecting an option writes the option value (not the whole object).
@@ -29,14 +42,10 @@ Prove that `useKatluxForm` works seamlessly with real K* UI components using `v-
 - [x] **`v-validation` coexistence**: Document precedence and ensure no duplicate conflicting error messages.
 - [x] **Reset**: `form.reset()` visually clears every real component (including combobox display and date picker text).
 
-## Acceptance Criteria
-- [x] Tests mount real components with real default preset.
-- [x] All assertions verify concrete DOM and state changes.
-- [x] Mutation check verified and documented.
-
 ---
 
-## Resolution Details
+## 5. Resolution Details
+
 1. **Real Component Preset Integration**:
    - Built a comprehensive integration test suite in `tests/toolkit/useKatluxForm.integration.test.ts` mounting real global components (`KTextbox`, `KTextarea`, `KMaskTextbox`, `KCombobox`, `KCheckbox`, `KRadiobox`, `KDatePicker`, `KSlider`, `KRangeSlider`) with default presets.
    - Updated `KTextarea.global.vue`, `KCheckbox.global.vue`, `KRadiobox.global.vue`, `KSlider.global.vue`, and `KRangeSlider.global.vue` to explicitly forward `...$attrs` to their preset components matching `KTextbox`, `KCombobox`, and `KMaskTextbox`.
@@ -55,3 +64,11 @@ Prove that `useKatluxForm` works seamlessly with real K* UI components using `v-
    - Vitest: 13 / 13 integration tests passed (100% green).
    - Entire `tests/toolkit/` suite: 18 / 18 files passed, 97 / 97 tests green.
    - TypeScript: `npm run typecheck` and `npm run typecheck:providers` passed with 0 errors.
+
+---
+
+## 6. Acceptance Criteria
+
+- [x] Tests mount real components with real default preset.
+- [x] All assertions verify concrete DOM and state changes.
+- [x] Mutation check verified and documented.

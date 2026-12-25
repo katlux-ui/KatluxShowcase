@@ -1,6 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import type { IMcpPluginTool } from './plugin/types.js'
-import type { TMcpMode } from './types/tools.js'
+import type { IMcpPluginTool, TMcpMode } from '@katlux/mcp-core/types'
 
 const modeStorage = new AsyncLocalStorage<TMcpMode>()
 

@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/mcp-core",
-	"version": "0.1.0-alpha.28",
+	"version": "0.1.0-alpha.31",
 	"description": "Katlux-agnostic Model Context Protocol (MCP) server host, plugin loader, and dynamic workspace introspection engine",
 	"author": "Katlux",
 	"license": "Apache-2.0",
@@ -29,7 +29,8 @@
 	},
 	"files": [
 		"dist",
-		"bin"
+		"bin",
+		"types.ts"
 	],
 	"scripts": {
 		"build": "unbuild",
@@ -41,6 +42,10 @@
 			"types": "./dist/index.d.ts",
 			"import": "./dist/index.mjs",
 			"require": "./dist/index.cjs"
+		},
+		"./types": {
+			"types": "./types.ts",
+			"default": "./types.ts"
 		}
 	},
 	"dependencies": {

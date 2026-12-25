@@ -24,23 +24,12 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
+import type { KRangeSliderProps, KRangeSliderEmits } from '@katlux/preset-modern/types'
 
 // Modern template for KRangeSlider
-const props = defineProps<{
-	label?: string
-	rangeMin: number
-	rangeMax: number
-	rangeStep: number
-	isDisabled: boolean
-	currentMinValue: number
-	currentMaxValue: number
-	minPercent: number
-	maxPercent: number
-}>()
+const props = defineProps<KRangeSliderProps>()
 
-const emit = defineEmits<{
-	(e: 'update:minValue' | 'update:maxValue', value: number): void
-}>()
+const emit = defineEmits<KRangeSliderEmits>()
 
 const minInputValue = computed({
 	get: () => props.currentMinValue,

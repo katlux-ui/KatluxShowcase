@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IMcpBatchArgs, IMcpBatchCall, IInspectProjectArgs, IMcpToolResult } from '../types/tools.js'
+import type { IMcpBatchArgs, IMcpBatchCall, IInspectProjectArgs, IMcpToolResult } from '@katlux/mcp-core/types'
 import { handleInspectProject, wrapUntrustedWorkspaceContent } from './inspectProject.js'
 import { runWithSafeExecBatchScope } from '../utils/safeExec.js'
 import {

@@ -121,13 +121,19 @@ export default defineConfig({
       '@katlux/toolkit/utils': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime/utils'),
       '@katlux/toolkit/components': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime/components'),
       '@katlux/toolkit': path.resolve(__dirname, './packages/katlux-toolkit/src/runtime'),
+      '@katlux/block-charts/types': path.resolve(__dirname, './packages/katlux-block-charts/types.ts'),
       '@katlux/block-charts': path.resolve(__dirname, './packages/katlux-block-charts/src/runtime'),
       '@katlux/block-ecommerce/types': path.resolve(__dirname, './packages/katlux-block-ecommerce/types.ts'),
       '@katlux/block-ecommerce': path.resolve(__dirname, './packages/katlux-block-ecommerce/src/runtime'),
+      '@katlux/preset-modern/types': path.resolve(__dirname, './packages/katlux-preset-modern/types.ts'),
       '@katlux/preset-modern': path.resolve(__dirname, './packages/katlux-preset-modern/src/runtime'),
+      '@katlux/preset-dark/types': path.resolve(__dirname, './packages/katlux-preset-dark/types.ts'),
       '@katlux/preset-dark': path.resolve(__dirname, './packages/katlux-preset-dark/src/runtime'),
+      '@katlux/mcp-core/types': path.resolve(__dirname, './packages/katlux-mcp-core/types.ts'),
       '@katlux/mcp-core': path.resolve(__dirname, './packages/katlux-mcp-core/src/index.ts'),
+      '@katlux/mcp-helper/types': path.resolve(__dirname, './packages/katlux-mcp-helper/types.ts'),
       '@katlux/mcp-helper': path.resolve(__dirname, './packages/katlux-mcp-helper/src/index.ts'),
+      '@katlux/mcp-workflow/types': path.resolve(__dirname, './packages/katlux-mcp-workflow/types.ts'),
       '@katlux/mcp-workflow': path.resolve(__dirname, './packages/katlux-mcp-workflow/src/index.ts')
     }
   }

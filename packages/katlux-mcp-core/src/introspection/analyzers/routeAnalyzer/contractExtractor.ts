@@ -4,7 +4,7 @@
  */
 
 import { findBalancedClose, maskCommentsAndLiterals } from '../typeAnalyzer/masking.js'
-import type { IRouteContract } from '../../types.js'
+import type { IRouteContract } from '@katlux/mcp-core/types'
 
 const IDENT_LIST_RE = /^[a-zA-Z0-9_$,\s:=]+$/
 

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ITokenCategory, IMcpToolResult } from '../types.js'
+import type { ITokenCategory, IMcpToolResult } from '@katlux/mcp-helper/types'
 import tokensData from '../data/tokens.manifest.json' with { type: 'json' }
 
 export const getTokensSchema = {

@@ -1,38 +1,6 @@
 import { cleanNumber, readChartField } from '../composables/chartUtils'
 import { drawAxisBorderLines, drawAxisTitles, drawChartLegend } from './canvasDrawHelpers'
-import type { TChartRecord } from '../types/chart'
-
-export interface IBarRect<T = TChartRecord> {
-	x: number
-	y: number
-	w: number
-	h: number
-	item: T
-	label: string
-}
-
-export interface IBarChartDrawParams<T = TChartRecord> {
-	ctx: CanvasRenderingContext2D
-	plotLeft: number
-	plotTop: number
-	plotWidth: number
-	plotHeight: number
-	progress: number
-	orientation: 'vertical' | 'horizontal'
-	mode: 'simple' | 'stacked' | 'clustered'
-	visibleCategories: string[]
-	groups: string[]
-	categoryMap: Map<string, T[]>
-	groupField: string
-	valueField: string
-	minValue: number
-	valueRange: number
-	colors: string[]
-	hoveredIndex: number
-	showLegend: boolean
-	xAxisTitle?: string
-	yAxisTitle?: string
-}
+import type { IBarChartDrawParams, IBarRect, TChartRecord } from '../../../types'
 
 function paintBar(
 	c: CanvasRenderingContext2D,
@@ -119,7 +87,7 @@ function drawHorizontalBarChart<T = TChartRecord>(p: IBarChartDrawParams<T>, bar
 				if (!item) return
 				const rawVal = cleanNumber(readChartField(item, valueField))
 				const bw = (Math.abs(rawVal) * progress / valueRange) * plotWidth
-				let bx = xZero
+				let bx: number
 				if (rawVal >= 0) {
 					bx = xZero + (xOffsetPos * progress / valueRange) * plotWidth
 					xOffsetPos += rawVal
@@ -236,7 +204,7 @@ function drawVerticalBarChart<T = TChartRecord>(p: IBarChartDrawParams<T>, bars:
 				const rawVal = cleanNumber(readChartField(item, valueField))
 				const bh = (Math.abs(rawVal) * progress / valueRange) * plotHeight
 				const bx = catX + (catWidth - barWidth) / 2
-				let by = yZero
+				let by: number
 				if (rawVal >= 0) {
 					yOffsetPos += rawVal
 					by = yZero - (yOffsetPos * progress / valueRange) * plotHeight

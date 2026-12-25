@@ -12,7 +12,7 @@
 import { spawn } from 'child_process'
 import { resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { resolvePackageVersions } from './ai-init.mjs'
+import { buildMcpArgs, resolvePackageVersions } from './ai-init.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -41,8 +41,8 @@ ${BOLD}Commands:${RESET}
       Analyze AI conversation token usage, week-by-week trends, and session logs.
 
   ${CYAN}mcp${RESET}
-      Start the Katlux Model Context Protocol (MCP) Core host server over stdio for AI coding assistants.
-      Pins @katlux/mcp-core version to match installed @katlux/toolkit.
+      Start the Katlux Model Context Protocol (MCP) server over stdio for AI coding assistants.
+      Co-installs and pins @katlux/mcp-core, @katlux/mcp-helper, and @katlux/mcp-workflow.
 
 ${BOLD}Examples:${RESET}
   npx @katlux/toolkit@alpha katlux-ai-init --all
@@ -57,14 +57,16 @@ ${BOLD}Examples:${RESET}
  * Resolves the pinned MCP command and arguments for spawning npx.
  */
 export function resolveMcpCommand(projectRoot = process.cwd(), extraArgs = [], platform = process.platform) {
-	const { mcpVersion } = resolvePackageVersions(projectRoot)
+	const { mcpVersion, mcpHelperVersion, mcpWorkflowVersion } = resolvePackageVersions(projectRoot)
 	const isWindows = platform === 'win32'
 	const npxCmd = isWindows ? 'npx.cmd' : 'npx'
 	return {
 		command: npxCmd,
-		args: ['-y', `@katlux/mcp-core@${mcpVersion}`, ...extraArgs],
+		args: [...buildMcpArgs({ mcpVersion, mcpHelperVersion, mcpWorkflowVersion }), ...extraArgs],
 		shell: isWindows,
-		mcpVersion
+		mcpVersion,
+		mcpHelperVersion,
+		mcpWorkflowVersion
 	}
 }
 

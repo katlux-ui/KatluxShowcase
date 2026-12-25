@@ -921,6 +921,36 @@ export function isCbcCryptoKeyPair(value: unknown): value is { encKey: CryptoKey
 }
 
 /**
+ * Checks whether a value is an asymmetric key container (`{ publicKey, privateKey }` or
+ * `{ recipientPublicKey, recipientPrivateKey }`) with at least one valid `CryptoKey` and
+ * no unrecognized or options-bag properties.
+ */
+export function isAsymmetricKeyPairLike(value: unknown): boolean {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+	const proto = Object.getPrototypeOf(value)
+	if (proto !== null && proto !== Object.prototype) return false
+	const candidate = value as Record<string, unknown>
+	const ownKeys = Object.keys(candidate)
+	if (ownKeys.length === 0) return false
+	let hasAny = false
+	for (const k of ownKeys) {
+		if (
+			k !== 'publicKey' &&
+			k !== 'privateKey' &&
+			k !== 'recipientPublicKey' &&
+			k !== 'recipientPrivateKey'
+		) {
+			return false
+		}
+		if (candidate[k] !== undefined) {
+			if (!isCryptoKeyLike(candidate[k])) return false
+			hasAny = true
+		}
+	}
+	return hasAny
+}
+
+/**
  * Checks whether a value is an `ArrayBuffer` or `ArrayBufferView` (`Uint8Array`, Node `Buffer`, etc.).
  */
 export function isBinaryKeyMaterial(value: unknown): value is Uint8Array | ArrayBuffer | ArrayBufferView {
@@ -956,6 +986,7 @@ export function isEncryptionOptionsObject(value: unknown): boolean {
 	}
 	const proto = Object.getPrototypeOf(value)
 	if (proto !== null && proto !== Object.prototype) return false
+	if (typeof (value as Record<string, unknown>).kty === 'string') return false
 	return Object.keys(value as Record<string, unknown>).some((k) => ENCRYPTION_OPTION_KEYS.has(k))
 }
 
@@ -968,6 +999,8 @@ export interface IValidateKeyMaterialOptions {
 	allowCryptoKey?: boolean
 	/** Allow a pre-derived `{ encKey, macKey }` CryptoKey pair (for AES-CBC). Default: false */
 	allowCbcKeyPair?: boolean
+	/** Allow an asymmetric key pair container (`{ publicKey, privateKey }` / `{ recipientPublicKey, recipientPrivateKey }`). Default: false */
+	allowAsymmetricKeyPair?: boolean
 	/** Allow empty string or zero-byte buffer (e.g. when only validating type at construction). Default: false */
 	allowEmpty?: boolean
 	/** Custom error message for missing/empty key material */
@@ -1014,6 +1047,7 @@ export function assertValidKeyMaterial(
 		allowFunction = false,
 		allowCryptoKey = true,
 		allowCbcKeyPair = false,
+		allowAsymmetricKeyPair = false,
 		allowEmpty = false,
 		emptyMessage,
 		paramName = 'key'
@@ -1061,6 +1095,10 @@ export function assertValidKeyMaterial(
 		return
 	}
 
+	if (allowAsymmetricKeyPair && isAsymmetricKeyPairLike(value)) {
+		return
+	}
+
 	if (isEncryptionOptionsObject(value)) {
 		throw new Error(
 			`[${context}] ERR_INVALID_KEY_TYPE: Received an options object as the ${paramName} parameter. ` +
@@ -1075,6 +1113,7 @@ export function assertValidKeyMaterial(
 		'Uint8Array/ArrayBuffer',
 		...(allowCryptoKey ? ['CryptoKey'] : []),
 		...(allowCbcKeyPair ? ['{ encKey, macKey }'] : []),
+		...(allowAsymmetricKeyPair ? ['{ publicKey, privateKey }'] : []),
 		...(allowFunction ? ['function'] : [])
 	].join(', ')
 

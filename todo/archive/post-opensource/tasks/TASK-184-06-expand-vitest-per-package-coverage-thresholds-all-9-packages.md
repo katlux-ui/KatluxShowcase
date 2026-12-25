@@ -5,6 +5,7 @@
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: Monorepo (`vitest.config.ts`, all 9 `packages/*`)
 - **Type**: `Testing / Infrastructure`
+- **Parent Task**: `TASK-184`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-29T01:40:00.000Z
 - **Updated**: 2026-12-02

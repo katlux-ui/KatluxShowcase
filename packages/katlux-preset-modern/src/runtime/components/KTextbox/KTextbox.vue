@@ -12,6 +12,7 @@
 
 <script lang="ts" setup>
 import { computed, ref, useAttrs } from 'vue'
+import type { KTextboxProps, KTextboxEmits } from '@katlux/preset-modern/types'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const { t } = useKatluxI18n()
@@ -26,21 +27,9 @@ defineOptions({
 })
 
 // Modern template for KTextbox
-const props = defineProps<{
-	label?: string
-	text: string | number
-	showClear: boolean
-	clear: () => void
-	loading?: boolean
-	placeholder: string
-	type: string
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-}>()
+const props = defineProps<KTextboxProps>()
 
-const emit = defineEmits<{
-	(e: 'update:text', value: string): void
-}>()
+const emit = defineEmits<KTextboxEmits>()
 
 const text = computed({
 	get: () => props.text,

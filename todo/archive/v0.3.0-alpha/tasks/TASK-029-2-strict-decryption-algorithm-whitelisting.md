@@ -1,16 +1,27 @@
-# [TASK-029-2] Strict Decryption Mode, Algorithm Whitelisting & Per-Field Error Reporting
+# [TASK-029-02] Strict Decryption Mode, Algorithm Whitelisting & Per-Field Error Reporting
 
-- **Status**: `[x] COMPLETED`
+- **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Parent Epic**: [`TASK-029`](./TASK-029-rogue-admin-crypto-hardening-epic.md)
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` (`AEncryptionProvider`, `types.ts`, `DataProvider`)
+- **Parent Task**: `TASK-029`
 - **Assignee**: Completed
-- **Source Reference**: Security Review Item K2
 
 ---
 
-## Rogue-Admin Threat Model & Gaps Closed
+## 1. Objective
+
+_No objective provided._
+
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Rogue-Admin Threat Model & Gaps Closed
 
 ### 1. Plaintext Injection & Polymorphic Passthrough Attack
 In Katlux providers, encryption is designed to be idempotent and polymorphic:
@@ -29,7 +40,7 @@ In Katlux providers, encryption is designed to be idempotent and polymorphic:
 
 ---
 
-## Technical Specification & API Changes
+## 4. Technical Specification & API Changes
 
 ### 1. Type Definitions (`types.ts`)
 Extend `IProviderEncryptionOptions` and `IEncryptionContext`:
@@ -90,16 +101,18 @@ export interface IProviderEncryptionOptions {
 
 ---
 
-## Acceptance Criteria
+## 5. Verification
+
+- Test file: `packages/katlux-providers/services/EncryptionProvider/strict-decryption.spec.ts`
+- Command: `npx vitest run packages/katlux-providers/services/EncryptionProvider/strict-decryption.spec.ts`
+
+---
+
+## 6. Acceptance Criteria
+
 - [x] In `strict: true` mode, plain unencrypted values in configured `fields` are flagged as security violations and do NOT pass through as valid data.
 - [x] Envelope with `alg` not in `allowedAlgorithms` is rejected immediately.
 - [x] Envelope with `kid` not in `allowedKids` is rejected immediately.
 - [x] Per-field `onDecryptError` callback receives accurate `{ record, field, value, error, index }`.
 - [x] Tampered cells populate `__decryptErrors[field]` and safe placeholder without crashing the rest of the valid rows in `CFlatClientDataProvider` and `CAPIFlatServerDataProvider`.
 - [x] Unit & integration tests in `packages/katlux-providers/services/EncryptionProvider/strict-decryption.spec.ts`.
-
----
-
-## Verification
-- Test file: `packages/katlux-providers/services/EncryptionProvider/strict-decryption.spec.ts`
-- Command: `npx vitest run packages/katlux-providers/services/EncryptionProvider/strict-decryption.spec.ts`

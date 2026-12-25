@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ComponentCategory, IGetTypeOptions, IKatluxQueryArgs, IMcpToolResult } from '../types/index.js'
+import type { ComponentCategory, IGetTypeOptions, IKatluxQueryArgs, IMcpToolResult } from '@katlux/mcp-helper/types'
 import componentsData from '../data/components.manifest.json' with { type: 'json' }
 import providersData from '../data/providers.manifest.json' with { type: 'json' }
 import composablesData from '../data/composables.manifest.json' with { type: 'json' }
@@ -860,8 +860,8 @@ export function handleQuery(args: IKatluxQueryArgs): IMcpToolResult {
 			break
 		}
 		case 'prop': {
-			let comp = ''
-			let prop = ''
+			let comp: string
+			let prop: string
 			if (value.includes('.')) {
 				const dotIdx = value.indexOf('.')
 				comp = value.slice(0, dotIdx).trim()

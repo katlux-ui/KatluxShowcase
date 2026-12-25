@@ -1,15 +1,15 @@
-# [TASK-057-1] Read-Only Workspace Scanner Foundation, Read Confinement & Secret Denylist
+# [TASK-057-01] Read-Only Workspace Scanner Foundation, Read Confinement & Secret Denylist
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High / Security & Foundation)`
-- **Parent Epic**: [`TASK-057`](./TASK-057-mcp-project-introspection-epic.md)
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` (`src/utils/pathConfinement.ts`, new `src/introspection/scanner.ts`, `src/introspection/cache.ts`, `src/introspection/redact.ts`)
+- **Parent Task**: `TASK-057`
 - **Assignee**: Unassigned
 
 ---
 
-## 1. Problem
+## 1. Objective
 
 Every introspection scope (TASK-057-3 … 057-6) and the `filePath` mode of `katlux_validate_code` (TASK-057-4) need one shared, safe way to walk and read a consumer project. The current confinement helper is not strict enough for a tool that reads a **whole project tree**:
 
@@ -19,7 +19,13 @@ Every introspection scope (TASK-057-3 … 057-6) and the `filePath` mode of `kat
 
 ---
 
-## 2. Deliverables
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Deliverables
 
 ### 2.1 Stricter inspection root: `assertInspectableRoot(cwd)`
 - Runs `assertSafeWorkspace(cwd)` first, then additionally requires **project signals**:
@@ -85,7 +91,7 @@ Shared helpers used by later tasks:
 
 ---
 
-## 3. Open Decision (Record Outcome in This Task)
+## 4. Open Decision (Record Outcome in This Task)
 
 Rule 3 of `assertSafeWorkspace` is also used by the **write** tools (`katlux_create_preset`, `katlux_scaffold_preset_component` with `writeToDisk`). Decide whether to tighten it globally to the same project signals as §2.1.
 
@@ -95,7 +101,7 @@ Rule 3 of `assertSafeWorkspace` is also used by the **write** tools (`katlux_cre
 
 ---
 
-## 4. Acceptance Criteria
+## 5. Acceptance Criteria
 
 - [x] `assertInspectableRoot` rejects: filesystem root, home directory, a directory with a non-Vue/Nuxt `package.json`; accepts the fixture consumer project.
 - [x] `safeReadFile` rejects a symlink inside the fixture that points outside the root (test creates the symlink in `os.tmpdir()`).
@@ -106,4 +112,3 @@ Rule 3 of `assertSafeWorkspace` is also used by the **write** tools (`katlux_cre
 - [x] `redactProviderOptions` and `identifiersOnly` unit tests (nested keys, mixed case, multi-line SQL strings, `--` and `/* */` comments).
 - [x] Open decision in §3 recorded.
 - [x] `npm run ai:check` 0 errors; `npm run ai:test` passes.
-

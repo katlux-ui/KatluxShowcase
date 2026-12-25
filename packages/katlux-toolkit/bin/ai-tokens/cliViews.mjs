@@ -473,11 +473,10 @@ export function runAiTokensCli(args = process.argv.slice(2)) {
 		process.exit(0)
 	}
 
-	let rawSearchArg = ''
 	let searchQuery = ''
 	const searchArgIdx = args.findIndex(a => a === '-s' || a === '--search' || a === '-q')
 	if (searchArgIdx !== -1 && args[searchArgIdx + 1]) {
-		rawSearchArg = args[searchArgIdx + 1]
+		const rawSearchArg = args[searchArgIdx + 1]
 		searchQuery = rawSearchArg.toLowerCase()
 	}
 

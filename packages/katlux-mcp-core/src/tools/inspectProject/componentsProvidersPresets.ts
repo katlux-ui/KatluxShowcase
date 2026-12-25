@@ -6,7 +6,7 @@
 import { basename } from 'node:path'
 import { getScopeCharBudget, formatComponentDefinitionLine, formatSfcSectionsLine } from './formatting.js'
 import { getAppCallers } from './helpers.js'
-import type { IWorkspaceIndex, IComponentUsageFact, IStyleFact } from '../../introspection/types.js'
+import type { IWorkspaceIndex, IComponentUsageFact, IStyleFact } from '@katlux/mcp-core/types'
 
 export function handleComponents(
 	index: IWorkspaceIndex,

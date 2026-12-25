@@ -1,15 +1,14 @@
 # [TASK-029] Epic: Rogue-Admin Hardening & Cryptographic Defenses (Security Audit Feedback)
 
-- **Status**: `[x] COMPLETED`
+- **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` (`EncryptionProvider`, `DataProvider`, `CKeyManager`)
 - **Assignee**: Unassigned
-- **Origin**: Security Architecture Review & Zero-Trust Audit
 
 ---
 
-## Overview
+## 1. Objective
 
 Based on security audit review and threat modeling for zero-trust applications, this epic addresses cryptographic threat models involving untrusted backend administrators, database-level tampering, ciphertext replay/swapping, algorithm downgrade attacks, and unauthenticated key distribution.
 
@@ -26,7 +25,14 @@ The initiative is decomposed into six focused, atomic subtasks covering context-
 
 ---
 
-## Overarching Acceptance Criteria
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Overarching Acceptance Criteria
+
 - [x] All subtasks provide unit and integration tests with deterministic security assertions (no tautologies).
 - [x] At least one mutation test per security capability (tampering with AAD, injecting plain string, modifying algorithm tag fails cleanly).
 - [x] TypeScript compilation succeeds with zero errors across the monorepo (`npx tsc -p packages/katlux-providers/tsconfig.json --noEmit`).
@@ -35,9 +41,31 @@ The initiative is decomposed into six focused, atomic subtasks covering context-
 
 ---
 
-## Verification Commands
+## 4. Verification Commands
+
 ```bash
 npx vitest run packages/katlux-providers/services/EncryptionProvider
 npx vitest run packages/katlux-providers/services/DataProvider
 npx tsc -p packages/katlux-providers/tsconfig.json --noEmit
 ```
+
+---
+
+## 5. Subtasks
+
+- [ ] **TASK-029-01**: Context-Bound AEAD & Dynamic AAD Extensions (`aadFields`, `aad` callback) (`[ ] TODO`)
+- [ ] **TASK-029-02**: Strict Decryption Mode, Algorithm Whitelisting & Per-Field Error Reporting (`[ ] TODO`)
+- [ ] **TASK-029-03**: Built-in Keyring & Multi-Key Rotation Manager (`keys`, `activeKid`, `allowedKids`) (`[ ] TODO`)
+- [ ] **TASK-029-04**: Atomic Account Key Re-wrapping Helper (`CKeyManager.rewrapAccountKeyForUser`) (`[ ] TODO`)
+- [ ] **TASK-029-05**: Signing Helpers, Canonical JSON (JCS) & Access Grant Verification (`[ ] TODO`)
+- [ ] **TASK-029-06**: Domain-Separated Key Derivation Helper (`CKeyManager.deriveAuthAndEncryptionKeys`) (`[ ] TODO`)
+
+---
+
+## 6. Acceptance Criteria
+
+- [x] All subtasks provide unit and integration tests with deterministic security assertions (no tautologies).
+- [x] At least one mutation test per security capability (tampering with AAD, injecting plain string, modifying algorithm tag fails cleanly).
+- [x] TypeScript compilation succeeds with zero errors across the monorepo (`npx tsc -p packages/katlux-providers/tsconfig.json --noEmit`).
+- [x] Full existing test suite passes without regressions (`npx vitest run packages/katlux-providers`).
+- [x] Update `.agents/skills/katlux-providers/SKILL.md` to reflect all newly added encryption options, composables, and security guarantees.

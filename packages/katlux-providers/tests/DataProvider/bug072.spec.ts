@@ -22,9 +22,9 @@ describe('Server Providers Outbound Filter Rewriting, Tree Expand Isolation & Si
 
 	describe('1. Outbound Encrypted Filter Rewriting (CAPIFlatServerDataProvider & CAPITreeServerDataProvider)', () => {
 		it('rewrites encrypted field filters (ssn) into blind-index tokens before HTTP transmission and never sends plaintext', async () => {
-			const capturedQueries: any[] = []
+			const capturedRequests: Array<{ method?: string; query?: any; body?: any }> = []
 			const mockFetch = vi.fn().mockImplementation(async (_url: string, opts: any) => {
-				capturedQueries.push(opts?.query)
+				capturedRequests.push({ method: opts?.method, query: opts?.query, body: opts?.body })
 				return { rows: [], rowCount: 0 }
 			})
 			vi.stubGlobal('$fetch', mockFetch)
@@ -53,7 +53,9 @@ describe('Server Providers Outbound Filter Rewriting, Tree Expand Isolation & Si
 			}, true)
 
 			expect(mockFetch).toHaveBeenCalledTimes(2)
-			const filterSent = capturedQueries[1]?.filter
+			expect(capturedRequests[1].method).toBe('POST')
+			expect(capturedRequests[1].query).toBeUndefined()
+			const filterSent = capturedRequests[1].body?.filter
 			expect(filterSent).toBeDefined()
 			const serialized = JSON.stringify(filterSent)
 
@@ -72,9 +74,9 @@ describe('Server Providers Outbound Filter Rewriting, Tree Expand Isolation & Si
 		})
 
 		it('rewrites substring (Contains) and compound (And) filters with mixed encrypted + plain fields', async () => {
-			const capturedQueries: any[] = []
+			const capturedRequests: Array<{ method?: string; query?: any; body?: any }> = []
 			const mockFetch = vi.fn().mockImplementation(async (_url: string, opts: any) => {
-				capturedQueries.push(opts?.query)
+				capturedRequests.push({ method: opts?.method, query: opts?.query, body: opts?.body })
 				return { rows: [], rowCount: 0 }
 			})
 			vi.stubGlobal('$fetch', mockFetch)
@@ -103,7 +105,9 @@ describe('Server Providers Outbound Filter Rewriting, Tree Expand Isolation & Si
 				]
 			}, true)
 
-			const sent = capturedQueries[1]?.filter
+			expect(capturedRequests[1].method).toBe('POST')
+			expect(capturedRequests[1].query).toBeUndefined()
+			const sent = capturedRequests[1].body?.filter
 			const serialized = JSON.stringify(sent)
 			expect(serialized).not.toContain('45-6789')
 			expect(serialized).toContain('ssn_trigrams')
@@ -111,9 +115,9 @@ describe('Server Providers Outbound Filter Rewriting, Tree Expand Isolation & Si
 		})
 
 		it('rewrites outbound filters in CAPITreeServerDataProvider and omits inactive filters', async () => {
-			const capturedQueries: any[] = []
+			const capturedRequests: Array<{ method?: string; query?: any; body?: any }> = []
 			const mockFetch = vi.fn().mockImplementation(async (_url: string, opts: any) => {
-				capturedQueries.push(opts?.query)
+				capturedRequests.push({ method: opts?.method, query: opts?.query, body: opts?.body })
 				return { rows: [], rowCount: 0 }
 			})
 			vi.stubGlobal('$fetch', mockFetch)
@@ -140,17 +144,21 @@ describe('Server Providers Outbound Filter Rewriting, Tree Expand Isolation & Si
 				active: true
 			}, true)
 
-			const activeFilterSent = capturedQueries[1]?.filter
+			expect(capturedRequests[1].method).toBe('POST')
+			expect(capturedRequests[1].query).toBeUndefined()
+			const activeFilterSent = capturedRequests[1].body?.filter
 			expect(JSON.stringify(activeFilterSent)).not.toContain('999-88-7777')
 			expect(activeFilterSent.field).toHaveProperty('ssn_bidx')
 
-			// Negative/boundary: inactive filter must not leak plaintext encrypted field either
+			// Negative/boundary: inactive filter must not leak plaintext encrypted field either and stays on GET
 			await treeProvider.setFilter({
 				operator: EDataFilterOperator.Equal,
 				field: { ssn: '999-88-7777' },
 				active: false
 			}, true)
-			expect(JSON.stringify(capturedQueries[2] ?? {})).not.toContain('999-88-7777')
+			expect(capturedRequests[2].method).toBe('GET')
+			expect(capturedRequests[2].body).toBeUndefined()
+			expect(JSON.stringify(capturedRequests[2].query ?? {})).not.toContain('999-88-7777')
 		})
 
 		it('fails closed (negative) when filtering an unindexed encrypted field or missing hmacKey with searchIndex: true', async () => {
@@ -253,10 +261,10 @@ describe('Server Providers Outbound Filter Rewriting, Tree Expand Isolation & Si
 				allowPlaintextServerFilter: true
 			})).rejects.toThrow(/ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK/)
 
-			// 3. Non-strict encrypted server providers refuse to send plaintext filters in query strings by default
-			const capturedQueries: any[] = []
+			// 3. Non-strict encrypted server providers refuse to send plaintext filters by default
+			const capturedRequests: Array<{ method?: string; query?: any; body?: any }> = []
 			const mockFetch = vi.fn().mockImplementation(async (_url: string, opts: any) => {
-				capturedQueries.push(opts?.query)
+				capturedRequests.push({ method: opts?.method, query: opts?.query, body: opts?.body })
 				return { rows: [], rowCount: 0 }
 			})
 			vi.stubGlobal('$fetch', mockFetch)
@@ -297,7 +305,7 @@ describe('Server Providers Outbound Filter Rewriting, Tree Expand Isolation & Si
 			expect(treeProvider.error).toBeInstanceOf(Error)
 			expect(String(treeProvider.error?.message)).toContain('ERR_ENCRYPTED_FILTER_PLAINTEXT_LEAK')
 
-			// 4. Explicit opt-in allowPlaintextServerFilter: true allows outbound plaintext filter in non-strict mode
+			// 4. Explicit opt-in allowPlaintextServerFilter: true allows outbound plaintext filter in non-strict mode (still via POST body)
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 			const allowedResult = await prepareOutboundFilter(ssnFilter, {
 				enabled: true,
@@ -320,12 +328,14 @@ describe('Server Providers Outbound Filter Rewriting, Tree Expand Isolation & Si
 			})
 			await optInFlatProvider.setAPIUrl('/api/patients')
 			mockFetch.mockClear()
-			capturedQueries.length = 0
+			capturedRequests.length = 0
 
 			await optInFlatProvider.setFilter(ssnFilter, true)
 			expect(mockFetch).toHaveBeenCalledTimes(1)
 			expect(optInFlatProvider.error).toBeNull()
-			expect(capturedQueries[0]?.filter).toEqual(ssnFilter)
+			expect(capturedRequests[0].method).toBe('POST')
+			expect(capturedRequests[0].query).toBeUndefined()
+			expect(capturedRequests[0].body?.filter).toEqual(ssnFilter)
 		})
 	})
 

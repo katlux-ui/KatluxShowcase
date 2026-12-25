@@ -104,7 +104,7 @@ describe('KTreeView & useVirtualDataset descendant cascade selection (BUG-089)',
 
 	it('supports dataset-scope selectAll descendant exclusions', () => {
 		const dp = createProvider(true)
-		const { visibleRows, selectAll, unselectedRows, toggleSelectAll, toggleRowSelection, isRowSelected } = useKTreeViewLogic({
+		const { visibleRows, selectAll, unselectedRows, toggleSelectAll, toggleRowSelection, isRowSelected, isRowIndeterminate } = useKTreeViewLogic({
 			dataProvider: dp,
 			columns: [{ field: 'name', header: 'Name' }],
 			treeColumnIndex: 0,
@@ -118,15 +118,19 @@ describe('KTreeView & useVirtualDataset descendant cascade selection (BUG-089)',
 		toggleSelectAll()
 		expect(selectAll.value).toBe(true)
 
-		// Unchecking WebApp excludes WebApp + (7, 8, 9)
+		// Unchecking WebApp excludes WebApp + (7, 8, 9) and ancestor Projects (5), making Projects indeterminate
 		toggleRowSelection(webApp)
-		expect(unselectedRows.value.map(r => Number(r.id)).sort((a, b) => a - b)).toEqual([6, 7, 8, 9])
+		expect(unselectedRows.value.map(r => Number(r.id)).sort((a, b) => a - b)).toEqual([5, 6, 7, 8, 9])
+		expect(isRowSelected({ id: 5 })).toBe(false)
+		expect(isRowIndeterminate({ id: 5 })).toBe(true)
 		expect(isRowSelected({ id: 7 })).toBe(false)
 		expect(isRowSelected({ id: 1 })).toBe(true)
 
-		// Re-checking WebApp restores WebApp + (7, 8, 9)
+		// Re-checking WebApp restores WebApp + (7, 8, 9) and promotes Projects (5) back to selected
 		toggleRowSelection(webApp)
 		expect(unselectedRows.value).toEqual([])
+		expect(isRowSelected({ id: 5 })).toBe(true)
+		expect(isRowIndeterminate({ id: 5 })).toBe(false)
 		expect(isRowSelected({ id: 7 })).toBe(true)
 	})
 

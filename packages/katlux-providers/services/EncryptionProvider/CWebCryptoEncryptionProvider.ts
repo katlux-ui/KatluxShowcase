@@ -491,7 +491,7 @@ export class CWebCryptoEncryptionProvider extends AEncryptionProvider<IResolvedW
 					this._cachedIter = primary.iter
 					this._cachedHash = primary.hash || options?.kdfHash || this._kdfOptions?.hash || 'SHA-256'
 					this._cachedInfoKey = primary.infoKey
-					this._cachedKeyId = options?.key
+					this._cachedKeyId = options?.key !== undefined && options?.key !== null
 						? getSafeKeyIdentifier(await this.resolveRawKey(options.key))
 						: primaryEntry.keyId
 				}

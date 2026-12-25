@@ -3,7 +3,7 @@ import type {
 	IGetPresetArgs,
 	IMcpToolResult,
 	IPresetContractManifestEntry
-} from '../types/index.js'
+} from '@katlux/mcp-helper/types'
 import presetContractsData from '../data/preset-contracts.manifest.json' with { type: 'json' }
 
 const BUILTIN_PRESETS: Record<string, IBuiltinPresetSpec> = {

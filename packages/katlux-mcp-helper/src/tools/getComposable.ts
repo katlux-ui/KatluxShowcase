@@ -1,4 +1,4 @@
-import type { IComposableDefinition, IGetComposableArgs, IMcpToolResult } from '../types/index.js'
+import type { IComposableDefinition, IGetComposableArgs, IMcpToolResult } from '@katlux/mcp-helper/types'
 import composablesData from '../data/composables.manifest.json' with { type: 'json' }
 
 export function handleGetComposable(args: IGetComposableArgs): IMcpToolResult {

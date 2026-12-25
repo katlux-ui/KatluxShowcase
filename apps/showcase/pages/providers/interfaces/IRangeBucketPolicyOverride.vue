@@ -1,6 +1,6 @@
 <template lang="pug">
 h1 IRangeBucketPolicyOverride Interface
-p.api-description Schema/configuration-driven range bucket security policy override. Enforces language-independent minimum widths, bucket counts, and coarse date granularities.
+p.api-description Schema/configuration-driven range bucket security policy override. Enforces fail-closed explicit sensitivity classification by default (#[code requireClassification: true]), language-independent minimum widths, bucket counts, and coarse date granularities.
 
 p
 	NuxtLink(to="/providers/interfaces/IRangeBucketFieldPolicyRule") 📋 IRangeBucketFieldPolicyRule
@@ -20,6 +20,10 @@ KPanel
 				th Type
 				th Description
 		tbody
+			tr
+				td requireClassification
+				td boolean
+				td Require every range-bucketed field to declare an explicit sensitivity classification (#[code config.sensitivity], #[code options.sensitivity], or #[code fieldPolicies[field]]) before bucketing is permitted (default: #[code true], throwing #[code ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD]). Set to #[code false] only as a temporary legacy migration opt-out (emits a warning while keeping universal floors and keyword heuristics active).
 			tr
 				td defaultMinStep
 				td number

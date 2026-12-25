@@ -5,6 +5,7 @@
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: Monorepo Config (`vitest.config.ts`, `package.json`, `packages/*/tsconfig*.json`, `.agents/rules/rules.md`)
 - **Type**: `Architecture`
+- **Parent Task**: `TASK-130`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-24T14:52:37.682Z
 - **Updated**: 2026-11-24
