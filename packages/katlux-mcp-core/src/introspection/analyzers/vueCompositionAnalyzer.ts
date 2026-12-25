@@ -6,7 +6,7 @@
 import { blankNonScriptSfcBlocks } from './sfcSections.js'
 import { maskCommentsAndLiterals } from './typeAnalyzer/masking.js'
 import { extractFirstCallArgument, maskCommentsAndTrackStrings, readQuotedString } from './i18nAnalyzer.js'
-import type { IProvideInjectFact } from '../types.js'
+import type { IProvideInjectFact } from '@katlux/mcp-core/types'
 
 function lineNumberAt(content: string, offset: number): number {
 	let line = 1

@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/mcp-workflow",
-	"version": "0.1.0-alpha.28",
+	"version": "0.1.0-alpha.31",
 	"description": "Katlux-agnostic schema-enforced AI task & workflow plugin for @katlux/mcp-core (todo/ tasks, acceptance gates, archives, and index doctor)",
 	"author": "Katlux",
 	"license": "Apache-2.0",
@@ -26,11 +26,13 @@
 	"main": "./dist/index.mjs",
 	"types": "./dist/index.d.ts",
 	"bin": {
-		"katlux-mcp-workflow": "./bin/katlux-mcp-workflow.mjs"
+		"katlux-mcp-workflow": "./bin/katlux-mcp-workflow.mjs",
+		"katlux-tasks": "./bin/katlux-tasks.mjs"
 	},
 	"files": [
 		"dist",
-		"bin"
+		"bin",
+		"types.ts"
 	],
 	"scripts": {
 		"build": "unbuild",
@@ -42,10 +44,14 @@
 			"types": "./dist/index.d.ts",
 			"import": "./dist/index.mjs",
 			"require": "./dist/index.cjs"
+		},
+		"./types": {
+			"types": "./types.ts",
+			"default": "./types.ts"
 		}
 	},
 	"dependencies": {
-		"@katlux/mcp-core": "^0.1.0-alpha.28",
+		"@katlux/mcp-core": "^0.1.0-alpha.31",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {

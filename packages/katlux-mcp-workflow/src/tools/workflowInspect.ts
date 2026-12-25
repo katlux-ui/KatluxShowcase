@@ -16,11 +16,17 @@ import {
 	syncTodoIndex
 } from '../indexManager.js'
 import { extractIdParts, normalizeTaskStatus, parseTaskMarkdown, serializeCanonicalTask } from '../parser.js'
-import type { IDoctorIssue, IDoctorReport, IWorkflowInspectArgs } from '../types.js'
+import type {
+	IDoctorIssue,
+	IDoctorReport,
+	IMilestoneSummary,
+	IParsedTask,
+	IWorkflowInspectArgs
+} from '@katlux/mcp-workflow/types'
 
 const WorkflowInspectSchema = z.object({
 	cwd: z.string().optional(),
-	action: z.enum(['list', 'get', 'archive', 'doctor']),
+	action: z.enum(['list', 'get', 'archive', 'doctor', 'milestones']),
 	id: z.string().optional(),
 	status: z.string().optional(),
 	priority: z.string().optional(),
@@ -39,7 +45,7 @@ const WorkflowInspectSchema = z.object({
 	repair: z.boolean().optional()
 })
 
-function getPriorityRank(priority?: string): number {
+export function getPriorityRank(priority?: string): number {
 	const p = (priority || '').toLowerCase()
 	if (/\bp0\b/.test(p) || p.includes('critical') || p.includes('urgent') || p.includes('blocker')) return 0
 	if (/\bp1\b/.test(p) || p.includes('high')) return 1
@@ -48,13 +54,102 @@ function getPriorityRank(priority?: string): number {
 	return 4
 }
 
-function matchesPriorityFilter(taskPriority: string, filterRaw: string): boolean {
+export function matchesPriorityFilter(taskPriority: string, filterRaw: string): boolean {
 	const tp = (taskPriority || '').toLowerCase()
-	const fp = filterRaw.trim().toLowerCase()
-	if (!fp) return true
-	if (tp.includes(fp)) return true
-	const filterRank = getPriorityRank(fp)
-	return filterRank < 4 && getPriorityRank(tp) === filterRank
+	const tokens = filterRaw
+		.split(',')
+		.map(s => s.trim().toLowerCase())
+		.filter(Boolean)
+	if (tokens.length === 0) return true
+	return tokens.some(fp => {
+		if (tp.includes(fp)) return true
+		const filterRank = getPriorityRank(fp)
+		return filterRank < 4 && getPriorityRank(tp) === filterRank
+	})
+}
+
+export function matchesStatusFilter(taskStatus: string, filterRaw: string): boolean {
+	const tokens = filterRaw
+		.split(',')
+		.map(s => s.trim().toLowerCase())
+		.filter(Boolean)
+	if (tokens.length === 0) return true
+
+	const normalized = normalizeTaskStatus(taskStatus) || taskStatus
+	const normalizedLower = normalized.toLowerCase()
+	const rawLower = String(taskStatus).toLowerCase()
+
+	return tokens.some(token => {
+		if (token === 'all' || token === '*') return true
+		if (token === 'open' || token === 'active') return normalized !== '[x] CLOSED'
+		if (token === 'default') return normalized === '[ ] TODO' || normalized === '[~] IN PROGRESS'
+		const targetStatus = normalizeTaskStatus(token)
+		if (targetStatus) return normalizedLower === targetStatus.toLowerCase()
+		return normalizedLower.includes(token) || rawLower.includes(token)
+	})
+}
+
+export function loadNormalizedActiveTasks(root: string): IParsedTask[] {
+	const wfs = new WorkspaceFS(root)
+	const { indexPath } = getTodoPaths(root)
+	let tasks = loadActiveTasks(root)
+	if (wfs.exists(indexPath)) {
+		const indexRows = parseTodoIndexRows(wfs.readFile(indexPath, 'utf-8'))
+		const rowById = new Map(indexRows.map(r => [r.id.toUpperCase(), r]))
+		tasks = tasks.map(t => {
+			const row = rowById.get(t.id.toUpperCase())
+			if (row && normalizeTaskStatus(t.status) === '[ ] TODO' && normalizeTaskStatus(row.status) === 'PAUSED (Feature Freeze)') {
+				return { ...t, status: 'PAUSED (Feature Freeze)' }
+			}
+			return t
+		})
+	}
+	return tasks
+}
+
+export function summarizeMilestones(root: string): IMilestoneSummary[] {
+	const activeTasks = loadNormalizedActiveTasks(root)
+	const archiveEntries = loadArchiveEntries(root)
+	const byMilestone = new Map<string, IMilestoneSummary>()
+
+	const getOrCreate = (rawMilestone?: string): IMilestoneSummary => {
+		const key = rawMilestone?.trim() || 'unscoped'
+		let entry = byMilestone.get(key)
+		if (!entry) {
+			entry = {
+				milestone: key,
+				totalActive: 0,
+				todo: 0,
+				inProgress: 0,
+				paused: 0,
+				closed: 0,
+				archived: 0
+			}
+			byMilestone.set(key, entry)
+		}
+		return entry
+	}
+
+	for (const task of activeTasks) {
+		const entry = getOrCreate(task.milestone)
+		entry.totalActive++
+		const status = normalizeTaskStatus(task.status)
+		if (status === '[~] IN PROGRESS') entry.inProgress++
+		else if (status === 'PAUSED (Feature Freeze)') entry.paused++
+		else if (status === '[x] CLOSED') entry.closed++
+		else entry.todo++
+	}
+
+	for (const archived of archiveEntries) {
+		const entry = getOrCreate(archived.milestone)
+		entry.archived++
+	}
+
+	return Array.from(byMilestone.values()).sort((a, b) => {
+		if (a.milestone === 'unscoped' && b.milestone !== 'unscoped') return 1
+		if (b.milestone === 'unscoped' && a.milestone !== 'unscoped') return -1
+		return a.milestone.localeCompare(b.milestone, undefined, { numeric: true, sensitivity: 'base' })
+	})
 }
 
 function errorResult(message: string): IMcpToolResult {
@@ -100,31 +195,10 @@ export async function handleWorkflowInspect(
 	const { todoDir, indexPath } = getTodoPaths(root)
 
 	if (args.action === 'list') {
-		let tasks = loadActiveTasks(root)
-		if (wfs.exists(indexPath)) {
-			const indexRows = parseTodoIndexRows(wfs.readFile(indexPath, 'utf-8'))
-			const rowById = new Map(indexRows.map(r => [r.id.toUpperCase(), r]))
-			tasks = tasks.map(t => {
-				const row = rowById.get(t.id.toUpperCase())
-				if (row && normalizeTaskStatus(t.status) === '[ ] TODO' && normalizeTaskStatus(row.status) === 'PAUSED (Feature Freeze)') {
-					return { ...t, status: 'PAUSED (Feature Freeze)' }
-				}
-				return t
-			})
-		}
+		let tasks = loadNormalizedActiveTasks(root)
 
 		if (args.status) {
-			const filterRaw = args.status.trim().toLowerCase()
-			if (filterRaw === 'open' || filterRaw === 'active') {
-				tasks = tasks.filter(t => normalizeTaskStatus(t.status) !== '[x] CLOSED')
-			} else {
-				const targetStatus = normalizeTaskStatus(args.status) || args.status.trim()
-				tasks = tasks.filter(
-					t =>
-						(normalizeTaskStatus(t.status) || t.status).toLowerCase() === targetStatus.toLowerCase() ||
-						String(t.status).toLowerCase().includes(filterRaw)
-				)
-			}
+			tasks = tasks.filter(t => matchesStatusFilter(t.status, args.status!))
 		}
 		if (args.priority) {
 			tasks = tasks.filter(t => matchesPriorityFilter(t.priority, args.priority!))
@@ -277,6 +351,30 @@ export async function handleWorkflowInspect(
 		return errorResult(`Task "${args.id}" was not found in todo/tasks/ or todo/archive/.`)
 	}
 
+	if (args.action === 'milestones') {
+		let milestones = summarizeMilestones(root)
+		if (args.milestone) {
+			const m = args.milestone.trim().toLowerCase()
+			milestones = milestones.filter(entry => entry.milestone.toLowerCase().includes(m))
+		}
+		if (args.limit) milestones = milestones.slice(0, args.limit)
+
+		const lines = [
+			`## Milestones (${milestones.length})`,
+			'',
+			'| Milestone | Active | TODO | In Progress | Paused | Closed | Archived |',
+			'| :--- | ---: | ---: | ---: | ---: | ---: | ---: |',
+			...(milestones.length > 0
+				? milestones.map(
+						m => `| \`${m.milestone}\` | ${m.totalActive} | ${m.todo} | ${m.inProgress} | ${m.paused} | ${m.closed} | ${m.archived} |`
+					)
+				: ['| _No milestones found._ | 0 | 0 | 0 | 0 | 0 | 0 |']),
+			'',
+			'Hint: Call katlux_workflow_inspect({ action: "list", milestone: "<name>", sortBy: "priority" }) to inspect tasks in a milestone.'
+		]
+		return untrustedTextResult(lines.join('\n'))
+	}
+
 	if (args.action === 'archive') {
 		let entries = loadArchiveEntries(root)
 		if (args.milestone) {
@@ -387,7 +485,7 @@ export async function handleWorkflowInspect(
 			if (refPath.includes('*') || refPath.includes('<') || refPath.includes('{')) continue
 			const absRef = resolve(root, refPath)
 			if (!isDescendantOf(root, absRef)) continue
-			let refExists = false
+			let refExists: boolean
 			try {
 				refExists = wfs.exists(absRef)
 			} catch {

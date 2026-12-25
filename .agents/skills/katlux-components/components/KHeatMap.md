@@ -29,6 +29,8 @@
 | `#tooltip` | `{ item: TChartRecord, index: number }` | Custom tooltip content for hovered cells |
 | `#error` | `{ error: string, reload: () => Promise<void> }` | Custom error fallback rendered when data loading fails |
 
+> **Server Provider Full-Dataset & Opt-Out**: By default (`:fetchAll="true"`), server-side DataProviders automatically fetch the unpaginated dataset via `provider.fetchAll()` without mutating active table pagination. Pass `:fetchAll="false"` to opt out and render only paginated data (useful when sharing a paginated server provider with `KDatatable`). Failures surface via the built-in retryable error alert, `@error` emit, and `#error` slot.
+
 - **Example Usage (Pug + DataProvider)**:
 ```vue
 <template lang="pug">

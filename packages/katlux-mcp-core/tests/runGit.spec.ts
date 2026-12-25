@@ -406,5 +406,24 @@ describe('Phase 0 — Hardened Git Runner (runGit)', () => {
 				execFileSync('git', ['worktree', 'remove', '--force', wtDir], { cwd: repoDir, stdio: 'ignore' })
 			}
 		})
+
+		it('rejects a crafted .git pointer file targeting an external git directory outside the pinned root', () => {
+			const externalRepo = mkdtempSync(join(tmpdir(), 'katlux-ext-gitdir-'))
+			try {
+				initGitRepo(externalRepo)
+				createMinimalNuxtRepo(repoDir, false)
+				writeFileSync(join(repoDir, '.git'), `gitdir: ${join(externalRepo, '.git')}\n`)
+
+				const execSpy = vi.spyOn(gitExecHooks, 'execFileSync')
+				const res = runGit(repoDir, ['status'])
+				expect(res.ok).toBe(false)
+				expect(res.reason).toBe('error')
+				expect(res.errorMessage).toContain('Security Error:')
+				expect(res.errorMessage).toContain('outside the pinned workspace root')
+				expect(execSpy).not.toHaveBeenCalled()
+			} finally {
+				rmSync(externalRepo, { recursive: true, force: true })
+			}
+		})
 	})
 })

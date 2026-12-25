@@ -24,12 +24,12 @@ KTabs
 								.inspector-title
 									span Storage Memory (Row \#{{ inactiveSampleIndex + 1 }} from #[code allData])
 									span.status-tag.tag-encrypted AES-GCM Ciphertext
-								pre.inspector-code {{ sampleEncryptedRow }}
+								pre.inspector-code(tabindex="0") {{ sampleEncryptedRow }}
 							.inspector-box
 								.inspector-title
 									span Viewport Data (Row \#1 from #[code pageData])
 									span.status-tag.tag-decrypted Decrypted Plaintext
-								pre.inspector-code {{ sampleDecryptedRow }}
+								pre.inspector-code(tabindex="0") {{ sampleDecryptedRow }}
 					ClientOnly
 						KDatatable(
 							:dataProvider="encryptedDataProvider"
@@ -75,7 +75,7 @@ KTabs
 
 		ShowcaseViewer(title="Searchable API Server-Side Datatable with Encrypted Data (100 Rows)")
 			template(#showcase)
-				p.description Demonstrates a server-side datatable over a Cloudflare-compatible stateless Nitro API (#[code /api/encryptedDataList]). The server holds 100 enterprise records with sensitive fields (#[code name], #[code email], #[code salary]) encrypted at rest with AES-256-GCM (#[code kdf: 'hkdf']) and indexed with #[code CSearchIndex(..., { kdfIterations: 100_000 })] to respect Cloudflare Workers' 100,000 WebCrypto PBKDF2 iteration limit (default is #[code 310,000] for browser E2EE). When filtering or searching, the stateless Cloudflare worker queries against HMAC-SHA256 blind indices and trigrams without decrypting records or persisting plaintext. The API returns encrypted page envelopes, which #[code CAPIFlatServerDataProvider] automatically decrypts on-the-fly for rendering in #[code KDatatable].
+				p.description Demonstrates a server-side datatable over a Cloudflare-compatible stateless Nitro API (#[code /api/encryptedDataList]). The server holds 100 enterprise records with sensitive fields (#[code name], #[code email], #[code salary]) encrypted at rest with AES-256-GCM (#[code kdf: 'hkdf']) and indexed with #[code CSearchIndex(..., { kdfIterations: 100_000 })] to respect Cloudflare Workers' 100,000 WebCrypto PBKDF2 iteration limit (default is #[code 600,000] for browser E2EE). When filtering or searching, the stateless Cloudflare worker queries against HMAC-SHA256 blind indices and trigrams without decrypting records or persisting plaintext. The API returns encrypted page envelopes, which #[code CAPIFlatServerDataProvider] automatically decrypts on-the-fly for rendering in #[code KDatatable].
 				KGrid(direction="column" gap="16px")
 					DemoCryptoNotice(mode="server")
 					.encryption-status-card
@@ -92,12 +92,12 @@ KTabs
 								.inspector-title
 									span Wire Payload (HTTP Response from #[code /api/encryptedDataList])
 									span.status-tag.tag-encrypted AES-GCM Ciphertext
-								pre.inspector-code {{ sampleServerWireRow }}
+								pre.inspector-code(tabindex="0") {{ sampleServerWireRow }}
 							.inspector-box
 								.inspector-title
 									span Client Viewport (Rendered #[code pageData[0]] in Datatable)
 									span.status-tag.tag-decrypted Decrypted Plaintext
-								pre.inspector-code {{ sampleServerDecryptedRow }}
+								pre.inspector-code(tabindex="0") {{ sampleServerDecryptedRow }}
 
 					.disclosure-card
 						.disclosure-header
@@ -107,6 +107,9 @@ KTabs
 							p
 								strong Trust Model Architecture: 
 								| This demonstration showcases server-side blind indexing where the server evaluates HMAC-SHA256 blind indices and trigrams over encrypted records. In a true end-to-end zero-plaintext deployment, the client calculates HMAC search tokens locally using a client-held HMAC key and transmits only token hashes to the server (#[code rewriteEncryptedFilters]), ensuring the server never observes plaintext search terms over the wire.
+							p
+								strong Demo Keys Are Public: 
+								| Plaintext is absent only at rest (the fixture stores ciphertext and blind-index tokens). This sandbox is not zero-knowledge: the server keeps the demo HMAC key and passphrase in memory and serves them to any visitor via #[code /api/demoCryptoSession]. They are public sandbox keys, not a production key-management pattern; use a KMS or authenticated key agreement in real apps.
 							p
 								strong Security Disclosures on Blind Index Leakage:
 							ul
@@ -118,7 +121,7 @@ KTabs
 									| Leak approximate term length and character combination patterns.
 								li
 									strong Safe Usage: 
-									| Strictly recommended for genuinely high-entropy identifiers with dedicated, isolated HMAC keys (e.g., email address, random UUID, cryptographic token). Never index low-entropy enum fields or structured/bounded identifiers (e.g., national IDs, SSNs, tax IDs, phone numbers) whose predictable formats are vulnerable to offline enumeration; keep those as unindexed AES-256-GCM ciphertext.
+									| Strictly recommended for genuinely high-entropy identifiers with dedicated, isolated HMAC keys (e.g., email address, random UUID, cryptographic token). Never index low-entropy enum fields or structured/bounded identifiers (e.g., national IDs, document numbers, SSNs, tax IDs, phone numbers) whose predictable formats are vulnerable to offline enumeration; keep those as unindexed AES-256-GCM ciphertext.
 
 					KGrid(align="center")
 						KTextbox(v-model="encryptedServerSearch" placeholder="Search encrypted name (3+ chars)..." showClear style="width: 320px;")
@@ -468,7 +471,7 @@ watch(encryptedServerSearch, (query) => {
 	word-break: break-all;
 }
 .salary-cell {
-	color: var(--success-color, #10b981);
+	color: var(--green-800, #166534);
 	font-weight: 600;
 }
 .key-cell {

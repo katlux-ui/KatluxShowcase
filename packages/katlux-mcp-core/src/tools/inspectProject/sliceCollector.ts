@@ -32,7 +32,7 @@ import type {
 	IPackageUsageLocation,
 	TTestKind,
 	TTestRunner
-} from '../../introspection/types.js'
+} from '@katlux/mcp-core/types'
 
 export interface ISliceStyleEntry {
 	kind: 'token' | 'class' | 'scss-var' | 'scss-mixin'

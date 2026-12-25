@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { IGetEncryptionOptions, IMcpToolResult } from '../types.js'
+import type { IGetEncryptionOptions, IMcpToolResult } from '@katlux/mcp-helper/types'
 import encryptionData from '../data/encryption.manifest.json' with { type: 'json' }
 import { getEncryptionMigrationPayload } from './getMigration.js'
 
@@ -155,6 +155,7 @@ interface IEncryptionProviderManifest {
 	description: string
 	features?: string[]
 	options?: Record<string, unknown>
+	perCallOptions?: Record<string, unknown>
 	methods?: Record<string, unknown>
 	recipe?: string
 }
@@ -277,6 +278,9 @@ export function handleGetEncryption(args: IGetEncryptionOptions = {}): IMcpToolR
 				result.description = prov.description
 				result.features = prov.features
 				result.options = prov.options
+				if (prov.perCallOptions) {
+					result.perCallOptions = prov.perCallOptions
+				}
 				result.methods = prov.methods
 			}
 			if (section === 'all' || section === 'examples') {

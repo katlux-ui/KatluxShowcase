@@ -10,7 +10,7 @@ import type {
 	IUnifiedScaffoldOptions,
 	IValidateCodeArgs,
 	IKatluxQueryArgs
-} from './types.js'
+} from '@katlux/mcp-helper/types'
 
 export function dispatchHelperTool(
 	name: string,
@@ -52,7 +52,7 @@ export function createKatluxHelperPlugin(): IMcpPlugin {
 export const createPlugin = createKatluxHelperPlugin
 export default createKatluxHelperPlugin
 
-export * from './types.js'
+export type * from '@katlux/mcp-helper/types'
 export { katluxEnricher } from './analyzers/katluxEnricher.js'
 export { analyzeProviders } from './analyzers/providerAnalyzer.js'
 export { analyzePresets, checkPresetContractDrift } from './analyzers/presetAnalyzer.js'

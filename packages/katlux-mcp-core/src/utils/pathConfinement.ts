@@ -633,8 +633,8 @@ export function safeReadFile(root: string, relPath: string, options?: ISafeReadO
 	const encoding = options?.encoding ?? 'utf-8'
 	const checkSize = Math.min(stat.size, 8192)
 	const fd = fsSecurityHooks.openSync(realTarget, 'r')
-	let headBuf: Buffer | null = null
-	let bytesRead = 0
+	let headBuf: Buffer
+	let bytesRead: number
 	let isBinary = false
 
 	try {

@@ -1,6 +1,6 @@
 <template lang="pug">
 h1 ITierRangeBucketConfig Interface
-p.api-description Configuration for tier / threshold numeric shadow range bucketing. Enforces universal minimum threshold gap (#[code DEFAULT_MIN_BUCKET_STEP = 100]) and maximum tier count (#[code DEFAULT_MAX_BUCKET_COUNT = 200]).
+p.api-description Configuration for tier / threshold numeric shadow range bucketing. Enforces fail-closed explicit sensitivity classification (#[code sensitivity: 'standard'] or a sensitive class; #[code ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD] otherwise), finite threshold validation (#[code ERR_BUCKET_INVALID_THRESHOLDS] on #[code NaN]/#[code Infinity]), universal minimum threshold gap (#[code DEFAULT_MIN_BUCKET_STEP = 100]), and maximum tier count (#[code DEFAULT_MAX_BUCKET_COUNT = 200]).
 
 p
 	NuxtLink(to="/providers/types/TRangeBucketConfig") 📦 TRangeBucketConfig
@@ -23,12 +23,12 @@ KPanel
 			tr
 				td thresholds
 				td number[]
-				td Sorted or unsorted array of threshold boundaries.
+				td Sorted or unsorted array of finite numeric threshold boundaries (#[code ERR_BUCKET_INVALID_THRESHOLDS] if any entry is #[code NaN], #[code Infinity], or non-numeric).
 			tr
 				td sensitivity
 				td
 					NuxtLink(to="/providers/types/TRangeBucketSensitivity") TRangeBucketSensitivity
-				td Language-independent sensitivity classification for this field.
+				td Required by default (#[code ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD] if omitted unless classified via #[code rangeBucketPolicy.fieldPolicies] or migrated with #[code requireClassification: false]). Use #[code 'standard'] as a conscious choice for non-sensitive fields, or a sensitive class.
 			tr
 				td minStep / minBucketWidth
 				td number

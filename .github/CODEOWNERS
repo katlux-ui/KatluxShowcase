@@ -1,9 +1,8 @@
 # Default owners for everything in the repository.
-# Replace @katlux-ui/maintainers with active GitHub usernames or teams before going public.
-* @katlux-ui/maintainers
+* @toprakcagatay
 
 # Security policy, licensing, and release workflows
-/LICENSE @katlux-ui/maintainers
-/SECURITY.md @katlux-ui/maintainers
-/.github/ @katlux-ui/maintainers
-/publish.mjs @katlux-ui/maintainers
+/LICENSE @toprakcagatay
+/SECURITY.md @toprakcagatay
+/.github/ @toprakcagatay
+/publish.mjs @toprakcagatay

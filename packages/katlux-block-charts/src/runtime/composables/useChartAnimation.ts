@@ -1,10 +1,5 @@
-import { ref, onScopeDispose, getCurrentScope, type Ref } from 'vue'
-
-export interface IChartAnimationContext {
-	progress: Ref<number>
-	animate: () => void
-	stop: () => void
-}
+import { ref, onScopeDispose, getCurrentScope } from 'vue'
+import type { IChartAnimationContext } from '../../../types'
 
 export function useChartAnimation(duration = 600): IChartAnimationContext {
 	const progress = ref(0)

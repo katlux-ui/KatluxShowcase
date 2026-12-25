@@ -7,15 +7,23 @@ import type {
 	ISearchIndexCompactEntry,
 	ISearchIndexEvalContext
 } from '../types'
-import type { IBlindIndexOptions, TRangeBucketConfig } from './types'
+import type { IBlindIndexOptions, TRangeBucketConfig, IRangeBucketValidationOptions } from './types'
 import { CKeyManager } from './CKeyManager'
+import {
+	assertValidBlindIndexSchemeId,
+	computeBlindIndexSchemeId,
+	validateStoredBlindIndexTokenMetadata
+} from './keyManager/keySignatures'
 import { getLruCacheEntry, setLruCacheEntry } from './cryptoUtils'
 import { normalizeFilter, evaluateFilter } from '../utils/filterLogic'
 import {
 	computeRangeBucket,
 	computeRangeBucketUnchecked,
+	getSteppedBucketRange,
 	resolveBucketsForRange,
 	resolveBucketsForRangeUnchecked,
+	resolveSteppedBucketCapParams,
+	validateObservedSteppedBuckets,
 	validateRangeBucketConfig
 } from './rangeBucketing'
 import {
@@ -68,6 +76,7 @@ export class CSearchIndex {
 	private _explicitTokenFieldSelection: boolean = false
 	private _fieldBuckets = new Map<string, Set<string>>()
 	private _bucketToRows = new Map<string, Map<string, Set<TDataRow>>>()
+	private _steppedObservedBounds = new Map<string, { minLower?: number; maxLower?: number; warned: boolean }>()
 	private _decryptedRowResolver?: (row: TDataRow) => unknown
 	public minSearchLength: number = 3
 	public options: ISearchIndexOptions
@@ -96,6 +105,22 @@ export class CSearchIndex {
 		}
 		if (options?.minSearchLength !== undefined) {
 			this.minSearchLength = options.minSearchLength
+		}
+		if (options) {
+			const expectedScheme = this._getExpectedSchemeId(false)
+			const allowedSchemes = this._getAllowedSchemes()
+			if (Object.prototype.hasOwnProperty.call(options, 'persistedTokenScheme')) {
+				assertValidBlindIndexSchemeId(options.persistedTokenScheme, expectedScheme, {
+					caller: 'CSearchIndex',
+					allowedSchemes
+				})
+			}
+			if (Object.prototype.hasOwnProperty.call(options, 'expectedTokenScheme')) {
+				assertValidBlindIndexSchemeId(options.expectedTokenScheme, expectedScheme, {
+					caller: 'CSearchIndex',
+					allowedSchemes
+				})
+			}
 		}
 		const rangeBuckets: Record<string, TRangeBucketConfig> | undefined =
 			options?.rangeBuckets || options?.shadowBuckets
@@ -158,6 +183,80 @@ export class CSearchIndex {
 	}
 
 	private _addBucketRow(field: string, bucket: string, row: TDataRow): void {
+		const existingSet = this._fieldBuckets.get(field)
+		const isNewBucket = !existingSet || !existingSet.has(bucket)
+
+		if (isNewBucket) {
+			const bucketConfig = (this.options.rangeBuckets || this.options.shadowBuckets)?.[field]
+			if (bucketConfig && bucketConfig.type === 'stepped') {
+				const { allowNarrow, effectiveMaxBucketCount } = resolveSteppedBucketCapParams(bucketConfig, field, {
+					allowSensitiveBucket: this.options?.allowSensitiveBucket,
+					policy: this.options?.rangeBucketPolicy
+				})
+				const nextDistinctCount = (existingSet?.size ?? 0) + 1
+				const parsed = getSteppedBucketRange(bucket, bucketConfig.step)
+				const cfgLower =
+					typeof bucketConfig.min === 'number' && Number.isFinite(bucketConfig.min)
+						? bucketConfig.min
+						: (typeof bucketConfig.floor === 'number' && Number.isFinite(bucketConfig.floor) ? bucketConfig.floor : undefined)
+				const cfgUpper =
+					typeof bucketConfig.max === 'number' && Number.isFinite(bucketConfig.max)
+						? bucketConfig.max
+						: (typeof bucketConfig.ceiling === 'number' && Number.isFinite(bucketConfig.ceiling) ? bucketConfig.ceiling : undefined)
+
+				const prevObs = this._steppedObservedBounds.get(field)
+				let nextMinLower = prevObs?.minLower ?? cfgLower
+				let nextMaxLower = prevObs?.maxLower ?? cfgUpper
+
+				if (parsed !== null) {
+					nextMinLower = nextMinLower === undefined ? parsed.min : Math.min(nextMinLower, parsed.min)
+					nextMaxLower = nextMaxLower === undefined ? parsed.min : Math.max(nextMaxLower, parsed.min)
+				}
+
+				let observedSpanBuckets = nextDistinctCount
+				if (nextMinLower !== undefined && nextMaxLower !== undefined && nextMaxLower >= nextMinLower && bucketConfig.step > 0) {
+					observedSpanBuckets = Math.floor((nextMaxLower - nextMinLower) / bucketConfig.step) + 1
+				}
+
+				const effectiveObservedCount = Math.max(nextDistinctCount, observedSpanBuckets)
+				if (effectiveObservedCount > effectiveMaxBucketCount) {
+					const minRecommendedStep =
+						nextMinLower !== undefined && nextMaxLower !== undefined && nextMaxLower > nextMinLower
+							? Math.ceil((nextMaxLower - nextMinLower) / effectiveMaxBucketCount)
+							: undefined
+					if (!allowNarrow) {
+						const domainDetail =
+							nextMinLower !== undefined && nextMaxLower !== undefined && nextMaxLower > nextMinLower
+								? ` across observed domain [${nextMinLower}, ${nextMaxLower}]`
+								: ''
+						const stepHint =
+							minRecommendedStep !== undefined
+								? ` Increase step to >= ${minRecommendedStep}, configure explicit domain bounds, or pass allowNarrowStep: true.`
+								: ' Increase step, configure explicit domain bounds, or pass allowNarrowStep: true.'
+						throw new Error(
+							`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Stepped bucket width ${bucketConfig.step} on field "${field}" produced ${effectiveObservedCount} buckets${domainDetail} (exceeds safe maximum ${effectiveMaxBucketCount}).${stepHint}`
+						)
+					}
+					if (!prevObs?.warned) {
+						console.warn(
+							`[EncryptionProvider] High-density observed stepped buckets (${bucketConfig.step} -> ${effectiveObservedCount} buckets > ${effectiveMaxBucketCount}) on field "${field}" enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
+						)
+					}
+					this._steppedObservedBounds.set(field, {
+						minLower: nextMinLower,
+						maxLower: nextMaxLower,
+						warned: true
+					})
+				} else {
+					this._steppedObservedBounds.set(field, {
+						minLower: nextMinLower,
+						maxLower: nextMaxLower,
+						warned: prevObs?.warned ?? false
+					})
+				}
+			}
+		}
+
 		if (!this._fieldBuckets.has(field)) {
 			this._fieldBuckets.set(field, new Set())
 		}
@@ -179,6 +278,7 @@ export class CSearchIndex {
 
 	setRangeBuckets(rangeBuckets?: Record<string, TRangeBucketConfig>): void {
 		this.options.rangeBuckets = rangeBuckets
+		this._steppedObservedBounds.clear()
 		if (rangeBuckets) {
 			for (const [f, cfg] of Object.entries(rangeBuckets)) {
 				validateRangeBucketConfig(cfg, f, {
@@ -186,6 +286,15 @@ export class CSearchIndex {
 					policy: this.options?.rangeBucketPolicy
 				})
 				this._indexedFields.add(f)
+				if (cfg.type === 'stepped') {
+					const existingBuckets = this._fieldBuckets.get(f)
+					if (existingBuckets && existingBuckets.size > 0) {
+						validateObservedSteppedBuckets(cfg, existingBuckets, f, {
+							allowSensitiveBucket: this.options?.allowSensitiveBucket,
+							policy: this.options?.rangeBucketPolicy
+						})
+					}
+				}
 			}
 		}
 	}
@@ -194,7 +303,7 @@ export class CSearchIndex {
 		val: unknown,
 		fieldOrConfig: string | TRangeBucketConfig,
 		fieldName?: string,
-		options?: { allowSensitiveBucket?: boolean }
+		options?: IRangeBucketValidationOptions
 	): string | undefined {
 		if (typeof fieldOrConfig === 'string') {
 			const config = this.options.rangeBuckets?.[fieldOrConfig] || this.options.shadowBuckets?.[fieldOrConfig]
@@ -215,11 +324,18 @@ export class CSearchIndex {
 		fieldOrConfig: string | TRangeBucketConfig,
 		knownBuckets?: Iterable<string>,
 		fieldName?: string,
-		options?: { allowSensitiveBucket?: boolean }
+		options?: IRangeBucketValidationOptions
 	): Set<string> {
 		if (typeof fieldOrConfig === 'string') {
 			const config = this.options.rangeBuckets?.[fieldOrConfig] || this.options.shadowBuckets?.[fieldOrConfig]
 			if (!config) return new Set()
+			if (knownBuckets !== undefined && config.type === 'stepped') {
+				validateObservedSteppedBuckets(config, knownBuckets, fieldOrConfig, {
+					allowSensitiveBucket: this.options?.allowSensitiveBucket,
+					policy: this.options?.rangeBucketPolicy,
+					...options
+				})
+			}
 			const known = knownBuckets ?? this.getBucketsForField(fieldOrConfig)
 			return resolveBucketsForRangeUnchecked(operator, targetValue, config, known)
 		}
@@ -292,6 +408,7 @@ export class CSearchIndex {
 		this._idToToken = ['']
 		this._fieldBuckets.clear()
 		this._bucketToRows.clear()
+		this._steppedObservedBounds.clear()
 		this._decryptedRowResolver = undefined
 	}
 
@@ -471,6 +588,55 @@ export class CSearchIndex {
 		return tokens
 	}
 
+	private _getExpectedSchemeId(legacyUnscoped = false): string {
+		return computeBlindIndexSchemeId({
+			locale: this.options.locale,
+			asciiFold: this.options.asciiFold,
+			normalizer: this.options.normalizer,
+			normalizerId: this.options.normalizerId,
+			legacyUnscopedTokens: legacyUnscoped
+		})
+	}
+
+	private _getAllowedSchemes(): string[] {
+		const schemes = [this._getExpectedSchemeId(false)]
+		if (this.options.allowLegacyUnscopedTokens) {
+			schemes.push(this._getExpectedSchemeId(true))
+		}
+		return schemes
+	}
+
+	private _getExpectedTagPrefix(): string | undefined {
+		if (!this.options.versionTag) return undefined
+		return typeof this.options.versionTag === 'string'
+			? this.options.versionTag
+			: (this.options.version !== undefined && this.options.version !== '' ? String(this.options.version) : 'v1')
+	}
+
+	private _validatePrecomputedScheme(
+		field: string,
+		tokens: readonly string[],
+		persistedScheme: unknown,
+		schemeColumn: string
+	): Error | undefined {
+		try {
+			validateStoredBlindIndexTokenMetadata({
+				tokens,
+				persistedScheme,
+				expectedSchemeId: this._getExpectedSchemeId(false),
+				allowedSchemes: this._getAllowedSchemes(),
+				expectedTag: this._getExpectedTagPrefix(),
+				allowUntaggedLegacyTokens: this.options.allowUntaggedLegacyTokens === true,
+				field,
+				schemeColumn,
+				caller: 'CSearchIndex'
+			})
+			return undefined
+		} catch (err) {
+			return err instanceof Error ? err : new Error(String(err))
+		}
+	}
+
 	/**
 	 * Indexes a single row before its fields are encrypted.
 	 */
@@ -534,8 +700,10 @@ export class CSearchIndex {
 					fieldMap[field] = { tokenId, trigramIds, bucket }
 				}
 			} else if (this._isEncryptedEnvelope(rawVal)) {
-				const precomputedToken = shouldBlindIndex ? (rowObj[`${field}_bidx`] || rowObj[`${field}_token`]) : undefined
-				const precomputedTri = shouldTrigrams ? (rowObj[`${field}_trigrams`] || rowObj[`${field}_tri`]) : undefined
+				const bidxCol = Object.prototype.hasOwnProperty.call(rowObj, `${field}_bidx`) ? `${field}_bidx` : `${field}_token`
+				const triCol = Object.prototype.hasOwnProperty.call(rowObj, `${field}_trigrams`) ? `${field}_trigrams` : `${field}_tri`
+				const precomputedToken = shouldBlindIndex ? rowObj[bidxCol] : undefined
+				const precomputedTri = shouldTrigrams ? rowObj[triCol] : undefined
 				const precomputedBucket = rowObj[`${field}_bucket`] ?? rowObj[`${field}_bkt`]
 
 				const validTrigrams: string[] = []
@@ -549,12 +717,37 @@ export class CSearchIndex {
 				const trigramIds = this._internTrigramIds(validTrigrams)
 
 				let tokenId = 0
+				let bidxSchemeError: Error | undefined
 				if (typeof precomputedToken === 'string' && precomputedToken) {
 					if (/^(?:[A-Za-z0-9._-]+:)?[a-f0-9]{64}$/.test(precomputedToken)) {
 						tokenId = this._internToken(precomputedToken)
+						const bidxSchemeCol = `${bidxCol}_scheme`
+						const persistedBidxScheme = Object.prototype.hasOwnProperty.call(rowObj, bidxSchemeCol)
+							? rowObj[bidxSchemeCol]
+							: rowObj[`${field}_bidx_scheme`]
+						bidxSchemeError = this._validatePrecomputedScheme(
+							field,
+							[precomputedToken],
+							persistedBidxScheme,
+							bidxSchemeCol
+						)
 					} else {
 						console.warn(`[Katlux Providers] CSearchIndex: Ingested precomputed token for field "${field}" does not match valid 64-character lowercase hex format. Skipping.`)
 					}
+				}
+
+				let trigramSchemeError: Error | undefined
+				if (validTrigrams.length > 0) {
+					const triSchemeCol = `${triCol}_scheme`
+					const persistedTriScheme = Object.prototype.hasOwnProperty.call(rowObj, triSchemeCol)
+						? rowObj[triSchemeCol]
+						: rowObj[`${field}_trigrams_scheme`]
+					trigramSchemeError = this._validatePrecomputedScheme(
+						field,
+						validTrigrams,
+						persistedTriScheme,
+						triSchemeCol
+					)
 				}
 
 				let bucket: string | undefined
@@ -563,8 +756,20 @@ export class CSearchIndex {
 					this._addBucketRow(field, bucket, rowObj)
 				}
 
-				if (tokenId > 0 || (trigramIds && trigramIds.length > 0) || bucket !== undefined) {
-					fieldMap[field] = { tokenId, trigramIds, bucket }
+				if (
+					tokenId > 0 ||
+					(trigramIds && trigramIds.length > 0) ||
+					bucket !== undefined ||
+					bidxSchemeError !== undefined ||
+					trigramSchemeError !== undefined
+				) {
+					fieldMap[field] = {
+						tokenId,
+						trigramIds,
+						bucket,
+						...(bidxSchemeError ? { bidxSchemeError } : {}),
+						...(trigramSchemeError ? { trigramSchemeError } : {})
+					}
 				}
 			}
 		}
@@ -605,7 +810,11 @@ export class CSearchIndex {
 			const results = await Promise.allSettled(batch)
 			for (const res of results) {
 				if (res.status === 'rejected') {
-					console.warn('[Katlux Providers] CSearchIndex failed to index row:', res.reason)
+					const reason = res.reason
+					if (reason instanceof Error && reason.message.includes('ERR_BUCKET_STEP_TOO_NARROW')) {
+						throw reason
+					}
+					console.warn('[Katlux Providers] CSearchIndex failed to index row:', reason)
 				}
 			}
 			if (end < rows.length) {

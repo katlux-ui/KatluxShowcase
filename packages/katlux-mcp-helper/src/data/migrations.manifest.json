@@ -21,7 +21,7 @@
             "suggestion": "replace legacy KDataIterator events with canonical @update:currentPage, @update:pageSize, and @update:search",
             "before": "KDataIterator(:dataProvider=\"dp\" @page-change=\"onPage\" @update:itemsPerPage=\"onSize\" @search-change=\"onSearch\")",
             "after": "KDataIterator(:dataProvider=\"dp\" @update:currentPage=\"onPage\" @update:pageSize=\"onSize\" @update:search=\"onSearch\")",
-            "notes": "createLegacyEventEmitter and bridged event aliases were removed; KProductList @page-change remains a deprecated compatibility alias.",
+            "notes": "createLegacyEventEmitter and bridged event aliases (including KProductList @page-change) were removed.",
             "version": "unreleased",
             "fromVersion": "v0.3.0-alpha",
             "toVersion": "next"
@@ -276,9 +276,9 @@
             "package": "@katlux/providers",
             "symbol": "CWebCryptoEncryptionProvider",
             "from": "extractable: true defaults, kdf: 'none' with raw strings, and unguarded encryptRange buckets",
-            "to": "extractable: false by default, strict mode rejects kdf: 'none' passphrases, and rangeBuckets enforce DEFAULT_MIN_BUCKET_STEP (100) + sensitive-field blocks",
+            "to": "extractable: false by default, strict mode rejects kdf: 'none' passphrases, and rangeBuckets fail closed on unclassified fields (ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD) while enforcing DEFAULT_MIN_BUCKET_STEP (100) + sensitive-field blocks",
             "severity": "warning",
-            "suggestion": "use kdf: 'pbkdf2' (or 32-byte Uint8Array/CryptoKey with kdf: 'none'), and provide minStep >= 100 + explicit domain bounds for rangeBuckets",
+            "suggestion": "use kdf: 'pbkdf2' (or 32-byte Uint8Array/CryptoKey with kdf: 'none'), declare sensitivity: 'standard' (or a sensitive class) on every rangeBuckets field (or temporarily opt out via rangeBucketPolicy: { requireClassification: false }), and provide step >= 100 + explicit domain bounds",
             "version": "0.3.0-alpha",
             "fromVersion": "v0.2.x",
             "toVersion": "v0.3.x"
@@ -780,11 +780,15 @@
           "CKeyManager.computeWriteBlindIndex(value, keyring, options)",
           "CKeyManager.computeMultiBlindIndex(value, keyring, options)",
           "CKeyManager.computeBlindIndexSchemeId(options)",
+          "CKeyManager.assertValidBlindIndexSchemeId(schemeId, expectedSchemeId, context)",
+          "CKeyManager.verifyRowBlindIndexScheme(row, field, options)",
           "rewriteEncryptedFilters(filters, config)",
           "provider.setEncryption(options)"
         ],
         "checks": [
           "Always supply an explicit non-empty tokenVersion (or blindIndex.version); omitting it throws ERR_REINDEX_TOKEN_VERSION_REQUIRED.",
+          "persistScheme defaults to true during reencryptBatch / reencryptDataset so every re-indexed row stamps *_bidx_scheme / *_trigrams_scheme (and isFieldBlindIndexStale detects legacy untagged rows automatically).",
+          "At query time, CSearchIndex, verifyRowBlindIndexScheme, and rewriteEncryptedFilters (via persistedTokenScheme / expectedTokenScheme / requireTokenScheme) fail loudly with ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH pointing to reencryptDataset instead of returning silent empty results.",
           "Never reuse a tokenVersion across different normalization/scoping schemes (throws ERR_REINDEX_VERSION_BUMP_REQUIRED unless allowSameVersionReindex: true).",
           "Keep previous HMAC keys as status: \"search-only\" in IBlindIndexKeyring so rewriteEncryptedFilters and computeMultiBlindIndex match both eras during rollout.",
           "For in-memory client providers (CFlatClientDataProvider / CTreeClientDataProvider), call provider.setEncryption(newConfig) to rebuild CSearchIndex and invalidate _decryptedCache.",

@@ -37,6 +37,20 @@ function isNestedFilterObject(val: unknown): boolean {
 	)
 }
 
+/** Default minimum post-normalization query length for trigram substring search. */
+export const DEFAULT_MIN_SEARCH_LENGTH = 3
+
+/**
+ * Resolves the effective minimum post-normalization character length for trigram substring search.
+ * Because trigrams are 3-character n-grams, the effective floor is always at least 3; finite values > 3
+ * raise the threshold (floored to an integer).
+ */
+export function resolveEffectiveMinSearchLength(minSearchLength?: number): number {
+	return typeof minSearchLength === 'number' && Number.isFinite(minSearchLength) && minSearchLength > DEFAULT_MIN_SEARCH_LENGTH
+		? Math.floor(minSearchLength)
+		: DEFAULT_MIN_SEARCH_LENGTH
+}
+
 /**
  * Normalizes text for consistent deterministic blind indexing (lowercased, trimmed, NFKC normalized).
  * Delegates to the shared normalizeFilterValue primitive.
@@ -397,7 +411,7 @@ export function filterRequiresPostVerification(
 
 		if (typeof filterValue === 'string') {
 			const normQuery = normalizeIndexTerm(filterValue, options)
-			if (normQuery.length < minSearchLength) return true
+			if (normQuery.length < resolveEffectiveMinSearchLength(minSearchLength)) return true
 		}
 
 		const isExplicitlyIndexed = indexedFields.size > 0 && indexedFields.has(key)

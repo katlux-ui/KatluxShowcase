@@ -1,23 +1,35 @@
-# [TASK-026-1-1] Virtual Window Clamping & Slice Integrity under Scroll, Filter & Sort
+# [TASK-026-01] 1] Virtual Window Clamping & Slice Integrity under Scroll, Filter & Sort
 
-- **Status**: `[x] COMPLETED`
+- **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
-- **Parent Subtask**: [`TASK-026-1`](./TASK-026-1-virtual-window-state-changes.md)
-- **Parent Epic**: [`TASK-026`](./TASK-026-toolkit-component-behavior-tests.md)
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/toolkit` (`KDatatable`, `useVirtualScroll`), `@katlux/preset-modern`
+- **Parent Task**: `TASK-026`
+- **Related Tasks**: `[BUG-012]`, `[BUG-013]`
 - **Assignee**: Antigravity
-- **Depends on**: `[BUG-012]`, `[BUG-013]`
 
 ---
 
-## Description
+## 1. Objective
+
 Validate that virtual scrolling calculations in `useVirtualScroll` and `KDatatable` remain strictly accurate when deep scroll positions are followed by mutations such as filtering, sorting, or dataset replacement.
 
-## Target Test Files
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Target Test Files
+
 - `tests/toolkit/KDatatable.virtual-window.test.ts`
 
-## Test Cases
+---
+
+## 4. Test Cases
+
 - [x] **Scroll then filter**: 10,000 rows, `itemHeight: 40`, `viewportHeight: 400`. Scroll to `scrollTop = 200_000` (≈ row 5000), then apply a filter that leaves 30 rows:
   - `scrollTop` is clamped to `max(0, 30*40 - 400)` (documented and asserted).
   - Rendered rows are a valid slice of the **filtered** set (first rendered row text belongs to the filtered data).
@@ -26,15 +38,10 @@ Validate that virtual scrolling calculations in `useVirtualScroll` and `KDatatab
 - [x] **Scroll then sort**: At `scrollTop` ≈ row 5000, sort descending. Rows rendered at the same `scrollTop` are rows 5000..5010 **of the sorted order**, not stale DOM from the previous order (assert text of the first and last visible rows).
 - [x] **Data replacement**: Call `dp.setData(newItems)` with a shorter list while scrolled deep. The window recalculates and no `undefined` rows are rendered (watch for `Cannot read properties of undefined` in console; fail test on `console.error`).
 
-## Acceptance Criteria
-- [x] Concrete, passing tests with no tautological assertions (`expect(true).toBe(true)`).
-- [x] Documented mutation check recorded in Resolution.
-- [x] Tests fail on unexpected `console.error` or `[Vue warn]`.
-- [x] `npx vitest run tests/toolkit/KDatatable.virtual-window.test.ts` passes 100% green.
-
 ---
 
-## Resolution
+## 5. Resolution
+
 1. **Clamping Reactivity in `useVirtualScroll.ts`**:
    - Updated `watch([totalHeight, viewportHeight])` to dynamically clamp `scrollTop` to `maxScroll = Math.max(0, newTotal - newVp)` whenever dataset height or viewport height shrinks.
    - Updated `containerRef.value.scrollTop` to synchronize DOM container scroll position with the clamped reactive ref.
@@ -50,3 +57,12 @@ Validate that virtual scrolling calculations in `useVirtualScroll` and `KDatatab
    - Bypassing the clamp logic in `useVirtualScroll.ts` resulted in immediate failure of 3 tests:
      `AssertionError: expected 200000 to be 800` (scroll+filter and global tests) and `expected 200000 to be 1600` (data replacement test).
    - Re-enabling the clamping restored 100% green test passes.
+
+---
+
+## 6. Acceptance Criteria
+
+- [x] Concrete, passing tests with no tautological assertions (`expect(true).toBe(true)`).
+- [x] Documented mutation check recorded in Resolution.
+- [x] Tests fail on unexpected `console.error` or `[Vue warn]`.
+- [x] `npx vitest run tests/toolkit/KDatatable.virtual-window.test.ts` passes 100% green.

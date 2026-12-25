@@ -22,7 +22,7 @@
 					p Developers can easily scaffold custom presets using the toolkit CLI:
 					CodeBlock(lang="bash")
 						pre.
-							npx @katlux/toolkit create-preset cyber-brand --base=modern
+							npx @katlux/toolkit@alpha create-preset cyber-brand --base=modern
 					p.api-description When inheriting from a base preset, no files are copied — Katlux handles fallback dynamically via priority cascade.
 				KPanel
 					template(#header) 💡 Use Cases

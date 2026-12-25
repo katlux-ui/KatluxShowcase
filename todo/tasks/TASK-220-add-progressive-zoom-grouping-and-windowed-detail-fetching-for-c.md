@@ -30,7 +30,15 @@ Deferred for later implementation. Today charts download the full dataset (with 
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Subtasks
+
+- [ ] **TASK-220-01**: Add windowed range and progressive granularity/grouping query support to DataProviders (`[ ] TODO`)
+- [ ] **TASK-220-02**: Integrate progressive zoom-in detail loading and dynamic grouping into block-charts (`[ ] TODO`)
+- [ ] **TASK-220-03**: Add progressive time-scale zooming and grouping detail loading to Gantt (`[ ] TODO`)
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] Design and implement windowed range + granularity/grouping query support in DataProviders (server and client) so consumers can request coarse aggregated buckets when zoomed out and finer-grained data when zoomed in.
 - [ ] Integrate progressive zoom/pan and dynamic grouping into block-charts components and useChartData so zooming in fetches or reveals higher-resolution data seamlessly.

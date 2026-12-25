@@ -174,9 +174,11 @@ const summary = await reencryptDataset({
     v2: newKey
   },
   encryptedFields: ['ssn', 'salary', 'email'],
+  tokenVersion: 'v2',
   blindIndex: {
     fields: ['email'],
-    keyring: blindKeyring // Automatically computes and updates email_bidx to active HMAC key!
+    keyring: blindKeyring, // Automatically computes and updates email_bidx to active HMAC key!
+    version: 'v2' // Explicit version required (or top-level tokenVersion); omitting throws ERR_REINDEX_TOKEN_VERSION_REQUIRED
   },
   batchSize: 100,
   versionField: 'updatedAt',

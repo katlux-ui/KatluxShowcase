@@ -37,7 +37,16 @@ Split into 4 single-concern subtasks by subsystem: TASK-233-01 (form & input con
 
 ---
 
-## 5. Acceptance Criteria
+## 5. Subtasks
+
+- [x] **TASK-233-01**: Add keyboard navigation tests for form and input toolkit components (`[x] CLOSED`)
+- [x] **TASK-233-02**: Add keyboard navigation tests for date and time toolkit components (`[x] CLOSED`)
+- [x] **TASK-233-03**: Add keyboard navigation tests for data display and tree toolkit components (`[x] CLOSED`)
+- [x] **TASK-233-04**: Add keyboard navigation tests for feedback, overlay, and multi-tab toolkit components (`[x] CLOSED`)
+
+---
+
+## 6. Acceptance Criteria
 
 - [x] Audit all 32 toolkit components to identify interactive components lacking keyboard navigation unit tests
 - [x] Add keyboard navigation tests (Enter, Space, Escape, Arrow keys, Home/End as applicable) across interactive component test suites beyond the initial 7

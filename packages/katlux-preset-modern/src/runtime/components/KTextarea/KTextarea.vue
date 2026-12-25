@@ -13,6 +13,7 @@
 
 <script lang="ts" setup>
 import { useAttrs, computed } from 'vue'
+import type { KTextareaProps } from '@katlux/preset-modern/types'
 
 defineOptions({
 	inheritAttrs: false
@@ -21,13 +22,7 @@ defineOptions({
 // Modern template for KTextarea
 const text = defineModel<string>('text')
 
-defineProps<{
-	placeholder: string
-	rows: number
-	label?: string
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-}>()
+defineProps<KTextareaProps>()
 
 const attrs = useAttrs()
 const textareaAttrs = computed(() => {

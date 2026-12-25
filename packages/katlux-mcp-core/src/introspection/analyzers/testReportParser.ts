@@ -10,8 +10,7 @@ import { isAbsolute, join, relative, resolve } from 'node:path'
 import { safeReadFile } from '../../utils/pathConfinement.js'
 import { computeWorkingTreeDiff } from '../git/semanticDiff.js'
 import { flattenTestBlocks } from './testAnalyzer.js'
-import type { IDiffSymbolChange } from '../git/types.js'
-import type { IWorkspaceIndex } from '../types.js'
+import type { IDiffSymbolChange, IWorkspaceIndex } from '@katlux/mcp-core/types'
 
 export interface ITestFailureFact {
 	reportPath: string

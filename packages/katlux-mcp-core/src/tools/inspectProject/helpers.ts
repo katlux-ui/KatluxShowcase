@@ -6,11 +6,11 @@ import { basename, dirname } from 'node:path'
 import { WorkspaceFS } from '../../utils/workspaceFs.js'
 import { parseMigrationPrefix, compareMigrationInfos } from '../../introspection/analyzers/sql.js'
 import type {
-	IWorkspaceIndex,
+	ICollectRelatedTestsOptions,
+	IDatabaseAlteration,
 	IFileRecord,
-	IDatabaseAlteration
-} from '../../introspection/types.js'
-import type { ICollectRelatedTestsOptions } from '../../types/tools.js'
+	IWorkspaceIndex
+} from '@katlux/mcp-core/types'
 
 const DETECTED_FRAMEWORK_PACKAGES = new Set([
 	'nuxt',

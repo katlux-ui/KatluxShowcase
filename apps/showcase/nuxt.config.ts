@@ -110,6 +110,11 @@ export default defineNuxtConfig({
 		'@katlux/toolkit/utils': fileURLToPath(new URL('../../packages/katlux-toolkit/src/runtime/utils', import.meta.url)),
 	},
 	nitro: {
+		esbuild: {
+			options: {
+				target: 'es2020',
+			},
+		},
 		prerender: {
 			crawlLinks: true,
 			failOnError: true,

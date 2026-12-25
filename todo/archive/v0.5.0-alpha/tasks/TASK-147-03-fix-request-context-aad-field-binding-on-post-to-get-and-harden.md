@@ -5,6 +5,7 @@
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/providers
 - **Type**: `Bugfix`
+- **Parent Task**: `TASK-147`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T13:59:12.617Z
 - **Updated**: 2026-11-26

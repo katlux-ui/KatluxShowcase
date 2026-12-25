@@ -22,8 +22,7 @@ import {
 	resolveImportSourceWithoutRoot,
 	type IWorkspaceImportResolver
 } from './importResolver.js'
-import type { ICallSiteFact, IComponentUsageFact, IFileImport, IFileFacts, IHttpCallFact, ILocaleKeyFact, II18nCallFact, IProvideInjectFact, IRouteFact, IStyleFact, ITypeFact, TFileKind } from '../types.js'
-import type { IWorkspaceEnricher } from '../../plugin/types.js'
+import type { ICallSiteFact, IComponentUsageFact, IFileImport, IFileFacts, IHttpCallFact, ILocaleKeyFact, II18nCallFact, IProvideInjectFact, IRouteFact, IStyleFact, ITypeFact, IWorkspaceEnricher, TFileKind } from '@katlux/mcp-core/types'
 
 const ISSUE_KEY_PATTERN = /(?<![-A-Za-z0-9[])((?=[A-Z0-9]{2,10}-)[A-Z][A-Z0-9]*[A-Z][A-Z0-9]*-\d+(?:-\d+)?)\b(?![-A-Za-z0-9])/g
 
@@ -286,7 +285,7 @@ export function extractBasicFileFacts(
 	let styleRanges: Array<[number, number]> | undefined
 
 	if (!isTimedOut() && (kind === 'vue-page' || kind === 'vue-component')) {
-		const vueAnalysis = analyzeVueComponent(relPath, content)
+		const vueAnalysis = analyzeVueComponent(relPath, content, { deadlineMs })
 		if (vueAnalysis.customComponents.length > 0) customComponents = vueAnalysis.customComponents
 		if (vueAnalysis.componentUsages.length > 0) componentUsages = vueAnalysis.componentUsages
 		if (vueAnalysis.styleBlocks.length > 0) styleBlocks = vueAnalysis.styleBlocks
@@ -316,7 +315,8 @@ export function extractBasicFileFacts(
 		const analyzed = analyzeStyleContent(content, {
 			startLineOffset: 1,
 			lang: isScss ? 'scss' : 'css',
-			isScss
+			isScss,
+			deadlineMs
 		})
 		if (
 			(analyzed.classes && analyzed.classes.length > 0) ||
@@ -335,7 +335,7 @@ export function extractBasicFileFacts(
 	let typesList: ITypeFact[] | undefined
 
 	if (!isTimedOut() && kind === 'sql') {
-		const sqlRes = analyzeSqlFile(relPath, content)
+		const sqlRes = analyzeSqlFile(relPath, content, { deadlineMs })
 		const tables = sqlRes.tables.filter(t => t.kind === 'table').map(t => t.name)
 		const views = sqlRes.tables.filter(t => t.kind === 'view').map(t => t.name)
 		database = {
@@ -359,7 +359,7 @@ export function extractBasicFileFacts(
 			kind === 'provider' ||
 			kind === 'other')
 	) {
-		const ormRes = analyzeOrmAndDatabase(relPath, content)
+		const ormRes = analyzeOrmAndDatabase(relPath, content, { deadlineMs })
 		if (
 			ormRes.tables.length > 0 ||
 			ormRes.alterations.length > 0 ||
@@ -408,13 +408,13 @@ export function extractBasicFileFacts(
 			kind === 'vue-page' ||
 			kind === 'other')
 	) {
-		const typeRes = analyzeTypesAndClasses(relPath, content)
+		const typeRes = analyzeTypesAndClasses(relPath, content, { deadlineMs })
 		if (typeRes.types.length > 0) {
 			typesList = typeRes.types
 		}
 	}
 
-	const testFact = !isTimedOut() && kind === 'test' ? analyzeTestFile(relPath, content, root, packageCache) : undefined
+	const testFact = !isTimedOut() && kind === 'test' ? analyzeTestFile(relPath, content, root, packageCache, { deadlineMs }) : undefined
 
 	let localeKeys: ILocaleKeyFact[] | undefined
 	if (!isTimedOut() && kind === 'locale') {

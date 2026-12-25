@@ -9,7 +9,19 @@
 
 ---
 
-## 1. Why We Do This: Using AI Tools More Efficiently
+## 1. Objective
+
+_No objective provided._
+
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Why We Do This: Using AI Tools More Efficiently
 
 Today `@katlux/mcp` is a **static framework knowledge server**. It knows Katlux's own APIs (components, props, providers, tokens, encryption) and scaffolds boilerplate. It knows **nothing** about the consumer project the developer is working in.
 
@@ -27,7 +39,7 @@ This epic adds read-only project introspection to `@katlux/mcp` with four goals:
 
 ---
 
-## 2. Scope & Framework Compatibility
+## 4. Scope & Framework Compatibility
 
 - **Project-agnostic + works on `KatluxShowcase` itself.** Works on any external Nuxt/Vue project using Katlux **and** on the `KatluxShowcase` monorepo (`apps/showcase/`, `packages/katlux-*`).
 - **Framework targets.** `@katlux/providers` works in any TS/JS web app. `@katlux/toolkit` and presets are Vue 3 / Nuxt based. The introspection targets **Nuxt (3/4, incl. `app/` dir and `apps/*` workspaces) and Vue 3 (`src/`) layouts**. Provider, server-route, SQL, ORM, and NoSQL analysis also works on plain TS/JS files.
@@ -42,7 +54,7 @@ This epic adds read-only project introspection to `@katlux/mcp` with four goals:
 
 ---
 
-## 3. Design Principles (Apply to Every Sub-task)
+## 5. Design Principles (Apply to Every Sub-task)
 
 1. **Only do what grep can't do cheaply.** Agents already have grep and file search. The tool earns its place through semantic work: parsing Pug/HTML templates, linking *component → provider → API route → SQL/ORM/NoSQL table/collection*, and summarizing structure. General-purpose code indexing (every class/interface in the project) is out of scope, because grep and the editor's language server already cover it.
 2. **Never present a guess as a fact.** Static analysis is sometimes wrong (dynamic URLs, providers passed via props, Nuxt layers, auto-imports, lazy/kebab component names). Every link and extracted fact carries a confidence label (see §4). A tool that states guesses as facts becomes a **new source of hallucinations**, which defeats the purpose of this epic.
@@ -53,7 +65,7 @@ This epic adds read-only project introspection to `@katlux/mcp` with four goals:
 
 ---
 
-## 4. Shared Output Contract
+## 6. Shared Output Contract
 
 All `katlux_inspect_project` scopes use one compact text format by default (`format: 'json'` is available for programmatic use):
 
@@ -79,7 +91,7 @@ All `katlux_inspect_project` scopes use one compact text format by default (`for
 
 ---
 
-## 5. Parser & Dependency Strategy
+## 7. Parser & Dependency Strategy
 
 `@katlux/mcp` depends only on `@modelcontextprotocol/sdk` and `zod`:
 
@@ -88,7 +100,7 @@ All `katlux_inspect_project` scopes use one compact text format by default (`for
 
 ---
 
-## 6. Tool Surface
+## 8. Tool Surface
 
 - New tool **`katlux_inspect_project`**, registered as a separate tool and usable inside `katlux_batch`.
 - **No `project:` prefix in `katlux_query`.** Consistent with the TASK-056 decision not to overload one tool with unrelated modes.
@@ -98,7 +110,7 @@ All `katlux_inspect_project` scopes use one compact text format by default (`for
 
 ---
 
-## 7. Sub-tasks, Sub-Priorities & Recommended Execution Order (ROI-First)
+## 9. Sub-tasks, Sub-Priorities & Recommended Execution Order (ROI-First)
 
 Completing these MCP tasks **before** the remaining feature and technical-debt backlog in [`todo/INDEX.md`](../../../INDEX.md) acts as a force multiplier: it reduces discovery/output tokens and speeds up completion for [`DEBT-029`](./DEBT-029-audit-and-standardize-pure-update-event-contracts.md), [`DEBT-030`](./DEBT-030-comprehensive-component-and-provider-unit-test-suite.md), [`TASK-020`](../../../tasks/TASK-020-datatable-column-sorting-ui.md)–[`TASK-022`](../../../tasks/TASK-022-datatable-expandable-row-details.md), [`TASK-008`](../../../tasks/TASK-008-preset-visual-playground.md), and [`TASK-031`](./TASK-031-encrypted-range-queries-shadow-bucketing.md)–[`TASK-032`](./TASK-032-server-provider-encrypted-query-middleware.md).
 
@@ -126,7 +138,7 @@ flowchart LR
 
 ---
 
-## 8. Performance & Efficiency Targets (Validated by TASK-057-2)
+## 10. Performance & Efficiency Targets (Validated by TASK-057-2)
 
 | Metric | Target | Measured Result | Status |
 | :--- | :--- | :---: | :---: |
@@ -140,7 +152,7 @@ flowchart LR
 
 ---
 
-## 9. Epic Acceptance Criteria
+## 11. Epic Acceptance Criteria
 
 - [x] All sub-tasks `TASK-057-1` … `TASK-057-6` closed.
 - [x] Benchmark results recorded after phases 1, 2 and 3, with targets in §8 met or deviations documented.
@@ -148,3 +160,23 @@ flowchart LR
 - [x] No denylisted file content and no SQL literal values ever appear in any tool output (enforced by tests).
 - [x] `npm run ai:check` reports 0 errors; `npm run ai:test` passes.
 
+---
+
+## 12. Subtasks
+
+- [x] **TASK-057-01**: Read-Only Workspace Scanner Foundation, Read Confinement & Secret Denylist (`[x] CLOSED`)
+- [x] **TASK-057-02**: Token-Efficiency Integration (`npx @katlux/toolkit tokens`), Fixture Consumer Project & Vitest Benchmarks (`[x] CLOSED`)
+- [x] **TASK-057-03**: Phase 1 MVP: `katlux_inspect_project` — Overview, Components, Providers, API Linking & Slice (`[x] CLOSED`)
+- [x] **TASK-057-04**: `katlux_validate_code`: `filePath` Input & Line-Numbered Diagnostics (`[x] CLOSED`)
+- [x] **TASK-057-05**: Phase 2: SQL DDL, Embedded SQL, NoSQL Collections & Route-to-Database Linking (`scope: 'sql'`) (`[x] CLOSED`)
+- [x] **TASK-057-06**: Phase 3: ORM & NoSQL Schemas, Presets & Tokens, Katlux-Related Types (`scope: 'presets' | 'types'`) (`[x] CLOSED`)
+
+---
+
+## 13. Acceptance Criteria
+
+- [x] All sub-tasks `TASK-057-1` … `TASK-057-6` closed.
+- [x] Benchmark results recorded after phases 1, 2 and 3, with targets in §8 met or deviations documented.
+- [x] No `resolved` link in the fixture test suite is wrong (precision = 100%).
+- [x] No denylisted file content and no SQL literal values ever appear in any tool output (enforced by tests).
+- [x] `npm run ai:check` reports 0 errors; `npm run ai:test` passes.

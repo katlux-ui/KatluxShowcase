@@ -2,10 +2,12 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P3 (Low)`
+- **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/mcp-workflow` (`packages/katlux-mcp-workflow/**`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T15:31:20.430Z
+- **Updated**: 2026-12-22
 
 ---
 

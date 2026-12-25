@@ -49,6 +49,9 @@ describe('Showcase /mcp Navigation, Pages & Install Docs (TASK-075 + TASK-072)',
 		expect(workflowText).toContain('katlux_workflow_init')
 		expect(workflowText).toContain('katlux_workflow_task')
 		expect(workflowText).toContain('katlux_workflow_inspect')
+		expect(workflowText).toContain('milestones')
+		expect(workflowText).toContain('katlux-tasks')
+		expect(workflowText).toContain('npm run tasks')
 	})
 
 	it('documents @katlux/mcp-helper in Full Ecosystem, @katlux/mcp-core in IDE configs, and @katlux/mcp-workflow as opt-in on install.vue', () => {
@@ -76,6 +79,7 @@ describe('Showcase /mcp Navigation, Pages & Install Docs (TASK-075 + TASK-072)',
 		expect(setupText).toContain('@katlux/mcp-helper@<version>')
 		expect(setupText).toContain('@katlux/mcp-workflow@<version>')
 		expect(setupText).toContain('--plugin')
+		expect(setupText).toContain('katlux-tasks')
 
 		const homeText = mount(HomeIndexPage, { global: { stubs: globalStubs } }).text()
 		expect(homeText).not.toContain('@katlux/mcp@alpha')

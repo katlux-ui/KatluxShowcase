@@ -85,7 +85,7 @@ describe('AEncryptedClientProvider Chunked Search Indexing', () => {
 				fields: ['name', 'amount'],
 				trigramFields: ['name'],
 				rangeBuckets: {
-					amount: { type: 'stepped', step: 500, min: 0, max: 5000 }
+					amount: { type: 'stepped', step: 500, min: 0, max: 5000, sensitivity: 'standard' }
 				}
 			}
 		})

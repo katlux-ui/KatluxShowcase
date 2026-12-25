@@ -14,7 +14,7 @@ import type {
 	ILocaleKeyFact,
 	IWorkspaceI18nLocation,
 	IWorkspaceI18nSummary
-} from '../types.js'
+} from '@katlux/mcp-core/types'
 
 const LOCALE_CODE_RE = /^[a-z]{2}(?:-[a-z]{2}|_[a-z]{2})?$/i
 
@@ -175,7 +175,7 @@ function parseObjectEntries(
 			continue
 		}
 
-		let keyName = ''
+		let keyName: string
 		const keyStart = i
 		if (content[i] === '"' || content[i] === "'" || (!isJson && content[i] === '`')) {
 			const parsed = readQuotedString(content, i)

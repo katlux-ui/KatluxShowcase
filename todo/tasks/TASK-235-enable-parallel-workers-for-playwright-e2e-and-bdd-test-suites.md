@@ -2,11 +2,13 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P3 (Low)`
+- **Target Milestone**: `post-opensource`
 - **Component / Package**: Test Runner (`playwright.config.ts`, `playwright.bdd.config.ts`)
 - **Type**: `Performance`
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-13T11:40:42.008Z
+- **Updated**: 2026-12-22
 
 ---
 

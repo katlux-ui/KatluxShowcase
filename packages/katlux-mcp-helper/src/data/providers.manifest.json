@@ -469,7 +469,7 @@
       {
         "name": "queryMethod",
         "type": "'GET' | 'POST'",
-        "description": "Opt-in HTTP method for read queries (default: 'GET'). Set to 'POST' to transmit pagination, sort, and rewritten encrypted filters in the JSON request body."
+        "description": "Explicit HTTP method override for read queries. When omitted, encrypted-field filters and sorts default to 'POST' JSON body while non-encrypted queries keep 'GET'. Set 'POST' for all queries or 'GET' to opt out for legacy GET-only servers."
       },
       {
         "name": "queryUrl",
@@ -479,12 +479,12 @@
       {
         "name": "filterTransport",
         "type": "'query' | 'body' | 'auto'",
-        "description": "Opt-in query transport mode: 'query' (default GET), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when resolved GET URL exceeds queryLengthThreshold)"
+        "description": "Query transport mode. Default (omitted): POST JSON body when an active filter or sort list references encrypted fields, GET otherwise. 'query' forces GET (opt-out for legacy GET-only servers), 'body' always uses POST JSON body, 'auto' uses POST for encrypted queries or when resolved GET URL exceeds queryLengthThreshold."
       },
       {
         "name": "queryLengthThreshold",
         "type": "number",
-        "description": "URL character-length threshold for filterTransport: 'auto' (default: 2048)"
+        "description": "URL character-length threshold for non-encrypted queries under filterTransport: 'auto' (default: 2048)"
       }
     ],
     "methods": [
@@ -776,7 +776,7 @@
       {
         "name": "queryMethod",
         "type": "'GET' | 'POST'",
-        "description": "Opt-in HTTP method for read queries (default: 'GET'). Set to 'POST' to transmit pagination, sort, and rewritten encrypted filters in the JSON request body."
+        "description": "Explicit HTTP method override for read queries. When omitted, encrypted-field filters and sorts default to 'POST' JSON body while non-encrypted queries keep 'GET'. Set 'POST' for all queries or 'GET' to opt out for legacy GET-only servers."
       },
       {
         "name": "queryUrl",
@@ -786,12 +786,12 @@
       {
         "name": "filterTransport",
         "type": "'query' | 'body' | 'auto'",
-        "description": "Opt-in query transport mode: 'query' (default GET), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when resolved GET URL exceeds queryLengthThreshold)"
+        "description": "Query transport mode. Default (omitted): POST JSON body when an active filter or sort list references encrypted fields, GET otherwise. 'query' forces GET (opt-out for legacy GET-only servers), 'body' always uses POST JSON body, 'auto' uses POST for encrypted queries or when resolved GET URL exceeds queryLengthThreshold."
       },
       {
         "name": "queryLengthThreshold",
         "type": "number",
-        "description": "URL character-length threshold for filterTransport: 'auto' (default: 2048)"
+        "description": "URL character-length threshold for non-encrypted queries under filterTransport: 'auto' (default: 2048)"
       }
     ],
     "methods": [
@@ -900,7 +900,7 @@
       {
         "name": "queryMethod",
         "type": "'GET' | 'POST'",
-        "description": "Opt-in HTTP method for tree read queries (default: 'GET'). Set to 'POST' to transmit tree and encrypted filter payloads in the JSON request body."
+        "description": "Explicit HTTP method override for tree read queries. When omitted, encrypted-field filters and sorts default to 'POST' JSON body while non-encrypted queries keep 'GET'. Set 'POST' for all queries or 'GET' to opt out for legacy GET-only servers."
       },
       {
         "name": "queryUrl",
@@ -910,12 +910,12 @@
       {
         "name": "filterTransport",
         "type": "'query' | 'body' | 'auto'",
-        "description": "Opt-in query transport mode: 'query' (default GET), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when resolved GET URL exceeds queryLengthThreshold)"
+        "description": "Query transport mode. Default (omitted): POST JSON body when an active filter or sort list references encrypted fields, GET otherwise. 'query' forces GET (opt-out for legacy GET-only servers), 'body' always uses POST JSON body, 'auto' uses POST for encrypted queries or when resolved GET URL exceeds queryLengthThreshold."
       },
       {
         "name": "queryLengthThreshold",
         "type": "number",
-        "description": "URL character-length threshold for filterTransport: 'auto' (default: 2048)"
+        "description": "URL character-length threshold for non-encrypted queries under filterTransport: 'auto' (default: 2048)"
       }
     ],
     "methods": [
@@ -1072,7 +1072,7 @@
       {
         "name": "create",
         "signature": "(options?: IProviderEncryptionOptions) => CWebCryptoEncryptionProvider | CWebCryptoAESCBCProvider | CNodeCryptoEncryptionProvider | CRSAEncryptionProvider | CECDHEncryptionProvider",
-        "description": "Creates and infers the concrete encryption provider for the given EEncryptionAlgorithm"
+        "description": "Creates and infers the concrete encryption provider for the given canonical EEncryptionAlgorithm / TProviderEncryptionAlgorithm identifier using strict runtime allow-list matching (fails closed with Unsupported algorithm on unrecognized or non-canonical strings)"
       },
       {
         "name": "aesGcm",
@@ -1137,7 +1137,7 @@
       {
         "name": "blindIndexFields",
         "type": "string[] | Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring>",
-        "description": "Explicit opt-in list or keyring map for deterministic HMAC-SHA256 blind-index (*_bidx) equality tokens"
+        "description": "Explicit opt-in list or keyring map for deterministic HMAC-SHA256 blind-index (*_bidx) equality tokens. Restrict strictly to genuinely high-entropy unique identifiers (email, random UUID, cryptographic tokens). Never apply to low-cardinality fields or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers) due to offline enumeration risk."
       },
       {
         "name": "trigramFields",
@@ -1219,6 +1219,11 @@
         "description": "Returns true if subclass accepts separate encryption + MAC key pairs"
       },
       {
+        "name": "_allowsAsymmetricKeyPair",
+        "signature": "protected () => boolean",
+        "description": "Returns true if subclass accepts asymmetric key pair containers ({ publicKey, privateKey }) in keyrings"
+      },
+      {
         "name": "_assertKdfAllowed",
         "signature": "protected (kdf: string, isEncrypt: boolean, options?: IEncryptionContext) => void",
         "description": "Enforces KDF strategy allow-list and rejects kdf: none on encryption"
@@ -1226,7 +1231,7 @@
       {
         "name": "resolveRawKey",
         "signature": "protected (keyProvider?: TCbcKeyProvider | IKeyPair) => Promise<TRawKey>",
-        "description": "Evaluates key callbacks/keyring and validates non-empty key material"
+        "description": "Evaluates key callbacks/keyring/defaultKey via nullish-only fallback (undefined/null) and rejects falsy invalid values (0, false, NaN, empty string) with ERR_INVALID_KEY_TYPE or an empty-key error"
       },
       {
         "name": "_resolveEffectiveAad",
@@ -1392,18 +1397,18 @@
     "methods": [
       {
         "name": "generateAccountDataKey",
-        "signature": "() => Promise<CryptoKey>",
-        "description": "Generates 256-bit AES-GCM tenant key"
+        "signature": "(length?: 128 | 192 | 256, extractable?: boolean) => Promise<CryptoKey>",
+        "description": "Generates AES-GCM tenant key (default: 256-bit, extractable: false; pass extractable: true for wrapAccountKeyForUser)"
       },
       {
         "name": "wrapAccountKeyForUser",
-        "signature": "(key: CryptoKey, pub: CryptoKey) => Promise<IEncryptedPayload>",
-        "description": "Wraps tenant key with user public key"
+        "signature": "(adek: CryptoKey, userPublicKey: CryptoKey) => Promise<string>",
+        "description": "Wraps extractable tenant key with user RSA-OAEP public key, returning Base64 string"
       },
       {
         "name": "unwrapAccountKeyForUser",
-        "signature": "(env: IEncryptedPayload, priv: CryptoKey) => Promise<CryptoKey>",
-        "description": "Unwraps tenant key into non-extractable CryptoKey"
+        "signature": "(wrappedKeyBase64: string, userPrivateKey: CryptoKey, unwrappedKeyAlgorithm?: AlgorithmIdentifier | RsaHashedImportParams | AesKeyGenParams, extractable?: boolean) => Promise<CryptoKey>",
+        "description": "Unwraps tenant key into non-extractable CryptoKey by default"
       },
       {
         "name": "deriveKey",
@@ -1434,11 +1439,31 @@
         "name": "computeBlindIndexSchemeId",
         "signature": "(options?: IBlindIndexSchemeOptions) => string",
         "description": "Computes canonical scheme identifier covering 'lp1' framing, domain scope, and normalization options"
+      },
+      {
+        "name": "assertSupportedBlindIndexFraming",
+        "signature": "(framing: unknown) => void",
+        "description": "Validates that blind-index framing is undefined or 'lp1', throwing ERR_BIDX_UNSUPPORTED_FRAMING otherwise"
+      },
+      {
+        "name": "parseBlindIndexSchemeId",
+        "signature": "(schemeId: unknown) => IParsedBlindIndexScheme | null",
+        "description": "Parses canonical computeBlindIndexSchemeId string into framing, scope, locale, asciiFold, and norm components"
+      },
+      {
+        "name": "assertValidBlindIndexSchemeId",
+        "signature": "(schemeId: unknown, expectedSchemeId?: string, context?: IAssertBlindIndexSchemeOptions) => IParsedBlindIndexScheme",
+        "description": "Verifies persisted blind-index scheme tag at query time, throwing coded ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH pointing to reencryptDataset"
+      },
+      {
+        "name": "verifyRowBlindIndexScheme",
+        "signature": "(row: unknown, field: string, options?: IVerifyRowBlindIndexSchemeOptions) => void",
+        "description": "Verifies a persisted row *_bidx_scheme / *_trigrams_scheme metadata and inline version tags at query time, throwing coded errors pointing to reencryptDataset instead of returning silent empty results"
       }
     ],
     "cachingSupported": true,
     "encryptionSupported": true,
-    "recipe": "const tenantKey = await CKeyManager.generateAccountDataKey()\nconst wrapped = await CKeyManager.wrapAccountKeyForUser(tenantKey, userPublicKey)"
+    "recipe": "const tenantKey = await CKeyManager.generateAccountDataKey(256, true) // extractable: true required for wrapAccountKeyForUser\nconst wrapped = await CKeyManager.wrapAccountKeyForUser(tenantKey, userPublicKey)"
   },
   "CKeyPinningStore": {
     "name": "CKeyPinningStore",
@@ -2431,8 +2456,13 @@
       },
       {
         "name": "keys",
-        "type": "Record<string, TKeyProvider>",
-        "description": "Multi-era keyring map for key rotation"
+        "type": "Record<string, TKeyProvider | IKeyPair>",
+        "description": "Multi-era keyring map for key rotation; every entry is eagerly validated at construction with ERR_INVALID_KEY_TYPE"
+      },
+      {
+        "name": "hmacKey",
+        "type": "TKeyProvider",
+        "description": "Dedicated HMAC key for blind indexing; eagerly validated at construction with ERR_INVALID_KEY_TYPE and checked against data key reuse"
       },
       {
         "name": "activeKid",
@@ -2478,8 +2508,18 @@
       },
       {
         "name": "setKeyring",
-        "signature": "(keys: Record<string, TKeyProvider>, activeKid?: string) => void",
-        "description": "Updates multi-era keyring and active key identifier"
+        "signature": "(keys: Record<string, TKeyProvider | IKeyPair>, activeKid?: string) => void",
+        "description": "Updates multi-era keyring and active key identifier; eagerly validates every entry with ERR_INVALID_KEY_TYPE"
+      },
+      {
+        "name": "setHmacKey",
+        "signature": "(key: TKeyProvider) => void",
+        "description": "Updates dedicated blind-index HMAC key; eagerly validates key material with ERR_INVALID_KEY_TYPE and rejects data key reuse"
+      },
+      {
+        "name": "computeBlindIndex",
+        "signature": "(value: unknown, hmacKeyOrOptions?: CryptoKey | TKeyProvider | IBlindIndexOptions, options?: IBlindIndexOptions) => Promise<string>",
+        "description": "Computes deterministic HMAC-SHA256 blind-index token; only pure IBlindIndexOptions objects are treated as options, while options bags like { key, kid } or invalid keys reject with ERR_INVALID_KEY_TYPE"
       },
       {
         "name": "warmupKey",
@@ -2522,6 +2562,16 @@
         "name": "_unsealPayload",
         "signature": "protected abstract (payload, keyMaterial, aadBytes, options?) => Promise<ArrayBuffer | Uint8Array>",
         "description": "Unseals and authenticates ciphertext bytes"
+      },
+      {
+        "name": "_allowsCbcKeyPair",
+        "signature": "protected () => boolean",
+        "description": "Returns true if subclass accepts separate encryption + MAC key pairs"
+      },
+      {
+        "name": "_allowsAsymmetricKeyPair",
+        "signature": "protected () => boolean",
+        "description": "Returns true if subclass accepts asymmetric key pair containers in keyrings"
       }
     ],
     "cachingSupported": false,
@@ -2609,6 +2659,11 @@
         "name": "senderVerifyPublicKey",
         "type": "CryptoKey",
         "description": "Optional ECDSA public key to enforce fail-closed sender verification"
+      },
+      {
+        "name": "senderPinEntityId",
+        "type": "string",
+        "description": "Optional dedicated entity ID for pinning senderVerifyPublicKey on decrypt (fails closed with ERR_SENDER_SIGNATURE_KEY_MISSING when senderVerifyPublicKey is omitted)"
       }
     ],
     "methods": [
@@ -2665,7 +2720,7 @@
       {
         "name": "options.blindIndexFields (arg 3)",
         "type": "string[]",
-        "description": "Explicit opt-in fields for exact-match blind-index tokens"
+        "description": "Explicit opt-in fields for exact-match blind-index tokens (genuinely high-entropy unique identifiers only). Never apply to low-cardinality fields or structured/bounded identifiers such as national IDs, document numbers, SSNs, tax IDs, or phone numbers due to offline enumeration risk."
       },
       {
         "name": "options.trigramFields (arg 3)",
@@ -2675,7 +2730,27 @@
       {
         "name": "options.rangeBuckets (arg 3)",
         "type": "Record<string, TRangeBucketConfig>",
-        "description": "Shadow bucket configs for range operators (<, <=, >, >=, between)"
+        "description": "Shadow bucket configs for range operators (<, <=, >, >=, between); each field requires explicit sensitivity (\"standard\" or sensitive class) via config or rangeBucketPolicy.fieldPolicies. Enforces observed-domain bucket cap (DEFAULT_MAX_BUCKET_COUNT = 200) on open-ended stepped configs at index/query time and finite tier thresholds (ERR_BUCKET_INVALID_THRESHOLDS)."
+      },
+      {
+        "name": "options.rangeBucketPolicy (arg 3)",
+        "type": "IRangeBucketPolicyOverride",
+        "description": "Schema-driven range bucket policy (requireClassification defaults to true; fieldPolicies, defaultMinStep, defaultMaxBucketCount enforced on bounded and open-ended observed stepped domains, defaultAllowedDateGranularities)"
+      },
+      {
+        "name": "options.expectedTokenScheme (arg 3)",
+        "type": "string | null",
+        "description": "Expected canonical blind-index scheme identifier; validated fail-closed on construction"
+      },
+      {
+        "name": "options.persistedTokenScheme (arg 3)",
+        "type": "string | null",
+        "description": "Persisted blind-index scheme tag read from storage; throws ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH"
+      },
+      {
+        "name": "options.allowUntaggedLegacyTokens (arg 3)",
+        "type": "boolean",
+        "description": "Explicit migration opt-out permitting precomputed encrypted rows without *_scheme metadata (default: false -> throws ERR_BIDX_SCHEME_MISSING at query time pointing to reencryptDataset)"
       },
       {
         "name": "options.maxTokenCacheSize (arg 3)",

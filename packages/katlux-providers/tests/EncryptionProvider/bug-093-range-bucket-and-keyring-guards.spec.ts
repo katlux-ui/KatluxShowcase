@@ -51,21 +51,21 @@ function collectBucketInNodes(node: any, out: Array<{ col: string; values: any[]
 describe('BUG-093: Range Bucket Soundness, Sensitive-Field Policy & Trigram Keyring Guards', () => {
 	describe('1. Open-Ended Range Sound-or-Throw Contract (No Silent Truncation)', () => {
 		it('throws ERR_BUCKET_RANGE_UNBOUNDED for unbounded stepped > / >= / < / <= without knownBuckets', () => {
-			const noMax = { type: 'stepped' as const, step: 1000, min: 0 }
+			const noMax = { type: 'stepped' as const, step: 1000, min: 0, sensitivity: 'standard' as const }
 			expect(() => resolveBucketsForRange('>', 5000, noMax)).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
 			expect(() => resolveBucketsForRange('>=', 5000, noMax)).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
 
-			const noMin = { type: 'stepped' as const, step: 1000, max: 100000 }
+			const noMin = { type: 'stepped' as const, step: 1000, max: 100000, sensitivity: 'standard' as const }
 			expect(() => resolveBucketsForRange('<', 5000, noMin)).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
 			expect(() => resolveBucketsForRange('<=', 5000, noMin)).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
 
-			const neither = { type: 'stepped' as const, step: 1000 }
+			const neither = { type: 'stepped' as const, step: 1000, sensitivity: 'standard' as const }
 			expect(() => resolveBucketsForRange('>', 5000, neither)).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
 			expect(() => resolveBucketsForRange('<', 5000, neither)).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
 		})
 
 		it('returns complete stepped bucket sets (> 50 steps) when bounded by max/ceiling or min/floor without truncation', () => {
-			const bounded = { type: 'stepped' as const, step: 25000, min: 0, max: 2_000_000 }
+			const bounded = { type: 'stepped' as const, step: 25000, min: 0, max: 2_000_000, sensitivity: 'standard' as const }
 
 			// 81 buckets total (0..80), exceeding the old 50-step silent truncation cap
 			const gteZero = resolveBucketsForRange('>=', 0, bounded)
@@ -74,12 +74,12 @@ describe('BUG-093: Range Bucket Soundness, Sensitive-Field Policy & Trigram Keyr
 			expect(gteZero.has('1500000-1524999')).toBe(true)
 			expect(gteZero.has('2000000-2024999')).toBe(true)
 
-			const lteTwoMil = resolveBucketsForRange('<=', 2_000_000, { type: 'stepped', step: 25000, floor: 0 })
+			const lteTwoMil = resolveBucketsForRange('<=', 2_000_000, { type: 'stepped', step: 25000, floor: 0, sensitivity: 'standard' })
 			expect(lteTwoMil.size).toBe(81)
 			expect(lteTwoMil.has('0-24999')).toBe(true)
 			expect(lteTwoMil.has('2000000-2024999')).toBe(true)
 
-			const ceilingOnly = resolveBucketsForRange('>', 50000, { type: 'stepped', step: 25000, ceiling: 1_500_000 })
+			const ceilingOnly = resolveBucketsForRange('>', 50000, { type: 'stepped', step: 25000, ceiling: 1_500_000, sensitivity: 'standard' })
 			expect(ceilingOnly.size).toBe(59)
 			expect(ceilingOnly.has('50000-74999')).toBe(true)
 			expect(ceilingOnly.has('1500000-1524999')).toBe(true)
@@ -87,7 +87,7 @@ describe('BUG-093: Range Bucket Soundness, Sensitive-Field Policy & Trigram Keyr
 
 		it('throws ERR_BUCKET_RANGE_UNBOUNDED for unbounded date > / >= / < / <= without knownBuckets', () => {
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-			const unbounded = { type: 'date' as const, granularity: 'day' as const, allowNarrowGranularity: true }
+			const unbounded = { type: 'date' as const, granularity: 'day' as const, sensitivity: 'standard' as const, allowNarrowGranularity: true }
 			expect(() => resolveBucketsForRange('>', '2026-03-15', unbounded)).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
 			expect(() => resolveBucketsForRange('>=', '2026-03-15', unbounded)).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
 			expect(() => resolveBucketsForRange('<', '2026-03-15', unbounded)).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
@@ -103,6 +103,7 @@ describe('BUG-093: Range Bucket Soundness, Sensitive-Field Policy & Trigram Keyr
 				granularity: 'day' as const,
 				minDate: '2026-01-01',
 				maxDate: '2026-06-30',
+				sensitivity: 'standard' as const,
 				allowNarrowGranularity: true
 			}
 			const fromJan = resolveBucketsForRange('>=', '2026-01-01', dayBounded)
@@ -120,7 +121,8 @@ describe('BUG-093: Range Bucket Soundness, Sensitive-Field Policy & Trigram Keyr
 				type: 'date' as const,
 				granularity: 'month' as const,
 				minDate: '2020-01-01',
-				maxDate: '2026-12-31'
+				maxDate: '2026-12-31',
+				sensitivity: 'standard' as const
 			}
 			const sevenYears = resolveBucketsForRange('>=', '2020-01-01', monthBounded)
 			expect(sevenYears.size).toBe(84)
@@ -134,6 +136,7 @@ describe('BUG-093: Range Bucket Soundness, Sensitive-Field Policy & Trigram Keyr
 			const h1Days = resolveBucketsForRange('between', ['2026-01-01', '2026-06-30'], {
 				type: 'date',
 				granularity: 'day',
+				sensitivity: 'standard',
 				allowNarrowGranularity: true
 			})
 			expect(h1Days.size).toBe(181)
@@ -142,7 +145,8 @@ describe('BUG-093: Range Bucket Soundness, Sensitive-Field Policy & Trigram Keyr
 			// Crosses end of Q1 into start of Q2 (previously skipped Q2!)
 			const quarters = resolveBucketsForRange('between', ['2026-03-15', '2026-04-10'], {
 				type: 'date',
-				granularity: 'quarter'
+				granularity: 'quarter',
+				sensitivity: 'standard'
 			})
 			expect(Array.from(quarters)).toEqual(['2026-Q1', '2026-Q2'])
 
@@ -150,6 +154,7 @@ describe('BUG-093: Range Bucket Soundness, Sensitive-Field Policy & Trigram Keyr
 			const weeks = resolveBucketsForRange('between', ['2026-04-05T15:00:00Z', '2026-04-06T01:00:00Z'], {
 				type: 'date',
 				granularity: 'week',
+				sensitivity: 'standard',
 				allowNarrowGranularity: true
 			})
 			expect(weeks.size).toBe(2)
@@ -160,11 +165,11 @@ describe('BUG-093: Range Bucket Soundness, Sensitive-Field Policy & Trigram Keyr
 	})
 
 	describe('2. != and nin (Scalar & Array) on Bucket-Only Stepped, Tier & Date Fields', () => {
-		const steppedUnbounded = { type: 'stepped' as const, step: 1000 }
-		const steppedBounded = { type: 'stepped' as const, step: 1000, min: 0, max: 4000 }
-		const tierConfig = { type: 'tier' as const, thresholds: [0, 1000, 5000] }
-		const dateUnbounded = { type: 'date' as const, granularity: 'month' as const }
-		const dateBounded = { type: 'date' as const, granularity: 'month' as const, minDate: '2026-01-01', maxDate: '2026-03-31' }
+		const steppedUnbounded = { type: 'stepped' as const, step: 1000, sensitivity: 'standard' as const }
+		const steppedBounded = { type: 'stepped' as const, step: 1000, min: 0, max: 4000, sensitivity: 'standard' as const }
+		const tierConfig = { type: 'tier' as const, thresholds: [0, 1000, 5000], sensitivity: 'standard' as const }
+		const dateUnbounded = { type: 'date' as const, granularity: 'month' as const, sensitivity: 'standard' as const }
+		const dateBounded = { type: 'date' as const, granularity: 'month' as const, minDate: '2026-01-01', maxDate: '2026-03-31', sensitivity: 'standard' as const }
 
 		it('resolves != and nin (scalar and array) to all buckets in resolveBucketsForRangeUnchecked when bounded or knownBuckets supplied', () => {
 			// Unbounded without knownBuckets throws ERR_BUCKET_RANGE_UNBOUNDED
@@ -442,9 +447,9 @@ describe('BUG-093: Range Bucket Soundness, Sensitive-Field Policy & Trigram Keyr
 			expect(() => validateRangeBucketConfig({ type: 'stepped', step: 25000 }, 'employee.salary')).toThrow(/ERR_RANGE_BUCKET_SENSITIVE_FIELD/)
 			expect(() => validateRangeBucketConfig({ type: 'date', granularity: 'year' }, 'birth_date')).toThrow(/ERR_RANGE_BUCKET_SENSITIVE_FIELD/)
 
-			// Non-sensitive fields containing 'age' as a substring are NOT falsely blocked
-			expect(() => validateRangeBucketConfig({ type: 'stepped', step: 100 }, 'page')).not.toThrow()
-			expect(() => validateRangeBucketConfig({ type: 'stepped', step: 100 }, 'stage')).not.toThrow()
+			// Non-sensitive fields containing 'age' as a substring are NOT falsely blocked when classified as standard
+			expect(() => validateRangeBucketConfig({ type: 'stepped', step: 100, sensitivity: 'standard' }, 'page')).not.toThrow()
+			expect(() => validateRangeBucketConfig({ type: 'stepped', step: 100, sensitivity: 'standard' }, 'stage')).not.toThrow()
 
 			// Direct entry points enforce field-name checks
 			expect(() => computeSteppedBucket(80000, 25000, 0, { fieldName: 'salary' })).toThrow(/ERR_RANGE_BUCKET_SENSITIVE_FIELD/)
@@ -469,44 +474,44 @@ describe('BUG-093: Range Bucket Soundness, Sensitive-Field Policy & Trigram Keyr
 		it('enforces per-class numeric and date floors even when allowSensitiveBucket: true is passed', () => {
 			// Financial floor (10,000): 100 or 5000 or minStep: 100 still fails
 			expect(() =>
-				computeSteppedBucket(50000, 100, 0, 'salary', { allowSensitiveBucket: true })
+				computeSteppedBucket(50000, 100, 0, 'salary', { sensitivity: 'financial', allowSensitiveBucket: true })
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 			expect(() =>
-				computeSteppedBucket(50000, 5000, 0, 'income', { allowSensitiveBucket: true, minStep: 100 })
+				computeSteppedBucket(50000, 5000, 0, 'income', { sensitivity: 'financial', allowSensitiveBucket: true, minStep: 100 })
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 			expect(() =>
-				computeTierBucket(50000, [0, 1000, 2000], 'salary', { allowSensitiveBucket: true })
+				computeTierBucket(50000, [0, 1000, 2000], 'salary', { sensitivity: 'financial', allowSensitiveBucket: true })
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 
 			// Identifier floor (1,000,000): step 10,000 fails
 			expect(() =>
-				computeSteppedBucket(123456789, 10000, 0, 'ssn', { allowSensitiveBucket: true })
+				computeSteppedBucket(123456789, 10000, 0, 'ssn', { sensitivity: 'identifier', allowSensitiveBucket: true })
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 
 			// Age floor (10): step 5 (even with minStep: 5) fails
 			expect(() =>
-				computeSteppedBucket(32, 5, 0, 'age', { allowSensitiveBucket: true, minStep: 5 })
+				computeSteppedBucket(32, 5, 0, 'age', { sensitivity: 'age', allowSensitiveBucket: true, minStep: 5 })
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 
 			// Sensitive date granularity floor ('year' or 'quarter'): 'month', 'week', 'day' fail
 			expect(() =>
-				computeDateBucket('1990-05-12', 'month', 'dob', { allowSensitiveBucket: true })
+				computeDateBucket('1990-05-12', 'month', 'dob', { sensitivity: 'sensitiveDate', allowSensitiveBucket: true })
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 			expect(() =>
-				computeDateBucket('1990-05-12', 'week', 'birthDate', { allowSensitiveBucket: true })
+				computeDateBucket('1990-05-12', 'week', 'birthDate', { sensitivity: 'sensitiveDate', allowSensitiveBucket: true })
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 			expect(() =>
-				computeDateBucket('1990-05-12', 'day', 'dateOfBirth', { allowSensitiveBucket: true })
+				computeDateBucket('1990-05-12', 'day', 'dateOfBirth', { sensitivity: 'sensitiveDate', allowSensitiveBucket: true })
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 
 			// Positive: meeting per-class floors with allowSensitiveBucket: true succeeds cleanly with zero warnings
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-			expect(computeSteppedBucket(50000, 10000, 0, 'salary', { allowSensitiveBucket: true })).toBe('50000-59999')
-			expect(computeTierBucket(50000, [0, 25000, 50000], 'salary', { allowSensitiveBucket: true })).toBe('>=50000')
-			expect(computeSteppedBucket(123456789, 1_000_000, 0, 'ssn', { allowSensitiveBucket: true })).toBe('123000000-123999999')
-			expect(computeSteppedBucket(32, 10, 0, 'age', { allowSensitiveBucket: true })).toBe('30-39')
-			expect(computeDateBucket('1990-05-12', 'year', 'dob', { allowSensitiveBucket: true })).toBe('1990')
-			expect(computeDateBucket('1990-05-12', 'quarter', 'dob', { allowSensitiveBucket: true })).toBe('1990-Q2')
+			expect(computeSteppedBucket(50000, 10000, 0, 'salary', { sensitivity: 'financial', allowSensitiveBucket: true })).toBe('50000-59999')
+			expect(computeTierBucket(50000, [0, 25000, 50000], 'salary', { sensitivity: 'financial', allowSensitiveBucket: true })).toBe('>=50000')
+			expect(computeSteppedBucket(123456789, 1_000_000, 0, 'ssn', { sensitivity: 'identifier', allowSensitiveBucket: true })).toBe('123000000-123999999')
+			expect(computeSteppedBucket(32, 10, 0, 'age', { sensitivity: 'age', allowSensitiveBucket: true })).toBe('30-39')
+			expect(computeDateBucket('1990-05-12', 'year', 'dob', { sensitivity: 'sensitiveDate', allowSensitiveBucket: true })).toBe('1990')
+			expect(computeDateBucket('1990-05-12', 'quarter', 'dob', { sensitivity: 'sensitiveDate', allowSensitiveBucket: true })).toBe('1990-Q2')
 			expect(warnSpy).not.toHaveBeenCalled()
 			warnSpy.mockRestore()
 		})

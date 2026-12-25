@@ -21,25 +21,12 @@
 
 <script lang="ts" setup>
 import { ref, computed, watch } from 'vue'
+import type { KCheckboxProps, KCheckboxEmits } from '@katlux/preset-modern/types'
 
 // Modern template for KCheckbox
-const props = defineProps<{
-	model?: unknown
-	modelValue?: unknown
-	checkboxValue?: unknown
-	isDisabled?: boolean
-	label?: string
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-	idKey?: string
-	indeterminate?: boolean
-}>()
+const props = defineProps<KCheckboxProps>()
 
-const emit = defineEmits<{
-	(e: 'update:model' | 'update:modelValue', value: unknown): void
-	(e: 'update:indeterminate', value: boolean): void
-	(e: 'blur', event: FocusEvent): void
-}>()
+const emit = defineEmits<KCheckboxEmits>()
 
 const formattedModel = computed({
 	get: () => (props.modelValue !== undefined ? props.modelValue : props.model),

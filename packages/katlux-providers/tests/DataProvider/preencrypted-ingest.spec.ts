@@ -142,7 +142,8 @@ describe('Pre-Encrypted Ingest & Search Indexing', () => {
 		const encryptedRow = await cipher.encrypt(rawRecord, { fields: ['name', 'tin'] })
 		const rowWithBidx = {
 			...encryptedRow,
-			tin_bidx: blindIndexTin
+			tin_bidx: blindIndexTin,
+			tin_bidx_scheme: 'lp1|scope=field-type|locale=default|asciiFold=0|norm=none'
 		}
 
 		const provider = new CFlatClientDataProvider({

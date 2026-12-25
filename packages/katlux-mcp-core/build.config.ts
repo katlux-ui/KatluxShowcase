@@ -1,9 +1,16 @@
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineBuildConfig } from 'unbuild'
+
+const pkgRoot = fileURLToPath(new URL('.', import.meta.url))
 
 export default defineBuildConfig({
 	entries: [
 		'src/index'
 	],
+	alias: {
+		'@katlux/mcp-core/types': resolve(pkgRoot, 'types.ts')
+	},
 	failOnWarn: false,
 	declaration: true,
 	rollup: {

@@ -40,6 +40,13 @@
 | [TASK-193-28](./tasks/TASK-193-28-eliminate-no-explicit-any-in-katlux-showcase-component-documenta.md) | Eliminate no-explicit-any in @katlux/showcase component documentation pages | P3 (Low) | [x] CLOSED | 2/2 |
 | [TASK-193-29](./tasks/TASK-193-29-eliminate-no-explicit-any-in-katlux-showcase-blocks-providers-an.md) | Eliminate no-explicit-any in @katlux/showcase blocks, providers, and presetting pages | P3 (Low) | [x] CLOSED | 4/4 |
 | [TASK-209](./tasks/TASK-209-move-124-orphaned-package-unit-tests-from-src-into-tests.md) | Move 124 orphaned package unit tests from src/ into tests/ | P1 (High) | [x] CLOSED | 3/3 |
+| [TASK-222](./tasks/TASK-222-standardize-package-level-types-ts-at-root-of-katlux-block-charts.md) | Standardize package-level types.ts at root of @katlux/block-charts | P2 (Medium) | [x] CLOSED | 2/2 |
+| [TASK-223](./tasks/TASK-223-standardize-package-level-types-ts-at-root-of-katlux-block-ecommerce.md) | Standardize package-level types.ts at root of @katlux/block-ecommerce | P2 (Medium) | [x] CLOSED | 2/2 |
+| [TASK-224](./tasks/TASK-224-standardize-package-level-types-ts-at-root-of-katlux-preset-modern.md) | Standardize package-level types.ts at root of @katlux/preset-modern | P2 (Medium) | [x] CLOSED | 2/2 |
+| [TASK-225](./tasks/TASK-225-standardize-package-level-types-ts-at-root-of-katlux-preset-dark.md) | Standardize package-level types.ts at root of @katlux/preset-dark | P2 (Medium) | [x] CLOSED | 2/2 |
+| [TASK-226](./tasks/TASK-226-standardize-package-level-types-ts-at-root-of-katlux-mcp-core.md) | Standardize package-level types.ts at root of @katlux/mcp-core | P2 (Medium) | [x] CLOSED | 2/2 |
+| [TASK-227](./tasks/TASK-227-standardize-package-level-types-ts-at-root-of-katlux-mcp-helper.md) | Standardize package-level types.ts at root of @katlux/mcp-helper | P2 (Medium) | [x] CLOSED | 2/2 |
+| [TASK-228](./tasks/TASK-228-standardize-package-level-types-ts-at-root-of-katlux-mcp-workflow.md) | Standardize package-level types.ts at root of @katlux/mcp-workflow | P2 (Medium) | [x] CLOSED | 2/2 |
 | [TASK-230](./tasks/TASK-230-move-cleanup-expired-out-of-acacheprovider-constructor.md) | Move cleanupExpired() invocation out of ACacheProvider constructor into concrete subclasses | P2 (Medium) | [x] CLOSED | 4/4 |
 | [TASK-232](./tasks/TASK-232-expand-zero-warnings-test-hook-in-tests-setup-ts-to-all-unit-tes.md) | Expand zero-warnings test hook in tests/setup.ts to all unit test files | P2 (Medium) | [x] CLOSED | 3/3 |
 | [TASK-233-01](./tasks/TASK-233-01-add-keyboard-navigation-tests-for-form-and-input-toolkit-compone.md) | Add keyboard navigation tests for form and input toolkit components | P2 (Medium) | [x] CLOSED | 3/3 |
@@ -48,3 +55,5 @@
 | [TASK-233-04](./tasks/TASK-233-04-add-keyboard-navigation-tests-for-feedback-overlay-and-multi-tab.md) | Add keyboard navigation tests for feedback, overlay, and multi-tab toolkit components | P2 (Medium) | [x] CLOSED | 3/3 |
 | [TASK-233](./tasks/TASK-233-expand-keyboard-navigation-test-coverage-across-toolkit-componen.md) | Expand keyboard navigation test coverage across toolkit components | P2 (Medium) | [x] CLOSED | 3/3 |
 | [TASK-234](./tasks/TASK-234-update-coverage-audit-script-to-measure-real-coverage-and-assert.md) | Update coverage audit script to measure real coverage and assertions and wire threshold script | P2 (Medium) | [x] CLOSED | 4/4 |
+| [TASK-296](./tasks/TASK-296-provider-cleanups-after-loadmore-hasmore-removal-stale-test-name.md) | Provider cleanups after loadMore/hasMore removal: stale test name and unused page option | P3 (Low) | [x] CLOSED | 3/3 |
+| [TASK-297](./tasks/TASK-297-umbrella-chart-error-state-follow-ups-and-doc-parity.md) | Umbrella: Chart error-state follow-ups and doc parity | P3 (Low) | [x] CLOSED | 2/2 |

@@ -1,22 +1,35 @@
-# [TASK-026-4] Form Double Submit & Async Race Condition Tests
+# [TASK-026-04] Form Double Submit & Async Race Condition Tests
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
-- **Parent Epic**: [`TASK-026`](./TASK-026-toolkit-component-behavior-tests.md)
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/toolkit` (`useKatluxForm`)
+- **Parent Task**: `TASK-026`
+- **Related Tasks**: `[BUG-012]`, `[BUG-013]`
 - **Assignee**: Antigravity
-- **Depends on**: `[BUG-012]`, `[BUG-013]`
 
 ---
 
-## Description
+## 1. Objective
+
 Prove concurrency protection, race condition resilience, and proper error handling in `useKatluxForm` (`handleSubmit`, `reset`, async validation, unmounting).
 
-## Target Test Files
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Target Test Files
+
 - `tests/toolkit/useKatluxForm.races.test.ts`
 
-## Test Cases
+---
+
+## 4. Test Cases
+
 - [x] **Double click**: Calling `submit()` twice synchronously with slow `onValid` (200ms) invokes `onValid` exactly once.
 - [x] **Double click via DOM**: Two rapid click events on a real `KButton type="submit"` inside `<form @submit="submit">` invokes `onValid` once, button is disabled during submit.
 - [x] **Two separate `handleSubmit()` closures** on the same form share the submitting guard.
@@ -26,14 +39,10 @@ Prove concurrency protection, race condition resilience, and proper error handli
 - [x] **Unmount during submit**: Unmounting while `onValid` is pending produces no unmounted state warnings or unhandled rejections.
 - [x] **`validate()` race**: Out-of-order async field validations ensure the latest call always wins.
 
-## Acceptance Criteria
-- [x] Tests verify actual timing and concurrency semantics.
-- [x] Any uncovered race condition is filed as a new `BUG-xxx`.
-- [x] Zero unhandled rejections or console errors.
-
 ---
 
-## Resolution Details
+## 5. Resolution Details
+
 1. **Submission Sequencing & Generation Tracking**:
    - Added `submitSeq` generation counter alongside `validationSeq` in `useKatluxForm.ts`.
    - In `handleSubmit`, each submission captures a `currentSubmitId = ++submitSeq` and takes an immutable snapshot of values (`snapshotValues = deepClone(values)`).
@@ -48,3 +57,11 @@ Prove concurrency protection, race condition resilience, and proper error handli
    - `tests/toolkit/useKatluxForm.races.test.ts`: 8 / 8 tests passed (100% green).
    - Full toolkit test suite: 19 / 19 files passed, 105 / 105 tests green.
    - `npm run typecheck` and `npm run typecheck:providers`: passed with 0 errors.
+
+---
+
+## 6. Acceptance Criteria
+
+- [x] Tests verify actual timing and concurrency semantics.
+- [x] Any uncovered race condition is filed as a new `BUG-xxx`.
+- [x] Zero unhandled rejections or console errors.

@@ -947,8 +947,8 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 		return this._allVisibleRowsCache
 	}
 
-	override async resolveRangeRows(startIndex: number, endIndex: number): Promise<TRow[]> {
-		if (endIndex <= startIndex || startIndex < 0) return []
+	override async resolveRangeRows(startIndex: number, endIndex: number, options?: { signal?: AbortSignal }): Promise<TRow[]> {
+		if (endIndex <= startIndex || startIndex < 0 || options?.signal?.aborted) return []
 		if (!this.isEncryptionEnabled) {
 			return this.allVisibleRows.slice(startIndex, endIndex)
 		}
@@ -963,8 +963,8 @@ export class CTreeClientDataProvider<TRow = TDataRow> extends CFlatClientDataPro
 		return hydrateTreeNodeRows(nodes, true, (r) => this.getDecryptedRow(r), nodeMap) as unknown as TRow[]
 	}
 
-	override getWindowRows(startIndex: number, endIndex: number): Promise<TRow[]> {
-		return this.resolveRangeRows(startIndex, endIndex)
+	override getWindowRows(startIndex: number, endIndex: number, options?: { signal?: AbortSignal }): Promise<TRow[]> {
+		return this.resolveRangeRows(startIndex, endIndex, options)
 	}
 
 	get visibleRows(): ITreeNode<TRow>[] {

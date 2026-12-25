@@ -14,7 +14,7 @@ import type {
 	IFileRecord,
 	ITestBlockFact,
 	IWorkspaceIndex
-} from '../../introspection/types.js'
+} from '@katlux/mcp-core/types'
 
 function formatCoversLine(index: IWorkspaceIndex, testPath: string): string | null {
 	const covered = index.testSummary?.sourcesByTest.get(testPath) || []

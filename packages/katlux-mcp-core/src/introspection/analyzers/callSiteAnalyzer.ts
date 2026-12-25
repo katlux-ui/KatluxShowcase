@@ -6,7 +6,7 @@
 
 import { blankNonScriptSfcBlocks, extractSfcSections } from './sfcSections.js'
 import { findBalancedClose } from './typeAnalyzer/masking.js'
-import type { ICallSiteFact, ITypeFact } from '../types.js'
+import type { ICallSiteFact, ITypeFact } from '@katlux/mcp-core/types'
 
 const REGEX_PRECEDERS = new Set([
 	'(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '^', '~', '+', '-', '*', '%', '<', '>'
@@ -432,7 +432,7 @@ function scanJsCallsInto(
 		const callee = m[1]
 		if (CONTROL_KEYWORDS.has(callee)) continue
 
-		let openParenIdx = -1
+		let openParenIdx: number
 		if (m[0].endsWith('(')) {
 			openParenIdx = m.index + m[0].length - 1
 		} else {

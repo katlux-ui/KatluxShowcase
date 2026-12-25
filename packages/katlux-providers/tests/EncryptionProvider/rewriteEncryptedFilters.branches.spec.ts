@@ -38,7 +38,7 @@ describe('rewriteEncryptedFilters branch coverage', () => {
 			fields: {
 				email: { blindIndex: { keyring: testKeyring, column: 'email_bidx' } },
 				bio: { trigrams: { keyring: testKeyring, column: 'bio_trigrams' } },
-				price: { rangeBucket: { type: 'stepped', step: 100, min: 0, max: 1000 } }
+				price: { rangeBucket: { type: 'stepped', step: 100, min: 0, max: 1000, sensitivity: 'standard' } }
 			}
 		} as any)
 
@@ -93,7 +93,7 @@ describe('rewriteEncryptedFilters branch coverage', () => {
 		} as any, {
 			fields: {
 				bio: { trigrams: { keyring: testKeyring, column: 'bio_trigrams' } },
-				price: { rangeBucket: { type: 'stepped', step: 100, min: 0, max: 1000 } }
+				price: { rangeBucket: { type: 'stepped', step: 100, min: 0, max: 1000, sensitivity: 'standard' } }
 			}
 		} as any)
 

@@ -188,7 +188,7 @@ describe('CSearchIndex Indexing Optimization, Memoization & Compact Storage', ()
 		// dispose() clears intern tables and row entries too
 		const index2 = new CSearchIndex(hmacSecret, ['name'], {
 			kdfIterations: 1000,
-			rangeBuckets: { score: { type: 'stepped', step: 100 } }
+			rangeBuckets: { score: { type: 'stepped', step: 100, sensitivity: 'standard' } }
 		})
 		await index2.indexRow({ id: 2, name: 'Marcus Sterling', score: 250 })
 		expect(((index2 as any)._tokenToId as Map<string, number>).size).toBeGreaterThan(0)
@@ -207,7 +207,7 @@ describe('CSearchIndex Indexing Optimization, Memoization & Compact Storage', ()
 			blindIndexFields: ['email', 'department'],
 			trigramFields: ['name'],
 			rangeBuckets: {
-				orderTotal: { type: 'stepped', step: 1000, min: 0, max: 10000 }
+				orderTotal: { type: 'stepped', step: 1000, min: 0, max: 10000, sensitivity: 'standard' }
 			}
 		})
 
@@ -307,7 +307,9 @@ describe('CSearchIndex Indexing Optimization, Memoization & Compact Storage', ()
 				tag: { __encrypted: true, ciphertext: 'x', iv: 'y' },
 				note: { __encrypted: true, ciphertext: 'z', iv: 'w' },
 				tag_bidx: legacyTok,
-				note_trigrams: [legacyTri]
+				tag_bidx_scheme: 'lp1|scope=unscoped|locale=default|asciiFold=0|norm=none',
+				note_trigrams: [legacyTri],
+				note_trigrams_scheme: 'lp1|scope=unscoped|locale=default|asciiFold=0|norm=none'
 			}
 		}
 		await legacyIdx.indexRow(wrappedNode.data)

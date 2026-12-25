@@ -105,12 +105,12 @@ KTabs
 								.inspector-title
 									span Inactive In-Memory Node (from #[code allData])
 									span.status-tag.tag-encrypted AES-GCM Ciphertext
-								pre.inspector-code {{ sampleEncryptedTreeNode }}
+								pre.inspector-code(tabindex="0") {{ sampleEncryptedTreeNode }}
 							.inspector-box
 								.inspector-title
 									span Active Visible Node (Decrypted for #[code KTree])
 									span.status-tag.tag-decrypted Decrypted Plaintext
-								pre.inspector-code {{ sampleDecryptedTreeNode }}
+								pre.inspector-code(tabindex="0") {{ sampleDecryptedTreeNode }}
 					KTree(
 						:dataProvider="encryptedTreeProvider"
 						labelField="name"

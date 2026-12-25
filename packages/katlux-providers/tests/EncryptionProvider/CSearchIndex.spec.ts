@@ -494,13 +494,19 @@ describe('CSearchIndex Unit Tests (Blind Index & Bloom Trigram Search)', () => {
 				}
 
 				// Strict index: allowLegacyUnscopedTokens = false (default)
-				const strictIndex = new CSearchIndex(testHmacSecret, ['tag'], { allowLegacyUnscopedTokens: false })
+				const strictIndex = new CSearchIndex(testHmacSecret, ['tag'], {
+					allowLegacyUnscopedTokens: false,
+					allowUntaggedLegacyTokens: true
+				})
 				await strictIndex.indexRow(legacyRowEnc)
 				// Evaluating field 'tag' with strict index should NOT match unscoped token
 				expect(await strictIndex.evaluateField(EDataFilterOperator.Equal, legacyRowEnc, 'tag', 'secret-value')).toBe(false)
 
 				// Opt-in index: allowLegacyUnscopedTokens = true
-				const optInIndex = new CSearchIndex(testHmacSecret, ['tag'], { allowLegacyUnscopedTokens: true })
+				const optInIndex = new CSearchIndex(testHmacSecret, ['tag'], {
+					allowLegacyUnscopedTokens: true,
+					allowUntaggedLegacyTokens: true
+				})
 				await optInIndex.indexRow(legacyRowEnc)
 				expect(await optInIndex.evaluateField(EDataFilterOperator.Equal, legacyRowEnc, 'tag', 'secret-value')).toBe(true)
 			})
@@ -513,7 +519,7 @@ describe('CSearchIndex Unit Tests (Blind Index & Bloom Trigram Search)', () => {
 		it('requiresPostVerification returns true for substring, short query, and range bucket queries', () => {
 			const index = new CSearchIndex(hmacSecret, ['name', 'salary'], {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, min: 0, allowSensitiveBucket: true }
+					salary: { type: 'stepped', step: 25000, min: 0, sensitivity: 'financial', allowSensitiveBucket: true }
 				}
 			})
 

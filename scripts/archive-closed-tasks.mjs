@@ -35,8 +35,45 @@ function extractMilestone(content) {
 	return null;
 }
 
-function hasUncheckedCriteria(content) {
-	return /^\s*-\s+\[\s\]\s+/m.test(content);
+function getSectionBody(content, headingRegex) {
+	const headingMatch = headingRegex.exec(content);
+	if (!headingMatch) return null;
+	const afterHeading = content.slice(headingMatch.index + headingMatch[0].length);
+	const nextHeading = /^##\s+/m.exec(afterHeading);
+	return nextHeading ? afterHeading.slice(0, nextHeading.index) : afterHeading;
+}
+
+function getCheckboxLines(section) {
+	if (!section) return [];
+	return section
+		.split(/\r?\n/)
+		.filter(line => /^\s*-\s+\[[ xX]\]\s+/.test(line));
+}
+
+function getCloseGateIssue(content) {
+	const criteriaSection = getSectionBody(content, /^##\s+(?:\d+\.\s*)?Acceptance Criteria[^\r\n]*\r?\n/im);
+	const criteriaLines = getCheckboxLines(criteriaSection);
+	if (criteriaLines.length === 0) return 'No acceptance criteria defined';
+	if (criteriaLines.some(line => /^\s*-\s+\[\s\]\s+/.test(line))) {
+		return 'Unchecked acceptance criteria';
+	}
+
+	const subtasksSection = getSectionBody(content, /^##\s+(?:\d+\.\s*)?Subtasks[^\r\n]*\r?\n/im);
+	const subtaskLines = getCheckboxLines(subtasksSection);
+	if (subtaskLines.some(line => /^\s*-\s+\[\s\]\s+/.test(line))) {
+		return 'Open subtasks remain';
+	}
+	if (subtaskLines.some(line => /\(`(?:\[ \] TODO|\[~\] IN PROGRESS|PAUSED \(Feature Freeze\))`\)/i.test(line))) {
+		return 'Open subtasks remain';
+	}
+
+	const notesSection = getSectionBody(content, /^##\s+(?:\d+\.\s*)?Notes[^\r\n]*\r?\n/im);
+	const cleanedNotes = notesSection ? notesSection.replace(/^\s*---\s*$/gm, '').trim() : '';
+	if (!cleanedNotes) {
+		return 'Missing verification notes';
+	}
+
+	return null;
 }
 
 function main() {
@@ -55,8 +92,9 @@ function main() {
 
 			if (!status || !CLOSED_STATUSES.has(status)) continue;
 
-			if (hasUncheckedCriteria(content)) {
-				console.warn(`[skip] Unchecked acceptance criteria in ${path.relative(ROOT, srcPath)}`);
+			const gateIssue = getCloseGateIssue(content);
+			if (gateIssue) {
+				console.warn(`[skip] ${gateIssue} in ${path.relative(ROOT, srcPath)}`);
 				continue;
 			}
 

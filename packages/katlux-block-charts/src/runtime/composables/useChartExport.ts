@@ -1,7 +1,4 @@
-export interface IChartExportContext {
-	exportPng: (canvas: HTMLCanvasElement, filename?: string) => void
-	exportSvg: (svgEl: SVGSVGElement, filename?: string, canvas?: HTMLCanvasElement | null) => void
-}
+import type { IChartExportContext } from '../../../types'
 
 export function useChartExport(): IChartExportContext {
 	const download = (href: string, filename: string) => {

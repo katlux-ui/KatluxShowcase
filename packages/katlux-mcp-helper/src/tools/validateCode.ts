@@ -7,7 +7,7 @@ import type {
 	IMcpToolResult,
 	IValidateCodeArgs,
 	IMigrationsManifest
-} from '../types/index.js'
+} from '@katlux/mcp-helper/types'
 import componentsData from '../data/components.manifest.json' with { type: 'json' }
 import presetContractsData from '../data/preset-contracts.manifest.json' with { type: 'json' }
 import tokensData from '../data/tokens.manifest.json' with { type: 'json' }
@@ -926,7 +926,7 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 				]
 				for (const cand of candidates) {
 					if (!isDescendantOf(rootDir, cand)) continue
-					let targetContent: string | null = null
+					let targetContent: string | null
 					try {
 						targetContent = safeReadFile(rootDir, relative(rootDir, cand))
 					} catch {

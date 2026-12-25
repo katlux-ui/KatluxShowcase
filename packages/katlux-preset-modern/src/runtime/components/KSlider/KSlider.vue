@@ -16,21 +16,12 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
+import type { KSliderProps, KSliderEmits } from '@katlux/preset-modern/types'
 
 // Modern template for KSlider
-const props = defineProps<{
-	label?: string
-	rangeMin: number
-	rangeMax: number
-	rangeStep: number
-	isDisabled: boolean
-	currentValue: number
-	valuePercent: number
-}>()
+const props = defineProps<KSliderProps>()
 
-const emit = defineEmits<{
-	(e: 'update:value', value: number): void
-}>()
+const emit = defineEmits<KSliderEmits>()
 
 const sliderValue = computed({
 	get: () => props.currentValue,

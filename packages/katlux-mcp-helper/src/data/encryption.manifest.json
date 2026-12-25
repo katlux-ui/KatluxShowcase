@@ -55,15 +55,17 @@
         { "name": "activeKid", "type": "string", "description": "Active key identifier used for outbound encryption" },
         { "name": "allowedKids", "type": "string[]", "description": "Whitelist of permitted key identifiers" },
         { "name": "allowedAlgorithms", "type": "string[]", "description": "Whitelist of permitted decryption algorithms (e.g. ['AES-GCM'])" },
-        { "name": "strict", "type": "boolean", "description": "Enforces strict decryption against unencrypted plaintext injection" },
-        { "name": "aadFields", "type": "string[]", "description": "Sibling record fields bound into AAD context" },
-        { "name": "baseAad", "type": "string", "description": "Base domain prefix for AAD" },
-        { "name": "onDecryptError", "type": "((info: IDecryptErrorInfo) => unknown) | boolean | string", "description": "Per-field decryption error callback or safe placeholder" },
         { "name": "kid", "type": "string", "description": "Key version or ID (e.g. 'v1', 'tenant-2026')" },
         { "name": "kdf", "type": "'pbkdf2' | 'hkdf' | 'none'", "description": "Key derivation strategy (default: 'pbkdf2' for strings, 'none' for keys/buffers)" },
         { "name": "kdfIterations", "type": "number", "description": "PBKDF2 iteration rounds (default: 600,000, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted). RECOMMENDATION (No Hardcoded Edge Limit): If the developer does not specify otherwise, use 600,000 for browsers/standard servers, or kdfIterations: 100_000 / kdf: 'hkdf' on constrained edge runtimes (e.g. Cloudflare Workers 100,000 cap); developers with their own server or serverless environment can configure any supported count." },
         { "name": "kdfHash", "type": "'SHA-256' | 'SHA-512'", "description": "KDF hash algorithm" },
         { "name": "kdfSalt", "type": "string | Uint8Array", "description": "Static salt or random per envelope if omitted" }
+      ],
+      "perCallOptions": [
+        { "name": "strict", "type": "boolean", "description": "Per-call/DataProvider option: enforces strict decryption against unencrypted plaintext injection" },
+        { "name": "aadFields", "type": "string[]", "description": "Per-call/DataProvider option: sibling record fields bound into AAD context" },
+        { "name": "baseAad", "type": "string", "description": "Per-call/DataProvider option: base domain prefix for AAD" },
+        { "name": "onDecryptError", "type": "((info: IDecryptErrorInfo) => unknown) | boolean | string", "description": "Per-call/DataProvider option: per-field decryption error callback or safe placeholder" }
       ],
       "methods": [
         { "name": "encrypt", "signature": "<T = unknown>(data: T, options?: IEncryptionContext) => Promise<IEncryptedPayload>", "description": "Encrypts data into standard envelope. Idempotent." },
@@ -94,20 +96,23 @@
         { "name": "publicKey", "type": "CryptoKey", "description": "Own public key for key agreement" },
         { "name": "privateKey", "type": "CryptoKey", "description": "Own private key for decryption" },
         { "name": "recipientPublicKey", "type": "CryptoKey", "description": "Target recipient public key for hybrid encryption" },
-        { "name": "info", "type": "string", "description": "HKDF context string" },
         { "name": "senderSigningPrivateKey", "type": "CryptoKey", "description": "ECDSA private key for signing outbound envelopes (binds AAD value, recipient, and freshness)" },
         { "name": "senderVerifyPublicKey", "type": "CryptoKey", "description": "ECDSA public key for verifying inbound envelopes (automatically enforces sender signatures by default)" },
         { "name": "pinningStore", "type": "IKeyPinningStore", "description": "Key-pinning store for TOFU verification of recipient and sender public keys" },
-        { "name": "pinEntityId", "type": "string", "description": "Explicit non-empty entity ID required when pinningStore is configured (never defaults to kid or 'default')" }
+        { "name": "pinEntityId", "type": "string", "description": "Explicit non-empty entity ID required when pinningStore is configured (never defaults to kid or 'default')" },
+        { "name": "senderPinEntityId", "type": "string", "description": "Optional dedicated entity ID for pinning senderVerifyPublicKey on decrypt (fails closed with ERR_SENDER_SIGNATURE_KEY_MISSING when senderVerifyPublicKey is omitted)" }
+      ],
+      "perCallOptions": [
+        { "name": "info", "type": "string | Uint8Array | ArrayBuffer", "description": "Per-call encrypt/decrypt HKDF context string (default: 'katlux-ecdh-aes-gcm')" }
       ],
       "methods": [
         { "name": "encrypt", "signature": "<T = unknown>(data: T, options?: IEncryptionContext) => Promise<IEncryptedPayload>", "description": "Encrypts data using recipient public key and ephemeral ECDH keypair." },
         { "name": "decrypt", "signature": "<T = unknown>(payload: IEncryptedPayload | Record<string, unknown>, options?: IEncryptionContext) => Promise<T>", "description": "Decrypts envelope using private key and epk from envelope." },
-        { "name": "generateKeyPair", "signature": "(curve?: string) => Promise<IKeyPair>", "description": "Generates ECDH public/private keypair." },
+        { "name": "generateKeyPair", "signature": "(curve?: TECDHCurve, extractable?: boolean) => Promise<IKeyPair>", "description": "Generates ECDH public/private keypair." },
         { "name": "exportPublicKeyToPEM", "signature": "(key: CryptoKey) => Promise<string>", "description": "Exports public key to SPKI PEM string." },
         { "name": "importPublicKeyFromPEM", "signature": "(pem: string) => Promise<CryptoKey>", "description": "Imports SPKI PEM string to CryptoKey." }
       ],
-      "recipe": "import { CECDHEncryptionProvider, CKeyManager } from '@katlux/providers'\n\n// 1. Recipient generates keypair\nconst recipientKeys = await CKeyManager.generateKeyPair({ algorithm: 'ECDH', curve: 'P-256' })\n\n// 2. Sender encrypts data for recipient\nconst senderCipher = new CECDHEncryptionProvider({\n  recipientPublicKey: recipientKeys.publicKey\n})\nconst envelope = await senderCipher.encrypt({ accountSymmetricKey: 'raw-aes-256-key' })\n\n// 3. Recipient decrypts with private key\nconst recipientCipher = new CECDHEncryptionProvider({\n  privateKey: recipientKeys.privateKey\n})\nconst data = await recipientCipher.decrypt(envelope)"
+      "recipe": "import { CECDHEncryptionProvider, CKeyManager } from '@katlux/providers'\n\n// 1. Recipient generates keypair\nconst recipientKeys = await CKeyManager.generateECDHKeyPair('P-256')\n\n// 2. Sender encrypts data for recipient\nconst senderCipher = new CECDHEncryptionProvider({\n  recipientPublicKey: recipientKeys.publicKey\n})\nconst envelope = await senderCipher.encrypt({ accountSymmetricKey: 'raw-aes-256-key' })\n\n// 3. Recipient decrypts with private key\nconst recipientCipher = new CECDHEncryptionProvider({\n  privateKey: recipientKeys.privateKey\n})\nconst data = await recipientCipher.decrypt(envelope)"
     },
     "CRSAEncryptionProvider": {
       "name": "CRSAEncryptionProvider",
@@ -127,13 +132,14 @@
         { "name": "senderSigningPrivateKey", "type": "CryptoKey", "description": "ECDSA private key for signing outbound envelopes (binds AAD value, recipient, and freshness)" },
         { "name": "senderVerifyPublicKey", "type": "CryptoKey", "description": "ECDSA public key for verifying inbound envelopes (automatically enforces sender signatures by default)" },
         { "name": "pinningStore", "type": "IKeyPinningStore", "description": "Key-pinning store for TOFU verification of recipient and sender public keys" },
-        { "name": "pinEntityId", "type": "string", "description": "Explicit non-empty entity ID required when pinningStore is configured (never defaults to kid or 'default')" }
+        { "name": "pinEntityId", "type": "string", "description": "Explicit non-empty entity ID required when pinningStore is configured (never defaults to kid or 'default')" },
+        { "name": "senderPinEntityId", "type": "string", "description": "Optional dedicated entity ID for pinning senderVerifyPublicKey on decrypt (fails closed with ERR_SENDER_SIGNATURE_KEY_MISSING when senderVerifyPublicKey is omitted)" }
       ],
       "methods": [
         { "name": "encrypt", "signature": "<T = unknown>(data: T) => Promise<IEncryptedPayload>", "description": "Encrypts data, returning envelope with wrappedKey." },
         { "name": "decrypt", "signature": "<T = unknown>(payload: IEncryptedPayload | Record<string, unknown>) => Promise<T>", "description": "Unwraps AES key with RSA private key and decrypts ciphertext." }
       ],
-      "recipe": "import { CRSAEncryptionProvider, CKeyManager } from '@katlux/providers'\n\nconst keyPair = await CKeyManager.generateKeyPair({ algorithm: 'RSA-OAEP', modulusLength: 4096 })\n\nconst rsaCipher = new CRSAEncryptionProvider({\n  recipientPublicKey: keyPair.publicKey,\n  privateKey: keyPair.privateKey\n})\n\nconst envelope = await rsaCipher.encrypt({ contractId: 'CTR-998', confidentialNotes: '...' })\nconst original = await rsaCipher.decrypt(envelope)"
+      "recipe": "import { CRSAEncryptionProvider, CKeyManager } from '@katlux/providers'\n\nconst keyPair = await CKeyManager.generateRSAKeyPair(4096)\n\nconst rsaCipher = new CRSAEncryptionProvider({\n  recipientPublicKey: keyPair.publicKey,\n  privateKey: keyPair.privateKey\n})\n\nconst envelope = await rsaCipher.encrypt({ contractId: 'CTR-998', confidentialNotes: '...' })\nconst original = await rsaCipher.decrypt(envelope)"
     },
     "CWebCryptoAESCBCProvider": {
       "name": "CWebCryptoAESCBCProvider",
@@ -148,7 +154,7 @@
       ],
       "options": [
         { "name": "key", "type": "TKeyProvider", "description": "Encryption passphrase or key" },
-        { "name": "hmacKey", "type": "TKeyProvider", "description": "Dedicated HMAC key (defaults to encryption key)" }
+        { "name": "hmacKey", "type": "TKeyProvider", "description": "Dedicated HMAC key for blind indexing (must never reuse or default to the encryption key; throws ERR_BIDX_KEY_REUSE_FORBIDDEN if identical)" }
       ],
       "methods": [
         { "name": "encrypt", "signature": "<T = unknown>(data: T) => Promise<IEncryptedPayload>", "description": "Encrypts data, attaching IV and explicit HMAC tag." },
@@ -174,12 +180,14 @@
         { "name": "activeKid", "type": "string", "description": "Active key identifier used for outbound encryption" },
         { "name": "allowedKids", "type": "string[]", "description": "Whitelist of permitted key identifiers" },
         { "name": "allowedAlgorithms", "type": "string[]", "description": "Whitelist of permitted decryption algorithms" },
-        { "name": "strict", "type": "boolean", "description": "Enforces strict decryption against plaintext injection" },
-        { "name": "aadFields", "type": "string[]", "description": "Sibling record fields bound into AAD context" },
-        { "name": "baseAad", "type": "string", "description": "Base domain prefix for AAD" },
-        { "name": "onDecryptError", "type": "((info: IDecryptErrorInfo) => unknown) | boolean | string", "description": "Per-field decryption error callback or placeholder" },
         { "name": "kid", "type": "string", "description": "Key version identifier" },
         { "name": "kdf", "type": "'pbkdf2' | 'hkdf' | 'none'", "description": "KDF strategy (default: 'none' for 32-byte Buffers)" }
+      ],
+      "perCallOptions": [
+        { "name": "strict", "type": "boolean", "description": "Per-call/DataProvider option: enforces strict decryption against plaintext injection" },
+        { "name": "aadFields", "type": "string[]", "description": "Per-call/DataProvider option: sibling record fields bound into AAD context" },
+        { "name": "baseAad", "type": "string", "description": "Per-call/DataProvider option: base domain prefix for AAD" },
+        { "name": "onDecryptError", "type": "((info: IDecryptErrorInfo) => unknown) | boolean | string", "description": "Per-call/DataProvider option: per-field decryption error callback or placeholder" }
       ],
       "methods": [
         { "name": "encryptSync", "signature": "<T = unknown>(data: T, options?: IEncryptionContext) => IEncryptedPayload", "description": "Synchronous payload encryption." },
@@ -211,7 +219,7 @@
       ],
       "options": [],
       "methods": [
-        { "name": "generateAccountDataKey", "signature": "(options?: { extractable?: boolean }) => Promise<CryptoKey>", "description": "Generates 256-bit AES-GCM tenant account key." },
+        { "name": "generateAccountDataKey", "signature": "(length?: 128 | 192 | 256, extractable?: boolean) => Promise<CryptoKey>", "description": "Generates AES-GCM tenant account key (default: 256-bit, extractable: false). Pass extractable: true when wrapping with wrapAccountKeyForUser." },
         { "name": "wrapAccountKeyForUser", "signature": "(accountKey: CryptoKey, userPublicKey: CryptoKey) => Promise<string>", "description": "Wraps tenant symmetric key with user RSA-OAEP public key." },
         { "name": "unwrapAccountKeyForUser", "signature": "(wrappedKeyBase64: string, userPrivateKey: CryptoKey, algorithm?: AlgorithmIdentifier | RsaHashedImportParams | AesKeyGenParams, extractable?: boolean) => Promise<CryptoKey>", "description": "Unwraps tenant key into non-extractable CryptoKey." },
         { "name": "rewrapAccountKeyForUser", "signature": "(wrappedKeyBase64: string, myPrivateKey: CryptoKey, recipientPublicKey: CryptoKey) => Promise<string>", "description": "Atomically re-wraps ADEK for recipient without exposing raw extractable key to caller memory." },
@@ -222,6 +230,9 @@
         { "name": "deriveBlindIndexHmacKey", "signature": "(keyMaterial: TKeyProvider | CryptoKey | undefined, options?: { kdfIterations?: number }) => Promise<CryptoKey>", "description": "Derives a domain-separated HMAC-SHA256 CryptoKey for CSearchIndex blind indexing via PBKDF2 (default: 600,000 iterations) + HKDF. No hardcoded edge limit: recommend kdfIterations: 100_000 (or a pre-imported CryptoKey) on constrained edge runtimes capped at 100,000, or use 600,000+ when supported by the developer's server or serverless environment." },
         { "name": "computeMultiBlindIndex", "signature": "(value: unknown, keyring: IBlindIndexKeyring) => Promise<string[]>", "description": "Computes HMAC blind index tokens across all active and search-only keys in the keyring, active key first, de-duplicated." },
         { "name": "computeWriteBlindIndex", "signature": "(value: unknown, keyring: IBlindIndexKeyring) => Promise<string>", "description": "Computes HMAC blind index token strictly using the active key for row insertion or re-indexing." },
+        { "name": "computeBlindIndexSchemeId", "signature": "(options?: IBlindIndexSchemeOptions) => string", "description": "Computes canonical blind-index scheme identifier covering 'lp1' framing, domain scope, and normalization options." },
+        { "name": "assertValidBlindIndexSchemeId", "signature": "(schemeId: unknown, expectedSchemeId?: string, context?: IAssertBlindIndexSchemeOptions) => IParsedBlindIndexScheme", "description": "Verifies persisted blind-index scheme metadata at query time, throwing coded ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH pointing to reencryptDataset." },
+        { "name": "verifyRowBlindIndexScheme", "signature": "(row: unknown, field: string, options?: IVerifyRowBlindIndexSchemeOptions) => void", "description": "Verifies persisted *_bidx_scheme / *_trigrams_scheme columns and inline version tags on a row at query time, throwing coded errors pointing to reencryptDataset." },
         { "name": "validateBlindIndexKeyring", "signature": "(keyring: IBlindIndexKeyring) => void", "description": "Validates blind index keyring invariants, enforcing exactly one active key and HMAC algorithms." },
         { "name": "signKeyResetAttestation", "signature": "(attestation: IKeyResetAttestation, authorityPrivateKey: CryptoKey, authorityPublicKey?: CryptoKey) => Promise<ISignedKeyResetAttestation>", "description": "Creates and signs a key-reset attestation certifying that an entity public key was legitimately replaced." },
         { "name": "verifyAndPinKey", "signature": "(entityId: string, publicKey: CryptoKey | string, options: IVerifyAndPinOptions) => Promise<IVerifyAndPinResult>", "description": "Verifies incoming public key against TOFU pinning store, securely accepting replacements accompanied by valid reset attestations." },
@@ -230,11 +241,12 @@
         { "name": "getKeyFingerprint", "signature": "(publicKey: CryptoKey) => Promise<string>", "description": "Calculates SHA256:<base64url> public key fingerprint." },
         { "name": "signGrant", "signature": "(grant: IAccessGrant, granterPrivateKey: CryptoKey, granterPublicKey?: CryptoKey) => Promise<ISignedGrant>", "description": "Signs access grant with embedded signature and key fingerprint." },
         { "name": "verifyGrant", "signature": "(signedGrant: ISignedGrant, granterPublicKey: CryptoKey, options?: IVerifyGrantOptions) => Promise<boolean>", "description": "Verifies signature and granter key fingerprint of an access grant." },
-        { "name": "generateKeyPair", "signature": "(options: { algorithm: 'ECDH' | 'RSA-OAEP', curve?: string, modulusLength?: number }) => Promise<IKeyPair>", "description": "Generates ECDH or RSA keypair." },
+        { "name": "generateRSAKeyPair", "signature": "(bits?: 2048 | 4096, hash?: 'SHA-256' | 'SHA-512', extractable?: boolean) => Promise<IKeyPair>", "description": "Generates RSA-OAEP keypair (default: 4096-bit, SHA-256, extractable: false)." },
+        { "name": "generateECDHKeyPair", "signature": "(curve?: 'P-256' | 'P-384' | 'P-521', extractable?: boolean) => Promise<IKeyPair>", "description": "Generates ECDH keypair (default: P-256, extractable: false)." },
         { "name": "exportPublicKeyToPEM", "signature": "(key: CryptoKey) => Promise<string>", "description": "Exports public key to SPKI PEM." },
         { "name": "importPublicKeyFromPEM", "signature": "(pem: string, algorithm: string) => Promise<CryptoKey>", "description": "Imports SPKI PEM to CryptoKey." }
       ],
-      "recipe": "import { CKeyManager } from '@katlux/providers'\n\n// 1. Admin generates tenant symmetric key\nconst tenantKey = await CKeyManager.generateAccountDataKey({ extractable: false })\n\n// 2. Admin wraps tenant key for employee using employee's public key\nconst wrappedKey = await CKeyManager.wrapAccountKeyForUser(tenantKey, employeePublicKey)\n\n// 3. Employee atomically re-wraps for colleague without exposing raw key bytes\nconst colleagueWrapped = await CKeyManager.rewrapAccountKeyForUser(wrappedKey, employeePrivateKey, colleaguePublicKey)"
+      "recipe": "import { CKeyManager } from '@katlux/providers'\n\n// 1. Admin generates extractable tenant symmetric key so it can be wrapped for team members\nconst tenantKey = await CKeyManager.generateAccountDataKey(256, true)\n\n// 2. Admin wraps tenant key for employee using employee's RSA-OAEP public key\nconst wrappedKey = await CKeyManager.wrapAccountKeyForUser(tenantKey, employeePublicKey)\n\n// 3. Employee atomically re-wraps for colleague without exposing raw key bytes\nconst colleagueWrapped = await CKeyManager.rewrapAccountKeyForUser(wrappedKey, employeePrivateKey, colleaguePublicKey)"
     },
     "AEncryptionProvider": {
       "name": "AEncryptionProvider",
@@ -266,11 +278,11 @@
     "dataprovider": {
       "title": "Local & Server DataProvider Field-Level Encryption",
       "description": "Zero-bulk decrypted data in memory: The entire dataset remains ciphertext in allData / _data in JS memory. When filtering, CSearchIndex evaluates queries against ciphertext HMAC tokens and bucket tags. Slicing isolates only the requested page slice (e.g. 20 rows) for on-the-fly decryption in loadPageData(), followed by candidate false-positive pruning via verifyDecryptedRows(). When pagination changes, old page rows are garbage-collected unless decryptedCache: true is explicitly enabled.",
-      "example": "import { CFlatClientDataProvider } from '@katlux/providers'\n\nconst customerProvider = new CFlatClientDataProvider({\n  pageSize: 20,\n  encryption: {\n    enabled: true,\n    keys: { 'k2025': oldKey, 'k2026': newKey },\n    activeKid: 'k2026',\n    fields: ['ssn', 'salary', 'creditCard'],\n    aadFields: ['tenant_id', 'contact_id'],\n    strict: true,\n    searchIndex: true\n  }\n})\n\n// Eagerly encrypts sensitive fields with dynamic AAD binding\nawait customerProvider.setData(rawEmployees)\n\n// Dynamic key rotation without recreating provider:\ncustomerProvider.setEncryption({ enabled: true, keys: { ...newKeys }, activeKid: 'k2027', fields: ['ssn', 'salary'] })\n\n// Session end / logout:\ncustomerProvider.clearEncryption()"
+      "example": "import { CFlatClientDataProvider } from '@katlux/providers'\n\nconst customerProvider = new CFlatClientDataProvider({\n  pageSize: 20,\n  encryption: {\n    enabled: true,\n    keys: { 'k2025': oldKey, 'k2026': newKey },\n    activeKid: 'k2026',\n    hmacKey: async () => await useAuth().getHmacIndexKey(),\n    fields: ['ssn', 'salary', 'creditCard', 'email'],\n    blindIndexFields: ['email'],\n    aadFields: ['tenant_id', 'contact_id'],\n    strict: true,\n    searchIndex: true\n  }\n})\n\n// Eagerly encrypts sensitive fields with dynamic AAD binding\nawait customerProvider.setData(rawEmployees)\n\n// Dynamic key rotation without recreating provider:\ncustomerProvider.setEncryption({ enabled: true, keys: { ...newKeys }, activeKid: 'k2027', fields: ['ssn', 'salary'] })\n\n// Session end / logout:\ncustomerProvider.clearEncryption()"
     },
     "searchIndex": {
       "title": "Blind Indexing & Trigram Search on Encrypted Fields (CSearchIndex)",
-      "description": "Enables exact matching (==, !=) and substring searching (in) over ciphertext without full dataset decryption or server access to plaintext keys, using HMAC-SHA256 blind tokens and trigram hashes. String hmacKey material defaults to 600,000 PBKDF2 iterations (no hardcoded edge limit; recommend kdfIterations: 100_000 or a pre-imported CryptoKey on edge runtimes capped at 100,000 unless the developer's server/serverless environment supports higher counts).",
+      "description": "Enables exact matching (==, !=) and substring searching (in) over ciphertext without full dataset decryption or server access to plaintext keys, using HMAC-SHA256 blind tokens and trigram hashes. Restrict blind indexing strictly to genuinely high-entropy unique identifiers (email, random UUID, cryptographic tokens). Never apply to low-cardinality fields or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers) due to offline enumeration risk. String hmacKey material defaults to 600,000 PBKDF2 iterations (no hardcoded edge limit; recommend kdfIterations: 100_000 or a pre-imported CryptoKey on edge runtimes capped at 100,000 unless the developer's server/serverless environment supports higher counts).",
       "example": "import { CFlatClientDataProvider } from '@katlux/providers'\n\nconst provider = new CFlatClientDataProvider({\n  encryption: {\n    enabled: true,\n    key: async () => await useAuth().getSessionKey(),\n    hmacKey: async () => await useAuth().getHmacIndexKey(),\n    fields: ['email', 'fullName'],\n    blindIndexFields: ['email'],\n    trigramFields: ['fullName'],\n    searchIndex: true, // Blind index & trigram search enabled\n    // kdfIterations: 100_000 // Recommended on constrained edge runtimes capped at 100,000 (default: 600_000; no hardcoded edge limit)\n  }\n})\n\nawait provider.setData(records)\n\n// Substring search operates directly on ciphertext trigram hashes!\nprovider.setFilter({\n  field: 'email',\n  operator: 'in',\n  value: 'alice@'\n})\nawait provider.loadPageData()"
     },
     "requestProvider": {
@@ -281,7 +293,7 @@
     "batchMigration": {
       "title": "Pluggable Batch Re-Encryption & Key Migration Orchestrator (reencryptDataset)",
       "description": "Storage-agnostic, memory-bounded batch re-encryption orchestrator with optimistic concurrency protection, selective field migration, blind index synchronization, cursor resumption, and dry-run mode.",
-      "example": "import { reencryptDataset } from '@katlux/providers'\n\nconst summary = await reencryptDataset({\n  targetKid: 'v2',\n  keyring: { v1: oldKey, v2: newKey },\n  encryptedFields: ['ssn', 'email'],\n  blindIndex: { fields: ['email'], keyring: blindKeyring },\n  fetchBatch: async (cursor, limit) => ({ rows, nextCursor }),\n  updateRow: async (id, patch, expectedVersion) => true\n})"
+      "example": "import { reencryptDataset } from '@katlux/providers'\n\nconst summary = await reencryptDataset({\n  targetKid: 'v2',\n  keyring: { v1: oldKey, v2: newKey },\n  encryptedFields: ['ssn', 'email'],\n  tokenVersion: 'v2',\n  blindIndex: { fields: ['email'], keyring: blindKeyring, version: 'v2' },\n  fetchBatch: async (cursor, limit) => ({ rows, nextCursor }),\n  updateRow: async (id, patch, expectedVersion) => true\n})"
     }
   },
   "instructions": {
@@ -323,12 +335,12 @@
       "points": [
         "Schema Design: Store Katlux ciphertext in structured persistence columns (e.g. name_encrypted), deterministic HMAC-SHA256 blind index in CHAR(64) columns (name_bidx) with B-Tree index, hashed 3-character slices in array columns (name_trigrams) with inverted index, and discrete range bucket tokens (salary_bucket) for range filtering and sorting.",
         "Exact Match Query: Compute HMAC-SHA256 token via searchIndex.computeToken(query) and query with standard persistence equality: WHERE name_bidx = $1 (executes via B-Tree in sub-millisecond O(log N) time).",
-        "Substring Search Query: Extract and hash query trigrams via searchIndex.computeTrigramTokens(query) and query with persistence array containment: WHERE name_trigrams @> $1::text[] (evaluates array intersections directly on inverted index). Guarded with ERR_TRIGRAM_QUERY_TOO_SHORT on queries < 3 characters.",
-        "Range & Bucketing Query (Deterministic Shadow-Bucket Range Index): Resolve intersecting shadow bucket keys via resolveBucketsForRange(operator, value, config) and query via WHERE salary_bucket IN ($1, $2). Enforces minimum bucket step width (DEFAULT_MIN_BUCKET_STEP = 100; throws ERR_BUCKET_STEP_TOO_NARROW on narrow widths unless minStep or allowNarrowStep is set).",
+        "Substring Search Query: Extract and hash query trigrams via searchIndex.computeTrigramTokens(query) and query with persistence array containment: WHERE name_trigrams @> $1::text[] (evaluates array intersections directly on inverted index). minSearchLength (default 3, effective floor 3) is enforced after normalization (NFKC, trimming, case/locale/ASCII folding, custom normalizer) across index build, client search, and server query rewriting: terms at or above the limit (including exactly 3 normalized chars) execute trigram matching, while shorter normalized terms throw ERR_TRIGRAM_QUERY_TOO_SHORT in rewriteEncryptedFilters / prepareOutboundFilter and defer to Stage-2 post-decryption verification in CSearchIndex.",
+        "Range & Bucketing Query (Deterministic Shadow-Bucket Range Index): Resolve intersecting shadow bucket keys via resolveBucketsForRange(operator, value, config) and query via WHERE salary_bucket IN ($1, $2). Fails closed on unclassified fields with ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD unless sensitivity ('standard' or a sensitive class) is declared on the config or rangeBucketPolicy.fieldPolicies (legacy migration opt-out: rangeBucketPolicy: { requireClassification: false }). Enforces minimum bucket step width (DEFAULT_MIN_BUCKET_STEP = 100), maximum bucket count cap (DEFAULT_MAX_BUCKET_COUNT = 200 across bounded domains, observed indexed buckets in CSearchIndex, and resolved stepped ranges; throws ERR_BUCKET_STEP_TOO_NARROW unless allowNarrowStep is set), finite tier thresholds (ERR_BUCKET_INVALID_THRESHOLDS on NaN/Infinity), coarse date granularities (unless allowNarrowGranularity is set), and defense-in-depth sensitive-field escalation.",
         "Compound Query Rewriting: Transparently combine unencrypted persistence conditions (e.g. department = 'Security') with encrypted trigram and bucket clauses preserving compound AST logic (and, or, nor, nand).",
         "Key Isolation: Maintain strict domain separation between AES-256-GCM data encryption keys and blind index HMAC keys so persistence storage compromises never expose plaintext.",
         "Client-Side Decryption: API endpoints return ciphertext envelopes (__encrypted: true); CAPIFlatServerDataProvider decrypts only the received page slice via decryptPageRows() on arrival for datatable rendering.",
-        "Multi-KID Keyring Resolution: Use IBlindIndexKeyring with 'active', 'search-only', and 'retired' statuses. rewriteEncryptedFilters expands equality and negation into candidate tokens in a pure IDataFilter AST while preserving compound trees without SQL or ORM dependencies, while computeWriteBlindIndex writes strictly under the active key.",
+        "Multi-KID Keyring Resolution & Query-Time Scheme Verification: Use IBlindIndexKeyring with 'active', 'search-only', and 'retired' statuses. rewriteEncryptedFilters expands equality and negation into candidate tokens in a pure IDataFilter AST while preserving compound trees without SQL or ORM dependencies, while computeWriteBlindIndex writes strictly under the active key. reencryptBatch / reencryptDataset persist *_bidx_scheme and *_trigrams_scheme by default (persistScheme: true), and query-time readers (CSearchIndex, verifyRowBlindIndexScheme, rewriteEncryptedFilters with expectedTokenScheme / persistedTokenScheme / requireTokenScheme) fail loudly with coded errors (ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, ERR_BIDX_SCHEME_MISMATCH) pointing to reencryptDataset instead of silently returning empty results on legacy untagged or legacy-unframed tokens. Once a second framing protocol beyond 'lp1' is introduced, framing must be required or written directly into every stored token prefix alongside mandatory query-time verification.",
         "Cloud/Edge Server PBKDF2 Recommendation (No Hardcoded Limit): When deriving blind-index HMAC keys or encrypting records inside constrained edge/serverless runtimes capped at 100,000 PBKDF2 iterations, we recommend setting kdfIterations: 100_000 on CSearchIndex / CKeyManager.deriveBlindIndexHmacKey (default is 600,000) and kdf: 'hkdf' / raw 32-byte key / kdfIterations: 100_000 on CWebCryptoEncryptionProvider. Because there is no hardcoded edge limit in the library, developers whose own server or serverless environment supports 600,000+ iterations can leave the default or configure custom values."
       ]
     },
@@ -336,9 +348,9 @@
       "title": "Controlled Information Leakage & Searchable Feature Toggles",
       "points": [
         "Searchable Symmetric Encryption (SSE) Trilemma: Full query flexibility requires metadata indexing. In Katlux, all searchable features are opt-in feature toggles with explicit leakage models.",
-        "Toggle 1 (blindIndex): Enables ==, !=, in, nin. Controlled Leak: Frequency distribution. WARNING: Strictly forbidden on low-cardinality fields (status, gender, boolean, small enums) and unsafe for structured/bounded identifiers (national IDs, SSNs, tax IDs, phone numbers) due to offline enumeration risk. Safe only for genuinely high-entropy unique identifiers (email, random UUID, cryptographic tokens).",
-        "Toggle 2 (trigrams): Enables substring contains, like >= 3 chars. Controlled Leak: Substring overlap patterns and approximate string length. WARNING: Use with caution on textual fields; disabled by default.",
-        "Toggle 3 (rangeBuckets): Deterministic Shadow-Bucket Range Index enabling <, <=, >, >=, between and coarse sorting. NOT IND-CPA / NOT zero-leakage: reveals value frequency distributions, bucket order relations, and distribution profiles. Minimum step width guard (DEFAULT_MIN_BUCKET_STEP = 100) throws ERR_BUCKET_STEP_TOO_NARROW on micro-buckets. DO NOT USE fine buckets on high-sensitivity personal data (salary, age, birthDate, creditScore); prefer unindexed AES-256-GCM or broad $25,000+ tiers / year granularity.",
+        "Toggle 1 (blindIndex): Enables ==, !=, in, nin. Controlled Leak: Frequency distribution. WARNING: Strictly forbidden on low-cardinality fields (status, gender, boolean, small enums) and unsafe for structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers) due to offline enumeration risk. Safe only for genuinely high-entropy unique identifiers (email, random UUID, cryptographic tokens).",
+        "Toggle 2 (trigrams): Enables substring contains, like >= minSearchLength normalized chars (default 3, effective floor 3; enforced after NFKC, trimming, case/locale/ASCII folding, and custom normalizer). Controlled Leak: Substring overlap patterns and approximate string length. WARNING: Use with caution on textual fields; disabled by default.",
+        "Toggle 3 (rangeBuckets): Deterministic Shadow-Bucket Range Index enabling <, <=, >, >=, between and coarse sorting. NOT IND-CPA / NOT zero-leakage: reveals value frequency distributions, bucket order relations, and distribution profiles. Fails closed on unclassified fields regardless of language (ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD) — declare sensitivity: 'standard' for non-sensitive fields or a sensitive class via config/rangeBucketPolicy.fieldPolicies (temporary legacy opt-out: requireClassification: false). Minimum step width guard (DEFAULT_MIN_BUCKET_STEP = 100), maximum bucket count cap (DEFAULT_MAX_BUCKET_COUNT = 200 across bounded domains, open-ended observed domains at index/query time, and tier lists), and coarse date defaults (['year', 'quarter', 'month']) throw ERR_BUCKET_STEP_TOO_NARROW on micro-buckets, unbounded stepped bucket explosion, or day/week precision; non-finite tier thresholds (NaN/Infinity) throw ERR_BUCKET_INVALID_THRESHOLDS. DO NOT USE fine buckets on high-sensitivity personal data (salary, age, birthDate, creditScore, national IDs); prefer unindexed AES-256-GCM or compliance-approved broad tiers / year granularity.",
         "Toggle 4 (decryptedCache): Enables client-side in-memory caching of decrypted rows for instant re-paging. Controlled Leak: Decrypted plaintext remains in browser RAM until page unmount. WARNING: Disabled by default for zero-trust terminal security.",
         "Client Memory Lifecycle: Client providers maintain zero bulk plaintext in memory. Entire dataset remains ciphertext in RAM, filtering uses CSearchIndex on ciphertext tags, and only visible page slices (e.g. 25 rows) are decrypted on the fly with automatic false-positive pruning.",
         "Server-Side Limitations: In backend databases, encrypted columns CANNOT be sorted (ORDER BY) or aggregated (SUM, AVG) because AES-GCM and HMAC hashes are cryptographically randomized."

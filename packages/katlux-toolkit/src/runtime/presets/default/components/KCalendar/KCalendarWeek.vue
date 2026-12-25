@@ -13,8 +13,9 @@
 			.day-header(v-for="(dayName, i) in weekDays" :key="i")
 				.day-name {{ dayName }}
 				.day-date(
-					:class="{ today: isToday(weekDates[i]), selected: isSelected(weekDates[i]) }"
-					@click="dayClicked(weekDates[i])"
+					:class="{ today: isToday(weekDates[i]), selected: isSelected(weekDates[i]), disabled: isDayDisabled(weekDates[i]) }"
+					:aria-disabled="isDayDisabled(weekDates[i]) ? 'true' : undefined"
+					@click="!isDayDisabled(weekDates[i]) ? dayClicked(weekDates[i]) : null"
 				) {{ weekDates[i].getDate() }}
 
 		.days-grid
@@ -22,6 +23,8 @@
 				.hour-cell(
 					v-for="hour in 24"
 					:key="hour"
+					:class="{ disabled: isDayDisabled(date) }"
+					:aria-disabled="isDayDisabled(date) ? 'true' : undefined"
 					@click="cellClicked(date, hour - 1)"
 				)
 					// Render events for this day & hour
@@ -53,6 +56,8 @@ const props = defineProps<{
 	currentDate?: Date | string
 	selectedDay?: Date | string | (Date | string | null)[]
 	markedDays?: IMarkedDay[]
+	min?: Date | string | null
+	max?: Date | string | null
 	dayClicked: (date: Date) => void
 }>()
 
@@ -104,7 +109,27 @@ function isSelected(date: Date) {
 	)
 }
 
+function isDayDisabled(date: Date): boolean {
+	const curTime = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+	if (props.min != null) {
+		const minParsed = parseDateValue(props.min)
+		if (minParsed) {
+			const minTime = new Date(minParsed.getFullYear(), minParsed.getMonth(), minParsed.getDate()).getTime()
+			if (curTime < minTime) return true
+		}
+	}
+	if (props.max != null) {
+		const maxParsed = parseDateValue(props.max)
+		if (maxParsed) {
+			const maxTime = new Date(maxParsed.getFullYear(), maxParsed.getMonth(), maxParsed.getDate()).getTime()
+			if (curTime > maxTime) return true
+		}
+	}
+	return false
+}
+
 function cellClicked(date: Date, hour: number) {
+	if (isDayDisabled(date)) return
 	const slotDate = new Date(date)
 	slotDate.setHours(hour, 0, 0, 0)
 	props.dayClicked(slotDate)
@@ -257,6 +282,12 @@ function getEventsForSlot(date: Date, hour: number): IMarkedDay[] {
 
 					&.today { border: 2px solid var(--primary-500, #3b82f6); }
 					&.selected { background: var(--primary-500, #3b82f6); color: #fff; }
+					&.disabled {
+						color: var(--neutral-500);
+						opacity: 0.5;
+						cursor: not-allowed;
+						pointer-events: none;
+					}
 				}
 			}
 		}
@@ -281,6 +312,11 @@ function getEventsForSlot(date: Date, hour: number): IMarkedDay[] {
 
 					&:hover {
 						background: var(--neutral-100, #f3f4f6);
+					}
+					&.disabled {
+						opacity: 0.5;
+						cursor: not-allowed;
+						pointer-events: none;
 					}
 
 					.event-tag {

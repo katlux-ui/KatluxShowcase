@@ -63,12 +63,12 @@ KTabs
 								.inspector-title
 									span Inactive Ledger Memory (from #[code allData])
 									span.status-tag.tag-encrypted AES-GCM Ciphertext
-								pre.inspector-code {{ sampleEncryptedPaginationRow }}
+								pre.inspector-code(tabindex="0") {{ sampleEncryptedPaginationRow }}
 							.inspector-box
 								.inspector-title
 									span Active Page Row (Decrypted on Page {{ encryptedPaginationProvider.currentPage }})
 									span.status-tag.tag-decrypted Decrypted Plaintext
-								pre.inspector-code {{ sampleDecryptedPaginationRow }}
+								pre.inspector-code(tabindex="0") {{ sampleDecryptedPaginationRow }}
 					.values
 						span.label Active Page:
 						span.value {{ encryptedPaginationProvider.currentPage }}

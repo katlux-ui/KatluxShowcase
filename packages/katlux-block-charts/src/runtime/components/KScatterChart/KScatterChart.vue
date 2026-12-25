@@ -71,7 +71,7 @@ import { useChartExport } from '../../composables/useChartExport'
 import { useChartHitTest } from '../../composables/useChartHitTest'
 import { cleanNumber, safeMax } from '../../composables/chartUtils'
 import { isChartProviderLoading } from '../../utils/canvasDrawHelpers'
-import type { TChartDataProviderInput, TChartRecord } from '../../types/chart'
+import type { TChartDataProviderInput, TChartRecord } from '../../../../types'
 
 const clipId = useId()
 
@@ -449,6 +449,11 @@ onMounted(async () => {
 })
 
 const onMouseMove = (e: MouseEvent) => {
+	if (dataError.value) {
+		setHovered(-1)
+		hideTooltip()
+		return
+	}
 	onViewportMouseMove(e)
 	if (isDragging.value) {
 		setHovered(-1)

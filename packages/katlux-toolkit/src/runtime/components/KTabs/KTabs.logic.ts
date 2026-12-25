@@ -222,7 +222,7 @@ export function useKTabsLogic(
 		const total = allItems.length
 		if (total <= 1) return
 
-		let targetIndex = -1
+		let targetIndex: number
 
 		switch (e.key) {
 			case 'ArrowRight':

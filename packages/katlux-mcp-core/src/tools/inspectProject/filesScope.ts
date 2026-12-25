@@ -11,7 +11,7 @@ import {
 	getScopeCharBudget,
 	resolveInspectBudgetProfile
 } from './formatting.js'
-import type { IFileRecord, IWorkspaceIndex, TFileKind } from '../../introspection/types.js'
+import type { IFileRecord, IWorkspaceIndex, TFileKind } from '@katlux/mcp-core/types'
 
 type TLookupMode = 'both' | 'path' | 'text'
 

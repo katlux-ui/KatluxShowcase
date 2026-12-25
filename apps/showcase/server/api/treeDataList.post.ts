@@ -1,4 +1,5 @@
 import { globalStorage } from "../utils/memoryStorage";
+import { invalidateNitroApiCache } from "../utils/nitroCache";
 import { CServerSessionCache, CApplicationCache } from '@katlux/providers';
 
 // Defines a handler for POST requests to /api/treeDataList
@@ -34,6 +35,7 @@ export default defineEventHandler(async (event) => {
 		try {
 			await CServerSessionCache.getInstance().removeByPrefix('/api/treeDataList', event)
 			await CApplicationCache.getInstance().removeByPrefix('/api/treeDataList', event)
+			await invalidateNitroApiCache('treeDataList')
 		} catch {
 			// Ignore cache invalidation error
 		}

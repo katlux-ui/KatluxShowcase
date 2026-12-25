@@ -31,7 +31,18 @@ See linked child tasks `TASK-184-01` through `TASK-184-06`.
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Subtasks
+
+- [x] **TASK-184-01**: Review and remediate unintended production code change in encryptionBatchHelpers (`[x] CLOSED`)
+- [x] **TASK-184-02**: Audit and strengthen DataProvider branch coverage specs (`[x] CLOSED`)
+- [x] **TASK-184-03**: Audit and strengthen EncryptionProvider branch coverage specs (`[x] CLOSED`)
+- [x] **TASK-184-04**: Audit and strengthen CacheProvider, RequestProvider, and utils branch coverage specs (`[x] CLOSED`)
+- [x] **TASK-184-05**: Audit and strengthen @katlux/toolkit branch coverage specs (`[x] CLOSED`)
+- [x] **TASK-184-06**: Expand Vitest per-package coverage thresholds across all 9 packages (`[x] CLOSED`)
+
+---
+
+## 4. Acceptance Criteria
 
 - [x] `TASK-184-01` closed: Unintended production code behavior change from commit `b75c946` is reviewed and reverted or properly documented/tested
 - [x] `TASK-184-02` through `TASK-184-05` closed: All `*.branches*.spec.ts` suites verify actual behavior instead of executing lines with trivial/missing assertions

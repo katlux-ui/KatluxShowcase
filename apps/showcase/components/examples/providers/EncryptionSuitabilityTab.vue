@@ -30,7 +30,7 @@ KGrid(direction="column" gap="1.5rem")
 					tr
 						td
 							strong Standard AES-256-GCM Envelope Encryption
-						td Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, national IDs / SSNs / tax IDs, phone numbers, rich text payloads (#[code medical_notes], #[code api_secret], #[code cvv], #[code ssn], #[code tax_id], #[code national_id], #[code phone_number])
+						td Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, national IDs / document numbers / SSNs / tax IDs, phone numbers, rich text payloads (#[code medical_notes], #[code api_secret], #[code cvv], #[code ssn], #[code tax_id], #[code national_id], #[code phone_number])
 						td High or Low
 						td None (direct ciphertext storage only; decrypted in client memory or authorized application layer)
 						td Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis and offline enumeration.
@@ -43,7 +43,7 @@ KGrid(direction="column" gap="1.5rem")
 							strong(style="color: var(--k-color-warning, #d97706);") High Entropy Only
 						td Exact match (#[code ==], #[code !=], #[code IN], #[code NOT IN]) via B-Tree index on #[code *_bidx]
 						td Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable.
-						td #[strong Use strictly for genuinely high-entropy unique identifiers]. Always isolate the HMAC key from the DEK. Never apply to low-cardinality fields or structured/bounded identifiers (national IDs, SSNs, tax IDs, phone numbers) due to offline enumeration risk.
+						td #[strong Use strictly for genuinely high-entropy unique identifiers]. Always isolate the HMAC key from the DEK. Never apply to low-cardinality fields or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers) due to offline enumeration risk.
 					tr
 						td
 							strong Trigram Substring Search

@@ -588,11 +588,11 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	 * Fetches only the target server pages covering [startIndex, endIndex) without mutating
 	 * `currentPage`, `pageData`, `loading`, or downloading preceding pages sequentially.
 	 */
-	override async resolveRangeRows(startIndex: number, endIndex: number): Promise<TRow[]> {
-		if (endIndex <= startIndex || startIndex < 0) return []
+	override async resolveRangeRows(startIndex: number, endIndex: number, options?: { signal?: AbortSignal }): Promise<TRow[]> {
+		if (endIndex <= startIndex || startIndex < 0 || options?.signal?.aborted) return []
 		if (this._rowCount > 0 && startIndex >= this._rowCount) return []
 		if (this._pageSize <= 0 || !this.pageDataHandler) {
-			return super.resolveRangeRows(startIndex, endIndex)
+			return super.resolveRangeRows(startIndex, endIndex, options)
 		}
 		if (!this.SSR && typeof window === 'undefined' && (import.meta as { server?: boolean })?.server) return []
 
@@ -651,15 +651,16 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 			if (this._inFlightRangePages.has(page)) {
 				return this._inFlightRangePages.get(page)!
 			}
+			const signal = options?.signal
 			const promise = (async () => {
 				const returnedData = await this.pageDataHandler(
 					page,
 					ps,
 					this.filter,
 					this.sortList as IDataSort[],
-					{ sideChannel: true }
+					signal ? { sideChannel: true, signal } : { sideChannel: true }
 				)
-				if (this._querySignature() !== sig || this._rangeCacheSignature !== sig) {
+				if (signal?.aborted || this._querySignature() !== sig || this._rangeCacheSignature !== sig) {
 					return []
 				}
 				if (!returnedData) return []
@@ -669,7 +670,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 					const { rows: decRows, decrypted } = await decryptPageRows(rows, this.encryption, (this as { apiUrl?: string }).apiUrl || this.contextKey, this.idKey)
 					if (decrypted) rows = decRows
 				}
-				if (this._querySignature() === sig && this._rangeCacheSignature === sig) {
+				if (!signal?.aborted && this._querySignature() === sig && this._rangeCacheSignature === sig) {
 					this._rangeCache.set(page, rows)
 				}
 				return rows
@@ -678,7 +679,9 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 					this._inFlightRangePages.delete(page)
 				}
 			})
-			this._inFlightRangePages.set(page, promise)
+			if (!signal) {
+				this._inFlightRangePages.set(page, promise)
+			}
 			return promise
 		}
 

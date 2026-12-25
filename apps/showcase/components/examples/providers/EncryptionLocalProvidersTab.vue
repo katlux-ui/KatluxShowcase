@@ -53,7 +53,7 @@ ShowcaseViewer
 						| Substring searching via trigrams leaks approximate string length and character co-occurrence patterns.
 					li
 						strong Production Best Practice &amp; Low-Cardinality / Enumeration Prohibition: 
-						| Only apply blind indexing to genuinely high-entropy, unguessable identifiers (e.g., email addresses, random UUIDs, cryptographic tokens) using a dedicated HMAC key (#[code hmacKey]) completely separated from the data encryption key (DEK). #[strong Strictly avoid blind indexing on low-cardinality enumerations, boolean flags, predictable dictionary fields] ($&lt; 1,000$ values), #[strong or structured/bounded identifiers (national IDs, SSNs, tax IDs, phone numbers)], whose predictable formats expose deterministic tokens to offline enumeration and demographic correlation attacks. See the #[strong Field Suitability &amp; Threat Model] tab for full matrix guidance.
+						| Only apply blind indexing to genuinely high-entropy, unguessable identifiers (e.g., email addresses, random UUIDs, cryptographic tokens) using a dedicated HMAC key (#[code hmacKey]) completely separated from the data encryption key (DEK). #[strong Strictly avoid blind indexing on low-cardinality enumerations, boolean flags, predictable dictionary fields] ($&lt; 1,000$ values), #[strong or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers)], whose predictable formats expose deterministic tokens to offline enumeration and demographic correlation attacks. See the #[strong Field Suitability &amp; Threat Model] tab for full matrix guidance.
 
 	template(#code)
 		p.code-note Local provider encryption and chunked ingestion usage:

@@ -1,22 +1,5 @@
 import { ref, type Ref } from 'vue'
-import type { TChartRecord } from '../types/chart'
-
-export interface ITooltipState<T = TChartRecord> {
-	visible: boolean
-	x: number
-	y: number
-	content: string
-	item: T | null
-	index: number
-}
-
-export interface IChartSvgContext<T = TChartRecord> {
-	hoveredIndex: Ref<number>
-	tooltipState: Ref<ITooltipState<T>>
-	showTooltip: (x: number, y: number, content: string, item: T | null, index: number) => void
-	hideTooltip: () => void
-	setHovered: (index: number) => void
-}
+import type { IChartSvgContext, ITooltipState, TChartRecord } from '../../../types'
 
 export function useChartSvg<T = TChartRecord>(): IChartSvgContext<T> {
 	const hoveredIndex = ref<number>(-1)

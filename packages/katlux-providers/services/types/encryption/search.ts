@@ -15,6 +15,11 @@ export type TDateBucketGranularity = 'year' | 'quarter' | 'month' | 'week' | 'da
 /**
  * Schema-driven sensitivity classification for range-bucketed fields.
  * Language-independent alternative to field-name heuristics.
+ *
+ * Every range-bucketed field MUST declare an explicit classification — either `'standard'`
+ * (a conscious declaration that the field is non-sensitive and receives universal floors)
+ * or a high-sensitivity class (`'financial' | 'identifier' | 'creditScore' | 'age' | 'sensitiveDate'`) —
+ * unless `rangeBucketPolicy.requireClassification: false` is explicitly opted in for legacy migration.
  */
 export type TRangeBucketSensitivity =
 	| 'standard'
@@ -36,17 +41,53 @@ export interface IRangeBucketFieldPolicyRule {
 
 /**
  * Schema/configuration-driven range bucket security policy override.
- * Enforces language-independent minimum widths, bucket counts, and coarse date granularities.
+ * Enforces explicit sensitivity classification (fail-closed by default), language-independent
+ * minimum widths, bucket counts, and coarse date granularities.
  */
 export interface IRangeBucketPolicyOverride {
+	/**
+	 * Require every range-bucketed field to declare an explicit sensitivity classification
+	 * (`config.sensitivity`, `options.sensitivity`, or `fieldPolicies[field]`) before bucketing
+	 * is permitted (default: `true` — fail-closed with `ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD`).
+	 *
+	 * Set to `false` only as a temporary migration opt-out for legacy configurations; unclassified
+	 * fields will emit a warning while universal floors and defense-in-depth keyword heuristics
+	 * remain active.
+	 */
+	requireClassification?: boolean
 	/** Minimum numeric bucket width floor applied to all non-class fields (cannot weaken built-in floor without allowNarrowStep) */
 	defaultMinStep?: number
-	/** Maximum allowed bucket count across a bounded numeric domain (default: 200) */
+	/** Maximum allowed bucket count across a bounded or observed numeric domain (default: 200) */
 	defaultMaxBucketCount?: number
 	/** Allowed coarse date granularities for general fields (intersection with built-in coarse default ['year', 'quarter', 'month']) */
 	defaultAllowedDateGranularities?: readonly TDateBucketGranularity[]
 	/** Language-independent schema mapping of field names (e.g. 'maas', 'tckn', 'dogum_tarihi') to sensitivity classes or custom rules */
 	fieldPolicies?: Record<string, TRangeBucketSensitivity | IRangeBucketFieldPolicyRule>
+}
+
+/**
+ * Options controlling bucket width validation, explicit sensitivity classification,
+ * schema-driven policy rules, and narrow-bucket opt-in behavior.
+ */
+export interface IRangeBucketValidationOptions {
+	minStep?: number
+	minBucketWidth?: number
+	maxBucketCount?: number
+	allowedGranularities?: readonly TDateBucketGranularity[]
+	/** Language-independent schema sensitivity class for the validated field (`'standard'` or a sensitive class) */
+	sensitivity?: TRangeBucketSensitivity
+	/** Schema/configuration-driven policy override (requireClassification, fieldPolicies, defaultMinStep, defaultMaxBucketCount, defaultAllowedDateGranularities) */
+	policy?: IRangeBucketPolicyOverride
+	/**
+	 * Require an explicit sensitivity classification (`sensitivity` or `policy.fieldPolicies`)
+	 * before range bucketing is permitted (defaults to `policy?.requireClassification ?? true`).
+	 * Set to `false` only as a temporary migration opt-out.
+	 */
+	requireClassification?: boolean
+	allowNarrowStep?: boolean
+	allowNarrowGranularity?: boolean
+	/** Explicit opt-in required to use range bucketing on high-sensitivity fields. */
+	allowSensitiveBucket?: boolean
 }
 
 /**
@@ -84,8 +125,9 @@ export interface IDateRangeBucketConfig {
  * Stepped buckets leak value frequency distributions and ordering relations across buckets
  * (coarse OPE-equivalent leakage; NOT IND-CPA and NOT zero-leakage).
  *
- * Universal minimum bucket width (`DEFAULT_MIN_BUCKET_STEP` = 100) and bounded-domain bucket count
- * cap (`DEFAULT_MAX_BUCKET_COUNT` = 200) are enforced across all fields regardless of field naming or locale.
+ * Universal minimum bucket width (`DEFAULT_MIN_BUCKET_STEP` = 100) and maximum bucket count
+ * cap (`DEFAULT_MAX_BUCKET_COUNT` = 200, enforced upfront on bounded domains and across observed
+ * indexed / resolved buckets on open-ended domains) apply across all fields regardless of naming or locale.
  * Declare `sensitivity` explicitly for high-sensitivity numeric data (`'financial'`, `'identifier'`, etc.),
  * or keep sensitive columns as unindexed AES-256-GCM.
  */
@@ -102,9 +144,9 @@ export interface ISteppedRangeBucketConfig {
 	minStep?: number
 	/** Alias for `minStep`: minimum allowed bucket interval width (tighten-only above policy floor) */
 	minBucketWidth?: number
-	/** Optional tighter maximum bucket count cap across a bounded domain [min/floor, max/ceiling] (default: 200) */
+	/** Optional tighter maximum bucket count cap across a bounded or observed domain (default: 200) */
 	maxBucketCount?: number
-	/** Explicit opt-in to allow steps below the effective floor (emits a configuration warning; `step <= 0` still rejected) */
+	/** Explicit opt-in to allow steps below the effective floor or bucket counts above `maxBucketCount` (emits a configuration warning; `step <= 0` still rejected) */
 	allowNarrowStep?: boolean
 	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
 	allowSensitiveBucket?: boolean
@@ -116,6 +158,7 @@ export interface ISteppedRangeBucketConfig {
  * @security Deterministic Shadow-Bucket Range Index:
  * Threshold buckets leak bucket membership frequency and ordering across tiers (NOT zero-leakage).
  *
+ * All threshold values must be finite numbers (`ERR_BUCKET_INVALID_THRESHOLDS` on `NaN`/`Infinity`).
  * Universal minimum threshold gap (`DEFAULT_MIN_BUCKET_STEP` = 100) and maximum tier count
  * (`DEFAULT_MAX_BUCKET_COUNT` = 200) are enforced across all fields regardless of field naming or locale.
  */
@@ -153,6 +196,79 @@ export interface IBlindIndexKeyring {
 }
 
 /**
+ * Coded error identifiers for blind-index scheme and framing verification failures.
+ */
+export type TBlindIndexSchemeErrorCode =
+	| 'ERR_BIDX_SCHEME_MISSING'
+	| 'ERR_BIDX_SCHEME_UNKNOWN'
+	| 'ERR_BIDX_SCHEME_MISMATCH'
+	| 'ERR_BIDX_UNSUPPORTED_FRAMING'
+
+/**
+ * Parsed components of a canonical blind-index scheme identifier produced by `computeBlindIndexSchemeId`.
+ */
+export interface IParsedBlindIndexScheme {
+	/** Framing protocol identifier (e.g. `'lp1'`) */
+	framing: string
+	/** Domain-separation scope (`'field-type'`, `'field-type+kid'`, `'unscoped'`, or `'unscoped+kid'`) */
+	scope: 'field-type' | 'field-type+kid' | 'unscoped' | 'unscoped+kid'
+	/** Whether `kid` is framed into the HMAC input */
+	includeKidInHmac: boolean
+	/** Whether tokens omit field+type domain separation */
+	legacyUnscopedTokens: boolean
+	/** Decoded locale identifier (`'default'` when omitted) */
+	locale: string
+	/** Whether ASCII folding is enabled */
+	asciiFold: boolean
+	/** Decoded normalizer identifier (`'none'`, `'custom'`, or `normalizerId`) */
+	norm: string
+}
+
+/**
+ * Diagnostic context options for `assertValidBlindIndexSchemeId`.
+ */
+export interface IAssertBlindIndexSchemeOptions {
+	/** Optional logical field name for error diagnostics */
+	field?: string
+	/** Optional persistence column name (e.g. `'email_bidx_scheme'`) for error diagnostics */
+	column?: string
+	/** Optional caller identifier prefix for error messages (default: `'CKeyManager'`) */
+	caller?: string
+	/** Additional compatible scheme identifiers permitted during rolling migrations */
+	allowedSchemes?: readonly string[]
+}
+
+/**
+ * Options for query-time verification of a row's persisted blind-index and trigram scheme metadata.
+ */
+export interface IVerifyRowBlindIndexSchemeOptions extends INormalizeOptions {
+	/** Expected canonical scheme identifier (computed automatically from normalization/scope options when omitted) */
+	expectedSchemeId?: string
+	/** Additional compatible scheme identifiers permitted during rolling migrations */
+	allowedSchemes?: readonly string[]
+	/** Allow legacy unscoped tokens (`scope=unscoped`) in addition to `scope=field-type` */
+	allowLegacyUnscopedTokens?: boolean
+	/** Explicit migration opt-out to accept rows without a `*_scheme` column (default: false — fail closed with ERR_BIDX_SCHEME_MISSING) */
+	allowUntaggedLegacyTokens?: boolean
+	/** Expected token version identifier (used when `versionTag` is `true`) */
+	version?: string | number
+	/** Expected inline token version tag prefix (`false`/undefined = untagged hex, `true` = `${version}:`, string = `${versionTag}:`) */
+	versionTag?: string | boolean
+	/** Additional allowed inline token version tag prefixes during rolling migrations (e.g. `['v1', 'unversioned']`) */
+	allowedVersionTags?: ReadonlyArray<string | number>
+	/** Custom blind-index token column name (defaults to `${field}_bidx` or `${field}_token`) */
+	column?: string
+	/** Custom blind-index scheme column name (defaults to `${column}_scheme`) */
+	schemeColumn?: string
+	/** Custom trigram token column name (defaults to `${field}_trigrams` or `${field}_tri`) */
+	trigramColumn?: string
+	/** Custom trigram scheme column name (defaults to `${trigramColumn}_scheme`) */
+	trigramSchemeColumn?: string
+	/** Optional caller identifier prefix for error messages */
+	caller?: string
+}
+
+/**
  * Historical or alternate version configuration for multi-version blind-index query expansion.
  */
 export interface IBlindIndexVersionConfig extends INormalizeOptions {
@@ -164,6 +280,8 @@ export interface IBlindIndexVersionConfig extends INormalizeOptions {
 	allowLegacyUnscopedTokens?: boolean
 	/** Alias for allowLegacyUnscopedTokens */
 	legacyUnscopedTokens?: boolean
+	/** Framing protocol version (only `'lp1'` is supported) */
+	framing?: 'lp1'
 }
 
 /**
@@ -184,6 +302,12 @@ export interface IBlindIndexFieldConfig extends INormalizeOptions {
 	previousVersions?: Array<string | number | IBlindIndexVersionConfig>
 	/** Allow matching legacy unscoped tokens alongside domain-separated tokens during migration */
 	allowLegacyUnscopedTokens?: boolean
+	/** Expected persisted token scheme identifier for this field; throws ERR_BIDX_SCHEME_MISSING or ERR_BIDX_SCHEME_MISMATCH on absence/divergence */
+	expectedTokenScheme?: string | null
+	/** Persisted token scheme tag read from storage for this field; throws ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH */
+	persistedTokenScheme?: string | null
+	/** Framing protocol version (only `'lp1'` is supported) */
+	framing?: 'lp1'
 }
 
 /**
@@ -202,6 +326,12 @@ export interface ITrigramFieldConfig extends INormalizeOptions {
 	previousVersions?: Array<string | number | IBlindIndexVersionConfig>
 	/** Allow matching legacy unscoped tokens alongside domain-separated tokens during migration */
 	allowLegacyUnscopedTokens?: boolean
+	/** Expected persisted token scheme identifier for this field; throws ERR_BIDX_SCHEME_MISSING or ERR_BIDX_SCHEME_MISMATCH on absence/divergence */
+	expectedTokenScheme?: string | null
+	/** Persisted token scheme tag read from storage for this field; throws ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH */
+	persistedTokenScheme?: string | null
+	/** Framing protocol version (only `'lp1'` is supported) */
+	framing?: 'lp1'
 }
 
 /**
@@ -260,6 +390,12 @@ export interface IEncryptedFilterRewriteOptions extends INormalizeOptions {
 	knownBuckets?: Record<string, Iterable<string>>
 	/** Maximum allowable candidate tokens across all expanded values (defaults to 500) */
 	maxCandidateTokens?: number
+	/**
+	 * Minimum post-normalization character length for trigram substring queries (default: 3; effective floor: 3).
+	 * Substring queries whose normalized length (after NFKC, trim, case/locale/ASCII folding, and custom `normalizer`)
+	 * is shorter than this limit throw `ERR_TRIGRAM_QUERY_TOO_SHORT`.
+	 */
+	minSearchLength?: number
 	/** Optional normalization options override */
 	normalizeOptions?: INormalizeOptions
 	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
@@ -276,8 +412,14 @@ export interface IEncryptedFilterRewriteOptions extends INormalizeOptions {
 	previousVersions?: Array<string | number | IBlindIndexVersionConfig>
 	/** When true, also emits legacy unscoped equality tokens alongside field+type scoped tokens (default: false) */
 	allowLegacyUnscopedTokens?: boolean
-	/** Expected persisted token scheme identifier (from computeBlindIndexSchemeId); throws ERR_BIDX_SCHEME_MISMATCH if options diverge */
-	expectedTokenScheme?: string
+	/** Expected persisted token scheme identifier (from computeBlindIndexSchemeId); throws ERR_BIDX_SCHEME_MISSING if empty/null or ERR_BIDX_SCHEME_MISMATCH if options diverge */
+	expectedTokenScheme?: string | null
+	/** Persisted token scheme tag read from storage (e.g. `*_bidx_scheme`); throws ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH */
+	persistedTokenScheme?: string | null
+	/** When true, requires an explicit `expectedTokenScheme` or `persistedTokenScheme` (top-level or per-field) and fails closed with ERR_BIDX_SCHEME_MISSING if absent */
+	requireTokenScheme?: boolean
+	/** Framing protocol version (only `'lp1'` is supported) */
+	framing?: 'lp1'
 }
 
 /**
@@ -342,7 +484,7 @@ export interface IReencryptBatchOptions<TRow = TDataRow> extends INormalizeOptio
 		versionColumn?: string
 		/** Optional mapping from field name to version column name */
 		versionColumnMap?: Record<string, string>
-		/** Persist token scheme identifier (`computeBlindIndexSchemeId`) into `${col}_scheme` (or `schemeColumn`) */
+		/** Persist token scheme identifier (`computeBlindIndexSchemeId`) into `${col}_scheme` (or `schemeColumn`). Defaults to `true` when blind-index or trigram re-indexing is enabled; set `false` explicitly only to omit scheme metadata. */
 		persistScheme?: boolean
 		/** Optional column name for persisted token scheme identifier (defaults to `${bidxCol}_scheme`) */
 		schemeColumn?: string
@@ -359,7 +501,7 @@ export interface IReencryptBatchOptions<TRow = TDataRow> extends INormalizeOptio
 	tokenVersion?: string | number
 	/** Optional version tag prefix for regenerated blind index tokens */
 	versionTag?: string | boolean
-	/** Persist token scheme identifier (`computeBlindIndexSchemeId`) alongside regenerated tokens */
+	/** Persist token scheme identifier (`computeBlindIndexSchemeId`) alongside regenerated tokens (defaults to `true`; set `false` explicitly only to omit scheme metadata) */
 	persistTokenScheme?: boolean
 	/** Explicitly allow re-indexing rows whose persisted scheme changed without bumping `tokenVersion` (default: false -> throws ERR_REINDEX_VERSION_BUMP_REQUIRED) */
 	allowSameVersionReindex?: boolean
@@ -389,7 +531,7 @@ export interface IReencryptBatchOptions<TRow = TDataRow> extends INormalizeOptio
 	abortOnError?: boolean
 	/** Key derivation algorithm for string passphrases (default: 'pbkdf2') */
 	kdf?: 'pbkdf2' | 'hkdf' | 'none'
-	/** PBKDF2 iterations for string passphrases (default: 310,000) */
+	/** PBKDF2 iterations for string passphrases (default: 600,000) */
 	kdfIterations?: number
 	/** Optional salt for string passphrases (default: random 16 bytes per target key) */
 	kdfSalt?: string | Uint8Array
@@ -504,6 +646,10 @@ export interface IMigrationSummary {
  * Configuration options for CSearchIndex.
  */
 export interface ISearchIndexOptions extends INormalizeOptions {
+	/**
+	 * Minimum post-normalization character length before trigram substring pruning applies (default: 3; effective trigram floor: 3).
+	 * Queries whose normalized length is shorter than this threshold stay candidates and are resolved via post-decryption verification.
+	 */
 	minSearchLength?: number
 	/** Explicit opt-in list of fields for deterministic HMAC-SHA256 blind-index equality tokens */
 	blindIndexFields?: string[]
@@ -533,6 +679,16 @@ export interface ISearchIndexOptions extends INormalizeOptions {
 	version?: string | number
 	/** Optional version tag prefix for generated blind-index tokens */
 	versionTag?: string | boolean
+	/** Expected persisted token scheme identifier; validated against active normalization/scope options */
+	expectedTokenScheme?: string | null
+	/** Persisted token scheme identifier read from storage; validated fail-closed with ERR_BIDX_SCHEME_MISSING / ERR_BIDX_SCHEME_UNKNOWN / ERR_BIDX_SCHEME_MISMATCH */
+	persistedTokenScheme?: string | null
+	/**
+	 * Explicit migration opt-out allowing precomputed blind-index/trigram tokens on encrypted rows
+	 * that lack a `*_scheme` metadata column. Defaults to `false` (fail closed at query time with
+	 * `ERR_BIDX_SCHEME_MISSING` pointing to `reencryptDataset` instead of silently returning empty results).
+	 */
+	allowUntaggedLegacyTokens?: boolean
 	/**
 	 * Maximum number of memoized HMAC tokens retained per cache (trigram and term caches are
 	 * each bounded to this size; default: 16384; set to 0 to disable memoization).
@@ -557,6 +713,21 @@ export interface ISearchIndexCompactEntry {
 	tokenId: number
 	trigramIds?: Uint32Array
 	bucket?: string
+	/** Deferred coded error thrown at query time when a precomputed equality token has a missing, unknown, or mismatched scheme/version tag */
+	bidxSchemeError?: Error
+	/** Deferred coded error thrown at query time when precomputed trigram tokens have a missing, unknown, or mismatched scheme/version tag */
+	trigramSchemeError?: Error
+}
+
+/**
+ * Minimal search-index capability shape inspected by pagination helpers when checking
+ * whether an encrypted filter requires full plaintext decryption.
+ */
+export interface ISearchIndexFilterCapability {
+	isFieldIndexed?: (field: string) => boolean
+	isFieldTrigramIndexed?: (field: string) => boolean
+	minSearchLength?: number
+	options?: INormalizeOptions
 }
 
 /**

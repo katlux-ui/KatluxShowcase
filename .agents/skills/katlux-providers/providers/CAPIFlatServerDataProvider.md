@@ -11,10 +11,10 @@ Handle full API integration with automatic query generation. Pagination, filteri
 | `refreshOnMutation`| `boolean` | Reload data after `delete`/`update` (Default: true) |
 | `encryption` | `IProviderEncryptionOptions` | Client-side decryption config (`fields: string[]`, `key`, `strict`). Automatically decrypts received page slices on-the-fly via `decryptPageRows()`. |
 | `maxCandidateRefillPages` | `number` | Bounded maximum of sequential server page fetches per page load or range fill during encrypted candidate verification (default: `3`, hard cap: `20`). |
-| `queryMethod` | `'GET' \| 'POST'` | Opt-in HTTP method for read queries (default: `'GET'`). Set to `'POST'` to transmit pagination, sorting, and rewritten encrypted filters in the JSON request body. |
+| `queryMethod` | `'GET' \| 'POST'` | Explicit HTTP method override for read queries. When omitted, encrypted-field filters and sorts default to `'POST'` JSON body while non-encrypted queries use `'GET'`. Set `'POST'` for all queries or `'GET'` to opt out for legacy GET-only servers. |
 | `queryUrl` | `string` | Optional dedicated endpoint URL for `POST` JSON-body queries (prevents REST `POST` collisions with `create()` on `apiUrl`). |
-| `filterTransport` | `'query' \| 'body' \| 'auto'` | Opt-in query/filter transport mode: `'query'` (always `GET`), `'body'` (always `POST` JSON body), or `'auto'` (switches to `POST` JSON body when resolved URL exceeds `queryLengthThreshold`). |
-| `queryLengthThreshold` | `number` | URL character-length threshold for `filterTransport: 'auto'` (default: `2048`). |
+| `filterTransport` | `'query' \| 'body' \| 'auto'` | Query/filter transport mode. Default (omitted): `POST` JSON body when the active filter or sort list references encrypted fields, `GET` otherwise. `'query'` forces `GET` (explicit opt-out for legacy GET-only servers), `'body'` forces `POST` JSON body, and `'auto'` uses `POST` for encrypted queries or whenever the resolved `GET` URL exceeds `queryLengthThreshold`. |
+| `queryLengthThreshold` | `number` | URL character-length threshold for non-encrypted queries under `filterTransport: 'auto'` (default: `2048`). |
 
 - **Methods**:
 | Method | Params | Description |
@@ -33,8 +33,9 @@ When querying backend persistence endpoints (e.g. server-side datatable backends
 const provider = new CAPIFlatServerDataProvider({
   pageSize: 10,
   cacheStrategy: ECacheStrategy.IndexedDB,
-  // Recommended for large encrypted IN filters (100+ tokens) or log-sensitive queries:
-  filterTransport: 'auto', // or queryMethod: 'POST'
+  // Encrypted-field filters and sorts automatically use POST JSON-body transport by default.
+  // Set queryUrl to avoid REST POST collisions with create() on apiUrl.
+  // For legacy GET-only servers, explicitly opt out with filterTransport: 'query' (or queryMethod: 'GET').
   queryUrl: '/api/encryptedDataList/search',
   encryption: {
     enabled: true,

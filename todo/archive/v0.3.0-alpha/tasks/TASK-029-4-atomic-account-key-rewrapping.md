@@ -1,16 +1,27 @@
-# [TASK-029-4] Atomic Account Key Re-wrapping Helper (`CKeyManager.rewrapAccountKeyForUser`)
+# [TASK-029-04] Atomic Account Key Re-wrapping Helper (`CKeyManager.rewrapAccountKeyForUser`)
 
-- **Status**: `[x] COMPLETED`
+- **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium / Recommended)`
-- **Parent Epic**: [`TASK-029`](./TASK-029-rogue-admin-crypto-hardening-epic.md)
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` (`CKeyManager.ts`)
+- **Parent Task**: `TASK-029`
 - **Assignee**: Unassigned
-- **Source Reference**: Security Review Item K4
 
 ---
 
-## Rogue-Admin Threat Model & Gaps Closed
+## 1. Objective
+
+_No objective provided._
+
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Rogue-Admin Threat Model & Gaps Closed
 
 In multi-tenant or multi-user enterprise systems with client-side key wrapping:
 - An existing member (User A) invites or grants table access to another member (User B) by sharing the organization's Account Data Encryption Key (ADEK).
@@ -27,7 +38,7 @@ In multi-tenant or multi-user enterprise systems with client-side key wrapping:
 
 ---
 
-## Technical Specification & API Changes
+## 4. Technical Specification & API Changes
 
 ### Method Signature (`CKeyManager.ts`)
 ```typescript
@@ -88,15 +99,17 @@ export class CKeyManager {
 
 ---
 
-## Acceptance Criteria
+## 5. Verification
+
+- Test file: `packages/katlux-providers/services/EncryptionProvider/CKeyManager.spec.ts`
+- Command: `npx vitest run packages/katlux-providers/services/EncryptionProvider/CKeyManager.spec.ts`
+
+---
+
+## 6. Acceptance Criteria
+
 - [x] `CKeyManager.rewrapAccountKeyForUser()` decrypts an existing user envelope and produces a valid envelope for a second user.
 - [x] The recipient user can successfully unwrap the returned envelope via `unwrapAccountKeyForUser()` and decrypt table data encrypted with the original ADEK.
 - [x] Immediate memory zeroization (`fill(0)`) is guaranteed via `finally` block even if re-encryption throws.
 - [x] Rejects mismatched or unsupported key types (e.g. non-RSA-OAEP) with descriptive errors.
 - [x] Comprehensive unit tests added to `packages/katlux-providers/services/EncryptionProvider/CKeyManager.spec.ts`.
-
----
-
-## Verification
-- Test file: `packages/katlux-providers/services/EncryptionProvider/CKeyManager.spec.ts`
-- Command: `npx vitest run packages/katlux-providers/services/EncryptionProvider/CKeyManager.spec.ts`

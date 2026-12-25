@@ -74,4 +74,64 @@ describe('hasUnindexedEncryptedFilter (TASK-088)', () => {
 			)
 		).toBe(true)
 	})
+
+	it('enforces minSearchLength after normalization on both object-map and direct filter shapes', () => {
+		const foldEncryption = { ...encryption, asciiFold: true }
+		const stripPunctEncryption = { ...encryption, normalizer: (s: string) => s.replace(/[^a-z0-9]/g, '') }
+
+		// Object-map filter shape: >= 3 normalized chars returns false; < 3 normalized chars returns true
+		expect(
+			hasUnindexedEncryptedFilter(true, { operator: EDataFilterOperator.Contains, field: { name: '  ali  ' }, active: true }, sampleRows, isFieldEncrypted, searchIndex, encryption)
+		).toBe(false)
+		expect(
+			hasUnindexedEncryptedFilter(true, { operator: EDataFilterOperator.Contains, field: { name: '  al  ' }, active: true }, sampleRows, isFieldEncrypted, searchIndex, encryption)
+		).toBe(true)
+		expect(
+			hasUnindexedEncryptedFilter(true, { operator: EDataFilterOperator.Contains, field: { name: '\u3000al\u3000' }, active: true }, sampleRows, isFieldEncrypted, searchIndex, encryption)
+		).toBe(true)
+
+		// Unicode contraction below 3 chars -> returns true (cannot rely on trigram index)
+		expect(
+			hasUnindexedEncryptedFilter(true, { operator: EDataFilterOperator.Contains, field: { name: 'e\u0301a' }, active: true }, sampleRows, isFieldEncrypted, searchIndex, encryption)
+		).toBe(true)
+		expect(
+			hasUnindexedEncryptedFilter(true, { operator: EDataFilterOperator.Contains, field: { name: '\u0130\u0307a' }, active: true }, sampleRows, isFieldEncrypted, searchIndex, encryption)
+		).toBe(true)
+		expect(
+			hasUnindexedEncryptedFilter(true, { operator: EDataFilterOperator.Contains, field: { name: 'a\u0300\u0301' }, active: true }, sampleRows, isFieldEncrypted, searchIndex, foldEncryption)
+		).toBe(true)
+		expect(
+			hasUnindexedEncryptedFilter(true, { operator: EDataFilterOperator.Contains, field: { name: 'a-b' }, active: true }, sampleRows, isFieldEncrypted, searchIndex, stripPunctEncryption)
+		).toBe(true)
+
+		// Unicode expansion to >= 3 chars -> returns false (trigram index applies)
+		expect(
+			hasUnindexedEncryptedFilter(true, { operator: EDataFilterOperator.Contains, field: { name: '\uFB03' }, active: true }, sampleRows, isFieldEncrypted, searchIndex, encryption)
+		).toBe(false)
+		expect(
+			hasUnindexedEncryptedFilter(true, { operator: EDataFilterOperator.Contains, field: { name: 'ＡＢＣ' }, active: true }, sampleRows, isFieldEncrypted, searchIndex, encryption)
+		).toBe(false)
+		expect(
+			hasUnindexedEncryptedFilter(true, { operator: EDataFilterOperator.Contains, field: { name: 'aß' }, active: true }, sampleRows, isFieldEncrypted, searchIndex, foldEncryption)
+		).toBe(false)
+
+		// Scalar In is treated as substring (checks minSearchLength), whereas array In is exact match
+		expect(
+			hasUnindexedEncryptedFilter(true, { operator: EDataFilterOperator.In, field: { name: '  al  ' }, active: true }, sampleRows, isFieldEncrypted, searchIndex, encryption)
+		).toBe(true)
+		expect(
+			hasUnindexedEncryptedFilter(true, { operator: EDataFilterOperator.In, field: { name: '  ali  ' }, active: true }, sampleRows, isFieldEncrypted, searchIndex, encryption)
+		).toBe(false)
+		expect(
+			hasUnindexedEncryptedFilter(true, { operator: EDataFilterOperator.In, field: { name: ['al', 'bo'] }, active: true }, sampleRows, isFieldEncrypted, searchIndex, encryption)
+		).toBe(false)
+
+		// Custom minSearchLength > 3 and floor clamping for < 3
+		expect(
+			hasUnindexedEncryptedFilter(true, { operator: EDataFilterOperator.Contains, field: { name: 'ali' }, active: true }, sampleRows, isFieldEncrypted, { ...searchIndex, minSearchLength: 4 }, encryption)
+		).toBe(true)
+		expect(
+			hasUnindexedEncryptedFilter(true, { operator: EDataFilterOperator.Contains, field: { name: 'al' }, active: true }, sampleRows, isFieldEncrypted, { ...searchIndex, minSearchLength: 2 }, encryption)
+		).toBe(true)
+	})
 })

@@ -157,18 +157,23 @@ function evaluateBlindIndexFilter(row: TDataRow, filter: IDataFilter): boolean {
 }
 
 /**
- * --- Zero-Plaintext Blind Index Demo Endpoint ---
- * This showcase demo endpoint stores ONLY AES-256-GCM encrypted rows and HMAC-SHA256 blind-index/trigram
- * tokens (`encryptedDatatableFixture.ts`). It holds zero plaintext records and zero HMAC keys.
+ * --- Blind Index Demo Endpoint (plaintext-free at rest) ---
+ * This showcase demo endpoint serves ONLY AES-256-GCM encrypted rows and HMAC-SHA256 blind-index/trigram
+ * tokens (`encryptedDatatableFixture.ts`), so no plaintext records are persisted or served.
  *
- * The client (`CAPIFlatServerDataProvider`) holds the HMAC key and rewrites filters locally via
+ * This demo is NOT zero-knowledge: the server process keeps the public sandbox HMAC key and passphrase in
+ * memory (to build the fixture's blind indices and ciphertexts), and `/api/demoCryptoSession` hands both
+ * to any caller. Production apps must provision keys via KMS or key agreement instead.
+ *
+ * The client (`CAPIFlatServerDataProvider`) receives the HMAC key and rewrites filters locally via
  * `rewriteEncryptedFilters` into `*_bidx`, `*_trigrams`, or `*_bucket` token queries before sending
- * them over HTTP. The server evaluates those opaque token filters without ever observing plaintext.
+ * them over HTTP. The server evaluates those opaque token filters against the stored tokens.
  * Unauthenticated requests do not receive `rowCount` to prevent cardinality/existence leakage.
  */
 export default defineEventHandler(async (event) => {
 	const eventWithQuery = event as { query?: Record<string, unknown>, node?: { req?: { url?: string } } }
-	let query = (typeof getQuery === 'function' ? getQuery(event) : null) || eventWithQuery.query || {}
+	const parsedGetQuery = typeof getQuery === 'function' ? getQuery(event) : null
+	let query = (parsedGetQuery && Object.keys(parsedGetQuery).length > 0 ? parsedGetQuery : null) || eventWithQuery.query || {}
 	if ((!query || Object.keys(query).length === 0) && eventWithQuery.node?.req?.url?.includes('?')) {
 		const urlStr = eventWithQuery.node.req.url
 		const searchParams = new URLSearchParams(urlStr.slice(urlStr.indexOf('?')))
@@ -203,9 +208,11 @@ export default defineEventHandler(async (event) => {
 		const pageNumber = query.pageNumber ? parseInt(query.pageNumber as string, 10) : 1
 		const pageSize = query.pageSize ? parseInt(query.pageSize as string, 10) : 10
 
-		// Parse optional filter
+		// Parse optional filter (supports both JSON string in GET query and native object in POST body)
 		let filter: IDataFilter | undefined = undefined
-		if (query.filter && typeof query.filter === 'string' && query.filter.trim() !== '' && query.filter !== 'null' && query.filter !== 'undefined') {
+		if (query.filter && typeof query.filter === 'object' && 'operator' in query.filter) {
+			filter = query.filter as IDataFilter
+		} else if (query.filter && typeof query.filter === 'string' && query.filter.trim() !== '' && query.filter !== 'null' && query.filter !== 'undefined') {
 			try {
 				const parsed = JSON.parse(query.filter)
 				if (parsed && typeof parsed === 'object' && parsed.operator) {

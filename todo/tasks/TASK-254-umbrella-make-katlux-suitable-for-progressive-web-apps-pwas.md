@@ -8,7 +8,7 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-14T23:53:04.829Z
-- **Updated**: 2026-12-15
+- **Updated**: 2026-12-22
 
 ---
 
@@ -31,7 +31,15 @@ Umbrella tracker for making Katlux PWA-ready. Related to TASK-253 (Parametric Au
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Subtasks
+
+- [ ] **TASK-254-01**: Add SSR-safe PWA lifecycle composables, offline UI resilience, and Nuxt PWA/Workbox guide in @katlux/toolkit (`[ ] TODO`)
+- [ ] **TASK-254-02**: Add PWA persistent storage, quota resilience, and cold-start E2EE cache handling in CacheProvider (`[ ] TODO`)
+- [ ] **TASK-254-03**: Add Service Worker Background Sync bridge and multi-tab queue sync in RequestQueue (`[ ] TODO`)
+
+---
+
+## 5. Acceptance Criteria
 
 - [ ] `@katlux/providers` supports `navigator.storage.persist()` / quota-exceeded resilience in `KatluxIndexedDB` and `CIndexedDBCache`, a Service Worker Background Sync trigger bridge for `RequestQueue`, and zero-trust E2EE offline cold-start handling
 - [ ] `@katlux/toolkit` provides SSR-safe `useNetworkStatus` and `usePwaStatus` composables (online/offline, `beforeinstallprompt`, SW update detection) and offline-resilient component behavior with i18n keys

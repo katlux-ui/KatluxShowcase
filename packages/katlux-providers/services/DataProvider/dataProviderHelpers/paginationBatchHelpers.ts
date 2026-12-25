@@ -1,6 +1,7 @@
-import { EDataFilterOperator, type IBatchLoadedEvent, type IBatchProgress, type IDataFilter, type IProviderEncryptionOptions } from '../../types'
+import { EDataFilterOperator, SEARCH_FILTER_NOT_OPERATOR, type IBatchLoadedEvent, type IBatchProgress, type IDataFilter, type IProviderEncryptionOptions, type ISearchIndexFilterCapability } from '../../types'
 import { extractFilterFieldNames, isEncryptedPayload } from '../../utils/filterLogic'
-import type { INormalizeOptions } from '../../utils/normalization'
+import { normalizeFilterValue, type INormalizeOptions } from '../../utils/normalization'
+import { resolveEffectiveMinSearchLength } from '../../EncryptionProvider/searchIndex/searchIndexTypes'
 
 /**
  * Computes current batch loading progress percentage and counts.
@@ -141,24 +142,41 @@ const RANGE_OPERATORS = new Set<string>([
 	EDataFilterOperator.GreaterThanOrEqual,
 	EDataFilterOperator.LessThan,
 	EDataFilterOperator.LessThanOrEqual,
-	EDataFilterOperator.Between
+	EDataFilterOperator.Between,
+	'gt',
+	'gte',
+	'lt',
+	'lte',
+	'between'
 ])
 
-const EXACT_OPERATORS = new Set<string>([
+const EXACT_EQ_OPERATORS = new Set<string>([
 	EDataFilterOperator.Equal,
 	EDataFilterOperator.NotEqual,
+	'eq',
+	'===',
+	'ne',
+	'!=='
+])
+
+const SET_OR_SUBSTRING_OPERATORS = new Set<string>([
 	EDataFilterOperator.In,
-	EDataFilterOperator.NotIn
+	EDataFilterOperator.NotIn,
+	'in',
+	'nin',
+	'notin'
 ])
 
 const SUBSTRING_OPERATORS = new Set<string>([
 	EDataFilterOperator.Contains,
-	EDataFilterOperator.Like
+	EDataFilterOperator.Like,
+	'contains',
+	'like'
 ])
 
 /**
  * Returns true if the active filter targets any encrypted field lacking blind/range index support,
- * or uses an operator/query (e.g., short substring, regex, non-range on range-only field)
+ * or uses an operator/query (e.g., short substring after normalization, regex, non-range on range-only field)
  * that cannot be satisfied purely by the index without plaintext inspection.
  */
 export function hasUnindexedEncryptedFilter<TRow>(
@@ -166,7 +184,7 @@ export function hasUnindexedEncryptedFilter<TRow>(
 	filter: IDataFilter | null | undefined,
 	sampleRows: TRow[],
 	isFieldEncrypted: (field: string, rows: TRow[]) => boolean,
-	searchIndex?: { isFieldIndexed?: (field: string) => boolean; minSearchLength?: number },
+	searchIndex?: ISearchIndexFilterCapability,
 	encryption?: IProviderEncryptionOptions
 ): boolean {
 	if (!isEncryptionEnabled || !filter || filter.active === false) return false
@@ -180,47 +198,86 @@ export function hasUnindexedEncryptedFilter<TRow>(
 		}
 	}
 
-	const minSearchLength = searchIndex?.minSearchLength ?? 3
+	const minSearchLength = resolveEffectiveMinSearchLength(
+		searchIndex?.minSearchLength ?? encryption?.minSearchLength
+	)
+	const normSource: INormalizeOptions | undefined =
+		(encryption?.locale || encryption?.asciiFold || encryption?.normalizer || encryption?.normalizerId)
+			? {
+				locale: encryption.locale,
+				asciiFold: encryption.asciiFold,
+				normalizer: encryption.normalizer,
+				normalizerId: encryption.normalizerId
+			}
+			: searchIndex?.options
+
+	const isShortSubstringValue = (rawVal: unknown): boolean => {
+		if (Array.isArray(rawVal)) {
+			if (rawVal.length === 0) return false
+			return rawVal.some(item => isShortSubstringValue(item))
+		}
+		if (typeof rawVal !== 'string') return true
+		const normalized = normalizeFilterValue(rawVal, normSource)
+		return normalized.length < minSearchLength
+	}
 
 	const inspectNode = (node: IDataFilter | null | undefined): boolean => {
 		if (!node || node.active === false) return false
 		const nodeRecord = node as IDataFilter & { value?: unknown }
+		const rawOp = node.operator ?? EDataFilterOperator.Equal
+		const normOp = typeof rawOp === 'string' ? rawOp.toLowerCase().trim() : rawOp
+
+		if (normOp === SEARCH_FILTER_NOT_OPERATOR) {
+			const inner = (node.field ?? nodeRecord.value) as IDataFilter | null | undefined
+			return inspectNode(inner)
+		}
+
 		const compoundChildren = Array.isArray(node.field)
 			? node.field
 			: (Array.isArray(nodeRecord.value) ? (nodeRecord.value as IDataFilter[]) : null)
-		if (node.operator && COMPOUND_OPERATORS.has(node.operator) && compoundChildren) {
+		if ((COMPOUND_OPERATORS.has(rawOp) || COMPOUND_OPERATORS.has(normOp)) && compoundChildren) {
 			return compoundChildren.some((child) => inspectNode(child as IDataFilter))
 		}
 		if (!node.field) return false
-		const checkField = (fieldName: string): boolean => {
+		const checkField = (fieldName: string, fieldValue: unknown): boolean => {
 			const fieldEncrypted = hasWholeRowEnvelope || isFieldEncrypted(fieldName, sampleRows)
 			if (!fieldEncrypted) return false
 
 			const hasSearchIndex = Boolean(searchIndex?.isFieldIndexed?.(fieldName))
+			const hasTrigramIndex = searchIndex?.isFieldTrigramIndexed
+				? Boolean(searchIndex.isFieldTrigramIndexed(fieldName))
+				: hasSearchIndex
 			const hasRangeBucket = Boolean(rangeBuckets?.[fieldName])
-			const op = node.operator ?? EDataFilterOperator.Equal
 
-			if (RANGE_OPERATORS.has(op)) {
+			if (RANGE_OPERATORS.has(rawOp) || RANGE_OPERATORS.has(normOp)) {
 				return !hasRangeBucket
+			}
+			if (SUBSTRING_OPERATORS.has(rawOp) || SUBSTRING_OPERATORS.has(normOp)) {
+				if (!hasTrigramIndex) return true
+				return isShortSubstringValue(fieldValue)
+			}
+			if (SET_OR_SUBSTRING_OPERATORS.has(rawOp) || SET_OR_SUBSTRING_OPERATORS.has(normOp)) {
+				if (Array.isArray(fieldValue) || fieldValue instanceof Set) {
+					return !hasSearchIndex
+				}
+				if (!hasTrigramIndex) return true
+				return isShortSubstringValue(fieldValue)
 			}
 			if (!hasSearchIndex) {
 				return true
 			}
-			if (EXACT_OPERATORS.has(op)) {
+			if (EXACT_EQ_OPERATORS.has(rawOp) || EXACT_EQ_OPERATORS.has(normOp)) {
 				return false
-			}
-			if (SUBSTRING_OPERATORS.has(op)) {
-				const q = typeof nodeRecord.value === 'string' ? nodeRecord.value.trim() : ''
-				return q.length < minSearchLength
 			}
 			return true
 		}
 
 		if (typeof node.field === 'object' && !Array.isArray(node.field)) {
-			return Object.keys(node.field).some(checkField)
+			const fieldMap = node.field as Record<string, unknown>
+			return Object.keys(fieldMap).some((fieldName) => checkField(fieldName, fieldMap[fieldName]))
 		}
 		if (typeof node.field === 'string') {
-			return checkField(node.field)
+			return checkField(node.field, nodeRecord.value)
 		}
 		return false
 	}

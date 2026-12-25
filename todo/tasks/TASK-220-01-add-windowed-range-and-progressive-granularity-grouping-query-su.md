@@ -5,6 +5,7 @@
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/**`)
 - **Type**: `Feature`
+- **Parent Task**: `TASK-220`
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-27T02:39:10.688Z
 

@@ -25,12 +25,12 @@
 									.inspector-title
 										span Inactive In-Memory Resource (from #[code allData])
 										span.status-tag.tag-encrypted AES-GCM Ciphertext
-									pre.inspector-code {{ sampleEncryptedGanttRow }}
+									pre.inspector-code(tabindex="0") {{ sampleEncryptedGanttRow }}
 								.inspector-box
 									.inspector-title
 										span Active Visible Resource (Rendered by #[code KGantt])
 										span.status-tag.tag-decrypted Decrypted Plaintext
-									pre.inspector-code {{ sampleDecryptedGanttRow }}
+									pre.inspector-code(tabindex="0") {{ sampleDecryptedGanttRow }}
 						KGantt(
 							ref="encryptedGanttRef"
 							:dataProvider="encryptedGanttProvider"

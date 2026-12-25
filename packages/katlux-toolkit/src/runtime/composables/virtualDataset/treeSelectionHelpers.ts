@@ -334,7 +334,9 @@ export function createTreeSelectionEvaluator<T = TDataRow>(
 				result = { selected: false, indeterminate: false }
 			}
 		} else if (directSelected) {
-			result = { selected: true, indeterminate: false }
+			result = anyUnselected
+				? { selected: false, indeterminate: true }
+				: { selected: true, indeterminate: false }
 		} else if (anyActive) {
 			result = { selected: false, indeterminate: true }
 		} else {

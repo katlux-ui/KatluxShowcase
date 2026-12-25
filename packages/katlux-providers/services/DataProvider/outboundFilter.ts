@@ -68,6 +68,29 @@ export function filterReferencesFields(node: unknown, fields: ReadonlySet<string
 }
 
 /**
+ * Reports whether an outbound server query (active filter or sort list) references any
+ * field declared as encrypted or search-indexed in `encryption`.
+ */
+export function hasEncryptedOutboundQuery(
+	filter: IDataFilter | null | undefined,
+	sortList: IDataSort[] | undefined,
+	encryption?: IProviderEncryptionOptions
+): boolean {
+	if (!encryption?.enabled) return false
+	const encryptedFields = collectEncryptedFieldNames(encryption)
+	if (encryptedFields.size === 0) return false
+	if (filter && filter.active !== false && filterReferencesFields(filter, encryptedFields)) {
+		return true
+	}
+	if (Array.isArray(sortList) && sortList.length > 0) {
+		return sortList.some(
+			item => typeof item?.field === 'string' && item.field.length > 0 && encryptedFields.has(item.field)
+		)
+	}
+	return false
+}
+
+/**
  * Builds rewriteEncryptedFilters options from a provider's encryption configuration.
  * Returns null when no searchable encryption (blind index / trigram / range bucket) is configured.
  */
@@ -93,10 +116,18 @@ export async function buildEncryptedFilterRewriteOptions(
 	if (enc.versionTag !== undefined) options.versionTag = enc.versionTag
 	if (enc.previousVersions !== undefined) options.previousVersions = enc.previousVersions
 	if (enc.allowLegacyUnscopedTokens !== undefined) options.allowLegacyUnscopedTokens = enc.allowLegacyUnscopedTokens
-	if (enc.expectedTokenScheme !== undefined) options.expectedTokenScheme = enc.expectedTokenScheme
+	if (Object.prototype.hasOwnProperty.call(enc, 'expectedTokenScheme') && enc.expectedTokenScheme !== undefined) {
+		options.expectedTokenScheme = enc.expectedTokenScheme
+	}
+	if (Object.prototype.hasOwnProperty.call(enc, 'persistedTokenScheme') && enc.persistedTokenScheme !== undefined) {
+		options.persistedTokenScheme = enc.persistedTokenScheme
+	}
+	if (enc.requireTokenScheme !== undefined) options.requireTokenScheme = enc.requireTokenScheme
 	if (enc.maxCandidateTokens !== undefined) options.maxCandidateTokens = enc.maxCandidateTokens
+	if (enc.minSearchLength !== undefined) options.minSearchLength = enc.minSearchLength
 	if (enc.knownBuckets) options.knownBuckets = enc.knownBuckets
 	if (enc.allowSensitiveBucket !== undefined) options.allowSensitiveBucket = enc.allowSensitiveBucket
+	if (enc.rangeBucketPolicy !== undefined) options.rangeBucketPolicy = enc.rangeBucketPolicy
 
 	const rangeBuckets = enc.rangeBuckets || enc.shadowBuckets
 	if (rangeBuckets && typeof rangeBuckets === 'object' && Object.keys(rangeBuckets).length > 0) {
@@ -324,8 +355,15 @@ export interface IOutboundQueryTarget {
 
 /**
  * Resolves the outbound HTTP target and RequestProvider options for server-side query requests.
- * Preserves GET URL query strings by default; switches to POST JSON body when opted in via
- * `queryMethod: 'POST'`, `filterTransport: 'body'`, or `filterTransport: 'auto'` above threshold.
+ *
+ * - Defaults to `POST` JSON body (`isQuery: true`) whenever `hasEncryptedQuery` is true so
+ *   blind-index tokens, trigram arrays, range-bucket labels, and encrypted sort metadata never
+ *   leak into URLs or HTTP access logs.
+ * - Preserves `GET` URL query strings by default for non-encrypted queries.
+ * - Explicit `queryMethod: 'GET'` or `filterTransport: 'query'` opts out to `GET` for legacy
+ *   GET-only servers; `queryMethod: 'POST'` or `filterTransport: 'body'` always uses `POST`.
+ * - `filterTransport: 'auto'` uses `POST` when `hasEncryptedQuery` is true or when the resolved
+ *   `GET` URL exceeds `queryLengthThreshold` (default: `2048` characters).
  */
 export function resolveOutboundQueryRequest(params: {
 	apiUrl: string
@@ -335,6 +373,7 @@ export function resolveOutboundQueryRequest(params: {
 	queryMethod?: TQueryTransportMethod
 	filterTransport?: TFilterTransportMode
 	queryLengthThreshold?: number
+	hasEncryptedQuery?: boolean
 }): IOutboundQueryTarget {
 	const {
 		apiUrl,
@@ -343,22 +382,27 @@ export function resolveOutboundQueryRequest(params: {
 		postBodyParams,
 		queryMethod,
 		filterTransport,
-		queryLengthThreshold
+		queryLengthThreshold,
+		hasEncryptedQuery = false
 	} = params
 
-	let usePost = false
+	let usePost: boolean
 	if (queryMethod === 'POST') {
 		usePost = true
 	} else if (queryMethod === 'GET') {
 		usePost = false
 	} else if (filterTransport === 'body') {
 		usePost = true
+	} else if (filterTransport === 'query') {
+		usePost = false
 	} else if (filterTransport === 'auto') {
 		const threshold =
 			typeof queryLengthThreshold === 'number' && Number.isFinite(queryLengthThreshold) && queryLengthThreshold > 0
 				? Math.floor(queryLengthThreshold)
 				: DEFAULT_QUERY_LENGTH_THRESHOLD
-		usePost = estimateQueryUrlLength(apiUrl, queryParams) > threshold
+		usePost = hasEncryptedQuery || estimateQueryUrlLength(apiUrl, queryParams) > threshold
+	} else {
+		usePost = hasEncryptedQuery
 	}
 
 	if (usePost) {

@@ -1,35 +1,6 @@
-import { computed, type Ref, type ComputedRef } from 'vue'
+import { computed } from 'vue'
 import { cleanNumber, readChartField, safeMax, safeMin } from './chartUtils'
-import type { TChartRecord } from '../types/chart'
-
-export type TScaleMode = 'linear' | 'logarithmic' | 'time'
-
-export interface IChartAxesOptions<T = TChartRecord> {
-	items: Ref<T[]>
-	xField: Ref<string>
-	yField: Ref<string>
-	width: Ref<number>
-	height: Ref<number>
-	scale: Ref<number>
-	panOffset: Ref<{ x: number; y: number }>
-	padding?: { top: number; right: number; bottom: number; left: number }
-	scaleMode?: TScaleMode
-	xValueGetter?: (item: T, index: number) => number
-}
-
-export interface IChartAxesContext {
-	xMin: ComputedRef<number>
-	xMax: ComputedRef<number>
-	yMin: ComputedRef<number>
-	yMax: ComputedRef<number>
-	plotLeft: number
-	plotTop: number
-	plotWidth: ComputedRef<number>
-	plotHeight: ComputedRef<number>
-	toX: (value: number) => number
-	toY: (value: number) => number
-	fromX: (px: number) => number
-}
+import type { IChartAxesContext, IChartAxesOptions, TChartRecord } from '../../../types'
 
 /**
  * Robustly parses a value into a number.

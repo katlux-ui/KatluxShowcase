@@ -1,22 +1,34 @@
-# [TASK-057-3] Phase 1 MVP: `katlux_inspect_project` — Overview, Components, Providers, API Linking & Slice
+# [TASK-057-03] Phase 1 MVP: `katlux_inspect_project` — Overview, Components, Providers, API Linking & Slice
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High / Core Value Delivery)`
-- **Parent Epic**: [`TASK-057`](./TASK-057-mcp-project-introspection-epic.md)
-- **Depends On**: `TASK-057-1` (scanner & security), `TASK-057-2` (fixture & baseline)
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` (`src/index.ts`, new `src/tools/inspectProject.ts`, `src/introspection/analyzers/*`, `src/types/tools.ts`)
+- **Parent Task**: `TASK-057`
+- **Related Tasks**: `TASK-057-1` (scanner & security), `TASK-057-2` (fixture & baseline)
 - **Assignee**: Unassigned
 
 ---
 
-## 1. Goal
+## 1. Objective
+
+_No objective provided._
+
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Goal
 
 Deliver the smallest version of the tool that covers the most common Katlux task: **UI component ↔ data provider ↔ API route**. SQL, ORMs, presets and types come in later phases.
 
 ---
 
-## 2. Tool Schema
+## 4. Tool Schema
 
 ```typescript
 export interface IInspectProjectArgs {
@@ -43,7 +55,7 @@ export interface IInspectProjectArgs {
 
 ---
 
-## 3. Analyzers (Built-In Zero-Dependency Scanners — Never Read `node_modules`)
+## 5. Analyzers (Built-In Zero-Dependency Scanners — Never Read `node_modules`)
 
 ### 3.1 Pages, Components & Stylings (`scope: 'components'`) — Bidirectional
 - Parse `.vue` SFC `<template>` blocks (both **Pug** indentation trees and **HTML** tag trees) and `<style>` blocks using a fast built-in scanner inside `@katlux/mcp` (no `createRequire` from `node_modules`), mapping all line numbers back to the original `.vue` file.
@@ -98,13 +110,13 @@ export interface IInspectProjectArgs {
 
 ---
 
-## 4. Output Contract
+## 6. Output Contract
 
 Follows the epic's shared contract (§4 of TASK-057): compact text by default, `resolved` / `inferred` / `dynamic` labels, ≤ ~800-token cap, truncation line with a suggested narrowing query, stable sort (path, then line).
 
 ---
 
-## 5. Acceptance Criteria
+## 7. Acceptance Criteria
 
 - [x] `katlux_inspect_project` registered, schema-validated with `zod`, usable inside `katlux_batch`.
 - [x] Fixture tests cover: Pug + HTML templates, kebab-case and `LazyK*` names, unknown `K*` tags, unknown-prop flagging, static and dynamic `setAPIUrl`, method-suffix / param / catch-all routes, alias imports, auto-imported composables, provider passed via props.
@@ -115,4 +127,3 @@ Follows the epic's shared contract (§4 of TASK-057): compact text by default, `
 - [x] Works seamlessly on `KatluxShowcase` itself (verified by inspecting `datatable` / `treeview` pages in `apps/showcase/`).
 - [x] Token-efficiency suite integration ready, tested via `inspectProject.spec.ts`.
 - [x] `npm run ai:check` 0 errors; `npm run ai:test` passes.
-

@@ -27,12 +27,12 @@ KTabs
 									.inspector-title
 										span Inactive Channel Memory (from #[code allData])
 										span.status-tag.tag-encrypted AES-GCM Ciphertext
-									pre.inspector-code {{ sampleEncryptedCompositeRow }}
+									pre.inspector-code(tabindex="0") {{ sampleEncryptedCompositeRow }}
 								.inspector-box
 									.inspector-title
 										span Active Channel Option (Decrypted for #[code KCompositeInput])
 										span.status-tag.tag-decrypted Decrypted Plaintext
-									pre.inspector-code {{ sampleDecryptedCompositeRow }}
+									pre.inspector-code(tabindex="0") {{ sampleDecryptedCompositeRow }}
 						KCompositeInput(
 							label="Secure Account Channel"
 							v-model:selectionValue="encryptedChannelSelection"

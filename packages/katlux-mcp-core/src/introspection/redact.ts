@@ -92,6 +92,76 @@ export function redactProviderOptions<T>(obj: T): T {
 }
 
 /**
+ * Replaces PostgreSQL dollar-quoted literals ($tag$...$tag$) with '?' in linear O(N) time
+ * so large SQL inputs with many unclosed distinct tags cannot cause quadratic regex scanning.
+ */
+function stripDollarQuotedLiterals(sql: string): string {
+	if (!sql.includes('$')) return sql
+
+	// Single linear pass to index all candidate $tag$ markers by tag name.
+	const tagPositions = new Map<string, number[]>()
+	const markers: Array<{ start: number; end: number; tag: string }> = []
+	const tagRe = /\$([a-zA-Z_0-9]{0,32})\$/g
+	let m: RegExpExecArray | null
+	while ((m = tagRe.exec(sql)) !== null) {
+		const tag = m[1]
+		const start = m.index
+		const end = start + m[0].length
+		const markerIdx = markers.length
+		markers.push({ start, end, tag })
+		let list = tagPositions.get(tag)
+		if (!list) {
+			list = []
+			tagPositions.set(tag, list)
+		}
+		list.push(markerIdx)
+	}
+
+	if (markers.length < 2) return sql
+
+	const tagCursor = new Map<string, number>()
+	const parts: string[] = []
+	let writePos = 0
+	let i = 0
+
+	while (i < markers.length) {
+		const open = markers[i]
+		if (open.start < writePos) {
+			i++
+			continue
+		}
+		const positions = tagPositions.get(open.tag)
+		if (!positions || positions.length < 2) {
+			i++
+			continue
+		}
+		let cursor = tagCursor.get(open.tag) ?? 0
+		while (cursor < positions.length && positions[cursor] <= i) {
+			cursor++
+		}
+		// Find first closing marker of the same tag that does not overlap the opener
+		while (cursor < positions.length && markers[positions[cursor]].start < open.end) {
+			cursor++
+		}
+		tagCursor.set(open.tag, cursor)
+		if (cursor >= positions.length) {
+			i++
+			continue
+		}
+		const closeIdx = positions[cursor]
+		const close = markers[closeIdx]
+		parts.push(sql.slice(writePos, open.start), '?')
+		writePos = close.end
+		tagCursor.set(open.tag, cursor + 1)
+		i = closeIdx + 1
+	}
+
+	if (writePos === 0) return sql
+	parts.push(sql.slice(writePos))
+	return parts.join('')
+}
+
+/**
  * Strips comments, string literals, and literal values inside VALUES (...)
  * from a SQL statement, leaving only structure and identifiers.
  */
@@ -100,7 +170,7 @@ export function identifiersOnly(sql: string): string {
 
 	let cleaned = sql.replace(/\/\*[\s\S]*?\*\//g, ' ')
 	cleaned = cleaned.replace(/--[^\r\n]*/g, ' ')
-	cleaned = cleaned.replace(/\$([a-zA-Z_0-9]{0,32})\$[\s\S]*?\$\1\$/g, '?')
+	cleaned = stripDollarQuotedLiterals(cleaned)
 	cleaned = cleaned.replace(/'(?:''|[^'])*'/g, '?')
 	cleaned = cleaned.replace(/\bVALUES\s*\(([^)]+)\)/gi, (_match, group: string) => {
 		const items = group.split(',')

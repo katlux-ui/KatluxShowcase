@@ -177,12 +177,10 @@ function resolveFieldBlindIndexMeta<TRow>(
 	const allowSameVersionReindex = Boolean(
 		options.blindIndex?.allowSameVersionReindex ?? options.allowSameVersionReindex
 	)
-	const persistScheme = Boolean(
-		options.blindIndex?.persistScheme ??
-		options.persistTokenScheme ??
-		options.blindIndex?.schemeColumn ??
-		options.blindIndex?.schemeColumnMap
-	)
+	const explicitPersistScheme = options.blindIndex?.persistScheme ?? options.persistTokenScheme
+	const persistScheme = explicitPersistScheme !== undefined
+		? Boolean(explicitPersistScheme)
+		: true
 
 	const bidxCol = options.blindIndex?.columnMap?.[field] ?? `${field}_bidx`
 	const bidxVersionCol = options.blindIndex?.versionColumn
@@ -461,7 +459,7 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 	let decryptedBuffer: ArrayBuffer | undefined
 	let decryptAad: Uint8Array | undefined
 	let targetAad!: Uint8Array
-	let allowUnboundAadFallback = false
+	let allowUnboundAadFallback: boolean
 	let ivBytes!: Uint8Array
 	let ciphertextBytes!: Uint8Array
 
@@ -502,7 +500,7 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 			}
 		}
 
-		let verifiedBuffer: ArrayBuffer | null = null
+		let verifiedBuffer: ArrayBuffer | null
 		let verifiedWithBoundAad = false
 		try {
 			const res = await decryptWithOptionalAadFallback(

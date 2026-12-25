@@ -32,10 +32,19 @@ Split into per-package subtasks (`TASK-130-01` through `TASK-130-04`) to comply 
 
 ---
 
-## 4. Acceptance Criteria
+## 4. Subtasks
 
-- [ ] All workspace packages (`@katlux/providers`, `@katlux/toolkit`, `@katlux/mcp-*`) store unit specs exclusively under `packages/<pkg>/tests/` using 1:1 mirrored folder paths.
+- [x] **TASK-130-01**: Configure Vitest, tsconfig test isolation, and test naming rules in rules.md (`[x] CLOSED`)
+- [x] **TASK-130-02**: Migrate and standardize @katlux/providers unit tests into packages/katlux-providers/tests/ (`[x] CLOSED`)
+- [x] **TASK-130-03**: Migrate @katlux/toolkit tests into packages/katlux-toolkit/tests/ and remove build cleanup hack (`[x] CLOSED`)
+- [x] **TASK-130-04**: Migrate @katlux/mcp-* unit tests into per-package tests/ folders and verify monorepo gates (`[x] CLOSED`)
+
+---
+
+## 5. Acceptance Criteria
+
+- [x] All workspace packages (`@katlux/providers`, `@katlux/toolkit`, `@katlux/mcp-*`) store unit specs exclusively under `packages/<pkg>/tests/` using 1:1 mirrored folder paths.
 - [ ] Test files follow `<SourceName>.spec.ts` (or `<SourceName>.<aspect>.spec.ts` / `tests/integration/`) naming with outer `describe('<SymbolName>')` blocks; fragmented `*.branches.spec.ts` and `TASK-*` filenames are consolidated or renamed.
-- [ ] Package builds (`nuxt-module-build`, `unbuild`) and production `tsconfig.json` files exclude `tests/**` natively without post-build `.spec.` file deletion hacks or `vitest/globals` leakage.
-- [ ] Test folder structure and naming rules are documented in `.agents/rules/rules.md`.
+- [x] Package builds (`nuxt-module-build`, `unbuild`) and production `tsconfig.json` files exclude `tests/**` natively without post-build `.spec.` file deletion hacks or `vitest/globals` leakage.
+- [x] Test folder structure and naming rules are documented in `.agents/rules/rules.md`.
 - [ ] `npm run build`, `npm run ai:check`, and `npm run ai:test` pass with 80%+ coverage thresholds intact.

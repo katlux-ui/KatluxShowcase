@@ -119,11 +119,11 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 
 			let shouldThrow = true
 			const origResolve = dp.resolveRangeRows.bind(dp)
-			const resolveSpy = vi.spyOn(dp, 'resolveRangeRows').mockImplementation(async (s, e) => {
+			const resolveSpy = vi.spyOn(dp, 'resolveRangeRows').mockImplementation(async (s, e, options) => {
 				if (s === 20 && shouldThrow) {
 					throw new Error('Decryption failed')
 				}
-				return origResolve(s, e)
+				return origResolve(s, e, options)
 			})
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
@@ -152,7 +152,7 @@ describe('BUG-074: Virtual Dataset Error Recovery, Server Random-Access, SSR Gua
 			await nextTick()
 			await new Promise(r => setTimeout(r, 40))
 
-			expect(resolveSpy).toHaveBeenCalledWith(20, 30)
+			expect(resolveSpy).toHaveBeenCalledWith(20, 30, expect.objectContaining({ signal: expect.any(AbortSignal) }))
 			expect(deliveredRowsCache.value.has(21)).toBe(true)
 			warnSpy.mockRestore()
 		})

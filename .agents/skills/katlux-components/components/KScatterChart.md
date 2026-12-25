@@ -13,7 +13,7 @@
 | `animated` | `boolean` | `true` | Point entrance animation |
 | `zoomable` | `boolean` | `true` | Interactive zoom support |
 | `wheelNavigation` | `boolean` | `true` | Wheel zoom/pan support |
-| `maxZoom` | `number` | `10` | Max zoom factor |
+| `maxZoom` | `number` | `20` | Max zoom factor |
 | `colors` | `string[]` | `undefined` | Series color palette |
 | `backgroundColor` | `string` | `undefined` | Canvas background |
 | `showLegend` | `boolean` | `true` | Displays legend |

@@ -104,12 +104,9 @@ export function useToast() {
 
 	const show = (messageOrOptions: string | KToastOptions, opts?: Partial<KToastOptions>): string | number => {
 		if (!isClient) return 0
-		let options: KToastOptions = {}
-		if (typeof messageOrOptions === 'string') {
-			options = { text: messageOrOptions, ...opts }
-		} else {
-			options = { ...messageOrOptions, ...opts }
-		}
+		const options: KToastOptions = typeof messageOrOptions === 'string'
+			? { text: messageOrOptions, ...opts }
+			: { ...messageOrOptions, ...opts }
 
 		const id = options.id ?? `katlux-toast-${Date.now()}-${++idCounter}`
 		const duration = options.duration ?? options.timeout ?? 3000

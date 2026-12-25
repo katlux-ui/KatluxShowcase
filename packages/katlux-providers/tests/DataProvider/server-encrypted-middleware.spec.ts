@@ -237,7 +237,7 @@ describe('Server-Side Data Providers Encrypted Query Rewriting Middleware', () =
 
 			const rewritten = await rewriteEncryptedFilters(filter, {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true }
+					salary: { type: 'stepped', step: 25000, sensitivity: 'financial', allowSensitiveBucket: true }
 				},
 				knownBuckets: {
 					salary: ['0-24999', '25000-49999', '50000-74999', '75000-99999', '100000-124999']
@@ -266,6 +266,7 @@ describe('Server-Side Data Providers Encrypted Query Rewriting Middleware', () =
 					salary: {
 						column: 'salary_tier_bucket',
 						allowSensitiveBucket: true,
+						sensitivity: 'financial',
 						config: { type: 'tier', thresholds: [0, 50000, 100000, 200000] }
 					}
 				}
@@ -320,7 +321,7 @@ describe('Server-Side Data Providers Encrypted Query Rewriting Middleware', () =
 
 			const rewritten = await rewriteEncryptedFilters(compoundFilter, {
 				blindIndexFields: { name: keyring },
-				rangeBuckets: { salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true } },
+				rangeBuckets: { salary: { type: 'stepped', step: 25000, sensitivity: 'financial', allowSensitiveBucket: true } },
 				knownBuckets: {
 					salary: ['50000-74999', '75000-99999', '100000-124999']
 				}
