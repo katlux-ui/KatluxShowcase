@@ -1,15 +1,16 @@
 # [TASK-025] Epic: Provider Security & Integration Test Gaps
 
-- **Status**: `[x] COMPLETED`
+- **Status**: `[ ] TODO`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/providers` (`RequestProvider`, `RequestQueue`, `EncryptionProviders`, `CacheProviders`)
+- **Related Tasks**: `[BUG-012]`, `[BUG-013]`
 - **Assignee**: Antigravity
-- **Depends on**: `[BUG-012]`, `[BUG-013]`
 
 ---
 
-## Overview
+## 1. Objective
+
 This epic proves end-to-end cryptographic and data-security guarantees across multi-subsystem seams in `@katlux/providers` (Request Queue × Encryption, Node GCM Auth Tags, Field Encryption at Rest in Caches, Multi-User Isolation, IV/Nonce Uniqueness, and SSR Confidentiality).
 
 To avoid context overflow and keep each unit of work atomic, this task was split into 6 focused subtasks:
@@ -25,7 +26,14 @@ To avoid context overflow and keep each unit of work atomic, this task was split
 
 ---
 
-## Overarching Acceptance Criteria
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Overarching Acceptance Criteria
+
 - [x] Every subtask has concrete, passing tests with no flaky assertions or tautologies (`expect(true).toBe(true)`).
 - [x] For each subsystem, at least one mutation check is verified and documented (temporarily disabling a guard causes test failure).
 - [x] Any uncovered implementation defect is documented as a newly opened `BUG-xxx` task (`BUG-014` and `BUG-015` opened).
@@ -34,7 +42,7 @@ To avoid context overflow and keep each unit of work atomic, this task was split
 
 ---
 
-## Summary of Subtask Deliverables & Results
+## 4. Summary of Subtask Deliverables & Results
 
 1. **`TASK-025-1` (Request Queue × Encryption)**:
    - File: `packages/katlux-providers/services/RequestProvider/RequestQueue.encryption.spec.ts` (12 tests)
@@ -63,7 +71,8 @@ To avoid context overflow and keep each unit of work atomic, this task was split
 
 ---
 
-## Verification Commands
+## 5. Verification Commands
+
 ```bash
 npx vitest run packages/katlux-providers/services/RequestProvider
 npx vitest run packages/katlux-providers/services/EncryptionProvider
@@ -71,3 +80,24 @@ npx vitest run packages/katlux-providers/services/CacheProvider
 npm test
 npx tsc -p packages/katlux-providers/tsconfig.json --noEmit
 ```
+
+---
+
+## 6. Subtasks
+
+- [ ] **TASK-025-01**: Request Queue × Encryption Integration Tests (`[ ] TODO`)
+- [ ] **TASK-025-02**: Node GCM Tag Truncation Security Integration Tests (`[ ] TODO`)
+- [ ] **TASK-025-03**: Cache × Field Encryption at Rest Integration Tests (`[ ] TODO`)
+- [ ] **TASK-025-04**: Multi-User Unauthorized Writer & Account Key Isolation Tests (`[ ] TODO`)
+- [ ] **TASK-025-05**: IV & Nonce Uniqueness Security Integration Tests (`[ ] TODO`)
+- [ ] **TASK-025-06**: SSR × Payload Encryption & Multi-Tenant Isolation Tests (`[ ] TODO`)
+
+---
+
+## 7. Acceptance Criteria
+
+- [x] Every subtask has concrete, passing tests with no flaky assertions or tautologies (`expect(true).toBe(true)`).
+- [x] For each subsystem, at least one mutation check is verified and documented (temporarily disabling a guard causes test failure).
+- [x] Any uncovered implementation defect is documented as a newly opened `BUG-xxx` task (`BUG-014` and `BUG-015` opened).
+- [x] Full test suite stays green (`npm test` — 195 test files, 1173 tests passing) and TypeScript compiles with 0 errors (`npx tsc -p packages/katlux-providers/tsconfig.json --noEmit`).
+- [x] `.agents/skills/katlux-providers/SKILL.md` "Security guarantees" section is synced to reflect only proven guarantees.

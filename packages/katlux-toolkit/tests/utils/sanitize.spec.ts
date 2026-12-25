@@ -39,11 +39,13 @@ describe('sanitizeHtml', () => {
 	})
 
 	it('prevents nested tag reconstruction bypasses', () => {
-		expect(sanitizeHtml('<scr<script>ipt>')).not.toContain('<script')
+		expect(sanitizeHtml('<scr<script>ipt>')).toBe('')
 		expect(sanitizeHtml('<scr<script>alert(1)</script>ipt>')).not.toContain('<script')
+		expect(sanitizeHtml('<scr<script>alert(1)</script>ipt>')).not.toContain('alert(1)')
 		expect(sanitizeHtml('<<script>alert(1)</script>')).not.toContain('<script')
 		expect(sanitizeHtml('<<script>alert(1)</script>')).not.toContain('alert(1)')
 		expect(sanitizeHtml('<svg><scr<script>alert(1)</script>ipt></svg>')).not.toContain('<script')
+		expect(sanitizeHtml('<svg><scr<script>alert(1)</script>ipt></svg>')).not.toContain('alert(1)')
 		expect(sanitizeHtml('<st<style></style>yle>body{background:red}</style>')).not.toContain('<style')
 	})
 
@@ -67,12 +69,22 @@ describe('sanitizeHtml', () => {
 	})
 
 	it('strips javascript:, vbscript:, data:, and protocol-relative URIs from href, xlink:href, and src', () => {
-		const malicious = '<a href="javascript:alert(1)"><text xlink:href="javascript:void(0)">Click</text></a><img src="//evil.com/track.png" alt="x"/><image href="data:image/svg+xml,<svg/>"/>'
+		const malicious = '<a href="javascript:alert(1)"><text xlink:href="javascript:void(0)">Click</text></a><img src="//evil.com/track.png" alt="x"/><img src="\\\\evil.com/track.png" alt="y"/><a href="/\\evil.com">Slash</a><a href="\\/evil.com">Backslash</a><image href="data:image/svg+xml,<svg/>"/>'
 		const result = sanitizeHtml(malicious)
 		expect(result).not.toContain('javascript:')
 		expect(result).not.toContain('evil.com')
 		expect(result).not.toContain('data:')
 		expect(result).toContain('<img alt="x">')
+		expect(result).toContain('<img alt="y">')
+	})
+
+	it('enforces rel="noopener noreferrer" on anchors with target="_blank"', () => {
+		expect(sanitizeHtml('<a href="https://example.com" target="_blank">open</a>')).toBe(
+			'<a href="https://example.com" target="_blank" rel="noopener noreferrer">open</a>'
+		)
+		expect(sanitizeHtml('<a href="https://example.com" target="_blank" rel="nofollow noopener">open</a>')).toBe(
+			'<a href="https://example.com" target="_blank" rel="nofollow noopener noreferrer">open</a>'
+		)
 	})
 
 	it('strips inline event handlers with slash delimiters (<svg/onload=...>)', () => {

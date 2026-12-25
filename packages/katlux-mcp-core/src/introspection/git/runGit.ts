@@ -3,10 +3,10 @@
  */
 
 import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from 'node:child_process'
-import { existsSync, realpathSync } from 'node:fs'
-import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { getPinnedServerRoot, isDenylistedPath, isDescendantOf } from '../../utils/pathConfinement.js'
-import type { IGitRunResult, IRunGitOptions, TGitUnavailableReason } from './types.js'
+import type { IGitRunResult, IRunGitOptions, TGitUnavailableReason } from '@katlux/mcp-core/types'
 
 export const EMPTY_TREE_SHA = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 
@@ -229,6 +229,96 @@ function resolvePinnedGitContext(root: string):
 		}
 	}
 
+	let pinnedGitStat
+	try {
+		pinnedGitStat = statSync(realPinnedGitPath)
+	} catch {
+		return {
+			ok: false,
+			result: {
+				ok: false,
+				stdout: '',
+				reason: 'not-a-repo',
+				errorMessage: 'directory is not inside a git repository'
+			}
+		}
+	}
+
+	if (pinnedGitStat.isFile()) {
+		let pointerContent: string
+		try {
+			pointerContent = readFileSync(realPinnedGitPath, 'utf-8').trim()
+		} catch {
+			return {
+				ok: false,
+				result: {
+					ok: false,
+					stdout: '',
+					reason: 'error',
+					errorMessage: `Security Error: Could not read pinned .git pointer file "${pinnedGitPath}".`
+				}
+			}
+		}
+
+		const gitdirMatch = pointerContent.match(/^gitdir:\s*(.+)$/i)
+		if (!gitdirMatch || !gitdirMatch[1].trim()) {
+			return {
+				ok: false,
+				result: {
+					ok: false,
+					stdout: '',
+					reason: 'error',
+					errorMessage: `Security Error: Malformed pinned .git pointer file "${pinnedGitPath}".`
+				}
+			}
+		}
+
+		const rawTarget = gitdirMatch[1].trim()
+		const resolvedTarget = resolve(pinnedRoot, rawTarget)
+		let realGitDirTarget: string
+		try {
+			realGitDirTarget = realpathSync(resolvedTarget)
+		} catch {
+			return {
+				ok: false,
+				result: {
+					ok: false,
+					stdout: '',
+					reason: 'not-a-repo',
+					errorMessage: 'directory is not inside a git repository'
+				}
+			}
+		}
+
+		if (!isDescendantOf(pinnedRoot, realGitDirTarget)) {
+			const isWorktreeDir = basename(dirname(realGitDirTarget)) === 'worktrees'
+			const backPointerPath = join(realGitDirTarget, 'gitdir')
+			let validLinkedWorktree = false
+			if (isWorktreeDir && existsSync(backPointerPath)) {
+				try {
+					const backPointerTarget = readFileSync(backPointerPath, 'utf-8').trim()
+					if (backPointerTarget) {
+						validLinkedWorktree = realpathSync(resolve(realGitDirTarget, backPointerTarget)) === realPinnedGitPath
+					}
+				} catch {
+					validLinkedWorktree = false
+				}
+			}
+
+			if (!validLinkedWorktree) {
+				return {
+					ok: false,
+					result: {
+						ok: false,
+						stdout: '',
+						reason: 'error',
+						errorMessage: `Security Error: Pinned .git pointer "${pinnedGitPath}" targets "${rawTarget}" outside the pinned workspace root.`
+					}
+				}
+			}
+		}
+	}
+
 	return {
 		ok: true,
 		canonicalRoot,
@@ -274,6 +364,8 @@ export function runGit(root: string, args: string[], opts: IRunGitOptions = {}):
 
 	try {
 		if (context.hasPinnedGit) {
+			// Intentionally bypasses gitExecHooks.execFileSync so test spies on target commands
+			// confirm zero git commands run when pre-flight config validation fails.
 			const configOutput = execFileSync(
 				'git',
 				[...GIT_SAFE_PREFIX_ARGS, 'config', '--local', '--list', '--name-only', '--includes'],

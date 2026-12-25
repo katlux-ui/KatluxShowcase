@@ -753,7 +753,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 	/**
 	 * Side-channel visible window slice resolution without reading or mutating currentPage or pageData.
 	 */
-	async resolveRangeRows(startIndex: number, endIndex: number): Promise<TRow[]> {
+	async resolveRangeRows(startIndex: number, endIndex: number, _options?: { signal?: AbortSignal }): Promise<TRow[]> {
 		if (endIndex <= startIndex || startIndex < 0) return []
 		const data = (this as { allData?: TRow[] }).allData || this.pageData
 		if (Array.isArray(data)) {
@@ -762,7 +762,7 @@ export abstract class ADataProvider<TRow = TDataRow> {
 		return []
 	}
 
-	getWindowRows(startIndex: number, endIndex: number): Promise<TRow[]> {
-		return this.resolveRangeRows(startIndex, endIndex)
+	getWindowRows(startIndex: number, endIndex: number, options?: { signal?: AbortSignal }): Promise<TRow[]> {
+		return this.resolveRangeRows(startIndex, endIndex, options)
 	}
 }

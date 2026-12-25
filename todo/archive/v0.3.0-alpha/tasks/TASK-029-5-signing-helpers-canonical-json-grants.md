@@ -1,16 +1,27 @@
-# [TASK-029-5] Signing Helpers, Canonical JSON (JCS) & Access Grant Verification
+# [TASK-029-05] Signing Helpers, Canonical JSON (JCS) & Access Grant Verification
 
-- **Status**: `[x] COMPLETED`
+- **Status**: `[ ] TODO`
 - **Priority**: `P3 (Low / Optional)`
-- **Parent Epic**: [`TASK-029`](./TASK-029-rogue-admin-crypto-hardening-epic.md)
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` (`CKeyManager.ts`, `cryptoUtils.ts`, `types.ts`)
+- **Parent Task**: `TASK-029`
 - **Assignee**: Unassigned
-- **Source Reference**: Security Review Item K5
 
 ---
 
-## Rogue-Admin Threat Model & Gaps Closed
+## 1. Objective
+
+_No objective provided._
+
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Rogue-Admin Threat Model & Gaps Closed
 
 In zero-trust client-side encryption architectures:
 1. **Key-Substitution Attack**: A compromised database administrator could replace a legitimate user's registered public key in the database with their own key, or create forged access grants assigning themselves access to an account's encrypted data.
@@ -21,7 +32,7 @@ Providing RFC 8785-compliant Canonical JSON serialization alongside high-level E
 
 ---
 
-## Technical Specification & API Changes
+## 4. Technical Specification & API Changes
 
 ### 1. Canonical JSON Serialization (`cryptoUtils.ts`)
 Implement deterministic JSON canonicalization conforming to RFC 8785 (JSON Canonicalization Scheme - JCS):
@@ -88,15 +99,17 @@ export class CKeyManager {
 
 ---
 
-## Acceptance Criteria
+## 5. Verification
+
+- Test file: `packages/katlux-providers/services/EncryptionProvider/signing-helpers.spec.ts`
+- Command: `npx vitest run packages/katlux-providers/services/EncryptionProvider/signing-helpers.spec.ts`
+
+---
+
+## 6. Acceptance Criteria
+
 - [x] `canonicalizeJson()` deterministically produces identical string representations regardless of property declaration order in nested objects.
 - [x] `sign()` and `verify()` pass round-trip verification across primitives, arrays, and complex nested objects using ECDSA P-256 (SHA-256).
 - [x] Any modification to signed grant fields (tampering with `granteeUserId`, `wrappedKey`, or `permissions`) fails verification immediately.
 - [x] `getKeyFingerprint()` generates standardized, stable SHA-256 fingerprints for public keys.
 - [x] Comprehensive unit tests added to `packages/katlux-providers/services/EncryptionProvider/signing-helpers.spec.ts`.
-
----
-
-## Verification
-- Test file: `packages/katlux-providers/services/EncryptionProvider/signing-helpers.spec.ts`
-- Command: `npx vitest run packages/katlux-providers/services/EncryptionProvider/signing-helpers.spec.ts`

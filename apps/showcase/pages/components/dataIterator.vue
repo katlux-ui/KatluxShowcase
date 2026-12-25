@@ -94,12 +94,12 @@ KTabs
 								.inspector-title
 									span Inactive Record Memory (from #[code allData])
 									span.status-tag.tag-encrypted AES-GCM Ciphertext
-								pre.inspector-code {{ sampleEncryptedIteratorRow }}
+								pre.inspector-code(tabindex="0") {{ sampleEncryptedIteratorRow }}
 							.inspector-box
 								.inspector-title
 									span Active Decrypted Card (from #[code pageData])
 									span.status-tag.tag-decrypted Decrypted Plaintext
-								pre.inspector-code {{ sampleDecryptedIteratorRow }}
+								pre.inspector-code(tabindex="0") {{ sampleDecryptedIteratorRow }}
 					KDataIterator(:dataProvider="encryptedIteratorProvider")
 						template(#row="{ row }")
 							KPanel.iterator-card

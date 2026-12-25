@@ -18,7 +18,7 @@ import type {
 	IWorkspaceDatabaseSummary,
 	TMigrationRunner,
 	IFileRecord
-} from '../types.js'
+} from '@katlux/mcp-core/types'
 import {
 	analyzeSqlFile,
 	parseMigrationPrefix,
@@ -607,14 +607,21 @@ function extractJsMigrationOperations(
  */
 export function analyzeOrmAndDatabase(
 	relPath: string,
-	content: string
+	content: string,
+	options?: { deadlineMs?: number }
 ): IOrmDatabaseAnalysisResult {
+	const deadlineMs = options?.deadlineMs
+	const isTimedOut = (): boolean => deadlineMs !== undefined && Date.now() >= deadlineMs
 	const tables: IDatabaseTableFact[] = []
 	const alterations: IDatabaseAlteration[] = []
 	const indexes: IDatabaseIndexFact[] = []
 	const enums: IDatabaseEnumFact[] = []
 	const triggers: IDatabaseTriggerFact[] = []
 	const policies: IDatabaseRlsPolicyFact[] = []
+
+	if (isTimedOut()) {
+		return { tables, alterations, indexes, enums, triggers, policies }
+	}
 
 	const isPrismaFile = relPath.endsWith('.prisma')
 
@@ -627,6 +634,7 @@ export function analyzeOrmAndDatabase(
 				let downStep: IMigrationLineageStep | undefined
 
 				for (const block of blocks) {
+					if (isTimedOut()) break
 					const extracted = extractJsMigrationOperations(relPath, content, block, runner)
 					if (block.direction === 'up') {
 						tables.push(...extracted.tables)

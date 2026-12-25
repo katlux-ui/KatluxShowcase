@@ -5,6 +5,7 @@
 - **Target Milestone**: `v0.6.0-alpha`
 - **Component / Package**: @katlux/toolkit
 - **Type**: `Architecture`
+- **Parent Task**: `TASK-250`
 - **Related Tasks**: TASK-250-02, TASK-250-03
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-18T14:38:06.994Z

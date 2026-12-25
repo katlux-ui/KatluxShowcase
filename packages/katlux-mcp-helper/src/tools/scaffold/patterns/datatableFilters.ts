@@ -1,4 +1,4 @@
-import type { ScaffoldDensity } from '../../../types.js'
+import type { ScaffoldDensity } from '@katlux/mcp-helper/types'
 
 /** Render a KDatatable + top filter toolbar scaffold. */
 export function renderDatatableWithFilters(

@@ -1,6 +1,6 @@
 import { readChartField } from './chartUtils'
-import { parseValue, type IChartAxesContext } from './useChartAxes'
-import type { TChartRecord } from '../types/chart'
+import { parseValue } from './useChartAxes'
+import type { IChartAxesContext, TChartRecord } from '../../../types'
 
 export function useChartHitTest() {
 	/**

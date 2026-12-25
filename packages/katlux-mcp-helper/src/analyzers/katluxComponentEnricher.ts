@@ -6,7 +6,7 @@ import componentsManifest from '../data/components.manifest.json' with { type: '
 import tokensManifest from '../data/tokens.manifest.json' with { type: 'json' }
 import migrationsManifest from '../data/migrations.manifest.json' with { type: 'json' }
 import type { IFileFacts } from '@katlux/mcp-core'
-import type { IMigrationsManifest } from '../types/index.js'
+import type { IMigrationsManifest } from '@katlux/mcp-helper/types'
 import { findClosestCandidate } from '../utils/fuzzy.js'
 
 const KATLUX_COMPONENT_NAMES = new Set<string>(Object.keys(componentsManifest))

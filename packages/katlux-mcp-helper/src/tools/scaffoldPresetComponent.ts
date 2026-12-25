@@ -1,6 +1,6 @@
 import { resolve, relative } from 'node:path'
 import { z } from 'zod'
-import type { IScaffoldPresetComponentOptions, IMcpToolResult } from '../types.js'
+import type { IScaffoldPresetComponentOptions, IMcpToolResult } from '@katlux/mcp-helper/types'
 import { WorkspaceFS, assertNotUncPath, assertSafeWorkspace, isDescendantOf } from '@katlux/mcp-core'
 import presetContractsData from '../data/preset-contracts.manifest.json' with { type: 'json' }
 
@@ -380,7 +380,7 @@ export function scaffoldPresetComponent({
 
 	if (!wfs.exists(targetPresetDir)) {
 		throw new Error(
-			`Preset directory does not exist at "${targetPresetDir}". Please create the preset first using "npx @katlux/toolkit create-preset ${trimmedPreset}" or "katlux_create_preset".`
+			`Preset directory does not exist at "${targetPresetDir}". Please create the preset first using "npx @katlux/toolkit@alpha create-preset ${trimmedPreset}" or "katlux_create_preset".`
 		)
 	}
 

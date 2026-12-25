@@ -6,7 +6,7 @@ import { basename, extname } from 'node:path'
 import { isDenylistedPath } from '../../utils/pathConfinement.js'
 import { WorkspaceFS, type Dirent } from '../../utils/workspaceFs.js'
 import { GitIgnoreMatcher } from '../gitignore.js'
-import type { TFileKind, ISkippedStats } from '../types.js'
+import type { TFileKind, ISkippedStats } from '@katlux/mcp-core/types'
 
 export const EXCLUDED_DIRS = new Set([
 	'node_modules',
@@ -264,7 +264,7 @@ export async function walkProjectWorkspace(
 	async function walkDir(relDir: string): Promise<void> {
 		if (checkBounds()) return
 
-		let entries: Dirent[] = []
+		let entries: Dirent[]
 		try {
 			entries = wfs.readdir(relDir || '.')
 		} catch {

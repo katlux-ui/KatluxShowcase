@@ -37,7 +37,7 @@ Wave 3 (Toolkit XSS Hardening) — Architectural constraint (Priorities 1, 2 & 4
 
 ## 4. Acceptance Criteria
 
-- [x] Replace the regex-based sanitizeHtml implementation with DOMPurify or a DOMParser-based strict allowlist.
+- [x] Replace the regex-based sanitizeHtml implementation with a strict allowlist (implemented as an SSR-safe, zero-DOM tokenizer/reconstructor instead of DOMPurify/DOMParser per architectural constraint above).
 - [x] Add unit tests covering attribute-without-space (onload=...), nested tag reconstruction (<scr<script>...), and other common XSS payloads.
 - [x] Implement an SSR-safe, zero-DOM strict allowlist SVG/HTML tokenizer/reconstructor that runs identically in Browser, Node SSR, and Cloudflare Workers without browser-only DOMParser or heavy jsdom server dependencies.
 - [x] Verify dangerous SVG/HTML vectors (<svg viewBox="0 0 1 1"onload=...>, <scr<script>ipt>, <foreignObject>, external/javascript: <use href>, and entity-encoded attributes) are neutralized during both SSR rendering and client hydration.

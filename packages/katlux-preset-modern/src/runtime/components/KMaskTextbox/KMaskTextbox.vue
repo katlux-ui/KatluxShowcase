@@ -14,20 +14,11 @@
 </template>
 
 <script lang="ts" setup>
-defineProps<{
-	label?: string
-	maskedValue: string
-	placeholder: string
-	showClear: boolean
-	mask: string
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-}>()
+import type { KMaskTextboxProps, KMaskTextboxEmits } from '@katlux/preset-modern/types'
 
-const emit = defineEmits<{
-	(e: 'update:maskedValue', value: string): void
-	(e: 'clear'): void
-}>()
+defineProps<KMaskTextboxProps>()
+
+const emit = defineEmits<KMaskTextboxEmits>()
 
 const handleUpdate = (value: string) => {
 	emit('update:maskedValue', value)

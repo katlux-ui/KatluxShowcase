@@ -2,12 +2,14 @@
 
 - **Status**: `[ ] TODO`
 - **Priority**: `P2 (Medium)`
-- **Target Milestone**: `v0.6.0-alpha`
+- **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/providers` (`services/DataProvider/**`)
 - **Type**: `Feature`
+- **Parent Task**: `TASK-253`
 - **Related Tasks**: TASK-253-01
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-14T23:52:53.804Z
+- **Updated**: 2026-12-22
 
 ---
 

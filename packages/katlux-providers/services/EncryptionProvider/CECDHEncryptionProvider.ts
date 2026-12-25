@@ -65,6 +65,10 @@ export class CECDHEncryptionProvider extends AEncryptionProvider<IEcdhKeyMateria
 	private recipientPublicKey?: CryptoKey
 	private recipientPrivateKey?: CryptoKey
 
+	protected override _allowsAsymmetricKeyPair(): boolean {
+		return true
+	}
+
 	protected override _getDefaultFallbackKey(): TKeyProvider | IKeyPair | undefined {
 		return this.recipientPrivateKey
 	}

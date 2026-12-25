@@ -23,7 +23,7 @@ import type {
 	IWorkspaceTestSummary,
 	TTestKind,
 	TTestRunner
-} from '../types.js'
+} from '@katlux/mcp-core/types'
 
 const RUNNER_PACKAGES: Array<{ pkg: string; runner: TTestRunner }> = [
 	{ pkg: 'playwright-bdd', runner: 'playwright-bdd' },
@@ -595,17 +595,54 @@ export function isSafeStepRegex(pattern: string): boolean {
 	const groupStack: Array<{ hasQuantifier: boolean; hasAlternation: boolean; hasLookaround: boolean }> = []
 	let inCharClass = false
 	let totalQuantifiers = 0
-	let prevTokenWasUnboundedWildcard = false
 
-	const readQuantifierAt = (idx: number): { endIdx: number; isUnbounded: boolean; valid: boolean } | null => {
+	type TAtomKind = 'wildcard' | 'charclass' | 'group' | 'escape' | 'literal' | 'none'
+	interface IAtom {
+		kind: TAtomKind
+		value: string
+	}
+
+	const atomsMayOverlap = (a: IAtom, b: IAtom): boolean => {
+		if (a.kind === 'none' || b.kind === 'none') return false
+		if (a.kind === 'wildcard' || b.kind === 'wildcard') return true
+		if (a.kind === 'group' || b.kind === 'group') return true
+		if (a.kind === 'charclass' || b.kind === 'charclass') return true
+		if (a.kind === 'literal' && b.kind === 'literal') return a.value === b.value
+		if (a.kind === 'escape' && b.kind === 'escape') {
+			if (a.value === b.value) return true
+			const wordSet = new Set(['w', 'd'])
+			if (wordSet.has(a.value) && wordSet.has(b.value)) return true
+			const negClasses = new Set(['D', 'W', 'S'])
+			if (negClasses.has(a.value) || negClasses.has(b.value)) return true
+			return false
+		}
+		// One literal and one escape class: conservatively flag overlap for broad escapes
+		const esc = a.kind === 'escape' ? a.value : b.value
+		const lit = a.kind === 'literal' ? a.value : b.value
+		if (esc === 'w') return /[A-Za-z0-9_]/.test(lit)
+		if (esc === 'd') return /[0-9]/.test(lit)
+		if (esc === 's') return /\s/.test(lit)
+		if (esc === 'W') return !/[A-Za-z0-9_]/.test(lit)
+		if (esc === 'D') return !/[0-9]/.test(lit)
+		if (esc === 'S') return !/\s/.test(lit)
+		return esc === lit
+	}
+
+	let prevUnboundedAtom: IAtom | null = null
+
+	const readQuantifierAt = (idx: number): { endIdx: number; isUnbounded: boolean; isOptional: boolean; valid: boolean } | null => {
 		const ch = pattern[idx]
-		if (ch === '*' || ch === '+') {
+		if (ch === '*') {
 			const endIdx = pattern[idx + 1] === '?' ? idx + 2 : idx + 1
-			return { endIdx, isUnbounded: true, valid: true }
+			return { endIdx, isUnbounded: true, isOptional: true, valid: true }
+		}
+		if (ch === '+') {
+			const endIdx = pattern[idx + 1] === '?' ? idx + 2 : idx + 1
+			return { endIdx, isUnbounded: true, isOptional: false, valid: true }
 		}
 		if (ch === '?') {
 			const endIdx = pattern[idx + 1] === '?' ? idx + 2 : idx + 1
-			return { endIdx, isUnbounded: false, valid: true }
+			return { endIdx, isUnbounded: false, isOptional: true, valid: true }
 		}
 		if (ch === '{') {
 			const m = /^\{\s*(\d+)\s*(?:,\s*(\d*)\s*)?\}/.exec(pattern.slice(idx))
@@ -613,13 +650,36 @@ export function isSafeStepRegex(pattern: string): boolean {
 			const min = Number(m[1])
 			const max = m[2] === undefined ? min : m[2] === '' ? Infinity : Number(m[2])
 			if (min > 100 || (Number.isFinite(max) && max > 500)) {
-				return { endIdx: idx + m[0].length, isUnbounded: true, valid: false }
+				return { endIdx: idx + m[0].length, isUnbounded: true, isOptional: min === 0, valid: false }
 			}
 			const after = idx + m[0].length
 			const endIdx = pattern[after] === '?' ? after + 1 : after
-			return { endIdx, isUnbounded: !Number.isFinite(max) || max > 1, valid: true }
+			return { endIdx, isUnbounded: !Number.isFinite(max) || max > 1, isOptional: min === 0, valid: true }
 		}
 		return null
+	}
+
+	const consumeAtom = (atom: IAtom, nextIdx: number): number | false => {
+		const quant = readQuantifierAt(nextIdx)
+		if (quant) {
+			if (!quant.valid) return false
+			totalQuantifiers++
+			if (totalQuantifiers > MAX_STEP_REGEX_QUANTIFIERS) return false
+			if (quant.isUnbounded) {
+				if (groupStack.length > 0) {
+					groupStack[groupStack.length - 1].hasQuantifier = true
+				}
+				if (prevUnboundedAtom !== null && atomsMayOverlap(prevUnboundedAtom, atom)) {
+					return false
+				}
+				prevUnboundedAtom = atom
+			} else if (!quant.isOptional) {
+				prevUnboundedAtom = null
+			}
+			return quant.endIdx
+		}
+		prevUnboundedAtom = null
+		return nextIdx
 	}
 
 	let i = 0
@@ -632,14 +692,32 @@ export function isSafeStepRegex(pattern: string): boolean {
 				if ((next >= '1' && next <= '9') || next === 'k') {
 					return false
 				}
+				const isEscapeClass = next === 'w' || next === 'W' || next === 'd' || next === 'D' || next === 's' || next === 'S'
+				const isAnchorEscape = next === 'b' || next === 'B'
+				if (isAnchorEscape) {
+					i += 2
+					continue
+				}
+				const atom: IAtom = isEscapeClass
+					? { kind: 'escape', value: next }
+					: { kind: 'literal', value: next }
+				const nextIdx = consumeAtom(atom, i + 2)
+				if (nextIdx === false) return false
+				i = nextIdx
+				continue
 			}
 			i += 2
-			prevTokenWasUnboundedWildcard = false
 			continue
 		}
 
 		if (inCharClass) {
-			if (ch === ']') inCharClass = false
+			if (ch === ']') {
+				inCharClass = false
+				const nextIdx = consumeAtom({ kind: 'charclass', value: '[]' }, i + 1)
+				if (nextIdx === false) return false
+				i = nextIdx
+				continue
+			}
 			i++
 			continue
 		}
@@ -647,7 +725,6 @@ export function isSafeStepRegex(pattern: string): boolean {
 		if (ch === '[') {
 			inCharClass = true
 			i++
-			prevTokenWasUnboundedWildcard = false
 			continue
 		}
 
@@ -664,7 +741,7 @@ export function isSafeStepRegex(pattern: string): boolean {
 			}
 			groupStack.push({ hasQuantifier: false, hasAlternation: false, hasLookaround: isLookaround })
 			i++
-			prevTokenWasUnboundedWildcard = false
+			prevUnboundedAtom = null
 			continue
 		}
 
@@ -682,14 +759,21 @@ export function isSafeStepRegex(pattern: string): boolean {
 				) {
 					return false
 				}
+				if (quant.isUnbounded && prevUnboundedAtom !== null) {
+					return false
+				}
 				if (groupStack.length > 0) {
 					const parent = groupStack[groupStack.length - 1]
 					parent.hasQuantifier = true
 					if (closed?.hasAlternation) parent.hasAlternation = true
 					if (closed?.hasLookaround) parent.hasLookaround = true
 				}
+				if (quant.isUnbounded) {
+					prevUnboundedAtom = { kind: 'group', value: '()' }
+				} else if (!quant.isOptional) {
+					prevUnboundedAtom = null
+				}
 				i = quant.endIdx
-				prevTokenWasUnboundedWildcard = quant.isUnbounded
 				continue
 			}
 			if (closed && groupStack.length > 0) {
@@ -699,7 +783,7 @@ export function isSafeStepRegex(pattern: string): boolean {
 				if (closed.hasLookaround) parent.hasLookaround = true
 			}
 			i++
-			prevTokenWasUnboundedWildcard = false
+			prevUnboundedAtom = null
 			continue
 		}
 
@@ -708,31 +792,20 @@ export function isSafeStepRegex(pattern: string): boolean {
 				groupStack[groupStack.length - 1].hasAlternation = true
 			}
 			i++
-			prevTokenWasUnboundedWildcard = false
+			prevUnboundedAtom = null
 			continue
 		}
 
-		const quant = readQuantifierAt(i)
-		if (quant) {
-			if (!quant.valid) return false
-			totalQuantifiers++
-			if (totalQuantifiers > MAX_STEP_REGEX_QUANTIFIERS) return false
-			if (groupStack.length > 0 && quant.isUnbounded) {
-				groupStack[groupStack.length - 1].hasQuantifier = true
-			}
-			if (quant.isUnbounded && prevTokenWasUnboundedWildcard) {
-				return false
-			}
-			const prevChar = i > 0 ? pattern[i - 1] : ''
-			prevTokenWasUnboundedWildcard = quant.isUnbounded && prevChar === '.'
-			i = quant.endIdx
+		if (ch === '^' || ch === '$') {
+			i++
+			prevUnboundedAtom = null
 			continue
 		}
 
-		if (ch !== '.') {
-			prevTokenWasUnboundedWildcard = false
-		}
-		i++
+		const atom: IAtom = ch === '.' ? { kind: 'wildcard', value: '.' } : { kind: 'literal', value: ch }
+		const nextIdx = consumeAtom(atom, i + 1)
+		if (nextIdx === false) return false
+		i = nextIdx
 	}
 
 	return true
@@ -860,10 +933,16 @@ export function analyzeTestFile(
 	relPath: string,
 	content: string,
 	root?: string,
-	packageCache?: Map<string, string>
+	packageCache?: Map<string, string>,
+	options?: { deadlineMs?: number }
 ): ITestFileFact {
+	const deadlineMs = options?.deadlineMs
 	const workspaceRunners = detectWorkspaceTestRunners(root, packageCache)
 	const { testKind, runner } = classifyTestFile(relPath, content, workspaceRunners)
+
+	if (deadlineMs !== undefined && Date.now() >= deadlineMs) {
+		return { testKind, runner }
+	}
 
 	if (testKind === 'bdd') {
 		return {

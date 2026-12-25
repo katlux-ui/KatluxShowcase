@@ -22,6 +22,15 @@ const BIN_ENTRYPOINTS = [
 	}
 ]
 
+const CLI_BIN_ENTRYPOINTS = [
+	{
+		name: '@katlux/mcp-workflow (katlux-tasks)',
+		path: resolve(REPO_ROOT, 'packages/katlux-mcp-workflow/bin/katlux-tasks.mjs')
+	}
+]
+
+const ALL_BIN_ENTRYPOINTS = [...BIN_ENTRYPOINTS, ...CLI_BIN_ENTRYPOINTS]
+
 describe('MCP server bin entrypoints ESM URL handling', () => {
 	const tempDirs: string[] = []
 
@@ -38,11 +47,11 @@ describe('MCP server bin entrypoints ESM URL handling', () => {
 		tempDirs.length = 0
 	})
 
-	it.each(BIN_ENTRYPOINTS)('$name bin entrypoint converts resolved target path with pathToFileURL before import()', ({ path }) => {
+	it.each(ALL_BIN_ENTRYPOINTS)('$name bin entrypoint converts resolved target path with pathToFileURL before import()', ({ path }) => {
 		const source = readFileSync(path, 'utf-8')
 		expect(source).toContain('pathToFileURL')
 		expect(source).toMatch(/import\s*\(\s*pathToFileURL\([^)]+\)\.href\s*\)/)
-		expect(source).not.toMatch(/import\s*\(\s*(?:distPath|resolve\()/)
+		expect(source).not.toMatch(/import\s*\(\s*(?:distPath|targetPath|resolve\()/)
 	})
 
 	it('rejects raw Windows drive-letter paths in Node ESM import() with ERR_UNSUPPORTED_ESM_URL_SCHEME and succeeds via pathToFileURL', () => {

@@ -168,17 +168,17 @@ describe('DEBT-036: Crypto & Search Hardening (PBKDF2, AAD, HMAC Framing, Normal
 			const parsedMs1960 = parseDateValue(ms1960)
 			expect(parsedMs1960).not.toBeNull()
 			expect(parsedMs1960!.toISOString()).toBe('1960-01-01T00:00:00.000Z')
-			expect(computeDateBucket(ms1960, 'month')).toBe('1960-01')
+			expect(computeDateBucket(ms1960, 'month', { sensitivity: 'standard' })).toBe('1960-01')
 
 			// 1960-01-01T00:00:00.000Z in seconds
 			const sec1960 = -315619200
 			expect(parseDateValue(sec1960)!.toISOString()).toBe('1960-01-01T00:00:00.000Z')
-			expect(computeDateBucket(sec1960, 'month')).toBe('1960-01')
+			expect(computeDateBucket(sec1960, 'month', { sensitivity: 'standard' })).toBe('1960-01')
 
 			// Pre-1973 / post-1966 ms boundary timestamps (1971-01-01 & 1968-01-01)
 			const ms1971 = Date.UTC(1971, 0, 1) // 31_536_000_000
 			expect(parseDateValue(ms1971)!.toISOString()).toBe('1971-01-01T00:00:00.000Z')
-			expect(computeDateBucket(Date.UTC(1968, 0, 1), 'year')).toBe('1968')
+			expect(computeDateBucket(Date.UTC(1968, 0, 1), 'year', { sensitivity: 'standard' })).toBe('1968')
 
 			// Positive modern seconds vs ms timestamps (2023-11-14T22:13:20.000Z)
 			expect(parseDateValue(1700000000)!.toISOString()).toBe('2023-11-14T22:13:20.000Z')
@@ -190,12 +190,12 @@ describe('DEBT-036: Crypto & Search Hardening (PBKDF2, AAD, HMAC Framing, Normal
 			// Without timezone offset -> strictly UTC regardless of local machine TZ
 			expect(parseDateValue('2023-05-15 00:30:00')!.toISOString()).toBe('2023-05-15T00:30:00.000Z')
 			expect(parseDateValue('2023-05-15T00:30:00')!.toISOString()).toBe('2023-05-15T00:30:00.000Z')
-			expect(computeDateBucket('2023-05-15 00:30:00', 'day', { allowNarrowGranularity: true })).toBe('2023-05-15')
-			expect(computeDateBucket('2023-05-01 00:30:00', 'month')).toBe('2023-05')
+			expect(computeDateBucket('2023-05-15 00:30:00', 'day', { sensitivity: 'standard', allowNarrowGranularity: true })).toBe('2023-05-15')
+			expect(computeDateBucket('2023-05-01 00:30:00', 'month', { sensitivity: 'standard' })).toBe('2023-05')
 
 			// Explicit positive offset shifts into prior UTC calendar day as expected
 			expect(parseDateValue('2023-05-15T00:30:00+03:00')!.toISOString()).toBe('2023-05-14T21:30:00.000Z')
-			expect(computeDateBucket('2023-05-15T00:30:00+03:00', 'day', { allowNarrowGranularity: true })).toBe('2023-05-14')
+			expect(computeDateBucket('2023-05-15T00:30:00+03:00', 'day', { sensitivity: 'standard', allowNarrowGranularity: true })).toBe('2023-05-14')
 			warnSpy.mockRestore()
 
 			// Stage 2 filterLogic date comparison also treats naive datetime as UTC
@@ -237,13 +237,13 @@ describe('DEBT-036: Crypto & Search Hardening (PBKDF2, AAD, HMAC Framing, Normal
 		it('sorts pre-encrypted shadow-bucketed rows mathematically in sortData, CFlatClientDataProvider, and CTreeClientDataProvider', async () => {
 			const dataKey = CKeyManager.randomBytes(32)
 			const cipher = new CWebCryptoEncryptionProvider(dataKey)
-			const config = { type: 'stepped' as const, step: 25000, allowSensitiveBucket: true }
+			const config = { type: 'stepped' as const, step: 25000, sensitivity: 'financial' as const, allowSensitiveBucket: true }
 
 			// Plain sortData usage on bucket values
 			const bucketRows = [
-				{ id: 1, salary_bucket: computeSteppedBucket(110000, 25000) },
-				{ id: 2, salary_bucket: computeSteppedBucket(30000, 25000) },
-				{ id: 3, salary_bucket: computeSteppedBucket(12000, 25000) }
+				{ id: 1, salary_bucket: computeSteppedBucket(110000, 25000, 0, { sensitivity: 'financial', allowSensitiveBucket: true }) },
+				{ id: 2, salary_bucket: computeSteppedBucket(30000, 25000, 0, { sensitivity: 'financial', allowSensitiveBucket: true }) },
+				{ id: 3, salary_bucket: computeSteppedBucket(12000, 25000, 0, { sensitivity: 'financial', allowSensitiveBucket: true }) }
 			]
 			const sortedAsc = sortData([{ field: 'salary_bucket', direction: 'asc' }], bucketRows, {
 				rangeBuckets: { salary_bucket: config }
@@ -264,7 +264,7 @@ describe('DEBT-036: Crypto & Search Hardening (PBKDF2, AAD, HMAC Framing, Normal
 				id: r.id,
 				parentId: r.parentId,
 				salary: await cipher.encryptField(r.salary, { recordId: r.id, fieldName: 'salary' }),
-				salary_bucket: computeSteppedBucket(r.salary, 25000)
+				salary_bucket: computeSteppedBucket(r.salary, 25000, 0, { sensitivity: 'financial', allowSensitiveBucket: true })
 			})))
 
 			const flatDp = new CFlatClientDataProvider({

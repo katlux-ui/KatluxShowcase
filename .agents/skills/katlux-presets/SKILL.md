@@ -416,6 +416,8 @@ npm install @katlux/preset-modern@alpha
 npm install @katlux/preset-dark@alpha
 ```
 
+Both preset packages export package-level types (including `ModuleOptions` and, for `@katlux/preset-modern`, component props/emits contracts) from their root `types.ts` via `@katlux/preset-modern/types` and `@katlux/preset-dark/types`.
+
 ---
 
 ## Custom Layout Presets & Dynamic Slot Forwarding (`KLayout`)

@@ -20,6 +20,9 @@ import type {
 	IVerifyAndPinResult,
 	IBlindIndexKeyring,
 	IBlindIndexOptions,
+	IParsedBlindIndexScheme,
+	IAssertBlindIndexSchemeOptions,
+	IVerifyRowBlindIndexSchemeOptions,
 	TKeyProvider
 } from './types'
 import * as km from './keyManager'
@@ -259,5 +262,29 @@ export class CKeyManager {
 
 	static computeBlindIndexSchemeId(options?: IBlindIndexSchemeOptions): string {
 		return km.computeBlindIndexSchemeId(options)
+	}
+
+	static assertSupportedBlindIndexFraming(framing: unknown): void {
+		km.assertSupportedBlindIndexFraming(framing)
+	}
+
+	static parseBlindIndexSchemeId(schemeId: unknown): IParsedBlindIndexScheme | null {
+		return km.parseBlindIndexSchemeId(schemeId)
+	}
+
+	static assertValidBlindIndexSchemeId(
+		schemeId: unknown,
+		expectedSchemeId?: string,
+		context?: IAssertBlindIndexSchemeOptions
+	): IParsedBlindIndexScheme {
+		return km.assertValidBlindIndexSchemeId(schemeId, expectedSchemeId, context)
+	}
+
+	static verifyRowBlindIndexScheme(
+		row: unknown,
+		field: string,
+		options?: IVerifyRowBlindIndexSchemeOptions
+	): void {
+		km.verifyRowBlindIndexScheme(row, field, options)
 	}
 }

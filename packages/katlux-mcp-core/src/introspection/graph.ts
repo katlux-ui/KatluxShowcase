@@ -14,11 +14,11 @@ import type {
 	IStyleDiagnostic,
 	IStyleRefLocation,
 	IWorkspaceIndex,
+	IWorkspaceEnricher,
 	IGraphPatchDelta,
 	IGraphPatchResult,
 	TConfidence
-} from './types.js'
-import type { IWorkspaceEnricher } from '../plugin/types.js'
+} from '@katlux/mcp-core/types'
 import { linkTestAndBddEdges, linkTestAndBddEdgesForFiles } from './analyzers/testAnalyzer.js'
 import { matchApiRoute } from './analyzers/routeAnalyzer.js'
 import { extractExternalPackageName, isWorkspaceManifestPath } from './scanner/packageManifest.js'

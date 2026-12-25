@@ -1,16 +1,27 @@
-# [TASK-029-6] Domain-Separated Key Derivation Helper (`CKeyManager.deriveAuthAndEncryptionKeys`)
+# [TASK-029-06] Domain-Separated Key Derivation Helper (`CKeyManager.deriveAuthAndEncryptionKeys`)
 
-- **Status**: `[x] COMPLETED`
+- **Status**: `[ ] TODO`
 - **Priority**: `P3 (Low / Optional)`
-- **Parent Epic**: [`TASK-029`](./TASK-029-rogue-admin-crypto-hardening-epic.md)
 - **Target Milestone**: `v0.3.0-alpha`
 - **Component / Package**: `@katlux/providers` (`CKeyManager.ts`, `types.ts`)
+- **Parent Task**: `TASK-029`
 - **Assignee**: Unassigned
-- **Source Reference**: Security Review Item K6
 
 ---
 
-## Rogue-Admin Threat Model & Gaps Closed
+## 1. Objective
+
+_No objective provided._
+
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Rogue-Admin Threat Model & Gaps Closed
 
 In zero-knowledge and end-to-end encrypted client architectures:
 - Users log in using a single human password or passphrase.
@@ -23,7 +34,7 @@ In zero-knowledge and end-to-end encrypted client architectures:
 
 ---
 
-## Technical Specification & API Changes
+## 4. Technical Specification & API Changes
 
 ### Method Signature (`CKeyManager.ts`)
 ```typescript
@@ -66,16 +77,18 @@ export class CKeyManager {
 
 ---
 
-## Acceptance Criteria
+## 5. Verification
+
+- Test file: `packages/katlux-providers/services/EncryptionProvider/CKeyManager.spec.ts`
+- Command: `npx vitest run packages/katlux-providers/services/EncryptionProvider/CKeyManager.spec.ts`
+
+---
+
+## 6. Acceptance Criteria
+
 - [x] `deriveAuthAndEncryptionKeys()` derives both an `authKey` and an `encryptionKey` from a single password input.
 - [x] The derived keys are mathematically independent (assert distinct raw key bytes).
 - [x] Intermediate master key buffer is zeroized in memory immediately following derivation.
 - [x] Generates a cryptographically secure 16-byte salt when `salt` is not provided, returning it as Base64.
 - [x] Both keys are functional in their respective crypto algorithms (e.g. `authKey` for HMAC/import, `encryptionKey` for AES-GCM encrypt/decrypt).
 - [x] Unit tests in `packages/katlux-providers/services/EncryptionProvider/CKeyManager.spec.ts`.
-
----
-
-## Verification
-- Test file: `packages/katlux-providers/services/EncryptionProvider/CKeyManager.spec.ts`
-- Command: `npx vitest run packages/katlux-providers/services/EncryptionProvider/CKeyManager.spec.ts`

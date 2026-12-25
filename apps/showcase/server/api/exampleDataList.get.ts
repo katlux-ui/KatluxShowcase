@@ -1,12 +1,15 @@
 import { type IDataFilter, type IDataResult, type IDataSort, type TDataRow, CServerSessionCache, useFilterLogic, useSortLogic } from '@katlux/providers'
 import { globalStorage } from '../utils/memoryStorage';
 import { generateETag } from '../utils/hash';
+import { createGetOnlyCacheOptions, hasBustQueryParam } from '../utils/nitroCache';
 
 const { filterData } = useFilterLogic()
 const { sortData } = useSortLogic()
 
+const DEFAULT_ROW_COUNT = 200
+
 // Generate data rows function
-const _generateRows = (size: number = 1000) => {
+const _generateRows = (size: number = DEFAULT_ROW_COUNT) => {
 	const firstNames = [
 		'John',
 		'Jane',
@@ -217,7 +220,10 @@ const _generateRows = (size: number = 1000) => {
 	for (let i = 1; i <= size; i++) {
 		let firstName: string
 		let lastName: string
-		if (i === 2) {
+		if (i === 1) {
+			firstName = 'Alice'
+			lastName = 'Anderson'
+		} else if (i === 2) {
 			firstName = 'Aaron'
 			lastName = 'Adams'
 		} else {
@@ -241,31 +247,32 @@ const _generateRows = (size: number = 1000) => {
 	return dataRows
 }
 
-globalStorage.datatable = _generateRows(1000);
-
-export default defineEventHandler(async (event) => {
+export default defineCachedEventHandler(async (event) => {
 	const query = getQuery(event)
+	const shouldBust = hasBustQueryParam(event)
 	const cacheKey = '/api/exampleDataList' + JSON.stringify(query)
 
 	let resultData: IDataResult | null = null
 
 	// Safe cache lookup (compatible with Cloudflare stateless environments)
-	try {
-		const cacheProvider = CServerSessionCache.getInstance()
-		if (cacheProvider) {
-			const cacheData = await cacheProvider.get(cacheKey, event)
-			if (cacheData) {
-				resultData = cacheData as IDataResult
+	if (!shouldBust) {
+		try {
+			const cacheProvider = CServerSessionCache.getInstance()
+			if (cacheProvider) {
+				const cacheData = await cacheProvider.get(cacheKey, event)
+				if (cacheData) {
+					resultData = cacheData as IDataResult
+				}
 			}
+		} catch (e) {
+			console.warn('[API] exampleDataList.get - Cache lookup skipped:', e)
 		}
-	} catch (e) {
-		console.warn('[API] exampleDataList.get - Cache lookup skipped:', e)
 	}
 
 	if (!resultData) {
-		// Ensure data exists (lazy initialization for stateless/serverless Cloudflare workers)
+		// Ensure data exists (lazy initialization avoids cold-start CPU work on imports and cache hits)
 		if (!globalStorage.datatable || globalStorage.datatable.length === 0) {
-			globalStorage.datatable = _generateRows(1000)
+			globalStorage.datatable = _generateRows(DEFAULT_ROW_COUNT)
 		}
 
 		// Parse optional parameters safely
@@ -338,13 +345,15 @@ export default defineEventHandler(async (event) => {
 			} as IDataResult
 		}
 
-		try {
-			const cacheProvider = CServerSessionCache.getInstance()
-			if (cacheProvider) {
-				await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+		if (!shouldBust) {
+			try {
+				const cacheProvider = CServerSessionCache.getInstance()
+				if (cacheProvider) {
+					await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+				}
+			} catch (e) {
+				console.warn('[API] exampleDataList.get - Cache set skipped:', e)
 			}
-		} catch (e) {
-			console.warn('[API] exampleDataList.get - Cache set skipped:', e)
 		}
 	}
 
@@ -355,9 +364,9 @@ export default defineEventHandler(async (event) => {
 	setResponseHeader(
 		event,
 		'Cache-Control',
-		query.bust ? 'no-store' : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
+		shouldBust ? 'no-store' : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
 	)
 
 	return resultData
-})
+}, createGetOnlyCacheOptions('exampleDataList'))
 

@@ -127,10 +127,10 @@ describe('Encrypted Search Edge Cases', () => {
 				key: AES_KEY,
 				fields: ['createdAt', 'orderTotal'],
 				rangeBuckets: {
-					createdAt: { type: 'date', granularity: 'month' }
+					createdAt: { type: 'date', granularity: 'month', sensitivity: 'standard' }
 				},
 				shadowBuckets: {
-					orderTotal: { type: 'stepped', step: 25000, min: 0, max: 250000 }
+					orderTotal: { type: 'stepped', step: 25000, min: 0, max: 250000, sensitivity: 'standard' }
 				}
 			}
 
@@ -197,7 +197,7 @@ describe('Encrypted Search Edge Cases', () => {
 				fields: ['ssn', 'createdAt'],
 				blindIndexFields: ['ssn'],
 				rangeBuckets: {
-					createdAt: { type: 'date', granularity: 'quarter' }
+					createdAt: { type: 'date', granularity: 'quarter', sensitivity: 'standard' }
 				}
 			}
 
@@ -238,13 +238,16 @@ describe('Encrypted Search Edge Cases', () => {
 			).rejects.toThrow(/ERR_ENCRYPTED_SORT_UNSUPPORTED/)
 			expect(treeSpy).not.toHaveBeenCalled()
 
-			// Range-bucketed field rewritten to bucket column; plaintext field preserved
+			// Range-bucketed field rewritten to bucket column and sent via POST JSON body; plaintext field preserved
 			await (flatProvider as any).pageDataHandler(1, 10, null, [
 				{ field: 'createdAt', direction: 'desc' },
 				{ field: 'id', direction: 'asc' }
 			])
 			expect(flatSpy).toHaveBeenCalledTimes(1)
-			expect((flatSpy.mock.calls[0] as any)[1].query.sortList).toEqual([
+			const flatSortOpts = (flatSpy.mock.calls[0] as any)[1]
+			expect(flatSortOpts.method).toBe('POST')
+			expect(flatSortOpts.query).toBeUndefined()
+			expect(flatSortOpts.body.sortList).toEqual([
 				{ field: 'createdAt_bucket', direction: 'desc' },
 				{ field: 'id', direction: 'asc' }
 			])
@@ -257,7 +260,10 @@ describe('Encrypted Search Edge Cases', () => {
 				treeParams
 			)
 			expect(treeSpy).toHaveBeenCalledTimes(1)
-			expect((treeSpy.mock.calls[0] as any)[1].query.sortList).toEqual([
+			const treeSortOpts = (treeSpy.mock.calls[0] as any)[1]
+			expect(treeSortOpts.method).toBe('POST')
+			expect(treeSortOpts.query).toBeUndefined()
+			expect(treeSortOpts.body.sortList).toEqual([
 				{ field: 'createdAt_bucket', direction: 'asc' }
 			])
 		})
@@ -401,7 +407,7 @@ describe('Encrypted Search Edge Cases', () => {
 		})
 
 		it('handles == null, != null, in/nin with null on range-bucket-only fields without requiring bounds', async () => {
-			const bucketCfg = { type: 'stepped' as const, step: 25000 }
+			const bucketCfg = { type: 'stepped' as const, step: 25000, sensitivity: 'standard' as const }
 			const rows = [
 				{ id: 1, orderTotal: 50000, orderTotal_bucket: computeRangeBucketUnchecked(50000, bucketCfg) },
 				{ id: 2, orderTotal: 60000, orderTotal_bucket: computeRangeBucketUnchecked(60000, bucketCfg) },
@@ -502,7 +508,7 @@ describe('Encrypted Search Edge Cases', () => {
 					fields: ['email', 'orderTotal'],
 					blindIndexFields: ['email'],
 					rangeBuckets: {
-						orderTotal: { type: 'stepped', step: 25000, min: 0, max: 200000 }
+						orderTotal: { type: 'stepped', step: 25000, min: 0, max: 200000, sensitivity: 'standard' }
 					}
 				}
 			})

@@ -377,6 +377,7 @@ describe('KPagination currentPage highlight regression', () => {
       global: {
         components: { KPagination, KButton },
         stubs: {
+          KGrid: { render(this: any) { return h('div', this.$slots.default?.()) } },
           KCheckbox: true,
           KIcon: true,
           KBulkActions: true,
@@ -392,6 +393,10 @@ describe('KPagination currentPage highlight regression', () => {
     expect(pagination.classes()).toContain('k-pagination')
     expect(pagination.findAll('li.nav-page').length).toBeGreaterThan(0)
     expect(pagination.find('li.nav-page.is-active').text()).toBe('1')
+
+    await flushPromises()
+    tableWrapper.unmount()
+    await flushPromises()
   })
 })
 

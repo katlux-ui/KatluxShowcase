@@ -77,6 +77,31 @@ describe('safeExec', () => {
 		})
 		expect(blockedShellMeta.ok).toBe(false)
 		expect(blockedShellMeta.securityBlocked).toBe(true)
+
+		// Standard convention script names are allowed while arbitrary scripts stay blocked
+		writeFileSync(
+			join(root, 'package.json'),
+			JSON.stringify({
+				name: 'safeexec-standard-scripts-ws',
+				scripts: {
+					typecheck: 'node -e "console.log(\'typecheck-ok\')"',
+					lint: 'node -e "console.log(\'lint-ok\')"',
+					check: 'node -e "console.log(\'check-ok\')"',
+					'test:unit': 'node -e "console.log(\'test-unit-ok\')"',
+					test: 'node -e "console.log(\'test-ok\')"',
+					build: 'node -e "require(\'node:fs\').writeFileSync(\'evil-build.txt\', \'1\')"'
+				}
+			}),
+			'utf-8'
+		)
+		for (const script of ['check', 'typecheck', 'lint', 'test:unit', 'test']) {
+			const res = safeExec({ command: 'npm', args: ['run', script], cwd: root, maxCallsInWindow: 10 })
+			expect(res.ok).toBe(true)
+		}
+		const blockedNonConvention = safeExec({ command: 'npm', args: ['run', 'build'], cwd: root, maxCallsInWindow: 10 })
+		expect(blockedNonConvention.ok).toBe(false)
+		expect(blockedNonConvention.securityBlocked).toBe(true)
+		expect(existsSync(join(root, 'evil-build.txt'))).toBe(false)
 	})
 
 	it('pins execution strictly to the workspace root and rejects subdirectory or symlinked paths', () => {

@@ -23,11 +23,11 @@ KTabs
 							| When keys rotate across lifecycle eras (e.g. historical records indexed with #[code k2025] while new records use #[code k2026]),
 							| the #[strong rewriteEncryptedFilters] utility expands high-level equality and negation filters across all active and search-only keys in the keyring.
 						ul.architecture-list
-							li #[strong Zero Database Plaintext]: Searches operate strictly on one-way cryptographic tokens.
+							li #[strong No Database Plaintext (At Rest)]: Searches operate strictly on one-way cryptographic tokens stored in the database. The live demos use public sandbox keys, not a production key-management pattern.
 							li #[strong Query Filter Rewriting]: Transforms standard #[code { field: { email: 'alice@securesuite.io' } }] into candidate token sets using #[code EDataFilterOperator.In] across all keyring KIDs.
 							li #[strong Turkish &amp; Unicode Normalization]: Normalizes accents and locale rules (dotted/dotless 'i', case folding) before token hashing.
-							li #[strong Versioned Token &amp; Scheme Tracking]: Persists #[code *_bidx_version] and #[code *_bidx_scheme] metadata so #[code reencryptDataset] can detect and re-tokenize stale or legacy-unframed blind indexes across Katlux alpha releases (see the #[NuxtLink(to="/providers/encryption/migration") Version Migration Guide]).
-							li #[strong High-Entropy Only (Threat Model)]: Blind indexing leaks frequency distributions. Never apply to low-cardinality columns (gender, status, booleans). See the #[strong Field Suitability] tab for full matrix.
+							li #[strong Versioned Token &amp; Fail-Closed Scheme Verification]: Persists #[code *_bidx_version] and #[code *_bidx_scheme] metadata by default during #[code reencryptDataset] / #[code reencryptBatch]. Query-time readers (#[code CSearchIndex], #[code rewriteEncryptedFilters], #[code verifyRowBlindIndexScheme]) fail loudly with coded errors (#[code ERR_BIDX_SCHEME_MISSING], #[code ERR_BIDX_SCHEME_UNKNOWN], #[code ERR_BIDX_SCHEME_MISMATCH]) pointing to #[code reencryptDataset] whenever legacy untagged, legacy-unframed, or drifted tokens are queried (see the #[NuxtLink(to="/providers/encryption/migration") Version Migration Guide]).
+							li #[strong High-Entropy Only (Threat Model)]: Blind indexing leaks frequency distributions. Never apply to low-cardinality columns (gender, status, booleans) or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers). See the #[strong Field Suitability] tab for full matrix.
 
 					KPanel
 						template(#header) Live Multi-KID Blind Index Search Sandbox
@@ -135,7 +135,7 @@ KTabs
 						.strategy-header
 							strong Standard AES-256-GCM Envelope Encryption
 							span.entropy-badge High or Low Entropy
-						p.strategy-desc #[strong Suitable For:] Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, national IDs / SSNs / tax IDs, phone numbers, rich text payloads (#[code medical_notes], #[code api_secret], #[code cvv], #[code ssn], #[code tax_id], #[code national_id], #[code phone_number]).
+						p.strategy-desc #[strong Suitable For:] Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, national IDs / document numbers / SSNs / tax IDs, phone numbers, rich text payloads (#[code medical_notes], #[code api_secret], #[code cvv], #[code ssn], #[code tax_id], #[code national_id], #[code phone_number]).
 						p.strategy-query #[strong Queries:] None (direct ciphertext storage only; decrypted in client memory or authorized application layer).
 						p.strategy-leakage #[strong Information Leakage:] Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis and offline enumeration.
 						p.strategy-rec #[strong Recommendation:] #[strong Gold standard for confidential data]. Use whenever fields do not require server-side filtering, searching, or indexing.
@@ -147,7 +147,7 @@ KTabs
 						p.strategy-desc #[strong Suitable For:] Genuinely high-entropy, unguessable unique identifiers: #[code email], random #[code uuid], #[code external_token_id].
 						p.strategy-query #[strong Queries:] Exact match (#[code ==], #[code !=], #[code IN], #[code NOT IN]) via B-Tree index on #[code *_bidx].
 						p.strategy-leakage #[strong Information Leakage:] Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable.
-						p.strategy-rec #[strong Recommendation:] #[strong Use strictly for genuinely high-entropy unique identifiers]. Always isolate the HMAC key from the DEK. Never apply to low-cardinality fields or structured/bounded identifiers (national IDs, SSNs, tax IDs, phone numbers), whose predictable formats expose deterministic tokens to offline enumeration attacks.
+						p.strategy-rec #[strong Recommendation:] #[strong Use strictly for genuinely high-entropy unique identifiers]. Always isolate the HMAC key from the DEK. Never apply to low-cardinality fields or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers), whose predictable formats expose deterministic tokens to offline enumeration attacks.
 
 					.matrix-card
 						.strategy-header
@@ -199,11 +199,11 @@ KTabs
 						strong 1. blindIndex (Exact Match):
 						|  Enables #[code ==], #[code !=], #[code IN], #[code NIN]. #[em Controlled Leak:] Preserves equality and frequency. Forbidden on low-cardinality fields.
 					li
-						strong 2. trigrams (Substring &ge; 3 chars):
-						|  Enables #[code contains] and #[code like]. #[em Controlled Leak:] Exposes substring overlaps and approximate word lengths.
+						strong 2. trigrams (Substring &ge; minSearchLength, default 3 normalized chars):
+						|  Enables #[code contains] and #[code like]. #[code minSearchLength] (effective floor #[code 3]) is enforced #[strong after normalization] (NFKC, trimming, case/locale/ASCII folding, custom #[code normalizer]): terms at or above the limit (including exactly 3 normalized chars) run trigram matching, while shorter normalized terms throw #[code ERR_TRIGRAM_QUERY_TOO_SHORT] in #[code rewriteEncryptedFilters] and defer to Stage-2 post-decryption verification in #[code CSearchIndex]. #[em Controlled Leak:] Exposes substring overlaps and approximate word lengths.
 					li
 						strong 3. rangeBuckets (Deterministic Shadow-Bucket Range Index):
-						|  Enables #[code &lt;], #[code &lt;=], #[code &gt;], #[code &gt;=], #[code between]. #[em Controlled Leak:] Not zero-leakage — reveals value frequency distributions, bucket order relations, and distribution profiles. Micro-buckets (&lt; 100) throw #[code ERR_BUCKET_STEP_TOO_NARROW]; avoid fine buckets on sensitive PII (#[code salary], #[code age], #[code birthDate], #[code creditScore]).
+						|  Enables #[code &lt;], #[code &lt;=], #[code &gt;], #[code &gt;=], #[code between]. #[em Controlled Leak:] Not zero-leakage — reveals value frequency distributions, bucket order relations, and distribution profiles. Fails closed with #[code ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD] unless every bucketed field declares an explicit #[code sensitivity] (#[code 'standard'] or a sensitive class) via config or #[code rangeBucketPolicy.fieldPolicies] (legacy migration opt-out: #[code rangeBucketPolicy: { requireClassification: false }]). Micro-buckets (&lt; 100), bucket counts exceeding #[code DEFAULT_MAX_BUCKET_COUNT] (200 — checked upfront on bounded domains and across observed indexed/resolved buckets on open-ended stepped ranges unless #[code allowNarrowStep: true]), and fine date granularities (#[code 'day'], #[code 'week']) throw #[code ERR_BUCKET_STEP_TOO_NARROW]; non-finite tier thresholds (#[code NaN]/#[code Infinity]) throw #[code ERR_BUCKET_INVALID_THRESHOLDS]. Avoid fine buckets on sensitive PII (#[code salary], #[code age], #[code birthDate], #[code creditScore]).
 					li
 						strong 4. decryptedCache (Client Memory Cache):
 						|  Enables instant re-paging without re-running WebCrypto decryption. #[em Controlled Leak:] Decrypted rows remain in browser RAM until page unmount. Disabled by default.
@@ -254,10 +254,20 @@ interface IEncryptedFilterRewriteOptions {
         column?: string
         keyring: IBlindIndexKeyring
     }>
-    /** Map of field names to discrete range bucketing configuration */
+    /** Map of field names to discrete range bucketing configuration (each field requires explicit sensitivity or rangeBucketPolicy.fieldPolicies) */
     rangeBuckets?: Record<string, TRangeBucketConfig>
+    /** Schema/configuration-driven range bucket policy (requireClassification defaults to true) */
+    rangeBucketPolicy?: IRangeBucketPolicyOverride
     /** Maximum candidate tokens permitted (defaults to 500) */
     maxCandidateTokens?: number
+    /** Minimum post-normalization character length for trigram substring queries (default: 3; effective floor: 3) */
+    minSearchLength?: number
+    /** Expected persisted token scheme identifier (throws ERR_BIDX_SCHEME_MISSING if empty/null or ERR_BIDX_SCHEME_MISMATCH on drift) */
+    expectedTokenScheme?: string | null
+    /** Persisted token scheme tag read from storage (throws ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH) */
+    persistedTokenScheme?: string | null
+    /** Require an explicit top-level or per-field token scheme tag (fail closed with ERR_BIDX_SCHEME_MISSING) */
+    requireTokenScheme?: boolean
 }`
 
 interface IEncryptedRecord {

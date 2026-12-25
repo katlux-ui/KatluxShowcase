@@ -10,7 +10,7 @@ import type {
 	IPackageManifestFact,
 	IPackageScriptFact,
 	TPackageDependencyKind
-} from '../types.js'
+} from '@katlux/mcp-core/types'
 
 type TManifestSection = TPackageDependencyKind | 'scripts'
 

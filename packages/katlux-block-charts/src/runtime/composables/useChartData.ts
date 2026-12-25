@@ -1,28 +1,7 @@
-import { shallowRef, ref, watch, onMounted, onUnmounted, onScopeDispose, getCurrentScope, getCurrentInstance, isRef, type Ref, type ShallowRef } from 'vue'
+import { shallowRef, ref, watch, onMounted, onUnmounted, onScopeDispose, getCurrentScope, getCurrentInstance, isRef, type Ref } from 'vue'
 import type { ADataProvider } from '@katlux/providers'
 import { unwrapMaybeRef } from './chartUtils'
-import type { IChartDataProvider, IChartProviderInternal, TChartRecord } from '../types/chart'
-
-export interface IChartDataContext<T = TChartRecord> {
-	items: ShallowRef<T[]>
-	loading: Ref<boolean>
-	error: Ref<string | null>
-	reload: () => Promise<void>
-}
-
-export interface IUseChartDataOptions {
-	/**
-	 * When true (default for server providers with `fetchAll()`), automatically requests
-	 * the full unpaginated dataset from server providers (e.g. by invoking `provider.fetchAll()`).
-	 * Accepts a static boolean, Ref<boolean>, or getter `() => boolean`.
-	 * Set to `false` to opt out and use paginated data only.
-	 */
-	fetchAll?: boolean | Ref<boolean> | (() => boolean)
-	/**
-	 * Optional callback invoked when the resolved error state changes (or starts non-null).
-	 */
-	onError?: (error: string | null) => void
-}
+import type { IChartDataContext, IChartDataProvider, IChartProviderInternal, IUseChartDataOptions, TChartRecord } from '../../../types'
 
 /**
  * Strips `undefined`/`null` holes from sparse arrays (e.g. on-demand batch buffers)
@@ -50,13 +29,15 @@ function compactSparseRows<T>(rows: T[]): T[] {
  * so charts display all data points instead of being truncated to pageData (e.g. pageSize: 10).
  */
 export function extractProviderItems<T = TChartRecord>(
-	provider?: ADataProvider<T> | IChartDataProvider<T> | Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | null
+	provider?: ADataProvider<T> | IChartDataProvider<T> | Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | null,
+	options?: { fetchAll?: boolean }
 ): T[] {
 	if (!provider) return []
 
 	const rawInstance = isRef(provider) ? provider.value : provider
 	if (!rawInstance) return []
 	const instance = rawInstance as IChartProviderInternal<T>
+	const skipUnpaginated = options?.fetchAll === false && typeof instance.fetchAll === 'function'
 
 	const hasActiveFilter = Boolean(
 		instance.filter && (
@@ -97,13 +78,13 @@ export function extractProviderItems<T = TChartRecord>(
 
 	// 2b. Check unpaginatedData (authoritative full-dataset cache from server fetchAll())
 	const unpaginated = isRef(instance.unpaginatedData) ? instance.unpaginatedData.value : instance.unpaginatedData
-	if (Array.isArray(unpaginated)) {
+	if (!skipUnpaginated && Array.isArray(unpaginated)) {
 		return compactSparseRows(unpaginated as T[])
 	}
 
 	// 3. Check allData (unpaginated full dataset)
 	const all = isRef(instance.allData) ? instance.allData.value : instance.allData
-	if (Array.isArray(all) && all.length > 0) {
+	if (Array.isArray(all) && all.length > 0 && !(skipUnpaginated && Array.isArray(unpaginated) && all === unpaginated)) {
 		// If there is an active filter and filtered was empty, do not fall back to allData
 		if (hasActiveFilter && Array.isArray(filtered)) {
 			return []
@@ -141,10 +122,9 @@ export function extractProviderItems<T = TChartRecord>(
  * Uses provider.subscribe() instead of Vue watch() so it works with __v_skip providers.
  *
  * For server providers (CFlatServerDataProvider, CAPIFlatServerDataProvider):
- * - By default, uses available full datasets (`allData`, `filteredData`, or accumulated `_allData`).
- * - If bound to a paginated server provider without accumulation, pass `{ fetchAll: true }`
- *   to trigger `provider.fetchAll()` (which requests `pageSize: 0` without overwriting table pagination),
- *   or enable accumulation on the provider via `provider.setAccumulating(true)`.
+ * - By default (`fetchAll: true`), uses available full datasets (`allData`, `filteredData`, or `unpaginatedData`),
+ *   and automatically calls `provider.fetchAll()` (which requests `pageSize: 0` without overwriting table pagination)
+ *   on server providers that implement it. Pass `{ fetchAll: false }` to opt out and use paginated data only.
  */
 export function useChartData<T = TChartRecord>(
 	dataProvider: Ref<ADataProvider<T> | IChartDataProvider<T> | null | undefined> | ADataProvider<T> | IChartDataProvider<T> | null | undefined,
@@ -163,6 +143,12 @@ export function useChartData<T = TChartRecord>(
 	let activeAbortController: AbortController | null = null
 	let fetchAllPending = false
 	let fetchAllError: string | null = null
+	let lastUnpaginatedPresent = false
+
+	const hasUnpaginatedData = (provider: TProviderValue): boolean => {
+		if (!provider) return false
+		return Array.isArray(unwrapMaybeRef((provider as IChartProviderInternal<T>).unpaginatedData))
+	}
 
 	const isAbortError = (err: unknown): boolean => {
 		if (typeof err !== 'object' || err === null) return false
@@ -186,12 +172,16 @@ export function useChartData<T = TChartRecord>(
 	const updateItems = () => {
 		const provider = isRef(dataProvider) ? dataProvider.value : dataProvider
 		if (provider) {
-			const nextItems = extractProviderItems<T>(provider)
+			const fetchAllEnabled = resolveFetchAll()
+			const nextItems = extractProviderItems<T>(provider, { fetchAll: fetchAllEnabled })
 			if (nextItems !== lastSourceRef || nextItems.length !== lastSourceLength) {
 				lastSourceRef = nextItems
 				lastSourceLength = nextItems.length
 				// Snapshot into a new array reference so shallowRef always triggers when rows append
 				items.value = nextItems.slice()
+			}
+			if (fetchAllEnabled && hasUnpaginatedData(provider)) {
+				lastUnpaginatedPresent = true
 			}
 			const rawLoading = unwrapMaybeRef(provider.loading) ?? false
 			const rawInitial = unwrapMaybeRef(provider.initialLoad) ?? false
@@ -202,6 +192,7 @@ export function useChartData<T = TChartRecord>(
 		} else {
 			lastSourceRef = null
 			lastSourceLength = -1
+			lastUnpaginatedPresent = false
 			items.value = []
 			loading.value = false
 			error.value = null
@@ -255,6 +246,7 @@ export function useChartData<T = TChartRecord>(
 		activeAbortController = controller
 		const expectedSignature = getQuerySignature(provider)
 		lastQuerySignature = expectedSignature
+		lastUnpaginatedPresent = false
 
 		fetchAllPending = true
 		fetchAllError = null
@@ -300,6 +292,7 @@ export function useChartData<T = TChartRecord>(
 	const setupSubscription = () => {
 		cancelInFlightFetchAll()
 		fetchAllError = null
+		lastUnpaginatedPresent = false
 		if (unsubscribe) {
 			unsubscribe()
 			unsubscribe = null
@@ -314,7 +307,8 @@ export function useChartData<T = TChartRecord>(
 			// Skip on SSR to prevent leaking subscriptions across server requests.
 			unsubscribe = provider.subscribe(() => {
 				const currentSignature = getQuerySignature(provider)
-				if (shouldFetchAll(provider) && currentSignature !== lastQuerySignature) {
+				const unpaginatedInvalidated = shouldFetchAll(provider) && lastUnpaginatedPresent && !hasUnpaginatedData(provider)
+				if (shouldFetchAll(provider) && (currentSignature !== lastQuerySignature || unpaginatedInvalidated)) {
 					if (provider.hasPendingDebounce) {
 						// Filter/sort is still debouncing on the provider: abort any stale
 						// in-flight fetchAll and defer refetching until the debounce settles.

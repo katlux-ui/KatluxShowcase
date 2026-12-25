@@ -148,7 +148,7 @@ describe('AEncryptedClientProvider', () => {
 				kdfIterations: 1000,
 				fields: ['orderTotal', 'ssn'],
 				rangeBuckets: {
-					orderTotal: { type: 'stepped', step: 25000, min: 0, max: 150000 }
+					orderTotal: { type: 'stepped', step: 25000, min: 0, max: 150000, sensitivity: 'standard' }
 				}
 			}
 		})

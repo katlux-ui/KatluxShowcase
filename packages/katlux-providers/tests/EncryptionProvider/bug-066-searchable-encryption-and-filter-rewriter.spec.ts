@@ -38,10 +38,10 @@ describe('BUG-066: Searchable Encryption & Filter Rewriter Defects', () => {
 
 	describe('1. Range Queries Without knownBuckets (rangeBucketing.ts)', () => {
 		it('enforces sound-or-throw for stepped >= without knownBuckets (throws ERR_BUCKET_RANGE_UNBOUNDED if unbounded, returns complete set when max is provided)', () => {
-			const unboundedStepped = { type: 'stepped' as const, step: 25000, min: 0 }
+			const unboundedStepped = { type: 'stepped' as const, step: 25000, min: 0, sensitivity: 'standard' as const }
 			expect(() => resolveBucketsForRange('>=', 82000, unboundedStepped)).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
 
-			const boundedStepped = { type: 'stepped' as const, step: 25000, min: 0, max: 150000 }
+			const boundedStepped = { type: 'stepped' as const, step: 25000, min: 0, max: 150000, sensitivity: 'standard' as const }
 			const buckets = resolveBucketsForRange('>=', 82000, boundedStepped)
 
 			expect(buckets.size).toBe(4)
@@ -54,7 +54,7 @@ describe('BUG-066: Searchable Encryption & Filter Rewriter Defects', () => {
 		})
 
 		it('returns non-empty matching bucket set for salary <= 50000 without knownBuckets (stepped config)', () => {
-			const steppedConfig = { type: 'stepped' as const, step: 25000, min: 0 }
+			const steppedConfig = { type: 'stepped' as const, step: 25000, min: 0, sensitivity: 'standard' as const }
 			const buckets = resolveBucketsForRange('<=', 50000, steppedConfig)
 
 			expect(buckets.size).toBeGreaterThan(0)
@@ -65,7 +65,7 @@ describe('BUG-066: Searchable Encryption & Filter Rewriter Defects', () => {
 		})
 
 		it('returns non-empty matching bucket set for salary >= 82000 without knownBuckets (tier config)', () => {
-			const tierConfig = { type: 'tier' as const, thresholds: [0, 50000, 100000, 200000] }
+			const tierConfig = { type: 'tier' as const, thresholds: [0, 50000, 100000, 200000], sensitivity: 'standard' as const }
 			const buckets = resolveBucketsForRange('>=', 82000, tierConfig)
 
 			expect(buckets.size).toBeGreaterThan(0)
@@ -77,17 +77,17 @@ describe('BUG-066: Searchable Encryption & Filter Rewriter Defects', () => {
 		})
 
 		it('enforces sound-or-throw for date >= without knownBuckets (throws ERR_BUCKET_RANGE_UNBOUNDED if unbounded, returns complete set when maxDate is provided)', () => {
-			const unboundedDate = { type: 'date' as const, granularity: 'quarter' as const }
+			const unboundedDate = { type: 'date' as const, granularity: 'quarter' as const, sensitivity: 'standard' as const }
 			expect(() => resolveBucketsForRange('>=', '2026-03-15', unboundedDate)).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
 
-			const boundedDate = { type: 'date' as const, granularity: 'quarter' as const, maxDate: '2026-12-31' }
+			const boundedDate = { type: 'date' as const, granularity: 'quarter' as const, maxDate: '2026-12-31', sensitivity: 'standard' as const }
 			const buckets = resolveBucketsForRange('>=', '2026-03-15', boundedDate)
 
 			expect(Array.from(buckets)).toEqual(['2026-Q1', '2026-Q2', '2026-Q3', '2026-Q4'])
 		})
 
 		it('handles between queries with object value without knownBuckets', () => {
-			const steppedConfig = { type: 'stepped' as const, step: 25000, min: 0 }
+			const steppedConfig = { type: 'stepped' as const, step: 25000, min: 0, sensitivity: 'standard' as const }
 			const buckets = resolveBucketsForRange('between', { min: 60000, max: 85000 }, steppedConfig)
 
 			expect(buckets.has('50000-74999')).toBe(true)
@@ -179,7 +179,7 @@ describe('BUG-066: Searchable Encryption & Filter Rewriter Defects', () => {
 			const hmacSecret = 'blind-index-hmac-secret-32b-bug066'
 			const index = new CSearchIndex(hmacSecret, ['salary'], {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, min: 0, allowSensitiveBucket: true }
+					salary: { type: 'stepped', step: 25000, min: 0, sensitivity: 'financial', allowSensitiveBucket: true }
 				}
 			})
 
@@ -276,7 +276,7 @@ describe('BUG-066: Searchable Encryption & Filter Rewriter Defects', () => {
 
 			const rewritten = await rewriteEncryptedFilters(filter, {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true }
+					salary: { type: 'stepped', step: 25000, sensitivity: 'financial', allowSensitiveBucket: true }
 				},
 				knownBuckets: {
 					salary: ['0-24999', '25000-49999', '50000-74999', '75000-99999', '100000-124999']
@@ -304,7 +304,7 @@ describe('BUG-066: Searchable Encryption & Filter Rewriter Defects', () => {
 
 			const rewritten = await rewriteEncryptedFilters(filter, {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true }
+					salary: { type: 'stepped', step: 25000, sensitivity: 'financial', allowSensitiveBucket: true }
 				}
 			})
 

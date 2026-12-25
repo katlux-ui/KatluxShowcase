@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { assertNotUncPath, isDescendantOf, isUncPath, toCanonical } from '../utils/pathConfinement.js'
-import type { IActivePluginInfo, IMcpHostContext, IMcpPlugin, IWorkspaceEnricher } from './types.js'
+import type { IActivePluginInfo, IMcpHostContext, IMcpPlugin, IWorkspaceEnricher } from '@katlux/mcp-core/types'
 
 const KNOWN_PLUGIN_PACKAGES = ['@katlux/mcp-helper', '@katlux/mcp-workflow'] as const
 const SERVER_PACKAGE_NAME = '@katlux/mcp-core'
@@ -113,7 +113,7 @@ function isInNodeModulesKatluxScope(pkgRoot: string): boolean {
  * Never inspects the user's working directory (`cwd`) or workspace `packages/`.
  */
 function collectServerInstalledPluginDirs(serverPackageRoot?: string): Array<{ packageName: string; dir: string }> {
-	let pkgRoot: string | null = null
+	let pkgRoot: string | null
 	if (serverPackageRoot) {
 		try {
 			assertNotUncPath(serverPackageRoot)
@@ -270,7 +270,7 @@ function isExplicitFilesystemPath(specifier: string): boolean {
 }
 
 function resolvePackageFromServerInstall(specifier: string, serverPackageRoot?: string): string | null {
-	let pkgRoot: string | null = null
+	let pkgRoot: string | null
 	if (serverPackageRoot) {
 		try {
 			assertNotUncPath(serverPackageRoot)

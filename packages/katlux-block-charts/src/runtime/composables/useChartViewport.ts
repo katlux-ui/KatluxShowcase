@@ -1,23 +1,5 @@
 import { ref, isRef, type Ref } from 'vue'
-
-export interface IViewportState {
-	scale: Ref<number>
-	panOffset: Ref<{ x: number; y: number }>
-	isDragging: Ref<boolean>
-	canPan: Ref<boolean>
-}
-
-export interface IChartViewportContext extends IViewportState {
-	zoomTo: (newScale: number, anchorX?: number) => void
-	zoomIn: () => void
-	zoomOut: () => void
-	resetZoom: () => void
-	onWheel: (e: WheelEvent) => void
-	onMouseDown: (e: MouseEvent) => void
-	onMouseMove: (e: MouseEvent) => void
-	onMouseUp: (e: MouseEvent) => void
-	onMouseLeave: (e: MouseEvent) => void
-}
+import type { IChartViewportContext } from '../../../types'
 
 const ZOOM_STEP = 0.25
 const MIN_SCALE = 1

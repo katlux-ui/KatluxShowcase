@@ -68,7 +68,7 @@ KTabs
 						tr
 							td create
 							td #[code (options?: IProviderEncryptionOptions) => CWebCryptoEncryptionProvider | CWebCryptoAESCBCProvider | CNodeCryptoEncryptionProvider | CRSAEncryptionProvider | CECDHEncryptionProvider]
-							td Dispatches on #[code options.algorithm] (strictly typed via #[NuxtLink(to="/providers/types/EEncryptionAlgorithm") EEncryptionAlgorithm]) and infers the concrete provider return type.
+							td Dispatches on #[code options.algorithm] using strict canonical allow-list matching against #[NuxtLink(to="/providers/types/EEncryptionAlgorithm") EEncryptionAlgorithm] / #[code TProviderEncryptionAlgorithm] identifiers, infers the concrete provider return type, and fails closed with #[code Unsupported algorithm] for unrecognized or non-canonical strings.
 						tr
 							td aesGcm
 							td #[code (options?: IAesGcmProviderCreateOptions) => CWebCryptoEncryptionProvider]

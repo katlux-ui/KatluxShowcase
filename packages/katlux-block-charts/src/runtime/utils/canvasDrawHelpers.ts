@@ -1,9 +1,6 @@
 import type { Ref } from 'vue'
 import { unwrapMaybeRef } from '../composables/chartUtils'
-import type { IChartAxesContext } from '../composables/useChartAxes'
-import type { TChartDataProviderInput } from '../types/chart'
-
-export type TXAxisType = 'datetime' | 'category' | 'linear'
+import type { IXYAxesDrawParams, TChartDataProviderInput } from '../../../types'
 
 /**
  * Resolves combined loading state from composable loading and optional provider flags.
@@ -129,18 +126,6 @@ export function drawChartLegend(
 		xOffset += c.measureText(label).width + 35
 	})
 	c.restore()
-}
-
-export interface IXYAxesDrawParams {
-	axes: IChartAxesContext
-	xAxisType: TXAxisType
-	isAllMidnight: boolean
-	categoryList: string[]
-	yMin: number
-	yMax: number
-	toY: (val: number) => number
-	xAxisTitle?: string
-	yAxisTitle?: string
 }
 
 export function drawXYSeriesAxes(c: CanvasRenderingContext2D, params: IXYAxesDrawParams): void {

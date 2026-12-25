@@ -88,4 +88,40 @@ describe('useKTreeViewLogic Unit Tests', () => {
 			warnSpy.mockRestore()
 		})
 	})
+
+	it('computes isRowIndeterminate and cascades symmetrically in page mode', () => {
+		const rows = [
+			{ id: 1, parentId: null, name: 'Root' },
+			{ id: 2, parentId: 1, name: 'Child A' },
+			{ id: 3, parentId: 1, name: 'Child B' },
+		]
+		const mockProvider = {
+			parentKey: 'parentId',
+			allData: rows,
+			pageData: rows,
+			expandedNodes: new Set([1]),
+		} as any
+
+		const { toggleRowSelection, isRowSelected, isRowIndeterminate } = useKTreeViewLogic({
+			dataProvider: mockProvider,
+			columns: [],
+			treeColumnIndex: 0,
+			parentKey: 'parentId',
+			idKey: 'id',
+			selectAllScope: 'page',
+		})
+
+		toggleRowSelection(rows[1])
+		expect(isRowSelected(rows[1])).toBe(true)
+		expect(isRowSelected(rows[0])).toBe(false)
+		expect(isRowIndeterminate(rows[0])).toBe(true)
+
+		toggleRowSelection(rows[2])
+		expect(isRowSelected(rows[0])).toBe(true)
+		expect(isRowIndeterminate(rows[0])).toBe(false)
+
+		toggleRowSelection(rows[1])
+		expect(isRowSelected(rows[0])).toBe(false)
+		expect(isRowIndeterminate(rows[0])).toBe(true)
+	})
 })

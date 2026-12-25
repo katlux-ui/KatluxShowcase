@@ -5,14 +5,16 @@
 import type {
 	IComponentUsageFact,
 	IDatabaseTableFact,
+	IDiffHunk,
+	IDiffSymbolChange,
 	IFileFacts,
 	IFileImport,
 	IProjectGraph,
 	IProjectMember,
 	IRouteFact,
-	ITypeFact
-} from '../types.js'
-import type { IDiffHunk, IDiffSymbolChange, TDiffFileStatus } from './types.js'
+	ITypeFact,
+	TDiffFileStatus
+} from '@katlux/mcp-core/types'
 
 export interface IExtractedFileFacts {
 	imports: IFileImport[]

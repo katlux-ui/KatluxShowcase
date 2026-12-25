@@ -1,4 +1,4 @@
-import type { SnippetBuilder } from './types.js'
+import type { SnippetBuilder } from '@katlux/mcp-helper/types'
 
 /** Scaffold snippet builders for form inputs, modals, tabs, buttons, and panels. */
 export const formAndLayoutSnippets: Record<string, SnippetBuilder> = {

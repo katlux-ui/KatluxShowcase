@@ -5,7 +5,7 @@
 import { WorkspaceFS } from '../../utils/workspaceFs.js'
 import { safeJsonParse } from '../../utils/safeJson.js'
 import { redactCommentMessage } from '../redact.js'
-import type { TFileKind, IPackageVersionGate, IAnnotationFact } from '../types.js'
+import type { TFileKind, IPackageVersionGate, IAnnotationFact } from '@katlux/mcp-core/types'
 
 export const NON_ISSUE_STANDARD_KEYS = new Set([
 	'UTF-8', 'UTF-16', 'UTF-32',
@@ -109,7 +109,7 @@ export function resolveInstalledPackageVersion(
 
 	let resolvedVersion: string | undefined
 
-	let wfs: WorkspaceFS | null = null
+	let wfs: WorkspaceFS | null
 	try {
 		wfs = new WorkspaceFS(root, { trustedRoot: true })
 	} catch {

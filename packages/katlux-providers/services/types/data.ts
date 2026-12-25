@@ -69,24 +69,28 @@ export interface IDataProviderOptions {
 	apiUrl?: string
 	/**
 	 * Optional dedicated endpoint URL used when remote server providers transmit read queries via `POST` JSON body
-	 * (`queryMethod: 'POST'`, `filterTransport: 'body'`, or `filterTransport: 'auto'` above `queryLengthThreshold`),
+	 * (automatic when an active filter or sort list references encrypted fields, or explicitly via
+	 * `queryMethod: 'POST'`, `filterTransport: 'body'`, or `filterTransport: 'auto'` above `queryLengthThreshold`),
 	 * avoiding REST `POST` collisions with `create()` on `apiUrl`. Defaults to `apiUrl` when omitted.
 	 */
 	queryUrl?: string
 	/**
-	 * HTTP method used by `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider` for paginated/filtered query requests.
-	 * Defaults to `'GET'` (URL query string). Set to `'POST'` (or configure `filterTransport`) to send query payloads in the JSON body.
+	 * Explicit HTTP method override for `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider` query requests.
+	 * When omitted, encrypted-field filters and sorts default to `'POST'` JSON body (so search tokens and bucket
+	 * labels never appear in URLs), while non-encrypted queries keep `'GET'` URL query strings.
+	 * Set to `'POST'` to send all queries in the JSON body, or `'GET'` to opt out for legacy GET-only servers.
 	 */
 	queryMethod?: TQueryTransportMethod
 	/**
-	 * Opt-in query/filter transport mode for `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider`:
-	 * - `'query'` (default): send parameters in the `GET` URL query string.
-	 * - `'body'`: send parameters in the `POST` JSON request body (`{ pageNumber, pageSize, filter, sortList, ... }`).
-	 * - `'auto'`: send via `GET` unless the resolved URL exceeds `queryLengthThreshold` characters, then switch to `POST` JSON body.
+	 * Query/filter transport mode for `CAPIFlatServerDataProvider` and `CAPITreeServerDataProvider`:
+	 * - Omitted (default): `'POST'` JSON body whenever the active filter or sort list references encrypted fields; `'GET'` query string otherwise.
+	 * - `'query'`: always send parameters in the `GET` URL query string (explicit opt-out for legacy GET-only servers).
+	 * - `'body'`: always send parameters in the `POST` JSON request body (`{ pageNumber, pageSize, filter, sortList, ... }`).
+	 * - `'auto'`: use `POST` JSON body for encrypted queries or whenever the resolved `GET` URL exceeds `queryLengthThreshold` characters; otherwise `GET`.
 	 */
 	filterTransport?: TFilterTransportMode
 	/**
-	 * Character-length threshold used when `filterTransport` is `'auto'` (defaults to `2048` characters).
+	 * Character-length threshold used when `filterTransport` is `'auto'` for non-encrypted queries (defaults to `2048` characters).
 	 */
 	queryLengthThreshold?: number
 	idKey?: string

@@ -165,4 +165,33 @@ describe('CTreeServerDataProvider.fetchAll()', () => {
 		await provider.fetchAll()
 		expect(version).toBe(4)
 	})
+
+	it('preserves unpaginated cache across page navigation (setCurrentPage)', async () => {
+		const page1Rows = [{ id: 1, parentId: null, name: 'Root 1' }]
+		const page2Rows = [{ id: 2, parentId: null, name: 'Root 2' }]
+		const allRows = [...page1Rows, ...page2Rows]
+		const provider = new CTreeServerDataProvider({ pageSize: 1 })
+		let fetchAllCalls = 0
+		await provider.setPageDataHandler(async (page: number, pageSize: number) => {
+			if (pageSize === 0) {
+				fetchAllCalls++
+				return { rows: allRows, rowCount: allRows.length }
+			}
+			return { rows: page === 1 ? page1Rows : page2Rows, rowCount: allRows.length }
+		})
+
+		const fetched = await provider.fetchAll()
+		expect(fetched).toEqual(allRows)
+		expect(fetchAllCalls).toBe(1)
+
+		await provider.setCurrentPage(2)
+		expect(provider.pageData).toEqual(page2Rows)
+		expect(provider.unpaginatedData).toEqual(allRows)
+		expect(provider.allData).toEqual(allRows)
+
+		// Subsequent fetchAll() without disableCache should still return cached rows
+		const cached = await provider.fetchAll()
+		expect(cached).toEqual(allRows)
+		expect(fetchAllCalls).toBe(1)
+	})
 })

@@ -4,7 +4,7 @@ import type {
 	IParsedTask,
 	ISubsystemRef,
 	ITaskCriterion
-} from './types.js'
+} from '@katlux/mcp-workflow/types'
 
 export const MAX_CRITERIA_GATE = 6
 export const MAX_SCOPE_FILES_GATE = 8

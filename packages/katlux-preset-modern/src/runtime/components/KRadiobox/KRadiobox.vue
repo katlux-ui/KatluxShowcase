@@ -20,20 +20,11 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
+import type { KRadioboxProps, KRadioboxEmits } from '@katlux/preset-modern/types'
 
-const props = defineProps<{
-	modelValue?: unknown
-	model?: unknown
-	value?: unknown
-	disabled?: boolean
-	label?: string
-	validation?: 'success' | 'warning' | 'error' | null
-	validationText?: string
-}>()
+const props = defineProps<KRadioboxProps>()
 
-const emit = defineEmits<{
-	(e: 'update:modelValue' | 'update:model', value: unknown): void
-}>()
+const emit = defineEmits<KRadioboxEmits>()
 
 const internalModel = computed({
 	get: () => props.modelValue !== undefined ? props.modelValue : props.model,

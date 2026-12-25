@@ -2,7 +2,13 @@ import { ref, computed, watch, unref, type PropType } from 'vue'
 import type { ADataProvider, IDataFilter, IKDatatableAction, ITreeDataProvider, TDataRow, TTreeRow } from '@katlux/providers'
 import type { ITreeViewColumn, KTreeViewProps, KTreeViewEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
-import { getTreeBranchRows, getTreeAncestorIds } from '../../composables/useVirtualDataset'
+import {
+	buildSelectionIdSet,
+	buildTreeSelectionGraph,
+	computeNextTreeToggleState,
+	computePageScopedSelectAllRows,
+	createTreeSelectionEvaluator
+} from '../../composables/virtualDataset/treeSelectionHelpers'
 
 export type { ITreeViewColumn, KTreeViewProps, KTreeViewEmits } from '@katlux/toolkit/types'
 
@@ -166,79 +172,91 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 	}
 
 	const idKey = props.idKey || 'id'
-	const getRowKey = (r: TDataRow): string | number => (r?.[idKey] ?? r?.id ?? r?._id ?? r) as string | number
+	const pendingSelectedParents = new Set<unknown>()
+	const pendingUnselectedParents = new Set<unknown>()
+	const verifiedCompleteParents = new Set<unknown>()
 
-	// Selection management
+	const selectedRowIds = computed<Set<unknown>>(() => buildSelectionIdSet(selectedRows.value, idKey))
+	const unselectedRowIds = computed<Set<unknown>>(() => buildSelectionIdSet(unselectedRows.value, idKey))
+	const isDatasetSelectAllActive = computed<boolean>(() => effectiveSelectAllScope.value === 'dataset' && selectAll.value)
+
+	const treeSelectionGraph = computed(() =>
+		buildTreeSelectionGraph(props.dataProvider as never, visibleRows.value, idKey, [
+			...(selectedRows.value || []),
+			...(unselectedRows.value || [])
+		])
+	)
+
+	const treeSelectionEvaluator = computed(() =>
+		createTreeSelectionEvaluator({
+			graph: treeSelectionGraph.value,
+			dp: props.dataProvider as never,
+			selectAllActive: isDatasetSelectAllActive.value,
+			selectedRowIds: selectedRowIds.value,
+			unselectedRowIds: unselectedRowIds.value,
+			verifiedCompleteParents
+		})
+	)
+
+	// Check if row is selected / indeterminate
+	const isRowSelected = (row: TDataRow): boolean => {
+		return treeSelectionEvaluator.value(row).selected
+	}
+
+	const isRowIndeterminate = (row: TDataRow): boolean => {
+		return treeSelectionEvaluator.value(row).indeterminate
+	}
+
+	// Selection management (delegates to shared treeSelectionHelpers for symmetric cascading)
 	const toggleRowSelection = (row: TDataRow) => {
-		const rowKey = getRowKey(row)
-		const branchRows = getTreeBranchRows(row, props.dataProvider, visibleRows.value, idKey)
-		const branchIdSet = new Set<unknown>([row, rowKey, ...branchRows.map(getRowKey)])
-
-		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
-			const isExcluded = unselectedRows.value.some(r => getRowKey(r) === rowKey)
-			if (isExcluded) {
-				unselectedRows.value = unselectedRows.value.filter(r => !branchIdSet.has(getRowKey(r)))
-			} else {
-				const existing = new Set(unselectedRows.value.map(getRowKey))
-				const toAdd = branchRows.filter(b => !existing.has(getRowKey(b)))
-				unselectedRows.value = [...unselectedRows.value, ...toAdd]
-			}
-			return
+		const next = computeNextTreeToggleState({
+			row,
+			graph: treeSelectionGraph.value,
+			dp: props.dataProvider as never,
+			idKey,
+			selectAllActive: isDatasetSelectAllActive.value,
+			currentSelectedRows: selectedRows.value || [],
+			currentUnselectedRows: unselectedRows.value || [],
+			selectedRowIds: selectedRowIds.value,
+			unselectedRowIds: unselectedRowIds.value,
+			isCurrentlySelected: isRowSelected(row),
+			pendingSelectedParents,
+			pendingUnselectedParents,
+			verifiedCompleteParents
+		})
+		if (next.unselectedRows !== undefined) {
+			unselectedRows.value = next.unselectedRows
 		}
-
-		const isSelected = selectedRows.value.some(r => getRowKey(r) === rowKey)
-		if (isSelected) {
-			for (const ancId of getTreeAncestorIds(row, props.dataProvider, visibleRows.value, idKey)) {
-				branchIdSet.add(ancId)
-			}
-			selectedRows.value = selectedRows.value.filter(r => !branchIdSet.has(getRowKey(r)))
-		} else {
-			const existing = new Set(selectedRows.value.map(getRowKey))
-			const toAdd = branchRows.filter(b => !existing.has(getRowKey(b)))
-			selectedRows.value = [...selectedRows.value, ...toAdd]
+		if (next.selectedRows !== undefined) {
+			selectedRows.value = next.selectedRows
 		}
 	}
 
 	const toggleSelectAll = () => {
 		if (effectiveSelectAllScope.value === 'dataset') {
-			if (selectAll.value) {
-				selectAll.value = false
-				unselectedRows.value = []
-				selectedRows.value = []
-			} else {
-				selectAll.value = true
-				unselectedRows.value = []
-				selectedRows.value = []
-			}
+			selectAll.value = !selectAll.value
+			unselectedRows.value = []
+			selectedRows.value = []
+			pendingSelectedParents.clear()
+			pendingUnselectedParents.clear()
 			return
 		}
 
-		selectAll.value = !selectAll.value
-		if (selectAll.value) {
-			const seen = new Set<string | number>()
-			const allSelected: TDataRow[] = []
-			for (const r of visibleRows.value) {
-				for (const item of getTreeBranchRows(r, props.dataProvider, visibleRows.value, idKey)) {
-					const k = getRowKey(item)
-					if (!seen.has(k)) {
-						seen.add(k)
-						allSelected.push(item)
-					}
-				}
-			}
-			selectedRows.value = allSelected
-		} else {
-			selectedRows.value = []
+		const wasAllSelected = selectAll.value
+		selectAll.value = !wasAllSelected
+		selectedRows.value = computePageScopedSelectAllRows(
+			visibleRows.value,
+			selectedRows.value || [],
+			selectedRowIds.value,
+			props.dataProvider as never,
+			idKey,
+			wasAllSelected,
+			treeSelectionGraph.value,
+			verifiedCompleteParents
+		)
+		if (wasAllSelected) {
+			pendingSelectedParents.clear()
 		}
-	}
-
-	// Check if row is selected
-	const isRowSelected = (row: TDataRow): boolean => {
-		const rowKey = getRowKey(row)
-		if (effectiveSelectAllScope.value === 'dataset' && selectAll.value) {
-			return !unselectedRows.value.some(r => getRowKey(r) === rowKey)
-		}
-		return selectedRows.value.some(r => getRowKey(r) === rowKey)
 	}
 
 	// Show checkboxes if bulk actions exist
@@ -264,5 +282,6 @@ export function useKTreeViewLogic(props: KTreeViewProps, emit?: KTreeViewEmits) 
 		toggleRowSelection,
 		toggleSelectAll,
 		isRowSelected,
+		isRowIndeterminate,
 	}
 }

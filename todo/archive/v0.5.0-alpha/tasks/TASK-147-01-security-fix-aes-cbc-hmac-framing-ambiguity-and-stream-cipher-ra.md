@@ -5,6 +5,7 @@
 - **Target Milestone**: `v0.5.0-alpha`
 - **Component / Package**: @katlux/providers
 - **Type**: `Security`
+- **Parent Task**: `TASK-147`
 - **Related Tasks**: TASK-134
 - **Assignee**: Unassigned
 - **Created At**: 2026-11-26T13:59:12.393Z

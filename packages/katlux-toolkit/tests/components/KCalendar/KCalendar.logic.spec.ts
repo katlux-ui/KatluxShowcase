@@ -1,6 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
 import { useKCalendarLogic } from '#toolkit/components/KCalendar/KCalendar.logic'
 import { useKCalendarMonthLogic } from '#toolkit/components/KCalendar/KCalendarMonth.logic'
+import KCalendar from '#toolkit/components/KCalendar/KCalendar.global.vue'
+import KCalendarWeek from '#toolkit/presets/default/components/KCalendar/KCalendarWeek.vue'
+import KIcon from '#toolkit/components/KIcon/KIcon.global.vue'
 
 describe('useKCalendarLogic Composable Unit Tests', () => {
 	it('initializes month and year correctly from day prop', () => {
@@ -267,5 +271,52 @@ describe('BUG-108: KCalendar Range Mode Premature Emit Guard', () => {
 		expect(cal.monthSelectedDay.value).toEqual([d1, d2])
 		expect(emit).toHaveBeenCalledWith('update:modelValue', [d1, d2])
 		expect(emit).toHaveBeenCalledWith('update:selectedDay', [d1, d2])
+	})
+})
+
+describe('KCalendar week view min/max enforcement', () => {
+	it('forwards min and max to KCalendarWeek and blocks selection on out-of-range days and hour cells', async () => {
+		const wrapper = mount(KCalendar, {
+			props: {
+				view: 'week',
+				day: '2026-06-10', // Wednesday
+				min: '2026-06-10',
+				max: '2026-06-12',
+			},
+			global: {
+				components: { KCalendarWeek, KIcon },
+			},
+		})
+
+		const weekComp = wrapper.findComponent(KCalendarWeek)
+		expect(weekComp.exists()).toBe(true)
+		expect(weekComp.props('min')).toBe('2026-06-10')
+		expect(weekComp.props('max')).toBe('2026-06-12')
+
+		const dayDates = weekComp.findAll('.day-date')
+		expect(dayDates).toHaveLength(7)
+		// Mon (June 8) and Tue (June 9) are before min
+		expect(dayDates[0].attributes('aria-disabled')).toBe('true')
+		expect(dayDates[1].attributes('aria-disabled')).toBe('true')
+		// Wed (June 10) through Fri (June 12) are selectable
+		expect(dayDates[2].attributes('aria-disabled')).toBeUndefined()
+		expect(dayDates[4].attributes('aria-disabled')).toBeUndefined()
+		// Sat (June 13) and Sun (June 14) are after max
+		expect(dayDates[5].attributes('aria-disabled')).toBe('true')
+		expect(dayDates[6].attributes('aria-disabled')).toBe('true')
+
+		// Disabled day header and hour cell ignore clicks
+		await dayDates[0].trigger('click')
+		const dayColumns = weekComp.findAll('.day-column')
+		await dayColumns[0].find('.hour-cell').trigger('click')
+		await dayColumns[6].find('.hour-cell').trigger('click')
+		expect(wrapper.emitted('dayClicked')).toBeUndefined()
+
+		// In-range day header and hour cell emit dayClicked
+		await dayDates[2].trigger('click')
+		await dayColumns[3].find('.hour-cell').trigger('click')
+		expect(wrapper.emitted('dayClicked')).toHaveLength(2)
+
+		wrapper.unmount()
 	})
 })

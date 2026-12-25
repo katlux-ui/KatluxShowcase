@@ -2,7 +2,7 @@
  * Lazy external TypeScript declaration (.d.ts) resolver and parser.
  */
 
-import type { IExternalTypeDeclaration, IExternalField, IExternalMethod } from '../types.js'
+import type { IExternalTypeDeclaration, IExternalField, IExternalMethod } from '@katlux/mcp-core/types'
 
 export function escapeRegExp(str: string): string {
 	return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

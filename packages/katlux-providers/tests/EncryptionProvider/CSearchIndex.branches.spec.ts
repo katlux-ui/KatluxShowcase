@@ -7,7 +7,7 @@ describe('CSearchIndex branch coverage', () => {
 
 		const idx = new CSearchIndex('secret-key-at-least-32-chars-long!', ['name'], {
 			minSearchLength: 2,
-			rangeBuckets: { price: { type: 'stepped', step: 100 } }
+			rangeBuckets: { price: { type: 'stepped', step: 100, sensitivity: 'standard' } }
 		})
 
 		expect(idx.minSearchLength).toBe(2)
@@ -38,7 +38,7 @@ describe('CSearchIndex branch coverage', () => {
 		idx.setDecryptedRowResolver((r) => r)
 		expect(idx.hasDecryptedRowResolver()).toBe(true)
 
-		idx.setRangeBuckets({ score: { type: 'stepped', step: 100 } })
+		idx.setRangeBuckets({ score: { type: 'stepped', step: 100, sensitivity: 'standard' } })
 		expect(idx.indexedFields).toContain('score')
 		expect(idx.computeRangeBucket(350, 'score')).toBe('300-399')
 

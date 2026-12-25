@@ -99,8 +99,8 @@ KTabs
 						tr
 							td queryMethod
 							td 'GET' | 'POST'
-							td 'GET'
-							td (Server-side API) HTTP method used for query/filter requests. Defaults to 'GET' URL query string; set to 'POST' to transmit query payloads in the JSON request body.
+							td undefined
+							td (Server-side API) Explicit HTTP method override for query/filter requests. When omitted, encrypted-field filters and sorts default to 'POST' JSON body while non-encrypted queries use 'GET'. Set 'POST' for all queries, or 'GET' to opt out for legacy GET-only servers.
 						tr
 							td queryUrl
 							td string
@@ -109,13 +109,13 @@ KTabs
 						tr
 							td filterTransport
 							td 'query' | 'body' | 'auto'
-							td 'query'
-							td (Server-side API) Opt-in query/filter transport mode: 'query' (always GET query string), 'body' (always POST JSON body), or 'auto' (switches to POST JSON body when the resolved URL exceeds queryLengthThreshold).
+							td undefined
+							td (Server-side API) Query/filter transport mode. Default (omitted): POST JSON body whenever an active filter or sort list references encrypted fields, GET otherwise. 'query' forces GET (opt-out for legacy GET-only servers), 'body' always uses POST JSON body, and 'auto' uses POST for encrypted queries or when the resolved GET URL exceeds queryLengthThreshold.
 						tr
 							td queryLengthThreshold
 							td number
 							td 2048
-							td (Server-side API) URL character-length threshold used when filterTransport is 'auto'.
+							td (Server-side API) URL character-length threshold used for non-encrypted queries when filterTransport is 'auto'.
 						tr
 							td locale
 							td string

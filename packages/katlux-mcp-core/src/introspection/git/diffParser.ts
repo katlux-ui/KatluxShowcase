@@ -3,7 +3,7 @@
  */
 
 import { unquoteGitPath } from './runGit.js'
-import type { IDiffFileEntry, IDiffHunk, TDiffFileStatus } from './types.js'
+import type { IDiffFileEntry, IDiffHunk, TDiffFileStatus } from '@katlux/mcp-core/types'
 
 export interface INumstatEntry {
 	path: string

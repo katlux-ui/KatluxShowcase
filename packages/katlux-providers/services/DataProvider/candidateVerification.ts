@@ -2,10 +2,8 @@ import { EDataFilterOperator, SEARCH_FILTER_NOT_OPERATOR, type IDataFilter, type
 import type { IEncryptedFilterRewriteOptions } from '../EncryptionProvider/types'
 import { evaluateFilter, filterTreeData, normalizeFilter } from '../utils/filterLogic'
 import { normalizeFilterValue, type INormalizeOptions } from '../utils/normalization'
+import { resolveEffectiveMinSearchLength } from '../EncryptionProvider/searchIndex/searchIndexTypes'
 import { collectEncryptedFieldNames } from './outboundFilter'
-
-/** Default minimum query length before trigram indexing applies without post-verification. */
-const DEFAULT_MIN_SEARCH_LENGTH = 3
 
 /**
  * Default bounded maximum of sequential server candidate-verification page fetches
@@ -237,7 +235,7 @@ export function shouldPostVerifyServerFilter(
 	const enc = encryption as IProviderEncryptionOptions &
 		Partial<Pick<IEncryptedFilterRewriteOptions, 'rangeBucketFields'>>
 	const normOpts = extractEncryptionNormalizeOptions(encryption)
-	const minSearchLength = typeof enc.minSearchLength === 'number' ? enc.minSearchLength : DEFAULT_MIN_SEARCH_LENGTH
+	const minSearchLength = resolveEffectiveMinSearchLength(enc.minSearchLength)
 	const encryptedFields = collectEncryptedFieldNames(encryption)
 	const rangeBuckets = enc.rangeBuckets || enc.shadowBuckets || enc.rangeBucketFields
 

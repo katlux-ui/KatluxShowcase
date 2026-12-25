@@ -4,6 +4,7 @@ import { CECDHEncryptionProvider } from '#providers/EncryptionProvider/CECDHEncr
 import { CKeyManager } from '#providers/EncryptionProvider/CKeyManager'
 import { CMemoryKeyPinningStore } from '#providers/EncryptionProvider/CKeyPinningStore'
 import { createEncryptionProvider } from '#providers/EncryptionProvider/encryptionFactory'
+import { verifyAsymmetricEnvelopeSignature } from '#providers/EncryptionProvider/encryptionHelpers'
 import { buildEncryptionContext } from '#providers/DataProvider/encryptionHelpers'
 import { buildRequestEncryptionContext } from '#providers/RequestProvider/requestHelpers/requestIdentityHelpers'
 
@@ -191,6 +192,108 @@ describe('BUG-119: Key Pinning (TOFU) & Sender Signature Verification', () => {
 			expect(typeof rowEnc.token.signature).toBe('string')
 			const rowDec = await receiver.decrypt(rowEnc, { fields: ['token'] })
 			expect(rowDec).toEqual({ id: 2, token: 'tok-abc' })
+		})
+
+		it('fails closed when senderPinEntityId is configured without senderVerifyPublicKey on unsigned and signed envelopes', async () => {
+			const [rsa, ecdh, senderKeys] = await Promise.all([
+				CRSAEncryptionProvider.generateKeyPair(2048),
+				CECDHEncryptionProvider.generateKeyPair('P-256'),
+				CKeyManager.generateSigningKeyPair('P-256')
+			])
+
+			const providers = [
+				{
+					label: 'CRSAEncryptionProvider',
+					make: (opts: Record<string, unknown>) => new CRSAEncryptionProvider(opts as any),
+					pub: { publicKey: rsa.publicKey },
+					priv: { privateKey: rsa.privateKey }
+				},
+				{
+					label: 'CECDHEncryptionProvider',
+					make: (opts: Record<string, unknown>) => new CECDHEncryptionProvider(opts as any),
+					pub: { recipientPublicKey: ecdh.publicKey },
+					priv: { recipientPrivateKey: ecdh.privateKey }
+				}
+			]
+
+			for (const { label, make, pub, priv } of providers) {
+				const unsignedSender = make(pub)
+				const signedSender = make({ ...pub, senderSigningPrivateKey: senderKeys.privateKey })
+				const unsignedEnvelope = await unsignedSender.encrypt({ note: 'unsigned' })
+				const signedEnvelope = await signedSender.encrypt({ note: 'signed' })
+
+				const store = new CMemoryKeyPinningStore()
+
+				// Negative 1: Constructor pinningStore + senderPinEntityId without senderVerifyPublicKey (and without requireSenderSignature)
+				const misconfiguredReceiver = make({
+					...pub,
+					...priv,
+					pinningStore: store,
+					senderPinEntityId: 'sender-alice'
+				})
+				await expect(misconfiguredReceiver.decrypt(unsignedEnvelope)).rejects.toThrow(/ERR_SENDER_SIGNATURE_KEY_MISSING/)
+				await expect(misconfiguredReceiver.decrypt(signedEnvelope)).rejects.toThrow(/ERR_SENDER_SIGNATURE_KEY_MISSING/)
+				// Even explicit requireSenderSignature: false fails closed when senderPinEntityId is configured without a verify key
+				await expect(
+					misconfiguredReceiver.decrypt(unsignedEnvelope, { requireSenderSignature: false })
+				).rejects.toThrow(/ERR_SENDER_SIGNATURE_KEY_MISSING/)
+				await expect(
+					misconfiguredReceiver.decrypt(signedEnvelope, { requireSenderSignature: false })
+				).rejects.toThrow(/ERR_SENDER_SIGNATURE_KEY_MISSING/)
+
+				// Negative 2: Per-call senderPinEntityId with pinningOptions.store and without senderVerifyPublicKey
+				const plainReceiver = make({ ...pub, ...priv })
+				await expect(
+					plainReceiver.decrypt(unsignedEnvelope, {
+						pinningOptions: { store },
+						senderPinEntityId: 'sender-alice'
+					})
+				).rejects.toThrow(/ERR_SENDER_SIGNATURE_KEY_MISSING/)
+				await expect(
+					plainReceiver.decrypt(signedEnvelope, {
+						pinningOptions: { store },
+						senderPinEntityId: 'sender-alice'
+					})
+				).rejects.toThrow(/ERR_SENDER_SIGNATURE_KEY_MISSING/)
+
+				// Negative 3: Direct helper invocation fails closed for both unsigned and signed envelopes
+				await expect(
+					verifyAsymmetricEnvelopeSignature(label, unsignedEnvelope, {
+						pinningStore: store,
+						senderPinEntityId: 'sender-alice'
+					})
+				).rejects.toThrow(/ERR_SENDER_SIGNATURE_KEY_MISSING/)
+				await expect(
+					verifyAsymmetricEnvelopeSignature(label, signedEnvelope, {
+						pinningStore: store,
+						senderPinEntityId: 'sender-alice'
+					})
+				).rejects.toThrow(/ERR_SENDER_SIGNATURE_KEY_MISSING/)
+
+				// Positive 1: Existing behavior when senderPinEntityId is NOT configured (recipient-only pinEntityId + pinningStore)
+				const recipientPinnedReceiver = make({
+					...pub,
+					...priv,
+					pinningStore: store,
+					pinEntityId: 'recipient-bob'
+				})
+				expect(await recipientPinnedReceiver.decrypt(unsignedEnvelope)).toEqual({ note: 'unsigned' })
+				expect(await recipientPinnedReceiver.decrypt(signedEnvelope)).toEqual({ note: 'signed' })
+
+				// Positive 2: When senderVerifyPublicKey IS provided alongside senderPinEntityId (constructor or per-call),
+				// valid signed envelopes verify and pin cleanly while unsigned envelopes reject with ERR_SENDER_SIGNATURE_MISSING
+				expect(
+					await misconfiguredReceiver.decrypt(signedEnvelope, {
+						senderVerifyPublicKey: senderKeys.publicKey
+					})
+				).toEqual({ note: 'signed' })
+				expect(await store.get('sender-alice')).not.toBeNull()
+				await expect(
+					misconfiguredReceiver.decrypt(unsignedEnvelope, {
+						senderVerifyPublicKey: senderKeys.publicKey
+					})
+				).rejects.toThrow(/ERR_SENDER_SIGNATURE_MISSING/)
+			}
 		})
 	})
 

@@ -246,7 +246,7 @@ Resolve all post-implementation audit findings and token leaks across `@katlux/m
 - [x] **Positive & Negative (Strict Status String Enum)**: `handleWorkflowTask` only accepts the exact 4 strings in `CANONICAL_TASK_STATUSES` (`'[ ] TODO'`, `'[~] IN PROGRESS'`, `'PAUSED (Feature Freeze)'`, `'[x] CLOSED'`) and rejects any other status string (`'TODO'`, `'Open'`, `'Done'`, `'WIP'`, `'Frozen'`) with `isError: true`.
 - [x] **Positive (Workflow Parser & Index Compatibility)**: `parseTaskMarkdown` parses `todo/tasks/TASK-077-*.md` (`# [TASK-077] ...`, `- **Status**: \`[ ] TODO\``, `## 1. Objective`, `## 2. Deliverables & Architecture`, `## 3. Acceptance Criteria`) with `legacyFormat === false` and `formatIssues.length === 0`.
 - [x] **Config & CLI Hygiene**: `.agents/mcp_config.json` and `packages/katlux-toolkit/bin/ai-init.mjs` (`L430`) point to `packages/katlux-mcp-core/bin/katlux-mcp-core.mjs`.
-- [ ] `npm run build:packages`, `npm run ai:test`, and `npm run ai:check` pass cleanly across all monorepo targets.
+- [x] `npm run build:packages`, `npm run ai:test`, and `npm run ai:check` pass cleanly across all monorepo targets.
 
 ---
 

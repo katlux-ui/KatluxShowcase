@@ -22,7 +22,7 @@ KPanel
 				td classification
 				td
 					NuxtLink(to="/providers/types/TRangeBucketSensitivity") TRangeBucketSensitivity
-				td Sensitivity classification for the field.
+				td Sensitivity classification for the field (required unless #[code config.sensitivity] is declared or #[code rangeBucketPolicy.requireClassification: false] is opted in for migration).
 			tr
 				td minStep
 				td number

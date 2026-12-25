@@ -4,12 +4,13 @@
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `Next Release`
 - **Component / Package**: `@katlux/toolkit` (`KDatatable`, `KDataIterator`, `KTree`, `useKatluxForm`), `@katlux/preset-modern`
+- **Related Tasks**: [BUG-012]
 - **Assignee**: Antigravity
-- **Depends on**: `[BUG-012]`
 
 ---
 
-## Overview
+## 1. Objective
+
 This epic proves critical runtime behavior, accessibility, and integration correctness across `@katlux/toolkit` components and presets. To keep work focused, atomic, and robust, this epic is divided into 4 subtasks:
 
 | Subtask | Title | Target Subsystem / File | Status |
@@ -24,7 +25,13 @@ This epic proves critical runtime behavior, accessibility, and integration corre
 
 ---
 
-## 1. Virtual Mode — Window Correctness After State Changes
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Virtual Mode — Window Correctness After State Changes
 
 **Source**: [KDatatable.vue (default preset)](../../../../packages/katlux-toolkit/src/runtime/presets/default/components/KDatatable/KDatatable.vue), [KDatatable.vue (modern preset)](../../../../packages/katlux-preset-modern/src/runtime/components/KDatatable/KDatatable.vue), [useVirtualScroll.ts](../../../../packages/katlux-toolkit/src/runtime/composables/useVirtualScroll.ts)
 
@@ -46,7 +53,7 @@ This epic proves critical runtime behavior, accessibility, and integration corre
 
 ---
 
-## 2. KTree — Global → Preset Event Binding & Keyboard Accessibility
+## 4. KTree — Global → Preset Event Binding & Keyboard Accessibility
 
 **Source**: [KTree.global.vue](../../../../packages/katlux-toolkit/src/runtime/components/KTree/KTree.global.vue), [KTree.logic.ts](../../../../packages/katlux-toolkit/src/runtime/components/KTree/KTree.logic.ts), [KTree.vue (default preset)](../../../../packages/katlux-toolkit/src/runtime/presets/default/components/KTree/KTree.vue)
 
@@ -83,7 +90,7 @@ This epic proves critical runtime behavior, accessibility, and integration corre
 
 ---
 
-## 3. Form ↔ Real K* Component Integration
+## 5. Form ↔ Real K* Component Integration
 
 **Source**: [useKatluxForm.ts](../../../../packages/katlux-toolkit/src/runtime/composables/useKatluxForm.ts) (`register()` line ~388, `focusFirstInvalid`, `handleSubmit` line ~462)
 
@@ -104,7 +111,7 @@ This epic proves critical runtime behavior, accessibility, and integration corre
 
 ---
 
-## 4. Double Submit & Async Races
+## 6. Double Submit & Async Races
 
 **Source**: `handleSubmit` (guard `if (isSubmitting.value) return`, `finally { isSubmitting.value = false }`), `reset()` (sets `isSubmitting.value = false` at line ~382), stale async validation discard (line ~312)
 
@@ -125,16 +132,8 @@ This epic proves critical runtime behavior, accessibility, and integration corre
 
 ---
 
-## Acceptance Criteria
-- [x] All checkboxes are implemented as tests, or linked to a newly filed BUG when a test exposes a defect (expected for: KTree ArrowLeft/Right/Home/End, the `reset()`-during-submit race, possibly the virtual window clamp).
-- [x] Tests fail on any `console.error` / Vue `[Vue warn]` emitted during the test (add a scoped `vi.spyOn(console, 'warn' | 'error')` check per file).
-- [x] For each section, one mutation check is recorded in Resolution (e.g. remove `@select="selectNode"` from `KTree.global.vue` → event test fails).
-- [x] KTree keyboard additions are documented on the showcase `/components/tree` page (keyboard shortcuts table) and in `.agents/skills/katlux-components/SKILL.md`.
-- [x] `npm test` and `npm run typecheck` pass.
+## 7. Verification Commands
 
----
-
-## Verification Commands
 ```bash
 npx vitest run tests/toolkit
 npx vitest run packages/katlux-toolkit
@@ -144,7 +143,8 @@ npm test
 
 ---
 
-## Resolution Summary
+## 8. Resolution Summary
+
 1. **[TASK-026-1] Virtual Window Correctness**:
    - Implemented 4 sub-suites (`KDatatable.virtual-window.test.ts`, `KDatatable.virtual-keys.test.ts`, `KDatatable.virtual-selection.test.ts`, `KDatatable.virtual-nav.test.ts`) covering scroll/filter/sort slice integrity, row key preservation, indeterminate select-all, and dynamic viewport resize/keyboard navigation (17 tests total).
 2. **[TASK-026-2] KTree Global/Preset Event Wiring & Keyboard Navigation**:
@@ -157,3 +157,26 @@ npm test
    - All 19 test files in `tests/toolkit/` pass 100% (105 / 105 tests green).
    - Zero console errors or warnings (`console.error` and `console.warn` spies verify 0 calls).
    - Full typecheck passes (`npm run typecheck` and `npm run typecheck:providers` return 0 errors).
+
+---
+
+## 9. Subtasks
+
+- [ ] **TASK-026-01**: 1] Virtual Window Clamping & Slice Integrity under Scroll, Filter & Sort (`[ ] TODO`)
+- [ ] **TASK-026-01**: 2] Virtual Mode — Row Keys & Local State Preservation (BUG-005 Verification) (`[ ] TODO`)
+- [ ] **TASK-026-01**: 3] Virtual Mode — Header Select-All, Filtered Selection & Indeterminate State (`[ ] TODO`)
+- [ ] **TASK-026-01**: 4] Virtual Mode — Dynamic Viewport Resize & In-Window Keyboard Navigation (`[ ] TODO`)
+- [ ] **TASK-026-01**: Virtual Mode — Window Correctness After State Changes (`KDatatable`, `KDataIterator`, `KTree`) (`[ ] TODO`)
+- [ ] **TASK-026-02**: KTree — Global → Preset Event Binding & WAI-ARIA Keyboard Accessibility (`[ ] TODO`)
+- [x] **TASK-026-03**: Form ↔ Real K* Component Integration (`useKatluxForm`) (`[x] CLOSED`)
+- [x] **TASK-026-04**: Form Double Submit & Async Race Condition Tests (`[x] CLOSED`)
+
+---
+
+## 10. Acceptance Criteria
+
+- [x] All checkboxes are implemented as tests, or linked to a newly filed BUG when a test exposes a defect (expected for: KTree ArrowLeft/Right/Home/End, the `reset()`-during-submit race, possibly the virtual window clamp).
+- [x] Tests fail on any `console.error` / Vue `[Vue warn]` emitted during the test (add a scoped `vi.spyOn(console, 'warn' | 'error')` check per file).
+- [x] For each section, one mutation check is recorded in Resolution (e.g. remove `@select="selectNode"` from `KTree.global.vue` → event test fails).
+- [x] KTree keyboard additions are documented on the showcase `/components/tree` page (keyboard shortcuts table) and in `.agents/skills/katlux-components/SKILL.md`.
+- [x] `npm test` and `npm run typecheck` pass.

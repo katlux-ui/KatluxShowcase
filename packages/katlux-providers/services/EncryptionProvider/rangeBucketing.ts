@@ -5,12 +5,37 @@ import type {
 	TDateBucketGranularity,
 	TRangeBucketSensitivity,
 	IRangeBucketFieldPolicyRule,
-	IRangeBucketPolicyOverride,
+	IRangeBucketValidationOptions,
 	ISteppedRangeBucketConfig,
 	ITierRangeBucketConfig
 } from '../types/encryption/search'
 
 export { parseNumericValue }
+export type { IRangeBucketValidationOptions }
+
+/**
+ * Valid explicit sensitivity classifications for range-bucketed fields.
+ * `'standard'` explicitly opts a non-sensitive field into universal safe floors;
+ * all other classes require `allowSensitiveBucket: true` and enforce stricter per-class floors.
+ */
+export const RANGE_BUCKET_SENSITIVITY_CLASSES: readonly TRangeBucketSensitivity[] = [
+	'standard',
+	'financial',
+	'identifier',
+	'creditScore',
+	'age',
+	'sensitiveDate'
+]
+
+const KNOWN_SENSITIVITY_CLASSES: ReadonlySet<string> = new Set(RANGE_BUCKET_SENSITIVITY_CLASSES)
+
+/**
+ * Default fail-closed classification requirement: every range-bucketed field must declare
+ * an explicit `sensitivity` (`'standard'` or a sensitive class) via `config.sensitivity`,
+ * `options.sensitivity`, or `rangeBucketPolicy.fieldPolicies` unless `requireClassification: false`
+ * is passed as a documented migration opt-out.
+ */
+export const DEFAULT_REQUIRE_CLASSIFICATION = true
 
 /**
  * Default minimum numeric bucket width enforced universally across all range-bucketed fields
@@ -84,6 +109,10 @@ export interface ISensitiveFieldPolicyRule {
 /**
  * Per-class and universal range bucket security policy (`rangeBucketPolicy`).
  *
+ * - Explicit classification (`requireClassification: true` by default): every range-bucketed field
+ *   must declare `sensitivity: 'standard'` (conscious choice for non-sensitive data) or a sensitive
+ *   class via `config.sensitivity`, `options.sensitivity`, or `rangeBucketPolicy.fieldPolicies`;
+ *   unclassified fields fail closed with `ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD` regardless of language.
  * - Universal defaults (`defaultMinStep`, `defaultMaxBucketCount`, `defaultAllowedDateGranularities`)
  *   apply to ALL range-bucketed fields regardless of field name or locale.
  * - Sensitive fields (matched via explicit schema `sensitivity` / `fieldPolicies`, or defense-in-depth
@@ -93,6 +122,7 @@ export interface ISensitiveFieldPolicyRule {
  *   unless `allowNarrowStep: true` / `allowNarrowGranularity: true` is explicitly passed on that field.
  */
 export const RANGE_BUCKET_POLICY = {
+	requireClassification: DEFAULT_REQUIRE_CLASSIFICATION,
 	defaultMinStep: DEFAULT_MIN_BUCKET_STEP,
 	defaultMaxBucketCount: DEFAULT_MAX_BUCKET_COUNT,
 	defaultAllowedDateGranularities: DEFAULT_ALLOWED_DATE_GRANULARITIES,
@@ -123,30 +153,18 @@ export const RANGE_BUCKET_POLICY = {
 /** Alias for `RANGE_BUCKET_POLICY`. */
 export const rangeBucketPolicy = RANGE_BUCKET_POLICY
 
-/**
- * Options controlling bucket width validation, schema-driven sensitivity policy, and narrow-bucket opt-in behavior.
- */
-export interface IRangeBucketValidationOptions {
-	minStep?: number
-	minBucketWidth?: number
-	maxBucketCount?: number
-	allowedGranularities?: readonly TDateBucketGranularity[]
-	/** Language-independent schema sensitivity class for the validated field */
-	sensitivity?: TRangeBucketSensitivity
-	/** Schema/configuration-driven policy override (fieldPolicies, defaultMinStep, defaultMaxBucketCount, defaultAllowedDateGranularities) */
-	policy?: IRangeBucketPolicyOverride
-	allowNarrowStep?: boolean
-	allowNarrowGranularity?: boolean
-	/** Explicit opt-in required to use range bucketing on high-sensitivity fields. */
-	allowSensitiveBucket?: boolean
-}
-
 interface IResolvedFieldPolicy {
 	readonly classification?: 'financial' | 'identifier' | 'creditScore' | 'age' | 'sensitiveDate'
 	readonly requiresSensitiveOptIn: boolean
 	readonly minStep?: number
 	readonly maxBucketCount?: number
 	readonly allowedGranularities?: readonly TDateBucketGranularity[]
+}
+
+interface IExplicitPolicyResolution {
+	readonly policy: IResolvedFieldPolicy | null
+	readonly hasExplicitClassification: boolean
+	readonly invalidSensitivity?: unknown
 }
 
 function normalizeFieldSegment(fieldName?: string): string | undefined {
@@ -294,20 +312,48 @@ function mergeResolvedPolicies(
 	}
 }
 
+function isKnownSensitivity(value: unknown): value is TRangeBucketSensitivity {
+	return typeof value === 'string' && KNOWN_SENSITIVITY_CLASSES.has(value)
+}
+
 function resolveExplicitFieldPolicy(
 	config: TRangeBucketConfig,
 	fieldName?: string,
 	options?: IRangeBucketValidationOptions
-): IResolvedFieldPolicy | null {
-	const directSensitivity = config.sensitivity ?? options?.sensitivity
-	let resolved = getBuiltInClassPolicy(directSensitivity)
+): IExplicitPolicyResolution {
+	let resolved: IResolvedFieldPolicy | null = null
+	let hasExplicitClassification = false
+	let invalidSensitivity: unknown = undefined
+
+	for (const candidate of [config.sensitivity, options?.sensitivity]) {
+		if (candidate === undefined) continue
+		if (!isKnownSensitivity(candidate)) {
+			if (invalidSensitivity === undefined) invalidSensitivity = candidate
+			continue
+		}
+		hasExplicitClassification = true
+		resolved = mergeResolvedPolicies(resolved, getBuiltInClassPolicy(candidate))
+	}
 
 	const entry = lookupPolicyEntry(options?.policy?.fieldPolicies, fieldName)
-	if (entry) {
+	if (entry !== undefined) {
 		if (typeof entry === 'string') {
-			resolved = mergeResolvedPolicies(resolved, getBuiltInClassPolicy(entry))
-		} else if (typeof entry === 'object') {
-			const classBase = getBuiltInClassPolicy(entry.classification)
+			if (!isKnownSensitivity(entry)) {
+				if (invalidSensitivity === undefined) invalidSensitivity = entry
+			} else {
+				hasExplicitClassification = true
+				resolved = mergeResolvedPolicies(resolved, getBuiltInClassPolicy(entry))
+			}
+		} else if (entry && typeof entry === 'object') {
+			let classBase: IResolvedFieldPolicy | null = null
+			if (entry.classification !== undefined) {
+				if (!isKnownSensitivity(entry.classification)) {
+					if (invalidSensitivity === undefined) invalidSensitivity = entry.classification
+				} else {
+					hasExplicitClassification = true
+					classBase = getBuiltInClassPolicy(entry.classification)
+				}
+			}
 			const customRule: IResolvedFieldPolicy = {
 				classification: classBase?.classification,
 				requiresSensitiveOptIn: Boolean(classBase?.requiresSensitiveOptIn),
@@ -330,7 +376,11 @@ function resolveExplicitFieldPolicy(
 		}
 	}
 
-	return resolved
+	return {
+		policy: resolved,
+		hasExplicitClassification,
+		invalidSensitivity
+	}
 }
 
 function resolveNumericValidationParams(
@@ -381,29 +431,123 @@ function resolveNumericValidationParams(
 }
 
 /**
- * Validates a range bucket configuration against universal safe defaults and schema/class policy rules.
- *
- * - Throws `ERR_RANGE_BUCKET_SENSITIVE_FIELD` for sensitive fields (declared via `sensitivity` / `fieldPolicies`,
- *   or matched via defense-in-depth token matching) unless `allowSensitiveBucket: true` is set.
- * - Throws `ERR_BUCKET_STEP_TOO_NARROW` when a numeric bucket width/gap is below the effective floor
- *   (per-class floor or universal `DEFAULT_MIN_BUCKET_STEP` = 100 — never weakened by `minStep`) or when a
- *   bounded numeric domain produces more than `DEFAULT_MAX_BUCKET_COUNT` (200) buckets, unless
- *   `allowNarrowStep: true` is explicitly set (and `step > 0`).
- * - Throws `ERR_BUCKET_STEP_TOO_NARROW` when ANY date field uses fine granularity (`'day'`, `'week'`),
- *   or when a sensitive date field uses `'month'`, unless `allowNarrowGranularity: true` is explicitly
- *   opted in on that field.
+ * Resolves the effective numeric bucket count cap and `allowNarrowStep` opt-in
+ * for a stepped range bucket configuration using the same policy cascade as
+ * `validateRangeBucketConfig`.
  */
-export function validateRangeBucketConfig(
+export function resolveSteppedBucketCapParams(
+	config: ISteppedRangeBucketConfig,
+	fieldName?: string,
+	options?: IRangeBucketValidationOptions
+): { allowNarrow: boolean; effectiveMaxBucketCount: number } {
+	const explicit = resolveExplicitFieldPolicy(config, fieldName, options)
+	const heuristicPolicy = getHeuristicSensitiveFieldPolicy(fieldName)
+	const policy = mergeResolvedPolicies(explicit.policy, heuristicPolicy)
+	const { allowNarrow, effectiveMaxBucketCount } = resolveNumericValidationParams(config, policy, options)
+	return { allowNarrow, effectiveMaxBucketCount }
+}
+
+function getSteppedConfigBounds(config: ISteppedRangeBucketConfig): { lower?: number; upper?: number } {
+	const lower =
+		typeof config.min === 'number' && Number.isFinite(config.min)
+			? config.min
+			: (typeof config.floor === 'number' && Number.isFinite(config.floor) ? config.floor : undefined)
+	const upper =
+		typeof config.max === 'number' && Number.isFinite(config.max)
+			? config.max
+			: (typeof config.ceiling === 'number' && Number.isFinite(config.ceiling) ? config.ceiling : undefined)
+	return { lower, upper }
+}
+
+/**
+ * Enforces the effective maximum bucket count cap across an observed set of stepped bucket keys
+ * (covering both distinct bucket count and observed domain span, incorporating any configured
+ * finite `min`/`floor` or `max`/`ceiling` bounds).
+ *
+ * Throws `ERR_BUCKET_STEP_TOO_NARROW` when exceeded unless `allowNarrowStep: true` is set
+ * (which logs a warning once and allows proceeding).
+ */
+export function validateObservedSteppedBuckets(
+	config: ISteppedRangeBucketConfig,
+	buckets: Iterable<string>,
+	fieldName?: string,
+	options?: IRangeBucketValidationOptions,
+	alreadyWarned: boolean = false
+): { warned: boolean } {
+	const { allowNarrow, effectiveMaxBucketCount } = resolveSteppedBucketCapParams(config, fieldName, options)
+	const { lower: cfgLower, upper: cfgUpper } = getSteppedConfigBounds(config)
+	const fieldLabel = fieldName ? ` on field "${fieldName}"` : ''
+
+	const seen = new Set<string>()
+	let minLower: number | undefined = cfgLower
+	let maxLower: number | undefined = cfgUpper
+
+	for (const b of buckets) {
+		seen.add(b)
+		const parsed = getSteppedBucketRange(b, config.step)
+		if (parsed !== null) {
+			minLower = minLower === undefined ? parsed.min : Math.min(minLower, parsed.min)
+			maxLower = maxLower === undefined ? parsed.min : Math.max(maxLower, parsed.min)
+		}
+	}
+
+	if (seen.size === 0) {
+		return { warned: alreadyWarned }
+	}
+
+	let observedSpanBuckets = seen.size
+	if (minLower !== undefined && maxLower !== undefined && maxLower >= minLower && config.step > 0) {
+		observedSpanBuckets = Math.floor((maxLower - minLower) / config.step) + 1
+	}
+
+	const effectiveObservedCount = Math.max(seen.size, observedSpanBuckets)
+	if (effectiveObservedCount > effectiveMaxBucketCount) {
+		const minRecommendedStep =
+			minLower !== undefined && maxLower !== undefined && maxLower > minLower
+				? Math.ceil((maxLower - minLower) / effectiveMaxBucketCount)
+				: undefined
+		if (!allowNarrow) {
+			const domainDetail =
+				minLower !== undefined && maxLower !== undefined && maxLower > minLower
+					? ` across observed domain [${minLower}, ${maxLower}]`
+					: ''
+			const stepHint =
+				minRecommendedStep !== undefined
+					? ` Increase step to >= ${minRecommendedStep}, configure explicit domain bounds, or pass allowNarrowStep: true.`
+					: ' Increase step, configure explicit domain bounds, or pass allowNarrowStep: true.'
+			throw new Error(
+				`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Stepped bucket width ${config.step}${fieldLabel} produced ${effectiveObservedCount} buckets${domainDetail} (exceeds safe maximum ${effectiveMaxBucketCount}).${stepHint}`
+			)
+		}
+		if (!alreadyWarned) {
+			console.warn(
+				`[EncryptionProvider] High-density observed stepped buckets (${config.step} -> ${effectiveObservedCount} buckets > ${effectiveMaxBucketCount})${fieldLabel} enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
+			)
+			return { warned: true }
+		}
+	}
+
+	return { warned: alreadyWarned }
+}
+
+function _validateRangeBucketConfigInternal(
 	config: TRangeBucketConfig,
 	fieldName?: string,
 	options?: IRangeBucketValidationOptions
-): void {
-	if (!config || typeof config !== 'object') return
+): { warned: boolean } {
+	if (!config || typeof config !== 'object') return { warned: false }
 
 	const fieldLabel = fieldName ? ` on field "${fieldName}"` : ''
-	const explicitPolicy = resolveExplicitFieldPolicy(config, fieldName, options)
+	const explicit = resolveExplicitFieldPolicy(config, fieldName, options)
+	if (explicit.invalidSensitivity !== undefined) {
+		throw new Error(
+			`[EncryptionProvider] ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD: Invalid range bucket sensitivity classification "${String(explicit.invalidSensitivity)}"${fieldLabel}. Must be one of: ${RANGE_BUCKET_SENSITIVITY_CLASSES.map(c => `'${c}'`).join(', ')}.`
+		)
+	}
+
+	// Defense-in-depth escalation ONLY (never satisfies explicit classification on its own).
 	const heuristicPolicy = getHeuristicSensitiveFieldPolicy(fieldName)
-	const policy = mergeResolvedPolicies(explicitPolicy, heuristicPolicy)
+	const policy = mergeResolvedPolicies(explicit.policy, heuristicPolicy)
 
 	if (policy?.requiresSensitiveOptIn) {
 		const allowSensitive = Boolean(config.allowSensitiveBucket || options?.allowSensitiveBucket)
@@ -412,6 +556,22 @@ export function validateRangeBucketConfig(
 				`[EncryptionProvider] ERR_RANGE_BUCKET_SENSITIVE_FIELD: Range bucketing${fieldLabel} (${policy.classification}) is prohibited by default due to distribution-profiling and order-inference leakage. Keep "${fieldName ?? 'field'}" unindexed (AES-256-GCM) or explicitly opt in with allowSensitiveBucket: true.`
 			)
 		}
+	}
+
+	const requireClassification =
+		options?.requireClassification ??
+		options?.policy?.requireClassification ??
+		RANGE_BUCKET_POLICY.requireClassification
+
+	if (!explicit.hasExplicitClassification) {
+		if (requireClassification) {
+			throw new Error(
+				`[EncryptionProvider] ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD: Range bucketing${fieldLabel} requires an explicit sensitivity classification (e.g. sensitivity: 'standard' for non-sensitive fields, or 'financial' | 'identifier' | 'creditScore' | 'age' | 'sensitiveDate' for sensitive fields) via config.sensitivity, options.sensitivity, or rangeBucketPolicy.fieldPolicies. Unclassified fields fail closed regardless of field naming or language to prevent near-exact leakage on identifiers or PII. For temporary legacy migration only, pass rangeBucketPolicy: { requireClassification: false } (or requireClassification: false).`
+			)
+		}
+		console.warn(
+			`[EncryptionProvider] Unclassified range-bucketed field${fieldLabel} allowed via requireClassification: false (migration opt-out). Declare sensitivity: 'standard' or a sensitive class via config.sensitivity or rangeBucketPolicy.fieldPolicies.`
+		)
 	}
 
 	if (config.type === 'stepped') {
@@ -428,20 +588,17 @@ export function validateRangeBucketConfig(
 			options
 		)
 
-		if (rawStep <= 1 && !allowNarrow) {
-			throw new Error(
-				`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Stepped bucket width ${rawStep}${fieldLabel} creates 1:1 single-value shadow buckets that leak exact ordering and frequency distributions. Increase step to >= ${effectiveMinStep} or set allowNarrowStep: true.`
-			)
-		}
-
 		let warnedNarrow = false
 		if (rawStep < effectiveMinStep) {
 			if (!allowNarrow) {
 				const floorMsg = classFloor !== undefined
 					? `per-class minimum floor ${effectiveMinStep}${policy?.classification ? ` (${policy.classification})` : ''}`
 					: `minimum width ${effectiveMinStep}`
+				const detail = rawStep <= 1
+					? 'Creates 1:1 single-value shadow buckets that leak exact ordering and frequency distributions.'
+					: 'Micro-buckets reveal fine-grained value distributions (not zero-leakage).'
 				throw new Error(
-					`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Stepped bucket width ${rawStep}${fieldLabel} is below ${floorMsg}. Micro-buckets reveal fine-grained value distributions (not zero-leakage). Increase step or pass allowNarrowStep: true.`
+					`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Stepped bucket width ${rawStep}${fieldLabel} is below ${floorMsg}. ${detail} Increase step to >= ${effectiveMinStep} or pass allowNarrowStep: true.`
 				)
 			}
 			console.warn(
@@ -450,14 +607,7 @@ export function validateRangeBucketConfig(
 			warnedNarrow = true
 		}
 
-		const lower =
-			typeof config.min === 'number' && Number.isFinite(config.min)
-				? config.min
-				: (typeof config.floor === 'number' && Number.isFinite(config.floor) ? config.floor : undefined)
-		const upper =
-			typeof config.max === 'number' && Number.isFinite(config.max)
-				? config.max
-				: (typeof config.ceiling === 'number' && Number.isFinite(config.ceiling) ? config.ceiling : undefined)
+		const { lower, upper } = getSteppedConfigBounds(config)
 
 		if (lower !== undefined && upper !== undefined && upper > lower) {
 			const span = upper - lower
@@ -473,16 +623,27 @@ export function validateRangeBucketConfig(
 					console.warn(
 						`[EncryptionProvider] High-density shadow bucket width (${rawStep} -> ${estimatedBuckets} buckets > ${effectiveMaxBucketCount})${fieldLabel} enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
 					)
+					warnedNarrow = true
 				}
 			}
 		}
-		return
+		return { warned: warnedNarrow }
 	}
 
 	if (config.type === 'tier' || config.type === 'threshold') {
 		const tierConfig = config as ITierRangeBucketConfig
+		if (Array.isArray(tierConfig.thresholds)) {
+			for (let i = 0; i < tierConfig.thresholds.length; i++) {
+				const t = tierConfig.thresholds[i]
+				if (typeof t !== 'number' || !Number.isFinite(t)) {
+					throw new Error(
+						`[EncryptionProvider] ERR_BUCKET_INVALID_THRESHOLDS: Tier threshold at index ${i} (${String(t)})${fieldLabel} must be a finite number.`
+					)
+				}
+			}
+		}
 		const thresholds = Array.isArray(tierConfig.thresholds) ? [...tierConfig.thresholds].sort((a, b) => a - b) : []
-		if (thresholds.length < 2) return
+		if (thresholds.length < 2) return { warned: false }
 
 		const { allowNarrow, effectiveMinStep, effectiveMaxBucketCount, classFloor } = resolveNumericValidationParams(
 			tierConfig,
@@ -526,9 +687,10 @@ export function validateRangeBucketConfig(
 				console.warn(
 					`[EncryptionProvider] Narrow tier bucket gap (${minGap} < ${effectiveMinStep})${fieldLabel} enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
 				)
+				warnedNarrow = true
 			}
 		}
-		return
+		return { warned: warnedNarrow }
 	}
 
 	if (config.type === 'date') {
@@ -574,8 +736,42 @@ export function validateRangeBucketConfig(
 					}`
 				)
 			}
+			return { warned: true }
 		}
 	}
+
+	return { warned: false }
+}
+
+/**
+ * Validates a range bucket configuration against explicit classification, universal safe defaults,
+ * and schema/class policy rules.
+ *
+ * - Throws `ERR_RANGE_BUCKET_SENSITIVE_FIELD` for sensitive fields (declared via `sensitivity` / `fieldPolicies`,
+ *   or escalated via defense-in-depth token matching) unless `allowSensitiveBucket: true` is set.
+ * - Throws `ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD` when `requireClassification` is active (default: `true`)
+ *   and the field does not declare an explicit sensitivity classification (`'standard'` or a sensitive class)
+ *   via `config.sensitivity`, `options.sensitivity`, or `rangeBucketPolicy.fieldPolicies`. Pass
+ *   `rangeBucketPolicy: { requireClassification: false }` (or `requireClassification: false`) only as a
+ *   temporary migration opt-out (emits a warning while keeping universal floors and heuristics active).
+ * - Throws `ERR_BUCKET_INVALID_THRESHOLDS` when a tier/threshold config contains non-finite values
+ *   (`NaN`, `Infinity`, `-Infinity`, or non-numbers).
+ * - Throws `ERR_BUCKET_STEP_TOO_NARROW` when a numeric bucket width/gap is below the effective floor
+ *   (per-class floor or universal `DEFAULT_MIN_BUCKET_STEP` = 100 — never weakened by `minStep`) or when a
+ *   bounded numeric domain produces more than `DEFAULT_MAX_BUCKET_COUNT` (200) buckets, unless
+ *   `allowNarrowStep: true` is explicitly set (and `step > 0`). For open-ended stepped configs, the
+ *   bucket count cap is enforced across observed indexed buckets (`CSearchIndex`) and resolved range buckets
+ *   (`resolveBucketsForRange`, `rewriteEncryptedFilters`).
+ * - Throws `ERR_BUCKET_STEP_TOO_NARROW` when ANY date field uses fine granularity (`'day'`, `'week'`),
+ *   or when a sensitive date field uses `'month'`, unless `allowNarrowGranularity: true` is explicitly
+ *   opted in on that field.
+ */
+export function validateRangeBucketConfig(
+	config: TRangeBucketConfig,
+	fieldName?: string,
+	options?: IRangeBucketValidationOptions
+): void {
+	_validateRangeBucketConfigInternal(config, fieldName, options)
 }
 
 /**
@@ -819,8 +1015,10 @@ export function computeSteppedBucket(
 			type: 'stepped',
 			step,
 			min,
+			sensitivity: options?.sensitivity,
 			minStep: options?.minStep,
 			minBucketWidth: options?.minBucketWidth,
+			maxBucketCount: options?.maxBucketCount,
 			allowNarrowStep: options?.allowNarrowStep,
 			allowSensitiveBucket: options?.allowSensitiveBucket
 		},
@@ -850,7 +1048,8 @@ function _computeTierBucketCore(val: unknown, rawThresholds: number[]): string |
 	const num = parseNumericValue(val)
 	if (num === null || !Array.isArray(rawThresholds) || rawThresholds.length === 0) return undefined
 
-	const thresholds = [...rawThresholds].sort((a, b) => a - b)
+	const thresholds = rawThresholds.filter((t): t is number => typeof t === 'number' && Number.isFinite(t)).sort((a, b) => a - b)
+	if (thresholds.length === 0) return undefined
 
 	if (num < thresholds[0]) {
 		return `<${thresholds[0]}`
@@ -882,8 +1081,10 @@ export function computeTierBucket(
 			{
 				type: 'tier',
 				thresholds: Array.isArray(rawThresholds) ? rawThresholds : [],
+				sensitivity: options?.sensitivity,
 				minStep: options?.minStep,
 				minBucketWidth: options?.minBucketWidth,
+				maxBucketCount: options?.maxBucketCount,
 				allowNarrowStep: options?.allowNarrowStep,
 				allowSensitiveBucket: options?.allowSensitiveBucket
 			},
@@ -901,7 +1102,8 @@ export function getTierBucketRange(bucketKey: string, rawThresholds: number[]): 
 	if (!bucketKey || typeof bucketKey !== 'string' || !Array.isArray(rawThresholds) || rawThresholds.length === 0) {
 		return null
 	}
-	const thresholds = [...rawThresholds].sort((a, b) => a - b)
+	const thresholds = rawThresholds.filter((t): t is number => typeof t === 'number' && Number.isFinite(t)).sort((a, b) => a - b)
+	if (thresholds.length === 0) return null
 
 	if (bucketKey.startsWith('<')) {
 		const val = Number(bucketKey.slice(1))
@@ -1236,12 +1438,41 @@ function generateDateBucketSequence(
 	return buckets
 }
 
-function emitSteppedIndexRange(startIdx: number, endIdx: number, baseMin: number, step: number): Set<string> {
+function emitSteppedIndexRange(
+	startIdx: number,
+	endIdx: number,
+	baseMin: number,
+	step: number,
+	steppedCap?: {
+		allowNarrow: boolean
+		effectiveMaxBucketCount: number
+		fieldName?: string
+		alreadyWarned: boolean
+	}
+): Set<string> {
 	const matching = new Set<string>()
 	if (endIdx < startIdx) return matching
-	if (endIdx - startIdx + 1 > MAX_GENERATED_BUCKETS) {
+	const bucketCount = endIdx - startIdx + 1
+	if (steppedCap && bucketCount > steppedCap.effectiveMaxBucketCount) {
+		const fieldLabel = steppedCap.fieldName ? ` on field "${steppedCap.fieldName}"` : ''
+		if (!steppedCap.allowNarrow) {
+			const rangeLower = baseMin + startIdx * step
+			const rangeUpper = baseMin + endIdx * step
+			const minRecommendedStep = Math.ceil((rangeUpper - rangeLower) / steppedCap.effectiveMaxBucketCount)
+			throw new Error(
+				`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Stepped bucket width ${step}${fieldLabel} generates ${bucketCount} buckets across range [${rangeLower}, ${rangeUpper}] (exceeds safe maximum ${steppedCap.effectiveMaxBucketCount}). Increase step to >= ${minRecommendedStep} or pass allowNarrowStep: true.`
+			)
+		}
+		if (!steppedCap.alreadyWarned) {
+			console.warn(
+				`[EncryptionProvider] High-density stepped range resolution (${step} -> ${bucketCount} buckets > ${steppedCap.effectiveMaxBucketCount})${fieldLabel} enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
+			)
+			steppedCap.alreadyWarned = true
+		}
+	}
+	if (bucketCount > MAX_GENERATED_BUCKETS) {
 		throw new Error(
-			`[EncryptionProvider] ERR_BUCKET_RANGE_UNBOUNDED: Stepped bucket span (${endIdx - startIdx + 1} buckets) exceeds maximum generated bucket safety limit (${MAX_GENERATED_BUCKETS}). Supply knownBuckets or narrow domain bounds.`
+			`[EncryptionProvider] ERR_BUCKET_RANGE_UNBOUNDED: Stepped bucket span (${bucketCount} buckets) exceeds maximum generated bucket safety limit (${MAX_GENERATED_BUCKETS}). Supply knownBuckets or narrow domain bounds.`
 		)
 	}
 	for (let idx = startIdx; idx <= endIdx; idx++) {
@@ -1251,25 +1482,17 @@ function emitSteppedIndexRange(startIdx: number, endIdx: number, baseMin: number
 	return matching
 }
 
-/**
- * Resolves the complete set of eligible shadow bucket keys that satisfy a given range comparison query.
- *
- * Sound-or-throw contract:
- * - Never silently truncates open-ended stepped or date queries.
- * - When `knownBuckets` is omitted for open-ended queries (`>`, `>=`, `<`, `<=`, `!=`, `nin`),
- *   requires explicit domain bounds (`min`/`floor` and/or `max`/`ceiling` for stepped; `minDate`/`maxDate` for date)
- *   and throws `ERR_BUCKET_RANGE_UNBOUNDED` if the required bound is absent.
- *
- * @param operator - Range operator: '>', '>=', '<', '<=', 'between', '==', '!=', 'in', 'nin'
- * @param targetValue - Plaintext target comparison value (number, date string, timestamp, or tuple for between)
- * @param config - Range bucketing configuration ('date', 'stepped', or 'tier')
- * @param knownBuckets - Optional iterable of all unique bucket keys present in the indexed dataset
- */
-export function resolveBucketsForRangeUnchecked(
+function _resolveBucketsForRangeCore(
 	operator: string,
 	targetValue: unknown,
 	config: TRangeBucketConfig,
-	knownBuckets?: Iterable<string>
+	knownBuckets?: Iterable<string>,
+	steppedCap?: {
+		allowNarrow: boolean
+		effectiveMaxBucketCount: number
+		fieldName?: string
+		alreadyWarned: boolean
+	}
 ): Set<string> {
 	const matching = new Set<string>()
 	if (!config || typeof config !== 'object') return matching
@@ -1292,7 +1515,9 @@ export function resolveBucketsForRangeUnchecked(
 	// ── 1. Tier / Threshold bucketing without knownBuckets (always finite) ──
 	if (config.type === 'tier' || config.type === 'threshold') {
 		const rawTier = config as ITierRangeBucketConfig
-		const thresholds = Array.isArray(rawTier.thresholds) ? [...rawTier.thresholds].sort((a, b) => a - b) : []
+		const thresholds = Array.isArray(rawTier.thresholds)
+			? rawTier.thresholds.filter((t): t is number => typeof t === 'number' && Number.isFinite(t)).sort((a, b) => a - b)
+			: []
 		if (thresholds.length === 0) return matching
 		const candidateKeys: string[] = [
 			`<${thresholds[0]}`,
@@ -1300,7 +1525,7 @@ export function resolveBucketsForRangeUnchecked(
 			`>=${thresholds[thresholds.length - 1]}`
 		]
 		for (const key of candidateKeys) {
-			const interval = getTierBucketRange(key, rawTier.thresholds)
+			const interval = getTierBucketRange(key, thresholds)
 			if (interval && isIntervalMatchingOperator(interval, operator, targetValue, false)) {
 				matching.add(key)
 			}
@@ -1321,6 +1546,20 @@ export function resolveBucketsForRangeUnchecked(
 			for (const item of items) {
 				const b = computeRangeBucketUnchecked(item, config)
 				if (b) matching.add(b)
+			}
+			if (config.type === 'stepped' && steppedCap && matching.size > steppedCap.effectiveMaxBucketCount) {
+				const fieldLabel = steppedCap.fieldName ? ` on field "${steppedCap.fieldName}"` : ''
+				if (!steppedCap.allowNarrow) {
+					throw new Error(
+						`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Stepped bucket width ${config.step}${fieldLabel} produced ${matching.size} buckets for "${operator}" (exceeds safe maximum ${steppedCap.effectiveMaxBucketCount}). Increase step or pass allowNarrowStep: true.`
+					)
+				}
+				if (!steppedCap.alreadyWarned) {
+					console.warn(
+						`[EncryptionProvider] High-density stepped range resolution (${config.step} -> ${matching.size} buckets > ${steppedCap.effectiveMaxBucketCount})${fieldLabel} enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
+					)
+					steppedCap.alreadyWarned = true
+				}
 			}
 			return matching
 		}
@@ -1356,7 +1595,7 @@ export function resolveBucketsForRangeUnchecked(
 			const rawStart = Math.floor((num - baseMin) / step)
 			const startIdx = hasLower ? Math.max(Math.floor((rawLower! - baseMin) / step), rawStart) : rawStart
 			const maxIdx = Math.floor((rawUpper! - baseMin) / step)
-			return emitSteppedIndexRange(startIdx, maxIdx, baseMin, step)
+			return emitSteppedIndexRange(startIdx, maxIdx, baseMin, step, steppedCap)
 		}
 
 		const resolveSteppedLess = (num: number): Set<string> => {
@@ -1368,7 +1607,7 @@ export function resolveBucketsForRangeUnchecked(
 			const minIdx = Math.floor((rawLower! - baseMin) / step)
 			const rawEnd = Math.floor((num - baseMin) / step)
 			const endIdx = hasUpper ? Math.min(Math.floor((rawUpper! - baseMin) / step), rawEnd) : rawEnd
-			return emitSteppedIndexRange(minIdx, endIdx, baseMin, step)
+			return emitSteppedIndexRange(minIdx, endIdx, baseMin, step, steppedCap)
 		}
 
 		if (isBetween) {
@@ -1378,7 +1617,7 @@ export function resolveBucketsForRangeUnchecked(
 				const max = Math.max(v1, v2)
 				const startIdx = Math.floor((min - baseMin) / step)
 				const endIdx = Math.floor((max - baseMin) / step)
-				return emitSteppedIndexRange(startIdx, endIdx, baseMin, step)
+				return emitSteppedIndexRange(startIdx, endIdx, baseMin, step, steppedCap)
 			}
 			if (v1 !== null) return resolveSteppedGreater(v1)
 			if (v2 !== null) return resolveSteppedLess(v2)
@@ -1395,7 +1634,7 @@ export function resolveBucketsForRangeUnchecked(
 			}
 			const minIdx = Math.floor((rawLower! - baseMin) / step)
 			const maxIdx = Math.floor((rawUpper! - baseMin) / step)
-			return emitSteppedIndexRange(minIdx, maxIdx, baseMin, step)
+			return emitSteppedIndexRange(minIdx, maxIdx, baseMin, step, steppedCap)
 		}
 
 		const num = parseNumericValue(targetValue)
@@ -1473,9 +1712,64 @@ export function resolveBucketsForRangeUnchecked(
 }
 
 /**
+ * Resolves the complete set of eligible shadow bucket keys that satisfy a given range comparison query.
+ *
+ * Sound-or-throw contract:
+ * - Never silently truncates open-ended stepped or date queries.
+ * - When `knownBuckets` is omitted for open-ended queries (`>`, `>=`, `<`, `<=`, `!=`, `nin`),
+ *   requires explicit domain bounds (`min`/`floor` and/or `max`/`ceiling` for stepped; `minDate`/`maxDate` for date)
+ *   and throws `ERR_BUCKET_RANGE_UNBOUNDED` if the required bound is absent.
+ *
+ * @param operator - Range operator: '>', '>=', '<', '<=', 'between', '==', '!=', 'in', 'nin'
+ * @param targetValue - Plaintext target comparison value (number, date string, timestamp, or tuple for between)
+ * @param config - Range bucketing configuration ('date', 'stepped', or 'tier')
+ * @param knownBuckets - Optional iterable of all unique bucket keys present in the indexed dataset
+ */
+export function resolveBucketsForRangeUnchecked(
+	operator: string,
+	targetValue: unknown,
+	config: TRangeBucketConfig,
+	knownBuckets?: Iterable<string>
+): Set<string> {
+	return _resolveBucketsForRangeCore(operator, targetValue, config, knownBuckets)
+}
+
+/**
+ * Resolves candidate shadow bucket keys for a pre-validated configuration while still enforcing
+ * the stepped maximum bucket count cap across observed `knownBuckets` or generated range buckets.
+ */
+export function resolveBucketsForRangeWithCap(
+	operator: string,
+	targetValue: unknown,
+	config: TRangeBucketConfig,
+	knownBuckets?: Iterable<string>,
+	fieldName?: string,
+	options?: IRangeBucketValidationOptions,
+	alreadyWarned: boolean = false
+): Set<string> {
+	if (!config || typeof config !== 'object') return new Set()
+	if (config.type === 'stepped') {
+		let warned = alreadyWarned
+		if (knownBuckets !== undefined) {
+			const obs = validateObservedSteppedBuckets(config, knownBuckets, fieldName, options, warned)
+			warned = obs.warned
+		}
+		const { allowNarrow, effectiveMaxBucketCount } = resolveSteppedBucketCapParams(config, fieldName, options)
+		return _resolveBucketsForRangeCore(operator, targetValue, config, knownBuckets, {
+			allowNarrow,
+			effectiveMaxBucketCount,
+			fieldName,
+			alreadyWarned: warned
+		})
+	}
+	return _resolveBucketsForRangeCore(operator, targetValue, config, knownBuckets)
+}
+
+/**
  * Resolves all candidate shadow bucket keys for a filter operator and target value.
  * Validates the range bucket configuration via `validateRangeBucketConfig` (enforcing
- * `ERR_RANGE_BUCKET_SENSITIVE_FIELD` and `ERR_BUCKET_STEP_TOO_NARROW`) and enforces the
+ * `ERR_RANGE_BUCKET_SENSITIVE_FIELD`, `ERR_BUCKET_INVALID_THRESHOLDS`, and `ERR_BUCKET_STEP_TOO_NARROW`),
+ * caps open-ended stepped bucket counts/observed domains at `effectiveMaxBucketCount`, and enforces the
  * sound-or-throw range contract (`ERR_BUCKET_RANGE_UNBOUNDED`).
  */
 export function resolveBucketsForRange(
@@ -1487,6 +1781,6 @@ export function resolveBucketsForRange(
 	options?: IRangeBucketValidationOptions
 ): Set<string> {
 	if (!config || typeof config !== 'object') return new Set()
-	validateRangeBucketConfig(config, fieldName, options)
-	return resolveBucketsForRangeUnchecked(operator, targetValue, config, knownBuckets)
+	const { warned } = _validateRangeBucketConfigInternal(config, fieldName, options)
+	return resolveBucketsForRangeWithCap(operator, targetValue, config, knownBuckets, fieldName, options, warned)
 }

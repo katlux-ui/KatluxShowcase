@@ -4,7 +4,7 @@
  * consumptions (var(--token), @extend .class, $var, @include) with exact 1-based line numbers.
  */
 
-import type { IStyleAnalysisOptions, IStyleFact, IStyleSymbolLocation } from '../types.js'
+import type { IStyleAnalysisOptions, IStyleFact, IStyleSymbolLocation } from '@katlux/mcp-core/types'
 
 const VALID_CLASS_NAME_RE = /^[a-zA-Z_-][a-zA-Z0-9_-]*$/
 
@@ -382,6 +382,12 @@ export function analyzeStyleContent(
 	const scoped = options.scoped
 	const lang = options.lang ?? (options.isScss ? 'scss' : 'css')
 	const isScss = options.isScss ?? (lang === 'scss' || lang === 'sass')
+	const deadlineMs = options.deadlineMs
+	const isTimedOut = (): boolean => deadlineMs !== undefined && Date.now() >= deadlineMs
+
+	if (isTimedOut()) {
+		return { classes: [], tokens: [], scoped, lang }
+	}
 
 	const commentMasked = maskCommentsPreservingStrings(content, isScss)
 
@@ -432,6 +438,7 @@ export function analyzeStyleContent(
 	let interpDepth = 0
 
 	for (let i = 0; i < masked.length; i++) {
+		if ((i & 1023) === 0 && isTimedOut()) break
 		const ch = masked[i]
 
 		if (isScss && ch === '#' && masked[i + 1] === '{') {

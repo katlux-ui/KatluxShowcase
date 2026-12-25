@@ -382,7 +382,9 @@ export class CAPITreeClientDataProvider<TRow = TDataRow> extends CTreeClientData
 		if (this.batchLoad === 'onDemand' && this._lastBatch1CallbackGen !== batchGen) {
 			if (norm1?.rowCount !== undefined) {
 				this._expectedRowCount = norm1.rowCount
-				this.rowCount = norm1.rowCount
+				if (!this.filter || this.filter.active === false) {
+					this.rowCount = norm1.rowCount
+				}
 			}
 			const processed1 = await this._processIncomingTreeRows(Array.isArray(batch1Rows) ? batch1Rows : [], () => reqGen !== this._requestGeneration || batchGen !== this._batchGeneration)
 			if (!processed1 || reqGen !== this._requestGeneration || batchGen !== this._batchGeneration) return
@@ -535,6 +537,7 @@ export class CAPITreeClientDataProvider<TRow = TDataRow> extends CTreeClientData
 				const totalExpected = this._expectedRowCount ?? this.rowCount
 				emitBatchLoaded(this.onBatchLoaded, { pageNumber: batchNumber, rows: rawRows, totalLoaded: this.allData.length, rowCount: totalExpected })
 				this.batchProgress = computeBatchProgress(this.allData.length, totalExpected)
+				this.error = null
 				this.notify()
 			} catch (err) {
 				if (!isStale()) {
@@ -565,6 +568,13 @@ export class CAPITreeClientDataProvider<TRow = TDataRow> extends CTreeClientData
 
 	override loadRange(startIndex: number, endIndex: number): Promise<void> {
 		return this.ensureRangeLoaded(startIndex, endIndex)
+	}
+
+	override async resolveRangeRows(startIndex: number, endIndex: number, options?: { signal?: AbortSignal }): Promise<TRow[]> {
+		if (endIndex <= startIndex || startIndex < 0 || options?.signal?.aborted) return []
+		await this.ensureRangeLoaded(startIndex, endIndex)
+		if (options?.signal?.aborted) return []
+		return super.resolveRangeRows(startIndex, endIndex, options)
 	}
 
 	override async setCurrentPage(currentPage: number): Promise<void> {

@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
-import type { ISafeExecBatchState, ISafeExecOptions, ISafeExecResult } from '../types/tools.js'
+import type { ISafeExecBatchState, ISafeExecOptions, ISafeExecResult } from '@katlux/mcp-core/types'
 import {
 	assertNotNtfsAdsPath,
 	assertNotUncPath,
@@ -19,7 +19,12 @@ export const MAX_SAFE_EXEC_ERROR_CHARS = 8_000
 export const MAX_SAFE_EXEC_PER_BATCH = 2
 export const DEFAULT_SAFE_EXEC_RATE_LIMIT = 6
 export const DEFAULT_SAFE_EXEC_RATE_WINDOW_MS = 60_000
-export const DEFAULT_ALLOWED_NPM_SCRIPTS = ['ai:check', 'ai:test'] as const
+export const DEFAULT_CHECK_SCRIPTS = ['ai:check', 'check', 'typecheck', 'lint'] as const
+export const DEFAULT_TEST_SCRIPTS = ['ai:test', 'test:unit', 'test'] as const
+export const DEFAULT_ALLOWED_NPM_SCRIPTS = [
+	...DEFAULT_CHECK_SCRIPTS,
+	...DEFAULT_TEST_SCRIPTS
+] as const
 
 const ALLOWED_SAFE_EXEC_COMMANDS = new Set<string>(['npm'])
 const SAFE_SCRIPT_NAME_RE = /^[a-zA-Z0-9:._-]+$/
@@ -92,7 +97,7 @@ function blockedResult(
 /**
  * Confined subprocess runner replacing raw shell `execSync`:
  * - Enforces `execFileSync` with `shell: false`
- * - Validates an allowlisted command (`npm`) and allowlisted script (`ai:check`, `ai:test`)
+ * - Validates an allowlisted command (`npm`) and allowlisted check/test script (`DEFAULT_ALLOWED_NPM_SCRIPTS`)
  * - Pins `cwd` strictly to `getPinnedServerRoot()` (blocks subdirectory `package.json` targeting)
  * - Enforces a strict execution timeout, bounded stdio buffer, per-batch cap, and sliding-window rate cap.
  */

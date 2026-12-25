@@ -140,7 +140,22 @@ describe('audit-test-coverage', () => {
 
 			const failThreshold = evaluateAuditThresholds(report, { minThreshold: 85 })
 			expect(failThreshold.ok).toBe(false)
-			expect(failThreshold.failures[0]).toContain('below minimum threshold of 85%')
+			expect(failThreshold.failures[0]).toContain('below minimum threshold')
+
+			const passMetricThresholds = evaluateAuditThresholds(report, {
+				metricThresholds: { statements: 80, branches: 75, functions: 80, lines: 80 }
+			})
+			expect(passMetricThresholds.ok).toBe(true)
+
+			const failMetricThresholds = evaluateAuditThresholds(report, {
+				metricThresholds: { statements: 85, branches: 75 }
+			})
+			expect(failMetricThresholds.ok).toBe(false)
+			expect(failMetricThresholds.failures[0]).toContain('statements: 80% < 85%')
+
+			const failV8Run = evaluateAuditThresholds(report, { v8RunFailed: true })
+			expect(failV8Run.ok).toBe(false)
+			expect(failV8Run.failures[0]).toContain('test:coverage')
 
 			const failEmpty = evaluateAuditThresholds(report, { failOnEmpty: true })
 			expect(failEmpty.ok).toBe(false)

@@ -1,6 +1,7 @@
 import { type IDataResult, type TDataRow, CServerSessionCache, useFilterLogic, type IDataFilter } from '@katlux/providers'
 import { globalStorage } from '../utils/memoryStorage';
 import { generateETag } from '../utils/hash'
+import { createGetOnlyCacheOptions, hasBustQueryParam } from '../utils/nitroCache'
 
 // Hierarchical file system tree data
 const _generateTreeData = () => [
@@ -61,9 +62,6 @@ const _generateTreeData = () => [
 	{ id: 40, parentId: null, name: 'Backup', size: '-', type: 'folder', modified: '2026-01-30' },
 	{ id: 41, parentId: 40, name: 'backup_2026.tar.gz', size: '2 GB', type: 'archive', modified: '2026-01-30' },
 ]
-
-// Initialize tree data in global storage
-globalStorage.treeData = _generateTreeData()
 
 // Tree node structure for server-side processing
 interface ITreeNodeServer {
@@ -215,22 +213,25 @@ function paginateTreeNodes(
 	}
 }
 
-export default defineEventHandler(async (event) => {
+export default defineCachedEventHandler(async (event) => {
 	const query = getQuery(event)
+	const shouldBust = hasBustQueryParam(event)
 	const cacheKey = '/api/treeDataList' + JSON.stringify(query)
 
 	let resultData: IDataResult | null = null
 
-	try {
-		const cacheProvider = CServerSessionCache.getInstance()
-		if (cacheProvider) {
-			const cacheData = await cacheProvider.get(cacheKey, event)
-			if (cacheData) {
-				resultData = cacheData as IDataResult
+	if (!shouldBust) {
+		try {
+			const cacheProvider = CServerSessionCache.getInstance()
+			if (cacheProvider) {
+				const cacheData = await cacheProvider.get(cacheKey, event)
+				if (cacheData) {
+					resultData = cacheData as IDataResult
+				}
 			}
+		} catch (e) {
+			console.warn('[API] treeDataList.get - Cache lookup skipped:', e)
 		}
-	} catch (e) {
-		console.warn('[API] treeDataList.get - Cache lookup skipped:', e)
 	}
 
 	if (!resultData) {
@@ -292,7 +293,7 @@ export default defineEventHandler(async (event) => {
 			const nodeMap = new Map(treeNodes.map(n => [n.id, n]))
 
 			// Filter Logic
-			let visibleNodes: ITreeNodeServer[] = []
+			let visibleNodes: ITreeNodeServer[]
 
 
 
@@ -331,13 +332,15 @@ export default defineEventHandler(async (event) => {
 			} as IDataResult
 		}
 
-		try {
-			const cacheProvider = CServerSessionCache.getInstance()
-			if (cacheProvider) {
-				await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+		if (!shouldBust) {
+			try {
+				const cacheProvider = CServerSessionCache.getInstance()
+				if (cacheProvider) {
+					await cacheProvider.set(cacheKey, resultData, 60 * 60 * 1000, event)
+				}
+			} catch (e) {
+				console.warn('[API] treeDataList.get - Cache set skipped:', e)
 			}
-		} catch (e) {
-			console.warn('[API] treeDataList.get - Cache set skipped:', e)
 		}
 	}
 
@@ -349,7 +352,7 @@ export default defineEventHandler(async (event) => {
 	setResponseHeader(
 		event,
 		'Cache-Control',
-		query.bust ? 'no-store' : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
+		shouldBust ? 'no-store' : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
 	)
 
 	const ifNoneMatch = getRequestHeader(event, 'if-none-match')
@@ -360,4 +363,4 @@ export default defineEventHandler(async (event) => {
 	}
 
 	return resultData
-})
+}, createGetOnlyCacheOptions('treeDataList'))

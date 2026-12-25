@@ -1,21 +1,33 @@
-# [TASK-057-2] Token-Efficiency Integration (`npx @katlux/toolkit tokens`), Fixture Consumer Project & Vitest Benchmarks
+# [TASK-057-02] Token-Efficiency Integration (`npx @katlux/toolkit tokens`), Fixture Consumer Project & Vitest Benchmarks
 
 - **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High / Proves the Epic's Value)`
-- **Parent Epic**: [`TASK-057`](./TASK-057-mcp-project-introspection-epic.md)
 - **Target Milestone**: `v0.4.0-alpha`
 - **Component / Package**: `@katlux/mcp` & `@katlux/toolkit` (`packages/katlux-toolkit/bin/ai-tokens.mjs`, `packages/katlux-mcp/tests/fixtures/consumer-nuxt-app/`, `packages/katlux-mcp/tests/tokenEfficiency.spec.ts`)
+- **Parent Task**: `TASK-057`
 - **Assignee**: Unassigned
 
 ---
 
-## 1. Why
+## 1. Objective
+
+_No objective provided._
+
+---
+
+## 2. Scope & Requirements
+
+_Implementation scope pending definition._
+
+---
+
+## 3. Why
 
 The epic is justified by *less token usage, smaller context, fewer hallucinations and fewer loops*. Rather than inventing a brand-new standalone benchmark CLI, we leverage our existing **`npx @katlux/toolkit tokens`** (`npm run ai:tokens` / [`packages/katlux-toolkit/bin/ai-tokens.mjs`](../../../../packages/katlux-toolkit/bin/ai-tokens.mjs)) alongside an automated Vitest token-efficiency test suite.
 
 ---
 
-## 2. Deliverables
+## 4. Deliverables
 
 ### 2.1 Fixture consumer project: `packages/katlux-mcp/tests/fixtures/consumer-nuxt-app/`
 A small, realistic Nuxt + Katlux app used by unit and token-efficiency tests of TASK-057-1/3/4/5/6:
@@ -49,16 +61,7 @@ For each scenario, assert:
 
 ---
 
-## 3. Acceptance Criteria
-
-- [x] Fixture project committed and excluded from root build, typecheck and test globs.
-- [x] `packages/katlux-toolkit/bin/ai-tokens.mjs` tracks MCP introspection calls alongside `VIEW_FILE` / `GREP_SEARCH`.
-- [x] `tokenEfficiency.spec.ts` runs automatically inside `npm run ai:test`, testing both the consumer fixture and `KatluxShowcase`.
-- [x] `npm run ai:check` 0 errors; `npm run ai:test` passes.
-
----
-
-## 4. Benchmark Execution Results (Measured via Vitest & ai-tokens)
+## 5. Benchmark Execution Results (Measured via Vitest & ai-tokens)
 
 | Scenario / Metric | Baseline Tokens | Tool Discovery Tokens | Measured Token Reduction | Target Reduction | Precision | Recall |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -72,4 +75,11 @@ For each scenario, assert:
 | **Warm Query (RAM Cached)** | — | — | **< 1 ms / ~31 ms** | ≤ 50 ms | — | — |
 | **Secret Redaction & Security** | — | — | **0 leaks** | 0 leaks | 100% | 100% |
 
+---
 
+## 6. Acceptance Criteria
+
+- [x] Fixture project committed and excluded from root build, typecheck and test globs.
+- [x] `packages/katlux-toolkit/bin/ai-tokens.mjs` tracks MCP introspection calls alongside `VIEW_FILE` / `GREP_SEARCH`.
+- [x] `tokenEfficiency.spec.ts` runs automatically inside `npm run ai:test`, testing both the consumer fixture and `KatluxShowcase`.
+- [x] `npm run ai:check` 0 errors; `npm run ai:test` passes.

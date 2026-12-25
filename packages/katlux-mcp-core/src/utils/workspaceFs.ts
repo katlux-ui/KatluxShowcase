@@ -21,7 +21,7 @@ import {
 	isDescendantOf,
 	toCanonical
 } from './pathConfinement.js'
-import type { IWorkspaceFSOptions } from '../types/tools.js'
+import type { IWorkspaceFSOptions } from '@katlux/mcp-core/types'
 
 export type { Dirent, Stats } from 'node:fs'
 
@@ -74,7 +74,7 @@ export class WorkspaceFS {
 		// Walk up to the nearest existing filesystem entry (using lstatSync so broken symlinks are caught)
 		let cur = absPath
 		while (true) {
-			let exists = false
+			let exists: boolean
 			try {
 				lstatSync(cur)
 				exists = true

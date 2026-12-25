@@ -241,8 +241,8 @@ function isSafeUri(decodedValue: string, allowedSchemes: Set<string>, fragmentOn
 	if (normalized.startsWith('#')) {
 		return FRAGMENT_ID_RE.test(normalized)
 	}
-	// Block protocol-relative external URLs (//evil.com/...)
-	if (normalized.startsWith('//')) {
+	// Block protocol-relative external URLs (//evil.com/..., \\evil.com/..., /\evil.com/..., \/evil.com/...)
+	if (/^[/\\]{2}/.test(normalized)) {
 		return false
 	}
 	// Check for scheme before first path/query/fragment delimiter
@@ -448,10 +448,13 @@ function parseTag(input: string, ltIndex: number): IParsedTag {
 	}
 
 	const nameStart = idx
-	while (idx < input.length && !isWhitespace(input[idx]) && input[idx] !== '>' && input[idx] !== '/') {
+	while (idx < input.length && !isWhitespace(input[idx]) && input[idx] !== '>' && input[idx] !== '/' && input[idx] !== '<') {
 		idx++
 	}
 	const tagKey = input.slice(nameStart, idx).toLowerCase()
+	if (input[idx] === '<') {
+		return { tagKey, isClose, selfClosing: false, attrs: [], nextIndex: idx, closed: false }
+	}
 	const attrs: Array<{ key: string; value: string }> = []
 	let selfClosing = false
 
@@ -627,6 +630,9 @@ export function sanitizeHtml(input: string | null | undefined): string {
 
 		const seenAttrs = new Set<string>()
 		const formattedAttrs: string[] = []
+		let hasBlankTarget = false
+		let existingRel: string | null = null
+		let relIndex = -1
 		for (const attr of parsed.attrs) {
 			const canonicalAttr = ALLOWED_ATTRS[attr.key]
 			if (!canonicalAttr || seenAttrs.has(canonicalAttr)) {
@@ -637,7 +643,27 @@ export function sanitizeHtml(input: string | null | undefined): string {
 				continue
 			}
 			seenAttrs.add(canonicalAttr)
+			if (canonicalTag === 'a' && canonicalAttr === 'target' && safeVal === '_blank') {
+				hasBlankTarget = true
+			}
+			if (canonicalTag === 'a' && canonicalAttr === 'rel') {
+				existingRel = safeVal
+				relIndex = formattedAttrs.length
+			}
 			formattedAttrs.push(`${canonicalAttr}="${escapeAttrValue(safeVal)}"`)
+		}
+
+		if (canonicalTag === 'a' && hasBlankTarget) {
+			const tokens = existingRel ? existingRel.split(/\s+/).filter(Boolean) : []
+			const lowerTokens = new Set(tokens.map(t => t.toLowerCase()))
+			if (!lowerTokens.has('noopener')) tokens.push('noopener')
+			if (!lowerTokens.has('noreferrer')) tokens.push('noreferrer')
+			const mergedRel = `rel="${escapeAttrValue(tokens.join(' '))}"`
+			if (relIndex !== -1) {
+				formattedAttrs[relIndex] = mergedRel
+			} else {
+				formattedAttrs.push(mergedRel)
+			}
 		}
 
 		const attrSegment = formattedAttrs.length > 0 ? ` ${formattedAttrs.join(' ')}` : ''

@@ -89,7 +89,7 @@ import {
 	drawXYSeriesAxes
 } from '../../utils/canvasDrawHelpers'
 import { useXYSeriesData, drawLineSeries } from '../../utils/xySeriesHelpers'
-import type { IChartHoveredSeriesPoint, TChartDataProviderInput, TChartRecord } from '../../types/chart'
+import type { IChartHoveredSeriesPoint, TChartDataProviderInput, TChartRecord } from '../../../../types'
 
 const clipId = useId()
 
@@ -306,6 +306,11 @@ const hoveredPoints = computed(() => {
 })
 
 const onMouseMove = (e: MouseEvent) => {
+	if (dataError.value) {
+		setHovered(-1)
+		hideTooltip()
+		return
+	}
 	onViewportMouseMove(e)
 	
 	if (isDragging.value) {

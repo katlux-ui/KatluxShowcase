@@ -17,6 +17,7 @@ describe('TASK-149: Candidate Verification for != and nin on Bucket-Only Encrypt
 		step: 25000,
 		min: 0,
 		max: 150000,
+		sensitivity: 'financial' as const,
 		allowSensitiveBucket: true
 	}
 
@@ -191,7 +192,7 @@ describe('TASK-149: Candidate Verification for != and nin on Bucket-Only Encrypt
 				await provider.setAPIUrl('/api/salaries')
 				vi.spyOn((provider as any).requestProvider, 'registerRequest').mockImplementation(
 					async (_url: any, opts: any) => {
-						const { pageNumber = 1, pageSize = 10, filter } = opts?.query || {}
+						const { pageNumber = 1, pageSize = 10, filter } = opts?.body ?? opts?.query ?? {}
 						const matched = serverRows.filter(r => evaluateFilter(filter, r))
 						const start = (pageNumber - 1) * pageSize
 						return {
@@ -226,7 +227,7 @@ describe('TASK-149: Candidate Verification for != and nin on Bucket-Only Encrypt
 				kid: 'test-kid',
 				fields: ['salary'],
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true }
+					salary: { type: 'stepped', step: 25000, sensitivity: 'financial', allowSensitiveBucket: true }
 				}
 			}
 			const pUnboundedNin = await createProvider(unboundedEnc)
@@ -276,7 +277,7 @@ describe('TASK-149: Candidate Verification for != and nin on Bucket-Only Encrypt
 			await provider.setAPIUrl('/api/tree-salaries')
 			vi.spyOn((provider as any).requestProvider, 'registerRequest').mockImplementation(
 				async (_url: any, opts: any) => {
-					const { filter } = opts?.query || {}
+					const { filter } = opts?.body ?? opts?.query ?? {}
 					const matched = serverNodes.filter(r => evaluateFilter(filter, r))
 					return { rows: matched, rowCount: matched.length }
 				}

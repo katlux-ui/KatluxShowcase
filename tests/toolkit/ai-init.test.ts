@@ -325,18 +325,30 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 		it('creates AGENTS.md and rules.md with explicit node_modules prohibition only when missing', () => {
 			const res1 = scaffoldAgentFiles({ projectRoot: tempDir, dryRun: false })
 			expect(res1.created).toContain('AGENTS.md')
+			expect(res1.created).toContain('CLAUDE.md')
 			expect(res1.created).toContain('.agents/rules/rules.md')
 
 			const agentsMd = readFileSync(resolve(tempDir, 'AGENTS.md'), 'utf-8')
 			expect(agentsMd).toContain('node_modules')
 			expect(agentsMd).toMatch(/NEVER read, list, search, or inspect/i)
+			expect(agentsMd).toContain('Turn & Prompt-Cache Optimization')
+			expect(agentsMd).toContain('Mandatory Verification Before Closing Tasks')
+			expect(agentsMd).not.toContain('ai:check')
+			expect(agentsMd).not.toContain('ai:test')
+
+			const claudeMd = readFileSync(resolve(tempDir, 'CLAUDE.md'), 'utf-8')
+			expect(claudeMd.trim()).toBe('@AGENTS.md')
 
 			const rulesMd = readFileSync(resolve(tempDir, '.agents/rules/rules.md'), 'utf-8')
 			expect(rulesMd).toContain('node_modules')
 			expect(rulesMd).toMatch(/NEVER read, list, search, or inspect/i)
+			expect(rulesMd).toContain('Turn & Prompt-Cache Optimization')
+			expect(rulesMd).not.toContain('ai:check')
+			expect(rulesMd).not.toContain('ai:test')
 
 			const res2 = scaffoldAgentFiles({ projectRoot: tempDir, dryRun: false })
 			expect(res2.skipped).toContain('AGENTS.md')
+			expect(res2.skipped).toContain('CLAUDE.md')
 			expect(res2.skipped).toContain('.agents/rules/rules.md')
 			expect(res2.created.length).toBe(0)
 		})
@@ -377,6 +389,57 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 
 			const res2 = injectPackageScript({ projectRoot: tempDir, dryRun: false })
 			expect(res2.status).toBe('already_exists')
+			expect(pkg.scripts['tasks']).toBeUndefined()
+		})
+
+		it('skips injecting ai:check when a standard check script already exists and ignores placeholder test script', () => {
+			const pkgPath = resolve(tempDir, 'package.json')
+			writeFileSync(
+				pkgPath,
+				JSON.stringify({
+					name: 'existing-scripts-app',
+					scripts: {
+						dev: 'nuxt dev',
+						typecheck: 'vue-tsc --noEmit',
+						test: 'echo "Error: no test specified" && exit 1'
+					}
+				}, null, 2)
+			)
+
+			const res = injectPackageScript({ projectRoot: tempDir, dryRun: false })
+			expect(res.status).toBe('covered_by_existing')
+			expect(res.detectedCheckScripts).toEqual(['typecheck'])
+			expect(res.detectedTestScripts).toEqual([])
+
+			const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'))
+			expect(pkg.scripts['ai:check']).toBeUndefined()
+		})
+
+		it('injects tasks script when @katlux/mcp-workflow is declared without overwriting existing tasks script', () => {
+			const pkgPath = resolve(tempDir, 'package.json')
+			writeFileSync(
+				pkgPath,
+				JSON.stringify({
+					name: 'workflow-app',
+					scripts: { dev: 'nuxt dev' },
+					devDependencies: { '@katlux/mcp-workflow': '^0.1.0-alpha.30' }
+				}, null, 2)
+			)
+
+			const res = injectPackageScript({ projectRoot: tempDir, dryRun: false })
+			expect(res.status).toBe('injected')
+			expect(res.tasks?.status).toBe('injected')
+
+			const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'))
+			expect(pkg.scripts['ai:check']).toBe('vue-tsc --noEmit --pretty false')
+			expect(pkg.scripts['tasks']).toBe('katlux-tasks')
+
+			pkg.scripts['tasks'] = 'custom-tasks'
+			writeFileSync(pkgPath, JSON.stringify(pkg, null, 2))
+
+			const res2 = injectPackageScript({ projectRoot: tempDir, dryRun: false })
+			expect(res2.tasks?.status).toBe('already_exists')
+			expect(JSON.parse(readFileSync(pkgPath, 'utf-8')).scripts['tasks']).toBe('custom-tasks')
 		})
 	})
 
@@ -502,21 +565,31 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 	})
 
 	describe('Supply Chain & Repo Hygiene: CLI MCP Version Pinning (BUG-051)', () => {
-		it('pins @katlux/mcp-core@<version> when resolving MCP spawn command and never leaves it unpinned', () => {
+		it('pins @katlux/mcp-core, @katlux/mcp-helper, and @katlux/mcp-workflow when resolving MCP spawn command', () => {
 			const mcpCmd = resolveMcpCommand(tempDir)
 			expect(mcpCmd.command).toBe(process.platform === 'win32' ? 'npx.cmd' : 'npx')
 			expect(mcpCmd.args[0]).toBe('-y')
-			expect(mcpCmd.args[1]).toMatch(/^@katlux\/mcp-core@\d+\.\d+\.\d+/)
-			expect(mcpCmd.args[1]).not.toBe('@katlux/mcp-core')
-			expect(mcpCmd.args[1]).not.toBe('@katlux/mcp-core@latest')
+			expect(mcpCmd.args[1]).toBe('-p')
+			expect(mcpCmd.args[2]).toMatch(/^@katlux\/mcp-core@\d+\.\d+\.\d+/)
+			expect(mcpCmd.args[3]).toBe('-p')
+			expect(mcpCmd.args[4]).toMatch(/^@katlux\/mcp-helper@\d+\.\d+\.\d+/)
+			expect(mcpCmd.args[5]).toBe('-p')
+			expect(mcpCmd.args[6]).toMatch(/^@katlux\/mcp-workflow@\d+\.\d+\.\d+/)
+			expect(mcpCmd.args.slice(7)).toEqual([
+				'katlux-mcp-core',
+				'--plugin',
+				'@katlux/mcp-helper',
+				'--plugin',
+				'@katlux/mcp-workflow'
+			])
 		})
 
-		it('forwards CLI arguments after the pinned package specifier', () => {
+		it('forwards CLI arguments after the pinned package specifiers and plugin flags', () => {
 			const mcpCmd = resolveMcpCommand(tempDir, ['--stats', '--json'])
 			expect(mcpCmd.args[0]).toBe('-y')
-			expect(mcpCmd.args[1]).toMatch(/^@katlux\/mcp-core@/)
-			expect(mcpCmd.args[2]).toBe('--stats')
-			expect(mcpCmd.args[3]).toBe('--json')
+			expect(mcpCmd.args[1]).toBe('-p')
+			expect(mcpCmd.args[2]).toMatch(/^@katlux\/mcp-core@/)
+			expect(mcpCmd.args.slice(-2)).toEqual(['--stats', '--json'])
 		})
 
 		it('ignores consumer node_modules and resolves mcpVersion from consumer package.json and lockfiles instead', () => {
@@ -541,7 +614,15 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 				}
 			}))
 			expect(resolvePackageVersions(tempDir).mcpVersion).toBe('0.2.0-declared.1')
-			expect(resolveMcpCommand(tempDir).args[1]).toBe('@katlux/mcp-core@0.2.0-declared.1')
+			expect(resolveMcpCommand(tempDir).args.slice(0, 7)).toEqual([
+				'-y',
+				'-p',
+				'@katlux/mcp-core@0.2.0-declared.1',
+				'-p',
+				'@katlux/mcp-helper@0.2.0-declared.1',
+				'-p',
+				'@katlux/mcp-workflow@0.2.0-declared.1'
+			])
 
 			// Lockfile exact version takes precedence over package.json range and never reads node_modules
 			writeFileSync(resolve(tempDir, 'package-lock.json'), JSON.stringify({
@@ -554,7 +635,15 @@ describe('Katlux AI Assistant & MCP Initializer (BUG-023)', () => {
 				}
 			}))
 			expect(resolvePackageVersions(tempDir).mcpVersion).toBe('0.2.0-locked.2')
-			expect(resolveMcpCommand(tempDir).args[1]).toBe('@katlux/mcp-core@0.2.0-locked.2')
+			expect(resolveMcpCommand(tempDir).args.slice(0, 7)).toEqual([
+				'-y',
+				'-p',
+				'@katlux/mcp-core@0.2.0-locked.2',
+				'-p',
+				'@katlux/mcp-helper@0.2.0-locked.2',
+				'-p',
+				'@katlux/mcp-workflow@0.2.0-locked.2'
+			])
 		})
 
 		it('resolves mcpVersion from pnpm-lock.yaml and yarn.lock without reading node_modules', () => {
@@ -657,6 +746,7 @@ packages:
 			expect(cheatCard).toContain('katlux_inspect_project')
 			expect(cheatCard).toContain('katlux_scaffold')
 			expect(cheatCard).toContain('katlux_validate_code')
+			expect(cheatCard).toContain('katlux_workflow_task')
 		})
 
 		it('generates Continue (.continuerules + .continue/mcpServers/katlux.yaml) when --continue is passed', async () => {

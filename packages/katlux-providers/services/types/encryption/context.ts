@@ -64,7 +64,7 @@ export interface IBaseEncryptionProviderOptions {
 	pinningStore?: IKeyPinningStore
 	/** Explicit peer/entity identifier required when pinning or verifying recipient public keys (never defaults to kid or 'default') */
 	pinEntityId?: string
-	/** Optional dedicated peer/entity identifier for pinning senderVerifyPublicKey on decryption (falls back to pinEntityId when omitted) */
+	/** Optional dedicated peer/entity identifier for pinning senderVerifyPublicKey on decryption (falls back to pinEntityId when omitted). Configuring senderPinEntityId without senderVerifyPublicKey fails closed with ERR_SENDER_SIGNATURE_KEY_MISSING. */
 	senderPinEntityId?: string
 	/** Additional options forwarded to CKeyManager.verifyAndPinKey (trustedAuthorities, fetchAttestation, onPinChange, clockSkewMs, etc.) */
 	pinningOptions?: Partial<Omit<IVerifyAndPinOptions, 'store'>> & { store?: IKeyPinningStore }
@@ -291,8 +291,14 @@ export interface IProviderEncryptionOptions extends IEncryptionOperationOptions 
 	versionTag?: string | boolean
 	/** Historical token versions/configs to also emit when rewriting encrypted filters */
 	previousVersions?: Array<string | number | import('./search').IBlindIndexVersionConfig>
-	/** Expected persisted token scheme identifier; throws ERR_BIDX_SCHEME_MISMATCH on divergence */
-	expectedTokenScheme?: string
+	/** Expected persisted token scheme identifier; throws ERR_BIDX_SCHEME_MISSING or ERR_BIDX_SCHEME_MISMATCH on absence/divergence */
+	expectedTokenScheme?: string | null
+	/** Persisted token scheme identifier read from storage (e.g. `*_bidx_scheme`); validated fail-closed on outbound queries */
+	persistedTokenScheme?: string | null
+	/** When true, requires an explicit `expectedTokenScheme` or `persistedTokenScheme` on outbound encrypted filter rewrites */
+	requireTokenScheme?: boolean
+	/** Explicit migration opt-out permitting precomputed encrypted rows without `*_scheme` metadata in `CSearchIndex` (default: false -> throws ERR_BIDX_SCHEME_MISSING at query time) */
+	allowUntaggedLegacyTokens?: boolean
 	/**
 	 * Deterministic Shadow-Bucket Range Index configuration across encrypted numeric or date columns.
 	 * Security note: reveals bucket frequency distributions and order relations (not IND-CPA / not zero-leakage).
@@ -310,7 +316,11 @@ export interface IProviderEncryptionOptions extends IEncryptionOperationOptions 
 	 * When true, DataProviders decrypt search fields during ingest to populate CSearchIndex.
 	 */
 	preEncrypted?: boolean
-	/** Minimum query length for trigram substring searches (default: 3). Queries shorter than this use fallback verification. */
+	/**
+	 * Minimum post-normalization character length for trigram substring searches (default: 3; effective trigram floor: 3).
+	 * Enforced after NFKC, trimming, case/locale/ASCII folding, and custom `normalizer`:
+	 * client providers defer shorter queries to post-decryption verification, while server query rewriting rejects them with `ERR_TRIGRAM_QUERY_TOO_SHORT`.
+	 */
 	minSearchLength?: number
 	/** Strict cryptographic algorithm identifier (defaults to `EEncryptionAlgorithm.AES_GCM` / `'AES-GCM'`) */
 	algorithm?: TProviderEncryptionAlgorithm

@@ -602,7 +602,7 @@ export class CWebCryptoStreamCipher {
 						) {
 							throw err
 						}
-						throw new Error('ERR_STREAM_UNSUPPORTED')
+						throw new Error('ERR_STREAM_UNSUPPORTED', { cause: err })
 					}
 
 					try {

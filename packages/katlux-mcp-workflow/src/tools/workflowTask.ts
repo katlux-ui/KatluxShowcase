@@ -3,8 +3,11 @@ import { z } from 'zod'
 import {
 	assertSafeWorkspace,
 	createWorkspaceFS,
+	DEFAULT_CHECK_SCRIPTS,
+	DEFAULT_TEST_SCRIPTS,
 	getPinnedServerRoot,
 	isDescendantOf,
+	MAX_SAFE_EXEC_TIMEOUT_MS,
 	resolveAllowExecEnv,
 	safeExec,
 	toCanonical,
@@ -26,14 +29,16 @@ import {
 	serializeCanonicalTask,
 	slugifyTitle
 } from '../parser.js'
-import {
-	CANONICAL_TASK_STATUSES,
-	type IParsedTask,
-	type ITaskCriterion,
-	type IWorkflowTaskArgs,
-	type IWorkflowTaskCriterionInput,
-	type IWorkflowTaskOptions
-} from '../types.js'
+import { CANONICAL_TASK_STATUSES } from '../constants.js'
+import type {
+	IParsedTask,
+	ISubtaskEntry,
+	ITaskCriterion,
+	IWorkflowTaskArgs,
+	IWorkflowTaskCriterionInput,
+	IWorkflowTaskOptions,
+	TCanonicalTaskStatus
+} from '@katlux/mcp-workflow/types'
 
 const TODAY_ISO = () => new Date().toISOString().slice(0, 10)
 
@@ -176,15 +181,60 @@ function validateCanonicalStatusExact(raw?: string): raw is (typeof CANONICAL_TA
 	return typeof raw === 'string' && (CANONICAL_TASK_STATUSES as readonly string[]).includes(raw.trim())
 }
 
-function hasPackageScript(root: string, scriptName: string): boolean {
+function readRootPackageScripts(root: string): Record<string, string> {
 	try {
 		const fs = createWorkspaceFS(root)
-		if (!fs.exists('package.json')) return false
-		const pkg = JSON.parse(fs.readFile('package.json')) as { scripts?: Record<string, string> }
-		return Boolean(pkg.scripts && typeof pkg.scripts[scriptName] === 'string')
+		if (!fs.exists('package.json')) return {}
+		const pkg = JSON.parse(fs.readFile('package.json')) as { scripts?: Record<string, unknown> }
+		if (!pkg.scripts || typeof pkg.scripts !== 'object') return {}
+		const result: Record<string, string> = {}
+		for (const [key, value] of Object.entries(pkg.scripts)) {
+			if (typeof value === 'string') result[key] = value
+		}
+		return result
 	} catch {
-		return false
+		return {}
 	}
+}
+
+function isPlaceholderTestScript(command: string): boolean {
+	return /echo\s+["']?Error:\s*no test specified/i.test(command)
+}
+
+function resolveSlotScripts(
+	scripts: Record<string, string>,
+	slot: 'check' | 'test'
+): string[] {
+	if (slot === 'check') {
+		if (typeof scripts['ai:check'] === 'string') return ['ai:check']
+		if (typeof scripts['check'] === 'string') return ['check']
+		return ['typecheck', 'lint'].filter(name => typeof scripts[name] === 'string')
+	}
+	if (typeof scripts['ai:test'] === 'string') return ['ai:test']
+	if (typeof scripts['test:unit'] === 'string') return ['test:unit']
+	if (typeof scripts['test'] === 'string' && !isPlaceholderTestScript(scripts['test'])) return ['test']
+	return []
+}
+
+function isNotesSectionHeading(heading: string): boolean {
+	return heading.replace(/^\d+\.\s*/, '').trim().toLowerCase() === 'notes'
+}
+
+function hasVerificationNote(task: IParsedTask): boolean {
+	const note = task.extraSections.find(s => isNotesSectionHeading(s.heading))
+	return Boolean(note && note.body.trim().length > 0)
+}
+
+function enforceVerificationNoteGate(
+	task: IParsedTask,
+	targetStatus: string,
+	allowExec: boolean
+): string | null {
+	if (targetStatus !== '[x] CLOSED' || allowExec) return null
+	if (!hasVerificationNote(task)) {
+		return `Close gate blocked ${task.id}: Cannot transition to "[x] CLOSED" without recording verification notes (commands run and pass/fail results, or an explicit waiver when none are configured). Pass "notes", or enable --allow-exec to run package.json check and test scripts automatically.`
+	}
+	return null
 }
 
 function runCompletionGates(
@@ -197,7 +247,7 @@ function runCompletionGates(
 		if (runCheck === true || runTest === true) {
 			return {
 				message:
-					'Security Error: Completion gate execution (runCheck/runTest) is disabled by default. Start the MCP server with --allow-exec or set KATLUX_MCP_ALLOW_EXEC=1 to enable executing "npm run ai:check" / "npm run ai:test".',
+					'Security Error: Completion gate execution (runCheck/runTest) is disabled by default. Start the MCP server with --allow-exec or set KATLUX_MCP_ALLOW_EXEC=1 to enable executing package.json check/test scripts.',
 				untrusted: false
 			}
 		}
@@ -206,13 +256,16 @@ function runCompletionGates(
 
 	const pinnedRoot = getPinnedServerRoot()
 	const canonicalRequested = toCanonical(requestedRoot)
+	const requestedScripts = canonicalRequested !== pinnedRoot ? readRootPackageScripts(requestedRoot) : {}
+	const hasSubdirCheck = resolveSlotScripts(requestedScripts, 'check').length > 0
+	const hasSubdirTest = resolveSlotScripts(requestedScripts, 'test').length > 0
 
 	if (
 		canonicalRequested !== pinnedRoot &&
 		(runCheck === true ||
 			runTest === true ||
-			(runCheck !== false && hasPackageScript(requestedRoot, 'ai:check')) ||
-			(runTest !== false && hasPackageScript(requestedRoot, 'ai:test')))
+			(runCheck !== false && hasSubdirCheck) ||
+			(runTest !== false && hasSubdirTest))
 	) {
 		return {
 			message: `Security Error: Completion gates (runCheck/runTest) are pinned strictly to the workspace root (${pinnedRoot}); subdirectory "${requestedRoot}" cannot target a subdirectory package.json.`,
@@ -220,27 +273,44 @@ function runCompletionGates(
 		}
 	}
 
-	const gates: Array<{ enabled: boolean; script: 'ai:check' | 'ai:test' }> = [
-		{ enabled: runCheck === true || (runCheck !== false && hasPackageScript(pinnedRoot, 'ai:check')), script: 'ai:check' },
-		{ enabled: runTest === true || (runTest !== false && hasPackageScript(pinnedRoot, 'ai:test')), script: 'ai:test' }
+	const rootScripts = readRootPackageScripts(pinnedRoot)
+	const checkScripts = resolveSlotScripts(rootScripts, 'check')
+	const testScripts = resolveSlotScripts(rootScripts, 'test')
+
+	if (runCheck !== false && checkScripts.length === 0) {
+		return {
+			message: `Completion gate failed: No check script found in root package.json (checked: ${DEFAULT_CHECK_SCRIPTS.join(', ')}). Add a check script, or pass runCheck: false with an explicit verification waiver in notes.`,
+			untrusted: false
+		}
+	}
+	if (runTest !== false && testScripts.length === 0) {
+		return {
+			message: `Completion gate failed: No test script found in root package.json (checked: ${DEFAULT_TEST_SCRIPTS.join(', ')}). Add a test script, or pass runTest: false with an explicit verification waiver in notes.`,
+			untrusted: false
+		}
+	}
+
+	const scriptsToRun: string[] = [
+		...(runCheck !== false ? checkScripts : []),
+		...(runTest !== false ? testScripts : [])
 	]
-	for (const gate of gates) {
-		if (!gate.enabled) continue
+
+	for (const script of scriptsToRun) {
 		const res = safeExec({
 			command: 'npm',
-			args: ['run', gate.script],
+			args: ['run', script],
 			cwd: pinnedRoot,
-			timeoutMs: process.env.KATLUX_MCP_EXEC_TIMEOUT_MS ? undefined : 300_000
+			timeoutMs: process.env.KATLUX_MCP_EXEC_TIMEOUT_MS ? undefined : MAX_SAFE_EXEC_TIMEOUT_MS
 		})
 		if (!res.ok) {
 			if (res.securityBlocked || res.rateLimited) {
 				return {
-					message: res.errorMessage || `Completion gate "npm run ${gate.script}" blocked by SafeExec policy.`,
+					message: res.errorMessage || `Completion gate "npm run ${script}" blocked by SafeExec policy.`,
 					untrusted: false
 				}
 			}
 			return {
-				message: `Completion gate "npm run ${gate.script}" failed:\n${res.errorMessage || 'Unknown error'}`,
+				message: `Completion gate "npm run ${script}" failed:\n${res.errorMessage || 'Unknown error'}`,
 				untrusted: true
 			}
 		}
@@ -261,34 +331,246 @@ function enforceCloseGate(task: IParsedTask, targetStatus: string): string | nul
 	return null
 }
 
-function maybeAutoCompleteParentTask(root: string, completedTask: IParsedTask): string {
-	if (completedTask.status !== '[x] CLOSED') return ''
-	const match = /^([A-Z]+-\d+)-\d+$/i.exec(completedTask.id)
-	if (!match) return ''
+function resolveParentId(task: IParsedTask): string | null {
+	if (task.parentId?.trim()) {
+		return extractIdParts(task.parentId).id.toUpperCase()
+	}
+	const match = /^([A-Z]+-\d+)-\d+$/i.exec(task.id)
+	return match ? match[1].toUpperCase() : null
+}
 
-	const parentId = match[1].toUpperCase()
+function findOpenSubtasks(root: string, parent: IParsedTask): string[] {
+	const parentId = parent.id.toUpperCase()
+	const open = new Set<string>()
+	const active = loadActiveTasks(root)
+	for (const t of active) {
+		if (resolveParentId(t) === parentId && normalizeTaskStatus(t.status) !== '[x] CLOSED') {
+			open.add(t.id.toUpperCase())
+		}
+	}
+	for (const sub of parent.subtasks || []) {
+		if (normalizeTaskStatus(sub.status) !== '[x] CLOSED') {
+			open.add(sub.id.toUpperCase())
+		}
+	}
+	return Array.from(open)
+}
+
+function applyCriteriaStatusStateMachine(
+	root: string,
+	task: IParsedTask,
+	explicitStatus?: string
+): { status: TCanonicalTaskStatus; autoClosed: boolean; reopened: boolean; error?: string } {
+	const total = task.acceptanceCriteria.length
+	const checked = task.acceptanceCriteria.filter(c => c.checked).length
+	const currentStatus: TCanonicalTaskStatus = normalizeTaskStatus(task.status) || '[ ] TODO'
+	const openSubtasks = findOpenSubtasks(root, task)
+
+	if (explicitStatus !== undefined) {
+		const target = explicitStatus as TCanonicalTaskStatus
+		if (checked > 0 && checked < total) {
+			if (target !== '[~] IN PROGRESS' && target !== 'PAUSED (Feature Freeze)') {
+				return {
+					status: currentStatus,
+					autoClosed: false,
+					reopened: false,
+					error: `Criteria state error on ${task.id}: With ${checked}/${total} acceptance criteria checked, status must be "[~] IN PROGRESS" or "PAUSED (Feature Freeze)" (received "${target}").`
+				}
+			}
+		}
+		if (target === '[x] CLOSED') {
+			const closeError = enforceCloseGate(task, target)
+			if (closeError) {
+				return { status: currentStatus, autoClosed: false, reopened: false, error: closeError }
+			}
+			if (openSubtasks.length > 0) {
+				return {
+					status: currentStatus,
+					autoClosed: false,
+					reopened: false,
+					error: `Close gate blocked ${task.id}: Cannot transition to "[x] CLOSED" while open subtask(s) remain: ${openSubtasks.join(', ')}.`
+				}
+			}
+		}
+		return {
+			status: target,
+			autoClosed: false,
+			reopened: currentStatus === '[x] CLOSED' && target !== '[x] CLOSED'
+		}
+	}
+
+	// No explicit status passed: derive from criteria & subtasks
+	if (total >= 1 && checked === total) {
+		if (openSubtasks.length === 0) {
+			return {
+				status: '[x] CLOSED',
+				autoClosed: currentStatus !== '[x] CLOSED',
+				reopened: false
+			}
+		}
+		return {
+			status: currentStatus === '[x] CLOSED' ? '[~] IN PROGRESS' : currentStatus,
+			autoClosed: false,
+			reopened: currentStatus === '[x] CLOSED'
+		}
+	}
+
+	if (checked > 0 && checked < total) {
+		if (currentStatus === '[ ] TODO' || currentStatus === '[x] CLOSED') {
+			return {
+				status: '[~] IN PROGRESS',
+				autoClosed: false,
+				reopened: currentStatus === '[x] CLOSED'
+			}
+		}
+		return { status: currentStatus, autoClosed: false, reopened: false }
+	}
+
+	// checked === 0
+	if (currentStatus === '[x] CLOSED') {
+		return { status: '[~] IN PROGRESS', autoClosed: false, reopened: true }
+	}
+	return { status: currentStatus, autoClosed: false, reopened: false }
+}
+
+function syncSubtaskToParent(
+	root: string,
+	subtask: IParsedTask,
+	allowExec: boolean = false,
+	completionGatesPassed: boolean = false
+): string {
+	const parentId = resolveParentId(subtask)
+	if (!parentId) return ''
+
 	const active = loadActiveTasks(root)
 	const parent = active.find(t => t.id.toUpperCase() === parentId)
-	if (!parent || normalizeTaskStatus(parent.status) === '[x] CLOSED') return ''
+	if (!parent) return ''
 
-	const subtaskRegex = new RegExp(`^${parentId}-\\d+$`, 'i')
-	const subtasks = active.filter(t => subtaskRegex.test(t.id))
-	if (subtasks.length === 0 || !subtasks.every(s => normalizeTaskStatus(s.status) === '[x] CLOSED')) {
-		return ''
+	const canonicalSubStatus = normalizeTaskStatus(subtask.status) || subtask.status
+	const existingList: ISubtaskEntry[] = parent.subtasks ? parent.subtasks.map(s => ({ ...s })) : []
+	const existingIdx = existingList.findIndex(s => s.id.toUpperCase() === subtask.id.toUpperCase())
+	let changed = false
+
+	if (existingIdx >= 0) {
+		if (
+			existingList[existingIdx].status !== canonicalSubStatus ||
+			existingList[existingIdx].title !== subtask.title
+		) {
+			existingList[existingIdx] = {
+				id: subtask.id,
+				title: subtask.title,
+				status: canonicalSubStatus
+			}
+			changed = true
+		}
+	} else {
+		existingList.push({
+			id: subtask.id,
+			title: subtask.title,
+			status: canonicalSubStatus
+		})
+		changed = true
 	}
 
-	if (enforceCloseGate(parent, '[x] CLOSED') !== null) {
-		return ''
-	}
-
+	let parentNote = ''
 	const updatedParent: IParsedTask = {
 		...parent,
-		status: '[x] CLOSED',
-		statusIsCanonical: true,
+		subtasks: existingList,
 		updated: TODAY_ISO()
 	}
-	createWorkspaceFS(root).writeFile(updatedParent.filePath, serializeCanonicalTask(updatedParent), 'utf-8')
-	return `\n- Auto-completed parent task **${updatedParent.id}** (all ${subtasks.length} subtask(s) closed)`
+
+	const subtaskRegex = new RegExp(`^${parentId}-\\d+$`, 'i')
+	const subtasks = active.filter(t => resolveParentId(t) === parentId || subtaskRegex.test(t.id))
+	const allSubtasksClosed =
+		subtasks.length > 0 &&
+		subtasks.every(s =>
+			s.id.toUpperCase() === subtask.id.toUpperCase()
+				? canonicalSubStatus === '[x] CLOSED'
+				: normalizeTaskStatus(s.status) === '[x] CLOSED'
+		) &&
+		existingList.every(s => normalizeTaskStatus(s.status) === '[x] CLOSED')
+
+	if (allSubtasksClosed && normalizeTaskStatus(parent.status) !== '[x] CLOSED') {
+		const closeError = enforceCloseGate(parent, '[x] CLOSED')
+		const noteError = closeError ? null : enforceVerificationNoteGate(parent, '[x] CLOSED', allowExec && completionGatesPassed)
+		if (!closeError && !noteError) {
+			updatedParent.status = '[x] CLOSED'
+			updatedParent.statusIsCanonical = true
+			updatedParent.closedAt = new Date().toISOString()
+			changed = true
+			parentNote = `\n- Auto-completed parent task **${updatedParent.id}** (all ${existingList.length} subtask(s) closed)`
+		} else {
+			const reason = closeError ? 'unchecked or missing acceptance criteria' : 'missing verification notes'
+			parentNote = `\n- Parent task **${updatedParent.id}** kept open (close gate blocked: ${reason})`
+		}
+	} else if (changed) {
+		parentNote = `\n- Synced subtask **${subtask.id}** status (\`${canonicalSubStatus}\`) in parent **${updatedParent.id}**`
+	}
+
+	if (changed) {
+		createWorkspaceFS(root).writeFile(updatedParent.filePath, serializeCanonicalTask(updatedParent), 'utf-8')
+	}
+	return parentNote
+}
+
+function applyCriteriaAndNotesMutations(
+	task: IParsedTask,
+	args: {
+		notes?: string
+		addCriteria?: string | Array<string | { text?: string; checked?: boolean }>
+		criteriaUpdates?: string | Array<{ index?: number; match?: string; checked?: boolean }>
+		tokensSpent?: number
+	}
+): string | null {
+	if (args.notes !== undefined) {
+		const noteIdx = task.extraSections.findIndex(s => isNotesSectionHeading(s.heading))
+		if (noteIdx >= 0) {
+			task.extraSections[noteIdx].body = args.notes.trim()
+		} else if (args.notes.trim()) {
+			task.extraSections.push({ heading: 'Notes', body: args.notes.trim() })
+		}
+	}
+
+	const addCriteriaList = normalizeCriteriaInputArg(args.addCriteria)
+	if (addCriteriaList.length > 0) {
+		if (addCriteriaList.some(item => typeof item !== 'string' && Boolean(item.checked))) {
+			return 'Validation error: Added acceptance criteria cannot be pre-checked via "addCriteria". Add them unchecked and verify them separately.'
+		}
+		for (const item of addCriteriaList) {
+			const text = typeof item === 'string' ? item.trim() : item.text.trim()
+			task.acceptanceCriteria.push({
+				index: task.acceptanceCriteria.length,
+				checked: false,
+				text
+			})
+		}
+	}
+
+	const criteriaUpdatesList = normalizeCriteriaUpdatesArg(args.criteriaUpdates)
+	if (criteriaUpdatesList.length > 0) {
+		for (const cu of criteriaUpdatesList) {
+			if (cu.index !== undefined) {
+				const target = task.acceptanceCriteria[cu.index]
+				if (!target) {
+					return `Criterion index ${cu.index} out of bounds for ${task.id} (0..${task.acceptanceCriteria.length - 1}).`
+				}
+				target.checked = cu.checked
+			} else if (cu.match) {
+				const needle = cu.match.toLowerCase()
+				const matches = task.acceptanceCriteria.filter(c => c.text.toLowerCase().includes(needle))
+				if (matches.length === 0) {
+					return `No acceptance criterion matched substring "${cu.match}" on ${task.id}.`
+				}
+				for (const m of matches) m.checked = cu.checked
+			}
+		}
+	}
+
+	if (args.tokensSpent !== undefined) {
+		task.tokensSpent = args.tokensSpent
+	}
+
+	return null
 }
 
 function findActiveTaskById(root: string, idInput?: string): IParsedTask | null {
@@ -372,6 +654,7 @@ export function handleWorkflowTask(
 			dependencies: args.dependencies?.trim(),
 			milestone: args.milestone?.trim(),
 			component: args.component?.trim(),
+			...(args.parentId ? { parentId: extractIdParts(args.parentId).id.toUpperCase() } : {}),
 			problem: args.problem.trim(),
 			scope: scopeText,
 			acceptanceCriteria: criteria,
@@ -390,13 +673,14 @@ export function handleWorkflowTask(
 		const fs = createWorkspaceFS(root)
 		fs.mkdir(tasksDir, { recursive: true })
 		fs.writeFile(absFile, serializeCanonicalTask(task), 'utf-8')
+		const parentSyncNote = syncSubtaskToParent(root, task, allowExec)
 		syncTodoIndex(root)
 
 		return {
 			content: [
 				{
 					type: 'text',
-					text: `Created task **${task.id}**: ${task.title}\n- File: \`${task.relPath}\`\n- Status: \`${task.status}\`\n- Criteria: ${task.acceptanceCriteria.filter(c => c.checked).length}/${task.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\``
+					text: `Created task **${task.id}**: ${task.title}\n- File: \`${task.relPath}\`\n- Status: \`${task.status}\`\n- Criteria: ${task.acceptanceCriteria.filter(c => c.checked).length}/${task.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\`${parentSyncNote}`
 				}
 			]
 		}
@@ -427,71 +711,50 @@ export function handleWorkflowTask(
 			extraSections: existing.extraSections.map(s => ({ ...s }))
 		}
 
-		if (args.notes !== undefined) {
-			const noteIdx = updated.extraSections.findIndex(s => s.heading.toLowerCase() === 'notes')
-			if (noteIdx >= 0) {
-				updated.extraSections[noteIdx].body = args.notes.trim()
-			} else if (args.notes.trim()) {
-				updated.extraSections.push({ heading: 'Notes', body: args.notes.trim() })
-			}
-		}
+		const mutationError = applyCriteriaAndNotesMutations(updated, args)
+		if (mutationError) return errorResult(mutationError)
 
-		const addCriteriaList = normalizeCriteriaInputArg(args.addCriteria)
-		if (addCriteriaList.length > 0) {
-			for (const item of addCriteriaList) {
-				const normalized = typeof item === 'string'
-					? { text: item.trim(), checked: false }
-					: { text: item.text.trim(), checked: Boolean(item.checked) }
-				updated.acceptanceCriteria.push({
-					index: updated.acceptanceCriteria.length,
-					checked: normalized.checked,
-					text: normalized.text
-				})
-			}
-		}
-
-		const criteriaUpdatesList = normalizeCriteriaUpdatesArg(args.criteriaUpdates)
-		if (criteriaUpdatesList.length > 0) {
-			for (const cu of criteriaUpdatesList) {
-				if (cu.index !== undefined) {
-					const target = updated.acceptanceCriteria[cu.index]
-					if (!target) {
-						return errorResult(`Criterion index ${cu.index} out of bounds for ${updated.id} (0..${updated.acceptanceCriteria.length - 1}).`)
-					}
-					target.checked = cu.checked
-				} else if (cu.match) {
-					const needle = cu.match.toLowerCase()
-					const matches = updated.acceptanceCriteria.filter(c => c.text.toLowerCase().includes(needle))
-					if (matches.length === 0) {
-						return errorResult(`No acceptance criterion matched substring "${cu.match}" on ${updated.id}.`)
-					}
-					for (const m of matches) m.checked = cu.checked
-				}
-			}
-		}
-
+		let explicitStatus: string | undefined
 		if (args.status !== undefined) {
-			const candidateStatus = args.status.trim()
-			if (!validateCanonicalStatusExact(candidateStatus)) {
+			explicitStatus = args.status.trim()
+			if (!validateCanonicalStatusExact(explicitStatus)) {
 				return errorResult(`Invalid status "${args.status}". Allowed canonical statuses: ${CANONICAL_TASK_STATUSES.map(s => `"${s}"`).join(', ')}.`)
 			}
-			const closeError = enforceCloseGate(updated, candidateStatus)
-			if (closeError) return errorResult(closeError)
-			if (candidateStatus === '[x] CLOSED') {
+		}
+
+		const stateResult = applyCriteriaStatusStateMachine(root, updated, explicitStatus)
+		if (stateResult.error) return errorResult(stateResult.error)
+
+		let autoCloseDeferredNote = ''
+		let updateGatesPassed = false
+		if (stateResult.status === '[x] CLOSED' && (explicitStatus === '[x] CLOSED' || stateResult.autoClosed)) {
+			if (explicitStatus === '[x] CLOSED') {
 				const gateError = runCompletionGates(root, args.runCheck, args.runTest, allowExec)
 				if (gateError) {
 					return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
 				}
+				updateGatesPassed = allowExec && args.runCheck !== false && args.runTest !== false
+				const noteError = enforceVerificationNoteGate(updated, stateResult.status, allowExec)
+				if (noteError) return errorResult(noteError)
 				updated.closedAt = new Date().toISOString()
+			} else {
+				// Implicit auto-close: only close when all gates pass; otherwise save criteria as IN PROGRESS.
+				const gateError = runCompletionGates(root, args.runCheck, args.runTest, allowExec)
+				const noteError = gateError ? null : enforceVerificationNoteGate(updated, stateResult.status, allowExec)
+				if (gateError || noteError) {
+					stateResult.status = '[~] IN PROGRESS'
+					stateResult.autoClosed = false
+					autoCloseDeferredNote = '\n- Auto-close deferred: status kept at `[~] IN PROGRESS` until close gates pass.'
+				} else {
+					updateGatesPassed = allowExec && args.runCheck !== false && args.runTest !== false
+					updated.closedAt = new Date().toISOString()
+				}
 			}
-			if (args.tokensSpent !== undefined) {
-				updated.tokensSpent = args.tokensSpent
-			}
-			updated.status = candidateStatus
-			updated.statusIsCanonical = true
-		} else {
-			updated.status = normalizeTaskStatus(updated.status) || updated.status
+		} else if (stateResult.reopened) {
+			updated.closedAt = undefined
 		}
+		updated.status = stateResult.status
+		updated.statusIsCanonical = true
 
 		if (args.addCriteria?.length || args.scope !== undefined || args.problem !== undefined || args.component !== undefined || args.title !== undefined) {
 			const concernError = enforceOneTaskOneConcernGate(updated)
@@ -500,7 +763,7 @@ export function handleWorkflowTask(
 
 		const fs = createWorkspaceFS(root)
 		fs.writeFile(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
-		const autoCompletedNote = maybeAutoCompleteParentTask(root, updated)
+		const autoCompletedNote = syncSubtaskToParent(root, updated, allowExec, updateGatesPassed)
 		syncTodoIndex(root)
 
 		const checkedCount = updated.acceptanceCriteria.filter(c => c.checked).length
@@ -508,7 +771,7 @@ export function handleWorkflowTask(
 			content: [
 				{
 					type: 'text',
-					text: `Updated task **${updated.id}**: ${updated.title}\n- File: \`${updated.relPath}\`\n- Status: \`${updated.status}\`\n- Criteria: ${checkedCount}/${updated.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\`${autoCompletedNote}`
+					text: `Updated task **${updated.id}**: ${updated.title}\n- File: \`${updated.relPath}\`\n- Status: \`${updated.status}\`\n- Criteria: ${checkedCount}/${updated.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\`${autoCloseDeferredNote}${autoCompletedNote}`
 				}
 			]
 		}
@@ -523,35 +786,52 @@ export function handleWorkflowTask(
 			return errorResult(`Invalid status "${args.status}". Allowed canonical statuses: ${CANONICAL_TASK_STATUSES.map(s => `"${s}"`).join(', ')}.`)
 		}
 
-		const closeError = enforceCloseGate(existing, targetStatus)
-		if (closeError) return errorResult(closeError)
+		const updated: IParsedTask = {
+			...existing,
+			updated: TODAY_ISO(),
+			acceptanceCriteria: existing.acceptanceCriteria.map(c => ({ ...c })),
+			extraSections: existing.extraSections.map(s => ({ ...s }))
+		}
 
+		const mutationError = applyCriteriaAndNotesMutations(updated, args)
+		if (mutationError) return errorResult(mutationError)
+
+		const stateResult = applyCriteriaStatusStateMachine(root, updated, targetStatus)
+		if (stateResult.error) return errorResult(stateResult.error)
+
+		if (args.addCriteria?.length) {
+			const concernError = enforceOneTaskOneConcernGate(updated)
+			if (concernError) return errorResult(concernError)
+		}
+
+		let transitionGatesPassed = false
 		if (targetStatus === '[x] CLOSED') {
 			const gateError = runCompletionGates(root, args.runCheck, args.runTest, allowExec)
 			if (gateError) {
 				return gateError.untrusted ? untrustedErrorResult(gateError.message) : errorResult(gateError.message)
 			}
+			transitionGatesPassed = allowExec && args.runCheck !== false && args.runTest !== false
+			const noteError = enforceVerificationNoteGate(updated, targetStatus, allowExec)
+			if (noteError) return errorResult(noteError)
+			updated.closedAt = new Date().toISOString()
+		} else if (stateResult.reopened) {
+			updated.closedAt = undefined
 		}
 
-		const updated: IParsedTask = {
-			...existing,
-			status: targetStatus,
-			statusIsCanonical: true,
-			updated: TODAY_ISO(),
-			...(targetStatus === '[x] CLOSED' ? { closedAt: new Date().toISOString() } : {}),
-			...(args.tokensSpent !== undefined ? { tokensSpent: args.tokensSpent } : {})
-		}
+		updated.status = stateResult.status
+		updated.statusIsCanonical = true
 
 		const fs = createWorkspaceFS(root)
 		fs.writeFile(updated.filePath, serializeCanonicalTask(updated), 'utf-8')
-		const autoCompletedNote = maybeAutoCompleteParentTask(root, updated)
+		const autoCompletedNote = syncSubtaskToParent(root, updated, allowExec, transitionGatesPassed)
 		syncTodoIndex(root)
 
+		const checkedCount = updated.acceptanceCriteria.filter(c => c.checked).length
 		return {
 			content: [
 				{
 					type: 'text',
-					text: `Transitioned **${updated.id}** to \`${updated.status}\`\n- File: \`${updated.relPath}\`\n- Updated \`todo/INDEX.md\`${autoCompletedNote}`
+					text: `Transitioned **${updated.id}** to \`${updated.status}\`\n- File: \`${updated.relPath}\`\n- Criteria: ${checkedCount}/${updated.acceptanceCriteria.length} checked\n- Updated \`todo/INDEX.md\`${autoCompletedNote}`
 				}
 			]
 		}
@@ -570,6 +850,14 @@ export function handleWorkflowTask(
 	const archiveCloseError = enforceCloseGate(existing, '[x] CLOSED')
 	if (archiveCloseError) {
 		return errorResult(archiveCloseError)
+	}
+	const archiveOpenSubtasks = findOpenSubtasks(root, existing)
+	if (archiveOpenSubtasks.length > 0) {
+		return errorResult(`Archive blocked ${existing.id}: Open subtask(s) remain: ${archiveOpenSubtasks.join(', ')}.`)
+	}
+	const archiveNoteError = enforceVerificationNoteGate(existing, '[x] CLOSED', allowExec)
+	if (archiveNoteError) {
+		return errorResult(archiveNoteError)
 	}
 
 	const targetDir = resolve(archiveDir, milestone, 'tasks')
