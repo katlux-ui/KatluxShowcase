@@ -121,7 +121,7 @@ KTabs
 									| Leak approximate term length and character combination patterns.
 								li
 									strong Safe Usage: 
-									| Strictly recommended for genuinely high-entropy identifiers with dedicated, isolated HMAC keys (e.g., email address, random UUID, cryptographic token). Never index low-entropy enum fields or structured/bounded identifiers (e.g., national IDs, SSNs, tax IDs, phone numbers) whose predictable formats are vulnerable to offline enumeration; keep those as unindexed AES-256-GCM ciphertext.
+									| Strictly recommended for genuinely high-entropy identifiers with dedicated, isolated HMAC keys (e.g., email address, random UUID, cryptographic token). Never index low-entropy enum fields or structured/bounded identifiers (e.g., national IDs, document numbers, SSNs, tax IDs, phone numbers) whose predictable formats are vulnerable to offline enumeration; keep those as unindexed AES-256-GCM ciphertext.
 
 					KGrid(align="center")
 						KTextbox(v-model="encryptedServerSearch" placeholder="Search encrypted name (3+ chars)..." showClear style="width: 320px;")

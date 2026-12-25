@@ -27,7 +27,7 @@ KTabs
 							li #[strong Query Filter Rewriting]: Transforms standard #[code { field: { email: 'alice@securesuite.io' } }] into candidate token sets using #[code EDataFilterOperator.In] across all keyring KIDs.
 							li #[strong Turkish &amp; Unicode Normalization]: Normalizes accents and locale rules (dotted/dotless 'i', case folding) before token hashing.
 							li #[strong Versioned Token &amp; Fail-Closed Scheme Verification]: Persists #[code *_bidx_version] and #[code *_bidx_scheme] metadata by default during #[code reencryptDataset] / #[code reencryptBatch]. Query-time readers (#[code CSearchIndex], #[code rewriteEncryptedFilters], #[code verifyRowBlindIndexScheme]) fail loudly with coded errors (#[code ERR_BIDX_SCHEME_MISSING], #[code ERR_BIDX_SCHEME_UNKNOWN], #[code ERR_BIDX_SCHEME_MISMATCH]) pointing to #[code reencryptDataset] whenever legacy untagged, legacy-unframed, or drifted tokens are queried (see the #[NuxtLink(to="/providers/encryption/migration") Version Migration Guide]).
-							li #[strong High-Entropy Only (Threat Model)]: Blind indexing leaks frequency distributions. Never apply to low-cardinality columns (gender, status, booleans). See the #[strong Field Suitability] tab for full matrix.
+							li #[strong High-Entropy Only (Threat Model)]: Blind indexing leaks frequency distributions. Never apply to low-cardinality columns (gender, status, booleans) or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers). See the #[strong Field Suitability] tab for full matrix.
 
 					KPanel
 						template(#header) Live Multi-KID Blind Index Search Sandbox
@@ -135,7 +135,7 @@ KTabs
 						.strategy-header
 							strong Standard AES-256-GCM Envelope Encryption
 							span.entropy-badge High or Low Entropy
-						p.strategy-desc #[strong Suitable For:] Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, national IDs / SSNs / tax IDs, phone numbers, rich text payloads (#[code medical_notes], #[code api_secret], #[code cvv], #[code ssn], #[code tax_id], #[code national_id], #[code phone_number]).
+						p.strategy-desc #[strong Suitable For:] Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, national IDs / document numbers / SSNs / tax IDs, phone numbers, rich text payloads (#[code medical_notes], #[code api_secret], #[code cvv], #[code ssn], #[code tax_id], #[code national_id], #[code phone_number]).
 						p.strategy-query #[strong Queries:] None (direct ciphertext storage only; decrypted in client memory or authorized application layer).
 						p.strategy-leakage #[strong Information Leakage:] Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis and offline enumeration.
 						p.strategy-rec #[strong Recommendation:] #[strong Gold standard for confidential data]. Use whenever fields do not require server-side filtering, searching, or indexing.
@@ -147,7 +147,7 @@ KTabs
 						p.strategy-desc #[strong Suitable For:] Genuinely high-entropy, unguessable unique identifiers: #[code email], random #[code uuid], #[code external_token_id].
 						p.strategy-query #[strong Queries:] Exact match (#[code ==], #[code !=], #[code IN], #[code NOT IN]) via B-Tree index on #[code *_bidx].
 						p.strategy-leakage #[strong Information Leakage:] Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable.
-						p.strategy-rec #[strong Recommendation:] #[strong Use strictly for genuinely high-entropy unique identifiers]. Always isolate the HMAC key from the DEK. Never apply to low-cardinality fields or structured/bounded identifiers (national IDs, SSNs, tax IDs, phone numbers), whose predictable formats expose deterministic tokens to offline enumeration attacks.
+						p.strategy-rec #[strong Recommendation:] #[strong Use strictly for genuinely high-entropy unique identifiers]. Always isolate the HMAC key from the DEK. Never apply to low-cardinality fields or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers), whose predictable formats expose deterministic tokens to offline enumeration attacks.
 
 					.matrix-card
 						.strategy-header
