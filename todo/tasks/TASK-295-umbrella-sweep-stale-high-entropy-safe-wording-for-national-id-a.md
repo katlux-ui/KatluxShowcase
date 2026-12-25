@@ -1,6 +1,6 @@
 # [TASK-295] Umbrella: Sweep stale 'high-entropy / safe' wording for national ID and phone fields
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: Documentation
@@ -9,6 +9,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-22T11:26:08.159Z
 - **Updated**: 2026-12-25
+- **Closed At**: 2026-12-25T15:28:56.124Z
 
 ---
 
@@ -28,7 +29,7 @@ Only the blind-index showcase page was checked. It now classifies SSN, tax ID, n
 
 ## 3. Notes
 
-Re-milestoned to pre-opensource (Batch C — Stale High-Entropy Wording Sweep; normalized from 'post opensource').
+Closed: all subtasks (TASK-295-01, TASK-295-02, TASK-295-03) are already completed and closed.
 
 ---
 
@@ -42,4 +43,4 @@ Re-milestoned to pre-opensource (Batch C — Stale High-Entropy Wording Sweep; n
 
 ## 5. Acceptance Criteria
 
-- [ ] All subtasks closed.
+- [x] All subtasks closed.
