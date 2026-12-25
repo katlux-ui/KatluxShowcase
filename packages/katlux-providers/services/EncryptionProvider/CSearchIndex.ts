@@ -19,8 +19,11 @@ import { normalizeFilter, evaluateFilter } from '../utils/filterLogic'
 import {
 	computeRangeBucket,
 	computeRangeBucketUnchecked,
+	getSteppedBucketRange,
 	resolveBucketsForRange,
 	resolveBucketsForRangeUnchecked,
+	resolveSteppedBucketCapParams,
+	validateObservedSteppedBuckets,
 	validateRangeBucketConfig
 } from './rangeBucketing'
 import {
@@ -73,6 +76,7 @@ export class CSearchIndex {
 	private _explicitTokenFieldSelection: boolean = false
 	private _fieldBuckets = new Map<string, Set<string>>()
 	private _bucketToRows = new Map<string, Map<string, Set<TDataRow>>>()
+	private _steppedObservedBounds = new Map<string, { minLower?: number; maxLower?: number; warned: boolean }>()
 	private _decryptedRowResolver?: (row: TDataRow) => unknown
 	public minSearchLength: number = 3
 	public options: ISearchIndexOptions
@@ -179,6 +183,80 @@ export class CSearchIndex {
 	}
 
 	private _addBucketRow(field: string, bucket: string, row: TDataRow): void {
+		const existingSet = this._fieldBuckets.get(field)
+		const isNewBucket = !existingSet || !existingSet.has(bucket)
+
+		if (isNewBucket) {
+			const bucketConfig = (this.options.rangeBuckets || this.options.shadowBuckets)?.[field]
+			if (bucketConfig && bucketConfig.type === 'stepped') {
+				const { allowNarrow, effectiveMaxBucketCount } = resolveSteppedBucketCapParams(bucketConfig, field, {
+					allowSensitiveBucket: this.options?.allowSensitiveBucket,
+					policy: this.options?.rangeBucketPolicy
+				})
+				const nextDistinctCount = (existingSet?.size ?? 0) + 1
+				const parsed = getSteppedBucketRange(bucket, bucketConfig.step)
+				const cfgLower =
+					typeof bucketConfig.min === 'number' && Number.isFinite(bucketConfig.min)
+						? bucketConfig.min
+						: (typeof bucketConfig.floor === 'number' && Number.isFinite(bucketConfig.floor) ? bucketConfig.floor : undefined)
+				const cfgUpper =
+					typeof bucketConfig.max === 'number' && Number.isFinite(bucketConfig.max)
+						? bucketConfig.max
+						: (typeof bucketConfig.ceiling === 'number' && Number.isFinite(bucketConfig.ceiling) ? bucketConfig.ceiling : undefined)
+
+				const prevObs = this._steppedObservedBounds.get(field)
+				let nextMinLower = prevObs?.minLower ?? cfgLower
+				let nextMaxLower = prevObs?.maxLower ?? cfgUpper
+
+				if (parsed !== null) {
+					nextMinLower = nextMinLower === undefined ? parsed.min : Math.min(nextMinLower, parsed.min)
+					nextMaxLower = nextMaxLower === undefined ? parsed.min : Math.max(nextMaxLower, parsed.min)
+				}
+
+				let observedSpanBuckets = nextDistinctCount
+				if (nextMinLower !== undefined && nextMaxLower !== undefined && nextMaxLower >= nextMinLower && bucketConfig.step > 0) {
+					observedSpanBuckets = Math.floor((nextMaxLower - nextMinLower) / bucketConfig.step) + 1
+				}
+
+				const effectiveObservedCount = Math.max(nextDistinctCount, observedSpanBuckets)
+				if (effectiveObservedCount > effectiveMaxBucketCount) {
+					const minRecommendedStep =
+						nextMinLower !== undefined && nextMaxLower !== undefined && nextMaxLower > nextMinLower
+							? Math.ceil((nextMaxLower - nextMinLower) / effectiveMaxBucketCount)
+							: undefined
+					if (!allowNarrow) {
+						const domainDetail =
+							nextMinLower !== undefined && nextMaxLower !== undefined && nextMaxLower > nextMinLower
+								? ` across observed domain [${nextMinLower}, ${nextMaxLower}]`
+								: ''
+						const stepHint =
+							minRecommendedStep !== undefined
+								? ` Increase step to >= ${minRecommendedStep}, configure explicit domain bounds, or pass allowNarrowStep: true.`
+								: ' Increase step, configure explicit domain bounds, or pass allowNarrowStep: true.'
+						throw new Error(
+							`[EncryptionProvider] ERR_BUCKET_STEP_TOO_NARROW: Stepped bucket width ${bucketConfig.step} on field "${field}" produced ${effectiveObservedCount} buckets${domainDetail} (exceeds safe maximum ${effectiveMaxBucketCount}).${stepHint}`
+						)
+					}
+					if (!prevObs?.warned) {
+						console.warn(
+							`[EncryptionProvider] High-density observed stepped buckets (${bucketConfig.step} -> ${effectiveObservedCount} buckets > ${effectiveMaxBucketCount}) on field "${field}" enabled via allowNarrowStep. Deterministic shadow buckets leak ordering and frequency distributions.`
+						)
+					}
+					this._steppedObservedBounds.set(field, {
+						minLower: nextMinLower,
+						maxLower: nextMaxLower,
+						warned: true
+					})
+				} else {
+					this._steppedObservedBounds.set(field, {
+						minLower: nextMinLower,
+						maxLower: nextMaxLower,
+						warned: prevObs?.warned ?? false
+					})
+				}
+			}
+		}
+
 		if (!this._fieldBuckets.has(field)) {
 			this._fieldBuckets.set(field, new Set())
 		}
@@ -200,6 +278,7 @@ export class CSearchIndex {
 
 	setRangeBuckets(rangeBuckets?: Record<string, TRangeBucketConfig>): void {
 		this.options.rangeBuckets = rangeBuckets
+		this._steppedObservedBounds.clear()
 		if (rangeBuckets) {
 			for (const [f, cfg] of Object.entries(rangeBuckets)) {
 				validateRangeBucketConfig(cfg, f, {
@@ -207,6 +286,15 @@ export class CSearchIndex {
 					policy: this.options?.rangeBucketPolicy
 				})
 				this._indexedFields.add(f)
+				if (cfg.type === 'stepped') {
+					const existingBuckets = this._fieldBuckets.get(f)
+					if (existingBuckets && existingBuckets.size > 0) {
+						validateObservedSteppedBuckets(cfg, existingBuckets, f, {
+							allowSensitiveBucket: this.options?.allowSensitiveBucket,
+							policy: this.options?.rangeBucketPolicy
+						})
+					}
+				}
 			}
 		}
 	}
@@ -241,6 +329,13 @@ export class CSearchIndex {
 		if (typeof fieldOrConfig === 'string') {
 			const config = this.options.rangeBuckets?.[fieldOrConfig] || this.options.shadowBuckets?.[fieldOrConfig]
 			if (!config) return new Set()
+			if (knownBuckets !== undefined && config.type === 'stepped') {
+				validateObservedSteppedBuckets(config, knownBuckets, fieldOrConfig, {
+					allowSensitiveBucket: this.options?.allowSensitiveBucket,
+					policy: this.options?.rangeBucketPolicy,
+					...options
+				})
+			}
 			const known = knownBuckets ?? this.getBucketsForField(fieldOrConfig)
 			return resolveBucketsForRangeUnchecked(operator, targetValue, config, known)
 		}
@@ -313,6 +408,7 @@ export class CSearchIndex {
 		this._idToToken = ['']
 		this._fieldBuckets.clear()
 		this._bucketToRows.clear()
+		this._steppedObservedBounds.clear()
 		this._decryptedRowResolver = undefined
 	}
 
@@ -714,7 +810,11 @@ export class CSearchIndex {
 			const results = await Promise.allSettled(batch)
 			for (const res of results) {
 				if (res.status === 'rejected') {
-					console.warn('[Katlux Providers] CSearchIndex failed to index row:', res.reason)
+					const reason = res.reason
+					if (reason instanceof Error && reason.message.includes('ERR_BUCKET_STEP_TOO_NARROW')) {
+						throw reason
+					}
+					console.warn('[Katlux Providers] CSearchIndex failed to index row:', reason)
 				}
 			}
 			if (end < rows.length) {

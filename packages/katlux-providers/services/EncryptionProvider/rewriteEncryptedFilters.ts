@@ -24,7 +24,11 @@ import {
 	parseBlindIndexSchemeId
 } from './keyManager/keySignatures'
 import { invertFilterOperator, normalizeIndexTerm, resolveEffectiveMinSearchLength } from './searchIndex/searchIndexTypes'
-import { resolveBucketsForRangeUnchecked, validateRangeBucketConfig } from './rangeBucketing'
+import {
+	resolveBucketsForRangeWithCap,
+	validateObservedSteppedBuckets,
+	validateRangeBucketConfig
+} from './rangeBucketing'
 import type { INormalizeOptions } from '../utils/normalization'
 
 function isFilterNodeRecord(v: unknown): v is TFilterAstRecord {
@@ -118,6 +122,7 @@ export async function rewriteEncryptedFilters(
 		}
 	}
 
+	const fieldBucketValidationOpts = new Map<string, { allowSensitiveBucket: boolean; sensitivity?: TRangeBucketConfig['sensitivity']; policy?: IEncryptedFilterRewriteOptions['rangeBucketPolicy'] }>()
 	for (const [fieldName, rawEntry] of Object.entries(rangeBucketFields)) {
 		if (!rawEntry) continue
 		const isFieldCfg = typeof rawEntry === 'object' && 'config' in rawEntry
@@ -129,11 +134,16 @@ export async function rewriteEncryptedFilters(
 			(isFieldCfg && (rawEntry as IRangeBucketFieldConfig).allowSensitiveBucket)
 		)
 		const sensitivity = isFieldCfg ? (rawEntry as IRangeBucketFieldConfig).sensitivity : undefined
-		validateRangeBucketConfig(cfg, fieldName, {
+		const valOpts = {
 			allowSensitiveBucket,
 			sensitivity,
 			policy: options.rangeBucketPolicy
-		})
+		}
+		fieldBucketValidationOpts.set(fieldName, valOpts)
+		validateRangeBucketConfig(cfg, fieldName, valOpts)
+		if (cfg.type === 'stepped' && options.knownBuckets?.[fieldName] !== undefined) {
+			validateObservedSteppedBuckets(cfg, options.knownBuckets[fieldName], fieldName, valOpts)
+		}
 	}
 
 	assertSupportedBlindIndexFraming((options as { framing?: unknown }).framing)
@@ -699,7 +709,17 @@ export async function rewriteEncryptedFilters(
 				: (bucketConfigEntry as TRangeBucketConfig)
 
 			const knownBuckets = options.knownBuckets?.[fieldName]
-			const candidateBuckets = Array.from(resolveBucketsForRangeUnchecked(String(op ?? ''), rawValue, bucketConfig, knownBuckets))
+			const candidateBuckets = Array.from(
+				resolveBucketsForRangeWithCap(
+					String(op ?? ''),
+					rawValue,
+					bucketConfig,
+					knownBuckets,
+					fieldName,
+					fieldBucketValidationOpts.get(fieldName),
+					knownBuckets !== undefined
+				)
+			)
 
 			totalCandidatesCount += candidateBuckets.length
 			if (totalCandidatesCount > maxCandidateTokens) {
@@ -1034,7 +1054,15 @@ export async function rewriteEncryptedFilters(
 						return makeColumnLeaf(targetColumn, EDataFilterOperator.NotEqual, null)
 					}
 					const candidateBuckets = Array.from(
-						resolveBucketsForRangeUnchecked(EDataFilterOperator.In, nonNullValues, bucketConfig, knownBuckets)
+						resolveBucketsForRangeWithCap(
+							EDataFilterOperator.In,
+							nonNullValues,
+							bucketConfig,
+							knownBuckets,
+							fieldName,
+							fieldBucketValidationOpts.get(fieldName),
+							knownBuckets !== undefined
+						)
 					)
 					totalCandidatesCount += candidateBuckets.length
 					if (totalCandidatesCount > maxCandidateTokens) {
@@ -1069,7 +1097,17 @@ export async function rewriteEncryptedFilters(
 
 				let candidateBuckets: string[]
 				try {
-					candidateBuckets = Array.from(resolveBucketsForRangeUnchecked(String(effectiveBucketOp ?? ''), rawValue, bucketConfig, knownBuckets))
+					candidateBuckets = Array.from(
+						resolveBucketsForRangeWithCap(
+							String(effectiveBucketOp ?? ''),
+							rawValue,
+							bucketConfig,
+							knownBuckets,
+							fieldName,
+							fieldBucketValidationOpts.get(fieldName),
+							knownBuckets !== undefined
+						)
+					)
 				} catch (err: unknown) {
 					if (
 						isNegation &&

@@ -57,7 +57,7 @@ export interface IRangeBucketPolicyOverride {
 	requireClassification?: boolean
 	/** Minimum numeric bucket width floor applied to all non-class fields (cannot weaken built-in floor without allowNarrowStep) */
 	defaultMinStep?: number
-	/** Maximum allowed bucket count across a bounded numeric domain (default: 200) */
+	/** Maximum allowed bucket count across a bounded or observed numeric domain (default: 200) */
 	defaultMaxBucketCount?: number
 	/** Allowed coarse date granularities for general fields (intersection with built-in coarse default ['year', 'quarter', 'month']) */
 	defaultAllowedDateGranularities?: readonly TDateBucketGranularity[]
@@ -125,8 +125,9 @@ export interface IDateRangeBucketConfig {
  * Stepped buckets leak value frequency distributions and ordering relations across buckets
  * (coarse OPE-equivalent leakage; NOT IND-CPA and NOT zero-leakage).
  *
- * Universal minimum bucket width (`DEFAULT_MIN_BUCKET_STEP` = 100) and bounded-domain bucket count
- * cap (`DEFAULT_MAX_BUCKET_COUNT` = 200) are enforced across all fields regardless of field naming or locale.
+ * Universal minimum bucket width (`DEFAULT_MIN_BUCKET_STEP` = 100) and maximum bucket count
+ * cap (`DEFAULT_MAX_BUCKET_COUNT` = 200, enforced upfront on bounded domains and across observed
+ * indexed / resolved buckets on open-ended domains) apply across all fields regardless of naming or locale.
  * Declare `sensitivity` explicitly for high-sensitivity numeric data (`'financial'`, `'identifier'`, etc.),
  * or keep sensitive columns as unindexed AES-256-GCM.
  */
@@ -143,9 +144,9 @@ export interface ISteppedRangeBucketConfig {
 	minStep?: number
 	/** Alias for `minStep`: minimum allowed bucket interval width (tighten-only above policy floor) */
 	minBucketWidth?: number
-	/** Optional tighter maximum bucket count cap across a bounded domain [min/floor, max/ceiling] (default: 200) */
+	/** Optional tighter maximum bucket count cap across a bounded or observed domain (default: 200) */
 	maxBucketCount?: number
-	/** Explicit opt-in to allow steps below the effective floor (emits a configuration warning; `step <= 0` still rejected) */
+	/** Explicit opt-in to allow steps below the effective floor or bucket counts above `maxBucketCount` (emits a configuration warning; `step <= 0` still rejected) */
 	allowNarrowStep?: boolean
 	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
 	allowSensitiveBucket?: boolean
@@ -157,6 +158,7 @@ export interface ISteppedRangeBucketConfig {
  * @security Deterministic Shadow-Bucket Range Index:
  * Threshold buckets leak bucket membership frequency and ordering across tiers (NOT zero-leakage).
  *
+ * All threshold values must be finite numbers (`ERR_BUCKET_INVALID_THRESHOLDS` on `NaN`/`Infinity`).
  * Universal minimum threshold gap (`DEFAULT_MIN_BUCKET_STEP` = 100) and maximum tier count
  * (`DEFAULT_MAX_BUCKET_COUNT` = 200) are enforced across all fields regardless of field naming or locale.
  */

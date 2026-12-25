@@ -1,6 +1,6 @@
 <template lang="pug">
 h1 ISteppedRangeBucketConfig Interface
-p.api-description Configuration for stepped numeric shadow range bucketing. Enforces fail-closed explicit sensitivity classification (#[code sensitivity: 'standard'] or a sensitive class; #[code ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD] otherwise), universal minimum width (#[code DEFAULT_MIN_BUCKET_STEP = 100]), and bounded-domain bucket count cap (#[code DEFAULT_MAX_BUCKET_COUNT = 200]).
+p.api-description Configuration for stepped numeric shadow range bucketing. Enforces fail-closed explicit sensitivity classification (#[code sensitivity: 'standard'] or a sensitive class; #[code ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD] otherwise), universal minimum width (#[code DEFAULT_MIN_BUCKET_STEP = 100]), and maximum bucket count cap (#[code DEFAULT_MAX_BUCKET_COUNT = 200], checked upfront on bounded domains and across observed indexed or resolved buckets on open-ended domains).
 
 p
 	NuxtLink(to="/providers/types/TRangeBucketConfig") 📦 TRangeBucketConfig
@@ -40,11 +40,11 @@ KPanel
 			tr
 				td maxBucketCount
 				td number
-				td Optional tighter maximum bucket count cap across a bounded domain (default: 200).
+				td Optional tighter maximum bucket count cap across a bounded or observed numeric domain (default: 200).
 			tr
 				td allowNarrowStep
 				td boolean
-				td Explicit opt-in to allow steps below the effective floor (emits a warning).
+				td Explicit opt-in to allow steps below the effective floor or bucket counts above #[code maxBucketCount] (emits a warning).
 			tr
 				td allowSensitiveBucket
 				td boolean

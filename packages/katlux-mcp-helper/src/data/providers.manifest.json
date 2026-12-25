@@ -2730,12 +2730,12 @@
       {
         "name": "options.rangeBuckets (arg 3)",
         "type": "Record<string, TRangeBucketConfig>",
-        "description": "Shadow bucket configs for range operators (<, <=, >, >=, between); each field requires explicit sensitivity (\"standard\" or sensitive class) via config or rangeBucketPolicy.fieldPolicies"
+        "description": "Shadow bucket configs for range operators (<, <=, >, >=, between); each field requires explicit sensitivity (\"standard\" or sensitive class) via config or rangeBucketPolicy.fieldPolicies. Enforces observed-domain bucket cap (DEFAULT_MAX_BUCKET_COUNT = 200) on open-ended stepped configs at index/query time and finite tier thresholds (ERR_BUCKET_INVALID_THRESHOLDS)."
       },
       {
         "name": "options.rangeBucketPolicy (arg 3)",
         "type": "IRangeBucketPolicyOverride",
-        "description": "Schema-driven range bucket policy (requireClassification defaults to true; fieldPolicies, defaultMinStep, defaultMaxBucketCount, defaultAllowedDateGranularities)"
+        "description": "Schema-driven range bucket policy (requireClassification defaults to true; fieldPolicies, defaultMinStep, defaultMaxBucketCount enforced on bounded and open-ended observed stepped domains, defaultAllowedDateGranularities)"
       },
       {
         "name": "options.expectedTokenScheme (arg 3)",

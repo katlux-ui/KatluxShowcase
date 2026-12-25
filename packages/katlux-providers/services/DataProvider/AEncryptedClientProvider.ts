@@ -687,6 +687,9 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 				await this._indexEncryptedRows(chunk, decryptedRows)
 			})
 		} catch (err) {
+			if (err instanceof Error && err.message.includes('ERR_BUCKET_STEP_TOO_NARROW')) {
+				throw err
+			}
 			console.warn('[Katlux Providers] indexPreEncryptedRows: Decryption failed during search index build', err)
 		}
 	}
