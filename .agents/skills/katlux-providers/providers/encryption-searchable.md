@@ -55,9 +55,10 @@ Katlux solves privacy-preserving queries through a decoupled, multi-tiered searc
 3. **`rangeBuckets` (`_bucket`) [Toggle 3 - Opt-In Deterministic Shadow-Bucket Range Index]**:
    - **Enables**: Range operators (`<`, `<=`, `>`, `>=`, `between`) and coarse bucket sorting.
    - **Controlled Leak**: **Not IND-CPA / Not Zero-Leakage.** Deterministic bucket tokens reveal record value frequency distributions, bucket ordering relations, and distribution profiles (coarse Order-Preserving Encryption equivalence) in companion persistence columns.
-   - **Universal Safe Defaults, Schema-Driven Policy & Sensitive-Field Block (`ERR_RANGE_BUCKET_SENSITIVE_FIELD`, `ERR_BUCKET_STEP_TOO_NARROW`)**:
-     - **Universal Language-Independent Defaults**: `RANGE_BUCKET_POLICY` (`rangeBucketPolicy`) enforces `DEFAULT_MIN_BUCKET_STEP = 100` (tighten-only; `minStep`/`minBucketWidth` cannot weaken the floor without `allowNarrowStep: true`), `DEFAULT_MAX_BUCKET_COUNT = 200` across bounded numeric domains and tier lists, and `DEFAULT_ALLOWED_DATE_GRANULARITIES = ['year', 'quarter', 'month']` across **all** range-bucketed fields regardless of field naming or locale. Day-precision (`'day'`) and week-precision (`'week'`) date buckets throw `ERR_BUCKET_STEP_TOO_NARROW` universally unless `allowNarrowGranularity: true` is explicitly opted in on that field.
-     - **Schema-Driven Policy (`sensitivity`, `rangeBucketPolicy.fieldPolicies`) & Defense-in-Depth**: Declare `sensitivity` (`'financial' | 'identifier' | 'creditScore' | 'age' | 'sensitiveDate'`) on bucket configs or map arbitrary field names in any language via `rangeBucketPolicy.fieldPolicies`. Sensitive fields (including token-aware compound matches such as `base_salary`, `birthday`, `birthDate`, `dob`, `salary`, `ssn`, etc.) throw `ERR_RANGE_BUCKET_SENSITIVE_FIELD` by default unless `allowSensitiveBucket: true` is explicitly configured, and enforce per-class floors (`10,000` for financial, `1,000,000` for identifier, `100` for creditScore, `10` for age, `'year'`/`'quarter'` for sensitive dates).
+   - **Fail-Closed Explicit Sensitivity Classification, Universal Safe Defaults & Sensitive-Field Block (`ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD`, `ERR_RANGE_BUCKET_SENSITIVE_FIELD`, `ERR_BUCKET_STEP_TOO_NARROW`)**:
+     - **Fail-Closed Explicit Classification (`requireClassification: true` default)**: Every range-bucketed field MUST declare an explicit `sensitivity` classification — `'standard'` as a conscious choice for non-sensitive fields, or a sensitive class (`'financial' | 'identifier' | 'creditScore' | 'age' | 'sensitiveDate'`) — via `config.sensitivity`, `options.sensitivity`, or `rangeBucketPolicy.fieldPolicies`. Unclassified fields (regardless of language, e.g., `tckn`, `maas`, `dogum_tarihi`, `price`, `score`, or unnamed direct `compute*Bucket` calls) fail closed with `ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD`. For temporary legacy migration only, opt out with `rangeBucketPolicy: { requireClassification: false }` (or `{ requireClassification: false }` on direct calls), which emits a deprecation warning while keeping universal floors and keyword heuristics active.
+     - **Universal Language-Independent Defaults**: `RANGE_BUCKET_POLICY` (`rangeBucketPolicy`) enforces `requireClassification: true`, `DEFAULT_MIN_BUCKET_STEP = 100` (tighten-only; `minStep`/`minBucketWidth` cannot weaken the floor without `allowNarrowStep: true`), `DEFAULT_MAX_BUCKET_COUNT = 200` across bounded numeric domains and tier lists, and `DEFAULT_ALLOWED_DATE_GRANULARITIES = ['year', 'quarter', 'month']` across **all** range-bucketed fields regardless of field naming or locale. Day-precision (`'day'`) and week-precision (`'week'`) date buckets throw `ERR_BUCKET_STEP_TOO_NARROW` universally unless `allowNarrowGranularity: true` is explicitly opted in on that field.
+     - **Schema-Driven Policy (`sensitivity`, `rangeBucketPolicy.fieldPolicies`) & Defense-in-Depth Escalation**: English keyword matching (`base_salary`, `birthday`, `birthDate`, `dob`, `salary`, `ssn`, etc.) acts **strictly as defense-in-depth escalation** — it can never satisfy classification on its own, and declaring `sensitivity: 'standard'` cannot downgrade a sensitive field. Sensitive fields throw `ERR_RANGE_BUCKET_SENSITIVE_FIELD` by default unless `allowSensitiveBucket: true` is explicitly configured, and enforce per-class floors (`10,000` for financial, `1,000,000` for identifier, `100` for creditScore, `10` for age, `'year'`/`'quarter'` for sensitive dates).
    - **Sound-or-Throw Open-Ended Range Contract (`ERR_BUCKET_RANGE_UNBOUNDED`)**: Open-ended range queries (`>`, `>=`, `<`, `<=`) and bucket-universe negations (`!=`, `nin`) on `stepped` or `date` buckets require either `knownBuckets` or explicit domain bounds (`min`/`floor`, `max`/`ceiling`, `minDate`, `maxDate`), throwing `ERR_BUCKET_RANGE_UNBOUNDED` otherwise (no silent truncation).
    - **Security Warning ("Do Not Use" Sensitive Field Guidance)**:
      > [!CAUTION]
@@ -142,8 +143,8 @@ const rewritten = await rewriteEncryptedFilters(filters, {
     name: { column: 'name_trigrams', keyring: blindIndexKeyring }
   },
   rangeBuckets: {
-    // Open-ended >= without knownBuckets requires explicit max/ceiling (or tier config)
-    orderTotal: { type: 'stepped', step: 25000, min: 0, max: 150000 }
+    // Open-ended >= without knownBuckets requires explicit max/ceiling (or tier config) + explicit sensitivity
+    orderTotal: { type: 'stepped', step: 25000, min: 0, max: 150000, sensitivity: 'standard' }
   }
 })
 
@@ -304,12 +305,13 @@ For **lazy on-read migration**, pass `[row]` to `reencryptBatch([row], { ...same
 ## 6. Deterministic Shadow-Bucket Range Index Recipes & Security Disclaimer
 
 > [!CAUTION]
-> **Security Disclaimer & Sensitive Field Policy (`ERR_RANGE_BUCKET_SENSITIVE_FIELD`)**:
+> **Security Disclaimer, Explicit Classification & Sensitive Field Policy (`ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD`, `ERR_RANGE_BUCKET_SENSITIVE_FIELD`)**:
 > `rangeBuckets` implements a **Deterministic Shadow-Bucket Range Index**, NOT a zero-leakage or IND-CPA scheme. Observers with access to persistence columns or queries can infer **value frequency distributions**, **bucket ordering relations**, and **empirical distribution profiles** across records.
-> - **Default Sensitive-Field Prohibition**: Fields in `SENSITIVE_RANGE_BUCKET_FIELDS` (`salary`, `income`, `compensation`, `netWorth`, `creditScore`, `ssn`, `age`, `birthDate`, `dateOfBirth`, `dob`) throw `ERR_RANGE_BUCKET_SENSITIVE_FIELD` by default unless `allowSensitiveBucket: true` is explicitly configured.
-> - **Per-Class Minimum Width Floors (`RANGE_BUCKET_POLICY` / `ERR_BUCKET_STEP_TOO_NARROW`)**: Even with `allowSensitiveBucket: true`, per-class floors are enforced (`10,000` for financial, `1,000,000` for `ssn`, `100` for `creditScore`, `10` for `age`, `'year'`/`'quarter'` for sensitive dates; `DEFAULT_MIN_BUCKET_STEP = 100` for non-sensitive fields) unless `allowNarrowStep: true` / `allowNarrowGranularity: true` is also opted into.
+> - **Fail-Closed Explicit Classification**: Every range-bucketed field must explicitly declare `sensitivity: 'standard'` (conscious choice for non-sensitive data) or a sensitive class (`'financial' | 'identifier' | 'creditScore' | 'age' | 'sensitiveDate'`) via `config.sensitivity`, `options.sensitivity`, or `rangeBucketPolicy.fieldPolicies`, or validation fails closed with `ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD` regardless of field language. Legacy configs can temporarily opt out with `rangeBucketPolicy: { requireClassification: false }` (emits a warning; universal floors and keyword heuristics remain enforced).
+> - **Default Sensitive-Field Prohibition & Defense-in-Depth**: High-sensitivity classes (and English keyword defense-in-depth escalations such as `salary`, `income`, `compensation`, `netWorth`, `creditScore`, `ssn`, `age`, `birthDate`, `dateOfBirth`, `dob`, `birthday`) throw `ERR_RANGE_BUCKET_SENSITIVE_FIELD` by default unless `allowSensitiveBucket: true` is explicitly configured.
+> - **Per-Class Minimum Width Floors (`RANGE_BUCKET_POLICY` / `ERR_BUCKET_STEP_TOO_NARROW`)**: Even with `allowSensitiveBucket: true`, per-class floors are enforced (`10,000` for financial, `1,000,000` for identifier, `100` for creditScore, `10` for age, `'year'`/`'quarter'` for sensitive dates; `DEFAULT_MIN_BUCKET_STEP = 100` for `'standard'` fields) unless `allowNarrowStep: true` / `allowNarrowGranularity: true` is also opted into.
 
-To support coarse range filtering (`<`, `<=`, `>`, `>=`, `between`) on encrypted numeric or date columns under these constraints, configure `rangeBuckets` on non-sensitive fields with explicit bounds (or `knownBuckets`):
+To support coarse range filtering (`<`, `<=`, `>`, `>=`, `between`) on encrypted numeric or date columns under these constraints, configure `rangeBuckets` on non-sensitive fields with explicit `sensitivity: 'standard'` and explicit bounds (or `knownBuckets`):
 
 ```ts
 import { CFlatClientDataProvider, EDataFilterOperator } from '@katlux/providers'
@@ -322,9 +324,9 @@ const provider = new CFlatClientDataProvider({
     key: async () => await useAuth().getSessionKey(),
     fields: ['orderTotal', 'createdAt'],
     rangeBuckets: {
-      // Broad tier bands for commercial order amounts
-      orderTotal: { type: 'tier', thresholds: [0, 25000, 50000, 75000, 100000, 250000] },
-      createdAt: { type: 'date', granularity: 'quarter', minDate: '2024-01-01', maxDate: '2027-12-31' }
+      // Broad tier bands for commercial order amounts (explicit sensitivity: 'standard')
+      orderTotal: { type: 'tier', thresholds: [0, 25000, 50000, 75000, 100000, 250000], sensitivity: 'standard' },
+      createdAt: { type: 'date', granularity: 'quarter', minDate: '2024-01-01', maxDate: '2027-12-31', sensitivity: 'standard' }
     }
   }
 })
@@ -339,12 +341,12 @@ provider.setFilter({
 })
 ```
 
-If compliance explicitly permits coarse bucketing on a sensitive field (e.g. broad `$25,000+` compensation tiers or `'year'` birth dates), opt in with `allowSensitiveBucket: true`:
+If compliance explicitly permits coarse bucketing on a sensitive field (e.g. broad `$25,000+` compensation tiers or `'year'` birth dates), declare the sensitive class and opt in with `allowSensitiveBucket: true`:
 
 ```ts
 rangeBuckets: {
-  salary: { type: 'tier', thresholds: [0, 25000, 50000, 100000, 250000], allowSensitiveBucket: true },
-  birthDate: { type: 'date', granularity: 'year', allowSensitiveBucket: true, minDate: '1920-01-01', maxDate: '2026-12-31' }
+  salary: { type: 'tier', thresholds: [0, 25000, 50000, 100000, 250000], sensitivity: 'financial', allowSensitiveBucket: true },
+  birthDate: { type: 'date', granularity: 'year', sensitivity: 'sensitiveDate', allowSensitiveBucket: true, minDate: '1920-01-01', maxDate: '2026-12-31' }
 }
 ```
 

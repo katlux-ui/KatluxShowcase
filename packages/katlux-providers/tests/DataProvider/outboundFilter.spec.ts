@@ -22,7 +22,8 @@ describe('outboundFilter (BUG-121)', () => {
 				type: 'stepped',
 				step: 25000,
 				min: 0,
-				max: 150000
+				max: 150000,
+				sensitivity: 'standard'
 			}
 		}
 	})

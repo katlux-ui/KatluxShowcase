@@ -97,6 +97,7 @@ export async function buildEncryptedFilterRewriteOptions(
 	if (enc.maxCandidateTokens !== undefined) options.maxCandidateTokens = enc.maxCandidateTokens
 	if (enc.knownBuckets) options.knownBuckets = enc.knownBuckets
 	if (enc.allowSensitiveBucket !== undefined) options.allowSensitiveBucket = enc.allowSensitiveBucket
+	if (enc.rangeBucketPolicy !== undefined) options.rangeBucketPolicy = enc.rangeBucketPolicy
 
 	const rangeBuckets = enc.rangeBuckets || enc.shadowBuckets
 	if (rangeBuckets && typeof rangeBuckets === 'object' && Object.keys(rangeBuckets).length > 0) {

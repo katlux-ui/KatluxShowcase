@@ -276,9 +276,9 @@
             "package": "@katlux/providers",
             "symbol": "CWebCryptoEncryptionProvider",
             "from": "extractable: true defaults, kdf: 'none' with raw strings, and unguarded encryptRange buckets",
-            "to": "extractable: false by default, strict mode rejects kdf: 'none' passphrases, and rangeBuckets enforce DEFAULT_MIN_BUCKET_STEP (100) + sensitive-field blocks",
+            "to": "extractable: false by default, strict mode rejects kdf: 'none' passphrases, and rangeBuckets fail closed on unclassified fields (ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD) while enforcing DEFAULT_MIN_BUCKET_STEP (100) + sensitive-field blocks",
             "severity": "warning",
-            "suggestion": "use kdf: 'pbkdf2' (or 32-byte Uint8Array/CryptoKey with kdf: 'none'), and provide minStep >= 100 + explicit domain bounds for rangeBuckets",
+            "suggestion": "use kdf: 'pbkdf2' (or 32-byte Uint8Array/CryptoKey with kdf: 'none'), declare sensitivity: 'standard' (or a sensitive class) on every rangeBuckets field (or temporarily opt out via rangeBucketPolicy: { requireClassification: false }), and provide step >= 100 + explicit domain bounds",
             "version": "0.3.0-alpha",
             "fromVersion": "v0.2.x",
             "toVersion": "v0.3.x"

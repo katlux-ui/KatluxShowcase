@@ -127,10 +127,10 @@ describe('Encrypted Search Edge Cases', () => {
 				key: AES_KEY,
 				fields: ['createdAt', 'orderTotal'],
 				rangeBuckets: {
-					createdAt: { type: 'date', granularity: 'month' }
+					createdAt: { type: 'date', granularity: 'month', sensitivity: 'standard' }
 				},
 				shadowBuckets: {
-					orderTotal: { type: 'stepped', step: 25000, min: 0, max: 250000 }
+					orderTotal: { type: 'stepped', step: 25000, min: 0, max: 250000, sensitivity: 'standard' }
 				}
 			}
 
@@ -197,7 +197,7 @@ describe('Encrypted Search Edge Cases', () => {
 				fields: ['ssn', 'createdAt'],
 				blindIndexFields: ['ssn'],
 				rangeBuckets: {
-					createdAt: { type: 'date', granularity: 'quarter' }
+					createdAt: { type: 'date', granularity: 'quarter', sensitivity: 'standard' }
 				}
 			}
 
@@ -401,7 +401,7 @@ describe('Encrypted Search Edge Cases', () => {
 		})
 
 		it('handles == null, != null, in/nin with null on range-bucket-only fields without requiring bounds', async () => {
-			const bucketCfg = { type: 'stepped' as const, step: 25000 }
+			const bucketCfg = { type: 'stepped' as const, step: 25000, sensitivity: 'standard' as const }
 			const rows = [
 				{ id: 1, orderTotal: 50000, orderTotal_bucket: computeRangeBucketUnchecked(50000, bucketCfg) },
 				{ id: 2, orderTotal: 60000, orderTotal_bucket: computeRangeBucketUnchecked(60000, bucketCfg) },
@@ -502,7 +502,7 @@ describe('Encrypted Search Edge Cases', () => {
 					fields: ['email', 'orderTotal'],
 					blindIndexFields: ['email'],
 					rangeBuckets: {
-						orderTotal: { type: 'stepped', step: 25000, min: 0, max: 200000 }
+						orderTotal: { type: 'stepped', step: 25000, min: 0, max: 200000, sensitivity: 'standard' }
 					}
 				}
 			})

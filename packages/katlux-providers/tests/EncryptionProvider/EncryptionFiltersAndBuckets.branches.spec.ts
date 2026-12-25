@@ -97,26 +97,27 @@ describe('rangeBucketing — branch coverage', () => {
 		it('computes all date granularities and default fallback', () => {
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 			const d = '2024-05-15T10:00:00Z'
-			expect(computeDateBucket(d, 'year')).toBe('2024')
-			expect(computeDateBucket(d, 'quarter')).toBe('2024-Q2')
-			expect(computeDateBucket(d, 'month')).toBe('2024-05')
-			expect(computeDateBucket(d, 'week', { allowNarrowGranularity: true })).toBe('2024-W20')
-			expect(computeDateBucket(d, 'day', { allowNarrowGranularity: true })).toBe('2024-05-15')
-			expect(computeDateBucket(d, 'unknown' as any)).toBe('2024-05')
-			expect(computeDateBucket('invalid', 'month')).toBeUndefined()
+			expect(computeDateBucket(d, 'year', { sensitivity: 'standard' })).toBe('2024')
+			expect(computeDateBucket(d, 'quarter', { sensitivity: 'standard' })).toBe('2024-Q2')
+			expect(computeDateBucket(d, 'month', { sensitivity: 'standard' })).toBe('2024-05')
+			expect(computeDateBucket(d, 'week', { sensitivity: 'standard', allowNarrowGranularity: true })).toBe('2024-W20')
+			expect(computeDateBucket(d, 'day', { sensitivity: 'standard', allowNarrowGranularity: true })).toBe('2024-05-15')
+			expect(computeDateBucket(d, 'unknown' as any, { sensitivity: 'standard' })).toBe('2024-05')
+			expect(computeDateBucket('invalid', 'month', { sensitivity: 'standard' })).toBeUndefined()
 			warnSpy.mockRestore()
 		})
 
 		it('validates sensitive date fields when fieldName or options are passed', () => {
 			expect(() => computeDateBucket('2024-05-15', 'month', 'birthDate')).toThrow(/ERR_RANGE_BUCKET_SENSITIVE_FIELD/)
 			expect(() =>
-				computeDateBucket('2024-05-15', 'month', { fieldName: 'birthDate', allowSensitiveBucket: true })
+				computeDateBucket('2024-05-15', 'month', { fieldName: 'birthDate', sensitivity: 'sensitiveDate', allowSensitiveBucket: true })
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 			expect(
 				computeDateBucket('2024-05-15', 'month', {
 					fieldName: 'birthDate',
+					sensitivity: 'sensitiveDate',
 					allowSensitiveBucket: true,
 					allowNarrowGranularity: true
 				})
@@ -155,16 +156,16 @@ describe('rangeBucketing — branch coverage', () => {
 			expect(SENSITIVE_RANGE_BUCKET_FIELDS).toContain('salary')
 			expect(DEFAULT_MIN_BUCKET_STEP).toBe(100)
 
-			expect(() => validateRangeBucketConfig({ type: 'stepped', step: 0 }, 'price')).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
-			expect(() => validateRangeBucketConfig({ type: 'stepped', step: 1 }, 'price')).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
-			expect(() => validateRangeBucketConfig({ type: 'stepped', step: 50 }, 'price')).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+			expect(() => validateRangeBucketConfig({ type: 'stepped', step: 0, sensitivity: 'standard' }, 'price')).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+			expect(() => validateRangeBucketConfig({ type: 'stepped', step: 1, sensitivity: 'standard' }, 'price')).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
+			expect(() => validateRangeBucketConfig({ type: 'stepped', step: 50, sensitivity: 'standard' }, 'price')).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 			expect(() => validateRangeBucketConfig({ type: 'stepped', step: 10000 }, 'salary')).toThrow(/ERR_RANGE_BUCKET_SENSITIVE_FIELD/)
 			expect(() =>
-				validateRangeBucketConfig({ type: 'stepped', step: 500, allowSensitiveBucket: true }, 'salary')
+				validateRangeBucketConfig({ type: 'stepped', step: 500, sensitivity: 'financial', allowSensitiveBucket: true }, 'salary')
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-			expect(computeSteppedBucket(250, 50, 0, 'price', { allowNarrowStep: true })).toBe('250-299')
+			expect(computeSteppedBucket(250, 50, 0, 'price', { sensitivity: 'standard', allowNarrowStep: true })).toBe('250-299')
 			expect(warnSpy).toHaveBeenCalled()
 
 			expect(getSteppedBucketRange('100-199')).toEqual({ min: 100, max: 200 })
@@ -175,16 +176,16 @@ describe('rangeBucketing — branch coverage', () => {
 
 		it('computes and validates tier/threshold buckets', () => {
 			expect(() =>
-				validateRangeBucketConfig({ type: 'tier', thresholds: [0, 50] }, 'price')
+				validateRangeBucketConfig({ type: 'tier', thresholds: [0, 50], sensitivity: 'standard' }, 'price')
 			).toThrow(/ERR_BUCKET_STEP_TOO_NARROW/)
 
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-			expect(computeTierBucket(-5, [0, 50], 'price', { allowNarrowStep: true })).toBe('<0')
+			expect(computeTierBucket(-5, [0, 50], 'price', { sensitivity: 'standard', allowNarrowStep: true })).toBe('<0')
 			expect(warnSpy).toHaveBeenCalled()
 
-			expect(computeTierBucket(150, [200, 100])).toBe('100-199')
-			expect(computeTierBucket(250, [200, 100])).toBe('>=200')
-			expect(computeTierBucket('bad', [100, 200])).toBeUndefined()
+			expect(computeTierBucket(150, [200, 100], { sensitivity: 'standard' })).toBe('100-199')
+			expect(computeTierBucket(250, [200, 100], { sensitivity: 'standard' })).toBe('>=200')
+			expect(computeTierBucket('bad', [100, 200], { sensitivity: 'standard' })).toBeUndefined()
 
 			expect(getTierBucketRange('<100', [100, 200])).toEqual({ min: -Infinity, max: 100 })
 			expect(getTierBucketRange('>=200', [100, 200])).toEqual({ min: 200, max: Infinity })
@@ -326,7 +327,7 @@ describe('rangeBucketing — branch coverage', () => {
 				resolveBucketsForRangeUnchecked('between', ['1700-01-01', '2100-01-01'], unboundedDate)
 			).toThrow(/ERR_BUCKET_RANGE_UNBOUNDED/)
 
-			expect(Array.from(resolveBucketsForRange('==', 150, { type: 'stepped', step: 100 }, undefined, 'price'))).toEqual(['100-199'])
+			expect(Array.from(resolveBucketsForRange('==', 150, { type: 'stepped', step: 100, sensitivity: 'standard' }, undefined, 'price'))).toEqual(['100-199'])
 			expect(Array.from(resolveBucketsForRange('==', 150, null as any))).toEqual([])
 		})
 	})
@@ -346,7 +347,7 @@ describe('rewriteEncryptedFilters — branch coverage', () => {
 			fields: {
 				email: { blindIndex: { keyring, column: 'email_bidx' } },
 				name: { trigrams: { keyring, column: 'name_tri' } },
-				age: { rangeBucket: { config: { type: 'stepped' as const, step: 10, min: 0, max: 100 }, allowSensitiveBucket: true } }
+				age: { rangeBucket: { config: { type: 'stepped' as const, step: 10, min: 0, max: 100, sensitivity: 'age' as const }, allowSensitiveBucket: true } }
 			}
 		}
 
@@ -432,7 +433,7 @@ describe('rewriteEncryptedFilters — branch coverage', () => {
 				bio: { keyring }
 			},
 			rangeBucketFields: {
-				score: { type: 'stepped' as const, step: 100 }
+				score: { type: 'stepped' as const, step: 100, sensitivity: 'standard' as const }
 			}
 		}
 
@@ -483,7 +484,7 @@ describe('rewriteEncryptedFilters — branch coverage', () => {
 			maxCandidateTokens: 2,
 			blindIndexFields: { email: keyring },
 			trigramFields: { bio: keyring },
-			rangeBucketFields: { score: { type: 'stepped' as const, step: 100, min: 0, max: 1000 } }
+			rangeBucketFields: { score: { type: 'stepped' as const, step: 100, min: 0, max: 1000, sensitivity: 'standard' as const } }
 		}
 
 		await expect(

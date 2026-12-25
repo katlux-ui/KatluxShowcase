@@ -1007,7 +1007,8 @@ const envelope = await rsaCipher.encrypt({ doc: 'confidential' })`
 			{ name: 'fields (arg 2)', type: 'string[]', description: 'Default indexed field names' },
 			{ name: 'options.blindIndexFields (arg 3)', type: 'string[]', description: 'Explicit opt-in fields for exact-match blind-index tokens' },
 			{ name: 'options.trigramFields (arg 3)', type: 'string[]', description: 'Explicit opt-in fields for trigram substring tokens' },
-			{ name: 'options.rangeBuckets (arg 3)', type: 'Record<string, TRangeBucketConfig>', description: 'Shadow bucket configs for range operators (<, <=, >, >=, between)' },
+			{ name: 'options.rangeBuckets (arg 3)', type: 'Record<string, TRangeBucketConfig>', description: 'Shadow bucket configs for range operators (<, <=, >, >=, between); each field requires explicit sensitivity ("standard" or sensitive class) via config or rangeBucketPolicy.fieldPolicies' },
+			{ name: 'options.rangeBucketPolicy (arg 3)', type: 'IRangeBucketPolicyOverride', description: 'Schema-driven range bucket policy (requireClassification defaults to true; fieldPolicies, defaultMinStep, defaultMaxBucketCount, defaultAllowedDateGranularities)' },
 			{ name: 'options.maxTokenCacheSize (arg 3)', type: 'number', description: 'Bounded LRU cache size per token cache (trigram and term caches; default: 16384; 0 disables)' }
 		],
 		methods: [

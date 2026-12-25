@@ -203,7 +203,7 @@ KTabs
 						|  Enables #[code contains] and #[code like]. #[em Controlled Leak:] Exposes substring overlaps and approximate word lengths.
 					li
 						strong 3. rangeBuckets (Deterministic Shadow-Bucket Range Index):
-						|  Enables #[code &lt;], #[code &lt;=], #[code &gt;], #[code &gt;=], #[code between]. #[em Controlled Leak:] Not zero-leakage — reveals value frequency distributions, bucket order relations, and distribution profiles. Micro-buckets (&lt; 100) throw #[code ERR_BUCKET_STEP_TOO_NARROW]; avoid fine buckets on sensitive PII (#[code salary], #[code age], #[code birthDate], #[code creditScore]).
+						|  Enables #[code &lt;], #[code &lt;=], #[code &gt;], #[code &gt;=], #[code between]. #[em Controlled Leak:] Not zero-leakage — reveals value frequency distributions, bucket order relations, and distribution profiles. Fails closed with #[code ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD] unless every bucketed field declares an explicit #[code sensitivity] (#[code 'standard'] or a sensitive class) via config or #[code rangeBucketPolicy.fieldPolicies] (legacy migration opt-out: #[code rangeBucketPolicy: { requireClassification: false }]). Micro-buckets (&lt; 100) and fine date granularities (#[code 'day'], #[code 'week']) throw #[code ERR_BUCKET_STEP_TOO_NARROW]; avoid fine buckets on sensitive PII (#[code salary], #[code age], #[code birthDate], #[code creditScore]).
 					li
 						strong 4. decryptedCache (Client Memory Cache):
 						|  Enables instant re-paging without re-running WebCrypto decryption. #[em Controlled Leak:] Decrypted rows remain in browser RAM until page unmount. Disabled by default.
@@ -254,8 +254,10 @@ interface IEncryptedFilterRewriteOptions {
         column?: string
         keyring: IBlindIndexKeyring
     }>
-    /** Map of field names to discrete range bucketing configuration */
+    /** Map of field names to discrete range bucketing configuration (each field requires explicit sensitivity or rangeBucketPolicy.fieldPolicies) */
     rangeBuckets?: Record<string, TRangeBucketConfig>
+    /** Schema/configuration-driven range bucket policy (requireClassification defaults to true) */
+    rangeBucketPolicy?: IRangeBucketPolicyOverride
     /** Maximum candidate tokens permitted (defaults to 500) */
     maxCandidateTokens?: number
 }`

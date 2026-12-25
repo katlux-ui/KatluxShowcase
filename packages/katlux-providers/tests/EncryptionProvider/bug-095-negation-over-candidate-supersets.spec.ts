@@ -286,7 +286,7 @@ describe('BUG-095: Negation Over Candidate Supersets & Tri-State Stage-1 Evaluat
 		it('evaluates nand:[between] accurately on decrypted and undecrypted bucketed rows', async () => {
 			const index = new CSearchIndex(hmacSecret, ['salary', 'dept'], {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, min: 0, max: 150000, allowSensitiveBucket: true }
+					salary: { type: 'stepped', step: 25000, min: 0, max: 150000, sensitivity: 'financial', allowSensitiveBucket: true }
 				}
 			})
 
@@ -386,7 +386,7 @@ describe('BUG-095: Negation Over Candidate Supersets & Tri-State Stage-1 Evaluat
 		it('treats negated candidate-capable predicates as "maybe" in tri-state evaluation and true in requiresPostVerification', async () => {
 			const index = new CSearchIndex(hmacSecret, ['name', 'salary', 'tag'], {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, min: 0, max: 150000, allowSensitiveBucket: true }
+					salary: { type: 'stepped', step: 25000, min: 0, max: 150000, sensitivity: 'financial', allowSensitiveBucket: true }
 				}
 			})
 
@@ -471,7 +471,7 @@ describe('BUG-095: Negation Over Candidate Supersets & Tri-State Stage-1 Evaluat
 					fields: ['name', 'salary'],
 					trigramFields: ['name'],
 					rangeBuckets: {
-						salary: { type: 'stepped', step: 25000, min: 0, max: 150000, allowSensitiveBucket: true }
+						salary: { type: 'stepped', step: 25000, min: 0, max: 150000, sensitivity: 'financial', allowSensitiveBucket: true }
 					}
 				}
 			})
@@ -520,16 +520,16 @@ describe('BUG-095: Negation Over Candidate Supersets & Tri-State Stage-1 Evaluat
 
 			const index = new CSearchIndex(hmacSecret, ['name', 'dept', 'salary', 'score'], {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, min: 0, max: 150000, allowSensitiveBucket: true },
-					score: { type: 'tier', thresholds: [250, 500, 750] }
+					salary: { type: 'stepped', step: 25000, min: 0, max: 150000, sensitivity: 'financial', allowSensitiveBucket: true },
+					score: { type: 'tier', thresholds: [250, 500, 750], sensitivity: 'standard' }
 				}
 			})
 
 			// Plaintext index for decrypted equivalence check
 			const plainIndex = new CSearchIndex(hmacSecret, ['name', 'dept', 'salary', 'score'], {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, min: 0, max: 150000, allowSensitiveBucket: true },
-					score: { type: 'tier', thresholds: [250, 500, 750] }
+					salary: { type: 'stepped', step: 25000, min: 0, max: 150000, sensitivity: 'financial', allowSensitiveBucket: true },
+					score: { type: 'tier', thresholds: [250, 500, 750], sensitivity: 'standard' }
 				}
 			})
 			await plainIndex.indexRows(plainRows)
@@ -552,8 +552,8 @@ describe('BUG-095: Negation Over Candidate Supersets & Tri-State Stage-1 Evaluat
 			// Also verify resolver-backed decrypted mode
 			const resolvedIndex = new CSearchIndex(hmacSecret, ['name', 'dept', 'salary', 'score'], {
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, min: 0, max: 150000, allowSensitiveBucket: true },
-					score: { type: 'tier', thresholds: [250, 500, 750] }
+					salary: { type: 'stepped', step: 25000, min: 0, max: 150000, sensitivity: 'financial', allowSensitiveBucket: true },
+					score: { type: 'tier', thresholds: [250, 500, 750], sensitivity: 'standard' }
 				}
 			})
 			const plainById = new Map(plainRows.map(r => [r.id, r]))

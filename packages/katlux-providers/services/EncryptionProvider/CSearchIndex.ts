@@ -7,7 +7,7 @@ import type {
 	ISearchIndexCompactEntry,
 	ISearchIndexEvalContext
 } from '../types'
-import type { IBlindIndexOptions, TRangeBucketConfig } from './types'
+import type { IBlindIndexOptions, TRangeBucketConfig, IRangeBucketValidationOptions } from './types'
 import { CKeyManager } from './CKeyManager'
 import { getLruCacheEntry, setLruCacheEntry } from './cryptoUtils'
 import { normalizeFilter, evaluateFilter } from '../utils/filterLogic'
@@ -194,7 +194,7 @@ export class CSearchIndex {
 		val: unknown,
 		fieldOrConfig: string | TRangeBucketConfig,
 		fieldName?: string,
-		options?: { allowSensitiveBucket?: boolean }
+		options?: IRangeBucketValidationOptions
 	): string | undefined {
 		if (typeof fieldOrConfig === 'string') {
 			const config = this.options.rangeBuckets?.[fieldOrConfig] || this.options.shadowBuckets?.[fieldOrConfig]
@@ -215,7 +215,7 @@ export class CSearchIndex {
 		fieldOrConfig: string | TRangeBucketConfig,
 		knownBuckets?: Iterable<string>,
 		fieldName?: string,
-		options?: { allowSensitiveBucket?: boolean }
+		options?: IRangeBucketValidationOptions
 	): Set<string> {
 		if (typeof fieldOrConfig === 'string') {
 			const config = this.options.rangeBuckets?.[fieldOrConfig] || this.options.shadowBuckets?.[fieldOrConfig]

@@ -454,7 +454,7 @@ KTabs
 							td
 								NuxtLink(to="/providers/interfaces/IRangeBucketPolicyOverride") IRangeBucketPolicyOverride
 							td undefined
-							td Schema/configuration-driven range bucket security policy override (language-independent #[code fieldPolicies], #[code defaultMinStep], #[code defaultMaxBucketCount], #[code defaultAllowedDateGranularities]).
+							td Schema/configuration-driven range bucket security policy override (#[code requireClassification] default #[code true], language-independent #[code fieldPolicies], #[code defaultMinStep], #[code defaultMaxBucketCount], #[code defaultAllowedDateGranularities]).
 
 			KPanel
 

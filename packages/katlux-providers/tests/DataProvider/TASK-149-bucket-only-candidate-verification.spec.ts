@@ -17,6 +17,7 @@ describe('TASK-149: Candidate Verification for != and nin on Bucket-Only Encrypt
 		step: 25000,
 		min: 0,
 		max: 150000,
+		sensitivity: 'financial' as const,
 		allowSensitiveBucket: true
 	}
 
@@ -226,7 +227,7 @@ describe('TASK-149: Candidate Verification for != and nin on Bucket-Only Encrypt
 				kid: 'test-kid',
 				fields: ['salary'],
 				rangeBuckets: {
-					salary: { type: 'stepped', step: 25000, allowSensitiveBucket: true }
+					salary: { type: 'stepped', step: 25000, sensitivity: 'financial', allowSensitiveBucket: true }
 				}
 			}
 			const pUnboundedNin = await createProvider(unboundedEnc)

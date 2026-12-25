@@ -2675,7 +2675,12 @@
       {
         "name": "options.rangeBuckets (arg 3)",
         "type": "Record<string, TRangeBucketConfig>",
-        "description": "Shadow bucket configs for range operators (<, <=, >, >=, between)"
+        "description": "Shadow bucket configs for range operators (<, <=, >, >=, between); each field requires explicit sensitivity (\"standard\" or sensitive class) via config or rangeBucketPolicy.fieldPolicies"
+      },
+      {
+        "name": "options.rangeBucketPolicy (arg 3)",
+        "type": "IRangeBucketPolicyOverride",
+        "description": "Schema-driven range bucket policy (requireClassification defaults to true; fieldPolicies, defaultMinStep, defaultMaxBucketCount, defaultAllowedDateGranularities)"
       },
       {
         "name": "options.maxTokenCacheSize (arg 3)",

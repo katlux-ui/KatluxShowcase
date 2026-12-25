@@ -195,12 +195,14 @@ describe('parseNumericValue', () => {
 			type: 'stepped',
 			step: 10000,
 			min: -10000,
-			max: 200000
+			max: 200000,
+			sensitivity: 'standard'
 		}
 
 		const tierConfig: TRangeBucketConfig = {
 			type: 'tier',
-			thresholds: [0, 1000, 10000, 100000]
+			thresholds: [0, 1000, 10000, 100000],
+			sensitivity: 'standard'
 		}
 
 		const dataset = [

@@ -15,6 +15,11 @@ export type TDateBucketGranularity = 'year' | 'quarter' | 'month' | 'week' | 'da
 /**
  * Schema-driven sensitivity classification for range-bucketed fields.
  * Language-independent alternative to field-name heuristics.
+ *
+ * Every range-bucketed field MUST declare an explicit classification — either `'standard'`
+ * (a conscious declaration that the field is non-sensitive and receives universal floors)
+ * or a high-sensitivity class (`'financial' | 'identifier' | 'creditScore' | 'age' | 'sensitiveDate'`) —
+ * unless `rangeBucketPolicy.requireClassification: false` is explicitly opted in for legacy migration.
  */
 export type TRangeBucketSensitivity =
 	| 'standard'
@@ -36,9 +41,20 @@ export interface IRangeBucketFieldPolicyRule {
 
 /**
  * Schema/configuration-driven range bucket security policy override.
- * Enforces language-independent minimum widths, bucket counts, and coarse date granularities.
+ * Enforces explicit sensitivity classification (fail-closed by default), language-independent
+ * minimum widths, bucket counts, and coarse date granularities.
  */
 export interface IRangeBucketPolicyOverride {
+	/**
+	 * Require every range-bucketed field to declare an explicit sensitivity classification
+	 * (`config.sensitivity`, `options.sensitivity`, or `fieldPolicies[field]`) before bucketing
+	 * is permitted (default: `true` — fail-closed with `ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD`).
+	 *
+	 * Set to `false` only as a temporary migration opt-out for legacy configurations; unclassified
+	 * fields will emit a warning while universal floors and defense-in-depth keyword heuristics
+	 * remain active.
+	 */
+	requireClassification?: boolean
 	/** Minimum numeric bucket width floor applied to all non-class fields (cannot weaken built-in floor without allowNarrowStep) */
 	defaultMinStep?: number
 	/** Maximum allowed bucket count across a bounded numeric domain (default: 200) */
@@ -47,6 +63,31 @@ export interface IRangeBucketPolicyOverride {
 	defaultAllowedDateGranularities?: readonly TDateBucketGranularity[]
 	/** Language-independent schema mapping of field names (e.g. 'maas', 'tckn', 'dogum_tarihi') to sensitivity classes or custom rules */
 	fieldPolicies?: Record<string, TRangeBucketSensitivity | IRangeBucketFieldPolicyRule>
+}
+
+/**
+ * Options controlling bucket width validation, explicit sensitivity classification,
+ * schema-driven policy rules, and narrow-bucket opt-in behavior.
+ */
+export interface IRangeBucketValidationOptions {
+	minStep?: number
+	minBucketWidth?: number
+	maxBucketCount?: number
+	allowedGranularities?: readonly TDateBucketGranularity[]
+	/** Language-independent schema sensitivity class for the validated field (`'standard'` or a sensitive class) */
+	sensitivity?: TRangeBucketSensitivity
+	/** Schema/configuration-driven policy override (requireClassification, fieldPolicies, defaultMinStep, defaultMaxBucketCount, defaultAllowedDateGranularities) */
+	policy?: IRangeBucketPolicyOverride
+	/**
+	 * Require an explicit sensitivity classification (`sensitivity` or `policy.fieldPolicies`)
+	 * before range bucketing is permitted (defaults to `policy?.requireClassification ?? true`).
+	 * Set to `false` only as a temporary migration opt-out.
+	 */
+	requireClassification?: boolean
+	allowNarrowStep?: boolean
+	allowNarrowGranularity?: boolean
+	/** Explicit opt-in required to use range bucketing on high-sensitivity fields. */
+	allowSensitiveBucket?: boolean
 }
 
 /**

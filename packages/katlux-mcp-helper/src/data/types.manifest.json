@@ -305,8 +305,8 @@
     "package": "@katlux/providers",
     "category": "encryption",
     "importStatement": "import type { ISearchIndexOptions } from '@katlux/providers'",
-    "definition": "export interface ISearchIndexOptions extends INormalizeOptions {\n\tminSearchLength?: number\n\trangeBuckets?: Record<string, TRangeBucketConfig>\n\tshadowBuckets?: Record<string, TRangeBucketConfig>\n\tidKey?: string\n\tallowLegacyUnscopedTokens?: boolean\n\tkdfIterations?: number\n}",
-    "description": "Constructor options for CSearchIndex blind indexing and trigram search. kdfIterations defaults to 600,000; set to 100_000 on Cloudflare Workers / edge runtimes capped at 100,000 PBKDF2 iterations.",
+    "definition": "export interface ISearchIndexOptions extends INormalizeOptions {\n\tminSearchLength?: number\n\trangeBuckets?: Record<string, TRangeBucketConfig>\n\tshadowBuckets?: Record<string, TRangeBucketConfig>\n\tallowSensitiveBucket?: boolean\n\trangeBucketPolicy?: IRangeBucketPolicyOverride\n\tidKey?: string\n\tallowLegacyUnscopedTokens?: boolean\n\tkdfIterations?: number\n}",
+    "description": "Constructor options for CSearchIndex blind indexing, trigram search, and range buckets (rangeBuckets require explicit sensitivity classification via config.sensitivity or rangeBucketPolicy.fieldPolicies unless rangeBucketPolicy.requireClassification is false). kdfIterations defaults to 600,000; set to 100_000 on Cloudflare Workers / edge runtimes capped at 100,000 PBKDF2 iterations.",
     "relatedTypes": ["IBlindIndexOptions", "IProviderEncryptionOptions"]
   },
   "IBlindIndexOptions": {

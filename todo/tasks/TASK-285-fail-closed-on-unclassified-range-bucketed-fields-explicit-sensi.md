@@ -1,6 +1,6 @@
 # [TASK-285] Fail closed on unclassified range-bucketed fields (explicit sensitivity required)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/rangeBucketing.ts`)
@@ -9,6 +9,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T22:58:31.740Z
 - **Updated**: 2026-12-25
+- **Closed At**: 2026-12-25T13:07:24.364Z
 
 ---
 
@@ -29,13 +30,13 @@ Range-bucket sensitivity opt-in and per-class floors only trigger when the field
 
 ## 3. Notes
 
-Re-milestoned to pre-opensource (Batch B — Fail-Closed Transport, Token & Range Guardrails).
+Implemented fail-closed explicit sensitivity classification (ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD) across rangeBucketing.ts, CSearchIndex.ts, rewriteEncryptedFilters.ts, outboundFilter.ts, and services/types/encryption/search.ts with rangeBucketPolicy.requireClassification defaulting to true (and documented migration opt-out requireClassification: false emitting warnings while preserving universal floors and English defense-in-depth escalation). Synced showcase API pages, provider skills, and MCP manifests (rebuilt via npm --workspace=@katlux/mcp-helper run build:manifests). Verified with: npm run ai:check (passed across all 13 monorepo targets, 0 errors) and full unfiltered npm run ai:test (526/526 test files, 3887/3887 tests passed).
 
 ---
 
 ## 4. Acceptance Criteria
 
-- [ ] Unclassified range-bucketed fields (e.g. `tckn`, `maas`, `dogum_tarihi`) are rejected or require explicit `sensitivity` declaration, regardless of language.
-- [ ] Explicit `sensitivity: 'standard'` remains supported and documented as a conscious choice.
-- [ ] Regression tests cover declared, undeclared, and opt-out paths across all entry points.
-- [ ] Docs, MCP manifests and skills updated; `npm run ai:check` and `npm run ai:test` pass.
+- [x] Unclassified range-bucketed fields (e.g. `tckn`, `maas`, `dogum_tarihi`) are rejected or require explicit `sensitivity` declaration, regardless of language.
+- [x] Explicit `sensitivity: 'standard'` remains supported and documented as a conscious choice.
+- [x] Regression tests cover declared, undeclared, and opt-out paths across all entry points.
+- [x] Docs, MCP manifests and skills updated; `npm run ai:check` and `npm run ai:test` pass.
