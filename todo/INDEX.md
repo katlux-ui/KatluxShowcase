@@ -91,6 +91,12 @@
 | `[TASK-304]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-core` | Add end-to-end UNC import scan regression test and normalize TASK-179 archive status | [TASK-304](tasks/TASK-304-add-end-to-end-unc-import-scan-regression-test-and-normalize-tas.md) |
 | `[TASK-305]` | `[ ] TODO` | `TBD` | `@katlux/mcp-workflow` | Add direct symlink confinement tests for workflow inspect, repair, and init | [TASK-305](tasks/TASK-305-add-direct-symlink-confinement-tests-for-workflow-inspect-repair.md) |
 | `[TASK-306]` | `[ ] TODO` | `TBD` | `@katlux/mcp-workflow` | Widen ESLint no-restricted-imports rule to all @katlux/mcp-workflow source modules | [TASK-306](tasks/TASK-306-widen-eslint-no-restricted-imports-rule-to-all-katlux-mcp-workfl.md) |
+| `[TASK-307]` | `[ ] TODO` | `post-opensource` | `@katlux/block-charts` | Ratchet @katlux/block-charts coverage and per-package thresholds | [TASK-307](tasks/TASK-307-ratchet-katlux-block-charts-coverage-and-per-package-thresholds.md) |
+| `[TASK-308]` | `[ ] TODO` | `post-opensource` | `@katlux/preset-dark` | Raise @katlux/preset-dark branch coverage threshold | [TASK-308](tasks/TASK-308-raise-katlux-preset-dark-branch-coverage-threshold.md) |
+| `[TASK-309]` | `[ ] TODO` | `post-opensource` | `@katlux/preset-modern` | Raise @katlux/preset-modern coverage thresholds | [TASK-309](tasks/TASK-309-raise-katlux-preset-modern-coverage-thresholds.md) |
+| `[TASK-310]` | `[ ] TODO` | `post-opensource` | `@katlux/block-ecommerce` | Raise @katlux/block-ecommerce branch coverage threshold | [TASK-310](tasks/TASK-310-raise-katlux-block-ecommerce-branch-coverage-threshold.md) |
+| `[TASK-311]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-helper` | Raise @katlux/mcp-helper coverage thresholds | [TASK-311](tasks/TASK-311-raise-katlux-mcp-helper-coverage-thresholds.md) |
+| `[TASK-312]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Raise @katlux/mcp-workflow branch coverage threshold | [TASK-312](tasks/TASK-312-raise-katlux-mcp-workflow-branch-coverage-threshold.md) |
 
 ---
 
