@@ -7,7 +7,7 @@ import {
 	doesStepDefinitionMatchText,
 	compileCucumberPattern
 } from '../src/introspection/analyzers/testAnalyzer.js'
-import { redactCommentMessage, redactSourceSecrets } from '../src/introspection/redact.js'
+import { identifiersOnly, redactCommentMessage, redactSourceSecrets } from '../src/introspection/redact.js'
 import { analyzeLocaleFile } from '../src/introspection/analyzers/i18nAnalyzer.js'
 import { extractBasicFileFacts } from '../src/introspection/scanner/factExtractor.js'
 import { getOrSyncWorkspaceIndex, clearWorkspaceIndexCache } from '../src/introspection/cache.js'
@@ -83,9 +83,15 @@ describe('Bounded regex, parsing CPU time, and JSON nesting depth security', () 
 			expect(isSafeStepRegex('^(a+)\\1$')).toBe(false)
 			expect(isSafeStepRegex('^.*.*foo$')).toBe(false)
 			expect(isSafeStepRegex('^a{1,5000}$')).toBe(false)
+			expect(isSafeStepRegex('^a+a+a+a+a+a+a+a+a+a+b$')).toBe(false)
+			expect(isSafeStepRegex('^\\w+\\w+\\w+\\w+\\w+\\w+\\w+\\w+!$')).toBe(false)
+			expect(isSafeStepRegex('^\\w+\\d+!$')).toBe(false)
+			expect(isSafeStepRegex('^[a-z]+[a-z]+!$')).toBe(false)
+			expect(isSafeStepRegex('^a+b?a+!$')).toBe(false)
 
 			expect(isSafeStepRegex('^I click the "([^"]+)" button$')).toBe(true)
 			expect(isSafeStepRegex('^there are (\\d+) items in the cart$')).toBe(true)
+			expect(isSafeStepRegex('^value is (\\d+)\\.(\\d+)$')).toBe(true)
 		})
 
 		it('blocks hostile regex and excessive Cucumber wildcards without locking up CPU', () => {
@@ -144,6 +150,16 @@ describe('Bounded regex, parsing CPU time, and JSON nesting depth security', () 
 			expect(redacted).not.toContain('supersecret')
 			expect(redacted).not.toContain('eyJhbGciOiJIUzI1NiJ9')
 			expect(redacted).not.toContain('my-very-secret-api-key-value')
+		})
+
+		it('handles unclosed distinct SQL dollar-quote tags in linear time without quadratic slowdown', () => {
+			const manyUnclosed = Array.from({ length: 2000 }, (_, i) => `$t${i}$`).join(' SELECT ')
+			const start = Date.now()
+			const cleaned = identifiersOnly(manyUnclosed)
+			expect(Date.now() - start).toBeLessThan(200)
+			expect(cleaned).toContain('SELECT')
+
+			expect(identifiersOnly('SELECT $body$secret payload$body$, $tag$nested $x$ val$tag$ FROM t')).toBe('SELECT ?, ? FROM t')
 		})
 	})
 

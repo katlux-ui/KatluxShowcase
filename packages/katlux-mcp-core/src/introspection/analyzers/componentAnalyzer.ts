@@ -409,7 +409,8 @@ function parseHtmlTemplate(
  */
 export function analyzeVueComponent(
 	_relPath: string,
-	content: string
+	content: string,
+	options?: { deadlineMs?: number }
 ): {
 	componentUsages: IComponentUsageFact[]
 	customComponents: string[]
@@ -423,6 +424,8 @@ export function analyzeVueComponent(
 	styles: IStyleFact
 	styleBlocks: IStyleFact[]
 } {
+	const deadlineMs = options?.deadlineMs
+	const isTimedOut = (): boolean => deadlineMs !== undefined && Date.now() >= deadlineMs
 	const allComponentUsages: IComponentUsageFact[] = []
 	const customComponentsSet = new Set<string>()
 	const declaredSlotsSet = new Set<string>()
@@ -439,9 +442,18 @@ export function analyzeVueComponent(
 	const allImportedFiles = new Set<string>()
 	const styleBlocks: IStyleFact[] = []
 
+	if (isTimedOut()) {
+		return {
+			componentUsages: allComponentUsages,
+			customComponents: [],
+			styles: { classes: [], tokens: [] },
+			styleBlocks
+		}
+	}
+
 	const sections = extractSfcSections(content)
 
-	if (sections.template) {
+	if (!isTimedOut() && sections.template) {
 		const templateAttrs = sections.template.attrs
 		const templateBody = sections.template.body
 		const isPug = /lang=["']pug["']/.test(templateAttrs)
@@ -482,6 +494,7 @@ export function analyzeVueComponent(
 	}
 
 	for (const sb of sections.styles) {
+		if (isTimedOut()) break
 		const styleAttrs = sb.attrs
 		const styleBody = sb.body
 		const isScoped = /scoped/.test(styleAttrs)
@@ -493,7 +506,8 @@ export function analyzeVueComponent(
 			startLineOffset: bodyStartLine,
 			scoped: isScoped,
 			lang,
-			isScss: lang === 'scss' || lang === 'sass'
+			isScss: lang === 'scss' || lang === 'sass',
+			deadlineMs
 		})
 
 		for (const c of analyzedBlock.classes || []) allClasses.add(c)

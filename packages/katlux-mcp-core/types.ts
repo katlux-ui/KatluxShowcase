@@ -442,6 +442,7 @@ export interface IStyleAnalysisOptions {
 	scoped?: boolean
 	lang?: string
 	isScss?: boolean
+	deadlineMs?: number
 }
 
 export interface IStyleFact {

@@ -110,9 +110,16 @@ function createTopLevelChecker(maskedContent: string): (offset: number) => boole
 
 export function analyzeTypesAndClasses(
 	relPath: string,
-	content: string
+	content: string,
+	options?: { deadlineMs?: number }
 ): { types: ITypeFact[] } {
+	const deadlineMs = options?.deadlineMs
+	const isTimedOut = (): boolean => deadlineMs !== undefined && Date.now() >= deadlineMs
 	const types: ITypeFact[] = []
+
+	if (isTimedOut()) {
+		return { types }
+	}
 
 	const cleanContent = relPath.endsWith('.vue') ? blankNonScriptSfcBlocks(content) : content
 
@@ -138,6 +145,7 @@ export function analyzeTypesAndClasses(
 	let im: RegExpExecArray | null
 
 	while ((im = interfaceRegex.exec(maskedContent)) !== null) {
+		if (isTimedOut()) return { types }
 		if (isInsideOccupied(im.index)) continue
 
 		const name = im[1]
@@ -166,6 +174,7 @@ export function analyzeTypesAndClasses(
 	let cm: RegExpExecArray | null
 
 	while ((cm = classRegex.exec(maskedContent)) !== null) {
+		if (isTimedOut()) return { types }
 		if (isInsideOccupied(cm.index)) continue
 
 		const name = cm[1]
