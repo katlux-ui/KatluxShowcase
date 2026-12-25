@@ -388,6 +388,12 @@ export interface IEncryptedFilterRewriteOptions extends INormalizeOptions {
 	knownBuckets?: Record<string, Iterable<string>>
 	/** Maximum allowable candidate tokens across all expanded values (defaults to 500) */
 	maxCandidateTokens?: number
+	/**
+	 * Minimum post-normalization character length for trigram substring queries (default: 3; effective floor: 3).
+	 * Substring queries whose normalized length (after NFKC, trim, case/locale/ASCII folding, and custom `normalizer`)
+	 * is shorter than this limit throw `ERR_TRIGRAM_QUERY_TOO_SHORT`.
+	 */
+	minSearchLength?: number
 	/** Optional normalization options override */
 	normalizeOptions?: INormalizeOptions
 	/** Explicit opt-in to allow range bucketing on high-sensitivity fields */
@@ -638,6 +644,10 @@ export interface IMigrationSummary {
  * Configuration options for CSearchIndex.
  */
 export interface ISearchIndexOptions extends INormalizeOptions {
+	/**
+	 * Minimum post-normalization character length before trigram substring pruning applies (default: 3; effective trigram floor: 3).
+	 * Queries whose normalized length is shorter than this threshold stay candidates and are resolved via post-decryption verification.
+	 */
 	minSearchLength?: number
 	/** Explicit opt-in list of fields for deterministic HMAC-SHA256 blind-index equality tokens */
 	blindIndexFields?: string[]
@@ -705,6 +715,17 @@ export interface ISearchIndexCompactEntry {
 	bidxSchemeError?: Error
 	/** Deferred coded error thrown at query time when precomputed trigram tokens have a missing, unknown, or mismatched scheme/version tag */
 	trigramSchemeError?: Error
+}
+
+/**
+ * Minimal search-index capability shape inspected by pagination helpers when checking
+ * whether an encrypted filter requires full plaintext decryption.
+ */
+export interface ISearchIndexFilterCapability {
+	isFieldIndexed?: (field: string) => boolean
+	isFieldTrigramIndexed?: (field: string) => boolean
+	minSearchLength?: number
+	options?: INormalizeOptions
 }
 
 /**

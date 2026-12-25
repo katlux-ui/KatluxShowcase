@@ -316,7 +316,11 @@ export interface IProviderEncryptionOptions extends IEncryptionOperationOptions 
 	 * When true, DataProviders decrypt search fields during ingest to populate CSearchIndex.
 	 */
 	preEncrypted?: boolean
-	/** Minimum query length for trigram substring searches (default: 3). Queries shorter than this use fallback verification. */
+	/**
+	 * Minimum post-normalization character length for trigram substring searches (default: 3; effective trigram floor: 3).
+	 * Enforced after NFKC, trimming, case/locale/ASCII folding, and custom `normalizer`:
+	 * client providers defer shorter queries to post-decryption verification, while server query rewriting rejects them with `ERR_TRIGRAM_QUERY_TOO_SHORT`.
+	 */
 	minSearchLength?: number
 	/** Strict cryptographic algorithm identifier (defaults to `EEncryptionAlgorithm.AES_GCM` / `'AES-GCM'`) */
 	algorithm?: TProviderEncryptionAlgorithm

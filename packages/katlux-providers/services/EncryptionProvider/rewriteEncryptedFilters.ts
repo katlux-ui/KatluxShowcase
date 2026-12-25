@@ -23,7 +23,7 @@ import {
 	computeBlindIndexSchemeId,
 	parseBlindIndexSchemeId
 } from './keyManager/keySignatures'
-import { invertFilterOperator, normalizeIndexTerm } from './searchIndex/searchIndexTypes'
+import { invertFilterOperator, normalizeIndexTerm, resolveEffectiveMinSearchLength } from './searchIndex/searchIndexTypes'
 import { resolveBucketsForRangeUnchecked, validateRangeBucketConfig } from './rangeBucketing'
 import type { INormalizeOptions } from '../utils/normalization'
 
@@ -86,6 +86,7 @@ export async function rewriteEncryptedFilters(
 	}
 
 	const maxCandidateTokens = options.maxCandidateTokens ?? 500
+	const effectiveMinSearchLength = resolveEffectiveMinSearchLength(options.minSearchLength)
 
 	const blindIndexFields: Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring> = {
 		...(options.blindIndexFields ?? {})
@@ -761,9 +762,9 @@ export async function rewriteEncryptedFilters(
 
 			const versionSpecs = resolveFieldVersionSpecs(triConfig)
 			const primaryNormalized = normalizeIndexTerm(rawValue, versionSpecs[0]?.normalizeOpts)
-			if (primaryNormalized.length < 3) {
+			if (primaryNormalized.length < effectiveMinSearchLength) {
 				throw new Error(
-					`[rewriteEncryptedFilters] ERR_TRIGRAM_QUERY_TOO_SHORT: Substring query on '${fieldName}' must be at least 3 characters after normalization.`
+					`[rewriteEncryptedFilters] ERR_TRIGRAM_QUERY_TOO_SHORT: Substring query on '${fieldName}' must be at least ${effectiveMinSearchLength} characters after normalization.`
 				)
 			}
 
@@ -791,7 +792,7 @@ export async function rewriteEncryptedFilters(
 					const normalizedQuery = spec === versionSpecs[0]
 						? primaryNormalized
 						: normalizeIndexTerm(rawValue, spec.normalizeOpts)
-					if (normalizedQuery.length < 3) {
+					if (normalizedQuery.length < effectiveMinSearchLength) {
 						continue
 					}
 					const trigrams: string[] = []

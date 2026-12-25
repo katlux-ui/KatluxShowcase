@@ -13,6 +13,7 @@ import {
 	SEARCH_FILTER_NOT_OPERATOR,
 	type TSearchFilterNode,
 	normalizeIndexTerm,
+	resolveEffectiveMinSearchLength,
 	negateFilterNode,
 	trigramsMatchEntry,
 	compileTrigramIdMatcher,
@@ -318,7 +319,7 @@ export async function evaluateSearchField(
 		}
 
 		const normQuery = normalizeIndexTerm(filterValue, ctx.options)
-		if (!normQuery || normQuery.length < ctx.minSearchLength) {
+		if (!normQuery || normQuery.length < resolveEffectiveMinSearchLength(ctx.minSearchLength)) {
 			if (compact?.trigramSchemeError) {
 				throw compact.trigramSchemeError
 			}
@@ -362,7 +363,7 @@ export async function evaluateSearchField(
 			return true
 		}
 		const normQuery = normalizeIndexTerm(filterValue, ctx.options)
-		if (!normQuery || normQuery.length < ctx.minSearchLength) {
+		if (!normQuery || normQuery.length < resolveEffectiveMinSearchLength(ctx.minSearchLength)) {
 			return true
 		}
 
@@ -422,7 +423,7 @@ async function buildSingleContainsCheck(
 	}
 
 	const normQuery = normalizeIndexTerm(itemValue, ctx.options)
-	if (!normQuery || normQuery.length < ctx.minSearchLength) {
+	if (!normQuery || normQuery.length < resolveEffectiveMinSearchLength(ctx.minSearchLength)) {
 		return (row: TDataRow) => {
 			const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, itemValue)
 			return resolved !== undefined ? resolved : 'maybe'
@@ -625,7 +626,7 @@ async function buildBlindIndexCheck(
 		}
 
 		const normQuery = normalizeIndexTerm(filterValue, ctx.options)
-		if (!normQuery || normQuery.length < ctx.minSearchLength) {
+		if (!normQuery || normQuery.length < resolveEffectiveMinSearchLength(ctx.minSearchLength)) {
 			return (row: TDataRow) => {
 				const resolved = evaluatePlaintextOrMissing(ctx, op, row, key, filterValue)
 				return resolved !== undefined ? resolved : 'maybe'

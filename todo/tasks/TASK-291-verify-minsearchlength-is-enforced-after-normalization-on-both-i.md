@@ -1,6 +1,6 @@
 # [TASK-291] Verify minSearchLength is enforced after normalization on both index and query paths
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `pre-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
@@ -9,6 +9,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-22T11:25:39.287Z
 - **Updated**: 2026-12-25
+- **Closed At**: 2026-12-25T17:21:05.288Z
 
 ---
 
@@ -29,13 +30,13 @@
 
 ## 3. Notes
 
-Re-milestoned to pre-opensource (Batch B — Fail-Closed Transport, Token & Range Guardrails; normalized from 'post opensource').
+Verified and unified post-normalization `minSearchLength` enforcement (default 3, effective floor 3) across index build (`extractTrigrams`), server query rewrite (`rewriteEncryptedFilters`, `outboundFilter`), server post-verification (`shouldPostVerifyServerFilter`), client search (`CSearchIndex`, `searchIndexEvaluator`, `filterRequiresPostVerification`), and decrypted-cache filtering (`hasUnindexedEncryptedFilter` in `paginationBatchHelpers`). Added unit tests in `CSearchIndex.minSearchLength.spec.ts` and `paginationBatchHelpers.spec.ts`, updated showcase docs, MCP manifests (rebuilt), and skills. Verified via `npm --workspace=@katlux/mcp-helper run build:manifests`, `npm run ai:check` (13/13 targets, 0 errors), and `npm run ai:test` (530/530 files, 3935/3935 tests passed).
 
 ---
 
 ## 4. Acceptance Criteria
 
-- [ ] All enforcement points confirmed to use the normalized term, or fixed.
-- [ ] Tests cover whitespace, Unicode expansion/contraction and ASCII-fold edge cases.
-- [ ] Behavior for terms at and below the limit is consistent and documented.
-- [ ] Docs, showcase pages, MCP manifests (rebuilt) and skill files are updated if behavior or usage changes.
+- [x] All enforcement points confirmed to use the normalized term, or fixed.
+- [x] Tests cover whitespace, Unicode expansion/contraction and ASCII-fold edge cases.
+- [x] Behavior for terms at and below the limit is consistent and documented.
+- [x] Docs, showcase pages, MCP manifests (rebuilt) and skill files are updated if behavior or usage changes.

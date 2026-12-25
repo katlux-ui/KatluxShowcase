@@ -124,6 +124,7 @@ export async function buildEncryptedFilterRewriteOptions(
 	}
 	if (enc.requireTokenScheme !== undefined) options.requireTokenScheme = enc.requireTokenScheme
 	if (enc.maxCandidateTokens !== undefined) options.maxCandidateTokens = enc.maxCandidateTokens
+	if (enc.minSearchLength !== undefined) options.minSearchLength = enc.minSearchLength
 	if (enc.knownBuckets) options.knownBuckets = enc.knownBuckets
 	if (enc.allowSensitiveBucket !== undefined) options.allowSensitiveBucket = enc.allowSensitiveBucket
 	if (enc.rangeBucketPolicy !== undefined) options.rangeBucketPolicy = enc.rangeBucketPolicy

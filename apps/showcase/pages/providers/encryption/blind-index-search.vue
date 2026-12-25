@@ -199,8 +199,8 @@ KTabs
 						strong 1. blindIndex (Exact Match):
 						|  Enables #[code ==], #[code !=], #[code IN], #[code NIN]. #[em Controlled Leak:] Preserves equality and frequency. Forbidden on low-cardinality fields.
 					li
-						strong 2. trigrams (Substring &ge; 3 chars):
-						|  Enables #[code contains] and #[code like]. #[em Controlled Leak:] Exposes substring overlaps and approximate word lengths.
+						strong 2. trigrams (Substring &ge; minSearchLength, default 3 normalized chars):
+						|  Enables #[code contains] and #[code like]. #[code minSearchLength] (effective floor #[code 3]) is enforced #[strong after normalization] (NFKC, trimming, case/locale/ASCII folding, custom #[code normalizer]): terms at or above the limit (including exactly 3 normalized chars) run trigram matching, while shorter normalized terms throw #[code ERR_TRIGRAM_QUERY_TOO_SHORT] in #[code rewriteEncryptedFilters] and defer to Stage-2 post-decryption verification in #[code CSearchIndex]. #[em Controlled Leak:] Exposes substring overlaps and approximate word lengths.
 					li
 						strong 3. rangeBuckets (Deterministic Shadow-Bucket Range Index):
 						|  Enables #[code &lt;], #[code &lt;=], #[code &gt;], #[code &gt;=], #[code between]. #[em Controlled Leak:] Not zero-leakage — reveals value frequency distributions, bucket order relations, and distribution profiles. Fails closed with #[code ERR_RANGE_BUCKET_UNCLASSIFIED_FIELD] unless every bucketed field declares an explicit #[code sensitivity] (#[code 'standard'] or a sensitive class) via config or #[code rangeBucketPolicy.fieldPolicies] (legacy migration opt-out: #[code rangeBucketPolicy: { requireClassification: false }]). Micro-buckets (&lt; 100) and fine date granularities (#[code 'day'], #[code 'week']) throw #[code ERR_BUCKET_STEP_TOO_NARROW]; avoid fine buckets on sensitive PII (#[code salary], #[code age], #[code birthDate], #[code creditScore]).
@@ -260,6 +260,8 @@ interface IEncryptedFilterRewriteOptions {
     rangeBucketPolicy?: IRangeBucketPolicyOverride
     /** Maximum candidate tokens permitted (defaults to 500) */
     maxCandidateTokens?: number
+    /** Minimum post-normalization character length for trigram substring queries (default: 3; effective floor: 3) */
+    minSearchLength?: number
     /** Expected persisted token scheme identifier (throws ERR_BIDX_SCHEME_MISSING if empty/null or ERR_BIDX_SCHEME_MISMATCH on drift) */
     expectedTokenScheme?: string | null
     /** Persisted token scheme tag read from storage (throws ERR_BIDX_SCHEME_MISSING, ERR_BIDX_SCHEME_UNKNOWN, or ERR_BIDX_SCHEME_MISMATCH) */
