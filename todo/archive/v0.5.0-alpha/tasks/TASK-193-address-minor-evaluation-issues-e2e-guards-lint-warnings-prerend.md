@@ -17,12 +17,12 @@ Umbrella tracker split into single-concern tasks per the One Task = One Concern 
 
 | Sub-Task | Status | Scope | Focus |
 | :--- | :--- | :--- | :--- |
-| `[TASK-193-01]` | `[ ] TODO` | `tests/e2e` | Fix E2E post-interaction assertions and remove `isVisible()` guards |
-| `[TASK-193-02]` | `[ ] TODO` | `eslint` | Review and promote or fix the 24 warning-level lint rules hidden by `lint --quiet` |
-| `[TASK-193-03]` | `[ ] TODO` | `@katlux/showcase` | Fail build on Nuxt prerender errors to prevent production 404s |
-| `[TASK-193-04]` | `[ ] TODO` | `@katlux/mcp-workflow` | Strengthen the one task, one topic workflow gate beyond a size heuristic |
-| `[TASK-193-05]` | `[ ] TODO` | `todo/archive` | Clean up local machine links across 63 archived todo files |
-| `[TASK-193-06]` | `[ ] TODO` | `repository` | Remove committed `bundle-report.html` and prevent re-commit |
+| `[TASK-193-01]` | `[x] CLOSED` | `tests/e2e` | Fix E2E post-interaction assertions and remove `isVisible()` guards |
+| `[TASK-193-02]` | `[x] CLOSED` | `eslint` | Review and promote or fix the 24 warning-level lint rules hidden by `lint --quiet` |
+| `[TASK-193-03]` | `[x] CLOSED` | `@katlux/showcase` | Fail build on Nuxt prerender errors to prevent production 404s |
+| `[TASK-193-04]` | `[x] CLOSED` | `@katlux/mcp-workflow` | Strengthen the one task, one topic workflow gate beyond a size heuristic |
+| `[TASK-193-05]` | `[x] CLOSED` | `todo/archive` | Clean up local machine links across 63 archived todo files |
+| `[TASK-193-06]` | `[x] CLOSED` | `repository` | Remove committed `bundle-report.html` and prevent re-commit |
 
 ---
 
