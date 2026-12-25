@@ -89,6 +89,8 @@
 | `[TASK-303-02]` | `[ ] TODO` | `post-opensource` | `@katlux/toolkit` & `@katlux/preset-modern` | Update KDatatable and KBulkActions presets for subtree-level unselectedRows | [TASK-303-02](tasks/TASK-303-02-update-kdatatable-and-kbulkactions-presets-for-subtree-level-uns.md) |
 | `[TASK-303-03]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-helper` & showcase docs/skills | Document subtree-level unselectedRows exclusions in showcase docs, MCP manifests, and skills | [TASK-303-03](tasks/TASK-303-03-document-subtree-level-unselectedrows-exclusions-in-showcase-doc.md) |
 | `[TASK-304]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-core` | Add end-to-end UNC import scan regression test and normalize TASK-179 archive status | [TASK-304](tasks/TASK-304-add-end-to-end-unc-import-scan-regression-test-and-normalize-tas.md) |
+| `[TASK-305]` | `[ ] TODO` | `TBD` | `@katlux/mcp-workflow` | Add direct symlink confinement tests for workflow inspect, repair, and init | [TASK-305](tasks/TASK-305-add-direct-symlink-confinement-tests-for-workflow-inspect-repair.md) |
+| `[TASK-306]` | `[ ] TODO` | `TBD` | `@katlux/mcp-workflow` | Widen ESLint no-restricted-imports rule to all @katlux/mcp-workflow source modules | [TASK-306](tasks/TASK-306-widen-eslint-no-restricted-imports-rule-to-all-katlux-mcp-workfl.md) |
 
 ---
 
