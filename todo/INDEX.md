@@ -22,7 +22,7 @@
 | `[TASK-068]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit`, `apps/showcase` | KIcon Multi-Color Brand Icons & Dynamic Component Support | [TASK-068](tasks/TASK-068-kicon-brand-icons-and-component-support.md) |
 | `[TASK-069]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KGantt Mouse Drag-to-Pan (Move Timeline by Mouse Drag When Zoomed) | [TASK-069](tasks/TASK-069-kgantt-mouse-drag-to-pan-timeline.md) |
 | `[TASK-070]` | `[ ] TODO` | `v0.3.0-alpha` | `apps/showcase` | Add Script Setup Sections to Component Examples Across Showcase Docs | [TASK-070](tasks/TASK-070-showcase-docs-add-script-sections-to-examples.md) |
-| `[TASK-076]` | `PAUSED (Feature Freeze)` | `v0.4.0-alpha` | `apps/showcase` | Add Interactive Playground Examples to `/home/getting-started` | [TASK-076](tasks/TASK-076-getting-started-interactive-playground-examples.md) |
+| `[TASK-076]` | `[x] CLOSED` | `v0.4.0-alpha` | `apps/showcase` | Add Interactive Playground Examples to `/home/getting-started` | [TASK-076](tasks/TASK-076-getting-started-interactive-playground-examples.md) |
 | `[TASK-078]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/mcp-core` | Static Pinia Store Analyzer & Reactive Variable-to-Component Flow Indexing in `@katlux/mcp-core` | [TASK-078](tasks/TASK-078-static-pinia-store-analyzer-reactive-variable-to-component-flow-.md) |
 | `[TASK-081]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` (`packages/katlux-providers/**`), `@katlux/mcp-core` (`packages/katlux-mcp-core/**`), `.agents/skills/katlux-providers/**`, `apps/showcase/**` | Client-Side DataProvider Pre-Sorted Indexes, Web Worker Sorting, and Cache Synchronization | [TASK-081](tasks/TASK-081-client-side-dataprovider-pre-sorted-indexes-web-worker-sorting-a.md) |
 | `[TASK-112]` | `[ ] TODO` | `v0.4.0-alpha` | tests/toolkit/**, presets/** | Create Preset Validation Tool for Built-in and 3rd-Party Custom Presets | [TASK-112](tasks/TASK-112-create-preset-validation-tool-for-built-in-and-3rd-party-custom.md) |
@@ -97,6 +97,7 @@
 | `[TASK-310]` | `[ ] TODO` | `post-opensource` | `@katlux/block-ecommerce` | Raise @katlux/block-ecommerce branch coverage threshold | [TASK-310](tasks/TASK-310-raise-katlux-block-ecommerce-branch-coverage-threshold.md) |
 | `[TASK-311]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-helper` | Raise @katlux/mcp-helper coverage thresholds | [TASK-311](tasks/TASK-311-raise-katlux-mcp-helper-coverage-thresholds.md) |
 | `[TASK-312]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Raise @katlux/mcp-workflow branch coverage threshold | [TASK-312](tasks/TASK-312-raise-katlux-mcp-workflow-branch-coverage-threshold.md) |
+| `[TASK-313]` | `[ ] TODO` | `post-opensource` | `apps/showcase` | Add real interactive TaskRecorder playground to `/home/getting-started` | [TASK-313](tasks/TASK-313-add-real-interactive-taskrecorder-playground-to-home-getting-sta.md) |
 
 ---
 
