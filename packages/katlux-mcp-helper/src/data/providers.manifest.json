@@ -1137,7 +1137,7 @@
       {
         "name": "blindIndexFields",
         "type": "string[] | Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring>",
-        "description": "Explicit opt-in list or keyring map for deterministic HMAC-SHA256 blind-index (*_bidx) equality tokens"
+        "description": "Explicit opt-in list or keyring map for deterministic HMAC-SHA256 blind-index (*_bidx) equality tokens. Restrict strictly to genuinely high-entropy unique identifiers (email, random UUID, cryptographic tokens). Never apply to low-cardinality fields or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers) due to offline enumeration risk."
       },
       {
         "name": "trigramFields",
@@ -2685,7 +2685,7 @@
       {
         "name": "options.blindIndexFields (arg 3)",
         "type": "string[]",
-        "description": "Explicit opt-in fields for exact-match blind-index tokens"
+        "description": "Explicit opt-in fields for exact-match blind-index tokens (genuinely high-entropy unique identifiers only). Never apply to low-cardinality fields or structured/bounded identifiers such as national IDs, document numbers, SSNs, tax IDs, or phone numbers due to offline enumeration risk."
       },
       {
         "name": "options.trigramFields (arg 3)",

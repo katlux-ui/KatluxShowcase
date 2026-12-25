@@ -316,7 +316,7 @@
     "category": "encryption",
     "importStatement": "import type { IBlindIndexOptions } from '@katlux/providers'",
     "definition": "export interface IBlindIndexOptions extends INormalizeOptions {\n\tfield?: string\n\ttype?: 'eq' | 'tri'\n\tkid?: string\n\tversion?: string | number\n\tversionTag?: string | boolean\n\tkdfIterations?: number\n}",
-    "description": "Options for blind index HMAC-SHA256 token derivation and computation. kdfIterations defaults to 600,000 (use 100_000 on Cloudflare Workers / edge runtimes).",
+    "description": "Options for blind index HMAC-SHA256 token derivation and computation. Restrict strictly to genuinely high-entropy unique identifiers. Never apply to low-cardinality fields or structured/bounded identifiers such as national IDs, document numbers, SSNs, tax IDs, or phone numbers. kdfIterations defaults to 600,000 (use 100_000 on Cloudflare Workers / edge runtimes).",
     "relatedTypes": ["ISearchIndexOptions", "IBlindIndexKeyring"]
   },
   "IKeyPair": {

@@ -34,7 +34,7 @@ Re-milestoned to pre-opensource (Batch C — Stale High-Entropy Wording Sweep; n
 
 ## 4. Subtasks
 
-- [ ] **TASK-295-01**: Sweep MCP manifests for stale high-entropy wording and rebuild generated data (`[ ] TODO`)
+- [x] **TASK-295-01**: Sweep MCP manifests for stale high-entropy wording and rebuild generated data (`[x] CLOSED`)
 - [ ] **TASK-295-02**: Sweep skill files for stale high-entropy wording (`[ ] TODO`)
 - [ ] **TASK-295-03**: Sweep showcase pages and examples for stale high-entropy wording (`[ ] TODO`)
 

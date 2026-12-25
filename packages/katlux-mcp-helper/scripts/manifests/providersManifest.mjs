@@ -385,7 +385,7 @@ const cipher = EncryptionProviderFactory.create({
 			{ name: 'kid', type: 'string', description: 'Key version identifier (e.g. tenant-key-2026)' },
 			{ name: 'fields', type: 'string[]', description: 'Field-level encryption target field list (unlisted in blindIndexFields/trigramFields stay pure randomized AEAD ciphertext with zero search tokens)' },
 			{ name: 'hmacKey', type: 'TKeyProvider', description: 'Dedicated HMAC key used strictly for fields explicitly opted into blindIndexFields and/or trigramFields (never auto-indexes all fields)' },
-			{ name: 'blindIndexFields', type: 'string[] | Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring>', description: 'Explicit opt-in list or keyring map for deterministic HMAC-SHA256 blind-index (*_bidx) equality tokens' },
+			{ name: 'blindIndexFields', type: 'string[] | Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring>', description: 'Explicit opt-in list or keyring map for deterministic HMAC-SHA256 blind-index (*_bidx) equality tokens. Restrict strictly to genuinely high-entropy unique identifiers (email, random UUID, cryptographic tokens). Never apply to low-cardinality fields or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers) due to offline enumeration risk.' },
 			{ name: 'trigramFields', type: 'string[] | Record<string, ITrigramFieldConfig | IBlindIndexKeyring>', description: 'Explicit opt-in list or keyring map for HMAC-SHA256 trigram (*_trigrams) substring search tokens' },
 			{ name: 'searchIndex', type: 'boolean', description: 'Controls HMAC search indexing behavior (set false to disable; indexed fields must still be explicitly declared via blindIndexFields/trigramFields)' },
 			{ name: 'kdf', type: "'pbkdf2' | 'hkdf' | 'none'", description: "KDF strategy (default: 'pbkdf2')" },
@@ -1009,7 +1009,7 @@ const envelope = await rsaCipher.encrypt({ doc: 'confidential' })`
 		constructorOptions: [
 			{ name: 'keyMaterial (arg 1)', type: 'TKeyProvider', description: 'Dedicated HMAC key material (never share with DEK)' },
 			{ name: 'fields (arg 2)', type: 'string[]', description: 'Default indexed field names' },
-			{ name: 'options.blindIndexFields (arg 3)', type: 'string[]', description: 'Explicit opt-in fields for exact-match blind-index tokens' },
+			{ name: 'options.blindIndexFields (arg 3)', type: 'string[]', description: 'Explicit opt-in fields for exact-match blind-index tokens (genuinely high-entropy unique identifiers only). Never apply to low-cardinality fields or structured/bounded identifiers such as national IDs, document numbers, SSNs, tax IDs, or phone numbers due to offline enumeration risk.' },
 			{ name: 'options.trigramFields (arg 3)', type: 'string[]', description: 'Explicit opt-in fields for trigram substring tokens' },
 			{ name: 'options.rangeBuckets (arg 3)', type: 'Record<string, TRangeBucketConfig>', description: 'Shadow bucket configs for range operators (<, <=, >, >=, between); each field requires explicit sensitivity ("standard" or sensitive class) via config or rangeBucketPolicy.fieldPolicies' },
 			{ name: 'options.rangeBucketPolicy (arg 3)', type: 'IRangeBucketPolicyOverride', description: 'Schema-driven range bucket policy (requireClassification defaults to true; fieldPolicies, defaultMinStep, defaultMaxBucketCount, defaultAllowedDateGranularities)' },
