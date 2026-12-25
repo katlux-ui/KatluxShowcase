@@ -1,6 +1,6 @@
 # @katlux/providers
 
-[![npm version](https://img.shields.io/badge/version-0.1.1--alpha.138-orange.svg)](https://www.npmjs.com/package/@katlux/providers)
+[![npm version](https://img.shields.io/badge/version-0.1.1--alpha.139-orange.svg)](https://www.npmjs.com/package/@katlux/providers)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 
 Framework-agnostic data providers, multi-tier caching strategies, AEAD field/payload encryption, and searchable encryption primitives for the Katlux ecosystem.

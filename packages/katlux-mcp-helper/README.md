@@ -1,6 +1,6 @@
 # @katlux/mcp-helper
 
-[![npm version](https://img.shields.io/badge/version-0.1.0--alpha.30-orange.svg)](https://www.npmjs.com/package/@katlux/mcp-helper)
+[![npm version](https://img.shields.io/badge/version-0.1.0--alpha.31-orange.svg)](https://www.npmjs.com/package/@katlux/mcp-helper)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 Katlux UI Toolkit & Data Providers plugin for [`@katlux/mcp-core`](../katlux-mcp-core). Installing `@katlux/mcp-helper` automatically installs `@katlux/mcp-core` and plugs Katlux component/provider/token lookups, scaffolding, code validation, and workspace AST enrichers into Core's single MCP server process.
