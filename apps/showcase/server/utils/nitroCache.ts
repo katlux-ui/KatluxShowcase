@@ -48,7 +48,7 @@ export async function invalidateNitroApiCache(name: string): Promise<void> {
 	try {
 		if (typeof useStorage !== 'function') return
 		const storage = useStorage('cache')
-		const prefix = `${NITRO_API_CACHE_GROUP}:${name}`
+		const prefix = `${NITRO_API_CACHE_GROUP}:${name}:`
 		const keys = await storage.getKeys(prefix)
 		if (Array.isArray(keys) && keys.length > 0) {
 			await Promise.all(keys.map((key) => storage.removeItem(key)))

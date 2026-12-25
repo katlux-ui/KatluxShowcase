@@ -207,11 +207,13 @@ describe('Showcase CRUD API endpoints and GET-only caching', () => {
 
 		it('removes only matching handler entries on invalidateNitroApiCache', async () => {
 			hoisted.nitroCacheStore.set('api:exampleDataList:{}.json', { value: {}, headers: {} })
+			hoisted.nitroCacheStore.set('api:exampleDataListV2:{}.json', { value: {}, headers: {} })
 			hoisted.nitroCacheStore.set('api:treeDataList:{}.json', { value: {}, headers: {} })
 
 			await invalidateNitroApiCache('exampleDataList')
 
 			expect(hoisted.nitroCacheStore.has('api:exampleDataList:{}.json')).toBe(false)
+			expect(hoisted.nitroCacheStore.has('api:exampleDataListV2:{}.json')).toBe(true)
 			expect(hoisted.nitroCacheStore.has('api:treeDataList:{}.json')).toBe(true)
 		})
 	})
@@ -265,20 +267,29 @@ describe('Showcase CRUD API endpoints and GET-only caching', () => {
 			expect(event2.responseHeaders['ETag']).toBe(event1.responseHeaders['ETag'])
 		})
 
-		it('bypasses Nitro cache and sets Cache-Control: no-store when bust query param is present', async () => {
+		it('bypasses both Nitro and session caches and sets Cache-Control: no-store when bust query param is present', async () => {
 			const warmEvent = createMockEvent({ method: 'GET' })
 			await exampleGet(asH3Event(warmEvent))
 			expect(mockSessionCache.set).toHaveBeenCalledTimes(1)
 
-			// Mutate backing storage without invalidating to prove bust bypasses Nitro cache
+			// Mutate backing storage without invalidating to prove bust bypasses both caches
 			globalStorage.datatable.push({ id: 3, name: 'Bypass User', email: 'bypass@example.com' })
-			mockSessionStore.clear()
 
-			const bustEvent = createMockEvent({ method: 'GET', query: { bust: '1' } })
-			const bustRes = await exampleGet(asH3Event(bustEvent))
-			expect(bustEvent.responseHeaders['Cache-Control']).toBe('no-store')
-			expect(bustRes.rowCount).toBe(3)
-			expect(mockSessionCache.set).toHaveBeenCalledTimes(2)
+			const bustEvent1 = createMockEvent({ method: 'GET', query: { bust: '1' } })
+			const bustRes1 = await exampleGet(asH3Event(bustEvent1))
+			expect(bustEvent1.responseHeaders['Cache-Control']).toBe('no-store')
+			expect(bustRes1.rowCount).toBe(3)
+			expect(mockSessionCache.get).toHaveBeenCalledTimes(1)
+			expect(mockSessionCache.set).toHaveBeenCalledTimes(1)
+
+			// Mutate again and repeat the exact same ?bust=1 query to ensure session cache was not populated
+			globalStorage.datatable.push({ id: 4, name: 'Bypass User 2', email: 'bypass2@example.com' })
+			const bustEvent2 = createMockEvent({ method: 'GET', query: { bust: '1' } })
+			const bustRes2 = await exampleGet(asH3Event(bustEvent2))
+			expect(bustEvent2.responseHeaders['Cache-Control']).toBe('no-store')
+			expect(bustRes2.rowCount).toBe(4)
+			expect(mockSessionCache.get).toHaveBeenCalledTimes(1)
+			expect(mockSessionCache.set).toHaveBeenCalledTimes(1)
 		})
 
 		it('executes POST, PUT, and DELETE without caching and invalidates GET cache immediately', async () => {
@@ -296,7 +307,7 @@ describe('Showcase CRUD API endpoints and GET-only caching', () => {
 			expect(postRes.success).toBe(true)
 			expect(mockSessionCache.removeByPrefix).toHaveBeenCalledWith('/api/exampleDataList', postEvent)
 			expect(mockAppCache.removeByPrefix).toHaveBeenCalledWith('/api/exampleDataList', postEvent)
-			expect(hoisted.mockNitroStorage.getKeys).toHaveBeenCalledWith('api:exampleDataList')
+			expect(hoisted.mockNitroStorage.getKeys).toHaveBeenCalledWith('api:exampleDataList:')
 			expect(hoisted.nitroCacheStore.size).toBe(0)
 
 			const createdId = postRes.user.id
@@ -381,6 +392,28 @@ describe('Showcase CRUD API endpoints and GET-only caching', () => {
 			expect(res2).toBe('')
 		})
 
+		it('bypasses both Nitro and session caches when bust query param is present on treeDataList', async () => {
+			const warmRes = await treeGet(asH3Event(createMockEvent({ method: 'GET' }))) as IDataResult
+			expect(warmRes.rowCount).toBe(2)
+			expect(mockSessionCache.set).toHaveBeenCalledTimes(1)
+
+			globalStorage.treeData.push({ id: 3, parentId: 1, name: 'Fresh.txt', size: '1 KB', type: 'file', modified: '2026-01-16' })
+			const bustEvent1 = createMockEvent({ method: 'GET', query: { bust: '1' } })
+			const bustRes1 = await treeGet(asH3Event(bustEvent1)) as IDataResult
+			expect(bustEvent1.responseHeaders['Cache-Control']).toBe('no-store')
+			expect(bustRes1.rowCount).toBe(3)
+			expect(mockSessionCache.get).toHaveBeenCalledTimes(1)
+			expect(mockSessionCache.set).toHaveBeenCalledTimes(1)
+
+			globalStorage.treeData.push({ id: 4, parentId: 1, name: 'Fresh2.txt', size: '2 KB', type: 'file', modified: '2026-01-17' })
+			const bustEvent2 = createMockEvent({ method: 'GET', query: { bust: '1' } })
+			const bustRes2 = await treeGet(asH3Event(bustEvent2)) as IDataResult
+			expect(bustEvent2.responseHeaders['Cache-Control']).toBe('no-store')
+			expect(bustRes2.rowCount).toBe(4)
+			expect(mockSessionCache.get).toHaveBeenCalledTimes(1)
+			expect(mockSessionCache.set).toHaveBeenCalledTimes(1)
+		})
+
 		it('executes POST, PUT, and DELETE without caching and invalidates GET cache immediately', async () => {
 			// Prime GET cache
 			const initialRes = await treeGet(asH3Event(createMockEvent({ method: 'GET' }))) as IDataResult
@@ -396,7 +429,7 @@ describe('Showcase CRUD API endpoints and GET-only caching', () => {
 			expect(postRes.item.id).toBe(3)
 			expect(mockSessionCache.removeByPrefix).toHaveBeenCalledWith('/api/treeDataList', postEvent)
 			expect(mockAppCache.removeByPrefix).toHaveBeenCalledWith('/api/treeDataList', postEvent)
-			expect(hoisted.mockNitroStorage.getKeys).toHaveBeenCalledWith('api:treeDataList')
+			expect(hoisted.mockNitroStorage.getKeys).toHaveBeenCalledWith('api:treeDataList:')
 			expect(hoisted.nitroCacheStore.size).toBe(0)
 
 			const afterPostRes = await treeGet(asH3Event(createMockEvent({ method: 'GET' }))) as IDataResult
