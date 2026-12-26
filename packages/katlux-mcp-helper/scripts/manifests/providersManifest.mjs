@@ -630,10 +630,10 @@ await provider.setPageDataHandler(async (page, pageSize, filter, sortList) => {
 	},
 	AEncryptedClientProvider: {
 		name: 'AEncryptedClientProvider',
-		description: 'Abstract base class extending ADataProvider for client-side data providers with field-level encryption, CSearchIndex blind/trigram indexing, and bounded LRU decrypted row caching.',
+		description: 'Abstract base class extending ADataProvider for client-side data providers with field-level encryption, CSearchIndex blind/trigram indexing, and bounded LRU decrypted row caching synchronized with useVirtualDataset component-level row eviction (KDatatable, KDataIterator, KTree).',
 		type: 'base',
 		constructorOptions: [
-			{ name: 'encryption', type: 'IProviderEncryptionOptions', description: 'Client-side cipher, fields, blindIndexFields, trigramFields, rangeBuckets, and maxDecryptedCacheSize options' }
+			{ name: 'encryption', type: 'IProviderEncryptionOptions', description: 'Client-side cipher, fields, blindIndexFields, trigramFields, rangeBuckets, decryptedCache (controls both provider _decryptedCache and useVirtualDataset deliveredRowsCache eviction), and maxDecryptedCacheSize (default 5000) options' }
 		],
 		methods: [
 			{ name: 'getDecryptedRow', signature: '(rowOrId: unknown) => TRow | undefined', description: 'Returns cached decrypted row by object reference or ID if present' },

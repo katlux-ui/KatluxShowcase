@@ -278,6 +278,15 @@ KTabs
 								td Auxiliary-dataset reconstruction and distribution profiling weaken Art. 34(3)(a) safe-harbor claims on sensitive attributes.
 								td Destroy wrapped ADEKs and #[code hmacKey]; structural trigram/bucket metadata in immutable backups retains statistical leakage until backup retention expires.
 
+			KPanel
+				template(#header) Component Decrypted Row Eviction &amp; Selection Lifecycle
+				p
+					| Searchable encryption keeps bulk datasets encrypted at rest in browser RAM while #[NuxtLink(to="/providers/composables/useVirtualDataset") useVirtualDataset] (#[code KDatatable], #[code KDataIterator], #[code KTree]) synchronizes component-level row caches with #[code encryption.decryptedCache]:
+				ul
+					li #[strong Off-Screen &amp; Page-Switch Eviction (#[code decryptedCache: false] default):] Switching pages, shifting the virtual scroll window, or unmounting evicts previous-page and off-screen decrypted rows from #[code deliveredRowsCache] and #[code deliveredIndexCache], re-decrypting on demand if scrolled back into view.
+					li #[strong Bounded LRU Retention (#[code decryptedCache: true]):] Opting in retains visited decrypted rows up to #[code maxDecryptedCacheSize] (default #[code 5000]) without evicting currently visible rows.
+					li #[strong Selection State Preservation:] Multi-page and virtual selection (#[code selectedRows], #[code selectAll], #[code unselectedRows], #[code isRowSelected]) stays accurate across page and window transitions without retaining unselected off-screen decrypted rows in the delivery cache.
+
 	KTabItem(title="API Reference")
 		ShowcaseViewer
 			template(#showcase)

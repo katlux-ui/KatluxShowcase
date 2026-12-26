@@ -263,9 +263,19 @@ KTabs
 							td boolean
 							td false
 							td
-								| Enables an in-memory decrypted row cache on client-side data providers (#[code CFlatClientDataProvider], #[code CTreeClientDataProvider]).
+								| Controls in-memory decrypted row retention across both client-side data providers (#[code AEncryptedClientProvider], #[code CFlatClientDataProvider], #[code CTreeClientDataProvider]) and UI components powered by #[NuxtLink(to="/providers/composables/useVirtualDataset") useVirtualDataset] (#[code KDatatable], #[code KDataIterator], #[code KTree]).
 								br
-								| Allows local filtering and sorting across any operator without blind indexing while #[code allData] remains encrypted. Plaintext rows ingested via #[code setData()] or SSR hydration are cached immediately; pre-encrypted datasets are decrypted and cached lazily on demand (for visible pages, expanded tree nodes, filters, and sorts).
+								| When #[code false] (zero-trust default), #[code useVirtualDataset] immediately evicts previous-page and off-screen decrypted rows from #[code deliveredRowsCache] and #[code deliveredIndexCache] on pagination switches, virtual-scroll window shifts, and component unmount while keeping multi-page/virtual selection tracking (#[code selectedRows], #[code selectAll], #[code unselectedRows], #[code isRowSelected]) intact without caching unselected off-screen rows.
+								br
+								| When #[code true], enables bounded LRU caching (capped by #[code maxDecryptedCacheSize]) for instant re-paging and local filtering/sorting while #[code allData] stays encrypted. Plaintext rows ingested via #[code setData()] or SSR hydration are cached immediately; pre-encrypted datasets are decrypted and cached lazily on demand.
+						tr
+							td maxDecryptedCacheSize
+							td number
+							td 5000
+							td
+								| Maximum number of decrypted rows retained in memory when #[code decryptedCache: true] is enabled (applies to both #[code AEncryptedClientProvider._decryptedCache] and #[code useVirtualDataset]'s #[code deliveredRowsCache]).
+								br
+								| Datasets larger than the cap stream cache misses via chunked on-the-fly decryption, and #[code useVirtualDataset] protects currently visible / active-page rows from LRU eviction.
 						tr
 							td searchIndex
 							td boolean

@@ -123,6 +123,21 @@ KGrid(direction="column" gap="1.5rem")
 						td Pseudonymised search metadata with structural leakage (co-occurrence graphs, length, ordering, distribution). #[strong Prohibited on Art. 9 data.]
 						td Auxiliary-dataset reconstruction and distribution profiling weaken Art. 34(3)(a) safe-harbor claims on sensitive attributes; avoid indexing sensitive PII.
 						td Destroy wrapped ADEKs and #[code hmacKey]; note that structural bucket/trigram metadata in historical backups still carries statistical leakage until backup retention expires.
+
+	KPanel
+		template(#header) Client &amp; Component Decrypted Row Lifecycle (decryptedCache)
+		p
+			| Client providers (#[code AEncryptedClientProvider]) and virtualized UI components (#[code KDatatable], #[code KDataIterator], #[code KTree] via #[NuxtLink(to="/providers/composables/useVirtualDataset") useVirtualDataset]) enforce a synchronized decrypted-memory lifecycle:
+		ul
+			li
+				strong Zero-Trust Default (#[code decryptedCache: false]): 
+				| Bulk dataset storage remains encrypted in RAM. Only the active page or visible virtual-scroll window is decrypted on demand; switching pages, scrolling rows out of the viewport buffer, or unmounting the component immediately evicts off-screen decrypted rows from #[code deliveredRowsCache] and #[code deliveredIndexCache].
+			li
+				strong Selection Without Unselected Cache Retention: 
+				| Multi-page and virtual selection (#[code selectedRows], #[code selectAll], #[code unselectedRows], #[code isRowSelected]) continues to track selected rows accurately across page switches and scroll windows without keeping unselected off-screen decrypted rows cached in component RAM.
+			li
+				strong Opt-In Bounded LRU Cache (#[code decryptedCache: true]): 
+				| Retains visited decrypted rows up to #[code maxDecryptedCacheSize] (default #[code 5000]) across both provider and component caches while protecting currently visible rows from eviction.
 </template>
 
 <style lang="scss" scoped>

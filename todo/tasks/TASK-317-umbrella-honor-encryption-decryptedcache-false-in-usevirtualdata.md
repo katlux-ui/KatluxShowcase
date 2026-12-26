@@ -27,7 +27,7 @@
 ## 3. Subtasks
 
 - [x] **TASK-317-01**: Enforce encryption.decryptedCache eviction and LRU bounds in useVirtualDataset (`[x] CLOSED`)
-- [ ] **TASK-317-02**: Document useVirtualDataset encrypted row eviction lifecycle across showcase docs, skills, and MCP manifests (`[ ] TODO`)
+- [x] **TASK-317-02**: Document useVirtualDataset encrypted row eviction lifecycle across showcase docs, skills, and MCP manifests (`[x] CLOSED`)
 
 ---
 

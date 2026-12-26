@@ -1,6 +1,6 @@
 # [TASK-317-02] Document useVirtualDataset encrypted row eviction lifecycle across showcase docs, skills, and MCP manifests
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: docs (`apps/showcase/pages/**`, `packages/katlux-mcp-helper/**`, `.agents/skills/**`)
@@ -9,6 +9,8 @@
 - **Related Tasks**: TASK-317-01
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-25T22:44:15.281Z
+- **Updated**: 2026-12-26
+- **Closed At**: 2026-12-26T01:23:09.256Z
 
 ---
 
@@ -27,9 +29,15 @@ After aligning `useVirtualDataset` row-delivery caching with `encryption.decrypt
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
 
-- [ ] Showcase documentation pages (`useVirtualDataset` and encryption pages) accurately describe component-level decrypted row retention, eviction on page/window transitions when `decryptedCache` is false, and any selection retention behavior
-- [ ] MCP helper manifests under `packages/katlux-mcp-helper/**` are updated with the component-level decrypted memory lifecycle and rebuilt via `npm --workspace=@katlux/mcp-helper run build:manifests`
-- [ ] Skill files (`.agents/skills/katlux-providers/**`) reflect the synchronized `useVirtualDataset` and `AEncryptedClientProvider` memory lifecycle
-- [ ] No internal task, bug, debt, or RFC IDs appear in any public documentation, manifest, or skill file, and `npm run ai:check` passes
+Updated showcase documentation pages (`useVirtualDataset.vue`, `IProviderEncryptionOptions.vue`, `EncryptionSuitabilityTab.vue`, `blind-index-search.vue`), MCP helper manifests (`composablesManifest.mjs`, `providersManifest.mjs`, `encryption.manifest.json`, `types.manifest.json`) + rebuilt generated MCP data via `npm --workspace=@katlux/mcp-helper run build:manifests`, and `katlux-providers` skill files (`useVirtualDataset.md`, `encryption-searchable.md`, `encryption.md`). Verified no internal task/bug/debt/RFC IDs appear in any updated public docs, manifests, or skills. Verification: `npm --workspace=@katlux/mcp-helper run build:manifests` succeeded; `npm run ai:check` passed across all 13 monorepo targets (0 errors).
+
+---
+
+## 4. Acceptance Criteria
+
+- [x] Showcase documentation pages (`useVirtualDataset` and encryption pages) accurately describe component-level decrypted row retention, eviction on page/window transitions when `decryptedCache` is false, and any selection retention behavior
+- [x] MCP helper manifests under `packages/katlux-mcp-helper/**` are updated with the component-level decrypted memory lifecycle and rebuilt via `npm --workspace=@katlux/mcp-helper run build:manifests`
+- [x] Skill files (`.agents/skills/katlux-providers/**`) reflect the synchronized `useVirtualDataset` and `AEncryptedClientProvider` memory lifecycle
+- [x] No internal task, bug, debt, or RFC IDs appear in any public documentation, manifest, or skill file, and `npm run ai:check` passes

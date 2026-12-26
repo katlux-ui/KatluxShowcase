@@ -21,7 +21,7 @@ const { pageData, loading, rowCount, currentPage, setFilter, refresh } = useData
 		package: '@katlux/toolkit',
 		importPath: '#toolkit/composables/useVirtualDataset',
 		autoImported: true,
-		description: 'Unified virtualization bridge combining useDataProvider, DOM viewport windowing (useVirtualScroll), row delivery caching, multi-page/dataset selection with tree cascading, and off-screen encryption retention.',
+		description: 'Unified virtualization bridge (used by KDatatable, KDataIterator, KTree) combining useDataProvider, DOM viewport windowing (useVirtualScroll), row delivery caching, multi-page/dataset selection with tree cascading, and encryption.decryptedCache-aligned memory eviction: when encryption is enabled with decryptedCache !== true (default), evicts previous-page and off-screen decrypted rows on pagination switches, virtual window shifts, and unmount while preserving selection tracking without caching unselected off-screen rows; when decryptedCache === true, bounds deliveredRowsCache to maxDecryptedCacheSize (default 5000) via LRU without dropping visible rows.',
 		example: `const virtual = useVirtualDataset({
   provider: () => props.dataProvider,
   itemHeight: 44,
