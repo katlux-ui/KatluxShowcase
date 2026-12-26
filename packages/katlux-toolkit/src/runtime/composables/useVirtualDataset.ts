@@ -25,6 +25,7 @@ import {
 	buildTreeSelectionGraph,
 	computeNextTreeToggleState,
 	computePageScopedSelectAllRows,
+	createTreeNodeSkeleton,
 	createTreeSelectionEvaluator,
 	detectEncryptedCellValue,
 	extractVirtualRowId,
@@ -39,6 +40,7 @@ import {
 	isUseDataProviderReturn,
 	resolveInMemoryDatasetRows,
 	resolveProviderAllDataRef,
+	resolveVirtualEncryptionCachePolicy,
 	resolveVirtualItemsArray,
 	resolveVirtualTotalCount,
 	unwrapRefLike
@@ -227,6 +229,7 @@ export function useVirtualDataset<T = TDataRow>(
 	let inFlightPage: number | null = null
 	let activeFetchController: AbortController | null = null
 	let isFetchingPage = false
+	let pendingPageSwitch = false
 	let cacheGeneration = 0
 	let dataVersion = 0
 
@@ -249,22 +252,202 @@ export function useVirtualDataset<T = TDataRow>(
 
 	let snapshot = buildSnapshot(dpBridge.rawProvider)
 
+	const getVisiblePageRange = (): { startPage: number; endPage: number } | null => {
+		const ps = effectivePageSize.value
+		if (!ps || ps <= 0) return null
+		const start = startIndex.value
+		const end = endIndex.value
+		const startPage = Math.floor(start / ps) + 1
+		const endPage = Math.floor(Math.max(0, end - 1) / ps) + 1
+		return { startPage, endPage }
+	}
+
+	const getVisibleIndexBounds = (range: { startPage: number; endPage: number } | null): { minIdx: number; maxIdx: number } => {
+		const ps = effectivePageSize.value
+		if (range && ps > 0) {
+			return {
+				minIdx: (range.startPage - 1) * ps,
+				maxIdx: range.endPage * ps
+			}
+		}
+		return {
+			minIdx: startIndex.value,
+			maxIdx: endIndex.value
+		}
+	}
+
+	const pruneOffscreenEncryptedCache = (range: { startPage: number; endPage: number } | null) => {
+		if (!toValue(options.virtualScroll)) return
+		const policy = resolveVirtualEncryptionCachePolicy(dpBridge.rawProvider)
+		if (!policy.evictOffscreen) return
+
+		const { minIdx, maxIdx } = getVisibleIndexBounds(range)
+		if (range) {
+			for (const page of Array.from(loadedPages)) {
+				if (page < range.startPage || page > range.endPage) {
+					loadedPages.delete(page)
+				}
+			}
+		}
+
+		const idKey = rowIdKey.value
+		const retainedIds = new Set<unknown>()
+		let indexChanged = false
+		const nextIndexCache = new Map<number, T>()
+		for (const [idx, row] of deliveredIndexCache.value.entries()) {
+			if (idx >= minIdx && idx < maxIdx) {
+				nextIndexCache.set(idx, row)
+				const id = extractVirtualRowId(row, idKey)
+				if (id !== undefined && id !== null) retainedIds.add(id)
+			} else {
+				indexChanged = true
+			}
+		}
+
+		let rowsChanged = false
+		const nextRowsCache = new Map<unknown, T>()
+		for (const [id, row] of deliveredRowsCache.value.entries()) {
+			if (retainedIds.has(id)) {
+				nextRowsCache.set(id, row)
+			} else {
+				deliveredRowVersions.delete(id)
+				rowsChanged = true
+			}
+		}
+
+		if (indexChanged) deliveredIndexCache.value = nextIndexCache
+		if (rowsChanged) deliveredRowsCache.value = nextRowsCache
+	}
+
+	const touchVisibleCachedRows = () => {
+		if (!toValue(options.virtualScroll)) return
+		const idxMap = deliveredIndexCache.value
+		const rowMap = deliveredRowsCache.value
+		if (idxMap.size === 0 && rowMap.size === 0) return
+		const idKey = rowIdKey.value
+		const start = startIndex.value
+		const end = endIndex.value
+		for (let idx = start; idx < end; idx++) {
+			if (idxMap.has(idx)) {
+				const row = idxMap.get(idx)!
+				idxMap.delete(idx)
+				idxMap.set(idx, row)
+				const id = extractVirtualRowId(row, idKey)
+				if (id !== undefined && id !== null && rowMap.has(id)) {
+					const cachedRow = rowMap.get(id)!
+					rowMap.delete(id)
+					rowMap.set(id, cachedRow)
+				}
+			}
+		}
+	}
+
 	const writeRowsToCache = (rows: T[], startIdx: number, reset: boolean) => {
+		const policy = resolveVirtualEncryptionCachePolicy(dpBridge.rawProvider)
+		const isVirtual = Boolean(toValue(options.virtualScroll))
 		if (reset) deliveredRowVersions.clear()
 		const nextCache = reset ? new Map<unknown, T>() : new Map(deliveredRowsCache.value)
 		const nextIndexCache = reset ? new Map<number, T>() : new Map(deliveredIndexCache.value)
+		const idKey = rowIdKey.value
+
+		const protectedIds = new Set<unknown>()
+		const protectedIndices = new Set<number>()
+
 		if (Array.isArray(rows) && rows.length > 0) {
-			const idKey = rowIdKey.value
 			for (let i = 0; i < rows.length; i++) {
 				const r = rows[i]
-				nextIndexCache.set(startIdx + i, r)
+				const idx = startIdx + i
+				protectedIndices.add(idx)
+				nextIndexCache.delete(idx)
+				nextIndexCache.set(idx, r)
 				const id = extractVirtualRowId(r, idKey)
 				if (id !== undefined && id !== null) {
+					protectedIds.add(id)
+					nextCache.delete(id)
 					nextCache.set(id, r)
 					deliveredRowVersions.set(id, dataVersion)
 				}
 			}
 		}
+
+		if (policy.evictOffscreen && isVirtual) {
+			const range = getVisiblePageRange()
+			const { minIdx, maxIdx } = getVisibleIndexBounds(range)
+			if (range) {
+				for (const page of Array.from(loadedPages)) {
+					if (page < range.startPage || page > range.endPage) {
+						loadedPages.delete(page)
+					}
+				}
+			}
+			const retainedIds = new Set<unknown>()
+			for (const [idx, row] of Array.from(nextIndexCache.entries())) {
+				if (idx < minIdx || idx >= maxIdx) {
+					nextIndexCache.delete(idx)
+				} else {
+					const id = extractVirtualRowId(row, idKey)
+					if (id !== undefined && id !== null) retainedIds.add(id)
+				}
+			}
+			for (const id of Array.from(nextCache.keys())) {
+				if (!retainedIds.has(id)) {
+					nextCache.delete(id)
+					deliveredRowVersions.delete(id)
+				}
+			}
+		} else if (policy.maxCacheSize !== null) {
+			const limit = policy.maxCacheSize
+			if (isVirtual) {
+				const start = startIndex.value
+				const end = endIndex.value
+				for (let idx = start; idx < end; idx++) {
+					protectedIndices.add(idx)
+					const visibleRow = nextIndexCache.get(idx)
+					if (visibleRow !== undefined) {
+						const id = extractVirtualRowId(visibleRow, idKey)
+						if (id !== undefined && id !== null) protectedIds.add(id)
+					}
+				}
+			} else if (Array.isArray(pageRows.value)) {
+				for (let i = 0; i < pageRows.value.length; i++) {
+					const id = extractVirtualRowId(pageRows.value[i], idKey)
+					if (id !== undefined && id !== null) protectedIds.add(id)
+				}
+			}
+
+			const evictedIds = new Set<unknown>()
+			if (nextCache.size > limit) {
+				for (const key of Array.from(nextCache.keys())) {
+					if (nextCache.size <= limit) break
+					if (protectedIds.has(key)) continue
+					nextCache.delete(key)
+					deliveredRowVersions.delete(key)
+					evictedIds.add(key)
+				}
+			}
+
+			const ps = effectivePageSize.value
+			if (evictedIds.size > 0) {
+				for (const [idx, row] of Array.from(nextIndexCache.entries())) {
+					if (protectedIndices.has(idx)) continue
+					const id = extractVirtualRowId(row, idKey)
+					if (id !== undefined && id !== null && evictedIds.has(id)) {
+						nextIndexCache.delete(idx)
+						if (ps > 0) loadedPages.delete(Math.floor(idx / ps) + 1)
+					}
+				}
+			}
+
+			if (nextIndexCache.size > limit) {
+				for (const idx of Array.from(nextIndexCache.keys())) {
+					if (nextIndexCache.size <= limit) break
+					if (protectedIndices.has(idx)) continue
+					nextIndexCache.delete(idx)
+					if (ps > 0) loadedPages.delete(Math.floor(idx / ps) + 1)
+				}
+			}
+		}
+
 		deliveredRowsCache.value = nextCache
 		deliveredIndexCache.value = nextIndexCache
 	}
@@ -290,16 +473,6 @@ export function useVirtualDataset<T = TDataRow>(
 		loadedPages.add(curPage)
 	}
 	snapshot = buildSnapshot(dpBridge.rawProvider)
-
-	const getVisiblePageRange = (): { startPage: number; endPage: number } | null => {
-		const ps = effectivePageSize.value
-		if (!ps || ps <= 0) return null
-		const start = startIndex.value
-		const end = endIndex.value
-		const startPage = Math.floor(start / ps) + 1
-		const endPage = Math.floor(Math.max(0, end - 1) / ps) + 1
-		return { startPage, endPage }
-	}
 
 	const isPageInVisibleRange = (page: number, range: { startPage: number; endPage: number } | null): boolean => {
 		if (!range) return true
@@ -426,6 +599,12 @@ export function useVirtualDataset<T = TDataRow>(
 		if (!dp) return
 
 		const range = getVisiblePageRange()
+		const policy = resolveVirtualEncryptionCachePolicy(dp)
+		if (policy.evictOffscreen) {
+			pruneOffscreenEncryptedCache(range)
+		} else if (policy.maxCacheSize !== null) {
+			touchVisibleCachedRows()
+		}
 		if (!range) return
 
 		// Drop stale out-of-view pages so the currently visible window loads immediately
@@ -478,6 +657,12 @@ export function useVirtualDataset<T = TDataRow>(
 		onScopeDispose(() => {
 			pendingPages.clear()
 			abortActiveFetch()
+			if (resolveVirtualEncryptionCachePolicy(dpBridge.rawProvider).isEncrypted) {
+				deliveredRowsCache.value = new Map()
+				deliveredIndexCache.value = new Map()
+				deliveredRowVersions.clear()
+				loadedPages.clear()
+			}
 		})
 	}
 
@@ -510,7 +695,14 @@ export function useVirtualDataset<T = TDataRow>(
 		}
 	}
 
+	if (getCurrentScope()) {
+		onScopeDispose(() => {
+			resetTreeNodeCache(true)
+		})
+	}
+
 	const invalidateCache = () => {
+		pendingPageSwitch = false
 		cacheGeneration++
 		dataVersion++
 		loadedPages.clear()
@@ -533,25 +725,65 @@ export function useVirtualDataset<T = TDataRow>(
 		if (typeof window !== 'undefined' && toValue(options.virtualScroll)) ensureVisiblePagesLoaded()
 	}
 
+	const hasEncryptedRowValues = (rows: T[], dp: IDataProviderLike | null | undefined): boolean => {
+		if (!Array.isArray(rows) || rows.length === 0) return false
+		for (let i = 0; i < rows.length; i++) {
+			const row = rows[i]
+			if (!row || typeof row !== 'object') continue
+			const values = Object.values(row as Record<string, unknown>)
+			for (let j = 0; j < values.length; j++) {
+				if (detectEncryptedCellValue(values[j], dp)) return true
+			}
+		}
+		return false
+	}
+
 	watch([dpBridge.stateVersion, pageRows], () => {
 		const dp = dpBridge.rawProvider
-		const action = getStateClassification(dp)
+		let action = getStateClassification(dp)
+		if (
+			action === 'invalidate' &&
+			pendingPageSwitch &&
+			!dpBridge.loading.value &&
+			dp === snapshot.provider &&
+			resolveProviderAllDataRef(dp) === snapshot.allDataRef &&
+			customChangeCount === snapshot.customChangeCount
+		) {
+			action = 'pageSwitch'
+			pendingPageSwitch = false
+		}
 		if (action === 'invalidate') {
 			invalidateCache()
 			return
 		}
 		if (action === 'pageSwitch') {
+			const policy = resolveVirtualEncryptionCachePolicy(dp)
 			deliveredIndexCache.value = new Map()
 			loadedPages.clear()
 			pendingPages.clear()
 			if (failedPages.value.size > 0) failedPages.value = new Map()
 			windowError.value = null
 			abortActiveFetch()
-			if (Array.isArray(pageRows.value) && pageRows.value.length > 0) {
-				const curPage = dpBridge.currentPage.value || unwrapRefLike(dp?.currentPage) || 1
-				const ps = effectivePageSize.value
-				writeRowsToCache(pageRows.value, curPage > 1 && ps > 0 ? (curPage - 1) * ps : 0, false)
-				loadedPages.add(curPage)
+			const curPage = dpBridge.currentPage.value || unwrapRefLike(dp?.currentPage) || 1
+			const ps = effectivePageSize.value
+			const startIdx = curPage > 1 && ps > 0 ? (curPage - 1) * ps : 0
+			const isPendingAsyncPage =
+				dpBridge.loading.value ||
+				pageRows.value === snapshot.pageRowsRef ||
+				(policy.isEncrypted && hasEncryptedRowValues(pageRows.value, dp))
+			if (isPendingAsyncPage) {
+				pendingPageSwitch = true
+				if (policy.evictOffscreen) {
+					writeRowsToCache([], startIdx, true)
+				}
+			} else {
+				pendingPageSwitch = false
+				if (Array.isArray(pageRows.value) && pageRows.value.length > 0) {
+					writeRowsToCache(pageRows.value, startIdx, policy.evictOffscreen)
+					loadedPages.add(curPage)
+				} else if (policy.evictOffscreen) {
+					writeRowsToCache([], startIdx, true)
+				}
 			}
 		}
 		snapshot = buildSnapshot(dp)
@@ -676,11 +908,12 @@ export function useVirtualDataset<T = TDataRow>(
 			if (rec && !rec.__skeleton && !rec.__error) loadedRows.push(r)
 		}
 
+		const policy = resolveVirtualEncryptionCachePolicy(dp)
 		const newlyArrivedRows: T[] = []
 		for (const r of loadedRows) {
 			const id = extractVirtualRowId(r, idKey)
 			if (id === null || id === undefined) continue
-			knownTreeNodesById.set(id, r)
+			knownTreeNodesById.set(id, policy.isEncrypted ? createTreeNodeSkeleton(r, idKey, dp?.parentKey) : r)
 			if (!seenTreeNodeIds.has(id)) {
 				seenTreeNodeIds.add(id)
 				newlyArrivedRows.push(r)
@@ -1014,6 +1247,8 @@ export function useVirtualDataset<T = TDataRow>(
 		focusedIndex, handleKeyDown, ensureVisible,
 		get rawProvider() { return dpBridge.rawProvider },
 		pageData: dpBridge.pageData, pageRows, rowCount: dpBridge.rowCount, dpRowCount: dpBridge.rowCount,
+		isRowCountApproximate: dpBridge.isRowCountApproximate,
+		rowCountMeta: dpBridge.rowCountMeta, dpRowCountMeta: dpBridge.rowCountMeta,
 		filter: dpBridge.filter, dpFilter: dpBridge.filter, activeFilter,
 		sortList: dpBridge.sortList, dpSortList: dpBridge.sortList,
 		loading: dpBridge.loading, dpLoading: dpBridge.loading,

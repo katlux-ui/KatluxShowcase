@@ -42,7 +42,10 @@
 							KButton(size="small" type="light" @click="retry") {{ t('Retry') }}
 				tr.empty-row(v-else-if="!isLoading && (!datatableItems || datatableItems.length === 0)")
 					td.empty-state(:colspan="totalColspan")
-						span(v-if="dpFilter?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
+						.k-refill-capped-state(v-if="props.dpRowCountMeta?.refillCapped && props.dpRowCountMeta?.hasMore")
+							span.k-refill-capped-message {{ t('More results may be available') }}
+							KButton(size="small" type="light" :aria-label="t('Continue loading more results')" @click="onLoadMore") {{ t('Continue loading') }}
+						span(v-else-if="dpFilter?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
 						span(v-else) {{ props.emptyStateText || t('No result') }}
 				tr.k-virtual-spacer.is-top(
 					v-if="props.virtualScroll && topSpacerHeight > 0"
@@ -98,9 +101,11 @@
 			:currentPage="props.currentPage"
 			:pageSize="props.effectivePageSize"
 			:totalItems="props.dpRowCount"
+			:rowCountMeta="props.dpRowCountMeta"
 			:urlPageParam="props.urlPageParam"
 			@update:currentPage="onUpdateCurrentPage"
 			@update:pageSize="onUpdatePageSize"
+			@load-more="onLoadMore"
 		)
 </template>
 
@@ -158,12 +163,15 @@ const props = withDefaults(defineProps<KDatatableProps>(), {
 	error: undefined,
 	retry: () => {},
 	dpRowCount: 0,
+	dpRowCountMeta: null,
+	isRowCountApproximate: false,
 	dpFilter: null,
 	dpFields: () => [],
 	activeFilter: null,
 	isCellEncrypted: () => false,
 	setCurrentPage: undefined,
-	setPageSize: undefined
+	setPageSize: undefined,
+	continueLoading: undefined
 })
 
 const emit = defineEmits<KDatatableEmits>()
@@ -181,6 +189,14 @@ const onUpdatePageSize = (size: number) => {
 		props.setPageSize(size)
 	} else {
 		emit('update:pageSize', size)
+	}
+}
+
+const onLoadMore = () => {
+	if (props.continueLoading) {
+		props.continueLoading()
+	} else if (typeof props.dataProvider?.setCurrentPage === 'function') {
+		props.dataProvider.setCurrentPage(props.currentPage)
 	}
 }
 

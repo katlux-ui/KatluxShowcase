@@ -5,7 +5,8 @@ import type {
 	ISearchIndexOptions,
 	ISearchIndexRowEntry,
 	ISearchIndexCompactEntry,
-	ISearchIndexEvalContext
+	ISearchIndexEvalContext,
+	IBucketOccupancyCheckResult
 } from '../types'
 import type { IBlindIndexOptions, TRangeBucketConfig, IRangeBucketValidationOptions } from './types'
 import { CKeyManager } from './CKeyManager'
@@ -19,12 +20,14 @@ import { normalizeFilter, evaluateFilter } from '../utils/filterLogic'
 import {
 	computeRangeBucket,
 	computeRangeBucketUnchecked,
+	evaluateBucketOccupancy,
 	getSteppedBucketRange,
 	resolveBucketsForRange,
 	resolveBucketsForRangeUnchecked,
 	resolveSteppedBucketCapParams,
 	validateObservedSteppedBuckets,
-	validateRangeBucketConfig
+	validateRangeBucketConfig,
+	validateRangeBucketPolicy
 } from './rangeBucketing'
 import {
 	normalizeIndexTerm,
@@ -122,6 +125,7 @@ export class CSearchIndex {
 				})
 			}
 		}
+		validateRangeBucketPolicy(options?.rangeBucketPolicy)
 		const rangeBuckets: Record<string, TRangeBucketConfig> | undefined =
 			options?.rangeBuckets || options?.shadowBuckets
 		if (rangeBuckets) {
@@ -274,6 +278,15 @@ export class CSearchIndex {
 
 	getBucketsForField(field: string): Set<string> {
 		return this._fieldBuckets.get(field) ?? new Set()
+	}
+
+	/**
+	 * Evaluates index-time k-anonymity (minimum bucket occupancy) across all populated
+	 * shadow buckets using `options.rangeBucketPolicy`.
+	 * Warns or throws `ERR_BUCKET_OCCUPANCY_TOO_LOW` according to `minBucketOccupancyAction`.
+	 */
+	validateBucketOccupancy(): IBucketOccupancyCheckResult {
+		return evaluateBucketOccupancy(this._bucketToRows, this.options?.rangeBucketPolicy)
 	}
 
 	setRangeBuckets(rangeBuckets?: Record<string, TRangeBucketConfig>): void {
@@ -811,7 +824,10 @@ export class CSearchIndex {
 			for (const res of results) {
 				if (res.status === 'rejected') {
 					const reason = res.reason
-					if (reason instanceof Error && reason.message.includes('ERR_BUCKET_STEP_TOO_NARROW')) {
+					if (
+						reason instanceof Error &&
+						(reason.message.includes('ERR_BUCKET_STEP_TOO_NARROW') || reason.message.includes('ERR_BUCKET_OCCUPANCY_TOO_LOW'))
+					) {
 						throw reason
 					}
 					console.warn('[Katlux Providers] CSearchIndex failed to index row:', reason)
@@ -821,6 +837,7 @@ export class CSearchIndex {
 				await yieldFn()
 			}
 		}
+		this.validateBucketOccupancy()
 	}
 
 	private _getCompactEntry(row: unknown, field: string): ISearchIndexCompactEntry | undefined {

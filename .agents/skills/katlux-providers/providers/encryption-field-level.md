@@ -18,9 +18,11 @@ Encrypt single fields with contextual AAD binding without allocating dummy wrapp
 ```ts
 import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
+// Use a raw 32-byte binary DEK (Uint8Array / Buffer) or unwrapped non-extractable CryptoKey ADEK
+// for row and field encryption (reserve PBKDF2 for user-passphrase KEK derivation).
 const cipher = EncryptionProviderFactory.create({
   algorithm: EEncryptionAlgorithm.AES_GCM,
-  key: process.env.DATA_KEY,
+  key: Buffer.from(process.env.DATA_KEY_BASE64!, 'base64'),
   kid: 'v1'
 })
 
@@ -52,10 +54,11 @@ const customerProvider = new CFlatClientDataProvider({
   pageSize: 20,
   encryption: {
     enabled: true,
-    // Client-side: retrieve keys dynamically from an authenticated session or KMS key-unwrapping callback.
-    // Server-side only: use server-only useRuntimeConfig().dataEncryptionKey or process.env.DATA_KEY (never runtimeConfig.public).
-    key: async () => await useAuth().getSessionKey(),
-    hmacKey: async () => await useAuth().getHmacIndexKey(), // required for searchIndex; must differ from key
+    // Client-side: retrieve an unwrapped non-extractable CryptoKey ADEK or raw 32-byte Uint8Array DEK.
+    // Server-side only: decode a 32-byte Buffer from server-only useRuntimeConfig().dataEncryptionKey or process.env (never runtimeConfig.public).
+    key: async () => await useAuth().getUnwrappedAccountDataKey(),
+    // Dedicated cryptographically random 256-bit HMAC secret (never a human passphrase; must differ from key).
+    hmacKey: async () => await useAuth().getRandom256BitHmacKey(),
     kid: 'tenant-key-v1',
     fields: ['email', 'fullName', 'ssn', 'salary', 'creditCard'],
     searchIndex: true, // Enables search/filter on encrypted fields via CSearchIndex (requires explicit blindIndexFields, trigramFields, or rangeBuckets)
@@ -86,7 +89,14 @@ When datasets arrive already encrypted from server endpoints, data providers per
 - **`AEncryptionProvider`**: Abstract cipher contract (`protected abstract _assertSupportedEnvelopeAlgorithm`, `_resolveEncryptKeyMaterial`, `_sealPayload`, `_resolveDecryptKeyMaterial`, `_unsealPayload`) and lifecycle hooks (`protected _allowsCbcKeyPair`, `_allowsAsymmetricKeyPair`, `_assertKdfAllowed`, `resolveRawKey`, `_resolveEffectiveAad`, `_bindFieldAad`, `_validateEnvelopeMetadata`, `_resolveOutboundKeyringOptions`, `_resolveDecryptionKeyForEnvelope`, `_beginEncryptRecordSession`, `_beginDecryptBatchSession`, `_releaseEncryptKeyMaterial`, `_releaseDecryptKeyMaterial`, `_prepareFieldDecryptContext`, `_finalizeDecryptedRecord`, `_handleDecryptError`). Keyrings (`options.keys`, `setKeyring()`) and blind-index HMAC keys (`options.hmacKey`, `setHmacKey()`) are validated eagerly via `assertValidKeyMaterial` (`ERR_INVALID_KEY_TYPE`, respecting `_allowsCbcKeyPair()` and `_allowsAsymmetricKeyPair()`). `computeBlindIndex` only treats plain objects whose keys are all valid `IBlindIndexOptions` properties as options, rejecting encryption options bags (e.g. `{ key, kid }`) and invalid key types with `ERR_INVALID_KEY_TYPE` instead of falling back to `_hmacKey`. Key resolution (`resolveRawKey`, `_resolveOutboundKeyringOptions`, `_resolveDecryptionKeyForEnvelope`, and Node `resolveRawKeySync`/`resolveRawKeyAsync`) uses nullish-only fallback (`undefined`/`null`) so explicit falsy invalid per-call overrides or keyring entries (`0`, `false`, `NaN`, `''`) fail closed with `ERR_INVALID_KEY_TYPE` or an empty-key error rather than silently falling back to `defaultKey`.
 
 > [!IMPORTANT]
-> **Production Key Security**: Never hardcode secret passphrases or master encryption keys in client-side bundles, source code, or `useRuntimeConfig().public` (which is serialized into every visitor's browser payload). Always retrieve keys dynamically from server-only environment variables (`process.env.DATA_KEY`) / server-only `useRuntimeConfig()` on the server, or from an authenticated user session / KMS callback (`key: async () => await fetchSessionKey()`) on the client.
+> **Database Auto-Increment Primary-Key `INSERT` AAD Pitfall**:
+> Field-level encryption binds `canonical-field-v1` AAD (`aad:<base>|record:<id>|ctx:<sortedFields>|field:<name>`). If a client encrypts a new record **before** a relational database assigns an auto-increment `id`, the ciphertext is sealed with `aad:|field:email`, whereas reading the inserted row back with `id: 42` reconstructs `aad:|record:42|field:email` and fails AES-GCM authentication. Always generate an **immutable client-side primary key** (e.g. UUIDv4/UUIDv7) prior to E2EE field encryption (or bind an immutable correlation key via `getRowId`). See [encryption-wire-format.md](encryption-wire-format.md) for the exact `canonical-field-v1` grammar.
+
+> [!IMPORTANT]
+> **Production Key Security & DEK vs. PBKDF2 Salt Budget**:
+> - Never hardcode secret passphrases or master encryption keys in client-side bundles, source code, or `useRuntimeConfig().public` (which is serialized into every visitor's browser payload). Always retrieve raw 32-byte binary DEKs (`Buffer`/`Uint8Array`) or unwrapped non-extractable `CryptoKey` ADEKs dynamically from server-only config/KMS or an authenticated session callback.
+> - **Avoid direct passphrase PBKDF2 on datatable rows**: Passing a passphrase string with `kdf: 'pbkdf2'` directly to row encryption creates a new random 16-byte salt per provider instance (browser sessions, serverless cold starts, or `perRowSalt: true` migrations). Decrypting a 25–50 row datatable page spanning more than 5 sessions in `strict: true` mode (or 20 in non-strict mode) exceeds the batch DoS budget (`DEFAULT_MAX_SALT_DERIVATIONS`, configurable via `maxSaltDerivations`), throwing `ERR_KDF_SALT_LIMIT_EXCEEDED` and causing multi-second CPU latency. Reserve PBKDF2 for user-passphrase KEK derivation (`CKeyManager.deriveAuthAndEncryptionKeys`).
+> - **AES-GCM Rotation Bound**: Rotate symmetric AES-GCM DEKs via keyrings and `reencryptDataset` well before $2^{32}$ (~4.29 billion) field encryptions per key (NIST SP 800-38D).
 
 ---
 
@@ -96,11 +106,14 @@ Enables fast exact match (`==`, `!=`) and substring search (`in`) over encrypted
 
 ### Ingestion Pipeline
 1. **Normalization**: Normalize plaintext (`NFKC` + lowercase).
-2. **Blind Index Token**: Generate exact blind index token via `CKeyManager.computeBlindIndex(plain, hmacKey)` (deriving string `hmacKey` material via `CKeyManager.deriveBlindIndexHmacKey(keyMaterial, { kdfIterations })`, defaulting to `600,000` PBKDF2 iterations and capped at `maxAllowedIterations = 1,000,000`, throwing `ERR_EXCESSIVE_KDF_ITERATIONS` above it).
+2. **Blind Index Token**: Generate exact blind index token via `CKeyManager.computeBlindIndex(plain, hmacKey)` (deriving string `hmacKey` material via `CKeyManager.deriveBlindIndexHmacKey(keyMaterial, { kdfIterations })` using a constant domain salt `'katlux-blind-index-salt-v1'`, defaulting to `600,000` PBKDF2 iterations and capped at `maxAllowedIterations = 1,000,000`, throwing `ERR_EXCESSIVE_KDF_ITERATIONS` above it).
 3. **Trigram Slices & Memoized Interning**: Extract 3-character slices via `extractTrigrams(plain)` and hash each trigram with `searchIndex.computeTrigramTokens(plain)`. `CSearchIndex` memoizes repeated `(field, trigram)` and `(field, term)` HMAC derivations in bounded LRU caches (`maxTokenCacheSize`, default `16,384` per cache; purged on `clearKeys()`/`dispose()`), stores interned `uint32` token IDs (`Uint32Array`) in a row-keyed `WeakMap`, and bounds concurrent row indexing in chunks (`100` rows per chunk with event-loop yields).
 
+> [!CAUTION]
+> **High-Entropy 256-Bit `hmacKey` Requirement**: Because deterministic blind-index string derivation uses a global static salt (`katlux-blind-index-salt-v1`), **`hmacKey` must always be a cryptographically random 256-bit secret** (a 32-byte `Uint8Array`/`Buffer`, a high-entropy random secret, or a pre-imported HMAC `CryptoKey`) — **never** a human-chosen password. A weak human passphrase used as `hmacKey` is vulnerable to offline dictionary attacks if a database dump leaks.
+
 > [!NOTE]
-> **PBKDF2 Iteration Recommendations (`kdfIterations`, No Hardcoded Edge Limit)**: `CKeyManager.deriveBlindIndexHmacKey`, `CSearchIndex`, and `IProviderEncryptionOptions` default to `600,000` PBKDF2 iterations for browser E2EE and standard servers (validating `[1,000, maxAllowedIterations (1,000,000)]` and throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` / `ERR_EXCESSIVE_KDF_ITERATIONS` outside that range). `@katlux/providers` imposes no hardcoded edge cap: if the developer does not specify custom environment requirements, use `600,000` by default or recommend `kdfIterations: 100_000` (or a pre-imported `CryptoKey` / `Uint8Array`) when targeting constrained serverless/edge runtimes capped at `100,000` (e.g., **Cloudflare Workers** `workerd`). Developers running their own server or serverless environment can configure any iteration count their runtime supports; ensure client and server share the same `kdfIterations` value if tokens are compared across boundaries.
+> **PBKDF2 Iteration Recommendations (`kdfIterations`, No Hardcoded Edge Limit)**: `CKeyManager.deriveBlindIndexHmacKey`, `CSearchIndex`, and `IProviderEncryptionOptions` default to `600,000` PBKDF2 iterations for browser E2EE and standard servers (validating `[1,000, maxAllowedIterations (1,000,000)]` and throwing `ERR_INSUFFICIENT_KDF_ITERATIONS` / `ERR_EXCESSIVE_KDF_ITERATIONS` outside that range). `@katlux/providers` imposes no hardcoded edge cap: if the developer does not specify custom environment requirements, prefer a pre-imported HMAC `CryptoKey` / raw 32-byte secret or `600,000` by default, and recommend `kdfIterations: 100_000` (or a pre-imported `CryptoKey` / `Uint8Array`) when targeting constrained serverless/edge runtimes capped at `100,000` (e.g., **Cloudflare Workers** `workerd`). Developers running their own server or serverless environment can configure any iteration count their runtime supports; ensure client and server share the same `kdfIterations` value if tokens are compared across boundaries.
 
 ### Client Filtering & Sorting on Encrypted Envelopes (`decryptedCache` & Sort Guards)
 In client-side data providers (`CFlatClientDataProvider` and `CTreeClientDataProvider`), data records in `allData` remain encrypted at rest as ciphertext envelopes (`{ __encrypted: true, ciphertext, iv }`).

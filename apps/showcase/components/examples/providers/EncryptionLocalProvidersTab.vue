@@ -53,7 +53,10 @@ ShowcaseViewer
 						| Substring searching via trigrams leaks approximate string length and character co-occurrence patterns.
 					li
 						strong Production Best Practice &amp; Low-Cardinality / Enumeration Prohibition: 
-						| Only apply blind indexing to genuinely high-entropy, unguessable identifiers (e.g., email addresses, random UUIDs, cryptographic tokens) using a dedicated HMAC key (#[code hmacKey]) completely separated from the data encryption key (DEK). #[strong Strictly avoid blind indexing on low-cardinality enumerations, boolean flags, predictable dictionary fields] ($&lt; 1,000$ values), #[strong or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers)], whose predictable formats expose deterministic tokens to offline enumeration and demographic correlation attacks. See the #[strong Field Suitability &amp; Threat Model] tab for full matrix guidance.
+						| Only apply blind indexing to genuinely high-entropy, unguessable identifiers (e.g., email addresses, random UUIDs, cryptographic tokens) using a dedicated, cryptographically random 256-bit HMAC key (#[code hmacKey]) completely separated from the data encryption key (DEK). Never pass a human-chosen password as #[code hmacKey]: deterministic string derivation uses a static domain salt (#[code katlux-blind-index-salt-v1]), leaving weak passphrases exposed to offline dictionary attacks if a database dump leaks. #[strong Strictly avoid blind indexing on low-cardinality enumerations, boolean flags, predictable dictionary fields] ($&lt; 1,000$ values), #[strong or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers)], whose predictable formats expose deterministic tokens to offline enumeration and demographic correlation attacks. See the #[strong Field Suitability &amp; Threat Model] tab for full matrix guidance.
+					li
+						strong Raw 32-Byte DEK / ADEK &amp; AES-GCM Rotation Bounds: 
+						| Supply a raw 32-byte binary DEK (#[code Uint8Array]/#[code Buffer]) or unwrapped non-extractable #[code CryptoKey] ADEK for row and datatable encryption (reserving PBKDF2 for user-passphrase KEK derivation via #[code CKeyManager.deriveAuthAndEncryptionKeys]) to avoid hitting the batch PBKDF2 salt-derivation DoS cap (#[code DEFAULT_MAX_SALT_DERIVATIONS = 5] in #[code strict: true], #[code 20] in non-strict -> #[code ERR_KDF_SALT_LIMIT_EXCEEDED]) on multi-session pages. Rotate symmetric AES-GCM DEKs via keyrings and #[code reencryptDataset] well before 2#[sup 32] (~4.29 billion) field encryptions per key (NIST SP 800-38D).
 
 	template(#code)
 		p.code-note Local provider encryption and chunked ingestion usage:
@@ -67,9 +70,9 @@ ShowcaseViewer
 				    pageSize: 10,
 				    encryption: {
 				        enabled: true,
-				        // In production, resolve tenant key from authenticated session callback or KMS:
-				        key: async () => await fetchSessionTenantKey(),
-				        hmacKey: async () => await fetchSessionHmacKey(),
+				        // In production, resolve a raw 32-byte DEK / unwrapped CryptoKey ADEK and a random 256-bit HMAC key:
+				        key: async () => await fetchUnwrappedTenantDek(),
+				        hmacKey: async () => await fetchRandom256BitHmacKey(),
 				        fields: ['name', 'email', 'ssn'], // ssn stays unindexed randomized AEAD ciphertext
 				        blindIndexFields: ['email'],
 				        trigramFields: ['name'],

@@ -21,7 +21,7 @@ const { pageData, loading, rowCount, currentPage, setFilter, refresh } = useData
 		package: '@katlux/toolkit',
 		importPath: '#toolkit/composables/useVirtualDataset',
 		autoImported: true,
-		description: 'Unified virtualization bridge combining useDataProvider, DOM viewport windowing (useVirtualScroll), row delivery caching, multi-page/dataset selection with tree cascading, and off-screen encryption retention.',
+		description: 'Unified virtualization bridge (used by KDatatable, KDataIterator, KTree) combining useDataProvider, DOM viewport windowing (useVirtualScroll), row delivery caching, multi-page/dataset selection with tree cascading, and encryption.decryptedCache-aligned memory eviction: when encryption is enabled with decryptedCache !== true (default), evicts previous-page and off-screen decrypted rows on pagination switches, virtual window shifts, and unmount while preserving selection tracking without caching unselected off-screen rows; when decryptedCache === true, bounds deliveredRowsCache to maxDecryptedCacheSize (default 5000) via LRU without dropping visible rows.',
 		example: `const virtual = useVirtualDataset({
   provider: () => props.dataProvider,
   itemHeight: 44,
@@ -287,10 +287,10 @@ if (isEncrypted(record.ssn)) {
 		package: '@katlux/providers',
 		importPath: '@katlux/providers',
 		autoImported: false,
-		description: 'Convenience factory function delegating to EncryptionProviderFactory.create(options) for AES-GCM, AES-CBC, RSA-OAEP, ECDH, or NodeSync ciphers.',
+		description: 'Convenience factory function delegating to EncryptionProviderFactory.create(options) for AES-GCM, AES-CBC, RSA-OAEP, ECDH, or NodeSync ciphers. Supply a raw 32-byte binary DEK (Uint8Array/Buffer) or unwrapped CryptoKey ADEK for row/record encryption.',
 		example: `import { createEncryptionProvider, EEncryptionAlgorithm } from '@katlux/providers'
 
-const cipher = createEncryptionProvider({ algorithm: EEncryptionAlgorithm.AES_GCM, key: process.env.DATA_KEY! })`
+const cipher = createEncryptionProvider({ algorithm: EEncryptionAlgorithm.AES_GCM, key: Buffer.from(process.env.DATA_KEY_BASE64!, 'base64'), kid: 'v1' })`
 	},
 	rewriteEncryptedFilters: {
 		kind: 'helper',

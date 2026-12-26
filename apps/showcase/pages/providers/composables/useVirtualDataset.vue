@@ -12,9 +12,17 @@ KTabs
 					li #[strong DOM Viewport Virtualization:] Only rendering visible rows (plus an overscan buffer) inside the scroll container, with #[code topSpacerHeight] and #[code bottomSpacerHeight] ensuring the scrollbar remains perfectly proportional to the full dataset.
 					li #[strong Row Delivery Cache:] Rolling in-memory cache (#[code Map&lt;number, T&gt;]) that stores recently delivered rows to prevent re-querying or re-slicing when scrolling back and forth.
 					li #[strong Asynchronous Page Slice Queueing:] Automatically coordinates missing chunk requests with request deduplication and stale out-of-view fetch cancellation/pruning so fast scrolling loads the currently visible window immediately when connected to a virtual server provider (#[code CAPIFlatServerDataProvider] with #[code isVirtual: true]).
-					li #[strong Transparent Encryption Retention:] Off-screen items stay encrypted in memory, preventing mass decryption of non-visible rows and protecting client RAM.
+					li #[strong Transparent Encryption Retention &amp; Eviction:] Synchronizes #[code deliveredRowsCache] and #[code deliveredIndexCache] with the bound provider's #[code encryption.decryptedCache] policy — evicting off-screen and previous-page decrypted rows by default (#[code decryptedCache: false]) or enforcing a bounded LRU cap (#[code maxDecryptedCacheSize], default #[code 5000]) when opted in.
 					li #[strong Unified Selection Bridge:] Handles row selection, multi-select checkboxes, header select-all states, symmetric parent/child tree cascading with row-level indeterminate states, and unloaded server-side tree child propagation across both paginated and continuous virtual scrolling modes without selection crosstalk.
 					li #[strong Keyboard Navigation:] Built-in ArrowUp, ArrowDown, PageUp, and PageDown handlers that navigate smoothly across virtual window boundaries.
+
+			KPanel
+				template(#header) Encrypted Row Eviction &amp; Selection Lifecycle
+				p When #[code KDatatable], #[code KDataIterator], #[code KTree], or custom views bind an encrypted #[code ADataProvider] through #[code useVirtualDataset], component-level decrypted row retention in browser RAM is synchronized with #[NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions]:
+				ul
+					li #[strong Zero-Trust Default (#[code decryptedCache: false] or omitted):] Off-screen records stay encrypted in the provider until they enter the active page or viewport. On pagination switches, previous-page decrypted rows are evicted immediately from #[code deliveredRowsCache] and #[code deliveredIndexCache] (including while the next async page is loading). During virtual scrolling, rows that scroll outside the visible window plus overscan buffer are pruned from both caches and re-decrypted on demand when scrolled back into view. Disposing the component scope clears all cached decrypted rows.
+					li #[strong Opt-In Bounded LRU Cache (#[code decryptedCache: true]):] Visited decrypted rows are retained across page switches and scroll windows up to #[code encryption.maxDecryptedCacheSize] (default #[code 5000]). Currently visible rows are refreshed on window shifts and protected from eviction even if #[code maxDecryptedCacheSize] is smaller than the active viewport; evicted pages are dropped from the loaded-page tracker so scrolling back reloads them cleanly.
+					li #[strong Multi-Page &amp; Virtual Selection Interaction:] Row selection state (#[code selectedRows], #[code selectAll], #[code unselectedRows], #[code isRowSelected], #[code isRowIndeterminate]) continues to work accurately across page switches and virtual scroll windows without retaining unselected off-screen decrypted rows in #[code deliveredRowsCache]. Explicitly selected row objects remain tracked in #[code selectedRows] (or excluded in #[code unselectedRows] when #[code selectAll: true]) so selection badges and bulk actions remain consistent while unselected off-screen rows are evicted from component RAM.
 
 			KPanel
 				template(#header) Basic Usage
@@ -269,6 +277,10 @@ KTabs
 							td retry
 							td #[code () => Promise&lt;void&gt;]
 							td Clears failed window pages and retries visible or active dataset loads
+						tr
+							td deliveredRowsCache
+							td #[code ShallowRef&lt;Map&lt;unknown, T&gt;&gt;]
+							td Delivered row cache; for encrypted providers with #[code decryptedCache: false] (default), evicts off-screen and previous-page rows on scroll/page switches while preserving selection tracking, and enforces an LRU cap aligned with #[code maxDecryptedCacheSize] (default 5000) when #[code decryptedCache: true]
 						tr
 							td invalidateCache
 							td #[code () => void]

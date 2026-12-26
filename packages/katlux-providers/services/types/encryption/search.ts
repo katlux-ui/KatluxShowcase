@@ -30,6 +30,32 @@ export type TRangeBucketSensitivity =
 	| 'sensitiveDate'
 
 /**
+ * Action taken at index build time when a shadow bucket holds fewer rows than `minBucketOccupancy`.
+ */
+export type TBucketOccupancyAction = 'warn' | 'throw'
+
+/**
+ * Single under-occupied shadow bucket detected during index-time k-anonymity validation.
+ */
+export interface IBucketOccupancyViolation {
+	readonly field: string
+	readonly bucket: string
+	readonly occupancy: number
+	readonly minBucketOccupancy: number
+}
+
+/**
+ * Result returned by `CSearchIndex.validateBucketOccupancy()` / `evaluateBucketOccupancy()`.
+ */
+export interface IBucketOccupancyCheckResult {
+	readonly valid: boolean
+	readonly minBucketOccupancy?: number
+	readonly action: TBucketOccupancyAction
+	readonly totalBucketsChecked: number
+	readonly violations: readonly IBucketOccupancyViolation[]
+}
+
+/**
  * Custom per-field range bucket policy rule.
  */
 export interface IRangeBucketFieldPolicyRule {
@@ -37,12 +63,16 @@ export interface IRangeBucketFieldPolicyRule {
 	readonly minStep?: number
 	readonly maxBucketCount?: number
 	readonly allowedGranularities?: readonly TDateBucketGranularity[]
+	/** Optional per-field minimum bucket occupancy (k-anonymity threshold, integer >= 1). */
+	readonly minBucketOccupancy?: number
+	/** Optional per-field action when bucket occupancy falls below `minBucketOccupancy` (`'warn'` | `'throw'`). */
+	readonly minBucketOccupancyAction?: TBucketOccupancyAction
 }
 
 /**
  * Schema/configuration-driven range bucket security policy override.
  * Enforces explicit sensitivity classification (fail-closed by default), language-independent
- * minimum widths, bucket counts, and coarse date granularities.
+ * minimum widths, bucket counts, coarse date granularities, and optional index-time k-anonymity.
  */
 export interface IRangeBucketPolicyOverride {
 	/**
@@ -61,6 +91,16 @@ export interface IRangeBucketPolicyOverride {
 	defaultMaxBucketCount?: number
 	/** Allowed coarse date granularities for general fields (intersection with built-in coarse default ['year', 'quarter', 'month']) */
 	defaultAllowedDateGranularities?: readonly TDateBucketGranularity[]
+	/**
+	 * Optional index-time k-anonymity floor: minimum number of indexed rows (`k`, integer >= 1)
+	 * required in each populated shadow bucket. Omit or leave `undefined` to opt out.
+	 */
+	minBucketOccupancy?: number
+	/**
+	 * Action taken when any populated shadow bucket holds fewer than `minBucketOccupancy` rows
+	 * at index build time (`'warn'` by default; `'throw'` fails closed with `ERR_BUCKET_OCCUPANCY_TOO_LOW`).
+	 */
+	minBucketOccupancyAction?: TBucketOccupancyAction
 	/** Language-independent schema mapping of field names (e.g. 'maas', 'tckn', 'dogum_tarihi') to sensitivity classes or custom rules */
 	fieldPolicies?: Record<string, TRangeBucketSensitivity | IRangeBucketFieldPolicyRule>
 }

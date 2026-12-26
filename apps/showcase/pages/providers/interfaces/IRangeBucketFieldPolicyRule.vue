@@ -38,6 +38,14 @@ KPanel
 					NuxtLink(to="/providers/types/TDateBucketGranularity") TDateBucketGranularity
 					| []
 				td Permitted date granularities for this field.
+			tr
+				td minBucketOccupancy
+				td number
+				td Optional per-field index-time k-anonymity floor (integer &gt;= 1) overriding #[code IRangeBucketPolicyOverride.minBucketOccupancy].
+			tr
+				td minBucketOccupancyAction
+				td 'warn' | 'throw'
+				td Optional per-field action (#[code 'warn'] or #[code 'throw']) when bucket occupancy falls below #[code minBucketOccupancy].
 </template>
 <script lang="ts" setup>
 	definePageMeta({})

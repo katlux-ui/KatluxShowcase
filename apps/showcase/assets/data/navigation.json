@@ -393,6 +393,10 @@
 						{
 							"label": "Multi-KID Blind Index Search",
 							"path": "/providers/encryption/blind-index-search"
+						},
+						{
+							"label": "Cross-Language Wire Format & Interop",
+							"path": "/providers/encryption/wire-format"
 						}
 					]
 				},

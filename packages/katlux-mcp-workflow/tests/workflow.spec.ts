@@ -1566,6 +1566,46 @@ describe('@katlux/mcp-workflow — Schema-Enforced Task & Index Management', () 
 		expect(existsSync(join(tasksDir, 'TASK-004-no-notes.md'))).toBe(true)
 		expect(existsSync(join(tasksDir, 'TASK-005-valid.md'))).toBe(false)
 		expect(existsSync(join(root, 'todo/archive/v1.0.0/tasks/TASK-005-valid.md'))).toBe(true)
+		expect(existsSync(join(root, 'todo/archive/v1.0.0/INDEX.md'))).toBe(true)
+		const milestoneIndex = readFileSync(join(root, 'todo/archive/v1.0.0/INDEX.md'), 'utf-8')
+		expect(milestoneIndex).toContain('TASK-005')
+	})
+
+	it('archive-closed-tasks script removes archived tasks from todo/INDEX.md and updates milestone INDEX.md', () => {
+		const scriptPath = resolve(process.cwd(), 'scripts/archive-closed-tasks.mjs')
+		const tasksDir = join(root, 'todo/tasks')
+		mkdirSync(tasksDir, { recursive: true })
+
+		writeFileSync(
+			join(tasksDir, 'TASK-010-open.md'),
+			'# [TASK-010] Open\n\n- **Status**: `[ ] TODO`\n- **Target Milestone**: `v2.0.0`\n\n## Acceptance Criteria\n\n- [ ] Pending\n'
+		)
+		writeFileSync(
+			join(tasksDir, 'TASK-011-closed.md'),
+			'# [TASK-011] Closed\n\n- **Status**: `[x] CLOSED`\n- **Target Milestone**: `v2.0.0`\n\n## Notes\n\nVerified.\n\n## Acceptance Criteria\n\n- [x] Done\n'
+		)
+		writeFileSync(
+			join(root, 'todo/INDEX.md'),
+			[
+				'# Master Index',
+				'',
+				'| ID | Status | Target Milestone | Component / Package | Title | Spec File |',
+				'| :--- | :--- | :--- | :--- | :--- | :--- |',
+				'| `[TASK-010]` | `[ ] TODO` | `v2.0.0` | `@katlux/toolkit` | Open | [TASK-010](tasks/TASK-010-open.md) |',
+				'| `[TASK-011]` | `[x] CLOSED` | `v2.0.0` | `@katlux/toolkit` | Closed | [TASK-011](tasks/TASK-011-closed.md) |',
+				''
+			].join('\n')
+		)
+
+		execFileSync(process.execPath, [scriptPath], { cwd: root, encoding: 'utf-8' })
+
+		const activeIndex = readFileSync(join(root, 'todo/INDEX.md'), 'utf-8')
+		expect(activeIndex).toContain('TASK-010')
+		expect(activeIndex).not.toContain('TASK-011')
+
+		const archiveIndex = readFileSync(join(root, 'todo/archive/v2.0.0/INDEX.md'), 'utf-8')
+		expect(archiveIndex).toContain('TASK-011')
+		expect(archiveIndex).toContain('./tasks/TASK-011-closed.md')
 	})
 })
 

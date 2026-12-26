@@ -263,7 +263,7 @@ describe('BUG-079: Showcase Demo Secrets, Public RuntimeConfig Isolation & SSR H
 			for (const fileName of ['encryption-field-level.md', 'encryption-symmetric.md', 'CAPIFlatServerDataProvider.md']) {
 				const content = readFileSync(resolve(skillProvidersDir, fileName), 'utf8')
 				expect(content, `${fileName} should document server-only useRuntimeConfig().dataEncryptionKey`).toContain('useRuntimeConfig().dataEncryptionKey')
-				expect(content, `${fileName} should document a secure session/KMS key-provisioning callback`).toMatch(/getSessionKey\(\)|fetchSessionKey\(\)/)
+				expect(content, `${fileName} should document a secure session/KMS key-provisioning callback`).toMatch(/getSessionKey\(\)|fetchSessionKey\(\)|getUnwrappedAccountDataKey\(\)/)
 			}
 		})
 	})
