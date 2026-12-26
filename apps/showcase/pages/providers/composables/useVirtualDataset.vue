@@ -270,6 +270,10 @@ KTabs
 							td #[code () => Promise&lt;void&gt;]
 							td Clears failed window pages and retries visible or active dataset loads
 						tr
+							td deliveredRowsCache
+							td #[code ShallowRef&lt;Map&lt;unknown, T&gt;&gt;]
+							td Delivered row cache; for encrypted providers with #[code decryptedCache: false] (default), evicts off-screen and previous-page rows on scroll/page switches while preserving selection tracking, and enforces an LRU cap aligned with #[code maxDecryptedCacheSize] (default 5000) when #[code decryptedCache: true]
+						tr
 							td invalidateCache
 							td #[code () => void]
 							td Evicts and resets the row delivery cache

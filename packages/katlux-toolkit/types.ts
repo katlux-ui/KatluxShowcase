@@ -275,6 +275,11 @@ export interface IDataProviderLike {
 	batchProgress?: unknown
 	isBatchLoading?: boolean
 	isEncryptionEnabled?: boolean
+	encryption?: {
+		enabled?: boolean
+		decryptedCache?: boolean
+		maxDecryptedCacheSize?: number
+	}
 	cipherProvider?: {
 		isEncrypted?(val: unknown): boolean
 	}
@@ -375,6 +380,15 @@ export interface IUseVirtualScrollReturn<T> {
 	onScroll: (e: Event | UIEvent) => void
 	scrollToIndex: (index: number, behavior?: ScrollBehavior, offset?: number) => void
 	containerCssVars: ComputedRef<Record<string, string>>
+}
+
+export interface IVirtualEncryptionCachePolicy {
+	/** True when the bound provider has encryption enabled. */
+	isEncrypted: boolean
+	/** True when encrypted and `encryption.decryptedCache !== true` (zero-trust default). */
+	evictOffscreen: boolean
+	/** Bounded LRU capacity aligned with `encryption.maxDecryptedCacheSize` when `decryptedCache === true`; `null` otherwise. */
+	maxCacheSize: number | null
 }
 
 export interface IVirtualProviderSnapshot {

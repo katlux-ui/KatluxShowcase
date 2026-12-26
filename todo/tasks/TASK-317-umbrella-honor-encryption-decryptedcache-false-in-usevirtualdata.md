@@ -8,7 +8,7 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-25T22:43:59.524Z
-- **Updated**: 2026-12-25
+- **Updated**: 2026-12-26
 
 ---
 
@@ -26,7 +26,7 @@
 
 ## 3. Subtasks
 
-- [ ] **TASK-317-01**: Enforce encryption.decryptedCache eviction and LRU bounds in useVirtualDataset (`[ ] TODO`)
+- [x] **TASK-317-01**: Enforce encryption.decryptedCache eviction and LRU bounds in useVirtualDataset (`[x] CLOSED`)
 - [ ] **TASK-317-02**: Document useVirtualDataset encrypted row eviction lifecycle across showcase docs, skills, and MCP manifests (`[ ] TODO`)
 
 ---

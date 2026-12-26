@@ -3,10 +3,52 @@ import type {
 	IDataProviderInternalFields,
 	IDataProviderLike,
 	IUseDataProviderReturn,
+	IVirtualEncryptionCachePolicy,
 	IVirtualProviderSnapshot
 } from '@katlux/toolkit/types'
 
-export type { IVirtualProviderSnapshot } from '@katlux/toolkit/types'
+export type { IVirtualEncryptionCachePolicy, IVirtualProviderSnapshot } from '@katlux/toolkit/types'
+
+export const DEFAULT_VIRTUAL_DECRYPTED_CACHE_SIZE = 5000
+
+/**
+ * Resolves the encryption caching policy for a bound DataProvider.
+ *
+ * - Non-encrypted providers: `isEncrypted: false`, `evictOffscreen: false`, `maxCacheSize: null`.
+ * - Encrypted providers with `decryptedCache !== true` (zero-trust default): `evictOffscreen: true`.
+ * - Encrypted providers with `decryptedCache === true`: `evictOffscreen: false`, bounded LRU `maxCacheSize`
+ *   aligned with `encryption.maxDecryptedCacheSize` (default `5000`).
+ */
+export function resolveVirtualEncryptionCachePolicy(
+	dp: IDataProviderLike | null | undefined
+): IVirtualEncryptionCachePolicy {
+	const enc = dp?.encryption
+	const isEncrypted = Boolean(enc?.enabled || dp?.isEncryptionEnabled)
+	if (!isEncrypted) {
+		return {
+			isEncrypted: false,
+			evictOffscreen: false,
+			maxCacheSize: null
+		}
+	}
+	if (enc?.decryptedCache === true) {
+		const configured = enc.maxDecryptedCacheSize
+		const maxCacheSize =
+			typeof configured === 'number' && Number.isFinite(configured) && configured >= 1
+				? Math.floor(configured)
+				: DEFAULT_VIRTUAL_DECRYPTED_CACHE_SIZE
+		return {
+			isEncrypted: true,
+			evictOffscreen: false,
+			maxCacheSize
+		}
+	}
+	return {
+		isEncrypted: true,
+		evictOffscreen: true,
+		maxCacheSize: null
+	}
+}
 
 export function unwrapRefLike<V>(val: V | Ref<V> | { value?: V } | undefined): V | undefined {
 	if (val === undefined || val === null) return undefined
@@ -229,7 +271,11 @@ export function classifyVirtualStateChange(params: {
 	if (loadingChanged || params.isFetchingPage) {
 		return 'skip'
 	}
-	return 'invalidate'
+	const currentRowCount = unwrapRefLike(dp?.rowCount)
+	if (typeof currentRowCount === 'number' && currentRowCount !== snapshot.rowCount) {
+		return 'invalidate'
+	}
+	return 'skip'
 }
 
 /**
