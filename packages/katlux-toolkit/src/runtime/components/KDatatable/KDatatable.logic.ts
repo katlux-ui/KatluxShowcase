@@ -280,6 +280,11 @@ export function useKDatatableLogic(
 		emit?.('update:pageSize', size)
 	}
 
+	const continueLoading = () => {
+		if (props.virtualScroll) return
+		virtualDataset.setCurrentPage(currentPage.value)
+	}
+
 	const setSortList = (sortList: IDataSort[], immediate?: boolean) => {
 		return virtualDataset.setSortList(sortList, immediate)
 	}
@@ -409,11 +414,14 @@ export function useKDatatableLogic(
 		error: virtualDataset.error,
 		retry: virtualDataset.retry,
 		dpRowCount: virtualDataset.dpRowCount,
+		dpRowCountMeta: virtualDataset.dpRowCountMeta,
+		isRowCountApproximate: virtualDataset.isRowCountApproximate,
 		dpFilter: virtualDataset.dpFilter,
 		dpFields: virtualDataset.dpFields,
 		activeFilter: virtualDataset.activeFilter,
 		isCellEncrypted: virtualDataset.isCellEncrypted,
 		deliveredRowsCache: virtualDataset.deliveredRowsCache,
-		resolvedItemHeight
+		resolvedItemHeight,
+		continueLoading
 	}
 }

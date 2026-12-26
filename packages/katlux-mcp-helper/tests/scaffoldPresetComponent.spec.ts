@@ -103,7 +103,7 @@ describe('katlux_scaffold_preset_component Tool & CLI Engine', () => {
 			})
 
 			const code = result.content[0].text
-			expect(code).toContain("import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'")
+			expect(code).toContain("import type { ADataProvider, IKDatatableAction, IRowCountMeta, TDataRow } from '@katlux/providers'")
 			expect(code).toContain('dataProvider: ADataProvider')
 			expect(code).toContain('visibleFields?: Array<string> | null')
 			expect(code).toContain("update:selectedRows")

@@ -82,9 +82,11 @@
 				:currentPage="props.currentPage"
 				:pageSize="props.effectivePageSize"
 				:totalItems="props.dpRowCount"
+				:rowCountMeta="props.dpRowCountMeta"
 				:urlPageParam="props.urlPageParam"
 				@update:currentPage="onUpdateCurrentPage"
 				@update:pageSize="onUpdatePageSize"
+				@load-more="onLoadMore"
 			)
 	.k-data-iterator-error(v-if="!resolvedLoading && !hasData && props.error" role="alert")
 		component(v-if="errorSlot" :is="errorSlot" :error="props.error" :retry="props.retry")
@@ -93,12 +95,15 @@
 				KIcon(iconname="warning" :width="16" :height="16")
 				span.k-virtual-error-message {{ formatVirtualErrorMessage(props.error, t('Failed to load data')) }}
 				KButton(size="small" type="light" @click="props.retry") {{ t('Retry') }}
-	span.no-record(v-if="showNoRecord") {{ t('No record') }}
+	.k-refill-capped-state(v-if="showNoRecord && props.dpRowCountMeta?.refillCapped && props.dpRowCountMeta?.hasMore")
+		span.k-refill-capped-message {{ t('More results may be available') }}
+		KButton(size="small" type="light" :aria-label="t('Continue loading more results')" @click="onLoadMore") {{ t('Continue loading') }}
+	span.no-record(v-else-if="showNoRecord") {{ t('No record') }}
 </template>
 
 <script setup lang="ts">
 import { computed, useSlots } from 'vue'
-import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'
+import type { ADataProvider, IKDatatableAction, IRowCountMeta, TDataRow } from '@katlux/providers'
 import type { KDatatablePresetFilter, KDatatableSlot } from '@katlux/toolkit/types'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'
@@ -155,10 +160,13 @@ const props = withDefaults(defineProps<{
 	error?: unknown
 	retry?: () => Promise<void> | void
 	dpRowCount?: number
+	dpRowCountMeta?: IRowCountMeta | null
+	isRowCountApproximate?: boolean
 	activeFilter?: KDatatablePresetFilter | null
 	setCurrentPage?: (page: number) => void
 	setPageSize?: (size: number) => void
 	setLayout?: (layout: KDataIteratorLayout) => void
+	continueLoading?: () => void
 }>(), {
 	visibleFields: null,
 	rowActions: () => [],
@@ -206,10 +214,13 @@ const props = withDefaults(defineProps<{
 	error: undefined,
 	retry: () => {},
 	dpRowCount: 0,
+	dpRowCountMeta: null,
+	isRowCountApproximate: false,
 	activeFilter: null,
 	setCurrentPage: undefined,
 	setPageSize: undefined,
-	setLayout: undefined
+	setLayout: undefined,
+	continueLoading: undefined
 })
 
 const emit = defineEmits<{
@@ -235,6 +246,14 @@ const onUpdatePageSize = (size: number) => {
 		props.setPageSize(size)
 	} else {
 		emit('update:pageSize', size)
+	}
+}
+
+const onLoadMore = () => {
+	if (props.continueLoading) {
+		props.continueLoading()
+	} else if (typeof props.dataProvider?.setCurrentPage === 'function') {
+		props.dataProvider.setCurrentPage(props.currentPage)
 	}
 }
 

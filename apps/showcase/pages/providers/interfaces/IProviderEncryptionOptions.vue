@@ -14,6 +14,8 @@ p
 	NuxtLink(to="/providers/classes/AEncryptionProvider") 🏛️ AEncryptionProvider
 	|  · 
 	NuxtLink(to="/providers/interfaces/IEncryptionProvider") 🔌 IEncryptionProvider
+	|  · 
+	NuxtLink(to="/providers/encryption/wire-format") 🌐 Wire Format &amp; Interop Spec
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
@@ -33,13 +35,15 @@ KTabs
 							| :
 						KGrid(:columns="2")
 							KPanel
-								template(#header) 1 · Server-side runtimeConfig / environment key
+								template(#header) 1 · Server-side raw 32-byte DEK (Buffer / Uint8Array)
 								pre.code-preview.
 									// Server-side only (never use runtimeConfig.public for secrets!)
+									// Decode a raw 32-byte binary DEK so row encryption bypasses PBKDF2 salt budgets:
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: () => useRuntimeConfig().dataEncryptionKey
+									    key: () => Buffer.from(useRuntimeConfig().dataEncryptionKeyBase64, 'base64'),
+									    kid: 'tenant-v1'
 									  }
 									})
 							KPanel
@@ -54,12 +58,14 @@ KTabs
 									})
 						KGrid(:columns="2")
 							KPanel
-								template(#header) 3 · Async key provider (session / KMS)
+								template(#header) 3 · Async key provider (unwrapped CryptoKey ADEK / KMS)
 								pre.code-preview.
+									// Recommended for browser & datatable rows: return an unwrapped non-extractable CryptoKey ADEK
+									// or raw 32-byte Uint8Array DEK (reserve PBKDF2 for user-passphrase KEK derivation).
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: () => useAuth().getSessionKey()
+									    key: () => useAuth().getUnwrappedAccountDataKey()
 									  }
 									})
 							KPanel
@@ -68,7 +74,7 @@ KTabs
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: () => useAuth().getSessionKey(),
+									    key: () => useAuth().getUnwrappedAccountDataKey(),
 									    fields: ['ssn', 'balance', 'fullName']
 									  }
 									})
@@ -179,7 +185,11 @@ KTabs
 							td keys
 							td Record&lt;string, TKeyProvider | IKeyPair&gt;
 							td undefined
-							td Built-in Keyring dictionary mapping key identifiers (kid) to keys or keypairs. Enables zero-downtime key rotation across historical and active keys.
+							td
+								| Built-in Keyring dictionary mapping key identifiers (kid) to raw 32-byte DEKs (#[code Uint8Array]/#[code Buffer]), unwrapped #[code CryptoKey] ADEKs, or keypairs. Enables zero-downtime key rotation across historical and active keys.
+								br
+								strong 🔄 AES-GCM Rotation Bound (NIST SP 800-38D): 
+								| Rotate symmetric AES-GCM DEKs via keyrings (#[code keys] / #[code activeKid]) and #[code reencryptDataset] well before 2#[sup 32] (~4.29 billion) random-IV field encryptions per key.
 						tr
 							td activeKid
 							td string
@@ -204,7 +214,11 @@ KTabs
 							td aadFields
 							td string[]
 							td undefined
-							td Sibling record fields (e.g. #[code ['tenant_id', 'contact_id', 'version']]) deterministically bound into AES-GCM Authenticated Additional Data to prevent cross-row and cross-parent transposition tampering.
+							td
+								| Sibling record fields (e.g. #[code ['tenant_id', 'contact_id', 'version']]) deterministically bound into AES-GCM Authenticated Additional Data (#[code canonical-field-v1]) to prevent cross-row and cross-parent transposition tampering.
+								br
+								strong ⚠️ Database Auto-Increment Primary-Key Pitfall: 
+								| Field-level AAD binds #[code |record:&lt;id&gt;] when an #[code id]/#[code _id]/#[code uuid]/#[code key] exists. Encrypting a record on the client #[strong before] a database assigns an auto-increment integer #[code id] seals #[code aad:|field:email], whereas reading it back with #[code id: 42] verifies #[code aad:|record:42|field:email] and fails GCM authentication. Always generate an immutable client-side ID (e.g. UUIDv4/v7) prior to field encryption (see #[NuxtLink(to="/providers/encryption/wire-format") Wire Format &amp; Interop Spec]).
 						tr
 							td baseAad
 							td string
@@ -249,9 +263,19 @@ KTabs
 							td boolean
 							td false
 							td
-								| Enables an in-memory decrypted row cache on client-side data providers (#[code CFlatClientDataProvider], #[code CTreeClientDataProvider]).
+								| Controls in-memory decrypted row retention across both client-side data providers (#[code AEncryptedClientProvider], #[code CFlatClientDataProvider], #[code CTreeClientDataProvider]) and UI components powered by #[NuxtLink(to="/providers/composables/useVirtualDataset") useVirtualDataset] (#[code KDatatable], #[code KDataIterator], #[code KTree]).
 								br
-								| Allows local filtering and sorting across any operator without blind indexing while #[code allData] remains encrypted. Plaintext rows ingested via #[code setData()] or SSR hydration are cached immediately; pre-encrypted datasets are decrypted and cached lazily on demand (for visible pages, expanded tree nodes, filters, and sorts).
+								| When #[code false] (zero-trust default), #[code useVirtualDataset] immediately evicts previous-page and off-screen decrypted rows from #[code deliveredRowsCache] and #[code deliveredIndexCache] on pagination switches, virtual-scroll window shifts, and component unmount while keeping multi-page/virtual selection tracking (#[code selectedRows], #[code selectAll], #[code unselectedRows], #[code isRowSelected]) intact without caching unselected off-screen rows.
+								br
+								| When #[code true], enables bounded LRU caching (capped by #[code maxDecryptedCacheSize]) for instant re-paging and local filtering/sorting while #[code allData] stays encrypted. Plaintext rows ingested via #[code setData()] or SSR hydration are cached immediately; pre-encrypted datasets are decrypted and cached lazily on demand.
+						tr
+							td maxDecryptedCacheSize
+							td number
+							td 5000
+							td
+								| Maximum number of decrypted rows retained in memory when #[code decryptedCache: true] is enabled (applies to both #[code AEncryptedClientProvider._decryptedCache] and #[code useVirtualDataset]'s #[code deliveredRowsCache]).
+								br
+								| Datasets larger than the cap stream cache misses via chunked on-the-fly decryption, and #[code useVirtualDataset] protects currently visible / active-page rows from LRU eviction.
 						tr
 							td searchIndex
 							td boolean
@@ -261,17 +285,32 @@ KTabs
 							td hmacKey
 							td string | CryptoKey | (() =&gt; Promise&lt;string | CryptoKey&gt;)
 							td undefined
-							td Dedicated HMAC key used strictly for fields explicitly opted into #[code blindIndexFields] and/or #[code trigramFields] (independent of data encryption key for domain separation). Unlisted encrypted fields remain pure randomized AEAD ciphertext with zero companion search tokens.
+							td
+								| Dedicated HMAC key used strictly for fields explicitly opted into #[code blindIndexFields] and/or #[code trigramFields] (independent of data encryption key for domain separation). Unlisted encrypted fields remain pure randomized AEAD ciphertext with zero companion search tokens.
+								br
+								strong 🔑 High-Entropy 256-Bit Secret Required: 
+								| #[code hmacKey] must always be a cryptographically random 256-bit secret (a 32-byte #[code Uint8Array]/#[code Buffer], high-entropy random token, or pre-imported HMAC #[code CryptoKey]) — #[strong never] a human-chosen password. Deterministic string #[code hmacKey] derivation uses a constant domain salt (#[code katlux-blind-index-salt-v1]), so a weak human passphrase is vulnerable to offline dictionary attacks if a database dump leaks.
+								br
+								strong ⚠️ Client-Held Oracle Boundary: 
+								| In client-side zero-knowledge search (#[code rewriteEncryptedFilters]), every authorized tenant session can invoke #[code hmacKey] as an HMAC query oracle (even with #[code extractable: false] under an active XSS). Model insider enumeration and web-origin JS integrity accordingly.
 						tr
 							td blindIndexFields
 							td string[] | Record&lt;string, IBlindIndexFieldConfig | IBlindIndexKeyring&gt;
 							td undefined
-							td Explicit opt-in list (derived from #[code hmacKey] into #[code *_bidx] columns) or per-field keyring map for deterministic HMAC-SHA256 equality search tokens (#[code ==], #[code !=], #[code in], #[code nin]). Fields omitted from this list receive zero blind-index tokens.
+							td
+								| Explicit opt-in list (derived from #[code hmacKey] into #[code *_bidx] columns) or per-field keyring map for deterministic HMAC-SHA256 equality search tokens (#[code ==], #[code !=], #[code in], #[code nin]). Fields omitted from this list receive zero blind-index tokens.
+								br
+								strong 📋 GDPR Pseudonymisation Note: 
+								| #[code *_bidx] tokens are pseudonymised personal data under GDPR Art. 4(5)/Art. 32 (not anonymised under EDPB guidance); restrict strictly to high-entropy unique identifiers.
 						tr
 							td trigramFields
 							td string[] | Record&lt;string, ITrigramFieldConfig | IBlindIndexKeyring&gt;
 							td undefined
-							td Explicit opt-in list (derived from #[code hmacKey] into #[code *_trigrams] columns) or per-field keyring map for HMAC-SHA256 substring trigram search tokens (#[code contains], #[code like]). Fields omitted from this list receive zero trigram tokens.
+							td
+								| Explicit opt-in list (derived from #[code hmacKey] into #[code *_trigrams] columns) or per-field keyring map for HMAC-SHA256 substring trigram search tokens (#[code contains], #[code like]). Fields omitted from this list receive zero trigram tokens.
+								br
+								strong 🚨 GDPR Art. 9 Prohibition: 
+								| Per-row #[code *_trigrams] leak approximate length and character co-occurrence graphs vulnerable to auxiliary-dataset statistical reconstruction without #[code hmacKey]. Never enable #[code trigramFields] (or #[code rangeBuckets]) on GDPR Art. 9 special-category data; use pure unindexed #[code AES-256-GCM].
 						tr
 							td allowPlaintextServerFilter
 							td boolean
@@ -303,7 +342,11 @@ KTabs
 							td kdf
 							td 'none' | 'pbkdf2' | 'hkdf'
 							td 'pbkdf2'
-							td Key Derivation Function strategy. Defaults to #[code 'pbkdf2'] for human passwords to harden against brute-force attacks; use #[code 'hkdf'] for machine-generated secrets.
+							td
+								| Key Derivation Function strategy for string key material (raw 32-byte #[code Uint8Array]/#[code Buffer] keys and native #[code CryptoKey] instances bypass KDF automatically).
+								br
+								strong 🔑 DEK vs. KEK Rule: 
+								| Reserve #[code 'pbkdf2'] for Key Encryption Keys (KEKs) derived from human passphrases via #[code CKeyManager.deriveAuthAndEncryptionKeys]. For row, field, and datatable encryption, pass a raw 32-byte binary DEK or unwrapped non-extractable #[code CryptoKey] ADEK (or #[code 'hkdf'] for high-entropy machine secrets).
 						tr
 							td kdfIterations
 							td number
@@ -312,7 +355,16 @@ KTabs
 								| Iteration count for PBKDF2 cipher key derivation and #[code CSearchIndex] / #[code computeBlindIndex] blind-index HMAC derivation (default: #[code 600,000] per OWASP, enforced #[code [1,000, maxAllowedIterations (1,000,000)]] without silent clamping). Saltless #[code PBKDF2]/#[code HKDF] envelopes throw #[code ERR_MISSING_KDF_SALT].
 								br
 								strong 💡 Edge / Serverless Recommendation (No Hardcoded Limit): 
-								| #[code @katlux/providers] imposes no hardcoded edge limit — if no custom requirement is specified, use the #[code 600,000] default for browsers/standard servers or #[code kdf: 'hkdf'] / #[code kdfIterations: 100_000] on capped edge runtimes (such as Cloudflare Workers at #[code 100,000]), and adjust freely for your own server or serverless environment.
+								| #[code @katlux/providers] imposes no hardcoded edge limit — if no custom requirement is specified, use a raw 32-byte DEK / #[code CryptoKey] for record encryption, #[code 600,000] for browser/server user-passphrase KEK derivation, or #[code kdf: 'hkdf'] / #[code kdfIterations: 100_000] on capped edge runtimes (such as Cloudflare Workers at #[code 100,000]), and adjust freely for your own server or serverless environment.
+						tr
+							td maxSaltDerivations
+							td number
+							td 5 (strict) / 20 (non-strict)
+							td
+								| Batch PBKDF2 salt-derivation DoS budget cap (#[code DEFAULT_MAX_SALT_DERIVATIONS = 5] in #[code strict: true] mode; up to #[code 20] with serialized overflow queuing in non-strict mode). Exceeding the cap throws #[code ERR_KDF_SALT_LIMIT_EXCEEDED].
+								br
+								strong ⚠️ Multi-Session / Serverless Trap: 
+								| Passing a passphrase string with #[code kdf: 'pbkdf2'] directly to row or datatable encryption causes every new provider instance (browser sessions, serverless cold starts, or #[code perRowSalt: true] migrations) to generate a distinct random 16-byte salt. Once a dataset spans more than 5 sessions (#[code strict: true]) or 20 sessions (non-strict), decrypting a single 25–50 row datatable page hits #[code ERR_KDF_SALT_LIMIT_EXCEEDED] and multi-second CPU latency. Encrypt rows with a raw 32-byte DEK or unwrapped #[code CryptoKey] ADEK instead.
 						tr
 							td kdfHash
 							td 'SHA-256' | 'SHA-512'

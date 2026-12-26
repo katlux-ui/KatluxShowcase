@@ -87,6 +87,8 @@ const {
 	error,
 	retry,
 	dpRowCount,
+	dpRowCountMeta,
+	isRowCountApproximate,
 	dpFilter,
 	dpFields,
 	activeFilter,
@@ -94,6 +96,7 @@ const {
 	resolvedItemHeight,
 	setCurrentPage,
 	setPageSize,
+	continueLoading,
 	setSelectedRows,
 	setSelectAll,
 	setUnselectedRows,
@@ -156,12 +159,15 @@ const templateProps = computed(() => ({
 	error: error.value,
 	retry,
 	dpRowCount: dpRowCount.value,
+	dpRowCountMeta: dpRowCountMeta.value,
+	isRowCountApproximate: isRowCountApproximate.value,
 	dpFilter: dpFilter.value,
 	dpFields: dpFields.value,
 	activeFilter: activeFilter.value,
 	isCellEncrypted,
 	setCurrentPage,
-	setPageSize
+	setPageSize,
+	continueLoading
 }))
 </script>
 

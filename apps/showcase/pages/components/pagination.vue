@@ -131,6 +131,11 @@ KTabs
 							td #[code undefined]
 							td Total record count (required for standalone mode when no #[code dataProvider] is supplied).
 						tr
+							td rowCountMeta
+							td #[code IRowCountMeta | null]
+							td #[code undefined]
+							td Optional structured accuracy metadata (#[code accuracy], #[code verifiedCount], #[code upperBound], #[code hasMore], #[code refillCapped]). Automatically read from #[code dataProvider] when connected. When #[code accuracy === 'approximate'], hides the fixed Last button, labels totals as #[code N+], drives Next from #[code hasMore], and surfaces a Continue loading control when #[code refillCapped] is true.
+						tr
 							td maxVisiblePages
 							td #[code number]
 							td #[code 10]
@@ -167,6 +172,29 @@ KTabs
 							td change
 							td #[code (page: number)]
 							td Emitted when active page changes.
+						tr
+							td load-more
+							td #[code ()]
+							td Emitted when the user triggers Continue loading on a capped approximate refill (#[code rowCountMeta.refillCapped === true]).
+
+			KPanel
+				template(#header) Slots
+				p.api-description Optional scoped slots for customizing approximate total badges and capped refill prompts.
+				table.api-table
+					thead
+						tr
+							th Name
+							th Scope
+							th Description
+					tbody
+						tr
+							td total
+							td #[code { rowCountMeta, isApproximate, verifiedCount, totalCountLabel }]
+							td Customizes the approximate (#[code N+]) or exact total count label shown during approximate-to-exact transitions.
+						tr
+							td refill-capped
+							td #[code { rowCountMeta, continueLoading }]
+							td Customizes the Continue loading control shown when #[code rowCountMeta.refillCapped] is true.
 </template>
 
 <script lang="ts" setup>

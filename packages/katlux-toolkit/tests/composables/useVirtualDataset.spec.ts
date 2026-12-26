@@ -76,6 +76,7 @@ describe('useVirtualDataset', () => {
 				pageSize: 10,
 				encryption: {
 					enabled: true,
+					decryptedCache: true,
 					key: 'test-virtual-dataset-key-32-chars!',
 					fields: ['secret']
 				}
@@ -128,6 +129,7 @@ describe('useVirtualDataset', () => {
 				pageSize: 10,
 				encryption: {
 					enabled: true,
+					decryptedCache: true,
 					key: 'test-virtual-dataset-key-32-chars!',
 					fields: ['secret']
 				}
@@ -578,6 +580,7 @@ describe('useVirtualDataset', () => {
 					pageSize: 10,
 					encryption: {
 						enabled: true,
+						decryptedCache: true,
 						key: 'test-virtual-dataset-key-32-chars!',
 						fields: ['secret']
 					}

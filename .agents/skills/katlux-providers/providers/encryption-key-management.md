@@ -95,6 +95,10 @@ const isValid = await CKeyManager.verifyGrant(signedGrant, adminPublicKey, {
 
 ## 4. Domain-Separated Key Derivation (`deriveAuthAndEncryptionKeys`)
 
+> [!WARNING]
+> **Salt Encoding Pitfall (`CKeyManager.resolveSalt` on Unpadded 12-Byte / 24-Byte Base64 Salts)**:
+> `resolveSalt(salt)` only auto-decodes Base64 string inputs if prefixed with `base64:` or ending in `=`. Unpadded 12-byte (16-char) or 24-byte (32-char) Base64 salts from external systems have no trailing `=` and are silently encoded as UTF-8 text instead of binary bytes. Always pass binary salts as `Uint8Array` (e.g. `CKeyManager.fromBase64(...)`) or `'base64:<encoded>'` strings. See [encryption-wire-format.md](encryption-wire-format.md).
+
 Derives two cryptographically isolated keys from a single master passphrase and salt using a hardened two-stage PBKDF2 & HKDF-Expand pipeline:
 1. **PBKDF2** stretches the low-entropy passphrase into a high-entropy intermediate master key.
 2. **HKDF-Expand** derives two cryptographically isolated keys using context tags:

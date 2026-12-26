@@ -8,7 +8,7 @@ export const getEncryptionSchema = {
 		.string()
 		.optional()
 		.describe(
-			"Topic or cipher to inspect. Options: 'overview', 'CWebCryptoEncryptionProvider' (symmetric AES-GCM), 'CECDHEncryptionProvider' (ECDH forward-secure hybrid), 'CRSAEncryptionProvider' (RSA hybrid), 'CNodeCryptoEncryptionProvider' (Node sync), 'CWebCryptoAESCBCProvider' (legacy CBC), 'CKeyManager' (key wrapping/PEM), 'dataprovider' (table field-level encryption), 'searchIndex' (blind search index), 'persistenceSearch' (Backend persistence B-Tree, inverted trigram indexing & shadow bucketing for server-side datatables), 'controlledLeakage' (threat model, security warnings & opt-in SSE feature toggles), 'requestProvider' (in-flight HTTP encryption), 'threatModel' (GDPR & trust boundaries), 'securityGuarantees' (AAD & tamper resistance), or 'keyManagement' (PBKDF2/HKDF & rotation)"
+			"Topic or cipher to inspect. Options: 'overview', 'CWebCryptoEncryptionProvider' (symmetric AES-GCM), 'CECDHEncryptionProvider' (ECDH forward-secure hybrid), 'CRSAEncryptionProvider' (RSA hybrid), 'CNodeCryptoEncryptionProvider' (Node sync), 'CWebCryptoAESCBCProvider' (legacy CBC), 'CKeyManager' (key wrapping/PEM), 'dataprovider' (table field-level encryption), 'searchIndex' (blind search index), 'persistenceSearch' (Backend persistence B-Tree, inverted trigram indexing & shadow bucketing for server-side datatables), 'controlledLeakage' (threat model, security warnings & opt-in SSE feature toggles), 'requestProvider' (in-flight HTTP encryption), 'threatModel' (GDPR & trust boundaries), 'securityGuarantees' (AAD & tamper resistance), 'keyManagement' (PBKDF2/HKDF & rotation), or 'wireFormatInterop' (cross-language JSON framing, canonical-field-v1 AAD, DB auto-increment pitfall, resolveSalt rules & lp1 blind-index interop)"
 		),
 	section: z
 		.enum(['all', 'reference', 'examples', 'instructions'])
@@ -145,7 +145,18 @@ const TOPIC_ALIASES: Record<string, string> = {
 	reencryptbatch: 'migration',
 	batchmigration: 'migration',
 	keyrotation: 'migration',
-	'key-rotation': 'migration'
+	'key-rotation': 'migration',
+
+	wireformat: 'wireFormatInterop',
+	'wire-format': 'wireFormatInterop',
+	wireformatinterop: 'wireFormatInterop',
+	interop: 'wireFormatInterop',
+	interoperability: 'wireFormatInterop',
+	crosslanguage: 'wireFormatInterop',
+	'cross-language': 'wireFormatInterop',
+	resolvesalt: 'wireFormatInterop',
+	salt: 'wireFormatInterop',
+	lp1: 'wireFormatInterop'
 }
 
 interface IEncryptionProviderManifest {

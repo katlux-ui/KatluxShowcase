@@ -1,5 +1,6 @@
 import { computed, ref, watch, getCurrentInstance, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import type { IRowCountMeta } from '@katlux/providers'
 import type { IDataProviderLike, KPaginationProps, KPaginationEmits } from '@katlux/toolkit/types'
 import { useDataProvider } from '../../composables/useDataProvider'
 
@@ -147,9 +148,66 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 		}
 	})
 
-	const totalPages = computed(() =>
+	const rowCountMeta = computed<IRowCountMeta | null>(() => {
+		if (props.rowCountMeta !== undefined) return props.rowCountMeta
+		if (props.dataProvider) return dpBridge.rowCountMeta.value
+		return null
+	})
+
+	const isApproximate = computed<boolean>(() => rowCountMeta.value?.accuracy === 'approximate')
+
+	const hasSeenApproximate = ref<boolean>(isApproximate.value)
+	watch(isApproximate, (val) => {
+		if (val) {
+			hasSeenApproximate.value = true
+		}
+	})
+	watch(() => props.dataProvider, () => {
+		hasSeenApproximate.value = isApproximate.value
+	})
+
+	const verifiedCount = computed<number>(() => {
+		if (rowCountMeta.value) return rowCountMeta.value.verifiedCount
+		return rowCount.value
+	})
+
+	const exactTotalPages = computed<number>(() =>
 		Math.max(1, Math.ceil(rowCount.value / (pageSize.value || 10)))
 	)
+
+	const verifiedPages = computed<number>(() =>
+		Math.max(1, Math.ceil(verifiedCount.value / (pageSize.value || 10)))
+	)
+
+	const totalPages = computed<number>(() =>
+		isApproximate.value
+			? Math.max(currentPage.value, verifiedPages.value)
+			: exactTotalPages.value
+	)
+
+	const hasMore = computed<boolean>(() =>
+		isApproximate.value
+			? Boolean(rowCountMeta.value?.hasMore)
+			: currentPage.value < totalPages.value
+	)
+
+	const isRefillCapped = computed<boolean>(() =>
+		isApproximate.value && Boolean(rowCountMeta.value?.refillCapped)
+	)
+
+	const showPagination = computed<boolean>(() =>
+		totalPages.value > 1 || hasMore.value || isApproximate.value || isRefillCapped.value
+	)
+
+	const showTotalLabel = computed<boolean>(() =>
+		isApproximate.value || (hasSeenApproximate.value && rowCountMeta.value !== null)
+	)
+
+	const totalCountLabel = computed<string>(() => {
+		if (!showTotalLabel.value) return ''
+		if (isApproximate.value) return `${verifiedCount.value}+`
+		return `${rowCountMeta.value?.verifiedCount ?? rowCount.value}`
+	})
 	const maxVisiblePages = props.maxVisiblePages || 10
 
 	const getPageHref = (page: number): string | undefined => {
@@ -189,18 +247,25 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 	})
 
 	const showPrevButton = computed(() => currentPage.value > 1)
-	const showNextButton = computed(
-		() => currentPage.value < totalPages.value
+	const showNextButton = computed(() =>
+		isApproximate.value
+			? (hasMore.value || currentPage.value < totalPages.value)
+			: currentPage.value < totalPages.value
 	)
 	const showFirstEllipsis = computed(() => (visiblePages.value[0] || 0) > 2)
-	const showLastEllipsis = computed(
-		() =>
-			(visiblePages.value[visiblePages.value.length - 1] || 0) <
-			totalPages.value - 1
-	)
+	const showLastEllipsis = computed(() => {
+		if (isApproximate.value) return false
+		return (visiblePages.value[visiblePages.value.length - 1] || 0) < totalPages.value - 1
+	})
 
 	const pageClicked = (item: number) => {
-		if (item < 1 || item > totalPages.value) return
+		if (item < 1) return
+		if (isApproximate.value) {
+			const canAdvanceNext = item === currentPage.value + 1 && hasMore.value
+			if (item > totalPages.value && !canAdvanceNext) return
+		} else if (item > totalPages.value) {
+			return
+		}
 		if (item === currentPage.value) {
 			emit?.('page-click', item)
 			return
@@ -232,7 +297,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 	}
 
 	const goToNext = () => {
-		if (currentPage.value < totalPages.value) {
+		if (showNextButton.value) {
 			pageClicked(currentPage.value + 1)
 		}
 	}
@@ -242,11 +307,31 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 	}
 
 	const goToLast = () => {
+		if (isApproximate.value) return
 		pageClicked(totalPages.value)
+	}
+
+	const continueLoading = () => {
+		if (!isRefillCapped.value && !hasMore.value) return
+		const dp = props.dataProvider as unknown as IDataProviderLike | undefined
+		if (typeof dp?.setCurrentPage === 'function') {
+			dp.setCurrentPage(currentPage.value)
+		} else if (typeof dp?.loadPageData === 'function') {
+			dp.loadPageData()
+		}
+		emit?.('load-more')
 	}
 
 	return {
 		get dp() { return props.dataProvider },
+		rowCountMeta,
+		isApproximate,
+		hasMore,
+		isRefillCapped,
+		verifiedCount,
+		showPagination,
+		showTotalLabel,
+		totalCountLabel,
 		totalPages,
 		currentPage,
 		getPageHref,
@@ -259,6 +344,7 @@ export function useKPaginationLogic(props: KPaginationProps, emit?: KPaginationE
 		goToPrev,
 		goToNext,
 		goToFirst,
-		goToLast
+		goToLast,
+		continueLoading
 	}
 }

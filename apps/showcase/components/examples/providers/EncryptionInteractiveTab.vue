@@ -24,6 +24,11 @@ ShowcaseViewer
 					NuxtLink(to="/providers/encryption/blind-index-search") Multi-KID Blind Index Search
 					|  pipeline. In searchable encryption, features (exact blind indexing, trigrams, range buckets) are opt-in toggles with documented cryptographic leakage trade-offs. Client providers never keep bulk decrypted data in RAM—only the visible page slice is decrypted on the fly.
 				p
+					b Cross-Language Wire-Format Interoperability: 
+					| Integrating Katlux encryption with external Python, Go, Rust, Java, or SQL/ETL workers? See the 
+					NuxtLink(to="/providers/encryption/wire-format") Cross-Language Wire Format &amp; Interop Specification
+					|  for JSON plaintext framing, #[code canonical-field-v1] AAD grammar, the database auto-increment #[code INSERT] pitfall, #[code resolveSalt] unpadded Base64 rules, and #[code lp1] blind-index token generation.
+				p
 					| Configured via #[NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") IProviderEncryptionOptions] on data providers (such as #[NuxtLink(to="/providers/classes/ADataProvider") ADataProvider] implementations) or directly on #[NuxtLink(to="/providers/request/request-provider") RequestProvider] and #[NuxtLink(to="/providers/interfaces/IRequestOptions") IRequestOptions].
 
 			KPanel

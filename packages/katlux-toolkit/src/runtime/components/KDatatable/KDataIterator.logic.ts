@@ -424,6 +424,11 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 
 	const isLoading = computed<boolean>(() => Boolean(props.loading || virtualDataset.isLoading.value))
 
+	const continueLoading = () => {
+		if (props.virtualScroll) return
+		virtualDataset.setCurrentPage(currentPage.value)
+	}
+
 	return {
 		selectedRows,
 		selectAll,
@@ -467,11 +472,14 @@ export function useKDataIteratorLogic(props: KDataIteratorProps, emit?: KDataIte
 		error: virtualDataset.error,
 		retry: virtualDataset.retry,
 		dpRowCount: virtualDataset.dpRowCount,
+		dpRowCountMeta: virtualDataset.dpRowCountMeta,
+		isRowCountApproximate: virtualDataset.isRowCountApproximate,
 		dpFilter: virtualDataset.dpFilter,
 		activeFilter: virtualDataset.activeFilter,
 		deliveredRowsCache: virtualDataset.deliveredRowsCache,
 		setCurrentPage,
 		setPageSize,
+		continueLoading,
 		setFilter,
 		setLayout,
 		setColumns,

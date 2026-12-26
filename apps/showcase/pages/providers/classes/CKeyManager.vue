@@ -170,6 +170,15 @@ KTabs
 								code rewrapAccountKeyForUser(wrappedKeyBase64: string, myPrivateKey: CryptoKey, recipientPublicKey: CryptoKey): Promise&lt;string&gt;
 							td Atomically decrypts and re-wraps an Account Data Encryption Key (ADEK) for a new user without ever exposing the raw extractable symmetric key to caller application memory. Guarantees memory zeroization via #[code finally].
 						tr
+							td resolveSalt
+							td
+								code resolveSalt(salt?: Uint8Array | ArrayBuffer | string): Uint8Array
+							td
+								| Resolves a binary or string salt into a #[code Uint8Array]. String inputs are only auto-decoded as Base64 if prefixed with #[code base64:] or ending in #[code =].
+								br
+								strong ⚠️ Unpadded 12-Byte / 24-Byte Base64 Salts: 
+								| Pass binary salts as #[code Uint8Array] or #[code 'base64:&lt;encoded&gt;'] so unpadded 12-byte / 24-byte Base64 strings from external systems are never silently encoded as UTF-8 text (see #[NuxtLink(to="/providers/encryption/wire-format") Wire Format &amp; Interop Spec]).
+						tr
 							td deriveKey
 							td
 								code deriveKey(passphrase: string | Uint8Array | ArrayBuffer, options: IKDFOptions): Promise&lt;IDerivedKeyResult&gt;
@@ -252,7 +261,7 @@ KTabs
 							td computeBlindIndex
 							td
 								code computeBlindIndex(value: unknown, hmacKey: CryptoKey, options?: IBlindIndexOptions): Promise&lt;string&gt;
-							td Computes a deterministic, length-prefixed (#[code 'lp1']), domain-separated HMAC-SHA256 blind index token. Rejects unsupported or legacy unframed protocols with #[code ERR_BIDX_UNSUPPORTED_FRAMING].
+							td Computes a deterministic, UTF-8 byte-length-prefixed (#[code 'lp1']), domain-separated HMAC-SHA256 blind index token (#[code `${bytes(kid)}:${kid}|${bytes(field)}:${field}|${bytes(type)}:${type}|${bytes(val)}:${val}`]). Rejects unsupported or legacy unframed protocols with #[code ERR_BIDX_UNSUPPORTED_FRAMING]. For cross-language writers, use raw 32-byte binary HMAC keys (see #[NuxtLink(to="/providers/encryption/wire-format") Wire Format &amp; Interop Spec]).
 						tr
 							td computeWriteBlindIndex
 							td

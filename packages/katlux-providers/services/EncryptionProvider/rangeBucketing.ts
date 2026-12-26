@@ -4,7 +4,11 @@ import type {
 	TRangeBucketConfig,
 	TDateBucketGranularity,
 	TRangeBucketSensitivity,
+	TBucketOccupancyAction,
+	IBucketOccupancyViolation,
+	IBucketOccupancyCheckResult,
 	IRangeBucketFieldPolicyRule,
+	IRangeBucketPolicyOverride,
 	IRangeBucketValidationOptions,
 	ISteppedRangeBucketConfig,
 	ITierRangeBucketConfig
@@ -530,12 +534,190 @@ export function validateObservedSteppedBuckets(
 	return { warned: alreadyWarned }
 }
 
+/**
+ * Default action when index-time shadow bucket occupancy falls below `minBucketOccupancy`.
+ */
+export const DEFAULT_BUCKET_OCCUPANCY_ACTION: TBucketOccupancyAction = 'warn'
+
+const MAX_OCCUPANCY_VIOLATION_SUMMARY_ITEMS = 5
+
+function validateMinBucketOccupancyValue(value: unknown, contextLabel: string): number | undefined {
+	if (value === undefined) return undefined
+	if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isInteger(value) || value < 1) {
+		throw new Error(
+			`[EncryptionProvider] ERR_BUCKET_OCCUPANCY_INVALID_CONFIG: Invalid minBucketOccupancy (${String(value)})${contextLabel}. Must be a finite integer >= 1.`
+		)
+	}
+	return value
+}
+
+function validateBucketOccupancyActionValue(value: unknown, contextLabel: string): TBucketOccupancyAction | undefined {
+	if (value === undefined) return undefined
+	if (value !== 'warn' && value !== 'throw') {
+		throw new Error(
+			`[EncryptionProvider] ERR_BUCKET_OCCUPANCY_INVALID_CONFIG: Invalid minBucketOccupancyAction ("${String(value)}")${contextLabel}. Must be 'warn' or 'throw'.`
+		)
+	}
+	return value
+}
+
+/**
+ * Validates `rangeBucketPolicy` configuration values (including `minBucketOccupancy`,
+ * `minBucketOccupancyAction`, and per-field `fieldPolicies` occupancy rules).
+ */
+export function validateRangeBucketPolicy(policy?: IRangeBucketPolicyOverride): void {
+	if (!policy || typeof policy !== 'object') return
+	validateMinBucketOccupancyValue(policy.minBucketOccupancy, '')
+	validateBucketOccupancyActionValue(policy.minBucketOccupancyAction, '')
+	if (policy.fieldPolicies && typeof policy.fieldPolicies === 'object') {
+		for (const [field, entry] of Object.entries(policy.fieldPolicies)) {
+			if (entry && typeof entry === 'object') {
+				const fieldLabel = ` on field "${field}"`
+				validateMinBucketOccupancyValue(entry.minBucketOccupancy, fieldLabel)
+				validateBucketOccupancyActionValue(entry.minBucketOccupancyAction, fieldLabel)
+			}
+		}
+	}
+}
+
+/**
+ * Resolves the effective index-time k-anonymity occupancy threshold and action for a field.
+ */
+export function resolveBucketOccupancyPolicy(
+	fieldName?: string,
+	policy?: IRangeBucketPolicyOverride
+): { minBucketOccupancy?: number; action: TBucketOccupancyAction } {
+	const fieldLabel = fieldName ? ` on field "${fieldName}"` : ''
+	const entry = lookupPolicyEntry(policy?.fieldPolicies, fieldName)
+	const fieldMin = entry && typeof entry === 'object'
+		? validateMinBucketOccupancyValue(entry.minBucketOccupancy, fieldLabel)
+		: undefined
+	const policyMin = validateMinBucketOccupancyValue(policy?.minBucketOccupancy, '')
+	const fieldAction = entry && typeof entry === 'object'
+		? validateBucketOccupancyActionValue(entry.minBucketOccupancyAction, fieldLabel)
+		: undefined
+	const policyAction = validateBucketOccupancyActionValue(policy?.minBucketOccupancyAction, '')
+
+	return {
+		minBucketOccupancy: fieldMin ?? policyMin,
+		action: fieldAction ?? policyAction ?? DEFAULT_BUCKET_OCCUPANCY_ACTION
+	}
+}
+
+function formatBucketOccupancySummary(violations: readonly IBucketOccupancyViolation[]): string {
+	let lowest = Infinity
+	const fieldSet = new Set<string>()
+	for (let i = 0; i < violations.length; i++) {
+		const v = violations[i]
+		if (v.occupancy < lowest) lowest = v.occupancy
+		fieldSet.add(v.field)
+	}
+	const sampleCount = Math.min(violations.length, MAX_OCCUPANCY_VIOLATION_SUMMARY_ITEMS)
+	const sampleParts: string[] = new Array(sampleCount)
+	for (let i = 0; i < sampleCount; i++) {
+		const v = violations[i]
+		sampleParts[i] = `${v.field}:${v.bucket} (${v.occupancy}/${v.minBucketOccupancy})`
+	}
+	const overflow = violations.length > sampleCount ? ` (+${violations.length - sampleCount} more)` : ''
+	const fieldsSummary = Array.from(fieldSet).join(', ')
+	return `${violations.length} bucket(s) across [${fieldsSummary}] below minimum occupancy (lowest: ${lowest}): ${sampleParts.join(', ')}${overflow}`
+}
+
+/**
+ * Evaluates index-time k-anonymity (minimum bucket occupancy) across populated shadow buckets.
+ * Runs in O(F + B) time using bucket set sizes (independent of row count) with deterministic ordering.
+ */
+export function evaluateBucketOccupancy(
+	bucketToRows: ReadonlyMap<string, ReadonlyMap<string, { readonly size: number }>>,
+	policy?: IRangeBucketPolicyOverride
+): IBucketOccupancyCheckResult {
+	validateRangeBucketPolicy(policy)
+
+	const defaultMin = validateMinBucketOccupancyValue(policy?.minBucketOccupancy, '')
+	const defaultAction = validateBucketOccupancyActionValue(policy?.minBucketOccupancyAction, '') ?? DEFAULT_BUCKET_OCCUPANCY_ACTION
+
+	if (!bucketToRows || bucketToRows.size === 0) {
+		return {
+			valid: true,
+			minBucketOccupancy: defaultMin,
+			action: defaultAction,
+			totalBucketsChecked: 0,
+			violations: []
+		}
+	}
+
+	const fields = Array.from(bucketToRows.keys()).sort()
+	let totalBucketsChecked = 0
+	const violations: IBucketOccupancyViolation[] = []
+	const warnViolations: IBucketOccupancyViolation[] = []
+	const throwViolations: IBucketOccupancyViolation[] = []
+
+	for (let f = 0; f < fields.length; f++) {
+		const field = fields[f]
+		const { minBucketOccupancy, action } = resolveBucketOccupancyPolicy(field, policy)
+		if (minBucketOccupancy === undefined) continue
+
+		const bucketMap = bucketToRows.get(field)
+		if (!bucketMap || bucketMap.size === 0) continue
+
+		const fieldViolating: Array<{ bucket: string; occupancy: number }> = []
+		for (const [bucket, rows] of bucketMap.entries()) {
+			const occupancy = rows.size
+			if (occupancy <= 0) continue
+			totalBucketsChecked++
+			if (occupancy < minBucketOccupancy) {
+				fieldViolating.push({ bucket, occupancy })
+			}
+		}
+
+		if (fieldViolating.length > 0) {
+			fieldViolating.sort((a, b) => (a.bucket < b.bucket ? -1 : (a.bucket > b.bucket ? 1 : 0)))
+			for (let i = 0; i < fieldViolating.length; i++) {
+				const item = fieldViolating[i]
+				const violation: IBucketOccupancyViolation = {
+					field,
+					bucket: item.bucket,
+					occupancy: item.occupancy,
+					minBucketOccupancy
+				}
+				violations.push(violation)
+				if (action === 'throw') {
+					throwViolations.push(violation)
+				} else {
+					warnViolations.push(violation)
+				}
+			}
+		}
+	}
+
+	if (warnViolations.length > 0) {
+		console.warn(
+			`[EncryptionProvider] Shadow bucket occupancy below k-anonymity threshold: ${formatBucketOccupancySummary(warnViolations)}. Under-occupied buckets can isolate individual rows and leak value distributions. Increase bucket step, coarsen date granularity, or adjust rangeBucketPolicy.minBucketOccupancy.`
+		)
+	}
+
+	if (throwViolations.length > 0) {
+		throw new Error(
+			`[EncryptionProvider] ERR_BUCKET_OCCUPANCY_TOO_LOW: Shadow bucket occupancy below k-anonymity threshold: ${formatBucketOccupancySummary(throwViolations)}. Under-occupied buckets can isolate individual rows and leak value distributions. Increase bucket step, coarsen date granularity, or adjust rangeBucketPolicy.minBucketOccupancy.`
+		)
+	}
+
+	return {
+		valid: violations.length === 0,
+		minBucketOccupancy: defaultMin,
+		action: defaultAction,
+		totalBucketsChecked,
+		violations
+	}
+}
+
 function _validateRangeBucketConfigInternal(
 	config: TRangeBucketConfig,
 	fieldName?: string,
 	options?: IRangeBucketValidationOptions
 ): { warned: boolean } {
 	if (!config || typeof config !== 'object') return { warned: false }
+	validateRangeBucketPolicy(options?.policy)
 
 	const fieldLabel = fieldName ? ` on field "${fieldName}"` : ''
 	const explicit = resolveExplicitFieldPolicy(config, fieldName, options)

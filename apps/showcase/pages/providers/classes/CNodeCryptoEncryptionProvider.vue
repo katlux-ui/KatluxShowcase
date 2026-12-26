@@ -20,11 +20,16 @@ KTabs
 					p
 						| Ideal for Nitro server routes, background jobs, worker threads, and CLI tools where synchronous encryption without Promise overhead is preferred:
 					pre.code-preview.
-						import { CNodeCryptoEncryptionProvider } from '@katlux/providers'
+						import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-						// Always retrieve server-side secrets from environment variables or key vaults
-						const serverSecret = process.env.APP_SECRET || process.env.NUXT_ENCRYPTION_SECRET!
-						const cipher = new CNodeCryptoEncryptionProvider(serverSecret)
+						// Decode a raw 32-byte binary DEK (Buffer / Uint8Array) from a KMS or server-only env var
+						// so record encryption bypasses PBKDF2 and avoids salt-budget exhaustion across cold starts.
+						const serverDek = Buffer.from(process.env.DATA_KEY_BASE64!, 'base64')
+						const cipher = EncryptionProviderFactory.create({
+						    algorithm: EEncryptionAlgorithm.NODE_CRYPTO,
+						    key: serverDek,
+						    kid: 'server-v1'
+						})
 
 						// 1. Synchronous encryption
 						const envelope = cipher.encryptSync({
@@ -49,15 +54,15 @@ KTabs
 						import { CNodeCryptoEncryptionProvider, CWebCryptoEncryptionProvider } from '@katlux/providers'
 
 						// ── Full Cross-Platform Interoperability ─────────────────
-						// Sourced from protected environment configuration
-						const sharedKey = process.env.APP_SECRET!
+						// Decode a raw 32-byte binary DEK (Buffer / Uint8Array) from protected configuration
+						const sharedDek = Buffer.from(process.env.DATA_KEY_BASE64!, 'base64')
 
 						// Server creates and encrypts payload synchronously
-						const nodeProvider = new CNodeCryptoEncryptionProvider(sharedKey)
+						const nodeProvider = new CNodeCryptoEncryptionProvider(sharedDek)
 						const serverEnvelope = nodeProvider.encryptSync({ message: 'Hello from Node!' })
 
 						// Browser client receives envelope and decrypts asynchronously using WebCrypto
-						const webProvider = new CWebCryptoEncryptionProvider(sharedKey)
+						const webProvider = new CWebCryptoEncryptionProvider(sharedDek)
 						const clientDecrypted = await webProvider.decrypt(serverEnvelope)
 						console.log(clientDecrypted.message) // "Hello from Node!"
 

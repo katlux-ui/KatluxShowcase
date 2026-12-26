@@ -1,35 +1,32 @@
 <script lang="ts" setup>
-import { useKPaginationLogic, type KPaginationProps } from './KPagination.logic'
+import { useKPaginationLogic, type KPaginationProps, type KPaginationEmits } from './KPagination.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
 import { computed } from 'vue'
 import KPaginationDefault from '../../presets/default/components/KPagination/KPagination.vue'
-import type { ADataProvider } from '@katlux/providers'
 
-interface Props {
-	dataProvider?: ADataProvider
-	modelValue?: number
-	currentPage?: number
-	pageSize?: number
-	totalItems?: number
-	maxVisiblePages?: number
-	urlPageParam?: string
-}
-const props = withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<KPaginationProps>(), {
 	dataProvider: undefined,
 	modelValue: undefined,
 	currentPage: undefined,
 	pageSize: undefined,
 	totalItems: undefined,
+	rowCountMeta: undefined,
 	maxVisiblePages: 10,
 	urlPageParam: undefined
 })
 
-const emit = defineEmits<{
-	(e: 'update:modelValue' | 'update:currentPage' | 'update:pageSize' | 'change' | 'page-click', value: number): void
-}>()
+const emit = defineEmits<KPaginationEmits>()
 
 const {
 	dp,
+	rowCountMeta,
+	isApproximate,
+	hasMore,
+	isRefillCapped,
+	verifiedCount,
+	showPagination,
+	showTotalLabel,
+	totalCountLabel,
 	totalPages,
 	currentPage,
 	getPageHref,
@@ -42,13 +39,22 @@ const {
 	goToPrev,
 	goToNext,
 	goToFirst,
-	goToLast
+	goToLast,
+	continueLoading
 } = useKPaginationLogic(props as KPaginationProps, emit)
 
 const presetComponent = usePresetComponent('KPagination', KPaginationDefault)
 
 const templateProps = computed(() => ({
 	dp,
+	rowCountMeta: rowCountMeta.value,
+	isApproximate: isApproximate.value,
+	hasMore: hasMore.value,
+	isRefillCapped: isRefillCapped.value,
+	verifiedCount: verifiedCount.value,
+	showPagination: showPagination.value,
+	showTotalLabel: showTotalLabel.value,
+	totalCountLabel: totalCountLabel.value,
 	currentPage: currentPage.value,
 	totalPages: totalPages.value,
 	getPageHref,
@@ -61,10 +67,13 @@ const templateProps = computed(() => ({
 	goToPrev,
 	goToNext,
 	goToFirst,
-	goToLast
+	goToLast,
+	continueLoading
 }))
 </script>
 
 <template lang="pug">
 component(:is="presetComponent" v-bind="templateProps")
+	template(v-for="(_, slot) in $slots" #[slot]="scope")
+		slot(:name="slot" v-bind="scope")
 </template>
