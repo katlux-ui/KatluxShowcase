@@ -2,6 +2,7 @@
 
 | ID | Title | Priority | Status | Criteria |
 | :--- | :--- | :--- | :--- | :--- |
+| [TASK-076](./tasks/TASK-076-getting-started-interactive-playground-examples.md) | Add Interactive Playground Examples to `/home/getting-started` | P2 (Medium) | [x] CLOSED | 3/3 |
 | [TASK-184-01](./tasks/TASK-184-01-review-and-remediate-encryption-batch-helpers-change.md) | Review and remediate unintended production code change in encryptionBatchHelpers | P1 (High) | [x] CLOSED | 4/4 |
 | [TASK-184-02](./tasks/TASK-184-02-audit-strengthen-dataprovider-branch-coverage-specs.md) | Audit and strengthen DataProvider branch coverage specs | P1 (High) | [x] CLOSED | 3/3 |
 | [TASK-184-03](./tasks/TASK-184-03-audit-strengthen-encryptionprovider-branch-coverage-specs.md) | Audit and strengthen EncryptionProvider branch coverage specs | P1 (High) | [x] CLOSED | 2/2 |
@@ -55,5 +56,17 @@
 | [TASK-233-04](./tasks/TASK-233-04-add-keyboard-navigation-tests-for-feedback-overlay-and-multi-tab.md) | Add keyboard navigation tests for feedback, overlay, and multi-tab toolkit components | P2 (Medium) | [x] CLOSED | 3/3 |
 | [TASK-233](./tasks/TASK-233-expand-keyboard-navigation-test-coverage-across-toolkit-componen.md) | Expand keyboard navigation test coverage across toolkit components | P2 (Medium) | [x] CLOSED | 3/3 |
 | [TASK-234](./tasks/TASK-234-update-coverage-audit-script-to-measure-real-coverage-and-assert.md) | Update coverage audit script to measure real coverage and assertions and wire threshold script | P2 (Medium) | [x] CLOSED | 4/4 |
+| [TASK-281](./tasks/TASK-281-make-kpagination-and-kdatatable-honor-approximate-row-counts-fro.md) | Make KPagination and KDatatable honor approximate row counts from server providers | P1 (High) | [x] CLOSED | 6/6 |
+| [TASK-287](./tasks/TASK-287-index-time-k-anonymity-check-for-shadow-buckets-minimum-bucket-o.md) | Index-time k-anonymity check for shadow buckets (minimum bucket occupancy) | P2 (Medium) | [x] CLOSED | 4/4 |
 | [TASK-296](./tasks/TASK-296-provider-cleanups-after-loadmore-hasmore-removal-stale-test-name.md) | Provider cleanups after loadMore/hasMore removal: stale test name and unused page option | P3 (Low) | [x] CLOSED | 3/3 |
+| [TASK-297-01](./tasks/TASK-297-01-early-return-in-chart-onmousemove-handlers-when-dataerror-is-set.md) | Early-return in chart onMouseMove handlers when dataError is set | P3 (Low) | [x] CLOSED | 2/2 |
+| [TASK-297-02](./tasks/TASK-297-02-add-non-fetchall-provider-error-integration-tests-for-all-6-char.md) | Add non-fetchAll provider.error integration tests for all 6 chart components | P3 (Low) | [x] CLOSED | 2/2 |
+| [TASK-297-03](./tasks/TASK-297-03-align-kbarchart-and-kscatterchart-maxzoom-defaults-in-manifests.md) | Align KBarChart and KScatterChart maxZoom defaults in manifests and docs | P3 (Low) | [x] CLOSED | 2/2 |
+| [TASK-297-04](./tasks/TASK-297-04-add-server-provider-full-dataset-opt-out-callout-to-remaining-4.md) | Add Server Provider Full-Dataset & Opt-Out callout to remaining 4 chart skill docs | P3 (Low) | [x] CLOSED | 1/1 |
 | [TASK-297](./tasks/TASK-297-umbrella-chart-error-state-follow-ups-and-doc-parity.md) | Umbrella: Chart error-state follow-ups and doc parity | P3 (Low) | [x] CLOSED | 2/2 |
+| [TASK-314](./tasks/TASK-314-document-raw-dek-vs-pbkdf2-salt-budget-limits-high-entropy-hmack.md) | Document raw DEK vs PBKDF2 salt-budget limits, high-entropy hmacKey requirement, and GCM rotation bounds (docs, skills, MCP) | P2 (Medium) | [x] CLOSED | 6/6 |
+| [TASK-315](./tasks/TASK-315-document-cross-language-wire-format-interoperability-spec-db-aut.md) | Document cross-language wire-format interoperability spec, DB auto-increment AAD pitfall, and Base64 salt rules (docs, skills, MCP) | P2 (Medium) | [x] CLOSED | 6/6 |
+| [TASK-316](./tasks/TASK-316-document-gdpr-compliance-mapping-art-9-trigram-bucket-prohibitio.md) | Document GDPR compliance mapping, Art. 9 trigram/bucket prohibitions, and client HMAC oracle boundaries (docs, skills, MCP) | P2 (Medium) | [x] CLOSED | 5/5 |
+| [TASK-317-01](./tasks/TASK-317-01-enforce-encryption-decryptedcache-eviction-and-lru-bounds-in-use.md) | Enforce encryption.decryptedCache eviction and LRU bounds in useVirtualDataset | P2 (Medium) | [x] CLOSED | 4/4 |
+| [TASK-317-02](./tasks/TASK-317-02-document-usevirtualdataset-encrypted-row-eviction-lifecycle-acro.md) | Document useVirtualDataset encrypted row eviction lifecycle across showcase docs, skills, and MCP manifests | P2 (Medium) | [x] CLOSED | 4/4 |
+| [TASK-317](./tasks/TASK-317-umbrella-honor-encryption-decryptedcache-false-in-usevirtualdata.md) | Umbrella: Honor encryption.decryptedCache: false in useVirtualDataset off-screen and page-switch row caches | P2 (Medium) | [x] CLOSED | 3/3 |

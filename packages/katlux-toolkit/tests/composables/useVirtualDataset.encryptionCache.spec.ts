@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
-import { CFlatClientDataProvider } from '@katlux/providers'
+import { CFlatClientDataProvider, CTreeClientDataProvider } from '@katlux/providers'
 import { useVirtualDataset } from '#toolkit/composables/useVirtualDataset'
+import {
+	DEFAULT_PARENT_KEY,
+	createTreeNodeSkeleton,
+	resolveTreeParentKey
+} from '#toolkit/composables/virtualDataset/treeSelectionHelpers'
 
 interface IEncryptedTestRow {
 	id: number
@@ -452,6 +457,106 @@ describe('useVirtualDataset', () => {
 			await waitForAsyncWindow()
 			expect(deliveredRowsCache.value.has(1)).toBe(true)
 			expect(deliveredRowsCache.value.has(11)).toBe(true)
+		})
+
+		it('strips decrypted payload fields from tree node skeletons while preserving structural metadata', () => {
+			const source = {
+				id: 10,
+				parentId: 1,
+				secret: 'Confidential Salary',
+				email: 'alice@example.com',
+				hasChildren: true,
+				childCount: 2,
+				depth: 1,
+				__treeNode: {
+					id: 10,
+					parentId: 1,
+					childIds: [11, 12],
+					childCount: 2,
+					hasChildren: true,
+					isExpanded: false,
+					depth: 1,
+					unexpectedSecret: 'must-not-leak'
+				}
+			}
+
+			const skeleton = createTreeNodeSkeleton(source, 'id', 'parentId') as Record<string, unknown>
+			expect(skeleton).toEqual({
+				id: 10,
+				parentId: 1,
+				hasChildren: true,
+				childCount: 2,
+				depth: 1,
+				__treeNode: {
+					id: 10,
+					parentId: 1,
+					childIds: [11, 12],
+					childCount: 2,
+					hasChildren: true,
+					isExpanded: false,
+					depth: 1
+				}
+			})
+			expect('secret' in skeleton).toBe(false)
+			expect('email' in skeleton).toBe(false)
+			expect('unexpectedSecret' in (skeleton.__treeNode as Record<string, unknown>)).toBe(false)
+
+			const strictSkeleton = createTreeNodeSkeleton(source, 'id') as Record<string, unknown>
+			expect('parentId' in strictSkeleton).toBe(false)
+			expect((strictSkeleton.__treeNode as Record<string, unknown>).parentId).toBe(1)
+
+			expect(resolveTreeParentKey(undefined)).toBe(DEFAULT_PARENT_KEY)
+			expect(resolveTreeParentKey({ parentKey: 'parent_uid' })).toBe('parent_uid')
+		})
+
+		it('preserves tree selection on encrypted tree providers without caching off-screen decrypted secrets', async () => {
+			const dp = new CTreeClientDataProvider<{ id: number; parentId: number | null; name: string; secret: string }>({
+				idKey: 'id',
+				parentKey: 'parentId',
+				pageSize: 2,
+				expandedByDefault: true,
+				encryption: {
+					enabled: true,
+					decryptedCache: false,
+					key: TEST_KEY,
+					fields: ['secret']
+				}
+			})
+			await dp.setData([
+				{ id: 1, parentId: null, name: 'Root', secret: 'Root Secret' },
+				{ id: 2, parentId: 1, name: 'Child A', secret: 'Child A Secret' },
+				{ id: 3, parentId: null, name: 'Other Root', secret: 'Other Secret' },
+				{ id: 4, parentId: 3, name: 'Child B', secret: 'Child B Secret' }
+			])
+
+			const scope = effectScope()
+			let ds!: ReturnType<typeof useVirtualDataset<{ id: number; parentId: number | null; name: string; secret: string }>>
+			scope.run(() => {
+				ds = useVirtualDataset({
+					dataProvider: dp,
+					virtualScroll: false,
+					pageSize: 2,
+					idKey: 'id'
+				})
+			})
+
+			await waitForAsyncWindow()
+			expect(ds.deliveredRowsCache.value.size).toBe(2)
+
+			// Switch to page 2 (rows 3 & 4): page 1 decrypted rows must be evicted from deliveredRowsCache
+			await ds.setCurrentPage(2)
+			await waitForAsyncWindow()
+			expect(ds.deliveredRowsCache.value.has(1)).toBe(false)
+			expect(ds.deliveredRowsCache.value.has(2)).toBe(false)
+			expect(ds.deliveredRowsCache.value.get(3)?.secret).toBe('Other Secret')
+
+			// Selecting node 4 while node 3 is visible still updates selection cleanly
+			const childB = ds.displayRows.value.find(r => r.id === 4)!
+			ds.toggleRow(childB)
+			expect(ds.isRowSelected(childB)).toBe(true)
+
+			scope.stop()
+			expect(ds.deliveredRowsCache.value.size).toBe(0)
 		})
 	})
 })

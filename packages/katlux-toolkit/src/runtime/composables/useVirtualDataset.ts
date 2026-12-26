@@ -25,6 +25,7 @@ import {
 	buildTreeSelectionGraph,
 	computeNextTreeToggleState,
 	computePageScopedSelectAllRows,
+	createTreeNodeSkeleton,
 	createTreeSelectionEvaluator,
 	detectEncryptedCellValue,
 	extractVirtualRowId,
@@ -694,6 +695,12 @@ export function useVirtualDataset<T = TDataRow>(
 		}
 	}
 
+	if (getCurrentScope()) {
+		onScopeDispose(() => {
+			resetTreeNodeCache(true)
+		})
+	}
+
 	const invalidateCache = () => {
 		pendingPageSwitch = false
 		cacheGeneration++
@@ -901,11 +908,12 @@ export function useVirtualDataset<T = TDataRow>(
 			if (rec && !rec.__skeleton && !rec.__error) loadedRows.push(r)
 		}
 
+		const policy = resolveVirtualEncryptionCachePolicy(dp)
 		const newlyArrivedRows: T[] = []
 		for (const r of loadedRows) {
 			const id = extractVirtualRowId(r, idKey)
 			if (id === null || id === undefined) continue
-			knownTreeNodesById.set(id, r)
+			knownTreeNodesById.set(id, policy.isEncrypted ? createTreeNodeSkeleton(r, idKey, dp?.parentKey) : r)
 			if (!seenTreeNodeIds.has(id)) {
 				seenTreeNodeIds.add(id)
 				newlyArrivedRows.push(r)
