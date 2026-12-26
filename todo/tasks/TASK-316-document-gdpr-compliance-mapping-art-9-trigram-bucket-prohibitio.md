@@ -1,6 +1,6 @@
 # [TASK-316] Document GDPR compliance mapping, Art. 9 trigram/bucket prohibitions, and client HMAC oracle boundaries (docs, skills, MCP)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: docs (`apps/showcase/pages/**`, `packages/katlux-mcp-helper/**`, `.agents/skills/**`)
@@ -8,6 +8,8 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-25T22:43:59.312Z
+- **Updated**: 2026-12-26
+- **Closed At**: 2026-12-26T00:59:28.917Z
 
 ---
 
@@ -29,10 +31,16 @@ While Katlux already enforces opt-in searchable encryption toggles and warns aga
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
 
-- [ ] Showcase encryption documentation pages, MCP manifests, and skill files warn against enabling `trigramFields` or `rangeBuckets` on GDPR Art. 9 special-category data and explain auxiliary-dataset trigram reconstruction risks
-- [ ] Showcase pages, skill files, and MCP manifests explain the multi-user client-held `hmacKey` query-oracle boundary (including non-extractable `CryptoKey` XSS session use) and web-origin JS trust boundary
-- [ ] Showcase pages, skill files, and MCP manifests include a clear GDPR compliance mapping (Art. 32, Art. 34(3)(a) breach-notification safe harbor, pseudonymisation status of `_bidx`, and Art. 17 crypto-shredding via `CKeyManager` wrapped ADEKs)
-- [ ] MCP helper manifests are updated and rebuilt cleanly via `npm --workspace=@katlux/mcp-helper run build:manifests`
-- [ ] No internal task, bug, debt, or RFC IDs appear in any public documentation, manifest, skill, or test file, and `npm run ai:check` passes
+Updated showcase encryption docs (blind-index-search.vue, EncryptionSuitabilityTab.vue, IProviderEncryptionOptions.vue), MCP manifests (encryption.manifest.json, providersManifest.mjs -> providers.manifest.json via build:manifests), and skill files (encryption-threat-model.md, encryption-searchable.md, encryption.md) with GDPR Art. 9 trigram/bucket prohibitions, auxiliary-dataset trigram graph reconstruction risks, multi-user client-held hmacKey oracle & web-origin JS boundaries, and GDPR Art. 32 / Art. 34(3)(a) / Art. 17 crypto-shredding compliance mapping. Verified with `npm --workspace=@katlux/mcp-helper run build:manifests` (0 errors), `npm run ai:check` (13/13 targets, 0 errors), and `npm run ai:test -- packages/katlux-mcp-helper/tests/tools.spec.ts` (36/36 passed).
+
+---
+
+## 4. Acceptance Criteria
+
+- [x] Showcase encryption documentation pages, MCP manifests, and skill files warn against enabling `trigramFields` or `rangeBuckets` on GDPR Art. 9 special-category data and explain auxiliary-dataset trigram reconstruction risks
+- [x] Showcase pages, skill files, and MCP manifests explain the multi-user client-held `hmacKey` query-oracle boundary (including non-extractable `CryptoKey` XSS session use) and web-origin JS trust boundary
+- [x] Showcase pages, skill files, and MCP manifests include a clear GDPR compliance mapping (Art. 32, Art. 34(3)(a) breach-notification safe harbor, pseudonymisation status of `_bidx`, and Art. 17 crypto-shredding via `CKeyManager` wrapped ADEKs)
+- [x] MCP helper manifests are updated and rebuilt cleanly via `npm --workspace=@katlux/mcp-helper run build:manifests`
+- [x] No internal task, bug, debt, or RFC IDs appear in any public documentation, manifest, skill, or test file, and `npm run ai:check` passes

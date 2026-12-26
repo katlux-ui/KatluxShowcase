@@ -280,16 +280,27 @@ KTabs
 								br
 								strong 🔑 High-Entropy 256-Bit Secret Required: 
 								| #[code hmacKey] must always be a cryptographically random 256-bit secret (a 32-byte #[code Uint8Array]/#[code Buffer], high-entropy random token, or pre-imported HMAC #[code CryptoKey]) — #[strong never] a human-chosen password. Deterministic string #[code hmacKey] derivation uses a constant domain salt (#[code katlux-blind-index-salt-v1]), so a weak human passphrase is vulnerable to offline dictionary attacks if a database dump leaks.
+								br
+								strong ⚠️ Client-Held Oracle Boundary: 
+								| In client-side zero-knowledge search (#[code rewriteEncryptedFilters]), every authorized tenant session can invoke #[code hmacKey] as an HMAC query oracle (even with #[code extractable: false] under an active XSS). Model insider enumeration and web-origin JS integrity accordingly.
 						tr
 							td blindIndexFields
 							td string[] | Record&lt;string, IBlindIndexFieldConfig | IBlindIndexKeyring&gt;
 							td undefined
-							td Explicit opt-in list (derived from #[code hmacKey] into #[code *_bidx] columns) or per-field keyring map for deterministic HMAC-SHA256 equality search tokens (#[code ==], #[code !=], #[code in], #[code nin]). Fields omitted from this list receive zero blind-index tokens.
+							td
+								| Explicit opt-in list (derived from #[code hmacKey] into #[code *_bidx] columns) or per-field keyring map for deterministic HMAC-SHA256 equality search tokens (#[code ==], #[code !=], #[code in], #[code nin]). Fields omitted from this list receive zero blind-index tokens.
+								br
+								strong 📋 GDPR Pseudonymisation Note: 
+								| #[code *_bidx] tokens are pseudonymised personal data under GDPR Art. 4(5)/Art. 32 (not anonymised under EDPB guidance); restrict strictly to high-entropy unique identifiers.
 						tr
 							td trigramFields
 							td string[] | Record&lt;string, ITrigramFieldConfig | IBlindIndexKeyring&gt;
 							td undefined
-							td Explicit opt-in list (derived from #[code hmacKey] into #[code *_trigrams] columns) or per-field keyring map for HMAC-SHA256 substring trigram search tokens (#[code contains], #[code like]). Fields omitted from this list receive zero trigram tokens.
+							td
+								| Explicit opt-in list (derived from #[code hmacKey] into #[code *_trigrams] columns) or per-field keyring map for HMAC-SHA256 substring trigram search tokens (#[code contains], #[code like]). Fields omitted from this list receive zero trigram tokens.
+								br
+								strong 🚨 GDPR Art. 9 Prohibition: 
+								| Per-row #[code *_trigrams] leak approximate length and character co-occurrence graphs vulnerable to auxiliary-dataset statistical reconstruction without #[code hmacKey]. Never enable #[code trigramFields] (or #[code rangeBuckets]) on GDPR Art. 9 special-category data; use pure unindexed #[code AES-256-GCM].
 						tr
 							td allowPlaintextServerFilter
 							td boolean

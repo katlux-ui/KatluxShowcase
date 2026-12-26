@@ -47,24 +47,24 @@ KGrid(direction="column" gap="1.5rem")
 					tr
 						td
 							strong Trigram Substring Search
-						td Long, high-entropy textual strings requiring substring queries: #[code full_name], #[code address_line], #[code company_name]
+						td Long, high-entropy non-Art. 9 textual strings requiring substring queries: #[code full_name], #[code address_line], #[code company_name]
 						td High to Medium
 						td Substring / Contains search via GIN inverted index (#[code @&gt;] array containment) on #[code *_trigrams]
-						td Leaks approximate string length and character co-occurrence patterns.
-						td #[strong Use with caution on high-entropy text]. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets.
+						td Leaks approximate string length and character co-occurrence graphs, enabling statistical reconstruction against auxiliary population datasets (e.g. employee or voter directories) from a leaked dump without #[code hmacKey].
+						td #[strong Prohibited on GDPR Art. 9 special-category data] (medical, biometric, political, religious, criminal records — use pure unindexed #[code AES-256-GCM]). Enforce 3+ character minimum query length in client UI and never apply to small discrete enums.
 					tr
 						td
 							strong Shadow Bucketing / Range Tokens
-						td Numeric ranges, dates, monetary amounts, age groups, salaries (#[code salary_bucket], #[code created_date_bucket], #[code credit_score_range])
+						td Coarse non-sensitive dates (#[code created_date_bucket] by year/quarter), non-PII metrics, or compliance-approved broad bands
 						td Low to Medium
 						td Range queries (#[code &gt;], #[code &lt;], #[code &gt;=], #[code &lt;=], #[code BETWEEN]) on discretized bucket values
-						td Coarse range leakage. Reveals which discrete bucket a record falls into.
-						td #[strong Recommended when range search is strictly necessary]. Tune bucket granularity to balance query precision against distribution leakage.
+						td Not IND-CPA / not zero-leakage. Reveals value frequency distributions, bucket ordering relations, and distribution profiles.
+						td #[strong Prohibited on GDPR Art. 9 special-category data] and blocked by default on sensitive PII (#[code salary], #[code age], #[code birthDate], #[code creditScore], #[code ssn]). Prefer unindexed #[code AES-256-GCM] or explicit compliance-approved broad tiers / year granularity.
 
 	KPanel
-		template(#header) Threat Model: Low-Cardinality &amp; Frequency Analysis Attacks
-		p.security-warning-sandbox(style="color: var(--k-color-error, #ef4444); background: rgba(239, 68, 68, 0.1); padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-size: 0.92rem;")
-			strong 🚨 Critical Vulnerability Warning: Never Blind-Index Low-Cardinality Fields
+		template(#header) Threat Model: Low-Cardinality, Trigram Reconstruction &amp; GDPR Art. 9 Prohibitions
+		p.security-callout.is-danger
+			strong 🚨 Critical Vulnerability Warning: Never Blind-Index Low-Cardinality Fields or Index GDPR Art. 9 Special-Category Data
 		p
 			| Blind indexing uses a keyed cryptographic hash (HMAC-SHA256) without random IVs to ensure that identical plaintexts generate identical hash digests.
 			| While computationally infeasible to reverse via brute-force, deterministic tokens #[strong preserve the exact frequency distribution of the underlying data].
@@ -73,13 +73,78 @@ KGrid(direction="column" gap="1.5rem")
 				strong How the Frequency Attack Works: 
 				| If a low-cardinality field like #[code gender] ([M, F, O]), boolean flags (#[code true/false]), or #[code marital_status] is blind-indexed, an attacker with read access to the encrypted table needs #[strong zero cryptographic keys] to recover the data.
 			li
-				strong Demographic Statistical Correlation: 
-				| In a database of 100,000 users, the gender distribution closely reflects known national statistics (~50.5% female, 49.5% male). The attacker simply counts the token hashes: the hash appearing 50,500 times is Female, and the hash appearing 49,500 times is Male. The entire column is 100% de-anonymized.
+				strong Auxiliary-Dataset Trigram Graph Reconstruction: 
+				| Per-row #[code *_trigrams] arrays expose approximate string length and character co-occurrence graphs across rows. Even #[strong without] #[code hmacKey], an attacker holding a leaked database dump can match those trigram overlap graphs against auxiliary population datasets (such as public employee, customer, or voter directories) to reconstruct plaintexts statistically.
 			li
-				strong The Cardinality Rule: 
-				| If a column has fewer than #[strong 1,000 distinct possibilities] in the domain, or values consist of predictable dictionary terms, #[strong do NOT create a blind index].
+				strong Explicit GDPR Article 9 Prohibition: 
+				| #[strong Never enable #[code trigramFields] or #[code rangeBuckets] on GDPR Art. 9 special-category data] (medical/health records, biometric/genetic data, political opinions, religious beliefs, trade-union membership, sexual orientation, or criminal records). Store Art. 9 attributes as pure unindexed #[code AES-256-GCM] envelope ciphertext.
 			li
 				strong Safer Alternatives: 
-				| Leave low-sensitivity categories in plaintext, or use standard envelope encryption (AES-256-GCM) combined with in-memory client filtering (#[code decryptedCache: true]).
+				| Leave low-sensitivity categories in plaintext, or use standard envelope encryption (#[code AES-256-GCM]) combined with in-memory client filtering (#[code decryptedCache: true]).
+
+	KPanel
+		template(#header) Client-Held hmacKey Oracle &amp; Web-Origin JS Trust Boundary
+		p.security-callout.is-warning
+			strong ⚠️ Multi-User Client Search Boundary: Every Authorized Session Is an HMAC Query Oracle
+		ul
+			li
+				strong Insider Threat &amp; Enumeration Boundary: 
+				| In client-side zero-knowledge search (#[code rewriteEncryptedFilters] / #[code CSearchIndex]), every authorized tenant user's browser session holds or can invoke #[code hmacKey] to compute search tokens. A malicious or compromised tenant user who also obtains read access to ciphertext rows, companion #[code *_bidx]/#[code *_trigrams] columns, or API endpoints can use their session as an HMAC oracle to test candidate plaintexts across rows sharing that tenant #[code hmacKey].
+			li
+				strong XSS Oracle Access to Non-Extractable CryptoKeys: 
+				| Importing #[code hmacKey] and DEKs with #[code extractable: false] prevents raw key exfiltration from DevTools, but an active XSS payload running in the same web origin can still invoke #[code crypto.subtle.sign] / #[code rewriteEncryptedFilters] as a live HMAC oracle (and decrypt authorized records) for the duration of the active session.
+			li
+				strong Web-Origin JS Bundle Integrity Assumption: 
+				| Browser E2EE trusts the integrity of the served JavaScript bundle. A compromised server or CDN delivering tampered JS can intercept keys or plaintext before encryption; pair browser E2EE with strict CSP, Subresource Integrity (SRI), audited deployments, or native clients when host-compromise resistance is required.
+
+	KPanel
+		template(#header) GDPR Compliance Posture Mapping (Art. 32, Art. 34(3)(a), Art. 17)
+		.matrix-table-wrapper
+			table.api-table
+				thead
+					tr
+						th Katlux Storage Mode
+						th GDPR Art. 32 (Security of Processing)
+						th GDPR Art. 34(3)(a) (Breach Safe Harbor)
+						th GDPR Art. 17 (Right to Erasure / Backups)
+				tbody
+					tr
+						td #[strong Unindexed AES-256-GCM Envelopes]
+						td State-of-the-art authenticated encryption at rest &amp; in transit; zero index leakage. Required for #[strong Art. 9 special-category data].
+						td Strongest unintelligibility posture when keys remain uncompromised outside the breached database (supports Art. 34(3)(a) exemption from individual notice; Art. 33 authority review still applies).
+						td Per-tenant or per-subject ADEKs wrapped via #[code CKeyManager] enable #[strong crypto-shredding]: destroying all wrapped ADEK copies renders immutable backups cryptographically unrecoverable.
+					tr
+						td #[strong Blind Index (#[code *_bidx])]
+						td #[strong Pseudonymisation (Art. 4(5)), NOT anonymisation] under EDPB guidance — because the controller/clients hold #[code hmacKey], #[code *_bidx] tokens remain regulated personal data.
+						td Equality/frequency leakage can weaken unintelligibility claims if applied to low-cardinality or structured identifiers; restrict strictly to high-entropy unique IDs.
+						td Destroy both the wrapped ADEK and the tenant/subject #[code hmacKey] (or rotate and drop historical keyring entries) so archived #[code *_bidx] tokens cannot be re-queried.
+					tr
+						td #[strong Trigrams (#[code *_trigrams]) &amp; Range Buckets (#[code *_bucket])]
+						td Pseudonymised search metadata with structural leakage (co-occurrence graphs, length, ordering, distribution). #[strong Prohibited on Art. 9 data.]
+						td Auxiliary-dataset reconstruction and distribution profiling weaken Art. 34(3)(a) safe-harbor claims on sensitive attributes; avoid indexing sensitive PII.
+						td Destroy wrapped ADEKs and #[code hmacKey]; note that structural bucket/trigram metadata in historical backups still carries statistical leakage until backup retention expires.
 </template>
+
+<style lang="scss" scoped>
+.matrix-table-wrapper {
+	overflow-x: auto;
+}
+
+.security-callout {
+	padding: 10px 14px;
+	border-radius: var(--border-radius-md, 6px);
+	margin-bottom: 12px;
+	font-size: 0.92rem;
+
+	&.is-danger {
+		color: var(--k-color-error, #ef4444);
+		background: rgba(239, 68, 68, 0.1);
+	}
+
+	&.is-warning {
+		color: var(--k-color-warning, #d97706);
+		background: rgba(217, 119, 6, 0.1);
+	}
+}
+</style>
 

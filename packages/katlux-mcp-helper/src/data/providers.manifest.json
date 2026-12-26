@@ -1132,17 +1132,17 @@
       {
         "name": "hmacKey",
         "type": "TKeyProvider",
-        "description": "Dedicated HMAC key used strictly for fields explicitly opted into blindIndexFields and/or trigramFields (never auto-indexes all fields). Must always be a cryptographically random 256-bit secret (32-byte Uint8Array/Buffer, random high-entropy secret, or pre-imported HMAC CryptoKey) — never a human passphrase, because deterministic string hmacKey derivation uses a static domain salt (katlux-blind-index-salt-v1) vulnerable to offline dictionary attacks if a database dump leaks."
+        "description": "Dedicated HMAC key used strictly for fields explicitly opted into blindIndexFields and/or trigramFields (never auto-indexes all fields). Must always be a cryptographically random 256-bit secret (32-byte Uint8Array/Buffer, random high-entropy secret, or pre-imported HMAC CryptoKey) — never a human passphrase, because deterministic string hmacKey derivation uses a static domain salt (katlux-blind-index-salt-v1) vulnerable to offline dictionary attacks if a database dump leaks. Client-side zero-knowledge search (rewriteEncryptedFilters) grants every authorized tenant session an HMAC query oracle (even with extractable: false under active XSS); model insider enumeration and web-origin JS integrity accordingly."
       },
       {
         "name": "blindIndexFields",
         "type": "string[] | Record<string, IBlindIndexFieldConfig | IBlindIndexKeyring>",
-        "description": "Explicit opt-in list or keyring map for deterministic HMAC-SHA256 blind-index (*_bidx) equality tokens. Restrict strictly to genuinely high-entropy unique identifiers (email, random UUID, cryptographic tokens). Never apply to low-cardinality fields or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers) due to offline enumeration risk."
+        "description": "Explicit opt-in list or keyring map for deterministic HMAC-SHA256 blind-index (*_bidx) equality tokens. Under GDPR Art. 4(5)/Art. 32 and EDPB guidance, *_bidx tokens are pseudonymised personal data (not anonymised). Restrict strictly to genuinely high-entropy unique identifiers (email, random UUID, cryptographic tokens). Never apply to low-cardinality fields or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers) due to offline enumeration risk."
       },
       {
         "name": "trigramFields",
         "type": "string[] | Record<string, ITrigramFieldConfig | IBlindIndexKeyring>",
-        "description": "Explicit opt-in list or keyring map for HMAC-SHA256 trigram (*_trigrams) substring search tokens"
+        "description": "Explicit opt-in list or keyring map for HMAC-SHA256 trigram (*_trigrams) substring search tokens. Per-row _trigrams leak approximate length and character co-occurrence graphs vulnerable to auxiliary-dataset statistical reconstruction even without hmacKey — NEVER enable trigramFields (or rangeBuckets) on GDPR Article 9 special-category data (medical, biometric, political, religious, criminal records); use pure unindexed AES-256-GCM instead."
       },
       {
         "name": "searchIndex",

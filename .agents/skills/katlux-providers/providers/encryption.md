@@ -8,14 +8,14 @@
 
 | Document | Topic & Focus | Core Classes & Primitives | Document Link |
 | :--- | :--- | :--- | :--- |
-| **Threat Model & Contracts** | E2EE architecture, boundary rules, non-goals, envelope schema, provider options | `IEncryptedPayload`, `IProviderEncryptionOptions`, `createEncryptionProvider`, `isEncrypted` | [encryption-threat-model.md](encryption-threat-model.md) |
+| **Threat Model & Contracts** | E2EE architecture, GDPR Art. 32/34(3)(a)/17 compliance mapping, Art. 9 prohibitions, client `hmacKey` oracle & web-origin JS boundaries, envelope schema, provider options | `IEncryptedPayload`, `IProviderEncryptionOptions`, `createEncryptionProvider`, `isEncrypted` | [encryption-threat-model.md](encryption-threat-model.md) |
 | **Symmetric Ciphers** | AES-GCM-256, authenticated AES-CBC, Node sync cipher, keyring rotation, strict decryption, dynamic AAD | `CWebCryptoEncryptionProvider`, `CWebCryptoAESCBCProvider`, `CNodeCryptoEncryptionProvider` | [encryption-symmetric.md](encryption-symmetric.md) |
 | **Asymmetric Hybrid Ciphers** | RSA-OAEP-4096 and ECDH ephemeral hybrid encryption, SPKI/PKCS#8 PEM import/export | `CRSAEncryptionProvider`, `CECDHEncryptionProvider`, `importPublicKeyFromPEM` | [encryption-asymmetric.md](encryption-asymmetric.md) |
 | **Key Lifecycle & Derivation** | Tenant key generation, ADEK wrapping/rewrapping, RFC 8785 canonical JSON access grants, domain-separated KDF, master passphrase re-keying | `CKeyManager`, `canonicalizeJson`, `deriveAuthAndEncryptionKeys`, `rekeyUserKeypair` | [encryption-key-management.md](encryption-key-management.md) |
 | **Key Pinning (TOFU) & Attestations** | Trust-On-First-Use key store, signed key-reset attestation protocol, 7 strict verification rules, memory/storage adapters | `IKeyPinningStore`, `CKeyPinningStore`, `CMemoryKeyPinningStore`, `CLocalStorageKeyPinningStore`, `CIndexedDBKeyPinningStore`, `verifyAndPinKey`, `signKeyResetAttestation` | [encryption-key-pinning.md](encryption-key-pinning.md) |
 | **Web Streams Chunked AEAD** | Constant-memory chunked streaming cipher, v3 header framing protocol, blob helpers, Node stream interoperability | `CWebCryptoStreamCipher`, `createEncryptionStream`, `createDecryptionStream`, `encryptBlob`, `decryptBlob` | [encryption-streaming.md](encryption-streaming.md) |
 | **Field Encryption & Ingestion** | Row scalar encryption, eager client ingestion, pre-encrypted datasets, blind indexing, trigram substring queries, SQL schema | `encryptField`, `decryptField`, `AEncryptedClientProvider`, `CSearchIndex`, `computeBlindIndex` | [encryption-field-level.md](encryption-field-level.md) |
-| **Searchable Encryption & Threat Model** | HMAC-SHA256 blind indexing, frequency analysis threats, low-cardinality prohibitions, field suitability matrix | `rewriteEncryptedFilters`, `computeMultiBlindIndex`, `IBlindIndexKeyring` | [encryption-searchable.md](encryption-searchable.md) |
+| **Searchable Encryption & Threat Model** | HMAC-SHA256 blind indexing (`_bidx` pseudonymisation), trigram auxiliary-dataset reconstruction & GDPR Art. 9 prohibition, client `hmacKey` oracle boundary, field suitability matrix | `rewriteEncryptedFilters`, `computeMultiBlindIndex`, `IBlindIndexKeyring` | [encryption-searchable.md](encryption-searchable.md) |
 | **Cross-Language Wire Format & Interop** | JSON plaintext framing, ciphertext+tag layout, `canonical-field-v1` AAD grammar, DB auto-increment `INSERT` pitfall, `resolveSalt` unpadded Base64 rules, `lp1` blind-index recipe | `serializePlaintextToBytes`, `buildCanonicalFieldAad`, `resolveSalt`, `computeBlindIndex` | [encryption-wire-format.md](encryption-wire-format.md) |
 
 ---
@@ -33,7 +33,8 @@
 | User password change without re-encrypting database payloads | `CKeyManager.rekeyUserKeypair` | [encryption-key-management.md](encryption-key-management.md) |
 | Preventing rogue-admin public key substitution on peers | `CKeyManager.verifyAndPinKey` (TOFU store) | [encryption-key-pinning.md](encryption-key-pinning.md) |
 | Encrypting sensitive columns while leaving IDs plaintext for sorting | `encryptField` / `AEncryptedClientProvider` | [encryption-field-level.md](encryption-field-level.md) |
-| Exact-match lookups or substring search on encrypted database fields | `CSearchIndex` (HMAC-SHA256 blind indices & trigrams) | [encryption-field-level.md](encryption-field-level.md) |
+| Exact-match lookups or substring search on encrypted database fields | `CSearchIndex` (HMAC-SHA256 blind indices & trigrams; never on GDPR Art. 9 data) | [encryption-searchable.md](encryption-searchable.md) |
+| GDPR Art. 9 special-category data or Art. 17 crypto-shredding of backups | Pure unindexed `AES-256-GCM` + `CKeyManager` per-tenant/per-subject wrapped ADEKs | [encryption-threat-model.md](encryption-threat-model.md) |
 
 ---
 
