@@ -30,10 +30,16 @@ KTabs
 						NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptionProvider
 						|  contract:
 					pre.code-preview.
-						import { CWebCryptoEncryptionProvider } from '@katlux/providers'
+						import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-						// In production, retrieve credentials dynamically from environment variables, KMS, or user input:
-						const cipher = new CWebCryptoEncryptionProvider(() => useAuth().getSessionKey())
+						// Recommended for row, field, and datatable encryption:
+						// Supply a raw 32-byte binary DEK (Uint8Array / Buffer) or an unwrapped non-extractable CryptoKey ADEK
+						// (reserve PBKDF2 for user-passphrase KEK derivation via CKeyManager.deriveAuthAndEncryptionKeys).
+						const cipher = EncryptionProviderFactory.create({
+						    algorithm: EEncryptionAlgorithm.AES_GCM,
+						    key: () => useAuth().getUnwrappedAccountDataKey(), // CryptoKey or 32-byte Uint8Array/Buffer
+						    kid: 'tenant-v1'
+						})
 
 						// Encrypt arbitrary object, string, or array
 						const envelope = await cipher.encrypt({
@@ -46,7 +52,8 @@ KTabs
 						//   __encrypted: true,
 						//   ciphertext: "5x8Y...",
 						//   iv: "9zLp...",
-						//   alg: "AES-GCM"
+						//   alg: "AES-GCM",
+						//   kid: "tenant-v1"
 						// }
 
 						// Decrypt back to original object
@@ -55,16 +62,17 @@ KTabs
 			template(#code)
 				CodeBlock(lang="typescript")
 					pre.
-						import { CWebCryptoEncryptionProvider, RequestProvider } from '@katlux/providers'
+						import { CWebCryptoEncryptionProvider, EncryptionProviderFactory, EEncryptionAlgorithm, RequestProvider } from '@katlux/providers'
 						import type { IProviderEncryptionOptions, IRequestOptions } from '@katlux/providers'
 
 						// 1. Static helper to test whether a payload is encrypted
 						const isEnc = CWebCryptoEncryptionProvider.isEncrypted(responseBody)
 
-						// 2. Dynamic key resolution with async callback
-						const dynamicCipher = new CWebCryptoEncryptionProvider(async () => {
-						    const token = await fetchSessionToken()
-						    return token.encryptionKey
+						// 2. Dynamic DEK resolution with async callback (returns unwrapped CryptoKey or 32-byte Uint8Array/Buffer)
+						const dynamicCipher = EncryptionProviderFactory.create({
+						    algorithm: EEncryptionAlgorithm.AES_GCM,
+						    key: async () => await fetchUnwrappedTenantDek(),
+						    kid: 'tenant-v1'
 						})
 
 						// 3. Field-level encryption on records
@@ -96,17 +104,24 @@ KTabs
 							td
 								NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") TKeyProvider
 								span  (optional)
-							td Secret passphrase string, pre-generated native #[code CryptoKey], or async function returning a key.
+							td
+								| Raw 32-byte binary DEK (#[code Uint8Array] / #[code Buffer]), unwrapped non-extractable native #[code CryptoKey] (ADEK), async key callback, or passphrase string.
+								br
+								strong 🔑 DEK vs. KEK Architecture: 
+								| Always pass a raw 32-byte binary key or unwrapped #[code CryptoKey] ADEK for row, field, and datatable encryption. Reserve passphrase strings + #[code kdf: 'pbkdf2'] for Key Encryption Key (KEK) derivation via #[code CKeyManager.deriveAuthAndEncryptionKeys].
 						tr
 							td options
 							td
 								code ICWebCryptoOptions
 								span  (optional)
 							td
-								| Options for KDF and keyring: #[code kdf: 'none' | 'pbkdf2' | 'hkdf'], #[code kdfIterations] (default #[code 600,000], enforced #[code [1,000, maxAllowedIterations]]), #[code keys] (keyring dictionary), #[code activeKid], #[code allowedKids], #[code allowedAlgorithms], #[code strict], #[code aadFields], #[code baseAad], and #[code onDecryptError]. Saltless #[code PBKDF2]/#[code HKDF] envelopes are rejected (#[code ERR_MISSING_KDF_SALT]) and inbound decryption caches are strictly isolated from outbound encryption caches.
+								| Options for KDF and keyring: #[code kdf: 'none' | 'pbkdf2' | 'hkdf'], #[code kdfIterations] (default #[code 600,000], enforced #[code [1,000, maxAllowedIterations]]), #[code maxSaltDerivations], #[code keys] (keyring dictionary), #[code activeKid], #[code allowedKids], #[code allowedAlgorithms], #[code strict], #[code aadFields], #[code baseAad], and #[code onDecryptError]. Saltless #[code PBKDF2]/#[code HKDF] envelopes are rejected (#[code ERR_MISSING_KDF_SALT]) and inbound decryption caches are strictly isolated from outbound encryption caches.
+								br
+								strong 🛡️ PBKDF2 Salt-Derivation DoS Budget (#[code maxSaltDerivations]): 
+								| Batch decryption caps distinct uncached PBKDF2 salts at #[code DEFAULT_MAX_SALT_DERIVATIONS = 5] in #[code strict: true] mode (and #[code 20] in non-strict mode), throwing #[code ERR_KDF_SALT_LIMIT_EXCEEDED] when exceeded. Passing a passphrase with #[code kdf: 'pbkdf2'] directly to row encryption generates a new random 16-byte salt per provider instance (browser sessions, serverless cold starts, or #[code perRowSalt: true] migrations), so decrypting a 25–50 row datatable page across multiple sessions triggers #[code ERR_KDF_SALT_LIMIT_EXCEEDED] and multi-second CPU latency. Use a raw 32-byte DEK or unwrapped #[code CryptoKey] ADEK for record encryption instead.
 								br
 								strong 💡 Edge / Serverless Recommendation (No Hardcoded Limit): 
-								| #[code 600,000] is the recommended default for browser E2EE and standard servers, with no hardcoded edge cap in #[code @katlux/providers]. On constrained edge runtimes that cap WebCrypto PBKDF2 (e.g. Cloudflare Workers at #[code 100,000]), we recommend #[code kdf: 'hkdf'] (for high-entropy secrets), a raw 32-byte key / #[code CryptoKey], or #[code kdfIterations: 100_000] (respected even when #[code kdf] is omitted) — or configure whatever count your server/serverless environment supports.
+								| #[code 600,000] is the recommended default for browser E2EE and standard servers, with no hardcoded edge cap in #[code @katlux/providers]. On constrained edge runtimes that cap WebCrypto PBKDF2 (e.g. Cloudflare Workers at #[code 100,000]), we recommend a raw 32-byte DEK / #[code CryptoKey], #[code kdf: 'hkdf'] (for high-entropy secrets), or #[code kdfIterations: 100_000] (respected even when #[code kdf] is omitted) — or configure whatever count your server/serverless environment supports.
 
 			KPanel
 				template(#header) Instance Methods
@@ -127,7 +142,7 @@ KTabs
 									NuxtLink(to="/providers/interfaces/IEncryptionProvider") IEncryptedPayload
 									|  | T&gt;
 							td
-								| Encrypts the provided data using AES-256-GCM. Generates a fresh 96-bit random IV for every call. Automatically binds Authenticated Additional Data (AAD) for record and field contexts (including #[code aadFields]) to prevent transposition tampering. If PBKDF2/HKDF is enabled, embeds the generated salt and KDF type into the envelope.
+								| Encrypts the provided data using AES-256-GCM. Generates a fresh 96-bit random IV for every call. Rotate symmetric DEKs via keyrings (#[code keys] / #[code activeKid]) and #[code reencryptDataset] well before the NIST SP 800-38D limit of 2#[sup 32] (~4.29 billion) field encryptions per key. Automatically binds Authenticated Additional Data (AAD) for record and field contexts (including #[code aadFields]) to prevent transposition tampering. If PBKDF2/HKDF is enabled, embeds the generated salt and KDF type into the envelope.
 						tr
 							td decrypt
 							td

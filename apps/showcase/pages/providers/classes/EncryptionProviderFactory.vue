@@ -31,16 +31,17 @@ KTabs
 						import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
 						// 1. Symmetric AES-GCM-256 (returns CWebCryptoEncryptionProvider)
+						// Use a raw 32-byte binary DEK (Uint8Array/Buffer) or unwrapped CryptoKey ADEK for row/record encryption
 						const gcm = EncryptionProviderFactory.create({
 						    algorithm: EEncryptionAlgorithm.AES_GCM,
-						    key: process.env.DATA_KEY!,
+						    key: Buffer.from(process.env.DATA_KEY_BASE64!, 'base64'),
 						    kid: 'tenant-v1'
 						})
 
 						// 2. Synchronous Node.js AES-GCM (returns CNodeCryptoEncryptionProvider — encryptSync/decryptSync typed directly)
 						const node = EncryptionProviderFactory.create({
 						    algorithm: EEncryptionAlgorithm.NODE_CRYPTO,
-						    key: process.env.SERVER_KEY!,
+						    key: Buffer.from(process.env.SERVER_KEY_BASE64!, 'base64'),
 						    kid: 'server-v1'
 						})
 						const syncEnvelope = node.encryptSync({ action: 'AUDIT' })
@@ -52,7 +53,7 @@ KTabs
 						})
 
 						// 4. Shorthand static factory methods
-						const cbc = EncryptionProviderFactory.aesCbc({ key: process.env.LEGACY_KEY!, kid: 'legacy-v1' })
+						const cbc = EncryptionProviderFactory.aesCbc({ key: Buffer.from(process.env.LEGACY_KEY_BASE64!, 'base64'), kid: 'legacy-v1' })
 						const ecdh = EncryptionProviderFactory.ecdh({ recipientPublicKey: ecdhPublicKey, curve: 'P-256' })
 	KTabItem(title="API Reference")
 		KGrid(direction="column")

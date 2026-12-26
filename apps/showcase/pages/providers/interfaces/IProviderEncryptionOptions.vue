@@ -33,13 +33,15 @@ KTabs
 							| :
 						KGrid(:columns="2")
 							KPanel
-								template(#header) 1 · Server-side runtimeConfig / environment key
+								template(#header) 1 · Server-side raw 32-byte DEK (Buffer / Uint8Array)
 								pre.code-preview.
 									// Server-side only (never use runtimeConfig.public for secrets!)
+									// Decode a raw 32-byte binary DEK so row encryption bypasses PBKDF2 salt budgets:
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: () => useRuntimeConfig().dataEncryptionKey
+									    key: () => Buffer.from(useRuntimeConfig().dataEncryptionKeyBase64, 'base64'),
+									    kid: 'tenant-v1'
 									  }
 									})
 							KPanel
@@ -54,12 +56,14 @@ KTabs
 									})
 						KGrid(:columns="2")
 							KPanel
-								template(#header) 3 · Async key provider (session / KMS)
+								template(#header) 3 · Async key provider (unwrapped CryptoKey ADEK / KMS)
 								pre.code-preview.
+									// Recommended for browser & datatable rows: return an unwrapped non-extractable CryptoKey ADEK
+									// or raw 32-byte Uint8Array DEK (reserve PBKDF2 for user-passphrase KEK derivation).
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: () => useAuth().getSessionKey()
+									    key: () => useAuth().getUnwrappedAccountDataKey()
 									  }
 									})
 							KPanel
@@ -68,7 +72,7 @@ KTabs
 									const provider = new CAPIFlatClientDataProvider({
 									  encryption: {
 									    enabled: true,
-									    key: () => useAuth().getSessionKey(),
+									    key: () => useAuth().getUnwrappedAccountDataKey(),
 									    fields: ['ssn', 'balance', 'fullName']
 									  }
 									})
@@ -179,7 +183,11 @@ KTabs
 							td keys
 							td Record&lt;string, TKeyProvider | IKeyPair&gt;
 							td undefined
-							td Built-in Keyring dictionary mapping key identifiers (kid) to keys or keypairs. Enables zero-downtime key rotation across historical and active keys.
+							td
+								| Built-in Keyring dictionary mapping key identifiers (kid) to raw 32-byte DEKs (#[code Uint8Array]/#[code Buffer]), unwrapped #[code CryptoKey] ADEKs, or keypairs. Enables zero-downtime key rotation across historical and active keys.
+								br
+								strong 🔄 AES-GCM Rotation Bound (NIST SP 800-38D): 
+								| Rotate symmetric AES-GCM DEKs via keyrings (#[code keys] / #[code activeKid]) and #[code reencryptDataset] well before 2#[sup 32] (~4.29 billion) random-IV field encryptions per key.
 						tr
 							td activeKid
 							td string
@@ -261,7 +269,11 @@ KTabs
 							td hmacKey
 							td string | CryptoKey | (() =&gt; Promise&lt;string | CryptoKey&gt;)
 							td undefined
-							td Dedicated HMAC key used strictly for fields explicitly opted into #[code blindIndexFields] and/or #[code trigramFields] (independent of data encryption key for domain separation). Unlisted encrypted fields remain pure randomized AEAD ciphertext with zero companion search tokens.
+							td
+								| Dedicated HMAC key used strictly for fields explicitly opted into #[code blindIndexFields] and/or #[code trigramFields] (independent of data encryption key for domain separation). Unlisted encrypted fields remain pure randomized AEAD ciphertext with zero companion search tokens.
+								br
+								strong 🔑 High-Entropy 256-Bit Secret Required: 
+								| #[code hmacKey] must always be a cryptographically random 256-bit secret (a 32-byte #[code Uint8Array]/#[code Buffer], high-entropy random token, or pre-imported HMAC #[code CryptoKey]) — #[strong never] a human-chosen password. Deterministic string #[code hmacKey] derivation uses a constant domain salt (#[code katlux-blind-index-salt-v1]), so a weak human passphrase is vulnerable to offline dictionary attacks if a database dump leaks.
 						tr
 							td blindIndexFields
 							td string[] | Record&lt;string, IBlindIndexFieldConfig | IBlindIndexKeyring&gt;
@@ -303,7 +315,11 @@ KTabs
 							td kdf
 							td 'none' | 'pbkdf2' | 'hkdf'
 							td 'pbkdf2'
-							td Key Derivation Function strategy. Defaults to #[code 'pbkdf2'] for human passwords to harden against brute-force attacks; use #[code 'hkdf'] for machine-generated secrets.
+							td
+								| Key Derivation Function strategy for string key material (raw 32-byte #[code Uint8Array]/#[code Buffer] keys and native #[code CryptoKey] instances bypass KDF automatically).
+								br
+								strong 🔑 DEK vs. KEK Rule: 
+								| Reserve #[code 'pbkdf2'] for Key Encryption Keys (KEKs) derived from human passphrases via #[code CKeyManager.deriveAuthAndEncryptionKeys]. For row, field, and datatable encryption, pass a raw 32-byte binary DEK or unwrapped non-extractable #[code CryptoKey] ADEK (or #[code 'hkdf'] for high-entropy machine secrets).
 						tr
 							td kdfIterations
 							td number
@@ -312,7 +328,16 @@ KTabs
 								| Iteration count for PBKDF2 cipher key derivation and #[code CSearchIndex] / #[code computeBlindIndex] blind-index HMAC derivation (default: #[code 600,000] per OWASP, enforced #[code [1,000, maxAllowedIterations (1,000,000)]] without silent clamping). Saltless #[code PBKDF2]/#[code HKDF] envelopes throw #[code ERR_MISSING_KDF_SALT].
 								br
 								strong 💡 Edge / Serverless Recommendation (No Hardcoded Limit): 
-								| #[code @katlux/providers] imposes no hardcoded edge limit — if no custom requirement is specified, use the #[code 600,000] default for browsers/standard servers or #[code kdf: 'hkdf'] / #[code kdfIterations: 100_000] on capped edge runtimes (such as Cloudflare Workers at #[code 100,000]), and adjust freely for your own server or serverless environment.
+								| #[code @katlux/providers] imposes no hardcoded edge limit — if no custom requirement is specified, use a raw 32-byte DEK / #[code CryptoKey] for record encryption, #[code 600,000] for browser/server user-passphrase KEK derivation, or #[code kdf: 'hkdf'] / #[code kdfIterations: 100_000] on capped edge runtimes (such as Cloudflare Workers at #[code 100,000]), and adjust freely for your own server or serverless environment.
+						tr
+							td maxSaltDerivations
+							td number
+							td 5 (strict) / 20 (non-strict)
+							td
+								| Batch PBKDF2 salt-derivation DoS budget cap (#[code DEFAULT_MAX_SALT_DERIVATIONS = 5] in #[code strict: true] mode; up to #[code 20] with serialized overflow queuing in non-strict mode). Exceeding the cap throws #[code ERR_KDF_SALT_LIMIT_EXCEEDED].
+								br
+								strong ⚠️ Multi-Session / Serverless Trap: 
+								| Passing a passphrase string with #[code kdf: 'pbkdf2'] directly to row or datatable encryption causes every new provider instance (browser sessions, serverless cold starts, or #[code perRowSalt: true] migrations) to generate a distinct random 16-byte salt. Once a dataset spans more than 5 sessions (#[code strict: true]) or 20 sessions (non-strict), decrypting a single 25–50 row datatable page hits #[code ERR_KDF_SALT_LIMIT_EXCEEDED] and multi-second CPU latency. Encrypt rows with a raw 32-byte DEK or unwrapped #[code CryptoKey] ADEK instead.
 						tr
 							td kdfHash
 							td 'SHA-256' | 'SHA-512'

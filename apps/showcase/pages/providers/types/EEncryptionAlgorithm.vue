@@ -21,10 +21,10 @@ KTabs
 					pre.
 						import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
-						// Symmetric AES-GCM-256
+						// Symmetric AES-GCM-256 (use a raw 32-byte Uint8Array/Buffer DEK or unwrapped CryptoKey ADEK)
 						const gcm = EncryptionProviderFactory.create({
 						    algorithm: EEncryptionAlgorithm.AES_GCM,
-						    key: process.env.DATA_KEY!
+						    key: Buffer.from(process.env.DATA_KEY_BASE64!, 'base64')
 						})
 
 						// Asymmetric Hybrid RSA-OAEP-4096 + AES-GCM-256

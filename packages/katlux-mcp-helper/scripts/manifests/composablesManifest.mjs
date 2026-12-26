@@ -287,10 +287,10 @@ if (isEncrypted(record.ssn)) {
 		package: '@katlux/providers',
 		importPath: '@katlux/providers',
 		autoImported: false,
-		description: 'Convenience factory function delegating to EncryptionProviderFactory.create(options) for AES-GCM, AES-CBC, RSA-OAEP, ECDH, or NodeSync ciphers.',
+		description: 'Convenience factory function delegating to EncryptionProviderFactory.create(options) for AES-GCM, AES-CBC, RSA-OAEP, ECDH, or NodeSync ciphers. Supply a raw 32-byte binary DEK (Uint8Array/Buffer) or unwrapped CryptoKey ADEK for row/record encryption.',
 		example: `import { createEncryptionProvider, EEncryptionAlgorithm } from '@katlux/providers'
 
-const cipher = createEncryptionProvider({ algorithm: EEncryptionAlgorithm.AES_GCM, key: process.env.DATA_KEY! })`
+const cipher = createEncryptionProvider({ algorithm: EEncryptionAlgorithm.AES_GCM, key: Buffer.from(process.env.DATA_KEY_BASE64!, 'base64'), kid: 'v1' })`
 	},
 	rewriteEncryptedFilters: {
 		kind: 'helper',

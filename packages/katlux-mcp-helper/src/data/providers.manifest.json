@@ -1102,7 +1102,7 @@
     ],
     "cachingSupported": true,
     "encryptionSupported": true,
-    "recipe": "import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'\n\nconst cipher = EncryptionProviderFactory.create({\n  algorithm: EEncryptionAlgorithm.AES_GCM,\n  key: process.env.DATA_KEY!,\n  kid: 'v1'\n})"
+    "recipe": "import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'\n\n// Recommended for row, field, and datatable encryption:\n// Supply a raw 32-byte binary DEK (Buffer / Uint8Array) or unwrapped non-extractable CryptoKey ADEK.\nconst cipher = EncryptionProviderFactory.create({\n  algorithm: EEncryptionAlgorithm.AES_GCM,\n  key: Buffer.from(process.env.DATA_KEY_BASE64!, 'base64'),\n  kid: 'v1'\n})"
   },
   "EncryptionProvider": {
     "name": "EncryptionProvider",
@@ -1117,12 +1117,12 @@
       {
         "name": "key",
         "type": "TKeyProvider",
-        "description": "Passphrase string, Uint8Array/ArrayBuffer, CryptoKey, or key callback function"
+        "description": "Raw 32-byte binary DEK (Uint8Array/Buffer), unwrapped non-extractable CryptoKey ADEK, async key callback, or passphrase string. Always use raw 32-byte DEKs or unwrapped CryptoKey ADEKs for row/field/datatable encryption; reserve passphrase + PBKDF2 for KEK derivation via CKeyManager.deriveAuthAndEncryptionKeys."
       },
       {
         "name": "kid",
         "type": "string",
-        "description": "Key version identifier (e.g. tenant-key-2026)"
+        "description": "Key version identifier (e.g. tenant-key-2026). Rotate symmetric AES-GCM DEKs via keyrings and reencryptDataset well before 2^32 (~4.29B) random-IV encryptions per key (NIST SP 800-38D)."
       },
       {
         "name": "fields",
@@ -1132,7 +1132,7 @@
       {
         "name": "hmacKey",
         "type": "TKeyProvider",
-        "description": "Dedicated HMAC key used strictly for fields explicitly opted into blindIndexFields and/or trigramFields (never auto-indexes all fields)"
+        "description": "Dedicated HMAC key used strictly for fields explicitly opted into blindIndexFields and/or trigramFields (never auto-indexes all fields). Must always be a cryptographically random 256-bit secret (32-byte Uint8Array/Buffer, random high-entropy secret, or pre-imported HMAC CryptoKey) — never a human passphrase, because deterministic string hmacKey derivation uses a static domain salt (katlux-blind-index-salt-v1) vulnerable to offline dictionary attacks if a database dump leaks."
       },
       {
         "name": "blindIndexFields",
@@ -1152,12 +1152,17 @@
       {
         "name": "kdf",
         "type": "'pbkdf2' | 'hkdf' | 'none'",
-        "description": "KDF strategy (default: 'pbkdf2')"
+        "description": "KDF strategy for string keys (raw 32-byte binary DEKs and CryptoKeys bypass KDF automatically). Reserve 'pbkdf2' for user-passphrase KEK derivation (CKeyManager.deriveAuthAndEncryptionKeys), not direct row/datatable encryption."
       },
       {
         "name": "kdfIterations",
         "type": "number",
-        "description": "PBKDF2 iterations (default: 600,000 for cipher providers and blind-index HMAC derivation, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted). No hardcoded edge limit: use 600,000 by default for browsers/standard servers, or recommend kdf: hkdf / kdfIterations: 100_000 on constrained edge runtimes (e.g. Cloudflare Workers 100,000 cap) unless the developer specifies requirements for their own server/serverless environment."
+        "description": "PBKDF2 iterations (default: 600,000 for cipher providers and blind-index HMAC derivation, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted). No hardcoded edge limit: use raw 32-byte DEKs / CryptoKeys for record encryption, 600,000 for browser/server user-passphrase KEKs, or recommend kdf: hkdf / kdfIterations: 100_000 on constrained edge runtimes (e.g. Cloudflare Workers 100,000 cap)."
+      },
+      {
+        "name": "maxSaltDerivations",
+        "type": "number",
+        "description": "Batch PBKDF2 salt-derivation DoS cap (DEFAULT_MAX_SALT_DERIVATIONS = 5 in strict: true mode, 20 in non-strict mode; throws ERR_KDF_SALT_LIMIT_EXCEEDED). Direct passphrase PBKDF2 row encryption generates a new random 16-byte salt per provider instance (browser sessions, serverless cold starts, or perRowSalt: true migrations), causing 25-50 row datatable pages across multiple sessions to hit ERR_KDF_SALT_LIMIT_EXCEEDED and multi-second CPU latency — use raw 32-byte DEKs or unwrapped CryptoKey ADEKs for rows instead."
       },
       {
         "name": "decryptedCache",
@@ -1266,17 +1271,17 @@
     ],
     "cachingSupported": true,
     "encryptionSupported": true,
-    "recipe": "import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'\n\nconst cipher = EncryptionProviderFactory.create({\n  algorithm: EEncryptionAlgorithm.AES_GCM,\n  key: process.env.DATA_KEY!,\n  kid: 'v1'\n})\nconst envelope = await cipher.encrypt({ ssn: '000-11-2222' })"
+    "recipe": "import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'\n\n// Use a raw 32-byte binary DEK (Uint8Array/Buffer) or unwrapped CryptoKey ADEK for row/record encryption\nconst cipher = EncryptionProviderFactory.create({\n  algorithm: EEncryptionAlgorithm.AES_GCM,\n  key: Buffer.from(process.env.DATA_KEY_BASE64!, 'base64'),\n  kid: 'v1'\n})\nconst envelope = await cipher.encrypt({ ssn: '000-11-2222' })"
   },
   "CWebCryptoEncryptionProvider": {
     "name": "CWebCryptoEncryptionProvider",
-    "description": "Native Web Crypto API AES-GCM-256 authenticated encryption engine. Prefer EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.AES_GCM, ... }) or CWebCryptoEncryptionProvider.create(options), or call new CWebCryptoEncryptionProvider(key, options).",
+    "description": "Native Web Crypto API AES-GCM-256 authenticated encryption engine. Prefer EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.AES_GCM, ... }) or CWebCryptoEncryptionProvider.create(options), or call new CWebCryptoEncryptionProvider(key, options). Use raw 32-byte binary DEKs or unwrapped CryptoKey ADEKs for row/datatable encryption and rotate keys well before 2^32 (~4.29B) encryptions per key (NIST SP 800-38D).",
     "type": "client",
     "constructorOptions": [
       {
         "name": "key (arg 1)",
         "type": "TKeyProvider",
-        "description": "Positional 1st argument: string passphrase, Uint8Array/ArrayBuffer, CryptoKey, or callback (never an options object)"
+        "description": "Positional 1st argument: raw 32-byte Uint8Array/Buffer DEK, unwrapped CryptoKey ADEK, async callback, or passphrase string (never an options object)"
       },
       {
         "name": "options.kid (arg 2)",
@@ -1286,19 +1291,24 @@
       {
         "name": "options.kdf (arg 2)",
         "type": "'pbkdf2' | 'hkdf' | 'none'",
-        "description": "Key derivation mode (inside 2nd argument options object)"
+        "description": "Key derivation mode for string keys (inside 2nd argument options object; raw 32-byte DEKs and CryptoKeys bypass KDF). Reserve pbkdf2 for user-passphrase KEK derivation."
       },
       {
         "name": "options.kdfIterations (arg 2)",
         "type": "number",
-        "description": "PBKDF2 iterations (default: 600,000, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted). No hardcoded edge limit: recommend 600,000 for browsers/standard servers, or kdfIterations: 100_000 / kdf: hkdf on capped edge runtimes (e.g. Cloudflare Workers 100,000 cap) unless the developer specifies their own server/serverless environment requirements."
+        "description": "PBKDF2 iterations (default: 600,000, enforced [1,000, maxAllowedIterations (1,000,000)] without clamping; respected even when kdf is omitted). No hardcoded edge limit: use raw 32-byte DEKs / CryptoKeys for record encryption, 600,000 for browser/server user-passphrase KEKs, or kdfIterations: 100_000 / kdf: hkdf on capped edge runtimes (e.g. Cloudflare Workers 100,000 cap)."
+      },
+      {
+        "name": "options.maxSaltDerivations (arg 2)",
+        "type": "number",
+        "description": "Batch PBKDF2 salt-derivation DoS cap (DEFAULT_MAX_SALT_DERIVATIONS = 5 in strict: true, 20 in non-strict; throws ERR_KDF_SALT_LIMIT_EXCEEDED when multi-session/serverless passphrase salts exceed the budget)."
       }
     ],
     "methods": [
       {
         "name": "encrypt",
         "signature": "(data: any) => Promise<IEncryptedPayload>",
-        "description": "AES-GCM 256-bit encryption"
+        "description": "AES-GCM 256-bit encryption (rotate symmetric DEKs via keyrings and reencryptDataset well before 2^32 / ~4.29B invocations per key)"
       },
       {
         "name": "decrypt",
@@ -1313,7 +1323,7 @@
     ],
     "cachingSupported": true,
     "encryptionSupported": true,
-    "recipe": "import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'\n\nconst cipher = EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.AES_GCM, key: process.env.DATA_KEY!, kid: 'v1' })\n// Static constructor equivalent: CWebCryptoEncryptionProvider.create({ key: process.env.DATA_KEY!, kid: 'v1' })\nconst envelope = await cipher.encrypt({ sensitive: 'data' })"
+    "recipe": "import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'\n\nconst dek = Buffer.from(process.env.DATA_KEY_BASE64!, 'base64')\nconst cipher = EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.AES_GCM, key: dek, kid: 'v1' })\n// Static constructor equivalent: CWebCryptoEncryptionProvider.create({ key: dek, kid: 'v1' })\nconst envelope = await cipher.encrypt({ sensitive: 'data' })"
   },
   "CECDHEncryptionProvider": {
     "name": "CECDHEncryptionProvider",
@@ -1387,7 +1397,7 @@
     ],
     "cachingSupported": true,
     "encryptionSupported": true,
-    "recipe": "import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'\n\nconst nodeCipher = EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.NODE_CRYPTO, key: process.env.KEY! })\n// Static constructor equivalent: CNodeCryptoEncryptionProvider.create({ key: process.env.KEY!, kid: 'v1' })\nconst envelope = nodeCipher.encryptSync(payload)"
+    "recipe": "import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'\n\nconst dek = Buffer.from(process.env.DATA_KEY_BASE64!, 'base64')\nconst nodeCipher = EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.NODE_CRYPTO, key: dek, kid: 'v1' })\n// Static constructor equivalent: CNodeCryptoEncryptionProvider.create({ key: dek, kid: 'v1' })\nconst envelope = nodeCipher.encryptSync(payload)"
   },
   "CKeyManager": {
     "name": "CKeyManager",

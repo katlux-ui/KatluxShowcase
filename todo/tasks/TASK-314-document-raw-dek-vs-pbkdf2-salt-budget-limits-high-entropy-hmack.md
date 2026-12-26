@@ -1,6 +1,6 @@
 # [TASK-314] Document raw DEK vs PBKDF2 salt-budget limits, high-entropy hmacKey requirement, and GCM rotation bounds (docs, skills, MCP)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: docs (`apps/showcase/pages/**`, `packages/katlux-mcp-helper/**`, `.agents/skills/**`)
@@ -8,6 +8,8 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-25T22:43:12.827Z
+- **Updated**: 2026-12-26
+- **Closed At**: 2026-12-26T00:37:09.246Z
 
 ---
 
@@ -30,11 +32,17 @@ Passing a passphrase string with `kdf: 'pbkdf2'` directly to row or datatable fi
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
 
-- [ ] Quick-start and row/datatable encryption recipes across showcase pages, MCP manifests, and skill files recommend raw 32-byte binary DEKs/ADEKs (Uint8Array, Buffer, or unwrapped CryptoKey) for record encryption and reserve PBKDF2 for user-passphrase KEK derivation
-- [ ] Docs, skills, and MCP manifests explain the batch PBKDF2 salt-derivation DoS budget (DEFAULT_MAX_SALT_DERIVATIONS = 5 in strict mode, 20 in non-strict mode, ERR_KDF_SALT_LIMIT_EXCEEDED) and how multi-session/serverless passphrase salts trigger it on datatable pages
-- [ ] Docs, skills, and MCP manifests state that blind-index hmacKey must be a cryptographically random 256-bit secret (not a human passphrase) due to deterministic static-salt derivation, and document the AES-GCM 2^32 (~4.29B) invocation rotation bound per symmetric DEK
-- [ ] MCP manifests are rebuilt cleanly via npm --workspace=@katlux/mcp-helper run build:manifests
-- [ ] No internal task/bug/debt/RFC IDs or todo/ paths appear in any public documentation, manifest, skill, or test file
-- [ ] npm run ai:check passes
+Updated showcase docs (CWebCryptoEncryptionProvider, CNodeCryptoEncryptionProvider, EncryptionProviderFactory, EEncryptionAlgorithm, IProviderEncryptionOptions, IKDFOptions, blind-index-search, EncryptionLocalProvidersTab), MCP manifests (providersManifest.mjs, composablesManifest.mjs, encryption.manifest.json + rebuilt generated manifests via `npm --workspace=@katlux/mcp-helper run build:manifests`), and katlux-providers skill files (encryption.md, encryption-symmetric.md, encryption-field-level.md, encryption-threat-model.md). Verified with `npm run ai:check` (0 errors across all 13 targets) and `npx vitest run tests/pages/providers.test.ts packages/katlux-providers/tests/EncryptionProvider/TASK-134-key-validation-and-routing.spec.ts` (25/25 passed).
+
+---
+
+## 4. Acceptance Criteria
+
+- [x] Quick-start and row/datatable encryption recipes across showcase pages, MCP manifests, and skill files recommend raw 32-byte binary DEKs/ADEKs (Uint8Array, Buffer, or unwrapped CryptoKey) for record encryption and reserve PBKDF2 for user-passphrase KEK derivation
+- [x] Docs, skills, and MCP manifests explain the batch PBKDF2 salt-derivation DoS budget (DEFAULT_MAX_SALT_DERIVATIONS = 5 in strict mode, 20 in non-strict mode, ERR_KDF_SALT_LIMIT_EXCEEDED) and how multi-session/serverless passphrase salts trigger it on datatable pages
+- [x] Docs, skills, and MCP manifests state that blind-index hmacKey must be a cryptographically random 256-bit secret (not a human passphrase) due to deterministic static-salt derivation, and document the AES-GCM 2^32 (~4.29B) invocation rotation bound per symmetric DEK
+- [x] MCP manifests are rebuilt cleanly via npm --workspace=@katlux/mcp-helper run build:manifests
+- [x] No internal task/bug/debt/RFC IDs or todo/ paths appear in any public documentation, manifest, skill, or test file
+- [x] npm run ai:check passes

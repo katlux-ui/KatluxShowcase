@@ -66,7 +66,8 @@ KTabs
 							td
 								code 'pbkdf2' | 'hkdf'
 							td Required
-							td Derivation strategy. Use #[code pbkdf2] for human passwords; #[code hkdf] for machine/database secrets.
+							td
+								| Derivation strategy. Reserve #[code pbkdf2] for Key Encryption Keys (KEKs) derived from human passphrases (e.g. via #[code CKeyManager.deriveAuthAndEncryptionKeys]); use #[code hkdf] for high-entropy machine secrets. For row, field, and datatable record encryption, supply a raw 32-byte binary DEK (#[code Uint8Array]/#[code Buffer]) or unwrapped #[code CryptoKey] ADEK instead of direct passphrase PBKDF2 to avoid multi-session/serverless salt-budget limits (#[code DEFAULT_MAX_SALT_DERIVATIONS = 5] in #[code strict: true], #[code 20] in non-strict -> #[code ERR_KDF_SALT_LIMIT_EXCEEDED]).
 						tr
 							td salt
 							td

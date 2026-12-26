@@ -49,9 +49,14 @@
 ## 4. Production Secret Hygiene & Runtime Configuration
 
 - **Never Hardcode Secrets**: Passphrases, symmetric keys, and private keys must never be hardcoded into frontend bundles or repository source files.
+- **DEKs vs. KEKs (Raw 32-Byte Keys for Record Encryption)**:
+  - **Row, Field & Datatable Encryption**: Always pass a raw 32-byte binary Data Encryption Key (`Uint8Array` / `Buffer`) or an unwrapped non-extractable `CryptoKey` ADEK (`CKeyManager.generateAccountDataKey` / `unwrapAccountKeyForUser`). Do **not** pass a passphrase string with `kdf: 'pbkdf2'` directly to row/datatable encryption: every new provider instance (browser sessions, serverless cold starts, or `perRowSalt: true` migrations) generates a new random 16-byte salt, which trips the batch PBKDF2 salt-derivation DoS guard (`DEFAULT_MAX_SALT_DERIVATIONS = 5` in `strict: true`, `20` in non-strict -> `ERR_KDF_SALT_LIMIT_EXCEEDED`) and causes multi-second CPU latency on 25–50 row pages.
+  - **User Passphrase KEK Derivation**: Reserve PBKDF2 (`CKeyManager.deriveAuthAndEncryptionKeys`) for deriving Key Encryption Keys (KEKs) that wrap/unwrap user keypairs or tenant ADEKs.
+  - **High-Entropy 256-Bit `hmacKey`**: Always provision blind-index `hmacKey` as a cryptographically random 256-bit secret (never a human passphrase) because deterministic string `hmacKey` derivation uses a static domain salt (`katlux-blind-index-salt-v1`).
+  - **AES-GCM Rotation Bound**: Rotate symmetric AES-GCM DEKs via keyrings and `reencryptDataset` well before $2^{32}$ (~4.29 billion) random-IV field encryptions per key (NIST SP 800-38D).
 - **Dynamic Key Resolution**:
-  - **Server & SSR**: Use server-only Nuxt `useRuntimeConfig()` (never `useRuntimeConfig().public`, which is serialized to every visitor's browser) or environment variables (`process.env.DATA_KEY`).
-  - **Interactive & Multi-Tenant**: Pass an asynchronous key getter callback `key: async () => await fetchSessionKey()` to dynamically retrieve keys from an authenticated session or secure KMS ceremony.
+  - **Server & SSR**: Use server-only Nuxt `useRuntimeConfig()` (never `useRuntimeConfig().public`, which is serialized to every visitor's browser) or environment variables decoded to a 32-byte `Buffer` (e.g. `Buffer.from(process.env.DATA_KEY_BASE64!, 'base64')`).
+  - **Interactive & Multi-Tenant**: Pass an asynchronous key getter callback `key: async () => await fetchUnwrappedTenantDek()` to dynamically retrieve unwrapped `CryptoKey` ADEKs or 32-byte DEKs from an authenticated session or secure KMS ceremony.
   - **Showcase & Local Sandbox**: Use centralized demo constants via `apps/showcase/config/demoCrypto.ts` or runtime generated ephemeral keys (`generateEphemeralTenantKey()`).
 
 ---

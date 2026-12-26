@@ -79,17 +79,18 @@ export interface IProviderEncryptionOptions {
   searchIndex?: boolean       // Enables HMAC-SHA256 blind index and trigram search index on encrypted fields
   decryptedCache?: boolean    // default: false. Enables in-memory decrypted row cache for local filtering without blind index
   preEncrypted?: boolean      // Set to true if API endpoints return pre-encrypted ciphertext envelopes; enables in-memory index decryption
-  hmacKey?: TKeyProvider      // Dedicated HMAC key required when searchIndex is enabled (ERR_BIDX_MISSING_HMAC_KEY if omitted; ERR_BIDX_KEY_REUSE_FORBIDDEN if identical to encryption key)
+  hmacKey?: TKeyProvider      // Dedicated cryptographically random 256-bit HMAC key required when searchIndex is enabled (ERR_BIDX_MISSING_HMAC_KEY if omitted; ERR_BIDX_KEY_REUSE_FORBIDDEN if identical to encryption key; never use a human passphrase due to static salt 'katlux-blind-index-salt-v1')
   rangeBuckets?: Record<string, TRangeBucketConfig> // Deterministic shadow-bucket range index config
   allowSensitiveBucket?: boolean // Explicit opt-in required for rangeBuckets on high-sensitivity PII fields
   rangeBucketPolicy?: IRangeBucketPolicyOverride // Schema/configuration-driven explicit classification (requireClassification default: true), minimum width, bucket count, date granularity, and language-independent fieldPolicies
   algorithm?: TProviderEncryptionAlgorithm // strict type-safe algorithm (EEncryptionAlgorithm enum or canonical string literal; default: EEncryptionAlgorithm.AES_GCM)
   customProvider?: IEncryptionProvider  // Custom cipher adapter (e.g. CRSA, CECDH, AES-CBC)
-  kdf?: 'none' | 'pbkdf2' | 'hkdf'  // Key derivation strategy:
-                              // - 'pbkdf2': Recommended for human passphrases/passwords (OWASP recommended rounds)
+  kdf?: 'none' | 'pbkdf2' | 'hkdf'  // Key derivation strategy for string keys (raw 32-byte DEKs and CryptoKeys bypass KDF automatically):
+                              // - 'pbkdf2': Reserve for user-passphrase KEK derivation (CKeyManager.deriveAuthAndEncryptionKeys), not direct row/datatable encryption
                               // - 'hkdf': For high-entropy IKM / subkey derivation (warns if used with string passwords)
-                              // - 'none': When supplying pre-derived 256-bit raw keys, Buffers, or CryptoKeys
+                              // - 'none': Decryption-only legacy opt-in (raw 32-byte keys, Buffers, and CryptoKeys bypass KDF without setting kdf: 'none')
   kdfIterations?: number      // PBKDF2 rounds (default: 600,000 per OWASP, enforced [1,000, maxAllowedIterations (1,000,000)] — throws ERR_INSUFFICIENT_KDF_ITERATIONS / ERR_EXCESSIVE_KDF_ITERATIONS; also forwarded to CSearchIndex)
+  maxSaltDerivations?: number // Batch PBKDF2 salt-derivation DoS cap (DEFAULT_MAX_SALT_DERIVATIONS = 5 in strict: true, 20 in non-strict -> ERR_KDF_SALT_LIMIT_EXCEEDED)
   kdfHash?: 'SHA-256' | 'SHA-512' // KDF hash algorithm
   kdfSalt?: string | Uint8Array | ArrayBuffer // Optional static salt (random salt in envelope if omitted)
   publicKey?: CryptoKey       // Optional public key for asymmetric encryption
@@ -127,10 +128,11 @@ export interface IProviderEncryptionOptions {
 import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
 // Type-safe factory enforces strict canonical algorithm allow-list matching (fail-closed on unrecognized/non-canonical strings)
-// and automatically infers the concrete provider class:
+// and automatically infers the concrete provider class.
+// Use a raw 32-byte binary DEK (Uint8Array / Buffer) or unwrapped CryptoKey ADEK for row/record encryption:
 const cipher = EncryptionProviderFactory.create({
   algorithm: EEncryptionAlgorithm.AES_GCM,
-  key: process.env.DATA_KEY,
+  key: Buffer.from(process.env.DATA_KEY_BASE64!, 'base64'),
   kid: 'v1'
 })
 ```
@@ -144,7 +146,9 @@ const cipher = EncryptionProviderFactory.create({
 
 - **Memory Zeroization**: Intermediate plaintext byte buffers (`Uint8Array`, `Buffer`) are immediately zeroed in memory via `.fill(0)` within `finally` blocks.
 - **Session Cleanup (`clearKeys()` / `dispose()`)**: Calling `clearKeys()` or `dispose()` on any provider clears in-memory CryptoKeys, zeroes cached key buffers, and invalidates derived key caches upon user logout.
-- **KDF Policy & Cache Isolation**: `PBKDF2`/`HKDF` envelopes without a valid non-empty salt are rejected with `ERR_MISSING_KDF_SALT`, PBKDF2 iteration counts outside `[1,000, maxAllowedIterations]` throw `ERR_INSUFFICIENT_KDF_ITERATIONS` or `ERR_EXCESSIVE_KDF_ITERATIONS` without silent clamping, and inbound decryption caches are strictly isolated from outbound encryption caches to prevent iteration downgrade or cache poisoning.
+- **KDF Policy, Salt-Derivation DoS Budget & Cache Isolation**: `PBKDF2`/`HKDF` envelopes without a valid non-empty salt are rejected with `ERR_MISSING_KDF_SALT`, PBKDF2 iteration counts outside `[1,000, maxAllowedIterations]` throw `ERR_INSUFFICIENT_KDF_ITERATIONS` or `ERR_EXCESSIVE_KDF_ITERATIONS` without silent clamping, and inbound decryption caches are strictly isolated from outbound encryption caches to prevent iteration downgrade or cache poisoning. Batch decryption also enforces a PBKDF2 distinct-salt DoS cap (`DEFAULT_MAX_SALT_DERIVATIONS = 5` in `strict: true` mode, `20` in non-strict mode, configurable via `maxSaltDerivations`), throwing `ERR_KDF_SALT_LIMIT_EXCEEDED` when exceeded. Because passing a passphrase with `kdf: 'pbkdf2'` directly to row encryption generates a distinct random 16-byte salt per provider instance (browser sessions, serverless cold starts, or `perRowSalt: true` migrations), always use raw 32-byte binary DEKs (`Uint8Array`/`Buffer`) or unwrapped non-extractable `CryptoKey` ADEKs for row/datatable encryption and reserve PBKDF2 for user-passphrase KEK derivation (`CKeyManager.deriveAuthAndEncryptionKeys`).
+- **High-Entropy 256-Bit `hmacKey` Requirement**: Deterministic blind-index string derivation uses a constant domain salt (`katlux-blind-index-salt-v1`). Always provision `hmacKey` as a cryptographically random 256-bit secret (32-byte `Uint8Array`/`Buffer`, high-entropy random secret, or pre-imported HMAC `CryptoKey`) — never a human-chosen passphrase, which would be vulnerable to offline dictionary attacks if a database dump leaks.
+- **AES-GCM 96-Bit Random IV Rotation Bound (NIST SP 800-38D)**: Rotate symmetric AES-GCM DEKs via keyrings (`keys` / `activeKid`) and `reencryptDataset` well before $2^{32}$ (~4.29 billion) field encryptions per key.
 - **SSR Confidentiality Guard**: With `decryptOnSSR: false` (default zero-trust setting), sensitive payloads remain as encrypted envelopes in server memory and HTML hydration strings.
 
 ---

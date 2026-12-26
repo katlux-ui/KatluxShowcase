@@ -22,24 +22,28 @@ Standard native Web Crypto implementation using AES-GCM with a 128-bit authentic
 > [!TIP]
 > **Canonical Factory Pattern (`EncryptionProviderFactory`)**: Prefer `EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.*, ... })` (or named factories `.aesGcm()`, `.aesCbc()`, `.node()`, or class static constructors like `CWebCryptoEncryptionProvider.create(options)`). `algorithm` is strictly typed (`EEncryptionAlgorithm` / `TProviderEncryptionAlgorithm`) and infers the concrete provider class return type. If using `new CWebCryptoEncryptionProvider(key, options)`, always pass `key` as the **first argument**; passing an options object as `key` throws `ERR_INVALID_KEY_TYPE`.
 
-### Basic Usage
+### Basic Usage (Raw 32-Byte DEK / Unwrapped `CryptoKey` ADEK)
 ```ts
 import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
+// Recommended for row, field, and datatable encryption:
+// Supply a raw 32-byte binary DEK (Uint8Array / Buffer) or an unwrapped non-extractable CryptoKey ADEK.
+// Raw 32-byte keys and CryptoKeys bypass KDF automatically (zero PBKDF2 overhead & zero salt-budget usage).
+// Reserve PBKDF2 for user-passphrase KEK derivation via CKeyManager.deriveAuthAndEncryptionKeys.
+const dek = Buffer.from(process.env.DATA_KEY_BASE64!, 'base64') // or unwrapped CryptoKey ADEK on the client
+
 const cipher = EncryptionProviderFactory.create({
   algorithm: EEncryptionAlgorithm.AES_GCM,
-  // Server-side: use process.env.DATA_KEY or server-only useRuntimeConfig().dataEncryptionKey (never runtimeConfig.public).
-  // Client-side: use an async session/KMS callback, e.g. async () => await fetchSessionKey()
-  key: () => useRuntimeConfig().dataEncryptionKey, // server-only runtimeConfig, process.env.DATA_KEY, or client session callback
-  kid: 'tenant-v1',
-  kdf: 'pbkdf2', // 'pbkdf2' or 'hkdf' for derivation (raw 256-bit keys bypass KDF; 'none' is decryption-only with allowInsecureKdf: true)
-  kdfIterations: 600000
+  // Server-side: decode a 32-byte Buffer from server-only useRuntimeConfig() or process.env (never runtimeConfig.public).
+  // Client-side: return an unwrapped non-extractable CryptoKey ADEK or 32-byte Uint8Array from an async session/KMS callback.
+  key: () => useAuth().getUnwrappedAccountDataKey(), // or dek on the server
+  kid: 'tenant-v1'
 })
 
 // Shorthand static factory / static constructor / 2-arg constructor equivalents:
-// const cipher = EncryptionProviderFactory.aesGcm({ key: process.env.DATA_KEY, kid: 'tenant-v1', kdf: 'pbkdf2', kdfIterations: 600000 })
-// const cipher = CWebCryptoEncryptionProvider.create({ key: process.env.DATA_KEY, kid: 'tenant-v1', kdf: 'pbkdf2', kdfIterations: 600000 })
-// const cipher = new CWebCryptoEncryptionProvider(process.env.DATA_KEY, { kid: 'tenant-v1', kdf: 'pbkdf2', kdfIterations: 600000 })
+// const cipher = EncryptionProviderFactory.aesGcm({ key: dek, kid: 'tenant-v1' })
+// const cipher = CWebCryptoEncryptionProvider.create({ key: dek, kid: 'tenant-v1' })
+// const cipher = new CWebCryptoEncryptionProvider(dek, { kid: 'tenant-v1' })
 
 // Encrypt arbitrary object, array, or string:
 const envelope = await cipher.encrypt({ ssn: '123-45-6789', salary: 150000 })
@@ -49,10 +53,13 @@ const data = await cipher.decrypt(envelope)
 ```
 
 > [!IMPORTANT]
-> **Production Key Security**: Never hardcode secret passphrases or keys in frontend bundles, source code, or `useRuntimeConfig().public` (which is sent to every browser). Always source credentials dynamically from server-only runtime config (`useRuntimeConfig().dataEncryptionKey`) / environment variables (`process.env`), KMS key agreement, authenticated sessions, or interactive user prompts.
+> **Production Key Security**: Never hardcode secret passphrases or keys in frontend bundles, source code, or `useRuntimeConfig().public` (which is sent to every browser). Always source credentials dynamically from server-only runtime config (`useRuntimeConfig()`) / environment variables (`process.env`), KMS key agreement, authenticated sessions, or interactive user prompts.
 
-> [!NOTE]
-> **PBKDF2 Iteration Recommendations (`kdfIterations`, No Hardcoded Edge Limit)**: `kdfIterations` defaults to `600,000` (OWASP recommendation for browser E2EE and standard servers) and is validated within `[1,000, maxAllowedIterations (1,000,000)]` without silent clamping (`ERR_INSUFFICIENT_KDF_ITERATIONS` / `ERR_EXCESSIVE_KDF_ITERATIONS`). Saltless `PBKDF2`/`HKDF` envelopes are rejected with `ERR_MISSING_KDF_SALT`, and inbound decryption caches are strictly isolated from outbound encryption caches. `@katlux/providers` does not hardcode an edge limit: if the developer specifies no custom requirements, use `600,000` for browsers/standard servers and recommend `kdfIterations: 100_000` (respected even when `kdf` is omitted), `kdf: 'hkdf'`, or a raw 32-byte key / `CryptoKey` on constrained edge runtimes (such as Cloudflare Workers capped at `100,000`), while developers with capable server/serverless environments can configure any supported count.
+> [!WARNING]
+> **Raw 32-Byte DEKs vs. PBKDF2 Salt-Derivation DoS Budget (`maxSaltDerivations` -> `ERR_KDF_SALT_LIMIT_EXCEEDED`)**:
+> - **Reserve PBKDF2 for KEKs, not row encryption**: Use `CKeyManager.deriveAuthAndEncryptionKeys` (PBKDF2) to derive a Key Encryption Key (KEK) from a human passphrase, then unwrap a 32-byte Data Encryption Key (DEK / ADEK) for encrypting database rows and datatable fields.
+> - **Why direct passphrase PBKDF2 breaks multi-session / serverless datatable pages**: Passing a passphrase string with `kdf: 'pbkdf2'` directly to row encryption causes every new provider instance (browser sessions, serverless cold starts, or `perRowSalt: true` migrations) to generate a distinct random 16-byte salt. Batch decryption enforces a PBKDF2 DoS budget of **`DEFAULT_MAX_SALT_DERIVATIONS = 5`** distinct uncached salts in `strict: true` mode (and **`20`** in non-strict mode, configurable via `maxSaltDerivations`), rejecting overflow with **`ERR_KDF_SALT_LIMIT_EXCEEDED`**. Once a dataset spans more than 5 sessions (`strict: true`) or 20 sessions (non-strict), decrypting a single 25–50 row datatable page trips `ERR_KDF_SALT_LIMIT_EXCEEDED` and incurs multi-second CPU latency deriving millions of PBKDF2 rounds.
+> - **Edge / Serverless `kdfIterations` (No Hardcoded Limit)**: `kdfIterations` defaults to `600,000` (enforced `[1,000, maxAllowedIterations (1,000,000)]` without silent clamping; saltless `PBKDF2`/`HKDF` envelopes throw `ERR_MISSING_KDF_SALT`; inbound decryption caches are strictly isolated from outbound encryption caches). On constrained edge runtimes capped at `100,000` PBKDF2 rounds (e.g., Cloudflare Workers), prefer raw 32-byte DEKs / `CryptoKey` instances, `kdf: 'hkdf'` (for high-entropy secrets), or `kdfIterations: 100_000`.
 
 ---
 
@@ -63,16 +70,16 @@ Combines AES-CBC-256 with HMAC-SHA-256 in a secure **Encrypt-then-MAC** construc
 ```ts
 import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
+const legacyDek = Buffer.from(process.env.LEGACY_CIPHER_KEY_BASE64!, 'base64')
 const cbcCipher = EncryptionProviderFactory.create({
   algorithm: EEncryptionAlgorithm.AES_CBC,
-  key: process.env.LEGACY_CIPHER_KEY,
-  kid: 'legacy-v1',
-  kdf: 'pbkdf2'
+  key: legacyDek,
+  kid: 'legacy-v1'
 })
 
 // Shorthand / static constructor equivalents:
-// const cbcCipher = EncryptionProviderFactory.aesCbc({ key: process.env.LEGACY_CIPHER_KEY, kid: 'legacy-v1', kdf: 'pbkdf2' })
-// const cbcCipher = CWebCryptoAESCBCProvider.create({ key: process.env.LEGACY_CIPHER_KEY, kid: 'legacy-v1', kdf: 'pbkdf2' })
+// const cbcCipher = EncryptionProviderFactory.aesCbc({ key: legacyDek, kid: 'legacy-v1' })
+// const cbcCipher = CWebCryptoAESCBCProvider.create({ key: legacyDek, kid: 'legacy-v1' })
 
 const envelope = await cbcCipher.encrypt('sensitive-data')
 const decrypted = await cbcCipher.decrypt(envelope)
@@ -88,16 +95,18 @@ Synchronous, zero-microtask AES-GCM encryption using native `node:crypto`. 100% 
 ```ts
 import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
+// Decode a raw 32-byte Buffer DEK so serverless cold starts bypass PBKDF2 and salt-budget caps.
 // Return type is inferred directly as CNodeCryptoEncryptionProvider (no cast required):
+const serverDek = Buffer.from(process.env.SERVER_ENCRYPTION_KEY_BASE64!, 'base64')
 const nodeCipher = EncryptionProviderFactory.create({
   algorithm: EEncryptionAlgorithm.NODE_CRYPTO,
-  key: process.env.SERVER_ENCRYPTION_KEY,
+  key: serverDek,
   kid: 'server-v1'
 })
 
 // Shorthand / static constructor equivalents:
-// const nodeCipher = EncryptionProviderFactory.node({ key: process.env.SERVER_ENCRYPTION_KEY, kid: 'server-v1' })
-// const nodeCipher = CNodeCryptoEncryptionProvider.create({ key: process.env.SERVER_ENCRYPTION_KEY, kid: 'server-v1' })
+// const nodeCipher = EncryptionProviderFactory.node({ key: serverDek, kid: 'server-v1' })
+// const nodeCipher = CNodeCryptoEncryptionProvider.create({ key: serverDek, kid: 'server-v1' })
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
@@ -108,6 +117,7 @@ export default defineEventHandler(async (event) => {
 ```
 
 - **Strict IV & Tag Enforcement**: All AES-GCM decryption paths (`CWebCryptoEncryptionProvider`, `CNodeCryptoEncryptionProvider`, `CRSAEncryptionProvider`, and `CECDHEncryptionProvider`) strictly enforce a 12-byte (96-bit) IV (`iv.byteLength === 12`) and a 16-byte (128-bit) GCM authentication tag, rejecting non-12-byte IVs and truncated tags (e.g. 12, 8, or 4 bytes).
+- **AES-GCM 96-Bit Random IV Rotation Bound (NIST SP 800-38D)**: Rotate symmetric AES-GCM DEKs via keyrings (`keys` / `activeKid`) and `reencryptDataset` well before $2^{32}$ (~4.29 billion) field encryptions per key to keep random 96-bit IV collision probability within NIST SP 800-38D bounds.
 
 ---
 
