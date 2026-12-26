@@ -10,7 +10,7 @@
 - **Primary Objective**: Provide robust **End-to-End Encryption (E2EE)** to prevent catastrophic server-side data leaks (database dumps, cloud infrastructure compromises, rogue backend admin access). In multi-tenant, multi-user SaaS architectures, all GDPR-protected and sensitive data is stored and relayed exclusively as ciphertext envelopes (`__encrypted: true`).
 - **Multi-User Role-Based Key Sharing**: Users with appropriate roles (defined in database permissions) can encrypt and decrypt shared tenant data. Roles may contain symmetric keys or wrapped/encrypted keys. Keys may exist in memory or be wrapped for secure transport across the network to client sessions.
 - **Asymmetric Sender Authenticity Boundary**: Hybrid asymmetric ciphers (`CRSAEncryptionProvider`, `CECDHEncryptionProvider`) provide **recipient confidentiality** (only the holder of the recipient private key can decrypt), but do **not** provide sender authenticity on their own—anyone possessing the recipient public key can encrypt envelopes. In multi-user multi-tenant architectures where write authenticity must be strictly enforced, pair asymmetric encryption with ECDSA sender signatures (`senderSigningPrivateKey` / `senderVerifyPublicKey` — which fail closed by default whenever `senderVerifyPublicKey` is configured, binding AAD, recipient, and freshness) or symmetric tenant role keys (`AES-GCM`).
-- **Explicit Non-Goals (Client Endpoint Security)**: The encryption system does **not** protect against client-side compromise (OS-level trojans, hardware keyloggers, screen grabbers, or malicious browser extensions). Once data is legitimately decrypted in client DOM/memory for the authorized user to view, local endpoint security is the user's/device owner's responsibility.
+- **Explicit Non-Goals (Client Endpoint Security & Web-Origin JS Integrity)**: The encryption system does **not** protect against client-side compromise (OS-level trojans, hardware keyloggers, screen grabbers, or malicious browser extensions) or a compromised server/CDN serving tampered web-origin JavaScript bundles. Once data is legitimately decrypted in client DOM/memory for the authorized user to view, local endpoint security is the user's/device owner's responsibility; mitigate browser bundle tampering with strict CSP, Subresource Integrity (SRI), audited deployments, or native clients where host-compromise resistance is required.
 
 ---
 
@@ -79,17 +79,18 @@ export interface IProviderEncryptionOptions {
   searchIndex?: boolean       // Enables HMAC-SHA256 blind index and trigram search index on encrypted fields
   decryptedCache?: boolean    // default: false. Enables in-memory decrypted row cache for local filtering without blind index
   preEncrypted?: boolean      // Set to true if API endpoints return pre-encrypted ciphertext envelopes; enables in-memory index decryption
-  hmacKey?: TKeyProvider      // Dedicated HMAC key required when searchIndex is enabled (ERR_BIDX_MISSING_HMAC_KEY if omitted; ERR_BIDX_KEY_REUSE_FORBIDDEN if identical to encryption key)
+  hmacKey?: TKeyProvider      // Dedicated cryptographically random 256-bit HMAC key required when searchIndex is enabled (ERR_BIDX_MISSING_HMAC_KEY if omitted; ERR_BIDX_KEY_REUSE_FORBIDDEN if identical to encryption key; never use a human passphrase due to static salt 'katlux-blind-index-salt-v1')
   rangeBuckets?: Record<string, TRangeBucketConfig> // Deterministic shadow-bucket range index config
   allowSensitiveBucket?: boolean // Explicit opt-in required for rangeBuckets on high-sensitivity PII fields
   rangeBucketPolicy?: IRangeBucketPolicyOverride // Schema/configuration-driven explicit classification (requireClassification default: true), minimum width, bucket count, date granularity, and language-independent fieldPolicies
   algorithm?: TProviderEncryptionAlgorithm // strict type-safe algorithm (EEncryptionAlgorithm enum or canonical string literal; default: EEncryptionAlgorithm.AES_GCM)
   customProvider?: IEncryptionProvider  // Custom cipher adapter (e.g. CRSA, CECDH, AES-CBC)
-  kdf?: 'none' | 'pbkdf2' | 'hkdf'  // Key derivation strategy:
-                              // - 'pbkdf2': Recommended for human passphrases/passwords (OWASP recommended rounds)
+  kdf?: 'none' | 'pbkdf2' | 'hkdf'  // Key derivation strategy for string keys (raw 32-byte DEKs and CryptoKeys bypass KDF automatically):
+                              // - 'pbkdf2': Reserve for user-passphrase KEK derivation (CKeyManager.deriveAuthAndEncryptionKeys), not direct row/datatable encryption
                               // - 'hkdf': For high-entropy IKM / subkey derivation (warns if used with string passwords)
-                              // - 'none': When supplying pre-derived 256-bit raw keys, Buffers, or CryptoKeys
+                              // - 'none': Decryption-only legacy opt-in (raw 32-byte keys, Buffers, and CryptoKeys bypass KDF without setting kdf: 'none')
   kdfIterations?: number      // PBKDF2 rounds (default: 600,000 per OWASP, enforced [1,000, maxAllowedIterations (1,000,000)] — throws ERR_INSUFFICIENT_KDF_ITERATIONS / ERR_EXCESSIVE_KDF_ITERATIONS; also forwarded to CSearchIndex)
+  maxSaltDerivations?: number // Batch PBKDF2 salt-derivation DoS cap (DEFAULT_MAX_SALT_DERIVATIONS = 5 in strict: true, 20 in non-strict -> ERR_KDF_SALT_LIMIT_EXCEEDED)
   kdfHash?: 'SHA-256' | 'SHA-512' // KDF hash algorithm
   kdfSalt?: string | Uint8Array | ArrayBuffer // Optional static salt (random salt in envelope if omitted)
   publicKey?: CryptoKey       // Optional public key for asymmetric encryption
@@ -127,10 +128,11 @@ export interface IProviderEncryptionOptions {
 import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
 // Type-safe factory enforces strict canonical algorithm allow-list matching (fail-closed on unrecognized/non-canonical strings)
-// and automatically infers the concrete provider class:
+// and automatically infers the concrete provider class.
+// Use a raw 32-byte binary DEK (Uint8Array / Buffer) or unwrapped CryptoKey ADEK for row/record encryption:
 const cipher = EncryptionProviderFactory.create({
   algorithm: EEncryptionAlgorithm.AES_GCM,
-  key: process.env.DATA_KEY,
+  key: Buffer.from(process.env.DATA_KEY_BASE64!, 'base64'),
   kid: 'v1'
 })
 ```
@@ -144,18 +146,24 @@ const cipher = EncryptionProviderFactory.create({
 
 - **Memory Zeroization**: Intermediate plaintext byte buffers (`Uint8Array`, `Buffer`) are immediately zeroed in memory via `.fill(0)` within `finally` blocks.
 - **Session Cleanup (`clearKeys()` / `dispose()`)**: Calling `clearKeys()` or `dispose()` on any provider clears in-memory CryptoKeys, zeroes cached key buffers, and invalidates derived key caches upon user logout.
-- **KDF Policy & Cache Isolation**: `PBKDF2`/`HKDF` envelopes without a valid non-empty salt are rejected with `ERR_MISSING_KDF_SALT`, PBKDF2 iteration counts outside `[1,000, maxAllowedIterations]` throw `ERR_INSUFFICIENT_KDF_ITERATIONS` or `ERR_EXCESSIVE_KDF_ITERATIONS` without silent clamping, and inbound decryption caches are strictly isolated from outbound encryption caches to prevent iteration downgrade or cache poisoning.
+- **KDF Policy, Salt-Derivation DoS Budget & Cache Isolation**: `PBKDF2`/`HKDF` envelopes without a valid non-empty salt are rejected with `ERR_MISSING_KDF_SALT`, PBKDF2 iteration counts outside `[1,000, maxAllowedIterations]` throw `ERR_INSUFFICIENT_KDF_ITERATIONS` or `ERR_EXCESSIVE_KDF_ITERATIONS` without silent clamping, and inbound decryption caches are strictly isolated from outbound encryption caches to prevent iteration downgrade or cache poisoning. Batch decryption also enforces a PBKDF2 distinct-salt DoS cap (`DEFAULT_MAX_SALT_DERIVATIONS = 5` in `strict: true` mode, `20` in non-strict mode, configurable via `maxSaltDerivations`), throwing `ERR_KDF_SALT_LIMIT_EXCEEDED` when exceeded. Because passing a passphrase with `kdf: 'pbkdf2'` directly to row encryption generates a distinct random 16-byte salt per provider instance (browser sessions, serverless cold starts, or `perRowSalt: true` migrations), always use raw 32-byte binary DEKs (`Uint8Array`/`Buffer`) or unwrapped non-extractable `CryptoKey` ADEKs for row/datatable encryption and reserve PBKDF2 for user-passphrase KEK derivation (`CKeyManager.deriveAuthAndEncryptionKeys`).
+- **High-Entropy 256-Bit `hmacKey` Requirement**: Deterministic blind-index string derivation uses a constant domain salt (`katlux-blind-index-salt-v1`). Always provision `hmacKey` as a cryptographically random 256-bit secret (32-byte `Uint8Array`/`Buffer`, high-entropy random secret, or pre-imported HMAC `CryptoKey`) — never a human-chosen passphrase, which would be vulnerable to offline dictionary attacks if a database dump leaks.
+- **AES-GCM 96-Bit Random IV Rotation Bound (NIST SP 800-38D)**: Rotate symmetric AES-GCM DEKs via keyrings (`keys` / `activeKid`) and `reencryptDataset` well before $2^{32}$ (~4.29 billion) field encryptions per key.
 - **SSR Confidentiality Guard**: With `decryptOnSSR: false` (default zero-trust setting), sensitive payloads remain as encrypted envelopes in server memory and HTML hydration strings.
 
 ---
 
-## 6. Blind Indexing Trust Models & Cryptographic Threat Analysis (BUG-034 / DEBT-028)
+## 6. Blind Indexing Trust Models & Cryptographic Threat Analysis
 
 ### Architectural Trust Models
 1. **End-to-End Zero-Plaintext (Client-Side Query Rewriting)**:
    - The client holds the dedicated HMAC search key (`hmacKey`).
    - The client computes HMAC blind index tokens locally using `rewriteEncryptedFilters` before query transmission.
    - The client transmits **only** opaque HMAC token hashes (`name_bidx = <hash>`) over the wire. The server queries encrypted index columns and never observes plaintext search terms.
+   - **Multi-User Client-Held `hmacKey` Oracle Boundary**: Because every authorized tenant user's browser session holds or can invoke `hmacKey` to compute search tokens, each authorized session functions as an **HMAC query oracle**:
+     - *Insider Enumeration Risk*: A malicious or compromised authorized tenant user who also obtains read access to ciphertext rows, companion `*_bidx`/`*_trigrams` columns, or API query endpoints can use their session's `hmacKey` oracle to test candidate plaintexts across other rows sharing that tenant `hmacKey`.
+     - *XSS Oracle on Non-Extractable `CryptoKey`s*: Importing `hmacKey` and DEKs with `extractable: false` prevents raw key export from DevTools, but an active XSS payload in the same web origin can still invoke `crypto.subtle.sign` / `rewriteEncryptedFilters` as a live HMAC oracle (and decrypt authorized records) for the duration of the active session.
+     - *Web-Origin JS Trust Boundary*: Browser-based E2EE assumes the integrity of the served JavaScript bundle (compromised CDN/origin JS can intercept keys or plaintext before encryption; pair with strict CSP, SRI, and audited releases, or native clients when host-compromise resistance is required).
 2. **Server-Side Blind Indexing (Protected Persistence)**:
    - The client transmits the search string to the server over HTTPS.
    - The server computes HMAC blind index tokens in memory and filters encrypted rows without decrypting records or persisting plaintext.
@@ -183,9 +191,10 @@ In enterprise cryptography, Searchable Symmetric Encryption (SSE) always introdu
     - For low-entropy columns with small sets of possible values (e.g. `gender` [M/F/O], `status` ['active', 'inactive'], `country`, boolean flags), an attacker does **not** need the HMAC secret key.
     - By comparing the relative frequencies of distinct token hashes against known real-world demographic or business distributions (e.g. 51% female vs 49% male, or 92% active vs 8% inactive), the attacker can map HMAC tokens back to plaintext with high confidence.
     - **CRITICAL PROHIBITION**: Never use blind indexing on low-cardinality, enum, boolean, or predictable dictionary fields.
-- **Trigram Tokens (Substring Search)**:
-  - Substring matching via character trigram sets leaks approximate term lengths and character co-occurrence patterns.
-  - An attacker observing trigram sets across rows can deduce language, spelling patterns, and common affixes.
+- **Trigram Tokens (Substring Search) & Auxiliary-Dataset Graph Reconstruction**:
+  - Substring matching via per-row `_trigrams` arrays leaks approximate term lengths and character co-occurrence graphs (trigram overlap and adjacency structure across rows).
+  - Even **without** `hmacKey`, an attacker holding a leaked database dump can statistically align per-row trigram co-occurrence graphs against auxiliary population datasets (e.g., public employee, customer, or voter directories) to reconstruct plaintext values or re-identify individuals.
+  - **CRITICAL GDPR ARTICLE 9 PROHIBITION**: **Never enable `trigramFields` or `rangeBuckets` on GDPR Article 9 special-category data** (medical/health records, biometric or genetic data, political opinions, religious or philosophical beliefs, trade-union membership, sexual orientation, or criminal/offence records). Store Art. 9 attributes strictly as pure unindexed **AES-256-GCM** envelope ciphertext.
   - UI client queries must enforce a minimum query threshold (≥ 3 characters) to avoid generating trivial or overly broad candidate sets.
 - **Deterministic Shadow-Bucket Range Index (Range Query Leakage)**:
   - Deterministic bucket tokens (`2026-Q1`, `50000-74999`) are stored alongside ciphertext. They do **not** provide zero-leakage guarantees: any observer with database read access learns bucket membership frequencies, relative order relations between records in different buckets, and distribution profiles (equivalent to coarse Order-Preserving Encryption / known SSE inference attacks).
@@ -204,7 +213,17 @@ In enterprise cryptography, Searchable Symmetric Encryption (SSE) always introdu
 | **Plaintext / Unencrypted** | Public IDs, system timestamps, foreign keys, non-sensitive categories (e.g. `id`, `created_at`, `status`, `role`) | Public / Any | Full SQL & AST query expressions (`=`, `!=`, `<`, `>`, `LIKE`, `IN`, Sorting, Grouping) | Zero confidentiality. Visible to storage admins, database dumps, and query logs. | **Use for operational metadata & relations**. Do not encrypt fields required for high-throughput relational joins or non-sensitive filters. |
 | **Standard AES-256-GCM Envelope Encryption** | Highly sensitive PII, passwords, private keys, medical notes, credit card CVVs, national IDs / document numbers / SSNs / tax IDs, phone numbers, rich text payloads | High or Low | None (direct ciphertext storage only; decrypted in client memory or authorized application layer) | Zero index leakage. Randomized IV/nonce ensures identical plaintexts yield completely different ciphertexts. Immune to frequency analysis and enumeration. | **Gold standard for confidential data**. Use whenever fields do not require server-side filtering, searching, or indexing. |
 | **Blind Index Equality Token (HMAC-SHA256)** | High-entropy, unguessable identifiers: `email`, random `uuid`, `external_token_id` | **High Entropy Only** | Exact match (`==`, `!=`, `IN`, `NOT IN`) via B-Tree index on `*_bidx` column | Deterministic token preserves equality and frequency distributions. Duplicates and recurring values are observable. | **Use strictly for exact lookups of high-entropy identifiers**. Always use a dedicated HMAC key separated from the DEK. Never apply to low-cardinality fields or structured/bounded IDs (national IDs, document numbers, SSNs, tax IDs, phone numbers) due to offline enumeration risk. |
-| **Trigram Substring Search** | Long, high-entropy textual strings requiring substring/contains queries: `full_name`, `address_line`, `company_name` | **High to Medium Entropy** | Substring / Contains search via GIN inverted index (`@>` array containment) on `*_trigrams` | Leaks approximate string length and character co-occurrence frequencies. | **Use with caution on high-entropy text**. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets. |
-| **Deterministic Shadow-Bucket Range Index (`RFC-001` / `TASK-031` / `DEBT-042` / `BUG-093`)** | Coarse dates (`created_at` by year/quarter), non-PII quantities, or compliance-approved broad bands | Low to Medium | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket tokens | **Not zero-leakage.** Reveals value frequency distributions, bucket order relations, and distribution profiles across buckets. | **Prohibited by default on high-sensitivity PII** (`ERR_RANGE_BUCKET_SENSITIVE_FIELD` on `salary`, `age`, `birthDate`, `dob`, `creditScore`, `ssn`). Leave sensitive PII unindexed (`AES-256-GCM`) or require `allowSensitiveBucket: true` + per-class floors; supply `knownBuckets` or domain bounds (`ERR_BUCKET_RANGE_UNBOUNDED`). |
+| **Trigram Substring Search** | Long, high-entropy non-Art. 9 textual strings requiring substring/contains queries: `full_name`, `address_line`, `company_name` | **High to Medium Entropy (No Art. 9)** | Substring / Contains search via GIN inverted index (`@>` array containment) on `*_trigrams` | Leaks approximate string length and character co-occurrence graphs, enabling statistical reconstruction against auxiliary population datasets (e.g. employee or voter directories) from a leaked dump without `hmacKey`. | **Prohibited on GDPR Art. 9 special-category data** (use pure unindexed `AES-256-GCM`). Enforce 3+ character minimum query length in client UI and never apply to small discrete enums. |
+| **Deterministic Shadow-Bucket Range Index** | Coarse non-sensitive dates (`created_at` by year/quarter), non-PII quantities, or compliance-approved broad bands | Low to Medium (No Art. 9) | Range queries (`>`, `<`, `>=`, `<=`, `BETWEEN`) on discretized bucket tokens | **Not IND-CPA / not zero-leakage.** Reveals value frequency distributions, bucket order relations, and distribution profiles across buckets. | **Prohibited on GDPR Art. 9 special-category data** and blocked by default on sensitive PII (`ERR_RANGE_BUCKET_SENSITIVE_FIELD` on `salary`, `age`, `birthDate`, `dob`, `creditScore`, `ssn`). Leave sensitive PII unindexed (`AES-256-GCM`) or require `allowSensitiveBucket: true` + per-class floors; supply `knownBuckets` or domain bounds (`ERR_BUCKET_RANGE_UNBOUNDED`). |
+
+---
+
+## 8. GDPR Compliance Posture Mapping (Art. 32, Art. 34(3)(a), Art. 17)
+
+| Katlux Storage Mode | GDPR Art. 32 (Security of Processing) | GDPR Art. 34(3)(a) (Breach Notification Safe Harbor) | GDPR Art. 17 (Right to Erasure & Immutable Backups) |
+| :--- | :--- | :--- | :--- |
+| **Pure Unindexed `AES-256-GCM` Envelopes** | Strong state-of-the-art authenticated encryption at rest and in transit; zero index leakage. **Mandatory for GDPR Art. 9 special-category data** (medical, biometric, political, religious, criminal records). | Strongest unintelligibility posture when keys remain uncompromised outside the breached database/server (supports Art. 34(3)(a) exemption from individual data-subject notification; controller DPO assessment and Art. 33 supervisory authority review still apply). | Per-tenant or per-data-subject ADEKs generated and wrapped via `CKeyManager` (`generateAccountDataKey`, `wrapAccountKeyForUser` / `wrapKey`) enable **crypto-shredding**: permanently destroying all wrapped ADEK copies renders encrypted records in immutable backups, WAL archives, and cold snapshots cryptographically unrecoverable. |
+| **Blind Index (`*_bidx`)** | **Pseudonymisation (Art. 4(5)), NOT anonymisation** under EDPB guidance — because the controller/authorized clients hold `hmacKey` and can re-link records, `*_bidx` tokens remain regulated personal data under GDPR. | Equality and frequency leakage can weaken unintelligibility claims if applied to low-cardinality or structured identifiers; restrict strictly to genuinely high-entropy unique identifiers. | Destroy both the wrapped ADEK and the tenant/subject `hmacKey` (or rotate and drop historical keyring entries) so archived `*_bidx` tokens cannot be re-queried. |
+| **Trigrams (`*_trigrams`) & Range Buckets (`*_bucket`)** | Pseudonymised search metadata with structural leakage (character co-occurrence graphs, approximate length, bucket ordering, distribution profiles). **Prohibited on Art. 9 special-category data.** | Auxiliary-dataset trigram graph reconstruction and bucket distribution profiling weaken or negate Art. 34(3)(a) safe-harbor claims on sensitive attributes. | Destroy wrapped ADEKs and `hmacKey`; note that structural trigram/bucket metadata in historical immutable backups retains statistical leakage until backup retention expires. |
 
 

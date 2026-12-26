@@ -123,7 +123,15 @@ KTabs
 						tr
 							td rowCount
 							td #[code Ref&lt;number&gt;]
-							td Total count of matching records across all pages
+							td Total count of matching records across all pages (upper-bound estimate while #[code isRowCountApproximate] is true)
+						tr
+							td isRowCountApproximate
+							td #[code Ref&lt;boolean&gt;]
+							td True while a server provider with encrypted candidate verification has not yet exhausted the candidate stream
+						tr
+							td rowCountMeta
+							td #[code Ref&lt;IRowCountMeta | null&gt;]
+							td Structured accuracy bounds (#[code accuracy], #[code verifiedCount], #[code upperBound], #[code hasMore], #[code refillCapped], #[code refillPagesFetched]) consumed by #[code KPagination], #[code KDatatable], and #[code KDataIterator]
 						tr
 							td loading
 							td #[code Ref&lt;boolean&gt;]

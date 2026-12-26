@@ -2442,6 +2442,12 @@
         "description": "Total record count (required for standalone mode without dataProvider)"
       },
       {
+        "name": "rowCountMeta",
+        "type": "IRowCountMeta | null",
+        "default": "undefined",
+        "description": "Structured accuracy metadata (accuracy, verifiedCount, upperBound, hasMore, refillCapped). Auto-read from dataProvider when connected; when accuracy === 'approximate', hides the fixed Last button, labels totals as N+, drives Next from hasMore, and shows Continue loading when refillCapped is true"
+      },
+      {
         "name": "maxVisiblePages",
         "type": "number",
         "default": "10",
@@ -2454,7 +2460,16 @@
         "description": "Optional URL query parameter name to synchronize the active page with the router (emits update:currentPage, update:modelValue, and change on URL navigation in controlled mode)"
       }
     ],
-    "slots": [],
+    "slots": [
+      {
+        "name": "#total",
+        "description": "Customizes the approximate (N+) / exact total count badge"
+      },
+      {
+        "name": "#refill-capped",
+        "description": "Customizes the Continue loading button shown when refillCapped is true"
+      }
+    ],
     "events": [
       {
         "name": "update:modelValue",
@@ -2471,6 +2486,10 @@
       {
         "name": "change",
         "description": "Emitted when page changes"
+      },
+      {
+        "name": "load-more",
+        "description": "Emitted when Continue loading is clicked on a capped refill (refillCapped: true)"
       }
     ],
     "example": "KPagination"

@@ -110,15 +110,6 @@ export function renderSingleConversationDetailView(selectedConv, allConversation
 	console.log(`  ${MAGENTA}↳ Output (Code):${RESET}     ${formatTokens(data.outputTokens)} tokens (${Math.round((data.outputTokens / data.totalTokens) * 100 || 0)}%)`)
 	console.log(`  ${YELLOW}↳ Reasoning/Think:${RESET}   ${formatTokens(reasoningTok)} tokens (${Math.round((reasoningTok / data.totalTokens) * 100 || 0)}%)\n`)
 
-	const billedOutput = data.outputTokens + reasoningTok
-	console.log(`${BOLD}Approximate Model Cost (multi-turn cumulative context):${RESET}`)
-	const geminiCost = ((cumulInput / 1_000_000) * 0.35 + (billedOutput / 1_000_000) * 1.05).toFixed(4)
-	const claudeCost = ((cumulInput / 1_000_000) * 3.00 + (billedOutput / 1_000_000) * 15.00).toFixed(4)
-	const gptCost = ((cumulInput / 1_000_000) * 2.50 + (billedOutput / 1_000_000) * 10.00).toFixed(4)
-	console.log(`  Gemini 1.5/2.0 Flash : ${GREEN}$${geminiCost}${RESET}`)
-	console.log(`  Claude 3.5 Sonnet    : ${YELLOW}$${claudeCost}${RESET}`)
-	console.log(`  GPT-4o               : ${CYAN}$${gptCost}${RESET}\n`)
-
 	if (data.userPrompts.length > 0) {
 		console.log(`${BOLD}Conversation Turns (${data.userPrompts.length} User Requests):${RESET}`)
 		const formatTurn = (p, idx, timeColor = DIM) => {

@@ -42,7 +42,10 @@
 								KButton(size="small" type="light" @click="retry") {{ t('Retry') }}
 					tr.empty-row(v-else-if="!isLoading && (!datatableItems || datatableItems.length === 0)")
 						td.empty-state(:colspan="totalColspan")
-							span(v-if="dpFilter?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
+							.k-refill-capped-state(v-if="props.dpRowCountMeta?.refillCapped && props.dpRowCountMeta?.hasMore")
+								span.k-refill-capped-message {{ t('More results may be available') }}
+								KButton(size="small" type="light" :aria-label="t('Continue loading more results')" @click="onLoadMore") {{ t('Continue loading') }}
+							span(v-else-if="dpFilter?.active") {{ props.emptyFilterStateText || t('No result found for filter') }}
 							span(v-else) {{ props.emptyStateText || t('No result') }}
 					tr.k-virtual-spacer.is-top(
 						v-if="props.virtualScroll && topSpacerHeight > 0"
@@ -103,9 +106,11 @@
 				:currentPage="props.currentPage"
 				:pageSize="props.effectivePageSize"
 				:totalItems="props.dpRowCount"
+				:rowCountMeta="props.dpRowCountMeta"
 				:urlPageParam="props.urlPageParam"
 				@update:currentPage="onUpdateCurrentPage"
 				@update:pageSize="onUpdatePageSize"
+				@load-more="onLoadMore"
 			)
 		.footer.virtual-footer(v-else-if="props.bulkActions && props.bulkActions.length > 0")
 			KBulkActions.bulk-actions(:bulkActions="props.bulkActions" :selectedRows="props.selectedRows" :selectAll="props.selectAll" :unselectedRows="props.unselectedRows" :totalCount="props.dpRowCount" :filter="props.activeFilter" :idKey="props.rowIdKey" :datasetRows="props.inMemoryDatasetRows")
@@ -113,7 +118,7 @@
 
 <script setup lang="ts">
 import { computed, useSlots } from 'vue'
-import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'
+import type { ADataProvider, IKDatatableAction, IRowCountMeta, TDataRow } from '@katlux/providers'
 import type { KDatatablePresetFilter, KDatatableSlot } from '@katlux/toolkit/types'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'
@@ -166,12 +171,15 @@ const props = withDefaults(defineProps<{
 	error?: unknown
 	retry?: () => Promise<void> | void
 	dpRowCount?: number
+	dpRowCountMeta?: IRowCountMeta | null
+	isRowCountApproximate?: boolean
 	dpFilter?: KDatatablePresetFilter | null
 	dpFields?: string[]
 	activeFilter?: KDatatablePresetFilter | null
 	isCellEncrypted?: (val: unknown) => boolean
 	setCurrentPage?: (page: number) => void
 	setPageSize?: (size: number) => void
+	continueLoading?: () => void
 }>(), {
 	visibleFields: null,
 	rowActions: () => [],
@@ -213,12 +221,15 @@ const props = withDefaults(defineProps<{
 	error: undefined,
 	retry: () => {},
 	dpRowCount: 0,
+	dpRowCountMeta: null,
+	isRowCountApproximate: false,
 	dpFilter: null,
 	dpFields: () => [],
 	activeFilter: null,
 	isCellEncrypted: () => false,
 	setCurrentPage: undefined,
-	setPageSize: undefined
+	setPageSize: undefined,
+	continueLoading: undefined
 })
 
 const emit = defineEmits<{
@@ -241,6 +252,14 @@ const onUpdatePageSize = (size: number) => {
 		props.setPageSize(size)
 	} else {
 		emit('update:pageSize', size)
+	}
+}
+
+const onLoadMore = () => {
+	if (props.continueLoading) {
+		props.continueLoading()
+	} else if (typeof props.dataProvider?.setCurrentPage === 'function') {
+		props.dataProvider.setCurrentPage(props.currentPage)
 	}
 }
 

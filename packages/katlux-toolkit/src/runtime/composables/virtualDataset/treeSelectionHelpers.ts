@@ -6,6 +6,7 @@ import type {
 	IDataProviderLike,
 	ITreeRowSelectionState,
 	ITreeSelectionGraph,
+	IVirtualTreeNodeMeta,
 	IVirtualTreeRow
 } from '@katlux/toolkit/types'
 import { unwrapRefLike } from './cacheStateHelpers'
@@ -17,6 +18,49 @@ export type {
 	ITreeRowSelectionState,
 	ITreeSelectionGraph
 } from '@katlux/toolkit/types'
+
+export const DEFAULT_PARENT_KEY = 'parentId'
+
+/**
+ * Resolves a tree provider's parent identifier field, falling back to `DEFAULT_PARENT_KEY`.
+ */
+export function resolveTreeParentKey(dp?: IDataProviderLike | null): string {
+	return dp?.parentKey || DEFAULT_PARENT_KEY
+}
+
+/**
+ * Extracts only structural tree metadata fields from a row so encrypted datasets
+ * never retain decrypted payload fields inside long-lived tree selection caches.
+ * Only copies `row[parentKey]` when `parentKey` is explicitly provided.
+ */
+export function createTreeNodeSkeleton<T = TDataRow>(
+	row: T,
+	idKey: string,
+	parentKey?: string
+): T {
+	if (!row || typeof row !== 'object') return row
+	const r = row as IVirtualTreeRow
+	const skeleton: IVirtualTreeRow = {}
+	if (idKey in r && r[idKey] !== undefined) skeleton[idKey] = r[idKey]
+	if (r.id !== undefined) skeleton.id = r.id
+	if (r._id !== undefined) skeleton._id = r._id
+	if (parentKey && parentKey in r && r[parentKey] !== undefined) skeleton[parentKey] = r[parentKey]
+	if (r.childCount !== undefined) skeleton.childCount = r.childCount
+	if (r.hasChildren !== undefined) skeleton.hasChildren = r.hasChildren
+	if (r.depth !== undefined) skeleton.depth = r.depth
+	if (r.__treeNode && typeof r.__treeNode === 'object') {
+		const meta: IVirtualTreeNodeMeta = {}
+		if (r.__treeNode.id !== undefined) meta.id = r.__treeNode.id
+		if (r.__treeNode.parentId !== undefined) meta.parentId = r.__treeNode.parentId
+		if (Array.isArray(r.__treeNode.childIds)) meta.childIds = [...r.__treeNode.childIds]
+		if (r.__treeNode.childCount !== undefined) meta.childCount = r.__treeNode.childCount
+		if (r.__treeNode.hasChildren !== undefined) meta.hasChildren = r.__treeNode.hasChildren
+		if (r.__treeNode.isExpanded !== undefined) meta.isExpanded = r.__treeNode.isExpanded
+		if (r.__treeNode.depth !== undefined) meta.depth = r.__treeNode.depth
+		skeleton.__treeNode = meta
+	}
+	return skeleton as T
+}
 
 /**
  * Resolves a row's canonical identifier using explicit `idKey` or standard fallbacks (`id`, `_id`, `__treeNode.id`).
@@ -76,7 +120,7 @@ export function buildTreeSelectionGraph<T = TDataRow>(
 	extraRows?: Iterable<T>
 ): ITreeSelectionGraph<T> {
 	const isTree = isTreeDataProvider(dp)
-	const parentKey = dp?.parentKey || 'parentId'
+	const parentKey = resolveTreeParentKey(dp)
 	const { rows: primaryRows, hasAllData } = resolveTreeSourceRows(dp, fallbackRows)
 
 	const orderedRows: T[] = []

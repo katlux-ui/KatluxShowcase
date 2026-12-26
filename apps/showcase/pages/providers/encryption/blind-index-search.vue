@@ -8,6 +8,8 @@ p
 	NuxtLink(to="/providers/encryption/migration") 🚀 Re-encryption Migration
 	|  · 
 	NuxtLink(to="/providers/encryption/key-pinning") 📌 Key Pinning
+	|  · 
+	NuxtLink(to="/providers/encryption/wire-format") 🌐 Wire Format &amp; Interop Spec
 
 KTabs
 	KTabItem(title="Interactive Demo" :isOpen="true")
@@ -27,7 +29,9 @@ KTabs
 							li #[strong Query Filter Rewriting]: Transforms standard #[code { field: { email: 'alice@securesuite.io' } }] into candidate token sets using #[code EDataFilterOperator.In] across all keyring KIDs.
 							li #[strong Turkish &amp; Unicode Normalization]: Normalizes accents and locale rules (dotted/dotless 'i', case folding) before token hashing.
 							li #[strong Versioned Token &amp; Fail-Closed Scheme Verification]: Persists #[code *_bidx_version] and #[code *_bidx_scheme] metadata by default during #[code reencryptDataset] / #[code reencryptBatch]. Query-time readers (#[code CSearchIndex], #[code rewriteEncryptedFilters], #[code verifyRowBlindIndexScheme]) fail loudly with coded errors (#[code ERR_BIDX_SCHEME_MISSING], #[code ERR_BIDX_SCHEME_UNKNOWN], #[code ERR_BIDX_SCHEME_MISMATCH]) pointing to #[code reencryptDataset] whenever legacy untagged, legacy-unframed, or drifted tokens are queried (see the #[NuxtLink(to="/providers/encryption/migration") Version Migration Guide]).
-							li #[strong High-Entropy Only (Threat Model)]: Blind indexing leaks frequency distributions. Never apply to low-cardinality columns (gender, status, booleans) or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers). See the #[strong Field Suitability] tab for full matrix.
+							li #[strong High-Entropy 256-Bit #[code hmacKey] Requirement]: Always provision #[code hmacKey] as a cryptographically random 256-bit secret (32-byte #[code Uint8Array]/#[code Buffer], random high-entropy secret, or pre-imported HMAC #[code CryptoKey]) — never a human-chosen passphrase. Deterministic string #[code hmacKey] derivation uses a constant domain salt (#[code katlux-blind-index-salt-v1]), which makes weak human passphrases vulnerable to offline dictionary attacks if a database dump leaks.
+							li #[strong High-Entropy Fields Only (Threat Model)]: Blind indexing leaks frequency distributions. Never apply to low-cardinality columns (gender, status, booleans) or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers). See the #[strong Field Suitability] tab for full matrix.
+							li #[strong Cross-Language External Writers (#[code lp1] &amp; Raw 32-Byte Keys)]: External Python, Go, Rust, or ETL workers writing #[code *_bidx] / #[code *_trigrams] columns must match NFKC + locale normalization, UTF-8 byte-length #[code lp1] framing (#[code "${byteLen(kid)}:${kid}|${byteLen(field)}:${field}|${byteLen(type)}:${type}|${byteLen(val)}:${val}"]), and use raw 32-byte binary HMAC keys (or replicate the two-stage #[code katlux-blind-index-salt-v1] PBKDF2 → HKDF derivation). See the #[NuxtLink(to="/providers/encryption/wire-format") Cross-Language Wire Format &amp; Interop Specification].
 
 					KPanel
 						template(#header) Live Multi-KID Blind Index Search Sandbox
@@ -55,7 +59,7 @@ KTabs
 							KPanel
 								template(#header) Encrypted Dataset Results ({{ matchingRows.length }} matches)
 								.dataset-table-wrapper
-									table.data-table
+									table.data-table(aria-label="Encrypted Dataset Results")
 										thead
 											tr
 												th ID
@@ -152,20 +156,20 @@ KTabs
 					.matrix-card
 						.strategy-header
 							strong Trigram Substring Search
-							span.entropy-badge High to Medium Entropy
-						p.strategy-desc #[strong Suitable For:] Long, high-entropy textual strings requiring substring queries: #[code full_name], #[code address_line], #[code company_name].
+							span.entropy-badge.warning High to Medium Entropy (No Art. 9)
+						p.strategy-desc #[strong Suitable For:] Long, high-entropy non-Art. 9 textual strings requiring substring queries: #[code full_name], #[code address_line], #[code company_name].
 						p.strategy-query #[strong Queries:] Substring / Contains search via GIN inverted index (#[code @>] array containment) on #[code *_trigrams].
-						p.strategy-leakage #[strong Information Leakage:] Leaks approximate string length and character co-occurrence patterns.
-						p.strategy-rec #[strong Recommendation:] #[strong Use with caution on high-entropy text]. Enforce 3+ character minimum query length in client UI. Do not apply to small discrete enum sets.
+						p.strategy-leakage #[strong Information Leakage:] Leaks approximate string length and character co-occurrence graphs, enabling statistical reconstruction against auxiliary population datasets (e.g. employee or voter directories) from a leaked dump without #[code hmacKey].
+						p.strategy-rec #[strong Recommendation:] #[strong Prohibited on GDPR Art. 9 special-category data] (medical, biometric, political, religious, criminal records — use pure unindexed #[code AES-256-GCM]). Enforce 3+ character minimum query length in client UI and never apply to small discrete enums.
 
 					.matrix-card
 						.strategy-header
 							strong Deterministic Shadow-Bucket Range Index
-							span.entropy-badge Low to Medium Entropy
-						p.strategy-desc #[strong Suitable For:] Coarse dates (#[code created_date_bucket] by year/quarter), non-PII metrics, or broad compliant financial bands.
+							span.entropy-badge.warning Low to Medium Entropy (No Art. 9)
+						p.strategy-desc #[strong Suitable For:] Coarse non-sensitive dates (#[code created_date_bucket] by year/quarter), non-PII metrics, or compliance-approved broad financial bands.
 						p.strategy-query #[strong Queries:] Range queries (#[code >], #[code <], #[code >=], #[code <=], #[code BETWEEN]) on discretized bucket tokens (#[code ERR_BUCKET_STEP_TOO_NARROW] below width 100).
-						p.strategy-leakage #[strong Information Leakage:] Not zero-leakage. Reveals value frequency distributions, bucket ordering relations, and empirical distribution profiles.
-						p.strategy-rec #[strong Recommendation:] #[strong Do not use narrow buckets on high-sensitivity PII] (#[code salary], #[code age], #[code birthDate], #[code creditScore]). Prefer unindexed AES-256-GCM or broad $25,000+ tiers / year dates.
+						p.strategy-leakage #[strong Information Leakage:] Not IND-CPA / not zero-leakage. Reveals value frequency distributions, bucket ordering relations, and empirical distribution profiles.
+						p.strategy-rec #[strong Recommendation:] #[strong Prohibited on GDPR Art. 9 special-category data] and blocked by default on sensitive PII (#[code salary], #[code age], #[code birthDate], #[code creditScore], #[code ssn]). Prefer unindexed #[code AES-256-GCM] or explicit compliance-approved broad $25,000+ tiers / year dates.
 
 			KPanel
 				template(#header) Threat Model: Low-Cardinality &amp; Frequency Analysis Attacks
@@ -219,6 +223,69 @@ KTabs
 					li #[strong On-The-Fly Decryption]: Only the requested visible page slice (e.g. 20 rows) is decrypted during #[code loadPageData()].
 					li #[strong False-Positive Pruning]: Decrypted page rows are immediately pruned via #[code verifyDecryptedRows()] to eliminate candidate bucket overflows.
 					li #[strong Automatic Garbage Collection]: Previously viewed page rows are discarded from memory upon navigation unless #[code decryptedCache: true] is explicitly enabled.
+
+			KPanel
+				template(#header) Auxiliary-Dataset Trigram Reconstruction &amp; GDPR Art. 9 Prohibition
+				p.security-callout.is-danger
+					strong 🚨 GDPR Art. 9 Prohibition: Never Enable trigramFields or rangeBuckets on Special-Category Data
+				ul
+					li
+						strong Co-Occurrence Graph Leakage (Without #[code hmacKey]): 
+						| Per-row #[code *_trigrams] arrays reveal approximate string length and character co-occurrence graphs across rows. Even #[strong without] #[code hmacKey], an attacker with a leaked database dump can align those trigram adjacency/overlap graphs against auxiliary population datasets (such as public employee, customer, or voter directories) to statistically reconstruct plaintexts.
+					li
+						strong Explicit Art. 9 Prohibition: 
+						| Never enable #[code trigramFields] or #[code rangeBuckets] on #[strong GDPR Article 9 special-category data] (medical/health records, biometric or genetic data, political opinions, religious or philosophical beliefs, trade-union membership, sexual orientation, or criminal/offence records). Store Art. 9 fields as pure unindexed #[code AES-256-GCM] envelope ciphertext.
+
+			KPanel
+				template(#header) Multi-User Client-Held hmacKey Oracle &amp; Web-Origin JS Trust Boundary
+				p.security-callout.is-warning
+					strong ⚠️ Client-Side Zero-Knowledge Search Boundary: Every Authorized Session Is an HMAC Oracle
+				ul
+					li
+						strong Insider Enumeration Risk: 
+						| In client-side zero-knowledge search (#[code rewriteEncryptedFilters] / #[code CSearchIndex]), every authorized tenant user's browser session holds or can invoke #[code hmacKey] to compute search tokens. If a malicious or compromised tenant user also obtains access to ciphertext rows, companion #[code *_bidx]/#[code *_trigrams] columns, or API query endpoints, they can use their session as an HMAC query oracle against other rows sharing the same tenant #[code hmacKey].
+					li
+						strong XSS Oracle on Non-Extractable #[code CryptoKey]s: 
+						| Even when #[code hmacKey] and DEKs are imported with #[code extractable: false], an active XSS vulnerability in the browser origin can still invoke #[code crypto.subtle.sign] / #[code rewriteEncryptedFilters] as an HMAC oracle (and decrypt authorized records) for the lifetime of the active session without exporting raw key bytes.
+					li
+						strong Web-Origin JS Bundle Integrity Assumption: 
+						| Browser-based E2EE assumes the integrity of the served web-origin JavaScript bundle. A compromised server or CDN serving tampered JS can intercept keys or plaintext prior to encryption — enforce strict CSP, Subresource Integrity (SRI), signed/audited deployments, or native clients where host-compromise resistance is required.
+
+			KPanel
+				template(#header) GDPR Compliance Posture Mapping (Art. 32, Art. 34(3)(a), Art. 17)
+				.dataset-table-wrapper
+					table.data-table
+						thead
+							tr
+								th Storage Mode
+								th GDPR Art. 32 (Security of Processing)
+								th GDPR Art. 34(3)(a) (Breach Safe Harbor)
+								th GDPR Art. 17 (Right to Erasure / Backups)
+						tbody
+							tr
+								td #[strong Pure Unindexed AES-256-GCM]
+								td Strong authenticated encryption at rest &amp; in transit; zero index leakage. Mandatory for #[strong Art. 9 special-category data].
+								td Strongest unintelligibility posture when keys remain uncompromised outside the breached database (supports Art. 34(3)(a) individual-notice safe harbor; Art. 33 authority assessment still applies).
+								td Per-tenant or per-subject ADEKs wrapped via #[code CKeyManager] enable #[strong crypto-shredding]: destroying all wrapped ADEK copies renders immutable backups unrecoverable.
+							tr
+								td #[strong Blind Index (#[code *_bidx])]
+								td #[strong Pseudonymisation (Art. 4(5)), NOT anonymisation] under EDPB guidance — because the controller/clients hold #[code hmacKey], #[code *_bidx] tokens remain regulated personal data.
+								td Frequency/equality leakage can undermine unintelligibility claims if applied to low-cardinality or structured identifiers; restrict strictly to high-entropy unique identifiers.
+								td Destroy both the wrapped ADEK and tenant/subject #[code hmacKey] (or rotate and drop historical keyring entries) so archived #[code *_bidx] tokens cannot be re-queried.
+							tr
+								td #[strong Trigrams (#[code *_trigrams]) &amp; Range Buckets (#[code *_bucket])]
+								td Pseudonymised search metadata with structural leakage (co-occurrence graphs, length, ordering, distribution). #[strong Prohibited on Art. 9 data.]
+								td Auxiliary-dataset reconstruction and distribution profiling weaken Art. 34(3)(a) safe-harbor claims on sensitive attributes.
+								td Destroy wrapped ADEKs and #[code hmacKey]; structural trigram/bucket metadata in immutable backups retains statistical leakage until backup retention expires.
+
+			KPanel
+				template(#header) Component Decrypted Row Eviction &amp; Selection Lifecycle
+				p
+					| Searchable encryption keeps bulk datasets encrypted at rest in browser RAM while #[NuxtLink(to="/providers/composables/useVirtualDataset") useVirtualDataset] (#[code KDatatable], #[code KDataIterator], #[code KTree]) synchronizes component-level row caches with #[code encryption.decryptedCache]:
+				ul
+					li #[strong Off-Screen &amp; Page-Switch Eviction (#[code decryptedCache: false] default):] Switching pages, shifting the virtual scroll window, or unmounting evicts previous-page and off-screen decrypted rows from #[code deliveredRowsCache] and #[code deliveredIndexCache], re-decrypting on demand if scrolled back into view.
+					li #[strong Bounded LRU Retention (#[code decryptedCache: true]):] Opting in retains visited decrypted rows up to #[code maxDecryptedCacheSize] (default #[code 5000]) without evicting currently visible rows.
+					li #[strong Selection State Preservation:] Multi-page and virtual selection (#[code selectedRows], #[code selectAll], #[code unselectedRows], #[code isRowSelected]) stays accurate across page and window transitions without retaining unselected off-screen decrypted rows in the delivery cache.
 
 	KTabItem(title="API Reference")
 		ShowcaseViewer
@@ -571,6 +638,23 @@ onMounted(() => {
 		margin: 0.35rem 0;
 		font-size: 0.875rem;
 		line-height: 1.4;
+	}
+}
+
+.security-callout {
+	padding: 10px 14px;
+	border-radius: var(--border-radius-md, 6px);
+	margin-bottom: 12px;
+	font-size: 0.92rem;
+
+	&.is-danger {
+		color: var(--k-color-error, #ef4444);
+		background: rgba(239, 68, 68, 0.1);
+	}
+
+	&.is-warning {
+		color: var(--k-color-warning, #d97706);
+		background: rgba(217, 119, 6, 0.1);
 	}
 }
 </style>
