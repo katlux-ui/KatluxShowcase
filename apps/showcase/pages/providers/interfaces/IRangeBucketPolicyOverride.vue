@@ -40,6 +40,14 @@ KPanel
 					| []
 				td Allowed coarse date granularities for general fields (intersected with built-in coarse default #[code ['year', 'quarter', 'month']]).
 			tr
+				td minBucketOccupancy
+				td number
+				td Optional index-time k-anonymity floor: minimum number of indexed rows (integer &gt;= 1) required in every populated shadow bucket. Omit or leave #[code undefined] to opt out; invalid values throw #[code ERR_BUCKET_OCCUPANCY_INVALID_CONFIG].
+			tr
+				td minBucketOccupancyAction
+				td 'warn' | 'throw'
+				td Action taken at index build time when any populated shadow bucket holds fewer than #[code minBucketOccupancy] rows (default: #[code 'warn']; #[code 'throw'] fails closed with #[code ERR_BUCKET_OCCUPANCY_TOO_LOW]).
+			tr
 				td fieldPolicies
 				td
 					| Record&lt;string, 

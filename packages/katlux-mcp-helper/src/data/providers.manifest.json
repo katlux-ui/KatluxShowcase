@@ -2735,7 +2735,7 @@
       {
         "name": "options.rangeBucketPolicy (arg 3)",
         "type": "IRangeBucketPolicyOverride",
-        "description": "Schema-driven range bucket policy (requireClassification defaults to true; fieldPolicies, defaultMinStep, defaultMaxBucketCount enforced on bounded and open-ended observed stepped domains, defaultAllowedDateGranularities)"
+        "description": "Schema-driven range bucket policy (requireClassification defaults to true; fieldPolicies, defaultMinStep, defaultMaxBucketCount enforced on bounded and open-ended observed stepped domains, defaultAllowedDateGranularities, optional index-time k-anonymity minBucketOccupancy & minBucketOccupancyAction: \"warn\" | \"throw\")"
       },
       {
         "name": "options.expectedTokenScheme (arg 3)",
@@ -2767,7 +2767,12 @@
       {
         "name": "indexRows",
         "signature": "(rows: TDataRow[], plaintextMap?: Map<TDataRow, Record<string, unknown>>, options?: { chunkSize?: number; yieldStrategy?: \"microtask\" | \"timeout\" }) => Promise<void>",
-        "description": "Batch-indexes rows in bounded concurrent chunks with event-loop yields"
+        "description": "Batch-indexes rows in bounded concurrent chunks with event-loop yields and evaluates index-time k-anonymity (minBucketOccupancy) when configured"
+      },
+      {
+        "name": "validateBucketOccupancy",
+        "signature": "() => IBucketOccupancyCheckResult",
+        "description": "Evaluates index-time k-anonymity (minBucketOccupancy) across populated shadow buckets in O(F + B) time; warns or throws ERR_BUCKET_OCCUPANCY_TOO_LOW according to minBucketOccupancyAction"
       },
       {
         "name": "createFilterEvaluator",

@@ -641,6 +641,7 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 		// encryptRows preserves 1-to-1 input array ordering; index i in encryptedRows corresponds to rows[i]
 		if (this._searchIndex && indexedFields.length > 0) {
 			await this._indexEncryptedRows(encryptedRows, plainRows)
+			this._searchIndex.validateBucketOccupancy()
 		}
 		return encryptedRows
 	}
@@ -660,7 +661,11 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 			}
 			: undefined
 
-		return await encryptRowsChunked(rows, this.encryption!, options, this._getApiUrl(), this.idKey, indexChunk)
+		const encryptedRows = await encryptRowsChunked(rows, this.encryption!, options, this._getApiUrl(), this.idKey, indexChunk)
+		if (this._searchIndex) {
+			this._searchIndex.validateBucketOccupancy()
+		}
+		return encryptedRows
 	}
 
 	/**
@@ -686,8 +691,14 @@ export abstract class AEncryptedClientProvider<TRow = TDataRow> extends ADataPro
 				const decryptedRows = Array.isArray(decResult) ? decResult : [decResult]
 				await this._indexEncryptedRows(chunk, decryptedRows)
 			})
+			if (!options?.isStale?.()) {
+				this._searchIndex.validateBucketOccupancy()
+			}
 		} catch (err) {
-			if (err instanceof Error && err.message.includes('ERR_BUCKET_STEP_TOO_NARROW')) {
+			if (
+				err instanceof Error &&
+				(err.message.includes('ERR_BUCKET_STEP_TOO_NARROW') || err.message.includes('ERR_BUCKET_OCCUPANCY_TOO_LOW'))
+			) {
 				throw err
 			}
 			console.warn('[Katlux Providers] indexPreEncryptedRows: Decryption failed during search index build', err)
