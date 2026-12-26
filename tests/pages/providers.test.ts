@@ -376,11 +376,13 @@ describe('Multi-KID Blind Index Search Showcase (apps/showcase/pages/providers/e
       global: { stubs: functionalStubs }
     })
 
+    const getDatasetRows = () => wrapper.findAll('table[aria-label="Encrypted Dataset Results"] tbody tr')
+
     // Wait for onMounted initDataset to populate 4 encrypted user records
-    await waitFor(() => wrapper.findAll('tbody tr').length === 4, 10000)
+    await waitFor(() => getDatasetRows().length === 4, 10000)
 
     // Verify initial state has 4 rows (Alice, Bob, Carol, David) across mixed keys k2025 and k2026
-    expect(wrapper.findAll('tbody tr')).toHaveLength(4)
+    expect(getDatasetRows()).toHaveLength(4)
     expect(wrapper.text()).toContain('Alice Smith')
     expect(wrapper.text()).toContain('Bob Jones')
     expect(wrapper.text()).toContain('Carol White')
@@ -413,7 +415,7 @@ describe('Multi-KID Blind Index Search Showcase (apps/showcase/pages/providers/e
     expect(wrapper.text()).toContain('email_bidx')
 
     // Assert strictly Alice is matched (1 row) over ciphertext
-    const matchingRows = wrapper.findAll('tbody tr')
+    const matchingRows = getDatasetRows()
     expect(matchingRows).toHaveLength(1)
     expect(matchingRows[0].text()).toContain('Alice Smith')
     expect(wrapper.text()).not.toContain('Bob Jones')
@@ -421,16 +423,16 @@ describe('Multi-KID Blind Index Search Showcase (apps/showcase/pages/providers/e
     // 2. Search for non-existent email
     await input.setValue('unknown@corp.com')
     await getButtons().search!.trigger('click')
-    await waitFor(() => wrapper.findAll('tbody tr').length === 0)
+    await waitFor(() => getDatasetRows().length === 0)
 
-    expect(wrapper.findAll('tbody tr')).toHaveLength(0)
+    expect(getDatasetRows()).toHaveLength(0)
     expect(wrapper.text()).toContain('Encrypted Dataset Results (0 matches)')
 
     // 3. Reset Search
     await getButtons().reset!.trigger('click')
-    await waitFor(() => wrapper.findAll('tbody tr').length === 4, 10000)
+    await waitFor(() => getDatasetRows().length === 4, 10000)
 
-    expect(wrapper.findAll('tbody tr')).toHaveLength(4)
+    expect(getDatasetRows()).toHaveLength(4)
     expect(wrapper.findAll('.token-item')).toHaveLength(0)
     expect(wrapper.text()).not.toContain('Rewritten Filter AST')
   })

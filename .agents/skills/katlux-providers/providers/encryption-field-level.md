@@ -55,7 +55,7 @@ const customerProvider = new CFlatClientDataProvider({
   encryption: {
     enabled: true,
     // Client-side: retrieve an unwrapped non-extractable CryptoKey ADEK or raw 32-byte Uint8Array DEK.
-    // Server-side only: decode a 32-byte Buffer from server-only useRuntimeConfig() or process.env (never runtimeConfig.public).
+    // Server-side only: decode a 32-byte Buffer from server-only useRuntimeConfig().dataEncryptionKey or process.env (never runtimeConfig.public).
     key: async () => await useAuth().getUnwrappedAccountDataKey(),
     // Dedicated cryptographically random 256-bit HMAC secret (never a human passphrase; must differ from key).
     hmacKey: async () => await useAuth().getRandom256BitHmacKey(),

@@ -59,7 +59,7 @@ KTabs
 							KPanel
 								template(#header) Encrypted Dataset Results ({{ matchingRows.length }} matches)
 								.dataset-table-wrapper
-									table.data-table
+									table.data-table(aria-label="Encrypted Dataset Results")
 										thead
 											tr
 												th ID

@@ -58,12 +58,36 @@ nav.k-pagination(v-if="showPagination || totalPages > 1" :aria-label="t('Paginat
 </template>
 
 <script setup lang="ts">
-import type { KPaginationPresetProps } from '@katlux/toolkit/types'
+import type { ADataProvider, IRowCountMeta } from '@katlux/providers'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 
 const { t } = useKatluxI18n()
 
-defineProps<KPaginationPresetProps>()
+defineProps<{
+	dp?: ADataProvider
+	currentPage: number
+	totalPages: number
+	getPageHref: (page: number) => string | undefined
+	visiblePages: number[]
+	showPrevButton: boolean
+	showNextButton: boolean
+	showFirstEllipsis: boolean
+	showLastEllipsis: boolean
+	pageClicked: (item: number) => void
+	goToPrev: () => void
+	goToNext: () => void
+	goToFirst: () => void
+	goToLast: () => void
+	rowCountMeta?: IRowCountMeta | null
+	isApproximate?: boolean
+	hasMore?: boolean
+	isRefillCapped?: boolean
+	verifiedCount?: number
+	showPagination?: boolean
+	showTotalLabel?: boolean
+	totalCountLabel?: string
+	continueLoading?: () => void
+}>()
 </script>
 
 <style lang="scss" scoped>

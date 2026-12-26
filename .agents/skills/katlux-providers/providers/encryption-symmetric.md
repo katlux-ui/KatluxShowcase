@@ -34,7 +34,7 @@ const dek = Buffer.from(process.env.DATA_KEY_BASE64!, 'base64') // or unwrapped 
 
 const cipher = EncryptionProviderFactory.create({
   algorithm: EEncryptionAlgorithm.AES_GCM,
-  // Server-side: decode a 32-byte Buffer from server-only useRuntimeConfig() or process.env (never runtimeConfig.public).
+  // Server-side: decode a 32-byte Buffer from server-only useRuntimeConfig().dataEncryptionKey or process.env (never runtimeConfig.public).
   // Client-side: return an unwrapped non-extractable CryptoKey ADEK or 32-byte Uint8Array from an async session/KMS callback.
   key: () => useAuth().getUnwrappedAccountDataKey(), // or dek on the server
   kid: 'tenant-v1'

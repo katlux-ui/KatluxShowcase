@@ -2521,7 +2521,7 @@
       "default"
     ],
     "typeImports": [
-      "import type { KPaginationPresetProps } from '@katlux/toolkit/types'",
+      "import type { ADataProvider, IRowCountMeta } from '@katlux/providers'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'"
     ]
   },
