@@ -1308,7 +1308,7 @@
       {
         "name": "encrypt",
         "signature": "(data: any) => Promise<IEncryptedPayload>",
-        "description": "AES-GCM 256-bit encryption (rotate symmetric DEKs via keyrings and reencryptDataset well before 2^32 / ~4.29B invocations per key)"
+        "description": "AES-GCM 256-bit encryption over JSON.stringify(data) UTF-8 bytes with 12-byte IV and 16-byte GCM tag (rotate symmetric DEKs via keyrings and reencryptDataset well before 2^32 / ~4.29B invocations per key). For field-level encryption, generate immutable client-side IDs (UUIDv4/v7) before INSERT to avoid DB auto-increment primary-key AAD mismatch."
       },
       {
         "name": "decrypt",
@@ -1421,6 +1421,11 @@
         "description": "Unwraps tenant key into non-extractable CryptoKey by default"
       },
       {
+        "name": "resolveSalt",
+        "signature": "(salt?: Uint8Array | ArrayBuffer | string) => Uint8Array",
+        "description": "Resolves binary or string salt into Uint8Array. Only auto-decodes Base64 strings prefixed with 'base64:' or ending in '='; pass Uint8Array or 'base64:<encoded>' for unpadded 12-byte or 24-byte Base64 salts from external systems so they are not treated as UTF-8 text."
+      },
+      {
         "name": "deriveKey",
         "signature": "(passphrase: string | Uint8Array | ArrayBuffer, options: IKDFOptions) => Promise<IDerivedKeyResult>",
         "description": "Derives an AES-GCM CryptoKey via PBKDF2 or HKDF; returns { key, salt, iterations } for PBKDF2 and { key, salt } for HKDF so callers can persist salt and iterations together"
@@ -1433,7 +1438,7 @@
       {
         "name": "computeBlindIndex",
         "signature": "(value: unknown, hmacKey: CryptoKey, options?: IBlindIndexOptions) => Promise<string>",
-        "description": "Computes length-prefixed ('lp1') domain-separated HMAC-SHA256 blind index token (rejects legacy unframed protocols with ERR_BIDX_UNSUPPORTED_FRAMING)"
+        "description": "Computes UTF-8 byte-length-prefixed ('lp1') domain-separated HMAC-SHA256 blind index token ('${bytes(kid)}:${kid}|${bytes(field)}:${field}|${bytes(type)}:${type}|${bytes(val)}:${val}'); use raw 32-byte binary HMAC keys for cross-language services (rejects legacy unframed protocols with ERR_BIDX_UNSUPPORTED_FRAMING)"
       },
       {
         "name": "computeWriteBlindIndex",

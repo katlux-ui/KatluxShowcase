@@ -2,7 +2,7 @@
 
 > Part of the Katlux Cryptographic Architecture (`@katlux/providers`).
 > See [encryption.md](encryption.md) for the master index.
-> Related: [encryption-field-level.md](encryption-field-level.md) · [encryption-threat-model.md](encryption-threat-model.md)
+> Related: [encryption-field-level.md](encryption-field-level.md) · [encryption-threat-model.md](encryption-threat-model.md) · [encryption-wire-format.md](encryption-wire-format.md) (cross-language `lp1` framing, raw 32-byte vs PBKDF2->HKDF HMAC key derivation, and external writer recipe)
 
 ---
 

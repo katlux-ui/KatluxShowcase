@@ -1,6 +1,6 @@
 # [TASK-315] Document cross-language wire-format interoperability spec, DB auto-increment AAD pitfall, and Base64 salt rules (docs, skills, MCP)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: docs (`apps/showcase/pages/**`, `packages/katlux-mcp-helper/**`, `.agents/skills/**`)
@@ -8,6 +8,8 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-25T22:43:59.077Z
+- **Updated**: 2026-12-26
+- **Closed At**: 2026-12-26T00:49:18.979Z
 
 ---
 
@@ -30,11 +32,17 @@ Developers and AI agents integrating Katlux encryption with external non-JS micr
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
 
-- [ ] Showcase documentation pages include a cross-language and external service interoperability specification covering JSON plaintext framing, ciphertext+tag binary layout, canonical field AAD grammar, salt encoding rules, and lp1 blind-index token generation
-- [ ] Showcase pages, skill files, and MCP manifests clearly warn about the client-side pre-insert auto-increment primary-key AAD mismatch and recommend client-generated immutable IDs (e.g. UUIDv4/v7) prior to field encryption
-- [ ] Showcase pages, skill files, and MCP manifests document `resolveSalt` behavior on unpadded 12-byte and 24-byte Base64 strings and recommend passing `Uint8Array` or `base64:`-prefixed strings for binary salts
-- [ ] MCP helper manifests are updated and rebuilt cleanly via `npm --workspace=@katlux/mcp-helper run build:manifests`
-- [ ] Skill files under `.agents/skills/katlux-providers/**` carry the interoperability specification and pitfalls
-- [ ] No internal task, bug, debt, or RFC IDs appear in any public documentation, manifest, skill, or test file, and `npm run ai:check` passes
+Documented the cross-language wire-format interoperability specification across showcase pages, katlux-providers skills, and MCP helper manifests: JSON-encoded UTF-8 plaintext framing (serializePlaintextToBytes/parseDecryptedJsonSafely), Base64 ciphertext||16-byte GCM tag + detached tag + 12-byte IV + KTLXSTRM v3 streaming boundary, exact canonical-field-v1 AAD grammar and relational DB auto-increment primary-key INSERT pitfall (recommending client-generated UUIDv4/v7), resolveSalt unpadded 12-byte/24-byte Base64 salt rules (recommending Uint8Array or base64: prefix), and lp1 blind-index/trigram external writer recipe (raw 32-byte HMAC key vs katlux-blind-index-salt-v1 PBKDF2->HKDF). Rebuilt MCP manifests cleanly and verified npm run ai:check passes across all 13 monorepo targets.
+
+---
+
+## 4. Acceptance Criteria
+
+- [x] Showcase documentation pages include a cross-language and external service interoperability specification covering JSON plaintext framing, ciphertext+tag binary layout, canonical field AAD grammar, salt encoding rules, and lp1 blind-index token generation
+- [x] Showcase pages, skill files, and MCP manifests clearly warn about the client-side pre-insert auto-increment primary-key AAD mismatch and recommend client-generated immutable IDs (e.g. UUIDv4/v7) prior to field encryption
+- [x] Showcase pages, skill files, and MCP manifests document `resolveSalt` behavior on unpadded 12-byte and 24-byte Base64 strings and recommend passing `Uint8Array` or `base64:`-prefixed strings for binary salts
+- [x] MCP helper manifests are updated and rebuilt cleanly via `npm --workspace=@katlux/mcp-helper run build:manifests`
+- [x] Skill files under `.agents/skills/katlux-providers/**` carry the interoperability specification and pitfalls
+- [x] No internal task, bug, debt, or RFC IDs appear in any public documentation, manifest, skill, or test file, and `npm run ai:check` passes

@@ -14,6 +14,8 @@ p
 	NuxtLink(to="/providers/classes/AEncryptionProvider") 🏛️ AEncryptionProvider
 	|  · 
 	NuxtLink(to="/providers/interfaces/IEncryptionProvider") 🔌 IEncryptionProvider
+	|  · 
+	NuxtLink(to="/providers/encryption/wire-format") 🌐 Wire Format &amp; Interop Spec
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
@@ -212,7 +214,11 @@ KTabs
 							td aadFields
 							td string[]
 							td undefined
-							td Sibling record fields (e.g. #[code ['tenant_id', 'contact_id', 'version']]) deterministically bound into AES-GCM Authenticated Additional Data to prevent cross-row and cross-parent transposition tampering.
+							td
+								| Sibling record fields (e.g. #[code ['tenant_id', 'contact_id', 'version']]) deterministically bound into AES-GCM Authenticated Additional Data (#[code canonical-field-v1]) to prevent cross-row and cross-parent transposition tampering.
+								br
+								strong ⚠️ Database Auto-Increment Primary-Key Pitfall: 
+								| Field-level AAD binds #[code |record:&lt;id&gt;] when an #[code id]/#[code _id]/#[code uuid]/#[code key] exists. Encrypting a record on the client #[strong before] a database assigns an auto-increment integer #[code id] seals #[code aad:|field:email], whereas reading it back with #[code id: 42] verifies #[code aad:|record:42|field:email] and fails GCM authentication. Always generate an immutable client-side ID (e.g. UUIDv4/v7) prior to field encryption (see #[NuxtLink(to="/providers/encryption/wire-format") Wire Format &amp; Interop Spec]).
 						tr
 							td baseAad
 							td string

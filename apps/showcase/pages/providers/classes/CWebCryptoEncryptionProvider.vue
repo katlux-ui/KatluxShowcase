@@ -10,6 +10,8 @@ p
 	NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") 📋 IProviderEncryptionOptions
 	|  · 
 	NuxtLink(to="/providers/request/encryption") 📖 Encryption &amp; SSR Security Guide
+	|  · 
+	NuxtLink(to="/providers/encryption/wire-format") 🌐 Wire Format &amp; Interop Spec
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")
@@ -240,6 +242,11 @@ KTabs
 								NuxtLink(to="/providers/request/encryption") Payload Encryption Guide
 							td Guide
 							td Architecture overview and live interactive demo
+						tr
+							td
+								NuxtLink(to="/providers/encryption/wire-format") Cross-Language Wire Format &amp; Interop
+							td Specification
+							td JSON UTF-8 plaintext framing, ciphertext+tag layout, canonical-field-v1 AAD grammar, DB auto-increment INSERT pitfall, resolveSalt rules, and lp1 blind-index interop
 </template>
 
 <script lang="ts" setup>

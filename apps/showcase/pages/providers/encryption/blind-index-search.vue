@@ -8,6 +8,8 @@ p
 	NuxtLink(to="/providers/encryption/migration") 🚀 Re-encryption Migration
 	|  · 
 	NuxtLink(to="/providers/encryption/key-pinning") 📌 Key Pinning
+	|  · 
+	NuxtLink(to="/providers/encryption/wire-format") 🌐 Wire Format &amp; Interop Spec
 
 KTabs
 	KTabItem(title="Interactive Demo" :isOpen="true")
@@ -29,6 +31,7 @@ KTabs
 							li #[strong Versioned Token &amp; Fail-Closed Scheme Verification]: Persists #[code *_bidx_version] and #[code *_bidx_scheme] metadata by default during #[code reencryptDataset] / #[code reencryptBatch]. Query-time readers (#[code CSearchIndex], #[code rewriteEncryptedFilters], #[code verifyRowBlindIndexScheme]) fail loudly with coded errors (#[code ERR_BIDX_SCHEME_MISSING], #[code ERR_BIDX_SCHEME_UNKNOWN], #[code ERR_BIDX_SCHEME_MISMATCH]) pointing to #[code reencryptDataset] whenever legacy untagged, legacy-unframed, or drifted tokens are queried (see the #[NuxtLink(to="/providers/encryption/migration") Version Migration Guide]).
 							li #[strong High-Entropy 256-Bit #[code hmacKey] Requirement]: Always provision #[code hmacKey] as a cryptographically random 256-bit secret (32-byte #[code Uint8Array]/#[code Buffer], random high-entropy secret, or pre-imported HMAC #[code CryptoKey]) — never a human-chosen passphrase. Deterministic string #[code hmacKey] derivation uses a constant domain salt (#[code katlux-blind-index-salt-v1]), which makes weak human passphrases vulnerable to offline dictionary attacks if a database dump leaks.
 							li #[strong High-Entropy Fields Only (Threat Model)]: Blind indexing leaks frequency distributions. Never apply to low-cardinality columns (gender, status, booleans) or structured/bounded identifiers (national IDs, document numbers, SSNs, tax IDs, phone numbers). See the #[strong Field Suitability] tab for full matrix.
+							li #[strong Cross-Language External Writers (#[code lp1] &amp; Raw 32-Byte Keys)]: External Python, Go, Rust, or ETL workers writing #[code *_bidx] / #[code *_trigrams] columns must match NFKC + locale normalization, UTF-8 byte-length #[code lp1] framing (#[code "${byteLen(kid)}:${kid}|${byteLen(field)}:${field}|${byteLen(type)}:${type}|${byteLen(val)}:${val}"]), and use raw 32-byte binary HMAC keys (or replicate the two-stage #[code katlux-blind-index-salt-v1] PBKDF2 → HKDF derivation). See the #[NuxtLink(to="/providers/encryption/wire-format") Cross-Language Wire Format &amp; Interop Specification].
 
 					KPanel
 						template(#header) Live Multi-KID Blind Index Search Sandbox

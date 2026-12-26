@@ -16,6 +16,7 @@
 | **Web Streams Chunked AEAD** | Constant-memory chunked streaming cipher, v3 header framing protocol, blob helpers, Node stream interoperability | `CWebCryptoStreamCipher`, `createEncryptionStream`, `createDecryptionStream`, `encryptBlob`, `decryptBlob` | [encryption-streaming.md](encryption-streaming.md) |
 | **Field Encryption & Ingestion** | Row scalar encryption, eager client ingestion, pre-encrypted datasets, blind indexing, trigram substring queries, SQL schema | `encryptField`, `decryptField`, `AEncryptedClientProvider`, `CSearchIndex`, `computeBlindIndex` | [encryption-field-level.md](encryption-field-level.md) |
 | **Searchable Encryption & Threat Model** | HMAC-SHA256 blind indexing, frequency analysis threats, low-cardinality prohibitions, field suitability matrix | `rewriteEncryptedFilters`, `computeMultiBlindIndex`, `IBlindIndexKeyring` | [encryption-searchable.md](encryption-searchable.md) |
+| **Cross-Language Wire Format & Interop** | JSON plaintext framing, ciphertext+tag layout, `canonical-field-v1` AAD grammar, DB auto-increment `INSERT` pitfall, `resolveSalt` unpadded Base64 rules, `lp1` blind-index recipe | `serializePlaintextToBytes`, `buildCanonicalFieldAad`, `resolveSalt`, `computeBlindIndex` | [encryption-wire-format.md](encryption-wire-format.md) |
 
 ---
 
@@ -39,6 +40,7 @@
 ## 3. Showcase Live Reference Pages
 
 - **Overview & SSR**: `/providers/request/encryption`
+- **Cross-Language Wire Format & Interop**: `/providers/encryption/wire-format`
 - **Symmetric**: `/providers/classes/CWebCryptoEncryptionProvider` · `/providers/classes/CWebCryptoAESCBCProvider` · `/providers/classes/CNodeCryptoEncryptionProvider`
 - **Asymmetric / Hybrid**: `/providers/classes/CRSAEncryptionProvider` · `/providers/classes/CECDHEncryptionProvider`
 - **Key Management**: `/providers/classes/CKeyManager`

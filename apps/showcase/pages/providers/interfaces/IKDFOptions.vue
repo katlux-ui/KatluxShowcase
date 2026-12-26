@@ -8,6 +8,8 @@ p
 	NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") 🔒 CWebCryptoEncryptionProvider
 	|  · 
 	NuxtLink(to="/providers/interfaces/IProviderEncryptionOptions") 📋 IProviderEncryptionOptions
+	|  · 
+	NuxtLink(to="/providers/encryption/wire-format") 🌐 Wire Format &amp; Interop Spec
 
 KTabs
 	KTabItem(title="Interface Definition" :isOpen="true")
@@ -73,7 +75,11 @@ KTabs
 							td
 								code Uint8Array | string
 							td Random 16 bytes
-							td Cryptographic salt. If omitted during encryption, a secure random salt is generated and included in the envelope.
+							td
+								| Cryptographic salt. If omitted during encryption, a secure random 16-byte salt is generated and included in the envelope.
+								br
+								strong ⚠️ Unpadded Base64 Salt Pitfall (#[code resolveSalt]): 
+								| String inputs are only auto-decoded as Base64 when prefixed with #[code base64:] or ending in #[code =]. Unpadded 12-byte or 24-byte Base64 salts from external systems have no trailing #[code =] and will be treated as UTF-8 text unless passed as a #[code Uint8Array] or #[code 'base64:&lt;encoded&gt;'] string (see #[NuxtLink(to="/providers/encryption/wire-format") Wire Format &amp; Interop Spec]).
 						tr
 							td iterations
 							td
