@@ -66,9 +66,12 @@ const {
 	error,
 	retry,
 	dpRowCount,
+	dpRowCountMeta,
+	isRowCountApproximate,
 	activeFilter,
 	setCurrentPage,
 	setPageSize,
+	continueLoading,
 	setFilter,
 	setLayout,
 	setColumns,
@@ -134,9 +137,12 @@ const templateProps = computed(() => ({
 	error: error.value,
 	retry,
 	dpRowCount: dpRowCount.value,
+	dpRowCountMeta: dpRowCountMeta.value,
+	isRowCountApproximate: isRowCountApproximate.value,
 	activeFilter: activeFilter.value,
 	setCurrentPage,
 	setPageSize,
+	continueLoading,
 	setLayout
 }))
 

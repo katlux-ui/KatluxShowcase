@@ -1,5 +1,19 @@
 <template lang="pug">
-nav.k-pagination-modern(v-if="totalPages > 1" :aria-label="t('Pagination Navigation')")
+nav.k-pagination-modern(v-if="showPagination || totalPages > 1" :aria-label="t('Pagination Navigation')")
+	.pagination-meta(v-if="showTotalLabel")
+		slot(
+			name="total"
+			:rowCountMeta="rowCountMeta"
+			:isApproximate="Boolean(isApproximate)"
+			:verifiedCount="verifiedCount ?? 0"
+			:totalCountLabel="totalCountLabel ?? ''"
+		)
+			span.pagination-total(
+				:class="{ 'is-approximate': isApproximate, 'is-exact': !isApproximate }"
+				:data-accuracy="isApproximate ? 'approximate' : 'exact'"
+				:aria-label="isApproximate ? t('Approximate total') : t('Total items')"
+				role="status"
+			) {{ totalCountLabel }}
 	ul.pagination-list
 		li.nav-prev(v-if="showPrevButton")
 			KButton.nav-btn(
@@ -33,10 +47,10 @@ nav.k-pagination-modern(v-if="totalPages > 1" :aria-label="t('Pagination Navigat
 				:aria-label="t('Page') + ' ' + item"
 			) {{ item }}
 
-		li.nav-ellipsis.last-ellipsis(v-if="showLastEllipsis")
+		li.nav-ellipsis.last-ellipsis(v-if="showLastEllipsis && !isApproximate")
 			span.ellipsis ...
 
-		li.nav-last(v-if="showLastEllipsis")
+		li.nav-last(v-if="showLastEllipsis && !isApproximate")
 			KButton.page-btn(
 				@click="goToLast"
 				:href="getPageHref(totalPages)"
@@ -54,6 +68,19 @@ nav.k-pagination-modern(v-if="totalPages > 1" :aria-label="t('Pagination Navigat
 				type="light"
 				:aria-label="t('Next Page')"
 			) ›
+
+		li.nav-load-more(v-if="isRefillCapped")
+			slot(
+				name="refill-capped"
+				:rowCountMeta="rowCountMeta"
+				:continueLoading="continueLoading"
+			)
+				KButton.load-more-btn(
+					@click="continueLoading?.()"
+					size="small"
+					type="light"
+					:aria-label="t('Continue loading more results')"
+				) {{ t('Continue loading') }}
 </template>
 
 <script setup lang="ts">
@@ -68,8 +95,22 @@ defineProps<KPaginationProps>()
 <style lang="scss" scoped>
 .k-pagination-modern {
 	display: flex;
+	align-items: center;
 	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: var(--component-gap, 8px);
 	font-family: var(--font-family);
+
+	.pagination-meta {
+		display: inline-flex;
+		align-items: center;
+	}
+
+	.pagination-total {
+		font-size: var(--font-size-sm);
+		color: var(--neutral-500);
+		padding: 0 var(--spacing-xs, 4px);
+	}
 
 	.pagination-list {
 		display: flex;

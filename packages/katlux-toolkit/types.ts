@@ -498,6 +498,9 @@ export interface IUseVirtualDatasetReturn<T = TDataRow> {
 	pageRows: ComputedRef<T[]>
 	rowCount: Ref<number>
 	dpRowCount: Ref<number>
+	isRowCountApproximate: Ref<boolean>
+	rowCountMeta: Ref<IRowCountMeta | null>
+	dpRowCountMeta: Ref<IRowCountMeta | null>
 	filter: Ref<IDataFilter | null>
 	dpFilter: Ref<IDataFilter | null>
 	activeFilter: ComputedRef<IDataFilter | null>
@@ -1312,12 +1315,40 @@ export interface KPaginationProps {
 	currentPage?: number
 	pageSize?: number
 	totalItems?: number
+	rowCountMeta?: IRowCountMeta | null
 	maxVisiblePages?: number
 	urlPageParam?: string
 }
 
 export type KPaginationEmits = {
 	(e: 'update:modelValue' | 'update:currentPage' | 'update:pageSize' | 'change' | 'page-click', value: number): void
+	(e: 'load-more'): void
+}
+
+export interface KPaginationPresetProps {
+	dp?: ADataProvider
+	currentPage: number
+	totalPages: number
+	getPageHref: (page: number) => string | undefined
+	visiblePages: number[]
+	showPrevButton: boolean
+	showNextButton: boolean
+	showFirstEllipsis: boolean
+	showLastEllipsis: boolean
+	pageClicked: (item: number) => void
+	goToPrev: () => void
+	goToNext: () => void
+	goToFirst: () => void
+	goToLast: () => void
+	rowCountMeta?: IRowCountMeta | null
+	isApproximate?: boolean
+	hasMore?: boolean
+	isRefillCapped?: boolean
+	verifiedCount?: number
+	showPagination?: boolean
+	showTotalLabel?: boolean
+	totalCountLabel?: string
+	continueLoading?: () => void
 }
 
 export interface KPanelProps {

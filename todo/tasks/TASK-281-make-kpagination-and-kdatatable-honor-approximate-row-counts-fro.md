@@ -1,6 +1,6 @@
 # [TASK-281] Make KPagination and KDatatable honor approximate row counts from server providers
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/toolkit` (`packages/katlux-toolkit/src/runtime/components/KPagination/**`, `KDatatable/**`, `composables/useDataProvider.ts`)
@@ -8,7 +8,8 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T22:33:30.009Z
-- **Updated**: 2026-12-21
+- **Updated**: 2026-12-26
+- **Closed At**: 2026-12-26T00:15:49.314Z
 
 ---
 
@@ -32,15 +33,15 @@ Server providers with encrypted candidate verification expose `rowCount` as an u
 
 ## 3. Notes
 
-Provider side (CFlatServerDataProvider/CTreeServerDataProvider verified stream, bounded refill, rowCountMeta) is already implemented and tested; this task is UI-only. TASK-280 (docs example) should follow this task.
+Exposed rowCountMeta and isRowCountApproximate through useVirtualDataset into KDatatable, KDataIterator (and KTreeView via KDatatable), and KPagination (default and modern presets). KPagination now hides the Last button and unverified upper-bound pages while accuracy === 'approximate', labels approximate totals as N+ (switching to exact once exhausted), drives Next from hasMore, and surfaces a Continue loading control (with #total / #refill-capped slots and @load-more) when refillCapped is true. Added KPagination.approximate.spec.ts, updated preset contract scaffold test, synced showcase docs, skill files, and rebuilt MCP manifests. Verified with npm run ai:check (13/13 targets, 0 errors) and full npm run ai:test.
 
 ---
 
 ## 4. Acceptance Criteria
 
-- [ ] With an approximate total, KPagination never shows a fixed last page or enabled Last button that can lead to an empty page.
-- [ ] Approximate totals are visibly labeled (e.g. `N+`) and become exact when the stream is exhausted.
-- [ ] Next stays enabled while `hasMore` is true; a capped refill (`refillCapped`) is surfaced instead of being treated as end of data.
-- [ ] Providers without `rowCountMeta` behave exactly as before (regression test).
-- [ ] Component tests cover the above and `npm run ai:test` and `npm run ai:check` pass.
-- [ ] Showcase docs, MCP manifests and skill files are updated.
+- [x] With an approximate total, KPagination never shows a fixed last page or enabled Last button that can lead to an empty page.
+- [x] Approximate totals are visibly labeled (e.g. `N+`) and become exact when the stream is exhausted.
+- [x] Next stays enabled while `hasMore` is true; a capped refill (`refillCapped`) is surfaced instead of being treated as end of data.
+- [x] Providers without `rowCountMeta` behave exactly as before (regression test).
+- [x] Component tests cover the above and `npm run ai:test` and `npm run ai:check` pass.
+- [x] Showcase docs, MCP manifests and skill files are updated.

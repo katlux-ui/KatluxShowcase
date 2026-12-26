@@ -1,4 +1,4 @@
-import type { ADataProvider, CFlatClientDataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'
+import type { ADataProvider, CFlatClientDataProvider, IKDatatableAction, IRowCountMeta, TDataRow } from '@katlux/providers'
 import type { KDatatablePresetFilter, KDatatableSlot } from '@katlux/toolkit/types'
 
 // ============================================================================
@@ -104,12 +104,15 @@ export interface KDatatableProps {
 	error?: unknown
 	retry?: () => Promise<void> | void
 	dpRowCount?: number
+	dpRowCountMeta?: IRowCountMeta | null
+	isRowCountApproximate?: boolean
 	dpFilter?: KDatatablePresetFilter | null
 	dpFields?: string[]
 	activeFilter?: KDatatablePresetFilter | null
 	isCellEncrypted?: (val: unknown) => boolean
 	setCurrentPage?: (page: number) => void
 	setPageSize?: (size: number) => void
+	continueLoading?: () => void
 }
 
 export type KDatatableEmits = {
@@ -149,6 +152,15 @@ export interface KPaginationProps {
 	goToNext: () => void
 	goToFirst: () => void
 	goToLast: () => void
+	rowCountMeta?: IRowCountMeta | null
+	isApproximate?: boolean
+	hasMore?: boolean
+	isRefillCapped?: boolean
+	verifiedCount?: number
+	showPagination?: boolean
+	showTotalLabel?: boolean
+	totalCountLabel?: string
+	continueLoading?: () => void
 }
 
 export interface KRadioboxProps {

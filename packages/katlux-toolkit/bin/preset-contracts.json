@@ -998,6 +998,16 @@
         "required": false
       },
       {
+        "name": "dpRowCountMeta",
+        "type": "IRowCountMeta | null",
+        "required": false
+      },
+      {
+        "name": "isRowCountApproximate",
+        "type": "boolean",
+        "required": false
+      },
+      {
         "name": "activeFilter",
         "type": "KDatatablePresetFilter | null",
         "required": false
@@ -1015,6 +1025,11 @@
       {
         "name": "setLayout",
         "type": "(layout: KDataIteratorLayout) => void",
+        "required": false
+      },
+      {
+        "name": "continueLoading",
+        "type": "() => void",
         "required": false
       }
     ],
@@ -1065,10 +1080,13 @@
       "error": "undefined",
       "retry": "() => {}",
       "dpRowCount": "0",
+      "dpRowCountMeta": "null",
+      "isRowCountApproximate": "false",
       "activeFilter": "null",
       "setCurrentPage": "undefined",
       "setPageSize": "undefined",
-      "setLayout": "undefined"
+      "setLayout": "undefined",
+      "continueLoading": "undefined"
     },
     "emits": [
       {
@@ -1104,7 +1122,7 @@
       "default"
     ],
     "typeImports": [
-      "import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'",
+      "import type { ADataProvider, IKDatatableAction, IRowCountMeta, TDataRow } from '@katlux/providers'",
       "import type { KDatatablePresetFilter, KDatatableSlot } from '@katlux/toolkit/types'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
       "import { formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'",
@@ -1342,6 +1360,16 @@
         "required": false
       },
       {
+        "name": "dpRowCountMeta",
+        "type": "IRowCountMeta | null",
+        "required": false
+      },
+      {
+        "name": "isRowCountApproximate",
+        "type": "boolean",
+        "required": false
+      },
+      {
         "name": "dpFilter",
         "type": "KDatatablePresetFilter | null",
         "required": false
@@ -1369,6 +1397,11 @@
       {
         "name": "setPageSize",
         "type": "(size: number) => void",
+        "required": false
+      },
+      {
+        "name": "continueLoading",
+        "type": "() => void",
         "required": false
       }
     ],
@@ -1413,12 +1446,15 @@
       "error": "undefined",
       "retry": "() => {}",
       "dpRowCount": "0",
+      "dpRowCountMeta": "null",
+      "isRowCountApproximate": "false",
       "dpFilter": "null",
       "dpFields": "() => []",
       "activeFilter": "null",
       "isCellEncrypted": "() => false",
       "setCurrentPage": "undefined",
-      "setPageSize": "undefined"
+      "setPageSize": "undefined",
+      "continueLoading": "undefined"
     },
     "emits": [
       {
@@ -1440,7 +1476,7 @@
     ],
     "slots": [],
     "typeImports": [
-      "import type { ADataProvider, IKDatatableAction, TDataRow } from '@katlux/providers'",
+      "import type { ADataProvider, IKDatatableAction, IRowCountMeta, TDataRow } from '@katlux/providers'",
       "import type { KDatatablePresetFilter, KDatatableSlot } from '@katlux/toolkit/types'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'",
       "import { formatVirtualErrorMessage } from '#toolkit/composables/useVirtualDataset'"
@@ -2432,13 +2468,60 @@
         "name": "goToLast",
         "type": "() => void",
         "required": true
+      },
+      {
+        "name": "rowCountMeta",
+        "type": "IRowCountMeta | null",
+        "required": false
+      },
+      {
+        "name": "isApproximate",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "hasMore",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "isRefillCapped",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "verifiedCount",
+        "type": "number",
+        "required": false
+      },
+      {
+        "name": "showPagination",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "showTotalLabel",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "totalCountLabel",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "continueLoading",
+        "type": "() => void",
+        "required": false
       }
     ],
     "defaults": {},
     "emits": [],
-    "slots": [],
+    "slots": [
+      "default"
+    ],
     "typeImports": [
-      "import type { ADataProvider } from '@katlux/providers'",
+      "import type { KPaginationPresetProps } from '@katlux/toolkit/types'",
       "import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'"
     ]
   },

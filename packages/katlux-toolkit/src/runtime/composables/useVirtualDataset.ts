@@ -1014,6 +1014,8 @@ export function useVirtualDataset<T = TDataRow>(
 		focusedIndex, handleKeyDown, ensureVisible,
 		get rawProvider() { return dpBridge.rawProvider },
 		pageData: dpBridge.pageData, pageRows, rowCount: dpBridge.rowCount, dpRowCount: dpBridge.rowCount,
+		isRowCountApproximate: dpBridge.isRowCountApproximate,
+		rowCountMeta: dpBridge.rowCountMeta, dpRowCountMeta: dpBridge.rowCountMeta,
 		filter: dpBridge.filter, dpFilter: dpBridge.filter, activeFilter,
 		sortList: dpBridge.sortList, dpSortList: dpBridge.sortList,
 		loading: dpBridge.loading, dpLoading: dpBridge.loading,
