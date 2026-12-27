@@ -1,22 +1,84 @@
 name: CI
 
 on:
+  pull_request:
+    branches:
+      - dev
+      - alpha
+      - beta
+      - master
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches:
       - master
-      - dev
-  pull_request:
-    branches:
-      - master
-      - dev
+  schedule:
+    # Nightly full verification (03:00 UTC)
+    - cron: '0 3 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-jobs:
-  build_and_test:
-    runs-on: ubuntu-latest
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+jobs:
+  changes:
+    name: Detect Changes & Tier
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.detect.outputs.code }}
+      full: ${{ steps.detect.outputs.full }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine CI Scope
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          CODE="true"
+          FULL="false"
+
+          # Full suite runs on: manual dispatch, nightly schedule, pushes to master,
+          # promotion PRs into beta/master, or any PR labeled "run-full-ci".
+          if [[ "$EVENT_NAME" == "workflow_dispatch" || "$EVENT_NAME" == "schedule" ]]; then
+            FULL="true"
+          elif [[ "$EVENT_NAME" == "push" ]]; then
+            FULL="true"
+          elif [[ "$BASE_REF" == "beta" || "$BASE_REF" == "master" ]]; then
+            FULL="true"
+          elif [[ ",$PR_LABELS," == *",run-full-ci,"* ]]; then
+            FULL="true"
+          fi
+
+          # For pull requests, skip build/test jobs on docs-only changes.
+          if [[ "$EVENT_NAME" == "pull_request" && "$FULL" == "false" ]]; then
+            CHANGED=$(git diff --name-only "origin/${BASE_REF}...HEAD" || true)
+            if [[ -n "$CHANGED" ]]; then
+              NON_DOC=$(echo "$CHANGED" | grep -Ev '^(\.agents/|docs/|todo/|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE|README\.md$|CHANGELOG\.md$|CODE_OF_CONDUCT\.md$|CONTRIBUTING\.md$|SECURITY\.md$|LICENSE$|token-report\.md$|plan\.md$|\.node-version$)' || true)
+              if [[ -z "$NON_DOC" ]]; then
+                CODE="false"
+              fi
+            fi
+          fi
+
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "full=$FULL" >> "$GITHUB_OUTPUT"
+          echo "Scope: code=$CODE, full=$FULL (event=$EVENT_NAME, base=${BASE_REF:-n/a}, head=${HEAD_REF:-n/a})"
+
+  build:
+    name: Build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -24,7 +86,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24
+          node-version-file: '.node-version'
           cache: 'npm'
 
       - name: Install Dependencies
@@ -32,6 +94,55 @@ jobs:
 
       - name: Build Packages
         run: npm run build:packages
+
+      - name: Build Showcase
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build:showcase
+
+      - name: Upload Package Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-dists
+          path: packages/*/dist
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Upload Showcase Artifact
+        if: needs.changes.outputs.full == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: showcase-output
+          path: apps/showcase/.output
+          if-no-files-found: error
+          retention-days: 1
+
+  static_and_unit:
+    name: Lint, Typecheck & Unit Tests
+    needs: [changes, build]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: '.node-version'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Download Package Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: package-dists
+          path: packages
+          merge-multiple: true
 
       - name: Run Lint
         run: npm run lint
@@ -39,17 +150,19 @@ jobs:
       - name: Run Typecheck
         run: npm run typecheck:all
 
-      - name: Build Project
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: npm run build:showcase
+      - name: Run Changed Tests (Fast Tier)
+        if: needs.changes.outputs.full != 'true' && github.event_name == 'pull_request'
+        run: npx vitest run --changed="origin/${{ github.base_ref }}" --passWithNoTests
 
-      - name: Run Tests with Coverage
+      - name: Run Full Tests with Coverage (Full Tier)
+        if: needs.changes.outputs.full == 'true' || github.event_name != 'pull_request'
         run: npm run test:coverage
 
   e2e_and_bdd:
+    name: E2E & BDD
+    needs: [changes, build]
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -57,22 +170,41 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24
+          node-version-file: '.node-version'
           cache: 'npm'
 
       - name: Install Dependencies
         run: npm ci
 
-      - name: Build Packages
-        run: npm run build:packages
+      - name: Download Package Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: package-dists
+          path: packages
+          merge-multiple: true
 
-      - name: Build Project
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: npm run build:showcase
+      - name: Download Showcase Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: showcase-output
+          path: apps/showcase/.output
 
-      - name: Install Playwright Browsers
+      - name: Cache Playwright Browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Install Playwright Browsers & Deps
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright System Deps (Cache Hit)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
 
       - name: Run E2E Tests
         run: npm run test:e2e
@@ -82,3 +214,25 @@ jobs:
 
       - name: Run Automated BDD Feature Tests
         run: npm run test:bdd
+
+  ci_gate:
+    name: CI Gate
+    needs: [changes, build, static_and_unit, e2e_and_bdd]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate Job Results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          BUILD: ${{ needs.build.result }}
+          STATIC_UNIT: ${{ needs.static_and_unit.result }}
+          E2E_BDD: ${{ needs.e2e_and_bdd.result }}
+        run: |
+          echo "changes=$CHANGES build=$BUILD static_and_unit=$STATIC_UNIT e2e_and_bdd=$E2E_BDD"
+          for r in "$CHANGES" "$BUILD" "$STATIC_UNIT" "$E2E_BDD"; do
+            if [[ "$r" == "failure" || "$r" == "cancelled" ]]; then
+              echo "CI Gate failed (job result: $r)"
+              exit 1
+            fi
+          done
+          echo "CI Gate passed."
