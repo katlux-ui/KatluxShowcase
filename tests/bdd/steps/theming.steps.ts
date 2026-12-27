@@ -274,3 +274,32 @@ Then('inheritance cascades dynamically via multi-preset activePreset configurati
   const doc = page.locator('.preset-docs, .presetting-landing, .page-developers-presets').first()
   await expect(doc).toContainText(/cascade|no files are copied|activePreset|fallback/i)
 })
+
+// ==========================================
+// Why Katlux (/home/why-katlux)
+// ==========================================
+
+Then('the Why Katlux page presents the five architectural advantages:', async ({ page }, dataTable: DataTable) => {
+  const rows = dataTable.hashes()
+  for (const row of rows) {
+    const title = row['Pillar Title']
+    if (title) {
+      await expect(page.locator('.page-why-katlux .pillar-title', { hasText: title }).first()).toBeVisible({ timeout: 5000 })
+    }
+  }
+})
+
+Then('the Why Katlux comparison section shows {string}', async ({ page }, snippet: string) => {
+  const section = page.locator('.page-why-katlux .comparison-code-section')
+  await expect(section).toBeVisible({ timeout: 5000 })
+  await expect(section).toContainText(snippet)
+})
+
+Then('the Why Katlux capability matrix compares {string} and {string}', async ({ page }, colA: string, colB: string) => {
+  const table = page.locator('.page-why-katlux .capability-table')
+  await expect(table).toBeVisible({ timeout: 5000 })
+  await expect(table).toContainText(colA)
+  await expect(table).toContainText(colB)
+  const rowCount = await table.locator('tbody tr').count()
+  expect(rowCount).toBeGreaterThanOrEqual(6)
+})

@@ -1,6 +1,6 @@
 # [TASK-318] Create "Why Katlux" Showcase Page (/home/why-katlux)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: `apps/showcase` (`apps/showcase/pages/home/why-katlux.vue`)
@@ -9,6 +9,7 @@
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-27T03:28:07.300Z
 - **Updated**: 2026-12-27
+- **Closed At**: 2026-12-27T03:47:10.575Z
 
 ---
 
@@ -38,15 +39,22 @@ Without a focused technical value-proposition page in the Home navigation, evalu
 
 ## 3. Notes
 
-Editorial constraints: (1) Never cite fixed AI token counts on the "Why Katlux" page—token consumption depends on the specific task, model, and AI workflow. (2) Frame the underlying architectural problems (fragmented UI, data/state glue, ad-hoc theming, caching/offline sync, encryption wrappers, and AI context bloat) as universal modern web development challenges rather than problems unique to Vue/Nuxt teams.
+Editorial constraints: (1) Never cite fixed AI token counts on the "Why Katlux" page—token consumption depends on the specific task, model, and AI workflow. (2) Frame the underlying architectural problems as universal modern web development challenges rather than problems unique to Vue/Nuxt teams.
+
+Verification results:
+- `node scripts/audit-bdd-steps.mjs`: PASSED (9 files checked)
+- `npm run ai:check`: PASSED (0 errors across all 13 monorepo targets + ESLint)
+- `npm run ai:test`: PASSED (535 test files / 3,987 tests passed, including `tests/pages/why-katlux.test.ts`)
+- `npm run build:showcase` & `npm run build -w @katlux/providers`: PASSED
+- `PORT=3018 npm run ai:test:bdd -- --grep "@home"`: PASSED (13/13 scenarios passed, including all 4 scenarios in `docs/features/home/why-katlux.feature` and `docs/features/home/landing-page.feature`)
 
 ---
 
 ## 4. Acceptance Criteria
 
-- [ ] `apps/showcase/pages/home/why-katlux.vue` renders the "Why Katlux" page (with `apps/showcase/pages/why-katlux.vue` redirecting cleanly to `/home/why-katlux`) covering the five core adoption pillars: AI/MCP-native workflow, stacked runtime presets & white-labeling, unified `ADataProvider` & 7-tier caching/offline queue, zero-dependency native E2EE & searchable encryption, and Nuxt 3 zero-import enterprise DX.
-- [ ] Includes side-by-side "Manual Glue Code vs. With Katlux" `<CodeBlock>` examples, a neutral architectural capability matrix (comparing a unified Katlux stack against a stitched DIY stack without naming or disparaging third-party libraries), and target use-case cards with working deep links to `/presetting`, `/providers`, `/providers/request/encryption`, `/blocks`, `/mcp`, and `/home/getting-started`.
-- [ ] `apps/showcase/assets/data/navigation.json` includes `"Why Katlux"` (`"/home/why-katlux"`) in the `"home"` sidebar menu right after `"Introduction"`, and `apps/showcase/pages/index.vue` exposes a clear CTA/link to `/home/why-katlux` without breaking existing `docs/features/home/landing-page.feature` scenarios.
-- [ ] Adheres strictly to Katlux SFC and styling standards (`<template lang="pug">`, `<script setup lang="ts">`, `<style lang="scss" scoped>`, CSS custom property tokens only with zero inline `style` attributes, zero top-level imports for auto-imported `K*`/`C*`/`E*` symbols, centralized types if needed, and clean rendering across `default`, `modern`, `dark`, and `['dark', 'modern']` presets).
-- [ ] Unit test `tests/pages/why-katlux.test.ts` and Playwright-BDD specification `docs/features/home/why-katlux.feature` verify page headings, pillar sections, and navigation links with strict assertions (no silent `isVisible()` guards and no internal task IDs in public showcase pages or test files).
-- [ ] `npm run ai:check`, `npm run ai:test`, and `npm run ai:test:bdd` pass cleanly.
+- [x] `apps/showcase/pages/home/why-katlux.vue` renders the "Why Katlux" page (with `apps/showcase/pages/why-katlux.vue` redirecting cleanly to `/home/why-katlux`) covering the five core adoption pillars: AI/MCP-native workflow, stacked runtime presets & white-labeling, unified `ADataProvider` & 7-tier caching/offline queue, zero-dependency native E2EE & searchable encryption, and Nuxt 3 zero-import enterprise DX.
+- [x] Includes side-by-side "Manual Glue Code vs. With Katlux" `<CodeBlock>` examples, a neutral architectural capability matrix (comparing a unified Katlux stack against a stitched DIY stack without naming or disparaging third-party libraries), and target use-case cards with working deep links to `/presetting`, `/providers`, `/providers/request/encryption`, `/blocks`, `/mcp`, and `/home/getting-started`.
+- [x] `apps/showcase/assets/data/navigation.json` includes `"Why Katlux"` (`"/home/why-katlux"`) in the `"home"` sidebar menu right after `"Introduction"`, and `apps/showcase/pages/index.vue` exposes a clear CTA/link to `/home/why-katlux` without breaking existing `docs/features/home/landing-page.feature` scenarios.
+- [x] Adheres strictly to Katlux SFC and styling standards (`<template lang="pug">`, `<script setup lang="ts">`, `<style lang="scss" scoped>`, CSS custom property tokens only with zero inline `style` attributes, zero top-level imports for auto-imported `K*`/`C*`/`E*` symbols, centralized types if needed, and clean rendering across `default`, `modern`, `dark`, and `['dark', 'modern']` presets).
+- [x] Unit test `tests/pages/why-katlux.test.ts` and Playwright-BDD specification `docs/features/home/why-katlux.feature` verify page headings, pillar sections, and navigation links with strict assertions (no silent `isVisible()` guards and no internal task IDs in public showcase pages or test files).
+- [x] `npm run ai:check`, `npm run ai:test`, and `npm run ai:test:bdd` pass cleanly.

@@ -73,7 +73,7 @@
 | `[TASK-311]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-helper` | Raise @katlux/mcp-helper coverage thresholds | [TASK-311](tasks/TASK-311-raise-katlux-mcp-helper-coverage-thresholds.md) |
 | `[TASK-312]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Raise @katlux/mcp-workflow branch coverage threshold | [TASK-312](tasks/TASK-312-raise-katlux-mcp-workflow-branch-coverage-threshold.md) |
 | `[TASK-313]` | `[ ] TODO` | `post-opensource` | `apps/showcase` | Add real interactive TaskRecorder playground to `/home/getting-started` | [TASK-313](tasks/TASK-313-add-real-interactive-taskrecorder-playground-to-home-getting-sta.md) |
-| `[TASK-318]` | `[ ] TODO` | `post-opensource` | `apps/showcase` | Create "Why Katlux" Showcase Page (/home/why-katlux) | [TASK-318](tasks/TASK-318-create-why-katlux-showcase-page-home-why-katlux.md) |
+| `[TASK-318]` | `[x] CLOSED` | `post-opensource` | `apps/showcase` | Create "Why Katlux" Showcase Page (/home/why-katlux) | [TASK-318](tasks/TASK-318-create-why-katlux-showcase-page-home-why-katlux.md) |
 
 ---
 
