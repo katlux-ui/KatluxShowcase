@@ -128,6 +128,27 @@
 							})
 
 	KPanel.section-panel
+		template(#header) 📦 Available Packages
+		p All official Katlux packages are published under the #[code @alpha] npm dist-tag. Install only the packages your project needs.
+		.table-scroll
+			table.api-table
+				thead
+					tr
+						th Package
+						th Category
+						th Description
+						th Install Command
+				tbody
+					tr(v-for="pkg in katluxPackages" :key="pkg.name")
+						td
+							code {{ pkg.name }}
+						td {{ pkg.category }}
+						td {{ pkg.description }}
+						td
+							code {{ pkg.installCommand }}
+		p.api-description #[strong Note:] Append #[code @alpha] to stay on the active alpha release channel. MCP packages are typically installed as devDependencies (#[code -D]); #[code @katlux/mcp-helper] automatically depends on #[code @katlux/mcp-core].
+
+	KPanel.section-panel
 		template(#header) 🤖 AI Assistant Integration & MCP Server (Optional)
 		p If you use AI coding assistants (Cursor, Antigravity, Claude Desktop, Copilot, Windsurf), Katlux provides a modular 3-package #[strong Model Context Protocol (MCP)] suite hosted inside one process via #[code @katlux/mcp-core].
 		p When you register #[code @katlux/mcp-core], #[code katlux-ai-init] co-installs and pins matching companion plugins (#[code @katlux/mcp-helper] for UI/providers/tokens and #[code @katlux/mcp-workflow] for #[code todo/] task management) over one shared RAM index — delivering substantial token savings per query without scanning workspace #[code node_modules]. See the full #[NuxtLink(to="/mcp") MCP Documentation] for package details.
@@ -253,7 +274,70 @@
 </template>
 
 <script lang="ts" setup>
-// Installation page comparing Quick Start and Production setup
+// Installation page comparing Quick Start, Production setup, and all available packages
+interface IKatluxPackageInfo {
+	name: string
+	category: string
+	description: string
+	installCommand: string
+}
+
+const katluxPackages: IKatluxPackageInfo[] = [
+	{
+		name: '@katlux/toolkit',
+		category: 'Core',
+		description: 'Core Nuxt module, UI toolkit, components, composables, and default preset',
+		installCommand: 'npm install @katlux/toolkit@alpha',
+	},
+	{
+		name: '@katlux/providers',
+		category: 'Core',
+		description: 'Data providers, 7-tier client/server caching, AEAD & searchable encryption',
+		installCommand: 'npm install @katlux/providers@alpha',
+	},
+	{
+		name: '@katlux/preset-modern',
+		category: 'Preset',
+		description: 'Modern design preset and styling variables for Katlux components',
+		installCommand: 'npm install @katlux/preset-modern@alpha',
+	},
+	{
+		name: '@katlux/preset-dark',
+		category: 'Preset',
+		description: 'Sleek Dark Mode design preset and styling variables',
+		installCommand: 'npm install @katlux/preset-dark@alpha',
+	},
+	{
+		name: '@katlux/block-charts',
+		category: 'Block',
+		description: 'Pre-built charting block components for Katlux toolkit',
+		installCommand: 'npm install @katlux/block-charts@alpha',
+	},
+	{
+		name: '@katlux/block-ecommerce',
+		category: 'Block',
+		description: 'Pre-built eCommerce block components for Katlux toolkit',
+		installCommand: 'npm install @katlux/block-ecommerce@alpha',
+	},
+	{
+		name: '@katlux/mcp-core',
+		category: 'AI / MCP',
+		description: 'Model Context Protocol (MCP) server host, plugin loader, and workspace introspection engine',
+		installCommand: 'npm install -D @katlux/mcp-core@alpha',
+	},
+	{
+		name: '@katlux/mcp-helper',
+		category: 'AI / MCP',
+		description: 'Katlux UI & DataProvider MCP tools plugin (depends on @katlux/mcp-core)',
+		installCommand: 'npm install -D @katlux/mcp-helper@alpha',
+	},
+	{
+		name: '@katlux/mcp-workflow',
+		category: 'AI / MCP',
+		description: 'Optional schema-enforced AI task & workflow MCP plugin for @katlux/mcp-core',
+		installCommand: 'npm install -D @katlux/mcp-workflow@alpha',
+	},
+]
 </script>
 
 <style lang="scss" scoped>
@@ -276,6 +360,11 @@
 
 	.section-panel {
 		margin-top: 2rem;
+	}
+
+	.table-scroll {
+		overflow-x: auto;
+		margin: 1rem 0;
 	}
 
 	.sub-section {
