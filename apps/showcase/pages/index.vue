@@ -7,9 +7,10 @@
 		h1.hero-title
 			KatluxLogo(variant="full" size="hero")
 		p.hero-subtitle A robust, environment-agnostic ecosystem for Nuxt 3, tailored for #[strong AI-assisted engineering]. Build and scale enterprise Vue applications with component presetting, data providers, and production-ready blocks.
-		KGrid(gap="1.5rem" justify="center" align="center")
+		KGrid(gap="1.5rem" justify="center" align="center" wrap="wrap")
 			KButton(type="primary" href="/home/install" size="large") Install
 			KButton(type="light" href="/home/getting-started" size="large") Getting Started
+			KButton(type="light" href="/home/why-katlux" size="large") Why Katlux
 
 	KGrid(direction="column" gap="2.5rem")
 		//- AI-Tailored Highlights Section
