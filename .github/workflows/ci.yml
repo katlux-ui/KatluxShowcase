@@ -74,28 +74,7 @@ jobs:
           echo "full=$FULL" >> "$GITHUB_OUTPUT"
           echo "Scope: code=$CODE, full=$FULL (event=$EVENT_NAME, base=${BASE_REF:-n/a}, head=${HEAD_REF:-n/a})"
 
-  # Wave 1 — runs in parallel with build_packages
-  lint:
-    name: Lint
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: '.node-version'
-          cache: 'npm'
-
-      - name: Install Dependencies
-        run: npm ci
-
-      - name: Run Lint
-        run: npm run lint
-
+  # Wave 1 — build packages once and share dist artifacts
   build_packages:
     name: Build Packages
     needs: changes
@@ -125,7 +104,34 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
-  # Wave 2 — build_showcase, typecheck, and unit_tests all run in parallel after build_packages
+  # Wave 2 — lint, build_showcase, typecheck, and unit_tests all run in parallel after build_packages
+  lint:
+    name: Lint
+    needs: [changes, build_packages]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: '.node-version'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Download Package Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: package-dists
+          path: packages
+          merge-multiple: true
+
+      - name: Run Lint
+        run: npm run lint
   build_showcase:
     name: Build Showcase
     needs: [changes, build_packages]
