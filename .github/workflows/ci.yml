@@ -74,8 +74,30 @@ jobs:
           echo "full=$FULL" >> "$GITHUB_OUTPUT"
           echo "Scope: code=$CODE, full=$FULL (event=$EVENT_NAME, base=${BASE_REF:-n/a}, head=${HEAD_REF:-n/a})"
 
-  build:
-    name: Build
+  # Wave 1 — runs in parallel with build_packages
+  lint:
+    name: Lint
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: '.node-version'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Lint
+        run: npm run lint
+
+  build_packages:
+    name: Build Packages
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -95,11 +117,6 @@ jobs:
       - name: Build Packages
         run: npm run build:packages
 
-      - name: Build Showcase
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: npm run build:showcase
-
       - name: Upload Package Artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -107,6 +124,37 @@ jobs:
           path: packages/*/dist
           if-no-files-found: ignore
           retention-days: 1
+
+  # Wave 2 — build_showcase, typecheck, and unit_tests all run in parallel after build_packages
+  build_showcase:
+    name: Build Showcase
+    needs: [changes, build_packages]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: '.node-version'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Download Package Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: package-dists
+          path: packages
+          merge-multiple: true
+
+      - name: Build Showcase
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build:showcase
 
       - name: Upload Showcase Artifact
         if: needs.changes.outputs.full == 'true'
@@ -117,9 +165,37 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  static_and_unit:
-    name: Lint, Typecheck & Unit Tests
-    needs: [changes, build]
+  typecheck:
+    name: Typecheck
+    needs: [changes, build_packages]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: '.node-version'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Download Package Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: package-dists
+          path: packages
+          merge-multiple: true
+
+      - name: Run Typecheck
+        run: npm run typecheck:all
+
+  unit_tests:
+    name: Unit Tests
+    needs: [changes, build_packages]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -144,12 +220,6 @@ jobs:
           path: packages
           merge-multiple: true
 
-      - name: Run Lint
-        run: npm run lint
-
-      - name: Run Typecheck
-        run: npm run typecheck:all
-
       - name: Run Changed Tests (Fast Tier)
         if: needs.changes.outputs.full != 'true' && github.event_name == 'pull_request'
         run: npx vitest run --changed="origin/${{ github.base_ref }}" --passWithNoTests
@@ -158,9 +228,10 @@ jobs:
         if: needs.changes.outputs.full == 'true' || github.event_name != 'pull_request'
         run: npm run test:coverage
 
-  e2e_and_bdd:
-    name: E2E & BDD
-    needs: [changes, build]
+  # Wave 3 (Full Tier only) — e2e and bdd run in parallel after build_showcase
+  e2e:
+    name: E2E Tests
+    needs: [changes, build_packages, build_showcase]
     if: needs.changes.outputs.code == 'true' && needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -209,6 +280,54 @@ jobs:
       - name: Run E2E Tests
         run: npm run test:e2e
 
+  bdd:
+    name: BDD Tests
+    needs: [changes, build_packages, build_showcase]
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: '.node-version'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Download Package Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: package-dists
+          path: packages
+          merge-multiple: true
+
+      - name: Download Showcase Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: showcase-output
+          path: apps/showcase/.output
+
+      - name: Cache Playwright Browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Install Playwright Browsers & Deps
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright System Deps (Cache Hit)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
       - name: Run BDD Step Audit
         run: node scripts/audit-bdd-steps.mjs
 
@@ -217,19 +336,23 @@ jobs:
 
   ci_gate:
     name: CI Gate
-    needs: [changes, build, static_and_unit, e2e_and_bdd]
+    needs: [changes, lint, build_packages, build_showcase, typecheck, unit_tests, e2e, bdd]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Evaluate Job Results
         env:
           CHANGES: ${{ needs.changes.result }}
-          BUILD: ${{ needs.build.result }}
-          STATIC_UNIT: ${{ needs.static_and_unit.result }}
-          E2E_BDD: ${{ needs.e2e_and_bdd.result }}
+          LINT: ${{ needs.lint.result }}
+          BUILD_PACKAGES: ${{ needs.build_packages.result }}
+          BUILD_SHOWCASE: ${{ needs.build_showcase.result }}
+          TYPECHECK: ${{ needs.typecheck.result }}
+          UNIT_TESTS: ${{ needs.unit_tests.result }}
+          E2E: ${{ needs.e2e.result }}
+          BDD: ${{ needs.bdd.result }}
         run: |
-          echo "changes=$CHANGES build=$BUILD static_and_unit=$STATIC_UNIT e2e_and_bdd=$E2E_BDD"
-          for r in "$CHANGES" "$BUILD" "$STATIC_UNIT" "$E2E_BDD"; do
+          echo "changes=$CHANGES lint=$LINT build_packages=$BUILD_PACKAGES build_showcase=$BUILD_SHOWCASE typecheck=$TYPECHECK unit_tests=$UNIT_TESTS e2e=$E2E bdd=$BDD"
+          for r in "$CHANGES" "$LINT" "$BUILD_PACKAGES" "$BUILD_SHOWCASE" "$TYPECHECK" "$UNIT_TESTS" "$E2E" "$BDD"; do
             if [[ "$r" == "failure" || "$r" == "cancelled" ]]; then
               echo "CI Gate failed (job result: $r)"
               exit 1
