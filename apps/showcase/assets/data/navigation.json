@@ -5,6 +5,10 @@
 			"path": "/"
 		},
 		{
+			"label": "Why Katlux",
+			"path": "/home/why-katlux"
+		},
+		{
 			"label": "Install",
 			"path": "/home/install"
 		},

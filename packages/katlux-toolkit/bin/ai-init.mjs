@@ -144,8 +144,8 @@ function resolveConsumerPackageVersion(projectRoot, packageName) {
  * Determines current Katlux package version and compatible pinned MCP core and plugin versions.
  */
 export function resolvePackageVersions(projectRoot) {
-	let toolkitVersion = '0.1.1-alpha.152'
-	let mcpVersion = '0.1.0-alpha.31'
+	let toolkitVersion = '0.1.1-alpha.153'
+	let mcpVersion = '0.1.0-alpha.32'
 
 	try {
 		const pkgPath = resolve(__dirname, '../package.json')
