@@ -73,5 +73,8 @@
 		"unbuild": "^3.6.1",
 		"vitest": "^4.1.11",
 		"vue-tsc": "^3.2.5"
+	},
+	"overrides": {
+		"@nuxt/cli": "^3.37.0"
 	}
 }
