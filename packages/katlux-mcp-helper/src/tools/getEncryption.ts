@@ -8,7 +8,7 @@ export const getEncryptionSchema = {
 		.string()
 		.optional()
 		.describe(
-			"Topic or cipher to inspect. Options: 'overview', 'CWebCryptoEncryptionProvider' (symmetric AES-GCM), 'CECDHEncryptionProvider' (ECDH forward-secure hybrid), 'CRSAEncryptionProvider' (RSA hybrid), 'CNodeCryptoEncryptionProvider' (Node sync), 'CWebCryptoAESCBCProvider' (legacy CBC), 'CKeyManager' (key wrapping/PEM), 'dataprovider' (table field-level encryption), 'searchIndex' (blind search index), 'persistenceSearch' (Backend persistence B-Tree, inverted trigram indexing & shadow bucketing for server-side datatables), 'controlledLeakage' (threat model, security warnings & opt-in SSE feature toggles), 'requestProvider' (in-flight HTTP encryption), 'threatModel' (GDPR & trust boundaries), 'securityGuarantees' (AAD & tamper resistance), 'keyManagement' (PBKDF2/HKDF & rotation), or 'wireFormatInterop' (cross-language JSON framing, canonical-field-v1 AAD, DB auto-increment pitfall, resolveSalt rules & lp1 blind-index interop)"
+			"Topic or cipher to inspect. Options: 'overview', 'CWebCryptoEncryptionProvider' (symmetric AES-GCM), 'CECDHEncryptionProvider' (ECDH forward-secure hybrid), 'CRSAEncryptionProvider' (RSA hybrid), 'CNodeCryptoEncryptionProvider' (Node sync), 'CWebCryptoAESCBCProvider' (legacy CBC), 'CKeyManager' (key wrapping/PEM), 'dataprovider' (table field-level encryption), 'searchIndex' (blind search index), 'persistenceSearch' (Backend persistence B-Tree, inverted trigram indexing & shadow bucketing for server-side datatables), 'controlledLeakage' (threat model, security warnings & opt-in SSE feature toggles), 'requestProvider' (in-flight HTTP encryption), 'threatModel' (GDPR & trust boundaries), 'securityGuarantees' (AAD & tamper resistance), 'keyManagement' (PBKDF2/HKDF & rotation), 'wireFormatInterop' (cross-language JSON framing, canonical-field-v1 AAD, DB auto-increment pitfall, resolveSalt rules & lp1 blind-index interop), or 'edgeRuntimes' (Cloudflare Workers / V8 isolates, zero-knowledge E2EE vs server-managed secrets, handler-scoped WebCrypto & workerd limits)"
 		),
 	section: z
 		.enum(['all', 'reference', 'examples', 'instructions'])
@@ -156,7 +156,16 @@ const TOPIC_ALIASES: Record<string, string> = {
 	'cross-language': 'wireFormatInterop',
 	resolvesalt: 'wireFormatInterop',
 	salt: 'wireFormatInterop',
-	lp1: 'wireFormatInterop'
+	lp1: 'wireFormatInterop',
+
+	edge: 'edgeRuntimes',
+	edgeruntimes: 'edgeRuntimes',
+	'edge-runtimes': 'edgeRuntimes',
+	cloudflare: 'edgeRuntimes',
+	workers: 'edgeRuntimes',
+	workerd: 'edgeRuntimes',
+	serverless: 'edgeRuntimes',
+	isolates: 'edgeRuntimes'
 }
 
 interface IEncryptionProviderManifest {

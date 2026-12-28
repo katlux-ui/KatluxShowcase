@@ -432,7 +432,7 @@ const envelope = await cipher.encrypt({ ssn: '000-11-2222' })`
 	},
 	CWebCryptoEncryptionProvider: {
 		name: 'CWebCryptoEncryptionProvider',
-		description: 'Native Web Crypto API AES-GCM-256 authenticated encryption engine. Prefer EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.AES_GCM, ... }) or CWebCryptoEncryptionProvider.create(options), or call new CWebCryptoEncryptionProvider(key, options). Use raw 32-byte binary DEKs or unwrapped CryptoKey ADEKs for row/datatable encryption and rotate keys well before 2^32 (~4.29B) encryptions per key (NIST SP 800-38D).',
+		description: 'Native Web Crypto API AES-GCM-256 authenticated encryption engine for browsers, Node.js, and V8 edge isolates (Cloudflare Workers workerd — keep decryptOnSSR: false with zero Worker DEKs for true zero-knowledge E2EE, or invoke lazily inside request handlers without global-scope crypto.getRandomValues()). Prefer EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.AES_GCM, ... }) or CWebCryptoEncryptionProvider.create(options), or call new CWebCryptoEncryptionProvider(key, options). Use raw 32-byte binary DEKs or unwrapped CryptoKey ADEKs for row/datatable encryption and rotate keys well before 2^32 (~4.29B) encryptions per key (NIST SP 800-38D).',
 		type: 'client',
 		constructorOptions: [
 			{ name: 'key (arg 1)', type: 'TKeyProvider', description: 'Positional 1st argument: raw 32-byte Uint8Array/Buffer DEK, unwrapped CryptoKey ADEK, async callback, or passphrase string (never an options object)' },
@@ -478,7 +478,7 @@ const envelope = await cipher.encrypt({ sharedTenantKey })`
 	},
 	CNodeCryptoEncryptionProvider: {
 		name: 'CNodeCryptoEncryptionProvider',
-		description: 'Server-side synchronous AES-GCM via node:crypto (encryptSync/decryptSync). Prefer EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.NODE_CRYPTO, key, kid }) or CNodeCryptoEncryptionProvider.create(options).',
+		description: 'Node.js server-side synchronous AES-GCM via node:crypto (encryptSync/decryptSync). Prefer EncryptionProviderFactory.create({ algorithm: EEncryptionAlgorithm.NODE_CRYPTO, key, kid }) or CNodeCryptoEncryptionProvider.create(options). On V8 edge isolate runtimes without node:crypto (e.g. Cloudflare Workers), use CWebCryptoEncryptionProvider lazily inside request handlers instead.',
 		type: 'server',
 		constructorOptions: [
 			{ name: 'key (arg 1)', type: 'TKeyProvider', description: 'Positional 1st argument: string passphrase, 32-byte Buffer/Uint8Array, or sync callback (never an options object)' },

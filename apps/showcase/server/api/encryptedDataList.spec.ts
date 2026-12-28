@@ -5,9 +5,9 @@ import handler from '~/server/api/encryptedDataList.get'
 import postHandler from '~/server/api/encryptedDataList.post'
 import sessionHandler from '~/server/api/demoCryptoSession.get'
 import {
-	DEMO_HMAC_KEY,
-	DEMO_SERVER_PASSPHRASE as DEMO_ENCRYPTION_KEY,
 	DEMO_SESSION_COOKIE_NAME,
+	getDemoHmacKey,
+	getDemoServerPassphrase,
 	issueDemoSessionToken,
 	resetRuntimeDemoSessionSecret,
 	verifyDemoSessionToken
@@ -35,7 +35,7 @@ type IEncryptedTestRow = {
 }
 
 async function rewriteClientFilter(filter: IDataFilter): Promise<IDataFilter> {
-	const hmacKey = await CKeyManager.deriveBlindIndexHmacKey(DEMO_HMAC_KEY, {
+	const hmacKey = await CKeyManager.deriveBlindIndexHmacKey(getDemoHmacKey(), {
 		kdfIterations: 100_000
 	})
 	const keyring = { activeKid: 'default', keys: { default: { key: hmacKey, status: 'active' as const } } }
@@ -113,8 +113,8 @@ describe('encryptedDataList.get API endpoint', () => {
 		const body2 = await sessionHandler(event2 as unknown as Parameters<typeof sessionHandler>[0]) as Record<string, unknown>
 
 		expect(body1).toEqual({
-			key: DEMO_ENCRYPTION_KEY,
-			hmacKey: DEMO_HMAC_KEY,
+			key: getDemoServerPassphrase(),
+			hmacKey: getDemoHmacKey(),
 			mode: 'public-sandbox-fixture',
 			ephemeral: false,
 		})
@@ -173,7 +173,7 @@ describe('encryptedDataList.get API endpoint', () => {
 		expect(typeof firstRow.status).toBe('string')
 
 		// Decrypt using client cipher to verify plaintext integrity
-		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
+		const clientCipher = new CWebCryptoEncryptionProvider(getDemoServerPassphrase())
 		const decName = await allowExpectedWarnings(() =>
 			clientCipher.decryptField(firstRow.name, { recordId: firstRow.id, fieldName: 'name' })
 		)
@@ -253,7 +253,7 @@ describe('encryptedDataList.get API endpoint', () => {
 		expect(result.rowCount).toBeGreaterThan(0)
 		expect(result.rowCount).toBeLessThan(100)
 
-		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
+		const clientCipher = new CWebCryptoEncryptionProvider(getDemoServerPassphrase())
 		for (const row of result.rows) {
 			const decName = await allowExpectedWarnings(() =>
 				clientCipher.decryptField(row.name, { recordId: row.id, fieldName: 'name' })
@@ -278,7 +278,7 @@ describe('encryptedDataList.get API endpoint', () => {
 		const result = (await handler(mockEvent as unknown as Parameters<typeof handler>[0])) as IDataResult<IEncryptedTestRow>
 		expect(result.rowCount).toBe(1)
 
-		const clientCipher = new CWebCryptoEncryptionProvider(DEMO_ENCRYPTION_KEY)
+		const clientCipher = new CWebCryptoEncryptionProvider(getDemoServerPassphrase())
 		const decName = await allowExpectedWarnings(() =>
 			clientCipher.decryptField(result.rows[0].name, {
 				recordId: result.rows[0].id,
@@ -314,7 +314,7 @@ describe('encryptedDataList.get API endpoint', () => {
 
 		const decResult = await allowExpectedWarnings(() => decryptPageRows(apiResponse.rows as Record<string, unknown>[], {
 			enabled: true,
-			key: DEMO_ENCRYPTION_KEY,
+			key: getDemoServerPassphrase(),
 			fields: ['name', 'email', 'salary']
 		}))
 
