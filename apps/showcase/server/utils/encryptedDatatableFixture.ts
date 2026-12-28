@@ -3,7 +3,7 @@ import {
 	CWebCryptoEncryptionProvider,
 	type TDataRow
 } from '@katlux/providers'
-import { DEMO_HMAC_KEY, DEMO_SERVER_PASSPHRASE } from './demoCrypto'
+import { getDemoHmacKey, getDemoServerPassphrase } from './demoCrypto'
 
 const FIRST_NAMES = [
 	'Alexander', 'Elena', 'Sophia', 'Liam', 'Marcus', 'Aria', 'Julian', 'Isabella',
@@ -46,12 +46,16 @@ const STATUSES = ['Active', 'Active', 'Active', 'Remote', 'Remote', 'On Leave']
 let _cachedFixtureKey: string | null = null
 let _cachedRowsPromise: Promise<TDataRow[]> | null = null
 
-async function buildEncryptedDemoRows(count: number = 100): Promise<TDataRow[]> {
-	const cipher = new CWebCryptoEncryptionProvider(DEMO_SERVER_PASSPHRASE, {
+async function buildEncryptedDemoRows(
+	passphrase: string,
+	hmacKey: string,
+	count: number = 100
+): Promise<TDataRow[]> {
+	const cipher = new CWebCryptoEncryptionProvider(passphrase, {
 		kdf: 'pbkdf2',
 		kdfIterations: 100_000
 	})
-	const searchIndex = new CSearchIndex(DEMO_HMAC_KEY, ['name', 'email'], {
+	const searchIndex = new CSearchIndex(hmacKey, ['name', 'email'], {
 		kdfIterations: 100_000
 	})
 
@@ -102,10 +106,12 @@ async function buildEncryptedDemoRows(count: number = 100): Promise<TDataRow[]> 
  * Plaintext records are never exported or retained after fixture initialization.
  */
 export function getStaticEncryptedRows(): Promise<TDataRow[]> {
-	const cacheKey = `${DEMO_SERVER_PASSPHRASE}:${DEMO_HMAC_KEY}`
+	const passphrase = getDemoServerPassphrase()
+	const hmacKey = getDemoHmacKey()
+	const cacheKey = `${passphrase}:${hmacKey}`
 	if (!_cachedRowsPromise || _cachedFixtureKey !== cacheKey) {
 		_cachedFixtureKey = cacheKey
-		_cachedRowsPromise = buildEncryptedDemoRows(100)
+		_cachedRowsPromise = buildEncryptedDemoRows(passphrase, hmacKey, 100)
 	}
 	return _cachedRowsPromise
 }

@@ -24,8 +24,9 @@
 
 | Requirement / Scenario | Recommended Solution | Documentation |
 | :--- | :--- | :--- |
-| Encrypting database rows or API payloads in browser/server | `CWebCryptoEncryptionProvider` (AES-GCM-256) | [encryption-symmetric.md](encryption-symmetric.md) |
-| Fast synchronous encryption in high-throughput Node.js server routes | `CNodeCryptoEncryptionProvider.encryptSync` | [encryption-symmetric.md](encryption-symmetric.md) |
+| Encrypting database rows or API payloads in browser, Node.js, or edge isolates | `CWebCryptoEncryptionProvider` (AES-GCM-256) | [encryption-symmetric.md](encryption-symmetric.md) |
+| Deploying Zero-Knowledge E2EE on Cloudflare Workers / V8 edge runtimes (`workerd`) | Client-only `CWebCryptoEncryptionProvider` + `decryptOnSSR: false` (zero DEKs / `hmacKey` on Worker; never run `getRandomValues()` in global scope) | [encryption-threat-model.md](encryption-threat-model.md) |
+| Fast synchronous encryption in high-throughput Node.js server routes (`node:crypto` only) | `CNodeCryptoEncryptionProvider.encryptSync` | [encryption-symmetric.md](encryption-symmetric.md) |
 | Encrypting large files, media, or archives (> 5 MB) without memory bloat | `createEncryptionStream` / `encryptBlob` | [encryption-streaming.md](encryption-streaming.md) |
 | Sharing tenant symmetric keys with specific users | `CKeyManager.wrapAccountKeyForUser` (RSA-OAEP) | [encryption-key-management.md](encryption-key-management.md) |
 | Re-wrapping keys between users without exposing raw bytes | `CKeyManager.rewrapAccountKeyForUser` | [encryption-key-management.md](encryption-key-management.md) |
@@ -57,10 +58,10 @@
   - **User Passphrase KEK Derivation**: Reserve PBKDF2 (`CKeyManager.deriveAuthAndEncryptionKeys`) for deriving Key Encryption Keys (KEKs) that wrap/unwrap user keypairs or tenant ADEKs.
   - **High-Entropy 256-Bit `hmacKey`**: Always provision blind-index `hmacKey` as a cryptographically random 256-bit secret (never a human passphrase) because deterministic string `hmacKey` derivation uses a static domain salt (`katlux-blind-index-salt-v1`).
   - **AES-GCM Rotation Bound**: Rotate symmetric AES-GCM DEKs via keyrings and `reencryptDataset` well before $2^{32}$ (~4.29 billion) random-IV field encryptions per key (NIST SP 800-38D).
-- **Dynamic Key Resolution**:
-  - **Server & SSR**: Use server-only Nuxt `useRuntimeConfig()` (never `useRuntimeConfig().public`, which is serialized to every visitor's browser) or environment variables decoded to a 32-byte `Buffer` (e.g. `Buffer.from(process.env.DATA_KEY_BASE64!, 'base64')`).
-  - **Interactive & Multi-Tenant**: Pass an asynchronous key getter callback `key: async () => await fetchUnwrappedTenantDek()` to dynamically retrieve unwrapped `CryptoKey` ADEKs or 32-byte DEKs from an authenticated session or secure KMS ceremony.
-  - **Showcase & Local Sandbox**: Use centralized demo constants via `apps/showcase/config/demoCrypto.ts` or runtime generated ephemeral keys (`generateEphemeralTenantKey()`).
+- **Dynamic Key Resolution & Zero-Knowledge vs. Edge/Server Trust Boundary**:
+  - **True Zero-Knowledge E2EE (Primary Architecture — Recommended for Browser + Cloudflare Workers / Edge)**: Keep **zero DEKs and zero blind-index `hmacKey`s** on the server or Cloudflare Worker and keep `decryptOnSSR: false` (default). Pass an asynchronous client key callback `key: async () => await fetchUnwrappedTenantDek()` so all encryption, decryption, and `rewriteEncryptedFilters` token computation execute strictly in the browser while the edge Worker relays/queries opaque `__encrypted: true` envelopes and `*_bidx` / `*_trigrams` tokens.
+  - **Server / Edge-Assisted Encryption (Non-Zero-Knowledge, Trusted-Server Boundary Only)**: Only when the server intentionally encrypts/decrypts payloads at rest or during SSR, use server-only Nuxt `useRuntimeConfig()` (never `useRuntimeConfig().public`) or platform secret bindings (`wrangler secret put` / `event.context.cloudflare.env`) decoded to a 32-byte binary key. **Edge / Cloudflare Workers (`workerd`) rules**: (1) never call `crypto.getRandomValues()`, `CKeyManager.generate*`, `fetch()`, or timers in global module scope — resolve keys and invoke ciphers lazily inside request handlers; (2) fail closed if a required secret binding is missing — never fall back to random in-memory keys across stateless isolates; (3) use `CWebCryptoEncryptionProvider` rather than Node-only `CNodeCryptoEncryptionProvider`; and (4) supply raw 32-byte DEKs or `kdf: 'hkdf'` (or `kdfIterations: 100_000` where `workerd` caps WebCrypto PBKDF2).
+  - **Showcase & Local Sandbox**: Use client-only ephemeral browser keys (`useDemoCrypto()`) or lazy handler-scoped sandbox fixture helpers strictly isolated from production apps.
 
 ---
 

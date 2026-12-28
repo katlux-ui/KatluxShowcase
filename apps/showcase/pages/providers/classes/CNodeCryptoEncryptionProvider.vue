@@ -18,7 +18,7 @@ KTabs
 				KPanel
 					template(#header) Synchronous Node.js Encryption
 					p
-						| Ideal for Nitro server routes, background jobs, worker threads, and CLI tools where synchronous encryption without Promise overhead is preferred:
+						| Ideal for Node.js Nitro server routes, background jobs, worker threads, and CLI tools where synchronous encryption without Promise overhead is preferred. On V8 isolate edge runtimes without #[code node:crypto] (such as Cloudflare Workers / Pages Functions), use #[NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider] lazily inside request handlers instead (or keep #[code decryptOnSSR: false] with client-only keys for true zero-knowledge E2EE):
 					pre.code-preview.
 						import { EncryptionProviderFactory, EEncryptionAlgorithm } from '@katlux/providers'
 
