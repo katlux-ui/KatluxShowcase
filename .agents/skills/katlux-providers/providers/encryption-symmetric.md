@@ -9,9 +9,9 @@
 
 | Provider | Algorithm | Environment | Primary Use Case |
 | :--- | :--- | :--- | :--- |
-| `CWebCryptoEncryptionProvider` | AES-GCM-256 | Browser & Server (Async) | Modern Web Crypto standard, built-in AEAD integrity, PBKDF2/HKDF support |
-| `CWebCryptoAESCBCProvider` | AES-CBC-256 + HMAC-SHA-256 | Browser & Server (Async) | Legacy compliance, Encrypt-then-MAC authentication |
-| `CNodeCryptoEncryptionProvider` | AES-GCM-256 | Server (Sync/Async) | Zero-microtask synchronous server routes via `node:crypto` |
+| `CWebCryptoEncryptionProvider` | AES-GCM-256 | Browser, Node.js & Edge Isolates (Async) | Modern Web Crypto standard (`crypto.subtle`), built-in AEAD integrity, PBKDF2/HKDF support, Cloudflare Workers compatible |
+| `CWebCryptoAESCBCProvider` | AES-CBC-256 + HMAC-SHA-256 | Browser, Node.js & Edge Isolates (Async) | Legacy compliance, Encrypt-then-MAC authentication |
+| `CNodeCryptoEncryptionProvider` | AES-GCM-256 | Node.js Server Only (Sync/Async) | Zero-microtask synchronous Node.js server routes via `node:crypto` |
 
 ---
 
@@ -90,6 +90,9 @@ const decrypted = await cbcCipher.decrypt(envelope)
 ## 4. `CNodeCryptoEncryptionProvider` (Node.js Sync/Async)
 
 Synchronous, zero-microtask AES-GCM encryption using native `node:crypto`. 100% binary-interoperable with `CWebCryptoEncryptionProvider`.
+
+> [!NOTE]
+> **Node.js vs. V8 Edge Isolates (Cloudflare Workers)**: `CNodeCryptoEncryptionProvider` requires Node.js `node:crypto`. On V8 isolate edge runtimes (`workerd` / Cloudflare Workers, Deno, Bun), use `CWebCryptoEncryptionProvider` lazily inside request handlers (never calling `crypto.getRandomValues()` in global module scope), or keep `decryptOnSSR: false` with zero Worker DEKs for true Zero-Knowledge E2EE.
 
 ### Synchronous Server Route Example
 ```ts

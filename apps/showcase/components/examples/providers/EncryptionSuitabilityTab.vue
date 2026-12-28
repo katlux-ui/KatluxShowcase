@@ -138,6 +138,20 @@ KGrid(direction="column" gap="1.5rem")
 			li
 				strong Opt-In Bounded LRU Cache (#[code decryptedCache: true]): 
 				| Retains visited decrypted rows up to #[code maxDecryptedCacheSize] (default #[code 5000]) across both provider and component caches while protecting currently visible rows from eviction.
+
+	KPanel
+		template(#header) Edge &amp; Serverless Runtimes (Cloudflare Workers): Zero-Knowledge E2EE vs. Edge-Assisted Encryption
+		p.security-callout.is-warning
+			strong ⚠️ Trust-Boundary Rule: Putting Data Keys or #[code hmacKey] in Worker Secrets Is Server-Managed Encryption — NOT Zero-Knowledge E2EE
+		p
+			| Deploying on stateless V8 isolate runtimes (such as Cloudflare Workers / Pages Functions #[code workerd]) supports two distinct cryptographic trust models. Keep them strictly separated so edge deployments never drift away from zero-knowledge guarantees:
+		ul
+			li
+				strong 1. True Zero-Knowledge E2EE (Recommended Primary Architecture): 
+				| The Cloudflare Worker holds #[strong zero Data Encryption Keys (DEKs) and zero blind-index #[code hmacKey]s], and leaves #[code decryptOnSSR: false] (default). All AEAD encryption/decryption and #[code rewriteEncryptedFilters] token computation execute strictly in the authorized user's browser using client-held keys (#[code CKeyManager.unwrapAccountKeyForUser] or passphrase/passkey-derived KEKs). The Worker only authenticates the session and relays/queries opaque #[code __encrypted: true] envelopes and #[code *_bidx] / #[code *_trigrams] hashes — preserving zero-knowledge confidentiality even if Worker secrets or databases are breached, spending zero Worker CPU budget on KDFs, and avoiding multi-isolate key drift.
+			li
+				strong 2. Edge-Assisted / Server-Managed Encryption (Trusted-Server Boundary Only): 
+				| Only when your threat model intentionally permits the edge tier to encrypt or decrypt at rest/in transit (non-zero-knowledge), enforce four mandatory #[code workerd] invariants: (a) #[strong never call #[code crypto.getRandomValues()], #[code CKeyManager.generate*], #[code fetch()], or timers in global module scope] — resolve keys and invoke ciphers lazily inside request handlers (#[code defineEventHandler]); (b) #[strong fail closed when secret bindings are missing] — never fall back to random in-memory keys across stateless isolates; (c) #[strong use #[NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider]] (standard #[code crypto.subtle]) rather than Node-only #[code CNodeCryptoEncryptionProvider]; and (d) #[strong respect Worker CPU &amp; PBKDF2 caps] by supplying raw 32-byte binary DEKs (#[code Uint8Array]) or #[code kdf: 'hkdf'] (or #[code kdfIterations: 100_000] where #[code workerd] caps WebCrypto PBKDF2).
 </template>
 
 <style lang="scss" scoped>
