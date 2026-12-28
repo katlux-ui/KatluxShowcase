@@ -17,10 +17,36 @@ function generateEphemeralHex(byteLength: number): string {
 	return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
 }
 
-export const DEMO_SERVER_PASSPHRASE =
-	process.env.KATLUX_DEMO_PASSPHRASE || generateEphemeralHex(24)
-export const DEMO_HMAC_KEY =
-	process.env.KATLUX_DEMO_HMAC_KEY || generateEphemeralHex(24)
+let _demoServerPassphrase: string | null = null
+let _demoHmacKey: string | null = null
+
+/**
+ * Lazily resolves the runtime server passphrase (`DEMO_SERVER_PASSPHRASE`) from
+ * `KATLUX_DEMO_PASSPHRASE` or generates a runtime-ephemeral 24-byte hex value on first
+ * request-time access. Deferring `crypto.getRandomValues` out of global scope is required
+ * by edge runtimes such as Cloudflare Workers.
+ */
+export function getDemoServerPassphrase(): string {
+	if (!_demoServerPassphrase) {
+		const envVal = typeof process !== 'undefined' ? process.env?.KATLUX_DEMO_PASSPHRASE : undefined
+		_demoServerPassphrase = envVal || generateEphemeralHex(24)
+	}
+	return _demoServerPassphrase
+}
+
+/**
+ * Lazily resolves the runtime blind-index HMAC key (`DEMO_HMAC_KEY`) from
+ * `KATLUX_DEMO_HMAC_KEY` or generates a runtime-ephemeral 24-byte hex value on first
+ * request-time access. Deferring `crypto.getRandomValues` out of global scope is required
+ * by edge runtimes such as Cloudflare Workers.
+ */
+export function getDemoHmacKey(): string {
+	if (!_demoHmacKey) {
+		const envVal = typeof process !== 'undefined' ? process.env?.KATLUX_DEMO_HMAC_KEY : undefined
+		_demoHmacKey = envVal || generateEphemeralHex(24)
+	}
+	return _demoHmacKey
+}
 export const DEMO_SESSION_COOKIE_NAME = 'katlux_demo_session'
 export const DEMO_SESSION_TTL_MS = 60 * 60 * 1000
 
@@ -85,8 +111,8 @@ export function resetRuntimeDemoSessionSecret(): void {
  */
 export function getSandboxDemoKeyBundle() {
 	return {
-		key: DEMO_SERVER_PASSPHRASE,
-		hmacKey: DEMO_HMAC_KEY,
+		key: getDemoServerPassphrase(),
+		hmacKey: getDemoHmacKey(),
 		mode: 'public-sandbox-fixture' as const,
 		ephemeral: false as const,
 	}

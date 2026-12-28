@@ -139,10 +139,15 @@ KGrid(direction="column")
 						NuxtLink(to="/providers/classes/CRSAEncryptionProvider") CRSAEncryptionProvider
 					td RSA-OAEP-4096 + AES-GCM hybrid scheme
 				tr
+					td Cloudflare Workers &amp; V8 edge runtimes (#[code workerd])
+					td
+						NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider
+					td Native Web Crypto (#[code crypto.subtle]); keep #[code decryptOnSSR: false] with zero Worker DEKs for zero-knowledge E2EE, or run lazily inside request handlers (never global scope)
+				tr
 					td Node.js server routes &amp; sync tasks
 					td
 						NuxtLink(to="/providers/classes/CNodeCryptoEncryptionProvider") CNodeCryptoEncryptionProvider
-					td Synchronous AES-GCM (100% interoperable with WebCrypto)
+					td Synchronous AES-GCM via #[code node:crypto] (Node.js runtimes only; 100% envelope-interoperable with WebCrypto)
 				tr
 					td Legacy systems requiring CBC mode
 					td
