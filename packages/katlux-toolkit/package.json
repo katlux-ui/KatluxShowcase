@@ -84,6 +84,9 @@
 		"pug": "^3.0.0",
 		"sass": "^1.80.0"
 	},
+	"peerDependencies": {
+		"typescript": ">=5.0.0"
+	},
 	"katlux": {
 		"mcpVersion": "0.1.0-alpha.32"
 	},

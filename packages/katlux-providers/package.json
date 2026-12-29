@@ -48,6 +48,9 @@
 		"h3": "^1.15.0",
 		"ofetch": "^1.4.0"
 	},
+	"peerDependencies": {
+		"typescript": ">=5.0.0"
+	},
 	"files": [
 		"dist",
 		"global.d.ts",
