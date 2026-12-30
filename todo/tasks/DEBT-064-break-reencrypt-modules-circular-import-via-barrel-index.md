@@ -1,6 +1,6 @@
 # [DEBT-064] Break reencrypt modules circular import via barrel index
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/EncryptionProvider/**`)
@@ -8,7 +8,8 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T23:02:23.947Z
-- **Updated**: 2026-12-25
+- **Updated**: 2026-12-30
+- **Closed At**: 2026-12-30T22:59:19.215Z
 
 ---
 
@@ -27,12 +28,12 @@ Two circular imports are reported: `EncryptionProvider/index.ts` -> `reencryptDa
 
 ## 3. Notes
 
-Deferred in post-opensource (normalized milestone from 'post opensource').
+Replaced `import { isEncrypted } from '../index'` with `import { AEncryptionProvider } from '../AEncryptionProvider'` and updated the two call sites in `packages/katlux-providers/services/EncryptionProvider/reencrypt/reencryptField.ts` (L438, L443) to `AEncryptionProvider.isEncrypted(...)`, matching the 1-line wrapper in `EncryptionProvider/index.ts`. No behavior, public API, docs, manifest, skill, or test changes required. Verified: `katlux_inspect_project({ scope: "slice", target: "circular", limit: 1 })` shows both EncryptionProvider cycles eliminated (only 2 unrelated `katlux-mcp-core` cycles remain); `npm run ai:test` passed (541 files / 4022 tests); `npm run ai:check` passed across all 13 monorepo targets (0 errors).
 
 ---
 
 ## 4. Acceptance Criteria
 
-- [ ] `katlux_inspect_project` reports no circular import warnings among index, reencryptDataset, reencryptBatch and reencryptField.
-- [ ] All existing tests pass unmodified.
-- [ ] `npm run ai:check` passes.
+- [x] `katlux_inspect_project` reports no circular import warnings among index, reencryptDataset, reencryptBatch and reencryptField.
+- [x] All existing tests pass unmodified.
+- [x] `npm run ai:check` passes.
