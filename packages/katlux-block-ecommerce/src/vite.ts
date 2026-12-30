@@ -13,7 +13,9 @@ export function ecommerce(): IKatluxViteBlock {
 	const pkgDir = (dirName === 'src' || dirName === 'dist') ? resolve(currentDir, '..') : currentDir
 	const srcRuntime = join(pkgDir, 'src', 'runtime')
 	const distRuntime = join(pkgDir, 'dist', 'runtime')
-	const runtimeDir = existsSync(srcRuntime) ? srcRuntime : distRuntime
+	const runtimeDir = dirName === 'dist'
+		? (existsSync(distRuntime) ? distRuntime : srcRuntime)
+		: (existsSync(srcRuntime) ? srcRuntime : distRuntime)
 
 	return {
 		name: 'block-ecommerce',

@@ -10,7 +10,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `[TASK-006]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers`, `@katlux/toolkit` | WebSocket / SSE Real-time Reactive Provider & Tag Broadcast Architecture | [TASK-006](tasks/TASK-006-websocket-sse-reactive-provider.md) |
 | `[TASK-008]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/presets`, `@katlux/showcase` | Preset Visual Playground & Live Token Export | [TASK-008](tasks/TASK-008-preset-visual-playground.md) |
-| `[TASK-011]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/presets` | Umbrella: Standalone Vue 3 + Vite Support Without Nuxt (CSR-Only, Nuxt-Parity DX) | [TASK-011](tasks/TASK-011-standalone-vue3-support.md) |
+| `[TASK-011]` | `[x] CLOSED` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/presets` | Umbrella: Standalone Vue 3 + Vite Support Without Nuxt (CSR-Only, Nuxt-Parity DX) | [TASK-011](tasks/TASK-011-standalone-vue3-support.md) |
 | `[TASK-011-01]` | `[x] CLOSED` | `post-opensource` | `@katlux/toolkit`, `@katlux/preset-modern` | Decouple #app runtime via useKatluxContext and add KBaseLink in @katlux/toolkit | [TASK-011-01](tasks/TASK-011-01-decouple-app-runtime-via-usekatluxcontext-and-add-kbaselink-in-k.md) |
 | `[TASK-011-02]` | `[x] CLOSED` | `post-opensource` | `@katlux/toolkit` | Implement katlux() Vite plugin, createKatlux() Vue plugin, and multi-entry packaging | [TASK-011-02](tasks/TASK-011-02-implement-katlux-vite-plugin-createkatlux-vue-plugin-and-multi-e.md) |
 | `[TASK-011-03]` | `[x] CLOSED` | `post-opensource` | `apps/showcase` | Present Vue 3 and Nuxt 3 setup and server-side capabilities equally across showcase docs | [TASK-011-03](tasks/TASK-011-03-add-vue-3-installation-configuration-and-nuxt-vs-vue-differences.md) |

@@ -20,13 +20,13 @@
 			CodeBlock(lang="bash")
 				pre.
 					# Charts block
-					npm install @katlux/toolkit @katlux/block-charts
+					npm install @katlux/toolkit@alpha @katlux/block-charts@alpha
 
 					# E-Commerce block
-					npm install @katlux/toolkit @katlux/block-ecommerce
+					npm install @katlux/toolkit@alpha @katlux/block-ecommerce@alpha
 
 					# Or install both
-					npm install @katlux/toolkit @katlux/block-charts @katlux/block-ecommerce
+					npm install @katlux/toolkit@alpha @katlux/block-charts@alpha @katlux/block-ecommerce@alpha
 			p.api-description Register block packages for your framework:
 			KTabs
 				KTabItem(title="Vue 3 (Vite)" :isOpen="true")
@@ -89,12 +89,12 @@
 
 		KPanel
 			template(#header) Usage — E-Commerce Block
-			p Product list blocks connect to your API via a server-side data provider for real-time pagination and filtering:
+			p Product list blocks connect to your API via an API data provider (#[code CAPIFlatClientDataProvider] in Vue 3 / CSR apps, or #[code CAPIFlatServerDataProvider] with Nuxt SSR) for real-time pagination and filtering:
 			CodeBlock(lang="typescript")
 				pre.
-					import { CAPIFlatServerDataProvider } from '@katlux/providers'
+					import { CAPIFlatClientDataProvider } from '@katlux/providers'
 
-					const provider = new CAPIFlatServerDataProvider({ pageSize: 24 })
+					const provider = new CAPIFlatClientDataProvider({ pageSize: 24 })
 					await provider.setAPIUrl('/api/v1/products')
 			CodeBlock(lang="vue")
 				pre(v-pre).

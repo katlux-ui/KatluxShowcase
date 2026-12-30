@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { IKatluxAutoImportEntry, IKatluxComponentEntry } from '../../types'
 import { PROVIDER_RUNTIME_EXPORTS } from './providerExports'
@@ -47,7 +47,10 @@ export function resolveToolkitPaths(metaUrl: string): IToolkitPaths {
 
 	const srcRuntime = join(packageDir, 'src', 'runtime')
 	const distRuntime = join(packageDir, 'dist', 'runtime')
-	const runtimeDir = existsSync(srcRuntime) ? srcRuntime : distRuntime
+	const dirName = basename(currentDir)
+	const runtimeDir = dirName === 'dist'
+		? (existsSync(distRuntime) ? distRuntime : srcRuntime)
+		: (existsSync(srcRuntime) ? srcRuntime : distRuntime)
 
 	const scssPath = join(runtimeDir, 'presets/default/assets/scss/index.scss')
 	const cssPath = join(runtimeDir, 'presets/default/assets/scss/index.css')

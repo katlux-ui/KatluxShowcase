@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import { build, type Plugin } from 'vite'
@@ -249,9 +249,11 @@ const switchToCustom = () => setPreset(['custom', 'modern'])
 		app.mount(container)
 		await dp.loadPageData()
 		await flushPromises()
-		await new Promise((r) => setTimeout(r, 80))
-		await flushPromises()
-		await nextTick()
+		await vi.waitFor(async () => {
+			await flushPromises()
+			await nextTick()
+			expect(container.textContent).toContain('Row Alpha')
+		}, { timeout: 5000, interval: 25 })
 
 		// Official blocks registered globally
 		expect(app.component('KBarChart')).toBeTruthy()
@@ -267,9 +269,12 @@ const switchToCustom = () => setPreset(['custom', 'modern'])
 
 		// Switch to stacked custom local preset override
 		setPresetFn!(['custom', 'modern'])
-		await nextTick()
+		await vi.waitFor(async () => {
+			await flushPromises()
+			await nextTick()
+			expect(container.querySelector('.custom-override-btn')?.textContent).toContain('Action')
+		}, { timeout: 5000, interval: 25 })
 		expect(document.documentElement.getAttribute('data-preset')).toBe('default custom modern')
-		expect(container.querySelector('.custom-override-btn')?.textContent).toContain('Action')
 
 		app.unmount()
 		container.remove()

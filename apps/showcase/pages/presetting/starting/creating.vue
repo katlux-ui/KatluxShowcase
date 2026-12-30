@@ -69,19 +69,34 @@
 
 	h3 B. When No Base Preset is Provided (Direct Default Fallback)
 	p Use a single preset string. Any token or component not defined in your preset automatically falls back directly to the built-in #[code default] preset:
-	CodeBlock(lang="typescript")
-		pre.
-			// app.config.ts
-			export default defineAppConfig({
-			  katluxToolkit: {
-			    presetList: [
-			      { name: 'Default', value: 'default' },
-			      { name: 'Cyber Brand', value: 'cyber-brand' }
-			    ],
-			    // Single preset: falls back directly to 'default'
-			    activePreset: 'cyber-brand',
-			  },
-			})
+	KTabs
+		KTabItem(title="Vue 3 (Vite)" :isOpen="true")
+			CodeBlock(lang="typescript")
+				pre.
+					// src/main.ts
+					app.use(createKatlux({
+					  katluxToolkit: {
+					    presetList: [
+					      { name: 'Default', value: 'default' },
+					      { name: 'Cyber Brand', value: 'cyber-brand' }
+					    ],
+					    activePreset: 'cyber-brand',
+					  },
+					}))
+		KTabItem(title="Nuxt 3")
+			CodeBlock(lang="typescript")
+				pre.
+					// app.config.ts
+					export default defineAppConfig({
+					  katluxToolkit: {
+					    presetList: [
+					      { name: 'Default', value: 'default' },
+					      { name: 'Cyber Brand', value: 'cyber-brand' }
+					    ],
+					    // Single preset: falls back directly to 'default'
+					    activePreset: 'cyber-brand',
+					  },
+					})
 
 	h2 4. CSS Variables & Design Tokens
 	p When you scaffold a preset, #[code assets/css-variables.scss] is pre-populated with #[strong all Katlux design tokens in commented-out format] organized into 22 categories (primary colors, neutral palette, semantic status colors, typography, buttons, inputs, checkboxes, tables, panels, overlays, and layout dimensions).

@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Plugin, ResolvedConfig, UserConfig } from 'vite'
+import { pathToFileURL } from 'node:url'
 import { katlux } from '../src/vite'
-import { extractUnimportedIdentifiers, kebabToPascal } from '../src/shared/presetDiscovery'
+import { extractUnimportedIdentifiers, kebabToPascal, resolveToolkitPaths } from '../src/shared/presetDiscovery'
 import { modern as modernVite } from '../../katlux-preset-modern/src/vite'
 import { dark as darkVite } from '../../katlux-preset-dark/src/vite'
 import { charts as chartsVite } from '../../katlux-block-charts/src/vite'
@@ -183,5 +184,18 @@ export function render() {
 		const [corePlugin] = katlux({ dts: false })
 		invokeConfig(corePlugin, { root: tempRoot })
 		expect(existsSync(join(tempRoot, 'src/katlux-auto-imports.d.ts'))).toBe(false)
+	})
+
+	it('matches dist/runtime when loaded from dist/ and src/runtime when loaded from src/ to prevent duplicate runtime chunks', () => {
+		const fakePkg = join(tempRoot, 'fake-toolkit')
+		mkdirSync(join(fakePkg, 'src/runtime'), { recursive: true })
+		mkdirSync(join(fakePkg, 'dist/runtime'), { recursive: true })
+		writeFileSync(join(fakePkg, 'package.json'), JSON.stringify({ name: '@katlux/toolkit' }))
+
+		const fromDist = resolveToolkitPaths(pathToFileURL(join(fakePkg, 'dist/vite.mjs')).href)
+		const fromSrc = resolveToolkitPaths(pathToFileURL(join(fakePkg, 'src/vite.ts')).href)
+
+		expect(fromDist.runtimeDir).toBe(join(fakePkg, 'dist/runtime'))
+		expect(fromSrc.runtimeDir).toBe(join(fakePkg, 'src/runtime'))
 	})
 })

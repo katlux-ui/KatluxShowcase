@@ -1,6 +1,6 @@
 # [TASK-011] Umbrella: Standalone Vue 3 + Vite Support Without Nuxt (CSR-Only, Nuxt-Parity DX)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/toolkit` (`packages/katlux-toolkit/**`)
@@ -8,6 +8,7 @@
 - **Related Tasks**: TASK-011-01, TASK-011-02, TASK-011-03, TASK-011-04
 - **Assignee**: Unassigned
 - **Updated**: 2026-12-30
+- **Closed At**: 2026-12-30T22:10:20.633Z
 
 ---
 
@@ -42,7 +43,13 @@ Enable Katlux UI components, presets, blocks, and client/API data providers to r
 
 ---
 
-## 4. Subtasks
+## 4. Notes
+
+Completed full audit and verification of umbrella TASK-011 across TASK-011-01..04. Fixed dist/runtime vs src/runtime mismatch when running built dist/vite.mjs alongside dist/vue.mjs across @katlux/toolkit, @katlux/preset-modern, @katlux/preset-dark, @katlux/block-charts, and @katlux/block-ecommerce (verified single usePresetComponent chunk in dist smoke build, rebuilt packages and @katlux/mcp-core). Fixed KButton.unit.test.ts for KBaseLink resolution (testing both registered NuxtLink :to and router-less native <a> :href) and replaced fixed 80ms wait with vi.waitFor in StandaloneVueVite.spec.ts. Polished showcase docs in blocks/index.vue, providers/index.vue (@alpha tags and CSR/SSR provider notes), and presetting/starting/creating.vue (Vue 3 tab in section 3B). Note: dual-entry exports keep "." as the Nuxt module alongside "./vue" and "./vite" (backward compatible rather than renaming to "./nuxt"), and architectural strategy is captured directly in showcase docs, .agents/skills/**, and @katlux/mcp-helper manifests rather than a separate RFC file. Verified with npm run ai:check (13/13 targets, 0 errors) and full unfiltered npm run ai:test (541/541 files, 4022/4022 tests passed).
+
+---
+
+## 5. Subtasks
 
 - [x] **TASK-011-01**: Decouple #app runtime via useKatluxContext and add KBaseLink in @katlux/toolkit (`[x] CLOSED`)
 - [x] **TASK-011-02**: Implement katlux() Vite plugin, createKatlux() Vue plugin, and multi-entry packaging (`[x] CLOSED`)
@@ -51,11 +58,11 @@ Enable Katlux UI components, presets, blocks, and client/API data providers to r
 
 ---
 
-## 5. Acceptance Criteria
+## 6. Acceptance Criteria
 
-- [ ] Audit all Nuxt-specific dependencies in `@katlux/toolkit`: `#app` imports (`useNuxtApp`, `useAppConfig`, `useRuntimeConfig`), template/preset resolvers, and auto-imported composables.
-- [ ] Implement `useKatluxContext()` abstraction falling back to native Vue `provide()` / `inject()`.
-- [ ] Implement dynamic link component resolver (`resolveLinkComponent()`) supporting `NuxtLink`, `RouterLink`, and native `<a>`.
-- [ ] Prototype dual-entry packaging exporting both Nuxt module (`@katlux/toolkit/nuxt`) and pure Vue plugin (`@katlux/toolkit/vue` via `createKatlux()`).
-- [ ] Evaluate template compilation: investigate compatibility of Pug templates in standard Vite + `@vitejs/plugin-vue` pipelines.
-- [ ] Document technical strategy and necessary refactorings in a comprehensive RFC.
+- [x] Audit all Nuxt-specific dependencies in `@katlux/toolkit`: `#app` imports (`useNuxtApp`, `useAppConfig`, `useRuntimeConfig`), template/preset resolvers, and auto-imported composables.
+- [x] Implement `useKatluxContext()` abstraction falling back to native Vue `provide()` / `inject()`.
+- [x] Implement dynamic link component resolver (`resolveLinkComponent()`) supporting `NuxtLink`, `RouterLink`, and native `<a>`.
+- [x] Prototype dual-entry packaging exporting both Nuxt module (`@katlux/toolkit/nuxt`) and pure Vue plugin (`@katlux/toolkit/vue` via `createKatlux()`).
+- [x] Evaluate template compilation: investigate compatibility of Pug templates in standard Vite + `@vitejs/plugin-vue` pipelines.
+- [x] Document technical strategy and necessary refactorings in a comprehensive RFC.

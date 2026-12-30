@@ -65,7 +65,7 @@
 			p Install the providers package alongside the core toolkit:
 			CodeBlock(lang="bash")
 				pre.
-					npm install @katlux/providers @katlux/toolkit
+					npm install @katlux/providers@alpha @katlux/toolkit@alpha
 			p.api-description Configure provider defaults for your framework:
 			KTabs
 				KTabItem(title="Vue 3 (Vite)" :isOpen="true")
@@ -101,13 +101,12 @@
 
 		KPanel
 			template(#header) Basic Usage
-			p Import the provider class you need, call #[code setAPIUrl()] or #[code setData()], and pass the instance directly to any data-consuming component.
+			p Import the provider class you need (#[code CAPIFlatClientDataProvider] for Vue 3 / CSR apps, or #[code CAPIFlatServerDataProvider] for Nuxt SSR), call #[code setAPIUrl()] or #[code setData()], and pass the instance directly to any data-consuming component.
 			CodeBlock(lang="typescript")
 				pre.
-					import { CAPIFlatServerDataProvider } from '@katlux/providers'
-					import { ECacheStrategy } from '@katlux/providers'
+					import { CAPIFlatClientDataProvider, ECacheStrategy } from '@katlux/providers'
 
-					const provider = new CAPIFlatServerDataProvider({
+					const provider = new CAPIFlatClientDataProvider({
 					    pageSize: 20,
 					    cacheStrategy: ECacheStrategy.Memory,
 					    cacheLifetime: 60_000

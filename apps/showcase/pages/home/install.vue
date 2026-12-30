@@ -165,7 +165,7 @@
 							&lt;/template&gt;
 
 		KTabItem(title="Nuxt 3 (SSR)")
-			KGrid(direction="column" gap="lg")
+			KGrid(direction="column" gap="lg" align="stretch")
 				.info-banner
 					p #[strong Full-Stack Vue with Server-Side Features:] Using Katlux with Nuxt 3 gives you the complete Vue 3 toolkit plus SSR hydration (#[code useAsyncData]), Nitro API routes, server-side caches, Node.js encryption, and server-written #[code HttpOnly] cookies.
 

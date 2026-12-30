@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
+import { mount, config } from '@vue/test-utils'
 import KButton from '#toolkit/components/KButton/KButton.global.vue'
 
 describe('KButton Component (Toolkit Unit Tests)', () => {
@@ -86,7 +87,39 @@ describe('KButton Component (Toolkit Unit Tests)', () => {
 		expect(btn.find('.button-icon .test-icon').exists()).toBe(true)
 	})
 
-	it('renders as NuxtLink when href is provided', () => {
+	it('renders as NuxtLink when href is provided and NuxtLink is registered', () => {
+		const originalStubs = { ...config.global.stubs }
+		config.global.stubs = {}
+		try {
+			const NuxtLinkStub = defineComponent({
+				name: 'NuxtLink',
+				props: ['to'],
+				setup(props, { slots }) {
+					return () => h('a', { class: 'nuxt-link-stub', to: props.to }, slots.default?.())
+				}
+			})
+			const wrapper = mount(KButton, {
+				props: {
+					href: '/dashboard'
+				},
+				slots: {
+					default: 'Go to Dashboard'
+				},
+				global: {
+					components: { NuxtLink: NuxtLinkStub }
+				}
+			})
+
+			expect(wrapper.find('button.KButton').exists()).toBe(false)
+			const link = wrapper.find('.nuxt-link-stub.KButton')
+			expect(link.exists()).toBe(true)
+			expect(link.attributes('to')).toBe('/dashboard')
+		} finally {
+			config.global.stubs = originalStubs
+		}
+	})
+
+	it('renders as native anchor with href when no router link component is registered', () => {
 		const wrapper = mount(KButton, {
 			props: {
 				href: '/dashboard'
@@ -97,9 +130,9 @@ describe('KButton Component (Toolkit Unit Tests)', () => {
 		})
 
 		expect(wrapper.find('button.KButton').exists()).toBe(false)
-		const link = wrapper.find('.KButton')
+		const link = wrapper.find('a.KButton')
 		expect(link.exists()).toBe(true)
-		expect(link.attributes('to')).toBe('/dashboard')
+		expect(link.attributes('href')).toBe('/dashboard')
 	})
 
 	it('emits click event on button click', async () => {

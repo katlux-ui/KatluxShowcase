@@ -38,7 +38,7 @@ function resolvePackageDir(pkgName: string, rootDir: string): string | null {
 	}
 }
 
-function resolvePresetEntry(entry: IKatluxVitePreset | string, rootDir: string): IKatluxVitePreset | null {
+function resolvePresetEntry(entry: IKatluxVitePreset | string, rootDir: string, preferDist = false): IKatluxVitePreset | null {
 	if (typeof entry !== 'string') return entry
 	const pkgDir = resolvePackageDir(entry, rootDir)
 	if (!pkgDir) {
@@ -47,7 +47,9 @@ function resolvePresetEntry(entry: IKatluxVitePreset | string, rootDir: string):
 	}
 	const srcRuntime = join(pkgDir, 'src', 'runtime')
 	const distRuntime = join(pkgDir, 'dist', 'runtime')
-	const runtimeDir = existsSync(srcRuntime) ? srcRuntime : distRuntime
+	const runtimeDir = preferDist
+		? (existsSync(distRuntime) ? distRuntime : srcRuntime)
+		: (existsSync(srcRuntime) ? srcRuntime : distRuntime)
 	const cssCandidates = [
 		join(runtimeDir, 'assets/scss/index.scss'),
 		join(runtimeDir, 'assets/scss/index.css'),
@@ -66,7 +68,7 @@ function resolvePresetEntry(entry: IKatluxVitePreset | string, rootDir: string):
 	}
 }
 
-function resolveBlockEntry(entry: IKatluxViteBlock | string, rootDir: string): IKatluxViteBlock | null {
+function resolveBlockEntry(entry: IKatluxViteBlock | string, rootDir: string, preferDist = false): IKatluxViteBlock | null {
 	if (typeof entry !== 'string') return entry
 	const pkgDir = resolvePackageDir(entry, rootDir)
 	if (!pkgDir) {
@@ -75,7 +77,9 @@ function resolveBlockEntry(entry: IKatluxViteBlock | string, rootDir: string): I
 	}
 	const srcRuntime = join(pkgDir, 'src', 'runtime')
 	const distRuntime = join(pkgDir, 'dist', 'runtime')
-	const runtimeDir = existsSync(srcRuntime) ? srcRuntime : distRuntime
+	const runtimeDir = preferDist
+		? (existsSync(distRuntime) ? distRuntime : srcRuntime)
+		: (existsSync(srcRuntime) ? srcRuntime : distRuntime)
 	const shortName = entry.replace(/^@katlux\//, '')
 	const aliases: Record<string, string> = {
 		[`#${shortName}`]: runtimeDir
@@ -246,12 +250,13 @@ export function katlux(options: IKatluxViteOptions = {}): Plugin[] {
 		const srcDir = options.srcDir ? resolve(rootDir, options.srcDir) : join(rootDir, 'src')
 		userPresetsDir = discoverUserPresetsDir(rootDir, existsSync(srcDir) ? srcDir : undefined, options.presetsDir)
 
+		const isDistRuntime = normalizePosixPath(toolkitPaths.runtimeDir).endsWith('/dist/runtime')
 		resolvedPresets = (options.presets || [])
-			.map((p) => resolvePresetEntry(p, rootDir))
+			.map((p) => resolvePresetEntry(p, rootDir, isDistRuntime))
 			.filter((p): p is IKatluxVitePreset => p !== null)
 
 		resolvedBlocks = (options.blocks || [])
-			.map((b) => resolveBlockEntry(b, rootDir))
+			.map((b) => resolveBlockEntry(b, rootDir, isDistRuntime))
 			.filter((b): b is IKatluxViteBlock => b !== null)
 
 		// Collect auto-imported components (toolkit + blocks)

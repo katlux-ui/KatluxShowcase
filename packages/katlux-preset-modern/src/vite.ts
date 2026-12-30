@@ -13,7 +13,9 @@ export function modern(): IKatluxVitePreset {
 	const pkgDir = (dirName === 'src' || dirName === 'dist') ? resolve(currentDir, '..') : currentDir
 	const srcRuntime = join(pkgDir, 'src', 'runtime')
 	const distRuntime = join(pkgDir, 'dist', 'runtime')
-	const runtimeDir = existsSync(srcRuntime) ? srcRuntime : distRuntime
+	const runtimeDir = dirName === 'dist'
+		? (existsSync(distRuntime) ? distRuntime : srcRuntime)
+		: (existsSync(srcRuntime) ? srcRuntime : distRuntime)
 	const scssPath = join(runtimeDir, 'assets/scss/index.scss')
 	const cssPath = join(runtimeDir, 'assets/scss/index.css')
 
