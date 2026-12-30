@@ -86,10 +86,7 @@
 
 | ID | Priority | Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- |
-| `[DEBT-063]` | P2 (Medium) | `@katlux/providers` | Break CKeyManager and keyRekeying circular import | [DEBT-063](tasks/DEBT-063-break-ckeymanager-and-keyrekeying-circular-import.md) |
-| `[DEBT-064]` | P2 (Medium) | `@katlux/providers` | Break reencrypt modules circular import via barrel index | [DEBT-064](tasks/DEBT-064-break-reencrypt-modules-circular-import-via-barrel-index.md) |
-| `[DEBT-065]` | P2 (Medium) | `@katlux/toolkit` | Resolve preset contract cross-check warnings for v-model emits and KRadiobox model prop | [DEBT-065](tasks/DEBT-065-resolve-preset-contract-cross-check-warnings-for-v-model-emits-a.md) |
-| `[DEBT-066]` | P3 (Low) | Workspace package build configs | Resolve mixed named and default export Rollup warnings in unbuild bundles | [DEBT-066](tasks/DEBT-066-resolve-mixed-named-and-default-export-rollup-warnings-in-unbuil.md) |
+| *(None)* | — | — | — | — |
 
 ---
 
