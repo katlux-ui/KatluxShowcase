@@ -10,11 +10,6 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `[TASK-006]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers`, `@katlux/toolkit` | WebSocket / SSE Real-time Reactive Provider & Tag Broadcast Architecture | [TASK-006](tasks/TASK-006-websocket-sse-reactive-provider.md) |
 | `[TASK-008]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/presets`, `@katlux/showcase` | Preset Visual Playground & Live Token Export | [TASK-008](tasks/TASK-008-preset-visual-playground.md) |
-| `[TASK-011]` | `[x] CLOSED` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/presets` | Umbrella: Standalone Vue 3 + Vite Support Without Nuxt (CSR-Only, Nuxt-Parity DX) | [TASK-011](tasks/TASK-011-standalone-vue3-support.md) |
-| `[TASK-011-01]` | `[x] CLOSED` | `post-opensource` | `@katlux/toolkit`, `@katlux/preset-modern` | Decouple #app runtime via useKatluxContext and add KBaseLink in @katlux/toolkit | [TASK-011-01](tasks/TASK-011-01-decouple-app-runtime-via-usekatluxcontext-and-add-kbaselink-in-k.md) |
-| `[TASK-011-02]` | `[x] CLOSED` | `post-opensource` | `@katlux/toolkit` | Implement katlux() Vite plugin, createKatlux() Vue plugin, and multi-entry packaging | [TASK-011-02](tasks/TASK-011-02-implement-katlux-vite-plugin-createkatlux-vue-plugin-and-multi-e.md) |
-| `[TASK-011-03]` | `[x] CLOSED` | `post-opensource` | `apps/showcase` | Present Vue 3 and Nuxt 3 setup and server-side capabilities equally across showcase docs | [TASK-011-03](tasks/TASK-011-03-add-vue-3-installation-configuration-and-nuxt-vs-vue-differences.md) |
-| `[TASK-011-04]` | `[x] CLOSED` | `post-opensource` | `@katlux/mcp-helper` & `.agents/skills` | Sync MCP manifests, scaffolding/validation tools, and AI skill files for Vue 3 support | [TASK-011-04](tasks/TASK-011-04-sync-mcp-manifests-scaffolding-validation-tools-and-ai-skill-fil.md) |
 | `[TASK-013]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` | Server-Side Distributed Cache Integrations (Redis, Key-Value DB, Nitro Unstorage) | [TASK-013](tasks/TASK-013-distributed-cache-integrations.md) |
 | `[TASK-020]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | KDatatable Built-in Interactive Column Sorting UI (Single & Multi-Sort with Baseline State) | [TASK-020](tasks/TASK-020-datatable-column-sorting-ui.md) |
 | `[TASK-021]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | KDatatable Mobile Responsive Card / Stacked Layout Mode | [TASK-021](tasks/TASK-021-datatable-mobile-card-layout.md) |
@@ -61,7 +56,6 @@
 | `[TASK-294]` | `[ ] TODO` | `post opensource` | `@katlux/providers` | Add permanent search-index performance regression test (time, tokens, memory) and run providers test and check gate | [TASK-294](tasks/TASK-294-add-permanent-search-index-performance-regression-test-time-toke.md) |
 | `[TASK-298]` | `[ ] TODO` | `post-opensource` | `@katlux/showcase` | Investigate and reduce oversized client chunks in showcase build | [TASK-298](tasks/TASK-298-investigate-and-reduce-oversized-client-chunks-in-showcase-build.md) |
 | `[TASK-299]` | `[ ] TODO` | `post-opensource` | `@katlux/showcase` | Clean up unconfigured google-fonts module warning in showcase | [TASK-299](tasks/TASK-299-clean-up-unconfigured-google-fonts-module-warning-in-showcase.md) |
-| `[TASK-300]` | `[x] CLOSED` | `opensource-announcements` | Release pipeline and showcase site | Open-source launch: verify public links, publish release, and post announcements | [TASK-300](tasks/TASK-300-open-source-launch-verify-public-links-publish-release-and-post.md) |
 | `[TASK-302]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Align CFlatClientDataProvider batchProgress with cumulative fetched count and evaluate sparse array copying under maxCachedBatches eviction | [TASK-302](tasks/TASK-302-align-cflatclientdataprovider-batchprogress-with-cumulative-fetc.md) |
 | `[TASK-303]` | `[ ] TODO` | `post-opensource` | `@katlux/toolkit` | Umbrella: Support subtree-level unselectedRows exclusions for large tree parent selections | [TASK-303](tasks/TASK-303-umbrella-support-subtree-level-unselectedrows-exclusions-for-lar.md) |
 | `[TASK-303-01]` | `[ ] TODO` | `post-opensource` | `@katlux/toolkit` | Implement subtree-level unselectedRows exclusions in treeSelectionHelpers and useVirtualDataset | [TASK-303-01](tasks/TASK-303-01-implement-subtree-level-unselectedrows-exclusions-in-treeselecti.md) |
@@ -77,7 +71,6 @@
 | `[TASK-311]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-helper` | Raise @katlux/mcp-helper coverage thresholds | [TASK-311](tasks/TASK-311-raise-katlux-mcp-helper-coverage-thresholds.md) |
 | `[TASK-312]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Raise @katlux/mcp-workflow branch coverage threshold | [TASK-312](tasks/TASK-312-raise-katlux-mcp-workflow-branch-coverage-threshold.md) |
 | `[TASK-313]` | `[ ] TODO` | `post-opensource` | `apps/showcase` | Add real interactive TaskRecorder playground to `/home/getting-started` | [TASK-313](tasks/TASK-313-add-real-interactive-taskrecorder-playground-to-home-getting-sta.md) |
-| `[TASK-318]` | `[x] CLOSED` | `post-opensource` | `apps/showcase` | Create "Why Katlux" Showcase Page (/home/why-katlux) | [TASK-318](tasks/TASK-318-create-why-katlux-showcase-page-home-why-katlux.md) |
 
 ---
 
@@ -85,7 +78,7 @@
 
 | ID | Priority | Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- |
-| `[BUG-134]` | P3 (Low) | `scripts/ai-build.mjs` | Fix box-drawing line filtering in ai-build.mjs warning extractor | [BUG-134](tasks/BUG-134-fix-box-drawing-line-filtering-in-ai-build-mjs-warning-extractor.md) |
+| *(None)* | — | — | — | — |
 
 ---
 
