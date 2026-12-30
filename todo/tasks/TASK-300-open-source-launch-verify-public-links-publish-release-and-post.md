@@ -1,6 +1,6 @@
 # [TASK-300] Open-source launch: verify public links, publish release, and post announcements
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P1 (High)`
 - **Target Milestone**: `opensource-announcements`
 - **Component / Package**: Release pipeline and showcase site
@@ -8,6 +8,8 @@
 - **Related Tasks**: TASK-252-06
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-23T22:05:27.824Z
+- **Updated**: 2026-12-30
+- **Closed At**: 2026-12-30T18:06:32.219Z
 
 ---
 
@@ -29,11 +31,17 @@ Final public-launch and announcement items moved from TASK-252-06. Clean-clone v
 
 ## 3. Notes
 
-Split from TASK-252-06. Pre-work already verified: live katlux.dev (8 routes) and taskrecorder.katlux.dev passed Playwright checks with 0 console errors, 0 hydration warnings, and 0 failed requests; CODEOWNERS updated to @toprakcagatay; (We will open source it soon) removed from 4 showcase pages; SECURITY.md, README.md, and CHANGELOG.md updated; scripts/ai-build.mjs ESLint error fixed; ai:check passed (0 errors); publish.mjs --dry-run --all --yes passed (9 packages simulated); announcement and known-limitations drafts approved.
+All open-source launch items verified and completed on 2026-12-30:
+- Public links verified HTTP 200: https://katlux.dev, https://github.com/katlux-ui/KatluxShowcase, https://github.com/katlux-ui/TaskRecorder (public), Discussions, /issues/new/choose, SECURITY.md (on master), and CI badge.
+- npm packages published (@alpha): @katlux/toolkit@0.1.1-alpha.153, @katlux/providers@0.1.1-alpha.140, @katlux/preset-modern@0.1.1-alpha.127, @katlux/preset-dark@0.1.1-alpha.58, @katlux/block-charts@0.1.1-alpha.127, @katlux/block-ecommerce@0.1.1-alpha.127, @katlux/mcp-core/helper/workflow@0.1.0-alpha.32 (2026-12-26).
+- Annotated git tag v0.1.1-alpha.153 created and pushed on origin/master (94ab2fae).
+- GitHub Release published: https://github.com/katlux-ui/KatluxShowcase/releases/tag/v0.1.1-alpha.153 (pre-release, draft: false).
+- Announcements posted in GitHub Discussions: #276 ("Katlux is now Open Source (Public Alpha)") and #277 ("Alpha Status & Known Limitations").
+- No pre-opensource active tasks remaining; owner sign-off recorded.
 
 ---
 
 ## 4. Acceptance Criteria
 
-- [ ] Showcase site redeployed and public GitHub/community links verified (KatluxShowcase, TaskRecorder, Discussions, Issue templates, SECURITY.md, CI badge all return HTTP 200)
-- [ ] Owner sign-off recorded; npm release published, git tag/GitHub Release created, and approved announcement + known-limitations note posted
+- [x] Showcase site redeployed and public GitHub/community links verified (KatluxShowcase, TaskRecorder, Discussions, Issue templates, SECURITY.md, CI badge all return HTTP 200)
+- [x] Owner sign-off recorded; npm release published, git tag/GitHub Release created, and approved announcement + known-limitations note posted
