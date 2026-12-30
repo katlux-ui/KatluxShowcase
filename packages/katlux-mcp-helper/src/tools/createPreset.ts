@@ -15,7 +15,7 @@ export const createPresetSchema = {
 		.string()
 		.optional()
 		.describe(
-			'Explicit target directory to place the preset in (e.g. "layers/ui/presets/my-theme"). If omitted, defaults to standard Nuxt conventions ("presets/<name>" or "app/presets/<name>")'
+			'Explicit target directory to place the preset in (e.g. "layers/ui/presets/my-theme"). If omitted, auto-discovers standard locations ("presets/<name>", "app/presets/<name>", or "src/presets/<name>")'
 		),
 	previewOnly: z
 		.boolean()
@@ -134,7 +134,7 @@ export function createPresetEngine({
 
 	const scssContent = `// Katlux Preset: ${trimmedName}
 // In Katlux, any preset can be token-only.
-// When based on another preset, tokens & components cascade automatically via app.config.ts.
+// When based on another preset, tokens & components cascade automatically via app.config.ts (Nuxt) or createKatlux() (Vue 3).
 // Do not copy files from the base preset. Uncomment any tokens below to customize your theme.
 
 [data-preset~="${trimmedName}"] {
@@ -250,6 +250,29 @@ export function handleCreatePreset(args: ICreatePresetOptions): IMcpToolResult {
   }
 })`
 
+		const vueConfigSnippet = result.basePreset
+			? `app.use(createKatlux({
+  katluxToolkit: {
+    presetList: [
+      { name: 'Default', value: 'default' },
+      { name: '${toTitleCase(result.basePreset)}', value: '${result.basePreset}' },
+      { name: '${toTitleCase(result.presetName)}', value: ['${result.presetName}', '${result.basePreset}'] }
+    ],
+    // Multi-preset priority cascade: ${result.presetName} -> ${result.basePreset} -> default
+    activePreset: ['${result.presetName}', '${result.basePreset}']
+  }
+}))`
+			: `app.use(createKatlux({
+  katluxToolkit: {
+    presetList: [
+      { name: 'Default', value: 'default' },
+      { name: '${toTitleCase(result.presetName)}', value: '${result.presetName}' }
+    ],
+    // Single preset: falls back directly to default
+    activePreset: '${result.presetName}'
+  }
+}))`
+
 		const payload = {
 			status: result.status,
 			presetName: result.presetName,
@@ -260,7 +283,8 @@ export function handleCreatePreset(args: ICreatePresetOptions): IMcpToolResult {
 			cssVarsContent: result.cssVarsContent,
 			packageJsonUpdated: result.packageJsonUpdated,
 			configSnippet,
-			instructions: 'Register your preset in app.config.ts using configSnippet.'
+			vueConfigSnippet,
+			instructions: 'Register your preset in app.config.ts (Nuxt) using configSnippet, or in src/main.ts (standalone Vue 3) using vueConfigSnippet.'
 		}
 
 		return {

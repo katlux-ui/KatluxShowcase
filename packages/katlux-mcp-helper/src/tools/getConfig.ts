@@ -1,14 +1,14 @@
 import type { IConfigSectionSpec, IGetConfigArgs, IMcpToolResult, ITopicGuideSpec } from '@katlux/mcp-helper/types'
 
 /**
- * Individual section configs registered into the global `app.config.ts` schema
- * to avoid duplicating configuration definitions across sections.
+ * Individual section configs registered into the global `app.config.ts` (Nuxt)
+ * or `createKatlux()` (standalone Vue 3) configuration schema.
  */
 export const PROJECT_CONFIG_SECTIONS: Record<'presets' | 'providers', IConfigSectionSpec> = {
 	presets: {
 		id: 'presets',
 		appConfigKey: 'katluxToolkit',
-		description: 'Preset selection and available preset list registered in global app.config.ts.',
+		description: 'Preset selection and available preset list registered in app.config.ts (Nuxt) or createKatlux({ katluxToolkit }) (Vue 3).',
 		fields: {
 			activePreset: 'string | string[] — Active preset name or priority stack (e.g. ["dark", "modern"])',
 			presetList: 'Array<{ name: string; value: string | string[] }> — Available presets for runtime switching'
@@ -27,7 +27,7 @@ export const PROJECT_CONFIG_SECTIONS: Record<'presets' | 'providers', IConfigSec
 		id: 'providers',
 		appConfigKey: 'katluxProviders',
 		description:
-			'Project-level DataProvider defaults registered in global app.config.ts (or via setGlobalDataProviderConfig).',
+			'Project-level DataProvider defaults registered in app.config.ts (Nuxt), createKatlux({ katluxProviders }) (Vue 3), or via setGlobalDataProviderConfig().',
 		fields: {
 			locale:
 				'string — Project-level default locale for ADataProvider (Tier 2: instance locale -> project config -> $i18n.locale -> undefined)'
@@ -45,6 +45,57 @@ export function getGlobalAppConfig(): Record<string, unknown> {
 	}
 	return appConfig
 }
+
+const VUE_VITE_CONFIG_EXAMPLE = `import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import katlux from '@katlux/toolkit/vite'
+import modern from '@katlux/preset-modern/vite'
+import dark from '@katlux/preset-dark/vite'
+
+export default defineConfig({
+	plugins: [
+		vue(),
+		katlux({
+			presets: [modern(), dark()],
+			// blocks: [charts(), ecommerce()],
+			// presetsDir: 'presets',               // auto-discovers presets/ or src/presets/
+			// srcDir: 'src',
+			// dts: 'src/katlux-auto-imports.d.ts', // set false to disable
+			// globalComponents: false,             // set true for dynamic <component :is="'KButton'">
+			// autoImport: true,                    // auto-import K* components, composables & providers
+			// injectBaseCss: true,                 // imports default preset CSS automatically
+			// injectMixins: true,                  // injects Katlux SCSS mixins into SFC styles
+			// autoAiReference: false               // opt-in .agents/skills/ sync on vite dev
+		})
+	]
+})`
+
+const VUE_MAIN_EXAMPLE = `import { createApp } from 'vue'
+import { createKatlux } from '@katlux/toolkit/vue'
+import modern from '@katlux/preset-modern/vue'
+import dark from '@katlux/preset-dark/vue'
+import App from './App.vue'
+
+const app = createApp(App)
+
+app.use(createKatlux({
+	presets: [modern(), dark()],
+	// blocks: [charts(), ecommerce()],
+	katluxToolkit: {
+		presetList: [
+			{ name: 'Default', value: 'default' },
+			{ name: 'Modern', value: 'modern' },
+			{ name: 'Dark Mode', value: 'dark' },
+			{ name: 'Dark over Modern', value: ['dark', 'modern'] }
+		],
+		activePreset: ['dark', 'modern']
+	},
+	katluxProviders: {
+		locale: 'en-US'
+	}
+}))
+
+app.mount('#app')`
 
 const NUXT_CONFIG_EXAMPLE = `export default defineNuxtConfig({
 	// Place '@nuxtjs/i18n' BEFORE '@katlux/toolkit' when using custom locales/translations
@@ -89,8 +140,8 @@ const TOPIC_GUIDES: Record<string, ITopicGuideSpec> = {
 		packages: [
 			{
 				name: '@katlux/toolkit',
-				version: '0.1.1-alpha.149',
-				description: 'Core Nuxt module, K* UI components, composables, presets, and CLI tools',
+				version: '0.1.1-alpha.153',
+				description: 'Core Vue 3 / Vite plugin (./vite, ./vue) & Nuxt 3 module, K* UI components, composables, presets, and CLI tools',
 				installCommand: 'npm install @katlux/toolkit@alpha'
 			},
 			{
@@ -148,14 +199,56 @@ const TOPIC_GUIDES: Record<string, ITopicGuideSpec> = {
 		],
 		notes: [
 			'Always append @alpha when installing Katlux packages.',
+			'Both standalone Vue 3 + Vite and Nuxt 3 are supported as first-class targets (`@nuxt/kit` is an optional peer dependency).',
+			'For standalone Vue 3 apps whose own SFCs use `<template lang="pug">` or SCSS, install `pug` and `sass` as devDependencies.',
 			'Installing @katlux/mcp-helper@alpha automatically pulls in @katlux/mcp-core@alpha.'
+		]
+	},
+	vue: {
+		topic: 'vue',
+		title: 'Standalone Vue 3 + Vite Setup (katlux() & createKatlux())',
+		summary:
+			'Use Katlux in standalone Vue 3 + Vite CSR applications with Nuxt-parity `.vue` DX using two files: `vite.config.ts` (`katlux()`) and `src/main.ts` (`createKatlux()`).',
+		rules: [
+			'2-File Setup: Add `katlux()` from `@katlux/toolkit/vite` alongside `vue()` in `vite.config.ts`, then register `app.use(createKatlux({ katluxToolkit, katluxProviders, presets, blocks }))` in `src/main.ts`.',
+			'Shared Config Shape: `createKatlux()` accepts the exact same `katluxToolkit` and `katluxProviders` shape as Nuxt `app.config.ts`.',
+			'Presets & Blocks Subpaths: Pass preset and block packages via `/vite` in `vite.config.ts` and `/vue` in `src/main.ts` (e.g. `@katlux/preset-modern/vite` & `@katlux/preset-modern/vue`, `@katlux/block-charts/vite` & `@katlux/block-charts/vue`).',
+			'TypeScript Declarations: `katlux()` auto-generates `src/katlux-auto-imports.d.ts` (configurable via `dts`); ensure your `tsconfig.json` includes `src/**/*.d.ts` or `src/katlux-auto-imports.d.ts`.',
+			'Optional vue-router & vue-i18n: Register `app.use(router)` and `app.use(i18n)` BEFORE `app.use(createKatlux(...))` so `KBaseLink` resolves `<RouterLink>` and `useKatluxI18n()` auto-detects `$t`/`$i18n` (or pass explicit `i18n` / `linkComponent` options to `createKatlux()`).',
+			'autoAiReference: Defaults to `false` (zero unprompted files during `vite dev`). Set `katlux({ autoAiReference: true })` to opt in.'
+		],
+		codeExample: {
+			filename: 'vite.config.ts',
+			language: 'typescript',
+			code: VUE_VITE_CONFIG_EXAMPLE
+		},
+		notes: [
+			`src/main.ts entry:\n${VUE_MAIN_EXAMPLE}`,
+			'Use `useKatluxPreset()` (`{ activePreset, presetList, setPreset }`) for runtime preset switching instead of Nuxt `useAppConfig()`.',
+			'Query `config:differences` for every behavioral difference between Nuxt 3 (SSR + Nitro) and standalone Vue 3 (CSR).'
+		]
+	},
+	differences: {
+		topic: 'differences',
+		title: 'Nuxt 3 (SSR + Nitro) vs. Standalone Vue 3 (CSR) Differences',
+		summary:
+			'Day-to-day `.vue` authoring, components, presets, blocks, client DataProviders, client caches, and 24 built-in locales work identically in both targets. Differences are strictly limited to runtime wiring and server-only (SSR/Nitro) features.',
+		rules: [
+			'Preset Switching: Use cross-framework `useKatluxPreset()` (`{ activePreset, presetList, setPreset }`) in both Vue 3 and Nuxt; Nuxt additionally syncs with `useAppConfig()` and SSR state.',
+			'Configuration Entry: Standalone Vue 3 uses `vite.config.ts` (`katlux()`) + `src/main.ts` (`createKatlux({ katluxToolkit, katluxProviders })`); Nuxt uses `nuxt.config.ts` + `app.config.ts`.',
+			'Link Resolution (`KBaseLink` / `KButton`): Uses `NuxtLink` in Nuxt, `RouterLink` in Vue 3 with `vue-router`, a custom `linkComponent` override if supplied, or native `<a>` for external URLs and router-less Vue 3 apps.',
+			'Internationalization (`useKatluxI18n`): Nuxt auto-configures `@nuxtjs/i18n` (declare `@nuxtjs/i18n` before `@katlux/toolkit` for custom locales). Vue 3 auto-detects `vue-i18n` (`$t`/`$i18n`) registered before `createKatlux()` or accepts explicit `i18n` option; built-in 24-locale dictionaries work in both.',
+			'CSR-Only Boundaries (Nuxt / Node Server Only): Standalone Vue 3 CSR apps do NOT have Nitro server routes, `SSR: true` hydration (`fetchWithSSR` / `getSSRData` payloads), `CServerSessionCache`, `CNodeCryptoEncryptionProvider` (use `CWebCryptoEncryptionProvider` in browsers), or server-written `HttpOnly` `CCookieCache` cookies.'
+		],
+		notes: [
+			'All client-side providers (`CFlatClientDataProvider`, `CTreeClientDataProvider`, `CAPIFlatClientDataProvider`, `CAPITreeClientDataProvider`) and HTTP API providers (`CAPIFlatServerDataProvider`, `CAPITreeServerDataProvider`) work in standalone Vue 3 CSR against any external REST backend.'
 		]
 	},
 	nuxt: {
 		topic: 'nuxt',
 		title: 'nuxt.config.ts & @nuxtjs/i18n Module Ordering',
 		summary:
-			'Register @katlux/toolkit in Nuxt modules. When configuring custom locales with @nuxtjs/i18n, declare "@nuxtjs/i18n" BEFORE "@katlux/toolkit" in the modules array.',
+			'Register @katlux/toolkit in Nuxt modules for full SSR + Nitro support. For standalone Vue 3 + Vite (CSR), query `config:vue` instead.',
 		rules: [
 			'i18n Module Ordering (CRITICAL): @katlux/toolkit automatically installs @nuxtjs/i18n with a minimal English default if it is not already present in modules. To use custom locales or translation files, add "@nuxtjs/i18n" with your configuration BEFORE "@katlux/toolkit" in modules so the toolkit skips its default installation.',
 			'autoAiReference: Defaults to false (zero unprompted files during nuxt dev). Set true only if you want automatic hash-protected skill syncing to .agents/skills/katlux-* during dev.',
@@ -173,13 +266,14 @@ const TOPIC_GUIDES: Record<string, ITopicGuideSpec> = {
 	},
 	app: {
 		topic: 'app',
-		title: 'app.config.ts Configuration',
+		title: 'app.config.ts Configuration (Nuxt) / createKatlux() (Vue 3)',
 		summary:
-			'Configure active presets, preset switcher options, and project-level DataProvider locale defaults in app.config.ts.',
+			'Configure active presets, preset switcher options, and project-level DataProvider locale defaults in `app.config.ts` (Nuxt) or with the exact same shape in `createKatlux()` (standalone Vue 3).',
 		rules: [
 			'katluxToolkit.activePreset accepts a single preset name ("modern") or a leftmost-wins priority cascade array (["dark", "modern"]).',
 			'katluxToolkit.presetList populates preset selection lists and runtime switching controls.',
-			'katluxProviders.locale sets the Tier 2 project default locale for all ADataProvider instances (instance option -> app.config.ts / setGlobalDataProviderConfig -> $i18n.locale -> undefined).'
+			'katluxProviders.locale sets the Tier 2 project default locale for all ADataProvider instances (instance option -> app.config.ts / createKatlux / setGlobalDataProviderConfig -> $i18n.locale -> undefined).',
+			'In standalone Vue 3, pass the exact same `{ katluxToolkit, katluxProviders }` object directly to `app.use(createKatlux({ ... }))` and switch presets at runtime via `useKatluxPreset()`.'
 		],
 		codeExample: {
 			filename: 'app.config.ts',
@@ -191,12 +285,13 @@ const TOPIC_GUIDES: Record<string, ITopicGuideSpec> = {
 		topic: 'zero-import',
 		title: 'Zero-Import Standard (Global Auto-Imports)',
 		summary:
-			'@katlux/toolkit globally registers K* UI components, C*/A* DataProvider/cache/queue/cipher classes, E* enums, and use* composables on both client and Nitro server.',
+			'Both `katlux()` (standalone Vue 3 + Vite) and `@katlux/toolkit` (Nuxt 3) auto-import K* UI components, C*/A* DataProvider/cache/queue/cipher classes, E* enums, and use* composables.',
 		rules: [
 			'NEVER write top-level import statements for K* components (KDatatable, KModal, KButton, etc.), C* providers (CFlatClientDataProvider, CAPIFlatServerDataProvider, RequestQueue, CWebCryptoEncryptionProvider, etc.), or E* enums (ECacheStrategy, EDataFilterOperator, EEncryptionAlgorithm, EQueueStorage) in Vue SFC files.',
-			'Toolkit composables (useDataProvider, useKatluxForm, useKatluxI18n, useVirtualDataset, useFilterLogic, useSortLogic, useDebounce, etc.) are auto-imported automatically.',
-			'Nitro server routes also receive auto-imports for @katlux/providers server classes (CFlatServerDataProvider, CAPIFlatServerDataProvider, CNodeCryptoEncryptionProvider, etc.) and runtime enums.',
-			'TypeScript interfaces/types (IDataFilter, IDataSort, IDataResult, ITreeNode, TDataRow, etc.) are exposed globally via katlux-providers-global.d.ts or can be imported explicitly with `import type { ... } from "@katlux/providers"` or `"@katlux/toolkit/types"`.'
+			'Config entry imports are explicit and expected: `import katlux from "@katlux/toolkit/vite"` in `vite.config.ts`, `import { createKatlux } from "@katlux/toolkit/vue"` in `src/main.ts`, and preset/block `/vite` or `/vue` descriptors.',
+			'Toolkit composables (useDataProvider, useKatluxPreset, useKatluxForm, useKatluxI18n, useVirtualDataset, useFilterLogic, useSortLogic, useDebounce, etc.) are auto-imported automatically.',
+			'In Nuxt apps only, Nitro server routes also receive auto-imports for @katlux/providers server classes (CFlatServerDataProvider, CAPIFlatServerDataProvider, CNodeCryptoEncryptionProvider, etc.) and runtime enums.',
+			'TypeScript interfaces/types (IDataFilter, IDataSort, IDataResult, ITreeNode, TDataRow, etc.) are exposed globally via generated `.d.ts` files (`src/katlux-auto-imports.d.ts` in Vite or `.nuxt/` in Nuxt) and can also be imported explicitly with `import type { ... } from "@katlux/providers"` or `"@katlux/toolkit/types"`.'
 		],
 		codeExample: {
 			filename: 'pages/users.vue',
@@ -294,6 +389,21 @@ const TOPIC_ALIASES: Record<string, string> = {
 	install: 'packages',
 	deps: 'packages',
 	dependencies: 'packages',
+	vue: 'vue',
+	vue3: 'vue',
+	'vue-3': 'vue',
+	vite: 'vue',
+	'vite.config': 'vue',
+	'vite.config.ts': 'vue',
+	'main.ts': 'vue',
+	createkatlux: 'vue',
+	csr: 'vue',
+	spa: 'vue',
+	differences: 'differences',
+	diff: 'differences',
+	'nuxt-vs-vue': 'differences',
+	'vue-vs-nuxt': 'differences',
+	comparison: 'differences',
 	nuxt: 'nuxt',
 	'nuxt.config': 'nuxt',
 	'nuxt.config.ts': 'nuxt',
@@ -336,12 +446,21 @@ function buildConfigOverviewPayload() {
 	return {
 		topic: 'overview',
 		domain: 'config',
-		title: 'Katlux Project Configuration (nuxt.config.ts & app.config.ts)',
+		title: 'Katlux Project Configuration (Vue 3 + Vite & Nuxt 3)',
 		summary:
-			'Global Katlux configuration spans nuxt.config.ts (modules, i18n ordering, autoAiReference, runtimeConfig) and app.config.ts (katluxToolkit presets & katluxProviders locale).',
+			'Katlux supports standalone Vue 3 + Vite (CSR) via vite.config.ts + src/main.ts (createKatlux) and Nuxt 3 (SSR + Nitro) via nuxt.config.ts + app.config.ts using the same katluxToolkit and katluxProviders config shape.',
 		registeredSections: Object.keys(PROJECT_CONFIG_SECTIONS),
 		projectConfiguration: {
-			'nuxt.config.ts': {
+			'vite.config.ts (Vue 3)': {
+				plugins: ['vue()', 'katlux({ presets: [modern(), dark()] })'],
+				autoAiReference: false,
+				dts: 'src/katlux-auto-imports.d.ts'
+			},
+			'src/main.ts (Vue 3)': {
+				plugin: 'app.use(createKatlux({ presets: [modern(), dark()], ...config }))',
+				...appConfig
+			},
+			'nuxt.config.ts (Nuxt 3)': {
 				modules: ['@nuxtjs/i18n', '@katlux/toolkit'],
 				i18nOrderingRule:
 					"Add '@nuxtjs/i18n' BEFORE '@katlux/toolkit' in modules when using custom locales; otherwise @katlux/toolkit auto-installs a minimal English default.",
@@ -351,9 +470,9 @@ function buildConfigOverviewPayload() {
 			'app.config.ts': appConfig
 		},
 		zeroImportSummary:
-			'K* components, C*/A* DataProviders/caches/ciphers, E* enums, and use* composables are globally auto-imported in Vue SFCs and Nitro server routes.',
+			'K* components, C*/A* DataProviders/caches/ciphers, E* enums, and use* composables are auto-imported in Vue SFCs (via katlux() in Vite or @katlux/toolkit in Nuxt) and Nitro server routes (Nuxt only).',
 		aiSetupCommand: 'npx @katlux/toolkit@alpha katlux-ai-init --all',
-		availableTopics: ['overview', 'nuxt', 'app', 'presets', 'providers', 'i18n', 'packages', 'zero-import', 'conventions', 'ai']
+		availableTopics: ['overview', 'vue', 'nuxt', 'app', 'differences', 'presets', 'providers', 'i18n', 'packages', 'zero-import', 'conventions', 'ai']
 	}
 }
 
@@ -361,34 +480,36 @@ function buildInitOverviewPayload() {
 	return {
 		topic: 'overview',
 		domain: 'init',
-		title: 'Katlux Project Initialization Checklist',
+		title: 'Katlux Project Initialization Checklist (Vue 3 + Vite & Nuxt 3)',
 		summary:
-			'End-to-end guide for initializing a Nuxt 3 + Katlux application: packages, nuxt.config.ts (with i18n ordering), app.config.ts, Zero-Import Standard, Pug/SCSS conventions, and katlux-ai-init.',
+			'End-to-end guide for initializing a Katlux application in either standalone Vue 3 + Vite (CSR) or Nuxt 3 (SSR + Nitro): packages, framework setup, presets/providers config, Zero-Import Standard, Pug/SCSS conventions, and katlux-ai-init.',
 		steps: [
 			{
 				step: '1. Install Packages',
-				detail: 'npm install @katlux/toolkit@alpha @katlux/providers@alpha (+ optional @katlux/preset-modern@alpha, @katlux/preset-dark@alpha, -D @katlux/mcp-helper@alpha)'
+				detail: 'npm install @katlux/toolkit@alpha @katlux/providers@alpha (+ optional @katlux/preset-modern@alpha, @katlux/preset-dark@alpha, -D @katlux/mcp-helper@alpha; for Pug/SCSS SFCs in Vue 3 also install -D pug sass)'
 			},
 			{
-				step: '2. Configure nuxt.config.ts & i18n Ordering',
-				detail: "Add '@katlux/toolkit' to modules. If using custom locales, place '@nuxtjs/i18n' BEFORE '@katlux/toolkit' in modules."
+				step: '2A. Configure Standalone Vue 3 + Vite (CSR)',
+				detail: 'Add `katlux()` from `@katlux/toolkit/vite` in `vite.config.ts` and register `app.use(createKatlux({ presets, blocks, katluxToolkit, katluxProviders }))` in `src/main.ts` (register `vue-router` / `vue-i18n` before `createKatlux()`).'
 			},
 			{
-				step: '3. Configure app.config.ts',
-				detail: 'Set katluxToolkit.presetList, katluxToolkit.activePreset (string or cascade array), and katluxProviders.locale.'
+				step: '2B. Configure Nuxt 3 (SSR + Nitro)',
+				detail: "Add '@katlux/toolkit' to `modules` in `nuxt.config.ts` (place '@nuxtjs/i18n' BEFORE '@katlux/toolkit' for custom locales) and configure `katluxToolkit` / `katluxProviders` in `app.config.ts`."
 			},
 			{
-				step: '4. Follow Zero-Import & Pug/SCSS Conventions',
-				detail: 'Never import K* components, C* providers, or E* enums in Vue SFCs. Use <template lang="pug"> with Tabs, <style lang="scss" scoped>, var(--token), and t("...") labels.'
+				step: '3. Follow Zero-Import & Pug/SCSS Conventions',
+				detail: 'Never import K* components, C* providers, or E* enums in Vue SFCs. Use `useKatluxPreset()` for cross-framework preset switching, `<template lang="pug">` with Tabs, `<style lang="scss" scoped>`, `var(--token)`, and `t("...")` labels.'
 			},
 			{
-				step: '5. Initialize AI & MCP Context',
+				step: '4. Initialize AI & MCP Context',
 				detail: 'Run `npx @katlux/toolkit@alpha katlux-ai-init --all` to generate .agents/skills/, AGENTS.md, and IDE MCP configs.'
 			}
 		],
+		viteConfigSnippet: VUE_VITE_CONFIG_EXAMPLE,
+		mainTsSnippet: VUE_MAIN_EXAMPLE,
 		nuxtConfigSnippet: NUXT_CONFIG_EXAMPLE,
 		appConfigSnippet: APP_CONFIG_EXAMPLE,
-		availableTopics: ['packages', 'nuxt', 'app', 'i18n', 'zero-import', 'conventions', 'ai', 'presets', 'providers']
+		availableTopics: ['packages', 'vue', 'nuxt', 'app', 'differences', 'i18n', 'zero-import', 'conventions', 'ai', 'presets', 'providers']
 	}
 }
 
@@ -402,7 +523,7 @@ export function handleConfigOrInitQuery(args: IGetConfigArgs): IMcpToolResult {
 	const resolved = TOPIC_ALIASES[rawTarget]
 
 	if (!resolved) {
-		const validTopics = ['overview', 'packages', 'nuxt', 'app', 'i18n', 'presets', 'providers', 'zero-import', 'conventions', 'ai']
+		const validTopics = ['overview', 'packages', 'vue', 'nuxt', 'app', 'differences', 'i18n', 'presets', 'providers', 'zero-import', 'conventions', 'ai']
 		return {
 			isError: true,
 			content: [
@@ -426,7 +547,7 @@ export function handleConfigOrInitQuery(args: IGetConfigArgs): IMcpToolResult {
 		const payload = {
 			topic: resolved,
 			section: section.id,
-			registeredIn: 'app.config.ts',
+			registeredIn: 'app.config.ts / createKatlux()',
 			...section
 		}
 		return {

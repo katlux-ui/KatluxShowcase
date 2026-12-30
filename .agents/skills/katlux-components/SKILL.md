@@ -5,7 +5,7 @@ description: Complete Katlux UI component API index. Links to atomic component d
 
 # Katlux Component Library Master Index
 
-> **Atomic Architecture**: Each component has its own dedicated, lightweight specification file under [`components/`](components/). To minimize token consumption and avoid context bloat, read **only** the atomic component spec file required for your task.
+> **Atomic Architecture**: Each component has its own dedicated, lightweight specification file under [`components/`](components/). All `K*` components are auto-imported identically in both **standalone Vue 3 + Vite** (via `katlux()` in `vite.config.ts`) and **Nuxt 3** (via `@katlux/toolkit`). To minimize token consumption and avoid context bloat, read **only** the atomic component spec file required for your task.
 
 ---
 

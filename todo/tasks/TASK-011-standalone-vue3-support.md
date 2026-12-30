@@ -47,7 +47,7 @@ Enable Katlux UI components, presets, blocks, and client/API data providers to r
 - [x] **TASK-011-01**: Decouple #app runtime via useKatluxContext and add KBaseLink in @katlux/toolkit (`[x] CLOSED`)
 - [x] **TASK-011-02**: Implement katlux() Vite plugin, createKatlux() Vue plugin, and multi-entry packaging (`[x] CLOSED`)
 - [x] **TASK-011-03**: Present Vue 3 and Nuxt 3 setup and server-side capabilities equally across showcase docs (`[x] CLOSED`)
-- [ ] **TASK-011-04**: Sync MCP manifests, scaffolding/validation tools, and AI skill files for Vue 3 support (`[ ] TODO`)
+- [x] **TASK-011-04**: Sync MCP manifests, scaffolding/validation tools, and AI skill files for Vue 3 support (`[x] CLOSED`)
 
 ---
 

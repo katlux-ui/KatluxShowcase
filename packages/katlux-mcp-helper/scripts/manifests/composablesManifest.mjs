@@ -73,6 +73,25 @@ const label = t('Welcome back, {name}!', { name: 'Alex' })`
 		example: `const context = useKatluxContext()
 const provider = new CAPIFlatServerDataProvider({ url: '/api/orders', context })`
 	},
+	createKatlux: {
+		kind: 'helper',
+		package: '@katlux/toolkit',
+		importPath: '@katlux/toolkit/vue',
+		autoImported: false,
+		description: 'Standalone Vue 3 plugin initializing the Katlux runtime context (katluxToolkit & katluxProviders using the exact same shape as Nuxt app.config.ts), v-click-outside directive, presets, blocks, PresetResolver, vue-i18n auto-detection, and toast portal.',
+		example: `import { createApp } from 'vue'
+import { createKatlux } from '@katlux/toolkit/vue'
+import modern from '@katlux/preset-modern/vue'
+import App from './App.vue'
+
+createApp(App)
+  .use(createKatlux({
+    presets: [modern()],
+    katluxToolkit: { activePreset: 'modern', presetList: [{ name: 'Default', value: 'default' }, { name: 'Modern', value: 'modern' }] },
+    katluxProviders: { locale: 'en-US' }
+  }))
+  .mount('#app')`
+	},
 	provideKatluxContext: {
 		kind: 'helper',
 		package: '@katlux/toolkit',
@@ -597,6 +616,18 @@ export function buildComposablesManifest(rootDir, dataDir) {
 			importPath: `#toolkit/composables/${base}`,
 			autoImported: true
 		}),
+		entries
+	)
+
+	// 1b. @katlux/toolkit standalone Vue 3 plugin entry
+	scanSourceFile(
+		resolve(rootDir, 'packages/katlux-toolkit/src/vue.ts'),
+		{
+			package: '@katlux/toolkit',
+			importPath: '@katlux/toolkit/vue',
+			autoImported: false,
+			onlyNames: new Set(['createKatlux'])
+		},
 		entries
 	)
 

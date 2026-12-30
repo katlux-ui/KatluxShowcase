@@ -170,6 +170,46 @@ describe('Katlux MCP Tools — Presets', () => {
 			}
 		})
 
+		it('returns vueConfigSnippet for standalone Vue 3 createKatlux() registration', () => {
+			const res = handleCreatePreset({
+				name: 'vue-brand',
+				base: 'modern',
+				previewOnly: true
+			})
+			expect(res.isError).toBeUndefined()
+			const payload = JSON.parse(res.content[0].text)
+			expect(payload.vueConfigSnippet).toContain('createKatlux(')
+			expect(payload.vueConfigSnippet).toContain("activePreset: ['vue-brand', 'modern']")
+		})
+
+		it('discovers src/presets/<name> for standalone Vue 3 + Vite projects', () => {
+			const testDir = mkdtempSync(join(tmpdir(), 'katlux-vite-preset-'))
+			setTestServerRoot(testDir)
+			try {
+				const presetRes = handleCreatePreset({
+					name: 'vite-theme',
+					targetDir: join(testDir, 'src/presets/vite-theme'),
+					cwd: testDir
+				})
+				expect(presetRes.isError).toBeUndefined()
+
+				const compRes = handleScaffoldPresetComponent({
+					component: 'KButton',
+					presetName: 'vite-theme',
+					writeToDisk: true,
+					cwd: testDir
+				})
+				expect(compRes.isError).toBeUndefined()
+				const payload = JSON.parse(compRes.content[0].text)
+				expect(payload.status).toBe('created')
+				expect(payload.targetPath).toContain('src/presets/vite-theme/components/KButton/KButton.vue')
+				expect(payload.content).toContain('KBaseLink.KButton')
+			} finally {
+				setTestServerRoot(process.cwd())
+				rmSync(testDir, { recursive: true, force: true })
+			}
+		})
+
 		it('rejects arbitrary cwd target paths outside workspace root with security error', () => {
 			const res = handleScaffoldPresetComponent({
 				component: 'KButton',

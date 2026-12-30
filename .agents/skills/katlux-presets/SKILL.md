@@ -11,15 +11,35 @@ Katlux uses a unified **preset** system to allow full visual customization witho
 
 ## Project-Level Configuration
 
-Preset selection and available presets are registered in the global `app.config.ts` under `katluxToolkit` (see [katlux-config](../katlux-config/SKILL.md#appconfigts)):
+Preset selection and available presets are registered under `katluxToolkit` in `app.config.ts` (Nuxt) or `createKatlux()` (standalone Vue 3 — see [katlux-config](../katlux-config/SKILL.md#standalone-vue-3--vite-installation--configuration)):
 
 ```typescript
-// app.config.ts
+// Nuxt: app.config.ts
 katluxToolkit: {
 	presetList: [{ name: 'Default', value: 'default' }],
 	activePreset: 'default', // Single preset string or priority array ['dark', 'modern']
 }
 ```
+
+```typescript
+// Standalone Vue 3: src/main.ts
+import { createKatlux } from '@katlux/toolkit/vue'
+import modern from '@katlux/preset-modern/vue'
+import dark from '@katlux/preset-dark/vue'
+
+app.use(createKatlux({
+	presets: [modern(), dark()],
+	katluxToolkit: {
+		presetList: [
+			{ name: 'Default', value: 'default' },
+			{ name: 'Dark over Modern', value: ['dark', 'modern'] },
+		],
+		activePreset: ['dark', 'modern'],
+	},
+}))
+```
+
+In `vite.config.ts`, pass the corresponding `/vite` descriptors (`katlux({ presets: [modern(), dark()] })`). Switch presets at runtime in **both** Vue 3 and Nuxt using `useKatluxPreset()` (`{ activePreset, presetList, setPreset }`).
 
 ## Unified Preset Architecture
 
@@ -158,7 +178,7 @@ presets/
 > **Static CSS Variables File (`assets/css-variables.scss` or `.css`)**:
 > Place custom CSS variables in `presets/<preset-name>/assets/css-variables.scss`.
 > Scaffolding populates this file with **all Katlux design tokens in commented-out format** across 22 categories.
-> `@katlux/toolkit` **automatically discovers and injects** this stylesheet — no manual `nuxt.config.ts` setup required!
+> `@katlux/toolkit` (Nuxt) and `katlux()` (Vite) **automatically discover and inject** this stylesheet from `presets/<preset-name>/assets/css-variables.scss` (or `src/presets/`, `app/presets/`) — no manual config import required!
 > Always scope rules under the space-separated attribute selector `[data-preset~="<preset-name>"]`. Avoid `!important`.
 
 ---

@@ -1,6 +1,6 @@
 ## 3.7. Auto-Imported Composables
 
-These composables are globally available in any Nuxt app that installs `@katlux/toolkit`. No import needed.
+These composables are auto-imported in any **standalone Vue 3 + Vite** app (via `katlux()`) or **Nuxt 3** app (via `@katlux/toolkit`). No import needed.
 
 ### `useRequestProvider(provider, tags)`
 Vue composable wrapper that registers a `RequestProvider` or `ADataProvider` with `RequestProviderRegistry` under the given tags. Automatically unregisters on component `onUnmounted` to prevent memory leaks in SPAs.

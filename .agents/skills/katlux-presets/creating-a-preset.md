@@ -1,6 +1,6 @@
 # Creating a Custom Katlux Preset from Scratch
 
-This guide details how to create and maintain a custom preset in a Katlux project from scratch, covering both **project-level presets** (in a Nuxt application) and **reusable standalone npm preset packages**.
+This guide details how to create and maintain a custom preset in a Katlux project from scratch, covering both **project-level presets** (in Vue 3 + Vite or Nuxt applications) and **reusable standalone npm preset packages**.
 
 ---
 
@@ -55,7 +55,7 @@ presets/
 ```
 
 > [!NOTE]
-> `@katlux/toolkit` **automatically discovers and injects** stylesheets found in `presets/<preset-name>/assets/css-variables.scss` (or `.css`). No manual import in `nuxt.config.ts` is required.
+> `@katlux/toolkit` (Nuxt) and `katlux()` (Vite) **automatically discover and inject** stylesheets found in `presets/<preset-name>/assets/css-variables.scss` (or `.css`), including `src/presets/` and `app/presets/`. No manual config import is required.
 
 ---
 
@@ -262,13 +262,13 @@ const colSpan = computed(() => (props.visibleFields || props.dpFields || []).len
 
 ---
 
-## 6. Step 3: Registering & Activating the Preset (`app.config.ts`)
+## 6. Step 3: Registering & Activating the Preset (`app.config.ts` / `createKatlux()`)
 
-Enable your preset in your project's `app.config.ts`:
+Enable your preset in your project's `app.config.ts` (Nuxt) or `createKatlux({ katluxToolkit })` in `src/main.ts` (standalone Vue 3 — same config shape). Switch presets at runtime in either framework with `useKatluxPreset()`:
 
 ### A. When Based on Another Preset (e.g. `modern`)
 ```typescript
-// app.config.ts
+// Nuxt: app.config.ts
 export default defineAppConfig({
   katluxToolkit: {
     presetList: [
@@ -280,6 +280,19 @@ export default defineAppConfig({
     activePreset: ['my-brand', 'modern']
   }
 })
+
+// Standalone Vue 3: src/main.ts
+app.use(createKatlux({
+  presets: [modern()],
+  katluxToolkit: {
+    presetList: [
+      { name: 'Default', value: 'default' },
+      { name: 'Modern', value: 'modern' },
+      { name: 'My Brand', value: ['my-brand', 'modern'] }
+    ],
+    activePreset: ['my-brand', 'modern']
+  }
+}))
 ```
 
 ### B. When Standalone (Direct Fallback to `default`)
@@ -335,8 +348,19 @@ export default defineNuxtPlugin(() => {
 })
 ```
 
-### 3. Nuxt Module (`src/module.ts`)
-Inject the stylesheet and register the runtime plugin:
+### 3. Nuxt Module (`src/module.ts`) & Standalone Vue 3 / Vite Entries (`src/vite.ts`, `src/vue.ts`)
+Export `"."` (Nuxt module), `"./vite"` (returning `IKatluxVitePreset`), and `"./vue"` (returning `IKatluxVuePreset`) from `package.json` so your preset works in both Nuxt 3 and standalone Vue 3 + Vite without requiring `@nuxt/kit` in CSR apps:
+
+```typescript
+// src/vue.ts
+import type { IKatluxVuePreset } from '@katlux/toolkit/types'
+import { corpComponentLoaders } from './runtime/loaders'
+
+export function corp(): IKatluxVuePreset {
+  return { name: 'corp', loaders: corpComponentLoaders }
+}
+export default corp
+```
 
 ```typescript
 import { defineNuxtModule, createResolver, addPlugin } from '@nuxt/kit'

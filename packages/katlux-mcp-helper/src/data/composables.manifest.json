@@ -94,6 +94,23 @@
     "returns": "IStreamWithBufferMetric<Uint8Array, Uint8Array>",
     "example": "import { createEncryptionStream } from '@katlux/providers'\n\nconst encrypted = file.stream().pipeThrough(createEncryptionStream({ key: wrappingKey, kid: 'v1' }))"
   },
+  "createKatlux": {
+    "name": "createKatlux",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "@katlux/toolkit/vue",
+    "autoImported": false,
+    "signature": "(options: IKatluxVueOptions) => Plugin",
+    "description": "Standalone Vue 3 plugin initializing the Katlux runtime context (katluxToolkit & katluxProviders using the exact same shape as Nuxt app.config.ts), v-click-outside directive, presets, blocks, PresetResolver, vue-i18n auto-detection, and toast portal.",
+    "parameters": [
+      {
+        "name": "options",
+        "type": "IKatluxVueOptions"
+      }
+    ],
+    "returns": "Plugin",
+    "example": "import { createApp } from 'vue'\nimport { createKatlux } from '@katlux/toolkit/vue'\nimport modern from '@katlux/preset-modern/vue'\nimport App from './App.vue'\n\ncreateApp(App)\n  .use(createKatlux({\n    presets: [modern()],\n    katluxToolkit: { activePreset: 'modern', presetList: [{ name: 'Default', value: 'default' }, { name: 'Modern', value: 'modern' }] },\n    katluxProviders: { locale: 'en-US' }\n  }))\n  .mount('#app')"
+  },
   "decryptBlob": {
     "name": "decryptBlob",
     "kind": "helper",

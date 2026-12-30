@@ -529,6 +529,40 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 			const missingConfig = handleQuery({ query: 'config:bogusUnknownSection999' })
 			expect(missingConfig.isError).toBe(true)
 			expect(missingConfig.content[0].text).toContain('Available topics')
+
+			const vueConfig = handleQuery({ query: 'config:vue' })
+			expect(vueConfig.isError).toBeUndefined()
+			expect(vueConfig.content[0].text).toContain('katlux()')
+			expect(vueConfig.content[0].text).toContain('createKatlux()')
+			expect(vueConfig.content[0].text).toContain('vite.config.ts')
+
+			const vitePlain = handleQuery({ query: 'vite.config.ts', format: 'json' })
+			expect(vitePlain.isError).toBeUndefined()
+			expect(JSON.parse(vitePlain.content[0].text).domain).toBe('config')
+			expect(JSON.parse(vitePlain.content[0].text).result.topic).toBe('vue')
+
+			const diffConfig = handleQuery({ query: 'config:differences' })
+			expect(diffConfig.isError).toBeUndefined()
+			expect(diffConfig.content[0].text).toContain('useKatluxPreset()')
+			expect(diffConfig.content[0].text).toContain('CNodeCryptoEncryptionProvider')
+			expect(diffConfig.content[0].text).toContain('CServerSessionCache')
+
+			const initOverviewVue = handleQuery({ query: 'init:overview' })
+			expect(initOverviewVue.isError).toBeUndefined()
+			expect(initOverviewVue.content[0].text).toContain('vite.config.ts:')
+			expect(initOverviewVue.content[0].text).toContain('src/main.ts:')
+
+			const createKatluxRes = handleQuery({ query: 'helper:createKatlux' })
+			expect(createKatluxRes.isError).toBeUndefined()
+			expect(createKatluxRes.content[0].text).toContain('@katlux/toolkit/vue')
+
+			const useKatluxPresetRes = handleQuery({ query: 'composable:useKatluxPreset' })
+			expect(useKatluxPresetRes.isError).toBeUndefined()
+			expect(useKatluxPresetRes.content[0].text).toContain('activePreset')
+
+			const kButtonContract = handleQuery({ query: 'preset:KButton' })
+			expect(kButtonContract.isError).toBeUndefined()
+			expect(kButtonContract.content[0].text).toContain('<KBaseLink')
 		})
 
 		it('exposes preset:, init:, and config: prefixes in querySchema descriptions and domain error hints', () => {

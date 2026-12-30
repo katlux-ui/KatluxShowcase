@@ -60,6 +60,9 @@ const BUILTIN_PRESETS: Record<string, IBuiltinPresetSpec> = {
 }
 
 const COMPONENT_INTEGRATION_NOTES: Record<string, string[]> = {
+	KButton: [
+		'Root tag uses <KBaseLink> (powered by resolveLinkComponent()): renders NuxtLink in Nuxt, RouterLink in Vue 3 with vue-router, an explicit linkComponent override from provideKatluxContext()/createKatlux(), or native <a> for external URLs and router-less Vue 3 apps.'
+	],
 	KTextbox: [
 		'Expose focus() via defineExpose({ focus }) so parent controls (e.g. KComboboxList) and useKatluxForm().focusTarget() can focus without querying internal <input> nodes.'
 	],
@@ -133,9 +136,9 @@ function buildOverviewPayload(contracts: Record<string, IPresetContractManifestE
 			'Katlux uses a unified preset system where every K* component has a *.global.vue wrapper delegating rendering via usePresetComponent(). Any preset can be token-only (CSS variables only) or selectively override specific components with automatic cascade fallback.',
 		architectureRules: [
 			'Unified Model: Katlux does not separate "token presets" from "template presets". A preset with only assets/css-variables.scss and no components/ folder is valid (e.g. @katlux/preset-dark).',
-			'Zero-Copy Base Inheritance: When using --base=<base>, NEVER copy files, tokens, or components from the base preset. Inheritance is handled exclusively by activePreset priority array in app.config.ts.',
+			'Zero-Copy Base Inheritance: When using --base=<base>, NEVER copy files, tokens, or components from the base preset. Inheritance is handled exclusively by activePreset priority array in app.config.ts (Nuxt) or createKatlux({ katluxToolkit }) (Vue 3).',
 			'CSS Selector Scoping: Scope all custom CSS variables under [data-preset~="<preset-name>"] (space-separated attribute selector). Never use *= or !important.',
-			'Auto-Discovery: @katlux/toolkit automatically discovers presets/<name>/assets/css-variables.scss (or .css) and presets/<name>/components/<Component>/<Component>.vue (case-sensitive).'
+			'Auto-Discovery: Both @katlux/toolkit (Nuxt) and katlux() (Vite) automatically discover presets/<name>/assets/css-variables.scss (or .css) and presets/<name>/components/<Component>/<Component>.vue (case-sensitive).'
 		],
 		builtinPresets: Object.values(BUILTIN_PRESETS).map(p => ({
 			name: p.name,
@@ -173,17 +176,18 @@ function buildCascadePayload() {
 		topic: 'cascade',
 		title: 'Stacked Priority Cascade & Runtime Switching',
 		summary:
-			'activePreset in app.config.ts accepts either a single preset string or a priority array where the leftmost preset has highest precedence and default is always the final fallback.',
+			'activePreset (in app.config.ts for Nuxt or createKatlux() for standalone Vue 3) accepts either a single preset string or a priority array where the leftmost preset has highest precedence and default is always the final fallback.',
 		rules: [
 			'Leftmost Wins: For activePreset: ["cyber-brand", "modern"], Katlux checks cyber-brand -> modern -> default per component.',
 			'Per-Component Granularity: Unoverridden components in cyber-brand transparently fall back to modern, and anything missing in modern falls back to default.',
 			'CSS Cascade Scoping: Scope variables with [data-preset~="<name>"] and avoid !important so runtime switching cleanly updates active tokens.',
-			'Container Remounting Contract: Swapping CSS tokens causes zero unmounting. Switching to a preset that overrides a structural container (KLayout, KPanel, KGrid) swaps :is="presetComponent", unmounting and remounting its slotted VNode subtree; persist cross-theme UI state in Pinia, useState(), or URL query params.',
-			'Programmatic Registration: Use registerPresetComponents(presetName, loaders) for SaaS multi-tenancy with synchronous component objects or dynamic () => import(...) loaders (cached in usePresetComponent).'
+			'Container Remounting Contract: Swapping CSS tokens causes zero unmounting. Switching to a preset that overrides a structural container (KLayout, KPanel, KGrid) swaps :is="presetComponent", unmounting and remounting its slotted VNode subtree; persist cross-theme UI state in Pinia, useState() (Nuxt), or URL query params.',
+			'Programmatic Registration: Use registerPresetComponents(presetName, loaders) or pass preset descriptors via createKatlux({ presets: [...] }) for standalone Vue 3 / SaaS multi-tenancy.'
 		],
 		examples: {
 			appConfig: `export default defineAppConfig({\n  katluxToolkit: {\n    presetList: [\n      { name: 'Default', value: 'default' },\n      { name: 'Modern', value: 'modern' },\n      { name: 'Dark over Modern', value: ['dark', 'modern'] }\n    ],\n    activePreset: ['dark', 'modern']\n  }\n})`,
-			runtimeSwitch: `const appConfig = useAppConfig()\nappConfig.katluxToolkit.activePreset = ['dark', 'modern']`,
+			vueMain: `import { createKatlux } from '@katlux/toolkit/vue'\nimport modern from '@katlux/preset-modern/vue'\nimport dark from '@katlux/preset-dark/vue'\n\napp.use(createKatlux({\n  presets: [modern(), dark()],\n  katluxToolkit: { activePreset: ['dark', 'modern'] }\n}))`,
+			runtimeSwitch: `// Cross-framework (works identically in Vue 3 CSR and Nuxt SSR/CSR)\nconst { activePreset, presetList, setPreset } = useKatluxPreset()\nsetPreset(['dark', 'modern'])`,
 			programmaticRegister: `import { registerPresetComponents } from '@katlux/toolkit'\nregisterPresetComponents('tenantAcme', {\n  './components/KButton/KButton.vue': () => import('./AcmeButton.vue')\n})`
 		}
 	}
@@ -197,7 +201,7 @@ function buildCreateWorkflowPayload() {
 			'Create custom presets with zero file duplication from base presets. Start token-only and add individual component overrides only when changing DOM structure.',
 		rules: [
 			'Zero-Copy Rule (--base): NEVER copy files, CSS variables, or component templates from the base preset into your custom preset directory. Inheritance is resolved automatically via activePreset: ["<name>", "<base>"].',
-			'Folder Structure: Standard Nuxt apps use presets/<name>/ (or app/presets/<name>/ when an app/ directory exists) containing assets/css-variables.scss and optional components/<Component>/<Component>.vue.',
+			'Folder Structure: Standard apps use presets/<name>/ (or app/presets/<name>/ in Nuxt 4 layout, src/presets/<name>/ in Vite/Vue 3) containing assets/css-variables.scss and optional components/<Component>/<Component>.vue.',
 			'Case-Sensitive Component Paths: Component folder and file name must match the component symbol exactly (e.g. presets/my-brand/components/KButton/KButton.vue).',
 			'Data Components Rule: Custom KDatatable or KDataIterator overrides must consume useVirtualDataset from #toolkit/composables/useVirtualDataset instead of duplicating virtual scroll/cache math.',
 			'Validation Gate: Run katlux_validate_code on custom preset SFCs to verify prop, emit, slot, and token compliance against preset-contracts.manifest.json.'
