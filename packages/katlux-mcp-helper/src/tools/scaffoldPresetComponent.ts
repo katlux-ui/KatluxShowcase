@@ -135,7 +135,7 @@ function filterRelevantImports(
  * Generate SFC template block
  */
 function generateTemplate(contract: IPresetContract, format: 'pug' | 'html', density: 'minimal' | 'full'): string {
-	const rootTag = contract.rootTag === 'NuxtLink' || contract.rootTag === 'dialog' || contract.rootTag === 'button'
+	const rootTag = contract.rootTag === 'KBaseLink' || contract.rootTag === 'NuxtLink' || contract.rootTag === 'dialog' || contract.rootTag === 'button'
 		? contract.rootTag
 		: 'div'
 	const rootClass = contract.rootClass || contract.name

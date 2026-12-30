@@ -8,6 +8,7 @@ import { useKModalLogic } from '#toolkit/components/KModal/KModal.logic'
 import { useKatluxI18n } from '#toolkit/composables/useKatluxI18n'
 import { usePresetComponent } from '#toolkit/composables/usePresetComponent'
 import KIcon from '#toolkit/components/KIcon/KIcon.global.vue'
+import KBaseLink from '#toolkit/components/KBaseLink/KBaseLink.global.vue'
 import KGrid from '#toolkit/components/KGrid/KGrid.global.vue'
 import KButton from '#toolkit/components/KButton/KButton.global.vue'
 import KTextbox from '#toolkit/components/KTextbox/KTextbox.global.vue'
@@ -88,6 +89,7 @@ Object.assign(globalThis, {
 
 config.global.components = {
   KIcon,
+  KBaseLink,
   KGrid,
   KButton,
   KTextbox,

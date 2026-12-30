@@ -73,6 +73,7 @@ description: Complete Katlux UI component API index. Links to atomic component d
 | `KAlert` | Inline notification banner | Severity types (`info`, `success`, `warning`, `danger`), dismissible | [KAlert.md](components/KAlert.md) |
 | `KToast` / `useToast()` | Global toast notification queue | Auto-dismiss TTL, programmatic trigger, queue management | [KToast.md](components/KToast.md) / [useToast.md](components/useToast.md) |
 | `KIcon` | Inline SVG icon renderer | Preset SVG catalog lookup by name, size/color tokens | [KIcon.md](components/KIcon.md) |
+| `KBaseLink` | Cross-framework link wrapper | Resolves `NuxtLink`, `RouterLink`, custom override, or native `<a>` for internal vs external URLs | [KBaseLink.md](components/KBaseLink.md) |
 
 ---
 

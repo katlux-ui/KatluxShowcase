@@ -1,5 +1,5 @@
 <template lang="pug">
-NuxtLink.KButton(v-if="isLink" :to="href" @click="onClick" :class="buttonClasses")
+KBaseLink.KButton(v-if="isLink" :href="href" @click="onClick" :class="buttonClasses")
 	span.button-icon(v-if="$slots.icon")
 		slot(name="icon")
 	span.button-text(v-if="$slots.default")

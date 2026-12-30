@@ -27,6 +27,17 @@ const context = useKatluxContext()
 const provider = new CAPIFlatServerDataProvider({ context })
 ```
 
+### `useKatluxPreset()`
+Cross-framework preset composable returning `{ activePreset, presetList, setPreset }`. Works identically in Nuxt (bridged to `useAppConfig()`, `useState('katlux-active-preset-state')`, `useCookie()`, and `PresetResolver`) and standalone Vue 3 CSR (via `provideKatluxContext()` / fallback reactive state, `document.cookie`, and `<html data-preset="...">` synchronization).
+
+```typescript
+const { activePreset, presetList, setPreset } = useKatluxPreset()
+setPreset(['modern', 'dark'])
+```
+
+### `provideKatluxContext(options, app?)` & `useKatluxRuntimeContext()`
+Provide and inject a scoped Katlux runtime context (`config`, `activePreset`, `presetList`, `setPreset`, optional `i18n`, `presetsDir`, and `linkComponent`) in standalone Vue 3 apps or isolated tests without requiring Nuxt `#app` imports. When no context is injected, `useKatluxRuntimeContext()` falls back to the Nuxt runtime bridge or standalone CSR reactive state.
+
 ### `useFilterLogic()`
 The same filter engine used internally by client-side data providers. Useful for custom filtering logic.
 ```typescript

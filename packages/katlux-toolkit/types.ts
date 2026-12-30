@@ -73,13 +73,22 @@ export interface IKatluxNuxtAppCompat {
 	[key: string]: unknown
 }
 
+export interface IKatluxPresetOption {
+	name: string
+	value: string | string[]
+}
+
+export interface IKatluxToolkitConfig {
+	activePreset?: string | string[]
+	presetList?: IKatluxPresetOption[]
+	presetsDir?: string
+	locale?: string
+	translations?: Record<string, string | Record<string, string>>
+	[key: string]: unknown
+}
+
 export interface IKatluxAppConfigCompat {
-	katluxToolkit?: {
-		activePreset?: string | string[]
-		locale?: string
-		translations?: Record<string, unknown>
-		[key: string]: unknown
-	}
+	katluxToolkit?: IKatluxToolkitConfig
 	katluxProviders?: {
 		locale?: string
 		[key: string]: unknown
@@ -87,12 +96,55 @@ export interface IKatluxAppConfigCompat {
 	[key: string]: unknown
 }
 
+export interface IKatluxRuntimeBridge {
+	useAppConfig?: () => IKatluxAppConfigCompat
+	useState?: <T = unknown>(key?: string, init?: () => T) => Ref<T>
+	useNuxtApp?: () => IKatluxNuxtAppCompat
+	useRuntimeConfig?: () => IKatluxRuntimeConfig
+	useCookie?: <T = unknown>(name: string, opts?: Record<string, unknown>) => Ref<T | null | undefined>
+	useHead?: (input: Record<string, unknown> | (() => Record<string, unknown>)) => void
+}
+
+export interface IKatluxRuntimeContext {
+	config: IKatluxAppConfigCompat
+	activePreset: Ref<string | string[]>
+	presetList: Ref<IKatluxPresetOption[]>
+	setPreset: (preset: string | string[]) => void
+	i18n?: {
+		t?: (key: string, params?: TKatluxI18nParams) => string
+		locale?: string | Ref<string> | { value?: string }
+	} | null
+	presetsDir?: string
+	linkComponent?: Component | string | null
+	event?: unknown
+}
+
 export interface IKatluxContextGlobals {
 	useRequestEvent?: () => unknown
-	useNuxtApp?: () => { ssrContext?: { event?: unknown } }
+	useNuxtApp?: () => IKatluxNuxtAppCompat
+	useAppConfig?: () => IKatluxAppConfigCompat
+	useState?: <T = unknown>(key?: string, init?: () => T) => Ref<T>
+	useRuntimeConfig?: () => IKatluxRuntimeConfig
+	useCookie?: <T = unknown>(name: string, opts?: Record<string, unknown>) => Ref<T | null | undefined>
+	useHead?: (input: Record<string, unknown> | (() => Record<string, unknown>)) => void
 	__katlux_event?: unknown
 	__h3_event?: unknown
 	__katlux_get_event?: () => unknown
+}
+
+export interface KBaseLinkProps {
+	to?: string | Record<string, unknown>
+	href?: string
+	target?: string
+	rel?: string
+	external?: boolean
+}
+
+export interface IResolveLinkOptions {
+	to?: string | Record<string, unknown>
+	href?: string
+	external?: boolean
+	override?: Component | string | null
 }
 
 export interface IVNodeLike {

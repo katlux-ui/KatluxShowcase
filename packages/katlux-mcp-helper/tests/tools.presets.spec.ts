@@ -139,7 +139,7 @@ describe('Katlux MCP Tools — Presets', () => {
 			})
 			expect(res.isError).toBeUndefined()
 			expect(res.content[0].text).toContain('<template lang="pug">')
-			expect(res.content[0].text).toContain('NuxtLink.KButton')
+			expect(res.content[0].text).toContain('KBaseLink.KButton')
 		})
 
 		it('scaffolds component into explicit targetPresetDir when specified', () => {
@@ -163,7 +163,7 @@ describe('Katlux MCP Tools — Presets', () => {
 				expect(compRes.isError).toBeUndefined()
 				const payload = JSON.parse(compRes.content[0].text)
 				expect(payload.status).toBe('created')
-				expect(payload.content).toContain('NuxtLink.KButton')
+				expect(payload.content).toContain('KBaseLink.KButton')
 			} finally {
 				setTestServerRoot(process.cwd())
 				rmSync(testDir, { recursive: true, force: true })

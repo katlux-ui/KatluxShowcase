@@ -1,11 +1,24 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { PresetResolver, usePresetResolver } from '#toolkit/utils/PresetResolver'
+import { setKatluxBridge, resetStandaloneKatluxState } from '#toolkit/composables/useKatluxContext'
 import * as appMock from '#app'
 
 describe('PresetResolver', () => {
   describe('PresetResolver Unit Tests', () => {
   	beforeEach(() => {
   		vi.restoreAllMocks()
+  		resetStandaloneKatluxState()
+  		setKatluxBridge({
+  			useAppConfig: () => appMock.useAppConfig() as any,
+  			useCookie: ((name: string) => appMock.useCookie(name)) as any,
+  			useState: ((key?: string, init?: () => any) => appMock.useState(key || '', init)) as any,
+  			useRuntimeConfig: () => appMock.useRuntimeConfig() as any
+  		})
+  	})
+
+  	afterEach(() => {
+  		setKatluxBridge(null)
+  		resetStandaloneKatluxState()
   	})
 
   	it('initializes from appConfig when no cookie is set', () => {

@@ -132,7 +132,7 @@
   },
   "KButton": {
     "name": "KButton",
-    "rootTag": "NuxtLink",
+    "rootTag": "KBaseLink",
     "rootClass": "KButton",
     "props": [
       {

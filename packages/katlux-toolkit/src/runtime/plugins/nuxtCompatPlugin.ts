@@ -1,8 +1,9 @@
 import { defineNuxtPlugin, useNuxtApp, useAsyncData, useNuxtData, clearNuxtData, useRoute, useRouter, onNuxtReady, useRequestEvent } from '#app'
 import * as nuxtAppModule from '#app'
 import { setHydrationAdapter, RequestProvider } from '@katlux/providers'
-import type { IKatluxCompatGlobals, TUseRequestHeaders } from '@katlux/toolkit/types'
+import type { IKatluxCompatGlobals, IKatluxRuntimeBridge, TUseRequestHeaders } from '@katlux/toolkit/types'
 import { NuxtHydrationAdapter } from '../hydration/NuxtHydrationAdapter'
+import { setKatluxBridge } from '../composables/useKatluxContext'
 
 const _useRequestHeaders = (nuxtAppModule as Record<string, unknown>).useRequestHeaders as TUseRequestHeaders | undefined
 
@@ -14,6 +15,9 @@ const _useRequestHeaders = (nuxtAppModule as Record<string, unknown>).useRequest
  */
 export default defineNuxtPlugin((_nuxtApp) => {
 	setHydrationAdapter(new NuxtHydrationAdapter())
+	setKatluxBridge({
+		useNuxtApp: useNuxtApp as unknown as IKatluxRuntimeBridge['useNuxtApp']
+	})
 
 	RequestProvider.setContextResolver(() => {
 		try {
