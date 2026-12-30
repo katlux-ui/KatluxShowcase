@@ -39,6 +39,9 @@ export default defineBuildConfig({
 		/\.vue$/
 	],
 	rollup: {
-		emitCJS: true
+		emitCJS: true,
+		output: {
+			exports: 'named'
+		}
 	}
 })

@@ -25,6 +25,9 @@ export default defineBuildConfig({
 		'#app'
 	],
 	rollup: {
-		emitCJS: true
+		emitCJS: true,
+		output: {
+			exports: 'named'
+		}
 	}
 })
