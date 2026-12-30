@@ -1623,3 +1623,78 @@ export type KTreeViewEmits = {
 	(e: 'node-toggle', nodeId: string | number): void
 }
 
+// ============================================================================
+// Standalone Vue 3 & Vite Plugin Types
+// ============================================================================
+
+export interface IKatluxComponentEntry {
+	name: string
+	filePath: string
+}
+
+export interface IKatluxAutoImportEntry {
+	name: string
+	from: string
+}
+
+export interface IKatluxVitePreset {
+	name: string
+	packageName?: string
+	runtimeDir: string
+	cssPath?: string
+	componentsDir?: string
+	componentPrefix?: string
+	loaders?: Record<string, string>
+}
+
+export interface IKatluxViteBlock {
+	name: string
+	packageName?: string
+	runtimeDir: string
+	componentsDir: string
+	componentPrefix?: string
+	ignore?: string[]
+	aliases?: Record<string, string>
+}
+
+export interface IKatluxViteOptions {
+	presets?: Array<IKatluxVitePreset | string>
+	blocks?: Array<IKatluxViteBlock | string>
+	presetsDir?: string
+	srcDir?: string
+	dts?: boolean | string
+	globalComponents?: boolean
+	autoAiReference?: boolean
+	injectMixins?: boolean
+	injectBaseCss?: boolean
+	autoImport?: boolean
+}
+
+export interface IKatluxVuePreset {
+	name: string
+	loaders?: Record<string, PresetComponentEntry>
+	cssPath?: string
+	install?: (app: import('vue').App) => void
+}
+
+export interface IKatluxVueBlock {
+	name: string
+	components?: Record<string, Component>
+	install?: (app: import('vue').App) => void
+}
+
+export interface IKatluxVueOptions {
+	katluxToolkit?: IKatluxToolkitConfig
+	katluxProviders?: {
+		locale?: string
+		[key: string]: unknown
+	}
+	presets?: IKatluxVuePreset[]
+	blocks?: IKatluxVueBlock[]
+	components?: Record<string, Component>
+	linkComponent?: Component | string | null
+	i18n?: IKatluxRuntimeContext['i18n']
+	toastPortal?: boolean
+}
+
+
