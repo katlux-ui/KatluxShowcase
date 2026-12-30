@@ -9,7 +9,7 @@ KTabs
 				KGrid(direction="column" gap="md")
 					KPanel
 						template(#header) Flat API ServerSide Details
-						p Designed to power Datatables and Lists by automatically pushing route queries to backend API structures.
+						p Designed to power Datatables and Lists by automatically pushing route queries to backend API structures. #[em (Works with any backend implementing this query contract; the example server handler uses Nuxt Nitro.)]
 						p 
 							b Extends: 
 							NuxtLink(to="/providers/data/flat-server-side") Flat ServerSide DataProvider

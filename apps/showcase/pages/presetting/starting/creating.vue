@@ -19,10 +19,10 @@
 
 	blockquote.warning
 		strong Zero-Copy Fallback Architecture:
-		| When a preset is based on another preset (e.g. #[code --base=modern]), #[strong do not copy any files or components from the base preset]. In Katlux, inheritance is handled dynamically through the preset selector in #[code app.config.ts]. Any component or token not defined in your custom preset will automatically fall back to the base preset, and then to #[code default].
+		| When a preset is based on another preset (e.g. #[code --base=modern]), #[strong do not copy any files or components from the base preset]. In Katlux, inheritance is handled dynamically through #[code activePreset] in #[code createKatlux()] (Vue 3) or #[code app.config.ts] (Nuxt 3). Any component or token not defined in your custom preset will automatically fall back to the base preset, and then to #[code default].
 
 	h2 2. Preset Folder Structure
-	p Custom presets reside in #[code presets/{presetName}/] (or #[code app/presets/{presetName}/]). The scaffolding command generates an empty #[code components/] directory and an #[code assets/css-variables.scss] file containing the entire design token catalog:
+	p Custom presets reside in #[code presets/{presetName}/] (or #[code src/presets/{presetName}/] in Vite, #[code app/presets/{presetName}/] in Nuxt). Both #[code katlux()] and the Nuxt module auto-discover them. The scaffolding command generates an empty #[code components/] directory and an #[code assets/css-variables.scss] file containing the entire design token catalog:
 	CodeBlock(lang="text")
 		pre.
 			presets/cyber-brand/
@@ -31,24 +31,41 @@
 			└── components/                 # Empty scaffolding folder for custom component overrides
 
 	h2 3. Register & Activate Your Preset
-	p Declare your preset in #[code app.config.ts] based on whether you specified a base preset:
+	p Pass the same #[code katluxToolkit] configuration to #[code createKatlux()] (Vue 3) or #[code defineAppConfig()] (Nuxt 3) based on whether you specified a base preset:
 
 	h3 A. When Based on Another Preset (Multi-Preset Cascade)
 	p Use a multi-preset array. The leftmost preset takes highest priority and overrides the base preset:
-	CodeBlock(lang="typescript")
-		pre.
-			// app.config.ts
-			export default defineAppConfig({
-			  katluxToolkit: {
-			    presetList: [
-			      { name: 'Default', value: 'default' },
-			      { name: 'Modern', value: 'modern' },
-			      { name: 'Cyber Brand', value: ['cyber-brand', 'modern'] }
-			    ],
-			    // Multi-preset configuration: cyber-brand overrides modern, then falls back to default
-			    activePreset: ['cyber-brand', 'modern'],
-			  },
-			})
+	KTabs
+		KTabItem(title="Vue 3 (Vite)" :isOpen="true")
+			CodeBlock(lang="typescript")
+				pre.
+					// src/main.ts
+					app.use(createKatlux({
+					  katluxToolkit: {
+					    presetList: [
+					      { name: 'Default', value: 'default' },
+					      { name: 'Modern', value: 'modern' },
+					      { name: 'Cyber Brand', value: ['cyber-brand', 'modern'] }
+					    ],
+					    activePreset: ['cyber-brand', 'modern'],
+					  },
+					  presets: [modern()],
+					}))
+		KTabItem(title="Nuxt 3")
+			CodeBlock(lang="typescript")
+				pre.
+					// app.config.ts
+					export default defineAppConfig({
+					  katluxToolkit: {
+					    presetList: [
+					      { name: 'Default', value: 'default' },
+					      { name: 'Modern', value: 'modern' },
+					      { name: 'Cyber Brand', value: ['cyber-brand', 'modern'] }
+					    ],
+					    // Multi-preset configuration: cyber-brand overrides modern, then falls back to default
+					    activePreset: ['cyber-brand', 'modern'],
+					  },
+					})
 
 	h3 B. When No Base Preset is Provided (Direct Default Fallback)
 	p Use a single preset string. Any token or component not defined in your preset automatically falls back directly to the built-in #[code default] preset:

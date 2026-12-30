@@ -187,21 +187,17 @@
 								p.code-column-desc Compose brand tokens and selective component template overrides in a priority stack with automatic SSR resolution and clean cascade fallback.
 								CodeBlock(lang="typescript")
 									pre(v-pre).
-										// app.config.ts — leftmost preset has highest priority
+										// Vue 3 (main.ts): createKatlux({ katluxToolkit: { activePreset: ['acme-brand', 'dark', 'modern'] } })
+										// Nuxt 3 (app.config.ts):
 										export default defineAppConfig({
 										  katluxToolkit: {
 										    activePreset: ['acme-brand', 'dark', 'modern']
 										  }
 										})
 
-										// Runtime per-tenant switching (SSR-safe via cookie)
-										const appConfig = useAppConfig()
-										appConfig.katluxToolkit.activePreset = ['acme-brand', 'dark', 'modern']
-										useCookie('katlux-active-preset').value = JSON.stringify([
-										  'acme-brand',
-										  'dark',
-										  'modern'
-										])
+										// Runtime per-tenant switching (works in both Vue 3 & Nuxt 3)
+										const { setPreset } = useKatluxPreset()
+										setPreset(['acme-brand', 'dark', 'modern'])
 
 		//- Architectural Capability Matrix
 		section.matrix-section

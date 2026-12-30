@@ -90,7 +90,7 @@ KTabs
 							td SSR
 							td boolean
 							td false
-							td Enables Nuxt useAsyncData integration
+							td Enables Nuxt #[code useAsyncData] SSR hydration (optional Nuxt server-side feature; default #[code false])
 						tr
 							td deduplicate
 							td boolean

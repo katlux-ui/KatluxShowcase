@@ -1,7 +1,7 @@
 <template lang="pug">
 .blocks-landing
 	h1 Blocks
-	p.api-description Katlux Blocks are high-level, production-ready UI compositions that combine multiple Katlux components into complete, domain-specific features. Each block is distributed as its own optional package and registers globally in your Nuxt application — no manual imports required.
+	p.api-description Katlux Blocks are high-level, production-ready UI compositions that combine multiple Katlux components into complete, domain-specific features. Each block is distributed as its own optional package and registers globally in both Vue 3 and Nuxt 3 — no manual component imports required.
 
 	KGrid(direction="column" gap="lg")
 		section
@@ -27,17 +27,42 @@
 
 					# Or install both
 					npm install @katlux/toolkit @katlux/block-charts @katlux/block-ecommerce
-			p.api-description Block packages are Nuxt modules — register them in #[code nuxt.config.ts] to auto-install all components globally:
-			CodeBlock(lang="typescript")
-				pre.
-					// nuxt.config.ts
-					export default defineNuxtConfig({
-					    modules: [
-					        '@katlux/toolkit',
-					        '@katlux/block-charts',
-					        '@katlux/block-ecommerce'
-					    ]
-					})
+			p.api-description Register block packages for your framework:
+			KTabs
+				KTabItem(title="Vue 3 (Vite)" :isOpen="true")
+					CodeBlock(lang="typescript")
+						pre.
+							// vite.config.ts
+							import katlux from '@katlux/toolkit/vite'
+							import charts from '@katlux/block-charts/vite'
+							import ecommerce from '@katlux/block-ecommerce/vite'
+
+							export default defineConfig({
+							    plugins: [
+							        vue(),
+							        katlux({ blocks: [charts(), ecommerce()] })
+							    ]
+							})
+
+							// src/main.ts
+							import { createKatlux } from '@katlux/toolkit/vue'
+							import charts from '@katlux/block-charts/vue'
+							import ecommerce from '@katlux/block-ecommerce/vue'
+
+							app.use(createKatlux({
+							    blocks: [charts(), ecommerce()]
+							}))
+				KTabItem(title="Nuxt 3")
+					CodeBlock(lang="typescript")
+						pre.
+							// nuxt.config.ts
+							export default defineNuxtConfig({
+							    modules: [
+							        '@katlux/toolkit',
+							        '@katlux/block-charts',
+							        '@katlux/block-ecommerce'
+							    ]
+							})
 
 		KPanel
 			template(#header) Usage — Charts Block

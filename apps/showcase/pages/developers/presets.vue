@@ -63,7 +63,7 @@
 							# Scaffolding without a base preset (falls back directly to 'default'):
 							npx @katlux/toolkit@alpha create-preset cyber-brand
 					.info-banner
-						p #[strong Zero-Copy Fallback Architecture:] When inheriting from a base preset via #[code --base], #[strong do not copy any files or components from the base preset]. Inheritance is handled dynamically via the multi-preset priority cascade in #[code app.config.ts].
+						p #[strong Zero-Copy Fallback Architecture:] When inheriting from a base preset via #[code --base], #[strong do not copy any files or components from the base preset]. Inheritance is handled dynamically via the multi-preset priority cascade in #[code createKatlux()] (Vue 3) or #[code app.config.ts] (Nuxt 3).
 
 				KPanel
 					template(#header) 2. Define Design Token Variables
@@ -77,8 +77,8 @@
 							}
 
 				KPanel
-					template(#header) 3. Register Preset in app.config.ts
-					p Configure your preset in #[code app.config.ts]:
+					template(#header) 3. Register Preset
+					p Configure your preset using the exact same #[code katluxToolkit] object in Vue 3 or Nuxt 3:
 					CodeBlock(lang="typescript")
 						pre.
 							// When based on another preset (multi-preset cascading configuration):

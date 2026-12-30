@@ -1,7 +1,7 @@
 <template lang="pug">
 .presetting-landing
 	h1 Presetting
-	p.api-description Katlux Presetting lets you define the entire visual identity of your component library without touching markup. Presets are declared once in #[code app.config.ts] and applied globally — every #[code K*] component reads from the active preset automatically.
+	p.api-description Katlux Presetting lets you define the entire visual identity of your component library without touching markup. Presets are configured once in #[code createKatlux()] (Vue 3) or #[code app.config.ts] (Nuxt 3) and applied globally — every #[code K*] component reads from the active preset automatically.
 
 	KGrid(direction="column" gap="lg")
 		section
@@ -37,36 +37,72 @@
 			CodeBlock(lang="bash")
 				pre.
 					npm install @katlux/preset-modern@alpha
-			p.api-description Then register the preset in #[code nuxt.config.ts] (it will automatically install and register #[code @katlux/toolkit]):
-			CodeBlock(lang="typescript")
-				pre.
-					// nuxt.config.ts
-					export default defineNuxtConfig({
-					    modules: [
-					        '@katlux/preset-modern'
-					    ]
-					})
+			p.api-description Register the preset for your framework:
+			KTabs
+				KTabItem(title="Vue 3 (Vite)" :isOpen="true")
+					CodeBlock(lang="typescript")
+						pre.
+							// vite.config.ts
+							import { defineConfig } from 'vite'
+							import vue from '@vitejs/plugin-vue'
+							import katlux from '@katlux/toolkit/vite'
+							import modern from '@katlux/preset-modern/vite'
+
+							export default defineConfig({
+							    plugins: [vue(), katlux({ presets: [modern()] })]
+							})
+				KTabItem(title="Nuxt 3")
+					CodeBlock(lang="typescript")
+						pre.
+							// nuxt.config.ts
+							export default defineNuxtConfig({
+							    modules: [
+							        '@katlux/preset-modern'
+							    ]
+							})
 
 		KPanel
 			template(#header) Usage — Activating a Preset
-			p Declare the list of available presets and set the active one in #[code app.config.ts]. You can set #[code activePreset] as a single string or an array of strings to enable multiple presets simultaneously.
+			p Declare the list of available presets and set the active one. You can set #[code activePreset] as a single string or an array of strings to enable multiple presets simultaneously.
 			p.api-description When passing an array, presets form a priority stack where the #[strong leftmost entry has highest priority]. Any missing component styles or tokens automatically fall back to presets to the right, and ultimately to #[code default].
-			CodeBlock(lang="typescript")
-				pre.
-					// app.config.ts
-					export default defineAppConfig({
-					    katluxToolkit: {
-					        presetList: [
-					            { name: 'Default', value: 'default' },
-					            { name: 'Modern',  value: 'modern'  },
-					            { name: 'Dark',    value: 'dark'    },
-					            { name: 'Cyber Brand', value: ['cyber-brand', 'modern'] }
-					        ],
-					        // Presets cascade: cyber-brand overrides modern, then falls back to default
-					        activePreset: ['cyber-brand', 'modern']
-					    }
-					})
-			p.api-description All #[code K*] components automatically pick up the active preset(s). You can switch presets at runtime using the #[code useTemplate()] composable or by mutating the app config.
+			KTabs
+				KTabItem(title="Vue 3 (Vite)" :isOpen="true")
+					CodeBlock(lang="typescript")
+						pre.
+							// src/main.ts
+							import { createKatlux } from '@katlux/toolkit/vue'
+							import modern from '@katlux/preset-modern/vue'
+							import dark from '@katlux/preset-dark/vue'
+
+							app.use(createKatlux({
+							    katluxToolkit: {
+							        presetList: [
+							            { name: 'Default', value: 'default' },
+							            { name: 'Modern',  value: 'modern'  },
+							            { name: 'Dark',    value: 'dark'    },
+							            { name: 'Cyber Brand', value: ['cyber-brand', 'modern'] }
+							        ],
+							        activePreset: ['cyber-brand', 'modern']
+							    },
+							    presets: [modern(), dark()]
+							}))
+				KTabItem(title="Nuxt 3")
+					CodeBlock(lang="typescript")
+						pre.
+							// app.config.ts
+							export default defineAppConfig({
+							    katluxToolkit: {
+							        presetList: [
+							            { name: 'Default', value: 'default' },
+							            { name: 'Modern',  value: 'modern'  },
+							            { name: 'Dark',    value: 'dark'    },
+							            { name: 'Cyber Brand', value: ['cyber-brand', 'modern'] }
+							        ],
+							        // Presets cascade: cyber-brand overrides modern, then falls back to default
+							        activePreset: ['cyber-brand', 'modern']
+							    }
+							})
+			p.api-description All #[code K*] components automatically pick up the active preset(s). Switch presets at runtime in both Vue 3 and Nuxt 3 using #[code useKatluxPreset()] (#[code const { activePreset, presetList, setPreset } = useKatluxPreset()]). See #[NuxtLink(to="/home/install#compatibility") Vue 3 &amp; Nuxt 3 Compatibility].
 </template>
 
 <script lang="ts" setup>

@@ -39,7 +39,7 @@ KTabs
 							td locale
 							td string
 							td undefined
-							td Instance locale (e.g. 'en-US', 'tr-TR'). Precedence: instance locale -> project config (app.config.ts katluxProviders.locale / setGlobalDataProviderConfig) -> $i18n.locale -> undefined.
+							td Instance locale (e.g. 'en-US', 'tr-TR'). Precedence: instance locale -> project config (createKatlux() or app.config.ts katluxProviders.locale / setGlobalDataProviderConfig) -> $i18n.locale -> undefined.
 						tr
 							td filter
 							td
@@ -68,7 +68,7 @@ KTabs
 							td SSR
 							td boolean
 							td false
-							td Enables Nuxt #[code useAsyncData] integration for SSR hydration and SEO.
+							td Enables Nuxt #[code useAsyncData] SSR hydration (optional Nuxt server-side feature; default #[code false]).
 						tr
 							td cacheStrategy
 							td
@@ -120,7 +120,7 @@ KTabs
 							td locale
 							td string
 							td undefined
-							td Instance locale (e.g. 'en-US', 'tr-TR'). Precedence: instance locale -> project config (app.config.ts katluxProviders.locale / setGlobalDataProviderConfig) -> $i18n.locale -> undefined.
+							td Instance locale (e.g. 'en-US', 'tr-TR'). Precedence: instance locale -> project config (createKatlux() or app.config.ts katluxProviders.locale / setGlobalDataProviderConfig) -> $i18n.locale -> undefined.
 						tr
 							td filterDebounce
 							td number

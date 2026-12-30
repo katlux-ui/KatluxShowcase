@@ -98,7 +98,7 @@ KTabs
 							td SSR
 							td boolean
 							td false
-							td Enables useAsyncData integration
+							td Enables Nuxt #[code useAsyncData] SSR hydration (optional Nuxt server-side feature; default #[code false])
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Reactive state and methods for server-side tree expansion control.

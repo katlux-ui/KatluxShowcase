@@ -9,7 +9,7 @@ KTabs
 				KGrid(direction="column" gap="md")
 					KPanel
 						template(#header) Tree API ServerSide Details
-						p Designed to power TreeViews and hierarchical structures by automatically pushing route queries to backend API structures.
+						p Designed to power TreeViews and hierarchical structures by automatically pushing route queries to backend API structures. #[em (Works with any backend implementing this query contract; the example server handler uses Nuxt Nitro.)]
 						p 
 							b Extends: 
 							NuxtLink(to="/providers/data/tree-server-side") Tree ServerSide DataProvider

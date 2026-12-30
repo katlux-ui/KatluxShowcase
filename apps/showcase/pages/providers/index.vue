@@ -66,25 +66,38 @@
 			CodeBlock(lang="bash")
 				pre.
 					npm install @katlux/providers @katlux/toolkit
-			p.api-description Then configure Nuxt to transpile and auto-import from #[code @katlux/providers]:
-			CodeBlock(lang="typescript")
-				pre.
-					// nuxt.config.ts
-					export default defineNuxtConfig({
-					    modules: ['@katlux/toolkit'],
-					    build: {
-					        transpile: ['@katlux/providers', '@katlux/toolkit']
-					    },
-					    imports: {
-					        global: true,
-					        transform: {
-					            include: [/[\\/]node_modules[\\/]@katlux[\\/]providers/]
-					        }
-					    },
-					    vite: {
-					        optimizeDeps: { exclude: ['@katlux/providers'] }
-					    }
-					})
+			p.api-description Configure provider defaults for your framework:
+			KTabs
+				KTabItem(title="Vue 3 (Vite)" :isOpen="true")
+					p.api-description #[code katlux()] auto-imports provider classes and enums automatically. Set project-level defaults via #[code createKatlux()] (or #[code setGlobalDataProviderConfig()]):
+					CodeBlock(lang="typescript")
+						pre.
+							// src/main.ts
+							app.use(createKatlux({
+							    katluxProviders: {
+							        locale: 'en-US'
+							    }
+							}))
+				KTabItem(title="Nuxt 3")
+					CodeBlock(lang="typescript")
+						pre.
+							// nuxt.config.ts
+							export default defineNuxtConfig({
+							    modules: ['@katlux/toolkit'],
+							    build: {
+							        transpile: ['@katlux/providers', '@katlux/toolkit']
+							    },
+							    imports: {
+							        global: true,
+							        transform: {
+							            include: [/[\\/]node_modules[\\/]@katlux[\\/]providers/]
+							        }
+							    },
+							    vite: {
+							        optimizeDeps: { exclude: ['@katlux/providers'] }
+							    }
+							})
+			p.api-description #[strong Server-Side Features:] Using Nuxt or Node.js also unlocks #[code SSR: true] hydration, Nitro routes, #[code CServerSessionCache], #[code CApplicationCache], #[code CNodeCryptoEncryptionProvider], and server-written #[code HttpOnly] cookies. See #[NuxtLink(to="/home/install#compatibility") Vue 3 &amp; Nuxt 3 Compatibility].
 
 		KPanel
 			template(#header) Basic Usage
