@@ -322,6 +322,27 @@ const tokenSections = [
 			{ name: '--layout-sidebar-bg', type: 'color', description: 'Sidebar navigation bg' },
 			{ name: '--layout-content-bg', type: 'color', description: 'Main content area bg' }
 		]
+	},
+	{
+		title: 'Unified Component Surface & Interaction Tokens',
+		tokens: [
+			{ name: '--button-border-style', type: 'text', description: 'Button border style (default: solid)' },
+			{ name: '--button-border-width', type: 'spacing', description: 'Button border width (supports 1–4 values)' },
+			{ name: '--button-border-color', type: 'text', description: 'Optional button border color override (supports 4-sided bevels)' },
+			{ name: '--button-active-border-color', type: 'text', description: 'Button border color when pressed (:active)' },
+			{ name: '--button-shadow', type: 'text', description: 'Button resting box-shadow' },
+			{ name: '--button-active-shadow', type: 'text', description: 'Button box-shadow when pressed (:active)' },
+			{ name: '--button-active-transform', type: 'text', description: 'Button transform when pressed (:active)' },
+			{ name: '--button-focus-outline', type: 'text', description: 'Button keyboard :focus-visible outline shorthand' },
+			{ name: '--button-focus-outline-offset', type: 'spacing', description: 'Button keyboard :focus-visible outline offset' },
+			{ name: '--panel-border-style', type: 'text', description: 'Panel border style (default: solid)' },
+			{ name: '--panel-border-width', type: 'spacing', description: 'Panel border width (default: 1px)' },
+			{ name: '--panel-border-color', type: 'text', description: 'Panel border color override (supports 4-sided bevels)' },
+			{ name: '--panel-header-bg', type: 'text', description: 'Optional panel header background override (supports gradients)' },
+			{ name: '--panel-header-color', type: 'color', description: 'Panel header foreground text color' },
+			{ name: '--panel-backdrop-filter', type: 'text', description: 'Panel backdrop-filter (defaults to blur(var(--panel-blur)))' },
+			{ name: '--input-shadow', type: 'text', description: 'Resting box-shadow on text inputs' }
+		]
 	}
 ]
 </script>

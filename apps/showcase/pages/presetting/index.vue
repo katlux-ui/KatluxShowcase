@@ -17,6 +17,9 @@
 						li #[code default] — A clean, neutral design system built into the toolkit.
 						li #[code modern] — A polished, opinionated theme installable via npm (#[code @katlux/preset-modern]).
 						li #[code dark] — A sleek, dark mode token preset installable via npm (#[code @katlux/preset-dark]).
+						li #[code flat] — A minimalist Flat Design 2.0 preset with zero drop-shadow elevation (#[code @katlux/preset-flat]).
+						li #[code glassmorphic] — A translucent frosted glass preset with backdrop blur and specular borders (#[code @katlux/preset-glassmorphic]).
+						li #[code old-school] — A 90s/Y2K retro desktop OS preset with beveled 3D borders and square corners (#[code @katlux/preset-old-school]).
 				KPanel
 					template(#header) 🛠 Custom Presets & Scaffolding
 					p Developers can easily scaffold custom presets using the toolkit CLI:
@@ -37,6 +40,12 @@
 			CodeBlock(lang="bash")
 				pre.
 					npm install @katlux/preset-modern@alpha
+			p.api-description When adding a new local preset package in a monorepo workspace, always build and link it before building the consuming app:
+			CodeBlock(lang="bash")
+				pre.
+					npm run build -w @katlux/preset-your-name
+					npm install
+					npm run build:showcase
 			p.api-description Register the preset for your framework:
 			KTabs
 				KTabItem(title="Vue 3 (Vite)" :isOpen="true")

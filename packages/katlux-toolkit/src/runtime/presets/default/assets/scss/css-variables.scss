@@ -159,6 +159,15 @@
 
 	// Button-specific
 	--button-border-radius: var(--border-radius-sm);
+	--button-border-style: solid;
+	--button-border-width: 1px;
+	--button-border-color: initial;
+	--button-active-border-color: initial;
+	--button-shadow: none;
+	--button-active-shadow: none;
+	--button-active-transform: none;
+	--button-focus-outline: none;
+	--button-focus-outline-offset: 0;
 	--button-font-size-sm: var(--font-size-sm);
 	--button-font-size-md: var(--font-size-md);
 	--button-font-size-lg: var(--font-size-lg);
@@ -206,6 +215,12 @@
 	// Panel Colors - Default
 	--panel-bg-opacity: 1;
 	--panel-blur: 0px;
+	--panel-backdrop-filter: blur(var(--panel-blur));
+	--panel-border-style: solid;
+	--panel-border-width: 1px;
+	--panel-border-color: var(--border-color-light);
+	--panel-header-bg: initial;
+	--panel-header-color: var(--font-color-heading);
 	--panel-bg-default: var(--neutral-50);
 	--panel-header-bg-default: var(--neutral-100);
 	--panel-footer-bg-default: var(--neutral-100);
@@ -242,6 +257,7 @@
 	--input-hover-border-color: var(--neutral-400);
 	--input-focus-border-color: var(--primary-500);
 	--input-focus-shadow: 0 0 0 3px rgba(33, 150, 243, 0.2);
+	--input-shadow: none;
 	--input-height: 40px;
 	--input-min-width: 140px;
 	--input-label-color: var(--font-color-primary);

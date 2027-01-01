@@ -1,11 +1,11 @@
 # [TASK-067] New Presets Suite: Glassmorphic, Old-School, and Flat
 
-- **Status**: `[ ] TODO`
+- **Status**: `[~] IN PROGRESS`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/presets` (`packages/katlux-preset-*`), `apps/showcase`
 - **Assignee**: Unassigned
-- **Updated**: 2026-12-22
+- **Updated**: 2027-01-01
 
 ---
 
@@ -82,9 +82,15 @@ _Implementation scope pending definition._
 
 ---
 
-## 5. Acceptance Criteria
+## 5. Notes
 
-- [ ] **Package Scaffolding (`packages/`)**:
-- [ ] **Showcase Integration**:
-- [ ] **Documentation & Skill Sync**:
+Synced documentation (apps/showcase/pages/presetting/index.vue), skill (.agents/skills/katlux-presets/creating-a-preset.md), and MCP helper (packages/katlux-mcp-helper/src/tools/getPreset.ts) with the three new presets and the required monorepo build + npm install linking steps.
+
+---
+
+## 6. Acceptance Criteria
+
+- [x] **Package Scaffolding (`packages/`)**:
+- [x] **Showcase Integration**:
+- [x] **Documentation & Skill Sync**:
 - [ ] **Visual Verification**:

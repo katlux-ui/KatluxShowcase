@@ -1,0 +1,203 @@
+// Flat Design 2.0 Preset - CSS Custom Properties
+// Minimalist, crisp 1px borders, zero drop-shadow elevation, bold solid color blocks
+// Applied when data-preset="flat" is set on the root element
+
+[data-preset~="flat"] {
+	// Primary Colors - Clean Cobalt Blue
+	--primary-100: #dbeafe;
+	--primary-300: #93c5fd;
+	--primary-500: #2563eb;
+	--primary-700: #1d4ed8;
+	--primary-900: #1e3a8a;
+
+	// Accent Colors - Crisp Emerald
+	--accent-100: #d1fae5;
+	--accent-300: #6ee7b7;
+	--accent-500: #059669;
+	--accent-700: #047857;
+	--accent-900: #064e3b;
+
+	// Neutral Colors
+	--neutral-50: #ffffff;
+	--neutral-100: #f8fafc;
+	--neutral-200: #e2e8f0;
+	--neutral-300: #cbd5e1;
+	--neutral-400: #94a3b8;
+	--neutral-500: #64748b;
+	--neutral-600: #475569;
+	--neutral-700: #334155;
+	--neutral-800: #1e293b;
+	--neutral-900: #0f172a;
+
+	// Semantic Colors
+	--success-color: #16a34a;
+	--success-color-light: #dcfce7;
+	--warning-color: #d97706;
+	--warning-color-light: #fef3c7;
+	--error-color: #dc2626;
+	--error-color-light: #fee2e2;
+	--info-color: #0284c7;
+	--info-color-light: #e0f2fe;
+
+	// Font Colors
+	--font-color-primary: #0f172a;
+	--font-color-secondary: #475569;
+	--font-color-heading: #020617;
+	--font-color-light: #ffffff;
+	--input-label-color: var(--font-color-primary);
+
+	// Background Colors (Matte Solid Surfaces)
+	--background-color: #f8fafc;
+	--background-color-light: #ffffff;
+	--background-color-medium: #f1f5f9;
+	--background-color-dark: #e2e8f0;
+
+	// Border Colors (Crisp 1px Separation)
+	--border-color-light: #e2e8f0;
+	--border-color-medium: #cbd5e1;
+	--border-color-dark: #94a3b8;
+
+	// Spacing
+	--gap-sm: 8px;
+	--gap-md: 16px;
+	--gap-lg: 24px;
+	--gap-xl: 32px;
+
+	// Border Radius (Subtle Clean Corners)
+	--border-radius-sm: 4px;
+	--border-radius-md: 4px;
+	--border-radius-lg: 6px;
+	--border-radius-xl: 8px;
+	--border-radius-full: 9999px;
+
+	// Shadows (Strictly Flat - Zero Elevation)
+	--shadow-sm: none;
+	--shadow-md: none;
+	--shadow-lg: none;
+	--shadow-xl: none;
+
+	// Typography
+	--font-size-xs: 12px;
+	--font-size-sm: 14px;
+	--font-size-md: 16px;
+	--font-size-lg: 18px;
+	--font-size-xl: 20px;
+	--font-weight-normal: 400;
+	--font-weight-medium: 500;
+	--font-weight-semibold: 600;
+	--font-weight-bold: 700;
+	--font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+	--font-family-mono: 'Fira Code', monospace;
+
+	// Text & Link Styles
+	--text-color: var(--font-color-primary);
+	--header-color: var(--font-color-heading);
+	--link-color: var(--primary-500);
+	--link-hover-color: var(--primary-700);
+
+	// Transitions
+	--transition-fast: 0.12s ease;
+	--transition-normal: 0.2s ease;
+	--transition-slow: 0.35s ease;
+	--transition-bounce: 0.2s ease;
+
+	// Button-specific (Solid Block Colors)
+	--button-border-radius: var(--border-radius-sm);
+	--button-border-color: initial;
+	--button-active-border-color: initial;
+	--panel-header-bg: initial;
+	--button-font-size-sm: var(--font-size-sm);
+	--button-font-size-md: var(--font-size-md);
+	--button-font-size-lg: var(--font-size-lg);
+
+	--button-bg-default: #e2e8f0;
+	--button-text-default: #0f172a;
+	--button-hover-bg-default: #cbd5e1;
+	--button-hover-text-default: #0f172a;
+
+	--button-bg-primary: #2563eb;
+	--button-text-primary: #ffffff;
+	--button-hover-bg-primary: #1d4ed8;
+	--button-hover-text-primary: #ffffff;
+
+	--button-bg-success: #16a34a;
+	--button-text-success: #ffffff;
+	--button-hover-bg-success: #15803d;
+	--button-hover-text-success: #ffffff;
+
+	--button-bg-warning: #d97706;
+	--button-text-warning: #ffffff;
+	--button-hover-bg-warning: #b45309;
+	--button-hover-text-warning: #ffffff;
+
+	--button-bg-danger: #dc2626;
+	--button-text-danger: #ffffff;
+	--button-hover-bg-danger: #b91c1c;
+	--button-hover-text-danger: #ffffff;
+
+	--button-bg-info: #0284c7;
+	--button-text-info: #ffffff;
+	--button-hover-bg-info: #0369a1;
+	--button-hover-text-info: #ffffff;
+
+	--button-bg-light: #f1f5f9;
+	--button-text-light: #0f172a;
+	--button-hover-bg-light: #e2e8f0;
+	--button-hover-text-light: #0f172a;
+
+	--button-bg-dark: #0f172a;
+	--button-text-dark: #ffffff;
+	--button-hover-bg-dark: #1e293b;
+	--button-hover-text-dark: #ffffff;
+
+	// Input
+	--input-bg: #ffffff;
+	--input-border-radius: var(--border-radius-sm);
+	--input-border-color: #cbd5e1;
+	--input-border: 1px solid var(--input-border-color);
+	--input-hover-border-color: #64748b;
+	--input-focus-border-color: #2563eb;
+	--input-focus-shadow: none;
+	--input-height: 40px;
+	--input-min-width: 140px;
+
+	// Table
+	--table-border-color: #e2e8f0;
+	--table-header-bg: #f1f5f9;
+	--table-header-color: #0f172a;
+	--table-row-bg: #ffffff;
+	--table-row-alt-bg: #f8fafc;
+	--table-row-hover: #f1f5f9;
+	--table-row-hover-bg: #f1f5f9;
+	--table-row-selected: #dbeafe;
+	--table-row-selected-bg: #dbeafe;
+	--table-row-selected-text: #1e3a8a;
+	--table-row-text-color: #0f172a;
+
+	// Panel & Modals
+	--panel-bg-default: #ffffff;
+	--panel-header-bg-default: #f8fafc;
+	--panel-footer-bg-default: #f8fafc;
+
+	// Checkbox
+	--checkbox-bg: #ffffff;
+	--checkbox-checked-bg: #2563eb;
+	--checkbox-border-color: #94a3b8;
+
+	// Overlays & Backdrops
+	--component-overlay-bg: rgba(248, 250, 252, 0.85);
+	--table-overlay-bg: var(--component-overlay-bg);
+	--modal-overlay-bg: rgba(15, 23, 42, 0.45);
+
+	// Layout Variables
+	--layout-header-height: 60px;
+	--layout-header-bg: #ffffff;
+	--layout-sidebar-width: 240px;
+	--layout-sidebar-bg: #f8fafc;
+	--layout-content-bg: #f8fafc;
+
+	// Calendar Range
+	--calendar-range-bg: var(--primary-100);
+	--calendar-range-color: var(--primary-900);
+	--calendar-range-hover-bg: var(--primary-300);
+}

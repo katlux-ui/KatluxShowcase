@@ -385,9 +385,30 @@ export default defineNuxtModule({
 
 ---
 
+### 4. Build, Link & Verify (Local Workspace / Monorepo Packages)
+When adding a new preset package inside a monorepo workspace (before running `nuxt build` or `npm run build:showcase`):
+
+```bash
+# 1. Build the new preset package
+npm run build -w @my-org/katlux-preset-corp
+
+# 2. Link the new workspace package so Nuxt/Vite can resolve it
+npm install
+
+# 3. Build the consuming app / showcase
+npm run build:showcase
+```
+
+> [!IMPORTANT]
+> Skipping `npm install` after creating a new workspace preset package causes Nuxt module resolution to fail with `Could not load <package-name>. Is it installed?`.
+
+---
+
 ## 8. Best Practices Checklist
 
 - [ ] **Do not copy entire base presets**: Only write tokens you intend to customize. Let uncustomized tokens fall back.
 - [ ] **Scope to `[data-preset~="name"]`**: Avoid unscoped root styles or `!important`.
+- [ ] **Prefer shared tokens over global selector overrides in `index.scss`**: Customize buttons, panels, and inputs via `--button-*`, `--panel-*`, and `--input-*` tokens in `css-variables.scss` so preset stacking (e.g., `['flat', 'old-school']`) cascades cleanly without specificity ties or style bleed.
+- [ ] **Do not double-dilute panel opacity**: Keep `--panel-bg-default` a solid color (e.g. `#ffffff`) when using `--panel-bg-opacity` (e.g. `0.65`), because `KPanel` mixes them with `color-mix()`.
 - [ ] **Preserve logic and props**: When overriding a component template, maintain the props and slot signatures exposed by the component logic layer.
 - [ ] **Persist dynamic UI state externally**: Switching presets with structural component overrides causes container unmounting; keep transient state (active tabs, table selections) in Pinia or URL query params.

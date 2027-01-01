@@ -56,6 +56,57 @@ const BUILTIN_PRESETS: Record<string, IBuiltinPresetSpec> = {
 				activePreset: ['dark', 'modern']
 			}
 		}
+	},
+	flat: {
+		name: 'flat',
+		package: '@katlux/preset-flat',
+		installCommand: 'npm install @katlux/preset-flat@alpha',
+		kind: 'token-only',
+		description:
+			'Minimalist Flat Design 2.0 preset with zero drop-shadow elevation, crisp 1px borders, bold solid color blocks, and subtle corner radii. In a monorepo workspace, run `npm run build -w @katlux/preset-flat && npm install` before building the consuming app.',
+		exampleConfig: {
+			katluxToolkit: {
+				presetList: [
+					{ name: 'Default', value: 'default' },
+					{ name: 'Flat', value: 'flat' }
+				],
+				activePreset: 'flat'
+			}
+		}
+	},
+	glassmorphic: {
+		name: 'glassmorphic',
+		package: '@katlux/preset-glassmorphic',
+		installCommand: 'npm install @katlux/preset-glassmorphic@alpha',
+		kind: 'token-only',
+		description:
+			'Translucent frosted glass preset with backdrop-filter blur, specular borders, and soft diffusion shadows. In a monorepo workspace, run `npm run build -w @katlux/preset-glassmorphic && npm install` before building the consuming app.',
+		exampleConfig: {
+			katluxToolkit: {
+				presetList: [
+					{ name: 'Default', value: 'default' },
+					{ name: 'Glassmorphic', value: 'glassmorphic' }
+				],
+				activePreset: 'glassmorphic'
+			}
+		}
+	},
+	'old-school': {
+		name: 'old-school',
+		package: '@katlux/preset-old-school',
+		installCommand: 'npm install @katlux/preset-old-school@alpha',
+		kind: 'token-only',
+		description:
+			'90s/Y2K retro desktop OS preset with beveled 3D inset/outset borders, square corners (border-radius: 0px), battleship gray surfaces, and classic navy/teal gradient title bars. In a monorepo workspace, run `npm run build -w @katlux/preset-old-school && npm install` before building the consuming app.',
+		exampleConfig: {
+			katluxToolkit: {
+				presetList: [
+					{ name: 'Default', value: 'default' },
+					{ name: 'Old-School', value: 'old-school' }
+				],
+				activePreset: 'old-school'
+			}
+		}
 	}
 }
 
