@@ -227,3 +227,93 @@ export interface IXYSeriesOptions<T = TChartRecord> {
 	yField: Ref<string>
 	seriesField: Ref<string>
 }
+
+// ============================================================================
+// Component Props & Emits
+// ============================================================================
+
+export interface KChartBaseProps {
+	dataProvider?: TChartDataProviderInput
+	fetchAll?: boolean
+	colors?: string[]
+	backgroundColor?: string
+	showLegend?: boolean
+}
+
+export interface KChartXYProps extends KChartBaseProps {
+	xField?: string
+	yField?: string
+	seriesField?: string
+	animated?: boolean
+	zoomable?: boolean
+	wheelNavigation?: boolean
+	maxZoom?: number
+	xAxisTitle?: string
+	yAxisTitle?: string
+}
+
+export interface KAreaChartProps extends KChartXYProps {
+	stacked?: boolean
+}
+
+export type KLineChartProps = KChartXYProps
+
+export interface KScatterChartProps extends KChartXYProps {
+	sizeField?: string
+	labelField?: string
+}
+
+export interface KBarChartProps extends KChartBaseProps {
+	categoryField?: string
+	valueField?: string
+	groupField?: string
+	orientation?: 'vertical' | 'horizontal'
+	mode?: 'simple' | 'clustered' | 'stacked'
+	animated?: boolean
+	zoomable?: boolean
+	wheelNavigation?: boolean
+	maxZoom?: number
+	xAxisTitle?: string
+	yAxisTitle?: string
+}
+
+export interface KHeatMapProps extends KChartBaseProps {
+	rowField?: string
+	columnField?: string
+	valueField?: string
+	colorLow?: string
+	colorHigh?: string
+	xAxisTitle?: string
+	yAxisTitle?: string
+}
+
+export interface KPieChartProps extends KChartBaseProps {
+	labelField?: string
+	valueField?: string
+	donut?: boolean
+	animated?: boolean
+	title?: string
+}
+
+export interface KChartPointEmits {
+	'click-point': [item: TChartRecord, index: number]
+	'hover-point': [item: TChartRecord, index: number]
+	'error': [error: string | null]
+}
+
+export interface KChartInteractiveEmits extends KChartPointEmits {
+	'zoom-change': [scale: number]
+	'pan-change': [offset: { x: number; y: number }]
+}
+
+export interface KChartExposedMethods {
+	reload: () => Promise<void> | void
+	exportPng: () => void
+	exportSvg: () => void
+}
+
+export interface KChartZoomableExposedMethods extends KChartExposedMethods {
+	zoomIn: () => void
+	zoomOut: () => void
+	resetZoom: () => void
+}

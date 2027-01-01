@@ -411,6 +411,23 @@
     "returns": "IKatluxRuntimeBridge[K] | null",
     "example": "const result = getKatluxBridgeFn()"
   },
+  "getOrderedPresetStack": {
+    "name": "getOrderedPresetStack",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "(val: string | string[] | null | undefined) => string[]",
+    "description": "Returns unique active presets ordered from lowest to highest CSS cascade priority, always starting with `'default'` and ending with the highest-priority override (stack index `0`).",
+    "parameters": [
+      {
+        "name": "val",
+        "type": "string | string[] | null | undefined"
+      }
+    ],
+    "returns": "string[]",
+    "example": "const result = getOrderedPresetStack()"
+  },
   "getSSRData": {
     "name": "getSSRData",
     "kind": "helper",
@@ -840,7 +857,7 @@
     "importPath": "#toolkit/composables/useKatluxContext",
     "autoImported": true,
     "signature": "(val: string | string[] | null | undefined) => void",
-    "description": "Synchronizes `<html data-preset=\"...\">` in DOM environments (standalone Vue 3 CSR and runtime switching).",
+    "description": "Synchronizes `<html data-preset=\"...\">` and dynamic preset stack CSS cascade ordering in DOM environments (standalone Vue 3 CSR and runtime switching).",
     "parameters": [
       {
         "name": "val",
@@ -849,6 +866,23 @@
     ],
     "returns": "void",
     "example": "const result = syncDocumentPreset()"
+  },
+  "syncPresetCascadeStyles": {
+    "name": "syncPresetCascadeStyles",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "(val: string | string[] | null | undefined) => void",
+    "description": "Re-emits active `[data-preset~=\"<name>\"]` CSS rules in dynamic stack priority order (`default` -> lowest override -> ... -> highest override) into a dedicated `<style>` element so CSS custom properties respect runtime preset stack ordering regardless of static stylesheet load order.",
+    "parameters": [
+      {
+        "name": "val",
+        "type": "string | string[] | null | undefined"
+      }
+    ],
+    "returns": "void",
+    "example": "const result = syncPresetCascadeStyles()"
   },
   "TemplateResolver": {
     "name": "TemplateResolver",

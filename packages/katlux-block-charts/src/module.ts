@@ -1,7 +1,21 @@
 import { defineNuxtModule, createResolver, addComponentsDir } from '@nuxt/kit'
 import type { ModuleOptions } from '../types'
 
-export type { ModuleOptions }
+export type {
+	ModuleOptions,
+	KChartBaseProps,
+	KChartXYProps,
+	KAreaChartProps,
+	KLineChartProps,
+	KScatterChartProps,
+	KBarChartProps,
+	KHeatMapProps,
+	KPieChartProps,
+	KChartPointEmits,
+	KChartInteractiveEmits,
+	KChartExposedMethods,
+	KChartZoomableExposedMethods
+} from '../types'
 
 export default defineNuxtModule<ModuleOptions>({
 	meta: {
@@ -12,14 +26,19 @@ export default defineNuxtModule<ModuleOptions>({
 		}
 	},
 	defaults: {},
-	async setup(_options, _nuxt) {
-		const resolver = createResolver(import.meta.url)
+	async setup(_options, nuxt) {
+		const { resolve } = createResolver(import.meta.url)
 
-		// Add components directory
+		nuxt.options.alias['#block-charts'] = resolve('./runtime')
+		nuxt.options.alias['#block-charts/*'] = resolve('./runtime/*')
+		nuxt.options.alias['@katlux/block-charts/types'] = resolve('../types.ts')
+
+		// Register only *.global.vue preset-aware wrappers (default *.vue files remain fallback targets)
 		addComponentsDir({
-			path: resolver.resolve('./runtime/components'),
+			path: resolve('./runtime/components'),
 			pathPrefix: false,
 			prefix: '',
+			pattern: '**/*.global.vue',
 			extensions: ['vue'],
 			ignore: ['**/*.spec.*', '**/*.test.*'],
 			global: true

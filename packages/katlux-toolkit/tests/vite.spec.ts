@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Plugin, ResolvedConfig, UserConfig } from 'vite'
 import { pathToFileURL } from 'node:url'
 import { katlux } from '../src/vite'
-import { extractUnimportedIdentifiers, kebabToPascal, resolveToolkitPaths } from '../src/shared/presetDiscovery'
+import { extractUnimportedIdentifiers, kebabToPascal, resolveToolkitPaths, scanComponentsDir } from '../src/shared/presetDiscovery'
 import { modern as modernVite } from '../../katlux-preset-modern/src/vite'
 import { dark as darkVite } from '../../katlux-preset-dark/src/vite'
 import { charts as chartsVite } from '../../katlux-block-charts/src/vite'
@@ -197,5 +197,17 @@ export function render() {
 
 		expect(fromDist.runtimeDir).toBe(join(fakePkg, 'dist/runtime'))
 		expect(fromSrc.runtimeDir).toBe(join(fakePkg, 'src/runtime'))
+	})
+
+	it('prefers .global.vue preset wrappers over sibling default .vue components in scanComponentsDir', () => {
+		const compsDir = join(tempRoot, 'components', 'KDemoBlock')
+		mkdirSync(compsDir, { recursive: true })
+		writeFileSync(join(compsDir, 'KDemoBlock.vue'), '<template><div /></template>')
+		writeFileSync(join(compsDir, 'KDemoBlock.global.vue'), '<template><div /></template>')
+
+		const scanned = scanComponentsDir(join(tempRoot, 'components'))
+		expect(scanned).toHaveLength(1)
+		expect(scanned[0].name).toBe('KDemoBlock')
+		expect(scanned[0].filePath.endsWith('KDemoBlock.global.vue')).toBe(true)
 	})
 })

@@ -425,7 +425,7 @@
       {
         "name": "--font-family-mono",
         "value": "'Fira Code', 'Roboto Mono', monospace",
-        "description": "Preset-specific token (modern, dark, flat, glassmorphic, old-school)"
+        "description": "Preset-specific token (modern, flat, glassmorphic, old-school)"
       }
     ]
   },

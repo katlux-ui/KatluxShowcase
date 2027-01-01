@@ -5,5 +5,6 @@ import type { PresetComponentEntry } from '@katlux/toolkit/types'
  * and the standalone Vue 3 preset entry.
  */
 export const glassmorphicComponentLoaders: Record<string, PresetComponentEntry> = {
-	'./components/KTabs/KTabs.vue': () => import('./components/KTabs/KTabs.vue')
+	'./components/KTabs/KTabs.vue': () => import('./components/KTabs/KTabs.vue'),
+	'./components/KProductList/KProductList.vue': () => import('./components/KProductList/KProductList.vue')
 }

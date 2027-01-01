@@ -565,4 +565,9 @@ Custom preset components (`.vue`) are free to use any HTML structure, custom ele
 - **`KTree` (`KTreeNodeItem`)**: `KTree` increments reactive `focusRequestId` and passes it to `KTreeNodeItem` (which focuses its own node ref when `isFocused` is true) instead of querying `.tree-node[data-node-id="..."]`.
 - **`KMaskTextbox`, `KSlider`, `KRangeSlider`**: `KMaskTextbox.logic.ts` validates date/time pattern segments (`DD`, `MM`, `HH`, `mm`, `ss`) purely on string values without `@beforeinput` / `HTMLInputElement` inspection; `KSlider` and `KRangeSlider` use `v-model.number` computed bindings without `HTMLElement` track-click or `HTMLInputElement` casts.
 
+### 5. Block Package Components (`@katlux/block-charts`, `@katlux/block-ecommerce`)
+- All block components (`KAreaChart`, `KBarChart`, `KHeatMap`, `KLineChart`, `KPieChart`, `KScatterChart`, `KProductList`, `KProductListItem`) expose `*.global.vue` wrappers that delegate rendering via `usePresetComponent('<ComponentName>', DefaultComponent)`.
+- Custom presets can override any block component via `registerPresetComponents()` (keyed as `./components/<Name>/<Name>.vue`, `<Name>`, or `<Name>.vue`) without breaking props, emits, slots, or exposed imperative methods (`reload`, `exportPng`, `exportSvg`, and `zoomIn`/`zoomOut`/`resetZoom` on zoomable charts).
+- Block stylesheets consume standard Katlux design tokens (`--background-color`, `--background-color-light`, `--background-color-medium`, `--background-color-dark`, `--font-color-heading`, `--font-color-secondary`, `--font-color-light`, `--primary-500`, `--error-color`, `--border-color-light`, `--border-color-medium`, `--border-radius-sm`, `--border-radius-md`, `--shadow-md`, `--gap-sm`, `--gap-md`, `--font-size-xs`, `--font-size-sm`, `--font-size-md`, `--transition-fast`, `--transition-normal`).
+
 

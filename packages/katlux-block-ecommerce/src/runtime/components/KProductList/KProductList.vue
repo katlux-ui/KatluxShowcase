@@ -187,7 +187,7 @@ const onKeyDownUp = () => {
 		width: 100%;
 
 		&:focus-visible {
-			outline: 2px solid var(--primary-color, #3b82f6);
+			outline: 2px solid var(--primary-500, #3b82f6);
 			outline-offset: -2px;
 		}
 
@@ -210,8 +210,8 @@ const onKeyDownUp = () => {
 		align-items: center;
 		justify-content: center;
 		padding: 3rem 1rem;
-		color: var(--text-color-muted, #6c757d);
-		font-size: 1rem;
+		color: var(--font-color-secondary, #6c757d);
+		font-size: var(--font-size-md, 1rem);
 	}
 
 	.k-product-error-item {
@@ -222,38 +222,38 @@ const onKeyDownUp = () => {
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 0.5rem;
-		padding: 1rem;
-		color: var(--danger-color, #dc2626);
-		font-size: 0.9375rem;
+		gap: var(--gap-sm, 0.5rem);
+		padding: var(--gap-md, 1rem);
+		color: var(--error-color, #dc2626);
+		font-size: var(--font-size-sm, 0.9375rem);
 	}
 
 	.k-product-skeleton-card {
 		border: 1px solid var(--border-color-light, #e9ecef);
 		border-radius: var(--border-radius-md, 8px);
 		overflow: hidden;
-		background: var(--bg-color-surface, #ffffff);
+		background: var(--background-color, #ffffff);
 		display: flex;
 		flex-direction: column;
 
 		.skeleton-image {
 			width: 100%;
 			aspect-ratio: 1;
-			background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+			background: linear-gradient(90deg, var(--background-color-medium, #f0f0f0) 25%, var(--border-color-light, #e0e0e0) 50%, var(--background-color-medium, #f0f0f0) 75%);
 			background-size: 200% 100%;
 			animation: skeleton-shimmer 1.5s infinite;
 		}
 
 		.skeleton-details {
-			padding: 1rem;
+			padding: var(--gap-md, 1rem);
 			display: flex;
 			flex-direction: column;
-			gap: 0.5rem;
+			gap: var(--gap-sm, 0.5rem);
 
 			.skeleton-line {
 				height: 14px;
-				border-radius: 4px;
-				background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+				border-radius: var(--border-radius-sm, 4px);
+				background: linear-gradient(90deg, var(--background-color-medium, #f0f0f0) 25%, var(--border-color-light, #e0e0e0) 50%, var(--background-color-medium, #f0f0f0) 75%);
 				background-size: 200% 100%;
 				animation: skeleton-shimmer 1.5s infinite;
 

@@ -129,7 +129,7 @@ export function scanComponentsDir(
 ): IKatluxComponentEntry[] {
 	if (!existsSync(dir)) return []
 	const prefix = options.prefix || ''
-	const results: IKatluxComponentEntry[] = []
+	const byName = new Map<string, { entry: IKatluxComponentEntry; isGlobal: boolean }>()
 
 	function walk(current: string) {
 		const entries = readdirSync(current, { withFileTypes: true })
@@ -141,18 +141,25 @@ export function scanComponentsDir(
 			}
 			if (!entry.name.endsWith('.vue')) continue
 			if (/\.(spec|test)\.vue$/.test(entry.name)) continue
+			const isGlobal = entry.name.endsWith('.global.vue')
 			const baseName = entry.name.replace(/\.global\.vue$/, '').replace(/\.vue$/, '')
 			if (!baseName) continue
-			results.push({
-				name: `${prefix}${baseName}`,
-				filePath: fullPath
-			})
+			const name = `${prefix}${baseName}`
+			const existing = byName.get(name)
+			// Prefer `.global.vue` preset wrappers over sibling default `.vue` components
+			if (!existing || (isGlobal && !existing.isGlobal)) {
+				byName.set(name, {
+					entry: { name, filePath: fullPath },
+					isGlobal
+				})
+			}
 		}
 	}
 
 	walk(dir)
-	results.sort((a, b) => a.name.localeCompare(b.name))
-	return results
+	return [...byName.values()]
+		.map((item) => item.entry)
+		.sort((a, b) => a.name.localeCompare(b.name))
 }
 
 /**
