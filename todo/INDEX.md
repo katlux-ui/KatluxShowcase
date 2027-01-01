@@ -76,6 +76,10 @@
 | `[TASK-311]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-helper` | Raise @katlux/mcp-helper coverage thresholds | [TASK-311](tasks/TASK-311-raise-katlux-mcp-helper-coverage-thresholds.md) |
 | `[TASK-312]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Raise @katlux/mcp-workflow branch coverage threshold | [TASK-312](tasks/TASK-312-raise-katlux-mcp-workflow-branch-coverage-threshold.md) |
 | `[TASK-313]` | `[ ] TODO` | `post-opensource` | `apps/showcase` | Add real interactive TaskRecorder playground to `/home/getting-started` | [TASK-313](tasks/TASK-313-add-real-interactive-taskrecorder-playground-to-home-getting-sta.md) |
+| `[TASK-319]` | `[ ] TODO` | `TBD` | `apps/showcase` | Replace Header Preset Combobox with Arbitrary Preset Stack Selector Modal | [TASK-319](tasks/TASK-319-replace-header-preset-combobox-with-arbitrary-preset-stack-selec.md) |
+| `[TASK-320]` | `[ ] TODO` | `TBD` | `@katlux/block-charts` (`packages/katlux-block-charts/**`), `@katlux/block-ecommerce` | Refactor Block Packages to Support Preset Component Overrides via usePresetComponent | [TASK-320](tasks/TASK-320-refactor-block-packages-to-support-preset-component-overrides-vi.md) |
+| `[TASK-321]` | `[ ] TODO` | `TBD` | `packages/*` & `apps/showcase` | Publish new version: npm package and showcase application | [TASK-321](tasks/TASK-321-publish-new-version-npm-package-and-showcase-application.md) |
+| `[TASK-322]` | `[ ] TODO` | `TBD` | `apps/showcase` | Fix empty sidebar grid column on showcase community page | [TASK-322](tasks/TASK-322-fix-empty-sidebar-grid-column-on-showcase-community-page.md) |
 
 ---
 
