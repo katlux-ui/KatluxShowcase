@@ -9,14 +9,16 @@ description: Complete reference and atomic index for Katlux data management arch
 
 ## Project-Level Configuration
 
-Provider defaults are registered in the global `app.config.ts` under `katluxProviders` (see [katlux-config](../katlux-config/SKILL.md#appconfigts)) or programmatically via `setGlobalDataProviderConfig({ locale })`:
+Provider defaults are registered under `katluxProviders` in `app.config.ts` (Nuxt), `createKatlux({ katluxProviders })` (standalone Vue 3 — see [katlux-config](../katlux-config/SKILL.md#standalone-vue-3--vite-installation--configuration)), or programmatically via `setGlobalDataProviderConfig({ locale })`:
 
 ```typescript
-// app.config.ts
+// Nuxt (app.config.ts) or standalone Vue 3 (createKatlux({ ... }))
 katluxProviders: {
 	locale: 'en-US', // Tier 2 fallback: instance locale -> project config -> $i18n.locale -> undefined
 }
 ```
+
+> **CSR vs. SSR Boundary**: All client-side providers (`CFlatClientDataProvider`, `CTreeClientDataProvider`, `CAPIFlatClientDataProvider`, `CAPITreeClientDataProvider`), HTTP API providers (`CAPIFlatServerDataProvider`, `CAPITreeServerDataProvider`), client caches, and `CWebCryptoEncryptionProvider` work identically in standalone Vue 3 (CSR) and Nuxt 3. Server-only features (`CServerSessionCache`, `CNodeCryptoEncryptionProvider`, server-written `HttpOnly` `CCookieCache`, `fetchWithSSR`/`getSSRData` hydration, and Nitro server routes) apply to Nuxt / Node.js server runtimes only.
 
 ---
 
@@ -74,5 +76,5 @@ katluxProviders: {
 | :--- | :--- | :--- |
 | `useFilterLogic()`, `useSortLogic()` | Headless composables for input search & sort state | [composables.md](providers/composables.md) |
 | `useDebounce()`, `useRemainingTime()` | Timing utilities for input throttling and session expiry | [composables.md](providers/composables.md) |
-| `useKatluxContext()`, `useKatluxI18n()` | Global context, active preset, and locale formatting | [composables.md](providers/composables.md) |
+| `useKatluxContext()`, `useKatluxPreset()`, `useKatluxI18n()` | Cross-framework runtime context, preset switching, and locale formatting | [composables.md](providers/composables.md) |
 | `useRequestProvider()`, `useRequestQueue()` | Global request client registry and offline sync queue access | [composables.md](providers/composables.md) |

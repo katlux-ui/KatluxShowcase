@@ -8,7 +8,12 @@ import type {
 import { getSubtleCrypto, textEncoder } from '../cryptoUtils'
 import { randomBytes, toBase64, fromBase64 } from './encodingUtils'
 import { deriveAuthAndEncryptionKeys } from './keyDerivation'
-import { CKeyManager } from '../CKeyManager'
+
+const DEFAULT_ENCODING_DEPS = {
+	randomBytes,
+	toBase64,
+	fromBase64
+}
 
 interface ICodedError extends Error {
 	code?: string
@@ -31,10 +36,11 @@ function toErrorMessage(err: unknown): string {
  * @param key - AES-GCM CryptoKey (KEK)
  * @param options - Optional AAD, IV, or Key Identifier (kid)
  */
-export async function encryptPayload(
+export async function encryptPayloadWithDeps(
 	data: ArrayBuffer | Uint8Array,
 	key: CryptoKey,
-	options?: { iv?: Uint8Array; aad?: string | Uint8Array | ArrayBuffer; kid?: string }
+	options?: { iv?: Uint8Array; aad?: string | Uint8Array | ArrayBuffer; kid?: string },
+	deps?: Partial<typeof DEFAULT_ENCODING_DEPS>
 ): Promise<IEncryptedPayload> {
 	if (!data || (data instanceof Uint8Array && data.byteLength === 0) || (data instanceof ArrayBuffer && data.byteLength === 0)) {
 		throw new Error('[CKeyManager] encryptPayload requires non-empty data buffer.')
@@ -43,7 +49,7 @@ export async function encryptPayload(
 		throw new Error('[CKeyManager] encryptPayload requires an AES-GCM CryptoKey.')
 	}
 	const subtle = getSubtleCrypto()
-	const iv = options?.iv || (CKeyManager?.randomBytes ? CKeyManager.randomBytes(12) : randomBytes(12))
+	const iv = options?.iv || (deps?.randomBytes ? deps.randomBytes(12) : randomBytes(12))
 	const encryptParams: AesGcmParams = {
 		name: 'AES-GCM',
 		iv: iv as BufferSource
@@ -64,12 +70,20 @@ export async function encryptPayload(
 
 	return {
 		__encrypted: true,
-		ciphertext: CKeyManager?.toBase64 ? CKeyManager.toBase64(ciphertextBuffer) : toBase64(ciphertextBuffer),
-		iv: CKeyManager?.toBase64 ? CKeyManager.toBase64(iv) : toBase64(iv),
+		ciphertext: deps?.toBase64 ? deps.toBase64(ciphertextBuffer) : toBase64(ciphertextBuffer),
+		iv: deps?.toBase64 ? deps.toBase64(iv) : toBase64(iv),
 		alg: 'AES-GCM',
 		...(options?.kid ? { kid: options.kid } : {}),
 		...(hasAad ? { aad: true, aadScheme: 'explicit' } : {})
 	}
+}
+
+export async function encryptPayload(
+	data: ArrayBuffer | Uint8Array,
+	key: CryptoKey,
+	options?: { iv?: Uint8Array; aad?: string | Uint8Array | ArrayBuffer; kid?: string }
+): Promise<IEncryptedPayload> {
+	return encryptPayloadWithDeps(data, key, options)
 }
 
 /**
@@ -80,10 +94,11 @@ export async function encryptPayload(
  * @param options - Optional AAD
  * @returns Raw decrypted ArrayBuffer
  */
-export async function decryptPayload(
+export async function decryptPayloadWithDeps(
 	payload: IEncryptedPayload,
 	key: CryptoKey,
-	options?: { aad?: string | Uint8Array | ArrayBuffer }
+	options?: { aad?: string | Uint8Array | ArrayBuffer },
+	deps?: Partial<typeof DEFAULT_ENCODING_DEPS>
 ): Promise<ArrayBuffer> {
 	if (
 		!payload ||
@@ -102,10 +117,10 @@ export async function decryptPayload(
 	}
 
 	const subtle = getSubtleCrypto()
-	const iv = CKeyManager?.fromBase64 ? CKeyManager.fromBase64(payload.iv) : fromBase64(payload.iv)
-	let ciphertextBytes = CKeyManager?.fromBase64 ? CKeyManager.fromBase64(payload.ciphertext) : fromBase64(payload.ciphertext)
+	const iv = deps?.fromBase64 ? deps.fromBase64(payload.iv) : fromBase64(payload.iv)
+	let ciphertextBytes = deps?.fromBase64 ? deps.fromBase64(payload.ciphertext) : fromBase64(payload.ciphertext)
 	if (payload.tag) {
-		const tagBytes = CKeyManager?.fromBase64 ? CKeyManager.fromBase64(payload.tag) : fromBase64(payload.tag)
+		const tagBytes = deps?.fromBase64 ? deps.fromBase64(payload.tag) : fromBase64(payload.tag)
 		const combined = new Uint8Array(ciphertextBytes.length + tagBytes.length)
 		combined.set(ciphertextBytes, 0)
 		combined.set(tagBytes, ciphertextBytes.length)
@@ -137,6 +152,14 @@ export async function decryptPayload(
 	}
 }
 
+export async function decryptPayload(
+	payload: IEncryptedPayload,
+	key: CryptoKey,
+	options?: { aad?: string | Uint8Array | ArrayBuffer }
+): Promise<ArrayBuffer> {
+	return decryptPayloadWithDeps(payload, key, options)
+}
+
 /**
  * Atomically re-keys an existing AES-GCM encrypted envelope from oldKey to newKey.
  * Decrypts with oldKey, derives a fresh random 96-bit IV, and re-encrypts with newKey.
@@ -147,11 +170,12 @@ export async function decryptPayload(
  * @param newKey - New AES-GCM CryptoKey (KEK)
  * @param options - Optional AAD, newAad, and newKid overrides
  */
-export async function rekeyEncryptedPayload(
+export async function rekeyEncryptedPayloadWithDeps(
 	payload: IEncryptedPayload,
 	oldKey: CryptoKey,
 	newKey: CryptoKey,
-	options?: IRekeyPayloadOptions
+	options?: IRekeyPayloadOptions,
+	deps?: Partial<typeof DEFAULT_ENCODING_DEPS>
 ): Promise<IEncryptedPayload> {
 	if (
 		!payload ||
@@ -170,10 +194,10 @@ export async function rekeyEncryptedPayload(
 	}
 
 	const subtle = getSubtleCrypto()
-	const ivBytes = CKeyManager?.fromBase64 ? CKeyManager.fromBase64(payload.iv) : fromBase64(payload.iv)
-	let ciphertextBytes = CKeyManager?.fromBase64 ? CKeyManager.fromBase64(payload.ciphertext) : fromBase64(payload.ciphertext)
+	const ivBytes = deps?.fromBase64 ? deps.fromBase64(payload.iv) : fromBase64(payload.iv)
+	let ciphertextBytes = deps?.fromBase64 ? deps.fromBase64(payload.ciphertext) : fromBase64(payload.ciphertext)
 	if (payload.tag) {
-		const tagBytes = CKeyManager?.fromBase64 ? CKeyManager.fromBase64(payload.tag) : fromBase64(payload.tag)
+		const tagBytes = deps?.fromBase64 ? deps.fromBase64(payload.tag) : fromBase64(payload.tag)
 		const combined = new Uint8Array(ciphertextBytes.length + tagBytes.length)
 		combined.set(ciphertextBytes, 0)
 		combined.set(tagBytes, ciphertextBytes.length)
@@ -208,7 +232,7 @@ export async function rekeyEncryptedPayload(
 		}
 
 		// 2. Generate fresh 96-bit IV for re-encryption
-		const newIv = CKeyManager?.randomBytes ? CKeyManager.randomBytes(12) : randomBytes(12)
+		const newIv = deps?.randomBytes ? deps.randomBytes(12) : randomBytes(12)
 		const encryptParams: AesGcmParams = {
 			name: 'AES-GCM',
 			iv: newIv as BufferSource
@@ -232,8 +256,8 @@ export async function rekeyEncryptedPayload(
 
 		return {
 			__encrypted: true,
-			ciphertext: CKeyManager?.toBase64 ? CKeyManager.toBase64(newCiphertextBuffer) : toBase64(newCiphertextBuffer),
-			iv: CKeyManager?.toBase64 ? CKeyManager.toBase64(newIv) : toBase64(newIv),
+			ciphertext: deps?.toBase64 ? deps.toBase64(newCiphertextBuffer) : toBase64(newCiphertextBuffer),
+			iv: deps?.toBase64 ? deps.toBase64(newIv) : toBase64(newIv),
 			alg: 'AES-GCM',
 			...(kid ? { kid } : {}),
 			...(hasNewAad ? { aad: true, aadScheme: 'explicit' } : {})
@@ -246,6 +270,22 @@ export async function rekeyEncryptedPayload(
 			decryptedBytes.fill(0)
 		}
 	}
+}
+
+export async function rekeyEncryptedPayload(
+	payload: IEncryptedPayload,
+	oldKey: CryptoKey,
+	newKey: CryptoKey,
+	options?: IRekeyPayloadOptions
+): Promise<IEncryptedPayload> {
+	return rekeyEncryptedPayloadWithDeps(payload, oldKey, newKey, options)
+}
+
+const DEFAULT_REKEY_USER_KEYPAIR_DEPS = {
+	...DEFAULT_ENCODING_DEPS,
+	deriveAuthAndEncryptionKeys,
+	decryptPayload,
+	rekeyEncryptedPayload
 }
 
 /**
@@ -268,7 +308,10 @@ export async function rekeyEncryptedPayload(
  * @param params - Re-keying configuration parameters
  * @returns Rekeyed private key envelopes, new salt, and fresh derived subkeys
  */
-export async function rekeyUserKeypair(params: IRekeyKeypairParams): Promise<IRekeyedKeypairResult> {
+export async function rekeyUserKeypairWithDeps(
+	params: IRekeyKeypairParams,
+	deps: Partial<typeof DEFAULT_REKEY_USER_KEYPAIR_DEPS> = DEFAULT_REKEY_USER_KEYPAIR_DEPS
+): Promise<IRekeyedKeypairResult> {
 	if (!params) {
 		throw new Error('[CKeyManager] rekeyUserKeypair requires parameters.')
 	}
@@ -288,11 +331,11 @@ export async function rekeyUserKeypair(params: IRekeyKeypairParams): Promise<IRe
 		throw new Error('[CKeyManager] currentSalt is required.')
 	}
 
-	const deriveFn = CKeyManager?.deriveAuthAndEncryptionKeys ?? deriveAuthAndEncryptionKeys
-	const decryptFn = CKeyManager?.decryptPayload ?? decryptPayload
-	const randomBytesFn = CKeyManager?.randomBytes ?? randomBytes
-	const toBase64Fn = CKeyManager?.toBase64 ?? toBase64
-	const rekeyPayloadFn = CKeyManager?.rekeyEncryptedPayload ?? rekeyEncryptedPayload
+	const deriveFn = deps?.deriveAuthAndEncryptionKeys ?? deriveAuthAndEncryptionKeys
+	const decryptFn = deps?.decryptPayload ?? decryptPayload
+	const randomBytesFn = deps?.randomBytes ?? randomBytes
+	const toBase64Fn = deps?.toBase64 ?? toBase64
+	const rekeyPayloadFn = deps?.rekeyEncryptedPayload ?? rekeyEncryptedPayload
 
 	// 1. Derive old keys from current passphrase and salt (KEK is non-extractable)
 	const oldKeys = await deriveFn(
@@ -482,4 +525,8 @@ export async function rekeyUserKeypair(params: IRekeyKeypairParams): Promise<IRe
 		newSalt,
 		newKeys
 	}
+}
+
+export async function rekeyUserKeypair(params: IRekeyKeypairParams): Promise<IRekeyedKeypairResult> {
+	return rekeyUserKeypairWithDeps(params)
 }

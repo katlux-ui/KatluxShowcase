@@ -9,11 +9,11 @@
 	],
 	"scripts": {
 		"dev": "npm run dev:packages && npm run dev --workspace=@katlux/showcase",
-		"dev:packages": "npm run dev -w @katlux/toolkit && npm run dev -w @katlux/providers && npm run dev -w @katlux/preset-modern && npm run dev -w @katlux/preset-dark && npm run dev -w @katlux/block-ecommerce && npm run dev -w @katlux/block-charts && npm run dev -w @katlux/mcp-core && npm run dev -w @katlux/mcp-helper && npm run dev -w @katlux/mcp-workflow",
+		"dev:packages": "npm run dev -w @katlux/toolkit && npm run dev -w @katlux/providers && npm run dev -w @katlux/preset-modern && npm run dev -w @katlux/preset-dark && npm run dev -w @katlux/preset-flat && npm run dev -w @katlux/preset-glassmorphic && npm run dev -w @katlux/preset-old-school && npm run dev -w @katlux/block-ecommerce && npm run dev -w @katlux/block-charts && npm run dev -w @katlux/mcp-core && npm run dev -w @katlux/mcp-helper && npm run dev -w @katlux/mcp-workflow",
 		"build": "npm run build:packages && npm run build:showcase",
 		"build:showcase": "npm run build --workspace=@katlux/showcase",
 		"analyze": "ANALYZE=true npm run build:showcase",
-		"build:packages": "npm run build -w @katlux/toolkit && npm run build -w @katlux/providers && npm run build -w @katlux/preset-modern && npm run build -w @katlux/preset-dark && npm run build -w @katlux/block-ecommerce && npm run build -w @katlux/block-charts && npm run build -w @katlux/mcp-core && npm run build -w @katlux/mcp-helper && npm run build -w @katlux/mcp-workflow",
+		"build:packages": "npm run build -w @katlux/toolkit && npm run build -w @katlux/providers && npm run build -w @katlux/preset-modern && npm run build -w @katlux/preset-dark && npm run build -w @katlux/preset-flat && npm run build -w @katlux/preset-glassmorphic && npm run build -w @katlux/preset-old-school && npm run build -w @katlux/block-ecommerce && npm run build -w @katlux/block-charts && npm run build -w @katlux/mcp-core && npm run build -w @katlux/mcp-helper && npm run build -w @katlux/mcp-workflow",
 		"generate": "npm run generate --workspace=@katlux/showcase",
 		"preview": "npm run preview --workspace=@katlux/showcase",
 		"release": "node publish.mjs",

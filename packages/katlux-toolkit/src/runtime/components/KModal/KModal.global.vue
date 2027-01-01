@@ -1,8 +1,7 @@
 <script lang="ts" setup>
-import { useId } from '#app'
+import { computed, useId } from 'vue'
 import { useKModalLogic, KModalDefaultProps, type KModalProps } from './KModal.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import { computed } from 'vue'
 import KModalDefault from '../../presets/default/components/KModal/KModal.vue'
 
 const props = defineProps(KModalDefaultProps)

@@ -1,6 +1,6 @@
 <template lang="pug">
 h1 CNodeCryptoEncryptionProvider Class
-p.api-description Server-side synchronous AES-GCM-256 encryption provider powered by Node.js native #[code node:crypto]. Delivers 100% binary interoperability with #[NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider] while supporting non-async synchronous operations (#[code encryptSync], #[code decryptSync]).
+p.api-description #[strong Server-Side Feature (Nuxt / Node.js):] Synchronous AES-GCM-256 encryption provider powered by Node.js native #[code node:crypto]. Delivers 100% binary interoperability with #[NuxtLink(to="/providers/classes/CWebCryptoEncryptionProvider") CWebCryptoEncryptionProvider] while supporting non-async synchronous operations (#[code encryptSync], #[code decryptSync]). For browser encryption in Vue 3 or Nuxt clients, use #[code CWebCryptoEncryptionProvider] or #[code CWebCryptoAESCBCProvider].
 
 p
 	NuxtLink(to="/providers/classes/AEncryptionProvider") 🏛️ AEncryptionProvider (Base Class)

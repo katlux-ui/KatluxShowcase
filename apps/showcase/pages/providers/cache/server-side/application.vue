@@ -2,7 +2,7 @@
 h1 Application Cache Provider
 p.api-description The CApplicationCache provider stores data on the server side using the memory space of the Node application/Nitro server. It is exclusively for server-side operations and persists until the server restarts.
 
-p.api-alert #[b Note:] Server-side caches use the memory of the server they are running on. They may not work as expected in a stateless environment.
+p.api-alert #[b Server-Side Feature (Nuxt / Node.js):] Stores entries in server memory (best suited for stateful servers). For browser-side caching in Vue 3 or Nuxt clients, use #[code CMemoryCache], #[code CLocalStorageCache], or #[code CIndexedDBCache].
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")

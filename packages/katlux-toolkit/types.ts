@@ -73,13 +73,22 @@ export interface IKatluxNuxtAppCompat {
 	[key: string]: unknown
 }
 
+export interface IKatluxPresetOption {
+	name: string
+	value: string | string[]
+}
+
+export interface IKatluxToolkitConfig {
+	activePreset?: string | string[]
+	presetList?: IKatluxPresetOption[]
+	presetsDir?: string
+	locale?: string
+	translations?: Record<string, string | Record<string, string>>
+	[key: string]: unknown
+}
+
 export interface IKatluxAppConfigCompat {
-	katluxToolkit?: {
-		activePreset?: string | string[]
-		locale?: string
-		translations?: Record<string, unknown>
-		[key: string]: unknown
-	}
+	katluxToolkit?: IKatluxToolkitConfig
 	katluxProviders?: {
 		locale?: string
 		[key: string]: unknown
@@ -87,12 +96,55 @@ export interface IKatluxAppConfigCompat {
 	[key: string]: unknown
 }
 
+export interface IKatluxRuntimeBridge {
+	useAppConfig?: () => IKatluxAppConfigCompat
+	useState?: <T = unknown>(key?: string, init?: () => T) => Ref<T>
+	useNuxtApp?: () => IKatluxNuxtAppCompat
+	useRuntimeConfig?: () => IKatluxRuntimeConfig
+	useCookie?: <T = unknown>(name: string, opts?: Record<string, unknown>) => Ref<T | null | undefined>
+	useHead?: (input: Record<string, unknown> | (() => Record<string, unknown>)) => void
+}
+
+export interface IKatluxRuntimeContext {
+	config: IKatluxAppConfigCompat
+	activePreset: Ref<string | string[]>
+	presetList: Ref<IKatluxPresetOption[]>
+	setPreset: (preset: string | string[]) => void
+	i18n?: {
+		t?: (key: string, params?: TKatluxI18nParams) => string
+		locale?: string | Ref<string> | { value?: string }
+	} | null
+	presetsDir?: string
+	linkComponent?: Component | string | null
+	event?: unknown
+}
+
 export interface IKatluxContextGlobals {
 	useRequestEvent?: () => unknown
-	useNuxtApp?: () => { ssrContext?: { event?: unknown } }
+	useNuxtApp?: () => IKatluxNuxtAppCompat
+	useAppConfig?: () => IKatluxAppConfigCompat
+	useState?: <T = unknown>(key?: string, init?: () => T) => Ref<T>
+	useRuntimeConfig?: () => IKatluxRuntimeConfig
+	useCookie?: <T = unknown>(name: string, opts?: Record<string, unknown>) => Ref<T | null | undefined>
+	useHead?: (input: Record<string, unknown> | (() => Record<string, unknown>)) => void
 	__katlux_event?: unknown
 	__h3_event?: unknown
 	__katlux_get_event?: () => unknown
+}
+
+export interface KBaseLinkProps {
+	to?: string | Record<string, unknown>
+	href?: string
+	target?: string
+	rel?: string
+	external?: boolean
+}
+
+export interface IResolveLinkOptions {
+	to?: string | Record<string, unknown>
+	href?: string
+	external?: boolean
+	override?: Component | string | null
 }
 
 export interface IVNodeLike {
@@ -1570,4 +1622,79 @@ export type KTreeViewEmits = {
 	(e: 'update:expandedNodes', value: Set<string | number> | (string | number)[]): void
 	(e: 'node-toggle', nodeId: string | number): void
 }
+
+// ============================================================================
+// Standalone Vue 3 & Vite Plugin Types
+// ============================================================================
+
+export interface IKatluxComponentEntry {
+	name: string
+	filePath: string
+}
+
+export interface IKatluxAutoImportEntry {
+	name: string
+	from: string
+}
+
+export interface IKatluxVitePreset {
+	name: string
+	packageName?: string
+	runtimeDir: string
+	cssPath?: string
+	componentsDir?: string
+	componentPrefix?: string
+	loaders?: Record<string, string>
+}
+
+export interface IKatluxViteBlock {
+	name: string
+	packageName?: string
+	runtimeDir: string
+	componentsDir: string
+	componentPrefix?: string
+	ignore?: string[]
+	aliases?: Record<string, string>
+}
+
+export interface IKatluxViteOptions {
+	presets?: Array<IKatluxVitePreset | string>
+	blocks?: Array<IKatluxViteBlock | string>
+	presetsDir?: string
+	srcDir?: string
+	dts?: boolean | string
+	globalComponents?: boolean
+	autoAiReference?: boolean
+	injectMixins?: boolean
+	injectBaseCss?: boolean
+	autoImport?: boolean
+}
+
+export interface IKatluxVuePreset {
+	name: string
+	loaders?: Record<string, PresetComponentEntry>
+	cssPath?: string
+	install?: (app: import('vue').App) => void
+}
+
+export interface IKatluxVueBlock {
+	name: string
+	components?: Record<string, Component>
+	install?: (app: import('vue').App) => void
+}
+
+export interface IKatluxVueOptions {
+	katluxToolkit?: IKatluxToolkitConfig
+	katluxProviders?: {
+		locale?: string
+		[key: string]: unknown
+	}
+	presets?: IKatluxVuePreset[]
+	blocks?: IKatluxVueBlock[]
+	components?: Record<string, Component>
+	linkComponent?: Component | string | null
+	i18n?: IKatluxRuntimeContext['i18n']
+	toastPortal?: boolean
+}
+
 

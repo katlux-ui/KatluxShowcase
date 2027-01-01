@@ -69,6 +69,7 @@ const inputAttrs = computed(() => {
 	align-items: center;
 	border: var(--input-border);
 	border-radius: var(--input-border-radius);
+	box-shadow: var(--input-shadow, none);
 	overflow: hidden;
 	background-color: var(--input-bg);
 	height: var(--input-height);

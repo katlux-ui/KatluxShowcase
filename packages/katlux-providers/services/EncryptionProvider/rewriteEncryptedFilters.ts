@@ -56,6 +56,14 @@ function makeMatchAllFilter(active?: boolean): IDataFilter {
 	}
 }
 
+function makeMatchNoneFilter(active?: boolean): IDataFilter {
+	return {
+		operator: EDataFilterOperator.Nand,
+		field: [],
+		active: active !== false
+	}
+}
+
 function isMatchAllFilter(node: unknown): boolean {
 	if (!node || typeof node !== 'object') return false
 	const rec = node as { operator?: unknown; field?: unknown }
@@ -432,6 +440,8 @@ export async function rewriteEncryptedFilters(
 		const isScalarInOrNotIn =
 			!isBucketOnly &&
 			(op === EDataFilterOperator.In || op === EDataFilterOperator.NotIn || normOp === 'in' || normOp === 'nin' || normOp === 'notin') &&
+			rawValue !== null &&
+			rawValue !== undefined &&
 			!(Array.isArray(rawValue) || rawValue instanceof Set)
 
 		const isSubstringOp =
@@ -661,9 +671,21 @@ export async function rewriteEncryptedFilters(
 			normOp === 'lte' ||
 			normOp === 'between'
 
+		const isInOrNotInOp =
+			op === EDataFilterOperator.In ||
+			op === EDataFilterOperator.NotIn ||
+			normOp === 'in' ||
+			normOp === 'nin' ||
+			normOp === 'notin'
+
+		const isScalarNullInOrNotIn =
+			isInOrNotInOp &&
+			(rawValue === null || rawValue === undefined)
+
 		const isScalarInOrNotIn =
 			!isBucketOnly &&
-			(op === EDataFilterOperator.In || op === EDataFilterOperator.NotIn || normOp === 'in' || normOp === 'nin' || normOp === 'notin') &&
+			isInOrNotInOp &&
+			!isScalarNullInOrNotIn &&
 			!(Array.isArray(rawValue) || rawValue instanceof Set)
 
 		const isSubstringOp =
@@ -684,6 +706,13 @@ export async function rewriteEncryptedFilters(
 			normOp === 'ne' ||
 			normOp === '!==' ||
 			((op === EDataFilterOperator.NotIn || normOp === 'nin' || normOp === 'notin') && !isScalarInOrNotIn)
+
+		// ── 0. Scalar null / undefined with in / nin (matches filterLogic.compareIn & CSearchIndex) ──
+		if (isScalarNullInOrNotIn) {
+			const isInOp = op === EDataFilterOperator.In || normOp === 'in'
+			const effectivelyMatchAll = negated ? isInOp : !isInOp
+			return effectivelyMatchAll ? makeMatchAllFilter(active) : makeMatchNoneFilter(active)
+		}
 
 		// ── 1. Range Operators (<, <=, >, >=, between) ──────────────────────────
 		if (isRangeOp) {

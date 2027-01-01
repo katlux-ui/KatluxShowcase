@@ -60,7 +60,7 @@ const onSubmit = handleSubmit(async (values) => { await saveUser(values) })`
 		package: '@katlux/toolkit',
 		importPath: '#toolkit/composables/useKatluxI18n',
 		autoImported: true,
-		description: 'Multi-tier internationalization composable providing t(key, params) with fallback through nuxtApp.$t/$i18n, appConfig.katluxToolkit.translations, 23+ built-in locales, English defaults, and raw key.',
+		description: 'Multi-tier internationalization composable providing t(key, params) with fallback through injected context i18n, Nuxt $t/$i18n, Vue globalProperties.$t/$i18n (vue-i18n), config.katluxToolkit.translations, 24 built-in locales, English defaults, and raw key.',
 		example: `const { t } = useKatluxI18n()
 const label = t('Welcome back, {name}!', { name: 'Alex' })`
 	},
@@ -72,6 +72,51 @@ const label = t('Welcome back, {name}!', { name: 'Alex' })`
 		description: 'Returns the request-scoped H3 event context ({ event }) during SSR or null in client environments, isolating per-request deduplication and cookie forwarding across concurrent SSR requests.',
 		example: `const context = useKatluxContext()
 const provider = new CAPIFlatServerDataProvider({ url: '/api/orders', context })`
+	},
+	createKatlux: {
+		kind: 'helper',
+		package: '@katlux/toolkit',
+		importPath: '@katlux/toolkit/vue',
+		autoImported: false,
+		description: 'Standalone Vue 3 plugin initializing the Katlux runtime context (katluxToolkit & katluxProviders using the exact same shape as Nuxt app.config.ts), v-click-outside directive, presets, blocks, PresetResolver, vue-i18n auto-detection, and toast portal.',
+		example: `import { createApp } from 'vue'
+import { createKatlux } from '@katlux/toolkit/vue'
+import modern from '@katlux/preset-modern/vue'
+import App from './App.vue'
+
+createApp(App)
+  .use(createKatlux({
+    presets: [modern()],
+    katluxToolkit: { activePreset: 'modern', presetList: [{ name: 'Default', value: 'default' }, { name: 'Modern', value: 'modern' }] },
+    katluxProviders: { locale: 'en-US' }
+  }))
+  .mount('#app')`
+	},
+	provideKatluxContext: {
+		kind: 'helper',
+		package: '@katlux/toolkit',
+		importPath: '#toolkit/composables/useKatluxContext',
+		autoImported: true,
+		description: 'Provides a scoped Katlux runtime context (config, activePreset, presetList, setPreset, optional i18n and linkComponent) via Vue provide() for standalone Vue 3 CSR apps and isolated component tests.',
+		example: `provideKatluxContext({ config: { katluxToolkit: { activePreset: 'modern', presetList: [{ name: 'Default', value: 'default' }, { name: 'Modern', value: 'modern' }] } } })`
+	},
+	useKatluxRuntimeContext: {
+		kind: 'composable',
+		package: '@katlux/toolkit',
+		importPath: '#toolkit/composables/useKatluxContext',
+		autoImported: true,
+		description: 'Resolves the cross-framework Katlux runtime context from Vue inject(KATLUX_CONTEXT_KEY), bridged/ambient Nuxt composables, or standalone Vue 3 CSR fallback state.',
+		example: `const ctx = useKatluxRuntimeContext()
+ctx.setPreset(['modern', 'dark'])`
+	},
+	useKatluxPreset: {
+		kind: 'composable',
+		package: '@katlux/toolkit',
+		importPath: '#toolkit/composables/useKatluxPreset',
+		autoImported: true,
+		description: 'Cross-framework preset composable returning { activePreset, presetList, setPreset }, syncing preset state, config, cookies, PresetResolver, and <html data-preset="..."> identically in Nuxt SSR/CSR and standalone Vue 3 CSR.',
+		example: `const { activePreset, presetList, setPreset } = useKatluxPreset()
+setPreset(['modern', 'dark'])`
 	},
 	useRequestProvider: {
 		kind: 'composable',
@@ -193,11 +238,31 @@ resolver.setActivePreset(['modern', 'dark'])`
 		package: '@katlux/toolkit',
 		importPath: '#toolkit/utils/PresetResolver',
 		autoImported: false,
-		description: 'Returns the shared PresetResolver singleton instance stored on NuxtApp for reading or switching active presets.',
+		description: 'Returns the shared PresetResolver instance from the Nuxt app bridge when available, or a standalone CSR singleton in router-less/non-Nuxt Vue 3 apps.',
 		example: `import { usePresetResolver } from '#toolkit/utils/PresetResolver'
 
 const resolver = usePresetResolver()
 const active = resolver.getActivePreset()`
+	},
+	resolveLinkComponent: {
+		kind: 'helper',
+		package: '@katlux/toolkit',
+		importPath: '#toolkit/utils/link',
+		autoImported: false,
+		description: 'Resolves the link component for internal routes vs external URLs: returns native "a" for external URLs, external: true, or router-less Vue 3 apps; respects an explicit override; otherwise prefers registered NuxtLink, then RouterLink.',
+		example: `import { resolveLinkComponent } from '#toolkit/utils/link'
+
+const tag = resolveLinkComponent({ href: '/dashboard' })`
+	},
+	isExternalUrl: {
+		kind: 'helper',
+		package: '@katlux/toolkit',
+		importPath: '#toolkit/utils/link',
+		autoImported: false,
+		description: 'Returns true when a URL string points to an external origin or non-route protocol (http:, https:, protocol-relative //, mailto:, tel:, sms:, data:, blob:, javascript:).',
+		example: `import { isExternalUrl } from '#toolkit/utils/link'
+
+isExternalUrl('https://katlux.dev') // true`
 	},
 	TemplateResolver: {
 		kind: 'helper',
@@ -551,6 +616,18 @@ export function buildComposablesManifest(rootDir, dataDir) {
 			importPath: `#toolkit/composables/${base}`,
 			autoImported: true
 		}),
+		entries
+	)
+
+	// 1b. @katlux/toolkit standalone Vue 3 plugin entry
+	scanSourceFile(
+		resolve(rootDir, 'packages/katlux-toolkit/src/vue.ts'),
+		{
+			package: '@katlux/toolkit',
+			importPath: '@katlux/toolkit/vue',
+			autoImported: false,
+			onlyNames: new Set(['createKatlux'])
+		},
 		entries
 	)
 

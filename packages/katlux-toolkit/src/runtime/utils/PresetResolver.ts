@@ -1,5 +1,13 @@
-import { useRuntimeConfig, useAppConfig, useCookie, useNuxtApp, useState } from '#app'
+import {
+	KATLUX_PRESET_STATE_KEY,
+	getKatluxBridgeFn,
+	getStandalonePresetRef,
+	readPresetCookie,
+	syncDocumentPreset,
+	writePresetCookie
+} from '../composables/useKatluxContext'
 import type {
+	IKatluxAppConfigCompat,
 	IKatluxRuntimeConfig,
 	IKatluxToolkitPresetConfig,
 	INuxtAppWithPresetResolver,
@@ -32,26 +40,22 @@ export class PresetResolver {
 	 */
 	private initialize(): void {
 		try {
-			const appConfig = useAppConfig()
-			const runtimeConfig = useRuntimeConfig()
+			const useAppConfigFn = getKatluxBridgeFn('useAppConfig')
+			const useRuntimeConfigFn = getKatluxBridgeFn('useRuntimeConfig')
+			const appConfig: IKatluxAppConfigCompat | null = useAppConfigFn ? useAppConfigFn() : null
+			const runtimeConfig: IKatluxRuntimeConfig | null = useRuntimeConfigFn ? useRuntimeConfigFn() : null
 
-			const presetCookie = useCookie('katlux-active-preset')
-			if (presetCookie.value) {
-				try {
-					const val = presetCookie.value as string
-					const parsed = (val.startsWith('[') || val.startsWith('{')) ? JSON.parse(val) : val
-					this.activePreset = parsed
-				} catch {
-					this.activePreset = presetCookie.value as string
-				}
-				if (appConfig.katluxToolkit) {
+			const cookiePreset = readPresetCookie()
+			if (cookiePreset !== null) {
+				this.activePreset = cookiePreset
+				if (appConfig?.katluxToolkit) {
 					(appConfig.katluxToolkit as IKatluxToolkitPresetConfig).activePreset = this.activePreset
 				}
-			} else if (appConfig.katluxToolkit?.activePreset) {
+			} else if (appConfig?.katluxToolkit?.activePreset) {
 				this.activePreset = appConfig.katluxToolkit.activePreset as string | string[]
 			}
 
-			const publicConfig = (runtimeConfig as IKatluxRuntimeConfig)?.public
+			const publicConfig = runtimeConfig?.public
 			if (publicConfig?.katluxToolkit?.presetsDir) {
 				this.presetsDir = publicConfig.katluxToolkit.presetsDir as string
 			}
@@ -113,7 +117,8 @@ export class PresetResolver {
 			this.clearCache()
 
 			try {
-				const appConfig = useAppConfig()
+				const useAppConfigFn = getKatluxBridgeFn('useAppConfig')
+				const appConfig = useAppConfigFn ? useAppConfigFn() : null
 				if (appConfig?.katluxToolkit) {
 					(appConfig.katluxToolkit as IKatluxToolkitPresetConfig).activePreset = presetName
 				}
@@ -122,22 +127,20 @@ export class PresetResolver {
 			}
 
 			try {
-				const activePresetState = useState<string | string[]>('katlux-active-preset-state')
-				activePresetState.value = presetName
+				const useStateFn = getKatluxBridgeFn('useState')
+				if (useStateFn) {
+					const activePresetState = useStateFn<string | string[]>(KATLUX_PRESET_STATE_KEY)
+					if (activePresetState) {
+						activePresetState.value = presetName
+					}
+				}
 			} catch {
 				// Outside active Nuxt context
 			}
 
-			try {
-				const presetCookie = useCookie('katlux-active-preset')
-				presetCookie.value = typeof presetName === 'string' ? presetName : JSON.stringify(presetName)
-			} catch {
-				// Fallback when called outside active Nuxt context
-				if (typeof document !== 'undefined') {
-					const val = typeof presetName === 'string' ? presetName : JSON.stringify(presetName)
-					document.cookie = `katlux-active-preset=${encodeURIComponent(val)}; path=/; max-age=31536000; SameSite=Lax`
-				}
-			}
+			getStandalonePresetRef().value = presetName
+			writePresetCookie(presetName)
+			syncDocumentPreset(presetName)
 		}
 	}
 
@@ -166,10 +169,25 @@ export class PresetResolver {
 	}
 }
 
+let _standalonePresetResolver: PresetResolver | null = null
+
 /**
  * Factory function to get the PresetResolver instance
  */
 export function usePresetResolver(): PresetResolver {
-	const nuxtApp = useNuxtApp() as unknown as INuxtAppWithPresetResolver<PresetResolver>
-	return nuxtApp.$presetResolver as PresetResolver
+	const useNuxtAppFn = getKatluxBridgeFn('useNuxtApp')
+	if (useNuxtAppFn) {
+		try {
+			const nuxtApp = useNuxtAppFn() as unknown as INuxtAppWithPresetResolver<PresetResolver>
+			if (nuxtApp?.$presetResolver) {
+				return nuxtApp.$presetResolver
+			}
+		} catch {
+			// Outside active Nuxt context
+		}
+	}
+	if (!_standalonePresetResolver) {
+		_standalonePresetResolver = new PresetResolver()
+	}
+	return _standalonePresetResolver
 }

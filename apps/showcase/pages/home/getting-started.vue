@@ -31,7 +31,7 @@
 
 		KPanel
 			template(#header) 1. The Template Structure
-			p The application uses a split layout. The left side contains the task entry form, and the right side displays the calendar and the list of tasks for the selected day.
+			p The application uses a split layout. The left side contains the task entry form, and the right side displays the calendar and the list of tasks for the selected day. #[em (If you use Nuxt, you can wrap this in #[code NuxtLayout].)]
 			CodeBlock(lang="vue")
 				pre(v-pre).
 					&lt;template lang="pug"&gt;
@@ -179,7 +179,7 @@
 
 		section
 			h2.section-title Summary & Developer Guide
-			p The TaskRecorder demonstrates how quickly you can build a functional, beautiful application by combining Katlux components. It leverages Nuxt 3's powerful features along with Katlux's design system to provide a premium user experience with minimal effort.
+			p The TaskRecorder demonstrates how quickly you can build a functional, beautiful application by combining Katlux components. It runs identically in both Vue 3 (Vite) and Nuxt 3 — see #[NuxtLink.dev-link(to="/home/install") Installation &amp; Compatibility] to get started with either setup.
 			p
 				NuxtLink.dev-link(to="/developers") 📖 View Developer Guide
 </template>

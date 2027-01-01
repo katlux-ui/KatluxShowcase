@@ -132,7 +132,7 @@
   },
   "KButton": {
     "name": "KButton",
-    "rootTag": "NuxtLink",
+    "rootTag": "KBaseLink",
     "rootClass": "KButton",
     "props": [
       {
@@ -346,7 +346,11 @@
     "defaults": {},
     "emits": [
       {
-        "name": "update:model' | 'update:modelValue",
+        "name": "update:model",
+        "signature": "(e: 'update:model' | 'update:modelValue', value: unknown): void"
+      },
+      {
+        "name": "update:modelValue",
         "signature": "(e: 'update:model' | 'update:modelValue', value: unknown): void"
       },
       {
@@ -678,7 +682,11 @@
         "signature": "(e: 'update:modelValue', value: ICompositeItem[]): void"
       },
       {
-        "name": "update:selectionValue' | 'update:inputValue",
+        "name": "update:selectionValue",
+        "signature": "(e: 'update:selectionValue' | 'update:inputValue', value: unknown): void"
+      },
+      {
+        "name": "update:inputValue",
         "signature": "(e: 'update:selectionValue' | 'update:inputValue', value: unknown): void"
       }
     ],
@@ -741,7 +749,11 @@
         "signature": "(e: 'update:isOpen', value: boolean): void"
       },
       {
-        "name": "registerRef' | 'registerSourceRef",
+        "name": "registerRef",
+        "signature": "(e: 'registerRef' | 'registerSourceRef', el: DomTargetLike): void"
+      },
+      {
+        "name": "registerSourceRef",
         "signature": "(e: 'registerRef' | 'registerSourceRef', el: DomTargetLike): void"
       }
     ],
@@ -1090,7 +1102,15 @@
     },
     "emits": [
       {
-        "name": "update:currentPage' | 'update:pageSize' | 'update:columns",
+        "name": "update:currentPage",
+        "signature": "(e: 'update:currentPage' | 'update:pageSize' | 'update:columns', value: number): void"
+      },
+      {
+        "name": "update:pageSize",
+        "signature": "(e: 'update:currentPage' | 'update:pageSize' | 'update:columns', value: number): void"
+      },
+      {
+        "name": "update:columns",
         "signature": "(e: 'update:currentPage' | 'update:pageSize' | 'update:columns', value: number): void"
       },
       {
@@ -1098,7 +1118,11 @@
         "signature": "(e: 'update:search', value: string): void"
       },
       {
-        "name": "update:selectedRows' | 'update:unselectedRows",
+        "name": "update:selectedRows",
+        "signature": "(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void"
+      },
+      {
+        "name": "update:unselectedRows",
         "signature": "(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void"
       },
       {
@@ -1458,7 +1482,11 @@
     },
     "emits": [
       {
-        "name": "update:selectedRows' | 'update:unselectedRows",
+        "name": "update:selectedRows",
+        "signature": "(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void"
+      },
+      {
+        "name": "update:unselectedRows",
         "signature": "(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void"
       },
       {
@@ -1470,7 +1498,11 @@
         "signature": "(e: 'update:selectAllScope', value: 'page' | 'dataset'): void"
       },
       {
-        "name": "update:currentPage' | 'update:pageSize",
+        "name": "update:currentPage",
+        "signature": "(e: 'update:currentPage' | 'update:pageSize', value: number): void"
+      },
+      {
+        "name": "update:pageSize",
         "signature": "(e: 'update:currentPage' | 'update:pageSize', value: number): void"
       }
     ],
@@ -1989,7 +2021,11 @@
         "signature": "(e: 'update:task', payload: { task: IGanttTask; sourceRow: TTreeRow | null | undefined; targetRow?: TTreeRow | null }): void"
       },
       {
-        "name": "update:selectedRows' | 'update:unselectedRows",
+        "name": "update:selectedRows",
+        "signature": "(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void"
+      },
+      {
+        "name": "update:unselectedRows",
         "signature": "(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void"
       },
       {
@@ -2005,11 +2041,19 @@
         "signature": "(e: 'update:filter', value: IDataFilter | null): void"
       },
       {
-        "name": "task-click' | 'task-dblclick",
+        "name": "task-click",
         "signature": "(e: 'task-click' | 'task-dblclick', payload: { task: IGanttTask; row: TTreeRow | null | undefined }): void"
       },
       {
-        "name": "task-contextmenu' | 'task-rightclick",
+        "name": "task-dblclick",
+        "signature": "(e: 'task-click' | 'task-dblclick', payload: { task: IGanttTask; row: TTreeRow | null | undefined }): void"
+      },
+      {
+        "name": "task-contextmenu",
+        "signature": "(e: 'task-contextmenu' | 'task-rightclick', payload: { event: MouseEvent; task: IGanttTask; row: TTreeRow | null | undefined; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; clientX: number; clientY: number }): void"
+      },
+      {
+        "name": "task-rightclick",
         "signature": "(e: 'task-contextmenu' | 'task-rightclick', payload: { event: MouseEvent; task: IGanttTask; row: TTreeRow | null | undefined; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean; clientX: number; clientY: number }): void"
       }
     ],
@@ -2663,7 +2707,11 @@
     "defaults": {},
     "emits": [
       {
-        "name": "update:minValue' | 'update:maxValue",
+        "name": "update:minValue",
+        "signature": "(e: 'update:minValue' | 'update:maxValue', value: number): void"
+      },
+      {
+        "name": "update:maxValue",
         "signature": "(e: 'update:minValue' | 'update:maxValue', value: number): void"
       }
     ],
@@ -2918,7 +2966,11 @@
         "signature": "(e: 'close'): void"
       },
       {
-        "name": "mouseenter' | 'mouseleave",
+        "name": "mouseenter",
+        "signature": "(e: 'mouseenter' | 'mouseleave', event: MouseEvent): void"
+      },
+      {
+        "name": "mouseleave",
         "signature": "(e: 'mouseenter' | 'mouseleave', event: MouseEvent): void"
       }
     ],
@@ -3460,7 +3512,11 @@
     "defaults": {},
     "emits": [
       {
-        "name": "update:selectedRows' | 'update:unselectedRows",
+        "name": "update:selectedRows",
+        "signature": "(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void"
+      },
+      {
+        "name": "update:unselectedRows",
         "signature": "(e: 'update:selectedRows' | 'update:unselectedRows', value: TDataRow[]): void"
       },
       {

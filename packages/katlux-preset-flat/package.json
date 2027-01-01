@@ -1,0 +1,78 @@
+{
+	"name": "@katlux/preset-flat",
+	"version": "0.1.0-alpha.1",
+	"description": "Minimalist Flat Design 2.0 preset with zero drop-shadow elevation and crisp 1px borders for Katlux components",
+	"author": "Katlux",
+	"license": "Apache-2.0",
+	"homepage": "https://katlux.dev",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/katlux-ui/KatluxShowcase.git",
+		"directory": "packages/katlux-preset-flat"
+	},
+	"keywords": [
+		"katlux",
+		"preset",
+		"theme",
+		"flat",
+		"minimalist",
+		"design-tokens",
+		"nuxt",
+		"vue",
+		"ui"
+	],
+	"publishConfig": {
+		"access": "public"
+	},
+	"main": "./dist/module.mjs",
+	"scripts": {
+		"build": "nuxt-module-build build",
+		"dev": "nuxt-module-build build --stub",
+		"prepublishOnly": "npm run build"
+	},
+	"exports": {
+		".": {
+			"import": "./dist/module.mjs"
+		},
+		"./vue": {
+			"types": "./dist/vue.d.mts",
+			"import": "./dist/vue.mjs",
+			"require": "./dist/vue.cjs"
+		},
+		"./vite": {
+			"types": "./dist/vite.d.mts",
+			"import": "./dist/vite.mjs",
+			"require": "./dist/vite.cjs"
+		},
+		"./dist/runtime/assets/*": "./dist/runtime/assets/*",
+		"./types": {
+			"types": "./types.ts",
+			"default": "./types.ts"
+		}
+	},
+	"sideEffects": [
+		"**/*.vue",
+		"**/*.css",
+		"**/*.scss",
+		"**/*.sass"
+	],
+	"dependencies": {
+		"@katlux/toolkit": "^0.1.1-alpha.153"
+	},
+	"devDependencies": {
+		"@nuxt/kit": "^3.12.0"
+	},
+	"peerDependencies": {
+		"@nuxt/kit": "^3.12.0",
+		"vue": "^3.5.0"
+	},
+	"peerDependenciesMeta": {
+		"@nuxt/kit": {
+			"optional": true
+		}
+	},
+	"files": [
+		"dist",
+		"types.ts"
+	]
+}

@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref, reactive, nextTick } from 'vue'
+import { setKatluxBridge, resetStandaloneKatluxState } from '#toolkit/composables/useKatluxContext'
 
 const mockState = ref<string | string[]>('custom')
 const mockAppConfig = reactive({ katluxToolkit: { activePreset: 'default' as string | string[] } })
@@ -26,6 +27,13 @@ describe('PresetPlugin branch coverage', () => {
 		mockUseHead.mockClear()
 		mockProvide.mockClear()
 		mockRunWithContext.mockClear()
+		setKatluxBridge(null)
+		resetStandaloneKatluxState()
+	})
+
+	afterEach(() => {
+		setKatluxBridge(null)
+		resetStandaloneKatluxState()
 	})
 
 	it('initializes presetResolver, useHead, and syncs activePresetState & appConfig watches', async () => {

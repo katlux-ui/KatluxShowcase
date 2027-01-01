@@ -6,7 +6,7 @@
 			span.ai-badge-text Optimized for AI-Assisted Engineering
 		h1.hero-title
 			KatluxLogo(variant="full" size="hero")
-		p.hero-subtitle A robust, environment-agnostic ecosystem for Nuxt 3, tailored for #[strong AI-assisted engineering]. Build and scale enterprise Vue applications with component presetting, data providers, and production-ready blocks.
+		p.hero-subtitle A robust, environment-agnostic ecosystem for #[strong Vue 3] and #[strong Nuxt 3], tailored for #[strong AI-assisted engineering]. Build and scale enterprise apps with component presetting, data providers, production-ready blocks, and optional Nuxt server-side features.
 		KGrid(gap="1.5rem" justify="center" align="center" wrap="wrap")
 			KButton(type="primary" href="/home/install" size="large") Install
 			KButton(type="light" href="/home/getting-started" size="large") Getting Started
@@ -112,19 +112,34 @@
 						p.inner-panel-sub How Presets, Providers, and Blocks fit together in a Katlux app.
 				KAccordion(:multiOpen="false")
 					KAccordionItem(title="🎨 How Component Presetting Works" :isOpen="true")
-						p Katlux components look for the active preset specified in #[code app.config.ts] or injected at runtime. Styling is driven by dynamic CSS Custom Properties (Design Tokens) structured as HSL values. This allows developers to adjust global colors, borders, typography, and component sizes without touching CSS files.
-						CodeBlock(lang="typescript")
-							pre(v-pre).
-								// app.config.ts
-								export default defineAppConfig({
-									katluxToolkit: {
-										presetList: [
-											{ name: 'Default', value: 'default' },
-											{ name: 'Modern', value: 'modern' }
-										],
-										activePreset: 'modern'
-									}
-								})
+						p Katlux components read the active preset configured in #[code createKatlux()] (Vue 3) or #[code app.config.ts] (Nuxt 3), or switched at runtime via #[code useKatluxPreset()]. Styling is driven by dynamic CSS Custom Properties (Design Tokens) structured as HSL values.
+						KTabs
+							KTabItem(title="Vue 3 (Vite)" :isOpen="true")
+								CodeBlock(lang="typescript")
+									pre(v-pre).
+										// src/main.ts
+										app.use(createKatlux({
+											katluxToolkit: {
+												presetList: [
+													{ name: 'Default', value: 'default' },
+													{ name: 'Modern', value: 'modern' }
+												],
+												activePreset: 'modern'
+											}
+										}))
+							KTabItem(title="Nuxt 3")
+								CodeBlock(lang="typescript")
+									pre(v-pre).
+										// app.config.ts
+										export default defineAppConfig({
+											katluxToolkit: {
+												presetList: [
+													{ name: 'Default', value: 'default' },
+													{ name: 'Modern', value: 'modern' }
+												],
+												activePreset: 'modern'
+											}
+										})
 						p Under the hood, presets define variables mapped to root styles:
 						CodeBlock(lang="scss")
 							pre(v-pre).
@@ -134,19 +149,14 @@
 								}
 
 					KAccordionItem(title="🏢 Multi-Tenant & White-Labeling Strategy")
-						p Katlux's presetting is ideal for multi-tenant SaaS. A preset can swap not just CSS rules, but the #[strong entire template markup] dynamically. You can change presets programmatically by setting the #[code katlux-active-preset] cookie or mutating the active preset in #[code useAppConfig()].
+						p Katlux's presetting is ideal for multi-tenant SaaS. A preset can swap not just CSS rules, but the #[strong entire template markup] dynamically. Use #[code useKatluxPreset()] to switch presets identically in Vue 3 and Nuxt 3 (adding automatic #[code useAppConfig()], #[code useState()], and SSR cookie sync under Nuxt).
 						CodeBlock(lang="typescript")
 							pre(v-pre).
-								// Switching preset dynamically for a specific tenant
-								import { useAppConfig } from '#imports'
-								
-								function switchTenantPreset(presetName: string) {
-									const appConfig = useAppConfig()
-									appConfig.katluxToolkit.activePreset = presetName
-									
-									// Persist via cookie so it loads before hydration
-									const cookie = useCookie('katlux-active-preset')
-									cookie.value = presetName
+								// Works identically in Vue 3 and Nuxt 3
+								const { setPreset } = useKatluxPreset()
+
+								function switchTenantPreset(presetName: string | string[]) {
+									setPreset(presetName)
 								}
 
 					KAccordionItem(title="🔄 How Data Providers Bind & Cache")

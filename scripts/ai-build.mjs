@@ -29,7 +29,7 @@ if (PACKAGES_ONLY && SHOWCASE_ONLY) {
 const ANSI_RE = /\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g
 const WARNING_RE = /\b(?:WARN(?:ING)?|\[warn\])\b|⚠/i
 const ERROR_RE = /\b(?:ERROR|FAIL(?:ED)?|ERR!|SyntaxError|TypeError|ReferenceError|RollupError|Build failed)\b|✖|■/i
-const NOISE_RE = /^(?:npm (?:notice|warn deprecated)|ℹ|Σ|[└├│]\s|WARN(?:ING)?\s*$|\[?\d{1,2}:\d{2}:\d{2}\s*[AP]M\]?\s*$)/i
+const NOISE_RE = /^(?:npm (?:notice|warn deprecated)|ℹ|Σ|[└├│][\s─]|WARN(?:ING)?\s*$|\[?\d{1,2}:\d{2}:\d{2}\s*[AP]M\]?\s*$)/i
 
 function cleanLines(text) {
 	return text

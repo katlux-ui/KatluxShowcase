@@ -28,7 +28,7 @@ function classifyComponentCategory(primaryName) {
 	if (['KLayout', 'KGrid', 'KPanel', 'KAccordion', 'KMultiTabs'].includes(primaryName)) return 'layout'
 	if (['KDatatable', 'KPagination', 'KDataIterator', 'KGantt', 'KCalendar'].includes(primaryName)) return 'data'
 	if (['KTreeView', 'KTree', 'KTreePicker'].includes(primaryName)) return 'data'
-	if (['KTabs', 'KDropdown', 'KContextMenu'].includes(primaryName)) return 'navigation'
+	if (['KTabs', 'KDropdown', 'KContextMenu', 'KBaseLink'].includes(primaryName)) return 'navigation'
 	if (['KModal', 'KLoader', 'KTooltip', 'KAlert', 'KToast', 'KIcon'].includes(primaryName)) return 'feedback'
 	if (['KLineChart', 'KAreaChart', 'KBarChart', 'KPieChart', 'KScatterChart', 'KHeatMap'].includes(primaryName)) return 'charts'
 	if (['KProductList', 'KBulkActions'].includes(primaryName)) return 'ecommerce'

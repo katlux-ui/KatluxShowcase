@@ -1,5 +1,5 @@
 import { CKeyManager } from '../CKeyManager'
-import { isEncrypted } from '../index'
+import { AEncryptionProvider } from '../AEncryptionProvider'
 import { extractTrigrams } from '../CSearchIndex'
 import { textDecoder, getKeyringKids } from '../cryptoUtils'
 import { computeBlindIndexSchemeId } from '../keyManager/keySignatures'
@@ -380,7 +380,9 @@ async function updateFieldBlindIndexes<TRow>(
 			...(meta.tokenVersion !== undefined ? { version: meta.tokenVersion } : {}),
 			...(meta.versionTag !== undefined ? { versionTag: meta.versionTag } : {})
 		}
-		const writeToken = await CKeyManager.computeWriteBlindIndex(plainVal, meta.blindKeyring, bidxOpts)
+		const writeToken = (plainVal === null || plainVal === undefined)
+			? null
+			: await CKeyManager.computeWriteBlindIndex(plainVal, meta.blindKeyring, bidxOpts)
 		patch[meta.bidxCol] = writeToken
 		pushUpdated(meta.bidxCol)
 
@@ -435,12 +437,12 @@ export async function processRowFieldReencryption<TRow>(ctx: IFieldReencryptCont
 	let envelope: IEncryptedPayload
 	let wasString = false
 
-	if (isEncrypted(val)) {
+	if (AEncryptionProvider.isEncrypted(val)) {
 		envelope = val as IEncryptedPayload
 	} else if (typeof val === 'string' && val.includes('__encrypted')) {
 		try {
 			const parsed = JSON.parse(val)
-			if (isEncrypted(parsed)) {
+			if (AEncryptionProvider.isEncrypted(parsed)) {
 				envelope = parsed
 				wasString = true
 			} else {

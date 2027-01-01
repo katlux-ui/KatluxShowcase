@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import * as appMock from '#app'
+import { setKatluxBridge, resetStandaloneKatluxState } from '#toolkit/composables/useKatluxContext'
 import {
 	usePresetComponent,
 	registerPresetComponents,
@@ -31,7 +32,13 @@ describe('usePresetComponent', () => {
 
 	beforeEach(() => {
 		clearPresetComponentCache()
+		setKatluxBridge(null)
+		resetStandaloneKatluxState()
 		vi.restoreAllMocks()
+		setKatluxBridge({
+			useAppConfig: () => appMock.useAppConfig() as any,
+			useState: ((key?: string, init?: () => any) => appMock.useState(key || '', init)) as any
+		})
 	})
 
 	it('returns defaultComponent immediately when activePreset is default', () => {
