@@ -380,7 +380,9 @@ async function updateFieldBlindIndexes<TRow>(
 			...(meta.tokenVersion !== undefined ? { version: meta.tokenVersion } : {}),
 			...(meta.versionTag !== undefined ? { versionTag: meta.versionTag } : {})
 		}
-		const writeToken = await CKeyManager.computeWriteBlindIndex(plainVal, meta.blindKeyring, bidxOpts)
+		const writeToken = (plainVal === null || plainVal === undefined)
+			? null
+			: await CKeyManager.computeWriteBlindIndex(plainVal, meta.blindKeyring, bidxOpts)
 		patch[meta.bidxCol] = writeToken
 		pushUpdated(meta.bidxCol)
 
