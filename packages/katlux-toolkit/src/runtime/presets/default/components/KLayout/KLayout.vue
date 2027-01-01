@@ -1,5 +1,5 @@
 <template lang="pug">
-.KLayout(:class="layoutClasses")
+.KLayout(:class="[{ 'has-aside': Boolean($slots.aside) }, 'is-scroll-' + (scrollMode || 'window')]")
 	header.KLayout__header(v-if="$slots.header")
 		slot(name="header")
 	aside.KLayout__aside(v-if="$slots.aside")
@@ -12,20 +12,12 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, useSlots } from 'vue'
-
-const slots = useSlots()
 // Default preset component for KLayout
-const props = withDefaults(defineProps<{
+withDefaults(defineProps<{
 	scrollMode?: 'window' | 'container'
 }>(), {
 	scrollMode: 'window'
 })
-
-const layoutClasses = computed(() => [
-	{ 'has-aside': Boolean(slots.aside) },
-	`is-scroll-${props.scrollMode || 'window'}`
-])
 </script>
 
 <style lang="scss" scoped>

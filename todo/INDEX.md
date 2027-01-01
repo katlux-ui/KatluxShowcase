@@ -79,7 +79,7 @@
 | `[TASK-319]` | `[x] CLOSED` | `TBD` | `apps/showcase` | Replace Header Preset Combobox with Arbitrary Preset Stack Selector Modal | [TASK-319](tasks/TASK-319-replace-header-preset-combobox-with-arbitrary-preset-stack-selec.md) |
 | `[TASK-320]` | `[x] CLOSED` | `TBD` | `@katlux/block-charts` (`packages/katlux-block-charts/**`), `@katlux/block-ecommerce` | Refactor Block Packages to Support Preset Component Overrides via usePresetComponent | [TASK-320](tasks/TASK-320-refactor-block-packages-to-support-preset-component-overrides-vi.md) |
 | `[TASK-321]` | `[ ] TODO` | `TBD` | `packages/*` & `apps/showcase` | Publish new version: npm package and showcase application | [TASK-321](tasks/TASK-321-publish-new-version-npm-package-and-showcase-application.md) |
-| `[TASK-322]` | `[ ] TODO` | `TBD` | `apps/showcase` | Fix empty sidebar grid column on showcase community page | [TASK-322](tasks/TASK-322-fix-empty-sidebar-grid-column-on-showcase-community-page.md) |
+| `[TASK-322]` | `[x] CLOSED` | `TBD` | `apps/showcase` | Fix empty sidebar grid column on showcase community page | [TASK-322](tasks/TASK-322-fix-empty-sidebar-grid-column-on-showcase-community-page.md) |
 
 ---
 
