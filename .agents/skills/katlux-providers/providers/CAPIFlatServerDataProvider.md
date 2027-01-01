@@ -52,10 +52,13 @@ provider.setAPIUrl('/api/encryptedDataList')
 // Filtering triggers structured queries to the server;
 // The server matches queries against HMAC blind indices / GIN trigrams and returns encrypted envelopes.
 // CAPIFlatServerDataProvider automatically decrypts and verifies received page rows for KDatatable.
-// For candidate-superset queries (trigrams / range buckets / negated filters), refills are bounded by
-// maxCandidateRefillPages (default: 3) and fetched in parallel waves up to candidateRefillConcurrency
-// (default: 2, hard cap: 10), while provider.isRowCountApproximate / provider.rowCountMeta
-// indicate when rowCount is an upper-bound approximation vs. an exact exhausted total.
+// For candidate-superset queries (trigrams / range buckets / negated approximate filters), refills are bounded by
+// maxCandidateRefillPages (default: 3, hard cap: 20) and fetched in parallel waves up to candidateRefillConcurrency
+// (default: 2, hard cap: 10 — lowers latency, not rows scanned). Expected rows scanned per page ≈ pageSize / p
+// (short pages & approximate rowCount/rowCountMeta when capped; fetchAll sends pageSize: 0). Negated blind-index
+// equality (!=, ne, nin with Array/Set on *_bidx) remains exact server-side NotIn. Pair approximate negations with
+// positive AND filters, prefer keyset pagination on large backends, keep decryptOnSSR: false, and see
+// encryption-searchable.md (Section 2.3) for the worked rare-vs-common example.
 provider.setFilter({
   operator: EDataFilterOperator.In,
   field: { name: 'Elena' },

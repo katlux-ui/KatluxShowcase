@@ -332,6 +332,14 @@ KTabs
 						    ]
 						}
 				p.api-description The #[code id] field name is configurable via the #[code idKey] constructor option.
+			KPanel
+				template(#header) Encrypted Negated-Search Performance &amp; Candidate Verification
+				p.api-description
+					| When querying encrypted fields, #[strong negated trigram and range-bucket filters] (#[code not], #[code nor], #[code nand] with approximate descendants, scalar #[code nin]/#[code notin] substring inputs, negated range operators, and unbounded bucket-only #[code !=]/#[code nin]) cannot be evaluated exactly by a zero-knowledge server because trigram and bucket indexes are candidate supersets. They are rewritten to a match-all Stage-1 filter (#[code { operator: 'and', field: [], active: true }]) with zero query-term leakage and verified client-side after decryption. By contrast, #[strong negated blind-index equality] (#[code !=]/#[code ne]/#[code nin] with #[code Array]/#[code Set] input on #[code *_bidx]) expands to exact server-side #[code NotIn] with no match-all scanning cost (except when #[code null] or a sub-#[code minSearchLength] term triggers verification).
+				ul
+					li #[strong Cost Model:] Rows scanned per page is #[code ≈ pageSize / p] (where #[code p] is the pass rate), depending on how common the negated term is — not on total table size. On a 10M-row table with #[code pageSize = 50]: a rare negated term (1% match, #[code p = 0.99]) scans ~51 rows (~1–2 pages); a very common negated term (95% match, #[code p = 0.05]) needs ~1,000 rows (~20 pages), hits default #[code maxCandidateRefillPages = 3] (150 rows scanned), and returns a short page (~7–8 rows).
+					li #[strong Limits &amp; Refill Budget:] Under-filled pages stop at #[code maxCandidateRefillPages] (default #[code 3], hard cap #[code 20]) with #[code rowCountMeta.refillCapped = true]; #[code rowCount] is an upper-bound approximation (#[code isRowCountApproximate = true]) until stream exhaustion; deep-page jumps are unavailable or approximate; and #[code fetchAll()] sends a single unpaginated #[code pageSize: 0] request (enforce backend row caps for multi-million-row tables). #[code candidateRefillConcurrency] (default #[code 2], hard cap #[code 10]) reduces wall-clock latency via parallel waves, #[strong not] the number of rows scanned.
+					li #[strong Recommended Mitigations:] Combine negated clauses with positive server-evaluable #[code AND] filters (tenant, date range, status, or exact blind-index equality); implement keyset (cursor) pagination in your backend handler for large tables; avoid negated searches on very common terms; keep #[code decryptOnSSR: false] unless encrypted SSR search is explicitly intended; and set a sensible #[code minSearchLength] (&ge; 3 post-normalization). See #[NuxtLink(to="/providers/encryption/blind-index-search") Multi-KID Blind Index Search] for the full cost matrix and threat model.
 </template>
 
 <script lang="ts" setup>

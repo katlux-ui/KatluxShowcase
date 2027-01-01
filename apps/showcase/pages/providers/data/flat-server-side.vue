@@ -243,6 +243,10 @@ KTabs
 						td
 							code onFilterUpdated(): void / onSortUpdated(): void
 						td Overrides #[code ADataProvider] hooks to automatically invalidate unpaginated cache whenever filters or sorts change.
+		KPanel
+			template(#header) Encrypted Negated-Search Performance Note
+			p.api-description
+				| Negated trigram and range-bucket filters (#[code not], #[code nor], #[code nand] with approximate descendants, scalar #[code nin]/#[code notin] substring inputs, negated range operators, and unbounded bucket-only #[code !=]/#[code nin]) rewrite to a match-all Stage-1 filter and verify client-side, scanning #[code ≈ pageSize / p] rows per page (independent of table size; rare 1% term at #[code pageSize = 50] scans ~51 rows, very common 95% term needs ~1,000 rows and returns short pages at default #[code maxCandidateRefillPages = 3] with approximate #[code rowCount]). Parallel refill (#[code candidateRefillConcurrency]) lowers latency, #[strong not] rows scanned. Negated blind-index equality (#[code !=]/#[code ne]/#[code nin] with #[code Array]/#[code Set] on #[code *_bidx]) is exact on the server with no match-all cost (aside from #[code null] or sub-#[code minSearchLength] terms). For large tables, pair negations with positive server-evaluable #[code AND] clauses and use keyset (cursor) pagination inside your #[code setPageDataHandler] implementation. See #[NuxtLink(to="/providers/encryption/blind-index-search") Multi-KID Blind Index Search] for full details.
 </template>
 
 <script lang="ts" setup>
