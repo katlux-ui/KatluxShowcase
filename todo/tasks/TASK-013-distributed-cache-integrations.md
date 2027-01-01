@@ -5,7 +5,7 @@
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/providers` (`services/CacheProvider/**`, `services/types/cache.ts`)
 - **Assignee**: Unassigned
-- **Updated**: 2026-12-22
+- **Updated**: 2027-01-01
 
 ---
 
@@ -135,7 +135,17 @@ Provide three ergonomic ways for applications to configure connections:
 
 ---
 
-## 5. Acceptance Criteria
+## 5. Subtasks
+
+- [ ] **TASK-013-01**: Extend cache types, enum, and CacheProviderFactory for Redis and Unstorage (`[ ] TODO`)
+- [ ] **TASK-013-02**: Implement CRedisCache distributed cache adapter (`[ ] TODO`)
+- [ ] **TASK-013-03**: Implement CUnstorageCache adapter for Nitro unstorage (`[ ] TODO`)
+- [ ] **TASK-013-04**: Build and maintain distributed cache testing structure (contract suite, fakes, opt-in Redis integration) (`[ ] TODO`)
+- [ ] **TASK-013-05**: Document distributed cache providers in showcase docs, MCP manifests, and skills (`[ ] TODO`)
+
+---
+
+## 6. Acceptance Criteria
 
 - [ ] **Types & Enum Extension (`services/types/cache.ts`)**:
 - [ ] **`CRedisCache` Implementation (`services/CacheProvider/CRedisCache.ts`)**:
