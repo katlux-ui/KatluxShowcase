@@ -1,11 +1,13 @@
 # [TASK-319] Replace Header Preset Combobox with Arbitrary Preset Stack Selector Modal
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Component / Package**: `apps/showcase` (`apps/showcase/components/AppHeader.vue`)
 - **Type**: `Feature`
 - **Assignee**: Unassigned
 - **Created At**: 2027-01-01T21:50:10.169Z
+- **Updated**: 2027-01-01
+- **Closed At**: 2027-01-01T22:10:26.389Z
 
 ---
 
@@ -24,11 +26,17 @@ The header preset selector in `apps/showcase/components/AppHeader.vue` currently
 
 ---
 
-## 3. Acceptance Criteria
+## 3. Notes
 
-- [ ] Replace the `KCombobox.preset-combobox` in `apps/showcase/components/AppHeader.vue` with a trigger button that opens a preset stack selector modal.
-- [ ] The modal lists all available presets from `appConfig.katluxToolkit.presetList` / registered presets and allows selecting and adding presets to the active preset stack in any combination.
-- [ ] Users can reorder or remove presets in the active stack (with a clear active order / cascade preview) and apply or reset the selection.
-- [ ] Applying the stack updates `activePresetState`, `appConfig.katluxToolkit.activePreset`, `PresetResolver`, and the `katlux-active-preset` cookie consistently with existing persistence behavior.
-- [ ] Supports accessible modal open/close controls (button aria-label, keyboard/close affordance) and responsive layout on desktop and mobile.
-- [ ] Add or update unit/component tests covering custom preset stack selection, ordering, removal, and persistence.
+Replaced KCombobox.preset-combobox in AppHeader.vue with a trigger button and new PresetStackModal.vue component supporting arbitrary ordered preset stacks, add/remove/reorder/reset, cascade preview, responsive layout, accessible controls, and full persistence syncing with activePresetState, appConfig.katluxToolkit.activePreset, usePresetResolver(), and katlux-active-preset cookie. Added Vitest unit/component tests in tests/components/preset-stack-selector.test.ts (3/3 passing).
+
+---
+
+## 4. Acceptance Criteria
+
+- [x] Replace the `KCombobox.preset-combobox` in `apps/showcase/components/AppHeader.vue` with a trigger button that opens a preset stack selector modal.
+- [x] The modal lists all available presets from `appConfig.katluxToolkit.presetList` / registered presets and allows selecting and adding presets to the active preset stack in any combination.
+- [x] Users can reorder or remove presets in the active stack (with a clear active order / cascade preview) and apply or reset the selection.
+- [x] Applying the stack updates `activePresetState`, `appConfig.katluxToolkit.activePreset`, `PresetResolver`, and the `katlux-active-preset` cookie consistently with existing persistence behavior.
+- [x] Supports accessible modal open/close controls (button aria-label, keyboard/close affordance) and responsive layout on desktop and mobile.
+- [x] Add or update unit/component tests covering custom preset stack selection, ordering, removal, and persistence.

@@ -43,6 +43,20 @@ describe('Katlux Preset Dark Suite (@katlux/preset-dark)', () => {
 		expect(content).toContain('--modal-overlay-bg')
 	})
 
+	it('avoids overriding structural geometry, spacing, and typography tokens so stacked presets keep their shape', () => {
+		const scssPath = resolve(__dirname, '../../src/runtime/assets/scss/css-variables.scss')
+		const content = readFileSync(scssPath, 'utf8')
+
+		expect(content).not.toContain('--gap-sm:')
+		expect(content).not.toContain('--border-radius-md:')
+		expect(content).not.toContain('--font-family:')
+		expect(content).not.toContain('--button-border-radius:')
+		expect(content).not.toContain('--input-border-radius:')
+		expect(content).not.toContain('--input-height:')
+		expect(content).not.toContain('--layout-header-height:')
+		expect(content).not.toContain('--layout-sidebar-width:')
+	})
+
 	it('exports valid CSS build artifact', () => {
 		const distCssPath = resolve(__dirname, '../../dist/runtime/assets/scss/index.css')
 		if (existsSync(distCssPath)) {

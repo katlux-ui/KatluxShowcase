@@ -4,9 +4,11 @@ import { mount } from '@vue/test-utils'
 import {
 	KATLUX_CONTEXT_KEY,
 	formatPresetAttribute,
+	getOrderedPresetStack,
 	provideKatluxContext,
 	resetStandaloneKatluxState,
 	setKatluxBridge,
+	syncPresetCascadeStyles,
 	useKatluxRuntimeContext
 } from '#toolkit/composables/useKatluxContext'
 import { useKatluxPreset } from '#toolkit/composables/useKatluxPreset'
@@ -54,6 +56,55 @@ describe('useKatluxRuntimeContext & useKatluxPreset', () => {
 			expect(formatPresetAttribute(undefined)).toBe('default')
 			expect(formatPresetAttribute('modern')).toBe('default modern')
 			expect(formatPresetAttribute(['modern', 'dark', 'modern', ''])).toBe('default modern dark')
+		})
+	})
+
+	describe('getOrderedPresetStack & syncPresetCascadeStyles', () => {
+		afterEach(() => {
+			document.getElementById('katlux-preset-cascade')?.remove()
+			document.querySelectorAll('style[data-test-preset-sheet]').forEach((el) => el.remove())
+		})
+
+		it('orders presets from lowest to highest priority with default always first', () => {
+			expect(getOrderedPresetStack(undefined)).toEqual(['default'])
+			expect(getOrderedPresetStack('dark')).toEqual(['default', 'dark'])
+			expect(getOrderedPresetStack(['dark', 'flat'])).toEqual(['default', 'flat', 'dark'])
+			expect(getOrderedPresetStack(['flat', 'dark'])).toEqual(['default', 'dark', 'flat'])
+			expect(getOrderedPresetStack(['dark', 'default', 'flat', 'dark'])).toEqual(['default', 'flat', 'dark'])
+		})
+
+		it('re-emits stacked preset rules in reverse stack order with boosted specificity', () => {
+			const darkStyle = document.createElement('style')
+			darkStyle.setAttribute('data-test-preset-sheet', 'dark')
+			darkStyle.textContent = '[data-preset~="dark"] { --background-color: #0b0f19; --font-color-primary: #f8fafc; }'
+			document.head.appendChild(darkStyle)
+
+			const flatStyle = document.createElement('style')
+			flatStyle.setAttribute('data-test-preset-sheet', 'flat')
+			flatStyle.textContent = '[data-preset~="flat"] { --background-color: #f8fafc; --border-radius-md: 4px; }'
+			document.head.appendChild(flatStyle)
+
+			// Dark over Flat: flat must appear before dark so dark wins even though flat's static sheet loads later
+			syncPresetCascadeStyles(['dark', 'flat'])
+			const cascadeEl = document.getElementById('katlux-preset-cascade')
+			expect(cascadeEl).not.toBeNull()
+			const darkOverFlatCss = cascadeEl!.textContent || ''
+			expect(darkOverFlatCss).toContain('[data-preset][data-preset~="flat"]')
+			expect(darkOverFlatCss).toContain('[data-preset][data-preset~="dark"]')
+			expect(darkOverFlatCss.indexOf('[data-preset][data-preset~="flat"]')).toBeLessThan(
+				darkOverFlatCss.indexOf('[data-preset][data-preset~="dark"]')
+			)
+
+			// Reversing stack to Flat over Dark must flip cascade order
+			syncPresetCascadeStyles(['flat', 'dark'])
+			const flatOverDarkCss = cascadeEl!.textContent || ''
+			expect(flatOverDarkCss.indexOf('[data-preset][data-preset~="dark"]')).toBeLessThan(
+				flatOverDarkCss.indexOf('[data-preset][data-preset~="flat"]')
+			)
+
+			// Single preset clears dynamic cascade rules
+			syncPresetCascadeStyles('dark')
+			expect(cascadeEl!.textContent).toBe('')
 		})
 	})
 

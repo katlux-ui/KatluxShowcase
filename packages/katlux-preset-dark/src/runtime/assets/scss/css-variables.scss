@@ -94,37 +94,11 @@
 	--border-color-medium: #334155;
 	--border-color-dark: #475569;
 
-	// Spacing
-	--gap-sm: 8px;
-	--gap-md: 16px;
-	--gap-lg: 24px;
-	--gap-xl: 32px;
-
-	// Border Radius
-	--border-radius-sm: 6px;
-	--border-radius-md: 10px;
-	--border-radius-lg: 14px;
-	--border-radius-xl: 20px;
-	--border-radius-full: 9999px;
-
 	// Shadows (Dark Mode glows & deep shadows)
 	--shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
 	--shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -1px rgba(0, 0, 0, 0.3);
 	--shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.6), 0 4px 6px -2px rgba(0, 0, 0, 0.4);
 	--shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.7), 0 10px 10px -5px rgba(0, 0, 0, 0.5);
-
-	// Typography
-	--font-size-xs: 12px;
-	--font-size-sm: 14px;
-	--font-size-md: 16px;
-	--font-size-lg: 18px;
-	--font-size-xl: 20px;
-	--font-weight-normal: 400;
-	--font-weight-medium: 500;
-	--font-weight-semibold: 600;
-	--font-weight-bold: 700;
-	--font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-	--font-family-mono: 'Fira Code', monospace;
 
 	// Text & Link Styles
 	--text-color: var(--font-color-primary);
@@ -132,19 +106,7 @@
 	--link-color: var(--primary-900);
 	--link-hover-color: var(--font-color-light);
 
-	// Transitions
-	--transition-fast: 0.15s ease;
-	--transition-normal: 0.3s ease;
-	--transition-slow: 0.5s ease;
-	--transition-bounce: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-
-	// Button-specific
-	--button-border-radius: var(--border-radius-md);
-	--button-font-size-sm: var(--font-size-sm);
-	--button-font-size-md: var(--font-size-md);
-	--button-font-size-lg: var(--font-size-lg);
-
-	// Button Colors (Solid Dark Mode)
+	// Button Colors (Solid Dark Mode; inherits geometry/typography from underlying preset)
 	--button-bg-default: #334155;
 	--button-text-default: #ffffff;
 	--button-hover-bg-default: #475569;
@@ -185,16 +147,12 @@
 	--button-hover-bg-dark: #1e293b;
 	--button-hover-text-dark: #ffffff;
 
-	// Input
+	// Input (Color tokens only; inherits geometry/border width/sizing from underlying preset)
 	--input-bg: #0f172a;
-	--input-border-radius: var(--border-radius-sm);
 	--input-border-color: #334155;
-	--input-border: 1px solid var(--input-border-color);
 	--input-hover-border-color: #475569;
 	--input-focus-border-color: #6366f1;
 	--input-focus-shadow: 0 0 0 3px rgba(99, 102, 241, 0.3);
-	--input-height: 44px;
-	--input-min-width: 140px;
 
 	// Table (Dark Mode)
 	--table-border-color: #334155;
@@ -224,10 +182,8 @@
 	--table-overlay-bg: var(--component-overlay-bg);
 	--modal-overlay-bg: rgba(2, 6, 23, 0.7);
 
-	// Layout Variables
-	--layout-header-height: 60px;
+	// Layout Variables (Color tokens only; inherits dimensions from underlying preset)
 	--layout-header-bg: #0f172a;
-	--layout-sidebar-width: 240px;
 	--layout-sidebar-bg: #090d16;
 	--layout-content-bg: #0b0f19;
 

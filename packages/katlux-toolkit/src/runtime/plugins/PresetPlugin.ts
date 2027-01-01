@@ -2,7 +2,7 @@ import { defineNuxtPlugin, useHead, useAppConfig, useState, useCookie, useRuntim
 import { ref, watch } from 'vue'
 import type { IKatluxRuntimeBridge, IKatluxToolkitPresetConfig } from '@katlux/toolkit/types'
 import { PresetResolver } from '../utils/PresetResolver'
-import { formatPresetAttribute, setKatluxBridge } from '../composables/useKatluxContext'
+import { formatPresetAttribute, setKatluxBridge, syncDocumentPreset } from '../composables/useKatluxContext'
 
 /**
  * Katlux Preset Plugin
@@ -42,10 +42,18 @@ export default defineNuxtPlugin((nuxtApp) => {
 		}
 	})
 
+	// Ensure initial SSR/cookie preset stack applies dynamic CSS cascade ordering on client
+	if (typeof document !== 'undefined') {
+		syncDocumentPreset(activePresetState.value)
+	}
+
 	// Watch for changes in activePresetState at runtime (e.g. from a theme/preset switcher)
 	watch(activePresetState, (newPreset) => {
 		if (newPreset) {
 			currentPreset.value = formatPresetAttribute(newPreset)
+			if (typeof document !== 'undefined') {
+				syncDocumentPreset(newPreset)
+			}
 			if (appConfig?.katluxToolkit && JSON.stringify(appConfig.katluxToolkit.activePreset) !== JSON.stringify(newPreset)) {
 				(appConfig.katluxToolkit as IKatluxToolkitPresetConfig).activePreset = newPreset
 			}
@@ -59,6 +67,9 @@ export default defineNuxtPlugin((nuxtApp) => {
 		watch(() => (appConfig.katluxToolkit as IKatluxToolkitPresetConfig | undefined)?.activePreset, (newPreset) => {
 			if (newPreset) {
 				currentPreset.value = formatPresetAttribute(newPreset)
+				if (typeof document !== 'undefined') {
+					syncDocumentPreset(newPreset)
+				}
 				if (JSON.stringify(activePresetState.value) !== JSON.stringify(newPreset)) {
 					activePresetState.value = newPreset
 				}
