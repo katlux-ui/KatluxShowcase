@@ -100,7 +100,12 @@ KTabs
 							td maxCandidateRefillPages
 							td number
 							td 3
-							td Bounded cap on sequential server page fetches per page load or range fill during encrypted candidate verification (hard cap: 20)
+							td Bounded cap on server page fetches per page load or range fill during encrypted candidate verification (hard cap: 20)
+						tr
+							td candidateRefillConcurrency
+							td number
+							td 2
+							td Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (hard cap: 10; set to 1 for sequential refills)
 			KPanel
 				template(#header) Methods & Reactive Properties
 				p.api-description Reactive state and methods for server-side processing.

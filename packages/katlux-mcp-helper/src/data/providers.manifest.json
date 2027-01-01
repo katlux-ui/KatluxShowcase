@@ -52,7 +52,22 @@
       {
         "name": "maxCandidateRefillPages",
         "type": "number",
-        "description": "Maximum sequential server page fetches per page load or range fill during encrypted candidate verification (default: 3, hard cap: 20)"
+        "description": "Bounded cap on server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta"
+      },
+      {
+        "name": "candidateRefillConcurrency",
+        "type": "number",
+        "description": "Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (default: 2, hard cap: 10; set to 1 for sequential refills)"
+      },
+      {
+        "name": "maxCandidateRefillPages",
+        "type": "number",
+        "description": "Maximum server page fetches per page load or range fill during encrypted candidate verification (default: 3, hard cap: 20)"
+      },
+      {
+        "name": "candidateRefillConcurrency",
+        "type": "number",
+        "description": "Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (default: 2, hard cap: 10; set to 1 for sequential refills)"
       }
     ],
     "methods": [
@@ -464,7 +479,12 @@
       {
         "name": "maxCandidateRefillPages",
         "type": "number",
-        "description": "Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta"
+        "description": "Bounded cap on server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta"
+      },
+      {
+        "name": "candidateRefillConcurrency",
+        "type": "number",
+        "description": "Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (default: 2, hard cap: 10; set to 1 for sequential refills)"
       },
       {
         "name": "queryMethod",
@@ -771,7 +791,12 @@
       {
         "name": "maxCandidateRefillPages",
         "type": "number",
-        "description": "Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta"
+        "description": "Bounded cap on server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta"
+      },
+      {
+        "name": "candidateRefillConcurrency",
+        "type": "number",
+        "description": "Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (default: 2, hard cap: 10; set to 1 for sequential refills)"
       },
       {
         "name": "queryMethod",
@@ -891,6 +916,16 @@
         "name": "refreshOnMutation",
         "type": "boolean",
         "description": "Reload data after mutations (default: true)"
+      },
+      {
+        "name": "maxCandidateRefillPages",
+        "type": "number",
+        "description": "Bounded cap on server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta"
+      },
+      {
+        "name": "candidateRefillConcurrency",
+        "type": "number",
+        "description": "Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (default: 2, hard cap: 10; set to 1 for sequential refills)"
       },
       {
         "name": "encryption",
@@ -1638,7 +1673,12 @@
       {
         "name": "maxCandidateRefillPages",
         "type": "number",
-        "description": "Bounded cap on sequential server candidate-verification refill requests per page load (default: 3, hard cap: 20)"
+        "description": "Bounded cap on server candidate-verification refill requests per page load (default: 3, hard cap: 20)"
+      },
+      {
+        "name": "candidateRefillConcurrency",
+        "type": "number",
+        "description": "Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (default: 2, hard cap: 10; set to 1 for sequential refills)"
       }
     ],
     "methods": [

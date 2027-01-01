@@ -144,6 +144,16 @@ KTabs
 							td true
 							td Prevents duplicate recursive API calls
 						tr
+							td maxCandidateRefillPages
+							td number
+							td 3
+							td Bounded cap on server page fetches per page load or range fill during encrypted candidate verification (hard cap: 20)
+						tr
+							td candidateRefillConcurrency
+							td number
+							td 2
+							td Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (hard cap: 10; set to 1 for sequential refills)
+						tr
 							td queryMethod
 							td 'GET' | 'POST'
 							td undefined

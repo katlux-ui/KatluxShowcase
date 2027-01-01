@@ -152,7 +152,12 @@ KTabs
 							td maxCandidateRefillPages
 							td number
 							td 3
-							td Bounded maximum of sequential server page fetches per page load during encrypted candidate verification (hard cap: 20)
+							td Bounded maximum of server page fetches per page load during encrypted candidate verification (hard cap: 20)
+						tr
+							td candidateRefillConcurrency
+							td number
+							td 2
+							td Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (hard cap: 10; set to 1 for sequential refills)
 						tr
 							td queryMethod
 							td 'GET' | 'POST'

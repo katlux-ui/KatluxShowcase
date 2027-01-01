@@ -10,7 +10,8 @@ Handle full API integration with automatic query generation. Pagination, filteri
 | `cacheLifetime` | `number` | Expiration in milliseconds |
 | `refreshOnMutation`| `boolean` | Reload data after `delete`/`update` (Default: true) |
 | `encryption` | `IProviderEncryptionOptions` | Client-side decryption config (`fields: string[]`, `key`, `strict`). Automatically decrypts received page slices on-the-fly via `decryptPageRows()`. |
-| `maxCandidateRefillPages` | `number` | Bounded maximum of sequential server page fetches per page load or range fill during encrypted candidate verification (default: `3`, hard cap: `20`). |
+| `maxCandidateRefillPages` | `number` | Bounded maximum of server page fetches per page load or range fill during encrypted candidate verification (default: `3`, hard cap: `20`). |
+| `candidateRefillConcurrency` | `number` | Maximum concurrent candidate-verification refill requests issued per wave once `serverRowCount` is known (default: `2`, hard cap: `10`; set to `1` for strictly sequential refills). |
 | `queryMethod` | `'GET' \| 'POST'` | Explicit HTTP method override for read queries. When omitted, encrypted-field filters and sorts default to `'POST'` JSON body while non-encrypted queries use `'GET'`. Set `'POST'` for all queries or `'GET'` to opt out for legacy GET-only servers. |
 | `queryUrl` | `string` | Optional dedicated endpoint URL for `POST` JSON-body queries (prevents REST `POST` collisions with `create()` on `apiUrl`). |
 | `filterTransport` | `'query' \| 'body' \| 'auto'` | Query/filter transport mode. Default (omitted): `POST` JSON body when the active filter or sort list references encrypted fields, `GET` otherwise. `'query'` forces `GET` (explicit opt-out for legacy GET-only servers), `'body'` forces `POST` JSON body, and `'auto'` uses `POST` for encrypted queries or whenever the resolved `GET` URL exceeds `queryLengthThreshold`. |
@@ -51,8 +52,9 @@ provider.setAPIUrl('/api/encryptedDataList')
 // Filtering triggers structured queries to the server;
 // The server matches queries against HMAC blind indices / GIN trigrams and returns encrypted envelopes.
 // CAPIFlatServerDataProvider automatically decrypts and verifies received page rows for KDatatable.
-// For candidate-superset queries (trigrams / range buckets), sequential refills are bounded by
-// maxCandidateRefillPages (default: 3), and provider.isRowCountApproximate / provider.rowCountMeta
+// For candidate-superset queries (trigrams / range buckets / negated filters), refills are bounded by
+// maxCandidateRefillPages (default: 3) and fetched in parallel waves up to candidateRefillConcurrency
+// (default: 2, hard cap: 10), while provider.isRowCountApproximate / provider.rowCountMeta
 // indicate when rowCount is an upper-bound approximation vs. an exact exhausted total.
 provider.setFilter({
   operator: EDataFilterOperator.In,

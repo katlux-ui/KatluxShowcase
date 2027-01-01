@@ -10,7 +10,8 @@ Handler-based server-side flat data provider that delegates pagination, filterin
 | `sortList` | `IDataSort[]` | `[]` | Initial sorting rules |
 | `SSR` | `boolean` | `false` | Enable Nuxt SSR hydration via `getAsyncData` |
 | `deduplicate` | `boolean` | `true` | Prevent duplicate concurrent fetches |
-| `maxCandidateRefillPages` | `number` | `3` | Bounded maximum of sequential server page fetches per page load or range fill during encrypted candidate verification (hard cap: `20`) |
+| `maxCandidateRefillPages` | `number` | `3` | Bounded maximum of server page fetches per page load or range fill during encrypted candidate verification (hard cap: `20`) |
+| `candidateRefillConcurrency` | `number` | `2` | Maximum concurrent candidate-verification refill requests issued per wave once `serverRowCount` is known (hard cap: `10`; set to `1` for strictly sequential refills) |
 
 - **Reactive Properties**:
 | Property | Type | Description |
@@ -39,7 +40,7 @@ Handler-based server-side flat data provider that delegates pagination, filterin
 | `batchUpdates(fn)` | `() => R` | Inherited from `ADataProvider`. Groups multiple mutations or state changes so `notify()` fires once. |
 
 - **Encrypted Candidate-Verification Pagination & Approximate Totals**:
-  - When a server filter can return candidate supersets (trigram substring search, range buckets, or short queries), `CFlatServerDataProvider` decrypts and verifies candidates client-side and refills under-filled pages sequentially up to `maxCandidateRefillPages` requests per page load (default: `3`, hard cap: `20`; SSR hydration counts the initial hydrated page against this budget).
+  - When a server filter can return candidate supersets (trigram substring search, range buckets, or short/negated queries), `CFlatServerDataProvider` decrypts and verifies candidates client-side and refills under-filled pages in bounded parallel waves up to `maxCandidateRefillPages` total pages per fill (default: `3`, hard cap: `20`; SSR hydration counts the initial hydrated page against this budget). The first cold-start request fetches a single page to discover `serverRowCount`; subsequent refill pages run concurrently up to `candidateRefillConcurrency` (default: `2`, hard cap: `10`; set to `1` for strictly sequential refills), committing strictly in ascending page order and atomically rolling back a failing or aborted wave so results, ordering, discarded counts, and metadata match sequential fetching. Contiguous already-settled surplus pages are retained on the active verified stream for subsequent navigation and evicted on invalidation, `refresh()`, or `disableCache: true`.
   - Because exact totals across all pages cannot be known in searchable encryption without decrypting every candidate row, `rowCount` represents a monotonically tightening upper bound (`serverCandidateCount - discardedCount`) while unverified server pages remain. Check `isRowCountApproximate` and `rowCountMeta` (`accuracy`, `verifiedCount`, `upperBound`, `hasMore`, `refillCapped`, `refillPagesFetched`) to distinguish upper-bound estimates from exact totals once the stream is exhausted.
 
 - **Protected Extension Hooks (Subclassing Only)**:

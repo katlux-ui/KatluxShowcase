@@ -16,7 +16,10 @@ const PROVIDERS_MANIFEST = {
 			{ name: 'cacheLifetime', type: 'number', description: 'Cache expiration in ms' },
 			{ name: 'context', type: 'Record<string, unknown>', description: 'Framework-agnostic SSR context' },
 			{ name: 'refreshOnMutation', type: 'boolean', description: 'Reload data after mutations (default: true)' },
-			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Maximum sequential server page fetches per page load or range fill during encrypted candidate verification (default: 3, hard cap: 20)' }
+			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' },
+			{ name: 'candidateRefillConcurrency', type: 'number', description: 'Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (default: 2, hard cap: 10; set to 1 for sequential refills)' },
+			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Maximum server page fetches per page load or range fill during encrypted candidate verification (default: 3, hard cap: 20)' },
+			{ name: 'candidateRefillConcurrency', type: 'number', description: 'Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (default: 2, hard cap: 10; set to 1 for sequential refills)' }
 		],
 		methods: [
 			{ name: 'subscribe', signature: '(listener: TDataProviderListener) => TUnsubscribe', description: 'Subscribes to provider state changes' },
@@ -143,7 +146,8 @@ provider.setAPIUrl('/api/users')`
 			{ name: 'pageSize', type: 'number', description: 'Page size requested from server (default: 15). Set <= 0 for unpaged mode.' },
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache strategy (ServerSession, BrowserSession, Memory)' },
 			{ name: 'cacheLifetime', type: 'number', description: 'Cache TTL in ms' },
-			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' },
+			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' },
+			{ name: 'candidateRefillConcurrency', type: 'number', description: 'Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (default: 2, hard cap: 10; set to 1 for sequential refills)' },
 			{ name: 'queryMethod', type: "'GET' | 'POST'", description: "Explicit HTTP method override for read queries. When omitted, encrypted-field filters and sorts default to 'POST' JSON body while non-encrypted queries keep 'GET'. Set 'POST' for all queries or 'GET' to opt out for legacy GET-only servers." },
 			{ name: 'queryUrl', type: 'string', description: 'Optional dedicated endpoint URL for POST JSON-body query requests so read queries do not collide with POST create() on apiUrl' },
 			{ name: 'filterTransport', type: "'query' | 'body' | 'auto'", description: "Query transport mode. Default (omitted): POST JSON body when an active filter or sort list references encrypted fields, GET otherwise. 'query' forces GET (opt-out for legacy GET-only servers), 'body' always uses POST JSON body, 'auto' uses POST for encrypted queries or when resolved GET URL exceeds queryLengthThreshold." },
@@ -253,7 +257,8 @@ provider.setAPIUrl('/api/tree-nodes')`
 			{ name: 'pageSize', type: 'number', description: 'Page size requested from server (default: 10). Set <= 0 for unpaged mode.' },
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache strategy (ServerSession, BrowserSession, Memory)' },
 			{ name: 'cacheLifetime', type: 'number', description: 'Cache TTL in ms' },
-			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on sequential server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' },
+			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' },
+			{ name: 'candidateRefillConcurrency', type: 'number', description: 'Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (default: 2, hard cap: 10; set to 1 for sequential refills)' },
 			{ name: 'queryMethod', type: "'GET' | 'POST'", description: "Explicit HTTP method override for read queries. When omitted, encrypted-field filters and sorts default to 'POST' JSON body while non-encrypted queries keep 'GET'. Set 'POST' for all queries or 'GET' to opt out for legacy GET-only servers." },
 			{ name: 'queryUrl', type: 'string', description: 'Optional dedicated endpoint URL for POST JSON-body query requests so read queries do not collide with POST create() on apiUrl' },
 			{ name: 'filterTransport', type: "'query' | 'body' | 'auto'", description: "Query transport mode. Default (omitted): POST JSON body when an active filter or sort list references encrypted fields, GET otherwise. 'query' forces GET (opt-out for legacy GET-only servers), 'body' always uses POST JSON body, 'auto' uses POST for encrypted queries or when resolved GET URL exceeds queryLengthThreshold." },
@@ -296,6 +301,8 @@ provider.setPageDataHandler(async (page, size, filter, sort, treeParams) => {
 			{ name: 'cacheStrategy', type: 'ECacheStrategy', description: 'Cache strategy (ServerSession, BrowserSession, Memory)' },
 			{ name: 'cacheLifetime', type: 'number', description: 'Cache TTL in ms' },
 			{ name: 'refreshOnMutation', type: 'boolean', description: 'Reload data after mutations (default: true)' },
+			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on server candidate-verification refill requests per page fetch (default: 3, hard cap: 20); while unverified candidate pages remain, rowCount is an upper-bound approximation indicated by isRowCountApproximate and rowCountMeta' },
+			{ name: 'candidateRefillConcurrency', type: 'number', description: 'Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (default: 2, hard cap: 10; set to 1 for sequential refills)' },
 			{ name: 'encryption', type: 'IProviderEncryptionOptions', description: 'Optional payload/field encryption configuration' },
 			{ name: 'queryMethod', type: "'GET' | 'POST'", description: "Explicit HTTP method override for tree read queries. When omitted, encrypted-field filters and sorts default to 'POST' JSON body while non-encrypted queries keep 'GET'. Set 'POST' for all queries or 'GET' to opt out for legacy GET-only servers." },
 			{ name: 'queryUrl', type: 'string', description: 'Optional dedicated endpoint URL for POST JSON-body tree queries so read queries do not collide with POST create() on apiUrl' },
@@ -600,7 +607,8 @@ await store.compareAndSet('peer-server', null, keyPinRecord)`
 			{ name: 'sortList', type: 'IDataSort[]', description: 'Initial sort configuration' },
 			{ name: 'SSR', type: 'boolean', description: 'Enable Nuxt SSR hydration via getAsyncData (default: false)' },
 			{ name: 'deduplicate', type: 'boolean', description: 'Prevent duplicate concurrent fetches (default: true)' },
-			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on sequential server candidate-verification refill requests per page load (default: 3, hard cap: 20)' }
+			{ name: 'maxCandidateRefillPages', type: 'number', description: 'Bounded cap on server candidate-verification refill requests per page load (default: 3, hard cap: 20)' },
+			{ name: 'candidateRefillConcurrency', type: 'number', description: 'Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (default: 2, hard cap: 10; set to 1 for sequential refills)' }
 		],
 		methods: [
 			{ name: 'setContextKey', signature: '(key: string) => void', description: 'Sets stable unique key for Nuxt SSR hydration caching' },
