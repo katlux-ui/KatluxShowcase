@@ -1,7 +1,7 @@
 <template lang="pug">
 .blocks-landing
 	h1 Blocks
-	p.api-description Katlux Blocks are high-level, production-ready UI compositions that combine multiple Katlux components into complete, domain-specific features. Each block is distributed as its own optional package and registers globally in your Nuxt application — no manual imports required.
+	p.api-description Katlux Blocks are high-level, production-ready UI compositions that combine multiple Katlux components into complete, domain-specific features. Each block is distributed as its own optional package and registers globally in both Vue 3 and Nuxt 3 — no manual component imports required.
 
 	KGrid(direction="column" gap="lg")
 		section
@@ -20,24 +20,49 @@
 			CodeBlock(lang="bash")
 				pre.
 					# Charts block
-					npm install @katlux/toolkit @katlux/block-charts
+					npm install @katlux/toolkit@alpha @katlux/block-charts@alpha
 
 					# E-Commerce block
-					npm install @katlux/toolkit @katlux/block-ecommerce
+					npm install @katlux/toolkit@alpha @katlux/block-ecommerce@alpha
 
 					# Or install both
-					npm install @katlux/toolkit @katlux/block-charts @katlux/block-ecommerce
-			p.api-description Block packages are Nuxt modules — register them in #[code nuxt.config.ts] to auto-install all components globally:
-			CodeBlock(lang="typescript")
-				pre.
-					// nuxt.config.ts
-					export default defineNuxtConfig({
-					    modules: [
-					        '@katlux/toolkit',
-					        '@katlux/block-charts',
-					        '@katlux/block-ecommerce'
-					    ]
-					})
+					npm install @katlux/toolkit@alpha @katlux/block-charts@alpha @katlux/block-ecommerce@alpha
+			p.api-description Register block packages for your framework:
+			KTabs
+				KTabItem(title="Vue 3 (Vite)" :isOpen="true")
+					CodeBlock(lang="typescript")
+						pre.
+							// vite.config.ts
+							import katlux from '@katlux/toolkit/vite'
+							import charts from '@katlux/block-charts/vite'
+							import ecommerce from '@katlux/block-ecommerce/vite'
+
+							export default defineConfig({
+							    plugins: [
+							        vue(),
+							        katlux({ blocks: [charts(), ecommerce()] })
+							    ]
+							})
+
+							// src/main.ts
+							import { createKatlux } from '@katlux/toolkit/vue'
+							import charts from '@katlux/block-charts/vue'
+							import ecommerce from '@katlux/block-ecommerce/vue'
+
+							app.use(createKatlux({
+							    blocks: [charts(), ecommerce()]
+							}))
+				KTabItem(title="Nuxt 3")
+					CodeBlock(lang="typescript")
+						pre.
+							// nuxt.config.ts
+							export default defineNuxtConfig({
+							    modules: [
+							        '@katlux/toolkit',
+							        '@katlux/block-charts',
+							        '@katlux/block-ecommerce'
+							    ]
+							})
 
 		KPanel
 			template(#header) Usage — Charts Block
@@ -64,12 +89,12 @@
 
 		KPanel
 			template(#header) Usage — E-Commerce Block
-			p Product list blocks connect to your API via a server-side data provider for real-time pagination and filtering:
+			p Product list blocks connect to your API via an API data provider (#[code CAPIFlatClientDataProvider] in Vue 3 / CSR apps, or #[code CAPIFlatServerDataProvider] with Nuxt SSR) for real-time pagination and filtering:
 			CodeBlock(lang="typescript")
 				pre.
-					import { CAPIFlatServerDataProvider } from '@katlux/providers'
+					import { CAPIFlatClientDataProvider } from '@katlux/providers'
 
-					const provider = new CAPIFlatServerDataProvider({ pageSize: 24 })
+					const provider = new CAPIFlatClientDataProvider({ pageSize: 24 })
 					await provider.setAPIUrl('/api/v1/products')
 			CodeBlock(lang="vue")
 				pre(v-pre).

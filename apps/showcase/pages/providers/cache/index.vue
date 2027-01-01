@@ -18,10 +18,11 @@
 					|  — Asynchronous high-capacity browser IndexedDB storage.
 				li
 					NuxtLink(to="/providers/cache/client-side/cookie") Cookie Cache (CCookieCache)
-					|  — Shared client/server HTTP cookie caching.
+					|  — Browser HTTP cookie caching (plus optional #[code HttpOnly] writes when running on an SSR server).
 
 		KPanel
 			template(#header) Server-Side &amp; Custom Cache Providers
+			p.api-description #[em Server-side cache providers are designed for Node.js / Nuxt Nitro server environments.]
 			ul.provider-links
 				li
 					NuxtLink(to="/providers/cache/server-side/session") Session Cache (CServerSessionCache)

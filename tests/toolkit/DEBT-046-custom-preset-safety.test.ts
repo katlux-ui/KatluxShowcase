@@ -3,6 +3,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { allowExpectedWarnings } from '../setup'
 import { defineComponent, ref, nextTick } from 'vue'
 import * as appMock from '#app'
+import { setKatluxBridge, resetStandaloneKatluxState } from '#toolkit/composables/useKatluxContext'
 import {
 	registerPresetComponents,
 	clearPresetComponentCache
@@ -28,7 +29,11 @@ function trackMount<T>(wrapper: VueWrapper<T>): VueWrapper<T> {
 
 beforeEach(() => {
 	clearPresetComponentCache()
+	resetStandaloneKatluxState()
 	vi.restoreAllMocks()
+	setKatluxBridge({
+		useAppConfig: () => appMock.useAppConfig() as any
+	})
 })
 
 afterEach(() => {
@@ -36,6 +41,8 @@ afterEach(() => {
 		mountedWrappers.pop()?.unmount()
 	}
 	clearPresetComponentCache()
+	setKatluxBridge(null)
+	resetStandaloneKatluxState()
 	vi.restoreAllMocks()
 	document.body.innerHTML = ''
 })
@@ -343,7 +350,7 @@ describe('DEBT-046: Custom Preset Safety & DOM Boundary Resilience', () => {
 				`
 			})
 
-			trackMount(mount(HostNoPortal, {
+			const wrapper1 = trackMount(mount(HostNoPortal, {
 				attachTo: document.body,
 				global: { directives: { 'click-outside': clickOutside } }
 			}))
@@ -353,6 +360,7 @@ describe('DEBT-046: Custom Preset Safety & DOM Boundary Resilience', () => {
 			await nextTick()
 
 			expect(document.body.querySelector('.dd-no-portal-content')).not.toBeNull()
+			wrapper1.unmount()
 
 			// Case 2: Custom KModal provides <aside :id="modalId"> without default .modal-portal class
 			clearPresetComponentCache()

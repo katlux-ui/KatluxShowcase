@@ -27,7 +27,7 @@
 
 			KPanel
 				template(#header) 🛠️ @katlux/toolkit
-				p.repo-desc Core UI component library and Nuxt 3 module providing responsive components, directives, and utility hooks.
+				p.repo-desc Core UI component library, Vue 3 / Vite plugin, and Nuxt 3 module providing responsive components, directives, and utility hooks.
 				.repo-meta
 					span.badge Path: #[code packages/katlux-toolkit]
 				.action-row
@@ -54,7 +54,7 @@
 
 			KPanel
 				template(#header) 🌐 i18n & Localization
-				p.repo-desc Zero-dependency built-in fallback translations, multi-language dictionary overrides, and @nuxtjs/i18n integration.
+				p.repo-desc Zero-dependency built-in fallback translations, multi-language dictionary overrides, @nuxtjs/i18n, and vue-i18n integration.
 				.repo-meta
 					span.badge Feature: #[code useKatluxI18n]
 				.action-row

@@ -57,6 +57,10 @@ export const KProductListDefaultProps = {
 	buffer: {
 		type: Number,
 		default: 2,
+	},
+	urlPageParam: {
+		type: String,
+		default: undefined,
 	}
 }
 

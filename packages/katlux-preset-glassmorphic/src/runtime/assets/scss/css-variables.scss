@@ -1,0 +1,211 @@
+// Glassmorphic Preset - CSS Custom Properties
+// Translucent frosted glass panels with backdrop blur, specular borders, and luminous glows
+// Applied when data-preset="glassmorphic" is set on the root element
+
+[data-preset~="glassmorphic"] {
+	// Primary Colors - Luminous Indigo
+	--primary-100: rgba(99, 102, 241, 0.14);
+	--primary-300: rgba(99, 102, 241, 0.35);
+	--primary-500: #6366f1;
+	--primary-700: #4f46e5;
+	--primary-900: #312e81;
+
+	// Accent Colors - Iridescent Cyan
+	--accent-100: rgba(6, 182, 212, 0.14);
+	--accent-300: rgba(6, 182, 212, 0.35);
+	--accent-500: #06b6d4;
+	--accent-700: #0891b2;
+	--accent-900: #164e63;
+
+	// Neutral Colors
+	--neutral-50: rgba(255, 255, 255, 0.85);
+	--neutral-100: rgba(255, 255, 255, 0.65);
+	--neutral-200: rgba(255, 255, 255, 0.45);
+	--neutral-300: rgba(255, 255, 255, 0.25);
+	--neutral-400: rgba(148, 163, 184, 0.6);
+	--neutral-500: #64748b;
+	--neutral-600: #475569;
+	--neutral-700: #334155;
+	--neutral-800: #1e293b;
+	--neutral-900: #0f172a;
+
+	// Semantic Colors
+	--success-color: #10b981;
+	--success-color-light: rgba(16, 185, 129, 0.18);
+	--warning-color: #f59e0b;
+	--warning-color-light: rgba(245, 158, 11, 0.18);
+	--error-color: #f43f5e;
+	--error-color-light: rgba(244, 63, 94, 0.18);
+	--info-color: #0ea5e9;
+	--info-color-light: rgba(14, 165, 233, 0.18);
+
+	// Font Colors
+	--font-color-primary: #0f172a;
+	--font-color-secondary: #334155;
+	--font-color-heading: #020617;
+	--font-color-light: #ffffff;
+	--input-label-color: var(--font-color-primary);
+
+	// Background Colors (Translucent Frosted Layers)
+	--background-color: #eef2ff;
+	--background-color-light: rgba(255, 255, 255, 0.65);
+	--background-color-medium: rgba(255, 255, 255, 0.45);
+	--background-color-dark: rgba(226, 232, 240, 0.55);
+
+	// Border Colors (Specular Highlights)
+	--border-color-light: rgba(255, 255, 255, 0.45);
+	--border-color-medium: rgba(255, 255, 255, 0.35);
+	--border-color-dark: rgba(99, 102, 241, 0.28);
+
+	// Spacing
+	--gap-sm: 8px;
+	--gap-md: 16px;
+	--gap-lg: 24px;
+	--gap-xl: 32px;
+
+	// Border Radius (Soft Modern Glass Corners)
+	--border-radius-sm: 8px;
+	--border-radius-md: 14px;
+	--border-radius-lg: 20px;
+	--border-radius-xl: 26px;
+	--border-radius-full: 9999px;
+
+	// Shadows (Multi-layered Diffusion Shadows + Specular Top Rim)
+	--shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 4px 16px 0 rgba(31, 38, 135, 0.08);
+	--shadow-md: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+	--shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 14px 40px 0 rgba(31, 38, 135, 0.2);
+	--shadow-xl: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 20px 56px 0 rgba(31, 38, 135, 0.25);
+
+	// Typography
+	--font-size-xs: 12px;
+	--font-size-sm: 14px;
+	--font-size-md: 16px;
+	--font-size-lg: 18px;
+	--font-size-xl: 20px;
+	--font-weight-normal: 400;
+	--font-weight-medium: 500;
+	--font-weight-semibold: 600;
+	--font-weight-bold: 700;
+	--font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+	--font-family-mono: 'Fira Code', monospace;
+
+	// Text & Link Styles
+	--text-color: var(--font-color-primary);
+	--header-color: var(--font-color-heading);
+	--link-color: var(--primary-700);
+	--link-hover-color: var(--accent-700);
+
+	// Transitions
+	--transition-fast: 0.15s ease;
+	--transition-normal: 0.3s ease;
+	--transition-slow: 0.5s ease;
+	--transition-bounce: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+	// Button-specific (Frosted Glass Buttons)
+	--button-border-radius: var(--border-radius-md);
+	--button-border-color: initial;
+	--button-active-border-color: initial;
+	--panel-header-bg: initial;
+	--button-font-size-sm: var(--font-size-sm);
+	--button-font-size-md: var(--font-size-md);
+	--button-font-size-lg: var(--font-size-lg);
+
+	--button-bg-default: rgba(255, 255, 255, 0.55);
+	--button-text-default: #0f172a;
+	--button-hover-bg-default: rgba(255, 255, 255, 0.8);
+	--button-hover-text-default: #0f172a;
+
+	--button-bg-primary: rgba(99, 102, 241, 0.85);
+	--button-text-primary: #ffffff;
+	--button-hover-bg-primary: rgba(79, 70, 229, 0.95);
+	--button-hover-text-primary: #ffffff;
+
+	--button-bg-success: rgba(16, 185, 129, 0.85);
+	--button-text-success: #ffffff;
+	--button-hover-bg-success: rgba(5, 150, 105, 0.95);
+	--button-hover-text-success: #ffffff;
+
+	--button-bg-warning: rgba(245, 158, 11, 0.88);
+	--button-text-warning: #0f172a;
+	--button-hover-bg-warning: rgba(217, 119, 6, 0.95);
+	--button-hover-text-warning: #0f172a;
+
+	--button-bg-danger: rgba(244, 63, 94, 0.85);
+	--button-text-danger: #ffffff;
+	--button-hover-bg-danger: rgba(225, 29, 72, 0.95);
+	--button-hover-text-danger: #ffffff;
+
+	--button-bg-info: rgba(14, 165, 233, 0.85);
+	--button-text-info: #ffffff;
+	--button-hover-bg-info: rgba(2, 132, 199, 0.95);
+	--button-hover-text-info: #ffffff;
+
+	--button-bg-light: rgba(255, 255, 255, 0.65);
+	--button-text-light: #0f172a;
+	--button-hover-bg-light: rgba(255, 255, 255, 0.9);
+	--button-hover-text-light: #0f172a;
+
+	--button-bg-dark: rgba(15, 23, 42, 0.82);
+	--button-text-dark: #ffffff;
+	--button-hover-bg-dark: rgba(15, 23, 42, 0.94);
+	--button-hover-text-dark: #ffffff;
+
+	// Input
+	--input-bg: rgba(255, 255, 255, 0.6);
+	--input-border-radius: var(--border-radius-sm);
+	--input-border-color: rgba(255, 255, 255, 0.5);
+	--input-border: 1px solid var(--input-border-color);
+	--input-hover-border-color: rgba(99, 102, 241, 0.45);
+	--input-focus-border-color: #6366f1;
+	--input-focus-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+	--input-height: 44px;
+	--input-min-width: 140px;
+
+	// Table (Frosted Glass)
+	--table-border-color: rgba(255, 255, 255, 0.35);
+	--table-header-bg: rgba(255, 255, 255, 0.55);
+	--table-header-color: #0f172a;
+	--table-row-bg: rgba(255, 255, 255, 0.35);
+	--table-row-alt-bg: rgba(255, 255, 255, 0.22);
+	--table-row-hover: rgba(99, 102, 241, 0.12);
+	--table-row-hover-bg: rgba(99, 102, 241, 0.12);
+	--table-row-selected: rgba(99, 102, 241, 0.22);
+	--table-row-selected-bg: rgba(99, 102, 241, 0.22);
+	--table-row-selected-text: #1e1b4b;
+	--table-row-text-color: #0f172a;
+
+	// Panel & Modals (Solid base color mixed with --panel-bg-opacity in KPanel to avoid double dilution)
+	--panel-bg-default: #ffffff;
+	--panel-header-bg-default: #ffffff;
+	--panel-footer-bg-default: #ffffff;
+	--panel-blur: 16px;
+	--panel-bg-opacity: 0.65;
+	--panel-backdrop-filter: blur(16px) saturate(180%);
+
+	// Checkbox
+	--checkbox-bg: rgba(255, 255, 255, 0.65);
+	--checkbox-checked-bg: #6366f1;
+	--checkbox-border-color: rgba(99, 102, 241, 0.4);
+
+	// Overlays & Backdrops
+	--component-overlay-bg: rgba(238, 242, 255, 0.55);
+	--table-overlay-bg: var(--component-overlay-bg);
+	--modal-overlay-bg: rgba(15, 23, 42, 0.35);
+
+	// Layout Variables (Ambient mesh backdrop so frosted glass visibly refracts color)
+	--layout-header-height: 60px;
+	--layout-header-bg: rgba(255, 255, 255, 0.62);
+	--layout-sidebar-width: 240px;
+	--layout-sidebar-bg: rgba(255, 255, 255, 0.5);
+	--layout-content-bg:
+		radial-gradient(at 15% 20%, rgba(99, 102, 241, 0.24) 0px, transparent 48%),
+		radial-gradient(at 82% 18%, rgba(6, 182, 212, 0.22) 0px, transparent 46%),
+		radial-gradient(at 68% 82%, rgba(236, 72, 153, 0.16) 0px, transparent 50%),
+		radial-gradient(at 22% 85%, rgba(56, 189, 248, 0.2) 0px, transparent 46%),
+		#eef2ff;
+
+	// Calendar Range
+	--calendar-range-bg: var(--primary-100);
+	--calendar-range-color: var(--primary-900);
+	--calendar-range-hover-bg: var(--primary-300);
+}

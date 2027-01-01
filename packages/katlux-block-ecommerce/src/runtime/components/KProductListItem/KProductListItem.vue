@@ -41,8 +41,8 @@ const { hasActions, formattedPrice } = useKProductListItemLogic(props)
 	border: 1px solid var(--border-color-light, #e9ecef);
 	border-radius: var(--border-radius-md, 8px);
 	overflow: hidden;
-	background: var(--bg-color-surface, #ffffff);
-	transition: box-shadow 0.2s ease, transform 0.2s ease;
+	background: var(--background-color, #ffffff);
+	transition: box-shadow var(--transition-fast, 0.2s ease), transform var(--transition-fast, 0.2s ease);
 	height: 100%;
 	
 	&:hover {
@@ -57,7 +57,7 @@ const { hasActions, formattedPrice } = useKProductListItemLogic(props)
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		background: var(--bg-color-muted, #f8f9fa);
+		background: var(--background-color-light, #f8f9fa);
 		border-bottom: 1px solid var(--border-color-light, #e9ecef);
 	}
 
@@ -65,7 +65,7 @@ const { hasActions, formattedPrice } = useKProductListItemLogic(props)
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		transition: transform 0.3s ease;
+		transition: transform var(--transition-normal, 0.3s ease);
 	}
 
 	&:hover .item-image img {
@@ -75,7 +75,7 @@ const { hasActions, formattedPrice } = useKProductListItemLogic(props)
 	.item-image-placeholder {
 		.placeholder-icon {
 			font-size: 3rem;
-			color: var(--text-color-muted, #adb5bd);
+			color: var(--icon-color-medium, #adb5bd);
 			opacity: 0.5;
 		}
 	}
@@ -88,17 +88,17 @@ const { hasActions, formattedPrice } = useKProductListItemLogic(props)
 	}
 
 	.item-title {
-		margin: 0 0 var(--gap-xs, 4px) 0;
+		margin: 0 0 calc(var(--gap-sm, 8px) / 2) 0;
 		font-size: var(--font-size-lg, 1.1rem);
-		font-weight: 600;
-		color: var(--text-color-primary, #212529);
+		font-weight: var(--font-weight-semibold, 600);
+		color: var(--font-color-heading, #212529);
 		line-height: 1.3;
 	}
 
 	.item-description {
 		margin: 0 0 var(--gap-sm, 8px) 0;
 		font-size: var(--font-size-sm, 0.9rem);
-		color: var(--text-color-secondary, #6c757d);
+		color: var(--font-color-secondary, #6c757d);
 		line-height: 1.4;
 		flex-grow: 1;
 		display: -webkit-box;
@@ -109,8 +109,8 @@ const { hasActions, formattedPrice } = useKProductListItemLogic(props)
 
 	.item-price {
 		font-size: var(--font-size-xl, 1.25rem);
-		font-weight: 700;
-		color: var(--color-primary, #0d6efd);
+		font-weight: var(--font-weight-bold, 700);
+		color: var(--primary-500, #0d6efd);
 		margin-top: auto;
 		padding-top: var(--gap-sm, 8px);
 	}

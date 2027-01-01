@@ -960,6 +960,7 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 					break
 				}
 			} else if (importSource.startsWith('@katlux/')) {
+				const isEntrypointPluginImport = /\/(?:vite|vue)$/.test(importSource)
 				const depRule = DEPRECATED_KATLUX_COMPONENTS[sym] || DEPRECATED_KATLUX_TYPES[sym]
 				if (depRule) {
 					deprecatedImportLines.add(impLine)
@@ -969,7 +970,7 @@ export function handleValidateCode(args: IValidateCodeArgs): IMcpToolResult {
 						message: `[deprecated] symbol "${sym}" is deprecated — ${depRule.suggestion}`,
 						suggestion: depRule.suggestion
 					})
-				} else if (!isTypeSpec && isAutoImportedKatluxSymbol(sym, isVueFile)) {
+				} else if (!isTypeSpec && !isEntrypointPluginImport && isAutoImportedKatluxSymbol(sym, isVueFile)) {
 					autoImportedValueSyms.push(sym)
 					continue
 				}

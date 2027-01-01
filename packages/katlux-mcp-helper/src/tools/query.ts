@@ -26,7 +26,7 @@ export const querySchema = {
 		.string()
 		.min(1)
 		.describe(
-			"Domain-prefixed query string or keyword to look up. Prefixes: 'type:<Name>', 'component:<Name>', 'prop:<Comp>.<Prop>', 'provider:<Name|all>', 'composable:<Name|all>', 'helper:<Name|all>', 'preset:<Target|Component>', 'init:<Topic>', 'config:<Section>', 'migration:<code|encryption>', 'token:<Category>', 'icon:<Name>', 'crypto:<Topic>'. Plain queries without prefix (e.g. 'IDataFilter', 'KDatatable', 'CAPIFlatServerDataProvider', 'useDataProvider', 'preset', 'init', 'migration', 'nuxt.config.ts', 'app.config.ts') are automatically resolved by smart domain matching."
+			"Domain-prefixed query string or keyword to look up. Prefixes: 'type:<Name>', 'component:<Name>', 'prop:<Comp>.<Prop>', 'provider:<Name|all>', 'composable:<Name|all>', 'helper:<Name|all>', 'preset:<Target|Component>', 'init:<Topic>', 'config:<Section>', 'migration:<code|encryption>', 'token:<Category>', 'icon:<Name>', 'crypto:<Topic>'. Plain queries without prefix (e.g. 'IDataFilter', 'KDatatable', 'CAPIFlatServerDataProvider', 'useDataProvider', 'preset', 'init', 'migration', 'vite.config.ts', 'nuxt.config.ts', 'app.config.ts', 'differences') are automatically resolved by smart domain matching."
 		),
 	filter: z
 		.string()
@@ -343,8 +343,8 @@ const CRYPTO_TOPICS = [
 	'securityguarantees'
 ]
 const PRESET_TOPICS = ['overview', 'builtin', 'default', 'modern', 'dark', 'cascade', 'create', 'contracts']
-const INIT_TOPICS = ['overview', 'packages', 'ai', 'zero-import', 'i18n', 'conventions']
-const CONFIG_TOPICS = ['overview', 'nuxt', 'app', 'presets', 'providers']
+const INIT_TOPICS = ['overview', 'packages', 'vue', 'nuxt', 'differences', 'ai', 'zero-import', 'i18n', 'conventions']
+const CONFIG_TOPICS = ['overview', 'vue', 'nuxt', 'app', 'differences', 'presets', 'providers']
 const MIGRATION_TOPICS = ['overview', 'code', 'encryption']
 
 const PRESET_KEYWORDS: Record<string, string> = {
@@ -358,6 +358,11 @@ const PRESET_KEYWORDS: Record<string, string> = {
 const INIT_KEYWORDS: Record<string, string> = {
 	init: 'overview',
 	setup: 'overview',
+	vue: 'vue',
+	vue3: 'vue',
+	vite: 'vue',
+	differences: 'differences',
+	'nuxt-vs-vue': 'differences',
 	packages: 'packages',
 	install: 'packages',
 	'katlux-ai-init': 'ai',
@@ -377,10 +382,16 @@ const INIT_KEYWORDS: Record<string, string> = {
 const CONFIG_KEYWORDS: Record<string, string> = {
 	config: 'overview',
 	configs: 'overview',
+	'vite.config': 'vue',
+	'vite.config.ts': 'vue',
+	'main.ts': 'vue',
+	createkatlux: 'vue',
 	'nuxt.config': 'nuxt',
 	'nuxt.config.ts': 'nuxt',
 	'app.config': 'app',
 	'app.config.ts': 'app',
+	differences: 'differences',
+	'nuxt-vs-vue': 'differences',
 	katluxtoolkit: 'presets',
 	katluxproviders: 'providers'
 }

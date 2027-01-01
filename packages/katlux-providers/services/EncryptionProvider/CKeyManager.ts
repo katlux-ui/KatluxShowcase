@@ -26,6 +26,12 @@ import type {
 	TKeyProvider
 } from './types'
 import * as km from './keyManager'
+import {
+	encryptPayloadWithDeps,
+	decryptPayloadWithDeps,
+	rekeyEncryptedPayloadWithDeps,
+	rekeyUserKeypairWithDeps
+} from './keyManager/keyRekeying'
 import type { IBlindIndexSchemeOptions } from './keyManager/keySignatures'
 
 /**
@@ -215,19 +221,19 @@ export class CKeyManager {
 
 	// ── Passphrase Re-Keying & Asymmetric Keypair Lifecycle ─────────────────
 	static async encryptPayload(data: ArrayBuffer | Uint8Array, key: CryptoKey, options?: { iv?: Uint8Array; aad?: string | Uint8Array | ArrayBuffer; kid?: string }): Promise<IEncryptedPayload> {
-		return km.encryptPayload(data, key, options)
+		return encryptPayloadWithDeps(data, key, options, CKeyManager)
 	}
 
 	static async decryptPayload(payload: IEncryptedPayload, key: CryptoKey, options?: { aad?: string | Uint8Array | ArrayBuffer }): Promise<ArrayBuffer> {
-		return km.decryptPayload(payload, key, options)
+		return decryptPayloadWithDeps(payload, key, options, CKeyManager)
 	}
 
 	static async rekeyEncryptedPayload(payload: IEncryptedPayload, oldKey: CryptoKey, newKey: CryptoKey, options?: IRekeyPayloadOptions): Promise<IEncryptedPayload> {
-		return km.rekeyEncryptedPayload(payload, oldKey, newKey, options)
+		return rekeyEncryptedPayloadWithDeps(payload, oldKey, newKey, options, CKeyManager)
 	}
 
 	static async rekeyUserKeypair(params: IRekeyKeypairParams): Promise<IRekeyedKeypairResult> {
-		return km.rekeyUserKeypair(params)
+		return rekeyUserKeypairWithDeps(params, CKeyManager)
 	}
 
 	// ── Cryptographic Key Pinning (TOFU) & Reset Attestation Protocol ──────

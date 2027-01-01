@@ -2,7 +2,7 @@
 .page-developers-toolkit
 	.header-section
 		h1 Katlux Toolkit Development
-		p.lead Core UI component library and Nuxt 3 module powering Katlux UI.
+		p.lead Core UI component library, Vue 3 / Vite plugin, and Nuxt 3 module powering Katlux UI.
 
 	.package-banner
 		.banner-item
@@ -13,7 +13,7 @@
 			code packages/katlux-toolkit
 		.banner-item
 			strong Type:
-			span Nuxt 3 Module & Component Library
+			span Vue 3/Vite Plugin, Nuxt 3 Module &amp; Component Library
 
 	KTabs
 		KTabItem(title="Overview & Usage" :isOpen="true")
@@ -41,9 +41,11 @@
 							packages/katlux-toolkit/
 							├── src/
 							│   ├── components/     # UI Vue Components (Pug + SCSS)
-							│   ├── runtime/        # Nuxt module runtime plugin & assets
-							│   ├── utils/          # Helper utilities & hooks
-							│   └── module.ts       # Main Nuxt module entrypoint
+							│   ├── runtime/        # Shared runtime components, composables &amp; assets
+							│   ├── shared/         # Shared Vite/Nuxt discovery helpers
+							│   ├── vite.ts         # Vite plugin entrypoint ("./vite")
+							│   ├── vue.ts          # Vue 3 plugin entrypoint ("./vue")
+							│   └── module.ts       # Nuxt 3 module entrypoint (".")
 							├── package.json
 							└── tsconfig.json
 
@@ -53,7 +55,7 @@
 						li Components use Pug template syntax (#[code lang="pug"]) for clean structure.
 						li Styles are written in SCSS and scoped, using Katlux CSS variable design tokens.
 						li Interactive elements must have unique, descriptive IDs or standard prop configurations.
-						li Auto-imports are configured via the Nuxt module definition in #[code module.ts].
+						li Auto-imports are configured via #[code vite.ts] (Vue 3 / Vite) and #[code module.ts] (Nuxt 3).
 
 		KTabItem(title="Testing")
 			KGrid(direction="column" gap="lg")

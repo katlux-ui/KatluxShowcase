@@ -155,7 +155,7 @@ KTabs
 									td href
 									td string
 									td undefined
-									td Render as a link instead of a button
+									td Render as a link instead of a button via #[code KBaseLink] (internal routes use #[code NuxtLink] / #[code RouterLink]; external URLs or router-less apps render #[code a])
 					KPanel
 						template(#header) Events
 						p.api-description Listen to these events emitted by the KButton component.

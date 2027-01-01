@@ -976,6 +976,8 @@ function formatConfigOrInit(domain: 'config' | 'init', data: Record<string, unkn
 		for (const s of data.steps as Array<{ step: string; detail: string }>) {
 			lines.push(`  ${s.step}: ${s.detail}`)
 		}
+		if (data.viteConfigSnippet) lines.push(`vite.config.ts:\n${data.viteConfigSnippet}`)
+		if (data.mainTsSnippet) lines.push(`src/main.ts:\n${data.mainTsSnippet}`)
 		if (data.nuxtConfigSnippet) lines.push(`nuxt.config.ts:\n${data.nuxtConfigSnippet}`)
 		if (data.appConfigSnippet) lines.push(`app.config.ts:\n${data.appConfigSnippet}`)
 		const topics = data.availableTopics as string[] | undefined

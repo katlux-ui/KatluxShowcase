@@ -1,6 +1,6 @@
 # [TASK-279] Document negated-search performance characteristics on encrypted fields (MCP, showcase pages, skills)
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: docs (`apps/showcase/pages/**`, `packages/katlux-mcp-helper/**`, `.agents/skills/**`)
@@ -8,7 +8,8 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T22:21:24.636Z
-- **Updated**: 2026-12-25
+- **Updated**: 2027-01-01
+- **Closed At**: 2027-01-01T13:39:33.759Z
 
 ---
 
@@ -35,15 +36,15 @@ Negated substring (trigram) and range-bucket filters on encrypted fields (`not`,
 
 ## 3. Notes
 
-Wave 2 (post-opensource): target before the main Jan 5–7 public announcement, after soft launch.
+Updated all three documentation surfaces (showcase pages, MCP helper manifests/tool guidance, and provider/encryption skill files) to document negated-search performance characteristics on encrypted fields. Verified zero internal task/bug/debt/RFC IDs or `todo/` paths across 160 added lines. Rebuilt MCP manifests cleanly via `npm --workspace=@katlux/mcp-helper run build:manifests`. `npm run ai:check` passed across all 13 monorepo targets (0 errors). Full `npm run ai:test` ran all suites with 1 unrelated CPU-contention 15s timeout in `packages/katlux-providers/tests/DataProvider/CFlatServerDataProvider.parallel-refill.spec.ts` (line 147, randomized parity test); isolated rerun passed 16/16 tests (14.33s test runtime; no runtime or test code was modified).
 
 ---
 
 ## 4. Acceptance Criteria
 
-- [ ] Showcase pages document the negated-search cost model, limitations and mitigations with a worked rare-vs-common example
-- [ ] MCP helper manifests carry the same guidance and the generated MCP data is rebuilt cleanly
-- [ ] Skill files (providers and encryption) carry the same guidance
-- [ ] Docs distinguish exact negated blind-index equality from negated trigram and range filters
-- [ ] No internal task IDs or `todo/` paths appear in any public documentation, manifest, skill or test file
-- [ ] `npm run ai:check` passes
+- [x] Showcase pages document the negated-search cost model, limitations and mitigations with a worked rare-vs-common example
+- [x] MCP helper manifests carry the same guidance and the generated MCP data is rebuilt cleanly
+- [x] Skill files (providers and encryption) carry the same guidance
+- [x] Docs distinguish exact negated blind-index equality from negated trigram and range filters
+- [x] No internal task IDs or `todo/` paths appear in any public documentation, manifest, skill or test file
+- [x] `npm run ai:check` passes

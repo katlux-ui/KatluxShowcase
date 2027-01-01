@@ -1,6 +1,6 @@
 ## 3.7. Auto-Imported Composables
 
-These composables are globally available in any Nuxt app that installs `@katlux/toolkit`. No import needed.
+These composables are auto-imported in any **standalone Vue 3 + Vite** app (via `katlux()`) or **Nuxt 3** app (via `@katlux/toolkit`). No import needed.
 
 ### `useRequestProvider(provider, tags)`
 Vue composable wrapper that registers a `RequestProvider` or `ADataProvider` with `RequestProviderRegistry` under the given tags. Automatically unregisters on component `onUnmounted` to prevent memory leaks in SPAs.
@@ -26,6 +26,17 @@ Composable that returns the request-scoped H3 event context during SSR (`{ event
 const context = useKatluxContext()
 const provider = new CAPIFlatServerDataProvider({ context })
 ```
+
+### `useKatluxPreset()`
+Cross-framework preset composable returning `{ activePreset, presetList, setPreset }`. Works identically in Nuxt (bridged to `useAppConfig()`, `useState('katlux-active-preset-state')`, `useCookie()`, and `PresetResolver`) and standalone Vue 3 CSR (via `provideKatluxContext()` / fallback reactive state, `document.cookie`, and `<html data-preset="...">` synchronization).
+
+```typescript
+const { activePreset, presetList, setPreset } = useKatluxPreset()
+setPreset(['modern', 'dark'])
+```
+
+### `provideKatluxContext(options, app?)` & `useKatluxRuntimeContext()`
+Provide and inject a scoped Katlux runtime context (`config`, `activePreset`, `presetList`, `setPreset`, optional `i18n`, `presetsDir`, and `linkComponent`) in standalone Vue 3 apps or isolated tests without requiring Nuxt `#app` imports. When no context is injected, `useKatluxRuntimeContext()` falls back to the Nuxt runtime bridge or standalone CSR reactive state.
 
 ### `useFilterLogic()`
 The same filter engine used internally by client-side data providers. Useful for custom filtering logic.

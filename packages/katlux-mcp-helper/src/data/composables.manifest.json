@@ -94,6 +94,23 @@
     "returns": "IStreamWithBufferMetric<Uint8Array, Uint8Array>",
     "example": "import { createEncryptionStream } from '@katlux/providers'\n\nconst encrypted = file.stream().pipeThrough(createEncryptionStream({ key: wrappingKey, kid: 'v1' }))"
   },
+  "createKatlux": {
+    "name": "createKatlux",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "@katlux/toolkit/vue",
+    "autoImported": false,
+    "signature": "(options: IKatluxVueOptions) => Plugin",
+    "description": "Standalone Vue 3 plugin initializing the Katlux runtime context (katluxToolkit & katluxProviders using the exact same shape as Nuxt app.config.ts), v-click-outside directive, presets, blocks, PresetResolver, vue-i18n auto-detection, and toast portal.",
+    "parameters": [
+      {
+        "name": "options",
+        "type": "IKatluxVueOptions"
+      }
+    ],
+    "returns": "Plugin",
+    "example": "import { createApp } from 'vue'\nimport { createKatlux } from '@katlux/toolkit/vue'\nimport modern from '@katlux/preset-modern/vue'\nimport App from './App.vue'\n\ncreateApp(App)\n  .use(createKatlux({\n    presets: [modern()],\n    katluxToolkit: { activePreset: 'modern', presetList: [{ name: 'Default', value: 'default' }, { name: 'Modern', value: 'modern' }] },\n    katluxProviders: { locale: 'en-US' }\n  }))\n  .mount('#app')"
+  },
   "decryptBlob": {
     "name": "decryptBlob",
     "kind": "helper",
@@ -312,6 +329,23 @@
     "returns": "string",
     "example": "import { foldAscii } from '@katlux/providers'\n\nconst folded = foldAscii('Straße Łódź') // 'strasse lodz'"
   },
+  "formatPresetAttribute": {
+    "name": "formatPresetAttribute",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "(val: string | string[] | null | undefined) => string",
+    "description": "Formats a preset string or stack into a space-separated `data-preset` attribute value always containing `'default'` so `[data-preset~=\"...\"]` cascade selectors match predictably.",
+    "parameters": [
+      {
+        "name": "val",
+        "type": "string | string[] | null | undefined"
+      }
+    ],
+    "returns": "string",
+    "example": "const result = formatPresetAttribute()"
+  },
   "getGlobalDataProviderConfig": {
     "name": "getGlobalDataProviderConfig",
     "kind": "helper",
@@ -335,6 +369,64 @@
     "parameters": [],
     "returns": "ISSRHydrationAdapter",
     "example": "import { getHydrationAdapter } from '@katlux/providers'"
+  },
+  "getInjectedKatluxContext": {
+    "name": "getInjectedKatluxContext",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "() => IKatluxRuntimeContext | null",
+    "description": "getInjectedKatluxContext helper from @katlux/toolkit.",
+    "parameters": [],
+    "returns": "IKatluxRuntimeContext | null",
+    "example": "const result = getInjectedKatluxContext()"
+  },
+  "getKatluxBridge": {
+    "name": "getKatluxBridge",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "() => IKatluxRuntimeBridge",
+    "description": "getKatluxBridge helper from @katlux/toolkit.",
+    "parameters": [],
+    "returns": "IKatluxRuntimeBridge",
+    "example": "const result = getKatluxBridge()"
+  },
+  "getKatluxBridgeFn": {
+    "name": "getKatluxBridgeFn",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "(name: K) => IKatluxRuntimeBridge[K] | null",
+    "description": "getKatluxBridgeFn helper from @katlux/toolkit.",
+    "parameters": [
+      {
+        "name": "name",
+        "type": "K"
+      }
+    ],
+    "returns": "IKatluxRuntimeBridge[K] | null",
+    "example": "const result = getKatluxBridgeFn()"
+  },
+  "getOrderedPresetStack": {
+    "name": "getOrderedPresetStack",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "(val: string | string[] | null | undefined) => string[]",
+    "description": "Returns unique active presets ordered from lowest to highest CSS cascade priority, always starting with `'default'` and ending with the highest-priority override (stack index `0`).",
+    "parameters": [
+      {
+        "name": "val",
+        "type": "string | string[] | null | undefined"
+      }
+    ],
+    "returns": "string[]",
+    "example": "const result = getOrderedPresetStack()"
   },
   "getSSRData": {
     "name": "getSSRData",
@@ -374,6 +466,17 @@
     "returns": "Record<string, unknown> | null",
     "example": "import { getSSRPayload } from '@katlux/providers'"
   },
+  "getStandalonePresetRef": {
+    "name": "getStandalonePresetRef",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "() => unknown",
+    "description": "getStandalonePresetRef helper from @katlux/toolkit.",
+    "parameters": [],
+    "example": "const result = getStandalonePresetRef()"
+  },
   "isEncrypted": {
     "name": "isEncrypted",
     "kind": "helper",
@@ -390,6 +493,23 @@
     ],
     "returns": "boolean",
     "example": "import { isEncrypted } from '@katlux/providers'\n\nif (isEncrypted(record.ssn)) {\n  record.ssn = await cipher.decrypt(record.ssn)\n}"
+  },
+  "isExternalUrl": {
+    "name": "isExternalUrl",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/utils/link",
+    "autoImported": false,
+    "signature": "(url: string | undefined | null) => boolean",
+    "description": "Returns true when a URL string points to an external origin or non-route protocol (http:, https:, protocol-relative //, mailto:, tel:, sms:, data:, blob:, javascript:).",
+    "parameters": [
+      {
+        "name": "url",
+        "type": "string | undefined | null"
+      }
+    ],
+    "returns": "boolean",
+    "example": "import { isExternalUrl } from '#toolkit/utils/link'\n\nisExternalUrl('https://katlux.dev') // true"
   },
   "normalizeFilterValue": {
     "name": "normalizeFilterValue",
@@ -462,6 +582,39 @@
     "returns": "PresetResolver",
     "example": "import { usePresetResolver } from '#toolkit/utils/PresetResolver'\n\nconst resolver = usePresetResolver()\nresolver.setActivePreset(['modern', 'dark'])"
   },
+  "provideKatluxContext": {
+    "name": "provideKatluxContext",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "(options: Partial<IKatluxRuntimeContext> & { appConfig?: IKatluxAppConfigCompat }, app?: App) => IKatluxRuntimeContext",
+    "description": "Provides a scoped Katlux runtime context (config, activePreset, presetList, setPreset, optional i18n and linkComponent) via Vue provide() for standalone Vue 3 CSR apps and isolated component tests.",
+    "parameters": [
+      {
+        "name": "options",
+        "type": "Partial<IKatluxRuntimeContext> & { appConfig?: IKatluxAppConfigCompat }"
+      },
+      {
+        "name": "app",
+        "type": "App"
+      }
+    ],
+    "returns": "IKatluxRuntimeContext",
+    "example": "provideKatluxContext({ config: { katluxToolkit: { activePreset: 'modern', presetList: [{ name: 'Default', value: 'default' }, { name: 'Modern', value: 'modern' }] } } })"
+  },
+  "readPresetCookie": {
+    "name": "readPresetCookie",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "() => string | string[] | null",
+    "description": "readPresetCookie helper from @katlux/toolkit.",
+    "parameters": [],
+    "returns": "string | string[] | null",
+    "example": "const result = readPresetCookie()"
+  },
   "reencryptDataset": {
     "name": "reencryptDataset",
     "kind": "helper",
@@ -499,6 +652,18 @@
     ],
     "example": "const result = registerPresetComponents()"
   },
+  "resetStandaloneKatluxState": {
+    "name": "resetStandaloneKatluxState",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "() => void",
+    "description": "resetStandaloneKatluxState helper from @katlux/toolkit.",
+    "parameters": [],
+    "returns": "void",
+    "example": "const result = resetStandaloneKatluxState()"
+  },
   "resolveElement": {
     "name": "resolveElement",
     "kind": "helper",
@@ -532,6 +697,23 @@
     ],
     "returns": "Element[]",
     "example": "import { resolveElements } from '#toolkit/utils/dom'"
+  },
+  "resolveLinkComponent": {
+    "name": "resolveLinkComponent",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/utils/link",
+    "autoImported": false,
+    "signature": "(options?: IResolveLinkOptions) => Component | string",
+    "description": "Resolves the link component for internal routes vs external URLs: returns native \"a\" for external URLs, external: true, or router-less Vue 3 apps; respects an explicit override; otherwise prefers registered NuxtLink, then RouterLink.",
+    "parameters": [
+      {
+        "name": "options",
+        "type": "IResolveLinkOptions"
+      }
+    ],
+    "returns": "Component | string",
+    "example": "import { resolveLinkComponent } from '#toolkit/utils/link'\n\nconst tag = resolveLinkComponent({ href: '/dashboard' })"
   },
   "resolveModalTeleportTarget": {
     "name": "resolveModalTeleportTarget",
@@ -626,6 +808,23 @@
     "returns": "void",
     "example": "import { setHydrationAdapter } from '@katlux/providers'"
   },
+  "setKatluxBridge": {
+    "name": "setKatluxBridge",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "(bridge: Partial<IKatluxRuntimeBridge> | null) => void",
+    "description": "setKatluxBridge helper from @katlux/toolkit.",
+    "parameters": [
+      {
+        "name": "bridge",
+        "type": "Partial<IKatluxRuntimeBridge> | null"
+      }
+    ],
+    "returns": "void",
+    "example": "const result = setKatluxBridge()"
+  },
   "sortData": {
     "name": "sortData",
     "kind": "helper",
@@ -650,6 +849,40 @@
     ],
     "returns": "TRow[]",
     "example": "import { sortData } from '@katlux/providers'\n\nconst sorted = sortData([{ field: 'createdAt', direction: 'desc' }], rows)"
+  },
+  "syncDocumentPreset": {
+    "name": "syncDocumentPreset",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "(val: string | string[] | null | undefined) => void",
+    "description": "Synchronizes `<html data-preset=\"...\">` and dynamic preset stack CSS cascade ordering in DOM environments (standalone Vue 3 CSR and runtime switching).",
+    "parameters": [
+      {
+        "name": "val",
+        "type": "string | string[] | null | undefined"
+      }
+    ],
+    "returns": "void",
+    "example": "const result = syncDocumentPreset()"
+  },
+  "syncPresetCascadeStyles": {
+    "name": "syncPresetCascadeStyles",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "(val: string | string[] | null | undefined) => void",
+    "description": "Re-emits active `[data-preset~=\"<name>\"]` CSS rules in dynamic stack priority order (`default` -> lowest override -> ... -> highest override) into a dedicated `<style>` element so CSS custom properties respect runtime preset stack ordering regardless of static stylesheet load order.",
+    "parameters": [
+      {
+        "name": "val",
+        "type": "string | string[] | null | undefined"
+      }
+    ],
+    "returns": "void",
+    "example": "const result = syncPresetCascadeStyles()"
   },
   "TemplateResolver": {
     "name": "TemplateResolver",
@@ -875,9 +1108,32 @@
     "importPath": "#toolkit/composables/useKatluxI18n",
     "autoImported": true,
     "signature": "() => unknown",
-    "description": "Multi-tier internationalization composable providing t(key, params) with fallback through nuxtApp.$t/$i18n, appConfig.katluxToolkit.translations, 23+ built-in locales, English defaults, and raw key.",
+    "description": "Multi-tier internationalization composable providing t(key, params) with fallback through injected context i18n, Nuxt $t/$i18n, Vue globalProperties.$t/$i18n (vue-i18n), config.katluxToolkit.translations, 24 built-in locales, English defaults, and raw key.",
     "parameters": [],
     "example": "const { t } = useKatluxI18n()\nconst label = t('Welcome back, {name}!', { name: 'Alex' })"
+  },
+  "useKatluxPreset": {
+    "name": "useKatluxPreset",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxPreset",
+    "autoImported": true,
+    "signature": "() => unknown",
+    "description": "Cross-framework preset composable returning { activePreset, presetList, setPreset }, syncing preset state, config, cookies, PresetResolver, and <html data-preset=\"...\"> identically in Nuxt SSR/CSR and standalone Vue 3 CSR.",
+    "parameters": [],
+    "example": "const { activePreset, presetList, setPreset } = useKatluxPreset()\nsetPreset(['modern', 'dark'])"
+  },
+  "useKatluxRuntimeContext": {
+    "name": "useKatluxRuntimeContext",
+    "kind": "composable",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "() => IKatluxRuntimeContext",
+    "description": "Resolves the cross-framework Katlux runtime context from Vue inject(KATLUX_CONTEXT_KEY), bridged/ambient Nuxt composables, or standalone Vue 3 CSR fallback state.",
+    "parameters": [],
+    "returns": "IKatluxRuntimeContext",
+    "example": "const ctx = useKatluxRuntimeContext()\nctx.setPreset(['modern', 'dark'])"
   },
   "usePresetComponent": {
     "name": "usePresetComponent",
@@ -906,7 +1162,7 @@
     "importPath": "#toolkit/utils/PresetResolver",
     "autoImported": false,
     "signature": "() => PresetResolver",
-    "description": "Returns the shared PresetResolver singleton instance stored on NuxtApp for reading or switching active presets.",
+    "description": "Returns the shared PresetResolver instance from the Nuxt app bridge when available, or a standalone CSR singleton in router-less/non-Nuxt Vue 3 apps.",
     "parameters": [],
     "returns": "PresetResolver",
     "example": "import { usePresetResolver } from '#toolkit/utils/PresetResolver'\n\nconst resolver = usePresetResolver()\nconst active = resolver.getActivePreset()"
@@ -1092,5 +1348,22 @@
     ],
     "returns": "void",
     "example": "import { warnDeprecatedOnce } from '#toolkit/utils/deprecation'"
+  },
+  "writePresetCookie": {
+    "name": "writePresetCookie",
+    "kind": "helper",
+    "package": "@katlux/toolkit",
+    "importPath": "#toolkit/composables/useKatluxContext",
+    "autoImported": true,
+    "signature": "(presetName: string | string[]) => void",
+    "description": "writePresetCookie helper from @katlux/toolkit.",
+    "parameters": [
+      {
+        "name": "presetName",
+        "type": "string | string[]"
+      }
+    ],
+    "returns": "void",
+    "example": "const result = writePresetCookie()"
   }
 }

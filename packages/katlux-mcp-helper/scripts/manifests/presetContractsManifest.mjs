@@ -142,10 +142,15 @@ function analyzeComponentPreset(rootDir, presetsDir, globalsDir, comp) {
 		const addEmitMember = (m, memberSf) => {
 			if (!ts.isCallSignatureDeclaration(m)) return
 			const sig = m.getText(memberSf)
-			if (emits.some((e) => e.signature === sig)) return
 			const firstParam = m.parameters[0]
-			const evName = firstParam?.type ? firstParam.type.getText(memberSf).replace(/^['"]|['"]$/g, '') : ''
-			emits.push({ name: evName, signature: sig })
+			if (!firstParam?.type) return
+			const evNames = ts.isUnionTypeNode(firstParam.type)
+				? firstParam.type.types.map((t) => t.getText(memberSf).replace(/^['"]|['"]$/g, ''))
+				: [firstParam.type.getText(memberSf).replace(/^['"]|['"]$/g, '')]
+			for (const evName of evNames) {
+				if (!evName || emits.some((e) => e.name === evName && e.signature === sig)) continue
+				emits.push({ name: evName, signature: sig })
+			}
 		}
 
 		function visit(node) {

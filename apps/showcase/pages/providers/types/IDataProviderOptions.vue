@@ -39,7 +39,7 @@ KTabs
 							td locale
 							td string
 							td undefined
-							td Instance locale (e.g. 'en-US', 'tr-TR'). Precedence: instance locale -> project config (app.config.ts katluxProviders.locale / setGlobalDataProviderConfig) -> $i18n.locale -> undefined.
+							td Instance locale (e.g. 'en-US', 'tr-TR'). Precedence: instance locale -> project config (createKatlux() or app.config.ts katluxProviders.locale / setGlobalDataProviderConfig) -> $i18n.locale -> undefined.
 						tr
 							td filter
 							td
@@ -68,7 +68,7 @@ KTabs
 							td SSR
 							td boolean
 							td false
-							td Enables Nuxt #[code useAsyncData] integration for SSR hydration and SEO.
+							td Enables Nuxt #[code useAsyncData] SSR hydration (optional Nuxt server-side feature; default #[code false]).
 						tr
 							td cacheStrategy
 							td
@@ -95,7 +95,12 @@ KTabs
 							td maxCandidateRefillPages
 							td number
 							td 3
-							td (Server-side) Bounded maximum of sequential server page fetches per page load or range fill during encrypted candidate verification (hard cap: 20).
+							td (Server-side) Bounded maximum of server page fetches per page load or range fill during encrypted candidate verification (hard cap: 20).
+						tr
+							td candidateRefillConcurrency
+							td number
+							td 2
+							td (Server-side) Maximum concurrent candidate-verification refill requests issued per wave once serverRowCount is known (hard cap: 10; set to 1 for sequential refills).
 						tr
 							td queryMethod
 							td 'GET' | 'POST'
@@ -120,7 +125,7 @@ KTabs
 							td locale
 							td string
 							td undefined
-							td Instance locale (e.g. 'en-US', 'tr-TR'). Precedence: instance locale -> project config (app.config.ts katluxProviders.locale / setGlobalDataProviderConfig) -> $i18n.locale -> undefined.
+							td Instance locale (e.g. 'en-US', 'tr-TR'). Precedence: instance locale -> project config (createKatlux() or app.config.ts katluxProviders.locale / setGlobalDataProviderConfig) -> $i18n.locale -> undefined.
 						tr
 							td filterDebounce
 							td number

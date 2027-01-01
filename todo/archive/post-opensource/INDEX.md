@@ -2,7 +2,17 @@
 
 | ID | Title | Priority | Status | Criteria |
 | :--- | :--- | :--- | :--- | :--- |
+| [TASK-011-01](./tasks/TASK-011-01-decouple-app-runtime-via-usekatluxcontext-and-add-kbaselink-in-k.md) | Decouple #app runtime via useKatluxContext and add KBaseLink in @katlux/toolkit | P1 (High) | [x] CLOSED | 4/4 |
+| [TASK-011-02](./tasks/TASK-011-02-implement-katlux-vite-plugin-createkatlux-vue-plugin-and-multi-e.md) | Implement katlux() Vite plugin, createKatlux() Vue plugin, and multi-entry packaging | P1 (High) | [x] CLOSED | 4/4 |
+| [TASK-011-03](./tasks/TASK-011-03-add-vue-3-installation-configuration-and-nuxt-vs-vue-differences.md) | Present Vue 3 and Nuxt 3 setup and server-side capabilities equally across showcase docs | P1 (High) | [x] CLOSED | 4/4 |
+| [TASK-011-04](./tasks/TASK-011-04-sync-mcp-manifests-scaffolding-validation-tools-and-ai-skill-fil.md) | Sync MCP manifests, scaffolding/validation tools, and AI skill files for Vue 3 support | P1 (High) | [x] CLOSED | 4/4 |
+| [TASK-011](./tasks/TASK-011-standalone-vue3-support.md) | Umbrella: Standalone Vue 3 + Vite Support Without Nuxt (CSR-Only, Nuxt-Parity DX) | P1 (High) | [x] CLOSED | 6/6 |
+| [DEBT-063](./tasks/DEBT-063-break-ckeymanager-and-keyrekeying-circular-import.md) | Break CKeyManager and keyRekeying circular import | P2 (Medium) | [x] CLOSED | 3/3 |
+| [DEBT-064](./tasks/DEBT-064-break-reencrypt-modules-circular-import-via-barrel-index.md) | Break reencrypt modules circular import via barrel index | P2 (Medium) | [x] CLOSED | 3/3 |
+| [DEBT-065](./tasks/DEBT-065-resolve-preset-contract-cross-check-warnings-for-v-model-emits-a.md) | Resolve preset contract cross-check warnings for v-model emits and KRadiobox model prop | P2 (Medium) | [x] CLOSED | 4/4 |
+| [DEBT-066](./tasks/DEBT-066-resolve-mixed-named-and-default-export-rollup-warnings-in-unbuil.md) | Resolve mixed named and default export Rollup warnings in unbuild bundles | P3 (Low) | [x] CLOSED | 3/3 |
 | [TASK-076](./tasks/TASK-076-getting-started-interactive-playground-examples.md) | Add Interactive Playground Examples to `/home/getting-started` | P2 (Medium) | [x] CLOSED | 3/3 |
+| [BUG-134](./tasks/BUG-134-fix-box-drawing-line-filtering-in-ai-build-mjs-warning-extractor.md) | Fix box-drawing line filtering in ai-build.mjs warning extractor | P3 (Low) | [x] CLOSED | 3/3 |
 | [TASK-184-01](./tasks/TASK-184-01-review-and-remediate-encryption-batch-helpers-change.md) | Review and remediate unintended production code change in encryptionBatchHelpers | P1 (High) | [x] CLOSED | 4/4 |
 | [TASK-184-02](./tasks/TASK-184-02-audit-strengthen-dataprovider-branch-coverage-specs.md) | Audit and strengthen DataProvider branch coverage specs | P1 (High) | [x] CLOSED | 3/3 |
 | [TASK-184-03](./tasks/TASK-184-03-audit-strengthen-encryptionprovider-branch-coverage-specs.md) | Audit and strengthen EncryptionProvider branch coverage specs | P1 (High) | [x] CLOSED | 2/2 |
@@ -70,3 +80,4 @@
 | [TASK-317-01](./tasks/TASK-317-01-enforce-encryption-decryptedcache-eviction-and-lru-bounds-in-use.md) | Enforce encryption.decryptedCache eviction and LRU bounds in useVirtualDataset | P2 (Medium) | [x] CLOSED | 4/4 |
 | [TASK-317-02](./tasks/TASK-317-02-document-usevirtualdataset-encrypted-row-eviction-lifecycle-acro.md) | Document useVirtualDataset encrypted row eviction lifecycle across showcase docs, skills, and MCP manifests | P2 (Medium) | [x] CLOSED | 4/4 |
 | [TASK-317](./tasks/TASK-317-umbrella-honor-encryption-decryptedcache-false-in-usevirtualdata.md) | Umbrella: Honor encryption.decryptedCache: false in useVirtualDataset off-screen and page-switch row caches | P2 (Medium) | [x] CLOSED | 3/3 |
+| [TASK-318](./tasks/TASK-318-create-why-katlux-showcase-page-home-why-katlux.md) | Create "Why Katlux" Showcase Page (/home/why-katlux) | P2 (Medium) | [x] CLOSED | 6/6 |
