@@ -1,6 +1,6 @@
 # [TASK-321] Publish new version: npm package and showcase application
 
-- **Status**: `[ ] TODO`
+- **Status**: `[~] IN PROGRESS`
 - **Priority**: `P1 (High)`
 - **Component / Package**: `packages/*` & `apps/showcase`
 - **Type**: `Release`
@@ -27,7 +27,7 @@ A new version needs to be released by publishing the updated npm package(s), mer
 
 ## 3. Notes
 
-Also publish the new version announcement to the GitHub Discussions page after release.
+Manual step-by-step release sequence: merge to dev -> bump/verify/npm publish -> standalone Vue.js test (in separate window) -> merge all the way to master -> deploy showcase -> post GitHub Discussions announcement.
 
 ---
 
@@ -38,3 +38,4 @@ Also publish the new version announcement to the GitHub Discussions page after r
 - [ ] Release changes are merged into the main branch.
 - [ ] Showcase application is built and published with the new version.
 - [ ] New version announcement is posted on the GitHub Discussions page.
+- [ ] Standalone Vue.js test passes after npm publish (verified manually before merging to master, deploying showcase, and announcing).

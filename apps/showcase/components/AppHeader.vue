@@ -55,6 +55,7 @@ header.app-header
 
 <script lang="ts" setup>
 import { computed, ref, watch, type Ref } from 'vue'
+import { useAppConfig, useCookie, useNuxtApp, useRoute, useState } from '#app'
 import { usePresetResolver } from '#toolkit/utils/PresetResolver'
 import type { IPresetItem } from './PresetStackModal.vue'
 

@@ -22,6 +22,9 @@ Please check the options that apply:
 - [ ] `@katlux/providers`
 - [ ] `@katlux/preset-modern`
 - [ ] `@katlux/preset-dark`
+- [ ] `@katlux/preset-flat`
+- [ ] `@katlux/preset-glassmorphic`
+- [ ] `@katlux/preset-old-school`
 - [ ] `@katlux/block-charts`
 - [ ] `@katlux/block-ecommerce`
 - [ ] `@katlux/mcp-core`

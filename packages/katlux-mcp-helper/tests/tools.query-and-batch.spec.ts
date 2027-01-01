@@ -138,7 +138,7 @@ describe('Katlux MCP Tools — Query, Batch & Server Contract', () => {
 			const res = handleQuery({ query: 'token:color' })
 			expect(res.isError).toBeUndefined()
 			expect(res.content[0].text).toContain('[tokens] color')
-			expect(res.content[0].text).toContain('--primary-500: #8b5cf6')
+			expect(res.content[0].text).toContain('--primary-500: #2196f3')
 		})
 
 		it('returns lossless compact text by default for icon query (icon:arrow)', () => {

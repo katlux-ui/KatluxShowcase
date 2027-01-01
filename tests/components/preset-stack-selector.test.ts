@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import PresetStackModal from '~/components/PresetStackModal.vue'
@@ -102,7 +102,6 @@ describe('AppHeader preset stack selector', () => {
 	}
 	let mockCookie: ReturnType<typeof ref<string | null>>
 	let mockState: ReturnType<typeof ref<string | string[]>>
-	let setActivePresetSpy: ReturnType<typeof vi.fn>
 
 	beforeEach(() => {
 		mockAppConfig = {
@@ -118,7 +117,6 @@ describe('AppHeader preset stack selector', () => {
 		}
 		mockCookie = ref<string | null>(null)
 		mockState = ref<string | string[]>('default')
-		setActivePresetSpy = vi.fn()
 
 		;(globalThis as any).useAppConfig = () => mockAppConfig
 		;(globalThis as any).useCookie = () => mockCookie
