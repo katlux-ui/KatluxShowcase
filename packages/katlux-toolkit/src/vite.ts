@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import type { Plugin, UserConfig } from 'vite'
 import type {
 	IKatluxAutoImportEntry,
@@ -206,6 +206,34 @@ function buildImportLines(identifiers: string[], importMap: Map<string, string>)
 		lines.push(`import { ${names.join(', ')} } from ${JSON.stringify(from)}`)
 	}
 	return lines
+}
+
+function toRelativeImport(fromFile: string, targetPath: string): string {
+	const rel = normalizePosixPath(relative(dirname(fromFile), targetPath))
+	if (!rel) return '.'
+	return rel.startsWith('.') ? rel : `./${rel}`
+}
+
+function rewriteKatluxAliasesForSfc(
+	code: string,
+	cleanId: string,
+	aliasEntries: Array<{ prefix: string; target: string; exactOnly?: boolean }>
+): string | null {
+	let updated = code
+	let changed = false
+	for (const entry of aliasEntries) {
+		const escaped = entry.prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+		const pattern = entry.exactOnly
+			? new RegExp(`(['"])${escaped}\\1`, 'g')
+			: new RegExp(`(['"])${escaped}(/[^'"]*)?\\1`, 'g')
+		updated = updated.replace(pattern, (_full, quote: string, subpath?: string) => {
+			changed = true
+			const suffix = !entry.exactOnly && typeof subpath === 'string' ? subpath : ''
+			const target = suffix ? `${entry.target}${suffix}` : entry.target
+			return `${quote}${toRelativeImport(cleanId, target)}${quote}`
+		})
+	}
+	return changed ? updated : null
 }
 
 function isInternalExcludedPath(cleanId: string): boolean {
@@ -430,7 +458,16 @@ export function katlux(options: IKatluxViteOptions = {}): Plugin[] {
 						}
 					: undefined,
 				optimizeDeps: {
-					exclude: ['@katlux/toolkit', '@katlux/preset-modern', '@katlux/preset-dark', '@katlux/block-charts', '@katlux/block-ecommerce']
+					exclude: [
+						'@katlux/toolkit',
+						'@katlux/preset-modern',
+						'@katlux/preset-dark',
+						'@katlux/preset-flat',
+						'@katlux/preset-glassmorphic',
+						'@katlux/preset-old-school',
+						'@katlux/block-charts',
+						'@katlux/block-ecommerce'
+					]
 				}
 			}
 		},
@@ -494,45 +531,77 @@ export function katlux(options: IKatluxViteOptions = {}): Plugin[] {
 		enforce: 'pre',
 
 		transform(code, id) {
-			if (!shouldAutoImport || autoImportNames.size === 0) return null
 			const cleanId = id.split('?')[0]
 			if (isInternalExcludedPath(cleanId) || isNodeModulesExternal(cleanId)) return null
-			if (cleanId.includes(normalizePosixPath(toolkitPaths.runtimeDir))) return null
+
+			// Rewrite #toolkit, @katlux/*/types, and block aliases to relative paths inside SFCs
+			// BEFORE @vitejs/plugin-vue runs so @vue/compiler-sfc can resolve defineProps/defineEmits
+			// imported types directly from the filesystem without consumer tsconfig path mappings.
+			let workingCode = code
+			let aliasesRewritten = false
+			if (cleanId.endsWith('.vue')) {
+				const aliasEntries: Array<{ prefix: string; target: string; exactOnly?: boolean }> = [
+					{ prefix: '#toolkit', target: normalizePosixPath(toolkitPaths.runtimeDir) },
+					{ prefix: '@katlux/toolkit/types', target: normalizePosixPath(toolkitPaths.typesPath), exactOnly: true }
+				]
+				for (const block of resolvedBlocks) {
+					if (block.aliases) {
+						for (const [aliasKey, aliasTarget] of Object.entries(block.aliases)) {
+							aliasEntries.push({
+								prefix: aliasKey,
+								target: normalizePosixPath(aliasTarget),
+								exactOnly: aliasKey.endsWith('/types')
+							})
+						}
+					}
+				}
+				const rewritten = rewriteKatluxAliasesForSfc(workingCode, cleanId, aliasEntries)
+				if (rewritten !== null) {
+					workingCode = rewritten
+					aliasesRewritten = true
+				}
+			}
+
+			if (!shouldAutoImport || autoImportNames.size === 0 || cleanId.includes(normalizePosixPath(toolkitPaths.runtimeDir))) {
+				return aliasesRewritten ? { code: workingCode, map: null } : null
+			}
 
 			// Plain JS/TS modules
 			if (/\.(ts|mts|js|mjs)$/.test(cleanId) && !cleanId.endsWith('.d.ts')) {
-				const missing = extractUnimportedIdentifiers(code, autoImportNames)
+				const missing = extractUnimportedIdentifiers(workingCode, autoImportNames)
 				if (missing.length === 0) return null
 				const lines = buildImportLines(missing, autoImportMap)
 				return {
-					code: injectImportsIntoCode(code, lines),
+					code: injectImportsIntoCode(workingCode, lines),
 					map: null
 				}
 			}
 
 			// Vue SFCs: inject into <script setup> / <script> before @vitejs/plugin-vue compiles
 			if (cleanId.endsWith('.vue')) {
-				const scriptSetupMatch = code.match(/<script\b[^>]*\bsetup\b[^>]*>([\s\S]*?)<\/script>/i)
+				const scriptSetupMatch = workingCode.match(/<script\b[^>]*\bsetup\b[^>]*>([\s\S]*?)<\/script>/i)
 				if (scriptSetupMatch) {
 					const scriptContent = scriptSetupMatch[1]
 					const missing = extractUnimportedIdentifiers(scriptContent, autoImportNames)
-					if (missing.length === 0) return null
+					if (missing.length === 0) return aliasesRewritten ? { code: workingCode, map: null } : null
 					const lines = buildImportLines(missing, autoImportMap)
 					const openTagEnd = scriptSetupMatch.index! + scriptSetupMatch[0].indexOf('>') + 1
-					const updated = `${code.slice(0, openTagEnd)}\n${lines.join('\n')}${code.slice(openTagEnd)}`
+					const updated = `${workingCode.slice(0, openTagEnd)}\n${lines.join('\n')}${workingCode.slice(openTagEnd)}`
 					return { code: updated, map: null }
 				}
 
-				const scriptMatch = code.match(/<script\b[^>]*>([\s\S]*?)<\/script>/i)
+				const scriptMatch = workingCode.match(/<script\b[^>]*>([\s\S]*?)<\/script>/i)
 				if (scriptMatch) {
 					const scriptContent = scriptMatch[1]
 					const missing = extractUnimportedIdentifiers(scriptContent, autoImportNames)
-					if (missing.length === 0) return null
+					if (missing.length === 0) return aliasesRewritten ? { code: workingCode, map: null } : null
 					const lines = buildImportLines(missing, autoImportMap)
 					const openTagEnd = scriptMatch.index! + scriptMatch[0].indexOf('>') + 1
-					const updated = `${code.slice(0, openTagEnd)}\n${lines.join('\n')}${code.slice(openTagEnd)}`
+					const updated = `${workingCode.slice(0, openTagEnd)}\n${lines.join('\n')}${workingCode.slice(openTagEnd)}`
 					return { code: updated, map: null }
 				}
+
+				return aliasesRewritten ? { code: workingCode, map: null } : null
 			}
 
 			return null

@@ -1,6 +1,6 @@
 # @katlux/block-charts
 
-[![npm version](https://img.shields.io/badge/version-0.1.1--alpha.127-orange.svg)](https://www.npmjs.com/package/@katlux/block-charts)
+[![npm version](https://img.shields.io/badge/version-0.1.1--alpha.128-orange.svg)](https://www.npmjs.com/package/@katlux/block-charts)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 
 Pre-built, responsive charting block components for the Katlux UI toolkit, powered by `@katlux/providers`.

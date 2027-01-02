@@ -19,7 +19,7 @@ export const KTreePickerDefaultProps = {
 		default: '',
 	},
 	modelValue: {
-		type: [Object, Array, Number, String] as PropType<unknown>,
+		type: [Object, Array, Number, String] as PropType<KTreePickerProps['modelValue']>,
 		default: null
 	},
 	dataProvider: {

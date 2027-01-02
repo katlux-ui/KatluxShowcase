@@ -1,6 +1,6 @@
 # @katlux/toolkit
 
-[![npm version](https://img.shields.io/badge/version-0.1.1--alpha.153-orange.svg)](https://www.npmjs.com/package/@katlux/toolkit)
+[![npm version](https://img.shields.io/badge/version-0.1.1--alpha.156-orange.svg)](https://www.npmjs.com/package/@katlux/toolkit)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 
 Core UI toolkit, WAI-ARIA accessible components, preset system, and Nuxt 3 module for the Katlux framework.

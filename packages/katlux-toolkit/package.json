@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/toolkit",
-	"version": "0.1.1-alpha.153",
+	"version": "0.1.1-alpha.156",
 	"description": "Core UI toolkit and utilities for the Katlux ecosystem",
 	"author": "Katlux",
 	"license": "Apache-2.0",
@@ -88,7 +88,7 @@
 		"**/*.sass"
 	],
 	"dependencies": {
-		"@katlux/providers": "^0.1.1-alpha.140",
+		"@katlux/providers": "^0.1.1-alpha.141",
 		"pug": "^3.0.0",
 		"sass": "^1.80.0"
 	},
@@ -115,7 +115,7 @@
 		}
 	},
 	"katlux": {
-		"mcpVersion": "0.1.0-alpha.32"
+		"mcpVersion": "0.1.0-alpha.33"
 	},
 	"files": [
 		"dist",

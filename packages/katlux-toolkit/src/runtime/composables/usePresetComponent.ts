@@ -36,9 +36,7 @@ const _internalPresetLoaders = import.meta.glob([
 	'../presets/**/*.vue',
 	'!../presets/default/**/*.vue',
 	'../../runtime/presets/**/*.vue',
-	'!../../runtime/presets/default/**/*.vue',
-	'~/presets/**/*.vue',
-	'@/presets/**/*.vue'
+	'!../../runtime/presets/default/**/*.vue'
 ])
 
 /**

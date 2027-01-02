@@ -53,11 +53,11 @@ export const KTreeDefaultProps = {
 		default: '',
 	},
 	modelValue: {
-		type: [Object, String, Number] as PropType<unknown>,
+		type: [Object, Array, String, Number] as PropType<KTreeProps['modelValue']>,
 		default: null,
 	},
 	selectedNode: {
-		type: [Object, String, Number] as PropType<unknown>,
+		type: [Object, Array, String, Number] as PropType<KTreeProps['selectedNode']>,
 		default: null,
 	},
 	expandedNodes: {

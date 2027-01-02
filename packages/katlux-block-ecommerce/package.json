@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/block-ecommerce",
-	"version": "0.1.1-alpha.127",
+	"version": "0.1.1-alpha.128",
 	"description": "Pre-built eCommerce block components for Katlux toolkit",
 	"author": "Katlux",
 	"license": "Apache-2.0",
@@ -57,8 +57,8 @@
 		"**/*.sass"
 	],
 	"dependencies": {
-		"@katlux/providers": "^0.1.1-alpha.140",
-		"@katlux/toolkit": "^0.1.1-alpha.153",
+		"@katlux/providers": "^0.1.1-alpha.141",
+		"@katlux/toolkit": "^0.1.1-alpha.154",
 		"pug": "^3.0.0",
 		"sass": "^1.80.0"
 	},
