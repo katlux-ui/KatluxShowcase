@@ -22,7 +22,7 @@ header.app-header
 			KButton.preset-trigger-btn(
 				type="default"
 				size="small"
-				:aria-label="t('Configure theme preset stack')"
+				:aria-label="`${activePresetLabel} - ${t('Configure theme preset stack')}`"
 				@click="isPresetModalOpen = true"
 			)
 				span.preset-trigger-label {{ activePresetLabel }}

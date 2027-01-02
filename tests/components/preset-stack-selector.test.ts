@@ -140,7 +140,7 @@ describe('AppHeader preset stack selector', () => {
 
 		const triggerBtn = wrapper.find('.preset-trigger-btn')
 		expect(triggerBtn.exists()).toBe(true)
-		expect(triggerBtn.attributes('aria-label')).toBe('Configure theme preset stack')
+		expect(triggerBtn.attributes('aria-label')).toBe('Default - Configure theme preset stack')
 		expect(wrapper.find('.k-modal-stub').exists()).toBe(false)
 
 		await triggerBtn.trigger('click')
