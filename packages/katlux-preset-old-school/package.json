@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/preset-old-school",
-	"version": "0.1.0-alpha.1",
+	"version": "0.2.0-alpha.0",
 	"description": "90s/Y2K retro desktop OS preset with beveled 3D borders, zero border-radius, and classic navy title bars for Katlux components",
 	"author": "Katlux",
 	"license": "Apache-2.0",
@@ -59,7 +59,7 @@
 		"**/*.sass"
 	],
 	"dependencies": {
-		"@katlux/toolkit": "^0.1.1-alpha.153"
+		"@katlux/toolkit": "^0.2.0-alpha.0"
 	},
 	"devDependencies": {
 		"@nuxt/kit": "^3.12.0"
