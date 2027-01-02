@@ -973,6 +973,7 @@ export interface KCheckboxProps {
 }
 
 export type ComboboxItem = TDataRow
+export type TSelectionModelValue = string | number | object | Array<string | number | object> | null
 
 export interface KComboboxProps {
 	label?: string
@@ -988,7 +989,7 @@ export interface KComboboxProps {
 	visibleFields?: Array<string> | null
 	labelField: string
 	valueField?: string
-	modelValue?: unknown
+	modelValue?: TSelectionModelValue
 	teleportTo?: string
 	isOptionsOpen?: boolean
 	fullWidth?: boolean
@@ -1523,8 +1524,8 @@ export interface KTreeProps {
 	isNodeSelected?: (node: TDataRow) => boolean
 	selectable?: boolean
 	searchtext?: string
-	modelValue?: unknown
-	selectedNode?: unknown
+	modelValue?: TSelectionModelValue
+	selectedNode?: TSelectionModelValue
 	expandedNodes?: Set<string | number> | (string | number)[]
 	virtualScroll?: boolean
 	itemHeight?: number | ((node: TDataRow, index: number) => number)
@@ -1542,7 +1543,7 @@ export type KTreeEmits = {
 
 export interface KTreePickerProps {
 	label?: string
-	modelValue?: unknown
+	modelValue?: TSelectionModelValue
 	dataProvider: ADataProvider
 	labelField: string
 	valueField?: string

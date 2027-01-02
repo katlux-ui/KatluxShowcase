@@ -80,6 +80,7 @@
 | `[TASK-320]` | `[x] CLOSED` | `TBD` | `@katlux/block-charts` (`packages/katlux-block-charts/**`), `@katlux/block-ecommerce` | Refactor Block Packages to Support Preset Component Overrides via usePresetComponent | [TASK-320](tasks/TASK-320-refactor-block-packages-to-support-preset-component-overrides-vi.md) |
 | `[TASK-321]` | `[~] IN PROGRESS` | `TBD` | `packages/*` & `apps/showcase` | Publish new version: npm package and showcase application | [TASK-321](tasks/TASK-321-publish-new-version-npm-package-and-showcase-application.md) |
 | `[TASK-322]` | `[x] CLOSED` | `TBD` | `apps/showcase` | Fix empty sidebar grid column on showcase community page | [TASK-322](tasks/TASK-322-fix-empty-sidebar-grid-column-on-showcase-community-page.md) |
+| `[TASK-323]` | `[ ] TODO` | `TBD` | `@katlux/toolkit` | Adopt Vue 3.3+ generic v-model typing (strictTemplates support) across Katlux components | [TASK-323](tasks/TASK-323-adopt-vue-3-3-generic-v-model-typing-stricttemplates-support-acr.md) |
 
 ---
 

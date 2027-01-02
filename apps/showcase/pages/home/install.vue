@@ -20,7 +20,7 @@
 							npm install @katlux/toolkit@alpha
 
 							# Optional ecosystem packages &amp; AI MCP helper
-							npm install @katlux/providers@alpha @katlux/preset-modern@alpha @katlux/preset-dark@alpha @katlux/block-charts@alpha @katlux/block-ecommerce@alpha
+							npm install @katlux/providers@alpha @katlux/preset-modern@alpha @katlux/preset-dark@alpha @katlux/preset-flat@alpha @katlux/preset-glassmorphic@alpha @katlux/preset-old-school@alpha @katlux/block-charts@alpha @katlux/block-ecommerce@alpha
 							npm install -D @katlux/mcp-helper@alpha
 
 							# Optional: if your own SFCs use &lt;template lang="pug"&gt; or SCSS
@@ -214,7 +214,7 @@
 								p Install the toolkit, providers, presets, any block collections you need, plus the Katlux UI MCP Helper plugin (which brings #[code @katlux/mcp-core] automatically as its dependency):
 								CodeBlock(lang="bash")
 									pre.
-										npm install @katlux/toolkit@alpha @katlux/providers@alpha @katlux/preset-modern@alpha @katlux/block-ecommerce@alpha @katlux/block-charts@alpha
+										npm install @katlux/toolkit@alpha @katlux/providers@alpha @katlux/preset-modern@alpha @katlux/preset-dark@alpha @katlux/preset-flat@alpha @katlux/preset-glassmorphic@alpha @katlux/preset-old-school@alpha @katlux/block-ecommerce@alpha @katlux/block-charts@alpha
 										npm install -D @katlux/mcp-helper@alpha
 
 							KPanel
@@ -364,6 +364,18 @@
 						td #[code dark()]
 						td #[code modules: ['@katlux/preset-dark']]
 					tr
+						td #[code @katlux/preset-flat]
+						td #[code flat()]
+						td #[code modules: ['@katlux/preset-flat']]
+					tr
+						td #[code @katlux/preset-glassmorphic]
+						td #[code glassmorphic()]
+						td #[code modules: ['@katlux/preset-glassmorphic']]
+					tr
+						td #[code @katlux/preset-old-school]
+						td #[code oldSchool()]
+						td #[code modules: ['@katlux/preset-old-school']]
+					tr
 						td #[code @katlux/block-charts]
 						td #[code charts()]
 						td #[code modules: ['@katlux/block-charts']]
@@ -404,6 +416,10 @@
 						td
 							code {{ pkg.installCommand }}
 		p.api-description #[strong Note:] Append #[code @alpha] to stay on the active alpha release channel. MCP packages are typically installed as devDependencies (#[code -D]); #[code @katlux/mcp-helper] automatically depends on #[code @katlux/mcp-core].
+		CodeBlock(lang="bash")
+			pre.
+				# Install everything (all runtime packages + AI/MCP devDependencies)
+				npm install @katlux/toolkit@alpha @katlux/providers@alpha @katlux/preset-modern@alpha @katlux/preset-dark@alpha @katlux/preset-flat@alpha @katlux/preset-glassmorphic@alpha @katlux/preset-old-school@alpha @katlux/block-charts@alpha @katlux/block-ecommerce@alpha && npm install -D @katlux/mcp-core@alpha @katlux/mcp-helper@alpha @katlux/mcp-workflow@alpha
 
 	KPanel.section-panel
 		template(#header) 🤖 AI Assistant Integration &amp; MCP Server (Optional)
@@ -418,8 +434,8 @@
 
 		CodeBlock(lang="bash")
 			pre.
-				# Configure all IDEs (.agents, .cursor, .vscode):
-				npx @katlux/toolkit@alpha katlux-ai-init --all
+				# Configure all IDEs (.agents, .cursor, .vscode), MCP plugins, and package.json scripts (ai:check, tasks):
+				npx @katlux/toolkit@alpha katlux-ai-init --all --scripts
 
 				# Or configure specific assistants:
 				npx @katlux/toolkit@alpha katlux-ai-init --cursor
@@ -563,6 +579,24 @@ const katluxPackages: IKatluxPackageInfo[] = [
 		category: 'Preset',
 		description: 'Sleek Dark Mode design preset and styling variables',
 		installCommand: 'npm install @katlux/preset-dark@alpha',
+	},
+	{
+		name: '@katlux/preset-flat',
+		category: 'Preset',
+		description: 'Crisp, zero-elevation Flat design preset and styling variables',
+		installCommand: 'npm install @katlux/preset-flat@alpha',
+	},
+	{
+		name: '@katlux/preset-glassmorphic',
+		category: 'Preset',
+		description: 'Frosted-glass Glassmorphic design preset and styling variables',
+		installCommand: 'npm install @katlux/preset-glassmorphic@alpha',
+	},
+	{
+		name: '@katlux/preset-old-school',
+		category: 'Preset',
+		description: 'Classic, high-contrast Old-School design preset and styling variables',
+		installCommand: 'npm install @katlux/preset-old-school@alpha',
 	},
 	{
 		name: '@katlux/block-charts',
