@@ -9,7 +9,7 @@ Feature: Landing Page Showcase (/)
 
   Scenario: User views the hero section and calls to action
     Then the page title should display "Katlux"
-    And the subtitle should describe "A robust, environment-agnostic ecosystem for Nuxt 3"
+    And the subtitle should describe "A robust, environment-agnostic ecosystem for Vue 3 and Nuxt 3"
     And the page displays an "Install" primary button linking to "/home/install"
     And the page displays a "Getting Started" button linking to "/home/getting-started"
 
