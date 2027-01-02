@@ -21,7 +21,7 @@ Feature: Why Katlux Page (/home/why-katlux)
     Given the user navigates to "/home/why-katlux"
     Then the Why Katlux comparison section shows "CAPIFlatServerDataProvider"
     When the user clicks the "Multi-Tenant Presets & Overrides" tab button
-    Then the Why Katlux comparison section shows "katlux-active-preset"
+    Then the Why Katlux comparison section shows "useKatluxPreset"
     And the Why Katlux capability matrix compares "Stitched DIY Web Stack" and "Unified Katlux Stack"
 
   Scenario: Legacy or shorthand /why-katlux route redirects cleanly to /home/why-katlux

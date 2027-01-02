@@ -28,6 +28,7 @@ header.app-header
 				span.preset-trigger-label {{ activePresetLabel }}
 				span.preset-trigger-count(v-if="activeStack.length > 1") ({{ activeStack.length }})
 			PresetStackModal(
+				v-if="isPresetModalOpen"
 				v-model="isPresetModalOpen"
 				:availablePresets="availablePresets"
 				:activeStack="activeStack"
