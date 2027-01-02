@@ -109,6 +109,18 @@ When('the user views the {string} tab', async ({ page }, tabName: string) => {
   await tab.click()
 })
 
+Then('the page displays the Vite scaffold command {string}', async ({ page }, cmd: string) => {
+  await expect(page.locator(`.installation-page pre:has-text(${JSON.stringify(cmd)})`).first()).toBeVisible({ timeout: 5000 })
+})
+
+Then('the page displays {string} registering {string} and {string} registering {string}', async ({ page }, fileA: string, regA: string, fileB: string, regB: string) => {
+  const codeArea = page.locator('.installation-page, .code-block, pre').first()
+  await expect(codeArea).toContainText(fileA)
+  await expect(codeArea).toContainText(regA)
+  await expect(codeArea).toContainText(fileB)
+  await expect(codeArea).toContainText(regB)
+})
+
 Then('the page displays the Nuxt CLI initialization command {string}', async ({ page }, cmd: string) => {
   await expect(page.locator('.getting-started-page pre, .getting-started-page code, pre:has-text("npx")').first()).toContainText(cmd)
 })
@@ -201,12 +213,15 @@ Given('the showcase application is loaded with the default preset', async ({ pag
 })
 
 When('the user selects the {string} preset from the preset switcher', async ({ page }, preset: string) => {
-  const combobox = page.locator('.preset-combobox [role="combobox"], .preset-combobox').first()
-  await expect(combobox).toBeVisible({ timeout: 5000 })
-  await combobox.click()
-  const option = page.locator(`.KCombobox__options-list-item:has-text("${preset}"), [role="option"]:has-text("${preset}")`).first()
-  await expect(option).toBeVisible({ timeout: 5000 })
-  await option.click()
+  const triggerBtn = page.locator('.preset-trigger-btn').first()
+  await expect(triggerBtn).toBeVisible({ timeout: 5000 })
+  await triggerBtn.click()
+  const addBtn = page.locator(`button[aria-label="Add ${preset} preset"]`).first()
+  await expect(addBtn).toBeVisible({ timeout: 5000 })
+  await addBtn.click()
+  const applyBtn = page.locator('button:has-text("Apply Stack")').first()
+  await expect(applyBtn).toBeVisible({ timeout: 5000 })
+  await applyBtn.click()
 })
 
 Then('all buttons, inputs, panels, and tables transition to modern border radii and refined shadow elevations', async ({ page }) => {
@@ -217,12 +232,15 @@ Then('all buttons, inputs, panels, and tables transition to modern border radii 
 })
 
 When('the user toggles dark mode', async ({ page }) => {
-  const combobox = page.locator('.preset-combobox [role="combobox"], .preset-combobox').first()
-  await expect(combobox).toBeVisible({ timeout: 5000 })
-  await combobox.click()
-  const darkOption = page.locator(`.KCombobox__options-list-item:has-text("Dark"), [role="option"]:has-text("Dark")`).first()
-  await expect(darkOption).toBeVisible({ timeout: 5000 })
-  await darkOption.click()
+  const triggerBtn = page.locator('.preset-trigger-btn').first()
+  await expect(triggerBtn).toBeVisible({ timeout: 5000 })
+  await triggerBtn.click()
+  const addBtn = page.locator('button[aria-label="Add Dark preset"]').first()
+  await expect(addBtn).toBeVisible({ timeout: 5000 })
+  await addBtn.click()
+  const applyBtn = page.locator('button:has-text("Apply Stack")').first()
+  await expect(applyBtn).toBeVisible({ timeout: 5000 })
+  await applyBtn.click()
 })
 
 Then('CSS custom properties like {string} and {string} swap to their dark palette values', async ({ page }, prop1: string, prop2: string) => {

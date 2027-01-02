@@ -454,16 +454,16 @@ defineExpose({
 
 	.k-chart-tooltip {
 		position: absolute;
-		background: var(--bg-color-elevated, #1e1e2e);
-		color: var(--text-color-primary, #cdd6f4);
+		background: var(--background-color-dark, #1e1e2e);
+		color: var(--font-color-light, #cdd6f4);
 		border: 1px solid var(--border-color-medium, #45475a);
-		border-radius: 8px;
+		border-radius: var(--border-radius-sm, 8px);
 		padding: 6px 10px;
-		font-size: 12px;
+		font-size: var(--font-size-xs, 12px);
 		pointer-events: none;
 		z-index: 20;
 		white-space: nowrap;
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+		box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.3));
 	}
 }
 </style>

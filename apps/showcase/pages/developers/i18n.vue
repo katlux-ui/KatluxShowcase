@@ -23,10 +23,11 @@
 			KGrid(direction="column" gap="lg")
 				KPanel
 					template(#header) Global & Multi-Language Configuration
-					p Developers can override all component translation keys for any language in #[code app.config.ts] without installing external dependencies:
+					p Developers can override all component translation keys for any language in #[code createKatlux()] (Vue 3) or #[code app.config.ts] (Nuxt 3) without installing external dependencies:
 					CodeBlock(lang="ts")
 						pre.
-							// app.config.ts
+							// Vue 3 (main.ts): pass katluxToolkit to createKatlux({ katluxToolkit })
+							// Nuxt 3 (app.config.ts):
 							export default defineAppConfig({
 							  katluxToolkit: {
 							    locale: 'de', // Default active locale when @nuxtjs/i18n is not present
@@ -51,7 +52,7 @@
 
 				KPanel
 					template(#header) Single-Language Flat Overrides
-					p For single-language applications, flat key-value overrides are also supported directly in #[code app.config.ts]:
+					p For single-language applications, flat key-value overrides are also supported directly in #[code createKatlux()] or #[code app.config.ts]:
 					CodeBlock(lang="ts")
 						pre.
 							export default defineAppConfig({
@@ -63,11 +64,12 @@
 							  }
 							})
 
-		KTabItem(title="Integration with @nuxtjs/i18n")
+		KTabItem(title="Integration with vue-i18n & @nuxtjs/i18n")
 			KGrid(direction="column" gap="lg")
 				KPanel
-					template(#header) Automatic i18n Sync
-					p If your application installs #[code @nuxtjs/i18n], Katlux Toolkit automatically routes all translation lookups to Nuxt's global #[code $t()] helper.
+					template(#header) Automatic i18n Sync (Vue 3 &amp; Nuxt 3)
+					p In #[strong Vue 3], register #[code vue-i18n] #[strong before] #[code createKatlux()] — Katlux auto-detects #[code $t] / #[code $i18n] from #[code app.config.globalProperties] (or pass #[code i18n: { t: i18n.global.t, locale: i18n.global.locale }] explicitly to #[code createKatlux()]).
+					p In #[strong Nuxt 3], install #[code @nuxtjs/i18n] (declared before #[code @katlux/toolkit] in #[code modules]) and Katlux routes lookups to Nuxt's global #[code $t()] helper.
 					p Simply add the standard Katlux keys to your locale files (e.g. #[code locales/de.json]):
 					CodeBlock(lang="json")
 						pre.
@@ -82,7 +84,7 @@
 			KGrid(direction="column" gap="lg")
 				KPanel
 					template(#header) 24 Built-in Official Country LTR Locales
-					p Katlux Toolkit ships with 24 built-in official country LTR (Left-To-Right) locale dictionaries that work out-of-the-box when setting #[code locale] in #[code app.config.ts]:
+					p Katlux Toolkit ships with 24 built-in official country LTR (Left-To-Right) locale dictionaries that work out-of-the-box when setting #[code locale] in #[code createKatlux()] (Vue 3) or #[code app.config.ts] (Nuxt 3):
 					ul.guideline-list
 						li #[code en] - English
 						li #[code tr] - Turkish (Türkçe)

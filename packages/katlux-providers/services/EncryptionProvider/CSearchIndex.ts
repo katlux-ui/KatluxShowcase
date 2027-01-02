@@ -764,7 +764,7 @@ export class CSearchIndex {
 				}
 
 				let bucket: string | undefined
-				if (precomputedBucket !== undefined) {
+				if (precomputedBucket !== undefined && precomputedBucket !== null) {
 					bucket = String(precomputedBucket)
 					this._addBucketRow(field, bucket, rowObj)
 				}

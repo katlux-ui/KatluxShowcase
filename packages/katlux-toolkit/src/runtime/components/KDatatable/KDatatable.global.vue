@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { useKDatatableLogic, type KDatatableProps, type KDatatableEmits } from './KDatatable.logic'
 import { usePresetComponent } from '../../composables/usePresetComponent'
-import { computed, useSlots, type Ref } from 'vue'
-import { useAppConfig, useState } from '#app'
+import { useKatluxPreset } from '../../composables/useKatluxPreset'
+import { computed, useSlots } from 'vue'
 import DatatableDefault from '../../presets/default/components/KDatatable/KDatatable.vue'
 
 const props = withDefaults(defineProps<KDatatableProps>(), {
@@ -32,22 +32,10 @@ const props = withDefaults(defineProps<KDatatableProps>(), {
 
 const emit = defineEmits<KDatatableEmits>()
 
-let activePresetState: Ref<string | string[]> | null = null
-try {
-	activePresetState = useState<string | string[]>('katlux-active-preset-state')
-} catch {
-	// Outside Nuxt or isolated unit test context
-}
-
-let appConfig: ReturnType<typeof useAppConfig> | null = null
-try {
-	appConfig = useAppConfig()
-} catch {
-	// Outside Nuxt or isolated unit test context
-}
+const { activePreset } = useKatluxPreset()
 
 const defaultItemHeight = computed<number>(() => {
-	const raw = activePresetState?.value ?? appConfig?.katluxToolkit?.activePreset
+	const raw = activePreset.value
 	const list = Array.isArray(raw) ? raw : (raw ? [raw] : [])
 	for (const preset of list) {
 		if (preset === 'modern') return 50

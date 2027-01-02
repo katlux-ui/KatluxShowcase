@@ -1,0 +1,217 @@
+// Old-School Retro Desktop OS Preset - CSS Custom Properties
+// 90s/Y2K beveled 3D borders, square corners, battleship gray surfaces, classic navy title bars
+// Applied when data-preset="old-school" is set on the root element
+
+[data-preset~="old-school"] {
+	// Primary Colors - Classic Navy
+	--primary-100: #d6e4f0;
+	--primary-300: #6699cc;
+	--primary-500: #000080;
+	--primary-700: #000060;
+	--primary-900: #000040;
+
+	// Accent Colors - Classic Teal
+	--accent-100: #cce6e6;
+	--accent-300: #4da6a6;
+	--accent-500: #008080;
+	--accent-700: #006666;
+	--accent-900: #004040;
+
+	// Neutral Colors - Battleship Gray Palette
+	--neutral-50: #ffffff;
+	--neutral-100: #ece9d8;
+	--neutral-200: #d4d0c8;
+	--neutral-300: #c0c0c0;
+	--neutral-400: #a0a0a0;
+	--neutral-500: #808080;
+	--neutral-600: #606060;
+	--neutral-700: #404040;
+	--neutral-800: #202020;
+	--neutral-900: #000000;
+
+	// Semantic Colors
+	--success-color: #008000;
+	--success-color-light: #d9f2d9;
+	--warning-color: #808000;
+	--warning-color-light: #ffffcc;
+	--error-color: #cc0000;
+	--error-color-light: #ffcccc;
+	--info-color: #000080;
+	--info-color-light: #cce0ff;
+
+	// Font Colors
+	--font-color-primary: #000000;
+	--font-color-secondary: #404040;
+	--font-color-heading: #000080;
+	--font-color-light: #ffffff;
+	--input-label-color: var(--font-color-primary);
+
+	// Background Colors (Battleship Gray)
+	--background-color: #008080;
+	--background-color-light: #c0c0c0;
+	--background-color-medium: #d4d0c8;
+	--background-color-dark: #808080;
+
+	// Border Colors (3D Bevel Reference)
+	--border-color-light: #ffffff;
+	--border-color-medium: #808080;
+	--border-color-dark: #404040;
+	--bevel-highlight: #dfdfdf;
+
+	// Spacing
+	--gap-sm: 6px;
+	--gap-md: 12px;
+	--gap-lg: 18px;
+	--gap-xl: 24px;
+
+	// Border Radius (Strictly Square)
+	--border-radius: 0px;
+	--border-radius-sm: 0px;
+	--border-radius-md: 0px;
+	--border-radius-lg: 0px;
+	--border-radius-xl: 0px;
+	--border-radius-full: 0px;
+
+	// Shadows (Classic Hard Bevel Only)
+	--shadow-sm: none;
+	--shadow-md: 2px 2px 0px #000000;
+	--shadow-lg: 3px 3px 0px #000000;
+	--shadow-xl: 4px 4px 0px #000000;
+
+	// Typography
+	--font-size-xs: 11px;
+	--font-size-sm: 12px;
+	--font-size-md: 13px;
+	--font-size-lg: 15px;
+	--font-size-xl: 18px;
+	--font-weight-normal: 400;
+	--font-weight-medium: 400;
+	--font-weight-semibold: 700;
+	--font-weight-bold: 700;
+	--font-family: 'MS Sans Serif', 'Tahoma', 'Arial', sans-serif;
+	--font-family-mono: 'Courier New', monospace;
+
+	// Text & Link Styles
+	--text-color: var(--font-color-primary);
+	--header-color: var(--font-color-heading);
+	--link-color: #0000ff;
+	--link-hover-color: #800080;
+
+	// Transitions (Instant Retro Feel)
+	--transition-fast: 0s;
+	--transition-normal: 0s;
+	--transition-slow: 0s;
+	--transition-bounce: 0s;
+
+	// Button-specific (Classic Raised Gray with 3D Bevel)
+	--button-border-radius: 0px;
+	--button-border-style: solid;
+	--button-border-width: 2px;
+	--button-border-color: var(--border-color-light) var(--border-color-dark) var(--border-color-dark) var(--border-color-light);
+	--button-active-border-color: var(--border-color-dark) var(--border-color-light) var(--border-color-light) var(--border-color-dark);
+	--button-shadow: inset 1px 1px 0 var(--bevel-highlight), inset -1px -1px 0 var(--border-color-medium);
+	--button-active-shadow: inset 1px 1px 0 var(--border-color-medium), inset -1px -1px 0 var(--bevel-highlight);
+	--button-active-transform: translate(1px, 1px);
+	--button-focus-outline: 1px dotted var(--neutral-900);
+	--button-focus-outline-offset: -4px;
+	--button-font-size-sm: var(--font-size-sm);
+	--button-font-size-md: var(--font-size-md);
+	--button-font-size-lg: var(--font-size-lg);
+
+	--button-bg-default: #c0c0c0;
+	--button-text-default: #000000;
+	--button-hover-bg-default: #d4d0c8;
+	--button-hover-text-default: #000000;
+
+	--button-bg-primary: #000080;
+	--button-text-primary: #ffffff;
+	--button-hover-bg-primary: #1084d0;
+	--button-hover-text-primary: #ffffff;
+
+	--button-bg-success: #008000;
+	--button-text-success: #ffffff;
+	--button-hover-bg-success: #009900;
+	--button-hover-text-success: #ffffff;
+
+	--button-bg-warning: #c0c000;
+	--button-text-warning: #000000;
+	--button-hover-bg-warning: #dfdf00;
+	--button-hover-text-warning: #000000;
+
+	--button-bg-danger: #cc0000;
+	--button-text-danger: #ffffff;
+	--button-hover-bg-danger: #e60000;
+	--button-hover-text-danger: #ffffff;
+
+	--button-bg-info: #008080;
+	--button-text-info: #ffffff;
+	--button-hover-bg-info: #009999;
+	--button-hover-text-info: #ffffff;
+
+	--button-bg-light: #d4d0c8;
+	--button-text-light: #000000;
+	--button-hover-bg-light: #e4e0d8;
+	--button-hover-text-light: #000000;
+
+	--button-bg-dark: #404040;
+	--button-text-dark: #ffffff;
+	--button-hover-bg-dark: #606060;
+	--button-hover-text-dark: #ffffff;
+
+	// Input (Sunken White Well)
+	--input-bg: #ffffff;
+	--input-border-radius: 0px;
+	--input-border-color: #808080;
+	--input-border: 2px solid var(--input-border-color);
+	--input-shadow: inset 1px 1px 0 var(--border-color-dark), inset -1px -1px 0 var(--bevel-highlight);
+	--input-hover-border-color: var(--border-color-medium);
+	--input-focus-border-color: var(--border-color-medium);
+	--input-focus-shadow: inset 1px 1px 0 var(--border-color-dark), inset -1px -1px 0 var(--bevel-highlight);
+	--input-height: 28px;
+	--input-min-width: 120px;
+
+	// Table
+	--table-border-color: #808080;
+	--table-header-bg: #c0c0c0;
+	--table-header-color: #000000;
+	--table-row-bg: #ffffff;
+	--table-row-alt-bg: #f0f0f0;
+	--table-row-hover: #d6e4f0;
+	--table-row-hover-bg: #d6e4f0;
+	--table-row-selected: #000080;
+	--table-row-selected-bg: #000080;
+	--table-row-selected-text: #ffffff;
+	--table-row-text-color: #000000;
+
+	// Panel & Modals (Classic Beveled Window with Navy/Teal Titlebar)
+	--panel-bg-default: #c0c0c0;
+	--panel-border-style: solid;
+	--panel-border-width: 2px;
+	--panel-border-color: var(--border-color-light) var(--border-color-dark) var(--border-color-dark) var(--border-color-light);
+	--panel-header-bg: linear-gradient(90deg, var(--primary-500), #1084d0);
+	--panel-header-color: var(--font-color-light);
+	--panel-header-bg-default: #000080;
+	--panel-footer-bg-default: #c0c0c0;
+
+	// Checkbox
+	--checkbox-bg: #ffffff;
+	--checkbox-checked-bg: #000080;
+	--checkbox-border-color: #808080;
+
+	// Overlays & Backdrops
+	--component-overlay-bg: rgba(192, 192, 192, 0.7);
+	--table-overlay-bg: var(--component-overlay-bg);
+	--modal-overlay-bg: rgba(0, 0, 0, 0.35);
+
+	// Layout Variables
+	--layout-header-height: 44px;
+	--layout-header-bg: #c0c0c0;
+	--layout-sidebar-width: 220px;
+	--layout-sidebar-bg: #d4d0c8;
+	--layout-content-bg: #c0c0c0;
+
+	// Calendar Range
+	--calendar-range-bg: #000080;
+	--calendar-range-color: #ffffff;
+	--calendar-range-hover-bg: #1084d0;
+}

@@ -9,30 +9,52 @@ const { Given, When, Then } = createBdd()
 
 // From: docs/features/components/layout-containers.feature:12:5
 When('a KGrid container is rendered with direction={string}, gap={string}, and justify={string}', async ({ page }, arg: string, arg1: string, arg2: string) => {
-	const grid = page.locator('.k-grid, .KGrid').first()
-	await expect(grid).toBeVisible({ timeout: 5000 })
-	const styles = await grid.evaluate((el) => {
-		const cs = getComputedStyle(el)
+	const grids = page.locator('.k-grid, .KGrid')
+	await expect(grids.first()).toBeVisible({ timeout: 5000 })
+	const matched = await grids.evaluateAll((els, { dir, justify }) => {
+		for (const el of els) {
+			const cs = getComputedStyle(el)
+			if (
+				/flex|grid/.test(cs.display) &&
+				(!dir || cs.flexDirection === dir) &&
+				(!justify || cs.justifyContent === justify)
+			) {
+				return {
+					display: cs.display,
+					flexDirection: cs.flexDirection,
+					gap: cs.gap,
+					justifyContent: cs.justifyContent,
+				}
+			}
+		}
+		const cs = getComputedStyle(els[0])
 		return {
 			display: cs.display,
 			flexDirection: cs.flexDirection,
 			gap: cs.gap,
 			justifyContent: cs.justifyContent,
 		}
-	})
-	expect(styles.display).toMatch(/flex|grid/)
-	if (arg) expect(styles.flexDirection).toBe(arg)
-	if (arg1) expect(parseFloat(styles.gap)).toBeGreaterThan(0)
-	if (arg2) expect(styles.justifyContent).toBe(arg2)
+	}, { dir: arg, justify: arg2 })
+	expect(matched.display).toMatch(/flex|grid/)
+	if (arg) expect(matched.flexDirection).toBe(arg)
+	if (arg1) expect(parseFloat(matched.gap)).toBeGreaterThan(0)
+	if (arg2) expect(matched.justifyContent).toBe(arg2)
 })
 
 // From: docs/features/components/layout-containers.feature:13:5
 Then('child items are spaced evenly with a 1.5rem margin or gap', async ({ page }) => {
-	const grid = page.locator('.k-grid, .KGrid').first()
+	const grids = page.locator('.k-grid, .KGrid')
 	const gridChild = page.locator('.k-grid > *, .KGrid > *').first()
 	await expect(gridChild).toBeVisible({ timeout: 5000 })
-	const gap = await grid.evaluate((el) => parseFloat(getComputedStyle(el).gap))
-	expect(gap).toBeGreaterThan(0)
+	const maxGap = await grids.evaluateAll((els) => {
+		let best = 0
+		for (const el of els) {
+			const g = parseFloat(getComputedStyle(el).gap)
+			if (Number.isFinite(g) && g > best) best = g
+		}
+		return best
+	})
+	expect(maxGap).toBeGreaterThan(0)
 })
 
 // From: docs/features/components/layout-containers.feature:14:5

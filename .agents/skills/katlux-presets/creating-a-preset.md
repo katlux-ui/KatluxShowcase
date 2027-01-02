@@ -1,6 +1,6 @@
 # Creating a Custom Katlux Preset from Scratch
 
-This guide details how to create and maintain a custom preset in a Katlux project from scratch, covering both **project-level presets** (in a Nuxt application) and **reusable standalone npm preset packages**.
+This guide details how to create and maintain a custom preset in a Katlux project from scratch, covering both **project-level presets** (in Vue 3 + Vite or Nuxt applications) and **reusable standalone npm preset packages**.
 
 ---
 
@@ -55,7 +55,7 @@ presets/
 ```
 
 > [!NOTE]
-> `@katlux/toolkit` **automatically discovers and injects** stylesheets found in `presets/<preset-name>/assets/css-variables.scss` (or `.css`). No manual import in `nuxt.config.ts` is required.
+> `@katlux/toolkit` (Nuxt) and `katlux()` (Vite) **automatically discover and inject** stylesheets found in `presets/<preset-name>/assets/css-variables.scss` (or `.css`), including `src/presets/` and `app/presets/`. No manual config import is required.
 
 ---
 
@@ -262,13 +262,13 @@ const colSpan = computed(() => (props.visibleFields || props.dpFields || []).len
 
 ---
 
-## 6. Step 3: Registering & Activating the Preset (`app.config.ts`)
+## 6. Step 3: Registering & Activating the Preset (`app.config.ts` / `createKatlux()`)
 
-Enable your preset in your project's `app.config.ts`:
+Enable your preset in your project's `app.config.ts` (Nuxt) or `createKatlux({ katluxToolkit })` in `src/main.ts` (standalone Vue 3 — same config shape). Switch presets at runtime in either framework with `useKatluxPreset()`:
 
 ### A. When Based on Another Preset (e.g. `modern`)
 ```typescript
-// app.config.ts
+// Nuxt: app.config.ts
 export default defineAppConfig({
   katluxToolkit: {
     presetList: [
@@ -280,6 +280,19 @@ export default defineAppConfig({
     activePreset: ['my-brand', 'modern']
   }
 })
+
+// Standalone Vue 3: src/main.ts
+app.use(createKatlux({
+  presets: [modern()],
+  katluxToolkit: {
+    presetList: [
+      { name: 'Default', value: 'default' },
+      { name: 'Modern', value: 'modern' },
+      { name: 'My Brand', value: ['my-brand', 'modern'] }
+    ],
+    activePreset: ['my-brand', 'modern']
+  }
+}))
 ```
 
 ### B. When Standalone (Direct Fallback to `default`)
@@ -335,8 +348,19 @@ export default defineNuxtPlugin(() => {
 })
 ```
 
-### 3. Nuxt Module (`src/module.ts`)
-Inject the stylesheet and register the runtime plugin:
+### 3. Nuxt Module (`src/module.ts`) & Standalone Vue 3 / Vite Entries (`src/vite.ts`, `src/vue.ts`)
+Export `"."` (Nuxt module), `"./vite"` (returning `IKatluxVitePreset`), and `"./vue"` (returning `IKatluxVuePreset`) from `package.json` so your preset works in both Nuxt 3 and standalone Vue 3 + Vite without requiring `@nuxt/kit` in CSR apps:
+
+```typescript
+// src/vue.ts
+import type { IKatluxVuePreset } from '@katlux/toolkit/types'
+import { corpComponentLoaders } from './runtime/loaders'
+
+export function corp(): IKatluxVuePreset {
+  return { name: 'corp', loaders: corpComponentLoaders }
+}
+export default corp
+```
 
 ```typescript
 import { defineNuxtModule, createResolver, addPlugin } from '@nuxt/kit'
@@ -361,9 +385,30 @@ export default defineNuxtModule({
 
 ---
 
+### 4. Build, Link & Verify (Local Workspace / Monorepo Packages)
+When adding a new preset package inside a monorepo workspace (before running `nuxt build` or `npm run build:showcase`):
+
+```bash
+# 1. Build the new preset package
+npm run build -w @my-org/katlux-preset-corp
+
+# 2. Link the new workspace package so Nuxt/Vite can resolve it
+npm install
+
+# 3. Build the consuming app / showcase
+npm run build:showcase
+```
+
+> [!IMPORTANT]
+> Skipping `npm install` after creating a new workspace preset package causes Nuxt module resolution to fail with `Could not load <package-name>. Is it installed?`.
+
+---
+
 ## 8. Best Practices Checklist
 
 - [ ] **Do not copy entire base presets**: Only write tokens you intend to customize. Let uncustomized tokens fall back.
 - [ ] **Scope to `[data-preset~="name"]`**: Avoid unscoped root styles or `!important`.
+- [ ] **Prefer shared tokens over global selector overrides in `index.scss`**: Customize buttons, panels, and inputs via `--button-*`, `--panel-*`, and `--input-*` tokens in `css-variables.scss` so preset stacking (e.g., `['flat', 'old-school']`) cascades cleanly without specificity ties or style bleed.
+- [ ] **Do not double-dilute panel opacity**: Keep `--panel-bg-default` a solid color (e.g. `#ffffff`) when using `--panel-bg-opacity` (e.g. `0.65`), because `KPanel` mixes them with `color-mix()`.
 - [ ] **Preserve logic and props**: When overriding a component template, maintain the props and slot signatures exposed by the component logic layer.
 - [ ] **Persist dynamic UI state externally**: Switching presets with structural component overrides causes container unmounting; keep transient state (active tabs, table selections) in Pinia or URL query params.

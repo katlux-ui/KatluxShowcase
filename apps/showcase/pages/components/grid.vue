@@ -7,7 +7,7 @@ KTabs
 		ShowcaseViewer(title="Responsive Flex Grid")
 			template(#showcase)
 				KGrid(align="stretch" direction="column")
-					KGrid(align="stretch" flexChild=true)
+					KGrid(align="stretch" flexChild=true justify="space-between")
 						KPanel content1asdasdasdasd
 						KPanel content1asdasd
 						KPanel content1sdasdasd

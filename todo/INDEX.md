@@ -10,15 +10,19 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `[TASK-006]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers`, `@katlux/toolkit` | WebSocket / SSE Real-time Reactive Provider & Tag Broadcast Architecture | [TASK-006](tasks/TASK-006-websocket-sse-reactive-provider.md) |
 | `[TASK-008]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/presets`, `@katlux/showcase` | Preset Visual Playground & Live Token Export | [TASK-008](tasks/TASK-008-preset-visual-playground.md) |
-| `[TASK-011]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/presets` | Investigation: Standalone Vue 3 Support Without Nuxt (CSR-Only, No SSR) | [TASK-011](tasks/TASK-011-standalone-vue3-support.md) |
 | `[TASK-013]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/providers` | Server-Side Distributed Cache Integrations (Redis, Key-Value DB, Nitro Unstorage) | [TASK-013](tasks/TASK-013-distributed-cache-integrations.md) |
+| `[TASK-013-01]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Extend cache types, enum, and CacheProviderFactory for Redis and Unstorage | [TASK-013-01](tasks/TASK-013-01-extend-cache-types-enum-and-cacheproviderfactory-for-redis-and-u.md) |
+| `[TASK-013-02]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Implement CRedisCache distributed cache adapter | [TASK-013-02](tasks/TASK-013-02-implement-crediscache-distributed-cache-adapter.md) |
+| `[TASK-013-03]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Implement CUnstorageCache adapter for Nitro unstorage | [TASK-013-03](tasks/TASK-013-03-implement-cunstoragecache-adapter-for-nitro-unstorage.md) |
+| `[TASK-013-04]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Build and maintain distributed cache testing structure (contract suite, fakes, opt-in Redis integration) | [TASK-013-04](tasks/TASK-013-04-build-and-maintain-distributed-cache-testing-structure-contract.md) |
+| `[TASK-013-05]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Document distributed cache providers in showcase docs, MCP manifests, and skills | [TASK-013-05](tasks/TASK-013-05-document-distributed-cache-providers-in-showcase-docs-mcp-manife.md) |
 | `[TASK-020]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | KDatatable Built-in Interactive Column Sorting UI (Single & Multi-Sort with Baseline State) | [TASK-020](tasks/TASK-020-datatable-column-sorting-ui.md) |
 | `[TASK-021]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | KDatatable Mobile Responsive Card / Stacked Layout Mode | [TASK-021](tasks/TASK-021-datatable-mobile-card-layout.md) |
 | `[TASK-022]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit`, `@katlux/preset-modern` | KDatatable Mobile Master-Detail & Expandable Row Details Mode | [TASK-022](tasks/TASK-022-datatable-expandable-row-details.md) |
 | `[TASK-064]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/toolkit`, `@katlux/providers` | Service-Agnostic Map Component (`<KMap>`) & Provider Architecture (`AMapProvider`) | [TASK-064](tasks/TASK-064-agnostic-map-component-and-provider-architecture.md) |
 | `[TASK-065]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/toolkit` | Universal Video Player Component (`<KVideo>`) & Streaming Architecture | [TASK-065](tasks/TASK-065-kvideo-component-and-streaming-architecture.md) |
 | `[TASK-066]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/toolkit`, `@katlux/providers` | WebRTC Real-Time Media Composable (`useWebRTC`) & Zero-Trust E2EE Stream Encryption | [TASK-066](tasks/TASK-066-webrtc-composable-and-e2ee-stream-encryption.md) |
-| `[TASK-067]` | `[ ] TODO` | `v0.4.0-alpha` | `@katlux/presets`, `apps/showcase` | New Presets Suite: Glassmorphic, Old-School, and Flat | [TASK-067](tasks/TASK-067-new-presets-glassmorphic-old-school-flat.md) |
+| `[TASK-067]` | `[~] IN PROGRESS` | `v0.4.0-alpha` | `@katlux/presets`, `apps/showcase` | New Presets Suite: Glassmorphic, Old-School, and Flat | [TASK-067](tasks/TASK-067-new-presets-glassmorphic-old-school-flat.md) |
 | `[TASK-068]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit`, `apps/showcase` | KIcon Multi-Color Brand Icons & Dynamic Component Support | [TASK-068](tasks/TASK-068-kicon-brand-icons-and-component-support.md) |
 | `[TASK-069]` | `[ ] TODO` | `v0.3.0-alpha` | `@katlux/toolkit` | KGantt Mouse Drag-to-Pan (Move Timeline by Mouse Drag When Zoomed) | [TASK-069](tasks/TASK-069-kgantt-mouse-drag-to-pan-timeline.md) |
 | `[TASK-070]` | `[ ] TODO` | `v0.3.0-alpha` | `apps/showcase` | Add Script Setup Sections to Component Examples Across Showcase Docs | [TASK-070](tasks/TASK-070-showcase-docs-add-script-sections-to-examples.md) |
@@ -42,8 +46,8 @@
 | `[TASK-254-02]` | `[ ] TODO` | `v0.6.0-alpha` | `@katlux/providers` | Add PWA persistent storage, quota resilience, and cold-start E2EE cache handling in CacheProvider | [TASK-254-02](tasks/TASK-254-02-add-pwa-persistent-storage-quota-resilience-and-cold-start-e2ee.md) |
 | `[TASK-254-03]` | `[ ] TODO` | `v0.6.0-alpha` | `@katlux/providers` | Add Service Worker Background Sync bridge and multi-tab queue sync in RequestQueue | [TASK-254-03](tasks/TASK-254-03-add-service-worker-background-sync-bridge-and-multi-tab-queue-sy.md) |
 | `[TASK-255]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Research: Pluggable issue tracker gateway and custom company API plugins in workflow MCP | [TASK-255](tasks/TASK-255-research-plugin-adapter-system-for-external-issue-trackers-and-3.md) |
-| `[TASK-278]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Fetch encrypted candidate-verification refill pages in parallel in server data providers | [TASK-278](tasks/TASK-278-fetch-encrypted-candidate-verification-refill-pages-in-parallel.md) |
-| `[TASK-279]` | `[ ] TODO` | `post-opensource` | docs | Document negated-search performance characteristics on encrypted fields (MCP, showcase pages, skills) | [TASK-279](tasks/TASK-279-document-negated-search-performance-characteristics-on-encrypted.md) |
+| `[TASK-278]` | `[x] CLOSED` | `post-opensource` | `@katlux/providers` | Fetch encrypted candidate-verification refill pages in parallel in server data providers | [TASK-278](tasks/TASK-278-fetch-encrypted-candidate-verification-refill-pages-in-parallel.md) |
+| `[TASK-279]` | `[x] CLOSED` | `post-opensource` | docs | Document negated-search performance characteristics on encrypted fields (MCP, showcase pages, skills) | [TASK-279](tasks/TASK-279-document-negated-search-performance-characteristics-on-encrypted.md) |
 | `[TASK-280]` | `[ ] TODO` | `post-opensource` | Showcase docs | Add live example for approximate row counts and candidate verification on server-side provider docs | [TASK-280](tasks/TASK-280-add-live-example-for-approximate-row-counts-and-candidate-verifi.md) |
 | `[TASK-282]` | `[ ] TODO` | `post-opensource` | Documentation | Document key creation, protection, usage and cache safety | [TASK-282](tasks/TASK-282-document-key-creation-protection-usage-and-cache-safety.md) |
 | `[TASK-282-01]` | `[ ] TODO` | `post-opensource` | MCP manifests | Add key and cache safety guidance to MCP manifests | [TASK-282-01](tasks/TASK-282-01-add-key-and-cache-safety-guidance-to-mcp-manifests.md) |
@@ -52,12 +56,11 @@
 | `[TASK-283]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Resolve locale ambiguity of single-separator numbers (1.234 vs 1,234) in shared numeric parser | [TASK-283](tasks/TASK-283-resolve-locale-ambiguity-of-single-separator-numbers-1-234-vs-1.md) |
 | `[TASK-284]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Add permanent regression tests for bucketing and verification numeric parsing parity | [TASK-284](tasks/TASK-284-add-permanent-regression-tests-for-bucketing-and-verification-nu.md) |
 | `[TASK-289]` | `[ ] TODO` | `post opensource` | `@katlux/providers` | Introduce shared coded error class for EncryptionProvider | [TASK-289](tasks/TASK-289-introduce-shared-coded-error-class-for-encryptionprovider.md) |
-| `[TASK-292]` | `[ ] TODO` | `post opensource` | `@katlux/providers` | Audit null filter rewriting (== null, != null, in/nin with null) in rewriteEncryptedFilters | [TASK-292](tasks/TASK-292-audit-null-filter-rewriting-null-null-in-nin-with-null-in-rewrit.md) |
+| `[TASK-292]` | `[x] CLOSED` | `post opensource` | `@katlux/providers` | Audit null filter rewriting (== null, != null, in/nin with null) in rewriteEncryptedFilters | [TASK-292](tasks/TASK-292-audit-null-filter-rewriting-null-null-in-nin-with-null-in-rewrit.md) |
 | `[TASK-293]` | `[ ] TODO` | `post opensource` | showcase server | Review null semantics in the showcase encrypted data endpoint filter evaluator | [TASK-293](tasks/TASK-293-review-null-semantics-in-the-showcase-encrypted-data-endpoint-fi.md) |
 | `[TASK-294]` | `[ ] TODO` | `post opensource` | `@katlux/providers` | Add permanent search-index performance regression test (time, tokens, memory) and run providers test and check gate | [TASK-294](tasks/TASK-294-add-permanent-search-index-performance-regression-test-time-toke.md) |
 | `[TASK-298]` | `[ ] TODO` | `post-opensource` | `@katlux/showcase` | Investigate and reduce oversized client chunks in showcase build | [TASK-298](tasks/TASK-298-investigate-and-reduce-oversized-client-chunks-in-showcase-build.md) |
 | `[TASK-299]` | `[ ] TODO` | `post-opensource` | `@katlux/showcase` | Clean up unconfigured google-fonts module warning in showcase | [TASK-299](tasks/TASK-299-clean-up-unconfigured-google-fonts-module-warning-in-showcase.md) |
-| `[TASK-300]` | `[ ] TODO` | `opensource-announcements` | Release pipeline and showcase site | Open-source launch: verify public links, publish release, and post announcements | [TASK-300](tasks/TASK-300-open-source-launch-verify-public-links-publish-release-and-post.md) |
 | `[TASK-302]` | `[ ] TODO` | `post-opensource` | `@katlux/providers` | Align CFlatClientDataProvider batchProgress with cumulative fetched count and evaluate sparse array copying under maxCachedBatches eviction | [TASK-302](tasks/TASK-302-align-cflatclientdataprovider-batchprogress-with-cumulative-fetc.md) |
 | `[TASK-303]` | `[ ] TODO` | `post-opensource` | `@katlux/toolkit` | Umbrella: Support subtree-level unselectedRows exclusions for large tree parent selections | [TASK-303](tasks/TASK-303-umbrella-support-subtree-level-unselectedrows-exclusions-for-lar.md) |
 | `[TASK-303-01]` | `[ ] TODO` | `post-opensource` | `@katlux/toolkit` | Implement subtree-level unselectedRows exclusions in treeSelectionHelpers and useVirtualDataset | [TASK-303-01](tasks/TASK-303-01-implement-subtree-level-unselectedrows-exclusions-in-treeselecti.md) |
@@ -73,7 +76,11 @@
 | `[TASK-311]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-helper` | Raise @katlux/mcp-helper coverage thresholds | [TASK-311](tasks/TASK-311-raise-katlux-mcp-helper-coverage-thresholds.md) |
 | `[TASK-312]` | `[ ] TODO` | `post-opensource` | `@katlux/mcp-workflow` | Raise @katlux/mcp-workflow branch coverage threshold | [TASK-312](tasks/TASK-312-raise-katlux-mcp-workflow-branch-coverage-threshold.md) |
 | `[TASK-313]` | `[ ] TODO` | `post-opensource` | `apps/showcase` | Add real interactive TaskRecorder playground to `/home/getting-started` | [TASK-313](tasks/TASK-313-add-real-interactive-taskrecorder-playground-to-home-getting-sta.md) |
-| `[TASK-318]` | `[x] CLOSED` | `post-opensource` | `apps/showcase` | Create "Why Katlux" Showcase Page (/home/why-katlux) | [TASK-318](tasks/TASK-318-create-why-katlux-showcase-page-home-why-katlux.md) |
+| `[TASK-319]` | `[x] CLOSED` | `TBD` | `apps/showcase` | Replace Header Preset Combobox with Arbitrary Preset Stack Selector Modal | [TASK-319](tasks/TASK-319-replace-header-preset-combobox-with-arbitrary-preset-stack-selec.md) |
+| `[TASK-320]` | `[x] CLOSED` | `TBD` | `@katlux/block-charts` (`packages/katlux-block-charts/**`), `@katlux/block-ecommerce` | Refactor Block Packages to Support Preset Component Overrides via usePresetComponent | [TASK-320](tasks/TASK-320-refactor-block-packages-to-support-preset-component-overrides-vi.md) |
+| `[TASK-321]` | `[~] IN PROGRESS` | `TBD` | `packages/*` & `apps/showcase` | Publish new version: npm package and showcase application | [TASK-321](tasks/TASK-321-publish-new-version-npm-package-and-showcase-application.md) |
+| `[TASK-322]` | `[x] CLOSED` | `TBD` | `apps/showcase` | Fix empty sidebar grid column on showcase community page | [TASK-322](tasks/TASK-322-fix-empty-sidebar-grid-column-on-showcase-community-page.md) |
+| `[TASK-323]` | `[ ] TODO` | `TBD` | `@katlux/toolkit` | Adopt Vue 3.3+ generic v-model typing (strictTemplates support) across Katlux components | [TASK-323](tasks/TASK-323-adopt-vue-3-3-generic-v-model-typing-stricttemplates-support-acr.md) |
 
 ---
 
@@ -81,7 +88,7 @@
 
 | ID | Priority | Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- |
-| `[BUG-134]` | P3 (Low) | `scripts/ai-build.mjs` | Fix box-drawing line filtering in ai-build.mjs warning extractor | [BUG-134](tasks/BUG-134-fix-box-drawing-line-filtering-in-ai-build-mjs-warning-extractor.md) |
+| *(None)* | — | — | — | — |
 
 ---
 
@@ -89,10 +96,7 @@
 
 | ID | Priority | Package | Title | Spec File |
 | :--- | :--- | :--- | :--- | :--- |
-| `[DEBT-063]` | P2 (Medium) | `@katlux/providers` | Break CKeyManager and keyRekeying circular import | [DEBT-063](tasks/DEBT-063-break-ckeymanager-and-keyrekeying-circular-import.md) |
-| `[DEBT-064]` | P2 (Medium) | `@katlux/providers` | Break reencrypt modules circular import via barrel index | [DEBT-064](tasks/DEBT-064-break-reencrypt-modules-circular-import-via-barrel-index.md) |
-| `[DEBT-065]` | P2 (Medium) | `@katlux/toolkit` | Resolve preset contract cross-check warnings for v-model emits and KRadiobox model prop | [DEBT-065](tasks/DEBT-065-resolve-preset-contract-cross-check-warnings-for-v-model-emits-a.md) |
-| `[DEBT-066]` | P3 (Low) | Workspace package build configs | Resolve mixed named and default export Rollup warnings in unbuild bundles | [DEBT-066](tasks/DEBT-066-resolve-mixed-named-and-default-export-rollup-warnings-in-unbuil.md) |
+| *(None)* | — | — | — | — |
 
 ---
 

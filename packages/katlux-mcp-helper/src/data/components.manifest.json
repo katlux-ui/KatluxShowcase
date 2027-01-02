@@ -382,6 +382,46 @@
     ],
     "example": "<template lang=\"pug\">\nKBarChart(\n  :dataProvider=\"salesProvider\"\n  categoryField=\"quarter\"\n  valueField=\"total\"\n  groupField=\"channel\"\n  orientation=\"vertical\"\n  mode=\"clustered\"\n  :zoomable=\"true\"\n  xAxisTitle=\"Quarter\"\n  yAxisTitle=\"Sales ($)\"\n)\n</template>\n\n<script setup lang=\"ts\">\nconst salesProvider = new CFlatClientDataProvider({ pageSize: -1 })\nsalesProvider.setData([\n  { quarter: 'Q1', total: 42000, channel: 'Online' },\n  { quarter: 'Q2', total: 51000, channel: 'Online' },\n  { quarter: 'Q1', total: 28000, channel: 'Retail' },\n  { quarter: 'Q2', total: 33000, channel: 'Retail' }\n])\n</script>"
   },
+  "KBaseLink": {
+    "name": "KBaseLink",
+    "description": "KBaseLink component",
+    "category": "navigation",
+    "props": [
+      {
+        "name": "to",
+        "type": "string | Record<string, unknown>",
+        "default": "undefined",
+        "description": "Internal route path or Vue Router location object"
+      },
+      {
+        "name": "href",
+        "type": "string",
+        "default": "undefined",
+        "description": "Destination path or external URL"
+      },
+      {
+        "name": "target",
+        "type": "string",
+        "default": "undefined",
+        "description": "Link target attribute (e.g. '_blank')"
+      },
+      {
+        "name": "rel",
+        "type": "string",
+        "default": "undefined",
+        "description": "Link relationship attribute (e.g. 'noopener')"
+      },
+      {
+        "name": "external",
+        "type": "boolean",
+        "default": "false",
+        "description": "Forces native <a> rendering even for relative paths"
+      }
+    ],
+    "slots": [],
+    "events": [],
+    "example": "KBaseLink"
+  },
   "KBulkActions": {
     "name": "KBulkActions",
     "description": "Container for performing operations on multiple selected rows.",
@@ -473,7 +513,7 @@
         "name": "href",
         "type": "string",
         "default": "undefined",
-        "description": "Renders as <a> tag if provided"
+        "description": "Renders via KBaseLink (NuxtLink / RouterLink for internal routes, native <a> for external URLs or router-less Vue apps)"
       }
     ],
     "slots": [],

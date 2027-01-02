@@ -1,6 +1,6 @@
 ---
 name: katlux-config
-description: Katlux Toolkit project configuration, development standards, and installable packages reference. Use this skill when setting up nuxt.config.ts, app.config.ts, or when you need to know which packages to install.
+description: Katlux Toolkit project configuration, development standards, and installable packages reference. Use this skill when setting up standalone Vue 3 + Vite (vite.config.ts, main.ts with createKatlux), Nuxt 3 (nuxt.config.ts, app.config.ts), reviewing Nuxt-vs-Vue differences, or installing packages.
 ---
 
 # Katlux Toolkit: Project Configuration & Development Standards
@@ -22,6 +22,103 @@ description: Katlux Toolkit project configuration, development standards, and in
 
 ---
 
+## Standalone Vue 3 + Vite Installation & Configuration
+
+Katlux runs as a first-class library in **standalone Vue 3 + Vite (CSR)** apps with Nuxt-parity `.vue` DX (zero-import `K*` components, composables, `@katlux/providers` classes/enums, generated TypeScript declarations, SCSS mixins, and local `presets/` auto-discovery).
+
+### 1. Install Packages
+
+```bash
+npm install @katlux/toolkit@alpha @katlux/providers@alpha
+# Optional presets, blocks & AI MCP helper
+npm install @katlux/preset-modern@alpha @katlux/preset-dark@alpha @katlux/block-charts@alpha @katlux/block-ecommerce@alpha
+npm install -D @katlux/mcp-helper@alpha
+# Optional: if your own SFCs use <template lang="pug"> or SCSS
+npm install -D pug sass
+```
+
+### 2. Configure `vite.config.ts`
+
+```typescript
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import katlux from '@katlux/toolkit/vite'
+import modern from '@katlux/preset-modern/vite'
+import dark from '@katlux/preset-dark/vite'
+import charts from '@katlux/block-charts/vite'
+import ecommerce from '@katlux/block-ecommerce/vite'
+
+export default defineConfig({
+	plugins: [
+		vue(),
+		katlux({
+			presets: [modern(), dark()],
+			blocks: [charts(), ecommerce()],
+			// Optional overrides (defaults shown):
+			// presetsDir: 'presets',               // auto-discovers presets/ or src/presets/
+			// srcDir: 'src',
+			// dts: 'src/katlux-auto-imports.d.ts', // set false to disable
+			// globalComponents: false,             // set true for dynamic <component :is="'KButton'">
+			// autoImport: true,                    // auto-import K* components, composables & providers
+			// injectBaseCss: true,                 // imports default preset CSS automatically
+			// injectMixins: true,                  // injects Katlux SCSS mixins into SFC styles
+			// autoAiReference: false,              // opt-in .agents/skills/ sync on vite dev
+		}),
+	],
+})
+```
+
+### 3. Configure `src/main.ts` (`createKatlux`)
+
+`createKatlux()` accepts the exact same `katluxToolkit` and `katluxProviders` shape as Nuxt's `app.config.ts`. Register `vue-router` and `vue-i18n` **before** `createKatlux()` so `KBaseLink` resolves `<RouterLink>` and `useKatluxI18n()` auto-detects `$t`/`$i18n`:
+
+```typescript
+import { createApp } from 'vue'
+import { createKatlux } from '@katlux/toolkit/vue'
+import modern from '@katlux/preset-modern/vue'
+import dark from '@katlux/preset-dark/vue'
+import App from './App.vue'
+
+const app = createApp(App)
+
+app.use(createKatlux({
+	presets: [modern(), dark()],
+	katluxToolkit: {
+		presetList: [
+			{ name: 'Default', value: 'default' },
+			{ name: 'Modern', value: 'modern' },
+			{ name: 'Dark Mode', value: 'dark' },
+			{ name: 'Dark over Modern', value: ['dark', 'modern'] },
+		],
+		activePreset: ['dark', 'modern'],
+	},
+	katluxProviders: {
+		locale: 'en-US',
+	},
+}))
+
+app.mount('#app')
+```
+
+Ensure `tsconfig.json` includes `src/**/*.d.ts` (or `src/katlux-auto-imports.d.ts`) so generated global types are picked up by `vue-tsc`.
+
+---
+
+## Nuxt 3 (SSR + Nitro) vs. Standalone Vue 3 (CSR) Differences
+
+Day-to-day `.vue` authoring, components, presets, blocks, client DataProviders, client caches, and 24 built-in locales work identically in both targets:
+
+| Concern | Standalone Vue 3 + Vite (CSR) | Nuxt 3 (SSR + Nitro) |
+| :--- | :--- | :--- |
+| **Config files** | `vite.config.ts` (`katlux()`) + `src/main.ts` (`createKatlux()`) | `nuxt.config.ts` + `app.config.ts` |
+| **Preset switching** | `useKatluxPreset()` (`{ activePreset, presetList, setPreset }`) | `useKatluxPreset()` (also synced with `useAppConfig()` & SSR state) |
+| **Link resolution (`KBaseLink` / `KButton`)** | `RouterLink` (with `vue-router`), custom `linkComponent`, or native `<a>` | `NuxtLink` (internal) or native `<a>` (external) |
+| **i18n (`useKatluxI18n`)** | Auto-detects `vue-i18n` (`$t`/`$i18n`) registered before `createKatlux()`, or explicit `i18n` option; 24 built-in locales | Auto-installs `@nuxtjs/i18n` (declare before `@katlux/toolkit` for custom locales); 24 built-in locales |
+| **AI skills auto-sync** | `katlux({ autoAiReference: true })` (default `false`) | `katluxToolkit: { autoAiReference: true }` (default `false`) |
+| **Server-only features** | **Not available (CSR-only):** no Nitro server routes, `SSR: true` hydration (`fetchWithSSR`/`getSSRData`), `CServerSessionCache`, `CNodeCryptoEncryptionProvider` (use `CWebCryptoEncryptionProvider`), or server-written `HttpOnly` `CCookieCache` | Full SSR + Nitro support |
+
+---
+
 ## `nuxt.config.ts`
 
 ```typescript
@@ -31,7 +128,7 @@ export default defineNuxtConfig({
 		// Module Options
 		// autoAiReference: Opt-in automatic sync of AI skill references to .agents/skills/katlux-* during `nuxt dev`.
 		// Default is false (zero repository side-effects). Set to true to automatically sync skills in dev mode,
-		// or initialize once on-demand via `npx @katlux/toolkit@alpha ai-init`.
+		// or initialize once on-demand via `npx @katlux/toolkit@alpha katlux-ai-init --all`.
 		autoAiReference: false, // Default is false (opt-in)
 	},
 	runtimeConfig: {
@@ -47,7 +144,7 @@ export default defineNuxtConfig({
 
 > [!NOTE]
 > **AI Skills Auto-Sync (`autoAiReference`)**:
-> By default, `autoAiReference` is `false` to ensure `nuxt dev` never creates unprompted files in consumer repositories. Set `katluxToolkit: { autoAiReference: true }` in `nuxt.config.ts` to automatically synchronize modular skill documentation to `.agents/skills/` during development with cryptographic hash protection (user-modified files are never overwritten). Alternatively, generate references and IDE configurations on demand via `npx @katlux/toolkit@alpha ai-init`.
+> By default, `autoAiReference` is `false` to ensure `nuxt dev` never creates unprompted files in consumer repositories. Set `katluxToolkit: { autoAiReference: true }` in `nuxt.config.ts` to automatically synchronize modular skill documentation to `.agents/skills/` during development with cryptographic hash protection (user-modified files are never overwritten). Alternatively, generate references and IDE configurations on demand via `npx @katlux/toolkit@alpha katlux-ai-init --all`.
 
 > [!NOTE]
 > `@katlux/toolkit` automatically installs `@nuxtjs/i18n` with a minimal English default if it is not already present in the consumer's `modules` array. Katlux components rely on `nuxtApp.$t` for all user-facing labels and ARIA strings. If you need custom locales or translation files, add `'@nuxtjs/i18n'` with your own configuration to `modules` **before** `'@katlux/toolkit'` and the toolkit will skip its default installation.
@@ -121,15 +218,15 @@ export default defineAppConfig({
 
 | Package Name | Current Version | Description | Installation Command |
 | --- | --- | --- | --- |
-| `@katlux/toolkit` | `0.1.1-alpha.153` | Core Nuxt module, UI toolkit, presets, and components | `npm install @katlux/toolkit@alpha` |
-| `@katlux/providers` | `0.1.1-alpha.140` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
-| `@katlux/preset-modern` | `0.1.1-alpha.127` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
-| `@katlux/preset-dark` | `0.1.1-alpha.58` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
-| `@katlux/block-charts` | `0.1.1-alpha.127` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
-| `@katlux/block-ecommerce` | `0.1.1-alpha.127` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
-| `@katlux/mcp-core` | `0.1.0-alpha.32` | Katlux-agnostic MCP server host, plugin auto-discovery loader, `katlux_batch`, and workspace introspection | `npm install -D @katlux/mcp-core@alpha` |
-| `@katlux/mcp-helper` | `0.1.0-alpha.32` | Katlux UI & DataProvider MCP plugin (automatically depends on `@katlux/mcp-core`) | `npm install -D @katlux/mcp-helper@alpha` |
-| `@katlux/mcp-workflow` | `0.1.0-alpha.32` | Optional Katlux-agnostic AI `todo/` task & workflow plugin for `@katlux/mcp-core` | `npm install -D @katlux/mcp-workflow@alpha` |
+| `@katlux/toolkit` | `0.2.0-alpha.0` | Core Vue 3 / Vite plugin (`./vite`, `./vue`) & Nuxt 3 module, UI components, composables, and default preset | `npm install @katlux/toolkit@alpha` |
+| `@katlux/providers` | `0.2.0-alpha.0` | Core data providers, client caching, and state structures | `npm install @katlux/providers@alpha` |
+| `@katlux/preset-modern` | `0.2.0-alpha.0` | Modern design preset and styling variables | `npm install @katlux/preset-modern@alpha` |
+| `@katlux/preset-dark` | `0.2.0-alpha.0` | Sleek Dark Mode design preset | `npm install @katlux/preset-dark@alpha` |
+| `@katlux/block-charts` | `0.2.0-alpha.0` | Pre-built charting block components | `npm install @katlux/block-charts@alpha` |
+| `@katlux/block-ecommerce` | `0.2.0-alpha.0` | Pre-built eCommerce block components | `npm install @katlux/block-ecommerce@alpha` |
+| `@katlux/mcp-core` | `0.2.0-alpha.0` | Katlux-agnostic MCP server host, plugin auto-discovery loader, `katlux_batch`, and workspace introspection | `npm install -D @katlux/mcp-core@alpha` |
+| `@katlux/mcp-helper` | `0.2.0-alpha.0` | Katlux UI & DataProvider MCP plugin (automatically depends on `@katlux/mcp-core`) | `npm install -D @katlux/mcp-helper@alpha` |
+| `@katlux/mcp-workflow` | `0.2.0-alpha.0` | Optional Katlux-agnostic AI `todo/` task & workflow plugin for `@katlux/mcp-core` | `npm install -D @katlux/mcp-workflow@alpha` |
 
 > [!NOTE]
 > Katlux packages are currently published under the `@alpha` tag on NPM. Always append `@alpha` or the specific version tag when adding dependencies.

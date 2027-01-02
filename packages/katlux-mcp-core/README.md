@@ -1,6 +1,6 @@
 # @katlux/mcp-core
 
-[![npm version](https://img.shields.io/badge/version-0.1.0--alpha.32-orange.svg)](https://www.npmjs.com/package/@katlux/mcp-core)
+[![npm version](https://img.shields.io/badge/version-0.2.0--alpha.0-orange.svg)](https://www.npmjs.com/package/@katlux/mcp-core)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 Katlux-agnostic Model Context Protocol (MCP) server host, plugin auto-discovery engine, and in-memory workspace introspection server for TypeScript, JavaScript, Vue, Nuxt, SQL, and Node projects.

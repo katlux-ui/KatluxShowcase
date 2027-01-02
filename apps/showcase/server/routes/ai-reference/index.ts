@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
 		{
 			name: 'katlux-config',
 			file: 'katlux-config/SKILL.md',
-			description: 'Project setup, `nuxt.config.ts`, `app.config.ts`, packages, dev workflow',
+			description: 'Standalone Vue 3 + Vite (`vite.config.ts`, `createKatlux()`), Nuxt 3 (`nuxt.config.ts`, `app.config.ts`), Nuxt-vs-Vue differences, packages, dev workflow',
 			whenToUse: 'Setting up the project, installing packages, monorepo commands',
 		},
 		{

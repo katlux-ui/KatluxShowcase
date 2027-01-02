@@ -1,6 +1,6 @@
 # @katlux/block-ecommerce
 
-[![npm version](https://img.shields.io/badge/version-0.1.1--alpha.127-orange.svg)](https://www.npmjs.com/package/@katlux/block-ecommerce)
+[![npm version](https://img.shields.io/badge/version-0.2.0--alpha.0-orange.svg)](https://www.npmjs.com/package/@katlux/block-ecommerce)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 
 Pre-built eCommerce UI block components for the Katlux UI toolkit, integrated with `@katlux/providers`.

@@ -1,6 +1,6 @@
 {
 	"name": "@katlux/preset-modern",
-	"version": "0.1.1-alpha.127",
+	"version": "0.2.0-alpha.0",
 	"description": "Modern default design preset and styling variables for Katlux components",
 	"author": "Katlux",
 	"license": "Apache-2.0",
@@ -32,6 +32,16 @@
 		".": {
 			"import": "./dist/module.mjs"
 		},
+		"./vue": {
+			"types": "./dist/vue.d.mts",
+			"import": "./dist/vue.mjs",
+			"require": "./dist/vue.cjs"
+		},
+		"./vite": {
+			"types": "./dist/vite.d.mts",
+			"import": "./dist/vite.mjs",
+			"require": "./dist/vite.cjs"
+		},
 		"./dist/runtime/assets/*": "./dist/runtime/assets/*",
 		"./types": {
 			"types": "./types.ts",
@@ -45,8 +55,19 @@
 		"**/*.sass"
 	],
 	"dependencies": {
-		"@katlux/toolkit": "^0.1.1-alpha.153",
+		"@katlux/toolkit": "^0.2.0-alpha.0"
+	},
+	"devDependencies": {
 		"@nuxt/kit": "^3.12.0"
+	},
+	"peerDependencies": {
+		"@nuxt/kit": "^3.12.0",
+		"vue": "^3.5.0"
+	},
+	"peerDependenciesMeta": {
+		"@nuxt/kit": {
+			"optional": true
+		}
 	},
 	"files": [
 		"dist",

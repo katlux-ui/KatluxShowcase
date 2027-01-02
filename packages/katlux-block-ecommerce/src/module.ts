@@ -26,11 +26,12 @@ export default defineNuxtModule<ModuleOptions>({
 		nuxt.options.alias['#block-ecommerce/*'] = resolve('./runtime/*')
 		nuxt.options.alias['@katlux/block-ecommerce/types'] = resolve('../types.ts')
 
-		// Add components directory
+		// Register only *.global.vue preset-aware wrappers (default *.vue files remain fallback targets)
 		addComponentsDir({
 			path: resolve('./runtime/components'),
 			pathPrefix: false,
 			prefix: '',
+			pattern: '**/*.global.vue',
 			extensions: ['vue'],
 			ignore: ['**/*.spec.*', '**/*.test.*'],
 			global: true

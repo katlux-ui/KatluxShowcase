@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { defineComponent } from 'vue'
+import { defineComponent, ref, nextTick } from 'vue'
 import KLayoutDefault from '#toolkit/presets/default/components/KLayout/KLayout.vue'
 
 describe('KLayout Component (Toolkit Unit Tests)', () => {
@@ -110,5 +110,79 @@ describe('KLayout Component (Toolkit Unit Tests)', () => {
 		expect(wrapper.find('.custom-tool').text()).toBe('Action')
 		expect(wrapper.find('main article').text()).toBe('Core App Content')
 		expect(wrapper.find('.custom-status').text()).toBe('Ready')
+	})
+
+	it('updates has-aside reactively when #aside slot is added or removed dynamically', async () => {
+		const showAside = ref(true)
+		const Host = defineComponent({
+			components: { KLayoutDefault },
+			setup() {
+				return { showAside }
+			},
+			template: `
+				<KLayoutDefault>
+					<template #header><div class="hdr">Header</div></template>
+					<template v-if="showAside" #aside><div class="sb">Sidebar</div></template>
+					<template #main><div class="mn">Main</div></template>
+				</KLayoutDefault>
+			`
+		})
+
+		const wrapper = mount(Host)
+		const layout = wrapper.find('.KLayout')
+		expect(layout.classes()).toContain('has-aside')
+		expect(layout.find('aside.KLayout__aside').exists()).toBe(true)
+
+		showAside.value = false
+		await nextTick()
+		expect(layout.classes()).not.toContain('has-aside')
+		expect(layout.find('aside.KLayout__aside').exists()).toBe(false)
+
+		showAside.value = true
+		await nextTick()
+		expect(layout.classes()).toContain('has-aside')
+		expect(layout.find('aside.KLayout__aside').exists()).toBe(true)
+	})
+
+	it('updates has-aside reactively through dynamic slot forwarding wrapper', async () => {
+		const showAside = ref(false)
+		const ForwardingWrapper = defineComponent({
+			components: { KLayoutDefault },
+			template: `
+				<KLayoutDefault>
+					<template v-for="(_, slot) in $slots" #[slot]="scope">
+						<slot :name="slot" v-bind="scope" />
+					</template>
+				</KLayoutDefault>
+			`
+		})
+		const Host = defineComponent({
+			components: { ForwardingWrapper },
+			setup() {
+				return { showAside }
+			},
+			template: `
+				<ForwardingWrapper>
+					<template #header><div class="hdr">Header</div></template>
+					<template v-if="showAside" #aside><div class="sb">Sidebar</div></template>
+					<template #main><div class="mn">Main</div></template>
+				</ForwardingWrapper>
+			`
+		})
+
+		const wrapper = mount(Host)
+		const layout = wrapper.find('.KLayout')
+		expect(layout.classes()).not.toContain('has-aside')
+		expect(layout.find('aside.KLayout__aside').exists()).toBe(false)
+
+		showAside.value = true
+		await nextTick()
+		expect(layout.classes()).toContain('has-aside')
+		expect(layout.find('aside.KLayout__aside').exists()).toBe(true)
+
+		showAside.value = false
+		await nextTick()
+		expect(layout.classes()).not.toContain('has-aside')
+		expect(layout.find('aside.KLayout__aside').exists()).toBe(false)
 	})
 })

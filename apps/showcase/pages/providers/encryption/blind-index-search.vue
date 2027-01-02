@@ -286,6 +286,59 @@ KTabs
 					li #[strong Off-Screen &amp; Page-Switch Eviction (#[code decryptedCache: false] default):] Switching pages, shifting the virtual scroll window, or unmounting evicts previous-page and off-screen decrypted rows from #[code deliveredRowsCache] and #[code deliveredIndexCache], re-decrypting on demand if scrolled back into view.
 					li #[strong Bounded LRU Retention (#[code decryptedCache: true]):] Opting in retains visited decrypted rows up to #[code maxDecryptedCacheSize] (default #[code 5000]) without evicting currently visible rows.
 					li #[strong Selection State Preservation:] Multi-page and virtual selection (#[code selectedRows], #[code selectAll], #[code unselectedRows], #[code isRowSelected]) stays accurate across page and window transitions without retaining unselected off-screen decrypted rows in the delivery cache.
+					li #[strong Server-Side Bounded Parallel Candidate Refills:] When server providers (#[code CFlatServerDataProvider], #[code CAPIFlatServerDataProvider], #[code CTreeServerDataProvider], #[code CAPITreeServerDataProvider]) verify candidate supersets (trigrams, range buckets, or negated filters rewritten to match-all), total refill pages per fill are capped by #[code maxCandidateRefillPages] (default #[code 3], hard cap #[code 20]). Cold-start requests fetch page 1 first to discover #[code serverRowCount]; subsequent offset-based refill pages run concurrently up to #[code candidateRefillConcurrency] (default #[code 2], hard cap #[code 10]; set to #[code 1] for strictly sequential refills), keeping identical outbound filters, tokens, and sort payloads while committing strictly in ascending page order with atomic rollback on error or abort. Parallel refill reduces wall-clock latency (fewer sequential round trips), #[strong not] the number of rows scanned, decrypted, or transferred.
+
+			KPanel
+				template(#header) Negated-Search Performance Characteristics &amp; Cost Model
+				p.security-callout.is-warning
+					strong ⚠️ Documented Limitation of Zero-Knowledge Search: No Server-Side Exact Negation on Candidate Supersets
+				p
+					| Trigram substring indexes (#[code *_trigrams]) and range-bucket indexes (#[code *_bucket]) are #[strong candidate supersets] — rows may share query trigrams or sit in the same coarse boundary bucket without matching the plaintext predicate (and #[code null]/missing values have no bucket). Negating a superset turns it into a subset and would silently drop valid rows. Consistent with client-side candidate-verification designs in comparable zero-knowledge search systems, Katlux rewrites approximate negated filters to a match-all Stage-1 filter (#[code { operator: 'and', field: [], active: true }]) and verifies decrypted candidates on the client.
+				ul
+					li #[strong Operators That Trigger Match-All Fallback:] #[code not] over trigram substring (#[code contains], #[code like]) or range-bucket predicates (#[code &lt;], #[code &lt;=], #[code &gt;], #[code &gt;=], #[code between], or bucket-only #[code ==]/#[code in]); #[code nin]/#[code notin] with a scalar substring string on a trigram-indexed field (for exact negated #[code !=]/#[code ne]/#[code nin] behavior, see the blind-index note below); #[code nor] and #[code nand] when any descendant is an approximate encrypted filter (De Morgan's Law rewrites #[code NOR(a, b)] → #[code AND(¬a, ¬b)] so match-all leaves drop while exact sibling clauses still run on the server, whereas #[code NAND(a, b)] → #[code OR(¬a, ¬b)] collapses the entire #[code OR] to match-all if any child falls back); and bucket-only #[code !=]/#[code nin] on an unbounded domain without #[code knownBuckets] (bounded/#[code tier]/#[code knownBuckets] bucket-only negation emits #[code IN &lt;all buckets&gt;], still requiring client verification).
+					li #[strong What Is &amp; Is Not Sent to the Server:] #[em Not sent] for the negated approximate clause: no plaintext value, no search term, no trigram hashes, and no range-bucket tokens (zero query-term leakage for that clause). #[em Sent:] the match-all AST node (plus any exact sibling clauses in an #[code AND]/#[code NOR] tree), pagination parameters, and allowed sort clauses — transmitted via #[code POST] JSON body by default whenever active filters or sorts reference encrypted fields.
+					li #[strong Exact Negated Blind-Index Equality (No Match-All Cost):] On a blind-index (#[code *_bidx]) field, #[code !=]/#[code ne]/#[code nin] with an #[code Array] or #[code Set] input (and #[code not] over #[code ==]/#[code in] with an #[code Array]/#[code Set] input) expands to an exact server-side #[code NotIn] over deterministic HMAC-SHA256 tokens across all #[code active] and #[code search-only] keyring KIDs. It executes via index without match-all fallback or candidate-refill scanning (except when #[code null] is included or a string normalizes shorter than #[code minSearchLength], which enables post-decryption verification).
+					li #[strong Null Filter &amp; Write-Path Semantics:] On #[code *_bidx] and #[code *_bucket] columns, #[code == null]/#[code in [null]] and #[code != null]/#[code nin [null]] rewrite to explicit null equality/inequality (never empty #[code IN []]/#[code NIN []]), scalar #[code in null]/#[code undefined] emits match-none (#[code { operator: 'nand', field: [], active: true }]) and scalar #[code nin null]/#[code undefined] emits match-all (#[code { operator: 'and', field: [], active: true }]) matching #[code compareIn]; trigram-only fields reject equality/array null with #[code ERR_BIDX_UNSUPPORTED_OPERATOR] and #[code contains]/#[code like null] with #[code ERR_TRIGRAM_QUERY_TOO_SHORT] (match-all when negated). Make #[code *_bidx] and #[code *_bucket] nullable when plaintext can be #[code null] (#[code reencryptBatch]/#[code reencryptDataset] store #[code null] for encrypted #[code null]/#[code undefined] envelopes while keeping #[code ''] as #[code '']; direct writers calling #[code computeWriteBlindIndex(null)] or #[code computeRangeBucketUnchecked(null)] must map #[code '']/#[code undefined] to SQL #[code NULL]).
+					li #[strong Scan Cost Formula:] Expected rows scanned per page is #[code ≈ pageSize / p], where #[code p] is the fraction of server-returned rows that #[em pass] the negated filter. Cost depends on how common the negated term is — #[strong not on total table size] (assuming efficient server pagination).
+				.dataset-table-wrapper
+					table.data-table
+						thead
+							tr
+								th Scenario (10,000,000 rows, pageSize = 50)
+								th Term Frequency
+								th Pass Rate (p)
+								th Expected Rows Scanned / Page
+								th Outcome with Default maxCandidateRefillPages = 3 (150 rows max)
+						tbody
+							tr
+								td #[strong Rare negated term]
+								td 1% contain term
+								td 0.99
+								td ~51 rows (~1–2 server pages)
+								td Full 50-row page; behaves nearly like normal paging.
+							tr
+								td #[strong Common negated term]
+								td 50% contain term
+								td 0.50
+								td ~100 rows (~2 server pages)
+								td Usually fills 50 rows within the 3-page budget.
+							tr
+								td #[strong Very common negated term]
+								td 95% contain term
+								td 0.05
+								td ~1,000 rows (~20 server pages)
+								td Hits 3-page cap (150 scanned) → #[strong short page] (~7–8 rows); even hard cap 20 scans 1,000 rows per page.
+							tr
+								td #[strong Ubiquitous negated term]
+								td 99.5% contain term
+								td 0.005
+								td ~10,000 rows (~200 server pages)
+								td Hits both default (3) and hard cap (20) → severely short or empty pages.
+				ul
+					li #[strong Known Result &amp; Pagination Limits:] Under-filled pages stop at #[code maxCandidateRefillPages] (default #[code 3], hard cap #[code 20]), returning #[strong short pages] with #[code rowCountMeta.refillCapped = true]. #[code rowCount] is an upper-bound approximation (#[code isRowCountApproximate = true], #[code rowCountMeta.accuracy = 'approximate']) until the candidate stream is exhausted. #[strong Deep-page jumps] are unavailable or approximate because verified match positions prior to unvisited pages are unknown. #[code fetchAll()] is bounded on #[code CTreeServerDataProvider]/#[code CAPITreeServerDataProvider] at #[code MAX_FETCH_ALL_CANDIDATE_PAGES = 100] server pages; on #[code CFlatServerDataProvider]/#[code CAPIFlatServerDataProvider], #[code fetchAll()] sends a single unpaginated #[code pageSize: 0] request where the backend should enforce row caps.
+					li #[strong Parallel Refill (Latency vs. Work):] #[code candidateRefillConcurrency] (default #[code 2], hard cap #[code 10]) issues follow-up refill waves concurrently once #[code serverRowCount] is known, reducing wall-clock latency (fewer sequential round trips) — it does #[strong not] reduce the number of rows scanned, transferred, or decrypted.
+					li #[strong Do:] Combine negated approximate clauses with a positive, server-evaluable #[code AND] clause (tenant ID, date range, status, or exact blind-index equality) so the server narrows the scan first; prefer server data providers backed by keyset (cursor) pagination in your API handler for large tables; keep a sensible #[code minSearchLength] (&ge; 3 post-normalization, consider 4–5 for noisy text); and keep #[code decryptOnSSR: false] (default) unless encrypted search during SSR is explicitly intended.
+					li #[strong Don't:] Do not run standalone negated searches on very common terms across large tables; do not expect exact totals, exact deep-page jumps, or unbounded #[code fetchAll()]; and do not claim server-side exact negation on trigram or range-bucket columns.
 
 	KTabItem(title="API Reference")
 		ShowcaseViewer
