@@ -62,7 +62,7 @@ export const scaffoldPresetComponentSchema = {
 	targetPresetDir: z
 		.string()
 		.optional()
-		.describe("Explicit target preset directory (e.g. 'layers/ui/presets/my-theme'). If omitted, auto-discovers in standard Nuxt locations ('presets/<presetName>' or 'app/presets/<presetName>')"),
+		.describe("Explicit target preset directory (e.g. 'layers/ui/presets/my-theme'). If omitted, auto-discovers in standard locations ('presets/<presetName>', 'app/presets/<presetName>', or 'src/presets/<presetName>')"),
 	density: z
 		.enum(['minimal', 'full'])
 		.optional()
@@ -135,7 +135,7 @@ function filterRelevantImports(
  * Generate SFC template block
  */
 function generateTemplate(contract: IPresetContract, format: 'pug' | 'html', density: 'minimal' | 'full'): string {
-	const rootTag = contract.rootTag === 'NuxtLink' || contract.rootTag === 'dialog' || contract.rootTag === 'button'
+	const rootTag = contract.rootTag === 'KBaseLink' || contract.rootTag === 'NuxtLink' || contract.rootTag === 'dialog' || contract.rootTag === 'button'
 		? contract.rootTag
 		: 'div'
 	const rootClass = contract.rootClass || contract.name
@@ -355,12 +355,15 @@ export function scaffoldPresetComponent({
 		assertNotUncPath(customPresetDir)
 		targetPresetDir = resolve(resolvedCwd, customPresetDir)
 	} else {
-		// Discover in standard Nuxt locations or default based on app/ directory presence
+		// Discover in standard Nuxt / Vue 3 locations or default based on app/ directory presence
 		const appPresets = resolve(resolvedCwd, 'app', 'presets', trimmedPreset!)
+		const srcPresets = resolve(resolvedCwd, 'src', 'presets', trimmedPreset!)
 		const rootPresets = resolve(resolvedCwd, 'presets', trimmedPreset!)
 
 		if (wfs.exists(appPresets)) {
 			targetPresetDir = appPresets
+		} else if (wfs.exists(srcPresets)) {
+			targetPresetDir = srcPresets
 		} else if (wfs.exists(rootPresets)) {
 			targetPresetDir = rootPresets
 		} else {

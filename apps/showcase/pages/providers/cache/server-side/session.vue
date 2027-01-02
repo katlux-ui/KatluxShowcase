@@ -2,7 +2,7 @@
 h1 Session Cache Provider
 p.api-description The CServerSessionCache provider stores data on the server side, persisting data for the duration of a user session.
 
-p.api-alert #[b Note:] Server-side caches use the memory of the server they are running on. They may not work as expected in a stateless environment.
+p.api-alert #[b Server-Side Feature (Nuxt / Node.js):] Stores entries in server memory (best suited for stateful servers). For browser-side caching in Vue 3 or Nuxt clients, use #[code CMemoryCache], #[code CLocalStorageCache], or #[code CIndexedDBCache].
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")

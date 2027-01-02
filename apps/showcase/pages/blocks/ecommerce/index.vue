@@ -1,7 +1,7 @@
 <template lang="pug">
 .ecommerce-index
 	h1 E-commerce Blocks
-	p Ready-to-use compositions for building premium online stores, including product lists, filters, and carts.
+	p Ready-to-use compositions for building premium online stores, including product lists, filters, and carts. All components expose <code>*.global.vue</code> wrappers using <code>usePresetComponent()</code>, supporting both CSS token theming and full preset template overrides via <code>registerPresetComponents()</code>.
 
 	.ecommerce-grid
 		nuxt-link.ecommerce-card(to="/blocks/ecommerce/product-list")

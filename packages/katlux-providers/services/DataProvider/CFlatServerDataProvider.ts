@@ -5,14 +5,21 @@ import { normalizeDataResult } from '../utils/dataHelper'
 import { clearCachedCipherProvider, decryptPageRows } from './encryptionHelpers'
 import { CLruMap } from './dataProviderHelpers/CLruMap'
 import {
+	computeCandidateRefillWaveSize,
+	DEFAULT_CANDIDATE_REFILL_CONCURRENCY,
 	DEFAULT_MAX_CANDIDATE_REFILL_PAGES,
+	launchCandidateRefillWave,
+	logCandidatePruningTelemetry,
+	resolveCandidateRefillConcurrency,
 	resolveMaxCandidateRefillPages,
 	shouldPostVerifyServerFilter,
 	verifyServerCandidateRows
 } from './candidateVerification'
 
 export {
+	DEFAULT_CANDIDATE_REFILL_CONCURRENCY,
 	DEFAULT_MAX_CANDIDATE_REFILL_PAGES,
+	MAX_CANDIDATE_REFILL_CONCURRENCY_HARD_CAP,
 	MAX_CANDIDATE_REFILL_PAGES_HARD_CAP
 } from './candidateVerification'
 
@@ -33,10 +40,15 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 	contextKey: string = ""
 	encryption?: IProviderEncryptionOptions
 	/**
-	 * Bounded maximum number of sequential server page fetches performed per page load or range fill
+	 * Bounded maximum number of server page fetches performed per page load or range fill
 	 * during encrypted candidate verification (default: 3, hard cap: 20).
 	 */
 	maxCandidateRefillPages: number = DEFAULT_MAX_CANDIDATE_REFILL_PAGES
+	/**
+	 * Bounded maximum number of concurrent candidate-verification refill page requests issued per wave
+	 * once `serverRowCount` is known (default: 2, hard cap: 10). Set to `1` for strictly sequential refills.
+	 */
+	candidateRefillConcurrency: number = DEFAULT_CANDIDATE_REFILL_CONCURRENCY
 	protected _allData: TRow[] = []
 	private _unpaginatedData: TRow[] | null = null
 	private _unpaginatedDataSignature: string | null = null
@@ -93,6 +105,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		exhausted: boolean
 		lastFillCapped: boolean
 		lastFillPagesFetched: number
+		prefetchedPages: Map<number, unknown>
 		inFlight: Promise<void> | null
 	} | null = null
 	private _preserveVerifiedStreamOnNextLoad: boolean = false
@@ -155,11 +168,16 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				exhausted: false,
 				lastFillCapped: false,
 				lastFillPagesFetched: 0,
+				prefetchedPages: new Map(),
 				inFlight: null
 			}
 		}
 		const stream = this._verifiedStream
+		if (options?.disableCache) {
+			stream.prefetchedPages.clear()
+		}
 		const maxPages = resolveMaxCandidateRefillPages(this.maxCandidateRefillPages)
+		const concurrency = resolveCandidateRefillConcurrency(this.candidateRefillConcurrency)
 		let pagesFetched = Math.max(0, options?.initialPagesFetched ?? 0)
 		let stoppedEarly = false
 
@@ -173,80 +191,202 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				continue
 			}
 
-			pagesFetched++
-			const serverPage = stream.nextServerPage
+			const startPage = stream.nextServerPage
 			const fetchSize = this._pageSize
-			const useSideChannel = serverPage > 1 || Boolean(options?.sideChannel)
-			const fetchOpts = {
-				disableCache: options?.disableCache,
-				signal: options?.signal,
-				sideChannel: useSideChannel
-			}
+			const remainingBudget = maxPages - pagesFetched
+			const useBuffered = !options?.disableCache && stream.prefetchedPages.has(startPage)
+			const waveSize = useBuffered
+				? 1
+				: computeCandidateRefillWaveSize({
+					concurrency,
+					remainingBudget,
+					serverRowCount: stream.serverRowCount,
+					fetchedServerRows: stream.fetchedServerRows,
+					fetchSize
+				})
 
-			const runFetch = (async () => {
-				const returnedData = await this.pageDataHandler(
-					serverPage,
-					fetchSize,
-					this.filter,
-					this.sortList as IDataSort[],
-					fetchOpts
-				)
-				if (options?.signal?.aborted || this._querySignature() !== signature || this._verifiedStream !== stream) {
-					return
-				}
-				if (!returnedData) {
-					stream.exhausted = true
-					return
-				}
-				const normalized = normalizeDataResult<TRow>(returnedData)
-				let rows: TRow[] = normalized ? normalized.rows : (returnedData.rows || [])
-				const reportedRowCount: number = normalized ? normalized.rowCount : (returnedData.rowCount ?? 0)
-				const rawBatchCount = rows.length
-
-				if (stream.serverRowCount === null || reportedRowCount > 0) {
-					stream.serverRowCount = reportedRowCount
-				}
-				stream.fetchedServerRows += rawBatchCount
-				stream.nextServerPage = serverPage + 1
-
-				if (this.encryption?.enabled && rawBatchCount > 0) {
-					const { rows: decRows, decrypted } = await decryptPageRows(
-						rows,
-						this.encryption,
-						(this as { apiUrl?: string }).apiUrl || this.contextKey,
-						this.idKey
+			const runWave = (async () => {
+				const wave = useBuffered
+					? (() => {
+						const bufferedValue = stream.prefetchedPages.get(startPage) as IDataResult<TRow> | TRow[]
+						const outcome: PromiseSettledResult<IDataResult<TRow> | TRow[]> = { status: 'fulfilled', value: bufferedValue }
+						return {
+							entries: [{
+								serverPage: startPage,
+								promise: Promise.resolve(outcome),
+								getSettled: () => outcome
+							}],
+							abortRemaining: () => {},
+							cleanup: () => {}
+						}
+					})()
+					: launchCandidateRefillWave<IDataResult<TRow> | TRow[]>(
+						startPage,
+						waveSize,
+						(serverPage, waveSignal) => this.pageDataHandler(
+							serverPage,
+							fetchSize,
+							this.filter,
+							this.sortList as IDataSort[],
+							{
+								disableCache: options?.disableCache,
+								signal: waveSignal,
+								sideChannel: serverPage > 1 || Boolean(options?.sideChannel)
+							}
+						),
+						options?.signal
 					)
-					if (decrypted) rows = decRows
-				}
-				if (options?.signal?.aborted || this._querySignature() !== signature || this._verifiedStream !== stream) {
-					return
-				}
 
-				const { verifiedRows, discardedCount } = verifyServerCandidateRows(
-					rows,
-					this.filter,
-					this.encryption,
-					{ contextLabel: this.constructor.name }
-				)
-				stream.rows.push(...verifiedRows)
-				stream.discardedCount += discardedCount
+				try {
+					if (wave.entries.length === 0) {
+						stoppedEarly = true
+						return
+					}
 
-				if (
-					fetchSize <= 0 ||
-					rawBatchCount === 0 ||
-					rawBatchCount < fetchSize ||
-					(stream.serverRowCount !== null && stream.serverRowCount > 0 && stream.fetchedServerRows >= stream.serverRowCount) ||
-					stream.serverRowCount === 0
-				) {
-					stream.exhausted = true
+					const stagedRows: TRow[] = []
+					const stagedTelemetry: Array<{ discardedCount: number; candidateCount: number }> = []
+					let stagedServerRowCount = stream.serverRowCount
+					let stagedFetchedServerRows = stream.fetchedServerRows
+					let stagedDiscardedCount = stream.discardedCount
+					let stagedNextServerPage = stream.nextServerPage
+					let stagedExhausted = false
+					let stagedPagesFetched = 0
+					let targetReached = false
+					let lastProcessedIndex = -1
+
+					for (let i = 0; i < wave.entries.length; i++) {
+						const entry = wave.entries[i]
+						const outcome = await entry.promise
+						if (options?.signal?.aborted || this._querySignature() !== signature || this._verifiedStream !== stream) {
+							wave.abortRemaining()
+							stoppedEarly = true
+							return
+						}
+						if (outcome.status === 'rejected') {
+							wave.abortRemaining()
+							throw outcome.reason
+						}
+
+						const returnedData = outcome.value
+						stagedPagesFetched++
+						lastProcessedIndex = i
+
+						if (!returnedData) {
+							stagedExhausted = true
+							wave.abortRemaining()
+							break
+						}
+
+						const normalized = normalizeDataResult<TRow>(returnedData)
+						const legacyRecord = returnedData as IDataResult<TRow>
+						let rows: TRow[] = normalized ? normalized.rows : (legacyRecord.rows || [])
+						const reportedRowCount: number = normalized ? normalized.rowCount : (legacyRecord.rowCount ?? 0)
+						const rawBatchCount = rows.length
+
+						if (stagedServerRowCount === null || reportedRowCount > 0) {
+							stagedServerRowCount = reportedRowCount
+						}
+						stagedFetchedServerRows += rawBatchCount
+						stagedNextServerPage = entry.serverPage + 1
+
+						if (this.encryption?.enabled && rawBatchCount > 0) {
+							const { rows: decRows, decrypted } = await decryptPageRows(
+								rows,
+								this.encryption,
+								(this as { apiUrl?: string }).apiUrl || this.contextKey,
+								this.idKey
+							)
+							if (decrypted) rows = decRows
+						}
+						if (options?.signal?.aborted || this._querySignature() !== signature || this._verifiedStream !== stream) {
+							wave.abortRemaining()
+							stoppedEarly = true
+							return
+						}
+
+						const { verifiedRows, discardedCount } = verifyServerCandidateRows(
+							rows,
+							this.filter,
+							this.encryption,
+							{ contextLabel: this.constructor.name, logTelemetry: false }
+						)
+						stagedRows.push(...verifiedRows)
+						stagedDiscardedCount += discardedCount
+						if (discardedCount > 0) {
+							stagedTelemetry.push({ discardedCount, candidateCount: rows.length })
+						}
+
+						if (
+							fetchSize <= 0 ||
+							rawBatchCount === 0 ||
+							rawBatchCount < fetchSize ||
+							(stagedServerRowCount !== null && stagedServerRowCount > 0 && stagedFetchedServerRows >= stagedServerRowCount) ||
+							stagedServerRowCount === 0
+						) {
+							stagedExhausted = true
+							wave.abortRemaining()
+							break
+						}
+
+						if (stream.rows.length + stagedRows.length >= targetCount) {
+							targetReached = true
+							break
+						}
+					}
+
+					if (options?.signal?.aborted || this._querySignature() !== signature || this._verifiedStream !== stream) {
+						wave.abortRemaining()
+						stoppedEarly = true
+						return
+					}
+
+					// Atomic commit: update verified stream state only after all required pages in the wave succeed.
+					stream.rows.push(...stagedRows)
+					stream.serverRowCount = stagedServerRowCount
+					stream.fetchedServerRows = stagedFetchedServerRows
+					stream.discardedCount = stagedDiscardedCount
+					stream.nextServerPage = stagedNextServerPage
+					stream.exhausted = stagedExhausted
+					pagesFetched += stagedPagesFetched
+
+					for (const entry of stagedTelemetry) {
+						logCandidatePruningTelemetry(this.constructor.name, entry.discardedCount, entry.candidateCount)
+					}
+
+					if (useBuffered) {
+						stream.prefetchedPages.delete(startPage)
+					}
+					if (stagedExhausted) {
+						stream.prefetchedPages.clear()
+					} else {
+						for (const key of Array.from(stream.prefetchedPages.keys())) {
+							if (key < stagedNextServerPage) {
+								stream.prefetchedPages.delete(key)
+							}
+						}
+						if (targetReached && !useBuffered && !options?.disableCache) {
+							// Retain contiguous already-settled surplus pages so subsequent navigation reuses them without re-fetching.
+							for (let j = lastProcessedIndex + 1; j < wave.entries.length; j++) {
+								const extra = wave.entries[j].getSettled()
+								if (extra?.status === 'fulfilled' && extra.value !== null && extra.value !== undefined) {
+									stream.prefetchedPages.set(wave.entries[j].serverPage, extra.value)
+								} else {
+									break
+								}
+							}
+						}
+						wave.abortRemaining()
+					}
+				} finally {
+					wave.cleanup()
 				}
 			})()
 
-			stream.inFlight = runFetch
+			stream.inFlight = runWave
 			try {
-				await runFetch
+				await runWave
 			} finally {
-				if (stream.inFlight === runFetch) {
+				if (stream.inFlight === runWave) {
 					stream.inFlight = null
 				}
 			}
@@ -267,6 +407,9 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		}
 		if (options?.maxCandidateRefillPages !== undefined) {
 			this.maxCandidateRefillPages = resolveMaxCandidateRefillPages(options.maxCandidateRefillPages)
+		}
+		if (options?.candidateRefillConcurrency !== undefined) {
+			this.candidateRefillConcurrency = resolveCandidateRefillConcurrency(options.candidateRefillConcurrency)
 		}
 	}
 
@@ -365,12 +508,13 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 				exhausted,
 				lastFillCapped: !exhausted && verifiedRows.length < targetEnd && maxPages <= 1,
 				lastFillPagesFetched: 1,
+				prefetchedPages: new Map(),
 				inFlight: null
 			}
 			const stream = !exhausted && this._verifiedStream.rows.length < targetEnd && maxPages > 1
 				? await this._ensureVerifiedRowsCount(targetEnd, querySignature, { ...fetchOptions, initialPagesFetched: 1 })
 				: this._verifiedStream
-			if (requestId !== this.latestRequestId) return
+			if (requestId !== this.latestRequestId || fetchOptions.signal?.aborted) return
 			const pageRows = this._pageSize > 0 ? stream.rows.slice(targetStart, targetEnd) : stream.rows.slice()
 			const verifiedRowCount = this._getVerifiedStreamRowCount(stream)
 			const verifiedRowCountMeta = this._getVerifiedStreamRowCountMeta(stream)
@@ -466,7 +610,7 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 					disableCache: options?.disableCache,
 					signal: fetchOptions.signal
 				})
-				if (requestId !== this.latestRequestId) return
+				if (requestId !== this.latestRequestId || fetchOptions.signal?.aborted) return
 
 				const verifiedRowCount = this._getVerifiedStreamRowCount(stream)
 				const verifiedRowCountMeta = this._getVerifiedStreamRowCountMeta(stream)
@@ -602,8 +746,8 @@ export class CFlatServerDataProvider<TRow = TDataRow> extends ADataProvider<TRow
 		const sig = this._querySignature()
 		const isServerNoDecrypt = typeof window === 'undefined' && this.encryption?.decryptOnSSR !== true
 		if (!isServerNoDecrypt && shouldPostVerifyServerFilter(this.filter, this.encryption)) {
-			const stream = await this._ensureVerifiedRowsCount(effectiveEnd, sig, { sideChannel: true })
-			if (this._querySignature() !== sig || this._verifiedStream !== stream) {
+			const stream = await this._ensureVerifiedRowsCount(effectiveEnd, sig, { sideChannel: true, signal: options?.signal })
+			if (options?.signal?.aborted || this._querySignature() !== sig || this._verifiedStream !== stream) {
 				return []
 			}
 			const updatedRowCount = this._getVerifiedStreamRowCount(stream)

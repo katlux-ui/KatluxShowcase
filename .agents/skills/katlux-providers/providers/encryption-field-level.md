@@ -139,8 +139,8 @@ CREATE TABLE contacts (
     name_encrypted      JSONB NOT NULL,
     email_encrypted     JSONB NOT NULL,
     salary_encrypted    JSONB,
-    name_bidx           CHAR(64) NOT NULL,
-    email_bidx          CHAR(64) NOT NULL,
+    name_bidx           CHAR(64), -- nullable when plaintext can be null
+    email_bidx          CHAR(64), -- nullable when plaintext can be null
     name_trigrams       TEXT[] NOT NULL,
     email_trigrams      TEXT[] NOT NULL,
     role                VARCHAR(100),

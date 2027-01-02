@@ -31,10 +31,12 @@ withDefaults(defineProps<{
 	--current-panel-footer-bg: var(--panel-footer-bg-default);
 
 	border-radius: var(--border-radius-lg);
-	border: 1px solid var(--border-color-light);
+	border-style: var(--panel-border-style, solid);
+	border-width: var(--panel-border-width, 1px);
+	border-color: var(--panel-border-color, var(--border-color-light));
 	box-shadow: var(--shadow-md);
 	background-color: color-mix(in srgb, var(--current-panel-bg), transparent calc((1 - var(--panel-bg-opacity)) * 100%));
-	backdrop-filter: blur(var(--panel-blur));
+	backdrop-filter: var(--panel-backdrop-filter, blur(var(--panel-blur)));
 	width: 100%;
 	min-width: 0;
 	display: flex;
@@ -81,10 +83,10 @@ withDefaults(defineProps<{
 
 	&--header {
 		padding: var(--gap-md);
-		background-color: color-mix(in srgb, var(--current-panel-header-bg), transparent 92%);
+		background: var(--panel-header-bg, color-mix(in srgb, var(--current-panel-header-bg), transparent 92%));
 		border-bottom: 1px solid var(--border-color-light);
 		font-weight: var(--font-weight-semibold);
-		color: var(--font-color-heading);
+		color: var(--panel-header-color, var(--font-color-heading));
 		font-size: var(--font-size-lg);
 	}
 

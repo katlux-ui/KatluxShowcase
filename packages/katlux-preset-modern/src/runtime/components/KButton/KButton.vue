@@ -1,5 +1,5 @@
 <template lang="pug">
-NuxtLink.KButton.modern-button(v-if="isLink" :to="href" @click="onClick" :class="buttonClasses")
+KBaseLink.KButton.modern-button(v-if="isLink" :href="href" @click="onClick" :class="buttonClasses")
 	.button-content
 		.button-icon(v-if="$slots.icon")
 			slot(name="icon")

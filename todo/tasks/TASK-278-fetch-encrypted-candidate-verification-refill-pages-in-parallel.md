@@ -1,6 +1,6 @@
 # [TASK-278] Fetch encrypted candidate-verification refill pages in parallel in server data providers
 
-- **Status**: `[ ] TODO`
+- **Status**: `[x] CLOSED`
 - **Priority**: `P2 (Medium)`
 - **Target Milestone**: `post-opensource`
 - **Component / Package**: `@katlux/providers` (`packages/katlux-providers/services/DataProvider/**`)
@@ -8,6 +8,8 @@
 - **Related Tasks**: None
 - **Assignee**: Unassigned
 - **Created At**: 2026-12-21T22:21:24.452Z
+- **Updated**: 2027-01-01
+- **Closed At**: 2027-01-01T13:23:13.065Z
 
 ---
 
@@ -33,15 +35,20 @@ Security constraint: the change must not alter what is sent to the server. The s
 
 ## 3. Notes
 
-Part of a follow-up to the server-side negation fix that made negated trigram and range clauses rewrite to match-all with post-decryption verification. Parallel refill reduces latency only; it does not change the cost model (rows scanned per page is about page size divided by the fraction of rows that pass the filter).
+Closed after user verified full tests passed with no errors.
+- `npm run build -w @katlux/providers`: PASSED.
+- `npm --workspace=@katlux/mcp-helper run build:manifests`: PASSED.
+- `npm run ai:check`: PASSED across all 13 monorepo targets (0 errors).
+- Targeted refill specs (`CFlatServerDataProvider.candidate-pagination.spec.ts`, `CFlatServerDataProvider.parallel-refill.spec.ts`, `CTreeServerDataProvider.parallel-refill.spec.ts`): PASSED (3/3 files, 28/28 tests).
+- Full test suite: user confirmed passing with no errors.
 
 ---
 
 ## 4. Acceptance Criteria
 
-- [ ] Parallel refill is implemented in the flat and tree server data providers with a bounded, configurable concurrency and a safe default
-- [ ] Results, ordering, discarded counts and row-count metadata are identical to the sequential implementation (verified by randomized equivalence tests)
-- [ ] Request payloads sent to the server are byte-for-byte equivalent to the sequential path; no new information is exposed to the server
-- [ ] Abort, refresh, error and stale-request paths are covered by tests and leave the verified stream consistent
-- [ ] Showcase pages, MCP helper manifests (rebuilt) and skill files document the behavior and the new option, with no internal task IDs in public files
-- [ ] `npm run ai:test` and `npm run ai:check` pass
+- [x] Parallel refill is implemented in the flat and tree server data providers with a bounded, configurable concurrency and a safe default
+- [x] Results, ordering, discarded counts and row-count metadata are identical to the sequential implementation (verified by randomized equivalence tests)
+- [x] Request payloads sent to the server are byte-for-byte equivalent to the sequential path; no new information is exposed to the server
+- [x] Abort, refresh, error and stale-request paths are covered by tests and leave the verified stream consistent
+- [x] Showcase pages, MCP helper manifests (rebuilt) and skill files document the behavior and the new option, with no internal task IDs in public files
+- [x] `npm run ai:test` and `npm run ai:check` pass

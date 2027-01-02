@@ -253,10 +253,10 @@ const CODE_VERSIONS = [
 				status: 'behavior-changed',
 				package: '@katlux/toolkit',
 				symbol: 'autoAiReference',
-				from: 'autoAiReference defaulted to true during nuxt dev',
-				to: 'autoAiReference defaults to false; opt in via nuxt.config.ts or run `npx @katlux/toolkit@alpha katlux-ai-init --all`',
+				from: 'autoAiReference defaulted to true during dev',
+				to: 'autoAiReference defaults to false; opt in via vite.config.ts (katlux({ autoAiReference: true })) or nuxt.config.ts, or run `npx @katlux/toolkit@alpha katlux-ai-init --all`',
 				severity: 'warning',
-				suggestion: 'run `npx @katlux/toolkit@alpha katlux-ai-init --all` or set katluxToolkit: { autoAiReference: true } in nuxt.config.ts',
+				suggestion: 'run `npx @katlux/toolkit@alpha katlux-ai-init --all`, set katlux({ autoAiReference: true }) in vite.config.ts, or set katluxToolkit: { autoAiReference: true } in nuxt.config.ts',
 				before: 'modules: ["@katlux/toolkit"]',
 				after: 'modules: ["@katlux/toolkit"],\nkatluxToolkit: { autoAiReference: true }'
 			}

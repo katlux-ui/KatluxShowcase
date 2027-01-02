@@ -26,7 +26,8 @@
 | `context` | `Record<string, unknown>` | `undefined` | Framework-agnostic SSR context (React SSR state, Next.js context, or Nuxt app instance) |
 | `nuxtApp` | `unknown` | `undefined` | *(Deprecated, use `context`)* Nuxt app instance for backward compatibility |
 | `refreshOnMutation` | `boolean` | `true` | Reload data after `create`/`update`/`delete` |
-| `maxCandidateRefillPages` | `number` | `3` | Maximum sequential server page fetches per page load or range fill during encrypted candidate verification (hard cap: `20`) |
+| `maxCandidateRefillPages` | `number` | `3` | Maximum server page fetches per page load or range fill during encrypted candidate verification (hard cap: `20`) |
+| `candidateRefillConcurrency` | `number` | `2` | Maximum concurrent candidate-verification refill requests issued per wave once `serverRowCount` is known (hard cap: `10`; set to `1` for strictly sequential refills) |
 
 ### State Properties (Pure native TypeScript properties)
 - **`pageData`**: `T[]` - Current visible slice of data.

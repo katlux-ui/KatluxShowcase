@@ -407,5 +407,21 @@ import { ([a-zA-Z]+)*$, $specialLegacyHelper } from '../../services/normalExport
 			expect(res.isError).toBe(true)
 			expect(res.content[0].text).toMatch(/Security Error/)
 		})
+
+		it('allows standalone Vue 3 + Vite plugin imports without false-positive Zero-Import warnings', () => {
+			const snippet = [
+				"import katlux from '@katlux/toolkit/vite'",
+				"import { createKatlux } from '@katlux/toolkit/vue'",
+				"import modern from '@katlux/preset-modern/vite'",
+				"import modernVue from '@katlux/preset-modern/vue'",
+				'export const plugins = [katlux({ presets: [modern()] })]',
+				'export const setup = () => createKatlux({ presets: [modernVue()] })'
+			].join('\n')
+
+			const res = handleValidateCode({ code: snippet })
+			const result = JSON.parse(res.content[0].text)
+			expect(result.valid).toBe(true)
+			expect(result.issueCount).toBe(0)
+		})
 	})
 })

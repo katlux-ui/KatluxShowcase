@@ -1,8 +1,8 @@
+import { getCurrentInstance } from 'vue'
 import { en, builtInLocales } from './locales'
-import { useNuxtApp, useAppConfig } from '#app'
+import { getInjectedKatluxContext, getKatluxBridgeFn } from './useKatluxContext'
 import type {
 	IKatluxI18nAppConfigLike,
-	IKatluxI18nGlobals,
 	IKatluxI18nNuxtAppLike,
 	TKatluxI18nParams
 } from '@katlux/toolkit/types'
@@ -11,45 +11,41 @@ export const defaultKatluxTranslations = en
 
 /**
  * Resilient translation composable for Katlux Toolkit components.
- * 
+ *
  * Lookup Order:
- * 1. nuxtApp.$t (if @nuxtjs/i18n or vue-i18n is available)
- * 2. appConfig.katluxToolkit.translations[locale][key]
- * 3. appConfig.katluxToolkit.translations[key]
- * 4. Built-in LTR locale dictionary (en, es, fr, de, pt, it, nl, pl, ru, uk, zh, ja, ko, hi, bn, id, vi, th, sv, da, fi, cs, el)
+ * 1. Consumer app's i18n (`provideKatluxContext().i18n`, Nuxt `$t` / `$i18n.t`, or Vue `globalProperties.$t` / `$i18n.t`)
+ * 2. config.katluxToolkit.translations[locale][key]
+ * 3. config.katluxToolkit.translations[key]
+ * 4. Built-in LTR locale dictionary (24 languages)
  * 5. Built-in default English dictionary
  * 6. Raw key string
  */
 export function useKatluxI18n() {
-	const globals = globalThis as unknown as IKatluxI18nGlobals
+	const injected = getInjectedKatluxContext()
 
 	let nuxtApp: IKatluxI18nNuxtAppLike | null = null
-	try {
-		nuxtApp = (typeof globals.useNuxtApp === 'function')
-			? globals.useNuxtApp()
-			: (useNuxtApp() as IKatluxI18nNuxtAppLike)
-	} catch {
+	const useNuxtAppFn = getKatluxBridgeFn('useNuxtApp')
+	if (useNuxtAppFn) {
 		try {
-			if (typeof globals.useNuxtApp === 'function') {
-				nuxtApp = globals.useNuxtApp()
-			}
+			nuxtApp = useNuxtAppFn() as IKatluxI18nNuxtAppLike
 		} catch {
 			// Outside Nuxt context
 		}
 	}
 
+	const globalProps = getCurrentInstance()?.appContext?.config?.globalProperties as IKatluxI18nNuxtAppLike | undefined
+
 	let appConfig: IKatluxI18nAppConfigLike | null = null
-	try {
-		appConfig = (typeof globals.useAppConfig === 'function')
-			? globals.useAppConfig()
-			: (useAppConfig() as IKatluxI18nAppConfigLike)
-	} catch {
-		try {
-			if (typeof globals.useAppConfig === 'function') {
-				appConfig = globals.useAppConfig()
+	if (injected?.config) {
+		appConfig = injected.config as IKatluxI18nAppConfigLike
+	} else {
+		const useAppConfigFn = getKatluxBridgeFn('useAppConfig')
+		if (useAppConfigFn) {
+			try {
+				appConfig = useAppConfigFn() as IKatluxI18nAppConfigLike
+			} catch {
+				// Outside Nuxt context
 			}
-		} catch {
-			// Outside Nuxt context
 		}
 	}
 
@@ -57,10 +53,18 @@ export function useKatluxI18n() {
 	const customTranslations = toolkitConfig.translations || {}
 
 	const t = (key: string, params?: TKatluxI18nParams): string => {
-		// 1. Try consumer app's i18n ($t or $i18n.t)
-		const translateFn = (nuxtApp && typeof nuxtApp.$t === 'function')
-			? nuxtApp.$t
-			: (nuxtApp?.$i18n && typeof nuxtApp.$i18n.t === 'function' ? nuxtApp.$i18n.t.bind(nuxtApp.$i18n) : null)
+		// 1. Try consumer app's i18n (injected context -> Nuxt app -> Vue globalProperties)
+		const translateFn = (injected?.i18n && typeof injected.i18n.t === 'function')
+			? injected.i18n.t
+			: (nuxtApp && typeof nuxtApp.$t === 'function')
+				? nuxtApp.$t
+				: (nuxtApp?.$i18n && typeof nuxtApp.$i18n.t === 'function')
+					? nuxtApp.$i18n.t.bind(nuxtApp.$i18n)
+					: (globalProps && typeof globalProps.$t === 'function')
+						? globalProps.$t
+						: (globalProps?.$i18n && typeof globalProps.$i18n.t === 'function')
+							? globalProps.$i18n.t.bind(globalProps.$i18n)
+							: null
 
 		if (translateFn) {
 			try {
@@ -72,10 +76,14 @@ export function useKatluxI18n() {
 		}
 
 		// Determine current active locale
-		const rawLocale = nuxtApp?.$i18n?.locale
+		const rawLocale = injected?.i18n?.locale
+			?? nuxtApp?.$i18n?.locale
+			?? nuxtApp?.i18n?.locale
+			?? globalProps?.$i18n?.locale
+			?? globalProps?.i18n?.locale
 		const i18nLocale = typeof rawLocale === 'string'
 			? rawLocale
-			: (rawLocale?.value ?? nuxtApp?.i18n?.locale?.value)
+			: (rawLocale?.value ?? undefined)
 		const currentLocale = toolkitConfig.locale || i18nLocale || 'en'
 
 		// 2. Check language-specific custom translations: appConfig.katluxToolkit.translations[locale][key]

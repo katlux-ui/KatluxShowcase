@@ -15,7 +15,6 @@ const presetComponent = usePresetComponent('KRadiobox', KRadioboxDefault)
 
 // Prepare props to pass to preset component
 const templateProps = computed(() => ({
-	model: model.value,
 	label: props.label,
 	value: props.value,
 	disabled: props.disabled,

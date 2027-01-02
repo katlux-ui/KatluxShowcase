@@ -144,8 +144,8 @@ function resolveConsumerPackageVersion(projectRoot, packageName) {
  * Determines current Katlux package version and compatible pinned MCP core and plugin versions.
  */
 export function resolvePackageVersions(projectRoot) {
-	let toolkitVersion = '0.1.1-alpha.153'
-	let mcpVersion = '0.1.0-alpha.32'
+	let toolkitVersion = '0.2.0-alpha.0'
+	let mcpVersion = '0.2.0-alpha.0'
 
 	try {
 		const pkgPath = resolve(__dirname, '../package.json')
@@ -466,7 +466,7 @@ This file serves as the main entry point for AI agents to understand the workspa
 
 ## Katlux Code Standards
 
-1. **Zero-Import Standard**: All \`K*\` components (\`KDatatable\`, \`KModal\`, etc.), \`C*\` provider classes (\`CAPIFlatServerDataProvider\`, \`CFlatClientDataProvider\`, etc.), and \`E*\` enums (\`ECacheStrategy\`, \`EDataFilterOperator\`) are globally auto-imported by the Nuxt module. **DO NOT generate top-level import statements for Katlux components, providers, or enums in Vue SFC files.**
+1. **Zero-Import Standard**: All \`K*\` components (\`KDatatable\`, \`KModal\`, etc.), \`C*\` provider classes (\`CAPIFlatServerDataProvider\`, \`CFlatClientDataProvider\`, etc.), and \`E*\` enums (\`ECacheStrategy\`, \`EDataFilterOperator\`) are auto-imported by \`katlux()\` (standalone Vue 3 + Vite) and \`@katlux/toolkit\` (Nuxt 3). **DO NOT generate top-level import statements for Katlux components, providers, or enums in Vue SFC files.** Config entry imports (\`@katlux/toolkit/vite\`, \`@katlux/toolkit/vue\`, preset/block \`/vite\` and \`/vue\`) belong only in \`vite.config.ts\` and \`src/main.ts\`.
 2. **Template**: Always use **Pug** (\`lang="pug"\`). Use **Tabs** for indentation.
 3. **Styling**: Use CSS variables (e.g. \`var(--primary-500)\`, \`var(--border-radius-md)\`). Never hardcode colors or sizes.
 4. **Preset Selectors**: Scope CSS rules under \`[data-preset~="preset-name"]\`. Avoid \`!important\`.
@@ -499,22 +499,21 @@ export function buildKatluxLocalCheatCard() {
 	return `# Katlux Local AI Cheat Card
 Use Katlux, not raw HTML.
 
-## Zero-Import & Standards
-- **Zero-Import:** K*, C*, E*, use* are auto-imported. NEVER import in .vue; NEVER emit raw <table>, <button>, <input>, <dialog>.
-- **Pug/Tokens:** <template lang="pug"> + Tabs + t('...'). <style lang="scss" scoped> with var(--primary-500), var(--border-radius-md); no style="..."; [data-preset~="name"].
+## Setup & Standards
+- **Vue 3/Nuxt:** \`katlux()\`+\`createKatlux()\` (Vite) or Nuxt; presets via \`useKatluxPreset()\`.
+- **Zero-Import:** K*, C*, E*, use* are auto-imported. NEVER import in .vue; no raw <table>/<button>/<input>/<dialog>.
+- **Pug/Tokens:** <template lang="pug"> + Tabs + t('...'). <style lang="scss" scoped>, var(--primary-500), var(--border-radius-md), no style="...", [data-preset~="name"].
 - **Ban:** NEVER read/search node_modules/**.
 
 ## Core Symbols
-- **Layout:** KLayout, KPanel, KGrid, KTabs, KTabItem, KAccordion, KDropdown
-- **Form:** KButton, KTextbox, KTextarea, KCombobox, KCheckbox, KRadiobox, KDatePicker
+- **Layout/Form:** KLayout, KPanel, KGrid, KTabs, KTabItem, KAccordion, KDropdown, KButton, KTextbox, KTextarea, KCombobox, KCheckbox, KRadiobox, KDatePicker
 - **Data/UI:** KDatatable, KDataIterator, KTree, KGantt, KPagination, KModal, KAlert, KToast, KIcon, KLineChart, KBarChart, KPieChart
 - **Providers (:dataProvider="p", never :rows/:items):** CFlatClientDataProvider, CAPIFlatClientDataProvider, CAPIFlatServerDataProvider, CFlatServerDataProvider, CTreeClientDataProvider, CAPITreeServerDataProvider
 
 ## MCP First
-- katlux_query({ query: "component:KDatatable" }) | provider:CAPIFlatServerDataProvider | token:color
-- katlux_inspect_project({ scope: "slice", target: "<symbol>", limit: 5, includeCode: true })
-- katlux_scaffold | katlux_validate_code({ code })
-- katlux_workflow_task (1-call close: criteriaUpdates+status) | no polling
+- katlux_query({ query: "component:KDatatable" }) | config:vue | token:color
+- katlux_inspect_project({ scope: "slice", target: "<sym>", limit: 5, includeCode: true })
+- katlux_scaffold | katlux_validate_code({ code }) | katlux_workflow_task
 `
 }
 

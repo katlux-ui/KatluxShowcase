@@ -58,7 +58,7 @@ export interface IRowCountMeta {
 	hasMore: boolean
 	/** Whether the most recent candidate-verification fetch stopped early upon hitting `maxCandidateRefillPages`. */
 	refillCapped: boolean
-	/** Number of sequential server page fetches performed during the most recent candidate-verification fill. */
+	/** Number of server page fetches committed during the most recent candidate-verification fill. */
 	refillPagesFetched: number
 }
 
@@ -111,10 +111,16 @@ export interface IDataProviderOptions {
 	sortDebounce?: number   // Debounce time in ms for setSortList (defaults to 200)
 	encryption?: IProviderEncryptionOptions
 	/**
-	 * Maximum number of sequential server page fetches performed per page load or range fill
+	 * Maximum number of server page fetches performed per page load or range fill
 	 * during encrypted candidate verification (default: 3, hard cap: 20).
 	 */
 	maxCandidateRefillPages?: number
+	/**
+	 * Maximum number of concurrent candidate-verification refill page requests issued per wave
+	 * after the initial page establishes `serverRowCount` (default: 2, hard cap: 10).
+	 * Set to `1` to force strictly sequential refill requests.
+	 */
+	candidateRefillConcurrency?: number
 	batchSize?: number | false
 	batchLoad?: 'initially' | 'onDemand'
 	onDemandFilterPolicy?: 'ingestAll' | 'warnOnly'

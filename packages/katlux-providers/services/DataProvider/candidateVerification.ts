@@ -6,8 +6,8 @@ import { resolveEffectiveMinSearchLength } from '../EncryptionProvider/searchInd
 import { collectEncryptedFieldNames } from './outboundFilter'
 
 /**
- * Default bounded maximum of sequential server candidate-verification page fetches
- * performed per page load or range fill to prevent excessive sequential round-trips.
+ * Default bounded maximum of server candidate-verification page fetches
+ * performed per page load or range fill to prevent excessive round-trips.
  */
 export const DEFAULT_MAX_CANDIDATE_REFILL_PAGES = 3
 
@@ -17,12 +17,23 @@ export const DEFAULT_MAX_CANDIDATE_REFILL_PAGES = 3
 export const MAX_CANDIDATE_REFILL_PAGES_HARD_CAP = 20
 
 /**
+ * Default bounded number of concurrent server candidate-verification refill requests
+ * issued per prefetch wave once `serverRowCount` is known.
+ */
+export const DEFAULT_CANDIDATE_REFILL_CONCURRENCY = 2
+
+/**
+ * Hard upper safety cap for concurrent candidate-verification refill requests per wave.
+ */
+export const MAX_CANDIDATE_REFILL_CONCURRENCY_HARD_CAP = 10
+
+/**
  * Safety bound for full unpaginated `fetchAll()` scans over server candidate streams.
  */
 export const MAX_FETCH_ALL_CANDIDATE_PAGES = 100
 
 /**
- * Default bounded cap on sequential server candidate refill pages per fill call.
+ * Default bounded cap on server candidate refill pages per fill call.
  */
 export const MAX_CANDIDATE_REFILL_PAGES = DEFAULT_MAX_CANDIDATE_REFILL_PAGES
 
@@ -34,6 +45,104 @@ export function resolveMaxCandidateRefillPages(value?: number): number {
 		return DEFAULT_MAX_CANDIDATE_REFILL_PAGES
 	}
 	return Math.min(MAX_CANDIDATE_REFILL_PAGES_HARD_CAP, Math.max(1, Math.floor(value)))
+}
+
+/**
+ * Normalizes a caller-supplied `candidateRefillConcurrency` option into the bounded `[1, MAX_CANDIDATE_REFILL_CONCURRENCY_HARD_CAP]` range.
+ */
+export function resolveCandidateRefillConcurrency(value?: number): number {
+	if (typeof value !== 'number' || !Number.isFinite(value)) {
+		return DEFAULT_CANDIDATE_REFILL_CONCURRENCY
+	}
+	return Math.min(MAX_CANDIDATE_REFILL_CONCURRENCY_HARD_CAP, Math.max(1, Math.floor(value)))
+}
+
+/**
+ * Computes how many consecutive offset-based refill pages to fetch in the next wave.
+ * Before `serverRowCount` is known (cold start), returns `1` so small or high-selectivity
+ * queries never trigger speculative extra requests.
+ */
+export function computeCandidateRefillWaveSize(params: {
+	concurrency: number
+	remainingBudget: number
+	serverRowCount: number | null
+	fetchedServerRows: number
+	fetchSize: number
+}): number {
+	const { concurrency, remainingBudget, serverRowCount, fetchedServerRows, fetchSize } = params
+	if (remainingBudget <= 1 || concurrency <= 1) return 1
+	if (serverRowCount === null || serverRowCount <= 0 || fetchSize <= 0) return 1
+	const remainingRows = Math.max(0, serverRowCount - fetchedServerRows)
+	const remainingServerPages = Math.ceil(remainingRows / fetchSize)
+	return Math.max(1, Math.min(concurrency, remainingBudget, remainingServerPages))
+}
+
+/**
+ * Launches a bounded wave of consecutive offset-based candidate refill page requests concurrently.
+ * Each entry settles without triggering unhandled rejections, and `abortRemaining()` cancels
+ * unsettled sibling requests when the target count is reached, the stream exhausts, or an earlier
+ * page fails/aborts.
+ */
+export function launchCandidateRefillWave<TResult>(
+	startPage: number,
+	waveSize: number,
+	fetchPage: (serverPage: number, signal: AbortSignal) => TResult | Promise<TResult>,
+	outerSignal?: AbortSignal
+) {
+	const waveController = new AbortController()
+	const onOuterAbort = () => waveController.abort()
+	if (outerSignal) {
+		if (outerSignal.aborted) {
+			waveController.abort()
+		} else {
+			outerSignal.addEventListener('abort', onOuterAbort, { once: true })
+		}
+	}
+
+	const entries: Array<{
+		serverPage: number
+		promise: Promise<PromiseSettledResult<TResult>>
+		getSettled: () => PromiseSettledResult<TResult> | null
+	}> = []
+
+	for (let i = 0; i < waveSize; i++) {
+		if (waveController.signal.aborted) break
+		const serverPage = startPage + i
+		let settled: PromiseSettledResult<TResult> | null = null
+		const record = (outcome: PromiseSettledResult<TResult>): PromiseSettledResult<TResult> => {
+			settled = outcome
+			return outcome
+		}
+		let rawPromise: Promise<TResult>
+		try {
+			rawPromise = Promise.resolve(fetchPage(serverPage, waveController.signal))
+		} catch (reason) {
+			rawPromise = Promise.reject(reason)
+		}
+		const promise = rawPromise.then(
+			(value) => record({ status: 'fulfilled', value }),
+			(reason) => record({ status: 'rejected', reason })
+		)
+		entries.push({
+			serverPage,
+			promise,
+			getSettled: () => settled
+		})
+	}
+
+	const abortRemaining = () => {
+		if (entries.some((entry) => entry.getSettled() === null)) {
+			waveController.abort()
+		}
+	}
+
+	const cleanup = () => {
+		if (outerSignal) {
+			outerSignal.removeEventListener('abort', onOuterAbort)
+		}
+	}
+
+	return { entries, abortRemaining, cleanup }
 }
 
 function canonicalizeOperator(op: unknown): unknown {

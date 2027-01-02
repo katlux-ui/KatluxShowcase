@@ -1,6 +1,6 @@
 <template lang="pug">
 h1 Cookie Cache Provider
-p.api-description The CCookieCache provider utilizes HTTP Cookies to store cache data. It is shared between the Client Side and Server Side during SSR.
+p.api-description The CCookieCache provider utilizes HTTP Cookies to store cache data in the browser and, when using Nuxt SSR, shares cookies with the server. #[em (#[code HttpOnly] writes apply on the server side during SSR; browser JavaScript ignores #[code HttpOnly].)]
 
 KTabs
 	KTabItem(title="Examples" :isOpen="true")

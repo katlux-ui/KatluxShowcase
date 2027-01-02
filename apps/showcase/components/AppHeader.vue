@@ -19,7 +19,23 @@ header.app-header
 				NuxtLink.header-link(to="/community" :class="{ active: isCurrentSection('community') }") Community
 				NuxtLink.header-link(to="/developers" :class="{ active: isCurrentSection('developers') }") Developers
 		.header-right
-			KCombobox.preset-combobox(:modelValue="activePreset" @update:modelValue="onPresetSelect" :dataProvider="presetDP" labelField="name" closeOnSelect :aria-label="t('Select theme preset')")
+			KButton.preset-trigger-btn(
+				type="default"
+				size="small"
+				:aria-label="`${activePresetLabel} - ${t('Configure theme preset stack')}`"
+				@click="isPresetModalOpen = true"
+			)
+				span.preset-trigger-label {{ activePresetLabel }}
+				span.preset-trigger-count(v-if="activeStack.length > 1") ({{ activeStack.length }})
+			PresetStackModal(
+				v-if="isPresetModalOpen"
+				v-model="isPresetModalOpen"
+				:availablePresets="availablePresets"
+				:activeStack="activeStack"
+				:title="t('Preset Stack')"
+				:closeLabel="t('Close preset stack selector')"
+				@apply="applyPresetStack"
+			)
 
 	Teleport(to="body")
 		Transition(name="fade")
@@ -39,9 +55,10 @@ header.app-header
 </template>
 
 <script lang="ts" setup>
-import { ref, watch, type Ref } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
+import { useAppConfig, useCookie, useNuxtApp, useRoute, useState } from '#app'
 import { usePresetResolver } from '#toolkit/utils/PresetResolver'
-import { CFlatClientDataProvider } from '@katlux/providers'
+import type { IPresetItem } from './PresetStackModal.vue'
 
 type TPresetOption = {
 	name: string
@@ -84,48 +101,83 @@ const parseCookieValue = (val: unknown): unknown => {
 	}
 }
 
+const normalizePresetStack = (val: unknown): string[] => {
+	if (Array.isArray(val)) {
+		return val.filter((item): item is string => typeof item === 'string' && item.trim().length > 0 && item !== 'default')
+	}
+	if (typeof val === 'string' && val.trim().length > 0 && val.trim() !== 'default') {
+		return [val.trim()]
+	}
+	return []
+}
+
+const buildAvailablePresets = (list: TPresetOption[]): IPresetItem[] => {
+	const map = new Map<string, string>()
+	for (const entry of list) {
+		if (typeof entry.value === 'string' && entry.value.trim().length > 0) {
+			map.set(entry.value, entry.name)
+		} else if (Array.isArray(entry.value)) {
+			for (const id of entry.value) {
+				if (typeof id === 'string' && id.trim().length > 0 && !map.has(id)) {
+					map.set(id, id.charAt(0).toUpperCase() + id.slice(1))
+				}
+			}
+		}
+	}
+	if (!map.has('default')) {
+		map.set('default', 'Default')
+	}
+	return Array.from(map.entries()).map(([value, name]) => ({ value, name }))
+}
+
+const availablePresets = computed<IPresetItem[]>(() => buildAvailablePresets(presetList))
+
 const cookieVal = parseCookieValue(presetCookie.value)
 const initialPresetVal = activePresetState?.value ?? cookieVal ?? (typeof resolver?.getActivePreset === 'function' ? resolver.getActivePreset() : null) ?? appConfig?.katluxToolkit?.activePreset
 
-const activePreset = ref<TPresetOption | undefined>(
-	presetList.find((item: TPresetOption) => JSON.stringify(item.value) === JSON.stringify(initialPresetVal)) || presetList[0]
-)
+const activeStack = ref<string[]>(normalizePresetStack(initialPresetVal))
+const isPresetModalOpen = ref(false)
 
-const onPresetSelect = (val: unknown) => {
-	if (val && typeof val === 'object' && 'value' in val) {
-		activePreset.value = val as TPresetOption
+const getPresetLabel = (id: string): string => {
+	const found = availablePresets.value.find((p) => p.value === id)
+	return found ? found.name : id.charAt(0).toUpperCase() + id.slice(1)
+}
+
+const activePresetLabel = computed(() => {
+	if (!activeStack.value.length) return getPresetLabel('default')
+	return activeStack.value.map(getPresetLabel).join(' + ')
+})
+
+const persistPresetStack = (stack: string[]) => {
+	const val: string | string[] = stack.length === 0 ? 'default' : (stack.length === 1 ? stack[0] : [...stack])
+	if (activePresetState && JSON.stringify(activePresetState.value) !== JSON.stringify(val)) {
+		activePresetState.value = val
 	}
+	if (appConfig?.katluxToolkit && JSON.stringify(appConfig.katluxToolkit.activePreset) !== JSON.stringify(val)) {
+		appConfig.katluxToolkit.activePreset = val
+	}
+	if (resolver && typeof resolver.setActivePreset === 'function') {
+		resolver.setActivePreset(val)
+	}
+	presetCookie.value = typeof val === 'string' ? val : JSON.stringify(val)
+}
+
+const applyPresetStack = (stack: string[]) => {
+	const normalized = normalizePresetStack(stack)
+	activeStack.value = normalized
+	persistPresetStack(normalized)
 }
 
 if (activePresetState) {
 	watch(activePresetState, (newVal) => {
 		if (newVal) {
-			const match = presetList.find((item: TPresetOption) => JSON.stringify(item.value) === JSON.stringify(newVal))
-			if (match && JSON.stringify(activePreset.value?.value) !== JSON.stringify(match.value)) {
-				activePreset.value = match
+			const normalized = normalizePresetStack(newVal)
+			if (JSON.stringify(activeStack.value) !== JSON.stringify(normalized)) {
+				activeStack.value = normalized
 			}
 		}
 	})
 }
-
-const presetDP = new CFlatClientDataProvider()
-presetDP.setData(presetList)
-
-watch(activePreset, (newVal) => {
-	if (newVal && typeof newVal === 'object') {
-		const val = newVal.value
-		if (activePresetState && JSON.stringify(activePresetState.value) !== JSON.stringify(val)) {
-			activePresetState.value = val
-		}
-		if (appConfig?.katluxToolkit && JSON.stringify(appConfig.katluxToolkit.activePreset) !== JSON.stringify(val)) {
-			appConfig.katluxToolkit.activePreset = val
-		}
-		if (resolver && typeof resolver.setActivePreset === 'function') {
-			resolver.setActivePreset(val)
-		}
-		presetCookie.value = typeof val === 'string' ? val : JSON.stringify(val)
-	}
-})
 
 const route = useRoute()
 const isMobileOpen = ref(false)
@@ -263,10 +315,23 @@ function isCurrentSection(section: string) {
 			}
 		}
 
-		.preset-combobox {
-			width: 200px;
-			min-width: 160px;
-			flex: 0 0 auto !important;
+		.preset-trigger-btn {
+			max-width: 240px;
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			white-space: nowrap;
+
+			.preset-trigger-label {
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+
+			.preset-trigger-count {
+				font-size: 0.8em;
+				opacity: 0.8;
+				flex-shrink: 0;
+			}
 		}
 
 		@media (max-width: 900px) {
@@ -280,16 +345,14 @@ function isCurrentSection(section: string) {
 				display: none;
 			}
 
-			.preset-combobox {
-				width: 150px;
-				min-width: 120px;
+			.preset-trigger-btn {
+				max-width: 170px;
 			}
 		}
 
 		@media (max-width: 480px) {
-			.preset-combobox {
-				width: 120px;
-				min-width: 100px;
+			.preset-trigger-btn {
+				max-width: 130px;
 			}
 		}
 	}
